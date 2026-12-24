@@ -126,8 +126,6 @@ registerIcons({
     "M13.67 6a2.33 2.33 0 1 1-4.66 0 2.33 2.33 0 1 1 4.66 0ZM12.47 6a1.13 1.13 0 1 0-2.26 0 1.13 1.13 0 1 0 2.26 0Z" +
     "M1.4 13.33c0-2.74 2.06-4.6 4.6-4.6s4.6 1.86 4.6 4.6a.6.6 0 0 1-1.2 0c0-2.05-1.52-3.4-3.4-3.4s-3.4 1.35-3.4 3.4a.6.6 0 0 1-1.2 0Z" +
     "M10.7 8.87c2.35.15 3.9 1.95 3.9 4.46a.6.6 0 0 1-1.2 0c0-1.9-1.1-3.16-2.77-3.27a.6.6 0 0 1 .07-1.19Z",
-  "close-thin":
-    "M2 3.06 3.06 2 8 6.94 12.94 2 14 3.06 9.06 8 14 12.94 12.94 14 8 9.06 3.06 14 2 12.94 6.94 8Z",
   // Material Symbols Outlined "home", Copyright Google, Apache-2.0, moved from its 960 grid to the 16 grid.
   home: "M4 12.67h2v-4h4v4h2v-6L8 3.67 4 6.67v6Zm-1.33 1.33v-8l5.33-4 5.33 4v8H8.67v-4H7.33v4H2.67Z",
   // Filled-in copies of the stroke icons in the till redesign's frames (where they are kept: docs/superpowers/specs/2026-11-26-till-handheld-redesign-design.md §12), moved from the 24 grid to the 16 grid.
@@ -166,7 +164,6 @@ registerIcons({
   // The till's menu box frame's chevron (where it is kept: docs/superpowers/specs/2026-11-27-till-menu-period-dropdown-design.md §4), `.mpick svg`, on the 16 grid.
   "dropdown-chevron":
     "M3.48 6.52L7.48 10.52A0.73 0.73 0 0 0 8.52 10.52L12.52 6.52A0.73 0.73 0 0 0 11.48 5.48L8 8.96L4.52 5.48A0.73 0.73 0 0 0 3.48 6.52Z",
-  "chevron-left": "M10.5 2.5L5 8l5.5 5.5 1.1-1.1L7.2 8l4.4-4.4Z",
   "chevron-up":
     "M4.52 10.52L8 7.04L11.48 10.52A0.73 0.73 0 0 0 12.52 9.48L8.52 5.48A0.73 0.73 0 0 0 7.48 5.48L3.48 9.48A0.73 0.73 0 0 0 4.52 10.52Z",
 });

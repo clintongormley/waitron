@@ -1571,7 +1571,7 @@ table's own seconds per byte. `shared`, `ui-core` and `ui` use their own recorde
 packed `derive.ts` and `colour.ts` together by bytes; that shard reached its 25-minute limit.
 The first `packages/ui-core/mutation-costs.json` used the four completed reports from
 [43559793352](https://github.com/clintongormley/waitron/actions/runs/43559793352), with four test runners.
-ui-core now runs six whole-file shards with a 25-minute limit. Use the browser refresh recipe
+UI Core runs six whole-file jobs with 25 minutes each. Use the browser refresh recipe
 below for its table.
 
 **Shared, 25 November 2026.** Byte packing put set-menu placement and search in job 3. The
@@ -1772,8 +1772,10 @@ table weight and its seconds in that run, because the table's older nights preda
 growth. That run printed ui's score as 89.31%, below 90; that is A2061's score gap, not this
 layout's.
 
+**UI and UI Core, 24 December 2026 (D772).** UI Core checks the whole icon button file once. UI has 51 ranges and 23 groups of whole files. The five moved files use initial estimates from a local UI Core run with four runners. Both packages keep a floor of 90 on the merged score.
+
 **UI, 23 December 2026 (A2316).** [Run 51210773704](https://github.com/clintongormley/waitron/actions/runs/51210773704)
-lost jobs 52 and 69 twice at 50 minutes. The 76 jobs now divide into 53 ranges and 23 groups of
+lost jobs 52 and 69 twice at 50 minutes. At the time, the 76 jobs divided into 53 ranges and 23 groups of
 whole files. Cutting navigation before `private read(` gave jobs 50 and 51 the same 246 mutations
 as the whole file in Stryker 10.1.1 (60 and 186). The [22 December reports](https://github.com/clintongormley/waitron/actions/runs/50977667985)
 gave those ranges 3,634 and 2,984 seconds of recorded work.

@@ -284,7 +284,6 @@ describe("the selection follows each package's own stryker config", () => {
     const selected = mutateFiles(packageDir("ui"), configOf("ui").mutate);
     expect(eligibleFiles("ui").filter((path) => !selected.includes(path))).toEqual([
       "src/a11y-helpers.ts",
-      "src/icon-button-test-helpers.ts",
       "src/test-helpers.ts",
       "src/vitest-park-pointer.ts",
       "src/vitest-pointer-gestures.ts",
@@ -295,6 +294,7 @@ describe("the selection follows each package's own stryker config", () => {
     const selected = mutateFiles(packageDir("ui-core"), configOf("ui-core").mutate);
     expect(eligibleFiles("ui-core").filter((path) => !selected.includes(path))).toEqual([
       "src/a11y-helpers.ts",
+      "src/icon-button-test-helpers.ts",
       "src/test-helpers.ts",
       "src/tokens/token-test-helpers.ts",
       "src/vitest-park-pointer.ts",
@@ -316,7 +316,6 @@ describe("HEAVY_FILES", () => {
         "src/components/wt-row-actions.ts": 3,
         "src/components/wt-step-sheet.ts": 2,
         "src/floor-map-caption.ts": 2,
-        "src/icon-button.ts": 2,
         "src/navigation-guard.ts": 2,
         "src/popup-helpers.ts": 2,
       },
@@ -405,7 +404,6 @@ describe("shardFiles", () => {
   const rowActions = "src/components/wt-row-actions.ts";
   const stepSheet = "src/components/wt-step-sheet.ts";
   const floorMapCaption = "src/floor-map-caption.ts";
-  const iconButton = "src/icon-button.ts";
   const navigationGuard = "src/navigation-guard.ts";
   const popupHelpers = "src/popup-helpers.ts";
 
@@ -467,7 +465,6 @@ describe("shardFiles", () => {
       [floorMap, "  protected override willUpdate("],
       [stepSheet, "  #takeOver("],
       [floorMapCaption, "export type NameBeside ="],
-      [iconButton, "function forget("],
       [navigationGuard, "  private read("],
       [popupHelpers, "export function setPopupPosition("],
     ])
@@ -519,8 +516,6 @@ describe("shardFiles", () => {
       `${stepSheet}:50-120`,
       `${floorMapCaption}:1-49`,
       `${floorMapCaption}:50-120`,
-      `${iconButton}:1-49`,
-      `${iconButton}:50-120`,
       `${navigationGuard}:1-49`,
       `${navigationGuard}:50-120`,
       `${popupHelpers}:1-49`,
@@ -570,9 +565,9 @@ describe("shardFiles", () => {
 
   it("refuses a range marker that matches no line, naming the file and the marker", () => {
     const dir = uiFixture([]);
-    writeFileSync(join(dir, "packages", "ui", iconButton), "line\n".repeat(119));
+    writeFileSync(join(dir, "packages", "ui", navigationGuard), "line\n".repeat(119));
     expect(() => shardFilesOf("ui", 1, 100, dir)).toThrow(
-      'src/icon-button.ts: range marker "function forget(" matches no line; it must match exactly one line',
+      'src/navigation-guard.ts: range marker "  private read(" matches no line; it must match exactly one line',
     );
   });
 
@@ -609,13 +604,13 @@ describe("shardFiles", () => {
 
   it("refuses a shard count that cannot hold the heavy ranges plus the other files", () => {
     const dir = uiFixture(["src/a.ts"]);
-    expect(() => shardFilesOf("ui", 1, 53, dir)).toThrow(
-      /53 shards cannot hold the 53 heavy ranges plus the other files/,
+    expect(() => shardFilesOf("ui", 1, 51, dir)).toThrow(
+      /51 shards cannot hold the 51 heavy ranges plus the other files/,
     );
-    expect(() => shardFilesOf("ui", 1, 52, dir)).toThrow(
-      /52 shards cannot hold the 53 heavy ranges/,
+    expect(() => shardFilesOf("ui", 1, 50, dir)).toThrow(
+      /50 shards cannot hold the 51 heavy ranges/,
     );
-    expect(shardFilesOf("ui", 54, 54, dir)).toEqual(["src/a.ts"]);
+    expect(shardFilesOf("ui", 52, 52, dir)).toEqual(["src/a.ts"]);
   });
 });
 
@@ -650,6 +645,10 @@ for (const pkg of mutationCallers(
     it("covers every mutate-eligible file exactly once — whole, or as ranges for a split file", () => {
       const config = JSON.parse(readFileSync(join(packageDir(pkg), "stryker.config.json"), "utf8"));
       const collected = shardsOf().flat();
+      if (pkg === "ui-core") {
+        const iconButton = "src/icon-button.ts";
+        expect(collected.filter((target) => fileOf(target) === iconButton)).toEqual([iconButton]);
+      }
       expect([...new Set(collected.map(fileOf))].sort()).toEqual(
         mutateFiles(packageDir(pkg), config.mutate),
       );

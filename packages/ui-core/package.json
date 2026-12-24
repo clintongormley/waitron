@@ -25,7 +25,8 @@
     "vite": "^8.4.4",
     "vitest": "^4.1.12",
     "lit": "^3.2.0",
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "@waitron/shared": "workspace:*"
   },
   "exports": {
     ".": "./src/index.ts",
@@ -56,7 +57,12 @@
     "./form-message-style": "./src/form-message-style.ts",
     "./components/dashboard-status-dot": "./src/components/dashboard-status-dot.ts",
     "./components/wt-disclosure": "./src/components/wt-disclosure.ts",
-    "./fold-marker": "./src/fold-marker.ts"
+    "./fold-marker": "./src/fold-marker.ts",
+    "./components/wt-lozenge": "./src/components/wt-lozenge.ts",
+    "./components/wt-banner": "./src/components/wt-banner.ts",
+    "./components/wt-icon-button": "./src/components/wt-icon-button.ts",
+    "./icon-button": "./src/icon-button.ts",
+    "./danger-panel": "./src/danger-panel.ts"
   },
   "peerDependencies": {
     "lit": "^3.2.0"
@@ -178,6 +184,26 @@
       "./fold-marker": {
         "types": "./dist/types/fold-marker.d.ts",
         "import": "./dist/fold-marker.js"
+      },
+      "./components/wt-lozenge": {
+        "types": "./dist/types/components/wt-lozenge.d.ts",
+        "import": "./dist/components/wt-lozenge.js"
+      },
+      "./components/wt-banner": {
+        "types": "./dist/types/components/wt-banner.d.ts",
+        "import": "./dist/components/wt-banner.js"
+      },
+      "./components/wt-icon-button": {
+        "types": "./dist/types/components/wt-icon-button.d.ts",
+        "import": "./dist/components/wt-icon-button.js"
+      },
+      "./icon-button": {
+        "types": "./dist/types/icon-button.d.ts",
+        "import": "./dist/icon-button.js"
+      },
+      "./danger-panel": {
+        "types": "./dist/types/danger-panel.d.ts",
+        "import": "./dist/danger-panel.js"
       }
     }
   }

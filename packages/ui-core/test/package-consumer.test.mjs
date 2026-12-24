@@ -259,6 +259,11 @@ export async function verifyPackage(
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(origin);
     await page.waitForSelector('body[data-ready="true"]');
+    assert.equal(await page.getAttribute("body", "data-recent"), "Ayer 00:30");
+    assert.equal(
+      await page.getAttribute("body", "data-back"),
+      "M10.5 2.5L5 8l5.5 5.5 1.1-1.1L7.2 8l4.4-4.4Z",
+    );
     assert.equal(await page.getAttribute("body", "data-theme-primary"), "#007392");
     assert.equal(await page.getAttribute("body", "data-leave-outcomes"), "kept/proceeded/1");
     const email = page.locator("#email input");
