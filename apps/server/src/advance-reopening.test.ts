@@ -499,6 +499,27 @@ it("a tip on the advance stays given while the bill's money goes back", async ()
   ).toEqual([{ tip: 0 }]);
 });
 
+it("a tip on the advance can still be refunded once its bill is put on Defer payment, and nothing else can", async () => {
+  const billId = await openBill("table");
+  const card = { method: "card", entry: "reader", tendered: undefined };
+  const advanceId = await advancePaid(billId, { ...card, addedTip: "2.00", tip: "2.00" });
+  await printTicket(billId);
+  await ok(payLater(billId));
+
+  const { choices } = await viewOf(advanceId);
+  const taken = { available: false, reason: { code: "advance.taken_off_final_invoice" } };
+  expect(choices).toMatchObject({ dishes: taken, goodwill: taken, extra: { available: true } });
+  const way = await tenderOf(advanceId);
+  await ok(press(advanceId, await pressBody(advanceId, "2.00", way, { purpose: "extra" })));
+
+  expect(
+    venue().db.all(
+      sql`select applied_amount as money, tip_amount as tip, state from refunds where sale_id = ${advanceId}`,
+    ),
+  ).toEqual([{ money: 0, tip: 200, state: "completed" }]);
+  expect(await filed(billId)).toEqual([]);
+});
+
 describe("when sale.rectify is asked", () => {
   it.each([
     ["cash", ["sale.refund", "sale.rectify"]],
@@ -697,6 +718,41 @@ describe("a refused filing of the ticket's correction", () => {
   });
 
   it.each([
+    ["amount", {}, {}, "20.00"],
+    ["share", { kind: "share", shareOf: 1 }, { kind: "share", shareOf: 2 }, "24.75"],
+  ])(
+    "refuses a reader payment by %s that covers the bill before the card is asked, and takes a part",
+    async (_, whole, half, part) => {
+      const { billId, advanceId } = await refundedUnfiled("table");
+      const card = { method: "card", entry: "reader", tendered: undefined };
+      const pay = (amount: string, ask: { kind?: string }) =>
+        cash(billId, amount, { ...card, ...ask, ...(ask.kind && { amount: undefined }) });
+      const { collectCalls } = venue().card;
+      const asked = collectCalls.length;
+
+      const { status, json } = await pay("49.50", whole);
+
+      const params = {
+        workingOrderId: billId,
+        saleId: advanceId,
+        invoiceNumber: await numberOf(advanceId),
+      };
+      expect({ status, json }).toEqual({
+        status: 409,
+        json: { code: "advance.correction_open", params },
+      });
+      expect(collectCalls).toHaveLength(asked);
+      await ok(pay(part, half));
+      expect(collectCalls).toHaveLength(asked + 1);
+      await sweep();
+      expect(await filed(billId)).toEqual(BOTH);
+      const rest = (54.5 - Number(part)).toFixed(2);
+      await ok(pay(rest, {}));
+      expect(await figures(billId)).toEqual({ asks: "0.00", kept: 7150, declared: 7150 });
+    },
+  );
+
+  it.each([
     ["Counter", "Close without paying", closeUnpaid],
     ["table", "Left unpaid", leftUnpaid],
     ["Counter", "Pay later", payLater],
@@ -747,7 +803,7 @@ describe("a refused filing of the ticket's correction", () => {
     },
   );
 
-  it("no longer files on the refund's approval alone once staff reopen the bill", async () => {
+  it("no longer files on the refund's approval alone once staff reopen the bill, whose payment by reader files both", async () => {
     const { billId, advanceId } = await refundedUnfiled("table");
     const { id } = (await correctionsOf(advanceId))[0]!;
     const approval = () =>
@@ -757,6 +813,9 @@ describe("a refused filing of the ticket's correction", () => {
     await ok(reopenInPlace(venue(), billId));
 
     expect(await approval()).toBeUndefined();
+    const card = { method: "card", entry: "reader", tendered: undefined };
+    await ok(cash(billId, "54.50", card));
+    expect(await filed(billId)).toEqual(BOTH);
   });
 });
 
@@ -781,6 +840,7 @@ describe("what refuses the refund", () => {
   it.each([
     ["fully paid", (billId: string) => cash(billId, "49.50")],
     ["left unpaid", closeUnpaid],
+    ["put on Defer payment", payLater],
   ] as const)("a bill %s refuses it, filing nothing", async (_, end) => {
     const { billId, advanceId } = await printedBill("table");
     await ok(end(billId));

@@ -730,6 +730,13 @@ export async function beginBillPayment(
   const covers = coversBill(payable, funds, allocation.applied);
   // Refused before any card is charged: the payment would issue the bill's invoice.
   if (covers) await checkCoveringPayment(tx, workingOrderId, advances, figures);
+  // A printed bill's settling refuses cash for this; a reader would have charged the card by then.
+  else if (
+    state === "pending" &&
+    payable.status === "placed" &&
+    coversBill({}, funds, allocation.applied)
+  )
+    await refuseWhileAdvanceCorrectionOpen(tx, workingOrderId);
   // Checked even when it covers the bill: money pending on another reader may yet be declined.
   const ownInvoice =
     req.ownReceipt === true
