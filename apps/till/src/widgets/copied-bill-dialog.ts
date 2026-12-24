@@ -17,9 +17,7 @@ import type { BillRow } from "../api/find-bill-types.js";
 import { trackDialog } from "./track-dialog.js";
 
 export interface CopiedBill {
-  collection?: {
-    items: NonNullable<BillRow["copiedCollection"]>["items"];
-    payBy: string | null;
+  collection?: Pick<NonNullable<BillRow["copiedCollection"]>, "items" | "payBy"> & {
     timeZone: string;
   };
   label: string;
@@ -208,11 +206,13 @@ export class TillCopiedBillDialog extends LitElement {
     const until = copy?.payBy ? Date.parse(copy.payBy) : 0;
     const normal = !copy
       ? t("copied_bill.normal")
-      : until > Date.now()
-        ? fill(t("copied_bill.until"), { time: clockTime(until, copy.timeZone) })
-        : t("copied_bill.ends");
+      : copy.payBy === null
+        ? t("find_page.unpaid")
+        : until > Date.now()
+          ? fill(t("copied_bill.until"), { time: clockTime(until, copy.timeZone) })
+          : t("copied_bill.ends");
     return html`<p data-copied-body>
-        ${t(this.bill.collection ? "copied_bill.collection" : "copied_bill.body")}
+        ${t(this.bill.collection ? "copied_bill.sumup" : "copied_bill.body")}
       </p>
       ${formMessage(this.bill.refusal ?? "")}
       <wt-button
@@ -243,7 +243,7 @@ export class TillCopiedBillDialog extends LitElement {
     const ready = typed !== "" && typed.length <= OLD_INVOICE_NUMBER_MAX;
     return html`${
         this.bill.collection
-          ? html`<strong>${t("copied_bill.collection_number")}</strong>
+          ? html`<strong>${t("copied_bill.no_ticket")}</strong>
               <div class="order-preview">${orderPreview(this.bill.collection.items)}</div>`
           : nothing
       }

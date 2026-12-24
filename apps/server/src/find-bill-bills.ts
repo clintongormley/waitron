@@ -1,4 +1,4 @@
-import { ONLINE_PAYMENT_HOLD_MS } from "./online-payment-result.js";
+import { paymentDeadline } from "./collection-key.js";
 import { copiedCollection } from "./copied-bill-mark.js";
 import { collectionPreview } from "./collection-view.js";
 import { waitingAdvanceRefundSql } from "./reopened-bill-money.js";
@@ -261,9 +261,7 @@ async function projectBills(tx: Transaction, raw: RawBill[], now: Date): Promise
               revision: row.copy_revision,
               name: row.guest_name,
               wantedAt: row.wanted_at,
-              payBy:
-                row.trusted_opened_at &&
-                new Date(Date.parse(row.trusted_opened_at) + ONLINE_PAYMENT_HOLD_MS).toISOString(),
+              payBy: paymentDeadline(row.trusted_opened_at),
               items: previews.get(row.id)!,
             },
           }),

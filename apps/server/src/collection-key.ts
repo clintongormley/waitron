@@ -66,7 +66,11 @@ export async function authenticateOrderKey(
 export function payByOf(
   order: Pick<typeof workingOrders.$inferSelect, "trustedOpenedAt" | "beforeRestore" | "status">,
 ) {
-  return order.trustedOpenedAt === null || isUnansweredCopy(order)
+  return isUnansweredCopy(order) ? null : paymentDeadline(order.trustedOpenedAt);
+}
+
+export function paymentDeadline(opened: string | null) {
+  return opened === null
     ? null
-    : new Date(Date.parse(order.trustedOpenedAt) + ONLINE_PAYMENT_HOLD_MS).toISOString();
+    : new Date(Date.parse(opened) + ONLINE_PAYMENT_HOLD_MS).toISOString();
 }

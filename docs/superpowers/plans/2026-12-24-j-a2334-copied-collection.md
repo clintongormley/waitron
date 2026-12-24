@@ -32,6 +32,7 @@ Land-check:
 product: 65-250
 tests: 100-260
 files:
+- apps/server/src/collection-key.ts
 - apps/server/src/collection-view.ts
 - apps/server/src/collection-view.test.ts
 - apps/server/src/online-payment.ts

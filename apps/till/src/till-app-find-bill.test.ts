@@ -134,7 +134,9 @@ describe("A737 Find a bill page", () => {
           payBy:
             answer === "normal"
               ? new Date(Date.now() + 600000).toISOString()
-              : "2025-01-01T00:00:00Z",
+              : answer === "stale"
+                ? null
+                : "2025-01-01T00:00:00Z",
           items: [{ name: "Soup", quantity: "2", note: null, extras: [] }],
         },
       });
@@ -164,6 +166,7 @@ describe("A737 Find a bill page", () => {
         expect(normal).toContain(
           formatClockTime(row.copiedCollection!.payBy!, billOptions.timeZone, currentLocale()),
         );
+      else if (answer === "stale") expect(normal).toContain(t("find_page.unpaid"));
       else expect(normal).toContain(t("copied_bill.ends"));
       await press("back");
       await expect.poll(dialog).toBeUndefined();
@@ -175,7 +178,7 @@ describe("A737 Find a bill page", () => {
         await press("paid");
         expect(dialog()!.textContent).toContain("Soup");
         expect(dialog()!.querySelector("strong")!.textContent).toContain(
-          t("copied_bill.collection_number"),
+          t("copied_bill.no_ticket"),
         );
         expect(dialog()!.activeElement?.localName).not.toBe("wt-input");
         await press("unknown");

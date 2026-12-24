@@ -84,7 +84,7 @@ export interface FoundBillOpeningHost {
   drill: Drill | undefined;
   showCardReceived(): void;
   setErrorKey(value: CounterError | undefined): void;
-  openRow(detail: { row: BillRow; timeZone: string }): void;
+  openRow(detail: { row: BillRow; timeZone?: string }): void;
   findBillBusy(): boolean;
   setFindBillBusy(value: boolean): void;
   historicalReceipt: HistoricalReceipt | null;
@@ -581,7 +581,7 @@ export class FoundBillOpening {
       .api=${this.host.api()}
       .busy=${this.host.findBillBusy()}
       .active=${this.host.drill?.kind === "find-bill"}
-      @find-bill-open=${(event: CustomEvent<{ row: BillRow; timeZone: string }>) =>
+      @find-bill-open=${(event: CustomEvent<{ row: BillRow; timeZone?: string }>) =>
         this.host.openRow(event.detail)}
       @give-back-signed-out=${() => void this.host.onLogout()}
       @find-bill-back=${() => this.host.leaveFindBill()}

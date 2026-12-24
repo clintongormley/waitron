@@ -8,10 +8,10 @@ export const catalanFloor = {
     "S’anul·la la factura ({customer}) i es torna a obrir el compte.",
   "copied_bill.heading": "La taula ja ha pagat?",
   "copied_bill.guest": "El client va pagar al servidor anterior?",
-  "copied_bill.collection": "El pagament en línia apareix a SumUp.",
+  "copied_bill.sumup": "El pagament en línia apareix a SumUp.",
   "copied_bill.until": "No ha pagat: pot pagar fins a les {time}",
   "copied_bill.ends": "No ha pagat: la comanda acaba",
-  "copied_bill.collection_number": "Aquest servidor no envia cap tiquet a la cuina.",
+  "copied_bill.no_ticket": "Aquest servidor no envia cap tiquet a la cuina.",
   "copied_bill.collection_paid": "Pagada al servidor anterior",
   "copied_bill.collection_close": "Tanca-la com a pagada",
   "copied_bill.body":
@@ -378,7 +378,7 @@ export const valencianFloor = {
     "El compte prové de la còpia amb què es va posar en marxa este servidor. És possible que es pagara després en el servidor anterior.",
   "copied_bill.guest": "El client va pagar en el servidor anterior?",
   "copied_bill.collection_paid": "Pagada en el servidor anterior",
-  "copied_bill.collection_number": "Este servidor no envia cap tiquet a la cuina.",
+  "copied_bill.no_ticket": "Este servidor no envia cap tiquet a la cuina.",
   "copied_bill.paid": "Pagat en el servidor anterior",
   "copied_bill.close": "Tanca’l com a pagat en el servidor anterior",
   "copied_bill.refused_payments":

@@ -3166,7 +3166,7 @@ export class TillApp extends TillStartup {
       openRow: ({ row, timeZone }) => {
         if (app.drill?.kind !== "find-bill" || app.findBillBusy) return;
         const refresh = () => app.renderRoot.querySelector("till-find-bill-screen")?.readAgain();
-        if (!app.#copiedBills.collection(row, timeZone, refresh))
+        if (!timeZone || !app.#copiedBills.collection(row, timeZone, refresh))
           void app.#opening.onFindBillOpen(row.workingOrderId);
       },
       findBillBusy: () => app.findBillBusy,
