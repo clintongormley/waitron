@@ -1,24 +1,15 @@
 import type { Transaction } from "@waitron/db";
 import { requireBodyUuid } from "@waitron/server-kit";
-import {
-  AppError,
-  isAppError,
-  centsToDecimal,
-  decimalToCents,
-  thousandthsToDecimal,
-} from "@waitron/shared";
+import { AppError, isAppError, centsToDecimal, thousandthsToDecimal } from "@waitron/shared";
 import { readRows } from "./adjustment-rows.js";
 import { voidTargetOf } from "./adjustments-apply.js";
 import { invalid } from "./bill-allocation.js";
-import { readBillFigures } from "./bill-payment-rows.js";
-import { reopenedMoneyAt } from "./reopened-bill-money.js";
-import { readBillAdvances } from "./bill-advances.js";
-import { changeSinceLastClose } from "./bill-reopen-change.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { previewReopenedBill } from "./bill-reopen.js";
 import {
   checkFreeItemPairing,
   needsFinishPreview,
+  readFinishMoney,
   readFinishState,
 } from "./finish-party-service.js";
 import { hasBillSetMenuLines } from "./set-menu-bill.js";
@@ -69,7 +60,6 @@ export async function previewFinish(
   const instant = deps.clock.now().instant;
   return previewReopenedBill(tx, billId, revision, args.operatorId, instant, async () => {
     const prices: Record<string, string | null> = {};
-    const advances = await readBillAdvances(tx, [billId]);
     let total = 0;
     const remove = async ({ line, quantity }: (typeof dishes)[number]) => {
       const row = (await readRows(tx, billId)).find((r) => r.id === line.id)!;
@@ -85,10 +75,7 @@ export async function previewFinish(
         "VOID",
         { kitchenTold: true },
       );
-      const { due } = await readBillFigures(tx, billId, advances);
-      if (decimalToCents(due) < 0) await changeSinceLastClose(tx, deps, cfg, billId);
-      // A previous refund through a tender is missing from the original payments.
-      const balance = -(await reopenedMoneyAt(tx, billId, due))!.owed;
+      const { overpaid: balance } = await readFinishMoney(tx, deps, cfg, billId);
       if (balance < total) throw new AppError("party.bill_outstanding", { partyId: args.partyId });
       return balance;
     };
@@ -100,7 +87,7 @@ export async function previewFinish(
         if (
           !pending.has(dish.line.id) &&
           isAppError(error) &&
-          (error.code === "bill.overpaid" || error.code === "advance.exceeds_bill")
+          (error.code === "bill.dish_holds_goodwill" || error.code === "advance.exceeds_bill")
         )
           throw error;
         prices[dish.line.id] = null;

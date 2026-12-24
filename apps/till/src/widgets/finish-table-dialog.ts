@@ -290,7 +290,11 @@ export class TillFinishTableDialog extends LitElement {
         )
           return this.changedTable?.(error);
         const refusal = error as { code?: string; advances?: unknown; mealTotal?: unknown } | null;
-        if (refusal?.code === "bill.overpaid" || refusal?.code === "advance.exceeds_bill") {
+        if (
+          refusal?.code === "bill.overpaid" ||
+          refusal?.code === "advance.exceeds_bill" ||
+          refusal?.code === "bill.dish_holds_goodwill"
+        ) {
           this.#offerKeepCharge = true;
           this.priceRefusal =
             refusal.code === "bill.overpaid"

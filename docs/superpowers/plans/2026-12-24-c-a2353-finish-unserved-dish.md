@@ -59,6 +59,17 @@ The box review (`receipts/a2353/box-review.md`) found three cases the route abov
 
 The walk of the till against a real box found one more. "Refunded €7.80 in cash." disappeared after about a tenth of a second, when the table closed by itself. It now stays at the top of the next screen, and the window for a receipt that was not delivered opens even when the table closes first (`till-bill-refund.ts`, `refund-outcome.ts`, `till-app.ts`).
 
+**After #7098 (A2335) landed.** Finish now shows amounts for a paid set menu before the press. That quote and the press use one rule, `readFinishMoney` (`finish-party-service.ts`):
+
+- Money on a payment on account is quoted and given back: 19.00 on account + 2.00, 19.00 not served, offers 19.00.
+- A booking's payment is still refused with `advance.exceeds_bill`, but only when the booking alone is more than what is left. #7098's quote counted the guest's payments on account too.
+- A dish already part refunded is refused with `bill.dish_holds_goodwill` in the quote as well, on every bill. The till shows that sentence and offers to keep the charge.
+- The box no longer answers a quote with `bill.overpaid`. The till still words it, because a check from #7098 pins that.
+
+One check from #7098 changed, as "Outcome" and "Route" step 1 require: an advance of 10.00 above a 6.00 meal is now quoted and refunded, not refused (`finish-party-discounts.test.ts`).
+
+#7051 (A2295) landed too. Its second try at a rounding cent runs first; what is still left goes to the split between base and VAT.
+
 **Left open:** with no printer, the till offers only the bill's own corrected receipt, not the payment on account's (`docs/backlog/fiscal.md`, the entry on receipts that must be printed or emailed).
 
 ## If something fails
@@ -150,6 +161,7 @@ files:
 - apps/till/src/screens/finish-table*
 - apps/till/src/screens/bill-money-notice*
 - apps/till/src/widgets/finish-overpaid-sheet*
+- apps/till/src/widgets/finish-table-dialog.ts
 - apps/till/src/screens/refund-outcome.ts
 - apps/till/src/screens/till-bill-refund.ts
 - apps/till/src/till-app.ts
@@ -157,4 +169,5 @@ files:
 - docs/backlog*
 - docs/superpowers/plans/2026-12-08-f-overpaid-advance-correction.md
 - docs/superpowers/plans/2026-12-24-c-a2353-finish-unserved-dish.md
+- docs/superpowers/plans/2026-12-24-h-a2335-refunds.md
 - docs/superpowers/specs/2026-12-08-one-refund-window-design.md

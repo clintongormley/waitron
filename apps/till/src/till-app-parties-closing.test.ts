@@ -1428,7 +1428,8 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       "advance.exceeds_bill",
       "The booking's payment (€10.00) is more than this bill would come to (€6.00).",
     ],
-  ])("shows %s when an advance exceeds the remaining meal", async (code, message) => {
+    ["bill.dish_holds_goodwill", codeMessage("bill.dish_holds_goodwill", "en")],
+  ])("shows %s and lets the charge stay", async (code, message) => {
     const rows = [unserved("sirloin")];
     const finishTable = vi
       .fn()
