@@ -134,6 +134,12 @@ export const galicianSignInAndShell = {
   "nav.ways": "Formas de pedir",
   "collection.title": "Recollida",
   "collection.qr": "Código QR…",
+  "collection.sharing_disconnected": "O servidor non está conectado á nube ({cloudServices}).",
+  "collection.sharing_remote_off": "O acceso remoto está desactivado ({cloudServices}).",
+  "collection.not_public": "A clientela aínda non pode pedir en liña.",
+  "collection.status_failed": "Non se puido comprobar se a clientela pode pedir en liña.",
+  "collection.sharing_plan_required":
+    "Os pedidos en liña precisan un plan con acceso remoto ({cloudServices}).",
   "collection.way": "Forma",
   "collection.payment": "Pagamento",
   "collection.prepaid": "Ao facer o pedido",

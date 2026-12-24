@@ -73,7 +73,8 @@ export const menuOnlineStyles = css`
     padding-block: var(--wt-space-4);
     min-inline-size: 0;
   }
-  .online-settings p {
+  .online-settings p,
+  .online-availability p {
     margin: 0;
   }
   .online-card,
@@ -120,6 +121,15 @@ export const menuOnlineStyles = css`
     margin: var(--wt-space-1) calc(-1 * var(--wt-space-4));
     border: 0;
     border-block-start: 1px solid var(--wt-color-border);
+  }
+  .copy-label {
+    display: grid;
+  }
+  .copy-label > span {
+    grid-area: 1/1;
+  }
+  .copy-label [aria-hidden] {
+    visibility: hidden;
   }
   .online-copy-result {
     position: absolute;
@@ -220,7 +230,9 @@ export const menuOnlineStyles = css`
     vertical-align: middle;
     --wt-action-native-icon-color: var(--wt-color-primary);
   }
-  .online-settings a {
+  .online-settings a,
+  .online-availability a,
+  .online-live-link {
     text-underline-offset: calc(var(--wt-space-1) / 2);
     color: var(--wt-color-primary-text);
     overflow-wrap: anywhere;
@@ -673,6 +685,9 @@ export class MenuOnlineSave implements ReactiveController {
       : cloud?.status === "ready" && this.#saved?.enabled === false
         ? t("customer_menu.offline")
         : MenuOnlineSave.cloudNotice(cloud, this.canOpenCloudServices());
+    return MenuOnlineSave.availability(message, unpublished);
+  }
+  static availability(message: string | TemplateResult | typeof nothing, unpublished = false) {
     return message !== nothing
       ? html`<div
           class=${unpublished ? "online-availability online-unpublished" : "online-availability"}
@@ -683,10 +698,15 @@ export class MenuOnlineSave implements ReactiveController {
       : nothing;
   }
 
-  static cloudNotice(cloud: CustomerMenuCloudStatus | null, canOpen: boolean) {
+  static cloudNotice(cloud: CustomerMenuCloudStatus | null, canOpen: boolean, collection = false) {
     if (!cloud || cloud.status === "ready") return nothing;
-    if (cloud.status === "unavailable") return t("customer_menu.not_public");
-    const [before, after] = t(`customer_menu.sharing_${cloud.status}`).split("{cloudServices}");
+    if (cloud.status === "unavailable")
+      return t(collection ? "collection.not_public" : "customer_menu.not_public");
+    const [before, after] = t(
+      collection && cloud.status !== "waiting"
+        ? `collection.sharing_${cloud.status}`
+        : `customer_menu.sharing_${cloud.status}`,
+    ).split("{cloudServices}");
     const label = t("nav.cloud");
     return html`${before}${canOpen ? html`<a href="/cloud">${label}</a>` : label}${after}`;
   }

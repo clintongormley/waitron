@@ -1,3 +1,4 @@
+import { deferred } from "../testing/backup-settings-evidence-fixture.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import type { DashboardApi } from "../api/client.js";
 import { qrPngDataUrl } from "@waitron/shared/src/qr.js";
@@ -206,6 +207,7 @@ it("keeps the last row under a failed refresh and clears the notice on recovery"
 
 it("shares only the saved collection address and drops it when Cloud is unavailable or collection stops", async () => {
   const liveData = new LiveData();
+  await page.viewport(390, 844);
   const origin = "https://bar.example.test";
   const url = origin + "/";
   const cloud = vi
@@ -228,6 +230,7 @@ it("shares only the saved collection address and drops it when Cloud is unavaila
   await page.getByRole("button", { name: "Try again", exact: true }).click();
   const link = () => root.querySelector("a");
   await expect.poll(() => link()?.href).toBe(url);
+  expect.soft(root.querySelector("wt-dialog")?.shadowRoot?.activeElement?.localName).toBe("h2");
   const limit = root.querySelector('wt-number-stepper[name="limit"]')!;
   expect(root.querySelector(".share")!.getBoundingClientRect().top).toBeGreaterThan(
     limit.getBoundingClientRect().bottom + 8,
@@ -241,7 +244,20 @@ it("shares only the saved collection address and drops it when Cloud is unavaila
     await page.getByRole("button", { name: "Copy link" }).click();
     expect(copy).toHaveBeenCalledWith(url);
     await expect.element(page.getByText(t("customer_menu.copy_failed"))).toBeVisible();
+    const warning = root.querySelector(".form-message [data-danger-icon]")!;
+    expect(warning.getBoundingClientRect().height).toBeLessThanOrEqual(
+      warning.nextElementSibling!.getBoundingClientRect().height,
+    );
+    const buttons = root.querySelectorAll(".share wt-button");
+    const rect = () => buttons[0]!.getBoundingClientRect();
+    expect.soft(rect().top).toBe(buttons[1]!.getBoundingClientRect().top);
+    const width = rect().width;
+    copy.mockResolvedValueOnce();
+    await page.getByRole("button", { name: "Copy link" }).click();
+    await expect.element(page.getByRole("button", { name: "Copied", exact: true })).toBeVisible();
+    expect.soft(rect().width).toBe(width);
     await page.getByRole("button", { name: "QR code…", exact: true }).click();
+    expect.soft(root.querySelector("wt-modal")?.heading).toBe("QR code: Bar");
     expect(root.querySelector("wt-dialog")).toBe(original);
     const png = await qrPngDataUrl(url, 512);
     await expect.poll(() => root.querySelector("wt-modal img")?.getAttribute("src")).toBe(png);
@@ -249,7 +265,8 @@ it("shares only the saved collection address and drops it when Cloud is unavaila
     expect(download.mock.contexts[0]).toMatchObject({ download: "Bar-qr.png", href: png });
     cloud.mockResolvedValueOnce({ status: "unavailable" });
     liveData.refresh();
-    await expect.element(page.getByText(t("customer_menu.not_public"))).toBeVisible();
+    await expect.poll(() => root.querySelector("wt-modal")).toBeNull();
+    expect.soft(root.textContent).toContain("Customers cannot order online yet.");
     expect(link()).toBeNull();
     expect(root.querySelector("wt-modal")).toBeNull();
     liveData.refresh();
@@ -260,5 +277,43 @@ it("shares only the saved collection address and drops it when Cloud is unavaila
   } finally {
     copy.mockRestore();
     download.mockRestore();
+  }
+});
+
+it("reserves the sharing row while checking Cloud and explains the plan needed for ordering", async () => {
+  const liveData = new LiveData();
+  const read = deferred<unknown>();
+  const cloud = vi
+    .fn()
+    .mockReturnValueOnce(read.promise)
+    .mockResolvedValue({ status: "plan_required" });
+  const { el, host } = await mountDialog({
+    savedOn: true,
+    canOpenCloud: true,
+    sharingApi: { liveData, getCustomerMenuCloudStatus: cloud } as unknown as DashboardApi,
+  });
+  el.show(view, host);
+  const root = el.shadowRoot!;
+  await el.updateComplete;
+  expect(root.querySelector("wt-placeholder")).toBeNull();
+  await expect.poll(() => root.querySelector("wt-placeholder")).not.toBeNull();
+  read.reject({ code: "server.internal" });
+  await expect
+    .element(page.getByText("Could not check whether customers can order online."))
+    .toBeVisible();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect.poll(() => root.querySelector("a")?.pathname).toBe("/cloud");
+  expect(root.querySelector(".online-availability")?.textContent).toContain(
+    "Online orders need a Cloud plan with remote access",
+  );
+  for (const [status, message] of [
+    ["disconnected", "This box is not connected to Cloud"],
+    ["remote_off", "Remote access is off"],
+  ]) {
+    cloud.mockResolvedValueOnce({ status });
+    liveData.refresh();
+    await expect
+      .poll(() => root.querySelector(".online-availability p")?.textContent?.trim())
+      .toBe(message + " (" + t("nav.cloud") + ").");
   }
 });

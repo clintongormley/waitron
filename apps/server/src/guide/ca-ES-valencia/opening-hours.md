@@ -121,6 +121,6 @@ Quan acaba un període, els seus plats continuen a la venda només per a les tau
 
 Si tens **Formes de demanar**, obri **Recollida** i tria **Activades** a **Comandes en línia**. Tria el taulell on lliuraràs les comandes. Deixa prou temps per preparar-les i indica els minuts entre hores de recollida i el màxim de comandes per a cada hora. Per exemple, si pots tindre a punt tres comandes a les 13:00 i tres més a les 13:15, introduïx 15 i 3. Prem **Guarda**.
 
-A **Períodes**, comprova l’horari del departament del taulell. Obri cada període i tria la **Carta en línia** per a les comandes que es recullen en aquest horari. Mantén la carta per als clients, tria una altra carta o selecciona **Sense comandes en línia**. Guarda els canvis.
+A **Períodes**, comprova l’horari del departament del taulell. Obri cada període i tria la **Carta en línia** per a les comandes que es recullen en este horari. Mantín la carta per als clients, tria una altra carta o selecciona **Sense comandes en línia**. Guarda els canvis.
 
 Si gestiones les cartes, torna a obrir **Recollida**. Quan aparega l’adreça, prem **Copia l’enllaç** per compartir-la o **Codi QR…** per descarregar o imprimir el codi.

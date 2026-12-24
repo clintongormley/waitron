@@ -13,6 +13,7 @@ import {
   baseStyles,
   draftScopeFor,
   FormFeedback,
+  formMessageStyles,
   saveActionState,
   submitOnEnter,
   type LeaveReason,
@@ -25,7 +26,10 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-number-stepper.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import type { DashboardApi } from "../api/client.js";
-import { fill, t } from "../i18n/t.js";
+import { FirstListRead } from "../widgets/first-list-read.js";
+import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 
 const numbers = ["preparationMinutes", "intervalMinutes", "limit"] as const;
 type Draft = Record<(typeof numbers)[number], string> & { enabled: boolean; zoneId: string };
@@ -38,6 +42,7 @@ export class CollectionDialog extends LitElement {
   @property({ type: Boolean }) canOpenCloud = false;
   static override styles = [
     baseStyles,
+    formMessageStyles,
     menuOnlineStyles,
     dashboardReadNoticeStyles,
     css`
@@ -49,6 +54,13 @@ export class CollectionDialog extends LitElement {
         align-items: center;
         flex-wrap: wrap;
         gap: var(--wt-space-2);
+      }
+      .share .online-share-actions {
+        display: flex;
+        flex-wrap: wrap;
+      }
+      .checking {
+        min-block-size: var(--wt-tap-min);
       }
       .online-live-link {
         overflow-wrap: anywhere;
@@ -211,8 +223,13 @@ export class CollectionDialog extends LitElement {
     () => void (this.cloud = null),
   );
   #setCloud = (value: CustomerMenuCloudStatus) => void (this.cloud = value);
+  readonly #initial = new FirstListRead(
+    this,
+    () =>
+      !!this.draft && this.savedOn && !!this.sharingApi && !this.cloud && !this.#query.anyFailure,
+  );
   #watch = () => {
-    void this.#query
+    return this.#query
       .watch("getCustomerMenuCloudStatus", [], this.#setCloud, { passive: true })
       .catch(() => {});
   };
@@ -220,29 +237,39 @@ export class CollectionDialog extends LitElement {
     if (changed.has("savedOn") || changed.has("sharingApi")) {
       this.#query.release("getCustomerMenuCloudStatus");
       this.cloud = null;
-      if (this.savedOn && this.sharingApi) this.#watch();
+      if (this.savedOn && this.sharingApi) void this.#watch();
     }
     const url = this.cloud?.status === "ready" ? this.cloud.origin + "/" : undefined;
     this.#sharing.setPublicUrl(url);
     if (!url) this.opener = undefined;
   }
   #share() {
+    if (!this.savedOn || !this.sharingApi) return nothing;
     const failure = this.#query.anyFailure;
     if (failure)
-      return dashboardReadNotice(failure.error, this.#watch, t("customer_menu.status_failed"));
-    if (!this.cloud) return nothing;
+      return dashboardReadNotice(failure.error, this.#watch, t("collection.status_failed"));
+    if (!this.cloud)
+      return html`<div class="checking">
+        ${this.#initial.view === "placeholder" ? html`<wt-placeholder></wt-placeholder>` : nothing}
+        ${firstReadNotice(this.#initial.view, readStateCopy(currentLocale()), undefined, true)}
+      </div>`;
     if (this.cloud.status !== "ready")
-      return html`<p>${MenuOnlineSave.cloudNotice(this.cloud, this.canOpenCloud)}</p>`;
+      return MenuOnlineSave.availability(
+        MenuOnlineSave.cloudNotice(this.cloud, this.canOpenCloud, true),
+      );
     const url = this.cloud.origin + "/";
     return html`<div class="share">
-        ${customerMenuLink(url)} ${this.#sharing.copyButton(url, "link", url)}
-        <wt-button
-          variant="secondary"
-          @click=${(e: Event) => {
-            this.opener = e.currentTarget as HTMLElement;
-          }}
-          >${t("collection.qr")}</wt-button
-        >
+        ${customerMenuLink(url)}
+        <div class="online-share-actions">
+          ${this.#sharing.copyButton(url, "link", url)}
+          <wt-button
+            variant="secondary"
+            @click=${(e: Event) => {
+              this.opener = e.currentTarget as HTMLElement;
+            }}
+            >${t("collection.qr")}</wt-button
+          >
+        </div>
       </div>
       ${this.#sharing.copyStatus("link")}`;
   }
@@ -339,7 +366,7 @@ export class CollectionDialog extends LitElement {
     return html`<wt-modal
       open
       size="compact"
-      heading=${this.venueName}
+      heading=${fill("servers.switch_label_title", { name: this.venueName })}
       .opener=${this.opener}
       @wt-close=${() => {
         this.opener = undefined;

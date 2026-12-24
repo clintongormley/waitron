@@ -134,6 +134,12 @@ export const catalanSignInAndShell = {
   "nav.ways": "Formes de demanar",
   "collection.title": "Recollida",
   "collection.qr": "Codi QR…",
+  "collection.sharing_disconnected": "El servidor no està connectat al núvol ({cloudServices}).",
+  "collection.sharing_remote_off": "L’accés remot està desactivat ({cloudServices}).",
+  "collection.not_public": "Els clients encara no poden demanar en línia.",
+  "collection.status_failed": "No s’ha pogut comprovar si els clients poden demanar en línia.",
+  "collection.sharing_plan_required":
+    "Les comandes en línia necessiten un pla amb accés remot ({cloudServices}).",
   "collection.way": "Forma",
   "collection.payment": "Pagament",
   "collection.prepaid": "En fer la comanda",

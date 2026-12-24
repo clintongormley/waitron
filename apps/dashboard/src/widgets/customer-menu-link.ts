@@ -81,13 +81,18 @@ export class CustomerMenuSharing {
 
   copyButton(url: string, target: CopyTarget, text: string) {
     const copied = this.#copyFeedback?.target === target && this.#copyFeedback.copied;
+    const label = t(target === "link" ? "customer_menu.copy_link" : "customer_menu.copy_embed");
+    const done = t("customer_menu.copied_button");
     return html`<wt-button
       variant="secondary"
       align="start"
       icon=${copied ? "check" : "copy"}
       ?data-copied=${copied}
       @click=${() => void this.#copy(url, target, text)}
-      >${t(copied ? "customer_menu.copied_button" : target === "link" ? "customer_menu.copy_link" : "customer_menu.copy_embed")}</wt-button
+      ><span class="copy-label"
+        ><span>${copied ? done : label}</span
+        ><span aria-hidden="true">${copied ? label : done}</span></span
+      ></wt-button
     >`;
   }
 
