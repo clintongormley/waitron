@@ -27,7 +27,7 @@ import {
 } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments, type PolledPaymentProvider } from "@waitron/payments";
-import { decimal } from "@waitron/shared";
+import { decimal, formatNameWithQuantity } from "@waitron/shared";
 import {
   COLLECTION_SETTINGS,
   readBusinessDayScheduleRevision,
@@ -203,7 +203,7 @@ it("lists dishes and set menus with their choices, adding up to the total", asyn
     return order(version, [{ ...steak(2), options, extras }, deal], "70.00");
   });
   const id = await place(body);
-  const choices = ["Pink", `${customerNameOf("Small beer")} × 2`];
+  const choices = ["Pink", formatNameWithQuantity("2", customerNameOf("Small beer"))];
   const dishes = [
     { name: customerNameOf("Steak"), choices, quantity: 2, price: "56.00" },
     { name: "Lunch deal", choices: [customerNameOf("Tarta")], quantity: 1, price: "14.00" },

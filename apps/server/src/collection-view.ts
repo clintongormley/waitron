@@ -8,7 +8,12 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { readReceiptLanguage } from "@waitron/menu";
-import { centsToDecimal, joinCustomerPresentationText, resolveSnapshotText } from "@waitron/shared";
+import {
+  centsToDecimal,
+  formatNameWithQuantity,
+  joinCustomerPresentationText,
+  resolveSnapshotText,
+} from "@waitron/shared";
 
 import { payByOf } from "./collection-key.js";
 import { expiredOrder } from "./online-payment-result.js";
@@ -95,7 +100,7 @@ async function readDishes(tx: Transaction, orderId: string) {
     for (const part of lines) {
       if (part.parentLineId !== id && part.setMenuLineId !== id) continue;
       const { name, choices, cents, quantity } = read(part);
-      dish.choices.push(quantity === 1 ? name : `${name} × ${quantity}`, ...choices);
+      dish.choices.push(formatNameWithQuantity(String(quantity), name), ...choices);
       dish.cents += cents;
     }
     return dish;
