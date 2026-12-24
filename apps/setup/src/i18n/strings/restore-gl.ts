@@ -110,7 +110,7 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
     "A elección da copia está fixada para esta solicitude de recuperación.",
   "cloud_restore.selection.approve_again":
     "A sesión de Waitron Cloud que aprobou esta solicitude xa non a autoriza.",
-  "cloud_restore.check.point": "Non se aceptou a instantánea aprobada.",
+  "cloud_restore.check.point": "Non se aceptou a copia aprobada.",
   "cloud_restore.check.old_box": "Non se aceptou a túa resposta sobre o servidor anterior.",
   "cloud_restore.back": "Volve",
   "live_source.heading": "Importa unha configuración",

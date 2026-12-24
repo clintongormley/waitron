@@ -147,9 +147,9 @@ export const shellEn = {
   "shell.bucket.request_invalid": "The box rejected the details.",
 
   "shell.cloud.other_version":
-    "The snapshot was made by a different version of Waitron. This box's version cannot restore it.",
+    "The backup was made by a different version of Waitron. This box's version cannot restore it.",
   "shell.cloud.unopenable":
-    "This snapshot could not be opened. It is damaged, or the backup encryption key Waitron Cloud holds for it does not open it.",
+    "This backup could not be opened. It is damaged, or the backup encryption key Waitron Cloud holds for it does not open it.",
   "shell.cloud.environment_mismatch": "This backup is from a venue in a different mode.",
   "shell.cloud.unavailable": "Cloud recovery is unavailable.",
   "shell.cloud.restore_unavailable":
@@ -350,9 +350,9 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
   "shell.bucket.request_invalid": "El servidor ha rechazado los datos.",
 
   "shell.cloud.other_version":
-    "La instantánea se hizo con otra versión de Waitron. La versión de este servidor no puede restaurarla.",
+    "La copia se hizo con otra versión de Waitron. La versión de este servidor no puede restaurarla.",
   "shell.cloud.unopenable":
-    "No se ha podido abrir esta instantánea. Está dañada, o la clave de cifrado de copias que Waitron Cloud guarda para ella no la abre.",
+    "No se ha podido abrir esta copia. Está dañada, o la clave de cifrado de copias que Waitron Cloud guarda para ella no la abre.",
   "shell.cloud.environment_mismatch": "Esta copia es de un local en otro modo.",
   "shell.cloud.unavailable": "La recuperación desde Cloud no está disponible.",
   "shell.cloud.restore_unavailable":
@@ -555,9 +555,9 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
   "shell.bucket.request_invalid": "El servidor ha rebutjat les dades.",
 
   "shell.cloud.other_version":
-    "La instantània prové d’una altra versió de Waitron i la versió instal·lada al servidor no la pot restaurar.",
+    "La còpia prové d’una altra versió de Waitron i la versió instal·lada al servidor no la pot restaurar.",
   "shell.cloud.unopenable":
-    "No s’ha pogut obrir la instantània. Està malmesa o no es pot obrir amb la clau de xifratge que Waitron Cloud en conserva.",
+    "No s’ha pogut obrir la còpia. Està malmesa o no es pot obrir amb la clau de xifratge que Waitron Cloud en conserva.",
   "shell.cloud.environment_mismatch": "Aquesta còpia és d’un local en un altre mode.",
   "shell.cloud.unavailable": "La recuperació des de Cloud no està disponible.",
   "shell.cloud.restore_unavailable":

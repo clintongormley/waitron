@@ -543,7 +543,7 @@ it.each([
       el.cloudPointId = "point";
       el.masterKey = REVIEWED_BUCKET.masterKey;
     },
-    "The snapshot was made by a different version of Waitron. This box's version cannot restore it.",
+    "The backup was made by a different version of Waitron. This box's version cannot restore it.",
   ],
 ])(
   "says a %s copy is from another Waitron version (%s) when its review is refused %s",

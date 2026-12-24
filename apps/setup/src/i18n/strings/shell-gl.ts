@@ -109,14 +109,14 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
   "shell.restore.manifest_invalid": "O manifesto da copia está danado ou incompleto.",
   "shell.restore.manifest_unsupported": "Esta copia usa un formato non compatible.",
   "shell.restore.other_version":
-    "Este ficheiro de copia de seguridade crease cunha versión diferente de Waitron. A versión deste servidor non pode restauralo.",
+    "Este ficheiro de copia de seguridade creouse cunha versión diferente de Waitron. A versión deste servidor non pode restauralo.",
   "shell.bucket.no_answer":
     "Non se puido restaurar a copia. Se queda gardada unha restauración anterior, executarase cando arranque o servidor.",
   "shell.bucket.refused_code":
     "Non se puido restaurar a copia. ({code}) Se queda gardada unha restauración anterior, executarase cando arranque o servidor.",
   "shell.bucket.unopenable": "Non se puido abrir a copia continua.",
   "shell.bucket.other_version":
-    "A copia da localización das copias de seguridade crease cunha versión diferente de Waitron. A versión deste servidor non pode restaurala.",
+    "A copia da localización das copias de seguridade creouse cunha versión diferente de Waitron. A versión deste servidor non pode restaurala.",
   "shell.remote.copy_changed": "A copia cambiou despois de revisala.",
   "shell.bucket.key_or_access":
     "A localización das copias de seguridade rexeitou o acceso a esta copia.",
@@ -143,9 +143,9 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
   "shell.bucket.already_provisioning": "A configuración xa está en curso neste servidor.",
   "shell.bucket.request_invalid": "O servidor rexeitou os datos.",
   "shell.cloud.other_version":
-    "A instantánea crease cunha versión diferente de Waitron. A versión deste servidor non pode restaurala.",
+    "A copia creouse cunha versión diferente de Waitron. A versión deste servidor non pode restaurala.",
   "shell.cloud.unopenable":
-    "Non se puido abrir esta instantánea. Está danada, ou a chave de cifrado de copias que Waitron Cloud garda para ela non a abre.",
+    "Non se puido abrir esta copia. Está danada, ou a chave de cifrado de copias que Waitron Cloud garda para ela non a abre.",
   "shell.cloud.environment_mismatch": "Esta copia é dun local noutro modo.",
   "shell.cloud.unavailable": "A recuperación desde Cloud non está dispoñible.",
   "shell.cloud.restore_unavailable":

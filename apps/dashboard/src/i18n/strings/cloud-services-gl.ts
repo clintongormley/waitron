@@ -67,7 +67,7 @@ export const galicianCloudServices = {
   "cloud.codes_lost": "Os códigos QR xa impresos non abrirán a carta do local novo.",
   "cloud.connect_new_venue": "Queres volver conectar como un local novo?",
   "cloud.connect_again": "Volve conectar",
-  "cloud.snapshots": "Copias instantáneas",
+  "cloud.snapshots": "Copias de seguridade diarias",
   "cloud.translation": "Traduce todo",
   "cloud.continuous": "Copias de seguridade continuas",
   "cloud.access_pending": "Agardando polo servidor",
