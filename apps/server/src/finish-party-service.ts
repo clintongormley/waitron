@@ -331,7 +331,7 @@ export async function checkFreeItemPairing(
       .from(sales)
       .where(eq(sales.workingOrderId, billId));
     if (sale === undefined) continue;
-    const { free, paid } = await readShareHolders(tx, billId, sale.id);
+    const { free, paid, stored } = await readShareHolders(tx, billId, sale.id);
     if (free.length === 0) continue;
     const listed = new Map(
       dishes
@@ -345,7 +345,14 @@ export async function checkFreeItemPairing(
         ([lineId, quantity]) => listed.get(lineId) === quantity && ticked.has(lineId),
       );
     const left = freeItemsLeft(free);
-    if (returned && left.some(({ line }) => line.servedQuantity > 0))
+    if (
+      returned &&
+      left.some(({ line }) =>
+        line.setMenuRole === "set_menu"
+          ? stored.some((dish) => dish.setMenuLineId === line.id && dish.servedQuantity > 0)
+          : line.servedQuantity > 0,
+      )
+    )
       throw freeItemRefusal("served");
     for (const { line } of left) {
       if (!listed.has(line.id)) continue;
