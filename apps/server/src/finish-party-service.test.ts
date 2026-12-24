@@ -1582,7 +1582,9 @@ describe("a free item holding a share at Finish (plan 2026-11-19 §4.3.1)", () =
       .filter((item) => item.lineId === soup!.id)
       .map((item) => ({ ...item, preparationStarted: false, refundHandoff: true }));
     const expectedRefunds = [{ billId: p.billId, overpaid: "6.00" }];
-    expect((await post(p, { ...confirmed, cancellations, expectedRefunds }, cookie)).body).toMatchObject({
+    expect(
+      (await post(p, { ...confirmed, cancellations, expectedRefunds }, cookie)).body,
+    ).toMatchObject({
       state: "closed",
       refunds: expectedRefunds,
     });
