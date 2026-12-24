@@ -1036,6 +1036,9 @@ describe("the menu a zone starts on", () => {
         ),
       );
     await change("13:00");
+    const zoneMenus = [{ zoneId: v.bar, menuId: v.menus.Coffee }];
+    await scoped((tx) => updateMenuPeriod(tx, v.periods.noon, { zoneMenus }));
+    expect((await read("10:00"))?.menuIds[0]).toBe(v.menus.Coffee);
     expect((await read("10:00"))?.occurrenceKey).toContain('"13:00"');
     await change("13:30");
     expect((await read("10:01"))?.occurrenceKey).toContain('"13:30"');

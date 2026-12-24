@@ -450,12 +450,13 @@ export async function closedOrderMenus(
     { day: string; checkedAt: number; run: { periodId: string; occurrenceKey: string } | null }
   >,
 ) {
-  const { departmentId } = await resolveZoneContext(tx, zoneId);
+  const { departmentId, serviceMode } = await resolveZoneContext(tx, zoneId);
+  const zone = { zoneId, counter: serviceMode !== "table_tab" };
   const clock = await readVenueClock(tx);
   const moment = serviceMomentAt(at, clock);
   if (!moment) return;
   const day = await departmentDay(tx, departmentId, moment, clock);
-  const service = serviceForDay(departmentId, at, clock, moment, day);
+  const service = serviceForDay(departmentId, at, clock, moment, day, false, zone);
   if (service.open || !day.periods.length) return;
   const runs = service.lastOrders!.runs.filter((run) => run.start < run.end);
   const today = runs.find((run) => run.start > moment.minute) ?? runs.at(-1);
@@ -498,7 +499,7 @@ export async function closedOrderMenus(
     return {
       occurrenceKey: run.occurrenceKey,
       menuIds: [
-        period.menuId,
+        ...periodMainMenus(period, zone),
         ...day.staff.filter((s) => s.periodId === period.id).map((s) => s.menuId),
       ],
     };

@@ -538,6 +538,16 @@ describe("ordering uses period membership while browsing follows the timetable",
         body: { error: { code: "menu_period.not_running" } },
         lines: [],
       });
+    const menuId = v.menus["Midday menu"];
+    const [period] = await suite.db
+      .select()
+      .from(menuPeriods)
+      .where(eq(menuPeriods.menuId, v.menus["Breakfast menu"]));
+    await withTransaction(suite.db, (tx) =>
+      updateMenuPeriod(tx, period!.id, { staffMenuIds: [], zoneMenus: [{ zoneId, menuId }] }),
+    );
+    const lines = [{ menuName: "Midday menu", unitPriceGross: 400 }];
+    expect(await save({ zoneId, occurrenceKey })).toMatchObject({ status: 200, lines });
   });
 
   it("charges the current main price even for a direct staff menu item", async () => {
