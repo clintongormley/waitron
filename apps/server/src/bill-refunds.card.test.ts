@@ -978,6 +978,72 @@ function dashboardOrders(clock: ReturnType<typeof clockAtIso>, admission = testT
   return app;
 }
 
+it.each(["cash", "card"] as const)(
+  "checks the dashboard cash source and opens once for %s",
+  async (method) => {
+    const { billId, card, closedAt } = await dayCloseExcess(method);
+    const [device] = await venue.db.select().from(devices).where(eq(devices.id, venue.deviceId));
+    const printerId = device!.cashDrawerPrinterId!;
+    const submissionId = randomUUID();
+    const submit = (drawer: string, id = submissionId) =>
+      send(
+        dashboardOrders(clockAtIso(new Date(closedAt.getTime() + HOUR).toISOString())),
+        managerCookie,
+        "POST",
+        `/management-api/orders/${billId}/payments/${card.id}/refunds`,
+        {
+          submissionId: id,
+          overpaid: true,
+          appliedAmount: "5.00",
+          tipAmount: "0.00",
+          reason: REASON,
+          cashInstead: method === "card",
+          drawer,
+        },
+      );
+    const counts = async () => [
+      await venue.db.$count(drawerEntries),
+      await venue.db.$count(drawerOpens),
+      await venue.db.$count(printJobs, eq(printJobs.kind, "drawer")),
+    ];
+    const before = await counts();
+    expect(await submit(randomUUID())).toMatchObject({
+      status: 409,
+      json: { code: "drawer.assignment_changed" },
+    });
+    expect(await counts()).toEqual(before);
+    const named = method === "cash";
+    const choice = named ? printerId : "none";
+    for (const result of await Promise.all([submit(choice), submit(choice)]))
+      expect(result).toMatchObject({ status: 200, json: { balance: { overpaid: "0.00" } } });
+    expect(await submit(named ? "none" : printerId)).toMatchObject({
+      json: { code: "submission.id_reused" },
+    });
+    expect(await submit(choice, randomUUID())).toMatchObject({
+      json: { code: "bill.overpaid_changed" },
+    });
+    expect(await counts()).toEqual(before.map((n) => n + Number(named)));
+    const [row] = await venue.db
+      .select()
+      .from(refunds)
+      .where(eq(refunds.submissionId, submissionId));
+    expect(row).toMatchObject({
+      source: "dashboard",
+      deviceId: null,
+      method: "cash",
+      state: "completed",
+    });
+    if (named) {
+      expect(
+        await venue.db.select().from(drawerEntries).where(eq(drawerEntries.refundId, row!.id)),
+      ).toMatchObject([{ printerId, amount: -500, deviceId: null }]);
+      expect(
+        await venue.db.select().from(printJobs).where(eq(printJobs.id, row!.id)),
+      ).toMatchObject([{ printerId, kind: "drawer" }]);
+    } else expect(providerRefundsOf(card.id)).toHaveLength(0);
+  },
+);
+
 it("refuses a dashboard cash payment refund and requires sale.refund for a separate terminal", async () => {
   const cash = await dayCloseExcess("cash");
   const terminal = await dayCloseExcess("manual-card");

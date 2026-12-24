@@ -152,6 +152,7 @@ export function refundPrint(fields: {
   tipAmount: number;
   reason: string;
   manualConfirmed: boolean;
+  drawer?: string;
   cashInstead?: true;
   cancellationIds?: readonly string[];
   invoiceCorrectionId?: string;
@@ -164,6 +165,7 @@ export function refundPrint(fields: {
     tipAmount: centsToDecimal(fields.tipAmount),
     reason: fields.reason,
     manualConfirmed: fields.manualConfirmed,
+    ...(fields.drawer === undefined ? {} : { drawer: fields.drawer }),
     ...(fields.cashInstead ? { cashInstead: true } : {}),
     ...(fields.cancellationIds === undefined
       ? {}
@@ -407,6 +409,7 @@ export async function reserveTenderRefund(
     tipAmount,
     reason,
     manualConfirmed: request.manualConfirmed === true,
+    ...(request.drawer === undefined ? {} : { drawer: request.drawer }),
     ...(request.cashInstead ? { cashInstead: true } : {}),
     ...(cancellationIds === undefined ? {} : { cancellationIds }),
     ...(correctionLink === undefined ? {} : { invoiceCorrectionId: correctionLink.id }),

@@ -94,6 +94,7 @@ export interface BillRefundRequest {
   override?: Override;
   /** Staff confirms the refund has already completed on the standalone card terminal. */
   manualConfirmed?: boolean;
+  drawer?: string;
   cashInstead?: boolean;
 }
 
@@ -150,6 +151,7 @@ export function refundFingerprint(
   manualConfirmed = false,
   cashInstead = false,
   overpaid = false,
+  drawer?: string,
 ): string {
   return fingerprint({
     paymentId,
@@ -158,6 +160,7 @@ export function refundFingerprint(
     reason,
     ...(manualConfirmed ? { manualConfirmed: true } : {}),
     ...(cashInstead ? { cashInstead: true } : {}),
+    ...(drawer === undefined ? {} : { drawer }),
     ...(overpaid ? { overpaid: true } : {}),
   });
 }
@@ -242,6 +245,7 @@ async function readRefundSubject(
     provided?.provider === MANUAL_PROVIDER && req.manualConfirmed === true,
     cashInstead,
     req.overpaid,
+    req.drawer,
   );
   const earlier = await findSubmission(tx, workingOrderId, req.submissionId);
   const parent = earlier.refund?.tenderId == null ? undefined : await refundParentOf(tx, paymentId);
@@ -260,6 +264,7 @@ async function readRefundSubject(
         ...(advanceCorrectionId === undefined ? {} : { invoiceCorrectionId: advanceCorrectionId }),
         manualConfirmed: req.manualConfirmed === true,
         ...(cashInstead ? { cashInstead: true as const } : {}),
+        ...(req.drawer === undefined ? {} : { drawer: req.drawer }),
       });
     // The overpaid reason is in the box's language when the refund was made, which may since have
     // changed.
@@ -341,7 +346,13 @@ export async function refundPayment(
         if (dashboard) {
           requireDashboardPermission(dashboard, permission);
           const allowed = req.keptTip ? !req.overpaid && applied === 0 : req.overpaid && tip === 0;
-          if (!allowed || payment.method !== "card" || cashInstead)
+          const cash = payment.method === "cash" || cashInstead;
+          if (
+            !allowed ||
+            (payment.method !== "cash" && payment.method !== "card") ||
+            cash !== (req.drawer !== undefined) ||
+            (cash && req.manualConfirmed)
+          )
             throw new AppError("bill.refund_unsupported", { paymentId });
         }
         const ownRepeat =
@@ -444,16 +455,18 @@ export async function refundPayment(
               decimalToCents(view.refundableWithoutOwing) - decimalToCents(view.refundable.tip);
           }
           // A different card may cover the meal while this bill still holds excess.
-          const cardLimit = dashboard
+          const limit = dashboard
             ? balance?.refundDestinations?.overpaid.find(
                 (choice) =>
-                  choice.method === "card" && choice.paymentId === paymentId && choice.available,
+                  choice.method === (req.drawer === undefined ? "card" : "cash") &&
+                  choice.paymentId === paymentId &&
+                  choice.available,
               )?.maximum
             : undefined;
           if (
             excess === undefined ||
             applied > decimalToCents(excess) ||
-            (dashboard && (cardLimit === undefined || applied > decimalToCents(cardLimit)))
+            (dashboard && (limit === undefined || applied > decimalToCents(limit)))
           )
             throw new AppError("bill.overpaid_changed", {
               workingOrderId,
@@ -593,6 +606,7 @@ export async function refundPayment(
           providerPaymentRef: connected ? provided!.paymentRef : null,
         });
         const refund = await completeRefundReservation(tx, deps, reading, reserved, {
+          ...(req.drawer === undefined ? {} : { drawer: req.drawer }),
           manualPaymentRef: async () => provided!.paymentRef,
           openDrawer: (done, printers) =>
             enqueueRefundDrawer(
@@ -729,6 +743,7 @@ async function refundThroughTender(
       reason: tenderRefundReason(req, cfg.locale),
       ...(req.manualConfirmed === undefined ? {} : { manualConfirmed: req.manualConfirmed }),
       ...(cashInstead ? { cashInstead: true as const } : {}),
+      ...(req.drawer === undefined ? {} : { drawer: req.drawer }),
     },
     { requestedBy: by.requestedBy, authorizedBy: by.authorizedBy },
     by.reading.instant.toISOString(),
@@ -740,6 +755,7 @@ async function refundThroughTender(
   });
   if (begun.replayed) return begun.refund;
   return carryNewTenderRefund(tx, deps, cfg.nodeId, by.reading, begun.refund, {
+    ...(req.drawer === undefined ? {} : { drawer: req.drawer }),
     manualPaymentRef: async (reserved) => (await captureFor(tx, reserved))!.paymentRef,
     beforeCompletion: (reserved) => refuseUnlessProviderRefunds(tx, deps, reserved),
     openDrawer: (reserved, printers) =>

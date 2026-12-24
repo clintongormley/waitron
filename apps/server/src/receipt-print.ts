@@ -960,11 +960,16 @@ export async function enqueueRefundDrawer(
   printers: PrinterLookup = printerLookup(tx, cfg.origin),
   requiresAssignment = false,
 ): Promise<void> {
-  if (cfg.origin.source !== "device") return;
+  if (cfg.origin.source !== "device" && cfg.origin.source !== "dashboard") return;
+  const { deviceId } = cfg.origin;
   const printer = await drawerPrinter(printers);
   if (printer === undefined) {
-    if (requiresAssignment && (await resolveDrawerAssignment(printers)) === undefined)
-      throw new AppError("drawer.no_printer", { deviceId: cfg.origin.deviceId });
+    if (
+      deviceId !== null &&
+      requiresAssignment &&
+      (await resolveDrawerAssignment(printers)) === undefined
+    )
+      throw new AppError("drawer.no_printer", { deviceId });
     return;
   }
   const [refund] = await tx
@@ -975,7 +980,9 @@ export async function enqueueRefundDrawer(
         eq(refunds.id, refundId),
         eq(refunds.state, "completed"),
         eq(refunds.method, "cash"),
-        eq(refunds.deviceId, cfg.origin.deviceId),
+        deviceId === null
+          ? and(isNull(refunds.deviceId), eq(refunds.source, "dashboard"))
+          : eq(refunds.deviceId, deviceId),
         eq(refunds.nodeId, cfg.nodeId),
         isNull(refunds.drawerOpenedAt),
       ),
@@ -983,7 +990,7 @@ export async function enqueueRefundDrawer(
     .returning({ saleId: refunds.saleId, billPaymentId: refunds.billPaymentId });
   if (refund === undefined) return;
   await tx.insert(drawerOpens).values({
-    deviceId: cfg.origin.deviceId,
+    deviceId,
     printerId: printer.id,
     personId: operatorId,
     ...(refund.billPaymentId === null
@@ -991,5 +998,8 @@ export async function enqueueRefundDrawer(
       : { billPaymentId: refund.billPaymentId, reason: "bill_refund" as const }),
     ...authorization,
   });
-  await enqueuePrintJob(tx, printer.id, DRAWER_KICK, null, { kind: "drawer" });
+  await enqueuePrintJob(tx, printer.id, DRAWER_KICK, null, {
+    kind: "drawer",
+    ...(deviceId === null ? { id: refundId, whileSwitchedOff: true } : {}),
+  });
 }

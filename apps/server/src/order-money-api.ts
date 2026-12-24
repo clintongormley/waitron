@@ -69,7 +69,12 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const id = requireBillParam(c.req.param("id").toLowerCase());
-      const refund = parseRefund(asObject(await readRawJsonBody<unknown>(c)));
+      const body = asObject(await readRawJsonBody<unknown>(c));
+      const refund = parseRefund(body);
+      if (body.drawer !== undefined) {
+        if (typeof body.drawer !== "string") throw invalid("drawer");
+        refund.drawer = body.drawer;
+      }
       const personId = await withTransaction(deps.db, (tx) =>
         visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id),
       );

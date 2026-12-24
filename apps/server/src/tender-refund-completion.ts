@@ -3,13 +3,20 @@ import { appendDrawerEntry, billPayments, refunds, tenders, type Transaction } f
 import type { TrustedReading } from "@waitron/fiscal";
 import { AppError, centsToDecimal, readSaleOrigin, type NodeId } from "@waitron/shared";
 import { recordManualRefund } from "@waitron/payments";
-import { printerLookup, resolveDrawerAssignment, type PrinterLookup } from "./receipt-print.js";
+import { readRefundDrawers } from "./drawer-close-reminders.js";
+import {
+  DEFAULT_PRINTER,
+  printerLookup,
+  resolveDrawerAssignment,
+  type PrinterLookup,
+} from "./receipt-print.js";
 import type { BillRefundDeps } from "./bill-refunds.js";
 import { paymentStaffId } from "./request-config.js";
 import "./errors.js";
 
 type RefundRow = typeof refunds.$inferSelect;
 type RefundCompletion = {
+  drawer?: string;
   beforeCompletion?: (refund: RefundRow) => Promise<void>;
   manualPaymentRef?: (refund: RefundRow) => Promise<string>;
   openDrawer?: (refund: RefundRow, printers: PrinterLookup) => Promise<void>;
@@ -65,7 +72,10 @@ export async function completeRefundReservation(
       .returning();
     refund = completed!;
     if (refund.method === "cash") {
-      const printers = printerLookup(tx, readSaleOrigin(source, refund.deviceId));
+      const printers =
+        source === "dashboard" && steps.drawer !== undefined
+          ? await dashboardDrawer(tx, steps.drawer)
+          : printerLookup(tx, readSaleOrigin(source, refund.deviceId));
       await recordCashDrawerRefund(tx, refund, printers);
       await steps.openDrawer?.(refund, printers);
     }
@@ -80,6 +90,16 @@ export async function completeRefundReservation(
     outcome: refund.state === "completed" ? "qualified" : "pending",
   });
   return refund;
+}
+
+async function dashboardDrawer(tx: Transaction, id: string): Promise<PrinterLookup> {
+  if (id === "none") return async () => undefined;
+  if (!(await readRefundDrawers(tx)).some((drawer) => drawer.id === id))
+    throw new AppError("drawer.assignment_changed", {});
+  return async (role) =>
+    role === "cash_drawer"
+      ? { ...DEFAULT_PRINTER, id, opensDrawer: true, hasCashDrawer: true }
+      : undefined;
 }
 
 async function recordCashDrawerRefund(
