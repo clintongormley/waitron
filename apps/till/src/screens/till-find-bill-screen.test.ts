@@ -4741,8 +4741,7 @@ it.each(decisionCases)(
       expect(returned.label).toBe("Refunded to the card");
       expect(returned.description).toMatch(/22:43 · by Pat$/);
       expect(returned.value).toBe("−€2.00");
-      expect(words(sheet())).not.toContain("at the table");
-      expect(words(sheet())).toContain("Not decided");
+      expect(words(sheet())).not.toContain("Not decided");
       return;
     }
     expect(words(sheet())).not.toContain("Not decided");

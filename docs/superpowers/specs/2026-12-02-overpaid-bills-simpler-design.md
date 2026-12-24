@@ -2,7 +2,7 @@
 
 > 22 December 2026 · The [A2256-BOX plan](../plans/2026-12-22-a2256-box.md) changes the newest-first allocation below for Keep and day close. The watcher chose the newest payment that can cover the whole amount, otherwise the largest payments first.
 
-> 23 December 2026 · Sections 6 and 9 describe the list, the alert and the report for bills the day close closed. They now also include a bill that has its receipt and is still open, from the business day after it was opened, dated by the business day it was opened. A bill is left out while a card payment for one of its dishes, on a bill of its own, has no answer, unless staff counted that card as paid. The row says "Not decided, closed at the end of the day" only while the bill is closed and the day close closed it; any open bill's row, a reopened one's included, and that of a bill staff closed again, says "Not decided". The window says the receipt was "issued when the day closed" whenever the day close issued it, whether the bill is open or closed, and otherwise "receipt" with the number. The Overpaid list's date filter finds an overpaid bill by the business day its row shows; a kept tip is still found by the time it was kept, in calendar days except under the business-day choice.
+> 23 December 2026 · Sections 6 and 9 describe the list, the alert and the report for bills the day close closed. They now also include a bill that has its receipt and is still open, from the business day after it was opened, dated by the business day it was opened. A bill is left out while a card payment for one of its dishes, on a bill of its own, has no answer, unless staff counted that card as paid. The row says "Not decided, closed at the end of the day" only while the bill is closed and the day close closed it; any open bill's row, a reopened one's included, and that of a bill staff closed again, says "Not decided". The window says the receipt was "issued when the day closed" whenever the day close issued it, whether the bill is open or closed, and otherwise "receipt" with the number. The Overpaid list's date filter finds an overpaid bill by the business day its row shows; a kept tip is still found by the time it was kept, in calendar days except under the business-day choice. The opened row no longer says "Not decided at the table.": the row already says it (the watcher, 23 December 23:20).
 
 Status: approved by the owner, 2 December 2026 ("Y", after reading it and the list of the writer's
 calls). It replaces parts of [the 24 November design](2026-11-24-overpaid-open-bills-design.md), as
@@ -609,7 +609,7 @@ takings, so where it went must be recorded, as a tip or as a refund.
   and refund it to themselves the same evening with no PIN. A refund to the card needs only what it
   needs today.
 
-**Opening an Overpaid row** (not decided) shows its amounts and the buttons
+**Opening an Overpaid row** (not decided) shows "Not decided at the table." and the buttons
 **Refund €X in cash**, **Refund €X to the card** when a card paid, and **Keep €X as tip**. Keep as
 tip there records the tip as at the table, on cash payments too, and the row becomes a Tip row.
 A cash refund here needs Give cash refunds already, because the payment was received on an earlier
@@ -623,7 +623,7 @@ day (§2.6 of the one refund window design).
 | Badge and totals line | Tip | Propina |
 | Second line of a Tip row | Tue 1 Dec · Kept as tip by Ana | mar 1 dic · Dejado de propina por Ana |
 | Second line of an Overpaid row | Mon 30 Nov · Not decided, closed at the end of the day | lun 30 nov · Sin decidir, cerrada al cerrar el día |
-| In the opened row | Kept as tip at the table by Ana, 22:41. | Dejado de propina en la mesa por Ana, 22:41. |
+| In the opened row | Kept as tip at the table by Ana, 22:41. · Not decided at the table. | Dejado de propina en la mesa por Ana, 22:41. · Sin decidir en la mesa. |
 | Under the buttons | A cash refund needs Give cash refunds, or a PIN from someone who has it. | Una devolución en efectivo requiere Dar devoluciones en efectivo, o el PIN de alguien que lo tenga. |
 | Finish, a bill answered with Keep as tip | Bill 3 · €46.00 … €4.00 kept as tip ✓ | Cuenta 3 · 46,00 € … 4,00 € de propina ✓ |
 
