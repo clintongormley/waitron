@@ -2017,6 +2017,9 @@ Variant- and state-like properties (`variant`, `size`, `align`, `name`, `raised`
 `loading`, `unavailable`, `decorative`, `checked`, `invalid`, `open`) all reflect to attributes, which is what makes
 `:host([variant="..."])`-style styling possible — see "Adding a primitive" below.
 
+### Built-in icons
+
+`wt-icon` in `@waitron/ui-core` includes `account-person`, `calendar`, `chevron-down`, `chevron-right`, `close`, `download`, `hamburger`, `inherit`, `menu-retry`, `menu-search`, `search`, `search-clear` and `warning`.
 Importing `@waitron/ui` registers the shared icons in `packages/ui/src/components/wt-icon.ts`.
 Use `menu-guests` for the two-person icon on the bill menu’s table link and the Guests row.
 Use `open-in-new` on links that open a separate tab, as in the till’s Dashboard row and the Dashboard’s public menu link.
