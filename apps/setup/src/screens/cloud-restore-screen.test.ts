@@ -261,6 +261,12 @@ describe("Cloud restore screen", () => {
     await pageBefore(el);
     expect(choices().disabled).toBe(false);
   });
+  it("keeps 16 px between the list of copies and the master key", async () => {
+    const view = approvedView();
+    const { el } = await mountApproved({ view: { ...view, points: [view.point] } });
+    const list = q(el, "fieldset ul")!.getBoundingClientRect();
+    expect(keyField(el).getBoundingClientRect().top - list.bottom).toBe(16);
+  });
   it.each(["a refused Review backup", "Back from the check page", "a refused Restore backup"])(
     "after %s, another copy can be picked, and Review asks for that one",
     async (after) => {
@@ -616,6 +622,52 @@ describe("Cloud's check page", () => {
       expect(checkOf(el)).toBeNull();
       expect(q(el, "h1")!.textContent).toBe("Restore from Waitron Cloud");
       expect(away).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ["the chosen copy", undefined],
+    ["Review backup when the list is locked", "fixed" as const],
+  ])("Choose another backup puts the cursor on %s", async (_name, selectionNotice) => {
+    const view = approvedView();
+    const older = approvedView("75ad2157-93d0-4438-8c56-7429c45e58ba").point;
+    const { el } = await mountApproved(
+      { view: { ...view, point: older, points: [view.point, older], selectionNotice } },
+      { preview: { ...RESTORABLE_PREVIEW, fiscalSelection: undefined } },
+    );
+    await reviewed(el);
+    await userEvent.click(inCheck(el, "another")!);
+    await pageBefore(el);
+    const chosen = q(el, "[name=backup-copy]:checked");
+    expect((chosen as HTMLInputElement).value).toBe(older.id);
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.activeElement).toBe(selectionNotice ? review(el) : chosen),
+    );
+  });
+
+  it.each(["Back", "a copy that changed"])(
+    "%s puts the cursor on Review backup, also after Choose another backup",
+    async (way) => {
+      const view = approvedView();
+      const { el, previewCloudRestore, prepareRecovery } = await mountApproved({
+        view: { ...view, points: [view.point] },
+      });
+      previewCloudRestore.mockResolvedValueOnce({
+        ...RESTORABLE_PREVIEW,
+        fiscalSelection: undefined,
+      });
+      await reviewed(el);
+      inCheck(el, "another")!.click();
+      await pageBefore(el);
+      if (way === "Back") {
+        await reviewed(el);
+        inCheck(el, "back")!.click();
+      } else {
+        prepareRecovery.mockRejectedValueOnce({ code: "restore.copy_changed" });
+        await confirmCheckPage(el);
+      }
+      await pageBefore(el);
+      await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(review(el)));
     },
   );
 

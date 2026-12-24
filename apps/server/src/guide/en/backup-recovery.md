@@ -133,7 +133,7 @@ For Waitron Cloud, choose **Start Cloud recovery**, enter the code the page show
 The box selects the copy named in Cloud approval or the latest checked copy if approval named
 none. Check the selected copy’s date and time. Enter that copy’s **Master key** or choose its
 recovery pack. You can still choose a different copy after **Review backup**. Enter that copy’s
-master key and review it. If Waitron Cloud has no checked copy yet,
+master key and choose **Review backup** again. If Waitron Cloud has no checked copy yet,
 choose **Check approval** again when a checked copy is available.
 
 Choose a box with enough free disk space for the recovered database and the temporary copies

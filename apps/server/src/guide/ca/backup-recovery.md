@@ -153,7 +153,7 @@ mostra la pàgina i aprova la sol·licitud. Torna al servidor i tria **Comprova 
 
 El servidor selecciona la còpia indicada a l’aprovació o, si no se n’ha indicat cap, l’última còpia verificada.
 Comprova’n la data i l’hora. Escriu la **Clau mestra** d’aquesta còpia o tria el paquet de recuperació. També pots
-canviar de còpia després de triar **Revisa la còpia**. Escriu la clau mestra de l’altra còpia i revisa-la. Si encara
+canviar de còpia després de triar **Revisa la còpia**. Escriu la clau mestra de l’altra còpia i torna a triar **Revisa la còpia**. Si encara
 no hi ha cap còpia verificada, torna a triar **Comprova l’aprovació** quan n’hi hagi una.
 
 Amb **Afegeix un node rèplica**, aquest servidor s’uneix al principal i manté una còpia de les dades del restaurant.

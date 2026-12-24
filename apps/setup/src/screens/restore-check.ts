@@ -51,6 +51,11 @@ export interface RestoreCheckConfirmedDetail {
   oldBoxGone: boolean;
 }
 
+export interface RestoreCheckBackDetail {
+  /** Choose another backup sent the person back, rather than Back. */
+  chooseAnother: boolean;
+}
+
 /**
  * The page's three ticks. The module's entry takes two of them as the request's
  * `recoveryContext`: `off` is `oldBoxGone` and `alone` is `soleRecovery`. `newer` is the person's
@@ -411,8 +416,14 @@ export class SetupRestoreCheck extends LitElement {
     this.#focusAfterUpdate = focus;
   }
 
-  #back(): void {
-    this.dispatchEvent(new CustomEvent("restore-check-back", { bubbles: true, composed: true }));
+  #back(chooseAnother = false): void {
+    this.dispatchEvent(
+      new CustomEvent<RestoreCheckBackDetail>("restore-check-back", {
+        detail: { chooseAnother },
+        bubbles: true,
+        composed: true,
+      }),
+    );
   }
 
   #otherKeyField(): TemplateResult | typeof nothing {
@@ -509,7 +520,7 @@ export class SetupRestoreCheck extends LitElement {
           <wt-button
             variant="primary"
             data-test="another"
-            @click=${() => (this.source === "cloud" ? this.#back() : this.#chooseAnother())}
+            @click=${() => (this.source === "cloud" ? this.#back(true) : this.#chooseAnother())}
             >${t("restore.cannot.another")}</wt-button
           >
         </wt-form-actions>
