@@ -1347,7 +1347,7 @@ restauració continua obert fins que [respongues **La taula ja ha pagat?**](tabl
 per a eixe compte. Després d’un canvi d’emergència, també es pot tancar sol quan torne el servidor
 anterior.
 
-Si el servidor emet un tiquet al tancament de la jornada sense el nom d’un empleat, voràs **El servidor, al tancament de la jornada** al costat del tiquet en **Comandes**.
+Si el servidor emet un tiquet al tancament de la jornada sense el nom de ningú del personal, **Mostra els detalls**, en **Comandes**, mostra **El servidor, al tancament de la jornada** al costat del tiquet.
 
 Per a trobar un compte emés quan va acabar el dia de treball, tria el dia en què es va obrir en
 **Vendes i cobraments**. Per a la declaració d’impostos, usa

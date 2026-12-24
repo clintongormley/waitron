@@ -1404,7 +1404,7 @@ conta aberta tras un cambio de emerxencia ou unha restauración, seguirá aberta
 [respondas a **Pagou esta mesa?**](table-service.md#copied-bill). Tras un cambio de emerxencia,
 tamén pode pecharse soa cando volva o servidor anterior.
 
-Se o servidor emite un tícket ao peche do día sen o nome dun empregado, verás **O servidor, ao peche do día** a carón do tícket en **Pedidos**.
+Se o servidor emite un tícket ao peche da xornada sen o nome de ninguén do persoal, **Amosa os detalles**, en **Pedidos**, mostra **O servidor, ao peche da xornada** a carón do tícket.
 
 Para atopar unha conta emitida ao rematar o día, escolle o día en que se abriu en **Vendas e
 cobramentos**. Para declarar os impostos, usa a [declaración do IVE (modelo 303)](invoices.md#vat-return).
