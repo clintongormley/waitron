@@ -1,3 +1,4 @@
+import { endedGuestVisit } from "./guest-visit.js";
 import { diningTables, floorZones, guestTableOrders, type Transaction } from "@waitron/db";
 import { sql, and, eq, or, isNotNull } from "drizzle-orm";
 
@@ -29,7 +30,29 @@ export async function allowTableOrders(tx: Transaction, tableId: string, submiss
     );
 }
 
-export async function tableGuestOrders(tx: Transaction) {
+export async function closeEndedOrders(tx: Transaction, at: Date, tableId?: string) {
+  const orders = guestTableOrders;
+  const rows = await tx
+    .select({ id: orders.submissionId, pending: orders.pending })
+    .from(orders)
+    .where(
+      and(
+        isNotNull(orders.pending),
+        tableId === undefined ? undefined : eq(orders.tableId, tableId),
+      ),
+    );
+  for (const { id, pending } of rows) {
+    if (pending && (await endedGuestVisit(tx, pending.visit, at.getTime()))) {
+      await tx
+        .update(orders)
+        .set({ pending: null, reason: "visit.ended" })
+        .where(eq(orders.submissionId, id));
+    }
+  }
+}
+
+export async function tableGuestOrders(tx: Transaction, at: Date) {
+  await closeEndedOrders(tx, at);
   const orders = guestTableOrders;
   const rows = await tx
     .select({

@@ -562,9 +562,13 @@ export function mountTillTableRoutes(
   app.get("/api/tables/guest-orders", (c) =>
     run(c, log, async () => {
       const { device } = await requireSession(deps, c, { action: "take-orders" });
-      return deps.db.withReadTransaction(async (tx) => {
+      return withTransaction(deps.db, async (tx) => {
         const scope = await readZoneScope(tx, device.deviceProfileId);
-        return c.json((await tableGuestOrders(tx)).filter((row) => inScope(scope, row.zoneId)));
+        return c.json(
+          (await tableGuestOrders(tx, deps.clock.now().instant)).filter((row) =>
+            inScope(scope, row.zoneId),
+          ),
+        );
       });
     }),
   );

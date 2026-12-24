@@ -1,5 +1,5 @@
 import { ensureToday } from "./floor-today-store.js";
-import { recentTableOrders } from "./guest-approval.js";
+import { closeEndedOrders, recentTableOrders } from "./guest-approval.js";
 import { TABLE_APPROVAL_SETTINGS } from "@waitron/venue-service";
 import { refuseOverSimplifiedLimit } from "@waitron/core";
 import { seatGuests } from "./guest-seat.js";
@@ -332,6 +332,7 @@ export function placeTableOrder(
         const order = await quoteTableOrder(tx, { ...deps, now: () => at }, pass, body, true);
         const submissionId = submission(body.submissionId);
         const { tableId, phoneId, partyId } = order;
+        await closeEndedOrders(tx, at, tableId);
         const waiting = await tx
           .select({ reason: guestTableOrders.reason })
           .from(guestTableOrders)

@@ -1,7 +1,7 @@
 import { recordTableSettlement } from "./till-sale.js";
 import { defaultLayout } from "./testing/floor-sets.js";
 import { closePartyTables } from "./party-close.js";
-import { recentTableOrders, allowTableOrders } from "./guest-approval.js";
+import { recentTableOrders, allowTableOrders, tableGuestOrders } from "./guest-approval.js";
 import { TABLE_APPROVAL_SETTINGS } from "@waitron/venue-service";
 import { bookings } from "@waitron/bookings";
 import { ALLERGEN_NAMES, KITCHEN_ALLERGY_WORDS } from "./i18n/kitchen-allergy.js";
@@ -1527,6 +1527,24 @@ it("ends status and withdrawal when the party finishes before the pass expires",
       error: { code: "visit.ended" },
     });
   }
+  expect(await inTx((tx) => tableGuestOrders(tx, at))).toEqual([]);
+  expect(await db.select().from(guestTableOrders)).toMatchObject([
+    { pending: null, reason: "visit.ended", sentAt: null },
+  ]);
+});
+
+it("releases the table for another phone at visit expiry without a waiter or a list refresh", async () => {
+  const { visit, send, table, id } = await waitingFirstOrder();
+  const end = new Date(visit.endsAt);
+  const next = await scan(table.id, new Date(end.getTime() - 1));
+  const submit = (time: Date) => send(next.pass, randomUUID(), () => time);
+  expect(await submit(new Date(end.getTime() - 1))).toMatchObject({
+    error: { code: "table.waiting" },
+  });
+  expect(await submit(end)).toHaveProperty("state", "waiting");
+  expect(
+    await db.select().from(guestTableOrders).where(eq(guestTableOrders.submissionId, id)),
+  ).toMatchObject([{ pending: null, reason: "visit.ended", sentAt: null }]);
 });
 
 it("reopens a declined table when a waiter seats it", async () => {

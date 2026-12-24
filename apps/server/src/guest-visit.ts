@@ -154,7 +154,7 @@ export async function verifyVisit(tx: Transaction, ring: KeyRing, pass: string, 
   const body = await verifiedPassBody(tx, ring, "table-visit", pass);
   if (!body) return { status: 401, error: "pass.invalid" } as const;
   const visit = JSON.parse(Buffer.from(body, "base64url").toString()) as Visit;
-  if (now >= visit.openedAt + lifetime) return { status: 410, error: "visit.ended" } as const;
+  if (visitExpired(visit, now)) return { status: 410, error: "visit.ended" } as const;
   return visit;
 }
 
@@ -167,6 +167,20 @@ export async function resolveVisit(
 ) {
   const visit = await verifyVisit(tx, ring, pass, now);
   if ("error" in visit) return visit;
+  return resolveStoredVisit(tx, visit, billId);
+}
+
+function visitExpired(visit: Visit, now: number) {
+  return now >= visit.openedAt + lifetime;
+}
+
+export async function endedGuestVisit(tx: Transaction, visit: Visit, now: number) {
+  if (visitExpired(visit, now)) return true;
+  const current = await resolveStoredVisit(tx, visit);
+  return "error" in current && current.error === "visit.ended";
+}
+
+async function resolveStoredVisit(tx: Transaction, visit: Visit, billId?: string) {
   const invalid = { status: 400, error: "request.invalid", field: "billId" } as const;
   const ended = { status: 410, error: "visit.ended" } as const;
   let first = visit.partyId;
