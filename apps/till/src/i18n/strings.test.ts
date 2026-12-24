@@ -1277,3 +1277,18 @@ it("ends staff and schedule empty sentences with a full stop", () => {
       expect(t(key, locale)).toMatch(/\.$/);
   }
 });
+
+it("words closing a paid bill in every language the till ships", () => {
+  const words = ["close_paid.print", "close_paid.email", "close_paid.closed"] as const;
+  const shown = Object.keys(catalogues)
+    .filter((locale) => locale.includes("-"))
+    .map((locale) => [locale, ...words.map((key) => t(key, locale))]);
+  expect(shown.sort()).toEqual([
+    ["ca-ES", "Tanca i imprimeix", "Tanca i envia per correu", "Compte tancat."],
+    ["ca-ES-valencia", "Tanca i imprimix", "Tanca i envia per correu", "Compte tancat."],
+    ["en-GB", "Close and print", "Close and email", "Bill closed."],
+    ["es-ES", "Cerrar e imprimir", "Cerrar y enviar por correo", "Cuenta cerrada."],
+    ["eu-ES", "Itxi eta inprimatu", "Itxi eta bidali e-postaz", "Kontua itxita."],
+    ["gl-ES", "Pecha e imprime", "Pecha e envía por correo", "Conta pechada."],
+  ]);
+});
