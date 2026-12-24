@@ -656,6 +656,9 @@ it("requires a cash source then sends one mixed refund and remembers the drawer"
     );
     expect(root.querySelector('[data-way="cash"]')).toMatchObject({ selected: true });
     const drawer = root.querySelector("wt-combobox")!;
+    const [cash, card] = root.querySelectorAll("wt-choice-tile");
+    expect(drawer.getBoundingClientRect().top - cash!.getBoundingClientRect().bottom).toBe(8);
+    expect(card!.getBoundingClientRect().top - drawer.getBoundingClientRect().bottom).toBe(8);
     expect(drawer.options).toEqual([
       { value: "bar", label: "Bar drawer" },
       { value: "none", label: "Not from a drawer" },
@@ -704,6 +707,7 @@ it("clears a withdrawn drawer and can pay a kept tip from outside the drawer", a
     const send = root.querySelector<HTMLElement>("[data-send-card]")!;
     send.click();
     await expect.poll(() => drawer.error).toBe("That drawer is unavailable.");
+    expect(root.activeElement === drawer).toBe(true);
     expect(drawer.value).toBe("");
     await expect
       .poll(() => drawer.options)
@@ -775,9 +779,19 @@ it("explains why cash from a waiter's float needs a drawer", async () => {
     .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "none" } }));
   await el.updateComplete;
   root.querySelector<HTMLElement>("[data-send-card]")!.click();
-  await expect
-    .poll(() => root.querySelectorAll("wt-dialog")[1]?.querySelector("wt-form-actions")?.error)
-    .toBe("This refund was not made: the cash was taken into a waiter's float.");
+  const error = () =>
+    root.querySelectorAll("wt-dialog")[1]?.querySelector("wt-form-actions")?.error;
+  await expect.poll(error).toBeTruthy();
+  expect
+    .soft(error())
+    .toBe(
+      "This refund was not made: cash taken into a waiter’s float can only be refunded from a drawer.",
+    );
+  root
+    .querySelector("wt-combobox")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));
+  await el.updateComplete;
+  expect(error()).toBe("");
 });
 
 it("follows a cash opening without a push and keeps the recorded refund when the drawer fails", async () => {

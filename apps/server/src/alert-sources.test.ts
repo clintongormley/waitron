@@ -107,6 +107,7 @@ describe("overpaid table bills after closing time", () => {
       key: "bill.overpaid",
       severity: "warning",
       code: "bill.overpaid",
+      screen: "sales",
       since: new Date(closedAt.getTime() - 60_000).toISOString(),
     };
     expect(await read(at)).toEqual([

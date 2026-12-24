@@ -305,7 +305,7 @@ Comes after PR 2, but ask the watcher for its place in the order first: it rebui
   - Tests: each of these states, a switched-off printer, no print agent, and a drawer that opened (nothing shown).
 - [ ] **What starts chosen.** Cash, for every kind of payment, then the till's rule after part is refunded (DESIGN.md:2644-2645). Test a bill paid by card, in cash, by two cards, by cash and card, and on a separate terminal.
 - [ ] **The drawer on the bill (03m).** "Refunded in cash" names its drawer on the line above the date. The box already stores it with the refund (`tender-refund-completion.ts:112-121`); the dashboard's read adds the name. The till's row does not change.
-- [ ] **A waiter's float.** Its count expects all the cash the waiter took and never subtracts a refund (`packages/db/src/waiter-floats.ts`). A named drawer pays the refund, carries the entry and opens, and the float's count is unchanged. Not from a drawer is refused, as the box does today for a till with no drawer (`waiter_float.refund_at_till`). Its dashboard words: "This refund was not made: the cash was taken into a waiter's float." Test both.
+- [ ] **A waiter's float.** Its count expects all the cash the waiter took and never subtracts a refund (`packages/db/src/waiter-floats.ts`). A named drawer pays the refund, carries the entry and opens, and the float's count is unchanged. Not from a drawer is refused, as the box does today for a till with no drawer (`waiter_float.refund_at_till`). Its dashboard words: "This refund was not made: cash taken into a waiter’s float can only be refunded from a drawer." Test both.
 - [ ] **The day and the count**, one test each. The refund counts on the day it is made, not the meal's. During a count, the till's Finish is refused with `drawer.close_changed`. After a count, it belongs to the next one: expected cash can go below zero, and a "needs closing" reminder can appear. Tender by device gains a Dashboard row, which can be negative.
 - [ ] The warning and the alert in the bell lose "Settle them in Find a bill or receipt on a till". Screens 03a, 03b, 03d, 03e, 03l, 03m, 03o. A kept tip on a bill paid in cash gains its Refund button. Guides, with the drawer in `printers.md`. `conventions-ui.md`, "A device opens the drawer…" and "Which drawer opens, and who may open it": add this second path with no device, beside the dashboard's Test open drawer.
 - [ ] `Design rule change:`
@@ -317,6 +317,8 @@ Land-check:
 product: 450-700
 tests: 650-950
 files:
+- apps/server/src/alert-sources.test.ts
+- apps/server/src/overpaid-bill-alert.ts
 - apps/server/src/tender-refund-types.ts
 - scripts/migration-baseline-epoch.json
 - docs/superpowers/plans/2026-12-23-o-a2313-dashboard-corrections.md

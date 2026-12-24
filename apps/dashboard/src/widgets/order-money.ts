@@ -169,6 +169,18 @@ export function cardFields(
   const ways = ui.refundChoices(offers, payments, {
     locale,
     chosen: value.paymentId,
+    afterCash: cash
+      ? html`<wt-combobox
+          name="drawer"
+          required
+          label=${t("orders.detail.cash_from")}
+          .options=${[...drawers.map(({ id, name }) => ({ value: id, label: label("orders.detail.drawer", { printer: name }) })), { value: "none", label: t("orders.detail.no_drawer") }]}
+          .value=${value.drawer ?? ""}
+          .disabled=${busy}
+          .error=${attempted && missingDrawer ? t(value.unavailable ? "orders.detail.drawer_unavailable" : "orders.detail.choose_drawer") : ""}
+          @wt-change=${(e: CustomEvent<{ value: string }>) => change({ ...value, drawer: e.detail.value, unavailable: false })}
+        ></wt-combobox>`
+      : undefined,
     requested: valid ? requested : overpaid,
     busy,
     choose: (offer) => {
@@ -203,20 +215,6 @@ export function cardFields(
     appliedAmount: amount,
     remainder,
     body: html`${field}${ways}${manual && offers.length === 1 ? html`<span>${words["give_back.way_terminal"]}</span>` : nothing}
-      ${
-        cash
-          ? html`<wt-combobox
-              name="drawer"
-              required
-              label=${t("orders.detail.cash_from")}
-              .options=${[...drawers.map(({ id, name }) => ({ value: id, label: label("orders.detail.drawer", { printer: name }) })), { value: "none", label: t("orders.detail.no_drawer") }]}
-              .value=${value.drawer ?? ""}
-              .disabled=${busy}
-              .error=${attempted && missingDrawer ? t(value.unavailable ? "orders.detail.drawer_unavailable" : "orders.detail.choose_drawer") : ""}
-              @wt-change=${(e: CustomEvent<{ value: string }>) => change({ ...value, drawer: e.detail.value, unavailable: false })}
-            ></wt-combobox>`
-          : nothing
-      }
       <p><span class="muted">${t("payments.bill.refund_reason")}:</span> ${reason}</p>`,
   };
 }

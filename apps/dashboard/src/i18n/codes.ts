@@ -1956,14 +1956,14 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este peche de caixón xa non está dispoñible.",
   },
   "waiter_float.refund_at_till": {
-    en: "This refund was not made: the cash was taken into a waiter's float.",
-    es: "No se hizo la devolución porque el efectivo se cobró en el fondo de cambio de un camarero.",
+    en: "This refund was not made: cash taken into a waiter’s float can only be refunded from a drawer.",
+    es: "No se hizo la devolución: el efectivo cobrado en el fondo de cambio de un camarero solo se puede devolver desde un cajón.",
     "ca-ES":
-      "No s’ha fet la devolució perquè els diners es van cobrar al fons de canvi d’un cambrer.",
+      "No s’ha fet la devolució: els diners cobrats al fons de canvi d’un cambrer només es poden retornar des d’un calaix.",
     "ca-ES-valencia":
-      "No s’ha fet la devolució perquè els diners es van cobrar al fons de canvi d’un cambrer.",
+      "No s’ha fet la devolució: els diners cobrats al fons de canvi d’un cambrer només es poden retornar des d’un calaix.",
     "gl-ES":
-      "Non se fixo a devolución porque os cartos se cobraron no fondo de cambio dun camareiro.",
+      "Non se fixo a devolución: os cartos cobrados no fondo de cambio dun camareiro só se poden devolver desde un caixón.",
   },
   ...billSettlementMessages,
   "working_order.not_found": {

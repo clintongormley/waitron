@@ -18,6 +18,7 @@ export function overpaidBillAlertSource(): AlertSource {
         alerts.push({
           key: "bill.overpaid",
           code: "bill.overpaid",
+          screen: "sales",
           severity: "warning",
           since: businessDayBounds(clock, first).endAt,
           params: {

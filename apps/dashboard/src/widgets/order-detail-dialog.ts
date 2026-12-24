@@ -344,6 +344,7 @@ export class OrderDetailDialog extends LitElement {
       if (code === "drawer.assignment_changed" && this.card) {
         this.#submissionId = undefined;
         this.card = { ...this.card, drawer: "", unavailable: true };
+        void this.updateComplete.then(() => this.renderRoot.querySelector("wt-combobox")?.focus());
         this.attempted = true;
         this.api.liveData.invalidate([{ type: "refunds" }]);
         return;
@@ -394,6 +395,7 @@ export class OrderDetailDialog extends LitElement {
       this.settling,
       (value) => {
         this.#submissionId = undefined;
+        this.refusal = null;
         this.card = value;
       },
       this.attempted,
