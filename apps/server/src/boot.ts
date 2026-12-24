@@ -4186,9 +4186,11 @@ async function bootServer(
       venueLocale,
       seams.guestOrder && {
         ...seams.guestOrder,
-        tables: seams.guestOrder.tables ?? {
+        tables: {
+          removals: tableRemovals,
           ring,
           annotators: enabledFloorAnnotators(enabledAtStart),
+          ...seams.guestOrder.tables,
         },
       },
       tradingContext,

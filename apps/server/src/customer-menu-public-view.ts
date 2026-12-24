@@ -7,7 +7,7 @@ import { collectionOrderView } from "./collection-view.js";
 import { checkGuestBasket } from "./guest-order.js";
 import type { TradingContext } from "./trading-context.js";
 import type { KeyRing } from "@waitron/credentials";
-import type { FloorAnnotator } from "@waitron/module";
+import type { FloorAnnotator, TableRemoval } from "@waitron/module";
 import { currentGuestMenu } from "./guest-table.js";
 import { openVisit, tableSummary, verifiedPassBody } from "./guest-visit.js";
 import { prepareMenuAppearance } from "@waitron/customer-menu/appearance";
@@ -177,7 +177,11 @@ const VIEW_CHANGES = new Set([
 
 interface OrderingArea {
   collection?: { ring: KeyRing };
-  tables?: { ring: KeyRing; annotators: readonly FloorAnnotator[] };
+  tables?: {
+    removals?: readonly TableRemoval[];
+    ring: KeyRing;
+    annotators: readonly FloorAnnotator[];
+  };
   visitor?: { code: string; label: string };
   zoneId: string;
   now: () => Date;
@@ -318,6 +322,7 @@ export function createPublicMenuView(
   area?: OrderingArea,
   cfg?: TradingContext,
 ) {
+  const booking = area?.tables?.annotators.find((a) => a.seating)?.seating?.read;
   const renditions = new RenditionCache({ maxPending: 7 });
   let revision = 0;
   let ready: Awaited<ReturnType<typeof buildView>> | undefined;
@@ -463,13 +468,20 @@ export function createPublicMenuView(
         tableOrder:
           area.tables && cfg
             ? (pass: string, body: unknown, serving?: () => boolean, language?: string) => {
-                const deps = { db, cfg, now: area.now, ring: area.tables!.ring };
+                const deps = {
+                  db,
+                  cfg,
+                  now: area.now,
+                  ring: area.tables!.ring,
+                  removals: area.tables!.removals,
+                  booking,
+                };
                 return serving
                   ? placeTableOrder({ ...deps, serving }, pass, body, language)
                   : checkTableOrder(deps, pass, body);
               }
             : undefined,
-        ...(area.tables && tableReads(db, area.now, area.tables)),
+        ...(area.tables && tableReads(db, area.now, area.tables.ring, booking)),
         read: async () => (await readAvailability(db, venueLocale, area)).live,
         async menu(edition?: string, language?: string, collect = false) {
           if (collect) return collectionMenu(edition, language);
@@ -540,9 +552,9 @@ function collectionRoutes(
 function tableReads(
   db: Database,
   now: () => Date,
-  { ring, annotators }: NonNullable<OrderingArea["tables"]>,
+  ring: KeyRing,
+  booking: Parameters<typeof tableSummary>[1],
 ) {
-  const booking = annotators.find((a) => a.seating)?.seating?.read;
   const summary = tableSummary(ring, booking, db);
   return {
     visit: (code: string) =>

@@ -1233,7 +1233,9 @@ it("reports only the area's live menu and availability without taking the write 
     );
   });
   const tableId = crypto.randomUUID();
-  await suite.db.insert(diningTables).values({ id: tableId, label: "Window", zoneId: zone.id });
+  await suite.db
+    .insert(diningTables)
+    .values({ id: tableId, label: "Window", zoneId: zone.id, onFloor: true });
   await suite.db
     .update(floorZones)
     .set({ tableOrdering: "on_their_own" })
@@ -1873,7 +1875,7 @@ async function callFixture() {
       .where(eq(floorZones.id, zone.id));
     await tx
       .insert(diningTables)
-      .values(["Window", "Door"].map((id) => ({ id, label: id, zoneId: zone.id })));
+      .values(["Window", "Door"].map((id) => ({ id, label: id, zoneId: zone.id, onFloor: true })));
     return (await tableCodes(tx, ring, false)).get("Window")!;
   });
   const view = createPublicMenuView(db, "en", {

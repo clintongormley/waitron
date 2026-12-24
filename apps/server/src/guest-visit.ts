@@ -173,11 +173,21 @@ export async function resolveVisit(
   let first = visit.partyId;
   if (!first) {
     const next = visit.joinCount + 1;
-    const table = tx.get<{ count: number }>(
-      sql`select join_count as count from dining_tables where id = ${visit.tableId}`,
-    );
-    if (table?.count === visit.joinCount)
-      return billId === undefined ? { ...visit, bills: [], movedAlone: false } : invalid;
+    const table = tx.get<{ count: number; heldBy: string | null }>(sql`
+      select t.join_count as count, pt.party_id as heldBy from dining_tables t
+      left join party_tables pt on pt.table_id = t.id and pt.left_at is null
+      where t.id = ${visit.tableId}`);
+    if (table?.count === visit.joinCount) {
+      if (billId !== undefined) return invalid;
+      const previousParty = table.heldBy
+        ? {
+            id: table.heldBy,
+            scannedAt: new Date(visit.openedAt).toISOString(),
+            ready: await freeForScan(tx, table.heldBy, visit.phoneId),
+          }
+        : undefined;
+      return { ...visit, bills: [], movedAlone: false, previousParty };
+    }
     first =
       tx.get<{ partyId: string }>(sql`
       select party_id as partyId from party_tables
@@ -263,6 +273,7 @@ export async function resolveVisit(
   return table
     ? {
         ...visit,
+        scannedFree: visit.partyId === null,
         partyId,
         tableId: table.tableId,
         movedAlone: false,

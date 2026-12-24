@@ -8,6 +8,7 @@ export function basketRefresh(
     CustomerMenuPage,
     | "renderRoot"
     | "inert"
+    | "seatingRefused"
     | "onTableChange"
     | "onVisitEnded"
     | "orderRefusal"
@@ -36,11 +37,13 @@ export function basketRefresh(
     if (sent && (change === "visitEnded" || change === "refreshTable"))
       page.orderRefusal = "orderRejected";
     if (change === "visitEnded") page.onVisitEnded?.();
-    if (change === "showTableOrder" || change === "refreshTable")
+    if (change === "table.seated") page.seatingRefused = true;
+    if (change === "table.seated" || change === "showTableOrder" || change === "refreshTable")
       page.onTableChange?.(change === "showTableOrder");
     if (empty || change === "showTableOrder") onEmpty();
     page.requestUpdate();
-    if (sent && !page.inert && change !== "showTableOrder") restoreSend = true;
+    if (sent && !page.inert && change !== "showTableOrder" && change !== "table.seated")
+      restoreSend = true;
     if (restoreSend || change === "dismissSheet")
       requestAnimationFrame(() => {
         const selector = ".dish-warning wt-button, .order-bar wt-button[variant=primary]";
@@ -72,13 +75,18 @@ export async function changedOrder(error: unknown): Promise<Quote | Pause> {
 export async function tableRefusal(error: unknown) {
   if (error instanceof Response && (error.status === 401 || error.status === 410))
     return "visitEnded";
-  if (!(error instanceof Response) || error.status !== 409) return "failed";
+  if (!(error instanceof Response) || ![400, 409].includes(error.status)) return "failed";
   const reply = (await error.json().catch(() => null)) as {
-    error?: { code?: string; params?: { reason?: string } };
+    error?: { code?: string; params?: { reason?: string; field?: string } };
   } | null;
   const code = reply?.error?.code;
+  if (error.status === 400)
+    return code === "request.invalid" && reply?.error?.params?.field === "table.bill"
+      ? "noBill"
+      : "failed";
   if (code === "bill.closed" && reply?.error?.params?.reason === "bill.presented")
     return "bill.presented";
+  if (code === "table.seated") return code;
   if (code === "submission.id_reused") return "showTableOrder";
   if (code === "bill.closed" || code === "table.not_open" || code === "table.guests_needed")
     return "refreshTable";

@@ -3431,6 +3431,7 @@ async function seatedBasket(
   refusal?: string,
   extras: string[] = [],
   recheck?: () => Response,
+  unanswered = false,
 ) {
   const code = crypto.randomUUID();
   const { read, order } = startBasketCheck(code, () => null);
@@ -3458,8 +3459,10 @@ async function seatedBasket(
     if (url === "/_order/api/orders") {
       inFlight = sessionStorage.getItem("guest-send:" + location.pathname);
       sends.push(init!);
-      if (refusal === "wait")
+      if (refusal === "wait" || (unanswered && sends.length === 1))
         return new Response(null, { status: 429, headers: { "Retry-After": "61" } });
+      if (refusal === "table.seated" && sends.length > 1)
+        return Response.json({ table: {}, lineIds: ["pepper"] });
       if (refusal && !refusal.startsWith("allergy")) {
         if (refusal === "bill.closed") bill.billId = "merged";
         return Response.json({ error: { code: refusal, params: {} } }, { status: 409 });
@@ -3487,8 +3490,11 @@ async function seatedBasket(
       payFirst: false,
       call: "none",
       ...questions,
-      bills: [{ ...bill, paid: false }],
-      bill: { ...emptyBill, ...bill },
+      bills: refusal === "table.seated" && !sends.length ? [] : [{ ...bill, paid: false }],
+      bill:
+        refusal === "table.seated" && url === "/_order/api/table"
+          ? undefined
+          : { ...emptyBill, ...bill },
     };
     return Response.json(
       url === "/_order/api/call" ? { table: { ...view, call: "calling" } } : view,
@@ -4060,4 +4066,108 @@ it("locks edits until a reused submission opens Our order without losing the bas
   await page.getByRole("tab", { name: "Menu" }).click();
   await expect.element(page.getByRole("button", { name: /View order/ })).toBeVisible();
   expect(read.mock.calls.filter(([url]) => url === "/_order/api/orders")).toHaveLength(1);
+});
+
+it.each([false, true, "waiting"])(
+  "keeps a free table order until a bill choice and a fresh Send (reload %s)",
+  async (reload) => {
+    await page.viewport(390, 844);
+    const { checks, sends, read } = await seatedBasket(
+      { askGuests: true },
+      "table.seated",
+      [],
+      undefined,
+      reload === "waiting",
+    );
+    const bill = { newBill: { name: null, knownSeated: false } };
+    expect(JSON.parse(String(checks[0]!.body)).table.bill).toEqual(bill);
+    await page.getByRole("button", { name: "Send to the kitchen" }).click();
+    await page.getByRole("button", { name: "3", exact: true }).click();
+    await page.getByRole("button", { name: "Yes", exact: true }).click();
+    await page.getByRole("button", { name: "Molluscs", exact: true }).click();
+    const send = page.getByRole("button", { name: "Send to the kitchen" });
+    await expect.element(send).toBeEnabled();
+    await send.click();
+    if (reload === "waiting") {
+      await expect.element(page.getByRole("alert")).toBeVisible();
+      const original = read.getMockImplementation()!;
+      read.mockImplementation((url, init) => {
+        if (url !== "/_order/api/orders") return original(url, init);
+        read.mockImplementation(original);
+        return Promise.resolve(
+          Response.json({ error: { code: "table.seated", params: {} } }, { status: 409 }),
+        );
+      });
+      await send.click();
+    }
+    const question = page.getByRole("heading", { name: "Which bill is yours?" });
+    await expect.element(question).toBeVisible();
+    await expect.poll(() => question.element().matches(":focus"), { timeout: 800 }).toBe(true);
+    await expect
+      .element(page.getByRole("heading", { name: "Your order" }), { timeout: 1000 })
+      .toBeVisible();
+    const refusal = page.getByRole("alert");
+    await expect
+      .element(refusal, { timeout: 1000 })
+      .toHaveTextContent("Order not sent: this table already has a bill.");
+    const party = { guests: 3, allergies: ["molluscs"] };
+    const first = JSON.parse(String(sends[0]!.body));
+    expect(first.table).toEqual({ bill, party });
+    if (reload === true) {
+      vi.spyOn(PerformanceNavigationTiming.prototype, "type", "get").mockReturnValue("reload");
+      document
+        .querySelector("#customer-menu")!
+        .replaceWith(Object.assign(document.createElement("main"), { id: "customer-menu" }));
+      mountCustomerMenu(document);
+      await expect.element(question).toBeVisible();
+    }
+    await page.getByRole("button", { name: "Bill 1", exact: true }).click();
+    await expect.element(question).not.toBeInTheDocument();
+    await expect.element(refusal).not.toBeInTheDocument();
+    if (reload === true) await page.getByRole("button", { name: /View order/ }).click();
+    await expect.element(send).toBeEnabled();
+    expect(page.getByRole("dialog").query()).toBeNull();
+    await send.click();
+    await expect.element(page.getByRole("dialog", { name: "Before we send it" })).toBeVisible();
+    expect(sends).toHaveLength(1);
+    await send.click();
+    await expect
+      .element(page.getByRole("tab", { name: "Our order" }))
+      .toHaveAttribute("aria-selected", "true");
+    expect(sends).toHaveLength(2);
+    expect(JSON.parse(String(sends[1]!.body))).toMatchObject({
+      table: { bill: { billId: "first" }, party },
+      dishes: first.dishes,
+      submissionId: expect.not.stringMatching(first.submissionId),
+    });
+  },
+);
+
+it("withholds a first Send while a paid party waits for food", async () => {
+  const { orderBill } = await import("./guest-first-order.js");
+  expect(
+    orderBill({
+      bills: [],
+      payFirst: false,
+      askGuests: false,
+      guests: 4,
+      table: { name: "Garden", area: "Outside" },
+      movedAlone: false,
+      ordering: { state: "open" },
+    }),
+  ).toBeUndefined();
+});
+
+it("withholds Send when an apparently free table refuses a first bill", async () => {
+  const { release, sends } = await seatedBasket({ askGuests: true }, "table.seated");
+  const send = page.getByRole("button", { name: "Send to the kitchen" });
+  await expect.element(send).toBeVisible();
+  release(
+    Response.json(
+      { error: { code: "request.invalid", params: { field: "table.bill" } } },
+      { status: 400 },
+    ),
+  );
+  await expect.element(send).not.toBeInTheDocument();
+  expect(sends).toHaveLength(0);
 });

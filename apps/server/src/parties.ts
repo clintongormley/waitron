@@ -212,12 +212,12 @@ export interface PartyCommand {
  */
 export async function seatTable(
   tx: Transaction,
-  cfg: OriginConfig,
+  cfg: Parameters<typeof openTab>[1],
   args: {
     tableId: string;
     guestCount: number | null;
     name?: string | null;
-    operatorId: string;
+    operatorId: string | null;
     zoneConfirmation?: ClosedZoneConfirmation;
   },
 ): Promise<{ partyId: string; tabId: string; revision: number; orderNumber: number }> {
@@ -382,11 +382,16 @@ export async function requireBillOfParty(
 
 async function insertParty(
   tx: Transaction,
-  args: { guestCount: number | null; operatorId: string; name?: string | null },
+  args: { guestCount: number | null; operatorId: string | null; name?: string | null },
 ): Promise<{ partyId: string; revision: number }> {
   const [party] = await tx
     .insert(parties)
-    .values({ guestCount: args.guestCount, openedBy: args.operatorId, name: args.name })
+    .values({
+      guestCount: args.guestCount,
+      openedBy: args.operatorId,
+      openedByCustomer: args.operatorId === null,
+      name: args.name,
+    })
     .returning({ partyId: parties.id, revision: parties.revision });
   return party!;
 }

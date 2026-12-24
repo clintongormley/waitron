@@ -1,3 +1,4 @@
+import { tableBill } from "./working-order-edit-state.js";
 import { paymentDeadline } from "./collection-key.js";
 import { copiedCollection } from "./copied-bill-mark.js";
 import { collectionPreview } from "./collection-view.js";
@@ -78,6 +79,7 @@ function findBillsRelation(
   workingOrderId?: string,
   includeCopies = false,
 ): SQL {
+  const fromTable = tableBill(sql`wo.id`, sql`wo.party_id`);
   const handover = sql`wo.status = 'settled' and wo.party_id is null and wo.collected_at is null
     and (exists(select 1 from working_order_lines wl join ticket_items ti
       on ti.working_order_line_id = wl.id where wl.working_order_id = wo.id)
@@ -115,7 +117,7 @@ function findBillsRelation(
           and (bp.state = 'pending'
             or (bp.state = 'received' and f.collection_candidate = 'waiting_for_payment')))`;
   return sql`with facts as (
-    select wo.id, cs.wanted_at, cs.name as guest_name, wo.trusted_opened_at, case when wo.source = 'customer' and s.id is null then wo.revision end as copy_revision, wo.opened_at, wo.order_number, wo.bill_number, wo.party_id, p.state as party_state,
+    select wo.id, cs.wanted_at, cs.name as guest_name, wo.trusted_opened_at, case when wo.source = 'customer' and s.id is null and not ${fromTable} then wo.revision end as copy_revision, wo.opened_at, wo.order_number, wo.bill_number, wo.party_id, p.state as party_state,
       case when ud.id is null then wo.bill_name else coalesce(wo.bill_name, wo.label) end as bill_name,
       wo.delivery_table_id,
       case when ud.id is not null then
@@ -159,7 +161,7 @@ function findBillsRelation(
     left join unpaid_departures ud on ud.working_order_id = wo.id
     left join parties p on p.id = wo.party_id
     where (${inZones?.(sql`wo.id`) ?? sql`1`}) and (${eligible})
-      and (wo.source <> ${"customer"} or s.id is not null ${includeCopies ? sql`or ${copiedCollection(sql`wo.id`)}` : sql.empty()})
+      and (wo.source <> ${"customer"} or s.id is not null or ${fromTable} ${includeCopies ? sql`or ${copiedCollection(sql`wo.id`)}` : sql.empty()})
   ), bills as (
     select f.*, z.name as zone_name,
       case when f.total_cents + f.corrections > 0

@@ -80,6 +80,7 @@ export interface CounterCollection {
 }
 
 export type FinishPartyArgs = Parameters<typeof finishTable>[1] & {
+  operatorId: string;
   admission: TradingAdmission;
   submissionId?: string;
   cancellations?: FinishCancellation[];

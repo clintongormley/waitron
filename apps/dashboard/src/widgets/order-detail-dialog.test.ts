@@ -151,6 +151,38 @@ it("labels only the guest dish Online and leaves an unknown sender blank", async
   ]);
 });
 
+it.each([false, true])(
+  "shows who opened and finished a guest party (day close %s)",
+  async (dayClose) => {
+    setLocale("en-GB");
+    const shown: OrderDetailDto = {
+      ...detail,
+      party: {
+        ...detail.party!,
+        openedBy: null,
+        openedByCustomer: true,
+        closedBy: null,
+        closedAutomatically: true,
+      },
+      invoices: dayClose
+        ? [{ ...detail.invoices[0]!, rungBy: null, closedByBox: true }]
+        : detail.invoices,
+    };
+    const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+      api: { getOrder: async () => shown, liveData: new LiveData() } as unknown as DashboardApi,
+      orderId: "bill-1",
+    });
+    await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Rosa"));
+    const party = [...el.shadowRoot!.querySelectorAll("h3")].find(
+      (h) => h.textContent === t("orders.detail.party"),
+    )!.parentElement!;
+    expect(party.textContent).toContain("by Online; closed");
+    expect(party.textContent!.trim()).toMatch(
+      dayClose ? /by The box, at the day close$/ : /by Online$/,
+    );
+  },
+);
+
 it("names the box only on the invoice it closed", async () => {
   setLocale("en-GB");
   const shown: OrderDetailDto = {

@@ -1,3 +1,6 @@
+import { ensureToday } from "./floor-today-store.js";
+import { refuseOverSimplifiedLimit } from "@waitron/core";
+import { seatGuests } from "./guest-seat.js";
 import { totalBeforeEdit, refuseOrderOverSimplifiedLimit } from "./stored-order-lines.js";
 import { and, eq, isNull } from "drizzle-orm";
 import { refreshSharedWarnings } from "./kitchen-allergy.js";
@@ -61,6 +64,7 @@ export async function tableOrderTarget(
   at: Date,
   billId: string | undefined,
   send: boolean,
+  booking?: TableDeps["booking"],
 ) {
   const visit = await resolveVisit(tx, ring, pass, at.getTime(), billId);
   if (visit.error !== undefined) {
@@ -68,13 +72,34 @@ export async function tableOrderTarget(
     refuse(visit.status, visit.error, visit.status === 409 ? { billId } : {});
   }
   const selection: { menu: string | null } = { menu: null };
-  const header = await guestTableHeader(tx, visit, at, async (zone) => {
-    const current = await currentGuestMenu(tx, zone, at);
-    selection.menu = current.running;
-    return current.state;
-  });
+  const header = await guestTableHeader(
+    tx,
+    visit,
+    at,
+    async (zone) => {
+      const current = await currentGuestMenu(tx, zone, at);
+      selection.menu = current.running;
+      return current.state;
+    },
+    booking,
+  );
   if (header.ordering.state !== "open") refuse(409, "table.not_open", header.ordering);
   if (header.payFirst) refuse(409, "ordering.not_open", { state: "off", opensAt: null });
+  if (!billId && (visit.partyId === null || ("scannedFree" in visit && visit.scannedFree))) {
+    if (send && visit.partyId) {
+      const current = await tableSummary(ring)(tx, pass, at);
+      if ("table" in current && current.table) refuse(409, "table.seated", current.table);
+    }
+    return {
+      tableId: visit.tableId,
+      previous: "previousParty" in visit ? visit.previousParty : undefined,
+      partyId: visit.partyId,
+      phoneId: visit.phoneId,
+      billId,
+      header,
+      menu: selection.menu,
+    };
+  }
   if (!billId || !visit.partyId) refuse(400, "request.invalid", { field: "table.bill" });
   if (visit.billId !== billId || visit.bills.some((b) => b.billId === billId && b.paid))
     refuse(409, "bill.closed", { billId });
@@ -95,7 +120,11 @@ export async function tableOrderTarget(
   return { partyId: visit.partyId, phoneId: visit.phoneId, billId, header, menu: selection.menu };
 }
 
-type TableDeps = CollectionDeps & { ring: KeyRing };
+type TableDeps = CollectionDeps & {
+  ring: KeyRing;
+  removals?: Parameters<typeof ensureToday>[1] | undefined;
+  booking?: Parameters<typeof tableSummary>[1];
+};
 
 function partyAnswer(value: unknown) {
   if (value === null || value === undefined) return null;
@@ -157,9 +186,16 @@ export async function quoteTableOrder(
   const bill = object(row.bill, "table.bill");
   const starting = "newBill" in bill;
   only(bill, [starting ? "newBill" : "billId"]);
+  if (starting) {
+    const next = object(bill.newBill, "table.bill.newBill");
+    only(next, ["name", "knownSeated"]);
+    if (next.name !== null && typeof next.name !== "string") invalid("table.bill.newBill.name");
+    if (typeof next.knownSeated !== "boolean") invalid("table.bill.newBill.knownSeated");
+  }
   const id = starting ? undefined : bodyId(bill.billId, "billId");
   const at = deps.now();
-  const target = await tableOrderTarget(tx, deps.ring, pass, at, id, send);
+  if (starting && send) await ensureToday(tx, deps.removals ?? [], at);
+  const target = await tableOrderTarget(tx, deps.ring, pass, at, id, send, deps.booking);
   const party = partyAnswer(row.party);
   if (send && target.header.askGuests && party?.guests == null)
     refuse(409, "table.guests_needed", {});
@@ -167,7 +203,9 @@ export async function quoteTableOrder(
   const zone = target.header.place;
   const { menu } = target;
   const offers = await VENUE_SERVICE.listZoneOffers(tx, zone, { at });
-  const saved = await VENUE_SERVICE.readPartyAllergy(tx, target.partyId);
+  const saved = target.partyId
+    ? await VENUE_SERVICE.readPartyAllergy(tx, target.partyId)
+    : { guests: [] };
   const allergies = canonicalAllergens([...saved.guests.map((g) => g.allergens), party?.allergens]);
   const result =
     menu === null
@@ -182,7 +220,9 @@ export async function quoteTableOrder(
           routingOnce(tx, at),
           allergies,
         );
-  if (result.quote.lines.length) {
+  if (!target.billId && result.quote.lines.length)
+    refuseOverSimplifiedLimit(deps.cfg.simplifiedInvoiceLimit, decimal(result.quote.total));
+  if (target.billId && result.quote.lines.length) {
     const before = await totalBeforeEdit(tx, deps.cfg, target.billId);
     if (before !== null)
       await refuseOrderOverSimplifiedLimit(
@@ -238,8 +278,13 @@ export function placeTableOrder(
       if (!deps.serving()) refuse(503, "venue.unavailable", {});
       const at = deps.now();
       return runTableSubmission(tx, pass, value, async (body) => {
-        const { partyId, billId, phoneId, header, party, guestPosition, requested, courses } =
-          await quoteTableOrder(tx, { ...deps, now: () => at }, pass, body, true);
+        const order = await quoteTableOrder(tx, { ...deps, now: () => at }, pass, body, true);
+        const { phoneId, header, party, guestPosition, requested, courses } = order;
+        const { partyId, billId } =
+          order.tableId !== undefined && !order.partyId && party?.guests != null
+            ? await seatGuests(tx, deps.cfg, order.tableId, order.previous, party.guests, at)
+            : order;
+        if (!billId || !partyId) invalid("table.bill");
         if (party) {
           if (party.guests !== null)
             await tx
@@ -256,7 +301,13 @@ export function placeTableOrder(
               : { answer: "none", guests: [] },
             { source: "customer", deviceId: null },
           );
-          if (added) await refreshSharedWarnings(tx, deps.cfg, { partyId });
+          if (added) {
+            await tx
+              .update(parties)
+              .set({ allergyJobAt: at.toISOString() })
+              .where(eq(parties.id, partyId));
+            await refreshSharedWarnings(tx, deps.cfg, { partyId });
+          }
         }
         const groups = await readGroups(tx, partyId);
         const lines = courses.map((product) => ({ product }));

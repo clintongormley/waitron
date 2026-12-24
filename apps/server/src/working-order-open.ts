@@ -411,7 +411,7 @@ export async function parkOrder(
 
 export async function openTab(
   tx: Transaction,
-  cfg: OriginConfig,
+  cfg: TradingContext & { origin: OrderOrigin },
   req: {
     tableId: string;
     lines?: { menuItemId: string; quantity: string }[];

@@ -67,6 +67,14 @@ import { quantity } from "../quantity.js";
 
 const money = (value: string) => formatMoney(value, currentLocale());
 
+function partyCloser(detail: OrderDetailDto) {
+  if (!detail.party?.closedAutomatically)
+    return detail.party?.closedBy ?? t("orders.staff_unknown");
+  return detail.invoices.some((invoice) => invoice.closedByBox)
+    ? t("orders.detail.closed_by_box")
+    : t("customer_menu.online");
+}
+
 const senderLabel = (line: OrderDetailDto["lines"][number]) => {
   if (line.online) return html` · ${t("customer_menu.online")}`;
   if (line.creditedTo === null) return nothing;
@@ -907,7 +915,7 @@ export class OrderDetailDialog extends LitElement {
                           ${detail.party.name ?? t("orders.detail.unnamed_party")}${detail.party.tables.length ? html` · ${detail.party.tables.join(", ")}` : nothing}${detail.party.guestCount === null ? nothing : html` · ${fill("orders.detail.guests", { count: String(detail.party.guestCount) })}`}
                         </p>
                         <p>
-                          ${fill("orders.detail.opened_closed", { opened: date(detail.party.openedAt), by: detail.party.openedBy ?? t("orders.staff_unknown"), closed: detail.party.closedAt === null ? "—" : date(detail.party.closedAt) })}${detail.party.closedAt === null ? nothing : fill("orders.detail.closed_by", { name: detail.party.closedBy ?? t("orders.staff_unknown") })}
+                          ${fill("orders.detail.opened_closed", { opened: date(detail.party.openedAt), by: detail.party.openedByCustomer ? t("customer_menu.online") : (detail.party.openedBy ?? t("orders.staff_unknown")), closed: detail.party.closedAt === null ? "—" : date(detail.party.closedAt) })}${detail.party.closedAt === null ? nothing : fill("orders.detail.closed_by", { name: partyCloser(detail) })}
                         </p>
                       </section>`
                     : nothing

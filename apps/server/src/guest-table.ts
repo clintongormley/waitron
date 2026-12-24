@@ -4,8 +4,17 @@ import { groupBy } from "./group-by.js";
 import { readPaymentsSettings } from "@waitron/payments";
 import { readHeldBillDiscounts } from "./bill-discounts-read.js";
 import { readBillBalance } from "./bill-balance.js";
-import { eq, sql } from "drizzle-orm";
-import { diningTables, parties, floorZones, tableMerges, type Transaction } from "@waitron/db";
+import { memberTables } from "./parties.js";
+import { eq, inArray, sql } from "drizzle-orm";
+import {
+  needsMoving,
+  tableInService,
+  diningTables,
+  parties,
+  floorZones,
+  tableMerges,
+  type Transaction,
+} from "@waitron/db";
 import type { FloorAnnotator } from "@waitron/module";
 import {
   AppError,
@@ -41,7 +50,11 @@ export async function currentGuestMenu(tx: Transaction, zoneId: string, at: Date
 
 export async function guestTableHeader(
   tx: Transaction,
-  visit: { tableId: string; partyId: string | null },
+  visit: {
+    tableId: string;
+    partyId: string | null;
+    previousParty?: { id: string; ready: boolean; scannedAt: string } | undefined;
+  },
   at: Date,
   hours: (zoneId: string) => Promise<"open" | "area_closed" | "outside_hours"> = async (zoneId) =>
     (await currentGuestMenu(tx, zoneId, at)).state,
@@ -61,7 +74,6 @@ export async function guestTableHeader(
       today: diningTables.todayName,
       group: tableMerges.name,
       mergeId: diningTables.mergeId,
-      needsClearingSince: diningTables.needsClearingSince,
     })
     .from(diningTables)
     .innerJoin(floorZones, eq(floorZones.id, diningTables.zoneId))
@@ -76,6 +88,8 @@ export async function guestTableHeader(
     (service === "outside_hours" &&
       visit.partyId !== null &&
       !(await VENUE_SERVICE.closedZoneIdsAt(tx, at, [row.place])).has(row.place));
+  const sinceScan = (time: string | null) =>
+    time && (!visit.previousParty || time > visit.previousParty.scannedAt);
   const header = (state: string, bookedFor: string | null = null) => ({
     place: row.place,
     table: { name: row.group ?? row.today ?? row.label, area: row.area },
@@ -85,21 +99,36 @@ export async function guestTableHeader(
     billRequested: row.mode !== "off" && row.billRequestedAt !== null,
     call: !staffed
       ? "not_offered"
-      : row.callingAt
+      : sinceScan(row.callingAt)
         ? "calling"
-        : row.comingAt && at.getTime() - Date.parse(row.comingAt) < 120_000
+        : row.comingAt &&
+            sinceScan(row.comingAt) &&
+            at.getTime() - Date.parse(row.comingAt) < 120_000
           ? "coming"
           : "none",
     ordering: { state, bookedFor },
   });
   if (service !== "open") return header(service);
-  const members =
-    row.mergeId === null
-      ? [{ id: visit.tableId, needsClearingSince: row.needsClearingSince }]
-      : await tx
-          .select({ id: diningTables.id, needsClearingSince: diningTables.needsClearingSince })
-          .from(diningTables)
-          .where(eq(diningTables.mergeId, row.mergeId));
+  if (visit.previousParty && !visit.previousParty.ready)
+    return header(row.mode === "once_seated" ? "not_seated" : "to_clear");
+  const members = await tx
+    .select({
+      id: diningTables.id,
+      needsClearingSince: diningTables.needsClearingSince,
+      takenOff: diningTables.takenOff,
+      inService: tableInService(diningTables.id).mapWith(Boolean),
+      moving: needsMoving(diningTables.id).mapWith(Boolean),
+    })
+    .from(diningTables)
+    .where(
+      visit.previousParty
+        ? inArray(diningTables.id, await memberTables(tx, visit.previousParty.id))
+        : row.mergeId === null
+          ? eq(diningTables.id, visit.tableId)
+          : eq(diningTables.mergeId, row.mergeId),
+    );
+  if (visit.partyId === null && members.some((m) => m.takenOff || !m.inService || m.moving))
+    return header("menu_only");
   const times: string[] = [];
   for (const member of members) {
     if (tableCondition({ ...member, held: visit.partyId !== null }) === "needs_clearing")
