@@ -126,6 +126,7 @@ export abstract class TillStartup extends LitElement {
   protected battery?: { stop(): void };
   protected bootGeneration = 0;
   protected identityBoot = 0;
+  #pendingBoot?: Promise<void>;
   #setupRevision?: string;
   @state() protected venueDisplayName = "";
   protected themeHash?: string;
@@ -229,6 +230,7 @@ export abstract class TillStartup extends LitElement {
     this.booting = true;
     // `#startBoot` advances `bootGeneration` before its first await.
     const started = this.#startBoot(keepBoard, chooseDevice);
+    this.#pendingBoot = started;
     const generation = this.bootGeneration;
     const restore = this.startup.restore.decide(this.operatorName === "" && !this.loginPending);
     try {
@@ -236,6 +238,7 @@ export abstract class TillStartup extends LitElement {
     } finally {
       if (generation === this.bootGeneration) {
         this.kitchenScreens.keepBoard(false);
+        this.#pendingBoot = undefined;
         this.booting = false;
       }
     }
@@ -621,7 +624,26 @@ export abstract class TillStartup extends LitElement {
       const menu = !offerLoadFailed && !invalidTable && !this.startingScreen;
       const { start, counter } = this.startup.deviceSettings.orderStart();
       if (menu && start === "menu") this.startNewOrder(counter);
-      else this.startup.openStartingScreen();
+      else if (menu && !this.deviceId && this.#pendingBoot) {
+        const address = location.href;
+        const generation = this.bootGeneration;
+        void this.#pendingBoot.then(() => {
+          if (
+            replaced() ||
+            generation !== this.bootGeneration ||
+            this.deviceMode ||
+            location.href !== address ||
+            this.activeTabKey !== initialTab ||
+            this.drill !== initialDrill ||
+            this.startup.orderVisit !== landingVisit ||
+            this.startup.counterHasItems ||
+            this.startup.counterOrderInFlight()
+          )
+            return;
+          const saved = this.startup.deviceSettings.orderStart();
+          if (saved.start === "menu") this.startNewOrder(saved.counter);
+        });
+      } else this.startup.openStartingScreen();
     }
     const needsFloor =
       landsOnFloor || (this.startup.inShell() && this.startup.activeTab() === "floor");

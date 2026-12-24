@@ -940,8 +940,8 @@ export class TillCounterScreen extends LitElement {
   openBasket(view: "basket" | "menu"): void {
     if (!this.store.persisted) this.store.unplaced = view === "menu";
     this.floorBasket = true;
-    this.#emit("counter-pane", { pane: "basket" });
     if (view === "menu" && !this.wide) void this.#showMenu(true);
+    else this.#emit("counter-pane", { pane: "basket" });
   }
 
   returnToOverview(): void {
