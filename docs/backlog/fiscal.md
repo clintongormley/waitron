@@ -71,6 +71,11 @@ full invoice** (#7023), when it can neither email nor print, or when its print j
 lists its correction as not delivered, but still records `closed_how = 'printed'` (`apps/server/src/bill-reopen-close.ts`).
 **Change customer** and **Make it a full invoice** do not say so on the till; only **Alerts** does. After Finish table, the Refund
 window offers to print or email the listed correction (#7012, #7077).
+When a reopened bill's refund gives back money from a payment with its own receipt, closing the bill files two
+corrections: the payment's and the bill's. If neither can print, the till offers only the bill's to print or email. The
+payment's, which can be the one whose amount changed, is only in **Alerts**, and the till does not say so (seen on Finish
+table, 24 December 2026, A2353: `deliverPartialCorrective` lists the payment's, `closeAndDeliverReopenedBill` returns the
+bill's). Nor does the Refund window ask how to send a receipt first on such a bill (`correctionDue` was absent).
 Close without paying (`apps/server/src/close-without-paying-cancel.ts`, `close-without-paying.ts`), Reopen to split
 (`apps/server/src/split-after-print.ts`) and Pay for items (`apps/server/src/pay-for-items.ts`, through
 `split-after-print.ts`) deliver a corrected receipt or credit through `deliverPartialCorrective`. Reopen to split and Pay

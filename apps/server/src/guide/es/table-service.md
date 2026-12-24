@@ -709,7 +709,9 @@ ticket corregido se envía por correo si el último ticket de la cuenta se envi�
 el servidor puede enviar correo; si no, se imprime. Si no puede salir de ninguna de las dos formas,
 aparece en **Avisos** del panel hasta que se imprime o se envía desde la ventana **Devolución** o **Documento para el cliente** o se imprime desde **Buscar cuenta o ticket** en una caja con
 impresora de tickets. Una ventana **Devolución** muestra cada una de esas cuentas que ahora está
-pagada de más; elige una para devolver la diferencia. Si solo hay una, se abre directamente.
+pagada de más; elige una para devolver la diferencia. Si solo hay una, se abre directamente. Si parte
+de la diferencia está en un pago con su propio ticket o factura, solo puedes devolverla. La mesa sigue
+abierta hasta que lo haces y entonces se cierra sola.
 
 Si los clientes van a esperar y recoger la comida en el mostrador, elige **⋮ → Mover esta cuenta →
 El mostrador**. Puedes mover así una cuenta pagada mientras queden platos de cocina por llegar. Una

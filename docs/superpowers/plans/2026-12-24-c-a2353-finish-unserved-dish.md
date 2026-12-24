@@ -43,11 +43,23 @@ Yes. Today nothing goes back and the table cannot be finished with the refund. N
 2. **Ways offered** (`bill-balance.ts`). On a reopened bill whose ordinary payments cannot cover the extra, payments on account count too, in this order (watcher, 24 December 12:02): one ordinary payment that holds the whole extra; if none, one payment on account that holds it all; if neither, ordinary payments first, then payments on account for the rest. Here all 7.80 comes from the 26.70. **The prototype sorts them all by size instead, so it is not to be copied here.** A booking's payment never counts.
 3. **Amount offered** (till). Add what the bill's payments on account can still give back on this device.
 4. **After Finish** (till). On `open`, open Refund for that bill, or the Finish sheet if several bills hold extra. When nothing is left, finish the table without another press.
-5. **Keep as tip** is hidden while the extra lies on a payment on account: the box refuses it today (`bill.below_advances`, ran).
+5. **Keep as tip** is hidden while the extra lies on a payment on account: the box refuses it today (`bill.below_advances`, ran). _As built: hidden once the bill has its own receipt, holds a payment on account, and its ordinary payments can give back less than the extra (`excessCanBeTip`, `bill-money-notice.ts`)._
 6. **Second till** (`bill-refunds.ts`, 6 lines). A refund of extra that is already gone answers `bill.overpaid_changed`, "What this bill was paid over its total has changed.", instead of a sentence about dishes and goodwill.
 7. `finish-table.ts` has 998 lines and the limit is 1,000, so the refund sums in `#readFinishDishes` move to `finish-table-pricing.ts` first, unchanged.
 
 **What is filed** when all 7.80 comes from the payment on account: its receipt goes from 26.70 to 18.90, and the bill's own stays 2.20 with a correction of 0.00 (ran, `base-a2346-probe.txt`, by hand on today's code).
+
+## As built (24 December 2026)
+
+The box review (`receipts/a2353/box-review.md`) found three cases the route above missed. All three are fixed, each with a test:
+
+1. **One cent stopped the correction.** With two VAT rates, a rounding cent landed on a payment on account's line, and the correction was refused after the money had gone back. The cent now goes to the split between base and VAT (`settleBases`, `bill-reopen-change.ts`, a file this plan did not name).
+2. **A dish already partly given back.** Finish now refuses with `bill.dish_holds_goodwill` before any money moves.
+3. **Another dish already given back.** Finish counts that money, so it answers `open` where it used to be refused.
+
+The walk of the till against a real box found one more. "Refunded €7.80 in cash." disappeared after about a tenth of a second, when the table closed by itself. It now stays at the top of the next screen, and the window for a receipt that was not delivered opens even when the table closes first (`till-bill-refund.ts`, `refund-outcome.ts`, `till-app.ts`).
+
+**Left open:** with no printer, the till offers only the bill's own corrected receipt, not the payment on account's (`docs/backlog/fiscal.md`, the entry on receipts that must be printed or emailed).
 
 ## If something fails
 
@@ -125,17 +137,22 @@ On the till, against made-up box answers: 7.80 offered, one Refund press and the
 ## Landing: A2353 Finish table and payments on account
 
 Land-check:
-product: 100-200
-tests: 200-400
+product: 240-320
+tests: 750-900
 files:
 - apps/server/src/finish-party-*
 - apps/server/src/bill-balance*
 - apps/server/src/bill-refunds*
+- apps/server/src/bill-reopen-change.ts
+- apps/server/src/guide/*/table-service.md
 - apps/server/src/testing/advance-bills.ts
 - apps/till/src/api/finish-table-types.ts
 - apps/till/src/screens/finish-table*
 - apps/till/src/screens/bill-money-notice*
 - apps/till/src/widgets/finish-overpaid-sheet*
+- apps/till/src/screens/refund-outcome.ts
+- apps/till/src/screens/till-bill-refund.ts
+- apps/till/src/till-app.ts
 - apps/till/src/till-app-parties-closing.test.ts
 - docs/backlog*
 - docs/superpowers/plans/2026-12-08-f-overpaid-advance-correction.md

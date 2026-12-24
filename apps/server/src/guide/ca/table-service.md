@@ -680,6 +680,8 @@ rectificatiu per correu; si no, l’imprimeix. Si no pot sortir de cap de les du
 impressora de tiquets.
 A **Devolució**, tria un compte amb diners de més per tornar la diferència.
 Si només n’hi ha un, la finestra de devolució s’obre directament.
+Si part de la diferència és en un pagament amb el seu propi tiquet o factura, només la pots retornar.
+La taula continua oberta fins que ho fas i llavors es tanca sola.
 
 Si els clients s’esperaran i recolliran el menjar al taulell, tria **⋮ → Mou aquest compte → El
 taulell**. Pots moure així un compte pagat mentre quedin plats de cuina pendents. Un compte

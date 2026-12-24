@@ -385,6 +385,11 @@ The 2 December refund sheet (frame `2-refund`), with these changes only:
 - The payments it lists include an advance: a receipt-shaped icon (a small portrait rectangle with
   lines) instead of the card icon, **Paid in advance**, and muted "€20.00 · receipt T-0398 · 19 Nov".
   Waitron still chooses cash first, then the newest card, then an advance (2 Dec §3).
+  _2026-12-24 (A2353, the watcher's choice): on a reopened bill whose ordinary payments cannot cover
+  the extra, the refund comes from one payment made in advance if one can hold all of it. If none can,
+  it comes from the ordinary payments first and then from payments made in advance for the rest. A
+  28.90 bill paid 26.70 in advance and 2.20 at the end gives 7.80 back from the 26.70. The choice of
+  cash or card is separate and is still made in this window._
 - **Refund method** (the owner's English, 12 December 2026; "How to refund" in the frames and on
   8 Dec): **To the card** and **In cash** as a full-width pick-one bar
   (`wt-segmented-control`, the chosen option filled with the text colour, DESIGN.md "Tabs, pick-one

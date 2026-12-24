@@ -684,7 +684,8 @@ receipt is emailed when the bill's latest receipt was emailed and not printed, a
 email; otherwise it prints. If it can go neither way, **Alerts** on the dashboard lists it until it is
 printed or emailed from the **Refund** or **Customer document** window, or printed from **Find a bill or receipt** on a till with a receipt printer. A **Refund** window lists
 each bill now paid over; choose one to refund the difference. When there is only one, it opens
-straight away.
+straight away. If part of the difference is in a payment with its own receipt or invoice, you can
+only refund it. The table stays open until you do, then closes by itself.
 
 When the guests will wait and take their food from the counter, choose **⋮ → Move this bill → The
 counter**. You can move a paid bill this way while food from the kitchen is still to come. A bill
