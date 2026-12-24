@@ -4,6 +4,7 @@ import {
   formatMoney,
   type guestMenuWords,
   type GuestDeclarations,
+  type GuestChoice,
   type GuestMember,
 } from "@waitron/shared";
 
@@ -35,4 +36,25 @@ export function courseLabel(
 ) {
   const text = disjunctionList(courses, language);
   return count === 1 ? text : `${new Intl.NumberFormat(language).format(count)} × ${text}`;
+}
+
+export function dishLabels({ allergens, dietary }: GuestDeclarations, words: Words) {
+  return {
+    allergens: allergenLabels(allergens, words).map(({ code, label }) => ({
+      icon: `allergen-${code}`,
+      label,
+    })),
+    diets: dietary.map((diet) => ({ icon: `diet-${diet}`, label: words.text[diet]! })),
+  };
+}
+
+export function namedAllergenLabels(
+  { name, allergens }: Pick<GuestChoice, "name" | "allergens">,
+  words: Words,
+) {
+  return allergenLabels(allergens, words).map(({ code, kinds, label }) => ({
+    icon: `allergen-${code}`,
+    label: `${name}: ${kinds || label}`,
+    category: kinds ? words.text[code] : undefined,
+  }));
 }

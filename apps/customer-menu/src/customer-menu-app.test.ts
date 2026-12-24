@@ -1149,3 +1149,101 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
   expect(JSON.parse(String(posts[3]?.body))).toEqual({ what: "bill", billId: "a" });
   expect(page.getByRole("button", { name: "Pay" }).query()).toBeNull();
 });
+
+it("edits a shared dish with its saved choices, keeps a refusal in place and cancels", async () => {
+  const code = crypto.randomUUID();
+  atPath("/_order/t/" + code);
+  vi.spyOn(PerformanceNavigationTiming.prototype, "type", "get").mockReturnValue("navigate");
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+    for (const prefix of ["guest-visit:", "guest-bill:", "guest-dish:"])
+      sessionStorage.removeItem(prefix + code);
+  });
+  const dish = {
+    ...shareableDish,
+    counted: true,
+    productId: "pepper",
+    menuItemId: "roast",
+    modifiers: [
+      {
+        kind: "options" as const,
+        listId: "heat",
+        name: "Heat",
+        labels: ["Mild", "Hot"],
+        labelIds: ["a", "b"],
+        defaultLabelId: "a",
+      },
+    ],
+  };
+  const ordering = { state: "open" };
+  const line = {
+    ...dish,
+    lineId: "line",
+    canChange: true,
+    variantId: null,
+    options: [{ listId: "heat", labelId: "b" }],
+    extras: [],
+    choices: ["Hot"],
+    quantity: 2,
+    cancelledQuantity: 0,
+    state: "held",
+    price: "13.00",
+    setMenu: null,
+  };
+  const label = { billId: "ours", number: 1, name: null };
+  const writes: unknown[] = [];
+  vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
+    if (url === "/_order/api/visits") return Response.json({ pass: code });
+    if (url === "/_order/api/live/garden")
+      return Response.json({
+        menuVersionId: "lunch",
+        ordering,
+        soldOut: { products: [], optionLabels: [] },
+      });
+    if (url === "/_order/api/dishes/line") {
+      writes.push(JSON.parse(String(init?.body)));
+      if (writes.length === 1)
+        return Response.json({ error: { code: "order.changed" } }, { status: 409 });
+      return Response.json({ table: {} });
+    }
+    return Response.json({
+      table: { name: "Patio", area: "Garden" },
+      ordering,
+      bills: [label],
+      bill: {
+        ...label,
+        ...emptyBill,
+        courses: writes.length === 2 ? [] : [{ name: "Main", after: null, dishes: [line] }],
+      },
+    });
+  });
+  openMenu(
+    "none",
+    {},
+    { ...menu, members: [dish], ordering: { edition: "lunch", maxQuantity: 4 } },
+    undefined,
+    undefined,
+    { order: { place: "garden", label: "Patio", visit: true } },
+  );
+  await page.getByRole("tab", { name: "Our order" }).click();
+  const button = (name: string | RegExp) => page.getByRole("button", { name });
+  await expect.element(button("Change Roast pepper"), { timeout: 1500 }).toBeVisible();
+  await button("Change Roast pepper").click();
+  await button("Decrease Roast pepper").click();
+  await button(/Save.*6.50/).click();
+  await expect.element(page.getByRole("alert")).toHaveTextContent("The order has changed.");
+  expect(writes[0]).toMatchObject({
+    billId: "ours",
+    change: {
+      kind: "edit",
+      quantity: 1,
+      options: line.options,
+      extras: [],
+      expectedPrice: "6.50",
+      courseId: null,
+    },
+  });
+  await button("Cancel dish").click();
+  await expect.element(page.getByText("Nothing ordered yet")).toBeVisible();
+  expect(writes[1]).toMatchObject({ billId: "ours", change: { kind: "cancel" } });
+});

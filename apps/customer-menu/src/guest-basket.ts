@@ -1,3 +1,4 @@
+import type { DishEdit, SavedDish, DishRequest } from "./guest-dish.js";
 import type { CustomerMenuPage } from "./customer-menu-page.js";
 import { findSet, SetSelection, type GuestSet } from "./guest-set-menu.js";
 import { courseLabel } from "./customer-menu-dish.js";
@@ -612,7 +613,12 @@ export class GuestBasket {
             </wt-foot-button-bar>`,
       };
     };
-    const detail = (dish: Dish | undefined, excluded: readonly string[], close: () => void) => {
+    const detail = (
+      dish: Dish | undefined,
+      excluded: readonly string[],
+      close: () => void,
+      edit?: DishEdit,
+    ) => {
       if (!dish || !orderable(dish) || dishSoldOut(dish)) {
         this.#draft = undefined;
         return;
@@ -620,11 +626,21 @@ export class GuestBasket {
       if (this.#draft?.dish !== dish)
         this.#draft = {
           dish,
-          picks: defaults(
-            dish.modifiers,
-            dish.variants.find((v) => !soldOut(v) && !choiceCaution(v, excluded))?.variantId,
-          ),
-          count: 1,
+          picks: edit
+            ? {
+                variant: edit.variantId ?? undefined,
+                answers: Object.fromEntries(edit.options.map((o) => [o.listId, o.labelId])),
+                extras: Object.fromEntries(
+                  edit.extras.flatMap((g) =>
+                    g.picks.map((p) => [g.listId + "/" + p.productId, p.quantity]),
+                  ),
+                ),
+              }
+            : defaults(
+                dish.modifiers,
+                dish.variants.find((v) => !soldOut(v) && !choiceCaution(v, excluded))?.variantId,
+              ),
+          count: edit?.quantity ?? 1,
         };
       const draft = this.#draft;
       const { picks } = draft;
@@ -632,7 +648,14 @@ export class GuestBasket {
       if (soldOut({ variantId: picks.variant })) delete picks.variant;
       const line = lineFor(dish, picks, draft.count);
       const current = this.#counts.get(line.id)?.count ?? 0;
-      const remaining = menu.ordering!.maxQuantity - current;
+      const remaining = edit?.quantity ?? menu.ordering!.maxQuantity - current;
+      const pending = edit?.result === "pending";
+      const submit = (change: DishRequest["change"]) => {
+        if (!edit || pending) return;
+        edit.result = "pending";
+        this.refresh();
+        edit.send({ lineId: edit.lineId, billId: edit.billId, change });
+      };
       const missingVariant = dish.variants.length > 0 && !picks.variant;
       const blocked = line.excess !== undefined || (!line.missing && draft.count > remaining);
       const prompt = missingVariant
@@ -657,9 +680,18 @@ export class GuestBasket {
             () => {
               picks.variant = item.variantId;
             },
-            soldOut(item) || !!choiceCaution(item, excluded),
+            !!edit || soldOut(item) || !!choiceCaution(item, excluded),
           ),
         ...controls(picks, excluded, ""),
+        cancel: edit
+          ? html`<wt-button
+                lang=${language}
+                ?disabled=${pending}
+                @click=${() => submit({ kind: "cancel" })}
+                >${text.cancelDish}</wt-button
+              >
+              ${formMessage(edit.result && !pending ? (text[edit.result] ?? text.checkFailed!) : "")}`
+          : nothing,
         foot: html`<wt-foot-button-bar class="order-bar" layout="row" lang=${language}>
           ${stepper(
             line.id,
@@ -674,23 +706,43 @@ export class GuestBasket {
           )}
           <wt-button
             variant="primary"
-            ?disabled=${blocked}
+            ?disabled=${blocked || pending}
             @click=${(event: MouseEvent) => {
               if (blocked) return;
               if (missingVariant || line.missing) {
                 jump(event);
                 return;
               }
+              if (edit)
+                return submit({
+                  kind: "edit",
+                  quantity: draft.count,
+                  options: line.selection.options,
+                  extras: line.selection.extras,
+                  expectedPrice: line.amount,
+                  courseId: null,
+                });
               this.#set(line.id, current + draft.count, dish.menuItemId, picks);
               this.#draft = undefined;
               close();
             }}
-            >${prompt ?? html`<span class="order-summary"><span>${text.add}</span> <span>${money(line.amount)}</span></span>`}</wt-button
+            >${prompt ?? html`<span class="order-summary"><span>${edit ? text.save : text.add}</span> <span>${money(line.amount)}</span></span>`}</wt-button
           >
         </wt-foot-button-bar>`,
       };
     };
     return {
+      changeButton:
+        (open: (dish: Dish, event: MouseEvent, line: SavedDish) => void) => (line: SavedDish) => {
+          const dish = findGuestDish(menu.members, (item) => item.menuItemId === line.menuItemId);
+          if (!dish || !orderable(dish) || dishSoldOut(dish)) return;
+          return html`<wt-button
+            lang=${language}
+            aria-label=${text.changeDish!.replace("{dish}", () => dish.name)}
+            @click=${(event: MouseEvent) => open(dish, event, line)}
+            >${text.change}</wt-button
+          >`;
+        },
       detail,
       setDetail,
       canChoose,

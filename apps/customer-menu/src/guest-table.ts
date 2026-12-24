@@ -1,4 +1,5 @@
-import { sendDish, type DishRequest } from "./guest-dish.js";
+export type { DishRequest, DishEdit } from "./guest-dish.js";
+import { sendDish, type DishRequest, type SavedDish } from "./guest-dish.js";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
 import { formatDecimalInput } from "@waitron/ui-core/decimal-input";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -29,7 +30,7 @@ export interface GuestTable {
     courses: {
       name: string;
       after: string | null;
-      dishes: {
+      dishes: ({
         quantity: number;
         unit?: string;
         cancelledQuantity: number;
@@ -38,7 +39,7 @@ export interface GuestTable {
         price: string;
         setMenu: string | null;
         state: "held" | "not_started" | "sent" | "preparing" | "ready" | "served";
-      }[];
+      } & ({ canChange?: false } | ({ canChange: true } & SavedDish)))[];
     }[];
   };
 }
@@ -281,6 +282,7 @@ export function tableTabs(
   { text, language }: ReturnType<typeof guestMenuWords>,
   money: (value: string) => string,
   menu: TemplateResult,
+  edit?: (dish: SavedDish) => TemplateResult | undefined,
 ) {
   const quantity = (amount: number, unit?: string) =>
     formatDecimalInput(String(amount), language) + (unit ? " " + unit : "");
@@ -313,6 +315,7 @@ export function tableTabs(
                     <span>${dish.name}</span
                     >${dish.choices.length ? html`<span class="description">${dish.choices.join(", ")}</span>` : nothing}
                     ${dish.setMenu === null ? nothing : html`<span class="description" lang=${language}>${text.inSet!.replace("{set}", () => sets.get(dish.setMenu!)!)}</span>`}
+                    ${dish.canChange ? edit?.(dish) : nothing}
                   </div>
                   <div class="dish-state">
                     ${dish.setMenu === null || dish.price !== "0.00" ? html`<span>${dish.setMenu === null ? "" : "+"}${money(dish.price)}</span>` : nothing}

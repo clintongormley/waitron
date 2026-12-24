@@ -1,5 +1,5 @@
 import { type MenuUnavailable, contentLanguageDisplayName, guestMenuWords } from "@waitron/shared";
-import { followTable } from "./guest-table.js";
+import { followTable, type DishRequest } from "./guest-table.js";
 import { guestVisit } from "./guest-visit.js";
 import { addMenuFont } from "./customer-menu-page.js";
 import type { CustomerMenuSnapshot } from "./customer-menu-snapshot.js";
@@ -125,23 +125,29 @@ function watchAvailability(
   const { place, label } = order;
   page.place = order.visit ? undefined : label;
   const refreshTable = order.visit
-    ? followTable(guestVisit(main), page.menu!.language, (view, selected) => {
-        page.table = view;
-        if (selected || !view || view.movedAlone) page.chooseBill = false;
-        page.place = view?.table.name;
-        page.area = view?.table.area;
-      })
+    ? followTable(
+        guestVisit(main),
+        page.menu!.language,
+        (view, selected) => {
+          page.table = view;
+          if (selected || !view || view.movedAlone) page.chooseBill = false;
+          page.place = view?.table.name;
+          page.area = view?.table.area;
+        },
+        (result) => page.dishResult(result),
+      )
     : undefined;
+  if (refreshTable) page.sendDish = (dish) => void refresh(undefined, undefined, dish);
   page.orderState = "pending";
   let timer: number | undefined;
   let request: AbortController | undefined;
   let issued = 0;
   let applied = 0;
-  async function refresh(selection?: string, what?: string) {
+  async function refresh(selection?: string, what?: string, dish?: DishRequest) {
     const sequence = ++issued;
     request ??= new AbortController();
     const { signal } = request;
-    void refreshTable?.(signal, selection, what);
+    void refreshTable?.(signal, selection, what, dish);
     try {
       const response = await fetch("/_order/api/live/" + encodeURIComponent(place), {
         signal,
