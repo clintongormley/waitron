@@ -62,6 +62,7 @@ export function guestApproval(
   const { previous, reasons } = order;
   return html`<wt-dialog
     class="guest-review"
+    dismiss-on-backdrop
     ${trackDialog()}
     .open=${true}
     .heading=${[order.room, order.table].join(" · ")}

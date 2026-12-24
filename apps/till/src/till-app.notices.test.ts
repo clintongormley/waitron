@@ -206,6 +206,27 @@ describe("the staff notices an open till keeps", () => {
     },
   );
 
+  it.each(["backdrop", "Escape"])(
+    "leaves the waiting bar after closing Review by %s",
+    async (how) => {
+      const { el, api } = await mountAtPin(vi.fn().mockResolvedValue(withNotices([])));
+      const client = new TillApi("", async () => Response.json([waiting]));
+      api.getGuestOrders = client.getGuestOrders.bind(client);
+      await signIn(el);
+      await settle(el);
+      const review = () =>
+        strip(el).node!.shadowRoot!.querySelector("[data-order-strip] wt-button")!;
+      pastEarlyPress();
+      await userEvent.click(review());
+      const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+      expect(dialog.open).toBe(true);
+      if (how === "Escape") await userEvent.keyboard("{Escape}");
+      else await userEvent.click(document.body, { force: true, position: { x: 4, y: 4 } });
+      await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
+      expect(review()).toBeVisible();
+    },
+  );
+
   it.each(["accept", "decline"])("shows the quote and guards a press before %s", async (kind) => {
     const { el, api } = await mountAtPin(vi.fn().mockResolvedValue(withNotices([])));
     const answers: unknown[] = [];
