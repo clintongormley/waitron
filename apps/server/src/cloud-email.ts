@@ -20,6 +20,7 @@ export interface CloudEmailGrant {
   expiresAt: string;
   enabled: boolean;
   paid?: boolean;
+  collectionMail?: boolean;
 }
 const record = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v);
@@ -417,6 +418,7 @@ export type CloudStaffNotice = CloudEmailDetails &
     | {
         class: "invoice";
         facts: {
+          orderUrl?: string;
           invoiceNumber: string;
           invoiceType: string;
           total: string;
@@ -624,6 +626,14 @@ async function sendCloudMail(
     (typedRetry && !paid)
   )
     return { status: "refused" };
+  if (grant.collectionMail !== true) {
+    if (message.class === "collection_ready") return { status: "refused" };
+    if (message.class === "invoice" && message.facts.orderUrl !== undefined) {
+      const facts = { ...message.facts };
+      delete facts.orderUrl;
+      message = { ...message, facts };
+    }
+  }
   const { pdf, ...template } =
     message.class === "invoice" ? message : { ...message, pdf: undefined };
   if (pdf && (pdf.bytes.length === 0 || pdf.bytes.length > 1024 * 1024))

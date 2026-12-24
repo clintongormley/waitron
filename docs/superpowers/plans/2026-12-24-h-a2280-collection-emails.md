@@ -15,7 +15,7 @@
 - [ ] **Ready.** Share both the waiting-order decision from `counter-ready.ts` and eligibility from `listCounterWaiting` in Shared with plain inputs. Leave held orders alone. After due releases in the primary’s existing job, check today’s settled, released, uncancelled, uncollected orders without a Ready row. Use batched `readOrderProgress` and the shared decision. This includes Now, Start now, nothing to cook and cancellation of the last outstanding dish.
 - [ ] **Send once.** Add `collection_ready` to the kind check, person exception and lifetime map. In the transaction enqueue once with order ID as subject and `collection_ready:<id>` as dedupe key. Use a 30-second Undo delay via nextAttemptAt and one hour from enqueue to expiry. Register `collection-ready-mail.ts` at boot. At claim recheck the same conditions and saved address. Cancel on cancellation or handover, defer temporary unreadiness with `later`. Retry only clear refusals on the existing account-mail schedule. Never repeat uncertain sends. A claim cannot recall mail already in flight.
 
-**Dependencies** · Start at G’s confirmed base. Rebase on main after #6996 and O’s routes land, then regenerate the baseline. O’s send returns `{workingOrderId, orderKey}`. Require G’s page to open the mailed URL signed out on a second phone before landing. Build alongside lane A’s D768 (watcher, 24 Dec 01:51). H proposed optional invoice facts.orderUrl and collection_ready facts.orderNumber to A. Check both ends before landing. Send the Ready notice through the paid relay. Omit the invoice link from Cloud until A confirms support (watcher 02:20). Local mail alone leaves Cloud venues out.
+**Dependencies** · Start at G’s confirmed base. Rebase on main after #6996 and O’s routes land, then regenerate the baseline. O’s send returns `{workingOrderId, orderKey}`. Require G’s page to open the mailed URL signed out on a second phone before landing. Build alongside lane A’s D768 (watcher, 24 Dec 01:51). H proposed optional invoice facts.orderUrl and collection_ready facts.orderNumber to A. Check both ends before landing. For each paid Cloud send or retry, include the receipt’s orderUrl and allow Ready only when emailRelay.grant.collectionMail is true. Otherwise send the receipt without the link and withhold Ready (watcher, H questions, 24 Dec 03:47).
 
 **Checks** · Run named cases red then green. In `collection-send.test.ts` compare reply, replay and receipt retry URLs, check unrelated recipients, changed or absent host and expiry. In `bill-payments-loop.test.ts` drive the job with no phone through partial preparation, final dish, line cancellation, release without cooking, Undo then redo and restart. Inspect one queue row and run `runMailPass` through refusal, unknown outcome, cancellation and handover before claim. Check both transports, the paid grant in `cloud-email.test.ts`, and the link wording in the receipt’s fallback language. Check the new kind in `outgoing-mail.test.ts`. Draw both messages on a phone for P and the owner.
 
@@ -27,7 +27,7 @@ Rebuild on latest main, no reserved slot. Count generated reset lines separately
 ```text
 Land-check:
 product: 200-330
-tests: 180-330
+tests: 180-370
 files:
 - docs/superpowers/plans/2026-12-24-h-a2280-collection-emails.md
 - apps/server/src/boot.ts

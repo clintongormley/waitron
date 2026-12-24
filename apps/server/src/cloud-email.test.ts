@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { expect, it, vi } from "vitest";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
-import { requestSetupCloudEmailGrant, sendCloudEmail } from "./cloud-email.js";
+import { requestSetupCloudEmailGrant, sendCloudEmail, sendCloudMailRetry } from "./cloud-email.js";
 import { createCloudConnection } from "./cloud-client.js";
 import type { SavedCloudState } from "./cloud-client-types.js";
 
@@ -468,31 +468,63 @@ it.each([[undefined], ["pin_recovery"]] as const)(
   assertSignedEmail,
 );
 
-it("keeps collection Ready off the unpaid relay", async () => {
-  const f = await installationFixture(undefined, {
-    email: async (_v, _saved, _req, res) => {
-      res.end("{}");
-    },
-  });
-  try {
-    const submits = () => f.requests.filter((request) => request[2] === "email-submit");
-    const payload = {
-      class: "collection_ready" as const,
-      recipient: "guest@example.org",
-      displayName: "Bistro",
-      locale: "en",
-      timeZone: "Europe/Madrid",
-      expiresAt: new Date(Date.now() + 3600000).toISOString(),
-      facts: { orderNumber: 42 },
-    };
-    await f.client.sendEmail({ ...grant(), paid: false }, randomUUID(), payload);
-    expect(submits()).toHaveLength(0);
-    await f.client.sendEmail({ ...grant(), paid: true }, randomUUID(), payload);
-    expect(submits()).toHaveLength(1);
-  } finally {
-    await f.close();
-  }
-});
+it.each([sendCloudEmail, sendCloudMailRetry])(
+  "checks collection support and paid access on %s",
+  async (send) => {
+    const f = await installationFixture(undefined, {
+      email: async (_v, _saved, _req, res) => {
+        res.end("{}");
+      },
+    });
+    try {
+      const submits = () => f.requests.filter((request) => request[2] === "email-submit");
+      const payload = {
+        class: "collection_ready" as const,
+        recipient: "guest@example.org",
+        displayName: "Bistro",
+        locale: "en",
+        timeZone: "Europe/Madrid",
+        expiresAt: new Date(Date.now() + 3600000).toISOString(),
+        facts: { orderNumber: 42 },
+      };
+      await f.client.refresh();
+      const saved = JSON.parse(
+        await readFile(join(f.stateDir, "cloud/connection.json"), "utf8"),
+      ) as SavedCloudState;
+      const paid = { ...grant(), paid: true };
+      const supported = { ...paid, collectionMail: true };
+      await send(saved, { ...supported, paid: false }, randomUUID(), payload);
+      expect(submits()).toHaveLength(0);
+      await send(saved, paid, randomUUID(), payload);
+      expect.soft(submits()).toHaveLength(0);
+      await send(saved, supported, randomUUID(), payload);
+      const orderUrl = "https://lunch.example.org/_order/o/private";
+      const invoice = {
+        ...payload,
+        class: "invoice" as const,
+        facts: {
+          invoiceNumber: "F/1",
+          invoiceType: "F1",
+          total: "12.00",
+          duplicate: false,
+          orderUrl,
+        },
+        pdf: { filename: "F-1.pdf", bytes: Buffer.from("%PDF-1.7") },
+      };
+      await send(saved, paid, randomUUID(), invoice);
+      await send(saved, supported, randomUUID(), invoice);
+      const bodies = submits().map((v) => JSON.parse(String(v[7])));
+      expect.soft(bodies.at(-2).facts).not.toHaveProperty("orderUrl");
+      expect(bodies).toMatchObject([
+        { class: "collection_ready", facts: { orderNumber: 42 } },
+        { class: "invoice", facts: { invoiceNumber: "F/1" }, attachment: { filename: "F-1.pdf" } },
+        { class: "invoice", facts: { orderUrl } },
+      ]);
+    } finally {
+      await f.close();
+    }
+  },
+);
 
 it("submits a signed 1 MiB invoice PDF and refuses a larger PDF before sending", async () => {
   const id = randomUUID();

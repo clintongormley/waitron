@@ -117,6 +117,7 @@ export async function composeInvoiceEmail({
         ...cloud,
         facts: {
           invoiceNumber,
+          ...(orderUrl && { orderUrl }),
           invoiceType: invoiceType ?? "F2",
           total,
           duplicate: document.duplicate === true,

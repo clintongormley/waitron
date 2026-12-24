@@ -439,13 +439,13 @@ it("links the paid collection receipt and its retry only for the guest while the
   expect.soft(message.text).toContain(label + ":\n" + url);
   expect.soft(message.html).toContain(`<a href="${url}">${label}</a>`);
   expect(message.staffNotice).toMatchObject({ class: "invoice" });
-  expect(message.staffNotice).not.toHaveProperty("facts.orderUrl");
+  expect.soft(message.staffNotice).toHaveProperty("facts.orderUrl", url);
   expect(JSON.stringify(mail)).not.toContain(orderKey);
   const retry = await withTransaction(suite.db, (tx) => owner.readRetry(tx, mail!));
   origin = "https://new.example.org";
-  expect((await owner.compose(retry!.prepared, mail!)).text).toContain(
-    origin + "/_order/o/" + orderKey,
-  );
+  const resent = await owner.compose(retry!.prepared, mail!);
+  expect(resent.text).toContain(origin + "/_order/o/" + orderKey);
+  expect(resent.staffNotice).toHaveProperty("facts.orderUrl", origin + "/_order/o/" + orderKey);
   const other = await owner.compose({ ...delivery!, recipient: "other@example.org" }, mail!);
   expect(other.html).toBeUndefined();
   expect(other.text).not.toContain(orderKey);
