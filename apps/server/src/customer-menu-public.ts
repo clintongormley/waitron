@@ -288,13 +288,15 @@ export function createCustomerMenuApp(
     const collection = view.ordering?.collection;
     const tableOrder = view.ordering?.tableOrder;
     const token = /^Bearer (.+)$/i.exec(c.req.header("Authorization") ?? "")?.[1];
+    const lineId = tableOrder && /^\/_order\/api\/dishes\/([a-f0-9-]+)$/.exec(pathname)?.[1];
+    if (lineId && !isUuid(lineId)) return c.notFound();
     const orders = (collection || tableOrder) && pathname === "/_order/api/orders";
     const checking = (collection || pass || tableOrder) && pathname === "/_order/api/check";
     const tableCheck =
       checking && pass && c.req.header("Authorization") === "Bearer " + pass
         ? view.ordering?.check
         : undefined;
-    const withoutPass = orders || (checking && !tableCheck);
+    const withoutPass = lineId || orders || (checking && !tableCheck);
     const unavailable = () => {
       if (!paymentRoute && !withoutPass) return c.body(null, 503);
       c.header("Retry-After", "1");
@@ -302,7 +304,7 @@ export function createCustomerMenuApp(
     };
     const visit = pathname === VISITS ? view.ordering?.visit : undefined;
     const call = pathname === "/_order/api/call" ? view.ordering?.call : undefined;
-    const post = checking || orders || visit || call;
+    const post = lineId || checking || orders || visit || call;
     const tableRead = /^\/_order\/api\/table(?:\/([^/]+))?$/.exec(pathname);
     const refresh = tableRead ? view.ordering?.table : undefined;
     if (refresh && method !== "GET")
@@ -549,21 +551,25 @@ export function createCustomerMenuApp(
             : c.json({ error: result.error }, result.status);
         };
         const named = object(body) ? body : {};
-        if (signed && (named.table === undefined || named.collection !== undefined))
+        if (!lineId && signed && (named.table === undefined || named.collection !== undefined))
           return invalid("table");
         // The table page sends its check without naming a table.
         const forTable =
           !collection ||
           (named.collection === undefined && (checking || named.table !== undefined));
-        if (tableOrder && named.table !== undefined && named.collection === undefined) {
+        if (
+          tableOrder &&
+          (lineId || (named.table !== undefined && named.collection === undefined))
+        ) {
           if (!signed) return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
           const wait = waitForPass(token);
           if (wait) return busy(wait);
           const result = await tableOrder(
             token,
             body,
-            orders ? serving : undefined,
+            orders || lineId ? serving : undefined,
             c.req.header("Accept-Language"),
+            lineId,
           );
           return serving() ? answered(result) : unavailable();
         }
