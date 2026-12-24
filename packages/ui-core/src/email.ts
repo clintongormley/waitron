@@ -62,7 +62,7 @@ export function renderEmail({ light, dark }: WaitronDefaults, mail: Email) {
   const rows = mail.rows
     ?.map(
       ([label, value]) =>
-        `<tr><th scope="row" style="text-align:left;font-weight:400;padding:6px 12px 6px 0">${escape(label)}</th><td style="text-align:right;font-variant-numeric:tabular-nums;padding:6px 0">${escape(value)}</td></tr>`,
+        `<tr><th scope="row" style="overflow-wrap:normal;text-align:left;font-weight:400;padding:6px 12px 6px 0">${escape(label)}</th><td style="text-align:right;font-variant-numeric:tabular-nums;padding:6px 0">${escape(value)}</td></tr>`,
     )
     .join("");
   const html = `<!doctype html><html lang="${escape(mail.language)}"><head>

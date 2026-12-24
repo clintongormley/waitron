@@ -119,3 +119,27 @@ it("keeps each report label beside its escaped value between the total and the l
     /€19.69.*<tr>.*A &amp; B<.*&lt;first&gt;<.*<\/tr><tr>.*Tips<.*€3.10<.*<\/tr>.*>Report</s,
   );
 });
+
+it("keeps the bank label in one piece next to a named account on a phone", () => {
+  const { html } = renderEmail(WAITRON_DEFAULTS, {
+    sender: "Cafe",
+    language: "en",
+    title: "Bank account changed",
+    rows: [["Before:", "ES91 •••• •••• •••• •••• 1332 (Banco Santander, S.A.)"]],
+  });
+  const phone = document.createElement("iframe");
+  phone.width = "390";
+  document.body.append(phone);
+  try {
+    const doc = phone.contentDocument!;
+    doc.open();
+    doc.write(html);
+    doc.close();
+    const label = doc.createRange();
+    label.selectNodeContents(doc.querySelector("th")!);
+    expect(label.getClientRects()).toHaveLength(1);
+    expect(doc.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+  } finally {
+    phone.remove();
+  }
+});
