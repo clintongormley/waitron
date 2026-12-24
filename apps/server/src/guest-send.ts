@@ -523,8 +523,8 @@ async function visitOrder(
   submissionId: string,
   withdraw: boolean,
 ) {
-  const visit = await verifyVisit(tx, deps.ring, pass, deps.now().getTime());
-  if ("error" in visit) refuse(visit.status, visit.error, {});
+  const visit = await resolveVisit(tx, deps.ring, pass, deps.now().getTime());
+  if (visit.error !== undefined) refuse(visit.status, visit.error, {});
   const key = and(
     eq(guestTableOrders.submissionId, submissionId),
     eq(guestTableOrders.phoneId, visit.phoneId),

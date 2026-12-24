@@ -1,5 +1,6 @@
 import { recordTableSettlement } from "./till-sale.js";
 import { defaultLayout } from "./testing/floor-sets.js";
+import { closePartyTables } from "./party-close.js";
 import { recentTableOrders, allowTableOrders } from "./guest-approval.js";
 import { TABLE_APPROVAL_SETTINGS } from "@waitron/venue-service";
 import { bookings } from "@waitron/bookings";
@@ -1504,6 +1505,28 @@ it("allows only the submitting visit to check or take back an order", async () =
     state: "withdrawn",
     submissionId: id,
   });
+});
+
+it("ends status and withdrawal when the party finishes before the pass expires", async () => {
+  const { deps, id, visit, table } = await waitingFirstOrder();
+  await inTx(async (tx) => {
+    const { partyId } = await seatTable(tx, deps.cfg, {
+      tableId: table.id,
+      guestCount: 2,
+      operatorId: ALEX,
+    });
+    await tx
+      .update(parties)
+      .set({ state: "closed", closedAt: at.toISOString() })
+      .where(eq(parties.id, partyId));
+    await closePartyTables(tx, partyId);
+  });
+  for (const action of [tableOrderStatus, withdrawTableOrder]) {
+    expect(await action(deps, visit.pass, id)).toMatchObject({
+      status: 410,
+      error: { code: "visit.ended" },
+    });
+  }
 });
 
 it("reopens a declined table when a waiter seats it", async () => {
