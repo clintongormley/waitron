@@ -220,6 +220,7 @@ function shown(billId: string, day = OPENED) {
       sql`select order_number as orderNumber from working_orders where id = ${billId}`,
     );
     const report = await overpaidReport(tx, await readVenueClock(tx), day);
+    const listed = report.rows.filter((row) => row.orderNumber === orderNumber);
     return {
       findABill: found.map((row) => ({
         amount: row.amount,
@@ -228,12 +229,19 @@ function shown(billId: string, day = OPENED) {
         issuedAtDayClose: row.issuedAtDayClose ?? false,
       })),
       alerts: alerted.filter((id) => id === billId).length,
-      sales: report.rows.flatMap((row) => (row.orderNumber === orderNumber ? [row.amount] : [])),
+      sales: listed.flatMap((row) => (row.keptBy === undefined ? [row.amount] : [])),
+      keptAsTip: listed.flatMap((row) => (row.keptBy === undefined ? [] : [row.amount])),
       till: (await readBillBalance(tx, billId, { now })).overpaid,
     };
   });
 }
-const nowhere = (till = "0.00") => ({ findABill: [], alerts: 0, sales: [], till });
+const nowhere = (till = "0.00", keptAsTip: string[] = []) => ({
+  findABill: [],
+  alerts: 0,
+  sales: [],
+  keptAsTip,
+  till,
+});
 const everywhere = (
   amount: string,
   { day = OPENED, closedAtDayClose = false, issuedAtDayClose = false } = {},
@@ -241,6 +249,7 @@ const everywhere = (
   findABill: [{ amount, day, closedAtDayClose, issuedAtDayClose }],
   alerts: 1,
   sales: [amount],
+  keptAsTip: [],
   till: amount,
 });
 
@@ -270,7 +279,7 @@ it.each<[string, () => Promise<PaidBill>, string, "refund" | "keep"]>([
     expectOk(
       settle === "keep" ? await keepAsTip(billId, over) : await refund(billId, payments[0]!, over),
     );
-    expect(await shown(billId)).toEqual(nowhere());
+    expect(await shown(billId)).toEqual(nowhere("0.00", settle === "keep" ? [over] : []));
   },
 );
 
@@ -409,7 +418,7 @@ it.each(["refunded", "kept as a tip"])(
         ? await refund(billId, cash, "10.00")
         : await keepAsTip(billId, "10.00"),
     );
-    expect(await shown(billId)).toEqual(nowhere());
+    expect(await shown(billId)).toEqual(nowhere("0.00", cashPart === "refunded" ? [] : ["10.00"]));
   },
 );
 
