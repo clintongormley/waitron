@@ -246,7 +246,19 @@ export class BillPaymentResults {
       if (!now.busy && !now.refunding && guestSettled(now.balance, balance)) {
         this.app.closeBillPaying();
         this.app.releasePaidBill(now);
-      } else this.app.billPaying = { ...now, balance, taken };
+      } else {
+        const onlineId = now.refusal?.onlineSubmissionId;
+        const cleared =
+          onlineId !== undefined &&
+          !balance.payments.some(
+            (p) =>
+              p.submissionId === onlineId &&
+              p.entry === "online" &&
+              p.state === "pending" &&
+              !p.stopRequested,
+          );
+        this.app.billPaying = { ...now, balance, taken, refusal: cleared ? null : now.refusal };
+      }
       this.#shownBalanceAt = Math.max(this.#shownBalanceAt, sentAt);
     }
     const freed =

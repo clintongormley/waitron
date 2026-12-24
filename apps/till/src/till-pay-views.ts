@@ -250,9 +250,9 @@ export class TillPayViews {
                       refusal:
                         stop.refusal ??
                         (stop.status === "unknown"
-                          ? { code: "online_unanswered" }
+                          ? { code: "online_unanswered", onlineSubmissionId: submissionId }
                           : stop.status === "unavailable"
-                            ? { code: "online_failed" }
+                            ? { code: "online_failed", onlineSubmissionId: submissionId }
                             : null),
                     };
                 });
