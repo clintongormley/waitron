@@ -6,6 +6,16 @@ import { formatAbsoluteDate, formatRecentMinute } from "@waitron/shared";
 import { setLocale, t } from "./t.js";
 
 it.each([
+  ["en", "in 1 day.", "in 7 days."],
+  ["es", "dentro de 1 día.", "dentro de 7 días."],
+])("uses the number of days left before certificate expiry (%s)", (locale, one, many) => {
+  const expiry = (days: number) =>
+    alertMessage("fiscal.certificate_expiring", { days, date: "2026-12-31" }, locale);
+  expect(expiry(1)).toContain(one);
+  expect(expiry(7)).toContain(many);
+});
+
+it.each([
   ["en-GB", "The box keeps failing at checking the box's clock. It keeps trying by itself."],
   [
     "es-ES",

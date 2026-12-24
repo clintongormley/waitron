@@ -18,6 +18,20 @@ const LANGUAGES = ["en", "es"] as const;
 const CASES = CODES.flatMap((code) => LANGUAGES.map((language) => [code, language] as const));
 
 describe("boxEmailMessage", () => {
+  it("describes a bank change without attributing it to a missing editor", () => {
+    const message = boxEmailMessage("venue.bank_account_changed", "en", "Corner Bistro", {
+      changedAt: "2026-11-09T11:58:00.000Z",
+      changedAtOffset: 60,
+      previousAccount: "••••1234",
+      newAccount: null,
+    });
+    expect(message.text).toContain(
+      "The bank account shown on deferred-payment invoices was changed on 09/11/2026 12:58.",
+    );
+    expect(message.text).toContain("Before: ••••1234");
+    expect(message.text).toContain("Now: none");
+  });
+
   it.each(CASES)("words %s in %s with the venue's name", (code, language) => {
     const message = boxEmailMessage(code, language, "Corner Bistro", {
       clockAt: "2025-03-14T08:12:00.000Z",

@@ -129,7 +129,7 @@ it.each([
     "no vas fitxar l’entrada.",
   );
   expect(attendanceReminderMessage(reminder).text).toContain(
-    `no vas fitxar l’entrada o ${finish}.`,
+    `no vas fitxar ni l’entrada ni ${finish}.`,
   );
 });
 function decode(message: string) {
@@ -199,7 +199,7 @@ describe("missing-attendance SMTP", () => {
     ["en", ["in"], "clock in", "next clock-in"],
     ["es", ["in"], "fichar la entrada", "próximo fichaje"],
     ["es", ["out"], "fichar la salida", "próximo fichaje"],
-    ["es", ["in", "out"], "fichar la entrada o la salida", "próximo fichaje"],
+    ["es", ["in", "out"], "fichar la entrada y la salida", "próximo fichaje"],
   ] as const)(
     "sends one localized plain message for %s %s",
     async (locale, missingKinds, missing, action) => {

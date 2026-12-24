@@ -89,9 +89,9 @@ const pass = (overrides: Partial<MailSenderDeps> = {}) =>
 const row = async () => (await suite.db.select().from(outgoingMail))[0];
 
 it.each([
-  ["es-ES", "El certificado de la AEAT caduca el 25 oct 2026", "dentro de 59 día(s)"],
-  [null, "El certificado de la AEAT caduca el 25 oct 2026", "dentro de 59 día(s)"],
-  ["en-GB", "AEAT certificate expires on 25 Oct 2026", "in 59 day(s)"],
+  ["es-ES", "El certificado de la AEAT caduca el 25 oct 2026", "dentro de 59 días"],
+  [null, "El certificado de la AEAT caduca el 25 oct 2026", "dentro de 59 días"],
+  ["en-GB", "AEAT certificate expires on 25 Oct 2026", "in 59 days"],
 ] as const)(
   "words the queued reminder at send time for locale %s",
   async (locale, subject, text) => {
@@ -269,7 +269,7 @@ it.each(["venue@example.test", { name: "Harbour Kitchen", address: "venue@exampl
       expect(raw).toContain("Subject: AEAT certificate expires on 25 Oct 2026");
       expect(raw).toContain("Content-Type: text/plain");
       expect(raw.replace(/=\r?\n/g, "")).toContain(
-        "The AEAT certificate expires on 25 Oct 2026, in 60 day(s).",
+        "The AEAT certificate expires on 25 Oct 2026, in 60 days.",
       );
     } finally {
       await rig.close();
