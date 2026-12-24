@@ -2005,6 +2005,7 @@ it("shows the paid order in venue time when payment clears after returning", asy
     { order: { place: "collect", label: "Collection" } },
   );
   await vi.advanceTimersByTimeAsync(0);
+  await expect.poll(() => main.textContent).toContain("Waiting for payment");
   const request = read.mock.calls.find(([url]) => url === "/_order/api/order");
   const headers = new Headers(request?.[1]?.headers);
   expect(headers.get("Authorization")).toBe("Bearer private");
@@ -2153,7 +2154,9 @@ it.each(states)(
       await vi.waitFor(() => expect(main.textContent).toContain("Order expired"));
       expect(read).toHaveBeenLastCalledWith(
         "/_order/api/order",
-        expect.objectContaining({ headers: { Authorization: "Bearer private" } }),
+        expect.objectContaining({
+          headers: { Authorization: "Bearer private", "Accept-Language": "en" },
+        }),
       );
     } else expect(sessionStorage.getItem("collection-menu-order")).toBeNull();
   },
