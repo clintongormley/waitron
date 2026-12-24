@@ -32,8 +32,6 @@ interface CounterFloorRowOptions {
   unsent?: number;
 }
 
-/** A dot closes the piece before it, and the dishes' minimum leaves it room beside them, so no line
- * starts with one. */
 const SEPARATOR = html`<span class="separator"> · </span>`;
 
 export function counterBalance(outstanding: string) {
@@ -92,6 +90,16 @@ export function counterFloorRow(order: RowOrder, now: number, options: CounterFl
   const unpaidText = unpaid ? t("counter.floor_not_paid") : null;
   const notSent = !!options.unsent;
   const hasMeta = unpaidText !== null || notSent || minutes !== null;
+  const labels =
+    dishes === null
+      ? nothing
+      : html`<span class="dishes"
+          >${dishes.map((dish, index) => html`${index ? ", " : nothing}<span>${dish}</span>`)}</span
+        >`;
+  const separator = hasMeta && dishes?.length ? SEPARATOR : nothing;
+  const dishLine = collection
+    ? html`<span class="online-dishes">${labels}${separator}</span>`
+    : labels;
   const previewId = `preview-${order.id}`;
   return html`<div
     class="order counter-list-row"
@@ -124,10 +132,10 @@ export function counterFloorRow(order: RowOrder, now: number, options: CounterFl
           : dishes === null && !hasMeta && !collection
             ? nothing
             : html`<span class="state">
-                ${online}${dishes === null ? nothing : html`<span class="dishes">${dishes.map((dish, index) => html`${index ? ", " : nothing}<span>${dish}</span>`)}</span>`}${
+                ${online}${dishLine}${
                   hasMeta
                     ? html`<span class="elapsed" data-preparation-alert=${alert ?? nothing}
-                        >${dishes?.length ? SEPARATOR : nothing}${unpaidText === null ? nothing : html`<span><span class="unpaid">${unpaidText}</span>${notSent || minutes ? SEPARATOR : nothing}</span>`}${!notSent ? nothing : html`<span>${t("counter.floor_not_sent")}${minutes ? SEPARATOR : nothing}</span>`}${minutes === null ? nothing : lateness === undefined ? html`<span class="minutes">${minutes}</span>` : html`<span class="lateness">${lateness.text} <span class="minutes">${lateness.time}</span></span>`}</span
+                        >${collection ? nothing : separator}${unpaidText === null ? nothing : html`<span><span class="unpaid">${unpaidText}</span>${notSent || minutes ? SEPARATOR : nothing}</span>`}${!notSent ? nothing : html`<span>${t("counter.floor_not_sent")}${minutes ? SEPARATOR : nothing}</span>`}${minutes === null ? nothing : lateness === undefined ? html`<span class="minutes">${minutes}</span>` : html`<span class="lateness">${lateness.text} <span class="minutes">${lateness.time}</span></span>`}</span
                       >`
                     : nothing
                 }
@@ -234,8 +242,15 @@ export const counterListRowStyles = css`
     flex: 1 1 calc(var(--wt-space-5) + var(--wt-space-1));
     max-inline-size: max-content;
   }
-  .counter-list-row .online + .dishes {
-    flex-basis: 14ch;
+  /* The separator travels with the dishes when the Handed over button narrows the line. */
+  .counter-list-row .online-dishes {
+    display: flex;
+    min-inline-size: 0;
+    flex: 1 1 14ch;
+    max-inline-size: max-content;
+  }
+  .counter-list-row .online-dishes .dishes {
+    flex-basis: auto;
   }
   /* An ellipsis can hide a whole dish, including the first, but never just its amount. */
   .counter-list-row .dishes::before {

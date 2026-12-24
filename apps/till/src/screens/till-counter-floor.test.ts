@@ -684,3 +684,36 @@ it("does not count the time spent paying as a late kitchen start", async () => {
   expect(row.querySelector(".state")?.textContent).toContain("Croquetas");
   expect(row.querySelector(".lateness")).toBeNull();
 });
+
+it("keeps the separator beside the dishes on narrow online Ready rows", async () => {
+  setLocale("en-GB");
+  await pageAt(820, 844);
+  const time = new Date(Date.now() - 60_000).toISOString();
+  const order = {
+    ...ready,
+    readyAt: time,
+    collection: { wantedAt: time, prepareAt: time, releasedAt: time },
+  };
+  const waiting = [
+    { ...order, items: [...open.items, ...ready.items] },
+    {
+      ...order,
+      id: "long",
+      orderNumber: 438,
+      items: [{ ...open.items[0]!, name: "Strawberry cheesecake" }],
+    },
+  ];
+  const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
+    zoneId: open.zoneId,
+    waiting,
+  });
+  for (const { id } of waiting) {
+    const row = el.shadowRoot!.querySelector<TillCounterWaiting>(`[slot="${id}"]`)!;
+    await row.updateComplete;
+    await vi.waitFor(() => expect(row.getBoundingClientRect().width).toBeLessThan(820 / 3));
+    const state = row.shadowRoot!.querySelector(".state")!;
+    const dishes = state.querySelector(".dishes")!.getBoundingClientRect();
+    const dot = state.querySelectorAll(".separator")[1]!.getBoundingClientRect();
+    expect.soft(dot.top, id).toBe(dishes.top);
+  }
+});
