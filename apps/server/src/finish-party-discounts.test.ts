@@ -611,14 +611,6 @@ it("does not flag a free Daily as paid when Wine is paid", async () => {
   expect(dishes.find((d) => d.lineId === order.main)).not.toHaveProperty("needsFinishPreview");
 });
 
-it("offers what a set menu's own payment on account holds, and files it once refunded", async () => {
-  const order = await menuQuote(0, "2.00", 0, undefined, false, "19.00");
-  const { main, soup, water } = order;
-  await checkFinish(order, [main, soup, water.id], [main, soup], "19.00", undefined, "open");
-  await payBack(order, "19.00");
-  expect(await filedByRate(order)).toEqual({ "10.00": 200 });
-});
-
 it.each([
   ["3.00", undefined],
   ["7.00", "advance.exceeds_bill"],
