@@ -1261,13 +1261,15 @@ it("shows a pause reported on Pay before the next menu read", async () => {
 });
 
 it.each([
-  ["2026-12-23T16:00:00Z", "No online orders right now", "paused"],
+  ["2026-12-23T16:00:00Z", "No online orders right now", "paused", null],
+  ["2026-12-23T12:00:00Z", "Back tomorrow at 08:15", "paused"],
+  ["2026-12-21T12:00:00Z", "Back 24 Dec at 08:15", "paused"],
   ["2026-12-23T16:00:00Z", "Open today at 08:15"],
   ["2026-12-23T12:00:00Z", "Open tomorrow at 08:15"],
   ["2026-12-21T12:00:00Z", "Open 24 Dec at 08:15"],
 ])(
   "keeps the menu readable and shows when collection reopens in venue time from %s",
-  async (at, opening, state = "closed") => {
+  async (at, opening, state = "closed", opensAt: string | null = "2026-12-23T23:15:00.000Z") => {
     atPath("/_order/collect");
     onTestFinished(() => {
       vi.restoreAllMocks();
@@ -1277,7 +1279,7 @@ it.each([
         timeZone: "Asia/Tokyo",
         menuVersionId: "lunch",
         at,
-        ordering: { state, opensAt: state === "paused" ? null : "2026-12-23T23:15:00.000Z" },
+        ordering: { state, opensAt },
         soldOut: { products: [], optionLabels: [] },
         now: null,
         times: [],

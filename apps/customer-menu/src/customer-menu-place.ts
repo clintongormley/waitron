@@ -89,13 +89,18 @@ export function orderPlace(
     } = collection;
     const day = calendarDateKey(opensAt, timeZone);
     const today = calendarDateKey(at, timeZone);
+    const paused = collection.ordering.state === "paused";
     const template =
-      collection.ordering.state === "paused"
-        ? words.text.collectionBack
-        : day === today
-          ? words.text.collectionToday
-          : Date.parse(day) - Date.parse(today) === 86_400_000
-            ? words.text.collectionTomorrow
+      day === today
+        ? paused
+          ? words.text.collectionBack
+          : words.text.collectionToday
+        : Date.parse(day) - Date.parse(today) === 86_400_000
+          ? paused
+            ? words.text.collectionBackTomorrow
+            : words.text.collectionTomorrow
+          : paused
+            ? words.text.collectionBackOn
             : words.text.collectionOpens;
     timing = template!
       .replace("{day}", formatDayAndMonth(day, words.language))
