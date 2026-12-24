@@ -136,6 +136,8 @@ export interface OrderParty {
   openedAt: string;
   closedAt: string | null;
   openedBy: string | null;
+  openedByCustomer?: true;
+  closedAutomatically?: true;
   closedBy: string | null;
   tables: string[];
 }
@@ -736,6 +738,7 @@ async function readParty(
       openedAt: parties.openedAt,
       closedAt: parties.closedAt,
       openedBy: parties.openedBy,
+      openedByCustomer: parties.openedByCustomer,
       closedBy: parties.closedBy,
     })
     .from(parties)
@@ -756,6 +759,10 @@ async function readParty(
     openedAt: party.openedAt,
     closedAt: party.closedAt,
     openedBy: nameOf(party.openedBy),
+    ...(party.openedByCustomer ? { openedByCustomer: true as const } : {}),
+    ...(party.closedAt !== null && party.closedBy === null
+      ? { closedAutomatically: true as const }
+      : {}),
     closedBy: nameOf(party.closedBy),
     tables,
   };

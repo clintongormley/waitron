@@ -179,6 +179,8 @@ export interface OrderDetailDto {
     openedAt: string;
     closedAt: string | null;
     openedBy: string | null;
+    openedByCustomer?: true;
+    closedAutomatically?: true;
     closedBy: string | null;
     tables: string[];
   } | null;

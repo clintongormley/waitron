@@ -5,6 +5,7 @@ import {
   workingOrderLines,
   type Transaction,
   workingOrders,
+  billDepartures,
   billPayments,
   sales,
   refunds,
@@ -26,7 +27,7 @@ import {
   thousandthsToDecimal,
   centsToDecimal,
 } from "@waitron/shared";
-import { eq, ne, and, exists, inArray, or, sql } from "drizzle-orm";
+import { eq, ne, and, isNotNull, exists, inArray, or, sql } from "drizzle-orm";
 import type { OrderEditAuthority } from "./bill-editing.js";
 import type {
   CustomItemConfirmation,
@@ -216,6 +217,14 @@ export function staffOpenOrder(tx: Transaction) {
     eq(workingOrders.status, "open"),
     or(
       ne(workingOrders.source, "customer"),
+      isNotNull(workingOrders.partyId),
+      // A table bill moved to the counter loses its party but keeps its customer source.
+      exists(
+        tx
+          .select({ id: billDepartures.billId })
+          .from(billDepartures)
+          .where(eq(billDepartures.billId, workingOrders.id)),
+      ),
       exists(
         tx.select({ id: sales.id }).from(sales).where(eq(sales.workingOrderId, workingOrders.id)),
       ),

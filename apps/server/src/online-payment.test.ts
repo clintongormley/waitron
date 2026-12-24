@@ -1,5 +1,11 @@
 import { sumupClient } from "@waitron/payments-sumup";
 import { scanTable } from "./testing/guest-scan.js";
+import { seatGuests } from "./guest-seat.js";
+import { createTable } from "./testing/live-table.js";
+import { placeGuestGroups } from "./order-group-submission.js";
+import { VENUE_SERVICE } from "./modules.js";
+import { moveBill } from "./testing/move-bill-fixture.js";
+import { partyRevision } from "./parties.js";
 import { guestBuild } from "./testing/guest-build.js";
 import { createCustomerMenuApp } from "./customer-menu-public.js";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
@@ -1338,6 +1344,42 @@ it.each(["start", "return"])(
     expect(fiscalRecordCount(venue, workingOrderId)).toBe(0);
   },
 );
+
+it.each([false, true])("staff take cash for a phone bill (moved to counter: %s)", async (move) => {
+  const id = await inTx(venue, async (tx) => {
+    const table = await createTable(tx, { label: "Door", zoneId: venue.zoneId });
+    const { partyId, billId } = await seatGuests(tx, venue.cfg, table.id, undefined, 2, new Date());
+    await VENUE_SERVICE.writePartyAllergy(
+      tx,
+      partyId,
+      { answer: "none", guests: [] },
+      {
+        source: "customer",
+        deviceId: null,
+      },
+    );
+    const lines = [{ menuItemId: venue.offerFor("Steak"), quantity: "1" }];
+    await placeGuestGroups(tx, venue.cfg, partyId, billId, randomUUID(), [
+      { release: "fire", lines },
+    ]);
+    if (move)
+      await moveBill(
+        tx,
+        venue.cfg,
+        billId,
+        { counter: { zoneId: null } },
+        {
+          partyId,
+          operatorId: venue.operatorId,
+          expectedPartyRevision: await partyRevision(tx, partyId),
+        },
+      );
+    return billId;
+  });
+  const paid = await cashPayment(venue, venue.cookie, id, "25.00");
+  expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+  expect(fiscalRecordCount(venue, id)).toBe(1);
+});
 
 it("keeps an unpaid guest order out of staff search, payment and placing", async () => {
   const { workingOrderId: id } = await customerOrder();

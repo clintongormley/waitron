@@ -1429,6 +1429,7 @@ conta aberta tras un cambio de emerxencia ou unha restauración, seguirá aberta
 tamén pode pecharse soa cando volva o servidor anterior.
 
 Se o servidor emite un tícket ao peche da xornada sen o nome de ninguén do persoal, **Amosa os detalles**, en **Pedidos**, mostra **O servidor, ao peche da xornada** a carón do tícket.
+En **Grupo** verás **En liña** cando un pedido desde o móbil sente o grupo ou peche automaticamente o grupo anterior.
 
 Para atopar unha conta emitida ao rematar o día, escolle o día en que se abriu en **Vendas e
 cobramentos**. Para declarar os impostos, usa a [declaración do IVE (modelo 303)](invoices.md#vat-return).

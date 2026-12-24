@@ -604,7 +604,7 @@ async function inNumberOrder(tx: Transaction, billIds: readonly string[]): Promi
   return [...billIds].sort((a, b) => numberOf(a) - numberOf(b) || (a < b ? -1 : a > b ? 1 : 0));
 }
 
-async function addTable(tx: Transaction, partyId: string, tableId: string): Promise<void> {
+export async function addTable(tx: Transaction, partyId: string, tableId: string): Promise<void> {
   await tx.insert(partyTables).values({ partyId, tableId });
 }
 

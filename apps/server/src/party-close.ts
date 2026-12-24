@@ -78,7 +78,7 @@ export async function finishTable(
   args: {
     partyId: string;
     expectedPartyRevision: number;
-    operatorId: string;
+    operatorId: string | null;
     expectedEdits: BillEditExpected[];
   },
   attendance?: { recorder: AttendanceRecorder },
