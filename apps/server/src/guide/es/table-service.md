@@ -74,7 +74,7 @@ Si se había pagado de más, **Cobrar** vuelve a aparecer cuando queda dinero po
 Si has cambiado el pedido y quieres devolver lo pagado de más o dejarlo de propina,
 usa el botón Atrás del navegador para guardar los cambios y vuelve a abrir el pedido.
 
-Para cerrar un menú del mostrador de 0,00 €, pulsa **Cobrar** y luego **Confirmar cobro**.
+Para terminar un menú del mostrador de 0,00 €, [cierra su cuenta](table-service.md#close-paid-bill).
 
 Añade un artículo antes de cobrar o enviar un pedido.
 
@@ -1063,7 +1063,9 @@ En **Carta**, un número sobre un plato indica cuántos hay de él entre tus pla
 nuevos · +36,50 €**: tócalo para ver el pedido y enviarlo desde allí.
 
 En **Pedido**, la parte de abajo de la pantalla mantiene **Carta**, **Cobrar** con el importe de la
-cuenta y **Enviar** con el número de platos que enviará, como **Enviar 5**. Si la mesa está pagada
+cuenta y **Enviar** con el número de platos que enviará, como **Enviar 5**. Cuando en una cuenta
+abierta no queda nada por pagar, en lugar de **Cobrar** y **Enviar** aparecen los
+[botones para cerrarla](table-service.md#close-paid-bill). Si la mesa está pagada
 por completo y no quedan platos por enviar, aparecen **Carta** y **Cerrar mesa**. Cada título de orden del
 plato indica cuándo salen los platos nuevos. Si un orden está en espera, queda pendiente hasta que
 lo marches. En cualquier ronda, envía Pica pica y Platos principales juntos para
@@ -1286,7 +1288,8 @@ Si la mesa está pagada por completo y no quedan platos por enviar, elige **Cerr
 pedido cuando se vayan los clientes. Para otra ronda, toca **Carta** junto a ese botón en el móvil o
 toca un plato en una pantalla ancha. Se abre una cuenta vacía para la ronda.
 
-En los demás casos, el pie mantiene **Cobrar** y **Enviar**. **Enviar** aparece en gris cuando no
+En los demás casos, el pie mantiene **Cobrar** y **Enviar**, o muestra los
+[botones para cerrar la cuenta](table-service.md#close-paid-bill) si no queda nada por pagar. **Enviar** aparece en gris cuando no
 tienes nada que enviar. **Cobrar** muestra lo que aún debe esta cuenta, incluidos los platos sin enviar y descontados los pagos con tarjeta que aún esperan respuesta. Sin **Cobrar pagos**, **A pagar** muestra ese importe en
 lugar de **Cobrar**. Si más de una cuenta tiene aún un importe por pagar, consulta **Queda por pagar en la
 mesa**. Incluye los platos sin enviar de cualquiera de las cuentas de la mesa y descuenta los pagos
@@ -2094,7 +2097,7 @@ Si los clientes han pagado 5,00 € de más y quieren dejarlos de propina, elige
 Se anotan los 5,00 € íntegros, tanto si han pagado en efectivo como con tarjeta o de ambas formas.
 Puedes hacerlo aunque el local haya desactivado las propinas al cobrar.
 
-Cuando veas la confirmación de la devolución en una cuenta de 0,00 €, elige **Efectivo** o
+Cuando veas la confirmación de la devolución en una cuenta reabierta de 0,00 €, elige **Efectivo** o
 **Tarjeta** y pulsa **Confirmar cobro** por 0,00 € para cerrarla.
 
 **Un ticket o una factura propios.** Cuando un cliente paga una parte de una cuenta que aún no tiene
@@ -2242,6 +2245,25 @@ cobró pero el pago no se registró, abre **Comprobar pagos con tarjeta** en **V
 del panel y sigue
 [Falló la comprobación de un cobro con tarjeta](table-service.md#card-check-failed). No vuelvas
 a cobrar una tarjeta que sabes que ya se ha cobrado.
+
+## Cerrar una cuenta sin nada por pagar {#close-paid-bill}
+
+Cuando una cuenta abierta con platos suma 0,00 €, o los clientes ya han pagado justo lo que suma,
+aparecen **Cerrar e imprimir** y **Cerrar y enviar por correo** en lugar de **Cobrar**, tanto en una
+mesa como en el mostrador. Elige cómo quiere el cliente el ticket o la factura completa: la cuenta se
+cierra y se emite el documento. **Cerrar y enviar por correo** pide antes la dirección de correo.
+
+Para un ticket, una caja que no puede imprimir muestra solo **Cerrar y enviar por correo**. Si el ticket no se puede
+imprimir ni enviar por correo, la caja muestra **Cerrar cuenta** y el ticket aparece después en
+**Avisos** del panel.
+
+Si este dispositivo no tiene ninguna impresora asignada para el documento, **Cerrar e imprimir** cierra la
+cuenta y después abre **Documento para el cliente**. Elige ahí otra impresora, o
+**Enviar por correo electrónico** cuando se ofrezca.
+
+Estos botones no aparecen mientras la cuenta tiene platos sin enviar, salvo en un mostrador que cobra
+antes de enviar. Tampoco aparecen mientras hay un pago con tarjeta o una devolución en curso, en una
+cuenta reabierta ni en una cuenta de 0,00 € que solo tiene una propina.
 
 ## Descontar el pago de una reserva {#booking-payment}
 

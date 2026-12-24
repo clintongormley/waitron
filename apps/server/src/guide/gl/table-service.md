@@ -78,7 +78,7 @@ inclúe todo o que engadas. Se o cliente pagou de máis, **Cobra** volve aparece
 pagar. Se modificaches o pedido e queres devolver o exceso ou gardalo como propina, toca a icona da
 casa ou preme **Atrás** para gardar os cambios e volve abrir o pedido.
 
-Para finalizar un menú pechado de Mostrador de 0,00 €, escolle **Cobra** e logo **Confirma o pagamento**.
+Para finalizar un menú pechado de Mostrador de 0,00 €, [pecha a súa conta](table-service.md#close-paid-bill).
 
 Engade un artigo antes de pagar ou enviar un pedido.
 
@@ -1132,7 +1132,8 @@ O botón **Pedido** ao pé da pantalla indica cantos pratos novos tes e canto su
 exemplo **Pedido 5 novos · +36,50 €**. Tócao para ver o pedido e envialo desde alí.
 
 En **Pedido**, ao pé da pantalla tes **Carta**, **Cobra** co importe da conta e **Envía** co
-número de pratos que vas enviar, por exemplo **Envía 5**. Unha vez pagada toda a mesa e sen
+número de pratos que vas enviar, por exemplo **Envía 5**. Cando nunha conta aberta non queda nada por
+pagar, en lugar de **Cobra** e **Envía** aparecen os [botóns para pechala](table-service.md#close-paid-bill). Unha vez pagada toda a mesa e sen
 pratos por enviar, verás **Carta** e **Pecha a mesa**. A cabeceira de cada quenda de pratos novos
 indica cando van á cociña. Os pratos coa marca **envíase agora** van cando envías o pedido.
 Unha quenda en espera agarda ata que a mandes preparar. En calquera rolda, envía xuntos os pratos
@@ -1347,7 +1348,8 @@ Cando estea todo pagado e non queden pratos por enviar, escolle **Pecha a mesa**
 cando marchen os comensais. Se piden outra rolda, no móbil toca **Carta** a carón dese botón ou,
 nunha pantalla ancha, toca un prato. Ábrese unha conta baleira para a rolda.
 
-Nos demais casos, ao pé do pedido verás **Cobra** e **Envía**. **Envía** aparece en gris se non
+Nos demais casos, ao pé do pedido verás **Cobra** e **Envía**, ou os
+[botóns para pechar a conta](table-service.md#close-paid-bill) se non queda nada por pagar. **Envía** aparece en gris se non
 tes nada que enviar. **Cobra** indica canto queda por pagar nesta conta, incluídos os pratos sen
 enviar e descontando os pagamentos con tarxeta que aínda agardan resposta. Se non tes **Cobra pagamentos**, verás ese importe en **Por pagar**. Se máis dunha conta ten
 aínda un importe por pagar, mira **Queda por pagar nesta mesa**. Inclúe os pratos que aínda non
@@ -2172,7 +2174,7 @@ Se os comensais pagaron 5,00 € de máis e queren deixalos de propina, escolle
 Quedan de propina os 5,00 € enteiros, tanto se pagaron en efectivo como con tarxeta ou das dúas
 formas. Podes facelo mesmo se o local desactivou as propinas no momento de cobrar.
 
-Cando vexas a confirmación da devolución nunha conta que suma 0,00 €, escolle **Efectivo** ou
+Cando vexas a confirmación da devolución nunha conta reaberta que suma 0,00 €, escolle **Efectivo** ou
 **Tarxeta** e **Confirma o pagamento** de 0,00 € para pechala.
 
 **Un tícket ou unha factura propios.** Cando un cliente paga parte dunha conta que aínda non
@@ -2329,6 +2331,25 @@ pero non se rexistrou o pagamento, abre **Comproba os pagamentos con tarxeta** e
 impostos** no panel de control e segue os pasos de
 [Fallou a comprobación dun pagamento con tarxeta](table-service.md#card-check-failed).
 Non volvas facer un cargo que sabes que xa se cobrou.
+
+## Pechar unha conta sen nada por pagar {#close-paid-bill}
+
+Cando unha conta aberta con pratos suma 0,00 €, ou os comensais xa pagaron xusto o que suma, aparecen
+**Pecha e imprime** e **Pecha e envía por correo** en lugar de **Cobra**, tanto nunha mesa como en
+Mostrador. Escolle como quere o cliente o tícket ou a factura completa: a conta péchase e emítese o
+documento. **Pecha e envía por correo** pide antes o enderezo electrónico.
+
+Para un tícket, un punto de venda que non pode imprimir só mostra **Pecha e envía por correo**. Se o tícket non se pode
+imprimir nin enviar por correo, o punto de venda mostra **Pecha a conta** e o tícket aparece despois en
+**Avisos** do panel de control.
+
+Se este dispositivo non ten ningunha impresora asignada para o documento, **Pecha e imprime** pecha a conta e
+despois abre **Documento para o cliente**. Escolle aí outra impresora, ou
+**Envía por correo electrónico** cando se ofreza.
+
+Estes botóns non aparecen mentres a conta ten pratos sen enviar, agás nun mostrador que cobra antes de
+enviar. Tampouco aparecen mentres hai un pagamento con tarxeta ou unha devolución en curso, nunha conta
+reaberta nin nunha conta de 0,00 € que só ten unha propina.
 
 ## Descontar o pagamento dunha reserva {#booking-payment}
 
