@@ -1,8 +1,8 @@
 # Fiscal filing
 
 **Fiscal filing** shows how this box's invoice records are being sent to AEAT, the tax agency,
-which records need a decision, and which carry a warning. It sends nothing by itself; an
-administrator can send a correction from a case that offers one.
+which records need a decision, and which carry a warning. An administrator can send a correction
+from a case that offers one.
 
 ## Open the page {#open}
 
@@ -57,6 +57,9 @@ printer or by email.
 
 When AEAT refused a correction for a future date, the case asks for no day:
 **Send the replacement** issues the correction again, dated today.
+
+Once the box's time is right, AEAT holds the invoice and the bill is closed, Waitron does this by
+itself and **Alerts** says so. It waits for you if AEAT refuses the new one too.
 
 When the refused simplified invoice
 is the credit issued when a receipt was made a full invoice, Fiscal filing offers its replacement
