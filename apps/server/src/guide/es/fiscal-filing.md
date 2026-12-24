@@ -64,6 +64,10 @@ enviar, aquella cuyo correo o impresión falló y la que espera en una impresora
 imprimir una sustitución en una caja, ábrela en **Buscar cuenta o ticket**, donde la de una factura completa
 también puede ir a la impresora de oficina o por correo.
 
+Cuando la AEAT rechazó una rectificación porque su fecha era futura, el caso no pide ningún día:
+**Enviar el rectificativo** o, si corrige una factura completa, **Enviar la factura rectificativa**
+emite de nuevo la rectificación, con fecha de hoy.
+
 Cuando la factura simplificada
 rechazada es el abono emitido al pasar un ticket a factura completa, Remisión a la AEAT solo
 ofrece su rectificativo cuando la AEAT ya tiene ese ticket y esa factura completa. Si la AEAT

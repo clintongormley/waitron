@@ -55,6 +55,9 @@ be sent, whose email or print failed, or that is waiting on a switched-off print
 replacement on a till, open it in **Find a bill or receipt**, where a full invoice's can also go to the office
 printer or by email.
 
+When AEAT refused a correction for a future date, the case asks for no day:
+**Send the replacement** issues the correction again, dated today.
+
 When the refused simplified invoice
 is the credit issued when a receipt was made a full invoice, Fiscal filing offers its replacement
 only once AEAT holds that receipt and that full invoice. If AEAT refused the full invoice too, the

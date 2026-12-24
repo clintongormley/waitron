@@ -64,6 +64,9 @@ ou a impresión ou se está á espera dunha impresora desactivada en Waitron. Pa
 en **Busca unha conta ou tícket**. Se é dunha factura completa, tamén podes enviala á
 impresora de oficina ou por correo electrónico.
 
+Se a AEAT rexeitou unha rectificación por levar unha data futura, o caso non pide ningún día:
+**Envía a substitución** volve emitir a rectificación, con data de hoxe.
+
 Se a factura simplificada rexeitada é o abono que se emitiu ao converter un tícket en
 factura completa, **Envío á AEAT** só ofrece substituílo cando a AEAT xa ten tanto o tícket
 como a factura completa. Se tamén rexeitou a factura completa, primeiro hai que corrixila.
