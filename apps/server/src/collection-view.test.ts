@@ -27,12 +27,15 @@ import {
   sectionMembers,
   setProductVariants,
   setTakeawayVatRate,
+  saveCustomerMenuOnlineSettings,
   updateMenuDetails,
   updateOptionList,
   updateProduct,
   writeContentLanguages,
   writeProductModifiers,
 } from "@waitron/menu";
+import { uploadImage } from "@waitron/media";
+import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments, type PolledPaymentProvider } from "@waitron/payments";
 import { decimal, formatNameWithQuantity } from "@waitron/shared";
@@ -180,7 +183,7 @@ it("gives each order the state it is in now, also when its send is repeated", as
       cancelUntil: null,
       refunded: null,
       payment: null,
-      venue: { name: "Sala", address: "Calle Mayor 1" },
+      venue: { name: "Sala", address: "Calle Mayor 1, 28013 Madrid" },
       ...expected,
     });
     expect.soft(JSON.stringify(shown), name).not.toMatch(/Sam|example\.org/);
@@ -354,10 +357,11 @@ it("keeps apart what differs under one English name, and names a dish made into 
   const menu = createPublicMenuView(suite.db, cfg.locale, area, cfg);
   onTestFinished(menu.close);
   const names = async (total: string, ...dishes: object[]) => {
-    const { send } = menu.ordering!.collection!;
+    const { send, order: read } = menu.ordering!.collection!;
     const keyed = dishes.map((dish, key) => ({ ...dish, key: `${key}` }));
     const sent = await send(order(version, keyed, total), () => true, "en");
     if (!("order" in sent)) throw new Error(JSON.stringify(sent));
+    expect(await read(sent.orderKey, "en")).toEqual({ order: sent.order });
     return sent.order.dishes.map((d) => [d.quantity, d.name, ...d.choices].join(", "));
   };
   const [rare, well] = [0, 1].map((label) => ({ ...steak(), options: answer(label) }));
@@ -453,19 +457,28 @@ it("answers a sent order, and its repeat, with the same key and the order as it 
 
 it("says what can be collected before opening, open, closed and off, in one read for every phone", async () => {
   const [department] = await suite.db.select().from(departments);
-  const venue = { name: "Sala", address: "Calle Mayor 1", phone: "922 123 456" };
+  const venue = { name: "Sala", address: "Calle Mayor 1, 28013 Madrid", phone: "922 123 456" };
   await seedDepartmentReceipt(suite.db, department!.id, { phone: venue.phone });
   const { menuId, period } = lunch;
+  const image = await samplePreparedImage({ width: 24 });
   const [noon, evening, soup] = await withTransaction(suite.db, async (tx) => {
     const { id } = await createMenu(tx, { name: "Evening" });
     const [{ categoryId }] = await tx.select().from(products);
     const dish = { categoryId, name: "Soup", pricingUnit: "each", unitPrice: "6.00" } as const;
-    const soup = await createProduct(tx, dish);
+    const photo = await uploadImage(tx, { image, names: { es: "Soup" } });
+    const soup = await createProduct(tx, { ...dish, image: photo.image.filename });
+    await saveCustomerMenuOnlineSettings(tx, id, {
+      enabled: false,
+      address: null,
+      photos: "small",
+      styleId: null,
+    });
     await addProductToMenu(tx, { menuId: id, productId: soup.id });
     await updateProduct(tx, soup.id, { available: false });
     const later = await saveMenuPeriod(tx, department!.id, {
       name: "Evening",
-      menuId: id,
+      menuId: (await createMenu(tx, { name: "Dining room" })).id,
+      onlineMenu: { menuId: id },
       staffMenuIds: [],
       lastOrders: [{ kind: "no_preparation", minutes: -75 }],
     });
@@ -514,6 +527,7 @@ it("says what can be collected before opening, open, closed and off, in one read
     vi.setSystemTime(at(clock));
     const [one, two] = await Promise.all([live(), live()]);
     expect.soft(two, clock).toBe(one);
+    expect.soft(one.menus[0]?.names.es).toBe("Test offers");
     expect.soft(one, clock).toEqual({
       version: 1,
       at: at(clock).toISOString(),
@@ -526,6 +540,31 @@ it("says what can be collected before opening, open, closed and off, in one read
     });
   }
   expect(reads).toHaveBeenCalledTimes(3);
+  const host = createPublicMenuView(
+    suite.db,
+    lunch.venue.cfg.locale,
+    { zoneId: lunch.zoneId, now: () => new Date(), collection: { ring } },
+    lunch.venue.cfg,
+  );
+  onTestFinished(() => host.close());
+  const menu = host.ordering!.menu;
+  vi.setSystemTime(at("12:30"));
+  expect((await menu(noon, "en"))?.menu.ordering?.edition).toBe(noon);
+  const eveningView = await menu(evening, "en");
+  expect(eveningView?.menu.ordering?.edition).toBe(evening);
+  const photo = Object.values(eveningView!.photoUrls)[0]!.list;
+  const cold = createPublicMenuView(
+    suite.db,
+    lunch.venue.cfg.locale,
+    { zoneId: lunch.zoneId, now: () => new Date(), collection: { ring } },
+    lunch.venue.cfg,
+  );
+  onTestFinished(cold.close);
+  expect(await cold.readPhoto(photo)).not.toBeNull();
+  expect((await menu(undefined, undefined, true))?.menu.ordering?.edition).toBe(noon);
+  vi.setSystemTime(at("20:30"));
+  expect(await menu(evening, "en")).toBeUndefined();
+  expect((await menu(undefined, undefined, true))?.menu.ordering?.edition).toBe(noon);
   await settings(false);
   const ordering = { state: "off", opensAt: null };
   const { phone } = venue;
@@ -533,4 +572,8 @@ it("says what can be collected before opening, open, closed and off, in one read
   await suite.db.update(floorZones).set({ active: false }).where(eq(floorZones.id, lunch.zoneId));
   const empty = { menus: [], menuVersionId: null, ...none };
   expect(await live()).toMatchObject({ ...empty, ordering, venue: { phone: null } });
+  expect((await menu(undefined, undefined, true))?.menu).toMatchObject({
+    members: [],
+    ordering: expect.any(Object),
+  });
 });

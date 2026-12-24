@@ -35,6 +35,37 @@ askBill|Ask for the bill|Pedir la cuenta|Demana el compte|Pedir a conta
 requestedBill|Bill requested|Cuenta pedida|Compte demanat|Conta pedida
 whichBill|Which bill is yours?|¿Cuál es tu cuenta?|Quin és el teu compte?|Cal é a túa conta?
 billNumber|Bill {n}|Cuenta {n}|Compte {n}|Conta {n}
+collectionName|Name|Nombre|Nom|Nome
+receiptEmail|Email, for your receipt|Correo electrónico para el recibo|Correu electrònic per al rebut|Correo electrónico para o recibo
+nameRequired|Name is required.|Falta el nombre.|Falta el nom.|Falta o nome.
+invalidEmail|Invalid email address.|Correo electrónico no válido.|Correu electrònic no vàlid.|Correo electrónico non válido.
+tryAgain|Try again|Reintentar|Torna-ho a provar|Tentar de novo
+orderExpired|Order expired|Pedido caducado|Comanda caducada|Pedido caducado
+orderCancelled|Order cancelled|Pedido cancelado|Comanda cancel·lada|Pedido cancelado
+statusUnavailable|Order status unavailable|Estado del pedido no disponible|Estat de la comanda no disponible|Estado do pedido non dispoñible
+waitingForPayment|Waiting for payment|Esperando el pago|Esperant el pagament|Agardando polo pagamento
+readyAt|Ready at {time}|Listo a las {time}|A punt a les {time}|Listo ás {time}
+yourNumber|Your number|Tu número|El teu número|O teu número
+received|Received|Recibido|Rebuda|Recibido
+preparing|Preparing|En preparación|En preparació|En preparación
+ready|Ready|Listo|A punt|Listo
+map|Map|Mapa|Mapa|Mapa
+oneDish|1 dish|1 plato|1 plat|1 prato
+dishes|{count} dishes|{count} platos|{count} plats|{count} pratos
+paidTotal|{price} paid|{price} pagados|{price} pagats|{price} pagados
+payTotal|Pay {price}|Pagar {price}|Paga {price}|Pagar {price}
+chooseTime|Choose a time|Elige una hora|Tria una hora|Escolle unha hora
+collectNow|Now|Ahora|Ara|Agora
+readyAbout|ready about {time}|listo sobre las {time}|a punt cap a les {time}|listo sobre as {time}
+collect|Collect|Recoger|Recollir|Recoller
+whenCollect|When will you collect?|¿Cuándo lo recoges?|Quan ho recolliràs?|Cando o recolles?
+collectionToday|Open today at {time}|Abren hoy a las {time}|Obren avui a les {time}|Abren hoxe ás {time}
+collectionTomorrow|Open tomorrow at {time}|Abren mañana a las {time}|Obren demà a les {time}|Abren mañá ás {time}
+collectionOpens|Open {day} at {time}|Abren el {day} a las {time}|Obren el {day} a les {time}|Abren o {day} ás {time}
+anotherTime|Choose another time|Elige otra hora|Tria una altra hora|Escolle outra hora
+timeFull|{time} is now full|Ya no quedan plazas para las {time}|Ja no queden places per a les {time}|Xa non quedan prazas para as {time}
+collectionTimeUnavailable|That collection time is no longer available.|Esa hora de recogida ya no está disponible.|Aquesta hora de recollida ja no està disponible.|Esa hora de recollida xa non está dispoñible.
+orderRejected|Order not accepted.|Pedido no aceptado.|Comanda no acceptada.|Pedido non aceptado.
 ordersClosed|Online orders are closed|Los pedidos en línea están cerrados|Les comandes en línia estan tancades|Os pedidos en liña están pechados
 soldOut|Sold out|Agotado|Esgotat|Esgotado
 maximumDish|Maximum {count}|Máximo {count}|Màxim {count}|Máximo {count}

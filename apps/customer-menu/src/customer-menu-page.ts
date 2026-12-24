@@ -1,8 +1,9 @@
 import * as guest from "./guest-table.js";
+import * as placeCard from "./customer-menu-place.js";
 import "@waitron/ui/src/components/wt-notice.js";
 import { GuestBasket, basketRefresh } from "./guest-basket.js";
 import { scrollSource, jumpToMenuHeading } from "@waitron/ui/src/menu-jump.js";
-import { menuFontFamily, menuFontSource } from "./customer-menu-appearance.js";
+export { addMenuFont } from "./customer-menu-appearance.js";
 import "./customer-menu-font.css";
 import {
   ALLERGEN_CODES,
@@ -14,7 +15,6 @@ import {
   guestMenuWords,
   reportContentUrl,
   type CustomerMenuPhotoSize,
-  type GuestChoice,
   type GuestDeclarations,
   type GuestMember,
   type PublicGuestMenu,
@@ -31,7 +31,14 @@ import type { DirectiveResult } from "lit/directive.js";
 import { styleMap } from "lit/directives/style-map.js";
 import { html as staticHtml, literal, type StaticValue } from "lit/static-html.js";
 import type { PreparedMenuAppearance } from "./customer-menu-snapshot.js";
-import { allergenLabels, courseLabel, dishPrice, unitRate } from "./customer-menu-dish.js";
+import {
+  declarationLabels,
+  namedAllergenLabels,
+  allergenLabels,
+  courseLabel,
+  dishPrice,
+  unitRate,
+} from "./customer-menu-dish.js";
 import { customerMenuPageStyles } from "./customer-menu-page-styles.js";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -46,12 +53,7 @@ type Words = ReturnType<typeof guestMenuWords>;
 type PageMember = { member: GuestMember; sectionId?: string };
 type MenuEntry = Exclude<GuestMember, { kind: "section" }>;
 type DetailMember = MenuEntry | { kind: "basket"; name: string };
-type OpenDetail = {
-  member: DetailMember;
-  button?: HTMLElement;
-  top: number;
-  left: number;
-};
+type OpenDetail = { member: DetailMember; button?: HTMLElement; top: number; left: number };
 
 function stripDepth(strip: HTMLElement): number {
   return strip.getBoundingClientRect().height + parseFloat(getComputedStyle(strip).marginBlockEnd);
@@ -76,27 +78,6 @@ function declarations(
     )}
     ${dietary.map((diet) => icon(`diet-${diet}`, text[diet]!))}
   </span>`;
-}
-
-function declarationLabels({ allergens, dietary }: GuestDeclarations, words: Words) {
-  return {
-    allergens: allergenLabels(allergens, words).map(({ code, label }) => ({
-      icon: `allergen-${code}`,
-      label,
-    })),
-    diets: dietary.map((diet) => ({ icon: `diet-${diet}`, label: words.text[diet]! })),
-  };
-}
-
-function namedAllergenLabels(
-  { name, allergens }: Pick<GuestChoice, "name" | "allergens">,
-  words: Words,
-) {
-  return allergenLabels(allergens, words).map(({ code, kinds, label }) => ({
-    icon: `allergen-${code}`,
-    label: `${name}: ${kinds || label}`,
-    category: kinds ? words.text[code] : undefined,
-  }));
 }
 
 function subheading(tag: StaticValue, text: string | ReturnType<typeof html>, language?: string) {
@@ -367,13 +348,32 @@ export class CustomerMenuPage extends LitElement {
   @property({ attribute: false }) defaultLanguage = "en";
   @property({ attribute: false }) appearance?: PreparedMenuAppearance;
   orderPass?: string;
+  onCollectionSent?: (state: "submitted" | "unanswered") => void;
+  lostTime?: "full" | "closed";
+  collectionVenue?: string;
+  collectionAt?: string | null;
+  collection?: placeCard.CollectionAvailability;
+  @state() choosingTime = false;
+  chooseTime?: (at: string | null) => void;
   @property({ attribute: false }) place?: string;
   @property({ attribute: false }) table?: guest.GuestTable;
   @state() chooseBill = false;
   @property({ attribute: false }) area?: string;
-  @property({ attribute: false }) orderState: "pending" | "open" | "closed" = "open";
+  @property({ attribute: false }) orderState: "pending" | "failed" | "open" | "closed" = "open";
   @property({ attribute: false }) menuChanged = false;
   #basket?: GuestBasket;
+
+  get sendingCollection() {
+    return this.#basket?.sending ?? false;
+  }
+
+  showRefusal(response: Response) {
+    if (!this.#basket || this.orderState !== "open") return;
+    this.#basket.resumeRefusal(response);
+    const { text } = guestMenuWords(this.menu!.language, this.defaultLanguage);
+    void this.#showDetail({ kind: "basket", name: text.yourOrder! });
+  }
+
   @state() private query = "";
   @state() private excluded: string[] = [];
   @state() private diet = "";
@@ -473,6 +473,7 @@ export class CustomerMenuPage extends LitElement {
   }
 
   #syncLocation = (): void => {
+    if (this.sendingCollection) return;
     const path = location.pathname + (this.publicMenuPath?.includes("#") ? location.hash : "");
     const prefix = `${this.publicMenuPath}/dish/`;
     if (path.startsWith(prefix) && this.menu) {
@@ -719,6 +720,7 @@ export class CustomerMenuPage extends LitElement {
   protected override render() {
     const { menu, detail } = this;
     if (!menu) return nothing;
+    if (this.querySelector(".collection-status")) return placeCard.statusPage(this);
     const table = detail && this.table ? { ...this.table, call: undefined } : this.table;
     const titleTag = this.standalone ? literal`h1` : literal`h2`;
     const subtitleTag = this.standalone ? literal`h2` : literal`h3`;
@@ -734,10 +736,12 @@ export class CustomerMenuPage extends LitElement {
           }),
           menu,
           this.standalone,
+          !!this.chooseTime,
         );
     }
     const closed = this.orderState === "closed" || guest.tableClosed(this.table);
     const available = !closed && this.orderState === "open";
+    const timing = placeCard.collectionLabel(this, words);
     const order = this.#basket?.view(
       (event) =>
         this.#openDetail({ kind: "basket", name: words.text.yourOrder! }, event, undefined),
@@ -746,17 +750,15 @@ export class CustomerMenuPage extends LitElement {
       words,
       !available,
       this.orderPass,
+      this.lostTime ? undefined : this.collectionAt,
+      timing.summary,
     );
     const basket = available ? order : undefined;
     const hasQuery = this.query.trim() !== "";
     const notice = this.menuChanged
       ? html`<wt-notice duration="0" lang=${words.language}>${words.text.menuChanged}</wt-notice>`
       : nothing;
-    const place = order
-      ? guest.heading(words, this.place, this.area, closed, table, this.chooseBill, () => {
-          this.chooseBill = !this.chooseBill;
-        })
-      : nothing;
+    const place = order ? placeCard.orderPlace(this, words, timing, table) : nothing;
     const { entries: visible, dishes } = filterCustomerMenu(
       menu.members,
       this.query,
@@ -943,6 +945,7 @@ export class CustomerMenuPage extends LitElement {
                 <div class="detail-controls">
                   <wt-button
                     class="back"
+                    ?disabled=${this.sendingCollection}
                     variant=${detailImage ? "secondary" : "ghost"}
                     icon="chevron-left"
                     lang=${words.language}
@@ -959,7 +962,7 @@ export class CustomerMenuPage extends LitElement {
                 ${detailImage ? html`<img src=${detailImage} alt="" />` : nothing}
               </div>
               ${staticHtml`<${titleTag} class="menu-title" tabindex="-1">${detail.member.name}</${titleTag}>`}
-              ${detail.member.kind === "basket" ? html`${place}${notice}${order?.order}` : html`${closed ? place : nothing}${notice}${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, detailSoldOut, setChoices)}${this.#reportLink(words, detail.member)}`}
+              ${detail.member.kind === "basket" ? html`${place}${notice}${order?.order}${placeCard.timeFoot(this, words)}` : html`${this.orderState === "closed" ? place : nothing}${notice}${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, detailSoldOut, setChoices)}${this.#reportLink(words, detail.member)}`}
               ${choices?.foot ?? setChoices?.foot}
             </div>`
           : nothing
@@ -979,7 +982,7 @@ export class CustomerMenuPage extends LitElement {
         ${bill ? guest.tableTabs(this.table!, bill, menu.language, words, money, html`${search}${list}`) : list}
         ${order?.bar}${guest.callBar(this.table, words)}
       </div>
-      ${guest.callStatus(this.table, words)}
+      ${guest.callStatus(this.table, words)} ${placeCard.collectionSheet(this, words)}
     </article>`;
   }
 }
@@ -988,13 +991,4 @@ declare global {
   interface HTMLElementTagNameMap {
     "customer-menu-page": CustomerMenuPage;
   }
-}
-
-export function addMenuFont(doc: Document, hash: string, url: string): FontFace {
-  const face = new FontFace(menuFontFamily(hash), menuFontSource(url), {
-    weight: "400",
-    display: "swap",
-  });
-  doc.fonts.add(face);
-  return face;
 }

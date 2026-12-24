@@ -234,6 +234,10 @@ export class WtChoiceTile extends LitElement {
         overflow-wrap: break-word;
       }
 
+      :host([centered][check-position="hidden"]) [part="label"] {
+        padding-inline: 0;
+      }
+
       :host([centered]) [part="check"] {
         position: absolute;
         inset-inline-end: var(--wt-space-3);
