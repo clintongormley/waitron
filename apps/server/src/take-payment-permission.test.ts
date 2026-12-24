@@ -1,6 +1,7 @@
 import { adminTillCookie, ask, giveBackBody, saleOf } from "./testing/full-invoice-give-back.js";
 import { REASONS } from "./testing/adjustment-venue.js";
-import { reasonIdOf } from "./testing/cancel-line.js";
+import { reasonIdOf, seedGivenAwayLine } from "./testing/cancel-line.js";
+import { closeRequest, filedOf, storeCash } from "./testing/exactly-paid-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { randomUUID } from "node:crypto";
@@ -35,6 +36,7 @@ import {
 } from "./testing/bill-venue.js";
 import {
   expectRefused as expectSplitRefused,
+  payInCash,
   printed,
   reopenInPlace,
   split,
@@ -321,6 +323,108 @@ describe("POST /api/working-orders/:id/payments needs payment.take on every entr
     expect(answer).toMatchObject({ status: 200, json: { payment: { state: "received" } } });
     expectAsked();
     expect(await paymentRows(venue, billId)).toMatchObject([{ state: "received", applied: 500 }]);
+  });
+});
+
+describe("paying 0.00 to close a bill with nothing left to pay needs only take-orders", () => {
+  /** Runs `run` with the till's profile holding exactly `capabilities`. */
+  async function withCapabilities(capabilities: string[], run: () => Promise<void>) {
+    const till = sql`id = (select device_profile_id from devices where id = ${venue.deviceId})`;
+    const [before] = venue.db.all<{ held: string }>(
+      sql`select capabilities as held from device_profiles where ${till}`,
+    );
+    const set = (held: string) =>
+      venue.db.run(sql`update device_profiles set capabilities = ${held} where ${till}`);
+    set(JSON.stringify(capabilities));
+    try {
+      await run();
+    } finally {
+      set(before!.held);
+    }
+  }
+
+  async function paidBill(held = "18.00"): Promise<string> {
+    const billId = await tabWith(venue, "Tarta");
+    await storeCash(venue, billId, held);
+    return billId;
+  }
+
+  async function freeBill(): Promise<string> {
+    const billId = await tabWith(venue, "Tarta");
+    await seedGivenAwayLine(venue, billId, 1);
+    return billId;
+  }
+
+  const press = (billId: string) => billPayment(billId, closeRequest());
+
+  it.each([
+    ["an exactly paid bill", paidBill, 1800],
+    ["a bill of 0.00", freeBill, 0],
+  ])(
+    "closes %s for a person who may not take payments, on a till that takes none",
+    (_, bill, total) =>
+      withCapabilities(["take-orders"], async () => {
+        const billId = await bill();
+        gate.deny = true;
+
+        const answer = await press(billId);
+
+        expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+        expect(await statusOf(venue, billId)).toBe("settled");
+        expect(filedOf(venue, billId)).toMatchObject([{ total, tendered: total }]);
+      }),
+  );
+
+  it("refuses that person 0.00 on a bill that owes, and any other amount", async () => {
+    const billId = await paidBill("17.00");
+    gate.deny = true;
+
+    expect(await press(billId)).toMatchObject({
+      status: 400,
+      json: { code: "management.request_invalid", params: { field: "amount" } },
+    });
+    expectRefused(
+      await billPayment(
+        billId,
+        closeRequest({ amount: "1.00", tendered: "1.00", applied: "1.00" }),
+      ),
+    );
+
+    expect(await paymentRows(venue, billId)).toHaveLength(1);
+    expect(await statusOf(venue, billId)).toBe("open");
+    expect(filedOf(venue, billId)).toEqual([]);
+  });
+
+  it("asks for a payment's rights, as before, on a till without take-orders", () =>
+    withCapabilities(["take-cash"], async () => {
+      const billId = await freeBill();
+      gate.deny = true;
+      expectRefused(await press(billId));
+      gate.deny = false;
+      expect(
+        await billPayment(
+          billId,
+          closeRequest({ method: "card", entry: "manual", tendered: undefined }),
+        ),
+      ).toMatchObject({ status: 403, json: { code: "device.forbidden_action" } });
+      expect(filedOf(venue, billId)).toEqual([]);
+
+      expect((await press(billId)).status).toBe(200);
+      expect(filedOf(venue, billId)).toMatchObject([{ total: 0 }]);
+    }));
+
+  it("asks for payment.take, as before, on a reopened bill of 0.00", async () => {
+    await letTheTillPrintReceipts(venue);
+    const party = await printed(venue, await seatedWith(venue, "Tarta"));
+    await payInCash(venue, party.tabId, "18.00");
+    expect((await reopenInPlace(venue, party.tabId)).status).toBe(200);
+    await seedGivenAwayLine(venue, party.tabId, 1);
+    const filed = fiscalRecordCount(venue);
+    gate.deny = true;
+    expectRefused(await press(party.tabId));
+    gate.deny = false;
+    expect((await press(party.tabId)).json).toMatchObject({ code: "bill.nothing_outstanding" });
+    expect(fiscalRecordCount(venue)).toBe(filed);
   });
 });
 

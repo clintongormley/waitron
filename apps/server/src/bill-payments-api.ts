@@ -12,7 +12,8 @@ import { billPayments, withTransaction } from "@waitron/db";
 import { withIssuanceTransaction } from "@waitron/core";
 import { authorize, listActivePersonsWithPermission, type PinThrottle } from "@waitron/identity";
 import { findPaymentByBillPayment, type RequestReaderStop } from "@waitron/payments";
-import { AppError, compareDecimal, decimal } from "@waitron/shared";
+import { AppError, decimal } from "@waitron/shared";
+import { profileAllows } from "@waitron/layouts";
 import { readRawJsonBody, requireString, requireUuidParam } from "@waitron/server-kit";
 import { parseChangedDishDiscounts } from "./bill-discounts-rewrite.js";
 import type { Approver } from "./approver-pin.js";
@@ -61,6 +62,7 @@ import { keepOverpaidAsTip } from "./bill-overpaid.js";
 import { takeOffBookingAdvance } from "./booking-advance-take-off.js";
 import { overrideToCheck, withCheck, withPinCheckAhead } from "./pin-check-ahead.js";
 import type { BillRefundRequest } from "./bill-refunds.js";
+import { assertTakesRequest, asksToClose, requirePaymentTaker } from "./close-bill-access.js";
 import { assertProfileAction, assertTakesTender, takesPayments } from "./device-session.js";
 import { readGuestCountChoice } from "./receipt-guests.js";
 import type { Logger } from "./logger.js";
@@ -457,7 +459,8 @@ export function mountBillPaymentsApi(
 
   app.post("/api/working-orders/:id/payments", (c) =>
     runPayment(c, log, async () => {
-      const session = await requireSession(deps, c, { permission: "payment.take" });
+      const closing = await asksToClose(c);
+      const session = await requireSession(deps, c, closing ? {} : { permission: "payment.take" });
       await assertRequestDevice(deps, c, session);
       const { personId, sessionId } = session;
       const cfg = requestCfg(deps.cfg, session);
@@ -466,14 +469,9 @@ export function mountBillPaymentsApi(
       const body = asObject(await readRawJsonBody<unknown>(c));
       const request = parseRequest(body);
       const device = session.device;
-      assertTakesTender(
-        device,
-        request.method === "cash"
-          ? "cash"
-          : request.entry === "reader"
-            ? "reader-card"
-            : "hand-keyed-card",
-      );
+      if (!closing) assertTakesRequest(device, request);
+      else if (!profileAllows(device, "take-orders"))
+        await requirePaymentTaker(deps.db, session, request);
       const readerId = request.entry === "reader" ? parseReaderId(body) : undefined;
       if (
         request.entry === "reader" &&
@@ -547,12 +545,16 @@ export function mountBillPaymentsApi(
           changedDishDiscounts: parseChangedDishDiscounts(draft.changedDishDiscounts),
         };
       }
-      if (request.kind === "contribution" && compareDecimal(decimal(request.amount!), ZERO) === 0) {
+      if (closing) {
         return c.json(
-          await closeZeroBill({ ...fiscal, disk: deps.disk }, saleCfg, id, request, {
-            personId,
-            sessionId,
-          }),
+          await closeZeroBill(
+            { ...fiscal, disk: deps.disk },
+            saleCfg,
+            id,
+            request,
+            operator,
+            (tx) => requirePaymentTaker(tx, session, request),
+          ),
         );
       }
       let customItemConfirmation: CustomItemConfirmation | undefined;

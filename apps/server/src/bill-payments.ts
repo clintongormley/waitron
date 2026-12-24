@@ -322,13 +322,14 @@ async function requireReadyForPayment(
 }
 
 /** Close a bill with nothing left to pay, in the issuance transaction a money payment uses. A
- * reopened bill closes here only when it comes to 0.00. */
+ * reopened bill closes here only when it comes to 0.00, once `mayCloseReopened` has not refused. */
 export async function closeZeroBill(
   deps: BillPaymentDeps,
   cfg: DeviceRequestConfig,
   workingOrderId: string,
   req: BillPaymentRequest,
   operator: { personId: string; sessionId: string },
+  mayCloseReopened?: (tx: Transaction) => Promise<void>,
 ): Promise<SettledBill> {
   const pending = diskFullBeforePayment(deps);
   const preRead = pending !== false && (await pending);
@@ -348,7 +349,8 @@ export async function closeZeroBill(
       // A repeat close answers from this balance before any clock check, so it reads no clock.
       const balance = await readBillBalance(tx, workingOrderId, { now: null });
       const reopened = balance.status === "open" && (await isReopenedIn(tx, null, workingOrderId));
-      if (!reopened && (balance.status === "open" || balance.status === "placed"))
+      if (reopened) await mayCloseReopened?.(tx);
+      else if (balance.status === "open" || balance.status === "placed")
         await refuseBillPaymentInFlight(tx, workingOrderId, balance.status);
       if (
         compareDecimal(balance.total, ZERO) !== 0 &&
