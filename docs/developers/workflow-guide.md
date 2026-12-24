@@ -506,7 +506,7 @@ preparation (`packages/fiscal-verifactu/src/hour-throwaway-allocation.ts`), whic
 box's clock with no second clock and no history check. Where a fiscal module is offered for the
 venue's tax territory, the setup page's plain provision refuses Live with `setup.owner_required`,
 development box or not (`apps/server/src/setup-operation-routes.ts`; `apps/server/src/first-fiscal-hour-modes.test.ts`, "development
-Live requires owned hour selection"), and `apps/server/src/boot.ts` always hands those routes the
+Live requires owned hour selection"), and `apps/server/src/boot-setup.ts` always hands those routes the
 first-setup host. Every other Live setup, and the terminal's, uses the owned flow: five symbols for the UTC minute, after the box's internet
 time service says it is synchronised (the terminal's only way;
 `packages/provisioning/src/first-setup-command.test.ts`, "names the series with no browser when the

@@ -228,7 +228,7 @@ export async function collectJoin(
 
 /**
  * The spare joins `main` by code ({@link collectJoin}), and what it collects goes to the real
- * `adoptFromPrimary`, as `adoptJoined` hands it in `boot.ts`.
+ * `adoptFromPrimary`, as `adoptJoined` hands it in `boot-setup.ts`.
  */
 export async function joinSpare(
   boxes: Pick<TwoBoxes, "spareBox" | "spareState" | "ring">,

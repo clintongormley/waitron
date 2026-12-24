@@ -1,7 +1,8 @@
+import { mountSetupRoutes } from "./boot-setup.js";
 import { createProblemReportStore } from "./problem-report-store.js";
 import type { MiddlewareHandler } from "hono";
 import { attachRequestReceiveLimits } from "./request-receive-limits.js";
-import { receiveRestoreArchive, type DriveHost } from "./drive-backup-files.js";
+import type { DriveHost } from "./drive-backup-files.js";
 import { devDrivesHost } from "./dev-drives-host.js";
 import { disarmRestoreDiscard } from "./restore-flow.js";
 import { formerMainForReturn, startReturnRecordsDuty } from "./return-records.js";
@@ -20,7 +21,6 @@ import {
 import { keepTimeServiceOn } from "./time-service-kept-on.js";
 import { timeServiceRetry } from "./time-service-retry.js";
 import { boxNameTagJob } from "./box-name-tag.js";
-import { createSetupRecoveryPreparation } from "./recovery-preparation.js";
 import { createNodeOperationPreparation } from "./node-operation-preparation.js";
 import { createLiveModuleOperation } from "./live-module-operation.js";
 import type { WaitronModule } from "@waitron/module";
@@ -28,7 +28,6 @@ import { createHash } from "node:crypto";
 import { reconcileFirstSetupBeforeMode } from "./first-fiscal-mode.js";
 import { createFirstSetupModuleHost } from "./module-operation-host.js";
 import {
-  assertOtherFirstSetupAllowed,
   assertNoStartAgainDeletion,
   readPrivacyContact,
   readRestoreFlowPhase,
@@ -61,11 +60,9 @@ import { cloudProblemReportsJob, createCloudProblemReports } from "./cloud-probl
 import { mountProblemReportApi } from "./problem-report-api.js";
 import { writeTunnelConfiguration } from "./cloud-tunnel.js";
 import { suggestionsJob } from "./content-suggestion-runner.js";
-import { createCloudConnection, loadCloudOrigin, loadCloudSignInCallback } from "./cloud-client.js";
+import { loadCloudOrigin, loadCloudSignInCallback } from "./cloud-client.js";
 import type { CloudConnectionOptions } from "./cloud-client-types.js";
 import { createCloudReplacement } from "./cloud-replacement.js";
-import { createCloudRecoveryClient } from "./cloud-recovery.js";
-import { currentBackupVerificationTarget } from "./backup-verification-target.js";
 import { mountCloudApi } from "./cloud-api.js";
 import { mountContentSuggestionsApi } from "./content-suggestions-api.js";
 import { liveResourceTypes } from "./live-resources.js";
@@ -167,7 +164,7 @@ import {
   enabledTableRemovals,
   VENUE_SERVICE,
 } from "./modules.js";
-import { readModuleConfig, writeModuleConfig, modulesForMigration } from "./module-config.js";
+import { readModuleConfig, modulesForMigration } from "./module-config.js";
 import { loadConfig, resolveDutyTimings, LOG_MAX_BYTES, LOG_MAX_FILES } from "./config.js";
 import { refuseUnreleasedBuild } from "./release-check.js";
 import { replacementDelivery } from "./replacement-delivery.js";
@@ -336,22 +333,10 @@ import { mountFiscalCertificateApi } from "./fiscal-certificate-api.js";
 import { createCertificateDiagnosisRunner } from "./fiscal-certificate-diagnosis-runner.js";
 import { createMailpitClient } from "./mailpit-client.js";
 import { createSetupOperationStore } from "./setup-operation.js";
-import {
-  stageRestoreRequest,
-  stageStreamRestore,
-  validateArchiveForStaging,
-} from "./restore-request.js";
-import {
-  canResetRemovedSpare,
-  stageRemovedSpareReset,
-  stageResetRequest,
-} from "./reset-request.js";
+import { canResetRemovedSpare, stageRemovedSpareReset } from "./reset-request.js";
 import { mountRemovedSparePage } from "./removed-spare-page.js";
-import { boundObjectStore } from "./bounded-store.js";
-import { RESTORE_STAGING_DIR } from "./restore-staging-dirs.js";
 import { assertOutsideScratchResolved, emptyScratch } from "./scratch.js";
 import { refuseUnactivatedEmergencyCopy } from "./emergency-copy-placement.js";
-import { previewRecoveryArchive, previewRecoveryStream } from "./recovery-backup-preview.js";
 import { errnoOf } from "./errno.js";
 import { deleteBackupRoomNote } from "./backup-room-note.js";
 import { recordUnconfirmedStart, recordUnexpectedStop } from "./stop-alert.js";
@@ -362,14 +347,7 @@ import {
   type PreviousStop,
 } from "./stop-mark.js";
 import { mountReplacementHold } from "./replacement-hold.js";
-import {
-  clearStagedConfigurationImport,
-  readStagedConfigurationImport,
-  stageConfigurationImportFile,
-} from "./configuration-import.js";
-import { configurationImport, validateConfigurationBundle } from "./configuration-transfer.js";
-import { createFiscalReadinessStore } from "./fiscal-readiness.js";
-import { fiscalReadinessInput, submitFiscalReadiness } from "./fiscal-readiness-runner.js";
+import { readStagedConfigurationImport } from "./configuration-import.js";
 import { bookingAdvanceServices } from "./booking-advance.js";
 import { refuseLostNodeState } from "./node-state-missing.js";
 import { moduleCoreServices } from "./parties.js";
@@ -393,12 +371,7 @@ import { createBoxJoinRequests } from "./box-join-requests.js";
 import { mountMembershipRemovalApi } from "./membership-removal-api.js";
 import { mountOldBoxDataDownloadApi } from "./old-box-data-download-api.js";
 import { assertBuiltApp, mountBuiltApps } from "./spa-api.js";
-import { mountSetup } from "./setup-api.js";
-import { saveSetupTrading } from "./setup-cloud-sign-in.js";
-import { createBoxJoinAttempt } from "./box-join-attempt.js";
-import { createSetupClockSet, raiseSetupClockSteps } from "./setup-clock-set.js";
-import { provisionVenue, recoverProvisionedVenue, venueModuleConfig } from "./provision.js";
-import { seedInstalledDemo } from "./demo-seed.js";
+import { type SetupClockSet, raiseSetupClockSteps } from "./setup-clock-set.js";
 import {
   certificateDutiesEnabled,
   fiscalDrainEnabled,
@@ -411,11 +384,7 @@ import { fiscalReconciliationJob } from "./fiscal-reconciliation.js";
 import { guestPaymentRoutes } from "./online-payment.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { refundProvidersOf } from "./bill-refunds.js";
-import { adoptFromPrimary, type AdoptDeps } from "./adopt.js";
 import { rememberCheckedAddressesIn, type BoxLookup } from "./mirror-bundle-fetch.js";
-import { establishNodeIdentity } from "./node-identity.js";
-import { seedTermZeroMembership } from "./membership-seed.js";
-import type { TradingConfig } from "./trading-config.js";
 import { readPendingAdoption, runFinishAdoption } from "./finish-adoption.js";
 import { mountDiscovery } from "./discovery-api.js";
 import { mountGuidePages } from "./guide-pages.js";
@@ -457,7 +426,6 @@ import {
   ensureLeaf,
   mintedBoxLeaf,
   tightenTlsDir,
-  writeCredentialsRing,
 } from "./box-secrets.js";
 import { resolveTradingTls } from "./trading-tls.js";
 import {
@@ -498,7 +466,7 @@ import { venueDiskFullMiddleware } from "./boot-failure.js";
 import { freeBytes, type Statfs } from "./free-bytes.js";
 import { createStaffNoticeLog, readStaffNoticesInTurns } from "./staff-notices.js";
 import { mountBoxRetireApi } from "./box-retire.js";
-import { enrolRestoreDiskKey, localBoxHost } from "./disk-master-key.js";
+import { localBoxHost } from "./disk-master-key.js";
 import { mountBackupRecoveryPackMakeApi } from "./backup-recovery-pack-api.js";
 import { loadRecoveryPackFonts } from "./invoice-font.js";
 import { withRecoveryLock } from "./recovery-lock.js";
@@ -523,7 +491,7 @@ import { recordStartDeletions } from "./start-backup-room-record.js";
 import { lowSpaceBackupDeletion, runningLocalBackends } from "./low-space-backups.js";
 import { BackupSupervisor, backupsJob } from "./backup-supervisor.js";
 import { schemaVersionsByModule } from "./backup-manifest.js";
-import { keyRingVariables, loadBoxEnv } from "./box-env.js";
+import { loadBoxEnv } from "./box-env.js";
 import { readOnlyGate } from "./read-only-gate.js";
 import { isReadOnlyExempt } from "./read-only-exemptions.js";
 import { isFenced } from "./membership-fence.js";
@@ -559,8 +527,7 @@ import {
 } from "./stream-host.js";
 import { mountStreamApi, settingsBucketProbe } from "./stream-api.js";
 import { createTurns } from "./backup-turns.js";
-import { replaceBackupSettings } from "./backup-env-writer.js";
-import { createS3FolderStore, prepareBucketEncryption, type BucketConfig } from "@waitron/stream";
+import { prepareBucketEncryption } from "@waitron/stream";
 import { Server as HttpsServer } from "node:https";
 import "./errors.js";
 
@@ -829,7 +796,7 @@ async function bootServer(
   const timeServiceSynchronised = timeServiceReader(boxHost);
   let setupKeyRing: ReturnType<typeof loadKeyRing> | undefined;
   // Built in setup mode, once the log exists, before any setup route is mounted.
-  let setupClockSet: ReturnType<typeof createSetupClockSet> | undefined;
+  let setupClockSet: SetupClockSet | undefined;
   const firstSetupHost = createFirstSetupModuleHost({
     testClock: seams.testClock,
     ...(config.node === undefined
@@ -1199,78 +1166,32 @@ async function bootServer(
     // trading start merges it: an environment key wins, or what setup seals would not open there.
     const ring = loadKeyRing(await loadBoxEnv(base, config.stateDir));
     setupKeyRing = ring;
-    // What `provisioning.foreign_taxpayer` names: operator-typed configuration rather than a secret,
-    // which is why it may be echoed.
-    const ownerDatabaseName = config.venueDir;
-    const openBoundedBucket = (bucket: BucketConfig) =>
-      boundObjectStore(createS3FolderStore(bucket));
-    let cloudRecoveryTarget: ReturnType<typeof currentBackupVerificationTarget> | undefined;
-    const cloudRecovery = cloudOrigin
-      ? createCloudRecoveryClient({
-          stateDir: config.stateDir,
-          origin: cloudOrigin,
-          environment: config.environment,
-          snapshotProtocol: 2,
-          target: () => (cloudRecoveryTarget ??= currentBackupVerificationTarget()),
-        })
-      : undefined;
-    const cloudSignIn =
-      cloudOrigin && cloudAccountSignIn
-        ? {
-            origin: config.managementOrigin,
-            demo: publicDemoSignIn,
-            connection: createCloudConnection({
-              stateDir: config.stateDir,
-              origin: cloudOrigin,
-              onEmergencyChart: undefined,
-              signIn: { ...cloudAccountSignIn, setup: true },
-              ...cloudVenue,
-              environment: "test",
-            }),
-          }
-        : undefined;
-    const persistTrading = (cfg: TradingConfig) =>
-      saveSetupTrading(cloudSignIn, config.stateDir, cfg, log);
-    const firstSetupCoordinator = firstSetupHost.coordinator;
-    const firstSetupStore = firstSetupHost.store;
-    const firstSetup = {
-      coordinator: firstSetupCoordinator,
-      assertOtherAllowed: () => assertOtherFirstSetupAllowed(config.venueDir, firstSetupStore),
-    };
-    const testClock = seams.testClock;
-    const setupClock = createSetupClockSet({
-      stateDir: config.stateDir,
-      host: boxHost,
-      log,
-      // The steady clock the module measured the device on.
-      ...(testClock === undefined
-        ? {}
-        : { wall: () => testClock.wall(), monotonic: () => testClock.monotonic() }),
-    });
-    setupClockSet = setupClock;
-    const recoveryRoots = { stateDir: config.stateDir, venueDir: config.venueDir };
-    const recoveryPreparation = createSetupRecoveryPreparation({
-      testClock: seams.testClock,
-      setBoxClock: setupClock,
-      timeServiceSynchronised,
-      ...recoveryRoots,
-      stagingDir: join(config.stateDir, RESTORE_STAGING_DIR),
-      migrationsRoot: config.migrationsRoot,
-      // Recovery configures its own host; first setup's instances are already bound.
-      modules: ALL_MODULES,
-      coordinator: firstSetupCoordinator,
-      cloudRecovery,
-      bucket: { litestreamBin: config.litestreamBin, now, log, openStore: openBoundedBucket },
-    });
-    const adoptDeps: AdoptDeps = {
-      ownerDb: db,
-      ownerNode: store.node,
+    mountSetupRoutes({
+      app,
+      config,
+      store,
       ring,
-      environmentKeys: keyRingVariables(base),
-      persistCredentialsRing: (r) => writeCredentialsRing(config.stateDir, r),
-      persistBackupSettings: (s) => replaceBackupSettings(config.stateDir, s),
-      environment: config.configuredEnvironment,
-      persistTrading,
+      base,
+      seams,
+      log,
+      now,
+      build,
+      moduleConfig,
+      firstSetupHost,
+      cloudOrigin,
+      publicDemoSignIn,
+      cloudAccountSignIn,
+      cloudVenue,
+      cloudReportOptions,
+      boxAddresses,
+      boxHost,
+      timeServiceSynchronised,
+      localHost,
+      setupDrives,
+      signalRestart,
+      setSetupClock: (clock) => {
+        setupClockSet = clock;
+      },
       assertStartsWith: (trading) => {
         // Merged as `loadBoxEnv` merges `trading.env`: a value already set wins.
         const next = { ...env };
@@ -1279,259 +1200,7 @@ async function bootServer(
         const nextConfig = loadConfig(next, DEFAULT_MIGRATIONS_ROOT, DEFAULT_STATE_ROOT);
         refuseUnreleasedBuild(nextConfig.environment, seams.builtRelease ?? builtRelease());
       },
-      persistModuleConfig: async (c) => {
-        await writeModuleConfig(db, c, null);
-      },
-      stateDir: config.stateDir,
-      database: ownerDatabaseName,
-      listIpv4: boxAddresses,
-      now,
-    };
-    const joinAttempt = createBoxJoinAttempt({
-      lookup: seams.boxLookup,
-      ...(seams.joinAddresses !== undefined
-        ? { addresses: seams.joinAddresses }
-        : config.boxAddresses === undefined
-          ? {}
-          : { addresses: () => config.boxAddresses! }),
-      advertisedOrigin: config.managementOrigin,
-      spareStorePort: config.spareStorePort,
-      now,
     });
-    mountSetup(
-      app,
-      {
-        installationOrigin: config.installationOrigin,
-        writeDiskMasterKey: localHost.writeDiskMasterKey,
-        advertisedOrigin: config.managementOrigin,
-        environment: config.environment,
-        firstSetup,
-        firstFiscal: firstSetupHost,
-        devMode: config.devMode,
-        operations: createSetupOperationStore(config.stateDir, {
-          coordinator: firstSetupCoordinator,
-          guard: firstSetup.assertOtherAllowed,
-        }),
-        writeClockSteps: () => setupClock.writePending(),
-        initialiseErrorReports: async (environment) => {
-          await createCloudErrorReports({ ...cloudReportOptions, environment }).setEnabled(
-            true,
-            true,
-          );
-        },
-        cloudRecovery,
-        cloudSignIn,
-        requestFromBox: seams.requestFromBox,
-        joinAttempt,
-        prepareRecovery: recoveryPreparation,
-        recoveryOperationPath: readVariable(base, "WAITRON_RECOVERY_OPERATION_FILE"),
-        receiveArchive: receiveRestoreArchive(
-          join(config.stateDir, RESTORE_STAGING_DIR),
-          setupDrives.root,
-        ),
-        drives: setupDrives,
-        stageRecovery: recoveryPreparation.stage,
-        discardStagedRecovery: recoveryPreparation.discard,
-        checkRecoverySource: recoveryPreparation.checkSource,
-        clearStagedRecovery: recoveryPreparation.clearStaged,
-        previewRestore: (request) =>
-          previewRecoveryArchive({
-            ...request,
-            ...recoveryRoots,
-            liveLocation: { openStore: openBoundedBucket },
-            stagingDir: join(config.stateDir, RESTORE_STAGING_DIR),
-            migrationsRoot: config.migrationsRoot,
-            modules: availableModules,
-          }),
-        previewCloudRestore:
-          cloudRecovery === undefined
-            ? undefined
-            : (pointId, masterKey) =>
-                cloudRecovery.preview(
-                  (request) =>
-                    previewRecoveryArchive({
-                      ...request,
-                      masterKey,
-                      ...recoveryRoots,
-                      stagingDir: join(config.stateDir, RESTORE_STAGING_DIR),
-                      migrationsRoot: config.migrationsRoot,
-                      modules: availableModules,
-                    }),
-                  pointId,
-                ),
-        previewBucketRestore: async (source, signal) =>
-          previewRecoveryStream({
-            ...source,
-            ...recoveryRoots,
-            stagingDir: join(config.stateDir, RESTORE_STAGING_DIR),
-            migrationsRoot: config.migrationsRoot,
-            modules: availableModules,
-            litestreamBin: config.litestreamBin,
-            signal,
-            now,
-            log,
-            openStore: openBoundedBucket,
-          }),
-        stageRestore: (request, { oldBoxGone, masterKey }) =>
-          stageRestoreRequest(config.stateDir, request, (candidate, authority) =>
-            validateArchiveForStaging(
-              candidate,
-              {
-                ...recoveryRoots,
-                migrationsRoot: config.migrationsRoot,
-                modules: availableModules,
-                oldBoxGone,
-                now,
-                openStore: openBoundedBucket,
-                enrolRestoreDiskKey: enrolRestoreDiskKey(localHost.writeDiskMasterKey, masterKey),
-              },
-              authority,
-            ),
-          ),
-        stageReset: (operationId) => stageResetRequest(config.stateDir, operationId),
-        stageBucketRestore: async (input, signal) =>
-          stageStreamRestore({
-            ...input,
-            ...recoveryRoots,
-            stagingDir: join(config.stateDir, RESTORE_STAGING_DIR),
-            migrationsRoot: config.migrationsRoot,
-            modules: availableModules,
-            litestreamBin: config.litestreamBin,
-            signal,
-            now,
-            log,
-            openStore: openBoundedBucket,
-            enrolRestoreDiskKey: enrolRestoreDiskKey(localHost.writeDiskMasterKey, input.masterKey),
-          }),
-        stageConfiguration: (artifactPath, passphrase, signal) =>
-          stageConfigurationImportFile(
-            config.stateDir,
-            ring,
-            artifactPath,
-            passphrase,
-            async (bundle) => {
-              const resolvedConfig = venueModuleConfig(moduleConfig, bundle.venue.fiscalTerritory);
-              const modules = enabledModules(availableModules, resolvedConfig);
-              validateConfigurationBundle(
-                bundle,
-                modules,
-                await schemaVersionsByModule(store, modules),
-              );
-              return modules;
-            },
-            signal,
-          ),
-        clearConfiguration: () => clearStagedConfigurationImport(config.stateDir),
-        runFiscalTest: async ({ request, contribution, secret, captureReply }) => {
-          const resolvedConfig = venueModuleConfig(moduleConfig, request.venue.fiscalTerritory);
-          const modules = enabledModules(availableModules, resolvedConfig);
-          const moduleVersions = await schemaVersionsByModule(store, modules);
-          const input = fiscalReadinessInput({
-            venue: request.venue,
-            contribution,
-            secret,
-            moduleVersions,
-            applicationVersion: build,
-          });
-          return createFiscalReadinessStore(
-            config.stateDir,
-            () =>
-              submitFiscalReadiness({
-                captureReply,
-                stateDir: config.stateDir,
-                migrationsRoot: config.migrationsRoot,
-                modules,
-                venue: request.venue,
-                contribution,
-                secret,
-                ring,
-                readinessInput: input,
-              }),
-            ring.current.key,
-          ).run(input);
-        },
-        assertFiscalReady: async ({ request, contribution, secret }) => {
-          const resolvedConfig = venueModuleConfig(moduleConfig, request.venue.fiscalTerritory);
-          const modules = enabledModules(availableModules, resolvedConfig);
-          const moduleVersions = await schemaVersionsByModule(store, modules);
-          await createFiscalReadinessStore(
-            config.stateDir,
-            async () => ({ status: "uncertain" }),
-            ring.current.key,
-          ).assertReady(
-            fiscalReadinessInput({
-              venue: request.venue,
-              contribution,
-              secret,
-              moduleVersions,
-              applicationVersion: build,
-            }),
-          );
-        },
-        // The fiscal slot comes from the REQUEST's territory: the box's `moduleConfig` base is
-        // default-on, which with two fiscal-slot members would be ambiguous.
-        provision: async (req, beforeTransaction) => {
-          const resolvedConfig = venueModuleConfig(moduleConfig, req.venue.fiscalTerritory);
-          const modules = enabledModules(availableModules, resolvedConfig);
-          const staged = req.configurationImport
-            ? await readStagedConfigurationImport(config.stateDir, ring)
-            : null;
-          if (req.configurationImport && staged === null) {
-            throw new AppError("setup.request_invalid", { field: "configurationImport" });
-          }
-          if (
-            staged !== null &&
-            (staged.bundle.venue.country !== req.venue.country ||
-              (!req.newTaxpayer && staged.bundle.venue.taxId !== req.venue.taxId))
-          ) {
-            throw new AppError("setup.request_invalid", { field: "configurationImport" });
-          }
-          if (staged !== null && req.newTaxpayer && staged.bundle.venue.taxId === req.venue.taxId) {
-            throw new AppError("setup.request_invalid", { field: "taxId" });
-          }
-          if (
-            req.configurationDigest !== undefined &&
-            (staged === null ||
-              createHash("sha256").update(staged.artifact).digest("hex") !==
-                req.configurationDigest)
-          )
-            throw new AppError("setup.attempt_conflict", {});
-          const result = await provisionVenue(
-            {
-              ownerDb: db,
-              beforeTransaction,
-              moduleConfig: resolvedConfig,
-              database: ownerDatabaseName,
-              stateDir: config.stateDir,
-              ...(await configurationImport(staged, store, modules, req)),
-            },
-            req,
-            availableModules,
-          );
-          return result;
-        },
-        recoverProvision: async (req) => {
-          const result = await recoverProvisionedVenue(db, req, availableModules);
-          return result;
-        },
-        seedDemo: (result, req) => seedInstalledDemo(db, result, req.venue),
-        adoptJoined: (joined, hooks) => adoptFromPrimary(adoptDeps, joined, hooks),
-        establishIdentity: (nodeId) =>
-          establishNodeIdentity({ ownerDb: db, node: store.node, ring }, nodeId),
-        seedMembership: (nodeId) =>
-          seedTermZeroMembership({ db, node: store.node, ring }, nodeId, config.managementOrigin),
-        // Handed to the fiscal contribution's `provisioningSecret.seal` seat, so boot imports no
-        // regime package.
-        db,
-        node: store.node,
-        ring,
-        stateDir: config.stateDir,
-        persistTrading,
-        requestRestart: signalRestart,
-        setupAppDir: config.setupAppDir,
-      },
-      log,
-    );
     const tls = config.tls ?? { certFile: ensured.certFile, keyFile: ensured.keyFile };
     const server = startListening({ ...config, tls }, app, now, log);
     attachRequestReceiveLimits(server as HttpsServer);
