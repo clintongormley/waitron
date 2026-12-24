@@ -492,3 +492,36 @@ it("prints one area's table codes and replaces every area's codes with venue.con
     { label: "Patio", code: expect.any(String) },
   ]);
 });
+
+it("lets only venue managers change table approval limits and protects newer edits", async () => {
+  const url = "/management-api/table-codes/approval";
+  const get = (cookie = managerCookie) => app.request(url, { headers: { cookie } });
+  const put = (body: unknown, cookie = managerCookie) =>
+    app.request(url, {
+      method: "PUT",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  const edit = { dishes: 18, cents: 12550, revision: 0 };
+  expect((await get(staffCookie)).status).toBe(403);
+  expect((await put(edit, staffCookie)).status).toBe(403);
+  const initial = await get();
+  expect(initial.headers.get("cache-control")).toBe("no-store");
+  expect(await initial.json()).toEqual({ dishes: 40, cents: 40000, revision: 0 });
+  for (const invalid of [
+    null,
+    { ...edit, revision: -1 },
+    { ...edit, dishes: 0 },
+    { ...edit, cents: 1.5 },
+    { ...edit, extra: true },
+  ]) {
+    expect((await put(invalid)).status).toBe(400);
+  }
+  const saved = await put(edit);
+  expect(saved.status).toBe(200);
+  expect(await saved.json()).toEqual({ ...edit, revision: 1 });
+  const stale = await put({ ...edit, dishes: 50 });
+  expect(stale.status).toBe(409);
+  expect(await stale.json()).toMatchObject({ error: { code: "settings.out_of_date" } });
+  expect(await (await get()).json()).toEqual({ ...edit, revision: 1 });
+});

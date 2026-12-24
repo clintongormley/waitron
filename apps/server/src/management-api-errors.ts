@@ -6,6 +6,8 @@ import type { ContentfulStatusCode } from "hono/utils/http-status";
  * absent from this table answers 400.
  */
 const STATUS: Record<string, ContentfulStatusCode> = {
+  "settings.out_of_date": 409,
+  "settings.invalid": 500,
   "venue.time_zone_not_ready": 409,
   "management_session.required": 401,
   "management_session.expired": 401,

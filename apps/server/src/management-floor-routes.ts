@@ -1,8 +1,14 @@
-import { type Transaction, floorZones, readVenueSettings } from "@waitron/db";
+import {
+  type Transaction,
+  floorZones,
+  readSettings,
+  saveSettings,
+  readVenueSettings,
+} from "@waitron/db";
 import { type Logger, requireManagementSession, readJsonBody } from "@waitron/server-kit";
 import { contentLanguagesOr, savedContentLanguagesIn } from "@waitron/menu";
 import { isUuid, AppError, FALLBACK_LOCALE } from "@waitron/shared";
-import { readZoneDeleteImpact, deleteZone } from "@waitron/venue-service";
+import { TABLE_APPROVAL_SETTINGS, readZoneDeleteImpact, deleteZone } from "@waitron/venue-service";
 import { and, eq } from "drizzle-orm";
 import type { Hono } from "hono";
 // Error declarations for host codes thrown here, including `zone.not_found`.
@@ -178,21 +184,34 @@ export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, l
     }),
   );
 
-  async function tableMenu() {
-    const cloud = deps.tableCodeCloud;
-    if (!cloud?.isPrimary()) return undefined;
-    const menu = await cloud.status();
-    return cloud.isPrimary() ? menu : undefined;
-  }
-
-  app.get("/management-api/table-codes/address", (c) =>
+  const approvalPath = "/management-api/table-codes/approval";
+  app.get(approvalPath, (c) =>
     run(c, log, async () => {
-      await withVenueAuth(deps, requireManagementSession(c), async () => {});
       c.header("Cache-Control", "no-store");
-      const status = (await tableMenu())?.status;
-      return c.json({
-        status: status === "ready" || status === "disconnected" ? status : "not_ready",
+      const { doc, revision } = await withVenueAuth(deps, requireManagementSession(c), (tx) =>
+        readSettings(tx, TABLE_APPROVAL_SETTINGS),
+      );
+      return c.json({ ...doc, revision });
+    }),
+  );
+  app.put(approvalPath, (c) =>
+    run(c, log, async () => {
+      const sessionId = requireManagementSession(c);
+      const body = await readJsonBody<unknown>(c);
+      const saved = await withVenueAuth(deps, sessionId, (tx, personId) => {
+        if (!isRecord(body)) throw new AppError("management.request_invalid", { field: "body" });
+        const { revision, ...limits } = body;
+        if (typeof revision !== "number" || !Number.isSafeInteger(revision) || revision < 0)
+          throw new AppError("management.request_invalid", { field: "revision" });
+        const parsed = TABLE_APPROVAL_SETTINGS.parse(limits);
+        if (!parsed.ok) throw new AppError("management.request_invalid", { field: parsed.field });
+        return saveSettings(tx, TABLE_APPROVAL_SETTINGS, {
+          doc: parsed.doc,
+          expectedRevision: revision,
+          personId,
+        });
       });
+      return c.json({ ...saved.doc, revision: saved.revision });
     }),
   );
 
@@ -218,9 +237,12 @@ export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, l
         };
       });
       c.header("Cache-Control", "no-store");
-      const menu = await tableMenu();
+      const cloud = deps.tableCodeCloud;
+      const menu = cloud?.isPrimary() ? await cloud.status() : undefined;
       return c.json(
-        menu?.status === "ready" ? { origin: menu.origin, ...sheet } : { origin: null, tables: [] },
+        menu?.status === "ready" && cloud?.isPrimary()
+          ? { origin: menu.origin, ...sheet }
+          : { origin: null, tables: [] },
       );
     }),
   );

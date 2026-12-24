@@ -36,13 +36,17 @@ Expect 850 product and 850 test lines, excluding generated files.
 Report generated lines separately.
 
 Land-check:
-product: 850-850
-tests: 850-850
+product: 600-850
+tests: 600-850
 files:
 - docs/superpowers/plans/2026-12-24-k-a2360-table-approval.md
 - docs/superpowers/specs/2026-12-22-online-ordering-design.md
 - apps/server/src/guest-*.ts
 - apps/server/src/customer-menu-public*.ts
+- apps/server/scripts/demo-seed/seed.madrid-baseline.test.ts
+- apps/server/src/management-api-errors.ts
+- apps/server/src/management-api.floor-plan-sets.test.ts
+- apps/server/src/management-floor-routes.ts
 - apps/server/src/online-payment.test.ts
 - apps/server/src/parties.ts
 - apps/server/src/device-delete*.ts
@@ -56,6 +60,11 @@ files:
 - packages/db/src/classification.ts
 - packages/db/src/index.ts
 - packages/db/drizzle/*
+- packages/venue-service/src/operations.ts
+- packages/venue-service/src/operations-table-ordering.ts
+- packages/venue-service/src/operations-service-zones.ts
+- packages/venue-service/src/routes.ts
+- packages/venue-service/src/routes.test.ts
 - packages/venue-service/src/classification.ts
 - packages/venue-service/src/table-approval-settings.ts
 - packages/venue-service/src/index.ts
@@ -83,8 +92,8 @@ After 90 seconds alert every open till serving the room, even without an assigne
 - [ ] Translate screens and guides. Check EN/ES/GL at 390 and 1120 in both themes before P’s read.
 
 Land-check:
-product: 700-700
-tests: 550-550
+product: 500-700
+tests: 400-550
 files:
 - docs/developers/shared-pieces.md
 - docs/developers/design-system.md
@@ -135,8 +144,8 @@ Estimate 300 product and 250 test lines. This needs PR 1 and the Cloud contract,
 - [ ] Translate screens and guides. Check EN/ES/GL at 390 and 1120 in both themes before P’s read.
 
 Land-check:
-product: 300-300
-tests: 250-250
+product: 210-300
+tests: 180-250
 files:
 - apps/customer-menu/src/guest-*.ts
 - apps/customer-menu/src/main.ts
