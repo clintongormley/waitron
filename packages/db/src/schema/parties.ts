@@ -172,12 +172,18 @@ export const guestTableOrders = table(
     reason: label("reason"),
     pending: json<{
       details: {
+        arrivedAt: string;
+        reasons: string[];
+        previous: { dishes: number; cents: number };
         guests: number | null;
         allergies: string[] | null;
         lines: {
           name: string;
           variant: string | null;
           quantity: number;
+          price: string | null;
+          options: string[];
+          extras: { name: string; quantity: number }[];
           allergens: import("@waitron/shared").AllergenMap;
         }[];
       };

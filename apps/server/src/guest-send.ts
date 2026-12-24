@@ -345,12 +345,16 @@ export function placeTableOrder(
           .get();
         if (waiting?.reason === "declined") refuse(409, "table.declined", {});
         if (waiting) refuse(409, "table.waiting", {});
-        const amounts = await tableApproval(tx, order, recentTableOrders(tx, tableId, at));
+        const previous = recentTableOrders(tx, tableId, at);
+        const { reasons, ...amounts } = await tableApproval(tx, order, previous);
         const row = { submissionId, tableId, phoneId, ...amounts };
         if (amounts.reason) {
           const visit = await verifyVisit(tx, deps.ring, pass, at.getTime());
           if ("error" in visit) refuse(visit.status, visit.error, {});
           const details = {
+            arrivedAt: at.toISOString(),
+            previous,
+            reasons,
             guests: order.party?.guests ?? order.header.guests,
             allergies: order.party ? Object.keys(order.party.allergens) : null,
             lines: order.staffLines,
@@ -486,11 +490,11 @@ export async function tableApproval(
 ) {
   const { dishes, cents } = orderAmounts(order);
   const { doc } = await readSettings(tx, TABLE_APPROVAL_SETTINGS);
-  let reason: "first" | "dishes" | "cents" | null = null;
-  if (!order.partyId) reason = "first";
-  else if (previous.dishes + dishes > doc.dishes) reason = "dishes";
-  else if (previous.cents + cents > doc.cents) reason = "cents";
-  return { dishes, cents, reason };
+  const reasons = [];
+  if (!order.partyId) reasons.push("first");
+  if (previous.dishes + dishes > doc.dishes) reasons.push("dishes");
+  if (previous.cents + cents > doc.cents) reasons.push("cents");
+  return { dishes, cents, reason: reasons[0] ?? null, reasons };
 }
 
 function orderAmounts(order: Awaited<ReturnType<typeof quoteTableOrder>>) {

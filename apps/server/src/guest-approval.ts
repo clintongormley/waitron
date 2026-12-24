@@ -61,6 +61,7 @@ export async function tableGuestOrders(tx: Transaction, at: Date) {
       zoneId: diningTables.zoneId,
       room: floorZones.name,
       table: diningTables.label,
+      dishes: orders.dishes,
       cents: orders.cents,
       reason: orders.reason,
       pending: orders.pending,

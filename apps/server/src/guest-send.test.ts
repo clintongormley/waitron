@@ -66,7 +66,7 @@ import {
 import { ALL_MODULES, enabledFloorAnnotators, VENUE_SERVICE } from "./modules.js";
 import { setNeedsClearingInEveryDepartment } from "./testing/needs-clearing.js";
 import { createTable } from "./testing/live-table.js";
-import { updateProduct } from "@waitron/menu";
+import { createOptionList, writeProductModifiers, updateProduct } from "@waitron/menu";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 
 import { serve } from "@hono/node-server";
@@ -1323,7 +1323,7 @@ it("checks first orders and only crosses a seated table's limits above the last 
       true,
     );
     const decide = (dishes: number, cents: number) => tableApproval(tx, order, { dishes, cents });
-    expect(await decide(38, 35600)).toEqual({ dishes: 2, cents: 4400, reason: null });
+    expect(await decide(38, 35600)).toEqual({ dishes: 2, cents: 4400, reason: null, reasons: [] });
     expect((await decide(39, 0)).reason).toBe("dishes");
     expect((await decide(0, 35601)).reason).toBe("cents");
     await saveSettings(tx, TABLE_APPROVAL_SETTINGS, {
@@ -1601,4 +1601,85 @@ it("lets only the sending phone read and withdraw a waiting order over HTTP", as
   expect(await reply.json()).toEqual(withdrawn);
   expect(await (await read()).json()).toEqual(withdrawn);
   expect(await (await send()).json()).toEqual(waiting);
+});
+
+it("keeps every reason and the original quote for a waiter reviewing a first order later", async () => {
+  const { v, body, deps } = await orderFixture();
+  await db.update(floorZones).set({ tableOrdering: "on_their_own" });
+  const table = await inTx((tx) => createTable(tx, { label: "Garden", zoneId: v.zoneId }));
+  const visit = await scan(table.id);
+  await db.insert(guestTableOrders).values({
+    tableId: table.id,
+    phoneId: randomUUID(),
+    submissionId: randomUUID(),
+    dishes: 39,
+    cents: 36000,
+    sentAt: new Date(at.getTime() - 590000).toISOString(),
+  });
+  const options = await inTx(async (tx) => {
+    const list = await createOptionList(
+      tx,
+      {
+        name: "Cooking",
+        customerName: null,
+        kitchenName: null,
+        active: true,
+        defaultLabelId: null,
+        labels: ["Rare", "Medium"].map((name) => ({
+          name,
+          customerName: { en: name + " customer" },
+          kitchenName: name + " kitchen",
+          available: true,
+        })),
+      },
+      "en",
+    );
+    await writeProductModifiers(tx, v.productId.steak, [
+      { kind: "extras", id: v.extrasListId },
+      { kind: "options", id: list.id },
+    ]);
+    body.menuVersionId = await publishWorkingMenu(
+      tx,
+      (await VENUE_SERVICE.resolveZoneMainMenu(tx, v.zoneId, at))!,
+    );
+    return [{ listId: list.id, labelId: list.labels[1]!.id }];
+  });
+  const result = await placeTableOrder({ ...deps, serving: () => true }, visit.pass, {
+    ...body,
+    table: {
+      bill: { newBill: { name: null, knownSeated: false } },
+      party: { guests: 2, allergies: [] },
+    },
+    dishes: [
+      {
+        ...body.dishes[0],
+        quantity: 2,
+        options,
+        extras: [
+          { listId: v.extrasListId, picks: [{ productId: v.productId.sauce, quantity: 1 }] },
+        ],
+      },
+    ],
+    expectedTotal: "47.00",
+  });
+  expect(result).toHaveProperty("state", "waiting");
+  const later = new Date(at.getTime() + 90000);
+  expect(await inTx((tx) => tableGuestOrders(tx, later))).toMatchObject([
+    {
+      arrivedAt: at.toISOString(),
+      reasons: ["first", "dishes", "cents"],
+      previous: { dishes: 39, cents: 36000 },
+      dishes: 2,
+      cents: 4700,
+      lines: [
+        {
+          name: "Steak",
+          quantity: 2,
+          price: "47.00",
+          options: ["Medium"],
+          extras: [{ name: "Pepper sc", quantity: 1 }],
+        },
+      ],
+    },
+  ]);
 });

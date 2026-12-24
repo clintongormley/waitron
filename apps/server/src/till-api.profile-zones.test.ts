@@ -2230,9 +2230,22 @@ describe("a Restaurant profile in its own zones", () => {
       departureNumber: 0,
     };
     const details = {
+      arrivedAt: new Date(visit.openedAt).toISOString(),
+      reasons: ["first"],
+      previous: { dishes: 0, cents: 0 },
       guests: 2,
       allergies: ["milk"],
-      lines: [{ name: "Soup", quantity: 1, variant: null, allergens: { milk: {} } }],
+      lines: [
+        {
+          name: "Soup",
+          quantity: 1,
+          variant: null,
+          price: "1.00",
+          options: [],
+          extras: [],
+          allergens: { milk: {} },
+        },
+      ],
     };
     const held = {
       submissionId,
@@ -2255,6 +2268,7 @@ describe("a Restaurant profile in its own zones", () => {
         zoneId: f.restTables,
         room: expect.any(String),
         table: expect.any(String),
+        dishes: 1,
         cents: 100,
         reason: "first",
         ...details,
@@ -2314,7 +2328,14 @@ describe("a Restaurant profile in its own zones", () => {
         visit,
         body,
         partyId: null,
-        details: { guests: null, allergies: null, lines: [] },
+        details: {
+          arrivedAt: new Date(visit.openedAt).toISOString(),
+          reasons: ["first"],
+          previous: { dishes: 0, cents: 0 },
+          guests: null,
+          allergies: null,
+          lines: [],
+        },
       },
     });
     expect(

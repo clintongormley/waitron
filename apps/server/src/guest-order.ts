@@ -137,6 +137,9 @@ export async function quoteGuestBasket(
     name: string;
     variant: string | null;
     quantity: number;
+    price: string | null;
+    options: string[];
+    extras: { name: string; quantity: number }[];
     allergens: AllergenMap;
   }[] = [];
   const basketLines: TabRoundLine[] = [];
@@ -172,12 +175,14 @@ export async function quoteGuestBasket(
         if (!takesExtras(variant?.unit ?? offer.unit)) return refused("choice", key);
         const start = declarations.length;
         declarations.push(variant ? variant.allergens : offer.allergens);
+        const extras = [];
         for (const { listId, picks } of p.extras) {
           const list = offer.offeredModifiers.find((entry) => entry.id === listId);
           if (list?.kind !== "extras") continue;
-          for (const { productId } of picks) {
+          for (const { productId, quantity } of picks) {
             const extra = list.items.find((item) => item.productId === productId);
             declarations.push(extra?.addAllergens);
+            if (extra) extras.push({ name: extra.name, quantity });
             if (extra?.available === false) return refused("sold_out", key);
           }
         }
@@ -185,6 +190,14 @@ export async function quoteGuestBasket(
           staffLines.push({
             name: offer.name,
             variant: variant?.name ?? null,
+            price: null,
+            extras,
+            options: p.options.flatMap(({ listId, labelId }) => {
+              const list = offer.offeredModifiers.find((entry) => entry.id === listId);
+              if (list?.kind !== "options") return [];
+              const label = list.labels.find((entry) => entry.id === labelId);
+              return label ? [label.name] : [];
+            }),
             quantity,
             allergens: canonicalAllergens(declarations.slice(start)),
           });
@@ -271,6 +284,12 @@ export async function quoteGuestBasket(
           amounts[i] = amounts[i]! + row.lineTotal;
       }
       if (group) await groupCollectionPrices(tx, billId, priced, parents, amounts);
+      // A set has one quoted price for all its picks.
+      if (requested === basketLines)
+        staffLines.forEach((line, index) => {
+          const parent = parents[index]!;
+          if (parent !== parents[index - 1]) line.price = centsToDecimal(amounts[parent]!);
+        });
     } catch (error) {
       if (error instanceof AppError) {
         const { menuItemId, menuItemIds, productId, optionListId, extraListId } = error.params;
