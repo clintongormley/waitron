@@ -1,4 +1,4 @@
-import { html, nothing } from "lit";
+import { css, html, nothing } from "lit";
 import type { DirectiveResult } from "lit/directive.js";
 import "../components/wt-switch.js";
 import "../components/wt-button.js";
@@ -72,3 +72,27 @@ export function terminalStep(state: {
     },
   };
 }
+
+export const refundStepStyles = css`
+  legend,
+  .heading {
+    font-weight: var(--wt-font-weight-bold);
+    margin-bottom: var(--wt-space-2);
+  }
+  [data-left][slot="above"],
+  [data-remainder] {
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-md);
+    margin: 0 0 var(--wt-space-2);
+    text-align: center;
+  }
+  .body-step {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wt-space-3);
+  }
+  .total {
+    font-size: var(--wt-font-size-lg);
+    font-weight: var(--wt-font-weight-bold);
+  }
+`;

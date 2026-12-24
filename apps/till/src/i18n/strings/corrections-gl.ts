@@ -13,7 +13,6 @@ export const galicianCorrections = {
   "adjust.unconfirmed":
     "O servidor non respondeu. Pode que se gardase o cambio. Volveuse ler a conta.",
   "adjust.unconfirmed_unread": "O servidor non respondeu. Pode que se gardase o cambio.",
-  "bill_refund.amount": "Importe que se devolve",
   "bill_refund.amount_invalid": "O importe debe ser maior ca 0 e de ata {amount}.",
   "bill_refund.approval_next":
     "Se non podes facer devolucións, unha persoa responsable autorízala no seguinte paso co seu PIN.",
@@ -471,8 +470,6 @@ export const galicianCorrections = {
   "receipt.error": "Non se puido imprimir o tícket.",
   "refund_payout.no_drawer": "Este dispositivo non ten ningún caixón asignado.",
   "refund_payout.pin": "Introduce un PIN con permiso para facer devolucións en efectivo",
-  "refund.provider_balance_unavailable":
-    "O provedor da tarxeta aínda non pode facer esta devolución.",
   "reprint.error": "Non se puido volver imprimir o tícket.",
   "settlement.closing_no_printer":
     "Este dispositivo non ten impresora de tíckets. O tícket imprimirase se se lle asigna unha no prazo dun día.",

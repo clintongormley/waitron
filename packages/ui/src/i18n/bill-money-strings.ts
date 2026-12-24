@@ -3,6 +3,9 @@ export function billMoneyWords(locale: string) {
     case "es":
     case "es-ES":
       return {
+        "bill_refund.amount": "Importe a devolver",
+        "refund.provider_balance_unavailable":
+          "El proveedor de pagos aún no puede hacer esta devolución.",
         "give_back.amount": "A devolver",
         "give_back.way_terminal": "En el datáfono aparte",
         "give_back.change_amount": "Este importe no se puede devolver de esta forma.",
@@ -48,6 +51,9 @@ export function billMoneyWords(locale: string) {
     case "ca-ES-valencia":
     case "ca-ES":
       return {
+        "bill_refund.amount": "Import per retornar",
+        "refund.provider_balance_unavailable":
+          "El proveïdor de la targeta encara no pot fer la devolució.",
         "give_back.amount": "Import per retornar",
         "give_back.way_terminal": "A l’altre datàfon",
         "give_back.change_amount": "Aquest import no es pot retornar així.",
@@ -107,6 +113,9 @@ export function billMoneyWords(locale: string) {
         "give_back.terminal_done": "Devolvín {amount} no outro datáfono",
         "give_back.terminal_explain":
           "O pagamento fíxose noutro datáfono e Waitron non o pode devolver. Devolve {amount} nese datáfono e confírmao aquí.",
+        "bill_refund.amount": "Importe que se devolve",
+        "refund.provider_balance_unavailable":
+          "O provedor da tarxeta aínda non pode facer esta devolución.",
         "give_back.amount": "Importe que se devolve",
         "give_back.change_amount": "Non se pode devolver este importe deste xeito.",
         "give_back.uw_left": "Quedan {amount} por devolver.",
@@ -148,6 +157,8 @@ export function billMoneyWords(locale: string) {
       };
     default:
       return {
+        "bill_refund.amount": "Amount to refund",
+        "refund.provider_balance_unavailable": "The card provider cannot refund this yet.",
         "give_back.amount": "Refund",
         "give_back.way_terminal": "On the separate card terminal",
         "give_back.change_amount": "This amount cannot be refunded this way.",

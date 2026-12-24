@@ -232,7 +232,6 @@ export const en = {
   "tender_refund.pending": "The refund is awaiting confirmation.",
   "tender_refund.completed": "The money was refunded. The original invoice is unchanged.",
   "tender_refund.failed": "The refund failed. No money was refunded by this attempt.",
-  "refund.provider_balance_unavailable": "The card provider cannot refund this yet.",
   "give_back.approval_title": "Supervisor approval required",
   "give_back.approval_prompt": "Refunds need a supervisor or manager. Hand them the phone.",
   "give_back.title": "Refund",
@@ -2866,7 +2865,6 @@ export const en = {
   "bill_refund.whole": "The whole payment: {amount}",
   "bill_refund.whole_tip": "The whole payment: {amount}, with its {tip} tip",
   "bill_refund.part": "Part of it",
-  "bill_refund.amount": "Amount to refund",
   "bill_refund.amount_invalid": "The amount must be over 0 and up to {amount}.",
   "bill_refund.reason_long": "Keep the reason to 500 characters or fewer",
   "bill_refund.continue": "Refund {amount}",
@@ -3366,8 +3364,6 @@ export const es: Record<StringKey, string> = {
   "tender_refund.pending": "La devolución está pendiente de confirmación.",
   "tender_refund.completed": "Se ha devuelto el dinero. La factura original no cambia.",
   "tender_refund.failed": "La devolución ha fallado. Este intento no ha devuelto dinero.",
-  "refund.provider_balance_unavailable":
-    "El proveedor de pagos aún no puede hacer esta devolución.",
   "give_back.approval_title": "Hace falta la aprobación de un responsable",
   "give_back.approval_prompt":
     "Un responsable o encargado debe aprobar la devolución. Pásale el teléfono.",
@@ -6004,7 +6000,6 @@ export const es: Record<StringKey, string> = {
   "bill_refund.whole": "El pago entero: {amount}",
   "bill_refund.whole_tip": "El pago entero: {amount}, con su propina de {tip}",
   "bill_refund.part": "Una parte",
-  "bill_refund.amount": "Importe a devolver",
   "bill_refund.amount_invalid": "El importe debe ser mayor que 0 y de hasta {amount}.",
   "bill_refund.reason_long": "Usa 500 caracteres como mucho para el motivo",
   "bill_refund.continue": "Devolver {amount}",

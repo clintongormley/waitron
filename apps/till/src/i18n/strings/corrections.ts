@@ -43,8 +43,6 @@ export const catalanCorrections = {
   "receipt.error": "No s’ha pogut imprimir el tiquet.",
   "refresh.held_after_sale":
     "La venda s’ha registrat, però no s’ha pogut actualitzar la llista de comandes aparcades.",
-  "refund.provider_balance_unavailable":
-    "El proveïdor de la targeta encara no pot fer la devolució.",
   "reprint.error": "No s’ha pogut tornar a imprimir el tiquet.",
   "finish_table.amounts_error": "No s’han pogut carregar els imports.",
   "finish_table.unserved": "{n} plats sense servir",
@@ -243,7 +241,6 @@ export const catalanCorrections = {
   "bill_refund.whole": "Tot el pagament: {amount}",
   "bill_refund.whole_tip": "Tot el pagament: {amount}, amb {tip} de propina",
   "bill_refund.part": "Una part",
-  "bill_refund.amount": "Import per retornar",
   "bill_refund.amount_invalid": "L’import ha de ser superior a 0 i de fins a {amount}.",
   "bill_refund.reason_long": "El motiu pot tenir fins a 500 caràcters",
   "bill_refund.continue": "Retorna {amount}",

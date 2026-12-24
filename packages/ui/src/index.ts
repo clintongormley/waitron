@@ -1,4 +1,4 @@
-export { terminalStep } from "./bill-money/terminal-step.js";
+export { terminalStep, refundStepStyles } from "./bill-money/terminal-step.js";
 export { billSettlementMessages } from "./i18n/bill-money-strings.js";
 export * from "./bill-money/balance.js";
 export * from "./bill-money/amount-field.js";
