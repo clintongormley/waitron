@@ -102,8 +102,11 @@ e se se deterá algún traballo pendente de facturas A4. Para volver usala, esco
 **Engade unha impresora**, logo **Engade** ao seu carón e outra vez **Engade**.
 Conserva o nome e os axustes gardados. Volve asignarlle os dispositivos e os perfís de dispositivo.
 
-Ao importar unha configuración, Waitron desactiva todas as impresoras que inclúe, tamén as de cociña.
-Escolle **Engade unha impresora** para buscalas e volver engadilas.
+Ao importar unha configuración, as impresoras USB, Bluetooth e de rede seguen activadas ou
+desactivadas, como estaban. Noutro servidor, abre **Engade unha impresora** e volve emparellar as
+impresoras Bluetooth, porque o emparellamento queda no servidor anterior. Volve emparellar os
+[axentes de impresión doutros dispositivos](printers.md#print-agents) e engadir as impresoras de
+oficina (A4).
 
 En **Dispositivos**, preme na fila do dispositivo para editalo. Escolle **Herdar** para usar
 o equipamento do perfil ou escolle un elemento polo nome para asignalo a este dispositivo.

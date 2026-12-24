@@ -41,6 +41,26 @@ const modules = [
   { name: "bookings", configurationTransfer: { kind: "none" } },
 ] as const;
 const validated = async () => modules;
+async function previewWith(tables: ReturnType<typeof configurationBundle>["tables"]) {
+  const bundle = configurationBundle();
+  bundle.tables = tables;
+  bundle.reconnect = ["printers"];
+  return stageConfigurationImport(
+    await directory(),
+    ring,
+    encodeConfigurationBundle(bundle, passphrase),
+    passphrase,
+    async () => [
+      {
+        name: "core",
+        configurationTransfer: {
+          kind: "tables",
+          tables: [{ name: "printers", reconnect: true }, { name: "kitchen_stations" }],
+        },
+      },
+    ],
+  );
+}
 async function staged() {
   const root = await directory();
   const bundle = configurationBundle();
@@ -390,4 +410,50 @@ it("names active stations and their former printers without exposing connection 
     { name: "Grill", printers: [], demo: true },
     { name: "Cold", printers: [], demo: false },
   ]);
+});
+
+it("leaves out a station that keeps a working printer", async () => {
+  const demo = { id: "d", name: "Practice", local_key: "WAITRON-DEMO-PRINTER", transport: "usb" };
+  const preview = await previewWith({
+    printers: [
+      demo,
+      { id: "n", name: "Pass", transport: "network_tcp", kind: "receipt", active: 1 },
+      { id: "u", name: "Counter", transport: "usb", local_key: "USB-1" },
+      { id: "b", name: "Terrace", transport: "bluetooth", active: true },
+      { id: "off", name: "Window", transport: "network_tcp", active: 0 },
+      { id: "false", name: "Hatch", transport: "network_tcp", active: false },
+      { id: "c", name: "Cloud", transport: "cloud_poll" },
+      { id: "o", name: "Office", kind: "a4", transport: "network_tcp" },
+    ],
+    kitchen_stations: [
+      { name: "Demo and working", active: 1, printer_ids: '["d","n"]' },
+      { name: "USB", active: 1, printer_ids: '["u"]' },
+      { name: "Bluetooth", active: 1, printer_ids: '["off","b"]' },
+      { name: "Switched off", active: 1, printer_ids: '["off","false"]' },
+      { name: "Left behind", active: 1, printer_ids: '["c","o"]' },
+      { name: "Demo only", active: 1, printer_ids: '["d"]' },
+      { name: "None", active: 1, printer_ids: "[]" },
+    ],
+  });
+  expect(preview.stationsWithoutOutput).toEqual([
+    { name: "Switched off", printers: ["Window", "Hatch"], demo: false },
+    { name: "Left behind", printers: ["Cloud", "Office"], demo: false },
+    { name: "Demo only", printers: [], demo: true },
+    { name: "None", printers: [], demo: false },
+  ]);
+});
+
+it.each<[string, Record<string, unknown>, boolean]>([
+  ["network", { transport: "network_tcp" }, false],
+  ["USB", { transport: "usb", local_key: "USB-1" }, false],
+  ["demo", { transport: "usb", local_key: "WAITRON-DEMO-PRINTER" }, false],
+  ["Bluetooth", { transport: "bluetooth", active: 1 }, true],
+  ["switched-off Bluetooth", { transport: "bluetooth", active: 0 }, false],
+  ["office", { transport: "ipp", kind: "a4", active: true }, true],
+  ["cloud", { transport: "cloud_poll" }, true],
+  ["switched-off cloud", { transport: "cloud_poll", active: false }, false],
+])("asks to reconnect a %s printer only when it needs it", async (_name, fields, asked) => {
+  const preview = await previewWith({ printers: [{ id: "p", name: "Printer", ...fields }] });
+  expect(preview.modules).toEqual(["core"]);
+  expect(preview.reconnectModules).toEqual(asked ? ["core"] : []);
 });

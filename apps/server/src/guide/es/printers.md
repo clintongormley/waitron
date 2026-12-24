@@ -95,8 +95,11 @@ impresora y si se interrumpirá algún trabajo pendiente de impresión de factur
 usarla, elige **Añadir impresora**, después **Añadir** junto a ella y otra vez **Añadir**.
 Conserva su nombre y ajustes guardados. Vuelve a asignar sus dispositivos y perfiles de dispositivo.
 
-Al importar una configuración, Waitron desactiva todas las impresoras que incluye, también las de cocina.
-Elige **Añadir impresora** para buscarlas y volver a añadirlas.
+Al importar una configuración, las impresoras USB, Bluetooth y de red siguen activadas o desactivadas,
+como estaban. En otro servidor, abre **Añadir impresora** y vuelve a emparejar las impresoras
+Bluetooth, porque el emparejamiento se queda en el servidor anterior. Vuelve a emparejar los
+[agentes de impresión de otros dispositivos](printers.md#print-agents) y a añadir las impresoras de
+oficina (A4).
 
 En **Dispositivos**, haz clic en la fila del dispositivo para editarlo. Elige **Heredar** para
 seguir la configuración del perfil o elige un elemento para fijarlo en este dispositivo. En el

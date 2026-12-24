@@ -106,8 +106,11 @@ tria **Afig una impressora**, **Afig** al costat del nom i **Afig** una altra ve
 Conserva el nom i la configuració. Torna a assignar-li els dispositius i els perfils
 de dispositiu.
 
-Quan importes una configuració, Waitron desactiva totes les impressores que inclou, també les de cuina.
-Tria **Afig una impressora** per a buscar-les i tornar-les a afegir.
+Quan importes una configuració, les impressores USB, Bluetooth i de xarxa continuen activades o
+desactivades, tal com estaven. En un altre servidor, obri **Afig una impressora** i torna a
+aparellar les impressores Bluetooth, perquè l’aparellament es queda al servidor anterior. Torna a
+aparellar els [agents d’impressió d’altres dispositius](printers.md#print-agents) i a afegir les
+impressores d’oficina (A4).
 
 A **Dispositius**, fes clic a la fila del dispositiu per editar-lo. Tria **Hereta**
 per usar l’equipament del perfil o tria un element pel nom per assignar-lo

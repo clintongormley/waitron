@@ -88,8 +88,10 @@ To remove it, choose **Delete** in its row menu. Check where the printer will be
 whether any pending A4 invoice jobs will stop. To use it again, choose **Add a printer**, then **Add** beside it and **Add** again. It keeps its saved
 name and settings. Assign its devices and device profiles again.
 
-When you import a configuration, Waitron switches off every printer in it, kitchen printers included.
-Choose **Add a printer** to find them and add them again.
+When you import a configuration, USB, Bluetooth and network printers stay switched on or off as they
+were. On a different box, open **Add a printer** and pair Bluetooth printers again, because the
+pairing stays on the old box. Pair any [separate print agents](printers.md#print-agents) again, and
+add office (A4) printers again.
 
 In **Devices**, click the device's row to edit it.
 Choose **Inherit** to follow the profile's equipment, or choose a named item to set it on this

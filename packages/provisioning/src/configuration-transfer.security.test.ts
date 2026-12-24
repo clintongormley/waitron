@@ -431,50 +431,44 @@ it("omits the source operator's dependent rows while preserving another person's
   }
 });
 
-it("imports printers disabled", async () => {
+const officePrinter = {
+  kind: "a4",
+  transport: "ipp",
+  paper_width: null,
+  resolution: null,
+  picks_up_receipts: 0,
+  picks_up_payment_slips: 0,
+  host: "192.0.2.11",
+  port: 631,
+  resource_path: "/ipp/print",
+  document_format: "application/pdf",
+  supported_formats: '["application/pdf"]',
+  media: "iso_a4_210x297mm",
+  resolution_dpi: 300,
+};
+
+it.each<[name: string, fields: Record<string, unknown>, active: 0 | 1]>([
+  ["network", { transport: "network_tcp", host: "192.0.2.10" }, 1],
+  ["USB", { transport: "usb", local_key: "USB-1" }, 1],
+  ["Bluetooth", { transport: "bluetooth", local_key: "00:00:5E:00:53:01" }, 1],
+  ["switched-off network", { transport: "network_tcp", host: "192.0.2.10", active: 0 }, 0],
+  ["cloud", { transport: "cloud_poll", poll_id: "source-poll" }, 0],
+  ["demo", { transport: "usb", local_key: "WAITRON-DEMO-PRINTER" }, 0],
+  ["office", officePrinter, 0],
+])("imports a %s printer switched on only if it works here", async (_name, fields, active) => {
   await seed();
   const bundle = configurationBundle();
   bundle.modules = { "synthetic-transfer": 1 };
   bundle.tables = {
-    printers: [
-      {
-        id: "source-receipt",
-        name: "Receipt printer",
-        transport: "network_tcp",
-        host: "192.0.2.10",
-        active: true,
-      },
-      {
-        id: "source-page",
-        kind: "a4",
-        transport: "ipp",
-        paper_width: null,
-        resolution: null,
-        picks_up_receipts: 0,
-        picks_up_payment_slips: 0,
-        name: "Office printer",
-        host: "192.0.2.11",
-        port: 631,
-        resource_path: "/ipp/print",
-        document_format: "application/pdf",
-        supported_formats: '["application/pdf"]',
-        media: "iso_a4_210x297mm",
-        resolution_dpi: 300,
-        active: true,
-      },
-    ],
+    printers: [{ id: "source-printer", name: "Source printer", active: 1, ...fields }],
   };
   const module = transfer([{ name: "printers" }]);
   await withTransaction(suite.db, (tx) =>
     importConfigurationTables(tx, bundle, [module], bundle.modules),
   );
   expect(
-    (await suite.db.execute(sql`select name, active from printers where kind = 'receipt'`)).rows,
-  ).toEqual([{ name: "Receipt printer", active: 0 }]);
-  expect(
-    (await suite.db.execute(sql`select name, active, agent_id from printers where kind = 'a4'`))
-      .rows,
-  ).toEqual([{ name: "Office printer", active: 0, agent_id: null }]);
+    (await suite.db.execute(sql`select kind, name, active, agent_id from printers`)).rows,
+  ).toEqual([{ kind: fields.kind ?? "receipt", name: "Source printer", active, agent_id: null }]);
   expect((await suite.db.execute(sql`pragma foreign_key_check`)).rows).toEqual([]);
 });
 

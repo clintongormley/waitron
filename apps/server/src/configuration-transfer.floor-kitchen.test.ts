@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   departments,
@@ -9,7 +9,9 @@ import {
   floorPlanTables,
   kitchenCourses,
   kitchenStations,
+  printAgents,
   printers,
+  products,
   todaySet,
   withTransaction,
 } from "@waitron/db";
@@ -17,6 +19,9 @@ import { hashPassword, hashPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { planVenue, type VenueRequest } from "@waitron/provisioning";
 import { applyHistoricalTestVenue } from "@waitron/provisioning/testing/allocated-venue";
+import { createProduct } from "@waitron/menu";
+import { claimPrintJobs } from "@waitron/printing";
+import { nodeId } from "@waitron/shared";
 import { setZoneSalePolicyOverride } from "@waitron/venue-service";
 import { ALL_MODULES } from "./modules.js";
 import { schemaVersionsByModule } from "./backup-manifest.js";
@@ -27,7 +32,10 @@ import {
   decodeConfigurationBundle,
   encodeConfigurationBundle,
 } from "./configuration-transfer.js";
+import { deviceRequestCfg } from "./testing/session-device.js";
+import { fireNewOrder } from "./testing/split-extras-venue.js";
 import { useTestProducer } from "./testing/test-producer.js";
+import { routeProductTo } from "./testing/zone-offers.js";
 
 useTestProducer();
 const source = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
@@ -372,4 +380,58 @@ it("imports station lists under the destination printer ids and prunes a deleted
   for (const station of stations)
     for (const id of station.printerIds)
       expect(["source-p", "source-q", "source-old"]).not.toContain(id);
+});
+
+it("prints a dish at the station whose network printer was imported", async () => {
+  const prepared = await applyHistoricalTestVenue(planVenue(request("B44001188"), ALL_MODULES), {
+    db: source.db,
+    modules: ALL_MODULES,
+  });
+  await withTransaction(source.db, async (tx) => {
+    await tx
+      .insert(printers)
+      .values({ id: "source-p", name: "Grill", transport: "network_tcp", host: "192.0.2.10" });
+    const [grill] = await tx
+      .insert(kitchenStations)
+      .values({ name: "Grill", printerIds: ["source-p"] })
+      .returning();
+    const steak = await createProduct(tx, {
+      categoryId: null,
+      name: "Steak",
+      pricingUnit: "each",
+      unitPrice: "1.50",
+    });
+    await routeProductTo(tx, steak.id, grill!.id);
+  });
+  const versions = await schemaVersionsByModule(
+    { venue: source.db, node: source.node },
+    ALL_MODULES,
+  );
+  const bundle = await buildConfigurationBundle(
+    source.db,
+    prepared,
+    ALL_MODULES,
+    new Date("2026-11-13T10:00:00Z"),
+    versions,
+  );
+  const imported = await applyHistoricalTestVenue(planVenue(request("B44001199"), ALL_MODULES), {
+    db: target.db,
+    modules: ALL_MODULES,
+    beforeCommit: (tx) => importConfigurationTables(tx, bundle, ALL_MODULES, versions),
+  });
+  const cfg = await deviceRequestCfg(target.db, {
+    nodeId: nodeId(imported.nodeId),
+    locale: "en-GB",
+    simplifiedInvoiceLimit: null,
+  });
+  const jobs = await withTransaction(target.db, async (tx) => {
+    const [steak] = await tx.select().from(products).where(eq(products.name, "Steak"));
+    await fireNewOrder(tx, cfg, [{ productId: steak!.id, quantity: "1" }]);
+    const [agent] = await tx
+      .insert(printAgents)
+      .values({ name: "Box", tokenHash: "synthetic-hash" })
+      .returning();
+    return claimPrintJobs(tx, agent!.id, { visibleKeys: [] });
+  });
+  expect(jobs).toEqual([expect.objectContaining({ transport: "network_tcp", host: "192.0.2.10" })]);
 });
