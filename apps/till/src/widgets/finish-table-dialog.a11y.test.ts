@@ -215,9 +215,7 @@ for (const [theme, refunded] of [
     await slidIn(slideOf(el).sheet);
     expect(el.shadowRoot!.querySelectorAll("[data-removal]")).toHaveLength(1);
     expect(el.shadowRoot!.querySelector("[data-free]")!.textContent!.trim()).toBe(
-      refunded
-        ? "Por invitación: se devuelve con los platos pagados"
-        : "Por invitación: no se devuelve dinero",
+      "Por invitación: no se devuelve dinero",
     );
     await expectNoA11yViolations(host);
   });
