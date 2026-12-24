@@ -41,7 +41,10 @@ function menuFieldFill(page: string, scheme: Mode) {
   const { L, C, H } = toOklch(page);
   const target = scheme === "light" ? 0.934 : 0.33;
   return fromOklch({
-    L: Math.abs(L - target) < 0.042 ? L - 0.042 : target,
+    L:
+      Math.abs(L - target) < 0.042
+        ? L + (scheme === "light" && L < target ? 0.042 : -0.042)
+        : target,
     C: Math.min(C * 1.6, 0.025),
     H,
   });

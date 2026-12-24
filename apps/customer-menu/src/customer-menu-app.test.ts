@@ -2074,15 +2074,18 @@ it.each(["light", "dark"] as const)(
   },
 );
 
-it.each(["#e9e9e9", "#353535", "#ffffff"])(
+it.each(["#e9e9e9", "#353535", "#e0e0e0", "#ffffff"])(
   "separates the field and its text on %s",
   (pageColor) => {
     const appearance =
       pageColor === "#ffffff" ? { pageColor, textColor: "#767676" } : { pageColor };
-    const { tokens } = prepareMenuAppearance(WAITRON_DEFAULTS, appearance)!;
+    const { tokens, scheme } = prepareMenuAppearance(WAITRON_DEFAULTS, appearance)!;
     const fill = tokens["--wt-color-field-fill"]!;
     expect.soft(contrastRatio(pageColor, fill)).toBeGreaterThan(1.1);
     expect(contrastRatio(tokens["--wt-color-field-value"]!, fill)).toBeGreaterThanOrEqual(4.5);
+    expect(
+      contrastRatio(WAITRON_DEFAULTS[scheme]["--wt-color-danger"]!, fill),
+    ).toBeGreaterThanOrEqual(4.5);
   },
 );
 
