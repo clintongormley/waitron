@@ -135,6 +135,9 @@ it("keeps the bank label in one piece next to a named account on a phone", () =>
     doc.open();
     doc.write(html);
     doc.close();
+    const value = getComputedStyle(doc.querySelector("td")!);
+    expect(value.borderTopWidth).toBe("1px");
+    expect(value.fontWeight).toBe("600");
     const label = doc.createRange();
     label.selectNodeContents(doc.querySelector("th")!);
     expect(label.getClientRects()).toHaveLength(1);

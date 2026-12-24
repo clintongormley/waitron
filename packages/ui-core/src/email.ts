@@ -59,10 +59,11 @@ export function renderEmail({ light, dark }: WaitronDefaults, mail: Email) {
       : "text-decoration:underline;color:" + light["--wt-color-primary-text"];
     return `<a class="${button ? "action" : "contact"}" href="${escape(url)}" style="${style}">${escape(label)}</a>`;
   };
+  const border = `border-top:1px solid ${light["--wt-color-border"]}`;
   const rows = mail.rows
     ?.map(
       ([label, value]) =>
-        `<tr><th scope="row" style="overflow-wrap:normal;text-align:left;font-weight:400;padding:6px 12px 6px 0">${escape(label)}</th><td style="text-align:right;font-variant-numeric:tabular-nums;padding:6px 0">${escape(value)}</td></tr>`,
+        `<tr><th scope="row" class="fact" style="${border};overflow-wrap:normal;text-align:left;font-weight:400;padding:10px 12px 10px 0">${escape(label)}</th><td class="fact" style="${border};text-align:right;font-weight:600;font-variant-numeric:tabular-nums;padding:10px 0">${escape(value)}</td></tr>`,
     )
     .join("");
   const html = `<!doctype html><html lang="${escape(mail.language)}"><head>
@@ -72,7 +73,7 @@ export function renderEmail({ light, dark }: WaitronDefaults, mail: Email) {
 .paper {background:${dark["--wt-color-surface"]} !important;color:${dark["--wt-color-text"]} !important}
 .contact {color:${dark["--wt-color-primary-text"]} !important}
 .action {background:${dark["--wt-color-primary"]} !important;color:${dark["--wt-color-on-primary"]} !important}
-}</style></head>
+${rows ? `.fact {border-color:${dark["--wt-color-border"]} !important}` : ""}}</style></head>
 <body class="paper" style="margin:0;background:${light["--wt-color-surface"]};color:${light["--wt-color-text"]}">
 <div style="max-width:560px;margin:auto;padding:24px 16px;font:16px/1.5 system-ui,sans-serif;overflow-wrap:anywhere">
 ${mail.logo ? `<img src="cid:logo@waitron" alt="" width="${mail.logo.width}" height="${mail.logo.height}" style="display:block;width:auto;height:auto;aspect-ratio:auto;max-width:${mail.logo.width}px;max-height:${mail.logo.height}px;border-radius:4px">` : ""}
