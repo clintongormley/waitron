@@ -140,18 +140,21 @@ Line numbers are this branch's.
 
 | Where | Before | After | Why |
 | --- | --- | --- | --- |
-| `apps/server/src/give-back-advances.test.ts:746` | plain refund 200, then 49.50 settles | plain refund 409; same amounts through Refund, then 54.50 settles | the fault itself |
+| `apps/server/src/give-back-advances.test.ts:746` | plain refund 200, then 49.50 settles; a later 55.00 takes 5.50 from the advance (refunds of 500 and 550), which shows 5.00 given back plainly | plain refund 409; same amounts through Refund, then 54.50 settles; the later 55.00 takes 0.50 from it (50 and 500), which shows 0.00 given back plainly | the fault itself |
 | `reopen-with-advance.test.ts:1120` | printed bill with no table: plain refund 200 | 409 | same |
 | `reopen-with-advance.test.ts:927` | table, printed: Refund refused | allowed; both corrected | same at a table. **Not named in the queue** |
 | `reopen-with-advance.test.ts:994` | the same, view and preview | allowed; the plain refund stays 409 | as above, and it is the owner's RA-D4: see decision 2. **Not named in the queue** |
 | `codes.test.ts:1608-1650`, `till-app-bill-payments.test.ts:11294,11317` | "the table's bill" | "the bill" | words below |
 | `free-item-share.test.ts:391`, `invoice-correction-alerts.test.ts:105`, `invoice-correction-cards.test.ts:63`, `invoice-corrections.test.ts:195`, and the helper `testing/invoice-correction.ts:192` | dependencies without the database and trading check | the same with both | the filing's new dependencies; no assertion changed |
+| `scripts/sent-order-open.test.ts:246` (the watcher, 24 December 05:39) | `previewReopenedBill` and `reopenBill` may call the bill opening write | `reopenForAdvance` too | the reopening inside Refund |
+| `codes.test.ts:1670-1677` (the same answer) | "The receipt cannot be issued while a refund on the advance payment A/12 is under way." | "This bill cannot be printed, paid or closed while …" | staff now also see it on a bill already printed |
+| `codes.test.ts:2073-2074` (the same answer) | "already taken off the table's bill" | "already taken off the bill" | wrong for a Counter order |
 
 `reopened-bill-money.test.ts:384`, the queue's third test, **passes unedited**. Golden huella and inmutabilidad stay unedited.
 
 ## Staff sentences
 
-No new refusal. Two existing ones say "the table's bill", which is wrong for a Counter order.
+No new refusal. Two existing ones say "the table's bill", which is wrong for a Counter order. The final review changed two more, `advance.correction_open` and the full invoice's `advance_taken_off` ("Changed test checks", last two rows), in every language in `apps/till/src/i18n/codes.ts`.
 
 | | Taken off a bill | Bill not fully paid yet |
 | --- | --- | --- |
@@ -183,7 +186,7 @@ No new refusal. Two existing ones say "the table's bill", which is wrong for a C
 
 ```
 Land-check:
-product: 240-310
+product: 240-320
 tests: 850-950
 files:
 - packages/core/src/partial-correction-breakdown.ts
@@ -216,6 +219,13 @@ files:
 - apps/till/src/till-app-bill-payments.test.ts
 - apps/till/src/widgets/pay-refusal.ts
 - docs/backlog/fiscal.md
+- docs/backlog.md
+- docs/compliance/2026-11-19-adviser-meeting.md
+- docs/developers/conventions-data.md
+- .claude/rules/data.md
+- scripts/sent-order-open.test.ts
+- docs/superpowers/plans/2026-12-05-a1885-deposit-corrective.md
+- docs/superpowers/plans/2026-12-06-a1885-route-a.md
 - docs/superpowers/plans/2026-11-25-reopen-with-advance.md
 - docs/superpowers/plans/2026-12-07-a1914-reopen-left-unpaid.md
 - docs/superpowers/plans/2026-12-24-c-a2327-correct-both-receipts.md

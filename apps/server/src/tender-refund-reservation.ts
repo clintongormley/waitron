@@ -420,8 +420,7 @@ export async function reserveTenderRefund(
   if (emergencyRefundTenders(tx, [saleId]).has(tenderId))
     throw new AppError("tender.refunded_on_another_box", { tenderId });
   // A correction's legs on its own invoice meet the refusal opening one would now; a leg on an
-  // advance its invoice took off is checked by checkCorrectionLeg. No known route issues the table's
-  // invoice while an advance's correction is open (`advance.correction_open`): a guard for one missed.
+  // advance its invoice took off is checked by checkCorrectionLeg.
   if (correctionLink === undefined) await refuseWhileCorrectionOpen(tx, saleId);
   else if (
     !reopenedAdvance &&

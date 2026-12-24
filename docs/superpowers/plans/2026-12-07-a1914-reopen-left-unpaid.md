@@ -133,6 +133,7 @@ shape. `computeHuella`, chaining, numbering and the append-only triggers are unt
 through the reopened bill, filed. It stays for a Counter order issued unpaid that took a deposit off
 (`reopen-with-advance.test.ts:1077`; `advance-taken-off.test.ts:84-98` builds one), because a Counter
 order cannot be reopened (DA2). The tip exception stays.
+_2026-12-24: A2327 ends that plain refund; see [its plan](2026-12-24-c-a2327-correct-both-receipts.md)._
 
 ## 5. Worked example
 

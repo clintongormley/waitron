@@ -360,7 +360,7 @@ async function plainRefund(advanceId: string, amount: string) {
 }
 
 /** `advance.taken_off_final_invoice` naming the receipt `finalSaleId`, still unsettled, whose bill
- * is reopened before the advance's money goes back. */
+ * Reopen bill can take. */
 async function reopenFirst(advanceId: string, finalSaleId: string, finalMoneyLeft = "0.00") {
   return {
     code: "advance.taken_off_final_invoice",

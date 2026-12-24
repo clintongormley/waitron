@@ -910,8 +910,8 @@ declare module "@waitron/shared" {
       finalNotFullyPaid?: true;
       reopenBill?: true;
     };
-    /** The bill `workingOrderId`'s invoice was asked for while a correction of its advance
-     * `saleId`, numbered `invoiceNumber`, is still open: that correction is filed or closed first. */
+    /** The bill `workingOrderId` was to be issued, paid or closed while a correction of its advance
+     * `saleId`, numbered `invoiceNumber`, is still open. */
     "advance.correction_open": { workingOrderId: string; saleId: string; invoiceNumber: string };
     "bill.allergy_answered": { billId: string };
     "bill.unsent_dishes": { billId: string };
