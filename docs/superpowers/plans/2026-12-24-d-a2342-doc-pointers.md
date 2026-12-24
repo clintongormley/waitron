@@ -5,12 +5,12 @@
 `git diff-tree --no-commit-id --name-only -r d692d7ab34 | node scripts/changed-packages.mjs`
 reports `scope=documentation`. The push changed `docs/developers/conventions-data.md`.
 Use `governedFiles()` and `TOPIC_FILES` in `scripts/claude-md-pointers.test.ts:19–27,70–79`
-to identify the documents the check reads. Match only these paths in the hook.
+to identify the documents the check reads. The watcher widened the hook match on 24 December at 05:59
+(Lane D questions.md) so new topics do not need a second list in the hook.
 
 - `CLAUDE.md` at the repository root
 - `.claude/rules/*.md` directly in that directory
-- In `docs/developers/`, exactly `ci-and-gates.md`, `conventions-ui.md`, `conventions-data.md`,
-  `testing-guide.md`, `workflow-guide.md`, `design-system.md` and `writing-claims.md`
+- Every file directly in `docs/developers/`, including files the check does not read
 
 Reuse the hook’s combined `changed_paths` and `run_step`. The existing `fixture` in
 `scripts/pre-push.test.mjs` runs the hook and records pnpm arguments. Set
@@ -24,8 +24,8 @@ Reuse the hook’s combined `changed_paths` and `run_step`. The existing `fixtur
    the push with the failure switch and expects exit 1, the blocked step and its reproduction command.
 2. Add **checks pointers before the machinery exit** with `CLAUDE.md`, `.claude/rules/ci.md`
    and `scripts/helper.mjs` together. Expect one check before lint. Exercise each document
-   kind alone too. Neither exit should say “and tests skipped”. **Skips unrelated documents** keeps
-   `docs/developers/products.md` and a nested rule at install and formatting only.
+   kind alone too. Include a non-Markdown developer file. Neither exit should say “and tests skipped”. **Skips unrelated documents** keeps
+   a nested developer document and a nested rule at install and formatting only.
 3. Run `pnpm exec vitest run --maxWorkers=2 scripts/pre-push.test.mjs`. Watch the pointer
    call go missing and the simulated failure return 0.
 4. In `.husky/pre-push` after formatting, before either early exit (lines 208–221),
@@ -36,7 +36,7 @@ Reuse the hook’s combined `changed_paths` and `run_step`. The existing `fixtur
 5. Rerun the hook suite, then run the pointer command separately. Check both passing counts.
 
 Leave ref deletions, unknown ranges, scope selection, CI and the pointer suite unchanged.
-An unknown range skips this check. It reads the working tree, so an untracked file can mask a missing target. Changes to targets alone do not trigger it. Keep the seven names aligned with TOPIC_FILES when that list changes. Estimate 12–25 added hook lines and
+An unknown range skips this check. It reads the working tree, so an untracked file can mask a missing target. Changes to targets alone do not trigger it. Estimate 12–25 added hook lines and
 35–70 added test lines.
 
 Land-check:

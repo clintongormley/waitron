@@ -291,17 +291,20 @@ describe("pre-push fast checks", () => {
     "scripts/claude-md-pointers.test.ts",
   ];
   const topic = "docs/developers/conventions-data.md";
-  it.each([topic, "CLAUDE.md", ".claude/rules/ci.md"])(
-    "checks pointers once on a docs-only push to main changing %s",
-    (file) => {
-      fixture(file, ({ invoke, head, base }) => {
-        const result = invoke(`refs/heads/main ${head} refs/heads/main ${base}\n`);
-        expect(result.status, result.stdout + result.stderr).toBe(0);
-        expect(result.checks).toEqual([...cheap(file).slice(0, 2), pointers]);
-        expect(result.stdout).not.toContain("and tests skipped");
-      });
-    },
-  );
+  it.each([
+    topic,
+    "docs/developers/products.md",
+    "docs/developers/example.txt",
+    "CLAUDE.md",
+    ".claude/rules/ci.md",
+  ])("checks pointers once on a docs-only push to main changing %s", (file) => {
+    fixture(file, ({ invoke, head, base }) => {
+      const result = invoke(`refs/heads/main ${head} refs/heads/main ${base}\n`);
+      expect(result.status, result.stdout + result.stderr).toBe(0);
+      expect(result.checks).toEqual([...cheap(file).slice(0, 2), pointers]);
+      expect(result.stdout).not.toContain("and tests skipped");
+    });
+  });
   it("blocks a failed pointer check", () => {
     fixture(topic, ({ invoke, head, base }) => {
       const result = invoke(`refs/heads/main ${head} refs/heads/main ${base}\n`, {
@@ -326,7 +329,7 @@ describe("pre-push fast checks", () => {
       expect(result.stdout).not.toContain("and tests skipped");
     });
   });
-  it.each(["docs/developers/products.md", ".claude/rules/sub/test.md"])(
+  it.each(["docs/developers/sub/test.md", ".claude/rules/sub/test.md"])(
     "skips pointer checks for unrelated document %s",
     (file) => {
       fixture(file, ({ invoke }) => {

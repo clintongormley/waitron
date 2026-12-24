@@ -207,10 +207,9 @@ run_step "install (--frozen-lockfile)" "pnpm install --frozen-lockfile" \
   pnpm install --frozen-lockfile
 run_step "format check" "pnpm format:check" check_format
 
-# Match governedFiles() in scripts/claude-md-pointers.test.ts, including deleted paths.
-topics='ci-and-gates|conventions-ui|conventions-data|testing-guide|workflow-guide|design-system|writing-claims'
+# Match the directory so adding a topic to governedFiles() needs no hook change.
 if printf '%s\n' "$changed_paths" |
-  grep -Eq "^(CLAUDE|[.]claude/rules/[^/]*|docs/developers/($topics))[.]md$"; then
+  grep -Eq '^(CLAUDE[.]md|[.]claude/rules/[^/]*[.]md|docs/developers/[^/]+)$'; then
   run_step "document pointers" \
     "pnpm exec vitest run --maxWorkers=2 scripts/claude-md-pointers.test.ts" \
     pnpm exec vitest run --maxWorkers=2 scripts/claude-md-pointers.test.ts
