@@ -167,6 +167,7 @@ function tillServer() {
     ["GET /api/tables/state", () => [anaTable()]],
     ["GET /api/working-orders", () => []],
     ["GET /api/orders/counter-waiting", () => []],
+    ["GET /api/orders/collection/pause/z1", () => ({ enabled: false, paused: false })],
     ["GET /api/parties/v1/bills", () => [billOf()]],
     [
       "GET /api/parties/v1/drafts",
