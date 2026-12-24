@@ -579,7 +579,7 @@ Each is explained in full in its section.
 | Decision | About | Section | Recommendation |
 | --- | --- | --- | --- |
 | D1 | Issue the ticket when the meal ends, paid or not | B1 | Decided 16 November: yes; advance tickets after question 15 |
-| D2 | Print every ticket; consent wording for email | B2 | Decided 16 November: keep None. Consent wording and reprint-as-original: recommended, not decided |
+| D2 | Print every ticket; consent wording for email | B2 | Decided 16 November: keep None. Consent wording: recommended, not decided. Reprint-as-original: decided 24 December for a ticket or correction recorded as not delivered; otherwise not decided |
 | D3 | Cancellation record instead of a corrective when nothing was served or paid | B3 | Yes |
 | D4 | A free item takes its share of the price | B4 | Build A445 now |
 | D5 | A whole table free: self-supply at cost, or outside VAT | B5 | Per discount reason, after question 17 |

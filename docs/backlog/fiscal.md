@@ -32,10 +32,14 @@ print could not be queued) is emailed to the address its receipt was emailed to,
 files goes", `apps/server/src/invoice-correction-alerts.test.ts`). In a venue with no receipt printer that alert never
 clears: a reprint refuses `receipt.no_printer`, an email `invoice_delivery.full_invoice_required`, and the alert has no
 "handled" button. Once there is one, a reprint from Find a bill clears it when that print is done. On a till with no receipt printer, the Refund sheet offers
-print or email for the correction of a reopened bill and fills in the known address (#6981). Left for part 3e: the same choice on
+print or email for the correction of a reopened bill and fills in the known address (#6981), and for a bill's first receipt that
+the refund issues (#7012); staff can also pick a receipt printer there (#7077). Left for part 3e: the same choice on
 Close without paying; an email choice for a receipt
 (`apps/server/src/give-back-plan.ts` refuses it); and emailing a listed corrected receipt from Find a bill. The
-reprint that clears the alert is marked as a copy although no original printed. The end-of-day close, and an unpaid departure or a Close without paying recorded on a
+first print of a receipt or correction listed as not delivered is its original (#7077; owner, 2026-12-24 10:26); a receipt that
+never printed and is not listed still prints as a copy from Find a bill, and a listed document as a copy from the bill's own Reprint and
+the dashboard's Orders. A full invoice's correction whose email has an unknown outcome prints as an original, so a guest whose email did
+arrive can hold two. The end-of-day close, and an unpaid departure or a Close without paying recorded on a
 device that cannot print, list their bill as not delivered when neither its department nor the venue has a receipt
 printer (`printOnDepartmentReceiptPrinter`, `apps/server/src/venue-print.ts`).
 A full invoice made by **Change customer** cannot be printed on a till with no printer for full invoices
@@ -59,7 +63,8 @@ switched off and delivers nothing; switching it on must also deliver what it fil
 A reopened bill that closes by itself, by Finish table's Cancel and refund, by **Change customer** or by **Make it a
 full invoice** (#7023), when it can neither email nor print, or when its print job cannot be saved,
 lists its correction as not delivered, but still records `closed_how = 'printed'` (`apps/server/src/bill-reopen-close.ts`).
-Finish table, **Change customer** and **Make it a full invoice** do not say so on the till; only **Alerts** does.
+**Change customer** and **Make it a full invoice** do not say so on the till; only **Alerts** does. After Finish table, the Refund
+window offers to print or email the listed correction (#7012, #7077).
 Close without paying (`apps/server/src/close-without-paying-cancel.ts`, `close-without-paying.ts`), Reopen to split
 (`apps/server/src/split-after-print.ts`) and Pay for items (`apps/server/src/pay-for-items.ts`, through
 `split-after-print.ts`) deliver a corrected receipt or credit through `deliverPartialCorrective`. Reopen to split and Pay
