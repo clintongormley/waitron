@@ -205,6 +205,7 @@ function releaseAtPreparationTime(id: string) {
 
 it.each([
   [one, one, false],
+  [one, one, true],
   [null, at("12:41").toISOString(), false],
   [null, at("12:41").toISOString(), true],
 ])(

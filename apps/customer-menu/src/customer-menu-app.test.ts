@@ -2547,6 +2547,7 @@ it.each([...leaving, "stopped", "expired", "paid", "waiting", "pending stop", "p
       if (outcome === "leave changed") {
         await page.getByRole("button", { name: /Pay.*6/ }).click();
         await expect.element(page.getByRole("button", { name: /Pay.*8.75/ })).toBeVisible();
+        expect(main.textContent).toContain("The total has changed to");
       }
       expect(read.mock.calls.some(([url]) => url === endpoint + "/stop")).toBe(false);
       await page.getByRole("button", { name: "Menu", exact: true }).click();
@@ -2555,7 +2556,13 @@ it.each([...leaving, "stopped", "expired", "paid", "waiting", "pending stop", "p
         expect.objectContaining({ body: JSON.stringify({ leave: true }) }),
       );
       if (outcome === "leave unavailable") {
-        await expect.element(page.getByRole("button", { name: "Menu", exact: true })).toBeVisible();
+        await expect.poll(() => main.textContent).toContain("Request unsuccessful");
+        const menuButton = page.getByRole("button", { name: "Menu", exact: true });
+        await menuButton.click();
+        await expect.poll(() => main.textContent).toContain("Request unsuccessful");
+        await expect.element(menuButton).toBeVisible();
+        expect(stops).toBe(2);
+        expect(page.getByRole("button", { name: /Pay.*6.50/ }).query()).not.toBeNull();
         expect(sessionStorage.getItem("collection-order-key")).toBe("private");
         expect(main.textContent).not.toContain("Waiting for payment");
         return;

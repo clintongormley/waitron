@@ -315,7 +315,7 @@ function showMenu(
                           ?disabled=${paying && !opening}
                           ?loading=${opening}
                           @click=${() => act(false)}
-                          >${failed ? text.tryAgain : text.payTotal!.replace("{price}", total)}</wt-button
+                          >${failed && !stopped ? text.tryAgain : text.payTotal!.replace("{price}", total)}</wt-button
                         >`
                   }
                 </wt-foot-button-bar>`,
