@@ -1,7 +1,7 @@
 import type { DeleteImpact, Dining, DiningPolicy, TableWarningMinutes } from "@waitron/shared";
 import type { FloorPlanSetDeleteImpact, FloorPlanSetsModel } from "../floor-plan-set-types.js";
 import type { LocalDate } from "../hours-types.js";
-import type { DashboardRequest, LiveData } from "@waitron/dashboard-kit";
+import type { DashboardRequest, LiveData, TableOrderingMode } from "@waitron/dashboard-kit";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
 import { ModelWatches } from "./model-watch.js";
 import { OpeningHoursApi } from "./opening-hours-client.js";
@@ -129,7 +129,7 @@ export interface TableOrderingArea {
   id: string;
   name: string;
   tablePayFirst: boolean;
-  mode: "off" | "once_seated";
+  mode: TableOrderingMode;
 }
 export type TableCodeSheet =
   | { origin: null; tables: { label: string; code: string }[] }

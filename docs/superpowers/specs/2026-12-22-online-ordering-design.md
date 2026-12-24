@@ -1,7 +1,7 @@
 # Online ordering: collection and table codes
 
 Status: approved by the owner, 22 December 2026 ("all good", with a new way to split equally, section 6).
-Nothing is built yet. For the lanes that build it and their plan readers.
+Collection and the first part of Table QR codes are built and hidden. For the lanes that build it and their plan readers.
 
 Decisions marked **owner** are quoted from the session of 22 December 2026. **My call** marks the
 session's own choices, which the owner saw before approving; section 12 lists them together. Statements about
@@ -159,6 +159,9 @@ seat.
   correction path.
 
 ## 6. Table codes
+
+**24 December 2026:** the Dashboard side of this section and drawing `d2` are replaced by
+[Table QR codes](2026-12-24-a2373-table-codes-design.md).
 
 `s1`–`s7`, `d2`.
 

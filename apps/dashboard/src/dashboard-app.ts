@@ -12,6 +12,7 @@ import {
 } from "@waitron/ui";
 import {
   clearedDayAddress,
+  clearedWay,
   dashboardPath,
   invoicePreviewHref,
   movedDashboardPage,
@@ -79,7 +80,12 @@ import "@waitron/ui/src/components/wt-venue-logo.js";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { currentLocale, setLocale, t, fill } from "./i18n/t.js";
 import { codeOf, codeMessage, paramsOf } from "./i18n/codes.js";
-import { applyVenueTheme, readVenueTheme, setContentLanguages } from "@waitron/ui";
+import {
+  applyVenueTheme,
+  DialogEntryHistory,
+  readVenueTheme,
+  setContentLanguages,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-waitron-lockup.js";
 import { DashboardQueries } from "./api/query-controller.js";
 import { createSessionEpoch, type SessionEpoch } from "./session-signals.js";
@@ -102,7 +108,6 @@ import {
   type DashboardFurtherScreen,
   type DashboardRequest,
   type DashboardModuleContext,
-  type CollectionProvider,
   type MenuPeriodUsageProvider,
   type DashboardSettingSearchDestination,
   type DashboardScreenHandle,
@@ -144,6 +149,8 @@ import "./screens/units-screen.js";
 import { CoursesAddress } from "./screens/courses-address.js";
 import { StaffAddress } from "./screens/staff-address.js";
 import "./screens/ways-to-order.js";
+import { onlineOrderingOf, type OnlineOrdering } from "./screens/ways-to-order-access.js";
+import "./screens/table-codes-page.js";
 import "./screens/courses-screen.js";
 import "./screens/department-receipt-editor.js";
 import "./screens/appearance-screen.js";
@@ -797,7 +804,7 @@ export class DashboardApp extends LitElement {
   @state() private navSearch = "";
   #moduleContexts = new Map<string, DashboardModuleContext>();
   #coreSearchContext?: DashboardModuleContext;
-  #collection?: { provider: CollectionProvider; canEdit: boolean };
+  #online: OnlineOrdering = {};
   #menuPeriodUsage?: { module: string; canEdit: boolean; provider: MenuPeriodUsageProvider };
   #coreSettingDestinations: readonly DashboardSettingSearchDestination[] = [];
   #settingSearchEpoch = 0;
@@ -1197,7 +1204,7 @@ export class DashboardApp extends LitElement {
     this.#saveLayout = undefined;
     this.#closeSettingSearch();
     this.#moduleContexts.clear();
-    this.#collection = undefined;
+    this.#online = {};
     this.#menuPeriodUsage = undefined;
     this.#coreSearchContext = undefined;
     this.#coreSettingDestinations = [];
@@ -1781,7 +1788,7 @@ export class DashboardApp extends LitElement {
     this.renderRoot.querySelector("dashboard-recovery-pack-dialog")?.dismiss();
     this.#closeSettingSearch();
     this.#moduleContexts.clear();
-    this.#collection = undefined;
+    this.#online = {};
     this.#menuPeriodUsage = undefined;
     this.#coreSearchContext = undefined;
     this.#coreSettingDestinations = [];
@@ -1829,7 +1836,7 @@ export class DashboardApp extends LitElement {
   #activate(enabled: readonly string[]): void {
     this.#moduleContexts.clear();
     const previousUsage = this.#menuPeriodUsage;
-    this.#collection = undefined;
+    this.#online = {};
     this.#menuPeriodUsage = undefined;
     let hasUsageProvider = false;
     this.#coreSearchContext = undefined;
@@ -1895,15 +1902,7 @@ export class DashboardApp extends LitElement {
         invoicePreviewHref: invoicePreviewHref(this.#canOpenScreen("invoices")),
       };
       this.#moduleContexts.set(c.module, ctx);
-      if (
-        c.collection?.available &&
-        this.#sessionPermissions.includes(c.collection.readPermission)
-      ) {
-        this.#collection = {
-          provider: c.collection.create(ctx),
-          canEdit: this.#sessionPermissions.includes(c.collection.editPermission),
-        };
-      }
+      Object.assign(this.#online, onlineOrderingOf(c, ctx, this.#sessionPermissions));
       if (c.menuPeriodUsage) {
         if (hasUsageProvider) throw new Error("dashboard has two menu period usage providers");
         hasUsageProvider = true;
@@ -2746,6 +2745,8 @@ export class DashboardApp extends LitElement {
             false,
             removeQuery,
           );
+        case "ways-to-order":
+          return this.#url.write({ dashboard: destination, ...clearedWay }, false, removeQuery);
         case "products":
           return this.#url.write(
             { dashboard: destination, "rename-folder": null, "folder-color": null },
@@ -2828,7 +2829,7 @@ export class DashboardApp extends LitElement {
   }
 
   #mayOpen(item: AccessRule): boolean {
-    if (item === ways) return !!this.#collection;
+    if (item === ways) return !!(this.#online.collection ?? this.#online.tableCodes);
     return mayOpenRule(this.#sessionPermissions, item);
   }
 
@@ -2983,6 +2984,7 @@ export class DashboardApp extends LitElement {
   readonly #coursesAddress = new CoursesAddress(this.#url);
   readonly #staffAddress = new StaffAddress(this.#url);
   readonly #accessRoleAddress = new AccessRoleAddress(this.#url);
+  readonly #orderingZone = new DialogEntryHistory(this.#url, "orderingZone");
 
   #departingViewQuery(destination: ScreenId): readonly string[] {
     return destination === this.screen
@@ -3810,9 +3812,18 @@ export class DashboardApp extends LitElement {
           .address=${this.#unitsAddress}
         ></dashboard-units-screen>`;
       case "ways-to-order":
+        if (this.#online.tableCodes && this.#url.read("way") === "tables")
+          return html`<dashboard-table-codes-page
+            .provider=${this.#online.tableCodes}
+            .address=${this.#url}
+            .zoneId=${this.#url.read("orderingZone")}
+            .zoneEntry=${this.#orderingZone}
+            .permissionContinuation=${this.#permissionContinuation}
+          ></dashboard-table-codes-page>`;
         return html`<dashboard-ways-to-order
-          .provider=${this.#collection?.provider}
-          .address=${this.#collection?.canEdit ? this.#url : undefined}
+          .provider=${this.#online.collection?.provider}
+          .tableCodes=${this.#online.tableCodes}
+          .address=${this.#online.collection?.canEdit ? this.#url : undefined}
           .selected=${this.#url.read("way") === "collection"}
         ></dashboard-ways-to-order>`;
       case "courses":

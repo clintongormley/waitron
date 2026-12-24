@@ -140,6 +140,7 @@ export const galicianSignInAndShell = {
   "collection.inactive": "Desactivada",
   "collection.capacity": "{limit} cada {minutes} min",
   "collection.load_failed": "Non se puideron cargar as formas de pedir.",
+  "collection.read_failed": "Non se puido cargar a recollida.",
   "collection.online": "Pedidos en liña",
   "collection.on": "Activados",
   "collection.off": "Desactivados",

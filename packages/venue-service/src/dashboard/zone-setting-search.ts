@@ -1,7 +1,7 @@
 import type { DashboardSettingSearchDestination } from "@waitron/dashboard-kit";
-import { encodePathSegment } from "@waitron/ui";
 import { VenueServiceApi } from "./client.js";
 import { zoneIsEditable, zoneSettingFields } from "./zone-edit-dialog.js";
+import { zonePath } from "./zone-paths.js";
 
 export const zoneSettingSearchDestinations: readonly DashboardSettingSearchDestination[] =
   zoneSettingFields.map((field) => ({
@@ -23,7 +23,7 @@ export const zoneSettingSearchDestinations: readonly DashboardSettingSearchDesti
         .map((zone) => ({
           id: zone.id,
           label: `${model.departments.find((department) => department.id === zone.departmentId)!.name} / ${zone.name}`,
-          path: `/venue-operations/department/${encodePathSegment(zone.departmentId)}/view/zones/zone/${encodePathSegment(zone.id)}`,
+          path: zonePath(zone.departmentId, zone.id),
         }));
     },
   }));

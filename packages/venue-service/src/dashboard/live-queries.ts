@@ -159,6 +159,16 @@ export const QUERY_DEPENDENCIES = {
     "menu_releases",
     "menu_versions",
   ],
+  "table-codes": [
+    ...CALENDAR_MONTH_PLAN_READS,
+    "departments",
+    "floor_zones",
+    "menu_periods",
+    "floor_plan_sets",
+    "floor_plans",
+    "floor_plan_placements",
+    "floor_plan_tables",
+  ],
   "menu-period-usage": [
     "settings.collection",
     "floor_zones",

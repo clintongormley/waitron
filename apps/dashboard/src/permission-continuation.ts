@@ -74,7 +74,8 @@ export class PermissionContinuation implements DashboardPermissionContinuation {
     return this.#pending?.handOver?.key === ORDER_SETTLEMENT;
   }
   get explanationKey() {
-    return this.resumesSettlement || this.#pending?.permission === "hardware.manage"
+    return this.resumesSettlement ||
+      ["hardware.manage", "venue.configure"].includes(this.#pending?.permission ?? "")
       ? "permission_sign_in.account_change"
       : "permission_sign_in.explanation";
   }

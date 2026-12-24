@@ -1309,6 +1309,21 @@ it.each(["orders.settlement", "bookings.close-choice"])(
   },
 );
 
+it.each([
+  ["venue.configure", "Signing in changes the dashboard account."],
+  [
+    "system.manage",
+    "Signing in changes the dashboard account. Choose the source again after signing in; the action will not run automatically.",
+  ],
+])("a sign-in for %s says what it changes", async (permission, sentence) => {
+  const { app, continuation } = await mount();
+  const result = continuation.signIn({ permission, signal: new AbortController().signal });
+  await vi.waitFor(() => expect(dialog(app)?.open).toBe(true));
+  expect(dialog(app)!.querySelector("p")!.textContent).toBe(sentence);
+  dialog(app)!.querySelector<HTMLElement>("[data-test=permission-stop]")!.click();
+  await expect(result).resolves.toBe("stopped");
+});
+
 it("carries an edited refund straight to sign-in and keeps the amount on Stop", async () => {
   await import("./widgets/order-detail-dialog.js");
   const { detail, balance } = paidOrder();
