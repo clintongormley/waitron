@@ -163,7 +163,7 @@ function movementQuery(input: { year: number; period: LiquidationPeriod }, invoi
       left join sales o on o.id = root.corrects_sale_id
       where st.replaces_original = 0
     ),
-    placed(id, issued_at, made_day, first_day, now_day, moved_by) as (
+    placed(id, issued_at, made_day, first_day, now_day, moved_by) as materialized (
       select t.id, t.issued_at, t.made_day,
         case
           when t.corrects_sale_id is not null and t.issued_at > r.issued_at
