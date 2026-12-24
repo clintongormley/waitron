@@ -704,27 +704,53 @@ describe("dashboard-sales-screen", () => {
     const pending = new Promise<SalesPeriodDto>((_, fail) => {
       reject = fail;
     });
+    setLocale("en-GB");
+    const rows = [
+      {
+        tableName: null,
+        billName: null,
+        billNumber: null,
+        billId: "counter-23",
+        orderNumber: 23,
+        day: close.businessDay,
+        amount: "4.00",
+      },
+    ];
     const api = stubApi({
-      getDailyClose: vi
-        .fn()
-        .mockResolvedValue({ ...close, overpaid: { ...close.overpaid, count: 1 } }),
+      getDailyClose: vi.fn().mockResolvedValue({
+        ...close,
+        overpaid: { ...close.overpaid, count: 1, rows, total: "4.00" },
+      }),
       getSalesPeriod: vi.fn().mockReturnValueOnce(pending).mockResolvedValue(period),
     });
-    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", {
+      api,
+      reportDay: close.businessDay,
+    });
     await flush(el);
+    const waitingMoney = () =>
+      el.shadowRoot!.querySelector("[data-test=overpaid-table]")?.shadowRoot?.querySelector("tbody")
+        ?.textContent ?? "";
     const warning = () => el.shadowRoot!.querySelector("wt-banner[tone=warning]");
     expect(warning()).not.toBeNull();
+    expect(waitingMoney()).toContain("€4.00");
     await setDate(el, "to", "2030-06-15");
     await flush(el);
     expect(warning()).not.toBeNull();
+    expect(waitingMoney()).toContain("€4.00");
     reject({ code: "report.range" });
     await flush(el);
     expect(reportCode(el)).toBe("report.range");
     expect(warning()).not.toBeNull();
+    expect(waitingMoney()).toContain("€4.00");
+    await setDate(el, "to", "2025-01-01");
+    await flush(el);
+    expect(waitingMoney()).toContain("€4.00");
     await setDate(el, "to", "2030-06-16");
     await flush(el);
     expect(el.shadowRoot!.querySelector("[data-test=period]")).not.toBeNull();
     expect(warning()).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-test=overpaid-table]")).toBeNull();
   });
 
   it("identifies an unnamed overpaid Counter bill by its order number", async () => {
@@ -810,6 +836,7 @@ describe("dashboard-sales-screen", () => {
     expect(body()).toContain("Kept as tip by Marta");
     expect(body()).not.toContain("Not settled");
     expect(total()).toContain("€3.15");
+    await userEvent.click(list().querySelector<HTMLButtonElement>(".filters-close")!);
     await setDate(el, "to", "2026-12-23");
     await flush(el);
     expect(body()).toContain("Marta");

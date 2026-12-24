@@ -265,7 +265,7 @@ export class SalesScreen extends LitElement {
 
   @state() private from = today();
   @state() private to = today();
-  @state() private venueWarning?: Pick<DailyCloseDto["overpaid"], "count" | "allIssued">;
+  @state() private overpaidReport?: { report: DailyCloseDto["overpaid"]; from: string; to: string };
   @state() private close: DailyCloseDto | null = null;
   @state() private period: SalesPeriodDto | null = null;
   @state() private errorKey: { error: unknown } | null = null;
@@ -490,18 +490,19 @@ export class SalesScreen extends LitElement {
       this.#queries.release("getSalesPeriod");
       return;
     }
+    const { from, to } = this;
     try {
       if (this.from === this.to) {
         this.#queries.release("getSalesPeriod");
         await this.#queries.watch("getDailyClose", [this.from], (value) => {
           this.close = value;
-          this.venueWarning = value.overpaid;
+          this.overpaidReport = { report: value.overpaid, from, to };
         });
       } else {
         this.#queries.release("getDailyClose");
         await this.#queries.watch("getSalesPeriod", [this.from, this.to], (value) => {
           this.period = value;
-          this.venueWarning = value.overpaid;
+          this.overpaidReport = { report: value.overpaid, from, to };
         });
       }
     } catch (error) {
@@ -580,8 +581,8 @@ export class SalesScreen extends LitElement {
           this.handoverRetry = failed ? retry : null;
         }}
       ></dashboard-handover-report-warning>
-      ${renderOverpaidWarning(this.venueWarning)}
-      ${renderOverpaidBills(this.#overpaid, (this.close ?? this.period)?.overpaid, this.from, this.to)}
+      ${renderOverpaidWarning(this.overpaidReport?.report)}
+      ${this.overpaidReport && renderOverpaidBills(this.#overpaid, this.overpaidReport.report, this.overpaidReport.from, this.overpaidReport.to)}
       <wt-date-range-filter
         class="pickers"
         heading=${t("reports.business_days")}
