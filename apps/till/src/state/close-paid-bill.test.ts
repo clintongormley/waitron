@@ -1,0 +1,518 @@
+import type { LitElement } from "lit";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { balanceOf, invoiceOf } from "../../test/bill-pay-app.js";
+import { deferred } from "../../test/clock-app.js";
+import {
+  BAR_PRINTER,
+  equipmentItem,
+  noPrinter,
+  receiptPrinterEquipment,
+  roleOf,
+} from "../../test/pay-equipment-fixtures.js";
+import { TillApi } from "../api/client.js";
+import type { DeviceEquipment } from "../api/device-session-api.js";
+import type { InvoiceDeliveryChoice } from "../api/invoice-delivery-api.js";
+import { setLocale } from "../i18n/t.js";
+import { TillDocumentDelivery } from "../screens/till-document-delivery.js";
+import { PaidBillClose, type PaidBillCloseTill } from "./close-paid-bill.js";
+import type { HeldInvoice } from "./held-invoice.js";
+
+const BILL = "wo-4";
+const ANA = "ana@example.com";
+const receipt = { ...invoiceOf("40.50"), invoiceType: "F2" as const };
+const fullInvoice = { ...receipt, invoiceType: "F1" as const };
+const office = equipmentItem("a4", "Office", { kind: "a4" });
+const officeOnly: DeviceEquipment = {
+  roles: [roleOf("receipt", null, [BAR_PRINTER]), roleOf("invoice", office, [office])],
+};
+const switchedOff: DeviceEquipment = {
+  roles: [roleOf("receipt", { ...BAR_PRINTER, available: false }, [])],
+};
+const toOffice: InvoiceDeliveryChoice = { medium: "a4", pagePrinterId: "a4" };
+const officeChoice = { id: "a4", name: "Office", kind: "a4" as const };
+const acme = (delivery?: InvoiceDeliveryChoice): HeldInvoice => ({
+  recipient: { legalName: "Acme SL", taxId: "B12345678" },
+  delivery,
+});
+const emailAttempt = (status: "queued" | "failed") => ({
+  id: "d-1",
+  medium: "email" as const,
+  designation: "original" as const,
+  status,
+});
+
+beforeEach(() => setLocale("en"));
+afterEach(() => setLocale("en"));
+
+interface Setup {
+  mayPrint?: boolean;
+  equipment?: DeviceEquipment | null;
+  email?: boolean;
+  invoice?: HeldInvoice | null;
+  printers?: object[];
+  api?: Record<string, unknown>;
+  save?: (id: string, delivery: InvoiceDeliveryChoice) => Promise<void>;
+}
+
+function setUp({
+  mayPrint = true,
+  equipment = receiptPrinterEquipment(),
+  email = true,
+  invoice = null,
+  printers = [],
+  api: over = {},
+  save = async () => {},
+}: Setup = {}) {
+  let session = 1;
+  let shown: string | undefined = BILL;
+  const api = {
+    getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({
+      printers,
+      emailAvailable: email,
+      emailNeedsReceiptContact: false,
+    }),
+    closeZeroBill: vi.fn().mockResolvedValue(invoice === null ? receipt : fullInvoice),
+    printReceipt: vi.fn().mockResolvedValue(undefined),
+    requestEmailDelivery: vi.fn().mockResolvedValue({ status: "queued" }),
+    getInvoiceDeliveries: vi.fn().mockResolvedValue({ history: [emailAttempt("queued")] }),
+    ...over,
+  };
+  const host = { addController() {}, requestUpdate: vi.fn() };
+  const documents = new TillDocumentDelivery(
+    host as unknown as LitElement,
+    {
+      api: () => api,
+      operatorSession: () => session,
+      mayPrintReceipt: () => mayPrint,
+    } as unknown as ConstructorParameters<typeof TillDocumentDelivery>[1],
+  );
+  const request = {
+    method: "cash",
+    expectedEdit: null,
+    dining: "eat_in",
+    shownInvoice: null,
+  } as const;
+  const till = {
+    api: () => api as unknown as TillApi,
+    operatorSession: () => session,
+    mayPrint: () => mayPrint,
+    equipment: () => equipment,
+    invoice: () => invoice,
+    printDelivery: vi.fn(() => toOffice),
+    saveDelivery: vi.fn(save),
+    request: () => request,
+    documentDelivery: () => documents,
+    shows: (id: string) => id === shown,
+    say: vi.fn(),
+    refused: vi.fn(),
+    closed: vi.fn(),
+  } satisfies PaidBillCloseTill;
+  const flow = new PaidBillClose(host, till);
+  return {
+    api,
+    till,
+    flow,
+    request,
+    signOut: () => session++,
+    leave: () => (shown = undefined),
+    async ready() {
+      flow.buttons(BILL);
+      await expect.poll(() => flow.buttons(BILL).waiting).toBe(false);
+      return flow.buttons(BILL);
+    },
+  };
+}
+type Till = ReturnType<typeof setUp>;
+
+async function email({ flow, ready }: Till, address = ANA) {
+  await ready();
+  await flow.press(BILL, "email");
+  await flow.emailStep(BILL)!.send(address);
+}
+async function press({ flow, ready }: Till, way: "print" | "close" = "print") {
+  await ready();
+  await flow.press(BILL, way);
+}
+const undelivered = ({ till }: Till) => till.closed.mock.calls[0]?.[2];
+
+describe("which buttons a paid bill has", () => {
+  it.each<[string, Setup, { print: boolean; email: boolean }]>([
+    ["a till that prints", {}, { print: true, email: true }],
+    ["a switched-off printer", { equipment: switchedOff }, { print: true, email: true }],
+    ["no printer assigned", { equipment: noPrinter }, { print: true, email: true }],
+    ["no email", { email: false }, { print: true, email: false }],
+    ["a till that may not print", { mayPrint: false }, { print: false, email: true }],
+    ["neither way", { mayPrint: false, email: false }, { print: false, email: false }],
+    [
+      "an invoice for this device's A4 printer on a till that may not print receipts",
+      { mayPrint: false, equipment: officeOnly, invoice: acme(toOffice) },
+      { print: true, email: true },
+    ],
+    [
+      "an invoice to email, with an A4 printer offered, on a till that may not print receipts",
+      {
+        mayPrint: false,
+        invoice: acme({ medium: "email", recipient: ANA }),
+        printers: [officeChoice],
+      },
+      { print: true, email: true },
+    ],
+    [
+      "an invoice with no A4 printer on a till that may not print receipts",
+      { mayPrint: false, invoice: acme() },
+      { print: false, email: true },
+    ],
+  ])("%s", async (_, setup, buttons) => {
+    expect(await setUp(setup).ready()).toEqual({ ...buttons, waiting: false });
+  });
+
+  it("waits while it reads whether the bill can be emailed, once", async () => {
+    const till = setUp();
+    expect(till.flow.buttons(BILL)).toEqual({ print: true, email: true, waiting: true });
+    await till.ready();
+    expect(till.api.getInvoiceDeliveryOptions).toHaveBeenCalledOnce();
+  });
+
+  it("offers email when that read fails", async () => {
+    const getInvoiceDeliveryOptions = vi.fn().mockRejectedValue({ code: "server.internal" });
+    const till = setUp({ mayPrint: false, api: { getInvoiceDeliveryOptions } });
+    expect(await till.ready()).toEqual({ print: false, email: true, waiting: false });
+  });
+});
+
+describe("Close and print", () => {
+  it("closes the bill with the till's request, then prints the receipt it owes", async () => {
+    const till = setUp();
+    await press(till);
+    expect(till.api.closeZeroBill.mock.calls).toEqual([[BILL, till.request]]);
+    expect(till.api.printReceipt.mock.calls).toEqual([[BILL, { ifOwed: true }]]);
+    expect(till.till.closed.mock.calls).toEqual([[BILL, receipt, undefined]]);
+  });
+
+  it("sends one close for two quick presses, greyed meanwhile", async () => {
+    const answer = deferred<typeof receipt>();
+    const till = setUp({ api: { closeZeroBill: vi.fn(() => answer.promise) } });
+    await till.ready();
+    const presses = [till.flow.press(BILL, "print"), till.flow.press(BILL, "print")];
+    expect(till.flow.buttons(BILL).waiting).toBe(true);
+    answer.resolve(receipt);
+    await Promise.all(presses);
+    expect(till.api.closeZeroBill).toHaveBeenCalledOnce();
+    expect(till.api.printReceipt).toHaveBeenCalledOnce();
+    expect(till.flow.buttons(BILL).waiting).toBe(false);
+  });
+
+  it("with no printer assigned, closes the bill and hands over what the window says and prints", async () => {
+    const till = setUp({ equipment: noPrinter });
+    await press(till);
+    expect(till.api.closeZeroBill).toHaveBeenCalledOnce();
+    expect(till.api.printReceipt).not.toHaveBeenCalled();
+    expect(undelivered(till)).toMatchObject({
+      refunded: "Bill closed.",
+      why: "No receipt printer is assigned to this device.",
+      closed: "unassigned",
+    });
+    await undelivered(till)!.print!.send();
+    expect(till.api.printReceipt.mock.calls).toEqual([[BILL]]);
+  });
+
+  it("prints an invoice on its A4 printer with no receipt printer, and opens no window", async () => {
+    const till = setUp({ equipment: officeOnly, invoice: acme(toOffice) });
+    await press(till);
+    expect(till.till.saveDelivery).not.toHaveBeenCalled();
+    expect(till.api.printReceipt).toHaveBeenCalledOnce();
+    expect(till.till.closed.mock.calls).toEqual([[BILL, fullInvoice, undefined]]);
+  });
+
+  it("opens the window for an invoice no printer here takes", async () => {
+    const till = setUp({ equipment: noPrinter, invoice: acme() });
+    await press(till);
+    expect(undelivered(till)).toMatchObject({
+      why: "No receipt printer is assigned to this device to print the invoice on.",
+      closed: "unassigned",
+    });
+  });
+
+  it("first saves an invoice due by email for the printer, then closes", async () => {
+    const order: string[] = [];
+    const till = setUp({
+      equipment: officeOnly,
+      invoice: acme({ medium: "email", recipient: ANA }),
+      printers: [officeChoice],
+      save: async () => void order.push("save"),
+      api: { closeZeroBill: vi.fn(async () => (order.push("close"), fullInvoice)) },
+    });
+    await press(till);
+    expect(till.till.saveDelivery.mock.calls).toEqual([[BILL, toOffice]]);
+    expect(order).toEqual(["save", "close"]);
+    expect(undelivered(till)).toBeUndefined();
+  });
+
+  it("closes nothing when that save is refused, and says why", async () => {
+    const cause = { code: "invoice_delivery.printer_invalid" };
+    const till = setUp({
+      invoice: acme({ medium: "email", recipient: ANA }),
+      save: () => Promise.reject(cause),
+    });
+    await press(till);
+    expect(till.api.closeZeroBill).not.toHaveBeenCalled();
+    expect(till.till.say).toHaveBeenLastCalledWith("invoice.delivery_printer_changed");
+    expect(till.till.refused.mock.calls).toEqual([[BILL, cause]]);
+  });
+});
+
+describe("a close the box refuses or does not answer", () => {
+  it.each([
+    [{ code: "order.payment_in_flight" }, { code: "order.payment_in_flight" }],
+    [{ code: "working_order.out_of_date" }, { code: "working_order.out_of_date" }],
+    [{ code: "management.request_invalid", field: "amount" }, { code: "bill.allocation_changed" }],
+    [new TypeError("Failed to fetch"), "deferred_close.unanswered"],
+  ])("leaves the bill open and says why: %o", async (cause, said) => {
+    const till = setUp({ api: { closeZeroBill: vi.fn().mockRejectedValue(cause) } });
+    await press(till);
+    expect(till.till.say.mock.calls).toEqual([[undefined], [said]]);
+    expect(till.till.refused.mock.calls).toEqual([[BILL, cause]]);
+    expect(till.till.closed).not.toHaveBeenCalled();
+    expect(till.api.printReceipt).not.toHaveBeenCalled();
+    expect(till.flow.buttons(BILL).waiting).toBe(false);
+  });
+
+  it("sends the same request again after an answer that never came", async () => {
+    const posted: unknown[] = [];
+    const balance = balanceOf({ outstanding: "0.00", received: "120.00" });
+    const client = new TillApi("", async (_, init) => {
+      if (init?.method !== "POST") return Response.json(balance);
+      posted.push(JSON.parse(init.body as string));
+      if (posted.length === 1) throw new TypeError("Failed to fetch");
+      return Response.json({ outcome: "settled", balance, invoice: receipt });
+    });
+    const till = setUp({ api: { closeZeroBill: client.closeZeroBill.bind(client) } });
+    await press(till);
+    await press(till);
+    expect(posted[0]).toMatchObject({ kind: "contribution", amount: "0.00", applied: "0.00" });
+    expect(posted).toEqual([posted[0], posted[0]]);
+    expect(till.till.closed).toHaveBeenCalledOnce();
+  });
+
+  it("says nothing over another order once the person has left the bill", async () => {
+    const answer = deferred<never>();
+    const till = setUp({ api: { closeZeroBill: vi.fn(() => answer.promise) } });
+    await till.ready();
+    const pressed = till.flow.press(BILL, "print");
+    till.leave();
+    answer.reject({ code: "order.payment_in_flight" });
+    await pressed;
+    expect(till.till.say.mock.calls).toEqual([[undefined]]);
+    expect(till.till.refused).toHaveBeenCalledOnce();
+  });
+});
+
+describe("Close and email", () => {
+  it("asks for the address before it closes, and Cancel closes nothing", async () => {
+    const till = setUp();
+    await till.ready();
+    await till.flow.press(BILL, "email");
+    till.flow.emailStep(BILL)!.cancel();
+    expect(till.flow.emailStep(BILL)).toBeNull();
+    expect(till.api.closeZeroBill).not.toHaveBeenCalled();
+  });
+
+  it("closes the bill, then emails its receipt and prints nothing", async () => {
+    const till = setUp();
+    await email(till);
+    expect(till.api.requestEmailDelivery.mock.calls).toEqual([[BILL, ANA, expect.any(String)]]);
+    expect(till.api.closeZeroBill.mock.invocationCallOrder[0]).toBeLessThan(
+      till.api.requestEmailDelivery.mock.invocationCallOrder[0]!,
+    );
+    expect(till.api.printReceipt).not.toHaveBeenCalled();
+    expect(till.till.closed.mock.calls).toEqual([[BILL, receipt, undefined]]);
+    expect(till.flow.emailStep(BILL)).toBeNull();
+  });
+
+  it("sends one close for two quick sends, and opens no window while a close is under way", async () => {
+    const answer = deferred<typeof receipt>();
+    const till = setUp({ api: { closeZeroBill: vi.fn(() => answer.promise) } });
+    await till.ready();
+    await till.flow.press(BILL, "email");
+    const { send, cancel } = till.flow.emailStep(BILL)!;
+    const sends = [send(ANA), send(ANA)];
+    cancel();
+    await till.flow.press(BILL, "email");
+    expect(till.flow.emailStep(BILL)).toBeNull();
+    answer.resolve(receipt);
+    await Promise.all(sends);
+    expect(till.api.closeZeroBill).toHaveBeenCalledOnce();
+  });
+
+  it("opens no window over another order", async () => {
+    const till = setUp({
+      api: { requestEmailDelivery: vi.fn().mockRejectedValue({ code: "x" }) },
+    });
+    till.leave();
+    await email(till);
+    expect(till.till.closed.mock.calls).toEqual([[BILL, receipt, undefined]]);
+  });
+
+  it("is not open again when the person comes back to the bill, and a close under way still holds its buttons", async () => {
+    const till = setUp({ api: { closeZeroBill: vi.fn(() => new Promise(() => {})) } });
+    await till.ready();
+    await till.flow.press(BILL, "email");
+    till.flow.leave();
+    expect(till.flow.emailStep(BILL)).toBeNull();
+    await till.ready();
+    void till.flow.press(BILL, "print");
+    till.flow.leave();
+    expect(till.flow.buttons(BILL).waiting).toBe(true);
+    expect(till.api.getInvoiceDeliveryOptions).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the window, with the refusal in it, when the close is refused", async () => {
+    const closeZeroBill = vi.fn().mockRejectedValue({ code: "order.payment_in_flight" });
+    const till = setUp({ api: { closeZeroBill } });
+    await email(till);
+    expect(till.flow.emailStep(BILL)).toMatchObject({
+      busy: false,
+      refusal: { text: "This order already has a card payment in progress." },
+    });
+    expect(till.till.say.mock.calls).toEqual([[undefined]]);
+    expect(till.till.refused).toHaveBeenCalledOnce();
+    expect(till.api.requestEmailDelivery).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ["refused", { requestEmailDelivery: vi.fn().mockRejectedValue({ code: "x" }) }],
+    ["failed", { requestEmailDelivery: vi.fn().mockResolvedValue({ status: "failed" }) }],
+  ])("opens the window for a receipt whose email is %s", async (_, api) => {
+    const till = setUp({ api });
+    await email(till);
+    expect(undelivered(till)).toMatchObject({ why: "Receipt not sent", closed: "unsent" });
+    expect(till.flow.emailStep(BILL)).toBeNull();
+  });
+
+  it("says so on the order instead on a till that may not print", async () => {
+    const requestEmailDelivery = vi.fn().mockRejectedValue({ code: "x" });
+    const till = setUp({ mayPrint: false, api: { requestEmailDelivery } });
+    await email(till);
+    expect(till.till.closed.mock.calls).toEqual([[BILL, receipt, undefined]]);
+    expect(till.till.say).toHaveBeenLastCalledWith("paid.receipt_not_sent");
+  });
+
+  it("saves an invoice's new address, closes, and leaves the box to email it", async () => {
+    const till = setUp({ invoice: acme(toOffice) });
+    await email(till);
+    expect(till.till.saveDelivery.mock.calls).toEqual([
+      [BILL, { medium: "email", recipient: ANA }],
+    ]);
+    expect(till.api.requestEmailDelivery).not.toHaveBeenCalled();
+    expect(undelivered(till)).toBeUndefined();
+  });
+
+  it("saves nothing for an invoice already going to that address", async () => {
+    const till = setUp({ invoice: acme({ medium: "email", recipient: ANA }) });
+    await email(till);
+    expect(till.till.saveDelivery).not.toHaveBeenCalled();
+    expect(till.api.closeZeroBill).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["the box could not queue", []],
+    ["failed", [emailAttempt("failed")]],
+  ])("opens the window for an invoice's email that %s", async (_, history) => {
+    const getInvoiceDeliveries = vi.fn().mockResolvedValue({ history });
+    const till = setUp({ invoice: acme(), api: { getInvoiceDeliveries } });
+    await email(till);
+    expect(undelivered(till)).toMatchObject({
+      why: "Full invoice not delivered",
+      closed: "unsent",
+    });
+  });
+
+  it("puts a refused address beside its field, and closes nothing", async () => {
+    const cause = { code: "management.request_invalid", field: "delivery.recipient" };
+    const till = setUp({ invoice: acme(), save: () => Promise.reject(cause) });
+    await email(till);
+    expect(till.flow.emailStep(BILL)!.refusal).toMatchObject({ field: "recipient" });
+    expect(till.api.closeZeroBill).not.toHaveBeenCalled();
+  });
+});
+
+it("closes a bill that can go neither way, and prints and says nothing", async () => {
+  const till = setUp({ mayPrint: false, email: false });
+  await press(till, "close");
+  expect(till.till.closed.mock.calls).toEqual([[BILL, receipt, undefined]]);
+  expect(till.till.say.mock.calls).toEqual([[undefined]]);
+  expect(till.api.printReceipt).not.toHaveBeenCalled();
+});
+
+it("leaves an invoice's saved email address alone when only closing", async () => {
+  const till = setUp({
+    mayPrint: false,
+    email: false,
+    invoice: acme({ medium: "email", recipient: ANA }),
+  });
+  await press(till, "close");
+  expect(till.till.saveDelivery).not.toHaveBeenCalled();
+  expect(till.api.closeZeroBill).toHaveBeenCalledOnce();
+});
+
+describe("a person who signs out while it runs", () => {
+  it("still gets the closed bill's receipt printed, and the next person sees nothing of it", async () => {
+    const answer = deferred<typeof receipt>();
+    const till = setUp({ api: { closeZeroBill: vi.fn(() => answer.promise) } });
+    await till.ready();
+    const pressed = till.flow.press(BILL, "print");
+    till.signOut();
+    answer.resolve(receipt);
+    await pressed;
+    expect(till.api.printReceipt).toHaveBeenCalledOnce();
+    expect(till.till.closed).not.toHaveBeenCalled();
+    expect(till.till.say.mock.calls).toEqual([[undefined]]);
+  });
+
+  it("is not followed by a refusal the next person would read", async () => {
+    const answer = deferred<typeof receipt>();
+    const till = setUp({ api: { closeZeroBill: vi.fn(() => answer.promise) } });
+    await till.ready();
+    const pressed = till.flow.press(BILL, "print");
+    till.signOut();
+    answer.reject({ code: "order.payment_in_flight" });
+    await pressed;
+    expect(till.till.say.mock.calls).toEqual([[undefined]]);
+    expect(till.till.refused).not.toHaveBeenCalled();
+  });
+
+  it("is not followed by a close the next person would see, once its email has gone", async () => {
+    const queued = deferred<{ status: string }>();
+    const till = setUp({ api: { requestEmailDelivery: vi.fn(() => queued.promise) } });
+    const sent = email(till);
+    await expect.poll(() => till.api.requestEmailDelivery).toHaveBeenCalledOnce();
+    till.signOut();
+    queued.resolve({ status: "queued" });
+    await sent;
+    expect(till.till.closed).not.toHaveBeenCalled();
+  });
+
+  it("closes nothing when only the invoice's choice was saved", async () => {
+    const saved = deferred<void>();
+    const till = setUp({
+      invoice: acme({ medium: "email", recipient: ANA }),
+      save: () => saved.promise,
+    });
+    await till.ready();
+    const pressed = till.flow.press(BILL, "print");
+    till.signOut();
+    saved.resolve();
+    await pressed;
+    expect(till.api.closeZeroBill).not.toHaveBeenCalled();
+  });
+
+  it("leaves no email window for the next person, whose buttons are not held", async () => {
+    const till = setUp({ api: { closeZeroBill: vi.fn(() => new Promise(() => {})) } });
+    await till.ready();
+    await till.flow.press(BILL, "email");
+    void till.flow.emailStep(BILL)!.send(ANA);
+    till.signOut();
+    expect(till.flow.emailStep(BILL)).toBeNull();
+    expect((await till.ready()).waiting).toBe(false);
+  });
+});
