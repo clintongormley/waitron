@@ -762,7 +762,7 @@ it.each(["offline", "missing", "back"] as const)(
     const read = vi.spyOn(window, "fetch").mockImplementation(async (url) => {
       if (url !== "/_order/api/menu/lunch/es") return new Response(null, { status: 503 });
       if (reason === "offline") throw new TypeError("Offline");
-      if (reason === "missing") return new Response(null, { status: 404 });
+      if (reason === "missing") return Response.json({ code: "x" }, { status: 404 });
       return Response.json({
         menu: { ...published, language: "es", name: "Other menu" },
         photos: "none",
