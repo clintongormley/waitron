@@ -159,6 +159,16 @@ describe("ticketLinesFrom", () => {
     expect(lines[1]).toMatchObject({ quantity: "0.150", unitName: { es: "kg" } });
   });
 
+  it("carries the code of a line in one of Waitron's units, and none for any other", () => {
+    const weighed = { ...filed("0.200", "18.00"), hardwareUnit: "kg" as const };
+    const lines = ticketLinesFrom({ lines: [weighed, filed("1.000", "2.00")] }, [
+      { listUnitGross: null },
+      { listUnitGross: null },
+    ]);
+    expect(lines[0]).toMatchObject({ quantity: "0.2", hardwareUnit: "kg" });
+    expect(lines[1]).not.toHaveProperty("hardwareUnit");
+  });
+
   it("prints a whole-unit extra without thousandths", () => {
     const child = {
       ...filed("3.000", "0.90"),

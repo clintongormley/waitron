@@ -102,6 +102,7 @@ async function issue(
   full = true,
   locale = "es-ES",
   receipt?: Omit<NonNullable<RecordSaleInput["receipt"]>, "guestCount">,
+  hardwareUnit?: "kg",
 ) {
   return withTransaction(suite.db, async (tx) => {
     await tx.update(taxpayer).set({ taxpayerDomicile: "Saved domicile" });
@@ -134,6 +135,7 @@ async function issue(
           priceQuantity: "1.000",
           unitName: { "es-ES": "kg" },
           unitPrecision: 3,
+          hardwareUnit,
           unitPrice: "20.00",
           vatRate: "21",
           lineTotal: "5.00",
@@ -236,6 +238,13 @@ describe("stored invoice document projection", () => {
     expect(document.result.qrText).toBeUndefined();
     expect(document.result.payments).toBeUndefined();
     expect(await suite.db.select().from(sales)).toHaveLength(1);
+  });
+
+  it("reads a dish saved in kilograms in grams, priced per kg", async () => {
+    const backend = none();
+    const sale = await issue(backend, true, "es-ES", undefined, "kg");
+    const [row] = pageRows(await read(backend, sale.saleId));
+    expect(row!.slice(0, 3)).toEqual(["Saved meat (Saved portion)", "250 g", "20,00 € / kg"]);
   });
 
   it("A965 labels keeps a saved Spanish invoice independent of the current English config", async () => {

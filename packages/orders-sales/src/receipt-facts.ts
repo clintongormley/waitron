@@ -10,13 +10,14 @@ import {
   addDecimal,
   compareDecimal,
   decimal,
+  grossOf,
   isZeroDecimal,
-  multiplyDecimal,
   negateDecimal,
   resolveSnapshotText,
   subtractDecimal,
   sumDecimals,
   type Decimal,
+  type HardwareUnit,
   type ReceiptLogoRaster,
   type ReceiptPaperWidth,
   type ReceiptPresentation,
@@ -121,6 +122,8 @@ export interface FiledFigureRow {
   item: string;
   indent: number;
   unitPrice?: Decimal;
+  /** The unit `unitPrice` is for, on a line sold in one of Waitron's units. */
+  priceUnit?: HardwareUnit;
   amountExVat?: Decimal;
   rate?: Decimal;
   /** What the row was charged, VAT included; a table's rows add up to its lines' `gross`. */
@@ -445,6 +448,11 @@ export function receiptFigures(
   const discounts = invoiceDiscounts(filedGroups, billAdjustments, result.lines);
   const withVat = discountsWithVat(filedGroups, discounts.under);
 
+  // An extra priced per portion files a price for its portion, not for one of its unit.
+  const priceUnitOf = ({ net, hardwareUnit }: FiledLine): Pick<FiledFigureRow, "priceUnit"> =>
+    hardwareUnit != null && compareDecimal(decimal(net.priceQuantity), ONE) === 0
+      ? { priceUnit: hardwareUnit }
+      : {};
   const filedRow = (
     figuredLine: FiguredLine,
     kind: FiledFigureRow["kind"],
@@ -464,7 +472,7 @@ export function receiptFigures(
     if (isCoveredOnFullInvoice(line)) return row;
     return {
       ...row,
-      ...(line.givenBackInPart ? {} : { unitPrice: figures.price }),
+      ...(line.givenBackInPart ? {} : { unitPrice: figures.price, ...priceUnitOf(line) }),
       amountExVat: figures.amount,
       chargedWithVat: chargedFor(figuredLine),
     };
@@ -510,15 +518,23 @@ export function receiptFigures(
   };
   const optionQuantity = (option: TillSaleLine, dish: TillSaleLine): QuantityText => {
     if (option.givenBackInPart) return NO_QUANTITY;
-    const { quantity, unitName, soldInEach } = option;
-    const shown = quantityText({ quantity, unitName, soldInEach }, namesLocale, locale);
+    const { quantity, unitName, hardwareUnit, soldInEach } = option;
+    const shown = quantityText(
+      { quantity, unitName, hardwareUnit, soldInEach },
+      namesLocale,
+      locale,
+    );
     const oneOnOneDish = shown.unit === null && isOne(quantity) && isOne(dish.quantity);
     return simplified && oneOnOneDish ? NO_QUANTITY : shown;
   };
   const withVatGroup = ({ dish, options }: LineGroup): WithVatFigures => {
     // Without its filed figures, a dish priced per pack prints its quantity, not its packs.
-    const { quantity: count, unitName, soldInEach } = dish;
-    const shown = quantityText({ quantity: count, unitName, soldInEach }, namesLocale, locale);
+    const { quantity: count, unitName, hardwareUnit, soldInEach } = dish;
+    const shown = quantityText(
+      { quantity: count, unitName, hardwareUnit, soldInEach },
+      namesLocale,
+      locale,
+    );
     const amount = dish.listGross === undefined ? soldGross(dish) : decimal(dish.listGross);
     const group: WithVatFigures = {
       quantity: dish.givenBackInPart ? NO_QUANTITY : shown,
@@ -539,13 +555,14 @@ export function receiptFigures(
       recorded !== undefined &&
       compareDecimal(decimal(dish.priceQuantity ?? "1"), ONE) === 0 &&
       !isZeroDecimal(amount) &&
-      compareDecimal(sold, ONE) !== 0
+      (hardwareUnit != null || compareDecimal(sold, ONE) !== 0)
     ) {
       const unit = decimal(recorded);
-      // A weighed amount is rounded to the cent, so the price it was sold at may not give it back.
-      if (compareDecimal(multiplyDecimal(unit, sold), amount) === 0) {
-        group.perUnit =
-          shown.unit === null ? { price: unit } : { price: unit, unitName: shown.unit };
+      // A dish charged a shared amount was not charged its price.
+      if (compareDecimal(grossOf(unit, sold), amount) === 0) {
+        // The unit the price is for, not the one the amount reads in: 200 g is priced per kg.
+        const per = hardwareUnit ?? shown.unit;
+        group.perUnit = per === null ? { price: unit } : { price: unit, unitName: per };
       }
     }
     for (const option of options) {

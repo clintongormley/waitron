@@ -4030,6 +4030,41 @@ describe("the full invoice's item table on roll paper (A663)", () => {
     expect(lines).toContain("  1 Menú del día con    10,00   10,00 21 %");
   });
 
+  it.each([
+    {
+      printer: PRINTER_80,
+      rows: ["  200 g Jamón ibérico de  81,82/kg   16,36", "        bellota"],
+    },
+    {
+      printer: PRINTER_58,
+      rows: ["  200 g Jamón ibérico de", "        bellota", "              81,82/kg   16,36"],
+    },
+  ])("reads a weighed dish in grams and prices it per kg on $printer.paperWidth", (paper) => {
+    const input = structuredClone(FULL_INVOICE_FIXTURE);
+    input.printer = paper.printer;
+    const kg = { unitName: { es: "kg" }, unitPrecision: 3, hardwareUnit: "kg" as const };
+    input.result.lines = [
+      {
+        descriptions: { "es-ES": "Jamón ibérico de bellota" },
+        quantity: "0.2",
+        ...kg,
+        gross: "18.00",
+        net: { unitPrice: "81.82", priceQuantity: "1.000", base: "16.36", tax: "1.64", rate: "10" },
+      },
+      {
+        descriptions: { "es-ES": "Lubina" },
+        quantity: "1.25",
+        ...kg,
+        gross: "50.00",
+        net: { unitPrice: "36.36", priceQuantity: "1.000", base: "45.45", tax: "4.55", rate: "10" },
+      },
+    ];
+    const lines = printedLines(formatReceipt(input));
+    const at = lines.findIndex((line) => line.includes("200 g"));
+    expect(lines.slice(at, at + paper.rows.length)).toEqual(paper.rows);
+    expect(lines.find((line) => line.includes("Lubina"))).toMatch(/^1,25 kg Lubina/u);
+  });
+
   it("prints a line whose unit's abbreviation nearly fills a 58 mm roll", () => {
     const input = structuredClone(FULL_INVOICE_FIXTURE);
     input.printer = { paperWidth: "58mm", resolution: "203dpi" };
@@ -4256,20 +4291,25 @@ describe("simplified receipt: price each and rate letters", () => {
     expect(print(simplified([mahou("1", "2.70")])).join("\n")).not.toContain("por unidad");
   });
 
-  it("prints no price each for a weighed line that was not charged a whole-cent price", () => {
+  it.each([
+    ["the price, rounded to the cent", "7.99", ["24,00 € / kg"]],
+    ["a cent less than the price", "7.98", []],
+  ])("prices 0,333 kg charged %s", (_kind, gross, prices) => {
     const lines = print(
       simplified([
         {
           descriptions: { "es-ES": "Jamón" },
           quantity: "0.333",
           unitName: { "es-ES": "kg" },
-          gross: "7.99",
+          gross,
           unitPriceGross: "24.00",
           parentLineNo: null,
         },
       ]),
     );
-    expect(lines.join("\n")).not.toContain("/ kg");
+    expect(lines.filter((line) => line.includes("/ kg")).map((line) => line.trim())).toEqual(
+      prices,
+    );
   });
 
   it("prints no price each for a free line", () => {

@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { receiptLabelsFor } from "@waitron/country-packs";
+import { decimal } from "@waitron/shared";
 import { layoutA4Invoice } from "./invoice-layout.js";
 import { INVOICE_PAGE_WIDTH, invoiceTextWidth, type InvoicePageElement } from "./invoice-page.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
+import { formatMoney } from "./receipt-money.js";
 import { FULL_INVOICE_DOCUMENT_FIXTURE } from "./testing/full-invoice-fixture.js";
 
 type Text = Extract<InvoicePageElement, { kind: "text" }>;
@@ -160,4 +162,38 @@ describe("the A4 table's quantity column", () => {
     );
     expect(rightOf(name)).toBeLessThan(columnLeft);
   });
+});
+
+describe("the A4 full invoice's price column", () => {
+  it.each(["es-ES", "en-GB", "ca-ES", "gl-ES", "eu-ES"])(
+    "keeps a price over a thousand per kilogram on one line in %s",
+    (locale) => {
+      const input = fixture(locale);
+      input.result.lines[1] = {
+        ...input.result.lines[1]!,
+        quantity: "0.2",
+        unitName: { "es-ES": "kg" },
+        hardwareUnit: "kg",
+        net: {
+          unitPrice: "1081.82",
+          priceQuantity: "1.000",
+          base: "216.36",
+          tax: "21.64",
+          rate: "10",
+        },
+      };
+      const texts = layoutA4Invoice(input)
+        .flatMap((page) => page.elements)
+        .filter((element): element is Text => element.kind === "text");
+      const whole = `${formatMoney(decimal("1081.82"), locale, "a4")} / kg`;
+      const drawn = texts.filter((text) => text.text === whole);
+      expect(drawn, texts.map((text) => text.text).join(" | ")).toHaveLength(1);
+      const price = drawn[0]!;
+      const quantity = texts.find((text) => text.text === "200 g")!;
+      expect(quantity.y).toBe(price.y);
+      expect(
+        quantity.x + invoiceTextWidth(quantity.text, quantity.size, quantity.weight),
+      ).toBeLessThan(price.x);
+    },
+  );
 });

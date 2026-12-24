@@ -688,10 +688,10 @@ describe("the simplified receipt's price each is the price the line was sold at"
     );
   };
 
-  it("prints none for 0,01 kg sold at 6,60 € / kg and charged 0,07 €", () => {
+  it("prints 6,60 € / kg for 0,01 kg sold at it and charged 0,07 €", () => {
     const line = locked({ grossUnitPrice: "6.60", quantity: "0.010" });
     expect(grossLockedLines([line]).lines[0]!.lineGross).toBe("0.07");
-    expect(texts(line).filter((text) => text.includes("€"))).toEqual([]);
+    expect(texts(line).filter((text) => text.includes("€"))).toEqual(["6,60 € / kg"]);
   });
 
   it("prints 12,00 € / kg for half a kilo sold at 12,00 € / kg", () => {
@@ -1925,7 +1925,7 @@ describe("a quantity joined to its name (A1913)", () => {
   });
 
   it.each([
-    ["1.500", "6.00", "4,00 € / ud", "4,00 €/ud"],
+    ["1.500", "6.00", "4,00 € / ud", "4,00 € / ud"],
     ["2.000", "8.00", "4,00 € por unidad", "4,00 €"],
   ])(
     "prices %s of a dish in a unit only named like Each by the unit it prints",

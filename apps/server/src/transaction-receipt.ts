@@ -126,6 +126,7 @@ async function printedLines(tx: Transaction, sale: typeof sales.$inferSelect) {
         optionSnapshots: row.optionSnapshots,
         unitName: row.unitName,
         unitPrecision: row.unitPrecision,
+        hardwareUnit: row.hardwareUnit,
         quantity: thousandthsToDecimal(row.quantity),
         priceQuantity: thousandthsToDecimal(row.priceQuantity),
         lineGross: grosses.get(row.id)!,

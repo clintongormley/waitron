@@ -10,6 +10,7 @@ import {
   optionAnswersKey,
   subtractDecimal,
   type Decimal,
+  type HardwareUnit,
   type OptionSnapshot,
 } from "@waitron/shared";
 import { formatDecimalInput } from "@waitron/ui-core/decimal-input";
@@ -27,6 +28,8 @@ export interface TillSaleLine {
   /** Unit label frozen with the filed line, including a weighted extra child. */
   unitName?: Record<string, string> | null;
   unitPrecision?: number | null;
+  /** The unit's own code, when it is one of Waitron's; the paper reads the amount through it. */
+  hardwareUnit?: HardwareUnit | null;
   /** Presentation marker derived from the working line's stored unit identity. */
   soldInEach?: true;
   /** The filed quantity; weighted extra children keep the saved trailing zeros. */
@@ -129,6 +132,7 @@ export type ReceiptSource = Pick<
   | "priceQuantity"
   | "unitName"
   | "unitPrecision"
+  | "hardwareUnit"
   | "lineGross"
   | "parentLineNo"
   | "setMenuRole"
@@ -160,6 +164,7 @@ export function ticketLinesFrom(
         : trimQuantityForDisplay(line.quantity),
     unitName: line.unitName ?? null,
     unitPrecision: line.unitPrecision ?? null,
+    ...(line.hardwareUnit == null ? {} : { hardwareUnit: line.hardwareUnit }),
     gross: line.lineGross,
     ...soldAt(line, identities[i]!.listUnitGross),
     parentLineNo: line.parentLineNo ?? null,

@@ -6,6 +6,7 @@ import {
   divideDecimal,
   isZeroDecimal,
   multiplyDecimal,
+  readableQuantity,
   resolveSnapshotText,
   subtractDecimal,
   sumDecimals,
@@ -278,9 +279,9 @@ function clamp(value: Decimal, ceiling: Decimal): Decimal {
 }
 
 /** A count for the Each unit, a line with no unit, or an extra priced per portion (its portions);
- *  an amount and its unit for any other. */
+ *  an amount and its unit for any other, one of Waitron's units read as `readableQuantity` says. */
 export function quantityText(
-  line: Pick<TillSaleLine, "quantity" | "unitName" | "soldInEach" | "net">,
+  line: Pick<TillSaleLine, "quantity" | "unitName" | "hardwareUnit" | "soldInEach" | "net">,
   namesLocale: string,
   locale: string,
 ): QuantityText {
@@ -293,6 +294,9 @@ export function quantityText(
         return { amount: portions, unit: null };
     }
   }
+  const read = readableQuantity(line.quantity, line.hardwareUnit);
+  if (read.unit !== null)
+    return { amount: quantityForDisplay(read.quantity, locale), unit: read.unit };
   const unitName = line.unitName;
   const amount = quantityForDisplay(line.quantity, locale);
   if (unitName == null || line.soldInEach === true) return { amount, unit: null };
