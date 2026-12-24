@@ -247,7 +247,6 @@ async function bootServer(
   setupNote?: unknown[],
   seams: StartServerSeams = {},
   cloud?: { origin: string; stateDir: string; fiscalTestSubmissions?: true },
-  managementOrigin = "http://localhost:5191",
 ): Promise<void> {
   const [port] = await freePorts(1);
   booted.scratch = cloud?.stateDir ?? (await mkdtemp(join(tmpdir(), "waitron-boot-box-emails-")));
@@ -279,7 +278,7 @@ async function bootServer(
           ? "production"
           : "preproduction",
     WAITRON_MANAGEMENT_RP_ID: "localhost",
-    WAITRON_MANAGEMENT_ORIGIN: managementOrigin,
+    WAITRON_MANAGEMENT_ORIGIN: "http://localhost:5191",
     ...(email === undefined ? {} : { WAITRON_ONBOARDING_INTENT: email.intent }),
   };
   if (email?.intent === "live") await stampDeployment(suite.db, "production");
@@ -1636,8 +1635,7 @@ describe("the running server's notice and email checks", () => {
           personId: null,
         });
       });
-      const origin = "https://dashboard.example.com";
-      await bootServer(booted, venue, undefined, undefined, {}, undefined, origin);
+      await bootServer(booted, venue);
       const { supervisor } = holder.deps!.backupReads!;
       const real = supervisor as BackupSupervisor;
       const current = {
@@ -1667,7 +1665,7 @@ describe("the running server's notice and email checks", () => {
       await tick();
       await tick();
       await vi.waitFor(() => expect(subjects()).toEqual([stopped, back]), { timeout: 5_000 });
-      const link = `Abre Copias de seguridad: ${origin}/backup`;
+      const link = "Abre Copias de seguridad: http://localhost:5191/backup";
       for (const { text } of holder.sent) expect(String(text).split("\n\n").at(-1)).toBe(link);
     } finally {
       await shutDown(booted);

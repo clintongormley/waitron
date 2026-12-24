@@ -6148,8 +6148,8 @@ left out of `transientBoxAlertMail`, so a waiting email survives a restart. Unse
 `backup.overdue` email lapses after a day and a new one replaces it; a backup stored first cancels
 it. Waitron Cloud words both codes too, and refuses facts of another shape. Both emails end with a
 link to the Dashboard's Backups page at `WAITRON_MANAGEMENT_ORIGIN`, the address the daily report
-links to. `backupsPageUrl` leaves it out when that address is a `.local` or one-word name or an IP
-address, so a box on the installed default, `https://waitron.local`, sends none. Cloud refuses the
+links to. Like the daily report's, the link on a box at the installed default,
+`https://waitron.local`, opens on the venue's own network and not from outside. Cloud refuses the
 whole email when the link is not `/backup` at the address its email grant verified.
 
 Limits of these emails:

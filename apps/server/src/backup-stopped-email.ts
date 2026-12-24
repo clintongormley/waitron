@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { isIP } from "node:net";
 import { and, gte, lt } from "drizzle-orm";
 import {
   cancelMail,
@@ -45,14 +44,6 @@ export type BackupEmailFacts = { backupsUrl?: string } & (
       failing: { place: Place }[];
     }
 );
-
-/** The Dashboard's Backups page. None for an address that opens only on the venue's network: a
- * `.local` or one-word name, or an IP address. */
-export function backupsPageUrl(managementOrigin: string): string | undefined {
-  const { hostname } = new URL(managementOrigin);
-  if (isIP(hostname) || !hostname.includes(".") || hostname.endsWith(".local")) return undefined;
-  return new URL("/backup", managementOrigin).href;
-}
 
 const placeOf = (destination: string): Place =>
   destination === LOCAL_ID ? "folder" : destination === "cloud" ? "cloud" : "off_box";

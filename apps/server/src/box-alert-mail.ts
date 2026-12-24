@@ -1,4 +1,4 @@
-import { backupsPageUrl, type BackupEmailFacts } from "./backup-stopped-email.js";
+import type { BackupEmailFacts } from "./backup-stopped-email.js";
 import type { RegionalMailLocale } from "./i18n/mail-words.js";
 import { eq } from "drizzle-orm";
 import { cancelMail, incidents, persons, readVenue } from "@waitron/db";
@@ -131,7 +131,7 @@ export function boxAlertMail(deps: {
   log: Logger;
 }): MailKindOwner<BoxAlertWords> {
   const logged = new Map<string, Set<string>>();
-  const backupsUrl = backupsPageUrl(deps.managementOrigin);
+  const backupsUrl = new URL("/backup", deps.managementOrigin).href;
   return {
     kind: "box_alert",
     deliveryRule: "notice",
@@ -179,7 +179,7 @@ export function boxAlertMail(deps: {
     },
     async compose(words, mail) {
       const linked = words.code === "backup.overdue" || words.code === "backup.resumed";
-      const params = linked && backupsUrl ? { ...words.params, backupsUrl } : words.params;
+      const params = linked ? { ...words.params, backupsUrl } : words.params;
       const facts = cloudFacts(words.code, params);
       return {
         ...boxEmailMessage(words.code, words.regionalLocale ?? words.language, words.venue, params),

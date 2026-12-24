@@ -200,6 +200,7 @@ async function off(ms: number): Promise<void> {
 const subjects = () => sent.map((message) => message.subject);
 const STOPPED = `${VENUE}: a backup has stopped working`;
 const BACK = `${VENUE}: a backup is working again`;
+const LINK = "\n\nOpen Backups: https://waitron.local/backup";
 const rows = () => suite.db.select().from(outgoingMail).orderBy(asc(outgoingMail.seq));
 
 beforeEach(async () => {
@@ -244,7 +245,7 @@ describe("when a backup has stopped", () => {
       {
         to: "ben@example.test",
         subject: STOPPED,
-        text: "Not working:\n\nOff-box storage: last good backup 21 Dec 2026. Access was refused.",
+        text: `Not working:\n\nOff-box storage: last good backup 21 Dec 2026. Access was refused.${LINK}`,
       },
     ]);
   });
@@ -293,7 +294,9 @@ describe("when a backup has stopped", () => {
     await run({ bucket: "ok" });
     await on(DAY);
     expect(subjects()).toEqual([STOPPED, BACK]);
-    expect(sent[1]!.text).toBe("Working again: Off-box storage, last good backup 26 Dec 2026.");
+    expect(sent[1]!.text).toBe(
+      `Working again: Off-box storage, last good backup 26 Dec 2026.${LINK}`,
+    );
   });
 
   it("puts places failing together in one email, and a later one in a second", async () => {
@@ -306,12 +309,12 @@ describe("when a backup has stopped", () => {
       await run({ primary: "fails", bucket: "refused", cloud: "ok" });
     }
     expect(sent.map((message) => message.text)).toEqual([
-      "Not working:\n\nBackup folder: last good backup 21 Dec 2026.\n\nOff-box storage: last good backup 21 Dec 2026. Access was refused.\n\nOther backups: Waitron Cloud, last good backup 22 Dec 2026.",
+      `Not working:\n\nBackup folder: last good backup 21 Dec 2026.\n\nOff-box storage: last good backup 21 Dec 2026. Access was refused.\n\nOther backups: Waitron Cloud, last good backup 22 Dec 2026.${LINK}`,
     ]);
     await run({ primary: "ok", bucket: "refused", cloud: "fails" });
     expect(sent[1]).toMatchObject({
       subject: BACK,
-      text: "Working again: Backup folder, last good backup 24 Dec 2026. Still failing: Off-box storage.",
+      text: `Working again: Backup folder, last good backup 24 Dec 2026. Still failing: Off-box storage.${LINK}`,
     });
     for (let day = 0; day < 3; day++) {
       await on(DAY);
@@ -321,7 +324,7 @@ describe("when a backup has stopped", () => {
     expect(sent[2]!.text).toContain("Waitron Cloud: last good backup 24 Dec 2026.");
     await run({ primary: "ok", bucket: "ok", cloud: "ok" });
     expect(sent[3]!.text).toBe(
-      "Working again: Off-box storage, last good backup 27 Dec 2026; Waitron Cloud, last good backup 27 Dec 2026.",
+      `Working again: Off-box storage, last good backup 27 Dec 2026; Waitron Cloud, last good backup 27 Dec 2026.${LINK}`,
     );
   });
 
@@ -362,7 +365,7 @@ describe("when a backup has stopped", () => {
     expect(sent).toEqual([]);
     await on(HOUR);
     expect(sent[0]!.text).toBe(
-      "Not working:\n\nOff-box storage: failing since at least 21 Dec 2026.",
+      `Not working:\n\nOff-box storage: failing since at least 21 Dec 2026.${LINK}`,
     );
   });
 
@@ -383,7 +386,9 @@ describe("when a backup has stopped", () => {
     ids = [];
     await check();
     await on(DAY + HOUR);
-    expect(sent[0]!.text).toBe("Not working:\n\nOff-box storage: last good backup 21 Dec 2026.");
+    expect(sent[0]!.text).toBe(
+      `Not working:\n\nOff-box storage: last good backup 21 Dec 2026.${LINK}`,
+    );
   });
 
   it.each([

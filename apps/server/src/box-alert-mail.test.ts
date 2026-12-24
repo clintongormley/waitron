@@ -147,6 +147,7 @@ const resumed = {
   working: [{ place: "off_box", day: "2026-12-25" }],
   failing: [{ place: "folder" }],
 };
+const backupsUrl = "https://waitron.local/backup";
 const cloudCases = [
   { code: "storage.space_low", params: {}, facts: {} },
   {
@@ -159,8 +160,8 @@ const cloudCases = [
     params: { neededBytes: 1024, availableBytes: 512 },
     facts: { neededBytes: 1024, availableBytes: 512 },
   },
-  { code: "backup.overdue", params: overdue, facts: overdue },
-  { code: "backup.resumed", params: resumed, facts: resumed },
+  { code: "backup.overdue", params: overdue, facts: { ...overdue, backupsUrl } },
+  { code: "backup.resumed", params: resumed, facts: { ...resumed, backupsUrl } },
   {
     code: "upgrade.rolled_back",
     params: { fromVersion: "1.2.0-rc.1", toVersion: "1.1.0" },
@@ -455,12 +456,7 @@ it.each([
 it.each([
   ["https://box.example.test", "https://box.example.test/backup"],
   ["https://box.example.test:8443", "https://box.example.test:8443/backup"],
-  ["https://waitron.local", undefined],
-  ["https://box-1a2b.waitron.local:3000", undefined],
-  ["https://192.168.1.20", undefined],
-  ["https://[fd00::20]", undefined],
-  ["https://box", undefined],
-  ["http://localhost:5191", undefined],
+  ["https://waitron.local", "https://waitron.local/backup"],
 ])("at %s links the backup emails to %s", async (managementOrigin, backupsUrl) => {
   const owner = boxAlertMail({
     previousEpisodeMailIds: new Set(),
@@ -476,7 +472,7 @@ it.each([
     await suite.db.delete(outgoingMail);
     return message;
   };
-  const link = backupsUrl ? `\n\nAbre Copias de seguridad: ${backupsUrl}` : "";
+  const link = `\n\nAbre Copias de seguridad: ${backupsUrl}`;
   for (const [code, params] of [
     ["backup.overdue", overdue],
     ["backup.resumed", resumed],
@@ -484,11 +480,7 @@ it.each([
     const { text, staffNotice } = await sent(code, params);
     expect(text).toBe(boxEmailMessage(code, "es", "Corner Bistro", params).text + link);
     expect(staffNotice).toMatchObject({ class: "box_alert" });
-    expect((staffNotice as { facts: unknown }).facts).toEqual({
-      code,
-      ...params,
-      ...(backupsUrl && { backupsUrl }),
-    });
+    expect((staffNotice as { facts: unknown }).facts).toEqual({ code, ...params, backupsUrl });
   }
   const refused = await sent("backup.run_stopped", { neededBytes: 1024, availableBytes: 512 });
   expect(refused.text).not.toContain("https:");
