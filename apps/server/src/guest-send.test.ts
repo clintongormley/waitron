@@ -1363,3 +1363,43 @@ it("holds the second concurrent phone order when their combined price exceeds th
   expect(await firedTicketLineIds(seat.partyId)).toHaveLength(2);
   expect(await totals()).toEqual({ dishes: 2, cents: 4400 });
 });
+
+it.each(["visit.ended", "order.changed"])(
+  "closes a waiting order after %s at acceptance",
+  async (code) => {
+    const { v, seat, visit, body, deps } = await orderFixture();
+    await inTx((tx) =>
+      saveSettings(tx, TABLE_APPROVAL_SETTINGS, {
+        doc: { dishes: 40, cents: 2199 },
+        expectedRevision: 0,
+        personId: ALEX,
+      }),
+    );
+    const send = () => placeTableOrder({ ...deps, serving: () => true }, visit.pass, body);
+    expect(await send()).toHaveProperty("state", "waiting");
+    if (code === "order.changed") {
+      body.menuVersionId = await inTx(async (tx) => {
+        await updateProduct(tx, v.productId.steak, { allergens: { milk: {} } });
+        return publishWorkingMenu(tx, (await VENUE_SERVICE.resolveZoneMainMenu(tx, v.zoneId, at))!);
+      });
+    }
+    const now = () => (code === "visit.ended" ? new Date(visit.endsAt) : at);
+    expect(await acceptTableOrder({ ...deps, now }, body.submissionId)).toMatchObject({
+      error: { code },
+    });
+    expect(await db.select().from(guestTableOrders)).toMatchObject([
+      { pending: null, reason: code, sentAt: null },
+    ]);
+    expect(await acceptTableOrder({ ...deps, now }, body.submissionId)).toMatchObject({
+      error: { code: "order.not_waiting" },
+    });
+    expect(await firedTicketLineIds(seat.partyId)).toEqual([]);
+    const fresh = await scan(seat.tableId, now());
+    expect(
+      await placeTableOrder({ ...deps, now, serving: () => true }, fresh.pass, {
+        ...body,
+        submissionId: randomUUID(),
+      }),
+    ).toHaveProperty("state", "waiting");
+  },
+);

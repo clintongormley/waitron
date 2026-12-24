@@ -4,7 +4,7 @@ import { TABLE_APPROVAL_SETTINGS } from "@waitron/venue-service";
 import { refuseOverSimplifiedLimit } from "@waitron/core";
 import { seatGuests } from "./guest-seat.js";
 import { totalBeforeEdit, refuseOrderOverSimplifiedLimit } from "./stored-order-lines.js";
-import { and, eq, isNull } from "drizzle-orm";
+import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { refreshSharedWarnings } from "./kitchen-allergy.js";
 import { listCourses } from "./kitchen.js";
 import { readCurrentOrders, readGroups } from "./order-group-reads.js";
@@ -335,7 +335,7 @@ export function placeTableOrder(
         const waiting = await tx
           .select({ id: guestTableOrders.submissionId })
           .from(guestTableOrders)
-          .where(and(eq(guestTableOrders.tableId, tableId), isNull(guestTableOrders.sentAt)))
+          .where(and(eq(guestTableOrders.tableId, tableId), isNotNull(guestTableOrders.pending)))
           .get();
         if (waiting) refuse(409, "table.waiting", {});
         const amounts = await tableApproval(tx, order, recentTableOrders(tx, tableId, at));
@@ -363,10 +363,20 @@ export function acceptTableOrder(deps: TableDeps, submissionId: string) {
       const { visit, body, partyId } = row.pending;
       const pass = await visitPass(tx, deps.ring, visit);
       const at = deps.now();
-      const order = await quoteTableOrder(tx, { ...deps, now: () => at }, pass, body, true);
-      if (order.partyId !== partyId || order.tableId !== row.tableId)
-        refuse(410, "visit.ended", {});
-      const result = await sendQuoted(tx, deps, order, pass, at);
+      const checked = await tableAnswer(async () => {
+        const order = await quoteTableOrder(tx, { ...deps, now: () => at }, pass, body, true);
+        if (order.partyId !== partyId || order.tableId !== row.tableId)
+          refuse(410, "visit.ended", {});
+        return order;
+      });
+      if ("error" in checked) {
+        await tx
+          .update(guestTableOrders)
+          .set({ pending: null, reason: checked.error.code })
+          .where(key);
+        return checked;
+      }
+      const result = await sendQuoted(tx, deps, checked, pass, at);
       await tx.update(guestTableOrders).set({ sentAt: at.toISOString(), pending: null }).where(key);
       return result;
     }),
