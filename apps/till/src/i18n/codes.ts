@@ -1530,14 +1530,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Hai outra conta aberta nesta mesa.",
   },
   "advance.correction_open": {
-    en: "The receipt cannot be issued while a refund on the advance payment{invoiceNumber} is under way.",
-    es: "El ticket no se puede emitir mientras siga en curso una devolución del pago a cuenta{invoiceNumber}.",
+    en: "This bill cannot be printed, paid or closed while a refund on the advance payment{invoiceNumber} is under way.",
+    es: "La cuenta no se puede imprimir, cobrar ni cerrar mientras siga en curso una devolución del pago a cuenta{invoiceNumber}.",
     "ca-ES":
-      "No es pot emetre el tiquet mentre hi hagi una devolució en curs del pagament a compte{invoiceNumber}.",
+      "El compte no es pot imprimir, cobrar ni tancar mentre hi hagi una devolució en curs del pagament a compte{invoiceNumber}.",
     "ca-ES-valencia":
-      "No es pot emetre el tiquet mentre hi haja una devolució en curs del pagament a compte{invoiceNumber}.",
+      "El compte no es pot imprimir, cobrar ni tancar mentre hi haja una devolució en curs del pagament a compte{invoiceNumber}.",
     "gl-ES":
-      "Non se pode emitir o tícket mentres haxa unha devolución en curso do pagamento á conta{invoiceNumber}.",
+      "Non se pode imprimir, cobrar nin pechar a conta mentres haxa unha devolución en curso do pagamento á conta{invoiceNumber}.",
   },
   "tender.refunded_on_another_box": {
     en: "Another box recorded a refund of this payment, so it cannot be refunded here.",
@@ -2471,12 +2471,12 @@ const REISSUE_NOT_ADMITTED: Record<string, { en: string; es: string } & Regional
     "gl-ES": "Unha devolución con tarxeta deste tícket segue á espera do provedor de pagamentos.",
   },
   advance_taken_off: {
-    en: "This advance payment was already taken off the table's bill, so it cannot become a full invoice.",
-    es: "Este pago a cuenta ya se descontó en la cuenta de la mesa, así que no se puede convertir en factura completa.",
+    en: "This advance payment was already taken off the bill, so it cannot become a full invoice.",
+    es: "Este pago a cuenta ya se descontó en la cuenta, así que no se puede convertir en factura completa.",
     "ca-ES":
-      "El pagament a compte ja s’ha descomptat del compte de la taula i no es pot convertir en factura completa.",
+      "El pagament a compte ja s’ha descomptat del compte i no es pot convertir en factura completa.",
     "gl-ES":
-      "O pagamento á conta xa se descontou da conta da mesa. Non se pode converter nunha factura completa.",
+      "O pagamento á conta xa se descontou da conta. Non se pode converter nunha factura completa.",
   },
 };
 
