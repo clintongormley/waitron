@@ -4008,6 +4008,8 @@ describe("POST …/give-back on a card reader", () => {
         language: "en",
       });
       await markDelivered(venue, saleId, { medium: "email", recipient });
+      if (route === "email")
+        await markDelivered(venue, saleId, { medium: "email", recipient: "copy@example.test" });
       if (route !== "no contact")
         await inTx(venue, (tx) => setReceiptContact(tx, "venue@example.test"));
       onTestFinished(() => inTx(venue, (tx) => setReceiptContact(tx)));

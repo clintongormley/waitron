@@ -288,13 +288,8 @@ export async function deliverPartialCorrective(
 }
 
 /**
- * Where a receipt's corrective of `correctedSaleId` is emailed: an address that sale was emailed to
- * or, when it is a replacement, the receipt it replaced. A sent attempt's address comes before one
- * not sent, then the corrected sale's own before the replaced receipt's, then the newest attempt's.
- * Any email attempt counts, a copy's included, except to an address the mailer refused for either
- * sale. Like the original online receipt, a cancelled collection needs only mail transport.
- * Other receipts also need a contact on `contactSaleId`. The result is
- * null when there is no such address.
+ * A collection cancellation uses only the original receipt address and needs no department contact.
+ * Other corrections can also use copies. Skip addresses refused by the mailer.
  */
 export async function correctiveReceiptEmail(
   tx: Transaction,
@@ -320,7 +315,12 @@ export async function correctiveReceiptEmail(
       ),
     )
     .leftJoin(outgoingMail, invoiceDeliveryMailJoin)
-    .where(eq(corrected.id, correctedSaleId))
+    .where(
+      and(
+        eq(corrected.id, correctedSaleId),
+        cancelledCollection ? eq(invoiceDeliveries.designation, "original") : undefined,
+      ),
+    )
     .orderBy(
       sql`${invoiceDeliveries.status} = 'sent' desc`,
       desc(eq(invoiceDeliveries.saleId, corrected.id)),
