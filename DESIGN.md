@@ -312,10 +312,13 @@ Waitron's own weights are 400 (normal), 500 (medium) and 600 (bold), and the siz
 own. A venue's Appearance can set each of the four sizes and each of the three weights (from 400
 to 800) itself, and its text-size setting scales all of it.
 
-On the thermal roll (receipts, bills and kitchen tickets) every character is a 12 × 30 dot cell of
-Iosevka Term Bold drawn at 24 px, and a double-size line is 60 dots tall, so an accented capital
-keeps its accent's top (`packages/printing/src/glyphs.ts`, `raster-text.ts`). Owner, merging #6513,
-20 Dec 2026 (A2130).
+On the thermal roll (receipts, bills, kitchen tickets, order and bag slips, and equipment labels)
+text is Iosevka Term Bold. A normal character is a 12 × 30 dot cell drawn at 24 px. A double-size
+line is 60 dots tall, so an accented capital keeps its accent's top (owner, merging #6513, 20 Dec
+2026; A2130). Large text has smooth edges: every double-size character, and every digit of the
+collection number (up to 8 times the normal size), is drawn from the font at its own size, never
+enlarged from the small letter (`packages/printing/src/glyphs.ts`, `raster-text.ts`; owner, 24 Dec
+2026 13:01, "Yes, land it (Recommended)"; A2363, #7068).
 
 ### Named Rules
 
@@ -1059,7 +1062,7 @@ file alone is in `docs/superpowers/specs/`.
 
 ### Page banner and notices
 
-- **Use:** `wt-banner` (`packages/ui/src/components/wt-banner.ts`): one message across the page, at most one action. `wt-banner tone="neutral"` is the grey status strip, used only for a kitchen device's profile change (The kitchen device header). `tone="warning"` is the amber warning strip: edge to edge on the till's orders, and with medium corners inside a Dashboard page (Sales & takings, Cloud services). `wt-notice`: a short message beside its subject that fades after a few seconds, or stays with `duration="0"`. `wt-toast`: a dismissible message for success or information, and the Undo bar, with a thin border all round and no coloured stripe; never an error, which is the red line or the floating red box (Refusal line), except a refused Save of the tax-office file, which stays an error toast until A2037 places it (watcher, 20 Dec 2026, A2125, #6507; not an owner decision). On a table's order and a Counter order it sits in the order's column, above any refusal; at every width the page's colour shows behind it, and the foot's white starts at its own top line (lane P's reads of #6138 and #6155, not an owner decision). On a table's order, dishes ready to collect show only as the shared warning strip at the top of that order ("Collect from Bar" when the station is known, or "1 ready" / «1 listo» without it), which stays while they wait and shows only on its own order while it is open; a dish marked ready never brings up a timed notice or anything else that pops up, on that order or while staff are elsewhere (owner, 19 Dec 2026 19:19, removing the timed Ready notice and strip). When staff open an order whose bill has been requested, "Bill requested" («Cuenta pedida») shows as a timed `wt-toast` in the order's foot, in the Undo bar's place; a request that arrives while the order is already open shows no notice. It sits above any Undo bar and any red line, 12 px in from the column's sides, level with the buttons' edges, 12 px above an Undo bar or else 10 px above the foot's line. No dish row or course action sits under it, so its ✕ is never over Fire or Serve all. While it shows over an order whose dishes are all sent, the order opens with the cut course's heading whole, even if that leaves at most one row to scroll to. It fades after 4 seconds, and it does not show while the on-screen keyboard is up or while dishes are being selected. For 400 ms after the foot's buttons change, a tap on them does nothing; a change of amount alone does not start this. A menu tile's hover border shows only on a device with a mouse. (Ready: owner, 19 Dec 2026 19:19. The rest: the watcher, 17 Dec 2026 23:07, 23:27 and 23:32, and 18 Dec 00:09, A1984 §8.3, #6406; not an owner decision.) A successful Send on the till shows no notice (owner, 11 Dec 2026). When a refund ends a cancelled bill, its result ("Refunded €8.00 in cash.") shows in the order's message box for any refund method and stays until staff close it with ✕; other results fade on their own. The till whose refund ended the bill does not also say the bill is no longer at the table; other tills still do (the watcher, 17 Dec 2026 05:02 and 06:14, A1986, #6294). Leaving a new Counter order with no name, by Back or the counter button, parks it at the device's counter, and back on the Counter's list the shared `wt-toast` says "Parked as No. 31 at Downstairs bar" («Aparcado como N.º 31 en Bar de abajo»), with its ✕ and no tick, at least 8 px above the list's New order row, never over it (A2110 spec §6, frame 1b; the shared toast in place of the frame's dark bar and tick, the owner landing #6464 with that line, 20 Dec 2026). Till: `till-notice-strip` (`apps/till/src/widgets/notice-strip.ts`), the box's staff notices as one line above the screen with "+N". On a preparation box whose restaurant has gone live on another box, it says "This restaurant now sells on another box" («Este restaurante ya vende en otro servidor») in amber, with no second half, for as long as that is so. It comes after any clock or disk notice, so it may sit behind "+N"; the PIN screen shows it too, as the last line.
+- **Use:** `wt-banner` (`packages/ui/src/components/wt-banner.ts`): one message across the page, at most one action. `wt-banner tone="neutral"` is the grey status strip, used only for a kitchen device's profile change (The kitchen device header). `tone="warning"` is the amber warning strip: edge to edge on the till's orders, and with medium corners inside a Dashboard page (Sales & takings, Cloud services). `wt-notice`: a short message beside its subject that fades after a few seconds, or stays with `duration="0"`. `wt-toast`: a dismissible message for success or information, and the Undo bar, with a thin border all round and no coloured stripe; never an error, which is the red line or the floating red box (Refusal line), except a refused Save of the tax-office file, which stays an error toast until A2037 places it (watcher, 20 Dec 2026, A2125, #6507; not an owner decision). On a table's order and a Counter order it sits in the order's column, above any refusal; at every width the page's colour shows behind it, and the foot's white starts at its own top line (lane P's reads of #6138 and #6155, not an owner decision). On a table's order, dishes ready to collect show only as the shared warning strip at the top of that order ("Collect from Bar" when the station is known, or "1 ready" / «1 listo» without it), which stays while they wait and shows only on its own order while it is open; a dish marked ready never brings up a timed notice or anything else that pops up, on that order or while staff are elsewhere (owner, 19 Dec 2026 19:19, removing the timed Ready notice and strip). When staff open an order whose bill has been requested, "Bill requested" («Cuenta pedida») shows as a timed `wt-toast` in the order's foot, in the Undo bar's place; a request that arrives while the order is already open shows no notice. It sits above any Undo bar and any red line, 12 px in from the column's sides, level with the buttons' edges, 12 px above an Undo bar or else 10 px above the foot's line. No dish row or course action sits under it, so its ✕ is never over Fire or Serve all. While it shows over an order whose dishes are all sent, the order opens with the cut course's heading whole, even if that leaves at most one row to scroll to. It fades after 4 seconds, and it does not show while the on-screen keyboard is up or while dishes are being selected. For 400 ms after the foot's buttons change, a tap on them does nothing; a change of amount alone does not start this. A menu tile's hover border shows only on a device with a mouse. (Ready: owner, 19 Dec 2026 19:19. The rest: the watcher, 17 Dec 2026 23:07, 23:27 and 23:32, and 18 Dec 00:09, A1984 §8.3, #6406; not an owner decision.) A successful Send on the till shows no notice (owner, 11 Dec 2026). When a refund ends a cancelled bill, its result ("Refunded €8.00 in cash.") shows in the order's message box for any refund method and stays until staff close it with ✕; so does a refund's result in the message at the top of the Counter or Tables (Refunds entry). Other results fade on their own. The till whose refund ended the bill does not also say the bill is no longer at the table; other tills still do (the watcher, 17 Dec 2026 05:02 and 06:14, A1986, #6294). Leaving a new Counter order with no name, by Back or the counter button, parks it at the device's counter, and back on the Counter's list the shared `wt-toast` says "Parked as No. 31 at Downstairs bar" («Aparcado como N.º 31 en Bar de abajo»), with its ✕ and no tick, at least 8 px above the list's New order row, never over it (A2110 spec §6, frame 1b; the shared toast in place of the frame's dark bar and tick, the owner landing #6464 with that line, 20 Dec 2026). Till: `till-notice-strip` (`apps/till/src/widgets/notice-strip.ts`), the box's staff notices as one line above the screen with "+N". On a preparation box whose restaurant has gone live on another box, it says "This restaurant now sells on another box" («Este restaurante ya vende en otro servidor») in amber, with no second half, for as long as that is so. It comes after any clock or disk notice, so it may sit behind "+N"; the PIN screen shows it too, as the last line.
 - **Cloud services, before the switch to live sales:** on the main box only, one `wt-banner tone="warning"` for each menu whose printed address will open no menu after the switch, in normal-weight words, 16 px under the card's content and 8 px apart, 16 px above Connect to Cloud (or Sign in to Waitron Cloud), and above Check connection and Connect this venue. A refusal at Connect this venue sits under it; one at Connect to Cloud stays above the card's introduction. It reads "[menu]: links and printed QR codes for /[address] will stop working when you connect." («[menu]: los enlaces y los códigos QR impresos de /[address] dejarán de funcionar al conectar.») and stops nobody (owner, 23 Dec 2026: the warning, 11:49, "Land it, add a warning"; its look at Connect this venue, 18:17, "Land it when green (Recommended)"; the main box only, lane A's, not an owner decision; A2314, #6991).
 - **Station's Changes to orders:** one row per change on the card surface, a 1 px border all round in the border colour with medium corners and no coloured edge, its kind in bold with its icon, then the dish, order and table, then the dish's note and the guest's red allergy lines, and its own Got it («Entendido») button at the row's end (below on a phone). "Allergy changed" carries the warning triangle in the label's colour, growing with the board's text size. Drawn in `apps/till/src/widgets/station-queue.ts`, not `wt-toast` (reason in shared-pieces.md). No frame; the watcher, 14 Dec 2026, after lane P's read of A1998, built in #6609; not an owner decision.
 - **The kitchen boards' Undo bar (Station and Pass):** after a whole-card move on Station (Start, Start all, Ready, All ready or Back to Preparing) or Ready or Fire on the Pass, the shared `undoBar` (`wt-toast variant="bar"`; its place and colours in `apps/till/src/screens/kitchen-undo.ts`) shows for five seconds. A newer whole-card move replaces it. It names the table by its short name, once however many of its bills moved and without their names, and joins the tables of different bills with "·"; a counter order by its name; and any other order by its number, "#3". A named counter order being taken to a table shows the table, then its name. The course follows; when there are two or more, the Pass joins them with "+" and Station leaves them out. It is centred 26 px above the bottom edge, or higher so that it clears the till's bottom bar where one shows, always above any refusal box, and at least 60 px tall. It is dark on a light board and light on a dark board, with no border and the shared 8 px corners; on a phone it keeps 12 px clear at each side. Its words are 19 px semibold, "D3 · Sharing plates moved to Preparing" («D3 · Para compartir ha pasado a Preparando») or, after Fire, "D3 · Sharing plates fired" («D3 · Para compartir en marcha»), with Undo («Deshacer») at the right in 19 px extra bold, sky blue on the dark bar and teal `#007392` on the light one; both follow the board's Text size. The board does not scroll or jump, and while the bar shows, the last card can be scrolled clear of it. The till's other Undo bars stay dark in both themes.
@@ -2227,6 +2230,13 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   the floor. When several bills are overpaid, a window titled Refund first lists them by name ("4 ·
   Bill 1"), one button each, with Back at the left (as built in #6496, no frame; not an owner
   decision).
+  When the corrected receipt was neither printed nor emailed, and the device has no receipt printer
+  or may not print, that refund window also asks how it goes, for any amount, with the choice and
+  words in the Refunds entry. If a card refund fails, the window stays open however the receipt
+  went, with any choice and address kept; the red line says "The card refund of €9.50 did not go
+  through, so nothing was refunded." («La devolución de 9,50 € con tarjeta no se completó, así que
+  no se ha devuelto nada.»), and Refund stays pressable. (Lane N's build and lane P's reads, not
+  owner decisions; A2011, #7012.)
 - **Close without paying (the ⋮ menu's last row):**
   `mockups/2026-12-09-close-without-paying/` `b1`–`b4`, in place of Record unpaid departure and Nothing
   was served. The bill decides the ending: with a dish served, "Record €24.50 unpaid"; with none,
@@ -2514,7 +2524,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     `Overpaid €3.00`, the words the order itself uses (as built; the Overpaid line the watcher,
     15 Dec 2026 23:27; not owner decisions). A parked row is the same plain row; its grey line is the dishes, who parked it most recently and the minutes since, in All zones' words (A2084 §3; the watcher, 17 Dec 2026 18:45 and 18:50). It stays on one line: the dishes shorten first to a stub, then the name, and the time is never cut; a late one under
     Preparing says `Late 12 min` in bold amber, then `Forgotten 23 min` in bold red, `a6`. When a
-    row's words do not fit on one line, the dishes shorten first, to a stub ending in "…"; then
+    row's words do not fit on one line, the dishes (except on an online row, below) shorten first, to a stub ending in "…"; then
     "not paid" or the time moves whole to a second line that starts level with the order number,
     and the dishes take back the room it left. The time keeps the Durations format, `1 h 23 min`,
     and never splits. The amount and ⋮ stay centred in the taller row. The amount is at the right
@@ -2526,6 +2536,27 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     replaces the line (owner, 11 Dec 2026; `counterFloorRow`, `apps/till/src/widgets/counter-floor-row.ts`); a paid order opens as below. No ⋮ on a row: a parked row
     opens its order, whose ⋮ holds Move to a table and Discard (A1988-2 6b, #6510). New order is the main button at the foot, where Pay
     sits on the order screen. The till's bar stays along the bottom of the list and the order at every width.
+    **Later** (`mockups/2026-12-22-online-ordering/` `c3` frame 1; spec
+    `2026-12-22-online-ordering-design.md` §5; owner, 22 Dec 2026): paid online orders the kitchen
+    has not started, between Preparing and Parked, soonest first, and no heading when there are
+    none. On a till it sits under Preparing in the same column, so the three columns never change
+    width and their lines always run full height. An online order's grey line starts with "Online".
+    On that line the dishes are not cut to a stub first: they keep room for about 14 characters, so
+    the late notice, `not sent` or the minutes move whole to the next line sooner, and the dot
+    before them stays at the end of the dishes' line (the watcher, 24 Dec 2026 12:01; not an owner
+    decision). Under Preparing and Later its collection time, in bold, takes the amount's place. An
+    order that starts a minute or more late says `Late 12 min` in the minutes' place, counted from
+    when it should have started or, if later, from when it was paid. A row has one lateness mark,
+    which becomes `Forgotten 23 min` at the kitchen's own limit. If the moment it is counted from
+    was on another day, the word stays Late, and a dot, the day and the time replace the minutes:
+    `Late · Yesterday 22:17`, `Late · 19 Dec 22:17` (the watcher, 23 Dec 2026 22:20). Ready to hand
+    over never shows a late mark. A Later order names its sold-out dishes on a line below, in bold
+    amber: `Sold out: Croquetas`. Once an online order has started and no printer was found for the
+    slip that goes on its bag, its row under Preparing or Ready to hand over says
+    `Bag slip not printed` on a line below, in the same bold amber, until it is handed over. It
+    shows only while the venue has an active receipt printer (the watcher, 24 Dec 2026 07:04 and
+    07:20). The built list, with its late marks and the bag slip line: owner, 24 Dec 2026 09:37,
+    "Yes, land it (Recommended)" (A2279, #7066).
   - **A paid order** (paid first, or paid early on a counter that takes payment at collection)
     opens the order column read-only (`apps/till/src/screens/counter-paid-order.ts`): the order
     title and the same sent dishes as the order screen, with no Park, Pay or Menu. A set menu is
@@ -2537,6 +2568,13 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     load it shows the grey shapes; if they cannot be read, the failed-load panel "The dishes could
     not be loaded." with Try again where the rows would be. Spec §4.2; Move to station, the watcher, 16 Dec 2026 20:09; early payments, 17 Dec 2026 00:37;
     set menus, 01:06 (A1988-2, #6267).
+    An online order's first row is its collection time in bold, "Online · paid" under it and the
+    total at the right (`c3` frame 3). ⋮ adds Start now until every dish has reached a station. It
+    cannot be pressed twice while it is sending; success returns to the Counter's list, and a
+    refusal stays on the order as the red line in the foot. When only dishes that never reached a
+    station are left, Handed over first asks about them by name, in a window headed "Hand over Ana’s
+    order": "This dish did not reach the kitchen. Is it ready?", or "These dishes did not reach the
+    kitchen. Are they ready?" (the watcher, 23 Dec 2026 20:29 and 22:20; no frame; A2279, #7066).
   - **The order screen** (`c2`, `c3` frame 5, `c6` frame 11, whose ⌂ is replaced by
     Tables in the till's bar, #6636): the title
     is "New order" until the order has a number, ⋮ at the right, and nothing else above the
@@ -2757,13 +2795,14 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   that is less, a muted 14 px line centred in the foot, under the divider, says "€3.00 left to
   refund." («Quedan 3,00 € por devolver.»). No sentence says that a PIN is needed; it is asked for
   after Refund. The overpaid window lists the amount, the choices with no heading above them (the
-  group's name is spoken only), "Reason: Overpaid", then the keypad; Cancel is at the left. When
-  only part of a cash refund went through, its foot also says "Refunded €3.00 in cash."
-  («Devueltos 3,00 € en efectivo.») (words: owner, 24 Dec 2026). The foot's order is that sentence,
-  what is left, the red line, the buttons. On a short phone (390 x 640) the choices and keys are
-  44 px tall and closer together, so the whole amount and the last row of keys show together. Once
-  part of an overpayment has been refunded, the amount field is 44 px tall there too and the foot is
-  tighter, so its extra lines fit. In Find a bill the choice is its own step, a sheet on a phone and a window
+  group's name is spoken only), how the receipt goes (below), then the keypad; Cancel is at
+  the left. When only part of a cash refund went through, its foot also says "Refunded €3.00 in
+  cash." («Devueltos 3,00 € en efectivo.») (words: owner, 24 Dec 2026 10:24). The foot's order is that
+  sentence, what is left, the red line, the buttons. On a short phone (390 x 640) the choices and
+  keys are 44 px tall and closer together, so the whole amount and the last row of keys show
+  together. Once part of an overpayment has been refunded, or while the field for an email address
+  shows, the amount field is 44 px tall there too and the foot is tighter, so the extra lines fit.
+  In Find a bill the choice is its own step, a sheet on a phone and a window
   on a wide till: the way back at the top, "Refund method", "Refund · €5.00" in small grey under it,
   the choices, and Refund alone at the right of the foot. A payment's own Refund uses the same
   choices within that payment, so a card payment's also starts on Cash. From a receipt, the choice
@@ -2799,6 +2838,46 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   Refund starting on Cash: owner, 23 Dec 2026 11:35, "Land it (Recommended)". Find's sheet and
   window: the watcher, 23 Dec 2026 02:33. The rest is from the plan, lane H and lane P's reads, not
   owner decisions; A2256, #6893.)
+  **How the corrected receipt goes:** when refunding the whole extra on a reopened bill will correct
+  its receipt, and the device has no receipt printer or the last receipt was emailed, the overpaid
+  window shows "Print receipt | Email receipt" («Imprimir ticket | Enviar por correo») between the
+  ways to refund and the keypad. The same choice shows on a device with no receipt printer, or one
+  that may not print, when the refund will issue a bill's first receipt; not when the bill has a
+  full invoice, and not when its total is €0.00. It starts on Print, or on Email with the known
+  address filled in. No reason is shown. "Email for the receipt" is required; a wrong or empty one
+  gets its red sentence on the first press and greys Refund until it is valid. A device that may not
+  print shows the address alone, with no star, and an empty one refunds. A full invoice's correction
+  has the small heading "Invoice correction" («Corrección de factura») and Pay's words, "Print
+  invoice | Email invoice" and "Email for the invoice". Where neither way works, a quiet line says
+  so, "The receipt cannot be printed or emailed." or, for a full invoice, "This device cannot print
+  the invoice correction, and it cannot be emailed.", and nothing repeats it after the refund.
+  Nothing about a missing printer is said before the press. Refund gives the money back at the first
+  press; if the receipt, corrected or first, was then neither printed nor emailed, the same Customer
+  document window opens with a red line directly above Send by email naming the printer's fault:
+  none assigned, none available, switched off, or could not print. On a device that may not print,
+  that line is "The receipt cannot be printed or emailed." when a typed address could not be used,
+  or "Receipt not sent" when the sheet never asked. After Send by email the window says "Sending the
+  receipt.", then "Emailed to ana@example.com". A receipt nobody sends is listed under Alerts. When
+  the box emailed an address that was not on screen, the refund's own sentence ends "The correction
+  is being emailed to anna@example.com.", for a receipt and a full invoice alike; at the Counter the
+  whole sentence stays over the new sale until staff close it. Held sideways, the whole address
+  comes into view when the window opens on Email and when Email is chosen. (Drawings
+  `~/waitron-campaign-l/receipts/a2011/drawings/` `d2-refund-*`: owner, 22 Dec 2026 08:52, "Yes,
+  build them (Recommended)". Their red line before a press is not built: owner, 22 Dec 2026 08:53,
+  "After a press (Recommended)". The money first, then the window about the printer: owner, 24 Dec
+  2026 10:23, "Give it back, then say so (Recommended)". The rest is from the plan and lane P's
+  reads, not owner decisions; A2011, #6981 and #7012.)
+  **What a refund says when its window closes:** the refund's own sentence, "Refunded €9.50 in
+  cash." («Devueltos 9,50 € en efectivo.») or "Refunded €9.50 to the card." («Devueltos 9,50 € a la
+  tarjeta.»), always shows on the next screen, however the receipt went. On a table's order it
+  stands under Paid. At the Counter, over the new sale, and on the Tables screen after Finish table,
+  it is the message at the top, which stays until staff close it with ✕ or a press on it, or until
+  Pay opens. When Customer document opens, it is that window's first line, in the normal text
+  colour, above the red line; when the list of bills still to refund comes back, it is the list's
+  first line. It names an email address only for a corrected receipt that the box sent to an address
+  staff had not seen. (The words: owner, 24 Dec 2026 10:24, "Yes, but don't say hand it over in
+  cash. Say refunded €9.50 in cash." Where they show: lane P's reads, not an owner decision; A2011,
+  #7012.)
   Next works until its first press. Pressed with no dish ticked under Which dishes? (marked *, in
   the same small muted label as Why and Refund), it puts 'Choose at least one item.' in red under
   the list, moves the cursor to the list, whose focus ring runs 4 px round it, and greys Next until a
