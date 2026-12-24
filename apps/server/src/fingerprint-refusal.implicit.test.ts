@@ -33,8 +33,10 @@ import {
   tabWith,
   seatedWith,
   placedCounterBillMovedTo,
+  statusOf,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { closeRequest, filedOf } from "./testing/exactly-paid-fixture.js";
 
 const fault = vi.hoisted(() => ({ enabled: false, calls: 0, failAt: 1 }));
 vi.mock("@waitron/verifactu", async (importOriginal) => {
@@ -438,6 +440,51 @@ describe("late issuance rolls back its initiating command", () => {
     expect((await suite.db.select().from(incidents)).map((row) => row.code)).toEqual([
       "fiscal.fingerprint_mismatch",
     ]);
+  });
+});
+
+describe("closing a bill with nothing left to pay by paying 0.00", () => {
+  it("leaves the bill open with nothing filed when its record is refused, then closes it once", async () => {
+    const billId = await tabWith(venue, "Tarta");
+    await paid(billId, 1800);
+    const press = () =>
+      send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${billId}/payments`,
+        closeRequest(),
+      );
+    const before = snapshot();
+    fault.enabled = true;
+
+    const refused = await press();
+
+    expect(fault.calls).toBe(1);
+    expect(refused).toEqual({
+      status: 409,
+      json: { code: "fiscal.fingerprint_mismatch", params: {} },
+    });
+    expect(snapshot()).toEqual(before);
+    expect(await statusOf(venue, billId)).toBe("open");
+    expect(filedOf(venue, billId)).toEqual([]);
+    expect((await suite.db.select().from(incidents)).map((row) => row.code)).toEqual([
+      "fiscal.fingerprint_mismatch",
+    ]);
+
+    fault.enabled = false;
+    const closed = await press();
+    const again = await press();
+
+    const [record, ...more] = filedOf(venue, billId);
+    expect(more).toEqual([]);
+    expect(record).toMatchObject({ total: 1800, tendered: 1800 });
+    for (const answer of [closed, again])
+      expect(answer).toMatchObject({
+        status: 200,
+        json: { invoice: { invoiceNumber: record!.number, total: "18.00" } },
+      });
+    expect(await statusOf(venue, billId)).toBe("settled");
   });
 });
 

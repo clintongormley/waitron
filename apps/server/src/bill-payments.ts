@@ -1,7 +1,7 @@
 import { paymentStaffId } from "./request-config.js";
 import { refuseClosedCharge } from "./missing-reader-charge.js";
 import { isUnansweredCopy } from "./copied-bill-mark.js";
-import { isReopenedIn, reopenedColumn } from "./reopened-party-guard.js";
+import { reopenedColumn } from "./reopened-party-guard.js";
 import { outsideCardDetails, resolveOtherCardMachine } from "./outside-card.js";
 import { withIssuanceTransaction } from "@waitron/core";
 import { prepareIssueClock, type TrustedReading } from "@waitron/fiscal";
@@ -29,7 +29,7 @@ import { AppError, centsToDecimal, compareDecimal, decimal, decimalToCents } fro
 import type { Decimal, Dining, SaleOrigin } from "@waitron/shared";
 import { refuseOtherDining } from "./order-dining.js";
 import { readPaymentsSettings, recordManualCardPayment } from "@waitron/payments";
-import { confirmAllocation, invalid, previewAllocation, ZERO } from "./bill-allocation.js";
+import { confirmAllocation, previewAllocation, ZERO } from "./bill-allocation.js";
 import type { AllocationPreview, AllocationRequest, BillFunds } from "./bill-allocation.js";
 import { operatorCustomItemConfirmation } from "./custom-item.js";
 import { pinnedAt } from "./issue-moment.js";
@@ -41,7 +41,6 @@ import {
 import type { DeviceRequestConfig, TradingContext } from "./trading-context.js";
 import {
   captureWholePayment,
-  refuseBillPaymentInFlight,
   refuseUnavailableInvoiceRequest,
   storeSentReceiptLanguage,
 } from "./till-sale.js";
@@ -60,6 +59,7 @@ import { refuseWhileAdvanceCorrectionOpen } from "./bill-advances.js";
 import { refuseDiscountsNotHolding } from "./bill-discounts-crystallise.js";
 import { assertStillSignedIn } from "./till-session.js";
 import { refuseChangedInvoice } from "./merge-invoice.js";
+import { requireNothingToPay } from "./close-bill-access.js";
 import "./errors.js";
 import { CANCELLED } from "./cancelled-bill.js";
 import type { AttendanceRecorder } from "./attendance-capture.js";
@@ -348,22 +348,7 @@ export async function closeZeroBill(
       await refuseChangedInvoice(tx, workingOrderId, req.shownInvoice);
       // A repeat close answers from this balance before any clock check, so it reads no clock.
       const balance = await readBillBalance(tx, workingOrderId, { now: null });
-      const reopened = balance.status === "open" && (await isReopenedIn(tx, null, workingOrderId));
-      if (reopened) await mayCloseReopened?.(tx);
-      else if (balance.status === "open" || balance.status === "placed")
-        await refuseBillPaymentInFlight(tx, workingOrderId, balance.status);
-      if (
-        compareDecimal(balance.total, ZERO) !== 0 &&
-        (reopened || compareDecimal(balance.outstanding, ZERO) !== 0)
-      )
-        throw invalid("amount");
-      if (compareDecimal(decimal(req.applied), ZERO) !== 0) throw invalid("applied");
-      if (
-        compareDecimal(decimal(req.tip), ZERO) !== 0 ||
-        compareDecimal(decimal(req.addedTip ?? ZERO), ZERO) !== 0
-      ) {
-        throw new AppError("bill.tip_not_allowed", { workingOrderId, chargeable: ZERO });
-      }
+      await requireNothingToPay(tx, workingOrderId, req, balance, mayCloseReopened);
       return closeZeroBillIn(
         tx,
         deps,

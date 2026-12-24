@@ -1,13 +1,22 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { refunds, taxpayer, ticketItems, workingOrderLines } from "@waitron/db";
+import {
+  readVenueClock,
+  refunds,
+  taxpayer,
+  ticketItems,
+  withTransaction,
+  workingOrderLines,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { businessDayAt, businessDayBounds } from "@waitron/shared";
 import { createDepartment, createServiceZone } from "@waitron/venue-service";
 import { readBillEditState } from "./bill-editing.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
+import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
 import {
   fiscalRecordCount,
@@ -34,7 +43,16 @@ import {
   storeCash,
 } from "./testing/exactly-paid-fixture.js";
 import { clockAtIso as clockAt } from "./testing/later-sale-date-fixture.js";
-import { printed, reopenInPlace } from "./testing/split-after-print-fixture.js";
+import {
+  dishesOf,
+  invoiceOf,
+  lastSaleRowid,
+  printed,
+  reopenInPlace,
+  reopeningsOf,
+  revisionOf,
+  salesSince,
+} from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { gateSeatOnStartClock } from "./start-clock-gate.js";
@@ -299,6 +317,92 @@ describe("closing a bill that has nothing left to pay", () => {
     expect(await statusOf(venue, party.tabId)).toBe("open");
     expect(filedOf(venue, party.tabId)).toEqual([record]);
     expect(fiscalRecordCount(venue)).toBe(before);
+  });
+});
+
+describe("a bill Pay for items reopened and left open, its card declined", () => {
+  /** An 18.00 and a 10.00 dish printed, `held` stored, then the card for the first declined. */
+  async function reopenedByPayForItems(held?: string) {
+    const party = await printed(venue, await seatedWith(venue, "Tarta", "Croquettes"));
+    const id = party.tabId;
+    if (held !== undefined) await takeCashContribution(venue, id, held);
+    const [dish] = await dishesOf(venue, id);
+    venue.card.failNextCollect();
+    const paid = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${id}/item-payments`,
+      {
+        submissionId: randomUUID(),
+        picks: [{ lineId: dish!.id }],
+        partyId: party.partyId,
+        expectedPartyRevision: revisionOf(venue, party.partyId),
+        expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, id))],
+        method: "card",
+        entry: "reader",
+        applied: "18.00",
+        tip: "0.00",
+      },
+    );
+    expect(paid.json).toMatchObject({ payment: { outcome: "declined" } });
+    expect(reopeningsOf(venue, id)).toEqual([null]);
+    return id;
+  }
+
+  async function closeTheDay(id: string) {
+    const venueClock = await inTx(venue, (tx) => readVenueClock(tx));
+    const { endAt } = businessDayBounds(venueClock, businessDayAt(venueClock, new Date()));
+    const deps = {
+      admission: testTradingAdmission(),
+      db: venue.db,
+      backend: venue.backend,
+      clock: clockAt(new Date(Date.parse(endAt) + 60_000).toISOString()),
+    };
+    const rule = { dayStartedAt: new Date(endAt), venueClock };
+    return withTransaction(venue.db, (tx) =>
+      issueBillAtClose(tx, deps, closeOfDayConfig(venue.cfg), id, rule),
+    );
+  }
+
+  it.each([
+    ["owes all of it", undefined, undefined],
+    ["owes part of it", "10.00", undefined],
+    ["owes nothing", "10.00", "18.00"],
+    ["holds too much", "10.00", "20.00"],
+  ])("is left open by 0.00 and by the day close when it %s", async (_, held, stored) => {
+    const id = await reopenedByPayForItems(held);
+    if (stored !== undefined) await storeCash(venue, id, stored);
+    const filed = filedOf(venue, id);
+    const before = fiscalRecordCount(venue);
+
+    const answer = await press(id);
+    const atClose = await closeTheDay(id);
+
+    expect(answer).toMatchObject({ status: 400, json: AMOUNT });
+    expect(atClose).toEqual({ kind: "not_due" });
+    expect(await statusOf(venue, id)).toBe("open");
+    expect(reopeningsOf(venue, id)).toEqual([null]);
+    expect(filedOf(venue, id)).toEqual(filed);
+    expect(fiscalRecordCount(venue)).toBe(before);
+  });
+
+  it("is closed by 0.00 when it comes to 0.00, its receipt corrected, and not by the day close", async () => {
+    const id = await reopenedByPayForItems();
+    for (const { lineNo } of await dishesOf(venue, id)) await seedGivenAwayLine(venue, id, lineNo);
+    const receipt = await invoiceOf(venue, id);
+    const lastSale = lastSaleRowid(venue);
+    const before = fiscalRecordCount(venue);
+
+    expect(await closeTheDay(id)).toEqual({ kind: "not_due" });
+    expect(fiscalRecordCount(venue)).toBe(before);
+    const answer = await press(id);
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(fiscalRecordCount(venue)).toBe(before + 1);
+    expect(salesSince(venue, lastSale)).toEqual([[null, receipt.id, -2800]]);
+    expect(reopeningsOf(venue, id)).toEqual(["printed"]);
+    expect(await statusOf(venue, id)).toBe("settled");
   });
 });
 

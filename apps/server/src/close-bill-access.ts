@@ -2,10 +2,13 @@ import type { Context } from "hono";
 import type { Database, Transaction } from "@waitron/db";
 import { authorize } from "@waitron/identity";
 import { readRawJsonBody } from "@waitron/server-kit";
-import { compareDecimal, decimal } from "@waitron/shared";
-import { MONEY, ZERO } from "./bill-allocation.js";
+import { AppError, compareDecimal, decimal } from "@waitron/shared";
+import { invalid, MONEY, ZERO } from "./bill-allocation.js";
+import type { BillBalance } from "./bill-balance.js";
 import type { BillPaymentRequest } from "./bill-payment-types.js";
 import { assertTakesTender, type DeviceBinding } from "./device-session.js";
+import { isReopenedIn } from "./reopened-party-guard.js";
+import { refuseBillPaymentInFlight } from "./till-sale.js";
 import "./errors.js";
 
 /** Whether a payment request asks to close a bill by paying 0.00, read before the route's checks:
@@ -34,4 +37,31 @@ export async function requirePaymentTaker(
 ): Promise<void> {
   await authorize(db, { sessionId: session.sessionId, permission: "payment.take" });
   assertTakesRequest(session.device, request);
+}
+
+/** Refuses a close at 0.00 of a bill with something left to pay, and of a reopened bill unless it
+ * comes to 0.00 and `mayCloseReopened` has not refused. */
+export async function requireNothingToPay(
+  tx: Transaction,
+  workingOrderId: string,
+  req: BillPaymentRequest,
+  balance: BillBalance,
+  mayCloseReopened?: (tx: Transaction) => Promise<void>,
+): Promise<void> {
+  const reopened = balance.status === "open" && (await isReopenedIn(tx, null, workingOrderId));
+  if (reopened) await mayCloseReopened?.(tx);
+  else if (balance.status === "open" || balance.status === "placed")
+    await refuseBillPaymentInFlight(tx, workingOrderId, balance.status);
+  if (
+    compareDecimal(balance.total, ZERO) !== 0 &&
+    (reopened || compareDecimal(balance.outstanding, ZERO) !== 0)
+  )
+    throw invalid("amount");
+  if (compareDecimal(decimal(req.applied), ZERO) !== 0) throw invalid("applied");
+  if (
+    compareDecimal(decimal(req.tip), ZERO) !== 0 ||
+    compareDecimal(decimal(req.addedTip ?? ZERO), ZERO) !== 0
+  ) {
+    throw new AppError("bill.tip_not_allowed", { workingOrderId, chargeable: ZERO });
+  }
 }

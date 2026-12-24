@@ -1201,6 +1201,23 @@ describe("issueBillAtClose", () => {
       expect(await statusOf(venue, id)).toBe("settled");
     });
 
+    it("stays on the Counter's waiting list at 0.00 until it is handed over", async () => {
+      const id = await sentCounterOrder(venue, sendFirst, ["Tarta"], { givenAway: [1] });
+      const waiting = async () => {
+        const list = await send(venue.app, venue.cookie, "GET", "/api/orders/counter-waiting");
+        return (list.json as unknown as { id: string }[]).find((order) => order.id === id);
+      };
+      expect(await waiting()).toMatchObject({ status: "placed", canHandOver: false });
+
+      expect(await close(id)).toMatchObject({ kind: "issued" });
+
+      expect(await waiting()).toMatchObject({ status: "settled", canHandOver: true });
+      expect(
+        await send(venue.app, venue.cookie, "POST", `/api/orders/${id}/collect`, {}),
+      ).toMatchObject({ status: 200 });
+      expect(await waiting()).toBeUndefined();
+    });
+
     it("is left alone while it owes, whatever it holds or waits for", async () => {
       const partPaid = await sentCounterOrder(venue, sendFirst, ["Tarta"]);
       await storeCash(venue, partPaid, "17.00");
