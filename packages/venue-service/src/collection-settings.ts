@@ -60,10 +60,7 @@ export const COLLECTION_PAUSE = defineSettingsDocument<{
     if (!isRecord(value)) return { ok: false, field: "doc" };
     const { paused, until } = value;
     if (typeof paused !== "boolean") return { ok: false, field: "paused" };
-    if (
-      until !== null &&
-      (typeof until !== "number" || !Number.isFinite(new Date(until).getTime()))
-    )
+    if (until !== null && (typeof until !== "number" || new Date(until).getTime() !== until))
       return { ok: false, field: "until" };
     return { ok: true, doc: { paused, until } };
   },

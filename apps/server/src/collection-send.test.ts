@@ -308,9 +308,12 @@ it("stops offering a pause when the counter becomes a table area", async () => {
     .where(eq(floorZones.id, lunch.zoneId));
   const route = "/api/orders/collection/pause";
   const read = await till(app, cookie, "GET", `${route}/${lunch.zoneId}`);
-  expect.soft(read.json).toEqual({ enabled: false, paused: false });
+  expect(read.json).toEqual({ enabled: false, paused: false });
   const write = await till(app, cookie, "POST", route, { zoneId: lunch.zoneId, minutes: 15 });
-  expect(write.status).toBe(400);
+  expect(write).toEqual({
+    status: 400,
+    json: { code: "management.request_invalid", params: { field: "zoneId" } },
+  });
 });
 
 it("gives guests the next opening when a pause runs past closing", async () => {
