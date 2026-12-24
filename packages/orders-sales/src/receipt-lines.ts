@@ -16,7 +16,6 @@ import {
 } from "@waitron/shared";
 import { formatDecimalInput } from "@waitron/ui-core/decimal-input";
 
-/** Display only: the filed figures are untouched. */
 export { trimQuantityForDisplay };
 
 /**

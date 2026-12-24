@@ -27,7 +27,7 @@ export interface QuantityText {
 
 export const NO_QUANTITY: QuantityText = { amount: "", unit: null };
 
-/** A quantity in a column of its own: `2`, `0,35 kg`, or nothing for an empty amount. */
+/** A quantity in a column of its own: `2`, `1,35 kg`, or nothing for an empty amount. */
 export function columnText({ amount, unit }: QuantityText): string {
   return unit === null ? amount : `${amount} ${unit}`;
 }

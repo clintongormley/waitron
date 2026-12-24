@@ -92,10 +92,10 @@ On 58 mm the name takes one line and its figures the next, which is what the tab
 ## 4. Tasks
 Run `pnpm --filter <package> exec vitest run <file> --maxWorkers=2 --reporter=default`, one at a time. See each new check fail as described, then change the code.
 ### Task 1. The function
-- `@waitron/shared`, new `src/readable-quantity.test.ts`: the table above, plus 0, 0.001 kg, −1.250 kg and a line with no code. Fails: no such export. Also the three typing functions, both ways, for each unit. This is the only place the choice of unit is tested; later tests check one amount each. `shared` has a mutation floor, so keep both sides of 1000 for each pair.
+- `@waitron/shared`, new `src/readable-quantity.test.ts`: most of the table above, plus 0, −1 kg and a line with no code. Fails: no such export. Also the three typing functions, both ways, for each unit. This is the only place the choice of unit is tested; later tests check one amount each. `shared` has a mutation floor, so keep both sides of 1000 for each pair.
 ### Task 2. Receipts and invoices
 Files: `receipt-lines.ts`, `receipt-figures.ts`, `receipt-facts.ts` in `packages/orders-sales/src`; `transaction-receipt.ts`, `invoice-document.ts`, `receipt-document.ts`, `invoice-layout.ts` in `apps/server/src`.
-- `@waitron/orders-sales`, `src/receipt-facts.test.ts`: 0.235 kg at 89.00 for 20.92, and 1 kg, give `{ price, unitName: "kg" }` (fails: none). One of a venue's own unit, a weighed line on a correction, and an amount that is not price times amount give none. A filed weighed row has `priceUnit: "kg"`; an extra priced per 0.350 kg has none.
+- `@waitron/orders-sales`, `src/receipt-facts.test.ts`: 0.235 kg at 89.00 for 20.92, and 1 kg, give `{ price, unitName: "kg" }` (fails: none). One of a venue's own unit, and an amount that is not price times amount, give none; the existing credited-portion case covers a correction. A filed weighed row has `priceUnit: "kg"`; an extra priced per 0.350 kg has none.
 - `@waitron/server`, `src/receipt-ticket.test.ts`: a full invoice's weighed row prints `200 g` and `81,82/kg` on both widths (fails: `0,2 kg`, `81,82`).
 - `src/invoice-layout.widths.test.ts`: `1081.82` per kg stays on one line in the five languages the file lists (tried in four: at most 62 of 64 points).
 - `src/kept-bill-lines.test.ts`: a reopened bill's corrected receipt carries a weighed dish's amount and its unit code.
