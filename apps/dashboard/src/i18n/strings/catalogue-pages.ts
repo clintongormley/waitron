@@ -82,8 +82,7 @@ export const catalanCataloguePages = {
   "units.edit_named": "Edita «{name}»",
   "units.empty": "Encara no hi ha cap unitat.",
   "units.filter_precision_all": "Qualsevol",
-  "units.help":
-    "Obriu una fila per editar la unitat. Obriu «Productes» per moure els productes que la fan servir abans d’eliminar-la.",
+  "units.help": "Les unitats integrades no es poden editar ni eliminar. Les vostres, sí.",
   "units.help_label": "Sobre les unitats",
   "units.in_use_empty": "No es ven cap producte en aquesta unitat.",
   "units.in_use_search": "Cerca productes",
@@ -96,8 +95,8 @@ export const catalanCataloguePages = {
   "units.products": "Productes",
   "units.products_action": "Productes ({count})",
   "units.products_heading": "Productes venuts en «{name}»",
-  "units.products_many": "{count} productes. Seleccioneu els que voleu moure a una altra unitat.",
-  "units.products_one": "1 producte. Seleccioneu-lo i moveu-lo a una altra unitat.",
+  "units.products_many": "{count} productes",
+  "units.products_one": "1 producte",
   "units.search": "Cerca unitats",
   "units.select": "Selecciona",
   "units.select_all": "Selecciona tots els productes",
@@ -135,8 +134,6 @@ export const valencianCataloguePages = {
   "units.delete_in_use_one": "Es ven 1 producte en esta unitat.",
   "units.delete_unused": "No es ven cap producte en esta unitat.",
   "units.delete_irreversible": "Esta acció no es pot desfer.",
-  "units.help":
-    "Obriu una fila per a editar la unitat. Obriu «Productes» per a moure els productes que la fan servir abans d’eliminar-la.",
   "units.in_use_empty": "No es ven cap producte en esta unitat.",
   "units.in_use_title": "Productes venuts en esta unitat",
 } satisfies Partial<Record<StringKey, string>>;
