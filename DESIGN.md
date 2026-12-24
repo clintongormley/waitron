@@ -2645,6 +2645,24 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   - **Paper** (`c5`): on a counter paid first with numbered tickets, one piece of paper: the
     number slip, a partial cut, then the receipt, unchanged, its Veri\*Factu QR at its top. The slip prints alone at Send on a counter paid
     afterwards, and when the receipt is emailed.
+  - **The bag's slip** (`mockups/2026-12-22-online-ordering/` `c3` frame 4; spec
+    `2026-12-22-online-ordering-design.md`, design approved by the owner 22 Dec 2026; the slip as
+    built, owner, 24 Dec 2026 10:33, "Yes, that's good"; A2279, #6996): prints once at the counter's
+    receipt printer when an online collection order goes to the kitchen. **To collect** («Para
+    recoger») stands in place of the number slip's "Order", bold, double size and centred, so the bag
+    is told apart from orders to be delivered (owner, 24 Dec 2026 09:34, "We should probably put to
+    collect on it"). Then come the number, the customer's name and the pickup time, the last two also
+    bold, double size and centred, a solid line, and the dishes from the left edge. A number slip for
+    any other order keeps "Order" («Pedido») at normal size. The bag slip's words are in the first
+    receipt language, and dishes, extras and answers use their customer-facing names; a unit prints
+    the word saved with the order. Dishes print as on kitchen paper: `2 × Paella`, a wrapped name
+    continuing under the name, then each chosen answer (`+ Preparation: Medium`) and each extra on
+    its own line. An extra's amount is for one dish, counted or measured alike: `+ 2 × Queso`, the
+    name alone for one, `+ 50 g Queso` or `+ 0,25 kg Queso` for a measured one. A set menu prints its
+    dishes, not its own name. The time has no label and no date: orders are for the same business
+    day. Guests cannot place these orders yet. Not owner decisions: the answers and extras (the
+    watcher, 23 Dec 2026 20:10), the heading's size and its place instead of "Order" (the watcher,
+    24 Dec 2026 09:34), and the centring, the solid line and the `×`, which are not in the frame.
   - **Set aside:** the till redesign's Counter screen (§9.8: New order in the middle of the page, "Open
     orders", `ad` 1's To do section) and today's Counter column (its "‹ Counter" bar, service line,
     printer line, Take away chip, "Receipt: Catalan" bar, every Park button, the Hold window, "Leave this order?", row ⋮ and Discount buttons).
