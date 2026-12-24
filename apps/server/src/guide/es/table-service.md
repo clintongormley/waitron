@@ -1412,8 +1412,6 @@ Cobra con **Cobrar** como siempre, de una vez o por partes.
 
 ## Responder «¿Ha pagado esta mesa?» {#copied-bill}
 
-Tras una restauración, para un pedido para recoger, abre **Más → Buscar cuenta o ticket**. Toca la franja de cuentas abiertas y elige el número en **Pedidos de mostrador**. Comprueba el pago en SumUp. Con **Sin pagar**, el cliente solo puede pagar durante los diez minutos desde la apertura confirmada del pedido. Después, el pedido caduca. Con **Pagado en el servidor anterior**, revisa los platos y avisa a cocina. No recibe ningún ticket. Introduce el número de factura anterior y toca **Cerrar como pagado**, o elige **No se sabe**. No se emite otro ticket.
-
 Tras un traspaso de emergencia o una restauración, este servidor arranca con una copia de los datos
 del servidor anterior. Una cuenta que estaba abierta en esa copia puede haberse pagado después en el
 servidor anterior, así que antes de cobrar, imprimir, reabrir o cerrar una de esas cuentas, o de
@@ -1437,6 +1435,15 @@ regístralo en otra caja. Cobra el resto como siempre.
 Si la caja dice que una cuenta que ya tiene un pago no se puede cerrar como pagada en el servidor
 anterior, elige **Atrás** y después **No ha pagado**, y registra del mismo modo lo que los clientes
 pagaron en el servidor anterior. No lo cobres otra vez: pagarían dos veces.
+
+## Pedidos en línea para recoger {#copied-collection}
+
+Tras un traspaso de emergencia o una restauración, abre **Más → Buscar cuenta o ticket**.
+Toca la franja de cuentas abiertas y elige el pedido en **Pedidos de mostrador**. Comprueba el pago en SumUp.
+
+- **No ha pagado**. El cliente tiene diez minutos desde que pulsa **Pagar**. Si ya han pasado, el pedido caduca.
+- **Pagado en el servidor anterior**. Comprueba si cocina ya tiene el pedido. Este servidor no envía ningún ticket a cocina.
+  Introduce el número de factura anterior y toca **Cerrar como pagado**, o elige **No se sabe**. No se emite otro ticket.
 
 ## Falló la comprobación de un cobro con tarjeta {#card-check-failed}
 

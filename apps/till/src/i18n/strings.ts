@@ -1939,10 +1939,12 @@ export const en = {
     "With this discount, {reason} discounts take {takes}, {over} over its limit.",
   "bill_discount.giving_past": "With this discount, {reason} discounts go past its limit.",
   "copied_bill.heading": "Has this table paid?",
-  "copied_bill.collection": "Did the guest pay for this order through SumUp on the old box?",
+  "copied_bill.guest": "Did the guest pay on the old box?",
+  "copied_bill.collection": "An online payment shows in SumUp.",
+  "copied_bill.until": "Not paid: the guest can pay until {time}",
+  "copied_bill.ends": "Not paid: the order ends",
+  "copied_bill.collection_number": "This box sends no kitchen ticket.",
   "copied_bill.collection_paid": "Paid on the old box",
-  "copied_bill.collection_number":
-    "The kitchen gets no ticket. The old box’s invoice number is optional.",
   "copied_bill.collection_close": "Close as paid",
   "copied_bill.body":
     "This bill came from the copy this box started from. It may have been paid on the old box after that.",
@@ -5068,10 +5070,12 @@ export const es: Record<StringKey, string> = {
     "Con este descuento, los descuentos «{reason}» suman {takes}, {over} más de su límite.",
   "bill_discount.giving_past": "Con este descuento, los descuentos «{reason}» pasan de su límite.",
   "copied_bill.heading": "¿Ha pagado esta mesa?",
-  "copied_bill.collection": "¿Pagó el cliente este pedido por SumUp en el servidor anterior?",
+  "copied_bill.guest": "¿Pagó el cliente en el servidor anterior?",
+  "copied_bill.collection": "El pago en línea aparece en SumUp.",
+  "copied_bill.until": "No ha pagado: puede pagar hasta las {time}",
+  "copied_bill.ends": "No ha pagado: el pedido termina",
+  "copied_bill.collection_number": "Este servidor no envía ningún ticket a cocina.",
   "copied_bill.collection_paid": "Pagado en el servidor anterior",
-  "copied_bill.collection_number":
-    "La cocina no recibe ningún ticket. El número de factura del servidor anterior es opcional.",
   "copied_bill.collection_close": "Cerrar como pagado",
   "copied_bill.body":
     "Esta cuenta viene de la copia con la que arrancó este servidor. Puede que la hayan pagado después en el servidor anterior.",

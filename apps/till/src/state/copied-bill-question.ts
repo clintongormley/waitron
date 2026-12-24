@@ -1,4 +1,4 @@
-import { OLD_INVOICE_NUMBER_MAX } from "@waitron/shared";
+import { formatMoney, OLD_INVOICE_NUMBER_MAX } from "@waitron/shared";
 import { isBoxUnreachable, type TillApi } from "../api/client.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { PartyBill } from "../api/floor-api.js";
@@ -7,7 +7,7 @@ import type { CounterWaitingOrder } from "../api/orders-api.js";
 import type { TillSaleResult } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
-import { fill, t } from "../i18n/t.js";
+import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import type { OrderSheetInsets } from "../screens/table-action-panel-placement.js";
 import { askIfPaid, type CopiedBill } from "../widgets/copied-bill-dialog.js";
 import type { BillRow } from "../api/find-bill-types.js";
@@ -32,8 +32,8 @@ export type CopiedBillSurface = "table" | "counter" | "found";
 /** What this till shows of a bill. */
 export interface ShownBill {
   /** This till's own read says the bill came from the copy and awaits its answer. */
-  collection?: { items: NonNullable<CopiedBill["items"]>; refresh(): void };
   fromCopy: boolean;
+  collection?: NonNullable<CopiedBill["collection"]> & { refresh(): void };
   label?: string;
   invoiceNumber?: string | null;
   reopened?: boolean;
@@ -213,17 +213,22 @@ export class CopiedBillQuestion {
     return true;
   }
 
-  collection(row: BillRow, refresh: () => void): boolean {
+  collection(row: BillRow, timeZone: string, refresh: () => void): boolean {
     if (!row.copiedCollection) return false;
-    const { revision, items } = row.copiedCollection;
+    const { revision, items, name, wantedAt, payBy } = row.copiedCollection;
     void this.#ask(
       row.workingOrderId,
       "found",
       {
         fromCopy: true,
-        label: orderLabelFor(row.orderNumber),
+        label: [
+          orderLabelFor(row.orderNumber),
+          name,
+          clockTime(Date.parse(wantedAt), timeZone),
+          formatMoney(row.total, currentLocale()),
+        ].join(" · "),
         sent: { revision, expectedEdit: null },
-        collection: { items, refresh },
+        collection: { items, refresh, payBy, timeZone },
       },
       () => true,
     );
@@ -257,7 +262,7 @@ export class CopiedBillQuestion {
       if (target === null && refused) this.host.say("copied_bill.answered_elsewhere");
       if (target === null) return false;
     }
-    if (collection) target.items = collection.items;
+    if (collection) target.collection = collection;
     if (reopened === true) target = { ...target, reopened };
     const readInsets =
       surface === "found" ? undefined : () => this.host.orderSheetInsets?.(billId, surface);

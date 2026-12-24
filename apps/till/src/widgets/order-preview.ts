@@ -49,7 +49,10 @@ export const orderPreviewStyles = css`
   }
 `;
 
-export function orderPreview(items: readonly OrderPreviewItem[]): TemplateResult | typeof nothing {
+type PreviewDish = Omit<OrderPreviewItem, "lineId" | "extras"> & {
+  extras: Omit<OrderPreviewItem["extras"][number], "lineId">[];
+};
+export function orderPreview(items: readonly PreviewDish[]): TemplateResult | typeof nothing {
   if (items.length === 0) return nothing;
   return html`<ul role="list">
     ${items.map(

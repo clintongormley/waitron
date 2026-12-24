@@ -1,5 +1,6 @@
+import { ONLINE_PAYMENT_HOLD_MS } from "./online-payment-result.js";
 import { copiedCollection } from "./copied-bill-mark.js";
-import { readOrderPreviewItems } from "./order-preview.js";
+import { collectionPreview } from "./collection-view.js";
 import { waitingAdvanceRefundSql } from "./reopened-bill-money.js";
 import { and, eq, exists, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import {
@@ -31,6 +32,9 @@ import { deductedBySql, heldCentsSql, usedCentsSql, keptCentsSql } from "./close
 import "./errors.js";
 
 type RawBill = {
+  wanted_at: string;
+  guest_name: string;
+  trusted_opened_at: string | null;
   copy_revision: number | null;
   id: string;
   opened_at: string;
@@ -105,7 +109,7 @@ function findBillsRelation(
           and (bp.state = 'pending'
             or (bp.state = 'received' and f.collection_candidate = 'waiting_for_payment')))`;
   return sql`with facts as (
-    select wo.id, case when wo.source = 'customer' and s.id is null then wo.revision end as copy_revision, wo.opened_at, wo.order_number, wo.bill_number, wo.party_id, p.state as party_state,
+    select wo.id, cs.wanted_at, cs.name as guest_name, wo.trusted_opened_at, case when wo.source = 'customer' and s.id is null then wo.revision end as copy_revision, wo.opened_at, wo.order_number, wo.bill_number, wo.party_id, p.state as party_state,
       case when ud.id is null then wo.bill_name else coalesce(wo.bill_name, wo.label) end as bill_name,
       wo.delivery_table_id,
       case when ud.id is not null then
@@ -143,6 +147,7 @@ function findBillsRelation(
         then case when ud.id is null then 'waiting_for_payment' else 'left_without_paying' end
         else null end as collection_candidate
     from working_orders wo
+    left join collection_schedule cs on cs.order_id = wo.id
     left join sales s on s.working_order_id = wo.id
     left join invoice_series sr on sr.id = s.series_id
     left join unpaid_departures ud on ud.working_order_id = wo.id
@@ -191,7 +196,7 @@ const sorts: Readonly<Record<string, SQL>> = {
   paid: sql`r.paid_cents`,
   state: sql`r.state`,
 };
-const selection = sql`r.id, r.copy_revision, r.opened_at, r.order_number, r.party_id, r.bill_name, r.zone_id, r.zone_name, r.item_count,
+const selection = sql`r.id, r.copy_revision, r.wanted_at, r.guest_name, r.trusted_opened_at, r.opened_at, r.order_number, r.party_id, r.bill_name, r.zone_id, r.zone_name, r.item_count,
   cast(r.total_cents as text) as total_cents, cast(r.paid_cents as text) as paid_cents,
   cast(r.owing_cents as text) as owing_cents,
   r.owing_cents = 0 and exists(select 1 from bill_payments bp where bp.working_order_id = r.id
@@ -220,10 +225,9 @@ async function projectBills(tx: Transaction, raw: RawBill[], now: Date): Promise
     tx,
     raw.flatMap((row) => (row.place == null ? [row.id] : [])),
   );
-  const previews = await readOrderPreviewItems(
-    tx,
-    raw.flatMap((row) => (row.copy_revision === null ? [] : [row.id])),
-  );
+  const previews = new Map<string, Awaited<ReturnType<typeof collectionPreview>>>();
+  for (const row of raw)
+    if (row.copy_revision !== null) previews.set(row.id, await collectionPreview(tx, row.id));
   const staff = await tx
     .selectDistinct({
       bill: workingOrderLines.workingOrderId,
@@ -252,7 +256,17 @@ async function projectBills(tx: Transaction, raw: RawBill[], now: Date): Promise
       workingOrderId: row.id,
       ...(row.copy_revision === null
         ? {}
-        : { copiedCollection: { revision: row.copy_revision, items: previews.get(row.id)! } }),
+        : {
+            copiedCollection: {
+              revision: row.copy_revision,
+              name: row.guest_name,
+              wantedAt: row.wanted_at,
+              payBy:
+                row.trusted_opened_at &&
+                new Date(Date.parse(row.trusted_opened_at) + ONLINE_PAYMENT_HOLD_MS).toISOString(),
+              items: previews.get(row.id)!,
+            },
+          }),
       openedAt: row.opened_at,
       orderNumber: row.order_number,
       label: row.bill_name,

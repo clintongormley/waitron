@@ -8,10 +8,12 @@ export const galicianPay = {
     "Esta conta vén da copia coa que arrancou este servidor. Pode que se pagase despois no servidor anterior.",
   "copied_bill.close": "Pecha como pagada no servidor anterior",
   "copied_bill.heading": "Pagou esta mesa?",
-  "copied_bill.collection": "Pagou o cliente este pedido por SumUp no servidor anterior?",
+  "copied_bill.guest": "Pagou o cliente no servidor anterior?",
+  "copied_bill.collection": "O pagamento en liña aparece en SumUp.",
+  "copied_bill.until": "Sen pagar: pode pagar ata as {time}",
+  "copied_bill.ends": "Sen pagar: o pedido remata",
+  "copied_bill.collection_number": "Este servidor non envía ningún tícket á cociña.",
   "copied_bill.collection_paid": "Pagado no servidor anterior",
-  "copied_bill.collection_number":
-    "A cociña non recibe ningún tícket. O número de factura do servidor anterior é opcional.",
   "copied_bill.collection_close": "Pecha como pagado",
   "copied_bill.normal": "Sen pagar: conta normal",
   "copied_bill.number_body":

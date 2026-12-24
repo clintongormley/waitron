@@ -48,3 +48,6 @@ export function copiedCollection(id: SQL) {
   where c.id = ${id} and c.source = 'customer' and c.status = 'open' and c.before_restore = 1
     and c.party_id is null and not exists(select 1 from sales s where s.working_order_id = c.id))`;
 }
+
+export const paidOnOldBox = sql<number>`exists(select 1 from copied_bill_answers a
+  where a.working_order_id = working_orders.id and a.answer = 'paid_on_old_box')`;

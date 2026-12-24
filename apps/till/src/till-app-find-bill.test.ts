@@ -20,7 +20,7 @@ import {
 } from "../test/find-bill-fixtures.js";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { formatMoney } from "@waitron/shared";
+import { formatClockTime, formatMoney } from "@waitron/shared";
 import {
   expectNoA11yViolations,
   pageAt,
@@ -123,12 +123,19 @@ describe("A737 Find a bill page", () => {
     async (answer) => {
       const row = billRow({
         tables: [],
-        state: "unpaid",
+        state: "held",
+        label: null,
         paid: "0.00",
         stillOwed: "25.10",
         copiedCollection: {
           revision: 0,
-          items: [{ lineId: "1", name: "Soup", quantity: "2", note: null, extras: [] }],
+          name: "Lucy",
+          wantedAt: "2026-12-24T12:30:00Z",
+          payBy:
+            answer === "normal"
+              ? new Date(Date.now() + 600000).toISOString()
+              : "2025-01-01T00:00:00Z",
+          items: [{ name: "Soup", quantity: "2", note: null, extras: [] }],
         },
       });
       const getFindBill = vi.fn().mockRejectedValue({ code: "working_order.not_found" });
@@ -141,11 +148,23 @@ describe("A737 Find a bill page", () => {
       const press = (key: string) =>
         userEvent.click(dialog()!.querySelector<HTMLElement>(`[data-copied-${key}]`)!);
       await expect.poll(() => view.shadowRoot!.querySelector("[data-bill]")).not.toBeNull();
+      expect(
+        view.shadowRoot!.querySelector("[data-bill] wt-menu-row")!.getAttribute("label"),
+      ).toContain("Lucy");
       await chooseBill(view);
       await expect.poll(() => dialog()?.textContent).toContain("SumUp");
       expect(dialog()!.textContent).toContain(
         t("find_page.order_number").replace("{number}", "42"),
       );
+      expect(dialog()!.textContent).toContain(
+        "Lucy · 13:30 · " + formatMoney(row.total, currentLocale()),
+      );
+      const normal = dialog()!.querySelector("[data-copied-normal]")!.textContent;
+      if (answer === "normal")
+        expect(normal).toContain(
+          formatClockTime(row.copiedCollection!.payBy!, billOptions.timeZone, currentLocale()),
+        );
+      else expect(normal).toContain(t("copied_bill.ends"));
       await press("back");
       await expect.poll(dialog).toBeUndefined();
       expect(answerCopiedBill).not.toHaveBeenCalled();
@@ -155,7 +174,10 @@ describe("A737 Find a bill page", () => {
       if (answer === "paid_on_old_box") {
         await press("paid");
         expect(dialog()!.textContent).toContain("Soup");
-        expect(dialog()!.textContent).toContain(t("copied_bill.collection_number"));
+        expect(dialog()!.querySelector("strong")!.textContent).toContain(
+          t("copied_bill.collection_number"),
+        );
+        expect(dialog()!.activeElement?.localName).not.toBe("wt-input");
         await press("unknown");
       } else await press("normal");
       await expect.poll(() => view.shadowRoot!.querySelector("[data-bill]")).toBeNull();

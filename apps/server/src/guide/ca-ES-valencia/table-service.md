@@ -1422,8 +1422,6 @@ Cobra amb **Cobra** com sempre, d’una vegada o per parts.
 
 ## Respon «La taula ja ha pagat?» {#copied-bill}
 
-Després d’una restauració, per a una comanda per recollir, obre **Més → Busca un compte o tiquet**. Toca la franja de comptes oberts i tria el número a **Comandes de taulell**. Comprova el pagament a SumUp. Amb **Sense pagar**, el client només pot pagar durant els deu minuts des de l’obertura confirmada de la comanda. Després, caduca. Amb **Pagada al servidor anterior**, revisa els plats i avisa la cuina. No rep cap tiquet. Introduïx el número de factura anterior i toca **Tanca-la com a pagada**, o tria **No se sap**. No s’emet cap altre rebut.
-
 Després d’un canvi d’emergència o d’una restauració, este servidor comença a partir d’una còpia de
 les dades del servidor anterior. Un compte que estava obert en eixa còpia pot haver-se pagat després
 en el servidor anterior, així que abans de cobrar, imprimir, reobrir o tancar un d’eixos comptes, o
@@ -1449,6 +1447,15 @@ registra-ho en una altra caixa. Cobra la resta com sempre.
 Si la caixa diu que un compte que ja té un pagament no es pot tancar com a pagat en el servidor
 anterior, tria **Arrere** i després **No ha pagat**, i registra de la mateixa manera el que els
 clients van pagar en el servidor anterior. No ho tornes a cobrar: els cobraries dos vegades.
+
+## Comandes en línia per recollir {#copied-collection}
+
+Després d’un canvi d’emergència o d’una restauració, obre **Més → Busca un compte o tiquet**.
+Toca la franja de comptes oberts i tria la comanda a **Comandes de taulell**. Comprova el pagament a SumUp.
+
+- **No ha pagat**. El client té deu minuts des que toca **Paga**. Si ja han passat, la comanda caduca.
+- **Pagada en el servidor anterior**. Comprova amb la cuina si ja té la comanda. Este servidor no envia cap tiquet a la cuina.
+  Introduïx el número de factura anterior i toca **Tanca-la com a pagada**, o tria **No se sap**. No s’emet cap altre tiquet.
 
 ## Ha fallat la comprovació d’un cobrament amb targeta {#card-check-failed}
 

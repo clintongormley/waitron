@@ -24,10 +24,19 @@
 - [ ] Redirect the row handler in `found-bill-opening.ts` (1,000 lines) through `found-bill-refresh.ts`. Unflagged rows keep `onFindBillOpen`. Extend `CopiedBillQuestion` in `state/copied-bill-question.ts` with a Find entry that passes the row’s id, label, revision and null edit into `#ask`. Reuse its session, abort, dialog and POST handling. Refresh the list on answer or stale reply without reading the basket. Use collection wording throughout both steps in five languages. Identify the order, refer to the SumUp payment and distinguish the optional old invoice number. Guides should give the Find path after restore and explain the deadline and kitchen outcome. Date the §7 pointer.
 - [ ] Run named files red then green, serially, with `pnpm --filter @waitron/<package> exec vitest run --maxWorkers=2 src/<file>`. Recheck copied bills, Find and guides. Inspect phone and wide in both themes. No new window, route, schema or checkout logic. Ask before exceeding 120 product lines. Lane L reviews money. After lane P passes, request owner landing.
 
+## 24 December 2026 · Review corrections
+
+The watcher cleared the corrections at 02:50 and the size at 02:55 in Lane J’s questions. These supersede the two closed states and the row shape above. Find passes the venue time zone and a copiedCollection object with revision, guest name, pickup time, payment deadline and dishes. The row opens the question through the till app. The kitchen warning stays above the scrolling list of dishes. The collection reader groups portions and choices using staff names for the till. After Paid the signed order read shows received and a fresh Pay reports paid. A late Not paid still expires.
+
 Land-check:
-product: 65-120
-tests: 100-190
+product: 65-250
+tests: 100-260
 files:
+- apps/server/src/collection-view.ts
+- apps/server/src/collection-view.test.ts
+- apps/server/src/online-payment.ts
+- apps/till/src/widgets/order-preview.ts
+- apps/till/src/screens/till-find-bill-screen.ts
 - apps/server/src/copied-bill-mark.ts
 - apps/server/src/copied-bill-answer.ts
 - apps/server/src/find-bill-api.ts
@@ -37,7 +46,6 @@ files:
 - apps/till/src/api/find-bill-types.ts
 - apps/till/src/screens/find-bill-sheets.ts
 - apps/till/src/screens/found-bill-opening.ts
-- apps/till/src/screens/found-bill-refresh.ts
 - apps/till/src/state/copied-bill-question.ts
 - apps/till/src/till-app.ts
 - apps/till/src/widgets/copied-bill-dialog.ts

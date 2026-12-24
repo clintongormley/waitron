@@ -1456,14 +1456,23 @@ async function answerCollection(id: string, paid = false, expectedRevision = 0) 
 }
 
 it("shows a copied collection only in Counter orders and keeps staff edits and cash closed", async () => {
-  const { workingOrderId: id } = await scheduledOrder();
+  const { workingOrderId: id, wantedAt, deadline } = await scheduledOrder();
   const get = (url: string) => send(venue.app, venue.cookie, "GET", url);
   const rows = async () => (await get("/api/bills?owed=true&counter=true")).json.rows;
   const other = await customerOrder();
   expect(await rows()).toEqual([]);
   await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
   expect(await rows()).toMatchObject([
-    { workingOrderId: id, copiedCollection: { revision: 0, items: [{ name: "Steak" }] } },
+    {
+      workingOrderId: id,
+      copiedCollection: {
+        revision: 0,
+        name: "Guest",
+        wantedAt,
+        payBy: new Date(deadline).toISOString(),
+        items: [{ name: "Steak" }],
+      },
+    },
   ]);
   expect(await answerCollection(other.workingOrderId)).toMatchObject({
     code: "working_order.not_open",
@@ -1517,7 +1526,7 @@ it("Not paid lets the guest pay once for a copied collection", async () => {
 });
 
 it("Paid closes a copied collection without charging again", async () => {
-  const { workingOrderId: id, reserve } = await scheduledOrder();
+  const { workingOrderId: id, reserve, deadline, deps } = await scheduledOrder();
   await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
   expect(await answerCollection(id, true)).toEqual({ revision: 1 });
   expect(await orderState(id)).toBe("abandoned");
@@ -1530,6 +1539,24 @@ it("Paid closes a copied collection without charging again", async () => {
       oldInvoiceNumber: "T1-000415",
     },
   ]);
+  const { collectionOrderView } = await import("./collection-view.js");
+  for (const now of [new Date(deadline - 1), new Date(deadline)]) {
+    const view = await inTx(venue, (tx) => collectionOrderView(tx, id, { now, payment: null }));
+    expect
+      .soft(view)
+      .toMatchObject({ state: "received", number: expect.any(Number), paid: "25.00", payBy: null });
+  }
+  const { createOrderKey } = await import("./collection-key.js");
+  const ring = loadKeyRing(TRADING_BOOT_KEY_ENV);
+  const key = await inTx(venue, (tx) => createOrderKey(tx, ring, id));
+  const write = collectionPaymentWriter(
+    { ...deps, cfg: venue.cfg, invoiceEmailAvailable: async () => true },
+    ring,
+    { provider: "sumup", initiate: vi.fn(), lookup: vi.fn(), cancel: vi.fn() },
+  );
+  expect(
+    await write(key, { submissionId: randomUUID(), expectedTotal: "25.00" }, "https://example.org"),
+  ).toMatchObject({ error: { code: "order.not_payable", params: { state: "paid" } } });
   expect(await venue.db.select().from(billPayments)).toEqual([]);
   expect(await venue.db.select().from(ticketItems)).toEqual([]);
   expect(fiscalRecordCount(venue, id)).toBe(0);

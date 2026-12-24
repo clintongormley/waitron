@@ -1476,8 +1476,6 @@ Cobra con **Cobra** como de costume, dunha vez ou por partes.
 
 ## Responder a «Pagou esta mesa?» {#copied-bill}
 
-Tras unha restauración, para un pedido para recoller, abre **Máis → Busca unha conta ou tícket**. Toca a franxa de contas abertas e escolle o número en **Pedidos de mostrador**. Comproba o pagamento en SumUp. Con **Sen pagar**, o cliente só pode pagar nos dez minutos desde a apertura confirmada do pedido. Despois, o pedido caduca. Con **Pagado no servidor anterior**, revisa os pratos e avisa a cociña. Non recibe ningún tícket. Introduce o número de factura anterior e toca **Pecha como pagado**, ou escolle **Non se sabe**. Non se emite outro tícket.
-
 Tras un cambio de emerxencia ou unha restauración, este servidor arranca cunha copia dos datos
 do anterior. Pode que no servidor anterior cobrasen despois unha conta que na copia seguía
 aberta. Por iso, antes de cobrar, imprimir, reabrir ou pechar unha desas contas ou de mover
@@ -1503,6 +1501,15 @@ noutro punto de venda. Cobra o resto como de costume.
 Se o punto de venda avisa de que non podes pechar como pagada no servidor anterior unha conta
 que xa ten un pagamento, escolle **Atrás** e logo **Sen pagar: conta normal**. Anota do mesmo
 xeito o que pagaron no servidor anterior. Non volvas cobralo porque pagarían dúas veces.
+
+## Pedidos en liña para recoller {#copied-collection}
+
+Tras un cambio de emerxencia ou unha restauración, abre **Máis → Busca unha conta ou tícket**.
+Toca a franxa de contas abertas e escolle o pedido en **Pedidos de mostrador**. Comproba o pagamento en SumUp.
+
+- **Sen pagar**. O cliente ten dez minutos desde que preme **Pagar**. Se xa pasaron, o pedido caduca.
+- **Pagado no servidor anterior**. Comproba se a cociña xa ten o pedido. Este servidor non envía ningún tícket á cociña.
+  Introduce o número de factura anterior e toca **Pecha como pagado**, ou escolle **Non se sabe**. Non se emite outro tícket.
 
 ## Fallou a comprobación dun pagamento con tarxeta {#card-check-failed}
 
