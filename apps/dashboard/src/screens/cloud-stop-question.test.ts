@@ -1,0 +1,73 @@
+import { afterEach, expect, it, onTestFinished } from "vitest";
+import { page } from "vitest/browser";
+import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { DashboardApi } from "../api/client.js";
+import "./cloud-services-screen.js";
+import type { CloudServicesScreen } from "./cloud-services-screen.js";
+afterEach(cleanupWidgets);
+
+it.each(["en", "es-ES"])(
+  "shows the whole question before stopping Cloud access on a phone, and moves focus with it (%s)",
+  async (locale) => {
+    const previous = [window.innerWidth, window.innerHeight] as const;
+    const previousLocale = currentLocale();
+    onTestFinished(async () => {
+      setLocale(previousLocale);
+      await page.viewport(...previous);
+    });
+    setLocale(locale);
+    await page.viewport(390, 900);
+    const api = new DashboardApi("", async (url) =>
+      String(url).endsWith("/status")
+        ? Response.json({
+            state: "complete",
+            code: "",
+            configured: true,
+            isPrimary: true,
+            environment: "production",
+            remoteAccessEnabled: true,
+            installation: { state: "active", revision: 1, services: [] },
+          })
+        : Response.json({ error: { code: "cloud.unavailable", params: {} } }, { status: 503 }),
+    );
+    const { el } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+      api,
+    });
+    const root = el.shadowRoot!;
+    const find = (id: string) => root.querySelector<HTMLElement>(id)!;
+    await expect.poll(() => find("#stop-access")).not.toBeNull();
+    // Stands the button at the foot of the window, where the question has no room below it.
+    el.style.display = "block";
+    el.style.paddingBlockStart = `${window.innerHeight}px`;
+    find("#stop-access").scrollIntoView({ block: "end" });
+    expect(find("#stop-access").getBoundingClientRect().bottom).toBeGreaterThan(850);
+
+    find("#stop-access").click();
+    await expect.poll(() => root.activeElement?.id).toBe("cancel-stop");
+    const question = find("#connection-actions [role=group] p");
+    const codes = /[^.]*QR[^.]*\./.exec(t("cloud.stop_help_live"))![0].trim();
+    if (locale === "en") expect(codes).toBe("Printed QR codes will not open the menu.");
+    const text = document.createTreeWalker(question, NodeFilter.SHOW_TEXT);
+    let start = -1;
+    while (start < 0 && text.nextNode()) start = text.currentNode.textContent!.indexOf(codes);
+    const sentence = document.createRange();
+    sentence.setStart(text.currentNode, start);
+    sentence.setEnd(text.currentNode, start + codes.length);
+    const lines = [...sentence.getClientRects()];
+    expect(lines.length).toBeGreaterThan(0);
+    const { left, top, bottom, width } = question.getBoundingClientRect();
+    expect(top).toBeGreaterThanOrEqual(0);
+    for (const y of [top + 1, bottom - 1, ...lines.map((line) => (line.top + line.bottom) / 2)])
+      expect(root.elementFromPoint(left + width / 2, y)).toBe(question);
+    for (const id of ["#cancel-stop", "#confirm-stop"]) {
+      const button = find(id).getBoundingClientRect();
+      expect(button.top).toBeGreaterThanOrEqual(bottom);
+      expect(button.bottom).toBeLessThanOrEqual(window.innerHeight);
+    }
+
+    find("#cancel-stop").click();
+    await expect.poll(() => root.activeElement?.id).toBe("stop-access");
+    expect(root.querySelector("#confirm-stop")).toBeNull();
+  },
+);

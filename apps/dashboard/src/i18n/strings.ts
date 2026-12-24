@@ -855,6 +855,10 @@ export const en = {
   "cloud.demo_expired": "Cloud demo expired.",
   "cloud.demo_ended": "Cloud access for this demo has ended.",
   "cloud.ended": "Cloud access for this box has ended. It was stopped here or in Waitron Cloud.",
+  "cloud.replaced": "Another box has replaced this one in Waitron Cloud.",
+  "cloud.connect_replaced": "Connect this box again?",
+  "cloud.connect_replaced_help":
+    "If the Cloud owner approves, the other box loses its Cloud access, and printed QR codes will not open the menu until remote access is turned on here.",
   "cloud.takeover_unconfirmed": "Cloud says another box took over; this box could not confirm it.",
   "cloud.ended_help": "Connect again to add this venue to Waitron Cloud as a new venue.",
   "cloud.ended_help_live": "Connect again to use the same venue in Waitron Cloud.",
@@ -882,7 +886,7 @@ export const en = {
   "cloud.stop_help":
     "This ends this box’s current Cloud connection, including remote access and new backups. Local trading continues. Stored backups and subscriptions stay with this venue in Waitron Cloud; this does not cancel billing. Connect again later adds the box to Waitron Cloud as a new venue.",
   "cloud.stop_help_live":
-    "This ends this box’s current Cloud connection, including remote access and new backups. Local trading continues. Stored backups and subscriptions stay with this venue in Waitron Cloud; this does not cancel billing. Connecting again later uses the same venue in Waitron Cloud.",
+    "This ends this box’s current Cloud connection, including remote access and new backups. Printed QR codes will not open the menu. Local trading continues. Stored backups and subscriptions stay with this venue in Waitron Cloud; this does not cancel billing. Connecting again later uses the same venue in Waitron Cloud.",
   "cloud.state_unconfigured": "Not configured",
   "cloud.state_provisioning": "Setting up",
   "cloud.state_ready": "Configured",
@@ -909,6 +913,8 @@ export const en = {
     "Turning this off disconnects remote staff, including you if you use the staff address. Keep the local address available to turn it on again. Local use and your other Cloud services continue. Keep remote access on if you share public customer menus.",
   "cloud.remote_menu_help":
     "Turning this off takes shared customer menus offline. Local use and your other Cloud services continue. Sharing also needs the box’s guest menu certificate.",
+  "cloud.remote_off_menu_help":
+    "Printed QR codes open the menu only while remote access is on. Sharing also needs the box’s guest menu certificate.",
   "cloud.remote_turn_on": "Turn on remote access",
   "cloud.remote_turn_off": "Turn off remote access",
   "cloud.expires": "Code expires",
@@ -6266,6 +6272,10 @@ export const es: Record<StringKey, string> = {
   "cloud.demo_ended": "El acceso a Cloud de esta demo ha terminado.",
   "cloud.ended":
     "El acceso a Cloud de este servidor ha terminado. Se detuvo aquí o en Waitron Cloud.",
+  "cloud.replaced": "Otro servidor ha sustituido a este en Waitron Cloud.",
+  "cloud.connect_replaced": "¿Volver a conectar este servidor?",
+  "cloud.connect_replaced_help":
+    "Si el propietario de Cloud lo aprueba, el otro servidor perderá su acceso a Cloud y los códigos QR impresos no abrirán la carta hasta que se active el acceso remoto en este servidor.",
   "cloud.takeover_unconfirmed":
     "Cloud indica que otro servidor tomó el control; este servidor no pudo confirmarlo.",
   "cloud.ended_help":
@@ -6295,7 +6305,7 @@ export const es: Record<StringKey, string> = {
   "cloud.stop_help":
     "Esto termina la conexión actual de este servidor con Cloud, incluido el acceso remoto y las nuevas copias. La venta local continúa. Las copias guardadas y las suscripciones se quedan con este local en Waitron Cloud; no se cancela la facturación. Si vuelves a conectar más tarde, el servidor se añade a Waitron Cloud como un local nuevo.",
   "cloud.stop_help_live":
-    "Esto termina la conexión actual de este servidor con Cloud, incluido el acceso remoto y las nuevas copias. La venta local continúa. Las copias guardadas y las suscripciones se quedan con este local en Waitron Cloud; no se cancela la facturación. Si vuelves a conectar más tarde, el servidor usará el mismo local en Waitron Cloud.",
+    "Esto termina la conexión actual de este servidor con Cloud, incluido el acceso remoto y las nuevas copias. Los códigos QR impresos no abrirán la carta. La venta local continúa. Las copias guardadas y las suscripciones se quedan con este local en Waitron Cloud; no se cancela la facturación. Si vuelves a conectar más tarde, el servidor usará el mismo local en Waitron Cloud.",
   "cloud.state_unconfigured": "Sin configurar",
   "cloud.state_provisioning": "Configurando",
   "cloud.state_ready": "Configurado",
@@ -6323,6 +6333,8 @@ export const es: Record<StringKey, string> = {
     "Desactivarlo desconecta al personal remoto, incluido tú si usas la dirección del personal. Ten a mano la dirección local para volver a activarlo. El uso local y los demás servicios de Cloud continúan. Mantén el acceso remoto activado si compartes cartas públicas.",
   "cloud.remote_menu_help":
     "Al desactivarlo, las cartas públicas dejan de estar disponibles en línea. El uso local y los demás servicios de Cloud continúan. Para compartir las cartas, también necesitas el certificado de carta pública del servidor.",
+  "cloud.remote_off_menu_help":
+    "Los códigos QR impresos solo abren la carta con el acceso remoto activado. Para compartir las cartas, también necesitas el certificado de carta pública del servidor.",
   "cloud.remote_turn_on": "Activar el acceso remoto",
   "cloud.remote_turn_off": "Desactivar el acceso remoto",
   "cloud.expires": "El código caduca",

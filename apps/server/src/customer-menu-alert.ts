@@ -45,9 +45,11 @@ export function createCustomerMenuAlert(
       if (found === null || steady() - found.from < DOWN_AFTER_MS) return [];
       const held = await connection?.status().catch(() => undefined);
       const alert: Pick<OngoingAlert, "code"> =
-        held?.installation?.state === "revoked"
-          ? { code: "customer_menu.cloud_ended" }
-          : { code: "customer_menu.unreachable" };
+        held?.installation?.state !== "revoked"
+          ? { code: "customer_menu.unreachable" }
+          : held.installation.replaced
+            ? { code: "customer_menu.box_replaced" }
+            : { code: "customer_menu.cloud_ended" };
       return [
         {
           ...alert,

@@ -78,8 +78,9 @@ export function createCloudClientServices({
       if (!state?.lifecycle || state.publicKey !== publicKey) return;
       const c = state.lifecycle;
       if (refusal === "revoked") {
-        // Only a lifecycle request returns the chart, so leave a renewal possible.
-        if (state.environment === "test" && options.onEmergencyChart) delete c.lease;
+        // Only a lifecycle answer returns the chart, or says that another box took a real box's
+        // place, so leave a renewal possible.
+        if (state.environment === "production" || options.onEmergencyChart) delete c.lease;
         else markRevoked(c);
       } else if (JSON.stringify(c.lease) === used) delete c.lease;
       else return;

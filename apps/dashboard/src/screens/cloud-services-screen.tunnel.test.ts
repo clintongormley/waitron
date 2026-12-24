@@ -75,6 +75,7 @@ for (const [locale, on, off, theme] of [
       expect(el.shadowRoot!.textContent).not.toContain(
         locale === "en" ? "staff address" : "dirección del personal",
       );
+      expect(el.shadowRoot!.textContent).not.toContain(t("cloud.remote_off_menu_help"));
       button()!.click();
       await expect
         .poll(() => el.shadowRoot!.querySelector("[data-test=cloud-error]")?.textContent)
@@ -90,6 +91,12 @@ for (const [locale, on, off, theme] of [
       await expect
         .poll(() => el.shadowRoot!.querySelector("[data-test=remote-access-status]")?.textContent)
         .toContain(off);
+      const help = el.shadowRoot!.querySelector("[data-test=remote-access-status] + p");
+      expect(help?.textContent).toBe(t("cloud.remote_off_menu_help"));
+      if (locale === "en")
+        expect(help?.textContent).toBe(
+          "Printed QR codes open the menu only while remote access is on. Sharing also needs the box’s guest menu certificate.",
+        );
       expect(el.shadowRoot!.querySelector("#stop-access")).not.toBeNull();
       button()!.click();
       await expect.poll(() => writes.length).toBe(3);

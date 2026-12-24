@@ -58,6 +58,10 @@ export const galicianCloudServices = {
   "cloud.demo_expired": "Caducou a demostración de Cloud.",
   "cloud.demo_ended": "Rematou o acceso a Cloud desta demostración.",
   "cloud.ended": "Rematou o acceso deste servidor a Cloud. Detívose aquí ou en Waitron Cloud.",
+  "cloud.replaced": "Outro servidor substituíu este en Waitron Cloud.",
+  "cloud.connect_replaced": "Queres volver conectar este servidor?",
+  "cloud.connect_replaced_help":
+    "Se a persoa propietaria en Cloud o aproba, o outro servidor perderá o seu acceso a Cloud e os códigos QR impresos non abrirán a carta ata que se active o acceso remoto neste servidor.",
   "cloud.takeover_unconfirmed":
     "Cloud indica que outro servidor tomou o relevo. Este servidor non puido confirmalo.",
   "cloud.ended_help": "Volve conectar para engadir este local a Waitron Cloud como un local novo.",
@@ -86,7 +90,7 @@ export const galicianCloudServices = {
   "cloud.stop_help":
     "Isto pon fin á conexión actual deste servidor con Cloud, incluído o acceso remoto e as novas copias de seguridade. O local segue funcionando. As copias gardadas e as subscricións quedan neste local de Waitron Cloud. A facturación continúa. Se o conectas de novo, engadirase a Waitron Cloud como un local novo.",
   "cloud.stop_help_live":
-    "Isto pon fin á conexión actual deste servidor con Cloud, incluído o acceso remoto e as novas copias de seguridade. O local segue funcionando. As copias gardadas e as subscricións quedan neste local de Waitron Cloud. A facturación continúa. Se volves conectar o servidor, usará o mesmo local en Waitron Cloud.",
+    "Isto pon fin á conexión actual deste servidor con Cloud, incluído o acceso remoto e as novas copias de seguridade. Os códigos QR impresos non abrirán a carta. O local segue funcionando. As copias gardadas e as subscricións quedan neste local de Waitron Cloud. A facturación continúa. Se volves conectar o servidor, usará o mesmo local en Waitron Cloud.",
   "cloud.state_unconfigured": "Sen configurar",
   "cloud.state_provisioning": "Configurando",
   "cloud.state_ready": "Configurado",
@@ -112,6 +116,8 @@ export const galicianCloudServices = {
     "Ao desactivalo, o persoal perderá o acceso remoto, ti tamén se usas o enderezo do persoal. Conserva o enderezo local para activalo de novo. O uso local e os demais servizos de Cloud continúan. Mantén activo o acceso remoto se compartes cartas públicas.",
   "cloud.remote_menu_help":
     "Ao desactivalo, as cartas compartidas deixan de estar dispoñibles en liña. O uso local e os demais servizos de Cloud continúan. Para compartir cartas tamén cómpre o certificado de cartas públicas do servidor.",
+  "cloud.remote_off_menu_help":
+    "Os códigos QR impresos só abren a carta co acceso remoto activado. Para compartir cartas tamén cómpre o certificado de cartas públicas do servidor.",
   "cloud.remote_turn_on": "Activa o acceso remoto",
   "cloud.remote_turn_off": "Desactiva o acceso remoto",
   "cloud.expires": "O código caduca",

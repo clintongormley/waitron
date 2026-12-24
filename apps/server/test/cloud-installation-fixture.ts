@@ -40,6 +40,7 @@ export async function installationFixture(
     offline = false,
     revoked = false,
     emergencyChart: string | undefined,
+    wentLive: true | undefined,
     patch: Record<string, unknown> = {},
     delay = async () => {},
     failure = "",
@@ -173,7 +174,7 @@ export async function installationFixture(
     const operation = String(values[4]);
     if (revoked && !(values[2] === "revoke" && replies.has(operation))) {
       res.writeHead(403);
-      res.end(JSON.stringify({ error: "revoked", emergencyChart }));
+      res.end(JSON.stringify({ error: "revoked", emergencyChart, wentLive }));
       return;
     }
     if (!replies.has(operation)) {
@@ -255,6 +256,10 @@ export async function installationFixture(
     revoke: (chart?: string) => {
       revoked = true;
       emergencyChart = chart;
+    },
+    replaceByLiveBox: () => {
+      revoked = true;
+      wentLive = true;
     },
     isRevoked: () => revoked,
     /** Cloud accepts another pairing after a stop. */

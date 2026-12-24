@@ -32,6 +32,7 @@ import { cloudEndingMenus, cloudEndingMenusStyles } from "./cloud-ending-menus.j
 import { cloudEnded } from "./cloud-ended.js";
 import { priceDisplay } from "./cloud-price-display.js";
 import { cloudRefusalAction } from "./cloud-refusal-action.js";
+import { cloudStopQuestion } from "./cloud-stop-question.js";
 import { cloudRequestAction, cloudVenueRefused } from "./cloud-venue-refused.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import {
@@ -881,7 +882,11 @@ export class CloudServicesScreen extends LitElement {
           observedAt: null,
         }));
     const remoteHelp = t(
-      s.environment === "production" ? "cloud.remote_menu_help" : "cloud.remote_help",
+      s.environment !== "production"
+        ? "cloud.remote_help"
+        : s.remoteAccessEnabled
+          ? "cloud.remote_menu_help"
+          : "cloud.remote_off_menu_help",
     );
     return html`<p role="status">${t(`cloud.access_${installation?.state ?? "pending"}`)}</p>
       <dl>
@@ -977,42 +982,13 @@ export class CloudServicesScreen extends LitElement {
               >`
             : nothing
         }
-        ${
-          this.confirmingStop
-            ? html`<div role="group" aria-label=${t("cloud.stop")}>
-                <p>
-                  ${t(s.demo ? "cloud.demo_stop_help" : s.environment === "production" ? "cloud.stop_help_live" : "cloud.stop_help")}
-                </p>
-                <wt-form-actions>
-                  <wt-button
-                    id="cancel-stop"
-                    slot="cancel"
-                    .disabled=${this.busy}
-                    @click=${() => {
-                      this.confirmingStop = false;
-                    }}
-                    >${t("cloud.cancel_stop")}</wt-button
-                  >
-                  <wt-button
-                    id="confirm-stop"
-                    variant="danger"
-                    .disabled=${this.busy}
-                    @click=${() => {
-                      void this.#run(() => this.api.revokeCloudConnection());
-                    }}
-                    >${t("cloud.confirm_stop")}</wt-button
-                  >
-                </wt-form-actions>
-              </div>`
-            : html`<wt-button
-                id="stop-access"
-                .disabled=${this.busy}
-                @click=${() => {
-                  this.confirmingStop = true;
-                }}
-                >${t("cloud.stop")}</wt-button
-              >`
-        }
+        ${cloudStopQuestion(
+          s,
+          this.confirmingStop,
+          this.busy,
+          (asking) => (this.confirmingStop = asking),
+          () => void this.#run(() => this.api.revokeCloudConnection()),
+        )}
       </div>`;
   }
   #errorLine(code: string | null | undefined) {
@@ -1055,6 +1031,7 @@ export class CloudServicesScreen extends LitElement {
         }}
         >${label}</wt-button
       >`;
+    const reconnect = () => this.api.reconnectCloudConnection();
     const error = this.error || s.replacementError;
     const checking = s.configured && (s.state === "awaiting_cloud" || s.state === "awaiting_local");
     return html`<wt-card>
@@ -1154,10 +1131,12 @@ export class CloudServicesScreen extends LitElement {
                         }`
                 : s.state === "complete"
                   ? s.installation?.state === "revoked"
-                    ? cloudEnded(s, s.installation, () =>
-                        button("connect-again", t("cloud.connect_again"), () =>
-                          this.api.reconnectCloudConnection(),
-                        ),
+                    ? cloudEnded(
+                        s,
+                        s.installation,
+                        () => button("connect-again", t("cloud.connect_again"), reconnect),
+                        this.busy,
+                        () => void this.#run(reconnect),
                       )
                     : html`<p role="status">${t("cloud.connected")}</p>
                         ${s.skippedMenus?.map((menu) => html`<p><wt-notice duration="0">${fill("cloud.skipped_menu", { menu })}</wt-notice></p>`)}
