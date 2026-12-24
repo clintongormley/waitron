@@ -188,8 +188,11 @@ function wordsFor(
       details: {
         body,
         rows: [
-          [fillTemplate(words.previous, { previousAccount: "" }).trim(), previousAccount],
-          [fillTemplate(words.current, { newAccount: "" }).trim(), newAccount],
+          [
+            fillTemplate(words.previous, { previousAccount: "" }).trim().replace(/:$/, ""),
+            previousAccount,
+          ],
+          [fillTemplate(words.current, { newAccount: "" }).trim().replace(/:$/, ""), newAccount],
         ],
         notice: [words.check],
       },

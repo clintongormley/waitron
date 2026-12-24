@@ -124,8 +124,9 @@ it("shows the masked account on its own line in the bank warning", async () => {
   expect(deps.send).toHaveBeenCalledWith(
     expect.anything(),
     expect.objectContaining({
+      text: expect.stringContaining("Before: none\nNow: ES••••1234"),
       html: expect.stringMatching(
-        /cid:logo@waitron.*<h3[^>]*>The bank account was changed<\/h3>.*<tr>.*Before.*<td[^>]*>none<.*<\/tr><tr>.*Now.*<td[^>]*>ES••••1234<.*If you do not recognise/s,
+        /cid:logo@waitron.*<h3[^>]*>The bank account was changed<\/h3>.*<tr>.*>Before<.*<td[^>]*>none<.*<\/tr><tr>.*>Now<.*<td[^>]*>ES••••1234<.*If you do not recognise/s,
       ),
       attachments: [expect.objectContaining({ cid: "logo@waitron" })],
     }),
