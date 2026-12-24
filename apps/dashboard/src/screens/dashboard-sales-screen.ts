@@ -494,24 +494,21 @@ export class SalesScreen extends LitElement {
       this.close = null;
       this.period = null;
     }
-    if (this.#rangeRunsBackwards()) {
-      this.drawerRetry = null;
-      this.#queries.release("getDailyClose");
-      this.#queries.release("getSalesPeriod");
-      return;
-    }
-    const { from, to } = this;
+    const range = this.#rangeRunsBackwards() ? this.overpaidReport : this;
+    if (range !== this) this.drawerRetry = null;
+    if (!range) return;
+    const { from, to } = range;
     try {
-      if (this.from === this.to) {
+      if (from === to) {
         this.#queries.release("getSalesPeriod");
-        await this.#queries.watch("getDailyClose", [this.from], (value) => {
-          this.close = value;
+        await this.#queries.watch("getDailyClose", [from], (value) => {
+          if (!this.#rangeRunsBackwards()) this.close = value;
           this.overpaidReport = { report: value.overpaid, from, to };
         });
       } else {
         this.#queries.release("getDailyClose");
-        await this.#queries.watch("getSalesPeriod", [this.from, this.to], (value) => {
-          this.period = value;
+        await this.#queries.watch("getSalesPeriod", [from, to], (value) => {
+          if (!this.#rangeRunsBackwards()) this.period = value;
           this.overpaidReport = { report: value.overpaid, from, to };
         });
       }

@@ -219,6 +219,7 @@ export const QUERY_DEPENDENCIES = {
     "table_merges",
   ],
   getDailyClose: [
+    "persons",
     "sale_reissues",
     "sale_lines",
     "settings.business_day",
@@ -232,6 +233,7 @@ export const QUERY_DEPENDENCIES = {
     "day_cutover_changes",
   ],
   getSalesPeriod: [
+    "persons",
     ...OVERPAID_READS,
     "sale_reissues",
     "settings.business_day",

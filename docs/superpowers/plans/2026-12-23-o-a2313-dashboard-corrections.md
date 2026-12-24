@@ -390,6 +390,7 @@ files:
 - apps/dashboard/src/widgets/order-money.test.ts
 - docs/superpowers/plans/2026-12-23-o-a2313-dashboard-corrections.md
 - apps/dashboard/src/api/reporting-api.ts
+- apps/dashboard/src/api/live-queries.ts
 - apps/dashboard/src/i18n/strings.ts
 - apps/dashboard/src/i18n/strings/sales-gl.ts
 - apps/dashboard/src/i18n/strings/sales.ts

@@ -2,7 +2,7 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import type { DataTableColumn } from "./wt-data-table.js";
 
 export interface DataTableTotalsRow {
-  label: string;
+  label: string | TemplateResult;
   spanEmptyColumns?: boolean;
   cells: Readonly<Record<string, string | number | TemplateResult>>;
 }

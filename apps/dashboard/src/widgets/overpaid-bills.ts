@@ -1,4 +1,4 @@
-import { html, nothing } from "lit";
+import { html, nothing, type TemplateResult } from "lit";
 import { ref } from "lit/directives/ref.js";
 import { formatBusinessDate, tableNoMatches } from "@waitron/dashboard-kit";
 import { centsToDecimal, stringToCents, formatDateRange, formatMoney } from "@waitron/shared";
@@ -44,10 +44,13 @@ export class OverpaidBills {
   #opened = false;
   status = "waiting";
   readonly start = (node?: Element) => {
-    if (!node || this.#opened) return;
-    this.#opened = true;
+    if (!node) return;
     const table = node as HTMLElementTagNameMap["wt-data-table"];
-    void table.updateComplete.then(() => table.resetColumnView("status", "day"));
+    void table.updateComplete.then(() => {
+      if (this.#opened) table.chooseFilter("status", this.status ? [this.status] : []);
+      else table.resetColumnView("status", "day");
+      this.#opened = true;
+    });
   };
   readonly changed = (event: CustomEvent<{ filters: Record<string, string> }>) => {
     this.status = event.detail.filters.status ?? "waiting";
@@ -91,18 +94,25 @@ export function renderOverpaidBills(
   const locale = currentLocale();
   const title = t("sales.overpaid_title");
   const waitingLabel = t("sales.waiting");
-  const keptLabel = t("sales.kept") + " · " + formatDateRange(from, to, locale);
+  const keptLabel = t("sales.kept") + " · ";
+  const dates = formatDateRange(from, to, locale);
   const stateOf = (row: Row) => (row.keptBy === undefined ? "waiting" : "kept");
   const kept = report.rows.filter((row) => stateOf(row) === "kept");
   const keptTotal = centsToDecimal(kept.reduce((sum, row) => sum + stringToCents(row.amount), 0));
-  const total = (label: string, amount: string) => ({
+  const total = (label: string | TemplateResult, amount: string) => ({
     label,
     spanEmptyColumns: true,
     cells: { amount: formatMoney(amount, locale) },
   });
   const totals =
     links.status === ""
-      ? [total(waitingLabel, report.total), total(keptLabel, keptTotal)]
+      ? [
+          total(waitingLabel, report.total),
+          total(
+            html`${keptLabel}<span style="display:inline-block;max-width:100%">${dates}</span>`,
+            keptTotal,
+          ),
+        ]
       : links.status === "kept"
         ? kept.length
           ? [total(t("sales.total"), keptTotal)]
@@ -148,7 +158,7 @@ export function renderOverpaidBills(
         value: stateOf,
         options: [
           { value: "waiting", label: waitingLabel },
-          { value: "kept", label: keptLabel },
+          { value: "kept", label: keptLabel + dates },
         ],
       },
     },

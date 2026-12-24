@@ -865,6 +865,15 @@ describe("dashboard-sales-screen", () => {
     expect(body()).toContain("Marta");
     expect(body()).not.toContain("Not settled");
     expect(total()).toContain("€3.15");
+    vi.mocked(api.getSalesPeriod).mockResolvedValueOnce(period);
+    await setDate(el, "to", "2026-12-24");
+    await flush(el);
+    expect(root.querySelector("[data-test=overpaid-table]")).toBeNull();
+    sessionStorage.removeItem("waitron.sales.overpaid");
+    await setDate(el, "to", "2026-12-23");
+    await flush(el);
+    expect(body()).toContain("Marta");
+    expect(total()).toContain("€3.15");
     (list().host as HTMLElementTagNameMap["wt-data-table"]).clearFilters();
     await flush(el);
     expect(list().querySelectorAll("tbody tr")).toHaveLength(2);
@@ -888,7 +897,7 @@ describe("dashboard-sales-screen", () => {
     expect(fresh.querySelector("tbody")?.textContent).not.toContain("Marta");
   });
 
-  it.each(["es-ES", "gl-ES"] as const)(
+  it.each(["es-ES", "gl-ES", "ca-ES", "ca-ES-valencia"] as const)(
     "fits the amounts and keeps the date range together on a phone in %s",
     async (locale) => {
       const { innerWidth, innerHeight } = window;
@@ -937,12 +946,24 @@ describe("dashboard-sales-screen", () => {
       await flush(el);
       await document.fonts.ready;
       expect(list.querySelector("tbody")?.textContent).toContain("Francisco");
-      const label = list.querySelector("tfoot tr:last-child th")!;
-      const date = document.createRange();
-      const text = [...label.childNodes].find((node) => node.textContent?.includes("22"))!;
-      date.selectNodeContents(text);
-      date.setStart(text, text.textContent!.indexOf("22"));
-      expect(date.getClientRects()).toHaveLength(1);
+      const dateLines = (start: string) => {
+        const label = list.querySelector("tfoot tr:last-child th")!;
+        const walker = document.createTreeWalker(label, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode()) {
+          const text = walker.currentNode;
+          const offset = text.textContent!.indexOf(start);
+          if (offset < 0) continue;
+          const date = document.createRange();
+          date.selectNodeContents(text);
+          date.setStart(text, offset);
+          return date.getClientRects().length;
+        }
+        return 0;
+      };
+      expect(dateLines("22")).toBe(1);
+      await setDate(el, "from", "2026-11-28");
+      await flush(el);
+      expect(dateLines("28")).toBe(1);
       expect(
         list.querySelector("tbody tr td:last-child")!.getBoundingClientRect().right,
       ).toBeLessThanOrEqual(list.host.getBoundingClientRect().right + 1);
@@ -966,7 +987,9 @@ describe("dashboard-sales-screen", () => {
         },
       ],
     };
-    const api = stubApi({ getDailyClose: vi.fn().mockResolvedValue({ ...close, overpaid }) });
+    const liveData = new LiveData();
+    const getDailyClose = vi.fn().mockResolvedValue({ ...close, overpaid });
+    const api = Object.assign(stubApi({ getDailyClose }), { liveData });
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
     await flush(el);
     const table = reportRoot(el.shadowRoot!, "overpaid");
@@ -976,6 +999,14 @@ describe("dashboard-sales-screen", () => {
     await flush(el);
     expect(table.querySelector("tbody")?.textContent).toContain("Kept as tip by Ana");
     expect(table.querySelector("tbody")?.textContent).toContain("€0.00");
+    getDailyClose.mockResolvedValue({
+      ...close,
+      overpaid: { ...overpaid, rows: [{ ...overpaid.rows[0], keptBy: "Jo" }] },
+    });
+    liveData.invalidate([{ type: "persons", id: "staff" }]);
+    await vi.waitFor(() =>
+      expect(table.querySelector("tbody")?.textContent).toContain("Kept as tip by Jo"),
+    );
   });
 
   it("shows overpaid bills by day and period, without explanations under the figures", async () => {
@@ -1422,6 +1453,38 @@ describe("dashboard-sales-screen", () => {
     expect(api.getDailyClose).toHaveBeenCalledTimes(1);
     expect(api.getSalesPeriod).not.toHaveBeenCalled();
   });
+});
+
+it("refreshes the last overpaid list when a bill settles during a date edit", async () => {
+  const liveData = new LiveData();
+  const row = {
+    billId: "seven",
+    tableName: "Table 7",
+    billName: null,
+    billNumber: 1,
+    orderNumber: 21,
+    day: close.businessDay,
+    amount: "12.00",
+  };
+  const getDailyClose = vi.fn().mockResolvedValue({
+    ...close,
+    overpaid: { ...close.overpaid, count: 1, total: row.amount, rows: [row] },
+  });
+  const api = Object.assign(stubApi({ getDailyClose }), { liveData });
+  const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", {
+    api,
+    reportDay: close.businessDay,
+  });
+  await flush(el);
+  const table = () => el.shadowRoot!.querySelector("[data-test=overpaid-table]");
+  expect(table()).toBeTruthy();
+  await setDate(el, "to", "2025-01-01");
+  await flush(el);
+  expect(table()).toBeTruthy();
+  getDailyClose.mockResolvedValue(close);
+  liveData.invalidate([{ type: "bill_kept_tips", id: "seven" }]);
+  await vi.waitFor(() => expect(table()).toBeNull());
+  expect(el.shadowRoot!.querySelector("[data-test=daily-close]")).toBeNull();
 });
 
 it("refreshes the selected daily report after a sale", async () => {
