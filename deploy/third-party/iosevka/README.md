@@ -10,7 +10,8 @@ No Iosevka font file. The box carries a table of letter pictures made from the f
 machine, and committed to this repository as `packages/printing/src/glyphs.ts`: one picture per
 character, 12 dots wide and 30 dots tall, the font drawn at 24 pixels with its baseline 24 dots
 below the top of the picture, a dot inked when at least half of its area is inside the letter's
-outline. The command that made it, run from the repository root:
+outline. The table also holds larger pictures made from the font by the same rule: every character
+at twice that size, and the digits 0 to 9 at 3 to 8 times it. The command that made it, run from the repository root:
 
 ```sh
 node packages/printing/scripts/build-glyph-table.mjs IosevkaTerm-Bold.ttf packages/printing/src/glyphs.ts

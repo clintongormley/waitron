@@ -1808,11 +1808,14 @@ Every line is drawn on the server as a 1-bit picture and sent with `GS v 0`, one
 (`EscBuilder`, `packages/printing/src/escpos.ts`): 30 dots tall, or 60 for a double-size line, which
 draws each letter twice as wide and twice as tall on half as many columns (`textBandHeight` and
 `drawTextBand`, `packages/printing/src/raster-text.ts`). A bold line draws each letter over itself
-shifted one dot right, kept inside its 12-dot cell (`embolden`). Each letter is a 12-dot-wide picture
+shifted one dot right, kept inside its 12-dot cell (`embolden`); an enlarged letter is shifted by up
+to as many dots as it is times larger (`emboldenEnlarged`). Each letter is a 12-dot-wide picture
 from a table derived from the font Iosevka Term Bold (`packages/printing/src/glyphs.ts`, made by
-`packages/printing/scripts/build-glyph-table.mjs`; the licence ships from `deploy/third-party/iosevka/`),
-so what prints does not depend on the character tables a printer holds. Outside the calibration
-ruler page, a line's picture is as wide as the printer's dots across for its paper width and
+`packages/printing/scripts/build-glyph-table.mjs`; the licence ships from `deploy/third-party/iosevka/`).
+Large letters are not the small ones enlarged: the table also holds every character drawn from the
+font at twice the size, and the digits at 3 to 8 times for the collection number
+(`collectionNumberRaster`), so their edges are smooth (A2363). What prints therefore does
+not depend on the character tables a printer holds. Outside the calibration ruler page, a line's picture is as wide as the printer's dots across for its paper width and
 resolution, 360, 384, 512 or 576 (`textGrid`, `packages/printing/src/layout.ts`, which says where
 each number comes from; 576 is unmeasured), and its text sits on a grid of 30 columns on 58mm paper
 and 42 on 80mm whatever the resolution, centred in the picture. Text is passed through `prepareText`
@@ -1832,14 +1835,15 @@ printer commands, not pictures.
 The print preview shows the job's own pictures, and the text it reports is read back from them
 (`apps/server/src/print-job-preview.ts`, through `readRasterText` in
 `packages/printing/src/raster-text.ts`, which matches each 12-dot cell against the glyph table and
-its bold form, and reads a double-size line from one dot of each 2×2 block, keeping that reading only
-when redrawing it gives the same picture; a receipt's dividing line, a bar 2 dots thick across the
+its bold form, and each whole cell of an enlarged line against the pictures at that size, refusing a
+line with ink outside its cells; a receipt's dividing line, a bar 2 dots thick across the
 text grid (`drawRuleBand`), reads as a dash in every column). A
 test reads a payload's printed text the same way, with `printedLines`
 (`apps/server/src/testing/decode-ticket.ts`), which fails the test when the preview stops at an
 unsupported command or is cut short instead of hiding the rest of the ticket.
 When characters look identical on paper, the reader returns the first match in the table.
-For example, a no-break space reads as a space and an en dash reads as a hyphen.
+For example, a no-break space reads as a space, and at normal size an en dash reads as a hyphen; at
+double size those two dashes differ and each reads as itself.
 A full line of em dashes reads back as em dashes because its bar sits one dot below the
 centred dividing line. Built in #367; the QR size rule and the calibration wizard in
 #689; text drawn as pictures, and the wizard's character step removed, in C107 (2026-10-01).
