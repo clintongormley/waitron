@@ -113,7 +113,6 @@ export class GuestBasket {
 
   #rejected = new Set<string>();
   #check?: checks.BasketCheck;
-
   #contact = { name: "", email: "" };
   #validate = false;
 
@@ -121,10 +120,9 @@ export class GuestBasket {
     return this.#collectionAt !== undefined && this.#check?.what === "checking";
   }
 
-  resumeRefusal(response: Response, body?: string) {
+  resumeRefusal(response: Response, body?: string, refusal?: string) {
     if (body) {
-      this.#party.restore(body);
-
+      this.#party.restore(body, refusal);
       return;
     }
     // Refusals index the original rows, including dishes absent from the current menu.
@@ -196,7 +194,7 @@ export class GuestBasket {
       current.what = language ? await checks.tableRefusal(error) : "failed";
     }
     if (this.#check !== current) return;
-    this.#party.checked(current.warnings);
+    this.#party.checked(current.warnings, send && ["checked", "price"].includes(current.what));
     this.refresh(false, this.#check.key ? undefined : current.what);
   }
 
@@ -888,6 +886,11 @@ export class GuestBasket {
             }
           }
           const collection = { at: collectionAt, language, name, email };
+          const shown =
+            warning &&
+            result?.warnings?.filter(({ key }) => basket.dishes.some((dish) => dish.key === key));
+          if (shown && shown.length && basket.table)
+            Object.assign(basket.table, { warnings: shown });
           const body = pay ? { ...basket, collection } : basket;
           void this.#verify(pass, ids, body, pay, billId ? menu.language : undefined, !!billId);
         }}

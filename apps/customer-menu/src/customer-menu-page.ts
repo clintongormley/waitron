@@ -358,7 +358,7 @@ export class CustomerMenuPage extends LitElement {
   recoveredBody?: string;
   showRefusal(response: Response) {
     if (!this.#basket || this.orderState !== "open") return;
-    this.#basket.resumeRefusal(response, this.recoveredBody);
+    this.#basket.resumeRefusal(response, this.recoveredBody, this.orderRefusal);
     const { text } = guestMenuWords(this.menu!.language, this.defaultLanguage);
     void this.#showDetail({ kind: "basket", name: text.yourOrder! });
   }
