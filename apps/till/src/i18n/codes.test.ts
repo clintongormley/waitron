@@ -1540,7 +1540,7 @@ it.each(["ca-ES", "ca-ES-valencia"])("joins the payments on account in %s", (loc
 it("joins the payments on account in Galician", () => {
   const params = { invoiceNumbers: ["S/90", "S/91", "S/92"] };
   expect(codeMessage("give_back.paid_by_advance", "gl-ES", params)).toBe(
-    "Este prato pagouse cos pagamentos á conta S/90, S/91 e S/92.",
+    "Este prato pagouse cos pagamentos a conta S/90, S/91 e S/92.",
   );
 });
 
@@ -1611,13 +1611,13 @@ it("says the bill took the payment on account off, naming the bill when it is kn
     "This advance payment was taken off the bill A/45, so dishes or goodwill cannot be refunded from this ticket or invoice.",
   );
   expect(codeMessage("advance.taken_off_final_invoice", "es", params)).toBe(
-    "Este pago a cuenta se descontó en la cuenta A/45, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
+    "Este pago a cuenta se descontó de la cuenta A/45, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
   );
   expect(codeMessage("advance.taken_off_final_invoice", "en")).toBe(
     "This advance payment was taken off the bill, so dishes or goodwill cannot be refunded from this ticket or invoice.",
   );
   expect(codeMessage("advance.taken_off_final_invoice", "es")).toBe(
-    "Este pago a cuenta se descontó en la cuenta, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
+    "Este pago a cuenta se descontó de la cuenta, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
   );
 });
 
@@ -1629,8 +1629,8 @@ it.each([
   ],
   [
     "es",
-    "Este pago a cuenta se descontó en la cuenta A/45, que aún no está pagada del todo, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
-    "Este pago a cuenta se descontó en la cuenta, que aún no está pagada del todo, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
+    "Este pago a cuenta se descontó de la cuenta A/45, que aún no está pagada del todo, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
+    "Este pago a cuenta se descontó de la cuenta, que aún no está pagada del todo, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
   ],
 ])(
   "says the bill is not fully paid yet, whether or not it can be reopened, in %s",
@@ -2071,7 +2071,7 @@ it.each([
   [
     "advance_taken_off",
     "This advance payment was already taken off the bill, so it cannot become a full invoice.",
-    "Este pago a cuenta ya se descontó en la cuenta, así que no se puede convertir en factura completa.",
+    "Este pago a cuenta ya se descontó de la cuenta, así que no se puede convertir en factura completa.",
   ],
 ] as const)("words sale.reissue_not_admitted for %s in English and Spanish", (reason, en, es) => {
   const params = { saleId: "s1", reason };

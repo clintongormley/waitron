@@ -723,12 +723,15 @@ On a table's receipt that took off payments with their own receipt or invoice, o
 payment, **Refund** can also refund what those payments hold, after the receipt's own payments. Their receipts or invoices are
 then filed at zero, and the table's receipt is restated without them.
 
-While the bill that took such a payment off is printed but not fully paid, **Refund** on the
-payment's own receipt or invoice refunds the money and corrects both documents. The bill then asks
-for the new amount. If the bill's receipt is from an earlier business day, you need **Issue
-corrective receipts and invoices**, or the PIN of someone who has it. Once the bill is fully paid, or
-recorded as unpaid with **Close without paying**, **Refund** there refunds only the payment's tip.
-Refund dishes or an amount from the bill's own receipt once it is paid.
+When a guest has paid part of a bill with a receipt or invoice of their own, you can still refund
+that payment after the bill is printed, as long as the bill is not fully paid. Choose **Refund** on
+the payment's own receipt or invoice. This refunds the money and corrects both documents, and the
+bill then asks for the new amount. If the bill's receipt is from an earlier business day, you need
+**Issue corrective receipts and invoices**, or the PIN of someone who has it.
+
+Once the bill is fully paid, or closed with **Close without paying** or **Defer payment**,
+**Refund** there refunds only the payment's tip. To refund dishes or an amount once the bill is
+paid, use **Refund** on the bill's own receipt.
 
 Choose a reason under **Why**. A reason such as **Other** also asks for a note. Choose **Next**.
 If you chose **Dishes** and left every dish unticked, the list shows a message in red.
