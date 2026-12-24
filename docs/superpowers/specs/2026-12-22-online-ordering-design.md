@@ -237,12 +237,12 @@ seat.
 - The till beeps and buzzes where supported on arrival and every 20 seconds while waiting. On its PIN screen
   it still beeps and shows “Table 12 is waiting”. **Review** asks for the PIN before showing details.
   A sleeping phone shows the bar when it wakes.
-- **Proposal awaiting the owner’s answer.** If nobody answers within 90 seconds of the order reaching the box,
-  the bar, beep and buzz also reach every open till serving that room. This covers a busy, signed-out,
+- **Owner decision, 24 Dec at 14:29.** If nobody answers within 90 seconds of the order reaching the box,
+  the bar, beep and buzz also reach every open till serving that room. The same delay applies without an assigned device. This covers a busy, signed-out,
   sleeping or switched-off device. Waiting alone never sends an order.
 - Only **Review** opens the window with the table, guests, reasons, dishes, total, allergy answer and what
   each dish contains. Escape or a press outside closes it without answering. The bar stays until someone
-  answers or the guest takes the order back. Then the window closes everywhere and the next order stays in the bar.
+  answers, the guest takes the order back or the visit ends. Then the window closes everywhere and the next order stays in the bar.
 - **Accept** rechecks the order and sends it once if it still qualifies. If the check fails, show the reason.
   **Decline** stops phone orders at that table until a waiter seats it or chooses **Allow online orders**.
 - A dish ordered by a guest says **Online** where the waiter's name would be. A waiter's dish that a guest sends with
