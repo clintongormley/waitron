@@ -76,11 +76,7 @@ import { managementPayments } from "./testing/later-sale-date-fixture.js";
 import { testCardFollowUp } from "./testing/card-follow-up.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { seedCashWithTip } from "./testing/bill-payment-fixture.js";
-import {
-  abandonExpiredOrders,
-  recoverCheckout,
-  requestCheckoutCancellation,
-} from "./online-payment-result.js";
+import { abandonExpiredOrders, requestCheckoutCancellation } from "./online-payment-result.js";
 import "./errors.js";
 
 let venue: BillVenue;
@@ -499,11 +495,8 @@ it.each(["table", "collection"])(
       "https://example.org",
     );
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(log).toHaveBeenCalledWith(
-      "warn",
-      "payment.checkout_failed",
-      expect.objectContaining({ status: 400 }),
-    );
+    const refusal = expect.objectContaining({ status: 400 });
+    expect(log).toHaveBeenCalledWith("warn", "payment.checkout_failed", refusal);
     expect(reply).toEqual({ state: "cancelled" });
     expect(await venue.db.select().from(payments)).toMatchObject([
       { state: "failed", resolutionOutcome: "failed" },
@@ -513,13 +506,16 @@ it.each(["table", "collection"])(
 );
 
 it("keeps the hold when saving a first refusal fails", async () => {
-  const { checkout } = await customerOrder();
+  const { checkout, deps } = await customerOrder();
+  const log = vi.fn();
+  Object.assign(deps, { log });
   await venue.db.run(sql`CREATE TRIGGER refuse_release BEFORE UPDATE ON ${payments}
     WHEN NEW.state = 'failed' BEGIN SELECT RAISE(ABORT, 'write failed'); END`);
   try {
     const fetch = async () => Response.json({}, { status: 403 });
     const start = checkout(sumupClient({ apiKey: "test", merchantCode: "MC", fetch }).hosted);
     expect(await start()).toEqual({ state: "waiting" });
+    expect(log).toHaveBeenCalledWith("warn", "payment.checkout_release_failed", expect.anything());
     expect(await venue.db.select().from(payments)).toMatchObject([{ state: "initiated" }]);
     expect(await venue.db.select().from(billPayments)).toMatchObject([{ state: "pending" }]);
   } finally {
@@ -547,22 +543,24 @@ it("does not recreate a page if Cancel arrives during the retry lookup", async (
 });
 
 it("stops a retry when the box steps down during the final payment read", async () => {
-  const { reserve, deps } = await customerOrder();
-  const { paymentRef } = await reserve();
+  const { reserve, deps, checkout } = await customerOrder();
+  await reserve();
   const initiate = vi.fn().mockRejectedValue(new Error("unexpected create"));
-  const result = await recoverCheckout(
-    venue.db,
-    { provider: "sumup", initiate, lookup: async () => null, cancel: async () => "unresolved" },
-    { paymentRef, amount: decimal("27"), currency: "EUR" },
-    null,
-    () => {
-      const ready = deps.admission.snapshot().state === "ready";
-      if (ready) queueMicrotask(() => deps.admission.requireRestart());
-      return ready;
+  const start = checkout({
+    provider: "sumup",
+    initiate,
+    lookup: async () => {
+      const ready = deps.admission.snapshot();
+      vi.spyOn(deps.admission, "snapshot").mockImplementationOnce(() => {
+        queueMicrotask(() => deps.admission.requireRestart());
+        return ready;
+      });
+      return null;
     },
-    "https://example.org",
-  );
-  expect(result).toBeNull();
+    cancel: async () => "unresolved",
+  });
+  expect(await start()).toEqual({ state: "waiting" });
+  expect(deps.admission.snapshot().state).not.toBe("ready");
   expect(initiate).not.toHaveBeenCalled();
 });
 

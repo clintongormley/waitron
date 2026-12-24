@@ -306,7 +306,13 @@ export async function startOnlinePayment(
           return { state: "cancelled" } as const;
         },
         deps.log,
-      ).catch((failure: unknown) => checkoutFailure(deps, saved!, failure));
+      ).catch((failure: unknown) => {
+        deps.log?.("warn", "payment.checkout_release_failed", {
+          paymentRef,
+          error: failure instanceof Error ? failure.name : "unknown",
+        });
+        return null;
+      });
     });
     if (result?.state === "cancelled") return result;
     if (!result) return waiting;

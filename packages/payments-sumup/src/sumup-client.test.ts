@@ -1309,8 +1309,15 @@ describe("SumUp hosted checkout", () => {
       const error = await hosted.initiate(start).catch((cause: unknown) => cause);
       expect(error).toBeInstanceOf(Error);
       expect(error instanceof CheckoutCreationRefused).toBe([400, 401, 403].includes(status));
+      if (error instanceof CheckoutCreationRefused) expect(error.status).toBe(status);
     },
   );
+
+  it.each(["", "unreadable"])("classifies a 401 with body %j", async (body) => {
+    const { hosted } = setup(new Response(body, { status: 401 }));
+    const expected = body ? SyntaxError : CheckoutCreationRefused;
+    await expect(hosted.initiate(start)).rejects.toBeInstanceOf(expected);
+  });
 
   it("keeps the successful transaction code separate from the refund ID", async () => {
     const timestamp = "2026-12-22T13:41:00.000Z";
