@@ -1174,7 +1174,7 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
         await new Promise<void>((resolve) => {
           replies.push(resolve);
         });
-      if (posts.length === 1) return new Response(null, { status: 503 });
+      if (posts.length === 1 || posts.length === 3) return new Response(null, { status: 503 });
       if (posts.length === 2) call = "calling";
       else billRequested = true;
       url = "/_order/api/table/a";
@@ -1271,7 +1271,7 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
   await expect.element(page.getByText("Terrace", { exact: true })).toBeVisible();
   await expect.element(waiter).toHaveAttribute("aria-busy", "true");
   replies[2]!();
-  const failed = page.getByText("Request unsuccessful, please try again.");
+  const failed = page.getByRole("alert").getByText("Request unsuccessful, please try again.");
   await expect.element(failed).toBeVisible();
   movedName = "Window";
   await vi.advanceTimersByTimeAsync(10000);
@@ -1279,16 +1279,32 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
   await expect.element(failed).toBeVisible();
   await waiter.click();
   await vi.advanceTimersByTimeAsync(10000);
+  const live = page.getByText("Garden", { exact: true }).element().closest('[role="status"]');
+  expect(live).not.toBeNull();
+  const tab = page.getByRole("tab", { name: "Our order" });
+  (tab.element() as HTMLElement).focus();
+  expect(tab.element().matches(":focus")).toBe(true);
   replies[3]!();
-  await expect.element(page.getByText("Calling", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("Calling a waiter", { exact: true })).toBeVisible();
+  expect(live).toHaveTextContent("Calling a waiter");
+  expect(tab.element().matches(":focus")).toBe(true);
   expect(posts[1]?.method).toBe("POST");
   expect(new Headers(posts[1]?.headers).get("Authorization")).toBe("Bearer " + code);
   expect(JSON.parse(String(posts[1]?.body))).toEqual({ what: "waiter", billId: "a" });
   call = "coming";
   await page.getByRole("tab", { name: "Our order" }).click();
-  await expect.element(page.getByText("On my way")).toBeVisible();
-  await page.getByRole("button", { name: "Ask for the bill" }).click();
+  await expect.element(page.getByText("A waiter is on the way")).toBeVisible();
+  const ask = page.getByRole("button", { name: "Ask for the bill" });
+  expect(
+    (ask.element().getRootNode() as ShadowRoot).host.closest("wt-foot-button-bar"),
+  ).not.toBeNull();
+  await ask.click();
+  await expect.element(failed).toBeVisible();
+  expect(failed.element().closest("wt-foot-button-bar")).toBe(
+    (ask.element().getRootNode() as ShadowRoot).host.closest("wt-foot-button-bar"),
+  );
+  await ask.click();
   await expect.element(page.getByText("Bill requested")).toBeVisible();
-  expect(JSON.parse(String(posts[2]?.body))).toEqual({ what: "bill", billId: "a" });
+  expect(JSON.parse(String(posts[3]?.body))).toEqual({ what: "bill", billId: "a" });
   expect(page.getByRole("button", { name: "Pay" }).query()).toBeNull();
 });
