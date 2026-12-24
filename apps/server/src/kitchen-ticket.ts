@@ -17,10 +17,11 @@ import {
   conjunctionList,
   partyTablesName,
   quantityLead,
+  readableQuantity,
   stringToThousandths,
   thousandthsToDecimal,
 } from "@waitron/shared";
-import type { TicketGrouping } from "@waitron/shared";
+import type { HardwareUnit, TicketGrouping } from "@waitron/shared";
 import type { KitchenAllergyBlock, KitchenNoteChange } from "@waitron/module";
 import { kitchenAllergenLabel, KITCHEN_ALLERGY_WORDS } from "./i18n/kitchen-allergy.js";
 import { KITCHEN_LATE_SEND_WORDS } from "./i18n/kitchen-late-send.js";
@@ -42,6 +43,7 @@ export interface KitchenTicketItem {
   allergy?: KitchenAllergyBlock | null;
   qty: number | string;
   unit?: string;
+  hardwareUnit?: HardwareUnit | null;
   name: string;
   /** The free-text kitchen note, printed as an indented `* <note>` sub-line beneath the dish. */
   note?: string;
@@ -76,6 +78,7 @@ export interface KitchenTicketStation {
 export interface OtherStationItem {
   qty: number | string;
   unit?: string;
+  hardwareUnit?: HardwareUnit | null;
   name: string;
   stationName: string;
   held: boolean;
@@ -306,6 +309,16 @@ function emitAllergyHeading(
   emitMarkedHeading(b, KITCHEN_ALLERGY_WORDS[ticketLanguage(locale)].ticketHeading);
 }
 
+/** What prints before a name. Only here is an amount turned into the unit it reads in: until then
+ * `qty` is in the line's own unit, and a correction replaces it with another in that unit. */
+export function quantityPrefix(
+  { qty, unit, hardwareUnit }: Pick<KitchenTicketItem, "qty" | "unit" | "hardwareUnit">,
+  locale: string,
+): string {
+  const read = readableQuantity(String(qty), hardwareUnit);
+  return quantityLead(quantityForDisplay(read.quantity, locale), read.unit ?? unit);
+}
+
 export function emitItem(
   b: KitchenTicketBuilder,
   item: KitchenTicketItem,
@@ -317,7 +330,7 @@ export function emitItem(
   const text = (s: string, indent: number): void => {
     for (const line of wrapText(prepareText(s), columns, indent)) b.line(line);
   };
-  const prefix = `${sign}${quantityLead(quantityForDisplay(item.qty, locale), item.unit)}`;
+  const prefix = `${sign}${quantityPrefix(item, locale)}`;
   text(`${prefix}${item.name}`, prepareText(prefix).length);
   for (const modifier of item.modifiers ?? []) text(`  + ${modifier}`, 4);
   for (const ref of item.crossRefs ?? []) text(`  > ${ref}`, 4);
@@ -557,7 +570,7 @@ export function formatKitchenTicket(
     const { alsoOnOrder: heading, onHold: held } = kitchenTicketWords(alsoOnOrder.locale);
     emitMarkedHeading(b, `-- ${heading} --`);
     for (const item of alsoOnOrder.items) {
-      const prefix = quantityLead(quantityForDisplay(item.qty, alsoOnOrder.locale), item.unit);
+      const prefix = quantityPrefix(item, alsoOnOrder.locale);
       const line = `${prefix}${item.name} — ${item.stationName}${item.held ? ` ${held}` : ""}`;
       for (const part of wrapText(prepareText(line), columns, prepareText(prefix).length)) {
         b.line(part);

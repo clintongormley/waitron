@@ -16,18 +16,17 @@ import {
   formatQuantityName,
   perDishOptionQuantity,
   partyTablesName,
-  quantityLead,
+  type HardwareUnit,
   type TicketGrouping,
 } from "@waitron/shared";
 import { eq, inArray } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { kitchenAllergenLabel, extraWithAllergens } from "./i18n/kitchen-allergy.js";
 import { kitchenLanguageFor } from "./i18n/kitchen-ticket.js";
-import { type KitchenTicketItem, crossRefText } from "./kitchen-ticket.js";
+import { type KitchenTicketItem, crossRefText, quantityPrefix } from "./kitchen-ticket.js";
 import { readLineNutrition } from "./line-nutrition.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { readGroupNumberLabels } from "./order-group-records.js";
-import { quantityForDisplay } from "./receipt-lines.js";
 import type { TradingContext } from "./trading-context.js";
 
 /**
@@ -84,10 +83,11 @@ export function extraLabel(
   quantity: Decimal,
   dishQuantity: Decimal,
   locale: string,
-  unitName?: string,
+  unit?: string,
+  hardwareUnit?: HardwareUnit | null,
 ): string {
-  if (unitName !== undefined)
-    return `${quantityLead(quantityForDisplay(quantity, locale), unitName)}${name}`;
+  if (unit !== undefined)
+    return `${quantityPrefix({ qty: quantity, unit, hardwareUnit }, locale)}${name}`;
   const perDish = perDishOptionQuantity(quantity, dishQuantity);
   return perDish > 1 ? formatQuantityName(String(perDish), name) : name;
 }
@@ -130,6 +130,7 @@ export async function buildTicketItems(
       name: workingOrderLines.name,
       optionSnapshots: workingOrderLines.optionSnapshots,
       unitName: workingOrderLines.unitName,
+      hardwareUnit: workingOrderLines.hardwareUnit,
       kitchenName: workingOrderLines.kitchenName,
       variantName: workingOrderLines.variantName,
       variantKitchenName: workingOrderLines.variantKitchenName,
@@ -180,6 +181,7 @@ export async function buildTicketItems(
       lineNo: workingOrderLines.lineNo,
       quantity: workingOrderLines.quantity,
       unitName: workingOrderLines.unitName,
+      hardwareUnit: workingOrderLines.hardwareUnit,
       name: workingOrderLines.name,
       kitchenName: workingOrderLines.kitchenName,
       variantName: workingOrderLines.variantName,
@@ -228,6 +230,7 @@ export async function buildTicketItems(
               parent.quantity,
               language,
               extraUnit,
+              child.hardwareUnit,
             ),
             stationName: child.stationName!,
           },
@@ -244,6 +247,7 @@ export async function buildTicketItems(
       parent.quantity,
       language,
       extraUnit,
+      child.hardwareUnit,
     );
     const labels = allergenLabels(child.id);
     names.push(
@@ -287,6 +291,7 @@ export async function buildTicketItems(
           : { course: { name: row.courseName, order: row.courseOrder! } }),
         qty: row.quantity,
         unit,
+        hardwareUnit: row.hardwareUnit,
         name: kitchenPresentationName(row),
         note: row.note ?? undefined,
         ...(contains.length === 0 ? {} : { contains }),

@@ -1883,6 +1883,24 @@ it("prints one bag slip on the inherited receipt printer only at release", async
   }
 });
 
+it("reads a weighed dish in grams on the bag slip", async () => {
+  const printer = await newPrinter(venue, true);
+  await chooseVenuePrinters(venue, { receiptPrinterId: printer.id, invoicePrinterId: null });
+  onTestFinished(() =>
+    chooseVenuePrinters(venue, { receiptPrinterId: null, invoicePrinterId: null }),
+  );
+  const due = new Date("2030-07-01T10:20:00Z");
+  const { id } = await scheduledPayment(due, true);
+  await venue.db
+    .update(workingOrderLines)
+    .set({ quantity: 200, unitName: { en: "kg" }, hardwareUnit: "kg", unitPriceGross: 1500 })
+    .where(eq(workingOrderLines.workingOrderId, id));
+  expect(await settle()).toMatchObject({ received: 1, errors: [] });
+  await inTx(venue, (tx) => releaseCollection(tx, venue.cfg, id, due));
+  const [slip] = await venue.db.select().from(printJobs).where(eq(printJobs.printerId, printer.id));
+  expect(decodeTicket(slip!.payload).split("\n")).toContain("200 g Glass of lager");
+});
+
 it("catches up paid collections after restart only on a primary with confirmed time", async () => {
   const due = new Date(Date.now() + 600_000);
   const { tickets } = await scheduledPayment(due);

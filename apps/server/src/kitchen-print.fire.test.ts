@@ -17,6 +17,7 @@ import {
   workingOrderLines,
 } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
+import { createProduct } from "@waitron/menu";
 import { updatePrinter, endDeletedPrinterJobs } from "@waitron/printing";
 import type { OriginConfig } from "./trading-context.js";
 import { createCourse, createStation, updateStation } from "./kitchen.js";
@@ -32,7 +33,7 @@ import { enqueueKitchenTickets } from "./kitchen-ticket-enqueue.js";
 import { deletePrinter } from "./printer-delete.js";
 import { JOBS_WAITING_MS } from "./print-job-trouble.js";
 import { decodeTicket, printedCommands, printedLines } from "./testing/decode-ticket.js";
-import { offerProducts } from "./testing/zone-offers.js";
+import { offerProducts, routeProductTo } from "./testing/zone-offers.js";
 import "./errors.js";
 import {
   setupVenue,
@@ -226,6 +227,28 @@ describe("show the rest of the order", () => {
       else expect(grillText).toContain("Chips — Fryer");
       expect(grillText).toContain("Salad — Cold");
     }
+  });
+
+  it("reads another station's weighed dish in grams", async () => {
+    const { cfg } = await setupVenue();
+    const jobs = await asApp(async (tx) => {
+      const grill = await createStation(tx, { name: "Grill", isDefault: true });
+      const fryer = await createStation(tx, { name: "Fryer" });
+      await updateStation(tx, grill.id, { showsRestOfOrder: true });
+      const printerId = await makePrinter(tx, "Grill printer");
+      await attachPrinterToStation(tx, { stationId: grill.id, printerId });
+      const burger = await makeProduct(tx, "Burger", { stationId: grill.id });
+      const { id: octopus } = await createProduct(tx, {
+        categoryId: null,
+        name: "Octopus",
+        pricingUnit: "weight",
+        unitPrice: "1.50",
+      });
+      await routeProductTo(tx, octopus, fryer.id);
+      await fireNewOrder(tx, cfg, [line(burger), { productId: octopus, quantity: "0.5" }]);
+      return printJobsFor(tx);
+    });
+    expect(printedLines(jobs[0]!.payload)).toContain("500 g Octopus — Fryer");
   });
 });
 

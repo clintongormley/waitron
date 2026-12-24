@@ -1,7 +1,7 @@
 import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { kitchenStations, ticketItems, workingOrderLines, type Transaction } from "@waitron/db";
 import { kitchenPresentationName } from "@waitron/menu";
-import { thousandthsToDecimal, compareStationNames } from "@waitron/shared";
+import { thousandthsToDecimal, compareStationNames, type HardwareUnit } from "@waitron/shared";
 import { firedQuantity, type TicketState } from "./kitchen-ticket-state.js";
 
 export interface RestOfOrderItem {
@@ -15,6 +15,7 @@ export interface RestOfOrderItem {
   quantity: string;
   unitName: Record<string, string> | null;
   unitPrecision: number | null;
+  hardwareUnit?: HardwareUnit;
   state: TicketState;
   held: boolean;
 }
@@ -39,6 +40,7 @@ export function restOfOrderQuery(
       quantity: sql<number>`${firedQuantity} - ${workingOrderLines.servedQuantity}`,
       unitName: workingOrderLines.unitName,
       unitPrecision: workingOrderLines.unitPrecision,
+      hardwareUnit: workingOrderLines.hardwareUnit,
       state: ticketItems.state,
       firedAt: ticketItems.firedAt,
     })
@@ -77,6 +79,7 @@ export async function readRestOfOrder(
       quantity: thousandthsToDecimal(row.quantity),
       unitName: row.unitName,
       unitPrecision: row.unitPrecision,
+      ...(row.hardwareUnit === null ? {} : { hardwareUnit: row.hardwareUnit }),
       state: row.state,
       held: row.firedAt === null,
     });

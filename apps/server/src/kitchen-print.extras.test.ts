@@ -170,7 +170,7 @@ describe("dish extras on kitchen tickets", () => {
       return (await readCancelledExtra(tx, child.rows[0]!.id, cfg.locale)).label;
     });
 
-    expect(label).toBe("0.15 kg HAM");
+    expect(label).toBe("150 g HAM");
   });
 
   it("prints the physical amount of a weighted extra from its saved unit", async () => {
@@ -215,12 +215,12 @@ describe("dish extras on kitchen tickets", () => {
     });
 
     const ticket = decodeTicket(jobs.find((job) => job.printerId === printerId)!.payload);
-    expect(ticket).toContain("+ 0.15 kg HAM");
+    expect(ticket).toContain("+ 150 g HAM");
   });
 
   it.each([
-    ["es", "+ 0,15 kg HAM", "0,15 kg HAM"],
-    ["en", "+ 0.15 kg HAM", "0.15 kg HAM"],
+    ["es", "+ 1,5 kg HAM", "1,5 kg HAM"],
+    ["en", "+ 1.5 kg HAM", "1.5 kg HAM"],
   ])(
     "writes a weighted extra with the decimal mark of a %s kitchen",
     async (kitchenLanguage, printed, cancelled) => {
@@ -239,7 +239,7 @@ describe("dish extras on kitchen tickets", () => {
         ]);
         const [kg] = await tx.select({ id: units.id }).from(units).where(eq(units.seedKey, "kg"));
         await assignProductUnit(tx, productIds[0]!, kg!.id);
-        await tx.execute(sql`update extra_list_items set portion = 50, max_quantity = 3
+        await tx.execute(sql`update extra_list_items set portion = 500, max_quantity = 3
           where list_id = ${listId} and product_id = ${productIds[0]}`);
         await fireNewOrder(tx, cfg, [
           {
@@ -284,7 +284,6 @@ describe("dish extras on kitchen tickets", () => {
           name: { ca: "CA gram", es: "ES gramo" },
           abbreviation: { ca: "CA-g", es: "ES-g" },
           precision: 0,
-          hardwareUnit: "g",
         })
         .returning({ id: units.id });
       await assignProductUnit(tx, productIds[0]!, gram!.id);
@@ -619,8 +618,8 @@ describe("dish extras on kitchen tickets", () => {
 
     const paper = (printerId: string) =>
       decodeTicket(jobs.find((job) => job.printerId === printerId)!.payload);
-    expect(paper(printers.grill)).toContain("0.15 kg CHIPS from Fryer");
-    expect(paper(printers.fryer)).toContain("0.15 kg CHIPS");
+    expect(paper(printers.grill)).toContain("150 g CHIPS from Fryer");
+    expect(paper(printers.fryer)).toContain("150 g CHIPS");
     expect(paper(printers.fryer)).toContain("for BURG at Grill");
   });
 

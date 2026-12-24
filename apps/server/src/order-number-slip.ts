@@ -14,7 +14,7 @@ export interface CollectionBag {
   wantedAt: string;
   timeZone: string;
   language: string;
-  dishes: Pick<KitchenTicketItem, "qty" | "name" | "modifiers">[];
+  dishes: Pick<KitchenTicketItem, "qty" | "hardwareUnit" | "name" | "modifiers">[];
 }
 
 export function formatOrderNumberSlip(

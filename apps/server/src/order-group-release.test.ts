@@ -767,7 +767,7 @@ describe("kitchen tickets for a party's groups (Task 5)", () => {
     const combined = (await printed(v)).at(-1)!;
     expect(ofDish(combined, "K-HAKE")).toEqual(["350 g K-HAKE", "350 g K-HAKE"]);
     expect(ofDish(combined, "K-STEAK")).toEqual([expect.stringMatching(/^2 × K-STEAK$/)]);
-    expect(ofDish(combined, "K-HAM")).toEqual(["0.375 kg K-HAM"]);
+    expect(ofDish(combined, "K-HAM")).toEqual(["375 g K-HAM"]);
 
     await inTx((tx) => setStationPrinting(tx, { ticketGrouping: "separate" }));
     const second = await seated(v);

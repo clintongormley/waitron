@@ -157,6 +157,7 @@ export async function releaseCollection(
           dishes,
           locale,
           unit,
+          line.hardwareUnit,
         ),
       );
       extras.set(parent, labels);
@@ -177,6 +178,7 @@ export async function releaseCollection(
             : [
                 {
                   qty: line.quantity,
+                  hardwareUnit: line.hardwareUnit,
                   name: nameOf(line),
                   modifiers: [
                     ...customerOptionSnapshotLabels(line.optionSnapshots ?? [], locale),

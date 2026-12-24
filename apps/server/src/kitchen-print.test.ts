@@ -171,7 +171,7 @@ describe("a dish sold by the piece prints no unit", () => {
     const lines = printedLines(jobs[0]!.payload);
     expect(lines).toContain(`2 × Croquette`);
     expect(lines).toContain(`3 × Meatball`);
-    expect(lines).toContain(`0.5 kg Octopus`);
+    expect(lines).toContain(`500 g Octopus`);
     expect(lines).toContain(`200 g Almonds`);
     // Spelled like Each, but a unit of the venue's own: its abbreviation still prints, in the
     // default content language the line stored it in.
@@ -214,7 +214,7 @@ describe("a dish sold by the piece prints no unit", () => {
     expect(slips).toHaveLength(2);
     const printed = slips.flatMap((slip) => printedLines(slip.payload));
     expect(printed).toContain(`2 × Croquette`);
-    expect(printed).toContain(`0.5 kg Octopus`);
+    expect(printed).toContain(`500 g Octopus`);
   });
 
   // Fails if merging and splitting go by the unit's spelling while the unit's printing goes by its
