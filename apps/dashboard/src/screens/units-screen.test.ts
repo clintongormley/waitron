@@ -2357,3 +2357,182 @@ it.each([
   await table.updateComplete;
   expect(listedKeys(el)).toEqual(["u2", "u1"]);
 });
+
+describe("built-in units", () => {
+  const kilogram: UnitWithProductCount = {
+    id: "kilogram",
+    staffName: "Kilogram",
+    staffAbbreviation: "kg",
+    name: { en: "Kilogram" },
+    abbreviation: { en: "kg" },
+    precision: 3,
+    measure: true,
+    hardwareUnit: "kg",
+    productCount: 15,
+  };
+  const gram: UnitWithProductCount = {
+    ...kilogram,
+    id: "gram",
+    staffName: "Gram",
+    staffAbbreviation: "g",
+    name: { en: "Gram" },
+    abbreviation: { en: "g" },
+    precision: 0,
+    hardwareUnit: "g",
+    productCount: 0,
+  };
+  const portion: UnitWithProductCount = {
+    id: "portion",
+    staffName: "Portion",
+    staffAbbreviation: "ptn",
+    name: { en: "Portion" },
+    abbreviation: { en: "ptn" },
+    precision: 2,
+    productCount: 1,
+  };
+  const box: UnitWithProductCount = {
+    ...portion,
+    id: "box",
+    staffName: "Box",
+    staffAbbreviation: "bx",
+    precision: 1,
+  };
+
+  async function mountBuiltIn(
+    list: UnitWithProductCount[] = [kilogram, portion],
+  ): Promise<{ el: UnitsScreen; table: HTMLElementTagNameMap["wt-data-table"] }> {
+    setLocale("en-GB");
+    const el = await mount(
+      stubApi({
+        listUnitsWithProductCounts: vi.fn().mockResolvedValue(list),
+        listUnitProducts: vi.fn().mockResolvedValue(inUseProducts),
+      }),
+    );
+    const table = el.shadowRoot!.querySelector("wt-data-table")!;
+    await table.updateComplete;
+    return { el, table };
+  }
+  const rowOf = (table: Element, id: string) =>
+    table.shadowRoot!.querySelector<HTMLElement>(`tr[data-row-key="${id}"]`)!;
+  const activator = (table: Element, id: string) =>
+    rowOf(table, id).querySelector<HTMLAnchorElement>("a.row-activate")!;
+  const productsWindow = (el: UnitsScreen) =>
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-modal"]>("[data-test=in-use-dialog]")!;
+  const editor = (el: UnitsScreen) => el.shadowRoot!.querySelector("dashboard-unit-form")!;
+
+  it("marks a built-in unit and ends its row in a link arrow, with no menu", async () => {
+    const { table } = await mountBuiltIn();
+    const builtIn = rowOf(table, "kilogram");
+    expect.soft(builtIn.querySelector("wt-lozenge")?.textContent?.trim()).toBe("Built in");
+    expect.soft(builtIn.querySelector("wt-row-actions")).toBeNull();
+    expect.soft(builtIn.querySelector('wt-icon[name="chevron-right"]')).not.toBeNull();
+    expect.soft(activator(table, "kilogram").ariaLabel).toBe("Products sold in Kilogram");
+    expect.soft(activator(table, "kilogram").pathname).toBe("/units/view/kilogram");
+    expect.soft(builtIn.querySelectorAll("td")[2]!.textContent!.trim()).toBe("");
+
+    const own = rowOf(table, "portion");
+    expect(own.querySelector("wt-lozenge")).toBeNull();
+    expect(own.querySelector("wt-row-actions")).not.toBeNull();
+    expect(own.querySelector('wt-icon[name="chevron-right"]')).toBeNull();
+    expect(activator(table, "portion").ariaLabel).toBe("Edit Portion");
+    expect(activator(table, "portion").pathname).toBe("/units/unit/portion");
+    expect(own.querySelectorAll("td")[2]!.textContent).toContain("1.25 ptn");
+  });
+
+  it("opens the products sold in a built-in unit from its row and returns focus to the row", async () => {
+    history.replaceState(null, "", "/units");
+    const { el, table } = await mountBuiltIn();
+    await userEvent.click(activator(table, "kilogram"), { position: { x: 8, y: 12 } });
+    await expect.poll(() => productsWindow(el).open).toBe(true);
+    expect(location.pathname).toBe("/units/view/kilogram");
+    expect(productsWindow(el).getAttribute("heading")).toBe("Products sold in Kilogram");
+    expect(productsWindow(el).querySelector(".in-use-summary")!.textContent!.trim()).toBe(
+      "2 products",
+    );
+    expect(editor(el).open).toBe(false);
+    productsWindow(el).querySelector<HTMLElement>("[data-test=cancel-in-use]")!.click();
+    await expect.poll(() => productsWindow(el).open).toBe(false);
+    await expect.poll(() => table.shadowRoot!.activeElement).toBe(activator(table, "kilogram"));
+
+    await userEvent.click(activator(table, "portion"), { position: { x: 8, y: 12 } });
+    await expect.poll(() => editor(el).value?.id).toBe("portion");
+  });
+
+  it("returns focus to a built-in unit's row when its products reopen with Forward", async () => {
+    history.replaceState(null, "", "/units");
+    const { el, table } = await mountBuiltIn();
+    const row = activator(table, "kilogram");
+    await userEvent.click(row, { position: { x: 8, y: 12 } });
+    await expect.poll(() => productsWindow(el).open).toBe(true);
+    history.back();
+    await expect.poll(() => table.shadowRoot!.activeElement).toBe(row);
+    row.blur();
+    history.forward();
+    await expect.poll(() => productsWindow(el).open).toBe(true);
+    productsWindow(el).querySelector<HTMLElement>("[data-test=cancel-in-use]")!.click();
+    await expect.poll(() => table.shadowRoot!.activeElement).toBe(row);
+  });
+
+  it("shows only the list at a built-in unit's old edit address", async () => {
+    history.replaceState(null, "", "/units/unit/kilogram");
+    const { el, table } = await mountBuiltIn();
+    await expect.poll(() => location.pathname).toBe("/units");
+    expect(editor(el).open).toBe(false);
+    expect(productsWindow(el).open).toBe(false);
+    expect(el.shadowRoot!.querySelector('wt-banner[variant="floating-dismissible"]')).toBeNull();
+    expect(rowOf(table, "kilogram")).not.toBeNull();
+  });
+
+  it("still opens an own unit at its edit address beside a built-in one", async () => {
+    history.replaceState(null, "", "/units/unit/portion");
+    const { el } = await mountBuiltIn();
+    await expect.poll(() => editor(el).value?.id).toBe("portion");
+    expect(location.pathname).toBe("/units/unit/portion");
+  });
+
+  it("offers no Filters button while every unit is built in, and keeps the search", async () => {
+    const { el, table } = await mountBuiltIn([kilogram, gram]);
+    expect(table.shadowRoot!.querySelector(".filters-trigger")).toBeNull();
+    await typeTableSearch(el, "kilogram");
+    expect(listedKeys(el)).toEqual(["kilogram"]);
+  });
+
+  it("filters decimal places by own units only", async () => {
+    const { el, table } = await mountBuiltIn([kilogram, gram, portion, box]);
+    expect(table.shadowRoot!.querySelector(".filters-trigger")).not.toBeNull();
+    const filter = table.columns.find((column) => column.key === "precision")!.filter!;
+    expect(filter.options.map(({ value }) => value)).toEqual(["1", "2"]);
+    await chooseOptions(
+      table.shadowRoot!.querySelector<WtCombobox>('wt-combobox[data-filter="precision"]')!,
+      ["2"],
+    );
+    await table.updateComplete;
+    expect(listedKeys(el)).toEqual(["portion"]);
+  });
+
+  it("keeps built-in units after the others when sorting by decimal places either way", async () => {
+    const { el, table } = await mountBuiltIn([kilogram, gram, portion, box]);
+    const heading = table.shadowRoot!.querySelector<HTMLElement>('[data-sort="precision"]')!;
+    heading.click();
+    await table.updateComplete;
+    expect(listedKeys(el)).toEqual(["box", "portion", "kilogram", "gram"]);
+    heading.click();
+    await table.updateComplete;
+    expect(listedKeys(el)).toEqual(["portion", "box", "kilogram", "gram"]);
+  });
+
+  it("puts the badge first under a built-in unit's name on a phone, without decimal places", async () => {
+    await page.viewport(390, 844);
+    const { table } = await mountBuiltIn();
+    await expect.poll(() => table.hasAttribute("phone-rows")).toBe(true);
+    const detail = (id: string) =>
+      rowOf(table, id)
+        .querySelector('[part="phone-row-detail"]')!
+        .textContent!.replace(/\s+/g, " ")
+        .trim();
+    expect(detail("kilogram")).toBe("Built in · kg · Weight or volume: Yes · Products: 15");
+    expect(detail("portion")).toBe(
+      "ptn · Decimal places: 2 (1.25 ptn) · Weight or volume: No · Products: 1",
+    );
+  });
+});

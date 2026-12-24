@@ -30,6 +30,17 @@ function api(): DashboardApi {
       precision: 0,
       productCount: 1,
     },
+    {
+      id: "kg",
+      staffName: "Kilogram",
+      staffAbbreviation: "kg",
+      name: { es: "Kilogramo", en: "Kilogram" },
+      abbreviation: { es: "kg", en: "kg" },
+      precision: 3,
+      measure: true,
+      hardwareUnit: "kg",
+      productCount: 15,
+    },
   ]);
   const getContentLanguages = vi
     .fn()
@@ -63,6 +74,13 @@ describe.each(["light", "dark"] as const)("units-screen a11y (%s theme)", (theme
     );
     await new Promise((resolve) => setTimeout(resolve, 0));
     await el.updateComplete;
+    await expect
+      .element(
+        page.getByRole("link", {
+          name: t("units.products_heading").replace("{name}", "Kilogram"),
+        }),
+      )
+      .toBeInTheDocument();
     await expectNoA11yViolations(host);
     await page
       .getByRole("link", { name: t("units.edit_named").replace("{name}", "Staff unit") })
