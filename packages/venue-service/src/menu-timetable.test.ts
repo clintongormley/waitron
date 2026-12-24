@@ -1,3 +1,4 @@
+import { collectionTimes } from "./collection-times.js";
 import {
   clearServiceDeleteSettings,
   readServiceDeleteSettings,
@@ -3677,8 +3678,18 @@ it("lists published collection periods for the whole day before opening", async 
       { periodId: noon, startsAt: "12:00", endsAt: "16:00", menuId: Lunch },
     ]);
     expect(day.menus.map((menu) => menu.menuId)).toEqual([Dinner, Lunch]);
-    await updateMenuPeriod(tx, mornings, { onlineMenu: { menuId: Nightcaps } });
-    expect((await read()).periods).toEqual([day.periods[1]]);
+    for (const menuId of [Nightcaps, null]) {
+      await updateMenuPeriod(tx, mornings, { onlineMenu: { menuId } });
+      const { service, closed, periods } = await read();
+      expect(periods).toEqual([day.periods[1]]);
+      const times = collectionTimes(service!, {
+        settings: { preparationMinutes: 20, intervalMinutes: 15, limit: 1 },
+        closed,
+        counts: new Map(),
+        routes: new Map(),
+      });
+      expect(times[0]?.wantedAt).toBe(madrid(MONDAY, "12:00").toISOString());
+    }
   });
 });
 

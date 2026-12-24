@@ -98,7 +98,7 @@ it("allows preparation once per continuous service and restarts it after a gap o
   const runs = [
     { ...run, start: 480, end: 540 },
     { ...run, start: 540, end: 600, menuIds: ["second"] },
-    { ...run, start: 615, end: 625 },
+    { ...run, start: 615, end: 625, offsets: [] },
   ];
   const before = { ...service, runs, minute: 420, clock: { ...service.clock, at: time("11:00") } };
   const times = collectionTimes(before, {
@@ -112,6 +112,14 @@ it("allows preparation once per continuous service and restarts it after a gap o
   expect(times[3]).toMatchObject({ menuId: "second", startsAt: time("12:40") });
 });
 
+it("keeps Now across a short closure even when no scheduled collection fits", () => {
+  const runs = [{ ...service.runs[0]!, end: 1205, offsets: [] }];
+  const closed = [{ startsAt: "23:45", endsAt: "23:50" }];
+  expect(collectionTimes({ ...service, runs }, { ...options, closed })).toMatchObject([
+    { now: true, wantedAt: time("23:58") },
+  ]);
+});
+
 it("offers nothing when reopening leaves no time before last orders", () => {
   const before = { ...service, minute: 1080, clock: { ...service.clock, at: time("22:00") } };
   const closed = [{ startsAt: "23:45", endsAt: "00:15" }];
@@ -120,7 +128,7 @@ it("offers nothing when reopening leaves no time before last orders", () => {
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 
-it("lists only published menus today and gives tomorrow's first collection as a label after service", () =>
+it("lists only published menus today and gives tomorrow's opening as a label after service", () =>
   withTransaction(suite.db, async (tx) => {
     const v = await setMenuFixture(tx);
     await tx.update(floorZones).set({ orderStart: "counter" });
@@ -142,7 +150,7 @@ it("lists only published menus today and gives tomorrow's first collection as a 
     await v.publish();
     const late = await read(new Date("2026-10-05T21:15:00Z"));
     expect(late.times).toEqual([]);
-    expect(late.reopensAt).toBe("2026-10-06T10:15:00.000Z");
+    expect(late.reopensAt).toBe("2026-10-06T10:00:00.000Z");
     expect(late.menu?.menuId).toBe(v.lunch);
   }));
 
@@ -342,6 +350,6 @@ it("keeps a live time while any station making the menu's guest dishes still tak
     for (const id of [v.soup, toast!.id]) await updateProduct(tx, id, { available: false });
     const closed = new Date("2026-10-05T21:15:00Z");
     expect((await readCollectionTimes(tx, closed, { live: true })).reopensAt).toBe(
-      "2026-10-06T10:15:00.000Z",
+      "2026-10-06T10:00:00.000Z",
     );
   }));

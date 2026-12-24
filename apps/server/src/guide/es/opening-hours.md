@@ -101,7 +101,7 @@ Pulsa un bloque para cambiar su rol o el número de personas. Arrastra su borde 
 
 Abre **Periodos** en **Configuración del local**, junto a **Calendario**. Elige una fila para editarla, o **Añadir periodo** para crear uno. Para mantener la lista abierta mientras editas en un ordenador, haz clic con el botón derecho en la fila o en **Editar** en su menú **⋮** y abre el enlace en otra pestaña. Usa el menú **⋮** de la fila para editarlo o eliminarlo. En una semana estándar o un día especial, pulsa el lápiz junto a un periodo para editar sus datos. Abre el enlace del lápiz en otra pestaña para editar el periodo en **Periodos**.
 
-Para los pedidos para recoger, cuenta con el tiempo de preparación al abrir y después de cada pausa. Si abres a las 12:00 y fijas 20 minutos de preparación y 15 minutos entre recogidas, los clientes pueden elegir las 12:20, las 12:30, las 12:45 y así sucesivamente. Si el siguiente periodo empieza a las 16:00 sin pausa, pueden recoger el pedido a las 16:00.
+En **Formas de pedir**, abre **Recogida**. El servidor usa el **Tiempo de preparación** para calcular la primera recogida al abrir y después de cada pausa. Si abres a las 12:00 y fijas 20 minutos de preparación y 15 minutos entre recogidas, los clientes pueden elegir las 12:20, las 12:30, las 12:45 y así sucesivamente. Si el siguiente periodo empieza a las 16:00 sin pausa, pueden recoger el pedido a las 16:00.
 
 Publica la carta Terraza y abre Mediodía en **Periodos**. En **Carta por zona**, elige Terraza para la terraza y pulsa **Guardar**. Deja el comedor en **Heredar** para usar la **Carta de clientes** del periodo.
 

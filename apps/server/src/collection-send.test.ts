@@ -496,7 +496,7 @@ it("says collection is off or closed, but calls a fully booked day full", async 
     { differences: [change("time_full")] },
     changed(change("time_full")),
   ]);
-  const opensAt = "2026-10-06T10:11:00.000Z";
+  const opensAt = "2026-10-06T10:00:00.000Z";
   const shown = await withTransaction(suite.db, (tx) =>
     readCollectionTimes(tx, new Date(), { live: true }),
   );

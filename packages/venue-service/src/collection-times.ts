@@ -62,7 +62,10 @@ export function collectionTimes(
   });
   const open = (when: number) => !closures.some(({ start, end }) => start <= when && when < end);
   const openNow =
-    open(at) && service.runs.some((run) => run.start <= service.minute && service.minute < run.end);
+    open(at) &&
+    service.runs.some(
+      (run) => run.menuIds.length && run.start <= service.minute && service.minute < run.end,
+    );
   const times: CollectionTime[] = [];
   const runs = service.runs.map((run) => ({
     run,
@@ -87,6 +90,12 @@ export function collectionTimes(
     return { run, start, end, offered };
   });
   const slots = periods.flatMap(({ run, offered }) => (run.menuIds[0] ? offered : []));
+  if (!slots.length && openNow) {
+    for (const { run, start, end } of runs) {
+      if (!run.menuIds.length) continue;
+      for (let slot = start; slot < end; slot += step) if (open(slot)) slots.push(slot);
+    }
+  }
   if (!slots.length) return [];
   const nearest = (when: number) =>
     slots.reduce((best, slot) => (Math.abs(slot - when) <= Math.abs(best - when) ? slot : best));
@@ -163,14 +172,15 @@ export async function readCollectionTimes(
   const counts = new Map(slots.map(({ slot, orders }) => [slot, orders]));
   const read = async (when: Date, day = today) => {
     const { service, closed, endAt, menus } = day;
-    const current = service?.runs.find(({ end }) => end > service.minute);
+    const online = service?.runs.filter((run) => run.menuIds.length) ?? [];
+    const current = service && online.find(({ end }) => end > service.minute);
     const menu = menus.find(({ menuId }) => menuId === current?.menuIds[0]) ?? null;
     if (!service || !enabled) return { times: [], endAt, menus, menu };
     const routes = new Map<string, (PreparationRoute | null)[]>();
     if (live) {
       let resolver;
       let soldOut: Set<string> | undefined;
-      for (const run of service.runs) {
+      for (const run of online) {
         if (routes.has(run.periodId) || !run.offsets.some(({ minutes }) => minutes < 0)) continue;
         resolver ??= await routingAt(tx, when, { runningPeriod: async () => null });
         const documents = day === today ? menus.map(({ document }) => document) : [];
@@ -196,8 +206,17 @@ export async function readCollectionTimes(
   if (!times.length && (live || !full.length)) {
     for (let i = 0; i < 7 && next && !(enabled ? reopensAt : menu); i++) {
       const when = new Date(next);
-      const later = await read(when, await collectionDay(tx, zoneId, when));
-      reopensAt = later.times[0]?.wantedAt ?? null;
+      const day = await collectionDay(tx, zoneId, when);
+      const later = await read(when, day);
+      const first = later.times[0];
+      if (first && day.service) {
+        const service = day.service;
+        const run = service.runs.find(
+          ({ end }) => lastOrdersInstant(service, end) > first.wantedAt,
+        )!;
+        const start = lastOrdersInstant(service, run.start);
+        reopensAt = first.startsAt < start ? start : first.startsAt;
+      }
       menu ??= later.menu;
       next = later.endAt;
     }

@@ -994,11 +994,15 @@ export async function collectionDay(tx: Transaction, zoneId: string, at: Date) {
   const published = new Set(menus.map((menu) => menu.menuId));
   const closures = await zoneClosureDays(tx, [zoneId], at, prepared);
   const closed = closures.zones.get(zoneId)?.ranges ?? [];
-  const service = serviceForDay(departmentId, at, clock, moment ?? null, day, true).lastOrders;
+  const service = serviceForDay(departmentId, at, clock, moment ?? null, day).lastOrders;
   return {
     service: service && {
       ...service,
-      runs: service.runs.filter((run) => run.menuIds.some((id) => published.has(id))),
+      // Even a period without an online menu keeps the kitchen open for the next one.
+      runs: service.runs.map((run) => {
+        const id = choices.get(run.periodId);
+        return { ...run, menuIds: id && published.has(id) ? [id] : [] };
+      }),
     },
     endAt: closures.dayContext?.endAt,
     businessDay: moment?.businessDay ?? null,
