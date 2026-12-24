@@ -1,3 +1,4 @@
+import { guestBuild } from "./testing/guest-build.js";
 import { request as httpRequest } from "node:http";
 import { serve } from "@hono/node-server";
 import { tableCodes } from "./guest-visit.js";
@@ -291,19 +292,6 @@ const cloudApp = (
     publicOrigin,
     cloudOrigin,
   );
-
-async function guestBuild(index = guestIndex) {
-  const root = await mkdtemp(join(tmpdir(), "wt-customer-build-"));
-  onTestFinished(() => rm(root, { recursive: true, force: true }));
-  await mkdir(join(root, "assets/fonts"), { recursive: true });
-  await writeFile(join(root, "assets/menu-123.js"), "export {};");
-  await writeFile(join(root, "favicon.svg"), "<svg></svg>");
-  await writeFile(join(root, "notes.txt"), "Not an icon");
-  await writeFile(join(root, "index.html"), index);
-  return root;
-}
-const guestIndex =
-  '<html lang="en"><title>Menu</title><script type="application/json" id="customer-menu-data"></script></html>';
 
 async function httpsFixture(
   publicOrigin = async (): Promise<string | undefined> => "https://guest.example",
@@ -1587,3 +1575,53 @@ it("exchanges a code and refreshes only the current party summary without taking
   expect((await read(pass)).status).toBe(410);
   expect(lock).not.toHaveBeenCalled();
 });
+
+it.each(["Pay", "Return"])(
+  "releases each timed-out %s slot once even after a late answer",
+  async (action) => {
+    const { view } = await fixture();
+    const origin = "https://guest.example.org";
+    let release!: () => void;
+    const late = new Promise<null>((resolve) => (release = () => resolve(null)));
+    const handle = vi.fn(() => new Promise<null>(() => {})).mockReturnValueOnce(late);
+    const app = cloudApp(
+      await guestBuild(),
+      { ...view, writePayment: handle, returnPayment: handle },
+      undefined,
+      async () => origin,
+    );
+    const requestPayment = () =>
+      action === "Return"
+        ? app.request("/_order/back/77777777-7777-4777-8777-777777777777")
+        : app.request("/_order/api/payments", {
+            method: "POST",
+            headers: {
+              origin,
+              authorization: "Bearer key-123456789012",
+              "content-type": "application/json",
+            },
+            body: JSON.stringify({
+              submissionId: "77777777-7777-4777-8777-777777777777",
+              collection: { expectedTotal: "12.30" },
+            }),
+          });
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const stalled = Array.from({ length: 8 }, requestPayment);
+      await vi.advanceTimersByTimeAsync(4001);
+      for (const response of await Promise.all(stalled)) expect(response.status).toBe(503);
+      expect(handle).toHaveBeenCalledTimes(8);
+      const next = Array.from({ length: 8 }, requestPayment);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(handle).toHaveBeenCalledTimes(16);
+      release();
+      await vi.advanceTimersByTimeAsync(0);
+      const ninth = requestPayment();
+      await vi.advanceTimersByTimeAsync(4001);
+      expect((await ninth).status).toBe(429);
+      for (const response of await Promise.all(next)) expect(response.status).toBe(503);
+    } finally {
+      vi.useRealTimers();
+    }
+  },
+);

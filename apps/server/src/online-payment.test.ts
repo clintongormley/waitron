@@ -1,3 +1,6 @@
+import { guestBuild } from "./testing/guest-build.js";
+import { createCustomerMenuApp } from "./customer-menu-public.js";
+import { createPublicMenuView } from "./customer-menu-public-view.js";
 import {
   ephemeralServerFixture,
   withTradingBootServer,
@@ -18,7 +21,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { and, isNull, eq, sql } from "drizzle-orm";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import {
   billDiscounts,
   deviceProfiles,
@@ -33,6 +36,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import {
   claimAbandonedCapture,
   recordFailedRefund,
+  recordRefund,
   CheckoutAmountMismatch,
   payments,
   type PolledPaymentProvider,
@@ -48,9 +52,13 @@ import {
   provisionBillVenue,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { createOpenOrder } from "./working-order-open.js";
 import {
   refreshOnlinePayment,
+  collectionPaymentReturn,
+  collectionPaymentWriter,
+  collectionPaymentReader,
   reserveOnlinePayment,
   startOnlinePayment,
 } from "./online-payment.js";
@@ -180,6 +188,12 @@ it("recovers a declined checkout from disk and issues once across repeated start
       const store = await openVenueDatabase(directory);
       try {
         const db = store.venue;
+        const read = collectionPaymentReader(db);
+        if (!receipts) {
+          expect(await read(randomUUID())).toBeNull();
+          expect(await read(paymentRef)).toEqual({ state: "starting", declined: false });
+        }
+        if (received) expect(await read(paymentRef)).toEqual({ state: "waiting", declined: false });
         const pass = await settlePendingBillPayments({
           ...deps,
           db,
@@ -192,6 +206,10 @@ it("recovers a declined checkout from disk and issues once across repeated start
           }),
         });
         expect(pass).toMatchObject({ received, errors: [] });
+        expect(await read(paymentRef)).toEqual({
+          state: receipts ? "paid" : "waiting",
+          declined: !receipts,
+        });
         if (receipts === 0) expect(pass.checkoutPending).toBe(true);
         expect(fiscalRecordCount({ db }, workingOrderId)).toBe(receipts);
       } finally {
@@ -797,15 +815,22 @@ it("returns the checkout link and resumes by saved id after a decline", async ()
   const checkoutId = randomUUID();
   const url = "https://checkout.sumup.com/pay/c-" + checkoutId;
   const page = { state: "pending" as const, checkoutId, url, declined: false };
-  const lookup = vi.fn(async () => ({ ...page, declined: true }));
+  const lookup = vi.fn(async () => page).mockResolvedValueOnce({ ...page, declined: true });
   const provider = { provider: "sumup", initiate: async () => page, lookup, cancel: vi.fn() };
   const start = checkout(provider);
   expect(await start()).toEqual({ state: "pending", url, declined: false });
   expect(await start()).toEqual({ state: "pending", url, declined: true });
+  await start();
+  const rows = await venue.db
+    .select()
+    .from(payments)
+    .where(eq(payments.workingOrderId, workingOrderId));
   expect(lookup).toHaveBeenCalledWith(expect.objectContaining({ checkoutId }));
-  expect(
-    await venue.db.select().from(payments).where(eq(payments.workingOrderId, workingOrderId)),
-  ).toMatchObject([{ state: "initiated", checkoutId }]);
+  expect(rows).toMatchObject([{ state: "initiated", checkoutId }]);
+  expect(await collectionPaymentReader(venue.db)(rows[0]!.paymentRef)).toEqual({
+    state: "waiting",
+    declined: true,
+  });
 });
 
 it("withholds the page when lookup crosses ten minutes and skips a later retry", async () => {
@@ -1234,6 +1259,8 @@ it.each(["expired", "cancelled", "expired without retry"] as const)(
     expect(await refresh(paymentRef, release !== "cancelled" ? "return" : "back")).toBe(
       "cancelled",
     );
+    const read = collectionPaymentReader(venue.db);
+    expect(await read(paymentRef)).toEqual({ state: "stopped", declined: false });
     if (release === "expired") {
       const retry = await reserve({ ...request, submissionId: randomUUID() });
       lookup.mockResolvedValue({
@@ -1275,6 +1302,7 @@ it.each(["expired", "cancelled", "expired without retry"] as const)(
     expect(claimed.filter(Boolean)).toMatchObject([
       { paymentRef, externalRef, workingOrderStatus: before[0]!.status },
     ]);
+    expect(await read(paymentRef)).toEqual({ state: "waiting", declined: false });
     const after = await rows();
     expect(after.find((row) => row.paymentRef === paymentRef)).toMatchObject({
       state: "captured",
@@ -1295,10 +1323,14 @@ it.each(["expired", "cancelled", "expired without retry"] as const)(
     expect(fiscalRecordCount(venue, workingOrderId)).toBe(release === "expired" ? 1 : 0);
     if (release === "expired") {
       await inTx(venue, (tx) => recordFailedRefund(tx, verified));
+      expect(await read(paymentRef)).toMatchObject({ state: "waiting" });
       const manager = await managementPayments(venue, now.toISOString());
       const list = await manager("/management-api/payments/abandoned-refunds", undefined, "GET");
       expect(list.json).toEqual([]);
       expect((await reopenInPlace(venue, workingOrderId)).status).toBe(200);
+    } else {
+      await inTx(venue, (tx) => recordRefund(tx, verified));
+      expect(await read(paymentRef)).toEqual({ state: "refunded", declined: false });
     }
   },
 );
@@ -1401,7 +1433,7 @@ async function scheduledOrder() {
       language: "en",
     }),
   );
-  return { ...order, deadline };
+  return { ...order, deadline, wantedAt };
 }
 
 async function orderState(id: string) {
@@ -1482,6 +1514,19 @@ it("counts ten minutes from clock confirmation when the original clock was wrong
   expect(await orderState(workingOrderId)).toBe("abandoned");
 });
 
+it.each(["restore", "emergency_switch"] as const)(
+  "refuses new money after %s but returns a saved reservation",
+  async (marking) => {
+    const unpaid = await scheduledOrder();
+    const started = await scheduledOrder();
+    const { paymentRef } = await started.reserve();
+    await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, marking));
+
+    await expect(started.reserve()).resolves.toEqual({ paymentRef, created: false });
+    await expect(unpaid.reserve()).rejects.toMatchObject({ code: "copied_bill.unanswered" });
+  },
+);
+
 it("keeps a copied collection unanswered when the original box may have taken payment", async () => {
   const { deadline, workingOrderId } = await scheduledOrder();
   await inTx(venue, (tx) =>
@@ -1503,4 +1548,399 @@ it("refuses a first payment when correcting a fast clock moved opening back ten 
       .where(eq(workingOrders.id, workingOrderId)),
   );
   await expect(reserve()).rejects.toMatchObject({ code: "working_order.not_open" });
+});
+
+it("binds Pay and Stop to the collection key even when two orders use the same submission", async () => {
+  const { createOrderKey } = await import("./collection-key.js");
+  const ring = loadKeyRing(TRADING_BOOT_KEY_ENV);
+  const a = await scheduledOrder();
+  const b = await scheduledOrder();
+  const key = (id: string) => inTx(venue, (tx) => createOrderKey(tx, ring, id));
+  const first = await key(a.workingOrderId);
+  const second = await key(b.workingOrderId);
+  const page = {
+    state: "pending" as const,
+    checkoutId: randomUUID(),
+    declined: false,
+    url: "https://example.org/pay",
+  };
+  const cancel = vi.fn().mockResolvedValue("cancelled");
+  const initiate = vi
+    .fn()
+    .mockResolvedValueOnce(page)
+    .mockResolvedValueOnce({ ...page, checkoutId: randomUUID() });
+  const write = collectionPaymentWriter(
+    { ...a.deps, cfg: venue.cfg, invoiceEmailAvailable: async () => true },
+    ring,
+    {
+      provider: "sumup",
+      initiate,
+      lookup: async () => page,
+      cancel,
+    },
+  );
+  const origin = "https://example.org";
+  const press = { submissionId: randomUUID(), expectedTotal: "25.00" };
+  expect(await write("invalid", press, origin)).toEqual({
+    status: 401,
+    error: { code: "pass.invalid", params: {} },
+  });
+  const result = await write(first, press, origin);
+  expect(result).toEqual({
+    payment: {
+      paymentId: expect.any(String),
+      state: "waiting",
+      declined: false,
+      payUrl: page.url,
+      amount: "25.00",
+      toBill: "25.00",
+      tip: "0.00",
+      stopsAt: new Date(a.deadline).toISOString(),
+    },
+  });
+  if (!result || !("payment" in result)) throw new Error("Missing payment");
+  const stop = { paymentId: result.payment.paymentId };
+  expect(await write(second, stop, origin)).toMatchObject({
+    status: 401,
+    error: { code: "pass.invalid" },
+  });
+  expect(cancel).not.toHaveBeenCalled();
+  expect(await write(second, press, origin)).toMatchObject({
+    status: 409,
+    error: { code: "submission.id_reused" },
+  });
+  expect(await write(first, { ...press, expectedTotal: "24.00" }, origin)).toMatchObject({
+    status: 409,
+    error: { code: "submission.id_reused" },
+  });
+  expect(initiate).toHaveBeenCalledTimes(1);
+  expect(await write(first, stop, origin)).toMatchObject({
+    payment: { ...stop, state: "stopped", payUrl: null },
+  });
+  expect(cancel).toHaveBeenCalledWith(page.checkoutId);
+});
+
+it("answers a collection press with the corrected total or the pending payment, without another checkout", async () => {
+  const { createOrderKey } = await import("./collection-key.js");
+  const ring = loadKeyRing(TRADING_BOOT_KEY_ENV);
+  const { workingOrderId, deps, deadline } = await scheduledOrder();
+  const key = await inTx(venue, (tx) => createOrderKey(tx, ring, workingOrderId));
+  const initiate = vi.fn().mockResolvedValue({
+    state: "pending",
+    checkoutId: randomUUID(),
+    declined: false,
+    url: "https://example.org/pay",
+  });
+  const write = collectionPaymentWriter(
+    { ...deps, cfg: venue.cfg, invoiceEmailAvailable: async () => true },
+    ring,
+    { provider: "sumup", initiate, lookup: vi.fn(), cancel: vi.fn() },
+  );
+  const pay = (expectedTotal: string) =>
+    write(key, { submissionId: randomUUID(), expectedTotal }, "https://example.org");
+  expect(await pay("24.00")).toEqual({
+    status: 409,
+    error: { code: "payment.amount_changed", params: { toBill: "25.00", owed: "25.00" } },
+  });
+  expect(initiate).not.toHaveBeenCalled();
+  const started = await pay("25.00");
+  if (!started || !("payment" in started)) throw new Error("Missing payment");
+  const pending = {
+    status: 409,
+    error: { code: "payment.in_progress", params: { paymentId: started.payment.paymentId } },
+  };
+  expect(await pay("25.00")).toEqual(pending);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(deadline);
+    expect(await pay("25.00")).toEqual(pending);
+    vi.setSystemTime(deadline - 1000);
+    await inTx(venue, (tx) =>
+      tx
+        .update(billPayments)
+        .set({ state: "received", receivedAt: new Date().toISOString() })
+        .where(eq(billPayments.workingOrderId, workingOrderId)),
+    );
+    expect(await pay("25.00")).toEqual(pending);
+    vi.setSystemTime(deadline);
+    expect(await pay("25.00")).toEqual(pending);
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(initiate).toHaveBeenCalledTimes(1);
+});
+
+it("reports an expired collection at the payment deadline before and after the sweep", async () => {
+  const { createOrderKey } = await import("./collection-key.js");
+  const ring = loadKeyRing(TRADING_BOOT_KEY_ENV);
+  const { workingOrderId, deps, deadline } = await scheduledOrder();
+  const key = await inTx(venue, (tx) => createOrderKey(tx, ring, workingOrderId));
+  const initiate = vi.fn();
+  const write = collectionPaymentWriter(
+    { ...deps, cfg: venue.cfg, invoiceEmailAvailable: async () => true },
+    ring,
+    { provider: "sumup", initiate, lookup: vi.fn(), cancel: vi.fn() },
+  );
+  const pay = () =>
+    write(key, { submissionId: randomUUID(), expectedTotal: "25.00" }, "https://example.org");
+  const expired = {
+    status: 409,
+    error: { code: "order.not_payable", params: { state: "expired" } },
+  };
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(deadline);
+    expect(await pay()).toEqual(expired);
+    await inTx(venue, (tx) => abandonExpiredOrders(tx, new Date(deadline)));
+    expect(await pay()).toEqual(expired);
+    expect(initiate).not.toHaveBeenCalled();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("refuses a new submission for an already paid collection but replays the original", async () => {
+  const { createOrderKey } = await import("./collection-key.js");
+  const ring = loadKeyRing(TRADING_BOOT_KEY_ENV);
+  const { workingOrderId, deps, reserve, request, wantedAt } = await scheduledOrder();
+  const key = await inTx(venue, (tx) => createOrderKey(tx, ring, workingOrderId));
+  await reserve({ ...request, applied: decimal("25.00"), tip: decimal("0") });
+  const paid = { state: "paid" as const, checkoutId: randomUUID(), externalRef: randomUUID() };
+  const initiate = vi.fn();
+  const write = collectionPaymentWriter(
+    { ...deps, cfg: venue.cfg, invoiceEmailAvailable: async () => true },
+    ring,
+    { provider: "sumup", initiate, lookup: async () => paid, cancel: vi.fn() },
+  );
+  const pay = (submissionId: string) =>
+    write(key, { submissionId, expectedTotal: "25.00" }, "https://example.org");
+  expect(await pay(request.submissionId)).toMatchObject({ payment: { state: "paid" } });
+  expect(await pay(randomUUID())).toEqual({
+    status: 409,
+    error: { code: "order.not_payable", params: { state: "paid" } },
+  });
+  expect(await pay(request.submissionId)).toMatchObject({ payment: { state: "paid" } });
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(Date.parse(wantedAt) + 24 * 60 * 60 * 1000);
+    expect(await pay(request.submissionId)).toMatchObject({ payment: { state: "paid" } });
+    expect(await pay(randomUUID())).toEqual({
+      status: 410,
+      error: { code: "order.closed", params: {} },
+    });
+  } finally {
+    vi.useRealTimers();
+  }
+  expect(initiate).not.toHaveBeenCalled();
+  expect(fiscalRecordCount(venue, workingOrderId)).toBe(1);
+});
+
+it("reports a collection cancelled before its payment deadline without starting checkout", async () => {
+  const { createOrderKey } = await import("./collection-key.js");
+  const ring = loadKeyRing(TRADING_BOOT_KEY_ENV);
+  const { workingOrderId, deps } = await scheduledOrder();
+  const key = await inTx(venue, (tx) => createOrderKey(tx, ring, workingOrderId));
+  await inTx(venue, (tx) =>
+    tx
+      .update(workingOrders)
+      .set({ status: "abandoned" })
+      .where(eq(workingOrders.id, workingOrderId)),
+  );
+  const initiate = vi.fn();
+  const write = collectionPaymentWriter(
+    { ...deps, cfg: venue.cfg, invoiceEmailAvailable: async () => true },
+    ring,
+    { provider: "sumup", initiate, lookup: vi.fn(), cancel: vi.fn() },
+  );
+  expect(
+    await write(key, { submissionId: randomUUID(), expectedTotal: "25.00" }, "https://example.org"),
+  ).toEqual({
+    status: 409,
+    error: { code: "order.not_payable", params: { state: "cancelled" } },
+  });
+  expect(initiate).not.toHaveBeenCalled();
+});
+
+it("reports starting until the collection checkout page arrives", async () => {
+  const { createOrderKey } = await import("./collection-key.js");
+  const ring = loadKeyRing(TRADING_BOOT_KEY_ENV);
+  const { workingOrderId, deps } = await scheduledOrder();
+  const key = await inTx(venue, (tx) => createOrderKey(tx, ring, workingOrderId));
+  const initiate = vi.fn().mockRejectedValue(new Error("lost reply"));
+  const lookup = vi.fn().mockResolvedValue({
+    state: "pending",
+    checkoutId: randomUUID(),
+    declined: true,
+    url: "https://example.org/pay",
+  });
+  const write = collectionPaymentWriter(
+    { ...deps, cfg: venue.cfg, invoiceEmailAvailable: async () => true },
+    ring,
+    { provider: "sumup", initiate, lookup, cancel: vi.fn() },
+  );
+  const press = { submissionId: randomUUID(), expectedTotal: "25.00" };
+  const pay = () => write(key, press, "https://example.org");
+  const first = await pay();
+  expect(first).toMatchObject({ payment: { state: "starting", payUrl: null, declined: false } });
+  if (!first || !("payment" in first)) throw new Error("Missing payment");
+  const { paymentId } = first.payment;
+  expect(await pay()).toMatchObject({
+    payment: { paymentId, state: "waiting", declined: true, payUrl: "https://example.org/pay" },
+  });
+  expect(await collectionPaymentReader(venue.db)(paymentId)).toEqual({
+    state: "waiting",
+    declined: true,
+  });
+  expect(initiate).toHaveBeenCalledTimes(1);
+  expect(lookup).toHaveBeenCalledTimes(1);
+});
+
+it("checks SumUp on return and serves the saved answer without polling SumUp again", async () => {
+  const { createOrderKey } = await import("./collection-key.js");
+  const ring = loadKeyRing(TRADING_BOOT_KEY_ENV);
+  const { deps, workingOrderId } = await scheduledOrder();
+  const key = await inTx(venue, (tx) => createOrderKey(tx, ring, workingOrderId));
+  const service = { ...deps, cfg: venue.cfg, invoiceEmailAvailable: async () => true };
+  const origin = "https://example.org";
+  const page = {
+    state: "pending" as const,
+    checkoutId: randomUUID(),
+    declined: false,
+    url: "https://example.org/pay",
+  };
+  const lookup = vi.fn().mockResolvedValue({ ...page, declined: true });
+  const provider = {
+    provider: "sumup",
+    initiate: vi.fn().mockResolvedValue(page),
+    lookup,
+    cancel: vi.fn(),
+  };
+  const view = createPublicMenuView(venue.db, "en");
+  onTestFinished(() => view.close());
+  const app = createCustomerMenuApp(
+    await guestBuild(),
+    {
+      ...view,
+      readPayment: collectionPaymentReader(venue.db),
+      writePayment: collectionPaymentWriter(service, ring, provider),
+      returnPayment: collectionPaymentReturn(service, provider),
+    },
+    async () => true,
+    () => {},
+    undefined,
+    async () => origin,
+  );
+  const start = await app.request("/_order/api/payments", {
+    method: "POST",
+    headers: { origin, authorization: "Bearer " + key, "content-type": "application/json" },
+    body: JSON.stringify({ submissionId: randomUUID(), collection: { expectedTotal: "25.00" } }),
+  });
+  expect(start.status).toBe(200);
+  const {
+    payment: { paymentId: paymentRef },
+  } = (await start.json()) as { payment: { paymentId: string } };
+  expect((await app.request("/_order/back/" + randomUUID())).status).toBe(404);
+  const read = async () =>
+    (await app.request("/_order/api/payments/" + paymentRef + "?state=paid")).json();
+  expect(await read()).toEqual({ version: 1, state: "waiting", declined: false });
+  expect(lookup).not.toHaveBeenCalled();
+  const back = await app.request("/_order/back/" + paymentRef + "?state=paid&checkoutId=other");
+  expect(back.status).toBe(200);
+  expect(back.headers.get("cache-control")).toBe("no-store");
+  expect(back.headers.get("referrer-policy")).toBe("no-referrer");
+  expect(back.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+  const html = await back.text();
+  expect(JSON.parse(html.split('id="customer-menu-data">')[1]!.split("</script>")[0]!)).toEqual({
+    payment: { paymentId: paymentRef, state: "waiting", declined: true },
+  });
+  expect(await read()).toEqual({ version: 1, state: "waiting", declined: true });
+  expect(lookup).toHaveBeenCalledExactlyOnceWith({
+    paymentRef,
+    amount: "25.00",
+    currency: "EUR",
+    checkoutId: page.checkoutId,
+  });
+  expect((await app.request("/_order/back/" + paymentRef)).status).toBe(200);
+  expect(lookup).toHaveBeenCalledTimes(1);
+  await new Promise((resolve) => setTimeout(resolve, 2010));
+  let release!: () => void;
+  lookup.mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        release = () => resolve(page);
+      }),
+  );
+  try {
+    const replies = await Promise.all([1, 2].map(() => app.request("/_order/back/" + paymentRef)));
+    expect(replies.map((r) => r.status)).toEqual([200, 200]);
+    expect(lookup).toHaveBeenCalledTimes(2);
+  } finally {
+    release();
+    await app.request("/_order/back/" + paymentRef);
+  }
+  deps.admission.requireRestart();
+  expect(await collectionPaymentReturn(service, provider)(paymentRef)).toMatchObject({
+    state: "waiting",
+  });
+});
+
+it("answers a copied Pay from storage and refuses a fresh press without retry", async () => {
+  const { createOrderKey } = await import("./collection-key.js");
+  const ring = loadKeyRing(TRADING_BOOT_KEY_ENV);
+  const { deps, workingOrderId, reserve, request } = await scheduledOrder();
+  const key = await inTx(venue, (tx) => createOrderKey(tx, ring, workingOrderId));
+  const { paymentRef } = await reserve({
+    ...request,
+    applied: decimal("25.00"),
+    tip: decimal("0"),
+  });
+  await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+  const lookup = vi.fn().mockResolvedValue(null);
+  const initiate = vi.fn();
+  const write = collectionPaymentWriter(
+    { ...deps, cfg: venue.cfg, invoiceEmailAvailable: async () => true },
+    ring,
+    { provider: "sumup", initiate, lookup, cancel: vi.fn() },
+  );
+  const pay = (submissionId: string, expectedTotal = "25.00") =>
+    write(key, { submissionId, expectedTotal }, "https://example.org");
+  expect(await pay(request.submissionId, "26.00")).toMatchObject({
+    error: { code: "submission.id_reused" },
+  });
+  expect(await pay(request.submissionId)).toMatchObject({
+    payment: { paymentId: paymentRef, payUrl: null },
+  });
+  expect(lookup).not.toHaveBeenCalled();
+  expect(initiate).not.toHaveBeenCalled();
+  expect(await pay(randomUUID())).toEqual({
+    status: 409,
+    error: { code: "copied_bill.unanswered", params: {} },
+  });
+});
+
+it("returns a definite refusal when email is unavailable or the bill has been placed", async () => {
+  const { createOrderKey } = await import("./collection-key.js");
+  const ring = loadKeyRing(TRADING_BOOT_KEY_ENV);
+  const { deps, workingOrderId } = await scheduledOrder();
+  const key = await inTx(venue, (tx) => createOrderKey(tx, ring, workingOrderId));
+  const write = collectionPaymentWriter(
+    { ...deps, cfg: venue.cfg, invoiceEmailAvailable: async () => false },
+    ring,
+    { provider: "sumup", initiate: vi.fn(), lookup: vi.fn(), cancel: vi.fn() },
+  );
+  const pay = () =>
+    write(key, { submissionId: randomUUID(), expectedTotal: "25.00" }, "https://example.org");
+  expect(await pay()).toEqual({
+    status: 409,
+    error: { code: "invoice_delivery.email_unavailable", params: {} },
+  });
+  await seedCashWithTip(venue.db, workingOrderId, venue.operatorId);
+  expect(await pay()).toMatchObject({ status: 409, error: { code: "bill.payments_received" } });
+  await inTx(venue, (tx) =>
+    tx.update(workingOrders).set({ status: "placed" }).where(eq(workingOrders.id, workingOrderId)),
+  );
+  expect(await pay()).toEqual({
+    status: 409,
+    error: { code: "working_order.not_open", params: {} },
+  });
 });
