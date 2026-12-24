@@ -189,7 +189,7 @@ export function pendingRows(
     });
   }
   const rows = payments.flatMap((payment, index) =>
-    payment.state === "pending" && payment.entry === "reader"
+    payment.state === "pending" && (payment.entry === "reader" || payment.entry === "online")
       ? [
           paymentRow(
             payment.submissionId === checkedElsewhere ? { busy: host.busy } : host,
@@ -203,7 +203,9 @@ export function pendingRows(
               ? undefined
               : html`<span class="payment-head">
                   ${t(PAYMENT_METHODS[payment.method])} · ${money(paymentTotal(payment))}
-                  <span data-no-answer>${t("bill_pay.refund_waiting")}</span>
+                  <span data-no-answer
+                    >${t(payment.entry === "online" ? "bill_pay.online_pending" : "bill_pay.refund_waiting")}</span
+                  >
                 </span>`,
           ),
         ]

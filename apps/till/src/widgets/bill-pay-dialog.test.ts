@@ -1,3 +1,5 @@
+import { render } from "lit";
+import { pendingRows } from "./bill-payments-list.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
@@ -2421,6 +2423,42 @@ describe("till-bill-pay-dialog: a card already in progress", () => {
     reserved: "20.00",
     outstanding: "100.00",
     payments: [pendingCard],
+  });
+
+  it("keeps the online payment in the short list beside an unanswered reader", () => {
+    const list = document.createElement("section");
+    const online = {
+      ...pendingCard,
+      id: "phone",
+      submissionId: "online",
+      entry: "online",
+    } as const;
+    render(
+      pendingRows({
+        balance: balanceOf({ payments: [pendingCard, online] }),
+        busy: false,
+        checkPending: vi.fn(),
+      }),
+      list,
+    );
+    expect(text(list.querySelector('[data-payment="phone"]'))).toContain("Being paid online");
+    expect(list.querySelectorAll("[data-check-pending]")).toHaveLength(1);
+  });
+
+  it("shows a pending online payment without a reader check", async () => {
+    const el = await mount({
+      paymentsOnly: true,
+      checkPending: vi.fn(),
+      balance: balanceOf({
+        total: "20.00",
+        outstanding: "0.00",
+        reserved: "20.00",
+        payments: [{ ...pendingCard, entry: "online" }],
+      }),
+    });
+    const row = root(el).querySelector(`[data-payment="${pendingCard.id}"]`);
+    expect(text(row)).toContain("Being paid online");
+    expect(row?.querySelector("[data-check-pending]")).toBeNull();
   });
 
   async function chosen(method: "cash" | "card", over: Partial<TillBillPayDialog> = {}) {
