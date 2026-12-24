@@ -381,6 +381,22 @@ it("leaves the report link off Your order", async () => {
   expect(reportLink.query()).toBeNull();
 });
 
+it("updates the price of an open dish when the menu changes", async () => {
+  customer.menu = { ...menu, ordering: { edition: "lunch", maxQuantity: 3 } };
+  customer.place = "Garden";
+  document.body.append(customer);
+  await button("Soup").click();
+  await expect.element(button("Add €4.15")).toBeVisible();
+  customer.menuChanged = true;
+  customer.menu = {
+    ...menu,
+    ordering: { edition: "dinner", maxQuantity: 3 },
+    members: [{ ...soup, price: { min: "5.00", max: "5.00" } }],
+  };
+  await button("Add €5.00").click();
+  await expect.element(button("View order (1) €5.00")).toBeVisible();
+});
+
 it("discards the draft on Back and adds only the quantity confirmed on the dish", async () => {
   customer.menu = { ...menu, ordering: { edition: "lunch", maxQuantity: 3 } };
   customer.place = "Garden";

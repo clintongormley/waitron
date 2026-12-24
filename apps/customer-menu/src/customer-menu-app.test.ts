@@ -51,11 +51,13 @@ function openMenu(
     order,
     address = "lunch",
     cloudOrigin,
+    fontUrls,
     defaultLanguage = "en",
   }: {
     order?: { place: string; label: string; pass?: string };
     address?: string;
     cloudOrigin?: string;
+    fontUrls?: Record<string, string>;
     defaultLanguage?: string;
   } = {},
 ) {
@@ -70,6 +72,7 @@ function openMenu(
     menu: published,
     photoUrls,
     logoUrl,
+    fontUrls,
     appearance,
     cloudOrigin,
   });
@@ -314,6 +317,26 @@ it.each([true, false])("opens a localized direct dish link when listed is %s", a
   expect(shadow.querySelector("article")?.lang).toBe("es");
   expect(location.pathname).toBe("/lunch/es");
   expect(document.title).toBe("Daily menu");
+});
+
+it("loads the venue’s uploaded font for the menu heading", async () => {
+  const hash = "ab".repeat(32);
+  const family = `Waitron-menu-${hash}`;
+  const appearance = prepareMenuAppearance(WAITRON_DEFAULTS, {
+    headingFontFile: { hash, name: "Menu Noto.woff2" },
+  });
+  openMenu("none", {}, menu, appearance, undefined, {
+    fontUrls: { [hash]: new URL("./assets/menu-noto-sans.woff2", import.meta.url).href },
+  });
+  const face = [...document.fonts].find((item) => item.family === family)!;
+  onTestFinished(() => {
+    if (face) document.fonts.delete(face);
+  });
+  const heading = page.getByRole("heading", { name: menu.name });
+  await expect.element(heading).toBeVisible();
+  expect(getComputedStyle(heading.element()).fontFamily).toContain(family);
+  await document.fonts.ready;
+  expect(face.status).toBe("loaded");
 });
 
 it("uses the separate snapshot URLs for the dish list, detail and logo", async () => {
@@ -687,6 +710,44 @@ it("refreshes the area's sold-out dishes every ten seconds only while visible", 
   expect(read).toHaveBeenCalledTimes(calls);
 });
 
+it("pauses ordering when the box returns the wrong edition and resumes with the right one", async () => {
+  atPath("/_order/t/edition");
+  const dish = { ...shareableDish, counted: true, productId: "pepper", menuItemId: "roast" };
+  const lunch = { ...menu, members: [dish], ordering: { edition: "lunch", maxQuantity: 4 } };
+  let menuVersionId = "lunch";
+  let edition = "lunch";
+  const read = vi
+    .spyOn(window, "fetch")
+    .mockImplementation(async (url) =>
+      url === "/_order/api/menu/dinner/en"
+        ? Response.json({
+            menu: { ...lunch, name: "Dinner", ordering: { ...lunch.ordering, edition } },
+            defaultLanguage: "en",
+            photos: "none",
+            photoUrls: {},
+          })
+        : Response.json({
+            menuVersionId,
+            ordering: { state: "open" },
+            soldOut: { products: [], optionLabels: [] },
+          }),
+    );
+  onTestFinished(() => read.mockRestore());
+  openMenu("none", {}, lunch, undefined, undefined, {
+    order: { place: "garden", label: "Garden", pass: "visit" },
+  });
+  const add = page.getByRole("button", { name: "Add Roast pepper" });
+  await expect.element(add).toBeVisible();
+  menuVersionId = "dinner";
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(() => add.query()).toBeNull();
+  await expect.element(page.getByRole("heading", { name: menu.name })).toBeVisible();
+  edition = "dinner";
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.element(page.getByRole("heading", { name: "Dinner" })).toBeVisible();
+  await expect.element(add).toBeVisible();
+});
+
 it("reopens the ordering dish in the linked language without leaving its table", async () => {
   const table = "/_order/t/guest";
   atPath(table + "#es/dish/" + dishId);
@@ -786,6 +847,33 @@ function startBasketCheck(table: string, reply: () => unknown) {
   const order = { place: "garden", label: "Garden", pass: "visitor" };
   return { read, order, soldOut };
 }
+
+it("keeps the order available for another check after a failed request", async () => {
+  const { read, order } = startBasketCheck("retry", () => ({
+    lines: [{ key: "0", price: "6.50" }],
+    differences: [],
+    total: "6.50",
+  }));
+  const dish = { ...shareableDish, counted: true, productId: "pepper", menuItemId: "roast" };
+  const ordering = { edition: "lunch", maxQuantity: 4 };
+  const main = openMenu("none", {}, { ...menu, members: [dish], ordering }, undefined, undefined, {
+    order,
+  });
+  await page.getByRole("button", { name: "Add Roast pepper" }).click();
+  await page.getByRole("button", { name: /View order/ }).click();
+  const check = page.getByRole("button", { name: "Check order" });
+  const reply = read.getMockImplementation()!;
+  read.mockImplementation(async (url, init) =>
+    url === "/_order/api/check" ? new Response(null, { status: 503 }) : reply(url, init),
+  );
+  await check.click();
+  const root = main.querySelector("customer-menu-page")!.shadowRoot!;
+  await expect.poll(() => root.textContent).toContain(guestMenuWords("en", "en").text.checkFailed);
+  expect(root.querySelector(".order-line")?.textContent).toContain("Roast pepper");
+  read.mockImplementation(reply);
+  await check.click();
+  await expect.poll(() => root.textContent).toContain("Order checked");
+});
 
 it("checks only on request, shows the box price and clears it on editing", async () => {
   const lines = [{ key: "0", price: "7.00" }];
