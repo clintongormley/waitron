@@ -94,7 +94,8 @@ describe("account email", () => {
     });
     const message = sendMail.mock.calls[0]![0] as { text: string; html: string };
     expect(message.text).not.toContain("Privacy notice");
-    expect(message.html).not.toContain("<a href=");
+    expect(message.html).not.toContain("Privacy notice");
+    expect(message.html).toContain('href="https://dashboard.example.test/"');
     expect(message.html).toContain("https://dashboard.example.test/");
   });
 
@@ -154,10 +155,10 @@ describe("account email", () => {
     expect(message.text).toContain(control);
     expect(message.text).toContain("https://dashboard.example.test/");
     expect(message.html).toContain("123456");
-    expect(message.html).toContain(control);
+    expect(message.html.replace(/<[^>]+>/g, "")).toContain(control);
     expect(message.text).toContain(till);
     expect(message.html).toContain(till);
-    expect(message.html).not.toContain("<a href=");
+    expect(message.html).toContain('href="https://dashboard.example.test/"');
     expect(message.text).toContain("UTC");
   });
 
@@ -179,7 +180,7 @@ describe("account email", () => {
       { timeZone: "UTC" },
     );
     expect(message.text).toContain(instructions);
-    expect(message.html).toContain(instructions.replaceAll("'", "&#39;"));
+    expect(message.html).toContain(instructions);
   });
 
   it("explains how to confirm a replacement email", async () => {
@@ -287,6 +288,30 @@ describe("invitation roles", () => {
     codeExpiresAt: "2026-09-09T12:00:00.000Z",
     expiresAt: "2026-09-09T12:00:00.000Z",
   };
+  it.each(["invitation", "password_reset", "pin_recovery", "email_change"] as const)(
+    "shows the venue and a prominent code before the expiry for %s",
+    (purpose) => {
+      const mail = composeAccountEmail(
+        { ...invitation, purpose, locale: "es-ES", roles: [{ builtInKey: "staff", name: null }] },
+        {
+          timeZone: "Europe/Madrid",
+          sender: "Bar & Grill",
+          privacyNoticeUrl: "https://bar.test/privacy",
+        },
+      );
+      expect(mail.text).toContain("Bar & Grill");
+      expect(mail.html?.match(/012345/g)).toHaveLength(1);
+      expect(mail.html).toContain("Bar &amp; Grill</h2>");
+      expect(mail.html).toContain("prefers-color-scheme: dark");
+      expect(mail.html).toMatch(/font-size:36px[^>]*>012345<\/strong>[\s\S]*14:00 CEST/);
+      expect(mail.html).toContain('href="https://bar.test/privacy"');
+      if (purpose === "invitation") {
+        expect(mail.html).toContain("Tus roles: Empleado.");
+        expect(mail.html).toContain('href="https://dashboard.example.test/"');
+      }
+    },
+  );
+
   const roles = [
     { builtInKey: "staff" as const, name: null },
     { builtInKey: null, name: "Bar <&" },
@@ -301,7 +326,7 @@ describe("invitation roles", () => {
     const message = composeAccountEmail({ ...invitation, locale, roles }, { timeZone: "UTC" });
     const lines = message.text.split("\n");
     expect(lines[1]).toBe(text);
-    expect(message.html).toContain(`<p>${html}</p>`);
+    expect(message.html).toContain(`<br>${html}<br>`);
   });
 
   it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])("names invitation roles in %s", (locale) => {

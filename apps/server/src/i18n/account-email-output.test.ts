@@ -23,10 +23,12 @@ it.each([
     },
     { timeZone: "Europe/Madrid" },
   );
+  expect(mail.text).toContain("Contrasenya temporal: 012345");
+  expect(mail.html).toMatch(/Contrasenya temporal<br><strong[^>]*>012345<\/strong>/);
   expect(mail.subject).toBe("Configura el teu compte de Waitron");
   for (const body of [mail.html, mail.text]) {
     expect(body).toContain(entry);
-    expect(body).toContain("Contrasenya temporal: 012345");
+
     expect(body).toContain("Caduca: 9 de set. 2026 14:00 CEST");
   }
 });
@@ -129,5 +131,8 @@ it.each([
     { timeZone: "Europe/Madrid" },
   );
   expect(mail.subject).toBe(subject);
-  for (const body of [mail.html, mail.text]) expect(body).toContain(phrase);
+  expect(mail.text).toContain(phrase);
+  if (purpose === "password_reset")
+    expect(mail.html).toMatch(/Contrasinal temporal<br><strong[^>]*>012345<\/strong>/);
+  else expect(mail.html).toContain(phrase.replace("Introduce 012345", "Introduce este código"));
 });

@@ -1,3 +1,5 @@
+import { readSettings, VENUE_SETTINGS } from "@waitron/db";
+import { readThemeLogo, mailLogo, type MailLogo } from "./mail-brand.js";
 import { mailPreference } from "./manager-email-recipients.js";
 import type { KeyRing } from "@waitron/credentials";
 import {
@@ -18,6 +20,8 @@ export function accountActionMail(deps: {
   readTimeZone: () => Promise<string>;
   readPrivacyNoticeUrl: () => Promise<string | null>;
 }): MailKindOwner<{
+  sender: string;
+  logo: MailLogo | null;
   issued: IssuedAccountAction;
   origin?: string;
   roles?: AccountEmail["roles"];
@@ -43,22 +47,36 @@ export function accountActionMail(deps: {
       const customRoles = roles ? await readCustomRoleNames(tx) : undefined;
       return {
         recipient: issued.email,
-        prepared: { issued, origin: params.origin, roles, customRoles },
+        prepared: {
+          sender: (await readSettings(tx, VENUE_SETTINGS)).doc.name,
+          logo: await readThemeLogo(tx).catch(() => null),
+          issued,
+          origin: params.origin,
+          roles,
+          customRoles,
+        },
       };
     },
-    async compose({ issued, origin, roles, customRoles }) {
+    async compose({ sender, logo, issued, origin, roles, customRoles }) {
       const actionUrl =
         issued.purpose === "invitation" || issued.purpose === "password_reset"
           ? (origin ?? deps.emailChangeUrl)
           : deps.emailChangeUrl;
       const timeZone = await deps.readTimeZone();
       const privacyNoticeUrl = await deps.readPrivacyNoticeUrl();
+      const image = logo && (await mailLogo(logo).catch(() => undefined));
       const composed = composeAccountEmail(
         { ...issued, actionUrl, locale: issued.locale ?? deps.venueLocale, roles, customRoles },
-        { timeZone, ...(privacyNoticeUrl === null ? {} : { privacyNoticeUrl }) },
+        {
+          sender,
+          ...(image && { logo: image.size }),
+          timeZone,
+          ...(privacyNoticeUrl === null ? {} : { privacyNoticeUrl }),
+        },
       );
       return {
         ...composed,
+        ...(image && { attachments: [image.attachment] }),
         accountEmail: {
           class: issued.purpose === "pin_recovery" ? "password_reset" : issued.purpose,
           ...(issued.purpose === "pin_recovery" ? { purpose: issued.purpose } : {}),

@@ -1,8 +1,6 @@
 import type { Logger } from "./logger.js";
-import { readThemeInUse } from "@waitron/layouts";
-import { readCurrentImage } from "@waitron/media";
 import { renderEmail } from "@waitron/ui-core/email";
-import { mailLogo, type MailLogo } from "./mail-brand.js";
+import { readThemeLogo, mailLogo, type MailLogo } from "./mail-brand.js";
 import { SERVER_THEME_DEFAULTS } from "./theme-defaults.js";
 import type { MailKindOwner } from "./mail-sender.js";
 import { and, eq, gte, isNotNull, isNull, lt, notExists, sql } from "drizzle-orm";
@@ -119,11 +117,6 @@ interface ReadyNotice {
   timeZone: string;
 }
 
-async function readyLogo(tx: Transaction) {
-  const light = (await readThemeInUse(tx))?.choices?.logo?.light;
-  return light ? readCurrentImage(tx, light) : null;
-}
-
 export function collectionReadyMail(log?: Logger): MailKindOwner<ReadyNotice> {
   return {
     kind: "collection_ready",
@@ -139,7 +132,7 @@ export function collectionReadyMail(log?: Logger): MailKindOwner<ReadyNotice> {
       return {
         recipient: order.email,
         prepared: {
-          logo: await readyLogo(tx).catch(() => {
+          logo: await readThemeLogo(tx).catch(() => {
             log?.("warn", "collection.logo_unavailable");
             return null;
           }),

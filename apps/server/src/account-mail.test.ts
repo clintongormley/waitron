@@ -1,3 +1,6 @@
+import { uploadImage } from "@waitron/media";
+import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
+import { putThemeInUse } from "./testing/theme-logo.js";
 import { BUILT_IN_LABEL, PERSON_ROLE_NAMES, pickStaffText } from "@waitron/shared";
 import { mailLanguage, mailWords } from "./i18n/mail-words.js";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
@@ -85,6 +88,31 @@ describe("account mail owner", () => {
         now: time,
       }),
     );
+  it("embeds the light venue logo in password resets", async () => {
+    const source = await samplePreparedImage({ width: 100, height: 40 });
+    const { image } = await withTransaction(suite.db, (tx) =>
+      uploadImage(tx, { image: source, names: { es: "Logo", en: "Logo" } }),
+    );
+    await putThemeInUse(suite.db, { light: image.filename });
+    await queue();
+    const send = vi.fn<NonNullable<MailSenderDeps["send"]>>(async () => ({ status: "sent" }));
+    await runMailPass({ ...deps, send });
+    expect(send.mock.calls[0]?.[1]).toMatchObject({
+      html: expect.stringContaining("cid:logo@waitron"),
+      attachments: [{ cid: "logo@waitron", contentType: "image/png" }],
+    });
+  });
+  it("sends the venue name in both bodies without a logo", async () => {
+    await seedVenue(suite.db, { name: "Counter & Bar", province: "Valencia" });
+    await queue();
+    const send = vi.fn<NonNullable<MailSenderDeps["send"]>>(async () => ({ status: "sent" }));
+    await runMailPass({ ...deps, send });
+    expect(send.mock.calls[0]?.[1]).toMatchObject({
+      text: expect.stringContaining("Counter & Bar"),
+      html: expect.stringContaining("Counter &amp; Bar</h2>"),
+    });
+  });
+
   it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
     "requests Spanish Cloud resets for %s in Valencia",
     async (locale) => {
@@ -545,7 +573,7 @@ describe("account mail owner", () => {
         const line = mailWords(ACCOUNT_EMAIL_WORDS, mailLanguage(locale)).yourRoles(names);
         const message = send.mock.calls.at(-1)![1];
         expect(message.text).toContain("\n" + line + "\n");
-        expect(message.html).toContain("<p>" + line + "</p>");
+        expect(message.html).toContain("<br>" + line + "<br>");
         await suite.db.run(sql`delete from person_roles where role_id='custom'`);
       }
     },
