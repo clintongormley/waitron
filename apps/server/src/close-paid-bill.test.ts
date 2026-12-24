@@ -44,7 +44,7 @@ import {
   sentCounterOrder,
   storeCash,
 } from "./testing/exactly-paid-fixture.js";
-import { setReceiptContact } from "./testing/full-invoice-give-back.js";
+import { chooseFullInvoice, setReceiptContact } from "./testing/full-invoice-give-back.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { clockAtIso as clockAt } from "./testing/later-sale-date-fixture.js";
 import {
@@ -446,6 +446,21 @@ describe("closing a bill that has nothing left to pay", () => {
     expect(filedOf(venue, id)).toMatchObject([{ total: 0, tendered: 0 }]);
     expect(await dishesInKitchen(id)).toBe(1);
   });
+
+  it.each(["not sent", "sent"])(
+    "files the full invoice chosen for a Counter order of 0.00 (%s)",
+    async (stage) => {
+      const id = await (stage === "sent"
+        ? sentCounterOrder(venue, sendFirst, ["Tarta"], { givenAway: [1] })
+        : heldCounterOrder(venue, payFirst, ["Tarta"]));
+      if (stage !== "sent") await seedGivenAwayLine(venue, id, 1);
+      await chooseFullInvoice(venue, id);
+      expect(await press(id)).toMatchObject({
+        status: 200,
+        json: { invoice: { invoiceType: "F1", total: "0.00" } },
+      });
+    },
+  );
 
   it("closes a bill of 0.00 whose money was all given back", async () => {
     const { tabId } = await seatedWith(venue, "Tarta");

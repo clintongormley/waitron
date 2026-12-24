@@ -18,6 +18,7 @@ import type { StoredLines } from "../widgets/basket.js";
 import { askCounterClosedZone } from "../widgets/late-send-prompts.js";
 import type { CloseWay } from "../state/close-paid-bill.js";
 import type { CounterPaidBill } from "./counter-paid-bill.js";
+import { counterSetMenuPrices } from "./counter-set-menu-prices.js";
 import type { CounterPlacementOptions, TillCounterPlacement } from "./till-counter-placement.js";
 
 interface Host extends Pick<BillPaymentChecks, "counterPayLines" | "openBillPaying"> {
@@ -74,7 +75,11 @@ export class TillCounterBillPay {
     let deadEnd: string | undefined;
     let closing = false;
     const saved = { issued: false };
-    const toReceipt = close !== undefined && dropChoiceOnNothingToPay(this.host.nothingToPay());
+    const { store, menuOffers } = this.options;
+    const toReceipt =
+      close !== undefined &&
+      !counterSetMenuPrices(menuOffers.currentCounterSetMenuBill?.setMenus, store).hasSetMenus &&
+      dropChoiceOnNothingToPay(this.host.nothingToPay());
     this.host.setSubmitting(true);
     this.host.setSendingTender("pay");
     try {

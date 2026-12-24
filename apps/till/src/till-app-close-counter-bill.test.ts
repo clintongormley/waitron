@@ -62,6 +62,8 @@ interface Setup {
   permissions?: string[];
   /** The till's zone sends dishes before it takes payment. */
   sendsFirst?: boolean;
+  /** The dish is on a set menu. */
+  menu?: boolean;
 }
 
 /** A Counter till with one dish on its order, which owes nothing unless told otherwise. */
@@ -78,7 +80,9 @@ async function openCounter({
   takesOrders = true,
   permissions = ["payment.take"],
   sendsFirst = false,
+  menu = false,
 }: Setup = {}) {
+  const onMenu = menu ? { setMenuId: "daily" } : {};
   const dish: TillProduct = {
     id: "meal",
     menuItemId: "offer-meal",
@@ -103,7 +107,13 @@ async function openCounter({
     total: price,
     ...(sent ? { canAddRound: true } : {}),
     lines: [
-      { workingOrderLineId: "dish-1", menuItemId: "offer-meal", quantity: "1.000", product: dish },
+      {
+        workingOrderLineId: "dish-1",
+        menuItemId: "offer-meal",
+        quantity: "1.000",
+        product: dish,
+        ...onMenu,
+      },
     ],
     ...order,
   }));
@@ -112,11 +122,11 @@ async function openCounter({
     invoiceType: (order.invoiceType ?? "F2") as "F1" | "F2",
   };
   const flow = sendsFirst ? ("ticket_then_pay" as const) : ("prepay" as const);
-  const menu = { ...offers, context: { ...offers.context, serviceMode: flow } };
+  const served = { ...offers, context: { ...offers.context, serviceMode: flow } };
   const zones = deviceZonesFixture(["z1"]);
   const api = stubApi({
-    listDefaultZoneOffers: vi.fn(async () => menu),
-    listZoneOffers: vi.fn(async () => menu),
+    listDefaultZoneOffers: vi.fn(async () => served),
+    listZoneOffers: vi.fn(async () => served),
     getDeviceZones: vi.fn().mockResolvedValue({
       ...zones,
       zones: zones.zones.map((zone) => ({ ...zone, serviceMode: flow })),
@@ -177,8 +187,10 @@ async function openCounter({
   });
   await flush(el);
   await startCounterBasket(el);
-  if (unsaved) counter(el).store.addProduct(dish, "1");
-  else {
+  if (unsaved) {
+    counter(el).store.addProduct(dish, "1");
+    Object.assign(counter(el).store.lines[0]!, onMenu);
+  } else {
     emit(counter(el), sent ? "pay-waiting-order" : "retrieve-order", { id: ID });
     await expect.poll(() => counter(el).store.id).toBe(ID);
   }
@@ -450,6 +462,44 @@ it("saves a full invoice's way at the order's revision before it closes", async 
   expect(closes(api)[0]![1]).toMatchObject({
     revision: 9,
     shownInvoice: { taxId: "B12345678" },
+  });
+});
+
+it.each([
+  ["a set menu", "not saved", "F1"],
+  ["a set menu", "saved", "F1"],
+  ["a set menu", "sent", "F1"],
+  ["a dish", "not saved", "F2"],
+  ["a dish", "saved", "F2"],
+  ["a dish", "sent", "F1"],
+])("closes %s for nothing, set up as a full invoice and %s, as %s", async (what, stage, type) => {
+  const box: { choice?: string } = stage === "not saved" ? {} : { choice: "F1" };
+  let revision = 10;
+  const { el, api } = await openCounter({
+    menu: what === "a set menu",
+    unsaved: stage === "not saved",
+    sent: stage === "sent",
+    order: stage === "not saved" ? {} : { ...acme, invoiceDelivery: { medium: "receipt" } },
+    api: {
+      setOrderInvoiceChoice: vi.fn(async (_: string, choice: { invoiceType: string }) => {
+        box.choice = choice.invoiceType;
+        return { revision: revision++ };
+      }),
+    },
+  });
+  if (stage === "not saved")
+    Object.assign(el, {
+      invoiceChoice: {
+        orderId: counter(el).store.id,
+        invoice: { ...acme, delivery: { medium: "receipt" } },
+      },
+    });
+  await ready(el);
+  press(el, "print");
+  await expect.poll(() => closes(api).length).toBe(1);
+  expect(box.choice ?? "F2").toBe(type);
+  expect(closes(api)[0]![1]).toMatchObject({
+    shownInvoice: type === "F1" ? { taxId: "B12345678" } : null,
   });
 });
 
