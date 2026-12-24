@@ -240,6 +240,10 @@ Land-check:
 product: 120-250
 tests: 150-300
 files:
+- apps/dashboard/src/dashboard-app.ts
+- apps/dashboard/src/i18n/strings.ts
+- apps/dashboard/src/i18n/strings/orders-gl.ts
+- apps/dashboard/src/i18n/strings/orders.ts
 - apps/dashboard/src/api/client-routes.test.ts
 - apps/dashboard/src/api/tender-refund-types.ts
 - apps/dashboard/src/screens/payment-held-outcome.unsaved.test.ts
