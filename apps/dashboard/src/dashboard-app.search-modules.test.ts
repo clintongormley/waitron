@@ -1300,3 +1300,93 @@ it.each([false, true])(
     await expect.poll(editor).toBeFalsy();
   },
 );
+
+type OnlineOrdering = "collection" | "tableCodes";
+function openOnlineOrdering(...names: OnlineOrdering[]) {
+  for (const name of names) {
+    const contribution = DASHBOARD_MODULES.find((m) => m[name])![name]!;
+    contribution.available = true;
+    onTestFinished(() => {
+      contribution.available = false;
+    });
+  }
+}
+const zonesLoading = ((path, method, body, options) =>
+  /\/(table-ordering|floor-plan-sets|collection|customer-menu)$|\/opening-hours\/month/.test(path)
+    ? new Promise(() => {})
+    : request(path, method, body, options)) as DashboardRequest;
+const TABLE_CODES = "/ways-to-order/way/tables";
+
+it("keeps table codes out of navigation and direct links before they open", async () => {
+  const { el } = await mount({
+    path: TABLE_CODES,
+    request: zonesLoading,
+    waitForScreen: "[data-test=nav-overview]",
+  });
+  const root = el.shadowRoot!;
+  expect(root.querySelector("[data-test=nav-ways-to-order]")).toBeNull();
+  expect(root.querySelector("dashboard-table-codes-page")).toBeNull();
+  expect(root.querySelector("dashboard-overview-screen")).toBeTruthy();
+});
+
+it("keeps table codes out of direct links when only collection has opened", async () => {
+  openOnlineOrdering("collection");
+  const { el } = await mount({
+    path: TABLE_CODES,
+    request: zonesLoading,
+    waitForScreen: "dashboard-ways-to-order",
+  });
+  expect(el.shadowRoot!.querySelector("dashboard-table-codes-page")).toBeNull();
+});
+
+it("opens the table codes page from its address with edit rights", async () => {
+  openOnlineOrdering("tableCodes");
+  const { el } = await mount({
+    path: TABLE_CODES,
+    permissions: ["venue.configure"],
+    request: zonesLoading,
+    waitForScreen: "dashboard-table-codes-page",
+  });
+  const root = el.shadowRoot!;
+  expect(root.querySelector("[data-test=nav-ways-to-order]")).toBeTruthy();
+  expect(
+    root.querySelector("dashboard-table-codes-page")!.shadowRoot!.querySelector("h1")?.textContent,
+  ).toBe("Table QR codes");
+});
+
+it("shows collection alone to a person who may only look", async () => {
+  openOnlineOrdering("collection", "tableCodes");
+  const { el } = await mount({
+    path: TABLE_CODES,
+    permissions: ["venue.view"],
+    request: zonesLoading,
+    waitForScreen: "dashboard-ways-to-order",
+  });
+  expect(el.shadowRoot!.querySelector("dashboard-table-codes-page")).toBeNull();
+});
+
+it.each(["the link above the title", "the sidebar"])(
+  "leaves neither the page nor the zone in the address, by %s",
+  async (by) => {
+    openOnlineOrdering("collection", "tableCodes");
+    const { el } = await mount({
+      path: `${TABLE_CODES}/zone/terrace`,
+      request: zonesLoading,
+      waitForScreen: "dashboard-table-codes-page",
+    });
+    const root = el.shadowRoot!;
+    const tableCodes = () => root.querySelector("dashboard-table-codes-page");
+    expect(location.pathname).toBe(`${TABLE_CODES}/zone/terrace`);
+    await userEvent.click(
+      by === "the sidebar"
+        ? root.querySelector("[data-test=nav-ways-to-order]")!
+        : tableCodes()!.shadowRoot!.querySelector("nav a")!,
+    );
+    await expect.poll(() => location.pathname).toBe("/ways-to-order");
+    await expect.poll(tableCodes).toBeNull();
+    expect(root.querySelector("dashboard-ways-to-order")).toBeTruthy();
+    history.back();
+    await expect.poll(tableCodes).toBeTruthy();
+    expect(location.pathname).toBe(`${TABLE_CODES}/zone/terrace`);
+  },
+);
