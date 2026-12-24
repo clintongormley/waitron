@@ -3869,17 +3869,18 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   page approved 24 Dec 2026 (#7019). No guest can use it yet. **Call waiter** («Llamar al camarero») is
   at the right of the table card, or full width under it once a bill is open, because that card is
   itself a button. At a table not yet seated or booked soon it is the main button in the bar at the
-  foot. It is not on a dish's page (the watcher, 24 Dec 2026 01:05). After a press the card's second
-  line says "Calling a waiter" («Llamando a un camarero»), then "A waiter is on the way" («Un camarero
-  va de camino») for two minutes, and then the button returns. The reply is read out without moving
-  the focus (the watcher, 24 Dec 2026 01:18). It is offered where the area is open, and after menu
-  hours to a seated party in an open area (the watcher, 23 Dec 2026 23:52). **Ask for the bill**
-  («Pedir la cuenta») is the main button in the bar at the foot of **Our order**, while something is
-  owed; then "Bill requested" («Cuenta pedida») takes its place. It is the button for a restaurant
-  with phone payment off (owner, 24 Dec 2026 10:00, "Ask for the bill (Recommended)"); paying from
-  this page is not built yet. A failure is the red line: under the table card or above Call waiter for
-  a call, above the button in the foot bar. Not shown to the owner, and not owner decisions: the
-  calling state, the failures and the wide layout.
+  foot. It is not on a dish's page (the watcher, 24 Dec 2026 01:05), except in the allergy sheet when a
+  dish is changed. After a press the card's second line says "Calling a waiter" («Llamando a un
+  camarero»), then "A waiter is on the way" («Un camarero va de camino») for two minutes, and then
+  the button returns. The reply is read out without moving the focus (the watcher, 24 Dec 2026
+  01:18). It is offered where the area is open, and after menu hours to a seated party in an open
+  area (the watcher, 23 Dec 2026 23:52). **Ask for the bill** («Pedir la cuenta») is the main button
+  in the bar at the foot of **Our order**, while something is owed; then "Bill requested" («Cuenta
+  pedida») takes its place. It is the button for a restaurant with phone payment off (owner, 24 Dec
+  2026 10:00, "Ask for the bill (Recommended)"); paying from this page is not built yet. A failure
+  is the red line: under the table card or above Call waiter for a call, above the button in the
+  foot bar. Not shown to the owner, and not owner decisions: the calling state, the failures and the
+  wide layout.
   **Sending an order from a table:** `mockups/2026-12-22-online-ordering/` `s1` 2–4 and `s6` 1–2.
   Spec: `2026-12-22-online-ordering-design.md` §6. Approved 22 Dec; the built pages 24 Dec 2026
   10:00 (#7099, #7130), as the watcher records. No guest can use it yet. **Send to the kitchen** («Enviar a
@@ -3938,6 +3939,51 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   decision). Not drawn, and not owner decisions: the allergens in the same sheet, 10+ opened, the
   allergens under a dish's name, the spinner, the order not sent, the table that has paid, the
   unanswered order, the refusals and the wide layout.
+  **Changing or cancelling a dish on the table's bill:** `mockups/2026-12-22-online-ordering/` `s2`
+  1 and 3, and `b1` 3 for the choices. Spec: `2026-12-22-online-ordering-design.md` §6. Approved 22
+  Dec; the built page approved 24 Dec 2026 22:09 (#7134). No guest can use it yet. On **Our order**,
+  a dish the kitchen has not started has **Change** («Cambiar») under its name and choices, whoever
+  ordered it: an outlined `wt-button`, 44 px tall, 8 px under the words. It stays when the dish, its
+  choice or one of its extras has since sold out. There is none on a dish that is being prepared,
+  ready, served, partly cancelled, discounted, free or paid for, on a custom item, on a dish the
+  table is no longer offered, on a set menu's dish, on a printed bill, while a payment or refund is
+  in progress on the bill, or where the station's **Changes after sending** refuses it, as it does
+  for staff (owner, 24 Dec 2026 22:09). Once a dish is sent to a station with no working screen it
+  says **Sent** and has no Change; a waiting dish needs no screen. **Call waiter** stays on the
+  table page only (the watcher, 24 Dec 2026 01:05), except in the allergy sheet below. Change opens
+  the dish's own page with its saved choices and quantity and the price it was ordered at; a choice
+  or extra that has since sold out stays picked and says **Sold out**, and the box accepts it
+  unchanged. The price changes only when a choice the guest changes costs something else, or with
+  the quantity (the watcher, 24 Dec 2026 17:39). "‹ Our order" («‹ Nuestro pedido») goes back, and
+  so does the phone's own Back. The foot holds − n + at the left with the row's total at the right,
+  then **Cancel dish** («Cancelar plato»), outlined in the main colour, and **Save** («Guardar»),
+  the same height. The quantity can only go down, and a row of one has no − n + (the watcher, 24 Dec
+  2026 17:39). When the row holds more than one, the button gives the number on the bill, whatever
+  the − n + says: "Cancel 2 dishes" («Cancelar 2 platos»). Cancelling asks nothing first, as in the
+  frame. When a change brings in an allergen given at the table, Save opens the sheet "Contains a
+  selected allergen" («Contiene un alérgeno seleccionado») that sending an order uses: the dish, the
+  new allergens in red under its name, then **Save** and **Call waiter**, with no Remove. Only Save
+  in the sheet saves the change, and the box refuses a change whose new allergen the phone had not
+  shown (the watcher, 24 Dec 2026 21:00). An allergen the dish already had is not warned about
+  again. Closing the sheet saves nothing, keeps the choices and the total as they were, shows no red
+  line and puts the focus back on the page's Save. While the box answers, the pressed button shows
+  its spinner and the choices, − n + and both buttons cannot be used; back on **Our order**, that
+  dish's Change shows the spinner and the others are greyed. With no answer in ten seconds, the dish
+  page's foot holds only the red line "Request unsuccessful, please try again." above **Try again**,
+  which repeats the same request; the choices stay greyed. On **Our order** and **Menu** the two
+  stand in the same foot, under a thin line below Ask for the bill or View order, always in view,
+  and Call waiter stays. A refusal is the red line in the foot, above the buttons: "The total has
+  changed to €20.00.", "That choice is no longer available.", "This dish has changed.", "This dish
+  can no longer be changed.", "This dish is no longer on the bill.", "This dish has already been
+  paid for.", "This change would take the bill below what has been paid.", "This bill can no longer
+  be changed." or "Online orders are closed". "This dish has changed." («Este plato ha cambiado.»)
+  is for Save and Cancel alike, when the quantity, choices or extras on the bill are no longer what
+  the guest saw (the watcher, 24 Dec 2026 20:50). When nothing more can be done from this page, Save
+  and Cancel are greyed. If the guest has already gone back, the same sentence, or "Contains a
+  selected allergen" when the change was not saved for that reason, is the floating red box at the
+  top of the page, 16 px from its edges. After the last dish goes, the bill says "Nothing ordered
+  yet". Not shown to the owner, and not owner decisions: the waiting state, a request with no
+  answer, the refusals other than "This dish can no longer be changed.", and the wide layout.
 - **The box's plain pages (waiting, recovery, trust, connection, print agent setup):**
   `mockups/2026-12-02-built-twice/pB-recovery-1280.png`, `pB-recovery-390.png`. Spec: one-of-each
   round 13. Approved 2 Dec. The restore waiting page's clock check and first setup's comparison of
