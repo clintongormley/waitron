@@ -183,6 +183,12 @@ function showMenu(
         page.append(panel);
         let zone: string | undefined;
         const back = (recoverable: boolean) => {
+          const checkout = checkoutFor(key);
+          if (checkout?.entries) {
+            const { name, email, time } = checkout;
+            saveCollectionValue("collection-contact", JSON.stringify({ name, email }));
+            if (time) saveCollectionValue("collection-time", time);
+          }
           if (recoverable) sessionStorage.setItem("collection-menu-order", key);
           sessionStorage.removeItem("collection-order-key");
           showMenu(doc, main, snapshot);
@@ -210,7 +216,7 @@ function showMenu(
                 ${formMessageStyles.cssText}
               </style>
               <p role="status">${message}</p>
-              ${payment?.declined ? formMessage(text.cardDeclined!, "message") : ""}
+              ${payment?.declined && !checkout?.stopping ? formMessage(text.cardDeclined!, "message") : ""}
               ${changed ? formMessage(text.priceChanged!.replace("{price}", formatMoney(changed.toBill, language)), "message") : ""}
               ${failed ? formMessage(text.checkFailed!, "message") : ""}
               ${
@@ -219,6 +225,7 @@ function showMenu(
                   : html` ${
                       waiting &&
                       checkout &&
+                      !checkout.stopping &&
                       !refusalMessage &&
                       (stopped || (!checkout.statusOnly && (!payment || pending)))
                         ? html` <wt-button variant="primary" @click=${() => act(false)}>
@@ -226,7 +233,7 @@ function showMenu(
                           </wt-button>`
                         : ""
                     }
-                    ${pending && !checkout?.statusOnly ? html`<wt-button @click=${() => act(true)}>${text.paymentBack}</wt-button>` : ""}
+                    ${pending && !checkout?.statusOnly && (!checkout?.stopping || failed) ? html`<wt-button @click=${() => act(true)}>‹ ${text.menu}</wt-button>` : ""}
                     ${stopped || changed ? html`<wt-button @click=${() => back(true)}>${text.backToMenu}</wt-button>` : ""}`
               }`,
             panel,
@@ -338,6 +345,7 @@ function showMenu(
                 if (latest) unavailable(paymentSummary(latest, text));
                 return;
               }
+              if (latest?.state === "stopped" && checkoutFor(key)?.stopping) return back(false);
               payment = latest;
               if (!attempted && waiting) void act(false);
               else showPayment();

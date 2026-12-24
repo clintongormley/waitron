@@ -50,7 +50,6 @@ paymentUnconfirmed|Payment unconfirmed|Pago sin confirmar|Pagament sense confirm
 paymentReceived|Payment received|Pago recibido|Pagament rebut|Pagamento recibido
 paymentStopped|Payment stopped|Pago cancelado|Pagament cancel·lat|Pagamento cancelado
 paymentRefunded|Payment refunded|Pago reembolsado|Pagament reemborsat|Pagamento reembolsado
-paymentBack|Back|Volver|Enrere|Volver
 waitingForPayment|Waiting for payment|Esperando el pago|Esperant el pagament|Agardando polo pagamento
 readyAt|Ready at {time}|Listo a las {time}|A punt a les {time}|Listo ás {time}
 yourNumber|Your number|Tu número|El teu número|O teu número
