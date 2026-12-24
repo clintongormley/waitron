@@ -19,17 +19,17 @@ export interface CollectionDeps {
 }
 
 export interface CollectionRefusal {
-  status: 400 | 409 | 503;
+  status: 400 | 401 | 409 | 410 | 503;
   error: { code: string; params: object };
 }
 
 class Refusal extends Error {
   constructor(readonly reply: CollectionRefusal) {
-    super("Collection order refused");
+    super("Guest order refused");
   }
 }
 
-function refuse(status: CollectionRefusal["status"], code: string, params: object): never {
+export function refuse(status: CollectionRefusal["status"], code: string, params: object): never {
   throw new Refusal({ status, error: { code, params } });
 }
 

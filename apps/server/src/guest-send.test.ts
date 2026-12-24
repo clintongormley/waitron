@@ -1,11 +1,24 @@
-import { runTableSubmission } from "./guest-send.js";
+import {
+  runTableSubmission,
+  tableOrderTarget,
+  checkTableOrder,
+  quoteTableOrder,
+} from "./guest-send.js";
 import { randomUUID } from "node:crypto";
-import { orderGroups, workingOrderLines } from "@waitron/db";
+import {
+  parties,
+  refunds,
+  floorZones,
+  orderGroups,
+  workingOrderLines,
+  workingOrders,
+} from "@waitron/db";
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { readCurrentOrders } from "./order-group-reads.js";
 import { placeGuestGroups } from "./order-group-submission.js";
 import {
+  ALEX,
   db,
   firedTicketLineIds,
   inTx,
@@ -14,6 +27,16 @@ import {
   seated,
   setupVenue,
 } from "./testing/order-groups.test-support.js";
+import { openVisit, tableCodes } from "./guest-visit.js";
+import {
+  billRefundFields,
+  seedCashWithTip,
+  seedPendingCardPayment,
+} from "./testing/bill-payment-fixture.js";
+import { VENUE_SERVICE } from "./modules.js";
+import { createTable } from "./testing/live-table.js";
+import { updateProduct } from "@waitron/menu";
+import { publishWorkingMenu } from "./testing/publish-menu.js";
 
 it("fires a phone dish once, credits no waiter and keeps the phone off the staff view", async () => {
   const v = await setupVenue();
@@ -64,4 +87,194 @@ it("returns the saved lines for concurrent retries and rejects another pass or c
   ]) {
     await expect(changed()).rejects.toMatchObject({ code: "submission.id_reused" });
   }
+});
+
+const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
+const at = new Date("2026-12-23T12:00:00Z");
+async function scan(tableId: string) {
+  const code = (await inTx((tx) => tableCodes(tx, ring, false))).get(tableId)!;
+  const visit = await openVisit(db, ring, code, at.getTime());
+  if ("error" in visit) throw new Error(visit.error);
+  return visit;
+}
+
+it("authorises the scanned bill only and rechecks the visit and area on each attempt", async () => {
+  const v = await setupVenue();
+  const seat = await seated(v);
+  const other = await seated(v);
+  const visit = await scan(seat.tableId);
+  const target = (billId = seat.tabId, pass = visit.pass, time = at) =>
+    inTx((tx) => tableOrderTarget(tx, ring, pass, time, billId, true));
+  await expect(target()).rejects.toMatchObject({
+    reply: { status: 409, error: { code: "table.not_open", params: { state: "menu_only" } } },
+  });
+  await db.update(floorZones).set({ tableOrdering: "once_seated" });
+  await expect(target()).resolves.toMatchObject({
+    partyId: seat.partyId,
+    phoneId: visit.phoneId,
+    billId: seat.tabId,
+    header: { place: v.zoneId },
+  });
+  await expect(target(other.tabId)).rejects.toMatchObject({
+    reply: { status: 400, error: { code: "request.invalid", params: { field: "billId" } } },
+  });
+  await expect(target(seat.tabId, "invalid")).rejects.toMatchObject({
+    reply: { status: 401, error: { code: "pass.invalid" } },
+  });
+  await expect(target(seat.tabId, visit.pass, new Date(visit.endsAt))).rejects.toMatchObject({
+    reply: { status: 410, error: { code: "visit.ended" } },
+  });
+});
+
+it("allows a price check but stops a send during card payment even on a presented bill", async () => {
+  const v = await setupVenue();
+  const { tableId, tabId } = await seated(v);
+  await db.update(floorZones).set({ tableOrdering: "once_seated" });
+  const { pass } = await scan(tableId);
+  const target = (send: boolean) => inTx((tx) => tableOrderTarget(tx, ring, pass, at, tabId, send));
+  await db.update(workingOrders).set({ status: "placed" }).where(eq(workingOrders.id, tabId));
+  await expect(target(true)).rejects.toMatchObject({
+    reply: { status: 409, error: { code: "bill.closed", params: { billId: tabId } } },
+  });
+  await seedPendingCardPayment(db, tabId);
+  await expect(target(false)).resolves.toMatchObject({ billId: tabId });
+  await expect(target(true)).rejects.toMatchObject({
+    reply: { status: 409, error: { code: "bill.payment_in_progress", params: {} } },
+  });
+});
+
+async function orderFixture() {
+  const v = await setupVenue();
+  const seat = await seated(v);
+  await db.update(floorZones).set({ tableOrdering: "once_seated" });
+  const visit = await scan(seat.tableId);
+  const offers = await inTx((tx) => VENUE_SERVICE.listZoneOffers(tx, v.zoneId, { at }));
+  const body = {
+    submissionId: randomUUID(),
+    table: { bill: { billId: seat.tabId }, party: null },
+    menuVersionId: offers.menus[0]!.versionId,
+    expectedTotal: "22.00",
+    dishes: [
+      {
+        key: "a",
+        kind: "dish",
+        menuItemId: v.offer("steak"),
+        quantity: 1,
+        variantId: null,
+        options: [],
+        extras: [],
+      },
+    ],
+  };
+  return { v, seat, visit, body, deps: { db, cfg: v.cfg, ring, now: () => at } };
+}
+
+it("quotes without a submission id, refuses a stale total on send and hides refund details", async () => {
+  const { v, seat, visit, body, deps } = await orderFixture();
+  const check = (value: unknown) => checkTableOrder(deps, visit.pass, value);
+  const quote = {
+    total: "22.00",
+    lines: [{ key: "a", price: "22.00" }],
+    warnings: [],
+    differences: [],
+  };
+  expect(await check({ ...body, submissionId: undefined })).toEqual(quote);
+  const stale = { ...body, expectedTotal: "2.00" };
+  const changed = { ...quote, differences: [{ key: null, what: "price", now: "22.00" }] };
+  expect(await check(stale)).toEqual(changed);
+  const send = (value: unknown) => inTx((tx) => quoteTableOrder(tx, deps, visit.pass, value, true));
+  await expect(send(stale)).rejects.toMatchObject({
+    reply: { status: 409, error: { code: "order.changed", params: changed } },
+  });
+  const billPaymentId = await seedCashWithTip(db, seat.tabId, ALEX);
+  await db.insert(refunds).values({
+    billPaymentId,
+    ...billRefundFields(db, v.cfg.nodeId, billPaymentId),
+    submissionId: randomUUID(),
+    fingerprint: "refund",
+    appliedAmount: 400,
+    reason: "Awaiting outcome",
+    authorizedBy: ALEX,
+    requestedBy: ALEX,
+    ...v.cfg.origin,
+    state: "pending",
+  });
+  expect(await check(body)).toEqual(quote);
+  await expect(send(body)).rejects.toHaveProperty("reply", {
+    status: 409,
+    error: { code: "bill.refund_in_progress", params: {} },
+  });
+  expect(await firedTicketLineIds(seat.partyId)).toEqual([]);
+});
+
+it("requires seating and a staff bill and rejects malformed guest answers", async () => {
+  const { v, visit, body, deps } = await orderFixture();
+  const free = await inTx((tx) => createTable(tx, { label: "Free", zoneId: v.zoneId }));
+  const start = {
+    ...body,
+    table: { bill: { newBill: { name: null, knownSeated: false } }, party: null },
+  };
+  expect(await checkTableOrder(deps, (await scan(free.id)).pass, start)).toEqual({
+    status: 409,
+    error: { code: "table.not_open", params: { state: "not_seated", bookedFor: null } },
+  });
+  expect(await checkTableOrder(deps, visit.pass, start)).toEqual({
+    status: 400,
+    error: { code: "request.invalid", params: { field: "table.bill" } },
+  });
+  for (const [party, field] of [
+    [{ guests: 0, allergies: [] }, "guests"],
+    [{ guests: 2, allergies: ["invalid"] }, "allergies"],
+  ] as const) {
+    expect(
+      await checkTableOrder(deps, visit.pass, { ...body, table: { ...body.table, party } }),
+    ).toEqual({ status: 400, error: { code: "request.invalid", params: { field } } });
+  }
+});
+
+it("prices before the party answers but requires a count and answer to send", async () => {
+  const { seat, visit, body, deps } = await orderFixture();
+  await db
+    .update(parties)
+    .set({ allergyAnswer: null, allergyAnsweredAt: null, allergyAnsweredBy: null })
+    .where(eq(parties.id, seat.partyId));
+  for (const party of [null, { guests: null, allergies: ["nuts"] }]) {
+    const value = { ...body, table: { ...body.table, party } };
+    expect(await checkTableOrder(deps, visit.pass, value)).toMatchObject({ total: "22.00" });
+    await expect(
+      inTx((tx) => quoteTableOrder(tx, deps, visit.pass, value, true)),
+    ).rejects.toHaveProperty("reply", {
+      status: 409,
+      error: { code: "table.guests_needed", params: {} },
+    });
+  }
+});
+
+it("warns about the waiter's and phone's allergens together without saving a check", async () => {
+  const { v, seat, visit, body, deps } = await orderFixture();
+  const menuVersionId = await inTx(async (tx) => {
+    await VENUE_SERVICE.writePartyAllergy(
+      tx,
+      seat.partyId,
+      { answer: "allergies", guests: [{ who: "Seat four", allergens: { milk: {} } }] },
+      ALEX,
+    );
+    await updateProduct(tx, v.productId.steak, { allergens: { milk: {}, eggs: {}, fish: {} } });
+    const menu = await VENUE_SERVICE.resolveZoneMainMenu(tx, v.zoneId, at);
+    return publishWorkingMenu(tx, menu!);
+  });
+  const value = {
+    ...body,
+    menuVersionId,
+    table: { ...body.table, party: { guests: null, allergies: ["eggs"] } },
+  };
+  expect(await checkTableOrder(deps, visit.pass, value)).toEqual({
+    total: "22.00",
+    lines: [{ key: "a", price: "22.00" }],
+    differences: [],
+    warnings: [{ key: "a", allergens: ["eggs", "milk"] }],
+  });
+  expect(await inTx((tx) => VENUE_SERVICE.readPartyAllergy(tx, seat.partyId))).toMatchObject({
+    guests: [{ who: "Seat four", allergens: { milk: {} } }],
+  });
 });
