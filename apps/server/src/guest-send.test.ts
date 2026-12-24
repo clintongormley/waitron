@@ -339,8 +339,15 @@ it("requires the new dish and allergen pair when staff record an allergy after C
       table: { ...body.table, warnings },
     }),
   ).toEqual(invalidWarnings);
-  expect(await send({ ...body.table, warnings: [{ key: "a", allergens: "milk" }] })).toEqual(
-    invalidWarnings,
+  for (const malformed of [
+    "milk",
+    [{ key: "a", allergens: "milk" }],
+    [{ key: 1, allergens: ["milk"] }],
+    [{ key: "a", allergens: ["unknown"] }],
+  ])
+    expect(await send({ ...body.table, warnings: malformed })).toEqual(invalidWarnings);
+  expect(await send({ ...body.table, warnings: [{ ...warnings[0], who: "Guest" }] })).toMatchObject(
+    { status: 400, error: { params: { field: "who" } } },
   );
   const refusal = {
     status: 409,

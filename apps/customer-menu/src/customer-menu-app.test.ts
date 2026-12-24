@@ -3829,6 +3829,17 @@ it("shows one refusal when the bill was paid before Send", async () => {
   await expect.element(page.getByText("Order not accepted.")).toBeVisible();
 });
 
+it("keeps a payment refusal outside the warning the guest already saw", async () => {
+  const { release } = await seatedBasket({ askGuests: false }, "bill.payment_in_progress");
+  release(Response.json(newAllergy));
+  const send = page.getByRole("button", { name: "Send to the kitchen" });
+  await send.click();
+  await expect.element(page.getByRole("alert")).toHaveTextContent("Milk");
+  await send.click();
+  await expect.element(page.getByText("A card payment is in progress on this bill.")).toBeVisible();
+  expect(page.getByRole("dialog", { name: "Contains a selected allergen" }).query()).toBeNull();
+});
+
 it("sends on the next press after a payment refusal", async () => {
   const { release, quote, sends } = await seatedBasket(
     { askGuests: false },
@@ -3842,16 +3853,17 @@ it("sends on the next press after a payment refusal", async () => {
   await expect.poll(() => sends.length, { timeout: 1000 }).toBe(2);
 });
 
-it.each(["automatic", "manual", "reused", "changed", "payment", "allergy"])(
+it.each(["automatic", "manual", "reused", "changed", "payment", "allergy", "warned payment"])(
   "recovers before reading the table, retry %s",
   async (mode) => {
     const changed = mode === "changed";
     const allergy = mode === "allergy";
+    const payment = mode === "payment" || mode === "warned payment";
     const { read, release, quote, checks, inFlight } = await seatedBasket(
       { askGuests: changed },
       "wait",
       [],
-      allergy ? () => Response.json(newAllergy) : undefined,
+      allergy || mode === "warned payment" ? () => Response.json(newAllergy) : undefined,
     );
     release(quote("7.00"));
     await expect.element(page.getByText("The total has changed to €7.00.")).toBeVisible();
@@ -3886,13 +3898,13 @@ it.each(["automatic", "manual", "reused", "changed", "payment", "allergy"])(
       changed || allergy
         ? { code: "order.changed", params: allergy ? newAllergy : await quote("9.00").json() }
         : {
-            code: mode === "payment" ? "bill.payment_in_progress" : "submission.id_reused",
+            code: payment ? "bill.payment_in_progress" : "submission.id_reused",
             params: {},
           };
     read
       .mockClear()
       .mockResolvedValueOnce(
-        changed || allergy || mode === "reused" || mode === "payment"
+        changed || allergy || mode === "reused" || payment
           ? Response.json({ error }, { status: 409 })
           : Response.json({ table: {}, lineIds: ["pepper"] }),
       );
@@ -3917,7 +3929,7 @@ it.each(["automatic", "manual", "reused", "changed", "payment", "allergy"])(
       await expect.element(page.getByRole("alert"), { timeout: 1500 }).toHaveTextContent("Milk");
       return;
     }
-    if (mode === "payment") {
+    if (payment) {
       await expect
         .element(page.getByText("A card payment is in progress on this bill."), { timeout: 1200 })
         .toBeVisible();
@@ -3925,6 +3937,10 @@ it.each(["automatic", "manual", "reused", "changed", "payment", "allergy"])(
       await expect.element(send).toBeEnabled();
       expect(page.getByRole("alert").elements()).toHaveLength(1);
       await send.click();
+      if (mode === "warned payment") {
+        await expect.element(page.getByRole("alert")).toHaveTextContent("Milk");
+        await send.click();
+      }
       await expect
         .poll(() => read.mock.calls.filter(([url]) => url === "/_order/api/orders").length, {
           timeout: 1000,

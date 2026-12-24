@@ -120,10 +120,9 @@ export class GuestBasket {
     return this.#collectionAt !== undefined && this.#check?.what === "checking";
   }
 
-  resumeRefusal(response: Response, body?: string) {
+  resumeRefusal(response: Response, body?: string, refusal?: string) {
     if (body) {
-      this.#party.restore(body);
-
+      this.#party.restore(body, refusal);
       return;
     }
     // Refusals index the original rows, including dishes absent from the current menu.
@@ -195,7 +194,7 @@ export class GuestBasket {
       current.what = language ? await checks.tableRefusal(error) : "failed";
     }
     if (this.#check !== current) return;
-    this.#party.checked(current.warnings, send);
+    this.#party.checked(current.warnings, send && current.what === "checked");
     this.refresh(false, this.#check.key ? undefined : current.what);
   }
 

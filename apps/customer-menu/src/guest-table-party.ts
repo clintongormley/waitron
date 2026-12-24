@@ -88,8 +88,8 @@ export class TableParty {
   #answer?: "none" | "allergies";
   #codes = new Set<AllergenCode>();
 
-  restore(body: string) {
-    this.sheet = "warning";
+  restore(body: string, refusal?: string) {
+    if (!refusal) this.sheet = "warning";
     const { table } = JSON.parse(body) as { table: { party: ReturnType<TableParty["answers"]> } };
     if (!table.party) return;
     this.#count = table.party.guests;
