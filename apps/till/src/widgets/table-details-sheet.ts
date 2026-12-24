@@ -322,7 +322,7 @@ export class TillTableDetailsSheet extends LitElement {
         this.allowOrders
           ? html`<button type="button" data-row-choice @click=${this.allowOrders}>
               <wt-menu-row label=${t("table.allow_orders")}
-                >${tableActionIcon("table.allow_orders")}</wt-menu-row
+                >${table.party !== null ? tableActionIcon("table.allow_orders") : nothing}</wt-menu-row
               >
             </button>`
           : nothing

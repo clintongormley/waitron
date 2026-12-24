@@ -1217,7 +1217,12 @@ describe("phone orders", () => {
           new MouseEvent("contextmenu", { bubbles: true, composed: true, cancelable: true }),
         );
       await expect.element(allow).toBeVisible();
-      expect(allow.element().querySelector('wt-icon[slot="leading"]')).toBeVisible();
+      const icon = allow.element().querySelector('wt-icon[slot="leading"]');
+      if (row.party === null) expect(icon).toBeNull();
+      else {
+        expect(icon).toBeVisible();
+        expect(icon).toHaveAttribute("name", "menu-undo");
+      }
       expect(allow.element()).toHaveAttribute("data-row-choice");
       await allow.click();
       await vi.waitFor(() =>
