@@ -1,6 +1,6 @@
 # Table QR codes: the Dashboard screen (A2373)
 
-Status: design for lane P, then the owner. Nothing is built. It replaces drawing d2 of the
+Status: redrawn after lane P's first read; next lane P again, then the owner. Nothing is built. It replaces drawing d2 of the
 [online ordering design](2026-12-22-online-ordering-design.md) and lane K's window in A2359.
 Drawings: `~/waitron-campaign/receipts/a2373/draw/`, named `<language>-<theme>-<width>-<state>.png`.
 
@@ -29,50 +29,57 @@ Searched `apps/dashboard/src`, `packages/ui/src` and `packages/venue-service/src
 
 Current design: online ordering §6 and drawings b6 (the list), d1 (Collection) and d2 (22 Dec); `DESIGN.md` "Table QR codes" and "Ways to order"; the alert bar approved on 24 Dec. Only d2 is replaced.
 
-Pieces: `wt-data-table` with its phone rows, `dashboard-status-dot`, `parentLink`, `settingsCard`, `wt-switch`, `wt-number-stepper`, `wt-price-input`, `wt-segmented-control`, `wt-combobox`, `togglePill`, `wt-dialog`, `wt-form-actions`, and the **Equal answers** window. No new piece is needed.
+Pieces: `wt-data-table` with its phone rows, `dashboard-status-dot`, `parentLink`, `settingsCard`, `wt-switch`, `wt-number-stepper`, `wt-price-input`, `wt-segmented-control`, `wt-combobox`, `togglePill`, `wt-dialog`, `wt-form-actions`, the **Equal answers** window, `titleRowStyles`, the pale `derived` look of `togglePill`, and the "or" line (`alternativeDividerStyles`). No new piece is needed.
 
 ## The jobs, and what the person presses
 
 | Job | Presses |
 | --- | --- |
-| Let guests at some tables order | The zone's row, **On their own** or **Once seated**, Save |
-| Say whether a waiter must seat them first | The same choice: **Once seated** |
-| Choose the device that gets orders to accept | The zone's row, **Orders to accept go to**, Save |
+| Let guests at some tables order | The zone's row, **On their own** or **Once a waiter seats them**, the device, Save |
+| Say whether a waiter must seat them first | The same choice: **Once a waiter seats them** |
+| Choose the device that gets orders to accept | The zone's row, **First orders are accepted on** or **Very large orders are accepted on**, Save |
 | Stop phone orders in a zone | The zone's row, **Off**, Save |
 | Let guests pay by phone | **Guests can pay from their phones**, Save |
-| Change the limit for very large orders | **Dishes** or **Amount**, Save |
+| Change the limit for very large orders | **Dishes and drinks** or **Amount**, Save |
 | Print a zone's codes, or one lost code | **Print codes…**, the zone, All or the table, **Print 12 codes** |
 | Stop codes being misused | **Replace all codes…**, **Replace all codes**, then print |
 
 ## Where it lives, and why
 
-A page of its own: **Online ordering › Ways to order › Table QR codes**. It cannot be a window like Collection's, because it holds a list of zones, settings for all zones, and two actions on paper. K's window crowded them together, and each needed another window on top. The page's address is `/ways-to-order/way/tables`, and a zone's window has its own, so Back works. The Dashboard says "Zone" for a room, so this page does too.
+**Decided, so the owner sees these in the drawings and is not asked:**
+- Table QR codes is a page, not a window.
+- Codes are printed only for zones that are on. The owner's own complaint settles it: "why does it have a print codes button if it is off?"
 
-The page has three parts, in this order: the zones, **In every zone** (what is the same everywhere), and the paper (**Print codes…** beside the title, **Replace all codes…** at the foot). Phones and wide screens have the same parts and the same presses.
+The page is **Online ordering › Ways to order › Table QR codes**. It cannot be a window like Collection's, because it holds a list of zones, settings for all zones, and two actions on paper. K's window crowded them together, and each needed another window on top. The page's address is `/ways-to-order/way/tables`, and a zone's window has its own, so Back works. The Dashboard says "Zone" for a room, so this page does too.
+
+The page has three parts, in this order: the zones, **In every zone** (what is the same everywhere), and the paper (**Print codes…** beside the title, in teal, because without paper nothing works; **Replace all codes…** at the foot). Phones and wide screens have the same parts and the same presses. A phone's row ends in On, Off or what is missing, and its grey line gives the choice and the device; a wide table has a column for each.
 
 ## Each state
 
 | State (drawing) | What is shown | What can be pressed |
 | --- | --- | --- |
-| The list (`ways`) | Table QR codes above Collection, with zones, menu, hours, when it is paid, On or Off | Either row |
-| Nothing on yet (`first`) | Only the zones. No printing, no replacing, no other settings | A zone |
+| The list (`ways`) | Table QR codes above Collection, with zones, "The table's menu", today's hours, when it is paid, On or Off. If the zones' hours differ, "Opening hours" | Either row |
+| Nothing on yet (`first`) | Only the zones, under "Orders from phones". No printing, no replacing, no other settings | A zone |
+| Just after the first zone is saved (`first-saved`) | That zone is On. **Print codes…** and the rest of the page appear; the keyboard is back on the zone's row | Everything |
 | Everything on (`on`) | Each zone's choice and device; the card; both paper buttons | Everything |
 | One zone off (`zone-off`) | That row says Off and names no device | Its row. Printing does not offer it |
-| Turning a zone off (`turn-off`) | "Codes on these tables only open the menu.", whenever Off is chosen | Save, Cancel |
-| Choosing a device (`device`, `zone-window`) | **Any till**, with "Alert after 90 seconds" under it in the list, then the devices that take orders in this zone, each with its profile's name. It starts on the device another zone uses, otherwise on Any till | One of them |
+| Turning a zone off (`turn-off`) | "Codes on these tables only open the menu.", whenever Off is chosen, also in a zone already off | Save, Cancel |
+| Choosing a device (`device`, `zone-window`, `zone-seated`) | The devices that take orders in this zone, each with its profile's name, then **Any till, alert after 90 seconds**. It starts on the device another zone uses, or on the only device there is. Otherwise it is empty and required: Any till is never chosen for the person | One of them |
 | Zone paid before sending, phone payment off (`needs-pay-zone`) | The row says **Needs phone payment**. Its window says why | **Turn on phone payment in every zone**, **Change how Terrace is paid**, Back |
-| SumUp or email missing (`missing`, `missing-zone`) | The buttons stand where the switch would be, and in that zone's window | **Connect SumUp**, **Set up email**; only what is missing |
-| Turning phone payment off (`pay-off`) | What the printed codes say, and which zones will stop taking orders | **Save and print codes…**, Save |
-| No online address (`no-cloud`) | The button stands where Print codes… would be | **Connect to Cloud**; **Cloud services** if connected but not ready |
-| Printing (`print`) | A zone that is on, or All zones, and its tables | All, or single tables; the button counts the codes |
+| SumUp or email missing (`missing`, `missing-zone`) | "To let guests pay from their phones" above the buttons, where the switch would be, and in that zone's window | **Connect SumUp**, **Set up email**, only what is missing; in the window, "or", then **Change how Terrace is paid** |
+| Turning phone payment off (`pay-off`) | Close under the switch: what the printed codes say, and which zones will stop taking orders | Save |
+| No online address (`first-no-cloud`, `no-cloud`) | From the first visit, "To print the codes" where Print codes… would be. A zone that is set up says **Needs Cloud**, not On. No replacing, since no new codes could be printed | **Connect to Cloud**; **Cloud services** if connected but not ready |
+| Printing (`print`) | A zone that is on, or All zones, and its tables. While All is on, every table is pale with a tick | A table prints that one alone, more can be added, and letting go of the last returns to All. The button counts the codes |
 | Replacing (`replace`) | What stops working, and that it cannot be undone | **Replace all codes**, Cancel |
-| Chosen device deleted (`device-gone`) | The row says **Any till**, the same as when nobody chose one. No warning, because nothing is broken | The row, to choose another |
+| Chosen device deleted (`device-gone`) | The row says **Any till, alert after 90 seconds**. No warning, because nothing is broken | The row, to choose another |
 
 Not drawn:
 - No zone has tables: the empty list has one button, **Departments and zones**. One zone has none: its row says **No tables** and opens its floor plan.
+- Every zone off: the row on Ways to order says Off and names no zones.
+- A refused save: the reason in red above the window's buttons, with every choice kept.
 - After **Turn on phone payment in every zone**, the zone's ordinary window opens in place of the question.
 
-**Print codes… appears exactly when** at least one zone is on and the restaurant has an online address. It opens on the zone changed last in this visit, otherwise on All zones. All zones shows no table buttons.
+**Print codes… appears exactly when** at least one zone is on and the restaurant has an online address. It opens on the zone changed last in this visit, otherwise on All zones. All zones shows no table buttons. It always prints what is saved: while phone payment is changed but not saved, the labels still carry the old line, because guests still have the old setting.
 
 ## What each setting means for a guest who scans
 
@@ -80,7 +87,7 @@ Not drawn:
 | --- | --- |
 | Off | Reads the menu. Cannot order (K59 `guest-table.ts:85`) |
 | On their own | Chooses and sends. If no waiter has seated the table, the first order waits for a waiter to accept it |
-| Once seated | Reads the menu until a waiter seats the table, then sends directly |
+| Once a waiter seats them | Reads the menu until a waiter seats the table, then sends directly |
 | Above either limit in ten minutes | The order waits for a waiter, in every zone. Exactly at the limit goes through (K60 `table-approval-settings.ts`) |
 | Pay from phones on | Can pay, ask for the bill or call the waiter |
 | Pay from phones off | Can ask for the bill or call the waiter |
@@ -89,27 +96,28 @@ Not drawn:
 ## Paper already on the tables
 
 - **A zone goes off:** its codes keep working and open the menu only. Turned on again, the same paper takes orders again.
-- **Phone payment changes:** the codes still work, but the line under them is wrong ("Order and pay from your phone" or "Order from your phone"). The page says so when turning it off and offers the reprint. Turning it on also offers **Save and print codes…**, without a sentence, since the old paper promises too little, not too much.
+- **Phone payment changes:** the codes still work, but the line under them is wrong ("Order and pay from your phone" or "Order from your phone"). The page says so when turning it off. Turning it on says nothing, since the old paper then promises too little, not too much.
 - **Printing again** gives the same code for the same table (K59 `guest-visit.ts:40`), so reprinting one lost code leaves the others alone.
 - **Replace all codes** ends every printed code in every zone, including zones that are off. The Print window then opens on All zones.
-- A phone that scanned **before** a replacement keeps its pass for up to 12 hours: the pass does not record which set of codes it came from (K59 `guest-visit.ts:140–155`). Lane K should end those visits too, or misuse goes on for the rest of the day.
-- K59 also prints tables planned for the next floor reset. Whether their codes work before the reset was not checked.
+- A phone that scanned **before** a replacement keeps ordering for up to 12 hours today (K59 `guest-visit.ts:140–155`), so replacing would not stop misuse. Lane K's **A2376** ends those visits at once, except that a guest with an open bill can still see and pay it. The page does not open to restaurants before that.
+- "Table changes appear after the floor resets." is dropped: the Print window shows the table names it will print. K59 also prints tables planned for the next reset; whether their codes work before it was not checked.
 
 ## What the box must store
 
 | Setting | Lane K has | Still needed |
 | --- | --- | --- |
-| Ordering per zone | `floor_zones.table_ordering` (off, once_seated, on_their_own); `GET` and `PUT /management-api/venue-service/table-ordering` | `PUT` accepts only off and once_seated (`operations-table-ordering.ts:8`). Accept on_their_own, and zones paid before sending once that flow exists |
-| Phone payment | One setting for the restaurant; `GET` and `PUT /management-api/table-codes/payment` with a revision (K59 `management-floor-routes.ts:184`) | The reason there is no online address, in the same `GET`, so the page can draw before anything is printed |
+| Ordering per zone | `floor_zones.table_ordering` (off, once_seated, on_their_own); `GET` and `PUT /management-api/venue-service/table-ordering` | `PUT` accepts only off and once_seated (`operations-table-ordering.ts:8`). Accepting on_their_own is A2376; zones paid before sending are A2375 |
+| Phone payment | One setting for the restaurant; `GET` and `PUT /management-api/table-codes/payment` with a revision (K59 `management-floor-routes.ts:184`) | The reason there is no online address, in the same `GET`, so the page can draw before anything is printed: A2376 |
 | The two limits | `table_approval`: 40 dishes, €400.00 (K60) | `GET` and `PUT /management-api/table-codes/approval` with a revision |
 | Device per zone | `floor_zones.order_device_id`, empty or a device, emptied when that device is deleted (K60 `device-delete.ts`) | Reading and saving it; see below |
-| Printing and replacing | `POST /management-api/zones/:id/table-codes`, `POST /management-api/table-codes/replace` | Nothing. The page picks tables from the reply, and asks once per zone for All zones |
+| Printing and replacing | `POST /management-api/zones/:id/table-codes`, `POST /management-api/table-codes/replace` | Ending old visits: A2376. The page picks tables from the reply, and asks once per zone for All zones |
 
-**One device per zone, or none.** `GET …/table-ordering` returns `deviceId` with each zone, plus the devices that may be chosen: enrolled, allowed to take orders, and serving that zone. `PUT …/table-ordering/:zoneId` takes `{ mode, deviceId }` and saves both together. An empty `deviceId` is accepted in every mode and is what the page calls Any till. A device outside the list is refused. Off keeps the saved device for next time. Each till learns which zones it answers for from the read it already uses for waiting orders, `GET /api/tables/guest-orders`.
+**One device per zone, or none.** `GET …/table-ordering` returns `deviceId` with each zone, plus the devices that may be chosen: enrolled, allowed to take orders, and serving that zone. `PUT …/table-ordering/:zoneId` takes `{ mode, deviceId }` and saves both together. An empty `deviceId` is accepted in every mode (the watcher, 24 Dec) and is what the page calls Any till. A device outside the list is refused. Off keeps the saved device for next time. Each till learns which zones it answers for from the read it already uses for waiting orders, `GET /api/tables/guest-orders`.
 
-- **Any till:** nothing beeps at first. Each till that serves the zone shows "Order waiting" on the table's row at once, with **Review**. After 90 seconds the alert bar, beep and buzz reach every open till serving the zone (K60's §6 and plan; the till part is not built). That is why the choice carries "Alert after 90 seconds" and is not called "Every till".
+- **Any till:** nothing beeps at first. Each till that serves the zone shows "Order waiting" on the table's row at once, with **Review**. After 90 seconds the alert bar, beep and buzz reach every open till serving the zone (K60's §6 and plan; the till part is not built). That is why the wait is part of its name wherever it shows, and it is not called "Every till".
 - **A chosen device** gets the bar, beep and buzz at once, even on its PIN screen. If it is off, asleep or busy, the same 90 seconds apply. The page does not show whether it is awake: that changes by the minute and belongs to Devices.
 - **Device deleted, no longer taking orders, or no longer serving the zone:** the zone goes back to Any till. Ordering stays on.
+- **Pay before sending turned on in a zone already taking phone orders:** refused today. After A2375 it is allowed while guests can pay from their phones, and still refused when they cannot, in red under that switch: "Guests can order from their phones in this zone."
 - **Phone payment lost** (SumUp disconnected): a zone paid before sending keeps its choice, opens the menu only, and its row says **Needs phone payment**.
 
 ## Words
@@ -117,19 +125,23 @@ Not drawn:
 | English | Spanish |
 | --- | --- |
 | Table QR codes | Códigos QR de las mesas |
-| Guests can order from their phones | Los clientes pueden pedir desde el móvil |
-| Guests can order: Off / On their own / Once seated | Los clientes pueden pedir: No / Por su cuenta / Una vez sentados |
-| Orders to accept / Orders to accept go to | Pedidos por aceptar / Los pedidos por aceptar van a |
-| Any till: Alert after 90 seconds | Cualquier caja: Aviso a los 90 segundos |
-| Needs phone payment / No tables | Falta el pago desde el móvil / Sin mesas |
+| Orders from phones | Pedidos desde el móvil |
+| Guests can order: Off / On their own / Once a waiter seats them | Los clientes pueden pedir: No / Por su cuenta / Cuando los siente un camarero |
+| On, at the end of a phone's row | Sí |
+| Orders to accept | Pedidos por aceptar |
+| First orders are accepted on / Very large orders are accepted on | Los primeros pedidos se aceptan en / Los pedidos muy grandes se aceptan en |
+| Any till, alert after 90 seconds | Cualquier caja, aviso a los 90 s |
+| Needs phone payment / Needs Cloud / No tables | Falta el pago desde el móvil / Falta Cloud / Sin mesas |
 | Codes on these tables only open the menu. | Los códigos de estas mesas solo abren la carta. |
 | In every zone: Guests can pay from their phones / To let guests pay from their phones | En todas las zonas: Los clientes pueden pagar desde el móvil / Para que los clientes paguen desde el móvil |
-| Connect SumUp / Set up email / Connect to Cloud | Conectar SumUp / Configurar el correo / Conectar con Cloud |
-| A waiter accepts more than this in 10 minutes: Dishes / Amount | Un camarero acepta más de esto en 10 minutos: Platos / Importe |
+| Connect SumUp / Set up email / or | Conectar SumUp / Configurar el correo / o |
+| To print the codes: Connect to Cloud | Para imprimir los códigos: Conectar con Cloud |
+| If a table passes either limit in 10 minutes, a waiter accepts the order first: Dishes and drinks / Amount | Si una mesa supera uno de estos límites en 10 minutos, un camarero acepta antes el pedido: Platos y bebidas / Importe |
 | Terrace is paid before the order is sent. Guests cannot pay from their phones. | En Terraza se cobra antes de enviar el pedido. Los clientes no pueden pagar desde el móvil. |
-| Turn on phone payment in every zone / Change how Terrace is paid | Activar pago móvil en todas las zonas / Cambiar cómo se cobra en Terraza |
+| Turn on phone payment in every zone / Change how Terrace is paid | Activar el pago desde el móvil en todas las zonas / Cambiar cómo se cobra en Terraza |
 | Codes already printed say “Order and pay from your phone”. Terrace will stop taking orders from phones. | Los códigos ya impresos dicen «Pide y paga desde tu móvil». Terraza dejará de recibir pedidos desde el móvil. |
-| Print codes… / Save and print codes… / Print 12 codes | Imprimir códigos… / Guardar e imprimir códigos… / Imprimir 12 códigos |
+| Print codes… / Print 12 codes | Imprimir códigos… / Imprimir 12 códigos |
+| The table's menu | La carta de la mesa |
 | Replace all codes… / Replace all codes? Every code already printed will stop working. This can't be undone. | Sustituir todos los códigos… / ¿Sustituir todos los códigos? Todos los códigos ya impresos dejarán de funcionar. Esta acción no se puede deshacer. |
 
 ## Alternatives set aside
@@ -146,13 +158,23 @@ The guest's pages, the alert bar and the waiter's order window (A2360), Collecti
 
 ## The pull requests it would take
 
-1. **Box** (lane K): reading and saving the device per zone, limits routes, On their own, the address reason.
+1. **Box** (lane K): reading and saving the device per zone and the limits. **A2376** (lane K): saving On their own, the reason for a missing online address, and ending old phones' visits when codes are replaced.
 2. **Dashboard page:** the page, zone window, printing and replacing, in five languages. Deletes `table-codes-dialog.ts`. Corrects `DESIGN.md` and §6.
-3. **Zones paid before sending** (A2375, lane I). The drawings show the page once it works. Until then such a zone's row says **Paid before sending** («Se cobra antes de enviar») and its window offers only **Change how Terrace is paid**.
-4. **Opening it to restaurants**, with the staff guides: the last step already planned for table ordering (8b).
+3. **Zones paid before sending** (A2375, lane I). The drawings show the page once it works. Until then such a zone's row says **Paid before sending** («Se cobra antes de enviar»), and its window says only "Terrace is paid before the order is sent." with Back at the left and a teal **Change how Terrace is paid** at the right.
+4. **Opening it to restaurants**, with the staff guides: the last step already planned for table ordering (8b). It waits for A2376.
 
-## Questions for the owner
+## Question for the owner
 
-1. **Should Table QR codes be a page instead of a window?** Recommended: yes. It has room for the zones, the shared settings and the printing without a window over a window.
-2. **Should codes be printed only for zones that are on?** Recommended: yes. The paper says "Order from your phone", which is untrue while a zone is off.
-3. **Should phone payment stay one choice for the whole restaurant?** Recommended: yes. The catch: turning it off also stops phone orders on a terrace that is paid before sending, and the page says so first.
+**Is paying by phone one choice for the whole restaurant? If you turn it off, a terrace that is paid before the order is sent also stops taking phone orders, and the page says so first.** Recommended: yes.
+
+When showing `zone-window`, say that "Once seated", which the owner approved in d2, became "Once a waiter seats them": a guest who scans is already sitting down, so the old words read as their opposite.
+
+## Design rule changes lane P asks for
+
+These go into `DESIGN.md` with the page's own pull request, once built and approved, not before.
+
+Design rule change: "Current drawings", the whole **Table QR codes** entry, replaced by:
+
+> - **Table QR codes:** a page under Ways to order, not a window: [the approved drawings]; the printed label, `mockups/2026-12-22-online-ordering/` `s1` 1. Spec: `2026-12-24-a2373-table-codes-design.md`, which replaces `d2`. The owner turned the window down on 24 Dec 2026: "there is no way to turn it on. and why does it have a print codes button if it is off?" The page lists the zones under "Orders from phones". A phone row ends in On, Off or what is missing; its grey line gives the choice and where orders are accepted. A zone's window offers **Off**, **On their own** and **Once a waiter seats them**, then the device that accepts orders. "Any till, alert after 90 seconds" can be chosen but is never the starting choice (90 seconds: owner, 24 Dec 2026 14:29, "Yes, with the 90 seconds (Recommended)"; the starting choice, lane P's read, not an owner decision). A zone that cannot be on yet says what it needs, and its window offers the ways to get it. "In every zone" holds phone payment and the two limits, with its own Save. **Print codes…** is the page's teal button once a zone is on, and prints only zones that are on. With no online address, "To print the codes" and **Connect to Cloud** stand in its place from the first visit, and **Replace all codes…** is not offered. **Replace all codes…** asks first, with Cancel and a red button: "Every code already printed will stop working.", then "This can't be undone." in bold. A sheet prints the tables on the floor or linked to a plan, never deleted ones, two labels to a row in number order with 4 mm of space inside each label's edge. Each has the venue's name, the code, the table's name at twice the venue name's size, and "Order from your phone", or "Order and pay from your phone" while guests can pay. That line is in the restaurant's main menu language, never the language of whoever prints (the watcher, 23 Dec 2026 11:17; not an owner decision), and in English where Waitron has no words in that language, as on the guest's menu. Printing again gives the same codes. Pay before sending can be turned on in a zone taking phone orders only while guests can pay from their phones; otherwise it is refused in red under that switch: "Guests can order from their phones in this zone." Switching a zone to counter service sets its ordering to Off (the watcher, 23 Dec 2026 17:09; not an owner decision).
+
+Design rule change: **Ways to order**, "Only built ways are listed; today that is Collection." becomes "Only built ways are listed; today those are Table QR codes and Collection."
