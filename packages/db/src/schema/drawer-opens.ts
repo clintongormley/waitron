@@ -60,12 +60,13 @@ export const drawerOpens = table(
       sql`(
         ${t.tenderRefundId} is null and (
           (${t.reason} = 'calibration' and ${t.printerId} is not null and ${t.deviceId} is null and ${t.saleId} is null and ${t.billPaymentId} is null)
-          or (${t.reason} in ('bill_payment', 'bill_refund') and ${t.deviceId} is not null and ${t.billPaymentId} is not null and ${t.saleId} is null)
+          or (${t.reason} = 'bill_payment' and ${t.deviceId} is not null and ${t.billPaymentId} is not null and ${t.saleId} is null)
+          or (${t.reason} = 'bill_refund' and (${t.deviceId} is not null or ${t.printerId} is not null) and ${t.billPaymentId} is not null and ${t.saleId} is null)
           or (${t.reason} in ('cash_sale', 'manual') and ${t.deviceId} is not null and ${t.billPaymentId} is null)
           or (${t.reason} = 'card_slip' and ${t.deviceId} is not null and (${t.saleId} is null) <> (${t.billPaymentId} is null))
         )
       ) or (
-        ${t.reason} = 'tender_refund' and ${t.deviceId} is not null and ${t.saleId} is not null
+        ${t.reason} = 'tender_refund' and (${t.deviceId} is not null or ${t.printerId} is not null) and ${t.saleId} is not null
         and ${t.tenderRefundId} is not null and ${t.billPaymentId} is null
       )`,
     ),

@@ -1303,12 +1303,13 @@ CREATE TABLE `drawer_opens` (
 	CONSTRAINT "drawer_opens_target_ck" CHECK((
         "drawer_opens"."tender_refund_id" is null and (
           ("drawer_opens"."reason" = 'calibration' and "drawer_opens"."printer_id" is not null and "drawer_opens"."device_id" is null and "drawer_opens"."sale_id" is null and "drawer_opens"."bill_payment_id" is null)
-          or ("drawer_opens"."reason" in ('bill_payment', 'bill_refund') and "drawer_opens"."device_id" is not null and "drawer_opens"."bill_payment_id" is not null and "drawer_opens"."sale_id" is null)
+          or ("drawer_opens"."reason" = 'bill_payment' and "drawer_opens"."device_id" is not null and "drawer_opens"."bill_payment_id" is not null and "drawer_opens"."sale_id" is null)
+          or ("drawer_opens"."reason" = 'bill_refund' and ("drawer_opens"."device_id" is not null or "drawer_opens"."printer_id" is not null) and "drawer_opens"."bill_payment_id" is not null and "drawer_opens"."sale_id" is null)
           or ("drawer_opens"."reason" in ('cash_sale', 'manual') and "drawer_opens"."device_id" is not null and "drawer_opens"."bill_payment_id" is null)
           or ("drawer_opens"."reason" = 'card_slip' and "drawer_opens"."device_id" is not null and ("drawer_opens"."sale_id" is null) <> ("drawer_opens"."bill_payment_id" is null))
         )
       ) or (
-        "drawer_opens"."reason" = 'tender_refund' and "drawer_opens"."device_id" is not null and "drawer_opens"."sale_id" is not null
+        "drawer_opens"."reason" = 'tender_refund' and ("drawer_opens"."device_id" is not null or "drawer_opens"."printer_id" is not null) and "drawer_opens"."sale_id" is not null
         and "drawer_opens"."tender_refund_id" is not null and "drawer_opens"."bill_payment_id" is null
       ))
 );

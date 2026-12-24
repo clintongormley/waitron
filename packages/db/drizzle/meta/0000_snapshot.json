@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "15ed3710-9bca-4916-ba4b-6c46ec852b24",
+  "id": "07eab617-13f9-4b91-8093-abfa412b56ea",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -8382,7 +8382,7 @@
         },
         "drawer_opens_target_ck": {
           "name": "drawer_opens_target_ck",
-          "value": "(\n        \"drawer_opens\".\"tender_refund_id\" is null and (\n          (\"drawer_opens\".\"reason\" = 'calibration' and \"drawer_opens\".\"printer_id\" is not null and \"drawer_opens\".\"device_id\" is null and \"drawer_opens\".\"sale_id\" is null and \"drawer_opens\".\"bill_payment_id\" is null)\n          or (\"drawer_opens\".\"reason\" in ('bill_payment', 'bill_refund') and \"drawer_opens\".\"device_id\" is not null and \"drawer_opens\".\"bill_payment_id\" is not null and \"drawer_opens\".\"sale_id\" is null)\n          or (\"drawer_opens\".\"reason\" in ('cash_sale', 'manual') and \"drawer_opens\".\"device_id\" is not null and \"drawer_opens\".\"bill_payment_id\" is null)\n          or (\"drawer_opens\".\"reason\" = 'card_slip' and \"drawer_opens\".\"device_id\" is not null and (\"drawer_opens\".\"sale_id\" is null) <> (\"drawer_opens\".\"bill_payment_id\" is null))\n        )\n      ) or (\n        \"drawer_opens\".\"reason\" = 'tender_refund' and \"drawer_opens\".\"device_id\" is not null and \"drawer_opens\".\"sale_id\" is not null\n        and \"drawer_opens\".\"tender_refund_id\" is not null and \"drawer_opens\".\"bill_payment_id\" is null\n      )"
+          "value": "(\n        \"drawer_opens\".\"tender_refund_id\" is null and (\n          (\"drawer_opens\".\"reason\" = 'calibration' and \"drawer_opens\".\"printer_id\" is not null and \"drawer_opens\".\"device_id\" is null and \"drawer_opens\".\"sale_id\" is null and \"drawer_opens\".\"bill_payment_id\" is null)\n          or (\"drawer_opens\".\"reason\" = 'bill_payment' and \"drawer_opens\".\"device_id\" is not null and \"drawer_opens\".\"bill_payment_id\" is not null and \"drawer_opens\".\"sale_id\" is null)\n          or (\"drawer_opens\".\"reason\" = 'bill_refund' and (\"drawer_opens\".\"device_id\" is not null or \"drawer_opens\".\"printer_id\" is not null) and \"drawer_opens\".\"bill_payment_id\" is not null and \"drawer_opens\".\"sale_id\" is null)\n          or (\"drawer_opens\".\"reason\" in ('cash_sale', 'manual') and \"drawer_opens\".\"device_id\" is not null and \"drawer_opens\".\"bill_payment_id\" is null)\n          or (\"drawer_opens\".\"reason\" = 'card_slip' and \"drawer_opens\".\"device_id\" is not null and (\"drawer_opens\".\"sale_id\" is null) <> (\"drawer_opens\".\"bill_payment_id\" is null))\n        )\n      ) or (\n        \"drawer_opens\".\"reason\" = 'tender_refund' and (\"drawer_opens\".\"device_id\" is not null or \"drawer_opens\".\"printer_id\" is not null) and \"drawer_opens\".\"sale_id\" is not null\n        and \"drawer_opens\".\"tender_refund_id\" is not null and \"drawer_opens\".\"bill_payment_id\" is null\n      )"
         }
       }
     },
