@@ -2078,6 +2078,7 @@ to the Dashboard screen and pass the name with `part="name"` and the lozenge wit
 The badge wraps below the name when the cell runs out of room. On a phone, use `phoneRowJoined`
 to place the badge among the details below the title. Leave `part="row-badge"` off there: its negative
 margin is for the wide cell, and on a phone it pulls the badge onto the lines above and below.
+Themes and Access roles still set it on a phone.
 
 `wt-course-heading` uses a neutral badge for passive Held. Its `mark-label` supplies both the badge
 text and the words in the accessible heading. Use `mark-action` when staff can change the timing
