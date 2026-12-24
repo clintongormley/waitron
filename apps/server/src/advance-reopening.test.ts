@@ -670,6 +670,18 @@ describe("a reader refund that does not go through at once", () => {
   });
 });
 
+it("a payment begun on the bill once the correction is open refuses the refund before the card company is asked", async () => {
+  const { billId, advanceId, part } = await openedForParts("reader");
+  await strandedPending(venue(), billId, 1000);
+  const sends = venue().card.refundCalls.length;
+
+  const { status, json } = await part("5.00");
+
+  expect([status, json.code]).toEqual([409, "order.payment_in_flight"]);
+  expect(await refundsOf(advanceId)).toEqual([]);
+  expect(venue().card.refundCalls).toHaveLength(sends);
+});
+
 it.each(["reader", "cash"] as const)(
   "%s: a holder's correction given back in two parts files both on the holder's approval, and the bill is paid 54.50",
   async (how) => {
