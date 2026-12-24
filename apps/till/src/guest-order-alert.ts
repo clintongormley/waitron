@@ -6,6 +6,8 @@ export class OrderBar<T> {
   #until = 0;
   #waiting = false;
   #frame = 0;
+  #alerts: string[] = [];
+  #repeat?: number;
   rows: readonly T[] = [];
 
   constructor(
@@ -43,10 +45,27 @@ export class OrderBar<T> {
     cancelAnimationFrame(this.#frame);
     this.#frame = 0;
     this.#down.clear();
+    this.#notify([]);
     this.rows = [];
   }
 
+  #notify(rows: readonly T[]) {
+    const keys = rows.map(this.key);
+    const arrived =
+      keys.length > this.#alerts.length || keys.some((key) => !this.#alerts.includes(key));
+    this.#alerts = keys;
+    if (keys.length && !arrived) return;
+    window.clearInterval(this.#repeat);
+    if (arrived) {
+      const buzz = () => navigator.vibrate?.(200);
+      buzz();
+      this.#repeat = window.setInterval(buzz, 20_000);
+    }
+  }
+
   update(rows: readonly T[], typing = false) {
+    if (!this.host.isConnected) return;
+    this.#notify(rows);
     if (typing) return;
     const moved =
       rows.length !== this.rows.length ||

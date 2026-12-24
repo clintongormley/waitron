@@ -124,12 +124,38 @@ describe("till-lock-screen", () => {
     click(el, '[data-person="p1"]');
     await flush(el);
     await press(el, "1");
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const buzz = vi.spyOn(navigator, "vibrate").mockReturnValue(false);
+    onTestFinished(() => {
+      vi.useRealTimers();
+      buzz.mockRestore();
+    });
     el.waitingTables = ["Table 12"];
     await flush(el);
     expect(query(el, "till-notice-strip")).toBeNull();
+    expect(buzz.mock.calls).toEqual([[200]]);
+    vi.advanceTimersByTime(19_999);
+    el.waitingTables = ["Table 12"];
+    await flush(el);
+    expect(buzz).toHaveBeenCalledTimes(1);
+    vi.advanceTimersByTime(1);
+    expect(buzz.mock.calls).toEqual([[200], [200]]);
     await press(el, "backspace");
     await flush(el);
     expect(query(el, "till-notice-strip")).toBeVisible();
+    buzz.mockClear();
+    el.waitingTables = ["Table 12", "Table 13"];
+    await flush(el);
+    expect(buzz.mock.calls).toEqual([[200]]);
+    el.waitingTables = [];
+    await flush(el);
+    vi.advanceTimersByTime(20_000);
+    expect(buzz).toHaveBeenCalledTimes(1);
+    el.waitingTables = ["Table 14"];
+    await flush(el);
+    el.remove();
+    vi.advanceTimersByTime(20_000);
+    expect(buzz).toHaveBeenCalledTimes(2);
   });
 
   it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
