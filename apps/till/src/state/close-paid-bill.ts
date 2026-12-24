@@ -114,10 +114,14 @@ function mayGoToPrinter(
   return hasPrinter(till, delivery);
 }
 
-const emailUnderWay = ({ history }: InvoiceDeliveryStatus) =>
+const emailUnderWay = ({ history }: InvoiceDeliveryStatus, to: string) =>
   history.some(
-    ({ designation, status }) =>
-      designation === "original" && status !== "failed" && status !== "unknown",
+    ({ medium, designation, status, invoiceRecipientEmail = to }) =>
+      medium === "email" &&
+      invoiceRecipientEmail.toLowerCase() === to.toLowerCase() &&
+      designation === "original" &&
+      status !== "failed" &&
+      status !== "unknown",
   );
 
 /**
@@ -178,7 +182,7 @@ async function closePaidBill(
         const read = await withinLimit(() => api.getInvoiceDeliveries(billId), READ_LIMIT_MS).catch(
           () => undefined,
         );
-        sent = !read || emailUnderWay(read);
+        sent = !read || emailUnderWay(read, recipient);
       } else {
         documents.payEmail.set(billId, recipient, session);
         sent = await withinLimit(

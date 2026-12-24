@@ -507,6 +507,11 @@ describe("Close and email", () => {
   it.each([
     ["the box could not queue", []],
     ["failed", [emailAttempt("failed")]],
+    ["went to paper instead", [{ ...emailAttempt("queued"), medium: "receipt" }]],
+    [
+      "went to another address",
+      [{ ...emailAttempt("queued"), invoiceRecipientEmail: "bob@example.com" }],
+    ],
   ])("opens the window for an invoice's email that %s", async (_, history) => {
     const getInvoiceDeliveries = vi.fn().mockResolvedValue({ history });
     const till = setUp({ invoice: acme(), api: { getInvoiceDeliveries } });
@@ -515,6 +520,18 @@ describe("Close and email", () => {
       why: "Full invoice not delivered",
       closed: "unsent",
     });
+  });
+
+  it.each([
+    ["this address", { invoiceRecipientEmail: ANA }],
+    ["this address in other capitals", { invoiceRecipientEmail: "Ana@Example.com" }],
+    ["an address this device is not shown", {}],
+  ])("opens no window for an invoice emailed to %s", async (_, address) => {
+    const history = [{ ...emailAttempt("queued"), ...address }];
+    const getInvoiceDeliveries = vi.fn().mockResolvedValue({ history });
+    const till = setUp({ invoice: acme(), api: { getInvoiceDeliveries } });
+    await email(till);
+    expect(till.till.closed.mock.calls).toEqual([[BILL, fullInvoice, undefined]]);
   });
 
   it("puts a refused address beside its field, and closes nothing", async () => {
