@@ -300,11 +300,36 @@ describe("settled-tender refund ledger", () => {
       { state: "completed", completed_at: AT, attested_by: PERSON, attestation_note: "  " },
       "attestation",
     ],
-    [{ source: "customer", device_id: null }, "source"],
+    [{ source: "unknown", device_id: null }, "source"],
+    [{ source: "customer", device_id: null }, "actor"],
     [{ device_id: null }, "source_device"],
   ] as const)("refuses inconsistent metadata %j", async (overrides, constraint) => {
     const error = await captureError(() => insert(overrides));
     expect(checkFailed(error, `refunds_${constraint}_ck`)).toBe(true);
+  });
+
+  const guest = { source: "customer", device_id: null, requested_by: null, authorized_by: null };
+
+  it("rejects inconsistent card refund attribution, tips and manual payment", async () => {
+    const changes: Record<string, string | number | null>[] = [
+      { requested_by: PERSON },
+      { authorized_by: PERSON },
+      { tip_amount: 1 },
+      { manual: 1, provider: null, provider_payment_ref: null },
+      { method: "cash", provider: null, provider_payment_ref: null },
+      { source: "dashboard" },
+    ];
+    for (const change of changes) {
+      const error = await captureError(() => insert({ ...guest, ...change }));
+      expect(checkFailed(error, "refunds_actor_ck")).toBe(true);
+    }
+  });
+
+  it("stores customer attribution without a staff member", async () => {
+    await insert(guest);
+    expect(
+      suite.db.all(sql`select source, device_id, requested_by, authorized_by from refunds`),
+    ).toEqual([guest]);
   });
 
   it("accepts origin dashboard with no device, and refuses it with one", async () => {

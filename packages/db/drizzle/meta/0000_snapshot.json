@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "a06e1cb2-d340-4e0d-ab36-e8bac47bad32",
+  "id": "d20d9dde-7fc2-4b60-9343-53a3c48f0a3c",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -7183,14 +7183,14 @@
           "name": "requested_by",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "authorized_by": {
           "name": "authorized_by",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "via_override": {
@@ -7387,11 +7387,15 @@
       "checkConstraints": {
         "invoice_corrections_source_ck": {
           "name": "invoice_corrections_source_ck",
-          "value": "\"invoice_corrections\".\"source\" in ('device', 'dashboard', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')"
+          "value": "\"invoice_corrections\".\"source\" in ('device', 'dashboard', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'customer')"
         },
         "invoice_corrections_source_device_ck": {
           "name": "invoice_corrections_source_device_ck",
           "value": "(\"invoice_corrections\".\"source\" = 'device') = (\"invoice_corrections\".\"device_id\" is not null)"
+        },
+        "invoice_corrections_actor_ck": {
+          "name": "invoice_corrections_actor_ck",
+          "value": "case when \"invoice_corrections\".\"source\" = 'customer' then\n        \"invoice_corrections\".\"requested_by\" is null and \"invoice_corrections\".\"authorized_by\" is null and \"invoice_corrections\".\"via_override\" = 0 and \"invoice_corrections\".\"line_ids\" is null\n        and \"invoice_corrections\".\"allocation\" is null and \"invoice_corrections\".\"customer\" is null\n        else \"invoice_corrections\".\"requested_by\" is not null and \"invoice_corrections\".\"authorized_by\" is not null end"
         },
         "invoice_corrections_state_ck": {
           "name": "invoice_corrections_state_ck",
@@ -11791,7 +11795,7 @@
         },
         "sales_customer_original_ck": {
           "name": "sales_customer_original_ck",
-          "value": "\"sales\".\"source\" <> 'customer' or (\"sales\".\"corrects_sale_id\" is null and \"sales\".\"credits_sale_id\" is null)"
+          "value": "\"sales\".\"source\" <> 'customer' or (\"sales\".\"credits_sale_id\" is null and\n        (\"sales\".\"corrects_sale_id\" is null or (\"sales\".\"total\" < 0 and \"sales\".\"replaces_original\" = 0\n          and \"sales\".\"restates_sale_id\" is null and \"sales\".\"counterparty_tax_id\" is null)))"
         },
         "sales_customer_operator_ck": {
           "name": "sales_customer_operator_ck",
@@ -13127,14 +13131,14 @@
           "name": "authorized_by",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "requested_by": {
           "name": "requested_by",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "attested_by": {
@@ -13467,11 +13471,15 @@
       "checkConstraints": {
         "refunds_source_ck": {
           "name": "refunds_source_ck",
-          "value": "\"refunds\".\"source\" in ('device', 'dashboard', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close')"
+          "value": "\"refunds\".\"source\" in ('device', 'dashboard', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'customer')"
         },
         "refunds_source_device_ck": {
           "name": "refunds_source_device_ck",
           "value": "(\"refunds\".\"source\" = 'device') = (\"refunds\".\"device_id\" is not null)"
+        },
+        "refunds_actor_ck": {
+          "name": "refunds_actor_ck",
+          "value": "case when \"refunds\".\"source\" = 'customer' then\n        \"refunds\".\"requested_by\" is null and \"refunds\".\"authorized_by\" is null and \"refunds\".\"sale_id\" is not null and \"refunds\".\"method\" = 'card' and \"refunds\".\"manual\" = 0 and \"refunds\".\"tip_amount\" = 0\n        else \"refunds\".\"requested_by\" is not null and \"refunds\".\"authorized_by\" is not null end"
         },
         "refunds_parent_ck": {
           "name": "refunds_parent_ck",

@@ -1,7 +1,12 @@
+import { readBillBalance } from "./bill-balance.js";
+import { readFindTransactions } from "./find-bill-transactions.js";
+import { parseTransactionsQuery } from "./find-bill-query.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
-import { refunds, tenders, sales } from "@waitron/db";
+import { paymentRefunds } from "@waitron/payments/src/schema/payment-refunds.js";
+import { carryNewTenderRefund } from "./tender-refund-completion.js";
+import { incidents, withTransaction, refunds, tenders, sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments, type RefundAnswer } from "@waitron/payments";
@@ -52,7 +57,7 @@ async function target() {
   const [payment] = await v.db.select().from(payments).where(eq(payments.saleId, sale!.id));
   return { id, sale: sale!, tender: tender!, payment: payment! };
 }
-async function retained(sent = false) {
+async function retained(sent = false, customer = false) {
   const t = await target();
   const [refund] = await v.db
     .insert(refunds)
@@ -64,9 +69,9 @@ async function retained(sent = false) {
       appliedAmount: 100,
       tipAmount: 0,
       reason: "Goodwill",
-      authorizedBy: v.adminId,
-      requestedBy: v.adminId,
-      ...v.cfg.origin,
+      ...(customer
+        ? { source: "customer" as const, createdAt: v.deps.clock.now().instant.toISOString() }
+        : { authorizedBy: v.adminId, requestedBy: v.adminId, ...v.cfg.origin }),
       nodeId: v.cfg.nodeId,
       method: "card",
       provider: "fake",
@@ -78,6 +83,56 @@ async function retained(sent = false) {
     .returning();
   return { ...t, refund: refund! };
 }
+it("recovers a sent customer refund once without recording staff time", async () => {
+  const { id, refund, payment } = await retained(false, true);
+  const attendance = vi.fn();
+  const deps = { ...v.deps, attendance };
+  await withTransaction(v.db, (tx) =>
+    carryNewTenderRefund(tx, deps, v.cfg.nodeId, deps.clock.now(), refund),
+  );
+  expect(attendance).not.toHaveBeenCalled();
+  await v.db
+    .update(refunds)
+    .set({ sentAt: refund.createdAt, sendCount: 1 })
+    .where(eq(refunds.id, refund.id));
+  const sends = v.card.refundCalls.length;
+  vi.spyOn(v.card, "lookupRefund")
+    .mockResolvedValueOnce({ kind: "unreachable" })
+    .mockResolvedValue({
+      kind: "match",
+      providerRefundRef: randomUUID(),
+      outcome: "completed",
+      providerStatus: "completed",
+    });
+  v.set("2026-10-15T00:31:00.000Z");
+  await recoverTenderRefunds(deps);
+  expect(
+    await v.db.select().from(incidents).where(eq(incidents.saleId, refund.saleId!)),
+  ).toMatchObject([{ code: "payment.tender_refund_unresolved", params: { refundId: refund.id } }]);
+  v.set("2026-10-15T01:03:00.000Z");
+  await recoverTenderRefunds(deps);
+  await recoverTenderRefunds(deps);
+  expect(
+    await v.db.select().from(paymentRefunds).where(eq(paymentRefunds.paymentId, payment.id)),
+  ).toMatchObject([{ amount: 100, authorizedBy: null }]);
+  await withTransaction(v.db, async (tx) => {
+    const page = await readFindTransactions(
+      tx,
+      parseTransactionsQuery(new URLSearchParams({ preset: "any", type: "refund" })),
+    );
+    expect(page.rows.find((row) => row.refundId === refund.id)).toMatchObject({
+      staff: null,
+      amount: "-1.00",
+    });
+    const balance = await readBillBalance(tx, id, { now: null });
+    const returned = balance.payments.flatMap((p) => p.refunds).find((row) => row.id === refund.id);
+    expect(returned).toMatchObject({ state: "completed" });
+    expect(returned).not.toHaveProperty("by");
+  });
+  expect(v.card.refundCalls).toHaveLength(sends);
+  expect(attendance).not.toHaveBeenCalled();
+});
+
 async function billRefund() {
   const id = await v.bill();
   const p = await takeReaderBillPayment(

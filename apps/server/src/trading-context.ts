@@ -34,11 +34,17 @@ export interface DeviceRequestConfig extends TradingContext {
   origin: DeviceOrigin;
 }
 
+export interface CustomerRequestConfig extends TradingContext {
+  origin: Extract<SaleOrigin, { source: "customer" }>;
+}
+
 export interface SaleOriginConfig extends TradingContext {
   origin: Extract<SaleOrigin, Origin>;
 }
 
 /** Whether `cfg`'s origin is a device. */
-export function isDeviceConfig(cfg: SaleOriginConfig): cfg is DeviceRequestConfig {
+export function isDeviceConfig(
+  cfg: SaleOriginConfig | CustomerRequestConfig,
+): cfg is DeviceRequestConfig {
   return cfg.origin.deviceId !== null;
 }

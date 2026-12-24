@@ -307,6 +307,7 @@ import { readInvoiceEmailPrivacy } from "./invoice-email.js";
 import { invoiceMail } from "./invoice-mail.js";
 import { recordAttendanceFact } from "./attendance-capture.js";
 import { attendanceJob } from "./attendance-loop.js";
+import { cancelGuestCollection } from "./collection-cancel-guest.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { startTenderRefundResolvers, stopTenderRefundResolvers } from "./tender-refund-sends.js";
 import { cardFollowUpJob } from "./card-follow-up.js";
@@ -4159,6 +4160,20 @@ async function bootServer(
     invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
     log,
   };
+  const refundDeps = {
+    db,
+    backend: nodeBackend,
+    admission: tradingAdmission,
+    cfg: tradingContext,
+    clock: tillClock,
+    refundProviderFor,
+    attendance: attendanceRecorder,
+    clockUnconfirmed: startClockHolds,
+    invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
+    log,
+  };
+  const collection = seams.guestOrder?.collection;
+  const cancelOrder = collection && cancelGuestCollection.bind(null, refundDeps, collection.ring);
   const customerConfig = !isMirror && cloudConnection ? config.customerMenu : undefined;
   const customerView =
     customerConfig &&
@@ -4179,7 +4194,7 @@ async function bootServer(
     customerConfig && customerView && cloudConnection
       ? startCustomerMenuListener(
           { ...customerConfig, stateDir: config.stateDir, cloudOrigin },
-          { ...customerView, ...paymentRoutes },
+          { ...customerView, ...paymentRoutes, cancelOrder },
           log,
           config.environment === "production"
             ? () => cloudConnection.customerMenuAdmitted()
@@ -4368,20 +4383,7 @@ async function bootServer(
             }),
         owners: collectionOwners,
         settle: (...args) => settlePendingBillPayments(paymentDeps, ...args),
-        recoverRefunds: (stopSignal) =>
-          recoverTenderRefunds({
-            db,
-            backend: nodeBackend,
-            admission: tradingAdmission,
-            cfg: tradingContext,
-            clock: tillClock,
-            refundProviderFor,
-            attendance: attendanceRecorder,
-            clockUnconfirmed: startClockHolds,
-            invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
-            stopSignal,
-            log,
-          }),
+        recoverRefunds: (stopSignal) => recoverTenderRefunds({ ...refundDeps, stopSignal }),
         startRefundResolvers: () => startTenderRefundResolvers(db),
         stopRefundResolvers: () => stopTenderRefundResolvers(db),
       },

@@ -339,7 +339,7 @@ export function excessRefunds(tx: Transaction) {
 
 // A late payment belongs to the bill, not to the tender frozen at settlement.
 // Cancellation and its refund share one reading. The clock may move before the failure arrives.
-export function collectionRefundsOwed(tx: Transaction) {
+export function collectionRefundsOwed(tx: Transaction, orderId?: string) {
   return tx.all<{ orderId: string; orderNumber: number; since: string; owed: number }>(sql`
     select o.id as orderId, o.order_number as orderNumber,
       min(r.failed_at) filter (where r.created_at = c.cancelled_at) as since,
@@ -348,5 +348,6 @@ export function collectionRefundsOwed(tx: Transaction) {
     join sales s on s.working_order_id = o.id join tenders t on t.sale_id = s.id
     join refunds r on r.tender_id = t.id
     where c.cancelled_at is not null
+      ${orderId === undefined ? sql`` : sql`and c.order_id = ${orderId}`}
     group by t.id having since is not null and owed > 0`);
 }

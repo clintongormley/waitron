@@ -147,8 +147,8 @@ export interface RecordCorrectionInput {
   /** Checked by `recordCorrection` itself; the authorizer is recorded on `sales.authorized_by`.
    * A till or management session must hold `sale.rectify`, or a till session's override must. An
    * `invoiceCorrectionId` files on the approval given when that correction was opened, whose
-   * approver must still hold it (`authorizeCorrectionApproval`), with nobody signed in. A
-   * `reopenedBillId` files a whole credit for the open session's person without `sale.rectify`
+   * staff approver must still hold it (`authorizeCorrectionApproval`), with nobody signed in.
+   * A customer request requires its matching refund. A `reopenedBillId` files a whole credit for the open session's person without `sale.rectify`
    * (`authorizeReopenedCredit`). A `reopeningId` files the correction closing that open reopening,
    * with nobody signed in (`authorizeReopening`). An `advanceCorrectionId` files on the
    * approval of the open correction's completed refunds of the named advance payment, whose sum is
@@ -285,6 +285,7 @@ export async function recordCorrection(
           : "invoiceCorrectionId" in input.authz
             ? await authorizeCorrectionApproval(tx, {
                 invoiceCorrectionId: input.authz.invoiceCorrectionId,
+                customer: input.origin.source === "customer",
                 correctsSaleId,
                 total: input.total,
               })

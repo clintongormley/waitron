@@ -282,8 +282,8 @@ export function actionsPersonalData(
             const sale = (saleId: string) => facts.get(saleId)!;
             const bill = (billPaymentId: string) => bills.get(billPaymentId)!;
             const rolesOf = (row: {
-              requestedBy: string;
-              authorizedBy: string;
+              requestedBy: string | null;
+              authorizedBy: string | null;
               attestedBy: string | null;
             }): Role[] => {
               const yourPart: Role[] = [];

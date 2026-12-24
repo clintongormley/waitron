@@ -64,12 +64,16 @@ export async function cancelPermission(
 ): Promise<"sale.void" | "sale.rectify"> {
   if (await holdsPayment(tx, workingOrderId)) return "sale.rectify";
   if (await correctionTargetNamesACustomer(tx, invoice.id)) return "sale.rectify";
+  return (await hasCorrective(tx, invoice)) ? "sale.rectify" : "sale.void";
+}
+
+export async function hasCorrective(tx: Transaction, invoice: { id: string }) {
   const [corrective] = await tx
     .select({ id: sales.id })
     .from(sales)
     .where(eq(sales.correctsSaleId, invoice.id))
     .limit(1);
-  return corrective === undefined ? "sale.void" : "sale.rectify";
+  return corrective !== undefined;
 }
 
 /**

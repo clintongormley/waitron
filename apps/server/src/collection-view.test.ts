@@ -1,12 +1,46 @@
+import { invoiceSequence } from "@waitron/fiscal-verifactu/src/testing/returned-invoice.js";
+import { personHolding, confineTo } from "./testing/session-holding.js";
+import { fixturePinHash } from "./testing/known-secret-hashes.js";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  readReturnedOriginals,
+  makeReturnedBatches,
+  receiveReturnedOriginals,
+} from "@waitron/fiscal-verifactu/src/handover-return.js";
+import { tenderRefundIsLive } from "./tender-refund-sends.js";
+import { alertsOf } from "./testing/undelivered-alerts.js";
+import { parseTransactionsQuery } from "./find-bill-query.js";
+import { readFindTransactions } from "./find-bill-transactions.js";
+import { gateSeatOnStartClock } from "./start-clock-gate.js";
+import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
+import { guestBuild } from "./testing/guest-build.js";
+import { createCustomerMenuApp } from "./customer-menu-public.js";
+import { setReceiptContact } from "./testing/full-invoice-give-back.js";
+import { fileCorrectionAutomatically } from "./invoice-correction-alerts.js";
+import { recoverTenderRefunds } from "./tender-refund-recovery.js";
+import { createOrderKey } from "./collection-key.js";
+import { cancelGuestCollection, reserveGuestCancellation } from "./collection-cancel-guest.js";
 import { randomUUID } from "node:crypto";
-import { and, eq, isNotNull } from "drizzle-orm";
+import { VENUE_PRINTERS } from "./venue-printers.js";
+import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import {
+  handoverActivations,
+  openVenueDatabase,
   collectionSchedule,
+  invoiceDeliveries,
+  invoiceCorrections,
+  invoiceCorrectionRefunds,
+  refunds,
+  printers,
+  printJobs,
   departments,
   floorZones,
   products,
   sales,
+  saleVoids,
   saveSettings,
   withTransaction,
   ticketItems,
@@ -14,7 +48,7 @@ import {
   workingOrderLines,
   workingOrders,
 } from "@waitron/db";
-import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
+import { seedNode, seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   addProductToMenu,
@@ -53,7 +87,7 @@ import { collectionOrderView, collectionPreview } from "./collection-view.js";
 import { collectionLive, createPublicMenuView } from "./customer-menu-public-view.js";
 import { readReceiptEmailDocument } from "./invoice-document.js";
 import { startOnlinePayment } from "./online-payment.js";
-import { customerNameOf } from "./testing/bill-venue.js";
+import { customerNameOf, send as staffRequest } from "./testing/bill-venue.js";
 import { at, collectionLunch } from "./testing/collection-lunch.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
@@ -145,6 +179,571 @@ function pay(workingOrderId: string, amount = "25.00", state: "paid" | "pending"
   );
 }
 
+const transactions = () =>
+  withTransaction(suite.db, (tx) =>
+    readFindTransactions(tx, parseTransactionsQuery(new URLSearchParams({ preset: "any" }))),
+  );
+
+async function waitForRefund() {
+  const [refund] = await suite.db.select().from(refunds);
+  await vi.waitFor(() => expect(tenderRefundIsLive(suite.db, refund!.id)).toBe(false));
+}
+
+function uncertainRefund(email = true) {
+  const { card } = lunch.venue;
+  Object.defineProperty(card, "provider", { value: "sumup" });
+  const send = vi
+    .spyOn(card, "sendRefund")
+    .mockResolvedValue({ kind: "uncertain", reason: "timeout" });
+  const deps = {
+    ...lunch.venue,
+    admission: testTradingAdmission(),
+    invoiceEmailAvailable: async () => email,
+    refundProviderFor: async () => card,
+  };
+  const confirm = () =>
+    vi.spyOn(card, "lookupRefund").mockResolvedValue({
+      kind: "match",
+      providerRefundRef: randomUUID(),
+      outcome: "completed",
+      providerStatus: "completed",
+    });
+  return { deps, send, confirm };
+}
+
+it.each(["before cancellation", "during refund"])(
+  "returns a guest correction and the following sale to a copy from %s",
+  async (when) => {
+    const { db, cfg, adminId } = lunch.venue;
+    const version = await publish();
+    const id = await place(order(version));
+    await pay(id);
+    const key = await withTransaction(db, (tx) => createOrderKey(tx, ring, id));
+    const folder = await mkdtemp(join(tmpdir(), "guest-return-"));
+    onTestFinished(() => rm(folder, { recursive: true }));
+    const snapshot = () => db.run(sql`vacuum into ${join(folder, "venue.db")}`);
+    if (when === "before cancellation") snapshot();
+    const { deps, confirm } = uncertainRefund();
+    await cancelGuestCollection(deps, ring, key, randomUUID());
+    await waitForRefund();
+    if (when === "during refund") snapshot();
+    confirm();
+    await recoverTenderRefunds(deps);
+    await pay(await place(order(version)));
+    const records = await withTransaction(db, (tx) => readReturnedOriginals(tx, cfg.nodeId));
+    const copy = await openVenueDatabase(folder);
+    try {
+      const destinationNodeId = await seedNode(copy.venue);
+      await copy.venue.insert(handoverActivations).values({
+        operationId: randomUUID(),
+        scenario: "emergency",
+        sourceNodeId: cfg.nodeId,
+        destinationNodeId,
+        personId: adminId,
+        activatedAt: new Date().toISOString(),
+        evidence: {
+          purpose: "waitron.handover.declaration.v1",
+          body: {},
+          signerNodeId: destinationNodeId,
+          signature: "signature",
+        },
+      });
+      for (const batch of makeReturnedBatches(records))
+        expect(
+          await withTransaction(copy.venue, (tx) =>
+            receiveReturnedOriginals(tx, cfg.nodeId, batch, new Date()),
+          ),
+        ).toMatchObject({ complete: when === "before cancellation" });
+      expect(copy.venue.all(invoiceSequence)).toEqual([
+        { position: 1, kind: "F2", total: 2500 },
+        { position: 2, kind: "R5", total: -2500 },
+        { position: 3, kind: "F2", total: 2500 },
+      ]);
+    } finally {
+      await copy.close();
+    }
+  },
+);
+
+it("leaves a paid order intact when its card provider is disconnected", async () => {
+  const { db } = lunch.venue;
+  const id = await place(order(await publish()));
+  await pay(id);
+  const key = await withTransaction(db, (tx) => createOrderKey(tx, ring, id));
+  const deps = { ...lunch.venue, admission: testTradingAdmission() };
+  expect(await cancelGuestCollection(deps, ring, key, randomUUID())).toEqual({
+    status: 409,
+    error: { code: "order.refund_unavailable", params: { phone: null } },
+  });
+  expect(await view(id)).toMatchObject({ state: "received" });
+  expect(await db.select().from(refunds)).toEqual([]);
+  expect(await db.select().from(invoiceCorrections)).toEqual([]);
+});
+
+it.each(["email", "disabled", "refused", "no printer"])(
+  "sends one refund and replays only the same cancellation even after expiry, delivery: %s",
+  async (delivery) => {
+    if (delivery !== "email")
+      await withTransaction(suite.db, (tx) => setReceiptContact(tx, "venue@example.test"));
+    await withTransaction(suite.db, (tx) => rename(tx, "Steak", "Steak"));
+    const version = await publish();
+    const id = await place(order(version));
+    const other = await place(order(version));
+    const keyFor = (orderId: string) =>
+      withTransaction(suite.db, (tx) => createOrderKey(tx, ring, orderId));
+    const key = await keyFor(id);
+    const second = await keyFor(other);
+    const { deps, send, confirm } = uncertainRefund(delivery !== "disabled");
+    const submissionId = randomUUID();
+    const cancel = (pass = key, press: string = submissionId, language?: string) =>
+      cancelGuestCollection(deps, ring, pass, press, language);
+    expect(await cancel("invalid")).toMatchObject({ status: 401, error: { code: "pass.invalid" } });
+    expect(await cancel()).toMatchObject({
+      status: 409,
+      error: { code: "order.cannot_cancel", params: { state: "waiting_for_payment" } },
+    });
+    await pay(id);
+    const menu = createPublicMenuView(suite.db, deps.cfg.locale);
+    onTestFinished(menu.close);
+    const origin = "https://guest.example.org";
+    const app = createCustomerMenuApp(
+      await guestBuild(),
+      { ...menu, cancelOrder: cancel },
+      async () => true,
+      () => {},
+      undefined,
+      async () => origin,
+    );
+    let release!: () => void;
+    const provider = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let competing;
+    send.mockImplementationOnce(async () => {
+      competing = await cancel(key, randomUUID());
+      await provider;
+      return { kind: "uncertain", reason: "timeout" };
+    });
+    const response = await app.request("/_order/api/cancel", {
+      method: "POST",
+      headers: {
+        origin,
+        "Accept-Language": "ca",
+        authorization: "Bearer " + key,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({ submissionId }),
+    });
+    release();
+    await waitForRefund();
+    expect(competing).toMatchObject({
+      status: 409,
+      error: { code: "order.cannot_cancel", params: { state: "cancelled" } },
+    });
+    expect(response.status).toBe(200);
+    const result = { order: await response.json() };
+    expect(result).toMatchObject({ order: { dishes: (await view(id, "ca")).dishes } });
+    expect(result).toMatchObject({ order: { state: "cancelled", refunded: null, paid: "25.00" } });
+    await suite.db
+      .update(workingOrders)
+      .set({ beforeRestore: true })
+      .where(eq(workingOrders.id, other));
+    expect(await cancel(second, randomUUID())).toMatchObject({
+      status: 409,
+      error: { code: "copied_bill.unanswered" },
+    });
+    expect(await cancel(second)).toMatchObject({
+      status: 409,
+      error: { code: "submission.id_reused" },
+    });
+    vi.setSystemTime(new Date(Date.parse(one) + 86400000));
+    expect(await cancel()).toEqual(result);
+    expect(await cancel(key, randomUUID())).toMatchObject({
+      status: 410,
+      error: { code: "order.closed" },
+    });
+    expect(send).toHaveBeenCalledTimes(1);
+    expect(await suite.db.select().from(refunds)).toMatchObject([
+      { state: "pending", sendCount: 1 },
+    ]);
+    const [request] = await suite.db.select().from(invoiceCorrections);
+    const file = () => fileCorrectionAutomatically(deps, request!.id, null);
+    expect(await file()).toBe(false);
+    const [original] = await suite.db.select().from(sales);
+    confirm();
+    const [printer] = await suite.db.select().from(printers);
+    if (delivery !== "no printer")
+      await withTransaction(suite.db, (tx) =>
+        saveSettings(tx, VENUE_PRINTERS, {
+          doc: { receiptPrinterId: printer!.id, invoicePrinterId: null },
+          expectedRevision: 0,
+          personId: null,
+        }),
+      );
+    if (delivery === "refused" || delivery === "no printer")
+      suite.db
+        .run(sql`update outgoing_mail set status = 'rejected', failure_code = 'mail.address_refused'
+      where subject_id in (select id from invoice_deliveries where sale_id = ${original!.id})`);
+    await recoverTenderRefunds(deps);
+    expect(await view(id)).toMatchObject({ refunded: "25.00" });
+    expect(await suite.db.select().from(invoiceCorrections)).toMatchObject([{ state: "filed" }]);
+    expect(await file()).toBe(false);
+    const corrections = await suite.db
+      .select()
+      .from(sales)
+      .where(eq(sales.correctsSaleId, original!.id));
+    expect(corrections).toMatchObject([
+      {
+        source: "customer",
+        deviceId: null,
+        operatorId: null,
+        total: -2500,
+        vatBreakdown: original!.vatBreakdown.map(({ rate, base, tax }) => ({
+          rate,
+          base: "-" + base,
+          tax: "-" + tax,
+        })),
+      },
+    ]);
+    const { rows } = await transactions();
+    expect(rows.find((row) => row.type === "refund")).toMatchObject({
+      saleId: original!.id,
+      staff: null,
+      amount: "-25.00",
+    });
+    expect(rows.find((row) => row.saleId === corrections[0]!.id)).toMatchObject({
+      staff: null,
+      amount: "-25.00",
+    });
+    const jobs = await suite.db
+      .select()
+      .from(printJobs)
+      .where(eq(printJobs.saleId, corrections[0]!.id));
+    expect(jobs).toEqual([]);
+    expect(await alertsOf(lunch.venue, corrections[0]!.id)).toEqual(
+      delivery === "email" ? [] : ["failed"],
+    );
+    expect(
+      await suite.db
+        .select()
+        .from(invoiceDeliveries)
+        .where(eq(invoiceDeliveries.saleId, corrections[0]!.id)),
+    ).toMatchObject([
+      delivery === "email" || delivery === "disabled"
+        ? {
+            medium: "email",
+            recipient: "sam@example.org",
+            personId: null,
+            status: delivery === "email" ? "queued" : "failed",
+          }
+        : { medium: "receipt", personId: null, status: "failed" },
+    ]);
+  },
+);
+
+it.each(["close", "card", "cash"])("lets staff finish a declined guest refund: %s", async (way) => {
+  const { venue } = lunch;
+  const { card, pool, cookie, operatorId, adminId } = venue;
+  const db = suite.db;
+  const id = await place(order(await publish()));
+  const key = await withTransaction(db, (tx) => createOrderKey(tx, ring, id));
+  await pay(id);
+  Object.defineProperty(card, "provider", { value: "sumup" });
+  using provider = vi.spyOn(pool, "get").mockResolvedValue(card);
+  void provider;
+  card.scriptNextRefund({ made: "failed", answer: "made" });
+  const deps = { ...venue, admission: testTradingAdmission(), refundProviderFor: async () => card };
+  expect(await cancelGuestCollection(deps, ring, key, randomUUID())).toMatchObject({
+    order: { state: "cancelled", refunded: null },
+  });
+  await waitForRefund();
+  const [failed] = await db.select().from(refunds);
+  expect(failed).toMatchObject({ state: "failed", requestedBy: null });
+  const [schedule] = await db.select().from(collectionSchedule);
+  expect(schedule!.cancelledAt).toBe(failed!.createdAt);
+  const owed = () =>
+    withTransaction(db, async (tx) =>
+      (await overpaidBillAlertSource().read({ tx, now: new Date() })).filter(
+        (row) => row.code === "bill.collection_refund_owed" && row.params?.orderId === id,
+      ),
+    );
+  expect(await owed()).toMatchObject([{ params: { amount: "25.00" } }]);
+  expect(await view(id)).toMatchObject({ refundDeclined: { phone: null } });
+  const [department] = await db.select().from(departments);
+  await seedDepartmentReceipt(db, department!.id, { phone: "922 123 456" });
+  await db.update(departments).set({ active: false }).where(eq(departments.id, department!.id));
+  expect(await view(id)).toMatchObject({ refundDeclined: { phone: "922 123 456" } });
+  await db.update(departments).set({ active: true }).where(eq(departments.id, department!.id));
+  const [guest] = await db.select().from(invoiceCorrections);
+  const url = `/api/transactions/${guest!.originalSaleId}/give-back`;
+  const ask = { purpose: "goodwill", amount: "25.00", extra: "0.00", way: failed!.tenderId };
+  const app = venue.appWith({ invoiceEmailAvailable: async () => true });
+  const post = (route: string, body: object) => staffRequest(app, cookie, "POST", route, body);
+  const preview = () => post(url + "/preview", ask);
+  expect(await preview()).toMatchObject({
+    status: 409,
+    json: { code: "invoice_correction.already_open" },
+  });
+  const override = { personId: adminId, pin: "1234" };
+  if (way !== "close") {
+    if (way === "cash") {
+      const paid = await post(`/api/invoice-corrections/${guest!.id}/cash`, {
+        submissionId: randomUUID(),
+        amount: "25.00",
+        tenderId: failed!.tenderId,
+        override,
+      });
+      expect(paid, JSON.stringify(paid.json)).toMatchObject({ status: 200 });
+    } else {
+      card.scriptNextRefund({ made: "completed", answer: "made" });
+      const route = `/api/transactions/${guest!.originalSaleId}/refunds`;
+      const request = {
+        submissionId: randomUUID(),
+        tenderId: failed!.tenderId,
+        appliedAmount: "25.00",
+        tipAmount: "0.00",
+        reason: "Cancelled",
+        invoiceCorrectionId: guest!.id,
+      };
+      expect(await post(route, request)).toMatchObject({
+        status: 403,
+        json: { code: "authorization.not_permitted", params: { permission: "sale.rectify" } },
+      });
+      expect(await db.select().from(refunds)).toMatchObject([{ state: "failed" }]);
+      const pin = "8642";
+      const rectifier = await personHolding(db, ["sale.rectify"], { pinHash: fixturePinHash(pin) });
+      const retryAs = (personId: string) =>
+        post(route, { ...request, override: { personId, pin } });
+      expect(await retryAs(rectifier)).toMatchObject({
+        status: 403,
+        json: { params: { permission: "payment.take" } },
+      });
+      await confineTo(db, operatorId, ["sale.rectify"]);
+      const payer = await personHolding(db, ["payment.take"], { pinHash: fixturePinHash(pin) });
+      expect(await retryAs(payer)).toMatchObject({
+        status: 403,
+        json: { params: { permission: "sale.rectify" } },
+      });
+      expect(await db.select().from(refunds)).toMatchObject([{ state: "failed" }]);
+      const retry = await post(route, { ...request, override });
+      expect(retry).toMatchObject({ status: 200 });
+    }
+    expect(await owed()).toEqual([]);
+    expect(await view(id)).toMatchObject({
+      refundDeclined: null,
+      refunded: way === "card" ? "25.00" : null,
+      refundedCash: way === "cash" ? "25.00" : null,
+    });
+    expect(await db.select().from(invoiceCorrections)).toMatchObject([
+      { state: "filed", endedBy: operatorId },
+    ]);
+    expect(await fileCorrectionAutomatically(deps, guest!.id, null)).toBe(false);
+    expect(
+      await db.select().from(sales).where(eq(sales.correctsSaleId, guest!.originalSaleId)),
+    ).toMatchObject([{ total: -2500, authorizedBy: adminId }]);
+    const [filed] = await db.select().from(invoiceCorrections);
+    expect(
+      await db
+        .select()
+        .from(invoiceDeliveries)
+        .where(eq(invoiceDeliveries.saleId, filed!.correctiveSaleId!)),
+    ).toMatchObject([
+      { medium: "email", recipient: "sam@example.org", personId: operatorId, status: "queued" },
+    ]);
+    return;
+  }
+  expect(await post(`/api/invoice-corrections/${guest!.id}/close`, { override })).toMatchObject({
+    status: 200,
+  });
+  expect(await owed()).toHaveLength(1);
+  const [reason] = db.all<{ id: string }>(sql`select id from adjustment_reasons limit 1`);
+  const retry = await preview();
+  expect(retry.status).toBe(200);
+  expect(
+    await post(url, {
+      ...ask,
+      expected: retry.json.parts,
+      override,
+      reasonId: reason!.id,
+      note: "Cancelled",
+      submissionIds: {
+        refund: randomUUID(),
+        extra: randomUUID(),
+        correction: randomUUID(),
+        leg: randomUUID(),
+      },
+    }),
+  ).toMatchObject({ status: 200, json: { parts: [{ state: "completed" }] } });
+  expect(await owed()).toEqual([]);
+  expect((await transactions()).rows.find((row) => row.type === "refund")).toMatchObject({
+    staff: { id: operatorId },
+    amount: "-25.00",
+  });
+  expect(await view(id)).toMatchObject({ state: "cancelled", refunded: "25.00" });
+  expect(await db.select().from(invoiceCorrections)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: guest!.id, state: "discarded", endedBy: operatorId }),
+      expect.objectContaining({ state: "filed", requestedBy: operatorId, authorizedBy: adminId }),
+    ]),
+  );
+  expect(
+    await db.select().from(sales).where(eq(sales.correctsSaleId, guest!.originalSaleId)),
+  ).toMatchObject([{ total: -2500, source: "device", deviceId: venue.deviceId }]);
+  expect(await db.select().from(refunds).where(eq(refunds.state, "completed"))).toMatchObject([
+    { requestedBy: operatorId, authorizedBy: operatorId, tenderId: failed!.tenderId },
+  ]);
+});
+
+it("reserves the original card in full with a linked customer correction before preparation", async () => {
+  const id = await place(order(await publish()));
+  await pay(id);
+  const { cfg, backend, clock } = lunch.venue;
+  vi.setSystemTime(new Date(at("12:49").getTime() - 1));
+  const reading = clock.now();
+  const reserve = () =>
+    withTransaction(suite.db, (tx) =>
+      reserveGuestCancellation(tx, cfg, { backend, reading }, id, randomUUID()),
+    );
+  await expect(
+    withTransaction(suite.db, async (tx) => {
+      await reserveGuestCancellation(tx, cfg, { backend, reading }, id, randomUUID());
+      throw new Error("interrupted before commit");
+    }),
+  ).rejects.toThrow("interrupted before commit");
+  expect((await view(id)).cancelUntil).toBe(at("12:49").toISOString());
+  const reserved = await reserve();
+  expect(reserved).toMatchObject({ provider: "sumup", state: "pending", appliedAmount: 2500 });
+  expect(await reserve()).toBeNull();
+  for (const mode of ["manual", "automatic"] as const)
+    expect(
+      await withTransaction(suite.db, (tx) => releaseCollection(tx, cfg, id, at("12:49"), mode)),
+    ).toBeNull();
+  const actor = { source: "customer", deviceId: null, requestedBy: null, authorizedBy: null };
+  expect(await suite.db.select().from(refunds)).toMatchObject([
+    { ...actor, id: reserved!.id, createdAt: reading.instant.toISOString(), tipAmount: 0 },
+  ]);
+  const corrections = await suite.db.select().from(invoiceCorrections);
+  expect(corrections).toMatchObject([
+    { ...actor, originalSaleId: reserved!.saleId, gross: 2500, state: "open" },
+  ]);
+  expect(await suite.db.select().from(invoiceCorrectionRefunds)).toMatchObject([
+    {
+      invoiceCorrectionId: corrections[0]!.id,
+      tenderRefundId: reserved!.id,
+    },
+  ]);
+  expect(await view(id)).toMatchObject({
+    state: "cancelled",
+    refunded: null,
+    refundedCash: null,
+    refundDeclined: null,
+    cancelUntil: null,
+  });
+});
+
+it.each(["voided", "credited"])(
+  "refuses guest cancellation after the receipt is %s",
+  async (state) => {
+    const id = await place(order(await publish()));
+    await pay(id);
+    const { db } = suite;
+    const [sale] = await db.select().from(sales);
+    expect((await view(id)).cancelUntil).toBe(at("12:49").toISOString());
+    if (state === "voided")
+      await db
+        .insert(saleVoids)
+        .values({ saleId: sale!.id, voidedAt: new Date().toISOString(), reason: "Mistake" });
+    else
+      await db.insert(sales).values({
+        ...sale!,
+        id: randomUUID(),
+        creditsSaleId: sale!.id,
+        invoiceNumber: sale!.invoiceNumber + 1,
+        source: "device",
+        deviceId: lunch.venue.deviceId,
+        operatorId: lunch.venue.operatorId,
+        total: -sale!.total,
+        workingOrderId: null,
+      });
+    expect((await view(id)).cancelUntil).toBeNull();
+    const key = await withTransaction(db, (tx) => createOrderKey(tx, ring, id));
+    const deps = {
+      ...lunch.venue,
+      admission: testTradingAdmission(),
+      refundProviderFor: async () => lunch.venue.card,
+    };
+    expect(await cancelGuestCollection(deps, ring, key, randomUUID())).toMatchObject({
+      status: 409,
+      error: { code: "order.cannot_cancel", params: { state: "received" } },
+    });
+    expect(await db.select().from(refunds)).toEqual([]);
+  },
+);
+
+it("offers cancellation until preparation is due or staff start early", async () => {
+  const version = await publish();
+  const id = await place(order(version));
+  const early = await place(order(version));
+  const immediate = order(version);
+  immediate.collection.at = null;
+  const now = await place(immediate);
+  await pay(now);
+  const tryCancel = (orderId: string) =>
+    withTransaction(suite.db, (tx) =>
+      reserveGuestCancellation(
+        tx,
+        lunch.venue.cfg,
+        { backend: lunch.venue.backend, reading: lunch.venue.clock.now() },
+        orderId,
+        randomUUID(),
+      ),
+    );
+  expect(await tryCancel(id)).toBeNull();
+  expect(await tryCancel(now)).toBeNull();
+  expect((await view(now)).cancelUntil).toBeNull();
+  await pay(id);
+  await pay(early);
+  const deps = {
+    ...lunch.venue,
+    admission: testTradingAdmission(),
+    refundProviderFor: async () => lunch.venue.card,
+  };
+  const cancel = async (target: string) =>
+    cancelGuestCollection(
+      deps,
+      ring,
+      await withTransaction(suite.db, (tx) => createOrderKey(tx, ring, target)),
+      randomUUID(),
+    );
+  deps.admission.requireRestart();
+  await expect(cancel(id)).rejects.toMatchObject({ code: "venue.time_zone_not_ready" });
+  deps.admission.admit();
+  deps.backend = gateSeatOnStartClock(lunch.venue.backend, () => true);
+  await expect(cancel(id)).rejects.toMatchObject({ code: "clock.unconfirmed" });
+  deps.backend = lunch.venue.backend;
+  const cutoff = at("12:49");
+  vi.setSystemTime(new Date(cutoff.getTime() - 1));
+  expect((await view(id)).cancelUntil).toBe(cutoff.toISOString());
+  expect((await view(early)).cancelUntil).toBe(cutoff.toISOString());
+  await withTransaction(suite.db, (tx) =>
+    releaseCollection(tx, lunch.venue.cfg, early, new Date(), "manual"),
+  );
+  expect((await view(early)).cancelUntil).toBeNull();
+  expect(await tryCancel(early)).toBeNull();
+  const expectRefusal = async (target: string) =>
+    expect(await cancel(target)).toMatchObject({
+      status: 409,
+      error: { code: "order.cannot_cancel", params: { state: (await view(target)).state } },
+    });
+  await expectRefusal(early);
+  await expectRefusal(now);
+  vi.setSystemTime(cutoff);
+  expect(await tryCancel(id)).toBeNull();
+  expect((await view(id)).cancelUntil).toBeNull();
+  await expectRefusal(id);
+  expect(await suite.db.select().from(refunds)).toEqual([]);
+});
+
 it("gives each order the state it is in now, also when its send is repeated", async () => {
   const change = (values: Partial<typeof workingOrders.$inferInsert>) => (id: string) =>
     suite.db.update(workingOrders).set(values).where(eq(workingOrders.id, id));
@@ -190,6 +789,8 @@ it("gives each order the state it is in now, also when its send is repeated", as
       total: "25.00",
       cancelUntil: null,
       refunded: null,
+      refundedCash: null,
+      refundDeclined: null,
       payment: null,
       venue: { name: "Sala", address: "Calle Mayor 1, 28013 Madrid" },
       ...expected,

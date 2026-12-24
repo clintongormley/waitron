@@ -24,8 +24,11 @@ import {
 
 import { paidOnOldBox } from "./copied-bill-mark.js";
 import { readOrderProgress } from "./order-state-counts.js";
+import { collectionRefundsOwed } from "./closed-bill-money.js";
+import { guestCancellationCandidate } from "./collection-cancel.js";
 import { payByOf } from "./collection-key.js";
 import { guestLineNames, readGuestLanguage } from "./guest-line-names.js";
+import { VENUE_SERVICE } from "./modules.js";
 import { expiredOrder } from "./online-payment-result.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 
@@ -35,6 +38,21 @@ interface Dish {
   choices: string[];
   quantity: number;
   cents: number;
+}
+
+export async function collectionContact(tx: Transaction, orderId: string) {
+  const [order] = await tx
+    .select({ departmentId: workingOrders.departmentId })
+    .from(workingOrders)
+    .where(eq(workingOrders.id, orderId));
+  const receipt =
+    order?.departmentId &&
+    (await VENUE_SERVICE.readRetainedDepartmentReceipt(
+      tx,
+      { receiptLanguages: [] },
+      order.departmentId,
+    ));
+  return { phone: (receipt && receipt.phone) || null };
 }
 
 /** What the guest sees of an order: no name or email, as its link can be passed on. */
@@ -76,6 +94,10 @@ export async function collectionOrderView<Payment>(
         : order.expired || order.status === "abandoned"
           ? "expired"
           : "waiting_for_payment";
+  let refundDeclined = null;
+  if (order.cancelledAt && collectionRefundsOwed(tx, orderId).length) {
+    refundDeclined = await collectionContact(tx, orderId);
+  }
   const { doc } = await readVenueSettings(tx);
   return {
     version: 1,
@@ -97,10 +119,30 @@ export async function collectionOrderView<Payment>(
       ? total
       : centsToDecimal(received.reduce((sum, { applied }) => sum + applied, 0)),
     payBy: state === "waiting_for_payment" ? payBy : null,
-    cancelUntil: null,
-    refunded: null,
+    cancelUntil:
+      state === "received"
+        ? ((await guestCancellationCandidate(tx, orderId, now))?.prepareAt ?? null)
+        : null,
+    refundDeclined,
+    ...(order.cancelledAt
+      ? await confirmedRefunds(tx, orderId)
+      : { refunded: null, refundedCash: null }),
     payment,
     venue: { name: doc.name, address: addressLines(doc).join(", ") || null },
+  };
+}
+
+async function confirmedRefunds(tx: Transaction, orderId: string) {
+  const row = await tx.get<{ card: number | null; cash: number | null }>(sql`
+    select sum(r.applied_amount + r.tip_amount) filter (where r.provider = 'sumup') as card,
+      sum(r.applied_amount + r.tip_amount) filter (where r.method = 'cash') as cash
+    from sales s join tenders t on t.sale_id = s.id
+    join refunds r on r.tender_id = t.id
+    where s.working_order_id = ${orderId} and s.corrects_sale_id is null
+      and r.state = 'completed'`);
+  return {
+    refunded: row?.card == null ? null : centsToDecimal(row.card),
+    refundedCash: row?.cash == null ? null : centsToDecimal(row.cash),
   };
 }
 

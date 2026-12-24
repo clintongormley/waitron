@@ -373,6 +373,14 @@ async function expectGuestBoot(
       expect(JSON.parse(quote.body).differences[0].what).toBe("time_closed");
       const collection = { at: null, name: "Sam", email: "sam@example.org", language: "en" };
       const submissionId = crypto.randomUUID();
+      const cancel = await read(
+        "/_order/api/cancel",
+        "POST",
+        headers,
+        JSON.stringify({ submissionId }),
+      );
+      expect(cancel.status).toBe(401);
+      expect(JSON.parse(cancel.body).error.code).toBe("pass.invalid");
       const order = JSON.stringify({ ...JSON.parse(payload), submissionId, collection });
       for (const path of [check, "/_order/api/orders"]) {
         const reply = await read(path, "POST", { ...headers, Authorization: "" }, order);
@@ -393,6 +401,7 @@ async function expectGuestBoot(
       expect(JSON.parse(live.body).ordering.state).toBe("off");
     } else {
       expect((await read(check, "POST")).status).toBe(404);
+      expect((await read("/_order/api/cancel", "POST")).status).toBe(404);
       expect((await read("/_order/api/orders", "POST")).status).toBe(404);
       expect((await read("/_order/api/payments", "POST")).status).toBe(404);
       expect((await read("/_order/api/live/collect")).status).toBe(404);

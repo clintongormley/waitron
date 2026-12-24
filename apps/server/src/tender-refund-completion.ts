@@ -5,6 +5,7 @@ import { AppError, centsToDecimal, readSaleOrigin, type NodeId } from "@waitron/
 import { recordManualRefund } from "@waitron/payments";
 import { printerLookup, resolveDrawerAssignment, type PrinterLookup } from "./receipt-print.js";
 import type { BillRefundDeps } from "./bill-refunds.js";
+import { paymentStaffId } from "./request-config.js";
 import "./errors.js";
 
 type RefundRow = typeof refunds.$inferSelect;
@@ -24,12 +25,6 @@ export async function refuseUntilRefundable(
   await backend.refuseNewRefund(tx, nodeId);
 }
 
-/**
- * Takes a refund `reserveTenderRefund` has just written forward: refused while the clock is behind
- * the latest fiscal record or the regime takes no new refund; a cash or hand-keyed refund is then
- * completed (opening the drawer, for cash, when `openDrawer` is given); attendance hears of it
- * either way. `beforeCompletion` runs after the refusals, before completion.
- */
 export async function carryNewTenderRefund(
   tx: Transaction,
   deps: Pick<BillRefundDeps, "backend" | "attendance">,
@@ -50,11 +45,13 @@ export async function completeRefundReservation(
   steps: RefundCompletion = {},
 ): Promise<RefundRow> {
   await steps.beforeCompletion?.(refund);
+  const source = refund.source;
+  if (source === "customer") return refund;
   if (refund.manual) {
     await recordManualRefund(tx, {
       paymentRef: await steps.manualPaymentRef!(refund),
       amount: centsToDecimal(refund.appliedAmount + refund.tipAmount),
-      authorizedBy: refund.authorizedBy,
+      authorizedBy: refund.authorizedBy!,
     });
   }
   if (refund.method === "cash" || refund.manual) {
@@ -68,7 +65,7 @@ export async function completeRefundReservation(
       .returning();
     refund = completed!;
     if (refund.method === "cash") {
-      const printers = printerLookup(tx, readSaleOrigin(refund.source, refund.deviceId));
+      const printers = printerLookup(tx, readSaleOrigin(source, refund.deviceId));
       await recordCashDrawerRefund(tx, refund, printers);
       await steps.openDrawer?.(refund, printers);
     }
@@ -76,7 +73,7 @@ export async function completeRefundReservation(
   await deps.attendance?.(tx, {
     source: "refund",
     key: refund.id,
-    personId: refund.requestedBy,
+    personId: paymentStaffId(refund),
     kind: "payment",
     at: refund.createdAt,
     offsetMinutes: 0,
@@ -113,7 +110,7 @@ async function recordCashDrawerRefund(
     nodeId: refund.nodeId,
     printerId: drawer.id,
     deviceId: refund.deviceId,
-    personId: refund.requestedBy,
+    personId: paymentStaffId(refund),
     recordedAt: refund.completedAt!,
     kind: "cash_refund",
     amount: -(refund.appliedAmount + refund.tipAmount),

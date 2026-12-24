@@ -8,6 +8,8 @@ import {
   type Transaction,
 } from "@waitron/db";
 import {
+  authorize,
+  authorizeApproval,
   canUseDeviceProfile,
   type Authorization,
   type Override,
@@ -38,6 +40,7 @@ import { assertStillSignedIn, canonicaliseUuid } from "./till-session.js";
 import { anyReceivedOnEarlierDay } from "./trading-day.js";
 import { assertSubjectZones } from "./zone-access.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
+import { readCorrectionRow } from "./invoice-correction-legs.js";
 import { moneyCents } from "./tender-refund-reservation.js";
 import type { TenderRefundRequest } from "./tender-refund-types.js";
 import "./errors.js";
@@ -126,7 +129,7 @@ export async function withRefundPinCheck<T>(
   db: Database,
   operator: { sessionId: string; attempts: PinAttempts },
   override: Override | undefined,
-  needed: () => Promise<RefundPermission | undefined>,
+  needed: () => Promise<RefundPermission | "sale.rectify" | undefined>,
   body: (checked: SecretCheck | undefined) => Promise<T>,
 ): Promise<T> {
   const permission = override === undefined ? undefined : await needed();
@@ -168,8 +171,21 @@ export async function withTenderRefundAuthorization<T>(
     checked: SecretCheck | undefined,
   ) => Promise<T>,
 ): Promise<T> {
-  const needed = async () => {
+  const guestRequest = async (tx: Transaction) =>
+    request.invoiceCorrection !== undefined &&
+    (await readCorrectionRow(tx, request.invoiceCorrection.id)).source === "customer";
+  const needed = async (): Promise<RefundPermission | "sale.rectify" | undefined> => {
     const tender = await tenderToRefund(db, saleId, request.tenderId);
+    if (
+      tender &&
+      (await guestRequest(db)) &&
+      (await overrideToCheck(
+        db,
+        { sessionId: operator.sessionId, permission: "sale.rectify" },
+        request.override,
+      ))
+    )
+      return "sale.rectify";
     return (
       tender &&
       refundPermission(await tenderRefundOf(db, tender, clock.now().instant, request.tipAmount))
@@ -216,6 +232,28 @@ export async function withTenderRefundAuthorization<T>(
           }
           if (kind === "hand-keyed-card" && request.manualConfirmed !== true)
             throw invalid("manualConfirmed");
+          if (await guestRequest(tx)) {
+            // The refund stores one approver. That person must also be able to file on recovery.
+            if (authorization.viaOverride) {
+              await authorizeApproval(tx, {
+                personId: authorization.authorizedBy,
+                permission: "sale.rectify",
+              });
+            } else {
+              const filing = await authorize(
+                tx,
+                { sessionId: operator.sessionId, permission: "sale.rectify", override },
+                operator.attempts,
+              );
+              if (filing.viaOverride) {
+                await authorizeApproval(tx, {
+                  personId: filing.authorizedBy,
+                  permission: refundPermission(of),
+                });
+                return { ...authorization, authorizedBy: filing.authorizedBy, viaOverride: true };
+              }
+            }
+          }
           return authorization;
         },
         checked,

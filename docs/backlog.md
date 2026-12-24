@@ -991,6 +991,10 @@ Not in any track until the standalone primary is done.
   expects Slice 5 to reach these venues. Left open by A1018 Slice 5 (Ruling P9).
 
 - **A1342: remaining returned-record facts and qualification.**
+  After an emergency switch, a guest cancellation can show a failed refund even if SumUp already
+  returned the money. Before opening online ordering to restaurants, check the original payment
+  after a refusal and recognise a confirmed full refund without paying or correcting twice.
+  See `apps/server/src/tender-refund-sends.ts:103,602` and `packages/payments-sumup/src/provider.ts:765`.
   Sale lines, reprints and real-box qualification remain open, and two
   boxes' corrections of one receipt can still be refused or misnamed when the earlier box's arrives last.
   Returning sales omits the dishes, bill payments and tip history. Without the dishes the receiving

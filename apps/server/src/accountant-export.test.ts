@@ -10,6 +10,7 @@ import {
   invoiceCorrectionRefunds,
   invoiceCorrections,
   invoiceSeries,
+  refunds,
   sales,
   taxpayer,
   tenders,
@@ -18,6 +19,7 @@ import {
 import type { TrustedClock } from "@waitron/fiscal";
 import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
 import { hashPin, loginWithPin } from "@waitron/identity";
+import { seedPerson } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   seedVenueWithSeries,
@@ -1868,6 +1870,60 @@ describe("refunds without a corrective", () => {
     expect(
       (await list("2026-12-01", "2026-12-01")).refundsWithoutCorrective.map((row) => row.amount),
     ).toEqual(["1.00"]);
+  });
+
+  it("lists a customer refund after staff close the request without attributing the refund to staff", async () => {
+    const at = "2026-11-05T12:00:00.000Z";
+    const { saleId, tenderId } = await seedRefundableSale(suite.db, venue, {
+      method: "card",
+      applied: "11.00",
+      tip: "0.00",
+      at,
+      invoiceNumber: 1,
+    });
+    const origin = {
+      source: "customer",
+      nodeId: venue.nodeId,
+      fingerprint: "fixture",
+      reason: "Cancelled",
+    } as const;
+    const [payment] = await suite.db
+      .insert(refunds)
+      .values({
+        ...origin,
+        saleId,
+        tenderId,
+        submissionId: "refund",
+        appliedAmount: 1100,
+        method: "card",
+        provider: "sumup",
+        providerPaymentRef: "capture",
+        state: "completed",
+        createdAt: at,
+        completedAt: at,
+      })
+      .returning();
+    const [request] = await suite.db
+      .insert(invoiceCorrections)
+      .values({
+        ...origin,
+        originalSaleId: saleId,
+        submissionId: "request",
+        gross: 1100,
+        viaOverride: false,
+        state: "closed",
+        endedAt: at,
+        endedBy: await seedPerson(suite.db, { displayName: "Manager" }),
+      })
+      .returning();
+    await suite.db.insert(invoiceCorrectionRefunds).values({
+      invoiceCorrectionId: request!.id,
+      tenderRefundId: payment!.id,
+      requestId: "link",
+    });
+    expect((await list()).refundsWithoutCorrective).toMatchObject([
+      { id: payment!.id, amount: "11.00", requestedBy: null, authorizedBy: null },
+    ]);
   });
 
   it("lists a give-back's refund once the give-back ended with no corrective, on a receipt and a full invoice, but not one still open or one that filed its corrective", async () => {

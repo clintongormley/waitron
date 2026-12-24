@@ -283,7 +283,10 @@ async function tipHistory(tx: Transaction, ids: string[]) {
   const history = new Map<string, KeptTipShare[]>();
   const shares = await keptTipShares(tx, ids);
   if (!shares.length) return history;
-  const people = shares.flatMap((s) => [s.keptBy, ...s.reversals.map((r) => r.refund.requestedBy)]);
+  const people = shares.flatMap((s) => [
+    s.keptBy,
+    ...s.reversals.map((r) => r.refund.requestedBy!),
+  ]);
   const names = await billStaffNames(tx, people);
   for (const share of shares) {
     const entries = history.get(share.id) ?? [];
@@ -298,7 +301,7 @@ async function tipHistory(tx: Transaction, ids: string[]) {
       refunds: share.reversals.map(({ refund, amount }) => ({
         amount: centsToDecimal(amount),
         method: refund.method,
-        by: names.get(refund.requestedBy)!,
+        by: names.get(refund.requestedBy!)!,
         at: refund.completedAt!,
       })),
     });

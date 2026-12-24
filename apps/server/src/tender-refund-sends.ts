@@ -23,7 +23,12 @@ import {
 import { paymentRefunds } from "@waitron/payments/src/schema/payment-refunds.js";
 import { AppError, centsToDecimal, isAppError, jobOrigin } from "@waitron/shared";
 import { raiseRefundOutcomeConflict, raiseTenderRefundConflict } from "./bill-refund-alerts.js";
-import { alertOrigin, storedDeviceOrigin, type AlertOrigin } from "./request-config.js";
+import {
+  alertOrigin,
+  paymentStaffId,
+  storedDeviceOrigin,
+  type AlertOrigin,
+} from "./request-config.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { type Attestation, attestationColumns } from "./payment-attestation.js";
 import { claimLive, perDatabase } from "./live-in-process.js";
@@ -201,7 +206,7 @@ async function raiseConflict(
   now: Date,
   raisedBy: AlertOrigin,
 ) {
-  if (refund.billPaymentId === null) {
+  if (refund.billPaymentId === null || refund.source === "customer") {
     return raiseTenderRefundConflict(tx, refund, ref, now);
   }
   const [parent] = await tx
@@ -214,7 +219,7 @@ async function raiseConflict(
     parent!.workingOrderId,
     ref,
     now,
-    alertOrigin(raisedBy, refund),
+    alertOrigin(raisedBy, { source: refund.source, deviceId: refund.deviceId }),
   );
 }
 
@@ -333,7 +338,7 @@ async function recordOutcomeIn(
           deps,
           { ...deps.cfg, origin: storedDeviceOrigin(refund) },
           id,
-          { personId: refund.requestedBy },
+          { personId: paymentStaffId(refund) },
         );
       }
     }
@@ -344,9 +349,9 @@ async function recordOutcomeIn(
       paymentRef: refund.providerPaymentRef!,
       amount: amount(refund),
       authorizedBy:
-        refund.billPaymentId === null
-          ? (attestation?.attestedBy ?? refund.authorizedBy)
-          : refund.authorizedBy,
+        (refund.billPaymentId === null ? attestation?.attestedBy : undefined) ??
+        refund.authorizedBy ??
+        undefined,
       ...(providerRef === null ? {} : { providerRefundRef: providerRef }),
     });
   if (outcome === "completed" && refund.source !== "dashboard") {
@@ -373,7 +378,7 @@ async function issueAfterBillRefund(tx: Transaction, deps: TenderRefundDeps, ref
       deps,
       { ...deps.cfg, origin: storedDeviceOrigin(refund) },
       parent!.workingOrderId,
-      refund.requestedBy,
+      paymentStaffId(refund),
       { unattended: true, datedByLatestAcceptance: true, refundCompletedAt: refund.completedAt! },
     );
   } catch (error) {
@@ -397,7 +402,7 @@ async function settleAfterTenderRefund(tx: Transaction, deps: TenderRefundDeps, 
     deps,
     { ...deps.cfg, origin: storedDeviceOrigin(refund) },
     paid.workingOrderId,
-    refund.requestedBy,
+    paymentStaffId(refund),
     { unattended: true, refundCompletedAt: refund.completedAt! },
   );
 }

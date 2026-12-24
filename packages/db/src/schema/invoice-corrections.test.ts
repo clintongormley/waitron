@@ -1,3 +1,4 @@
+import { handoverActivations } from "./handover/activations.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -19,12 +20,16 @@ import { isRefusal } from "../unique-violation.js";
 import { billPayments } from "./bill-payments.js";
 import { invoiceCorrectionRefunds } from "./invoice-correction-refunds.js";
 import { invoiceCorrections } from "./invoice-corrections.js";
-import { sales, tenders } from "./sales.js";
+import { collectionSchedule } from "./orders.js";
+import { invoiceDeliveries } from "./invoice-deliveries.js";
+import { saleVoids } from "./sale-voids.js";
+import { sales, saleSettlements, tenders } from "./sales.js";
 import { invoiceSeries } from "./series.js";
 import { refunds } from "./refunds.js";
 
 const AT = "2026-11-11T09:00:00.000Z";
 const GHOST = "bbbbbbbb-0000-4000-8000-0000000000ff";
+const CUSTOMER_GUARD = "customer correction requires a matching cancelled collection and refund";
 const GUARD = "invoice correction cannot make that change";
 
 describe("invoice_corrections and invoice_correction_refunds", () => {
@@ -125,11 +130,285 @@ describe("invoice_corrections and invoice_correction_refunds", () => {
       .values({ invoiceCorrectionId, tenderRefundId, requestId: randomUUID(), ...values })
       .returning();
 
-  it("refuses a customer as the maker of a correction request or its corrective invoice", async () => {
-    const request = await captureError(() =>
-      open({ source: "customer" as "device", deviceId: null }),
-    );
-    expect(checkFailed(request, "invoice_corrections_source_ck")).toBe(true);
+  const guest = {
+    source: "customer",
+    deviceId: null,
+    requestedBy: null,
+    authorizedBy: null,
+  } as const;
+
+  it.each([
+    "matched",
+    "free side",
+    "ordinary series",
+    "no record",
+    "wrong rate",
+    "wrong base",
+    "wrong tax",
+    "duplicate rate",
+    "wrong VAT",
+    "empty VAT",
+    "wrong reason",
+    "voided",
+    "credited",
+    "staff sale",
+    "staff payment",
+    "closed request",
+    "second tender",
+    "second refund",
+    "released",
+    "uncancelled",
+    "handed over",
+    "took filing back",
+    "another box handed over",
+    "pending",
+    "unlinked",
+    "short",
+    "wrong total",
+    "wrong gross",
+    "staff request",
+    "staff approver",
+    "other tender",
+    "extra linked refund",
+    "different cancellation time",
+  ])(
+    "checks a customer corrective against its cancellation and card refund: %s",
+    async (scenario) => {
+      const handover = ["handed over", "took filing back", "another box handed over"].includes(
+        scenario,
+      );
+      const order = await seedWorkingOrder(db);
+      await db.insert(collectionSchedule).values({
+        orderId: order.id,
+        wantedAt: AT,
+        countedAt: AT,
+        prepareAt: AT,
+        name: "Sam",
+        email: "sam@example.org",
+        language: "en",
+        cancelledAt: handover || scenario === "uncancelled" ? null : AT,
+        releasedAt: scenario === "released" ? AT : null,
+      });
+      const [base] = await db.select().from(sales).where(eq(sales.id, originalSaleId));
+      const sale = {
+        ...base!,
+        source: scenario === "staff sale" ? ("device" as const) : ("customer" as const),
+        deviceId: scenario === "staff sale" ? deviceId : null,
+        vatBreakdown: [
+          { rate: "10.00", base: "9.09", tax: "0.91" },
+          ...(scenario === "free side" ? [{ rate: "4.00", base: "0.00", tax: "0.00" }] : []),
+        ],
+        id: randomUUID(),
+        invoiceNumber: 3,
+        workingOrderId: order.id,
+      };
+      await db.insert(sales).values(sale);
+      const [payment] = await db
+        .insert(billPayments)
+        .values({
+          workingOrderId: order.id,
+          submissionId: randomUUID(),
+          fingerprint: "online",
+          receiptEmail: scenario === "staff payment" ? null : "sam@example.org",
+          kind: "contribution",
+          method: "card",
+          applied: 1000,
+          state: "received",
+          source: scenario === "staff payment" ? "device" : "customer",
+          requestedBy: scenario === "staff payment" ? refunder : null,
+          deviceId: scenario === "staff payment" ? deviceId : null,
+          receivedAt: AT,
+        })
+        .returning();
+      const [card] = await db
+        .insert(tenders)
+        .values({
+          saleId: sale.id,
+          method: "card",
+          amount: 1000,
+          settledAt: AT,
+          billPaymentId: payment!.id,
+        })
+        .returning();
+      const [request] = await open({
+        ...(scenario === "staff request" ? {} : guest),
+        originalSaleId: sale.id,
+        gross: scenario === "wrong gross" ? 999 : 1000,
+      });
+      const [other] = await db.select().from(tenders).where(eq(tenders.saleId, originalSaleId));
+      const pending = scenario === "pending";
+      const [refund] = await db
+        .insert(refunds)
+        .values({
+          ...guest,
+          nodeId,
+          saleId: sale.id,
+          tenderId: scenario === "other tender" ? other!.id : card!.id,
+          submissionId: randomUUID(),
+          fingerprint: "full",
+          appliedAmount: scenario === "short" ? 999 : 1000,
+          reason: "Cancelled",
+          method: "card",
+          provider: "stripe",
+          providerPaymentRef: "pi_online",
+          state: pending ? "pending" : "completed",
+          createdAt: scenario === "different cancellation time" ? "2026-11-11T08:59:00.000Z" : AT,
+          completedAt: pending ? null : AT,
+        })
+        .returning();
+      if (scenario !== "unlinked") await link(request!.id, { tenderRefundId: refund!.id });
+      if (scenario === "extra linked refund") await link(request!.id);
+      if (scenario === "voided")
+        await db.insert(saleVoids).values({ saleId: sale.id, voidedAt: AT, reason: "Mistake" });
+      if (scenario === "credited")
+        await db.insert(sales).values({
+          ...base!,
+          id: randomUUID(),
+          invoiceNumber: 4,
+          creditsSaleId: sale.id,
+          total: -1000,
+        });
+      if (scenario === "closed request")
+        await db
+          .update(invoiceCorrections)
+          .set({ state: "closed", endedAt: AT, endedBy: refunder })
+          .where(eq(invoiceCorrections.id, request!.id));
+      if (scenario === "second tender")
+        await db
+          .insert(tenders)
+          .values({ saleId: sale.id, method: "cash", amount: 100, settledAt: AT });
+      if (scenario === "second refund")
+        await db
+          .insert(refunds)
+          .values({ ...refund!, id: randomUUID(), submissionId: randomUUID() });
+      const [series] = await db
+        .insert(invoiceSeries)
+        .values({ nodeId, code: "CR", purpose: "corrective" })
+        .returning();
+      const issue = (invoiceNumber: number) =>
+        db
+          .insert(sales)
+          .values({
+            ...sale,
+            seriesId: scenario === "ordinary series" ? sale.seriesId : series!.id,
+            fiscalState: scenario === "no record" ? "not_applicable" : "recorded",
+            source: "customer",
+            deviceId: null,
+            id: randomUUID(),
+            invoiceNumber,
+            workingOrderId: null,
+            correctsSaleId: sale.id,
+            authorizedBy: scenario === "staff approver" ? refunder : null,
+            correctionReason: scenario === "wrong reason" ? "other" : "article_80",
+            vatBreakdown:
+              scenario === "wrong VAT"
+                ? [{ rate: "4.00", base: "-9.62", tax: "-0.38" }]
+                : scenario === "empty VAT"
+                  ? []
+                  : [
+                      {
+                        rate: scenario === "wrong rate" ? "4.00" : "10.00",
+                        base: scenario === "wrong base" ? "-9.08" : "-9.09",
+                        tax: scenario === "wrong tax" ? "-0.90" : "-0.91",
+                      },
+                      ...(scenario === "duplicate rate"
+                        ? [{ rate: "10.00", base: "-9.09", tax: "-0.91" }]
+                        : []),
+                    ],
+            total: scenario === "wrong total" ? -999 : -1000,
+          })
+          .returning();
+      if (handover) {
+        const other = await seedNode(db);
+        const activate = (sourceNodeId: string, destinationNodeId: string) =>
+          db.insert(handoverActivations).values({
+            operationId: randomUUID(),
+            scenario: "emergency",
+            sourceNodeId,
+            destinationNodeId,
+            personId: refunder,
+            activatedAt: AT,
+            evidence: {
+              purpose: "waitron.handover.declaration.v1",
+              body: {},
+              signerNodeId: destinationNodeId,
+              signature: "signature",
+            },
+          });
+        await activate(scenario === "another box handed over" ? await seedNode(db) : nodeId, other);
+        if (scenario === "took filing back") await activate(other, nodeId);
+        if (scenario === "handed over") {
+          expect(await issue(4)).toMatchObject([{ correctsSaleId: sale.id, total: -1000 }]);
+          return;
+        }
+      }
+      if (scenario === "matched" || scenario === "free side") {
+        await db.insert(saleSettlements).values({ saleId: sale.id, settledAt: AT });
+        const [corrective] = await issue(4);
+        expect(corrective).toMatchObject({ correctsSaleId: sale.id, total: -1000 });
+        const send = (saleId: string, generation: number, recipient: string) =>
+          db
+            .insert(invoiceDeliveries)
+            .values({
+              saleId,
+              requestKey: randomUUID(),
+              generation,
+              recipient,
+              medium: "email",
+              designation: "original",
+              status: generation === 1 ? "failed" : "sent",
+            })
+            .returning();
+        const address = "sam@example.org";
+        const refusal = "invoice_deliveries_person_ck";
+        await expect(send(corrective!.id, 1, address)).rejects.toThrow(refusal);
+        await send(sale.id, 1, address);
+        await db.insert(invoiceDeliveries).values({
+          saleId: sale.id,
+          requestKey: randomUUID(),
+          generation: 2,
+          recipient: "other@example.org",
+          medium: "email",
+          designation: "duplicate",
+          personId: refunder,
+          status: "sent",
+        });
+        for (const generation of [1, 2]) {
+          await expect(send(corrective!.id, generation, "other@example.org")).rejects.toThrow(
+            refusal,
+          );
+          expect(await send(corrective!.id, generation, address)).toMatchObject([
+            { personId: null, recipient: address, generation },
+          ]);
+        }
+      }
+      expect(triggerRaised(await captureError(() => issue(5)), CUSTOMER_GUARD)).toBe(true);
+    },
+  );
+
+  it("keeps customer requests free of staff, overrides, selected lines and tax details", async () => {
+    for (const change of [
+      { requestedBy: refunder },
+      { authorizedBy: refunder },
+      { viaOverride: true },
+      { lineIds: ["line"] },
+      { allocation: { line: { count: 1, cents: 400 } } },
+      { customer: { taxId: "123", legalName: "Example", countryCode: "ES" } },
+      { source: "dashboard" as const },
+    ]) {
+      const error = await captureError(() => open({ ...guest, ...change }));
+      expect(checkFailed(error, "invoice_corrections_actor_ck")).toBe(true);
+    }
+  });
+
+  it("stores customer attribution without a staff member", async () => {
+    const [row] = await open(guest);
+    expect(row).toMatchObject(guest);
+  });
+
+  it("refuses staff IDs on a customer request, unrelated corrections and advance credits", async () => {
+    const request = await captureError(() => open({ source: "customer", deviceId: null }));
+    expect(checkFailed(request, "invoice_corrections_actor_ck")).toBe(true);
     const [row] = await db.select().from(sales).where(eq(sales.id, correctiveSaleId));
     for (const change of [
       {},
@@ -145,7 +424,9 @@ describe("invoice_corrections and invoice_correction_refunds", () => {
           deviceId: null,
         }),
       );
-      expect(checkFailed(error, "sales_customer_original_ck")).toBe(true);
+      if (change.correctsSaleId === null)
+        expect(checkFailed(error, "sales_customer_original_ck")).toBe(true);
+      else expect(triggerRaised(error, CUSTOMER_GUARD)).toBe(true);
     }
   });
 

@@ -90,7 +90,11 @@ function paymentAmount(value: unknown): value is string {
   return typeof value === "string" && MONEY.test(value) && value.at(-3) === ".";
 }
 
-function paymentPress(body: unknown, stopId: string | undefined): PaymentPress | undefined {
+function paymentPress(
+  body: unknown,
+  stopId: string | undefined,
+  cancel: boolean,
+): PaymentPress | string | undefined {
   if (!object(body)) return;
   if (stopId) {
     if (!Object.keys(body).length) return { paymentId: stopId };
@@ -99,6 +103,10 @@ function paymentPress(body: unknown, stopId: string | undefined): PaymentPress |
     return;
   }
   const { submissionId, collection, table } = body;
+  if (cancel)
+    return Object.keys(body).length === 1 && paymentIdField(submissionId)
+      ? submissionId
+      : undefined;
   if (Object.keys(body).length !== 2 || !paymentIdField(submissionId)) return;
   if (
     object(collection) &&
@@ -147,6 +155,15 @@ type PublicView = Pick<
 > & {
   returnPayment?: (paymentId: string) => Promise<PaymentStatus | null>;
   readPayment?: (paymentId: string) => Promise<PaymentStatus | null>;
+  cancelOrder?: (
+    pass: string,
+    submissionId: string,
+    language: string | undefined,
+  ) => Promise<
+    | { order: object }
+    | { status: 401 | 409 | 410; error: { code: string; params: Record<string, string | null> } }
+    | null
+  >;
   writePayment?: (
     pass: string,
     press: PaymentPress,
@@ -283,7 +300,8 @@ export function createCustomerMenuApp(
     const stopId =
       view.writePayment && /^\/_order\/api\/payments\/([a-f0-9-]+)\/stop$/.exec(pathname)?.[1];
     if (stopId && !isUuid(stopId)) return c.notFound();
-    const write = view.writePayment && (stopId || pathname === "/_order/api/payments");
+    const cancel = pathname === "/_order/api/cancel" && view.cancelOrder !== undefined;
+    const write = cancel || (view.writePayment && (stopId || pathname === "/_order/api/payments"));
     const paymentRoute = returning || paymentId || write;
     const collection = view.ordering?.collection;
     const tableOrder = view.ordering?.tableOrder;
@@ -450,7 +468,7 @@ export function createCustomerMenuApp(
     const send = async () => {
       if (!(await allowed(c.req.raw))) return c.notFound();
       if (!serving()) return unavailable();
-      if (write && view.writePayment) {
+      if (write) {
         if (method !== "POST")
           return c.json({ error: { code: "request.method", params: {} } }, 405);
         const origin = await publicOrigin?.();
@@ -462,15 +480,18 @@ export function createCustomerMenuApp(
         if (!pass) return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
         const resultBody = await readOrderBody(65536);
         if (resultBody instanceof Response) return resultBody;
-        const press = paymentPress(resultBody.body, stopId);
+        const press = paymentPress(resultBody.body, stopId, cancel);
         if (!press) return invalid();
         const wait = waitForPass(pass);
         if (wait) return busy(wait);
         if (!serving()) return unavailable();
-        const result = await view.writePayment(pass, press, origin);
+        const result =
+          typeof press === "string"
+            ? await view.cancelOrder!(pass, press, c.req.header("Accept-Language"))
+            : await view.writePayment!(pass, press, origin);
         if (!result || !serving()) return unavailable();
         if ("error" in result) return c.json({ error: result.error }, result.status);
-        return c.json({ payment: result.payment });
+        return c.json("order" in result ? result.order : { payment: result.payment });
       }
       if (returning && view.returnPayment) {
         const payment = await view.returnPayment(returning);

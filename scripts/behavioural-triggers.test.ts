@@ -122,6 +122,8 @@ const IMAGE_REFERENCE_TRIGGERS = [
  * this list is what notices.
  */
 const EXPECTED_TRIGGERS = [
+  "collection_schedule_cancelled_delete",
+  "collection_schedule_cancelled_update",
   "invoice_deliveries_customer_insert",
   "invoice_deliveries_customer_update",
   "parties_last_bill_number_no_decrease",
@@ -176,6 +178,7 @@ const EXPECTED_TRIGGERS = [
   "bill_reopenings_check_insert",
   "bill_reopenings_guard_update",
   "bill_reopenings_no_delete",
+  "sales_customer_correction_insert",
   "sales_recipient_identity_insert",
   "sales_restatement_names_latest",
   "sales_corrects_an_invoice",

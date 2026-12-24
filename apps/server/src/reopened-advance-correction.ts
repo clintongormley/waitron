@@ -48,11 +48,9 @@ export async function openReopenedAdvanceCorrection(
     open ??
     (await insertCorrection(
       tx,
-      deps,
-      cfg,
+      { deps, cfg, actor },
       saleId,
       ask,
-      actor,
       preview,
       fingerprint(ask),
       ask.reason,

@@ -17,7 +17,7 @@ import {
 import { devices } from "./devices.js";
 import { persons } from "./identity/persons.js";
 import { nodes } from "./nodes.js";
-import { originChecks, saleSourceColumn } from "./origin.js";
+import { originChecks, customerSaleSourceColumn } from "./origin.js";
 import { sales } from "./sales.js";
 
 /** Where the corrective full invoice goes: the way staff chose, or, with `byDefault`, the way the
@@ -55,10 +55,10 @@ export const invoiceCorrections = table(
     // Keyed by filed line id. A zero count allocates money without returning a portion.
     allocation: json<InvoiceCorrectionAllocation>("allocation"),
     reason: label("reason").notNull(),
-    requestedBy: id("requested_by").notNull(),
-    authorizedBy: id("authorized_by").notNull(),
+    requestedBy: id("requested_by"),
+    authorizedBy: id("authorized_by"),
     viaOverride: flag("via_override").notNull(),
-    source: saleSourceColumn("source").notNull(),
+    source: customerSaleSourceColumn("source").notNull(),
     deviceId: id("device_id"),
     nodeId: id("node_id").notNull(),
     state: invoiceCorrectionState("state").notNull(),
@@ -112,6 +112,13 @@ export const invoiceCorrections = table(
       .on(t.originalSaleId)
       .where(sql`${t.state} = 'open'`),
     ...originChecks("invoice_corrections", t.source, t.deviceId),
+    check(
+      "invoice_corrections_actor_ck",
+      sql`case when ${t.source} = 'customer' then
+        ${t.requestedBy} is null and ${t.authorizedBy} is null and ${t.viaOverride} = 0 and ${t.lineIds} is null
+        and ${t.allocation} is null and ${t.customer} is null
+        else ${t.requestedBy} is not null and ${t.authorizedBy} is not null end`,
+    ),
     check("invoice_corrections_state_ck", enumCheck(t.state)),
     check("invoice_corrections_gross_ck", sql`typeof(${t.gross}) = 'integer' and ${t.gross} > 0`),
     check(

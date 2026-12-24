@@ -55,3 +55,6 @@ export async function seedReturnNodeForVenue(
   const identity = await withTransaction(source, (tx) => currentSif(tx, seeded.nodeId));
   return { ...seeded, sifId: identity.id };
 }
+
+export const invoiceSequence = sql`select secuencia as position, tipo_factura as kind, total
+  from verifactu_records r join sales s on s.id=r.sale_id order by secuencia`;
