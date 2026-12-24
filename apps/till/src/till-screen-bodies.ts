@@ -271,6 +271,7 @@ export class TillScreenBodies {
         .personId=${signingIn ? "" : this.options.operatorPersonId()}
         .canOpenStation=${!signingIn && this.options.allowsDestination("station")}
         .canChangeToday=${!signingIn && this.options.bill.capabilities.includes("take-orders")}
+        .orderJobs=${signingIn || !this.options.bill.capabilities.includes("take-orders") ? undefined : this.options.orderJobs()}
         .canAnswerWarnings=${!signingIn && this.options.bill.capabilities.includes("take-orders")}
         .answeringWarnings=${this.options.warningAnswers().pending}
         .canCollectFloorJobs=${!signingIn && this.options.bill.capabilities.includes("hand-over-orders")}

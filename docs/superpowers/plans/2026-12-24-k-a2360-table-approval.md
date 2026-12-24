@@ -124,6 +124,8 @@ files:
 - apps/till/src/api/live-connection.ts
 - apps/till/src/state/floor-jobs.ts
 - apps/till/src/screens/floor-job-list.ts
+- apps/till/src/screens/till-floor-screen.ts
+- apps/till/src/till-screen-bodies.ts
 - apps/till/src/screens/till-device-equipment*.ts
 - apps/till/src/screens/till-lock-screen*.ts
 - apps/till/src/widgets/notice-strip*.ts

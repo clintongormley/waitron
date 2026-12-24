@@ -591,6 +591,8 @@ export const basqueOrderEntry = {
   "table.decline_order": "Ukatu",
   "table.accept_order": "Onartu",
   "table.order_waiting": "Eskaera zain",
+  "table.order_declined": "Eskaera baztertuta",
+  "table.allow_orders": "Baimendu lineako eskaerak",
   "table.pin_waiting": "{table} zain dago",
   "table.review_after_take_over": "Berrikusi",
   "table.round_sending": "Eskaera bidaltzen…",

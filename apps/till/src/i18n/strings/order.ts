@@ -600,6 +600,8 @@ export const catalanOrderEntry = {
   "table.decline_order": "Rebutja",
   "table.accept_order": "Accepta",
   "table.order_waiting": "Comanda pendent",
+  "table.order_declined": "Comanda rebutjada",
+  "table.allow_orders": "Permet comandes en línia",
   "table.pin_waiting": "{table} està esperant",
   "table.review_after_take_over": "Revisa",
   "table.round_sending": "S’està enviant la comanda…",

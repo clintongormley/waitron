@@ -1,4 +1,5 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { usePressClock, pastEarlyPress } from "./widgets/early-press.test-helpers.js";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { commands, page, userEvent } from "vitest/browser";
 import type { PartyAllergyRead } from "@waitron/module";
 import type { TableSignal } from "@waitron/shared";
@@ -1118,4 +1119,54 @@ it("answers a free table call and clears seating and allergy jobs separately", a
   await expect
     .element(page.getByRole("button", { name: /^(On my way|OK) ·/ }))
     .not.toBeInTheDocument();
+});
+
+describe("phone orders", () => {
+  usePressClock();
+  it("reviews a quiet phone order from its table and allows orders again after declining", async () => {
+    const answerGuestJob = vi.fn(async () => {});
+    const order = {
+      tableId: "t4",
+      submissionId: "phone-4",
+      room: "Garden",
+      table: "Table 4",
+      alert: false,
+      reasons: ["first"],
+      previous: { dishes: 0, cents: 0 },
+      lines: [],
+      arrivedAt: new Date(Date.now() - 125000).toISOString(),
+      cents: 1200,
+      dishes: 1,
+    };
+    const el = await phone({
+      getTablesState: async () => [seated({ signals: [] })],
+      getGuestOrders: async () => [order],
+      answerGuestJob,
+    });
+    const review = page.getByRole("button", { name: /^Review · .*4$/ });
+    await expect.element(review, { timeout: 2000 }).toBeVisible();
+    expect(floor(el)!.shadowRoot!.textContent).toContain("Order waiting · 2 min");
+    expect(floor(el)!.shadowRoot!.querySelector(".floor-job-tables")).toBeNull();
+    await review.click();
+    await expect.element(page.getByRole("dialog", { name: "Garden · Table 4" })).toBeVisible();
+    pastEarlyPress();
+    pastEarlyPress();
+    await page.getByRole("button", { name: "Decline" }).click();
+    await vi.waitFor(() =>
+      expect(answerGuestJob).toHaveBeenCalledWith("t4", {
+        kind: "decline",
+        submissionId: "phone-4",
+      }),
+    );
+    const allow = page.getByRole("button", { name: /^Allow online orders · .*4$/ });
+    await expect.element(allow).toBeVisible();
+    await allow.click();
+    await vi.waitFor(() =>
+      expect(answerGuestJob).toHaveBeenCalledWith("t4", { kind: "allow", submissionId: "phone-4" }),
+    );
+    await expect.element(allow).not.toBeInTheDocument();
+    expect(floor(el)!.shadowRoot!.querySelector(".floor-job-tables")?.getAttribute("heading")).toBe(
+      "1 table seated, nothing needed",
+    );
+  });
 });

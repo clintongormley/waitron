@@ -5902,6 +5902,14 @@ export class TillApp extends TillStartup {
       openingHost: this.#openingHost,
       found: this.#foundBillPayHost,
       activeTableTitle: this.#activeTableTitle.bind(this),
+      orderJobs: () => ({
+        orders: this.guestOrders,
+        busy: this.answeringGuest,
+        choose: (order: GuestOrder) => {
+          if ("alert" in order) this.reviewingOrder = order.submissionId;
+          else void this.#answerOrder(order, "allow");
+        },
+      }),
       canPayFromFloor: this.#canPayFromFloor.bind(this),
       cancelCredit: () => this.#cancelCredit,
       captureOwner: () => this.#captureOwner,
@@ -6056,6 +6064,36 @@ export class TillApp extends TillStartup {
     );
   }
 
+  async #answerOrder(order: GuestOrder, kind: "accept" | "decline" | "allow") {
+    const id = order.submissionId;
+    if (this.answeringGuest === id) return;
+    this.answeringGuest = id;
+    this.guestFailure = undefined;
+    try {
+      await this.api.answerGuestJob(order.tableId, { kind, submissionId: id });
+      this.guestOrders = this.guestOrders.flatMap((row): GuestOrder[] =>
+        row.submissionId !== id
+          ? [row]
+          : kind === "decline"
+            ? [
+                {
+                  submissionId: id,
+                  tableId: order.tableId,
+                  zoneId: order.zoneId,
+                  reason: "declined",
+                },
+              ]
+            : [],
+      );
+      if (this.reviewingOrder === id) this.reviewingOrder = undefined;
+    } catch (error) {
+      if (kind === "allow") this.errorKey = tableWarningError(error);
+      else this.guestFailure = { id, error: tableWarningError(error) };
+    } finally {
+      if (this.answeringGuest === id) this.answeringGuest = undefined;
+    }
+  }
+
   #renderGuestReview() {
     const order = this.guestOrders.find((row) => row.submissionId === this.reviewingOrder);
     if (!order || !("alert" in order)) return nothing;
@@ -6067,20 +6105,7 @@ export class TillApp extends TillStartup {
         order,
         this.answeringGuest === id,
         failure?.id === id ? errorText(failure.error, this.tableMenus, this.tables) : "",
-        async (kind) => {
-          if (this.answeringGuest === id) return;
-          this.answeringGuest = id;
-          this.guestFailure = undefined;
-          try {
-            await this.api.answerGuestJob(order.tableId, { kind, submissionId: id });
-            this.guestOrders = this.guestOrders.filter((row) => row.submissionId !== id);
-            if (this.reviewingOrder === id) this.reviewingOrder = undefined;
-          } catch (error) {
-            this.guestFailure = { id, error: tableWarningError(error) };
-          } finally {
-            if (this.answeringGuest === id) this.answeringGuest = undefined;
-          }
-        },
+        (kind) => this.#answerOrder(order, kind),
         () => {
           this.reviewingOrder = undefined;
           this.guestFailure = undefined;

@@ -1,3 +1,4 @@
+import { formatDayLength } from "@waitron/shared";
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { repeat } from "lit/directives/repeat.js";
 import { visuallyHiddenStyles, type ZoneTab } from "@waitron/ui";
@@ -119,7 +120,9 @@ function readyRow(
   </li>`;
 }
 
-type TableRowJob = Omit<FloorOtherJob, "key" | "since">;
+type TableRowJob = Omit<FloorOtherJob, "key" | "since" | "kind"> & {
+  kind: FloorOtherJob["kind"] | "phone-order";
+};
 function jobWords({ kind, course, text, time }: TableRowJob): TemplateResult {
   if (kind === "overdue" || kind === "forgotten")
     return html`${course === undefined ? nothing : `${course} · `}<span class="floor-job-time"
@@ -136,7 +139,7 @@ export function tableRow(
   extra?: TemplateResult[],
 ): TemplateResult {
   const { table, kind, name, marks } = job;
-  const notSent = showsNotSent(job);
+  const notSent = kind !== "phone-order" && showsNotSent({ kind, marks });
   return html`<li class="floor-job" data-job=${kind} data-job-table=${table.id}>
     <button
       class="floor-job-open floor-job-table"
@@ -380,8 +383,40 @@ export function floorJobList(jobs: Jobs, now: number, actions: ListActions): Tem
         : html`<h2 class="floor-job-section">${t("floor.job_to_collect")}</h2>
             ${stationRows(stations, now, actions)}`
     }
-    ${stations.length > 0 && (jobs.other.length > 0 || actions.transfers.length > 0) ? html`<h2 class="floor-job-section">${t("floor.job_other")}</h2>` : nothing}
+    ${stations.length > 0 && (jobs.orders.length > 0 || jobs.other.length > 0 || actions.transfers.length > 0) ? html`<h2 class="floor-job-section">${t("floor.job_other")}</h2>` : nothing}
     ${transferJobs(actions.transfers, now, actions.zoneId, actions.offline)}
+    ${
+      jobs.orders.length
+        ? html`<ul class="floor-job-rows">
+            ${repeat(
+              jobs.orders,
+              ({ order }) => order.submissionId,
+              ({ table, name, order, choose, busy }) => {
+                const waiting = "alert" in order;
+                return tableRow(
+                  {
+                    table,
+                    name,
+                    marks: [],
+                    kind: "phone-order",
+                    text: waiting ? t("table.order_waiting") : t("table.order_declined"),
+                    time: waiting
+                      ? formatDayLength(elapsedMinutes(Date.parse(order.arrivedAt), now))
+                      : undefined,
+                  },
+                  actions,
+                  action(
+                    t(waiting ? "table.review_after_take_over" : "table.allow_orders"),
+                    name,
+                    choose,
+                    actions.offline || busy,
+                  ),
+                );
+              },
+            )}
+          </ul>`
+        : nothing
+    }
     ${otherRows(jobs, actions)} ${tableCount(jobs.calm, seated, actions.card)}
     ${tableCount(jobs.free, free, actions.card)}
   </div>`;
@@ -532,6 +567,7 @@ export const floorJobListStyles = css`
     [data-job="fire"],
     [data-job="calling"],
     [data-job="allergy"],
+    [data-job="phone-order"],
     [data-job="sat_down"],
     [data-job="overdue"],
     [data-job="unavailable"],

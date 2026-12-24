@@ -572,6 +572,8 @@ export const galicianOrderEntry = {
   "table.decline_order": "Rexeitar",
   "table.accept_order": "Aceptar",
   "table.order_waiting": "Pedido pendente",
+  "table.order_declined": "Pedido rexeitado",
+  "table.allow_orders": "Permitir pedidos en liña",
   "table.pin_waiting": "{table} está agardando",
   "table.review_after_take_over": "Revisa",
   "table.round_sending": "A enviar o pedido…",
