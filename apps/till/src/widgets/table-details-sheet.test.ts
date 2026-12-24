@@ -586,3 +586,15 @@ describe("till-table-details-sheet", () => {
     expect(text(el, "[data-table-summary]")).toBe("Needs clearing");
   });
 });
+
+it.each([null, party()])("answers a call from the table menu with party %j", async (sitting) => {
+  const call = { kind: "calling" as const, dueAt: new Date().toISOString() };
+  const el = await mount({
+    table: table({ ...(sitting ? seated : {}), party: sitting, signals: [call] }),
+    canAnswerWarnings: true,
+  });
+  const reply = vi.fn();
+  el.addEventListener("table-warning-answer", reply);
+  await page.getByRole("button", { name: /On my way/ }).click({ timeout: 1500 });
+  expect(reply.mock.calls[0]![0].detail).toEqual({ ...call, answer: "acknowledge", tableId: "t1" });
+});

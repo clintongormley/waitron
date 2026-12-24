@@ -186,3 +186,13 @@ describe("heldChip", () => {
     }
   });
 });
+
+it("marks new guests and allergies as needing staff", () => {
+  const dueAt = new Date().toISOString();
+  expect(
+    signalChips([
+      { kind: "sat_down", dueAt },
+      { kind: "allergy", dueAt },
+    ]).map((c) => c.tone),
+  ).toEqual(["warning", "warning"]);
+});

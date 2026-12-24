@@ -8,16 +8,17 @@ import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-icon-button.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import { t } from "../i18n/t.js";
-import { nextMapJobMinute, pinLook, type PinLook } from "../state/floor-look.js";
 import {
-  tableWarning,
-  warningLabel,
-  warningWords,
-  type TableWarning,
-} from "../state/table-signals.js";
+  kindWords,
+  MAP_PRECEDENCE,
+  nextMapJobMinute,
+  pinLook,
+  type PinLook,
+} from "../state/floor-look.js";
+import { signalOf, tableWarning, warningLabel, warningWords } from "../state/table-signals.js";
 import { delayUntil } from "../state/release-reminder.js";
 import {
-  answeringWarning,
+  warningAnswerKey,
   warningAnswerDetail,
   warningReplies,
   warningReplyText,
@@ -148,7 +149,11 @@ export const tableWarningBandStyles = css`
 `;
 
 type BillLink = { wait: OrderAlert; label: string; open(id: string): void };
-type WarningTarget = { table: TableState; warning: TableWarning; pending: ReadonlySet<string> };
+type WarningTarget = {
+  table: TableState;
+  warning: WarningReply["warning"];
+  pending: ReadonlySet<string>;
+};
 
 function showsTableWarningBand(fill: PinLook["fill"]): boolean {
   return fill === "warning" || fill === "danger" || fill === "bill" || fill === "ready";
@@ -170,10 +175,27 @@ export function tableWarningBand(
       return warning === undefined ? [] : [{ table, warning, pending }];
     })
     .sort((a, b) => Date.parse(a.warning.dueAt) - Date.parse(b.warning.dueAt))[0];
+  const guests = MAP_PRECEDENCE.filter(
+    (kind) => kind === "calling" || kind === "allergy" || kind === "sat_down",
+  );
   const answers = canAnswer ? target : undefined;
   return html`<div class="table-warning-bands">
     ${link ? warningStrip({ fill: link.wait.band === "forgotten" ? "danger" : "warning", icon: "floor-timer", text: link.label }, undefined, { ...link, now }) : nothing}
-    ${showsTableWarningBand(fill) ? warningStrip(primary, top === "table-warning" ? answers : undefined) : nothing}
+    ${showsTableWarningBand(fill) && !guests.some((kind) => kind === top) ? warningStrip(primary, top === "table-warning" ? answers : undefined) : nothing}
+    ${guests.map((kind) => {
+      const target = tables
+        .flatMap((table) => {
+          const warning = signalOf(table.signals, kind);
+          return warning ? [{ table, warning, pending }] : [];
+        })
+        .sort((a, b) => Date.parse(a.warning.dueAt) - Date.parse(b.warning.dueAt))[0];
+      return target
+        ? warningStrip(
+            { fill: "warning", icon: null, text: kindWords(kind, [target.table], now) },
+            canAnswer ? target : undefined,
+          )
+        : nothing;
+    })}
     ${
       top === "table-warning" || target === undefined
         ? nothing
@@ -211,18 +233,22 @@ export function warningStrip(
             >${icon === null ? nothing : html`<wt-icon name=${icon} size="sm" aria-hidden="true"></wt-icon>`}${text}</span
           >`
     }
-    ${answers === undefined ? nothing : warningAnswers(answers)}
+    ${answers === undefined ? nothing : warningAnswers(answers, text)}
   </div>`;
 }
 
-function warningAnswers({ table, warning, pending }: WarningTarget) {
+function warningAnswers({ table, warning, pending }: WarningTarget, label: string) {
+  const ordinary = warning.kind === "quiet_table" || warning.kind === "no_order_yet";
+  const replies: WarningReply[] = ordinary
+    ? warningReplies(warning)
+    : [{ answer: "acknowledge", warning }];
   const answer = (text: string, reply: WarningReply) =>
     html`<wt-button
       variant="secondary"
-      ?disabled=${answeringWarning(pending, table, warning)}
+      ?disabled=${pending.has(warningAnswerKey(warningAnswerDetail(table, reply)))}
       ?data-warning-snooze=${reply.answer === "snooze"}
       ?data-warning-checked=${reply.answer === "checked"}
-      aria-label=${`${text} · ${warningLabel(warning)}`}
+      aria-label=${`${text} · ${ordinary ? warningLabel(warning) : label}`}
       @click=${(event: Event) => {
         event.stopPropagation();
         event.currentTarget!.dispatchEvent(
@@ -236,7 +262,7 @@ function warningAnswers({ table, warning, pending }: WarningTarget) {
       >${text}</wt-button
     >`;
   return html`<div class="table-warning-answers">
-    ${warningReplies(warning).map((reply) => answer(warningReplyText(reply), reply))}
+    ${replies.map((reply) => answer(warningReplyText(reply), reply))}
   </div>`;
 }
 

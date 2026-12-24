@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, tokenColour } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { en, es } from "../i18n/strings.js";
 import "./till-floor-screen.js";
@@ -175,6 +175,11 @@ describe("till-floor-screen: the signals at a table", () => {
     expect(jobsOf(el, "t2").marks).toContain(", Sold out: tell the table");
     expect(text(row)).toContain("Calling · 1 min ago");
     expect(text(row)).toContain("Allergy alert");
+    const age = row.querySelector(".floor-job-guest .floor-job-time")!;
+    expect(getComputedStyle(age).color).toBe(tokenColour(el.shadowRoot!, "--wt-color-warning"));
+    expect(row.querySelector("wt-button")!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      age.getBoundingClientRect().bottom,
+    );
     expect(words(row.querySelectorAll("wt-button"))).toEqual(["On my way", "OK"]);
   });
 
@@ -188,9 +193,11 @@ describe("till-floor-screen: the signals at a table", () => {
       }),
     ]);
     expect(jobsOf(el, "t2")).toMatchObject({
-      words: "Sat down · 2 guests",
+      words: "Allergy alert",
     });
-    expect(text(el.shadowRoot!.querySelector('[data-job="sat_down"]')!)).toContain("Allergy alert");
+    expect(text(el.shadowRoot!.querySelector('[data-job="allergy"]')!)).toContain(
+      "Sat down · 2 guests",
+    );
   });
 
   it("keeps the call age current in the tray even when dishes are ready", async () => {
@@ -232,8 +239,8 @@ describe("till-floor-screen: the signals at a table", () => {
     const el = await mountFloor([placed, guestTable]);
     expect(await tokenChips(el)).toEqual([
       "Calling · 1 min ago",
-      "Sat down · 2 guests",
       "Allergy alert",
+      "Sat down · 2 guests",
     ]);
   });
 

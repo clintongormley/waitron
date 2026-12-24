@@ -168,7 +168,7 @@ export const basqueFloor = {
   "floor.key_icons": "Ikonoak",
   "floor.key_needs_you": "Zure beharra dute",
   "floor.key_needs_you_detail":
-    "Hurrengo platera prestatzen hasteko eskatu, plater bat agortu da, eskaera hartu, mahaia begiratu, deika, eseri dira, alergiak",
+    "Hurrengo platera prestatzen hasteko eskatu, plater bat agortu da, eskaera hartu, mahaia begiratu. Deika, Alergia-abisua, Eseri dira",
   "floor.key_seated": "Eserita, ez dute ezer behar",
   "floor.kitchen": "Sukaldea",
   "floor.kitchen_cooking": "{n} prestatzen",

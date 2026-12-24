@@ -164,7 +164,7 @@ export const catalanFloor = {
   "floor.key_seated": "Ocupada, res pendent",
   "floor.key_needs_you": "Necessita atenció",
   "floor.key_needs_you_detail":
-    "Envia el torn de plats següent a la cuina, avisa que un plat s’ha exhaurit, pren nota o passa per la taula, trucant, han segut, al·lèrgies",
+    "Envia el torn de plats següent a la cuina, avisa que un plat s’ha exhaurit, pren nota o passa per la taula. Cridant, Alerta d’al·lèrgia, Han segut",
   "floor.key_clear_or_move": "Per recollir o moure",
   "floor.fire_due": "Hora d’enviar a la cuina",
   "floor.fire_named": "Envia ara: {course}",
@@ -344,7 +344,7 @@ export const catalanFloor = {
   "signal.ready_at_one": "{station}: 1 a punt",
   "signal.wait_overdue": "Retard",
   "signal.unavailable": "No disponible: {items}",
-  "signal.calling": "Trucant",
+  "signal.calling": "Cridant",
   "floor.on_my_way": "Ja vinc",
   "floor.guest_ok": "OK",
   "signal.sat_down": "Han segut",
@@ -565,7 +565,7 @@ export const galicianFloor = {
   "floor.key_seated": "Ocupada, sen tarefas",
   "floor.key_needs_you": "Precisa atención",
   "floor.key_needs_you_detail":
-    "Envía á cociña a seguinte quenda de pratos, avisa se se esgotou algún, toma nota ou pasa pola mesa, chamando, sentaron, alerxias",
+    "Envía á cociña a seguinte quenda de pratos, avisa se se esgotou algún, toma nota ou pasa pola mesa. Chamando, Alerta de alerxia, Sentaron",
   "floor.key_clear_or_move": "Por recoller ou mover",
   "floor.fire_due": "É hora de enviar á cociña",
   "floor.fire_named": "Envía agora: {course}",

@@ -1573,7 +1573,7 @@ export const en = {
   "floor.key_seated": "Seated, nothing needed",
   "floor.key_needs_you": "Needs you",
   "floor.key_needs_you_detail":
-    "Fire the next course, an item sold out, take the order, check the table, calling, sat down, allergies",
+    "Fire the next course, an item sold out, take the order, check the table. Calling, Allergy alert, Sat down",
   "floor.key_clear_or_move": "Needs clearing or moving",
   "floor.fire_due": "Time to fire",
   "floor.fire_named": "Fire the {course}",
@@ -4706,7 +4706,7 @@ export const es: Record<StringKey, string> = {
   "floor.key_seated": "Ocupada, sin tareas",
   "floor.key_needs_you": "Necesita atención",
   "floor.key_needs_you_detail":
-    "Marchar el siguiente pase, un plato agotado, tomar nota, pasar por la mesa, llamando, se han sentado, alergias",
+    "Marchar el siguiente pase, un plato agotado, tomar nota, pasar por la mesa. Llamando, Alerta de alergia, Se han sentado",
   "floor.key_clear_or_move": "Por recoger o mover",
   "floor.fire_due": "Hora de marchar",
   "floor.fire_named": "Marchar {course}",
