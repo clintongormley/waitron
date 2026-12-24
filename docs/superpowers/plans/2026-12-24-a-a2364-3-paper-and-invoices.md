@@ -2,9 +2,9 @@
 
 "The code" is the saved `hardware_unit` (`kg`, `g`, `mg`, `l`, `ml`), which only Waitron's own units have. "Tried" means I ran it on 24 December 2026 on a prototype of tasks 1 to 3 in a throwaway worktree of `4f41a64dea`, since removed. "Read" means I only read the code.
 
-**What people get:** every printed amount reads `200 g` or `1.25 kg`, and a receipt gives the price per kilogram of every weighed dish. No price, sum, VAT, hash or filed record changes, and neither does the database.
+**What people get:** every printed amount reads `200 g` or `1.25 kg`, and a receipt gives the price per kilogram of every weighed dish. No price, sum, VAT, hash or filed record changes, and no table changes. Two saved texts do: the lines kept for a reopened bill (`bill_reopenings.printed_lines`) gain the unit code, and a cancelled extra's notice saves `150 g HAM`.
 
-**The watcher confirms before building:** six printed-text checks change in `till-api.fiscal-sale-paths.test.ts` (section 5). The filed-row and hash checks in the same tests stay as they are.
+**Cleared by the watcher, 24 December 2026, 19:47,** with four edits, which are in. At 19:44 it allowed the six printed-text checks at lines 4069-4071 and 4162-4164 of `till-api.fiscal-sale-paths.test.ts` to change (section 5), and nothing else in that file: the filed-row and hash checks stay as they are.
 ## 1. Reuse search
 `rg` over `packages`, `apps`, `docs`: `quantityText|quantityForDisplay|quantityLead|formatNameWithQuantity|formatQuantityName`, `unitName|unit_name`, `hardwareUnit`, `extraLabel\(|ticketName\(`, `emitItem\(|\.qty`, `esc\(\)`, `perUnit`, `ticketLinesFrom|receiptLines\(`, `\bkg\b` in tests and guides.
 
@@ -57,7 +57,15 @@ It takes and gives a plain decimal (`"1.25"`); the caller adds the language's de
 
 All tried in the six languages.
 
-**Typing grams is not in it.** Reading picks the unit by size; typing is always in grams, even for `1250`. That is a different rule with no caller yet. Whichever of pull request 4 and lane G comes first adds it in the same file.
+**Typing is in the same file,** on the same table of units, because lane G needs it now; no screen calls it in this pull request:
+
+```ts
+export function typedUnit(unit: HardwareUnit): HardwareUnit; // kg → g, l → ml, others themselves
+export function storedFromTyped(typed: string, unit: HardwareUnit): string; // "200", "kg" → "0.2"
+export function typedFromStored(stored: string, unit: HardwareUnit): string; // "1.25", "kg" → "1250"
+```
+
+Typing never switches to kilograms: `1.25` kg opens again as `1250`.
 
 **Where the code has to travel.** The field is optional, so the compiler does not notice a place that forgets it. Each arrow below has a test in section 4.
 - Sale row or order line → `ReceiptSource` → `TillSaleLine.hardwareUnit` (`receipt-lines.ts`), filled in `transaction-receipt.ts` and `invoice-document.ts`. Reprints, corrected receipts and the lines kept for a reopened bill all go through these types.
@@ -84,7 +92,7 @@ On 58 mm the name takes one line and its figures the next, which is what the tab
 ## 4. Tasks
 Run `pnpm --filter <package> exec vitest run <file> --maxWorkers=2 --reporter=default`, one at a time. See each new check fail as described, then change the code.
 ### Task 1. The function
-- `@waitron/shared`, new `src/readable-quantity.test.ts`: the table above, plus 0, 0.001 kg, −1.250 kg and a line with no code. Fails: no such export. This is the only place the choice of unit is tested; later tests check one amount each. `shared` has a mutation floor, so keep both sides of 1000 for each pair.
+- `@waitron/shared`, new `src/readable-quantity.test.ts`: the table above, plus 0, 0.001 kg, −1.250 kg and a line with no code. Fails: no such export. Also the three typing functions, both ways, for each unit. This is the only place the choice of unit is tested; later tests check one amount each. `shared` has a mutation floor, so keep both sides of 1000 for each pair.
 ### Task 2. Receipts and invoices
 Files: `receipt-lines.ts`, `receipt-figures.ts`, `receipt-facts.ts` in `packages/orders-sales/src`; `transaction-receipt.ts`, `invoice-document.ts`, `receipt-document.ts`, `invoice-layout.ts` in `apps/server/src`.
 - `@waitron/orders-sales`, `src/receipt-facts.test.ts`: 0.235 kg at 89.00 for 20.92, and 1 kg, give `{ price, unitName: "kg" }` (fails: none). One of a venue's own unit, a weighed line on a correction, and an amount that is not price times amount give none. A filed weighed row has `priceUnit: "kg"`; an extra priced per 0.350 kg has none.
@@ -105,7 +113,7 @@ Files: `kitchen-ticket.ts`, `kitchen-ticket-items.ts`, `kitchen-ticket-correctio
 - **DESIGN.md is lane P's.** Put `Design rule change:` lines in the pull request for its Quantities and weights section: the kitchen, invoice and receipt examples in kilograms below one, and `81,82/kg` against `81,82 € / kg`.
 ### Finish
 - **Must pass with no edit:** `@waitron/fiscal-verifactu` `src/write-path.e2e.test.ts` (the golden record) and `src/inmutabilidad.test.ts`; `@waitron/core` `src/record-sale.test.ts`. All 113 pass on the prototype.
-- `scripts/product-file-size.test.ts` at the root: `kitchen-ticket-corrections.ts`, `kitchen-ticket.ts` and `receipt-facts.ts` are between 845 and 880 lines, limit 1,000. Then `/finish-branch`, with pictures of a receipt, both invoices, a kitchen ticket and a bag slip for lane P.
+- `scripts/product-file-size.test.ts` at the root: `kitchen-ticket-corrections.ts`, `kitchen-ticket.ts` and `receipt-facts.ts` are between 845 and 880 lines, limit 1,000. Then `/finish-branch`, with pictures of a receipt, both invoices, a kitchen ticket and a bag slip, one of them with an amount of 1 kg or more. Lane P reads them, and the owner sees them before landing (the watcher, 19:44).
 ## 5. Checks that change on purpose
 Found by running the prototype against all of `orders-sales` and 111 server test files (5,743 tests, 15 failures) picked for naming a unit, a receipt, an invoice or a kitchen ticket. I then rewrote the function's arithmetic and ran only `orders-sales` and the table again. The rest of the server suite was not run.
 
@@ -154,8 +162,10 @@ files:
 - apps/server/src/till-api.fiscal-sale-paths.test.ts
 - apps/server/src/transaction-receipt.ts
 - docs/backlog.md
-- docs/developers/*
-- docs/superpowers/*
+- docs/developers/design-system.md
+- docs/developers/shared-pieces.md
+- docs/superpowers/plans/2026-12-24-a-a2364-3-paper-and-invoices.md
+- docs/superpowers/specs/2026-12-24-a2364-units-that-belong-design.md
 - packages/orders-sales/src/receipt-*.ts
 - packages/shared/src/index.ts
 - packages/shared/src/readable-quantity*.ts
