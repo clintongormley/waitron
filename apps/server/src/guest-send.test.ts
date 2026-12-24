@@ -373,14 +373,15 @@ import { guestBuild } from "./testing/guest-build.js";
 import { createCustomerMenuApp } from "./customer-menu-public.js";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 
-async function guestApp() {
+async function guestApp(limit = false) {
+  const log = vi.fn();
   const fixture = await orderFixture();
   const { v, deps, visit } = fixture;
   const view = createPublicMenuView(
     db,
     "en",
     { zoneId: v.zoneId, now: deps.now, tables: { ring, annotators: [] }, collection: { ring } },
-    v.cfg,
+    limit ? { ...v.cfg, simplifiedInvoiceLimit: decimal("30.00") } : v.cfg,
   );
   onTestFinished(() => view.close());
   const origin = "https://guest.example";
@@ -388,7 +389,7 @@ async function guestApp() {
     await guestBuild(),
     view,
     async () => true,
-    () => {},
+    log,
     undefined,
     async () => origin,
   );
@@ -397,7 +398,7 @@ async function guestApp() {
     Authorization: "Bearer " + pass,
     "Content-Type": "application/json",
   });
-  return { ...fixture, app, headers };
+  return { ...fixture, app, headers, log };
 }
 
 it("replays a committed order after losing the HTTP reply without dispatching twice", async () => {
@@ -501,4 +502,130 @@ it("refuses a stale waiter send after a phone order and accepts the same dishes 
   });
   await send();
   expect(await firedTicketLineIds(seat.partyId)).toHaveLength(2);
+});
+
+import { printed } from "./testing/order-groups.test-support.js";
+
+it("updates the kitchen for a dish already sent when the next round adds an allergy", async () => {
+  const { v, seat, visit, body, deps } = await orderFixture();
+  const menuVersionId = await inTx(async (tx) => {
+    await updateProduct(tx, v.productId.steak, { allergens: { milk: {} } });
+    return publishWorkingMenu(tx, (await VENUE_SERVICE.resolveZoneMainMenu(tx, v.zoneId, at))!);
+  });
+  await submit(v, seat.partyId, [{ release: "fire", lines: [line(v, "steak")] }]);
+  const before = await printed(v);
+  expect(
+    await placeTableOrder({ ...deps, serving: () => true }, visit.pass, {
+      ...body,
+      menuVersionId,
+      table: { ...body.table, party: { guests: null, allergies: ["milk"] } },
+    }),
+  ).toHaveProperty("lineIds");
+  const after = await printed(v);
+  expect(after).toHaveLength(before.length + 2);
+  expect(after.filter((ticket) => ticket.includes("Online 1"))).toHaveLength(2);
+});
+
+it("rejects a missing destination without telling a phone its signed pass is invalid", async () => {
+  const { app, headers, body } = await guestApp();
+  const basket = { ...body, table: undefined };
+  for (const route of ["check", "orders"]) {
+    const reply = await app.request("/_order/api/" + route, {
+      method: "POST",
+      headers: headers(),
+      body: JSON.stringify(basket),
+    });
+    expect(reply.status).toBe(400);
+    expect(await reply.json()).toMatchObject({ error: { code: "request.invalid" } });
+  }
+});
+
+it("rejects a bad pass without waiting for a stalled table upload", async () => {
+  const { app, headers } = await guestApp();
+  const reply = await app.request("/_order/api/check", {
+    method: "POST",
+    headers: headers("bad"),
+    body: new ReadableStream(),
+    duplex: "half",
+  } as RequestInit);
+  expect(reply.status).toBe(401);
+});
+
+import { kitchenStations } from "@waitron/db";
+import { decimal } from "@waitron/shared";
+import { vi } from "vitest";
+
+it.each(["station", "limit"])(
+  "refuses a table order at check and send for the same reason (%s)",
+  async (what) => {
+    const { app, headers, body, v, seat, log } = await guestApp(true);
+    if (what === "station") await db.update(kitchenStations).set({ isDefault: false });
+    else await submit(v, seat.partyId, [{ release: "fire", lines: [line(v, "steak")] }]);
+    const post = (route: string) =>
+      app.request("/_order/api/" + route, {
+        method: "POST",
+        headers: headers(),
+        body: JSON.stringify(body),
+      });
+    for (const route of ["check", "orders"]) {
+      const reply = await post(route);
+      expect(reply.status).toBe(409);
+      expect(await reply.json()).toEqual({
+        error:
+          what === "station"
+            ? { code: "ordering.not_open", params: { state: "off", opensAt: null } }
+            : { code: "bill.limit_reached", params: {} },
+      });
+    }
+    if (what === "station") {
+      expect(JSON.stringify(log.mock.calls)).toContain("station.no_default");
+      expect(JSON.stringify(log.mock.calls)).not.toContain(headers().Authorization.slice(7));
+    } else {
+      await db
+        .update(workingOrders)
+        .set({
+          invoiceType: "F1",
+          recipientTaxId: "B12345674",
+          recipientLegalName: "Customer SL",
+          recipientAddress: "2 Main Street",
+          recipientCountryCode: "ES",
+        })
+        .where(eq(workingOrders.id, seat.tabId));
+      for (const route of ["check", "orders"]) expect((await post(route)).status).toBe(200);
+    }
+  },
+);
+
+it("refuses pay-first areas and a merged bill even when its replacement is open", async () => {
+  const { seat, visit, body, deps, v } = await orderFixture();
+  const send = () => placeTableOrder({ ...deps, serving: () => true }, visit.pass, body);
+  await db.update(floorZones).set({ tablePayFirst: true });
+  expect(await send()).toMatchObject({ status: 409, error: { code: "ordering.not_open" } });
+  await db.update(floorZones).set({ tablePayFirst: false });
+  const expectedPartyRevision = await revisionOf(seat.partyId);
+  const { billId } = await inTx((tx) =>
+    createPartyBill(tx, v.cfg, seat.partyId, { expectedPartyRevision }),
+  );
+  await db
+    .update(workingOrders)
+    .set({ status: "abandoned", mergedIntoBillId: billId })
+    .where(eq(workingOrders.id, seat.tabId));
+  expect(await send()).toMatchObject({
+    status: 409,
+    error: { code: "bill.closed", params: { billId: seat.tabId } },
+  });
+});
+
+it("uses the first phone count when staff left it blank", async () => {
+  const { seat, visit, body, deps } = await orderFixture();
+  await db.update(parties).set({ guestCount: null });
+  expect(
+    await placeTableOrder({ ...deps, serving: () => true }, visit.pass, {
+      ...body,
+      table: { ...body.table, party: { guests: 3, allergies: [] } },
+    }),
+  ).toHaveProperty("lineIds");
+  expect(await db.select().from(parties).where(eq(parties.id, seat.partyId))).toMatchObject([
+    { guestCount: 3 },
+  ]);
 });

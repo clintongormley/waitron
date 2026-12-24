@@ -102,6 +102,7 @@ type PublicView = Pick<
   ) => Promise<PaymentReply | null>;
   ordering?: {
     zoneId: string;
+    signedVisit?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["signedVisit"];
     tableOrder?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["tableOrder"];
     table?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["table"];
     visit?: (code: string) => Promise<{ pass: string; endsAt: string; table: object } | null>;
@@ -422,6 +423,9 @@ export function createCustomerMenuApp(
         const invalid = (field: string) =>
           c.json({ error: { code: "request.invalid", params: { field } } }, 400);
         const type = c.req.header("Content-Type");
+        const signed = !visit && tableOrder && token && token !== pass;
+        if (signed && !(await view.ordering!.signedVisit!(token)))
+          return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
         if (tableCheck) {
           if (type !== "application/json") return invalid("body");
           if (checks.count >= 20) return busy();
@@ -448,12 +452,14 @@ export function createCustomerMenuApp(
             : c.json({ error: result.error }, result.status);
         };
         const named = object(body) ? body : {};
+        if (signed && (named.table === undefined || named.collection !== undefined))
+          return invalid("table");
         // The table page sends its check without naming a table.
         const forTable =
           !collection ||
           (named.collection === undefined && (checking || named.table !== undefined));
         if (tableOrder && named.table !== undefined && named.collection === undefined) {
-          if (!token) return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
+          if (!signed) return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
           const wait = waitForPass(token);
           if (wait) return busy(wait);
           const result = await tableOrder(
@@ -627,6 +633,16 @@ export function createCustomerMenuApp(
       .catch((error) => {
         if (codeOf(error) === "image.busy") return c.body(null, 429, { "Retry-After": "1" });
         log("warn", "server.customer_menu_read_failed", { errorCode: codeOf(error) });
+        if (
+          tableOrder &&
+          token &&
+          (orders || checking) &&
+          ["station.no_default", "station.no_replacement"].includes(codeOf(error) ?? "")
+        )
+          return c.json(
+            { error: { code: "ordering.not_open", params: { state: "off", opensAt: null } } },
+            409,
+          );
         return unavailable();
       })
       .finally(() => {

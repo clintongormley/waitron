@@ -17,7 +17,7 @@ import { VENUE_SERVICE } from "./modules.js";
 import { SET_MENU_DRAFT_LINE } from "./set-menu-bill.js";
 import type { TradingContext } from "./trading-context.js";
 import type { TabRoundLine } from "./working-order-open.js";
-import { routingOnce, type PricingRouting } from "./working-order-kitchen-fire.js";
+import { makersByLine, routingOnce, type PricingRouting } from "./working-order-kitchen-fire.js";
 import { priceOrderLines } from "./working-order-pricing.js";
 
 export function only(row: Record<string, unknown>, fields: string[]) {
@@ -206,6 +206,30 @@ export async function quoteGuestBasket(
         undefined,
         routing,
       );
+      if (group && !collection) {
+        const makers = await makersByLine(
+          await routing(),
+          zoneId,
+          priced.lineRows
+            .filter((row) => row.parentLineId === null)
+            .map((row) => ({
+              id: row.id!,
+              productId: row.productId ?? null,
+              latePeriodId: row.latePeriodId ?? null,
+              lateStationId: row.lateStationId ?? null,
+              menuId: row.menuId ?? null,
+              offerDepartmentId: row.offerDepartmentId ?? null,
+            })),
+        );
+        for (const [id, maker] of makers) {
+          if (maker.kind === "no_station") throw new AppError("station.no_default", { dishes: "" });
+          if (maker.kind === "no_replacement")
+            throw new AppError("station.no_replacement", {
+              stationId: maker.stationId,
+              productIds: [priced.lineRows.find((row) => row.id === id)!.productId!],
+            });
+        }
+      }
       let parent = -1;
       for (const row of priced.lineRows) {
         if (row.parentLineId === null) {

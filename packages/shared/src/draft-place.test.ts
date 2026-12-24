@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import {
   draftGroupKey,
+  sendAllGroups,
   heldOrder,
   heldViews,
   lineCourseId,
@@ -243,4 +244,20 @@ it("moves only the later slots when a new Main comes after a held Starter", () =
     dishes,
   );
   expect(dishes.map((d) => d.place)).toEqual([slot(1), slot(3), slot(2)]);
+});
+
+it("sends a phone round in service order with held dishes on either side of an existing group", () => {
+  const dishes = [
+    line("Dessert", { kind: "new", slot: 2, afterGroupId: "g" }),
+    line("Main", { kind: "join", groupId: "g" }),
+    line("Starter", { kind: "new", slot: 1, beforeGroupId: "g" }),
+    line("Drinks"),
+    line("Unavailable", { kind: "join", groupId: "gone" }),
+  ];
+  expect(sendAllGroups(dishes, [{ id: "g", state: "held", position: 1 }], (i) => i !== 4)).toEqual([
+    { release: "fire", indexes: [3] },
+    { release: "hold", indexes: [2], beforeGroupId: "g" },
+    { release: "hold", indexes: [1], joinGroupId: "g" },
+    { release: "hold", indexes: [0], afterGroupId: "g" },
+  ]);
 });

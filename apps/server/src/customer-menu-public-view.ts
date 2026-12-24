@@ -6,7 +6,7 @@ import type { TradingContext } from "./trading-context.js";
 import type { KeyRing } from "@waitron/credentials";
 import type { FloorAnnotator } from "@waitron/module";
 import { currentGuestMenu } from "./guest-table.js";
-import { openVisit, tableSummary } from "./guest-visit.js";
+import { openVisit, tableSummary, verifiedPassBody } from "./guest-visit.js";
 import { prepareMenuAppearance } from "@waitron/customer-menu/appearance";
 import type { CustomerMenuSnapshot } from "@waitron/customer-menu/snapshot";
 import {
@@ -358,6 +358,12 @@ export function createPublicMenuView(
           area.collection && cfg
             ? collectionRoutes(db, venueLocale, cfg, area.now, area.collection.ring)
             : undefined,
+        signedVisit:
+          area.tables &&
+          ((token: string) =>
+            db.withReadTransaction((tx) =>
+              verifiedPassBody(tx, area.tables!.ring, "table-visit", token),
+            )),
         tableOrder:
           area.tables && cfg
             ? (pass: string, body: unknown, serving?: () => boolean, language?: string) => {

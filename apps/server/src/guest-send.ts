@@ -1,3 +1,4 @@
+import { totalBeforeEdit, refuseOrderOverSimplifiedLimit } from "./stored-order-lines.js";
 import { and, eq, isNull } from "drizzle-orm";
 import { refreshSharedWarnings } from "./kitchen-allergy.js";
 import { listCourses } from "./kitchen.js";
@@ -5,6 +6,8 @@ import { readCurrentOrders, readGroups } from "./order-group-reads.js";
 import { placeGuestGroups } from "./order-group-submission.js";
 import { parties, withTransaction, type Transaction } from "@waitron/db";
 import {
+  addDecimal,
+  decimal,
   validateAllergens,
   allergenKinds,
   draftPlacementContext,
@@ -159,12 +162,35 @@ export async function quoteTableOrder(
           routingOnce(tx, at),
           allergies,
         );
+  if (result.quote.lines.length) {
+    const before = await totalBeforeEdit(tx, deps.cfg, target.billId);
+    if (before !== null)
+      await refuseOrderOverSimplifiedLimit(
+        tx,
+        deps.cfg,
+        target.billId,
+        before,
+        addDecimal(before, decimal(result.quote.total)),
+      );
+  }
   if (send && result.quote.differences.length) refuse(409, "order.changed", result.quote);
   return { ...result, ...target, party, guestPosition: saved.guests.length + 1 };
 }
 
+function tableAnswer<T>(work: () => Promise<T>) {
+  return answer(async () => {
+    try {
+      return await work();
+    } catch (error) {
+      if (error instanceof AppError && error.code === "sale.total_exceeds_simplified_limit")
+        refuse(409, "bill.limit_reached", {});
+      throw error;
+    }
+  });
+}
+
 export function checkTableOrder(deps: TableDeps, pass: string, value: unknown) {
-  return answer(() =>
+  return tableAnswer(() =>
     deps.db.withReadTransaction(
       async (tx) => (await quoteTableOrder(tx, deps, pass, value, false)).quote,
     ),
@@ -177,7 +203,7 @@ export function placeTableOrder(
   value: unknown,
   language?: string,
 ) {
-  return answer(() =>
+  return tableAnswer(() =>
     withTransaction(deps.db, async (tx) => {
       if (!deps.serving()) refuse(503, "venue.unavailable", {});
       const at = deps.now();
