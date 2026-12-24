@@ -1,5 +1,7 @@
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { menuLayerOf } from "@waitron/ui/src/components/menu-panel-placement.js";
+import { layerGone } from "@waitron/ui/src/leaving-layer.js";
 import { repeat } from "lit/directives/repeat.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
 import { billMenuStyles } from "./order-bill-sheet.js";
@@ -291,9 +293,13 @@ export class TillCounterFloor extends LitElement {
     try {
       const result = await api.setCollectionPause(zoneId, minutes);
       if (zoneId !== this.zoneId) return;
+      const menu = this.renderRoot.querySelector("wt-row-actions");
+      menu?.hide({ restoreFocus: true });
+      const layer = menuLayerOf(menu);
+      if (layer) await layerGone(layer);
+      if (zoneId !== this.zoneId) return;
       this.opensAt = result.opensAt;
       this.paused = result.paused;
-      this.renderRoot.querySelector("wt-row-actions")?.hide({ restoreFocus: true });
     } catch {
       if (zoneId === this.zoneId) this.failed = true;
     } finally {

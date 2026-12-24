@@ -61,7 +61,7 @@ elige **Pedir aprobación** y pide a alguien con **Aprobar descuentos** que intr
 
 ## Pausar pedidos en línea {#counter-pause-online}
 
-Si la cocina necesita tiempo para ponerse al día, abre **⋮** junto al nombre del mostrador. Elige 15 minutos, 30 minutos, 1 hora o **Hasta que los reactive**. Los pedidos ya recibidos siguen en curso. Para volver a aceptar pedidos en cualquier momento, abre **⋮** y elige **Reanudar pedidos en línea**.
+En el mostrador que acepta pedidos en línea, **⋮** aparece arriba a la derecha de la lista. Si la cocina necesita tiempo para ponerse al día, ábrelo y elige 15 minutos, 30 minutos, 1 hora o **Hasta que los reactive**. Los pedidos ya recibidos siguen en curso. Para volver a aceptar pedidos en línea en cualquier momento, abre **⋮** y elige **Reanudar pedidos en línea**.
 
 ## Repartir una cuenta del mostrador {#counter-part-payments}
 

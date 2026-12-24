@@ -58,7 +58,7 @@ At a new venue, **Complaint**, **On the house** and **General discount** start o
 
 ## Pause online orders {#counter-pause-online}
 
-If the kitchen needs time to catch up, open **⋮** beside the counter name. Choose 15 minutes, 30 minutes, 1 hour or **Until I turn it back on**. Orders already placed carry on. To take orders again at any time, open **⋮** and choose **Resume online orders**.
+On the counter that takes online orders, **⋮** shows at the top right of its list. If the kitchen needs time to catch up, open it and choose 15 minutes, 30 minutes, 1 hour or **Until I turn it back on**. Orders already placed carry on. To take online orders again at any time, open **⋮** and choose **Resume online orders**.
 
 ## Share a Counter bill {#counter-part-payments}
 

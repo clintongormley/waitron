@@ -58,7 +58,7 @@ En un local nou, **Queixa**, **Invitació** i **Descompte general** comencen en 
 
 ## Pausa les comandes en línia {#counter-pause-online}
 
-Si la cuina necessita temps per posar-se al dia, obre **⋮** al costat del nom del taulell. Tria 15 minuts, 30 minuts, 1 hora o **Fins que les torni a activar**. Les comandes ja rebudes continuen en curs. Per tornar a acceptar comandes en qualsevol moment, obre **⋮** i tria **Reprèn les comandes en línia**.
+Al taulell que accepta comandes en línia, **⋮** apareix a dalt a la dreta de la llista. Si la cuina necessita temps per posar-se al dia, obre’l i tria 15 minuts, 30 minuts, 1 hora o **Fins que les torni a activar**. Les comandes ja rebudes continuen en curs. Per tornar a acceptar comandes en línia en qualsevol moment, obre **⋮** i tria **Reprèn les comandes en línia**.
 
 ## Reparteix un compte del Taulell {#counter-part-payments}
 

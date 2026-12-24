@@ -1,3 +1,4 @@
+import { endSlideOf } from "@waitron/ui/src/test-helpers.js";
 import { TillApi } from "../api/client.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -727,6 +728,7 @@ it("names a counter without online orders", async () => {
 
 it("shows a timed pause in venue time and returns focus to retry a refused resume", async () => {
   setLocale("en");
+  await pageAt(390, 844);
   let refused = true;
   const api = new TillApi("", async (_, init) => {
     if (init?.method !== "POST")
@@ -765,7 +767,14 @@ it("shows a timed pause in venue time and returns focus to retry a refused resum
   ).toBeGreaterThan(0);
   expect(retry.matches(":focus")).toBe(true);
   refused = false;
+  await endSlideOf(menu);
+  menu.style.setProperty("--wt-duration-move", "9s");
   await userEvent.click(retry);
+  await vi.waitFor(() => expect(menu.shadowRoot!.querySelector("[data-leaving]")).toBeTruthy());
+  expect([...menu.querySelectorAll("wt-menu-row")].map((row) => row.label)).toEqual([
+    "Resume online orders",
+  ]);
+  await endSlideOf(menu);
   await vi.waitFor(() => expect(bar()?.subtitle).toBe(""));
 });
 
