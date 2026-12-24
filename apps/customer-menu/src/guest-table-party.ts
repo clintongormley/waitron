@@ -1,3 +1,4 @@
+import { awaitingChoice } from "./guest-first-order.js";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import { MAX_GUEST_COUNT, type AllergenCode } from "@waitron/shared";
 import { allergenChoices } from "@waitron/ui/src/allergen-choices.js";
@@ -87,6 +88,14 @@ export class TableParty {
   #count?: number;
   #answer?: "none" | "allergies";
   #codes = new Set<AllergenCode>();
+
+  #pass?: string;
+  resume(pass: string) {
+    if (this.#pass === pass) return;
+    this.#pass = pass;
+    const saved = awaitingChoice(pass);
+    if (saved) this.restore(saved, "table.seated");
+  }
 
   restore(body: string, refusal?: string) {
     if (!refusal) this.sheet = "warning";

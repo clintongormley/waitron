@@ -1,3 +1,4 @@
+import { orderBill } from "./guest-first-order.js";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
 import { icon, declarations, dishWarning } from "./customer-menu-page-declarations.js";
 import * as guest from "./guest-table.js";
@@ -331,9 +332,8 @@ export class CustomerMenuPage extends LitElement {
   orderPass?: string;
   onVisitEnded?: () => void;
   onTableChange?: (showOrder: boolean) => void;
-  waitingOrder?: NonNullable<
-    ReturnType<typeof import("./guest-table-send.js").pendingTableOrder>
-  >["summary"];
+  waitingOrder?: import("./guest-table-send.js").Pending["summary"];
+  @state() seatingRefused = false;
   showOrder = false;
   onCollectionSent?: (state: "submitted" | "unanswered") => void;
   lostTime?: "full" | "closed";
@@ -615,6 +615,7 @@ export class CustomerMenuPage extends LitElement {
   }
 
   protected override willUpdate() {
+    if (this.seatingRefused && this.table?.bill) this.seatingRefused = false;
     if (!this.detail || !this.#basket) return;
     const { member } = this.detail;
     if (
@@ -631,12 +632,7 @@ export class CustomerMenuPage extends LitElement {
   }
 
   protected override updated(changed: Map<PropertyKey, unknown>): void {
-    if (
-      guest.tableClosed(this.table, changed) ||
-      (changed.has("orderState") && this.orderState === "closed") ||
-      (changed.has("menuChanged") && this.menuChanged)
-    )
-      this.#scroller()?.scrollTo(0, 0);
+    if (guest.showNoticeAtTop(this, changed)) this.#scroller()?.scrollTo(0, 0);
     const root = this.renderRoot.querySelector<HTMLElement>("article");
     if (root && !root.hasAttribute("data-wt-theme-root")) applyTokens(root);
     this.#jumpedAt = undefined;
@@ -734,11 +730,7 @@ export class CustomerMenuPage extends LitElement {
     const closed = this.orderState === "closed" || guest.tableClosed(this.table);
     const available = !closed && this.orderState === "open";
     const timing = placeCard.collectionLabel(this, words);
-    const selected = table?.bills.find((bill) => bill.billId === table.bill?.billId);
-    const billId =
-      available && table?.payFirst === false && selected?.paid === false
-        ? selected.billId
-        : undefined;
+    const target = available ? orderBill(table) : undefined;
     const order = this.#basket?.view(
       (event) =>
         this.#openDetail({ kind: "basket", name: words.text.yourOrder! }, event, undefined),
@@ -746,10 +738,10 @@ export class CustomerMenuPage extends LitElement {
       menu,
       words,
       !available,
-      table && !billId ? undefined : this.orderPass,
+      table && !target ? undefined : this.orderPass,
       this.lostTime ? undefined : this.collectionAt,
       timing.summary,
-      this.isConnected && detail?.member.kind === "basket" ? billId : undefined,
+      this.isConnected && detail?.member.kind === "basket" ? target : undefined,
       this.table,
       this.orderRefusal && words.text[this.orderRefusal],
     );

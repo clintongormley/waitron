@@ -69,6 +69,7 @@ export function orderPlace(
       page.orderState === "closed" || tableClosed(page.table),
       table,
       page.chooseBill,
+      page.seatingRefused,
       () => {
         page.chooseBill = !page.chooseBill;
       },

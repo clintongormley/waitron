@@ -52,6 +52,11 @@ export function watchAvailability(
           if (page.inert) return;
           if (page.showOrder && !page.table?.bill && view?.bill)
             requestAnimationFrame(() => focusOrder(page.renderRoot));
+          if (page.seatingRefused && !page.table?.bills.length && view?.bills.length)
+            requestAnimationFrame(() => {
+              const heading = page.renderRoot.querySelector<HTMLElement>(".bill-question");
+              heading?.focus({ preventScroll: true });
+            });
           page.table = view;
           if (selected || !view || view.movedAlone) page.chooseBill = false;
           page.place = view?.table.name;

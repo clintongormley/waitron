@@ -1,7 +1,8 @@
+import { clearChoice, rememberChoice } from "./guest-first-order.js";
 import { collectionValue } from "./collection-send.js";
 import { postCollection, RetryUnavailable } from "./collection-checkout.js";
 
-type Pending = {
+export type Pending = {
   summary?: {
     table: { name: string; area: string };
     rows: { count: number; price: string; name: string; description: string }[];
@@ -58,6 +59,7 @@ export async function sendTableOrder(
         } | null;
         if (reply.status === 200 && result?.table && Array.isArray(result.lineIds)) {
           sessionStorage.removeItem(storage());
+          clearChoice();
           return result;
         }
         const error = result?.error;
@@ -69,6 +71,7 @@ export async function sendTableOrder(
             (reply.status === 400 && error.params?.field))
         ) {
           sessionStorage.removeItem(storage());
+          if (error.code === "table.seated") rememberChoice(pending.pass, pending.body);
           throw reply;
         }
       } catch (error) {

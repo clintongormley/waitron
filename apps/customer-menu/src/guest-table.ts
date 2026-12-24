@@ -1,3 +1,4 @@
+import { awaitingChoice, clearChoice } from "./guest-first-order.js";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
 import { formatDecimalInput } from "@waitron/ui-core/decimal-input";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -121,7 +122,7 @@ export function followTable(
       let response = await read(chosen);
       if (chosen && (response.status === 409 || response.status === 400)) response = await read();
       let table = response.ok ? ((await response.json()) as GuestTable) : undefined;
-      if (table && !table.bill && table.bills.length === 1) {
+      if (table && !table.bill && table.bills.length === 1 && !awaitingChoice(pass)) {
         response = await read(table.bills[0]!.billId);
         table = response.ok ? ((await response.json()) as GuestTable) : undefined;
       }
@@ -129,6 +130,7 @@ export function followTable(
       ended = response.status === 410 || response.status === 401;
       if (!table && !ended) return;
       applied = turn;
+      if (ended) clearChoice();
       if (table?.bill) sessionStorage.setItem(key, pass + ":" + table.bill.billId);
       else if (response.status !== 410) sessionStorage.removeItem(key);
       if (table && current?.sending && sending && !sending.aborted) table.sending = current.sending;
@@ -208,6 +210,7 @@ export function heading(
   closed: boolean,
   table: GuestTable | undefined,
   choosing: boolean,
+  seatingRefused: boolean,
   toggle: () => void,
 ) {
   const { text, language } = words;
@@ -259,7 +262,8 @@ export function heading(
       ${bill && closed ? html`<wt-notice duration="0">${reason}</wt-notice>` : nothing}
       ${
         !bill || choosing
-          ? html`<h2>${text.whichBill}</h2>
+          ? html`${!bill && seatingRefused ? formMessage(text.seatingRefused!) : nothing}
+              <h2 tabindex="-1" class="bill-question">${text.whichBill}</h2>
               ${table.bills.map((item) => html`<wt-choice-tile size="row" ?chevron=${!bill} check-position=${bill ? "end" : "none"} .selected=${item.billId === bill?.billId} .label=${billLabel(item)} data-bill-id=${item.billId}>${item.name ? html`<span slot="detail">${item.name}</span>` : nothing}</wt-choice-tile>`)}`
           : nothing
       }
@@ -339,4 +343,16 @@ export function focusOrder(root: ParentNode) {
     .querySelector("wt-tabs")
     ?.shadowRoot?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
     ?.focus();
+}
+
+export function showNoticeAtTop(
+  page: import("./customer-menu-page.js").CustomerMenuPage,
+  changed: Map<PropertyKey, unknown>,
+) {
+  return (
+    (changed.has("seatingRefused") && page.seatingRefused) ||
+    tableClosed(page.table, changed) ||
+    (changed.has("orderState") && page.orderState === "closed") ||
+    (changed.has("menuChanged") && page.menuChanged)
+  );
 }

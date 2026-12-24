@@ -251,10 +251,11 @@ export class GuestBasket {
     pass?: string,
     collectionAt?: string | null,
     summary?: string,
-    billId?: string,
+    target?: ReturnType<typeof import("./guest-first-order.js").orderBill>,
     table?: GuestTable,
     refusal?: string,
   ) {
+    if (pass && table) this.#party.resume(pass);
     if (collectionAt !== this.#collectionAt) {
       this.#collectionAt = collectionAt;
       if (!this.#check?.lines?.length) this.#check = undefined;
@@ -383,11 +384,11 @@ export class GuestBasket {
         ...line.selection,
         key: String(lines.indexOf(line)),
       })),
-      ...(billId ? { table: { bill: { billId }, party: this.#party.answers(table) } } : {}),
+      ...(target ? { table: { bill: target, party: this.#party.answers(table) } } : {}),
     };
     const ids = lines.map(({ id }) => id);
     const request =
-      billId && pass && availableLines.length && availableLines.length <= 50
+      target && pass && availableLines.length && availableLines.length <= 50
         ? JSON.stringify([pass, menu.language, this.edition, basket.table, basket.dishes])
         : undefined;
     if (this.#request !== request) {
@@ -422,7 +423,7 @@ export class GuestBasket {
           this.refresh();
         }}
       ></wt-input>`;
-    const warned = billId && (result?.warnings ?? this.#party.remaining)?.length && table;
+    const warned = target && (result?.warnings ?? this.#party.remaining)?.length && table;
     const message =
       refusal ??
       (result?.what === "request.invalid"
@@ -435,7 +436,7 @@ export class GuestBasket {
                 ((!result.key && ["sold_out", "choice"].includes(result.what)) ||
                   (result.key && result.what === "time_closed"))
               ? text.choiceChanged
-              : billId &&
+              : target &&
                   result &&
                   (result.what.startsWith("bill.") || result.what === "ordersClosed")
                 ? text[result.what]
@@ -806,16 +807,16 @@ export class GuestBasket {
       : nothing;
     const warning = this.#party.sheet === "warning" && warned;
     const sheet = warning || (this.#party.sheet === "questions" && table?.askGuests && table);
-    const ask = billId && table?.askGuests && !sheet;
+    const ask = target && table?.askGuests && !sheet;
     const retry =
-      billId && (result?.what === "failed" || (!sameBasket && result?.what.startsWith("bill.")));
+      target && (result?.what === "failed" || (!sameBasket && result?.what.startsWith("bill.")));
     const incomplete = table?.askGuests && !basket.table?.party;
     const needsCheck = !retry && (!sameBasket || !this.#check);
     const button = html`
       <wt-button
         variant="primary"
         ?loading=${!ask && result?.what === "checking"}
-        ?disabled=${billId ? !request || (!ask && (needsCheck || incomplete)) : pay && this.#validate && !!invalid}
+        ?disabled=${target ? !request || (!ask && (needsCheck || incomplete)) : pay && this.#validate && !!invalid}
         @click=${(event: MouseEvent) => {
           if (ask || (warned && !warning)) {
             this.#party.sheet = ask ? "questions" : "warning";
@@ -835,7 +836,7 @@ export class GuestBasket {
             this.refresh();
             return;
           }
-          if (billId) {
+          if (target) {
             const rows = availableLines.map((line) => {
               const { count, dish, description } = line;
               return { count, name: dish.name, description, price: money(price(line)) };
@@ -892,9 +893,9 @@ export class GuestBasket {
           if (shown && shown.length && basket.table)
             Object.assign(basket.table, { warnings: shown });
           const body = pay ? { ...basket, collection } : basket;
-          void this.#verify(pass, ids, body, pay, billId ? menu.language : undefined, !!billId);
+          void this.#verify(pass, ids, body, pay, target ? menu.language : undefined, !!target);
         }}
-        >${pay ? text.payTotal!.replace("{price}", total) : billId ? text.sendKitchen : text.checkOrder}</wt-button
+        >${pay ? text.payTotal!.replace("{price}", total) : target ? text.sendKitchen : text.checkOrder}</wt-button
       >
     `;
     const hasFoot = !!(pass || collectionAt !== undefined) && !closed && availableLines.length > 0;
@@ -989,7 +990,7 @@ export class GuestBasket {
                   (id) => this.#set(id, 0),
                 )
               : html`<wt-foot-button-bar class="order-bar" lang=${language}>
-                  ${!billId && !pay && sameBasket && result?.what === "checked" ? html`<wt-notice slot="message" duration="0">${text.orderChecked}</wt-notice>` : formMessage(message ?? "", "message")}
+                  ${!target && !pay && sameBasket && result?.what === "checked" ? html`<wt-notice slot="message" duration="0">${text.orderChecked}</wt-notice>` : formMessage(message ?? "", "message")}
                   ${button}
                 </wt-foot-button-bar>`
             : nothing
