@@ -131,7 +131,10 @@ const waiting = {
       variant: "Large",
       price: "12.50",
       options: ["Hot"],
-      extras: [{ name: "Cream", quantity: 1 }],
+      extras: [
+        { name: "Cream", quantity: 1 },
+        { name: "Bread", quantity: 2 },
+      ],
       allergens: { milk: {} },
     },
   ],
@@ -304,6 +307,10 @@ describe("the staff notices an open till keeps", () => {
     expect(dialog.heading).toBe("Table 12");
     expect(dialog.description).toBe("Garden · 3 guests");
     expect(dialog.descriptionSubtitle).toBe(true);
+    expect.soft(dialog.textContent).toContain("Soup (Large)");
+    expect
+      .soft(dialog.querySelector(".row-more")?.textContent?.trim())
+      .toBe("Cream · Bread\u00a0×\u00a02 · Hot");
     const style = (selector: string) => getComputedStyle(dialog.querySelector(selector)!);
     expect.soft(style(".review-summary strong").fontSize).toBe("16px");
     expect.soft(style(".review-line").fontSize).toBe("16px");

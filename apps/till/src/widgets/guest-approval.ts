@@ -1,11 +1,11 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { ref } from "lit/directives/ref.js";
-import { allergenName, centsToDecimal, formatMoney } from "@waitron/shared";
+import { allergenName, centsToDecimal, formatMoney, staffPresentationName } from "@waitron/shared";
 import { MOVED_PRESS_GUARD_MS, holdPressesWhileBusy } from "@waitron/ui/src/busy-press.js";
 import type { GuestOrder } from "../api/floor-api.js";
 import { currentLocale, countText, fill, t } from "../i18n/t.js";
 import { billTotalPair } from "./bill-total-pair.js";
-import { countedNameText, quantityText } from "./dish-format.js";
+import { quantityText, sentExtraText } from "./dish-format.js";
 import { quantityCell, rowMore, rowQuantity, rowTextStyles } from "./row-text.js";
 import { containsList } from "./party-allergy-steps.js";
 import { trackDialog } from "./track-dialog.js";
@@ -96,8 +96,8 @@ export function guestApproval(
       return html`<div class="review-line">
         ${rowQuantity(quantityText(String(line.quantity)), false)}
         <div>
-          ${line.name}
-          ${rowMore([...(line.variant ? [line.variant] : []), ...line.options, ...line.extras.map((extra) => countedNameText(String(extra.quantity), extra.name))])}
+          ${staffPresentationName({ name: line.name, variantName: line.variant })}
+          ${rowMore([...line.extras.map(({ name, quantity }) => sentExtraText({ name, perDish: quantity })), ...line.options])}
           ${matches.length ? html`<div data-allergy>${containsList(line.allergens, matches)}</div>` : nothing}
         </div>
         <span>${line.price === null ? nothing : formatMoney(line.price, locale)}</span>
