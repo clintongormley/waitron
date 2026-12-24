@@ -1946,6 +1946,13 @@ tria **⋮** → **Comença ara**. Si algun plat no ha arribat a una estació de
 torna a enviar només estos plats. Si ja els han preparat, revisa la llista de plats
 abans de confirmar el lliurament.
 
+Per a cancel·lar una comanda de recollida ja pagada abans de lliurar-la, obri-la i tria
+**⋮** → **Cancel·la i retorna**. Revisa l’import total, inclosa la propina, abans de confirmar.
+
+Si falla la devolució a la targeta, la comanda continua cancel·lada.
+A la caixa, obri **Busca un compte o tiquet** i introduïx el número de comanda de l’avís.
+Comprova quant deus encara al client abans de tornar-li el saldo.
+
 Per a reprendre la comanda d’un company, busca-la en **Aparcades**, ací o en **Totes les zones**.
 Comprova qui l’ha aparcada i fa quant de temps,
 i després toca la comanda per a reprendre-la.

@@ -1813,6 +1813,13 @@ choose **⋮** → **Start now**. If any dishes didn’t reach a kitchen station
 retries just those dishes. If the kitchen made them anyway, check the dishes listed
 before you confirm handover.
 
+To cancel a paid collection before handover, open the order and choose **⋮** →
+**Cancel and refund**. Check the full amount, including any tip, before you confirm.
+
+If the card refund fails, the order stays cancelled. On the till, open
+**Find a bill or receipt** and enter the order number from the alert. Check how much
+you still owe the guest before you refund the balance.
+
 To pick up a colleague’s order, look under **Parked** here or in **All zones**.
 Check who parked it and how long ago,
 then tap the order to resume it.

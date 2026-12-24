@@ -1908,6 +1908,13 @@ elige **⋮** → **Empezar ahora**. Si algún plato no llegó a una estación d
 vuelve a enviar solo esos platos. Si ya los han preparado, revisa la lista de platos
 antes de confirmar la entrega.
 
+Para cancelar un pedido de recogida ya pagado antes de entregarlo, ábrelo y elige
+**⋮** → **Cancelar y devolver**. Revisa el importe total, incluida la propina, antes de confirmar.
+
+Si falla la devolución a la tarjeta, el pedido sigue cancelado.
+En la caja, abre **Buscar cuenta o ticket** e introduce el número de pedido del aviso.
+Comprueba cuánto queda por devolver al cliente antes de devolverle el saldo.
+
 Para retomar el pedido de un compañero, busca en **Aparcados** aquí o en **Todas las zonas**.
 Comprueba quién lo aparcó y hace cuánto,
 y toca el pedido para retomarlo. Toca **Nuevo pedido** abajo para empezar una cesta.
