@@ -199,7 +199,7 @@ describe("extra list CRUD", () => {
   it.each([
     ["the seeded ml unit", "ml"],
     ["a venue's own whole unit", null],
-  ])("requires an explicit portion for %s, which has no scale link", async (_label, seedKey) => {
+  ])("requires an explicit portion for %s", async (_label, seedKey) => {
     const productId = await run(async (tx) => {
       const unit = await createUnit(
         tx,
@@ -212,7 +212,9 @@ describe("extra list CRUD", () => {
         },
         "en",
       );
-      await tx.execute(sql`update units set seed_key = ${seedKey} where id = ${unit.id}`);
+      await tx.execute(
+        sql`update units set seed_key = ${seedKey}, hardware_unit = ${seedKey} where id = ${unit.id}`,
+      );
       const product = await createProduct(tx, {
         categoryId: null,
         name: "Olive oil",

@@ -25,6 +25,7 @@ import {
   startCounterBasket,
   type DraftServer,
 } from "../src/widgets/test-helpers.js";
+import { pricingUnitOf } from "@waitron/shared";
 import { productUnit } from "../src/widgets/product-name.js";
 import type { TillApp } from "../src/till-app.js";
 import type { TillCounterScreen } from "../src/screens/till-counter-screen.js";
@@ -167,7 +168,7 @@ export function fixtureOffers(
         menuPrice: null,
         available: variant.available,
         unit: productUnit(product),
-        pricingUnit: productUnit(product).hardwareUnit === null ? "each" : "weight",
+        pricingUnit: pricingUnitOf(productUnit(product).hardwareUnit),
         category: product.category ?? "Other",
         allergens: product.allergens,
         diet: product.diet ?? null,

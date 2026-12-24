@@ -52,7 +52,7 @@ import { permissionsForRole } from "@waitron/identity/src/permissions.js";
 import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
 import { planVenue } from "@waitron/provisioning";
 import type { VenueResult } from "@waitron/provisioning";
-import { nodeId as brandNodeId, type HardwareUnit } from "@waitron/shared";
+import { nodeId as brandNodeId } from "@waitron/shared";
 import {
   MANUAL_PROVIDER,
   payments,
@@ -834,7 +834,7 @@ describe("the fiscal sale path over HTTP", () => {
         unit: {
           name: Record<string, string>;
           precision: number;
-          hardwareUnit: HardwareUnit | null;
+          hardwareUnit: "kg" | "g" | "mg" | null;
         };
         name: string;
       }[];
