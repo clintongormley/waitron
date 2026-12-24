@@ -9,11 +9,13 @@
 ## Proposed drawing · H queue 42–45, 24 Dec 09:53
 
 - **Current design** · [Guest drawings](../../../DESIGN.md#guest-box-and-form-pages) `receipt-light/dark`, `copy-light/dark` and [Emails](../../../DESIGN.md#emails) including Ready, approved 24 Dec 2026. [Field spec §§2–4](../specs/2026-11-29-field-look-design.md#2-decisions-owner-2026-11-29), `1-underlines` b and `2-fill-variants` 3, approved 29 Nov. Start from System → Email as built.
-- **Pieces used** · `email-settings-panel.ts`, `daily-report-mail-form.ts` for loading, retry and save. `ui/src/{components/wt-combobox,leave-controller}.ts` for choice and drafts. `ui-core/src/components/wt-{input,textarea,button,form-actions}.ts` for fields, errors and actions.
+- **Pieces used** · `email-settings-panel.ts`, `daily-report-mail-form.ts` for loading, retry and save. `ui/src/leave-controller.ts` for drafts. `ui-core/src/components/wt-{input,textarea,button,form-actions}.ts` for fields, errors and actions.
 
-In System → Email, choose Order ready or Collection receipt. Use `optionalTextFields` with a single line and Waitron’s localised hint for Ready, an empty textarea without a hint for receipts. Use shared buttons to insert details at the cursor. See Lane H’s `receipts/a2358/drawings-2/index.html`.
+In System → Email, put Guest emails after Mail server. Show Order ready and Collection receipt together, each with a growing two-line box per language (`optionalTextFields`). Keep Ready on one logical line. Show its default with ↳. Leave blank receipts empty. Use one Save at the right, sticky on phones, disabled until changed and valid. No Cancel. See Lane H’s `receipts/a2358/drawings-3/index.html`.
 
-Watcher revisions, 24 Dec 21:59 and 22:02. Wait for Lane P and the owner’s picture choice before building. Run named checks failing first, then passing. Allow three hours per PR. Show Lane P both themes at phone and desktop widths.
+Insert at the cursor. Show the same Dashboard-language names on links and inside braces. Use Order number or Receipt number, Venue name and receipt Total. Keep fixed codes in storage. Disable used links until removed. Name each link’s email and language for screen readers. Report errors under the box and count invalid fields above Save. Examples include “Order number appears more than once.”, “Message contains a web address.”, “Message is longer than 300 characters.” and “{nombre} is not recognised.”
+
+Watcher revisions, 24 Dec 21:59, 22:02 and 22:09. Wait for Lane P and the owner’s picture choice before building. Run named checks failing first, then passing. Allow three hours per PR. Show Lane P both themes at phone and desktop widths.
 
 ## Cloud · Accept finished text first
 
@@ -40,10 +42,10 @@ files:
 
 Expect 500 product and 270 test lines. This can proceed while Cloud lands. If it grows, split Ready from receipts.
 
-- [ ] Follow `email-settings-api.ts:115–155` for revision-checked GET/PUT `/management-api/email/settings/guest` (`system.manage`, outside Demo). Keep `guest_mail` separate from the server settings reset at line 225. Save one email across languages. Limit each message to 300 characters and each detail to one use. Reject web addresses, broken or unknown fields and Ready line breaks. Substitute once. Leave HTML escaping to `renderEmail`.
-- [ ] Offer `{venue}` on both. Ready requires `{number}` for the order. Blank uses Waitron’s wording. Submit `menu.language` at `guest-basket.ts:888`. Use `contentLanguageCode` and fall back to the venue’s default content language for unsupported languages.
+- [ ] Follow `email-settings-api.ts:115–155` for revision-checked GET/PUT `/management-api/email/settings/guest` (`system.manage`, outside Demo). Keep `guest_mail` separate from the server settings reset at line 225. Save both emails across languages together. Limit each message to 300 characters and each detail to one use. Reject web addresses, broken or unknown fields and Ready line breaks. Substitute once. Leave HTML escaping to `renderEmail`.
+- [ ] Offer `{venue}` on both. Ready may include `{number}` for the order. Blank preserves the numbered subject and plain sentence and the unnumbered heading. Submit `menu.language` at `guest-basket.ts:888`. Use `contentLanguageCode` and fall back to the venue’s default content language for unsupported languages.
 - [ ] For collection confirmation only, offer receipt `{number}` and formatted `{amount}`. Use receipt languages (`venue-locale.ts:102`). Blank sends no message. Keep subjects, titles, numbers, copy marks, totals, PDF, notices and contacts fixed. Waitron owns other receipts, invoices, corrections, codes, invitations, alerts and reports.
-- [ ] **Edit and reopen** checks insertion, clearing and drafts. **Save two languages** checks permissions, stale saves and independent blanks. **Valencian 42** checks Catalan and Valencian selection and a French menu at a Spanish-default venue. **Receipt retry** checks recipient, escaping, PDF and the fixed action in both formats.
+- [ ] **Edit and reopen** checks translated insertion, optional number, clearing, shared Save and drafts. **Save two languages** checks permissions, stale saves and independent blanks. **Valencian 42** checks Catalan and Valencian selection and a French menu at a Spanish-default venue. **Receipt retry** checks recipient, escaping, PDF and the fixed action in both formats.
 
 Design rule change: Ready uses the venue’s sentence as subject, heading and first plain line.
 Design rule change: Collection receipts may include a message between the total and the fixed View order button.
