@@ -103,6 +103,25 @@ const clock = {
   afterOffsetMinutes: 60,
   source: "staff",
 };
+it("shows the masked account on its own line in the bank warning", async () => {
+  await queue("venue.bank_account_changed", {
+    incident: false,
+    params: {
+      changedAt: "2026-11-09T11:30:00.000Z",
+      changedAtOffset: 60,
+      previousAccount: null,
+      newAccount: "ES••••1234",
+    },
+  });
+  await runMailPass(deps);
+  expect(deps.send).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({
+      html: expect.stringMatching(/<br>[^<]*ES••••1234/),
+    }),
+  );
+});
+
 const paidCases = [
   {
     code: "start.unplanned_stop",
@@ -232,6 +251,7 @@ it("sends an open alert in the manager's own language without personal log field
   await runMailPass(deps);
   expect(deps.send).toHaveBeenCalledWith(expect.anything(), {
     to: "manager@example.test",
+    html: expect.stringContaining("Corner Bistro</h2>"),
     ...boxEmailMessage("backup.archives_deleted", "es", "Corner Bistro", params),
   });
   expect(await row()).toMatchObject({ status: "sent" });
@@ -317,6 +337,7 @@ it.each([
 it.each([
   ["storage.space_low", {}],
   ["backup.run_stopped", { neededBytes: 1024, availableBytes: 512 }],
+  ["clock.corrected", { ...clock, stepMs: 3060000 }],
   ["clock.unusable", { clockAt: "2001-01-01T11:00:00.000Z", offsetMinutes: 60 }],
 ] as const)(
   "words %s from its queued params using the venue language fallback",
@@ -329,6 +350,13 @@ it.each([
     await runMailPass(deps);
     expect(deps.send).toHaveBeenCalledWith(expect.anything(), {
       to: "manager@example.test",
+      html: expect.stringContaining(
+        code === "clock.corrected"
+          ? "25/10/2026 02:59 to 25/10/2026 02:50"
+          : code === "clock.unusable"
+            ? "28 October 2024"
+            : "Corner Bistro",
+      ),
       ...boxEmailMessage(code, "en", "Corner Bistro", params),
     });
   },
@@ -449,6 +477,7 @@ it.each([
           ? boxEmailMessage("start.replaced", "es", "Corner Bistro").subject
           : mailText.replaced[expected],
       text: words.body + " " + words.recovery,
+      html: expect.stringContaining(words.recovery),
     });
   },
 );
@@ -477,7 +506,8 @@ it.each([
     ["backup.overdue", overdue],
     ["backup.resumed", resumed],
   ] as const) {
-    const { text, staffNotice } = await sent(code, params);
+    const { text, html, staffNotice } = await sent(code, params);
+    expect(html).toContain('href="' + backupsUrl + '"');
     expect(text).toBe(boxEmailMessage(code, "es", "Corner Bistro", params).text + link);
     expect(staffNotice).toMatchObject({ class: "box_alert" });
     expect((staffNotice as { facts: unknown }).facts).toEqual({ code, ...params, backupsUrl });

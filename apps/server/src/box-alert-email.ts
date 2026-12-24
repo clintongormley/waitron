@@ -1,3 +1,5 @@
+import { readThemeLogo, type MailLogo } from "./mail-brand.js";
+import { noticeEmail } from "./text-email.js";
 import { catalanTemplate } from "./i18n/catalan-mail.js";
 import { mailWords, type RegionalMailLocale } from "./i18n/mail-words.js";
 import { randomUUID } from "node:crypto";
@@ -275,6 +277,7 @@ export const BOX_EMAIL_CHECK_MS = 60_000;
 
 export interface BoxEmailContext {
   readonly venue: string;
+  readonly logo?: MailLogo;
   readonly recipients: readonly ManagerEmailRecipient[];
   readonly delivery: EmailDelivery;
 }
@@ -291,7 +294,9 @@ export async function readBoxEmailContext(
   },
 ): Promise<BoxEmailContext> {
   return db.withWriteLock(async () => {
+    const logo = await readThemeLogo(db).catch(() => null);
     return {
+      ...(logo && { logo }),
       venue: (await readVenue(db)).name,
       recipients: await readManagerEmailRecipients(db, deps.venueLanguage),
       delivery: await resolveEmailDeliveryIn(db, deps.ring, deps.practiceMode, deps.captureOnly),
@@ -425,15 +430,12 @@ export function createBoxEmailDuty(deps: {
       if (stopped) return;
       let outcome: TextEmailOutcome;
       try {
+        const language = recipient.regionalLocale ?? recipient.language;
+        const words = boxEmailMessage(episode.code, language, ctx.venue, episode.params);
         outcome = await deps.send({
           smtp: ctx.delivery.smtp,
           recipient: recipient.email,
-          ...boxEmailMessage(
-            episode.code,
-            recipient.regionalLocale ?? recipient.language,
-            ctx.venue,
-            episode.params,
-          ),
+          ...(await noticeEmail(ctx.venue, language, words, ctx.logo)),
         });
       } catch {
         outcome = "unknown";

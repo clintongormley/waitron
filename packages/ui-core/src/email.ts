@@ -13,7 +13,7 @@ interface Email {
   language: string;
   logo?: { width: number; height: number };
   badge?: string;
-  highlight: { label: string; value: string };
+  highlight?: { label: string; value: string };
   noticeLanguage?: string;
   action?: Link;
   notice?: readonly (string | Link)[];
@@ -35,8 +35,7 @@ export function renderEmail({ light, dark }: WaitronDefaults, mail: Email) {
       sender,
       caption,
       ...(mail.subtitle ? [mail.subtitle] : []),
-      highlight.label,
-      highlight.value,
+      ...(highlight ? [highlight.label, highlight.value] : []),
       ...(mail.deadline ? [mail.deadline] : []),
     ].join("\n"),
     action && action.label + ":\n" + action.url,
@@ -68,7 +67,7 @@ export function renderEmail({ light, dark }: WaitronDefaults, mail: Email) {
 ${mail.logo ? `<img src="cid:logo@waitron" alt="" width="${mail.logo.width}" height="${mail.logo.height}" style="display:block;width:auto;height:auto;aspect-ratio:auto;max-width:${mail.logo.width}px;max-height:${mail.logo.height}px;border-radius:4px">` : ""}
 <h2 style="margin:8px 0 24px;font:bold 20px/1.3 system-ui,sans-serif">${escape(sender)}</h2>
 <h3 style="margin:0;font-size:18px">${escape(title)}${badge ? ' <span style="margin-left:6px;font-size:14px;border:1px solid currentColor;padding:3px 6px;border-radius:4px">' + escape(badge) + "</span>" : ""}</h3>${mail.subtitle ? '<p style="margin:8px 0 0">' + escape(mail.subtitle) + "</p>" : ""}
-<p style="margin:8px 0 0">${escape(highlight.label)}<br><strong style="font-size:36px;line-height:1.25;font-variant-numeric:tabular-nums">${escape(highlight.value)}</strong>${mail.deadline ? "<br>" + escape(mail.deadline) : ""}</p>
+${highlight ? `<p style="margin:8px 0 0">${escape(highlight.label)}<br><strong style="font-size:36px;line-height:1.25;font-variant-numeric:tabular-nums">${escape(highlight.value)}</strong>${mail.deadline ? "<br>" + escape(mail.deadline) : ""}</p>` : ""}
 ${action ? '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:24px"><tr><td class="action" align="center" style="border-radius:8px;mso-padding-alt:12px;background:' + light["--wt-color-primary"] + '">' + link(action, true) + "</td></tr></table>" : ""}
 ${notice ? `<div lang="${escape(mail.noticeLanguage ?? mail.language)}" style="margin-top:22px">` + notice.map((part) => (typeof part === "string" ? escape(part).replaceAll("\n", "<br>") : link(part))).join("") + "</div>" : ""}
 </div></body></html>`;

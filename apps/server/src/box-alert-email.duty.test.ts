@@ -1483,6 +1483,7 @@ it("sends a full-disk alert directly in the manager's regional language", async 
   d.state.recipients = [{ ...ANNA, regionalLocale: "ca-ES-valencia" }];
   d.state.diskSince = at(0);
   await d.check();
+  expect(d.send.mock.calls[0]![0].html).toContain('<html lang="ca-ES-valencia">');
   expect(d.sent()).toEqual([
     { recipient: ANNA.email, ...boxEmailMessage("storage.disk_full", "ca-ES-valencia", VENUE) },
   ]);

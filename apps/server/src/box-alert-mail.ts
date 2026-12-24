@@ -1,3 +1,5 @@
+import { readThemeLogo, type MailLogo } from "./mail-brand.js";
+import { noticeEmail } from "./text-email.js";
 import type { BackupEmailFacts } from "./backup-stopped-email.js";
 import type { RegionalMailLocale } from "./i18n/mail-words.js";
 import { eq } from "drizzle-orm";
@@ -20,6 +22,7 @@ export const BOX_ALERT_RETRY_DELAYS_MS: readonly number[] = [
   ...Array<number>(24).fill(3600000),
 ];
 export interface BoxAlertWords {
+  logo: MailLogo | null;
   code: BoxAlertCode;
   regionalLocale?: RegionalMailLocale;
   language: "en" | "es";
@@ -172,6 +175,7 @@ export function boxAlertMail(deps: {
           language: recipient.language,
           regionalLocale: recipient.regionalLocale,
           venue: venue.name,
+          logo: await readThemeLogo(tx).catch(() => null),
           timeZone: venue.timeZone,
           params,
         },
@@ -181,8 +185,16 @@ export function boxAlertMail(deps: {
       const linked = words.code === "backup.overdue" || words.code === "backup.resumed";
       const params = linked ? { ...words.params, backupsUrl } : words.params;
       const facts = cloudFacts(words.code, params);
+      const language = words.regionalLocale ?? words.language;
+      const message = boxEmailMessage(words.code, language, words.venue, params);
       return {
-        ...boxEmailMessage(words.code, words.regionalLocale ?? words.language, words.venue, params),
+        ...(await noticeEmail(
+          words.venue,
+          language,
+          message,
+          words.logo,
+          linked ? backupsUrl : undefined,
+        )),
         ...(facts && {
           staffNotice: {
             class: "box_alert",

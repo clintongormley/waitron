@@ -76,3 +76,15 @@ it("keeps invoice HTML unchanged without the optional lines and escapes both lin
   expect(mail.text).toContain("19.69\nToday & tomorrow");
   expect(mail.text).toContain("F1/42\nA & B\nTotal");
 });
+
+it("shows a warning without a total or code", () => {
+  const { text, html } = renderEmail(WAITRON_DEFAULTS, {
+    sender: "Bistro",
+    language: "en",
+    title: "Warning",
+    notice: ["Before\nAfter"],
+  });
+  expect(text).toBe("Bistro\nWarning\n\nBefore\nAfter");
+  expect(html).toContain("Before<br>After");
+  expect(html).not.toContain("<strong");
+});

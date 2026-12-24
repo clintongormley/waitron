@@ -1,3 +1,5 @@
+import { readThemeLogo, type MailLogo } from "./mail-brand.js";
+import { noticeEmail } from "./text-email.js";
 import type { OutputLanguage } from "@waitron/shared";
 import { readVenue } from "@waitron/db";
 import type { FiscalCertificateSeat } from "@waitron/fiscal";
@@ -11,6 +13,7 @@ type ReminderWords = {
   cloudLanguage: "en" | "es";
   now: Date;
   venue: string;
+  logo: MailLogo | null;
 };
 
 export function certificateReminderMail(deps: {
@@ -37,13 +40,14 @@ export function certificateReminderMail(deps: {
           cloudLanguage: recipient.language,
           now,
           venue: (await readVenue(tx)).name,
+          logo: await readThemeLogo(tx).catch(() => null),
         },
       };
     },
-    async compose({ language, cloudLanguage, now, venue }, mail) {
+    async compose({ language, cloudLanguage, now, venue, logo }, mail) {
       const { notice, ...words } = deps.seat.reminders.word({ params: mail.params, language, now });
       return {
-        ...words,
+        ...(await noticeEmail(venue, language, words, logo)),
         staffNotice: {
           class: "certificate_reminder",
           displayName: venue,
