@@ -789,14 +789,14 @@ desa mesa. Ao cobrar, envíanse os pratos en espera.
 Nun tícket anterior, escolle **Devolución**. En **Que se devolve?** tes tres opcións.
 
 - **Pratos**. Marca un prato servido para aplicarlle un desconto. Onde vexas **−** e **+**, úsaos
-  para escoller sobre cantas racións calculas o desconto. En **Devolve** aparece de entrada o
+  para escoller sobre cantas racións calculas o desconto. En **Importe que se devolve** aparece de entrada o
   valor desas racións. Podes reducilo. Cando volvas abrir a devolución, nos pratos que aínda
   teñan importe por devolver verás a cantidade facturada e o desconto aplicado ata ese momento.
   Se o prato aínda non se serviu, cancélao no pedido se podes. Se dun prato hai racións
   canceladas e outras servidas, devolve primeiro o importe das canceladas. Abre de novo a
   devolución para aplicar o desconto ás servidas. Se queres devolver máis do que valen os pratos
   que escolliches, escolle **Un importe**.
-- **Un importe**. Introduce co teclado o importe en **Devolve**, ata o saldo indicado.
+- **Un importe**. Introduce co teclado o importe en **Importe que se devolve**, ata o saldo indicado.
 - **Pago de máis**. Devolve todo ou parte do que o cliente pagou por riba da conta.
 
 Tras un cambio de emerxencia, non podes devolver aquí un pagamento se o servidor anterior

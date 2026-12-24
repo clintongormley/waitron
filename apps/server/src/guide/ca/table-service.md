@@ -519,14 +519,14 @@ Waitron li envia un correu per avisar-la del canvi. Pots configurar un PIN encar
 Si has de retornar un pagament d’un compte, comença pel pagament per veure quant queda disponible per
 retornar.
 
-A la finestra de pagament del compte, tria **Retorna** al costat del pagament. La finestra **Retorna un pagament**
+A la finestra de pagament del compte, tria **Fes una devolució** al costat del pagament. La finestra **Retorna un pagament**
 et demana quant vols tornar i per què. Si tries **Una part**, introdueix l’**Import per retornar** al teclat numèric. Tria
 el **Motiu** de la llista. Si el motiu necessita una nota, com ara **Altres**, te la demana
 i la registra com a motiu.
 
 Si està disponible, **Efectiu** ja està seleccionat. Per retornar els diners a la targeta, tria-la.
 
-Mentre el compte no té cap factura, o quan la factura ja ha descomptat el pagament, **Retorna** al costat d’un
+Mentre el compte no té cap factura, o quan la factura ja ha descomptat el pagament, **Fes una devolució** al costat d’un
 pagament amb tiquet o factura propis obre [Retorna diners des d’un tiquet](table-service.md#give-money-back)
 en aquell tiquet o factura.
 
@@ -704,13 +704,13 @@ envia els plats pendents.
 En un tiquet anterior, tria **Devolució**. **Què es retorna?** ofereix tres opcions.
 
 - **Plats**. Marca un plat servit per fer-hi un descompte. Quan apareguin **−** i **+**, fes-los servir per
-  triar en quantes racions es basa el descompte. **Retorna** comença amb el valor d’aquestes racions i el pots
+  triar en quantes racions es basa el descompte. **Import per retornar** comença amb el valor d’aquestes racions i el pots
   abaixar. Si tornes a obrir **Devolució**, els plats amb un import disponible mostren la quantitat facturada i el
   descompte aplicat fins ara.
   Si el plat encara no s’ha servit, cancel·la’l a la comanda si pots. Si un plat té racions cancel·lades i
   servides, retorna primer les cancel·lades. Torna a obrir **Devolució** per descomptar de les servides.
   Tria **Un import** per retornar més del que valen els plats que has triat.
-- **Un import**. Introdueix l’import a **Retorna** amb el teclat numèric, fins al saldo indicat.
+- **Un import**. Introdueix l’import a **Import per retornar** amb el teclat numèric, fins al saldo indicat.
 - **Pagat de més**. Retorna una part o tots els diners que el client ha pagat de més al compte.
 
 Després d’un canvi d’emergència, no pots retornar un pagament aquí si el servidor anterior

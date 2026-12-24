@@ -2125,11 +2125,11 @@ com a màxim l’excés. Abans d’emetre-la, si introduïxes més que l’excé
 Obri **Mostra els pagaments** en el compte o en la comanda de **Taulell** per a vore cada pagament, cada import deixat de propina i cada devolució, i consultar els justificants de devolucions anteriors. En un compte reobert, **Descompte** mostra la suma de les devolucions anteriors que reduïxen l’import pendent. Cada devolució continua en l’historial de pagaments.
 Després d’obrir la finestra de devolució del compte des de **Mostra els pagaments**, fes servir el
 botó Enrere o el gest de tornar arrere del navegador per a tornar a la llista.
-Fes servir el botó Enrere o el gest de tornar arrere del navegador per a tornar de **Devolució** a
+Fes servir el botó Enrere o el gest de tornar arrere del navegador per a tornar de **Retorna** a
 **Cobra**.
-Si un canvi rebutjat en el compte obri **Devolució** damunt de **Cobra**, Enrere, **Cancel·la** o Esc
+Si un canvi rebutjat en el compte obri **Retorna** damunt de **Cobra**, Enrere, **Cancel·la** o Esc
 et tornen a **Cobra**. Torna arrere una altra vegada per a tornar al compte.
-Mentre **Cobra** mostra **Comprova-ho de nou**, tanca **Devolució** amb **Cancel·la** o Esc.
+Mentre **Cobra** mostra **Comprova-ho de nou**, tanca **Retorna** amb **Cancel·la** o Esc.
 Si els clients han pagat 5,00 € de més i els volen deixar de propina, tria **Conserva 5,00 € com a propina**.
 Es registren els 5,00 € sencers, tant si han pagat en efectiu com amb targeta o de les dos maneres.
 Pots fer-ho encara que el local haja desactivat les propines en cobrar.

@@ -576,8 +576,9 @@ export async function checkCoveringPayment(
   await refuseDiscountsNotHolding(tx, workingOrderId, figures.discounts);
 }
 
-/** Refuses `advance.correction_open` for a payment that would pay off a printed bill. Asked only
- * before a card is charged: money already taken is refused by the bill's settling, or recorded. */
+/** Refuses `advance.correction_open` for a payment that would pay off a printed bill. Asked by the
+ * till's check before any payment, cash included, and before a card reader is started. Money
+ * already taken is refused by the bill's settling, or recorded. */
 async function checkPayingOffPrintedBill(
   tx: Transaction,
   workingOrderId: string,

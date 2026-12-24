@@ -306,8 +306,10 @@ export async function waitsForRecordsCheck(
   );
 }
 
-/** The correction as its caller read it in this transaction, the cents it had left before this
- * leg, and whether the caller has run {@link checkLegFileable} for this leg's money or more. */
+/** The correction as its caller read it in this transaction; the most this leg may take, in cents:
+ * what the correction had left, or a reopened advance's refund itself; and whether the caller has
+ * checked that this leg's money or more can be filed ({@link checkLegFileable}, or
+ * `checkCorrectionOpenable`). */
 export interface CorrectionRead {
   correction: InvoiceCorrectionRow;
   left: number;
