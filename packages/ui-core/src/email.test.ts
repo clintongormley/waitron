@@ -59,3 +59,20 @@ it("leaves no gap when the reader blocks the logo", async () => {
     image.remove();
   }
 });
+
+it("keeps the original invoice bytes without a subtitle and escapes a subtitle before the figure", async () => {
+  const { html } = renderEmail(WAITRON_DEFAULTS, facts);
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(html));
+  expect(Array.from(new Uint8Array(bytes), (v) => v.toString(16).padStart(2, "0")).join("")).toBe(
+    "25abab702fc68d00cd341775862cadd9c2d2f314fe03dce91f64907a7c0c82ec",
+  );
+  const mail = renderEmail(WAITRON_DEFAULTS, {
+    ...facts,
+    subtitle: "A & B",
+    deadline: "Today & tomorrow",
+  });
+  expect(mail.html).toMatch(/F1\/42<\/h3>.*A &amp; B.*Total/s);
+  expect(mail.html).toMatch(/19.69.*strong>.*Today &amp; tomorrow/s);
+  expect(mail.text).toContain("19.69\nToday & tomorrow");
+  expect(mail.text).toContain("F1/42\nA & B\nTotal");
+});

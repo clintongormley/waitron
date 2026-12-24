@@ -2111,6 +2111,7 @@ async function bootServer(
     undoOnFailure.push(stopRepairMail);
     if (!fencedOrMirror && holders.singletonRole.current === "primary") {
       const owner = accountActionMail({
+        log,
         keyRing: ring,
         emailChangeUrl: `${config.managementOrigin}/`,
         venueLocale,
@@ -2625,6 +2626,7 @@ async function bootServer(
         : []),
       ...workforceOwners,
       accountActionMail({
+        log,
         keyRing: ring,
         emailChangeUrl: `${config.managementOrigin}/`,
         venueLocale,

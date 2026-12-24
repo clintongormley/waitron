@@ -1142,7 +1142,7 @@ it.each(["pin_recovery", "invitation"] as const)(
       const text = textPart(message);
       expect(text).toContain(
         invitation
-          ? "Enter these six digits on your till."
+          ? "or enter these six digits on your till."
           : "Use these six digits in 'Forgot PIN?' on your till.",
       );
       const label = invitation ? "Temporary password" : "PIN recovery code";
@@ -1347,7 +1347,7 @@ describe("queued account mail at a fresh server start", () => {
           ).toMatchObject({ personId: admin!.id });
           continue;
         }
-        expect(text).toContain("Enter it in Password at https://entry.test.");
+        expect(text).toContain("Enter it in Password at https://entry.test or enter");
         expect(text).not.toContain("/account?");
         const code = /^Temporary password: ([0-9]{6})\r?$/m.exec(text)?.[1];
         expect(code).toMatch(/^[0-9]{6}$/);

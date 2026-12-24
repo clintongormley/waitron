@@ -31,8 +31,8 @@ describe("account email", () => {
     });
     expect(outcome).toEqual({ status: "sent" });
     const message = sendMail.mock.calls[0]![0] as { text: string; html: string };
-    expect(message.text).toContain(`link expires at 29 Mar 2026 ${expected}`);
-    expect(message.text).toContain(`code expires at 29 Mar 2026 ${expected}`);
+    expect(message.text).not.toContain("link expires");
+    expect(message.text).toContain(`Expires: 29 Mar 2026 ${expected}`);
     expect(message.html).toContain(expected);
     expect(message.text).not.toContain("UTC");
   });
@@ -126,13 +126,13 @@ describe("account email", () => {
   it.each([
     [
       "en-GB",
-      "Enter it in Password at https://dashboard.example.test/.",
-      "Enter these six digits on your till.",
+      "Enter it in Password at https://dashboard.example.test/",
+      "or enter these six digits on your till.",
     ],
     [
       "es-ES",
-      "Introdúcela en el campo Contraseña en https://dashboard.example.test/.",
-      "Introduce estos seis dígitos en tu caja.",
+      "Introdúcela en el campo Contraseña en https://dashboard.example.test/",
+      "o introduce estos seis dígitos en tu caja.",
     ],
   ])("tells a %s invitee where to enter their code", async (locale, control, till) => {
     const sendMail = vi.fn().mockResolvedValue({ messageId: "m1" });
@@ -206,9 +206,11 @@ describe("account email", () => {
       }),
     );
     const message = sendMail.mock.calls[0]![0] as { text: string };
-    expect(message.text).toContain("Enter 123456 in your Waitron profile");
-    expect(message.text).toContain("code expires at 8 Sep 2026 12:10 UTC");
-    expect(message.text).toContain("link expires at 8 Sep 2026 12:30 UTC");
+    expect(message.text).toContain(
+      "Enter this code in Account settings to confirm your new email address.",
+    );
+    expect(message.text).toContain("Expires: 8 Sep 2026 12:10 UTC");
+    expect(message.text).not.toContain("12:30 UTC");
   });
 
   it("localises a Spanish recipient's invitation and expiry", async () => {
@@ -229,7 +231,7 @@ describe("account email", () => {
     });
     const message = sendMail.mock.calls[0]![0] as { subject: string; text: string; html: string };
     expect(message.subject).toBe("Configura tu cuenta de Waitron");
-    expect(message.text).toContain("Hola Bea");
+    expect(message.text).toContain("Hola, Bea");
     expect(message.text).toContain("9 sep 2026");
     expect(message.text).toContain("UTC");
   });
@@ -253,9 +255,9 @@ describe("account email", () => {
     const message = sendMail.mock.calls[0]![0] as { subject: string; text: string; html: string };
     expect(message.subject).toBe("Confirma tu nuevo correo de Waitron");
     expect(message.text).toContain(
-      "Introduce 654321 en tu perfil de Waitron. Este código caduca el 8 sep 2026 12:10 UTC.",
+      "Introduce este código en Configuración de la cuenta para confirmar tu nueva dirección de correo.",
     );
-    expect(message.html).toContain(">Abre tu perfil de Waitron</a>");
+    expect(message.html).toContain(`>${expected.accountSettings}</a>`);
   });
 });
 
@@ -306,7 +308,7 @@ describe("invitation roles", () => {
       expect(mail.html).toMatch(/font-size:36px[^>]*>012345<\/strong>[\s\S]*14:00 CEST/);
       expect(mail.html).toContain('href="https://bar.test/privacy"');
       if (purpose === "invitation") {
-        expect(mail.html).toContain("Tus roles: Empleado.");
+        expect(mail.html?.split("012345")[0]).toContain(expected.staffRole);
         expect(mail.html).toContain('href="https://dashboard.example.test/"');
       }
     },
@@ -326,7 +328,7 @@ describe("invitation roles", () => {
     const message = composeAccountEmail({ ...invitation, locale, roles }, { timeZone: "UTC" });
     const lines = message.text.split("\n");
     expect(lines[1]).toBe(text);
-    expect(message.html).toContain(`<br>${html}<br>`);
+    expect(message.html).toContain(`>${html}</p>`);
   });
 
   it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])("names invitation roles in %s", (locale) => {

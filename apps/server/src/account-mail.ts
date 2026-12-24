@@ -1,3 +1,4 @@
+import type { Logger } from "./logger.js";
 import { readSettings, VENUE_SETTINGS } from "@waitron/db";
 import { readThemeLogo, mailLogo, type MailLogo } from "./mail-brand.js";
 import { mailPreference } from "./manager-email-recipients.js";
@@ -14,6 +15,7 @@ import { cloudEmailLocale } from "./cloud-email.js";
 import type { MailKindOwner } from "./mail-sender.js";
 
 export function accountActionMail(deps: {
+  log?: Logger;
   keyRing: KeyRing;
   emailChangeUrl: string;
   venueLocale: string;
@@ -27,6 +29,10 @@ export function accountActionMail(deps: {
   roles?: AccountEmail["roles"];
   customRoles?: AccountEmail["roles"];
 }> {
+  const unavailable = () => {
+    deps.log?.("warn", "account.logo_unavailable");
+    return null;
+  };
   return {
     kind: "account_action",
     deliveryRule: "notice",
@@ -49,7 +55,7 @@ export function accountActionMail(deps: {
         recipient: issued.email,
         prepared: {
           sender: (await readSettings(tx, VENUE_SETTINGS)).doc.name,
-          logo: await readThemeLogo(tx).catch(() => null),
+          logo: await readThemeLogo(tx).catch(unavailable),
           issued,
           origin: params.origin,
           roles,
@@ -59,12 +65,12 @@ export function accountActionMail(deps: {
     },
     async compose({ sender, logo, issued, origin, roles, customRoles }) {
       const actionUrl =
-        issued.purpose === "invitation" || issued.purpose === "password_reset"
-          ? (origin ?? deps.emailChangeUrl)
-          : deps.emailChangeUrl;
+        issued.purpose === "email_change"
+          ? deps.emailChangeUrl.replace(/\/$/, "") + "/profile"
+          : (origin ?? deps.emailChangeUrl);
       const timeZone = await deps.readTimeZone();
       const privacyNoticeUrl = await deps.readPrivacyNoticeUrl();
-      const image = logo && (await mailLogo(logo).catch(() => undefined));
+      const image = logo && (await mailLogo(logo).catch(unavailable));
       const composed = composeAccountEmail(
         { ...issued, actionUrl, locale: issued.locale ?? deps.venueLocale, roles, customRoles },
         {

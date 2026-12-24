@@ -43,7 +43,6 @@ export function composeAccountEmail(
     const { timeZone } = config;
     return `${formatAbsoluteTime(at, message.locale, { timeZone })} ${formatZoneName(at, message.locale, timeZone)}`;
   };
-  const expiry = expiryInVenue(message.expiresAt);
   const codeExpiry = expiryInVenue(message.codeExpiresAt);
   const { purpose, code, actionUrl } = message;
   const invitation = purpose === "invitation";
@@ -55,64 +54,52 @@ export function composeAccountEmail(
         (role) => shownRoleName(role, message.customRoles ?? [], message.locale).label,
       )
     : undefined;
-  const roleLine = roles?.length ? [copy.yourRoles(roles.join(", "))] : [];
+  const roleLine = roles?.length ? copy.yourRoles(roles.join(", ")) : undefined;
   const greeting = copy.hello(message.displayName);
-  const entry = copy.temporaryPasswordEntry(actionUrl);
-  const extra = invitation ? [copy.tillInvitationEntry, copy.ignore] : [];
+  const entry = invitation
+    ? copy.invitationEntry(actionUrl)
+    : copy.temporaryPasswordEntry(actionUrl);
   const privacy = config.privacyNoticeUrl;
-  const codeCopy = copy.emailChangeCode(code, codeExpiry);
-  const lines = change
-    ? [
-        greeting,
-        "",
-        copy.useLink + " " + copy.emailChangeAction + ":",
-        actionUrl,
-        "",
-        codeCopy,
-        "",
-        copy.expires(expiry),
-        copy.ignore,
-      ]
-    : [
-        ...(invitation ? [greeting, ...roleLine] : [message.displayName, "", subject]),
-        label + ": " + code,
-        copy.codeExpiry(codeExpiry),
-        pin ? copy.pinRecoveryEntry : entry,
-        ...extra,
-      ];
-  const text = [
-    ...(config.sender ? [config.sender] : []),
-    ...lines,
-    ...(privacy ? [copy.privacy, privacy] : []),
-  ].join("\n");
+  const deadline = copy.codeExpiry(codeExpiry);
   const [before, after] = actionUrl ? entry.split(actionUrl) : [entry];
+  const instructions = change
+    ? [copy.emailChangeCode]
+    : pin
+      ? [copy.pinRecoveryEntry]
+      : [before!, { label: actionUrl, url: actionUrl }, after ?? ""];
+  const notice = [
+    ...instructions,
+    ...(invitation || change ? ["\n\n", copy.ignore] : []),
+    ...(privacy ? ["\n\n", { label: copy.privacy, url: privacy }] : []),
+  ];
+  const text = [
+    ...(config.sender ? [config.sender, ""] : []),
+    greeting,
+    ...(roleLine ? [roleLine] : []),
+    label + ": " + code,
+    deadline,
+    ...(change ? ["", copy.emailChangeLink + ":", actionUrl] : []),
+    "",
+    notice
+      .map((part) =>
+        typeof part === "string"
+          ? part
+          : part.label === part.url
+            ? part.label
+            : part.label + "\n" + part.url,
+      )
+      .join(""),
+  ].join("\n");
   const { html } = renderEmail(SERVER_THEME_DEFAULTS, {
     sender: config.sender || "Waitron",
     language: message.locale,
-    title: invitation || change ? greeting : subject,
+    title: greeting,
+    ...(roleLine && { subtitle: roleLine }),
     highlight: { label, value: code },
+    deadline,
     ...(config.logo && { logo: config.logo }),
     ...(change && { action: { label: copy.emailChangeLink, url: actionUrl } }),
-    notice: [
-      ...(change
-        ? [
-            copy.emailChangeCode(copy.thisCode, codeExpiry),
-            "\n\n",
-            copy.expires(expiry),
-            "\n",
-            copy.ignore,
-          ]
-        : [
-            copy.codeExpiry(codeExpiry),
-            "\n\n",
-            ...(invitation ? roleLine.map((line) => line + "\n") : [greeting, "\n"]),
-            ...(pin
-              ? [copy.pinRecoveryEntry]
-              : [before!, { label: actionUrl, url: actionUrl }, after ?? ""]),
-            ...extra.map((line) => "\n\n" + line),
-          ]),
-      ...(privacy ? ["\n\n", { label: copy.privacy, url: privacy }] : []),
-    ],
+    notice,
   });
   return { subject, text, html };
 }

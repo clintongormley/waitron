@@ -6,45 +6,15 @@ import { boxEmailMessage } from "../box-alert-email.js";
 import { mailWords } from "./mail-words.js";
 
 it.each([
-  ["ca-ES", "Introdueix", "aquest enllaç per"],
-  ["ca-ES-valencia", "Introduïx", "este enllaç per a"],
-] as const)("gives the profile code and link expiry in %s", (locale, enter, link) => {
+  ["ca-ES", "Introdueix aquest codi", "Obre Configuració del compte"],
+  ["ca-ES-valencia", "Introduïx este codi", "Obri Configuració del compte"],
+  ["en", "Enter this code", "Open Account settings"],
+  ["es", "Introduce este código", "Abre Configuración de la cuenta"],
+] as const)("names Account settings for the address code in %s", (locale, enter, link) => {
   const words = mailWords(ACCOUNT_EMAIL_WORDS, locale);
-  expect(words.emailChangeCode("012345", "13 de març")).toBe(
-    `${enter} 012345 al teu perfil de Waitron. El codi caduca el 13 de març.`,
-  );
-  expect(words.useLink).toBe(`Fes servir ${link}`);
-  expect(words.expires("13 de març")).toBe(
-    `${locale === "ca-ES" ? "Aquest" : "Este"} enllaç d’un sol ús caduca el 13 de març.`,
-  );
-});
-
-describe("account email wording", () => {
-  it.each([
-    [
-      "en",
-      "Hello Ann,",
-      "This single-use link expires at tomorrow.",
-      "Enter 123456 in your Waitron profile. This code expires at tomorrow.",
-      "Use this link to",
-    ],
-    [
-      "es",
-      "Hola Ann,",
-      "Este enlace de un solo uso caduca el tomorrow.",
-      "Introduce 123456 en tu perfil de Waitron. Este código caduca el tomorrow.",
-      "Usa este enlace para",
-    ],
-  ] as const)(
-    "keeps the %s greeting and expiry instructions",
-    (language, hello, expiry, code, useLink) => {
-      const words = ACCOUNT_EMAIL_WORDS[language];
-      expect(words.hello("Ann")).toBe(hello);
-      expect(words.expires("tomorrow")).toBe(expiry);
-      expect(words.emailChangeCode("123456", "tomorrow")).toBe(code);
-      expect(words.useLink).toBe(useLink);
-    },
-  );
+  expect(words.emailChangeCode).toContain(enter);
+  expect(words.emailChangeLink).toBe(link);
+  expect(words.codeExpiry("13:00")).toContain("13:00");
 });
 
 describe("attendance email wording", () => {
@@ -98,7 +68,9 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)("elides names and dates in %s mail
       lastRunningOffsetMinutes: 0,
     }).text,
   ).toContain("l’01/03/2026");
-  expect(mailWords(ACCOUNT_EMAIL_WORDS, locale).expires("11 de març")).toContain("l’11 de març");
+  expect(mailWords(ACCOUNT_EMAIL_WORDS, locale).codeExpiry("11 de març")).toBe(
+    "Caduca: 11 de març",
+  );
 });
 
 it("keeps the venue name and consonant sounds after de", () => {

@@ -1,3 +1,4 @@
+import * as brand from "./mail-brand.js";
 import { uploadImage } from "@waitron/media";
 import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
 import { putThemeInUse } from "./testing/theme-logo.js";
@@ -88,12 +89,31 @@ describe("account mail owner", () => {
         now: time,
       }),
     );
-  it("embeds the light venue logo in password resets", async () => {
+  async function setVenueLogo() {
     const source = await samplePreparedImage({ width: 100, height: 40 });
     const { image } = await withTransaction(suite.db, (tx) =>
       uploadImage(tx, { image: source, names: { es: "Logo", en: "Logo" } }),
     );
     await putThemeInUse(suite.db, { light: image.filename });
+  }
+  it.each(["readThemeLogo", "mailLogo"] as const)(
+    "sends without a logo when %s fails",
+    async (step) => {
+      const log = vi.fn();
+      const failure = vi.spyOn(brand, step).mockRejectedValueOnce(new Error("unavailable"));
+      try {
+        await setVenueLogo();
+        await queue();
+        await runMailPass({ ...deps, owners: [accountActionMail({ ...mailSettings, log })] });
+        expect(messages).toHaveLength(1);
+        expect(log).toHaveBeenCalledWith("warn", "account.logo_unavailable");
+      } finally {
+        failure.mockRestore();
+      }
+    },
+  );
+  it("embeds the light venue logo in password resets", async () => {
+    await setVenueLogo();
     await queue();
     const send = vi.fn<NonNullable<MailSenderDeps["send"]>>(async () => ({ status: "sent" }));
     await runMailPass({ ...deps, send });
@@ -573,7 +593,7 @@ describe("account mail owner", () => {
         const line = mailWords(ACCOUNT_EMAIL_WORDS, mailLanguage(locale)).yourRoles(names);
         const message = send.mock.calls.at(-1)![1];
         expect(message.text).toContain("\n" + line + "\n");
-        expect(message.html).toContain("<br>" + line + "<br>");
+        expect(message.html).toContain(">" + line + "</p>");
         await suite.db.run(sql`delete from person_roles where role_id='custom'`);
       }
     },
@@ -613,8 +633,8 @@ describe("account mail owner", () => {
       expect(messages[0]).toContain(ACCOUNT_EMAIL_WORDS.es.hello("Recipient"));
       expect(messages[0]).toContain(
         purpose === "invitation"
-          ? ACCOUNT_EMAIL_WORDS.es.temporaryPasswordEntry("https://box.test/")
-          : "\nhttps://box.test/\n",
+          ? ACCOUNT_EMAIL_WORDS.es.invitationEntry("https://box.test/")
+          : "\nhttps://box.test/profile\n",
       );
       expect(
         suite.db.get<{ recipient: string }>(sql`select recipient from outgoing_mail`)?.recipient,
