@@ -521,7 +521,7 @@ it.each<{
     displayUnit: { unit: "ea", servingUnit: "Portion" },
   },
   {
-    unitKind: "a volume with no scale unit",
+    unitKind: "a measure with no unit code",
     frozenUnit: { ...unit, name: { en: "Litre" }, abbreviation: { en: "l" }, measure: true },
     displayUnit: { unit: "l" },
   },

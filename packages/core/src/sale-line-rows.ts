@@ -35,6 +35,7 @@ export function saleLineRows(
     descriptions: line.descriptions,
     optionSnapshots: line.optionSnapshots ?? [],
     unitName: line.unitName ?? null,
+    hardwareUnit: line.hardwareUnit ?? null,
     unitPrecision: line.unitPrecision ?? null,
     quantity: stringToThousandths(line.quantity),
     ...(line.priceQuantity === undefined
@@ -73,6 +74,7 @@ export function storedLineFacts(row: typeof saleLines.$inferSelect) {
     name: row.name,
     descriptions: row.descriptions,
     unitName: row.unitName,
+    hardwareUnit: row.hardwareUnit,
     unitPrecision: row.unitPrecision,
     priceQuantity: thousandthsToDecimal(row.priceQuantity),
     unitPrice: centsToDecimal(row.unitPrice),

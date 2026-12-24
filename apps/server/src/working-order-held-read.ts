@@ -23,6 +23,7 @@ import {
   type Dining,
   type BillSetMenuState,
   type ServedSetMenuCopy,
+  type HardwareUnit,
   type OptionSnapshot,
   type OfferedOptionsList,
   type ProductAllergens,
@@ -203,7 +204,7 @@ export type HeldMenuLine = {
       abbreviation: Readonly<Record<string, string>>;
       precision: number;
       measure?: true;
-      hardwareUnit: "kg" | "g" | "mg" | null;
+      hardwareUnit: HardwareUnit | null;
     };
     offeredModifiers?: OfferedOptionsList[];
     unitPrice: string;

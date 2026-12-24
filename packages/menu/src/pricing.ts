@@ -16,7 +16,7 @@ import {
   shareByWeight,
   AppError,
 } from "@waitron/shared";
-import type { DatedRate, Decimal, OptionSnapshot } from "@waitron/shared";
+import type { DatedRate, Decimal, HardwareUnit, OptionSnapshot } from "@waitron/shared";
 import type { RecordSaleLine } from "@waitron/core/src/sale-line.js";
 import type { VatBreakdownLine } from "@waitron/fiscal/src/vat-breakdown.js";
 import { assertQuantityPrecision } from "./unit-validation.js";
@@ -75,6 +75,7 @@ export interface LockedLine {
   category: string | null;
   /** Unit snapshot from line-add time; null only for a modifier child. */
   unitName?: Record<string, string> | null;
+  hardwareUnit?: HardwareUnit | null;
   unitPrecision?: number | null;
   /** The `lineNo` of this row's PARENT dish line when this is a child modifier line, else
    * `null`/absent. Presentation metadata, never part of the hash. */
@@ -160,6 +161,7 @@ interface PricingRow {
   descriptions: Record<string, string>;
   category: string | null;
   unitName: Record<string, string> | null;
+  hardwareUnit?: HardwareUnit | null;
   unitPrecision: number | null;
   parentLineNo?: number | null;
   optionSnapshots?: OptionSnapshot[];
@@ -181,6 +183,7 @@ function grossRows(rows: readonly PricingRow[]): GrossLines {
     ...(row.priceQuantity === undefined ? {} : { priceQuantity: row.priceQuantity }),
     category: row.category,
     unitName: row.unitName,
+    ...(row.hardwareUnit == null ? {} : { hardwareUnit: row.hardwareUnit }),
     unitPrecision: row.unitPrecision,
     parentLineNo: row.parentLineNo ?? null,
     variantName: row.variantName ?? null,
@@ -466,6 +469,7 @@ export function grossLockedLines(
       optionSnapshots: line.optionSnapshots,
       category: line.category,
       unitName: line.unitName ?? null,
+      hardwareUnit: line.hardwareUnit,
       unitPrecision: line.unitPrecision ?? null,
       parentLineNo: line.parentLineNo ?? null,
       variantName: line.variantName ?? null,

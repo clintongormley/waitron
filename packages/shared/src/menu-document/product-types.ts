@@ -1,4 +1,5 @@
 import type { CalendarColour } from "../calendar-colours.js";
+import type { HardwareUnit } from "../hardware-unit.js";
 import type { PricingUnit } from "./pricing-unit.js";
 import type { ProductAllergens } from "./allergens.js";
 import type { DietOverride, DietProfile } from "./dietary.js";
@@ -39,12 +40,9 @@ export interface Unit {
   measure?: true;
 }
 
-/** A {@link Unit} plus the scale integration the till reads: `hardwareUnit` names the mass unit a
- * connected scale weighs in (`kg`/`g`/`mg`), or null for a counted (each) unit. The sell-side reads
- * ({@link ./menu-types.js#AvailableProduct}, {@link ./menu-types.js#MenuOffer}) carry it so the till
- * decides whether to weigh from the unit itself. */
+/** A {@link Unit} plus its fixed code, null for any unit outside `HARDWARE_UNITS`. */
 export interface SellableUnit extends Unit {
-  hardwareUnit: "kg" | "g" | "mg" | null;
+  hardwareUnit: HardwareUnit | null;
 }
 
 /**

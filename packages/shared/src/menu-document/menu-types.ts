@@ -1,3 +1,4 @@
+import type { HardwareUnit } from "../hardware-unit.js";
 import type { CombinedOffer } from "./menu-combine-types.js";
 import type { OptionLabel } from "./modifier-list-types.js";
 import type { ProductAllergens } from "./allergens.js";
@@ -148,7 +149,7 @@ export interface OfferedExtraItem {
     name: Record<string, string>;
     abbreviation: Record<string, string>;
     precision: number;
-    hardwareUnit: "kg" | "g" | "mg" | null;
+    hardwareUnit: HardwareUnit | null;
     measure?: boolean;
   };
   name: string;

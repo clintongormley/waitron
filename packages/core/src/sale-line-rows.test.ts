@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { decimal } from "@waitron/shared";
+import type { saleLines } from "@waitron/db";
 import type { OptionSnapshot } from "@waitron/shared";
-import { saleLineRows } from "./sale-line-rows.js";
+import { saleLineRows, storedLineFacts } from "./sale-line-rows.js";
 import type { RecordSaleLine } from "./record-sale.js";
 
 // The three names differ from each other so an assertion cannot pass while the wrong one is read.
@@ -99,6 +100,30 @@ describe("saleLineRows", () => {
     expect(row).toMatchObject({ quantity: 150, priceQuantity: 50, unitPrice: 1, lineTotal: 3 });
   });
 
+  it("stores the unit's code", () => {
+    const [row] = saleLineRows("sale-1", [
+      {
+        lineNo: 1,
+        name: "Wine",
+        descriptions: { en: "Wine" },
+        unitName: { en: "ml" },
+        hardwareUnit: "ml",
+        unitPrecision: 0,
+        quantity: "200",
+        unitPrice: "0.09",
+        vatRate: "10.00",
+        lineTotal: "18.00",
+      },
+    ]);
+    expect(row!.hardwareUnit).toBe("ml");
+    const stored = {
+      ...row!,
+      priceQuantity: 1000,
+      listUnitPriceGross: null,
+    } as typeof saleLines.$inferSelect;
+    expect(storedLineFacts(stored).hardwareUnit).toBe("ml");
+  });
+
   it("carries the frozen name, the variant's three names and the frozen options answers onto the row", () => {
     const line: RecordSaleLine = {
       lineNo: 1,
@@ -133,6 +158,7 @@ describe("saleLineRows", () => {
       variantKitchenName: "LG",
       optionSnapshots: [cookedRare],
       unitName: { "en-GB": "cup" },
+      hardwareUnit: null,
       unitPrecision: 0,
       // Whole numbers at each column's scale: 1000 thousandths for the "1" quantity, 300 cents for
       // "3.00", 1000 basis points for the "10.00" rate.
@@ -209,6 +235,7 @@ describe("saleLineRows", () => {
       variantKitchenName: null,
       optionSnapshots: [],
       unitName: null,
+      hardwareUnit: null,
       unitPrecision: null,
       quantity: 1000,
       unitPrice: 100,

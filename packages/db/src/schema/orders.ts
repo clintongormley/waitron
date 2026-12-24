@@ -20,6 +20,7 @@ import { menus, products } from "./menus.js";
 import { devices } from "./devices.js";
 import { diningTables } from "./dining-tables.js";
 import { floorZones } from "./floor-zones.js";
+import { hardwareUnit } from "./hardware-unit.js";
 import { kitchenCourses } from "./kitchen-courses.js";
 import { kitchenStations } from "./kitchen-stations.js";
 import { menuItems } from "./menu/menu.js";
@@ -392,7 +393,7 @@ export const workingOrderLines = table(
     departmentName: label("department_name"),
     unitId: id("unit_id"),
     soldInEach: flag("sold_in_each"),
-    hardwareUnit: label("hardware_unit"),
+    hardwareUnit: hardwareUnit("hardware_unit"),
     latePeriodName: label("late_period_name"),
     // A recorded agreement survives deleting its service period.
     latePeriodId: id("late_period_id"),
@@ -528,10 +529,7 @@ export const workingOrderLines = table(
           and ${t.cohortOrdinal} >= 1 and ${t.wholePortion} is not null
           and ${t.parentLineId} is null)`,
     ),
-    check(
-      "working_order_lines_hardware_unit_ck",
-      sql`${t.hardwareUnit} is null or ${t.hardwareUnit} in ('kg','g','mg')`,
-    ),
+    check("working_order_lines_hardware_unit_ck", enumCheck(t.hardwareUnit)),
     check(
       "working_order_lines_offer_unit_precision_ck",
       sql`${t.offerUnitPrecision} between 0 and 3`,

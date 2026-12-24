@@ -529,7 +529,7 @@ describe("the menu tables carry no taxpayer column", () => {
       set_menu_lines_count_ck: `"set_menu_lines"."count" between 1 and 99`,
       menu_items_gross_price_ck: `"menu_items"."gross_price" >= 0`,
       units_precision_ck: `"units"."precision" between 0 and 3`,
-      units_hardware_unit_ck: `"units"."hardware_unit" in ('kg', 'g', 'mg')`,
+      units_hardware_unit_ck: `"units"."hardware_unit" in ('kg', 'g', 'mg', 'l', 'ml')`,
       menu_item_variant_overrides_price_ck: `"menu_item_variant_overrides"."price" >= 0`,
       menu_item_variant_overrides_overrides_ck: `"menu_item_variant_overrides"."price" is not null`,
       extra_lists_picks_ck: `"extra_lists"."min_picks" >= 0 and ("extra_lists"."max_picks" is null or ("extra_lists"."max_picks" >= 1 and "extra_lists"."max_picks" >= "extra_lists"."min_picks"))`,

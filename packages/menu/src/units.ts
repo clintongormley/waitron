@@ -27,7 +27,7 @@ export {
   validateUnitPrecision,
 } from "./unit-validation.js";
 import "./errors.js";
-import type { Unit, SellableUnit } from "@waitron/shared";
+import type { HardwareUnit, Unit, SellableUnit } from "@waitron/shared";
 export type { Unit, SellableUnit } from "@waitron/shared";
 
 /** The unit a product reads as when it has NO stored unit. It is NEVER written to `units` or
@@ -94,12 +94,12 @@ function toSellableUnit(row: {
   name: Record<string, string>;
   precision: number;
   abbreviation: Record<string, string>;
-  hardwareUnit: string | null;
+  hardwareUnit: HardwareUnit | null;
   staffName: string;
   staffAbbreviation: string;
   measure: boolean;
 }): SellableUnit {
-  return { ...toUnit(row), hardwareUnit: row.hardwareUnit as SellableUnit["hardwareUnit"] };
+  return { ...toUnit(row), hardwareUnit: row.hardwareUnit };
 }
 
 async function requireAvailableUnitName(
@@ -168,7 +168,7 @@ export async function getUnit(tx: Transaction, unitId: string): Promise<Sellable
   return toSellableUnit(row);
 }
 
-/** Sale-facing read; the scale mapping is stored data and is never inferred from editable text. */
+/** Sale-facing read; the unit's code is stored data and is never inferred from editable text. */
 export async function getSellableUnit(tx: Transaction, unitId: string): Promise<SellableUnit> {
   const [row] = await tx.select(SELLABLE_UNIT_COLUMNS).from(units).where(eq(units.id, unitId));
   if (row === undefined) throw new AppError("unit.not_found", { unitId });

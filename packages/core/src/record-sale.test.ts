@@ -1556,6 +1556,7 @@ describe("recordSale — what each line sold and how it was classified", () => {
       listGross: index === 0 ? "13.31" : undefined,
       listUnitPriceGross: index === 0 ? "6.66" : undefined,
       setMenuPart: index === 0 ? decimal("3.58") : null,
+      hardwareUnit: index === 0 ? "ml" : null,
     }));
   }
 
@@ -1676,6 +1677,7 @@ describe("recordSale — what each line sold and how it was classified", () => {
       "deducts_sale_id",
       "set_menu_role",
       "set_menu_part",
+      "hardware_unit",
     ];
     const tableColumns = await rows<{ name: string }>(
       sql`select name from pragma_table_info('sale_lines')`,

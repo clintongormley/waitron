@@ -1,4 +1,9 @@
-import type { Decimal, OptionSnapshot, SaleLineClassification } from "@waitron/shared";
+import type {
+  Decimal,
+  HardwareUnit,
+  OptionSnapshot,
+  SaleLineClassification,
+} from "@waitron/shared";
 
 /** One line of a sale as the caller hands it in. Declared here, apart from `record-sale.ts`, so a
  * browser consumer can name the type without its program gaining that file's database imports. */
@@ -11,6 +16,7 @@ export interface RecordSaleLine {
   /** Unit label and accepted precision frozen when the item was selected. */
   unitName?: Record<string, string> | null;
   unitPrecision?: number | null;
+  hardwareUnit?: HardwareUnit | null;
   quantity: string;
   /** Physical amount bought by one stored unit price; absent for ordinary one-unit lines. */
   priceQuantity?: string;

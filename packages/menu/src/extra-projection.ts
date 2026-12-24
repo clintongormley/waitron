@@ -74,7 +74,7 @@ async function borrowedProductFacts(
                 name: product.unitName!,
                 abbreviation: product.unitAbbreviation!,
                 precision: product.unitPrecision!,
-                hardwareUnit: product.unitHardwareUnit as "kg" | "g" | "mg" | null,
+                hardwareUnit: product.unitHardwareUnit,
                 measure: product.unitMeasure!,
               },
       },

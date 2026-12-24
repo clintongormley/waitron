@@ -38,6 +38,7 @@ import {
   stringToThousandths,
   decimalToCents,
   centsToDecimal,
+  pricingUnitOf,
 } from "@waitron/shared";
 import { setMenuALaCartePrices } from "@waitron/orders-sales/a-la-carte-price.js";
 import {
@@ -770,7 +771,7 @@ export async function priceOrderLines(
       // grouping lowers it.
       unitPrice: aLaCarteCents === null ? selection.unitPrice : centsToDecimal(aLaCarteCents),
       unit: prepareUnitSnapshot(selection.unit, contentConfig),
-      pricingUnit: selection.unit.hardwareUnit === null ? ("each" as const) : ("weight" as const),
+      pricingUnit: pricingUnitOf(selection.unit.hardwareUnit),
       // Empty, so rating these lines refuses: a line's rate is read when its order is issued.
       vatRates: [] as readonly DatedRate[],
       category: selection.category,
@@ -816,7 +817,7 @@ export async function priceOrderLines(
       throw new AppError("extras.unsupported_product", {
         productId: offer.productId,
         soldBy:
-          selection.unit.hardwareUnit !== null
+          pricingUnitOf(selection.unit.hardwareUnit) === "weight"
             ? "weight"
             : selection.unit.precision > 0
               ? "fraction"

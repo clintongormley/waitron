@@ -883,13 +883,18 @@ describe("working_order_lines", () => {
       }
     });
 
-    it("refuses a hardware unit outside kg, g, mg", async () => {
+    it("stores the millilitre code and refuses a hardware unit outside the list", async () => {
       const { line } = await addLine();
       const error = await captureError(() =>
         db.execute(sql`update working_order_lines set hardware_unit = 'litre' where id = ${line}`),
       );
       expect(engineErrorMessage(error)).toContain("working_order_lines_hardware_unit_ck");
       await db.execute(sql`update working_order_lines set hardware_unit = 'g' where id = ${line}`);
+      await db.execute(sql`update working_order_lines set hardware_unit = 'ml' where id = ${line}`);
+      expect(
+        (await db.execute(sql`select hardware_unit from working_order_lines where id = ${line}`))
+          .rows,
+      ).toEqual([{ hardware_unit: "ml" }]);
     });
 
     it("requires recorded offer, menu version and person keys to exist", async () => {

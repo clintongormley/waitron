@@ -207,6 +207,7 @@ function discountSourceRow(row: WorkingOrderLineInsert): DiscountSourceRow {
     optionSnapshots: row.optionSnapshots ?? [],
     category: row.category ?? null,
     unitName: row.unitName ?? null,
+    hardwareUnit: row.hardwareUnit ?? null,
     unitPrecision: row.unitPrecision ?? null,
     variantName: row.variantName ?? null,
     variantDescriptions: row.variantDescriptions ?? null,

@@ -188,7 +188,7 @@ describe("menu provisioning", () => {
         name: { en: "Litre", es: expected["Litre"]!.es },
         abbreviation: { en: "l", es: "l" },
         precision: 3,
-        hardware_unit: null,
+        hardware_unit: "l",
         measure: true,
       },
       {
@@ -204,7 +204,7 @@ describe("menu provisioning", () => {
         name: { en: "Millilitre", es: expected["Millilitre"]!.es },
         abbreviation: { en: "ml", es: "ml" },
         precision: 0,
-        hardware_unit: null,
+        hardware_unit: "ml",
         measure: true,
       },
     ]);

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d20d9dde-7fc2-4b60-9343-53a3c48f0a3c",
+  "id": "15ed3710-9bca-4916-ba4b-6c46ec852b24",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -1370,7 +1370,7 @@
         },
         "working_order_lines_hardware_unit_ck": {
           "name": "working_order_lines_hardware_unit_ck",
-          "value": "\"working_order_lines\".\"hardware_unit\" is null or \"working_order_lines\".\"hardware_unit\" in ('kg','g','mg')"
+          "value": "\"working_order_lines\".\"hardware_unit\" in ('kg', 'g', 'mg', 'l', 'ml')"
         },
         "working_order_lines_offer_unit_precision_ck": {
           "name": "working_order_lines_offer_unit_precision_ck",
@@ -10843,6 +10843,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "hardware_unit": {
+          "name": "hardware_unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "quantity": {
           "name": "quantity",
           "type": "integer",
@@ -11073,6 +11080,10 @@
         "sale_lines_set_menu_role_ck": {
           "name": "sale_lines_set_menu_role_ck",
           "value": "\"sale_lines\".\"set_menu_role\" in ('set_menu', 'dish')"
+        },
+        "sale_lines_hardware_unit_ck": {
+          "name": "sale_lines_hardware_unit_ck",
+          "value": "\"sale_lines\".\"hardware_unit\" in ('kg', 'g', 'mg', 'l', 'ml')"
         },
         "sale_lines_advance_ck": {
           "name": "sale_lines_advance_ck",
@@ -15585,7 +15596,7 @@
         },
         "units_hardware_unit_ck": {
           "name": "units_hardware_unit_ck",
-          "value": "\"units\".\"hardware_unit\" in ('kg', 'g', 'mg')"
+          "value": "\"units\".\"hardware_unit\" in ('kg', 'g', 'mg', 'l', 'ml')"
         }
       }
     },
@@ -18960,6 +18971,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "hardware_unit": {
+          "name": "hardware_unit",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "sold_in_each": {
           "name": "sold_in_each",
           "type": "integer",
@@ -19136,6 +19154,10 @@
         "kitchen_notices_allergy_options_ck": {
           "name": "kitchen_notices_allergy_options_ck",
           "value": "\"kitchen_notices\".\"kind\" not in ('allergy_changed', 'allergy_removed') or \"kitchen_notices\".\"order_note_change\" is null"
+        },
+        "kitchen_notices_hardware_unit_ck": {
+          "name": "kitchen_notices_hardware_unit_ck",
+          "value": "\"kitchen_notices\".\"hardware_unit\" in ('kg', 'g', 'mg', 'l', 'ml')"
         },
         "kitchen_notices_quantity_ck": {
           "name": "kitchen_notices_quantity_ck",

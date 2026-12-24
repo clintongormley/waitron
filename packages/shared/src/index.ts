@@ -394,7 +394,7 @@ export {
   type BuiltRelease,
 } from "./built-release.js";
 export { readSoftwareProducer } from "./software-producer.js";
-export type { PricingUnit } from "./menu-document/pricing-unit.js";
+export { pricingUnitOf, type PricingUnit } from "./menu-document/pricing-unit.js";
 export {
   allergenKinds,
   validateAllergens,
@@ -780,6 +780,7 @@ export { TAX_OFFICE_NUMBER_PATTERNS } from "./tax-office-numbers.js";
 export { GUIDE_LANGUAGES, guideLanguage } from "./guide-language.js";
 
 export { choiceRuleText } from "./choice-rule.js";
+export { HARDWARE_UNITS, type HardwareUnit } from "./hardware-unit.js";
 export { takesExtras, type ExtrasUnit } from "./unit-extras.js";
 export {
   placedGroups,

@@ -157,6 +157,31 @@ describe("sales — the commercial record", () => {
     expect(tender!.tipAmount).toBe(50);
   });
 
+  it("stores a line's hardware unit and refuses one outside the list", async () => {
+    const saleId = await recordCompleteSale(suite.db);
+    const line = (lineNo: number, hardwareUnit: string | null) =>
+      sql`insert into sale_lines
+            (id, sale_id, line_no, name, descriptions, quantity, unit_price, vat_rate, line_total,
+             hardware_unit)
+          values (${`line-${lineNo}`}, ${saleId}, ${lineNo}, 'Wine', '{}', 200000, 9, 1000, 1636,
+                  ${hardwareUnit})`;
+    await suite.db.execute(line(2, "ml"));
+    await suite.db.execute(line(3, null));
+    const error = await captureError(() => suite.db.execute(line(4, "litre")));
+    expect(checkFailed(error, "sale_lines_hardware_unit_ck")).toBe(true);
+    expect(
+      (
+        await suite.db.execute(
+          sql`select line_no, hardware_unit from sale_lines where sale_id = ${saleId} order by line_no`,
+        )
+      ).rows,
+    ).toEqual([
+      { line_no: 1, hardware_unit: null },
+      { line_no: 2, hardware_unit: "ml" },
+      { line_no: 3, hardware_unit: null },
+    ]);
+  });
+
   it("stores a positive sale price quantity and refuses zero or negative ones", async () => {
     const saleId = await recordCompleteSale(suite.db);
     for (const [lineNo, priceQuantity] of [

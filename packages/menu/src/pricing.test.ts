@@ -810,6 +810,24 @@ describe("rateLines over grossLockedLines — a locked line rates as a walk-up d
   });
 });
 
+describe("the unit's code", () => {
+  it("carries a stored line's code onto its gross line, and leaves the field out when it has none", () => {
+    const wine: LockedLine = {
+      grossUnitPrice: "0.09",
+      quantity: "200",
+      name: "wine",
+      descriptions: { en: "wine" },
+      category: null,
+      unitName: { en: "ml" },
+      hardwareUnit: "ml",
+      unitPrecision: 0,
+    };
+    const { lines } = grossLockedLines([wine, { ...wine, hardwareUnit: null }]);
+    expect(lines[0]).toHaveProperty("hardwareUnit", "ml");
+    expect(lines[1]).not.toHaveProperty("hardwareUnit");
+  });
+});
+
 describe("frozen options answers", () => {
   it("carries the answers through live and locked pricing without changing totals", () => {
     // Each of the six names is different text, so an assertion cannot pass while a different one

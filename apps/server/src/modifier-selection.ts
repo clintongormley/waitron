@@ -10,7 +10,7 @@ import {
 } from "@waitron/shared";
 import { prepareUnitSnapshot } from "@waitron/menu/src/unit-presentation.js";
 import type { OptionList, ResolvedExtraList } from "@waitron/menu";
-import type { OptionSnapshot } from "@waitron/shared";
+import type { HardwareUnit, OptionSnapshot } from "@waitron/shared";
 
 /** A product offered as an extra, as the published offer serves it. */
 export interface ExtraProductFacts {
@@ -48,7 +48,7 @@ export interface ExtraChild {
     id: string;
     name: Record<string, string>;
     precision: number;
-    hardwareUnit: "kg" | "g" | "mg" | null;
+    hardwareUnit: HardwareUnit | null;
   };
 }
 

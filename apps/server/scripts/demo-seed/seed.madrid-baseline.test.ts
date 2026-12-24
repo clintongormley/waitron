@@ -1870,6 +1870,14 @@ for (const locale of ["en", "es"] as const) {
         pk: 0,
       });
       for (const row of Object.values(saleLines.rows)) row.set_menu_part = null;
+      saleLines.columns.splice(
+        saleLines.columns.findIndex((column) => column.name === "unit_precision") + 1,
+        0,
+        { name: "hardware_unit", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+      );
+      for (const row of Object.values(saleLines.rows)) row.hardware_unit = null;
+      for (const row of Object.values(expected[phase].tables.units!.rows))
+        if (row.seed_key === "l" || row.seed_key === "ml") row.hardware_unit = row.seed_key;
       saleLines.foreignKeys = [
         {
           id: 0,
@@ -2706,6 +2714,12 @@ for (const locale of ["en", "es"] as const) {
         { name: "ticket_item_id", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
       );
       for (const row of Object.values(notices.rows)) row.ticket_item_id = null;
+      notices.columns.splice(
+        notices.columns.findIndex((column) => column.name === "unit_name") + 1,
+        0,
+        { name: "hardware_unit", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+      );
+      for (const row of Object.values(notices.rows)) row.hardware_unit = null;
       notices.foreignKeys = [
         {
           id: 0,

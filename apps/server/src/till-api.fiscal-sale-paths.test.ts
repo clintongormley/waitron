@@ -3998,6 +3998,7 @@ describe("a weighed line's filed rows and hash input stay as they are while its 
         option_snapshots: "[]",
         unit_name: '{"es":"kg"}',
         unit_precision: 3,
+        hardware_unit: "kg",
         quantity: 350,
         price_quantity: 1000,
         unit_price: 2264,

@@ -899,6 +899,36 @@ describe("the kitchen notices table refuses what its rules forbid", () => {
     }
   });
 
+  it("stores a notice's hardware unit and refuses one outside the list", async () => {
+    await seedVenue(db, {
+      name: "Venue",
+      invoiceLocales: ["en"],
+    });
+    const [station] = await db
+      .insert(kitchenStations)
+      .values({ name: "Bar" })
+      .returning({ id: kitchenStations.id });
+    const orderId = randomUUID();
+    await db.execute(sql`
+      insert into working_orders (id, source, order_number, opened_at, dining)
+      values (${orderId}, 'dashboard', 1, ${new Date().toISOString()}, 'eat_in')`);
+    const notice = (hardwareUnit: string | null) =>
+      sql`insert into kitchen_notices
+            (id, station_id, working_order_id, order_label, kind, line_name, quantity,
+             hardware_unit, created_at)
+          values (${randomUUID()}, ${station!.id}, ${orderId}, '#1', 'void', 'Wine', 200000,
+                  ${hardwareUnit}, ${new Date().toISOString()})`;
+
+    await db.execute(notice("ml"));
+    await db.execute(notice(null));
+    const unknown = await captureError(() => db.execute(notice("litre")));
+    expect(isRefusal(unknown, CHECK_VIOLATION)).toBe(true);
+    expect(engineErrorMessage(unknown)).toContain("kitchen_notices_hardware_unit_ck");
+    expect(
+      (await db.execute(sql`select hardware_unit from kitchen_notices order by rowid`)).rows,
+    ).toEqual([{ hardware_unit: "ml" }, { hardware_unit: null }]);
+  });
+
   it("refuses a cancelled extra on a notice that is not a change", async () => {
     await seedVenue(db, {
       name: "Venue",

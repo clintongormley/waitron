@@ -381,6 +381,31 @@ describe("a dish added or raised", () => {
     ]);
   });
 
+  it("keeps the unit's code on a line taken off its row, and gives a price difference none", async () => {
+    const { billId } = await taken("House wine");
+    const wine = await dishOf(billId, "House wine");
+    await setLine(wine.id, { unitName: { "es-ES": "ml" }, unitPrecision: 0, hardwareUnit: "ml" });
+    const receiptId = await print(billId);
+
+    await reopen(billId);
+    await setLine(wine.id, { unitPriceGross: 330, lineTotal: 330 });
+    const lowered = await closedRestating(billId, receiptId);
+    await reopen(billId);
+    await setLine(wine.id, { unitPriceGross: 660, lineTotal: 660 });
+    const raised = await closedRestating(billId, lowered.saleId);
+
+    const soldIn = (saleId: string) =>
+      run((tx) =>
+        tx
+          .select({ gross: saleLines.lineGross, code: saleLines.hardwareUnit })
+          .from(saleLines)
+          .where(eq(saleLines.saleId, saleId)),
+      );
+    expect(await soldIn(receiptId)).toEqual([{ gross: 550, code: "ml" }]);
+    expect(await soldIn(lowered.saleId)).toEqual([{ gross: -220, code: "ml" }]);
+    expect(await soldIn(raised.saleId)).toEqual([{ gross: 330, code: null }]);
+  });
+
   it("files one dish swapped for another at the same price and rate", async () => {
     const { billId, receiptId } = await reopenedRiceAndWine();
     await takeOff((await dishOf(billId, "House wine")).id);
