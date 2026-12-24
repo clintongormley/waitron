@@ -17,14 +17,14 @@ export const galicianReadme: ReadmeWords = {
     },
     "sign-in.json": {
       holds:
-        "como inicias sesión, se tes PIN, contrasinal, aplicación de autenticación ou inicio de sesión con Google (nunca os propios segredos), as túas chaves de acceso, cantos códigos de recuperación tes, os teus inicios de sesión, os correos da conta que se xeraron para ti e as configuracións que empezaches e non remataches.",
+        "como inicias sesión, se tes PIN, contrasinal, aplicación de autenticación ou inicio de sesión con Google (nunca os propios segredos), as túas claves de acceso, cantos códigos de recuperación tes, os teus inicios de sesión, os correos da conta que se xeraron para ti e as configuracións que empezaches e non remataches.",
       use: "O servidor usa estes datos para protexer a túa conta.",
       sentTo: [
         "Os correos da conta (invitacións, restablecementos do contrasinal e códigos para cambiar o correo) envíanse a través do servizo de correo que configurou o local, se o ten.",
         "Se vinculas o inicio de sesión con Google, o servidor pídelle a Google que confirme a túa identidade cada vez que o vinculas ou o usas e garda o identificador de Google da túa conta. Este ficheiro só indica se o vinculaches.",
       ],
       kept: [
-        "Cando se desactiva a túa conta, o servidor elimina o PIN, o contrasinal, as chaves de acceso, a aplicación de autenticación, os códigos de recuperación e o inicio de sesión con Google.",
+        "Cando se desactiva a túa conta, o servidor elimina o PIN, o contrasinal, as claves de acceso, a aplicación de autenticación, os códigos de recuperación e o inicio de sesión con Google.",
         "As sesións do punto de venda quedan no servidor cando rematan. Cando pechas sesión no panel, o servidor elimina a sesión actual. As sesións do panel que deixas abertas quedan no servidor mesmo despois de caducar. O historial de actividade recolle os inicios e peches de sesión do panel e o servidor consérvao durante 30 días.",
         "Cando se xera outro correo da conta do mesmo tipo para ti, elimínase o rexistro do correo usado ou caducado. Se caduca unha vinculación con Google sen rematar, elimínase a seguinte vez que alguén inicia sesión ou empeza unha vinculación con Google.",
       ],

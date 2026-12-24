@@ -333,11 +333,11 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       busy: "Este servidor ya está creando el archivo.",
       signInRefused:
         "Ese correo electrónico y esa contraseña no coinciden con ninguna cuenta de este servidor. Este servidor conoce las cuentas tal como estaban la última vez que llevó el local. No se ha cambiado nada.",
-      passkeyAction: "Entrar con passkey",
+      passkeyAction: "Entrar con llave de acceso",
       passkeyRefused:
-        "Esa passkey no ha podido iniciar tu sesión. Este servidor conoce las passkeys tal como estaban la última vez que llevó el local. No se ha cambiado nada.",
-      passkeyExpired: "La solicitud de passkey ha caducado. No se ha cambiado nada.",
-      passkeyCancelled: "El inicio de sesión con passkey no ha terminado.",
+        "Esa llave de acceso no ha podido iniciar tu sesión. Este servidor conoce las llaves de acceso tal como estaban la última vez que llevó el local. No se ha cambiado nada.",
+      passkeyExpired: "La solicitud de llave de acceso ha caducado. No se ha cambiado nada.",
+      passkeyCancelled: "El inicio de sesión con llave de acceso no ha terminado.",
       totpRequired: "Se requiere un código del autenticador.",
       notPermitted:
         "Esta cuenta no puede descargar los datos de este servidor. No se ha cambiado nada.",
@@ -367,11 +367,11 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       busy: "Este servidor xa está a crear o ficheiro.",
       signInRefused:
         "O correo electrónico e o contrasinal non coinciden con ningunha conta deste servidor. As contas son as da última vez que este servidor se encargou do local. Non se cambiou nada.",
-      passkeyAction: "Inicia sesión cunha chave de acceso",
+      passkeyAction: "Inicia sesión cunha clave de acceso",
       passkeyRefused:
-        "Non se puido iniciar sesión con esa chave de acceso. As chaves son as da última vez que este servidor se encargou do local. Non se cambiou nada.",
-      passkeyExpired: "A solicitude da chave de acceso caducou. Non se cambiou nada.",
-      passkeyCancelled: "Non se completou o inicio de sesión coa chave de acceso.",
+        "Non se puido iniciar sesión con esa clave de acceso. As claves de acceso son as da última vez que este servidor se encargou do local. Non se cambiou nada.",
+      passkeyExpired: "A solicitude da clave de acceso caducou. Non se cambiou nada.",
+      passkeyCancelled: "Non se completou o inicio de sesión coa clave de acceso.",
       totpRequired: "Cómpre un código do autenticador.",
       notPermitted: "Esta conta non pode descargar os datos deste servidor. Non se cambiou nada.",
     },

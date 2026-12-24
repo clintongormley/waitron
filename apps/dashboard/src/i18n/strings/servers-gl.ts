@@ -15,7 +15,7 @@ export const galicianServers = {
   "servers.handover_no_password":
     "Esta conta non ten o contrasinal necesario para iniciar sesión no servidor de reserva.",
   "servers.handover_password":
-    "No servidor de reserva precisarás o teu contrasinal de administración e o código actual da aplicación de autenticación, se a tes configurada. As chaves de acceso e os códigos de recuperación non permiten completar o traspaso.",
+    "No servidor de reserva precisarás o teu contrasinal de administración e o código actual da aplicación de autenticación, se a tes configurada. As claves de acceso e os códigos de recuperación non permiten completar o traspaso.",
   "servers.handover_reconnect": "Non se puido consultar o progreso do traspaso.",
   "servers.handover_check": "Comproba o progreso",
   ...RESET_BOX.gl,

@@ -224,16 +224,16 @@ export const handoverEs: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.change_email_label": "Cambiar correo electrónico",
   "handover.emergency.sign_in_with": "Identificarse con",
   "handover.emergency.use_password": "Usar tu contraseña",
-  "handover.emergency.use_passkey": "Usar tu passkey",
+  "handover.emergency.use_passkey": "Usar tu llave de acceso",
   "handover.emergency.sign_in_password": "Identificarse con contraseña",
-  "handover.emergency.passkey_failed": "Tu passkey no te ha identificado.",
+  "handover.emergency.passkey_failed": "Tu llave de acceso no te ha identificado.",
   "handover.emergency.passkey_wrong_address":
-    "Las passkeys del servidor en {address} no se pueden usar en esta dirección.",
-  "handover.emergency.passkey_again": "Hay que volver a comprobar tu passkey.",
+    "Las llaves de acceso del servidor en {address} no se pueden usar en esta dirección.",
+  "handover.emergency.passkey_again": "Hay que volver a comprobar tu llave de acceso.",
   "handover.emergency.passkey_lapsed":
-    "Tu identificación con passkey en el servidor de reserva ha caducado.",
+    "Tu identificación con llave de acceso en el servidor de reserva ha caducado.",
   "handover.emergency.held_passkey_refused":
-    "La copia de este servidor de reserva no ha aceptado tu passkey.",
+    "La copia de este servidor de reserva no ha aceptado tu llave de acceso.",
   "handover.emergency.copy": "Copia guardada en este servidor de reserva",
   "handover.emergency.copy_changed": "La copia cambió mientras la leías.",
   "handover.emergency.latest_activity": "Última venta o pedido en esta copia",

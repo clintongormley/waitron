@@ -37,16 +37,16 @@ export const handoverGl: Record<keyof typeof handoverEn, string> = {
   "handover.emergency.change_email_label": "Cambia o correo electrónico",
   "handover.emergency.sign_in_with": "Identificarse con",
   "handover.emergency.use_password": "Usa o teu contrasinal",
-  "handover.emergency.use_passkey": "Usa a túa chave de acceso",
+  "handover.emergency.use_passkey": "Usa a túa clave de acceso",
   "handover.emergency.sign_in_password": "Inicia sesión co contrasinal",
-  "handover.emergency.passkey_failed": "A túa chave de acceso non te identificou.",
+  "handover.emergency.passkey_failed": "A túa clave de acceso non te identificou.",
   "handover.emergency.passkey_wrong_address":
-    "As chaves de acceso do servidor en {address} non se poden usar neste enderezo.",
-  "handover.emergency.passkey_again": "Hai que volver comprobar a túa chave de acceso.",
+    "As claves de acceso do servidor en {address} non se poden usar neste enderezo.",
+  "handover.emergency.passkey_again": "Hai que volver comprobar a túa clave de acceso.",
   "handover.emergency.passkey_lapsed":
-    "A túa identificación con chave de acceso no servidor de reserva caducou.",
+    "A túa identificación con clave de acceso no servidor de reserva caducou.",
   "handover.emergency.held_passkey_refused":
-    "A copia deste servidor de reserva non aceptou a túa chave de acceso.",
+    "A copia deste servidor de reserva non aceptou a túa clave de acceso.",
   "handover.emergency.copy": "Copia gardada neste servidor de reserva",
   "handover.emergency.selected_backup": "Copia de seguridade seleccionada",
   "handover.emergency.followed": "Última copia do servidor principal",

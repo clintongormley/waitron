@@ -122,3 +122,7 @@ it("still sees bucket beside the field's name, a placeholder, or in a longer wor
   expect(saysBucket("Your S3bucket is full")).toBe(true);
   expect(saysBucket("Bucket names for {bucket}; los nombres de los buckets")).toBe(false);
 });
+
+it("translates passkeys in Spanish", () => {
+  expect(texts("es").filter(([, text]) => /\bpasskeys?\b/i.test(text))).toEqual([]);
+});

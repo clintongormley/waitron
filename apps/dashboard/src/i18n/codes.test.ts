@@ -171,7 +171,7 @@ it("strips a region subtag before the language lookup", () => {
 });
 
 it("defaults to the active locale when none is passed", () => {
-  expect(codeMessage("passkey.registered")).toBe("Passkey añadida");
+  expect(codeMessage("passkey.registered")).toBe("Llave de acceso añadida");
   setLocale("en");
   expect(codeMessage("passkey.registered")).toBe("Passkey added");
 });

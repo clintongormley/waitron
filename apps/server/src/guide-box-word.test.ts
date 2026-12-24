@@ -136,3 +136,7 @@ describe("the user guides' name for the till's screen of tables", () => {
     expect(hits("Open **Floor plans**.", escaped("**Floor**"))).toEqual([]);
   });
 });
+
+it.each(pages("es"))("%s translates passkeys in Spanish", (_file, text) => {
+  expect(text).not.toMatch(/\bpasskeys?\b/i);
+});
