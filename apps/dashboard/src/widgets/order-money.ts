@@ -107,6 +107,37 @@ export function changedRefund(message: string, close: () => void) {
 }
 
 export const moneyStyles = [
+  css`
+    .read-kept > .first-read-notice.inline {
+      margin-block-end: var(--wt-space-3);
+    }
+    .nutrition {
+      font-size: var(--wt-font-size-sm);
+      margin-block: var(--wt-space-1) var(--wt-space-3);
+    }
+    section {
+      margin-block: var(--wt-space-4);
+    }
+    h3 {
+      font-size: var(--wt-font-size-md);
+      margin: 0 0 var(--wt-space-2);
+    }
+    ul {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+    li {
+      margin-block: var(--wt-space-2);
+    }
+    a {
+      color: var(--wt-color-primary-text);
+    }
+    [data-test="delivery-history"] {
+      overflow-wrap: anywhere;
+    }
+  `,
+
   ui.wayLinesStyles,
   ui.refundStepStyles,
   ui.fieldFeedbackStyles,
