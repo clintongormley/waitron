@@ -137,7 +137,11 @@ function watchAvailability(
         (result) => page.dishResult(result),
       )
     : undefined;
-  if (refreshTable) page.sendDish = (dish) => void refresh(undefined, undefined, dish);
+  if (refreshTable)
+    page.sendDish = (dish) => {
+      page.dishResult("pending");
+      void refresh(undefined, undefined, dish);
+    };
   page.orderState = "pending";
   let timer: number | undefined;
   let request: AbortController | undefined;
