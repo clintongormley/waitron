@@ -146,6 +146,7 @@ export class AeatCertificateDiagnosis extends LitElement {
       const outcome = await this.permissionContinuation.signIn({
         permission: "system.manage",
         signal: this.#login.signal,
+        sourceChosenAgain: true,
       });
       if (outcome === "stopped") clearDiagnosisReturn(this.permissionContinuation);
     } catch {

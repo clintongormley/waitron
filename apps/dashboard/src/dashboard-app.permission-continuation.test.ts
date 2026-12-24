@@ -689,15 +689,19 @@ it("keeps the refund sign-in open on Check card payments while its password is c
   await vi.waitFor(() => expect(inScreen("[data-test=check-bill-refund-br-1]")).not.toBeNull());
   expect(first.isConnected).toBe(false);
   expect(inScreen("[data-test=bill-permission-sign-in]")).toBeNull();
+  expect(resolveStuckBillRefund).toHaveBeenCalledOnce();
   expect(h.logout).not.toHaveBeenCalled();
 });
 
 it("keeps the menu deletion sign-in open while its password is checked", async () => {
-  const getMenuDeleteImpact = vi.fn().mockRejectedValue({
+  const getMenuDeleteImpact = vi
+    .fn()
+    .mockResolvedValue({ productCount: 0, periods: [], defaultChoices: null, dependants: [] });
+  const deleteMenu = vi.fn().mockRejectedValue({
     code: "authorization.not_permitted",
     params: { permission: "menu.manage" },
   });
-  const api = { getMenuDeleteImpact, deleteMenu: vi.fn() };
+  const api = { getMenuDeleteImpact, deleteMenu };
   evidenceView = (ctx) =>
     html`<dashboard-menu-delete-dialog
       .menu=${{ id: "winter", name: "Winter", kind: "menu" }}
@@ -710,13 +714,15 @@ it("keeps the menu deletion sign-in open while its password is checked", async (
       "dashboard-menu-delete-dialog",
     );
   const shared = () => deleteDialog()?.shadowRoot?.querySelector("wt-delete-dialog") ?? null;
-  await vi.waitFor(() =>
-    expect(
-      shared()?.shadowRoot?.querySelector('[data-test="delete-secondary"]') ?? null,
-    ).not.toBeNull(),
-  );
+  const button = (name: string) =>
+    shared()?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-button"]>(
+      `[data-test="delete-${name}"]`,
+    ) ?? null;
+  await vi.waitFor(() => expect(button("confirm")?.disabled).toBe(false));
+  button("confirm")!.click();
+  await vi.waitFor(() => expect(button("secondary")).not.toBeNull());
   const first = deleteDialog()!;
-  shared()!.shadowRoot!.querySelector<HTMLElement>('[data-test="delete-secondary"]')!.click();
+  button("secondary")!.click();
   await vi.waitFor(() => expect(dialog(h.app)?.open).toBe(true));
 
   const submitted = held<{ personId: string; offerPasskey: boolean }>();
@@ -730,8 +736,9 @@ it("keeps the menu deletion sign-in open while its password is checked", async (
   h.setMe(identity(["fiscal.view", "menu.manage"]));
   submitted.resolve({ personId: "reader", offerPasskey: false });
   await vi.waitFor(() => expect(dialog(h.app)).toBeNull());
-  await vi.waitFor(() => expect(deleteDialog()).not.toBeNull());
+  await vi.waitFor(() => expect(button("confirm")?.disabled).toBe(false));
   expect(first.isConnected).toBe(false);
+  expect(deleteMenu).toHaveBeenCalledOnce();
   expect(h.logout).not.toHaveBeenCalled();
 });
 
@@ -814,7 +821,7 @@ it("keeps the fiscal filing administrator sign-in open while its password is che
 });
 
 it("reopens the fiscal filing case with its typed description after an administrator signs in", async () => {
-  const { h, screen, inScreen, putRight } = await mountFilingCase();
+  const { h, screen, inScreen, putRight, filingRequest } = await mountFilingCase();
   const typed = "Corrected meal description";
   typeDescription(inScreen, typed);
   const first = screen()!;
@@ -837,6 +844,8 @@ it("reopens the fiscal filing case with its typed description after an administr
   ).toBe(typed);
   expect(putRight()?.textContent).toContain("Send the correction");
   expect(putRight()?.disabled).toBe(false);
+  // One read of the page before the sign-in and one after; nothing was sent.
+  expect(filingRequest).toHaveBeenCalledTimes(2);
 });
 
 it("reopens a replacement invoice's case with its chosen operation date after an administrator signs in", async () => {
@@ -1286,41 +1295,41 @@ it("keeps a filing send in view when Back is pressed until its outcome arrives",
   expect(inScreen("[data-test=case-changed]")).not.toBeNull();
 });
 
-it.each(["orders.settlement", "bookings.close-choice"])(
-  "shows the sign-in explanation for %s",
-  async (key) => {
-    const { app, continuation } = await mount();
-    const result = continuation.signIn({
-      permission: "payment.take",
-      signal: new AbortController().signal,
-      handOver: { key, value: {} },
-    });
-    await vi.waitFor(() => expect(dialog(app)?.open).toBe(true));
-    const prompt = dialog(app)!;
-    const paragraphs = [...prompt.querySelectorAll("p")].map((p) => p.textContent);
-    if (key === "orders.settlement") {
-      expect(paragraphs).toEqual(["Signing in changes the dashboard account."]);
-    } else {
-      expect(paragraphs[0]).toContain("the action will not run automatically");
-      expect(paragraphs[1]).toContain("Stop closes this sign-in");
-    }
-    prompt.querySelector<HTMLElement>("[data-test=permission-stop]")!.click();
-    await expect(result).resolves.toBe("stopped");
-  },
-);
+const ACCOUNT_CHANGE = "Signing in changes the dashboard account.";
+const STOP_EXPLANATION =
+  "Stop closes this sign-in. A sign-in already submitted can still change the dashboard account; the dashboard will read the actual session afterwards.";
 
 it.each([
-  ["venue.configure", "Signing in changes the dashboard account."],
   [
-    "system.manage",
-    "Signing in changes the dashboard account. Choose the source again after signing in; the action will not run automatically.",
+    "an order's settlement",
+    { handOver: { key: "orders.settlement", value: {} } },
+    [ACCOUNT_CHANGE],
   ],
-])("a sign-in for %s says what it changes", async (permission, sentence) => {
+  [
+    "a booking's payment",
+    { handOver: { key: "bookings.close-choice", value: {} } },
+    [ACCOUNT_CHANGE, STOP_EXPLANATION],
+  ],
+  ["an ordinary action", {}, [ACCOUNT_CHANGE, STOP_EXPLANATION]],
+  [
+    "a source chosen again",
+    { sourceChosenAgain: true },
+    [
+      `${ACCOUNT_CHANGE} Choose the source again after signing in; the action will not run automatically.`,
+      STOP_EXPLANATION,
+    ],
+  ],
+] as const)("a sign-in for %s says what it changes", async (_case, asked, sentences) => {
   const { app, continuation } = await mount();
-  const result = continuation.signIn({ permission, signal: new AbortController().signal });
+  const result = continuation.signIn({
+    permission: "system.manage",
+    signal: new AbortController().signal,
+    ...asked,
+  });
   await vi.waitFor(() => expect(dialog(app)?.open).toBe(true));
-  expect(dialog(app)!.querySelector("p")!.textContent).toBe(sentence);
-  dialog(app)!.querySelector<HTMLElement>("[data-test=permission-stop]")!.click();
+  const prompt = dialog(app)!;
+  expect([...prompt.querySelectorAll("p")].map((p) => p.textContent)).toEqual(sentences);
+  prompt.querySelector<HTMLElement>("[data-test=permission-stop]")!.click();
   await expect(result).resolves.toBe("stopped");
 });
 

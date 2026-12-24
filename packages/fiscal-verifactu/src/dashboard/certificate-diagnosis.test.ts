@@ -113,7 +113,9 @@ it("offers real permission sign-in to a reader, with no request or replay", asyn
     readOnly: true,
   });
   await click(panel, "diagnosis-sign-in");
-  expect(auth.hook.signIn).toHaveBeenCalledOnce();
+  expect(auth.hook.signIn).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ sourceChosenAgain: true }),
+  );
   auth.change(["system.manage"]);
   login.resolve("signed-in");
   await panel.updateComplete;

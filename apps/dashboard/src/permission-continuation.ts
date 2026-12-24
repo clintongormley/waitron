@@ -42,6 +42,7 @@ interface Pending {
   resolve: (outcome: Outcome) => void;
   started: boolean;
   handOver?: DashboardHandOver;
+  sourceChosenAgain?: true;
 }
 
 export class PermissionContinuation implements DashboardPermissionContinuation {
@@ -74,10 +75,9 @@ export class PermissionContinuation implements DashboardPermissionContinuation {
     return this.#pending?.handOver?.key === ORDER_SETTLEMENT;
   }
   get explanationKey() {
-    return this.resumesSettlement ||
-      ["hardware.manage", "venue.configure"].includes(this.#pending?.permission ?? "")
-      ? "permission_sign_in.account_change"
-      : "permission_sign_in.explanation";
+    return this.#pending?.sourceChosenAgain
+      ? "permission_sign_in.explanation"
+      : "permission_sign_in.account_change";
   }
   get unresolved(): boolean {
     return this.#needsReconciliation || this.#reconciling;
@@ -108,10 +108,12 @@ export class PermissionContinuation implements DashboardPermissionContinuation {
     permission,
     signal,
     handOver,
+    sourceChosenAgain,
   }: {
     permission: string;
     signal: AbortSignal;
     handOver?: DashboardHandOver;
+    sourceChosenAgain?: true;
   }): Promise<Outcome> {
     if (signal.aborted || this.#pending !== undefined || this.unresolved)
       return Promise.resolve("stopped");
@@ -124,6 +126,7 @@ export class PermissionContinuation implements DashboardPermissionContinuation {
         resolve,
         started: false,
         handOver,
+        sourceChosenAgain,
       };
       this.#pending = pending;
       signal.addEventListener("abort", pending.abort, { once: true });
