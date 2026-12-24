@@ -161,6 +161,16 @@ function payment(workingOrderId: string, initiate: PolledPaymentProvider["initia
   };
 }
 
+it("refuses collection at opening and reserves the first prepared time only once", async () => {
+  vi.setSystemTime(at("11:00"));
+  const opening = at("12:00").toISOString();
+  const first = at("12:11").toISOString();
+  expect(await send(order(opening))).toMatchObject(changed(change("time_closed")));
+  await placed(order(first));
+  expect((await saved()).times).toMatchObject([{ wantedAt: first, prepareAt: opening }]);
+  expect(await send(order(first))).toMatchObject(changed(change("time_full")));
+});
+
 it("saves the order for the time asked and answers with its key", async () => {
   const body = order("2026-10-05T11:00:00Z", { name: "  Sam ", email: " sam@example.org " });
   const { workingOrderId, orderKey } = await placed(body);

@@ -47,7 +47,8 @@ export function collectionTimes(
 ): CollectionTime[] {
   const { settings, closed, counts, routes } = options;
   const at = Date.parse(service.clock.at);
-  const ready = at + settings.preparationMinutes * 60000;
+  const preparation = settings.preparationMinutes * 60000;
+  const ready = at + preparation;
   if (!Number.isSafeInteger(settings.intervalMinutes) || settings.intervalMinutes < 1)
     throw new RangeError("Invalid collection interval");
   const step = settings.intervalMinutes * 60000;
@@ -61,7 +62,10 @@ export function collectionTimes(
   });
   const open = (when: number) => !closures.some(({ start, end }) => start <= when && when < end);
   const openNow =
-    open(at) && service.runs.some((run) => run.start <= service.minute && service.minute < run.end);
+    open(at) &&
+    service.runs.some(
+      (run) => run.menuIds.length && run.start <= service.minute && service.minute < run.end,
+    );
   const times: CollectionTime[] = [];
   const runs = service.runs.map((run) => ({
     run,
@@ -69,10 +73,29 @@ export function collectionTimes(
     end: instant(run.end),
   }));
   const slots: number[] = [];
-  for (const { run, start, end } of runs) {
-    if (!run.menuIds[0]) continue;
-    for (let slot = start; slot < end; slot += step) if (open(slot)) slots.push(slot);
-  }
+  let opening = 0;
+  const periods = runs.map(({ run, start, end }, index) => {
+    if (runs[index - 1]?.end !== start) opening = start;
+    const first = opening + preparation;
+    const regular: number[] = [];
+    for (let slot = start; slot < end; slot += step) if (open(slot)) regular.push(slot);
+    const candidates = new Set([
+      ...regular,
+      first,
+      ...closures.map((range) => range.end + preparation),
+    ]);
+    const offered = [...candidates]
+      .filter(
+        (slot) =>
+          slot >= start &&
+          slot < end &&
+          slot >= first &&
+          !closures.some((range) => range.start <= slot && slot < range.end + preparation),
+      )
+      .sort((a, b) => a - b);
+    if (run.menuIds.length) slots.push(...(offered.length ? offered : regular));
+    return { run, start, end, offered };
+  });
   if (!slots.length) return [];
   const nearest = (when: number) =>
     slots.reduce((best, slot) => (Math.abs(slot - when) <= Math.abs(best - when) ? slot : best));
@@ -85,7 +108,7 @@ export function collectionTimes(
     const slot = nearest(when);
     booked.set(slot, (booked.get(slot) ?? 0) + orders);
   }
-  for (const { run, start, end } of runs) {
+  for (const { run, start, end, offered } of periods) {
     const menuId = run.menuIds[0];
     if (!menuId) continue;
     if (ready >= end) continue;
@@ -94,7 +117,7 @@ export function collectionTimes(
     );
     const cutoff = stops.length ? Math.min(end, Math.max(...stops)) : end;
     const offer = (wanted: number, counted: number, now: boolean) => {
-      const starts = wanted - settings.preparationMinutes * 60000;
+      const starts = wanted - preparation;
       const countedAt = new Date(counted).toISOString();
       if (starts >= cutoff || !open(wanted)) return;
       ((booked.get(counted) ?? 0) >= settings.limit ? full : times).push({
@@ -106,7 +129,7 @@ export function collectionTimes(
       });
     };
     if (start <= ready && openNow) offer(ready, nearest(ready), true);
-    for (let wanted = start; wanted < end; wanted += step) {
+    for (const wanted of offered) {
       if (wanted > ready || (wanted === ready && !openNow)) offer(wanted, wanted, false);
     }
   }
@@ -149,14 +172,15 @@ export async function readCollectionTimes(
   const counts = new Map(slots.map(({ slot, orders }) => [slot, orders]));
   const read = async (when: Date, day = today) => {
     const { service, closed, endAt, menus } = day;
-    const current = service?.runs.find(({ end }) => end > service.minute);
+    const online = service?.runs.filter((run) => run.menuIds.length) ?? [];
+    const current = service && online.find(({ end }) => end > service.minute);
     const menu = menus.find(({ menuId }) => menuId === current?.menuIds[0]) ?? null;
     if (!service || !enabled) return { times: [], endAt, menus, menu };
     const routes = new Map<string, (PreparationRoute | null)[]>();
     if (live) {
       let resolver;
       let soldOut: Set<string> | undefined;
-      for (const run of service.runs) {
+      for (const run of online) {
         if (routes.has(run.periodId) || !run.offsets.some(({ minutes }) => minutes < 0)) continue;
         resolver ??= await routingAt(tx, when, { runningPeriod: async () => null });
         const documents = day === today ? menus.map(({ document }) => document) : [];
@@ -182,8 +206,17 @@ export async function readCollectionTimes(
   if (!times.length && (live || !full.length)) {
     for (let i = 0; i < 7 && next && !(enabled ? reopensAt : menu); i++) {
       const when = new Date(next);
-      const later = await read(when, await collectionDay(tx, zoneId, when));
-      reopensAt = later.times[0]?.wantedAt ?? null;
+      const day = await collectionDay(tx, zoneId, when);
+      const later = await read(when, day);
+      const first = later.times[0];
+      if (first && day.service) {
+        const service = day.service;
+        const run = service.runs.find(
+          ({ end }) => lastOrdersInstant(service, end) > first.wantedAt,
+        )!;
+        const start = lastOrdersInstant(service, run.start);
+        reopensAt = first.startsAt < start ? start : first.startsAt;
+      }
       menu ??= later.menu;
       next = later.endAt;
     }

@@ -101,6 +101,8 @@ Selecciona un bloc per canviar-ne el rol o el nombre de persones. Arrossega’n 
 
 Obre **Períodes** a **Configuració del local**, al costat de **Calendari**. Tria una fila per editar-la, o **Afegeix un període** per crear-ne un. Per mantenir la llista oberta mentre edites en un ordinador, fes clic amb el botó dret a la fila o a **Edita** del seu menú **⋮** i obre l’enllaç en una pestanya nova. Fes servir el menú **⋮** de la fila per editar-la o eliminar-la. A la setmana habitual o en un dia especial, tria el llapis del costat d’un període per editar-ne els detalls. Obre l’enllaç del llapis en una pestanya nova per editar el període a **Períodes**.
 
+A **Formes de demanar**, obre **Recollida**. El servidor fa servir el **Temps de preparació** per calcular la primera recollida en obrir i després de cada pausa. Si obres a les 12:00 i fixes 20 minuts de preparació i 15 minuts entre recollides, els clients poden triar les 12:20, les 12:30, les 12:45 i així successivament. Si el període següent comença a les 16:00 sense pausa, poden recollir la comanda a les 16:00.
+
 Publica la carta Terrassa i obre Migdia a **Períodes**. A **Carta per zona**, tria Terrassa per a la terrassa i prem **Desa**. Deixa el menjador a **Hereta** per fer servir la **Carta per als clients** del període.
 
 Obre **Color** per veure quins altres períodes del departament fan servir cada color. L’editor de temporades mostra quines altres temporades fan servir cada color.
