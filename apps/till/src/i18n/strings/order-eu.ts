@@ -7,6 +7,7 @@ export const basqueOrderEntry = {
   "close_paid.email": "Itxi eta bidali e-postaz",
   "close_paid.closed": "Kontua itxita.",
   "deferred_close.close": "Itxi kontua",
+  "payment.receipt_no_way": "Tiketa ezin da inprimatu, ezta e-postaz bidali ere.",
   "product_info.add": "Gehitu eskaerari",
   "product_info.dietary": "Dieta",
   "product_info.not_reviewed": "Alergenoak berrikusteko daude",

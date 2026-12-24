@@ -1133,8 +1133,8 @@ exemplo **Pedido 5 novos · +36,50 €**. Tócao para ver o pedido e envialo de
 
 En **Pedido**, ao pé da pantalla tes **Carta**, **Cobra** co importe da conta e **Envía** co
 número de pratos que vas enviar, por exemplo **Envía 5**. Cando nunha conta aberta non queda nada por
-pagar, en lugar de **Cobra** e **Envía** aparecen os [botóns para pechala](table-service.md#close-paid-bill). Unha vez pagada toda a mesa e sen
-pratos por enviar, verás **Carta** e **Pecha a mesa**. A cabeceira de cada quenda de pratos novos
+pagar, en lugar de **Cobra** e **Envía** aparecen os [botóns para pechala](table-service.md#close-paid-bill). Unha vez pagadas e pechadas todas as
+contas con pratos, e sen pratos por enviar, verás **Carta** e **Pecha a mesa**. A cabeceira de cada quenda de pratos novos
 indica cando van á cociña. Os pratos coa marca **envíase agora** van cando envías o pedido.
 Unha quenda en espera agarda ata que a mandes preparar. En calquera rolda, envía xuntos os pratos
 para compartir e os principais para que empecen a preparar os de compartir e deixen os principais
@@ -1344,7 +1344,8 @@ agora. Aparecen en **Os teus cambios aínda non se gardaron.**, con **Descarta o
 o pedido**. Se cobran a conta noutro punto de venda, segues a vela coa marca **Pagada**. Deixa a
 conta aberta para ver os pratos que lle envíen desde outro punto de venda.
 
-Cando estea todo pagado e non queden pratos por enviar, escolle **Pecha a mesa** debaixo do pedido
+Cando todas as contas con pratos estean pagadas e pechadas e non queden pratos por enviar, escolle
+**Pecha a mesa** debaixo do pedido
 cando marchen os comensais. Se piden outra rolda, no móbil toca **Carta** a carón dese botón ou,
 nunha pantalla ancha, toca un prato. Ábrese unha conta baleira para a rolda.
 
@@ -2348,8 +2349,8 @@ despois abre **Documento para o cliente**. Escolle aí outra impresora, ou
 **Envía por correo electrónico** cando se ofreza.
 
 Estes botóns non aparecen mentres a conta ten pratos sen enviar, agás nun mostrador que cobra antes de
-enviar. Tampouco aparecen mentres hai un pagamento con tarxeta ou unha devolución en curso, nunha conta
-reaberta nin nunha conta de 0,00 € que só ten unha propina.
+enviar. Tampouco aparecen mentres hai un pagamento con tarxeta ou unha devolución en curso, nin nunha conta
+reaberta.
 
 ## Descontar o pagamento dunha reserva {#booking-payment}
 

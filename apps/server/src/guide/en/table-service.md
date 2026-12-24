@@ -1020,8 +1020,8 @@ new · +€36.50**: tap it to see the order and send it from there.
 
 On **Order**, the bottom of the screen keeps **Menu**, **Pay** with the bill's amount, and **Send**
 with the number of dishes it will send, such as **Send 5**. When an open bill has nothing left to pay, the
-[buttons that close it](table-service.md#close-paid-bill) take the place of **Pay** and **Send**. Once the table is paid in full and there
-are no dishes to send, it shows **Menu** and **Finish table**. Each course heading over your new dishes
+[buttons that close it](table-service.md#close-paid-bill) take the place of **Pay** and **Send**. Once every bill with dishes is paid in
+full and closed, and there are no dishes to send, it shows **Menu** and **Finish table**. Each course heading over your new dishes
 shows when they go to the kitchen. Dishes marked **sends now** go when you send. A held course waits until
 you fire it. On any round, send sharing plates and mains together to start the sharing plates and
 hold the mains. In the Spanish demo, Drinks go straight to their station and you can serve them
@@ -1225,8 +1225,8 @@ have not been saved.**, with **Discard changes** and **Update the order**. A bil
 till stays on your screen, marked **Paid**. Keep the bill open to see dishes another till sends
 to it.
 
-When the table is paid in full and there are no dishes to send, choose **Finish table** below the
-order when the guests leave. For another round, tap **Menu** next to it on a phone or tap a dish on
+When every bill with dishes is paid in full and closed, and there are no dishes to send, choose
+**Finish table** below the order when the guests leave. For another round, tap **Menu** next to it on a phone or tap a dish on
 a wide till. The till opens an empty bill for the round.
 
 Otherwise, the foot keeps **Pay** and **Send**, or shows the
@@ -2146,8 +2146,7 @@ If this device has no printer assigned for the document, **Close and print** clo
 **Customer document**. Choose another printer there, or **Send by email** when it is offered.
 
 You do not see these buttons while the bill has unsent dishes, except at a Counter that takes payment
-before sending. Nor do you see them while a card payment or refund is under way, on a reopened bill, or
-on a €0.00 bill that holds only a tip.
+before sending. Nor do you see them while a card payment or refund is under way, or on a reopened bill.
 
 ## Take off a booking's payment {#booking-payment}
 

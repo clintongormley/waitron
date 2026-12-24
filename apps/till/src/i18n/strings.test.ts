@@ -1285,28 +1285,59 @@ it("words closing a paid bill in every language the till ships", () => {
     "close_paid.email",
     "close_paid.closed",
     "deferred_close.close",
+    "payment.receipt_no_way",
   ] as const;
   const shown = Object.keys(catalogues)
     .filter((locale) => locale.includes("-"))
     .map((locale) => [locale, ...words.map((key) => t(key, locale))]);
   expect(shown.sort()).toEqual([
-    ["ca-ES", "Tanca i imprimeix", "Tanca i envia per correu", "Compte tancat.", "Tanca el compte"],
+    [
+      "ca-ES",
+      "Tanca i imprimeix",
+      "Tanca i envia per correu",
+      "Compte tancat.",
+      "Tanca el compte",
+      "El tiquet no es pot imprimir ni enviar per correu electrònic.",
+    ],
     [
       "ca-ES-valencia",
       "Tanca i imprimix",
       "Tanca i envia per correu",
       "Compte tancat.",
       "Tanca el compte",
+      "El tiquet no es pot imprimir ni enviar per correu electrònic.",
     ],
-    ["en-GB", "Close and print", "Close and email", "Bill closed.", "Close bill"],
+    [
+      "en-GB",
+      "Close and print",
+      "Close and email",
+      "Bill closed.",
+      "Close bill",
+      "The receipt cannot be printed or emailed.",
+    ],
     [
       "es-ES",
       "Cerrar e imprimir",
       "Cerrar y enviar por correo",
       "Cuenta cerrada.",
       "Cerrar cuenta",
+      "El ticket no se puede imprimir ni enviar por correo.",
     ],
-    ["eu-ES", "Itxi eta inprimatu", "Itxi eta bidali e-postaz", "Kontua itxita.", "Itxi kontua"],
-    ["gl-ES", "Pecha e imprime", "Pecha e envía por correo", "Conta pechada.", "Pecha a conta"],
+    [
+      "eu-ES",
+      "Itxi eta inprimatu",
+      "Itxi eta bidali e-postaz",
+      "Kontua itxita.",
+      "Itxi kontua",
+      "Tiketa ezin da inprimatu, ezta e-postaz bidali ere.",
+    ],
+    [
+      "gl-ES",
+      "Pecha e imprime",
+      "Pecha e envía por correo",
+      "Conta pechada.",
+      "Pecha a conta",
+      "O tícket non se pode imprimir nin enviar por correo.",
+    ],
   ]);
 });

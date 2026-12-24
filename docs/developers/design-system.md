@@ -859,6 +859,11 @@ This shows the payment breakdown without adding refund controls to the order.
 On tables and at the Counter, the last line uses the title size for both the label and the amount
 when the bill has money left to pay or an overpayment. Total and Paid stay at body size.
 
+When an open bill has nothing left to pay, pass `closes` to draw **Close and print** and **Close and
+email** in place of **Pay** and **Send**. With neither `print` nor `email`, the foot draws **Close bill**
+under a line saying the receipt cannot be printed or emailed. Set `waiting` to grey the buttons. On the
+Counter pass `CounterFoot.closes`, with `saves` when Pay's checks and save come first.
+
 For a table ready to finish, pass `onFinish`
 and set `payAmount` and `sendCount` to `null`. The footer uses the main button for **Finish table**.
 Keep the table order's action size at the `wt-foot-button-bar` default of 52 px at both widths.

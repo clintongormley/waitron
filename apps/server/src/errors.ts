@@ -607,9 +607,9 @@ declare module "@waitron/shared" {
     "session.person_not_signed_in": { personId: string | null };
     // `working_order.not_found` is declared in @waitron/db's errors.ts.
     /**
-     * An edit was made from a copy of an OPEN order that another write has since changed: the
-     * `revision` the edit carried is not the order's. `revision` is the order's current one; the
-     * caller reloads the order and edits again.
+     * An edit or a close was made from a copy of an order that another write has since changed: the
+     * `revision` it carried is not the order's. `revision` is the order's current one; the caller
+     * reloads the order and tries again.
      */
     "working_order.out_of_date": { workingOrderId: string; revision: number };
     "working_order.automatic_settlement": Record<string, never>;

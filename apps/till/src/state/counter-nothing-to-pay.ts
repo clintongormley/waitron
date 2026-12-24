@@ -6,7 +6,8 @@ import type { storedInvoiceOf } from "./bill-state.js";
 import type { WorkingOrderStore } from "./working-order.js";
 import { definitelyRefused } from "./write-answer.js";
 
-/** What the Counter's payment at 0.00 reads and changes in the till, for the order in the basket. */
+/** What closing or paying the Counter's order at 0.00 reads and changes in the till, for the order in
+ * the basket. */
 export interface CounterNothingToPay {
   api: TillApi;
   placed: boolean;

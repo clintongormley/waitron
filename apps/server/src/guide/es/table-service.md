@@ -1065,8 +1065,8 @@ nuevos · +36,50 €**: tócalo para ver el pedido y enviarlo desde allí.
 En **Pedido**, la parte de abajo de la pantalla mantiene **Carta**, **Cobrar** con el importe de la
 cuenta y **Enviar** con el número de platos que enviará, como **Enviar 5**. Cuando en una cuenta
 abierta no queda nada por pagar, en lugar de **Cobrar** y **Enviar** aparecen los
-[botones para cerrarla](table-service.md#close-paid-bill). Si la mesa está pagada
-por completo y no quedan platos por enviar, aparecen **Carta** y **Cerrar mesa**. Cada título de orden del
+[botones para cerrarla](table-service.md#close-paid-bill). Si todas las cuentas con platos están pagadas
+por completo y cerradas, y no quedan platos por enviar, aparecen **Carta** y **Cerrar mesa**. Cada título de orden del
 plato indica cuándo salen los platos nuevos. Si un orden está en espera, queda pendiente hasta que
 lo marches. En cualquier ronda, envía Pica pica y Platos principales juntos para
 que salga primero el Pica pica. En la demostración española, las Bebidas van directamente a su
@@ -1284,8 +1284,8 @@ aparecen bajo **Tus cambios no se han guardado.**, con **Descartar cambios** y *
 pedido**. Una cuenta cobrada en otra caja sigue en tu pantalla, marcada como **Pagada**. Deja la
 cuenta abierta para ver los platos que envía otra caja.
 
-Si la mesa está pagada por completo y no quedan platos por enviar, elige **Cerrar mesa** al pie del
-pedido cuando se vayan los clientes. Para otra ronda, toca **Carta** junto a ese botón en el móvil o
+Si todas las cuentas con platos están pagadas por completo y cerradas, y no quedan platos por enviar,
+elige **Cerrar mesa** al pie del pedido cuando se vayan los clientes. Para otra ronda, toca **Carta** junto a ese botón en el móvil o
 toca un plato en una pantalla ancha. Se abre una cuenta vacía para la ronda.
 
 En los demás casos, el pie mantiene **Cobrar** y **Enviar**, o muestra los
@@ -2262,8 +2262,8 @@ cuenta y después abre **Documento para el cliente**. Elige ahí otra impresora,
 **Enviar por correo electrónico** cuando se ofrezca.
 
 Estos botones no aparecen mientras la cuenta tiene platos sin enviar, salvo en un mostrador que cobra
-antes de enviar. Tampoco aparecen mientras hay un pago con tarjeta o una devolución en curso, en una
-cuenta reabierta ni en una cuenta de 0,00 € que solo tiene una propina.
+antes de enviar. Tampoco aparecen mientras hay un pago con tarjeta o una devolución en curso, ni en una
+cuenta reabierta.
 
 ## Descontar el pago de una reserva {#booking-payment}
 

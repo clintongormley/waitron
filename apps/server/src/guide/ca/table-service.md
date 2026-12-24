@@ -1013,8 +1013,8 @@ plats nous · +36,50 €**. Toca’l per veure la comanda i enviar-la des d’al
 
 A **Comanda**, al peu de la pantalla hi ha **Carta**, **Cobra** amb l’import del compte i **Envia**
 amb el nombre de plats que s’enviaran, per exemple **Envia’n 5**. Quan en un compte obert no queda res per pagar,
-en lloc de **Cobra** i **Envia** hi ha els [botons per tancar-lo](table-service.md#close-paid-bill). Un cop cobrat tot el compte de la taula, si no
-queden plats per enviar, hi veus **Carta** i **Tanca la taula**. La capçalera de cada torn damunt dels plats nous
+en lloc de **Cobra** i **Envia** hi ha els [botons per tancar-lo](table-service.md#close-paid-bill). Un cop cobrats i tancats tots els comptes
+amb plats, si no queden plats per enviar, hi veus **Carta** i **Tanca la taula**. La capçalera de cada torn damunt dels plats nous
 indica quan s’enviaran a la cuina. Els plats marcats **s’envia ara** s’envien quan toques Envia. Un torn en espera queda pendent fins que
 l’enviïs. En qualsevol tanda, envia els plats per compartir i els principals alhora per començar els primers i
 deixar els segons en espera. A la demostració espanyola, Begudes s’envia directament a la seva estació i les pots servir
@@ -1221,8 +1221,8 @@ no s’han desat.**, amb **Descarta els canvis** i **Actualitza la comanda**. Un
 caixa es queda a la pantalla marcat **Pagat**. Mantén el compte obert per veure els plats que hi enviï
 una altra caixa.
 
-Quan s’hagi cobrat tota la taula i no hi hagi plats per enviar, tria **Tanca la taula** al peu de la
-comanda quan marxin els clients. Per a una altra tanda, toca **Carta** al costat en un mòbil o toca un plat en
+Quan s’hagin cobrat i tancat tots els comptes amb plats i no hi hagi plats per enviar, tria
+**Tanca la taula** al peu de la comanda quan marxin els clients. Per a una altra tanda, toca **Carta** al costat en un mòbil o toca un plat en
 una caixa de pantalla ampla. La caixa obre un compte buit per a la tanda.
 
 Si encara no s’ha cobrat tot o queden plats per enviar, al peu hi ha **Cobra** i **Envia**, o bé els
@@ -2147,8 +2147,8 @@ després obre **Document per al client**. Tria-hi una altra impressora, o **Envi
 quan aparegui.
 
 Aquests botons no apareixen mentre el compte té plats per enviar, excepte en un Taulell que cobra abans
-d’enviar. Tampoc no apareixen mentre hi ha un pagament amb targeta o una devolució en curs, en un compte
-reobert ni en un compte de 0,00 € que només té una propina.
+d’enviar. Tampoc no apareixen mentre hi ha un pagament amb targeta o una devolució en curs, ni en un compte
+reobert.
 
 ## Descompta el pagament d’una reserva {#booking-payment}
 

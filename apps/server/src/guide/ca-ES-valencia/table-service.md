@@ -1064,7 +1064,7 @@ nous · +36,50 €**: toca’l per a vore la comanda i enviar-la des d’allí.
 En **Comanda**, la part de baix de la pantalla manté **Carta**, **Cobra** amb l’import del compte i
 **Envia** amb el nombre de plats que enviarà, com ara **Envia 5**. Quan en un compte obert no queda res per
 pagar, en lloc de **Cobra** i **Envia** apareixen els [botons per a tancar-lo](table-service.md#close-paid-bill).
-Quan la taula ha pagat tot i no
+Quan tots els comptes amb plats estan pagats i tancats i no
 queden plats per enviar, mostra **Carta** i **Tanca la taula**. Cada capçalera de torn de plats damunt
 dels teus plats nous indica quan van a la cuina. Els plats marcats amb **s’envia ara** se’n van quan
 envies. Un torn en espera espera fins que l’envies a la cuina. En qualsevol ronda, envia junts els
@@ -1288,7 +1288,8 @@ guardat.**, amb **Descarta els canvis** i **Actualitza la comanda**. Un compte c
 caixa continua en la teua pantalla, marcat com a **Pagat**. Mantín el compte obert per a vore els
 plats que hi envia una altra caixa.
 
-Quan la taula ha pagat tot i no queden plats per enviar, tria **Tanca la taula** davall de la comanda
+Quan tots els comptes amb plats estan pagats i tancats i no queden plats per enviar, tria
+**Tanca la taula** davall de la comanda
 quan se’n vagen els clients. Per a una altra ronda, toca **Carta** al costat en un mòbil o toca un
 plat en una caixa ampla. La caixa obri un compte buit per a la ronda.
 
@@ -2314,8 +2315,8 @@ després obri **Document per al client**. Tria allí una altra impressora, o
 **Envia per correu electrònic** quan s’oferisca.
 
 Estos botons no apareixen mentre el compte té plats sense enviar, excepte en un Taulell que cobra abans
-d’enviar. Tampoc apareixen mentre hi ha un pagament amb targeta o una devolució en curs, en un compte
-reobert ni en un compte de 0,00 € que només té una propina.
+d’enviar. Tampoc apareixen mentre hi ha un pagament amb targeta o una devolució en curs, ni en un compte
+reobert.
 
 ## Descompta el pagament d’una reserva {#booking-payment}
 

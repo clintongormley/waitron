@@ -1694,11 +1694,11 @@ whichever path issues it: the owner's "whichever comes first" above (the owner's
 them to close of day", same record, chose to build nothing for these bills on this branch; the
 watcher has not yet cleared this). A bill paid in full before that day ended but held open past it is
 dated by the day's end, not by its last payment as that rule would give: a stated limit. Every other invoice carries one date.
-(2026-12-24, A2369: an exactly paid Counter order closed on a later day by paying 0.00, by Counter
+(2026-12-24, A2369: an exactly paid Counter order closed on a later day by its closing button, by Counter
 Pay finding its saved order already paid, or by the day close, carries the day the last payment it
 still holds was accepted. One at 0.00 that an advance covers carries the day its business day ended
-when the 0.00 or the day close comes after that; a free one that took no payment, closed by paying
-0.00, carries the issue date alone. One at 0.00 whose money was all given back is left open by the day
+when the button or the day close comes after that; a free one that took no payment, closed by its
+button, carries the issue date alone. One at 0.00 whose money was all given back is left open by the day
 close, and carries the day its business day ended when a 0.00 closes it after that. One at 0.00 that
 holds only a tip carries the day that payment was accepted when the day close closes it. An overpaid
 one the day close closes carries the day its business day ended, whenever it was paid. The day close
