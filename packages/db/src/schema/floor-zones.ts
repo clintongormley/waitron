@@ -14,6 +14,7 @@ import {
   tsString,
 } from "./columns.js";
 
+import { devices } from "./devices.js";
 import { floorPlanSets } from "./floor-plans.js";
 import { departments } from "./venue-service/service.js";
 import { orderStart, paidWhen, collectionNumber } from "./sale-rule-types.js";
@@ -32,6 +33,7 @@ export const floorZones = table(
     paidWhen: paidWhen("paid_when"),
     collectionNumber: collectionNumber("collection_number"),
     tablePayFirst: flag("table_pay_first").notNull().default(false),
+    orderDeviceId: id("order_device_id").references((): AnySQLiteColumn => devices.id),
     tableOrdering: enumText("table_ordering", ["off", "once_seated", "on_their_own"])
       .notNull()
       .default("off"),

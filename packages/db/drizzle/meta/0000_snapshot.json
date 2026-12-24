@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "a294e090-c778-4d6a-9fdb-3d3b84149050",
+  "id": "a184333c-5dc4-43c6-b3a2-2289ecbe38d3",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -5139,6 +5139,13 @@
           "autoincrement": false,
           "default": false
         },
+        "order_device_id": {
+          "name": "order_device_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "table_ordering": {
           "name": "table_ordering",
           "type": "text",
@@ -5204,6 +5211,19 @@
         }
       },
       "foreignKeys": {
+        "floor_zones_order_device_id_devices_id_fk": {
+          "name": "floor_zones_order_device_id_devices_id_fk",
+          "tableFrom": "floor_zones",
+          "tableTo": "devices",
+          "columnsFrom": [
+            "order_device_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
         "floor_zones_today_set_id_floor_plan_sets_id_fk": {
           "name": "floor_zones_today_set_id_floor_plan_sets_id_fk",
           "tableFrom": "floor_zones",
