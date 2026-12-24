@@ -56,6 +56,7 @@ import { anyReceivedOnEarlierDay } from "./trading-day.js";
 import "./errors.js";
 
 export interface GiveBackRequest {
+  cancelCollectionId?: string;
   purpose: GiveBackPurpose;
   /** The ticked lines, for `dishes`. */
   lineIds?: string[];
@@ -173,7 +174,11 @@ export function parseGiveBackRequest(body: Record<string, unknown>): GiveBackReq
     Object.values(allocation).some(({ count }) => count > 0)
   )
     throw invalid("allocation");
+  const id = body.cancelCollectionId;
+  if (id !== undefined && (typeof id !== "string" || !isUuid(id)))
+    throw invalid("cancelCollectionId");
   return {
+    ...(id === undefined ? {} : { cancelCollectionId: id }),
     purpose,
     amount: body.amount as string,
     extra: body.extra as string,
@@ -246,18 +251,6 @@ export async function planGiveBack(
   body: object,
 ): Promise<GiveBackPlan> {
   const request = parseGiveBackRequest(body as Record<string, unknown>);
-  if ("cancelCollectionId" in body) {
-    const id = body.cancelCollectionId;
-    if (typeof id !== "string" || !isUuid(id)) throw invalid("cancelCollectionId");
-    await checkCollectionCancellation(
-      tx,
-      saleId,
-      id,
-      request,
-      cents(request.amount),
-      cents(request.extra),
-    );
-  }
   const { plan, rights, filesFullCorrective } = await planWithRights(
     tx,
     deps,
@@ -446,6 +439,15 @@ export async function planWithRights(
   paidOn: string;
   combinedPayments: PaymentTender[] | undefined;
 }> {
+  if (request.cancelCollectionId !== undefined)
+    await checkCollectionCancellation(
+      tx,
+      saleId,
+      request.cancelCollectionId,
+      request,
+      cents(request.amount),
+      cents(request.extra),
+    );
   const combined = request.way === "cash" && request.cashInstead === true;
   const facts = await readFacts(tx, deps, cfg, reading, saleId, device, {
     combined,

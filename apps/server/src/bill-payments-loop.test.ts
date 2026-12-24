@@ -1860,16 +1860,18 @@ it("requires the whole card payment including the tip to cancel a collection", a
     sql`select t.sale_id as saleId, t.id as way from tenders t
         join sales s on s.id=t.sale_id where s.working_order_id=${id}`,
   );
+  const url = `/api/transactions/${sale!.saleId}/give-back`;
+  const request = {
+    purpose: "goodwill",
+    amount: "25.00",
+    extra: "3.00",
+    way: sale!.way,
+    cancelCollectionId: id,
+  };
   const preview = (changes: Record<string, unknown> = {}) =>
-    send(venue.app, venue.cookie, "POST", `/api/transactions/${sale!.saleId}/give-back/preview`, {
-      purpose: "goodwill",
-      amount: "25.00",
-      extra: "3.00",
-      way: sale!.way,
-      cancelCollectionId: id,
-      ...changes,
-    });
-  expect(await preview()).toMatchObject({
+    send(venue.app, venue.cookie, "POST", `${url}/preview`, { ...request, ...changes });
+  const first = await preview();
+  expect(first).toMatchObject({
     status: 200,
     json: {
       parts: [
@@ -1891,6 +1893,23 @@ it("requires the whole card payment including the tip to cancel a collection", a
   expect(await preview({ extra: "0.00" })).toMatchObject(refused);
   await claimLatePayment(id, new Date());
   expect(await preview()).toMatchObject(refused);
+  const [reason] = venue.db.all<{ id: string }>(sql`select id from adjustment_reasons limit 1`);
+  expect(
+    await send(venue.app, venue.cookie, "POST", url, {
+      ...request,
+      expected: first.json.parts,
+      override: { personId: venue.adminId, pin: "1234" },
+      reasonId: reason!.id,
+      note: "Cancelled",
+      submissionIds: {
+        refund: randomUUID(),
+        extra: randomUUID(),
+        correction: randomUUID(),
+        leg: randomUUID(),
+      },
+    }),
+  ).toMatchObject(refused);
+  expect(venue.db.all(sql`select id from refunds where tender_id=${sale!.way}`)).toEqual([]);
 });
 
 it("keeps a cancelled collection in the bell from decline until the balance is repaid", async () => {
