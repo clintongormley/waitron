@@ -17,7 +17,7 @@ import { gunzipSync } from "node:zlib";
 import { DatabaseSync } from "node:sqlite";
 import { unpackArchive } from "./backup-archive.js";
 import { randomUUID } from "node:crypto";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { sql } from "drizzle-orm";
@@ -34,11 +34,14 @@ import { startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { ARCHIVE_PURPOSE, writeArchiveSettings } from "./archive-settings.js";
+import type { BackupSchedule } from "./backup-config.js";
+import { backupArchiveKey } from "./backup-keys.js";
 import type { StartedServer } from "./boot.js";
 import { ephemeralServerFixture } from "./testing/ephemeral-server-fixture.js";
 import { establishNodeIdentity } from "./node-identity.js";
 import { seedTermZeroMembership } from "./membership-seed.js";
 import { ensureBoxSecrets } from "./box-secrets.js";
+import { LocalFsBackend } from "./local-fs-backend.js";
 import type { StorageBackend, StorageCall } from "./storage-backend.js";
 import { provisionBillVenue, fiscalRecordCount, type BillVenue } from "./testing/bill-venue.js";
 import {
@@ -380,8 +383,59 @@ describe("trading with an archive destination the box cannot use", () => {
   }, 60_000);
 });
 
+// The bell reads its alerts inside a transaction, where a read that asks for one of its own is refused.
+it.each([
+  ["planned again in two days' time", false, ["backup.destination_failed"]],
+  ["planned nightly", true, ["backup.destination_failed", "backup.destination_overdue"]],
+])(
+  "the bell on a three-day-old backup %s",
+  async (_name, nightly, codes) => {
+    const now = Date.now();
+    const stored = new Date(now - 3 * 86_400_000);
+    const put = vi.spyOn(LocalFsBackend.prototype, "putFile").mockRejectedValue(new Error("full"));
+    let cookie = "";
+    try {
+      await bootAndTrade(
+        async (scratch) => {
+          const dir = join(scratch, "backups");
+          await mkdir(dir);
+          const archive = join(dir, backupArchiveKey(stored, { nodeId: venue.cfg.nodeId }));
+          await writeFile(archive, "sealed");
+          await utimes(archive, stored, stored);
+          await storeArchiveRecord(boxRing(), dir, {
+            kind: "wall-clock",
+            days: nightly ? "daily" : [new Date(now + 2 * 86_400_000).getUTCDay()],
+            at: { hour: 12, minute: 0 },
+          });
+          cookie = await managerCookie();
+          return backupKeyEnv(HELD_BACKUP_KEY);
+        },
+        async (lines, { base, via }) => {
+          await waitForEvent(lines, "backup.destination_failed");
+          const bell = await fetch(`${base}/management-api/alerts`, {
+            ...via,
+            headers: { cookie },
+          });
+          const { alerts } = (await bell.json()) as { alerts: { code: string }[] };
+          const raised = alerts.map(({ code }) => code);
+          expect(raised.filter((code) => code.startsWith("backup.destination_")).sort()).toEqual(
+            codes,
+          );
+        },
+      );
+    } finally {
+      put.mockRestore();
+    }
+  },
+  60_000,
+);
+
 /** Seals an archive record into the venue database under `ring`. */
-async function storeArchiveRecord(ring: KeyRing, dir: string): Promise<void> {
+async function storeArchiveRecord(
+  ring: KeyRing,
+  dir: string,
+  schedule: BackupSchedule = { kind: "interval", ms: 60 * 60 * 1000 },
+): Promise<void> {
   beforeServerStarts();
   await withTransaction(venue.db, (tx) =>
     writeArchiveSettings(
@@ -390,7 +444,7 @@ async function storeArchiveRecord(ring: KeyRing, dir: string): Promise<void> {
       {
         enabled: true,
         destinations: [{ kind: "local-fs", id: "primary", dir }],
-        schedule: { kind: "interval", ms: 60 * 60 * 1000 },
+        schedule,
         retention: { count: 7, days: 30 },
         destinationTimeoutMs: 15 * 60 * 1000,
       },

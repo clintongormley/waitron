@@ -43,6 +43,24 @@ export interface DestinationRead {
   settled: Promise<void>;
 }
 
+/** When the backup planned after `last` is due; rejects if that cannot be worked out. */
+export type PlannedAfter = (last: Date) => Promise<number>;
+
+/** Dated over `staleAfterMs` ahead, or over that old and a day past the next backup planned after
+ * it, if that can be worked out. A backup stored within an hour before a planned time counts as
+ * that one: the scheduler plans from the end of the whole run, and a storage's clock can be behind. */
+async function isOverdue(
+  storedAtMs: number,
+  staleAfterMs: number,
+  now: Date,
+  planned?: PlannedAfter,
+): Promise<boolean> {
+  const ageMs = now.getTime() - storedAtMs;
+  if (ageMs <= staleAfterMs) return ageMs < -staleAfterMs;
+  const due = await planned?.(new Date(storedAtMs + 3_600_000)).catch(() => undefined);
+  return due === undefined || now.getTime() - due > 86_400_000;
+}
+
 /** One destination's freshness. The listing is aborted at the limit, but a folder listing's
  * `readdir` takes no abort signal, so `status` does not wait for it to stop. */
 export function readDestinationStatus(
@@ -51,6 +69,7 @@ export function readDestinationStatus(
   now: Date,
   nodeId: string,
   readTimeoutMs: number = STATUS_READ_TIMEOUT_MS,
+  planned?: PlannedAfter,
 ): DestinationRead {
   const controller = new AbortController();
   const timedOut = new AppError("backup.destination_timed_out", { timeoutMs: readTimeoutMs });
@@ -75,19 +94,20 @@ export function readDestinationStatus(
   );
   // `Promise.race` subscribes to the listing, so a failure after the limit is handled, not lost.
   const status = Promise.race([listing, limit]).then(
-    (objects) => freshness(backend.id, objects, staleAfterMs, now, nodeId),
+    (objects) => freshness(backend.id, objects, staleAfterMs, now, nodeId, planned),
     (err) => unreadDestination(backend.id, codeOf(err)),
   );
   return { status, settled };
 }
 
-function freshness(
+async function freshness(
   id: string,
   objects: StoredObject[],
   staleAfterMs: number,
   now: Date,
   nodeId: string,
-): DestinationStatus {
+  planned?: PlannedAfter,
+): Promise<DestinationStatus> {
   // The listing is newest-first. A local folder's mtimes come from the box's clock, so after a
   // step back an archive can sit further ahead than staleAfterMs; it says nothing about how
   // recent the last backup is, so the newest archive not that far ahead is judged instead.
@@ -104,7 +124,7 @@ function freshness(
     lastBackupAt: new Date(newest.mtimeMs).toISOString(),
     lastBackupStartedAt: newest.startedAt.toISOString(),
     ageSeconds: Math.floor(ageMs / 1000),
-    stale: judged === undefined || ageMs > staleAfterMs,
+    stale: await isOverdue(newest.mtimeMs, staleAfterMs, now, planned),
     readErrorCode: null,
   };
 }

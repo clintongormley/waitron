@@ -29,12 +29,13 @@ import {
   writeBackupRoomNote,
   type BackupRoomNoteClockStep,
 } from "./backup-room-note.js";
-import { MAX_SLEEP_MS, type ScheduleClock } from "./backup-schedule.js";
+import { MAX_SLEEP_MS, nextFireMs, type ScheduleClock } from "./backup-schedule.js";
 import {
   STATUS_READ_TIMEOUT_MS,
   readDestinationStatus,
   unreadDestination,
   type DestinationStatus,
+  type PlannedAfter,
 } from "./backup-status.js";
 import { StatusClients } from "./backup-status-clients.js";
 import { keyFingerprint } from "./backup-key-fingerprint.js";
@@ -667,9 +668,19 @@ export class BackupSupervisor {
         archiveUnderCurrentKey: archiveUnderCurrentKey(),
       };
     const now = this.#now();
+    // One read shared by every destination: the alerts route calls this inside a transaction, where
+    // queries must not run side by side.
+    let clock: Promise<ScheduleClock> | undefined;
+    const planned: PlannedAfter = async (last) =>
+      nextFireMs(
+        cfg.schedule,
+        await (clock ??= this.#deps.readClock()),
+        last,
+        this.#deps.jitterSeed,
+      );
     const destinations = await Promise.all(
       cfg.destinations.map(async (dest) => ({
-        ...(await this.#readDestination(dest, cfg.staleAfterMs, now)),
+        ...(await this.#readDestination(dest, cfg.staleAfterMs, now, planned)),
         ...(sweep.get(dest.id) ?? NO_RECORD),
       })),
     );
@@ -715,6 +726,7 @@ export class BackupSupervisor {
     dest: BackupDestination,
     staleAfterMs: number,
     now: Date,
+    planned: PlannedAfter,
   ): Promise<DestinationStatus> {
     return this.#statusClients.read(dest, (backend) =>
       readDestinationStatus(
@@ -723,6 +735,7 @@ export class BackupSupervisor {
         now,
         this.#deps.nodeId,
         this.#deps.statusReadTimeoutMs,
+        planned,
       ),
     );
   }

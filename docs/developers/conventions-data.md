@@ -5444,6 +5444,12 @@ first when the clock steps back 400 days an hour into the wait", its twin for a 
 "takes the resumed Cloud deadline after its remaining steady time when the clock steps back 400
 days"). The backup schedule row below keeps its earlier wording for interval schedules.
 
+**2026-12-24, A2365:** a folder's or off-box storage's backup past the two-day limit reads overdue
+only once a day has also passed since the next planned backup after it (`isOverdue` in
+`apps/server/src/backup-status.ts`). A copy stored within an hour before a planned time counts as
+that one. If the planned time cannot be worked out, the two-day limit decides alone. The backup
+"overdue" row below keeps its earlier wording. Tests: `backup-status.overdue.test.ts`.
+
 | Job | +400 | −400 | Decision |
 | --- | --- | --- | --- |
 | Dashboard sessions (`packages/identity/src/management-session.ts:79`) | expired, as before | expired once last seen more than the 30-minute idle timeout ahead; a smaller step ends none | fixed (test: `management-session.test.ts`, "a last-seen time ahead of the clock") |

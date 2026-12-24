@@ -34,7 +34,7 @@ export interface BackupConfig {
   retain: number;
   /** The age cap: an archive older than this many days is pruned even under the count cap. */
   retainDays: number;
-  /** How long since the last successful backup before the box reports it stale. */
+  /** A last backup dated within this of now, either way, is never overdue (`isOverdue`). */
   staleAfterMs: number;
   /** How long one destination's upload and its pruning may run before both are stopped. */
   destinationTimeoutMs: number;

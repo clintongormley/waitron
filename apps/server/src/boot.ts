@@ -3179,10 +3179,8 @@ async function bootServer(
     stateDir: config.stateDir,
     jitterSeed: tradingContext.nodeId,
     // The venue's wall clock, so a wall-clock schedule fires in the venue's local time.
-    readClock: () =>
-      withTransaction(db, async (tx) => {
-        return resolveVenueClock(tx, tradingContext.nodeId);
-      }),
+    // Read with no transaction of its own: the alerts route reads the backup status inside one.
+    readClock: () => resolveVenueClock(db, tradingContext.nodeId),
     cloudTarget: createCloudArchiveTarget({
       stateDir: config.stateDir,
       connection: cloudConnection,
