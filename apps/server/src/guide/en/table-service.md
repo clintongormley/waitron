@@ -56,6 +56,10 @@ percentage limit per item, an amount limit per bill, or both.
 At a new venue, **Complaint**, **On the house** and **General discount** start on **Always**.
 **Staff meal** starts with a 50% limit per item.
 
+## Pause online orders {#counter-pause-online}
+
+If the kitchen needs time to catch up, open **⋮** beside the counter name. Choose 15 minutes, 30 minutes, 1 hour or **Until I turn it back on**. Orders already placed carry on. To take orders again at any time, open **⋮** and choose **Resume online orders**.
+
 ## Share a Counter bill {#counter-part-payments}
 
 Choose **Pay** to take all or part of a Counter bill. **Whole bill** starts selected;

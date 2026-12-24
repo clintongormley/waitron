@@ -59,6 +59,10 @@ Si cambias los extras o la variante de un plato con un importe descontado, elige
 teclado numérico y pulsa **Confirmar**. Si no puedes cambiar descuentos, o el cambio supera un límite,
 elige **Pedir aprobación** y pide a alguien con **Aprobar descuentos** que introduzca su PIN.
 
+## Pausar pedidos en línea {#counter-pause-online}
+
+Si la cocina necesita tiempo para ponerse al día, abre **⋮** junto al nombre del mostrador. Elige 15 minutos, 30 minutos, 1 hora o **Hasta que los reactive**. Los pedidos ya recibidos siguen en curso. Para volver a aceptar pedidos en cualquier momento, abre **⋮** y elige **Reanudar pedidos en línea**.
+
 ## Repartir una cuenta del mostrador {#counter-part-payments}
 
 Pulsa **Cobrar** para cobrar toda o parte de una cuenta del mostrador. Empiezas con **Toda la cuenta**

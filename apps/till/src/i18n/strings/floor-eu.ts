@@ -6,6 +6,8 @@ export const basqueFloor = {
   "table.bill_to_pay": "{amount} ordaintzeko",
   "counter.floor_new": "Eskaera berria",
   "counter.pause_online": "Pausatu lineako eskaerak",
+  "counter.paused": "Lineako eskaerak etenda",
+  "counter.paused_until": "Lineako eskaerak etenda {time} arte",
   "counter.resume_online": "Berrekin lineako eskaerei",
   "counter.pause_for": "{duration}",
   "counter.pause_until": "Berriro aktibatu arte",

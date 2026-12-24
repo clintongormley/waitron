@@ -45,6 +45,8 @@ export const galicianOrderEntry = {
   "basket.period_ended": "Rematou {period}",
   "counter.floor_new": "Novo pedido",
   "counter.pause_online": "Pausa os pedidos en liña",
+  "counter.paused": "Pedidos en liña en pausa",
+  "counter.paused_until": "Pedidos en liña en pausa ata as {time}",
   "counter.resume_online": "Retoma os pedidos en liña",
   "counter.pause_for": "Durante {duration}",
   "counter.pause_until": "Ata que os reactive",

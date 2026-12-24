@@ -249,9 +249,17 @@ it("keeps an indefinite pause on reopening and resumes only at the configured co
   const changePause = (minutes: number | null, zoneId = lunch.zoneId) =>
     till(app, cookie, "POST", "/api/orders/collection/pause", { zoneId, minutes });
   const read = () => till(app, cookie, "GET", `/api/orders/collection/pause/${lunch.zoneId}`);
-  expect(await read()).toEqual({ status: 200, json: { enabled: true, paused: false } });
+  expect(await read()).toEqual({
+    status: 200,
+    json: { enabled: true, paused: false, opensAt: null, timeZone: "Europe/Madrid" },
+  });
   expect((await changePause(null)).status).toBe(200);
-  expect((await read()).json).toEqual({ enabled: true, paused: true });
+  expect((await read()).json).toEqual({
+    enabled: true,
+    paused: true,
+    opensAt: null,
+    timeZone: "Europe/Madrid",
+  });
   await settings({ enabled: false });
   expect((await read()).json).toEqual({ enabled: false, paused: false });
   await settings({});
@@ -277,6 +285,9 @@ it("does not restart a timed pause when a copy is opened after expiry", async ()
     minutes: 30,
   });
   expect(reply.json).toEqual({ paused: true, opensAt: one });
+  expect(
+    (await till(app, cookie, "GET", `/api/orders/collection/pause/${lunch.zoneId}`)).json,
+  ).toMatchObject({ paused: true, opensAt: one, timeZone: "Europe/Madrid" });
   const directory = await mkdtemp(join(tmpdir(), "collection-pause-"));
   try {
     suite.db.run(sql`vacuum into ${join(directory, "venue.db")}`);

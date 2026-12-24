@@ -719,13 +719,63 @@ it("keeps the separator beside the dishes on narrow online Ready rows", async ()
   }
 });
 
+it("names a counter without online orders", async () => {
+  const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", { zoneName: "Deli" });
+  expect(el.shadowRoot!.querySelector("wt-top-bar")?.heading).toBe("Deli");
+  expect(el.shadowRoot!.querySelector("wt-row-actions")).toBeNull();
+});
+
+it("shows a timed pause in venue time and returns focus to retry a refused resume", async () => {
+  setLocale("en");
+  let refused = true;
+  const api = new TillApi("", async (_, init) => {
+    if (init?.method !== "POST")
+      return Response.json({
+        enabled: true,
+        paused: true,
+        opensAt: "2026-07-14T11:45:00Z",
+        timeZone: "Europe/Madrid",
+      });
+    if (refused) {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      return new Response(null, { status: 500 });
+    }
+    return Response.json({ paused: false, opensAt: null });
+  });
+  const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
+    zoneId: "zone-counter",
+    zoneName: "Deli",
+    api,
+  });
+  const root = el.shadowRoot!;
+  const bar = () => root.querySelector("wt-top-bar");
+  await vi.waitFor(() => expect(bar()?.subtitle).toBe("Online orders paused until 13:45"));
+  const menu = root.querySelector("wt-row-actions")!;
+  await userEvent.click(menu.shadowRoot!.querySelector("button")!);
+  const retry = menu.querySelector("wt-menu-row")!.shadowRoot!.querySelector("button")!;
+  retry.focus();
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() =>
+    expect(menu.querySelector("[role=alert]")?.textContent).toContain(
+      "Request unsuccessful, please try again.",
+    ),
+  );
+  expect(
+    parseFloat(getComputedStyle(menu.querySelector("[role=alert]")!).paddingInlineStart),
+  ).toBeGreaterThan(0);
+  expect(retry.matches(":focus")).toBe(true);
+  refused = false;
+  await userEvent.click(retry);
+  await vi.waitFor(() => expect(bar()?.subtitle).toBe(""));
+});
+
 it("pauses online orders at this counter and resumes without changing the waiting list", async () => {
   setLocale("en");
   const changes: unknown[] = [];
   let paused = false;
   const api = new TillApi("", async (url, init) => {
     if (String(url) === "/api/orders/collection/pause/zone-counter")
-      return Response.json({ enabled: true, paused });
+      return Response.json({ enabled: true, paused, opensAt: null, timeZone: "Europe/Madrid" });
     if (String(url) !== "/api/orders/collection/pause" || init?.method !== "POST")
       return new Response(null, { status: 404 });
     const body = JSON.parse(String(init.body)) as { minutes: number | null };
@@ -755,6 +805,7 @@ it("pauses online orders at this counter and resumes without changing the waitin
   ] as const) {
     await choose(label);
     await vi.waitFor(() => expect(menu()?.label).toBe("Resume online orders"));
+    expect(root.querySelector("wt-top-bar")?.subtitle).toBe("Online orders paused");
     expect(menu()?.sheetHeading).toBe("Deli");
     await choose("Resume online orders");
     await vi.waitFor(() => expect(menu()?.label).toBe("Pause online orders"));

@@ -1,7 +1,9 @@
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
-import { formatDuration } from "@waitron/shared";
+import "@waitron/ui/src/components/wt-top-bar.js";
+import { billMenuStyles } from "./order-bill-sheet.js";
+import { formatClockTime, formatDuration } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import { formMessage, formMessageStyles, baseStyles, TickingClock } from "@waitron/ui";
@@ -144,6 +146,7 @@ export class TillCounterFloor extends LitElement {
     baseStyles,
     firstReadNoticeBaseStyles,
     formMessageStyles,
+    billMenuStyles,
     floorJobListStyles,
     orderColumnWidth(":host"),
     css`
@@ -156,18 +159,9 @@ export class TillCounterFloor extends LitElement {
       .list[data-offline] > .transfer-jobs {
         opacity: 0.55;
       }
-      header {
-        display: grid;
-        grid-template-columns: 1fr auto 1fr;
-        align-items: center;
-        padding-inline: var(--wt-space-3);
-      }
-      header strong {
-        grid-column: 2;
-        overflow-wrap: anywhere;
-      }
-      wt-row-actions {
-        justify-self: end;
+      .bill-menu .form-message {
+        padding-inline: var(--wt-menu-row-padding-start);
+        margin-block-end: 0;
       }
       .list {
         display: flex;
@@ -207,6 +201,8 @@ export class TillCounterFloor extends LitElement {
   @property({ attribute: false }) api?: Pick<OrdersApi, "collectionPause" | "setCollectionPause">;
   @property() zoneName = "";
   @state() private paused?: boolean;
+  @state() private opensAt: string | null = null;
+  #timeZone?: string;
   @state() private saving = false;
   @state() private failed = false;
   #readAt?: number;
@@ -275,14 +271,19 @@ export class TillCounterFloor extends LitElement {
     const readAt = this.#readAt;
     try {
       const result = await api.collectionPause(zoneId);
-      if (zoneId === this.zoneId && readAt === this.#readAt && !this.saving)
+      if (zoneId === this.zoneId && readAt === this.#readAt && !this.saving) {
         this.paused = result.enabled ? result.paused : undefined;
+        if (result.enabled) {
+          this.opensAt = result.opensAt;
+          this.#timeZone = result.timeZone;
+        }
+      }
     } catch {
       // The next clock tick retries the read without interrupting the order list.
     }
   }
 
-  async #changePause(minutes: number | null) {
+  async #changePause(minutes: number | null, row: HTMLElement) {
     const { api, zoneId } = this;
     if (!api || this.saving) return;
     this.saving = true;
@@ -290,6 +291,7 @@ export class TillCounterFloor extends LitElement {
     try {
       const result = await api.setCollectionPause(zoneId, minutes);
       if (zoneId !== this.zoneId) return;
+      this.opensAt = result.opensAt;
       this.paused = result.paused;
       this.renderRoot.querySelector("wt-row-actions")?.hide({ restoreFocus: true });
     } catch {
@@ -297,34 +299,38 @@ export class TillCounterFloor extends LitElement {
     } finally {
       this.saving = false;
     }
+    if (this.failed) {
+      await this.updateComplete;
+      row.shadowRoot?.querySelector("button")?.focus();
+      this.renderRoot.querySelector(".form-message")?.scrollIntoView({ block: "nearest" });
+    }
   }
 
   #pauseMenu() {
     if (this.paused === undefined) return nothing;
     const heading = t(this.paused ? "counter.resume_online" : "counter.pause_online");
-    return html`<header>
-      <strong>${this.zoneName}</strong>
-      <wt-row-actions
-        bottom-sheet
-        panel
-        iconSize="lg"
-        .label=${heading}
-        .sheetHeading=${this.paused ? this.zoneName : heading}
-        @wt-row-actions-toggle=${() => (this.failed = false)}
-      >
-        ${(this.paused ? [0] : [15, 30, 60, null]).map(
-          (minutes) =>
-            html`<wt-menu-row
-              action
-              data-keep-open
-              .disabled=${this.saving}
-              .label=${minutes === 0 ? heading : minutes === null ? t("counter.pause_until") : fill(t("counter.pause_for"), { duration: formatDuration(minutes * 60000, currentLocale()) })}
-              @click=${() => void this.#changePause(minutes)}
-            ></wt-menu-row>`,
-        )}
-        ${this.failed ? formMessage(t("first_read.failed")) : nothing}
-      </wt-row-actions>
-    </header>`;
+    return html`<wt-row-actions
+      slot="action"
+      class="bill-menu"
+      bottom-sheet
+      panel
+      iconSize="lg"
+      .label=${heading}
+      .sheetHeading=${this.paused ? this.zoneName : heading}
+      @wt-row-actions-toggle=${() => (this.failed = false)}
+    >
+      ${(this.paused ? [0] : [15, 30, 60, null]).map(
+        (minutes) =>
+          html`<wt-menu-row
+            action
+            data-keep-open
+            .disabled=${this.saving}
+            .label=${minutes === 0 ? heading : minutes === null ? t("counter.pause_until") : fill(t("counter.pause_for"), { duration: formatDuration(minutes * 60000, currentLocale()) })}
+            @click=${(event: Event) => void this.#changePause(minutes, event.currentTarget as HTMLElement)}
+          ></wt-menu-row>`,
+      )}
+      ${this.failed ? formMessage(t("first_read.failed")) : nothing}
+    </wt-row-actions>`;
   }
 
   #row(order: CounterFloorOrder, kind: CounterSection) {
@@ -375,7 +381,12 @@ export class TillCounterFloor extends LitElement {
       !this.ordersUnreachable &&
       !this.ordersReadFailed;
     return html`
-      ${this.#pauseMenu()}
+      <wt-top-bar
+        .heading=${this.zoneName}
+        .subtitle=${!this.paused ? "" : this.opensAt ? fill(t("counter.paused_until"), { time: formatClockTime(this.opensAt, this.#timeZone, currentLocale()) }) : t("counter.paused")}
+      >
+        ${this.#pauseMenu()}</wt-top-bar
+      >
       <div class="list" ?data-offline=${this.ordersUnreachable}>
         ${transferJobs(this.incomingTransfers, this.#clock.now, this.zoneId, this.ordersUnreachable)}
         ${showWaiting ? firstReadNotice("waiting", undefined, true) : nothing}

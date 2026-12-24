@@ -1,3 +1,4 @@
+import { venueTimeZoneIn } from "./venue-time-zone.js";
 import { collectionPause, COLLECTION_PAUSE, readCollectionSettings } from "@waitron/venue-service";
 import { withTransaction, readSettings, saveSettings, ticketItems } from "@waitron/db";
 import { readJsonBody, requireBodyUuid } from "@waitron/server-kit";
@@ -158,9 +159,13 @@ export function mountTillKitchenCounterRoutes(app: Hono, deps: TillApiDeps, log:
           await checkZones(tx, session, [{ zoneId }]);
           const { doc } = await readCollectionSettings(tx);
           const enabled = doc.enabled && doc.zoneId === zoneId;
+          if (!enabled) return { enabled: false, paused: false };
+          const pause = await collectionPause(tx, zoneId, new Date());
           return {
             enabled,
-            paused: enabled && (await collectionPause(tx, zoneId, new Date())) !== null,
+            paused: pause !== null,
+            opensAt: pause?.opensAt ?? null,
+            timeZone: await venueTimeZoneIn(tx),
           };
         }),
       );

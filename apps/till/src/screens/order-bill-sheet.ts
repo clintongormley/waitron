@@ -72,12 +72,9 @@ export function orderBillSheet({
   </wt-row-actions>`;
 }
 
-export const orderBillSheetStyles = css`
-  ${actionChoiceStyles}
-  .table-action-sheet {
-    --wt-menu-sheet-panel-breakpoint: Infinity;
-  }
-  .table-action-sheet::part(heading) {
+export const billMenuStyles = css`
+  .table-action-sheet::part(heading),
+  .bill-menu::part(heading) {
     color: var(--wt-color-text);
     font-size: var(--wt-font-size-lg);
     letter-spacing: normal;
@@ -95,6 +92,14 @@ export const orderBillSheetStyles = css`
     border-radius: var(--wt-radius-md);
     background: var(--wt-color-surface);
   }
+`;
+
+export const orderBillSheetStyles = css`
+  ${actionChoiceStyles}
+  .table-action-sheet {
+    --wt-menu-sheet-panel-breakpoint: Infinity;
+  }
+  ${billMenuStyles}
   .bill-menu [data-table-menu-bill] {
     display: flex;
     flex-direction: column;
