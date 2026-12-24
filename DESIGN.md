@@ -1469,7 +1469,7 @@ file alone is in `docs/superpowers/specs/`.
 
 ### Expand and collapse
 
-- **Use:** `wt-disclosure` (`packages/ui/src/components/wt-disclosure.ts`). The whole heading row opens it; a thin chevron at the row's far end points down closed and up open; an optional summary line under the heading while closed. No `<details>`.
+- **Use:** `wt-disclosure` (`packages/ui-core/src/components/wt-disclosure.ts`). The whole heading row opens it; a thin chevron at the row's far end points down closed and up open; an optional summary line under the heading while closed. No `<details>`.
 - **Exception:** a heading whose far end holds its own count or action ("2 dishes", "Serve all") puts the open-and-close mark at its left instead: a filled triangle, 6 px wide and 10 px high pointing right when closed, 10 px wide and 6 px high pointing down when open, beside the first line of the title when the title wraps. Done and every course draw the same triangle (`foldMarker`, `packages/ui/src/fold-marker.ts`), and their titles start at the same left edge (while sent dishes are ticked, an open course has its tick box there instead: Selection bar). On the order screen, Done and every sent course's name and state are small spaced capitals of one size, at rest and while dishes are ticked; counts ("2 dishes") stay in ordinary letters. A held course whose title does not fit on one line beside its ⋮, Fire and Serve all puts those three together on a row of their own under the title, at its right, at every width and in every language; a title that fits keeps them beside it. A held course with only ⋮ and Fire keeps them beside its title, which may take two lines. (The order screen's Done and its folded courses, A1984 boards `b1`, `b6`; the size is the boards' own drawing; the first-line placement, the watcher, 14 Dec 2026 23:20; one shared triangle at that fixed size, the watcher, 15 Dec 2026 00:35; the actions under a long title, the watcher, 15 Dec 2026 01:26, from the owner's rule that the phone and the wide till work the same way, not an owner decision on this placement; A1984, #6095, since the frames draw only one-line titles; the capitals and ordinary counts, the owner's `b1`, 9 Dec 2026, put in at rest by the watcher, 16 Dec 2026 16:07; the two-line held title, lane P, #6237.)
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 5; the exception, 9 Dec 2026, desk ([receipts](docs/developers/design-decisions.md#expand-and-collapse)).
 
@@ -1534,23 +1534,23 @@ file alone is in `docs/superpowers/specs/`.
 
 ### Emails
 
-For now this covers the receipts, invoices, corrections and copies a guest gets through the venue's own mail server. Order "Ready" emails, staff's emails and those Waitron Cloud sends do not follow it yet. Drawn by `renderEmail` (`packages/ui-core/src/email.ts`).
+For now this covers what a guest gets through the venue's own mail server: receipts, invoices, corrections and copies, and the email that says a collection order is ready ("Ready"). Staff's emails and those Waitron Cloud sends do not follow it yet. Drawn by `renderEmail` (`packages/ui-core/src/email.ts`).
 
-- **One layout:** the logo, the sender's name, what the document is, its total, then at most one button, and the privacy notice last. White ground, ordinary text colour, the device's font, 16 px side margins, one column up to 560 px wide.
+- **One layout:** the logo, the sender's name, what the email is, its main figure, then at most one button, and the privacy notice last. White ground, ordinary text colour, the device's font, 16 px side margins, one column up to 560 px wide.
 - **The sender:** the name is always written as text, once, bold, 20 px. With no logo, or with images blocked, the name stands alone and leaves no gap. The venue's own colours and fonts are not used.
-- **Which logo:** the same one as the attached PDF, in its own colours: the department's own receipt logo where it has one, and otherwise the main logo of the theme in use, never the version for dark screens. Where the PDF has no logo, as when the department's settings cannot be read, the email has none.
+- **Which logo:** the same one as the attached PDF, in its own colours: the department's own receipt logo where it has one, and otherwise the main logo of the theme in use, never the version for dark screens. Where the PDF has no logo, as when the department's settings cannot be read, the email has none. Ready has no PDF: it carries the venue's name and the main logo of the theme in use, never a department's. If Ready's logo cannot be read, the email goes without it.
 - **How the logo is drawn:** a PNG on a white plate with 4 px corners and a 4 px white edge on every side, which is part of the image. The plate is at most 36 px tall and 224 px wide, edge included, and the image is made at twice the size it is shown. A smaller logo is shown at its own size, never enlarged or stretched. Its alternative text is empty.
-- **The main figure** is the largest thing, 36 px bold, with "Total" above it in the document's language.
+- **The main figure** is the largest thing, 36 px bold, with its label above it in the email's language: "Total" on a document, "Your number" («Tu número») on Ready, as on the guest's page.
 - **A copy** carries the receipt's own word for it ("DUPLICADO", "DUPLICATE") in the subject and, in a thin outline, beside the document's title.
 - **The privacy notice,** where a full invoice or correction carries one, comes last, whole, in ordinary text at the ordinary size, with its address and link drawn as links.
 - **The button** is the primary button (Buttons), as wide as the text column, and says what it opens: "View order" («Ver pedido»). With nothing to open there is no button and no gap.
 - **An attached PDF** is shown by the mail app, in its own place. The email draws no box or button for it.
-- **Money and minus signs** follow Formats. The subject says what the document is, with its number.
+- **Money and minus signs** follow Formats. The subject says what the email is, with its number.
 - **Dark:** the email carries the dark theme's colours, and stays readable where the mail app inverts colours or blocks images.
 - **Language:** the email states the language it is written in, for screen readers. A privacy notice in another language states its own.
-- **Plain text** goes with every email, with the same facts in the same order.
+- **Plain text** goes with every email, with the same facts in the same order. Ready's keeps its approved two lines: the sentence with the number, then the venue's name.
 - No small grey explaining sentences.
-- **Owner decision:** the drawings, 24 Dec 2026 13:02, "Yes, build it (Recommended)"; the built emails, 24 Dec 2026 16:34, "Yes, land it (Recommended)" (A2357, #7096). The 4 px edge and the same logo as the PDF: the watcher, 24 Dec 2026 16:20 and 16:25.
+- **Owner decision:** the drawings, 24 Dec 2026 13:02, "Yes, build it (Recommended)"; the built emails, 24 Dec 2026 16:34, "Yes, land it (Recommended)" (A2357, #7096); Ready in this look, with the venue's own name and logo even where a department has its own on receipts, 24 Dec 2026 17:39, "Yes, land it (Recommended)" (#7102). The 4 px edge and the same logo as the PDF: the watcher, 24 Dec 2026 16:20 and 16:25.
 
 ### Focus ring
 
@@ -3692,22 +3692,25 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   not owner decisions: Preparing, the page after handover, the dish not sold by the unit, the lost
   time on the menu, and the wide layout.
   **The emails of a collection order** (no frame). Spec: `2026-12-22-online-ordering-design.md` §5,
-  "the receipt with a link to the page, and one when ready". Both emails approved by the owner, 24
-  Dec 2026 09:54 (#7092). No guest can use it yet. The receipt email is the one in Patterns,
-  "Emails", with **View order** («Ver pedido») as its button to the order's page, in the receipt's
-  language, Basque included («Ikusi eskaera»). The formatted version shows no address; the
-  plain-text version writes it on its own line under the label. The receipt goes without the link
-  when the box has no public address or the order's link no longer works, when it is sent to an
-  address other than the order's, and through Waitron Cloud until Cloud says it accepts these
-  emails. The second email has no link and is in the language the guest's page was showing: English,
-  Spanish, Catalan or Galician. Its subject and first line are "Your order 42 is ready" («Tu pedido
-  42 está listo»), and the venue's name follows on its own line. The number has no "No.", as on the
-  guest's page. It goes about 30 seconds after the whole order is ready to hand over, or after the
-  promised time when there is nothing to cook, once, and never after hand-over or cancelling; Cloud
-  sends it under the same condition as the link. **System → Email** lists one that could not be
-  delivered as "Order ready" («Pedido listo»). Not owner decisions: the languages, a receipt without
-  its link, the 30 seconds and no link in the second email (the watcher, 24 Dec 2026 01:51 and
-  02:20).
+  "the receipt with a link to the page, and one when ready". The words of both emails approved by
+  the owner, 24 Dec 2026 09:54 (#7092); the second in its look, 24 Dec 2026 17:39 (#7102). No guest
+  can use it yet. The receipt email is the one in Patterns, "Emails", with **View order** («Ver
+  pedido») as its button to the order's page, in the receipt's language, Basque included («Ikusi
+  eskaera»). The formatted version shows no address; the plain-text version writes it on its own
+  line under the label. The receipt goes without the link when the box has no public address or the
+  order's link no longer works, when it is sent to an address other than the order's, and through
+  Waitron Cloud until Cloud says it accepts these emails. Through the venue's own mail server, the
+  second email also follows Patterns, "Emails"; Waitron Cloud writes its own. It has no link and no
+  PDF, and is in the language the guest's page was showing: English, Spanish, Catalan or Galician.
+  Its subject is "Your order 42 is ready" («Tu pedido 42 está listo»). The formatted version shows
+  the venue's logo and name, "Your order is ready" («Tu pedido está listo»), then "Your number" («Tu
+  número») above a large 42. The plain-text version is the subject's sentence, with the venue's name
+  on its own line. The number has no "No.", as on the guest's page. It goes about 30 seconds after
+  the whole order is ready to hand over, or after the promised time when there is nothing to cook,
+  once, and never after hand-over or cancelling; Cloud sends it under the same condition as the
+  link. **System → Email** lists one that could not be delivered as "Order ready" («Pedido listo»).
+  Not owner decisions: the languages, a receipt without its link, the 30 seconds and no link in the
+  second email (the watcher, 24 Dec 2026 01:51 and 02:20).
   **Our order, for a phone that scanned a table:** `mockups/2026-12-22-online-ordering/` `s2` 1,
   `s1` 4, `s4` 1, 2 and 4, and `s6` 3–4. Spec: `2026-12-22-online-ordering-design.md` §6. Approved
   22 Dec; the built page approved 24 Dec 2026 (#7010). No guest can use it yet. With several bills,
