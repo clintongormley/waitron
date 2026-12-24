@@ -1568,3 +1568,81 @@ it.each(["dashboard", "till"])("refreshes a pending %s refund", async (source) =
   else expect(resolveOrderRefund).not.toHaveBeenCalled();
   expect(root.querySelector("wt-form-actions")?.textContent).not.toContain("Check again");
 });
+
+async function openCardRefund() {
+  setLocale("en");
+  const balance = {
+    total: "30.00",
+    received: "35.00",
+    tips: "0.00",
+    outstanding: "0.00",
+    reserved: "0.00",
+    overpaid: "5.00",
+    payments: [
+      {
+        id: "p",
+        method: "card",
+        entry: "reader",
+        state: "received",
+        applied: "35.00",
+        tip: "0.00",
+        createdAt: detail.row.at,
+        receivedAt: detail.row.at,
+        refunds: [],
+      },
+    ],
+    refundDestinations: {
+      overpaid: [{ method: "card", paymentId: "p", maximum: "35.00", available: true }],
+    },
+  };
+  const api = {
+    liveData: new LiveData(),
+    getOrder: async () => ({ ...detail, row: { ...detail.row, status: "paid" } }),
+    getOrderMoney: async () => balance,
+  } as unknown as DashboardApi;
+  const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+    api,
+    orderId: "bill-1",
+    permissionContinuation: {
+      snapshot: () => ({ permissions: ["payment.take"] }),
+      takeHandOver: () => undefined,
+    } as unknown as import("@waitron/dashboard-kit").DashboardPermissionContinuation,
+  });
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.querySelector("[data-keep-tip]")).toBeTruthy();
+  const refund = root.querySelector<HTMLElement>("[data-refund-card]");
+  expect(refund?.textContent?.trim()).toBe("Refund €5.00");
+  refund!.click();
+  await el.updateComplete;
+  return { el, root };
+}
+
+it("lets staff stay with a changed refund amount or discard it and return to the bill", async () => {
+  const { createLeaveCoordinator } = await import("@waitron/ui-core/unsaved-changes");
+
+  const coordinator = createLeaveCoordinator(async () => "keep", window);
+  const answer = (event: Event) =>
+    (event as CustomEvent<{ accept(value: typeof coordinator): void }>).detail.accept(coordinator);
+  document.body.addEventListener("wt-leave-coordinator", answer);
+  try {
+    const { el, root } = await openCardRefund();
+    expect(coordinator.isDirty()).toBe(false);
+    const field = root.querySelector("wt-price-input")!;
+    expect(field.value).toBe("5.00");
+    field.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2.00" } }));
+    await el.updateComplete;
+    expect(root.textContent).toContain("€3.00 left to refund.");
+    expect(coordinator.isDirty()).toBe(true);
+    const dialog = field.closest("wt-dialog")!;
+    expect(root.querySelector("[data-keep-tip]")).toBeTruthy();
+    expect(await dialog.requestClose("escape")).toBe(false);
+    expect(root.querySelector("wt-price-input")?.value).toBe("2.00");
+    dialog.querySelector<HTMLElement>('wt-button[slot="cancel"]')!.click();
+    await expect.poll(() => root.querySelector("wt-price-input")).toBeNull();
+    expect(root.querySelector("[data-keep-tip]")).toBeTruthy();
+    expect(coordinator.isDirty()).toBe(false);
+  } finally {
+    document.body.removeEventListener("wt-leave-coordinator", answer);
+    coordinator.dispose();
+  }
+});
