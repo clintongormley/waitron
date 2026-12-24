@@ -1342,7 +1342,7 @@ encontró abierta tras un traspaso de emergencia o una restauración sigue abier
 [respondas **¿Ha pagado esta mesa?**](table-service.md#copied-bill) para ella. Tras un traspaso de
 emergencia, también puede cerrarse sola al volver el servidor anterior.
 
-Si los clientes pidieron desde el móvil y aún deben dinero, en **Pedidos** el ticket puede indicar **El servidor, al cierre del día** si nadie del personal abrió la cuenta ni cobró. Para buscar una cuenta que quedó abierta, elige **Cualquier fecha** en **Apertura** y **Todos** en el estado.
+Si el servidor emite un ticket al cierre del día sin el nombre de un empleado, verás **El servidor, al cierre del día** junto al ticket en **Pedidos**.
 
 Si la cuenta se emitió al terminar el día de trabajo, selecciona el día en que se abrió en
 **Ventas y recaudación**. Para los impuestos, consulta [Modelo 303 (IVA)](invoices.md#vat-return). Las fechas registradas

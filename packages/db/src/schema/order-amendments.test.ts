@@ -10,12 +10,11 @@ import { seedNode, seedPerson, seedVenue, seedWorkingOrder } from "../testing/se
 import { useVenueDb } from "../testing/venue-db.js";
 import { isRefusal } from "../unique-violation.js";
 import { persons } from "./identity/persons.js";
-
 import { orderAmendments } from "./order-amendments.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 
-it("requires a person as amendment actor and restricts deleting them", async () => {
+it("requires a known person for a named amendment and restricts deleting them", async () => {
   await seedVenue(suite.db, { name: "Dining room", invoiceLocales: ["en"] });
   const nodeId = await seedNode(suite.db);
   const bill = await seedWorkingOrder(suite.db, { source: "dashboard", nodeId });

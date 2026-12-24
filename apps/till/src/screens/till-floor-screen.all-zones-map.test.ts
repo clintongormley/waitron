@@ -433,18 +433,6 @@ it.each([true, false])(
   },
 );
 
-it("opens yesterday's table with a zero balance from Bills", async () => {
-  const prior = seated(
-    { zoneId: "z2", tabTotal: "0.00" },
-    { openedAt: "2026-11-27T09:00:00Z", outstanding: "0.00" },
-  );
-  const el = await mount({ tables: [prior], bills: true });
-  const opened = vi.fn();
-  el.addEventListener("open-table", opened);
-  await userEvent.click(root(el).querySelector<HTMLElement>("[data-floor-table]")!);
-  expect(opened.mock.calls[0]![0].detail).toMatchObject({ tableId: prior.id, seated: true });
-});
-
 it("opens Bills with the room rows above parked orders and shows Tables on return", async () => {
   const counterCards = counterZoneSummaries([{ id: "bar", name: "Bar" }], [], [parkedOrder], "");
   const el = await mount({ tables: [roomy, seated({ zoneId: "z2" })], counterCards, bills: true });

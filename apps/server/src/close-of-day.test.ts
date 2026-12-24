@@ -1,4 +1,5 @@
-import { listOrdersTablePage } from "./orders-list.js";
+import { billlessSale } from "./testing/order-venue.js";
+import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
 import { readUndeliveredInvoices } from "./alert-sources.js";
 import { readOrderDetail } from "./orders-detail.js";
 import { readPaymentsSince } from "./old-box-data-since.js";
@@ -50,6 +51,7 @@ import {
   inTx,
   provisionBillVenue,
   seatedHeldWith,
+  placedCounterBillMovedTo,
   seatedWith,
   send,
   statusOf,
@@ -399,8 +401,46 @@ describe("issueBillAtClose", () => {
     },
   );
 
-  it.each(["zero", "draft", "overpaid", "counter"])(
-    "leaves %s visible the next day without a staff name",
+  it("does not name the box on a customer sale with no operator", async () => {
+    const id = await billlessSale(venue, {
+      origin: { source: "customer", deviceId: null },
+      operatorId: null,
+    });
+    const detail = await inTx(venue, (tx) => readOrderDetail(tx, id, "all", false));
+    expect(detail.invoices).toMatchObject([{ rungBy: null }]);
+    expect(detail.invoices[0]).not.toHaveProperty("closedByBox");
+  });
+
+  it("uses the last staff payment even after a later phone payment", async () => {
+    const { tabId } = await phoneTable();
+    await insertPayment(tabId, "received", 500);
+    await insertPayment(tabId, "received", 500, true);
+    await close(tabId);
+    expect(await salesOf(tabId)).toMatchObject([{ operatorId: venue.operatorId }]);
+    expect(owedOn(tabId)).toBe("20.00");
+  });
+
+  it("issues the Counter order moved to a guest table without placing it again", async () => {
+    const id = await placedCounterBillMovedTo(venue, counterZone, await phoneTable());
+    const history = () =>
+      venue.db.all(sql`select * from order_amendments where working_order_id=${id}`);
+    const before = history();
+    expect(before).toHaveLength(1);
+    expect(await close(id)).toMatchObject({ kind: "issued" });
+    expect(await salesOf(id)).toMatchObject([{ total: 1800, operatorId: null }]);
+    expect(history()).toEqual(before);
+  });
+
+  it("settles a guest bill for zero when no dishes are waiting to be sent", async () => {
+    const { tabId } = await phoneTable();
+    await seedGivenAwayLine(venue, tabId, 1);
+    expect(await close(tabId)).toMatchObject({ kind: "issued" });
+    expect(await salesOf(tabId)).toMatchObject([{ total: 0, operatorId: null }]);
+    expect(await statusOf(venue, tabId)).toBe("settled");
+  });
+
+  it.each(["draft", "overpaid", "counter"])(
+    "issues %s as the box when no staff name exists",
     async (kind) => {
       const counter = kind === "counter";
       const party = counter ? undefined : await phoneTable();
@@ -424,43 +464,27 @@ describe("issueBillAtClose", () => {
         await insertPayment(id, "received", 6000, true);
       } else await seedGivenAwayLine(venue, id, 1);
       if (kind === "draft") await basket(party!);
-      const edit = () => inTx(venue, (tx) => readBillEditState(tx, id));
-      const before = await edit();
-      const log = vi.fn();
-      expect(
-        await inTx(venue, (tx) =>
-          issueBillAtClose(tx, { ...deps(), log }, closeOfDayConfig(venue.cfg), id, rule),
-        ),
-      ).toEqual({ kind: "left_open", reason: "missing_operator" });
-      expect(log).toHaveBeenCalledWith("warn", "close_of_day.missing_operator", {
-        workingOrderId: id,
-      });
-      expect(await edit()).toEqual(before);
-      expect(await salesOf(id)).toEqual([]);
-      expect(await statusOf(venue, id)).toBe(counter ? "placed" : "open");
-      if (kind === "overpaid" || counter)
+      expect(await close(id)).toMatchObject({ kind: "issued" });
+      expect(await close(id)).toEqual({ kind: "not_due" });
+      expect(await salesOf(id)).toMatchObject([
+        { operatorId: null, total: counter ? 1800 : kind === "draft" ? 0 : 3000 },
+      ]);
+      expect(fiscalRecordCount(venue, id)).toBe(1);
+      expect(await statusOf(venue, id)).toBe("settled");
+      if (kind === "draft") {
+        expect(await inTx(venue, (tx) => readBillEditState(tx, id))).toMatchObject({
+          editorId: null,
+          draftId: null,
+        });
+      } else {
+        const alerts = await inTx(venue, (tx) =>
+          overpaidBillAlertSource().read({ tx, now: closeClock.now().instant }),
+        );
+        expect(alerts.find((a) => a.key === "bill.overpaid")?.params.billIds).toContain(id);
         expect(
           venue.db.all(sql`select applied,held from bill_payments where working_order_id=${id}`),
-        ).toEqual([{ applied: 6000, held: 0 }]);
-      const day = businessDayAt(rule.venueClock, closeClock.now().instant);
-      const scope = { today: { ...rule.venueClock, from: day, to: day } };
-      const page = await inTx(venue, (tx) =>
-        listOrdersTablePage(
-          tx,
-          { scope, status: "all", dates: "any", credited: false, limit: 50 },
-          { page: 0, sortKey: "", sortDirection: "descending" },
-        ),
-      );
-      expect(page.rows.map((row) => row.id)).toContain(id);
-      if (kind === "draft") {
-        const floor = await send(venue.app, venue.cookie, "GET", "/api/tables/state");
-        expect(floor.json).toContainEqual(
-          expect.objectContaining({
-            id: party!.tableId,
-            hasOpenTab: true,
-            party: expect.objectContaining({ openingBillId: id }),
-          }),
-        );
+        ).toEqual([counter ? { applied: 1800, held: 4200 } : { applied: 3000, held: 3000 }]);
+        if (party) expect(await partyStateOf(party.partyId)).toBe("closed");
       }
     },
   );

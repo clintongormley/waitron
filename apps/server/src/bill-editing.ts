@@ -117,7 +117,7 @@ export function parseBillEditExpecteds(value: unknown): BillEditExpected[] {
 export async function requireBillEditors(
   tx: Transaction,
   billIds: readonly string[],
-  operatorId: string,
+  operatorId: string | null,
   expected: BillEditExpected[],
 ): Promise<BillEditState[]> {
   const { wanted, edits } = await readExpectedBillEdits(tx, billIds, expected);

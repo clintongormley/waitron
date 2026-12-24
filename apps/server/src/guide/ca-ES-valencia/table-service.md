@@ -1347,7 +1347,7 @@ restauració continua obert fins que [respongues **La taula ja ha pagat?**](tabl
 per a eixe compte. Després d’un canvi d’emergència, també es pot tancar sol quan torne el servidor
 anterior.
 
-Si els clients han fet la comanda amb el mòbil i encara deuen diners, en **Comandes** el tiquet pot indicar **El servidor, al tancament de la jornada** si ningú del personal ha obert el compte ni ha cobrat. Per a trobar un compte que ha quedat obert, tria **Qualsevol data** en **Obertura** i **Tots** en l’estat.
+Si el servidor emet un tiquet al tancament de la jornada sense el nom d’un empleat, voràs **El servidor, al tancament de la jornada** al costat del tiquet en **Comandes**.
 
 Per a trobar un compte emés quan va acabar el dia de treball, tria el dia en què es va obrir en
 **Vendes i cobraments**. Per a la declaració d’impostos, usa

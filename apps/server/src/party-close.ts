@@ -1,3 +1,4 @@
+import { discardDayCloseDraft } from "./day-close-draft.js";
 import {
   type Transaction,
   diningTables,
@@ -113,7 +114,7 @@ export async function handOverFinishedBills(
 export async function requirePartyClosingEdits(
   tx: Transaction,
   partyId: string,
-  operatorId: string,
+  operatorId: string | null,
   expectedEdits: BillEditExpected[],
 ): Promise<void> {
   const bills = await readPartyBillIds(tx, await partyFamily(tx, partyId));
@@ -125,7 +126,7 @@ export async function closeParty(
   tx: Transaction,
   partyId: string,
   emptyBillIds: readonly string[],
-  operatorId: string,
+  operatorId: string | null,
   attendance: { recorder: AttendanceRecorder } | undefined,
   expectedEdits: BillEditExpected[],
 ): Promise<{ state: "closed" }> {
@@ -149,7 +150,9 @@ export async function closeParty(
     tx,
     bills.map((bill) => bill.id),
   );
-  await discardPartyDrafts(tx, partyId, operatorId, attendance);
+  if (operatorId === null) {
+    for (const bill of bills) await discardDayCloseDraft(tx, bill.id);
+  } else await discardPartyDrafts(tx, partyId, operatorId, attendance);
 
   const at = nowIso();
   const tables = await memberTables(tx, partyId);
