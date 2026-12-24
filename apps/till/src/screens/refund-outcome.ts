@@ -138,7 +138,8 @@ export async function undeliveredDocument(
   if (ticket === null || moved) return { why };
   const saleId = open.found?.receiptListed?.saleId ?? did.saleId;
   const printer = app.equipment()?.roles.find(({ role }) => role === "receipt")?.resolved;
-  const send = () => (saleId ? api.reprintTransaction(saleId) : api.printReceipt(open.billId));
+  const send = () =>
+    saleId ? api.reprintTransaction(saleId, undefined, printer!.id) : api.printReceipt(open.billId);
   const print = printer?.available &&
     (saleId || (prior && !prior.saleId)) && { print: { on: printer.name, send } };
   const show = (startsSale = false) =>

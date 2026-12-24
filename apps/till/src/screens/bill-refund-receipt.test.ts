@@ -935,6 +935,7 @@ it.each([listed, full])("prints what Finish only listed on the printer picked: %
 
 const given = (over = {}) => ({ getDeviceEquipment: answers({ roles: bar(over) }) });
 const printOn = (el: TillApp) => inWindow(el, "[data-undelivered] ~ [data-print-undelivered]");
+const onBar = ["sale-corrected", undefined, BAR_PRINTER.id];
 const refusedPrint = () => ({ reprintTransaction: vi.fn().mockRejectedValue({ code: "x" }) });
 it.each([
   ["the box refuses the print", listed, "", refusedPrint, 1, "Receipt could not print"],
@@ -948,14 +949,14 @@ it.each([
     if (to) await chooseEmail(el, to);
     await refundAndClose(el);
     await expect.poll(() => said(el)).toBe(why);
-    expect(api.reprintTransaction).toHaveBeenCalledTimes(prints);
     const email = () => inWindow(el, '[data-print-undelivered] + [data-test="email-invoice"]');
-    expect(text(email())).toBe("Send by email");
-    vi.mocked(api.reprintTransaction).mockResolvedValue(undefined);
+    const reprint = vi.mocked(api.reprintTransaction).mockImplementation(async () => {
+      await expect.poll(email).toHaveProperty("disabled", true);
+    });
+    expect([reprint.mock.calls.length, text(email())]).toEqual([prints, "Send by email"]);
     printOn(el)!.click();
     await expect.poll(() => said(el)).toBe("");
-    expect(vi.mocked(api.reprintTransaction).mock.lastCall).toEqual(["sale-corrected"]);
-    expect([printOn(el), email()]).toEqual([null, null]);
+    expect([reprint.mock.lastCall, printOn(el), email()]).toEqual([onBar, null, null]);
   },
 );
 
@@ -981,7 +982,7 @@ it.each([undefined, "R4" as const])("prints a refund's listed correction (%s)", 
   await expect.poll(() => text(printOn(el))).toBe("Print on Barra");
   printOn(el)!.click();
   await expect.poll(() => said(el)).toBe("");
-  expect(vi.mocked(api.reprintTransaction).mock.calls).toEqual([["sale-corrected"]]);
+  expect(vi.mocked(api.reprintTransaction).mock.calls).toEqual([onBar]);
 });
 
 it.each([

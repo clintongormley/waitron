@@ -88,6 +88,8 @@ and line behind each claim are in the [evidence table](#evidence) at the end.
   keeps its marking: an original whose every try failed prints as the original, an original that
   printed cannot be resent from there, and a copy prints as a copy. (A reprint from the list of
   past receipts is different: it is always a copy; Part B2.)
+  _2026-12-24 (A2011): not for one recorded as not delivered: its first print from **Find a bill** on
+  a till is the original unless an email of it may still arrive, and later ones are copies._
 - **The card payment slip (answer 2.2).** The slip the card machine prints is not an invoice. As we
   have it.
 - **"No tax (0%)" (answer 2.3).** The 0% VAT rate exists only for goods donated to non-profits. An

@@ -1623,6 +1623,8 @@ _2026-12-22 (A2011): a receipt print the receipt path answers `"not_queued"` now
 _2026-11-28 (CORRECT-FULL-INVOICE PR 4a): a corrective invoice (R1) is sent once when it is filed,
 whoever files it, where it can be sent (the CORRECT-FULL-INVOICE line above), and the till's Reprint prints its original while none has gone out; a corrective
 receipt keeps the rule above._
+_2026-12-24 (A2011): except a corrective receipt recorded as not delivered: its first till reprint
+is its original, and later ones are copies._
 _2026-11-29 (CORRECT-FULL-INVOICE PR 5): Find a bill now gives a corrective invoice (R1) the full
 invoice's delivery block and print choices, email included, in place of the Reprint above._
 

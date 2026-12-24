@@ -445,8 +445,8 @@ function recordedUndelivered(q: Transaction, saleId: SQLiteColumn): SQL {
   );
 }
 
-/** Whether a sale recorded as not delivered, which {@link neitherVoidedNorReissued} keeps, has had
- * no paper or original email yet, and none may still arrive. */
+/** Whether a sale recorded as not delivered, which {@link neitherVoidedNorReissued} keeps, has
+ * had no paper or original email, and none is coming but a copy held at a switched-off printer. */
 export async function owesFirstPaper(tx: Transaction, saleId: string): Promise<boolean> {
   const [owed] = await tx
     .select({ id: sales.id })

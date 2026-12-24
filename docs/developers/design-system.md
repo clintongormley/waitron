@@ -1320,8 +1320,9 @@ What each element sends, and what its code does not show at a glance:
   `data-sheet-start`, else the first enabled control. When a pointer action replaces the focused
   row, the sheet moves focus to the next step without a ring. `wt-step-sheet-dismiss` —
   `{ reason: "escape" | "backdrop" | "swipe" | "close" | "navigation" }`, `"navigation"` only from
-  `requestClose`; `wt-step-sheet-back` — `{}`; both bubble and
-  compose. Without `modal`, a tap outside while a list inside the sheet is open, such as a
+  `requestClose`; a swipe that begins in a sheet opened from its heading, such as a bottom-sheet
+  menu's, closes only that sheet and sends nothing from this one; `wt-step-sheet-back` — `{}`; both
+  bubble and compose. Without `modal`, a tap outside while a list inside the sheet is open, such as a
   `wt-combobox`'s, closes only the list and sends no `wt-step-sheet-dismiss`. `name-detail` is read
   after `heading` in the dialog's name, for a title the page draws in the rows.
   `slot="heading"` takes a title you draw yourself, modal or not: it stays above the rows as they
