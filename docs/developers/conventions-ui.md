@@ -1815,7 +1815,8 @@ from a table derived from the font Iosevka Term Bold (`packages/printing/src/gly
 Large letters are not the small ones enlarged: the table also holds every character drawn from the
 font at twice the size, and the digits at 3 to 8 times for the collection number
 (`collectionNumberRaster`), so their edges are smooth (A2363). What prints therefore does
-not depend on the character tables a printer holds. Outside the calibration ruler page, a line's picture is as wide as the printer's dots across for its paper width and
+not depend on the character tables a printer holds. Outside the calibration ruler page, a line's
+picture is as wide as the printer's dots across for its paper width and
 resolution, 360, 384, 512 or 576 (`textGrid`, `packages/printing/src/layout.ts`, which says where
 each number comes from; 576 is unmeasured), and its text sits on a grid of 30 columns on 58mm paper
 and 42 on 80mm whatever the resolution, centred in the picture. Text is passed through `prepareText`
