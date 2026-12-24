@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   contentSuggestionJobs,
   contentSuggestions,
@@ -70,6 +70,7 @@ import {
 } from "./testing/bill-venue.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
 import { closeBillOnNextDay, clockAtIso } from "./testing/later-sale-date-fixture.js";
+import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { deleteCardReader } from "./card-reader-delete.js";
 import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { createDiskFullState } from "./disk-full-state.js";
@@ -138,6 +139,29 @@ describe("overpaid table bills after closing time", () => {
       refundAsManager(refundVenue, empty.tabId, emptyPayment, "5.00", { overpaid: true }),
     ).resolves.toMatchObject({ status: 200 });
     expect(await read(at)).toEqual([]);
+  });
+
+  it("warns of a bill left open and overpaid once its business day ends, not saying the day close issued its receipt", async () => {
+    onTestFinished(() => void vi.useRealTimers());
+    vi.setSystemTime(new Date("2026-11-22T12:00:00.000Z"));
+    const venue = await provisionBillVenue(suite.db);
+    const { tabId } = await seatedWith(venue, "Octopus", "Croquettes");
+    await takeCashContribution(venue, tabId, "30.00");
+    expect((await reopenInPlace(venue, tabId)).status).toBe(200);
+    expect((await cancelItemHttp(suite.db, venue.app, venue.cookie, tabId, 2)).status).toBe(200);
+    const read = (now: string) =>
+      withTransaction(suite.db, (tx) => overpaidBillAlertSource().read({ tx, now: new Date(now) }));
+    const dayEnds = "2026-11-23T04:00:00.000Z";
+    expect(await read("2026-11-23T03:59:59.999Z")).toEqual([]);
+    expect(await read(dayEnds)).toEqual([
+      {
+        key: "bill.overpaid",
+        severity: "warning",
+        code: "bill.overpaid",
+        since: dayEnds,
+        params: { count: 1, billIds: [tabId], allIssued: false },
+      },
+    ]);
   });
 });
 

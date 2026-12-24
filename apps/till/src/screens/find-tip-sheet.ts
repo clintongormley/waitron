@@ -532,16 +532,14 @@ export function tipSheet(
           : (step?.body ??
             html`<div class="bill-order-totals">
               <p>
-                ${[row.businessDay ? formatBusinessDate(row.businessDay, currentLocale()) : day(row.issuedAt), row.invoiceNumber && fill(t(undecided ? "find_page.closed_receipt" : "find_page.tip_receipt"), { number: row.invoiceNumber })].filter(Boolean).join(" · ")}
+                ${[row.businessDay ? formatBusinessDate(row.businessDay, currentLocale()) : day(row.issuedAt), row.invoiceNumber && fill(t(row.issuedAtDayClose ? "find_page.closed_receipt" : "find_page.tip_receipt"), { number: row.invoiceNumber })].filter(Boolean).join(" · ")}
               </p>
               ${
                 error
                   ? firstReadNotice(error, retry, true)
                   : !balance
                     ? loading
-                    : html`${billPayBalance(balance)}
-                      ${undecided ? html`<p>${t(row.tableName ? "find_page.undecided_detail" : "find_page.undecided_counter")}</p>` : nothing}
-                      ${paymentHistory(balance, timeZone)}`
+                    : html`${billPayBalance(balance)} ${paymentHistory(balance, timeZone)}`
               }
             </div>`)
       }

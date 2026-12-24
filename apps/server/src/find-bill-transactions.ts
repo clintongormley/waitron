@@ -4,10 +4,12 @@ import { sql, type SQL } from "drizzle-orm";
 import { receivedBeforeTip, correctivesOf, readVenueClock, type Transaction } from "@waitron/db";
 import {
   businessDayAt,
+  businessDayBounds,
   centsToDecimal,
   AppError,
   rawCentsToDecimal,
   stringToCents,
+  type BusinessDayClock,
 } from "@waitron/shared";
 import { resolveFindBillDates } from "./find-bill-dates.js";
 import { latestVersionIdSql } from "./latest-version-sql.js";
@@ -110,6 +112,8 @@ function givenThroughTicket(refund: SQL): SQL {
     where icr.tender_refund_id = ${refund}.id)`;
 }
 
+// The day close settles every bill whose extra it sets aside (`held`), and only a reopening opens
+// one again, so a settled overpaid bill never reopened was closed by it.
 export function keptTipRelation(inZones?: OrderZoneCondition, open = "[]"): SQL {
   return sql`with shares as (
     ${keptBillShares}
@@ -124,7 +128,10 @@ export function keptTipRelation(inZones?: OrderZoneCondition, open = "[]"): SQL 
     select wo.id, wo.id as working_order_id, null as sale_id, null as refund_id,
       k.kept_at as issued_at, sr.code || '/' || s.invoice_number as invoice_number, k.type, null as customer_name,
       k.kept_by as operator_id, person.display_name as staff_name, k.amount_cents,
-      wo.order_number, wo.bill_number, z.name as zone_name, json_array(wo.id) as scope_order_ids,
+      wo.order_number, wo.bill_number, s.source,
+      (wo.status = 'settled' and not exists(select 1 from bill_reopenings r
+        where r.working_order_id = wo.id)) as closed_at_day_close,
+      z.name as zone_name, json_array(wo.id) as scope_order_ids,
       coalesce(nullif(wo.label,''),p.name,${tableNames}) as table_name,
       wo.order_number || ' ' || coalesce(wo.label,'') || ' ' || coalesce(p.name,'') || ' ' ||
         coalesce(${tableNames},'') as order_search,
@@ -216,10 +223,23 @@ export function findTransactionsRelation(inZones?: OrderZoneCondition, saleIds?:
   )`;
 }
 
-function filtered(query: TransactionsQuery, dates: DateWindow): SQL {
+const issuedWithin = (startAt: string, endAt: string) =>
+  sql`(r.issued_at >= ${startAt} and r.issued_at < ${endAt})`;
+
+function filtered(query: TransactionsQuery, dates: DateWindow, clock: BusinessDayClock): SQL {
   const clauses = [sql`r.search_rank is not null`];
-  if (dates !== null)
-    clauses.push(sql`r.issued_at >= ${dates.startAt} and r.issued_at < ${dates.endAt}`);
+  if (dates !== null) {
+    const within = issuedWithin(dates.startAt, dates.endAt);
+    // An overpaid row shows its business day; every other row, a kept tip included, its own time.
+    clauses.push(
+      query.type === "overpaid"
+        ? sql`case r.type when 'overpaid' then ${issuedWithin(
+            businessDayBounds(clock, dates.from).startAt,
+            businessDayBounds(clock, dates.to).endAt,
+          )} else ${within} end`
+        : within,
+    );
+  }
   if (query.type === "corrective")
     clauses.push(
       sql`r.type in ('correction', 'full-correction', 'cancellation', 'full-cancellation',
@@ -250,6 +270,8 @@ type RawTransaction = {
   staff_name: string | null;
   amount_cents: string;
   bill_number: number | null;
+  source: string | null;
+  closed_at_day_close: number | null;
   order_number: number | null;
   zone_name: string | null;
   amount_match: TransactionRow["amountMatch"];
@@ -302,7 +324,8 @@ export async function readFindTransactions(
   inZones?: OrderZoneCondition,
 ): Promise<TransactionsPage> {
   const clock = await readVenueClock(tx);
-  const dates = resolveFindBillDates(clock, query.dates, new Date());
+  const now = new Date();
+  const dates = resolveFindBillDates(clock, query.dates, now);
   const amount = amountSearchCents(query.q);
   const amountMatch =
     amount === null
@@ -327,7 +350,7 @@ export async function readFindTransactions(
         : sql`coalesce(m.word_rank, case when m.amount_match is not null then 1e18 end)`;
   const relation =
     query.type === "overpaid"
-      ? keptTipRelation(inZones, await openExcess(tx))
+      ? keptTipRelation(inZones, await openExcess(tx, clock, now))
       : findTransactionsRelation(inZones);
   const reversed =
     query.type === "overpaid" && amount !== null
@@ -341,14 +364,14 @@ export async function readFindTransactions(
   const ranked = sql`${relation}${reversed}, matched as (
     select r.*, ${words} as word_rank, ${amountMatch} as amount_match from transactions r
   ), ranked as materialized (select m.*, ${rank} as search_rank from matched m)`;
-  const where = filtered(query, dates);
+  const where = filtered(query, dates, clock);
   const { rows: counts } = await tx.execute<{ total: number }>(
     sql`${ranked} select count(*) as total from ranked r where ${where}`,
   );
   const { rows } = await tx.execute<RawTransaction>(sql`${ranked}
     select r.id,r.sale_id,r.refund_id,r.working_order_id,r.issued_at,r.invoice_number,r.type,r.table_name,r.customer_name,
       r.operator_id,r.staff_name,cast(r.amount_cents as text) as amount_cents,r.order_number,r.zone_name,
-      ${query.type === "overpaid" ? sql`r.bill_number` : sql`null`} as bill_number,
+      ${query.type === "overpaid" ? sql`r.bill_number,r.source,r.closed_at_day_close` : sql`null as bill_number,null as source,null as closed_at_day_close`},
       r.amount_match,r.scope_order_ids,r.methods
     from ranked r where ${where} order by r.search_rank, r.issued_at desc, r.id desc
     limit ${50} offset ${query.page * 50}`);
@@ -374,7 +397,11 @@ export async function readFindTransactions(
       scopeOrderIds: JSON.parse(row.scope_order_ids) as string[],
       issuedAt: row.issued_at,
       ...(row.type === "overpaid"
-        ? { businessDay: businessDayAt(clock, new Date(row.issued_at)) }
+        ? {
+            businessDay: businessDayAt(clock, new Date(row.issued_at)),
+            ...(row.closed_at_day_close === 1 && { closedAtDayClose: true as const }),
+            ...(row.source === "business_day_close" && { issuedAtDayClose: true as const }),
+          }
         : {}),
       invoiceNumber: row.invoice_number,
       type: row.type,

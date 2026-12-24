@@ -145,7 +145,7 @@ export function findBillRow(
       <span class="way" data-way
         ><span class="detail"
           >${day} ·
-          ${undecided ? t("find_page.undecided") : fill(label("kept_by"), { name: row.staff?.name ?? "—" })}</span
+          ${undecided ? t(row.closedAtDayClose ? "find_page.undecided" : "find_page.undecided_counter") : fill(label("kept_by"), { name: row.staff?.name ?? "—" })}</span
         ></span
       >
       <span class="amount" data-amount>${shown}</span>

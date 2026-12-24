@@ -400,7 +400,7 @@ efectivo ou 2 € á tarxeta. Para devolver cartos en efectivo cómpre o permiso
 en efectivo** ou o PIN de quen o teña, mesmo no día do pagamento. No historial quedan tanto
 a propina orixinal como a devolución.
 
-Abre unha fila **Pago de máis** para devolver o importe de máis ou deixalo todo de propina. A conta pechouse ao final do día sen que ninguén decidise que facer con eses cartos.
+Abre unha fila **Pago de máis** para devolver o importe de máis ou deixalo todo de propina.
 
 Se a lista non carga, escolle **Téntao de novo**. Mantéñense a busca e as datas que escolliches.
 

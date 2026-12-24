@@ -88,6 +88,11 @@ export interface KeptTipShare {
 }
 
 export interface TransactionRow {
+  /** Overpaid rows: the bill is closed, and staff have not reopened it since the day close closed
+   * it. */
+  closedAtDayClose?: true;
+  /** Overpaid rows: the day close issued the receipt, whether the bill is open or closed. */
+  issuedAtDayClose?: true;
   businessDay?: string;
   billNumber?: number | null;
   keptTips?: KeptTipShare[];

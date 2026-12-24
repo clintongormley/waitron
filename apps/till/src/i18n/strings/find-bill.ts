@@ -55,7 +55,6 @@ export const catalanFindBill = {
   "find_page.refund": "Devolució",
   "find_page.undecided": "Sense decidir, tancat al final del dia",
   "find_page.undecided_counter": "Sense decidir",
-  "find_page.undecided_detail": "Sense decidir a la taula.",
   "find_page.kept_by": "Deixat de propina per {name}",
   "find_page.tip_receipt": "tiquet {number}",
   "find_page.closed_receipt": "tiquet {number}, emès al tancament del dia",

@@ -4537,6 +4537,74 @@ it.each(tipRefundScenarios)(
   },
 );
 
+/** What the row and the window's first line say of an open overpaid bill. */
+async function openOverpaidWords(facts: Partial<TransactionRow> = {}) {
+  const { el } = await mount(
+    findBillApi(async ({ pathname }) => {
+      if (pathname.endsWith("options")) return json(billOptions);
+      if (pathname === "/api/bills") return json(listPage([]));
+      if (pathname.endsWith("/payments"))
+        return json({
+          status: "placed",
+          total: "10.00",
+          overpaid: "5.00",
+          tips: "0.00",
+          payments: [
+            {
+              id: "cash",
+              method: "cash",
+              state: "received",
+              receivedAt: "2026-11-30T21:41:00Z",
+              applied: "15.00",
+              tip: "0.00",
+              entry: null,
+              refundable: { applied: "15.00", tip: "0.00" },
+              refunds: [],
+              refundableWithoutOwing: "5.00",
+            },
+          ],
+        });
+      return json({
+        ...listPage([
+          transactionRow({
+            type: "overpaid",
+            transactionId: "overpaid:order",
+            issuedAt: "2026-12-01T02:59:59.999Z",
+            tableName: "T3",
+            businessDay: "2026-11-30",
+            invoiceNumber: "A/1022",
+            workingOrderId: "order",
+            amount: "5.00",
+            ...facts,
+          }),
+        ]),
+        dates: resolvedDates,
+      });
+    }),
+  );
+  await ready(el);
+  const item = row(el, "overpaid:order");
+  const rowWords = words(item.querySelector("[data-way]"));
+  await userEvent.click(item);
+  const line = () => el.shadowRoot!.querySelector("[data-tip] .bill-order-totals p");
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-tip] dl")).toBeTruthy());
+  return { row: rowWords, window: words(line()) };
+}
+
+it("says only Not decided, and names only the receipt, for an overpaid bill the day close did not issue", async () => {
+  expect(await openOverpaidWords()).toEqual({
+    row: "Mon 30 Nov · Not decided",
+    window: "Mon 30 Nov · receipt A/1022",
+  });
+});
+
+it("says only Not decided for an open overpaid bill whose receipt the day close issued, and says so in its window", async () => {
+  expect(await openOverpaidWords({ issuedAtDayClose: true })).toEqual({
+    row: "Mon 30 Nov · Not decided",
+    window: "Mon 30 Nov · receipt A/1022, issued when the day closed",
+  });
+});
+
 const decisionCases = [
   "Keep €5.00 as tip",
   "Refund €2.00",
@@ -4639,6 +4707,7 @@ it.each(decisionCases)(
           ...listPage([
             transactionRow({
               type,
+              ...(kept ? {} : { closedAtDayClose: true as const, issuedAtDayClose: true as const }),
               transactionId: type + ":order",
               issuedAt: "2026-12-01T02:59:59.999Z",
               tableName: partial ? null : "T3",
@@ -4672,11 +4741,10 @@ it.each(decisionCases)(
       expect(returned.label).toBe("Refunded to the card");
       expect(returned.description).toMatch(/22:43 · by Pat$/);
       expect(returned.value).toBe("−€2.00");
-      expect(words(sheet())).not.toContain("at the table");
-      expect(words(sheet())).toContain("Not decided");
+      expect(words(sheet())).not.toContain("Not decided");
       return;
     }
-    expect(words(sheet())).toContain("Not decided at the table.");
+    expect(words(sheet())).not.toContain("Not decided");
     expect(words(sheet())).toContain("€16.00");
     expect(words(sheet())).toContain("receipt A/1022, issued when the day closed");
     expect(words(item)).toContain("Mon 30 Nov");

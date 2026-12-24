@@ -389,3 +389,18 @@ it("lists and totals all waiting bills regardless of opening day after a partial
     },
   });
 });
+
+it("reports a bill left open and overpaid on its opening day, from the next business day", async () => {
+  vi.setSystemTime(new Date("2026-11-22T12:00:00Z"));
+  const venue = await provisionBillVenue(suite.db);
+  const { tabId } = await seatedWith(venue, "Octopus", "Croquettes");
+  await takeCashContribution(venue, tabId, "30.00");
+  expect((await reopenInPlace(venue, tabId)).status).toBe(200);
+  expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, tabId, 2)).status).toBe(200);
+  vi.setSystemTime(new Date("2026-11-23T12:00:00Z"));
+  const report = await dailyReport(venue);
+  const rows = [{ day: "2026-11-22", amount: "10.00" }];
+  const overpaid = { count: 1, allIssued: false, rows, total: "10.00" };
+  expect(await report("2026-11-22")).toMatchObject({ overpaid });
+  expect(await report("2026-11-22", "2026-11-23")).toMatchObject({ overpaid });
+});
