@@ -81,7 +81,7 @@ export type CloseOfDayOutcome =
   /** A payment, a refund or a correction of one of its advances is still under way: try again
    * later. */
   | { kind: "money_moving" }
-  | { kind: "left_open"; reason: "dish_not_made" | "owes_nothing" | "unsent_dishes" };
+  | { kind: "left_open"; reason: "dish_not_made" | "unsent_dishes" };
 
 export interface CloseOfDayDeps {
   admission: TradingAdmission;
@@ -124,16 +124,12 @@ export async function issueBillAtClose(
     // The close commits after this refusal, so it comes before `priceForIssuance` writes anything.
     if (advances.credits.has(billId)) await refuseWhileAdvanceCorrectionOpen(tx, billId);
     const figures = await readBillFigures(tx, billId, advances);
-    // Decided before `priceForIssuance` writes the discounts the bill holds into its lines: a bill
-    // left open keeps them held, to cover what is added to it later.
     const paid = await readHeld(tx, [billId], advances);
     const owed = stillOwedOf(paid, billId, figures.due);
     const standing =
       compareDecimal(figures.due, ZERO) < 0 ? "owes" : issuedBillStanding(figures.due, owed);
     if ((bill.partyId === null || bill.lines === 0) && standing !== "overpaid")
       return { kind: "not_due" };
-    if (standing === "nothing_owed" && !(await billHasUnsent(tx, billId)))
-      return { kind: "left_open", reason: "owes_nothing" };
     paidInFull = standing !== "owes";
     if (standing === "overpaid") {
       if (bill.partyId === null && (await billHasUnsent(tx, billId)))

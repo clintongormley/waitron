@@ -40,13 +40,16 @@ import { endMeal } from "./meal-end.js";
 import { moveGuests } from "./table-actions.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
-import { seedGivenAwayLine } from "./testing/cancel-line.js";
+import { getBillBalance } from "./bill-balance.js";
+import { billHasUnsent } from "./bill-unsent.js";
+import { cancelItemForTest, seedGivenAwayLine } from "./testing/cancel-line.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
 import { saveDraftForTest as saveDraft } from "./testing/draft-command-fixture.js";
 import {
   fiscalRecordCount,
   inTx,
+  paymentRows,
   provisionBillVenue,
   seatedHeldWith,
   seatedWith,
@@ -461,6 +464,50 @@ describe("issueBillAtClose", () => {
       expect(await listedAt(sale!.id, overADay)).toBe(true);
       await report({ status: "done" });
       expect(await listedAt(sale!.id, overADay)).toBe(false);
+    });
+
+    it("issues once when a cancellation leaves the waiter’s cash covering the bill", async () => {
+      const { printsOn } = await useDepartmentPrinters(venue);
+      const { tabId, partyId } = await seatedWith(venue, "Octopus", "Tarta");
+      const opened = new Date(rule.dayStartedAt.getTime() - 36 * 60 * 60 * 1000);
+      trustOpeningAt(tabId, opened);
+      const { venueClock } = rule;
+      const { endAt } = businessDayBounds(venueClock, businessDayAt(venueClock, opened));
+      expect((await payInCash(tabId, "20.00")).status).toBe(200);
+      const drawers = await drawerJobs(venue);
+      const payments = await paymentRows(venue, tabId);
+      expect(payments).toMatchObject([{ method: "cash", applied: 2000, state: "received" }]);
+      await inTx(venue, (tx) => cancelItemForTest(tx, venue.cfg, tabId, 2));
+
+      expect(await getBillBalance(venue, tabId, { now: new Date() })).toMatchObject({
+        status: "open",
+        received: "20.00",
+        outstanding: "0.00",
+      });
+      expect(await inTx(venue, (tx) => billHasUnsent(tx, tabId))).toBe(false);
+      expect(await salesOf(tabId)).toEqual([]);
+      expect(fiscalRecordCount(venue, tabId)).toBe(0);
+
+      expect(await partyStateOf(partyId)).toBe("open");
+      expect(await close(tabId)).toMatchObject({ kind: "issued" });
+      expect(await close(tabId)).toEqual({ kind: "not_due" });
+      expect(await statusOf(venue, tabId)).toBe("settled");
+      expect(await partyStateOf(partyId)).toBe("closed");
+      const [order] = await venue.db
+        .select({ at: workingOrders.settledAt })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, tabId));
+      expect(order!.at).toBe(new Date(Date.parse(endAt) - 1).toISOString());
+      const issued = await salesOf(tabId);
+      expect(issued).toMatchObject([
+        { total: 2000, operatorId: venue.operatorId, source: "business_day_close" },
+      ]);
+      expect(fiscalRecordCount(venue, tabId)).toBe(1);
+      expect(await receiptsOf(issued[0]!.id)).toMatchObject([
+        { printerId: printsOn, kind: "document", receiptCopy: false, status: "queued" },
+      ]);
+      expect(await paymentRows(venue, tabId)).toEqual(payments);
+      expect(await drawerJobs(venue)).toBe(drawers);
     });
 
     it("prints the payment on the receipt of a bill paid more than its total", async () => {
