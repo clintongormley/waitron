@@ -11,29 +11,49 @@
 - **Current design** · [Guest drawings](../../../DESIGN.md#guest-box-and-form-pages) `receipt-light/dark`, `copy-light/dark` and [Emails](../../../DESIGN.md#emails) including Ready, approved 24 Dec 2026. [Field spec §§2–4](../specs/2026-11-29-field-look-design.md#2-decisions-owner-2026-11-29), `1-underlines` b and `2-fill-variants` 3, approved 29 Nov. Start from System → Email as built.
 - **Pieces used** · `email-settings-panel.ts`, `daily-report-mail-form.ts` for loading, retry and save. `ui/src/{components/wt-combobox,leave-controller}.ts` for choice and drafts. `ui-core/src/components/wt-{input,textarea,button,form-actions}.ts` for fields, errors and actions.
 
-Use `optionalTextFields` in the form, with its textarea option for the receipt and a function giving each language its own Waitron hint. Never save hints. Use the shared buttons for insertion here because the receipt fields lack an insert action.
+In System → Email, choose Order ready or Collection receipt. Use `optionalTextFields` with a single line and Waitron’s localised hint for Ready, an empty textarea without a hint for receipts. Use shared buttons to insert details at the cursor. See Lane H’s `receipts/a2358/drawings-2/index.html`.
 
-In System → Email, choose Order ready or Collection receipt. Insert the order number or venue name beside each language. On receipts, Number means the receipt number and you can also insert Total and Order link. The blank receipt field shows `{link}`, the only variable part of the default message. The review gallery is in Lane H’s local `receipts/a2358/drawings/index.html`.
+Watcher revisions, 24 Dec 21:59 and 22:02. Wait for Lane P and the owner’s picture choice before building. Run named checks failing first, then passing. Allow three hours per PR. Show Lane P both themes at phone and desktop widths.
 
-**Wait for the owner’s drawing choice and watcher clearance after plan review.** Each slice targets one PR within three hours. Run named checks failing first, then passing. Show lane P both themes at 390 px and desktop.
+## Cloud · Accept finished text first
+
+Expect 60 product and 65 test lines. Use the renderer release Lane E adopts for A2357. No new release or grant.
+
+- [ ] Accept one optional finished string for the two collection emails. Check length, control characters and web addresses. Leave substitution and language selection to the box. Use Ready text as subject, heading and first plain line, receipt text as `body`. Keep existing defaults when absent.
+- [ ] **Two guest emails** checks signed requests through delivery to Mailpit, both formats, one verified receipt button and unchanged PDF. **Invalid text** checks refusals at the payload boundary. No live mail.
+
+```
+Land-check:
+product: 40-80
+tests: 45-85
+files:
+- packages/registration/src/relay-payload.ts
+- packages/registration/src/relay-paid-templates.ts
+- packages/registration/test/billing-allowance-relay.test.ts
+- packages/registration/test/relay-staff-notices.test.ts
+- packages/account-http/test/relay-paid-capture.test.ts
+- docs/transactional-email-relay-contract.md
+- docs/backlog.md
+```
 
 ## Box · Edit and send through your mail server
 
-Expect 750 product lines and 365 test lines. If it grows, ask to split by email. Ship editing and sending Order ready first, then add Collection receipt with its movable link and unchanged PDF.
+Expect 500 product and 270 test lines. This can proceed while Cloud lands. If it grows, split Ready from receipts.
 
-- [ ] Follow `email-settings-api.ts:115–155` for revision-checked GET/PUT `/management-api/email/settings/guest` (`system.manage`, outside Demo). Keep `guest_mail` separate because removing the server resets `mail` (line 225). Insert at cursor. Save one email across languages. Show Waitron’s wording in blank fields and use it on send.
-- [ ] Ready’s single line becomes subject, heading and first plain line. Require `{number}` once. Offer all content languages. Submit `menu.language` at `guest-basket.ts:888` to retain the choice before `guestMenuWords` fallback (`customer-menu-page.ts:719`).
-- [ ] Only the collection confirmation gets a message below the total. Show its own receipt languages (`venue-locale.ts:102`). Offer document `{number}`, formatted `{amount}` and, on both emails, sender `{venue}`. Require one standalone `{link}` for the collection button. Only render that line with verified access. Keep the remaining words if the link expires. Keep document subjects, titles, numbers, copy marks, totals, PDF, notices and contacts fixed. Waitron owns ordinary receipts, invoices, corrections, codes, invitations, alerts and reports.
-- [ ] Share validation and rendering via `ui-core/email`. Reject unknown or broken placeholders, URLs, markup and subject line breaks. Substitute once, escape HTML and preserve plain text order. Normalise Ready selection with `contentLanguageCode`. Test Catalan and Valencian separately and together in each direction. Select receipt words before Cloud’s locale fallback (`invoice-email.ts:142`). Mark the custom text with its language even when fixed labels fall back.
-- [ ] For paid Cloud show “Cloud uses Waitron’s wording” while the grant lacks `guestWords`. Send `facts.words` (template and language) under that grant. Before enabling edits prove the largest supported signed request fits 4,096 bytes including JSON escaping (`cloud-email.ts:633–677`). Cap saved text to that headroom, at most 512 UTF-8 bytes. If no useful space remains, return to the watcher. Test the boundary and keep the existing oversized refusal. Never retry by stripping words.
-- [ ] **Edit and reopen** (browser) checks insertion, clearing and unsaved edits. **Save two languages** (API) checks permissions, stale saves and independent blanks. **Valencian 42** checks checkout language, receipt selection (`collection-order.ts:22`) and Ready delivery. **Receipt retry** checks recipient and expiry. **Copy** compares PDF bytes and notice. **Old grant** checks unchanged requests. **Move button** checks escaping and both formats in the renderer.
+- [ ] Follow `email-settings-api.ts:115–155` for revision-checked GET/PUT `/management-api/email/settings/guest` (`system.manage`, outside Demo). Keep `guest_mail` separate from the server settings reset at line 225. Save one email across languages. Limit each message to 300 characters and each detail to one use. Reject web addresses, broken or unknown fields and Ready line breaks. Substitute once. Leave HTML escaping to `renderEmail`.
+- [ ] Offer `{venue}` on both. Ready requires `{number}` for the order. Blank uses Waitron’s wording. Submit `menu.language` at `guest-basket.ts:888`. Use `contentLanguageCode` and fall back to the venue’s default content language for unsupported languages.
+- [ ] For collection confirmation only, offer receipt `{number}` and formatted `{amount}`. Use receipt languages (`venue-locale.ts:102`). Blank sends no message. Keep subjects, titles, numbers, copy marks, totals, PDF, notices and contacts fixed. Waitron owns other receipts, invoices, corrections, codes, invitations, alerts and reports.
+- [ ] **Edit and reopen** checks insertion, clearing and drafts. **Save two languages** checks permissions, stale saves and independent blanks. **Valencian 42** checks Catalan and Valencian selection and a French menu at a Spanish-default venue. **Receipt retry** checks recipient, escaping, PDF and the fixed action in both formats.
+
+Design rule change: Ready uses the venue’s sentence as subject, heading and first plain line.
+Design rule change: Collection receipts may include a message between the total and the fixed View order button.
 
 <details><summary>Box files and size</summary>
 
 ```
 Land-check:
-product: 600-900
-tests: 280-450
+product: 400-600
+tests: 220-320
 files:
 - docs/superpowers/plans/2026-12-24-h-a2358-guest-email-words.md
 - apps/dashboard/src/widgets/form-fields.ts
@@ -57,46 +77,28 @@ files:
 - apps/server/src/invoice-mail.ts
 - apps/server/src/invoice-email.ts
 - apps/server/src/invoice-email.test.ts
-- apps/server/src/cloud-email.ts
-- apps/server/src/cloud-email.test.ts
 - apps/server/src/guide/*/email.md
-- packages/ui-core/src/email.ts
-- packages/ui-core/src/email.test.ts
 - docs/developers/shared-pieces.md
 - docs/developers/design-system.md
 ```
 
 </details>
 
-## Cloud · Receive the same words through paid email
+## Box follow-up · Send the same text through Cloud
 
-Expect 120 product lines and 65 test lines. If it grows, split acceptance and delivery from enabling the grant. Keep Waitron’s wording until both emails work.
+Expect 25 product and 40 test lines. Wait for both preceding changes.
 
-- [ ] After A2357 and the box slice, pin the published renderer in all three consumers. Advertise `guestWords` with paid collection mail (`relay-grants.ts:72`). Accept optional words only for collection confirmation and Ready. Fill from checked facts. Test that removing an unverified link removes only its line.
-- [ ] **Paid grant only** checks discovery. **Reject forged link** checks validation. **Two guest emails** follows signed requests through the worker to Mailpit. Check the venue’s words in both formats, subject, one verified link and unchanged PDF. Blank cases retain each sender’s A2357 defaults. No live mail.
-
-<details><summary>Cloud files and size</summary>
+- [ ] Send the finished string with paid collection requests. **Maximum message** sends a 300-character receipt through the real request builder (`cloud-email.ts:633–677`). Keep the oversized refusal. Check Ready and omitted blank text too.
 
 ```
 Land-check:
-product: 80-160
-tests: 90-180
+product: 10-40
+tests: 25-55
 files:
-- packages/registration/src/relay-grants.ts
-- packages/registration/src/relay-payload.ts
-- packages/registration/src/relay-paid-templates.ts
-- packages/registration/test/installations.test.ts
-- packages/registration/test/billing-allowance-relay.test.ts
-- packages/registration/test/relay-staff-notices.test.ts
-- packages/account-http/test/relay-paid-capture.test.ts
-- packages/registration/package.json
-- packages/ui-smoke/package.json
-- packages/ui-smoke/test.mjs
-- apps/portal/package.json
-- pnpm-lock.yaml
-- docs/shared-ui-release.md
-- docs/transactional-email-relay-contract.md
-- docs/backlog.md
+- apps/server/src/cloud-email.ts
+- apps/server/src/cloud-email.test.ts
+- apps/server/src/mail-sender.ts
+- apps/server/src/collection-ready-mail.ts
+- apps/server/src/invoice-email.ts
+- apps/server/src/invoice-mail.ts
 ```
-
-</details>
