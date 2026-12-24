@@ -3,10 +3,12 @@ import type { BillBalance, BillRefundResult, TillSaleResult } from "../api/payme
 import { READ_LIMIT_MS } from "../api/till-request.js";
 import { fill, t } from "../i18n/t.js";
 import { moneyPlus } from "../state/bill-payment.js";
+import { readPendingTicket } from "../state/items-paid.js";
 import type { BillRefunding } from "../state/till-app-types.js";
 import { withinLimit } from "../state/write-answer.js";
 import { refundedText, type RefundNotice } from "../widgets/payment-taken.js";
 import { receiptPrinterFault } from "./receipt-printer-note.js";
+import type { RefundActions, RefundHost } from "./till-bill-refund.js";
 import { deliversAsFullInvoice } from "./ticket-delivery.js";
 import type { TillDocumentDelivery } from "./till-document-delivery.js";
 
@@ -65,8 +67,15 @@ export function refundNoticeOf(
   };
 }
 
+/** The page's message once no window opens. Finish table and a found receipt have already said what
+ * the refund did, the second still on screen. */
+export function refundMessage({ found }: BillRefunding, did: string, why?: string) {
+  if (!why) return found ? undefined : did;
+  return found && !found.table ? why : `${did} ${why}`;
+}
+
 /** Whether staff have yet to be told that the document is listed as not delivered. */
-export function tellsUndelivered(
+function tellsUndelivered(
   { receipt: chosen }: BillRefunding,
   did: BillRefundResult["receipt"],
   mayPrint: boolean,
@@ -77,7 +86,7 @@ export function tellsUndelivered(
 }
 
 /** Why the document was not delivered, `ticket` null when it could not be read. */
-export function undeliveredText(
+function undeliveredText(
   { receipt: chosen, deliveryOptions, found }: BillRefunding,
   ticket: TillSaleResult | null,
   mayPrint: boolean,
@@ -102,6 +111,32 @@ export function undeliveredText(
   return full && fault.kind === "off"
     ? fill(t("equipment.printer_switched_off"), { item: role!.resolved!.name })
     : fault.text;
+}
+
+/** For a document still listed, what opens it, or only why it did not go when it cannot be shown. */
+export async function undeliveredDocument(
+  open: BillRefunding,
+  delivered: Delivered,
+  refunded: string,
+  app: RefundHost,
+  actions: RefundActions,
+) {
+  const { api, operatorSession, mayPrintReceipt: mayPrint } = actions;
+  if (!tellsUndelivered(open, await delivered, mayPrint)) return {};
+  const ticket = await readPendingTicket(api, open.billId);
+  if (api !== actions.api || operatorSession !== actions.operatorSession) return {};
+  const why = undeliveredText(open, ticket, mayPrint, app.equipment());
+  const moved = open.surface === "table" && !open.found && actions.activeTabId !== open.billId;
+  if (ticket === null || moved) return { why };
+  const show = (startsSale = false) =>
+    app.showDocument(open.billId, ticket, {
+      surface: open.surface,
+      cashChange: null,
+      returnTo: open.billId,
+      undelivered: { refunded, why },
+      ...(open.surface === "counter" && !startsSale && { keepsBasket: true as const }),
+    });
+  return { show };
 }
 
 export interface BillRefundOutcome {

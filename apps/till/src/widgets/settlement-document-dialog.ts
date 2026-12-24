@@ -17,7 +17,7 @@ import { paymentSlipButton, paymentSlipStyles, type PaymentSlipAction } from "./
 import { overpaidOf, billLabel, stillOwed } from "../state/bill-state.js";
 import type { PaidPayment } from "../state/paid-payment.js";
 import type { PaidTable } from "../state/paid-settlement.js";
-import type { SettlementNext } from "../state/till-app-types.js";
+import type { SettlementDocument, SettlementNext } from "../state/till-app-types.js";
 import { counterItemsPaid, itemsPaid, itemsPaidStyles } from "./items-paid.js";
 import { orderLabelFor, type CounterPaidView } from "../state/counter-paid-settlement.js";
 import { cashChangePanel, cashChangePanelStyles } from "./cash-change-panel.js";
@@ -29,7 +29,7 @@ import {
   followEarlierCards,
   type EarlierCards,
 } from "../state/pending-card-watch.js";
-import { pendingCheck } from "./payment-taken.js";
+import { pendingCheck, refundOutcomeLine } from "./payment-taken.js";
 import { moneyPlus } from "../state/bill-payment.js";
 import { billPayBalance } from "./bill-payments-list.js";
 
@@ -249,7 +249,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
 
   @property({ attribute: false }) cashChange: string | null = null;
 
-  @property({ attribute: false }) undelivered?: string;
+  @property({ attribute: false }) undelivered?: SettlementDocument["undelivered"];
   @property({ attribute: false }) emailedTo?: string;
 
   @property({ attribute: false }) paid: PaidPayment | null = null;
@@ -763,7 +763,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     `;
   }
 
-  #undeliveredCorrection(reason: string, done: TemplateResult) {
+  #undelivered(refund: { refunded: string; why: string }, done: TemplateResult) {
     const emailed = this.emailedTo !== undefined && !originalEmailEnded(this.deliveries);
     const full = deliversAsFullInvoice(this.result);
     const { medium, status } = this.deliveries?.current ?? {};
@@ -778,7 +778,8 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         this.#close();
       }}
     >
-      ${emailed ? nothing : html`<div data-undelivered>${formMessage(reason)}</div>`}
+      ${refundOutcomeLine(refund.refunded)}
+      ${emailed ? nothing : html`<div data-undelivered>${formMessage(refund.why)}</div>`}
       ${
         unread
           ? failedReadPanel(
@@ -814,7 +815,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       @click=${() => this.#close({ done: true })}
       >${t("settlement.done")}</wt-button
     >`;
-    if (this.undelivered !== undefined) return this.#undeliveredCorrection(this.undelivered, done);
+    if (this.undelivered !== undefined) return this.#undelivered(this.undelivered, done);
     return html`<wt-dialog
       ${trackDialog()}
       open

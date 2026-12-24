@@ -122,6 +122,8 @@ export interface FinishRefunds {
   visit: number;
   tab: BuiltInScreen | undefined;
   bills: { billId: string; overpaid: string; label: string; receiptListed?: CorrectionDue }[];
+  /** What the last refund did, until the next one opens. */
+  refunded?: string;
   busy: boolean;
   refusal: string;
 }
