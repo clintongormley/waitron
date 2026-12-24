@@ -1465,7 +1465,7 @@ export class TillApp extends TillStartup {
     (order) => order.submissionId,
   );
   #requestedTable?: string;
-  @state() private reviewingOrder?: string;
+  @state() private reviewingOrder?: GuestOrder;
   @state() private waitingTables: string[] = [];
   @state() private guestOrders: GuestOrder[] = [];
   @state() private pinNotices: StaffNotice[] = [];
@@ -1918,15 +1918,25 @@ export class TillApp extends TillStartup {
       if (labels.length || this.waitingTables.length) this.waitingTables = labels;
     },
     setGuestOrders: (orders) => {
+      if (!orders) {
+        this.reviewingOrder = undefined;
+        this.guestFailure = undefined;
+        if (this.guestOrders.length) this.guestOrders = [];
+        return;
+      }
       if (this.#requestedTable !== undefined) {
         const matches = orders.filter(
           (order) => "alert" in order && order.alert && order.table === this.#requestedTable,
         );
-        this.reviewingOrder = matches.length === 1 ? matches[0]?.submissionId : undefined;
+        this.reviewingOrder = matches.length === 1 ? matches[0] : undefined;
         this.#requestedTable = undefined;
       }
-      if (!orders.some((order) => "alert" in order && order.submissionId === this.reviewingOrder))
-        this.reviewingOrder = undefined;
+      const id = this.reviewingOrder?.submissionId;
+      if (id !== undefined) {
+        const current = orders.find((row) => "alert" in row && row.submissionId === id);
+        if (current || (this.answeringGuest !== id && this.guestFailure?.id !== id))
+          this.reviewingOrder = current;
+      }
       if (orders.length || this.guestOrders.length) this.guestOrders = orders;
     },
     staffNotices: () => this.staffNotices,
@@ -5907,7 +5917,7 @@ export class TillApp extends TillStartup {
         orders: this.guestOrders,
         busy: this.answeringGuest,
         choose: (order: GuestOrder) => {
-          if ("alert" in order) this.reviewingOrder = order.submissionId;
+          if ("alert" in order) this.reviewingOrder = order;
           else void this.#answerOrder(order, "allow");
         },
       }),
@@ -6086,17 +6096,18 @@ export class TillApp extends TillStartup {
               ]
             : [],
       );
-      if (this.reviewingOrder === id) this.reviewingOrder = undefined;
+      if (this.reviewingOrder?.submissionId === id) this.reviewingOrder = undefined;
     } catch (error) {
       if (kind === "allow") this.errorKey = tableWarningError(error);
-      else this.guestFailure = { id, error: tableWarningError(error) };
+      else if (this.reviewingOrder?.submissionId === id)
+        this.guestFailure = { id, error: tableWarningError(error) };
     } finally {
       if (this.answeringGuest === id) this.answeringGuest = undefined;
     }
   }
 
   #renderGuestReview() {
-    const order = this.guestOrders.find((row) => row.submissionId === this.reviewingOrder);
+    const order = this.reviewingOrder;
     if (!order || !("alert" in order)) return nothing;
     const id = order.submissionId;
     const failure = this.guestFailure;
@@ -6105,6 +6116,7 @@ export class TillApp extends TillStartup {
       guestApproval(
         order,
         this.answeringGuest === id,
+        !this.guestOrders.some((row) => "alert" in row && row.submissionId === id),
         failure?.id === id ? errorText(failure.error, this.tableMenus, this.tables) : "",
         (kind) => this.#answerOrder(order, kind),
         () => {
@@ -6146,7 +6158,7 @@ export class TillApp extends TillStartup {
                 room: order.room,
                 table: order.table,
                 review: () => {
-                  this.reviewingOrder = order.submissionId;
+                  this.reviewingOrder = order;
                 },
               }))
         }

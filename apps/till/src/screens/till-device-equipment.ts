@@ -38,7 +38,7 @@ import type { GuestOrder } from "../api/floor-api.js";
 
 interface TillDeviceEquipmentCallbacks {
   takesOrders(): boolean;
-  setGuestOrders(orders: GuestOrder[]): void;
+  setGuestOrders(orders?: GuestOrder[]): void;
   setWaitingTables(labels: string[]): void;
   api(): Pick<TillApi, "getGuestOrders" | "getDeviceEquipment" | "setDeviceEquipment">;
   live(): TillLiveConnection | undefined;
@@ -87,7 +87,7 @@ export class TillDeviceEquipment {
     live: () => this.callbacks.live(),
     read: (signal) => this.callbacks.api().getGuestOrders({ signal }),
     onEquipment: (orders) => this.callbacks.setGuestOrders(orders),
-    onRefused: () => this.callbacks.setGuestOrders([]),
+    onRefused: () => this.callbacks.setGuestOrders(),
   });
 
   startPoll(): void {
@@ -103,7 +103,7 @@ export class TillDeviceEquipment {
   stopPoll(): void {
     this.#equipmentPoll.stop();
     this.#orders.stop();
-    this.callbacks.setGuestOrders([]);
+    this.callbacks.setGuestOrders();
   }
 
   invalidateReads(): void {

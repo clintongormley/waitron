@@ -51,6 +51,7 @@ function guard(element?: Element) {
 export function guestApproval(
   order: Extract<GuestOrder, { alert: boolean }>,
   busy: boolean,
+  gone: boolean,
   error: string | TemplateResult,
   answer: (kind: "accept" | "decline") => void,
   close: () => void,
@@ -89,21 +90,27 @@ export function guestApproval(
     })}
     <wt-form-actions slot="footer" ${ref(guard)} .error=${error}>
       <dl slot="above">${billTotalPair(t("table.this_order"), centsToDecimal(order.cents))}</dl>
-      <wt-button
-        slot="cancel"
-        variant="secondary"
-        data-answer="decline"
-        ?disabled=${busy}
-        @click=${() => answer("decline")}
-        >${t("table.decline_order")}</wt-button
-      >
-      <wt-button
-        variant="primary"
-        data-answer="accept"
-        ?disabled=${busy}
-        @click=${() => answer("accept")}
-        >${t("table.accept_order")}</wt-button
-      >
+      ${
+        gone
+          ? html`<wt-button slot="cancel" variant="secondary" @click=${close}
+              >${t("table.submitted_close")}</wt-button
+            >`
+          : html`<wt-button
+                slot="cancel"
+                variant="secondary"
+                data-answer="decline"
+                ?disabled=${busy}
+                @click=${() => answer("decline")}
+                >${t("table.decline_order")}</wt-button
+              >
+              <wt-button
+                variant="primary"
+                data-answer="accept"
+                ?disabled=${busy}
+                @click=${() => answer("accept")}
+                >${t("table.accept_order")}</wt-button
+              >`
+      }
     </wt-form-actions></wt-dialog
   >`;
 }

@@ -1,3 +1,4 @@
+import { deferred } from "../test/clock-app.js";
 import { TillApi } from "./api/client.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import {
@@ -224,6 +225,45 @@ describe("the staff notices an open till keeps", () => {
       else await userEvent.click(document.body, { force: true, position: { x: 4, y: 4 } });
       await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
       expect(review()).toBeVisible();
+    },
+  );
+
+  it.each(["before", "after"])(
+    "keeps a failed Accept visible when the order disappears %s the reply",
+    async (when) => {
+      const { el, api } = await mountAtPin(vi.fn().mockResolvedValue(withNotices([])));
+      const reply = deferred<Response>();
+      let orders = [waiting];
+      const client = new TillApi("", async (_, init) =>
+        init?.method === "POST" ? reply.promise : Response.json(orders),
+      );
+      api.getGuestOrders = client.getGuestOrders.bind(client);
+      api.answerGuestJob = client.answerGuestJob.bind(client);
+      await signIn(el);
+      await settle(el);
+      pastEarlyPress();
+      await userEvent.click(
+        strip(el).node!.shadowRoot!.querySelector("[data-order-strip] wt-button")!,
+      );
+      const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+      pastEarlyPress();
+      pastEarlyPress();
+      await userEvent.click(dialog.querySelector('[data-answer="accept"]')!);
+      orders = [];
+      if (when === "before") await poll(el);
+      reply.resolve(Response.json({ error: "unknown" }, { status: 409 }));
+      await settle(el);
+      if (when === "after") await poll(el);
+      expect(dialog.isConnected).toBe(true);
+      expect(dialog.shadowRoot?.textContent).toContain(en["table.error"]);
+      expect(dialog.querySelector("[data-answer]")).toBeNull();
+      const close = dialog.querySelector('wt-button[slot="cancel"]')!;
+      expect(close.textContent).toContain(en["table.submitted_close"]);
+      pastEarlyPress();
+      pastEarlyPress();
+      if (when === "before") emit(el.shadowRoot!.querySelector("till-shell")!, "logout");
+      else await userEvent.click(close);
+      await vi.waitFor(() => expect(dialog.isConnected).toBe(false));
     },
   );
 
