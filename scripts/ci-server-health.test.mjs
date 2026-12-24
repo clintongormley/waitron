@@ -146,29 +146,26 @@ describe("server health recovery", () => {
     const f = fixture();
     f.run.event = "pull_request";
     f.run.pull_requests = [{ number: 7 }, { number: 8 }];
-    f.run.created_at = date(88);
-    f.run.run_started_at = date(88);
+    f.run.created_at = f.run.run_started_at = date(88);
     f.run.run_attempt = scenario === "retry" ? 2 : 1;
+    const name = scenario === "planner" ? "changes" : "lint";
     Object.assign(f.job, {
-      name: scenario === "planner" ? "changes" : "lint",
+      name,
       run_attempt: f.run.run_attempt,
-      labels: ["self-hosted", `dt-42-12-${f.run.run_attempt}-lint-1`],
+      labels: ["self-hosted", `dt-42-12-${f.run.run_attempt}-${name}-1`],
       started_at: scenario === "exactly thirty minutes" ? date(30) : date(76),
     });
-    if (scenario === "planner") f.job.labels[1] = "dt-42-12-1-changes-1";
     let reads = 0;
     const done = scenario.startsWith("completed");
     f.options.request = (path, options) => {
       if (path.includes("/pulls/")) {
         const number = Number(path.split("/").at(-1));
+        const moved = scenario.startsWith("moved") && f.run.status === "completed";
+        const repo = { id: scenario === "fork" ? 9 : 42 };
         return {
           number,
           state: number === 7 || scenario === "closed" ? "closed" : "open",
-          head: {
-            sha:
-              scenario.startsWith("moved") && f.run.status === "completed" ? "new" : f.run.head_sha,
-            repo: { id: scenario === "fork" ? 9 : 42 },
-          },
+          head: { sha: moved ? "new" : f.run.head_sha, repo },
           base: { repo: { id: 42 } },
         };
       }
@@ -218,10 +215,7 @@ describe("server health recovery", () => {
       if (runId === 12) {
         const active = ++reads > 1 && scenario === "hosted sibling starts on reread";
         if (reads > 1 && scenario === "served on reread")
-          return {
-            total_count: 1,
-            jobs: [{ ...f.job, status: "completed", runner_id: 11, conclusion: "success" }],
-          };
+          Object.assign(f.job, { status: "completed", runner_id: 11, conclusion: "success" });
         const sibling = {
           ...f.job,
           id: 124,
@@ -238,11 +232,16 @@ describe("server health recovery", () => {
     const report = vi.fn();
     const action = health.healthCommand("recover-stranded", f.options, { report });
     const cancelled = recover === "cancel only";
-    if (cancelled) await expect(action).rejects.toThrow(/12.*intervention/);
+    if (cancelled && !scenario.startsWith("moved"))
+      await expect(action).rejects.toThrow(/12.*intervention/);
     else await action;
     expect(
       f.calls.filter(([, o]) => o.method === "POST").map(([url]) => url.split("/").at(-1)),
     ).toEqual(cancelled ? ["force-cancel"] : recover ? ["force-cancel", "rerun-failed-jobs"] : []);
+    if (scenario.startsWith("moved"))
+      expect(report).toHaveBeenCalledWith("Cancelled CI run 12 is obsolete.");
+    if (scenario === "closed")
+      expect(report).toHaveBeenCalledWith("Skipped CI run 12. Run or PR changed.");
     if (recover === true)
       expect(report).toHaveBeenCalledWith(
         "Stranded CI run 12, retry includes earlier failures: 124, 125.",

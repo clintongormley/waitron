@@ -711,8 +711,10 @@ export async function recoverServer(options) {
           !owned(current, options.repositoryId) ||
           current.workflow_id !== run.workflow_id ||
           (run.event === "pull_request" && !(await openHead(current))))
-      )
+      ) {
+        options.report?.(`Skipped CI run ${run.id}. Run or PR changed.`);
         return;
+      }
       const jobs = await runJobs(options, current);
       if (strandedOnly) {
         if (
@@ -804,6 +806,7 @@ export async function recoverServer(options) {
       continue;
     }
     if (!current) continue;
+    const beforeCancel = current;
     if (strandedOnly)
       options.report?.(
         `Recovering CI run ${run.id}. If this pass stops before retry, intervention is needed.`,
@@ -838,8 +841,10 @@ export async function recoverServer(options) {
       );
     if (current.conclusion === "cancelled") {
       try {
-        if (strandedOnly && run.event === "pull_request" && !(await openHead(current)))
-          throw new Error("No linked open PR verified at this commit");
+        if (strandedOnly && run.event === "pull_request" && !(await openHead(beforeCancel))) {
+          options.report?.(`Cancelled CI run ${run.id} is obsolete.`);
+          break;
+        }
         if (plannersOnly) {
           if (!(await eligible(true))) {
             const number = run.pull_requests[0].number;
@@ -1085,7 +1090,9 @@ export async function healthCommand(command, requestOptions, { report, output, r
             ? `SERVER STUCK: cancelled and retried runs ${retried.join(", ")} after ${command === "recover-stranded" ? "a server job waited over thirty minutes" : `five minutes without assigned${command === "recover" ? " or recently progressing server" : ""} work`}.`
             : command === "recover-planners"
               ? "No planner was retried."
-              : "No stalled server run needed recovery.",
+              : command === "recover-stranded"
+                ? "No stranded CI run was retried."
+                : "No stalled server run needed recovery.",
         );
     } else {
       assert.equal(command, "probe", "Unknown server health command");
