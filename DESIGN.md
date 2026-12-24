@@ -2145,41 +2145,50 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   reads "Cancel" when nothing comes back. On a paid bill with a set menu, each "don't charge" card
   shows what taking that dish off gives back after the dishes already chosen, so the guest ends up
   paying what they would have paid without it (owner, 23 Dec 2026, 11:36, "Same as before paying
-  (Recommended)"). Amounts follow the order staff choose, after any free dish that comes back with
-  them. Taking a choice back prices the remaining choices again in that order, and a dish chosen
-  again goes last (the watcher, 23 Dec 2026, 12:16 and 16:08; not an owner decision). A dish that
-  gives nothing back can still be chosen and reads €0.00 (drawing approved by the owner, 23 Dec
-  2026, 14:03, "Yes, build it (Recommended)"). Two limits stand until A2294 part 2. Where a free
-  dish of the menu was already served, the card can show less than that rule gives, and the refund
-  is the amount shown (owner, 23 Dec 2026, 19:51, "Land it, part 2 follows (Recommended)"). A dish
-  of a discounted menu that cannot be priced on its own can only stay charged, also after another
-  dish of that menu is chosen, and its "don't charge" cards are grey with no amount (the watcher, 23
-  Dec 2026, 14:45; not an owner decision). While the box works the amounts out they are hidden and
-  the button is off. After 0.3 s a grey shape stands in each one's place, and after 5 s one "Still
-  waiting for the box…" floats over the button; no card moves. If they cannot be read, the
-  failed-load panel sits above the button, "don't charge" is off on those dishes, and the charge can
-  still be kept; an answer that changes no "don't charge" choice leaves the panel there (lane P's
-  reads 1 and 2; not an owner decision). (Built in #6969.) An unsent dish is a plain line, "Not sent
-  to the kitchen · take it off the bill"; a held dish with a kitchen ticket says only "Take it off
-  the bill" (the watcher, 22 Dec 2026 15:19; not an owner decision). Where the charge must stay, the
-  dish reads "Cancel, still charge" as text; if it was sent and its start is unknown, "Has the
-  kitchen started it?" comes first, with the required star, for a free or already refunded dish too
-  (the watcher, 22 Dec 2026 14:13; not an owner decision). A dish with money already refunded shows
-  "€5.00 already refunded" («Ya se han devuelto 5,00 €») in place of the choices, and the total
-  leaves it out (the watcher, 22 Dec 2026 12:07, #6496; not an owner decision). A dish given free
-  shows its "Given free" line, never "already refunded" (the watcher, 22 Dec 2026 13:12, #6496; not
-  an owner decision), with its own share of the refund when it comes back with the paid dishes.
-  "Cancel, still charge" is also a card, at €0.00, for a dish not started, but only after the box
-  refuses because a free dish was served (the watcher, 22 Dec 2026 14:20), or the person may not
-  take payments (the watcher, 22 Dec 2026 15:19), where the red line stays and says why; or while a
-  set menu dish's amount cannot be worked out or read (lane P's reads 1 and 2, #6969). That last
-  card stays while it is chosen and while the amounts are read again. Not owner decisions. A
-  corrected receipt that can be neither printed nor emailed never stops "Cancel and refund"; it is
-  listed under Alerts (owner, 22 Dec 2026, "No, take the money"). Finish table is one sheet, titled
-  "Finish Table 7" in bold with ✕, in the middle of the screen on a tablet or till (built in #6856).
-  One Reason row covers every dish. It shows the reason's name and an arrow, starts on the venue's
-  Not served reason where it has one, and carries the required star; with none chosen it says
-  "Choose a reason" in regular weight. It opens "Why?" inside the sheet, with the current reason
+  (Recommended)"). Amounts follow the order staff choose. Taking a choice back prices the remaining
+  choices again in that order, and a dish chosen again goes last (the watcher, 23 Dec 2026, 12:16
+  and 16:08; not an owner decision). A dish that gives nothing back can still be chosen and reads
+  €0.00 (drawing approved by the owner, 23 Dec 2026, 14:03, "Yes, build it (Recommended)"). A dish
+  given free stays free after it is served, so the amounts keep to that rule. Where a served free
+  dish holds a share of the price paid, as a drink with its own VAT rate can on a takeaway bill, the
+  paid dishes cannot all come back. Choosing them all, as dishes never sent or still held are from
+  the start, shows the red line above the button, "A dish given free on this bill has been served,
+  so the paid dishes cannot all be refunded here."; the cards that take a dish off then show no
+  amount and the button is grey until one dish is charged again (owner, 24 Dec 2026, 10:19, "Yes,
+  land it (Recommended)", #7004; the words are the watcher's). Two limits remain. Where a dish of
+  the menu that was only partly discounted was already served, the card can show less than that rule
+  gives, and the refund is the amount shown. A dish of a discounted menu that cannot be priced on
+  its own can only stay charged, also after another dish of that menu is chosen, and its "don't
+  charge" cards are grey with no amount (the watcher, 23 Dec 2026, 14:45; not an owner decision).
+  While the box works the amounts out they are hidden and the button is off. After 0.3 s a grey
+  shape stands in each one's place, and after 5 s one "Still waiting for the box…" floats over the
+  button; no card moves. If they cannot be read, the failed-load panel sits above the button, "don't
+  charge" is off on those dishes, and the charge can still be kept; an answer that changes no "don't
+  charge" choice leaves the panel there (lane P's reads 1 and 2; not an owner decision). (Built in
+  #6969.) An unsent dish is a plain line, "Not sent to the kitchen · take it off the bill"; a held
+  dish with a kitchen ticket says only "Take it off the bill" (the watcher, 22 Dec 2026 15:19; not
+  an owner decision). Where the charge must stay, the dish reads "Cancel, still charge" as text; if
+  it was sent and its start is unknown, "Has the kitchen started it?" comes first, with the required
+  star, for a free or already refunded dish too (the watcher, 22 Dec 2026 14:13; not an owner
+  decision). A dish with money already refunded shows "€5.00 already refunded" («Ya se han devuelto
+  5,00 €») in place of the choices, and the total leaves it out (the watcher, 22 Dec 2026 12:07,
+  #6496; not an owner decision). A dish given free shows its "Given free" line, never "already
+  refunded" (the watcher, 22 Dec 2026 13:12, #6496; not an owner decision), with its own share of
+  the refund when it comes back with the paid dishes. "Cancel, still charge" is also a card, at
+  €0.00, for a dish not started, but only after the box refuses because a free dish was served, on
+  choosing the dishes or on pressing the button (the watcher, 22 Dec 2026 14:20), or the person may
+  not take payments (the watcher, 22 Dec 2026 15:19), where the red line stays and says why; or
+  while a set menu dish's amount cannot be worked out or read (lane P's reads 1 and 2, #6969). That
+  last card stays while it is chosen and while the amounts are read again. The card for a served
+  free dish stays until the window's dishes are read again, and beside it a dish's plain line
+  becomes a card, "Take it off the bill", still ticked (lane P's read 1, #7004). Not owner
+  decisions. A corrected receipt that can be neither printed nor emailed never stops "Cancel and
+  refund"; it is listed under Alerts (owner, 22 Dec 2026, "No, take the money"). Finish table is one
+  sheet, titled "Finish Table 7" in bold with ✕, in the middle of the screen on a tablet or till
+  (built in #6856). One Reason row covers every dish. It shows the reason's name and an arrow,
+  starts on the venue's Not served reason where it has one, and carries the required star; with none
+  chosen it says "Choose a reason" in regular weight. It opens "Why?" inside the sheet, with the
+  current reason
   ticked (the star and the tick: the watcher, 22 Dec 2026 21:09; not an owner decision). A reason
   that needs a note opens "Add a few words", with the refund button and the counter link still under
   it (`c11`) and 16 px between the note box and the line above them; Back returns to the dishes.
