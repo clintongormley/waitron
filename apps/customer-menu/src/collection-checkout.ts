@@ -43,6 +43,12 @@ export function rememberPaidCollection(key: string) {
   sessionStorage.setItem(storage, JSON.stringify(checkout));
 }
 
+export class LinkWait extends Error {
+  constructor(readonly seconds: number) {
+    super("Payment link pending");
+  }
+}
+
 export async function postCollection(url: string, body: string, key?: string, until = Infinity) {
   let remaining = 60;
   for (;;) {
@@ -61,6 +67,8 @@ export async function postCollection(url: string, body: string, key?: string, un
       if (!/^\d+$/.test(header) || seconds < 1 || seconds > remaining)
         throw new Error("Retry unavailable");
       if (Date.now() + seconds * 1000 >= until) throw new Error("Retry unavailable");
+      if (key && url === "/_order/api/payments" && checkoutFor(key)?.paymentId)
+        throw new LinkWait(seconds);
       remaining -= seconds;
       await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
       if (Date.now() >= until) throw new Error("Retry unavailable");
@@ -162,9 +170,20 @@ let unanswered: { key: string; release: () => Promise<void> } | undefined;
 
 export class PaymentPending extends Error {}
 
-export function hasOtherPayment() {
+export function hasOtherPayment(savedOrder: string | null) {
   try {
-    return localStorage.getItem(starting) || localStorage.getItem(active);
+    const id = localStorage.getItem(active);
+    if (savedOrder) {
+      const checkout = checkoutFor(savedOrder);
+      if (
+        id &&
+        (checkout?.paymentId === id ||
+          sessionStorage.getItem("collection-payment:" + id) === savedOrder)
+      )
+        return false;
+      if (!id && checkout?.submissionId && !checkout.paymentId) return false;
+    }
+    return id || localStorage.getItem(starting);
   } catch {
     return false;
   }
@@ -206,6 +225,7 @@ export async function payCollection(key: string, restart = false, confirmed?: st
       localStorage.removeItem(starting);
       return result;
     } catch (error) {
+      if (error instanceof LinkWait) localStorage.removeItem(starting);
       // Until we have a public reference, only this tab can recover the attempt.
       if (checkoutFor(key)?.submissionId && !checkoutFor(key)?.paymentId) {
         let release!: () => void;

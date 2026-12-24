@@ -1127,6 +1127,8 @@ it("opens checkout once and retries a lost payment after reload without another 
     if (url === "/_order/api/payments") {
       attempts.push(init?.body);
       if (attempts.length === 1) throw new TypeError("lost payment");
+      if (attempts.length === 4)
+        return new Response(null, { status: 429, headers: { "Retry-After": "45" } });
       if (attempts.length < 4)
         return Response.json({
           payment: {
@@ -1166,21 +1168,40 @@ it("opens checkout once and retries a lost payment after reload without another 
   expect(exit.element().getBoundingClientRect().left).toBeLessThan(
     document.querySelector(".retry-time")!.getBoundingClientRect().left + 20,
   );
-  await vi.advanceTimersByTimeAsync(3500);
+  await vi.advanceTimersByTimeAsync(500);
   expect.soft(attempts).toHaveLength(2);
   await vi.advanceTimersByTimeAsync(500);
-  await expect.poll(() => attempts.length).toBe(3);
-  await vi.advanceTimersByTimeAsync(4000);
+  await expect.poll(() => attempts.length, { timeout: 500 }).toBe(3);
+  await vi.advanceTimersByTimeAsync(1500);
+  document.dispatchEvent(new Event("visibilitychange"));
+  await vi.advanceTimersByTimeAsync(0);
+  expect(attempts).toHaveLength(3);
+  await vi.advanceTimersByTimeAsync(500);
+  await expect.poll(() => attempts.length).toBe(4);
+  await expect.element(exit, { timeout: 500 }).toBeEnabled();
+  const checks = () => read.mock.calls.filter(([url]) => url === "/_order/api/order").length;
+  const before = checks();
+  await vi.advanceTimersByTimeAsync(44000);
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(checks).toBeGreaterThan(before);
+  expect(attempts).toHaveLength(4);
+  await vi.advanceTimersByTimeAsync(1000);
   await expect.poll(() => location.hash, { timeout: 5000 }).toBe("#en/checkout");
   expect(document.querySelector("wt-foot-button-bar wt-button[loading]")).not.toBeNull();
   onTestFinished(() => sessionStorage.removeItem("collection-language:" + paymentId));
   expect(sessionStorage.getItem("collection-language:" + paymentId)).toBe("en");
-  expect(attempts).toEqual([expect.any(String), attempts[0], attempts[0], attempts[0]]);
+  expect(attempts).toEqual([
+    expect.any(String),
+    attempts[0],
+    attempts[0],
+    attempts[0],
+    attempts[0],
+  ]);
   expect(read.mock.calls.filter(([url]) => url === "/_order/api/orders")).toHaveLength(1);
   history.replaceState(null, "", "/_order/collect");
   mountCustomerMenu(document);
   await expect.element(page.getByRole("button", { name: "Try again" })).toBeVisible();
-  expect(attempts).toHaveLength(4);
+  expect(attempts).toHaveLength(5);
   expect(location.hash).toBe("");
 });
 
@@ -1987,7 +2008,7 @@ it.each([
   ["order.not_payable", { state: "cancelled" }, "Order cancelled"],
   ["order.not_payable", { state: "expired" }, "Order expired"],
   ["copied_bill.unanswered", {}, "Payment unconfirmed"],
-  ["invoice_delivery.email_unavailable", {}, "Request unsuccessful"],
+  ["invoice_delivery.email_unavailable", {}, "Receipt email is unavailable"],
   ["submission.id_reused", {}, "Request unsuccessful"],
   ["payment.in_progress", { paymentId: "other" }, "The payment didn't go through"],
 ] as const)("handles checkout refusal %s %j", async (code, params, message) => {
@@ -2347,6 +2368,8 @@ it("opens only public payment status in another collection tab while the bank is
   atPath("/_order/collect");
   const id = crypto.randomUUID();
   localStorage.setItem("collection-active-payment", id);
+  sessionStorage.setItem("collection-menu-order", "previous");
+  onTestFinished(() => sessionStorage.removeItem("collection-menu-order"));
   onTestFinished(() => {
     vi.restoreAllMocks();
   });

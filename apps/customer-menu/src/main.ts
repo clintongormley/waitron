@@ -11,6 +11,7 @@ import {
   checkOtherPayment,
   hasOtherPayment,
   PaymentPending,
+  LinkWait,
   payCollection,
   readPayment,
   releaseUnanswered,
@@ -181,7 +182,7 @@ function showMenu(
           );
         });
       const savedOrder = collectionValue("collection-menu-order");
-      if (!key && !savedOrder && hasOtherPayment()) {
+      if (!key && hasOtherPayment(savedOrder)) {
         const stopLoading = loading();
         panel.className = "collection-status payment-return";
         page.append(panel);
@@ -258,6 +259,7 @@ function showMenu(
         let attempted = !!checkoutFor(key)?.paymentId;
         let paying = false;
         let opening = false;
+        let linkDelay = 1000;
         let retryLinkAt = 0;
         let navigating = false;
         const leftPage = () => {
@@ -268,7 +270,7 @@ function showMenu(
           hostDisconnected: () => window.removeEventListener("pagehide", leftPage),
         });
         let retrying = false;
-        let refused = false;
+        let refused: string | undefined;
         let failed = false;
         let waiting = false;
         let payment: PaymentStatus | undefined;
@@ -303,7 +305,7 @@ function showMenu(
             render(
               html`${orderSummary(checkout, total, menuButton)}
                 <wt-foot-button-bar>
-                  ${failed ? formMessage(text.checkFailed!, "message") : opening || stopped ? "" : formMessage(changed ? text.priceChanged!.replace("{price}", formatMoney(changed.toBill, language)) : text.cardDeclined!, "message")}
+                  ${failed ? formMessage(refused ?? text.checkFailed!, "message") : opening || stopped ? "" : formMessage(changed ? text.priceChanged!.replace("{price}", formatMoney(changed.toBill, language)) : text.cardDeclined!, "message")}
                   ${
                     refused
                       ? ""
@@ -362,6 +364,14 @@ function showMenu(
             panel,
           );
         };
+        let remainingWait = 60;
+        function waitForLink(delay: number) {
+          opening = true;
+          retryLinkAt = Date.now() + delay;
+          window.setTimeout(() => {
+            if (panel.isConnected && opening && doc.visibilityState === "visible") void refresh();
+          }, delay);
+        }
         async function act(stop: boolean, retry = false) {
           if (paying || (!stop && !waiting)) return;
           applied = ++issued;
@@ -371,7 +381,8 @@ function showMenu(
           navigating = false;
           const confirmed = changed?.owed;
           changed = undefined;
-          refused = failed = false;
+          refused = undefined;
+          failed = false;
           showPayment();
           try {
             const result = stop
@@ -401,7 +412,10 @@ function showMenu(
                   break;
                 case "invoice_delivery.email_unavailable":
                 case "submission.id_reused":
-                  refused = true;
+                  refused =
+                    result.code === "invoice_delivery.email_unavailable"
+                      ? text.receiptUnavailable
+                      : text.checkFailed;
                   failed = true;
                   break;
                 default:
@@ -416,12 +430,8 @@ function showMenu(
               (result.state === "starting" || (result.state === "waiting" && !result.payUrl)) &&
               !result.declined
             ) {
-              opening = true;
-              retryLinkAt = Date.now() + 4000;
-              window.setTimeout(() => {
-                if (panel.isConnected && opening && doc.visibilityState === "visible")
-                  void refresh();
-              }, 4000);
+              waitForLink(linkDelay);
+              linkDelay = Math.min(8000, linkDelay * 2);
             }
             if (!stop && result.state === "waiting" && result.payUrl) {
               sessionStorage.setItem("collection-language:" + result.paymentId, menu.language);
@@ -434,7 +444,12 @@ function showMenu(
               await refresh();
               return;
             }
-          } catch {
+          } catch (error) {
+            if (error instanceof LinkWait && error.seconds <= remainingWait) {
+              remainingWait -= error.seconds;
+              waitForLink(error.seconds * 1000);
+              return;
+            }
             opening = false;
             failed = true;
             payment = undefined;
