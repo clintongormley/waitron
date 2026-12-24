@@ -3635,6 +3635,23 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   wants dishes sold by weight to be ordered online too (24 Dec 2026 09:49; A2356). Not drawn, and
   not owner decisions: Preparing, the page after handover, the dish not sold by the unit, the lost
   time on the menu, and the wide layout.
+  **The emails of a collection order** (no frame). Spec: `2026-12-22-online-ordering-design.md` §5,
+  "the receipt with a link to the page, and one when ready". Both emails approved by the owner, 24
+  Dec 2026 09:54 (#7092). No guest can use it yet. The receipt email keeps its subject, sentence,
+  PDF and language, and ends with **View order** («Ver pedido») as a link to the order's page, in
+  the receipt's language, Basque included («Ikusi eskaera»). The formatted version shows no address;
+  the plain-text version writes it on its own line under the label. The receipt goes without the
+  link when the box has no public address or the order's link no longer works, when it is sent to an
+  address other than the order's, and through Waitron Cloud until Cloud says it accepts these
+  emails. The second email has no link and is in the language the guest's page was showing: English,
+  Spanish, Catalan or Galician. Its subject and first line are "Your order 42 is ready" («Tu pedido
+  42 está listo»), and the venue's name follows on its own line. The number has no "No.", as on the
+  guest's page. It goes about 30 seconds after the whole order is ready to hand over, or after the
+  promised time when there is nothing to cook, once, and never after hand-over or cancelling; Cloud
+  sends it under the same condition as the link. **System → Email** lists one that could not be
+  delivered as "Order ready" («Pedido listo»). Not owner decisions: the languages, a receipt without
+  its link, the 30 seconds, the formatted link and no link in the second email (the watcher, 24 Dec
+  2026 01:51 and 02:20).
   **Our order, for a phone that scanned a table:** `mockups/2026-12-22-online-ordering/` `s2` 1,
   `s1` 4, `s4` 1, 2 and 4, and `s6` 3–4. Spec: `2026-12-22-online-ordering-design.md` §6. Approved
   22 Dec; the built page approved 24 Dec 2026 (#7010). No guest can use it yet. With several bills,
