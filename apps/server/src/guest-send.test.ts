@@ -329,6 +329,19 @@ it("requires the new dish and allergen pair when staff record an allergy after C
       table,
     });
   const warnings = [{ key: "a", allergens: ["milk"] }];
+  const invalidWarnings = {
+    status: 400,
+    error: { code: "request.invalid", params: { field: "warnings" } },
+  };
+  expect(
+    await checkTableOrder(deps, visit.pass, {
+      ...basket,
+      table: { ...body.table, warnings },
+    }),
+  ).toEqual(invalidWarnings);
+  expect(await send({ ...body.table, warnings: [{ key: "a", allergens: "milk" }] })).toEqual(
+    invalidWarnings,
+  );
   const refusal = {
     status: 409,
     error: { code: "order.changed", params: { ...quote, warnings } },

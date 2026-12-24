@@ -11,7 +11,8 @@ export class TableParty {
 
   remaining?: import("./customer-menu-page-basket.js").Quote["warnings"];
 
-  checked(warnings?: typeof this.remaining) {
+  checked(warnings: typeof this.remaining, send: boolean) {
+    if (send && warnings?.length) this.sheet = "warning";
     this.remaining = undefined;
     if (this.sheet === "warning" && !warnings?.length) this.sheet = undefined;
   }
@@ -88,6 +89,7 @@ export class TableParty {
   #codes = new Set<AllergenCode>();
 
   restore(body: string) {
+    this.sheet = "warning";
     const { table } = JSON.parse(body) as { table: { party: ReturnType<TableParty["answers"]> } };
     if (!table.party) return;
     this.#count = table.party.guests;

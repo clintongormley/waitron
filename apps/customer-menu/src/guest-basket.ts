@@ -195,7 +195,7 @@ export class GuestBasket {
       current.what = language ? await checks.tableRefusal(error) : "failed";
     }
     if (this.#check !== current) return;
-    this.#party.checked(current.warnings);
+    this.#party.checked(current.warnings, send);
     this.refresh(false, this.#check.key ? undefined : current.what);
   }
 

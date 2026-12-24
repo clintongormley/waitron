@@ -3460,13 +3460,18 @@ async function seatedBasket(
       sends.push(init!);
       if (refusal === "wait")
         return new Response(null, { status: 429, headers: { "Retry-After": "61" } });
-      if (refusal) {
+      if (refusal && refusal !== "allergy") {
         if (refusal === "bill.closed") bill.billId = "merged";
         return Response.json({ error: { code: refusal, params: {} } }, { status: 409 });
       }
       if (sends.length === 1)
         return Response.json(
-          { error: { code: "order.changed", params: await quote("8.00").json() } },
+          {
+            error: {
+              code: "order.changed",
+              params: refusal === "allergy" ? newAllergy : await quote("8.00").json(),
+            },
+          },
           { status: 409 },
         );
       return Response.json({ table: {}, lineIds: ["pepper"] });
@@ -3640,6 +3645,21 @@ it("keeps the second of two warned dishes in view until removed", async () => {
   expect(soup.element().matches(":focus")).toBe(true);
   await soup.click();
   await expect.poll(() => send.element().matches(":focus")).toBe(true);
+});
+
+const newAllergy = {
+  lines: [{ key: "0", price: "7.00" }],
+  total: "7.00",
+  differences: [],
+  warnings: [{ key: "0", allergens: ["milk"] }],
+};
+
+it("opens the new allergy warning as soon as Send is refused", async () => {
+  const { release, quote } = await seatedBasket({ askGuests: false }, "allergy");
+  release(quote("7.00"));
+  await expect.element(page.getByText("The total has changed to €7.00.")).toBeVisible();
+  await page.getByRole("button", { name: "Send to the kitchen" }).click();
+  await expect.element(page.getByRole("alert"), { timeout: 1200 }).toHaveTextContent("Milk");
 });
 
 it("sends only the allergy warnings shown for the checked dishes", async () => {
@@ -3822,13 +3842,16 @@ it("sends on the next press after a payment refusal", async () => {
   await expect.poll(() => sends.length, { timeout: 1000 }).toBe(2);
 });
 
-it.each(["automatic", "manual", "reused", "changed", "payment"])(
+it.each(["automatic", "manual", "reused", "changed", "payment", "allergy"])(
   "recovers before reading the table, retry %s",
   async (mode) => {
     const changed = mode === "changed";
+    const allergy = mode === "allergy";
     const { read, release, quote, checks, inFlight } = await seatedBasket(
       { askGuests: changed },
       "wait",
+      [],
+      allergy ? () => Response.json(newAllergy) : undefined,
     );
     release(quote("7.00"));
     await expect.element(page.getByText("The total has changed to €7.00.")).toBeVisible();
@@ -3859,16 +3882,17 @@ it.each(["automatic", "manual", "reused", "changed", "payment"])(
     document
       .querySelector("#customer-menu")!
       .replaceWith(Object.assign(document.createElement("main"), { id: "customer-menu" }));
-    const error = changed
-      ? { code: "order.changed", params: await quote("9.00").json() }
-      : {
-          code: mode === "payment" ? "bill.payment_in_progress" : "submission.id_reused",
-          params: {},
-        };
+    const error =
+      changed || allergy
+        ? { code: "order.changed", params: allergy ? newAllergy : await quote("9.00").json() }
+        : {
+            code: mode === "payment" ? "bill.payment_in_progress" : "submission.id_reused",
+            params: {},
+          };
     read
       .mockClear()
       .mockResolvedValueOnce(
-        changed || mode === "reused" || mode === "payment"
+        changed || allergy || mode === "reused" || mode === "payment"
           ? Response.json({ error }, { status: 409 })
           : Response.json({ table: {}, lineIds: ["pepper"] }),
       );
@@ -3889,6 +3913,10 @@ it.each(["automatic", "manual", "reused", "changed", "payment"])(
     }
     await expect.poll(() => read.mock.calls[0]?.[0], { timeout: 1000 }).toBe("/_order/api/orders");
     expect(read.mock.calls[0]![1]!.body).toBe(first.body);
+    if (allergy) {
+      await expect.element(page.getByRole("alert"), { timeout: 1500 }).toHaveTextContent("Milk");
+      return;
+    }
     if (mode === "payment") {
       await expect
         .element(page.getByText("A card payment is in progress on this bill."), { timeout: 1200 })
