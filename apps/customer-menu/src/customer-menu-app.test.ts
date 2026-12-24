@@ -3431,6 +3431,7 @@ it("keeps the unpaid refund on the menu when the newer order expires", async () 
 const sharedEdits = [
   ["13.00", "", "main"],
   ["13.00", "", "none"],
+  ["13.00", "", "last"],
   ["7.00", ""],
   ["7.01", ""],
   ["7.02", ""],
@@ -3502,7 +3503,11 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
   let courseId = initial === "none" ? null : "main";
   const line = {
     moveTo: initial
-      ? [...(courseId ? [{ courseId, name: "Main" }] : []), { courseId: "sweet", name: "Dessert" }]
+      ? [
+          ...(courseId ? [{ courseId, name: "Main" }] : []),
+          { courseId: "sweet", name: "Dessert" },
+          ...(initial === "last" ? [] : [{ courseId: "bar", name: "Drinks" }]),
+        ]
       : [],
     ...dish,
     lineId: "line",
@@ -3537,7 +3542,7 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
       if (initial) {
         if (writes.length === 1)
           return Response.json({ error: { code: "course.sent" } }, { status: 409 });
-        courseId = "sweet";
+        courseId = JSON.parse(String(init?.body)).change.courseId ?? courseId;
         return Response.json({ table: {} });
       }
       if (owed === "12.00" && writes.length > 1) {
@@ -3634,9 +3639,25 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
       .element(page.getByRole("alert"))
       .toHaveTextContent("That course is no longer waiting.");
     expect(writes[0]).toMatchObject({ change: { courseId: "sweet", quantity: 1 } });
+    expect(dessert.query()).toBeNull();
+    if (initial === "last") expect(page.getByText("Bring it with").query()).toBeNull();
+    else {
+      const drinks = page.getByRole("radio", { name: "Drinks" });
+      await expect.element(drinks).not.toBeChecked();
+      if (initial === "main") {
+        await expect.element(page.getByRole("radio", { name: "Main" })).toBeChecked();
+        await drinks.click();
+        await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+      }
+    }
     await button(/Save.*6.50/).click();
+    await expect.poll(() => writes.length).toBe(2);
+    expect(writes[1]).toMatchObject({
+      change: { courseId: initial === "main" ? "bar" : null, quantity: 1 },
+    });
     await button("Change Roast pepper").click();
-    await expect.element(dessert).toBeChecked();
+    if (initial === "main")
+      await expect.element(page.getByRole("radio", { name: "Drinks" })).toBeChecked();
     return;
   }
   expect(page.getByText("Bring it with").query()).toBeNull();

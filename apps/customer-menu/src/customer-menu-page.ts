@@ -328,6 +328,10 @@ export class CustomerMenuPage extends LitElement {
   dishResult(result: guest.DishResult, request = this.progress?.request) {
     this.progress = request && new guest.DishProgress(request, result, this.sendDish!);
     if (!this.edit) return;
+    if (result === "course.sent" && this.edit.moveTo) {
+      this.edit.moveTo = this.edit.moveTo.filter((c) => c.courseId !== request?.change.courseId);
+      delete this.edit.selectedCourse;
+    }
     if (result === "saved" && this.detail) this.#returnToMenu(this.detail);
     else this.edit = { ...this.edit, result, progress: this.progress };
   }

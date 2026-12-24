@@ -96,10 +96,17 @@ async function correctKitchenBeforeLineEdits(
   orderId: string,
   changes: PreparedLineEdit[],
   removed: LineEditPlan["removed"],
+  joiningHeldLine: string | undefined,
   keepsStarted: (ticket: NonNullable<EditableLine["ticket"]>) => boolean,
 ) {
   // Before any line changes: a notice and a slip copy the line as it stands.
-  const held = await planHeldCorrections(tx, orderId, changes, removed);
+  // A dish joining this group goes on its paper once, with its final choices.
+  const held = await planHeldCorrections(
+    tx,
+    orderId,
+    changes.filter((c) => c.parent.id !== joiningHeldLine),
+    removed,
+  );
   const correctionFor = (part: EditableLine, quantity: number, agreed = false): CorrectionItem => ({
     workingOrderLineId: part.id,
     stationId: part.ticket!.stationId,
@@ -203,7 +210,7 @@ export async function applyLineEdits(
   cfg: TradingContext,
   orderId: string,
   order: EditableOrder,
-  plan: LineEditPlan,
+  plan: LineEditPlan & { joiningHeldLine?: string },
   operatorId: string | undefined,
   attendance?: OrderAttendance,
   lateSend?: LateSendConfirmation,
@@ -327,6 +334,7 @@ export async function applyLineEdits(
     orderId,
     changes,
     plan.removed,
+    plan.joiningHeldLine,
     keepsStarted,
   );
 
@@ -727,6 +735,7 @@ export async function applyLineEdits(
           (row) => row.id === item.workingOrderLineId && row.parentLineId === parent.id,
         ),
     )?.parent;
+    if (parent && parent.id === plan.joiningHeldLine) return [];
     const groupId = parent?.groupId ?? null;
     const group = groupId === null ? undefined : holdPaper(groupId, item);
     return groupId !== null && group !== undefined
@@ -807,6 +816,8 @@ export async function applyLineEdits(
     );
   }
   // As a raise of the line itself would: `+N` at the stations that have its group's HOLD paper.
+  const joining = plan.edits.find((e) => e.parent.id === plan.joiningHeldLine)?.parent;
+  if (joining?.groupId) joinedHeld.push({ groupId: joining.groupId, lineIds: [joining.id] });
   await correctJoin(tx, cfg, joinedHeld);
   await refreshKitchenAllergyClashes(
     tx,

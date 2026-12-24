@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { dishKitchenItems } from "./dish-kitchen.js";
 import { enqueueCorrectionSlips } from "./kitchen-ticket-corrections.js";
-import { correctHoldTickets, correctJoin } from "./order-group-hold-paper.js";
+import { correctHoldTickets } from "./order-group-hold-paper.js";
 import { eq, or, inArray } from "drizzle-orm";
 import { ticketItems, workingOrderLines, saleLineDishes, withTransaction } from "@waitron/db";
 import { readExtraSelections, readOptionSelections } from "@waitron/menu";
@@ -119,8 +119,7 @@ export function changeGuestDish(
               !before.courses.some((c) => c.courseId === courseId && c.dishes.includes(dish));
             if (moving) {
               const groupId = (await heldCourseGroups(tx, partyId!)).get(courseId);
-              if (!groupId || !dish.moveTo.some((c) => c.courseId === courseId))
-                refuse(409, "course.sent", {});
+              if (!groupId) refuse(409, "course.sent", {});
               const row = (await readRows(tx, billId)).find((r) => r.id === lineId);
               if (!row) refuse(409, "dish.gone", {});
               const target = voidTargetOf(row);
@@ -148,7 +147,7 @@ export function changeGuestDish(
               );
               await tx
                 .update(workingOrderLines)
-                .set({ courseId, groupId })
+                .set({ courseId, groupId, sentAt: null })
                 .where(
                   or(eq(workingOrderLines.id, lineId), eq(workingOrderLines.parentLineId, lineId)),
                 );
@@ -168,7 +167,6 @@ export function changeGuestDish(
                       items.map((i) => i.ticketItemId),
                     ),
                   );
-              await correctJoin(tx, deps.cfg, [{ groupId, lineIds: [lineId] }]);
               await partyAfterEdit(tx, billId, target.groupId ? [target.groupId] : [], {
                 source: "customer",
                 deviceId: null,
@@ -195,6 +193,7 @@ export function changeGuestDish(
               order,
               {
                 keepRecordedAnswers: true,
+                ...(moving ? { joiningHeldLine: lineId } : {}),
                 edits: [
                   {
                     parent,

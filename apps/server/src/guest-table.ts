@@ -196,7 +196,7 @@ export async function guestBillBalance(
 
 export async function heldCourseGroups(tx: Transaction, partyId: string) {
   const targets = new Map<string, string>();
-  for (const group of await readGroups(tx, partyId)) {
+  for (const group of await readGroups(tx, partyId, undefined, "active")) {
     if (group.state !== "held") continue;
     for (const id of group.courseIds) if (!targets.has(id)) targets.set(id, group.id);
   }
@@ -300,10 +300,13 @@ async function guestCourses(
   const lists = new Map(
     offers.map((offer) => [offer.id, offerModifiers(offer, languages).options]),
   );
-  const [order] = await tx
-    .select({ partyId: workingOrders.partyId })
-    .from(workingOrders)
-    .where(eq(workingOrders.id, billId));
+  const [order] =
+    changesAllowed && money === "owed"
+      ? await tx
+          .select({ partyId: workingOrders.partyId })
+          .from(workingOrders)
+          .where(eq(workingOrders.id, billId))
+      : [];
   const held = order?.partyId
     ? await heldCourseGroups(tx, order.partyId)
     : new Map<string, string>();

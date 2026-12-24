@@ -2,7 +2,7 @@ import { attachedPrinter } from "./testing/working-order.test-support.js";
 import { setStationPrinting } from "./testing/station-printing.js";
 import { setStationsWaitForPass } from "./testing/pass-waiting.js";
 import { printedLines } from "./testing/decode-ticket.js";
-import { orderEvents, printJobs } from "@waitron/db";
+import { workingOrders, orderEvents, printJobs } from "@waitron/db";
 import { fireHeldLine } from "./order-group-release.js";
 import { currentRevision } from "./order-group-records.js";
 import { parties } from "@waitron/db";
@@ -386,7 +386,7 @@ it.each([
     const { cfg, coffeeId } = await setupVenue();
     const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
     const courseId = randomUUID();
-    const { billId, partyId, station, bar, code, zoneId } = await withTransaction(
+    const { billId, partyId, station, bar, code, zoneId, options } = await withTransaction(
       db,
       async (tx) => {
         const { station } = await attachedPrinter(
@@ -397,6 +397,8 @@ it.each([
         await setStationPrinting(tx, { printHeldWork: true });
         if (pass) await setStationsWaitForPass(tx, true, [station.id]);
         const { listId, productId } = await addExtraList(tx, coffeeId, "Syrup");
+        const milk = await addOptionList(tx, coffeeId, "Milk", ["Oat", "Soy"]);
+        const choice = (i: number) => [{ listId: milk.listId, labelId: milk.labelIds[i]! }];
         const bar = await createStation(tx, { name: "Bar" });
         await routeProductTo(tx, productId, bar.id);
         await republishMenus(tx);
@@ -412,17 +414,21 @@ it.each([
               {
                 productId: coffeeId,
                 quantity: "1",
+                options: choice(0),
                 extras: [{ listId, picks: [{ productId, quantity: 1 }] }],
               },
             ]),
           },
           {
             release: "hold",
-            lines: offers.toOfferLines([{ productId: coffeeId, quantity: "1", courseId }]),
+            lines: offers.toOfferLines([
+              { productId: coffeeId, quantity: "1", options: choice(0), courseId },
+            ]),
           },
         ]);
         return {
           billId,
+          options: choice(hold ? 1 : 0),
           partyId,
           station,
           bar,
@@ -452,11 +458,11 @@ it.each([
         change: {
           kind: "edit",
           quantity: 1,
-          options: [],
+          options,
           extras: dish.extras,
           expectedPrice,
           courseId: target,
-          saved: { quantity: 1, options: [], extras: dish.extras },
+          saved: { quantity: 1, options: dish.options, extras: dish.extras },
         },
       });
     expect(await send(randomUUID())).toMatchObject({ status: 409, error: { code: "course.sent" } });
@@ -479,6 +485,9 @@ it.each([
       expect(await db.select().from(printJobs)).toEqual(previous);
       return;
     }
+    const revision = async () =>
+      (await db.select().from(workingOrders).where(eq(workingOrders.id, billId)))[0]!.revision;
+    const before = await revision();
     const events = await db.select().from(orderEvents);
     const jobs = await db.select().from(printJobs);
     if (pass)
@@ -496,6 +505,9 @@ it.each([
       },
     });
     expect(await send(courseId, dish.price, id)).toEqual(result);
+    expect(await revision()).toBe(before + 1);
+    if (!hold)
+      expect(await send(courseId)).toMatchObject({ table: { bill: { total: bill.total } } });
     expect(
       (await db.select().from(orderEvents)).filter((e) => !events.some((prev) => prev.id === e.id)),
     ).toMatchObject(
@@ -513,6 +525,7 @@ it.each([
     expect(rows).toHaveLength(3);
     expect(new Set(rows.map((r) => r.groupId)).size).toBe(1);
     for (const row of rows) {
+      expect(row.sentAt).toBeNull();
       expect(row.courseId).toBe(courseId);
       expect(
         await db.select().from(ticketItems).where(eq(ticketItems.workingOrderLineId, row.id)),

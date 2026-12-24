@@ -125,10 +125,10 @@ it("names the waiting course and its predecessor for the guest", async () => {
     defaultContentLanguage: "es",
   });
   await db.insert(kitchenCourses).values([
-    { id: "first", name: "Bar", customerNames: { en: "Drinks" }, displayOrder: 1 },
-    { id: "second", name: "Mains", displayOrder: 2 },
+    { id: "z-drink", name: "Bar", customerNames: { en: "Drinks" }, displayOrder: 1 },
+    { id: "a-main", name: "Mains", displayOrder: 2 },
   ]);
-  for (const [index, courseId] of ["first", "second"].entries()) {
+  for (const [index, courseId] of ["z-drink", "a-main"].entries()) {
     const id = await lineIdOf(venue, tabId, index + 1);
     await db.update(workingOrderLines).set({ courseId }).where(eq(workingOrderLines.id, id));
   }
@@ -137,7 +137,7 @@ it("names the waiting course and its predecessor for the guest", async () => {
     { name: "Mains", after: "Drinks" },
   ]);
   const staff = await db.withReadTransaction((tx) => readBillLines(tx, tabId, "en-GB"));
-  expect(staff.find((line) => line.courseId === "first")?.course?.name).toBe("Bar");
+  expect(staff.find((line) => line.courseId === "z-drink")?.course?.name).toBe("Bar");
   const { billId } = await withTransaction(db, (tx) =>
     splitBill(tx, venue.cfg, tabId, [{ lineNo: 1 }], {
       partyId,
@@ -145,20 +145,18 @@ it("names the waiting course and its predecessor for the guest", async () => {
       operatorId: venue.operatorId,
     }),
   );
-  expect((await readBill(tabId, venue.zoneId, "en")).courses).toMatchObject([
-    {
-      name: "Mains",
-      dishes: [
-        {
-          moveTo: [
-            { courseId: "first", name: "Drinks" },
-            { courseId: "second", name: "Mains" },
-          ],
-        },
-      ],
-    },
+  const main = async () => (await readBill(tabId, venue.zoneId, "en")).courses[0]!.dishes[0]!;
+  expect((await main()).moveTo).toEqual([
+    { courseId: "z-drink", name: "Drinks" },
+    { courseId: "a-main", name: "Mains" },
   ]);
+
   const drink = (await readBill(billId, venue.zoneId)).courses[0]!.dishes[0]!;
+  await cancelOne(drink.lineId, venue.operatorId);
+  expect((await main()).moveTo).toEqual([]);
+  await db
+    .delete(lineServiceCancellations)
+    .where(eq(lineServiceCancellations.lineId, drink.lineId));
   await withTransaction(db, async (tx) =>
     fireHeldLine(tx, venue.cfg, partyId, drink.lineId, {
       submissionId: randomUUID(),
@@ -166,10 +164,9 @@ it("names the waiting course and its predecessor for the guest", async () => {
       operatorId: venue.operatorId,
     }),
   );
-  expect((await readBill(tabId, venue.zoneId)).courses[0]!.dishes[0]).toMatchObject({
-    canChange: true,
-    moveTo: [],
-  });
+  expect(await main()).toMatchObject({ canChange: true, moveTo: [] });
+  const sent = (await readBill(billId, venue.zoneId)).courses[0]!.dishes[0]!;
+  expect(sent).toMatchObject({ canChange: false, moveTo: [] });
 });
 
 it("shows the set price once and links its dish to that set", async () => {
