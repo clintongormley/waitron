@@ -3,13 +3,21 @@ import { groupCollectionPrices } from "./collection-grouping.js";
 import { newId, type Database, type Transaction } from "@waitron/db";
 import { readExtraSelections, readOptionSelections } from "@waitron/menu";
 import { takesExtras } from "@waitron/menu/src/unit-extras.js";
-import { AppError, centsToDecimal, fitSetMenus, setMenuOfferOf } from "@waitron/shared";
+import {
+  allergyClashes,
+  canonicalAllergens,
+  type AllergenMap,
+  AppError,
+  centsToDecimal,
+  fitSetMenus,
+  setMenuOfferOf,
+} from "@waitron/shared";
 import { bodyId, invalid, nullOrUuid, object } from "./menu-request-fields.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { SET_MENU_DRAFT_LINE } from "./set-menu-bill.js";
 import type { TradingContext } from "./trading-context.js";
-import type { ParkOrderRequest } from "./working-order-open.js";
-import { routingOnce, type PricingRouting } from "./working-order-kitchen-fire.js";
+import type { TabRoundLine } from "./working-order-open.js";
+import { makersByLine, routingOnce, type PricingRouting } from "./working-order-kitchen-fire.js";
 import { priceOrderLines } from "./working-order-pricing.js";
 
 export function only(row: Record<string, unknown>, fields: string[]) {
@@ -104,24 +112,24 @@ export async function quoteGuestBasket(
   menuId: string,
   offers: Awaited<ReturnType<typeof VENUE_SERVICE.listZoneOffers>>,
   routing: PricingRouting,
-  collection = false,
+  order?: true | AllergenMap,
 ) {
+  const collection = order === true;
   const { menuVersionId, expectedTotal, lines } = input;
-  const basketLines: ParkOrderRequest["lines"] = [];
+  const courses: { courseId: string | null }[] = [];
+  const basketLines: TabRoundLine[] = [];
   if (!offers.menus.some((m) => m.id === menuId && m.versionId === menuVersionId))
-    return { quote: refused("not_on_menu"), requested: [] };
+    return { quote: refused("not_on_menu"), requested: [], courses: [] };
 
-  async function price(
-    lines: typeof input.lines,
-    requested: ParkOrderRequest["lines"] = [],
-    fullCollection = false,
-  ) {
+  async function price(lines: typeof input.lines, requested: TabRoundLine[] = [], group = false) {
     const amounts = lines.map(() => 0);
+    const warnings: { key: string; allergens: string[] }[] = [];
     const parents: number[] = [];
     for (const [i, { key, quantity, setMenuId, picks }] of lines.entries()) {
       const copy = offers.setMenus.find(
         (m) => m.menuId === setMenuId && m.versionIds.includes(menuVersionId),
       );
+      const declarations = [];
       const dishes = [];
       for (const p of picks) {
         const offer =
@@ -140,12 +148,14 @@ export async function quoteGuestBasket(
         if ((offer.variants.length > 0 || p.variantId !== undefined) && !variant)
           return refused("choice", key);
         if (!takesExtras(variant?.unit ?? offer.unit)) return refused("choice", key);
+        declarations.push(variant ? variant.allergens : offer.allergens);
         for (const { listId, picks } of p.extras) {
           const list = offer.offeredModifiers.find((entry) => entry.id === listId);
           if (list?.kind !== "extras") continue;
           for (const { productId } of picks) {
-            if (list.items.find((item) => item.productId === productId)?.available === false)
-              return refused("sold_out", key);
+            const extra = list.items.find((item) => item.productId === productId);
+            declarations.push(extra?.addAllergens);
+            if (extra?.available === false) return refused("sold_out", key);
           }
         }
         dishes.push({
@@ -163,6 +173,10 @@ export async function quoteGuestBasket(
             [SET_MENU_DRAFT_LINE]: { position: requested.length, setMenuId },
           }),
         });
+      }
+      if (order && !collection) {
+        const allergens = Object.keys(allergyClashes(canonicalAllergens(declarations), order));
+        if (allergens.length) warnings.push({ key, allergens });
       }
       if (copy) {
         const offer = setMenuOfferOf(copy);
@@ -192,14 +206,41 @@ export async function quoteGuestBasket(
         undefined,
         routing,
       );
+      if (group && !collection) {
+        const makers = await makersByLine(
+          await routing(),
+          zoneId,
+          priced.lineRows
+            .filter((row) => row.parentLineId === null)
+            .map((row) => ({
+              id: row.id!,
+              productId: row.productId ?? null,
+              latePeriodId: row.latePeriodId ?? null,
+              lateStationId: row.lateStationId ?? null,
+              menuId: row.menuId ?? null,
+              offerDepartmentId: row.offerDepartmentId ?? null,
+            })),
+        );
+        for (const [id, maker] of makers) {
+          if (maker.kind === "no_station") throw new AppError("station.no_default", { dishes: "" });
+          if (maker.kind === "no_replacement")
+            throw new AppError("station.no_replacement", {
+              stationId: maker.stationId,
+              productIds: [priced.lineRows.find((row) => row.id === id)!.productId!],
+            });
+        }
+      }
       let parent = -1;
       for (const row of priced.lineRows) {
-        if (row.parentLineId === null) parent++;
+        if (row.parentLineId === null) {
+          parent++;
+          if (requested === basketLines) courses.push({ courseId: row.courseId ?? null });
+        }
         const i = parents[parent]!;
         if (row.parentLineId !== null || lines[i]!.setMenuId === null)
           amounts[i] = amounts[i]! + row.lineTotal;
       }
-      if (fullCollection) await groupCollectionPrices(tx, billId, priced, parents, amounts);
+      if (group) await groupCollectionPrices(tx, billId, priced, parents, amounts);
     } catch (error) {
       if (error instanceof AppError) {
         const { menuItemId, menuItemIds, productId, optionListId, extraListId } = error.params;
@@ -241,19 +282,19 @@ export async function quoteGuestBasket(
       throw error;
     }
     const total = centsToDecimal(amounts.reduce((sum, n) => sum + n, 0));
-    if (fullCollection) refuseOverSimplifiedLimit(cfg.simplifiedInvoiceLimit, total);
+    if (group && collection) refuseOverSimplifiedLimit(cfg.simplifiedInvoiceLimit, total);
     return {
       total,
       lines: lines.map(({ key }, i) => ({ key, price: centsToDecimal(amounts[i]!) })),
       differences:
         total === expectedTotal ? [] : [{ key: null, what: "price" as const, now: total }],
-      warnings: [],
+      warnings,
     };
   }
 
-  const quote = await price(lines, basketLines, collection);
-  if (!collection || !quote.differences.some((d) => d.what !== "price"))
-    return { quote, requested: basketLines };
+  const quote = await price(lines, basketLines, order !== undefined);
+  if (!order || !quote.differences.some((d) => d.what !== "price"))
+    return { quote, requested: basketLines, courses };
 
   const differences: ReturnType<typeof refused>["differences"] = [];
   let remaining = lines;
@@ -274,5 +315,5 @@ export async function quoteGuestBasket(
     if (remaining.length < 1 || keys.has(null)) break;
     result = await price(remaining, [], true);
   }
-  return { quote: { ...result, differences }, requested: [] };
+  return { quote: { ...result, differences }, requested: [], courses: [] };
 }

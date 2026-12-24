@@ -420,6 +420,7 @@ export async function assertTabOpen(tx: Transaction, tabId: string): Promise<num
 /** One line of a bill. `unitPriceGross` is the gross unit price LOCKED at add time, NOT a
  *  re-price. */
 export interface TabLine {
+  mine?: true;
   nutrition?: LineNutrition;
   /** The row's id, which a group move names. A dish in an order group is listed by it in the group's
    *  `lineIds`; a child extras row never is (`readGroups`, `apps/server/src/order-group-reads.ts`). */
@@ -505,9 +506,11 @@ export async function readBillLines(
   tx: Transaction,
   tabId: string,
   namesLocale: string,
+  phoneId?: string,
 ): Promise<TabLine[]> {
   const rows = await tx
     .select({
+      phoneId: workingOrderLines.phoneId,
       lineNo: workingOrderLines.lineNo,
       name: workingOrderLines.name,
       variantName: workingOrderLines.variantName,
@@ -596,6 +599,7 @@ export async function readBillLines(
       );
     return {
       id: row.id,
+      ...(phoneId && row.phoneId === phoneId ? { mine: true as const } : {}),
       ...(nutrition.has(row.id) ? { nutrition: nutrition.get(row.id)! } : {}),
       lineNo: row.lineNo,
       name: staffPresentationName({ name: row.name, variantName: row.variantName }),
