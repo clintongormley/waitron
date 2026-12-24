@@ -555,6 +555,22 @@ export class OrdersApi extends FloorApi {
     await this.#request<void>(`/api/orders/${id}/start-now`, "POST", {}, options.signal);
   }
 
+  collectionPause(
+    zoneId: string,
+  ): Promise<
+    | { enabled: false; paused: false }
+    | { enabled: true; paused: boolean; opensAt: string | null; timeZone: string }
+  > {
+    return this.#request(`/api/orders/collection/pause/${zoneId}`, "GET");
+  }
+
+  setCollectionPause(
+    zoneId: string,
+    minutes: number | null,
+  ): Promise<{ paused: boolean; opensAt: string | null }> {
+    return this.#request("/api/orders/collection/pause", "POST", { zoneId, minutes });
+  }
+
   /** `GET /api/orders/counter-waiting`, oldest first. */
   listCounterWaiting(options: ReadOptions = {}): Promise<CounterWaitingOrder[]> {
     return this.#request<CounterWaitingOrder[]>(

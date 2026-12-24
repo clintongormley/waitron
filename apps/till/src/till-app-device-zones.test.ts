@@ -4667,7 +4667,7 @@ describe("a handheld's zones", () => {
         expect(api.listZoneOffers).toHaveBeenCalledWith("bar");
         expect(location.pathname).toBe("/app/tabs/counter/zone/bar");
 
-        expect(page.getByRole("heading", { name: "Bar", exact: true }).query()).toBeNull();
+        expect(page.getByRole("heading", { name: "Bar", exact: true }).query()).toBeVisible();
         expect(shell(el).shadowRoot!.querySelector('[role="tablist"]')).toBeNull();
         await expect.element(page.getByRole("button", { name: "More", exact: true })).toBeVisible();
         await page.getByRole("button", { name: "New order", exact: true }).click();

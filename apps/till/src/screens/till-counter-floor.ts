@@ -1,15 +1,22 @@
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { menuLayerOf } from "@waitron/ui/src/components/menu-panel-placement.js";
+import { layerGone } from "@waitron/ui/src/leaving-layer.js";
 import { repeat } from "lit/directives/repeat.js";
-import { baseStyles, TickingClock } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-top-bar.js";
+import { billMenuStyles } from "./order-bill-sheet.js";
+import { formatClockTime, formatDuration } from "@waitron/shared";
+import "@waitron/ui/src/components/wt-row-actions.js";
+import "@waitron/ui/src/components/wt-menu-row.js";
+import { formMessage, formMessageStyles, baseStyles, TickingClock } from "@waitron/ui";
 import { firstReadNoticeBaseStyles, listReadShapes } from "@waitron/ui/src/first-read-notice.js";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
-import type { CounterWaitingOrder, HeldOrderSummary } from "../api/orders-api.js";
-import { t } from "../i18n/t.js";
+import type { OrdersApi, CounterWaitingOrder, HeldOrderSummary } from "../api/orders-api.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { watchCounterOrders } from "../state/counter-ready.js";
 import {
@@ -140,6 +147,8 @@ export class TillCounterFloor extends LitElement {
   static override styles = [
     baseStyles,
     firstReadNoticeBaseStyles,
+    formMessageStyles,
+    billMenuStyles,
     floorJobListStyles,
     orderColumnWidth(":host"),
     css`
@@ -151,6 +160,10 @@ export class TillCounterFloor extends LitElement {
       :is(till-counter-waiting, till-held-orders)[inert],
       .list[data-offline] > .transfer-jobs {
         opacity: 0.55;
+      }
+      .bill-menu .form-message {
+        padding-inline: var(--wt-menu-row-padding-start);
+        margin-block-end: 0;
       }
       .list {
         display: flex;
@@ -187,6 +200,17 @@ export class TillCounterFloor extends LitElement {
 
   @property({ attribute: false }) live?: TillLiveConnection;
   @property({ attribute: false }) refresh?: () => void;
+  @property({ attribute: false }) api?: Pick<OrdersApi, "collectionPause" | "setCollectionPause">;
+  @property() zoneName = "";
+  @state() private paused?: boolean;
+  @state() private opensAt: string | null = null;
+  #timeZone?: string;
+  @state() private saving = false;
+  @state() private failed = false;
+  #readAt?: number;
+  #pauseRead = 0;
+  #menuOpen = false;
+
   @property({ type: String }) zoneId = "";
   @property({ attribute: false }) waiting: CounterWaitingOrder[] = [];
   @property({ attribute: false }) incomingTransfers: readonly DepartmentTransfer[] = [];
@@ -230,11 +254,96 @@ export class TillCounterFloor extends LitElement {
   }
 
   override updated(changed: PropertyValues<this>): void {
+    if (changed.has("zoneId") || changed.has("api")) {
+      this.paused = undefined;
+      this.failed = false;
+      this.#readAt = undefined;
+      this.#menuOpen = false;
+    }
+    if (this.isConnected && this.#readAt !== this.#clock.now && !this.saving)
+      void this.#readPause();
     if (!this.isConnected || (this.#watch !== undefined && !changed.has("live"))) return;
     this.#watch?.stop();
     const run = () => this.refresh?.();
     this.#watch = watchCounterOrders(this.live, run);
     if (!this.live?.up) run();
+  }
+
+  async #readPause() {
+    const { api, zoneId } = this;
+    this.#readAt = this.#clock.now;
+    if (!zoneId || !api?.collectionPause) return;
+    const read = ++this.#pauseRead;
+    try {
+      const result = await api.collectionPause(zoneId);
+      if (zoneId === this.zoneId && read === this.#pauseRead && !this.#menuOpen) {
+        this.paused = result.enabled ? result.paused : undefined;
+        if (result.enabled) {
+          this.opensAt = result.opensAt;
+          this.#timeZone = result.timeZone;
+        }
+      }
+    } catch {
+      // The next clock tick retries the read without interrupting the order list.
+    }
+  }
+
+  async #changePause(minutes: number | null, row: HTMLElement) {
+    const { api, zoneId } = this;
+    if (!api || this.saving) return;
+    this.#pauseRead++;
+    this.saving = true;
+    this.failed = false;
+    try {
+      const result = await api.setCollectionPause(zoneId, minutes);
+      if (zoneId !== this.zoneId) return;
+      const menu = this.renderRoot.querySelector("wt-row-actions");
+      menu?.hide({ restoreFocus: true });
+      const layer = menuLayerOf(menu);
+      if (layer) await layerGone(layer);
+      if (zoneId !== this.zoneId) return;
+      this.opensAt = result.opensAt;
+      this.paused = result.paused;
+    } catch {
+      if (zoneId === this.zoneId) this.failed = true;
+    } finally {
+      this.saving = false;
+    }
+    if (this.failed) {
+      await this.updateComplete;
+      row.shadowRoot?.querySelector("button")?.focus();
+      this.renderRoot.querySelector(".form-message")?.scrollIntoView({ block: "nearest" });
+    }
+  }
+
+  #pauseMenu() {
+    if (this.paused === undefined) return nothing;
+    const heading = t(this.paused ? "counter.resume_online" : "counter.pause_online");
+    return html`<wt-row-actions
+      slot="action"
+      class="bill-menu"
+      bottom-sheet
+      panel
+      iconSize="lg"
+      .label=${heading}
+      .sheetHeading=${this.paused ? this.zoneName : heading}
+      @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
+        this.#menuOpen = event.detail.open;
+        if (!this.#menuOpen) this.failed = false;
+      }}
+    >
+      ${(this.paused ? [0] : [15, 30, 60, null]).map(
+        (minutes) =>
+          html`<wt-menu-row
+            action
+            data-keep-open
+            .disabled=${this.saving}
+            .label=${minutes === 0 ? heading : minutes === null ? t("counter.pause_until") : fill(t("counter.pause_for"), { duration: formatDuration(minutes * 60000, currentLocale()) })}
+            @click=${(event: Event) => void this.#changePause(minutes, event.currentTarget as HTMLElement)}
+          ></wt-menu-row>`,
+      )}
+      ${this.failed ? formMessage(t("first_read.failed")) : nothing}
+    </wt-row-actions>`;
   }
 
   #row(order: CounterFloorOrder, kind: CounterSection) {
@@ -285,6 +394,12 @@ export class TillCounterFloor extends LitElement {
       !this.ordersUnreachable &&
       !this.ordersReadFailed;
     return html`
+      <wt-top-bar
+        .heading=${this.zoneName || t("tab.counter")}
+        .subtitle=${!this.paused ? "" : this.opensAt ? fill(t("counter.paused_until"), { time: formatClockTime(this.opensAt, this.#timeZone, currentLocale()) }) : t("counter.paused")}
+      >
+        ${this.#pauseMenu()}</wt-top-bar
+      >
       <div class="list" ?data-offline=${this.ordersUnreachable}>
         ${transferJobs(this.incomingTransfers, this.#clock.now, this.zoneId, this.ordersUnreachable)}
         ${showWaiting ? firstReadNotice("waiting", undefined, true) : nothing}

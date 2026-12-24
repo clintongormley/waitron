@@ -1,9 +1,14 @@
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   collectionSchedule,
+  floorZones,
+  openVenueDatabase,
   saveSettings,
   serviceCommands,
   withTransaction,
@@ -17,6 +22,8 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments, type PolledPaymentProvider } from "@waitron/payments";
 import { AppError, decimal } from "@waitron/shared";
 import { COLLECTION_SETTINGS, readCollectionTimes } from "@waitron/venue-service";
+import { send as till } from "./testing/bill-venue.js";
+import { collectionLive } from "./customer-menu-public-view.js";
 import { verifyOrderKey } from "./collection-key.js";
 import { checkCollection, placeCollectionOrder } from "./collection-send.js";
 import { refreshOnlinePayment, startOnlinePayment } from "./online-payment.js";
@@ -66,7 +73,7 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-const settings = (doc: { enabled?: boolean; intervalMinutes?: number }) =>
+const settings = (doc: { enabled?: boolean; intervalMinutes?: number; zoneId?: string }) =>
   withTransaction(suite.db, (tx) =>
     saveSettings(tx, COLLECTION_SETTINGS, {
       personId: null,
@@ -241,6 +248,149 @@ it("answers a repeat with the same key after the place fills, the invoice limit 
   await settings({ enabled: false });
   expect(await send(body)).toEqual(reply);
   expect((await saved()).orders).toHaveLength(1);
+});
+
+it("keeps an indefinite pause on reopening and resumes only at the configured counter", async () => {
+  const { app, cookie } = lunch.venue;
+  const changePause = (minutes: number | null, zoneId = lunch.zoneId) =>
+    till(app, cookie, "POST", "/api/orders/collection/pause", { zoneId, minutes });
+  const read = () => till(app, cookie, "GET", `/api/orders/collection/pause/${lunch.zoneId}`);
+  expect(await read()).toEqual({
+    status: 200,
+    json: { enabled: true, paused: false, opensAt: null, timeZone: "Europe/Madrid" },
+  });
+  expect((await changePause(null)).status).toBe(200);
+  expect((await read()).json).toEqual({
+    enabled: true,
+    paused: true,
+    opensAt: null,
+    timeZone: "Europe/Madrid",
+  });
+  await settings({ enabled: false });
+  expect((await read()).json).toEqual({ enabled: false, paused: false });
+  await settings({});
+  expect((await changePause(0, randomUUID())).status).toBe(400);
+  expect((await changePause(20)).status).toBe(400);
+  const file = suite.db.all<{ file: string }>(sql`pragma database_list`)[0]!.file;
+  const reopened = await openVenueDatabase(dirname(file), { exclusive: false });
+  try {
+    const live = collectionLive(reopened.venue, "en", deps.now);
+    vi.setSystemTime(at("13:45"));
+    expect(await live()).toMatchObject({ ordering: { state: "paused", opensAt: null } });
+    expect((await changePause(0)).status).toBe(200);
+    expect(await live()).toMatchObject({ ordering: { state: "open" } });
+  } finally {
+    await reopened.close();
+  }
+});
+
+it("keeps the pause when collection moves and the resume when it moves back", async () => {
+  const { app, cookie } = lunch.venue;
+  const [first] = await suite.db.select().from(floorZones).where(eq(floorZones.id, lunch.zoneId));
+  const zoneId = randomUUID();
+  await suite.db
+    .insert(floorZones)
+    .values({ id: zoneId, name: "Deli", departmentId: first!.departmentId, orderStart: "counter" });
+  const route = "/api/orders/collection/pause";
+  await till(app, cookie, "POST", route, { zoneId: lunch.zoneId, minutes: null });
+  await settings({ zoneId });
+  expect((await till(app, cookie, "GET", `${route}/${zoneId}`)).json).toMatchObject({
+    paused: true,
+  });
+  expect((await till(app, cookie, "POST", route, { zoneId, minutes: 0 })).status).toBe(200);
+  await settings({});
+  expect((await till(app, cookie, "GET", `${route}/${lunch.zoneId}`)).json).toMatchObject({
+    enabled: true,
+    paused: false,
+  });
+});
+
+it("stops offering a pause when the counter becomes a table area", async () => {
+  const { app, cookie } = lunch.venue;
+  await suite.db
+    .update(floorZones)
+    .set({ orderStart: "table" })
+    .where(eq(floorZones.id, lunch.zoneId));
+  const route = "/api/orders/collection/pause";
+  const read = await till(app, cookie, "GET", `${route}/${lunch.zoneId}`);
+  expect(read.json).toEqual({ enabled: false, paused: false });
+  const write = await till(app, cookie, "POST", route, { zoneId: lunch.zoneId, minutes: 15 });
+  expect(write).toEqual({
+    status: 400,
+    json: { code: "management.request_invalid", params: { field: "zoneId" } },
+  });
+});
+
+it("gives guests the next opening when a pause runs past closing", async () => {
+  vi.setSystemTime(at("14:50"));
+  const { app, cookie } = lunch.venue;
+  const reply = await till(app, cookie, "POST", "/api/orders/collection/pause", {
+    zoneId: lunch.zoneId,
+    minutes: 60,
+  });
+  expect(reply.json).toEqual({ paused: true, opensAt: at("15:50").toISOString() });
+  const paused = { state: "paused", opensAt: "2026-10-06T10:00:00.000Z" };
+  expect(await collectionLive(suite.db, "en", deps.now)()).toMatchObject({ ordering: paused });
+  expect(await checkCollection(deps, order())).toMatchObject({ error: { params: paused } });
+});
+
+it("does not restart a timed pause when a copy is opened after expiry", async () => {
+  const { app, cookie } = lunch.venue;
+  const reply = await till(app, cookie, "POST", "/api/orders/collection/pause", {
+    zoneId: lunch.zoneId,
+    minutes: 30,
+  });
+  expect(reply.json).toEqual({ paused: true, opensAt: one });
+  expect(
+    (await till(app, cookie, "GET", `/api/orders/collection/pause/${lunch.zoneId}`)).json,
+  ).toMatchObject({ paused: true, opensAt: one, timeZone: "Europe/Madrid" });
+  const directory = await mkdtemp(join(tmpdir(), "collection-pause-"));
+  try {
+    suite.db.run(sql`vacuum into ${join(directory, "venue.db")}`);
+    vi.setSystemTime(at("13:01"));
+    const copy = await openVenueDatabase(directory);
+    try {
+      const live = collectionLive(copy.venue, "en", deps.now);
+      expect(await live()).toMatchObject({ ordering: { state: "open" } });
+    } finally {
+      await copy.close();
+    }
+  } finally {
+    await rm(directory, { recursive: true });
+  }
+});
+
+it("pauses new orders without losing the menu, an open settings edit or a guest's payment", async () => {
+  const body = order(one);
+  const reply = await placed(body);
+  const { app, cookie } = lunch.venue;
+  const live = collectionLive(suite.db, "en", deps.now);
+  const pause = await till(app, cookie, "POST", "/api/orders/collection/pause", {
+    zoneId: lunch.zoneId,
+    minutes: 15,
+  });
+  expect(pause.status).toBe(200);
+  await settings({ intervalMinutes: 10 });
+  const paused = { state: "paused", opensAt: quarterTo };
+  expect(await live()).toMatchObject({
+    ordering: paused,
+    menuVersionId,
+    times: [],
+    now: null,
+  });
+  const refusal = { status: 409, error: { code: "ordering.not_open", params: paused } };
+  expect(await checkCollection(deps, order())).toEqual(refusal);
+  expect(await send(order())).toEqual(refusal);
+  expect(await send(body)).toEqual(reply);
+  const { start } = payment(reply.workingOrderId, async () => ({
+    state: "paid",
+    checkoutId,
+    externalRef: randomUUID(),
+  }));
+  expect(await start()).toEqual({ state: "paid" });
+  expect((await saved()).times).toHaveLength(1);
+  vi.setSystemTime(at("12:45"));
+  expect(await live()).toMatchObject({ ordering: { state: "open" } });
 });
 
 it("answers a repeat with the same key after payment", async () => {

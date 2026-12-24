@@ -56,6 +56,12 @@ export const catalanOrderEntry = {
   "bill.refund_excess_bill_gone":
     "{bill} ja no és en aquesta taula o ja s’ha pagat. Aquí no hi ha cap import per retornar.",
   "counter.floor_new": "Comanda nova",
+  "counter.pause_online": "Pausa les comandes en línia",
+  "counter.paused": "Comandes en línia en pausa",
+  "counter.paused_until": "Comandes en línia en pausa fins a les {time}",
+  "counter.resume_online": "Reprèn les comandes en línia",
+  "counter.pause_for": "Durant {duration}",
+  "counter.pause_until": "Fins que les torni a activar",
   "counter.floor_not_paid": "sense pagar",
   "counter.floor_not_sent": "sense enviar",
   "counter.floor_parked_heading": "Aparcades",
@@ -648,6 +654,8 @@ export const catalanOrderEntry = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianOrderEntry = {
+  "counter.resume_online": "Reprén les comandes en línia",
+  "counter.pause_until": "Fins que les torne a activar",
   "product_info.add": "Afig a la comanda",
   "action.add": "Afig",
   "action.decrease": "Reduïx {label}",

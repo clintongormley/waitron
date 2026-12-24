@@ -1,6 +1,7 @@
 import { seedTakeawayVatRate, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import {
   CORE_MIGRATIONS,
+  saveSettings,
   collectionSchedule,
   floorZones,
   kitchenStations,
@@ -19,6 +20,7 @@ import { setMenuFixture } from "./testing/set-menu-fixtures.js";
 import type { LastOrderService } from "@waitron/module";
 import { expect, it } from "vitest";
 import { collectionTimes, readCollectionTimes } from "./collection-times.js";
+import { COLLECTION_PAUSE } from "./collection-settings.js";
 
 const time = (hhmm: string) => `2026-12-${hhmm.startsWith("00") ? "24" : "23"}T${hhmm}:00.000Z`;
 const kitchen = { kind: "station", stationId: "kitchen" } as const;
@@ -258,6 +260,40 @@ it("reports full times apart from the times still offered, leaving out closed an
     },
   ]);
 });
+
+it("rejects a pause end that cannot be represented as an instant", () => {
+  expect(COLLECTION_PAUSE.parse({ paused: true, until: 1.5 })).toEqual({
+    ok: false,
+    field: "until",
+  });
+});
+
+it("keeps the menu during a pause and looks past a closed night for the next opening", () =>
+  withTransaction(suite.db, async (tx) => {
+    const v = await setMenuFixture(tx);
+    await v.publish();
+    await tx.update(floorZones).set({ orderStart: "counter" });
+    await saveCollectionSettings(tx, {
+      personId: v.publisher,
+      expectedRevision: 0,
+      doc: { enabled: true, zoneId: v.zoneId, ...settings },
+    });
+    const pause = async (expectedRevision: number, until: string | null) => {
+      await saveSettings(tx, COLLECTION_PAUSE, {
+        personId: v.publisher,
+        expectedRevision,
+        doc: { paused: true, until: until === null ? null : Date.parse(until) },
+      });
+      return readCollectionTimes(tx, new Date("2026-10-05T11:00Z"), { live: true });
+    };
+    expect(await pause(0, null)).toMatchObject({
+      times: [],
+      menu: { menuId: v.lunch },
+      pause: { opensAt: null },
+    });
+    expect((await pause(1, "2026-10-05T11:15Z")).pause?.opensAt).toBe("2026-10-05T11:15:00.000Z");
+    expect((await pause(2, "2026-10-05T22:00Z")).pause?.opensAt).toBe("2026-10-06T10:00:00.000Z");
+  }));
 
 it("names the menu to read while collection is off, and offers no time", () =>
   withTransaction(suite.db, async (tx) => {

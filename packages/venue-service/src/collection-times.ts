@@ -2,7 +2,7 @@ import { and, count, eq, gte, isNull, ne } from "drizzle-orm";
 import { collectionSchedule, workingOrders, type Transaction } from "@waitron/db";
 import { documentOffers, documentSetMenuOffers, readLiveState } from "@waitron/menu";
 import { isCollectionCounter } from "./collection-management.js";
-import { readCollectionSettings } from "./collection-settings.js";
+import { readCollectionSettings, collectionPause } from "./collection-settings.js";
 import { routingAt } from "./routing-store.js";
 import { collectionDay } from "./operations.js";
 import type { LastOrderService, PreparationRoute } from "@waitron/module";
@@ -27,6 +27,7 @@ export interface CollectionOptions {
 }
 
 export interface CollectionDay {
+  pause?: Awaited<ReturnType<typeof collectionPause>>;
   enabled: boolean;
   /** Null also when the saved area no longer takes collections. */
   zoneId: string | null;
@@ -139,8 +140,7 @@ export function collectionTimes(
 /**
  * With `live`, leaves out the times past last orders for every dish on their menu that a guest may
  * order; today, dishes inactive or sold out, whole or in every size, are skipped while any other is
- * left. Without `live`, `menu` and `menus` are empty while collection is off, and no later day is
- * read while today has a time, even a full one.
+ * left. Without `live`, a disabled or paused counter returns no menus.
  */
 export async function readCollectionTimes(
   tx: Transaction,
@@ -152,8 +152,20 @@ export async function readCollectionTimes(
   const counter = zoneId !== null && (await isCollectionCounter(tx, zoneId));
   const enabled = settings.enabled && counter;
   const full: CollectionTime[] = [];
-  const base = { enabled, zoneId: counter ? zoneId : null, preparationMinutes, full };
-  if (!counter || (!enabled && !live))
+  const pause = enabled ? await collectionPause(tx, at) : null;
+  if (pause?.opensAt) {
+    // At its end the same pause is expired in this transaction. Service may still be closed.
+    const after = await readCollectionTimes(tx, new Date(pause.opensAt), { live: true });
+    if (!after.times.length) pause.opensAt = after.reopensAt;
+  }
+  const base = {
+    ...(pause ? { pause } : {}),
+    enabled,
+    zoneId: counter ? zoneId : null,
+    preparationMinutes,
+    full,
+  };
+  if (!counter || ((!enabled || pause) && !live))
     return { ...base, times: [], menu: null, menus: [], reopensAt: null };
   const today = await collectionDay(tx, zoneId, at);
   const earliest = today.service ? lastOrdersInstant(today.service, 0) : at.toISOString();
@@ -175,7 +187,7 @@ export async function readCollectionTimes(
     const online = service?.runs.filter((run) => run.menuIds.length) ?? [];
     const current = service && online.find(({ end }) => end > service.minute);
     const menu = menus.find(({ menuId }) => menuId === current?.menuIds[0]) ?? null;
-    if (!service || !enabled) return { times: [], endAt, menus, menu };
+    if (!service || !enabled || pause) return { times: [], endAt, menus, menu };
     const routes = new Map<string, (PreparationRoute | null)[]>();
     if (live) {
       let resolver;
@@ -204,7 +216,7 @@ export async function readCollectionTimes(
   let next = endAt;
   let reopensAt: string | null = null;
   if (!times.length && (live || !full.length)) {
-    for (let i = 0; i < 7 && next && !(enabled ? reopensAt : menu); i++) {
+    for (let i = 0; i < 7 && next && !(enabled && !pause ? reopensAt : menu); i++) {
       const when = new Date(next);
       const day = await collectionDay(tx, zoneId, when);
       const later = await read(when, day);
