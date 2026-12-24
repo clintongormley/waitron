@@ -78,7 +78,7 @@ The window stays open and reads the receipt again, with the button busy and no r
 - **Amount now too high:** the line above, then only "The amount must be over 0 and up to €37.00.", and the button is off. "This amount cannot be refunded this way." is left out while that line shows.
 - **By dish:** a dish no longer offered is unticked. With none left ticked the button is off and the line stands alone.
 - **The other refund still under way:** the window shows that refund, with both sentences of the line.
-- **Separate terminal, once staff confirmed they refunded there:** a refused record never says that nothing was refunded, nor "Yours was not made.". It gives the reason where that reads true, then "The refund could not be recorded.". The same when that record's answer was lost and it is sent again; if the receipt cannot be read then, that sentence heads the result.
+- **Separate terminal, once staff confirmed they refunded there:** a refused record never says that nothing was refunded, nor "Yours was not made.". It gives the reason where that reads true, then "The refund could not be recorded.". The same when that record's answer was lost and it is sent again; if the receipt cannot be read then, that sentence heads the result. A failure with no known cause says only "Request unsuccessful, please try again.", and a refusal that does not show whether the record was written keeps **Send again**.
 - **A lost press sent again while the window already shows a refund under way:** the window ends with "Nothing was refunded" and only "What can be refunded on this receipt changed since it was checked.", as before (a separate terminal's record: the point above).
 - **Refund the rest:** only "What can be refunded on this receipt changed since it was checked."
 - **Cancelling a paid collection (#7080):** the window reads the receipt again and says that window's own reason, such as "Part of this order has already been refunded."
@@ -124,8 +124,8 @@ The cases that must refuse fail without the fix. Two card reader presses at once
 3. **Accept a press with no list: no** (watcher). The list is required.
 
 Land-check:
-product: 110-385 (some of the added lines are a pure move)
-tests: 200-778
+product: 110-392 (some of the added lines are a pure move)
+tests: 200-789
 files:
 - apps/server/src/correction-payments.ts
 - apps/server/src/give-back*.ts

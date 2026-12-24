@@ -4378,13 +4378,14 @@ describe("sending", () => {
         ["this device cannot save it", "storage", NOT_RECORDED],
         ["a fiscal conflict", CONFLICT, `${t("recovery.issuance_stopped")} ${NOT_RECORDED}`],
         ["the clock", { code: "clock.unconfirmed" }, `${UNCONFIRMED} ${NOT_RECORDED}`],
+        ["no known cause", { code: "server.internal" }, codeMessage("server.internal", "en")],
         [
           "the corrective's way",
           { code: "invoice_delivery.printer_invalid", field: "correctiveDelivery" },
           `${codeMessage("invoice_delivery.printer_invalid", "en")} ${NOT_RECORDED}`,
         ],
       ])(
-        "says the first record could not be recorded, refused for %s",
+        "never says nothing went back when the first record is refused for %s",
         async (_case, why, said) => {
           const api = terminalApi();
           if (why === "approvers") {
@@ -4414,7 +4415,17 @@ describe("sending", () => {
         await vi.waitFor(() => expect(outcomeText(el)).toBe(NOT_RECORDED));
         expect(bottom(el)).toBe(said);
         expect(recovery(el) !== null).toBe(why === CONFLICT);
+        expect(root(el).querySelector("wt-dialog")!.getAttribute("aria-label")).toBe("Refunded");
       });
+
+      it.each(["server.internal", "submission.id_reused"])(
+        "keeps a lost record to send again when %s does not say whether it was recorded",
+        async (code) => {
+          const el = await sendAgain(async () => VIEW, { code });
+          await vi.waitFor(() => expect(bottom(el)).toBe(codeMessage(code, "en")));
+          expect(root(el).querySelector("[data-send-again]")).not.toBeNull();
+        },
+      );
 
       it.each([
         ["another refund", LATER, ANOTHER],

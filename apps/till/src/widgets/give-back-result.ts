@@ -66,8 +66,11 @@ export function resultTitle(ending: {
   left: boolean;
   unrecorded?: boolean;
   cancelled?: boolean;
+  /** Staff refunded on the separate terminal, and the box did not record it. */
+  confirmed?: boolean;
 }): Pick<RefundEnding, "title" | "mark"> {
-  const { back, waiting, left, unrecorded, cancelled } = ending;
+  const { back, waiting, left, unrecorded, cancelled, confirmed } = ending;
+  if (confirmed) return { title: "give_back.refunded", mark: false };
   if (waiting) return { title: "give_back.result_waiting", mark: false };
   if (!back)
     return {

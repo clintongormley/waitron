@@ -198,8 +198,7 @@ export const changedRefusal = (
 });
 /** What a press's refusal says. A fiscal conflict or a change thrown at a press proves nothing went
  * back under it (the server checks before writing, and a reader's later part answers it instead),
- * which is not said after an earlier part went back, `moved`. Once staff refunded on the separate
- * terminal, any refusal but `busy` says the refund could not be recorded, never that none went back. */
+ * which is not said after an earlier part went back, `moved`, nor of a `manualConfirmed` one. */
 export function sendRefusalText(
   refusal: SendRefusal,
   fullInvoice: boolean,
@@ -215,7 +214,8 @@ export function sendRefusalText(
   const text = refusal.another
     ? t("give_back.another_refund")
     : refusalText(refusal, fullInvoice, view);
-  if (manualConfirmed) return `${text} ${t("give_back.not_recorded")}`;
+  if (manualConfirmed && code !== "server.internal")
+    return `${text} ${t("give_back.not_recorded")}`;
   if (refusal.another) return `${text} ${t("give_back.another_not_made")}`;
   const conflict = code === "sif.allocation_invalid" && recoveryText(refusal) !== null;
   return !moved && (conflict || code === "give_back.changed")
@@ -527,6 +527,7 @@ function pressTitle(step: Done) {
     waiting: waitsForCard(outcome) || positive(atCard(outcome)),
     left: !fullyRefunded(outcome),
     unrecorded: unrecorded(outcome),
+    confirmed: step.manualConfirmed,
   });
 }
 
@@ -885,22 +886,21 @@ export const lostAfter = (
   };
 };
 
-/** Whether a refused Send again ends in a result (`resendRefused`), not back on the form. A
- * confirmed refund's change goes back, to say if there is another, unless the receipt is unread. */
+/** Whether a refused Send again is answered by `resendRefused`, not back on the form. A confirmed
+ * refund's change goes back, to say if there is another, unless the receipt is unread. */
 export const resendEnds = (
   step: Extract<Step, { kind: "lost" }>,
   refusal: { code: string },
   view: GiveBackView | null,
 ): boolean =>
   view === null ||
+  (!!step.press?.manualConfirmed && !PROVES_NOTHING.has(refusal.code)) ||
   (!(refusal.code === "give_back.changed" && step.press?.manualConfirmed) &&
     (view.underWay !== null || step.before !== undefined));
 
-/** A Send again refused where neither the form nor the choice is drawn to say so, or after an
- * earlier part went back. While the press may be written (it is still saved, or the refusal does not
- * prove that nothing went back) it stays the only thing to send, under its ids. Otherwise the box
- * wrote nothing under it: the rest it sent waits to be sent again while this device keeps it, with
- * `notice` saying why, and any other press ends. */
+/** While the refused press may be written (it is still saved, or the refusal does not prove that
+ * nothing went back) it stays the only thing to send, under its ids. Otherwise the rest it sent
+ * waits to be sent again while this device keeps it, `notice` saying why, and any other press ends. */
 export function resendRefused(
   step: Extract<Step, { kind: "lost" }>,
   refusal: ReturnType<typeof refusalOf>,
