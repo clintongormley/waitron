@@ -482,7 +482,7 @@ function showMenu(
           const previous = panel.querySelector("h2");
           render(
             cancelledOrder(view, language, text, () =>
-              back(view.number != null && !view.refunded && !view.refundedElsewhere),
+              back(view.number != null && !view.refunded && !view.refundedCash),
             ),
             panel,
           );

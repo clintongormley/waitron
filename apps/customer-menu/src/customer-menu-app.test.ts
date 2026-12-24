@@ -3253,7 +3253,7 @@ it.each([false, true])(
 
 it("forgets a collection settled by the restaurant without claiming a card return", async () => {
   const { main, order } = collectionCancellation();
-  Object.assign(order, { state: "cancelled", refundedElsewhere: "23.00" });
+  Object.assign(order, { state: "cancelled", refundedCash: "23.00" });
   document.dispatchEvent(new Event("visibilitychange"));
   const back = page.getByRole("button", { name: "Back to menu" });
   await expect.element(back).toBeVisible();

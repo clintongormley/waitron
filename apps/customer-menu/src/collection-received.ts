@@ -8,7 +8,7 @@ export interface OrderView {
   at: string;
   cancelUntil: string | null;
   refunded: string | null;
-  refundedElsewhere: string | null;
+  refundedCash: string | null;
   refundDeclined: { phone: string | null } | null;
   payBy: string | null;
   number: number | null;
@@ -64,7 +64,7 @@ export function cancelledOrder(
   back: () => void,
 ) {
   const phone = order.refundDeclined?.phone;
-  const amount = order.refunded ?? order.refundedElsewhere;
+  const amount = order.refunded ?? order.refundedCash;
   const message = order.refunded ? text.cardReturn : text.restaurantReturned;
   return html`${orderHeading(text.orderCancelled!, text.yourNumber!, order.number)}
     <section role="status">
