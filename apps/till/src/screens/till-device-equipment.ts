@@ -34,8 +34,13 @@ import {
 import { pickedUpMessage } from "../widgets/equipment-labels.js";
 import type { PayEquipmentPick, PayNotice } from "../widgets/pay-equipment.js";
 
+import type { GuestOrder } from "../api/floor-api.js";
+
 interface TillDeviceEquipmentCallbacks {
-  api(): Pick<TillApi, "getDeviceEquipment" | "setDeviceEquipment">;
+  takesOrders(): boolean;
+  setGuestOrders(orders: GuestOrder[]): void;
+  setWaitingTables(labels: string[]): void;
+  api(): Pick<TillApi, "getGuestOrders" | "getDeviceEquipment" | "setDeviceEquipment">;
   live(): TillLiveConnection | undefined;
   deviceId(): string | undefined;
   deviceMode(): boolean;
@@ -78,12 +83,22 @@ interface TillDeviceEquipmentCallbacks {
 export class TillDeviceEquipment {
   constructor(private readonly callbacks: TillDeviceEquipmentCallbacks) {}
 
+  readonly #orders = new EquipmentPoll<GuestOrder[]>({
+    live: () => this.callbacks.live(),
+    read: (signal) => this.callbacks.api().getGuestOrders({ signal }),
+    onEquipment: (orders) => this.callbacks.setGuestOrders(orders),
+    onRefused: () => this.callbacks.setGuestOrders([]),
+  });
+
   startPoll(): void {
+    if (this.callbacks.takesOrders()) this.#orders.start(true);
     this.#equipmentPoll.start();
   }
 
   stopPoll(): void {
     this.#equipmentPoll.stop();
+    this.#orders.stop();
+    this.callbacks.setGuestOrders([]);
   }
 
   invalidateReads(): void {
@@ -164,6 +179,7 @@ export class TillDeviceEquipment {
     live: () => this.callbacks.live(),
     read: (signal) => this.callbacks.api().getDeviceEquipment({ signal }),
     onEquipment: (read) => {
+      this.callbacks.setWaitingTables(read.waitingTables ?? []);
       this.callbacks.setPinClockNotice(waitingStartNotice(this.callbacks.pinClockNotice(), read));
       this.callbacks.setPinNotices(
         nextNotices(this.callbacks.pinNotices(), read).filter(
@@ -176,6 +192,7 @@ export class TillDeviceEquipment {
       );
     },
     onRefused: () => {
+      this.callbacks.setWaitingTables([]);
       this.callbacks.setPinClockNotice(undefined);
       this.callbacks.setPinNotices([]);
     },
@@ -191,6 +208,7 @@ export class TillDeviceEquipment {
 
   stopPinScreenPoll(): void {
     this.#pinScreenPoll.stop();
+    this.callbacks.setWaitingTables([]);
     this.callbacks.setPinClockNotice(undefined);
     if (this.callbacks.pinNotices().length > 0) this.callbacks.setPinNotices([]);
   }

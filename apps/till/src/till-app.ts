@@ -1454,6 +1454,8 @@ export class TillApp extends TillStartup {
     ].filter((id) => id !== "");
   }
   @state() private pinClockNotice?: StaffNotice;
+  @state() private waitingTables: string[] = [];
+  @state() private guestOrders: import("./api/floor-api.js").GuestOrder[] = [];
   @state() private pinNotices: StaffNotice[] = [];
 
   @state() private tableSelectedMenuId = "";
@@ -1899,6 +1901,13 @@ export class TillApp extends TillStartup {
     paySheetKey: () => this.#paySheetKey(),
     fixedPayReader: () => this.#fixedPayReader(),
     paymentsStarted: () => this.#paymentsStarted,
+    takesOrders: () => this.capabilities.includes("take-orders"),
+    setWaitingTables: (labels) => {
+      if (labels.length || this.waitingTables.length) this.waitingTables = labels;
+    },
+    setGuestOrders: (orders) => {
+      if (orders.length || this.guestOrders.length) this.guestOrders = orders;
+    },
     staffNotices: () => this.staffNotices,
     setStaffNotices: (value) => (this.staffNotices = value),
     checkTimeOffered: () => this.checkTimeOffered,

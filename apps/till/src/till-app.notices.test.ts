@@ -1,3 +1,4 @@
+import { TillApi } from "./api/client.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { usePressClock } from "./widgets/early-press.test-helpers.js";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
@@ -111,6 +112,39 @@ describe("the staff notices an open till keeps", () => {
   afterEach(() => {
     vi.useRealTimers();
     cleanupWidgets();
+  });
+
+  it("keeps only table labels at PIN and drops answered orders and signed-out details", async () => {
+    const order = { submissionId: "first", table: "Garden", alert: true, cents: 1200 };
+    const { el, api } = await mountAtPin(
+      vi.fn().mockResolvedValue({ ...withNotices([]), waitingTables: ["Garden"] }),
+    );
+    let orders = [order];
+    const requests: string[] = [];
+    const client = new TillApi("", async (url, init) => {
+      requests.push(`${init?.method} ${String(url)}`);
+      return Response.json(orders);
+    });
+    api.getGuestOrders = client.getGuestOrders.bind(client);
+    await settle(el);
+    const state = el as unknown as { waitingTables: string[]; guestOrders: unknown[] };
+    await poll(el);
+    expect(state.waitingTables).toEqual(["Garden"]);
+    expect(requests).toEqual([]);
+    await signIn(el);
+    await settle(el);
+    expect(state.waitingTables).toEqual([]);
+    expect(state.guestOrders).toEqual([order]);
+    expect(requests).toEqual(["GET /api/tables/guest-orders"]);
+    orders = [];
+    await poll(el);
+    expect(state.guestOrders).toEqual([]);
+    orders = [order];
+    await poll(el);
+    expect(state.guestOrders).toEqual([order]);
+    emit(el.shadowRoot!.querySelector("till-shell")!, "logout");
+    await settle(el);
+    expect(state.guestOrders).toEqual([]);
   });
 
   it("refreshes equipment on guest orders before and after sign-in between polls", async () => {

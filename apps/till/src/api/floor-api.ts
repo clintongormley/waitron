@@ -420,6 +420,36 @@ export interface FloorBookingMoveRead {
   authorizers: StaffMember[];
 }
 
+export type GuestOrder = {
+  submissionId: string;
+  tableId: string;
+  zoneId: string;
+} & (
+  | { reason: "declined" }
+  | {
+      reason: string;
+      alert: boolean;
+      room: string;
+      table: string;
+      dishes: number;
+      cents: number;
+      arrivedAt: string;
+      reasons: string[];
+      previous: { dishes: number; cents: number };
+      guests: number | null;
+      allergies: string[] | null;
+      lines: {
+        name: string;
+        variant: string | null;
+        quantity: number;
+        price: string | null;
+        options: string[];
+        extras: { name: string; quantity: number }[];
+        allergens: import("@waitron/shared").AllergenMap;
+      }[];
+    }
+);
+
 export class FloorApi extends InvoiceDeliveryApi {
   readonly #request: TillRequest;
   constructor(request: TillRequest) {
@@ -427,6 +457,14 @@ export class FloorApi extends InvoiceDeliveryApi {
     this.#request = request;
   }
   // --- Live floor. ---
+  getGuestOrders(options: ReadOptions = {}): Promise<GuestOrder[]> {
+    return this.#request<GuestOrder[]>(
+      "/api/tables/guest-orders",
+      "GET",
+      undefined,
+      options.signal,
+    );
+  }
 
   /** The venue's ACTIVE floor-plan zones, by display order → `GET /api/zones`. */
   listZones(options: ReadOptions = {}): Promise<FloorZone[]> {

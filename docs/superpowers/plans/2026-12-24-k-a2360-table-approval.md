@@ -111,6 +111,7 @@ files:
 - docs/developers/shared-pieces.md
 - docs/developers/design-system.md
 - apps/till/src/state/staff-notices.ts
+- apps/till/src/state/equipment-poll.ts
 - apps/till/src/guest-order-alert*.ts
 - apps/server/src/device-api*.ts
 - docs/superpowers/plans/2026-12-24-k-a2360-table-approval.md
