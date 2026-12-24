@@ -82,6 +82,7 @@ function openMenu(
 
 const viewport = [innerWidth, innerHeight] as const;
 afterEach(async () => {
+  localStorage.removeItem("collection-active-payment");
   sessionStorage.removeItem("collection-time");
   sessionStorage.removeItem("collection-contact");
   document.querySelector("#customer-menu")?.remove();
@@ -903,6 +904,7 @@ async function collectionBasket(at: string | null) {
     vi.restoreAllMocks();
   });
   const live = {
+    at: "2026-12-23T23:00:00Z",
     timeZone: "Asia/Tokyo",
     menuVersionId: "lunch",
     ordering: { state: "open" },
@@ -914,6 +916,7 @@ async function collectionBasket(at: string | null) {
   const lines: { key: string; price: string }[] = [];
   const differences: { key: string | null; what: string }[] = [];
   onTestFinished(() => {
+    sessionStorage.removeItem("collection-checkout");
     sessionStorage.removeItem("collection-pending");
     sessionStorage.removeItem("collection-order-key");
   });
@@ -1088,6 +1091,42 @@ it("keeps contact and the Pay total visible but locked while sending", async () 
   await expect.element(page.getByRole("button", { name: /Pay.*13/ })).toBeVisible();
 });
 
+it("opens checkout once and retries a lost payment after reload without another order", async () => {
+  const { read } = await collectionBasket(null);
+  await fillContact();
+  const paymentId = crypto.randomUUID();
+  onTestFinished(() => sessionStorage.removeItem("collection-payment:" + paymentId));
+  const attempts: unknown[] = [];
+  const respond = read.getMockImplementation()!;
+  read.mockImplementation(async (url, init) => {
+    if (url === "/_order/api/orders") return Response.json({ orderKey: "private" });
+    if (url === "/_order/api/order")
+      return Response.json({
+        state: "waiting_for_payment",
+        at: "2026-12-24T11:00:00Z",
+        payBy: "2026-12-24T11:01:00Z",
+      });
+    if (url === "/_order/api/payments") {
+      attempts.push(init?.body);
+      if (attempts.length === 1) throw new TypeError("lost payment");
+      return Response.json({ payment: { paymentId, state: "waiting", payUrl: "#en/checkout" } });
+    }
+    return respond(url, init);
+  });
+  await page.getByRole("button", { name: /Pay.*6/ }).click();
+  await expect.poll(() => attempts.length, { timeout: 1000 }).toBe(1);
+  await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
+  mountCustomerMenu(document);
+  await expect.poll(() => location.hash).toBe("#en/checkout");
+  expect(attempts).toEqual([expect.any(String), attempts[0]]);
+  expect(read.mock.calls.filter(([url]) => url === "/_order/api/orders")).toHaveLength(1);
+  history.replaceState(null, "", "/_order/collect");
+  mountCustomerMenu(document);
+  await expect.element(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  expect(attempts).toHaveLength(2);
+  expect(location.hash).toBe("");
+});
+
 it("resumes a lost collection reply on remount and keeps Pay off the pending order", async () => {
   const { read, main } = await collectionBasket(null);
   await page.getByRole("textbox", { name: /^Name/ }).fill("Sam");
@@ -1153,23 +1192,53 @@ it("resumes a lost collection reply on remount and keeps Pay off the pending ord
   await expect
     .poll(() => sessionStorage.getItem("collection-order-key"), { timeout: 1000 })
     .toBe("private");
+  await expect
+    .poll(() => read.mock.calls.some(([url]) => url === "/_order/api/payments"))
+    .toBe(true);
   expect(bodies).toEqual([expect.any(String), bodies[0], bodies[0]]);
   expect(sessionStorage.getItem("collection-contact")).toBeNull();
   expect(sessionStorage.getItem("collection-time")).toBeNull();
   expect(main.textContent).toContain("Waiting for payment");
   expect(page.getByRole("button", { name: /Pay/ }).query()).toBeNull();
+  read.mockResolvedValueOnce(Response.json({ state: "expired" }));
   mountCustomerMenu(document);
   expect(main.textContent).toContain("Waiting for payment");
   expect(bodies).toHaveLength(3);
+  await expect.element(page.getByText("Order expired")).toBeVisible();
+  await page.getByRole("button", { name: "Back to menu" }).click();
+  await expect
+    .poll(
+      () => main.querySelector("customer-menu-page")?.querySelector(".collection-status") === null,
+    )
+    .toBe(true);
+});
+
+it("shows a pause reported on Pay before the next menu read", async () => {
+  const { read, main } = await collectionBasket(null);
+  await fillContact();
+  const params = { state: "paused", opensAt: "2026-12-23T23:15:00Z" };
+  const live = read.getMockImplementation()!;
+  read.mockImplementation(async (url) =>
+    url === "/_order/api/orders"
+      ? Response.json({ error: { code: "ordering.not_open", params } }, { status: 409 })
+      : live(url),
+  );
+  await page.getByRole("button", { name: /Pay.*6[.,]50/ }).click();
+  const root = main.querySelector("customer-menu-page")!.shadowRoot!;
+  await expect
+    .poll(() => root.querySelector(".place")?.textContent)
+    .toContain("Open today at 08:15");
+  expect(page.getByRole("button", { name: /Pay.*6[.,]50/ }).query()).toBeNull();
 });
 
 it.each([
+  ["2026-12-23T16:00:00Z", "Online orders are paused", "paused"],
   ["2026-12-23T16:00:00Z", "Open today at 08:15"],
   ["2026-12-23T12:00:00Z", "Open tomorrow at 08:15"],
   ["2026-12-21T12:00:00Z", "Open 24 Dec at 08:15"],
 ])(
   "keeps the menu readable and shows when collection reopens in venue time from %s",
-  async (at, opening) => {
+  async (at, opening, state = "closed") => {
     atPath("/_order/collect");
     onTestFinished(() => {
       vi.restoreAllMocks();
@@ -1179,7 +1248,7 @@ it.each([
         timeZone: "Asia/Tokyo",
         menuVersionId: "lunch",
         at,
-        ordering: { state: "closed", opensAt: "2026-12-23T23:15:00.000Z" },
+        ordering: { state, opensAt: state === "paused" ? null : "2026-12-23T23:15:00.000Z" },
         soldOut: { products: [], optionLabels: [] },
         now: null,
         times: [],
@@ -1502,6 +1571,9 @@ it.each(["expired", "cancelled", "offline", "overdue", "slow"])(
           : { state },
       );
     });
+    onTestFinished(() => {
+      sessionStorage.removeItem("collection-menu-order");
+    });
     let timeout: () => void;
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     onTestFinished(() => {
@@ -1551,6 +1623,15 @@ it.each(["expired", "cancelled", "offline", "overdue", "slow"])(
     expect(sessionStorage.getItem("collection-order-key")).toBeNull();
     expect(main.querySelector(".collection-status")).toBeNull();
     expect(read.mock.calls.some(([url]) => url === "/_order/api/live/collect")).toBe(true);
+    if (state === "offline") {
+      read.mockImplementation(async () => Response.json({ state: "expired" }));
+      await page.getByRole("button", { name: "Your order", exact: true }).click({ timeout: 1500 });
+      await vi.waitFor(() => expect(main.textContent).toContain("Order expired"));
+      expect(read).toHaveBeenLastCalledWith(
+        "/_order/api/order",
+        expect.objectContaining({ headers: { Authorization: "Bearer private" } }),
+      );
+    }
   },
 );
 
@@ -1610,4 +1691,405 @@ it("reports an offline time choice until the box confirms the new time", async (
   await expect
     .element(page.getByRole("button", { name: /Collect 21:00 · Lunch for guests/ }))
     .toBeVisible();
+});
+
+it.each(["stopped", "expired", "paid", "waiting"])(
+  "checks the order after Back on a declined checkout (%s)",
+  async (outcome) => {
+    atPath("/_order/collect");
+    const paymentId = crypto.randomUUID();
+    const submissionId = crypto.randomUUID();
+    const endpoint = "/_order/api/payments/" + paymentId;
+    sessionStorage.setItem("collection-order-key", "private");
+    sessionStorage.setItem(
+      "collection-checkout",
+      JSON.stringify({
+        orderKey: "private",
+        expectedTotal: "6.50",
+        paymentId,
+        submissionId,
+      }),
+    );
+    onTestFinished(() => {
+      sessionStorage.removeItem("collection-order-key");
+      sessionStorage.removeItem("collection-checkout");
+      vi.restoreAllMocks();
+    });
+    let pressed = false;
+    const read = vi.spyOn(window, "fetch").mockImplementation(async (url) => {
+      const state = !pressed ? "waiting" : outcome === "expired" ? "stopped" : outcome;
+      if (url === endpoint) return Response.json({ version: 1, state, declined: !pressed });
+      if (url === endpoint + "/stop") {
+        pressed = true;
+        return Response.json({
+          payment: {
+            paymentId,
+            state: outcome === "expired" ? "stopped" : outcome,
+            declined: false,
+            payUrl: null,
+          },
+        });
+      }
+      if (url === "/_order/api/order")
+        return Response.json(
+          pressed && outcome === "expired"
+            ? { state: "expired" }
+            : {
+                state: "waiting_for_payment",
+                at: "2026-12-24T11:00:00Z",
+                payBy: "2026-12-24T11:01:00Z",
+              },
+        );
+      return Response.json({}, { status: 503 });
+    });
+    const main = openMenu(
+      "none",
+      {},
+      { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } },
+      undefined,
+      undefined,
+      { order: { place: "collect", label: "Collection" } },
+    );
+    await expect.poll(() => main.textContent, { timeout: 1000 }).toContain("Card declined");
+    expect(page.getByRole("button", { name: "Back to menu" }).query()).toBeNull();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await expect.poll(() => main.textContent).not.toContain("Card declined");
+    expect(read).toHaveBeenCalledWith(endpoint + "/stop", {
+      method: "POST",
+      body: "{}",
+      headers: { Authorization: "Bearer private", "Content-Type": "application/json" },
+    });
+    const pay = page.getByRole("button", { name: /Pay.*6/ });
+    if (outcome === "stopped") {
+      await pay.click();
+      const request = await vi.waitFor(() => {
+        const sent = read.mock.calls.find(([url]) => url === "/_order/api/payments");
+        expect(sent).toBeDefined();
+        return sent;
+      });
+      expect(JSON.parse(request![1]!.body as string)).toEqual({
+        submissionId: expect.not.stringMatching(submissionId),
+        collection: { expectedTotal: "6.50" },
+      });
+    } else {
+      await expect
+        .poll(() => main.textContent)
+        .toContain(
+          outcome === "expired"
+            ? "Order expired"
+            : outcome === "paid"
+              ? "Payment received"
+              : "Waiting for payment",
+        );
+      expect(pay.query()).toBeNull();
+      expect(read.mock.calls.some(([url]) => url === "/_order/api/payments")).toBe(false);
+    }
+  },
+);
+
+it.each([
+  ["payment.amount_changed", { toBill: "8.75", owed: "8.75" }, "The total has changed to"],
+  ["order.not_payable", { state: "paid" }, "Payment received"],
+  ["order.not_payable", { state: "cancelled" }, "Order cancelled"],
+  ["order.not_payable", { state: "expired" }, "Order expired"],
+  ["copied_bill.unanswered", {}, "Payment unconfirmed"],
+  ["payment.in_progress", { paymentId: "other" }, "Card declined"],
+] as const)("handles checkout refusal %s %j", async (code, params, message) => {
+  atPath("/_order/collect");
+  sessionStorage.setItem("collection-order-key", "private");
+  sessionStorage.setItem(
+    "collection-checkout",
+    JSON.stringify({ orderKey: "private", expectedTotal: "6.50" }),
+  );
+  onTestFinished(() => {
+    sessionStorage.removeItem("collection-order-key");
+    sessionStorage.removeItem("collection-checkout");
+    vi.restoreAllMocks();
+  });
+  const posts: { submissionId: string; collection: { expectedTotal: string } }[] = [];
+  vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
+    if (url === "/_order/api/order")
+      return Response.json({
+        state: "waiting_for_payment",
+        at: "2026-12-24T11:00:00Z",
+        payBy: "2026-12-24T11:01:00Z",
+      });
+    if (url === "/_order/api/payments/other")
+      return Response.json({ version: 1, state: "waiting", declined: true });
+    if (url === "/_order/api/payments") {
+      posts.push(JSON.parse(init!.body as string));
+      return Response.json({ error: { code, params } }, { status: 409 });
+    }
+    return Response.json({}, { status: 503 });
+  });
+  const main = openMenu(
+    "none",
+    {},
+    { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } },
+    undefined,
+    undefined,
+    { order: { place: "collect", label: "Collection" } },
+  );
+  await expect.poll(() => main.textContent, { timeout: 1000 }).toContain(message);
+  expect(posts).toHaveLength(1);
+  expect(page.getByRole("button", { name: "Try again" }).query()).toBeNull();
+  expect(page.getByRole("button", { name: "Back", exact: true }).query()).toBeNull();
+  if (code === "payment.amount_changed") {
+    expect(main.querySelector("[role=alert]")?.textContent ?? main.textContent).toContain("8.75");
+    await page.getByRole("button", { name: /Pay.*8.75/ }).click();
+    await expect.poll(() => posts[1]?.collection).toEqual({ expectedTotal: "8.75" });
+    expect(posts[1]?.submissionId).not.toBe(posts[0]?.submissionId);
+  }
+});
+
+it.each(["missing", "different", "matching", "unknown version"])(
+  "handles a provider return with %s payment link",
+  async (kind) => {
+    const id = crypto.randomUUID();
+    atPath("/_order/back/" + id + "?state=paid&paymentId=other");
+    const link = "collection-payment:" + (kind === "different" ? "other" : id);
+    if (kind === "matching" || kind === "different") sessionStorage.setItem(link, "private");
+    let destination: string | undefined;
+    const navigate = (event: Event) => {
+      event.preventDefault();
+      destination = (event as Event & { destination: { url: string } }).destination.url;
+    };
+    const navigation = (window as Window & { navigation: EventTarget }).navigation;
+    navigation.addEventListener("navigate", navigate);
+    onTestFinished(() => {
+      navigation.removeEventListener("navigate", navigate);
+      sessionStorage.removeItem(link);
+      sessionStorage.removeItem("collection-return");
+      sessionStorage.removeItem("collection-order-key");
+      vi.restoreAllMocks();
+    });
+    const read = vi.spyOn(window, "fetch").mockImplementation(async () =>
+      Response.json({
+        version: kind === "unknown version" ? 2 : 1,
+        state: "waiting",
+        declined: true,
+      }),
+    );
+    document.body.insertAdjacentHTML(
+      "beforeend",
+      '<script id="customer-menu-data" type="application/json"></script><main id="customer-menu"></main>',
+    );
+    document.getElementById("customer-menu-data")!.textContent = JSON.stringify({
+      payment: { paymentId: id, state: "starting", declined: false },
+    });
+    mountCustomerMenu(document);
+    if (kind === "matching") {
+      expect(destination).toBe(location.origin + "/_order/collect");
+      expect(sessionStorage.getItem("collection-return")).toBe(id);
+      expect(sessionStorage.getItem("collection-order-key")).toBe("private");
+      return;
+    }
+    const main = document.querySelector("main#customer-menu")!;
+    await vi.waitFor(() =>
+      expect(main.textContent).toContain(
+        kind === "unknown version"
+          ? "Order status unavailable"
+          : "Waiting for payment · Card declined",
+      ),
+    );
+    expect(read.mock.calls.map(([url]) => url)).toEqual(["/_order/api/payments/" + id]);
+    expect(main.textContent).not.toContain("Payment received");
+  },
+);
+
+it.each([401, 410])("shows only payment status on a provider return after %i", async (code) => {
+  atPath("/_order/collect");
+  sessionStorage.setItem("collection-order-key", "private");
+  sessionStorage.setItem("collection-payment:one", "private");
+  sessionStorage.setItem("collection-return", "one");
+  onTestFinished(() => {
+    sessionStorage.removeItem("collection-order-key");
+    sessionStorage.removeItem("collection-payment:one");
+    sessionStorage.removeItem("collection-return");
+    vi.restoreAllMocks();
+  });
+  vi.spyOn(window, "fetch").mockImplementation(async (url) =>
+    url === "/_order/api/payments/one"
+      ? Response.json({ version: 1, state: "paid", declined: false })
+      : new Response(null, { status: code }),
+  );
+  const main = openMenu(
+    "none",
+    {},
+    { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } },
+    undefined,
+    undefined,
+    { order: { place: "collect", label: "Collection" } },
+  );
+  await vi.waitFor(() => expect(main.textContent).toContain("Payment received"));
+  expect(main.querySelector("h2")).toBeNull();
+});
+
+it("repeats only a paid collection for review at today's price without submitting it", async () => {
+  const { read, main } = await collectionBasket(null);
+  onTestFinished(() => localStorage.removeItem("collection-last"));
+  await fillContact();
+  const live = {
+    timeZone: "Asia/Tokyo",
+    ordering: { state: "open" },
+    soldOut: { products: [], optionLabels: [] },
+    now: { readyAt: "2026-12-23T12:00:00Z", menuVersionId: "lunch" },
+    times: [],
+  };
+  let paid = false;
+  read.mockImplementation(async (url) =>
+    Response.json(
+      url === "/_order/api/orders"
+        ? { orderKey: "private" }
+        : url === "/_order/api/order"
+          ? paid
+            ? {
+                state: "received",
+                number: 24,
+                readyAt: live.now.readyAt,
+                venue: { name: "Cafe", address: "Hill Road" },
+                dishes: [{ quantity: 1 }],
+                paid: "6.50",
+              }
+            : { state: "expired" }
+          : live,
+    ),
+  );
+  await page.getByRole("button", { name: /Pay/ }).click();
+  await expect.element(page.getByText("Order expired")).toBeVisible();
+  expect(localStorage.getItem("collection-last")).toBeNull();
+  paid = true;
+  mountCustomerMenu(document);
+  await expect.element(page.getByText("Ready at 21:00")).toBeVisible();
+  expect(Object.keys(JSON.parse(localStorage.getItem("collection-last") ?? "{}")).sort()).toEqual([
+    "email",
+    "entries",
+    "name",
+  ]);
+  sessionStorage.removeItem("collection-order-key");
+  const data = document.getElementById("customer-menu-data")!;
+  data.textContent = data.textContent!.replaceAll("6.50", "8.00");
+  read.mockClear();
+  mountCustomerMenu(document);
+  const again = page.getByRole("button", { name: /Order again.*Roast pepper.*8[.,]00/ });
+  await expect.element(again).toBeVisible();
+  await again.click();
+  await expect.element(page.getByRole("button", { name: /Pay.*8[.,]00/ })).toBeVisible();
+  expect(page.getByRole("textbox", { name: /^Name/ }).element()).toHaveValue("Sam");
+  expect(page.getByRole("textbox", { name: /Email/ }).element()).toHaveValue("sam@example.org");
+  expect(
+    main.querySelector("customer-menu-page")!.shadowRoot!.querySelectorAll(".order-line"),
+  ).toHaveLength(1);
+  for (const [url, init] of read.mock.calls) {
+    expect(url).toBe("/_order/api/live/collect");
+    expect(init?.method ?? "GET").toBe("GET");
+  }
+});
+
+it("mentions removed dishes once when reviewing the remaining dishes", async () => {
+  atPath("/_order/collect");
+  const entry = { offer: "roast", count: 2, picks: { answers: {}, extras: {} } };
+  localStorage.setItem(
+    "collection-last",
+    JSON.stringify({
+      name: "Sam",
+      email: "sam@example.org",
+      entries: [entry, { ...entry, offer: "gone" }],
+    }),
+  );
+  onTestFinished(() => {
+    localStorage.removeItem("collection-last");
+    sessionStorage.removeItem(JSON.stringify(["guest-basket", location.pathname, "lunch"]));
+    vi.restoreAllMocks();
+  });
+  vi.spyOn(window, "fetch").mockImplementation(async () =>
+    Response.json({
+      timeZone: "Asia/Tokyo",
+      ordering: { state: "open" },
+      soldOut: { products: [], optionLabels: [] },
+      now: { readyAt: "2026-12-23T12:00:00Z", menuVersionId: "lunch" },
+      times: [],
+    }),
+  );
+  const dish = { ...shareableDish, counted: true, productId: "pepper", menuItemId: "roast" };
+  openMenu(
+    "none",
+    {},
+    { ...menu, members: [dish], ordering: { edition: "lunch", maxQuantity: 4 } },
+    undefined,
+    undefined,
+    { order: { place: "collect", label: "Collection" } },
+  );
+  await page.getByRole("button", { name: /Order again.*13[.,]00/ }).click();
+  const notice = page.getByText("Some dishes are no longer available.");
+  await expect.element(notice).toBeVisible();
+  expect(page.getByRole("button", { name: /Pay.*13[.,]00/ }).query()).toBeTruthy();
+  await page.getByRole("button", { name: "Back to menu" }).click();
+  await expect.element(page.getByRole("button", { name: /View order/ })).toBeVisible();
+  expect(notice.query()).toBeNull();
+});
+
+it("opens an emailed order in a fresh tab and removes the key before reading it", async () => {
+  const key = "a".repeat(22) + "." + "b".repeat(43);
+  atPath("/_order/o/" + key + "?key=other");
+  expect(sessionStorage.getItem("collection-order-key")).toBeNull();
+  onTestFinished(() => {
+    sessionStorage.removeItem("collection-order-key");
+    vi.restoreAllMocks();
+  });
+  const addresses: string[] = [];
+  const read = vi.spyOn(window, "fetch").mockImplementation(async (url) => {
+    addresses.push(location.pathname);
+    if (url === "/_order/api/live/collect") return Response.json({ timeZone: "Asia/Tokyo" });
+    return Response.json({
+      state: "received",
+      number: 24,
+      readyAt: "2026-12-23T12:00:00Z",
+      venue: { name: "Cafe", address: "Hill" },
+      dishes: [{ quantity: 1 }],
+      paid: "5.00",
+    });
+  });
+  openMenu(
+    "none",
+    {},
+    { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } },
+    undefined,
+    undefined,
+    { order: { place: "collect", label: "Collection" } },
+  );
+  expect(location.pathname + location.search).toBe("/_order/collect");
+  expect(sessionStorage.getItem("collection-order-key")).toBe(key);
+  await expect.element(page.getByText("Ready at 21:00")).toBeVisible();
+  expect(new Set(addresses)).toEqual(new Set(["/_order/collect"]));
+  expect(
+    new Headers(read.mock.calls.find(([url]) => url === "/_order/api/order")?.[1]?.headers).get(
+      "Authorization",
+    ),
+  ).toBe("Bearer " + key);
+});
+
+it("opens only public payment status in another collection tab while the bank is checking", async () => {
+  atPath("/_order/collect");
+  const id = crypto.randomUUID();
+  localStorage.setItem("collection-active-payment", id);
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+  });
+  const read = vi
+    .spyOn(window, "fetch")
+    .mockImplementation(async () =>
+      Response.json({ version: 1, state: "waiting", declined: false }),
+    );
+  const main = openMenu(
+    "none",
+    {},
+    { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } },
+    undefined,
+    undefined,
+    { order: { place: "collect", label: "Collection" } },
+  );
+  await expect.poll(() => main.textContent).toContain("Waiting for payment");
+  expect(main.querySelector("customer-menu-page")).toBeNull();
+  expect(read.mock.calls.map(([url]) => url)).toEqual(["/_order/api/payments/" + id]);
 });

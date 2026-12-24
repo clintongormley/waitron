@@ -1830,3 +1830,18 @@ it("opens collection without a table pass only on a collection host", async () =
   expect(body).toContain('"label":"Collection"');
   expect(body).not.toContain('"pass":');
 });
+
+it("serves the collection page for an emailed order without disclosing the key", async () => {
+  const { app, make } = await collectionApp();
+  const key = "a".repeat(22) + "." + "b".repeat(43);
+  const url = "/_order/o/" + key;
+  expect((await ask(await make(), url)).status).toBe(404);
+  expect((await ask(app, url + "/extra")).status).toBe(404);
+  const page = await ask(app, url);
+  expect(page.status).toBe(200);
+  expect(page.headers.get("referrer-policy")).toBe("no-referrer");
+  expect(page.headers.get("cache-control")).toBe("no-store");
+  const body = await page.text();
+  expect(body).toContain('"place":"collect"');
+  expect(body).not.toContain(key);
+});

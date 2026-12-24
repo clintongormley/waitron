@@ -103,7 +103,7 @@ export function orderPlace(
     <wt-icon name=${page.chooseTime ? "bag" : "menu-map"} size="lg" aria-hidden="true"></wt-icon>
     <div>
       <strong
-        >${closed ? words.text.ordersClosed : page.chooseTime ? words.text.collect : page.place}</strong
+        >${closed ? (collection?.ordering.state === "paused" ? words.text.ordersPaused : words.text.ordersClosed) : page.chooseTime ? words.text.collect : page.place}</strong
       >${timing ? html`<div>${timing}</div>` : nothing}${!closed && page.area ? html`<div>${page.area}</div>` : nothing}
     </div>
   </div>`;
