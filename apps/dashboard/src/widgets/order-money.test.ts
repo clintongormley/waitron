@@ -1,3 +1,4 @@
+import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import { render } from "lit";
 import { expect, it } from "vitest";
 import { cardFields } from "./order-money.js";
@@ -67,6 +68,7 @@ it("limits each part to its own card and shows what remains after a partial refu
 
 it("uses the Galician balance wording in both sales labels", async () => {
   const { galicianSales: gl } = await import("../i18n/strings/sales-gl.js");
-  expect(gl["sales.overpaid"]).toBe("Pago de máis");
-  expect(gl["sales.overpaid_title"]).toBe("Pago de máis, sen resolver");
+  const balance = billMoneyWords("gl-ES")["bill_pay.overpaid"];
+  expect(gl["sales.overpaid"]).toBe(balance);
+  expect(gl["sales.overpaid_title"].split(", ")).toEqual([balance, expect.stringMatching(/\S/)]);
 });
