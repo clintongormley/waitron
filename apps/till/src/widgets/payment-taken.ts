@@ -218,7 +218,6 @@ export function refundNotice(refunded: RefundNotice | null): TemplateResult | ty
     : html`<p class="taken" role="status" data-pay-refunded>${refundedText(refunded)}</p>`;
 }
 
-/** The line that says what a refund did. */
 export const refundOutcomeLine = (said: string | undefined) =>
   said === undefined ? nothing : html`<p role="status" data-refund-outcome>${said}</p>`;
 
