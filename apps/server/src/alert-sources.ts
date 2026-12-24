@@ -200,7 +200,9 @@ export interface BackupOutcomeHolder {
   /** An entry means that destination's most recent backup attempt failed. In memory only: empty
    * after a restart until the next sweep tick. `refused`: the storage answered 401 or 403. */
   failed: Map<string, { at: string; refused?: true }>;
-  /** When the latest run that stored a backup in each destination began, since this start. */
+  /** When the latest run that stored a backup in each destination began, since this start.
+   * `createBackupWatch` also keeps the continuous copy in `failed` and here, as `stream` or `spare`,
+   * by its own rules (`noteCopy`). */
   stored?: Map<string, string>;
   /** The most recent backup stopped before any destination call or was interrupted by a settings
    * reload. `sizes` is the free space it needed and found when the code is

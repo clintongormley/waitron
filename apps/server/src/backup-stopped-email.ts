@@ -23,12 +23,13 @@ import { fillTemplate } from "./fill-template.js";
 import { BACKUP_STOPPED_EMAIL_WORDS } from "./i18n/box-emails.js";
 import { mailWords, type RegionalMailLocale } from "./i18n/mail-words.js";
 import type { ManagerEmailRecipient } from "./manager-email-recipients.js";
+import { FIRST_START_PENDING, type HostStreamView } from "./stream-host.js";
 
 type Place = keyof (typeof BACKUP_STOPPED_EMAIL_WORDS)["en"]["places"];
 
-/** Days are `YYYY-MM-DD` in the venue's zone. Waitron Cloud refuses any other shape: a failing
- * entry has `lastGood` or `failingSince`, another place `lastGood`, and the continuous copy
- * and the copy on the spare box `upToDate`. */
+/** Days are `YYYY-MM-DD` in the venue's zone. Waitron Cloud refuses any other shape: an entry
+ * in `failing` has `lastGood` or `failingSince`; one in `others` has `lastGood`, or `upToDate` for
+ * the continuous copy and the copy on the spare box. */
 interface BackupState {
   place: Place;
   lastGood?: string;
@@ -45,8 +46,10 @@ export type BackupEmailFacts = { backupsUrl?: string } & (
     }
 );
 
-const placeOf = (destination: string): Place =>
-  destination === LOCAL_ID ? "folder" : destination === "cloud" ? "cloud" : "off_box";
+type Copy = "stream" | "spare";
+const isCopy = (id: string): id is Copy => id === "stream" || id === "spare";
+const placeOf = (id: string): Place =>
+  isCopy(id) || id === "cloud" ? id : id === LOCAL_ID ? "folder" : "off_box";
 
 export function backupEmailWords(
   facts: BackupEmailFacts,
@@ -89,7 +92,8 @@ export function backupEmailWords(
 }
 
 interface WatchedPlace {
-  /** When the run that stored the last good backup began. */
+  /** When the run that stored the last good backup began; for the continuous copy, a moment it was
+   * known good, not always the latest. */
   lastGood?: string;
   /** The first failure since then. */
   failingSince?: string;
@@ -100,7 +104,7 @@ interface WatchedPlace {
 interface BackupWatch {
   /** The box and its installation, which a restore replaces; another one starts afresh. */
   box: string;
-  /** By destination id. */
+  /** By destination id; the continuous copy is `spare` while it goes to a spare box, or `stream`. */
   places: Record<string, WatchedPlace>;
 }
 export const BACKUP_WATCH = defineSettingsDocument<BackupWatch>({
@@ -122,6 +126,13 @@ export type BackupReads = Parameters<typeof backupAlertSource>[0] & {
   readInstallationStart: () => Promise<Date | null>;
 };
 
+/** How long the continuous copy must be behind or stopped, since this start, to count as failing, or
+ * be off to be forgotten. A settings save turns it off for a moment, and after a closure the router
+ * or the spare box can start later than this box. Also the furthest behind a copy already noted as
+ * good may be and still count as good. */
+const COPY_SETTLE_MS = 60 * 60 * 1000;
+/** The most one look adds to that hour, so that correcting the box's clock does not end it. */
+const LOOK_MAX_MS = 10 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 const OVERDUE_KEY = "backup-overdue:";
 
@@ -143,11 +154,12 @@ async function readTold(db: Database | Transaction) {
 
 /**
  * Emails the managers once when backups in a place have been failing for a day and the last good one
- * there is over two days old (or, with none known, they have been failing for two days), and the
- * place's overdue alert is raised (`backup.destination_overdue` in `errors.ts`) or the settings
- * cannot be used; and once when one is stored there again. The storage is read only when an email
- * looks due. The first email is queued only once a backup has failed, or the settings could not be
- * used, since this start.
+ * there is over two days old (or, with none known, they have been failing for two days), and once
+ * when one is stored there again. For scheduled backups the place's overdue alert must also be raised
+ * (`backup.destination_overdue` in `errors.ts`) or the settings be unusable; their storage is read
+ * only when an email looks due. The first email is queued only once a backup has failed, or the
+ * settings could not be used, since this start. The continuous copy fails and is back by the rules
+ * in `noteCopy`.
  */
 export function createBackupWatch(
   deps: BackupReads & {
@@ -157,6 +169,63 @@ export function createBackupWatch(
     recipients: () => Promise<readonly ManagerEmailRecipient[]>;
   },
 ): () => Promise<void> {
+  /** `forMs`: how long it has been in `state`. */
+  let copy:
+    | { id?: Copy; state: "good" | "bad" | "off" | "unheard"; forMs: number; good?: string }
+    | undefined;
+  let lookedAt = deps.now().getTime();
+  let spareLagMs: number | null = null;
+
+  /** Notes the continuous copy in `outcomes` as if a run had ended, and returns the ids to watch. */
+  function noteCopy(
+    stream: HostStreamView,
+    follow: { lagMs: number | null; answered: boolean },
+    before: BackupWatch["places"],
+    day: (at: string) => string,
+  ) {
+    const now = deps.now().getTime();
+    const passed = Math.min(Math.max(now - lookedAt, 0), LOOK_MAX_MS);
+    lookedAt = now;
+    const off = !("reason" in stream) || stream.reason === FIRST_START_PENDING;
+    const id = off ? copy?.id : "toSpare" in stream ? "spare" : "stream";
+    if (id !== copy?.id) copy = undefined;
+    const sending = "lagMs" in stream && stream.state === "streaming";
+    const lagMs = sending ? Math.max(stream.lagMs, follow.lagMs ?? 0) : Infinity;
+    const { lastGood, failingSince } = (id && before[id]) ?? {};
+    // A copy that keeps up, but always a little behind, never stopped.
+    const keepsUp = lastGood !== undefined && failingSince === undefined && lagMs <= COPY_SETTLE_MS;
+    const unreachable = id === "spare" && "lagMs" in stream && stream.bucketProblem !== null;
+    const good = !unreachable && (keepsUp || streamUpToDate(stream, follow));
+    // Only an answer from the spare makes the copy good; until then it is neither back nor failing.
+    const unheard = good && id === "spare" && !follow.answered && copy?.state !== "good";
+    const state = unheard ? "unheard" : good ? "good" : off ? "off" : "bad";
+    const forMs = state === copy?.state ? copy.forMs + passed : 0;
+    copy = { ...copy, id, state, forMs };
+    const settled = forMs > COPY_SETTLE_MS;
+    const { failed } = deps.outcomes;
+    if (off || id === undefined) {
+      if (id !== undefined) failed.delete(id);
+      if (!settled) return Object.keys(before).filter(isCopy);
+      delete copy.good;
+      return [];
+    }
+    const stored = (deps.outcomes.stored ??= new Map());
+    if (unheard) failed.delete(id);
+    else if (good) {
+      copy.good = new Date(now - lagMs).toISOString();
+      failed.delete(id);
+      // One save a day while it stays up to date, at the first look of the venue's day.
+      const saved =
+        failingSince === undefined && lastGood !== undefined && day(lastGood) === day(copy.good);
+      stored.set(id, saved ? lastGood : copy.good);
+    } else if (settled) {
+      const refused = "lagMs" in stream && stream.bucketProblem?.reason === "access_denied";
+      failed.set(id, { at: new Date(now - forMs).toISOString(), ...(refused && { refused }) });
+      if (copy.good !== undefined) stored.set(id, copy.good);
+    }
+    return [id];
+  }
+
   return async function check() {
     if (deps.supervisor.running) return;
     const { outcomes } = deps;
@@ -167,18 +236,29 @@ export function createBackupWatch(
       outcomes.runStopped?.code === "backup.settings_changed" ? undefined : outcomes.runStopped;
     const failedAt = (id: string) =>
       outcomes.failed.get(id)?.at ??
-      stopped?.since ??
-      (settings.loadErrorCode === null ? undefined : nowIso);
+      (isCopy(id)
+        ? undefined
+        : (stopped?.since ?? (settings.loadErrorCode === null ? undefined : nowIso)));
 
     const saved = await readSettings(deps.db, BACKUP_WATCH);
     const box = `${deps.nodeId} ${(await deps.readInstallationStart())?.toISOString() ?? ""}`;
     const before = saved.doc.box === box ? saved.doc.places : {};
+    const stream = deps.readStream();
+    // While the spare cannot say how far behind it is, what it said last stands.
+    const toSpare = "toSpare" in stream;
+    const answer = toSpare ? (await deps.readSpare?.().catch(() => null))?.lagMs : undefined;
+    spareLagMs = toSpare ? (answer ?? spareLagMs) : null;
+    const follow = { lagMs: spareLagMs, answered: typeof answer === "number" };
+    const { timeZone } = await readVenue(deps.db);
+    const day = (at: string) => dayIn(at, timeZone);
+    const copies = noteCopy(stream, follow, before, day);
     // Without a revision the settings did not load, which says nothing about a person's choice.
-    const ids = settings.storedDisabled
+    const archives = settings.storedDisabled
       ? []
       : settings.revision === null
-        ? Object.keys(before)
+        ? Object.keys(before).filter((id) => !isCopy(id))
         : [...settings.destinations.map(({ id }) => id), ...(settings.cloud ? ["cloud"] : [])];
+    const ids = [...archives, ...copies];
     for (const id of Object.keys(before).filter((id) => !ids.includes(id))) {
       outcomes.failed.delete(id);
       outcomes.stored?.delete(id);
@@ -209,19 +289,15 @@ export function createBackupWatch(
       const status = await deps.listStatus();
       if (status.configured) {
         const overdue = status.destinations.filter((d) => d.stale).map((d) => d.id);
-        failing = failing.filter((id) => overdue.includes(id));
-      } else if (status.loadErrorCode === undefined) failing = [];
+        failing = failing.filter((id) => isCopy(id) || overdue.includes(id));
+      } else if (status.loadErrorCode === undefined) failing = failing.filter(isCopy);
     }
     const notify = recipients.length > 0 && failing.some(untold);
     if (!notify && JSON.stringify(places) === JSON.stringify(saved.doc.places)) return;
-    const stream = notify ? deps.readStream() : undefined;
-    const upToDate = stream && streamUpToDate(stream, (await deps.readSpare?.()) ?? null);
 
     await withTransaction(deps.db, async (tx) => {
       if (!deps.isPrimary()) return;
       if (deps.supervisor.current().revision !== settings.revision) return;
-      const { timeZone } = await readVenue(tx);
-      const day = (at: string) => dayIn(at, timeZone);
       const queue = async (
         key: string,
         people: string[],
@@ -257,7 +333,9 @@ export function createBackupWatch(
           {
             code: "backup.resumed",
             working: back.map(([id]) => ({ place: placeOf(id), day: day(places[id]!.lastGood!) })),
-            failing: ids.filter((id) => places[id]?.told).map((id) => ({ place: placeOf(id) })),
+            failing: ids
+              .filter((id) => places[id]?.told && (!isCopy(id) || copy?.state === "bad"))
+              .map((id) => ({ place: placeOf(id) })),
           },
         );
 
@@ -270,10 +348,12 @@ export function createBackupWatch(
             : { failingSince: day(failingSince!) };
           return { place: placeOf(id), ...days };
         };
-        const others = ids
+        const others = archives
           .filter((id) => !failing.includes(id) && places[id]?.lastGood !== undefined)
           .map(dated);
-        if (upToDate) others.push({ place: "toSpare" in stream ? "spare" : "stream", upToDate });
+        const known = copy?.state === "good" && (copy.id !== "spare" || follow.answered);
+        if (known && streamUpToDate(stream, follow))
+          others.push({ place: toSpare ? "spare" : "stream", upToDate: true });
         await queue(
           OVERDUE_KEY + episode,
           recipients.map(({ personId }) => personId),

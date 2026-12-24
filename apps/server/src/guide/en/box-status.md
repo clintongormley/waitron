@@ -424,7 +424,8 @@ The box emails everyone who can manage the system and has an email address when:
 - it deleted old backups to make room;
 - a backup was not made for lack of room;
 - backups to one place have been failing for a day and the last good one there is more than two days
-  old, and again when a backup is stored there.
+  old, and again when a backup is stored there. The same emails come for the continuous copy and
+  the copy on the spare box, which count as back when they are up to date again.
 
 Each person gets one email per problem, in their own language, or the venue's if they have not
 chosen one. If it cannot be sent, because the box has no internet or the mail server refuses it
