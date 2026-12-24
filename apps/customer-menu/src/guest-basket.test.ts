@@ -800,6 +800,19 @@ it("restores this tab's dishes only for the same ordering address and menu editi
   }
 });
 
+it("names the sold-out size and takes its price off the order", async () => {
+  await showDish(choices);
+  await button("Add €4.50").click();
+  customer.menu = {
+    ...customer.menu!,
+    ordering: { ...customer.menu!.ordering!, soldOut: ["small"] },
+  };
+  await button("View order (0) €0.00").click();
+  expect(customer.shadowRoot!.querySelector(".order-line")?.textContent).toContain(
+    "Small: Sold out",
+  );
+});
+
 it("clears sold-out defaults and keeps the remaining choices usable", async () => {
   await showDish(choices);
   customer.menu = {

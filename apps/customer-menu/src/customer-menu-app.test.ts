@@ -322,8 +322,10 @@ it.each([true, false])("opens a localized direct dish link when listed is %s", a
 it("loads the venue’s uploaded font for the menu heading", async () => {
   const hash = "ab".repeat(32);
   const family = `Waitron-menu-${hash}`;
+  const missing = "cd".repeat(32);
   const appearance = prepareMenuAppearance(WAITRON_DEFAULTS, {
     headingFontFile: { hash, name: "Menu Noto.woff2" },
+    textFontFile: { hash: missing, name: "Body.woff2" },
   });
   openMenu("none", {}, menu, appearance, undefined, {
     fontUrls: { [hash]: new URL("./assets/menu-noto-sans.woff2", import.meta.url).href },
@@ -337,6 +339,7 @@ it("loads the venue’s uploaded font for the menu heading", async () => {
   expect(getComputedStyle(heading.element()).fontFamily).toContain(family);
   await document.fonts.ready;
   expect(face.status).toBe("loaded");
+  expect([...document.fonts].some((item) => item.family === `Waitron-menu-${missing}`)).toBe(false);
 });
 
 it("uses the separate snapshot URLs for the dish list, detail and logo", async () => {
@@ -710,43 +713,73 @@ it("refreshes the area's sold-out dishes every ten seconds only while visible", 
   expect(read).toHaveBeenCalledTimes(calls);
 });
 
-it("pauses ordering when the box returns the wrong edition and resumes with the right one", async () => {
-  atPath("/_order/t/edition");
-  const dish = { ...shareableDish, counted: true, productId: "pepper", menuItemId: "roast" };
-  const lunch = { ...menu, members: [dish], ordering: { edition: "lunch", maxQuantity: 4 } };
-  let menuVersionId = "lunch";
-  let edition = "lunch";
-  const read = vi
-    .spyOn(window, "fetch")
-    .mockImplementation(async (url) =>
+it.each(["missing", "outdated"])(
+  "pauses ordering until the new edition arrives (%s)",
+  async (problem) => {
+    atPath("/_order/t/edition");
+    const dish = { ...shareableDish, counted: true, productId: "pepper", menuItemId: "roast" };
+    const lunch = { ...menu, members: [dish], ordering: { edition: "lunch", maxQuantity: 4 } };
+    let menuVersionId = "lunch";
+    let edition = "lunch";
+    const read = vi.spyOn(window, "fetch").mockImplementation(async (url) =>
       url === "/_order/api/menu/dinner/en"
-        ? Response.json({
-            menu: { ...lunch, name: "Dinner", ordering: { ...lunch.ordering, edition } },
-            defaultLanguage: "en",
-            photos: "none",
-            photoUrls: {},
-          })
+        ? problem === "missing" && edition !== menuVersionId
+          ? new Response(null, { status: 404 })
+          : Response.json({
+              menu: { ...lunch, name: "Dinner", ordering: { ...lunch.ordering, edition } },
+              defaultLanguage: "en",
+              photos: "none",
+              photoUrls: {},
+            })
         : Response.json({
             menuVersionId,
             ordering: { state: "open" },
             soldOut: { products: [], optionLabels: [] },
           }),
     );
-  onTestFinished(() => read.mockRestore());
-  openMenu("none", {}, lunch, undefined, undefined, {
-    order: { place: "garden", label: "Garden", pass: "visit" },
-  });
-  const add = page.getByRole("button", { name: "Add Roast pepper" });
-  await expect.element(add).toBeVisible();
-  menuVersionId = "dinner";
-  document.dispatchEvent(new Event("visibilitychange"));
-  await expect.poll(() => add.query()).toBeNull();
-  await expect.element(page.getByRole("heading", { name: menu.name })).toBeVisible();
-  edition = "dinner";
-  document.dispatchEvent(new Event("visibilitychange"));
-  await expect.element(page.getByRole("heading", { name: "Dinner" })).toBeVisible();
-  await expect.element(add).toBeVisible();
-});
+    onTestFinished(() => read.mockRestore());
+    openMenu("none", {}, lunch, undefined, undefined, {
+      order: { place: "garden", label: "Garden", pass: "visit" },
+    });
+    const add = page.getByRole("button", { name: "Add Roast pepper" });
+    await expect.element(add).toBeVisible();
+    menuVersionId = "dinner";
+    document.dispatchEvent(new Event("visibilitychange"));
+    await expect.poll(() => add.query()).toBeNull();
+    await expect.element(page.getByRole("heading", { name: menu.name })).toBeVisible();
+    edition = "dinner";
+    document.dispatchEvent(new Event("visibilitychange"));
+    await expect.element(page.getByRole("heading", { name: "Dinner" })).toBeVisible();
+    await expect.element(add).toBeVisible();
+  },
+);
+
+it.each(["offline", "missing", "back"] as const)(
+  "keeps the original menu when the linked language is unavailable or abandoned (%s)",
+  async (reason) => {
+    atPath("/_order/t/guest#es");
+    const published = { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } };
+    const read = vi.spyOn(window, "fetch").mockImplementation(async (url) => {
+      if (url !== "/_order/api/menu/lunch/es") return new Response(null, { status: 503 });
+      if (reason === "offline") throw new TypeError("Offline");
+      if (reason === "missing") return new Response(null, { status: 404 });
+      return Response.json({
+        menu: { ...published, language: "es", name: "Other menu" },
+        photos: "none",
+        photoUrls: {},
+        defaultLanguage: "en",
+      });
+    });
+    onTestFinished(() => read.mockRestore());
+    openMenu("none", {}, published, undefined, undefined, {
+      order: { place: "garden", label: "Garden" },
+    });
+    expect(read.mock.calls[0]?.[0]).toBe("/_order/api/menu/lunch/es");
+    if (reason === "back") history.replaceState(null, "", "#en");
+    await expect.element(page.getByRole("heading", { name: menu.name })).toBeVisible();
+    expect(document.documentElement.lang).toBe("en");
+  },
+);
 
 it("reopens the ordering dish in the linked language without leaving its table", async () => {
   const table = "/_order/t/guest";
@@ -790,6 +823,46 @@ it("reopens the ordering dish in the linked language without leaving its table",
   await expect.element(page.getByRole("heading", { name: "Roast pepper", level: 1 })).toBeVisible();
   expect(location.pathname).toBe(table);
   expect(location.hash).toBe("#en/dish/" + dishId);
+});
+
+it("keeps the newer menu when a slow edition arrives last", async () => {
+  atPath("/_order/t/slow");
+  const lunch = { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } };
+  const snapshot = (edition: string) =>
+    Response.json({
+      menu: { ...lunch, name: edition, ordering: { ...lunch.ordering, edition } },
+      photos: "none",
+      photoUrls: {},
+      defaultLanguage: "en",
+    });
+  let finish!: (response: Response) => void;
+  const slow = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
+  let menuVersionId = "dinner";
+  const read = vi.spyOn(window, "fetch").mockImplementation(async (url) => {
+    if (url === "/_order/api/menu/dinner/en") return slow;
+    if (url === "/_order/api/menu/supper/en") return snapshot("supper");
+    return Response.json({
+      menuVersionId,
+      ordering: { state: "open" },
+      soldOut: { products: [], optionLabels: [] },
+    });
+  });
+  onTestFinished(() => read.mockRestore());
+  const main = openMenu("none", {}, lunch, undefined, undefined, {
+    order: { place: "garden", label: "Garden" },
+  });
+  await expect.poll(() => read.mock.calls.at(-1)?.[0]).toBe("/_order/api/menu/dinner/en");
+  menuVersionId = "supper";
+  main.querySelector("customer-menu-page")!.click();
+  const heading = page.getByRole("heading", { name: "supper" });
+  await expect.element(heading).toBeVisible();
+  const late = snapshot("dinner");
+  finish(late);
+  await expect.poll(() => late.bodyUsed).toBe(true);
+  await new Promise(requestAnimationFrame);
+  expect(heading.query()).not.toBeNull();
 });
 
 it("shows a slow availability reply while the next press is still waiting", async () => {

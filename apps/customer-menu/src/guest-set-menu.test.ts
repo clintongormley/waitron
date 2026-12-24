@@ -509,6 +509,12 @@ it("restores a set's choices and keeps the next serving separate after reload", 
   await radio("Steak +€4.00").click();
   await button("Add €18.00").click();
   const menu = customer.menu;
+  const key = JSON.stringify(["guest-basket", location.pathname, "day"]);
+  const saved = JSON.parse(sessionStorage.getItem(key)!);
+  sessionStorage.setItem(
+    key,
+    JSON.stringify([{ ...saved[0], set: "removed" }, { ...saved[0], picks: [[], []] }, ...saved]),
+  );
   customer.remove();
   customer = document.createElement("customer-menu-page");
   customer.standalone = true;
