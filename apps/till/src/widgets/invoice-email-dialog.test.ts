@@ -1,10 +1,11 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LitElement } from "lit";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
 import { setLocale, t } from "../i18n/t.js";
 import {
+  renderCloseEmailDialog,
   renderInvoiceEmailDialog,
   type InvoiceEmailRefusal,
   type InvoiceEmailSendDetail,
@@ -26,11 +27,21 @@ class InvoiceEmailFixture extends LitElement {
     return complete;
   }
 
-  override render() {
+  override render(): unknown {
     return renderInvoiceEmailDialog(this, this.copy, this.busy, this.refusal);
   }
 }
 customElements.define("invoice-email-fixture", InvoiceEmailFixture);
+
+class CloseEmailFixture extends InvoiceEmailFixture {
+  static override properties = { ...InvoiceEmailFixture.properties, step: {} };
+  declare step: Parameters<typeof renderCloseEmailDialog>[0];
+
+  override render() {
+    return renderCloseEmailDialog(this.step);
+  }
+}
+customElements.define("close-email-fixture", CloseEmailFixture);
 
 afterEach(cleanupWidgets);
 beforeEach(() => setLocale("en"));
@@ -252,5 +263,62 @@ describe("the till invoice email dialog", () => {
     el.addEventListener("invoice-email-cancel", () => cancelled++);
     el.form.shadowRoot!.querySelector<HTMLElement>("[data-email-cancel]")!.click();
     await expect.poll(() => cancelled).toBe(1);
+  });
+});
+
+describe("the email window that closes a paid bill", () => {
+  const step = (over: { refusal?: InvoiceEmailRefusal } = {}) => ({
+    busy: false,
+    refusal: undefined,
+    send: vi.fn(),
+    cancel: vi.fn(),
+    ...over,
+  });
+  async function mountClose(over: Parameters<typeof step>[0] = {}) {
+    const asked = step(over);
+    const { el } = await mountWidget<CloseEmailFixture>("close-email-fixture", { step: asked });
+    await el.form.shadowRoot!.querySelector("wt-dialog")!.updateComplete;
+    return { el, asked };
+  }
+
+  it.each([
+    ["en", "Close and email"],
+    ["es-ES", "Cerrar y enviar por correo"],
+  ])("says on its button that it closes the bill (%s)", async (locale, button) => {
+    setLocale(locale);
+    const { el } = await mountClose();
+    expect(el.form.shadowRoot!.querySelector("wt-dialog")!.heading).toBe(t("invoice.email_send"));
+    expect(send(el).textContent!.trim()).toBe(button);
+    expect(field(el).helpText).toBe("");
+  });
+
+  it("hands over the address and Cancel, and tells no other listener", async () => {
+    const { el, asked } = await mountClose();
+    const heard = vi.fn();
+    for (const name of ["invoice-email-send", "invoice-email-cancel", "wt-invoice-email-cancel"])
+      el.addEventListener(name, heard);
+    await type(el, "ana@example.com");
+    send(el).click();
+    expect(asked.send.mock.calls).toEqual([["ana@example.com"]]);
+    await type(el, "");
+    el.form.shadowRoot!.querySelector<HTMLElement>("[data-email-cancel]")!.click();
+    await expect.poll(() => asked.cancel.mock.calls.length).toBe(1);
+    expect(heard).not.toHaveBeenCalled();
+  });
+
+  it("keeps the address and shows the refusal in the till's words, and can send again", async () => {
+    const { el } = await mountClose();
+    await type(el, "ana@example.com");
+    el.step = step({ refusal: { code: "x", text: "The box did not answer." } });
+    await el.updateComplete;
+    expect(bottom(el)).toBe("The box did not answer.");
+    expect(field(el).value).toBe("ana@example.com");
+    expect(await sendState(el)).toEqual(ready);
+  });
+
+  it("is not drawn without a step", async () => {
+    const { el } = await mountClose();
+    el.step = null;
+    await expect.poll(() => el.form).toBeNull();
   });
 });

@@ -15,6 +15,8 @@ export interface InvoiceEmailSendDetail {
 export interface InvoiceEmailRefusal {
   code?: string;
   field?: string;
+  /** The till's own words for the refusal, in place of its code's. */
+  text?: string;
 }
 
 interface InvoiceEmailDialogOwner extends HTMLElement {
@@ -50,16 +52,55 @@ export function renderInvoiceEmailDialog(
   refusal?: InvoiceEmailRefusal,
   note?: string,
 ) {
+  const emit = (name: string, detail?: InvoiceEmailSendDetail) =>
+    owner.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
+  return emailDialog({
+    heading: t(copy ? "invoice.email_copy" : "invoice.email_send"),
+    button: t("action.send"),
+    note,
+    busy,
+    refusal,
+    send: (recipient) => emit("invoice-email-send", { recipient }),
+    cancel: () => emit("invoice-email-cancel"),
+  });
+}
+
+interface EmailStep {
+  busy: boolean;
+  refusal?: InvoiceEmailRefusal | undefined;
+  send(recipient: string): unknown;
+  cancel(): unknown;
+}
+
+/** The email window whose button also closes the bill (`PaidBillClose.emailStep`). */
+export function renderCloseEmailDialog(step: EmailStep | null) {
+  if (step === null) return nothing;
+  return emailDialog({
+    ...step,
+    heading: t("invoice.email_send"),
+    button: t("close_paid.email"),
+  });
+}
+
+function emailDialog({
+  heading,
+  button,
+  note,
+  busy,
+  refusal,
+  send,
+  cancel,
+}: EmailStep & { heading: string; button: string; note?: string | undefined }) {
   return html`<wt-invoice-email-dialog
     ${trackDialog()}
     open
     .busy=${busy}
     .labels=${{
-      heading: t(copy ? "invoice.email_copy" : "invoice.email_send"),
+      heading,
       address: t("invoice.email"),
       ...(note ? { note } : {}),
       invalid: t("invoice.email_invalid"),
-      send: t("action.send"),
+      send: button,
       cancel: t("action.cancel"),
     }}
     .refusal=${guard([refusal], () =>
@@ -67,6 +108,7 @@ export function renderInvoiceEmailDialog(
         ? { recipient: true }
         : refusal && {
             get message() {
+              if (refusal.text !== undefined) return refusal.text;
               return refusal.code === undefined
                 ? t("invoice.delivery_error")
                 : codeMessage(refusal.code);
@@ -74,19 +116,10 @@ export function renderInvoiceEmailDialog(
             clearOnEdit: refusal.field !== undefined,
           },
     )}
-    .send=${(recipient: string) =>
-      owner.dispatchEvent(
-        new CustomEvent<InvoiceEmailSendDetail>("invoice-email-send", {
-          detail: { recipient },
-          bubbles: true,
-          composed: true,
-        }),
-      )}
+    .send=${send}
     @wt-invoice-email-cancel=${(event: Event) => {
       event.stopPropagation();
-      owner.dispatchEvent(
-        new CustomEvent("invoice-email-cancel", { bubbles: true, composed: true }),
-      );
+      cancel();
     }}
   ></wt-invoice-email-dialog>`;
 }

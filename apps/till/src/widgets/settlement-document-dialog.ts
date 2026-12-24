@@ -230,8 +230,20 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         margin-block: var(--wt-space-2);
       }
 
-      :is([data-settlement-choice], [data-print-undelivered]) {
+      :is(
+        [data-settlement-choice],
+        [data-print-undelivered],
+        wt-dialog[form-width] > .invoice-printer,
+        wt-dialog[form-width] > .invoice-printer + [data-test="print-invoice"]
+      ) {
         margin-block-end: var(--wt-space-2);
+      }
+
+      /* Two buttons in one line of text would make the window as wide as both side by side. */
+      wt-dialog[form-width]
+        > .invoice-printer
+        + :is([data-print-undelivered], [data-test="print-invoice"]) {
+        display: block;
       }
     `,
   ];
@@ -769,6 +781,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
 
   async #printUndelivered(): Promise<void> {
     const { undelivered } = this;
+    if (this.deliveryBusy) return;
     this.deliveryBusy = true;
     const failed = await undelivered!.print!.send().catch(() => "failed");
     if (this.undelivered !== undelivered) return;
@@ -781,17 +794,46 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     return html`<wt-button
       variant="secondary"
       data-print-undelivered
-      ?disabled=${this.deliveryBusy}
+      ?disabled=${this.deliveryBusy || this.invoicePrinterBlocked}
       @click=${() => void this.#printUndelivered()}
       >${fill(t("invoice.print_on"), { printer })}</wt-button
     >`;
   }
 
-  #undelivered(refund: { refunded: string; why: string }, done: TemplateResult) {
+  /** After a close, a printer picked here answers that none was assigned. */
+  #closedParts({ closed, why }: NonNullable<SettlementDocument["undelivered"]>, full: boolean) {
+    if (closed === undefined)
+      return { why, controls: this.#printButton(this.undelivered?.print?.on) };
+    const status = this.originalReceiptPrint?.status;
+    if (
+      this.#originalMayHaveArrived() ||
+      (status !== undefined && status !== "not_queued" && status !== "failed")
+    )
+      return { why: "", controls: nothing };
+    const printer = (full ? this.invoiceEquipment : this.receiptEquipment)?.resolved;
+    const print = full
+      ? this.invoicePrintersEnabled && this.savedA4Retry === undefined
+        ? this.renderInvoicePrint()
+        : nothing
+      : this.#printButton(printer?.available ? printer.name : undefined);
+    return {
+      why:
+        closed === "unsent" || !printer
+          ? why
+          : printer.available
+            ? ""
+            : fill(t("equipment.printer_switched_off"), { item: printer.name }),
+      controls: html`${this.renderInvoicePrinter()}${print}`,
+    };
+  }
+
+  #undelivered(undelivered: NonNullable<SettlementDocument["undelivered"]>, done: TemplateResult) {
     const emailed = this.emailedTo !== undefined && !originalEmailEnded(this.deliveries);
     const full = deliversAsFullInvoice(this.result);
     const { medium, status } = this.deliveries?.current ?? {};
     const unread = this.canPrintReceipt && this.deliveriesReadFailed;
+    const { why, controls } = this.#closedParts(undelivered, full);
+    const problem = this.actionError || why;
     return html`<wt-dialog
       ${trackDialog()}
       open
@@ -802,8 +844,8 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         this.#close();
       }}
     >
-      ${refundOutcomeLine(refund.refunded)}
-      ${emailed || this.printed ? nothing : html`<div data-undelivered>${formMessage(this.actionError || refund.why)}</div>`}
+      ${refundOutcomeLine(undelivered.refunded)}
+      ${emailed || this.printed || !problem ? nothing : html`<div data-undelivered>${formMessage(problem)}</div>`}
       ${
         unread
           ? failedReadPanel(
@@ -824,7 +866,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
                 }
               </p>`
             : this.canPrintReceipt
-              ? html`${this.#printButton(this.undelivered?.print?.on)}${this.renderDelivery()}`
+              ? html`${controls}${this.renderDelivery()}`
               : nothing
       }
       ${renderOpenInvoiceEmailDialog(this, this.emailAction() !== null)}

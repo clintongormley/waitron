@@ -232,3 +232,55 @@ for (const theme of ["light", "dark"] as const)
       .element(page.getByRole("button", { name: "Receipt could not print" }), { timeout: 2000 })
       .toBeVisible();
   });
+
+for (const language of ["en-GB", "es-ES"])
+  for (const theme of ["light", "dark"] as const)
+    it(`the window after a close with no printer is accessible, before and after one is picked, ${language} ${theme}`, async () => {
+      const viewport = { width: window.innerWidth, height: window.innerHeight };
+      try {
+        await page.viewport(390, 844);
+        setLocale(language);
+        const bar = equipmentItem("bar", "Barra", { kind: "receipt" });
+        const { el, host } = await mountWidget<TillSettlementDocumentDialog>(
+          "till-settlement-document-dialog",
+          {
+            result: { ...invoiceOf("40.50"), invoiceType: "F2" },
+            undelivered: {
+              refunded: t("close_paid.closed"),
+              why: t("document.no_receipt_printer_assigned"),
+              closed: "unassigned",
+              print: { send: async () => {} },
+            },
+            invoicePrintersEnabled: true,
+            originalReceiptAvailable: true,
+            originalReceiptPrint: { status: "not_queued" },
+            receiptEquipment: roleOf("receipt", null, [bar]),
+            deliveries: {
+              current: null,
+              originalCompleted: false,
+              history: [],
+              originalPrinterId: null,
+              actions: {
+                print: null,
+                email: { designation: "original" },
+                retryOriginal: null,
+                receiptInstead: null,
+              },
+            },
+          },
+          theme,
+        );
+        const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+        await dialog.updateComplete;
+        await expectNoA11yViolations(host);
+        el.receiptEquipment = roleOf("receipt", bar, [bar]);
+        await el.updateComplete;
+        expect(el.shadowRoot!.querySelector("[data-print-undelivered]")).not.toBeNull();
+        await expectNoA11yViolations(host);
+        const box = dialog.shadowRoot!.querySelector("dialog")!.getBoundingClientRect();
+        expect(box.left).toBeGreaterThanOrEqual(0);
+        expect(box.right).toBeLessThanOrEqual(390);
+      } finally {
+        await page.viewport(viewport.width, viewport.height);
+      }
+    });
