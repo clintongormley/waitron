@@ -174,6 +174,8 @@ export const galicianCorrections = {
     "Estase a enviar a factura completa {number} para {name} por correo a {address}.",
   "full_invoice.made_held": "A factura completa {number} para {name} está á espera en {printer}.",
   "full_invoice.made_printing": "Estase a imprimir a factura completa {number} para {name}.",
+  "customer_change.correction_unsendable":
+    "Este dispositivo non pode imprimir a corrección de factura e non se pode enviar por correo.",
   "full_invoice.no_answer":
     "O servidor non respondeu. Se xa se emitiu a factura completa, ao repetir a solicitude ábrese a mesma factura.",
   "give_back.approval_prompt": "Unha persoa responsable debe autorizar a devolución co seu PIN.",
