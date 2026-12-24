@@ -53,11 +53,11 @@ Yes. Today nothing goes back and the table cannot be finished with the refund. N
 
 The box review (`receipts/a2353/box-review.md`) found three cases the route above missed. All three are fixed, each with a test:
 
-1. **One cent stopped the correction.** With two VAT rates, a rounding cent landed on a payment on account's line, and the correction was refused after the money had gone back. The cent now goes to the split between base and VAT (`settleBases`, `bill-reopen-change.ts`, a file this plan did not name).
+1. **One cent stopped the correction.** With two VAT rates, a rounding cent landed on a payment on account's line, and the correction was refused after the money had gone back. The cent now goes to the split between base and VAT (`settleBases`, `bill-reopen-change.ts`, a file this plan did not name). At most one cent moves for each dish row and payment on account, as closed and as priced now; above that the close is refused and the existing alert is raised.
 2. **A dish already partly given back.** Finish now refuses with `bill.dish_holds_goodwill` before any money moves.
 3. **Another dish already given back.** Finish counts that money, so it answers `open` where it used to be refused.
 
-The walk of the till against a real box found one more. "Refunded €7.80 in cash." disappeared after about a tenth of a second, when the table closed by itself. It now stays at the top of the next screen, and the window for a receipt that was not delivered opens even when the table closes first (`till-bill-refund.ts`, `refund-outcome.ts`, `till-app.ts`).
+The walk of the till against a real box found one more. "Refunded €7.80 in cash." disappeared after about a tenth of a second, when the table closed by itself. It now stays at the top of the next screen, and the window for a receipt that was not delivered opens even when the table closes first, unless another table is open by then, when the message at the top says it instead (`till-bill-refund.ts`, `refund-outcome.ts`, `till-app.ts`).
 
 **After #7098 (A2335) landed.** Finish now shows amounts for a paid set menu before the press. That quote and the press use one rule, `readFinishMoney` (`finish-party-service.ts`):
 
