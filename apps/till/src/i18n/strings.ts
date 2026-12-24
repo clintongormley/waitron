@@ -5073,7 +5073,7 @@ export const es: Record<StringKey, string> = {
   "copied_bill.guest": "¿Pagó el cliente en el servidor anterior?",
   "copied_bill.sumup": "El pago en línea aparece en SumUp.",
   "copied_bill.until": "No ha pagado: puede pagar hasta las {time}",
-  "copied_bill.ends": "No ha pagado: el pedido termina",
+  "copied_bill.ends": "No ha pagado: el pedido caduca",
   "copied_bill.no_ticket": "Este servidor no envía ningún ticket a cocina.",
   "copied_bill.collection_paid": "Pagado en el servidor anterior",
   "copied_bill.collection_close": "Cerrar como pagado",

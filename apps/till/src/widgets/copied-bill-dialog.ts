@@ -104,9 +104,15 @@ export class TillCopiedBillDialog extends LitElement {
     orderPreviewStyles,
     css`
       .order-preview {
-        max-height: 24dvh;
-        overflow: auto;
         margin-bottom: var(--wt-space-2);
+      }
+      .order-info {
+        display: grid;
+        gap: var(--wt-space-2);
+        padding: 0 var(--wt-space-4) var(--wt-space-2);
+      }
+      [data-copied-normal] {
+        text-wrap: balance;
       }
       .order-preview > ul {
         padding: 0;
@@ -243,8 +249,7 @@ export class TillCopiedBillDialog extends LitElement {
     const ready = typed !== "" && typed.length <= OLD_INVOICE_NUMBER_MAX;
     return html`${
         this.bill.collection
-          ? html`<strong>${t("copied_bill.no_ticket")}</strong>
-              <div class="order-preview">${orderPreview(this.bill.collection.items)}</div>`
+          ? html`<div class="order-preview">${orderPreview(this.bill.collection.items)}</div>`
           : nothing
       }
       <p data-copied-body>${t("copied_bill.number_body")}</p>
@@ -302,9 +307,8 @@ export class TillCopiedBillDialog extends LitElement {
       }}
     >
       <h2 slot="heading" data-copied-heading>${heading}</h2>
-      <section>
-        ${this.bill.collection ? this.bill.label : nothing}${this.step === "question" ? this.#question() : this.#numberStep()}
-      </section>
+      ${this.bill.collection ? html`<div slot="heading" class="order-info">${this.bill.label}${this.step === "number" ? html`<strong>${t("copied_bill.no_ticket")}</strong>` : nothing}</div>` : nothing}
+      <section>${this.step === "question" ? this.#question() : this.#numberStep()}</section>
     </wt-step-sheet>`;
   }
 }

@@ -10,7 +10,7 @@ export const catalanFloor = {
   "copied_bill.guest": "El client va pagar al servidor anterior?",
   "copied_bill.sumup": "El pagament en línia apareix a SumUp.",
   "copied_bill.until": "No ha pagat: pot pagar fins a les {time}",
-  "copied_bill.ends": "No ha pagat: la comanda acaba",
+  "copied_bill.ends": "No ha pagat: la comanda caduca",
   "copied_bill.no_ticket": "Aquest servidor no envia cap tiquet a la cuina.",
   "copied_bill.collection_paid": "Pagada al servidor anterior",
   "copied_bill.collection_close": "Tanca-la com a pagada",

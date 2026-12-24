@@ -1,4 +1,9 @@
-import { formatMoney, OLD_INVOICE_NUMBER_MAX } from "@waitron/shared";
+import {
+  calendarDateKey,
+  formatRecentMinute,
+  formatMoney,
+  OLD_INVOICE_NUMBER_MAX,
+} from "@waitron/shared";
 import { isBoxUnreachable, type TillApi } from "../api/client.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { PartyBill } from "../api/floor-api.js";
@@ -224,7 +229,9 @@ export class CopiedBillQuestion {
         label: [
           orderLabelFor(row.orderNumber),
           name,
-          clockTime(Date.parse(wantedAt), timeZone),
+          calendarDateKey(wantedAt, timeZone) === calendarDateKey(new Date(), timeZone)
+            ? clockTime(Date.parse(wantedAt), timeZone)
+            : formatRecentMinute(wantedAt, currentLocale(), { timeZone }),
           formatMoney(row.total, currentLocale()),
         ].join(" · "),
         sent: { revision, expectedEdit: null },

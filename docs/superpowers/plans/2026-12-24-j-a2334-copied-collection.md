@@ -28,9 +28,11 @@
 
 The watcher cleared the corrections at 02:50 and the size at 02:55 in Lane J’s questions. These supersede the two closed states and the row shape above. Find passes the venue time zone and a copiedCollection object with revision, guest name, pickup time, payment deadline and dishes. The row opens the question through the till app. The kitchen warning stays above the scrolling list of dishes. The collection reader groups portions and choices using staff names for the till. After Paid the signed order read shows received and a fresh Pay reports paid. A late Not paid still expires.
 
+At 03:10 the watcher cleared a single scrolling sheet with the warning pinned above the list and the day shown for pickup outside today.
+
 Land-check:
-product: 65-250
-tests: 100-260
+product: 65-270
+tests: 100-280
 files:
 - apps/server/src/collection-key.ts
 - apps/server/src/collection-view.ts
