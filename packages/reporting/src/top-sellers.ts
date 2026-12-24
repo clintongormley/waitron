@@ -34,6 +34,10 @@ function kept(balance: SQL): SQL {
   end)`;
 }
 
+function originalInvoice(invoice: SQL): SQL {
+  return sql`case when ${invoice}.replaces_original = 1 then ${invoice}.corrects_sale_id else ${invoice}.id end`;
+}
+
 // The bill only holds its latest dishes. Its change belongs to one day and box
 // only if all closes agree. A void cancels the invoice, including the original
 // dishes, so applying the bill's change as well would count removals twice.
@@ -42,6 +46,7 @@ async function closedBills(
   input: TopSellersInput,
   window: ReturnType<typeof validatedRangeWindow>,
 ) {
+  const reopened = originalInvoice(sql`target`);
   const box = sql`coalesce(s.node_id, own.node_id)`;
   const at = sql`coalesce(s.issued_at, b.closed_at)`;
   const { rows } = await tx.execute<{ bill: string; first: string; last: string }>(sql`
@@ -57,11 +62,9 @@ async function closedBills(
       ${nodeScopeClause(input.nodeIds, sql`max(${box})`)}
       and ${window(sql`max(${at})`)}
       and not exists (select 1 from sale_voids sv where sv.sale_id = own.id)
-      and min(case when target.id = own.id
-        or (target.replaces_original = 1 and target.corrects_sale_id = own.id)
+      and min(case when ${reopened} = own.id
         or exists (select 1 from sale_reissues ri where ri.original_sale_id = own.id
-          and ri.invoice_sale_id = case when target.replaces_original = 1
-            then target.corrects_sale_id else target.id end)
+          and ri.invoice_sale_id = ${reopened})
         then 1 else 0 end) = 1
       -- A later refund counts against the invoice, including the closing corrections.
       -- Keep those quantities together so a full refund can cancel them out.
@@ -121,7 +124,7 @@ export async function computeTopSellers(
   }
   const nodeClause = nodeScopeClause(input.nodeIds);
   const bills = await closedBills(tx, input, window);
-  const originalSale = sql`case when dt.replaces_original = 1 then dt.corrects_sale_id else dt.id end`;
+  const originalSale = originalInvoice(sql`dt`);
   // Every sum is taken by the engine over integer counts (cents, thousandths) and handed over as
   // TEXT, so a parent's figures are exact and never re-added here. One row per (parent, variant
   // group); the group with no variant name carries the parent's own sales and is not a nested row.
