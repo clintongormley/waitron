@@ -46,7 +46,7 @@ interface TableSchema {
 }
 
 /** `table.column` for every id-shaped column the import would carry across unchecked. */
-function unrewrittenIdColumns(
+function uncheckedIdColumns(
   declarations: readonly ConfigurationTransferTable[],
   schema: (table: string) => TableSchema,
   notReferences: Readonly<Record<string, string>>,
@@ -123,9 +123,9 @@ describe("every id-holding column of a transferred table is checked or left out 
 
   it("reports a JSON column until its paths are declared", () => {
     const schema = () => ({ columns: ["views"], foreignKeys: [], jsonColumns: ["views"] });
-    expect(unrewrittenIdColumns([{ name: "t" }], schema, {})).toEqual(["t.views"]);
+    expect(uncheckedIdColumns([{ name: "t" }], schema, {})).toEqual(["t.views"]);
     expect(
-      unrewrittenIdColumns(
+      uncheckedIdColumns(
         [{ name: "t", jsonReferences: [{ column: "views", paths: [["*", "*"]] }] }],
         schema,
         {},
@@ -135,23 +135,23 @@ describe("every id-holding column of a transferred table is checked or left out 
 
   it("requires JSON-specific handling for an _ids column", () => {
     const schema = () => ({ columns: ["zone_ids"], foreignKeys: [], jsonColumns: [] });
-    expect(unrewrittenIdColumns([{ name: "t", references: ["zone_ids"] }], schema, {})).toEqual([
+    expect(uncheckedIdColumns([{ name: "t", references: ["zone_ids"] }], schema, {})).toEqual([
       "t.zone_ids",
     ]);
   });
 
   it("permits omitting a JSON column from the export", () => {
     const schema = () => ({ columns: ["views"], foreignKeys: [], jsonColumns: ["views"] });
-    expect(unrewrittenIdColumns([{ name: "t", omit: ["views"] }], schema, {})).toEqual([]);
-    expect(unrewrittenIdColumns([{ name: "t" }], schema, {})).toEqual(["t.views"]);
+    expect(uncheckedIdColumns([{ name: "t", omit: ["views"] }], schema, {})).toEqual([]);
+    expect(uncheckedIdColumns([{ name: "t" }], schema, {})).toEqual(["t.views"]);
   });
 
   it("permits JSON without ids only with its own reason", () => {
     const schema = () => ({ columns: ["doc"], foreignKeys: [], jsonColumns: ["doc"] });
     expect(
-      unrewrittenIdColumns([{ name: "t" }], schema, {}, { "t.doc": "display options, no row ids" }),
+      uncheckedIdColumns([{ name: "t" }], schema, {}, { "t.doc": "display options, no row ids" }),
     ).toEqual([]);
-    expect(unrewrittenIdColumns([{ name: "t" }], schema, {}, {})).toEqual(["t.doc"]);
+    expect(uncheckedIdColumns([{ name: "t" }], schema, {}, {})).toEqual(["t.doc"]);
   });
 
   it("declares JSON references only for columns the transferred table has", () => {
@@ -163,22 +163,22 @@ describe("every id-holding column of a transferred table is checked or left out 
   });
 
   it("finds none the import would carry across unchecked", () => {
-    expect(unrewrittenIdColumns(declarations, realSchema, NOT_REFERENCES)).toEqual([]);
+    expect(uncheckedIdColumns(declarations, realSchema, NOT_REFERENCES)).toEqual([]);
   });
 
   it("reports a synthetic reference until it is declared", () => {
     const schema = () => ({ columns: ["id", "target_id"], foreignKeys: [], jsonColumns: [] });
     expect(
-      unrewrittenIdColumns([{ name: "zz_owners", references: ["target_id"] }], schema, {}),
+      uncheckedIdColumns([{ name: "zz_owners", references: ["target_id"] }], schema, {}),
     ).toEqual([]);
-    expect(unrewrittenIdColumns([{ name: "zz_owners" }], schema, {})).toEqual([
+    expect(uncheckedIdColumns([{ name: "zz_owners" }], schema, {})).toEqual([
       "zz_owners.target_id",
     ]);
   });
 
   // The other direction: an id-shaped column that holds no row id passes once listed, and only then.
   it("passes a listed id-shaped column that is not a reference, and reports it unlisted", () => {
-    expect(unrewrittenIdColumns(declarations, realSchema, {})).toEqual(["printers.poll_id"]);
+    expect(uncheckedIdColumns(declarations, realSchema, {})).toEqual(["printers.poll_id"]);
   });
 
   it("lists only columns that exist and that the import would otherwise leave alone", () => {
@@ -189,7 +189,7 @@ describe("every id-holding column of a transferred table is checked or left out 
       expect(realSchema(table!).columns, name).toContain(column);
       const others = { ...NOT_REFERENCES };
       delete others[name];
-      expect(unrewrittenIdColumns([declaration!], realSchema, others), name).toEqual([name]);
+      expect(uncheckedIdColumns([declaration!], realSchema, others), name).toEqual([name]);
     }
   });
 

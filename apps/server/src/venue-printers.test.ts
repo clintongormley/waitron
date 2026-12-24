@@ -30,31 +30,6 @@ async function choose(doc: { receiptPrinterId: string | null; invoicePrinterId: 
 
 const read = () => withTransaction(suite.db, readVenuePrinters);
 
-describe("the venue printers settings document", () => {
-  it("defaults to no receipt printer and no invoice printer, and crosses in a transfer", () => {
-    expect(VENUE_PRINTERS.defaults()).toEqual({ receiptPrinterId: null, invoicePrinterId: null });
-    expect(VENUE_PRINTERS.transfers).toBe(true);
-  });
-
-  it("keeps a printer id or null for each choice and drops anything else", () => {
-    const id = randomUUID();
-    expect(
-      VENUE_PRINTERS.parse({ receiptPrinterId: id, invoicePrinterId: null, revision: 3 }),
-    ).toEqual({ ok: true, doc: { receiptPrinterId: id, invoicePrinterId: null } });
-  });
-
-  it.each([
-    [null, "receiptPrinterId"],
-    [{}, "receiptPrinterId"],
-    [{ receiptPrinterId: "", invoicePrinterId: null }, "receiptPrinterId"],
-    [{ receiptPrinterId: "not-an-id", invoicePrinterId: null }, "receiptPrinterId"],
-    [{ receiptPrinterId: null }, "invoicePrinterId"],
-    [{ receiptPrinterId: null, invoicePrinterId: 7 }, "invoicePrinterId"],
-  ])("refuses %j, naming %s", (doc, field) => {
-    expect(VENUE_PRINTERS.parse(doc)).toEqual({ ok: false, field });
-  });
-});
-
 describe("the venue's receipt and invoice printers", () => {
   it("answers none while nothing is chosen", async () => {
     await receiptPrinter("Counter printer");

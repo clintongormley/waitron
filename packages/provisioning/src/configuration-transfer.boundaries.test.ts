@@ -500,22 +500,20 @@ it("imports the same ids and actual bytes without rewriting ordinary text that r
       )
     ).rows[0]!;
     expect(parent).toEqual({
-      id: expect.any(String),
+      id: OLD_ID,
       name: OLD_ID,
       bytes: "0001FF",
       storage: "blob",
       enabled: 1,
     });
-    expect(parent.id).toBe(OLD_ID);
     const child = (await tx.execute(sql`select id, parent_id, target_ref, note from zz_children`))
       .rows[0]!;
     expect(child).toEqual({
-      id: expect.any(String),
-      parent_id: parent.id,
-      target_ref: parent.id,
+      id: OLD_CHILD,
+      parent_id: OLD_ID,
+      target_ref: OLD_ID,
       note: "\\x0001ff",
     });
-    expect(child.id).toBe(OLD_CHILD);
     expect((await tx.execute(sql`pragma foreign_key_check`)).rows).toEqual([]);
   });
 });

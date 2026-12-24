@@ -42,7 +42,9 @@ export const COLLECTION_SETTINGS = defineSettingsDocument<CollectionSettings>({
     return { ok: true, doc: value as unknown as CollectionSettings };
   },
   clearMissing: (doc, held) =>
-    doc.zoneId === null || held(doc.zoneId) ? doc : { ...doc, enabled: false, zoneId: null },
+    doc.zoneId === null || held("floor_zones", doc.zoneId)
+      ? doc
+      : { ...doc, enabled: false, zoneId: null },
 });
 
 export function readCollectionSettings(tx: Transaction) {

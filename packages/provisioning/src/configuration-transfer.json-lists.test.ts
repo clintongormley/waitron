@@ -19,6 +19,9 @@ import {
   importConfigurationTables,
 } from "./configuration-transfer.js";
 
+const A = "0000000a-0000-4000-8000-000000000000";
+const B = "0000000b-0000-4000-8000-000000000000";
+
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 const destination = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 const module: WaitronModule = {
@@ -132,8 +135,8 @@ function bundleWith(ids: string | null, doc = "{}") {
   bundle.modules = { "synthetic-transfer": 1 };
   bundle.tables = {
     zz_targets: [
-      { id: "0000000a-0000-4000-8000-000000000000", active: 1 },
-      { id: "0000000b-0000-4000-8000-000000000000", active: 1 },
+      { id: A, active: 1 },
+      { id: B, active: 1 },
     ],
     zz_owners: [{ id: "00000000-0000-4000-8000-0000000000cc", ids, doc }],
   };
@@ -144,21 +147,19 @@ it("import keeps ids at declared paths and preserves unrelated text and nulls", 
   await prepareVenue();
   await scratch(async (tx) => {
     const bundle = bundleWith(
-      '["0000000a-0000-4000-8000-000000000000","0000000b-0000-4000-8000-000000000000"]',
-      '{"r":{"ids":["0000000b-0000-4000-8000-000000000000"],"defaultId":"0000000b-0000-4000-8000-000000000000","note":"0000000a-0000-4000-8000-000000000000"},"s":{"ids":[],"defaultId":null},"v":{"stationIds":null}}',
+      `["${A}","${B}"]`,
+      `{"r":{"ids":["${B}"],"defaultId":"${B}","note":"${A}"},"s":{"ids":[],"defaultId":null},"v":{"stationIds":null}}`,
     );
     await importConfigurationTables(tx, bundle, [module], bundle.modules);
     const targets = (
       await tx.execute<{ id: string }>(sql`select id from zz_targets order by rowid`)
     ).rows;
-    const [a, b] = targets.map((r) => r.id);
-    expect(a).toBe("0000000a-0000-4000-8000-000000000000");
-    expect(b).toBe("0000000b-0000-4000-8000-000000000000");
+    expect(targets).toEqual([{ id: A }, { id: B }]);
     const row = (await tx.execute<{ ids: string; doc: string }>(sql`select ids,doc from zz_owners`))
       .rows[0]!;
-    expect(JSON.parse(row.ids)).toEqual([a, b]);
+    expect(JSON.parse(row.ids)).toEqual([A, B]);
     expect(JSON.parse(row.doc)).toEqual({
-      r: { ids: [b], defaultId: b, note: "0000000a-0000-4000-8000-000000000000" },
+      r: { ids: [B], defaultId: B, note: A },
       s: { ids: [], defaultId: null },
       v: { stationIds: null },
     });
@@ -213,7 +214,7 @@ it("round trips surviving ids into a second venue unchanged", async () => {
 });
 
 it.each([
-  { ids: '["0000000a-0000-4000-8000-000000000000","elsewhere"]', doc: "{}", field: "ids" },
+  { ids: `["${A}","elsewhere"]`, doc: "{}", field: "ids" },
   { ids: "[3]", doc: "{}", field: "ids" },
   { ids: "[]", doc: '{"r":{"ids":[{"x":1}]}}', field: "doc" },
   { ids: "nope", doc: "{}", field: "ids" },
@@ -244,13 +245,10 @@ it.each([
   }
 });
 
-it.each([
-  '{"r":{"ids":"0000000a-0000-4000-8000-000000000000"}}',
-  '{"r":["0000000a-0000-4000-8000-000000000000"]}',
-])("refuses malformed path %s", async (doc) => {
+it.each([`{"r":{"ids":"${A}"}}`, `{"r":["${A}"]}`])("refuses malformed path %s", async (doc) => {
   await prepareVenue();
   await scratch(async (tx) => {
-    const bundle = bundleWith('["0000000a-0000-4000-8000-000000000000"]', doc);
+    const bundle = bundleWith(`["${A}"]`, doc);
     await expect(
       importConfigurationTables(tx, bundle, [module], bundle.modules),
     ).rejects.toMatchObject({ code: "setup.request_invalid", params: { field: "zz_owners.doc" } });
@@ -261,7 +259,7 @@ it("refuses an id naming a skipped target", async () => {
   await prepareVenue();
   await scratch(async (tx) => {
     await tx.execute(sql`alter table zz_targets add column person_id text`);
-    const bundle = bundleWith('["0000000a-0000-4000-8000-000000000000"]');
+    const bundle = bundleWith(`["${A}"]`);
     bundle.tables.zz_targets![0]!.person_id = bundle.sourceOperatorId;
     await expect(
       importConfigurationTables(tx, bundle, [module], bundle.modules),
@@ -285,15 +283,14 @@ it.each(['"gone"', '{"r":{"ids":"gone"}}', '{"r":["gone"]}'])(
 it("keeps unrelated scalar values selected by a wildcard", async () => {
   await prepareVenue();
   await scratch(async (tx) => {
-    const doc =
-      '{"note":"0000000a-0000-4000-8000-000000000000","r":{"ids":["0000000a-0000-4000-8000-000000000000"]}}';
-    const bundle = bundleWith('["0000000a-0000-4000-8000-000000000000"]', doc);
+    const doc = `{"note":"${A}","r":{"ids":["${A}"]}}`;
+    const bundle = bundleWith(`["${A}"]`, doc);
     await importConfigurationTables(tx, bundle, [module], bundle.modules);
     const exported = await exportConfigurationTables(tx, [module]);
     const row = exported.tables.zz_owners![0]!;
     const target = exported.tables.zz_targets![0]!;
     expect(JSON.parse(row.doc as string)).toEqual({
-      note: "0000000a-0000-4000-8000-000000000000",
+      note: A,
       r: { ids: [target.id] },
     });
   });

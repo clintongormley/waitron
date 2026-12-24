@@ -647,8 +647,7 @@ describe("configuration transfer database path", () => {
       .select({ id: menus.id, name: menus.name })
       .from(menus)
       .where(eq(menus.isDefault, true));
-    expect(defaults).toEqual([{ id: expect.any(String), name: "Evening menu" }]);
-    expect(defaults[0]!.id).toBe(chosen.id);
+    expect(defaults).toEqual([{ id: chosen.id, name: "Evening menu" }]);
     expect((await readVenueSettings(targetSuite.db)).doc).toMatchObject({
       contentLanguages: ["es", "en"],
       defaultContentLanguage: "es",
@@ -2520,10 +2519,7 @@ it("transfers the adjustment reasons with their limits and order", async () => {
     beforeCommit: (tx) => importConfigurationTables(tx, transferred, ALL_MODULES, versions),
   });
   const imported = await withTransaction(targetSuite.db, (tx) => listAdjustmentReasons(tx));
-  // The import gives each row a new id, so ids are left out of the comparison.
-  const withoutId = (reasons: typeof imported) =>
-    reasons.map((reason) => ({ ...reason, id: undefined }));
-  expect(withoutId(imported)).toEqual(withoutId(prepared));
+  expect(imported).toEqual(prepared);
 });
 
 /** A starter venue's bundle, its reason rows as the export writes them. */
@@ -4027,7 +4023,7 @@ it("transfers a printer's pick-up flags, leaves the holder behind and refuses an
   ]);
 });
 
-it("remaps ordered profile printer lists and defaults, leaving a deleted printer behind (M4)", async () => {
+it("keeps ordered profile printer lists and defaults, leaving a deleted printer behind (M4)", async () => {
   const source = await applyVenue(planVenue(venue("B13572471"), ALL_MODULES), {
     db: suite.db,
     modules: ALL_MODULES,
@@ -4316,7 +4312,7 @@ describe("a department's estimated margin in a configuration transfer", () => {
   });
 });
 
-it("carries a course's firing choice and warning minutes to a remapped course in the importing venue", async () => {
+it("carries a course's firing choice and warning minutes to the importing venue", async () => {
   const source = await applyVenue(planVenue(venue("B24681357"), ALL_MODULES), {
     db: suite.db,
     modules: ALL_MODULES,
@@ -8012,21 +8008,20 @@ describe("a deleted printer in a configuration transfer", () => {
       .orderBy(printers.name);
     expect(imported).toEqual([
       {
-        id: expect.any(String),
+        id: ids.disabled,
         name: "Disabled bar",
         active: false,
         deletedAt: null,
         pollTokenHash: null,
       },
       {
-        id: expect.any(String),
+        id: ids.live,
         name: "Live bar",
         active: false,
         deletedAt: null,
         pollTokenHash: null,
       },
     ]);
-    expect(imported.map((row) => row.id)).toEqual([ids.disabled, ids.live]);
     const live = imported.find((row) => row.name === "Live bar")!;
     expect(
       (

@@ -2,6 +2,7 @@ import {
   readSettings,
   replaceTransferredSettings,
   type Database,
+  type HeldRow,
   type Transaction,
   type SettingsDocument,
 } from "@waitron/db";
@@ -25,15 +26,23 @@ function fieldsOf(doc: object, fields: readonly string[]): object {
   return Object.fromEntries(fields.map((field) => [field, values[field]]));
 }
 
+/** Looks a row up by table and id in `tables`. */
+export function heldIn(tables: Readonly<Record<string, readonly { id?: unknown }[]>>): HeldRow {
+  const ids = new Map(
+    Object.entries(tables).map(([table, rows]) => [table, new Set(rows.map(({ id }) => id))]),
+  );
+  return (table, id) => ids.get(table)?.has(id) ?? false;
+}
+
 /** The ids `doc` holds that `held` does not know. */
 export function missingFrom(
   definition: SettingsDocument<object>,
   doc: object,
-  held: (id: string) => boolean,
+  held: HeldRow,
 ): string[] {
   const missing: string[] = [];
-  definition.clearMissing?.(doc, (id) => {
-    if (!held(id)) missing.push(id);
+  definition.clearMissing?.(doc, (table, id) => {
+    if (!held(table, id)) missing.push(id);
     return true;
   });
   return missing;
@@ -43,7 +52,7 @@ export function missingFrom(
 export async function exportSettingsDocuments(
   db: Database | Transaction,
   modules: readonly WaitronModule[],
-  held: (id: string) => boolean,
+  held: HeldRow,
 ): Promise<Record<string, TransferredSettings>> {
   const entries: Record<string, TransferredSettings> = {};
   for (const definition of transferredDocuments(modules)) {
@@ -63,7 +72,7 @@ export async function exportSettingsDocuments(
 export function checkSettingsReferences(
   entries: Readonly<Record<string, TransferredSettings>>,
   modules: readonly WaitronModule[],
-  held: (id: string) => boolean,
+  held: HeldRow,
 ): void {
   for (const definition of transferredDocuments(modules)) {
     const doc = entries[definition.module]?.doc;

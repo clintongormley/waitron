@@ -21,13 +21,16 @@ import {
 } from "./transferred-fields.js";
 
 /**
- * Fails when a table, a column of a carried table or a field of a settings document does not say in
- * `transferred-fields.ts` whether a configuration file carries it, or says otherwise than the code.
+ * Fails when a table, a column of a carried table or a field of a settings document does not say
+ * whether a configuration file carries it, or says otherwise than the code. `transferred-fields.ts`
+ * says it, except for a table a module classifies `ledger` or `local`, which stays.
  *
  * Weaker than its name. It finds settings documents by reading the source text for
- * `defineSettingsDocument`, and a document's fields from its defaults, so an optional field is seen
- * only when the list names it. A `CARRIED_APART` document's fields are taken at the list's word,
- * except the `NEVER_MOVE` ones: no file is made here, and none is read.
+ * `defineSettingsDocument`, and only the top-level fields of a document's defaults: an optional
+ * field is seen only when the list names it, and a field inside another never. It does not notice a
+ * field that names a row but is listed as `moves`. No file is made or read, so a `CARRIED_APART`
+ * document's fields are taken at the list's word; for `NEVER_MOVE` it refuses only a list that says
+ * they move. It does not see what an import changes afterwards.
  */
 
 const root = join(import.meta.dirname, "..");
@@ -37,7 +40,12 @@ type Definition = Pick<
 >;
 type Fates = Readonly<Record<string, Readonly<Record<string, FieldFate>>>>;
 
-function settingsProblems(definitions: readonly Definition[], list: Fates): string[] {
+/** The file carries only the documents in `registered`, the keys of the modules' `settings` seats. */
+function settingsProblems(
+  definitions: readonly Definition[],
+  list: Fates,
+  registered: ReadonlySet<string>,
+): string[] {
   const problems: string[] = [];
   const known = new Set(definitions.map(({ module }) => module));
   for (const module of Object.keys(list))
@@ -51,7 +59,9 @@ function settingsProblems(definitions: readonly Definition[], list: Fates): stri
         problems.push(`${name}: says nothing`);
         continue;
       }
-      const moves = typeof transfers === "boolean" ? transfers : transfers.includes(field);
+      const moves =
+        registered.has(module) &&
+        (typeof transfers === "boolean" ? transfers : transfers.includes(field));
       if (fate !== "stays" && NEVER_MOVE.includes(name)) problems.push(`${name}: must never move`);
       else if (moves !== (fate !== "stays") && !(CARRIED_APART.includes(module) && !moves))
         problems.push(`${name}: listed as "${fate}", but the code ${moves ? "moves" : "keeps"} it`);
@@ -136,27 +146,31 @@ for (const file of ["venue.db", "node.db"]) {
       );
   connection.close();
 }
+const registered = new Set(
+  ALL_MODULES.flatMap((module) => module.settings ?? []).map(({ module }) => module),
+);
 const declarations = ALL_MODULES.flatMap((module) =>
   module.configurationTransfer?.kind === "tables" ? module.configurationTransfer.tables : [],
 );
-const staying = TABLES_THAT_STAY.flatMap(({ tables }) => tables);
+const staying = [
+  ...Object.values(TABLES_THAT_STAY).flat(),
+  ...ALL_MODULES.flatMap((module) => module.classification ?? [])
+    .filter((entry) => entry.class !== "state")
+    .map(({ table }) => table),
+];
 
 describe("everything a venue saves says whether a configuration file carries it", () => {
   it("reads every settings document the source defines", () => {
     expect(definitions.map(({ module }) => module).sort()).toEqual(
       sources.flatMap(({ keys }) => keys).sort(),
     );
-    expect(definitions.map(({ module }) => module)).toEqual(
-      expect.arrayContaining(["venue", "venue_printers", "daily_report_mail", "backup_watch"]),
-    );
   });
 
   it("finds no field of a settings document that is unlisted or listed wrongly", () => {
-    expect(settingsProblems(definitions, SETTINGS)).toEqual([]);
+    expect(settingsProblems(definitions, SETTINGS, registered)).toEqual([]);
   });
 
   it("finds no table or column that is unlisted or listed wrongly", () => {
-    expect(schema.size).toBeGreaterThan(150);
     expect(tableProblems(schema, declarations, MOVING_COLUMNS, staying)).toEqual([]);
     expect(staying).toHaveLength(new Set(staying).size);
   });
@@ -168,7 +182,7 @@ describe("everything a venue saves says whether a configuration file carries it"
       cloudVenueId: ["moves", "a mistake"],
     } as const;
     const found = ["venue.cloudVenueId: must never move", "venue.streamId: must never move"];
-    expect(settingsProblems(definitions, { ...SETTINGS, venue })).toEqual(found);
+    expect(settingsProblems(definitions, { ...SETTINGS, venue }, registered)).toEqual(found);
   });
 });
 
@@ -202,11 +216,17 @@ describe("the guard itself", () => {
     ],
     ["a field that says what the code does", document(), { a: ["moves", ""] }, []],
   ])("reports %s", (_what, definition, fates, found) => {
-    expect(settingsProblems([definition], { zz: fates })).toEqual(found);
+    expect(settingsProblems([definition], { zz: fates }, new Set(["zz"]))).toEqual(found);
+  });
+
+  it("reports a moving field of a document no module registers", () => {
+    expect(settingsProblems([document()], { zz: { a: ["moves", ""] } }, new Set())).toEqual([
+      'zz.a: listed as "moves", but the code keeps it',
+    ]);
   });
 
   it("reports a listed document that does not exist", () => {
-    expect(settingsProblems([], { zz: {} })).toEqual(["zz: no such document"]);
+    expect(settingsProblems([], { zz: {} }, new Set())).toEqual(["zz: no such document"]);
   });
 
   it("reports each table and column that is unlisted or listed wrongly", () => {

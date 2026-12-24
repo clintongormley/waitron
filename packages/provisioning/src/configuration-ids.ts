@@ -3,7 +3,7 @@ import { readSettings, type Database, type Transaction } from "@waitron/db";
 import type { ConfigurationTransferTable, WaitronModule } from "@waitron/module";
 import { AppError, isUuid } from "@waitron/shared";
 import { sql } from "drizzle-orm";
-import { missingFrom, transferredDocuments } from "./settings-transfer.js";
+import { heldIn, missingFrom, transferredDocuments } from "./settings-transfer.js";
 import "./errors.js";
 
 type Row = Record<string, unknown>;
@@ -63,13 +63,13 @@ export function rewriteJsonReferences(
   }
 }
 
-/** The ids the import brings. Refuses an id the destination could not keep, and a declared reference
- * to a row it does not bring. A value naming the exporting person is kept only in a `references` column, where
- * {@link destinationIds} gives it to the new administrator. */
+/** Refuses an id that is not a lower-case UUID or is used twice in one table, and a declared
+ * reference to a row the file does not bring. A value naming the exporting person is kept only in a
+ * `references` column, where {@link destinationIds} gives it to the new administrator. */
 export function checkConfigurationIds(
   tables: readonly (readonly [ConfigurationTransferTable, readonly Row[]])[],
   sourceOperatorId: string,
-): ReadonlySet<string> {
+): void {
   const imported = new Set<string>();
   for (const [{ name }, rows] of tables) {
     const seen = new Set<string>();
@@ -96,7 +96,6 @@ export function checkConfigurationIds(
       });
     }
   }
-  return imported;
 }
 
 /** Imports the roles and answers the id each exported id has here: its own, except that a built-in
@@ -115,8 +114,8 @@ export async function destinationIds(
 }
 
 /** Every declared `references` or `jsonReferences` value, and every id in a settings document that
- * transfers (under `settings.<module>`), that names no row of the modules' transferred tables. It
- * does not check which of those tables the row is in. */
+ * transfers (under `settings.<module>`), that names no row of the modules' transferred tables. Only
+ * a settings document says which of those tables the row must be in. */
 export async function unresolvedReferences(
   db: Database | Transaction,
   modules: readonly WaitronModule[],
@@ -124,16 +123,18 @@ export async function unresolvedReferences(
   const tables: ConfigurationTransferTable[] = modules.flatMap((module) =>
     module.configurationTransfer?.kind === "tables" ? module.configurationTransfer.tables : [],
   );
-  const held = new Set<string>();
-  for (const { name } of tables) {
-    // SQLite reads a quoted name the table does not have as text, so the column is looked up first.
-    const columns = await db.execute(
-      sql`select 1 from pragma_table_info(${name}) where name = 'id'`,
-    );
-    if (columns.rows.length === 0) continue;
-    const { rows } = await db.execute<{ id: string }>(sql`select id from ${sql.identifier(name)}`);
-    for (const { id } of rows) held.add(id);
-  }
+  const withId = await db.execute<{ name: string }>(sql`
+    select t.name from sqlite_schema t join pragma_table_info(t.name) c
+    where t.type = 'table' and c.name = 'id'
+  `);
+  const named = new Set(withId.rows.map(({ name }) => name));
+  const rowsOf: Record<string, { id: string }[]> = {};
+  for (const { name } of tables)
+    if (named.has(name))
+      rowsOf[name] = (
+        await db.execute<{ id: string }>(sql`select id from ${sql.identifier(name)}`)
+      ).rows;
+  const held = new Set(Object.values(rowsOf).flatMap((rows) => rows.map(({ id }) => id)));
   const missing: { table: string; column: string; id: string }[] = [];
   for (const declaration of tables) {
     const table = declaration.name;
@@ -157,9 +158,10 @@ export async function unresolvedReferences(
       });
     }
   }
+  const heldRow = heldIn(rowsOf);
   for (const definition of transferredDocuments(modules)) {
     const { doc } = await readSettings(db, definition);
-    for (const id of missingFrom(definition, doc, (id) => held.has(id)))
+    for (const id of missingFrom(definition, doc, heldRow))
       missing.push({ table: "settings", column: definition.module, id });
   }
   return missing;

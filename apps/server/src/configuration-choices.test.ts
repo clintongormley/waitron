@@ -17,7 +17,7 @@ import {
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import type { ConfigurationBundle } from "@waitron/provisioning";
+import { validateConfigurationBundle, type ConfigurationBundle } from "@waitron/provisioning";
 import { COLLECTION_SETTINGS } from "@waitron/venue-service";
 import { DEPARTMENT_PRINTERS, saveDepartmentReceiptPrinter } from "./department-printers.js";
 import {
@@ -26,6 +26,7 @@ import {
   seatedWith,
   takeCashContribution,
 } from "./testing/bill-venue.js";
+import { ALL_MODULES } from "./modules.js";
 import { registerPagePrinter } from "./page-printers.js";
 import { practiceRequest, practiceVenue, setUpImporting } from "./testing/practice-export.js";
 import { useTestProducer } from "./testing/test-producer.js";
@@ -187,26 +188,35 @@ describe("a choice whose row stayed behind", () => {
   });
 });
 
-it.each([
-  ["venue_printers", { receiptPrinterId: randomUUID(), invoicePrinterId: null }],
-  ["department_printers", { receiptPrinterIds: { [randomUUID()]: randomUUID() } }],
+const collectingIn = (zoneId: string) => ({
+  ...COLLECTION_SETTINGS.defaults(),
+  enabled: true,
+  zoneId,
+});
+it.each<[string, string, () => object]>([
+  ["venue_printers", "no row", () => ({ receiptPrinterId: randomUUID(), invoicePrinterId: null })],
   [
-    "collection",
-    {
-      enabled: true,
-      zoneId: randomUUID(),
-      preparationMinutes: 20,
-      intervalMinutes: 15,
-      limit: 6,
-    },
+    "venue_printers",
+    "a department",
+    () => ({ receiptPrinterId: null, invoicePrinterId: department }),
   ],
-])("refuses an altered file whose %s names no row", async (key, doc) => {
-  await expect(
-    imported((bundle) => {
-      bundle.settings[key] = { version: 1, doc };
+  ["department_printers", "no row", () => ({ receiptPrinterIds: { [department]: randomUUID() } })],
+  [
+    "department_printers",
+    "a printer as its department",
+    () => ({ receiptPrinterIds: { [ofVenue]: ofVenue } }),
+  ],
+  ["collection", "no row", () => collectingIn(randomUUID())],
+  ["collection", "a printer", () => collectingIn(ofVenue)],
+])("refuses an altered file whose %s names %s", async (key, _what, doc) => {
+  const bundle = await practice.exported();
+  bundle.settings[key] = { version: 1, doc: doc() };
+  expect(() => validateConfigurationBundle(bundle, ALL_MODULES, bundle.modules)).toThrow(
+    expect.objectContaining({
+      code: "setup.request_invalid",
+      params: { field: `settings.${key}` },
     }),
-  ).rejects.toMatchObject({ code: "setup.request_invalid", params: { field: `settings.${key}` } });
-  expect(await target.db.select().from(printers)).toEqual([]);
+  );
 });
 
 describe("the bank account", () => {

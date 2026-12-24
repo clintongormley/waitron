@@ -9,6 +9,7 @@ import { createStarterStaffRole } from "@waitron/staffing";
 import { readStarterStaffLanguage } from "@waitron/venue-service";
 import {
   exportSettingsDocuments,
+  heldIn,
   checkImportedSettings,
   checkSettingsReferences,
   importSettingsDocuments,
@@ -24,7 +25,7 @@ import {
 import { printerWorksAfterImport } from "./configuration-printers.js";
 import { STARTER_JOB_ROLE_NAMES } from "./starter-content.js";
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
 import {
   AppError,
   nodeId as brandNodeId,
@@ -40,6 +41,7 @@ import {
   invoiceSeries,
   persons,
   personStaffRoles,
+  roles,
   staffRoles,
   readVenue,
   readVenueSettings,
@@ -169,9 +171,6 @@ export async function buildConfigurationBundle(
   if (splitBusinessDayChanges(clock, businessDay).waiting.length > 0)
     throw new AppError("setup.request_invalid", { field: "businessDayStart" });
   const transferred = await exportConfigurationTables(db, modules);
-  const exportedIds = new Set(
-    Object.values(transferred.tables).flatMap((rows) => rows.map((row) => row.id)),
-  );
   return {
     version: CONFIGURATION_FORMAT,
     createdAt: now.toISOString(),
@@ -195,7 +194,7 @@ export async function buildConfigurationBundle(
         : { defaultLanguage: doc.defaultContentLanguage!, languages: doc.contentLanguages },
     holidayArea: doc.holidayArea,
     bankAccount: doc.bankAccount,
-    settings: await exportSettingsDocuments(db, modules, (id) => exportedIds.has(id)),
+    settings: await exportSettingsDocuments(db, modules, heldIn(transferred.tables)),
     modules: Object.fromEntries(
       Object.entries(moduleVersions).filter(([name]) =>
         modulesWithSets(modules).some((module) => module.name === name),
@@ -747,22 +746,20 @@ export function validateConfigurationBundle(
     const contribution = module.configurationTransfer;
     if (contribution?.kind === "tables") contribution.validate?.(bundle.tables, exported);
   }
-  const ids = checkConfigurationIds(rows, bundle.sourceOperatorId);
-  checkSettingsReferences(bundle.settings, modules, (id) => ids.has(id));
+  checkConfigurationIds(rows, bundle.sourceOperatorId);
+  checkSettingsReferences(bundle.settings, modules, heldIn(bundle.tables));
 }
 
-async function savePreparation(
-  tx: Transaction,
-  source: PreparationSource,
-  nodeId: string,
-  importedMenus: readonly Record<string, unknown>[],
-) {
+async function savePreparation(tx: Transaction, source: PreparationSource, nodeId: string) {
   const imported = [];
   for (const menu of source.menus) {
     const { id } = menu;
-    if (!importedMenus.some((row) => row.id === id))
-      throw new AppError("setup.configuration_unreadable", {});
-    await tx.update(menus).set({ onlineAddress: menu.address }).where(eq(menus.id, id));
+    const saved = await tx
+      .update(menus)
+      .set({ onlineAddress: menu.address })
+      .where(eq(menus.id, id))
+      .returning({ id: menus.id });
+    if (saved.length === 0) throw new AppError("setup.configuration_unreadable", {});
     imported.push({ ...menu, hash: (await buildMenuDocument(tx, id)).workingHash });
   }
   await saveVenueFields(tx, { preparation: { ...source, nodeId, menus: imported } }, null);
@@ -881,6 +878,16 @@ export async function importConfigurationTables(
     )
   )
     throw new AppError("setup.request_invalid", { field: "persons.id" });
+  const builtInRoles = await tx
+    .select({ id: roles.id })
+    .from(roles)
+    .where(isNotNull(roles.builtInKey));
+  if (
+    bundle.tables.roles?.some(
+      (role) => role.built_in_key === null && builtInRoles.some(({ id }) => id === role.id),
+    )
+  )
+    throw new AppError("setup.request_invalid", { field: "roles.id" });
 
   // Moves the key checks to COMMIT, for this transaction only; the caller's commit still checks the
   // final state.
@@ -1026,7 +1033,7 @@ export async function importConfigurationTables(
     if (contribution?.kind === "tables") await contribution.afterImport?.(tx);
   }
   if (productionNodeId && bundle.preparation)
-    await savePreparation(tx, bundle.preparation, productionNodeId, bundle.tables.menus ?? []);
+    await savePreparation(tx, bundle.preparation, productionNodeId);
   await assertUsableAdminRemains(tx);
   const [missing] = await unresolvedReferences(tx, modules);
   if (missing !== undefined)

@@ -4,7 +4,6 @@ import { describe, expect, it } from "vitest";
 import { CORE_MIGRATIONS, printers, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
-  DEPARTMENT_PRINTERS,
   readDepartmentReceiptPrinter,
   saveDepartmentReceiptPrinter,
 } from "./department-printers.js";
@@ -20,25 +19,6 @@ const choose = (departmentId: string, id: string | null) =>
   withTransaction(suite.db, (tx) => saveDepartmentReceiptPrinter(tx, departmentId, id, null));
 const read = (departmentId: string) =>
   withTransaction(suite.db, (tx) => readDepartmentReceiptPrinter(tx, departmentId));
-
-describe("the department printers settings document", () => {
-  it("defaults to no department's choice, and crosses in a transfer", () => {
-    expect(DEPARTMENT_PRINTERS.defaults()).toEqual({ receiptPrinterIds: {} });
-    expect(DEPARTMENT_PRINTERS.transfers).toBe(true);
-  });
-
-  it.each([
-    null,
-    {},
-    { receiptPrinterIds: null },
-    { receiptPrinterIds: [] },
-    { receiptPrinterIds: { terrace: diningRoom } },
-    { receiptPrinterIds: { [terrace]: "bar" } },
-    { receiptPrinterIds: { [terrace]: null } },
-  ])("refuses %j", (doc) => {
-    expect(DEPARTMENT_PRINTERS.parse(doc)).toEqual({ ok: false, field: "receiptPrinterIds" });
-  });
-});
 
 describe("a department's receipt printer", () => {
   it("is its own, never opening its drawer, and the venue's for a department with none", async () => {

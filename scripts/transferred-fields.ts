@@ -112,180 +112,103 @@ export const MOVING_COLUMNS: Readonly<Record<string, readonly string[]>> = {
     measure`),
 };
 
-/** The tables of a new database that the file does not carry. */
-export const TABLES_THAT_STAY: readonly {
-  readonly reason: string;
-  readonly tables: readonly string[];
-}[] = [
-  {
-    reason:
-      "a sale, a payment, an invoice or another record of what happened, which a new venue starts without",
-    tables: columns(`
-      activity_log adjustment_lines adjustment_refunds adjustments advance_outcomes
-      bill_advances bill_kept_tips bill_payments bill_reopenings booking_advances
-      copied_bill_answers deferred_closures document_page_reprints drawer_entries drawer_opens
-      handover_activations handover_payment_differences incidents invoice_correction_refunds
-      invoice_corrections invoice_deliveries invoice_pdf_downloads payment_refunds payments
-      purchase_invoice_vat purchase_invoices receipt_reprints reconciliation_runs refunds
-      returned_sale_bills sale_line_dishes sale_lines sale_reissues sale_settlements
-      sale_voids sales takeaway_vat_corrections tenders ticket_items unpaid_departures
-      waiter_floats`),
-  },
-  {
-    reason:
-      "the fiscal chain, its certificate and its invoice names, which belong to one installation",
-    tables: columns(`
-      declaraciones_responsables invoice_series returned_invoice_records
-      verifactu_certificates verifactu_history verifactu_identities verifactu_records
-      verifactu_sending_state verifactu_series_conflicts verifactu_submissions`),
-  },
-  {
-    reason: "a booking, a visit, or an open bill or order",
-    tables: columns(`
-      allergy_line_ticks bill_departures bill_discounts bill_ordered_periods
-      bill_set_menu_copies bookings collection_schedule department_transfer_requests
-      floor_reset_tables handover_return_batches kitchen_notices line_service_cancellations
-      order_amendments order_draft_lines order_drafts order_events order_group_hold_stations
-      order_groups order_kitchen_notes parties party_allergy_guests party_tables
-      service_commands table_merges ticket_item_moves working_order_lines working_orders`),
-  },
-  {
-    reason:
-      "a published menu's saved copy, which holds the exporting venue's ids; the menu is published again",
-    tables: columns(`
-      menu_releases menu_version_images menu_versions`),
-  },
-  {
-    reason: "working time, leave and rotas",
-    tables: columns(`
-      absences attendance_answers attendance_days attendance_questions pay_period_closures
-      roster_versions shift_swaps shifts staff_activity time_entries`),
-  },
-  {
-    reason: "a device, card reader or print agent, connected again to the new box",
-    tables: columns(`
-      card_readers device_approved_profiles devices join_requests print_agents till_sessions`),
-  },
-  {
-    reason: "a sign-in, or what proves one",
-    tables: columns(`
-      account_actions dashboard_sessions password_reset_attempts recovery_codes
-      sign_in_challenges webauthn_credentials`),
-  },
-  {
-    reason: "a secret or a key",
-    tables: columns(`
-      master_keys node_sealed_state venue_credentials`),
-  },
-  {
-    reason: "the box, its environment and its place among the venue's boxes",
-    tables: columns(`
-      box deployment node_handover_events node_handover_operations node_handover_restriction
-      node_membership node_pair_link node_take_failures nodes`),
-  },
-  {
-    reason: "work waiting to be done, or a record of it",
-    tables: columns(`
-      change_log content_suggestion_jobs content_suggestions device_invoice_save_operations
-      document_delivery_requests document_delivery_sequences kitchen_print_job_lines
-      kitchen_print_jobs outgoing_mail print_jobs`),
-  },
-  {
-    reason: "written by setup from the file's own venue fields",
-    tables: columns(`
-      day_cutover_changes taxpayer`),
-  },
-  {
-    reason: "its documents are listed one by one in SETTINGS",
-    tables: columns(`
-      settings`),
-  },
-];
+/** The tables that stay behind, by reason. One a module classifies `ledger` or `local` stays too,
+ * and is not listed. */
+export const TABLES_THAT_STAY: Readonly<Record<string, readonly string[]>> = {
+  "a record of what happened, which a new venue starts without": columns(`
+    incidents invoice_deliveries reconciliation_runs`),
+  "the fiscal declaration and invoice names, which belong to one installation": columns(`
+    declaraciones_responsables invoice_series`),
+  "a booking, a visit, or an open bill or order": columns(`
+    allergy_line_ticks bill_departures bill_discounts bill_ordered_periods bill_set_menu_copies
+    bookings collection_schedule department_transfer_requests floor_reset_tables
+    handover_return_batches kitchen_notices line_service_cancellations order_amendments
+    order_draft_lines order_drafts order_events order_group_hold_stations order_groups
+    order_kitchen_notes parties party_allergy_guests party_tables service_commands table_merges
+    ticket_item_moves working_order_lines working_orders`),
+  "a published menu's saved copy; the menu is published again": columns(`
+    menu_releases menu_version_images menu_versions`),
+  "working time, leave and rotas": columns(`
+    absences attendance_days attendance_questions roster_versions shift_swaps shifts
+    staff_activity`),
+  "a device, card reader or print agent, connected again to the new box": columns(`
+    card_readers device_approved_profiles devices print_agents till_sessions`),
+  "a sign-in, or what proves one": columns(`
+    account_actions dashboard_sessions password_reset_attempts recovery_codes sign_in_challenges
+    webauthn_credentials`),
+  "a secret or a key": columns(`master_keys`),
+  "the venue's environment and its boxes": columns(`deployment node_membership nodes`),
+  "work waiting to be done, or a record of it": columns(`
+    content_suggestion_jobs content_suggestions kitchen_print_job_lines kitchen_print_jobs
+    outgoing_mail print_jobs`),
+  "written by setup from the file's own venue fields": columns(`day_cutover_changes taxpayer`),
+  "its documents are listed one by one in SETTINGS": columns(`settings`),
+};
 
 /** `emptied` moves too, but a choice naming a row that stays behind arrives empty. */
 export type FieldFate = readonly ["moves" | "stays" | "emptied", reason: string];
 
+const all = (fate: FieldFate[0], reason: string, names: string): Record<string, FieldFate> =>
+  Object.fromEntries(columns(names).map((name) => [name, [fate, reason]]));
+
 const SETUP = "setup writes it from the file's own venue fields";
 const APART = "the file holds it in a field of its own";
-const CLOUD = "the connection to Cloud belongs to one box";
 
 /** Every field of every settings document. An optional field is seen only when it is listed. */
 export const SETTINGS: Readonly<Record<string, Readonly<Record<string, FieldFate>>>> = {
   venue: {
+    ...all(
+      "moves",
+      SETUP,
+      `name fiscalTerritory invoiceLocales addressLine1 addressLine2 postalCode city province`,
+    ),
+    ...all(
+      "moves",
+      APART,
+      `privacyNoticeUrl privacyEmail contentLanguages defaultContentLanguage holidayArea`,
+    ),
+    bankAccount: ["moves", `${APART}; it is saved only for the same tax ID`],
     preparation: ["stays", "the import writes the practice box's menu addresses from the file"],
     skippedMenus: ["stays", "the menus one box's connection to Cloud left unpublished"],
-    privacyNoticeUrl: ["moves", APART],
-    privacyEmail: ["moves", APART],
-    cloudVenueId: ["stays", CLOUD],
+    cloudVenueId: ["stays", "the connection to Cloud belongs to one box"],
     streamId: ["stays", "the continuous copy's name belongs to one box"],
-    name: ["moves", SETUP],
-    fiscalTerritory: ["moves", SETUP],
-    invoiceLocales: ["moves", SETUP],
-    contentLanguages: ["moves", APART],
-    defaultContentLanguage: ["moves", APART],
-    holidayArea: ["moves", APART],
-    addressLine1: ["moves", SETUP],
-    addressLine2: ["moves", SETUP],
-    postalCode: ["moves", SETUP],
-    city: ["moves", SETUP],
-    province: ["moves", SETUP],
-    bankAccount: ["moves", `${APART}; it is saved only for the same tax ID`],
     staffLanguage: ["stays", "the language the new venue's starter names were written in"],
   },
   business_day: { timeZone: ["moves", SETUP] },
-  venue_printers: {
-    receiptPrinterId: ["emptied", "printers keep their ids"],
-    invoicePrinterId: ["emptied", "printers keep their ids"],
-  },
+  venue_printers: all("emptied", "printers keep their ids", "receiptPrinterId invoicePrinterId"),
   department_printers: {
     receiptPrinterIds: ["emptied", "printers and departments keep their ids"],
   },
   collection: {
     enabled: ["emptied", "switched off when its zone stays behind"],
     zoneId: ["emptied", "zones keep their ids"],
-    preparationMinutes: ["moves", "a choice"],
-    intervalMinutes: ["moves", "a choice"],
-    limit: ["moves", "a choice"],
+    ...all("moves", "a choice", "preparationMinutes intervalMinutes limit"),
   },
-  collection_pause: {
-    paused: ["stays", "a pause is working state"],
-    until: ["stays", "a pause is working state"],
-  },
+  collection_pause: all("stays", "a pause is working state", "paused until"),
   menu: {
-    defaultTakeawayVatRate: ["moves", "a choice"],
-    defaultColor: ["moves", "a choice"],
+    ...all("moves", "a choice", "defaultTakeawayVatRate defaultColor"),
     starterUnitsCreated: ["moves", "the units move"],
   },
   adjustments: { maxBillComp: ["moves", "a choice"] },
   workforce: { closeGraceDays: ["moves", "a choice"] },
   payments: {
     providers: ["stays", "card providers are connected again on the new box"],
-    tipsEnabled: ["moves", "a choice"],
-    tipRates: ["moves", "a choice"],
+    ...all("moves", "a choice", "tipsEnabled tipRates"),
     otherCardMachines: ["moves", "standalone machines need no connection"],
   },
   mail: { from: ["stays", "the mail server is set up again on the new box"] },
-  backup: {
-    archive: ["stays", "a box's backups, and where they go"],
-    stream: ["stays", "a box's continuous copy, and where it goes"],
-  },
-  backup_watch: {
-    box: ["stays", "the box it watches"],
-    places: ["stays", "when that box's copies last worked"],
-  },
-  daily_report_mail: {
-    enabled: ["stays", "the new box has no mail server until one is set up"],
-    recipientIds: ["stays", "the new box has no mail server until one is set up"],
-  },
-  recovery_pack: {
-    number: ["stays", "a pack describes the venue that printed it"],
-    madeAt: ["stays", "a pack describes the venue that printed it"],
-    madeBy: ["stays", "a pack describes the venue that printed it"],
-    cloudQr: ["stays", "a pack describes the venue that printed it"],
-    masterKeyPack: ["stays", "a pack describes the venue that printed it"],
-    copiesDigest: ["stays", "a pack describes the venue that printed it"],
-    pending: ["stays", "a pack describes the venue that printed it"],
-  },
+  backup: all("stays", "a box's own copies, and where they go", "archive stream"),
+  backup_watch: all("stays", "the box it watches, and when its copies last worked", "box places"),
+  daily_report_mail: all(
+    "stays",
+    "the new box has no mail server until one is set up",
+    "enabled recipientIds",
+  ),
+  recovery_pack: all(
+    "stays",
+    "a pack describes the venue that printed it",
+    "number madeAt madeBy cloudQr masterKeyPack copiesDigest pending",
+  ),
   modules: { modules: ["stays", "setup switches modules on for the new venue"] },
 };
 

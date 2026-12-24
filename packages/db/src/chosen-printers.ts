@@ -28,7 +28,7 @@ export const VENUE_PRINTERS = defineSettingsDocument<VenuePrinters>({
     };
   },
   clearMissing(doc, held) {
-    const kept = (id: string | null) => (id !== null && held(id) ? id : null);
+    const kept = (id: string | null) => (id !== null && held("printers", id) ? id : null);
     return {
       receiptPrinterId: kept(doc.receiptPrinterId),
       invoicePrinterId: kept(doc.invoicePrinterId),
@@ -59,7 +59,9 @@ export const DEPARTMENT_PRINTERS = defineSettingsDocument<DepartmentPrinters>({
   },
   clearMissing: (doc, held) => ({
     receiptPrinterIds: Object.fromEntries(
-      Object.entries(doc.receiptPrinterIds).filter((choice) => choice.map(held).every(Boolean)),
+      Object.entries(doc.receiptPrinterIds).filter(
+        ([departmentId, id]) => held("departments", departmentId) && held("printers", id),
+      ),
     ),
   }),
 });

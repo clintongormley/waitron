@@ -2,7 +2,14 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { ALL_MODULES } from "@waitron/composition";
-import { persons, VENUE_PRINTERS, withTransaction } from "@waitron/db";
+import {
+  persons,
+  roles,
+  VENUE_PRINTERS,
+  withTransaction,
+  type SettingsDocument,
+  type VenuePrinters,
+} from "@waitron/db";
 import { seedVenue } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { ensureBuiltInRoles } from "@waitron/identity";
@@ -199,6 +206,35 @@ describe("an altered file", () => {
       await suite.db.select({ id: persons.id, name: persons.displayName }).from(persons),
     ).toEqual([{ id: administratorId, name: "Admin" }]);
   });
+
+  it("with a built-in role's id on a custom role is refused before a row is touched", async () => {
+    const { manager } = await withTransaction(suite.db, ensureBuiltInRoles);
+    const role = {
+      id: manager,
+      name: "Accountant",
+      built_in_key: null,
+      permissions: "[]",
+      created_at: "2026-11-13T00:00:00Z",
+    };
+    const tables = [{ name: "zz_parents" }, { name: "roles" }];
+    await withTransaction(suite.db, async (tx) => {
+      await tx.execute(sql`insert into zz_parents values ('retained', null)`);
+      const before = await tx.select().from(roles);
+      await expect(
+        importConfigurationTables(
+          tx,
+          bundleOf({ zz_parents: [], roles: [role] }),
+          [moduleWith(tables)],
+          { "synthetic-transfer": 1 },
+        ),
+      ).rejects.toMatchObject(refused("roles.id"));
+      expect((await tx.execute(sql`select id from zz_parents`)).rows).toEqual([{ id: "retained" }]);
+      expect(await tx.select().from(roles)).toEqual(before);
+    });
+    const own = { ...role, name: null, built_in_key: "manager" };
+    await importBundle(bundleOf({ zz_parents: [], roles: [own] }), moduleWith(tables));
+    expect(await withTransaction(suite.db, ensureBuiltInRoles)).toMatchObject({ manager });
+  });
 });
 
 it.each([
@@ -214,24 +250,34 @@ it.each([
   expect((await suite.db.execute(sql`select * from zz_children`)).rows).toEqual([]);
 });
 
-it("refuses a settings document naming no row when the file is staged", () => {
-  const module: WaitronModule = { ...scratchModule, settings: [VENUE_PRINTERS] };
-  const bundle = bundleOf({ zz_parents: [{ id: A }], zz_children: [] });
+it("refuses a settings document naming no row of the table it chooses from when staged", () => {
+  const module: WaitronModule = {
+    ...moduleWith([{ name: "zz_parents" }, { name: "printers" }]),
+    settings: [VENUE_PRINTERS],
+  };
+  const bundle = bundleOf({ zz_parents: [{ id: B }], printers: [{ id: A }] });
   const stage = (invoicePrinterId: string) => {
     const doc = { receiptPrinterId: A, invoicePrinterId };
     bundle.settings = { venue_printers: { version: 1, doc } };
     validateConfigurationBundle(bundle, [module], bundle.modules);
   };
   expect(() => stage(A)).not.toThrow();
-  expect(() => stage(B)).toThrow(expect.objectContaining(refused("settings.venue_printers")));
+  for (const id of [B, C])
+    expect(() => stage(id)).toThrow(expect.objectContaining(refused("settings.venue_printers")));
 });
 
 it("refuses an import that ends with a settings document naming a row a module removed", async () => {
+  const choosesParents: SettingsDocument<VenuePrinters> = {
+    ...VENUE_PRINTERS,
+    clearMissing: (doc, held) =>
+      VENUE_PRINTERS.clearMissing!(doc, (_table, id) => held("zz_parents", id)),
+  };
   const module: WaitronModule = {
     ...moduleWith([PARENTS, CHILDREN], async (tx) => {
       await tx.execute(sql`delete from zz_parents where id = ${B}`);
+      await tx.execute(sql`insert into zz_children (id) values (${B})`);
     }),
-    settings: [VENUE_PRINTERS],
+    settings: [choosesParents],
   };
   const bundle = bundleOf({ zz_parents: [{ id: A }, { id: B }], zz_children: [] });
   const doc = { receiptPrinterId: A, invoicePrinterId: B };

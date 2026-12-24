@@ -498,7 +498,13 @@ export {
   saveSettings,
   replaceTransferredSettings,
 } from "./settings.js";
-export type { SettingsParse, SettingsDocument, SettingsRead, SettingsChange } from "./settings.js";
+export type {
+  HeldRow,
+  SettingsParse,
+  SettingsDocument,
+  SettingsRead,
+  SettingsChange,
+} from "./settings.js";
 export {
   DEPARTMENT_PRINTERS,
   VENUE_PRINTERS,
