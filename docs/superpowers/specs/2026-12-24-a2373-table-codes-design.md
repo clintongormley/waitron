@@ -9,7 +9,7 @@ statement about code comes from **reading** it. The drawings are the only thing 
 
 ## What the owner asked
 
-- 24 Dec, 13:55, on K's window: "the terrace has table qr codes turned off, but there is no way to turn it on. and why does it have a print codes button if it is off? send this design to impeccable, it is not well thought out"
+- 24 Dec, 13:52, on K's window: "the terrace has table qr codes turned off, but there is no way to turn it on. and why does it have a print codes button if it is off? send this design to impeccable, it is not well thought out"
 - 24 Dec, 13:48: "It shouldn't open a modal over what a waiter is doing. instead it should add an alert bar to the top … we should have an assigned device for it to go to, eg a counter"
 - 24 Dec, about 10:00: "it should be configurable whether we allow users to pay from the table, pay online themselves, or whether they should call the waiter."
 - 24 Dec, about 10:01: "I think the waiter should accept the first order, and I think we should have a limit so that if suddenly a huge number of things are ordered, or a quantity of money is ordered, then the waiter should approve first."
@@ -52,7 +52,7 @@ Pieces: `wt-data-table` with its phone rows, `dashboard-status-dot`, `parentLink
 
 The page is **Online ordering › Ways to order › Table QR codes**. It cannot be a window like Collection's, because it holds a list of zones, settings for all zones, and two actions on paper. K's window crowded them together, and each needed another window on top. The page's address is `/ways-to-order/way/tables`, and a zone's window has its own, so Back works. The Dashboard says "Zone" for a room, so this page does too.
 
-The page has three parts, in this order: the zones, **In every zone** (what is the same everywhere), and the paper (**Print codes…** beside the title, in teal, because without paper nothing works; **Replace all codes…** at the foot). Phones and wide screens have the same parts and the same presses. A phone's row ends in On, Off or what is missing, and its grey line gives the choice and the device; a wide table has a column for each.
+The page has three parts, in this order: the zones, **In every zone** (what is the same everywhere), and the paper (**Print codes…** beside the title, in teal, because without paper nothing works; **Replace all codes…** at the foot). Phones and wide screens have the same parts and the same presses. A phone's row ends in On, Off or what is missing, and its grey line gives the choice and the device; a wide table has a column for each. In the card, the two limit fields sit side by side and stay narrow on a wide screen (26rem for the pair), so − and + stay close to the number.
 
 ## Each state
 
@@ -68,7 +68,7 @@ The page has three parts, in this order: the zones, **In every zone** (what is t
 | Zone paid before sending, phone payment off (`needs-pay-zone`) | The row says **Needs phone payment**. Its window says why | **Turn on phone payment in every zone**, **Change how Terrace is paid**, Back |
 | SumUp or email missing (`missing`, `missing-zone`) | "To let guests pay from their phones" above the buttons, where the switch would be, and in that zone's window | **Connect SumUp**, **Set up email**, only what is missing; in the window, "or", then **Change how Terrace is paid** |
 | Turning phone payment off (`pay-off`) | Close under the switch: what the printed codes say, and which zones will stop taking orders | Save |
-| No online address (`first-no-cloud`, `no-cloud`) | From the first visit, "To print the codes" where Print codes… would be. A zone that is set up says **Needs Cloud**, not On. No replacing, since no new codes could be printed | **Connect to Cloud**; **Cloud services** if connected but not ready |
+| No online address (`first-no-cloud`, `no-cloud`) | From the first visit, "To print the codes" where Print codes… would be. A zone that is set up says **Needs Cloud**, not On, and a wide table keeps its choice in small grey underneath. No replacing, since no new codes could be printed | **Connect to Cloud**; **Cloud services** if connected but not ready |
 | Printing (`print`) | A zone that is on, or All zones, and its tables. While All is on, every table is pale with a tick | A table prints that one alone, more can be added, and letting go of the last returns to All. The button counts the codes |
 | Replacing (`replace`) | What stops working, and that it cannot be undone | **Replace all codes**, Cancel |
 | Chosen device deleted (`device-gone`) | The row says **Any till, alert after 90 seconds**. No warning, because nothing is broken | The row, to choose another |
@@ -76,6 +76,7 @@ The page has three parts, in this order: the zones, **In every zone** (what is t
 Not drawn:
 - No zone has tables: the empty list has one button, **Departments and zones**. One zone has none: its row says **No tables** and opens its floor plan.
 - Every zone off: the row on Ways to order says Off and names no zones.
+- No zone can take orders for lack of an online address: the row on Ways to order says **Needs Cloud** with the hollow dot, not On.
 - A refused save: the reason in red above the window's buttons, with every choice kept.
 - After **Turn on phone payment in every zone**, the zone's ordinary window opens in place of the question.
 
@@ -135,13 +136,13 @@ Not drawn:
 | Codes on these tables only open the menu. | Los códigos de estas mesas solo abren la carta. |
 | In every zone: Guests can pay from their phones / To let guests pay from their phones | En todas las zonas: Los clientes pueden pagar desde el móvil / Para que los clientes paguen desde el móvil |
 | Connect SumUp / Set up email / or | Conectar SumUp / Configurar el correo / o |
-| To print the codes: Connect to Cloud | Para imprimir los códigos: Conectar con Cloud |
+| To print the codes: Connect to Cloud / Cloud services | Para imprimir los códigos: Conectar con Cloud / Servicios Cloud |
 | If a table passes either limit in 10 minutes, a waiter accepts the order first: Dishes and drinks / Amount | Si una mesa supera uno de estos límites en 10 minutos, un camarero acepta antes el pedido: Platos y bebidas / Importe |
 | Terrace is paid before the order is sent. Guests cannot pay from their phones. | En Terraza se cobra antes de enviar el pedido. Los clientes no pueden pagar desde el móvil. |
 | Turn on phone payment in every zone / Change how Terrace is paid | Activar el pago desde el móvil en todas las zonas / Cambiar cómo se cobra en Terraza |
 | Codes already printed say “Order and pay from your phone”. Terrace will stop taking orders from phones. | Los códigos ya impresos dicen «Pide y paga desde tu móvil». Terraza dejará de recibir pedidos desde el móvil. |
 | Print codes… / Print 12 codes | Imprimir códigos… / Imprimir 12 códigos |
-| The table's menu | La carta de la mesa |
+| The table's menu / Opening hours | La carta de la mesa / Horario de apertura |
 | Replace all codes… / Replace all codes? Every code already printed will stop working. This can't be undone. | Sustituir todos los códigos… / ¿Sustituir todos los códigos? Todos los códigos ya impresos dejarán de funcionar. Esta acción no se puede deshacer. |
 
 ## Alternatives set aside
