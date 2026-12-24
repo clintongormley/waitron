@@ -60,6 +60,7 @@ import {
   readStored,
   type BillFiling,
 } from "./cancellation-refund-value.js";
+import { refuseWhileAdvanceCorrectionOpen } from "./bill-advances.js";
 import { isCancelled } from "./cancelled-bill.js";
 import { correctionTargetLines } from "./cancelled-lines.js";
 import { cancelBill } from "./close-without-paying-cancel.js";
@@ -375,6 +376,8 @@ export async function prepareCloseWithoutPaying(
   );
   await refuseBillPaymentInFlight(tx, billId, bill.status);
   const issued = (await readIssuedSales(tx, [billId])).get(billId);
+  // Closed first, the bill could not take the correction, which would then never file.
+  if (issued !== undefined) await refuseWhileAdvanceCorrectionOpen(tx, billId);
   const money = await readPaid(tx, billId);
   // Taking unserved dishes off can remove their rows before the preview is assembled.
   const labels = sent
