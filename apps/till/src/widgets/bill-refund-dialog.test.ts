@@ -1411,10 +1411,10 @@ it("shows Pay's device button on a refund of one payment, held while it is sent"
 });
 
 it("says in the window what a printer's label did while the device sheet is shut", async () => {
-  const devices = devicesWith(noPrinter);
-  const el = await mount({ devices });
-  for (const tone of ["info", "refusal"] as const) {
-    el.devices = { ...devices, notice: { message: `Label ${tone}`, tone } };
+  const el = await mount({ devices: devicesWith(noPrinter) });
+  for (const tone of ["info", "refusal", "refusal"] as const) {
+    el.terminal = el.devices?.notice?.tone === "refusal";
+    el.devices = { ...el.devices!, notice: { message: `Label ${tone}`, tone } };
     await el.updateComplete;
     const place = tone === "info" ? ".body" : "wt-form-actions";
     expect(text(root(el).querySelector(`${place} [data-pay-notice]`))).toBe(`Label ${tone}`);

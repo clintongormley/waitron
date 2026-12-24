@@ -981,5 +981,5 @@ it.each([
   await expect.poll(() => inSheet(el, ".receipt-way")).not.toBeNull();
   await refundAndClose(el);
   await flush(el, 6);
-  expect(api.reprintTransaction).not.toHaveBeenCalled();
+  expect([vi.mocked(api.reprintTransaction).mock.calls, printOn(el)]).toEqual([[], null]);
 });
