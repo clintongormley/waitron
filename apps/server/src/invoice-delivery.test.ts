@@ -2161,6 +2161,7 @@ describe("invoice mail pass", () => {
       );
       await putThemeInUse(suite.db, own ? {} : { light: image.filename });
       const raster = { widthDots: 8, heightDots: 1, bits: new Uint8Array([64]) };
+      const log = vi.fn();
       const failure =
         kind === "failed read" &&
         vi.spyOn(media, "readCurrentImage").mockRejectedValueOnce(new Error("unavailable"));
@@ -2168,6 +2169,7 @@ describe("invoice mail pass", () => {
       try {
         await runInvoiceMailPass({
           db: suite.db,
+          log,
           now: () => start,
           readDocument: async (tx, delivery) => ({
             ...(await documentFor(tx, delivery)),
@@ -2183,6 +2185,7 @@ describe("invoice mail pass", () => {
       } finally {
         if (failure) failure.mockRestore();
       }
+      if (failure) expect(log).toHaveBeenCalledWith("warn", "invoice.logo_unavailable");
       expect(sent?.attachments?.[0]).toMatchObject({ contentType: "application/pdf" });
       expect(sent?.attachments).toHaveLength(readable ? 2 : 1);
       if (readable) {

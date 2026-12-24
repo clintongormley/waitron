@@ -198,6 +198,10 @@ it("embeds a small logo beside the PDF and still sends without a readable image"
     height: 72,
     hasAlpha: false,
   });
+  const pixels = await sharp(image!.content as Buffer)
+    .raw()
+    .toBuffer();
+  expect(pixels.every((channel) => channel === 255)).toBe(true);
   expect(message.html).toContain('width="120" height="36"');
   const small = await sampleImage({ width: 100, height: 20, format: "png" });
   const compact = await composeInvoiceEmail({ document: fixture, logo: { bytes: small, framing } });
