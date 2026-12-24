@@ -237,7 +237,11 @@ function editOptionAnswers(
   return answers.map((freeze, index) => kept[index] ?? freeze(defaultLanguage));
 }
 
-function sameStaffAnswer(held: OptionSnapshot, list: OptionList, labelName: string): boolean {
+export function sameStaffAnswer(
+  held: OptionSnapshot,
+  list: Pick<OptionList, "id" | "name">,
+  labelName: string,
+): boolean {
   return (
     held.listId === list.id &&
     staffName(held.listName) === list.name &&

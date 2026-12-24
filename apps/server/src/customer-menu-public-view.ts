@@ -411,12 +411,12 @@ function collectionRoutes(
   return {
     live: collectionLive(db, venueLocale, now),
     check: (body: unknown) => checkCollection(deps, body),
-    async send(body: unknown, serving: () => boolean) {
+    async send(body: unknown, serving: () => boolean, language: string | undefined) {
       const sent = await placeCollectionOrder({ ...deps, serving }, body);
       if ("error" in sent) return sent;
       const { orderKey, workingOrderId } = sent;
       const order = await db.withReadTransaction((tx) =>
-        collectionOrderView(tx, workingOrderId, { now: now(), payment: null }),
+        collectionOrderView(tx, workingOrderId, { now: now(), payment: null, language }),
       );
       return { orderKey, order };
     },

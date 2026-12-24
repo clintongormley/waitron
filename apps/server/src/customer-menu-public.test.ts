@@ -1013,7 +1013,7 @@ async function collectionApp() {
   const collection = {
     live: async () => ({ times: [] }),
     check: vi.fn(async (): Promise<object> => ({ total: "14.00" })),
-    send: vi.fn(async (): Promise<object> => ({ orderKey: "key" })),
+    send: vi.fn<(...sent: unknown[]) => Promise<object>>(async () => ({ orderKey: "key" })),
   };
   const tableCheck = vi.fn(async (): Promise<object> => ({ total: "9.00" }));
   let serving = true;
@@ -1119,6 +1119,8 @@ it("passes on what a collection check or order answers, and the live times for f
       expect(refused.headers.get("retry-after")).toBe(status === 503 ? "1" : null);
     }
   }
+  await post("orders", collected, { "Accept-Language": "ca" });
+  expect(collection.send).toHaveBeenLastCalledWith(collected, expect.any(Function), "ca");
   collection.send.mockImplementationOnce(async () => {
     stop();
     return { orderKey: "key" };
