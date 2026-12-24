@@ -1536,6 +1536,75 @@ it("returns a development Live claim with an expired Cloud draft to Admin", asyn
   expect(requests.filter((r) => r.path.endsWith("/claim"))).toHaveLength(2);
 });
 
+it("offers Cloud sign-in again when a development Live claim refuses this tab's sign-in", async () => {
+  const tab = returnFromCloud("signed-in");
+  const { app, requests } = await mount({
+    ...cloudRehearsal,
+    intercept: (path, _, headers) => {
+      if (path.endsWith("/claim") && headers.has("X-Waitron-Setup-Cloud-Tab"))
+        return Response.json(
+          { error: { code: "cloud.request_unavailable", params: {} } },
+          { status: 409 },
+        );
+      return cloudRehearsal.intercept(path);
+    },
+  });
+  await completeCloudVenue(app);
+  await screen(app, "admin");
+  emit(app, "setup-patch", { patch: { venue: { admin: venue.admin } } });
+  emit(app, "setup-goto", { screen: "venue" });
+  const signIn = await screen(app, "cloud-sign-in");
+  await userEvent.click(signIn.shadowRoot!.querySelector<HTMLElement>("[data-test=skip]")!);
+  await screen(app, "venue");
+  emit(app, "setup-advance");
+  await screen(app, "review");
+  const claims = requests.filter((r) => r.path.endsWith("/claim"));
+  expect(claims.map(({ headers }) => headers.get("X-Waitron-Setup-Cloud-Tab"))).toEqual([
+    tab,
+    null,
+  ]);
+  expect(claims[1]!.body).toMatchObject({ venue: { name: venue.name } });
+});
+
+it("keeps a development Live venue through a new Cloud trip after a refused claim", async () => {
+  const tab = returnFromCloud("signed-in");
+  const first = await mount({
+    ...cloudRehearsal,
+    intercept: (path) => {
+      if (path.endsWith("/claim"))
+        return Response.json(
+          { error: { code: "cloud.request_unavailable", params: {} } },
+          { status: 409 },
+        );
+      if (path.endsWith("/sign-in/start")) return Response.json({ authorizationUrl: "#cloud" });
+      return cloudRehearsal.intercept(path);
+    },
+  });
+  await completeCloudVenue(first.app);
+  await screen(first.app, "admin");
+  emit(first.app, "setup-patch", { patch: { venue: { admin: venue.admin } } });
+  emit(first.app, "setup-goto", { screen: "venue" });
+  const signIn = await screen(first.app, "cloud-sign-in");
+  await userEvent.click(signIn.shadowRoot!.querySelector<HTMLElement>("[data-test=sign-in]")!);
+  await expect.poll(() => sessionStorage.getItem("waitron-setup-cloud-return")).not.toBeNull();
+  history.replaceState(null, "", location.pathname + location.search);
+  sessionStorage.setItem("waitron-setup-cloud-result", "signed-in");
+  first.app.remove();
+  const { app, requests } = await mount(cloudRehearsal);
+  await screen(app, "venue");
+  emit(app, "setup-goto", { screen: "admin" });
+  expect(await screen(app, "admin")).toHaveProperty("heldCredentials", true);
+  emit(app, "setup-goto", { screen: "venue" });
+  await screen(app, "venue");
+  emit(app, "setup-advance");
+  await screen(app, "review");
+  const claim = requests.find((r) => r.path.endsWith("/claim"))!;
+  expect(claim.headers.get("X-Waitron-Setup-Cloud-Tab")).toBe(tab);
+  expect(claim.body).toMatchObject({
+    venue: { ...venue, admin: { ...venue.admin, password: "", pin: "" } },
+  });
+});
+
 it.each([
   ["prepare", false, true],
   ["live", true, true],

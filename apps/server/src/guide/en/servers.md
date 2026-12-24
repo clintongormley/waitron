@@ -420,6 +420,10 @@ and enter the administrator’s details. If setup then offers **Sign in to Waitr
 and sign in or create an account. Setup resumes at the venue form in the same tab. The box connects
 the venue to Cloud after you save it and the box restarts. Check **System → Cloud services** for the connection.
 
+Until you save the venue, you can start the sign-in again if it expires or you move to another
+device. On another device, open setup at the same address and enter the administrator’s details
+again. Starting again ends the earlier sign-in.
+
 If your test Cloud account has one Spanish business with no tax number or venues, type the name in
 **Venue name** or the street and number in **Address line 1**. Choose a suggestion, then check the
 address and fill in any missing fields. If the business uses a separate registered address, turn off

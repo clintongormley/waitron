@@ -35,6 +35,7 @@ function callbackScript(setup: boolean) {
       });
       if (response.ok) outcome = "${setup ? "signed-in" : ""}";
       else if (error === "access_denied") outcome = "cancelled";
+      else if (${setup} && error === "expired") outcome = "expired";
     }
   } finally {
     try {

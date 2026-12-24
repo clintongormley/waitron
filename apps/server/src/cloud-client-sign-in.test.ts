@@ -712,7 +712,7 @@ it("keeps the Dashboard sign-in unavailable when Demo setup was skipped", async 
   }
 });
 
-it("replaces a Prepare attempt with a Demo attempt only in its original browser, where a new tab can start Demo again", async () => {
+it("replaces a Prepare attempt with a Demo attempt from any browser, where a new tab can start Demo again", async () => {
   const f = await installedSignInFixture(true);
   try {
     const setup = f.client();
@@ -726,11 +726,8 @@ it("replaces a Prepare attempt with a Demo attempt only in its original browser,
       code: f.code,
     };
     await setup.returnSignIn(prepare, oldReturn, f.authorize);
-    await expect(
-      setup.startSignIn({ ...demo, session: randomUUID() }, f.authorize),
-    ).rejects.toMatchObject({
-      code: "cloud.binding_conflict",
-    });
+    const otherBrowser = await setup.startSignIn({ ...demo, session: randomUUID() }, f.authorize);
+    expect(otherBrowser.authorizationUrl).toContain("/login");
     const changed = await setup.startSignIn(demo, f.authorize);
     expect(changed.authorizationUrl).toContain("/login");
     await expect(setup.returnSignIn(prepare, oldReturn, f.authorize)).rejects.toMatchObject({
@@ -744,67 +741,62 @@ it("replaces a Prepare attempt with a Demo attempt only in its original browser,
   }
 });
 
-it.each(["before", "after"])(
-  "starts a new setup sign-in from a new tab of the same browser %s the older tab signed in",
-  async (when) => {
-    const f = await installedSignInFixture(true, true);
-    try {
-      const path = join(f.stateDir, "cloud/connection.json");
-      const setup = f.client();
-      const older = { ...f.binding, kind: "setup" } as const;
-      const newer = { ...older, tab: randomUUID() };
-      const olderAdmin = { ...setupAdmin, displayName: "Older" };
-      const proof = (url: string) => {
-        const query = new URL(url).searchParams;
-        return {
-          requestId: query.get("request_id")!,
-          state: query.get("state")!,
-          code: f.code,
-        };
+it.each([
+  ["a new tab of the same browser", "before"],
+  ["a new tab of the same browser", "after"],
+  ["another device", "before"],
+  ["another device", "after"],
+])("starts a new setup sign-in from %s %s the older tab signed in", async (who, when) => {
+  const f = await installedSignInFixture(true, true);
+  try {
+    const path = join(f.stateDir, "cloud/connection.json");
+    const setup = f.client();
+    const older = { ...f.binding, kind: "setup" } as const;
+    const newer = {
+      ...older,
+      tab: randomUUID(),
+      ...(who === "another device" && { session: randomUUID() }),
+    };
+    const olderAdmin = { ...setupAdmin, displayName: "Older" };
+    const proof = (url: string) => {
+      const query = new URL(url).searchParams;
+      return {
+        requestId: query.get("request_id")!,
+        state: query.get("state")!,
+        code: f.code,
       };
-      const first = await setup.startSignIn(older, f.authorize, () => olderAdmin);
-      const oldReturn = proof(first.authorizationUrl!);
-      if (when === "after") await setup.returnSignIn(older, oldReturn, f.authorize);
+    };
+    const first = await setup.startSignIn(older, f.authorize, () => olderAdmin);
+    const oldReturn = proof(first.authorizationUrl!);
+    if (when === "after") await setup.returnSignIn(older, oldReturn, f.authorize);
 
-      const saved = await readFile(path, "utf8");
-      const sent = f.requests.length;
-      for (const tab of [older.tab, newer.tab])
-        for (const setupIntent of [undefined, "demo"] as const)
-          await expect(
-            setup.startSignIn(
-              { kind: "setup", tab, session: randomUUID(), setupIntent },
-              f.authorize,
-              () => setupAdmin,
-            ),
-          ).rejects.toMatchObject({ code: "cloud.binding_conflict" });
-      expect(await readFile(path, "utf8")).toBe(saved);
-      expect(f.requests).toHaveLength(sent);
+    const { publicKey } = JSON.parse(await readFile(path, "utf8"));
+    const sent = f.requests.length;
+    const second = await setup.startSignIn(newer, f.authorize, () => setupAdmin);
+    const newReturn = proof(second.authorizationUrl!);
+    expect(newReturn.requestId).not.toBe(oldReturn.requestId);
+    expect(f.requests.slice(sent).map((request) => request[2])).toEqual(["start"]);
+    expect(f.requests.at(-1)?.[4]).toBe(f.requests[0]?.[4]);
+    expect(JSON.parse(await readFile(path, "utf8")).publicKey).toBe(publicKey);
 
-      const second = await setup.startSignIn(newer, f.authorize, () => setupAdmin);
-      const newReturn = proof(second.authorizationUrl!);
-      expect(newReturn.requestId).not.toBe(oldReturn.requestId);
-      expect(f.requests.slice(sent).map((request) => request[2])).toEqual(["start"]);
-      expect(f.requests.at(-1)?.[4]).toBe(f.requests[0]?.[4]);
+    await expect(setup.returnSignIn(older, oldReturn, f.authorize)).rejects.toMatchObject({
+      code: "cloud.binding_conflict",
+    });
+    await expect(setup.readSetupAdmin(older, false)).rejects.toMatchObject({
+      code: "cloud.request_unavailable",
+    });
+    const lookup = (binding: typeof older) =>
+      setup.setupAddressLookup(binding, undefined, f.authorize, new AbortController().signal);
+    expect(await lookup(older)).toEqual({ available: false });
 
-      await expect(setup.returnSignIn(older, oldReturn, f.authorize)).rejects.toMatchObject({
-        code: "cloud.binding_conflict",
-      });
-      await expect(setup.readSetupAdmin(older, false)).rejects.toMatchObject({
-        code: "cloud.request_unavailable",
-      });
-      const lookup = (binding: typeof older) =>
-        setup.setupAddressLookup(binding, undefined, f.authorize, new AbortController().signal);
-      expect(await lookup(older)).toEqual({ available: false });
-
-      await setup.returnSignIn(newer, newReturn, f.authorize);
-      expect(await lookup(newer)).toEqual({ available: true });
-      expect(await lookup(older)).toEqual({ available: false });
-      expect(await setup.readSetupAdmin(newer, false)).toEqual(setupAdmin);
-    } finally {
-      await f.close();
-    }
-  },
-);
+    await setup.returnSignIn(newer, newReturn, f.authorize);
+    expect(await lookup(newer)).toEqual({ available: true });
+    expect(await lookup(older)).toEqual({ available: false });
+    expect(await setup.readSetupAdmin(newer, false)).toEqual(setupAdmin);
+  } finally {
+    await f.close();
+  }
+});
 
 it("ends a signed-in Prepare attempt when a new tab of the same browser chooses Demo", async () => {
   const f = await installedSignInFixture(true, true);
@@ -852,7 +844,35 @@ it("keeps a setup sign-in with its own tab once the venue is recorded", async ()
   }
 });
 
+it("a venue being saved cannot be interrupted by another device", async () => {
+  const f = await installedSignInFixture(true, true);
+  try {
+    const path = join(f.stateDir, "cloud/connection.json");
+    const setup = f.client();
+    const binding = { ...f.binding, kind: "setup" } as const;
+    await signIn(f, setup, binding);
+    await setup.publishSetupSignIn(binding, f.nodeId);
+    const saved = await readFile(path, "utf8");
+    const sent = f.requests.length;
+    for (const tab of [binding.tab, randomUUID()])
+      for (const setupIntent of [undefined, "demo"] as const)
+        await expect(
+          setup.startSignIn(
+            { kind: "setup", tab, session: randomUUID(), setupIntent },
+            f.authorize,
+            () => setupAdmin,
+          ),
+        ).rejects.toMatchObject({ code: "cloud.binding_conflict" });
+    expect(await readFile(path, "utf8")).toBe(saved);
+    expect(f.requests).toHaveLength(sent);
+  } finally {
+    await f.close();
+  }
+});
+
 it.each([
+  ["another device's press", "the administrator is refused"],
+  ["another device's press", "permission ends"],
   ["a new tab's press", "the administrator is refused"],
   ["a new tab's press", "permission ends"],
   ["the same tab's switch to Demo", "the administrator is refused"],
@@ -869,9 +889,13 @@ it.each([
     await writeFile(path, JSON.stringify(saved));
 
     const next =
-      press === "a new tab's press"
-        ? { ...older, tab: randomUUID() }
-        : ({ ...older, setupIntent: "demo" } as const);
+      press === "the same tab's switch to Demo"
+        ? ({ ...older, setupIntent: "demo" } as const)
+        : {
+            ...older,
+            tab: randomUUID(),
+            ...(press === "another device's press" && { session: randomUUID() }),
+          };
     const refused = new AppError("setup.owner_required", {});
     const authorize = vi.fn(f.authorize);
     const prepareAdmin = vi.fn(() => setupAdmin);
@@ -1013,15 +1037,11 @@ it.each(["restart sign-in", "retry callback"])(
         retry === "restart sign-in"
           ? restarted.startSignIn(from, authorize)
           : restarted.returnSignIn(from, proof, authorize);
-      await expect(
-        recover(f.authorize, { ...binding, session: randomUUID() }),
-      ).rejects.toMatchObject({
-        code: "cloud.binding_conflict",
-      });
       if (retry === "retry callback")
-        await expect(recover(f.authorize, { ...binding, tab: randomUUID() })).rejects.toMatchObject(
-          { code: "cloud.binding_conflict" },
-        );
+        for (const other of [{ session: randomUUID() }, { tab: randomUUID() }])
+          await expect(recover(f.authorize, { ...binding, ...other })).rejects.toMatchObject({
+            code: "cloud.binding_conflict",
+          });
       await expect(
         recover(async () => {
           if (f.requests.at(-1)?.[2] === "status") throw new AppError("setup.owner_required", {});
