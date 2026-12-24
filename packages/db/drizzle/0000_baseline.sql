@@ -199,7 +199,7 @@ CREATE TABLE `working_order_lines` (
         or ("working_order_lines"."cohort_id" is not null and "working_order_lines"."cohort_ordinal" is not null
           and "working_order_lines"."cohort_ordinal" >= 1 and "working_order_lines"."whole_portion" is not null
           and "working_order_lines"."parent_line_id" is null)),
-	CONSTRAINT "working_order_lines_hardware_unit_ck" CHECK("working_order_lines"."hardware_unit" is null or "working_order_lines"."hardware_unit" in ('kg','g','mg')),
+	CONSTRAINT "working_order_lines_hardware_unit_ck" CHECK("working_order_lines"."hardware_unit" in ('kg', 'g', 'mg', 'l', 'ml')),
 	CONSTRAINT "working_order_lines_offer_unit_precision_ck" CHECK("working_order_lines"."offer_unit_precision" between 0 and 3),
 	CONSTRAINT "working_order_lines_context_ck" CHECK(("working_order_lines"."menu_id" is null) = ("working_order_lines"."menu_item_id" is null)
         and ("working_order_lines"."menu_name" is null) = ("working_order_lines"."menu_item_id" is null)
@@ -1671,6 +1671,7 @@ CREATE TABLE `sale_lines` (
 	`option_snapshots` text DEFAULT '[]' NOT NULL,
 	`unit_name` text,
 	`unit_precision` integer,
+	`hardware_unit` text,
 	`quantity` integer NOT NULL,
 	`price_quantity` integer DEFAULT 1000 NOT NULL,
 	`unit_price` integer NOT NULL,
@@ -1697,6 +1698,7 @@ CREATE TABLE `sale_lines` (
 	FOREIGN KEY (`deducts_sale_id`) REFERENCES `sales`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "sale_lines_advance_role_ck" CHECK("sale_lines"."advance_role" in ('payment_on_account', 'deduction')),
 	CONSTRAINT "sale_lines_set_menu_role_ck" CHECK("sale_lines"."set_menu_role" in ('set_menu', 'dish')),
+	CONSTRAINT "sale_lines_hardware_unit_ck" CHECK("sale_lines"."hardware_unit" in ('kg', 'g', 'mg', 'l', 'ml')),
 	CONSTRAINT "sale_lines_advance_ck" CHECK(("sale_lines"."advance_role" is 'deduction') = ("sale_lines"."deducts_sale_id" is not null)),
 	CONSTRAINT "sale_lines_unit_precision_ck" CHECK("sale_lines"."unit_precision" is null or "sale_lines"."unit_precision" between 0 and 3),
 	CONSTRAINT "sale_lines_quantity_ck" CHECK("sale_lines"."quantity" <> 0),
@@ -2408,7 +2410,7 @@ CREATE TABLE `units` (
 	`hardware_unit` text,
 	`measure` integer DEFAULT false NOT NULL,
 	CONSTRAINT "units_precision_ck" CHECK("units"."precision" between 0 and 3),
-	CONSTRAINT "units_hardware_unit_ck" CHECK("units"."hardware_unit" in ('kg', 'g', 'mg'))
+	CONSTRAINT "units_hardware_unit_ck" CHECK("units"."hardware_unit" in ('kg', 'g', 'mg', 'l', 'ml'))
 );
 --> statement-breakpoint
 CREATE UNIQUE INDEX `units_seed_key_key` ON `units` (`seed_key`);--> statement-breakpoint
@@ -2933,6 +2935,7 @@ CREATE TABLE `kitchen_notices` (
 	`kind` text NOT NULL,
 	`line_name` text NOT NULL,
 	`unit_name` text,
+	`hardware_unit` text,
 	`sold_in_each` integer DEFAULT false NOT NULL,
 	`quantity` integer NOT NULL,
 	`note` text,
@@ -2976,6 +2979,7 @@ CREATE TABLE `kitchen_notices` (
 	CONSTRAINT "kitchen_notices_allergy_kind_ck" CHECK(("kitchen_notices"."kind" = 'allergy_changed' and "kitchen_notices"."allergy_block" is not null)
         or ("kitchen_notices"."kind" <> 'allergy_changed' and "kitchen_notices"."allergy_block" is null)),
 	CONSTRAINT "kitchen_notices_allergy_options_ck" CHECK("kitchen_notices"."kind" not in ('allergy_changed', 'allergy_removed') or "kitchen_notices"."order_note_change" is null),
+	CONSTRAINT "kitchen_notices_hardware_unit_ck" CHECK("kitchen_notices"."hardware_unit" in ('kg', 'g', 'mg', 'l', 'ml')),
 	CONSTRAINT "kitchen_notices_quantity_ck" CHECK("kitchen_notices"."quantity" > 0),
 	CONSTRAINT "kitchen_notices_moved_to_ck" CHECK("kitchen_notices"."kind" = 'moved' or "kitchen_notices"."moved_to" is null),
 	CONSTRAINT "kitchen_notices_rerouted_to_ck" CHECK(("kitchen_notices"."kind" = 'rerouted' and "kitchen_notices"."rerouted_to" is not null) or ("kitchen_notices"."kind" <> 'rerouted' and "kitchen_notices"."rerouted_to" is null)),
