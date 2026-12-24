@@ -1273,6 +1273,10 @@ describe("the foot of an open bill with nothing left to pay", () => {
     ["paid in full, on a phone", { handheld: true }],
     ["at 0.00 with no payment", { bills: [{ ...exact, total: "0.00", hasPayments: false }] }],
     ["whose balance has not been read", { billBalance: null }],
+    [
+      "at 0.00 for a person with no New order",
+      { bills: [{ ...exact, total: "0.00", hasPayments: false }], draftStore: null },
+    ],
     ["on a till that takes orders for a person who takes no payment", TAKES_ORDERS_ONLY],
   ])("closes a bill %s in place of Pay and Send", async (_, over) => {
     const free = over.bills?.[0]?.total === "0.00";
@@ -1287,11 +1291,14 @@ describe("the foot of an open bill with nothing left to pay", () => {
     expect(closing.press.mock.calls).toEqual([["wo-4", "print"]]);
   });
 
-  it("brings Pay and Send back for a dish added", async () => {
+  it.each([
+    [beer.unitPrice, ["pay", "send"]],
+    ["0.00", ["send"]],
+  ])("gives way to today's foot for a dish added at %s", async (unitPrice, today) => {
     const { el } = await mountPaid();
-    el.draftStore!.addProduct(beer, "1");
+    el.draftStore!.addProduct({ ...beer, unitPrice }, "1");
     await el.updateComplete;
-    expect(feet(el)).toEqual(["pay", "send"]);
+    expect(feet(el)).toEqual(today);
   });
 
   const card = (over: object) => ({ applied: "10.00", tip: "0.00", refunds: [], ...over });
@@ -1343,6 +1350,17 @@ describe("the foot of an open bill with nothing left to pay", () => {
       },
     ],
     ["whose payment has no answer yet", { billPaymentHeld: true }],
+    [
+      "with a whole payment to confirm",
+      {
+        paymentConfirmation: {
+          tender: { method: "cash", amount: "0.00" },
+          outstanding: "0.00",
+        } as never,
+      },
+    ],
+    ["with a New order kept to look at", { retainedDraft: { lines: [] } as never }],
+    ["for a person who takes neither orders nor payment", { canSettle: false, takesOrders: false }],
     ["with no dish", { lines: [] }],
     ["whose dishes are not read", { billLinesState: "pending" }],
     ["whose unsent dishes are not read", { billDraftReady: false }],
