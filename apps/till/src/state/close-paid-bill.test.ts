@@ -576,6 +576,26 @@ describe("a person who signs out while it runs", () => {
     expect(till.till.say.mock.calls).toEqual([[undefined]]);
   });
 
+  it.each([
+    [true, 1],
+    [false, 0],
+  ])(
+    "gets no email of the closed bill's receipt, which a till that may print prints (prints: %s)",
+    async (mayPrint, prints) => {
+      const answer = deferred<typeof receipt>();
+      const till = setUp({ mayPrint, api: { closeZeroBill: vi.fn(() => answer.promise) } });
+      const sent = email(till);
+      await expect.poll(() => till.api.closeZeroBill).toHaveBeenCalledOnce();
+      till.signOut();
+      answer.resolve(receipt);
+      await sent;
+      expect(till.api.requestEmailDelivery).not.toHaveBeenCalled();
+      expect(till.api.printReceipt).toHaveBeenCalledTimes(prints);
+      expect(till.till.closed).not.toHaveBeenCalled();
+      expect(till.till.say.mock.calls).toEqual([[undefined]]);
+    },
+  );
+
   it("is not followed by a refusal the next person would read", async () => {
     const answer = deferred<typeof receipt>();
     const till = setUp({ api: { closeZeroBill: vi.fn(() => answer.promise) } });
