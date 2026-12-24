@@ -114,10 +114,11 @@ describe("unit operations", () => {
       ),
     );
     expect(made).toHaveProperty("hardwareUnit", null);
+    await run((tx) => updateUnit(tx, made.id, { measure: false }, "en"));
     await run(async (tx) =>
       tx.run(sql`update units set hardware_unit = 'g' where id = ${made.id}`),
     );
-    const off = await run((tx) => updateUnit(tx, made.id, { measure: false }, "en"));
+    const [off] = await run((tx) => listUnits(tx));
     expect(off).toEqual({
       id: made.id,
       staffName: "Weight",
@@ -232,7 +233,11 @@ describe("unit operations", () => {
         },
         "en",
       );
-      expect(reads).toHaveBeenCalledExactlyOnceWith({ id: units.id, name: units.staffName });
+      expect(reads).toHaveBeenCalledExactlyOnceWith({
+        id: units.id,
+        name: units.staffName,
+        hardwareUnit: units.hardwareUnit,
+      });
       reads.mockClear();
       await updateUnit(tx, unit.id, { precision: 2 }, "en");
       expect(reads).not.toHaveBeenCalled();

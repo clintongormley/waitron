@@ -950,6 +950,12 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "Ja hi ha una altra unitat amb el mateix nom.",
     "gl-ES": "Xa hai outra unidade con ese nome.",
   },
+  "unit.built_in": {
+    en: "Built-in units can't be edited or deleted.",
+    es: "Las unidades integradas no se pueden editar ni eliminar.",
+    "ca-ES": "Les unitats integrades no es poden editar ni eliminar.",
+    "gl-ES": "As unidades integradas non se poden editar nin eliminar.",
+  },
   "unit.in_use": {
     en: "That unit can't be deleted because products are still using it.",
     es: "Esa unidad no se puede eliminar porque todavía la usan algunos productos.",

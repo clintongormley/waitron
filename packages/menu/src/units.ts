@@ -1,4 +1,4 @@
-import { and, asc, count, eq, inArray } from "drizzle-orm";
+import { and, asc, count, eq, inArray, isNull } from "drizzle-orm";
 import {
   settings,
   decodeSettingsRow,
@@ -11,7 +11,7 @@ import { readProductModifiers } from "./product-modifiers.js";
 import type { ProductUsingUnit } from "./unit-types.js";
 
 export type { ProductUsingUnit };
-import { AppError } from "@waitron/shared";
+import { AppError, isBuiltInUnit } from "@waitron/shared";
 import { contentLanguagesOr } from "./content-languages.js";
 import {
   mergeOptionalTranslations,
@@ -107,9 +107,12 @@ async function requireAvailableUnitName(
   name: string,
   unitId?: string,
 ): Promise<void> {
-  const names = await tx.select({ id: units.id, name: units.staffName }).from(units);
+  const names = await tx
+    .select({ id: units.id, name: units.staffName, hardwareUnit: units.hardwareUnit })
+    .from(units);
   const stored = names.find((unit) => unit.id === unitId);
   if (unitId !== undefined && !stored) throw new AppError("unit.not_found", { unitId });
+  if (stored && isBuiltInUnit(stored)) throw new AppError("unit.built_in", { unitId: stored.id });
   if (stored && foldName(stored.name) === foldName(name)) return;
   const unchanged = names
     .filter((unit) => unit.id !== unitId)
@@ -166,6 +169,13 @@ export async function getUnit(tx: Transaction, unitId: string): Promise<Sellable
   const [row] = await tx.select(SELLABLE_UNIT_COLUMNS).from(units).where(eq(units.id, unitId));
   if (row === undefined) throw new AppError("unit.not_found", { unitId });
   return toSellableUnit(row);
+}
+
+/** The unit, refused unless it is one the venue made itself and so may change or delete. */
+export async function requireVenueUnit(tx: Transaction, unitId: string): Promise<SellableUnit> {
+  const unit = await getUnit(tx, unitId);
+  if (isBuiltInUnit(unit)) throw new AppError("unit.built_in", { unitId });
+  return unit;
 }
 
 /** Sale-facing read; the unit's code is stored data and is never inferred from editable text. */
@@ -233,10 +243,9 @@ export async function updateUnit(
   const [row] = await tx
     .update(units)
     .set(values)
-    .where(eq(units.id, unitId))
+    .where(and(eq(units.id, unitId), isNull(units.hardwareUnit)))
     .returning(SELLABLE_UNIT_COLUMNS);
-  if (row === undefined) throw new AppError("unit.not_found", { unitId });
-  return toSellableUnit(row);
+  return row === undefined ? requireVenueUnit(tx, unitId) : toSellableUnit(row);
 }
 
 /** Give a product its unit. A variant has none of its own (it always reads its parent's), so its id
@@ -318,8 +327,7 @@ export async function countProductsWithAttachedExtras(
 }
 
 export async function deleteUnit(tx: Transaction, unitId: string): Promise<void> {
-  const [existing] = await tx.select({ id: units.id }).from(units).where(eq(units.id, unitId));
-  if (existing === undefined) throw new AppError("unit.not_found", { unitId });
+  await requireVenueUnit(tx, unitId);
   const references = await productsUsingUnit(tx, unitId);
   if (references.length > 0) {
     throw new AppError("unit.in_use", { products: references });
