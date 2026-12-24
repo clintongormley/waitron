@@ -2050,7 +2050,7 @@ it("shows the paid order in venue time when payment clears after returning", asy
 
 const states = ["expired", "cancelled", "offline", "overdue", "slow", "pending", "zone", "invalid"];
 it.each(states)(
-  "allows Back to the menu only after a definite end or invalid key (%s)",
+  "keeps an unresolved order reachable until a definite end or invalid key (%s)",
   async (state) => {
     atPath("/_order/collect");
     sessionStorage.setItem("collection-order-key", "private");
@@ -2133,12 +2133,12 @@ it.each(states)(
       expect(page.getByRole("button", { name: "Back to menu" }).query()).toBeNull();
       await vi.advanceTimersByTimeAsync(10000);
     }
-    if (!["expired", "cancelled", "invalid"].includes(state)) {
+    if (waiting) {
       expect(page.getByRole("button", { name: "Back to menu" }).query()).toBeNull();
       expect(sessionStorage.getItem("collection-order-key")).toBe("private");
       return;
     }
-    if (state !== "invalid") {
+    if (state === "expired" || state === "cancelled") {
       read.mockRejectedValueOnce(new TypeError("offline"));
       await vi.advanceTimersByTimeAsync(10000);
       expect(main.textContent).toContain(state === "expired" ? "Order expired" : "Order cancelled");
@@ -2147,7 +2147,7 @@ it.each(states)(
     expect(sessionStorage.getItem("collection-order-key")).toBeNull();
     expect(main.querySelector(".collection-status")).toBeNull();
     expect(read.mock.calls.some(([url]) => url === "/_order/api/live/collect")).toBe(true);
-    if (state === "offline") {
+    if (["offline", "slow", "zone"].includes(state)) {
       read.mockImplementation(async () => Response.json({ state: "expired" }));
       await page.getByRole("button", { name: "Your order", exact: true }).click({ timeout: 1500 });
       await vi.waitFor(() => expect(main.textContent).toContain("Order expired"));
@@ -2155,7 +2155,7 @@ it.each(states)(
         "/_order/api/order",
         expect.objectContaining({ headers: { Authorization: "Bearer private" } }),
       );
-    }
+    } else expect(sessionStorage.getItem("collection-menu-order")).toBeNull();
   },
 );
 
@@ -2656,6 +2656,7 @@ it.each([401, 410])("shows only payment status on a provider return after %i", a
     sessionStorage.removeItem("collection-order-key");
     sessionStorage.removeItem("collection-payment:one");
     sessionStorage.removeItem("collection-return");
+    sessionStorage.removeItem("collection-menu-order");
     vi.restoreAllMocks();
   });
   vi.spyOn(window, "fetch").mockImplementation(async (url) =>
@@ -2673,6 +2674,8 @@ it.each([401, 410])("shows only payment status on a provider return after %i", a
   );
   await vi.waitFor(() => expect(main.textContent).toContain("Payment received"));
   expect(main.querySelector("h2")).toBeNull();
+  await page.getByRole("button", { name: "Back to menu" }).click();
+  expect(sessionStorage.getItem("collection-menu-order")).toBe("private");
 });
 
 it("fills a new basket from the last paid order but keeps a changed email", async () => {

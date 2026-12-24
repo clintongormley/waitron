@@ -469,13 +469,16 @@ function showMenu(
             applied = sequence;
             return true;
           };
-          const unavailable = (terminalMessage?: string, failedRead = false) => {
+          const unavailable = (
+            message = text.statusUnavailable,
+            reason: "retry" | "ended" | "unknown" = "unknown",
+          ) => {
             if (!current()) return;
             stopLoading();
             waiting = false;
             render(
-              html`<p role="status">${terminalMessage ?? text.statusUnavailable}</p>
-                ${failedRead && ++failures === 1 ? null : html`<wt-button @click=${() => back(failedRead || !terminalMessage)}>${text.backToMenu}</wt-button>`}`,
+              html`<p role="status">${message}</p>
+                ${reason === "retry" && ++failures === 1 ? null : html`<wt-button @click=${() => back(reason !== "ended")}>${text.backToMenu}</wt-button>`}`,
               panel,
             );
           };
@@ -493,8 +496,18 @@ function showMenu(
               cache: "no-store",
               signal,
             });
-            if ((response.status === 401 || response.status === 410) && latest)
-              return unavailable(paymentSummary(latest, text));
+            if (!confirmed && (response.status === 401 || response.status === 410)) {
+              const refusal = (await response.json().catch(() => null)) as {
+                error?: { code: string };
+              } | null;
+              const code = refusal?.error?.code;
+              const ended = code === "pass.invalid" || code === "order.closed";
+              if (latest || ended)
+                return unavailable(
+                  latest ? paymentSummary(latest, text) : text.statusUnavailable,
+                  ended ? "ended" : "unknown",
+                );
+            }
             if (!response.ok) throw new Error("Order unavailable");
             const view = (await response.json()) as OrderView;
             if (!current()) return;
@@ -502,12 +515,11 @@ function showMenu(
             waiting = false;
             if (view.state === "expired" || view.state === "cancelled" || view.state === "received")
               void releaseUnanswered(key);
-            if (view.state === "cancelled") return unavailable(text.orderCancelled);
-            if (view.state === "expired") return unavailable(text.orderExpired);
+            if (view.state === "cancelled") return unavailable(text.orderCancelled, "ended");
+            if (view.state === "expired") return unavailable(text.orderExpired, "ended");
             if (view.state === "waiting_for_payment") {
               waiting = !!view.payBy && Date.parse(view.at) < Date.parse(view.payBy);
-              if (!waiting && !latest) return unavailable();
-              if (!checkoutFor(key)) {
+              if ((!waiting && !latest) || !checkoutFor(key)) {
                 stopLoading();
                 if (latest) unavailable(paymentSummary(latest, text));
                 else render(html`<p role="status">${text.waitingForPayment}</p>`, panel);
@@ -544,7 +556,7 @@ function showMenu(
             if (!confirmed) panel.querySelector("h2")?.focus();
             confirmed = true;
           } catch {
-            if (!confirmed) unavailable();
+            if (!confirmed) unavailable(text.statusUnavailable, "retry");
           }
         });
       }

@@ -19,7 +19,10 @@ export async function sendCollection(basket?: object, until = retryUntil()) {
   // A lost reply can hide a saved order. Only a definite answer releases its submission ID.
   const response = await postCollection("/_order/api/orders", body, undefined, until);
   if (!response.ok) {
-    if ([400, 401, 403, 404, 409, 413].includes(response.status))
+    if (
+      [400, 409, 413].includes(response.status) ||
+      (!retrying && [401, 403, 404].includes(response.status))
+    )
       sessionStorage.removeItem(pending);
     throw response;
   }
