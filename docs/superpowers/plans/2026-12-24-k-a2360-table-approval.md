@@ -141,6 +141,9 @@ files:
 - apps/server/src/table-signals.ts
 - packages/shared/src/table-signals.ts
 - apps/till/src/screens/table-party-menu.ts
+- apps/till/src/screens/till-floor-table-dialogs.ts
+- apps/till/src/widgets/floor-table-menu.ts
+- apps/till/src/widgets/table-details-sheet.ts
 - apps/till/src/state/till-table-bill-navigation.ts
 - apps/till/src/widgets/floor-bar-styles.ts
 - apps/till/src/i18n/strings/floor*.ts

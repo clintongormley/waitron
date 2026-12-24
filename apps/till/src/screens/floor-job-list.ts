@@ -295,21 +295,15 @@ function otherRows({ other, orders }: Jobs, actions: ListActions, now: number) {
   const rows = new Map(other.map((job) => [job.key, job]));
   const extras = new Map<FloorOtherJob, TemplateResult[]>();
   const standalone = orders.flatMap(({ table, name, order, choose, busy }) => {
-    const waiting = "alert" in order;
     const job: TableRowJob = {
       table,
       name,
       marks: [],
       kind: "phone-order",
-      text: waiting ? t("table.order_waiting") : t("table.order_declined"),
-      time: waiting ? formatDayLength(elapsedMinutes(Date.parse(order.arrivedAt), now)) : undefined,
+      text: t("table.order_waiting"),
+      time: formatDayLength(elapsedMinutes(Date.parse(order.arrivedAt), now)),
     };
-    const button = action(
-      t(waiting ? "table.review_after_take_over" : "table.allow_orders"),
-      name,
-      choose,
-      actions.offline || busy,
-    );
+    const button = action(t("table.review_after_take_over"), name, choose, actions.offline || busy);
     const row = rows.get(`table:${table.party?.id ?? table.id}`);
     if (!row) return [tableRow(job, actions, button)];
     extras.set(row, [

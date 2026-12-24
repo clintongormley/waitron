@@ -24,6 +24,7 @@ export interface FloorMenuPrimary {
 }
 
 export interface FloorDetailsOptions {
+  allowOrders?: (() => void) | undefined;
   table: TableState;
   heading: string;
   savedName: string | null;
@@ -48,6 +49,7 @@ export function floorDetailsSheet(options: FloorDetailsOptions): TemplateResult 
   return html`<till-table-details-sheet
     ${trackDialog()}
     .table=${options.table}
+    .allowOrders=${options.allowOrders}
     .primary=${options.primary}
     .heading=${options.heading}
     .savedName=${options.savedName}

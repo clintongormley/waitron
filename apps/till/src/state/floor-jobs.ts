@@ -196,6 +196,7 @@ export interface OrderJobs {
 export function floorJobs(tables: readonly TableState[], now: number, jobs?: OrderJobs) {
   const orders =
     jobs?.orders.flatMap((order) => {
+      if (!("alert" in order)) return [];
       const table = tables.find((t) => t.id === order.tableId);
       return table
         ? [
@@ -264,9 +265,7 @@ export function floorJobs(tables: readonly TableState[], now: number, jobs?: Ord
   );
   const nextChange = Math.min(
     nextJobMinute(
-      orders.flatMap(({ order }) =>
-        "alert" in order ? [{ since: Date.parse(order.arrivedAt) }] : [],
-      ),
+      orders.map(({ order }) => ({ since: Date.parse(order.arrivedAt) })),
       now,
     ),
     nextJobMinute(other, now),

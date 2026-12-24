@@ -259,7 +259,16 @@ export class FloorTableDialogs {
       this.options.setDetails(null);
       details.restoreFocus();
     };
+    const jobs = host.orderJobs;
+    const declined = jobs?.orders.find((row) => row.tableId === table.id && !("alert" in row));
     return floorDetailsSheet({
+      allowOrders:
+        jobs && declined && host.offlineAt === undefined && jobs.busy !== declined.submissionId
+          ? () => {
+              close();
+              jobs.choose(declined);
+            }
+          : undefined,
       table,
       close,
       heading,

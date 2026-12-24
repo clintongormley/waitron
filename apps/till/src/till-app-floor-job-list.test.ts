@@ -1172,39 +1172,62 @@ describe("phone orders", () => {
     await expect.element(page.getByRole("dialog", { name: "Table 4" })).toBeVisible();
   });
 
-  it("reviews a quiet phone order from its table and allows orders again after declining", async () => {
-    const answerGuestJob = vi.fn(async () => {});
-    const order = phoneOrder();
-    const el = await phone({
-      getTablesState: async () => [seated({ signals: [] })],
-      getGuestOrders: async () => [order],
-      answerGuestJob,
-    });
-    const review = page.getByRole("button", { name: /^Review · .*4$/ });
-    await expect.element(review, { timeout: 2000 }).toBeVisible();
-    expect(floor(el)!.shadowRoot!.textContent).toContain("Order waiting · 2 min");
-    expect(floor(el)!.shadowRoot!.querySelector(".floor-job-tables")).toBeNull();
-    await review.click();
-    await expect.element(page.getByRole("dialog", { name: "Table 4" })).toBeVisible();
-    expect(el.shadowRoot!.querySelector("wt-dialog")!.description).toBe("Garden");
-    pastEarlyPress();
-    pastEarlyPress();
-    await page.getByRole("button", { name: "Decline" }).click();
-    await vi.waitFor(() =>
-      expect(answerGuestJob).toHaveBeenCalledWith("t4", {
-        kind: "decline",
-        submissionId: "phone-4",
-      }),
-    );
-    const allow = page.getByRole("button", { name: /^Allow online orders · .*4$/ });
-    await expect.element(allow).toBeVisible();
-    await allow.click();
-    await vi.waitFor(() =>
-      expect(answerGuestJob).toHaveBeenCalledWith("t4", { kind: "allow", submissionId: "phone-4" }),
-    );
-    await expect.element(allow).not.toBeInTheDocument();
-    expect(floor(el)!.shadowRoot!.querySelector(".floor-job-tables")?.getAttribute("heading")).toBe(
-      "1 table seated, nothing needed",
-    );
-  });
+  it.each([
+    [seated({ signals: [] }), "1 table seated, nothing needed"],
+    [{ ...table9, id: "t4", label: "4", shortName: "4" }, "1 table free"],
+  ] as const)(
+    "reviews a quiet phone order and restores the count after declining (%#)",
+    async (row, heading) => {
+      const answerGuestJob = vi.fn(async () => {});
+      const order = phoneOrder();
+      const el = await phone({
+        getTablesState: async () => [row],
+        getGuestOrders: async () => [order],
+        answerGuestJob,
+      });
+      const review = page.getByRole("button", { name: /^Review · .*4$/ });
+      await expect.element(review, { timeout: 2000 }).toBeVisible();
+      expect(floor(el)!.shadowRoot!.textContent).toContain("Order waiting · 2 min");
+      expect(floor(el)!.shadowRoot!.querySelector(".floor-job-tables")).toBeNull();
+      await review.click();
+      await expect.element(page.getByRole("dialog", { name: "Table 4" })).toBeVisible();
+      expect(el.shadowRoot!.querySelector("wt-dialog")!.description).toBe("Garden");
+      pastEarlyPress();
+      pastEarlyPress();
+      await page.getByRole("button", { name: "Decline" }).click();
+      await vi.waitFor(() =>
+        expect(answerGuestJob).toHaveBeenCalledWith("t4", {
+          kind: "decline",
+          submissionId: "phone-4",
+        }),
+      );
+      const root = floor(el)!.shadowRoot!;
+      const allow = page.getByRole("button", { name: "Allow online orders" });
+      await vi.waitFor(() =>
+        expect(root.querySelector(".floor-job-tables")?.getAttribute("heading")).toBe(heading),
+      );
+      expect(root.querySelector('[data-job-table="t4"]')).toBeNull();
+      await expect.element(allow).not.toBeInTheDocument();
+      await userEvent.click(
+        root.querySelector(".floor-job-tables")!.shadowRoot!.querySelector("button")!,
+      );
+      root
+        .querySelector('[data-floor-table="t4"]')!
+        .dispatchEvent(
+          new MouseEvent("contextmenu", { bubbles: true, composed: true, cancelable: true }),
+        );
+      await expect.element(allow).toBeVisible();
+      await allow.click();
+      await vi.waitFor(() =>
+        expect(answerGuestJob).toHaveBeenCalledWith("t4", {
+          kind: "allow",
+          submissionId: "phone-4",
+        }),
+      );
+      await expect.element(allow).not.toBeInTheDocument();
+      expect(
+        floor(el)!.shadowRoot!.querySelector(".floor-job-tables")?.getAttribute("heading"),
+      ).toBe(heading);
+    },
+  );
 });
