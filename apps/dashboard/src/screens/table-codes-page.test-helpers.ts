@@ -4,13 +4,13 @@ import type {
   TableCodesProvider,
   TableCodesZone,
 } from "@waitron/dashboard-kit";
-import { mountWidget } from "../widgets/test-helpers.js";
+import { mountWidget, type Theme } from "../widgets/test-helpers.js";
 import type { TableCodesPage } from "./table-codes-page.js";
 import "./table-codes-page.js";
 
 export const words = (element: Element) => element.textContent!.replace(/\s+/g, " ").trim();
 
-const zone = (name: string, more: Partial<TableCodesZone> = {}): TableCodesZone => ({
+export const zone = (name: string, more: Partial<TableCodesZone> = {}): TableCodesZone => ({
   id: name.toLowerCase(),
   name,
   departmentName: "Restaurant",
@@ -28,11 +28,15 @@ export async function openPaper({
   codes = { bar: ["1", "2", "3"], terrace: ["20", "21"] } as Record<string, string[]>,
   lastSavedZoneId = null as string | null,
   permissionContinuation = undefined as DashboardPermissionContinuation | undefined,
+  zoneId = null as string | null,
+  theme = undefined as Theme | undefined,
   ...calls
 }: Partial<TableCodesProvider> & {
   codes?: Record<string, string[]>;
   lastSavedZoneId?: string | null;
   permissionContinuation?: DashboardPermissionContinuation;
+  zoneId?: string | null;
+  theme?: Theme;
 } = {}) {
   const provider: TableCodesProvider = {
     watch(publish) {
@@ -51,11 +55,16 @@ export async function openPaper({
     replace: async () => {},
     ...calls,
   };
-  const { el } = await mountWidget<TableCodesPage>("dashboard-table-codes-page", {
-    provider,
-    lastSavedZoneId,
-    permissionContinuation,
-  });
+  const { el, host } = await mountWidget<TableCodesPage>(
+    "dashboard-table-codes-page",
+    {
+      provider,
+      lastSavedZoneId,
+      permissionContinuation,
+      zoneId,
+    },
+    theme,
+  );
   await el.updateComplete;
   const root = el.shadowRoot!;
   const pageButton = (label: string) =>
@@ -75,7 +84,7 @@ export async function openPaper({
       refusal: () => modal()?.shadowRoot!.querySelector("[data-error]")?.textContent?.trim(),
     };
   };
-  return { el, root, pageButton, paper };
+  return { el, host, root, pageButton, paper };
 }
 
 /** A person whose sign-in for more rights succeeds. */
