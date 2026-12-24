@@ -227,7 +227,7 @@ When a table customer needs an invoice in their name, choose **Full invoice** fo
 enter their identifier, legal name and complete address, then choose **Use full invoice**, before the bill is printed
 or takes its final payment. The saved choice lets the bill grow above the simplified-invoice limit. Paying the table bill in full
 or printing it with **Print the bill** issues the invoice; recording it unpaid with **Close without
-paying** also issues it, leaving the amount unpaid. If the bill is still open at day end, Waitron waits for held dishes and pending payments before issuing the invoice.
+paying** also issues it, leaving the amount unpaid. If the bill is still open at day end, Waitron waits for pending payments before issuing the invoice, and for held dishes unless the bill is paid exactly.
 
 For a Counter order you’ve already sent, open it in **Find a bill or receipt**. If you can take orders
 and no receipt has been issued, choose **Pay** → **Whole bill** → **Full invoice instead**.
@@ -1291,9 +1291,9 @@ and is paid there like any other.
 
 At day end, Waitron normally issues a receipt for each open table bill and prints it on the
 [department's receipt printer](printers.md#venue-printers). If it does not print, **Alerts** on the dashboard lists it: print it from **Orders** there. Take its
-payment with **Pay**, or record it unpaid with **Close without paying**. At day end, a Counter order that is paid in full and already sent to the kitchen also gets its receipt.
+payment with **Pay**, or record it unpaid with **Close without paying**. At day end, a Counter order that is paid in full also gets its receipt.
 If the guest wants a receipt when they pay and it has already printed, open it in **Find a bill or receipt** and
-choose **Print again** for a marked copy. A bill with held dishes stays open. Send any dishes you still want before day end.
+choose **Print again** for a marked copy. A bill with held dishes stays open unless it is paid exactly. Then it gets its receipt, and **Alerts** lists those dishes. Send any dishes you still want before day end.
 When Waitron issues or settles the bill at day end, it cancels any dishes left in its basket.
 A bill with a refund under way on a payment that has its own receipt or invoice stays
 open until that refund is finished or cancelled. A bill this box found open after an emergency switch or a restore

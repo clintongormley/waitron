@@ -228,7 +228,7 @@ Quan un client d’una taula necessita una factura al seu nom, tria **Factura co
 introduïx el seu identificador, la seua raó social i l’adreça completa; després tria **Fes servir la factura completa**, abans d’imprimir el compte
 o de cobrar-ne l’últim pagament. La tria guardada permet que el compte supere el límit de la factura simplificada. Cobrar tot el compte de la taula
 o imprimir-lo amb **Imprimix el compte** emet la factura; registrar-lo sense cobrar amb **Tanca sense
-cobrar** també l’emet, i l’import queda pendent de pagament. Si el compte continua obert, al final de la jornada Waitron espera que es resolguen els pagaments pendents i s’envien els plats en espera abans d’emetre la factura.
+cobrar** també l’emet, i l’import queda pendent de pagament. Si el compte continua obert, al final de la jornada Waitron espera que es resolguen els pagaments pendents abans d’emetre la factura. També espera que s’envien els plats en espera, llevat que el compte estiga pagat just pel seu import.
 
 Si ja has enviat una comanda del Taulell, obri-la en **Busca un compte o tiquet**. Si pots prendre comandes
 i encara no s’ha emés el tiquet, tria **Cobra** → **Tot el compte** → **Fes una factura completa**.
@@ -1358,9 +1358,9 @@ En el taulell s’obri com a comanda del Taulell i es cobra allí com qualsevol 
 
 Un compte d’una taula que continua obert quan acaba el dia de treball rep el tiquet en eixe moment, que ix per la
 [impressora de tiquets del departament](printers.md#venue-printers). Si no s’imprimix, apareix en **Avisos** del tauler: imprimix-lo des de
-**Comandes** allí. Cobra’l amb **Cobra**, o registra’l com a no pagat amb **Tanca sense cobrar**. Quan acaba el dia de treball, una comanda del Taulell pagada del tot i ja enviada a la cuina també rep el tiquet.
+**Comandes** allí. Cobra’l amb **Cobra**, o registra’l com a no pagat amb **Tanca sense cobrar**. Quan acaba el dia de treball, una comanda del Taulell pagada del tot també rep el tiquet.
 Si el client vol un tiquet quan paga i ja s’ha imprés, obri’l en **Busca un compte o tiquet** i
-tria **Torna a imprimir** per a donar-li una còpia marcada. Si hi ha plats en espera, el compte continua obert. Envia els plats que encara vulgues servir abans que acabe la jornada.
+tria **Torna a imprimir** per a donar-li una còpia marcada. Si hi ha plats en espera, el compte continua obert, llevat que estiga pagat just pel seu import. En eixe cas rep el tiquet i eixos plats apareixen en **Avisos**. Envia els plats que encara vulgues servir abans que acabe la jornada.
 Quan emet el tiquet o liquida el compte al tancament de la jornada, Waitron cancel·la els plats que queden a la cistella d’este compte.
 Un compte amb una devolució en curs
 d’un pagament que té el seu propi tiquet o factura continua obert fins que eixa devolució s’acaba o

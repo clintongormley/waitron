@@ -405,8 +405,8 @@ export function filedLines(
  * refused while one of its advances has a correction open, and otherwise priced once it has written
  * the discounts the order holds into its lines ({@link crystalliseBillDiscounts}, `asked` and
  * `discounts` as there). `offSaleToo` prices an unsent dish no longer on sale instead of refusing
- * it, for a caller that files nothing. `advances` are the order's when the caller read them
- * earlier in this transaction. Writes nothing else but `log`'s lines. */
+ * it, for a caller that files nothing or an order already paid in full. `advances` are the order's
+ * when the caller read them earlier in this transaction. Writes nothing else but `log`'s lines. */
 export async function priceForIssuance(
   tx: Transaction,
   clock: TrustedClock,

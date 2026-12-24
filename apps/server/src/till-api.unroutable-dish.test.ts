@@ -23,7 +23,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { addExtraList } from "./testing/working-order.test-support.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
-import { createCategory, createProduct, updateProduct } from "@waitron/menu";
+import { createCategory, createProduct, setProductVariants, updateProduct } from "@waitron/menu";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { payments } from "@waitron/payments";
 import { FakePaymentProvider } from "@waitron/payments/src/testing/fake-provider.js";
@@ -409,6 +409,44 @@ describe("paying a pay-first order, or an open counter order in a zone that send
     expect(await filedFor(id)).toBe(1);
     expect(await kitchenItems(id)).toEqual([]);
     expect(await alertsFor(saleId)).toHaveLength(1);
+  });
+
+  it("names an unsent dish with its variant", async () => {
+    const made = await strandedDish("Coffee");
+    const variantId = await inTx(v, async (tx) => {
+      const [large] = await setProductVariants(
+        tx,
+        made.productId,
+        [
+          {
+            name: "Large",
+            customerName: null,
+            kitchenName: null,
+            image: null,
+            unitPrice: "4.00",
+            available: true,
+          },
+        ],
+        v.cfg.locale,
+      );
+      await offerProducts(tx, { zone: "counter", productIds: [made.productId] });
+      return large!.id;
+    });
+    const id = randomUUID();
+    await parkOrder({ db: suite.db }, v.cfg, {
+      id,
+      zoneId: v.counter.zoneId,
+      lines: [{ menuItemId: made.counterOffer, variantId, quantity: "1" }],
+      operatorId,
+    });
+
+    const res = await payCash(await enrolTill(), id);
+
+    expect(res.status, await res.clone().text()).toBe(200);
+    expect(await kitchenItems(id)).toEqual([]);
+    expect((await alertsFor(await saleOf(id))).map((alert) => alert.params)).toEqual([
+      expect.objectContaining({ dishes: `${made.name} (Large)` }),
+    ]);
   });
 
   it("does the same for a dish with no route at all", async () => {

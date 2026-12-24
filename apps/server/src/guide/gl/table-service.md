@@ -260,7 +260,7 @@ gardada a elección, a conta pode superar o límite da factura simplificada.
 
 Emites a factura ao cobrar toda a conta da mesa ou ao imprimila con **Imprime a conta**.
 Se escolles **Pecha sen cobrar**, tamén se emite a factura e o importe queda pendente de pagamento.
-Se a conta segue aberta, ao rematar a xornada Waitron agarda a que se resolvan os pagamentos pendentes e se envíen os pratos en espera antes de emitir a factura.
+Se a conta segue aberta, ao rematar a xornada Waitron agarda a que se resolvan os pagamentos pendentes antes de emitir a factura. Tamén agarda a que se envíen os pratos en espera, agás se a conta está pagada xusto polo seu importe.
 
 Se xa enviaches un pedido do Mostrador, ábreo en **Busca unha conta ou tícket**. Se podes tomar pedidos
 e aínda non se emitiu o tícket, escolle **Cobra** → **Conta enteira** → **Usa unha factura completa**.
@@ -1414,9 +1414,9 @@ e cóbrase coma calquera outro.
 
 Se ao rematar o día de actividade queda aberta unha conta de mesa, emítese o tícket e sae pola
 [impresora de tíckets do departamento](printers.md#venue-printers). Se non se imprime, veralo en **Avisos** do panel de control. Imprímeo desde **Pedidos**.
-Cobra con **Cobra** ou rexistra a conta como impagada con **Pecha sen cobrar**. Ao rematar o día de actividade, un pedido de Mostrador pagado por completo e xa enviado á cociña tamén recibe o seu tícket.
+Cobra con **Cobra** ou rexistra a conta como impagada con **Pecha sen cobrar**. Ao rematar o día de actividade, un pedido de Mostrador pagado por completo tamén recibe o seu tícket.
 Se o cliente quere un tícket ao pagar e xa se imprimiu, ábreo en **Busca unha conta ou tícket** e
-escolle **Imprime de novo** para darlle unha copia marcada. Se hai pratos en espera, a conta segue aberta. Envía os pratos que aínda queiras servir antes de que remate a xornada.
+escolle **Imprime de novo** para darlle unha copia marcada. Se hai pratos en espera, a conta segue aberta, agás se está pagada xusto polo seu importe. Nese caso recibe o tícket e eses pratos aparecen en **Avisos**. Envía os pratos que aínda queiras servir antes de que remate a xornada.
 Ao emitir o tícket ou liquidar a conta ao peche da xornada, Waitron cancela os pratos que quedan na cesta desa conta.
 Se estás a devolver un pagamento con tícket ou factura
 de seu, a conta segue aberta ata que remates ou canceles a devolución. Se o servidor atopou a

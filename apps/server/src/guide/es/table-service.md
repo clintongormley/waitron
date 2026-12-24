@@ -238,7 +238,7 @@ la cuenta, introduce su identificador, su razón social y su dirección completa
 factura completa** antes de imprimir la cuenta o de su último pago. La elección guardada permite superar el límite de factura simplificada. Al cobrar toda
 la cuenta o al imprimirla con **Imprimir la cuenta** se emite la factura; al registrarla sin pagar con
 **Cerrar sin cobrar** también se emite y queda pendiente de pago. Si la cuenta sigue abierta,
-al terminar el día de trabajo, Waitron espera a que se resuelvan los pagos pendientes y se envíen los platos en espera antes de emitir la factura.
+al terminar el día de trabajo, Waitron espera a que se resuelvan los pagos pendientes antes de emitir la factura. También espera a que se envíen los platos en espera, salvo si la cuenta está pagada justo por su importe.
 
 Si ya has enviado un pedido del mostrador, ábrelo en **Buscar cuenta o ticket**. Si puedes tomar pedidos
 y aún no se ha emitido el ticket, elige **Cobrar** → **Toda la cuenta** → **Factura completa en su lugar**.
@@ -1352,9 +1352,9 @@ como pedido de mostrador y se cobra allí como cualquier otro.
 
 Una cuenta de mesa que sigue abierta al terminar el día de trabajo recibe entonces su ticket, que sale por la
 [impresora de tickets del departamento](printers.md#venue-printers). Si no se imprime, aparece en **Avisos** del panel: imprímelo allí desde
-**Pedidos**. Cóbrala con **Cobrar** o regístrala sin pagar con **Cerrar sin cobrar**. Al terminar el día de trabajo, un pedido de mostrador pagado por completo y ya enviado a cocina también recibe su ticket.
+**Pedidos**. Cóbrala con **Cobrar** o regístrala sin pagar con **Cerrar sin cobrar**. Al terminar el día de trabajo, un pedido de mostrador pagado por completo también recibe su ticket.
 Si el cliente quiere un ticket al pagar y ya se ha impreso, ábrelo en **Buscar cuenta o ticket** y
-elige **Imprimir otra vez** para darle una copia marcada. Si hay platos en espera, la cuenta sigue abierta. Envía los platos que aún quieras servir antes de que termine el día.
+elige **Imprimir otra vez** para darle una copia marcada. Si hay platos en espera, la cuenta sigue abierta, salvo si está pagada justo por su importe. En ese caso recibe su ticket y esos platos aparecen en **Avisos**. Envía los platos que aún quieras servir antes de que termine el día.
 Al emitir el ticket o liquidar la cuenta al cierre del día, Waitron cancela los platos que quedan en la cesta de esa cuenta.
 Una cuenta con una devolución en curso de un pago que tiene su propio
 ticket o factura sigue abierta hasta que esa devolución se termine o se anule. Una cuenta que este servidor

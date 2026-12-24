@@ -14,6 +14,7 @@ import { AppError, stringToThousandths } from "@waitron/shared";
 import { type SQL, exists, sql, eq, and, isNull, inArray } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { captureKitchenActivity } from "./attendance-capture.js";
+import type { NamedDish } from "./dish-not-sent-alert.js";
 import { initiatedAt } from "./kitchen-phase.js";
 import { readLineCancellations, serviceQuantities } from "./line-service-state.js";
 import { onShownBill } from "./order-group-reads.js";
@@ -186,22 +187,32 @@ export function dishWaitsInHeldGroup(line: ReleasableDish, extraHeld: boolean): 
     !dishReleased(line, extraHeld)
   );
 }
-/**
- * The named orders holding a dish the kitchen is not making: one never sent and holding no kitchen
- * item ({@link unsentDishLines}), or one that is not released work ({@link isReleased}) — held in
- * a group, or held by its kitchen item.
- * A Requested dish served whole is not counted (D41).
- */
+/** The named orders holding an {@link unfiredDishes} dish. */
 export async function ordersWithUnfiredDish(
   tx: Transaction,
   orderIds: readonly string[],
 ): Promise<Set<string>> {
-  if (orderIds.length === 0) return new Set();
+  return new Set((await unfiredDishes(tx, orderIds)).map((line) => line.workingOrderId));
+}
+/**
+ * The named orders' dishes the kitchen is not making, in line order: one never sent and holding no
+ * kitchen item ({@link unsentDishLines}), or one that is not released work ({@link isReleased}) —
+ * held in a group, or held by its kitchen item.
+ * A Requested dish served whole is not counted (D41).
+ */
+export async function unfiredDishes(
+  tx: Transaction,
+  orderIds: readonly string[],
+): Promise<(NamedDish & { workingOrderId: string })[]> {
+  if (orderIds.length === 0) return [];
   const lines = await tx
     .select({
       id: workingOrderLines.id,
       quantity: workingOrderLines.quantity,
       workingOrderId: workingOrderLines.workingOrderId,
+      productId: workingOrderLines.productId,
+      name: workingOrderLines.name,
+      variantName: workingOrderLines.variantName,
       sentAt: workingOrderLines.sentAt,
       groupState: orderGroups.state,
       ticketItemId: ticketItems.id,
@@ -218,26 +229,23 @@ export async function ordersWithUnfiredDish(
         inArray(workingOrderLines.workingOrderId, [...orderIds]),
         isNull(sql`+${workingOrderLines.parentLineId}`),
       ),
-    );
+    )
+    .orderBy(workingOrderLines.lineNo);
   const cancellations = await readLineCancellations(
     tx,
     lines.map((line) => line.id),
   );
-  return new Set(
-    lines
-      .filter((line) => {
-        const { active, remaining } = serviceQuantities(
-          line.quantity,
-          line.servedQuantity,
-          cancellations.get(line.id) ?? 0,
-        );
-        if (active === 0) return false;
-        if (line.sentAt === null && line.ticketItemId === null) return true;
-        if (isReleased(line)) return false;
-        return !(remaining === 0 && line.ticketRequestedAt !== null);
-      })
-      .map((line) => line.workingOrderId),
-  );
+  return lines.filter((line) => {
+    const { active, remaining } = serviceQuantities(
+      line.quantity,
+      line.servedQuantity,
+      cancellations.get(line.id) ?? 0,
+    );
+    if (active === 0) return false;
+    if (line.sentAt === null && line.ticketItemId === null) return true;
+    if (isReleased(line)) return false;
+    return !(remaining === 0 && line.ticketRequestedAt !== null);
+  });
 }
 /** Serving needs a dish the waiter has initiated ({@link serviceRequested}) and no held extra,
  *  else `group.line_held`. */
