@@ -86,6 +86,17 @@ export function refused(
   return { total: "0.00", lines: [], differences: [{ key, what, now: null }], warnings: [] };
 }
 
+export function guestChoiceDifference(error: AppError, key: string | null) {
+  if (error.code === "product.unavailable") return refused("sold_out", key);
+  if (
+    error.code === "product.variant_required" ||
+    error.code.startsWith("options.") ||
+    error.code.startsWith("extras.")
+  )
+    return refused("choice", key);
+  return null;
+}
+
 export async function checkGuestBasket(
   db: Database,
   cfg: TradingContext,
@@ -271,13 +282,8 @@ export async function quoteGuestBasket(
             })),
           };
         }
-        if (error.code === "product.unavailable") return refused("sold_out", key);
-        if (
-          error.code === "product.variant_required" ||
-          error.code.startsWith("options.") ||
-          error.code.startsWith("extras.")
-        )
-          return refused("choice", key);
+        const difference = guestChoiceDifference(error, key);
+        if (difference) return difference;
       }
       throw error;
     }

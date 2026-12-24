@@ -1,10 +1,13 @@
 import { eq } from "drizzle-orm";
 import { saleLineDishes, withTransaction } from "@waitron/db";
-import { decimalToCents } from "@waitron/shared";
+import { readExtraSelections, readOptionSelections } from "@waitron/menu";
+import { readEditableOrder, bumpRevision } from "./working-order-edit-state.js";
+import { applyLineEdits } from "./working-order-line-edits.js";
+import { AppError, decimalToCents } from "@waitron/shared";
 import { readRows } from "./adjustment-rows.js";
 import { voidTargetOf } from "./adjustments-apply.js";
 import { answer, refuse } from "./collection-send.js";
-import { only } from "./guest-order.js";
+import { guestChoiceDifference, only } from "./guest-order.js";
 import { runTableSubmission, tableOrderTarget, type TableDeps } from "./guest-send.js";
 import { guestBillBalance } from "./guest-table.js";
 import { tableSummary } from "./guest-visit.js";
@@ -28,8 +31,12 @@ export function changeGuestDish(
         async (body) => {
           only(body, ["submissionId", "billId", "change"]);
           const change = object(body.change, "change");
-          only(change, ["kind"]);
-          if (change.kind !== "cancel") invalid("change.kind");
+          if (change.kind === "edit")
+            only(change, ["kind", "quantity", "options", "extras", "expectedPrice", "courseId"]);
+          else {
+            only(change, ["kind"]);
+            if (change.kind !== "cancel") invalid("change.kind");
+          }
           const at = deps.now();
           const { billId, header } = await tableOrderTarget(
             tx,
@@ -61,22 +68,82 @@ export function changeGuestDish(
           )
             refuse(409, "dish.paid", {});
           if (!dish.canChange) refuse(409, "dish.started", { state: dish.state });
-          const row = (await readRows(tx, billId)).find((r) => r.id === lineId);
-          if (!row) refuse(409, "dish.gone", {});
-          await removeFromLine(
-            tx,
-            deps.cfg,
-            billId,
-            voidTargetOf(row),
-            null,
-            { source: "customer", deviceId: null },
-            undefined,
-            false,
-            "VOID",
-            { allowBelowAdvances: true },
-          );
+          if (change.kind === "edit") {
+            const { quantity, expectedPrice } = change;
+            if (
+              typeof quantity !== "number" ||
+              !Number.isInteger(quantity) ||
+              quantity < 1 ||
+              quantity > dish.quantity
+            )
+              invalid("quantity");
+            if (typeof expectedPrice !== "string" || !/^\d+\.\d{2}$/.test(expectedPrice))
+              invalid("expectedPrice");
+            if (change.courseId !== null) invalid("courseId");
+            const order = await readEditableOrder(tx, billId);
+            const parent = order.parents.find((p) => p.id === lineId);
+            if (!parent) refuse(409, "dish.gone", {});
+            const { changed } = await applyLineEdits(
+              tx,
+              deps.cfg,
+              billId,
+              order,
+              {
+                edits: [
+                  {
+                    parent,
+                    intent: {
+                      quantity: String(quantity),
+                      note: parent.note,
+                      options: { set: readOptionSelections(change.options) },
+                      extras: { set: readExtraSelections(change.extras) },
+                    },
+                  },
+                ],
+                removed: [],
+                fresh: [],
+              },
+              undefined,
+            ).catch((error: unknown) => {
+              if (error instanceof AppError) {
+                const difference = guestChoiceDifference(error, lineId);
+                if (difference) refuse(409, "order.changed", difference);
+              }
+              throw error;
+            });
+            if (changed) await bumpRevision(tx, [billId]);
+          } else {
+            const row = (await readRows(tx, billId)).find((r) => r.id === lineId);
+            if (!row) refuse(409, "dish.gone", {});
+            await removeFromLine(
+              tx,
+              deps.cfg,
+              billId,
+              voidTargetOf(row),
+              null,
+              { source: "customer", deviceId: null },
+              undefined,
+              false,
+              "VOID",
+              { allowBelowAdvances: true },
+            );
+          }
           const result = await tableSummary(deps.ring)(tx, pass, at, billId, language);
           if ("error" in result || !result.table.bill) refuse(409, "bill.closed", { billId });
+          if (change.kind === "edit") {
+            const updated = result.table.bill.courses
+              .flatMap((c) => c.dishes)
+              .find((d) => d.lineId === lineId);
+            if (!updated) refuse(409, "dish.gone", {});
+            const { price } = updated;
+            if (price !== change.expectedPrice)
+              refuse(409, "order.changed", {
+                total: price,
+                lines: [{ key: lineId, price }],
+                differences: [{ key: lineId, what: "price", now: price }],
+                warnings: [],
+              });
+          }
           if (decimalToCents(result.table.bill.total) < decimalToCents(before.paid))
             refuse(409, "bill.covered", {});
           return { table: result.table };
