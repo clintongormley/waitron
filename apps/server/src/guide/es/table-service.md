@@ -1447,7 +1447,7 @@ Toca la franja de cuentas abiertas y elige el pedido en **Pedidos de mostrador**
 
 ## Falló la comprobación de un cobro con tarjeta {#card-check-failed}
 
-En **Comprobar pagos con tarjeta**, sigue el enlace del pedido, la factura o la referencia del pago para abrir la cuenta.
+En **Comprobar pagos con tarjeta**, el enlace del pedido, la factura o la referencia del pago abre la cuenta. Lo ves si puedes consultar los informes y la cuenta aparece en **Pedidos**.
 
 Con solo **Dar devoluciones en efectivo**, **Comprobar pagos con tarjeta** muestra las devoluciones con tarjeta
 pendientes del proveedor y las **Devoluciones de pedidos abandonados**; los pagos de cuentas, los

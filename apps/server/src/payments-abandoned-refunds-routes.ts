@@ -3,8 +3,7 @@ import { listAbandonedRefundOutcomes } from "@waitron/payments";
 import { type Logger, requireManagementSession } from "@waitron/server-kit";
 import type { Hono } from "hono";
 import type { Permission } from "@waitron/identity";
-import { sql } from "drizzle-orm";
-import { LISTED_BILL } from "./orders-list.js";
+import { withBillVisibility } from "./orders-list.js";
 import { STUCK_REFUND_LIST } from "./payments-api-deps.js";
 import { run } from "./payments-api-errors.js";
 
@@ -30,13 +29,7 @@ export function mountPaymentsAbandonedRefundRoutes(
             false,
             "orders",
           );
-          if (!outcomes.length) return [];
-          const ids = outcomes.map((row) => row.workingOrderId);
-          const listed = await tx.execute<{ id: string }>(sql`
-            select wo.id from working_orders wo
-            where wo.id in (select value from json_each(${JSON.stringify(ids)})) and ${LISTED_BILL}`);
-          const visible = new Set(listed.rows.map((row) => row.id));
-          return outcomes.map((row) => ({ ...row, hiddenBill: !visible.has(row.workingOrderId) }));
+          return withBillVisibility(tx, outcomes);
         },
         STUCK_REFUND_LIST,
       );

@@ -255,8 +255,8 @@ export function history(balance: OrderMoney) {
       ${ui.paymentHistory(balance, currentLocale(), balance.timeZone, {
         payment: (_, __, row) => html`<li>${row}</li>`,
         refund: (_, __, row) => html`<li>${row}</li>`,
-        refundNote: ({ reason, keptTipAmount, tipAmount, appliedAmount }) =>
-          !(keptTipAmount && keptTipAmount === tipAmount && appliedAmount === "0.00") &&
+        refundNote: ({ reason }, keptTipOnly) =>
+          !keptTipOnly &&
           reason &&
           reason !== en["sales.overpaid"] &&
           reason !== es["sales.overpaid"]

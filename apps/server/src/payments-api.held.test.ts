@@ -216,6 +216,10 @@ describe("GET /management-api/payments/held", () => {
   it("lists every held payment oldest first, with both amounts and the order number", async () => {
     const v = await setup();
     const { earlier, later } = await twoHeld(v);
+    await suite.db
+      .update(workingOrders)
+      .set({ status: "abandoned" })
+      .where(eq(workingOrders.id, later.workingOrderId));
 
     const res = await list(v);
 
@@ -237,6 +241,7 @@ describe("GET /management-api/payments/held", () => {
         provider: "stripe",
         orderNumber: later.orderNumber,
         workingOrderId: later.workingOrderId,
+        hiddenBill: true,
         settledAt: "2026-10-16T21:00:00.000Z",
         amount: "20.00",
         providerAmount: "18.00",

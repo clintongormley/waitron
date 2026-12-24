@@ -48,6 +48,7 @@ const HELD: HeldPaymentRow[] = [
     paymentRef: "pi_63",
     provider: "stripe-terminal",
     workingOrderId: "wo-63",
+    hiddenBill: true,
     orderNumber: 63,
     settledAt: "2026-07-02T11:05:00.000Z",
     amount: "10.00",
@@ -119,6 +120,7 @@ describe("held card payments on the Payments screen", () => {
       `Order 63 · ${formatAlertTime("2026-07-02T11:05:00.000Z")}`,
       "Charged €10.00 · Stripe paid out €7.00",
     ]);
+    expect(q(el, "[data-test=held-payment-h-2] a")).toBeNull();
     const time = q(el, "[data-test=held-payment-h-1] .stuck-order time")!;
     expect(time.getAttribute("datetime")).toBe("2026-07-01T19:40:00.000Z");
     expect(time.textContent!.trim()).toBe(formatAlertTime("2026-07-01T19:40:00.000Z"));

@@ -1591,7 +1591,7 @@ export class PaymentsScreen extends LitElement {
 
   #heldOrderLine(row: HeldPaymentRow, link = false): TemplateResult {
     return html`<p class="stuck-order">
-      ${link ? this.#billLink(row.workingOrderId, this.#heldOrder(row)) : this.#heldOrder(row)}${
+      ${link && !row.hiddenBill ? this.#billLink(row.workingOrderId, this.#heldOrder(row)) : this.#heldOrder(row)}${
         row.settledAt
           ? html` · <time datetime=${row.settledAt}>${formatAlertTime(row.settledAt)}</time>`
           : nothing

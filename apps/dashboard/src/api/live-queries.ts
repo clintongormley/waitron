@@ -182,7 +182,7 @@ export const QUERY_DEPENDENCIES = {
     "working_order_lines",
     "order_amendments",
   ],
-  listHeldPayments: ["payments", "working_orders"],
+  listHeldPayments: ["payments", "working_orders", "working_order_lines", "order_amendments"],
   listStuckBillRefunds: ["refunds", "bill_payments", "payments", "working_orders", "devices"],
   pairingMode: ["pairing"],
   // A device's ask; `dependenciesOf` narrows a print agent's.

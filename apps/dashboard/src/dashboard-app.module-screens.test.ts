@@ -329,7 +329,7 @@ it.each([
   { permission: "sale.refund", hardware: false, reports: true },
   { permission: "hardware.manage", hardware: true },
 ])(
-  "opens payment checks to $permission, drawing the hardware sections only for hardware.manage",
+  "opens payment checks to $permission (report access: $reports), drawing the hardware sections only for hardware.manage",
   async ({ permission, hardware, reports = false }) => {
     history.replaceState(null, "", "/check-card-payments");
     const api = stubApi();

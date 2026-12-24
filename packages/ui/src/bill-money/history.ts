@@ -54,7 +54,7 @@ export function paymentHistory<P extends HistoryPayment>(
   timeZone?: string,
   host?: {
     payment: (payment: P, number: number, row: TemplateResult) => TemplateResult;
-    refundNote?: (refund: HistoryRefund) => string;
+    refundNote?: (refund: HistoryRefund, keptTipOnly: boolean) => string;
     refund: (payment: P, refund: HistoryRefund, row: TemplateResult) => TemplateResult;
   },
 ) {
@@ -145,7 +145,7 @@ export function paymentHistory<P extends HistoryPayment>(
           : t(kept ? "find_page.tip_card" : "find_page.history_card");
       const completed = refund.state === "completed";
       const waiting = refund.state === "pending";
-      const note = host?.refundNote?.(refund);
+      const note = host?.refundNote?.(refund, Boolean(kept));
       const summary = completed
         ? entry(at, refund.by, "undo", destination, "−" + amount, note)
         : entry(

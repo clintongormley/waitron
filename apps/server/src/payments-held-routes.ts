@@ -18,6 +18,7 @@ import { AppError, centsToDecimal } from "@waitron/shared";
 import { eq, and, isNotNull, isNull } from "drizzle-orm";
 import type { Hono } from "hono";
 import { paymentOrderLabelFields, withPaymentOrderLabels } from "./current-order-label.js";
+import { withBillVisibility } from "./orders-list.js";
 import type { PaymentsApiDeps } from "./payments-api-deps.js";
 import { run } from "./payments-api-errors.js";
 
@@ -81,7 +82,7 @@ export function mountPaymentsHeldRoutes(
           .innerJoin(workingOrders, eq(workingOrders.id, payments.workingOrderId))
           .where(and(isNotNull(payments.heldAt), isNull(payments.holdOutcome)))
           .orderBy(payments.heldAt, payments.id);
-        return withPaymentOrderLabels(tx, rows);
+        return withBillVisibility(tx, await withPaymentOrderLabels(tx, rows));
       });
       return c.json(
         rows.map(({ label, ...row }) => {
