@@ -3250,3 +3250,16 @@ it.each([false, true])(
       expect(main.querySelector("wt-foot-button-bar")?.textContent).toContain("can no longer");
   },
 );
+
+it("forgets a collection settled by the restaurant without claiming a card return", async () => {
+  const { main, order } = collectionCancellation();
+  Object.assign(order, { state: "cancelled", refundedElsewhere: "23.00" });
+  document.dispatchEvent(new Event("visibilitychange"));
+  const back = page.getByRole("button", { name: "Back to menu" });
+  await expect.element(back).toBeVisible();
+  expect(page.getByRole("heading", { level: 1 }).element().textContent).toBe("Cafe");
+  expect.soft(main.textContent).toContain("Returned by the restaurant €23.00");
+  expect(main.textContent).not.toContain("card");
+  await back.click();
+  expect(sessionStorage.getItem("collection-menu-order")).toBeNull();
+});

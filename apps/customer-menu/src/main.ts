@@ -481,7 +481,9 @@ function showMenu(
           window.clearTimeout(cutoff);
           const previous = panel.querySelector("h2");
           render(
-            cancelledOrder(view, language, text, () => back(view.number != null && !view.refunded)),
+            cancelledOrder(view, language, text, () =>
+              back(view.number != null && !view.refunded && !view.refundedElsewhere),
+            ),
             panel,
           );
           const heading = panel.querySelector("h2");
@@ -630,6 +632,14 @@ function showMenu(
               latest?.state === "stopped"
             )
               return back(false);
+            if (
+              (view.state === "received" || view.state === "cancelled") &&
+              view.venue?.name &&
+              page.collectionVenue !== view.venue.name
+            ) {
+              page.collectionVenue = view.venue.name;
+              page.requestUpdate();
+            }
             if (view.state === "cancelled") return showCancelled(view);
             if (view.state === "expired") return unavailable(text.orderExpired, "ended");
             if (view.state === "waiting_for_payment") {
@@ -665,10 +675,6 @@ function showMenu(
             }
             if (!zone) return unavailable();
             if (!current()) return;
-            if (page.collectionVenue !== view.venue.name) {
-              page.collectionVenue = view.venue.name;
-              page.requestUpdate();
-            }
             stopLoading();
             window.clearTimeout(cutoff);
             if (view.cancelUntil && Date.parse(view.at) < Date.parse(view.cancelUntil)) {

@@ -49,6 +49,7 @@ keepOrder|Keep order|Mantener pedido|Mantén la comanda|Manter pedido
 confirmCancel|Yes, cancel order|Sí, cancelar pedido|Sí, cancel·la la comanda|Si, cancelar pedido
 cancelQuestion|Cancel this order?|¿Cancelar este pedido?|Vols cancel·lar aquesta comanda?|Cancelar este pedido?
 cannotCancel|This order can no longer be cancelled.|Ya no se puede cancelar este pedido.|Ja no es pot cancel·lar aquesta comanda.|Xa non se pode cancelar este pedido.
+restaurantReturned|Returned by the restaurant {price}|El restaurante te ha devuelto {price}|El restaurant t’ha retornat {price}|O restaurante devolveuche {price}
 cardReturn|{price} refunded to your card|Se han devuelto {price} a tu tarjeta|S’han retornat {price} a la teva targeta|Devolvéronse {price} á túa tarxeta
 callRestaurant|Call {phone}|Llamar al {phone}|Truca al {phone}|Chamar ao {phone}
 restaurantReturn|The restaurant will return your money.|El restaurante te devolverá el dinero.|El restaurant et tornarà els diners.|O restaurante devolverache os cartos.

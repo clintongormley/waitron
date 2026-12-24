@@ -8,6 +8,7 @@ export interface OrderView {
   at: string;
   cancelUntil: string | null;
   refunded: string | null;
+  refundedElsewhere: string | null;
   refundDeclined: { phone: string | null } | null;
   payBy: string | null;
   number: number | null;
@@ -63,9 +64,11 @@ export function cancelledOrder(
   back: () => void,
 ) {
   const phone = order.refundDeclined?.phone;
+  const amount = order.refunded ?? order.refundedElsewhere;
+  const message = order.refunded ? text.cardReturn : text.restaurantReturned;
   return html`${orderHeading(text.orderCancelled!, text.yourNumber!, order.number)}
     <section role="status">
-      ${order.refunded ? html`<p>${text.cardReturn!.replace("{price}", formatMoney(order.refunded, language))}</p>` : nothing}
+      ${amount ? html`<p>${message!.replace("{price}", formatMoney(amount, language))}</p>` : nothing}
       ${order.refundDeclined ? html`<p>${text.restaurantReturn}</p>` : nothing}
     </section>
     <wt-foot-button-bar class="cancel-actions">
