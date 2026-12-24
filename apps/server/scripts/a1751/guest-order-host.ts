@@ -16,7 +16,8 @@ export function guestOrderHost(
 
 /** Changes the product's fixed limit as its module loads, so the product needs no setting for it. */
 function raiseCollectionLimit(perMinute: number) {
-  if (!Number.isInteger(perMinute) || perMinute < 1) throw new Error("Expected a whole limit");
+  if (!Number.isInteger(perMinute) || perMinute < 1)
+    throw new Error("FLOOD_MEASURE_COLLECTION_PER_MINUTE must be a whole number above 0");
   registerHooks({
     load(url, context, nextLoad) {
       const loaded = nextLoad(url, context);

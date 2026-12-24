@@ -6,8 +6,8 @@
 # photos instead, in one quiet and one flood window, to show the measurement can see a slowdown.
 # FLOOD_MEASURE_MODE=guest adds availability reads and basket checks on the disposable table host,
 # and unpaid collection orders, which it counts in the database at the end. Its last pair, quiet-3 and
-# burst, has one client send 480 orders in a minute and then 480 checks, on a host that allows 600;
-# FLOOD_MEASURE_BURST=off leaves the pair out.
+# burst, is 125 seconds each whatever FLOOD_MEASURE_WINDOW_S says: 480 orders are sent evenly over a
+# minute and then 480 checks, on a host that allows 600; FLOOD_MEASURE_BURST=off leaves the pair out.
 set -euo pipefail
 
 if [ "$#" -ne 1 ]; then
@@ -16,6 +16,10 @@ if [ "$#" -ne 1 ]; then
 fi
 mkdir -p "$1"
 RESULTS="$(cd -P "$1" && pwd)"
+if [ -e "$RESULTS/quiet-1.json" ]; then
+  echo "$RESULTS already holds an earlier run's results; choose another folder" >&2
+  exit 2
+fi
 SERVER_DIR="$(cd -P "$(dirname "$0")/../.." && pwd)"
 REPO="$(cd -P "$SERVER_DIR/../.." && pwd)"
 PORT="${FLOOD_MEASURE_PORT:-18680}"
@@ -161,6 +165,7 @@ if [ "${FLOOD_MEASURE_MODE:-}" = guest ] && [ "${FLOOD_MEASURE_BURST:-}" != off 
   WINDOWS="$WINDOWS quiet-3 burst"
 fi
 DRIVER_STATUS=0
+unset FLOOD_MEASURE_COLLECTION_PER_MINUTE
 for name in $WINDOWS; do
   if [ "$name" = burst ]; then export FLOOD_MEASURE_COLLECTION_PER_MINUTE=600; fi
   echo "== $name: starting the server"

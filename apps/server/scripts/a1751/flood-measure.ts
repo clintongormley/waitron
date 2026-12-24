@@ -278,7 +278,8 @@ const control = () => process.env.FLOOD_MEASURE_MODE === "control";
 const BURST_PAIR = ["quiet-3", "burst"];
 const BURST_KINDS = ["order", "collect-check"];
 const BURST_PER_MINUTE = 480;
-// A minute for each kind, and longer than the box's four-second request limit for the last replies.
+const BURST_LATE_MS = 250;
+// A minute for each kind, then five seconds for the last replies.
 const BURST_WINDOW_S = 125;
 const WINDOWS = () =>
   control()
@@ -399,7 +400,10 @@ async function everySecond(from: number, to: number, task: () => Promise<Sample>
 }
 
 interface FloodResult {
-  /** Every count below is of answers that ended within it. Absent from files written before it. */
+  /**
+   * `counts`, `ok`, `firstOk`, `errors` and `took` cover only answers that ended within it. Absent
+   * from files written before it.
+   */
   window?: { from: number; to: number };
   counts: Record<string, Record<string, number>>;
   ok: Record<string, number>;
@@ -407,10 +411,10 @@ interface FloodResult {
   errors: Record<string, number>;
   /** By submission id, what each order was answered, whenever that was. */
   orders?: Record<string, number | "error" | "unanswered">;
-  /** Milliseconds each collection request answered within the window took, by kind. */
+  /** Milliseconds each answered collection request took, by kind. */
   took?: Record<string, number[]>;
-  /** By kind, the burst requests sent within their own minute. */
-  sent?: Record<string, number>;
+  /** By kind, the burst requests sent within `BURST_LATE_MS` of their own due time. */
+  onTime?: Record<string, number>;
 }
 
 interface WindowResult {
@@ -635,7 +639,6 @@ async function flood(planFile: string, resultFile: string) {
       const started = performance.now();
       try {
         const { status, headers, body } = await client.get(path, check);
-        if (id && !stopping) orders[id] = status;
         if (check && status === 200) {
           const reply = JSON.parse(body.toString("utf8"));
           if (
@@ -643,10 +646,11 @@ async function flood(planFile: string, resultFile: string) {
               ? reply.order.total !== "5.00" || reply.order.state !== "waiting_for_payment"
               : reply.total !== "5.00" || reply.differences.length
           )
-            throw new Error("Unexpected quote " + body.toString("utf8"));
+            throw new Error("Unexpected reply " + body.toString("utf8"));
         }
         const at = Date.now();
         if (stopping) return;
+        if (id) orders[id] = status;
         if (within(at)) {
           const counts = (result.counts[kind] ??= {});
           counts[status] = (counts[status] ?? 0) + 1;
@@ -664,7 +668,7 @@ async function flood(planFile: string, resultFile: string) {
         }
       } catch (error) {
         if (stopping) return;
-        if (id && orders[id] === "unanswered") orders[id] = "error";
+        if (id) orders[id] = "error";
         if (!within(Date.now())) continue;
         const cause = (error as { code?: string }).code ?? String(error).slice(0, 80);
         const key = COLLECTION.includes(kind) ? `${kind}: ${cause}` : cause;
@@ -676,12 +680,13 @@ async function flood(planFile: string, resultFile: string) {
   setInterval(() => {}, 1000);
   const { perMinute } = plan;
   if (perMinute) {
-    const sent: Record<string, number> = (result.sent = {});
+    const onTime: Record<string, number> = (result.onTime = {});
     for (const [minute, request] of plan.requests.entries())
       for (let i = 0; i < perMinute; i++) {
-        const starts = from + minute * 60_000;
-        await sleep(Math.max(0, starts + (i * 60_000) / perMinute - Date.now()));
-        if (Date.now() < starts + 60_000) sent[request.kind] = (sent[request.kind] ?? 0) + 1;
+        const due = from + (minute + i / perMinute) * 60_000;
+        await sleep(Math.max(0, due - Date.now()));
+        if (Date.now() - due <= BURST_LATE_MS)
+          onTime[request.kind] = (onTime[request.kind] ?? 0) + 1;
         void loop(request);
       }
   } else for (let i = 0; i < plan.clients; i++) void loop();
@@ -691,7 +696,7 @@ async function flood(planFile: string, resultFile: string) {
   client.close();
 }
 
-/** The submission ids of the collection orders in the venue's database, read once it is closed. */
+/** Saves the collection orders' submission ids and the number scheduled, once the server stops. */
 async function held(venueDir: string, outDir: string) {
   const store = await openVenueDatabase(venueDir);
   try {
@@ -801,19 +806,19 @@ function report(outDir: string) {
           (flooded.ok[kind] ?? 0) > 0,
         );
     for (const kind of burst ? BURST_KINDS : guest() ? COLLECTION : []) {
-      const sent = flooded.sent?.[kind] ?? 0;
-      if (burst)
-        valid(
-          `burst ${kind}: sent within its minute`,
-          sent,
-          `= ${BURST_PER_MINUTE}`,
-          sent === BURST_PER_MINUTE,
-        );
+      const onTime = flooded.onTime?.[kind] ?? 0;
       const { 200: ok = 0, 429: refused = 0, ...others } = flooded.counts[kind] ?? {};
+      if (burst) {
+        const limit = `= ${BURST_PER_MINUTE}`;
+        const all = (count: number) => count === BURST_PER_MINUTE;
+        valid(`burst ${kind}: sent ≤ ${BURST_LATE_MS} ms late`, onTime, limit, all(onTime));
+        const measure = `burst ${kind}: answered 200 within the window`;
+        rows.push({ measure, value: ok, limit, result: all(ok) ? "PASS" : "FAIL" });
+      }
       const errors = Object.entries(flooded.errors).filter(([key]) => key.startsWith(kind + ":"));
       const took = flooded.took?.[kind] ?? [];
       info.push({
-        measure: `${loud.name} ${kind}: ${burst ? `sent ${sent}; ` : ""}answered 200 / refused 429 / failed; p50, p95 and longest reply (ms)`,
+        measure: `${loud.name} ${kind}: answered 200 / refused 429 / failed; p50, p95 and longest reply (ms)`,
         value: `${ok} / ${refused} / ${JSON.stringify({ ...others, ...Object.fromEntries(errors) })}; ${round(percentile(took, 0.5))}, ${round(percentile(took, 0.95))}, ${round(took.reduce((a, b) => Math.max(a, b), 0))}`,
         limit: "—",
         result: "info",
@@ -985,15 +990,20 @@ function report(outDir: string) {
     "",
     "A flood value over its limit, computed from the same span of the quiet window before it (timed",
     "from each window's start, after the same warm-up), shows FAIL; any FAIL makes the run FAIL, and",
-    "any INVALID row makes it INVALID whatever the rows show. Till picture failures and the flood's",
-    "counts are information only.",
+    "any INVALID row makes it INVALID whatever the rows show. Till picture failures and the rows",
+    "marked info are information only.",
     "",
     ...(guest()
       ? [
           "Orders held are read from the box's database after the last window and matched to the replies",
-          "by submission id, over each flood's whole life. The only orders allowed without a reply are",
-          "those still waiting for one when their flood was stopped. Nothing is paid or emailed.",
-          "The burst is one client's, on a host allowing 600 orders and 600 checks a minute, not 300.",
+          "by submission id, over each flood's whole life. The only orders that row allows without a reply",
+          "are those still waiting for one when their flood was stopped. Nothing is paid or emailed.",
+          ...(windows.at(-1)!.name === "burst"
+            ? [
+                "The burst is not part of that closed loop: one sender's requests, each due 125 ms after the",
+                "last, on a host allowing 600 of each a minute, not 300.",
+              ]
+            : []),
           "",
         ]
       : []),
