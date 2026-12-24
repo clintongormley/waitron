@@ -1,7 +1,19 @@
 import type { BillPaymentsLoopDeps } from "./bill-payments-loop.js";
 import { markIncidentHandled, recordIncidentOnce } from "@waitron/core";
 import { centsToDecimal } from "@waitron/shared";
-import { and, eq, exists, isNull, lte, ne, not, notExists, or, type SQL } from "drizzle-orm";
+import {
+  and,
+  eq,
+  exists,
+  isNotNull,
+  isNull,
+  lte,
+  ne,
+  not,
+  notExists,
+  or,
+  type SQL,
+} from "drizzle-orm";
 import {
   type Database,
   type Transaction,
@@ -78,10 +90,14 @@ export async function checkoutFailure(
   return null;
 }
 
-const declines = new WeakMap<Database, Set<string>>();
+const checkouts = new WeakMap<Database, Map<string, { declined: boolean; url: string | null }>>();
+
+export function checkoutUrl(db: Database, paymentRef: string) {
+  return checkouts.get(db)?.get(paymentRef)?.url ?? null;
+}
 
 export function checkoutDeclined(db: Database, paymentRef: string) {
-  return declines.get(db)?.has(paymentRef) ?? false;
+  return checkouts.get(db)?.get(paymentRef)?.declined ?? false;
 }
 
 export async function saveCheckoutResult(
@@ -109,7 +125,7 @@ export async function saveCheckoutResult(
         }),
       })
       .where(and(key, eq(payments.state, "initiated"), isNull(payments.externalRef)))
-      .returning({ id: payments.billPaymentId });
+      .returning({ id: payments.billPaymentId, stopping: payments.cancelRequestedAt });
     if (!changed && result.state === "paid") {
       await saveLateCharge(
         tx,
@@ -122,11 +138,15 @@ export async function saveCheckoutResult(
     }
     return changed;
   });
-  if (saved && result.state === "pending" && result.declined) {
-    const refs = declines.get(db) ?? new Set<string>();
-    refs.add(paymentRef);
-    declines.set(db, refs);
-  } else if (saved && result.state !== "pending") declines.get(db)?.delete(paymentRef);
+  if (saved && result.state === "pending") {
+    const refs = checkouts.get(db) ?? new Map<string, { declined: boolean; url: string | null }>();
+    const previous = refs.get(paymentRef);
+    refs.set(paymentRef, {
+      declined: result.declined || previous?.declined === true,
+      url: result.url ?? previous?.url ?? null,
+    });
+    checkouts.set(db, refs);
+  } else if (saved) checkouts.get(db)?.delete(paymentRef);
   return saved;
 }
 
@@ -141,7 +161,7 @@ function scheduled(db: Database | Transaction) {
   );
 }
 
-function paymentDue(db: Database | Transaction, now: Date) {
+function paymentDue(db: Database | Transaction, now: Date, paymentId?: string) {
   const cutoff = new Date(now.getTime() - ONLINE_PAYMENT_HOLD_MS).toISOString();
   return or(
     and(lte(workingOrders.trustedOpenedAt, cutoff), scheduled(db)),
@@ -155,6 +175,8 @@ function paymentDue(db: Database | Transaction, now: Date) {
             and(
               eq(payments.workingOrderId, workingOrders.id),
               eq(payments.source, "customer"),
+              // Collection holds the order. A table holds only the current checkout.
+              or(isNull(workingOrders.partyId), paymentId ? eq(payments.id, paymentId) : undefined),
               lte(payments.createdAt, cutoff),
             ),
           ),
@@ -167,11 +189,12 @@ export async function onlinePaymentDue(
   db: Database | Transaction,
   workingOrderId: string,
   now: Date,
+  paymentId?: string,
 ) {
   const [due] = await db
     .select({ id: workingOrders.id })
     .from(workingOrders)
-    .where(and(eq(workingOrders.id, workingOrderId), paymentDue(db, now)));
+    .where(and(eq(workingOrders.id, workingOrderId), paymentDue(db, now, paymentId)));
   return due !== undefined;
 }
 
@@ -232,7 +255,7 @@ export async function checkCheckout(
   if (row.externalRef !== null) return;
   const { db } = deps;
   const due =
-    row.cancelRequestedAt !== null || (await onlinePaymentDue(db, row.workingOrderId, now));
+    row.cancelRequestedAt !== null || (await onlinePaymentDue(db, row.workingOrderId, now, row.id));
   if (due && !row.cancelRequestedAt) await requestCheckoutCancellation(db, row.id, now);
   if (stopped()) return;
   const provider = await getProvider();
@@ -259,7 +282,7 @@ export async function checkCheckout(
       stopped() ? null : checkoutFailure(deps, row, error),
     )) === "cancelled"
   ) {
-    declines.get(db)?.delete(row.paymentRef);
+    checkouts.get(db)?.delete(row.paymentRef);
     return { ...key, cancelled: true };
   }
 }
@@ -307,6 +330,16 @@ export async function releaseCheckout(tx: Transaction, release: CheckoutRelease,
 async function abandonOrAlert(tx: Transaction, eligible: SQL, now: Date) {
   const open = and(
     eligible,
+    isNull(workingOrders.partyId),
+    // Moving a table bill to the counter clears its party but keeps its phone payments.
+    notExists(
+      tx
+        .select({ id: billPayments.id })
+        .from(billPayments)
+        .where(
+          and(eq(billPayments.workingOrderId, workingOrders.id), isNotNull(billPayments.phoneId)),
+        ),
+    ),
     eq(workingOrders.status, "open"),
     eq(workingOrders.source, "customer"),
   );

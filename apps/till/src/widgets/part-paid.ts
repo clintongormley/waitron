@@ -14,6 +14,7 @@ import { PAYMENT_METHODS, pendingRows } from "./bill-payments-list.js";
 
 interface PartPaid extends PaidContinuation {
   readonly payment: BillPaymentView;
+  readonly cancelOnline?: (id: string) => Promise<void>;
   readonly countPending?: (id: string) => Promise<void>;
   readonly checkPending?: (submissionId: string) => Promise<void>;
   readonly printer?: PayPrinter;

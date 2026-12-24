@@ -1,3 +1,4 @@
+import type { BillPaying } from "./table-pay-quote.js";
 import type { TillApi } from "../api/client.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "./draft-sync.js";
 import type { ReactiveControllerHost } from "lit";
@@ -33,7 +34,11 @@ export function watchPendingCard(
 export function heldRemainder(balance: BillBalance | null | undefined) {
   return balance?.outstanding === "0.00"
     ? balance.payments.find(
-        (p) => p.entry === "reader" && p.state === "pending" && !p.canChoose && !p.readerChoice,
+        (p) =>
+          (p.entry === "reader" || p.entry === "online") &&
+          p.state === "pending" &&
+          !p.canChoose &&
+          !p.readerChoice,
       )
     : undefined;
 }
@@ -72,6 +77,38 @@ export function watchReaderChoice(
     },
     hostDisconnected: stop,
   });
+}
+
+export function refreshedBill(
+  now: BillPaying,
+  balance: BillBalance,
+  taken: BillPaying["taken"],
+): BillPaying {
+  const onlineId = now.refusal?.onlineSubmissionId;
+  const cleared =
+    onlineId !== undefined &&
+    !balance.payments.some(
+      (p) =>
+        p.submissionId === onlineId &&
+        p.entry === "online" &&
+        p.state === "pending" &&
+        !p.stopRequested,
+    );
+  return { ...now, balance, taken, refusal: cleared ? null : now.refusal };
+}
+
+export function guestSettled(before: BillBalance | null | undefined, after: BillBalance) {
+  return (
+    after.status === "settled" &&
+    before?.payments.some(
+      (p) =>
+        p.entry === "online" &&
+        p.state === "pending" &&
+        after.payments.some(
+          (row) => row.submissionId === p.submissionId && row.state === "received",
+        ),
+    )
+  );
 }
 
 export function pendingReplacements(balance: BillBalance) {

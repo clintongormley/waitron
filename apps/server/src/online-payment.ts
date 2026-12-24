@@ -1,30 +1,50 @@
+import { reopenedColumn } from "./reopened-party-guard.js";
+import { assertBillHasNoUnsent } from "./bill-unsent.js";
+import { refusePaymentInFlight } from "./working-order-edit-state.js";
+import { storeSentReceiptLanguage } from "./till-sale.js";
 import type { KeyRing } from "@waitron/credentials";
+import { verifyVisit } from "./guest-visit.js";
 import { authenticateOrderKey } from "./collection-key.js";
 import type { PaymentPress, PaymentReply, PaymentStatus } from "./customer-menu-public.js";
 import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
 import {
   checkCheckout,
   checkoutDeclined,
+  checkoutUrl,
   checkoutFailure,
   recoverCheckout,
   requestCheckoutCancellation,
   releaseCheckout,
+  ONLINE_PAYMENT_HOLD_MS,
   onlinePaymentDue,
   saveCheckoutResult,
 } from "./online-payment-result.js";
 import { randomUUID } from "node:crypto";
 import { type BillPaymentsLoopDeps, settleFromProviderRow } from "./bill-payments-loop.js";
 import { and, eq, inArray } from "drizzle-orm";
-import { billPayments, workingOrders, withTransaction } from "@waitron/db";
+import {
+  type Database,
+  type Transaction,
+  billPayments,
+  workingOrders,
+  withTransaction,
+} from "@waitron/db";
 import { ONLINE_PAYMENT_PROVIDER } from "@waitron/composition";
 import type { PolledPaymentProvider } from "@waitron/payments";
-import { insertInitiated, payments, readPaymentsSettings } from "@waitron/payments";
+import {
+  findPaymentByBillPayment,
+  insertInitiated,
+  payments,
+  readPaymentsSettings,
+} from "@waitron/payments";
 import {
   AppError,
   hasCode,
   decimal,
   centsToDecimal,
   addDecimal,
+  subtractDecimal,
+  compareDecimal,
   decimalToCents,
   isValidEmail,
 } from "@waitron/shared";
@@ -36,7 +56,13 @@ import {
   findSubmission,
   requireOpenBill,
 } from "./bill-payments.js";
-import { confirmAllocation, invalid, MONEY } from "./bill-allocation.js";
+import {
+  GuestPaymentRefusal,
+  payingPhone,
+  paymentInProgress,
+  type PaymentVisit,
+} from "./guest-payment.js";
+import { money, ZERO, confirmAllocation, invalid, MONEY } from "./bill-allocation.js";
 import { fundsOf, readBillFigures, readHeld, refuseBillHoldingMoney } from "./bill-payment-rows.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { fingerprint } from "./parties.js";
@@ -48,6 +74,7 @@ import type { TradingContext } from "./trading-context.js";
 import type { Decimal } from "@waitron/shared";
 
 type OnlinePayment = {
+  visit?: PaymentVisit;
   workingOrderId: string;
   submissionId: string;
   applied: Decimal;
@@ -82,7 +109,13 @@ export async function reserveOnlinePayment(
     async (tx) => {
       const { nodeId } = cfg;
       const { workingOrderId, submissionId, applied, tip, receiptEmail } = request;
-      const print = fingerprint({ applied, tip, receiptEmail });
+      const { visit } = request;
+      const print = fingerprint({
+        applied,
+        tip,
+        receiptEmail,
+        ...(visit && { pass: visit.pass, language: visit.language }),
+      });
       const previous = await findSubmission(tx, workingOrderId, submissionId);
       if (previous.payment || previous.refund) {
         const row = matchingPayment(previous, workingOrderId, print);
@@ -104,23 +137,50 @@ export async function reserveOnlinePayment(
       if (used) throw new AppError("submission.id_reused", { submissionId });
       const reading = deps.clock.now();
       await checkTradingFor(tx, deps, cfg, reading);
+      const phoneId = visit ? await payingPhone(tx, visit, reading.instant, workingOrderId) : null;
       const [order] = await tx
-        .select({ source: workingOrders.source })
+        .select({
+          source: workingOrders.source,
+          reopened: reopenedColumn,
+          revision: workingOrders.revision,
+          receiptLocale: workingOrders.receiptLocale,
+        })
         .from(workingOrders)
         .where(eq(workingOrders.id, workingOrderId));
-      if (order?.source !== "customer")
+      if (!visit && order?.source !== "customer")
         throw new AppError("working_order.not_found", { workingOrderId });
       await requireOpenBill(tx, workingOrderId);
+      if (visit && order?.reopened)
+        throw new GuestPaymentRefusal(409, "bill.closed", { billId: workingOrderId });
       await refuseUnansweredCopiedBill(tx, [workingOrderId]);
       if (await onlinePaymentDue(tx, workingOrderId, reading.instant))
         throw new AppError("working_order.not_open", { workingOrderId });
-      await refuseBillHoldingMoney(tx, [workingOrderId]);
+      if (!visit) await refuseBillHoldingMoney(tx, [workingOrderId]);
       if (!isValidEmail(receiptEmail)) throw invalid("delivery.recipient");
       if (!emailAvailable) throw new AppError("invoice_delivery.email_unavailable", {});
       if (!MONEY.test(applied)) throw invalid("applied");
       if (!MONEY.test(tip)) throw invalid("tip");
       const { held, advances } = await readHeld(tx, [workingOrderId]);
       const figures = await readBillFigures(tx, workingOrderId, advances);
+      const funds = fundsOf(workingOrderId, figures.meal, held);
+      let amount = figures.meal;
+      if (phoneId) {
+        const pending = held.find(({ row }) => row.phoneId === phoneId && row.state === "pending");
+        if (pending) await paymentInProgress(tx, pending.row.id);
+        amount = money(
+          subtractDecimal(subtractDecimal(funds.total, funds.received), funds.reserved),
+        );
+        if (compareDecimal(amount, ZERO) <= 0 || compareDecimal(amount, applied) !== 0)
+          throw new GuestPaymentRefusal(409, "payment.amount_changed", {
+            owed: amount,
+            toBill: amount,
+          });
+      }
+      if (visit) {
+        await assertBillHasNoUnsent(tx, workingOrderId);
+        await refusePaymentInFlight(tx, [workingOrderId]);
+        await storeSentReceiptLanguage(tx, workingOrderId, order!, visit.language);
+      }
       await checkIssuable(
         tx,
         deps,
@@ -133,8 +193,8 @@ export async function reserveOnlinePayment(
         },
       );
       confirmAllocation(
-        fundsOf(workingOrderId, figures.meal, held),
-        { kind: "contribution", amount: figures.meal, payment: { method: "card", addedTip: tip } },
+        funds,
+        { kind: "contribution", amount, payment: { method: "card", addedTip: tip } },
         (await readPaymentsSettings(tx)).doc,
         { applied, tip },
       );
@@ -148,6 +208,7 @@ export async function reserveOnlinePayment(
           workingOrderId,
           submissionId,
           fingerprint: print,
+          phoneId,
           kind: "contribution",
           method: "card",
           applied: decimalToCents(applied),
@@ -212,7 +273,8 @@ export async function startOnlinePayment(
       return { state: await captureStatus(deps.db, saved!.billPaymentId!) };
     if (saved!.state !== "initiated" || saved!.externalRef !== null || saved!.cancelRequestedAt)
       return waiting;
-    const due = () => onlinePaymentDue(deps.db, request.workingOrderId, deps.clock.now().instant);
+    const due = () =>
+      onlinePaymentDue(deps.db, request.workingOrderId, deps.clock.now().instant, saved!.id);
     if (await due()) return waiting;
     const input = { paymentRef, amount: addDecimal(request.applied, request.tip), currency: "EUR" };
     const result = await (
@@ -244,7 +306,7 @@ export async function startOnlinePayment(
       }
       return { state: "paid" } as const;
     }
-    if (result.state === "pending" && result.url && !(await due()))
+    if (result.state === "pending" && result.url && !changed.stopping && !(await due()))
       return { state: "pending", url: result.url, declined: result.declined } as const;
     return waiting;
   }
@@ -264,9 +326,20 @@ async function answerWithin<T, W>(work: Promise<T>, ms: number, waiting: W) {
   }
 }
 
+export async function stopPhonePayment(
+  deps: BillPaymentsLoopDeps,
+  billId: string,
+  paymentId: string,
+) {
+  const row = await withTransaction(deps.db, (tx) => findPaymentByBillPayment(tx, paymentId));
+  if (row?.state !== "initiated") return "unavailable";
+  const result = await refreshOnlinePayment(deps, undefined, billId, row.paymentRef, "back");
+  return result === "waiting" ? "requested" : "unavailable";
+}
+
 export async function refreshOnlinePayment(
   deps: BillPaymentsLoopDeps,
-  provider: PolledPaymentProvider,
+  provider: PolledPaymentProvider | undefined,
   workingOrderId: string,
   paymentRef: string,
   action: "back" | "return",
@@ -281,7 +354,13 @@ export async function refreshOnlinePayment(
   const [row] = await deps.db.select().from(payments).where(key);
   if (!row?.billPaymentId) throw new AppError("working_order.not_found", { workingOrderId });
   if (released(row)) {
-    if (action === "return" && row.checkoutId && !row.externalRef && !deps.clockUnconfirmed?.())
+    if (
+      provider &&
+      action === "return" &&
+      row.checkoutId &&
+      !row.externalRef &&
+      !deps.clockUnconfirmed?.()
+    )
       await checkCheckout(
         deps,
         row,
@@ -302,15 +381,16 @@ export async function refreshOnlinePayment(
       return null;
     row.cancelRequestedAt = now.toISOString();
   }
-  if (deps.clockUnconfirmed?.()) return "waiting";
-  const work = refresh(row);
+  // The till leaves the saved cancellation for the payment worker, which has the venue credentials.
+  if (!provider || deps.clockUnconfirmed?.()) return "waiting";
+  const work = refresh(row, provider);
   return action === "back" ? answerWithin(work, 500, "waiting" as const) : work;
 
-  async function refresh(row: typeof payments.$inferSelect) {
+  async function refresh(row: typeof payments.$inferSelect, client: PolledPaymentProvider) {
     const release = await checkCheckout(
       deps,
       row,
-      async () => provider,
+      async () => client,
       now,
       () => deps.admission.snapshot().state !== "ready",
     );
@@ -369,35 +449,91 @@ export function collectionPaymentReturn(
   };
 }
 
+const paymentFields = {
+  state: payments.state,
+  resolutionOutcome: payments.resolutionOutcome,
+  checkoutId: payments.checkoutId,
+  externalRef: payments.externalRef,
+  stopping: payments.cancelRequestedAt,
+  bill: billPayments.state,
+  paymentRef: payments.paymentRef,
+  amount: payments.amount,
+  createdAt: payments.createdAt,
+};
+
+function publicPayments(tx: Transaction) {
+  return tx
+    .select(paymentFields)
+    .from(payments)
+    .innerJoin(billPayments, eq(payments.billPaymentId, billPayments.id));
+}
+
+function paymentStatus(
+  db: Database,
+  row: Awaited<ReturnType<typeof publicPayments>>[number],
+): PaymentStatus {
+  if (row.state === "refunded") return { state: "refunded", declined: false };
+  if (released(row)) return { state: row.externalRef ? "waiting" : "stopped", declined: false };
+  if (row.bill === "received") return { state: "paid", declined: false };
+  if (row.state !== "initiated" || row.externalRef) return { state: "waiting", declined: false };
+  return {
+    state: row.checkoutId || row.stopping ? "waiting" : "starting",
+    declined: checkoutDeclined(db, row.paymentRef),
+  };
+}
+
+function stopTime(createdAt: string) {
+  return new Date(Date.parse(createdAt) + ONLINE_PAYMENT_HOLD_MS).toISOString();
+}
+
+export async function phonePayments(
+  tx: Transaction,
+  db: Database,
+  billId: string,
+  phoneId: string,
+  now: Date,
+) {
+  const rows = await publicPayments(tx).where(
+    and(
+      eq(payments.provider, ONLINE_PAYMENT_PROVIDER),
+      eq(payments.source, "customer"),
+      eq(payments.workingOrderId, billId),
+      eq(billPayments.phoneId, phoneId),
+    ),
+  );
+  return rows.map((row) => {
+    const status = paymentStatus(db, row);
+    const stopsAt = stopTime(row.createdAt);
+    const amount = centsToDecimal(row.amount);
+    const canPay =
+      status.state === "waiting" &&
+      row.state === "initiated" &&
+      !row.externalRef &&
+      !row.stopping &&
+      now.getTime() < Date.parse(stopsAt);
+    return {
+      paymentId: row.paymentRef,
+      ...status,
+      amount,
+      toBill: amount,
+      tip: "0.00",
+      stopsAt,
+      payUrl: canPay ? checkoutUrl(db, row.paymentRef) : null,
+    };
+  });
+}
+
 export function collectionPaymentReader(db: BillPaymentDeps["db"]) {
   return async (paymentRef: string): Promise<PaymentStatus | null> => {
-    const [row] = await db
-      .select({
-        state: payments.state,
-        resolutionOutcome: payments.resolutionOutcome,
-        checkoutId: payments.checkoutId,
-        externalRef: payments.externalRef,
-        stopping: payments.cancelRequestedAt,
-        bill: billPayments.state,
-      })
-      .from(payments)
-      .innerJoin(billPayments, eq(payments.billPaymentId, billPayments.id))
-      .where(
-        and(
-          eq(payments.provider, ONLINE_PAYMENT_PROVIDER),
-          eq(payments.source, "customer"),
-          eq(payments.paymentRef, paymentRef),
-        ),
-      );
+    const [row] = await publicPayments(db).where(
+      and(
+        eq(payments.provider, ONLINE_PAYMENT_PROVIDER),
+        eq(payments.source, "customer"),
+        eq(payments.paymentRef, paymentRef),
+      ),
+    );
     if (!row) return null;
-    if (row.state === "refunded") return { state: "refunded", declined: false };
-    if (released(row)) return { state: row.externalRef ? "waiting" : "stopped", declined: false };
-    if (row.bill === "received") return { state: "paid", declined: false };
-    if (row.state !== "initiated" || row.externalRef) return { state: "waiting", declined: false };
-    return {
-      state: row.checkoutId || row.stopping ? "waiting" : "starting",
-      declined: checkoutDeclined(db, paymentRef),
-    };
+    return paymentStatus(db, row);
   };
 }
 
@@ -407,15 +543,48 @@ export function collectionPaymentWriter(
   provider: PolledPaymentProvider,
 ) {
   return async (key: string, press: PaymentPress, origin: string): Promise<PaymentReply | null> => {
-    const order = await withTransaction(deps.db, (tx) =>
-      authenticateOrderKey(tx, ring, key, deps.clock.now().instant.getTime()),
-    );
+    const table = "table" in press ? press.table : undefined;
+    const order = table
+      ? {
+          workingOrderId: table.billId,
+          receiptEmail: table.receipt.email,
+          payBy: null,
+          expired: false,
+          copied: false,
+        }
+      : await withTransaction(deps.db, async (tx) => {
+          const now = deps.clock.now().instant.getTime();
+          const collection = await authenticateOrderKey(tx, ring, key, now);
+          if (!("paymentId" in press) || !("error" in collection) || collection.status !== 401)
+            return collection;
+          const visit = await verifyVisit(tx, ring, key, now);
+          if ("error" in visit) return visit;
+          const [own] = await tx
+            .select({ workingOrderId: billPayments.workingOrderId })
+            .from(billPayments)
+            .innerJoin(payments, eq(payments.billPaymentId, billPayments.id))
+            .where(
+              and(
+                eq(payments.provider, ONLINE_PAYMENT_PROVIDER),
+                eq(payments.source, "customer"),
+                eq(payments.paymentRef, press.paymentId),
+                eq(billPayments.phoneId, visit.phoneId),
+              ),
+            );
+          if (!own) return collection;
+          return { ...own, receiptEmail: "", payBy: null, expired: false, copied: false };
+        });
     if ("error" in order) return { status: order.status, error: { code: order.error, params: {} } };
     const { workingOrderId, receiptEmail, payBy } = order;
     const start = "submissionId" in press;
     const saved = (condition: ReturnType<typeof eq>) =>
       deps.db
-        .select({ paymentId: payments.paymentRef, amount: payments.amount })
+        .select({
+          paymentId: payments.paymentRef,
+          amount: payments.amount,
+          createdAt: payments.createdAt,
+          phoneId: billPayments.phoneId,
+        })
         .from(payments)
         .innerJoin(billPayments, eq(payments.billPaymentId, billPayments.id))
         .where(
@@ -437,7 +606,8 @@ export function collectionPaymentWriter(
           workingOrderId,
           receiptEmail,
           submissionId: press.submissionId,
-          applied: decimal(press.expectedTotal),
+          applied: decimal("table" in press ? press.table.toBill : press.expectedTotal),
+          ...(table && { visit: { ring, pass: key, language: table.receipt.language } }),
           tip: decimal("0"),
         };
         if (savedOnly) {
@@ -454,7 +624,21 @@ export function collectionPaymentWriter(
         } else result = await startOnlinePayment(deps, deps.cfg, request, provider, origin);
       }
     } catch (error) {
+      if (error instanceof GuestPaymentRefusal)
+        return { status: error.status, error: { code: error.code, params: error.params } };
       if (!(error instanceof AppError)) throw error;
+      if (
+        table &&
+        (error.code === "bill.payments_received" || error.code === "working_order.not_open")
+      )
+        return { status: 409, error: { code: "bill.closed", params: { billId: workingOrderId } } };
+      if (
+        table &&
+        ["bill.unsent_dishes", "bill.refund_in_progress", "order.payment_in_flight"].includes(
+          error.code,
+        )
+      )
+        return { status: 409, error: { code: error.code, params: { billId: workingOrderId } } };
       if (hasCode(error, "bill.allocation_changed")) {
         const toBill = error.params.preview.applied;
         return {
@@ -530,7 +714,7 @@ export function collectionPaymentWriter(
         amount,
         toBill: amount,
         tip: "0.00",
-        stopsAt: payBy,
+        stopsAt: row.phoneId ? stopTime(row.createdAt) : payBy,
       },
     };
   };

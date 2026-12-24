@@ -215,6 +215,8 @@ export const galicianPay = {
   "bill_pay.state_pending": "Aínda sen resposta",
   "bill_pay.state_received": "Recibido",
   "bill_pay.stop_refused": "Non se puido deter o lector.",
+  "bill_pay.online_held": "Esta conta estase a pagar en liña.",
+  "bill_pay.online_failed": "Non se puido cancelar o pagamento.",
   "bill_pay.stop_requested": "Solicitouse a cancelación. Comprobando o pagamento…",
   "bill_pay.stop_unavailable": "O lector non está listo para cancelar.",
   "bill_pay.stop_unavailable_at_reader":

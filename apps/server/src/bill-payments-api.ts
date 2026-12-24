@@ -1,3 +1,4 @@
+import { stopPhonePayment } from "./online-payment.js";
 import { closeMissingCharge } from "./missing-reader-charge.js";
 import { mountRestoredCard } from "./bill-payments-restored.js";
 import { issueCountedBill } from "./meal-end.js";
@@ -57,7 +58,7 @@ import { keepOverpaidAsTip } from "./bill-overpaid.js";
 import { takeOffBookingAdvance } from "./booking-advance-take-off.js";
 import { overrideToCheck, withCheck, withPinCheckAhead } from "./pin-check-ahead.js";
 import type { BillRefundRequest } from "./bill-refunds.js";
-import { assertProfileAction, assertTakesTender } from "./device-session.js";
+import { assertProfileAction, assertTakesTender, takesPayment } from "./device-session.js";
 import { readGuestCountChoice } from "./receipt-guests.js";
 import type { Logger } from "./logger.js";
 import { resolveCardCollector } from "./till-card-collector.js";
@@ -855,10 +856,16 @@ export function mountBillPaymentsApi(
     run(c, log, async () => {
       const session = await requireSession(deps, c, { permission: "payment.take" });
       await assertRequestDevice(deps, c, session);
-      assertTakesTender(session.device, "reader-card");
+      if (!takesPayment(session.device))
+        throw new AppError("device.forbidden_action", { action: "pay" });
       const id = requireBillParam(c.req.param("id"));
       await gateZones(deps, session, [{ orderId: id }]);
       const submissionId = submissionIdOf({ submissionId: c.req.param("submissionId") });
+      const { payment } = await findSubmission(deps.db, id, submissionId);
+      if (payment?.phoneId && payment.workingOrderId === id && payment.state === "pending") {
+        return c.json({ outcome: await stopPhonePayment(deps, id, payment.id) });
+      }
+      assertTakesTender(session.device, "reader-card");
       const active = readerStops.get(`${id}/${submissionId}`);
       if (active?.sessionId !== session.sessionId || active.deviceId !== session.deviceId)
         return c.json({ outcome: "unavailable" });

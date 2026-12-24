@@ -187,6 +187,7 @@ const COLUMNS: Record<string, { readonly in: string[]; readonly out: string[] }>
     ],
     out: [
       "submission_id",
+      "phone_id",
       "fingerprint",
       "kind",
       "share_of",

@@ -32,7 +32,7 @@ import {
 import { requestBillReaderStop, type BillReaderStop } from "./bill-reader-stop.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
 import type { TillDocumentDelivery } from "../screens/till-document-delivery.js";
-import { pendingReplacements, watchPendingCard } from "./pending-card-watch.js";
+import * as pending from "./pending-card-watch.js";
 import type { TillApi } from "../api/client.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "./draft-sync.js";
 import * as reader from "./presented-reader.js";
@@ -243,7 +243,12 @@ export class BillPaymentResults {
         const payment = receivedContribution(balance, taken);
         if (payment) taken = receivedPart(payment, taken);
       }
-      this.app.billPaying = { ...now, balance, taken };
+      if (!now.busy && !now.refunding && pending.guestSettled(now.balance, balance)) {
+        this.app.closeBillPaying();
+        this.app.releasePaidBill(now);
+      } else {
+        this.app.billPaying = pending.refreshedBill(now, balance, taken);
+      }
       this.#shownBalanceAt = Math.max(this.#shownBalanceAt, sentAt);
     }
     const freed =
@@ -266,7 +271,7 @@ export class BillPaymentResults {
       pending: new Map([[paymentId, taken]]),
       out: false,
       retry: false,
-      stop: watchPendingCard(this.app.live(), {
+      stop: pending.watchPendingCard(this.app.live(), {
         retry: () => reread.retry,
         run: () => this.#refreshPendingPayment(reread),
       }),
@@ -981,7 +986,7 @@ export class BillPaymentResults {
     const id = paidOn ?? open.billId;
     const document = settlementForPaidBill(open, payment, context, atCounter);
     const balance = context.balance ?? open.balance;
-    if (balance?.workingOrderId === id && pendingReplacements(balance).length)
+    if (balance?.workingOrderId === id && pending.pendingReplacements(balance).length)
       document.earlierCards = { balance, api: this.app.api(), live: this.app.live() };
     if (split) void this.app.printOwedReceipt(id);
     this.app.placement().showTicket(id, open.printed !== true, document);

@@ -1499,6 +1499,7 @@ CREATE TABLE `bill_payments` (
 	`id` text PRIMARY KEY NOT NULL,
 	`working_order_id` text NOT NULL,
 	`submission_id` text NOT NULL,
+	`phone_id` text,
 	`fingerprint` text NOT NULL,
 	`kind` text NOT NULL,
 	`share_of` integer,
@@ -3296,10 +3297,14 @@ BEGIN
     WHERE s.id = new.sale_id AND s.source = 'customer' AND s.operator_id IS NULL
       AND EXISTS (
         SELECT 1 FROM tenders t JOIN bill_payments b ON b.id = t.bill_payment_id
-        WHERE t.sale_id = s.id AND b.receipt_email = new.recipient)
+        WHERE t.sale_id = s.id AND b.source = 'customer' AND b.receipt_email = new.recipient
+          AND ((b.phone_id IS NOT NULL AND b.id = new.request_key AND b.remaining_after = 0)
+            OR (b.phone_id IS NULL AND NOT EXISTS (
+              SELECT 1 FROM tenders other JOIN bill_payments p ON p.id = other.bill_payment_id
+              WHERE other.sale_id = s.id AND p.source IS NOT 'customer'))))
       AND NOT EXISTS (
         SELECT 1 FROM tenders t LEFT JOIN bill_payments b ON b.id = t.bill_payment_id
-        WHERE t.sale_id = s.id AND (b.source IS NOT 'customer' OR b.state IS NOT 'received'))
+        WHERE t.sale_id = s.id AND b.state IS NOT 'received')
   ) AND new.generation = 1;
   -- The payment address is cleared once the original is queued.
   SELECT raise(abort, 'CHECK constraint failed: invoice_deliveries_person_ck')
@@ -3394,6 +3399,7 @@ BEGIN
           WHERE bill_payment_id = old.id AND state = 'pending')))
     AND new.submission_id IS old.submission_id
     AND new.fingerprint IS old.fingerprint
+    AND new.phone_id IS old.phone_id
     AND new.kind IS old.kind
     AND new.share_of IS old.share_of
     AND new.method IS old.method

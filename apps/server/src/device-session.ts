@@ -435,13 +435,12 @@ const PAYMENT_ACTIONS = [
   "hand-keyed-card-payment",
 ] as const satisfies readonly ProfileAction[];
 
-/** Whether `device` takes orders or any payment; `null` (no device) counts as one that does. */
+export function takesPayment(device: DeviceBinding | null): boolean {
+  return device === null || PAYMENT_ACTIONS.some((action) => profileAllows(device, action));
+}
+
 export function takesOrdersOrPayment(device: DeviceBinding | null): boolean {
-  return (
-    device === null ||
-    profileAllows(device, "take-orders") ||
-    PAYMENT_ACTIONS.some((action) => profileAllows(device, action))
-  );
+  return device === null || profileAllows(device, "take-orders") || takesPayment(device);
 }
 
 /** Whether `device` may email a sale's document on the till's delivery routes (`/deliveries` and its

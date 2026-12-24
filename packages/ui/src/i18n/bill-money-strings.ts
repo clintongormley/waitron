@@ -5,6 +5,7 @@ export function billMoneyWords(locale: string) {
       return {
         "bill_pay.method_booking": "Pago de la reserva",
         "bill_pay.refund_failed_row": "No se completó",
+        "bill_pay.online_pending": "Pago en línea en curso",
         "bill_pay.refund_waiting": "Esperando al proveedor de pagos",
         "bill_pay.return_card": "Devolución de {amount} a la tarjeta",
         "bill_pay.return_cash": "Devolución de {amount} en efectivo",
@@ -40,6 +41,7 @@ export function billMoneyWords(locale: string) {
       return {
         "bill_pay.method_booking": "Pagament de la reserva",
         "bill_pay.refund_failed_row": "No s’ha completat",
+        "bill_pay.online_pending": "Pagament en línia en curs",
         "bill_pay.refund_waiting": "Pendent de resposta del proveïdor de la targeta",
         "bill_pay.return_card": "Devolució de {amount} a la targeta",
         "bill_pay.return_cash": "Devolució de {amount} en efectiu",
@@ -74,6 +76,7 @@ export function billMoneyWords(locale: string) {
       return {
         "bill_pay.method_booking": "Pagamento da reserva",
         "bill_pay.refund_failed_row": "Non se completou",
+        "bill_pay.online_pending": "Pagamento en liña en curso",
         "bill_pay.refund_waiting": "Á espera do provedor de tarxetas",
         "bill_pay.return_card": "Devolución de {amount} á tarxeta",
         "bill_pay.return_cash": "Devolución de {amount} en efectivo",
@@ -108,6 +111,7 @@ export function billMoneyWords(locale: string) {
       return {
         "bill_pay.method_booking": "Booking payment",
         "bill_pay.refund_failed_row": "Did not go through",
+        "bill_pay.online_pending": "Being paid online",
         "bill_pay.refund_waiting": "Waiting for the card provider",
         "bill_pay.return_card": "Refund of {amount} to the card",
         "bill_pay.return_cash": "Refund of {amount} in cash",
