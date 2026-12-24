@@ -85,6 +85,7 @@ export interface GiveBackRequest {
   cashInstead?: true;
   /** The cancels the window was opened filled in with. */
   fromCancel?: string[];
+  cancelCollectionId?: string;
   /** Where the corrective full invoice goes. */
   correctiveDelivery?: PressedCorrectiveDelivery;
 }

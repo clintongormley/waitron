@@ -63,6 +63,7 @@ files:
 - apps/server/src/working-order-counter.ts
 - apps/server/src/partial-corrective.ts
 - apps/server/src/guide/*/table-service.md
+- apps/till/src/api/give-back-client.test.ts
 - apps/till/src/api/find-bill-api.ts
 - apps/till/src/api/give-back-types.ts
 - apps/till/src/screens/counter-paid-order.ts

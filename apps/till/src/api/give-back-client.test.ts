@@ -168,3 +168,26 @@ it("lists the approvers holding every right a give-back needs", async () => {
     "/api/adjustment-approvers?permission=sale.refund&permission=sale.rectify",
   );
 });
+
+it("keeps the collection cancellation on the confirmed card refund", async () => {
+  const fetcher = vi.fn().mockResolvedValue(response({ parts: [] }));
+  await new TillApi("", fetcher).giveBack("sale-1", {
+    request: {
+      purpose: "goodwill",
+      amount: "25.00",
+      extra: "3.00",
+      way: "card-1",
+      cancelCollectionId: "order-1",
+    },
+    reasonId: "reason-1",
+    note: null,
+    expected: [{ kind: "correction", amount: "25.00", way: "card-1", lineIds: [] }],
+    submissionIds: { refund: "a", extra: "b", correction: "c", leg: "d" },
+  });
+  expect(JSON.parse(fetcher.mock.calls[0]![1].body as string)).toMatchObject({
+    cancelCollectionId: "order-1",
+    way: "card-1",
+    amount: "25.00",
+    extra: "3.00",
+  });
+});
