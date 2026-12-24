@@ -1,6 +1,8 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { URL } from "node:url";
+import { runInNewContext } from "node:vm";
+import { parse } from "yaml";
 import { describe, expect, it } from "vitest";
 import { createVitest } from "vitest/node";
 import serverConfig from "../apps/server/vitest.config.ts";
@@ -317,15 +319,23 @@ describe("apps/server's wiring", () => {
 describe("duration packing across package projects", () => {
   const workflow = readFileSync(new URL("../.github/workflows/ci.yml", import.meta.url), "utf8");
   it.each([
-    ["apps/dashboard", "test-dashboard"],
-    ["apps/till", "test-till"],
+    ["apps/dashboard", "test-dashboard", "true", 7],
+    ["apps/dashboard", "test-dashboard", "false", 6],
+    ["apps/till", "test-till", "true", 12],
   ])(
-    "%s packs each discovered project spec once with its own timing table",
-    async (dir, job) => {
+    "%s packs each discovered project spec once with its own timing table (%s full=%s)",
+    async (dir, job, full, expected) => {
       const root = join(import.meta.dirname, "..", dir);
-      const count = workflow
-        .match(new RegExp(`^  ${job}:[\\s\\S]*?shard: \\[([^\\]]+)\\]`, "m"))[1]
-        .split(",").length;
+      const matrix = parse(workflow).jobs[job].strategy.matrix.shard;
+      const shards = Array.isArray(matrix)
+        ? matrix
+        : runInNewContext(matrix.slice(4, -3), {
+            fromJSON: JSON.parse,
+            needs: { changes: { outputs: { full } } },
+          });
+      expect(Array.isArray(shards)).toBe(true);
+      const count = shards.length;
+      expect(count).toBe(expected);
       const vitest = await createVitest("test", { root, watch: false });
       try {
         const specs = await vitest.globTestSpecifications();
