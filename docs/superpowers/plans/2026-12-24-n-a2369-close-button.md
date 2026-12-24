@@ -264,7 +264,7 @@ Design rule change: P3's Text 9, the Order screen's pointer to frames `1` to `1e
 
 Land-check:
 product: 700-1050
-tests: 1800-3200
+tests: 1800-3600
 files:
 - apps/server/src/bill-payment-types.ts
 - apps/server/src/bill-payments-api.ts
