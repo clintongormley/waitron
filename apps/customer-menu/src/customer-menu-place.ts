@@ -123,7 +123,8 @@ export function orderPlace(
   return html`<div class="place" role="status" ?data-closed=${closed}>
     <wt-icon name="bag" size="lg" aria-hidden="true"></wt-icon>
     <div>
-      <strong>${closed ? (collection?.ordering.state === "paused" ? words.text.ordersPaused : words.text.ordersClosed) : words.text.collect}</strong
+      <strong
+        >${closed ? (collection?.ordering.state === "paused" ? words.text.ordersPaused : words.text.ordersClosed) : words.text.collect}</strong
       >${timing ? html`<div>${timing}</div>` : nothing}
     </div>
   </div>`;

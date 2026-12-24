@@ -73,11 +73,13 @@ type Quote = {
 };
 
 async function changedOrder(error: unknown): Promise<Quote | Pause> {
-  if (!(error instanceof Response) || error.status !== 409) throw error;
+  if (!(error instanceof Response) || ![400, 409].includes(error.status)) throw error;
   const {
     error: { code, params },
   } = (await error.json()) as { error: { code: string; params: Quote | Pause } };
   if (code === "ordering.not_open" && "state" in params && params.state === "paused") return params;
+  if (code === "ordering.not_open" || code === "request.invalid")
+    return { differences: [{ what: code, key: null }], lines: [] };
   if (code !== "order.changed" || "state" in params) throw error;
   return params;
 }
@@ -446,15 +448,17 @@ export class GuestBasket {
         }}
       ></wt-input>`;
     const message =
-      result?.what === "failed"
-        ? text.checkFailed
-        : sameBasket && (result?.what === "price" || result?.priceChanged)
-          ? text.priceChanged!.replace("{price}", total)
-          : result &&
-              ((!result.key && ["sold_out", "choice"].includes(result.what)) ||
-                (result.key && result.what === "time_closed"))
-            ? text.choiceChanged
-            : "";
+      result?.what === "request.invalid"
+        ? text.orderRejected
+        : result?.what === "failed"
+          ? text.checkFailed
+          : sameBasket && (result?.what === "price" || result?.priceChanged)
+            ? text.priceChanged!.replace("{price}", total)
+            : result &&
+                ((!result.key && ["sold_out", "choice"].includes(result.what)) ||
+                  (result.key && result.what === "time_closed"))
+              ? text.choiceChanged
+              : "";
     const quantity = availableLines.reduce((n, line) => n + line.count, 0);
     const stepper = (
       id: string,

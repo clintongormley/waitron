@@ -511,6 +511,7 @@ function showMenu(
             if (!response.ok) throw new Error("Order unavailable");
             const view = (await response.json()) as OrderView;
             if (!current()) return;
+            failures = 0;
             if (view.state === "cancelled" || view.state === "expired") confirmed = true;
             waiting = false;
             if (view.state === "expired" || view.state === "cancelled" || view.state === "received")
