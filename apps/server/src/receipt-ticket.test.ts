@@ -4033,18 +4033,18 @@ describe("the full invoice's item table on roll paper (A663)", () => {
   it.each([
     {
       printer: PRINTER_80,
-      rows: ["200 g Jamón ibérico de    81,82/kg   16,36", "      bellota"],
+      rows: ["200 g Iberian ham with    81,82/kg   16,36", "      olive bread"],
     },
     {
       printer: PRINTER_58,
-      rows: ["200 g Jamón ibérico de bellota", "              81,82/kg   16,36"],
+      rows: ["200 g Iberian ham with olive", "      bread", "              81,82/kg   16,36"],
     },
   ])("reads a weighed dish in grams and prices it per kg on $printer.paperWidth", (paper) => {
     const input = structuredClone(FULL_INVOICE_FIXTURE);
     input.printer = paper.printer;
     input.result.lines = [
       {
-        descriptions: { "es-ES": "Jamón ibérico de bellota" },
+        descriptions: { "es-ES": "Iberian ham with olive bread" },
         quantity: "0.2",
         unitName: { es: "kg" },
         hardwareUnit: "kg",
