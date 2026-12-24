@@ -984,6 +984,17 @@ export class CloudServicesScreen extends LitElement {
           (asking) => (this.confirmingStop = asking),
           () => void this.#run(() => this.api.revokeCloudConnection()),
         )}
+        ${
+          // Only once both cards are known to be absent, so no first answer moves the link into a card.
+          s.accountUrl &&
+          readsBilling(s) &&
+          this.billing === null &&
+          (this.emergency === null || !this.#emergencyKey)
+            ? html`<a href=${s.accountUrl} target="_blank" rel="noopener noreferrer"
+                >${t("cloud.account")}</a
+              >`
+            : nothing
+        }
       </div>`;
   }
   #errorLine(code: string | null | undefined) {

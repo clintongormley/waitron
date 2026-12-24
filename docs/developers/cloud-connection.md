@@ -346,7 +346,8 @@ available. A 404 whose body carries Cloud's own code (`{"error":"not_found"}`) m
 not offer the read: the box answers `null` and the screen draws no section. Any other 404 is a
 failure. The section is also absent until the first answer, and a failure after a `null` does not
 bring it back. **Emergency start in Cloud** follows the same rules, and its `null` also drops the
-emergency facts the box remembered in memory. The signing vector is `apps/server/test/billing-display-vector.json`, a copy of the
+emergency facts the box remembered in memory. With both sections absent, **Open Cloud account** stands
+beside **Refresh status** instead. The signing vector is `apps/server/test/billing-display-vector.json`, a copy of the
 contract's.
 
 ## Emergency entrance facts

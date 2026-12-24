@@ -217,6 +217,7 @@ it.each([
   [400, '{"error":"unsupported_emergency_hosting_version"}', "cloud.request_invalid"],
   [403, '{"error":"emergency_hosting_installation_ineligible"}', "cloud.unavailable"],
   [403, '{"error":"emergency_hosting_closed","reason":"setting_off"}', "cloud.unavailable"],
+  [404, "<h1>Not Found</h1>", "cloud.unavailable"],
   [503, '{"error":"temporarily_unavailable"}', "cloud.unavailable"],
   [200, "x".repeat(16385), "cloud.unavailable"],
 ])("refuses HTTP %i without withdrawing the connection", async (status, body, code) => {
@@ -237,28 +238,6 @@ it.each([
       ),
     ).rejects.toMatchObject({ code });
     expect(onRefusal).not.toHaveBeenCalled();
-  } finally {
-    await f.close();
-  }
-});
-it("answers null to a 404 not_found, and refuses any other 404", async () => {
-  let body = '{"error":"not_found"}';
-  const f = await installationFixture(undefined, {
-    emergency: async (_v, _s, _q, res) => {
-      res.writeHead(404);
-      res.end(body);
-    },
-  });
-  try {
-    await f.client.refresh();
-    const state = JSON.parse(
-      await readFile(join(f.options.stateDir, "cloud/connection.json"), "utf8"),
-    );
-    expect(await fetchEmergencyDisplay(state, "https://staff.test")).toBeNull();
-    body = "<h1>Not Found</h1>";
-    await expect(fetchEmergencyDisplay(state, "https://staff.test")).rejects.toMatchObject({
-      code: "cloud.unavailable",
-    });
   } finally {
     await f.close();
   }

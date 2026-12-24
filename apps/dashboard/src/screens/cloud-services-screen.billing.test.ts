@@ -405,39 +405,3 @@ it("forgets the plan when access stops, so a later connection never shows the ol
   release();
   await expect.poll(() => rows(el).length).toBe(6);
 });
-
-it("draws no plan card until the first answer, and none while Cloud does not offer it", async () => {
-  let release!: (response: Response) => void;
-  let next: Reply = () =>
-    new Promise<Response>((resolve) => {
-      release = resolve;
-    });
-  const { api, calls } = screenApi(Response.json(connected()), () => (next as () => Response)());
-  const { el } = await open(api);
-  const billingReads = () => calls.filter(isBilling).length;
-  await expect.poll(billingReads).toBe(1);
-  // Longer than the shared loading line waits before it shows.
-  await new Promise((r) => setTimeout(r, 600));
-  expect(el.shadowRoot!.textContent).toContain("Cloud access active");
-  expect(section(el)).toBeNull();
-  release(Response.json(null));
-  await new Promise((r) => setTimeout(r, 50));
-  await el.updateComplete;
-  expect(section(el)).toBeNull();
-  const read = async (reply: () => Response) => {
-    next = reply;
-    const before = billingReads();
-    api.liveData.refresh();
-    await expect.poll(billingReads).toBe(before + 1);
-    await new Promise((r) => setTimeout(r, 50));
-    await el.updateComplete;
-  };
-  const down = () =>
-    Response.json({ error: { code: "cloud.unavailable", params: {} } }, { status: 503 });
-  await read(down);
-  expect(section(el)).toBeNull();
-  await read(() => Response.json(answer()));
-  await expect.poll(() => rows(el).length).toBe(6);
-  await read(() => Response.json(null));
-  await expect.poll(() => section(el)).toBeNull();
-});
