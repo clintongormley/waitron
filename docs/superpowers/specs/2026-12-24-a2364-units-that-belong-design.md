@@ -56,7 +56,8 @@ built on `main`; amounts after a name, 16 December 2026 (DESIGN.md, Quantities a
 product, a second saved code on every line, and a control in every language. It can be added later
 without changing anything already sold. Recommended: without it.
 
-**A middle way:** typed in grams, read as `950 g` below one kilogram and `1.25 kg` from there up. It needs
+**A middle way:** typed in grams, read as `950 g` below one kilogram and `1.25 kg` from there up (`950 ml`, `1.25 l`).
+Large amounts are easier to read. It needs
 no setting and stores the same thing, but what is typed and what is read differ, and one bill can mix both.
 
 ## 4. How 200 g at €90.00/kg is stored and added up
@@ -81,14 +82,17 @@ prices, 1 g to 20 kg) gave no difference. But it fails badly wherever a place is
 
 Stored in kilograms, a missed place says `0.2 kg`: untidy, but true.
 
-**Two faults on `main` that this touches:**
+**Two things found on `main` on the way:**
 
-- **A dish priced per millilitre or gram is already treated as countable.** €1.00 off 200 ml at €0.09/ml
-  splits it into two rows of 100 ml (tried), and part of it passes the first cancel check where part of
-  a kilogram dish is refused. "Is this measured?" must read the saved code, not the decimals.
+- **€1.00 off 200 ml at €0.09/ml splits it into two rows of 100 ml. That stays.** Unit prices are whole
+  cents, so on one row the discount would come to €0.00 (tried twice). The two rows take exactly €1.00.
 - **A saved, unsent order does not know its unit.** If a product's price changes from per kilogram to per
-  gram, a saved `2` would be read as 2 g (by reading, `draft-lines.ts:158`). The saved order keeps the
-  code, and a line whose code no longer matches needs its amount typed again.
+  gram, a saved `2` is read as 2 g at €0.18 (tried). The menu check names the dish and its new total, but
+  not the unit. The saved order keeps the code, and a line whose code no longer matches needs its amount
+  typed again. A dish that is merely not on offer at that moment keeps its code and is not blocked.
+
+"Is this order line measured?" is already saved as `count_as_portions`, which also covers a venue's own
+units.
 
 ## 5. The screens
 
@@ -100,7 +104,7 @@ Stored in kilograms, a missed place says `0.2 kg`: untidy, but true.
   filter ignores them. They leave the Translations page, and a configuration import does not change them.
   The help text becomes "Built-in units can't be edited or deleted. Your own units can." («Las unidades
   integradas no se pueden editar ni eliminar. Las tuyas sí.»), and the products window's subtitle only
-  "15 products".
+  "15 products" («15 productos»), or "1 product" («1 producto»).
 - **Till** (`till-amount-wide.png`, `till-amount-phone.png`, `till-row-wide.png`). The same field and
   keypad, with `g`. The row reads `Iberian ham 200 g`. In a unit without decimals a
   decimal point is refused with "The amount must be a whole number over 0." («La cantidad debe ser un
@@ -161,13 +165,12 @@ when the scale's unit differs from the item's. Square's guide describes no conve
 
 Typing in grams comes last, so nobody types grams while a screen still says kilograms.
 
-1. **The saved code.** One conversion in `packages/shared`; the code covers `l` and `ml`; sale lines,
-   unsent orders and kitchen notices save it; "is this measured?" reads it. The new sale-line column joins
-   the locked lists in `packages/db/triggers/core.sql` where they apply. Every use of `hardwareUnit` as
-   "has a scale" is checked, since litres will now carry one. Nothing looks different, except the two
-   faults of section 4. Database shape changes: a venue reset. Sale lines are involved, so the owner lands it.
-2. **Waitron's own units are fixed.** Units page, Translations, import.
-3. **Paper and invoices** read grams, with the price per kilogram fault. The owner lands it.
+1. **The saved code.** The code covers `l` and `ml`; sale lines
+   and kitchen notices save it. Nothing looks different. Database shape changes: a venue reset. Sale lines
+   are involved, so the owner lands it, after answering question 1 below.
+   **1b. Unsent orders save it** (section 4), in the same reset if it is ready.
+2. **Waitron's own units are fixed.** Units page, Translations, import, and the guide's Units section.
+3. **Paper and invoices** read grams through one conversion in `packages/shared`, with the price per kilogram fault. The owner lands it.
 4. **Every screen reads grams and the till types them:** till, kitchen screens, Order details, Our
    order, cancel, move, extras' portions, the demo (whose weighed dishes lose
    "(per kg)" from their customer-facing names), and the guides (English, Spanish, Catalan, Valencian,
