@@ -4,7 +4,10 @@ import { readPersonAuthority, type Authorization, type PersonAuthority } from "@
 import type { RefundRefusalReason } from "@waitron/payments";
 import { codeOf } from "@waitron/server-kit";
 import { AppError, type SaleId } from "@waitron/shared";
-import type { GiveBackPart } from "./give-back-plan.js";
+import { sql } from "drizzle-orm";
+import { checkCollectionCancellation } from "./collection-cancel.js";
+import { stopDepartureKitchen } from "./unpaid-departure.js";
+import { cents, type GiveBackPart } from "./give-back-plan.js";
 import {
   openCorrectionPart,
   pressIds,
@@ -119,7 +122,7 @@ async function runReaderParts(
   for (const [index, step] of sequence.parts.entries()) {
     let settled: SettledPart | null;
     try {
-      settled = await readerPart(deps, cfg, saleId, sequence, step, holds);
+      settled = await readerPart(deps, cfg, saleId, ask, sequence, step, holds);
     } catch (error) {
       if (index === 0 || !(error instanceof AppError)) throw error;
       refusal = reasonOf(error);
@@ -172,6 +175,7 @@ async function readerPart(
   deps: TenderRefundDeps,
   cfg: DeviceRequestConfig,
   saleId: SaleId,
+  ask: GiveBackWrite,
   sequence: ReaderSequence,
   step: ReaderSequence["parts"][number],
   holds: (() => void)[],
@@ -186,6 +190,16 @@ async function readerPart(
         ...(await sequence.authorize(tx, step.part, reading)),
         authority: await readPersonAuthority(tx, sequence.personId),
       };
+      const orderId = ask.request.cancelCollectionId;
+      if (orderId !== undefined)
+        await checkCollectionCancellation(
+          tx,
+          saleId,
+          orderId,
+          ask.request,
+          cents(ask.request.amount),
+          cents(ask.request.extra),
+        );
       let correctionId: string | undefined;
       if (step.part.kind === "correction") {
         const opened = await sequence.open(tx, reading, step.part, fresh.rectify ?? fresh.refund!);
@@ -201,9 +215,15 @@ async function readerPart(
         request,
         actor,
         reading.instant.toISOString(),
-        { backend: deps.backend, reading },
+        { backend: deps.backend, reading, collectionCancellation: orderId !== undefined },
       );
       if (begun.replayed) return null;
+      if (orderId !== undefined) {
+        await tx.run(
+          sql`update collection_schedule set cancelled_at=${reading.instant.toISOString()} where order_id=${orderId}`,
+        );
+        await stopDepartureKitchen(tx, cfg, [orderId], sequence.personId, true);
+      }
       if (correctionId !== undefined) holds.push(holdCorrectionFiling(deps.db, correctionId));
       const carried = await carryNewTenderRefund(tx, deps, cfg.nodeId, reading, begun.refund, {
         beforeCompletion: (refund) => refuseUnlessProviderRefunds(tx, deps, refund),

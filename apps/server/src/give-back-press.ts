@@ -327,10 +327,13 @@ export async function outcomeOf(
   running = false,
 ): Promise<GiveBackOutcome> {
   const answer: GiveBackOutcome["parts"] = [];
+  const tip = legs.own.find((row) => row.tipAmount > 0);
   const notStarted = ask.expected.map((part) =>
-    part.kind === "correction"
-      ? stored.correction === undefined
-      : stored[slotOf(ask, part.kind)].length === 0,
+    part.kind === "extra" && tip
+      ? false
+      : part.kind === "correction"
+        ? stored.correction === undefined
+        : stored[slotOf(ask, part.kind)].length === 0,
   );
   for (const part of ask.expected) {
     const amount = centsToDecimal(part.amount);
@@ -365,6 +368,15 @@ export async function outcomeOf(
       continue;
     }
     const kind = part.kind as "refund" | "extra";
+    if (kind === "extra" && tip) {
+      answer.push({
+        kind,
+        amount: centsToDecimal(tip.tipAmount),
+        state: refundsState([tip]),
+        refundId: tip.id,
+      });
+      continue;
+    }
     const rows = stored[slotOf(ask, kind)];
     answer.push(
       ...(rows.length === 0

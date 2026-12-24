@@ -1850,52 +1850,55 @@ async function claimLatePayment(id: string, now: Date) {
   ).toMatchObject({ workingOrderId: id });
 }
 
-it("requires the whole card payment including the tip to cancel a collection", async () => {
-  const sumup = Object.assign(new FakePaymentProvider(venue.db), { provider: "sumup" });
-  using provider = vi.spyOn(venue.pool, "get").mockResolvedValue(sumup);
-  void provider;
-  const { id } = await scheduledPayment(new Date(), false, 300);
-  await settle();
-  const [sale] = venue.db.all<{ saleId: string; way: string }>(
-    sql`select t.sale_id as saleId, t.id as way from tenders t
+it.each([true, false])(
+  "requires the whole card payment including the tip to cancel a collection (late refund %s)",
+  async (late) => {
+    const sumup = Object.assign(new FakePaymentProvider(venue.db), { provider: "sumup" });
+    using provider = vi.spyOn(venue.pool, "get").mockResolvedValue(sumup);
+    void provider;
+    const { id } = await scheduledPayment(new Date(), false, 300);
+    await settle();
+    const [sale] = venue.db.all<{ saleId: string; way: string }>(
+      sql`select t.sale_id as saleId, t.id as way from tenders t
         join sales s on s.id=t.sale_id where s.working_order_id=${id}`,
-  );
-  const url = `/api/transactions/${sale!.saleId}/give-back`;
-  const request = {
-    purpose: "goodwill",
-    amount: "25.00",
-    extra: "3.00",
-    way: sale!.way,
-    cancelCollectionId: id,
-  };
-  const preview = (changes: Record<string, unknown> = {}) =>
-    send(venue.app, venue.cookie, "POST", `${url}/preview`, { ...request, ...changes });
-  const first = await preview();
-  expect(first).toMatchObject({
-    status: 200,
-    json: {
-      parts: [
-        { kind: "extra", amount: "3.00" },
-        { kind: "correction", amount: "25.00" },
-      ],
-    },
-  });
-  const refused = {
-    status: 400,
-    json: { code: "management.request_invalid", params: { field: "cancelCollectionId" } },
-  };
-  expect(await preview({ cancelCollectionId: undefined, extra: "0.00" })).toMatchObject({
-    status: 200,
-  });
-  expect(await preview({ cancelCollectionId: randomUUID() })).toMatchObject(refused);
-  expect(await preview({ amount: "24.99" })).toMatchObject(refused);
-  expect(await preview({ cashInstead: true })).toMatchObject(refused);
-  expect(await preview({ extra: "0.00" })).toMatchObject(refused);
-  await claimLatePayment(id, new Date());
-  expect(await preview()).toMatchObject(refused);
-  const [reason] = venue.db.all<{ id: string }>(sql`select id from adjustment_reasons limit 1`);
-  expect(
-    await send(venue.app, venue.cookie, "POST", url, {
+    );
+    const url = `/api/transactions/${sale!.saleId}/give-back`;
+    const request = {
+      purpose: "goodwill",
+      amount: "25.00",
+      extra: "3.00",
+      way: sale!.way,
+      cancelCollectionId: id,
+    };
+    const preview = (changes: Record<string, unknown> = {}) =>
+      send(venue.app, venue.cookie, "POST", `${url}/preview`, { ...request, ...changes });
+    const first = await preview();
+    expect(first).toMatchObject({
+      status: 200,
+      json: {
+        parts: [
+          { kind: "extra", amount: "3.00" },
+          { kind: "correction", amount: "25.00" },
+        ],
+      },
+    });
+    const refused = {
+      status: 400,
+      json: { code: "management.request_invalid", params: { field: "cancelCollectionId" } },
+    };
+    expect(await preview({ cancelCollectionId: undefined, extra: "0.00" })).toMatchObject({
+      status: 200,
+    });
+    expect(await preview({ cancelCollectionId: randomUUID() })).toMatchObject(refused);
+    expect(await preview({ amount: "24.99" })).toMatchObject(refused);
+    expect(await preview({ cashInstead: true })).toMatchObject(refused);
+    expect(await preview({ extra: "0.00" })).toMatchObject(refused);
+    if (late) {
+      await claimLatePayment(id, new Date());
+      expect(await preview()).toMatchObject(refused);
+    }
+    const [reason] = venue.db.all<{ id: string }>(sql`select id from adjustment_reasons limit 1`);
+    const body = {
       ...request,
       expected: first.json.parts,
       override: { personId: venue.adminId, pin: "1234" },
@@ -1907,10 +1910,34 @@ it("requires the whole card payment including the tip to cancel a collection", a
         correction: randomUUID(),
         leg: randomUUID(),
       },
-    }),
-  ).toMatchObject(refused);
-  expect(venue.db.all(sql`select id from refunds where tender_id=${sale!.way}`)).toEqual([]);
-});
+    };
+    const submit = () => send(venue.app, venue.cookie, "POST", url, body);
+    const result = await submit();
+    const returned = venue.db.all(
+      sql`select applied_amount, tip_amount from refunds where tender_id=${sale!.way}`,
+    );
+    if (late) {
+      expect(result).toMatchObject(refused);
+      expect(returned).toEqual([]);
+      return;
+    }
+    expect(result.status).toBe(200);
+    expect(await submit()).toMatchObject({ status: 200, json: result.json });
+    expect(result.json).toMatchObject({
+      parts: [
+        { kind: "extra", amount: "3.00", state: "completed" },
+        { kind: "correction", amount: "25.00", state: "completed", cancellation: true },
+      ],
+      rest: null,
+    });
+    expect(returned).toEqual([{ applied_amount: 2500, tip_amount: 300 }]);
+    expect(
+      venue.db.all(
+        sql`select order_id from collection_schedule where order_id=${id} and cancelled_at is not null`,
+      ),
+    ).toEqual([{ order_id: id }]);
+  },
+);
 
 it("keeps a cancelled collection in the bell from decline until the balance is repaid", async () => {
   const { id } = await scheduledPayment(new Date());

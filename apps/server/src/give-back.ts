@@ -163,10 +163,24 @@ async function checkResend(
     (stored.correction !== undefined && !kinds.has("correction"))
   )
     throw reused();
+  const orderId = ask.request.cancelCollectionId;
+  if (
+    orderId !== undefined &&
+    (ask.request.purpose !== "goodwill" ||
+      legs.length !== 1 ||
+      legs[0]!.tipAmount !== cents(ask.request.extra) ||
+      legs[0]!.appliedAmount !== asked ||
+      !(await tx.get(sql`select 1 from collection_schedule c join sales s on s.working_order_id=c.order_id
+      where c.order_id=${orderId} and s.id=${saleId} and c.cancelled_at is not null`)))
+  )
+    throw reused();
+  if (orderId === undefined && legs.some((row) => row.tipAmount > 0)) throw reused();
   const present = ask.expected.map((part) =>
-    part.kind === "correction"
-      ? stored.correction !== undefined
-      : stored[slotOf(ask, part.kind)].length > 0,
+    part.kind === "extra" && orderId !== undefined
+      ? true
+      : part.kind === "correction"
+        ? stored.correction !== undefined
+        : stored[slotOf(ask, part.kind)].length > 0,
   );
   // Only a reader's press stops between parts, and only ever before all the later ones.
   const missing = present.indexOf(false);
@@ -198,7 +212,7 @@ async function checkResend(
       )
     : new Set<string>();
   for (const [index, part] of ask.expected.entries()) {
-    if (!present[index]) continue;
+    if (!present[index] || (orderId !== undefined && part.kind === "extra")) continue;
     if (part.kind === "correction") {
       const row = stored.correction!;
       const counted = Object.entries(row.allocation ?? {}).filter(([, line]) => line.count > 0);
@@ -501,6 +515,15 @@ export async function giveBack(
   const correction = plan.parts.find((part) => part.kind === "correction");
   const leg = correction === undefined ? 0 : cents(correction.amount) - cents(plan.leftUnderWay);
 
+  const cancelling = ask.request.cancelCollectionId !== undefined;
+  if (
+    cancelling &&
+    (manual !== null ||
+      leg !== cents(ask.request.amount) ||
+      plan.parts.some((part) => part.kind === "refund"))
+  )
+    throw invalid("cancelCollectionId");
+
   const payments =
     combinedPayments ??
     (await readRefundableTenders(tx, saleId)).filter((row) =>
@@ -542,7 +565,7 @@ export async function giveBack(
     submissionId: ask.ids.leg,
     tenderId: ask.request.way,
     appliedAmount: centsToDecimal(leg),
-    tipAmount: "0.00",
+    tipAmount: cancelling ? ask.request.extra : "0.00",
     reason,
     ...(manual === null ? {} : { manualConfirmed: true }),
     invoiceCorrection: { id: correctionId, requestId: ask.ids.leg },
@@ -616,7 +639,7 @@ export async function giveBack(
                   },
                 ]
               : writes
-                  .filter((write) => write.kind === part.kind)
+                  .filter((write) => !cancelling && write.kind === part.kind)
                   .map(({ request }) => ({
                     part,
                     refund: (_: string, fresh: PartAuthority) => ({
