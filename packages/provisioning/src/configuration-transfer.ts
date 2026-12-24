@@ -15,6 +15,7 @@ import {
   type TransferredSettings,
 } from "./settings-transfer.js";
 import { requireCountryTimeZone, starterName } from "@waitron/country-packs";
+import { printerWorksAfterImport } from "./configuration-printers.js";
 import { STARTER_JOB_ROLE_NAMES } from "./starter-content.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
@@ -973,7 +974,7 @@ export async function importConfigurationTables(
         row.pending_email = null;
         row.status = "suspended";
       }
-      if (declaration.name === "printers") row.active = false;
+      if (declaration.name === "printers" && !printerWorksAfterImport(row)) row.active = false;
       // Every key was checked against `pragma_table_info` above, so `sql.identifier` names a real
       // column of a real table; the values bind.
       const fields = Object.keys(row);

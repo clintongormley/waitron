@@ -102,9 +102,6 @@ e se se deterá algún traballo pendente de facturas A4. Para volver usala, esco
 **Engade unha impresora**, logo **Engade** ao seu carón e outra vez **Engade**.
 Conserva o nome e os axustes gardados. Volve asignarlle os dispositivos e os perfís de dispositivo.
 
-Ao importar unha configuración, Waitron desactiva todas as impresoras que inclúe, tamén as de cociña.
-Escolle **Engade unha impresora** para buscalas e volver engadilas.
-
 En **Dispositivos**, preme na fila do dispositivo para editalo. Escolle **Herdar** para usar
 o equipamento do perfil ou escolle un elemento polo nome para asignalo a este dispositivo.
 Nun móbil, a fila do dispositivo indica que impresoras usa. Na táboa ampla, unha cela
@@ -134,6 +131,16 @@ Android, **Adhesivo NFC…** permite gravar un adhesivo ao que poden achegar o m
 
 Se non se carga a lista de impresoras, escolle **Téntao de novo**. Aínda podes imprimir
 a etiqueta desde este ordenador.
+
+## Despois de importar unha configuración {#after-import}
+
+As impresoras USB, Bluetooth e de rede seguen activadas ou desactivadas, como estaban. Algunhas precisan algo máis:
+
+- **Impresoras USB:** se é outro servidor, conéctaas a el.
+- **Impresoras Bluetooth:** se é outro servidor, pon en modo de emparellamento cada impresora que estaba emparellada co anterior, porque o emparellamento queda alí. Abre **Engade unha impresora**, escolle **Emparella** ao seu carón, introduce o PIN e volve escoller **Emparella**.
+- **Axentes de impresión doutros dispositivos:** se os tes, [volve emparellalos](printers.md#print-agents).
+- **Impresoras de oficina (A4):** volve engadilas con **Engade unha impresora**.
+- **Impresoras do local e dos departamentos:** [volve escollelas](printers.md#venue-printers).
 
 ## Impresoras do local {#venue-printers}
 

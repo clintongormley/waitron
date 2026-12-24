@@ -246,6 +246,7 @@ describe("the user guides", () => {
       "add-printer",
       "calibrate",
       "printer-details",
+      "after-import",
       "venue-printers",
       "print-queue",
       "print-agents",

@@ -95,9 +95,6 @@ impresora y si se interrumpirá algún trabajo pendiente de impresión de factur
 usarla, elige **Añadir impresora**, después **Añadir** junto a ella y otra vez **Añadir**.
 Conserva su nombre y ajustes guardados. Vuelve a asignar sus dispositivos y perfiles de dispositivo.
 
-Al importar una configuración, Waitron desactiva todas las impresoras que incluye, también las de cocina.
-Elige **Añadir impresora** para buscarlas y volver a añadirlas.
-
 En **Dispositivos**, haz clic en la fila del dispositivo para editarlo. Elige **Heredar** para
 seguir la configuración del perfil o elige un elemento para fijarlo en este dispositivo. En el
 móvil, cada fila indica las impresoras que usa el dispositivo. En la tabla ancha, una celda vacía
@@ -126,6 +123,16 @@ etiqueta en ella. El personal escanea la etiqueta para recoger la impresora. En 
 Android, **Pegatina NFC…** escribe una pegatina a la que basta acercar el teléfono.
 
 Si no se carga la lista de impresoras, pulsa **Reintentar**. Puedes imprimir la etiqueta desde este ordenador.
+
+## Después de importar una configuración {#after-import}
+
+Las impresoras USB, Bluetooth y de red siguen activadas o desactivadas, como estaban. Algunas necesitan algo más:
+
+- **Impresoras USB:** si es otro servidor, conéctalas a él.
+- **Impresoras Bluetooth:** si es otro servidor, pon en modo de emparejamiento cada impresora que estaba emparejada con el anterior, porque el emparejamiento se queda allí. Abre **Añadir impresora**, elige **Emparejar** junto a ella, introduce su PIN y vuelve a elegir **Emparejar**.
+- **Agentes de impresión de otros dispositivos:** si los tienes, [vuelve a emparejarlos](printers.md#print-agents).
+- **Impresoras de oficina (A4):** vuelve a añadirlas con **Añadir impresora**.
+- **Impresoras del local y de los departamentos:** [vuelve a elegirlas](printers.md#venue-printers).
 
 ## Impresoras del local {#venue-printers}
 

@@ -1142,7 +1142,7 @@ describe("configuration transfer database path", () => {
       status: string;
       target_sales: number;
       agents: number;
-      inactive_printers: number;
+      usb_printer_active: number;
       employments: number;
       availability: number;
       shift_templates: number;
@@ -1159,8 +1159,8 @@ describe("configuration transfer database path", () => {
         (select status from persons where id in (select person_roles.person_id from person_roles join roles on roles.id = person_roles.role_id where roles.built_in_key = 'manager')) as status,
         (select count(*) from sales ) as target_sales,
         (select count(*) from print_agents) as agents,
-        (select count(*) from printers
-          where not active and local_key = 'B120300001') as inactive_printers,
+        (select active from printers
+          where local_key = 'B120300001') as usb_printer_active,
         (select count(*) from employments) as employments,
         (select count(*) from availability) as availability,
         (select count(*) from shift_templates) as shift_templates,
@@ -1177,7 +1177,7 @@ describe("configuration transfer database path", () => {
       status: "suspended",
       target_sales: 0,
       agents: 0,
-      inactive_printers: 1,
+      usb_printer_active: 1,
       employments: 1,
       availability: 1,
       shift_templates: 1,
@@ -7977,7 +7977,7 @@ describe("a deleted printer in a configuration transfer", () => {
     return { source, ids, versions, transferred };
   }
 
-  it("leaves the deleted printer and every row naming it behind, and the rest arrives switched off under new ids", async () => {
+  it("leaves the deleted printer and every row naming it behind, and brings a cloud and a switched-off printer in switched off under new ids", async () => {
     const { ids, versions, transferred } = await venueWithDeletedPrinter("B30303031");
     expect(
       transferred.tables.printers!.map((row) => [row.id, row.name, row.deleted_at]).sort(),

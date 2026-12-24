@@ -18,6 +18,12 @@ import {
   decodeConfigurationBundleAsync,
   type ConfigurationBundle,
 } from "./configuration-transfer.js";
+import {
+  DEMO_PRINTER_KEY,
+  printerIsOn,
+  printerNeedsReconnecting,
+  printerWorksAfterImport,
+} from "./configuration-printers.js";
 
 const ARTIFACT = CONFIGURATION_IMPORT_ARTIFACT;
 const KEY = CONFIGURATION_IMPORT_KEY;
@@ -83,8 +89,6 @@ export interface ConfigurationPreview {
 
 type TransferringModule = Pick<WaitronModule, "name" | "configurationTransfer">;
 
-export const DEMO_PRINTER_KEY = "WAITRON-DEMO-PRINTER";
-
 function stationPreview({
   tables,
 }: ConfigurationBundle): ConfigurationPreview["stationsWithoutOutput"] {
@@ -94,12 +98,15 @@ function stationPreview({
     const ids: unknown = typeof row.printer_ids === "string" ? JSON.parse(row.printer_ids) : [];
     const printers: string[] = [];
     let demo = false;
+    let works = false;
     if (Array.isArray(ids))
       for (const id of ids) {
         const printer = byId.get(id);
+        if (printer && printerIsOn(printer) && printerWorksAfterImport(printer)) works = true;
         if (printer?.local_key === DEMO_PRINTER_KEY) demo = true;
         else if (typeof printer?.name === "string") printers.push(printer.name);
       }
+    if (works) return [];
     return [{ name: row.name, printers, demo: demo && printers.length === 0 }];
   });
 }
@@ -124,7 +131,11 @@ function previewOf(
     if (rows.length > 0) withRows.add(ownerOf(table));
   const reconnecting = new Set(
     bundle.reconnect
-      .filter((table) => Object.hasOwn(bundle.tables, table) && bundle.tables[table]!.length > 0)
+      .filter((table) => {
+        if (!Object.hasOwn(bundle.tables, table)) return false;
+        const rows = bundle.tables[table]!;
+        return table === "printers" ? rows.some(printerNeedsReconnecting) : rows.length > 0;
+      })
       .map(ownerOf),
   );
   const inValidatedOrder = (names: Set<string>) =>

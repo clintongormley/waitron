@@ -88,9 +88,6 @@ To remove it, choose **Delete** in its row menu. Check where the printer will be
 whether any pending A4 invoice jobs will stop. To use it again, choose **Add a printer**, then **Add** beside it and **Add** again. It keeps its saved
 name and settings. Assign its devices and device profiles again.
 
-When you import a configuration, Waitron switches off every printer in it, kitchen printers included.
-Choose **Add a printer** to find them and add them again.
-
 In **Devices**, click the device's row to edit it.
 Choose **Inherit** to follow the profile's equipment, or choose a named item to set it on this
 device. On a phone, the device row lists the printers it uses. In the wide table, a blank equipment
@@ -117,6 +114,16 @@ it. Staff scan it to pick the printer up. In Chrome on an Android phone, **NFC s
 sticker they tap instead.
 
 If the list of printers fails to load, choose **Try again**. You can still print the label from this computer.
+
+## After importing a configuration {#after-import}
+
+USB, Bluetooth and network printers stay switched on or off as they were. Some still need you:
+
+- **USB printers:** if this is a different box, plug them into it.
+- **Bluetooth printers:** if this is a different box, put each printer that was paired with the old one in pairing mode, because the pairing stays there. Open **Add a printer**, choose **Pair** beside it, enter its PIN and choose **Pair** again.
+- **Print agents on other devices:** if you have any, [pair them](printers.md#print-agents) again.
+- **Office (A4) printers:** add them again with **Add a printer**.
+- **Venue and department printers:** [choose them](printers.md#venue-printers) again.
 
 ## Venue printers {#venue-printers}
 

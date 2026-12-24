@@ -167,6 +167,7 @@ export type {
 export { submitFiscalReadiness, fiscalReadinessDatabaseKey } from "./fiscal-readiness-runner.js";
 
 export * from "./configuration-import.js";
+export { DEMO_PRINTER_KEY } from "./configuration-printers.js";
 export * from "./configuration-transfer.js";
 export * from "./artifact-cipher.js";
 export * from "./backup-archive.js";
