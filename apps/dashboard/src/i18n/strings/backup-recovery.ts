@@ -37,8 +37,9 @@ export const catalanBackupRecovery = {
   "backup_check.wrong_key": "La còpia no s’ha obert amb aquesta clau mestra.",
   "backup_check.last": "Última comprovació amb la clau mestra",
   "backup_key_dialog.text":
-    "Les còpies noves faran servir la clau número {number}. Els servidors que hagis tret del local no les podran llegir. Les còpies anteriors encara s’obren amb la clau mestra.",
-  "backup_key_dialog.done": "Ara les còpies fan servir la clau número {number}.",
+    "Les còpies noves faran servir la clau número {number}, excepte a Waitron Cloud. Els servidors que hagis tret del local no les podran llegir. Les còpies anteriors encara s’obren amb la clau mestra.",
+  "backup_key_dialog.done":
+    "Ara les còpies noves fan servir la clau número {number}, excepte a Waitron Cloud.",
   "backup_key_dialog.saved_not_loaded":
     "S’han desat els canvis, però el servidor no ha pogut carregar els ajustos nous.",
   "backup_key_dialog.unconfirmed":
@@ -165,7 +166,7 @@ export const valencianBackupRecovery = {
   "backup_check.older_key": "La còpia més recent necessita la clau mestra amb data {keyName}.",
   "backup_check.wrong_key": "La còpia no s’ha obert amb esta clau mestra.",
   "backup_key_dialog.text":
-    "Les còpies noves faran servir la clau número {number}. Els servidors que hages tret del local no les podran llegir. Les còpies anteriors encara s’obrin amb la clau mestra.",
+    "Les còpies noves faran servir la clau número {number}, excepte a Waitron Cloud. Els servidors que hages tret del local no les podran llegir. Les còpies anteriors encara s’obrin amb la clau mestra.",
   "backup_key_dialog.saved_not_loaded":
     "S’han guardat els canvis, però el servidor no ha pogut carregar els ajustos nous.",
   "backup_key_dialog.unconfirmed":

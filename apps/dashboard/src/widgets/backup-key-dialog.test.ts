@@ -7,6 +7,7 @@ import type { BackupWriteAnswer, RecoveryPackStatus } from "../api/backup-api.js
 import { codeMessage } from "../i18n/codes.js";
 import { fill, setLocale, t } from "../i18n/t.js";
 import { es } from "../i18n/strings.js";
+import { backupKeyDoneExpectedText, backupKeyExpectedText } from "../i18n/backup-expected-words.js";
 import { MASTER_KEY_FIELD_WORDS } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
 import { createFreshSignInGate } from "../api/fresh-sign-in.js";
 import { DashboardApi } from "../api/client.js";
@@ -85,15 +86,10 @@ async function type(el: BackupKeyDialog, text: string) {
 }
 
 describe.each([
-  [
-    "en-GB",
-    "New backups will use backup key 4. A box you removed can't read them. Older backups still open with your master key.",
-    "Change the backup key",
-    "Cancel",
-  ],
+  ["en-GB", backupKeyExpectedText["en-GB"], "Change the backup key", "Cancel"],
   [
     "es-ES",
-    es["backup_key_dialog.text"].replace("{number}", "4"),
+    backupKeyExpectedText["es-ES"],
     es["recovery_pack.change_backup_key"],
     es["action.cancel"],
   ],
@@ -130,13 +126,7 @@ it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
   },
 );
 
-it.each([
-  [
-    "en-GB",
-    "New backups will use backup key 4. A box you removed can't read them. Older backups still open with your master key.",
-  ],
-  ["es-ES", es["backup_key_dialog.text"].replace("{number}", "4")],
-] as const)(
+it.each(Object.entries(backupKeyExpectedText))(
   "the Change the backup key dialog says older backups open with the master key (%s)",
   async (locale, text) => {
     setLocale(locale);
@@ -147,7 +137,7 @@ it.each([
   },
 );
 
-it("Change the backup key sends the typed master key and shows 'Backups now use backup key N+1.'", async () => {
+it("Change the backup key sends the typed master key and says which backups now use backup key N+1", async () => {
   const rotate = vi.fn().mockResolvedValue(ANSWER);
   const api = stubApi(rotate);
   const { el } = await open(api);
@@ -157,7 +147,7 @@ it("Change the backup key sends the typed master key and shows 'Backups now use 
   button(el, "change-backup-key")!.click();
   await expect
     .poll(() => words(el.shadowRoot!.querySelector("[data-test=done]")))
-    .toBe("Backups now use backup key 4.");
+    .toBe(backupKeyDoneExpectedText["en-GB"]);
   expect(rotate).toHaveBeenCalledWith({ masterKey: KEY });
   expect(api.liveData.invalidate).toHaveBeenCalledWith([{ type: "backup_status" }]);
   expect(changed).toHaveBeenCalledTimes(1);
@@ -181,6 +171,17 @@ it("Change the backup key is drawn secondary and off until a whole key is in, th
   await el.updateComplete;
   expect([change().variant, change().disabled]).toEqual(["primary", true]);
 });
+
+it.each(Object.entries(backupKeyDoneExpectedText))(
+  "names the backups that use the new key once it has changed (%s)",
+  async (locale, text) => {
+    setLocale(locale);
+    const { el } = await open(stubApi(vi.fn().mockResolvedValue(ANSWER)));
+    await type(el, KEY);
+    button(el, "change-backup-key")!.click();
+    await expect.poll(() => words(el.shadowRoot!.querySelector("[data-test=done]"))).toBe(text);
+  },
+);
 
 it("names the number the box reports once the key has changed", async () => {
   const rotate = vi.fn().mockResolvedValue(ANSWER);
@@ -356,7 +357,9 @@ it("a key change the box could not confirm was still written: says so, reads aga
   await expect
     .poll(() => words(el.shadowRoot!.querySelector("[data-test=done]")))
     .toBe("Backup key 4 is saved, but the box could not confirm that backups use it.");
-  expect(words(el.shadowRoot!.querySelector("[data-test=done]"))).not.toContain("Backups now use");
+  expect(words(el.shadowRoot!.querySelector("[data-test=done]"))).not.toContain(
+    "now use backup key",
+  );
   expect(api.liveData.invalidate).toHaveBeenCalledWith([{ type: "backup_status" }]);
   expect(changed).toHaveBeenCalledTimes(1);
   expect(button(el, "change-backup-key")).toBeNull();
@@ -397,7 +400,7 @@ it("treats a key change whose settings record failed as done, and says so", asyn
   button(el, "change-backup-key")!.click();
   await expect
     .poll(() => words(el.shadowRoot!.querySelector("[data-test=done]")))
-    .toBe("Backups now use backup key 4.");
+    .toBe(backupKeyDoneExpectedText["en-GB"]);
   expect(words(el.shadowRoot!.querySelector("[data-test=done-warning]"))).toBe(
     codeMessage("backup.rotation_metadata_failed"),
   );
@@ -418,7 +421,7 @@ it("after a failed reload, says backups still use the old key only when the box 
   expect(words(el.shadowRoot!.querySelector("[data-test=done-warning]"))).toBe(
     codeMessage("backup.destination_key_invalid"),
   );
-  expect(el.shadowRoot!.textContent).not.toContain("Backups now use");
+  expect(el.shadowRoot!.textContent).not.toContain("now use backup key");
 });
 
 it.each([
@@ -458,7 +461,7 @@ it.each(["en-GB", "es-ES"] as const)(
   },
 );
 
-it("settings the box loaded but cannot use are named as not loaded, never 'Backups now use'", async () => {
+it("settings the box loaded but cannot use are named as not loaded, never as in use", async () => {
   const rotate = vi
     .fn()
     .mockResolvedValue({ ...ANSWER, reloadErrorCode: "backup.archive_settings_invalid" });
@@ -471,7 +474,7 @@ it("settings the box loaded but cannot use are named as not loaded, never 'Backu
   expect(words(el.shadowRoot!.querySelector("[data-test=done-warning]"))).toBe(
     codeMessage("backup.archive_settings_invalid"),
   );
-  expect(el.shadowRoot!.textContent).not.toContain("Backups now use");
+  expect(el.shadowRoot!.textContent).not.toContain("now use backup key");
 });
 
 it("after a failed reload whose status cannot be read, claims nothing about which key backups use", async () => {
@@ -567,7 +570,7 @@ describe("a stale sign-in", () => {
     answer(true);
     await expect
       .poll(() => words(el.shadowRoot!.querySelector("[data-test=done]")))
-      .toBe("Backups now use backup key 4.");
+      .toBe(backupKeyDoneExpectedText["en-GB"]);
     expect(bodies).toEqual([{ masterKey: KEY }, { masterKey: KEY }]);
   });
 

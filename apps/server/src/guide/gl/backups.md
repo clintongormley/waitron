@@ -6,13 +6,13 @@ Abre **Copias de seguridade** no panel para escoller onde gardar as copias e pre
 
 Se non gardaches o paquete durante a configuración, inicia sesión no panel como administrador. Se o servidor non ten constancia de que se gardase o paquete, escolle **Crea unha chave mestra nova**. Descarga ou imprime o paquete ou copia a chave. Se escolles **Detén**, a sesión segue aberta e o panel volve ofrecer o paquete a próxima vez que un administrador inicie sesión.
 
-Escolle **Imprime o paquete de recuperación**, escribe a túa chave mestra, volve escoller **Imprime o paquete de recuperación** e identifícate como che pide a pantalla. Usa **Descarga o PDF** ou **Abre para imprimir** e garda o paquete baixo chave, fóra do servidor.
+Escolle **Imprime o paquete de recuperación**, escribe a túa chave mestra, volve escoller **Imprime o paquete de recuperación** e identifícate como che pide a pantalla. Usa **Descarga o PDF** ou **Abre para imprimir** e imprime o paquete dúas veces. Garda cada un baixo chave nun lugar distinto, fóra do servidor: se perdes o servidor e un dos paquetes, o outro segue abrindo as túas copias.
 
 A primeira páxina ten a chave mestra, cinco pasos breves para cando o servidor falle ou se perda, e onde estaba cada unha das túas copias o día que fixeches o paquete. Se o servidor non puido ler ou imprimir esas localizacións, a páxina dío. Nunca leva o contrasinal nin as chaves de acceso do teu almacenamento, así que gárdaos tamén nun lugar seguro, lonxe do servidor.
 
 O paquete da primeira configuración non pode nomear ningunha copia, porque as copias de seguridade configúranse despois. Imprime un paquete novo cando as teñas configuradas e cada vez que cambies onde se gardan. Mentres non o fagas, ou se a páxina non puido mostrar esas localizacións, a tarxeta **Paquete de recuperación** di que o paquete quedou desactualizado.
 
-Se perdiches a chave mestra ou puido vela alguén que non debía, escolle **Crea unha chave mestra nova**. Descarga ou imprime o paquete novo e escolle **Continúa**. Conserva o paquete antigo e todos os anteriores mentres gardes algunha copia que poida precisar unha desas chaves.
+Se perdiches a chave mestra ou puido vela alguén que non debía, escolle **Crea unha chave mestra nova**. Descarga o paquete novo ou imprímeo dúas veces e escolle **Continúa**. Garda un en cada lugar: os paquetes anteriores non abren as copias feitas coa chave nova. Conserva o paquete antigo e todos os anteriores mentres gardes algunha copia que poida precisar unha desas chaves.
 
 Revisa esta tarxeta despois de cambiar onde se gardan as túas copias, de abrir o arranque de emerxencia en Cloud ou de crear unha chave mestra nova. Segue as indicacións para imprimir un paquete novo e conserva os paquetes anteriores que che pida gardar. Se perdes un paquete ou queda exposto, consulta [Perdas habituais](data-protection.md#breach-losses). Para o arranque de emerxencia, consulta [Comproba o arranque de emerxencia en Cloud](servers.md#cloud-emergency).
 
@@ -52,7 +52,7 @@ Se Cloud deixa de estar dispoñible, abre **Cambia o destino ou o horario** e es
 
 A chave mestra, na primeira páxina do paquete de recuperación, abre os ficheiros de copia de seguridade e as copias continuas e autoriza a súa restauración. Tamén a precisas para restaurar unha copia de Waitron Cloud. Conserva o paquete coa chave mestra que precisa cada copia.
 
-Para cambiar a chave das copias, escolle **Cambia a chave das copias de seguridade** na tarxeta **Paquete de recuperación** e escribe a chave mestra. As copias novas nun cartafol ou en almacenamento fóra do servidor usan a seguinte chave, que un servidor que retiraches non pode ler.
+Para cambiar a chave das copias, escolle **Cambia a chave das copias de seguridade** na tarxeta **Paquete de recuperación** e escribe a chave mestra. As copias novas, agás as de Waitron Cloud, usan a seguinte chave, que un servidor que retiraches non pode ler.
 
 Conserva as chaves e os paquetes anteriores das copias que aínda gardas. Consulta [Acredita o acceso á copia seleccionada](backup-recovery.md#proof) para saber que precisas ao restaurar.
 

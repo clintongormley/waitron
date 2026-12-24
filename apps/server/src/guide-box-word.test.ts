@@ -96,6 +96,16 @@ describe("the user guides call the Waitron machine the box", () => {
   });
 });
 
+describe("the user guides' name for the spare box", () => {
+  it.each(["en", "es", "ca", "ca-ES-valencia", "gl"])("%s has one name for it", (lang) => {
+    const text = pages(lang)
+      .map(([, page]) => page)
+      .join("\n");
+    expect(text).toMatch(lang === "en" ? /\bspare\s+box\b/ : /\bservidor\s+de\s+reserva\b/);
+    expect(text).not.toMatch(/\bservidor\s+(?:en\s+espera|de\s+recanvi)\b|\bstandby\b/i);
+  });
+});
+
 describe("the user guides' word for the backup location", () => {
   it.each(
     ["en", "es", "ca", "ca-ES-valencia", "gl"].flatMap((lang) =>

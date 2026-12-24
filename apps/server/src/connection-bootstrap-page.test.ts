@@ -539,7 +539,7 @@ it.each([
   ["es", "repair-required", false],
   ["en", "healthy", true],
 ] as const)(
-  "a standby server's repair is explained as a restart, not offered (%s, %s)",
+  "a spare box's repair is explained as a restart, not offered (%s, %s)",
   async (locale, state, continuationRequired) => {
     const page = await browser!.newPage();
     try {
@@ -556,7 +556,7 @@ it.each([
       );
       expect(await page.locator("#connection-status").textContent()).toBe(
         locale === "en"
-          ? "This page cannot repair a standby box’s secure connection. Switch the standby box off and on: as it starts, it renews a certificate that no longer matches its name or address."
+          ? "This page cannot repair a spare box’s secure connection. Switch the spare box off and on: as it starts, it renews a certificate that no longer matches its name or address."
           : CONNECTION_TEXT.es.serverOnly,
       );
       expect(await page.locator("#connection-repair, #connection-reconnect").count()).toBe(0);

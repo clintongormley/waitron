@@ -414,16 +414,16 @@ describe("waitron-credentials rotate", () => {
       expect(h.err).toEqual([
         'credentials.rotation_spare_joined {"role":"streams"}',
 
-        "This box has a standby server, which holds this key ring too. Rotating here would leave " +
-          "the standby unable to open the venue's keys. Nothing was changed. Remove the standby in " +
-          "the dashboard (Servers, then Remove from venue on its row; a standby that finished joining asks " +
+        "This box has a spare box, which holds this key ring too. Rotating here would leave " +
+          "the spare unable to open the venue's keys. Nothing was changed. Remove the spare in " +
+          "the dashboard (Servers, then Remove from venue on its row; a spare that finished joining asks " +
           "you to confirm it is switched off and that nobody is restoring the venue from a backup or " +
-          "switching it to another server) and rotate again.",
+          "switching it to another box) and rotate again.",
       ]);
       expect(keyVersions()).toEqual([{ key_version: 1 }, { key_version: 1 }, { key_version: 1 }]);
     });
 
-    it("rotate on a standby refuses in a standby's words and re-seals nothing", async () => {
+    it("rotate on a spare refuses in a spare's words and re-seals nothing", async () => {
       await withNodeTransaction(suite.node, (tx) =>
         writePairLinkTx(tx, RING, NODE, { ...LINK, role: "serves", state: "copied" }),
       );
@@ -438,9 +438,9 @@ describe("waitron-credentials rotate", () => {
       expect(h.out).toEqual([]);
       expect(h.err).toEqual([
         'credentials.rotation_spare_joined {"role":"serves"}',
-        "This box joined another server as its standby, so it holds that server's key ring. " +
-          "Nothing was changed. A key ring that two servers hold cannot be rotated in this " +
-          "version, because nothing sends the new one to the other server.",
+        "This box joined another box as its spare, so it holds that box's key ring. " +
+          "Nothing was changed. A key ring that two boxes hold cannot be rotated in this " +
+          "version, because nothing sends the new one to the other box.",
       ]);
       expect(keyVersions()).toEqual([{ key_version: 1 }, { key_version: 1 }, { key_version: 1 }]);
     });

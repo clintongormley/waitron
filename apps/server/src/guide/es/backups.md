@@ -6,13 +6,13 @@ Usa **Copias de seguridad** en el panel para elegir dónde guardas las copias y 
 
 Si no guardaste el paquete durante la configuración, inicia sesión en el panel como administrador. Si el servidor no tiene constancia de que se haya guardado el paquete, elige **Crear una clave maestra nueva**. Descarga o imprime el paquete o copia la clave. Si eliges **Parar**, tu sesión sigue abierta y el panel vuelve a ofrecer el paquete la próxima vez que un administrador inicie sesión.
 
-Elige **Imprimir el paquete de recuperación**, escribe tu clave maestra, elige **Imprimir el paquete de recuperación** y completa la identificación que te pida. Usa **Descargar PDF** o **Abrir para imprimir** y guarda el paquete bajo llave, fuera del servidor.
+Elige **Imprimir el paquete de recuperación**, escribe tu clave maestra, elige **Imprimir el paquete de recuperación** y completa la identificación que te pida. Usa **Descargar PDF** o **Abrir para imprimir** e imprime el paquete dos veces. Guarda cada uno bajo llave en un lugar distinto, fuera del servidor: si pierdes el servidor y uno de los paquetes, el otro sigue abriendo tus copias.
 
 La primera página tiene la clave maestra, cinco pasos breves para cuando el servidor falle o se pierda, y dónde estaba cada una de tus copias el día que hiciste el paquete. Si el servidor no pudo leer o imprimir esas ubicaciones, la página lo dice. Nunca lleva la contraseña ni las claves de acceso de tu almacenamiento, así que guárdalas también en un lugar seguro, lejos del servidor.
 
 El paquete de la primera configuración no puede nombrar ninguna copia, porque las copias de seguridad se configuran después. Imprime un paquete nuevo cuando las tengas configuradas y cada vez que cambies dónde se guardan. Mientras no lo hagas, o si la página no pudo mostrar esas ubicaciones, la tarjeta **Paquete de recuperación** dice que el paquete no está al día.
 
-Si la clave maestra se ha perdido o alguien que no debía ha podido verla, elige **Crear una clave maestra nueva**. Descarga o imprime el paquete nuevo y elige **Continuar**. Guarda el paquete antiguo, y todos los anteriores, mientras guardes alguna copia de seguridad que pueda necesitar una de esas claves.
+Si la clave maestra se ha perdido o alguien que no debía ha podido verla, elige **Crear una clave maestra nueva**. Descarga el paquete nuevo o imprímelo dos veces y elige **Continuar**. Guarda uno en cada lugar: los paquetes anteriores no abren las copias hechas con la clave nueva. Guarda el paquete antiguo, y todos los anteriores, mientras guardes alguna copia de seguridad que pueda necesitar una de esas claves.
 
 Revisa esta tarjeta después de cambiar dónde se guardan tus copias, de abrir el arranque de emergencia en Cloud o de crear una clave maestra nueva. Sigue sus indicaciones para imprimir un paquete nuevo y conserva los paquetes anteriores que te pida conservar. Si pierdes un paquete o queda expuesto, sigue [Pérdidas habituales](data-protection.md#breach-losses). Para el arranque de emergencia, consulta [Consultar el arranque de emergencia en Cloud](servers.md#cloud-emergency).
 
@@ -52,7 +52,7 @@ Si Cloud deja de estar disponible, abre **Cambiar el destino o la programación*
 
 La clave maestra, en la primera página de tu paquete de recuperación, abre los archivos de copia y las copias continuas y autoriza su restauración. También la necesitas para restaurar una copia de Waitron Cloud. Conserva el paquete con la clave maestra que necesita cada copia.
 
-Para cambiar la clave de las copias, elige **Cambiar la clave de las copias** en la tarjeta **Paquete de recuperación** y escribe la clave maestra. Las copias nuevas en una carpeta o en almacenamiento fuera del servidor usan entonces la clave siguiente, que un servidor que hayas quitado no puede leer.
+Para cambiar la clave de las copias, elige **Cambiar la clave de las copias** en la tarjeta **Paquete de recuperación** y escribe la clave maestra. Las copias nuevas, salvo las de Waitron Cloud, usan entonces la clave siguiente, que un servidor que hayas quitado no puede leer.
 
 Conserva las claves y los paquetes antiguos de las copias que aún guardes. Consulta [Identifícate ante la copia elegida](backup-recovery.md#proof) para saber qué necesitas al restaurar.
 

@@ -35,7 +35,7 @@ export const galicianBackups = {
   "recovery_pack.change_backup_key": "Cambia a chave das copias de seguridade",
   "recovery_pack.make": "Imprime o paquete de recuperación",
   "recovery_pack.ready":
-    "O paquete de recuperación {number}, creado o {date}, está listo. Imprímeo ou gárdao e consérvao baixo chave, fóra do servidor.",
+    "O paquete de recuperación {number}, creado o {date}, está listo. Imprímeo dúas veces e garda cada un baixo chave nun lugar distinto, fóra do servidor.",
   "recovery_pack.download": "Descarga o PDF",
   "recovery_pack.print": "Abre para imprimir",
   "recovery_pack.load_failed": "Non se puido cargar o paquete de recuperación.",

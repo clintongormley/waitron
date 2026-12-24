@@ -6,13 +6,13 @@ A **Còpies de seguretat**, al tauler, tria on vols desar les còpies i prepara 
 
 Si no vas desar el paquet durant la configuració, inicia la sessió al tauler com a administrador. Si al servidor no li consta que s’hagi desat el paquet, tria **Crea una clau mestra nova**. Descarrega o imprimeix el paquet o copia la clau. Si tries **Atura**, la sessió es manté oberta i el tauler torna a oferir el paquet el proper cop que un administrador iniciï la sessió.
 
-Tria **Imprimeix el paquet de recuperació**, escriu la clau mestra, torna a triar **Imprimeix el paquet de recuperació** i inicia la sessió quan se’t demani. Tria **Descarrega el PDF** o **Obre per imprimir**. Guarda el paquet sota clau, fora del servidor.
+Tria **Imprimeix el paquet de recuperació**, escriu la clau mestra, torna a triar **Imprimeix el paquet de recuperació** i inicia la sessió quan se’t demani. Tria **Descarrega el PDF** o **Obre per imprimir** i imprimeix el paquet dues vegades. Guarda cada un sota clau en un lloc diferent, fora del servidor: si perds el servidor i un dels paquets, l’altre encara obre les teves còpies.
 
 La primera pàgina té la clau mestra, cinc passos breus per a quan el servidor falli o es perdi, i on era cada una de les teves còpies el dia que vas fer el paquet. Si el servidor no va poder llegir o imprimir aquestes ubicacions, la pàgina ho diu. No porta mai la contrasenya ni les claus d’accés del teu emmagatzematge, així que guarda-les també en un lloc segur, lluny del servidor.
 
 El paquet de la primera configuració no pot anomenar cap còpia, perquè les còpies de seguretat es configuren després. Imprimeix un paquet nou quan les tinguis configurades i cada vegada que canviïs on es guarden. Mentre no ho facis, o si la pàgina no ha pogut mostrar aquestes ubicacions, la targeta **Paquet de recuperació** diu que el paquet no està al dia.
 
-Si has perdut la clau mestra o sospites que l’ha vista algú que no hi hauria de tenir accés, tria **Crea una clau mestra nova**. Descarrega o imprimeix el paquet nou i tria **Continua**. Conserva tots els paquets anteriors mentre tinguis alguna còpia que pugui necessitar una d’aquestes claus.
+Si has perdut la clau mestra o sospites que l’ha vista algú que no hi hauria de tenir accés, tria **Crea una clau mestra nova**. Descarrega el paquet nou o imprimeix-lo dues vegades i tria **Continua**. Guarda’n un a cada lloc: els paquets anteriors no obren les còpies fetes amb la clau nova. Conserva tots els paquets anteriors mentre tinguis alguna còpia que pugui necessitar una d’aquestes claus.
 
 Revisa aquesta targeta després de canviar on es guarden les teves còpies, d’obrir l’inici d’emergència a Cloud o de crear una clau mestra nova. Segueix les instruccions de la targeta per imprimir un paquet nou i conservar els paquets anteriors que t’indiqui. Si has perdut el paquet o algú l’ha pogut veure sense permís, consulta [Pèrdues habituals](data-protection.md#breach-losses). Per a l’inici d’emergència, consulta [Comprova l’inici d’emergència a Cloud](servers.md#cloud-emergency).
 
@@ -52,7 +52,7 @@ Si Cloud deixa d’estar disponible, obre **Canvia la destinació o la programac
 
 La clau mestra de la primera pàgina del paquet de recuperació obre els fitxers de còpia de seguretat i les còpies contínues i n’autoritza la restauració. També la necessites per restaurar una còpia de Waitron Cloud. Per a cada còpia, conserva el paquet que conté la clau mestra que necessita.
 
-Per canviar la clau de les còpies, tria **Canvia la clau de les còpies** a la targeta **Paquet de recuperació** i escriu la clau mestra. Les còpies noves en una carpeta o en emmagatzematge fora del servidor faran servir la clau de les còpies següent, que un servidor que hagis eliminat no pot llegir.
+Per canviar la clau de les còpies, tria **Canvia la clau de les còpies** a la targeta **Paquet de recuperació** i escriu la clau mestra. Les còpies noves, excepte les de Waitron Cloud, faran servir la clau de les còpies següent, que un servidor que hagis eliminat no pot llegir.
 
 Conserva les claus i els paquets anteriors de les còpies que encara tens. Consulta [Demostra que tens accés a la còpia triada](backup-recovery.md#proof) per saber què necessites per restaurar-la.
 

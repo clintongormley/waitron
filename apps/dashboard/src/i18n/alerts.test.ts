@@ -803,51 +803,51 @@ it.each([
   );
 });
 
-describe("the copy when it goes to the standby box, not the owner's bucket", () => {
+describe("the copy when it goes to the spare box, not the owner's bucket", () => {
   it.each([
     [
       "backup.stream_behind",
       { seconds: 70, phase: "upload" },
-      "The spare copy is 70 seconds behind while changes wait to be sent to the spare. Sales continue.",
-      "La copia de reserva lleva 70 segundos de retraso mientras hay cambios pendientes de enviar al servidor de reserva. Las ventas continúan.",
+      "The copy on the spare box is 70 seconds behind while changes wait to be sent to the spare. Sales continue.",
+      "La copia en el servidor de reserva lleva 70 segundos de retraso mientras hay cambios pendientes de enviar al servidor de reserva. Las ventas continúan.",
     ],
     [
       "backup.stream_paused",
       {},
-      "The copy to the standby box is paused: this box could not reach the standby for so long that it stopped copying to protect its disk. Sales continue.",
-      "La copia en el servidor en espera está en pausa: este servidor no ha podido contactar con él durante tanto tiempo que ha dejado de copiar para proteger su disco. Las ventas continúan.",
+      "The copy to the spare box is paused: this box could not reach the spare for so long that it stopped copying to protect its disk. Sales continue.",
+      "La copia en el servidor de reserva está en pausa: este servidor no ha podido contactar con él durante tanto tiempo que ha dejado de copiar para proteger su disco. Las ventas continúan.",
     ],
     [
       "backup.stream_bucket_unusable",
       {},
-      "The standby box is not receiving the restaurant's data: this box cannot reach it, or the standby is refusing this box. Sales continue.",
-      "El servidor en espera no está recibiendo los datos del restaurante: este servidor no consigue contactar con él, o el servidor en espera está rechazando este servidor. Las ventas continúan.",
+      "The spare box is not receiving the restaurant's data: this box cannot reach it, or the spare is refusing this box. Sales continue.",
+      "El servidor de reserva no está recibiendo los datos del restaurante: este servidor no consigue contactar con él, o el servidor de reserva está rechazando este servidor. Las ventas continúan.",
     ],
     [
       "backup.disabled",
       {},
-      "No up-to-date copy of your data is being kept: there are no scheduled backups, and the standby box is not receiving the restaurant's data.",
-      "No se está guardando ninguna copia al día de tus datos: no hay copias de seguridad programadas, y el servidor en espera no está recibiendo los datos del restaurante.",
+      "No up-to-date copy of your data is being kept: there are no scheduled backups, and the spare box is not receiving the restaurant's data.",
+      "No se está guardando ninguna copia al día de tus datos: no hay copias de seguridad programadas, y el servidor de reserva no está recibiendo los datos del restaurante.",
     ],
     [
       "backup.stream_stopped",
       { reason: "start_failed" },
-      "The copy to the standby box is not running, so new changes are not reaching the standby box. Sales continue. The box could not start the copy.",
-      "La copia en el servidor en espera no está en marcha, así que los cambios nuevos no llegan al servidor en espera. Las ventas continúan. El servidor no ha podido iniciar la copia.",
+      "The copy to the spare box is not running, so new changes are not reaching the spare box. Sales continue. The box could not start the copy.",
+      "La copia en el servidor de reserva no está en marcha, así que los cambios nuevos no llegan al servidor de reserva. Las ventas continúan. El servidor no ha podido iniciar la copia.",
     ],
     [
       "backup.stream_refused",
       {},
-      "The copy to the standby box was refused. No new changes from this box are reaching it.",
-      "Se ha rechazado la copia en el servidor en espera. No le llegan cambios nuevos de este servidor.",
+      "The copy to the spare box was refused. No new changes from this box are reaching it.",
+      "Se ha rechazado la copia en el servidor de reserva. No le llegan cambios nuevos de este servidor.",
     ],
     [
       "backup.stream_settings_unusable",
       {},
-      "The copy to the standby box has not started because this box's own configuration could not be used safely. Sales continue. This is a fault in Waitron or this box's installation, and restarting the box does not change it.",
-      "La copia en el servidor en espera no se ha iniciado porque no se ha podido usar de forma segura la configuración del propio servidor. Las ventas continúan. Es un fallo de Waitron o de la instalación de este servidor, y reiniciar el servidor no lo cambia.",
+      "The copy to the spare box has not started because this box's own configuration could not be used safely. Sales continue. This is a fault in Waitron or this box's installation, and restarting the box does not change it.",
+      "La copia en el servidor de reserva no se ha iniciado porque no se ha podido usar de forma segura la configuración del propio servidor. Las ventas continúan. Es un fallo de Waitron o de la instalación de este servidor, y reiniciar el servidor no lo cambia.",
     ],
-  ])("words %s for the standby, never naming a bucket or the internet", (code, params, en, es) => {
+  ])("words %s for the spare, never naming a bucket or the internet", (code, params, en, es) => {
     expect(alertMessage(code, { ...params, toSpare: true }, "en")).toBe(en);
     expect(alertMessage(code, { ...params, toSpare: true }, "es")).toBe(es);
     for (const text of [en, es]) expect(text).not.toMatch(/bucket|internet/i);
@@ -861,7 +861,7 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
       );
       expect(bucket).toContain(lang === "en" ? "old copies" : "copias antiguas");
       const spare = alertMessage("backup.stream_retention_blocked", { toSpare: true }, lang);
-      expect(spare).toContain(lang === "en" ? "standby box" : "servidor en espera");
+      expect(spare).toContain(lang === "en" ? "spare box" : "servidor de reserva");
       expect(spare).toContain(
         lang === "en" ? "marker could not be found" : "no se ha encontrado su marcador",
       );
@@ -958,7 +958,7 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
   it.each([
     ["reseal_required", "recovery data", "datos de recuperación"],
     ["pointer_missing", "find or create the copy marker", "encontrar ni crear el marcador"],
-  ])("explains %s for a stopped standby copy", (reason, en, es) => {
+  ])("explains %s for a stopped spare copy", (reason, en, es) => {
     for (const [lang, cause] of [
       ["en", en],
       ["es", es],
@@ -974,15 +974,15 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
   it.each([
     [
       "pointer_changed",
-      "Another box may be writing the copy to the standby. If this box restarts, it can take over the copy from the other box.",
-      "Puede que otro servidor esté copiando los datos al servidor en espera. Si este servidor se reinicia, puede tomar el relevo de la copia del otro servidor.",
+      "Another box may be writing the copy to the spare. If this box restarts, it can take over the copy from the other box.",
+      "Puede que otro servidor esté copiando los datos al servidor de reserva. Si este servidor se reinicia, puede tomar el relevo de la copia del otro servidor.",
     ],
     [
       "pointer_newer_term",
       "Restarting this box will not resume it",
       "aunque reinicies el servidor",
     ],
-  ])("gives the matching standby refusal reason for %s", (reason, en, es) => {
+  ])("gives the matching spare refusal reason for %s", (reason, en, es) => {
     const params = { reason, toSpare: true };
     expect(alertMessage("backup.stream_refused", params, "en")).toContain(en);
     expect(alertMessage("backup.stream_refused", params, "es")).toContain(es);
@@ -1623,7 +1623,7 @@ it.each(["en", "es"])("explains affiliate rejection and refund uncertainty in %s
 
 describe("regional backup and box alerts", () => {
   it.each(["ca-ES", "ca-ES-valencia"] as const)(
-    "names the standby box in the copy delay in %s",
+    "names the spare box in the copy delay in %s",
     (locale) => {
       expect(
         alertMessage(
@@ -1632,7 +1632,7 @@ describe("regional backup and box alerts", () => {
           locale,
         ),
       ).toBe(
-        "La còpia al servidor en espera porta 70 segons de retard mentre hi ha canvis pendents d’enviar al servidor en espera. Les vendes continuen.",
+        "La còpia al servidor de reserva porta 70 segons de retard mentre hi ha canvis pendents d’enviar al servidor de reserva. Les vendes continuen.",
       );
     },
   );
@@ -1706,7 +1706,7 @@ describe("regional backup and box alerts", () => {
     );
     const standby = alertMessage("backup.stream_refused", { ...params, toSpare: true }, locale);
     expect(standby).toContain(
-      "Un altre servidor pot estar copiant les dades al servidor en espera.",
+      "Un altre servidor pot estar copiant les dades al servidor de reserva.",
     );
     expect(standby).not.toContain(t("stream.change", locale));
   });

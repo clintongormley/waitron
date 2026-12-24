@@ -20,6 +20,9 @@ const OTHER_SERVERS = [
 // "Equipo" meaning another computer: a Windows PC a certificate is installed on.
 const OTHER_EQUIPOS = [/\btodo el equipo\b/g];
 
+// The spare box has one name in each language (watcher, 2026-12-24, A2380).
+const OTHER_SPARE_NAMES = /\bservidor (en espera|de recanvi)\b|\bstandby\b/i;
+
 const tables: Record<string, Record<string, unknown>> = {};
 
 beforeAll(async () => {
@@ -124,6 +127,12 @@ describe("the server's pages' word for the Waitron machine", () => {
   it("calls it servidor in Spanish, Catalan and Valencian", () => {
     const offending = allTexts().filter(([, text]) => namesTheBoxAnEquipo(text));
     expect(offending).toEqual([]);
+  });
+
+  it("calls the spare box the spare, or servidor de reserva, in every language", () => {
+    const texts = allTexts();
+    expect(texts.some(([, text]) => text.includes("servidor de reserva"))).toBe(true);
+    expect(texts.filter(([, text]) => OTHER_SPARE_NAMES.test(text))).toEqual([]);
   });
 
   it("still sees the machine named beside an allowed phrase", () => {

@@ -1168,6 +1168,16 @@ once released. Belongs with A1016.
 
 ## Decisions and deliberate limits
 
+- **Waitron Cloud keeps no spare of a restaurant's master key (owner, 2026-12-24 18:01,
+  "No spare (Recommended)", replacing that day's 13:17 "Cloud can hold a spare").** Waitron holds no
+  restaurant's certificate or payment keys: "so we're storing somebody else's secrets, which makes us
+  a target for hackers, no?" (owner, 2026-11-21). A spare would open both. If the box, any spare box
+  and every copy of the master key (printed, downloaded or copied) are lost, the copies cannot be
+  restored.
+  The Recovery pack card and the guide suggest a second printed pack kept somewhere else (A2380).
+  Cloud can read the database in the daily copies sent to it, because it holds that database's key;
+  the certificate and the payment keys in them open only with the master key. See
+  [A1323](#a1323-one-master-key-for-the-venue).
 - **A1743. Changing a joined spare’s configured origin requires rejoining** (watcher, 2026-12-01).
   The packaged spare keeps its per-box name through ordinary LAN address changes. After an
   explicit origin change, the main keeps the old address in its signed list. In the HTTPS probe,

@@ -417,8 +417,8 @@ O servidor envía un correo a quen pode xestionar o sistema e ten enderezo de co
 - Eliminou copias antigas para facer sitio.
 - Non se fixo unha copia por falta de espazo.
 - As copias nun sitio levan un día fallando e a última correcta ten máis de dous días. Recibirás outro
-  correo cando se volva gardar alí unha copia. Os mesmos correos chegan para a copia continua e a
-  copia no servidor de reserva, que volven contar como correctas cando están ao día de novo.
+  correo cando se volva gardar alí unha copia. Recibirás os mesmos dous correos pola copia continua
+  ou pola copia no servidor de reserva; o segundo, cando volva estar ao día.
 
 Cada persoa recibe un correo por problema, no seu idioma ou no do local se non escolleu ningún.
 Se non se pode enviar porque non hai internet ou o servidor de correo o rexeita, por exemplo por un

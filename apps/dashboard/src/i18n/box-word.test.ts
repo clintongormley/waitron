@@ -1,7 +1,7 @@
 import { expect, it } from "vitest";
 import { ALERT_MESSAGES, ALERT_WORDS } from "./alert-messages.js";
 import { CODE_MESSAGES, SET_MENU_FIELDS } from "./codes.js";
-import { en, es } from "./strings.js";
+import { catalogues, en, es } from "./strings.js";
 
 // The Waitron machine is "the box" in English and "el servidor" in Spanish (owner, 2026-11-22).
 // Weaker than its name: reads only the tables below, not domain.ts's name tables, words written
@@ -89,6 +89,19 @@ it("calls the Waitron machine el servidor in Spanish, never el equipo", () => {
     .filter(([key, text]) => namesTheBoxEquipo(key, text))
     .map(([key, text]) => `${key}: ${text}`);
   expect(offending).toEqual([]);
+});
+
+// The spare box has one name, "servidor de reserva" (watcher, 2026-12-24, A2380).
+it("calls the spare box servidor de reserva in every language but English", () => {
+  const words = JSON.stringify([catalogues, CODE_MESSAGES, ALERT_MESSAGES, ALERT_WORDS]);
+  expect(words).toContain("servidor de reserva");
+  expect(words.match(/[^"]*servidor (?:en espera|de recanvi)[^"]*/gi) ?? []).toEqual([]);
+});
+
+it("calls the spare box the spare in English, never the standby", () => {
+  const english = texts("en");
+  expect(english.some(([, text]) => /\bspare box\b/.test(text))).toBe(true);
+  expect(english.filter(([, text]) => /\bstandby\b/i.test(text))).toEqual([]);
 });
 
 it("still sees the machine named beside an allowed phrase", () => {

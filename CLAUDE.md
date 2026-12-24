@@ -200,7 +200,10 @@ The rest of this section is in `.claude/rules/ui.md`, `.claude/rules/hardware.md
   again."** (owner, 2026-10-25; 2026-12-05). Nothing guards it. Receipt and the owner's few exceptions:
   [conventions-ui.md](docs/developers/conventions-ui.md#refusals-say-what-failed-the-screen-shows-the-choices-left).
 - **The Waitron machine is "box" in English and "servidor" in Spanish, never "equipo"; the
-  dashboard page keeps its name "Servers"** (owner, 2026-11-22). Guards, weaker than their names:
+  dashboard page keeps its name "Servers"** (owner, 2026-11-22). The spare is "spare box", and
+  "servidor de reserva" in the other four languages, never "standby", "servidor en espera" or
+  "servidor de recanvi" ("servidor de reserva" on the
+  Dashboard: watcher, 2026-12-24; the English name and the other surfaces: lane B, A2380). Guards, weaker than their names:
   `apps/till/src/i18n/box-word.test.ts`, `apps/dashboard/src/i18n/box-word.test.ts`,
   `packages/fiscal-verifactu/src/dashboard/box-word.test.ts`, `apps/server/src/i18n/box-word.test.ts`,
   `packages/fiscal-verifactu/src/setup/box-word.browser.test.ts`, `apps/server/src/guide-box-word.test.ts`,
