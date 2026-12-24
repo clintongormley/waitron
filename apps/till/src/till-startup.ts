@@ -636,6 +636,8 @@ export abstract class TillStartup extends LitElement {
             this.deviceMode ||
             location.href !== address ||
             this.startup.zoneChoices !== choices ||
+            this.activeTabKey !== initialTab ||
+            this.drill !== initialDrill ||
             this.startup.orderVisit !== landingVisit ||
             this.startup.counterHasItems ||
             this.startup.counterOrderInFlight()
