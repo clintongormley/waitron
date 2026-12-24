@@ -3652,16 +3652,24 @@ const newAllergy = {
 it.each(["allergy", "allergy-price"])(
   "opens the new warning on Send refusal (%s)",
   async (reason) => {
-    const { release, quote } = await seatedBasket({ askGuests: false }, reason);
+    const { release, quote, sends } = await seatedBasket({ askGuests: false }, reason);
     release(quote("7.00"));
     await expect.element(page.getByText("The total has changed to €7.00.")).toBeVisible();
-    await page.getByRole("button", { name: "Send to the kitchen" }).click();
+    const send = page.getByRole("button", { name: "Send to the kitchen" });
+    await send.click();
     const alerts = page.getByRole("alert");
     await expect
       .element(alerts.getByText("Milk", { exact: true }), { timeout: 1200 })
       .toBeVisible();
     if (reason === "allergy-price")
       await expect.element(page.getByText("The total has changed to €8.00.")).toBeVisible();
+    expect(alerts.elements()).toHaveLength(reason === "allergy-price" ? 2 : 1);
+    await send.click();
+    await expect.poll(() => sends.length).toBe(2);
+    expect(JSON.parse(String(sends[1]!.body))).toMatchObject({
+      expectedTotal: reason === "allergy-price" ? "8.00" : "7.00",
+      table: { warnings: newAllergy.warnings },
+    });
   },
 );
 
