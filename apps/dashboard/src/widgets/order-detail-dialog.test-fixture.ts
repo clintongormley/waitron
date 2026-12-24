@@ -13,6 +13,7 @@ export function paidOrder(entry = "reader") {
     payments: [],
   };
   const balance = {
+    status: "settled",
     billNumber: 2,
     total: "30.00",
     received: "35.00",
