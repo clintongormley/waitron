@@ -1,7 +1,13 @@
+import { readThemeInUse } from "@waitron/layouts";
 import type { Transaction } from "@waitron/db";
 import type { PrintedReceiptTrim } from "@waitron/shared";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
 import { readCurrentImage, renderRendition, type ImageFraming } from "@waitron/media";
+
+export async function readThemeLogo(tx: Transaction) {
+  const light = (await readThemeInUse(tx))?.choices?.logo?.light;
+  return light ? readCurrentImage(tx, light) : null;
+}
 
 export interface MailLogo {
   bytes: Uint8Array;

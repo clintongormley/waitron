@@ -43,7 +43,7 @@ export async function flushAccountMail(
       delivered = {
         ...prepared.issued,
         locale: prepared.issued.locale ?? "en-GB",
-        actionUrl: message.text.match(/(?:^| )(https?:\/\/[^\s]+?)\.?$/m)?.[1] ?? "/",
+        actionUrl: message.text.match(/(?:^| )(https?:\/\/[^\s]+?)\.?(?=\s|$)/m)?.[1] ?? "/",
         roles: prepared.roles,
       };
       return message;

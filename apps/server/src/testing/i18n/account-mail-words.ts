@@ -1,4 +1,9 @@
 export const expected = {
+  staffRole: "Tus roles: Empleado.",
+  accountSettings: "Abre Configuración de la cuenta",
+  passwordEntry: "Introdúcela en el campo Contraseña en ",
+  invitationEnd:
+    " o introduce estos seis dígitos en tu caja.\n\nSi no esperabas este correo, puedes ignorarlo.",
   gl: {
     pin: "Cambiouse o teu PIN de Waitron",
     pinText: "Alex cambiou o teu PIN en Corner Bistro o 13 nov. 2026 13:00.",

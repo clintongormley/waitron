@@ -1,3 +1,7 @@
+import * as brand from "./mail-brand.js";
+import { uploadImage } from "@waitron/media";
+import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
+import { putThemeInUse } from "./testing/theme-logo.js";
 import { BUILT_IN_LABEL, PERSON_ROLE_NAMES, pickStaffText } from "@waitron/shared";
 import { mailLanguage, mailWords } from "./i18n/mail-words.js";
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
@@ -85,6 +89,50 @@ describe("account mail owner", () => {
         now: time,
       }),
     );
+  async function setVenueLogo() {
+    const source = await samplePreparedImage({ width: 100, height: 40 });
+    const { image } = await withTransaction(suite.db, (tx) =>
+      uploadImage(tx, { image: source, names: { es: "Logo", en: "Logo" } }),
+    );
+    await putThemeInUse(suite.db, { light: image.filename });
+  }
+  it.each(["readThemeLogo", "mailLogo"] as const)(
+    "sends without a logo when %s fails",
+    async (step) => {
+      const log = vi.fn();
+      await setVenueLogo();
+      await queue();
+      const failure = vi.spyOn(brand, step).mockRejectedValueOnce(new Error("unavailable"));
+      try {
+        await runMailPass({ ...deps, owners: [accountActionMail({ ...mailSettings, log })] });
+        expect(messages).toHaveLength(1);
+        expect(log).toHaveBeenCalledWith("warn", "account.logo_unavailable");
+      } finally {
+        failure.mockRestore();
+      }
+    },
+  );
+  it("embeds the light venue logo in password resets", async () => {
+    await setVenueLogo();
+    await queue();
+    const send = vi.fn<NonNullable<MailSenderDeps["send"]>>(async () => ({ status: "sent" }));
+    await runMailPass({ ...deps, send });
+    expect(send.mock.calls[0]?.[1]).toMatchObject({
+      html: expect.stringContaining("cid:logo@waitron"),
+      attachments: [{ cid: "logo@waitron", contentType: "image/png" }],
+    });
+  });
+  it("sends the venue name in both bodies without a logo", async () => {
+    await seedVenue(suite.db, { name: "Counter & Bar", province: "Valencia" });
+    await queue();
+    const send = vi.fn<NonNullable<MailSenderDeps["send"]>>(async () => ({ status: "sent" }));
+    await runMailPass({ ...deps, send });
+    expect(send.mock.calls[0]?.[1]).toMatchObject({
+      text: expect.stringContaining("Counter & Bar"),
+      html: expect.stringContaining("Counter &amp; Bar</h2>"),
+    });
+  });
+
   it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
     "requests Spanish Cloud resets for %s in Valencia",
     async (locale) => {
@@ -545,7 +593,7 @@ describe("account mail owner", () => {
         const line = mailWords(ACCOUNT_EMAIL_WORDS, mailLanguage(locale)).yourRoles(names);
         const message = send.mock.calls.at(-1)![1];
         expect(message.text).toContain("\n" + line + "\n");
-        expect(message.html).toContain("<p>" + line + "</p>");
+        expect(message.html).toContain(">" + line + "</p>");
         await suite.db.run(sql`delete from person_roles where role_id='custom'`);
       }
     },
@@ -585,8 +633,8 @@ describe("account mail owner", () => {
       expect(messages[0]).toContain(ACCOUNT_EMAIL_WORDS.es.hello("Recipient"));
       expect(messages[0]).toContain(
         purpose === "invitation"
-          ? ACCOUNT_EMAIL_WORDS.es.temporaryPasswordEntry("https://box.test/")
-          : "\nhttps://box.test/\n",
+          ? ACCOUNT_EMAIL_WORDS.es.invitationEntry("https://box.test/")
+          : "\nhttps://box.test/profile\n",
       );
       expect(
         suite.db.get<{ recipient: string }>(sql`select recipient from outgoing_mail`)?.recipient,
