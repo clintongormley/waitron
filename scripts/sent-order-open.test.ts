@@ -244,6 +244,7 @@ describe("sent-order-open guard", () => {
     expect(functionsHolding(source, directCalls(source, "openCheckedBill"))).toEqual([
       "previewReopenedBill",
       "reopenBill",
+      "reopenForAdvance",
     ]);
   });
 
