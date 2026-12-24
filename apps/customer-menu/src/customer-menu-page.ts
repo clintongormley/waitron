@@ -983,7 +983,7 @@ export class CustomerMenuPage extends LitElement {
           ${place}${notice} ${bill ? nothing : search}
         </header>
         ${bill ? guest.tableTabs(this.table!, bill, menu.language, words, money, html`${search}${list}`, change) : list}
-        ${order?.bar}${guest.callBar(this.table, words, this.checkout?.button(this.table?.bill, words.text))}
+        ${order?.bar}${guest.callBar(this.table, words, this.checkout?.button(this.table?.bill, words.text), this.checkout?.refusal(this.table?.bill, words.text))}
       </div>
       ${this.checkout?.view(words)} ${guest.callStatus(this.table, words)}
     </article>`;

@@ -8,6 +8,7 @@ import type { GuestTable } from "./guest-table.js";
 export type PhonePayment = PaymentStatus & { paymentId: string; payUrl: string | null };
 type Attempt = {
   body: string;
+  billId: string;
   amount: string;
   payment?: PhonePayment;
   stop?: "requested" | "sent";
@@ -19,7 +20,8 @@ export class TableCheckout {
   private email = "";
   private attempt?: Attempt;
   private busy = false;
-  private failed = false;
+  private failure = "";
+  private refusedBill?: string;
   private key = "";
 
   constructor(
@@ -55,7 +57,15 @@ export class TableCheckout {
         const response = await postCollection(url, stop ? "{}" : attempt.body, pass);
         if (signal.aborted) return;
         if (!response.ok) {
-          if (!stop && [400, 401, 409, 410].includes(response.status)) this.clear();
+          if (!stop && [400, 401, 409, 410].includes(response.status)) {
+            this.refusedBill = attempt.billId;
+            this.clear();
+            const { error } = (await response.json()) as { error: { code: string } };
+            const code =
+              error.code === "order.payment_in_flight" ? "payment.in_progress" : error.code;
+            this.failure = "pay." + code;
+            return;
+          }
           throw new Error();
         }
         attempt.payment = ((await response.json()) as { payment: PhonePayment }).payment;
@@ -64,12 +74,12 @@ export class TableCheckout {
           attempt.payment.payUrl = null;
         }
       }
-      this.failed = false;
+      this.failure = "";
       const state = attempt.payment!.state;
       if (state === "stopped" || state === "refunded") this.clear();
       else sessionStorage.setItem(this.key, JSON.stringify(attempt));
     } catch {
-      this.failed = !signal.aborted;
+      this.failure = signal.aborted ? "" : "checkFailed";
     } finally {
       this.busy = false;
       this.update();
@@ -80,8 +90,24 @@ export class TableCheckout {
     sessionStorage.removeItem(this.key);
     this.attempt = this.bill = undefined;
     this.email = "";
-    this.failed = false;
+    this.failure = "";
     this.update();
+  }
+
+  billChanged(bill: GuestTable["bill"]) {
+    if (this.active) return;
+    if (
+      bill?.billId !== this.refusedBill ||
+      !Number(bill?.owed) ||
+      (this.failure === "pay.payment.in_progress" && !Number(bill?.waiting))
+    )
+      this.failure = "";
+  }
+
+  refusal(bill: GuestTable["bill"], text: Words["text"]) {
+    return bill && bill.billId === this.refusedBill && this.failure && !this.active
+      ? (text[this.failure] ?? text.checkFailed!)
+      : "";
   }
 
   button(bill: GuestTable["bill"], text: Words["text"]) {
@@ -89,6 +115,7 @@ export class TableCheckout {
       !this.key ||
       !bill ||
       !Number(bill.owed) ||
+      Number(bill.waiting) > 0 ||
       this.bill ||
       this.attempt ||
       bill.payments?.some((p) => ["starting", "waiting"].includes(p.state))
@@ -97,7 +124,7 @@ export class TableCheckout {
     return html`<wt-button
       @click=${() => {
         this.bill = bill;
-        this.failed = false;
+        this.failure = "";
         this.update();
       }}
       >${text.pay}</wt-button
@@ -118,6 +145,7 @@ export class TableCheckout {
         receipt: { kind: "email", email: this.email, language },
       };
       this.attempt = {
+        billId: table.billId,
         amount: table.toBill!,
         body: JSON.stringify({ submissionId: crypto.randomUUID(), table }),
       };
@@ -130,8 +158,7 @@ export class TableCheckout {
       this.update();
       void this.refresh(new AbortController().signal);
     };
-    return html`${this.failed ? formMessage(text.checkFailed!) : nothing}
-    ${
+    return html`${
       bill || attempt
         ? html`<div class="guest-order" lang=${language}>
             ${
@@ -150,6 +177,7 @@ export class TableCheckout {
                     ></wt-input>`
             }
             <wt-foot-button-bar class="order-bar">
+              ${formMessage(this.failure ? text.checkFailed! : "", "message")}
               <wt-button
                 variant="secondary"
                 ?disabled=${!!attempt && (!payment || this.busy || !!attempt.stop) && !paid}

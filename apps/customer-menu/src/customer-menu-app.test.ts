@@ -1294,6 +1294,8 @@ it("reload resumes the same payment and Back stops only this table checkout", as
   const paymentId = crypto.randomUUID();
   const billId = crypto.randomUUID();
   let paid = false;
+  let waiting = "0.00";
+  let refused = false;
   const collection = sessionStorage.getItem("collection-checkout");
   vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
     if (url === "/_order/api/visits") return Response.json({ pass });
@@ -1305,6 +1307,11 @@ it("reload resumes the same payment and Back stops only this table checkout", as
       return Response.json({ payment: { paymentId, state: "waiting" } });
     }
     if (url === "/_order/api/payments") {
+      if (!refused) {
+        refused = true;
+        const error = { code: "order.payment_in_flight", params: {} };
+        return Response.json({ error }, { status: 409 });
+      }
       starts.push(String(init?.body));
       if (starts.length === 1) throw new TypeError("lost reply");
       return Response.json({
@@ -1318,7 +1325,15 @@ it("reload resumes the same payment and Back stops only this table checkout", as
       ordering: { state: "open" },
       call: "none",
       bills: [label],
-      bill: { ...label, ...emptyBill, owed: "6.00", total: "6.00" },
+      bill: {
+        ...label,
+        ...emptyBill,
+        payments: [],
+        paid: "0.00",
+        waiting,
+        owed: "6.00",
+        total: waiting === "0.00" ? "6.00" : "9.00",
+      },
     });
   });
   const order = { place: "garden", label: "Patio", visit: true, tablePay: true };
@@ -1328,6 +1343,18 @@ it("reload resumes the same payment and Back stops only this table checkout", as
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await page.getByRole("tab", { name: "Our order" }).click();
   await expect.element(button("Pay"), { timeout: 1500 }).toBeVisible();
+  await button("Pay").click();
+  await page.getByRole("textbox", { name: "Email, for your receipt" }).fill("a@example.org");
+  await button("Pay").click();
+  await expect.element(page.getByText("Another payment is in progress.")).toBeVisible();
+  expect(page.getByRole("alert").element().getAttribute("slot")).toBe("message");
+  waiting = "3.00";
+  await vi.advanceTimersByTimeAsync(10000);
+  await expect.element(button("Pay")).not.toBeInTheDocument();
+  waiting = "0.00";
+  await vi.advanceTimersByTimeAsync(10000);
+  await expect.element(button("Pay")).toBeVisible();
+  expect(page.getByRole("alert").query()).toBeNull();
   await button("Pay").click();
   expect(page.getByRole("tab", { name: "Our order" }).query()).toBeNull();
   await expect.element(page.getByText("Everything · €6.00")).toBeVisible();

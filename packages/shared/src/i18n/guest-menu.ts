@@ -42,6 +42,15 @@ dish.served|Served|Servido|Servit|Servido
 waiter|Call waiter|Llamar al camarero|Crida el cambrer|Chamar o camareiro
 calling|Calling a waiter|Llamando a un camarero|S’està cridant un cambrer|Chamando un camareiro
 coming|A waiter is on the way|Un camarero va de camino|Un cambrer ve de camí|Un camareiro vai de camiño
+pay.payment.in_progress|Another payment is in progress.|Hay otro pago en curso.|Hi ha un altre pagament en curs.|Hai outro pagamento en curso.
+pay.payment.amount_changed|The amount due has changed.|El importe pendiente ha cambiado.|L’import pendent ha canviat.|O importe pendente cambiou.
+pay.bill.closed|This bill is closed.|Esta cuenta está cerrada.|Aquest compte està tancat.|Esta conta está pechada.
+pay.bill.refund_in_progress|A refund is in progress.|Hay un reembolso en curso.|Hi ha un reemborsament en curs.|Hai un reembolso en curso.
+pay.invoice_delivery.email_unavailable|We can’t email the receipt.|No podemos enviar el recibo por correo electrónico.|No podem enviar el rebut per correu electrònic.|Non podemos enviar o recibo por correo electrónico.
+pay.visit.ended|This visit has ended.|Esta visita ha terminado.|Aquesta visita ha acabat.|Esta visita rematou.
+pay.pass.invalid|This link is no longer valid.|Este enlace ya no es válido.|Aquest enllaç ja no és vàlid.|Esta ligazón xa non é válida.
+pay.submission.id_reused|This payment request has already been used.|Esta solicitud de pago ya se ha utilizado.|Aquesta sol·licitud de pagament ja s’ha utilitzat.|Esta solicitude de pagamento xa se utilizou.
+pay.copied_bill.unanswered|The bill could not be confirmed.|No se ha podido confirmar la cuenta.|No s’ha pogut confirmar el compte.|Non se puido confirmar a conta.
 pay|Pay|Pagar|Paga|Pagar
 everything|Everything|Todo|Tot|Todo
 receiptEmail|Email, for your receipt|Correo electrónico para el recibo|Correu electrònic per al rebut|Correo electrónico para o recibo

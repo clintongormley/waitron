@@ -132,6 +132,7 @@ function watchAvailability(
         guestVisit(main),
         page.menu!.language,
         (view, selected) => {
+          page.checkout?.billChanged(view?.bill);
           page.table = view;
           if (selected || !view || view.movedAlone) page.chooseBill = false;
           page.place = view?.table.name;
