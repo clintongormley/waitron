@@ -18,6 +18,7 @@ Each was a failing test in `apps/server/src/advance-reopening.test.ts` before it
 | 3. A reader refund pressed as the trading day changed gave the money back, then could not be filed, because the right was decided at the press's first reading of the clock | `give-back.ts`: the right is asked again at the time the correction opens, before the card is asked. It now refuses `authorization.not_permitted` (`sale.rectify`) and moves no money |
 | Final review 1. A holder's correction refunded in two parts was never filed by itself; in cash its last part was refused | `advance-reopening.ts`: the refund's approval counts only when one completed refund gave the whole correction back; otherwise the filing stands on the opening approval, or on that of the person giving the cash |
 | Final review 2. After the box's clock stepped back past the ticket's time, a waiter's refund asked `sale.rectify` | `advance-reopening.ts`: whether a ticket took the advance off is read from the database. Only a repeat sent after the correction has ended still compares the two times, so there another waiter can still be asked for `sale.rectify` after such a step; no money moves |
+| Fiscal read 2. While the correction waited, cash for the whole bill was refused but a new card-reader payment for it was taken and the card charged | `bill-payments.ts` (`beginBillPayment`): a reader payment that would cover a printed bill refuses `advance.correction_open` before the card company is asked. Every reader payment starts there: a whole bill, a split share, chosen items, a Counter order, and a new try after a decline. A part payment is still taken, as in cash; the same press sent again still answers as it did; a bill staff have reopened is still paid by reader |
 
 ## Reuse search
 
@@ -49,7 +50,7 @@ Searched `apps/server/src`, `apps/till/src`, `packages/core/src`, `docs` with `r
 | What can go wrong | What happens (all ran, Counter and table, unless marked) |
 | --- | --- |
 | Cash, a filing is refused | Everything is undone: no money recorded, nothing filed, bill not reopened, drawer not opened (drawer: read) |
-| Reader or keyed card, a filing is refused after the money moved | Nothing filed, bill not reopened, alert `invoice_correction.filing_refused`. The bill refuses full payment (`advance.correction_open`). The background check retried, filed both and cleared the alert; one refund only |
+| Reader or keyed card, a filing is refused after the money moved | Nothing filed, bill not reopened, alert `invoice_correction.filing_refused`. The bill refuses full payment, in cash or by reader (`advance.correction_open`). The background check retried, filed both and cleared the alert; one refund only |
 | Reader declines, at once or later | The refund is recorded as declined, its correction is dropped, nothing is filed and the bill still asks 49.50. A correction with any of its money already back stays open (review finding 2) |
 | Reader does not answer | Payment refused (`bill.refund_in_progress`). When the answer comes, both are filed, or if it was declined the row above applies |
 | Same press repeated, or twice at once | Same answer, one refund, two corrections |
@@ -87,6 +88,7 @@ Searched `apps/server/src`, `apps/till/src`, `packages/core/src`, `docs` with `r
 | `apps/server/src/invoice-corrections.ts`, `invoice-correction-alerts.ts:191` | That filing, at once or late, stands on the completed refunds' approval (`advanceCorrectionId`); the caller has checked the bill |
 | `apps/server/src/close-without-paying.ts`, `unpaid-departure.ts`, `deferred-close.ts` | Refuse `advance.correction_open`, naming the receipt, while the correction is open |
 | `apps/server/src/tender-refund-sends.ts`, `give-back-reader.ts` | A declined card refund drops its correction (finding 2) |
+| `apps/server/src/bill-payments.ts` | A new reader payment of the whole printed bill waits for the correction (fiscal read, finding 2) |
 | `apps/server/src/give-back-press.ts`, `invoice-correction-api.ts`, `invoice-correction-cash.ts` | Types and dependencies the filing now needs |
 
 **Task 3 · Words and records** (about 40 calls): `apps/till/src/i18n/codes.ts`, and a comment in `apps/till/src/widgets/pay-refusal.ts`; comments at `closed-bill-money.ts:137` (delete its untrue first sentence, keep the one on refund order) and `errors.ts:895-907,1050-1056`; the guide's `table-service.md` in five languages (English `:722-726` says a Counter order is the exception); dated pointers in `docs/superpowers/plans/2026-11-25-reopen-with-advance.md` and at DA2 in `docs/superpowers/plans/2026-12-07-a1914-reopen-left-unpaid.md`; `docs/backlog/fiscal.md`.
@@ -127,6 +129,9 @@ Main today: Counter files nothing and asks 49.50; table refuses (ran, both red).
 | Cash refund whose filing is refused | everything undone, drawer not opened |
 | Filing refused after the money moved, then retried | payment refused meanwhile; then two corrections, one refund, no alert; also on a later day |
 | The same, then Close without paying, Left unpaid, Pay later (finding 1, Counter and table) | all refused `advance.correction_open`; File now files both; then Close without paying leaves 54.50 unpaid |
+| A reader payment of the whole bill, as an amount or as one share, while the correction waits (fiscal read 2) | refused `advance.correction_open`, the card company not asked; a part payment is taken, and once both receipts file the bill is paid in full |
+| The same bill reopened by staff, then paid 54.50 by reader | accepted; both receipts file |
+| Bill put on Defer payment | dishes and an amount refused on the advance's own receipt (`advance.taken_off_final_invoice`), its tip refunded, nothing filed |
 | **Still allowed:** advance refunded before the ticket prints | one correction only, no reopening |
 | **Still refused:** ticket fully paid; bill left unpaid; money moving on the ticket | `advance.taken_off_final_invoice`, or `order.payment_in_flight`; nothing filed |
 | A holder's correction given back in two parts, by reader and in cash (final review 1) | both receipts file; the bill is paid 54.50 |
@@ -135,7 +140,7 @@ Main today: Counter files nothing and asks 49.50; table refuses (ran, both red).
 | Core: a deduction reversal alone | accepted when closing a reopening, still refused otherwise |
 | Run and reported in the pull request, not committed | the random sequences below; on the prototype, goodwill of 52, 54.50, 55 and 60, and the €72 dish cut by 52, or given 48 back and then cut by 4 |
 
-**Random sequences, on the finished code:** seeds 757455 and 337748 pass. The 110 from 990017: 109 pass, 1409724 fails. The 110 from 5150 with tables added: 109 pass, 72 refunds on this route; 527804 fails. Both failures end with the reopened bill still open after `bill.dish_holds_goodwill`, a known separate fault; on the prototype, 527804 failed the same way on untouched main and never used the route.
+**Random sequences, on the finished code:** seeds 757455 and 337748 pass. The 110 from 990017: 109 pass, 1409724 fails. The 110 from 5150 with tables added: 109 pass, 72 refunds on this route; 527804 fails. Both failures end with the reopened bill still open after `bill.dish_holds_goodwill`, a known separate fault. The fiscal reader ran both seeds on main too: both fail there in the same way, and neither refunds an advance before payment.
 
 ## Changed test checks
 
@@ -152,19 +157,21 @@ Line numbers are this branch's.
 | `scripts/sent-order-open.test.ts:246` (the watcher, 24 December 05:39) | `previewReopenedBill` and `reopenBill` may call the bill opening write | `reopenForAdvance` too | the reopening inside Refund |
 | `codes.test.ts:1670-1677` (the same answer) | "The receipt cannot be issued while a refund on the advance payment A/12 is under way." | "This bill cannot be printed, paid or closed while …" | staff now also see it on a bill already printed |
 | `codes.test.ts:2073-2074` (the same answer) | "already taken off the table's bill" | "already taken off the bill" | wrong for a Counter order |
+| `codes.test.ts:1614-1633,2074`, Spanish (lane P, 24 December) | "se descontó en la cuenta" | "se descontó de la cuenta" | an amount is taken off "de" something |
+| `codes.test.ts:1543`, Galician (lane P, 24 December) | "pagamentos á conta" | "pagamentos a conta" | the word the till uses elsewhere; with the accent it reads "to the bill" |
 
 `reopened-bill-money.test.ts:384`, the queue's third test, **passes unedited**. Golden huella and inmutabilidad stay unedited.
 
 ## Staff sentences
 
-No new refusal. Two existing ones say "the table's bill", which is wrong for a Counter order. The final review changed two more, `advance.correction_open` and the full invoice's `advance_taken_off` ("Changed test checks", last two rows), in every language in `apps/till/src/i18n/codes.ts`.
+No new refusal. Two existing ones say "the table's bill", which is wrong for a Counter order. The final review changed two more, `advance.correction_open` and the full invoice's `advance_taken_off` ("Changed test checks", the rows marked "the same answer"), in every language in `apps/till/src/i18n/codes.ts`. Lane P then corrected the Spanish and Galician below, "pagamento á conta" in six older Galician sentences, and the guide: the receipt button's own name in Catalan and Galician, and Defer payment, in two paragraphs.
 
 | | Taken off a bill | Bill not fully paid yet |
 | --- | --- | --- |
-| Spanish | Este pago a cuenta se descontó en la cuenta{n}, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía. | Este pago a cuenta se descontó en la cuenta{n}, que aún no está pagada del todo, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía. |
+| Spanish | Este pago a cuenta se descontó de la cuenta{n}, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía. | Este pago a cuenta se descontó de la cuenta{n}, que aún no está pagada del todo, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía. |
 | English | This advance payment was taken off the bill{n}, so dishes or goodwill cannot be refunded from this ticket or invoice. | This advance payment was taken off the bill{n}, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice. |
 | Catalan, and Valencian (same text) | El pagament a compte s’ha descomptat del compte{n}. Des del tiquet o la factura no es poden retornar diners pels plats o per cortesia. | El pagament a compte s’ha descomptat del compte{n}, que encara no s’ha pagat del tot. Des del tiquet o la factura no es poden retornar diners pels plats o per cortesia. |
-| Galician | O pagamento á conta descontouse da conta{n}. Non se poden devolver cartos por pratos ou por cortesía desde este tícket ou factura. | O pagamento á conta descontouse da conta{n}, que aínda non está pagada de todo. Non se poden devolver cartos por pratos ou por cortesía desde este tícket ou factura. |
+| Galician | O pagamento a conta descontouse da conta{n}. Non se poden devolver cartos por pratos ou por cortesía desde este tícket ou factura. | O pagamento a conta descontouse da conta{n}, que aínda non está pagada de todo. Non se poden devolver cartos por pratos ou por cortesía desde este tícket ou factura. |
 
 ## Risks and limits
 
@@ -176,7 +183,9 @@ No new refusal. Two existing ones say "the table's bill", which is wrong for a C
 - **A bill left unpaid** cannot have its advance refunded from the receipt while it stays so. A table's bill can be reopened first and its advance refunded there (`reopen-with-advance.test.ts`, "a printed bill its party left unpaid").
 - **If a filing keeps being refused** after a card refund, the bill cannot be fully paid until it files. That is safer than taking 49.50.
 - **Reopen bill at a table (the older credit-and-new-bill route) does not wait for the correction.** Ran: a card refund whose filing was refused, then Reopen bill, is accepted. The new bill refuses full payment (`advance.correction_open`) and the background check can no longer file, until a holder of `sale.rectify` presses File now; it then asks 54.50 and is paid. Not changed here.
-- **A reader payment of the whole 49.50 while the correction waits** is taken; the bill stays unpaid, and once the correction files it asks the missing 5.00 (ran).
+- **A reader payment while the correction waits.** One for the whole bill is now refused before the card is charged. One already under way makes the refund wait (`order.payment_in_flight`, ran). What is left: a part payment is on the reader and the rest is then paid in cash. Both are taken; the bill stays unpaid, and asks the missing 5.00 once the correction files (ran up to the cash; the 5.00 is read).
+- **A hand-keyed card is still asked for first.** The till's check before staff key the card (`previewBillPayment`) does not see the waiting correction, so the card can be charged on its own machine and the payment then refused `advance.correction_open` (ran). Not changed here.
+- **Two tills showing the same refund can each give it**, on main too. Its own item: A2349.
 - Not run: a real browser, a real card.
 
 ## Decisions (watcher, 24 December 02:10, after a fresh reader ran the prototype)
@@ -190,7 +199,7 @@ No new refusal. Two existing ones say "the table's bill", which is wrong for a C
 ```
 Land-check:
 product: 240-350
-tests: 850-950
+tests: 850-960
 files:
 - packages/core/src/partial-correction-breakdown.ts
 - packages/core/src/partial-correction-breakdown.test.ts
@@ -208,6 +217,7 @@ files:
 - apps/server/src/advance-taken-off*.ts
 - apps/server/src/bill-reopen.ts
 - apps/server/src/bill-advances.ts
+- apps/server/src/bill-payments.ts
 - apps/server/src/invoice-corrections.ts
 - apps/server/src/invoice-corrections.test.ts
 - apps/server/src/invoice-correction*.ts

@@ -665,7 +665,7 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   [SumUp plan](superpowers/plans/2026-12-12-i-a2002-prepare-reader-check.md) records the server
   operation. Stripe is a separate cut.
 
-- **Two tills can each give the same refund.** Both open Refund on one receipt, see €5.00 to give
+- **Two tills can each give the same refund (A2349).** Both open Refund on one receipt, see €5.00 to give
   back, and press: both presses go through and €10.00 leaves, each filed correctly. The second press
   is not told that the receipt has changed since its preview (left open by A2327).
 
