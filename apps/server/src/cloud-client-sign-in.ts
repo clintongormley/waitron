@@ -414,13 +414,21 @@ export function createCloudClientSignIn({
         await authorize();
         if (!setup && options.signIn?.demo && attempt?.setupIntent !== "demo")
           throw new AppError("cloud.request_unavailable", {});
+        // A new tab of the same browser starts again; the saved attempt stays until the new one replaces it.
+        if (
+          setup &&
+          attempt?.kind === "setup" &&
+          !attempt.publishedNodeId &&
+          attempt.tab !== binding.tab &&
+          attempt.session === hashSessionToken(binding.session)
+        )
+          attempt = undefined;
         if (setup && attempt && attempt.setupIntent !== binding.setupIntent) {
           if (
             attempt.publishedNodeId ||
             (!sameBinding(attempt, binding) && Date.parse(attempt.expiresAt) > Date.now())
           )
             throw new AppError("cloud.binding_conflict", {});
-          delete state!.attempt;
           attempt = undefined;
         }
         if (setup && prepareAdmin) {

@@ -1,5 +1,7 @@
 # A2003 · Demo setup sign-in
 
+> **2026-12-24, D776:** during setup, Start from another tab of the same browser now also replaces an attempt whose venue is not yet recorded. Another browser is still refused while the attempt is live.
+
 After creating the box administrator in Demo setup, you can sign up or sign in to Waitron Cloud, verify your account and return to the same tab. Provision saves the venue and the box finishes connecting after restart. A local demo has no Cloud registration. Go-live and public rollout are separate slices.
 
 The owner’s 11 December 12:07 decision (Part 1 item 2), Lane G’s 14:12 handoff and the watcher’s 14:29 terms set the scope. Waitron #5760 supplies the signed format and Cloud #1638 supplies the verified-account rehearsal. Claude reviewed the plan, and the watcher cleared it with four changes at 19:45 on 11 December.

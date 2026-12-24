@@ -43,6 +43,17 @@ function sessionFrom(c: Context): string | undefined {
   return cookie && /^[\w-]{42}[AEIMQUYcgkosw048]$/.test(cookie) ? cookie : undefined;
 }
 
+function issueSession(c: Context, token = randomBytes(32).toString("base64url")): string {
+  setCookie(c, COOKIE, token, {
+    path: "/",
+    secure: true,
+    httpOnly: true,
+    sameSite: "Strict",
+    maxAge: 43_800,
+  });
+  return token;
+}
+
 export async function setupCloudSignInStatus(
   c: Context,
   deps: SetupCloudSignIn,
@@ -57,6 +68,8 @@ export async function setupCloudSignInStatus(
     return;
   }
   if (!onSetupOrigin(c, deps)) return { cloudSignInAddress: deps.origin };
+  // A cross-site request never carries the Strict cookie, so answering one would replace it.
+  if (!sessionFrom(c) && c.req.header("Sec-Fetch-Site") === "same-origin") issueSession(c);
   return {
     cloudSignInAvailable: true,
     ...(deps.demo && allowDemo && { demoCloudSignInAvailable: true }),
@@ -162,14 +175,7 @@ export function mountSetupCloudSignIn(
         if (demo && !allowDemo)
           throw new AppError("setup.mode_not_allowed", { installationOrigin: "usb" });
         if (demo && !deps.demo) throw new AppError("cloud.not_configured", {});
-        const token = session ?? randomBytes(32).toString("base64url");
-        setCookie(c, COOKIE, token, {
-          path: "/",
-          secure: true,
-          httpOnly: true,
-          sameSite: "Strict",
-          maxAge: 43_800,
-        });
+        const token = issueSession(c, session);
         return c.json(
           await deps.connection.startSignIn(
             { kind: "setup", tab: input.tab, session: token, ...(demo && { setupIntent: "demo" }) },

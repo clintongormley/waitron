@@ -106,6 +106,26 @@ function capturingLog(): {
   return { log, lines };
 }
 
+function answerCloudStart(values: unknown[], res: ServerResponse) {
+  const [, origin, , requestId, , , , args] = values;
+  const [, state, codeChallenge] = args as string[];
+  const url = new URL("/login", origin as string);
+  url.search = new URLSearchParams({
+    request_id: requestId as string,
+    state: state!,
+    code_challenge: codeChallenge!,
+    code_challenge_method: "S256",
+  }).toString();
+  res.end(
+    JSON.stringify({
+      requestId,
+      expiresAt: new Date(Date.now() + 600_000).toISOString(),
+      state: "awaiting_cloud",
+      authorizationUrl: url.href,
+    }),
+  );
+}
+
 describe("mountSetup — setup-mode routes for an unprovisioned box", () => {
   it("reports unprovisioned status as JSON", async () => {
     const app = new Hono();
@@ -336,6 +356,119 @@ describe("mountSetup — setup-mode routes for an unprovisioned box", () => {
       ],
     ])("is left out %s", async (_name, url, options, available) => {
       expect(await status(url, options)).toEqual([available, undefined, undefined]);
+    });
+  });
+
+  describe("the browser's Cloud sign-in cookie from the status", () => {
+    const own = "https://box.test";
+    const valueOf = (reply: Response) =>
+      /^__Host-waitron-setup-cloud=([\w-]+);/.exec(reply.headers.get("set-cookie") ?? "")?.[1];
+
+    async function setupPage() {
+      const f = await cloudFixture(undefined, "test", async (values, _saved, _req, res) => {
+        answerCloudStart(values, res);
+      });
+      const connection = createCloudConnection({
+        ...f.options,
+        signIn: {
+          callback: `${own}/cloud/pairing/callback`,
+          setup: true,
+          readProfile: async () => {
+            throw new Error("no venue yet");
+          },
+        },
+      });
+      const app = new Hono();
+      mountSetup(
+        app,
+        { environment: "preproduction", cloudSignIn: { origin: own, connection } },
+        noopLog,
+      );
+      const socket = new TLSSocket(new Socket());
+      return {
+        status: async (
+          headers: Record<string, string> = { "sec-fetch-site": "same-origin" },
+          url = own,
+        ) => app.request(url + "/setup-api/status", { headers }, { incoming: { socket } }),
+        start: async (cookie: string) =>
+          app.request(
+            `${own}/setup-api/cloud/sign-in/start`,
+            {
+              method: "POST",
+              headers: {
+                "content-type": "application/json",
+                origin: own,
+                cookie: `__Host-waitron-setup-cloud=${cookie}`,
+              },
+              body: JSON.stringify({
+                tab: randomUUID(),
+                prepare: true,
+                admin: asRec(prepareBody().venue).admin,
+              }),
+            },
+            { incoming: { socket } },
+          ),
+        close: async () => {
+          socket.destroy();
+          await f.close();
+        },
+      };
+    }
+
+    it("is given once, and only to the box's own page", async () => {
+      const page = await setupPage();
+      try {
+        const first = await page.status();
+        const cookie = valueOf(first);
+        expect(cookie).toMatch(/^[\w-]{43}$/);
+        for (const attribute of ["Secure", "HttpOnly", "SameSite=Strict", "Path=/", "Max-Age="])
+          expect(first.headers.get("set-cookie")).toContain(attribute);
+        const sent = (value: string) => ({
+          "sec-fetch-site": "same-origin",
+          cookie: `__Host-waitron-setup-cloud=${value}`,
+        });
+        expect((await page.status(sent(cookie!))).headers.get("set-cookie")).toBeNull();
+        expect(valueOf(await page.status(sent("damaged")))).toMatch(/^[\w-]{43}$/);
+
+        const crossSite = await page.status({ "sec-fetch-site": "cross-site" });
+        expect(await crossSite.json()).toHaveProperty("cloudSignInAvailable", true);
+        expect(crossSite.headers.get("set-cookie")).toBeNull();
+        for (const site of ["none", "same-site"])
+          expect(
+            (await page.status({ "sec-fetch-site": site })).headers.get("set-cookie"),
+          ).toBeNull();
+        expect((await page.status({})).headers.get("set-cookie")).toBeNull();
+        const elsewhere = await page.status(undefined, "https://192.0.2.4");
+        expect(await elsewhere.json()).toHaveProperty("cloudSignInAddress", own);
+        expect(elsewhere.headers.get("set-cookie")).toBeNull();
+      } finally {
+        await page.close();
+      }
+    });
+
+    it("lets a new tab start again when the first Start's reply never arrived", async () => {
+      const page = await setupPage();
+      try {
+        const cookie = valueOf(await page.status())!;
+        expect((await page.start(cookie)).status).toBe(200);
+        const newTab = await page.start(cookie);
+        expect(newTab.status).toBe(200);
+        expect(await newTab.json()).toHaveProperty("authorizationUrl");
+      } finally {
+        await page.close();
+      }
+    });
+
+    it("stays the same on two first Starts sent at once", async () => {
+      const page = await setupPage();
+      try {
+        const cookie = valueOf(await page.status())!;
+        const replies = await Promise.all([page.start(cookie), page.start(cookie)]);
+        expect(replies.map((reply) => reply.status).sort()).toEqual([200, 409]);
+        expect(replies.map(valueOf)).toEqual([cookie, cookie]);
+      } finally {
+        await page.close();
+      }
     });
   });
 
@@ -756,26 +889,10 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
 
   it("checks and hashes the Prepare administrator before Cloud and saves it after cancellation", async () => {
     const f = await cloudFixture(undefined, "test", async (values, saved, _req, res) => {
-      const [, origin, , requestId, , , , args] = values;
-      const [, state, codeChallenge] = args as string[];
-      const url = new URL("/login", origin as string);
-      url.search = new URLSearchParams({
-        request_id: requestId as string,
-        state: state!,
-        code_challenge: codeChallenge!,
-        code_challenge_method: "S256",
-      }).toString();
       const text = JSON.stringify(saved);
       expect(text).not.toContain("correct-horse-battery");
       expect(text).not.toContain('"1357"');
-      res.end(
-        JSON.stringify({
-          requestId,
-          expiresAt: new Date(Date.now() + 600_000).toISOString(),
-          state: "awaiting_cloud",
-          authorizationUrl: url.href,
-        }),
-      );
+      answerCloudStart(values, res);
     });
     const socket = new TLSSocket(new Socket());
     try {
@@ -854,13 +971,31 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
       const cookie = start.headers.get("set-cookie")!.split(";")[0]!;
       const headers = { ...origin, cookie };
       const otherTab = randomUUID();
-      const other = await post("start", { tab: otherTab, prepare: true, admin }, headers);
-      expect(await other.json()).toMatchObject({ error: { code: "cloud.binding_conflict" } });
       const startedState = readFileSync(statePath, "utf8");
+      const newTab = { tab: otherTab, prepare: true, admin };
+      const otherDevice = await post("start", newTab);
+      expect(otherDevice.status).toBe(409);
+      expect(await otherDevice.json()).toMatchObject({ error: { code: "cloud.binding_conflict" } });
+      const otherPort = await post("start", newTab, {
+        ...headers,
+        origin: "https://box.test:8443",
+      });
+      expect(otherPort.status).toBe(403);
+      expect(await otherPort.json()).toMatchObject({ error: { code: "setup.owner_required" } });
+      const noAdmin = await post("start", { tab: otherTab, prepare: true }, headers);
+      expect(await noAdmin.json()).toMatchObject({ error: { code: "cloud.request_unavailable" } });
+      expect(readFileSync(statePath, "utf8")).toBe(startedState);
+      expect(f.requests).toHaveLength(1);
+      const other = await post("start", newTab, headers);
+      expect(other.status).toBe(200);
+      expect(JSON.parse(readFileSync(statePath, "utf8"))).toMatchObject({
+        attempt: { tab: otherTab },
+        setupAdmin: { tab: otherTab },
+      });
       const expiredAttempt = JSON.parse(startedState);
       expiredAttempt.attempt.expiresAt = new Date(0).toISOString();
       writeFileSync(statePath, JSON.stringify(expiredAttempt));
-      const replacement = await post("start", { tab: otherTab, prepare: true, admin }, headers);
+      const replacement = await post("start", newTab);
       expect(replacement.status).toBe(200);
       writeFileSync(statePath, startedState);
       const url = new URL((await start.json()).authorizationUrl);
@@ -877,7 +1012,7 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
       expect(await cancel.json()).toMatchObject({ error: { code: "cloud.request_unavailable" } });
       const unbound = await post("start", { tab: otherTab, prepare: true }, headers);
       expect(await unbound.json()).toMatchObject({ error: { code: "cloud.request_unavailable" } });
-      expect(f.requests).toHaveLength(2);
+      expect(f.requests).toHaveLength(3);
 
       const body = {
         ...prepareBody(),
