@@ -52,13 +52,6 @@ from the cash, the rest only from the advance. Find a bill's window offers no Re
 lies in an advance, though the box accepts one (`refundDestinations`, `apps/server/src/bill-balance.ts`):
 there it offers €10.00 from the cash, then none, and for a bill whose extra lies only in an advance,
 none at all.
-One such bill cannot be settled by Refund, Keep as tip, Print or the day close. A dish with goodwill
-given back on it cannot be cancelled (`bill.dish_holds_goodwill`), but that is not checked when
-cancelling it leaves the bill below its advances. Example: €26.00 (Salad bowl €20.00, Soup €6.00)
-with a €10.00 advance and €16.00 cash; give €8.00 back, reopen the bill and cancel the Salad bowl.
-€20.00 is listed: €8.00 of the cash can go back, then the last €12.00 can be neither refunded nor
-kept, Print is refused and the day close leaves the bill alone (`refuseGoodwillGivenAway`,
-`apps/server/src/bill-reopen-change.ts`).
 [Design](../superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md);
 [earlier design](../superpowers/specs/2026-11-24-overpaid-open-bills-design.md).
 
