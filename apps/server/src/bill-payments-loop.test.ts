@@ -2150,7 +2150,17 @@ async function claimLatePayment(id: string, now: Date) {
   ).toMatchObject({ workingOrderId: id });
 }
 
-it.each(["late refund", "now", "lost reply", "declined", "collected", "handover", "refunded"])(
+it.each([
+  "late refund",
+  "now",
+  "lost reply",
+  "declined",
+  "collected",
+  "handover",
+  "refunded",
+  "sent twice",
+  "two tills",
+])(
   "requires the whole card payment including the tip to cancel a collection (%s)",
   async (scenario) => {
     await letTheTillPrintReceipts(venue);
@@ -2262,6 +2272,26 @@ it.each(["late refund", "now", "lost reply", "declined", "collected", "handover"
       expect(await submit()).toMatchObject(blocked("collected"));
       expect(atWrite).toHaveBeenCalledTimes(scenario === "collected" ? 0 : 1);
       expect(sumup.refundCalls).toEqual([]);
+      return;
+    }
+    if (scenario === "sent twice" || scenario === "two tills") {
+      let finished: Awaited<ReturnType<typeof submit>> | undefined;
+      const reserve = reader.giveBackOnReader;
+      using atWrite = vi
+        .spyOn(reader, "giveBackOnReader")
+        .mockImplementationOnce(async (...args) => {
+          finished = await submit();
+          return reserve(...args);
+        });
+      const answer = await (scenario === "sent twice" ? submit() : submitElsewhere());
+      expect(atWrite).toHaveBeenCalledTimes(2);
+      expect(finished).toMatchObject({
+        status: 200,
+        json: { parts: [{ state: "completed" }, { state: "completed" }], refusal: null },
+      });
+      if (scenario === "sent twice") expect(answer).toEqual(finished);
+      else expect(answer).toMatchObject(blocked("cancelled"));
+      expect(sumup.refundCalls).toMatchObject([{ amount: "28.00" }]);
       return;
     }
     if (scenario === "refunded") {

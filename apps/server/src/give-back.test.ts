@@ -4926,6 +4926,44 @@ describe("POST …/give-back from two windows on one receipt (A2349)", () => {
     expect(cardCallsSince(calls).refunds).toEqual(["2.00", "2.00"]);
   });
 
+  it.each(["its correction is open", "the clock is unconfirmed"])(
+    "answers the same press when its other send finished after this one was planned and %s",
+    async (since) => {
+      const { saleId, way } = await paidWith("reader");
+      const body = await giveBody(saleId, ask("goodwill", "5.00", { way }));
+      const calls = cardCallsNow();
+      let confirmed = true;
+      const backend = gateSeatOnStartClock(venue.backend, () => !confirmed);
+      beforeNextReader(async () => {
+        venue.card.scriptNextRefund({
+          made: false,
+          answer: { kind: "uncertain", reason: "network" },
+        });
+        expect((await give(saleId, body)).status).toBe(200);
+        confirmed = since !== "the clock is unconfirmed";
+      });
+      expect(await give(saleId, body, adminCookie, venue.appWith({ backend }))).toMatchObject({
+        status: 200,
+        json: { parts: [{ kind: "correction", state: "pending" }], refusal: null },
+      });
+      expect(cardCallsSince(calls).refunds).toEqual(["5.00"]);
+    },
+  );
+
+  it("refuses a press planned before another press finished under the same ids", async () => {
+    const { saleId, way } = await paidWith("reader");
+    const body = await giveBody(saleId, ask("goodwill", "5.00", { way }));
+    const calls = cardCallsNow();
+    beforeNextReader(async () => {
+      expect((await give(saleId, body)).status).toBe(200);
+    });
+    expect(await give(saleId, { ...body, note: "Too salty" })).toEqual({
+      status: 409,
+      json: { code: "submission.id_reused", params: { submissionId: body.submissionIds.refund } },
+    });
+    expect(cardCallsSince(calls).refunds).toEqual(["5.00"]);
+  });
+
   it("gives the rest of a stopped press with fresh ids and a list read after its first part completed", async () => {
     const saleId = await pay(await tab(FIVE), [{ reader: "34.00" }], "3.00");
     const way = await tenderOf(saleId, "card");

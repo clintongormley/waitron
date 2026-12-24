@@ -73,8 +73,9 @@ type GiveBackApi = Pick<TillApi, "giveBack" | "previewGiveBack"> & {
 /**
  * Refusals that prove nothing was given back under the press's ids, so it is forgotten: the server
  * raises them only after it looked the ids up and found nothing (`giveBack` in
- * apps/server/src/give-back.ts plans only then; a resend's checks, `checkResend`, reach
- * `reserveTenderRefund` only for rows it finds, which answers them as replays first).
+ * apps/server/src/give-back.ts plans only then, and a card reader's first part, `readerPart`, looks
+ * again; a resend's checks, `checkResend`, reach `reserveTenderRefund` only for rows it finds, which
+ * answers them as replays first).
  * `venue.time_zone_not_ready` is in no set here: a card reader's first part commits its refund
  * before `requireEconomicWrite` can raise it (apps/server/src/tender-refund-sends.ts).
  */
