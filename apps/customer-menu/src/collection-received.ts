@@ -57,6 +57,12 @@ export function receivedOrder(
     </div>`;
 }
 
+export async function focusCancel(panel: HTMLElement) {
+  const button = panel.querySelector("wt-foot-button-bar")?.querySelector("wt-button");
+  await button?.updateComplete;
+  (button ?? panel.querySelector("h2"))?.focus();
+}
+
 export function callRestaurant(phone: string | null | undefined, label: string) {
   return phone
     ? html`<wt-button variant="primary" href=${"tel:" + phone}
@@ -72,11 +78,12 @@ export function cancelledOrder(
   back: () => void,
 ) {
   const phone = order.refundDeclined?.phone;
-  const amount = order.refunded ?? order.refundedCash;
-  const message = order.refunded ? text.cardReturn : text.restaurantReturned;
+  const returned = (amount: string | null, message: string) =>
+    amount ? html`<p>${message.replace("{price}", formatMoney(amount, language))}</p>` : nothing;
   return html`${orderHeading(text.orderCancelled!, text.yourNumber!, order.number)}
     <section role="status">
-      ${amount ? html`<p>${message!.replace("{price}", formatMoney(amount, language))}</p>` : nothing}
+      ${returned(order.refunded, text.cardReturn!)}
+      ${returned(order.refundedCash, text.restaurantReturned!)}
       ${order.refundDeclined ? html`<p>${text.restaurantReturn}</p>` : nothing}
     </section>
     <wt-foot-button-bar class="cancel-actions">

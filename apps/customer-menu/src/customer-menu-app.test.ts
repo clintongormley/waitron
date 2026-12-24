@@ -3092,6 +3092,13 @@ function collectionCancellation(cancelUntil: string | null = "2026-12-24T11:15:0
     newState: "received",
   };
   vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
+    if (url === "/_order/api/menu/lunch/es")
+      return Response.json({
+        menu: { ...menu, language: "es", ordering: { edition: "lunch", maxQuantity: 4 } },
+        defaultLanguage: "en",
+        photos: "none",
+        photoUrls: {},
+      });
     if (url === "/_order/api/live/collect") return Response.json({ timeZone: "Europe/Madrid" });
     if (url === "/_order/api/orders") return Response.json({ orderKey: "new" });
     if (new Headers(init?.headers).get("Authorization") === "Bearer new")
@@ -3153,7 +3160,7 @@ it("confirms collection cancellation and shows only a confirmed card return", as
 it.each(["+34 123", null])(
   "keeps the order when refunds are unavailable, phone %s",
   async (phone) => {
-    const { main, cancel, response } = collectionCancellation();
+    const { main, cancel, response, order } = collectionCancellation();
     response.unavailable = phone;
     await cancel.click();
     await page.getByRole("button", { name: "Yes, cancel order" }).click();
@@ -3162,6 +3169,10 @@ it.each(["+34 123", null])(
       .toContain("The order could not be cancelled.");
     await expect.element(cancel).toBeVisible();
     expect(main.querySelector("#collection-number strong")?.textContent).toBe("24");
+    order.cancelUntil = null;
+    document.dispatchEvent(new Event("visibilitychange"));
+    await expect.poll(() => cancel.query()).toBeNull();
+    expect(main.textContent).toContain("The order could not be cancelled.");
     if (phone)
       await expect
         .element(page.getByRole("link", { name: "Call +34 123" }))
@@ -3169,6 +3180,26 @@ it.each(["+34 123", null])(
     else expect(main.querySelector('wt-button[href^="tel:"]')).toBeNull();
   },
 );
+
+it("keeps the refusal when the first reply shows the kitchen started", async () => {
+  const { main, cancel, response, order } = collectionCancellation();
+  await cancel.click();
+  response.refuse = true;
+  Object.assign(order, { progress: "preparing", cancelUntil: null });
+  await page.getByRole("button", { name: "Yes, cancel order" }).click();
+  await expect
+    .poll(() => main.querySelector(".collection-progress")?.textContent)
+    .toBe("Preparing");
+  expect(main.textContent).toContain("This order can no longer be cancelled.");
+});
+
+it("shows both parts of a collection refund", async () => {
+  const { main, order } = collectionCancellation();
+  Object.assign(order, { state: "cancelled", refunded: "13.00", refundedCash: "10.00" });
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(() => main.textContent).toContain("€13.00 refunded to your card");
+  expect(main.textContent).toContain("€10.00 returned by the restaurant");
+});
 
 it("reports a collection cancellation refusal", async () => {
   const { main, cancel, response, order } = collectionCancellation();
@@ -3203,6 +3234,35 @@ it("shows the restaurant phone only while a declined collection refund is owed",
   order.refundDeclined = null;
   document.dispatchEvent(new Event("visibilitychange"));
   await expect.poll(() => main.textContent).not.toContain("money");
+});
+
+it("keeps a collection cancelled through an older read and its cutoff", async () => {
+  const { main, order, cancel } = collectionCancellation();
+  await cancel.click();
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  order.cancelUntil = "2026-12-24T11:00:02Z";
+  document.dispatchEvent(new Event("visibilitychange"));
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  const old = { ...order };
+  let deliver!: () => void;
+  const delayed = new Promise<void>((resolve) => {
+    deliver = resolve;
+  });
+  const reply = vi.mocked(window.fetch).getMockImplementation()!;
+  vi.mocked(window.fetch).mockImplementation((url, init) =>
+    url === "/_order/api/order" ? delayed.then(() => Response.json(old)) : reply(url, init),
+  );
+  document.dispatchEvent(new Event("visibilitychange"));
+  await page.getByRole("button", { name: "Yes, cancel order" }).click();
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  expect(main.textContent).toContain("Order cancelled");
+  deliver();
+  await new Promise((resolve) => requestAnimationFrame(resolve));
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(main.textContent).toContain("Order cancelled");
 });
 
 it("closes collection cancellation at the box deadline even between reads", async () => {
@@ -3246,12 +3306,14 @@ it("reuses the collection cancellation request after a missing reply", async () 
   expect(writes[1]?.body).toBe(writes[0]?.body);
 });
 
-it.each(["pending", "declined", "returned"])(
+it.each(["pending", "declined", "partial", "returned"])(
   "Back keeps a cancelled collection only while money is due (%s)",
   async (state) => {
     const { order } = collectionCancellation();
     order.state = "cancelled";
     if (state === "declined") order.refundDeclined = { phone: null };
+    if (state === "partial")
+      Object.assign(order, { refundedCash: "10.00", refundDeclined: { phone: null } });
     if (state === "returned") order.refunded = order.paid;
     document.dispatchEvent(new Event("visibilitychange"));
     await page.getByRole("button", { name: "Back to menu" }).click();
@@ -3315,6 +3377,16 @@ it("opens an outstanding refund beside a new collection and returns to the new o
   const previous = page.getByRole("button", { name: "Your order 24" });
   expect(previous.query()).toBeTruthy();
   await previous.click();
+  await expect.poll(number).toBe("24");
+  location.hash = "es";
+  await expect
+    .poll(() => main.querySelector(".collection-status")?.getAttribute("lang"))
+    .toBe("es");
+  await expect.poll(number).toBe("24");
+  location.hash = "en";
+  await expect
+    .poll(() => main.querySelector(".collection-status")?.getAttribute("lang"))
+    .toBe("en");
   await expect.poll(number).toBe("24");
   order.refunded = order.paid;
   document.dispatchEvent(new Event("visibilitychange"));

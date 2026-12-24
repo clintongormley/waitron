@@ -6,6 +6,7 @@ import { html, render } from "lit";
 import { formMessage, formMessageStyles } from "@waitron/ui-core/components/wt-form-actions";
 import {
   callRestaurant,
+  focusCancel,
   cancelledOrder,
   cancelCollection,
   receivedOrder,
@@ -112,7 +113,7 @@ function paymentReturn(
   else void refresh();
 }
 
-export function mountCustomerMenu(doc: Document): void {
+export function mountCustomerMenu(doc: Document, previousOrder?: string): void {
   const data = doc.getElementById("customer-menu-data")?.textContent;
   const main = doc.getElementById("customer-menu");
   if (!data || !main) return;
@@ -144,12 +145,12 @@ export function mountCustomerMenu(doc: Document): void {
       .catch(() => snapshot)
       .then((selected) => {
         if (!main.isConnected) return;
-        if (hash !== location.hash) mountCustomerMenu(doc);
-        else showMenu(doc, main, selected);
+        if (hash !== location.hash) mountCustomerMenu(doc, previousOrder);
+        else showMenu(doc, main, selected, false, undefined, previousOrder);
       });
     return;
   }
-  showMenu(doc, main, snapshot);
+  showMenu(doc, main, snapshot, false, undefined, previousOrder);
 }
 
 function showMenu(
@@ -497,17 +498,15 @@ function showMenu(
         let cancelError = "";
         let cancelPhone: string | null | undefined;
         let progress: OrderView["progress"];
-        const focusCancel = async () => {
-          const button = panel.querySelector("wt-foot-button-bar")?.querySelector("wt-button");
-          await button?.updateComplete;
-          (button ?? panel.querySelector("h2"))?.focus();
-        };
+        let refusalRead = 0;
         let submissionId: string | undefined;
         const showCancelled = (view: OrderView) => {
           stopLoading();
           window.clearTimeout(cutoff);
           const previous = panel.querySelector("h2");
-          const due = view.number != null && !view.refunded && !view.refundedCash;
+          const due =
+            view.number != null &&
+            (!!view.refundDeclined || (!view.refunded && !view.refundedCash));
           if (due) saveCollectionValue(owed + key, String(view.number));
           else sessionStorage.removeItem(owed + key);
           render(
@@ -518,7 +517,7 @@ function showMenu(
           if (heading !== previous) heading?.focus();
         };
         function showReceived(view: OrderView) {
-          if (progress !== view.progress) cancelError = "";
+          if (progress !== view.progress && applied !== refusalRead) cancelError = "";
           progress = view.progress;
           const canCancel =
             view.cancelUntil &&
@@ -527,15 +526,14 @@ function showMenu(
           const closed = asking && !canCancel;
           if (!canCancel) {
             asking = false;
-            if (closed) cancelError = "cannotCancel";
-            else if (cancelError !== "cannotCancel") cancelError = "";
+            if (closed || cancelError === "checkFailed") cancelError = "cannotCancel";
           }
           const ask = (value: boolean) => {
             asking = value;
             cancelError = "";
             showReceived(view);
             if (value) panel.querySelector<HTMLElement>(".cancel-question")?.focus();
-            else void focusCancel();
+            else void focusCancel(panel);
           };
           const send = async () => {
             if (cancelling) return;
@@ -552,7 +550,8 @@ function showMenu(
             cancelError = result.message;
             cancelPhone = result.phone;
             showReceived(view);
-            void focusCancel();
+            void focusCancel(panel);
+            refusalRead = issued + 1;
             void refresh();
           };
           render(
@@ -648,7 +647,7 @@ function showMenu(
               menu.languages.includes(view.language)
             ) {
               history.replaceState(null, "", languagePath(view.language));
-              mountCustomerMenu(doc);
+              mountCustomerMenu(doc, previousOrder);
               return;
             }
             failures = 0;
@@ -766,7 +765,7 @@ function showMenu(
     if (!page.querySelector(".collection-status")) watchAvailability(page, order, main, refusal);
     const changeLanguage = () => {
       const language = location.hash.slice(1).split("/")[0] || defaultLanguage;
-      if (language !== menu.language) mountCustomerMenu(doc);
+      if (language !== menu.language) mountCustomerMenu(doc, previousOrder);
     };
     page.addController({
       hostConnected: () => window.addEventListener("hashchange", changeLanguage),
