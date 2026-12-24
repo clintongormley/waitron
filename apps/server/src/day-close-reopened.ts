@@ -1,0 +1,57 @@
+import { readVenueClock, type Transaction } from "@waitron/db";
+import { AppError, businessDayAt, businessDayBounds, compareDecimal } from "@waitron/shared";
+import { ZERO } from "./bill-allocation.js";
+import { linkCardBillPayments, receivedHoldsMoney } from "./bill-payment-rows.js";
+import { partPaymentTenders, readyToIssue } from "./bill-payment-settlement.js";
+import { discardDayCloseDraft } from "./day-close-draft.js";
+import { settleIssuedOrder } from "./till-sale.js";
+import type { TillSaleDeps } from "./working-order-context.js";
+import { refusePaymentInFlight } from "./working-order-edit-state.js";
+import { ordersWithUnfiredDish } from "./working-order-serving.js";
+import "./errors.js";
+
+/**
+ * Makes the reopened bill `billId` ready for the day close to close. Refuses
+ * `bill.refund_in_progress` or `order.payment_in_flight` while its money is moving, and
+ * `bill.dish_not_made` while it holds a dish the kitchen was not asked to make; then discards its
+ * unsent basket.
+ */
+export async function readyForDayClose(tx: Transaction, billId: string): Promise<void> {
+  await refusePaymentInFlight(tx, [billId]);
+  if ((await ordersWithUnfiredDish(tx, [billId])).has(billId))
+    throw new AppError("bill.dish_not_made", { workingOrderId: billId });
+  await discardDayCloseDraft(tx, billId);
+}
+
+/**
+ * Settles the issued, unpaid bill `billId`, just closed again with no till, when its payments come
+ * to exactly what it owes, nothing included: with those payments, at the end of the business day it
+ * was reopened in, or now if that is earlier. Prints nothing and sends nothing to the kitchen.
+ */
+export async function settleClosedWithNoTill(
+  tx: Transaction,
+  deps: Pick<TillSaleDeps, "clock" | "log">,
+  billId: string,
+  reopenedAt: string,
+): Promise<void> {
+  const found = await readyToIssue(tx, billId, { closeZero: true });
+  if (!("ready" in found)) return;
+  const { received, advancePayments, crediting, held, figures } = found.ready;
+  const { saleId } = figures.issued!;
+  const venueClock = await readVenueClock(tx);
+  const { endAt } = businessDayBounds(venueClock, businessDayAt(venueClock, new Date(reopenedAt)));
+  const settledAt = Math.min(Date.parse(endAt) - 1, deps.clock.now().instant.getTime());
+  const paid =
+    crediting ||
+    held.some(
+      (payment) => receivedHoldsMoney(payment) && compareDecimal(payment.netApplied, ZERO) > 0,
+    );
+  await settleIssuedOrder(
+    tx,
+    { workingOrderId: billId, saleId, paid, paidInFull: true },
+    partPaymentTenders({ held, advances: figures.advances }),
+    new Date(settledAt),
+    deps.log,
+  );
+  await linkCardBillPayments(tx, received, saleId, advancePayments);
+}

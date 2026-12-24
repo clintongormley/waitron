@@ -49,6 +49,7 @@ import {
 import { readOrderInvoice, wholeCreditOf } from "./cancel-credit.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { readEmailNow, readShownCorrectiveDelivery } from "./corrective-delivery.js";
+import { readyForDayClose, settleClosedWithNoTill } from "./day-close-reopened.js";
 import { groupBy } from "./group-by.js";
 import { productKey } from "./added-rows.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
@@ -68,14 +69,21 @@ import {
   resolveReceiptPrinter,
 } from "./receipt-print.js";
 import { recordReceiptUndelivered } from "./receipt-undelivered.js";
+import { storedDeviceOrigin } from "./request-config.js";
 import { hasInvoice } from "./sent-order-open.js";
 import { readReceiptCopies, receiptDocumentsOf } from "./receipt-version.js";
 import { correctionPrints } from "./restated-receipt-lines.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import { requireEconomicWrite } from "./trading-admission.js";
-import type { DeviceRequestConfig, SaleOriginConfig, TradingContext } from "./trading-context.js";
+import {
+  isDeviceConfig,
+  type DeviceRequestConfig,
+  type SaleOriginConfig,
+  type TradingContext,
+} from "./trading-context.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { withTransactionUndone, withWriteUndone } from "./undone-write.js";
+import { printOnDepartmentReceiptPrinter } from "./venue-print.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { bumpRevisionKeepingPayment, refusePaymentInFlight } from "./working-order-edit-state.js";
 import "./errors.js";
@@ -109,13 +117,13 @@ export interface SourceClosing {
 export async function closeReopenedBill(
   tx: Transaction,
   deps: TillSaleDeps,
-  cfg: DeviceRequestConfig,
+  cfg: SaleOriginConfig,
   billId: string,
   closing: ReopenCloseHow | ((changed: boolean) => Promise<ReopenCloseHow>),
   operator: { personId: string | null },
   closingAbove: ReadonlySet<string> = new Set(),
   sources: SourceClosing = {},
-): Promise<{ reopeningId: string; correctiveSaleId: SaleId | null }> {
+): Promise<{ reopeningId: string; reopenedBy: string; correctiveSaleId: SaleId | null }> {
   await requireEconomicWrite(tx, cfg, deps.admission);
   await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
   const reopening = await openReopeningOf(tx, billId);
@@ -129,15 +137,15 @@ export async function closeReopenedBill(
     closingAbove,
   );
   const waiting = await waitingAdvanceCorrections(tx, billId);
-  for (const approval of waiting)
+  for (const { source, deviceId, ...approval } of waiting)
     await fileCorrectionIn(
       tx,
       deps,
-      cfg,
+      isDeviceConfig(cfg) ? cfg : { ...cfg, origin: storedDeviceOrigin({ source, deviceId }) },
       approval.advanceCorrectionId,
       approval,
       operator.personId,
-      cfg.origin,
+      isDeviceConfig(cfg) ? cfg.origin : null,
     );
   // Pricing a bill with no dish for issue is refused (`sale.empty_basket`).
   const change = (await holdsADish(tx, billId))
@@ -183,11 +191,14 @@ export async function closeReopenedBill(
     .set({ status: reopening.statusBefore, settledAt: reopening.settledAtBefore })
     .where(eq(workingOrders.id, billId));
   if (reopening.partyId !== null) await bumpPartyRevision(tx, reopening.partyId);
-  if (reopening.statusBefore === "placed")
-    await issueIfFullyPaid(tx, deps, cfg, billId, operator.personId ?? undefined, {
-      closeZero: true,
-    });
-  return { reopeningId: reopening.id, correctiveSaleId };
+  if (reopening.statusBefore === "placed") {
+    if (isDeviceConfig(cfg))
+      await issueIfFullyPaid(tx, deps, cfg, billId, operator.personId ?? undefined, {
+        closeZero: true,
+      });
+    else await settleClosedWithNoTill(tx, deps, billId, reopening.reopenedAt);
+  }
+  return { reopeningId: reopening.id, reopenedBy: reopening.reopenedBy, correctiveSaleId };
 }
 
 /**
@@ -221,13 +232,14 @@ export async function closeSettledReopenedBill(
  * choice to the recipient {@link readCloseDelivery} names, when this box can email it now and
  * `personId` is known. When it is not emailed so, a `split` close whose `personId` is known sends it
  * by {@link deliverSplitCorrection}; any other prints it where {@link correctiveReceiptPrints} says
- * it prints, else lists it as not delivered and logs that. A failure to choose or send never undoes
- * the close, nor the payment or refund it is part of.
+ * it prints, else lists it as not delivered and logs that. With no till, the email names whoever
+ * reopened the bill, and what is not emailed goes by {@link printOnDepartmentReceiptPrinter}. A
+ * failure to choose or send never undoes the close, nor the payment or refund it is part of.
  */
 export async function closeAndDeliverReopenedBill(
   tx: Transaction,
   deps: TillSaleDeps,
-  cfg: DeviceRequestConfig,
+  cfg: SaleOriginConfig,
   billId: string,
   personId: string | null,
   howFor: (changed: boolean, emailing: boolean) => ReopenCloseHow,
@@ -237,14 +249,14 @@ export async function closeAndDeliverReopenedBill(
   let emailTo = null as string | null;
   const chosen = cfg.receiptWay?.billId === billId ? cfg.receiptWay : undefined;
   let how = null as ReopenCloseHow | null;
-  const { reopeningId, correctiveSaleId } = await closeReopenedBill(
+  const { reopeningId, reopenedBy, correctiveSaleId } = await closeReopenedBill(
     tx,
     deps,
     cfg,
     billId,
     // Read before the correction is filed, which is then the newest document itself.
     async (changed) => {
-      if (changed && personId !== null)
+      if (changed && (personId !== null || !isDeviceConfig(cfg)))
         emailTo = await withRecoverableWrite(
           tx,
           () => readEmailTo(tx, deps, billId, chosen),
@@ -260,7 +272,9 @@ export async function closeAndDeliverReopenedBill(
     sources,
   );
   if (correctiveSaleId === null) return;
-  if (emailTo !== null && personId !== null) {
+  // A delivery by email names a person, even when nobody closed the bill.
+  const sender = isDeviceConfig(cfg) ? personId : reopenedBy;
+  if (emailTo !== null && sender !== null) {
     const recipient = emailTo;
     const emailed = await optionalDocument(
       tx,
@@ -270,7 +284,7 @@ export async function closeAndDeliverReopenedBill(
         await emailClosedBill(tx, billId, correctiveSaleId, {
           recipient,
           requestKey: reopeningId,
-          personId,
+          personId: sender,
           // Already answered for this close.
           transport: () => Promise.resolve(true),
         });
@@ -279,6 +293,8 @@ export async function closeAndDeliverReopenedBill(
     );
     if (emailed === true) return;
   }
+  if (!isDeviceConfig(cfg))
+    return printOnDepartmentReceiptPrinter(tx, deps, cfg, correctiveSaleId, sender);
   if (how === "split" && personId !== null)
     return deliverSplitCorrection(tx, deps, cfg, correctiveSaleId, personId, emailTo !== null);
   const printed = await optionalDocument(
@@ -576,6 +592,8 @@ async function openReopeningOf(tx: Transaction, billId: string) {
         id: billReopenings.id,
         statusBefore: billReopenings.statusBefore,
         settledAtBefore: billReopenings.settledAtBefore,
+        reopenedAt: billReopenings.reopenedAt,
+        reopenedBy: billReopenings.reopenedBy,
       },
     })
     .from(workingOrders)
@@ -592,7 +610,7 @@ async function openReopeningOf(tx: Transaction, billId: string) {
 async function fileChange(
   tx: Transaction,
   deps: Pick<TillSaleDeps, "backend" | "clock">,
-  cfg: DeviceRequestConfig,
+  cfg: SaleOriginConfig,
   change: ReopenedBillChange,
   reopeningId: string,
 ): Promise<SaleId> {
@@ -626,7 +644,7 @@ async function holdsADish(tx: Transaction, billId: string): Promise<boolean> {
 async function fileWholeCredit(
   tx: Transaction,
   deps: Pick<TillSaleDeps, "backend" | "clock">,
-  cfg: DeviceRequestConfig,
+  cfg: SaleOriginConfig,
   billId: string,
   reopeningId: string,
 ): Promise<SaleId> {
@@ -652,7 +670,7 @@ async function fileWholeCredit(
 async function fileCorrection(
   tx: Transaction,
   deps: Pick<TillSaleDeps, "backend" | "clock">,
-  cfg: DeviceRequestConfig,
+  cfg: SaleOriginConfig,
   request: Pick<
     RecordCorrectionInput,
     "correctsSaleId" | "total" | "lines" | "wholeInvoice" | "partialVatBreakdown"
@@ -688,30 +706,37 @@ async function fileCorrection(
 /**
  * Closes, as `split`, every still-reopened bill {@link nextSource} finds for `billId`, oldest first,
  * so no dish is charged on two live receipts once `billId` issues, delivering each correction as {@link closeAndDeliverReopenedBill} does. Bills in
- * `closing` are being closed further up the same call and are left to it. Refuses `bill.reopened`
- * for such a bill when `cfg` is not a device's: its close is filed under the device that asks.
+ * `closing` are being closed further up the same call and are left to it. The day close first makes
+ * each ready ({@link readyForDayClose}), closes it naming nobody, and writes a discount that no
+ * longer holds as it stands. Refuses `bill.reopened` for such a bill when `cfg` is neither a
+ * device's nor the day close's.
  */
 export async function closeReopenedSourcesFirst(
   tx: Transaction,
   deps: TillSaleDeps,
   cfg: TradingContext & { origin: SaleOrigin },
   billId: string,
-  { personId, ...how }: SourceClosing & { personId: string | null },
+  { personId: askedBy, ...asked }: SourceClosing & { personId: string | null },
   closing: ReadonlySet<string> = new Set(),
 ): Promise<void> {
   const excluded = new Set([...closing, billId]);
+  const { origin } = cfg;
+  const dayClose = origin.source === "business_day_close";
+  const personId = dayClose ? null : askedBy;
+  const how = dayClose ? { ...asked, asked: false } : asked;
   for await (const source of reopenedSources(tx, billId, excluded)) {
-    if (cfg.origin.source !== "device")
+    if (origin.source !== "device" && origin.source !== "business_day_close")
       throw new AppError("bill.reopened", { workingOrderId: source });
-    const device = { ...cfg, origin: cfg.origin };
+    if (dayClose) await readyForDayClose(tx, source);
+    const closer = { ...cfg, origin };
     // Either closes `source`'s own sources first, through this function.
     if (how.unsent)
-      await closeReopenedBill(tx, deps, device, source, "split", { personId }, excluded, how);
+      await closeReopenedBill(tx, deps, closer, source, "split", { personId }, excluded, how);
     else
       await closeAndDeliverReopenedBill(
         tx,
         deps,
-        device,
+        closer,
         source,
         personId,
         () => "split",
@@ -924,7 +949,12 @@ async function nextSource(
 
 export function waitingAdvanceCorrections(tx: Transaction, billId: string) {
   return tx
-    .select({ advanceCorrectionId: invoiceCorrections.id, billPaymentId: billPayments.id })
+    .select({
+      advanceCorrectionId: invoiceCorrections.id,
+      billPaymentId: billPayments.id,
+      source: invoiceCorrections.source,
+      deviceId: invoiceCorrections.deviceId,
+    })
     .from(billPayments)
     .innerJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
     .innerJoin(
