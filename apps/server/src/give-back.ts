@@ -391,10 +391,9 @@ async function resendRights(
     refund: ask.expected.some((part) => part.kind === "refund"),
     refundCovered,
     extra: ask.expected.some((part) => part.kind === "extra"),
-    correction: stored.correction !== undefined,
     leg: legs.length > 0,
-    refundApproves:
-      stored.correction !== undefined && (await refundApprovedCorrection(tx, stored.correction)),
+    rectify:
+      stored.correction !== undefined && !(await refundApprovedCorrection(tx, stored.correction)),
     refundRight: refundPermission(of),
   });
 }

@@ -16,23 +16,28 @@ type StoredCorrection = Pick<
   "id" | "originalSaleId" | "createdAt" | "state" | "gross"
 >;
 
-/** The printed bill, not fully paid, whose ticket took the advance `saleId` off. */
-async function unpaidBillTakingOff(tx: Transaction, saleId: string): Promise<string | undefined> {
+/** The ticket that took the advance `saleId` off: when it was issued, and its bill while that is
+ * printed and not fully paid. Undefined when no ticket did. */
+async function ticketTakingOff(
+  tx: Transaction,
+  saleId: string,
+): Promise<{ issuedAt: string; unpaidBillId: string | null } | undefined> {
   const final = (await advancesTakenOff(tx, [saleId])).get(saleId);
   if (final === undefined) return undefined;
-  const [bill] = await tx
-    .select({ id: workingOrders.id })
+  const [ticket] = await tx
+    .select({ issuedAt: sales.issuedAt, unpaidBillId: workingOrders.id })
     .from(sales)
-    .innerJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
     .leftJoin(saleSettlements, eq(saleSettlements.saleId, sales.id))
-    .where(
+    .leftJoin(
+      workingOrders,
       and(
-        eq(sales.id, final.saleId),
+        eq(workingOrders.id, sales.workingOrderId),
         eq(workingOrders.status, "placed"),
         isNull(saleSettlements.id),
       ),
-    );
-  return bill?.id;
+    )
+    .where(eq(sales.id, final.saleId));
+  return ticket;
 }
 
 /**
@@ -42,26 +47,16 @@ async function unpaidBillTakingOff(tx: Transaction, saleId: string): Promise<str
  * question, is refused as itself: it passes.
  */
 export async function refuseUncorrectableAdvance(tx: Transaction, saleId: string): Promise<void> {
-  const billId = await unpaidBillTakingOff(tx, saleId);
-  if (billId === undefined) return refuseTakenOffAdvance(tx, saleId);
+  const ticket = await ticketTakingOff(tx, saleId);
+  if (ticket === undefined) return;
+  if (ticket.unpaidBillId === null) return refuseTakenOffAdvance(tx, saleId);
   try {
-    await refuseUnreopenable(tx, billId);
+    await refuseUnreopenable(tx, ticket.unpaidBillId);
   } catch (error) {
     if (error instanceof AppError && hasCode(error, "bill.left_unpaid"))
       return refuseTakenOffAdvance(tx, saleId);
     throw error;
   }
-}
-
-/** When the ticket that took the advance `saleId` off was printed; undefined when none did. */
-async function ticketPrintedAt(tx: Transaction, saleId: string): Promise<string | undefined> {
-  const final = (await advancesTakenOff(tx, [saleId])).get(saleId);
-  if (final === undefined) return undefined;
-  const [ticket] = await tx
-    .select({ issuedAt: sales.issuedAt })
-    .from(sales)
-    .where(eq(sales.id, final.saleId));
-  return ticket!.issuedAt;
 }
 
 /**
@@ -74,8 +69,8 @@ export async function refundApprovesCorrection(
   saleId: string,
   at: Date,
 ): Promise<boolean> {
-  const printedAt = await ticketPrintedAt(tx, saleId);
-  return printedAt !== undefined && !(await receivedOnEarlierDay(tx, printedAt, at));
+  const ticket = await ticketTakingOff(tx, saleId);
+  return ticket !== undefined && !(await receivedOnEarlierDay(tx, ticket.issuedAt, at));
 }
 
 /**
@@ -85,13 +80,19 @@ export async function refundApprovesCorrection(
  */
 export async function refundApprovedCorrection(
   tx: Transaction,
-  { originalSaleId, createdAt, state }: StoredCorrection,
+  correction: StoredCorrection,
 ): Promise<boolean> {
-  if (state !== "open") {
-    const printedAt = await ticketPrintedAt(tx, originalSaleId);
-    if (printedAt === undefined || Date.parse(printedAt) > Date.parse(createdAt)) return false;
-  }
-  return refundApprovesCorrection(tx, originalSaleId, new Date(createdAt));
+  const ticket = await ticketTakingOff(tx, correction.originalSaleId);
+  return ticket !== undefined && refundApproved(tx, ticket.issuedAt, correction);
+}
+
+async function refundApproved(
+  tx: Transaction,
+  issuedAt: string,
+  { createdAt, state }: StoredCorrection,
+): Promise<boolean> {
+  if (state !== "open" && Date.parse(issuedAt) > Date.parse(createdAt)) return false;
+  return !(await receivedOnEarlierDay(tx, issuedAt, new Date(createdAt)));
 }
 
 /**
@@ -105,8 +106,9 @@ export async function approvalOfRefunds(
   correction: StoredCorrection,
 ): Promise<{ advanceCorrectionId: string; billPaymentId: string } | undefined> {
   const { id, originalSaleId, gross } = correction;
-  if ((await unpaidBillTakingOff(tx, originalSaleId)) === undefined) return undefined;
-  if (!(await refundApprovedCorrection(tx, correction))) return undefined;
+  const ticket = await ticketTakingOff(tx, originalSaleId);
+  if (ticket === undefined || ticket.unpaidBillId === null) return undefined;
+  if (!(await refundApproved(tx, ticket.issuedAt, correction))) return undefined;
   const { refunds } = await readCorrectionLegs(tx, id);
   if (!refunds.some((one) => one.state === "completed" && one.appliedAmount === gross))
     return undefined;
@@ -127,8 +129,8 @@ export async function correctBillOfAdvance(
   saleId: string,
   who: { requestedBy: string; authorizedBy: string },
 ): Promise<void> {
-  const billId = await unpaidBillTakingOff(tx, saleId);
-  if (billId === undefined) return;
+  const billId = (await ticketTakingOff(tx, saleId))?.unpaidBillId;
+  if (!billId) return;
   await reopenForAdvance(tx, deps, billId, who);
   await closeSettledReopenedBill(tx, deps, cfg, billId, who.requestedBy);
 }
