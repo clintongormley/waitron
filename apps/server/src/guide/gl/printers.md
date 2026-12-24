@@ -203,7 +203,9 @@ Non se poden repetir as ordes de apertura do caixón. Se o punto de venda indica
 Logo usa **Abre o caixón** se aínda precisas abrilo. Se non recibiches ningún resultado,
 comproba se abriu antes de volver abrilo.
 
-Se moviches efectivo á man, [rexístrao no punto de venda](table-service.md#drawer-cash-entry).
+Se o panel rexistrou a devolución neste caixón, o reconto xa a inclúe aínda que o caixón non abrise. Non rexistres a mesma retirada dúas veces.
+
+Se fixeches outro movemento de efectivo á man, [rexístrao no punto de venda](table-service.md#drawer-cash-entry).
 
 Escolle **Volve imprimir** para enviar un tícket a outra impresora de tíckets activa.
 Se xa se imprimiu o orixinal, obterás unha copia marcada. Para obter unha copia A4

@@ -54,6 +54,8 @@ export {
 } from "./layout.js";
 export type { PaperWidth, Resolution, TextGrid } from "./layout.js";
 export {
+  DRAWER_QUEUE_WAIT_MS,
+  PRINT_JOB_LEASE_MS,
   MAX_DELIVERY_ATTEMPTS,
   PRINT_RETRY_MAX_WAIT_MS,
   PULL_BATCH_LIMIT,

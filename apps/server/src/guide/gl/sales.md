@@ -7,9 +7,11 @@ Se Vendas perde a conexión co servidor, escolle **Téntao de novo** unha vez pa
 
 **Pago de máis** ábrese en **Sen resolver** e mostra todas as contas pendentes, sexan cales sexan as datas que elixas. En **Estado**, escolle **Deixado de propina** para ver quen deixou o importe de máis como propina e canto queda tras as devolucións nas contas dos días seleccionados. Escolle **Todos** para ver os dous grupos con totais separados.
 
-Abre unha conta pechada da lista para deixar todo o importe pagado de máis como propina ou devolver unha parte ou todo a unha tarxeta. Fai a devolución a unha tarxeta de cada vez. Se usaches un datáfono independente, fai a devolución nese datáfono antes de confirmala aquí. Para devolver cartos en efectivo, usa a caixa.
+Abre unha conta pechada da lista para deixar todo o importe pagado de máis como propina ou devolver unha parte ou todo en efectivo ou a unha tarxeta. Fai a devolución a unha tarxeta de cada vez. Se usaches un datáfono independente, fai a devolución nese datáfono antes de confirmala aquí.
 
-Se deixaches o importe pagado de máis como propina por erro, abre a conta en **Pedidos** e escolle **Devolve** debaixo dos pagamentos para devolvelo á tarxeta.
+En **Orixe do efectivo**, comproba de que caixón vas sacar os cartos. O caixón escollido ábrese cando Waitron rexistra a devolución. Este navegador lembra o último caixón que usaches. Se os cartos veñen doutro sitio, escolle **Non sae dun caixón**.
+
+Se deixaches o importe pagado de máis como propina por erro, abre a conta en **Pedidos** e escolle **Devolve** debaixo dos pagamentos.
 
 Ao contar o caixón, lembra que **Efectivo** xa desconta as **Devolucións en efectivo de pagamentos con tarxeta**. Se as restas outra vez, contarás de menos.
 

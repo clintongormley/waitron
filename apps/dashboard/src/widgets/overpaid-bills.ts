@@ -5,7 +5,7 @@ import { centsToDecimal, stringToCents, formatDateRange, formatMoney } from "@wa
 import { DialogEntryHistory, UrlStateController, type DataTableColumn } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-banner.js";
 import type { OverpaidReport } from "../api/reporting-api.js";
-import { overpaidNotice } from "../i18n/alerts.js";
+import { alertMessage } from "../i18n/alerts.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { dashboardPath, orderDetailPath } from "../navigation.js";
 import "./order-detail-dialog.js";
@@ -16,10 +16,8 @@ import { renderMetric } from "./metric-row.js";
 export function renderOverpaidWarning(report?: Pick<OverpaidReport, "count" | "allIssued">) {
   if (!report?.count) return nothing;
   const { count, allIssued } = report;
-  const { message, instruction } = overpaidNotice({ count, allIssued }, currentLocale());
-  return html`<wt-banner tone="warning"
-    ><span slot="message">${message} <strong>${instruction}</strong></span></wt-banner
-  >`;
+  const message = alertMessage("bill.overpaid", { count, allIssued }, currentLocale());
+  return html`<wt-banner tone="warning"><span slot="message">${message}</span></wt-banner>`;
 }
 
 export function renderCashRefunds(amount?: string) {

@@ -1,6 +1,11 @@
 import type { StringKey } from "../strings.js";
 
 export const catalanOrders = {
+  "orders.detail.cash_from": "Origen de l’efectiu",
+  "orders.detail.drawer": "Calaix de {printer}",
+  "orders.detail.no_drawer": "No surt d’un calaix",
+  "orders.detail.choose_drawer": "Tria d’on surten els diners.",
+  "orders.detail.drawer_unavailable": "Aquest calaix no està disponible.",
   "orders.detail.unanswered": "El servidor no ha respost.",
   "orders.detail.refund_payment": "Retorna un pagament",
   "orders.detail.refund_card": "Retorna {amount}",
@@ -216,6 +221,9 @@ export const catalanOrders = {
 
 export const valencianOrders = {
   "orders.detail.tip_title": "Retorna {amount} de propina en {bill}",
+  "orders.detail.drawer_unavailable": "Este calaix no està disponible.",
+  "orders.detail.no_drawer": "No ix d’un calaix",
+  "orders.detail.choose_drawer": "Tria d’on ixen els diners.",
   "orders.detail.overpaid_title": "Retorna {amount} pagats de més en {bill}",
   "orders.detail.departure": "Se n’han anat sense pagar",
   "orders.detail.delivery_late_check": "Pot ser que la factura ja haja arribat al client.",

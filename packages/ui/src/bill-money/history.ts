@@ -22,6 +22,7 @@ export const PAYMENT_METHODS = {
 } as const;
 
 interface HistoryRefund {
+  drawer?: { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
   dashboard?: true;
   reason?: string;
   refusalReason?: string;
@@ -71,7 +72,7 @@ export function paymentHistory<P extends HistoryPayment>(
     label: string,
     value = "",
     note = "",
-    state?: "pending" | "failed" | "declined",
+    state?: "pending" | "failed" | "declined" | "drawer",
     message?: string,
   ) {
     const when = formatRecentMinute(at, locale, { timeZone });
@@ -151,7 +152,16 @@ export function paymentHistory<P extends HistoryPayment>(
       const waiting = refund.state === "pending";
       const note = host?.refundNote?.(refund, Boolean(kept));
       const summary = completed
-        ? entry(at, refund.by, "undo", destination, "−" + amount, note)
+        ? entry(
+            at,
+            refund.by,
+            "undo",
+            destination,
+            "−" + amount,
+            note,
+            refund.drawer?.opening === "failed" ? "drawer" : undefined,
+            t("bill_pay.drawer_failed"),
+          )
         : entry(
             at,
             refund.by,
@@ -223,7 +233,8 @@ export const billHistoryStyles = css`
     display: block;
     color: var(--wt-color-danger);
   }
-  [data-refund-state="pending"] {
+  [data-refund-state="pending"],
+  [data-refund-state="drawer"] {
     color: var(--wt-color-warning);
   }
 

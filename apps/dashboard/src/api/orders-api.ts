@@ -4,13 +4,19 @@ import type { DashboardRequest, DownloadedFile } from "@waitron/dashboard-kit";
 import type { AllergenDeclaration as AllergenEntry, PendingDiscountView } from "@waitron/shared";
 import { ReportingApi } from "./reporting-api.js";
 
+export type OrderOffer = RefundOffer & { shares?: { paymentId: string; amount: string }[] };
 export interface OrderMoney extends BillMoneyBalance {
   overpaid: string;
   billNumber?: number | null;
   billName?: string | null;
   timeZone?: string;
-  payments: readonly (HistoryPayment & { id: string; entry: "manual" | "reader" | null })[];
-  refundDestinations?: { overpaid: RefundOffer[]; keptTip?: RefundOffer[] };
+  drawers?: { id: string; name: string }[];
+  payments: readonly (HistoryPayment & {
+    refundNeeds?: { inCash: string };
+    id: string;
+    entry: "manual" | "reader" | null;
+  })[];
+  refundDestinations?: { overpaid: OrderOffer[]; keptTip?: OrderOffer[] };
 }
 
 const orderUrl = (id: string) => `/management-api/orders/${encodeURIComponent(id)}`;
@@ -302,6 +308,10 @@ export class OrdersApi extends ReportingApi {
       submissionId: string;
       reason: string;
       manualConfirmed?: true;
+      drawer?: string;
+      balanceSeen?: string;
+      split?: true;
+      cashInstead?: true;
     } & ({ appliedAmount: string } | { keptTip: true; tipAmount: string }),
   ): Promise<{ refund: OrderRefund; balance: OrderMoney }> {
     return this.#request(

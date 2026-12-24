@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, exists, gt, inArray, isNull, lte, sql } from "drizzle-orm";
+import { type SQL, and, asc, desc, eq, exists, gt, inArray, isNull, lte, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   deviceNotDeleted,
@@ -75,6 +75,28 @@ async function assignedDrawers(tx: Transaction) {
   return new Set(assignments.values());
 }
 
+function readDrawers(tx: Transaction, condition?: SQL) {
+  return tx
+    .select({ id: printers.id, name: printers.name })
+    .from(printers)
+    .where(
+      and(
+        isReceiptPrinter(),
+        isNull(printers.deletedAt),
+        eq(printers.hasCashDrawer, true),
+        condition,
+      ),
+    )
+    .orderBy(asc(printers.name), asc(printers.id));
+}
+
+export async function readRefundDrawers(tx: Transaction) {
+  const drawers = await readDrawers(tx);
+  if (!drawers.length) return [];
+  const assigned = await assignedDrawers(tx);
+  return drawers.filter(({ id }) => assigned.has(id));
+}
+
 const finish = alias(drawerEntries, "last_finish");
 
 export async function readDrawerCloseReminders(
@@ -106,18 +128,7 @@ export async function readDrawerCloseReminders(
         ]),
       ),
     );
-  const drawers = await tx
-    .select({ id: printers.id, name: printers.name })
-    .from(printers)
-    .where(
-      and(
-        isReceiptPrinter(),
-        isNull(printers.deletedAt),
-        eq(printers.hasCashDrawer, true),
-        exists(outstanding),
-      ),
-    )
-    .orderBy(asc(printers.name), asc(printers.id));
+  const drawers = await readDrawers(tx, exists(outstanding));
   if (drawers.length === 0) return [];
   const assigned = await assignedDrawers(tx);
   return drawers.map(({ id, name }) => ({ id, name, since: due, needsTill: !assigned.has(id) }));

@@ -298,18 +298,14 @@ it("counts outstanding bills without naming them and only mentions receipts if a
   const message = (count: number, allIssued: boolean, locale: string) =>
     alertMessage("bill.overpaid", { count, allIssued, billIds: ["private"] }, locale);
   expect(message(1, true, "en-GB")).toBe(
-    "1 bill was overpaid and is not settled yet. Its receipt was issued when the day closed. Settle it in Find a bill or receipt on a till.",
+    "1 bill was overpaid and is not settled yet. Its receipt was issued when the day closed.",
   );
   expect(message(2, true, "es-ES")).toBe(
-    "2 cuentas se pagaron de más y aún no se han resuelto. Sus tickets se emitieron al cerrar el día. Resuélvelas en Buscar cuenta o ticket en una caja.",
+    "2 cuentas se pagaron de más y aún no se han resuelto. Sus tickets se emitieron al cerrar el día.",
   );
-  expect(message(2, false, "en-GB")).toBe(
-    "2 bills were overpaid and are not settled yet. Settle them in Find a bill or receipt on a till.",
-  );
-  expect(message(1, false, "es-ES")).toBe(
-    "1 cuenta se pagó de más y aún no se ha resuelto. Resuélvela en Buscar cuenta o ticket en una caja.",
-  );
-  expect(message(1, false, "gl-ES")).toContain("Busca unha conta ou tícket");
+  expect(message(2, false, "en-GB")).toBe("2 bills were overpaid and are not settled yet.");
+  expect(message(1, false, "es-ES")).toBe("1 cuenta se pagó de más y aún no se ha resuelto.");
+  expect(message(1, false, "gl-ES")).toBe("Pagouse de máis en 1 conta e aínda non se resolveu.");
 });
 
 const LISTED_WORDS = Object.values(ALERT_WORDS).flatMap((list) => [

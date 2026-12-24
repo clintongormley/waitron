@@ -215,7 +215,9 @@ comprova el corrent i la connexió de la impressora. Si encara cal obrir-lo, tri
 **Obre el calaix**. Si no has rebut cap resposta, comprova si s’ha obert abans
 de tornar-lo a obrir.
 
-Si has mogut efectiu a mà, [registra-ho a la caixa](table-service.md#drawer-cash-entry).
+Si el tauler ha registrat la devolució en aquest calaix, el recompte ja la inclou encara que el calaix no s’hagi obert. No registris la mateixa retirada dues vegades.
+
+Si has fet un altre moviment d’efectiu a mà, [registra-ho a la caixa](table-service.md#drawer-cash-entry).
 
 Tria **Torna a imprimir** per enviar un tiquet a una altra impressora de tiquets
 activa. Si ja s’ha imprès, obtindràs una còpia marcada. Per obtenir una còpia A4

@@ -1,3 +1,4 @@
+import { rememberDocumentPrinter } from "../document-printer-preference.js";
 import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import * as orderMoney from "./order-money.js";
 import { ORDER_SETTLEMENT } from "../permission-continuation.js";
@@ -56,7 +57,7 @@ import type {
   OrderRowDto,
 } from "../api/orders-api.js";
 import { allergenLabel } from "../i18n/domain.js";
-import { holdReason } from "../i18n/a4-holds.js";
+import { deliveryWords, attemptLine } from "./order-detail-dialog-delivery.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -90,63 +91,6 @@ const differsFromListPrice = (line: OrderDetailDto["lines"][number]) =>
     decimal(line.total),
   ) !== 0;
 const DELIVERY_REREAD_MS = 5_000;
-
-function deliveryWords(attempt: OrderDeliveryAttempt | null, mayHaveArrived: boolean): string {
-  if (attempt === null) return t("orders.detail.delivery_none");
-  if (attempt.lateSuccess && !mayHaveArrived) return t("orders.detail.delivery_late_success");
-  const hold = attempt.printerHold;
-  switch (attempt.status) {
-    case "queued":
-      return t(
-        attempt.medium === "a4"
-          ? "orders.detail.delivery_waiting_office"
-          : attempt.medium === "receipt"
-            ? "orders.detail.delivery_waiting_receipt"
-            : "orders.detail.delivery_sending",
-      );
-    case "sending": {
-      if (hold === null) return t("orders.detail.delivery_sending");
-      const reason = holdReason(hold);
-      return reason === undefined
-        ? t("orders.detail.delivery_held_no_reason")
-        : fill("orders.detail.delivery_held", { reason });
-    }
-    case "sent":
-      return t(`orders.detail.delivery_sent_${attempt.medium}`);
-    case "failed":
-      return t(mayHaveArrived ? "orders.detail.delivery_unknown" : "orders.detail.delivery_failed");
-    case "unknown":
-      return t(
-        hold === null ? "orders.detail.delivery_unknown" : "orders.detail.delivery_unknown_held",
-      );
-  }
-}
-
-function attemptLine(attempt: OrderDeliveryAttempt, mayExport: boolean, when: string): string {
-  const parts = [
-    when,
-    t(`orders.detail.medium_${attempt.medium}`),
-    t(`orders.detail.designation_${attempt.designation}`),
-    t(
-      attempt.lateSuccess
-        ? "orders.detail.outcome_late_success"
-        : attempt.status === "sending" && attempt.printerHold !== null
-          ? "orders.detail.outcome_held"
-          : `orders.detail.outcome_${attempt.status}`,
-    ),
-  ];
-  if (attempt.personId !== null)
-    parts.push(
-      fill("orders.detail.requested_by", {
-        name: attempt.personName ?? t("orders.staff_unknown"),
-      }),
-    );
-  if (mayExport && attempt.invoiceRecipientEmail !== undefined)
-    parts.push(
-      fill("orders.detail.delivery_email_address", { address: attempt.invoiceRecipientEmail }),
-    );
-  return parts.join(" · ");
-}
 
 /** The words for each kind of reissue: with the credit as filed, and with its replacement. */
 const REISSUE_WORDS = {
@@ -269,7 +213,10 @@ export class OrderDetailDialog extends LitElement {
   @state() private emailAgainBusy: ReadonlySet<string> = new Set();
   readonly #reread = new TickingClock(this, DELIVERY_REREAD_MS, undefined, {
     startOnConnect: false,
-    onTick: () => this.#readDeliveries(),
+    onTick: () =>
+      this.api.liveData.invalidate([
+        { type: this.#waitingForDrawer() ? "print_jobs" : "invoice_deliveries" },
+      ]),
   });
   readonly #queries = new DashboardQueries(
     this,
@@ -327,7 +274,9 @@ export class OrderDetailDialog extends LitElement {
     this.refusal = null;
     try {
       const permission =
-        "refund" in request && request.refund.manualConfirmed ? "sale.refund" : "payment.take";
+        "refund" in request && (request.needsRefund || request.refund.manualConfirmed)
+          ? "sale.refund"
+          : "payment.take";
       if (!continuation.snapshot().permissions.includes(permission)) {
         await signInInPlace(continuation, permission, {
           key: ORDER_SETTLEMENT,
@@ -353,10 +302,16 @@ export class OrderDetailDialog extends LitElement {
         const { id, paymentId, refund } = request;
         this.#unanswered.set(id, request);
         const result = await this.api.refundOrderOverpayment(id, paymentId, refund);
+        if (refund.drawer && result.refund.state === "completed")
+          rememberDocumentPrinter("drawer", refund.drawer);
         this.#unanswered.delete(id);
         if (this.orderId === id) {
           this.#closeCard();
-          this.balance = { timeZone: this.balance?.timeZone, ...result.balance };
+          this.balance = {
+            timeZone: this.balance?.timeZone,
+            drawers: this.balance?.drawers,
+            ...result.balance,
+          };
           if (result.refund.state === "failed")
             this.refusal =
               result.refund.refusalReason === "provider_balance_unavailable"
@@ -369,7 +324,12 @@ export class OrderDetailDialog extends LitElement {
       } else {
         const { id, submissionId, overpaid } = request;
         const result = await this.api.keepOrderOverpayment(id, submissionId, overpaid);
-        if (this.orderId === id) this.balance = { timeZone: this.balance?.timeZone, ...result };
+        if (this.orderId === id)
+          this.balance = {
+            timeZone: this.balance?.timeZone,
+            drawers: this.balance?.drawers,
+            ...result,
+          };
       }
       this.api.liveData.invalidate([
         { type: "submissionId" in request ? "bill_kept_tips" : "refunds" },
@@ -390,15 +350,26 @@ export class OrderDetailDialog extends LitElement {
         return;
       }
       if ("refund" in request) this.#unanswered.delete(request.id);
+      if (code === "drawer.assignment_changed" && this.card) {
+        this.#submissionId = undefined;
+        this.card = { ...this.card, drawer: "", unavailable: true };
+        void this.updateComplete.then(() => this.renderRoot.querySelector("wt-combobox")?.focus());
+        this.attempted = true;
+        this.api.liveData.invalidate([{ type: "refunds" }]);
+        return;
+      }
       const tipChanged =
         "target" in request &&
         request.target.kind === "keptTip" &&
-        code === "bill.refund_exceeds_payment";
+        (code === "bill.refund_exceeds_payment" || code === "bill.overpaid_changed");
       if (tipChanged || code === "bill.overpaid_changed" || code === "bill.not_overpaid") {
         this.api.liveData.invalidate([{ type: "refunds" }]);
         return this.#balanceChanged("refund" in request, code, tipChanged);
       }
-      this.refusal = codeMessage(code);
+      this.refusal =
+        code === "drawer.assignment_changed"
+          ? t("orders.detail.drawer_unavailable")
+          : codeMessage(code);
     } finally {
       this.settling = false;
     }
@@ -436,6 +407,7 @@ export class OrderDetailDialog extends LitElement {
       this.settling,
       (value) => {
         this.#submissionId = undefined;
+        this.refusal = null;
         this.card = value;
       },
       this.attempted,
@@ -452,6 +424,7 @@ export class OrderDetailDialog extends LitElement {
       snapshot: (draft) => ({ ...draft }),
       equal: (a, b) =>
         a.paymentId === b.paymentId &&
+        a.drawer === b.drawer &&
         a.amount === b.amount &&
         !!a.terminal === !!b.terminal &&
         !!a.confirmed === !!b.confirmed,
@@ -510,6 +483,11 @@ export class OrderDetailDialog extends LitElement {
         this.renderRoot.querySelector("wt-price-input")?.focus();
         return;
       }
+      if (fields.missingDrawer) {
+        this.attempted = true;
+        this.renderRoot.querySelector("wt-combobox")?.focus();
+        return;
+      }
       if (fields.manual && !draft.terminal) {
         this.attempted = false;
         this.card = { ...draft, terminal: true };
@@ -522,7 +500,8 @@ export class OrderDetailDialog extends LitElement {
       }
       void this.#settle({
         id: this.orderId!,
-        paymentId: draft.paymentId,
+        paymentId: fields.paymentId,
+        needsRefund: fields.needsRefund,
         target: fields.target,
         refund: fields.request((this.#submissionId ??= crypto.randomUUID())),
       });
@@ -541,7 +520,7 @@ export class OrderDetailDialog extends LitElement {
           },
           back: () => {
             this.attempted = false;
-            this.card = { paymentId: draft.paymentId, amount: draft.amount };
+            this.card = { ...draft, terminal: false, confirmed: false };
             void this.updateComplete.then(() =>
               this.renderRoot.querySelector("wt-price-input")?.focus(),
             );
@@ -573,7 +552,7 @@ export class OrderDetailDialog extends LitElement {
             >${t("action.cancel")}</wt-button
           >`
         }
-        ${step?.footer.main ?? html`<wt-button variant="primary" data-send-card .disabled=${(this.attempted && !fields.valid) || this.settling} .loading=${this.settling} @click=${send}>${fill("orders.detail.refund_card", { amount: fields.valid ? total : "" }).trim()}</wt-button>`}
+        ${step?.footer.main ?? html`<wt-button variant="primary" data-send-card .disabled=${(this.attempted && (!fields.valid || fields.missingDrawer)) || this.settling} .loading=${this.settling} @click=${send}>${fill("orders.detail.refund_card", { amount: fields.valid ? total : "" }).trim()}</wt-button>`}
       </wt-form-actions>
     </wt-dialog>`;
   }
@@ -638,6 +617,7 @@ export class OrderDetailDialog extends LitElement {
             const name = balance.billName ?? (counter ? label || null : null);
             this.#bill = orderMoney.billLabel(name, balance.billNumber, orderNumber);
             this.balance = balance;
+            this.#syncReread();
             const request = this.permissionContinuation?.takeHandOver(ORDER_SETTLEMENT) as
               orderMoney.Settlement | undefined;
             if (request?.id === detail.row.id) void this.#settle(request);
@@ -647,9 +627,16 @@ export class OrderDetailDialog extends LitElement {
       .catch(() => undefined);
   }
 
+  #waitingForDrawer() {
+    return this.balance?.payments.some((payment) =>
+      payment.refunds.some((refund) => refund.drawer?.opening === "waiting"),
+    );
+  }
+
   #syncReread(): void {
     const status = this.detail?.deliveries?.current?.status;
-    if (status === "queued" || status === "sending") this.#reread.start();
+    if (status === "queued" || status === "sending" || this.#waitingForDrawer())
+      this.#reread.start();
     else this.#reread.stop();
   }
 

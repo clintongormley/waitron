@@ -924,9 +924,6 @@ async function enqueueBillDrawer(
   await enqueuePrintJob(tx, printer.id, DRAWER_KICK, null, { kind: "drawer" });
 }
 
-/**
- * Cash taken against a bill opens the drawer {@link drawerPrinter} finds, naming the bill payment.
- */
 export async function enqueueBillPaymentDrawer(
   tx: Transaction,
   cfg: OriginConfig,
@@ -937,10 +934,7 @@ export async function enqueueBillPaymentDrawer(
   await enqueueBillDrawer(tx, cfg, billPaymentId, operatorId, "bill_payment", printers);
 }
 
-/**
- * A hand-keyed card taken against a bill opens the drawer {@link drawerPrinter} finds, for its slip,
- * naming the bill payment, even when the payment issues the invoice.
- */
+/** A hand-keyed card needs the drawer for its slip even when the payment issues the invoice. */
 export async function enqueueBillCardSlipDrawer(
   tx: Transaction,
   cfg: OriginConfig,
@@ -960,11 +954,16 @@ export async function enqueueRefundDrawer(
   printers: PrinterLookup = printerLookup(tx, cfg.origin),
   requiresAssignment = false,
 ): Promise<void> {
-  if (cfg.origin.source !== "device") return;
+  if (cfg.origin.source !== "device" && cfg.origin.source !== "dashboard") return;
+  const { deviceId } = cfg.origin;
   const printer = await drawerPrinter(printers);
   if (printer === undefined) {
-    if (requiresAssignment && (await resolveDrawerAssignment(printers)) === undefined)
-      throw new AppError("drawer.no_printer", { deviceId: cfg.origin.deviceId });
+    if (
+      deviceId !== null &&
+      requiresAssignment &&
+      (await resolveDrawerAssignment(printers)) === undefined
+    )
+      throw new AppError("drawer.no_printer", { deviceId });
     return;
   }
   const [refund] = await tx
@@ -975,7 +974,9 @@ export async function enqueueRefundDrawer(
         eq(refunds.id, refundId),
         eq(refunds.state, "completed"),
         eq(refunds.method, "cash"),
-        eq(refunds.deviceId, cfg.origin.deviceId),
+        deviceId === null
+          ? and(isNull(refunds.deviceId), eq(refunds.source, "dashboard"))
+          : eq(refunds.deviceId, deviceId),
         eq(refunds.nodeId, cfg.nodeId),
         isNull(refunds.drawerOpenedAt),
       ),
@@ -983,7 +984,7 @@ export async function enqueueRefundDrawer(
     .returning({ saleId: refunds.saleId, billPaymentId: refunds.billPaymentId });
   if (refund === undefined) return;
   await tx.insert(drawerOpens).values({
-    deviceId: cfg.origin.deviceId,
+    deviceId,
     printerId: printer.id,
     personId: operatorId,
     ...(refund.billPaymentId === null
@@ -991,5 +992,8 @@ export async function enqueueRefundDrawer(
       : { billPaymentId: refund.billPaymentId, reason: "bill_refund" as const }),
     ...authorization,
   });
-  await enqueuePrintJob(tx, printer.id, DRAWER_KICK, null, { kind: "drawer" });
+  await enqueuePrintJob(tx, printer.id, DRAWER_KICK, null, {
+    kind: "drawer",
+    ...(deviceId === null ? { id: refundId, whileSwitchedOff: true } : {}),
+  });
 }

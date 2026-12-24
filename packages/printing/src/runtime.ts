@@ -19,7 +19,7 @@ export const PRINT_RETRY_MAX_WAIT_MS = Math.max(...PRINT_RETRY_WAITS_MS);
  * not be repeated automatically. */
 export const PRINT_JOB_LEASE_MS = 60_000;
 
-const DRAWER_QUEUE_WAIT_MS = 30_000;
+export const DRAWER_QUEUE_WAIT_MS = 30_000;
 
 export interface AgentRuntimeDeps {
   tx: Transaction;

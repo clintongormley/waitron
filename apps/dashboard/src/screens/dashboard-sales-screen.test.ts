@@ -683,13 +683,10 @@ describe("dashboard-sales-screen", () => {
     const root = el.shadowRoot!;
     const warning = root.querySelector("wt-banner[tone=warning]");
     await expect.element(page.getByText(/1 bill was overpaid/)).toBeVisible();
-    const action = warning!.querySelector("strong")!;
-    expect(Number(getComputedStyle(action).fontWeight)).toBeGreaterThan(
-      Number(getComputedStyle(action.parentElement!).fontWeight),
-    );
+    expect(warning?.querySelector("strong")).toBeNull();
     expect(warning?.textContent).toContain("1 bill was overpaid");
     expect(warning?.textContent).not.toContain("receipt was issued");
-    expect(warning?.querySelector("strong")?.textContent).toContain("Settle it in Find a bill");
+    expect(warning?.textContent?.trim()).toBe("1 bill was overpaid and is not settled yet.");
     expect(root.querySelector("[data-test=overpaid-table]")).toBeNull();
     expect(root.textContent).toContain("Cash refunds for card payments");
     expect(root.querySelector("[data-test=cash-refunds]")?.textContent).toBe("€7.00");

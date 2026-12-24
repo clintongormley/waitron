@@ -354,11 +354,44 @@ describe("settled-tender refund drawer targets", () => {
       refundId,
     });
     const rows = suite.db.all<{ sale_id: string; tender_refund_id: string }>(
-      sql`select sale_id,tender_refund_id from drawer_opens where reason='tender_refund'`,
+      sql`select sale_id,tender_refund_id from drawer_opens where reason='tender_refund' and device_id = ${deviceId}`,
     );
     expect(rows).toEqual([{ sale_id: saleId, tender_refund_id: refundId }]);
   });
-  it.each(["deviceId", "saleId", "refundId"] as const)(
+  it.each(["bill_refund", "tender_refund"])(
+    "accepts a dashboard %s with a named drawer only",
+    async (reason) => {
+      const target = {
+        reason,
+        deviceId: null,
+        ...(reason === "bill_refund" ? { billPaymentId, saleId: null, refundId: null } : {}),
+      };
+      await insert(target);
+      expect(
+        suite.db.all(
+          sql`select device_id, printer_id from drawer_opens where reason=${reason} and device_id is null`,
+        ),
+      ).toEqual([{ device_id: null, printer_id: printerId }]);
+      const error = await captureError(() => insert({ ...target, printerId: null }));
+      expect(engineErrorMessage(error)).toBe("CHECK constraint failed: drawer_opens_target_ck");
+    },
+  );
+  it.each(["cash_sale", "manual", "bill_payment", "card_slip"])(
+    "still requires a device for %s with a named drawer",
+    async (reason) => {
+      const error = await captureError(() =>
+        insert({
+          reason,
+          deviceId: null,
+          refundId: null,
+          saleId: reason === "bill_payment" ? null : saleId,
+          billPaymentId: reason === "bill_payment" ? billPaymentId : null,
+        }),
+      );
+      expect(engineErrorMessage(error)).toBe("CHECK constraint failed: drawer_opens_target_ck");
+    },
+  );
+  it.each(["saleId", "refundId"] as const)(
     "requires the %s of a settled-tender refund",
     async (field) => {
       const error = await captureError(() => insert({ [field]: null }));

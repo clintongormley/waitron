@@ -1,4 +1,4 @@
-import { css, html, nothing } from "lit";
+import { type TemplateResult, css, html, nothing } from "lit";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import "../components/wt-choice-tile.js";
 import { billMoneyWords, fill } from "../i18n/bill-money-strings.js";
@@ -41,6 +41,7 @@ export function refundChoices<
   options: {
     locale: string;
     chosen: string;
+    afterCash?: TemplateResult;
     requested?: string | null;
     busy?: boolean;
     choose: (offer: T) => void;
@@ -70,11 +71,13 @@ export function wayLines(
   {
     label = billMoneyWords(locale)["give_back.how"],
     busy = false,
-  }: { label?: string; busy?: boolean } = {},
+    afterCash,
+  }: { label?: string; busy?: boolean; afterCash?: TemplateResult } = {},
 ) {
   if (rows.length === 1 && !rows[0]!.reason)
-    return html`<p data-way=${rows[0]!.id}>${rows[0]!.name}</p>`;
-  return html`<fieldset class="choice" data-how aria-label=${label}>
+    return html`<p data-way=${rows[0]!.id}>${rows[0]!.name}</p>
+      ${rows[0]!.id === "cash" ? afterCash : nothing}`;
+  return html`<fieldset class="choice" data-how ?data-cash-field=${!!afterCash} aria-label=${label}>
     ${rows.map(
       (row) =>
         html`<wt-choice-tile
@@ -89,6 +92,7 @@ export function wayLines(
             }}
             ><span slot="detail">${row.detail}</span></wt-choice-tile
           >
+          ${row.id === "cash" ? afterCash : nothing}
           ${row.reason ? html`<p class="reason" data-way-reason=${row.id}>${row.reason}</p>` : nothing}`,
     )}
   </fieldset>`;
@@ -117,6 +121,14 @@ export const wayLinesStyles = css`
   [data-how] wt-choice-tile {
     display: block;
     margin-block-end: var(--wt-space-2);
+  }
+
+  fieldset[data-cash-field] {
+    gap: var(--wt-space-2);
+  }
+
+  [data-cash-field] wt-choice-tile {
+    margin-block-end: 0;
   }
 
   [data-how] wt-choice-tile::part(button) {

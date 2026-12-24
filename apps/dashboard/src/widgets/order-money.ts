@@ -1,7 +1,16 @@
+import "@waitron/ui/src/components/wt-combobox.js";
+import { readRefundDrawer } from "../document-printer-preference.js";
+import type { OrderOffer } from "../api/orders-api.js";
 import { en, es, type StringKey } from "../i18n/strings.js";
 import type { DashboardApi } from "../api/client.js";
 import { css, html, nothing } from "lit";
-import { compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
+import {
+  stringToCents,
+  compareDecimal,
+  decimal,
+  formatMoney,
+  subtractDecimal,
+} from "@waitron/shared";
 import * as ui from "@waitron/ui";
 import { billMoneyWords, fill } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import { currentLocale, t, fill as label } from "../i18n/t.js";
@@ -18,6 +27,7 @@ export type Settlement = { id: string } & (
   | { submissionId: string; overpaid: string }
   | { refundId: string }
   | {
+      needsRefund?: boolean;
       target: RefundTarget;
       paymentId: string;
       refund: Parameters<DashboardApi["refundOrderOverpayment"]>[2];
@@ -67,9 +77,23 @@ export function refundFields(
     change,
     attempted,
     reason,
+    balance.drawers,
   );
+  const { cash, paymentId } = fields;
+  const payment = balance.payments.find((p) => p.id === paymentId);
+  let left = stringToCents(fields.appliedAmount);
+  const needsRefund =
+    cash &&
+    (tip ||
+      (cash.shares ?? [{ paymentId, amount: fields.appliedAmount }]).some((share) => {
+        if (left <= 0) return false;
+        left -= stringToCents(share.amount);
+        const part = balance.payments.find((p) => p.id === share.paymentId);
+        return part?.method === "card" || part?.refundNeeds?.inCash === "sale.refund";
+      }));
   return {
     ...fields,
+    needsRefund: !!needsRefund,
     target: selected,
     title: (bill: string) =>
       label(tip ? "orders.detail.tip_title" : "orders.detail.overpaid_title", {
@@ -82,12 +106,22 @@ export function refundFields(
       ...(tip
         ? { keptTip: true as const, tipAmount: fields.appliedAmount }
         : { appliedAmount: fields.appliedAmount }),
+      ...(cash
+        ? {
+            balanceSeen: selected.amount,
+            drawer: fields.value.drawer!,
+            ...(cash.shares ? { split: true as const } : {}),
+            ...(payment?.method === "card" ? { cashInstead: true as const } : {}),
+          }
+        : {}),
       ...(fields.manual ? { manualConfirmed: true as const } : {}),
     }),
   };
 }
 
 export interface CardDraft {
+  drawer?: string;
+  unavailable?: boolean;
   terminal?: boolean;
   confirmed?: boolean;
   paymentId: string;
@@ -95,7 +129,7 @@ export interface CardDraft {
 }
 
 export function cardFields(
-  offers: readonly ui.RefundOffer[],
+  offers: readonly OrderOffer[],
   payments: readonly Pick<OrderMoney["payments"][number], "id" | "entry" | "cardLast4">[],
   overpaid: string,
   draft: CardDraft | null,
@@ -103,16 +137,25 @@ export function cardFields(
   change: (draft: CardDraft) => void,
   attempted = false,
   reason = t("sales.overpaid"),
+  drawers: NonNullable<OrderMoney["drawers"]> = [],
 ) {
   const locale = currentLocale();
   const words = billMoneyWords(locale);
-  const cards = offers.filter((o) => o.method === "card" && o.paymentId);
+  const key = (o: OrderOffer) => (o.method === "cash" ? "cash" : o.paymentId!);
   const selected = draft
-    ? cards.find((o) => o.paymentId === draft.paymentId)
-    : cards.find((o) => o.available);
-  const value = draft ?? { paymentId: selected?.paymentId ?? "", amount: overpaid };
+    ? offers.find((o) => key(o) === draft.paymentId)
+    : offers.find((o) => o.available);
+  const cash = selected?.method === "cash" ? selected : undefined;
+  const value = draft ?? {
+    paymentId: selected ? key(selected) : "",
+    amount: overpaid,
+    drawer: readRefundDrawer(drawers) ?? "",
+  };
+  const paymentId = selected?.paymentId ?? cash?.shares?.[0]?.paymentId ?? "";
+  const missingDrawer = !!cash && !value.drawer;
   const requested = ui.typedMoney(value.amount);
   const valid =
+    !!paymentId &&
     !!selected?.available &&
     !!requested &&
     compareDecimal(requested, decimal("0")) > 0 &&
@@ -123,16 +166,30 @@ export function cardFields(
     valid && compareDecimal(left, decimal("0")) > 0
       ? fill(words["give_back.uw_left"], { amount: formatMoney(left, locale) })
       : "";
-  const manual = payments.find((p) => p.id === value.paymentId)?.entry === "manual";
-  const ways = ui.refundChoices(cards, payments, {
+  const manual = !cash && payments.find((p) => p.id === value.paymentId)?.entry === "manual";
+  const ways = ui.refundChoices(offers, payments, {
     locale,
     chosen: value.paymentId,
+    afterCash: cash
+      ? html`<wt-combobox
+          name="drawer"
+          search="auto"
+          required
+          label=${t("orders.detail.cash_from")}
+          .options=${[...drawers.map(({ id, name }) => ({ value: id, label: label("orders.detail.drawer", { printer: name }) })), { value: "none", label: t("orders.detail.no_drawer") }]}
+          .value=${value.drawer ?? ""}
+          .disabled=${busy}
+          .error=${attempted && missingDrawer ? t(value.unavailable ? "orders.detail.drawer_unavailable" : "orders.detail.choose_drawer") : ""}
+          @wt-change=${(e: CustomEvent<{ value: string }>) => change({ ...value, drawer: e.detail.value, unavailable: false })}
+        ></wt-combobox>`
+      : undefined,
     requested: valid ? requested : overpaid,
     busy,
     choose: (offer) => {
-      if (offer !== selected) change({ ...value, paymentId: offer.paymentId! });
+      if (offer !== selected) change({ ...value, paymentId: key(offer) });
     },
-    detail: (_, payment) => (payment?.entry === "manual" ? words["give_back.way_terminal"] : ""),
+    detail: (offer, payment) =>
+      offer.method === "card" && payment?.entry === "manual" ? words["give_back.way_terminal"] : "",
     reason: codeMessage,
   });
   const { field } = ui.amountField({
@@ -153,10 +210,13 @@ export function cardFields(
   return {
     value,
     valid,
+    cash,
+    paymentId,
+    missingDrawer,
     manual,
     appliedAmount: amount,
     remainder,
-    body: html`${field}${ways}${manual && cards.length === 1 ? html`<span>${words["give_back.way_terminal"]}</span>` : nothing}
+    body: html`${field}${ways}${manual && offers.length === 1 ? html`<span>${words["give_back.way_terminal"]}</span>` : nothing}
       <p><span class="muted">${t("payments.bill.refund_reason")}:</span> ${reason}</p>`,
   };
 }
@@ -235,7 +295,7 @@ export function settlementButtons(
 ) {
   const selected = target(balance);
   const available = balance.refundDestinations?.[selected.kind]?.some(
-    (o) => o.method === "card" && o.paymentId && o.available,
+    (o) => o.available && (o.paymentId || o.shares?.length),
   );
   const amount = formatMoney(selected.amount, currentLocale());
   return html`${available ? html`<wt-button data-refund-card variant="secondary" .disabled=${busy} @click=${refund}>${label("orders.detail.refund_card", { amount })}</wt-button>` : nothing}
@@ -255,13 +315,18 @@ export function history(balance: OrderMoney) {
       ${ui.paymentHistory(balance, currentLocale(), balance.timeZone, {
         payment: (_, __, row) => html`<li>${row}</li>`,
         refund: (_, __, row) => html`<li>${row}</li>`,
-        refundNote: ({ reason }, keptTipOnly) =>
-          !keptTipOnly &&
-          reason &&
-          reason !== en["sales.overpaid"] &&
-          reason !== es["sales.overpaid"]
-            ? `${t("payments.bill.refund_reason")}: ${reason}`
-            : "",
+        refundNote: ({ reason, drawer }, keptTipOnly) =>
+          [
+            !keptTipOnly &&
+            reason &&
+            reason !== en["sales.overpaid"] &&
+            reason !== es["sales.overpaid"]
+              ? `${t("payments.bill.refund_reason")}: ${reason}`
+              : "",
+            drawer && label("orders.detail.drawer", { printer: drawer.name }),
+          ]
+            .filter(Boolean)
+            .join("\n"),
       })}
     </ul>`;
 }
