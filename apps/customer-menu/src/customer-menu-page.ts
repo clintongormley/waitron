@@ -5,7 +5,6 @@ import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
 import {
   subheading,
   detailDeclarations,
-  icon,
   declarations,
   dishWarning,
   choiceRow,
