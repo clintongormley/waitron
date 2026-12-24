@@ -1502,3 +1502,64 @@ it.each(["allowed", "sign in", "remount", "stop", "changed"])(
       );
   },
 );
+
+it("checks a waiting card refund by id and refreshes the payment history", async () => {
+  setLocale("en");
+  const resolveOrderRefund = vi.fn(async () => ({ outcome: "completed" }));
+  const api = {
+    liveData: new LiveData(),
+    getOrder: async () => ({ ...detail, row: { ...detail.row, status: "paid" } }),
+    getOrderMoney: async () => {
+      const done = resolveOrderRefund.mock.calls.length > 0;
+      return {
+        total: "30.00",
+        received: done ? "30.00" : "35.00",
+        tips: "0.00",
+        outstanding: "0.00",
+        reserved: "0.00",
+        overpaid: done ? "0.00" : "5.00",
+        payments: [
+          {
+            id: "p",
+            method: "card",
+            entry: "reader",
+            state: "received",
+            applied: "35.00",
+            tip: "0.00",
+            createdAt: detail.row.at,
+            receivedAt: detail.row.at,
+            refunds: [
+              {
+                id: "refund-2",
+                state: done ? "completed" : "pending",
+                appliedAmount: "5.00",
+                tipAmount: "0.00",
+                createdAt: detail.row.at,
+                completedAt: done ? detail.row.at : null,
+              },
+            ],
+          },
+        ],
+      };
+    },
+    resolveOrderRefund,
+  } as unknown as DashboardApi;
+  const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+    api,
+    orderId: "bill-1",
+    mayReprint: () => true,
+    permissionContinuation: {
+      snapshot: () => ({ permissions: ["payment.take"] }),
+      takeHandOver: () => undefined,
+    } as unknown as import("@waitron/dashboard-kit").DashboardPermissionContinuation,
+  });
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.textContent).toContain("Waiting for the card provider");
+  expect(root.querySelector("[data-keep-tip]")).toBeNull();
+  const check = root.querySelector<HTMLElement>("wt-form-actions wt-button:last-child");
+  expect(check?.textContent?.trim()).toBe("Check again");
+  check!.click();
+  await expect.poll(() => root.textContent).not.toContain("Waiting for the card provider");
+  expect(resolveOrderRefund).toHaveBeenCalledExactlyOnceWith("bill-1", "refund-2");
+  expect(root.querySelector("wt-form-actions")?.textContent).not.toContain("Check again");
+});

@@ -63,11 +63,9 @@ import { invoicePreviewAddress } from "../navigation.js";
 
 import { quantity } from "../quantity.js";
 
-interface KeepTip {
-  id: string;
-  submissionId: string;
-  overpaid: string;
-}
+type Settlement = { id: string } & (
+  { submissionId: string; overpaid: string } | { refundId: string }
+);
 
 const money = (value: string) => formatMoney(value, currentLocale());
 const date = (value: string) => formatRecentMinute(value, currentLocale());
@@ -367,12 +365,12 @@ export class OrderDetailDialog extends LitElement {
     if (this.orderId === null) this.#queries.release("getOrder");
     else void this.#load();
   }
-  @state() private keeping = false;
+  @state() private settling = false;
   @state() private changedBalance = false;
 
-  async #keep(request: KeepTip) {
+  async #settle(request: Settlement) {
     const continuation = this.permissionContinuation!;
-    this.keeping = true;
+    this.settling = true;
     this.refusal = null;
     try {
       if (!continuation.snapshot().permissions.includes("payment.take")) {
@@ -387,12 +385,16 @@ export class OrderDetailDialog extends LitElement {
         )
           return;
       }
-      const result = await this.api.keepOrderOverpayment(
-        request.id,
-        request.submissionId,
-        request.overpaid,
-      );
-      if (this.orderId === request.id) this.balance = result;
+      if ("refundId" in request) {
+        await this.api.resolveOrderRefund(request.id, request.refundId);
+      } else {
+        const result = await this.api.keepOrderOverpayment(
+          request.id,
+          request.submissionId,
+          request.overpaid,
+        );
+        if (this.orderId === request.id) this.balance = result;
+      }
       this.api.liveData.invalidate([{ type: "bill_kept_tips" }]);
     } catch (error) {
       if (this.orderId !== request.id) return;
@@ -400,8 +402,23 @@ export class OrderDetailDialog extends LitElement {
       this.changedBalance = code === "bill.overpaid_changed" || code === "bill.not_overpaid";
       this.refusal = codeMessage(code);
     } finally {
-      this.keeping = false;
+      this.settling = false;
     }
+  }
+
+  #pendingRefund() {
+    return this.balance?.payments.flatMap((p) => p.refunds).find((r) => r.state === "pending");
+  }
+
+  #checkAgain() {
+    const refund = this.#pendingRefund();
+    if (!this.permissionContinuation || this.changedBalance || !refund) return nothing;
+    return html`<wt-button
+      variant="primary"
+      .loading=${this.settling}
+      @click=${() => void this.#settle({ id: this.orderId!, refundId: refund.id })}
+      >${t("payments.check_again")}</wt-button
+    >`;
   }
 
   #settlement(balance: OrderMoney) {
@@ -409,14 +426,14 @@ export class OrderDetailDialog extends LitElement {
       !this.permissionContinuation ||
       this.changedBalance ||
       Number(balance.overpaid) <= 0 ||
-      balance.payments.some((p) => p.refunds.some((r) => r.state === "pending"))
+      this.#pendingRefund()
     )
       return nothing;
     return html`<wt-button
       data-keep-tip
       variant="secondary"
-      .disabled=${this.keeping}
-      @click=${() => void this.#keep({ id: this.orderId!, submissionId: crypto.randomUUID(), overpaid: balance.overpaid })}
+      .disabled=${this.settling}
+      @click=${() => void this.#settle({ id: this.orderId!, submissionId: crypto.randomUUID(), overpaid: balance.overpaid })}
       >${fill("orders.detail.keep_tip", { amount: money(balance.overpaid) })}</wt-button
     >`;
   }
@@ -441,8 +458,8 @@ export class OrderDetailDialog extends LitElement {
           .watch("getOrderMoney", [detail.row.id], (balance) => {
             this.balance = balance;
             const request = this.permissionContinuation?.takeHandOver(ORDER_SETTLEMENT) as
-              KeepTip | undefined;
-            if (request?.id === detail.row.id) void this.#keep(request);
+              Settlement | undefined;
+            if (request?.id === detail.row.id) void this.#settle(request);
           })
           .catch(() => undefined);
       })
@@ -769,6 +786,7 @@ export class OrderDetailDialog extends LitElement {
             >${t("action.close")}</wt-button
           >
           ${detail && !this.changedBalance ? this.#renderActions(detail) : nothing}
+          ${this.#checkAgain()}
         </wt-form-actions> </wt-dialog
       >${
         this.mayExport
