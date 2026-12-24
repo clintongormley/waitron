@@ -1986,10 +1986,6 @@ Para cobrar unha conta, abre **Cobra** no mostrador ou na conta da mesa. No serv
 habitual, envía ou quita primeiro os pratos sen enviar. Na parte superior de Cobra verás o
 importe **Por pagar**.
 
-**Pagamento en liña en curso** indica que o pagamento desde o móbil reservou ese importe. Se o
-cliente prefire pagar en efectivo, preme **Cancela o pagamento** nunha caixa que admita pagamentos
-con lector. Agarda a que o importe volva estar pendente. O pagamento con tarxeta aínda podería completarse.
-
 Se o dispositivo non ten impresora de tíckets, escolle **Envía por correo** cando apareza e escribe o enderezo antes de cobrar toda a conta. Waitron envía o tícket ao completarse o pagamento. Se o cliente non ten correo, deixa **Imprime o tícket** e cobra. Se só ves o campo do enderezo, podes deixalo en branco.
 
 Nunha mesa coa conta enteira sen pagar, estea impresa ou non, **Cobra** amósalle primeiro a
