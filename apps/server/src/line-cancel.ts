@@ -1,3 +1,4 @@
+import { readBillExcess } from "./bill-payment-rows.js";
 import { withSentOrderOpen } from "./sent-order-open.js";
 import { refuseBillPaymentInFlight, type TillSaleResult } from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
@@ -303,7 +304,7 @@ export async function cancelItem(
         if (!started && ask.atFinish !== true) {
           await whileOpen(async () => {
             await assertTabOpen(tx, bill!.id);
-            await refusePaymentInFlight(tx, [bill!.id]);
+            await refusePaymentInFlight(tx, [bill!.id], "fixed-online-allowed");
             const tickets = await tx
               .select()
               .from(ticketItems)
@@ -337,6 +338,7 @@ export async function cancelItem(
                 at,
                 false,
                 "VOID",
+                { paymentMode: "fixed-online-allowed" },
               );
             else
               await removePortions(
@@ -348,7 +350,11 @@ export async function cancelItem(
                 at,
                 false,
                 "VOID",
+                { paymentMode: "fixed-online-allowed" },
               );
+            const { excess, held } = await readBillExcess(tx, bill!.id);
+            if (excess !== undefined && held.some(({ row }) => row.state === "pending"))
+              throw new AppError("order.payment_in_flight", { workingOrderId: bill!.id });
             if (attendance !== undefined)
               await captureOrderEdit(
                 tx,

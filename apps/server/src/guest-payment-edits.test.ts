@@ -1,3 +1,4 @@
+import { cancelItemHttp } from "./testing/cancel-line.js";
 import { placeTableOrder } from "./guest-send.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { randomUUID } from "node:crypto";
@@ -129,4 +130,15 @@ it("keeps cash and the first phone's reservation covered when a waiter adds food
   expect(order).toMatchObject({
     table: { bill: { total: "38.00", paid: "3.50", waiting: "16.50", owed: "18.00" } },
   });
+
+  const waiterCancel = (lineNo: number) =>
+    cancelItemHttp(db, venue.app, venue.cookie, billId, lineNo);
+  const later = (await rows()).find((row) => row.id !== original!.id)!;
+  expect(await waiterCancel(original!.lineNo)).toMatchObject({
+    status: 409,
+    json: { code: "order.payment_in_flight" },
+  });
+  const removed = await waiterCancel(later.lineNo);
+  expect(removed.status, JSON.stringify(removed.json)).toBe(200);
+  expect((await rows()).map((row) => row.id)).toEqual([original!.id]);
 });

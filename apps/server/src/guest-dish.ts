@@ -180,7 +180,7 @@ export function changeGuestDish(
               undefined,
               false,
               "VOID",
-              { allowBelowAdvances: true },
+              { allowBelowAdvances: true, paymentMode: "fixed-online-allowed" },
             );
           }
           const result = await tableSummary(deps.ring)(tx, pass, at, billId, language);
