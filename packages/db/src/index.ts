@@ -50,6 +50,7 @@ export {
   enumText,
   enumType,
   flag,
+  hardwareUnit,
   id,
   json,
   jsonShapeCheck,
