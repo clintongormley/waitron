@@ -179,7 +179,7 @@ it.each([
   ["getOrder", ["bill-1"], "printers"],
   ["getOrderMoney", ["bill-1"], "devices"],
   ["getOrderMoney", ["bill-1"], "device_profiles"],
-  ["getOrderMoney", ["bill-1"], "settings.venue_printers"],
+  ["getOrderMoney", ["bill-1"], "printers"],
   ["getOverdueOrders", [], "ticket_items"],
   ["getOverdueOrders", [], "party_tables"],
   ["getOverdueOrders", [], "parties"],

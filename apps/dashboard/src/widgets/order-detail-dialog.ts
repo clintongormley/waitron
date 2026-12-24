@@ -324,7 +324,12 @@ export class OrderDetailDialog extends LitElement {
       } else {
         const { id, submissionId, overpaid } = request;
         const result = await this.api.keepOrderOverpayment(id, submissionId, overpaid);
-        if (this.orderId === id) this.balance = { timeZone: this.balance?.timeZone, ...result };
+        if (this.orderId === id)
+          this.balance = {
+            timeZone: this.balance?.timeZone,
+            drawers: this.balance?.drawers,
+            ...result,
+          };
       }
       this.api.liveData.invalidate([
         { type: "submissionId" in request ? "bill_kept_tips" : "refunds" },

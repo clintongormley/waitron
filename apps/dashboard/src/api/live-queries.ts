@@ -274,7 +274,7 @@ export const QUERY_DEPENDENCIES = {
     "tenders",
     "devices",
     "device_profiles",
-    "settings.venue_printers",
+    "printers",
   ],
   getOrder: [
     "working_orders",

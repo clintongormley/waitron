@@ -1248,6 +1248,11 @@ it("pays only one partial cash refund from the balance two dashboards saw", asyn
     });
   const jobs = () => venue.db.$count(printJobs, eq(printJobs.kind, "drawer"));
   const before = await jobs();
+  const opens = await venue.db.$count(drawerOpens);
+  const viewer = await sessionHolding(venue.db, ["report.view"]);
+  expect
+    .soft(await submit(viewer.cookie, "6.00"))
+    .toMatchObject({ status: 403, json: { code: "authorization.not_permitted" } });
   const results = await Promise.all([submit(managerCookie, "5.00"), submit(other.cookie, "5.00")]);
   expect(results).toEqual(
     expect.arrayContaining([
@@ -1259,8 +1264,9 @@ it("pays only one partial cash refund from the balance two dashboards saw", asyn
     ]),
   );
   expect(await jobs()).toBe(before + 1);
+  expect(await venue.db.$count(drawerOpens)).toBe(opens + 1);
   expect(await submit(managerCookie)).toMatchObject({ status: 400 });
-  expect(await submit(managerCookie, "3.00")).toMatchObject({
+  expect(await submit(managerCookie, "3")).toMatchObject({
     status: 200,
     json: { balance: { overpaid: "1.00" } },
   });
@@ -1307,11 +1313,13 @@ it("replays one cash payout of an invoiced kept tip across two payments", async 
     status: 409,
     json: { code: "bill.overpaid_changed" },
   });
+  const count = await venue.db.$count(refunds);
   for (let i = 0; i < 2; i++)
     expect(await submit("9.00")).toMatchObject({
       status: 200,
-      json: { balance: { tips: "0.00" } },
+      json: { balance: { tips: "0.00", saleId: expect.any(String) } },
     });
+  expect(await venue.db.$count(refunds)).toBe(count + 2);
 });
 
 it("pays a mixed kept tip once when two Dashboard sessions claim it together", async () => {

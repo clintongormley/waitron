@@ -611,7 +611,14 @@ it("keeps the meal refund reason when the refund also includes a kept tip", asyn
 it.each(["bill.refund_exceeds_payment", "bill.overpaid_changed"])(
   "retires the tip offer when another refund wins before the live update (%s)",
   async (code) => {
-    const { root, refundOrderOverpayment } = await openCardRefund("reader", false, true);
+    const cash = code === "bill.overpaid_changed";
+    const { root, el, refundOrderOverpayment } = await openCardRefund("reader", false, true, cash);
+    if (cash) {
+      root
+        .querySelector("wt-combobox")!
+        .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "none" } }));
+      await el.updateComplete;
+    }
     refundOrderOverpayment.mockRejectedValueOnce({ code });
     root.querySelector<HTMLElement>("[data-send-card]")!.click();
     await expect
@@ -620,6 +627,35 @@ it.each(["bill.refund_exceeds_payment", "bill.overpaid_changed"])(
     expect(root.querySelector("[data-send-card]")).toBeNull();
   },
 );
+
+it("keeps the remembered drawer for a refund immediately after Keep as tip", async ({
+  onTestFinished,
+}) => {
+  const key = "waitron-dashboard-document-printer:drawer";
+  localStorage.setItem(key, "bar");
+  onTestFinished(() => localStorage.removeItem(key));
+  const { root, el, balance } = await openCardRefund("cash", false, false, true);
+  root
+    .querySelector("wt-price-input")!
+    .closest("wt-dialog")!
+    .querySelector<HTMLElement>('wt-button[slot="cancel"]')!
+    .click();
+  await expect.poll(() => root.querySelector("[data-send-card]")).toBeNull();
+  vi.spyOn(el.api, "getOrderMoney").mockImplementation(() => new Promise(() => {}));
+  const kept = {
+    ...balance,
+    overpaid: "0.00",
+    tips: "5.00",
+    refundDestinations: { overpaid: [], keptTip: balance.refundDestinations.overpaid },
+  };
+  Reflect.deleteProperty(kept, "drawers");
+  Object.assign(el.api, { keepOrderOverpayment: async () => kept });
+  root.querySelector<HTMLElement>("[data-keep-tip]")!.click();
+  await expect.poll(() => root.querySelector("[data-keep-tip]")).toBeNull();
+  root.querySelector<HTMLElement>("[data-refund-card]")!.click();
+  await el.updateComplete;
+  expect(root.querySelector("wt-combobox")).toMatchObject({ value: "bar" });
+});
 
 it("keeps the card until it answers and starts the remaining refund on Cash", async ({
   onTestFinished,
