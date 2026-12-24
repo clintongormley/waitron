@@ -511,17 +511,15 @@ export class GuestBasket {
         }}
       ></wt-input>`;
     const message =
-      sameBasket && (result?.what === "price" || result?.priceChanged)
-        ? text.priceChanged!.replace("{price}", total)
-        : result?.what === "request.invalid"
-          ? text.orderRejected
-          : result?.what === "failed"
-            ? text.checkFailed
-            : result &&
-                ((!result.key && ["sold_out", "choice"].includes(result.what)) ||
-                  (result.key && result.what === "time_closed"))
-              ? text.choiceChanged
-              : "";
+      result?.what === "failed"
+        ? text.checkFailed
+        : sameBasket && (result?.what === "price" || result?.priceChanged)
+          ? text.priceChanged!.replace("{price}", total)
+          : result &&
+              ((!result.key && ["sold_out", "choice"].includes(result.what)) ||
+                (result.key && result.what === "time_closed"))
+            ? text.choiceChanged
+            : "";
     const quantity = availableLines.reduce((n, line) => n + line.count, 0);
     const stepper = (
       id: string,

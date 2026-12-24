@@ -1471,6 +1471,24 @@ it("keeps the corrected price when Now fills up and sends it for the next time",
   expect(JSON.parse(String(sent[1]![1]?.body)).expectedTotal).toBe("9.00");
 });
 
+it("shows a later refusal instead of repeating the accepted price change", async () => {
+  const { read, lines, differences, main } = await collectionBasket(null);
+  await fillContact();
+  differences.push({ key: null, what: "price" });
+  lines.push({ key: "0", price: "9.00" });
+  await page.getByRole("button", { name: /Pay.*6/ }).click();
+  const root = main.querySelector("customer-menu-page")!.shadowRoot!;
+  expect(root.textContent).toContain("The total has changed to €9.00");
+  const respond = read.getMockImplementation()!;
+  read.mockImplementation(async (url, init) =>
+    url === "/_order/api/orders" ? new Response(null, { status: 400 }) : respond(url, init),
+  );
+  await page.getByRole("button", { name: /Pay.*9/ }).click();
+  await expect.poll(() => root.textContent, { timeout: 1000 }).toContain("Request unsuccessful");
+  expect(root.textContent).not.toContain("The total has changed");
+  expect(root.querySelector(".order-summary")?.textContent).toContain("€9.00");
+});
+
 it("keeps contact and the Pay total visible but locked while sending", async () => {
   const { read, main } = await collectionBasket(null);
   await fillContact();
@@ -1528,6 +1546,14 @@ it("opens checkout once and retries a lost payment after reload without another 
     if (url === "/_order/api/payments") {
       attempts.push(init?.body);
       if (attempts.length === 1) throw new TypeError("lost payment");
+      if (attempts.length < 4)
+        return Response.json({
+          payment: {
+            paymentId,
+            state: attempts.length === 2 ? "starting" : "waiting",
+            payUrl: null,
+          },
+        });
       return Response.json({ payment: { paymentId, state: "waiting", payUrl: "#en/checkout" } });
     }
     return respond(url, init);
@@ -1536,13 +1562,16 @@ it("opens checkout once and retries a lost payment after reload without another 
   await expect.poll(() => attempts.length, { timeout: 1000 }).toBe(1);
   await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
   mountCustomerMenu(document);
-  await expect.poll(() => location.hash).toBe("#en/checkout");
-  expect(attempts).toEqual([expect.any(String), attempts[0]]);
+  await expect.poll(() => attempts.length).toBe(2);
+  await expect.element(page.getByText("1 × Roast pepper")).toBeVisible();
+  expect(document.querySelector("wt-foot-button-bar wt-button[loading]")).not.toBeNull();
+  await expect.poll(() => location.hash, { timeout: 5000 }).toBe("#en/checkout");
+  expect(attempts).toEqual([expect.any(String), attempts[0], attempts[0], attempts[0]]);
   expect(read.mock.calls.filter(([url]) => url === "/_order/api/orders")).toHaveLength(1);
   history.replaceState(null, "", "/_order/collect");
   mountCustomerMenu(document);
   await expect.element(page.getByRole("button", { name: "Try again" })).toBeVisible();
-  expect(attempts).toHaveLength(2);
+  expect(attempts).toHaveLength(4);
   expect(location.hash).toBe("");
 });
 
@@ -2209,7 +2238,11 @@ it("keeps the basket locked until Menu gets a confirmed stop", async () => {
     return respond(url, init);
   });
   await page.getByRole("button", { name: /Pay.*6/ }).click();
-  await expect.element(page.getByText("Card declined")).toBeVisible();
+  await expect.element(page.getByText("The payment didn't go through")).toBeVisible();
+  expect(main.textContent).not.toContain("Waiting for payment");
+  await expect.element(page.getByText("1 × Roast pepper")).toBeVisible();
+  await expect.element(page.getByRole("button", { name: /Pay.*6.50/ })).toBeVisible();
+  await expect.element(page.getByRole("textbox", { name: /Name/ })).toHaveValue("Sam");
   await page.getByRole("button", { name: /Menu/ }).click();
   await expect.poll(() => read.mock.calls.some(([url]) => url === endpoint)).toBe(true);
   expect(main.textContent).toContain("Waiting for payment");
@@ -2287,10 +2320,12 @@ it.each(["stopped", "expired", "paid", "waiting"])(
       { order: { place: "collect", label: "Collection" } },
     );
     if (outcome !== "stopped") {
-      await expect.poll(() => main.textContent, { timeout: 1000 }).toContain("Card declined");
+      await expect
+        .poll(() => main.textContent, { timeout: 1000 })
+        .toContain("The payment didn't go through");
       expect(page.getByRole("button", { name: "Back to menu" }).query()).toBeNull();
       await page.getByRole("button", { name: "‹ Menu", exact: true }).click();
-      await expect.poll(() => main.textContent).not.toContain("Card declined");
+      await expect.poll(() => main.textContent).not.toContain("The payment didn't go through");
       expect(read).toHaveBeenCalledWith(endpoint + "/stop", {
         method: "POST",
         signal: expect.any(AbortSignal),
@@ -2332,7 +2367,7 @@ it.each([
   ["order.not_payable", { state: "cancelled" }, "Order cancelled"],
   ["order.not_payable", { state: "expired" }, "Order expired"],
   ["copied_bill.unanswered", {}, "Payment unconfirmed"],
-  ["payment.in_progress", { paymentId: "other" }, "Card declined"],
+  ["payment.in_progress", { paymentId: "other" }, "The payment didn't go through"],
 ] as const)("handles checkout refusal %s %j", async (code, params, message) => {
   atPath("/_order/collect");
   sessionStorage.setItem("collection-order-key", "private");
@@ -2372,9 +2407,12 @@ it.each([
   await expect.poll(() => main.textContent, { timeout: 1000 }).toContain(message);
   expect(posts).toHaveLength(1);
   expect(page.getByRole("button", { name: "Try again" }).query()).toBeNull();
-  expect(page.getByRole("button", { name: "‹ Menu", exact: true }).query()).toBeNull();
+  if (code !== "payment.amount_changed")
+    expect(page.getByRole("button", { name: "‹ Menu", exact: true }).query()).toBeNull();
   if (code === "payment.amount_changed") {
+    await expect.element(page.getByRole("button", { name: "‹ Menu", exact: true })).toBeVisible();
     expect(main.querySelector("[role=alert]")?.textContent ?? main.textContent).toContain("8.75");
+    expect(main.querySelector(".retry-time ~ div span")?.textContent).toContain("8.75");
     await page.getByRole("button", { name: /Pay.*8.75/ }).click();
     await expect.poll(() => posts[1]?.collection).toEqual({ expectedTotal: "8.75" });
     expect(posts[1]?.submissionId).not.toBe(posts[0]?.submissionId);
@@ -2428,7 +2466,7 @@ it.each(["missing", "different", "matching", "unknown version"])(
       expect(main.textContent).toContain(
         kind === "unknown version"
           ? "Order status unavailable"
-          : "Waiting for payment · Card declined",
+          : "Waiting for payment · The payment didn't go through",
       ),
     );
     expect(read.mock.calls.map(([url]) => url)).toEqual(["/_order/api/payments/" + id]);

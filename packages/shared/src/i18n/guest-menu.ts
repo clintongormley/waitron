@@ -45,7 +45,7 @@ tryAgain|Try again|Reintentar|Torna-ho a provar|Tentar de novo
 orderExpired|Order expired|Pedido caducado|Comanda caducada|Pedido caducado
 orderCancelled|Order cancelled|Pedido cancelado|Comanda cancel·lada|Pedido cancelado
 statusUnavailable|Order status unavailable|Estado del pedido no disponible|Estat de la comanda no disponible|Estado do pedido non dispoñible
-cardDeclined|Card declined|Tarjeta rechazada|Targeta rebutjada|Tarxeta rexeitada
+cardDeclined|The payment didn't go through|El pago no se ha completado|El pagament no s’ha completat|Non se completou o pagamento
 paymentUnconfirmed|Payment unconfirmed|Pago sin confirmar|Pagament sense confirmar|Pagamento sen confirmar
 paymentReceived|Payment received|Pago recibido|Pagament rebut|Pagamento recibido
 paymentStopped|Payment stopped|Pago cancelado|Pagament cancel·lat|Pagamento cancelado

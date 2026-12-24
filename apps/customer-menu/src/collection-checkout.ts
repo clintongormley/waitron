@@ -6,9 +6,9 @@ export function prepareCheckout(orderKey: string, body: string) {
     collection: { name: string; email: string };
   };
   const { name, email } = collection;
-  const { entries, draftKey } = JSON.parse(
+  const { entries, draftKey, summary, dishes } = JSON.parse(
     sessionStorage.getItem("collection-contact") ?? "{}",
-  ) as Pick<Checkout, "entries" | "draftKey">;
+  ) as Pick<Checkout, "entries" | "draftKey" | "summary" | "dishes">;
   sessionStorage.setItem(
     storage,
     JSON.stringify({
@@ -16,6 +16,8 @@ export function prepareCheckout(orderKey: string, body: string) {
       expectedTotal,
       name,
       email,
+      summary,
+      dishes,
       entries,
       draftKey,
       time: sessionStorage.getItem("collection-time"),
@@ -71,6 +73,8 @@ type Checkout = {
   expectedTotal: string;
   name: string;
   email: string;
+  summary?: string;
+  dishes?: string[];
   entries?: unknown[];
   draftKey?: string;
   submissionId?: string;
@@ -244,7 +248,7 @@ async function startPayment(key: string, restart: boolean, confirmed?: string) {
       JSON.stringify({
         ...checkout,
         paymentId: payment.paymentId,
-        statusOnly: payment.state === "waiting" && !payment.payUrl,
+        statusOnly: false,
       }),
     );
   return payment;
