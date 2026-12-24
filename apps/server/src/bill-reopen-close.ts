@@ -703,8 +703,8 @@ const mayBeCharged = and(
 
 /**
  * Refuses `order.payment_in_flight`, naming the bill the card waits on, when the reopened bill
- * `billId`, as it now stands, would stop a payment whose card may yet be charged, and which would
- * issue its own bill's invoice, from closing it first ({@link closeReopenedSourcesFirst}). A card
+ * `billId`, as it now stands, would stop payments whose cards may yet be charged, and which could
+ * issue their own bill's invoice, from closing it first ({@link closeReopenedSourcesFirst}). A card
  * already charged refuses nothing here: only a change to the bill can let it complete.
  */
 export async function refuseStoppingPendingPayment(
@@ -714,17 +714,13 @@ export async function refuseStoppingPendingPayment(
   billId: string,
 ): Promise<void> {
   const paying = await tx
-    .select({
-      id: billPayments.workingOrderId,
-      applied: billPayments.applied,
-      readerChoice: billPayments.readerChoice,
-    })
+    .selectDistinct({ id: billPayments.workingOrderId })
     .from(billPayments)
     .leftJoin(payments, eq(payments.billPaymentId, billPayments.id))
     .where(mayBeCharged);
-  for (const { id, ...payment } of paying) {
+  for (const { id } of paying) {
     if (id === billId || !(await closesBefore(tx, id, new Set([id]))).has(billId)) continue;
-    if (!(await issuesWhenTaken(tx, id, payment))) continue;
+    if (!(await issuesWhenTaken(tx, id))) continue;
     try {
       await refuseSourcesNotClosing(tx, deps, cfg, id, { asked: false });
     } catch (error) {
@@ -734,17 +730,11 @@ export async function refuseStoppingPendingPayment(
   }
 }
 
-/** Whether bill `id`'s pending `payment` leaves it paid in full once taken ({@link coversBill}). */
-async function issuesWhenTaken(
-  tx: Transaction,
-  id: string,
-  payment: Pick<typeof billPayments.$inferSelect, "applied" | "readerChoice">,
-): Promise<boolean> {
+/** Whether the cards bill `id` waits on may leave it paid in full once taken ({@link mayCoverBill}). */
+async function issuesWhenTaken(tx: Transaction, id: string): Promise<boolean> {
   const { held, advances } = await readHeld(tx, [id]);
   const { meal } = await readBillFigures(tx, id, advances);
-  // The funds count every pending payment as reserved but one staff chose to replace.
-  const uncounted = payment.readerChoice === "replace" ? centsToDecimal(payment.applied) : ZERO;
-  return coversBill({ invoiced: await hasInvoice(tx, id) }, fundsOf(id, meal, held), uncounted);
+  return mayCoverBill(tx, { invoiced: await hasInvoice(tx, id) }, fundsOf(id, meal, held), ZERO);
 }
 
 /**

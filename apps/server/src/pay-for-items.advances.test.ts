@@ -511,6 +511,39 @@ describe("paying a second bill for dishes from a reopened bill that holds an adv
     steps.ok(await three.finish());
   });
 
+  /** {@link fourReplaced}, then `amount` more at a second reader, replaced as well. */
+  async function twoReplaced(amount: string) {
+    const { firstId, secondId, finish } = await fourReplaced(false);
+    const other = await atReader(() => pay(secondId, amount, "reader"));
+    current.venue.db.run(sql`update bill_payments set reader_choice = 'replace'
+      where working_order_id = ${secondId}`);
+    const finishBoth = async () => {
+      expect(steps.ok(await finish()).json).toMatchObject({ outcome: "received" });
+      expect(steps.ok(await other.finish()).json).toMatchObject({ outcome: "received" });
+    };
+    return { firstId, secondId, finishBoth };
+  }
+
+  it("keeps the first at its advance while replaced cards of €4.00 and €6.00 could complete the second between them", async () => {
+    const { firstId, secondId, finishBoth } = await twoReplaced("6.00");
+
+    await expect(steps.discount(firstId, "Soup bowl", "3.00")).rejects.toThrow(waitingOn(secondId));
+
+    await finishBoth();
+    expect(await statusOf(current.venue, secondId)).toBe("settled");
+    expect(await statusOf(current.venue, firstId)).toBe("placed");
+    expect(await bills.integrityIssues()).toEqual([]);
+  });
+
+  it("takes a discount off the first while replaced cards of €4.00 and €5.00 could leave €1.00 of the second unpaid", async () => {
+    const { firstId, secondId, finishBoth } = await twoReplaced("5.00");
+
+    await steps.discount(firstId, "Soup bowl", "3.00");
+
+    await finishBoth();
+    expect((await steps.balance(secondId)).outstanding).toBe("1.00");
+  });
+
   it("takes €5.00 beside a replaced €4.00, which leaves €1.00 of the second unpaid, while the first is below its advance", async () => {
     const { secondId, finish } = await fourReplaced(true);
 
