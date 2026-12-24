@@ -4,7 +4,11 @@ import { repeat } from "lit/directives/repeat.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { bottomMessage, formMessage, formMessageStyles, type WtDialog } from "@waitron/ui";
 import { failedReadPanel } from "./first-read-notice.js";
-import { deliveryWords, deliversAsFullInvoice } from "../screens/ticket-delivery.js";
+import {
+  deliveryWords,
+  deliversAsFullInvoice,
+  originalEmailEnded,
+} from "../screens/ticket-delivery.js";
 import { TillTicketView } from "../screens/till-ticket-view.js";
 import { clockTime, currentLocale, earlierCardDeclined, fill, t } from "../i18n/t.js";
 import { formatMoney } from "@waitron/shared";
@@ -244,6 +248,9 @@ export class TillSettlementDocumentDialog extends TillTicketView {
   @property({ attribute: false }) paymentSlip?: PaymentSlipAction;
 
   @property({ attribute: false }) cashChange: string | null = null;
+
+  @property({ attribute: false }) undelivered?: string;
+  @property({ attribute: false }) emailedTo?: string;
 
   @property({ attribute: false }) paid: PaidPayment | null = null;
   @property({ attribute: false }) panelInset?: number;
@@ -757,6 +764,48 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     `;
   }
 
+  #undeliveredCorrection(reason: string, done: TemplateResult) {
+    const emailed = this.emailedTo !== undefined && !originalEmailEnded(this.deliveries);
+    const full = deliversAsFullInvoice(this.result);
+    const { medium, status } = this.deliveries?.current ?? {};
+    const unread = this.canPrintReceipt && this.deliveriesReadFailed;
+    return html`<wt-dialog
+      ${trackDialog()}
+      open
+      form-width
+      .heading=${t("settlement.document")}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        this.#close();
+      }}
+    >
+      ${emailed ? nothing : html`<div data-undelivered>${formMessage(reason)}</div>`}
+      ${
+        unread
+          ? failedReadPanel(
+              t(full ? "invoice.delivery_read_failed" : "paid.receipt_read_failed"),
+              () =>
+                void this.dispatchEvent(
+                  new CustomEvent("refresh-receipt", { bubbles: true, composed: true }),
+                ),
+            )
+          : emailed
+            ? html`<p role="status" data-emailed-to>
+                ${
+                  medium === "email" && status === "sent"
+                    ? fill(t("invoice.pay_emailed_to"), { address: this.emailedTo! })
+                    : t(full ? "invoice.delivery_sending" : "paid.receipt_sending")
+                }
+              </p>`
+            : this.canPrintReceipt
+              ? this.renderDelivery()
+              : nothing
+      }
+      ${renderOpenInvoiceEmailDialog(this, this.emailAction() !== null)}
+      <wt-form-actions slot="footer" .error=${this.actionError}>${done}</wt-form-actions>
+    </wt-dialog>`;
+  }
+
   override render() {
     if (this.paid !== null) return this.#paid(this.paid);
     const done = html`<wt-button
@@ -766,6 +815,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       @click=${() => this.#close({ done: true })}
       >${t("settlement.done")}</wt-button
     >`;
+    if (this.undelivered !== undefined) return this.#undeliveredCorrection(this.undelivered, done);
     return html`<wt-dialog
       ${trackDialog()}
       open

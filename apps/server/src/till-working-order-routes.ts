@@ -14,6 +14,7 @@ import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { AppError } from "@waitron/shared";
 import { submissionIdOf } from "./bill-payments-api.js";
+import { readCorrectionDue } from "./bill-reopen-close.js";
 import { parseChangedDishDiscounts } from "./bill-discounts-rewrite.js";
 import { checkChangedDishApprover, parseDiscountApprover } from "./changed-dish-approver.js";
 import {
@@ -44,7 +45,7 @@ import {
 } from "./till-request-fields.js";
 import { runBodyCourse, run } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
-import { requireSession } from "./till-session.js";
+import { maySeeCorrectionAddress, requireSession } from "./till-session.js";
 import { placeOrder, sendCounterRound } from "./working-order-counter.js";
 import { listHeldOrders, getHeldOrder, getPlacedCounterOrder } from "./working-order-held-read.js";
 import {
@@ -421,7 +422,13 @@ export function mountTillWorkingOrderRoutes(
           emailNeedsReceiptContact: transport && !emailAvailable,
         };
       });
-      return c.json(answer);
+      const correctionDue = await readCorrectionDue(
+        fiscal,
+        requestCfg(deps.cfg, session),
+        orderId,
+        await maySeeCorrectionAddress(deps, c, session),
+      );
+      return c.json({ ...answer, correctionDue });
     }),
   );
 

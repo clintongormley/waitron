@@ -547,6 +547,10 @@ same refund amount and reason.
 If an open bill shows more money than it comes to, choose **Refund** with the extra amount on that
 bill. **Cash** is selected when available. Choose a card to refund that card instead. Check the amount on **Refund** before you press it.
 
+When that refund corrects a receipt and the window offers both, choose **Print receipt** or
+**Email receipt**. If the latest receipt was emailed and not printed, its address is already filled
+in. If the corrected receipt is neither printed nor emailed, **Alerts** on the dashboard lists it.
+
 If an edit would leave the bill below the total of payments with their own receipts or invoices,
 [refund the shortfall on those documents](table-service.md#give-money-back) before trying the edit
 again.

@@ -17,6 +17,8 @@ export interface RefundNotice {
   amount: string;
   method: "cash" | "card";
   terminal: boolean;
+  /** Where the box emailed the corrected receipt, when staff did not see that address. */
+  emailedTo?: string;
 }
 
 /** The payment just taken: the change it handed back, null for a card; for a card still at the
@@ -228,6 +230,10 @@ export function refundedText(refunded: RefundNotice): string {
             ? "bill_refund.done_terminal"
             : "bill_refund.done_card";
   const message = t(key).replace("{amount}", () => formatMoney(refunded.amount, currentLocale()));
+  if (refunded.emailedTo !== undefined)
+    return `${message} ${fill(t("bill_refund.correction_emailing"), {
+      address: refunded.emailedTo,
+    })}`;
   return refunded.state === "failed" && refunded.refusalReason === "provider_balance_unavailable"
     ? `${message} ${t("refund.provider_balance_unavailable")}`
     : message;

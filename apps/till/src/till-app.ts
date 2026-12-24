@@ -336,11 +336,10 @@ import "./widgets/payments-paused-dialog.js";
 
 import {
   BillRefunds,
-  shownRefundOutcome,
   refundFromRefusal,
   type BillRefundRefusal,
-  type BillRefundOutcome,
 } from "./screens/till-bill-refund.js";
+import { shownRefundOutcome, type BillRefundOutcome } from "./screens/refund-outcome.js";
 import type { ShellAffordance } from "./widgets/till-shell.js";
 import type { StoredLines } from "./widgets/basket.js";
 import { adjustableListing } from "./state/adjust-target.js";
@@ -4287,11 +4286,17 @@ export class TillApp extends TillStartup {
         } else app.refundedOn = value;
       },
       takesCash: app.#takesCash.bind(app),
+      equipment: () => app.deviceEquipment,
       hasLeftCounterOrder: app.#hasLeftCounterOrder.bind(app),
       billPayingNow: app.#billPayingNow.bind(app),
       closeBillPaying: app.#closeBillPaying.bind(app),
       holdingReload: app.#box.holdingReload.bind(app.#box),
       newSaleAfterSettled: app.#newSaleAfterSettled.bind(app),
+      showDocument: (billId, ticket, document) => {
+        app.result = ticket;
+        app.#showTicket(billId, true, document);
+      },
+      say: (message) => (app.nfcNotice = { message, tone: "info" }),
       rereadPayingOrder: app.#paymentChecks.rereadPayingOrder.bind(app.#paymentChecks),
 
       label: (open) =>
@@ -5374,9 +5379,11 @@ export class TillApp extends TillStartup {
   }
 
   /** A settled order is no longer held, so reading it again would only say it is gone. */
-  async #newSaleAfterSettled(): Promise<void> {
+  async #newSaleAfterSettled(showDocument?: () => void): Promise<void> {
     void this.#handOver.afterPayment(this.#store.id);
-    this.#replaceBasket(() => keepReceiptWarning(this.#billActionHost, () => this.#onNewSale()));
+    if (showDocument) showDocument();
+    else
+      this.#replaceBasket(() => keepReceiptWarning(this.#billActionHost, () => this.#onNewSale()));
     await this.#refreshAfterWrite("held", "refresh.held_after_sale");
   }
 

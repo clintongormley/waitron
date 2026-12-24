@@ -8,6 +8,7 @@ import type { TillApi } from "../api/client.js";
 import type { DeadEndAnswer } from "../api/drafts-api.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { SplitSelection, TableParty } from "../api/floor-api.js";
+import type { InvoiceDeliveryOptions } from "../api/invoice-delivery-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type {
   AdjustmentReason,
@@ -31,7 +32,13 @@ import type { ShownPayRequest } from "../widgets/bill-pay-confirmation.js";
 import type { CancelCreditDone, CancelCreditRefusal } from "../widgets/cancel-credit-dialog.js";
 import type { SeatedRead } from "../widgets/table-targets.js";
 import type { AgreedTip } from "./agreed-tip.js";
-import type { Confirmation, DialogRefusal, RefundAsk, Submission } from "./bill-payment.js";
+import type {
+  Confirmation,
+  DialogRefusal,
+  RefundAsk,
+  RefundReceiptAnswer,
+  Submission,
+} from "./bill-payment.js";
 import type { BillComposition, Sent } from "./bill-windows.js";
 import type { CounterError } from "./counter-error.js";
 import type { PaidPayment } from "./paid-payment.js";
@@ -64,6 +71,8 @@ export type SettlementDocument = {
   items?: PaidItems;
   /** Set when the document is not the basket's order, so closing it leaves the basket. */
   keepsBasket?: true;
+  /** What the window says of a refund's correction the box listed as not delivered. */
+  undelivered?: string;
   /** Set when the document follows a payment from Find a bill's window. */
   found?: true;
 };
@@ -281,6 +290,9 @@ export interface BillRefunding extends PayingOrder {
   most?: string;
   terminal: boolean;
   asked: RefundAsk | null;
+  /** How the corrected receipt goes, as {@link asked} was pressed; not part of its resend key. */
+  receipt?: RefundReceiptAnswer;
+  deliveryOptions?: InvoiceDeliveryOptions;
   refusal: DialogRefusal | null;
   busy: boolean;
   reasons: AdjustmentReason[] | null;

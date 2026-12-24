@@ -460,6 +460,8 @@ export const en = {
   "customer_change.invoice_not_sent": "New invoice: not sent; available in Find a bill or receipt",
   "full_invoice.made":
     "Full invoice {number} for {name} has been made. Print or email it from here.",
+  "customer_change.correction_unsendable":
+    "This device cannot print the invoice correction, and it cannot be emailed.",
   "full_invoice.no_answer":
     "The box did not answer. If the full invoice was already issued, a repeat request opens that same invoice.",
   "receipt_screen.print_again": "Print again",
@@ -2951,6 +2953,7 @@ export const en = {
   "bill_refund.done_cash": "Refunded: {amount}. Hand it over in cash.",
   "bill_refund.done_card": "Refunded: {amount} to the card.",
   "bill_refund.done_terminal": "The refund of {amount} on the card terminal is recorded.",
+  "bill_refund.correction_emailing": "The correction is being emailed to {address}.",
   "bill_refund.pending":
     "The card refund of {amount} is waiting for the card provider. Until it finishes, this bill cannot take payments or refunds, and what it charges cannot be changed; sending and firing dishes still works.",
   "bill_refund.failed": "The card refund of {amount} did not go through, so nothing was refunded.",
@@ -3597,6 +3600,8 @@ export const es: Record<StringKey, string> = {
     "La factura completa {number} para {name} se está enviando por correo a {address}.",
   "full_invoice.made":
     "La factura completa {number} para {name} se ha emitido. Imprímela o envíala por correo desde aquí.",
+  "customer_change.correction_unsendable":
+    "Este dispositivo no puede imprimir la corrección de factura y no se puede enviar por correo.",
   "full_invoice.no_answer":
     "El servidor no ha respondido. Si la factura completa ya se emitió, repetir la solicitud abre esa misma factura.",
   "receipt_screen.print_again": "Imprimir otra vez",
@@ -6086,6 +6091,7 @@ export const es: Record<StringKey, string> = {
   "bill_refund.done_cash": "Devuelto: {amount}. Entrégalo en efectivo.",
   "bill_refund.done_card": "Devuelto: {amount} a la tarjeta.",
   "bill_refund.done_terminal": "La devolución de {amount} en el datáfono queda registrada.",
+  "bill_refund.correction_emailing": "La corrección se envía a {address}.",
   "bill_refund.pending":
     "La devolución de {amount} con tarjeta está esperando al proveedor de pagos. Hasta que termine, esta cuenta no admite cobros ni devoluciones y no se puede cambiar su importe; enviar y marchar platos sigue funcionando.",
   "bill_refund.failed":

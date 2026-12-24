@@ -9,6 +9,7 @@ import {
   mountWidget,
   pageAt,
   resetPage,
+  segmentedButton,
   sizeActionsAsTheTill,
   usePhoneFont,
 } from "./test-helpers.js";
@@ -21,6 +22,8 @@ import "./bill-refund-dialog.js";
 import type { TillBillRefundDialog } from "./bill-refund-dialog.js";
 import type { AdjustmentReason, BillPaymentView } from "../api/payments-api.js";
 import type { RefundAsk } from "../state/bill-payment.js";
+import { BAR_PRINTER, roleOf } from "../../test/pay-equipment-fixtures.js";
+import type { RefundReceiptOffer } from "./bill-refund-delivery.js";
 
 afterEach(cleanupWidgets);
 beforeEach(() => setLocale("en"));
@@ -199,11 +202,9 @@ it("resets the overpaid refund when changing payments, and only returns the amou
   ).toBeGreaterThanOrEqual(20);
   expect(root(el).textContent).not.toContain("Needs a PIN with Give cash refunds permission.");
   expect(button(el, "[data-refund-close]").slot).toBe("cancel");
-  expect(
-    field(el, "amount")!.compareDocumentPosition(root(el).querySelector("[data-refund-reason]")!) &
-      Node.DOCUMENT_POSITION_FOLLOWING,
-  ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-  expect(text(root(el).querySelector("[data-refund-reason]"))).toBe("Reason: Overpaid");
+  expect(field(el, "amount")).not.toBeNull();
+  expect(text(root(el).querySelector(".body"))).not.toContain("Reason");
+  expect(field(el, "reason")).toBeNull();
   expect(root(el).querySelector("[data-refund-how-much]")).toBeNull();
   await type(el, "amount", "11.00");
   await click(el, '[data-refund-payment-choice="same"]');
@@ -240,7 +241,7 @@ it("asks for an ordinary reason and approval above the excess", async () => {
   await type(el, "amount", "10.01");
   expect(root(el).querySelector('[slot="heading"]')?.textContent).toBe(t("bill_refund.title"));
   expect(field(el, "reason")).not.toBeNull();
-  expect(root(el).querySelector("[data-refund-reason]")).toBeNull();
+  expect(text(root(el).querySelector(".body"))).not.toContain("Overpaid");
   expect(text(root(el).querySelector("[data-refund-next]"))).toBe(t("bill_refund.approval_next"));
   await click(el, "[data-refund-continue]");
   expect(requests).toEqual([]);
@@ -1339,6 +1340,20 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
     expect(getComputedStyle(body(el)).rowGap).toBe("16px");
   });
 
+  it("tightens a short screen's overpaid sheet only while its reason is fixed", async () => {
+    await pageAt(1024, 600);
+    const payment = paymentOf();
+    const el = await mount({
+      payment,
+      suggested: "10.00",
+      overpaid: { excess: "10.00", bill: "Bill 1", payments: [payment] },
+    });
+    const gap = () => getComputedStyle(root(el).querySelector(".body")!).rowGap;
+    await expect.poll(gap).toBe("4px");
+    await type(el, "amount", "10.01");
+    await expect.poll(gap).toBe("12px");
+  });
+
   it("measures the keys again from full size when the window grows", async () => {
     await pageAt(1024, 768);
     const el = await mount();
@@ -1378,4 +1393,147 @@ it("shows the PIN step for a full cash refund with a kept tip but not a meal-onl
   expect(text(root(el).querySelector("[data-refund-next]"))).toBe(t("bill_refund.approval_next"));
   await pick(el, "part");
   expect(root(el).querySelector("[data-refund-next]")).toBeNull();
+});
+
+describe("the corrected receipt's print or email choice", () => {
+  afterEach(resetPage);
+  const ways = 'wt-segmented-control[name="delivery"]';
+  const printer = { roles: [roleOf("receipt", BAR_PRINTER, [])] };
+  const ana = { emailedTo: "ana@example.com" };
+  const byEmail = (recipient: string) => ({ medium: "email", recipient });
+
+  async function correcting(
+    offer: Partial<RefundReceiptOffer> = {},
+    correctionDue: Partial<RefundReceiptOffer["correctionDue"]> = {},
+  ) {
+    const payment = paymentOf();
+    const cash = { method: "cash", maximum: "10.00", available: true, reason: null } as const;
+    const payments = [payment, { ...cardWithTip, id: "card" }];
+    const destinations = [cash, { ...cash, method: "card", paymentId: "card" } as const];
+    const el = await mount({
+      payment,
+      takesCash: true,
+      suggested: "10.00",
+      overpaid: { excess: "10.00", bill: "Bill 1", payments, destinations },
+      receiptOffer: {
+        extra: "10.00",
+        mayPrint: true,
+        emailAvailable: true,
+        equipment: { roles: [] },
+        correctionDue: { fullInvoice: false, ...correctionDue },
+        ...offer,
+      },
+    });
+    return { el, sent: capture<{ receipt?: unknown }>(el, "bill-refund-continue") };
+  }
+  const inView = (el: TillBillRefundDialog, part: string) => {
+    const sheet = root(el).querySelector("wt-step-sheet")!.shadowRoot!;
+    const rows = sheet.querySelector("[part=rows]")!.getBoundingClientRect();
+    const { top, bottom } = root(el).querySelector(part)!.getBoundingClientRect();
+    return top >= rows.top && bottom <= rows.bottom;
+  };
+  const drawn = (el: TillBillRefundDialog) => ({
+    way: ["print", "email"].find(
+      (way) => segmentedButton(root(el), ways, way)?.getAttribute("aria-checked") === "true",
+    ),
+    address: field(el, "email")?.value,
+    line: root(el).querySelector(".body .receipt-unavailable")?.textContent.trim(),
+  });
+
+  const line = { line: "The receipt cannot be printed or emailed." };
+  const invoiceLine = { line: t("customer_change.correction_unsendable", "en") };
+  const print = { medium: "print" };
+  const toAna = byEmail(ana.emailedTo);
+  const [address, noEmail] = [ana.emailedTo, { emailAvailable: false }];
+  const barred = { mayPrint: false };
+  it.each([
+    ["printer, no address", { equipment: printer }, {}, {}, undefined],
+    ["printer, known address", { equipment: printer }, ana, { way: "email", address }, toAna],
+    ["no printer, no address", {}, {}, { way: "print" }, print],
+    ["no printer, known address", {}, ana, { way: "email", address }, toAna],
+    ["may not print", barred, {}, { address: "" }, print],
+    ["may not print, known address", barred, ana, { address }, toAna],
+    ["printer, no email", { equipment: printer, ...noEmail }, ana, {}, undefined],
+    ["no printer, no email", noEmail, { ...ana, fullInvoice: true }, invoiceLine, "none"],
+    ["may do neither", { ...barred, equipment: printer, ...noEmail }, ana, line, "none"],
+  ] as const)("draws and sends what the till can do: %s", async (_, offer, due, shown, receipt) => {
+    const { el, sent } = await correcting(offer, due);
+    expect(drawn(el)).toEqual(shown);
+    await click(el, "[data-refund-continue]");
+    expect(sent.map((ask) => ask.receipt)).toEqual([receipt]);
+  });
+
+  it("asks only while the whole extra is refunded", async () => {
+    const { el, sent } = await correcting({}, ana);
+    await type(el, "amount", "9.99");
+    expect(drawn(el)).toEqual({});
+    await click(el, "[data-refund-continue]");
+    expect(sent).toEqual([
+      { appliedAmount: "9.99", tipAmount: "0.00", reason: "Overpaid", overpaid: true },
+    ]);
+    await type(el, "amount", "10");
+    expect(drawn(el)).toEqual({ way: "email", address: ana.emailedTo });
+  });
+
+  it("names a full invoice's correction, never a receipt", async () => {
+    const { el } = await correcting({}, { fullInvoice: true });
+    expect(text(root(el).querySelector(".body .receipt-heading"))).toBe("Invoice correction");
+    expect(segmentedButton(root(el), ways, "print")?.textContent?.trim()).toBe("Print invoice");
+    segmentedButton(root(el), ways, "email")!.click();
+    await el.updateComplete;
+    expect(segmentedButton(root(el), ways, "email")?.textContent?.trim()).toBe("Email invoice");
+    expect(field(el, "email")?.label).toBe("Email for the invoice");
+  });
+
+  it.each([true, false])("needs an address only beside Print (%s)", async (mayPrint) => {
+    const { el, sent } = await correcting({ mayPrint }, ana);
+    await type(el, "email", "");
+    expect(field(el, "email")?.required).toBe(mayPrint);
+    await click(el, "[data-refund-continue]");
+    expect(sent.map(({ receipt }) => receipt)).toEqual(mayPrint ? [] : [print]);
+    expect(field(el, "email")?.error).toBe(mayPrint ? t("invoice.email_invalid") : "");
+  });
+
+  it.each(["en", "es"])("fits amount, address and keys on a short phone in %s", async (lang) => {
+    setLocale(lang);
+    await usePhoneFont();
+    await pageAt(390, 640);
+    const { el } = await correcting({}, ana);
+    sizeActionsAsTheTill(el);
+    const parts = ["wt-price-input", ".receipt-way", "till-numeric-pad"];
+    await expect.poll(() => parts.filter((part) => inView(el, part))).toEqual(parts);
+  });
+
+  it("marks a wrong address and sends nothing until it is right or Print is chosen", async () => {
+    await pageAt(844, 390);
+    const reveal = vi.spyOn(Element.prototype, "scrollIntoView");
+    const { el, sent } = await correcting({}, ana);
+    const reveals = () => reveal.mock.contexts.filter((on) => on === field(el, "email")).length;
+    await expect.poll(reveals).toBe(1);
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(inView(el, 'wt-input[name="email"]')).toBe(true);
+    await type(el, "email", "ana");
+    await type(el, "amount", "9");
+    await type(el, "amount", "10");
+    expect(reveals()).toBe(0);
+    expect(field(el, "email")?.error).toBe("");
+    await click(el, "[data-refund-continue]");
+    expect(sent).toEqual([]);
+    expect(field(el, "email")?.error).toBe(t("invoice.email_invalid"));
+    await expect
+      .poll(() => deepActiveElement())
+      .toBe(field(el, "email")!.shadowRoot!.querySelector("input"));
+    expect(button(el, "[data-refund-continue]").disabled).toBe(true);
+    await type(el, "email", " ana@example.org ");
+    expect(field(el, "email")?.error).toBe("");
+    await click(el, "[data-refund-continue]");
+    await type(el, "email", "ana");
+    segmentedButton(root(el), ways, "print")!.click();
+    await click(el, "[data-refund-continue]");
+    expect(sent.map(({ receipt }) => receipt)).toEqual([byEmail("ana@example.org"), print]);
+    reveal.mockClear();
+    segmentedButton(root(el), ways, "email")!.click();
+    await expect.poll(reveals).toBe(1);
+    reveal.mockRestore();
+  });
 });

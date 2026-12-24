@@ -23,6 +23,7 @@ import type {
   BillPaymentRequest,
   BillPaymentView,
   BillRefundRequest,
+  RefundReceiptChoice,
   ShownInvoice,
 } from "../api/payments-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
@@ -367,9 +368,15 @@ export function isTakePaymentRefusal(error: unknown): boolean {
   return refused?.code === "authorization.not_permitted" && refused.permission === "payment.take";
 }
 
-/** A refund as confirmed: without its submission id, and without the approver's PIN, which is
- * never kept. */
-export type RefundAsk = Omit<BillRefundRequest, "submissionId" | "override">;
+/** A refund as confirmed: without its submission id, without the approver's PIN, which is never
+ * kept, and without the receipt choice, since the resend key is made of this. */
+export type RefundAsk = Omit<BillRefundRequest, "submissionId" | "override" | "receipt">;
+
+/** How the corrected receipt goes, or `none` when the refund window said it can go no way. */
+export type RefundReceiptAnswer = RefundReceiptChoice | "none";
+
+/** What the refund window sends the app. */
+export type RefundPress = RefundAsk & { receipt?: RefundReceiptAnswer };
 
 export type RefundSubmission = Sent<RefundAsk>;
 
