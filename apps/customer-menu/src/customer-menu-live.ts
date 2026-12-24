@@ -74,7 +74,8 @@ export function watchAvailability(
   page.orderState = "pending";
   const refresh = watchPage(page, read);
   page.onVisitEnded = table?.end;
-  page.onTableChange = (showOrder) => {
+  page.onTableChange = (showOrder, startOwn) => {
+    if (startOwn) table?.startOwn();
     page.showOrder = showOrder;
     void refresh();
   };

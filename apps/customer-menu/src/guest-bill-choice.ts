@@ -52,7 +52,7 @@ export function billSheet(
         void dismiss(true);
         page.chooseBill = false;
         page.table = { ...page.table!, bill: undefined };
-        page.onTableChange?.(false);
+        page.onTableChange?.(false, true);
       }}
       >${text.startBill}</wt-button
     ></wt-step-sheet

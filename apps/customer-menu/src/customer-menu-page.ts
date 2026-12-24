@@ -271,7 +271,7 @@ export class CustomerMenuPage extends LitElement {
   @property({ attribute: false }) appearance?: PreparedMenuAppearance;
   orderPass?: string;
   onVisitEnded?: () => void;
-  onTableChange?: (showOrder: boolean) => void;
+  onTableChange?: (showOrder: boolean, startOwn?: boolean) => void;
   waitingOrder?: import("./guest-table-send.js").Pending["summary"];
   @state() seatingRefused = false;
   showOrder = false;
@@ -598,7 +598,14 @@ export class CustomerMenuPage extends LitElement {
     if (guest.showNoticeAtTop(this, changed)) this.#scroller()?.scrollTo(0, 0);
     const root = this.renderRoot.querySelector<HTMLElement>("article");
     if (root && !root.hasAttribute("data-wt-theme-root")) applyTokens(root);
-    if (root) this.#stopKeyboard ??= watchKeyboardInsets(window, root);
+    if (root && this.billDraft !== undefined)
+      this.#stopKeyboard ??= watchKeyboardInsets(window, root);
+    else if (this.#stopKeyboard) {
+      this.#stopKeyboard();
+      this.#stopKeyboard = undefined;
+      root?.style.removeProperty("--wt-keyboard-inset");
+      root?.style.removeProperty("--wt-keyboard-top");
+    }
     this.#jumpedAt = undefined;
     this.#watchScroll();
   }

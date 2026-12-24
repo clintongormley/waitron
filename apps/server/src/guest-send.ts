@@ -69,6 +69,7 @@ export async function tableOrderTarget(
   send: boolean,
   booking?: TableDeps["booking"],
   knownSeated = false,
+  named = false,
 ) {
   const visit = await resolveVisit(tx, ring, pass, at.getTime(), billId);
   if (visit.error !== undefined) {
@@ -92,10 +93,15 @@ export async function tableOrderTarget(
   if (!billId) {
     if (
       visit.partyId &&
-      (!visit.bills.length || (!knownSeated && visit.bills.every((bill) => bill.paid)))
+      ((!visit.bills.length && !named) || (!knownSeated && visit.bills.every((bill) => bill.paid)))
     )
       invalid("table.bill");
-    if (send && !knownSeated && "scannedFree" in visit && visit.scannedFree && visit.partyId) {
+    if (
+      send &&
+      visit.partyId &&
+      ((!knownSeated && "scannedFree" in visit && visit.scannedFree) ||
+        (knownSeated && !named && visit.bills.some((bill) => !bill.paid)))
+    ) {
       const current = await tableSummary(ring)(tx, pass, at);
       if ("table" in current && current.table) refuse(409, "table.seated", current.table);
     }
@@ -224,6 +230,7 @@ export async function quoteTableOrder(
     send,
     deps.booking,
     knownSeated,
+    billName !== null,
   );
   const party = partyAnswer(row.party);
   if (send && target.header.askGuests && party?.guests == null)

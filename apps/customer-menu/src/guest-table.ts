@@ -77,7 +77,14 @@ export function followTable(
   let attempted: AbortSignal | undefined;
   let editing: AbortSignal | undefined;
   let sending: AbortSignal | undefined;
-  return { refresh, end };
+  return {
+    refresh,
+    end,
+    startOwn() {
+      pending = undefined;
+      applied = issued;
+    },
+  };
   function end() {
     ended = true;
     display(undefined, false);
@@ -141,7 +148,10 @@ export function followTable(
         if (signal.aborted || ended) return;
         applied = issued;
         ended = !result;
-        display(result?.table, false);
+        display(
+          result && ownName(pass) ? { ...result.table, bill: undefined } : result?.table,
+          false,
+        );
         return;
       }
       let response = await read(chosen);
@@ -278,7 +288,17 @@ export function heading(
       ${waiter}
     </div>
     ${error}`;
-  if (table?.bills.length && !table.movedAlone) {
+  if (
+    table &&
+    !table.movedAlone &&
+    (table.bills.length ||
+      name ||
+      (table.payFirst === false &&
+        !closed &&
+        (table.guests != null ||
+          table.askGuests === false ||
+          page.orderRefusal === "orderRejected")))
+  ) {
     const bill = table.bill;
     const selected = bill ? (bill.name ?? billLabel(bill)) : name;
     return html`<div class="bill-list" lang=${language}>
@@ -303,9 +323,9 @@ export function heading(
       ${
         !selected || choosing
           ? html`${!selected && page.seatingRefused ? formMessage(text.seatingRefused!) : nothing}
-              <h2 tabindex="-1" class="bill-question">${text.whichBill}</h2>
-              ${table.bills.map((item) => html`<wt-choice-tile size="row" ?chevron=${!selected} check-position=${selected ? "end" : "none"} .selected=${item.billId === bill?.billId} .label=${billLabel(item)} data-bill-id=${item.billId}>${item.name ? html`<span slot="detail">${item.name}</span>` : nothing}</wt-choice-tile>`)}
-              ${orderPass && !closed && table.payFirst === false ? html`${name ? html`<wt-choice-tile size="row" check-position="end" selected .label=${name} @click=${toggle}></wt-choice-tile>` : nothing}<wt-button variant="secondary" icon="menu-add" @click=${start}>${text.ownBill}</wt-button>` : nothing}`
+            ${table.bills.length ? html`<h2 tabindex="-1" class="bill-question">${text.whichBill}</h2>` : nothing}
+            ${table.bills.map((item) => html`<wt-choice-tile size="row" ?chevron=${!selected} check-position=${selected ? "end" : "none"} .selected=${item.billId === bill?.billId} .label=${billLabel(item)} data-bill-id=${item.billId}>${item.name ? html`<span slot="detail">${item.name}</span>` : nothing}</wt-choice-tile>`)}
+            ${orderPass && !closed && table.payFirst === false ? html`${name ? html`<wt-choice-tile size="row" check-position="end" selected .label=${name} @click=${toggle}></wt-choice-tile>` : nothing}<wt-button variant="secondary" icon="menu-add" @click=${start}>${text.ownBill}</wt-button>` : nothing}`
           : nothing
       }
     </div>`;
