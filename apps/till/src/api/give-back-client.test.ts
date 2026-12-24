@@ -45,6 +45,7 @@ it("sends a give-back on the encoded receipt with the request's fields at the to
     reasonId: "reason-1",
     note: null,
     expected: [{ kind: "refund" as const, amount: "5.00", way: "cash" }],
+    refundsSeen: [],
     submissionIds: { refund: "a", extra: "b", correction: "c", leg: "d" },
     override: { personId: "boss", pin: "1234" },
   };
@@ -63,6 +64,7 @@ it("sends a give-back on the encoded receipt with the request's fields at the to
       reasonId: "reason-1",
       note: null,
       expected: [{ kind: "refund", amount: "5.00", way: "cash" }],
+      refundsSeen: [],
       submissionIds: { refund: "a", extra: "b", correction: "c", leg: "d" },
       override: { personId: "boss", pin: "1234" },
     }),
@@ -83,6 +85,7 @@ it("sends cash for a card with the original tender id", async () => {
     reasonId: "reason-1",
     note: null,
     expected: [{ kind: "correction", amount: "5.00", way: "card-1", lineIds: [] }],
+    refundsSeen: [],
     submissionIds: { refund: "a", extra: "b", correction: "c", leg: "d" },
   });
   const body = JSON.parse(fetcher.mock.calls[0]![1].body as string);
@@ -107,6 +110,7 @@ it("sends returned counts and the approved row amounts when refunding the rest",
     expected,
     reasonId: "reason-1",
     note: null,
+    refundsSeen: [],
     submissionIds: { refund: "a", extra: "b", correction: "c", leg: "d" },
   };
   const fetcher = vi.fn().mockResolvedValue(response({ parts: [] }));
@@ -121,6 +125,7 @@ it("sends only the request's own fields, never another property found on it", as
     reasonId: "reason-1",
     note: null,
     expected: [{ kind: "refund" as const, amount: "5.00", way: "cash" }],
+    refundsSeen: [],
     submissionIds: { refund: "a", extra: "b", correction: "c", leg: "d" },
   };
   const fetcher = vi.fn().mockResolvedValue(response({ parts: [] }));
@@ -134,6 +139,7 @@ it("sends only the request's own fields, never another property found on it", as
       reasonId: "reason-1",
       note: null,
       expected: [{ kind: "refund", amount: "5.00", way: "cash" }],
+      refundsSeen: [],
       submissionIds: { refund: "a", extra: "b", correction: "c", leg: "d" },
     }),
   });
@@ -147,6 +153,7 @@ it("sends the corrective invoice's chosen way with the request's fields", async 
     reasonId: "reason-1",
     note: null,
     expected: [{ kind: "refund" as const, amount: "5.00", way: "cash" }],
+    refundsSeen: [],
     submissionIds: { refund: "a", extra: "b", correction: "c", leg: "d" },
   };
   const fetcher = vi.fn().mockResolvedValue(response({ parts: [] }));
@@ -157,6 +164,7 @@ it("sends the corrective invoice's chosen way with the request's fields", async 
     reasonId: "reason-1",
     note: null,
     expected: [{ kind: "refund", amount: "5.00", way: "cash" }],
+    refundsSeen: [],
     submissionIds: { refund: "a", extra: "b", correction: "c", leg: "d" },
   });
 });

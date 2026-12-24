@@ -93,6 +93,16 @@ export async function readApprovers(
     limit.done();
   }
 }
+/** Whether the receipt now has a refund that is not in `seen`; not when it cannot be read. */
+export const refundedSince = (
+  api: Pick<TillApi, "readGiveBack">,
+  saleId: string,
+  seen: readonly string[],
+): Promise<boolean> =>
+  api.readGiveBack(saleId, {}).then(
+    ({ refundIds }) => refundIds.some((id) => !seen.includes(id)),
+    () => false,
+  );
 /** Why a choice, a dish or a payment must wait, on a full invoice when `fullInvoice`. */
 export const waitReasonText = (
   reason: GiveBackWaitReason,

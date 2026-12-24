@@ -366,6 +366,7 @@ describe("A737 post-invoice refund integration", () => {
         request: { ...rest, amount: "5.00" },
         reasonId: "r-request",
         note: null,
+        refundsSeen: [],
         expected: [{ kind: "refund", amount: "5.00", way: "card-1" }],
       });
       emit(first, "give-back-close");

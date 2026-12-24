@@ -337,6 +337,7 @@ describe.each(["light", "dark"] as const)("give money back accessibility (%s)", 
     request: { purpose: "goodwill" as const, amount: "5.00", extra: "0.00", way: "card-1" },
     reasonId: "complaint",
     note: null,
+    refundsSeen: [],
     expected: [{ kind: "refund" as const, amount: "5.00", way: "card-1" }],
   };
 

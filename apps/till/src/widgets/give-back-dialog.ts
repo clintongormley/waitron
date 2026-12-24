@@ -45,6 +45,7 @@ import {
   refundPanelHeadings,
   refundTip,
   refundWays,
+  upToText,
 } from "./give-back-form.js";
 import {
   amountRefusal,
@@ -60,6 +61,7 @@ import {
   exceedsOffer,
   refundRequest,
   positive,
+  stillOffered,
   tickDish,
   usable,
   type Draft,
@@ -106,6 +108,7 @@ import {
   readApprovers,
   recoveryLinkOf,
   recoveryText,
+  refundedSince,
   refusalText,
   resendRefused,
   savedStep,
@@ -122,7 +125,8 @@ import {
   type Step,
 } from "./give-back-steps.js";
 
-type Refusal = ReturnType<typeof refusalOf>;
+/** `reread`: the receipt has been read again since. */
+type Refusal = ReturnType<typeof refusalOf> & { reread?: true };
 export type GiveBackApi = GiveBackUnderWayApi &
   Pick<TillApi, "readGiveBack" | "previewGiveBack" | "listAdjustmentReasons" | "listApprovers">;
 export type { GiveBackAsk, GiveBackFill };
@@ -175,6 +179,8 @@ export class TillGiveBackDialog extends LitElement {
   @state() private pinError: ApproverRefusal | null = null;
   @state() private approval?: Sending;
   #previewRequest = 0;
+  /** The last read of the receipt, ended or not. */
+  #read?: Promise<void>;
   #lastStep = "";
   #lastHeld = false;
   #closeDestination?: GiveBackCloseDetail;
@@ -249,7 +255,10 @@ export class TillGiveBackDialog extends LitElement {
     this.#lastStep = step;
     void focusFirstControl(this.shadowRoot!);
   }
-  async #load(): Promise<void> {
+  #load(): Promise<void> {
+    return (this.#read = this.#readReceipt());
+  }
+  async #readReceipt(): Promise<void> {
     this.loadRefusal = null;
     try {
       this.view = await this.api.readGiveBack(this.saleId, {});
@@ -417,18 +426,13 @@ export class TillGiveBackDialog extends LitElement {
       await this.#feedback.focus(this.shadowRoot!);
       return;
     }
+    const pressed = JSON.stringify(comparable(this.draft));
+    const refundsSeen = this.view!.refundIds;
     if (this.#answer() === null) {
-      // What is handed on must be what was on screen at the press, so an edit made while the
-      // preview is asked again needs a press of its own.
-      const pressed = JSON.stringify(comparable(this.draft));
       this.confirming = true;
       await this.#preview();
       this.confirming = false;
-      if (!this.#open()) return;
-      if (JSON.stringify(comparable(this.draft)) !== pressed) {
-        this.changedWhileChecking = true;
-        return;
-      }
+      if (!this.#asPressed(pressed)) return;
       if (positive(this.#answer()?.leftUnderWay ?? "0.00")) return;
     }
     const answer = this.#answer();
@@ -440,9 +444,16 @@ export class TillGiveBackDialog extends LitElement {
       reasonId: reason.id,
       note: reason.noteRequired ? this.draft.note.trim() : null,
       expected: answer.parts,
+      refundsSeen,
       leftUnderWay: answer.leftUnderWay,
     };
     if (answer.manual) {
+      // Asked before staff refund on the terminal: the box takes what they record afterwards.
+      this.confirming = true;
+      const changed = await refundedSince(this.api, this.saleId, refundsSeen);
+      this.confirming = false;
+      if (!this.#asPressed(pressed)) return;
+      if (changed) return this.#refused({ code: "give_back.changed" });
       this.step = {
         kind: "terminal",
         ask,
@@ -453,6 +464,12 @@ export class TillGiveBackDialog extends LitElement {
       return;
     }
     await this.#authorized(this.#submitting(ask, answer.needs));
+  }
+  /** An edit made while the box is asked needs a press of its own: what goes on is what was shown. */
+  #asPressed(pressed: string): boolean {
+    if (!this.#open()) return false;
+    this.changedWhileChecking = JSON.stringify(comparable(this.draft)) !== pressed;
+    return !this.changedWhileChecking;
   }
   #pressing(
     send: (override?: Override) => Promise<GiveBackOutcome>,
@@ -466,6 +483,7 @@ export class TillGiveBackDialog extends LitElement {
         const outcome = await send(override);
         const withApprover = override !== undefined;
         this.#scope?.commit(this.draft);
+        if (outcome.rest !== null) void this.#load();
         return {
           step: stillStarting(outcome)
             ? lostAfter({ way, needs, before }, this.#saved()?.sent, this.#lost())
@@ -564,6 +582,8 @@ export class TillGiveBackDialog extends LitElement {
   #refused(refusal: Refusal, check = false): void {
     this.approvers = null;
     this.approval = undefined;
+    const changed = refusal.code === "give_back.changed";
+    if (changed) void this.#load();
     const step = this.step;
     if (step?.kind === "done") {
       const notice = check ? checkRefusalText(refusal) : this.#sendRefusalText(refusal, true);
@@ -581,7 +601,19 @@ export class TillGiveBackDialog extends LitElement {
     }
     this.step = null;
     this.sendRefusal = refusal;
-    if (refusal.code === "give_back.changed") void this.#preview();
+    if (changed) void this.#showLeft(refusal);
+  }
+  /** Once the receipt is read again, the form shows what it holds now. */
+  async #showLeft(refusal: Refusal): Promise<void> {
+    const before = this.view!;
+    await this.#read;
+    const now = this.view!;
+    if (now !== before) {
+      this.draft = stillOffered(before.lines, now.lines, this.draft, this.amountTyped);
+      this.#scope?.changed();
+      if (this.sendRefusal === refusal) this.sendRefusal = { ...refusal, reread: true };
+    }
+    await this.#preview();
   }
   #sendRefusalText(refusal: Refusal, moved = false): string {
     return sendRefusalText(refusal, this.fullInvoice, this.view, moved);
@@ -597,7 +629,10 @@ export class TillGiveBackDialog extends LitElement {
           step: after,
           ...(preview !== null && {
             next: this.#pressing(
-              (approver) => session.sendRest(saleId, preview, approver),
+              async (approver) => {
+                await this.#read;
+                return session.sendRest(saleId, preview, this.view?.refundIds ?? [], approver);
+              },
               step.way,
               preview.needs,
               givenSoFar(after),
@@ -742,7 +777,8 @@ export class TillGiveBackDialog extends LitElement {
     let total =
       amount === null || (split && !answer) ? null : moneyPlus(paid ?? amount, this.#extra());
     if (left && answer && !paid) total = sentNow({ expected: answer.parts, leftUnderWay: left });
-    const ownAmountError = this.#errors().get("amount");
+    const noDish = sent?.reread && purpose === "dishes" && this.draft.lineIds.length === 0;
+    const ownAmountError = noDish ? undefined : this.#errors().get("amount");
     const invalidAmount = ownAmountError !== undefined || amountRefusal(refusal);
     const onCorrective = correctiveError(answer?.corrective, this.draft.corrective, sent);
     const message =
@@ -773,7 +809,9 @@ export class TillGiveBackDialog extends LitElement {
       )}`,
       footer: refundMethodActions(
         refusalLines(
-          ownAmountError ?? message,
+          sent?.reread
+            ? [message, ownAmountError ?? (noDish ? "" : upToText(this.#limit()))]
+            : (ownAmountError ?? message),
           invalidAmount || amountRefusal(sent) ? t("give_back.change_amount") : "",
         ),
         recoveryLinkOf(sent ?? refusal),
@@ -866,12 +904,16 @@ export class TillGiveBackDialog extends LitElement {
       @give-back-busy=${(event: CustomEvent<UnderWayNow>) => {
         event.stopPropagation();
         this.underWayNow = event.detail;
+        if (event.detail.busy) this.sendRefusal = null;
       }}
     ></till-give-back-under-way>`;
   }
   #body(): { body: TemplateResult; footer?: RefundFoot } {
     const underWay = this.#underWayOf(null);
-    if (underWay !== null) return { body: this.#underWay(underWay) };
+    if (underWay !== null) {
+      const foot = this.sendRefusal && { error: this.#sendRefusalText(this.sendRefusal) };
+      return { body: this.#underWay(underWay, foot && { given: [], cash: "0.00", foot }) };
+    }
     if (this.view !== null) return this.#choices(this.view);
     return {
       body: refundReadNotice(this.loadRefusal, this.fullInvoice, () => void this.#load()),

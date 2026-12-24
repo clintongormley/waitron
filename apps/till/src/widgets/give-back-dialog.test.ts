@@ -4155,6 +4155,171 @@ describe("sending", () => {
     expect(sent(api, 1).expected).toEqual([updated]);
   });
 
+  describe("when another person refunded on the receipt since the window read it", () => {
+    const CHANGED = `${codeMessage("give_back.changed", "en")} ${t("give_back.nothing_given")}`;
+    const LATER: GiveBackView = {
+      ...VIEW,
+      refundIds: ["earlier", "other"],
+      ways: [
+        { ...CASH, moneyLeft: "25.00" },
+        { ...CARD, moneyLeft: "12.00" },
+      ],
+      lines: LINES.map((row) =>
+        row.id === "croquetas" ? { ...row, left: "0.00", available: false } : row,
+      ),
+    };
+    /** A window opened on `view` before the other refund, whose first press the box refuses. */
+    function refusing(view: Partial<GiveBackView> = {}) {
+      const api = withView({ refundIds: ["earlier"], ...view });
+      api.giveBack.mockRejectedValueOnce({ code: "give_back.changed", status: 409 });
+      return api;
+    }
+    const seen = (api: Api) => api.giveBack.mock.calls.map(([, body]) => body.refundsSeen);
+
+    it("sends the refunds it had read, then says what is left and sends the new ones", async () => {
+      const api = refusing();
+      const el = await ready(api);
+      api.readGiveBack.mockResolvedValue(LATER);
+      way(el, "card-1")!.click();
+      await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
+      submit(el).click();
+      await vi.waitFor(() => expect(bottom(el)).toBe(`${CHANGED}\nRefund up to €37.00.`));
+      submit(el).click();
+      await vi.waitFor(() => expect(outcomeText(el)).toContain("€5.00 refunded"));
+      expect(seen(api)).toEqual([["earlier"], ["earlier", "other"]]);
+    });
+
+    it("shows the amount line and turns the button off when the amount is now too high", async () => {
+      const api = refusing();
+      const el = await ready(api, "cash", "40");
+      api.readGiveBack.mockResolvedValue(LATER);
+      submit(el).click();
+      await vi.waitFor(() =>
+        expect(bottom(el)).toContain(`${CHANGED}\nThe amount must be over 0 and up to €37.00.`),
+      );
+      expect(bottom(el)).not.toContain("Refund up to");
+      expect(submit(el).disabled).toBe(true);
+    });
+
+    it.each([
+      ["and shows what is left for the other", ["croquetas", "paella"], "\nRefund up to €37.00."],
+      ["and says no more with no dish left ticked", ["croquetas"], ""],
+    ])("unticks a dish no longer offered, %s", async (_case, dishes, left) => {
+      const api = refusing();
+      const { el } = await mount(api);
+      await choose(el, "dishes");
+      for (const id of dishes) await tick(el, id);
+      await reason(el, "complaint");
+      await openRefundMethod(el);
+      await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
+      api.readGiveBack.mockResolvedValue(LATER);
+      submit(el).click();
+      await vi.waitFor(() => expect(submit(el).disabled).toBe(left === ""));
+      await vi.waitFor(() => expect(bottom(el)).toBe(`${CHANGED}${left}`));
+      if (left === "") return;
+      submit(el).click();
+      await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledTimes(2));
+      expect(sent(api, 1).request).toMatchObject({ lineIds: ["paella"], amount: "20.00" });
+    });
+
+    it("lowers a dish's portions to those still offered, saying the most it can refund", async () => {
+      const api = refusing({ lines: PORTION_LINES });
+      const { el } = await mount(api);
+      await choose(el, "dishes");
+      await tick(el, "croquetas");
+      await reason(el, "complaint");
+      await openRefundMethod(el);
+      await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
+      const lines = PORTION_LINES.map((row) =>
+        row.id === "croquetas" ? { ...row, left: "5.34", portionAmounts: ["2.67", "2.67"] } : row,
+      );
+      api.readGiveBack.mockResolvedValue({ ...LATER, lines });
+      submit(el).click();
+      await vi.waitFor(() =>
+        expect(bottom(el)).toContain("The maximum refund for these dishes is €5.34."),
+      );
+      await backToDetails(el);
+      await type(el, "5.34");
+      await openRefundMethod(el);
+      await vi.waitFor(() => expect(submit(el).variant).toBe("primary"));
+      submit(el).click();
+      await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledTimes(2));
+      expect(sent(api, 1).request.portionCounts).toEqual({ croquetas: 2 });
+    });
+
+    it("says only that it changed when the receipt cannot be read again", async () => {
+      const api = refusing();
+      const el = await ready(api);
+      api.readGiveBack.mockRejectedValue({ code: "server.internal", status: 500 });
+      submit(el).click();
+      await vi.waitFor(() => expect(api.previewGiveBack).toHaveBeenCalledTimes(2));
+      expect(bottom(el)).toBe(CHANGED);
+      submit(el).click();
+      await vi.waitFor(() => expect(seen(api)).toEqual([["earlier"], ["earlier"]]));
+    });
+
+    it("says why beside the other person's refund when that is still under way", async () => {
+      const api = refusing();
+      const el = await ready(api);
+      api.readGiveBack.mockResolvedValue({ ...LATER, underWay: UNDER_WAY });
+      submit(el).click();
+      await vi.waitFor(() => expect(underWay(el)).not.toBeNull());
+      await vi.waitFor(() => expect(bottom(el)).toBe(CHANGED));
+      inUnderWay(el, "[data-choice=check]")!.click();
+      await vi.waitFor(() => expect(bottom(el)).toBe(""));
+    });
+
+    it("stops before staff refund on the separate terminal, unless the receipt cannot be read", async () => {
+      const api = withView({ ways: [CASH, { ...CARD, manual: true }] });
+      answering(api, { manual: true });
+      const el = await ready(api, "card-1");
+      const terminal = () => root(el).querySelector("[data-terminal]");
+      api.readGiveBack.mockResolvedValue(LATER);
+      submit(el).click();
+      await vi.waitFor(() => expect(bottom(el)).toBe(`${CHANGED}\nRefund up to €37.00.`));
+      expect(terminal()).toBeNull();
+      api.readGiveBack.mockRejectedValue({ code: "server.internal", status: 500 });
+      submit(el).click();
+      await vi.waitFor(() => expect(terminal()).not.toBeNull());
+    });
+
+    it("does not say that nothing went back when a later part of the press is what was refused", async () => {
+      const api = fakeGiveBackApi();
+      api.giveBack.mockImplementationOnce(async (_saleId: string, body: GiveBackWrite) => ({
+        ...completedFor(body),
+        refusal: { code: "give_back.changed", params: { saleId: "sale-1" } },
+        rest: restRequest,
+      }));
+      const el = await press(api, "card-1");
+      await vi.waitFor(() => expect(outcomeText(el)).toContain("€5.00 refunded"));
+      expect(bottom(el)).toBe(codeMessage("give_back.changed", "en"));
+    });
+
+    it.each([false, true])(
+      "refuses the rest too, then sends it with what it reads after that (window reopened: %s)",
+      async (reopen) => {
+        const api = fakeGiveBackApi();
+        withRest(api);
+        api.giveBack.mockRejectedValueOnce({ code: "give_back.changed", status: 409 });
+        let el = await ready(api, "card-1");
+        api.readGiveBack.mockResolvedValue({ ...VIEW, refundIds: ["refund-1"] });
+        submit(el).click();
+        const again = () => root(el).querySelector<HTMLElement>("[data-check-again]");
+        await vi.waitFor(() => expect(again()).not.toBeNull());
+        if (reopen) {
+          cleanupWidgets();
+          ({ el } = await mount(api));
+        }
+        api.readGiveBack.mockResolvedValue({ ...VIEW, refundIds: ["refund-1", "other"] });
+        again()!.click();
+        await vi.waitFor(() => expect(bottom(el)).toBe(codeMessage("give_back.changed", "en")));
+        again()!.click();
+        await vi.waitFor(() => expect(again()).toBeNull());
+        expect(seen(api)).toEqual([[], ["refund-1"], ["refund-1", "other"]]);
+      },
+    );
+  });
+
   it("shows a wait the read did not show at the bottom, and nothing moves", async () => {
     const api = fakeGiveBackApi();
     api.giveBack.mockRejectedValueOnce({
@@ -4252,6 +4417,7 @@ describe("sending", () => {
     request: { purpose: "goodwill" as const, amount: "5.00", extra: "0.00", way: "cash" },
     reasonId: "complaint",
     note: null,
+    refundsSeen: [],
     expected: [{ kind: "refund" as const, amount: "5.00", way: "cash" }],
   };
   /** Holds the next give-back sent unanswered until the returned function answers it. */
@@ -4636,6 +4802,7 @@ describe("sending", () => {
       request: { purpose: "goodwill" as const, amount: "5.00", extra: "0.00", way: "cash" },
       reasonId: "complaint",
       note: null,
+      refundsSeen: [],
       expected: [{ kind: "refund" as const, amount: "5.00", way: "cash" }],
     };
     await expect(new GiveBackSession(SCOPE, api).submit("sale-1", ask)).rejects.toThrow();
@@ -5300,6 +5467,7 @@ describe("layout and focus", () => {
         request: { purpose: "goodwill", amount: "5.00", extra: "0.00", way: "cash" },
         reasonId: "complaint",
         note: null,
+        refundsSeen: [],
         expected: [{ kind: "refund", amount: "5.00", way: "cash" }],
       }),
     ).rejects.toThrow();

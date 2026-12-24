@@ -66,6 +66,7 @@ it("a press the till sends parses on the server as the same request, ids and ove
       { kind: "extra", amount: "1.50", way: CARD },
       { kind: "correction", amount: "12.00", way: CARD, lineIds: [LINE_2, LINE_1] },
     ],
+    refundsSeen: [LINE_2, LINE_1],
     manualConfirmed: true,
   };
   await session.submit(SALE, ask, { personId: BOSS, pin: "1234" });
@@ -91,6 +92,7 @@ it("a press the till sends parses on the server as the same request, ids and ove
         lineIds: [LINE_1, LINE_2].sort(),
       },
     ],
+    refundsSeen: [LINE_1, LINE_2],
     manualConfirmed: true,
   });
   expect(new Set(Object.values(sentIds)).size).toBe(4);

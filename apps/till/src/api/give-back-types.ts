@@ -63,6 +63,8 @@ export interface GiveBackView {
     destinations: import("./payments-api.js").RefundDestination[];
   };
   underWay: InvoiceCorrectionView | null;
+  /** The refunds this read counts; a press sends them back as `refundsSeen`. */
+  refundIds: string[];
   choices: Record<GiveBackPurpose, GiveBackAvailability>;
   /** For cash deposits use ordinary cash from ways, even when this list is empty. */
   refundDestinations?: Record<
@@ -157,6 +159,8 @@ export interface GiveBackAsk {
   note: string | null;
   /** The parts the preview answered; the write refuses `give_back.changed` when they differ. */
   expected: GiveBackPart[];
+  /** The refunds on the receipt as last shown; the write refuses `give_back.changed` on another. */
+  refundsSeen: string[];
   /** What the preview left under way, which the press does not send now. */
   leftUnderWay?: string;
   /** Staff have already given the money back on the separate terminal. */

@@ -128,6 +128,8 @@ export const amountLimitError = ({ amount, forDishes }: Limit): string =>
   fill(t(forDishes ? "give_back.dish_limit" : "bill_refund.amount_invalid"), {
     amount: money(amount),
   });
+export const upToText = ({ amount }: Limit): string =>
+  fill(t("give_back.up_to"), { amount: money(amount) });
 
 /** What is wrong with the form; no dish ticked is named only among its `details`. */
 export function formErrors(

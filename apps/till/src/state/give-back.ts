@@ -214,7 +214,7 @@ export class GiveBackSession {
   ): Promise<GiveBackOutcome> {
     const sent = saved.sent!;
     const firstSend = fresh || sent.firstSendRefused;
-    const { request, reasonId, note, expected, manualConfirmed, submissionIds } = sent;
+    const { request, reasonId, note, expected, refundsSeen, manualConfirmed, submissionIds } = sent;
     // Once out, the press may be written, so until its answer it is not one to forget.
     if (sent.firstSendRefused)
       this.#write({ ...saved, sent: { ...sent, firstSendRefused: false, refusal: null } }, saleId);
@@ -225,6 +225,7 @@ export class GiveBackSession {
         reasonId,
         note,
         expected,
+        refundsSeen,
         ...(manualConfirmed === undefined ? {} : { manualConfirmed }),
         submissionIds,
         ...(override === undefined ? {} : { override }),
@@ -397,6 +398,7 @@ export class GiveBackSession {
   sendRest(
     saleId: string,
     preview: GiveBackPreview,
+    refundsSeen: string[],
     override?: GiveBackWrite["override"],
   ): Promise<GiveBackOutcome> {
     const rest = this.read(saleId)?.rest;
@@ -405,7 +407,14 @@ export class GiveBackSession {
     const { request, reasonId, note } = rest;
     return this.submit(
       saleId,
-      { request, reasonId, note, expected: preview.parts, leftUnderWay: preview.leftUnderWay },
+      {
+        request,
+        reasonId,
+        note,
+        expected: preview.parts,
+        refundsSeen,
+        leftUnderWay: preview.leftUnderWay,
+      },
       override,
       preview.needs,
     );
