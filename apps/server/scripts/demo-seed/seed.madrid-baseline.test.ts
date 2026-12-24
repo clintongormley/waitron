@@ -3976,6 +3976,7 @@ for (const locale of ["en", "es"] as const) {
       for (const [table, after, names] of [
         [expected[phase].tables.payments!, "reconcile_remediated_at", ["reader_dispatched_at"]],
         [expected[phase].tables.payments!, "external_ref", ["checkout_id", "cancel_requested_at"]],
+        [billPayments, "submission_id", ["phone_id"]],
         [billPayments, "attestation_note", ["receipt_email"]],
         [
           billPayments,
