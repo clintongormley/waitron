@@ -1117,13 +1117,14 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
   await expect.element(failed).toBeVisible();
   await waiter.click();
   await vi.advanceTimersByTimeAsync(10000);
-  const live = page.getByText("Garden", { exact: true }).element().closest('[role="status"]');
-  expect(live).not.toBeNull();
+  const root = page.getByText("Garden", { exact: true }).element().getRootNode() as ShadowRoot;
+  const live = root.querySelector('article > .order-announcement[role="status"]');
+  expect(live).toHaveTextContent(/^$/);
   const tab = page.getByRole("tab", { name: "Our order" });
   (tab.element() as HTMLElement).focus();
   expect(tab.element().matches(":focus")).toBe(true);
   replies[3]!();
-  await expect.element(page.getByText("Calling a waiter", { exact: true })).toBeVisible();
+  await expect.element(page.getByText("Calling a waiter", { exact: true }).first()).toBeVisible();
   expect(live).toHaveTextContent("Calling a waiter");
   expect(tab.element().matches(":focus")).toBe(true);
   expect(posts[1]?.method).toBe("POST");
@@ -1131,7 +1132,8 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
   expect(JSON.parse(String(posts[1]?.body))).toEqual({ what: "waiter", billId: "a" });
   call = "coming";
   await page.getByRole("tab", { name: "Our order" }).click();
-  await expect.element(page.getByText("A waiter is on the way")).toBeVisible();
+  await expect.element(page.getByText("A waiter is on the way").first()).toBeVisible();
+  expect(live).toHaveTextContent("A waiter is on the way");
   const ask = page.getByRole("button", { name: "Ask for the bill" });
   expect(
     (ask.element().getRootNode() as ShadowRoot).host.closest("wt-foot-button-bar"),
@@ -1142,7 +1144,8 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
     (ask.element().getRootNode() as ShadowRoot).host.closest("wt-foot-button-bar"),
   );
   await ask.click();
-  await expect.element(page.getByText("Bill requested")).toBeVisible();
+  await expect.element(page.getByText("Bill requested").first()).toBeVisible();
+  expect(live).toHaveTextContent("Bill requested");
   expect(JSON.parse(String(posts[3]?.body))).toEqual({ what: "bill", billId: "a" });
   expect(page.getByRole("button", { name: "Pay" }).query()).toBeNull();
 });

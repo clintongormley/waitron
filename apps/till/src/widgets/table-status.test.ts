@@ -343,5 +343,5 @@ it("keeps each guest answer below Forgotten on the order", async () => {
     [...el.shadowRoot!.querySelectorAll("wt-button")].map((b) =>
       b.getAttribute("aria-label")?.replace(/\s+/g, " "),
     ),
-  ).toEqual(["On my way · Calling · 0 min ago", "OK · Allergy alert", "OK · Sat down · 2 guests"]);
+  ).toEqual(["On my way · Calling · just now", "OK · Allergy alert", "OK · Sat down · 2 guests"]);
 });

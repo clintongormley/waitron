@@ -193,7 +193,7 @@ export function kindWords(kind: MapKind, members: readonly TableState[], now: nu
   if (fixed !== undefined) return t(fixed);
   switch (kind) {
     case "calling":
-      return `${t("signal.calling")} · ${elapsedAgo(callStart(members), now)}`;
+      return `${t("signal.calling")} · ${callAge(callStart(members), now)}`;
     case "sat_down":
       return seatingText(members.find((m) => signalOf(m.signals, kind))?.party?.guestCount);
     case "unavailable":
@@ -315,6 +315,10 @@ function fireWordsWithAge(reminder: ReturnType<typeof oldestDueReminder>, now: n
     : `${words} · ${fireWarningAge(reminderDueAt(reminder), now)}`;
 }
 
+function callAge(since: number, now: number) {
+  return elapsedMinutes(since, now) === 0 ? t("station.just_now") : elapsedAgo(since, now);
+}
+
 function callStart(members: readonly TableState[]) {
   return Math.min(...members.map((m) => stamp(signalOf(m.signals, "calling")?.dueAt)));
 }
@@ -371,7 +375,7 @@ export function floorJob(
         now,
       );
     case "calling":
-      return timedJob(t("signal.calling"), t("signal.calling"), callStart(members), now);
+      return timedJob(t("signal.calling"), t("signal.calling"), callStart(members), now, callAge);
     case "sat_down":
     case "allergy": {
       const text = kindWords(kind, members, now);
