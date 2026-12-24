@@ -360,17 +360,19 @@ async function issueOrSettleWhenFullyPaid(
 ): Promise<IssueOutcome> {
   await requireEconomicWrite(tx, cfg, deps.admission);
   const found = await readyToIssue(tx, workingOrderId, options);
-  if (!("ready" in found)) {
+  if ("customerPayment" in cfg && cfg.customerPayment.phoneId !== null) {
+    const bill = "ready" in found ? found.ready : found.outcome;
     if (
-      "customerPayment" in cfg &&
-      cfg.customerPayment.phoneId !== null &&
-      (cfg.customerPayment.remainingAfter ?? 0) > 0 &&
-      found.outcome.figures !== undefined &&
-      found.outcome.figures.issued === undefined
+      bill.figures !== undefined &&
+      bill.figures.issued === undefined &&
+      ((cfg.customerPayment.remainingAfter ?? 0) > 0 ||
+        (await billHasUnsent(tx, workingOrderId, "ready" in found ? found.ready.order : undefined)))
     ) {
       await issueAdvance(tx, deps, cfg, cfg.customerPayment);
-      return found.outcome;
+      return { invoice: null, figures: bill.figures };
     }
+  }
+  if (!("ready" in found)) {
     requireTillSettlement(cfg);
     if ("reopened" in found)
       return settleReopenedBill(tx, deps, cfg, workingOrderId, operatorId, options);

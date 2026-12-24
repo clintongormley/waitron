@@ -443,7 +443,7 @@ export async function saveDraft(
   }
   await requireBillOfParty(tx, partyId, billId);
   await refuseCancelledBill(tx, billId);
-  await refusePaymentInFlight(tx, [billId]);
+  await refusePaymentInFlight(tx, [billId], "fixed-online-allowed");
   const edit = await requireBillEditor(tx, billId, operatorId, expected);
   if (parsed.length === 0 && edit.draftId === null) return { draft: null, edit };
   const draft = edit.draftId === null ? null : await requireDraft(tx, edit.draftId, partyId);

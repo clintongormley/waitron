@@ -1,7 +1,10 @@
+import { readBillUnsent } from "./bill-unsent.js";
+import { saveDraftForTest } from "./testing/draft-command-fixture.js";
 import { seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
-import { drawerOpens, invoiceDeliveries, saleLines, sales } from "@waitron/db";
+import { eq } from "drizzle-orm";
+import { workingOrders, drawerOpens, invoiceDeliveries, saleLines, sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal } from "@waitron/shared";
@@ -122,5 +125,46 @@ it("emails one advance when more food arrives during checkout and deducts it onc
   expect(final).toMatchObject([{ workingOrderId, total: 2150 }]);
   expect((await db.select().from(saleLines)).filter((line) => line.deductsSaleId)).toMatchObject([
     { saleId: final[0]!.id, deductsSaleId: id, lineGross: -1650 },
+  ]);
+});
+
+it("emails an advance and keeps a new waiter draft open when the phone pays all sent dishes", async () => {
+  const { db, venue, workingOrderId, partyId, request, pay } = await checkout();
+  const result = await pay(async () => {
+    await inTx(venue, (tx) =>
+      saveDraftForTest(tx, partyId, venue.operatorId, {
+        billId: workingOrderId,
+        draftId: null,
+        revision: 0,
+        lines: [
+          {
+            menuItemId: venue.offerFor("Tarta"),
+            quantity: "1",
+            options: [],
+            extras: [],
+            note: null,
+            courseId: null,
+            makeAt: null,
+          },
+        ],
+      }),
+    );
+  });
+  expect(await inTx(venue, (tx) => readBillUnsent(tx, workingOrderId))).toMatchObject([
+    { personId: venue.operatorId },
+  ]);
+  expect(result).toEqual({ state: "paid" });
+  expect(await pay()).toEqual({ state: "paid" });
+  expect(
+    await db
+      .select({ status: workingOrders.status })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, workingOrderId)),
+  ).toEqual([{ status: "open" }]);
+  expect(await db.select().from(saleLines)).toMatchObject([
+    { advanceRole: "payment_on_account", lineGross: 1650 },
+  ]);
+  expect(await db.select().from(invoiceDeliveries)).toMatchObject([
+    { medium: "email", recipient: request.receiptEmail, status: "queued" },
   ]);
 });
