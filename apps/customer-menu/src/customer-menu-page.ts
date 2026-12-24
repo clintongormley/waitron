@@ -376,7 +376,9 @@ export class CustomerMenuPage extends LitElement {
 
   sendDish?: (request: guest.DishRequest) => void;
   @state() private edit?: guest.DishEdit;
+  @state() private dishPending = false;
   dishResult(result: string) {
+    this.dishPending = result === "pending";
     if (!this.edit) return;
     if (result === "saved" && this.detail) this.#returnToMenu(this.detail);
     else this.edit = { ...this.edit, result };
@@ -891,7 +893,7 @@ export class CustomerMenuPage extends LitElement {
         : undefined;
     const bill = this.table?.bill;
     const change =
-      bill && basket && this.sendDish
+      bill && basket && this.sendDish && !this.dishPending
         ? basket.changeButton((dish, event, line) => {
             this.edit = { ...line, billId: bill.billId, send: this.sendDish! };
             this.#openDetail(dish, event, undefined);

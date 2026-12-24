@@ -3102,6 +3102,11 @@ it("edits a shared dish with its saved choices, keeps a refusal in place and can
     setMenu: null,
   };
   const label = { billId: "ours", number: 1, name: null };
+  let cancelled = false;
+  let finish!: (response: Response) => void;
+  const cancellation = new Promise<Response>((resolve) => {
+    finish = resolve;
+  });
   const writes: unknown[] = [];
   vi.spyOn(window, "fetch").mockImplementation(async (url, init) => {
     if (url === "/_order/api/visits") return Response.json({ pass: code });
@@ -3115,7 +3120,7 @@ it("edits a shared dish with its saved choices, keeps a refusal in place and can
       writes.push(JSON.parse(String(init?.body)));
       if (writes.length === 1)
         return Response.json({ error: { code: "order.changed" } }, { status: 409 });
-      return Response.json({ table: {} });
+      return cancellation;
     }
     return Response.json({
       table: { name: "Patio", area: "Garden" },
@@ -3124,7 +3129,8 @@ it("edits a shared dish with its saved choices, keeps a refusal in place and can
       bill: {
         ...label,
         ...emptyBill,
-        courses: writes.length === 2 ? [] : [{ name: "Main", after: null, dishes: [line] }],
+        total: cancelled ? "0.00" : "13.00",
+        courses: cancelled ? [] : [{ name: "Main", after: null, dishes: [line] }],
       },
     });
   });
@@ -3155,6 +3161,11 @@ it("edits a shared dish with its saved choices, keeps a refusal in place and can
     },
   });
   await button("Cancel dish").click();
+  await button("Back to menu").click();
+  await expect.element(page.getByRole("tab", { name: "Our order" })).toBeVisible();
+  expect(button("Change Roast pepper").query()).toBeNull();
+  cancelled = true;
+  finish(Response.json({ table: {} }));
   await expect.element(page.getByText("Nothing ordered yet")).toBeVisible();
   expect(writes[1]).toMatchObject({ billId: "ours", change: { kind: "cancel" } });
 });

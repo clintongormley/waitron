@@ -707,7 +707,11 @@ function watchAvailability(
         (result) => page.dishResult(result),
       )
     : undefined;
-  if (refreshTable) page.sendDish = (dish) => void refresh(undefined, undefined, dish);
+  if (refreshTable)
+    page.sendDish = (dish) => {
+      page.dishResult("pending");
+      void refresh(undefined, undefined, dish);
+    };
   page.orderState = "pending";
   const refresh = watchPage(page, read);
   let issued = 0;
