@@ -1499,6 +1499,7 @@ CREATE TABLE `bill_payments` (
 	`id` text PRIMARY KEY NOT NULL,
 	`working_order_id` text NOT NULL,
 	`submission_id` text NOT NULL,
+	`phone_id` text,
 	`fingerprint` text NOT NULL,
 	`kind` text NOT NULL,
 	`share_of` integer,
@@ -3394,6 +3395,7 @@ BEGIN
           WHERE bill_payment_id = old.id AND state = 'pending')))
     AND new.submission_id IS old.submission_id
     AND new.fingerprint IS old.fingerprint
+    AND new.phone_id IS old.phone_id
     AND new.kind IS old.kind
     AND new.share_of IS old.share_of
     AND new.method IS old.method

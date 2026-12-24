@@ -115,6 +115,7 @@ BEGIN
           WHERE bill_payment_id = old.id AND state = 'pending')))
     AND new.submission_id IS old.submission_id
     AND new.fingerprint IS old.fingerprint
+    AND new.phone_id IS old.phone_id
     AND new.kind IS old.kind
     AND new.share_of IS old.share_of
     AND new.method IS old.method
