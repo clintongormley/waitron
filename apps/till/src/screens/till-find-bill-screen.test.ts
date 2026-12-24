@@ -1609,6 +1609,7 @@ it.each(["en-GB", "es-ES"] as const)(
           amount: "9.00",
         }),
         transactionRow({ transactionId: "unpaid", type: "sale", customerName: null, methods: [] }),
+        transactionRow({ transactionId: "closing", type: "sale", amount: "0.00", methods: [] }),
       ]),
     );
     setLocale(language);
@@ -1621,6 +1622,7 @@ it.each(["en-GB", "es-ES"] as const)(
     );
     expect(detail("invoice")).toBe("Acme SL");
     expect(detail("unpaid")).toBe(`${t("find_page.unpaid", language)} · Alex`);
+    expect(detail("closing")).toBe("Alex");
   },
 );
 it.each([
