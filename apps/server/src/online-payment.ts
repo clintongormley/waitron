@@ -1,3 +1,7 @@
+import { reopenedColumn } from "./reopened-party-guard.js";
+import { assertBillHasNoUnsent } from "./bill-unsent.js";
+import { refusePaymentInFlight } from "./working-order-edit-state.js";
+import { storeSentReceiptLanguage } from "./till-sale.js";
 import type { KeyRing } from "@waitron/credentials";
 import { verifyVisit } from "./guest-visit.js";
 import { authenticateOrderKey } from "./collection-key.js";
@@ -27,7 +31,12 @@ import {
 } from "@waitron/db";
 import { ONLINE_PAYMENT_PROVIDER } from "@waitron/composition";
 import type { PolledPaymentProvider } from "@waitron/payments";
-import { insertInitiated, payments, readPaymentsSettings } from "@waitron/payments";
+import {
+  findPaymentByBillPayment,
+  insertInitiated,
+  payments,
+  readPaymentsSettings,
+} from "@waitron/payments";
 import {
   AppError,
   hasCode,
@@ -130,12 +139,19 @@ export async function reserveOnlinePayment(
       await checkTradingFor(tx, deps, cfg, reading);
       const phoneId = visit ? await payingPhone(tx, visit, reading.instant, workingOrderId) : null;
       const [order] = await tx
-        .select({ source: workingOrders.source })
+        .select({
+          source: workingOrders.source,
+          reopened: reopenedColumn,
+          revision: workingOrders.revision,
+          receiptLocale: workingOrders.receiptLocale,
+        })
         .from(workingOrders)
         .where(eq(workingOrders.id, workingOrderId));
       if (!visit && order?.source !== "customer")
         throw new AppError("working_order.not_found", { workingOrderId });
       await requireOpenBill(tx, workingOrderId);
+      if (visit && order?.reopened)
+        throw new GuestPaymentRefusal(409, "bill.closed", { billId: workingOrderId });
       await refuseUnansweredCopiedBill(tx, [workingOrderId]);
       if (await onlinePaymentDue(tx, workingOrderId, reading.instant))
         throw new AppError("working_order.not_open", { workingOrderId });
@@ -159,6 +175,11 @@ export async function reserveOnlinePayment(
             owed: amount,
             toBill: amount,
           });
+      }
+      if (visit) {
+        await assertBillHasNoUnsent(tx, workingOrderId);
+        await refusePaymentInFlight(tx, [workingOrderId]);
+        await storeSentReceiptLanguage(tx, workingOrderId, order!, visit.language);
       }
       await checkIssuable(
         tx,
@@ -303,6 +324,17 @@ async function answerWithin<T, W>(work: Promise<T>, ms: number, waiting: W) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+export async function stopPhonePayment(
+  deps: BillPaymentsLoopDeps,
+  billId: string,
+  paymentId: string,
+) {
+  const row = await withTransaction(deps.db, (tx) => findPaymentByBillPayment(tx, paymentId));
+  if (row?.state !== "initiated") return "unavailable";
+  const result = await refreshOnlinePayment(deps, undefined, billId, row.paymentRef, "back");
+  return result === "waiting" ? "requested" : "unavailable";
 }
 
 export async function refreshOnlinePayment(
@@ -600,6 +632,13 @@ export function collectionPaymentWriter(
         (error.code === "bill.payments_received" || error.code === "working_order.not_open")
       )
         return { status: 409, error: { code: "bill.closed", params: { billId: workingOrderId } } };
+      if (
+        table &&
+        ["bill.unsent_dishes", "bill.refund_in_progress", "order.payment_in_flight"].includes(
+          error.code,
+        )
+      )
+        return { status: 409, error: { code: error.code, params: { billId: workingOrderId } } };
       if (hasCode(error, "bill.allocation_changed")) {
         const toBill = error.params.preview.applied;
         return {

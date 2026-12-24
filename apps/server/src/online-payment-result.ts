@@ -1,7 +1,19 @@
 import type { BillPaymentsLoopDeps } from "./bill-payments-loop.js";
 import { markIncidentHandled, recordIncidentOnce } from "@waitron/core";
 import { centsToDecimal } from "@waitron/shared";
-import { and, eq, exists, isNull, lte, ne, not, notExists, or, type SQL } from "drizzle-orm";
+import {
+  and,
+  eq,
+  exists,
+  isNotNull,
+  isNull,
+  lte,
+  ne,
+  not,
+  notExists,
+  or,
+  type SQL,
+} from "drizzle-orm";
 import {
   type Database,
   type Transaction,
@@ -319,6 +331,15 @@ async function abandonOrAlert(tx: Transaction, eligible: SQL, now: Date) {
   const open = and(
     eligible,
     isNull(workingOrders.partyId),
+    // Moving a table bill to the counter clears its party but keeps its phone payments.
+    notExists(
+      tx
+        .select({ id: billPayments.id })
+        .from(billPayments)
+        .where(
+          and(eq(billPayments.workingOrderId, workingOrders.id), isNotNull(billPayments.phoneId)),
+        ),
+    ),
     eq(workingOrders.status, "open"),
     eq(workingOrders.source, "customer"),
   );

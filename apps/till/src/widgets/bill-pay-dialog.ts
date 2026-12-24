@@ -994,8 +994,7 @@ export class TillBillPayDialog extends LitElement {
     return this.tipsEnabled && (this.#charge.readerCard || this.takesManualCard);
   }
 
-  /** Asks the guest whose share it now is, starting from no tip: one chosen at an earlier price, or
-   * by an earlier guest, is not theirs. */
+  // A tip belongs to one guest at one price.
   #askGuest(): void {
     const on = this.#itemsChild() === "items-review" ? "items" : "share";
     if (!this.#splitsOnScreen || (on === "share" && this.chosenWay !== "share")) return;
@@ -1004,8 +1003,7 @@ export class TillBillPayDialog extends LitElement {
     this.#guests.ask(on);
   }
 
-  /** A tip a guest chose on their share goes once the box prices that share otherwise, and the guest
-   * is asked again. Cash takes no tip, so the waiter is left there until they go back. */
+  // Repricing invalidates the tip. Cash takes no tip, so leave the waiter on Cash.
   #askAgain(): void {
     const on = this.#guests.tippedOn;
     if (on === null || !this.#paysOn(on) || this.#cashScreen) return;

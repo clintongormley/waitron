@@ -57,6 +57,7 @@ import {
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { createOpenOrder } from "./working-order-open.js";
 import {
+  stopPhonePayment,
   refreshOnlinePayment,
   collectionPaymentReturn,
   collectionPaymentWriter,
@@ -300,6 +301,10 @@ it("keeps a verified charge when a clock hold prevents the receipt on replay", a
   expect(
     await venue.db.select().from(payments).where(eq(payments.workingOrderId, workingOrderId)),
   ).toMatchObject([{ state: "captured", externalRef: paid.externalRef }]);
+  const [charge] = await venue.db.select().from(payments);
+  expect(
+    await stopPhonePayment({ ...deps, cfg: venue.cfg }, workingOrderId, charge!.billPaymentId!),
+  ).toBe("unavailable");
   deps.backend = venue.backend;
   expect(await settlePendingBillPayments({ ...deps, cfg: venue.cfg })).toMatchObject({
     received: 1,
@@ -513,7 +518,7 @@ it("keeps a late table link hidden after Stop and settles once on restart withou
 });
 
 it("a stopped table checkout leaves ten minutes for the next attempt", async () => {
-  const { partyId } = await seatedWith(venue, "Steak");
+  const { partyId, tableId } = await seatedWith(venue, "Steak");
   const { reserve, request, workingOrderId, deps } = await customerOrder(partyId);
   const provider = {
     provider: "sumup",
@@ -531,7 +536,9 @@ it("a stopped table checkout leaves ten minutes for the next attempt", async () 
   vi.useFakeTimers({ toFake: ["Date"] });
   try {
     const start = Date.now();
-    const first = await reserve();
+    const { ring, pass: token } = await scanTable(venue.db, tableId);
+    const tableRequest = { ...request, visit: { ring, pass: token, language: "es-ES" } };
+    const first = await reserve(tableRequest);
     vi.setSystemTime(start + 300000);
     expect(
       await refreshOnlinePayment(
@@ -543,13 +550,19 @@ it("a stopped table checkout leaves ten minutes for the next attempt", async () 
       ),
     ).toBe("cancelled");
     expect(await order()).toMatchObject([{ status: "open" }]);
-    await reserve({ ...request, submissionId: randomUUID() });
+    await reserve({ ...tableRequest, submissionId: randomUUID() });
     vi.setSystemTime(start + 899999);
     expect(await pass()).toMatchObject({ failed: 0, errors: [] });
     expect(provider.cancel).toHaveBeenCalledTimes(1);
     vi.setSystemTime(start + 900000);
     expect(await pass()).toMatchObject({ failed: 1, errors: [] });
     expect(provider.cancel).toHaveBeenCalledTimes(2);
+    expect(await order()).toMatchObject([{ status: "open" }]);
+    await venue.db
+      .update(workingOrders)
+      .set({ partyId: null, billNumber: null })
+      .where(eq(workingOrders.id, workingOrderId));
+    await pass();
     expect(await order()).toMatchObject([{ status: "open" }]);
   } finally {
     vi.useRealTimers();
