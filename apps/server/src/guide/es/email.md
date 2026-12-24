@@ -167,7 +167,8 @@ Con **Gestionar servidores** (Admin de forma predeterminada), elige **Quitar ser
 **Cancelar** conserva los ajustes. Al quitar el servidor también se borran sus datos de acceso; introdúcelos de nuevo
 si lo configuras más adelante.
 
-En un servidor de producción, conserva un servidor de correo para enviar recibos, el informe diario
+En un servidor de producción, conserva un servidor de correo para enviar recibos,
+avisos de pedidos listos para recoger, el informe diario
 y los recordatorios mensuales de Horas. Elige **Cambiar servidor de correo** para sustituirlo. Si has
 activado el correo de Cloud de prueba, Cloud puede enviar el [correo de cuentas](email.md#cloud-account-email). Las ventas
 continúan. En un servidor de desarrollo sin correo de Cloud, consulta el buzón de prueba. Si los

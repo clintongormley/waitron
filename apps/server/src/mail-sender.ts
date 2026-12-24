@@ -234,6 +234,7 @@ function isCloudStaffNotice({ kind, params }: OutgoingMail): boolean {
 function isPaidCloudMail({ kind, params }: OutgoingMail): boolean {
   return (
     kind === "invoice" ||
+    kind === "collection_ready" ||
     kind === "daily_report" ||
     kind === "attendance_question" ||
     kind === "monthly_hours_reminder" ||

@@ -702,14 +702,17 @@ it.each([
   },
 );
 
-it("names a delivery failure that has no address as such", async () => {
+it.each([
+  ["invoice", "Invoice"],
+  ["collection_ready", "Order ready"],
+] as const)("names a %s failure with no address", async (kind, label) => {
   const client = api({ mode: "unconfigured", count: 0, messages: [] });
   vi.mocked(client.getEmailFailures).mockResolvedValue({
     entries: [
       {
         messageId: "e9c7d27b-0fb1-4566-a400-9f3a5b88af45",
         recipient: null,
-        class: "invoice",
+        class: kind,
         failedAt: "2026-12-01T10:15:00.000Z",
         reason: "hard_bounce",
       },
@@ -723,6 +726,7 @@ it("names a delivery failure that has no address as such", async () => {
   await vi.waitFor(() =>
     expect(q(el, ".failure-row strong")?.textContent).toBe(t("email.failures.no_address")),
   );
+  expect(q(el, ".failure-row")?.textContent).toContain(label);
 });
 
 describe("email-screen failed loads", () => {

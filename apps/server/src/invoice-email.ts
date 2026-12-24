@@ -13,7 +13,8 @@ import { readPrivacyContact } from "@waitron/provisioning";
 import { moneySpacing } from "./receipt-money.js";
 import { formatMoney, saleId as brandSaleId } from "@waitron/shared";
 import { INVOICE_EMAIL_NOTICE_WORDS } from "./i18n/invoice-email-notice.js";
-import { invoiceEmailSentence } from "./i18n/invoice-email-message.js";
+import { escapeHtml } from "./html-page.js";
+import { invoiceEmailSentence, invoiceOrderLabel } from "./i18n/invoice-email-message.js";
 
 export interface InvoiceEmailPrivacy {
   privacyNoticeUrl: string | null;
@@ -64,9 +65,11 @@ export async function composeInvoiceEmail({
   document,
   privacy,
   cloud,
+  orderUrl,
 }: {
   document: ReceiptDocumentInput;
   privacy?: InvoiceEmailPrivacy;
+  orderUrl?: string;
   cloud?: { timeZone: string; expiresAt: string };
 }): Promise<MailMessage> {
   const pdf = await renderInvoicePdf(document);
@@ -95,9 +98,14 @@ export async function composeInvoiceEmail({
     invoiceNumber.slice(0, divider),
     Number(invoiceNumber.slice(divider + 1)),
   );
+  const label = orderUrl ? invoiceOrderLabel(locale) : undefined;
   return {
     subject: caption,
-    text,
+    text: orderUrl ? `${text}\n\n${label}:\n${orderUrl}` : text,
+    ...(orderUrl &&
+      label && {
+        html: `<p>${escapeHtml(text).replaceAll("\n", "<br>")}</p><p><a href="${escapeHtml(orderUrl)}">${escapeHtml(label)}</a></p>`,
+      }),
     attachments: [{ filename, contentType: "application/pdf", content: pdf }],
     ...(cloud && {
       staffNotice: {
@@ -109,6 +117,7 @@ export async function composeInvoiceEmail({
         ...cloud,
         facts: {
           invoiceNumber,
+          ...(orderUrl && { orderUrl }),
           invoiceType: invoiceType ?? "F2",
           total,
           duplicate: document.duplicate === true,

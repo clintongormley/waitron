@@ -416,6 +416,7 @@ import { menuActivationJob } from "./menu-activation.js";
 import { owedReceiptJob } from "./owed-receipts.js";
 import { dailyReportMail } from "./daily-report-mail.js";
 import { monthlyHoursReminderMail } from "./monthly-hours-reminder.js";
+import { collectionReadyMail } from "./collection-ready-mail.js";
 import { registerCollectionRelease } from "./collection-release-job.js";
 import { closeOfDayJob } from "./close-of-day.js";
 import { housekeepingJob } from "./housekeeping.js";
@@ -1951,6 +1952,10 @@ async function bootServer(
       },
     },
   );
+  const customerMenuOrigin = async () => {
+    const status = await cloudConnection?.customerMenuStatus();
+    return status?.status === "ready" ? status.origin : undefined;
+  };
   const deviceChooserEnabled = config.devMode || config.onboardingIntent === "demo";
   const captureAccountEmail = config.devMode || config.onboardingIntent === "demo";
   const captureOnly = !config.devMode && config.onboardingIntent === "demo";
@@ -2552,6 +2557,8 @@ async function bootServer(
     // A clock step can date new mail before start, so identify prior episodes by their row ids.
     const previousEpisodeMailIds = new Set<string>();
     const invoiceOwner = invoiceMail({
+      log,
+      collection: { ring, origin: customerMenuOrigin },
       db,
       readDocument: (tx, delivery) =>
         readReceiptEmailDocument(nodeBackend, tx, tradingContext, delivery.saleId),
@@ -2599,6 +2606,7 @@ async function bootServer(
     }
     const owners = [
       invoiceOwner,
+      collectionReadyMail(),
       dailyReportOwner,
       securityChangeMail({ venueLocale, readTimeZone: () => readVenueTimeZone(db) }),
       emailChangedMail({ venueLocale, readTimeZone: () => readVenueTimeZone(db) }),
@@ -4174,10 +4182,7 @@ async function bootServer(
             ? () => cloudConnection.customerMenuAdmitted()
             : staffAdmitted,
           () => cloudPrimary() && !handoverGate.isClosed(),
-          async () => {
-            const status = await cloudConnection.customerMenuStatus();
-            return status.status === "ready" ? status.origin : undefined;
-          },
+          customerMenuOrigin,
         )
       : undefined;
   customerListener =

@@ -1,6 +1,7 @@
 import { codeOf } from "@waitron/server-kit";
 import type { Logger } from "./logger.js";
 import { and, eq, gte, isNull, lte } from "drizzle-orm";
+import { queueReadyCollections } from "./collection-ready-mail.js";
 import { releaseCollection } from "./collection-release.js";
 import { businessDayAt, businessDayBounds } from "@waitron/shared";
 import {
@@ -75,6 +76,7 @@ export function collectionReleaseJob(deps: {
           });
         }
       }
+      if (!stopped()) await queueReadyCollections(deps.db, deps.now(), stopped);
       if (failures.length) throw failures[0];
       return { nextDueAt: null };
     },

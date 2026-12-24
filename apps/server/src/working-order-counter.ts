@@ -1,3 +1,4 @@
+import { canHandOverCounterOrder } from "@waitron/shared";
 import { carryMergeInvoice, type MergeInvoices } from "./merge-invoice.js";
 import { clockUnusableAt } from "./clock-unusable.js";
 import { isUnansweredCopy } from "./copied-bill-mark.js";
@@ -742,10 +743,7 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
       const place = places.get(row.id)!;
       const sale = issued.get(row.id);
       const { counts, sentAt, unsentLineIds } = progress.get(row.id)!;
-      const eligible =
-        !placed &&
-        row.collectedAt === null &&
-        (row.releasedAt === null ? Boolean(row.fired) : counts.unsent === 0);
+      const eligible = canHandOverCounterOrder(row, counts);
       waiting.push({
         items: items.get(row.id)!,
         ...(row.releasedAt !== null && unsentLineIds.length ? { unsentLineIds } : {}),

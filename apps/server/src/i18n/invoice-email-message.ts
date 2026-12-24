@@ -1,3 +1,4 @@
+import { guestMenuWords } from "@waitron/shared";
 import { catalanPrefix } from "./catalan-mail.js";
 
 type Sentence = (title: string, number: string, total: string, name: string) => string;
@@ -27,4 +28,8 @@ export function invoiceEmailSentence(
   name: string,
 ): string {
   return (sentences[locale] ?? spanish)(title, number, total, name);
+}
+
+export function invoiceOrderLabel(locale: string): string {
+  return locale === "eu-ES" ? "Ikusi eskaera" : guestMenuWords(locale, "es").text.viewOrder!;
 }

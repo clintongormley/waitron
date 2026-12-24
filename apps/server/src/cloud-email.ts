@@ -20,6 +20,7 @@ export interface CloudEmailGrant {
   expiresAt: string;
   enabled: boolean;
   paid?: boolean;
+  collectionMail?: boolean;
 }
 const record = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === "object" && !Array.isArray(v);
@@ -190,6 +191,7 @@ export async function fetchCloudEmailGrant(
 
 const paidMailClasses = [
   "invoice",
+  "collection_ready",
   "daily_report",
   "attendance_question",
   "monthly_hours_reminder",
@@ -402,6 +404,7 @@ export function isPaidCloudBoxAlert(code: unknown): code is PaidBoxAlertFacts["c
 
 export type CloudStaffNotice = CloudEmailDetails &
   (
+    | { class: "collection_ready"; facts: { orderNumber: number } }
     | { class: "email_changed"; facts: EditorFacts }
     | { class: "daily_report"; facts: DailyReportFacts }
     | {
@@ -415,6 +418,7 @@ export type CloudStaffNotice = CloudEmailDetails &
     | {
         class: "invoice";
         facts: {
+          orderUrl?: string;
           invoiceNumber: string;
           invoiceType: string;
           total: string;
@@ -475,6 +479,7 @@ const REFUSALS: Record<number, readonly string[]> = {
 function requiresPaidGrant(message: CloudEmail): boolean {
   switch (message.class) {
     case "invoice":
+    case "collection_ready":
     case "daily_report":
     case "attendance_question":
     case "monthly_hours_reminder":
@@ -621,6 +626,14 @@ async function sendCloudMail(
     (typedRetry && !paid)
   )
     return { status: "refused" };
+  if (grant.collectionMail !== true) {
+    if (message.class === "collection_ready") return { status: "refused" };
+    if (message.class === "invoice" && message.facts.orderUrl !== undefined) {
+      const facts = { ...message.facts };
+      delete facts.orderUrl;
+      message = { ...message, facts };
+    }
+  }
   const { pdf, ...template } =
     message.class === "invoice" ? message : { ...message, pdf: undefined };
   if (pdf && (pdf.bytes.length === 0 || pdf.bytes.length > 1024 * 1024))

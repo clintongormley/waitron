@@ -190,6 +190,20 @@ function textPart(message: string) {
     );
 }
 
+it("keeps the Basque receipt link in Basque and escapes the venue name", async () => {
+  const message = await composeInvoiceEmail({
+    document: {
+      ...fixture,
+      invoiceLocale: "eu-ES",
+      receiptHeader: { tradingName: "A & <B>", printTradingName: true },
+    },
+    orderUrl: "https://example.org/_order/o/example",
+  });
+  expect(message.text).toContain("Ikusi eskaera:\nhttps://example.org/_order/o/example");
+  expect(message.html).toContain(">Ikusi eskaera</a>");
+  expect(message.html).toContain("A &amp; &lt;B&gt;");
+});
+
 it.each([
   ["es-ES", "ca-ES"],
   ["es-ES", "ca-ES-valencia"],

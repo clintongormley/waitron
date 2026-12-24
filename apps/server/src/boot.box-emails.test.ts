@@ -1052,6 +1052,9 @@ describe("the running server's notice and email checks", () => {
     try {
       await bootServer(booted, venue, { intent: "prepare", development: false });
       expect(holder.mail!.owners).toContainEqual(
+        expect.objectContaining({ kind: "collection_ready", deliveryRule: "invoice" }),
+      );
+      expect(holder.mail!.owners).toContainEqual(
         expect.objectContaining({ kind: "security_change", deliveryRule: "notice" }),
       );
       expect(holder.mail!.owners).toContainEqual(

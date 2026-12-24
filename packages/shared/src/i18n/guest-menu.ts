@@ -88,6 +88,7 @@ add|Add|Añadir|Afegeix|Engadir
 addDish|Add {dish}|Añadir {dish}|Afegeix {dish}|Engadir {dish}
 increaseDish|Increase {dish}|Aumentar {dish}|Augmenta {dish}|Aumentar {dish}
 decreaseDish|Decrease {dish}|Reducir {dish}|Redueix {dish}|Reducir {dish}
+collectionReady|Your order {number} is ready|Tu pedido {number} está listo|La teva comanda {number} està a punt|O teu pedido {number} está listo
 viewOrder|View order|Ver pedido|Veure comanda|Ver pedido
 yourOrder|Your order|Tu pedido|La teva comanda|O teu pedido
 checkOrder|Check order|Comprobar pedido|Comprova la comanda|Comprobar pedido
