@@ -72,7 +72,11 @@ import { quantity } from "../quantity.js";
 type Settlement = { id: string } & (
   | { submissionId: string; overpaid: string }
   | { refundId: string }
-  | { paymentId: string; refund: Parameters<DashboardApi["refundOrderOverpayment"]>[2] }
+  | {
+      overpaid: string;
+      paymentId: string;
+      refund: Parameters<DashboardApi["refundOrderOverpayment"]>[2];
+    }
 );
 
 const money = (value: string) => formatMoney(value, currentLocale());
@@ -376,6 +380,12 @@ export class OrderDetailDialog extends LitElement {
   @state() private settling = false;
   @state() private changedBalance = false;
 
+  #balanceChanged() {
+    this.#closeCard();
+    this.changedBalance = true;
+    this.refusal = codeMessage("bill.overpaid_changed");
+  }
+
   async #settle(request: Settlement) {
     const continuation = this.permissionContinuation!;
     this.settling = true;
@@ -394,6 +404,9 @@ export class OrderDetailDialog extends LitElement {
           !continuation.takeHandOver(ORDER_SETTLEMENT)
         )
           return;
+      }
+      if ("overpaid" in request && this.balance?.overpaid !== request.overpaid) {
+        return this.#balanceChanged();
       }
       if ("refund" in request) {
         const { balance } = await this.api.refundOrderOverpayment(
@@ -418,6 +431,8 @@ export class OrderDetailDialog extends LitElement {
       this.api.liveData.invalidate([{ type: "refund" in request ? "refunds" : "bill_kept_tips" }]);
     } catch (error) {
       if (this.orderId !== request.id) return;
+      if ("overpaid" in request && this.balance?.overpaid !== request.overpaid)
+        return this.#balanceChanged();
       const code = codeOf(error);
       this.changedBalance = code === "bill.overpaid_changed" || code === "bill.not_overpaid";
       if (this.changedBalance) this.#closeCard();
@@ -524,6 +539,7 @@ export class OrderDetailDialog extends LitElement {
       void this.#settle({
         id: this.orderId!,
         paymentId: draft.paymentId,
+        overpaid: balance.overpaid,
         refund: {
           submissionId: (this.#submissionId ??= crypto.randomUUID()),
           appliedAmount: fields.appliedAmount,
@@ -630,9 +646,7 @@ export class OrderDetailDialog extends LitElement {
         void this.#queries
           .watch("getOrderMoney", [detail.row.id], (balance) => {
             if (this.card && !this.settling && this.balance?.overpaid !== balance.overpaid) {
-              this.#closeCard();
-              this.changedBalance = true;
-              this.refusal = codeMessage("bill.overpaid_changed");
+              this.#balanceChanged();
             }
             this.balance = balance;
             const request = this.permissionContinuation?.takeHandOver(ORDER_SETTLEMENT) as

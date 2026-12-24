@@ -1721,3 +1721,38 @@ it("leaves only Close when the excess changes under an open card refund", async 
   expect(root.querySelectorAll("wt-form-actions wt-button")).toHaveLength(1);
   expect(refundOrderOverpayment).not.toHaveBeenCalled();
 });
+
+it("stops a card refund when the excess changes during sign-in", async () => {
+  const { root, el, balance, refundOrderOverpayment, signIn } = await openCardRefund("manual");
+  const complete = signIn.getMockImplementation()!;
+  signIn.mockImplementationOnce(async (input) => {
+    balance.overpaid = "6.00";
+    el.api.liveData.invalidate([{ type: "refunds" }]);
+    await expect.poll(() => root.querySelector(".payments")?.textContent).toContain("€6.00");
+    return complete(input);
+  });
+  root.querySelector<HTMLElement>("[data-send-card]")!.click();
+  await el.updateComplete;
+  root
+    .querySelector("wt-switch")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { checked: true } }));
+  await el.updateComplete;
+  root.querySelector<HTMLElement>("[data-record]")!.click();
+  await expect.poll(() => root.querySelector("[data-record]")).toBeNull();
+  expect(refundOrderOverpayment).not.toHaveBeenCalled();
+  expect(root.querySelector("wt-form-actions")?.error).toContain("has changed");
+});
+
+it("retires the draft if a live balance change arrives before a failed refund reply", async () => {
+  const { root, el, balance, refundOrderOverpayment } = await openCardRefund();
+  refundOrderOverpayment.mockImplementationOnce(async () => {
+    balance.overpaid = "3.00";
+    el.api.liveData.invalidate([{ type: "refunds" }]);
+    await expect.poll(() => root.querySelector(".payments")?.textContent).toContain("€3.00");
+    throw new Error();
+  });
+  root.querySelector<HTMLElement>("[data-send-card]")!.click();
+  await expect.poll(() => root.querySelector("wt-form-actions")?.error).toContain("has changed");
+  expect(root.querySelector("[data-send-card]")).toBeNull();
+  expect(root.querySelector("[data-keep-tip]")).toBeNull();
+});

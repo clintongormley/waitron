@@ -19,6 +19,13 @@ it("shows a single covering card as text and leaves cash off the dashboard", () 
   expect(root.querySelector("p[data-way]")?.textContent).toBe("Card ending 0012");
   expect(root.querySelector("wt-choice-tile")).toBeNull();
   expect(root.querySelector("wt-price-input")?.value).toBe("5.00");
+  expect(
+    root
+      .querySelector("wt-price-input")!
+      .compareDocumentPosition(root.querySelector("[data-way]")!) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(root.textContent).toContain("Reason: Overpaid");
   expect(form.remainder).toBe("");
 });
 

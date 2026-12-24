@@ -8,7 +8,7 @@ import {
   type RefundOffer,
 } from "@waitron/ui";
 import { billMoneyWords, fill } from "@waitron/ui/src/i18n/bill-money-strings.js";
-import { currentLocale } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { OrderMoney } from "../api/orders-api.js";
 
@@ -69,5 +69,15 @@ export function cardFields(
     error: valid ? "" : words["give_back.change_amount"],
     change: (event) => change({ ...value, amount: event.detail.value }),
   });
-  return { value, valid, manual, appliedAmount: amount, remainder, body: html`${ways}${field}` };
+  return {
+    value,
+    valid,
+    manual,
+    appliedAmount: amount,
+    remainder,
+    body: html`${field}${ways}
+      <p>
+        <span class="muted">${t("payments.bill.refund_reason")}:</span> ${t("sales.overpaid")}
+      </p>`,
+  };
 }
