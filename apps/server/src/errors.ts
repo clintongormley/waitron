@@ -986,7 +986,7 @@ declare module "@waitron/shared" {
     /** The bill was closed, has been reopened and has not closed again. */
     "bill.reopened": { workingOrderId: string };
     "bill.collection_cancelled": { workingOrderId: string };
-    /** Corrections took the bill's receipt or full invoice to zero. */
+    /** Corrections took the bill's receipt or full invoice, and its payments on account, to zero. */
     "bill.closed_at_zero": { workingOrderId: string };
     /** Close, no changes: the bill differs from the bill as last closed. */
     "bill.changed_since_last_close": { workingOrderId: string };

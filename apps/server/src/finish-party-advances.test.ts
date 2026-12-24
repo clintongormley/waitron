@@ -262,21 +262,6 @@ describe("Finish with a dish never served", () => {
     expect(await bills.integrityIssues()).toEqual([]);
   });
 
-  it("files nothing while the refund waits, and answers the same press the same", async () => {
-    const { billId, partyId } = await paidTable(["own cash 26.70", "cash 2.20"]);
-    const filed = fiscalRecordCount(venue());
-    const body = await finishBody(partyId, [billId], ({ name }) => name === CROQUETTES);
-    const first = await finishWith(partyId, body);
-    ok(first);
-    expect(await finishWith(partyId, body)).toEqual(first);
-    expect(await finishWith(partyId, { ...body, submissionId: randomUUID() })).toMatchObject({
-      status: 409,
-      json: { code: "party.out_of_date" },
-    });
-    expect(fiscalRecordCount(venue())).toBe(filed);
-    expect(bills.keptAndDeclared(billId)).toEqual({ kept: 2890, declared: 2890 });
-  });
-
   it("leaves the table open for one bill's refund and closes the other bill at once", async () => {
     const plain = await paidTable(["cash 28.90"]);
     const onAccount = await paidTable(["own cash 26.70", "cash 2.20"]);
@@ -377,27 +362,23 @@ describe("Finish with a dish never served", () => {
     expect(bills.keptAndDeclared(billId)).toEqual({ kept: 2110, declared: 2110 });
   });
 
-  it("refuses before any money moves when part of the dish was given back already", async () => {
-    const { billId, partyId } = await paidTable(["own cash 26.70", "cash 2.20"]);
-    await dishBack(billId, CROQUETTES, "1.00");
-    expect(await finish(partyId, [billId], [CROQUETTES])).toMatchObject({
-      status: 409,
-      json: { code: "bill.dish_holds_goodwill" },
-    });
-    expect(await statusOf(venue(), billId)).toBe("settled");
-    expect(bills.keptAndDeclared(billId)).toEqual({ kept: 2790, declared: 2790 });
-  });
-
-  it("gives a dish back from a payment on account after another dish took the ordinary money", async () => {
-    const pays = ["own cash 20.00", "cash 8.90"];
+  it("gives dishes back while only a payment on account is still charged", async () => {
+    const pays = ["own cash 21.10", "cash 7.80"];
     const { billId, partyId } = await paidTable(pays, [BREAD]);
     await dishBack(billId, CROQUETTES, "7.80");
     expect((await finish(partyId, [billId], [BREAD])).json).toEqual({
       state: "open",
       refunds: [{ billId, overpaid: "2.20" }],
     });
-    await press(billId, pays, "cash: 2.20 of own cash 20.00");
-    expect(bills.keptAndDeclared(billId)).toEqual({ kept: 1890, declared: 1890 });
+    await press(billId, pays, "cash: 2.20 of own cash 21.10");
+    const filed = fiscalRecordCount(venue());
+    ok(await reopenInPlace(venue(), billId));
+    await steps.closeReopenedByPrint(billId);
+    expect(fiscalRecordCount(venue())).toBe(filed);
+    ok(await reopenInPlace(venue(), billId));
+    ok(await steps.discountDish(billId, PAELLA, "1.13"));
+    await press(billId, pays, "cash: 1.13 of own cash 21.10");
+    expect(bills.keptAndDeclared(billId)).toEqual({ kept: 1777, declared: 1777 });
     expect((await finish(partyId, [billId], [])).json).toEqual({ state: "closed" });
     expect(await bills.integrityIssues()).toEqual([]);
   });

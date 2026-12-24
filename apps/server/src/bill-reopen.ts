@@ -18,8 +18,9 @@ import {
   type Permission,
   type PinAttempts,
 } from "@waitron/identity";
-import { AppError, saleId as brandSaleId } from "@waitron/shared";
+import { AppError, isZeroDecimal, saleId as brandSaleId } from "@waitron/shared";
 import { approverOf } from "./approver-pin.js";
+import { readBillAdvances } from "./bill-advances.js";
 import { refuseLeftUnpaid } from "./bill-reopen-state.js";
 import { refuseWhileCorrectionOpen } from "./invoice-correction-legs.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
@@ -249,6 +250,9 @@ async function refuseClosedAtZero(
 ): Promise<void> {
   const corrections = await earlierCorrectionTotalsOf(tx, brandSaleId(sale.id));
   if (corrections.length === 0) return;
-  if (corrections.reduce((sum, { total }) => sum + total, sale.total) === 0)
+  if (corrections.reduce((sum, { total }) => sum + total, sale.total) !== 0) return;
+  // A payment on account is charged on its own receipt, which the bill's takes off.
+  const onAccount = (await readBillAdvances(tx, [billId])).credits.get(billId) ?? [];
+  if (onAccount.every(({ gross }) => isZeroDecimal(gross)))
     throw new AppError("bill.closed_at_zero", { workingOrderId: billId });
 }
