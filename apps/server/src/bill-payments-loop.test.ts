@@ -1585,9 +1585,47 @@ it("sends one Ready email after Undo and redo, even after restarting the job", a
     expect.objectContaining({
       to: recipient,
       text: expect.stringContaining("Your order " + order!.orderNumber + " is ready"),
+      html: expect.stringContaining("Your order is ready"),
     }),
   );
   expect(await rows()).toMatchObject([{ status: "sent" }]);
+});
+
+it("shows the Ready number and venue without an order link in Galician", async () => {
+  const { default: sharp } = await import("sharp");
+  const bytes = await sharp({
+    create: { width: 100, height: 40, channels: 3, background: "blue" },
+  })
+    .png()
+    .toBuffer();
+  const message = await collectionReadyMail().compose(
+    {
+      orderNumber: 42,
+      language: "gl",
+      displayName: "Sea & Sky",
+      timeZone: "Europe/Madrid",
+      logo: { bytes, framing: { x: 5000, y: 5000, zoom: 100 } },
+    },
+    {
+      id: "mail",
+      kind: "collection_ready",
+      dedupeKey: "collection_ready:order",
+      subjectId: "order",
+      personId: null,
+      requestedBy: null,
+      params: {},
+      attempts: 1,
+      queuedAt: "2026-12-24T11:00:00Z",
+      notAfter: "2026-12-24T12:00:00Z",
+    },
+  );
+  expect(message.html).toContain("O teu pedido está listo");
+  expect(message.html).toContain("Sea &amp; Sky");
+  expect(message.html).toContain(">42</strong>");
+  expect(message.html).not.toContain("href=");
+  expect(message.html).toContain("cid:logo@waitron");
+  expect(message.attachments).toMatchObject([{ cid: "logo@waitron" }]);
+  expect(message.text).toBe("O teu pedido 42 está listo\nSea & Sky");
 });
 
 it.each(["cancel", "hand over"])("withdraws Ready before sending when staff %s", async (action) => {

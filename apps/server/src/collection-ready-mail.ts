@@ -1,3 +1,8 @@
+import { readThemeInUse } from "@waitron/layouts";
+import { readCurrentImage } from "@waitron/media";
+import { renderEmail } from "@waitron/ui-core/email";
+import { mailLogo, type MailLogo } from "./mail-brand.js";
+import { SERVER_THEME_DEFAULTS } from "./theme-defaults.js";
 import type { MailKindOwner } from "./mail-sender.js";
 import { and, eq, gte, isNotNull, isNull, lt, notExists, sql } from "drizzle-orm";
 import {
@@ -106,6 +111,7 @@ export async function queueReadyCollections(
 }
 
 interface ReadyNotice {
+  logo: MailLogo | null;
   orderNumber: number;
   language: string;
   displayName: string;
@@ -124,9 +130,11 @@ export function collectionReadyMail(): MailKindOwner<ReadyNotice> {
       if (!order?.email) return null;
       if (!order.ready) return { later: new Date(+now + delay) };
       const { name, timeZone } = await readVenue(tx);
+      const light = (await readThemeInUse(tx))?.choices?.logo?.light;
       return {
         recipient: order.email,
         prepared: {
+          logo: light ? await readCurrentImage(tx, light) : null,
           orderNumber: order.orderNumber,
           language: order.language,
           displayName: name,
@@ -134,11 +142,21 @@ export function collectionReadyMail(): MailKindOwner<ReadyNotice> {
         },
       };
     },
-    async compose({ orderNumber, language, displayName, timeZone }, mail) {
+    async compose({ logo, orderNumber, language, displayName, timeZone }, mail) {
       const words = guestMenuWords(language, "en");
       const subject = words.text.collectionReady!.replace("{number}", String(orderNumber));
+      const image = logo && (await mailLogo(logo).catch(() => undefined));
+      const { html } = renderEmail(SERVER_THEME_DEFAULTS, {
+        sender: displayName,
+        language: words.language,
+        title: words.text.orderReady!,
+        highlight: { label: words.text.yourOrder!, value: String(orderNumber) },
+        ...(image && { logo: image.size }),
+      });
       return {
         subject,
+        html,
+        ...(image && { attachments: [image.attachment] }),
         text: subject + "\n" + displayName,
         staffNotice: {
           class: "collection_ready",
