@@ -1808,16 +1808,17 @@ Every line is drawn on the server as a 1-bit picture and sent with `GS v 0`, one
 (`EscBuilder`, `packages/printing/src/escpos.ts`): 30 dots tall, or 60 for a double-size line, which
 draws each letter twice as wide and twice as tall on half as many columns (`textBandHeight` and
 `drawTextBand`, `packages/printing/src/raster-text.ts`). A bold line draws each letter over itself
-shifted one dot right, kept inside its 12-dot cell (`embolden`); an enlarged letter is shifted by up
-to as many dots as it is times larger (`emboldenEnlarged`). Each letter is a 12-dot-wide picture
-from a table derived from the font Iosevka Term Bold (`packages/printing/src/glyphs.ts`, made by
-`packages/printing/scripts/build-glyph-table.mjs`; the licence ships from `deploy/third-party/iosevka/`).
-Large letters are not the small ones enlarged: the table also holds every character drawn from the
-font at twice the size, and the digits at 3 to 8 times for the collection number
-(`collectionNumberRaster`), so their edges are smooth (A2363). What prints therefore does
-not depend on the character tables a printer holds. Outside the calibration ruler page, a line's
-picture is as wide as the printer's dots across for its paper width and
-resolution, 360, 384, 512 or 576 (`textGrid`, `packages/printing/src/layout.ts`, which says where
+shifted one dot right, kept inside its 12-dot cell (`embolden`); a bold enlarged letter is thickened
+to the right by as many dots as it is times larger, inside its own cell (`emboldenEnlarged`). Each
+letter is a 12-dot-wide picture from a table derived from the font Iosevka Term Bold
+(`packages/printing/src/glyphs.ts`, made by `packages/printing/scripts/build-glyph-table.mjs`; the
+licence ships from `deploy/third-party/iosevka/`). Large letters are not the small ones enlarged:
+the table also holds every character drawn from the font at twice the size, and the digits at 3 to 8
+times for the collection number (`collectionNumberRaster`), so their edges are smooth (A2363).
+Because every letter comes from this table, what prints does not depend on the character tables a
+printer holds. Outside the calibration ruler page, a line's picture is as wide as the printer's dots
+across for its paper width and resolution, 360, 384, 512 or 576 (`textGrid`,
+`packages/printing/src/layout.ts`, which says where
 each number comes from; 576 is unmeasured), and its text sits on a grid of 30 columns on 58mm paper
 and 42 on 80mm whatever the resolution, centred in the picture. Text is passed through `prepareText`
 before it is measured, which turns a character the table cannot draw into a fixed replacement, the
