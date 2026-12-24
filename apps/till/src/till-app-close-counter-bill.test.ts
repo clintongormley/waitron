@@ -700,17 +700,42 @@ it.each<[string, Setup["balance"]]>([
   ["has a card waiting", { reserved: "9.00", payments: [cardWaiting] }],
   ["holds only a tip", { tips: "1.00", payments: [tipKept] }],
   ["is overpaid", { outstanding: "-2.00", overpaid: "2.00" }],
-  [
-    "has a refund under way",
-    {
-      payments: [
-        { ...tipKept, tip: "0.00", refunds: [{ ...tipKept.refunds[0]!, state: "pending" }] },
-      ],
-    },
-  ],
+  ["is being paid on another bill", { beingPaidOn: { billId: "order-8", billNumber: 2 } }],
 ])("offers no way to close an order that %s", async (_, balance) => {
   for (const sent of [true, false]) {
     const { el, api } = await openCounter({ sent, balance });
+    await expect.poll(() => vi.mocked(api.getBillBalance).mock.calls.length).toBeGreaterThan(0);
+    await flush(el);
+    expect(words(el).filter((word) => word.startsWith("Close"))).toEqual([]);
+    cleanupWidgets();
+  }
+});
+
+it.each<[string, ReturnType<typeof paymentOf>[]]>([
+  [
+    "a refund",
+    [
+      paymentOf({
+        applied: "9.00",
+        refunds: [{ ...tipKept.refunds[0]!, state: "pending", completedAt: null }],
+      }),
+    ],
+  ],
+  [
+    "a card for a tip alone",
+    [
+      paymentOf({ applied: "9.00" }),
+      { ...cardWaiting, id: "pay-tip", applied: "0.00", tip: "1.00" },
+    ],
+  ],
+])("offers no way to close an order its money covers with %s under way", async (_, payments) => {
+  for (const sent of [true, false]) {
+    const { el, api } = await openCounter({
+      sent,
+      price: "9.00",
+      balance: { received: "9.00", payments },
+      api: sent ? {} : { listWorkingOrders: vi.fn().mockResolvedValue([paidRow]) },
+    });
     await expect.poll(() => vi.mocked(api.getBillBalance).mock.calls.length).toBeGreaterThan(0);
     await flush(el);
     expect(words(el).filter((word) => word.startsWith("Close"))).toEqual([]);
