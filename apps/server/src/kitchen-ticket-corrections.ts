@@ -570,8 +570,8 @@ export async function readCancelledExtra(
   };
 }
 /**
- * Record a `changed` notice on the dish naming `cancelledExtra`, then enqueue a slip of the dish as
- * it now stands with the extra to take off, as {@link enqueueCorrectionSlips} enqueues a slip:
+ * Record a `changed` notice on the dish with the extra's `noticeLabel`, then enqueue a slip of the dish
+ * as it now stands with its `label` as the extra to take off, as {@link enqueueCorrectionSlips} enqueues a slip:
  * headed CHANGED for fired work, or HOLD CHANGED with its group for an item carrying a `group`,
  * unfired work on HOLD paper. Call it after the extra's line is deleted, so the slip prints
  * the extras the dish keeps.

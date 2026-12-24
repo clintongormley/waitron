@@ -950,7 +950,7 @@ describe("kitchen paper layout", () => {
   };
 
   it.each([KITCHEN_80, KITCHEN_58])(
-    "keeps every line within the $paperWidth column count, indented under its text",
+    "keeps every line within the $paperWidth column count, with its continuation lines indented",
     (layout) => {
       const lines = printedLines(formatKitchenTicket(ticket, layout, TEST_TIME_ZONE));
       const columns = columnsFor(layout.paperWidth);

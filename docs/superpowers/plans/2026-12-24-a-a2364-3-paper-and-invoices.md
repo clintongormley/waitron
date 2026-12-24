@@ -6,12 +6,12 @@
 
 **Cleared by the watcher, 24 December 2026, 19:47,** with four edits, which are in. At 19:44 it allowed the six printed-text checks at lines 4069-4071 and 4162-4164 of `till-api.fiscal-sale-paths.test.ts` to change (section 5), and nothing else in that file: the filed-row and hash checks stay as they are.
 
-**Added after the build, 24 December 2026, 21:25: [section 8](#8-amount-after-the-dish-on-kitchen-paper-and-the-bag-slip-owner-24-dec-2125),** tasks 5 to 7, still to build. Sections 1 to 6 were built first. Where they show an amount before a dish on kitchen paper or the bag slip, section 8 replaces them.
+**Added after the build, 24 December 2026, 21:25: [section 8](#8-amount-after-the-dish-on-kitchen-paper-and-the-bag-slip-owner-24-dec-2125),** tasks 5 to 7, built after sections 1 to 6. Where they show an amount before a dish on kitchen paper or the bag slip, section 8 replaces them.
 
 | Task | State |
 | --- | --- |
 | 1 the function, 2 receipts and invoices, 3 kitchen paper and the bag slip, 4 words | built |
-| 5 the amount after the dish, 6 the other checks, 7 words, labels and pictures | to do |
+| 5 the amount after the dish, 6 the other checks, 7 words, labels and pictures | built |
 ## 1. Reuse search
 `rg` over `packages`, `apps`, `docs`: `quantityText|quantityForDisplay|quantityLead|formatNameWithQuantity|formatQuantityName`, `unitName|unit_name`, `hardwareUnit`, `extraLabel\(|ticketName\(`, `emitItem\(|\.qty`, `esc\(\)`, `perUnit`, `ticketLinesFrom|receiptLines\(`, `\bkg\b` in tests and guides.
 
@@ -94,7 +94,7 @@ Typing never switches to kilograms: `1.25` kg opens again as `1250`.
 
 On 58 mm the name takes one line and its figures the next, which is what the table already does when its columns run out of room.
 
-**Screens until pull request 4.** They keep saying `0.2 kg`, which is true. One exception: when an extra is cancelled, the kitchen screen's notice repeats the words saved for the slip, so it says `150 g HAM` at once. Another, found in review: the till's picture of a receipt (`till-receipt-preview.ts`) is drawn from the same document as the paper, so it reads `200 g` and `90,00 € / kg` at once. The box's reply after a payment gains the code; the till does not read it.
+**Screens until pull request 4.** They keep saying `0.2 kg`, which is true. One exception: a cancelled extra's notice is saved already converted, so the kitchen screen says `150 g HAM` at once. The slip has its own wording (section 8). Another, found in review: the till's picture of a receipt (`till-receipt-preview.ts`) is drawn from the same document as the paper, so it reads `200 g` and `90,00 € / kg` at once. The box's reply after a payment gains the code; the till does not read it.
 **Not changed:** the daily report's bare numbers (design, section 5), and lines saved without a code, such as the demo's past sales.
 ## 4. Tasks
 Run `pnpm --filter <package> exec vitest run <file> --maxWorkers=2 --reporter=default`, one at a time. See each new check fail as described, then change the code.
@@ -119,7 +119,7 @@ Files: `kitchen-ticket.ts`, `kitchen-ticket-items.ts`, `kitchen-ticket-correctio
 - **DESIGN.md is lane P's.** Put `Design rule change:` lines in the pull request for its Quantities and weights section: the kitchen, invoice and receipt examples in kilograms below one, and `81,82/kg` against `81,82 € / kg`.
 ### Finish
 - **Must pass with no edit:** `@waitron/fiscal-verifactu` `src/write-path.e2e.test.ts` (the golden record) and `src/inmutabilidad.test.ts`; `@waitron/core` `src/record-sale.test.ts`. All 113 pass on the prototype.
-- `scripts/product-file-size.test.ts` at the root: `kitchen-ticket-corrections.ts`, `kitchen-ticket.ts` and `receipt-facts.ts` are between 845 and 880 lines, limit 1,000. Then `/finish-branch`, with pictures of a receipt, both invoices, a kitchen ticket and a bag slip, one of them with an amount of 1 kg or more. Lane P reads them, and the owner sees them before landing (the watcher, 19:44).
+- `scripts/product-file-size.test.ts` at the root: `kitchen-ticket-corrections.ts`, `kitchen-ticket.ts` and `receipt-facts.ts` are between 850 and 895 lines, limit 1,000. Then `/finish-branch`, with pictures of a receipt, both invoices, a kitchen ticket and a bag slip, one of them with an amount of 1 kg or more. Lane P reads them, and the owner sees them before landing (the watcher, 19:44).
 ## 5. Checks that change on purpose
 Found by running the prototype against all of `orders-sales` and 111 server test files (5,743 tests, 15 failures) picked for naming a unit, a receipt, an invoice or a kitchen ticket. I then rewrote the function's arithmetic and ran only `orders-sales` and the table again. The rest of the server suite was not run.
 
@@ -148,7 +148,7 @@ Files without a folder are in `apps/server/src`. Two fixtures change and keep th
 5. **The bag slip** gains the unit of every dish not sold by the piece, a venue's own unit included, as kitchen paper has it. It prints none today, for any dish. (First planned for Waitron's own units only; changed after lane P's read, 24 December 2026.)
 6. **A weighed extra** prints no price per kilogram on a receipt, as today. The design asks for one under a dish.
 ## 7. Size and who lands it
-The prototype added 111 lines of product code, and tasks 1 to 4 as built add 164. Section 8 adds about 88 more, and changes about 725 lines of tests. **The test figure below is far above the 330 lines the watcher cleared at 21:00, and needs its yes.** **The owner lands it**, as the design says; `*invoice*` and `*fiscal*` files are on the landing gate's fiscal list.
+The prototype added 111 lines of product code, and tasks 1 to 4 as built add 164. Section 8 adds about 88 more, and about 875 lines of tests. **The whole pull request adds about 1,170 test lines; the watcher accepted that on 25 December 2026, 00:05.** **The owner lands it**, as the design says; `*invoice*` and `*fiscal*` files are on the landing gate's fiscal list.
 
 ## 8. Amount after the dish, on kitchen paper and the bag slip (owner, 24 Dec 21:25)
 Owner, verbatim: "the first two show the quantities before the dish, while the others show it after the dish. i think the quantity should be after the dish; then, asked how far: Paper only". The first two were the kitchen ticket and the bag slip. The watcher, 21:25: weights and counts alike, extras too, on every kitchen ticket and slip; one counted dish keeps its count; one pull request if product lines stay near 80. They came to about 66, and the word on HOLD CHANGED adds 22. "Tried" here means I made the change in this worktree, ran the tests, and took it out again.
@@ -196,7 +196,7 @@ All other files of the list below. A script that turns `N × NAME` round inside 
 
 **Eighteen checks that something is not printed would pass for nothing** if left as they are. Turn each round, and see it fail once with the line present: `collect-at-counter:407`, `kitchen-print.extras:687, 961, 962` (962 becomes `/\+ CRM$/m`), `kitchen-print.portions:271`, `kitchen-print.shared-printers:720`, `kitchen-request.edit:216`, `kitchen-request.release:172, 175`, `order-group-transfer:136`, `split-bill:570`, `unpaid-departure-kitchen:846, 1065`, `waiting-course-copy:2518, 2576, 2581, 2918, 2920`.
 
-**The list, found by running it.** I ran the 528 server test files that mention printing or `×`: 495 cases failed for this change, in 62 files, and one other because this worktree has no Litestream installed. CI runs the rest. In `apps/server/src`, with lines changed where 10 or more: `kitchen-ticket` 116, `move-merge` 84, `waiting-course-copy` 75, `order-group-hold-paper` 55, `kitchen-print.shared-printers` 26, `kitchen-print.extras` 25, `kitchen-request.hold-paper` 24, `kitchen-ticket.paper` 21, `pass-release` 18, `kitchen-print` 17, `order-group-transfer` 14, `kitchen-print.portions` 13, `kitchen-ticket.kitchen-note`, `kitchen-ticket.language` and `order-group-release` 11 each, `adjustments-extra-cancel` 10. The other 46, under 10 each, are in the Land-check. Plus `station-editor.test.ts:786-787` in `packages/venue-service`.
+**The list, found by running it.** I ran the 528 server test files that mention printing or `×`: 495 cases failed for this change, in 62 files, and one other because this worktree has no Litestream installed. CI runs the rest. In `apps/server/src`, with lines changed where 10 or more: `kitchen-ticket` 116, `move-merge` 84, `waiting-course-copy` 75, `order-group-hold-paper` 55, `kitchen-print.shared-printers` 26, `kitchen-print.extras` 25, `kitchen-request.hold-paper` 24, `kitchen-ticket.paper` 21, `pass-release` 18, `kitchen-print` 17, `order-group-transfer` 14, `kitchen-print.portions` 13, `kitchen-ticket.kitchen-note`, `kitchen-ticket.language` and `order-group-release` 11 each, `adjustments-extra-cancel` 10. The other 46, under 10 each, are in the Land-check. Plus `station-editor.test.ts:786-787` in `packages/venue-service`. The search missed `kitchen-language.look.test.ts:146`.
 
 **Must not change:** `station-queue` tests and every other till test; receipts and invoices, also inside listed files (`order-portions.adjustments:528-623`, `close-without-paying-api:1976`); the group summaries (`order-group-release:78-82`); and the golden record, `inmutabilidad.test.ts` and `record-sale.test.ts` (113 cases, passed with the change in).
 ### Task 7. Words, labels and pictures
@@ -229,6 +229,7 @@ files:
 - apps/server/src/kept-bill-lines.test.ts
 - apps/server/src/kitchen-delete.integration.test.ts
 - apps/server/src/kitchen-language.boundaries.test.ts
+- apps/server/src/kitchen-language.look.test.ts
 - apps/server/src/kitchen-print*.test.ts
 - apps/server/src/kitchen-request.alerts.test.ts
 - apps/server/src/kitchen-request.cancel.test.ts
@@ -277,6 +278,7 @@ files:
 - apps/server/src/working-order-pricing.test.ts
 - apps/server/src/working-order-removal.ts
 - docs/backlog.md
+- docs/backlog/till.md
 - docs/developers/design-system.md
 - docs/developers/shared-pieces.md
 - docs/superpowers/plans/2026-12-24-a-a2364-3-paper-and-invoices.md

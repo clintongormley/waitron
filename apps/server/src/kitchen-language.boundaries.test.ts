@@ -249,7 +249,7 @@ describe("A964 language boundaries", () => {
       await inTx(v, (tx) =>
         enqueueExtraCancelled(tx, v.cfg, p.tabId, heldTarget, {
           label: "Pickles",
-          noticeLabel: "Pickles",
+          noticeLabel: "Pickles on the notice",
         }),
       );
       const extra = printedLines((await v.db.select().from(printJobs)).at(-1)!.payload);

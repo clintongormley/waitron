@@ -580,7 +580,7 @@ describe("dish extras on kitchen tickets", () => {
     expect(paper(printers.grill)).toContain("BURG × 1");
     expect(paper(printers.grill)).toContain("+ CHED");
     expect(paper(printers.grill)).toContain("> with CHIPS from Fryer");
-    expect(paper(printers.grill)).not.toContain("+ Chips");
+    expect(paper(printers.grill)).not.toContain("+ CHIPS");
     expect(paper(printers.fryer)).toContain("CHIPS × 1");
     expect(
       printedLines(jobs.find((job) => job.printerId === printers.fryer)!.payload).filter((line) =>
@@ -753,7 +753,7 @@ describe("dish extras on kitchen tickets", () => {
     const fryer = decodeTicket(jobs.find((job) => job.printerId === printers.fryer)!.payload);
     expect(grill).toContain("*** HOLD ***");
     expect(grill).toContain("> with CHIPS from Fryer");
-    expect(grill).not.toContain("+ Chips");
+    expect(grill).not.toContain("+ CHIPS");
     expect(fryer).toContain("*** HOLD ***");
     expect(
       printedLines(jobs.find((job) => job.printerId === printers.fryer)!.payload).filter((line) =>
@@ -918,7 +918,7 @@ describe("dish extras on kitchen tickets", () => {
 
   it("badges an extra's PER-DISH count when it exceeds one, leaving a single pick's line unchanged", async () => {
     // A child line stores the combined quantity (dish × pick); the ticket shows the per-dish count as
-    // an ASCII "xN" suffix only when it exceeds 1.
+    // `× N` after the name only when it exceeds 1.
     const { cfg } = await setupVenue();
     const { printerId, jobs } = await asApp(async (tx) => {
       const kitchenStation = await createStation(tx, { name: "Kitchen", isDefault: true });
