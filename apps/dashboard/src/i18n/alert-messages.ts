@@ -30,13 +30,6 @@ const SUBMISSION_STOPPED_WORDS = {
   "gl-ES": "Detívose o envío de rexistros fiscais. Rexistros que precisan atención: {count}.",
 };
 
-const CERTIFICATE_EXPIRING_WORDS = {
-  en: "The AEAT certificate expires on {date:date}, in {days} day(s). Install the new one in Venue settings before then, or fiscal records will wait.",
-  es: "El certificado de la AEAT caduca el {date:date}, dentro de {days} día(s). Instala el nuevo en Ajustes del local antes de esa fecha o los registros fiscales quedarán en espera.",
-  "gl-ES":
-    "O certificado da AEAT caduca o {date:date} (días que quedan: {days}). Se non instalas o novo en «Axustes do local» antes desa data, os rexistros fiscais quedarán en espera.",
-};
-
 type Words = {
   readonly en: string;
   readonly es: string;
@@ -973,14 +966,20 @@ export const ALERT_MESSAGES: Readonly<
       "Os rexistros fiscais están en espera porque non hai ningún certificado da AEAT instalado. Instálao en «Axustes do local».",
   },
   "fiscal.certificate_expiring": {
-    ...CERTIFICATE_EXPIRING_WORDS,
+    en: "The AEAT certificate expires on {date:date}, in {days} days. Install the new one in Venue settings before then, or fiscal records will wait.",
+    es: "El certificado de la AEAT caduca el {date:date}, dentro de {days} días. Instala el nuevo en Ajustes del local antes de esa fecha o los registros fiscales quedarán en espera.",
+    "gl-ES":
+      "O certificado da AEAT caduca o {date:date} (días que quedan: {days}). Se non instalas o novo en «Axustes do local» antes desa data, os rexistros fiscais quedarán en espera.",
     "ca-ES":
       "El certificat de l’AEAT caduca el {date:date}, d’aquí a {days} dies. Instal·la el nou a «Ajustos del local» abans del venciment o els registres fiscals quedaran en espera.",
     "ca-ES-valencia":
       "El certificat de l’AEAT caduca el {date:date}, d’ací a {days} dies. Instal·la el nou a «Ajustos del local» abans del venciment o els registres fiscals quedaran en espera.",
     one: {
       param: "days",
-      ...CERTIFICATE_EXPIRING_WORDS,
+      en: "The AEAT certificate expires on {date:date}, in {days} day. Install the new one in Venue settings before then, or fiscal records will wait.",
+      es: "El certificado de la AEAT caduca el {date:date}, dentro de {days} día. Instala el nuevo en Ajustes del local antes de esa fecha o los registros fiscales quedarán en espera.",
+      "gl-ES":
+        "O certificado da AEAT caduca o {date:date} (días que quedan: {days}). Se non instalas o novo en «Axustes do local» antes desa data, os rexistros fiscais quedarán en espera.",
       "ca-ES":
         "El certificat de l’AEAT caduca el {date:date}, d’aquí a {days} dia. Instal·la el nou a «Ajustos del local» abans del venciment o els registres fiscals quedaran en espera.",
       "ca-ES-valencia":
