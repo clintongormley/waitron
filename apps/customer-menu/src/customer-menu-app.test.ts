@@ -3460,20 +3460,15 @@ async function seatedBasket(
       sends.push(init!);
       if (refusal === "wait")
         return new Response(null, { status: 429, headers: { "Retry-After": "61" } });
-      if (refusal && refusal !== "allergy") {
+      if (refusal && !refusal.startsWith("allergy")) {
         if (refusal === "bill.closed") bill.billId = "merged";
         return Response.json({ error: { code: refusal, params: {} } }, { status: 409 });
       }
-      if (sends.length === 1)
-        return Response.json(
-          {
-            error: {
-              code: "order.changed",
-              params: refusal === "allergy" ? newAllergy : await quote("8.00").json(),
-            },
-          },
-          { status: 409 },
-        );
+      if (sends.length === 1) {
+        const params = refusal === "allergy" ? newAllergy : await quote("8.00").json();
+        if (refusal === "allergy-price") params.warnings = newAllergy.warnings;
+        return Response.json({ error: { code: "order.changed", params } }, { status: 409 });
+      }
       return Response.json({ table: {}, lineIds: ["pepper"] });
     }
     if (url === "/_order/api/check") {
@@ -3654,13 +3649,21 @@ const newAllergy = {
   warnings: [{ key: "0", allergens: ["milk"] }],
 };
 
-it("opens the new allergy warning as soon as Send is refused", async () => {
-  const { release, quote } = await seatedBasket({ askGuests: false }, "allergy");
-  release(quote("7.00"));
-  await expect.element(page.getByText("The total has changed to €7.00.")).toBeVisible();
-  await page.getByRole("button", { name: "Send to the kitchen" }).click();
-  await expect.element(page.getByRole("alert"), { timeout: 1200 }).toHaveTextContent("Milk");
-});
+it.each(["allergy", "allergy-price"])(
+  "opens the new warning on Send refusal (%s)",
+  async (reason) => {
+    const { release, quote } = await seatedBasket({ askGuests: false }, reason);
+    release(quote("7.00"));
+    await expect.element(page.getByText("The total has changed to €7.00.")).toBeVisible();
+    await page.getByRole("button", { name: "Send to the kitchen" }).click();
+    const alerts = page.getByRole("alert");
+    await expect
+      .element(alerts.getByText("Milk", { exact: true }), { timeout: 1200 })
+      .toBeVisible();
+    if (reason === "allergy-price")
+      await expect.element(page.getByText("The total has changed to €8.00.")).toBeVisible();
+  },
+);
 
 it("sends only the allergy warnings shown for the checked dishes", async () => {
   const { release, sends, checks } = await seatedBasket({ askGuests: false });
