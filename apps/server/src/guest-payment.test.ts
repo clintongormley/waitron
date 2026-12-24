@@ -4,6 +4,7 @@ import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { billPayments, floorZones } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { payments } from "@waitron/payments";
 import { decimal } from "@waitron/shared";
 import { provisionBillVenue, seatedWith, takeCashContribution } from "./testing/bill-venue.js";
 import { scanTable } from "./testing/guest-scan.js";
@@ -68,6 +69,20 @@ it("two phones press Everything after a waiter takes cash", async () => {
   expect(
     (await db.select().from(billPayments)).filter((row) => row.source === "customer"),
   ).toMatchObject([{ phoneId: visit.phoneId, applied: 1650, tip: 0, state: "pending" }]);
+  const url = `/api/working-orders/${workingOrderId}/payments`;
+  const headers = { cookie: venue.cookie };
+  const cancel = (cookie: string) =>
+    venue.app.request(`${url}/${id}/cancel`, { method: "POST", headers: { cookie } });
+  expect((await cancel(venue.cookieNoCard)).status).toBe(403);
+  expect(await (await cancel(venue.cookie)).json()).toEqual({ outcome: "requested" });
+  expect(await db.select().from(payments)).toMatchObject([
+    { paymentRef: saved.paymentRef, cancelRequestedAt: expect.any(String) },
+  ]);
+  expect(await (await venue.app.request(url, { headers })).json()).toMatchObject({
+    payments: expect.arrayContaining([
+      expect.objectContaining({ submissionId: id, entry: "online", state: "pending" }),
+    ]),
+  });
 });
 
 it("only the payer sees the checkout link and can stop the payment", async () => {
