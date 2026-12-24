@@ -86,6 +86,21 @@ describe("the canonical string the amendment hash digests", () => {
   const digestOf = (canonical: string): string =>
     createHash("sha256").update(canonical, "utf8").digest("hex").toUpperCase();
 
+  it("keeps the staff chain and encodes a missing day-close actor as an empty field", () => {
+    const first = computeAmendmentHash(base);
+    expect(first).toBe("6709B105BA8B3B5A8147355ADFF4383876C7885E3C52AE8F61B455F8F9CB3700");
+    const job = {
+      ...base,
+      capturedBySource: "business_day_close",
+      capturedByDeviceId: null,
+    } as const;
+    const second = computeAmendmentHash({ ...job, sequenceNo: 2, prevEntryHash: first });
+    expect(second).toBe("D903786D35500D016A2BA54793980AACA184458B094C54E33077D1BF88A6A948");
+    expect(
+      computeAmendmentHash({ ...job, sequenceNo: 3, actorId: null, prevEntryHash: second }),
+    ).toBe("52F45822A0A1F37C0B2C15F01A01A742EB744CFA08A751DA812F665D7659D512");
+  });
+
   it("digests the genesis shape to the hand-built canonical string", () => {
     expect(computeAmendmentHash(base)).toBe(
       digestOf(

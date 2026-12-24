@@ -17,9 +17,7 @@ export interface AmendmentHashInput {
   sequenceNo: number;
   workingOrderId: string;
   kind: "order_placed" | "order_cancelled";
-  /** The accountable actor (the operator uuid from the open session) — hashed so it cannot be
-   * silently re-pointed past the immutability floor. */
-  actorId: string;
+  actorId: string | null;
   /** The contestable reason (art. 29.2.j) — null on `order_placed`, required by the app for
    * `order_cancelled`. Hashed as the empty string when null. */
   reason: string | null;
@@ -78,7 +76,7 @@ function canonicalString(input: AmendmentHashInput): string {
     ["SequenceNo", String(input.sequenceNo)],
     ["WorkingOrderId", input.workingOrderId],
     ["Kind", input.kind],
-    ["ActorId", input.actorId],
+    ["ActorId", input.actorId ?? ""],
     ["Reason", input.reason ?? ""],
     ["CapturedBySource", input.capturedBySource],
     ["CapturedByDeviceId", input.capturedByDeviceId ?? ""],

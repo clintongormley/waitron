@@ -638,6 +638,35 @@ describe("core backup source binding", () => {
     expect(await verify()).toBe(false);
   });
 
+  it("accepts a placement by the box but rejects a malformed actor in its place", async () => {
+    seedOrderContext();
+    await withTransaction(before.db, (tx) =>
+      appendOrderAmendment(tx, {
+        workingOrderId: "order",
+        kind: "order_placed",
+        actorId: null,
+        reason: null,
+        origin: jobOrigin("business_day_close"),
+        capturedByNodeId: "source",
+        eventAt: new Date("2026-10-20T00:00:00Z"),
+        eventOffsetMinutes: 0,
+      }),
+    );
+    copyTable(before.db, after.db, "order_amendments");
+    expect(await verify()).toBe(true);
+    for (const db of [before.db, after.db]) {
+      const restore = dropTriggers(db, "order_amendments");
+      db.run(sql`pragma foreign_keys = off`);
+      try {
+        db.run(sql`update order_amendments set actor_id = x'01'`);
+      } finally {
+        restore();
+        db.run(sql`pragma foreign_keys = on`);
+      }
+    }
+    expect(await verify()).toBe(false);
+  });
+
   it("walks every order amendment chain, including historical middle damage", async () => {
     seed();
     await seedPerson(before.db, { id: "operator" });

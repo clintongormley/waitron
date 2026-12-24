@@ -212,7 +212,12 @@ async function amendmentsValid(query: BackupQuery): Promise<boolean> {
       row.is_first_entry !== (sequence === 1 ? 1n : 0n) ||
       row.prev_entry_hash !== previous ||
       (kind !== "order_placed" && kind !== "order_cancelled") ||
-      actorId === null ||
+      (actorId === null &&
+        (row.actor_id !== null ||
+          kind !== "order_placed" ||
+          source !== "business_day_close" ||
+          row.reason !== null ||
+          row.captured_by_device_id !== null)) ||
       nodeId === null ||
       at === null ||
       !Number.isFinite(Date.parse(at)) ||

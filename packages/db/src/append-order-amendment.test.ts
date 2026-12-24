@@ -167,6 +167,24 @@ describe("order_amendments append helper", () => {
     expect(rows[0]).toMatchObject({ capturedBySource: "device", capturedByDeviceId: deviceA1 });
   });
 
+  it("links a box placement without changing earlier staff entries", async () => {
+    const order = await openOrder(nodeA);
+    const input = genesisA(order);
+    await inTx((tx) => appendOrderAmendment(tx, input));
+    const prior = await readAmendments(order);
+    await inTx((tx) =>
+      appendOrderAmendment(tx, {
+        ...input,
+        actorId: null,
+        origin: jobOrigin("business_day_close"),
+      }),
+    );
+    const rows = await readAmendments(order);
+    expect(rows.slice(0, -1)).toEqual(prior);
+    expect(rows[1]).toMatchObject({ actorId: null, prevEntryHash: prior[0]!.entryHash });
+    expect(verifyAmendmentChain(rows)).toEqual({ ok: true });
+  });
+
   it("records a job's amendment with no device, and the chain verifies", async () => {
     const order = await openOrder(nodeA);
     await inTx((tx) =>

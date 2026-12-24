@@ -3426,10 +3426,16 @@ for (const locale of ["en", "es"] as const) {
         );
         for (const row of Object.values(rows)) for (const name of names) row[name] = value;
       }
+      expected[phase].tables.parties!.columns.find(
+        (column) => column.name === "opened_by",
+      )!.notnull = 0;
+      const amendments = expected[phase].tables.order_amendments!;
+      amendments.columns.find((column) => column.name === "actor_id")!.notnull = 0;
       const groups = expected[phase].tables.order_groups!;
       groups.columns.find((column) => column.name === "submitted_by")!.notnull = 0;
       for (const [table, before, name] of [
         ["order_groups", "remind_at", "submitted_by_customer"],
+        ["parties", "closed_at", "opened_by_customer"],
         ["parties", "allergy_answered_by", "allergy_answered_by_customer"],
         ["working_orders", "allergy_answered_by", "allergy_answered_by_customer"],
       ] as const) {

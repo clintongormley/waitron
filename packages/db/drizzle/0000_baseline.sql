@@ -320,7 +320,7 @@ CREATE TABLE `order_amendments` (
 	`working_order_id` text NOT NULL,
 	`sequence_no` integer NOT NULL,
 	`kind` text NOT NULL,
-	`actor_id` text NOT NULL,
+	`actor_id` text,
 	`reason` text,
 	`captured_by_source` text NOT NULL,
 	`captured_by_device_id` text,
@@ -334,6 +334,8 @@ CREATE TABLE `order_amendments` (
 	FOREIGN KEY (`captured_by_device_id`) REFERENCES `devices`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`captured_by_node_id`) REFERENCES `nodes`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`actor_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
+	CONSTRAINT "order_amendments_actor_ck" CHECK("order_amendments"."actor_id" is not null or ("order_amendments"."kind" = 'order_placed'
+          and "order_amendments"."captured_by_source" = 'business_day_close' and "order_amendments"."reason" is null)),
 	CONSTRAINT "order_amendments_sequence_no_ck" CHECK("order_amendments"."sequence_no" > 0),
 	CONSTRAINT "order_amendments_kind_ck" CHECK("order_amendments"."kind" in ('order_placed', 'order_cancelled')),
 	CONSTRAINT "order_amendments_captured_by_source_ck" CHECK("order_amendments"."captured_by_source" in ('device', 'dashboard', 'fiscal_filing', 'payment_check', 'kitchen_timer', 'demo_seed', 'readiness_test', 'operator_script', 'business_day_close', 'handover_return')),
@@ -575,7 +577,8 @@ CREATE TABLE `parties` (
 	`guest_count` integer,
 	`state` text DEFAULT 'open' NOT NULL,
 	`opened_at` text NOT NULL,
-	`opened_by` text NOT NULL,
+	`opened_by` text,
+	`opened_by_customer` integer DEFAULT false NOT NULL,
 	`closed_at` text,
 	`closed_by` text,
 	`merged_into_party_id` text,
@@ -599,6 +602,7 @@ CREATE TABLE `parties` (
 	FOREIGN KEY (`opened_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`closed_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`allergy_answered_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
+	CONSTRAINT "parties_opener_ck" CHECK(("parties"."opened_by" is null) = "parties"."opened_by_customer"),
 	CONSTRAINT "parties_allergy_answer_ck" CHECK("parties"."allergy_answer" in ('none', 'allergies')),
 	CONSTRAINT "parties_allergy_answered_ck" CHECK(("parties"."allergy_answer" is null and "parties"."allergy_answered_by" is null and "parties"."allergy_answered_at" is null and "parties"."allergy_answered_by_customer" = 0)
           or ("parties"."allergy_answer" is not null and "parties"."allergy_answered_at" is not null

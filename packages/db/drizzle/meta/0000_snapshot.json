@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "2186dfd1-908f-430a-a594-46b4de89e30d",
+  "id": "9d397c4d-57d4-47af-a5f7-55345238a47d",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -2117,7 +2117,7 @@
           "name": "actor_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "reason": {
@@ -2258,6 +2258,10 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {
+        "order_amendments_actor_ck": {
+          "name": "order_amendments_actor_ck",
+          "value": "\"order_amendments\".\"actor_id\" is not null or (\"order_amendments\".\"kind\" = 'order_placed'\n          and \"order_amendments\".\"captured_by_source\" = 'business_day_close' and \"order_amendments\".\"reason\" is null)"
+        },
         "order_amendments_sequence_no_ck": {
           "name": "order_amendments_sequence_no_ck",
           "value": "\"order_amendments\".\"sequence_no\" > 0"
@@ -3752,8 +3756,16 @@
           "name": "opened_by",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
+        },
+        "opened_by_customer": {
+          "name": "opened_by_customer",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         },
         "closed_at": {
           "name": "closed_at",
@@ -3958,6 +3970,10 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {
+        "parties_opener_ck": {
+          "name": "parties_opener_ck",
+          "value": "(\"parties\".\"opened_by\" is null) = \"parties\".\"opened_by_customer\""
+        },
         "parties_allergy_answer_ck": {
           "name": "parties_allergy_answer_ck",
           "value": "\"parties\".\"allergy_answer\" in ('none', 'allergies')"
