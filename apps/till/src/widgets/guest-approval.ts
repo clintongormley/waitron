@@ -81,6 +81,7 @@ export function guestApproval(
     ${trackDialog()}
     .open=${true}
     .heading=${order.table}
+    fixed-heading
     description-subtitle
     .description=${[order.room, order.guests == null ? "" : countText(order.guests, "table.menu_guests", "table.menu_guest")].filter(Boolean).join(" · ")}
     @wt-close=${close}

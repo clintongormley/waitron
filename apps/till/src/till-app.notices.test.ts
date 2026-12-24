@@ -284,6 +284,36 @@ describe("the staff notices an open till keeps", () => {
     },
   );
 
+  it("keeps the table, allergies and total in place while scrolling a long order", async () => {
+    const { el, api } = await mountAtPin(vi.fn().mockResolvedValue(withNotices([])));
+    const order = { ...waiting, lines: Array(24).fill(waiting.lines[0]) };
+    const client = new TillApi("", async () => Response.json([order]));
+    api.getGuestOrders = client.getGuestOrders.bind(client);
+    await signIn(el);
+    await settle(el);
+    pastEarlyPress();
+    await userEvent.click(
+      strip(el).node!.shadowRoot!.querySelector("[data-order-strip] wt-button")!,
+    );
+    const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+    await dialog.updateComplete;
+    const last = dialog.querySelectorAll(".review-line")[23]!;
+    const fixed = () =>
+      [
+        dialog.shadowRoot!.querySelector("h2")!,
+        dialog.querySelector(".review-summary")!,
+        dialog.querySelector("dl")!,
+      ].map((node) => node.getBoundingClientRect().top);
+    const before = fixed();
+    const area = scrollAreaOf(last);
+    area.scrollTop = area.scrollHeight;
+    expect(area.scrollTop).toBeGreaterThan(0);
+    expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      area.getBoundingClientRect().bottom + 1,
+    );
+    expect(fixed()).toEqual(before);
+  });
+
   it.each(["accept", "decline"])("shows the quote and guards a press before %s", async (kind) => {
     const { el, api } = await mountAtPin(vi.fn().mockResolvedValue(withNotices([])));
     const answers: unknown[] = [];
