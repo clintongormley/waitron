@@ -275,8 +275,8 @@ larger sizes and weights of its own (Patterns, "The kitchen card").
   contract's "Typography roles" table.
 - **Control** (400): text inside fields starts at 14px with a mouse and 16px on touch at the
   normal browser size. It follows larger inherited or venue text.
-- **Label** (600, 0.75rem, uppercase with 0.04em spacing for group labels): group labels and
-  navigation group headers; field labels use the same size at normal weight in muted ink.
+- **Label** (600, 0.75rem, uppercase with 0.04em spacing for group labels): group labels; field
+  labels use the same size at normal weight in muted ink.
 - **On the till**, hierarchy comes from five sizes and three weights, plus the money figures.
   Label 12: group labels, map captions, small lines. Body 14: running text, the line under a name,
   a menu or list row that holds only its label, every price on a tile or an order row (new and
@@ -544,9 +544,14 @@ be found is solid teal from the start.
 
 ### Navigation
 
-- **Dashboard sidebar:** flat text rows in muted ink on the page grey; hover brings full ink and a
-  white surface. The current page is bold teal text with a teal leading edge and no fill. Group
-  headers are small, uppercase and teal, each a collapsible toggle; a search box sits on top.
+- **Dashboard sidebar:** a search box, then Overview and Bookings, a thin line, and the sections.
+  Section names, Overview and Bookings are bold (600) 14 px full ink in sentence case, each after an
+  18 px icon in muted ink; a section opens and closes with the muted arrow at its right. A section's
+  pages are 14 px flat rows in muted ink on the page grey, with no icon, their text starting under
+  its name; hover brings full ink and a white surface. Teal marks only the current page: bold teal
+  text, a teal leading edge and a raised band across the row, white in the light theme. Its
+  section's icon is in full ink. No icon is drawn in teal. Owner, 26 Nov 2026: the look approved
+  (A1606), then "Add the band, then land" (#4447).
 - **Tabs:** the selected tab carries a teal underline, the same idea as the sidebar's edge. A tab
   holding an invalid setting shows its label in the danger colour with the warning triangle after
   it, whether or not it is selected; when selected it keeps the teal underline. A Help badge comes
