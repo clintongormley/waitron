@@ -1,3 +1,6 @@
+import { OrderBar } from "./guest-order-alert.js";
+import type { GuestOrder } from "./api/floor-api.js";
+import { trackDialog } from "./widgets/track-dialog.js";
 import { needsReceiptChoice } from "./widgets/pay-delivery.js";
 import { READ_LIMIT_MS as FLOOR_POLL_LIMIT_MS } from "./api/till-request.js";
 import { TillScreenBodies } from "./till-screen-bodies.js";
@@ -1454,8 +1457,14 @@ export class TillApp extends TillStartup {
     ].filter((id) => id !== "");
   }
   @state() private pinClockNotice?: StaffNotice;
+  readonly #orderBar = new OrderBar<Extract<GuestOrder, { alert: boolean }>>(
+    this,
+    (order) => order.submissionId,
+  );
+  #requestedTable?: string;
+  @state() private reviewingOrder?: string;
   @state() private waitingTables: string[] = [];
-  @state() private guestOrders: import("./api/floor-api.js").GuestOrder[] = [];
+  @state() private guestOrders: GuestOrder[] = [];
   @state() private pinNotices: StaffNotice[] = [];
 
   @state() private tableSelectedMenuId = "";
@@ -1906,6 +1915,15 @@ export class TillApp extends TillStartup {
       if (labels.length || this.waitingTables.length) this.waitingTables = labels;
     },
     setGuestOrders: (orders) => {
+      if (this.#requestedTable !== undefined) {
+        const matches = orders.filter(
+          (order) => "alert" in order && order.alert && order.table === this.#requestedTable,
+        );
+        this.reviewingOrder = matches.length === 1 ? matches[0]?.submissionId : undefined;
+        this.#requestedTable = undefined;
+      }
+      if (!orders.some((order) => "alert" in order && order.submissionId === this.reviewingOrder))
+        this.reviewingOrder = undefined;
       if (orders.length || this.guestOrders.length) this.guestOrders = orders;
     },
     staffNotices: () => this.staffNotices,
@@ -2613,6 +2631,9 @@ export class TillApp extends TillStartup {
   }
 
   override willUpdate(changed: PropertyValues): void {
+    this.#orderBar.update(
+      this.guestOrders.flatMap((order) => ("alert" in order && order.alert ? [order] : [])),
+    );
     this.#restore.decide(!this.hasUpdated);
     if (changed.has("activeTabKey") || changed.has("drill") || changed.has("api"))
       this.#kitchenEntryCounts.close();
@@ -6033,6 +6054,19 @@ export class TillApp extends TillStartup {
     );
   }
 
+  #renderGuestReview() {
+    const order = this.guestOrders.find((row) => row.submissionId === this.reviewingOrder);
+    if (!order || !("alert" in order)) return nothing;
+    return html`<wt-dialog
+      ${trackDialog()}
+      .open=${true}
+      .heading=${[order.room, order.table].join(" · ")}
+      @wt-close=${() => {
+        this.reviewingOrder = undefined;
+      }}
+    ></wt-dialog>`;
+  }
+
   #renderPaymentsPaused() {
     const notice = pausingNotice(this.staffNotices);
     if (!this.paymentsPausedOpen || notice === undefined) return nothing;
@@ -6054,6 +6088,17 @@ export class TillApp extends TillStartup {
         : this.staffNotices;
     return html`<till-notice-strip
         slot="notices"
+        .orders=${
+          wordsOnly
+            ? []
+            : this.#orderBar.rows.map((order) => ({
+                room: order.room,
+                table: order.table,
+                review: () => {
+                  this.reviewingOrder = order.submissionId;
+                },
+              }))
+        }
         .notices=${notices}
         .checkTimeOffered=${this.checkTimeOffered}
         .canOpenDrawer=${this.#mayOpenDrawer}
@@ -6141,6 +6186,10 @@ export class TillApp extends TillStartup {
         .loggedOutByOther=${this.#lockedForRefusedPerson}
         .clockNotice=${this.pinClockNotice}
         .changedOwnPinFor=${this.ownPinChangedFor}
+        .waitingTables=${this.waitingTables}
+        .reviewTable=${(table: string) => {
+          this.#requestedTable = table;
+        }}
         .notices=${this.pinNotices}
         .pinFeedback=${this.pinHandover}
         @check-again=${() => void this.router?.checkNow()}
@@ -6201,7 +6250,8 @@ export class TillApp extends TillStartup {
             )
           : nothing
       }
-      ${this.#renderPaymentsPaused()} ${this.#renderDiskStop(coveringSignIn)}
+      ${this.#renderGuestReview()} ${this.#renderPaymentsPaused()}
+      ${this.#renderDiskStop(coveringSignIn)}
       <div
         class="app"
         @counter-new-order=${() => {

@@ -115,6 +115,23 @@ afterEach(() => {
 });
 
 describe("till-lock-screen", () => {
+  it("keeps the keys still while typing a PIN", async () => {
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
+      api: stubApi(),
+      deviceId: "till",
+    });
+    await flush(el);
+    click(el, '[data-person="p1"]');
+    await flush(el);
+    await press(el, "1");
+    el.waitingTables = ["Table 12"];
+    await flush(el);
+    expect(query(el, "till-notice-strip")).toBeNull();
+    await press(el, "backspace");
+    await flush(el);
+    expect(query(el, "till-notice-strip")).toBeVisible();
+  });
+
   it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
     "shows a failed recovery email and the wait in the code prompt’s place in %s",
     async (locale) => {

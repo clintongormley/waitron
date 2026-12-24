@@ -1,6 +1,10 @@
 import { TillApi } from "./api/client.js";
 import { liveReadFixture } from "../test/live-connection.js";
-import { usePressClock } from "./widgets/early-press.test-helpers.js";
+import {
+  usePressClock,
+  holdPressClock,
+  pastEarlyPress,
+} from "./widgets/early-press.test-helpers.js";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -112,6 +116,84 @@ describe("the staff notices an open till keeps", () => {
   afterEach(() => {
     vi.useRealTimers();
     cleanupWidgets();
+  });
+
+  it("waits for release before moving a signed-in screen and ignores a quick second tap", async () => {
+    const { el, api } = await mountAtPin(vi.fn().mockResolvedValue(withNotices([])));
+    let orders: unknown[] = [];
+    const client = new TillApi("", async () => Response.json(orders));
+    api.getGuestOrders = client.getGuestOrders.bind(client);
+    await signIn(el);
+    await settle(el);
+    holdPressClock();
+    const shell = el.shadowRoot!.querySelector("till-shell")!;
+    shell.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true }));
+    orders = [{ submissionId: "first", room: "Garden", table: "Table 12", alert: true }];
+    await poll(el);
+    const action = () => strip(el).node?.shadowRoot?.querySelector("[data-order-strip] wt-button");
+    expect(action()).toBeNull();
+    window.dispatchEvent(new PointerEvent("pointerup"));
+    await vi.waitFor(() => expect(action()).toBeVisible());
+    await userEvent.click(action()!);
+    expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull();
+    pastEarlyPress();
+    await userEvent.click(action()!);
+    expect(el.shadowRoot!.querySelector("wt-dialog")?.heading).toBe("Garden · Table 12");
+  });
+
+  it.each([true, false])(
+    "uses a locked Review only on the first authorised read (alert %s)",
+    async (alert) => {
+      const { el, api } = await mountAtPin(
+        vi.fn().mockResolvedValue({ ...withNotices([]), waitingTables: ["Table 12"] }),
+      );
+      await poll(el);
+      const lock = el.shadowRoot!.querySelector("till-lock-screen")!;
+      const bar = lock.shadowRoot!.querySelector("till-notice-strip")?.shadowRoot;
+      expect(bar?.textContent ?? "").toContain("Table 12 is waiting");
+      pastEarlyPress();
+      await userEvent.click(bar!.querySelector("wt-button")!);
+      expect(el.shadowRoot!.querySelector("wt-dialog")).toBeNull();
+      const order = { submissionId: "first", room: "Garden", table: "Table 12", alert };
+      const client = new TillApi("", async () => Response.json([order]));
+      api.getGuestOrders = client.getGuestOrders.bind(client);
+      await signIn(el);
+      await settle(el);
+      const dialog = () => el.shadowRoot!.querySelector("wt-dialog");
+      if (alert) {
+        expect(dialog()?.heading).toBe("Garden · Table 12");
+        expect(dialog()?.open).toBe(true);
+      } else {
+        expect(dialog()).toBeNull();
+        order.alert = true;
+        await poll(el);
+        expect(strip(el).node?.shadowRoot?.textContent).toContain("Garden · Table 12");
+        expect(dialog()).toBeNull();
+      }
+    },
+  );
+
+  it("reviews only an alerted order and closes it without opening the next one", async () => {
+    const { el, api } = await mountAtPin(vi.fn().mockResolvedValue(withNotices([])));
+    const first = { submissionId: "first", room: "Garden", table: "Table 12", alert: true };
+    const next = { ...first, submissionId: "second", table: "Table 17" };
+    let orders = [{ ...first, submissionId: "quiet", table: "Table 9", alert: false }, first, next];
+    const client = new TillApi("", async () => Response.json(orders));
+    api.getGuestOrders = client.getGuestOrders.bind(client);
+    await signIn(el);
+    await settle(el);
+    const bar = () => strip(el).node?.shadowRoot?.querySelector("[data-order-strip]");
+    const review = () => el.shadowRoot!.querySelector("wt-dialog");
+    expect(bar()?.textContent).toContain("Garden · Table 12");
+    expect(review()).toBeNull();
+    pastEarlyPress();
+    await userEvent.click(bar()!.querySelector("wt-button")!);
+    await settle(el);
+    expect(review()?.heading).toBe("Garden · Table 12");
+    orders = [next];
+    await poll(el);
+    expect(review()).toBeNull();
+    expect(bar()?.textContent).toContain("Table 17");
   });
 
   it("keeps only table labels at PIN and drops answered orders and signed-out details", async () => {
