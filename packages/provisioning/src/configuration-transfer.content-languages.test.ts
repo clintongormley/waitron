@@ -91,7 +91,7 @@ describe("required languages before configuration replacement", () => {
       const bundle = configurationBundle();
       // Built from menu, which has no set of its own: no set version to carry.
       bundle.modules = {};
-      bundle.tables = { zz_language_import: [{ id: "replacement" }] };
+      bundle.tables = { zz_language_import: [{ id: "00000000-0000-4000-8000-000000000001" }] };
       let seen: unknown;
       const module = {
         ...menu,

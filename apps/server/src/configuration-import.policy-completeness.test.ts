@@ -76,13 +76,13 @@ async function fixture() {
   return { installed, department, zone, bundle, versions };
 }
 
-it("imports complete policies and resolves inherited values for the remapped zone", async () => {
+it("imports complete policies and resolves inherited values for the imported zone", async () => {
   const f = await fixture();
   await withTransaction(target.db, (tx) =>
     importConfigurationTables(tx, f.bundle, ALL_MODULES, f.versions),
   );
   const [zone] = await target.db.select().from(floorZones).where(eq(floorZones.name, "Garden"));
-  expect(zone!.id).not.toBe(f.zone.id);
+  expect(zone!.id).toBe(f.zone.id);
   expect(await withTransaction(target.db, (tx) => resolveSalePolicy(tx, zone!.id))).toMatchObject({
     zoneId: zone!.id,
     departmentName: "Terrace",

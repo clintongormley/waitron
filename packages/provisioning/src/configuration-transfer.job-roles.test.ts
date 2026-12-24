@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { ALL_MODULES } from "@waitron/composition";
@@ -20,6 +21,7 @@ import { STARTER_JOB_ROLE_NAMES } from "./starter-content.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 const targetSuite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
+const JOB_ROLES = { Waiter: randomUUID(), Kitchen: randomUUID(), Retired: randomUUID() };
 const venue = (taxId: string) => ({
   ...request,
   taxId,
@@ -47,11 +49,11 @@ for (const mode of [true, false, "empty", "no-target-job"] as const) {
       await tx.execute(sql`delete from staff_roles`);
       if (!empty)
         await tx.execute(sql`insert into staff_roles (id, name, hidden_at) values
-        ('source-waiter', 'Waiter', null), ('source-kitchen', 'Kitchen', null),
-        ('source-hidden', 'Retired', '2026-11-01T00:00:00Z')`);
+        (${JOB_ROLES.Waiter}, 'Waiter', null), (${JOB_ROLES.Kitchen}, 'Kitchen', null),
+        (${JOB_ROLES.Retired}, 'Retired', '2026-11-01T00:00:00Z')`);
       if (hasRoles)
         await tx.execute(sql`insert into person_staff_roles (person_id, staff_role_id)
-        values (${admin!}, 'source-waiter')`);
+        values (${admin!}, ${JOB_ROLES.Waiter})`);
     });
     const versions: Record<string, number> = {};
     for (const module of modulesWithSets(ALL_MODULES))
@@ -98,7 +100,9 @@ for (const mode of [true, false, "empty", "no-target-job"] as const) {
             ? ["Waiter"]
             : ["Kitchen", "Waiter"],
     );
-    expect(held.every((r) => !r.id.startsWith("source-"))).toBe(true);
+    const sourceIds: Record<string, string> = JOB_ROLES;
+    if (empty) expect(Object.values(sourceIds)).not.toContain(held[0]!.id);
+    else expect(held.map((r) => r.id)).toEqual(held.map((r) => sourceIds[r.name]));
     const targetAdmin = targetSuite.db.all<{ id: string }>(
       sql`select id from persons where id in (select person_roles.person_id from person_roles join roles on roles.id = person_roles.role_id where roles.built_in_key = 'admin')`,
     )[0]!.id;

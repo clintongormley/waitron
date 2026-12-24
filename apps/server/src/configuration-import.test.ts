@@ -76,7 +76,7 @@ const bundle: ConfigurationBundle = {
   },
   privacyContact: { privacyNoticeUrl: null, privacyEmail: null },
   modules: { core: 1 },
-  tables: { products: [{ id: "p1" }] },
+  tables: { products: [{ id: "00000000-0000-4000-8000-000000000001" }] },
   reconnect: ["printers"],
 };
 const modules = [

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { ALL_MODULES } from "@waitron/composition";
@@ -33,8 +34,9 @@ const rateModule: WaitronModule = {
   },
 };
 const AT = "2026-11-22T08:00:00.000Z";
+const [GIN_ID, TONIC_ID] = [randomUUID(), randomUUID()];
 const GIN = {
-  id: "gin",
+  id: GIN_ID,
   name: "Gin",
   unit_price: 900,
   created_at: AT,
@@ -67,11 +69,12 @@ async function seedSpanishVenue(db = suite.db) {
 
 async function seedRatedProducts(tx: Transaction) {
   await tx.execute(sql`insert into products (id, name, unit_price, created_at, updated_at)
-    values ('gin', 'Gin', 900, ${AT}, ${AT}), ('tonic', 'Tonic', 300, ${AT}, ${AT})`);
+    values (${GIN_ID}, 'Gin', 900, ${AT}, ${AT}), (${TONIC_ID}, 'Tonic', 300, ${AT}, ${AT})`);
   await tx.execute(sql`insert into products (id, parent_id, name, unit_price, created_at, updated_at)
-    values ('single', 'gin', 'Single', null, ${AT}, ${AT})`);
+    values (${randomUUID()}, ${GIN_ID}, 'Single', null, ${AT}, ${AT})`);
   await tx.execute(sql`insert into product_takeaway_vat_rates (id, product_id, starts_on, rate)
-    values ('r1', 'gin', null, 1000), ('r2', 'gin', '2027-01-01', 2100), ('r3', 'tonic', null, 2100)`);
+    values (${randomUUID()}, ${GIN_ID}, null, 1000), (${randomUUID()}, ${GIN_ID}, '2027-01-01', 2100),
+      (${randomUUID()}, ${TONIC_ID}, null, 2100)`);
 }
 
 it("round trips products' takeaway rates, a variant without rows staying without", async () => {
@@ -97,8 +100,7 @@ it("round trips products' takeaway rates, a variant without rows staying without
       sql`select product_id from product_takeaway_vat_rates`,
     )
   ).rows.map((row) => row.product_id);
-  expect(ids).not.toContain("gin");
-  expect(ids).not.toContain("tonic");
+  expect(ids.sort()).toEqual([GIN_ID, GIN_ID, TONIC_ID].sort());
 });
 
 it("refuses a takeaway rate the importing venue's area does not offer for picking", async () => {
@@ -106,7 +108,7 @@ it("refuses a takeaway rate the importing venue's area does not offer for pickin
   const ginAt = (rate: number) =>
     spanishBundle({
       products: [GIN],
-      product_takeaway_vat_rates: [{ id: "r1", product_id: "gin", starts_on: null, rate }],
+      product_takeaway_vat_rates: [{ id: randomUUID(), product_id: GIN_ID, starts_on: null, rate }],
     });
   // 5% passes the bundle's shape check but is not on Spain's pick list.
   const bundle = ginAt(500);
@@ -124,8 +126,8 @@ it("refuses a takeaway rate naming a product the bundle does not carry, writing 
   const bundle = spanishBundle({
     products: [GIN],
     product_takeaway_vat_rates: [
-      { id: "r1", product_id: "gin", starts_on: null, rate: 1000 },
-      { id: "r2", product_id: "tonic", starts_on: null, rate: 1000 },
+      { id: randomUUID(), product_id: GIN_ID, starts_on: null, rate: 1000 },
+      { id: randomUUID(), product_id: TONIC_ID, starts_on: null, rate: 1000 },
     ],
   });
   await expect(importBundle(bundle)).rejects.toMatchObject({

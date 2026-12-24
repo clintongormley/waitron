@@ -446,7 +446,7 @@ it("checks an import's module version before replacing its existing rows", async
   });
 });
 
-it("imports fresh ids and actual bytes without rewriting ordinary text that resembles either", async () => {
+it("imports the same ids and actual bytes without rewriting ordinary text that resembles either", async () => {
   const modules = enabledModules(ALL_MODULES, venueFiscalSelection(ALL_MODULES, "GB-vat").config);
   await applyVenue(
     planVenue(
@@ -475,19 +475,18 @@ it("imports fresh ids and actual bytes without rewriting ordinary text that rese
     await tx.execute(
       sql`create table zz_children (id text primary key, parent_id text references zz_parents(id), target_ref text, note text)`,
     );
+    const [OLD_ID, OLD_CHILD] = [randomUUID(), randomUUID()];
     const bundle = configurationBundle();
     bundle.tables = {
       zz_parents: [
         {
-          id: "old-id",
-          name: "old-id",
+          id: OLD_ID,
+          name: OLD_ID,
           bytes: "\\x0001ff",
           enabled: true,
         },
       ],
-      zz_children: [
-        { id: "old-child", parent_id: "old-id", target_ref: "old-id", note: "\\x0001ff" },
-      ],
+      zz_children: [{ id: OLD_CHILD, parent_id: OLD_ID, target_ref: OLD_ID, note: "\\x0001ff" }],
     };
     bundle.modules = { "synthetic-transfer": 1 };
     const module = moduleWith([
@@ -502,12 +501,12 @@ it("imports fresh ids and actual bytes without rewriting ordinary text that rese
     ).rows[0]!;
     expect(parent).toEqual({
       id: expect.any(String),
-      name: "old-id",
+      name: OLD_ID,
       bytes: "0001FF",
       storage: "blob",
       enabled: 1,
     });
-    expect(parent.id).not.toBe("old-id");
+    expect(parent.id).toBe(OLD_ID);
     const child = (await tx.execute(sql`select id, parent_id, target_ref, note from zz_children`))
       .rows[0]!;
     expect(child).toEqual({
@@ -516,7 +515,7 @@ it("imports fresh ids and actual bytes without rewriting ordinary text that rese
       target_ref: parent.id,
       note: "\\x0001ff",
     });
-    expect(child.id).not.toBe("old-child");
+    expect(child.id).toBe(OLD_CHILD);
     expect((await tx.execute(sql`pragma foreign_key_check`)).rows).toEqual([]);
   });
 });
@@ -724,7 +723,7 @@ describe("Prepare to Live", () => {
     const { bundle, menu, nodeId, importVenue } = await prepare();
     await importVenue();
     const [imported] = await live.db.select().from(menus);
-    expect(imported!.id).not.toBe(menu.id);
+    expect(imported!.id).toBe(menu.id);
     expect(imported!.onlineEnabled).toBe(false);
     expect(imported!.onlineAddress).toBe("lunch");
     const { workingHash } = await buildMenuDocument(live.db, imported!.id);

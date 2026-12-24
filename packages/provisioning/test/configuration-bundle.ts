@@ -7,7 +7,7 @@ export function configurationBundle(): ConfigurationBundle {
     holidayArea: null,
     settings: {},
     createdAt: "2026-10-16T11:40:00Z",
-    sourceOperatorId: "source-admin",
+    sourceOperatorId: "00000000-0000-4000-8000-0000000000ad",
     venue: {
       country: "GB",
       taxId: "123456789",

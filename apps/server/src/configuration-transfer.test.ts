@@ -24,7 +24,6 @@ import {
   seedBusinessDay,
   seedDeviceProfiles,
   seedZone,
-  seedActivityActor,
   attachStationPrinterForTest,
   seedDepartmentReceipt,
 } from "@waitron/db/testing/seed.js";
@@ -351,7 +350,7 @@ it("transfers two photo identities sharing replacement bytes with framing, names
   );
   for (const [index, original] of originals.entries()) {
     const imported = rows.find((row) => row.filename === original!.filename)!;
-    expect(imported.id).not.toBe(original!.id);
+    expect(imported.id).toBe(original!.id);
     expect(imported.names).toEqual(original!.names);
     expect(imported).toMatchObject({
       sourceHash: replacement.filename.slice(0, 64),
@@ -648,7 +647,7 @@ describe("configuration transfer database path", () => {
       .from(menus)
       .where(eq(menus.isDefault, true));
     expect(defaults).toEqual([{ id: expect.any(String), name: "Evening menu" }]);
-    expect(defaults[0]!.id).not.toBe(chosen.id);
+    expect(defaults[0]!.id).toBe(chosen.id);
     expect((await readVenueSettings(targetSuite.db)).doc).toMatchObject({
       contentLanguages: ["es", "en"],
       defaultContentLanguage: "es",
@@ -789,7 +788,7 @@ describe("configuration transfer database path", () => {
       agentId: null,
     });
     expect(await targetSuite.db.select({ id: printAgents.id }).from(printAgents)).toEqual([]);
-    expect(imported!.id).not.toBe("55555555-aaaa-aaaa-aaaa-555555555555");
+    expect(imported!.id).toBe("55555555-aaaa-aaaa-aaaa-555555555555");
     expect(await listPagePrinters(targetSuite.db)).toEqual([]);
     const [localAgent] = await targetSuite.db
       .insert(printAgents)
@@ -879,7 +878,7 @@ describe("configuration transfer database path", () => {
       .select({ id: printers.id })
       .from(printers)
       .where(eq(printers.name, "Office A4"));
-    expect(imported!.id).not.toBe(sourcePagePrinterId);
+    expect(imported!.id).toBe(sourcePagePrinterId);
     const [profile] = await targetSuite.db
       .select({ id: deviceProfiles.id })
       .from(deviceProfiles)
@@ -1112,7 +1111,7 @@ describe("configuration transfer database path", () => {
         .innerJoin(units, eq(units.id, products.unitId))
         .where(eq(products.name, "Coffee"));
       expect(importedUnit).toMatchObject({ staffName: "Source kilogram", hardwareUnit: "kg" });
-      expect(importedUnit!.id).not.toBe(transferred.tables.products![0]!.unit_id);
+      expect(importedUnit!.id).toBe(transferred.tables.products![0]!.unit_id);
       const named = await tx.select({ name: categories.name }).from(categories);
       expect(named).toEqual([{ name: "Bakery" }]);
       const category = await tx.execute<{ primary: number }>(sql`
@@ -1385,12 +1384,11 @@ describe("configuration transfer database path", () => {
           productId: product.id,
           grossPrice: "5.50",
         });
-        await tx
-          .insert(products)
-          .values({ id: `${name}-single`, parentId: product.id, name: "Single" });
+        const single = randomUUID();
+        await tx.insert(products).values({ id: single, parentId: product.id, name: "Single" });
         await tx.execute(sql`
           insert into menu_item_variant_overrides (menu_item_id, product_id, variant_id, price)
-          values (${item.id}, ${product.id}, ${`${name}-single`}, 600)
+          values (${item.id}, ${product.id}, ${single}, 600)
         `);
       }
     });
@@ -1464,9 +1462,7 @@ describe("configuration transfer database path", () => {
           .update(menuItems)
           .set({ grossPrice: 150 })
           .where(and(eq(menuItems.menuId, daily.id), eq(menuItems.productId, product.id)));
-        await tx
-          .insert(products)
-          .values({ id: `${name}-single`, parentId: product.id, name: "Single", active });
+        await tx.insert(products).values({ parentId: product.id, name: "Single", active });
       }
     });
     const versions = await schemaVersionsByModule(
@@ -1485,11 +1481,11 @@ describe("configuration transfer database path", () => {
     ]);
     // Export leaves Inactive products behind, so the bundle carries Water's Inactive variant only
     // when a test puts it there.
-    const colaSingle = bundle.tables.products!.find((row) => row.id === "Cola-single")!;
+    const colaSingle = bundle.tables.products!.find((row) => row.name === "Single")!;
     const waterId = bundle.tables.products!.find((row) => row.name === "Water")!.id;
     bundle.tables.products!.push({
       ...colaSingle,
-      id: "Water-single-imported",
+      id: randomUUID(),
       parent_id: waterId,
       active: 0,
     });
@@ -1762,7 +1758,7 @@ describe("configuration transfer database path", () => {
   });
 });
 
-it("transfers the extras and options lists, remaps their ids and preserves menu prices", async () => {
+it("transfers the extras and options lists, keeping their ids and menu prices", async () => {
   const source = await applyVenue(planVenue(venue("B11223344"), ALL_MODULES), {
     db: suite.db,
     modules: ALL_MODULES,
@@ -1884,23 +1880,20 @@ it("transfers the extras and options lists, remaps their ids and preserves menu 
     expect(optionLists).toHaveLength(2);
     expect(optionLists.find((list) => list.name === "Cooking")!.defaultLabelId).toBeNull();
     const imported = optionLists.find((list) => list.name === "Milk")!;
-    // Every id is minted fresh on import, and the default still names a label of its OWN list.
-    expect(imported.id).not.toBe(original.optionList.id);
-    expect(imported.labels.map((label) => label.id)).not.toContain(
-      original.optionList.labels[1]!.id,
-    );
+    expect(imported.id).toBe(original.optionList.id);
+    expect(imported.labels.map((label) => label.id)).toContain(original.optionList.labels[1]!.id);
     expect(imported.defaultLabelId).toBe(imported.labels.find((label) => label.name === "Oat")!.id);
 
     const extraLists = await listExtraLists(tx);
     expect(extraLists).toHaveLength(1);
-    expect(extraLists[0]!.id).not.toBe(original.extraList.id);
+    expect(extraLists[0]!.id).toBe(original.extraList.id);
     expect(extraLists[0]!.items).toHaveLength(1);
     expect(extraLists[0]!.items[0]).toMatchObject({
       maxQuantity: 3,
       preselected: true,
       price: "0.90",
     });
-    expect(extraLists[0]!.items[0]!.productId).not.toBe(original.shotId);
+    expect(extraLists[0]!.items[0]!.productId).toBe(original.shotId);
     const shot = await tx.execute<{ ordering: string }>(
       sql`select ordering from products where name = 'Coffee extra'`,
     );
@@ -2046,7 +2039,7 @@ it("round-trips the edited customer menu style, its uploaded font and its menu r
   });
   const styles = await targetSuite.db.select().from(customerMenuStyles);
   expect(styles).toHaveLength(1);
-  expect(styles[0]!.id).not.toBe(sourceStyle.id);
+  expect(styles[0]!.id).toBe(sourceStyle.id);
   expect(styles[0]!.appearance).toEqual(appearance);
   expect(styles[0]!.logoImage).toBe(sourceStyle.logo);
   expect(styles[0]!.headingFontHash).toBe(font.hash);
@@ -2124,23 +2117,24 @@ it("transfers set-menu terms, course choices and variant exclusions", async () =
       .select({ id: menuItems.id })
       .from(menuItems)
       .where(eq(menuItems.menuId, menu.id));
-    await tx.insert(products).values({ id: "cup", parentId: dish.id, name: "Cup" });
-    await tx.insert(kitchenCourses).values({ id: "starter", name: "Starters" });
+    const [line, cup, starter] = [randomUUID(), randomUUID(), randomUUID()];
+    await tx.insert(products).values({ id: cup, parentId: dish.id, name: "Cup" });
+    await tx.insert(kitchenCourses).values({ id: starter, name: "Starters" });
     await tx.execute(sql`
       update menus set kind = 'set_menu', set_price = 1400
       where id = ${menu.id}
     `);
     await tx.execute(sql`
-      insert into set_menu_lines (id, menu_id, position, count) values ('line', ${menu.id}, 0, 2)
+      insert into set_menu_lines (id, menu_id, position, count) values (${line}, ${menu.id}, 0, 2)
     `);
     await tx.execute(sql`
-      insert into set_menu_line_courses (line_id, course_id) values ('line', 'starter')
+      insert into set_menu_line_courses (line_id, course_id) values (${line}, ${starter})
     `);
     await tx.execute(sql`
       insert into set_menu_variant_exclusions (menu_item_id, product_id, variant_id)
-      values (${offer!.id}, ${dish.id}, 'cup')
+      values (${offer!.id}, ${dish.id}, ${cup})
     `);
-    return { menuId: menu.id, itemId: offer!.id, productId: dish.id };
+    return { menuId: menu.id, itemId: offer!.id, productId: dish.id, line, cup, starter };
   });
 
   const versions = await schemaVersionsByModule({ venue: suite.db, node: suite.node }, ALL_MODULES);
@@ -2187,15 +2181,15 @@ it("transfers set-menu terms, course choices and variant exclusions", async () =
       excluded_variant: "Cup",
     },
   ]);
-  expect(rows[0]!.menu_id).not.toBe(original.menuId);
-  expect(rows[0]!.line_id).not.toBe("line");
-  expect(rows[0]!.course_id).not.toBe("starter");
-  expect(rows[0]!.item_id).not.toBe(original.itemId);
-  expect(rows[0]!.product_id).not.toBe(original.productId);
-  expect(rows[0]!.variant_id).not.toBe("cup");
+  expect(rows[0]!.menu_id).toBe(original.menuId);
+  expect(rows[0]!.line_id).toBe(original.line);
+  expect(rows[0]!.course_id).toBe(original.starter);
+  expect(rows[0]!.item_id).toBe(original.itemId);
+  expect(rows[0]!.product_id).toBe(original.productId);
+  expect(rows[0]!.variant_id).toBe(original.cup);
 });
 
-it("transfers sections and their members, remapping ids, with a section's image", async () => {
+it("transfers sections and their members, keeping their ids, with a section's image", async () => {
   const photo = await samplePreparedImage({ width: 8 });
   const source = await applyVenue(planVenue(venue("B55667788"), ALL_MODULES), {
     db: suite.db,
@@ -2253,7 +2247,7 @@ it("transfers sections and their members, remapping ids, with a section's image"
       (await readMenuStructure(tx, importedDrinks!.id)).rootSectionId,
     );
     const [beer] = await tx.select().from(sections).where(eq(sections.internalName, "Beers"));
-    expect(drinks.id).not.toBe(original.drinks);
+    expect(drinks.id).toBe(original.drinks);
     expect(drinks).toMatchObject({
       names: { es: "Guest drinks" },
       image: original.image,
@@ -2433,8 +2427,8 @@ it.each([3, 2])(
       });
       const { rootSectionId } = await readMenuStructure(tx, menu.id);
       await addMember(tx, rootSectionId, { kind: "product", productId: lemonade.id });
-      await seedPerson(tx, { id: "source-admin", displayName: "Test source-admin" });
-      await publishMenu(tx, menu.id, (await previewMenu(tx, menu.id)).hash, "source-admin");
+      const publisher = await seedPerson(tx, { displayName: "Test publisher" });
+      await publishMenu(tx, menu.id, (await previewMenu(tx, menu.id)).hash, publisher);
       if (format === 2) {
         const [row] = await tx.select().from(menuVersions).where(eq(menuVersions.menuId, menu.id));
         const document = {
@@ -2607,7 +2601,7 @@ it("refuses a bundle whose only Void reason asking for a note cannot cancel", as
   expect(persisted.rows[0]!.count).toBe(0);
 });
 
-it("transfers staff roles, who holds them and a painted season week under new ids", async () => {
+it("transfers staff roles, who holds them and a painted season week under the same ids", async () => {
   const source = await applyVenue(planVenue(venue("B24681390"), ALL_MODULES), {
     db: suite.db,
     modules: ALL_MODULES,
@@ -2736,10 +2730,10 @@ it("transfers staff roles, who holds them and a painted season week under new id
   ]);
   for (const row of week.rows)
     for (const key of ["day_id", "department_id", "season_id", "person_id", "staff_role_id"])
-      expect(original).not.toContain(row[key]);
+      if (row[key] !== null) expect(original).toContain(row[key]);
 });
 
-it("transfers a station's painted season day and a special day's painted date under new ids", async () => {
+it("transfers a station's painted season day and a special day's painted date under the same ids", async () => {
   const source = await applyVenue(planVenue(venue("B35792468"), ALL_MODULES), {
     db: suite.db,
     modules: ALL_MODULES,
@@ -2867,7 +2861,7 @@ it("transfers a station's painted season day and a special day's painted date un
       "special_day_date_id",
       "staff_role_id",
     ])
-      if (row[key] !== null) expect(original).not.toContain(row[key]);
+      if (row[key] !== null) expect(original).toContain(row[key]);
 });
 
 it("transfers the venue's limit on a bill's comps and who approves past it", async () => {
@@ -3521,7 +3515,7 @@ it("A725 allocates omitted imported colours after reserving explicit colours lat
     { name: "Pastry", colour: "amber", isDefault: false },
   ]);
   const sourceIds = new Set(rows.map((row) => row.id));
-  expect(imported.every((row) => !sourceIds.has(row.id))).toBe(true);
+  expect(new Set(imported.map((row) => row.id))).toEqual(sourceIds);
   expect(
     await targetSuite.db
       .select({ name: kitchenStations.name, warm: kitchenStations.warmAfterMinutes })
@@ -3692,7 +3686,7 @@ describe("custom themes in a configuration copy", () => {
       { name: "Green Room", nameKey: "green room", inUse: 1, choices: darkGreen },
       { name: "Lemon Bar", nameKey: "lemon bar", inUse: null, choices: lemon },
     ]);
-    expect(imported.every((row) => !sourceIds.has(row.id))).toBe(true);
+    expect(new Set(imported.map((row) => row.id))).toEqual(sourceIds);
   });
 
   it("carries a theme-only font and refuses a missing file even without a logo", async () => {
@@ -4423,7 +4417,7 @@ it("carries no print agent and no printer's agent, so the importing box lists on
   }
 });
 
-it("round-trips missing home slots alongside live tiles with fresh ids and unchanged positions", async () => {
+it("round-trips missing home slots alongside live tiles with the same ids and unchanged positions", async () => {
   const source = await applyVenue(planVenue(venue("B55667788"), ALL_MODULES), {
     db: suite.db,
     modules: ALL_MODULES,
@@ -4461,9 +4455,9 @@ it("round-trips missing home slots alongside live tiles with fresh ids and uncha
   await withTransaction(targetSuite.db, async (tx) => {
     const [menu] = await tx.select().from(menus).where(eq(menus.name, "Missing slots"));
     const home = await readMenuHome(tx, menu!.id);
-    expect(menu!.id).not.toBe(original.menu);
-    expect(home.homeSectionId).not.toBe(original.home);
-    expect(home.shortcuts[0]!.memberId).not.toBe(original.tile);
+    expect(menu!.id).toBe(original.menu);
+    expect(home.homeSectionId).toBe(original.home);
+    expect(home.shortcuts[0]!.memberId).toBe(original.tile);
     expect(
       home.shortcuts.map((tile) => [tile.position, tile.ref.kind, tile.name, tile.missingName]),
     ).toEqual([
@@ -4691,7 +4685,7 @@ it("imports a file with no short names, at this version, with none", async () =>
   expect(plan).toEqual([{ shortName: null }]);
 });
 
-it("keeps a name that equals another row's id, while the ids that point at rows are rewritten", async () => {
+it("keeps a name that equals another row's id, and the ids that point at rows", async () => {
   const source = await applyVenue(planVenue(venue("B13572468"), ALL_MODULES), {
     db: suite.db,
     modules: ALL_MODULES,
@@ -4767,7 +4761,7 @@ it("keeps a name that equals another row's id, while the ids that point at rows 
     categoryId: category!.id,
   });
   expect(variant).toEqual({ parentId: product!.id });
-  for (const id of [menu!.id, category!.id, product!.id]) expect(bundleIds.has(id)).toBe(false);
+  expect({ menu: menu!.id, category: category!.id, product: product!.id }).toEqual(sourceIds);
 
   const policies = await targetSuite.db.execute<{
     zone_id: string;
@@ -4777,14 +4771,14 @@ it("keeps a name that equals another row's id, while the ids that point at rows 
     (await targetSuite.db.select({ id: menus.id }).from(menus)).map((row) => row.id),
   );
   for (const policy of policies.rows) {
-    expect(bundleIds.has(policy.zone_id)).toBe(false);
+    expect(bundleIds.has(policy.zone_id)).toBe(true);
   }
   const defaults = await targetSuite.db.execute<{
     menu_id: string;
   }>(sql`select menu_id from menu_periods`);
   expect(defaults.rows.length).toBeGreaterThan(0);
   for (const row of defaults.rows) {
-    expect(bundleIds.has(row.menu_id)).toBe(false);
+    expect(bundleIds.has(row.menu_id)).toBe(true);
     expect(targetMenus.has(row.menu_id)).toBe(true);
   }
 });
@@ -5483,7 +5477,7 @@ describe("device profile scope round trip (M4)", () => {
     expect(exported?.order_zone_ids).toBe(JSON.stringify([start.id]));
   });
 
-  it("keeps the profile and remaps its scope after a list member switches off", async () => {
+  it("keeps the profile and its scope after a list member switches off", async () => {
     const source = await applyVenue(planVenue(venue("B24680136"), ALL_MODULES), {
       db: suite.db,
       modules: ALL_MODULES,
@@ -5543,9 +5537,9 @@ describe("device profile scope round trip (M4)", () => {
         .from(floorZones)
         .where(eq(floorZones.departmentId, department!.id));
       expect(zones.map((zone) => zone.name)).toEqual(["Scope dining room"]);
-      expect(profile!.id).not.toBe(original.profile);
-      expect(department!.id).not.toBe(original.department);
-      expect(zones[0]!.id).not.toBe(original.start);
+      expect(profile!.id).toBe(original.profile);
+      expect(department!.id).toBe(original.department);
+      expect(zones[0]!.id).toBe(original.start);
       expect(await readProfileServiceScopes(tx, [profile!.id])).toEqual([
         {
           profileId: profile!.id,
@@ -6579,7 +6573,7 @@ it("A725 transfers station and department choices", async () => {
   ]);
 });
 
-it("transfers a department's customer and staff period menus to its zone under new ids", async () => {
+it("transfers a department's customer and staff period menus to its zone under the same ids", async () => {
   const source = await applyVenue(planVenue(venue("B24681357"), ALL_MODULES), {
     db: suite.db,
     modules: ALL_MODULES,
@@ -6668,14 +6662,13 @@ it("transfers a department's customer and staff period menus to its zone under n
       staff_id: expect.any(String),
     },
   ]);
-  expect(sourceIds).not.toContain(periodMenus.rows[0]!.period_id);
-  expect(sourceIds).not.toContain(periodMenus.rows[0]!.staff_id);
+  expect(sourceIds).toContain(periodMenus.rows[0]!.period_id);
+  expect(sourceIds).toContain(periodMenus.rows[0]!.staff_id);
   const row = zone.rows[0]!;
-  for (const id of [row.zone_id, row.department_id, row.menu_id])
-    expect(sourceIds).not.toContain(id);
+  for (const id of [row.zone_id, row.department_id, row.menu_id]) expect(sourceIds).toContain(id);
 });
 
-it("exports and imports all seven cell classes into another venue, remapping every id and the venue", async () => {
+it("exports and imports all seven cell classes into another venue, keeping every id", async () => {
   const source = await applyVenue(planVenue(venue("B24681359"), ALL_MODULES), {
     db: suite.db,
     modules: ALL_MODULES,
@@ -6758,7 +6751,7 @@ it("exports and imports all seven cell classes into another venue, remapping eve
   const category = await idOf("categories", "Routes drinks");
   const product = await idOf("products", "Routes mojito");
   for (const id of [terrace, lounge, bar, griddle, category, product])
-    expect(sourceIds).not.toContain(id);
+    expect(sourceIds).toContain(id);
   const cells = await targetSuite.db.execute<Record<string, unknown>>(sql`
     select category_id, product_id, zone_id, station_id, no_preparation, no_category
     from routing_cells`);
@@ -6907,7 +6900,7 @@ it("carries a cell's period choices with their cell, including a period whose me
   ]);
   for (const row of choices.rows)
     for (const id of [row.cell_id, row.period_id, row.department_id])
-      expect(sourceIds).not.toContain(id);
+      expect(sourceIds).toContain(id);
   const model = await withTransaction(targetSuite.db, (tx) =>
     routingModel(tx, new Date("2026-10-09T10:00:00Z")),
   );
@@ -7008,7 +7001,12 @@ describe("special days in a configuration transfer", () => {
         closedAllDay: true,
       });
       await insertSpecialDay(tx, { date: "2027-01-01", name: "New Year" });
-      await setStationToday(tx, bar.id, "closed", AT, await seedActivityActor(tx));
+      const personId = await seedPerson(tx, { displayName: "Today actor" });
+      await setStationToday(tx, bar.id, "closed", AT, {
+        personId,
+        deviceId: null,
+        authorizedBy: personId,
+      });
     });
     const versions = await schemaVersionsByModule(
       { venue: suite.db, node: suite.node },
@@ -7034,7 +7032,7 @@ describe("special days in a configuration transfer", () => {
     }
   });
 
-  it("carries special dates with fresh ids while leaving station schedules behind", async () => {
+  it("carries special dates with the same ids while leaving station schedules behind", async () => {
     const { versions, transferred } = await preparedWithSpecialDays("B44001122");
     for (const row of transferred.tables.kitchen_stations ?? []) {
       expect(row).not.toHaveProperty("closed_on_day");
@@ -7067,12 +7065,7 @@ describe("special days in a configuration transfer", () => {
     const sourceIds = new Set(transferred.tables.special_days!.map((row) => row.id));
     const imported = await targetSuite.db.execute<{ id: string }>(sql`select id from special_days`);
     expect(imported.rows).toHaveLength(sourceIds.size);
-    for (const row of imported.rows) {
-      expect(sourceIds.has(row.id)).toBe(false);
-      expect(row.id).toMatch(
-        /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
-      );
-    }
+    expect(new Set(imported.rows.map((row) => row.id))).toEqual(sourceIds);
     const dayStates = await targetSuite.db.execute<{ n: number }>(sql`
       select cast(count(*) as int) as n from kitchen_stations where closed_on_day is not null`);
     expect(dayStates.rows[0]!.n).toBe(0);
@@ -7188,7 +7181,6 @@ describe("special days in a configuration transfer", () => {
 
 describe("public holidays in a configuration transfer", () => {
   const AT = new Date("2026-10-06T10:00:00Z");
-  const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
   async function moveTo(db: typeof suite.db, province: string, city: string) {
     await withTransaction(db, (tx) => seedVenueSettings(tx, { province, city }));
@@ -7234,7 +7226,7 @@ describe("public holidays in a configuration transfer", () => {
     return { source, versions, transferred };
   }
 
-  it("carries the chosen holiday area and named holidays under fresh ids without retired local entries", async () => {
+  it("carries the chosen holiday area and named holidays under the same ids without retired local entries", async () => {
     const { versions, transferred } = await preparedWithHolidays("B45001122");
     expect(transferred.tables).not.toHaveProperty("holiday_geographies");
     expect(transferred.tables.local_holidays).toBeUndefined();
@@ -7302,10 +7294,7 @@ describe("public holidays in a configuration transfer", () => {
         close_whole_venue: 1,
       },
     ]);
-    expect(special.rows[0]!.id).toMatch(UUID);
-    expect(transferred.tables.special_days!.map((row) => row.id)).not.toContain(
-      special.rows[0]!.id,
-    );
+    expect(transferred.tables.special_days!.map((row) => row.id)).toEqual([special.rows[0]!.id]);
 
     await moveTo(targetSuite.db, "Lleida", "Vielha e Mijaran");
     const inVielha = await read();
@@ -7399,7 +7388,7 @@ describe("public holidays in a configuration transfer", () => {
   });
 });
 
-it("round-trips departmental transfer directions and desks with remapped ids, leaving operational requests behind", async () => {
+it("round-trips departmental transfer directions and desks with the same ids, leaving operational requests behind", async () => {
   const source = await applyVenue(planVenue(venue("B36472851"), ALL_MODULES), {
     db: suite.db,
     modules: ALL_MODULES,
@@ -7494,7 +7483,7 @@ it("round-trips departmental transfer directions and desks with remapped ids, le
     direction.rows[0]!.destination_id,
     desk.rows[0]!.profile_id,
   ])
-    expect(original).not.toContain(id);
+    expect(original).toContain(id);
 });
 
 it("round-trips service periods with colours, staff menus, Last orders and business-day ranges", async () => {
@@ -7586,8 +7575,8 @@ it("round-trips service periods with colours, staff menus, Last orders and busin
     where p.name='Night transfer' and z.name='Night patio' and m.name='Patio prices'`)
   ).rows;
   expect(importedChoice).toBeDefined();
-  expect(importedChoice!.zoneId).not.toBe(zoneChoice.zoneId);
-  expect(importedChoice!.menuId).not.toBe(zoneChoice.menuId);
+  expect(importedChoice!.zoneId).toBe(zoneChoice.zoneId);
+  expect(importedChoice!.menuId).toBe(zoneChoice.menuId);
   const importedStaff = (
     await targetSuite.db.execute<{
       online_menu: string;
@@ -7612,7 +7601,7 @@ it("round-trips service periods with colours, staff menus, Last orders and busin
     .select({ id: kitchenStations.id })
     .from(kitchenStations)
     .where(eq(kitchenStations.name, "Night Bar"));
-  expect(importedStation!.id).not.toBe(stationId);
+  expect(importedStation!.id).toBe(stationId);
   expect(JSON.parse(importedStaff.last_orders)).toEqual([
     { kind: "station", stationId: importedStation!.id, minutes: 60 },
     { kind: "no_preparation", minutes: -15 },
@@ -7680,7 +7669,7 @@ it("round-trips service periods with colours, staff menus, Last orders and busin
   ]);
   for (const row of rows.rows)
     for (const key of ["period_id", "department_id", "customer_id", "staff_id"])
-      expect(original).not.toContain(row[key]);
+      expect(original).toContain(row[key]);
   const bad = structuredClone(bundle);
   const range = bad.tables.opening_hours!.find((row) => row.period_id === original[5])!;
   range.ends_at = "05:00:00";
@@ -7692,7 +7681,7 @@ it("round-trips service periods with colours, staff menus, Last orders and busin
   );
 });
 
-it("transfers order start policies under new department and zone ids", async () => {
+it("transfers order start policies under the same department and zone ids", async () => {
   const source = await applyVenue(planVenue(venue("B13572478"), ALL_MODULES), {
     db: suite.db,
     modules: ALL_MODULES,
@@ -7764,9 +7753,10 @@ it("transfers order start policies under new department and zone ids", async () 
     { name: "Department follower", department_start: "table", zone_start: null },
   ]);
   for (const row of imported.rows) {
-    expect(row.department_id).not.toBe(sourceIds.departmentId);
-    expect(row.zone_id).not.toBe(sourceIds.explicitId);
-    expect(row.zone_id).not.toBe(sourceIds.inheritedId);
+    expect(row.department_id).toBe(sourceIds.departmentId);
+    expect(row.zone_id).toBe(
+      row.name === "Counter override" ? sourceIds.explicitId : sourceIds.inheritedId,
+    );
   }
 });
 
@@ -7808,7 +7798,7 @@ it("transfers how each department sells and how its till-choice orders start", a
   ]);
 });
 
-it("transfers department receipt maps and pictures with remapped ids and no venue defaults", async () => {
+it("transfers department receipt maps and pictures with the same ids and no venue defaults", async () => {
   const source = await applyVenue(planVenue(venue("B13572476"), ALL_MODULES), {
     db: suite.db,
     modules: ALL_MODULES,
@@ -7878,7 +7868,7 @@ it("transfers department receipt maps and pictures with remapped ids and no venu
       bad: await readDepartmentReceipt(tx, cfg, idFor("Bad optional receipt")),
     };
   });
-  for (const id of imported.ids) expect(ids).not.toContain(id);
+  for (const id of imported.ids) expect(ids).toContain(id);
   expect(imported.own).toEqual(authored);
   expect(imported.printed.logo).toEqual({
     widthDots: 8,
@@ -7954,10 +7944,10 @@ describe("a deleted printer in a configuration transfer", () => {
         status: "done",
       },
     ]);
-    await seedPerson(suite.db, { id: "admin", displayName: "Drawer operator" });
+    const operator = await seedPerson(suite.db, { displayName: "Drawer operator" });
     await suite.db
       .insert(drawerOpens)
-      .values({ printerId: ids.old, personId: "admin", reason: "calibration" });
+      .values({ printerId: ids.old, personId: operator, reason: "calibration" });
     await withTransaction(suite.db, (tx) => deletePrinter(tx, ids.old));
     await attachStationPrinterForTest(suite.db, ids.station, ids.old);
     await setPrinterListsForTest(suite.db, ids.profile, {
@@ -7977,7 +7967,7 @@ describe("a deleted printer in a configuration transfer", () => {
     return { source, ids, versions, transferred };
   }
 
-  it("leaves the deleted printer and every row naming it behind, and brings a cloud and a switched-off printer in switched off under new ids", async () => {
+  it("leaves the deleted printer and every row naming it behind, and brings a cloud and a switched-off printer in switched off under the same ids", async () => {
     const { ids, versions, transferred } = await venueWithDeletedPrinter("B30303031");
     expect(
       transferred.tables.printers!.map((row) => [row.id, row.name, row.deleted_at]).sort(),
@@ -8035,7 +8025,7 @@ describe("a deleted printer in a configuration transfer", () => {
         pollTokenHash: null,
       },
     ]);
-    for (const row of imported) expect([ids.live, ids.disabled, ids.old]).not.toContain(row.id);
+    expect(imported.map((row) => row.id)).toEqual([ids.disabled, ids.live]);
     const live = imported.find((row) => row.name === "Live bar")!;
     expect(
       (
@@ -8278,7 +8268,7 @@ it("round-trips kitchen configuration without deleted rows and keeps empty profi
   ).toEqual([
     { id: imported.courses[0]!.id, name: "Live starters", active: true, starterKey: "mains" },
   ]);
-  expect(imported.courses[0]!.id).not.toBe(ids.live);
+  expect(imported.courses[0]!.id).toBe(ids.live);
   expect(imported.stations.some((row) => row.name === "Retired pastry")).toBe(false);
   expect(imported.products).toEqual([]);
   const [boundProfile] = await targetSuite.db
@@ -8287,11 +8277,11 @@ it("round-trips kitchen configuration without deleted rows and keeps empty profi
     .where(eq(deviceProfiles.name, "Bound till"));
   const bound = imported.screens.find(({ profileId }) => profileId === boundProfile!.id);
   expect(bound).toBeDefined();
-  expect(bound!.profileId).not.toBe(ids.profile);
+  expect(bound!.profileId).toBe(ids.profile);
   expect(bound!.screens).toEqual({ station: { stationIds: [], zoneIds: null } });
 });
 
-it("round-trips a deleted service hierarchy while remapping only its live namesake and floor links", async () => {
+it("round-trips a deleted service hierarchy behind, keeping its live namesake and floor links", async () => {
   const source = await applyVenue(planVenue(venue("B12348765"), ALL_MODULES), {
     db: suite.db,
     modules: ALL_MODULES,
@@ -8407,9 +8397,9 @@ it("round-trips a deleted service hierarchy while remapping only its live namesa
   );
   expect(rows.rows).toHaveLength(1);
   const imported = rows.rows[0]!;
-  expect(imported.department).not.toBe(ids.live);
-  expect(imported.zone).not.toBe(ids.liveZone);
-  expect(imported.table_id).not.toBe(ids.table);
+  expect(imported.department).toBe(ids.live);
+  expect(imported.zone).toBe(ids.liveZone);
+  expect(imported.table_id).toBe(ids.table);
   expect(imported.receipt).toBe(JSON.stringify({ headerSubtitle: { "es-ES": "Live subtitle" } }));
   const links = await targetSuite.db.execute(
     sql`select f.zone_id, t.id table_id from floor_plans f join floor_plan_tables p on p.zone_id=f.zone_id join dining_tables t on t.plan_table_id=p.id where f.zone_id=${imported.zone}`,
@@ -8489,7 +8479,7 @@ it("carries Long table's parts, naming the imported tables", async () => {
     ["Long table", "Counter 5"],
   ]);
   for (const row of rows.rows)
-    for (const id of [row.id, row.joined_id, row.part_id]) expect(sourceIds).not.toContain(id);
+    for (const id of [row.id, row.joined_id, row.part_id]) expect(sourceIds).toContain(id);
 });
 
 it("carries a kept size, naming the imported table", async () => {
@@ -8544,7 +8534,7 @@ it("carries a kept size, naming the imported table", async () => {
   expect(rows.rows).toEqual([
     { plan_table_id: expect.any(String), label: "Counter 3", width: 2, height: 2 },
   ]);
-  expect(sourceIds).not.toContain(rows.rows[0]!.plan_table_id);
+  expect(sourceIds).toContain(rows.rows[0]!.plan_table_id);
 });
 
 describe("dated business-day configuration transfer", () => {
@@ -9144,12 +9134,7 @@ it("round-trips explicit unit staff identity, empty and disabled translations an
   });
   expect(bundle).toEqual(before);
   const imported = await targetSuite.db.select().from(units).orderBy(units.seedKey);
-  expect(imported.map((row) => ({ ...row, id: null }))).toEqual(
-    original.map((row) => ({ ...row, id: null })),
-  );
-  expect(imported.every((row) => !original.some((sourceRow) => sourceRow.id === row.id))).toBe(
-    true,
-  );
+  expect(imported).toEqual(original);
   expect((await readSettings(targetSuite.db, MENU_SETTINGS)).doc.starterUnitsCreated).toEqual(
     marker,
   );
@@ -9372,7 +9357,7 @@ it.each(["report.view", "access_test.unknown", "system.box_admin"])(
       .select()
       .from(personRoles)
       .where(eq(personRoles.roleId, supervisor!.id));
-    expect(member!.personId).not.toBe(staff!.id);
+    expect(member!.personId).toBe(staff!.id);
     expect((await readPersonAuthority(targetSuite.db, member!.personId)).permissions).toEqual(
       new Set(["report.view"]),
     );

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -40,6 +41,12 @@ import { routeProductTo } from "./testing/zone-offers.js";
 useTestProducer();
 const source = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 const target = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
+const [EXPORT_MERGE, SOURCE_P, SOURCE_Q, SOURCE_OLD] = [
+  randomUUID(),
+  randomUUID(),
+  randomUUID(),
+  randomUUID(),
+];
 function request(taxId: string): VenueRequest {
   return {
     country: "ES",
@@ -80,13 +87,13 @@ it("leaves today's floor changes and station closure behind when importing", asy
       .insert(floorPlanTables)
       .values({ zoneId: zone!.id, label: "Saved table", shortName: "S1" })
       .returning();
-    await tx.insert(tableMerges).values({ id: "export-merge", zoneId: zone!.id, seats: 6 });
+    await tx.insert(tableMerges).values({ id: EXPORT_MERGE, zoneId: zone!.id, seats: 6 });
     await tx.insert(diningTables).values({
-      mergeId: "export-merge",
+      mergeId: EXPORT_MERGE,
       mergeBeforeX: 1,
       mergeBeforeY: 2,
       mergeBeforeRotation: 30,
-      id: "export-table",
+      id: randomUUID(),
       zoneId: zone!.id,
       label: "Saved table",
       shortName: "S1",
@@ -329,17 +336,17 @@ it("A1510 exports where a station's dishes go when closed, and imports it naming
   ]);
 });
 
-it("imports station lists under the destination printer ids and prunes a deleted printer", async () => {
+it("imports station lists under the same printer ids and prunes a deleted printer", async () => {
   const prepared = await applyHistoricalTestVenue(planVenue(request("B44001166"), ALL_MODULES), {
     db: source.db,
     modules: ALL_MODULES,
   });
   await withTransaction(source.db, async (tx) => {
     await tx.insert(printers).values([
-      { id: "source-p", name: "One", transport: "cloud_poll", pollId: "one" },
-      { id: "source-q", name: "Two", transport: "cloud_poll", pollId: "two" },
+      { id: SOURCE_P, name: "One", transport: "cloud_poll", pollId: "one" },
+      { id: SOURCE_Q, name: "Two", transport: "cloud_poll", pollId: "two" },
       {
-        id: "source-old",
+        id: SOURCE_OLD,
         name: "Deleted",
         transport: "cloud_poll",
         pollId: "old",
@@ -348,8 +355,8 @@ it("imports station lists under the destination printer ids and prunes a deleted
       },
     ]);
     await tx.insert(kitchenStations).values([
-      { name: "S", printerIds: ["source-p", "source-q"] },
-      { name: "T", printerIds: ["source-old"] },
+      { name: "S", printerIds: [SOURCE_P, SOURCE_Q] },
+      { name: "T", printerIds: [SOURCE_OLD] },
     ]);
   });
   const versions = await schemaVersionsByModule(
@@ -370,16 +377,13 @@ it("imports station lists under the destination printer ids and prunes a deleted
   });
   const imported = await target.db.select().from(printers).orderBy(printers.name);
   expect(imported.map((p) => p.name)).toEqual(["One", "Two"]);
-  for (const printer of imported)
-    expect(["source-p", "source-q", "source-old"]).not.toContain(printer.id);
+  expect(imported.map((p) => p.id)).toEqual([SOURCE_P, SOURCE_Q]);
   const stations = await target.db.select().from(kitchenStations);
   expect(stations.find((s) => s.name === "S")!.printerIds).toEqual(
     imported.map((p) => p.id).sort(),
   );
   expect(stations.find((s) => s.name === "T")!.printerIds).toEqual([]);
-  for (const station of stations)
-    for (const id of station.printerIds)
-      expect(["source-p", "source-q", "source-old"]).not.toContain(id);
+  expect(stations.flatMap((station) => station.printerIds)).not.toContain(SOURCE_OLD);
 });
 
 it("queues a dish's ticket for the station's imported network printer", async () => {
@@ -390,10 +394,10 @@ it("queues a dish's ticket for the station's imported network printer", async ()
   await withTransaction(source.db, async (tx) => {
     await tx
       .insert(printers)
-      .values({ id: "source-p", name: "Grill", transport: "network_tcp", host: "192.0.2.10" });
+      .values({ id: SOURCE_P, name: "Grill", transport: "network_tcp", host: "192.0.2.10" });
     const [grill] = await tx
       .insert(kitchenStations)
-      .values({ name: "Grill", printerIds: ["source-p"] })
+      .values({ name: "Grill", printerIds: [SOURCE_P] })
       .returning();
     const steak = await createProduct(tx, {
       categoryId: null,
