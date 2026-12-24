@@ -84,6 +84,40 @@ it("resumes a Demo in the same tab", async () => {
   });
 });
 
+it.each([
+  ["expired", "Your Waitron Cloud sign-in has expired."],
+  ["cancelled", undefined],
+  ["retry", "Cloud sign-in didn’t finish."],
+])("says how an unfinished Cloud sign-in came back (%s)", async (outcome, sentence) => {
+  sessionStorage.setItem("waitron-setup-cloud-tab", tab);
+  sessionStorage.setItem(
+    "waitron-setup-cloud-return",
+    JSON.stringify({ mode: "prepare", locale: "en", admin: adminDisplay }),
+  );
+  sessionStorage.setItem("waitron-setup-cloud-result", outcome);
+  const { api } = wizardApi({
+    intercept: (path) => {
+      if (path === "/setup-api/status")
+        return Response.json({
+          provisioned: false,
+          environment: "preproduction",
+          needs: ["venue"],
+          cloudSignInAvailable: true,
+        });
+      if (path === startRoute) return Response.json({ error: {} }, { status: 503 });
+    },
+  });
+  app = new SetupApp();
+  app.api = api;
+  document.body.append(app);
+  const form = () => app!.shadowRoot?.querySelector("[data-test=screen-cloud-sign-in]")?.shadowRoot;
+  await expect.poll(() => form()?.querySelector("[data-test=sign-in]")).toBeTruthy();
+  const alert = () => form()!.querySelector("[role=alert]")?.textContent?.trim();
+  expect(alert()).toBe(sentence);
+  await userEvent.click(form()!.querySelector("[data-test=sign-in]")!);
+  await expect.poll(alert).toBe("Cloud sign-in didn’t finish.");
+});
+
 it("offers Prepare with a Cloud address, and Demo only with its switch", async () => {
   let demoSwitch = false;
   const { api, requests } = wizardApi({

@@ -458,6 +458,10 @@ a Waitron Cloud**, tria aquesta opció i entra al compte o crea’n un. La confi
 formulari del local a la mateixa pestanya. El servidor connecta el local a Cloud després que el
 desis i es reiniciï. Comprova la connexió a **Sistema → Serveis al núvol**.
 
+Fins que desis el local, pots tornar a iniciar la sessió si caduca o si canvies de dispositiu. En un
+altre dispositiu, obre la configuració a la mateixa adreça i torna a introduir les dades de
+l’administrador. En tornar a començar, acaba l’inici de sessió anterior.
+
 Si el compte de prova de Cloud té una sola empresa espanyola sense NIF ni locals, escriu el nom
 a **Nom del local** o el carrer i el número a la primera línia de l’adreça. Tria un suggeriment,
 comprova l’adreça i completa els camps que falten. Si el domicili fiscal és diferent, desmarca

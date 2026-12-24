@@ -12,7 +12,7 @@ export class SetupCloudSignInScreen extends LitElement {
   static override styles = [baseStyles, pageTitleStyles, formMessageStyles];
 
   @property({ attribute: false }) start!: (isCurrent: () => boolean) => Promise<void>;
-  @property({ type: Boolean }) returnFailed = false;
+  @property({ attribute: false }) failure?: "error" | "expired";
   @state() private busy = false;
 
   constructor() {
@@ -23,11 +23,11 @@ export class SetupCloudSignInScreen extends LitElement {
   async #signIn(): Promise<void> {
     if (this.busy) return;
     this.busy = true;
-    this.returnFailed = false;
+    this.failure = undefined;
     try {
       await this.start(() => this.isConnected);
     } catch {
-      this.returnFailed = true;
+      this.failure = "error";
       this.busy = false;
     }
   }
@@ -36,7 +36,7 @@ export class SetupCloudSignInScreen extends LitElement {
     return html`
       <h1>${t("cloud_sign_in.heading")}</h1>
       <p>${t("cloud_sign_in.copy")}</p>
-      ${formMessage(this.returnFailed ? t("cloud_sign_in.error") : "")}
+      ${formMessage(this.failure ? t(`cloud_sign_in.${this.failure}`) : "")}
       <wt-form-actions>
         <wt-button
           data-test="skip"

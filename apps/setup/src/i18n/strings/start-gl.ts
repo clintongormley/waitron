@@ -10,6 +10,7 @@ export const startGl: Record<keyof typeof startEn, string> = {
   "cloud_sign_in.sign_in": "Inicia sesión en Waitron Cloud",
   "cloud_sign_in.skip": "Omite",
   "cloud_sign_in.error": "Non se completou o inicio de sesión en Cloud.",
+  "cloud_sign_in.expired": "O inicio de sesión en Waitron Cloud caducou.",
   "emergency.heading": "Inicia o local na nube",
   "emergency.authenticator":
     "Necesitas unha aplicación de autenticación configurada en Waitron antes de que fallase o servidor. Non podes configurala aquí.",

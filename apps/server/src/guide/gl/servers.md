@@ -195,6 +195,8 @@ Cando un servidor pase a ser o principal, abre **Copias de seguridade** e compro
 
 Abre a configuración no enderezo propio do servidor, normalmente `https://waitron.local`, non no seu enderezo IP. Escolle **Prepara o teu restaurante** e introduce os datos de Administrador. Se aparece **Inicia sesión en Waitron Cloud**, escolle esa opción e inicia sesión ou crea unha conta. A configuración reanúdase no formulario do local na mesma pestana. O servidor conecta o local con Cloud despois de que o gardes e se reinicie. Comproba a conexión en **Sistema → Servizos na nube**.
 
+Ata que gardes o local, podes volver iniciar sesión se caduca ou se cambias de dispositivo. Noutro dispositivo, abre a configuración no mesmo enderezo e introduce de novo os datos de Administrador. Ao comezar de novo, remata o inicio de sesión anterior.
+
 Se na túa conta de probas de Cloud hai unha soa empresa española sen NIF nin locais, escribe o nome en **Nome do local** ou a rúa e o número en **Enderezo (liña 1)**. Escolle unha suxestión, comproba o enderezo e completa os campos que falten. Se o domicilio fiscal é distinto, desactiva **Usa o enderezo do local** e escribe tamén no seu campo **Enderezo (liña 1)**. Waitron pode enviar a Google Maps o que escribas neses campos de busca para obter suxestións. Tamén podes escribir os enderezos á man.
 
 Se o paso do correo ofrece [Cloud para o correo do persoal](email.md#cloud-staff-email), escolle esa opción para continuar co servidor de correo en branco. Se non, indica o teu servidor de correo. Se non podes rematar de iniciar sesión, escolle **Omite** e conéctate máis tarde desde **Servizos na nube**. Se omites este paso ou importas unha configuración, escribe os enderezos á man e indica o teu servidor de correo.

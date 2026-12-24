@@ -49,6 +49,7 @@ import "./screens/restore-screen.js";
 import "./screens/restore-bucket-screen.js";
 import "./screens/cloud-restore-screen.js";
 import "./screens/cloud-sign-in-screen.js";
+import type { SetupCloudSignInScreen } from "./screens/cloud-sign-in-screen.js";
 import { SetupLiveSourceScreen } from "./screens/live-source-screen.js";
 import "./screens/configuration-preview-screen.js";
 import type { CloudStaffEmailCheck } from "./screens/email-screen.js";
@@ -750,7 +751,7 @@ export class SetupApp extends LitElement {
     if (this.#offersCloudSignIn(this.draft.mode))
       return sessionStorage.getItem("waitron-setup-cloud-signed-in") ?? undefined;
   }
-  @state() private cloudSignInError = false;
+  @state() private cloudSignInFailure?: SetupCloudSignInScreen["failure"];
   @state() private adminRefusal?: Message;
   #cloudAdminTab?: string;
   #cloudOfferedAfterAdmin = false;
@@ -775,7 +776,8 @@ export class SetupApp extends LitElement {
       this.#cloudOfferedAfterAdmin = this.#cloudAdminTab !== undefined;
       this.screen = this.#cloudOfferedAfterAdmin ? "venue" : "admin";
     } else {
-      this.cloudSignInError = outcome !== "cancelled";
+      if (outcome !== "cancelled")
+        this.cloudSignInFailure = outcome === "expired" ? "expired" : "error";
       this.screen = "cloud-sign-in";
     }
     return true;
@@ -1486,7 +1488,7 @@ export class SetupApp extends LitElement {
         this.draft.mode === "demo" ||
         (this.draft.mode === "live" && this.developmentMode && !this.draft.configurationImport))
     ) {
-      this.cloudSignInError = false;
+      this.cloudSignInFailure = undefined;
       destination = "cloud-sign-in";
     }
     if (this.screen === "cloud-sign-in" && destination === "venue")
@@ -2273,7 +2275,7 @@ export class SetupApp extends LitElement {
       case "cloud.request_unavailable":
         if (this.draft.mode === "demo" && this.#cloudSignInTab) {
           this.#goto("cloud-sign-in");
-          this.cloudSignInError = true;
+          this.cloudSignInFailure = "error";
           return;
         }
         if (this.#cloudAdminTab) {
@@ -3248,7 +3250,7 @@ export class SetupApp extends LitElement {
       case "cloud-sign-in":
         return html`<setup-cloud-sign-in-screen
           data-test="screen-cloud-sign-in"
-          .returnFailed=${this.cloudSignInError}
+          .failure=${this.cloudSignInFailure}
           .start=${(isCurrent: () => boolean) => this.#startCloudSignIn(isCurrent)}
         ></setup-cloud-sign-in-screen>`;
       case "live-source":

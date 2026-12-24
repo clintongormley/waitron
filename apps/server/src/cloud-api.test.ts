@@ -369,22 +369,26 @@ it.each([
 );
 
 it.each([
-  [204, false],
-  [400, false],
-  [204, true],
+  [204, false, undefined, undefined],
+  [400, false, undefined, "retry"],
+  [204, true, undefined, "signed-in"],
+  [409, true, "expired", "expired"],
+  [409, true, "access_denied", "cancelled"],
+  [409, false, "expired", "retry"],
 ] as const)(
-  "returns across sites without the code in the URL (status %s, setup %s)",
-  async (status, setup) => {
+  "returns across sites without the code in the URL (status %s, setup %s, error %s)",
+  async (status, setup, error, outcome) => {
     const app = new Hono();
     const posts: { cookie?: string; from?: string; body: unknown }[] = [];
     const gets: (string | undefined)[] = [];
     const tab = randomBytes(16).toString("hex");
     const code = randomBytes(32).toString("base64url");
     const state = randomBytes(32).toString("base64url");
+    const answer: Record<string, string> = error ? { error } : { code };
     const query = new URLSearchParams({
       request_id: "b4956e37-9545-4a3c-aae3-02376eb53efb",
       state,
-      code,
+      ...answer,
     });
     const callback = "/cloud/pairing/callback";
     const handler = getRequestListener(app.fetch);
@@ -466,14 +470,15 @@ it.each([
       expect(posts).toEqual([
         {
           cookie: `${cookie}=test-session`,
-          body: { requestId: query.get("request_id"), state, code, tab },
+          body: { requestId: query.get("request_id"), state, ...answer, tab },
         },
       ]);
       const saved = await page.evaluate(() => ({ ...sessionStorage }));
       expect(saved).toEqual({
         [tabKey]: tab,
-        ...(setup ? { "waitron-setup-cloud-result": "signed-in" } : {}),
-        ...(status === 400 ? { "waitron-cloud-sign-in-result": "retry" } : {}),
+        ...(outcome && {
+          [setup ? "waitron-setup-cloud-result" : "waitron-cloud-sign-in-result"]: outcome,
+        }),
       });
       await page.goBack();
       expect(page.url()).toBe(cloud + "/login");

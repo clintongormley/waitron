@@ -973,9 +973,6 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
       const otherTab = randomUUID();
       const startedState = readFileSync(statePath, "utf8");
       const newTab = { tab: otherTab, prepare: true, admin };
-      const otherDevice = await post("start", newTab);
-      expect(otherDevice.status).toBe(409);
-      expect(await otherDevice.json()).toMatchObject({ error: { code: "cloud.binding_conflict" } });
       const otherPort = await post("start", newTab, {
         ...headers,
         origin: "https://box.test:8443",
@@ -992,11 +989,15 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
         attempt: { tab: otherTab },
         setupAdmin: { tab: otherTab },
       });
-      const expiredAttempt = JSON.parse(startedState);
-      expiredAttempt.attempt.expiresAt = new Date(0).toISOString();
-      writeFileSync(statePath, JSON.stringify(expiredAttempt));
-      const replacement = await post("start", newTab);
-      expect(replacement.status).toBe(200);
+      writeFileSync(statePath, startedState);
+      const otherDevice = await post("start", newTab);
+      expect(otherDevice.status).toBe(200);
+      const { publicKey: startedKey } = JSON.parse(startedState);
+      expect(JSON.parse(readFileSync(statePath, "utf8"))).toMatchObject({
+        publicKey: startedKey,
+        attempt: { tab: otherTab },
+        setupAdmin: { tab: otherTab },
+      });
       writeFileSync(statePath, startedState);
       const url = new URL((await start.json()).authorizationUrl);
       const cancel = await post(
@@ -1042,8 +1043,21 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
       expect(await refused.json()).toMatchObject({ error: { code: "cloud.request_unavailable" } });
       expect(JSON.parse(readFileSync(statePath, "utf8"))).not.toHaveProperty("setupAdmin");
       writeFileSync(statePath, beforeExpiry);
-      deps.persistTrading.mockRejectedValueOnce(new Error("box stopped during publication"));
+      const pressFromOtherDevice = async () => {
+        const pressed = await post("start", newTab);
+        expect(await pressed.json()).toMatchObject({
+          error: { code: "setup.already_provisioning" },
+        });
+        expect(readFileSync(statePath, "utf8")).toBe(beforeExpiry);
+      };
+      const pressedWhileSaving = vi.fn(pressFromOtherDevice);
+      deps.persistTrading.mockImplementationOnce(async () => {
+        await pressedWhileSaving();
+        throw new Error("box stopped during publication");
+      });
       expect((await postProvision(app, body, provisionHeaders)).status).toBe(500);
+      await expect(pressedWhileSaving.mock.results[0]?.value).resolves.toBeUndefined();
+      await pressFromOtherDevice();
       const unfinished = JSON.parse(readFileSync(statePath, "utf8"));
       unfinished.setupAdmin.expiresAt = Date.now() - 1;
       writeFileSync(statePath, JSON.stringify(unfinished));
