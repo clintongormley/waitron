@@ -56,6 +56,7 @@ import type { VenueDatabase } from "@waitron/db";
 import type { KeyRing } from "@waitron/credentials";
 import type { ModuleConfig } from "@waitron/module";
 import type { Logger } from "./logger.js";
+import "./errors.js";
 
 export function mountSetupRoutes({
   app,
