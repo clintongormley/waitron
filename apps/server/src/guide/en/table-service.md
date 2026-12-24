@@ -1385,7 +1385,7 @@ Tap the strip of bills still open and choose the order under **Counter orders**.
 
 ## A card-payment check failed {#card-check-failed}
 
-In **Check card payments**, select the order, invoice or payment reference to open the bill.
+In **Check card payments**, follow the link on an order, invoice or payment reference to open the bill.
 
 With **Give cash refunds** alone, **Check card payments** shows card refunds awaiting a card
 provider and **Abandoned-order refunds**; bill payments, held payments and **SumUp comparison**

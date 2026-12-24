@@ -1459,7 +1459,7 @@ Toca la franja de comptes oberts i tria la comanda a **Comandes de taulell**. Co
 
 ## Ha fallat la comprovació d’un cobrament amb targeta {#card-check-failed}
 
-En **Comprova els pagaments amb targeta**, selecciona la comanda, la factura o la referència del pagament per a obrir el compte.
+En **Comprova els pagaments amb targeta**, seguix l’enllaç de la comanda, la factura o la referència del pagament per a obrir el compte.
 
 Amb només **Fes devolucions en efectiu**, **Comprova els pagaments amb targeta** mostra les
 devolucions amb targeta pendents d’un proveïdor de targetes i les **Devolucions de comandes

@@ -2385,8 +2385,8 @@ export class PaymentsScreen extends LitElement {
         html`<li class="stuck">
           ${row.settledAt ? html`<time datetime=${row.settledAt}>${formatAlertTime(row.settledAt)}</time>` : nothing}
           <p>
-            ${this.#billLink(row.workingOrderId, row.paymentRef)} · ${row.externalRef ?? ""} ·
-            ${formatMoney(row.amount, currentLocale())}
+            ${row.hiddenBill ? row.paymentRef : this.#billLink(row.workingOrderId, row.paymentRef)}
+            · ${row.externalRef ?? ""} · ${formatMoney(row.amount, currentLocale())}
           </p>
           <p>
             ${t(row.outcome === "confirmed" ? "payments.abandoned.confirmed" : "payments.abandoned.unconfirmed")}

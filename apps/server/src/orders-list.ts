@@ -107,7 +107,7 @@ const ZERO = centsToDecimal(0);
 const OWING: readonly OrderStatus[] = ["open", "waiting_for_payment", "left_without_paying"];
 
 /** An abandoned bill with no lines and no entry in its order log leaves no order to show. */
-const LISTED_BILL = sql`(wo.status <> 'abandoned'
+export const LISTED_BILL = sql`(wo.status <> 'abandoned'
   or exists (select 1 from order_amendments oa where oa.working_order_id = wo.id)
   or exists (select 1 from working_order_lines l where l.working_order_id = wo.id))`;
 

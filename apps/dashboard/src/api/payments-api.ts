@@ -81,6 +81,7 @@ export interface ReaderStatusView {
 }
 
 export interface AbandonedRefundOutcome {
+  hiddenBill?: true;
   paymentRef: string;
   workingOrderId: string;
   externalRef: string | null;

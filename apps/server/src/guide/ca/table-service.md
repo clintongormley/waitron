@@ -1378,7 +1378,7 @@ Toca la franja de comptes oberts i tria la comanda a **Comandes de taulell**. Co
 
 ## Ha fallat la comprovació d’un cobrament amb targeta {#card-check-failed}
 
-A **Comprova els pagaments amb targeta**, selecciona la comanda, la factura o la referència del pagament per obrir el compte.
+A **Comprova els pagaments amb targeta**, segueix l’enllaç de la comanda, la factura o la referència del pagament per obrir el compte.
 
 Si només tens **Fes devolucions en efectiu**, **Comprova els pagaments amb targeta** mostra les devolucions amb targeta pendents de resposta del
 proveïdor i **Devolucions de comandes abandonades**. Per als pagaments de comptes, els pagaments retinguts i **Comparació de SumUp**

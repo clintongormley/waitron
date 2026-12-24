@@ -1230,6 +1230,17 @@ describe("a failed read of one of the lists on Check card payments", () => {
     );
   }
 
+  it("shows a hidden bill’s payment reference without a broken link", async () => {
+    const api = listsApi({});
+    vi.mocked(api.listAbandonedRefunds).mockResolvedValue([
+      { ...ABANDONED, outcome: "confirmed", hiddenBill: true },
+    ]);
+    const el = await mount(api, { canViewReport: true });
+    const row = q(el, "[data-test=abandoned-refunds] li")!;
+    expect(row.textContent).toContain("lost-1");
+    expect(row.querySelector("a")).toBeNull();
+  });
+
   it("links each payment check to its own bill, including a sale without a working order", async () => {
     const api = listsApi({});
     vi.mocked(api.listStuckTenderRefunds).mockResolvedValue([

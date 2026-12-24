@@ -344,7 +344,6 @@ async function recordOutcomeIn(
           : refund.authorizedBy,
       ...(providerRef === null ? {} : { providerRefundRef: providerRef }),
     });
-  // Dashboard refunds return excess on an already issued bill.
   if (outcome === "completed" && refund.source !== "dashboard") {
     if (refund.billPaymentId !== null) await issueAfterBillRefund(tx, deps, saved!);
     if (refund.tenderId !== null) await settleAfterTenderRefund(tx, deps, saved!);

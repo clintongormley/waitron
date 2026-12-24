@@ -234,12 +234,17 @@ files:
 
 Straight after PR 1b, so a mistaken Keep as tip can be undone in the same place.
 
-- [ ] Under a kept tip, Refund €5.00 in the place of the two buttons (03g), through the same window. Until PR 1c, only where a card can take it back. Each row in Check card payments links to its bill. `Design rule change:` in "A closed bill's money (Dashboard)", "A kept tip has Refund €5.00."; and the links.
+- [ ] Under a kept tip, Refund €5.00 in the place of the two buttons (03g), through the same window. Until PR 1c, only where a card can take it back. For report viewers, each row in Check card payments links to its bill when Orders lists it. Empty ended bills keep plain references (watcher, 24 December 10:54). `Design rule change:` in "A closed bill's money (Dashboard)", "A kept tip has Refund €5.00."; and the links.
 
 Land-check:
 product: 120-250
 tests: 150-300
 files:
+- apps/dashboard/src/dashboard-app.module-screens.test.ts
+- apps/dashboard/src/api/live-queries.ts
+- apps/server/src/orders-list.ts
+- apps/server/src/payments-abandoned-refunds-routes.ts
+- apps/server/src/tender-refund-sends.ts
 - apps/dashboard/src/dashboard-app.ts
 - apps/dashboard/src/i18n/strings.ts
 - apps/dashboard/src/i18n/strings/orders-gl.ts
