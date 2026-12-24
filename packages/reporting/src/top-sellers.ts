@@ -34,8 +34,9 @@ function kept(balance: SQL): SQL {
   end)`;
 }
 
-// The bill only holds its latest dishes. Attribute the whole change once, and only
-// when all its completed reopenings belong to the same trading day and box.
+// The bill only holds its latest dishes. Its change belongs to one day and box
+// only if all closes agree. A void cancels the invoice, including the original
+// dishes, so applying the bill's change as well would count removals twice.
 async function closedBills(
   tx: Transaction,
   input: TopSellersInput,
@@ -93,8 +94,9 @@ async function closedBills(
  * other than a replacement or the credit of a full invoice reissued by Change customer are NOT
  * excluded — their negative lines net the total down. A correction line naming no line counts
  * its own quantity, signed. For bills selected by closedBills, the change in dishes
- * replaces the quantities on closing corrections, leaving their money intact. A linked correction counts the change in portions kept
- * at issue time, excluding corrections already void then. Measured or fractional quantities
+ * replaces the quantities on closing corrections, leaving their money intact.
+ * Other linked corrections count the change in portions kept at issue time,
+ * excluding corrections already void then. Measured or fractional quantities
  * round to the nearest thousandth, halves away from zero. A later void reverses that change.
  * Voiding an earlier correction does not recalculate later ones, so their rounded changes
  * can leave the wrong count. The till voids the bill's invoice (cancelBill), not corrections.
