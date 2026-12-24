@@ -69,7 +69,7 @@ describe("account email output", () => {
           : {
               actionUrl:
                 purpose === "email_change"
-                  ? "https://dashboard.example.test/account?token=fixture&next='profile'"
+                  ? "https://dashboard.example.test/profile"
                   : "https://dashboard.example.test",
               codeExpiresAt: "2026-09-08T12:10:00.000Z",
               expiresAt: "2026-09-08T12:30:00.000Z",

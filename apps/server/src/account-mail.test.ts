@@ -100,10 +100,10 @@ describe("account mail owner", () => {
     "sends without a logo when %s fails",
     async (step) => {
       const log = vi.fn();
+      await setVenueLogo();
+      await queue();
       const failure = vi.spyOn(brand, step).mockRejectedValueOnce(new Error("unavailable"));
       try {
-        await setVenueLogo();
-        await queue();
         await runMailPass({ ...deps, owners: [accountActionMail({ ...mailSettings, log })] });
         expect(messages).toHaveLength(1);
         expect(log).toHaveBeenCalledWith("warn", "account.logo_unavailable");

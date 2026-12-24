@@ -60,7 +60,7 @@ it("leaves no gap when the reader blocks the logo", async () => {
   }
 });
 
-it("keeps the original invoice bytes without a subtitle and escapes a subtitle before the figure", async () => {
+it("keeps invoice HTML unchanged without the optional lines and escapes both lines", async () => {
   const { html } = renderEmail(WAITRON_DEFAULTS, facts);
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(html));
   expect(Array.from(new Uint8Array(bytes), (v) => v.toString(16).padStart(2, "0")).join("")).toBe(
@@ -71,8 +71,8 @@ it("keeps the original invoice bytes without a subtitle and escapes a subtitle b
     subtitle: "A & B",
     deadline: "Today & tomorrow",
   });
-  expect(mail.html).toMatch(/F1\/42<\/h3>.*A &amp; B.*Total/s);
-  expect(mail.html).toMatch(/19.69.*strong>.*Today &amp; tomorrow/s);
+  expect(mail.html).toContain('F1/42</h3><p style="margin:8px 0 0">A &amp; B</p>');
+  expect(mail.html).toContain("19.69</strong><br>Today &amp; tomorrow</p>");
   expect(mail.text).toContain("19.69\nToday & tomorrow");
   expect(mail.text).toContain("F1/42\nA & B\nTotal");
 });

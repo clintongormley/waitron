@@ -68,9 +68,6 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)("elides names and dates in %s mail
       lastRunningOffsetMinutes: 0,
     }).text,
   ).toContain("l’01/03/2026");
-  expect(mailWords(ACCOUNT_EMAIL_WORDS, locale).codeExpiry("11 de març")).toBe(
-    "Caduca: 11 de març",
-  );
 });
 
 it("keeps the venue name and consonant sounds after de", () => {

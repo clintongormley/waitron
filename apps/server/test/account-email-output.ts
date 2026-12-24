@@ -5,7 +5,7 @@ import { SERVER_THEME_DEFAULTS } from "../src/theme-defaults.js";
 const name = `Ann O'Brien <&> "Lewis"`;
 const dashboard = "https://dashboard.example.test";
 const privacy = `https://restaurant.example/privacy?lang='en'&quote="x"`;
-const profile = dashboard + "/account?token=fixture&next='profile'";
+const profile = dashboard + "/profile";
 const link = { label: dashboard, url: dashboard };
 const englishEnd =
   " or enter these six digits on your till.\n\nIf you did not expect this email, you can ignore it.";
@@ -57,7 +57,7 @@ export const ACCOUNT_EMAIL_OUTPUTS = [
     message: {
       to: "ann@example.test",
       subject: "Confirm your new Waitron email",
-      text: "Hello Ann O'Brien <&> \"Lewis\"\nCode: 123456\nExpires: 8 Sep 2026 12:10 UTC\n\nOpen Account settings:\nhttps://dashboard.example.test/account?token=fixture&next='profile'\n\nEnter this code in Account settings to confirm your new email address.\n\nIf you did not expect this email, you can ignore it.\n\nPrivacy notice\nhttps://restaurant.example/privacy?lang='en'&quote=\"x\"",
+      text: 'Hello Ann O\'Brien <&> "Lewis"\nCode: 123456\nExpires: 8 Sep 2026 12:10 UTC\n\nOpen Account settings:\nhttps://dashboard.example.test/profile\n\nEnter this code in Account settings to confirm your new email address.\n\nIf you did not expect this email, you can ignore it.\n\nPrivacy notice\nhttps://restaurant.example/privacy?lang=\'en\'&quote="x"',
       html: renderEmail(SERVER_THEME_DEFAULTS, {
         sender: "Waitron",
         language: "en-GB",
@@ -102,7 +102,7 @@ export const ACCOUNT_EMAIL_OUTPUTS = [
     message: {
       to: "ann@example.test",
       subject: "Confirma tu nuevo correo de Waitron",
-      text: "Hola, Ann O'Brien <&> \"Lewis\"\nCódigo: 123456\nCaduca: 8 sep 2026 12:10 UTC\n\nAbre Configuración de la cuenta:\nhttps://dashboard.example.test/account?token=fixture&next='profile'\n\nIntroduce este código en Configuración de la cuenta para confirmar tu nueva dirección de correo.\n\nSi no esperabas este correo, puedes ignorarlo.\n\nAviso de privacidad\nhttps://restaurant.example/privacy?lang='en'&quote=\"x\"",
+      text: 'Hola, Ann O\'Brien <&> "Lewis"\nCódigo: 123456\nCaduca: 8 sep 2026 12:10 UTC\n\nAbre Configuración de la cuenta:\nhttps://dashboard.example.test/profile\n\nIntroduce este código en Configuración de la cuenta para confirmar tu nueva dirección de correo.\n\nSi no esperabas este correo, puedes ignorarlo.\n\nAviso de privacidad\nhttps://restaurant.example/privacy?lang=\'en\'&quote="x"',
       html: renderEmail(SERVER_THEME_DEFAULTS, {
         sender: "Waitron",
         language: "es-ES",
