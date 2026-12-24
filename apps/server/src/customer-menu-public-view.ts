@@ -1,4 +1,5 @@
 import { withTransaction } from "@waitron/db";
+import { changeGuestDish } from "./guest-dish.js";
 import { checkTableOrder, placeTableOrder } from "./guest-send.js";
 import { answer, checkCollection, placeCollectionOrder } from "./collection-send.js";
 import { addressLines } from "./venue-address.js";
@@ -467,7 +468,13 @@ export function createPublicMenuView(
             )),
         tableOrder:
           area.tables && cfg
-            ? (pass: string, body: unknown, serving?: () => boolean, language?: string) => {
+            ? (
+                pass: string,
+                body: unknown,
+                serving?: () => boolean,
+                language?: string,
+                lineId?: string,
+              ) => {
                 const deps = {
                   db,
                   cfg,
@@ -476,9 +483,10 @@ export function createPublicMenuView(
                   removals: area.tables!.removals,
                   booking,
                 };
-                return serving
-                  ? placeTableOrder({ ...deps, serving }, pass, body, language)
-                  : checkTableOrder(deps, pass, body);
+                if (!serving) return checkTableOrder(deps, pass, body);
+                return lineId
+                  ? changeGuestDish({ ...deps, serving }, pass, lineId, body, language)
+                  : placeTableOrder({ ...deps, serving }, pass, body, language);
               }
             : undefined,
         ...(area.tables && tableReads(db, area.now, area.tables.ring, booking)),

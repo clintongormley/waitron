@@ -328,6 +328,23 @@ export const customerMenuPageStyles = [
       justify-content: end;
       margin-block-start: var(--wt-space-3);
     }
+    wt-banner[variant="floating-dismissible"] {
+      inset-inline: var(--wt-space-4);
+      --wt-floating-refusal-position: fixed;
+      --wt-floating-refusal-offset: var(--wt-space-4);
+    }
+    .table-foot {
+      display: contents;
+    }
+    .table-foot:has([data-dish-retry]) {
+      display: block;
+      margin-block-start: auto;
+      position: sticky;
+      inset-block-end: 0;
+    }
+    .table-foot:has([data-dish-retry]) .order-bar {
+      position: static;
+    }
     .order-bar {
       margin-block-start: auto;
       position: sticky;
@@ -585,20 +602,33 @@ export const customerMenuPageStyles = [
     .choices .description {
       grid-column: 1;
     }
-    :host([standalone]) article:has(> div:not([hidden]) > .order-bar) {
+    :host([standalone])
+      article:has(> .detail > .order-bar, > div:not([hidden]) > .table-foot > .order-bar) {
       padding-block-end: 0;
     }
-    :host([standalone]) article > div:not([hidden]):has(> .order-bar) {
+    :host([standalone]) article > div:not([hidden]):has(> .order-bar, > .table-foot > .order-bar) {
       display: flex;
       flex-direction: column;
       min-block-size: calc(100dvb - var(--menu-padding));
     }
-    wt-tabs[data-showing-order] + .order-bar:not([data-bill-bar]),
-    wt-tabs:not([data-showing-order]) ~ [data-bill-bar] {
+    wt-tabs[data-showing-order] + .table-foot > .order-bar:not([data-bill-bar], [data-dish-retry]),
+    wt-tabs:not([data-showing-order]) + .table-foot > [data-bill-bar] {
       display: none;
     }
     .detail .order-bar {
       padding-block-start: var(--wt-space-4);
+    }
+    [slot="order"] .order-line wt-button {
+      display: block;
+      width: fit-content;
+      margin-block-start: var(--wt-space-2);
+    }
+    .order-bar .order-summary {
+      align-items: center;
+    }
+    .order-bar wt-button[variant="secondary"]:not([disabled]) {
+      --wt-action-text: var(--wt-color-primary-text);
+      --wt-action-border-color: var(--wt-color-primary-text);
     }
     .order-bar wt-button[disabled] {
       --wt-action-background: var(--wt-color-border);

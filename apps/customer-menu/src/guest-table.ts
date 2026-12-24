@@ -1,11 +1,14 @@
 import { awaitingChoice, clearChoice } from "./guest-first-order.js";
+export { DishProgress } from "./guest-dish.js";
+export type { DishRequest, DishEdit, DishResult } from "./guest-dish.js";
+import { sendDish, type DishRequest, type DishResult, type SavedDish } from "./guest-dish.js";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
 import { formatDecimalInput } from "@waitron/ui-core/decimal-input";
 import "@waitron/ui/src/components/wt-choice-tile.js";
 import "@waitron/ui/src/components/wt-tabs.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 import { html, nothing, type TemplateResult } from "lit";
-import type { guestMenuWords } from "@waitron/shared";
+import { stringToCents, type guestMenuWords } from "@waitron/shared";
 
 interface BillLabel {
   billId: string;
@@ -32,7 +35,7 @@ export interface GuestTable {
     courses: {
       name: string;
       after: string | null;
-      dishes: {
+      dishes: ({
         quantity: number;
         unit?: string;
         cancelledQuantity: number;
@@ -41,7 +44,7 @@ export interface GuestTable {
         price: string;
         setMenu: string | null;
         state: "held" | "not_started" | "sent" | "preparing" | "ready" | "served";
-      }[];
+      } & ({ canChange?: false } | ({ canChange: true } & SavedDish)))[];
     }[];
   };
 }
@@ -58,6 +61,8 @@ export function followTable(
   language: string,
   show: (table: GuestTable | undefined, selected: boolean) => void,
   locked: () => boolean,
+  dishResult?: (result: DishResult) => void,
+  started?: (request: DishRequest) => void,
 ) {
   const key = "guest-bill:" + location.pathname.split("/").at(-1);
   let ended = false;
@@ -69,24 +74,44 @@ export function followTable(
   let issued = 0;
   let applied = 0;
   let pending: string | undefined;
+  let attempted: AbortSignal | undefined;
+  let editing: AbortSignal | undefined;
   let sending: AbortSignal | undefined;
   return { refresh, end };
   function end() {
     ended = true;
     display(undefined, false);
   }
-  async function refresh(signal: AbortSignal, selection?: string, what?: string): Promise<void> {
+  async function refresh(
+    signal: AbortSignal,
+    selection?: string,
+    what?: string,
+    dish?: DishRequest,
+  ): Promise<void> {
     if (sending && !sending.aborted && (selection || what || pending)) {
       if (selection) pending = selection;
       return;
     }
-    const turn = ++issued;
+    let turn = ++issued;
     if (selection) {
       pending = selection;
       applied = turn - 1;
     }
     const pass = await visit;
     if (!pass || ended || signal.aborted) return;
+    const retry = sessionStorage.getItem("guest-dish:" + pass);
+    if (!what && !selection && (dish || (retry && attempted !== signal))) {
+      if (editing && !editing.aborted) return;
+      attempted = signal;
+      editing = signal;
+      applied = turn - 1;
+      const result = await sendDish(pass, language, signal, dish, retry, started);
+      if (editing === signal) editing = undefined;
+      if (signal.aborted || ended) return;
+      dishResult?.(result);
+      turn = ++issued;
+      // A replay returns the bill at the time of the change, even after the visit ended.
+    }
     const saved = sessionStorage.getItem(key);
     const chosen =
       pending ?? (saved?.startsWith(pass + ":") ? saved.slice(pass.length + 1) : undefined);
@@ -280,11 +305,13 @@ export function tableTabs(
   money: (value: string) => string,
   menu: TemplateResult,
   page: { showOrder: boolean },
+  edit?: (dish: SavedDish) => TemplateResult | undefined,
 ) {
   const quantity = (amount: number, unit?: string) =>
     formatDecimalInput(String(amount), language) + (unit ? " " + unit : "");
   const empty = !bill.setMenus.length && !bill.courses.some((course) => course.dishes.length);
   const sets = new Map(bill.setMenus.map((set) => [set.id, set.name]));
+  const available = stringToCents(bill.owed ?? bill.total) + stringToCents(bill.discount);
   return html`<wt-tabs
     .value=${page.showOrder ? "order" : "menu"}
     ?data-showing-order=${page.showOrder}
@@ -313,6 +340,7 @@ export function tableTabs(
                     <span>${dish.name}</span
                     >${dish.choices.length ? html`<span class="description">${dish.choices.join(", ")}</span>` : nothing}
                     ${dish.setMenu === null ? nothing : html`<span class="description" lang=${language}>${text.inSet!.replace("{set}", () => sets.get(dish.setMenu!)!)}</span>`}
+                    ${dish.canChange ? edit?.({ ...dish, minimumCents: stringToCents(dish.price) - available }) : nothing}
                   </div>
                   <div class="dish-state">
                     ${dish.setMenu === null || dish.price !== "0.00" ? html`<span>${dish.setMenu === null ? "" : "+"}${money(dish.price)}</span>` : nothing}

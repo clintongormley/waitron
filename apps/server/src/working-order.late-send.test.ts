@@ -1,9 +1,12 @@
+import { changeGuestDish } from "./guest-dish.js";
+import { openVisit, tableCodes } from "./guest-visit.js";
 import { ensureOperator } from "./testing/cancel-line.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  floorZones,
   kitchenStations,
   ticketItems,
   workingOrderLines,
@@ -1308,6 +1311,56 @@ describe("extras added later to a stored dish", () => {
       { listId: v.avocado.listId, picks: [{ productId: v.avocado.productId, quantity: 1 }] },
     ],
   });
+  it("refuses a guest extra at last orders while the lunch menu still runs", async () => {
+    at("14:44");
+    const v = await venueWithLastOrders();
+    const db = suite.db;
+    const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
+    const { billId, code } = await withTransaction(db, async (tx) => {
+      await updateDepartment(tx, v.restaurant, { orderStart: "table" });
+      await tx.update(floorZones).set({ tableOrdering: "once_seated" });
+      const table = await createTable(tx, { label: randomUUID(), zoneId: v.diningZone });
+      const cfg = { ...v.cfg, origin: { source: "readiness_test", deviceId: null } } as const;
+      const { tabId: billId, partyId } = await openPartyTab(tx, cfg, { tableId: table.id });
+      await placeGroups(tx, cfg, partyId, {
+        operatorId: OPERATOR,
+        billId,
+        groups: [{ lines: [{ menuItemId: v.salad, quantity: "1" }], release: "hold" }],
+      });
+      return { billId, code: (await tableCodes(tx, ring, false)).get(table.id)! };
+    });
+    const visit = await openVisit(db, ring, code, Date.now());
+    if ("error" in visit) throw new Error(visit.error);
+    const lineId = (await linesOf(billId))[0]!.id;
+    at("14:45");
+    const result = await changeGuestDish(
+      { db, ring, cfg: v.cfg, now: () => new Date(), serving: () => true },
+      visit.pass,
+      lineId,
+      {
+        submissionId: randomUUID(),
+        billId,
+        change: {
+          kind: "edit",
+          saved: { quantity: 1, options: [], extras: [] },
+          quantity: 1,
+          options: [],
+          extras: avocadoOn(v, lineId).extras,
+          courseId: null,
+          expectedPrice: "1.00",
+        },
+      },
+    );
+    expect(result).toMatchObject({
+      status: 409,
+      error: {
+        code: "order.changed",
+        params: { differences: [{ key: lineId, what: "time_closed" }] },
+      },
+    });
+    expect(await linesOf(billId)).toHaveLength(1);
+  });
+
   const editState = (id: string) => withTransaction(suite.db, (tx) => readBillEditState(tx, id));
   const addAvocado = async (v: MealVenue, id: string, lateSend?: LateSendConfirmation) => {
     const [salad] = await linesOf(id);

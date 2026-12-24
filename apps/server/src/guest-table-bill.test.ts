@@ -7,6 +7,7 @@ import {
   withTransaction,
   products,
   kitchenCourses,
+  kitchenStations,
   lineServiceCancellations,
   workingOrderLines,
 } from "@waitron/db";
@@ -104,8 +105,10 @@ it("keeps a held dish separate from dishes sent without a kitchen screen", async
   const venue = await provisionBillVenue(suite.db);
   const { tabId: billId } = await seatedHeldWith(venue, "Small beer");
   expect(await readBill(billId, venue.zoneId)).toMatchObject({
-    courses: [{ dishes: [{ state: "held", name: customerNameOf("Small beer") }] }],
+    courses: [{ dishes: [{ state: "held", canChange: true, name: customerNameOf("Small beer") }] }],
   });
+  await suite.db.update(kitchenStations).set({ changesAfterSending: "never" });
+  expect((await readBill(billId, venue.zoneId)).courses[0]!.dishes[0]!.canChange).toBe(false);
 });
 
 it("names the waiting course and its predecessor for the guest", async () => {

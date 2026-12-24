@@ -1,3 +1,6 @@
+import { html, nothing, type TemplateResult } from "lit";
+import { choiceCaution } from "./customer-menu-filters.js";
+import { pickKey, type Group, type Picks } from "./guest-modifiers.js";
 import {
   ALLERGEN_CODES,
   disjunctionList,
@@ -57,4 +60,89 @@ export function namedAllergenLabels(
     label: `${name}: ${kinds || label}`,
     category: kinds ? words.text[code] : undefined,
   }));
+}
+export const choiceRadio =
+  (refresh: () => void) =>
+  (name: string, label: string, checked: boolean, select: () => void, disabled = false) =>
+    html`<input
+        type="radio"
+        ?disabled=${disabled}
+        name=${name}
+        aria-label=${label || nothing}
+        .checked=${checked}
+        @change=${() => {
+          select();
+          refresh();
+        }}
+      /><span class="choice-control-mark" aria-hidden="true"></span>`;
+
+export function choiceControls(
+  { text, language }: Words,
+  radio: ReturnType<typeof choiceRadio>,
+  stepper: (
+    key: string,
+    name: string,
+    n: number,
+    update: (value: number) => void,
+    min: number,
+    max: number,
+    locked?: boolean,
+  ) => TemplateResult,
+  soldOut: (item: { productId?: string; variantId?: string | null }) => boolean,
+  labelSoldOut: (id: string) => boolean,
+  refresh: () => void,
+) {
+  return (picks: Picks, excluded: readonly string[], prefix: string, locked = false) => ({
+    soldOut,
+    option: (group: Extract<Group, { kind: "options" }>, i: number) => {
+      const id = group.listId!,
+        answer = group.labelIds![i]!;
+      const disabled = labelSoldOut(answer);
+      return html`<label
+          >${radio(
+            prefix + id,
+            group.labels[i]!,
+            picks.answers[id] === answer,
+            () => {
+              picks.answers[id] = answer;
+            },
+            locked || disabled,
+          )}<span>${group.labels[i]}</span></label
+        >${disabled ? html`<strong class="choice-caution" lang=${language}>${text.soldOut}</strong>` : nothing}`;
+    },
+    extra: (
+      group: Extract<Group, { kind: "extras" }>,
+      item: Extract<Group, { kind: "extras" }>["items"][number],
+    ) => {
+      const key = pickKey(group, item.productId!);
+      const cautioned = soldOut(item) || !!choiceCaution(item, excluded);
+      const n = picks.extras[key] ?? 0;
+      const used = group.items.reduce(
+        (sum, v) => sum + (picks.extras[pickKey(group, v.productId!)] ?? 0),
+        0,
+      );
+      const max = Math.min(
+        item.maxQuantity ?? Infinity,
+        group.maxPicks == null ? Infinity : group.maxPicks - used + n,
+      );
+      const update = (value: number) => {
+        if (value && group.maxPicks === 1)
+          for (const other of group.items) delete picks.extras[pickKey(group, other.productId!)];
+        picks.extras[key] = value;
+        refresh();
+      };
+      if (group.maxPicks === 1 && group.minPicks === 1)
+        return radio(prefix + group.listId!, "", !!n, () => update(1), locked || cautioned);
+      return group.maxPicks === 1 || item.maxQuantity === 1
+        ? html`<input
+              type="checkbox"
+              .checked=${!!n}
+              ?disabled=${locked || (!n && (cautioned || (group.maxPicks !== 1 && max <= 0)))}
+              @change=${() => update(n ? 0 : 1)}
+            /><span class="choice-control-mark" aria-hidden="true"
+              ><wt-icon name="choice-check"></wt-icon
+            ></span>`
+        : stepper(key, item.name, n, update, 0, cautioned ? 0 : max, locked);
+    },
+  });
 }

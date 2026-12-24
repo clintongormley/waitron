@@ -43,6 +43,7 @@ export function runTableSubmission<T>(
   pass: string,
   value: unknown,
   place: (body: Record<string, unknown>) => Promise<T>,
+  requestPath = "/_order/api/orders",
 ) {
   const body = object(value, "body");
   const submissionId = submission(body.submissionId);
@@ -52,7 +53,7 @@ export function runTableSubmission<T>(
     { kind: "guest" },
     submissionId,
     "guest.table",
-    { path: "/_order/api/orders", pass, body },
+    { path: requestPath, pass, body },
     () => place(body),
   );
 }
@@ -120,7 +121,7 @@ export async function tableOrderTarget(
   return { partyId: visit.partyId, phoneId: visit.phoneId, billId, header, menu: selection.menu };
 }
 
-type TableDeps = CollectionDeps & {
+export type TableDeps = CollectionDeps & {
   ring: KeyRing;
   removals?: Parameters<typeof ensureToday>[1] | undefined;
   booking?: Parameters<typeof tableSummary>[1];
@@ -147,9 +148,12 @@ function partyAnswer(value: unknown) {
   };
 }
 
-function shownWarnings(value: unknown) {
+export function missedWarning(
+  value: unknown,
+  warnings: readonly { key: string; allergens: readonly string[] }[],
+) {
   const shown = new Map<string, Set<string>>();
-  if (value === undefined) return shown;
+  if (value === undefined) return warnings.length > 0;
   if (!Array.isArray(value)) invalid("warnings");
   for (const entry of value) {
     const warning = object(entry, "warnings");
@@ -163,7 +167,9 @@ function shownWarnings(value: unknown) {
       invalid("warnings");
     shown.set(key, new Set(allergens));
   }
-  return shown;
+  return warnings.some(({ key, allergens }) =>
+    allergens.some((code) => !shown.get(key)?.has(code)),
+  );
 }
 
 export async function quoteTableOrder(
@@ -234,14 +240,8 @@ export async function quoteTableOrder(
       );
   }
   if (send) {
-    const shown = shownWarnings(row.warnings);
     const { quote } = result;
-    if (
-      quote.differences.length ||
-      quote.warnings.some(({ key, allergens }) =>
-        allergens.some((code) => !shown.get(key)?.has(code)),
-      )
-    )
+    if (missedWarning(row.warnings, quote.warnings) || quote.differences.length)
       refuse(409, "order.changed", quote);
   }
   return { ...result, ...target, party, guestPosition: saved.guests.length + 1 };

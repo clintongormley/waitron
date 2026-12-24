@@ -1,7 +1,7 @@
 import type { MenuUnavailable } from "@waitron/shared";
 import { collectionValue, saveCollectionValue } from "./collection-send.js";
 import type { CollectionAvailability } from "./customer-menu-place.js";
-import { focusOrder, followTable } from "./guest-table.js";
+import { focusOrder, followTable, type DishRequest } from "./guest-table.js";
 import { tableRefusal } from "./customer-menu-page-basket.js";
 import { guestVisit } from "./guest-visit.js";
 import { addMenuFont } from "./customer-menu-page.js";
@@ -63,8 +63,14 @@ export function watchAvailability(
           page.area = view?.table.area;
         },
         () => page.inert,
+        (result) => page.dishResult(result),
+        (request) => page.dishResult("pending", request),
       )
     : undefined;
+  if (table)
+    page.sendDish = (dish) => {
+      void refresh(undefined, undefined, dish);
+    };
   page.orderState = "pending";
   const refresh = watchPage(page, read);
   page.onVisitEnded = table?.end;
@@ -91,8 +97,8 @@ export function watchAvailability(
         if (sequence === issued && page.orderState === "pending") page.orderState = "failed";
       });
     };
-  async function read(signal: AbortSignal, selection?: string, what?: string) {
-    const tableRead = table?.refresh(signal, selection, what);
+  async function read(signal: AbortSignal, selection?: string, what?: string, dish?: DishRequest) {
+    const tableRead = table?.refresh(signal, selection, what, dish);
     const sequence = ++issued;
     const response = await fetch("/_order/api/live/" + encodeURIComponent(place), {
       signal,
@@ -184,15 +190,20 @@ export function watchAvailability(
 
 export function watchPage(
   page: HTMLElementTagNameMap["customer-menu-page"],
-  read: (signal: AbortSignal, selection?: string, what?: string) => Promise<void>,
+  read: (
+    signal: AbortSignal,
+    selection?: string,
+    what?: string,
+    dish?: DishRequest,
+  ) => Promise<void>,
 ) {
   const doc = page.ownerDocument;
   let timer: number | undefined;
   let request: AbortController | undefined;
-  async function refresh(selection?: string, what?: string) {
+  async function refresh(selection?: string, what?: string, dish?: DishRequest) {
     request ??= new AbortController();
     try {
-      await read(request.signal, selection, what);
+      await read(request.signal, selection, what, dish);
     } catch {
       // Keep the last view until the next successful read.
     }
