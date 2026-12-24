@@ -967,7 +967,7 @@ it("prints from its window a bill's first document the box could not deliver", a
   await refundAndClose(el);
   await expect.poll(() => text(printOn(el))).toBe("Print on Barra");
   printOn(el)!.click();
-  await expect.poll(() => documentWindow(el)!.actionError).toBe("Could not print the receipt.");
+  await expect.poll(() => said(el)).toBe("Printing failed.");
   printOn(el)!.click();
   await expect.poll(() => said(el)).toBe("");
   expect(printReceipt.mock.calls).toEqual([["wo-4", { ifOwed: true }], ["wo-4"], ["wo-4"]]);

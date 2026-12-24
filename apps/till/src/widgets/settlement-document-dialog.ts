@@ -772,7 +772,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     const failed = await undelivered!.print!.send().catch(() => "failed");
     if (this.undelivered !== undelivered) return;
     this.print = failed ? undefined : "taken";
-    this.actionError = failed ? t("receipt.error") : "";
+    this.actionError = failed ? t("invoice.print_failed") : "";
   }
 
   #printButton(printer?: string) {
@@ -804,7 +804,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       }}
     >
       ${refundOutcomeLine(refund.refunded)}
-      ${emailed || printing ? nothing : html`<div data-undelivered>${formMessage(refund.why)}</div>`}
+      ${emailed || printing ? nothing : html`<div data-undelivered>${formMessage(this.actionError || refund.why)}</div>`}
       ${
         unread
           ? failedReadPanel(
@@ -829,7 +829,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
               : nothing
       }
       ${renderOpenInvoiceEmailDialog(this, this.emailAction() !== null)}
-      <wt-form-actions slot="footer" .error=${this.actionError}>${done}</wt-form-actions>
+      <wt-form-actions slot="footer">${done}</wt-form-actions>
     </wt-dialog>`;
   }
 
