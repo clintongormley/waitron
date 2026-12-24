@@ -614,7 +614,7 @@ async function fileChange(
   return saleId;
 }
 
-async function holdsADish(tx: Transaction, billId: string): Promise<boolean> {
+export async function holdsADish(tx: Transaction, billId: string): Promise<boolean> {
   const [dish] = await tx
     .select({ id: workingOrderLines.id })
     .from(workingOrderLines)

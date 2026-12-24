@@ -24,6 +24,7 @@ import {
 import { specTillApp } from "./spec-till-app.js";
 
 export interface DailyOptions {
+  advance?: string;
   waters?: "1" | "2" | "group";
   bread?: boolean;
   /** Leaves the Sirloin out, so the Soup is in no set menu. */
@@ -50,6 +51,7 @@ export async function dailyBill(
   bill: string | number,
   paid: string | null,
   {
+    advance,
     waters = "1",
     bread = false,
     starterOnly = false,
@@ -62,7 +64,7 @@ export async function dailyBill(
 ) {
   const spec = await setupSetMenuSpecVenue(db);
   const { venue } = spec;
-  const { app, cookie } = await specTillApp(spec);
+  const { app, cookie, personId } = await specTillApp(spec);
   const ordinary = await addSpecDishesToFullMenu(spec);
   const drink = daily === "comp" ? "Red wine bottle" : "Water";
   const table = await seatWithNoAllergies(venue, await venue.table(randomUUID()));
@@ -141,6 +143,20 @@ export async function dailyBill(
         { ...command, submissionId: randomUUID() },
       ),
     );
+  if (advance) {
+    const payment = await send(app, cookie, "POST", `/api/working-orders/${tabId}/payments`, {
+      expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, tabId)),
+      submissionId: randomUUID(),
+      kind: "contribution",
+      amount: advance,
+      method: "cash",
+      tendered: advance,
+      applied: advance,
+      tip: "0.00",
+      ownReceipt: true,
+    });
+    expect(payment.status, JSON.stringify(payment.json)).toBe(200);
+  }
   if (paid === null) await printSpecBill(spec, partyId, tabId);
   else
     await takeBillPayment(
@@ -158,7 +174,20 @@ export async function dailyBill(
       },
       venue.operator,
     );
-  return { venue, app, cookie, headers, water, partyId, tabId, rows, ordinary, discount, spec };
+  return {
+    venue,
+    app,
+    cookie,
+    personId,
+    headers,
+    water,
+    partyId,
+    tabId,
+    rows,
+    ordinary,
+    discount,
+    spec,
+  };
 }
 
 /** {@link dailyBill}, reopened as the till's Reopen does; `post` sends to the bill's own routes. */

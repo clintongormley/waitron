@@ -4,6 +4,7 @@ import { isDeepStrictEqual } from "node:util";
 import {
   lineServiceCancellations,
   orderGroups,
+  saleLines,
   sales,
   workingOrderLines,
   workingOrders,
@@ -328,8 +329,23 @@ function deviceReopening(cfg: OriginConfig, args: FinishPartyArgs) {
   return { ...args.reopen, cfg: { ...cfg, origin } };
 }
 
-/** Free dishes sharing the price must come off together with the last paid dishes of their bill.
- * A served portion prevents the whole group from coming off (plan 2026-11-19 §4.3.1). */
+// Regrouping can dissolve a paid menu before the last dish comes back.
+export async function hadPaidMenu(tx: Transaction, billId: string): Promise<boolean> {
+  const [menu] = await tx
+    .select({ id: saleLines.id })
+    .from(sales)
+    .innerJoin(saleLines, eq(sales.id, saleLines.saleId))
+    .where(
+      and(
+        eq(sales.workingOrderId, billId),
+        eq(saleLines.setMenuRole, "set_menu"),
+        sql`${saleLines.lineGross} - coalesce(${saleLines.setMenuPart}, 0) > 0`,
+      ),
+    )
+    .limit(1);
+  return menu !== undefined;
+}
+
 export async function checkFreeItemPairing(
   tx: Transaction,
   dishes: readonly Pick<UnservedDish, "lineId" | "billId" | "quantity">[],
@@ -355,15 +371,19 @@ export async function checkFreeItemPairing(
         ([lineId, quantity]) => listed.get(lineId) === quantity && ticked.has(lineId),
       );
     const left = freeItemsLeft(free);
-    if (
-      returned &&
-      left.some(({ line }) =>
-        line.setMenuRole === "set_menu"
-          ? stored.some((dish) => dish.setMenuLineId === line.id && dish.servedQuantity > 0)
-          : line.servedQuantity > 0,
-      )
-    )
-      throw freeItemRefusal("served");
+    if (returned) {
+      for (const { line } of left) {
+        if (line.setMenuRole === "set_menu") {
+          if (stored.some((dish) => dish.setMenuLineId === line.id && dish.servedQuantity > 0))
+            throw freeItemRefusal("served");
+        } else if (
+          line.servedQuantity > 0 &&
+          (line.servedQuantity < line.quantity || !(await hadPaidMenu(tx, billId)))
+        ) {
+          throw freeItemRefusal("served");
+        }
+      }
+    }
     for (const { line } of left) {
       if (!listed.has(line.id)) continue;
       if (ticked.has(line.id) && !returned) throw freeItemRefusal("free_item");
