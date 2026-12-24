@@ -1009,7 +1009,7 @@ it("shares an area's live read only after admission, apart from browsing traffic
 });
 
 async function collectionApp(venue?: { name: string }) {
-  const { view } = await fixture();
+  const { view } = await fixture(!!venue);
   const origin = "https://guest.example";
   const collection = {
     order: async (key: string, language?: string) =>
@@ -2056,6 +2056,7 @@ it("serves the private order only with a bearer key and never caches it", async 
 
 it("names the venue on a payment return without embedding the dishes", async () => {
   const { app } = await collectionApp({ name: "Sunny terrace" });
+  expect(await (await ask(app, "/_order/collect")).text()).toContain("Soup");
   const response = await ask(app, "/_order/back/" + crypto.randomUUID());
   expect(response.status).toBe(200);
   const html = await response.text();

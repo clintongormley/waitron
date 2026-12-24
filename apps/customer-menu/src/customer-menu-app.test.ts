@@ -1565,7 +1565,18 @@ it("opens checkout once and retries a lost payment after reload without another 
   expect(document.querySelector("wt-foot-button-bar wt-button")?.textContent?.trim()).toBe(
     "Try again",
   );
+  onTestFinished(async () => {
+    await (await import("./collection-checkout.js")).releaseUnanswered("private");
+    sessionStorage.removeItem("collection-menu-order");
+  });
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  sessionStorage.setItem("collection-menu-order", "private");
+  sessionStorage.removeItem("collection-order-key");
   mountCustomerMenu(document);
+  await page.getByRole("button", { name: "Your order", exact: true }).click({ timeout: 1200 });
   await expect.poll(() => attempts.length).toBe(2);
   await expect.element(page.getByText("1 × Roast pepper")).toBeVisible();
   expect(document.querySelector("wt-foot-button-bar wt-button[loading]")).not.toBeNull();
@@ -1574,6 +1585,11 @@ it("opens checkout once and retries a lost payment after reload without another 
   expect(exit.element().getBoundingClientRect().left).toBeLessThan(
     document.querySelector(".retry-time")!.getBoundingClientRect().left + 20,
   );
+  await vi.advanceTimersByTimeAsync(3500);
+  expect.soft(attempts).toHaveLength(2);
+  await vi.advanceTimersByTimeAsync(500);
+  await expect.poll(() => attempts.length).toBe(3);
+  await vi.advanceTimersByTimeAsync(4000);
   await expect.poll(() => location.hash, { timeout: 5000 }).toBe("#en/checkout");
   expect(document.querySelector("wt-foot-button-bar wt-button[loading]")).not.toBeNull();
   onTestFinished(() => sessionStorage.removeItem("collection-language:" + paymentId));
@@ -2295,6 +2311,9 @@ it("keeps the basket locked until Menu gets a confirmed stop", async () => {
   await expect.poll(() => read.mock.calls.some(([url]) => url === endpoint)).toBe(true);
   await expect.poll(() => main.textContent).toContain("Waiting for payment");
   expect(page.getByRole("button", { name: /Try again|Pay|View order/ }).query()).toBeNull();
+  mountCustomerMenu(document);
+  await expect.poll(() => main.textContent).toContain("Waiting for payment");
+  expect(main.querySelector("wt-button[icon=chevron-left]")).toBeTruthy();
   state = "stopped";
   document.dispatchEvent(new Event("visibilitychange"));
   await page.getByRole("button", { name: /View order/ }).click();
@@ -2409,6 +2428,12 @@ it.each(["stopped", "expired", "paid", "waiting", "pending stop", "pending retry
     }
     const pay = page.getByRole("button", { name: /Pay.*6/ });
     if (outcome === "stopped") {
+      sessionStorage.setItem("collection-return", paymentId);
+      sessionStorage.setItem("collection-payment:" + paymentId, "private");
+      onTestFinished(() => {
+        sessionStorage.removeItem("collection-return");
+        sessionStorage.removeItem("collection-payment:" + paymentId);
+      });
       await expect.element(pay).toBeVisible();
       expect(main.querySelector("h2")?.textContent).toBe("Your order");
       expect(main.querySelector(".retry-time ~ div span")?.textContent).toContain("6.50");
@@ -2419,6 +2444,16 @@ it.each(["stopped", "expired", "paid", "waiting", "pending stop", "pending retry
         expect(sent).toBeDefined();
         return sent;
       });
+      await expect.element(page.getByRole("button", { name: "Try again" })).toBeVisible();
+      mountCustomerMenu(document);
+      await expect
+        .poll(() => read.mock.calls.filter(([url]) => url === "/_order/api/payments").length, {
+          timeout: 1000,
+        })
+        .toBe(2);
+      expect(read.mock.calls.filter(([url]) => url === "/_order/api/payments")[1]![1]!.body).toBe(
+        request![1]!.body,
+      );
       expect(JSON.parse(request![1]!.body as string)).toEqual({
         submissionId: expect.not.stringMatching(submissionId),
         collection: { expectedTotal: "6.50" },
@@ -2445,6 +2480,8 @@ it.each([
   ["order.not_payable", { state: "cancelled" }, "Order cancelled"],
   ["order.not_payable", { state: "expired" }, "Order expired"],
   ["copied_bill.unanswered", {}, "Payment unconfirmed"],
+  ["invoice_delivery.email_unavailable", {}, "Request unsuccessful"],
+  ["submission.id_reused", {}, "Request unsuccessful"],
   ["payment.in_progress", { paymentId: "other" }, "The payment didn't go through"],
 ] as const)("handles checkout refusal %s %j", async (code, params, message) => {
   atPath("/_order/collect");
@@ -2484,7 +2521,14 @@ it.each([
   );
   await expect.poll(() => main.textContent, { timeout: 1000 }).toContain(message);
   expect(posts).toHaveLength(1);
+  if (code === "payment.in_progress")
+    expect(localStorage.getItem("collection-active-payment")).toBe("other");
   expect(page.getByRole("button", { name: "Try again" }).query()).toBeNull();
+  if (code === "invoice_delivery.email_unavailable" || code === "submission.id_reused") {
+    await page.getByRole("button", { name: "Menu", exact: true }).click({ timeout: 1000 });
+    expect(sessionStorage.getItem("collection-order-key")).toBeNull();
+    return;
+  }
   if (code !== "payment.amount_changed")
     expect(page.getByRole("button", { name: "Menu", exact: true }).query()).toBeNull();
   if (code === "payment.amount_changed") {
@@ -2693,7 +2737,12 @@ it.each([false, true])(
       JSON.stringify({
         name: "Sam",
         email: "sam@example.org",
-        entries: [entry, { ...entry, offer: "gone" }, { ...entry, offer: "sold" }],
+        entries: [
+          entry,
+          { set: "changed", picks: [] },
+          { ...entry, offer: "gone" },
+          { ...entry, offer: "sold" },
+        ],
       }),
     );
     onTestFinished(() => {
@@ -2716,7 +2765,11 @@ it.each([false, true])(
       {},
       {
         ...menu,
-        members: [dish, { ...dish, name: "Onion", productId: "onion", menuItemId: "sold" }],
+        members: [
+          dish,
+          { ...setMenu, setMenuId: "changed" },
+          { ...dish, name: "Onion", productId: "onion", menuItemId: "sold" },
+        ],
         ordering: { edition: "lunch", maxQuantity: 4 },
       },
       undefined,

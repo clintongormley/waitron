@@ -27,13 +27,15 @@ export function prepareCheckout(orderKey: string, body: string) {
 
 export function rememberPaidCollection(key: string) {
   const checkout = checkoutFor(key);
-  if (!checkout?.entries) return;
-  const { name, email, entries, draftKey } = checkout;
+  if (!checkout) return;
+  const { name, email, entries, draftKey, paymentId } = checkout;
   try {
-    localStorage.setItem("collection-last", JSON.stringify({ name, email, entries }));
+    if (paymentId && localStorage.getItem(active) === paymentId) localStorage.removeItem(active);
+    if (entries) localStorage.setItem("collection-last", JSON.stringify({ name, email, entries }));
   } catch {
-    // A browser can refuse persistent storage while allowing the tab to pay.
+    // Refused storage must not hide a confirmed order.
   }
+  if (!entries) return;
   if (draftKey && sessionStorage.getItem(draftKey) === JSON.stringify(entries))
     sessionStorage.removeItem(draftKey);
   delete checkout.entries;
@@ -99,12 +101,19 @@ export function checkoutFor(key: string) {
   return checkout?.orderKey === key ? checkout : null;
 }
 
+class UnknownPayment extends Error {}
+
 export async function readPayment(id: string, signal: AbortSignal) {
   const response = await fetch("/_order/api/payments/" + encodeURIComponent(id), {
     signal,
     cache: "no-store",
   });
-  const result = (await response.json()) as PaymentStatus & { version: number };
+  const result = (await response.json()) as PaymentStatus & {
+    version: number;
+    error?: { code: string };
+  };
+  if (response.status === 404 && result?.error?.code === "payment.unknown")
+    throw new UnknownPayment();
   if (!response.ok || result.version !== 1) throw new Error("Payment unavailable");
   return result;
 }
@@ -124,6 +133,7 @@ type Refusal =
   | { code: "payment.amount_changed"; params: { toBill: string; owed: string } }
   | { code: "payment.in_progress"; params: { paymentId: string } }
   | { code: "order.not_payable"; params: { state: "paid" | "cancelled" | "expired" } }
+  | { code: "invoice_delivery.email_unavailable" | "submission.id_reused" }
   | { code: "copied_bill.unanswered" };
 
 // Only the public status reference crosses tabs. The order key stays in its tab.
@@ -132,8 +142,15 @@ const active = "collection-active-payment";
 async function otherPayment(own?: string) {
   const id = localStorage.getItem(active);
   if (!id || id === own) return;
-  const status = await readPayment(id, AbortSignal.timeout(10000));
-  if (status.state === "paid" || status.state === "stopped" || status.state === "refunded") {
+  const status = await readPayment(id, AbortSignal.timeout(10000)).catch((error) => {
+    if (!(error instanceof UnknownPayment)) throw error;
+  });
+  if (
+    !status ||
+    status.state === "paid" ||
+    status.state === "stopped" ||
+    status.state === "refunded"
+  ) {
     if (localStorage.getItem(active) === id) localStorage.removeItem(active);
     return;
   }
@@ -214,6 +231,7 @@ async function startPayment(key: string, restart: boolean, confirmed?: string) {
   if (!checkout) throw new Error("Missing checkout");
   if (confirmed) checkout.expectedTotal = confirmed;
   if (restart || confirmed) {
+    sessionStorage.removeItem("collection-return");
     delete checkout.statusOnly;
     delete checkout.paymentId;
     delete checkout.submissionId;

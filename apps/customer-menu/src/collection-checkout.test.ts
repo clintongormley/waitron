@@ -1,4 +1,4 @@
-import { payCollection } from "./collection-checkout.js";
+import { payCollection, rememberPaidCollection } from "./collection-checkout.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { sendCollection } from "./collection-send.js";
 
@@ -87,10 +87,51 @@ it("blocks another tab's order until the box confirms cancellation even after a 
   });
   await sendCollection(basket);
   await payCollection(key);
+  await expect(payCollection(key, true)).resolves.toMatchObject({ other: { paymentId } });
   sessionStorage.clear();
   await expect(sendCollection(basket)).rejects.toThrow();
   expect(orders).toEqual(["/_order/api/orders"]);
   state = "stopped";
   await expect(sendCollection(basket)).resolves.toMatchObject({ orderKey: key });
   expect(orders).toHaveLength(2);
+});
+
+it("releases a forgotten payment only for an explicit unknown payment reply", async () => {
+  localStorage.setItem("collection-active-payment", "old");
+  const post = vi
+    .spyOn(window, "fetch")
+    .mockResolvedValueOnce(Response.json({}, { status: 404 }))
+    .mockResolvedValueOnce(Response.json({ error: { code: "payment.unknown" } }, { status: 404 }))
+    .mockResolvedValueOnce(Response.json({ orderKey: key }));
+  await expect(sendCollection(basket)).rejects.toThrow();
+  expect(post).toHaveBeenCalledTimes(1);
+  await expect(sendCollection(basket)).resolves.toMatchObject({ orderKey: key });
+  expect(localStorage.getItem("collection-active-payment")).toBeNull();
+});
+
+it("reserves no time when the browser refuses payment storage", async () => {
+  const write = Storage.prototype.setItem;
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(function (this: Storage, name, value) {
+    if (this === localStorage) throw new Error("blocked");
+    write.call(this, name, value);
+  });
+  const post = vi.spyOn(window, "fetch").mockResolvedValue(Response.json({ orderKey: key }));
+  await expect(sendCollection(basket)).rejects.toThrow("blocked");
+  expect(post).not.toHaveBeenCalled();
+});
+
+it("releases the paid reference without depending on storage to show receipt", () => {
+  sessionStorage.setItem(
+    "collection-checkout",
+    JSON.stringify({ orderKey: key, paymentId: "paid" }),
+  );
+  localStorage.setItem("collection-active-payment", "paid");
+  rememberPaidCollection(key);
+  expect(localStorage.getItem("collection-active-payment")).toBeNull();
+  const read = Storage.prototype.getItem;
+  vi.spyOn(Storage.prototype, "getItem").mockImplementation(function (this: Storage, name) {
+    if (this === localStorage) throw new Error("blocked");
+    return read.call(this, name);
+  });
+  expect(() => rememberPaidCollection(key)).not.toThrow();
 });
