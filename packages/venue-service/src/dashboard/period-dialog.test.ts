@@ -275,7 +275,7 @@ it("names a duplicate under Name and maps a missing menu by the submitted menu i
   expect(field(el, "name").error).toBe("Another period of this department already has this name.");
   el.refusal = { code: "menu.not_found", params: { menuId: "deli" } };
   await el.updateComplete;
-  expect(field(el, "staffMenuIds").error).toBe("Choose active menus.");
+  expect(field(el, "staffMenuIds").error).toBe("This menu is no longer available.");
   expect(field(el, "menuId").error).toBe("");
 });
 
@@ -409,10 +409,10 @@ it("maps a refused customer menu before a submission, but an unrelated menu stay
   await change(el, "name", { value: "Dinner" });
   el.refusal = { code: "menu.not_found", params: { menuId: "lunch" } };
   await el.updateComplete;
-  expect(field(el, "menuId").error).toBe("Choose active menus.");
+  expect(field(el, "menuId").error).toBe("This menu is no longer available.");
   expect(field(el, "staffMenuIds").error).toBe("");
   await change(el, "colour", { value: "green" });
-  expect(field(el, "menuId").error).toBe("Choose active menus.");
+  expect(field(el, "menuId").error).toBe("This menu is no longer available.");
   el.refusal = { code: "menu.not_found", params: { menuId: "other" } };
   await el.updateComplete;
   expect(field(el, "menuId").error).toBe("");
@@ -1450,6 +1450,20 @@ const zoneDepartments = [
   },
 ];
 
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "announces inherited menus and plans in %s",
+  async (locale) => {
+    setLocale(locale);
+    const el = await mountPlanned();
+    el.zoneDepartments = zoneDepartments;
+    await el.updateComplete;
+    for (const name of ["zone-counter", "floorPlanSetId"])
+      expect(field(el, name).getAttribute("inherited-suffix")).toBe(
+        VENUE_SERVICE_STRINGS["ca-ES"]["period.inherited"],
+      );
+  },
+);
+
 it("keeps table and counter choices separate, restores on cancel and sends an empty list to clear", async () => {
   const terrace = { zoneId: "outside", menuId: "drinks" };
   const el = await mount(true, (dialog) => {
@@ -1478,7 +1492,7 @@ it("keeps table and counter choices separate, restores on cancel and sends an em
   expect(writes.pop()).toMatchObject({ zoneMenus: [{ zoneId: "outside", menuId: "summer" }] });
   el.refusal = { code: "menu.not_found", params: { menuId: "summer" } };
   await el.updateComplete;
-  expect(field(el, "zone-outside").error).toBe("Choose active menus.");
+  expect(field(el, "zone-outside").error).toBe("This menu is no longer available.");
   expect(field(el, "zone-counter").error).toBe("");
   await change(el, "zone-outside", { value: "" });
   expect(field(el, "zone-outside").error).toBe("");

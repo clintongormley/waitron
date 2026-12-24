@@ -2099,6 +2099,19 @@ describe("the offers a zone lists at an instant", () => {
       await updateMenuPeriod(tx, v.periods.noon, {
         zoneMenus: [v.terrace, v.bar].map((zoneId) => ({ zoneId, menuId })),
       });
+      const model = await readOpeningHoursModel(tx, AT);
+      const noon = model.departments
+        .flatMap((d) => d.periods)
+        .find((p) => p.id === v.periods.noon)!;
+      expect.soft(noon.zoneMenus?.map((z) => z.zoneId)).toEqual([v.bar, v.terrace]);
+      for (const [displayOrder, first, second] of [
+        [5, v.terrace, v.bar],
+        [0, v.bar, v.terrace],
+      ] as const) {
+        await tx.update(floorZones).set({ displayOrder }).where(eq(floorZones.id, v.bar));
+        const preview = (await readMenuDeletePeriods(tx, menuId)).find((p) => p.id === noon.id)!;
+        expect.soft(preview.zones?.map((z) => z.id)).toEqual([first, second]);
+      }
       const at = madrid(MONDAY, "13:00");
       expect(await VENUE_SERVICE.resolveZoneMainMenu(tx, v.terrace, at)).toBe(menuId);
       expect(await VENUE_SERVICE.resolveZoneMainMenu(tx, v.diningRoom, at)).toBe(v.menus.Lunch);

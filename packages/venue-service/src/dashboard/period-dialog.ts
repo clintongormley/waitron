@@ -617,7 +617,7 @@ export class PeriodDialog extends LitElement {
           html`<wt-combobox
             name=${"zone-" + zoneId}
             label=${name}
-            inherited-suffix=${t("routing.inherited")}
+            inherited-suffix=${t("period.inherited")}
             .options=${options}
             .error=${this.zoneError(zoneMenus.find((choice) => choice.zoneId === zoneId)?.menuId)}
             .value=${zoneMenus.find((choice) => choice.zoneId === zoneId)?.menuId ?? ""}
@@ -642,7 +642,7 @@ export class PeriodDialog extends LitElement {
       name="floorPlanSetId"
       label=${t("period.floor_plan")}
       search="never"
-      inherited-suffix=${t("routing.inherited")}
+      inherited-suffix=${t("period.inherited")}
       .value=${this.draft.floorPlanSetId}
       .options=${[
         {
