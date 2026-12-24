@@ -6,7 +6,6 @@ import { ReportingApi } from "./reporting-api.js";
 
 export type OrderOffer = RefundOffer & { shares?: { paymentId: string; amount: string }[] };
 export interface OrderMoney extends BillMoneyBalance {
-  status: "open" | "placed" | "settled" | "abandoned";
   overpaid: string;
   billNumber?: number | null;
   billName?: string | null;

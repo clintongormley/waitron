@@ -567,7 +567,6 @@ export class OrderDetailDialog extends LitElement {
 
   #settlement(balance: OrderMoney) {
     if (
-      balance.status !== "settled" ||
       !this.permissionContinuation ||
       this.changedBalance ||
       this.unanswered ||

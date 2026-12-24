@@ -1218,7 +1218,8 @@ inmutabilidad tests pass unedited; full review wave with two Codex run-it seats.
   with a manager's PIN → done, `authorized_by` the manager; a pending card payment → refused; a bill
   left unpaid → `bill.left_unpaid`; a paid Counter order → reopens; a bill whose party Finish closed →
   reopens, stays in that party, and a discount on it is accepted while a discount on that party's
-  other, not reopened, bill is refused; a bill corrected to zero → `bill.closed_at_zero`.
+  other, not reopened, bill is refused; a bill corrected to zero → `bill.closed_at_zero`
+  (24 December, A2353: only when no payment on account is still charged).
   (2026-12-12, found building this task: a discount on a bill whose payments equal its total is
   refused `sale.already_settled` until Task 2a.5 changes `readyToIssue`, so this task's discount and
   cancel tests use a bill whose payments do not equal its total, and the fully paid case is Task

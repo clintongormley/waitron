@@ -276,11 +276,17 @@ describe("Finish with a dish never served", () => {
     );
     const billIds = [plain.billId, onAccount.billId];
 
-    const finished = await finish(partyId, billIds, [CROQUETTES]);
+    const body = await finishBody(partyId, billIds, ({ name }) => name === CROQUETTES);
+    const finished = await finishWith(partyId, body);
     ok(finished);
     expect(finished.json).toEqual({
       state: "open",
       refunds: billIds.map((billId) => ({ billId, overpaid: "7.80" })),
+    });
+    expect(await finishWith(partyId, body)).toEqual(finished);
+    expect(await finishWith(partyId, { ...body, submissionId: randomUUID() })).toMatchObject({
+      status: 409,
+      json: { code: "party.out_of_date" },
     });
     expect(await statusOf(venue(), plain.billId)).toBe("settled");
     expect(await statusOf(venue(), onAccount.billId)).toBe("open");

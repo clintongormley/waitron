@@ -1464,21 +1464,6 @@ it("starts a paid bill with its balance and one payment history and clears both 
   expect(root.querySelector("[data-pay-balance], [data-history]")).toBeNull();
 });
 
-it("offers no Refund or Keep as tip on an overpaid bill that is still open", async () => {
-  const { detail: paid, balance } = paidOrder();
-  const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
-    api: {
-      liveData: new LiveData(),
-      getOrder: async () => paid,
-      getOrderMoney: async () => ({ ...balance, status: "open" }),
-    } as unknown as DashboardApi,
-    orderId: "bill-1",
-    permissionContinuation: { takeHandOver: () => undefined } as never,
-  });
-  await expect.poll(() => el.shadowRoot!.querySelector("[data-pay-overpaid]")).not.toBeNull();
-  expect(el.shadowRoot!.querySelector("[data-refund-card], [data-keep-tip]")).toBeNull();
-});
-
 it("clears a failed balance read when a kept tip arrives without a new order read", async () => {
   const liveData = new LiveData();
   const api = {
