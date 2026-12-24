@@ -19,7 +19,7 @@ import type {
 } from "../api/give-back-types.js";
 import type { TenderRefundView } from "../api/tender-refund-types.js";
 import {
-  PROVES_NOTHING,
+  provesNothing,
   sameIds,
   givenBefore,
   type GiveBackSent,
@@ -890,11 +890,11 @@ export const lostAfter = (
  * refund's change goes back, to say if there is another, unless the receipt is unread. */
 export const resendEnds = (
   step: Extract<Step, { kind: "lost" }>,
-  refusal: { code: string },
+  refusal: { code: string; field?: unknown },
   view: GiveBackView | null,
 ): boolean =>
   view === null ||
-  (!!step.press?.manualConfirmed && !PROVES_NOTHING.has(refusal.code)) ||
+  (!!step.press?.manualConfirmed && !provesNothing(refusal.code, refusal.field)) ||
   (!(refusal.code === "give_back.changed" && step.press?.manualConfirmed) &&
     (view.underWay !== null || step.before !== undefined));
 
@@ -908,7 +908,7 @@ export function resendRefused(
   notice: string,
 ): Step {
   const { code } = refusal;
-  if (ownPress(saved?.sent, step.ids) !== null || !PROVES_NOTHING.has(code))
+  if (ownPress(saved?.sent, step.ids) !== null || !provesNothing(code, refusal.field))
     return { ...lostAfter(step, saved?.sent, step), said: checkRefusalText(refusal) };
   const { way, before } = step;
   const rest = (before !== undefined && saved?.rest?.request) || null;

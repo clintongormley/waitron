@@ -78,7 +78,7 @@ type GiveBackApi = Pick<TillApi, "giveBack" | "previewGiveBack"> & {
  * `venue.time_zone_not_ready` is in no set here: a card reader's first part commits its refund
  * before `requireEconomicWrite` can raise it (apps/server/src/tender-refund-sends.ts).
  */
-export const PROVES_NOTHING = new Set([
+const PROVES_NOTHING = new Set([
   "give_back.changed",
   "sale.correction_not_admitted",
   "fiscal.taxpayer_domicile_missing",
@@ -90,6 +90,10 @@ export const PROVES_NOTHING = new Set([
   "clock.unconfirmed",
   "sif.allocation_invalid",
 ]);
+/** Whether a refusal proves it on any send. One about a cancellation's order is raised only when
+ * nothing is stored under the press's ids. */
+export const provesNothing = (code: string, field: unknown) =>
+  PROVES_NOTHING.has(code) || field === "cancelCollectionId";
 /** These prove it only on a first send, where the server raises them before it writes. */
 const FIRST_SEND_PROVES_NOTHING = new Set([
   "invoice_delivery.printer_invalid",
@@ -233,10 +237,8 @@ export class GiveBackSession {
     } catch (error) {
       const refusal = refusalOf(error);
       const code = refusal?.code ?? "";
-      // Raised for a cancellation only when nothing is stored under the press's ids.
       const proves =
-        PROVES_NOTHING.has(code) ||
-        refusal?.params.field === "cancelCollectionId" ||
+        provesNothing(code, refusal?.params.field) ||
         (firstSend && FIRST_SEND_PROVES_NOTHING.has(code));
       const firstSendRefused = firstSend && FIRST_SEND_REFUSALS.has(code);
       const left = { ...saved, sent: proves ? null : { ...sent, firstSendRefused, refusal } };

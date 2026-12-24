@@ -4762,10 +4762,10 @@ describe("sending", () => {
     const again = (el: TillGiveBackDialog) =>
       root(el).querySelector<HTMLElement>("[data-send-again]");
     /** Opens on a press whose answer was lost, and presses Send again, which `error` refuses. */
-    async function sendAgain(api: Api, error: object) {
+    async function sendAgain(api: Api, error: object, ask = goodwillAsk) {
       api.giveBack.mockRejectedValueOnce(new TypeError("Failed to fetch"));
       api.giveBack.mockRejectedValueOnce(error);
-      await expect(new GiveBackSession(SCOPE, api).submit("sale-1", goodwillAsk)).rejects.toThrow();
+      await expect(new GiveBackSession(SCOPE, api).submit("sale-1", ask)).rejects.toThrow();
       const held = holding();
       const { el } = await mount(api);
       again(el)!.click();
@@ -4827,6 +4827,25 @@ describe("sending", () => {
         const { el: reopened } = await mount(api);
         expect(underWay(reopened)).not.toBeNull();
         expect(api.giveBack).toHaveBeenCalledTimes(2);
+      },
+    );
+
+    it.each(apis)(
+      "while %s, ends a cancellation refused as already refunded, as nothing is saved to send again",
+      async (_state, makeApi) => {
+        const api = makeApi();
+        const request = { ...goodwillAsk.request, cancelCollectionId: "collection-7" };
+        const refusal = {
+          code: "management.request_invalid",
+          field: "cancelCollectionId",
+          reason: "refunded",
+          status: 400,
+        };
+        const { el } = await sendAgain(api, refusal, { ...goodwillAsk, request });
+        await vi.waitFor(() => expect(again(el)).toBeNull());
+        expect(new GiveBackSession(SCOPE, api).read("sale-1")).toBeNull();
+        expect(outcomeText(el)).toBe(t("give_back.nothing_refunded"));
+        expect(text(foot(el, "[data-close]"))).toBe(t("give_back.back_receipt"));
       },
     );
 
