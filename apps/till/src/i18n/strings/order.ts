@@ -1,3 +1,4 @@
+import { onlineLabel } from "@waitron/shared";
 import type { StringKey } from "../strings.js";
 
 export const catalanOrderEntry = {
@@ -493,7 +494,7 @@ export const catalanOrderEntry = {
   "table.group_reorder": "Canvia l’ordre de {name}",
   "table.group_sends_now": "s’envia ara",
   "table.group_sent": "Enviat {time} per {name}",
-  "table.online": "En línia",
+  "table.online": onlineLabel.ca,
   "table.taken_by": "Comanda presa per {name}",
   "table.group_sent_unnamed": "Enviat {time}",
   "table.join_heading": "Uneix una taula a {party}:",

@@ -7,7 +7,7 @@ import type { PartyAllergyRead } from "@waitron/module";
 import type { WtRowActions } from "@waitron/ui";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import type { TillProduct } from "../api/menu-api.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import { DraftStore } from "../state/draft-sync.js";
 import { watchKeyboardInsets, type VisibleArea } from "@waitron/ui/src/keyboard-inset.js";
 import type { OrderLine } from "../state/working-order.js";
@@ -811,6 +811,20 @@ const longAllergies = [
 ] as const;
 /** A table with nothing to bring: its status pin reads "Nothing needed" / "Nada pendiente". */
 const quiet: TableState = { ...seated, readyToServe: 0 };
+
+it("uses the dish sender label for the online allergy line in Spanish", async () => {
+  setLocale("es");
+  const guests = [{ ...allergic.snapshot.guests[0]!, who: "Online 1" }];
+  const { el } = await inWideShell(1280, 800, {
+    handheld: false,
+    ...paying(),
+    allergyView: { ...allergic, snapshot: { ...allergic.snapshot, guests } },
+  });
+  await drawn(el);
+  expect(root(el).querySelector("[data-allergy-heading]")!.textContent).toContain(
+    t("table.online") + " 1:",
+  );
+});
 
 describe.each(kinds)("the side-by-side order’s title on %s", (_, handheld) => {
   const box = (node: Element) => node.getBoundingClientRect();

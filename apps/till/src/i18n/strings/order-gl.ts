@@ -1,3 +1,4 @@
+import { onlineLabel } from "@waitron/shared";
 import type { StringKey } from "../strings.js";
 
 export const galicianOrderEntry = {
@@ -469,7 +470,7 @@ export const galicianOrderEntry = {
   "table.group_reorder": "Cambia a orde de {name}",
   "table.group_sends_now": "envíase agora",
   "table.group_sent": "Enviado ás {time} por {name}",
-  "table.online": "En liña",
+  "table.online": onlineLabel.gl,
   "table.taken_by": "Pedido tomado por {name}",
   "table.group_sent_unnamed": "Enviado ás {time}",
   "table.join_heading": "Xunta unha mesa con {party}:",

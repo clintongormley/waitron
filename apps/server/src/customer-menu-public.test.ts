@@ -1241,7 +1241,7 @@ it("reports only the area's live menu and availability without taking the write 
     .set({ tableOrdering: "on_their_own" })
     .where(eq(floorZones.id, zone.id));
   const scan = async () =>
-    (await guestTableHeader(suite.db, { tableId, partyId: null }, at)).ordering.state;
+    (await guestTableHeader(suite.db, { tableId, partyId: null, bills: [] }, at)).ordering.state;
   const visitor = { code: crypto.randomUUID(), label: "Garden" };
   const view = createPublicMenuView(suite.db, "en", { zoneId: zone.id, now: () => at, visitor });
   onTestFinished(() => view.close());

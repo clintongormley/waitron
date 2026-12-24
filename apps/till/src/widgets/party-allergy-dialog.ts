@@ -24,7 +24,13 @@ import type {
   AllergyPatch,
   PartyAllergyRead,
 } from "@waitron/module";
-import { canonicalAllergens, allergenKinds, type Kind, allergenName } from "@waitron/shared";
+import {
+  allergyGuestName,
+  canonicalAllergens,
+  allergenKinds,
+  type Kind,
+  allergenName,
+} from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import { type WtStepSheetDismissReason } from "@waitron/ui/src/components/wt-step-sheet.js";
@@ -512,7 +518,7 @@ export class TillPartyAllergyDialog extends LitElement {
     else if (action) this.#setNone();
   }
   #deleteQuestion(index: number, opener: HTMLElement) {
-    const name = this.draft.guests[index]?.who?.trim() ?? "";
+    const name = allergyGuestName(this.draft.guests[index]?.who?.trim() ?? "", currentLocale());
     const staged =
       this.mode === "check"
         ? ""
@@ -680,6 +686,8 @@ export class TillPartyAllergyDialog extends LitElement {
     );
   }
   #guest(guest: AllergyGuestInput, index: number) {
+    const saved = this.#baseline.guests.find((g) => g.id !== undefined && g.id === guest.id)?.who;
+    const label = saved && allergyGuestName(saved, currentLocale());
     const errors = {
       who: this.#error(index, "who"),
       allergens: this.#error(index, "allergens"),
@@ -691,12 +699,13 @@ export class TillPartyAllergyDialog extends LitElement {
         autocomplete="off"
         required
         .label=${t("allergy.who")}
-        .value=${live(guest.who)}
+        .value=${live(saved && guest.who === saved ? label! : guest.who)}
         .error=${errors.who}
         ?disabled=${this.busy || this.retryOnly || this.confirmation !== null}
         @wt-change=${(e: CustomEvent<{ value: string }>) => {
           e.stopPropagation();
-          this.#field(index, "who", e.detail.value);
+          const value = e.detail.value;
+          this.#field(index, "who", saved && value === label ? saved : value);
         }}
       ></wt-input>
       <fieldset
@@ -768,7 +777,10 @@ export class TillPartyAllergyDialog extends LitElement {
     );
   }
   #guestLine(guest: AllergyGuestInput) {
-    return fill(t("allergy.guest_line"), { who: guest.who, list: allergenList(guest.allergens) });
+    return fill(t("allergy.guest_line"), {
+      who: allergyGuestName(guest.who, currentLocale()),
+      list: allergenList(guest.allergens),
+    });
   }
   #dishChoices(disabled: boolean) {
     return this.#dishes().map((dish, index) => {
@@ -813,7 +825,7 @@ export class TillPartyAllergyDialog extends LitElement {
       : alert
         ? t("allergy.alert")
         : picking && dishGuest
-          ? fill(t("allergy.whose"), { who: dishGuest.who })
+          ? fill(t("allergy.whose"), { who: allergyGuestName(dishGuest.who, currentLocale()) })
           : t("allergy.title");
     const back =
       guests || (picking && (!checking || this.dishGuest > 0 || !this.#baseline?.guests.length));

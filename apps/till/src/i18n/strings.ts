@@ -1,3 +1,4 @@
+import { onlineLabel } from "@waitron/shared";
 import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import { basqueOrderEntry } from "./strings/order-eu.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -1806,7 +1807,7 @@ export const en = {
   "counter.round_reread_failed": "The round was sent, but the order could not be read again.",
   "table.group_ready": "Ready",
   "table.group_sent": "Sent {time} by {name}",
-  "table.online": "Online",
+  "table.online": onlineLabel.en,
   "table.taken_by": "Taken by {name}",
   "table.group_sent_unnamed": "Sent {time}",
   "table.group_held_since": "Held {time} by {name}",
@@ -4946,7 +4947,7 @@ export const es: Record<StringKey, string> = {
     "La ronda se ha enviado, pero no se pudo volver a cargar el pedido.",
   "table.group_ready": "Listo",
   "table.group_sent": "Enviado a las {time} por {name}",
-  "table.online": "En línea",
+  "table.online": onlineLabel.es,
   "table.taken_by": "Pedido tomado por {name}",
   "table.group_sent_unnamed": "Enviado a las {time}",
   "table.group_held_since": "En espera desde las {time}, por {name}",
