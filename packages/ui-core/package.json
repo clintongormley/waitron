@@ -47,6 +47,7 @@
     "./tokens/structure.css": "./src/tokens/structure.css",
     "./unsaved-changes": "./src/unsaved-changes.ts",
     "./decimal-input": "./src/decimal-input.ts",
+    "./email": "./src/email.ts",
     "./theme": "./src/theme/index.ts",
     "./theme/waitron": "./src/theme/waitron.ts",
     "./nutrition-icons": "./src/nutrition-icons.ts",
@@ -134,6 +135,10 @@
       "./decimal-input": {
         "types": "./dist/types/decimal-input.d.ts",
         "import": "./dist/decimal-input.js"
+      },
+      "./email": {
+        "types": "./dist/types/email.d.ts",
+        "import": "./dist/email.js"
       },
       "./theme": {
         "types": "./dist/types/theme/index.d.ts",

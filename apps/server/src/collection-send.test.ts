@@ -440,7 +440,9 @@ it("links the paid collection receipt and its retry only for the guest while the
   const url = origin + "/_order/o/" + orderKey;
   const label = guestMenuWords("es", "en").text.viewOrder;
   expect.soft(message.text).toContain(label + ":\n" + url);
-  expect.soft(message.html).toContain(`<a href="${url}">${label}</a>`);
+  expect
+    .soft(message.html?.match(/<a [^>]*href="([^"]+)"[^>]*>([^<]+)<\/a>/)?.slice(1))
+    .toEqual([url, label]);
   expect(message.staffNotice).toMatchObject({ class: "invoice" });
   expect.soft(message.staffNotice).toHaveProperty("facts.orderUrl", url);
   expect(JSON.stringify(mail)).not.toContain(orderKey);
@@ -450,13 +452,16 @@ it("links the paid collection receipt and its retry only for the guest while the
   expect(resent.text).toContain(origin + "/_order/o/" + orderKey);
   expect(resent.staffNotice).toHaveProperty("facts.orderUrl", origin + "/_order/o/" + orderKey);
   const other = await owner.compose({ ...delivery!, recipient: "other@example.org" }, mail!);
-  expect(other.html).toBeUndefined();
+  expect(other.html).toContain("A/1");
+  expect(other.html).not.toContain(orderKey);
+  expect(other.html).not.toContain("/_order/o/");
   expect(other.text).not.toContain(orderKey);
   expect(other.staffNotice).not.toHaveProperty("facts.orderUrl");
   collection.ring = { current: { version: 1, key: Buffer.alloc(32, 8) } };
   const withoutKey = await owner.compose(delivery!, mail!);
   expect(log).toHaveBeenCalledExactlyOnceWith("warn", "invoice.order_link_unavailable");
   expect(withoutKey.attachments).toHaveLength(1);
+  expect(withoutKey.html).not.toContain("/_order/o/");
   expect(withoutKey.text).not.toContain("/_order/o/");
   expect(withoutKey.staffNotice).not.toHaveProperty("facts.orderUrl");
   collection.ring = ring;

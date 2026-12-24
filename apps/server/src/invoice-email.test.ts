@@ -1,4 +1,6 @@
-import { invoiceEmailSentence } from "./i18n/invoice-email-message.js";
+import { textPart } from "./testing/mail-text.js";
+import sharp from "sharp";
+import { sampleImage } from "@waitron/media/testing/sample-image.js";
 import { regionalNotice } from "./testing/i18n/report-mail-expected-words.js";
 import { seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { saveSmtpForTest } from "./testing/saved-smtp.js";
@@ -151,6 +153,15 @@ async function smtpRig(reply: Reply, secure = false) {
   };
 }
 
+function subjectLine(message: string) {
+  return /^Subject: (.*)$/m
+    .exec(message)![1]!
+    .replaceAll("?= =?UTF-8?Q?", "")
+    .replace(/=\?UTF-8\?Q\?(.+)\?=/, (_, encoded: string) =>
+      decodeURIComponent(encoded.replaceAll("_", " ").replaceAll("=", "%")),
+    );
+}
+
 async function attachmentText(message: string) {
   const pdfPart = message.split("Content-Type: application/pdf")[1]!;
   expect(pdfPart).toBeDefined();
@@ -169,26 +180,57 @@ async function attachmentText(message: string) {
   }
 }
 
-function textPart(message: string) {
-  const boundary = /boundary="?([^"\r\n;]+)"?/.exec(message)?.[1];
-  expect(boundary).toBeDefined();
-  // The rig records the SMTP data stream, where a line starting with "." carries a second one.
-  const part = message
-    .replace(/\r\n\.\./g, "\r\n.")
-    .split(`--${boundary}`)
-    .find((section) => /^Content-Type: text\/plain/im.test(section.split("\r\n\r\n")[0]!));
-  expect(part).toBeDefined();
-  const [headers, ...body] = part!.replace(/^\r\n/, "").split("\r\n\r\n");
-  const value = body.join("\r\n\r\n").replace(/\r\n$/, "");
-  if (/Content-Transfer-Encoding: base64/i.test(headers!))
-    return Buffer.from(value.replace(/\s/g, ""), "base64").toString("utf8").replace(/\r\n/g, "\n");
-  return value
-    .replace(/=\r\n/g, "")
-    .replace(/\r\n/g, "\n")
-    .replace(/(?:=[\dA-F]{2})+/g, (run) =>
-      Buffer.from(run.replaceAll("=", ""), "hex").toString("utf8"),
+it("embeds a small logo beside the PDF and still sends without a readable image", async () => {
+  const framing = { x: 5000, y: 5000, zoom: 100 };
+  const bytes = await sharp({
+    create: { width: 800, height: 200, channels: 4, background: "transparent" },
+  })
+    .png()
+    .toBuffer();
+  const message = await composeInvoiceEmail({ document: fixture, logo: { bytes, framing } });
+  expect(message.html).toContain("cid:logo@waitron");
+  expect(message.attachments?.[0]?.contentType).toBe("application/pdf");
+  const image = message.attachments?.[1];
+  expect(image).toMatchObject({ cid: "logo@waitron", contentType: "image/png" });
+  expect(await sharp(image!.content as Buffer).metadata()).toMatchObject({
+    format: "png",
+    width: 240,
+    height: 72,
+    hasAlpha: false,
+  });
+  const pixels = await sharp(image!.content as Buffer)
+    .raw()
+    .toBuffer();
+  expect(pixels.every((channel) => channel === 255)).toBe(true);
+  expect(message.html).toContain('width="120" height="36"');
+  const small = await sampleImage({ width: 100, height: 20, format: "png" });
+  const compact = await composeInvoiceEmail({ document: fixture, logo: { bytes: small, framing } });
+  expect(compact.html).toContain('width="108" height="28"');
+  const fallback = await composeInvoiceEmail({
+    document: fixture,
+    logo: { bytes: new Uint8Array(), framing },
+  });
+  expect(fallback.html).not.toContain("<img");
+  expect(fallback.attachments).toHaveLength(1);
+});
+
+it("marks only copies in the subject and links the privacy contacts after the total", async () => {
+  for (const duplicate of [false, true]) {
+    const message = await composeInvoiceEmail({
+      document: { ...fixture, invoiceLocale: "en-GB", duplicate },
+      privacy: {
+        privacyEmail: "me@example.org",
+        privacyNoticeUrl: "https://example.org/privacy",
+        taxRecord: true,
+      },
+    });
+    expect(message.subject).toBe(duplicate ? "Invoice FF/1 · DUPLICATE" : "Invoice FF/1");
+    expect(message.html).toMatch(
+      /La Buena.*Invoice FF\/1.*€19.69.*href="mailto:me@example.org".*href="https:\/\/example.org\/privacy"/s,
     );
-}
+    expect(message.html?.includes("DUPLICATE")).toBe(duplicate);
+  }
+});
 
 it("keeps the Basque receipt link in Basque and escapes the venue name", async () => {
   const message = await composeInvoiceEmail({
@@ -197,8 +239,12 @@ it("keeps the Basque receipt link in Basque and escapes the venue name", async (
       invoiceLocale: "eu-ES",
       receiptHeader: { tradingName: "A & <B>", printTradingName: true },
     },
+    privacy: { privacyEmail: "guest#1@example.org", privacyNoticeUrl: null, taxRecord: false },
     orderUrl: "https://example.org/_order/o/example",
   });
+  expect(message.html).toContain('<html lang="eu-ES">');
+  expect(message.html).toContain('<div lang="es"');
+  expect(message.html).toContain('href="mailto:guest%231@example.org"');
   expect(message.text).toContain("Ikusi eskaera:\nhttps://example.org/_order/o/example");
   expect(message.html).toContain(">Ikusi eskaera</a>");
   expect(message.html).toContain("A &amp; &lt;B&gt;");
@@ -257,9 +303,7 @@ describe("invoice SMTP transport", () => {
           },
         }),
       ).toEqual({ status: "sent" });
-      expect(textPart(rig.messages[0]!)).toBe(
-        "Attached is simplified invoice S/1 for €19.69. La Buena",
-      );
+      expect(textPart(rig.messages[0]!)).toBe("La Buena\nSimplified invoice S/1\nTotal\n€19.69");
     } finally {
       await rig.close();
     }
@@ -270,13 +314,13 @@ describe("invoice SMTP transport", () => {
       locale: "en-GB",
       duplicate: false,
       total: "19.69",
-      body: "Attached is simplified invoice S/1 for €19.69. La Buena",
+      body: "La Buena\nSimplified invoice S/1\nTotal\n€19.69",
     },
     {
       locale: "es-ES",
       duplicate: true,
       total: "19,69",
-      body: "Adjuntamos la factura simplificada S/1, de 19,69 €. La Buena\nDUPLICADO",
+      body: "La Buena\nFactura simplificada S/1 · DUPLICADO\nTotal\n19,69 €",
     },
   ])(
     "emails a simplified receipt in $locale with duplicate=$duplicate",
@@ -296,7 +340,7 @@ describe("invoice SMTP transport", () => {
         ).toEqual({ status: "sent" });
         expect(rig.messages).toHaveLength(1);
         const message = rig.messages[0]!;
-        expect(message).toContain(`Subject: ${caption}`);
+        expect(subjectLine(message)).toBe(duplicate ? caption + " · " + labels.duplicate : caption);
         expect(textPart(message)).toBe(body);
         expect(message).toContain("filename=S-1.pdf");
         const pdf = (await attachmentText(message)).replace(/\s+/g, " ");
@@ -313,8 +357,8 @@ describe("invoice SMTP transport", () => {
   );
 
   it.each([
-    ["en-GB", "Attached is corrective invoice R/7 for −\u2060€2.00. La Buena"],
-    ["es-ES", "Adjuntamos la factura rectificativa R/7, de −2,00 €. La Buena"],
+    ["en-GB", "La Buena\nCorrective invoice R/7\nTotal\n−\u2060€2.00"],
+    ["es-ES", "La Buena\nFactura rectificativa R/7\nTotal\n−2,00 €"],
   ])("emails a corrective receipt with its signed total in %s", async (locale, body) => {
     const rig = await smtpRig("accepted");
     try {
@@ -339,8 +383,8 @@ describe("invoice SMTP transport", () => {
   });
 
   it.each([
-    ["en-GB", "Attached is corrective invoice R/8 for €19.69. La Buena"],
-    ["es-ES", "Adjuntamos la factura rectificativa R/8, de 19,69 €. La Buena"],
+    ["en-GB", "La Buena\nCorrective invoice R/8\nTotal\n€19.69"],
+    ["es-ES", "La Buena\nFactura rectificativa R/8\nTotal\n19,69 €"],
   ])(
     "emails a replacement of a full invoice as a corrective invoice in %s",
     async (locale, body) => {
@@ -370,8 +414,8 @@ describe("invoice SMTP transport", () => {
   );
 
   it.each([
-    ["en-GB", "Attached is corrective invoice RF/2 for −\u2060€2.00. La Buena"],
-    ["es-ES", "Adjuntamos la factura rectificativa RF/2, de −2,00 €. La Buena"],
+    ["en-GB", "La Buena\nCorrective invoice RF/2\nTotal\n−\u2060€2.00"],
+    ["es-ES", "La Buena\nFactura rectificativa RF/2\nTotal\n−2,00 €"],
   ])("emails a full invoice's corrective as a corrective invoice in %s", async (locale, body) => {
     const rig = await smtpRig("accepted");
     try {
@@ -416,7 +460,7 @@ describe("invoice SMTP transport", () => {
       const message = rig.messages[0]!;
       expect(message).toContain("Subject: Factura FF/1");
       expect(textPart(message)).toBe(
-        "Us adjuntem la factura FF/1, per un import de 19,69 €. La Buena\n\n" +
+        "La Buena\nFactura FF/1\nTotal\n19,69 €\n\n" +
           regionalNotice(true, true, "privacy@example.test"),
       );
       expect(message).toContain("filename=FF-1.pdf");
@@ -437,10 +481,8 @@ describe("invoice SMTP transport", () => {
         }),
       ).toEqual({ status: "sent" });
       expect(rig.messages).toHaveLength(1);
-      expect(rig.messages[0]).toContain("Subject: Invoice FF/1");
-      expect(textPart(rig.messages[0]!)).toBe(
-        "Attached is invoice FF/1 for €19.69. La Buena\nDUPLICATE",
-      );
+      expect(subjectLine(rig.messages[0]!)).toBe("Invoice FF/1 · DUPLICATE");
+      expect(textPart(rig.messages[0]!)).toBe("La Buena\nInvoice FF/1 · DUPLICATE\nTotal\n€19.69");
       expect(rig.messages[0]).toContain("filename=FF-1.pdf");
       const pdf = await attachmentText(rig.messages[0]!);
       expect(pdf).toMatch(/INVOICE\s+FF\/1/);
@@ -463,16 +505,16 @@ describe("invoice SMTP transport", () => {
   });
 
   it.each([
-    ["es-ES", "F1", "Adjuntamos la factura FF-0EBGA/4, de 2,00 €."],
-    ["en-GB", "F1", "Attached is invoice FF-0EBGA/4 for €2.00."],
-    ["ca-ES", "F1", "Us adjuntem la factura FF-0EBGA/4, per un import de 2,00 €."],
-    ["gl-ES", "F1", "Achegamos a factura FF-0EBGA/4, por importe de 2,00 €."],
-    ["eu-ES", "F1", "Erantsita bidaltzen dizugu FF-0EBGA/4 zenbakiko faktura (2,00 €)."],
-    ["fr-FR", "F1", "Adjuntamos la factura FF-0EBGA/4, de 2,00 €."],
-    ["ca-ES", "F2", "Us adjuntem la factura simplificada FF-0EBGA/4, per un import de 2,00 €."],
-    ["gl-ES", "R5", "Achegamos a factura rectificativa FF-0EBGA/4, por importe de 2,00 €."],
-    ["eu-ES", "F2", "Erantsita bidaltzen dizugu FF-0EBGA/4 zenbakiko faktura erraztua (2,00 €)."],
-  ] as const)("composes the %s %s email sentence", async (invoiceLocale, invoiceType, body) => {
+    ["es-ES", "F1", "Factura FF-0EBGA/4\nTotal\n2,00 €"],
+    ["en-GB", "F1", "Invoice FF-0EBGA/4\nTotal\n€2.00"],
+    ["ca-ES", "F1", "Factura FF-0EBGA/4\nTotal\n2,00 €"],
+    ["gl-ES", "F1", "Factura FF-0EBGA/4\nTotal\n2,00 €"],
+    ["eu-ES", "F1", "Faktura FF-0EBGA/4\nGuztira\n2,00 €"],
+    ["fr-FR", "F1", "Factura FF-0EBGA/4\nTotal\n2,00 €"],
+    ["ca-ES", "F2", "Factura simplificada FF-0EBGA/4\nTotal\n2,00 €"],
+    ["gl-ES", "R5", "Factura rectificativa FF-0EBGA/4\nTotal\n2,00 €"],
+    ["eu-ES", "F2", "Faktura erraztua FF-0EBGA/4\nGuztira\n2,00 €"],
+  ] as const)("composes the %s %s email summary", async (invoiceLocale, invoiceType, body) => {
     const message = await composeInvoiceEmail({
       document: {
         ...fixture,
@@ -481,7 +523,10 @@ describe("invoice SMTP transport", () => {
         result: { ...fixture.result, invoiceType, invoiceNumber: "FF-0EBGA/4", total: "2.00" },
       },
     });
-    expect(message.text).toBe(`${body} Juniper Test Cafe`);
+    expect(message.html).toContain(
+      '<html lang="' + (invoiceLocale === "fr-FR" ? "es-ES" : invoiceLocale) + '">',
+    );
+    expect(message.text).toBe(`Juniper Test Cafe\n${body}`);
     expect(message.attachments?.[0]?.filename).toBe("FF-0EBGA-4.pdf");
   });
 
@@ -541,7 +586,7 @@ describe("invoice SMTP transport", () => {
       expect(named).toContain("From: Dining Room <venue@example.test>");
       expect(/^Subject: (.*)$/m.exec(named)?.[1]).toBe("Factura FF/1");
       expect(/^Subject: (.*)$/m.exec(named)?.[1]).toBe(/^Subject: (.*)$/m.exec(plain)?.[1]);
-      expect(textPart(named)).toBe("Adjuntamos la factura FF/1, de 19,69 €. La Buena");
+      expect(textPart(named)).toBe("La Buena\nFactura FF/1\nTotal\n19,69 €");
       expect(textPart(named)).toBe(textPart(plain));
       const pdfBytes = (raw: string) =>
         Buffer.from(
@@ -604,7 +649,7 @@ describe("invoice SMTP transport", () => {
         const message = rig.messages[0]!;
         expect(message).toContain("From: venue@example.test");
         expect(message).toContain("To: customer@example.test");
-        expect(message).toContain(`Subject: ${subject}`);
+        expect(subjectLine(message)).toBe(duplicate ? subject + " · " + marker : subject);
         const text = await attachmentText(message);
         expect(text).toMatch(caption);
         expect(text).toContain("B11223344");
@@ -783,10 +828,10 @@ describe("invoice email privacy notice", () => {
     }
   };
 
-  const spanish = "Adjuntamos la factura FF/1, de 19,69 €. La Buena";
-  const english = "Attached is invoice FF/1 for €19.69. La Buena";
-  const basque = "Erantsita bidaltzen dizugu FF/1 zenbakiko faktura (19,69 €). La Buena";
-  const catalan = "Us adjuntem la factura FF/1, per un import de 19,69 €. La Buena";
+  const spanish = "La Buena\nFactura FF/1\nTotal\n19,69 €";
+  const english = "La Buena\nInvoice FF/1\nTotal\n€19.69";
+  const basque = "La Buena\nFaktura FF/1\nGuztira\n19,69 €";
+  const catalan = "La Buena\nFactura FF/1\nTotal\n19,69 €";
   it.each([
     ["es-ES", email, page, true, spanish, notice("es", true, `${email}, ${page}`)],
     ["es-ES", null, page, false, spanish, notice("es", false, page)],
@@ -849,7 +894,7 @@ describe("invoice email privacy notice", () => {
     ).toBe(`${opening}\n\n${notice("es", true, `${email}, ${page}`)}`);
   });
 
-  it("sends just the invoice sentence when the message carries no privacy facts", async () => {
+  it("sends just the invoice summary when the message carries no privacy facts", async () => {
     expect(await sendText({ document: fixture })).toBe(spanish);
   });
 
@@ -866,18 +911,18 @@ describe("invoice email privacy notice", () => {
         privacy: { privacyEmail: email, privacyNoticeUrl: null, taxRecord: false },
       }),
     ).toBe(
-      `Adjuntamos la factura FF/1, de 19,69 €. ${typed}\n\n${words.purpose.split("{venue}").join(typed)}\n${addressSearch.es}\n${words.contact.split("{contacts}").join(email)}`,
+      `${typed}\nFactura FF/1\nTotal\n19,69 €\n\n${words.purpose.split("{venue}").join(typed)}\n${addressSearch.es}\n${words.contact.split("{contacts}").join(email)}`,
     );
   });
 
-  it("puts the notice after the invoice sentence, duplicate mark and blank line", async () => {
+  it("puts the notice after the invoice summary, duplicate mark and blank line", async () => {
     expect(
       await sendText({
         document: { ...fixture, duplicate: true },
         privacy: { privacyEmail: email, privacyNoticeUrl: page, taxRecord: true },
       }),
     ).toBe(
-      `Adjuntamos la factura FF/1, de 19,69 €. La Buena\nDUPLICADO\n\n${notice("es", true, `${email}, ${page}`)}`,
+      `La Buena\nFactura FF/1 · DUPLICADO\nTotal\n19,69 €\n\n${notice("es", true, `${email}, ${page}`)}`,
     );
   });
 
@@ -971,13 +1016,14 @@ describe("readInvoiceEmailPrivacy reads the privacy facts", () => {
 });
 
 it.each([
-  ["ca-ES", "1,50 €", "d’1,50 €"],
-  ["ca-ES-valencia", "11,20 €", "d’11,20 €"],
-  ["ca-ES", "19,69 €", "de 19,69 €"],
-  ["ca-ES", "1.500,00 €", "de 1.500,00 €"],
-  ["ca-ES", "1.000.000,00 €", "d’1.000.000,00 €"],
-])("uses the article for %s and %s", (locale, total, amount) => {
-  expect(invoiceEmailSentence(locale, "F1", "FF/1", total, "Bistro")).toContain(
-    `per un import ${amount}.`,
-  );
+  ["ca-ES", "1.50", "1,50 €"],
+  ["ca-ES-valencia", "11.20", "11,20 €"],
+  ["ca-ES", "19.69", "19,69 €"],
+  ["ca-ES", "1500.00", "1.500,00 €"],
+  ["ca-ES", "1000000.00", "1.000.000,00 €"],
+])("shows the amount on its own line for %s and %s", async (invoiceLocale, total, amount) => {
+  const message = await composeInvoiceEmail({
+    document: { ...fixture, invoiceLocale, result: { ...fixture.result, total } },
+  });
+  expect(message.text).toBe("La Buena\nFactura FF/1\nTotal\n" + amount);
 });

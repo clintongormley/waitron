@@ -1,3 +1,4 @@
+import { textPart } from "./testing/mail-text.js";
 import { saveSmtpForTest } from "./testing/saved-smtp.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { once } from "node:events";
@@ -489,27 +490,6 @@ async function pdfText(message: string) {
   }
 }
 
-function textPart(message: string) {
-  const boundary = /boundary="?([^"\r\n;]+)"?/.exec(message)?.[1];
-  expect(boundary).toBeDefined();
-  // The rig records the SMTP data stream, where a line starting with "." carries a second one.
-  const part = message
-    .replace(/\r\n\.\./g, "\r\n.")
-    .split(`--${boundary}`)
-    .find((section) => /^Content-Type: text\/plain/im.test(section.split("\r\n\r\n")[0]!));
-  expect(part).toBeDefined();
-  const [headers, ...body] = part!.replace(/^\r\n/, "").split("\r\n\r\n");
-  const value = body.join("\r\n\r\n").replace(/\r\n$/, "");
-  if (/Content-Transfer-Encoding: base64/i.test(headers!))
-    return Buffer.from(value.replace(/\s/g, ""), "base64").toString("utf8").replace(/\r\n/g, "\n");
-  return value
-    .replace(/=\r\n/g, "")
-    .replace(/\r\n/g, "\n")
-    .replace(/(?:=[\dA-F]{2})+/g, (run) =>
-      Buffer.from(run.replaceAll("=", ""), "hex").toString("utf8"),
-    );
-}
-
 describe("invoice mail at trading boot", () => {
   it("sends after restart when shutdown released the mail before transport began", async () => {
     const ctx = await fixture();
@@ -594,9 +574,7 @@ describe("invoice mail at trading boot", () => {
         status: "sent",
         attempts: 1,
       });
-      expect(textPart(smtp.messages[0]!)).toBe(
-        "Adjuntamos la factura simplificada S/1, de 1,00 €. Test SL",
-      );
+      expect(textPart(smtp.messages[0]!)).toBe("Test SL\nFactura simplificada S/1\nTotal\n1,00 €");
       expect(smtp.messages[0]).toContain("filename=S-1.pdf");
       const text = await pdfText(smtp.messages[0]!);
       expect(text).toContain("S/1");

@@ -7,6 +7,7 @@
   },
   "include": [
     "src/index.ts",
+    "src/email.ts",
     "src/nutrition-icons.ts",
     "src/danger-icon.ts",
     "src/danger-icon-paths.ts",

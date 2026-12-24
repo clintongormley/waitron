@@ -25,7 +25,7 @@ export const SERVER_FM_KEEPS = {
   },
   "apps/server/src/invoice-email.test.ts": {
     reason: "translated subjects, bodies, privacy notices and shared issuer name",
-    findings: 31,
+    findings: 30,
   },
   "apps/server/src/invoice-language.test.ts": {
     reason: "localized dish names and glyphs on the rendered invoice",

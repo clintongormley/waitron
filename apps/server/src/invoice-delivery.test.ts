@@ -3,7 +3,10 @@ import { readSettings, VENUE_SETTINGS } from "@waitron/db";
 import { AsyncResource } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import * as media from "@waitron/media";
+import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
+import { putThemeInUse } from "./testing/theme-logo.js";
 import {
   CORE_MIGRATIONS,
   billPayments,
@@ -2135,7 +2138,7 @@ describe("invoice mail pass", () => {
         return { status: "sent" };
       },
     });
-    expect(sent!.text).toBe("Adjuntamos la factura FF/1, de 19,69 €. La Buena\nDUPLICADO");
+    expect(sent!.text).toBe("La Buena\nFactura FF/1 · DUPLICADO\nTotal\n19,69 €");
     const [attachment] = sent!.attachments as { content: Uint8Array }[];
     expect(await pdfText(attachment!.content)).toContain("DUPLICADO");
     expect((await rows())[1]).toMatchObject({
@@ -2144,6 +2147,53 @@ describe("invoice mail pass", () => {
       designation: "duplicate",
     });
   });
+
+  it.each(["theme", "department", "untrusted", "failed read"])(
+    "delivers the PDF with its selected logo: %s",
+    async (kind) => {
+      const readable = kind === "theme" || kind === "department";
+      await queued();
+      const own = kind === "department";
+      const size = own ? { width: 200, height: 800 } : { width: 800, height: 200 };
+      const source = await samplePreparedImage(size);
+      const { image } = await withTransaction(suite.db, (tx) =>
+        media.uploadImage(tx, { image: source, names: { en: "Logo" } }),
+      );
+      await putThemeInUse(suite.db, own ? {} : { light: image.filename });
+      const raster = { widthDots: 8, heightDots: 1, bits: new Uint8Array([64]) };
+      const log = vi.fn();
+      const failure =
+        kind === "failed read" &&
+        vi.spyOn(media, "readCurrentImage").mockRejectedValueOnce(new Error("unavailable"));
+      let sent: Parameters<MailTransport>[1] | undefined;
+      try {
+        await runInvoiceMailPass({
+          db: suite.db,
+          log,
+          now: () => start,
+          readDocument: async (tx, delivery) => ({
+            ...(await documentFor(tx, delivery)),
+            receipt: { ...documentFixture.receipt, logo: image.filename },
+            logo: kind === "untrusted" ? null : raster,
+          }),
+          render: composeInvoiceEmail,
+          send: async (message) => {
+            sent = message.sent;
+            return { status: "sent" };
+          },
+        });
+      } finally {
+        if (failure) failure.mockRestore();
+      }
+      if (failure) expect(log).toHaveBeenCalledWith("warn", "invoice.logo_unavailable");
+      expect(sent?.attachments?.[0]).toMatchObject({ contentType: "application/pdf" });
+      expect(sent?.attachments).toHaveLength(readable ? 2 : 1);
+      if (readable) {
+        expect(sent?.html).toContain(`width="${own ? 15 : 120}" height="36"`);
+        expect(sent?.attachments?.[1]).toMatchObject({ cid: "logo@waitron", filename: "logo.png" });
+      }
+    },
+  );
 
   it("rebuilds a paid email as a duplicate without changing the original delivery", async () => {
     const { delivery } = await queued();
@@ -2854,7 +2904,7 @@ describe("an invoice email whose success is reported after it was given up", () 
         return { status: "sent" };
       },
     });
-    expect(sent!.text).toBe("Adjuntamos la factura FF/1, de 19,69 €. La Buena\nDUPLICADO");
+    expect(sent!.text).toBe("La Buena\nFactura FF/1 · DUPLICADO\nTotal\n19,69 €");
     const [attachment] = sent!.attachments as { content: Uint8Array }[];
     expect(await pdfText(attachment!.content)).toContain("DUPLICADO");
     expect((await rows())[1]).toMatchObject({

@@ -1,3 +1,4 @@
+import { readMailLogo } from "./mail-brand.js";
 import { and, eq, min, max, ne } from "drizzle-orm";
 import {
   invoiceDeliveries,
@@ -83,12 +84,16 @@ export function invoiceMail(deps: {
       return delivery ? { recipient: delivery.recipient!, prepared: delivery } : null;
     },
     async compose(delivery, mail) {
-      const { document, privacy, timeZone, orderId } = await withTransaction(
+      const { document, privacy, timeZone, orderId, logo } = await withTransaction(
         deps.db,
         async (tx) => {
           const document = await deps.readDocument(tx, delivery);
           return {
             document,
+            logo: await readMailLogo(tx, document).catch(() => {
+              deps.log?.("warn", "invoice.logo_unavailable");
+              return null;
+            }),
             orderId: deps.collection && (await receiptOrderId(tx, delivery)),
             privacy: await deps.readPrivacy?.(tx, delivery),
             timeZone: (await readVenue(tx)).timeZone,
@@ -108,6 +113,7 @@ export function invoiceMail(deps: {
       const origin = key && (await deps.collection?.origin().catch(() => undefined));
       return (deps.render ?? composeInvoiceEmail)({
         document: { ...document, duplicate: delivery.designation === "duplicate" },
+        ...(logo && { logo }),
         ...(origin && { orderUrl: `${origin}/_order/o/${key}` }),
         cloud: { timeZone, expiresAt: mail.notAfter },
         ...(privacy === undefined ? {} : { privacy }),
