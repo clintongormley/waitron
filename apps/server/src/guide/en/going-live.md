@@ -31,6 +31,8 @@ Connect the new box to the venue’s network and switch it on. While the Prepara
 
 The new box’s certificate page may say “If this venue already uses Waitron for real sales, do not install this certificate.” Sales on your Preparation box are for practice. Check that the address belongs to the new box, install its certificate and continue.
 
+**One restaurant at a time.** If several restaurants share a tax ID, open the next box’s setup page only when the one before has finished its setup or restore. If the page was already open, wait three more minutes before you choose **Provision this box**, or reload the page and fill it in again. Otherwise two boxes can use the same invoice numbers, and the tax agency refuses one restaurant’s invoices.
+
 Choose **Start a new restaurant**. If setup has found the Preparation box, it offers **Join it as a spare** first: do not choose that. **Start a new restaurant** is below it, under **Other choices**. Switch on **I understand this cannot be undone** and confirm. From then on, this box sends every sale to the tax agency.
 
 Under **Import a configuration**, choose the file, enter its passphrase and choose **Review configuration**. Choose **Same tax ID** if the same business will issue the invoices. Then fill in your account, check the venue details, add the certificate, enter your mail server and choose **Send test message**. Check the summary, choose **Provision this box** and keep the page open until it finishes. If it asks whether the time is correct, check it and answer.

@@ -6804,10 +6804,13 @@ is not in the database the restore places (the placement case above reads only t
 confirming its clock, both behind by the same amount, can name a minute in the past (`packages/fiscal-verifactu/src/minute-selection-unknown-name.test.ts`, "W: the box and another
 device wrong together, behind the true time"); only that exact minute being in use refuses
 it. No alert names a later installation name with no invoices under it, or the series names (A1207
-plan, review experiment #7, a promotion only). A setup or restore waits
+plan, review experiment #7, a promotion only). A restore or conflict switch waits
 90 to 150 seconds first (`packages/fiscal-verifactu/src/hour-selection.test.ts`, "restore waits
-until a minute start 90 to 150 seconds after its check"); a promotion does not
-(`packages/fiscal-verifactu/src/hour-selection.ts`, `settles` is setup and restore only).
+until a minute start 90 to 150 seconds after its check"); a first setup's wait counts from when its
+page was last opened, so 150 seconds later nothing is left of it (same file, "a %s pressed %s seconds
+after the page opened waits %i to %i seconds"); with no opening noted since the server started, as at
+the terminal, it is 90 to 150 seconds; a promotion does not wait
+(`packages/fiscal-verifactu/src/hour-selection.ts`, `settles`).
 
 Start again keeps no record of the names it deletes (owner, 2026-10-29, A1206: "I think we must
 remove this concept of storing the used series name on disk. It introduces too many
@@ -6819,10 +6822,14 @@ start-again note file" cases in `apps/server/src/first-setup-start-again.test.ts
 `hour-promotion.test.ts` and `hour-recovery-host.test.ts`), and a plain `waitron.sh reset` deletes
 it (`scripts/waitron-sh.test.mjs`, "the reset's state clean-up keeps tls/ …"). What keeps a later setup or restore from repeating a forgotten name
 is the clock check plus the wait: a name is written only once the box's clock reaches its minute,
-and the next setup or restore targets a minute more than 90 seconds after its own clock reading, so
-two attempts whose boxes are each within 30 seconds of the true time cannot share a name
+and the next restore targets a minute more than 90 seconds after its own clock reading, the next
+setup one more than 90 seconds after its page was last opened. So two attempts whose boxes are each
+within 30 seconds of the true time cannot share a name
 (`packages/fiscal-verifactu/src/hour-selection.test.ts`, "a $action that has forgotten an earlier
-attempt's name still names a later minute when each clock was within 30 seconds"). The accepted
+attempt's name still names a later minute when each clock was within 30 seconds"), if a setup's page
+was opened after the earlier attempt took its name. Start again ends in a restart of the server,
+which forgets the opening. Code that forgets a name without a restart must restart the count itself
+(`createNameWait`, `packages/provisioning/src/name-wait.ts`); nothing checks that. The accepted
 limit: if a box and the machine that confirms its clock are both wrong by the same amount, the check
 passes, and that setup can repeat an earlier attempt's name once its clock is more than about 90
 seconds behind the earlier attempt's. A promotion has
@@ -7253,7 +7260,7 @@ a password grant in `packages/provisioning/src/first-setup-command.ts`.
   it (owner, 2026-10-29, A1207), except that an attempt whose own pick is ahead of the box's clock is
   refused until the clock reaches it. Start again keeps no record of the names it deletes (owner,
   2026-10-29, A1206): a box and the machine confirming its clock, wrong by the same amount, can
-  repeat a name. Setup/restore wait 90–150 seconds; promotion does not. [Detail](conventions-data.md).
+  repeat a name. Restore and the conflict switch wait 90–150 seconds, a first setup the same less the time since its page was last opened; promotion does not wait. [Detail](conventions-data.md).
   Only preproduction throwaway skips
   second-clock/history checks; refuse it outside preproduction. On a development box (`WAITRON_ENV=dev`) a preproduction first setup on the setup page takes the box's own clock as its second clock (owner, 2026-11-17); the person still confirms it there. Restore takes one source;
   working-time chain continues from its head. Guards:

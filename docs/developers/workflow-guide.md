@@ -520,10 +520,11 @@ can read already holds (`packages/provisioning/src/first-setup-runtime.test.ts`,
 selector refuses a minute another node's revoked identity already uses", which covers a name in
 the box's own database only; a later name does not refuse it,
 `packages/fiscal-verifactu/src/hour-selection.test.ts`, "$action selects as with an empty history
-beside $later", A1207), and after a 90 to 150 second
-wait
+beside $later", A1207), and after a wait: 90 to 150
+seconds at the terminal
 (`packages/fiscal-verifactu/src/hour-selection.test.ts`, "every setup wait over a minute of box
-readings lies in (90 000, 150 000]"). The terminal asks no recent-setup question
+readings lies in (90 000, 150 000]"), and on the setup page the same less the time since the page was
+last opened (same file, "a %s pressed %s seconds after the page opened waits %i to %i seconds"). The terminal asks no recent-setup question
 (`packages/fiscal-verifactu/src/initial-hour-setup.test.ts`, "the terminal asks nothing, prints
 why it waits and until when, and keeps the wait").
 Signed allocation files do not replace that flow. On a development box (`WAITRON_ENV=dev`), for a

@@ -1,7 +1,9 @@
 # Set up your first Live fiscal identity
 
-Set up boxes for the same taxpayer one at a time, including boxes at other venues. Two boxes set up
-in the same minute can choose the same names, even when both clocks are correct.
+Set up boxes for the same taxpayer one at a time, including boxes at other venues. Open the next
+box’s setup page only when the box before has finished its setup or restore. If the page was already
+open, wait three more minutes before you choose **Provision this box**, or reload the page and fill
+it in again. Otherwise two boxes can choose the same names, even when both clocks are correct.
 
 ## Review the business and clock
 

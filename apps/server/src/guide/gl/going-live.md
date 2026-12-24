@@ -31,6 +31,8 @@ Conecta o servidor novo á rede do local e acéndeo. Mentres o de preparación e
 
 Na páxina do certificado do servidor novo pode aparecer o aviso «Se o local xa usa Waitron para vendas reais, non instales este certificado.» As vendas do servidor de preparación son de proba. Comproba que o enderezo é o do servidor novo, instala o seu certificado e continúa.
 
+**Un restaurante de cada vez.** Se varios restaurantes comparten NIF, abre a páxina de configuración do servidor seguinte só cando o anterior remate de configurarse ou restaurarse. Se xa a tiñas aberta, agarda tres minutos máis antes de escoller **Configura este servidor**, ou volve cargala e énchea outra vez. Se non, dous servidores poden usar os mesmos números de factura, e a AEAT rexeita as facturas dun dos restaurantes.
+
 Escolle **Comeza un restaurante novo**. Se a configuración atopou o servidor de preparación, ofrece primeiro **Engade como reserva**: non escollas esa opción. **Comeza un restaurante novo** está debaixo, en **Outras opcións**. Activa **Entendo que non se pode desfacer** e confirma. Desde ese momento, este servidor envía todas as vendas á AEAT.
 
 En **Importa unha configuración**, escolle o ficheiro, introduce a súa frase de acceso e escolle **Revisa a configuración**. Escolle **Mismo NIF** se vai emitir as facturas a mesma empresa. Despois enche os datos da túa conta, comproba os datos do local, engade o certificado, introduce o teu servidor de correo e escolle **Envía unha mensaxe de proba**. Revisa o resumo, escolle **Configura este servidor** e mantén a páxina aberta ata que remate. Se che pregunta se a hora é correcta, compróbaa e responde.

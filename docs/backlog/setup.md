@@ -452,6 +452,8 @@ the earlier attempt's. A promotion has no wait
 is safe only if it comes long enough after a Start again, up to 120 seconds with each box 30
 seconds off; that a promotion comes that late is reasoning about how long joining as a standby
 takes, not measured.
+(2026-12-24, A2371: a first setup's wait now counts from when its page was last opened; the
+restore's is unchanged.)
 
 **DECIDED (owner, 2026-10-29 ~10:52; A1207): a new installation name needs only that its minute is
 not already in use.** The owner: "If later invoices exist then they are wrong, we should flag them
@@ -486,6 +488,8 @@ minute in the past; and no alert names a later name with no invoices under it or
 with no invoices is not a problem. It's only a problem when an invoice is issued. Also, if the box is
 running fast and tries to file an invoice 3 days ahead, aeat will return an error code so we will
 discover the problem quickly." (the owner's statement; not tested).
+(2026-12-24, A2371: a first setup's wait now counts from when its page was last opened; the
+restore's is unchanged.)
 
 - **DECIDED (owner, 2026-10-28 ~15:25–15:40; A1131bc design revised 2026-10-29, not yet built):
   Recover from backup first wipes the failed setup, then restores.** (2026-10-29, A1206: the
