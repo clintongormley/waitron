@@ -540,7 +540,7 @@ export function tipSheet(
                   : !balance
                     ? loading
                     : html`${billPayBalance(balance)}
-                      ${undecided ? html`<p>${t(row.tableName ? "find_page.undecided_detail" : "find_page.undecided_counter")}</p>` : nothing}
+                      ${undecided && !row.tableName ? html`<p>${t("find_page.undecided_counter")}</p>` : nothing}
                       ${paymentHistory(balance, timeZone)}`
               }
             </div>`)

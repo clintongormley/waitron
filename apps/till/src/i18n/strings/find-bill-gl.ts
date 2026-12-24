@@ -54,7 +54,6 @@ export const galicianFindBill = {
   "find_page.refund": "Devolución",
   "find_page.undecided": "Sen decidir, pechada ao pechar o día",
   "find_page.undecided_counter": "Sen decidir",
-  "find_page.undecided_detail": "Sen decidir na mesa.",
   "find_page.kept_by": "Deixado de propina por {name}",
   "find_page.tip_receipt": "tícket {number}",
   "find_page.closed_receipt": "tícket {number}, emitido ao pechar o día",

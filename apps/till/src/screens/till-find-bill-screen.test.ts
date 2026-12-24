@@ -4745,7 +4745,7 @@ it.each(decisionCases)(
       expect(words(sheet())).toContain("Not decided");
       return;
     }
-    expect(words(sheet())).toContain("Not decided at the table.");
+    expect(words(sheet())).not.toContain("Not decided");
     expect(words(sheet())).toContain("€16.00");
     expect(words(sheet())).toContain("receipt A/1022, issued when the day closed");
     expect(words(item)).toContain("Mon 30 Nov");

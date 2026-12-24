@@ -609,7 +609,7 @@ takings, so where it went must be recorded, as a tip or as a refund.
   and refund it to themselves the same evening with no PIN. A refund to the card needs only what it
   needs today.
 
-**Opening an Overpaid row** (not decided) shows "Not decided at the table." and the buttons
+**Opening an Overpaid row** (not decided) shows its amounts and the buttons
 **Refund €X in cash**, **Refund €X to the card** when a card paid, and **Keep €X as tip**. Keep as
 tip there records the tip as at the table, on cash payments too, and the row becomes a Tip row.
 A cash refund here needs Give cash refunds already, because the payment was received on an earlier
@@ -623,7 +623,7 @@ day (§2.6 of the one refund window design).
 | Badge and totals line | Tip | Propina |
 | Second line of a Tip row | Tue 1 Dec · Kept as tip by Ana | mar 1 dic · Dejado de propina por Ana |
 | Second line of an Overpaid row | Mon 30 Nov · Not decided, closed at the end of the day | lun 30 nov · Sin decidir, cerrada al cerrar el día |
-| In the opened row | Kept as tip at the table by Ana, 22:41. · Not decided at the table. | Dejado de propina en la mesa por Ana, 22:41. · Sin decidir en la mesa. |
+| In the opened row | Kept as tip at the table by Ana, 22:41. | Dejado de propina en la mesa por Ana, 22:41. |
 | Under the buttons | A cash refund needs Give cash refunds, or a PIN from someone who has it. | Una devolución en efectivo requiere Dar devoluciones en efectivo, o el PIN de alguien que lo tenga. |
 | Finish, a bill answered with Keep as tip | Bill 3 · €46.00 … €4.00 kept as tip ✓ | Cuenta 3 · 46,00 € … 4,00 € de propina ✓ |
 
