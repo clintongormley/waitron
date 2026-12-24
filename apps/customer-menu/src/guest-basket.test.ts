@@ -109,7 +109,7 @@ it("offers no shortcut for weighted dishes, choices without IDs or shared links"
     ...menu,
     ordering: { edition: "lunch", maxQuantity: 10 },
     members: [
-      { ...soup, unit: "kg", counted: false },
+      { ...soup, unit: "kg", counted: false, description: "Seasonal" },
       { ...soup, modifiers: [{ kind: "options", name: "Size", labels: ["Large"] }] },
       {
         ...soup,
@@ -122,6 +122,10 @@ it("offers no shortcut for weighted dishes, choices without IDs or shared links"
   await customer.updateComplete;
   expect(button("Add Soup").elements()).toHaveLength(0);
   expect(page.getByText("Measured portions unavailable online").elements()).toHaveLength(1);
+  await button("Soup").first().click();
+  await expect
+    .poll(() => customer.shadowRoot!.querySelector("[data-detail]")?.textContent, { timeout: 1500 })
+    .toContain("Measured portions unavailable online");
 });
 
 it("places the table below the venue on a wide menu and keeps search alongside", async () => {

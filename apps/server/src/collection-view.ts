@@ -101,8 +101,9 @@ export async function collectionOrderView<Payment>(
 
 async function kitchenProgress(tx: Transaction, orderId: string) {
   const { counts, started } = (await readOrderProgress(tx, [orderId])).get(orderId)!;
+  if (!started) return "received";
   if (counts.ready && !counts.waiting && !counts.held && !counts.unsent) return "ready";
-  return started ? "preparing" : "received";
+  return "preparing";
 }
 
 export async function collectionPreview(tx: Transaction, orderId: string) {

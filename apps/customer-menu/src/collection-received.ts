@@ -23,7 +23,7 @@ export function receivedOrder(
   const count = order.dishes.reduce((sum, dish) => sum + dish.quantity, 0);
   const current = order.progress ?? "received";
   const address = order.venue.address;
-  return html` <h2 tabindex="-1" aria-describedby="collection-number">
+  return html` <h2 aria-live="polite" tabindex="-1" aria-describedby="collection-number">
       ${current === "ready" ? text.orderReady : text.readyAt!.replace("{time}", formatClockTime(order.readyAt, zone, language))}
     </h2>
     <span id="collection-number">${text.yourNumber} <strong>${order.number}</strong></span>

@@ -192,6 +192,16 @@ it("gives each order the state it is in now, also when its send is repeated", as
   }
 });
 
+it("keeps the scheduled time when payment needs no kitchen work", async () => {
+  const row = { kind: "product", productId: await productOf("Steak") } as const;
+  await withTransaction(suite.db, (tx) =>
+    setRoutingCell(tx, { row, zoneId: lunch.zoneId }, { kind: "no_preparation" }),
+  );
+  const id = await place(order(await publish()));
+  await pay(id);
+  expect(await view(id)).toMatchObject({ state: "received", progress: "received", readyAt: one });
+});
+
 it("tracks the kitchen from Start until the last dish is ready and through handover", async () => {
   const db = suite.db;
   const id = await place(order(await publish(), [steak(), { ...steak(), key: "second" }], "50.00"));
