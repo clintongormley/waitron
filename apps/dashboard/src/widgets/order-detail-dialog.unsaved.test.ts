@@ -597,6 +597,53 @@ it("retires the tip offer when another refund wins before the live update", asyn
   expect(root.querySelector("[data-send-card]")).toBeNull();
 });
 
+it("keeps the card until it answers and starts the remaining refund on Cash", async () => {
+  const { root, el, balance, refundOrderOverpayment } = await openCardRefund(
+    "reader",
+    true,
+    false,
+    true,
+  );
+  root.querySelector<HTMLElement>('[data-way="p"]')!.click();
+  await el.updateComplete;
+  root
+    .querySelector("wt-price-input")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2.00" } }));
+  await el.updateComplete;
+  let complete!: () => void;
+  const reply = new Promise<void>((resolve) => {
+    complete = resolve;
+  });
+  refundOrderOverpayment.mockImplementationOnce(async () => {
+    await reply;
+    balance.overpaid = "3.00";
+    balance.received = "33.00";
+    const [cash, card] = balance.refundDestinations.overpaid;
+    Object.assign(cash!, {
+      maximum: "3.00",
+      shares: [
+        { paymentId: "p", amount: "1.00" },
+        { paymentId: "q", amount: "2.00" },
+      ],
+    });
+    card!.maximum = "1.00";
+    return { balance, refund: { state: "completed", refusalReason: "" } };
+  });
+  root.querySelector<HTMLElement>("[data-send-card]")!.click();
+  await expect
+    .poll(() => refundOrderOverpayment.mock.calls)
+    .toEqual([["bill-1", "p", expect.objectContaining({ appliedAmount: "2.00" })]]);
+  expect(root.querySelector('[data-way="p"]')).toMatchObject({ selected: true });
+  complete();
+  const refund = () => root.querySelector<HTMLElement>("[data-refund-card]");
+  await expect.poll(() => refund()?.textContent?.trim()).toBe("Refund €3.00");
+  refund()!.click();
+  await el.updateComplete;
+  expect(root.querySelector('[data-way="cash"]')).toMatchObject({ selected: true });
+  expect(root.querySelector('wt-combobox[name="drawer"]')).toBeTruthy();
+  expect(root.querySelector("[data-send-card]")?.textContent?.trim()).toBe("Refund €3.00");
+});
+
 it("requires a cash source then sends one mixed refund and remembers the drawer", async () => {
   const key = "waitron-dashboard-document-printer:drawer";
   localStorage.removeItem(key);
