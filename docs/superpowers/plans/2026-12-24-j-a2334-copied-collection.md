@@ -18,10 +18,10 @@
 
 ## One PR · fix/j-a2334-copied-collection
 
-- [ ] **Server** · In `online-payment.test.ts` add “Not paid lets the guest pay once” and “Paid closes without another sale”. With `scheduledOrder` and `leaveOpenBillsForStaffTx`, expect a missing list row and `working_order.not_open` on POST. Keep line 1189’s unscheduled refusal. Assert one attributed answer, revision increase and row removal. Guest Pay stays blocked until `normal`, then starts once within time. Expiry still applies. `paid_on_old_box` saves the reference and abandons the order without payment or invoice.
+- [ ] **Server** · In `online-payment.test.ts` add “Not paid lets the guest pay once” and “Paid closes without another sale”. With `scheduledOrder` and `leaveOpenBillsForStaffTx`, expect a missing list row and `working_order.not_open` on POST. Keep line 1189’s refusal because that fixture lacks the collection schedule used by the signed key (collection-key.ts:53–54). Assert one attributed answer, revision increase and row removal. Guest Pay stays blocked until `normal`, then starts once within time. Test a late Not paid separately. Pay stays refused and the expiry sweep releases the order. Paid saves the reference and abandons the copy without another payment, invoice or kitchen ticket. Check the guest state is expired in both closed cases when the collection view lands (43f0ae4cef, collection-view.ts:49–55).
 - [ ] Share the condition in `copied-bill-mark.ts` for open, marked customer orders with a schedule, no party and no sale. Only these skip `requireOrderBillEditor` in `answerCopiedBill`. Keep both branches and transaction checks. Add `copiedCollectionRevision?: number` to both BillRow types for the zone-filtered Counter list on take-orders devices only. Test stale revision, denied access, pending checkout and continued refusal of detail reads, edits and cash.
 - [ ] **Till** · In `till-app-find-bill.test.ts` add “Counter orders opens the copied collection question”. Watch `chooseBill` at revision zero miss the sheet. Test both answers, Back without writing and no basket or Pay.
-- [ ] Redirect the row handler in `found-bill-opening.ts` (1,000 lines) through `found-bill-refresh.ts`. Unflagged rows keep `onFindBillOpen`. Call `askCopiedBill` with the screen, abort signal, id, revision and null edit. It posts to `/api/working-orders/:id/copied-bill-answer`. Refresh after answer or stale reply. Localise “Collection”, “Has the guest paid?” with order number and “Not paid” in all five staff languages. Update both guides and date the §7 correction.
+- [ ] Redirect the row handler in `found-bill-opening.ts` (1,000 lines) through `found-bill-refresh.ts`. Unflagged rows keep `onFindBillOpen`. Extend `CopiedBillQuestion` in `state/copied-bill-question.ts` with a Find entry that passes the row’s id, label, revision and null edit into `#ask`. Reuse its session, abort, dialog and POST handling. Refresh the list on answer or stale reply without reading the basket. Use collection wording throughout both steps in five languages. Identify the order, refer to the SumUp payment and distinguish the optional old invoice number. Guides should give the Find path after restore and explain the deadline and kitchen outcome. Date the §7 pointer.
 - [ ] Run named files red then green, serially, with `pnpm --filter @waitron/<package> exec vitest run --maxWorkers=2 src/<file>`. Recheck copied bills, Find and guides. Inspect phone and wide in both themes. No new window, route, schema or checkout logic. Ask before exceeding 120 product lines. Lane L reviews money. After lane P passes, request owner landing.
 
 Land-check:
@@ -38,6 +38,8 @@ files:
 - apps/till/src/screens/find-bill-sheets.ts
 - apps/till/src/screens/found-bill-opening.ts
 - apps/till/src/screens/found-bill-refresh.ts
+- apps/till/src/state/copied-bill-question.ts
+- apps/till/src/till-app.ts
 - apps/till/src/widgets/copied-bill-dialog.ts
 - apps/till/src/i18n/strings.ts
 - apps/till/src/i18n/strings/floor.ts
