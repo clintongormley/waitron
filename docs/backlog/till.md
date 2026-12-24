@@ -106,7 +106,10 @@ per visitor, bound the time spent reading a slow request and retry automatically
 Run A1751 on a quiet machine with both guest routes before enabling orders (watcher, 23 December 2026, 08:45).
 Require valid windows, successful checks and sends, every Sale timing within its limit and no failed sales.
 The shared Mac run at `f19a0c8810` completed all 1,200 sales but missed five of eight Sale timing limits.
-The cause is unknown. See the [guest basket checks](../superpowers/plans/2026-12-22-i-a2275-guest-order.md#pr-5--check-the-basket-on-the-box).
+The cause is unknown.
+The quiet spare box (24 December 2026, #7044) met that rule with collection orders at the box's limit
+of 300 a minute. It missed two Sale limits when 480 came in one minute, and the limit is still 300.
+Table orders are still to be measured. See the [guest basket checks](../superpowers/plans/2026-12-22-i-a2275-guest-order.md#pr-5--check-the-basket-on-the-box).
 
 ## A508. A table's QR code: order, call a waiter, ask for the bill or pay
 

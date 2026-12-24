@@ -254,6 +254,15 @@ Phone and computer, from 360 px up (mock 18 for the phone, 16 and 19 for a compu
   till pictures' worst 5%, whose slowest are pictures still drawn for the first time, was 20–55 ms
   slower. The control, the same flood aimed at the original-photo route that takes the write lock,
   moved a sale's median from 80 to 301 ms, so the measurement can see a slowdown.
+- **Measured with collection orders (A1751, 24 December 2026, #7044)** on the quiet spare box (Intel
+  i7-7700T, 16 GB; Node 26.15.1): the same flood, plus about 234 collection orders a minute.
+  **Result: FAIL overall. Every Sale row passed at the box's limit of 300 a minute.** The middle sale
+  took 1 to 8 ms longer than in the quiet window, none of the 1,450 sales failed, and every order
+  answered was saved. When one sender placed 480 orders in a minute and then made 480 checks in the
+  next, on a test host allowing 600, all were answered but the middle sale took 11.6 and 14.6 ms
+  longer, over its limit of 10. Till pictures missed their limit by 2 to 22 ms in five of six middle
+  rows. The tool's till never asks for a receipt, so ten minutes later the box queues about 60 together,
+  once a minute. Sales at those moments took up to 1.1 s; the job was not switched off to prove the link.
 - **Caching**: photos, fonts and app files for a year, under names that change with them (photos already do,
   `packages/media/src/routes.ts`); the page and the menu about one minute, so a publication or a switched-off
   menu shows within that (**my call**: the minute).
