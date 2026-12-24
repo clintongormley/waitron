@@ -2145,6 +2145,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     whether the kitchen has started it says the same after the time (spec
     `2026-12-22-online-ordering-design.md` §6, approved by the owner 22 Dec 2026; naming everyone is
     not an owner decision; A2299, #6989).
+    A guest who gave an allergy from their phone is **Online 1** / **En línea 1** wherever the till,
+    a kitchen screen or a kitchen ticket names them, in that screen's or ticket's own language (the
+    watcher, 24 Dec 2026 09:21; not an owner decision; A2276, #7149).
     A fact that fits the column moves to the next line
     whole (`dotParts`, `packages/ui/src/dot-parts.ts`). The order list does not show who took a dish
     (owner, 16 Dec 2026).
@@ -3921,8 +3924,12 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   party still holds the table but is ready to be finished, the same order finishes that party first.
   While a party that has paid is still waiting for food, a phone that scans the table sees no bill,
   and never the earlier guests' bills or names; Send opens a new bill without a name by itself, as
-  at a free table (the watcher, 24 Dec 2026 22:13; not an owner decision). It is not asked about
-  allergies when the party has already answered; asking it again is not built yet. A phone that
+  at a free table (the watcher, 24 Dec 2026 22:13; not an owner decision). It is asked about
+  allergies again, in the sheet below, even when the party has already answered, and the box refuses
+  its order without an answer. The box cannot tell a late arrival from a new party, so the earlier
+  answers stay, and the new guest may be warned about an earlier guest's allergy, until staff finish
+  the table or change the answers (the watcher, 24 Dec 2026 22:13 and 22:36; not an owner decision;
+  #7149). A phone that
   scanned before the table paid still sees its paid bills and can start another. The party's first
   order opens a
   `wt-step-sheet`, "Before we send it" («Antes de enviarlo»), over **Your order**. It asks "How many
