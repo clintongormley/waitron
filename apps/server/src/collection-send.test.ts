@@ -1,6 +1,8 @@
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { randomUUID } from "node:crypto";
-import { dirname } from "node:path";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
@@ -265,6 +267,29 @@ it("keeps an indefinite pause on reopening and resumes only at the configured co
     expect(await live()).toMatchObject({ ordering: { state: "open" } });
   } finally {
     await reopened.close();
+  }
+});
+
+it("does not restart a timed pause when a copy is opened after expiry", async () => {
+  const { app, cookie } = lunch.venue;
+  const reply = await till(app, cookie, "POST", "/api/orders/collection/pause", {
+    zoneId: lunch.zoneId,
+    minutes: 30,
+  });
+  expect(reply.json).toEqual({ paused: true, opensAt: one });
+  const directory = await mkdtemp(join(tmpdir(), "collection-pause-"));
+  try {
+    suite.db.run(sql`vacuum into ${join(directory, "venue.db")}`);
+    vi.setSystemTime(at("13:01"));
+    const copy = await openVenueDatabase(directory);
+    try {
+      const live = collectionLive(copy.venue, "en", deps.now);
+      expect(await live()).toMatchObject({ ordering: { state: "open" } });
+    } finally {
+      await copy.close();
+    }
+  } finally {
+    await rm(directory, { recursive: true });
   }
 });
 
