@@ -110,7 +110,7 @@ Golden huella and inmutabilidad stay unedited.
 
 ## Limits
 
-- `bill.dish_holds_goodwill` can still refuse a close after goodwill given before the reopening. That fault is on main (seed 527804); an advance refund can now be waiting when it happens (seed 535723).
+- `bill.dish_holds_goodwill` can still refuse a close after goodwill given before the reopening. That fault is on main (seed 527804). Seed 535723 now ends the same way, for a reason of its own (ran, 24 December, by hand, on `8d1751f747` and on this branch): a discount below what goodwill took off a dish is refused when it is made, but **accepted while an advance's correction waits**, and the bill then cannot close. Both commits accept that discount. Before, the bill then refused the rest of the advance (`invoice_correction.already_open`) and stayed overpaid; now it gives the rest back and stays reopened at 0.00. This branch reaches it more often, since a first refund may now be for part of the excess. Not fixed here.
 - The alert for a refused close keeps the amount of the first refusal if more is given back later. It clears when the correction files.
 - #6999 also changes `record-correction.ts`; whichever lands second rebases.
 - A real card, a real browser and the papers were not tried when this was written.
