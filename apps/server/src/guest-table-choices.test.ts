@@ -54,6 +54,11 @@ it("returns the chosen label and extra count per dish with customer wording and 
     await addGroupedRound(tx, cfg, tabId, [
       { productId: coffeeId, quantity: "2", options, extras },
     ]);
+    await tx
+      .update(optionLabels)
+      .set({ name: "Soy staff", available: false })
+      .where(eq(optionLabels.id, milk.labelIds[0]!));
+    await republishMenus(tx);
     return {
       bill: { billId: tabId, name: null, number: 1 },
       options,
@@ -64,6 +69,7 @@ it("returns the chosen label and extra count per dish with customer wording and 
   const english = await db.withReadTransaction((tx) =>
     guestBillBalance(tx, bill, new Date(), zoneId, "en"),
   );
+  expect(english.courses[0]!.dishes[0]!.options).toEqual(options);
   expect(english.courses[0]!.dishes[0]!.choices).toEqual(["Soy milk", "Maple syrup"]);
   const result = await db.withReadTransaction((tx) =>
     guestBillBalance(tx, bill, new Date(), zoneId),

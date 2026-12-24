@@ -271,7 +271,18 @@ async function guestCourses(
   const ordinary = menuItemIds.length
     ? (await VENUE_SERVICE.listZoneOffers(tx, zoneId, { menuItemIds, withDefault: false })).offers
     : [];
-  const offers = [...ordinary, ...setMenuCopies.flatMap((copy) => copy.offers)];
+  // Saved answers match by staff name. Resolve ties alike for the guest wording and the edit.
+  const offers = [...ordinary, ...setMenuCopies.flatMap((copy) => copy.offers)].map((offer) => ({
+    ...offer,
+    offeredModifiers: offer.offeredModifiers.map((list) =>
+      list.kind === "options"
+        ? {
+            ...list,
+            labels: [...list.labels].sort((a, b) => Number(b.available) - Number(a.available)),
+          }
+        : list,
+    ),
+  }));
   const byItem = new Map(offers.map((offer) => [offer.id, offer]));
   const lists = new Map(
     offers.map((offer) => [offer.id, offerModifiers(offer, languages).options]),

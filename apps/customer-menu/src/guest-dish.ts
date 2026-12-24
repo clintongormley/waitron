@@ -222,10 +222,10 @@ export function editWarning(
   table: GuestTable,
   name: string,
   text: Record<string, string>,
-  refresh: () => void,
+  refresh: (empty: boolean, change: string) => void,
 ) {
   const { result, progress } = edit;
-  if (typeof result !== "object" || !result.warnings || !progress) return nothing;
+  if (typeof result !== "object" || !result.warnings?.length || !progress) return nothing;
   const { warnings } = result;
   const { request } = progress;
   const save = () => edit.send({ ...request, change: { ...request.change, warnings } });
@@ -236,8 +236,8 @@ export function editWarning(
     html`<wt-button variant="primary" @click=${save}>${text.save}</wt-button>`,
     "",
     () => {
-      delete result.warnings;
-      refresh();
+      result.warnings = [];
+      refresh(false, "dismissSheet");
     },
     [{ id: edit.lineId, dish: { name }, description: "" }],
     warnings,

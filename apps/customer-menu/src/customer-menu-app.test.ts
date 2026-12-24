@@ -3527,7 +3527,7 @@ it.each(sharedEdits)("edits a shared dish with %s owed and %s sold out", async (
     if (url === "/_order/api/dishes/line") {
       writes.push(JSON.parse(String(init?.body)));
       if (owed === "12.00" && writes.length > 1) {
-        if (writes.length > 2) return cancellation;
+        if (writes.length > 3) return cancellation;
         const params = { differences: [], warnings: [{ key: "line", allergens: ["eggs"] }] };
         return Response.json({ error: { code: "order.changed", params } }, { status: 409 });
       }
@@ -3665,9 +3665,18 @@ it.each(sharedEdits)("edits a shared dish with %s owed and %s sold out", async (
       .element(page.getByText("Contains a selected allergen"), { timeout: 1000 })
       .toBeVisible();
     await expect.element(button("Call waiter")).toBeVisible();
+    await expect.element(page.getByRole("alert")).toHaveTextContent("Eggs");
+    await userEvent.keyboard("{Escape}");
+    await expect.element(button(/Save.*7.25/)).toBeVisible();
+    const save = button(/Save.*7.25/).element();
+    await expect.poll(() => (save.getRootNode() as ShadowRoot).activeElement).toBe(save);
+    expect(page.getByRole("alert").query()).toBeNull();
+    await button(/Save.*7.25/).click();
+    await expect.element(page.getByText("Contains a selected allergen")).toBeVisible();
+    expect(writes[2]).toMatchObject({ change: { expectedPrice: "7.25" } });
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect
-      .poll(() => writes[2])
+      .poll(() => writes[3])
       .toMatchObject({
         change: { expectedPrice: "7.25", warnings: [{ key: "line", allergens: ["eggs"] }] },
       });
