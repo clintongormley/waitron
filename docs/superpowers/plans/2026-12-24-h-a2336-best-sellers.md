@@ -13,23 +13,23 @@
 
 Keep `apps/dashboard/src/widgets/top-sellers-table.ts` with `wt-data-table`, `emptyReadMessage`, `../quantity.ts` and `formatMoney`. The daily email uses the same figures through `apps/server/src/daily-sales-figures.ts`.
 
-## What the report can count
+## Proposed report-only scope for the watcher
 
-1. Keep the original sale on its own day and box. For one completed reopening, replace **only its correction’s quantities** with the remaining `working_order_lines` minus the original non-advance `sale_lines`. Sum each side in thousandths by frozen staff name and variant. Include names absent from the correction. Finish table subtracts one Hake and one Daily and adds no Soup. Removing 25% off two Paellas adds zero.
-2. Link the original by `sales.working_order_id` and the closing sale by `bill_reopenings.corrective_sale_id`. Read the bill’s history before filtering. Several corrections can share one difference if all changes belong to one business day and box and none was voided. Apply it once there. Keep `issuedSalesClause`, `reversedSalesClause` and `nodeScopeClause` from `business-day.ts`, including automatic close timing. Preserve net cents, divided-menu shares, give-backs, replacements, reissues and void signs. Combine before `limit`. No fiscal, schema, API or screen changes.
+Lane L’s script at `000574d9e6`, both readers unchanged, gave 102 wrong counts in 240 bills. Grouping by number of reopening corrections gave 4 wrong of 50 with none, 73 of 154 with one and 25 of 36 with several. Seed 77 bill 45 cancelled free Hake without filing. Counting corrections alone misses it.
 
-## Missing history
+1. For a closed bill, take the difference between the remaining bill dishes and the original non-advance sale lines, in thousandths by frozen staff name and variant. Include names missing from the correction. Use `sales.working_order_id` for the sale the report counted. Follow `invoiceReopened` (`apps/server/src/bill-reopen-change.ts:365–393`) from `reopened_version_id` to identify the standing invoice. A restatement holds differences, so subtracting its lines as a whole bill would be wrong.
+2. Count completed closes, including those with no correction. When all closes fall on one business day and box, replace only their quantity changes with this difference once at the last close. Use the included closing correction’s reporting day and box, or propose `closed_at` and the original sale’s box when no correction exists. Keep the original day’s sale, existing issue, reversal, node and reissue filters, ordinary refunds and all net cents including divided-menu shares. Sum before ranking. No fiscal, schema, API or screen edits.
 
-At `9c7b195755`, `bill_reopenings` stores the prior document and optional correction, without the dishes at close (`packages/db/src/schema/bill-reopenings.ts:24–42`). Regrouping deletes menu rows (`set-menu-regroup.ts:312–359`). Portion events record moves and cancellations only for bound lines (`order-portions.ts:281–308`).
+## Decision needed before building
 
-A2295 at `d4b5893817` can leave `printed_lines` null even after a correction (`bill-reopen-close.ts:130–142,521–546`). `ticketLinesFrom` saves customer descriptions without separate staff names or variants (`packages/orders-sales/src/receipt-lines.ts:145–166`).
+For an open edit, voided or excluded closing correction or changes spanning days or boxes, the proposed fallback keeps A2122. **Reopening tomorrow can then change yesterday’s count back to the wrong one after the email went out.** A cancelled dish still in a menu falls outside `removedLine` and stays counted. Confirm these limits and the no-document rule before building.
 
-**Take the gap to the watcher before 3-i-a.** What’s missing is a reliable count by staff name and variant at each close, plus a box for changes that file nothing. Today’s rows cannot establish intermediate counts across days, boxes or an unfinished edit. For those cases keep the existing invoice calculation, with its known limits, pending watcher clearance. Moving the difference to the latest close rewrites earlier reports. Switching methods for wider ranges breaks agreement with daily totals.
+At `9c7b195755`, `bill-reopenings.ts:24–42` stores no per-close dishes or issuing box. Regrouping deletes menu rows (`set-menu-regroup.ts:312–359`). A2295 at `d4b5893817` can leave `printed_lines` null (`bill-reopen-close.ts:130–142,521–546`). `ticketLinesFrom` saves customer descriptions without separate staff names or variants (`packages/orders-sales/src/receipt-lines.ts:145–166`). Saving quantities at each close would go beyond a report-only change.
 
-## Checks and size for one report-only PR
+## Checks and size
 
-- [ ] First extend the stale Hake case in `finish-party-discounts.test.ts:305`. Reproduce Soup 2, Hake 1, then require 1 and 0 after replay. In `reports.best-sellers.test.ts` use the existing server bill fixtures for a later-day close and an open edit. In scratch with #6915 use A2295’s `correctedBills` for “remove 25% off two Paellas, then cancel one”. For two edits on one day and box require combined 1, unchanged net and no live edit leaking into a past day.
-- [ ] Run both server files and reporting’s `src/top-sellers` with `pnpm --filter @waitron/<package> exec vitest run --maxWorkers=2`. In a `mktemp -d` checkout run Lane L’s `~/waitron-campaign-l/receipts/a2295/best-sellers-random.test.ts.txt` with A2295’s fixture and the baseline as `top-sellers-old.ts`. Require `ZZTALLY` to show 240 bills, `newWrong=0`, `money=0`. That single-box comparison cannot prove the daily split. Use the landing gate after both checks pass.
+- [ ] Extend the stale Hake test in `finish-party-discounts.test.ts:305`. Require Soup 1, Hake 0, Daily 0 and Water 1 after replay. In new `reports.best-sellers.test.ts` cover a quiet close followed by a correction, free cancellation, a later open edit and day and box totals under the agreed rule. Keep existing reporting tests for corrections, variants, voids and reissues.
+- [ ] Run both server files and reporting’s `src/top-sellers` with `pnpm --filter @waitron/<package> exec vitest run --maxWorkers=2`. In scratch with #6915 and A2295 run Lane L’s `receipts/a2295/best-sellers-random.test.ts.txt` against the baseline. Require final `ZZTALLY` of 240 bills, `newWrong=0`, `money=0`. Check two Paellas after removing 25% off. Use the landing gate.
 
 Land-check:
 product: 60-110
