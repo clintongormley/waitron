@@ -623,9 +623,9 @@ From variants as products (#511–#556):
 
 From units and the old `pricing_unit` (#342, #375, #382):
 
-- **Only kilograms, grams and milligrams can ever come from a scale** — a fixed list enforced by a
-  database check, separate from the editable name. A unit you invent, and the volume units, are
-  typed, never weighed. Intended, not an oversight.
+- **Only kilograms, grams and milligrams can ever come from a scale.** The database check lists five
+  unit codes (`kg`, `g`, `mg`, `l` and `ml`), separate from the editable name; only the first three are
+  weights (`pricingUnitOf`). A unit you invent, and the volume units, are typed, never weighed. Intended, not an oversight.
 
 From A335 (#1457, the menu editor's heading):
 
