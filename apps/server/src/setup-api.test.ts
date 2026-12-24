@@ -878,7 +878,7 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
       const expiredAttempt = JSON.parse(startedState);
       expiredAttempt.attempt.expiresAt = new Date(0).toISOString();
       writeFileSync(statePath, JSON.stringify(expiredAttempt));
-      const replacement = await post("start", { tab: otherTab, prepare: true, admin }, headers);
+      const replacement = await post("start", newTab);
       expect(replacement.status).toBe(200);
       writeFileSync(statePath, startedState);
       const url = new URL((await start.json()).authorizationUrl);
