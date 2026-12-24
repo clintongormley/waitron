@@ -157,10 +157,17 @@ of an ongoing check that failed.
 
 **The `backup` source is for incidents only.** `INCIDENT_SOURCES` adds `customer` and `backup` to
 `SOURCES` in [origin.ts](../../packages/shared/src/origin.ts). Use the [customer columns](../../packages/db/src/schema/origin.ts)
-for working orders, bill payments, payments, sales and fiscal records. Keep attendance on
-`sourceColumn` and refunds and correction requests on `saleSourceColumn`. A backup writes only incidents.
+for working orders, bill payments, payments, sales, fiscal records, refunds and correction requests.
+Keep attendance on `sourceColumn`. A backup writes only incidents.
 Adding its source to the general list would also rebuild unrelated tables such as
 `unpaid_departures` and `deferred_closures` (A1167 slice 1 plan, deviation 3).
+
+A customer correction has no staff approver. The open request must match the sale and the
+completed card refund. The correction must reverse the base and tax at each VAT rate.
+The insert also checks that the collection was cancelled at the time
+the refund was requested and has not been released. See `sales_customer_correction_insert`
+in [core.sql](../../packages/db/triggers/core.sql) and the customer cases in
+[invoice-corrections.test.ts](../../packages/db/src/schema/invoice-corrections.test.ts).
 
 A sibling guard, `scripts/ongoing-alert-codes.test.ts`, holds the ongoing (non-incident) source codes
 to the same English-and-Spanish wording bar; it too reads source TEXT and hand-lists its source files

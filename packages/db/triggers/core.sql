@@ -1,3 +1,19 @@
+CREATE TRIGGER collection_schedule_cancelled_update
+BEFORE UPDATE ON collection_schedule
+WHEN (old.cancelled_at IS NOT NULL AND
+      (old.cancelled_at IS NOT new.cancelled_at OR old.order_id IS NOT new.order_id))
+  OR (new.cancelled_at IS NOT NULL AND old.released_at IS NOT new.released_at)
+BEGIN
+  SELECT raise(abort, 'collection cancellation time cannot change');
+END;
+--> statement-breakpoint
+CREATE TRIGGER collection_schedule_cancelled_delete
+BEFORE DELETE ON collection_schedule
+WHEN old.cancelled_at IS NOT NULL
+BEGIN
+  SELECT raise(abort, 'collection cancellation time cannot change');
+END;
+--> statement-breakpoint
 -- A seating can commit after a scan even when its timestamp is earlier.
 CREATE TRIGGER party_tables_join_number
 AFTER INSERT ON party_tables
@@ -15,6 +31,7 @@ BEGIN
   WHERE NOT EXISTS (
     SELECT 1 FROM sales s JOIN sale_settlements st ON st.sale_id = s.id
     WHERE s.id = new.sale_id AND s.source = 'customer' AND s.operator_id IS NULL
+      AND s.corrects_sale_id IS NULL
       AND EXISTS (
         SELECT 1 FROM tenders t JOIN bill_payments b ON b.id = t.bill_payment_id
         WHERE t.sale_id = s.id AND b.source = 'customer' AND b.receipt_email = new.recipient
@@ -25,6 +42,10 @@ BEGIN
       AND NOT EXISTS (
         SELECT 1 FROM tenders t LEFT JOIN bill_payments b ON b.id = t.bill_payment_id
         WHERE t.sale_id = s.id AND b.state IS NOT 'received')
+    UNION ALL
+    SELECT 1 FROM sales s JOIN invoice_deliveries d ON d.sale_id = s.corrects_sale_id
+    WHERE s.id = new.sale_id AND s.source = 'customer' AND s.operator_id IS NULL
+      AND d.medium = 'email' AND d.designation = 'original' AND d.recipient = new.recipient
   ) AND new.generation = 1;
   -- The payment address is cleared once the original is queued.
   SELECT raise(abort, 'CHECK constraint failed: invoice_deliveries_person_ck')
@@ -526,6 +547,50 @@ FOR EACH ROW
 WHEN EXISTS (SELECT 1 FROM refunds WHERE id = NEW.refund_id AND bill_payment_id IS NOT NULL)
 BEGIN
   SELECT raise(abort, 'an adjustment refund must name a sale refund');
+END;
+--> statement-breakpoint
+CREATE TRIGGER sales_customer_correction_insert
+BEFORE INSERT ON sales
+WHEN new.source = 'customer' AND new.corrects_sale_id IS NOT NULL
+BEGIN
+  SELECT raise(abort, 'customer correction requires a matching cancelled collection and refund')
+  WHERE NOT EXISTS (
+    SELECT 1 FROM sales s
+    JOIN collection_schedule c ON c.order_id = s.working_order_id
+    JOIN invoice_corrections i ON i.original_sale_id = s.id
+    JOIN invoice_correction_refunds l ON l.invoice_correction_id = i.id
+    JOIN refunds r ON r.id = l.tender_refund_id
+    JOIN tenders t ON t.id = r.tender_id AND t.sale_id = s.id
+    JOIN bill_payments b ON b.id = t.bill_payment_id AND b.working_order_id = c.order_id
+    WHERE new.authorized_by IS NULL AND s.id = new.corrects_sale_id AND s.source = 'customer'
+      AND s.corrects_sale_id IS NULL AND s.counterparty_tax_id IS NULL AND s.total = -new.total
+      AND new.correction_reason = 'article_80'
+      AND new.fiscal_state = 'recorded'
+      AND EXISTS (SELECT 1 FROM invoice_series WHERE id = new.series_id AND node_id = new.node_id AND purpose = 'corrective')
+      AND NOT EXISTS (SELECT 1 FROM sale_voids WHERE sale_id = s.id)
+      AND (SELECT count(*) FROM json_each(new.vat_breakdown) x
+           WHERE round((x.value ->> 'base') * 100) <> 0 OR round((x.value ->> 'tax') * 100) <> 0)
+        = (SELECT count(*) FROM json_each(s.vat_breakdown) x
+           WHERE round((x.value ->> 'base') * 100) <> 0 OR round((x.value ->> 'tax') * 100) <> 0)
+      AND NOT EXISTS (SELECT 1 FROM json_each(s.vat_breakdown) o
+        WHERE (round((o.value ->> 'base') * 100) <> 0 OR round((o.value ->> 'tax') * 100) <> 0)
+        AND NOT EXISTS (
+        SELECT 1 FROM json_each(new.vat_breakdown) n
+        WHERE n.value ->> 'rate' = o.value ->> 'rate'
+          AND round((n.value ->> 'base') * 100) = -round((o.value ->> 'base') * 100)
+          AND round((n.value ->> 'tax') * 100) = -round((o.value ->> 'tax') * 100)))
+      AND c.cancelled_at IS NOT NULL AND c.released_at IS NULL
+      AND i.source = 'customer' AND i.state = 'open' AND i.gross = s.total
+      AND r.sale_id = s.id AND r.source = 'customer' AND r.state = 'completed'
+      AND r.created_at = c.cancelled_at AND r.applied_amount = s.total
+      AND t.method = 'card' AND t.amount = s.total AND t.tip_amount = 0
+      AND b.source = 'customer' AND b.method = 'card' AND b.state = 'received'
+      AND NOT EXISTS (SELECT 1 FROM invoice_correction_refunds
+                      WHERE invoice_correction_id = i.id AND tender_refund_id <> r.id)
+      AND NOT EXISTS (SELECT 1 FROM tenders WHERE sale_id = s.id AND id <> t.id)
+      AND NOT EXISTS (SELECT 1 FROM refunds WHERE sale_id = s.id AND id <> r.id AND state <> 'failed')
+      AND NOT EXISTS (SELECT 1 FROM sales WHERE corrects_sale_id = s.id OR credits_sale_id = s.id)
+  );
 END;
 --> statement-breakpoint
 CREATE TRIGGER invoice_correction_refunds_require_sale_refund
@@ -1107,6 +1172,8 @@ BEGIN
     OR (new.status IS old.status
         AND ((old.status IN ('placed', 'settled')
              AND old.collected_at IS NULL AND new.collected_at IS NOT NULL
+             AND NOT EXISTS (SELECT 1 FROM collection_schedule
+                             WHERE order_id = old.id AND cancelled_at IS NOT NULL)
              AND new.kitchen_ticketed IS old.kitchen_ticketed)
           OR (new.collected_at IS old.collected_at
              AND new.kitchen_ticketed IS NOT old.kitchen_ticketed

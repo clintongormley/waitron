@@ -3,6 +3,7 @@ import { eq } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   CORE_MIGRATIONS,
+  collectionSchedule,
   billAdvances,
   billPayments,
   invoiceCorrectionRefunds,
@@ -21,7 +22,7 @@ import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPin, persons } from "@waitron/identity";
 import { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
-import { decimal, deviceOrigin, type SaleId } from "@waitron/shared";
+import { saleId as brandSaleId, decimal, deviceOrigin, type SaleId } from "@waitron/shared";
 import { seedBareSale, seedCorrectiveSeries, seedTaxpayer } from "../test/fixtures.js";
 import { recordCorrection, type RecordCorrectionInput } from "./record-correction.js";
 
@@ -111,7 +112,7 @@ beforeEach(async () => {
   };
 });
 async function openCorrection(
-  values: { originalSaleId?: SaleId; gross?: number; approver?: string } = {},
+  values: { originalSaleId?: SaleId; gross?: number; approver?: string; guest?: boolean } = {},
 ) {
   const [row] = await suite.db
     .insert(invoiceCorrections)
@@ -121,11 +122,11 @@ async function openCorrection(
       fingerprint: "fingerprint",
       gross: values.gross ?? 605,
       reason: "Wrong item",
-      requestedBy: requesterId,
-      authorizedBy: values.approver ?? approverId,
+      requestedBy: values.guest ? null : requesterId,
+      authorizedBy: values.guest ? null : (values.approver ?? approverId),
       viaOverride: false,
-      source: "device",
-      deviceId,
+      source: values.guest ? "customer" : "device",
+      deviceId: values.guest ? null : deviceId,
       nodeId,
       state: "open",
     })
@@ -154,6 +155,121 @@ function approvalInvalid(invoiceCorrectionId: string, reason: string) {
     params: { invoiceCorrectionId, reason },
   };
 }
+
+it("cannot use a customer request as staff approval", async () => {
+  await expectRefused(await openCorrection({ guest: true }), {
+    code: "authorization.not_permitted",
+  });
+});
+
+it("files only the matching refunded customer request without a staff approver", async () => {
+  const db = suite.db;
+  const origin = { source: "customer", deviceId: null } as const;
+  const at = "2026-03-01T12:30:00.000Z";
+  const { id: orderId } = await seedWorkingOrder(db);
+  await db.insert(collectionSchedule).values({
+    orderId,
+    wantedAt: at,
+    countedAt: at,
+    prepareAt: at,
+    cancelledAt: at,
+    name: "Sam",
+    email: "sam@example.org",
+    language: "en",
+  });
+  const [base] = await db.select().from(sales).where(eq(sales.id, input.correctsSaleId));
+  const saleId = brandSaleId(crypto.randomUUID());
+  await db.insert(sales).values({
+    ...base!,
+    ...origin,
+    id: saleId,
+    invoiceNumber: 3,
+    workingOrderId: orderId,
+    total: 605,
+    vatBreakdown: [{ rate: "21.00", base: "5.00", tax: "1.05" }],
+  });
+  await withTransaction(db, (tx) =>
+    backend.recordSale(tx, {
+      origin,
+      nodeId: seed.nodeId,
+      saleId,
+      seriesId: seed.seriesId,
+      seriesCode: "A",
+      invoiceNumber: 3,
+      issuedAt: new Date(base!.issuedAt),
+      offsetMinutes: 0,
+      descriptionOfOperation: "Food",
+      total: decimal("6.05"),
+      vatBreakdown: [],
+      counterparty: null,
+    }),
+  );
+  const [payment] = await db
+    .insert(billPayments)
+    .values({
+      ...origin,
+      workingOrderId: orderId,
+      submissionId: crypto.randomUUID(),
+      fingerprint: "online",
+      kind: "contribution",
+      method: "card",
+      applied: 605,
+      state: "received",
+      receivedAt: at,
+      receiptEmail: "sam@example.org",
+    })
+    .returning();
+  const [card] = await db
+    .insert(tenders)
+    .values({
+      saleId,
+      method: "card",
+      amount: 605,
+      settledAt: at,
+      billPaymentId: payment!.id,
+    })
+    .returning();
+  const id = await openCorrection({ guest: true, originalSaleId: saleId });
+  const file = (invoiceCorrectionId: string) =>
+    withTransaction(db, (tx) =>
+      recordCorrection(tx, backend, {
+        ...input,
+        origin,
+        correctsSaleId: saleId,
+        authz: { invoiceCorrectionId },
+      }),
+    );
+  await expect(file(id)).rejects.toMatchObject({ code: "authorization.not_permitted" });
+  const [refund] = await db
+    .insert(refunds)
+    .values({
+      ...origin,
+      nodeId,
+      saleId,
+      tenderId: card!.id,
+      submissionId: crypto.randomUUID(),
+      fingerprint: "full",
+      appliedAmount: 605,
+      reason: "Cancelled",
+      method: "card",
+      provider: "sumup",
+      providerPaymentRef: "payment",
+      state: "completed",
+      createdAt: at,
+      completedAt: at,
+    })
+    .returning();
+  await db.insert(invoiceCorrectionRefunds).values({
+    invoiceCorrectionId: id,
+    tenderRefundId: refund!.id,
+    requestId: crypto.randomUUID(),
+  });
+  const unrelated = await openCorrection({ guest: true });
+  await expect(file(unrelated)).rejects.toMatchObject(approvalInvalid(unrelated, "other_sale"));
+  const result = await file(id);
+  const [row] = await db.select().from(sales).where(eq(sales.id, result.saleId));
+  expect(row).toMatchObject({ ...origin, authorizedBy: null, correctsSaleId: saleId, total: -605 });
+});
 
 it("files on an open correction's approval with no session, recording its approver", async () => {
   const correctionId = await openCorrection();
@@ -450,7 +566,7 @@ async function refundToward(
   paid: { saleId: SaleId; tenderId: string },
   appliedAmount: number,
   state: "completed" | "pending" | "failed" = "completed",
-  authorizedBy = requesterId,
+  authorizedBy: string | null = requesterId,
 ) {
   const [refund] = await suite.db
     .insert(refunds)
@@ -462,11 +578,13 @@ async function refundToward(
       appliedAmount,
       reason: "Overpaid",
       authorizedBy,
-      requestedBy: requesterId,
-      source: "device",
-      deviceId,
+      requestedBy: authorizedBy === null ? null : requesterId,
+      source: authorizedBy === null ? "customer" : "device",
+      deviceId: authorizedBy === null ? null : deviceId,
       nodeId,
-      method: "cash",
+      method: authorizedBy === null ? "card" : "cash",
+      provider: authorizedBy === null ? "sumup" : null,
+      providerPaymentRef: authorizedBy === null ? "payment" : null,
       state,
       completedAt: state === "completed" ? AT : null,
       failedAt: state === "failed" ? AT : null,
@@ -480,17 +598,25 @@ async function refundToward(
 }
 
 it.each([
-  ["completed", 605],
-  ["pending", 605],
-  ["completed", 604],
+  ["completed", 605, "staff"],
+  ["completed", 605, "customer request"],
+  ["completed", 605, "customer refund"],
+  ["pending", 605, "staff"],
+  ["completed", 604, "staff"],
 ] as const)(
-  "checks the waiter’s €6.05 advance correction against the refund (%s, %i cents)",
-  async (state, appliedAmount) => {
+  "checks the waiter’s €6.05 advance correction against the refund (%s, %i cents, %s)",
+  async (state, appliedAmount, actor) => {
     const saleId = input.correctsSaleId;
     const paid = await payAdvance(saleId);
     const { billPaymentId } = paid;
-    const id = await openCorrection({ approver: requesterId });
-    await refundToward(id, paid, appliedAmount, state);
+    const id = await openCorrection({ approver: requesterId, guest: actor === "customer request" });
+    await refundToward(
+      id,
+      paid,
+      appliedAmount,
+      state,
+      actor === "customer refund" ? null : requesterId,
+    );
     const file = (
       paymentId = billPaymentId,
       total = "-6.05",
@@ -506,7 +632,7 @@ it.each([
           authz: { advanceCorrectionId: id, billPaymentId: paymentId },
         }),
       );
-    if (state === "pending" || appliedAmount !== 605) {
+    if (actor !== "staff" || state === "pending" || appliedAmount !== 605) {
       await expect(file()).rejects.toMatchObject(approvalInvalid(id, "no_advance_refund"));
       return;
     }

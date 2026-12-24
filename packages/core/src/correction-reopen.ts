@@ -137,6 +137,8 @@ export async function authorizeAdvanceRefund(
   const last = standing.at(-1);
   if (
     last === undefined ||
+    request.authorizedBy === null ||
+    last.authorizedBy === null ||
     standing.some(
       ({ state, advanceId }) => state !== "completed" || advanceId !== request.originalSaleId,
     ) ||

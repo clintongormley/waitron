@@ -260,7 +260,9 @@ export const sales = table(
     ),
     check(
       "sales_customer_original_ck",
-      sql`${t.source} <> 'customer' or (${t.correctsSaleId} is null and ${t.creditsSaleId} is null)`,
+      sql`${t.source} <> 'customer' or (${t.creditsSaleId} is null and
+        (${t.correctsSaleId} is null or (${t.total} < 0 and ${t.replacesOriginal} = 0
+          and ${t.restatesSaleId} is null and ${t.counterpartyTaxId} is null)))`,
     ),
     check("sales_customer_operator_ck", sql`${t.source} <> 'customer' or ${t.operatorId} is null`),
     ...originChecks("sales", t.source, t.deviceId),

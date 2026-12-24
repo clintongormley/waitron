@@ -12,18 +12,11 @@ import {
 import { AppError, stringToCents, type ErrorParams } from "@waitron/shared";
 import type { SaleId } from "@waitron/shared";
 
-/** Reads the invoice_corrections row and refuses `sale.correction_approval_invalid`
- * { invoiceCorrectionId, reason } unless it exists (`not_found`), is open (`not_open`), and either
- * names a sale whose correction target (`correctionTargetFor`) is `correctsSaleId`, the R5's
- * amount, −total, being no more than its gross (`over_amount`), or credits an advance as a
- * back-out does ({@link refuseUnlessBackOutCredit}); then authorizeApproval(authorized_by,
- * "sale.rectify"). Callers pass the corrective's negative total, so −total is the amount
- * credited. */
 export async function authorizeCorrectionApproval(
   tx: Transaction,
   /** `correctsSaleId` is already a correction target: a replacement is never itself replaced. */
-  args: { invoiceCorrectionId: string; correctsSaleId: SaleId; total: string },
-): Promise<Authorization> {
+  args: { invoiceCorrectionId: string; correctsSaleId: SaleId; total: string; customer: boolean },
+): Promise<Authorization | { authorizedBy: null }> {
   const { invoiceCorrectionId } = args;
   const [row] = await tx
     .select({
@@ -38,6 +31,36 @@ export async function authorizeCorrectionApproval(
     new AppError("sale.correction_approval_invalid", { invoiceCorrectionId, reason });
   if (row === undefined) throw refuse("not_found");
   if (row.state !== "open") throw refuse("not_open");
+  if (row.authorizedBy === null) {
+    if (args.customer && row.originalSaleId !== args.correctsSaleId) throw refuse("other_sale");
+    const [refund] = await tx
+      .select({ authorizedBy: refunds.authorizedBy })
+      .from(invoiceCorrectionRefunds)
+      .innerJoin(refunds, eq(refunds.id, invoiceCorrectionRefunds.tenderRefundId))
+      .where(
+        and(
+          eq(invoiceCorrectionRefunds.invoiceCorrectionId, invoiceCorrectionId),
+          eq(refunds.saleId, args.correctsSaleId),
+          eq(refunds.source, args.customer ? "customer" : "device"),
+          eq(refunds.method, "card"),
+          eq(refunds.state, "completed"),
+          eq(refunds.appliedAmount, row.gross),
+        ),
+      )
+      .limit(1);
+    // sales_customer_correction_insert checks the cancellation and original card at insert.
+    if (
+      refund &&
+      row.originalSaleId === args.correctsSaleId &&
+      row.gross === -stringToCents(args.total)
+    ) {
+      if (args.customer) return { authorizedBy: null };
+      if (refund.authorizedBy !== null)
+        return authorizeApproval(tx, { personId: refund.authorizedBy, permission: "sale.rectify" });
+    }
+  }
+  if (row.authorizedBy === null || args.customer)
+    throw new AppError("authorization.not_permitted", { permission: "sale.rectify" });
   const target = await correctionTargetFor(tx, row.originalSaleId as SaleId);
   // At the cent, as recordCorrection stores and files the total.
   const credited = -stringToCents(args.total);

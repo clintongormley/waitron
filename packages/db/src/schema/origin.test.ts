@@ -60,7 +60,7 @@ describe("originChecks", () => {
     expect(() => insert.run("payment_check", null)).toThrow(/sale_origin_probe_source_ck/);
   });
 
-  it("keeps customer out of staff and job sources and refund and correction sources", () => {
+  it("keeps customer out of the general and staff sale source probes", () => {
     const db = new DatabaseSync(":memory:");
     db.exec(ddl(probe));
     db.exec(ddl(saleProbe));
