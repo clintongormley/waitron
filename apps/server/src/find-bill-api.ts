@@ -1,6 +1,6 @@
 import { holds, readPersonAuthority } from "@waitron/identity";
 import type { Hono } from "hono";
-import { sql, type SQL } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { readVenueClock, withTransaction, type Transaction } from "@waitron/db";
 import { profileAllows } from "@waitron/layouts";
 import { AppError, isUuid } from "@waitron/shared";
@@ -25,15 +25,13 @@ export async function readFindBillOptions(
   tx: Transaction,
   inZones?: OrderZoneCondition,
 ): Promise<FindBillOptions> {
-  const staff = (
-    relation: SQL,
-  ) => sql`select operator_id as id,coalesce(staff_name,operator_id) as name
-    from (${relation} select operator_id,staff_name from transactions) where operator_id is not null`;
   const { rows: transactionStaff } = await tx.execute<{ id: string; name: string }>(
-    sql`${staff(findTransactionsRelation(inZones))} union
-       select person.id,person.display_name as name from (${keptTipRelation(inZones)}
-         select distinct k.kept_by from shares k join transactions r on r.working_order_id=k.working_order_id
-       ) keepers join persons person on person.id=keepers.kept_by order by name,id`,
+    sql`select id, display_name as name from persons where id in (
+        ${findTransactionsRelation(inZones, { columns: ["operator_id"] })}
+        select distinct operator_id from transactions
+      ) or id in (${keptTipRelation(inZones)}
+        select kept_by from shares where working_order_id in (select working_order_id from transactions)
+      ) order by name,id`,
   );
   const { timeZone } = await readVenueClock(tx);
   return { timeZone, transactionStaff };
