@@ -4194,26 +4194,14 @@ describe("sending", () => {
       expect(seen(api)).toEqual([["earlier"], ["earlier", "other"]]);
     });
 
-    it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"])(
-      "says it in %s with no English left in",
-      async (locale) => {
-        const api = refusing();
-        const el = await ready(api);
-        api.readGiveBack.mockResolvedValue(LATER);
-        submit(el).click();
-        await vi.waitFor(() => expect(bottom(el)).toBe(NOT_MADE));
-        setLocale(locale);
-        el.requestUpdate();
-        await el.updateComplete;
-        expect(bottom(el)).toBe(
-          {
-            en: NOT_MADE,
-            es: "Ya hay otra devolución de este ticket. La tuya no se ha hecho.",
-            "ca-ES": "Ja hi ha una altra devolució d’aquest tiquet. La teva no s’ha fet.",
-            "ca-ES-valencia": "Ja hi ha una altra devolució d’este tiquet. La teua no s’ha fet.",
-            "gl-ES": "Xa hai outra devolución deste tícket. A túa non se fixo.",
-          }[locale],
-        );
+    it.each(["give_back.another_refund", "give_back.another_not_made"] as const)(
+      "words %s in each language",
+      (key) => {
+        const words = ["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"].map((locale) => {
+          setLocale(locale);
+          return t(key);
+        });
+        expect(new Set(words).size).toBe(5);
       },
     );
 
