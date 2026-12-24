@@ -8,6 +8,7 @@ import {
   makeMasterKey,
   sealingPublicKey,
   sealNodeSigningKeyTx,
+  backupKey,
 } from "@waitron/credentials";
 import { CORE_MIGRATIONS, nodes, withNodeTransaction, writeNodeMembership } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -26,6 +27,7 @@ import { checkEmergencyCopy } from "./handover-emergency-check.js";
 import { loadBoxEnv } from "./box-env.js";
 import { loadBackupKey, loadUsableBackupKey } from "./backup-config.js";
 import { backupKeyEnv, heldBackupKey, heldBackupKeyName } from "./testing/backup-key.js";
+import { remarked } from "./testing/backup-mark.js";
 import { masterKeyArchiveBytes } from "./testing/master-key-archive.js";
 
 const copyFault = vi.hoisted(() => ({ interrupt: false, markerAtWrite: [] as boolean[] }));
@@ -114,7 +116,7 @@ async function archive(n = 1, version: 1 | 2 = 2) {
     environment: "preproduction",
     now: new Date("2026-11-14T00:00:00Z"),
   });
-  const packed = packArchive([
+  const entries = [
     { name: "manifest.json", bytes: Buffer.from(JSON.stringify(manifest)) },
     { name: "db.dump", bytes: await readFile(path) },
     await nodeDumpEntry(suite.node, root),
@@ -130,7 +132,8 @@ async function archive(n = 1, version: 1 | 2 = 2) {
           },
         ]
       : []),
-  ]);
+  ];
+  const packed = packArchive(remarked(entries, backupKey(masterKey, n), n));
   const bytes =
     version === 2
       ? masterKeyArchiveBytes(packed, masterKey, n)

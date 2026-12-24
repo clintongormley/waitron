@@ -2,6 +2,7 @@ import { nodeDumpEntry } from "./testing/node-copy.js";
 import { CORE_MIGRATIONS, taxpayer, openVenueDatabase } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { packSealedArchive } from "./testing/master-key-archive.js";
+import { HELD_MASTER_KEY_TEXT } from "./testing/recovery-key.js";
 import { encryptArtifact } from "./artifact-cipher.js";
 import * as fs from "node:fs/promises";
 import {
@@ -402,6 +403,7 @@ it.each(["pre-consumption-abandoned", "complete"])(
     await restoreFromArtifact({
       artifact,
       recoveryKey: "synthetic-archive-key",
+      masterKey: HELD_MASTER_KEY_TEXT,
       venueDir: f.venueDir,
       stateDir: f.stateDir,
       stagingDir: join(f.root, "staging"),

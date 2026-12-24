@@ -86,6 +86,7 @@ if (request.command === "capture") {
   try {
     const held = loadBackupKey(await loadBoxEnv({}, stateDir));
     assert(held, "Source box has no numbered backup key");
+    const frame = backupKeyFrameInput(held);
     let artifact: Uint8Array | undefined;
     let errorCode: string | null = null;
     await runOnce({
@@ -115,7 +116,7 @@ if (request.command === "capture") {
       environment: "preproduction",
       resolvers: {},
       stateDir,
-      backupKey: backupKeyFrameInput(held),
+      backupKey: frame,
       stagingDir: validation.stagingDir,
       retain: 100,
       retainDays: 3650,
@@ -129,7 +130,12 @@ if (request.command === "capture") {
     });
     // The sweep reports a Cloud failure instead of throwing it.
     assert(artifact, `Waitron did not capture a Cloud copy (${errorCode})`);
-    const checked = await validateArtifact({ ...validation, artifact, skipSecrets: true });
+    const checked = await validateArtifact({
+      ...validation,
+      artifact,
+      skipSecrets: true,
+      markKey: frame.backupKey,
+    });
     try {
       assert(checked.sealedRecovery, "Captured archive has no sealed recovery files");
       const trading = checked.secretEntries.find((entry) => entry.name === "secrets/trading.env");

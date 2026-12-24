@@ -74,6 +74,7 @@ import { decryptBackupFile, type ArchiveKeySlot } from "./artifact-cipher-file.j
 import { recoveryStreamSourceId } from "./recovery-source.js";
 import { decodeArchiveFile } from "./backup-compression.js";
 import { unpackArchiveFile } from "./backup-archive-file.js";
+import { checkBackupMark, unmarkedEntries, type BackupMarkKeys } from "./backup-mark.js";
 import type { BackupManifest } from "./backup-manifest.js";
 import { BackupManifestReadError, readBackupManifest } from "./backup-manifest-reader.js";
 import type { DeploymentEnvironment } from "./config.js";
@@ -176,10 +177,8 @@ export interface RestoreOperationRunner {
 }
 
 /** What {@link validateArtifact} reads, and nothing else. */
-export interface ValidationDeps {
+export interface ValidationDeps extends BackupMarkKeys {
   readonly artifact: Uint8Array;
-  readonly recoveryKey: string;
-  readonly masterKey?: string;
   readonly openedRecovery?: OpenedArchiveRecovery;
   readonly stateDir: string;
   readonly stagingDir: string;
@@ -948,11 +947,8 @@ export async function validateArtifactFile(
     const archive = await decodeArchiveFile(plaintext, join(scratch, "decoded"));
     const inputs = await unpackArchiveFile(archive, scratch);
     await rm(archive);
-    const entries = inputs.map((input) =>
-      input.kind === "bytes" ? input.entry : { name: input.name, bytes: new Uint8Array() },
-    );
     const { manifest, nodeDump, secretEntries, sealedRecovery } = await validateEntryMetadata(
-      entries,
+      unmarkedEntries(inputs),
       deps,
     );
     if (sealedRecovery === undefined)
@@ -967,6 +963,9 @@ export async function validateArtifactFile(
       databasePath,
       deps,
     );
+    // Entries opened before a restart came from this same file, whose mark was checked then.
+    if (deps.openedRecovery === undefined)
+      await checkBackupMark(inputs, deps, outerMasterKeyId !== undefined);
     if (openedRecovery !== undefined)
       await checkArchiveDestinations([...openedRecovery.entries, ...secretEntries], deps);
     await writeStagedNodeCopy(databasePath, nodeDump);

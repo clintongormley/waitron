@@ -1,4 +1,4 @@
-import { sealingPublicKey } from "@waitron/credentials";
+import { backupKey, sealingPublicKey } from "@waitron/credentials";
 import { SEALED_RECOVERY_ENTRY, TRADING_ENV_ENTRY } from "../archive-entries.js";
 import { SEALED_NAMES } from "../archive-recovery.js";
 import { packArchive, type ArchiveEntry } from "../backup-archive.js";
@@ -11,6 +11,7 @@ import type { WaitronModule } from "@waitron/module";
 import { encryptArtifactFileUnderBackupKey } from "../artifact-cipher-file.js";
 import { encryptArtifactUnderBackupKey } from "../artifact-cipher.js";
 import { backupKeyFrameInput } from "../backup-key-record.js";
+import { remarked } from "./backup-mark.js";
 import { heldBackupKey, HELD_MASTER_KEY_DAY } from "./backup-key.js";
 
 /** Writes `plaintext` to `path` as a version 2 file under backup key `n` (1 unless given) of
@@ -44,8 +45,8 @@ export function masterKeyArchiveBytes(
   );
 }
 
-/** Pack a restore fixture with the current archive layout. Supply explicit recovery files when a
- * test uses their contents. */
+/** Pack a restore fixture with the current archive layout, marked under backup key 1 of
+ * `masterKey`. Supply explicit recovery files when a test uses their contents. */
 export function packSealedArchive(
   entries: readonly ArchiveEntry[],
   masterKey: Uint8Array = HELD_MASTER_KEY,
@@ -57,10 +58,11 @@ export function packSealedArchive(
     if (name !== TRADING_ENV_ENTRY && !present.has(name))
       recovery.push({ name, bytes: Buffer.alloc(0) });
   }
-  return packArchive([
+  const packed = [
     ...entries.filter(({ name }) => !SEALED_NAMES.has(name)),
     { name: SEALED_RECOVERY_ENTRY, bytes: sealNodeState(recovery, sealingPublicKey(masterKey)) },
-  ]);
+  ];
+  return packArchive(remarked(packed, backupKey(masterKey, 1)));
 }
 
 export async function stageArchiveFixture(

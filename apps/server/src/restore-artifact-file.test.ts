@@ -38,6 +38,7 @@ import { cloudCopyKeyEntry } from "./archive-entries.js";
 import { openingKeyFor } from "./backup-file-key.js";
 import { backupKeyFrameInput } from "./backup-key-record.js";
 import { heldBackupKey } from "./testing/backup-key.js";
+import { remarked } from "./testing/backup-mark.js";
 import { backupKey, masterKeyId, sealingPublicKey } from "@waitron/credentials";
 import { packArchive, unpackArchive, type ArchiveEntry } from "./backup-archive.js";
 import { makeMasterKey } from "@waitron/credentials";
@@ -359,7 +360,9 @@ it("CLI forwards an archive path through real file validation and preserves refu
       restore,
     }),
   ).toBe(1);
-  expect(failed.at(-1)).toContain("wrong recovery key or corrupt artifact");
+  expect(failed.at(-1)).toContain(
+    "wrong recovery key, or the backup is damaged or was changed after it was made",
+  );
 });
 it("default staged archive keeps its payload on a real busy lock, then restores from the file on retry", async () => {
   const f = await fixture();
@@ -469,10 +472,11 @@ it("opens a sealed Cloud archive before staging and places its certificate after
     { name: "secrets/tls/ca.key", bytes: Buffer.from(tls.caKeyPem) },
     { name: "secrets/tls/server.pem", bytes: Buffer.from(tls.serverCertPem + tls.serverKeyPem) },
   );
-  const archive = packArchive([
+  const packed = [
     ...entries.filter(({ name }) => name !== "secrets/secrets.env"),
     { name: "sealed.wsp", bytes: sealNodeState(privateEntries, sealingPublicKey(HELD_MASTER_KEY)) },
-  ]);
+  ];
+  const archive = packArchive(remarked(packed, HELD_BACKUP_FRAME.backupKey));
   const input = encryptArtifact(archive, f.recoveryKey);
   const stage = (masterKey: string) =>
     stageRestoreRequest(

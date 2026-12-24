@@ -8,6 +8,7 @@ import { TRADING_ENV_ENTRY } from "./archive-entries.js";
 import { MAX_CLOUD_EXPANDED_BYTES } from "./cloud-backup-limits.js";
 import { decodeArchiveFile } from "./backup-compression.js";
 import { unpackArchiveFile } from "./backup-archive-file.js";
+import { readBackupMark, unmarkedEntries } from "./backup-mark.js";
 import { BackupManifestReadError, readBackupManifest } from "./backup-manifest-reader.js";
 import {
   readArtifactIdentity,
@@ -57,7 +58,7 @@ export async function validateBackupArtifactFile(
     });
     const unpacked = await unpackArchiveFile(archive, scratch, { requireExactEnd: true });
     await rm(archive);
-    const entries = unpacked.flatMap((entry) => (entry.kind === "bytes" ? [entry.entry] : []));
+    const entries = unmarkedEntries(unpacked.filter((entry) => entry.kind === "bytes"));
     const raw = entries.find((entry) => entry.name === "manifest.json");
     if (raw === undefined)
       throw new AppError("restore.archive_incomplete", { missing: "manifest.json" });
@@ -80,6 +81,8 @@ export async function validateBackupArtifactFile(
       environment: input.environment,
       skipSecrets: true,
     });
+    // This side holds no key to test the mark with; a restore refuses a copy without one.
+    readBackupMark(unpacked);
     if (validated.secretEntries.find(({ name }) => name === TRADING_ENV_ENTRY)?.bytes.length === 0)
       throw new BackupCheckUnavailable("secret_unavailable");
     if (readArtifactIdentity(validated.secretEntries).node.nodeId !== input.expected.sourceNodeId)

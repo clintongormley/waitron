@@ -335,7 +335,7 @@ describe("waitron-restore restore", () => {
     expect(code).toBe(1);
     expect(out).toEqual([
       COLD_RESTORE_NOTICE,
-      "restore failed: wrong recovery key or corrupt artifact",
+      "restore failed: wrong recovery key, or the backup is damaged or was changed after it was made",
     ]);
   });
 
@@ -355,7 +355,7 @@ describe("waitron-restore restore", () => {
     expect(code).toBe(1);
     expect(out).toEqual([
       COLD_RESTORE_NOTICE,
-      "restore failed: wrong recovery key or corrupt artifact",
+      "restore failed: wrong recovery key, or the backup is damaged or was changed after it was made",
     ]);
   });
 

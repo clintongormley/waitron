@@ -291,7 +291,7 @@ describe("runOnce (fan-out)", () => {
     }
   });
 
-  it("packs the archive in a fixed entry order: manifest, database, node copy, trading identity, sealed packet", async () => {
+  it("packs the archive in a fixed entry order: manifest, database, node copy, trading identity, sealed packet, mark", async () => {
     await writeFile(join(stateDir, "backup.env"), "ARCHIVE_FOLDER=/mnt/usb\n");
     const a = new FakeBackend("a");
     await runOnce(deps([a]));
@@ -304,6 +304,7 @@ describe("runOnce (fan-out)", () => {
       "node.dump",
       "secrets/trading.env",
       "sealed.wsp",
+      "backup-mark.json",
     ]);
   });
 

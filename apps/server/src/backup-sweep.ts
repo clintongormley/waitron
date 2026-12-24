@@ -16,6 +16,7 @@ import { encryptArtifactFileUnderBackupKey } from "./artifact-cipher-file.js";
 import type { BackupKeyFrameInput } from "./artifact-cipher.js";
 import { ArchiveReadBudget } from "./archive-read-budget.js";
 import { packArchiveStream, type ArchiveInputEntry } from "./backup-archive-file.js";
+import { backupMarkEntry } from "./backup-mark.js";
 import { buildManifest, type BackupManifest } from "./backup-manifest.js";
 import type { CloudArchiveTarget } from "./cloud-archive-target.js";
 import type { BackupSchedule } from "./backup-config.js";
@@ -312,7 +313,10 @@ async function stageBackup(
     );
     const packedBudget = new ArchiveReadBudget();
     packedBudget.addEntry("db.dump", 0);
-    for (const { name, bytes } of metadata) packedBudget.addEntry(name, bytes.length);
+    // A mark's length depends only on its key number, so one over no entries stands in for the real one.
+    const { entry: sizedMark } = await backupMarkEntry([], backupKey);
+    for (const { name, bytes } of [...metadata, sizedMark])
+      packedBudget.addEntry(name, bytes.length);
     await mkdir(deps.stagingDir, { recursive: true, mode: 0o700 });
     let room: ((neededBytes: number) => Promise<void>) | undefined;
     let copies = 0;
@@ -365,6 +369,7 @@ async function stageBackup(
       { kind: "file", name: "db.dump", path: staged },
       ...metadata.slice(1).map((entry) => ({ kind: "bytes" as const, entry })),
     ];
+    entries.push(await backupMarkEntry(entries, backupKey, deps.signal));
     let ciphertext: string | undefined;
     if (downloadPath || delivery?.backends.length) {
       if (downloadPath) ciphertext = downloadPath;

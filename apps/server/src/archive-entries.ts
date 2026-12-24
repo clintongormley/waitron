@@ -20,6 +20,8 @@ import { join } from "node:path";
 export const SEALED_RECOVERY_ENTRY = "sealed.wsp";
 /** In a Waitron Cloud copy only. A restore ignores its contents. */
 export const COPY_KEY_ENTRY = "restore-key.json";
+/** A keyed checksum of the backup's other entries, except `restore-key.json`. */
+export const BACKUP_MARK_ENTRY = "backup-mark.json";
 export const TRADING_ENV_ENTRY = `secrets/${TRADING_ENV_FILE}`;
 
 /** Everything a backup archive carries besides its manifest and the database copy, read off disk. */
@@ -124,7 +126,8 @@ export function assembleArchiveEntries(
 
 /** The header fields and frame key of one version 2 backup file under a fresh salt, for Waitron
  * Cloud to write that file. Every file written with it needs a fresh nonce. Whoever holds it can
- * also write a changed file that the venue's master key opens. */
+ * also change the other entries in a file that the venue's master key opens, but cannot make the
+ * `backup-mark.json` for them, so a restore refuses it. */
 export function cloudCopyKeyEntry(backupKey: BackupKeyFrameInput): ArchiveEntry {
   const { authenticated, key } = startBackupKeyFrame(backupKey);
   const { salt } = parseArtifactHeader(
