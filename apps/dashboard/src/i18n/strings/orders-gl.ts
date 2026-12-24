@@ -6,6 +6,7 @@ const receiptPrinter = "Impresora de tíckets";
 const customerLeft = "Marcharon sen pagar";
 
 export const galicianOrders = {
+  "orders.detail.refund_payment": "Devolve un pagamento",
   "orders.detail.refund_card": "Devolve {amount}",
   "orders.detail.keep_tip": "Deixa {amount} de propina",
   "orders.detail.lines": "Artigos",

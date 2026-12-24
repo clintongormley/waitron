@@ -1,4 +1,5 @@
-import { html } from "lit";
+import type { DashboardApi } from "../api/client.js";
+import { css, html, nothing } from "lit";
 import { compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import {
   amountField,
@@ -8,9 +9,19 @@ import {
   type RefundOffer,
 } from "@waitron/ui";
 import { billMoneyWords, fill } from "@waitron/ui/src/i18n/bill-money-strings.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, t, fill as label } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { OrderMoney } from "../api/orders-api.js";
+
+export type Settlement = { id: string } & (
+  | { submissionId: string; overpaid: string }
+  | { refundId: string }
+  | {
+      overpaid: string;
+      paymentId: string;
+      refund: Parameters<DashboardApi["refundOrderOverpayment"]>[2];
+    }
+);
 
 export interface CardDraft {
   terminal?: boolean;
@@ -80,4 +91,46 @@ export function cardFields(
         <span class="muted">${t("payments.bill.refund_reason")}:</span> ${t("sales.overpaid")}
       </p>`,
   };
+}
+
+export function changedRefund(message: string, close: () => void) {
+  return html`<wt-dialog
+    .open=${true}
+    heading=${t("orders.detail.refund_payment")}
+    @wt-close=${close}
+  >
+    <wt-form-actions slot="footer" .error=${message}>
+      <wt-button slot="cancel" variant="secondary" @click=${close}>${t("action.close")}</wt-button>
+    </wt-form-actions>
+  </wt-dialog>`;
+}
+
+export const moneyStyles = css`
+  wt-dialog::part(dialog) {
+    width: min(90vw, 30rem);
+  }
+  wt-dialog.details::part(dialog) {
+    width: min(90vw, var(--wt-form-max-width));
+  }
+  .payments > wt-button {
+    display: block;
+    width: 100%;
+    margin-top: var(--wt-space-2);
+  }
+`;
+
+export function settlementButtons(
+  balance: OrderMoney,
+  busy: boolean,
+  refund: () => void,
+  keep: () => void,
+) {
+  const available = balance.refundDestinations?.overpaid.some(
+    (o) => o.method === "card" && o.paymentId && o.available,
+  );
+  const amount = formatMoney(balance.overpaid, currentLocale());
+  return html`${available ? html`<wt-button data-refund-card variant="secondary" .disabled=${busy} @click=${refund}>${label("orders.detail.refund_card", { amount })}</wt-button>` : nothing}
+    <wt-button data-keep-tip variant="secondary" .disabled=${busy} @click=${keep}
+      >${label("orders.detail.keep_tip", { amount })}</wt-button
+    >`;
 }

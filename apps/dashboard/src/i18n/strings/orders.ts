@@ -1,6 +1,7 @@
 import type { StringKey } from "../strings.js";
 
 export const catalanOrders = {
+  "orders.detail.refund_payment": "Retorna un pagament",
   "orders.detail.refund_card": "Retorna {amount}",
   "orders.detail.keep_tip": "Conserva {amount} com a propina",
   "orders.detail.lines": "Articles",

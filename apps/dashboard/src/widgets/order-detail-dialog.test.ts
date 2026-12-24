@@ -1715,10 +1715,20 @@ it("leaves only Close when the excess changes under an open card refund", async 
   const { root, el, balance, refundOrderOverpayment } = await openCardRefund();
   balance.overpaid = "6.00";
   el.api.liveData.invalidate([{ type: "refunds" }]);
-  await expect.poll(() => root.querySelector("wt-form-actions")?.error).toContain("has changed");
+  await expect
+    .poll(() => root.querySelectorAll("wt-dialog")[1]?.querySelector("wt-form-actions")?.error)
+    .toContain("has changed");
   expect(root.querySelector("[data-send-card]")).toBeNull();
   expect(root.querySelector("[data-keep-tip]")).toBeNull();
-  expect(root.querySelectorAll("wt-form-actions wt-button")).toHaveLength(1);
+  const notice = root.querySelectorAll("wt-dialog")[1]!;
+  expect(notice.heading).toBe("Refund a payment");
+  expect(notice.querySelectorAll("wt-button")).toHaveLength(1);
+  const close = notice.querySelector("wt-button")!;
+  expect(close.textContent?.trim()).toBe("Close");
+  close.click();
+  await expect.poll(() => root.querySelectorAll("wt-dialog").length).toBe(1);
+  expect(root.querySelector(".payments")?.textContent).toContain("€6.00");
+  expect(root.querySelector("wt-form-actions")?.error).toBe("");
   expect(refundOrderOverpayment).not.toHaveBeenCalled();
 });
 
@@ -1740,7 +1750,9 @@ it("stops a card refund when the excess changes during sign-in", async () => {
   root.querySelector<HTMLElement>("[data-record]")!.click();
   await expect.poll(() => root.querySelector("[data-record]")).toBeNull();
   expect(refundOrderOverpayment).not.toHaveBeenCalled();
-  expect(root.querySelector("wt-form-actions")?.error).toContain("has changed");
+  expect(root.querySelectorAll("wt-dialog")[1]?.querySelector("wt-form-actions")?.error).toContain(
+    "has changed",
+  );
 });
 
 it("retires the draft if a live balance change arrives before a failed refund reply", async () => {
@@ -1752,7 +1764,28 @@ it("retires the draft if a live balance change arrives before a failed refund re
     throw new Error();
   });
   root.querySelector<HTMLElement>("[data-send-card]")!.click();
-  await expect.poll(() => root.querySelector("wt-form-actions")?.error).toContain("has changed");
+  await expect
+    .poll(() => root.querySelectorAll("wt-dialog")[1]?.querySelector("wt-form-actions")?.error)
+    .toContain("has changed");
   expect(root.querySelector("[data-send-card]")).toBeNull();
   expect(root.querySelector("[data-keep-tip]")).toBeNull();
+});
+
+it("stacks both settlement buttons across the bill and sizes the refund separately", async () => {
+  const size = [innerWidth, innerHeight] as const;
+  try {
+    await page.viewport(1280, 844);
+    const { root } = await openCardRefund();
+    const widths = () =>
+      Array.from(
+        root.querySelectorAll("wt-dialog"),
+        (d) => d.shadowRoot!.querySelector("dialog")!.getBoundingClientRect().width,
+      );
+    await expect.poll(widths).toEqual([576, 480]);
+    const paymentWidth = root.querySelector(".payments")!.getBoundingClientRect().width;
+    for (const selector of ["[data-refund-card]", "[data-keep-tip]"])
+      expect(root.querySelector(selector)!.getBoundingClientRect().width).toBe(paymentWidth);
+  } finally {
+    await page.viewport(...size);
+  }
 });
