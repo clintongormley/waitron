@@ -1633,6 +1633,7 @@ describe("units-screen", () => {
         t("units.load_error"),
       ),
     );
+    expect(unitsTable(el).shadowRoot!.querySelector(".filters-trigger")).not.toBeNull();
   });
 
   it("shows a failed live refresh's own message and keeps the listed units", async () => {
