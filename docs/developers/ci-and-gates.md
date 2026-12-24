@@ -3,7 +3,7 @@
 ## Scoped tests and full verification
 
 On 24 December 2026, GitHub step times for 744 jobs across 20 PR runs (51467862845–51492401417) put checkout, setup, builds and uploads at 26,748 of 136,619 assigned seconds.
-Preparation took longer than testing in only 37 of 600 successful timed test jobs, so we kept the server groups and lint job separate. Every run had a checkout over ten seconds, so we excluded these runs from timing comparisons.
+Preparation took longer than testing in only 37 of 600 successful timed test jobs. The watcher ruled out fewer server groups and combining lint with typechecking (24 December, A2340). Every run had a slow checkout of over ten seconds, so avoid using these figures as a baseline for savings.
 
 Pull requests run selected packages without collecting package-wide coverage. Ordinary main
 pushes run the change classifier, lint, root guards and their coverage, and code-selected typechecks
