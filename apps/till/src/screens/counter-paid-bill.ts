@@ -30,15 +30,6 @@ function mayClose(balance: BillBalance, total: string): boolean {
   );
 }
 
-/** Whether an order not sent yet, on a Counter that sends first, draws Send and no Pay: it owes
- * nothing, so it is closed once sent. A payment still held is reached through Pay. */
-export const sendsAlone = (
-  { stage, orderFlow, payHeld }: TillCounterScreen,
-  sendCount: number | null,
-  owed: string,
-): boolean =>
-  !!sendCount && stage === "order" && orderFlow !== "prepay" && !payHeld && isZero(owed);
-
 /** Closes the order in the Counter's basket once nothing is left to pay on it. */
 export class CounterPaidBill {
   readonly #paid: PaidBillClose;
@@ -159,6 +150,24 @@ export class CounterPaidBill {
       saves: !sent || store.dirty,
       onPress: (way) => void this.press(store.id, way),
     };
+  }
+
+  /** Whether the basket's order draws Send and no Pay: it owes nothing and holds a dish not sent, so
+   * it is closed once sent. A payment still held is reached through Pay, and so is a reopened order,
+   * which the box does not let be sent again. */
+  sendsAlone(
+    { store, stage, orderFlow, payHeld }: TillCounterScreen,
+    sendCount: number | null,
+    owed: string,
+  ): boolean {
+    const stored = this.app.counterStoredInvoice();
+    return (
+      !!sendCount &&
+      (stage === "collect" || orderFlow !== "prepay") &&
+      !payHeld &&
+      isZero(owed) &&
+      !(stored?.orderId === store.id && stored.invoiced === true)
+    );
   }
 
   #order({ id, loadGeneration: visit, revision }: TillCounterScreen["store"]) {

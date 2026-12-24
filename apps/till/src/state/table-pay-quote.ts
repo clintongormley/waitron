@@ -5,6 +5,7 @@ import type { ItemsInvoice } from "../api/item-payment-types.js";
 import type { AllocationPreview, BillBalance } from "../api/payments-api.js";
 import type { StoredInvoice } from "./held-invoice.js";
 import type * as PayDialog from "../widgets/bill-pay-dialog.js";
+import { t } from "../i18n/t.js";
 import { reopenUnservedText } from "../widgets/dish-format.js";
 import { cashShort, refusalOf } from "./bill-payment.js";
 import {
@@ -87,6 +88,46 @@ export function counterZeroTender(cash: boolean, capabilities: readonly string[]
   return {
     method: "card",
     entry: capabilities.includes("hand-keyed-card-payment") ? "manual" : "reader",
+  };
+}
+
+export function counterZeroPay(
+  open: BillPaying,
+  available: () => boolean,
+  current: () => BillPaying | null,
+  show: (pay: BillPaying) => void,
+  send: () => ReturnType<TillApi["closeZeroBill"]>,
+  paid: (receipt: Awaited<ReturnType<TillApi["closeZeroBill"]>>) => Promise<void>,
+  reread: () => Promise<BillBalance | undefined>,
+): (() => Promise<void>) | undefined {
+  const eligible = ({ counterPayPanel, balance }: BillPaying) =>
+    counterPayPanel === true &&
+    balance?.status === "open" &&
+    Number(balance.total) === 0 &&
+    balance.payments.length === 0 &&
+    available();
+  if (!eligible(open)) return;
+  return async () => {
+    const now = current();
+    if (now === null || now.busy || !eligible(now)) return;
+    show({ ...now, busy: true, refusal: null });
+    try {
+      const receipt = await send();
+      if (current() !== null) await paid(receipt);
+    } catch (error) {
+      const left = current();
+      if (left === null) return;
+      const refusal = refusalOf(error);
+      if (refusal.code === "network") refusal.text = t("deferred_close.unanswered");
+      if (refusal.code === "management.request_invalid" && refusal.field === "amount") {
+        show({ ...left, balance: null, busy: false, refusal: { code: "bill.allocation_changed" } });
+        if ((await reread()) === undefined) {
+          const currentBill = current();
+          if (currentBill?.balance === null)
+            show({ ...currentBill, refusal: { code: "zero_close.unread" } });
+        }
+      } else show({ ...left, busy: false, refusal });
+    }
   };
 }
 

@@ -190,6 +190,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) paidBack = "";
   @property({ attribute: false }) courses: readonly TillCourse[] = [];
   @property({ attribute: false }) counterZoneName = "";
+  @property({ attribute: false }) zeroClose?: () => Promise<void>;
   @property({ attribute: false }) takeOff?: TakeOff;
   @property({ attribute: false }) keep?: KeepContext;
   @property({ type: Boolean }) quiet = false;

@@ -10,7 +10,7 @@ import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { billOrderTotals, draftBillDue, retryBillBalance } from "./bill-money-notice.js";
 import { amountToPay, overpaidOf } from "../state/bill-state.js";
-import { sendsAlone, type CounterPaidBill } from "./counter-paid-bill.js";
+import type { CounterPaidBill } from "./counter-paid-bill.js";
 import { counterSetMenuPrices, menuAmountOf } from "./counter-set-menu-prices.js";
 import { LitElement, type TemplateResult, type PropertyValues, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -728,7 +728,7 @@ export class TillCounterScreen extends LitElement {
     const canSend = this.#editsDraft && (this.orderFlow !== "prepay" || this.payRest === null);
     const sendCount = canSend ? (sentUnread ? 0 : draftItems) : null;
     const payOffered =
-      !sendsAlone(this, sendCount, displayed) &&
+      !this.paidBill?.sendsAlone(this, sendCount, displayed) &&
       (balance == null
         ? !heldOverpaid && (balance === null || this.payRest !== null)
         : draftDue === undefined

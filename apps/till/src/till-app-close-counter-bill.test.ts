@@ -730,6 +730,64 @@ it.each<[string, Setup]>([
   }
 });
 
+const reopened = {
+  order: { invoiced: true },
+  balance: { status: "open", saleId: "sale-1" },
+} satisfies Setup;
+
+it.each([true, false])(
+  "closes a reopened set menu of 0.00 from Pay (sends first: %s)",
+  async (sendsFirst) => {
+    const { el, api } = await openCounter({
+      ...reopened,
+      sendsFirst,
+      menu: true,
+      order: { ...reopened.order, ...(sendsFirst && { serviceMode: "ticket_then_pay" }) },
+    });
+    await expect.poll(() => words(el)).toContain("Pay €0.00");
+    pastEarlyPress();
+    foot(el)
+      .find((button) => button.dataset.foot === "pay")!
+      .click();
+    const confirm = () =>
+      [...(dialog(el)?.shadowRoot!.querySelectorAll("wt-button") ?? [])].find(
+        (button) => text(button) === "Confirm payment",
+      );
+    await expect.poll(() => confirm()?.disabled).toBe(false);
+    pastEarlyPress();
+    confirm()!.click();
+    await expect.poll(() => closes(api).length).toBe(1);
+    expect(closes(api)[0]).toEqual([ID, expect.objectContaining({ revision: 4 })]);
+    await expect.poll(() => documentWindow(el)).toBeTruthy();
+    expect(counter(el).store.id).not.toBe(ID);
+  },
+);
+
+it("keeps Cash and Card on a reopened free dish at a Counter that sends first", async () => {
+  const { el } = await openCounter({
+    ...reopened,
+    sendsFirst: true,
+    order: { ...reopened.order, serviceMode: "ticket_then_pay" },
+  });
+  const pays = () => tender(el).shadowRoot!.querySelectorAll(".pay, .pay-card").length;
+  await expect.poll(pays).toBe(2);
+});
+
+it.each<[string, Setup]>([
+  ["paid", { price: "9.00", balance: { received: "9.00", payments: [paidByCard] } }],
+  ["free", {}],
+])("offers Send alone for a free dish added to a %s sent order", async (_, setup) => {
+  const { el } = await openCounter({ ...setup, sent: true });
+  await ready(el);
+  const { store } = counter(el);
+  const tea = { ...store.lines[0]!.product, id: "tea", name: "Tea" };
+  store.addProduct({ ...tea, unitPrice: "0.00" }, "1");
+  await expect.poll(() => words(el)).toEqual(["Send 1"]);
+  expect(tender(el).shadowRoot!.querySelector(".pay, .pay-card")).toBeNull();
+  store.addProduct({ ...tea, id: "cake", name: "Cake", unitPrice: "2.00" }, "1");
+  await expect.poll(() => words(el)).toEqual(["Pay €2.00", "Send 2"]);
+});
+
 /** A paid order whose dish was added and taken off again, which the box issues as it is saved. */
 async function issuedAsSaved(sent: boolean) {
   const requestEmailDelivery = vi.fn().mockResolvedValue({ status: "queued" });

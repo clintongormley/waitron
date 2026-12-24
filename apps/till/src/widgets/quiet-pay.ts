@@ -15,7 +15,8 @@ import { mainLast } from "./sideways-foot.js";
 import { LANDSCAPE_PHONE, PHONE_WIDTH } from "./chooser-styles.js";
 import { PanelKeysFit } from "./compact-keys.js";
 import { helpBadge } from "./help-badge.js";
-import { footLine } from "./recovery-refusal.js";
+import { refusalText, type PayRefusal } from "./pay-refusal.js";
+import { footLine, recoveryLink } from "./recovery-refusal.js";
 import { ignoreEarlyPress } from "./reason-steps.js";
 
 registerIcons({
@@ -386,6 +387,45 @@ export function secondCardPay(
     body: html`${payments}`,
     actions: html`${footLine(t("deferred_close.payment_unconfirmed"))} ${question}
     ${pay.takesCash ? quietTenderActions("", pay.busy, false, { cash: { run: cash } }) : nothing}`,
+  });
+}
+
+export function quietZeroPay(
+  view: {
+    counterZoneName: string;
+    busy: boolean;
+    refusal: PayRefusal | null;
+    checkTimeOffered: boolean;
+  },
+  confirm: () => Promise<void>,
+  amount: string,
+  close: () => void,
+): TemplateResult {
+  const { counterZoneName, busy, refusal, checkTimeOffered } = view;
+  return quietPay({
+    title: t("action.pay"),
+    subtitle: counterZoneName,
+    back: t("tab.counter"),
+    wrapBack: false,
+    close,
+    amount,
+    breakdown: html`<span slot="breakdown">${t("bill_pay.zero_menu_amount")}</span>`,
+    actions: html`<wt-foot-button-bar>
+      ${footLine(
+        refusal === null
+          ? ""
+          : refusalText(refusal, { checkTime: checkTimeOffered, billPayment: true }),
+        recoveryLink(refusal),
+      )}
+      <wt-button
+        variant="primary"
+        .loading=${busy}
+        .disabled=${busy}
+        @click=${() => void confirm()}
+        ${ignoreEarlyPress()}
+        >${t("action.confirm_payment")}</wt-button
+      >
+    </wt-foot-button-bar>`,
   });
 }
 

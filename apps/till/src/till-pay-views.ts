@@ -1,6 +1,7 @@
 import { payFullRecipient } from "./state/pay-invoice-printer.js";
 import { tablesTitle } from "./state/floor-today.js";
 import { readRefundBalance } from "./screens/till-bill-refund.js";
+import * as payInvoice from "./state/pay-invoice-choice.js";
 import type { ReopenedPaymentWay } from "./state/till-app-types.js";
 import { defaultReceiptGuestCount } from "./state/receipt-guests.js";
 import { needsReceiptChoice } from "./widgets/pay-delivery.js";
@@ -8,7 +9,13 @@ import type { EquipmentCode } from "./state/equipment-nfc.js";
 import { billLabel, issuedTableBill } from "./state/bill-state.js";
 import type { StringKey } from "./i18n/strings.js";
 import { billNoticeText } from "./state/reopened-bill.js";
-import { quietPayOf, type BillPaying, type TablePayQuoteRequest } from "./state/table-pay-quote.js";
+import {
+  counterZeroPay,
+  counterZeroTender,
+  quietPayOf,
+  type BillPaying,
+  type TablePayQuoteRequest,
+} from "./state/table-pay-quote.js";
 import { itemsBarredReason, withoutItemsInvoice } from "./state/pay-for-items.js";
 import { readInvoiceDeliveryOptions } from "./screens/invoice-details-view.js";
 import type { TillBillPayDialog, PayRequest } from "./widgets/bill-pay-dialog.js";
@@ -273,6 +280,29 @@ export class TillPayViews {
           );
           await results.showBillPayingBalance(open.id, open.billId, taken, results.nextTick());
         }}
+        .zeroClose=${counterZeroPay(
+          open,
+          () =>
+            this.options.canPayFromFloor() &&
+            !this.options.placement.submitting() &&
+            !this.options.paymentSent(open.billId),
+          () =>
+            this.options.placement.store.id === open.billId
+              ? this.options.bill.billPayingNow(open.id)
+              : null,
+          (pay) => (this.options.billPaying = pay),
+          () =>
+            this.options.app.api.closeZeroBill(open.billId, {
+              ...counterZeroTender(this.options.takesCash(), this.options.bill.capabilities),
+              revision: this.options.placement.store.revision,
+              expectedEdit: this.options.placement.counterExpectedEdit(open.billId) ?? null,
+              dining: this.options.placement.store.dining,
+              shownInvoice: payInvoice.shownInvoiceFor(this.options.payInvoiceFacts(), open.billId),
+              receiptLanguage: this.options.receiptLanguage().chosen(open.billId),
+            }),
+          (receipt) => results.showPaidTicket(open, receipt, null, {}),
+          () => results.rereadBillPaying(open.id, open.billId),
+        )}
         .paymentSlip=${this.paymentSlip(open.taken?.slipBillId ?? open.billId, open.taken?.pending === undefined ? open.taken?.slipPaymentId : undefined)}
         .refunded=${open.refunded}
         .showsRefundAcknowledgment=${this.options.billRefundAcknowledgment() !== null}

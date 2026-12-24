@@ -266,6 +266,7 @@ export const galicianPay = {
   "bill_pay.way_share": "Divide en partes iguais",
   "bill_pay.way_whole": "Conta enteira",
   "bill_pay.way_whole_hint": "cobra o que queda",
+  "bill_pay.zero_menu_amount": "Menú pechado · nada por pagar",
   "card.authentication": "Tarxeta rexeitada: cómpre autenticación",
   "card.bank_no_answer": "Tarxeta rexeitada: o banco non respondeu",
   "card.cancel": "Cancela",

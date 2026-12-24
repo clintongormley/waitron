@@ -126,6 +126,7 @@ function causeText(
     case "online_failed":
       return t("bill_pay.online_failed");
     case "unread":
+    case "zero_close.unread":
       return t("bill_pay.read_failed");
     case "declined":
       return t("bill_pay.card_declined");
