@@ -26,7 +26,7 @@ Later changes, including thread-free verification, require their own exact-build
 Run the retained protocol and recovery suites from the selected checkout:
 
 ```sh
-pnpm --filter @waitron/server exec vitest run src/backup-verification-protocol.test.ts src/backup-verification-target.test.ts src/cloud-recovery-v2.test.ts
+pnpm --filter @waitron/server exec vitest run src/backup-verification-protocol.test.ts src/backup-verification-target.test.ts src/cloud-recovery-v2.test.ts src/cloud-recovery-older-checker.test.ts
 ```
 
 Read the test count. These local checks do not establish Cloud child isolation or an ordinary
@@ -44,14 +44,20 @@ array digests hash UTF-8 JSON using lowercase SHA-256. Module and dependency ord
 code-unit ordering. Dependency-range spaces are significant.
 
 The [v2 recovery suite](../../apps/server/src/cloud-recovery-v2.test.ts) retains the target-bound
-request, signed proof and descriptor comparisons alongside unchanged v1 exchanges. Preserve
+request, signed proof and descriptor comparisons alongside unchanged v1 exchanges. The
+[older-checker suite](../../apps/server/src/cloud-recovery-older-checker.test.ts) restores a copy
+checked by another release with the same migrations and one checked by a build one migration
+behind, and refuses one whose migration was changed. Preserve
 unrecognised or invalid saved state for diagnosis. Do not erase it to force a version fallback.
 
 ## Recover through setup
 
 Start a fresh recovery in setup on the qualified build. Setup lists the copies checked for this
 build's verification target. It selects the copy named in Cloud approval, or the newest checked
-copy when approval named none. Check the selected copy’s date and time before you review it.
+copy when approval named none. The box itself also accepts a copy checked by another
+build whose migrations are the same, or fewer in some modules
+([the rule and its limits](../developers/conventions-data.md#backup-data-verification-has-a-separate-authority-boundary)),
+but Cloud does not offer one yet (D760). Check the selected copy’s date and time before you review it.
 If the list is empty, [check which build the verifier is pinned to](#pin-the-build-you-will-run)
 and choose **Check approval** when a checked copy is available.
 

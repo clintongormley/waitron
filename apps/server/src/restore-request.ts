@@ -80,11 +80,9 @@ import {
 } from "./restore-stream.js";
 import type { BootReading } from "./boot-reader.js";
 import "./errors.js";
-import { currentBackupVerificationTarget } from "./backup-verification-target.js";
 import { parseBackupVerificationJson } from "./backup-verification-protocol.js";
 import {
   assertSnapshotRecoveryArchive,
-  assertSnapshotRecoveryTarget,
   cloudRecoveryUnavailable,
   readSnapshotRecoveryBinding,
   type SnapshotRecoveryVerification,
@@ -300,11 +298,6 @@ export async function stageRestoreRequest<R extends RestoreRequest<RestoreTarget
     if (request.kind === "stream") return undefined;
     const binding = await readSnapshotRecoveryBinding(stateDir, request);
     if (binding) {
-      try {
-        assertSnapshotRecoveryTarget(binding.verification, currentBackupVerificationTarget());
-      } catch {
-        cloudRecoveryUnavailable();
-      }
       assertSnapshotRecoveryArchive(
         binding.verification,
         await archiveId(),
@@ -569,7 +562,6 @@ export async function runStagedRestore(
         Object.keys(candidate).some((key) => !allowed.includes(key))
       )
         cloudRecoveryUnavailable();
-      assertSnapshotRecoveryTarget(snapshot.verification, currentBackupVerificationTarget());
       assertSnapshotRecoveryArchive(
         snapshot.verification,
         await recoveryArchiveFileSourceId(attachmentPath(deps.stateDir, ARTIFACT)),

@@ -4,7 +4,7 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { setFreshManagementSignIn } from "./fresh-management-sign-in.js";
 import { seedVenueSettings, seedBusinessDay } from "@waitron/db/testing/seed.js";
 import { createHash } from "node:crypto";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
@@ -15,6 +15,7 @@ import { ALL_MODULES } from "@waitron/composition";
 import { establishNodeSigningKey, loadKeyRing, sealingPublicKey } from "@waitron/credentials";
 import { recordSale } from "@waitron/core";
 import { deployment, nodes, taxpayer, withTransaction } from "@waitron/db";
+import { SERIES_BASES } from "@waitron/db/testing/series-bases.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { migrationOptionsFor } from "@waitron/migrations";
 import { orderedMigrationSets, withOperationAuthority } from "@waitron/module";
@@ -42,6 +43,7 @@ import { buildBackupVerificationTarget } from "../backup-verification-target.js"
 import type { BackupVerificationRequest } from "../backup-verification-protocol.js";
 import { mintSelfSignedServerCert } from "../self-signed-cert.js";
 import type { BackupVerificationDeps } from "../backup-verification.js";
+import { runCloudArchive } from "./cloud-archive.js";
 import { mintMasterKey } from "./master-key.js";
 import { HELD_MASTER_KEY } from "./recovery-key.js";
 import { sealNodeState } from "../sealed-state.js";
@@ -52,10 +54,6 @@ export const verificationNode = {
 export const verificationTime = "2026-10-20T12:00:00.000Z";
 const vault = Buffer.alloc(32, 19).toString("base64");
 const key = "disposable-verification-archive-key";
-const bases = [
-  { code: "A", purpose: "standard" },
-  { code: "R", purpose: "corrective" },
-];
 const tls = mintSelfSignedServerCert({
   hostnames: ["waitron.local"],
   ipAddresses: ["127.0.0.1"],
@@ -102,9 +100,9 @@ export function logicalDatabase(path: string) {
   }
 }
 
-export function useBackupVerificationFixture() {
+export function useBackupVerificationFixture(migrationsRoot: string | null = null) {
   const suite = useVenueDb({
-    migrations: migrationOptionsFor(orderedMigrationSets(ALL_MODULES), null),
+    migrations: migrationOptionsFor(orderedMigrationSets(ALL_MODULES), migrationsRoot),
   });
   const roots: string[] = [];
   beforeEach(() => vi.useFakeTimers({ toFake: ["Date"], now: new Date(verificationTime) }));
@@ -121,7 +119,7 @@ export function useBackupVerificationFixture() {
       softwareId: "W1",
       environment: "production",
       installationIdentity: encodeMinuteIdentity(Date.parse(issuedAt)),
-      series: bases.map((b) => ({
+      series: SERIES_BASES.map((b) => ({
         ...b,
         code: `${b.code}-${encodeMinuteIdentity(Date.parse(issuedAt))}`,
       })),
@@ -151,7 +149,7 @@ export function useBackupVerificationFixture() {
     return withOperationAuthority(binding, approval.operatorId, (authority) =>
       withHourAdmission(
         { binding, authority, input: { allocation, approval } },
-        { requiredBases: bases, priorActivation: "none" },
+        { requiredBases: SERIES_BASES, priorActivation: "none" },
         (evidence) =>
           withTransaction(suite.db, (tx) =>
             activateAllocation(tx, verificationNode, allocation, approval, {
@@ -162,7 +160,7 @@ export function useBackupVerificationFixture() {
               mode: hour === 0 ? "initial-setup" : "recovery",
               operatorId: approval.operatorId,
               incidentEvidence: approval.incidentEvidence,
-              requiredBases: bases,
+              requiredBases: SERIES_BASES,
               reauthentication: { operatorId: approval.operatorId, eventId: approval.eventId },
               priorActivation: "none",
               authority: evidence.authority,
@@ -334,7 +332,7 @@ export function useBackupVerificationFixture() {
     );
     const target = buildBackupVerificationTarget({
       modules: ALL_MODULES,
-      migrationsRoot: null,
+      migrationsRoot,
       runtime,
     });
     const request: BackupVerificationRequest = {
@@ -369,7 +367,7 @@ export function useBackupVerificationFixture() {
       recoveryKey: { ...request.backupKey, secret: key },
       scratchRoot,
       modules: ALL_MODULES,
-      migrationsRoot: null,
+      migrationsRoot,
       runtime,
       signal: new AbortController().signal,
       now: () => new Date(verificationTime),
@@ -380,6 +378,36 @@ export function useBackupVerificationFixture() {
       request.archive.sha256 = createHash("sha256").update(bytes).digest("hex");
       request.archive.bytes = bytes.length;
       return bytes;
+    }
+    /** Replaces the artifact with a Cloud capture of the venue and points the request at it. */
+    async function captureToCloud(grantKey: string) {
+      await runCloudArchive(
+        {
+          db: suite.db,
+          node: suite.node,
+          modules: ALL_MODULES,
+          environment: "production",
+          stateDir,
+          sourceNodeId: request.sourceNodeId,
+        },
+        grantKey,
+        deps.now(),
+        deps.signal,
+        async (grant, file, metadata) => {
+          await copyFile(file, deps.artifactPath);
+          request.captureId = grant.id;
+          request.pointId = grant.id;
+          request.venueId = grant.venueId;
+          request.sourceInstallationId = grant.installationId;
+          request.sourceNodeId = metadata.sourceNodeId;
+          request.capturedAt = metadata.capturedAt;
+          request.archive.sha256 = metadata.digest;
+          request.archive.bytes = metadata.size;
+          request.archive.modules = metadata.modules;
+          request.backupKey.version = grant.keyVersion;
+          deps.recoveryKey = { ...request.backupKey, secret: grant.recoveryKey };
+        },
+      );
     }
     async function corrupt(run: (db: DatabaseSync) => void) {
       const path = join(root, "extracted.db");
@@ -408,6 +436,7 @@ export function useBackupVerificationFixture() {
       request,
       deps,
       seal,
+      captureToCloud,
       logical: logicalDatabase(databasePath),
       corrupt,
       db: suite.db,

@@ -1836,8 +1836,9 @@ container or menu admission.
 
 Keep Cloud snapshots unavailable until its integration uses the implementing pinned release,
 validates the complete private result, confirms its own child and scratch cleanup, and admits
-only a current claim. Preproduction setup uses version 2 and checks the running build's
-verification target. The [pinned local trial](https://github.com/clintongormley/waitron/pull/4417)
+only a current claim. Setup uses version 2 with the running build's verification target, and
+accepts a copy checked by a build whose migrations are the same or fewer
+([the rule](../developers/conventions-data.md#backup-data-verification-has-a-separate-authority-boundary)). The [pinned local trial](https://github.com/clintongormley/waitron/pull/4417)
 recovered a checked snapshot with the continuous source absent and Cloud acknowledged it after
 restart. Qualify the published build separately before enabling its snapshots.
 

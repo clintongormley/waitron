@@ -5950,7 +5950,7 @@ The trusted Cloud parent must still validate the complete result against the req
 child and pinned image, its current claim and deadline, and its own cleanup before menu
 admission. Keep snapshots unavailable until the joint release checks pass. The
 [verifier release procedure](../operations/backup-verifier-release.md) records the protocol vectors,
-local checks and joint release gates. Preproduction setup sends version 2 with the running build's
+local checks and joint release gates. Setup sends version 2 with the running build's
 verification target. It computes the target lazily and keeps the first successful result for that
 setup server. Use a bundle carrying its build identity and migrations. Version 2 setup requires
 a request saved by the same build. The post-start report and replacement retry use the saved
@@ -5958,6 +5958,19 @@ protocol version. Each version 2 report computes the running build's target once
 before sending proofs. Recognised version 1 keeps its existing proof.
 The [local setup trial](https://github.com/clintongormley/waitron/pull/4417)
 records the tested source, image, target and Cloud acknowledgment.
+
+The checker's target may differ from the box's own (`assertSnapshotRecoveryTarget`,
+`apps/server/src/cloud-recovery-v2.ts`). The box accepts the copy when it has every module the
+checker had, each with the same or a higher migration count. Under the same count the migration
+contents and the module's data checks must match. Package version, dependencies, migration table
+and check version must always match; the release, source revision and build fingerprint are not
+compared. So a release that changes a module's data checks, required secrets or archive entries
+without a new migration also needs the checker rebuilt. The box still signs with its own target,
+and saves the checker's beside it. A higher count proves nothing about the contents, so staging
+and placement still refuse a copy holding a migration this box does not ship
+(`provisioning.database_ahead`). While a module has at most one migration (measured 23 December
+2026), a release that rebuilds that migration in place keeps its count and is refused. Cloud
+offers only exact matches until its half of D760 lands.
 
 An ordinary archive restore ignores a recognised v1 Cloud cache: its key or file permissions
 cannot establish a target-bound approval. A saved v2 operation still requires its complete binding
