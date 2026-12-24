@@ -176,6 +176,13 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
       "finds the invoice a corrective corrects, to reach the one it replaced; it sums nothing",
   },
   {
+    file: "packages/reporting/src/top-sellers.ts",
+    fragment: "from sales c join sales t on t.id = c.corrects_sale_id",
+    lines: 1,
+    reason:
+      "finds the invoice a whole credit corrects, to tell a replaced or named one; the credits come from correctivesOf",
+  },
+  {
     file: "apps/server/src/corrective-delivery.ts",
     fragment: "eq(sales.correctsSaleId, targetId),",
     lines: 1,

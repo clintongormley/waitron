@@ -105,8 +105,9 @@ async function closedBills(
  * replaces the quantities on closing corrections, leaving their money intact.
  * Other linked corrections count the change in portions kept at issue time,
  * excluding corrections already void then. A row charged nothing loses the portions each
- * correction names, never more than it had. Measured or fractional quantities
- * round to the nearest thousandth, halves away from zero. A later void reverses that change.
+ * correction names, never more than it had. A closing correction of 0.00 adds no row of 0 sold.
+ * Measured or fractional quantities round to the nearest thousandth, halves away from zero. A
+ * later void reverses that change.
  * Voiding an earlier correction does not recalculate later ones, so their rounded changes
  * can leave the wrong count. The till voids the bill's invoice (cancelBill), not corrections.
  * Outside covered dishes, a missing correction gross counts as zero against a stored gross.
@@ -148,6 +149,28 @@ export async function computeTopSellers(
       join bill_reopenings b on b.working_order_id = bills.id
       where b.corrective_sale_id is not null
     ),
+    free_closings as materialized (
+      select b.corrective_sale_id as id, b.working_order_id as bill from bill_reopenings b
+      where b.corrective_sale_id is not null and not exists (
+        select 1 from sale_lines z where z.sale_id = b.corrective_sale_id and z.line_gross is not 0
+      )
+    ),
+    -- An unpaid receipt cancelled whole. Without its 0.00 corrections the cancel would void it.
+    cancelled as materialized (
+      select own.id from sales own
+      where own.working_order_id in (select bill from free_closings)
+        and ${window(sql`own.issued_at`)}
+        ${nodeScopeClause(input.nodeIds, sql`own.node_id`)}
+        and not exists (select 1 from bill_payments p
+          where p.working_order_id = own.working_order_id and p.state in ('pending', 'received'))
+        and (
+          select count(*) = 1 and sum(case when t.replaces_original = 0
+            and t.counterparty_tax_id is null and ${window(sql`c.issued_at`)}
+            ${nodeScopeClause(input.nodeIds, sql`c.node_id`)} then c.total else 1 end) = -own.total
+          from sales c join sales t on t.id = c.corrects_sale_id
+          where ${correctivesOf(sql`c`, sql`own.id`)} and c.id not in (select id from free_closings)
+        )
+    ),
     changes as (
       select bills.id, w.name, w.variant_name, w.quantity
       from bills join working_order_lines w on w.working_order_id = bills.id
@@ -166,6 +189,9 @@ export async function computeTopSellers(
       where ${issuedSalesClause(window)}
         and sl.advance_role is null
         ${nodeClause}
+        and s.id not in (select id from cancelled)
+        and coalesce(s.corrects_sale_id, '') not in (select id from cancelled)
+        and not (s.id in (select id from closing_sales) and s.id in (select id from free_closings))
       union all
       select sl.id, sl.sale_id, sl.name, sl.variant_name, sl.quantity, sl.line_total,
         sl.line_gross, sl.set_menu_role, sl.set_menu_part, sl.corrects_line_id, sl.line_no, -1

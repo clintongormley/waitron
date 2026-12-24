@@ -1,14 +1,17 @@
 import { and, eq } from "drizzle-orm";
-import { persons, saleLines, sales, workingOrderLines } from "@waitron/db";
+import { persons, saleLines, sales, taxpayer, workingOrderLines } from "@waitron/db";
 import { createPinThrottle, loginWithPin } from "@waitron/identity";
 import { beforeEach, expect, it, vi } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { computeTopSellers, resolveVenueClock } from "@waitron/reporting";
 import { businessDayAt, nodeId, saleId } from "@waitron/shared";
+import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { cancelBillDirectly } from "./testing/cancel-bill.js";
 import { specDeps } from "./testing/set-menu-spec-fixture.js";
 import { overridePinAttempts } from "./till-request-fields.js";
+import { setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
+import { readOrderRevision } from "./working-order-context.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
 import { clockDayAfter } from "./testing/later-sale-date-fixture.js";
 import { reopenBills, setupReopenVenue, type ReopenVenue } from "./testing/reopened-bill-venue.js";
@@ -164,6 +167,26 @@ it("counts each of three free portions off once when they leave on different day
   for (const day of days) expect(await report(day)).toEqual({ Toast: "-1.000" });
 });
 
+it("leaves out a free dish taken off and put back on a later day", async () => {
+  const { venue } = current.spec;
+  const { billId } = await taken("Rice pot", "Toast");
+  await discount(billId, "Toast");
+  const receipt = await print(billId);
+  const original = venue.clock.now().instant;
+  const later = await clockDayAfter(venue, billId);
+  using clock = vi.spyOn(venue.clock, "now");
+  clock.mockImplementation(() => later.now());
+  await reopen(billId);
+  await takeOff((await linesOfBill(billId))[1]!.id);
+  await expectToastCorrectedAtZero(receipt, (await close(billId)).saleId);
+  await reopen(billId);
+  await add(billId, "Toast");
+  await discount(billId, "Toast");
+  expect((await close(billId)).saleId).toBeNull();
+  expect(await report(original)).toEqual({ "Rice pot": "1.000", Toast: "1.000" });
+  expect(await report(later.now().instant)).toEqual({});
+});
+
 async function manager() {
   const { cfg } = current.spec.venue;
   return run(async (tx) => {
@@ -178,19 +201,54 @@ async function manager() {
   });
 }
 
-it.each(["free", "removed"] as const)("cancels the whole bill after Toast was %s", async (kind) => {
-  const { venue } = current.spec;
-  const { billId } = await taken("Rice pot", "Toast");
-  if (kind === "removed") await discount(billId, "Toast");
-  const receipt = await print(billId);
-  await reopen(billId);
-  if (kind === "removed") await takeOff((await linesOfBill(billId))[1]!.id);
-  else await discount(billId, "Toast");
-  const { saleId: corrective } = await close(billId);
-  if (kind === "removed") await expectToastCorrectedAtZero(receipt, corrective);
-  await cancelBillDirectly(specDeps(current.spec), venue.cfg, billId, await manager());
-  expect(await report(venue.clock.now().instant)).toEqual({ "Rice pot": "0.000", Toast: "0.000" });
-});
+it.each(["free", "removed", "removed, 1.00 paid", "removed, named"] as const)(
+  "cancels the whole bill after Toast was %s",
+  async (kind) => {
+    const { venue } = current.spec;
+    const { billId } = await taken("Rice pot", "Toast");
+    if (kind !== "free") await discount(billId, "Toast");
+    if (kind === "removed, named") {
+      await venue.db.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, 28001 Madrid" });
+      await setOrderInvoiceChoice(venue.db, venue.backend, venue.cfg, billId, {
+        revision: await run((tx) => readOrderRevision(tx, billId)),
+        invoiceType: "F1",
+        recipient: {
+          taxId: "B12345674",
+          legalName: "Harbour Foods",
+          address: "2 Main Street, 28013 Madrid, Madrid",
+          countryCode: "ES",
+        },
+      });
+    }
+    if (kind === "removed, 1.00 paid")
+      await takeBillPayment(
+        specDeps(current.spec),
+        venue.cfg,
+        billId,
+        {
+          submissionId: crypto.randomUUID(),
+          kind: "contribution",
+          amount: "1.00",
+          method: "cash",
+          tendered: "1.00",
+          applied: "1.00",
+          tip: "0.00",
+        },
+        venue.operator,
+      );
+    const receipt = await print(billId);
+    await reopen(billId);
+    if (kind !== "free") await takeOff((await linesOfBill(billId))[1]!.id);
+    else await discount(billId, "Toast");
+    const { saleId: corrective } = await close(billId);
+    if (kind !== "free" && kind !== "removed, named")
+      await expectToastCorrectedAtZero(receipt, corrective);
+    await cancelBillDirectly(specDeps(current.spec), venue.cfg, billId, await manager());
+    expect(await report(venue.clock.now().instant)).toEqual(
+      kind === "removed" ? {} : { "Rice pot": "0.000", Toast: "0.000" },
+    );
+  },
+);
 
 it("counts one portion after returning one of two repriced portions", async () => {
   const { billId } = await taken(["Rice pot", "2"]);
