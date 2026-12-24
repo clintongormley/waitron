@@ -1,3 +1,5 @@
+import { phonePayments } from "./online-payment.js";
+import type { Database } from "@waitron/db";
 import { groupBy } from "./group-by.js";
 import { readPaymentsSettings } from "@waitron/payments";
 import { readHeldBillDiscounts } from "./bill-discounts-read.js";
@@ -111,8 +113,11 @@ export async function guestBillBalance(
   zoneId: string,
   language?: string,
   phoneId?: string,
+  db?: Database,
 ) {
-  const { total, received, reserved, outstanding } = await readBillBalance(tx, billId, { now });
+  const { total, received, reserved, outstanding, payments } = await readBillBalance(tx, billId, {
+    now,
+  });
   const { doc } = await readPaymentsSettings(tx);
   return {
     billId,
@@ -133,7 +138,10 @@ export async function guestBillBalance(
     owed: outstanding,
     tips: doc.tipsEnabled ? { percents: doc.tipRates.map(Number) } : null,
     split: null,
-    payments: [],
+    payments:
+      db && phoneId && payments.some((row) => row.method === "card")
+        ? await phonePayments(tx, db, billId, phoneId, now)
+        : [],
   };
 }
 

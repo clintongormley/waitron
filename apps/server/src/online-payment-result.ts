@@ -78,10 +78,14 @@ export async function checkoutFailure(
   return null;
 }
 
-const declines = new WeakMap<Database, Set<string>>();
+const checkouts = new WeakMap<Database, Map<string, { declined: boolean; url: string | null }>>();
+
+export function checkoutUrl(db: Database, paymentRef: string) {
+  return checkouts.get(db)?.get(paymentRef)?.url ?? null;
+}
 
 export function checkoutDeclined(db: Database, paymentRef: string) {
-  return declines.get(db)?.has(paymentRef) ?? false;
+  return checkouts.get(db)?.get(paymentRef)?.declined ?? false;
 }
 
 export async function saveCheckoutResult(
@@ -122,11 +126,15 @@ export async function saveCheckoutResult(
     }
     return changed;
   });
-  if (saved && result.state === "pending" && result.declined) {
-    const refs = declines.get(db) ?? new Set<string>();
-    refs.add(paymentRef);
-    declines.set(db, refs);
-  } else if (saved && result.state !== "pending") declines.get(db)?.delete(paymentRef);
+  if (saved && result.state === "pending") {
+    const refs = checkouts.get(db) ?? new Map<string, { declined: boolean; url: string | null }>();
+    const previous = refs.get(paymentRef);
+    refs.set(paymentRef, {
+      declined: result.declined || previous?.declined === true,
+      url: result.url ?? previous?.url ?? null,
+    });
+    checkouts.set(db, refs);
+  } else if (saved) checkouts.get(db)?.delete(paymentRef);
   return saved;
 }
 
@@ -262,7 +270,7 @@ export async function checkCheckout(
       stopped() ? null : checkoutFailure(deps, row, error),
     )) === "cancelled"
   ) {
-    declines.get(db)?.delete(row.paymentRef);
+    checkouts.get(db)?.delete(row.paymentRef);
     return { ...key, cancelled: true };
   }
 }

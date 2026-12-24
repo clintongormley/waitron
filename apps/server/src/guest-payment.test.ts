@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
-import { billPayments } from "@waitron/db";
+import { createPublicMenuView } from "./customer-menu-public-view.js";
+import { billPayments, floorZones } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal } from "@waitron/shared";
@@ -69,7 +70,7 @@ it("two phones press Everything after a waiter takes cash", async () => {
   ).toMatchObject([{ phoneId: visit.phoneId, applied: 1650, tip: 0, state: "pending" }]);
 });
 
-it("only the payer can stop a table checkout even when another phone knows its id", async () => {
+it("only the payer sees the checkout link and can stop the payment", async () => {
   const db = suite.db;
   const venue = await provisionBillVenue(db);
   const { tableId, tabId: billId } = await seatedWith(venue, "Octopus");
@@ -114,6 +115,24 @@ it("only the payer can stop a table checkout even when another phone knows its i
     payment: { state: "waiting", payUrl: page.url, amount: "20.00", stopsAt: expect.any(String) },
   });
   if (!result || !("payment" in result)) throw new Error("Missing payment");
+  await db.update(floorZones).set({ tableOrdering: "once_seated" });
+  const view = createPublicMenuView(db, "en", {
+    zoneId: venue.zoneId,
+    now: () => venue.clock.now().instant,
+    tables: { ring: payer.ring, annotators: [] },
+  });
+  const balance = { paid: "0.00", waiting: "20.00", owed: "0.00" };
+  try {
+    const read = view.ordering!.table!;
+    expect(await read(other.pass, billId)).toMatchObject({
+      table: { bill: { ...balance, payments: [] } },
+    });
+    expect(await read(payer.pass, billId)).toMatchObject({
+      table: { bill: { ...balance, payments: [result.payment] } },
+    });
+  } finally {
+    view.close();
+  }
   const stop = { paymentId: result.payment.paymentId };
   expect(await write(other.pass, press, origin)).toMatchObject({
     status: 409,
