@@ -158,6 +158,14 @@ bill.payment_in_progress|A card payment is in progress on this bill.|Hay un pago
 bill.refund_in_progress|A refund is in progress on this bill.|Hay un reembolso en curso en esta cuenta.|Hi ha un reemborsament en curs en aquest compte.|Hai un reembolso en curso nesta conta.
 ordersClosed|Online orders are closed|Los pedidos en línea están cerrados|Les comandes en línia estan tancades|Os pedidos en liña están pechados
 soldOut|Sold out|Agotado|Esgotat|Esgotado
+weight|Weight|Peso|Pes|Peso
+amount|Amount|Cantidad|Quantitat|Cantidade
+enterWeight|Enter the weight|Introduce el peso|Introdueix el pes|Introduce o peso
+enterAmount|Enter the amount|Introduce la cantidad|Introdueix la quantitat|Introduce a cantidade
+maximumWeight|Maximum weight is 5 kg|El peso máximo es de 5 kg|El pes màxim és de 5 kg|O peso máximo é de 5 kg
+invalidAmount|Invalid amount|Cantidad no válida|Quantitat no vàlida|Cantidade non válida
+removeDish|Remove {dish}|Quitar {dish}|Treu {dish}|Retirar {dish}
+saveDish|Save|Guardar|Desa|Gardar
 measuredUnavailable|Not available online|No disponible en línea|No disponible en línia|Non dispoñible en liña
 maximumDish|Maximum {count}|Máximo {count}|Màxim {count}|Máximo {count}
 chooseDish|Choose {dish}|Elige {dish}|Tria {dish}|Escolle {dish}

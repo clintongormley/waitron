@@ -2134,7 +2134,7 @@ it("shows the paid order in venue time when payment clears after returning", asy
                 number: 24,
                 readyAt: "2026-12-23T12:00:00Z",
                 venue: { name: "Cafe", address: "12 Hill & Park" },
-                dishes: [{ quantity: 2 }, { quantity: 1 }],
+                dishes: [{ quantity: 2 }, { quantity: 0.2, unit: "kg" }],
                 paid: "23.00",
               }
             : {

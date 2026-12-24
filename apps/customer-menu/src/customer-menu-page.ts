@@ -234,7 +234,7 @@ function detailContent(
             </ul>`
         : nothing
     }
-    ${modifierRows(member.modifiers, choices)}
+    ${choices?.field} ${modifierRows(member.modifiers, choices)}
     ${choices?.courses ? html`${subheading(tag, words.text.bringWith!, words.language)}${choices.courses}` : nothing}
     ${detailDeclarations(tag, words.text.allergens!, [...allergens, ...extraAllergens(member.modifiers)], words.language)}
     ${detailDeclarations(tag, words.text.diet!, diets, words.language)}
@@ -830,7 +830,7 @@ export class CustomerMenuPage extends LitElement {
                     ${member.description ? html`<p class="description">${member.description}</p>` : nothing}
                     ${hasCautionedChoice(member, this.excluded) ? html`<p class="description" lang=${words.language}>${words.text.checkChoices}</p>` : nothing}
                     <p class="price">${dishPrice(member, menu.language)}</p>
-                    ${dishWarning(words, soldOut, basket && member.counted === false)}
+                    ${dishWarning(words, soldOut, basket && member.counted === false && !member.measure)}
                   </div>
                   ${onPhoto ? nothing : control}
                 </div>
@@ -964,7 +964,7 @@ export class CustomerMenuPage extends LitElement {
                 ${detailImage ? html`<img src=${detailImage} alt="" />` : nothing}
               </div>
               ${staticHtml`<${titleTag} class="menu-title" tabindex="-1">${detail.member.name}</${titleTag}>`}
-              ${detail.member.kind === "basket" ? html`${place}${notice}${order?.order}${placeCard.timeFoot(this, words)}` : html`${this.orderState === "closed" ? place : nothing}${notice}${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, dishWarning(words, detailSoldOut, basket && detail.member.kind === "product" && detail.member.counted === false), setChoices)}${this.#reportLink(words, detail.member)}`}
+              ${detail.member.kind === "basket" ? html`${place}${notice}${order?.order}${placeCard.timeFoot(this, words)}` : html`${this.orderState === "closed" ? place : nothing}${notice}${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, dishWarning(words, detailSoldOut, basket && detail.member.kind === "product" && detail.member.counted === false && !detail.member.measure), setChoices)}${this.#reportLink(words, detail.member)}`}
               ${choices?.foot ?? setChoices?.foot}${choices?.warning}
             </div>`
           : nothing

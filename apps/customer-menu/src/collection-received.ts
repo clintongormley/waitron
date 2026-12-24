@@ -14,7 +14,7 @@ export interface OrderView {
   number: number | null;
   readyAt: string;
   venue: { name: string; address: string };
-  dishes: { quantity: number }[];
+  dishes: { quantity: number; unit?: string }[];
   paid: string;
 }
 
@@ -35,7 +35,10 @@ export function receivedOrder(
   language: string,
   text: ReturnType<typeof guestMenuWords>["text"],
 ) {
-  const count = order.dishes.reduce((sum, dish) => sum + dish.quantity, 0);
+  const count = order.dishes.reduce(
+    (sum, dish) => sum + (dish.unit === undefined ? dish.quantity : 1),
+    0,
+  );
   const steps = ["received", "preparing", "ready"];
   const current = order.progress ?? "received";
   const address = order.venue.address;

@@ -1,7 +1,9 @@
 import type { DishEdit } from "./guest-dish.js";
+import { assertQuantityPrecision } from "@waitron/menu/src/unit-validation.js";
 import {
   findGuestDish,
   grossOf,
+  guestQuantityLimit,
   sumDecimals,
   type GuestMember,
   type PublicGuestMenu,
@@ -47,14 +49,24 @@ export function lineFor(dish: Dish, picks: Picks, count: number) {
 export function orderable(dish: Dish) {
   return (
     dish.menuItemId &&
-    dish.counted &&
+    (dish.counted || dish.measure) &&
     dish.variants.every((v) => v.variantId) &&
     dish.modifiers.every((g) => g.listId)
   );
 }
 
-export type DishEntry = { offer: string; count: number; picks: Picks };
+export type DishEntry = { offer: string; count: number; unitId?: string; picks: Picks };
 export type SavedEntry = DishEntry | { set: string; picks: SetSelection["picks"] };
+
+export function validAmount(count: number, measure: NonNullable<Dish["measure"]>) {
+  if (typeof count !== "number" || count > guestQuantityLimit(measure.hardwareUnit)) return false;
+  try {
+    assertQuantityPrecision(String(count), measure.precision, { positive: true });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export function restoreBasket(
   menu: PublicGuestMenu,
@@ -74,20 +86,25 @@ export function restoreBasket(
       }
     } else {
       const dish = findGuestDish(menu.members, (item) => item.menuItemId === entry.offer);
+      if (!dish) continue;
+      const variant = dish.variants.find((v) => v.variantId === entry.picks.variant);
+      const measure = variant ? variant.measure : dish.measure;
+      if (entry.unitId !== measure?.id) continue;
       if (
-        dish &&
-        (!repeating ||
-          (orderable(dish) &&
-            (dish.variants.length
-              ? dish.variants.some((v) => v.variantId === entry.picks.variant)
-              : !entry.picks.variant))) &&
-        Number.isInteger(entry.count) &&
-        entry.count > 0 &&
-        entry.count <= menu.ordering!.maxQuantity
+        repeating &&
+        (!orderable(dish) || (dish.variants.length ? !variant : entry.picks.variant))
+      )
+        continue;
+      if (
+        measure
+          ? validAmount(entry.count, measure)
+          : Number.isInteger(entry.count) &&
+            entry.count > 0 &&
+            entry.count <= menu.ordering!.maxQuantity
       ) {
         const line = lineFor(dish, entry.picks, entry.count);
         if (!line.missing && (!repeating || line.excess === undefined)) {
-          counts.set(line.id, entry);
+          counts.set(measure ? crypto.randomUUID() : line.id, entry);
         }
       }
     }

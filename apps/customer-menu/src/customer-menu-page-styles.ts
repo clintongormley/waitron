@@ -103,6 +103,7 @@ export const customerMenuPageStyles = [
       font-size: var(--wt-font-size-sm);
     }
     .detail .menu-title + button.place,
+    .detail wt-price-input,
     .order-summary + wt-input {
       margin-block-start: var(--wt-space-4);
     }

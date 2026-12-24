@@ -1,3 +1,5 @@
+import { amountField, type DishDraft } from "./guest-amount.js";
+import { formatDecimalInput } from "@waitron/ui-core/decimal-input";
 import {
   basketKey,
   lineFor,
@@ -54,7 +56,7 @@ export class GuestBasket {
   readonly #counts = new Map<string, DishEntry | SetSelection>();
   #nextSet = 0;
   #selection?: SetSelection;
-  #draft?: { dish: Dish; picks: Picks; count: number };
+  #draft?: DishDraft;
   #editing?: string;
   #inOrder = false;
   constructor(
@@ -361,7 +363,9 @@ export class GuestBasket {
       } else {
         const dish = findGuestDish(menu.members, (d) => d.menuItemId === entry.offer);
         const current = dish && orderable(dish) && lineFor(dish, entry.picks, entry.count);
-        if (dish && current && !current.missing && current.id === id) {
+        if (dish && current && !current.missing && (entry.unitId || current.id === id)) {
+          current.id = id;
+          if (entry.unitId) current.count = 1;
           lines.push(current);
           const names = unavailable(dish.modifiers, entry.picks);
           const variant = dish.variants.find((v) => v.variantId === entry.picks.variant);
@@ -491,6 +495,30 @@ export class GuestBasket {
       const inOrder = lineId !== undefined;
       const id = dish.kind === "set_menu" ? lineId! : (lineId ?? dish.menuItemId!);
       const count = dish.kind === "set_menu" ? 1 : this.#counts.get(id)?.count;
+      const entry = this.#counts.get(id);
+      if (dish.kind === "product" && entry && !(entry instanceof SetSelection) && entry.unitId) {
+        const unit =
+          dish.variants.find((v) => v.variantId === entry.picks.variant)?.unit ?? dish.unit;
+        const amount = formatDecimalInput(String(entry.count), language) + " " + unit;
+        const remove = closed || unavailableLines.has(id);
+        return html`<wt-button
+          class="add-dish"
+          variant="secondary"
+          aria-label=${remove ? text.removeDish!.replace("{dish}", name) : name + " (" + amount + ")"}
+          @click=${(event: MouseEvent) => {
+            if (remove) return this.#set(id, 0);
+            this.#draft = {
+              dish,
+              picks: structuredClone(entry.picks),
+              count: 1,
+              raw: String(entry.count),
+              id,
+            };
+            openDish(dish, event);
+          }}
+          >${remove ? text.removeDish!.replace("{dish}", dish.name) : amount}</wt-button
+        >`;
+      }
       if (count && id === this.#editing && inOrder === this.#inOrder)
         return html`<span class="adjust"
           >${stepper(
@@ -514,7 +542,7 @@ export class GuestBasket {
           if (
             !inOrder &&
             dish.kind === "product" &&
-            (dish.variants.length || dish.modifiers.length)
+            (dish.measure || dish.variants.length || dish.modifiers.length)
           )
             return openDish(dish, event);
           this.#inOrder = inOrder;
@@ -690,7 +718,8 @@ export class GuestBasket {
         unavailable(dish.modifiers, picks, true);
         if (soldOut({ variantId: picks.variant })) delete picks.variant;
       }
-      const line = lineFor(dish, picks, draft.count);
+      const measured = !edit ? amountField(draft, language, text, this.refresh) : undefined;
+      const line = lineFor(dish, picks, measured?.value ?? draft.count);
       const price =
         edit &&
         editPrice(
@@ -713,7 +742,7 @@ export class GuestBasket {
       };
       const missingVariant = dish.variants.length > 0 && !picks.variant;
       const blocked = line.excess !== undefined || (!line.missing && draft.count > remaining);
-      const prompt = missingVariant
+      const prompt = measured?.prompt ?? (missingVariant
         ? text["modifier.rule_one"]
         : line.excess !== undefined
           ? text.maximumDish!.replace("{count}", String(line.excess))
@@ -723,13 +752,14 @@ export class GuestBasket {
               : text.chooseDish!.replace("{dish}", line.missing.name)
             : draft.count > remaining
               ? text.maximumDish!.replace("{count}", String(menu.ordering!.maxQuantity))
-              : undefined;
+              : undefined);
       const setCount = (n: number) => {
         draft.count = n;
         this.refresh();
       };
       const counter = stepper(line.id, dish.name, draft.count, setCount, 1, remaining, pending);
       return {
+        field: measured?.field,
         warning: edit && table && editWarning(edit, table, dish.name, text, this.refresh),
         courses: courseChoices(edit, radio, text, language),
         editTotal: price && money(price.amount),
@@ -742,6 +772,7 @@ export class GuestBasket {
             picks.variant === item.variantId,
             () => {
               picks.variant = item.variantId;
+              draft.raw = "";
             },
             !!edit || soldOut(item) || !!choiceCaution(item, excluded),
           ),
@@ -750,7 +781,18 @@ export class GuestBasket {
           edit?.result === "retry"
             ? edit.progress?.notice(text)
             : html`<wt-foot-button-bar class="order-bar" layout="row" lang=${language}>
-                ${edit ? editControls(edit, text, counter, money(line.amount), !!price?.revised, () => submit({ kind: "cancel" })) : counter}
+                ${edit ? editControls(edit, text, counter, money(line.amount), !!price?.revised, () => submit({ kind: "cancel" })) : draft.id
+              ? html`<wt-button
+                  variant="secondary"
+                  @click=${() => {
+                    this.#set(draft.id!, 0);
+                    close();
+                  }}
+                  >${text.removeDish!.replace("{dish}", dish.name)}</wt-button
+                >`
+              : measured
+                ? nothing
+                : counter}
                 <wt-button
                   variant="primary"
                   aria-label=${edit && !prompt ? text.save + " " + money(line.amount) : nothing}
@@ -758,7 +800,14 @@ export class GuestBasket {
                   ?disabled=${blocked || pending || decimalToCents(line.amount) < (edit?.minimumCents ?? 0)}
                   @click=${(event: MouseEvent) => {
                     if (blocked) return;
-                    if (missingVariant || line.missing) {
+                    if (measured && !measured.value) {
+                (event.currentTarget as HTMLElement)
+                  .closest(".detail")
+                  ?.querySelector("wt-price-input")
+                  ?.focus();
+                return;
+              }
+              if (missingVariant || line.missing) {
                       jump(event);
                       return;
                     }
@@ -771,11 +820,21 @@ export class GuestBasket {
                         expectedPrice: line.amount,
                         courseId: edit?.selectedCourse ?? null,
                       });
-                    this.#set(line.id, current + draft.count, dish.menuItemId, picks);
+                    if (measured) {
+                this.#counts.set(draft.id ?? crypto.randomUUID(), {
+                  offer: dish.menuItemId!,
+                  picks,
+                  count: measured.value!,
+                  unitId: measured.unitId,
+                });
+                this.#save();
+                this.refresh();
+              } else this.#set(line.id, current + draft.count, dish.menuItemId, picks);
+              
                     this.#draft = undefined;
                     close();
                   }}
-                  >${prompt ?? (edit ? text.save : html`<span class="order-summary"><span>${text.add}</span> <span>${money(line.amount)}</span></span>`)}</wt-button
+                  >${prompt ?? (edit ? text.save : html`<span class="order-summary"><span>${draft.id ? text.saveDish : text.add}</span> <span>${money(line.amount)}</span></span>`)}</wt-button
                 >
               </wt-foot-button-bar>`,
       };

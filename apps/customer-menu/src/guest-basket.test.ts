@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import { published } from "../test/published-menu.js";
 import "./customer-menu-page.js";
+import { lineFor, restoreBasket, type DishEntry } from "./customer-menu-basket.js";
 
 const soup = {
   kind: "product",
@@ -949,4 +950,85 @@ it("takes the guest back to variants when their size sells out", async () => {
   expect(button("Choose one").query()).not.toBeNull();
   await button("Choose one").click();
   expect(customer.shadowRoot!.activeElement?.getAttribute("aria-label")).toBe("Variants");
+});
+
+it.each([false, true])(
+  "restores separate cuts only in the same selling unit (repeat %s)",
+  (repeat) => {
+    const ham = {
+      ...soup,
+      name: "Ham",
+      menuItemId: "ham",
+      counted: false,
+      unit: "kg",
+      price: { min: "90.00", max: "90.00" },
+      measure: { id: "mass", precision: 3, hardwareUnit: "kg" as const },
+    };
+    const cut = { offer: "ham", count: 0.2, unitId: "mass", picks: { answers: {}, extras: {} } };
+    const counts = new Map<string, DishEntry>();
+    restoreBasket(
+      { ...menu, members: [ham], ordering: { edition: "lunch", maxQuantity: 50 } },
+      [
+        cut,
+        cut,
+        { ...cut, count: 0.0001 },
+        { ...cut, count: 5.001 },
+        { ...cut, count: 1, unitId: "grams" },
+        { ...cut, count: 5 },
+      ],
+      counts,
+      repeat,
+    );
+    expect(
+      [...counts.values()].map(({ picks, count }) => {
+        const line = lineFor(ham, picks, count);
+        return [line.selection.quantity, Number(line.amount)];
+      }),
+    ).toEqual([
+      [0.2, 18],
+      [0.2, 18],
+      [5, 450],
+    ]);
+  },
+);
+
+it("prices a cut sold in grams before adding and counts each cut once", async () => {
+  const ham = {
+    ...soup,
+    name: "Ham",
+    menuItemId: "ham",
+    counted: false,
+    unit: "g",
+    measure: { id: "grams", precision: 0, hardwareUnit: "g" as const },
+    price: { min: "0.09", max: "0.09" },
+  };
+  customer.menu = { ...menu, members: [ham], ordering: { edition: "lunch", maxQuantity: 50 } };
+  customer.place = "Garden";
+  document.body.append(customer);
+  await customer.updateComplete;
+  expect(page.getByText("Not available online").query()).toBeNull();
+  for (const grams of ["200", "100"]) {
+    await button("Add Ham").click();
+    await button("Enter the weight").click();
+    const weight = page.getByRole("textbox", { name: /Weight/ });
+    expect(customer.shadowRoot!.activeElement?.shadowRoot?.activeElement).toBe(weight.element());
+    await weight.fill("5001");
+    await expect.element(page.getByText("Maximum weight is 5 kg")).toBeVisible();
+    await weight.fill("0.5");
+    expect(page.getByRole("button", { name: /Add €/ }).query()).toBeNull();
+    await weight.fill(grams);
+    await button(grams === "200" ? "Add €18.00" : "Add €9.00").click();
+  }
+  await button("View order (2) €27.00").click();
+  await button("Ham (200 g)").click();
+  const input = page.getByRole("textbox", { name: /Weight/ });
+  await expect.element(input).toHaveValue("200");
+  await input.fill("150");
+  await button("Save €13.50").click();
+  await button("View order (2) €22.50").click();
+  await button("Ham (150 g)").click();
+  await button("Remove Ham").click();
+  await button("View order (1) €9.00").click();
+  await expect.element(button("Ham (100 g)")).toBeVisible();
+  expect(button("Ham (200 g)").query()).toBeNull();
 });
