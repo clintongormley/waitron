@@ -61,12 +61,16 @@ export function counterSetMenuPrices(bill: BillSetMenuState | undefined, store: 
   };
 }
 
-/** What the menu's foot shows for `lines`: `total` where they are the whole order. */
+/** What the menu's foot shows for `lines`: `total` where they are the whole order, of `count`. */
 export function menuAmountOf(
   lines: readonly OrderLine[],
   placedPrice: Parameters<typeof draftLinePrice>[1],
-  total: Decimal | undefined,
+  count: number,
+  total: Decimal,
 ): string {
-  const amount = total ?? sumDecimals(lines.map((line) => draftLinePrice(line, placedPrice)));
+  const amount =
+    lines.length === count
+      ? total
+      : sumDecimals(lines.map((line) => draftLinePrice(line, placedPrice)));
   return formatMoney(amount, currentLocale());
 }

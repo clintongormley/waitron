@@ -720,9 +720,14 @@ export class TillCounterScreen extends LitElement {
       unsent: draftItems > 0 || sentUnread,
       known: sent ?? balance,
     });
+    const hasPayWindow = !closes && opensCounterPay(hasSetMenus, paymentWindow, paymentTotal);
+    const canSend = this.#editsDraft && (this.orderFlow !== "prepay" || this.payRest === null);
+    const sendCount = canSend ? (sentUnread ? 0 : draftItems) : null;
+    const sendsAlone = this.paidBill?.sendsAlone(this, sendCount, displayed);
+    const payOffered = mayPay && !sendsAlone;
     const totals = billOrderTotals({
       sentBalance: sent,
-      balance: balance ?? closes?.balance ?? null,
+      balance: balance ?? closes?.balance ?? (sendsAlone && sent ? sent : null),
       draftTotal,
       refundOutcome: this.refundOutcome,
       takesPayment: this.keepsTips,
@@ -730,16 +735,11 @@ export class TillCounterScreen extends LitElement {
       onGiveBack: (excess) => this.#emit("counter-give-back", { excess }),
       onKeepAsTip: (overpaid) => this.#emit("counter-keep-as-tip", { overpaid }),
     });
-    const hasPayWindow = !closes && opensCounterPay(hasSetMenus, paymentWindow, paymentTotal);
-    const canSend = this.#editsDraft && (this.orderFlow !== "prepay" || this.payRest === null);
-    const sendCount = canSend ? (sentUnread ? 0 : draftItems) : null;
-    const payOffered = mayPay && !this.paidBill?.sendsAlone(this, sendCount, displayed);
     const narrow = !this.wide;
     const menuUp = narrow && this.menuOpen && this.#editsDraft;
-    const allNew = draftLines.length === this.store.lines.length;
     const menuAmount =
       menuUp && draftItems > 0
-        ? menuAmountOf(draftLines, placedPrice, allNew ? paymentTotal : undefined)
+        ? menuAmountOf(draftLines, placedPrice, this.store.lines.length, paymentTotal)
         : null;
     const showTotal =
       this.store.lineCount !== 0 &&

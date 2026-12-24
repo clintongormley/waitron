@@ -987,6 +987,34 @@ it.each<[string, Setup]>([
   await expect.poll(() => words(el)).toEqual(["Pay €2.00", "Send 2"]);
 });
 
+it.each<[string, Setup]>([
+  ["sent", { sent: true }],
+  [
+    "not sent, at a Counter that sends first",
+    {
+      sendsFirst: true,
+      order: { serviceMode: "ticket_then_pay" },
+      api: { listWorkingOrders: vi.fn().mockResolvedValue([paidRow]) },
+    },
+  ],
+])("keeps View payments beside Send alone on a paid order %s", async (_, setup) => {
+  const { el } = await openCounter({
+    ...setup,
+    price: "9.00",
+    balance: { received: "9.00", payments: [paidByCard] },
+  });
+  await expect.poll(() => viewPayments(el)).not.toBeNull();
+  const { store } = counter(el);
+  store.addProduct({ ...store.lines[0]!.product, id: "tea", name: "Tea", unitPrice: "0.00" }, "1");
+  await expect.poll(() => words(el)).toEqual([setup.sent ? "Send 1" : "Send 2"]);
+  expect(viewPayments(el)?.checkVisibility()).toBe(true);
+  expect(counter(el).shadowRoot!.querySelectorAll(".bill-order-totals")).toHaveLength(1);
+  pastEarlyPress();
+  viewPayments(el)!.click();
+  await expect.poll(() => dialog(el)).not.toBeNull();
+  expect(location.pathname).toMatch(/\/payment\/payments$/);
+});
+
 it.each([
   [true, "print"],
   [false, "print"],
