@@ -234,6 +234,7 @@ export {
   perDishExtraPicks,
   perDishOptionQuantity,
   PORTIONS_AT_ONCE,
+  guestQuantityLimit,
   quantityLead,
 } from "./quantity.js";
 export { draftLineMergeKey, normaliseDraftLines } from "./draft-merge.js";

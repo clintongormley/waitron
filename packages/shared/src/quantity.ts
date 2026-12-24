@@ -47,3 +47,7 @@ export function perDishExtraPicks(
     ),
   );
 }
+
+export function guestQuantityLimit(unit: "kg" | "g" | "mg" | null): number {
+  return unit === null ? Infinity : { kg: 5, g: 5000, mg: 5000000 }[unit];
+}

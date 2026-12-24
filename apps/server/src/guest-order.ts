@@ -1,9 +1,10 @@
 import { refuseOverSimplifiedLimit } from "@waitron/core";
 import { groupCollectionPrices } from "./collection-grouping.js";
 import { newId, type Database, type Transaction } from "@waitron/db";
-import { readExtraSelections, readOptionSelections } from "@waitron/menu";
+import { assertQuantityPrecision, readExtraSelections, readOptionSelections } from "@waitron/menu";
 import { takesExtras } from "@waitron/menu/src/unit-extras.js";
 import {
+  guestQuantityLimit,
   allergyClashes,
   canonicalAllergens,
   type AllergenMap,
@@ -50,12 +51,7 @@ export function guestBasket(value: unknown) {
     keys.add(key);
     if (row.kind === "dish") {
       only(row, ["kind", "key", "quantity", ...pickFields]);
-      if (
-        typeof quantity !== "number" ||
-        !Number.isInteger(quantity) ||
-        quantity < 1 ||
-        quantity > 50
-      )
+      if (typeof quantity !== "number" || !Number.isFinite(quantity) || quantity <= 0)
         invalid("quantity");
       count++;
       return { key, quantity, setMenuId: null, picks: [pick(row)] };
@@ -172,7 +168,20 @@ export async function quoteGuestBasket(
         if (variant?.available === false) return refused("sold_out", key);
         if ((offer.variants.length > 0 || p.variantId !== undefined) && !variant)
           return refused("choice", key);
-        if (!takesExtras(variant?.unit ?? offer.unit)) return refused("choice", key);
+        const unit = variant?.unit ?? offer.unit;
+        if (takesExtras(unit)) {
+          if (!Number.isInteger(quantity) || quantity > 50) invalid("quantity");
+        } else {
+          if (copy || p.extras.length || quantity > guestQuantityLimit(unit.hardwareUnit))
+            return refused("choice", key);
+          try {
+            assertQuantityPrecision(String(quantity), unit.precision, { positive: true });
+          } catch (error) {
+            if (error instanceof AppError && error.code === "quantity.invalid")
+              return refused("choice", key);
+            throw error;
+          }
+        }
         const start = declarations.length;
         declarations.push(variant ? variant.allergens : offer.allergens);
         const extras = [];

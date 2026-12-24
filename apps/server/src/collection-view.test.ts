@@ -77,6 +77,7 @@ import {
   setProductVariants,
   setTakeawayVatRate,
   saveCustomerMenuOnlineSettings,
+  units,
   updateMenuDetails,
   updateOptionList,
   updateProduct,
@@ -1828,4 +1829,17 @@ it("says what can be collected before opening, open, closed and off, in one read
     members: [],
     ordering: expect.any(Object),
   });
+});
+
+it("keeps two 200 g cuts separate when the same collection order is sent again", async () => {
+  const id = await productOf("Steak");
+  await withTransaction(suite.db, async (tx) => {
+    const [kg] = await tx.select().from(units).where(eq(units.seedKey, "kg"));
+    await updateProduct(tx, id, { unitId: kg!.id });
+  });
+  const body = order(await publish(), [steak(0.2), { ...steak(0.2), key: "second" }], "10.00");
+  const orderId = await place(body);
+  expect(await place(body)).toBe(orderId);
+  const cut = { name: customerNameOf("Steak"), quantity: 0.2, unit: "kg", price: "5.00" };
+  expect(await view(orderId)).toMatchObject({ dishes: [cut, cut], total: "10.00" });
 });

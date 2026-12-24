@@ -361,3 +361,53 @@ it("quotes a table's automatic set above the collection limit and warns only on 
     warnings: [{ key: "a", allergens: ["milk", "sesame"] }],
   });
 });
+
+it("prices separate cuts in selling units and reports a changed price", async () => {
+  const { venue, daily } = spec;
+  const { zoneId, menuId } = venue.tables;
+  await database.db.withReadTransaction(async (tx) => {
+    const offers = await VENUE_SERVICE.listZoneOffers(tx, zoneId, { at });
+    const offer = { ...offers.offers.find((o) => o.id === items.Hake)! };
+    offer.unit = { ...offer.unit, hardwareUnit: "kg", precision: 3, measure: true };
+    const quote = (...amounts: number[]) =>
+      quoteGuestBasket(
+        tx,
+        venue.cfg,
+        zoneId,
+        guestBasket({
+          menuVersionId: daily.versionId,
+          expectedTotal: "36.00",
+          dishes: amounts.map((quantity, i) => ({
+            ...dish(),
+            menuItemId: items.Hake,
+            key: String(i),
+            quantity,
+          })),
+        }),
+        menuId,
+        { ...offers, offers: [offer] },
+        routingOnce(tx, at),
+      );
+    offer.unitPrice = decimal("90.00");
+    await expect(quote(0.2, 0.2)).resolves.toMatchObject({
+      requested: [{ quantity: "0.2" }, { quantity: "0.2" }],
+      quote: {
+        lines: [
+          { key: "0", price: "18.00" },
+          { key: "1", price: "18.00" },
+        ],
+        differences: [],
+      },
+    });
+    offer.unitPrice = decimal("9.99");
+    await expect(quote(0.5)).resolves.toMatchObject({
+      quote: { total: "5.00", differences: [{ what: "price", now: "5.00" }] },
+    });
+    for (const amount of [5.001, 0.0001, 1e-7])
+      await expect(quote(0.2, amount)).resolves.toMatchObject({
+        quote: { lines: [], differences: [{ key: "1", what: "choice" }] },
+      });
+    offer.unit = { ...offer.unit, hardwareUnit: "g", precision: 0 };
+    await expect(quote(200)).resolves.toMatchObject({ quote: { total: "1998.00" } });
+  });
+});
