@@ -1,6 +1,6 @@
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { eq } from "drizzle-orm";
-import { beforeEach, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import {
   CORE_MIGRATIONS,
   billAdvances,
@@ -409,6 +409,76 @@ it("refuses a suspended approver", async () => {
   await expectRefused(correctionId, { code: "authorization.not_permitted" });
 });
 
+const AT = "2026-03-01T12:30:00.000Z";
+
+/** A EUR 65.00 cash payment on the bill `workingOrderId`, or a new one, with its own receipt `saleId`. */
+async function payAdvance(saleId: SaleId, bill?: string) {
+  const origin = { source: "device" as const, deviceId };
+  const workingOrderId =
+    bill ??
+    (await seedWorkingOrder(suite.db, { ...origin, nodeId, orderNumber: 1, status: "open" })).id;
+  const [payment] = await suite.db
+    .insert(billPayments)
+    .values({
+      ...origin,
+      workingOrderId,
+      submissionId: crypto.randomUUID(),
+      fingerprint: "payment",
+      kind: "contribution",
+      method: "cash",
+      applied: 6500,
+      tendered: 6500,
+      state: "received",
+      receivedAt: AT,
+      requestedBy: requesterId,
+    })
+    .returning();
+  const billPaymentId = payment!.id;
+  await suite.db
+    .insert(billAdvances)
+    .values({ workingOrderId, advanceSaleId: saleId, billPaymentId });
+  const [tender] = await suite.db
+    .insert(tenders)
+    .values({ saleId, method: "cash", amount: 6500, settledAt: AT, billPaymentId })
+    .returning();
+  return { saleId, workingOrderId, billPaymentId, tenderId: tender!.id };
+}
+
+/** A refund of `appliedAmount` cents on `paid`'s payment toward the correction `correctionId`. */
+async function refundToward(
+  correctionId: string,
+  paid: { saleId: SaleId; tenderId: string },
+  appliedAmount: number,
+  state: "completed" | "pending" | "failed" = "completed",
+  authorizedBy = requesterId,
+) {
+  const [refund] = await suite.db
+    .insert(refunds)
+    .values({
+      saleId: paid.saleId,
+      tenderId: paid.tenderId,
+      submissionId: crypto.randomUUID(),
+      fingerprint: "refund",
+      appliedAmount,
+      reason: "Overpaid",
+      authorizedBy,
+      requestedBy: requesterId,
+      source: "device",
+      deviceId,
+      nodeId,
+      method: "cash",
+      state,
+      completedAt: state === "completed" ? AT : null,
+      failedAt: state === "failed" ? AT : null,
+    })
+    .returning();
+  await suite.db.insert(invoiceCorrectionRefunds).values({
+    invoiceCorrectionId: correctionId,
+    tenderRefundId: refund!.id,
+    requestId: crypto.randomUUID(),
+  });
+}
+
 it.each([
   ["completed", 605],
   ["pending", 605],
@@ -417,66 +487,10 @@ it.each([
   "checks the waiter’s €6.05 advance correction against the refund (%s, %i cents)",
   async (state, appliedAmount) => {
     const saleId = input.correctsSaleId;
-    const workingOrderId = (
-      await seedWorkingOrder(suite.db, {
-        source: "device",
-        deviceId,
-        nodeId,
-        orderNumber: 1,
-        status: "open",
-      })
-    ).id;
-    const at = "2026-03-01T12:30:00.000Z";
-    const [payment] = await suite.db
-      .insert(billPayments)
-      .values({
-        workingOrderId,
-        submissionId: crypto.randomUUID(),
-        fingerprint: "payment",
-        kind: "contribution",
-        method: "cash",
-        applied: 6500,
-        tendered: 6500,
-        state: "received",
-        receivedAt: at,
-        requestedBy: requesterId,
-        source: "device",
-        deviceId,
-      })
-      .returning();
-    const billPaymentId = payment!.id;
-    await suite.db
-      .insert(billAdvances)
-      .values({ workingOrderId, advanceSaleId: saleId, billPaymentId });
-    const [tender] = await suite.db
-      .insert(tenders)
-      .values({ saleId, method: "cash", amount: 6500, settledAt: at, billPaymentId })
-      .returning();
+    const paid = await payAdvance(saleId);
+    const { billPaymentId } = paid;
     const id = await openCorrection({ approver: requesterId });
-    const [refund] = await suite.db
-      .insert(refunds)
-      .values({
-        saleId,
-        tenderId: tender!.id,
-        submissionId: crypto.randomUUID(),
-        fingerprint: "refund",
-        appliedAmount,
-        reason: "Overpaid",
-        authorizedBy: requesterId,
-        requestedBy: requesterId,
-        source: "device",
-        deviceId,
-        nodeId,
-        method: "cash",
-        state,
-        completedAt: state === "completed" ? at : null,
-      })
-      .returning();
-    await suite.db.insert(invoiceCorrectionRefunds).values({
-      invoiceCorrectionId: id,
-      tenderRefundId: refund!.id,
-      requestId: crypto.randomUUID(),
-    });
+    await refundToward(id, paid, appliedAmount, state);
     const file = (
       paymentId = billPaymentId,
       total = "-6.05",
@@ -512,8 +526,64 @@ it.each([
     ).toMatchObject([{ authorizedBy: requesterId, total: -605, correctsSaleId: saleId }]);
     await suite.db
       .update(invoiceCorrections)
-      .set({ state: "filed", correctiveSaleId: corrective.saleId, endedAt: at })
+      .set({ state: "filed", correctiveSaleId: corrective.saleId, endedAt: AT })
       .where(eq(invoiceCorrections.id, id));
     await expect(file()).rejects.toMatchObject(approvalInvalid(id, "not_open"));
   },
 );
+
+describe("an advance's correction whose money came back in parts", () => {
+  /** Files EUR 6.05 off the advance on the approval of its refunds. */
+  const fileFor = (advanceCorrectionId: string, billPaymentId: string) =>
+    withTransaction(suite.db, (tx) =>
+      recordCorrection(tx, backend, { ...input, authz: { advanceCorrectionId, billPaymentId } }),
+    );
+
+  it.each([
+    ["all of it", 605],
+    ["less than it asked for", 1000],
+    ["more than it first asked for", 300],
+  ])("files their sum, %s, on the last refund's approval, a failed one aside", async (_, gross) => {
+    const paid = await payAdvance(input.correctsSaleId);
+    const id = await openCorrection({ approver: requesterId, gross });
+    await refundToward(id, paid, 300);
+    await refundToward(id, paid, 305, "completed", approverId);
+    await refundToward(id, paid, 305, "failed");
+
+    const { saleId } = await fileFor(id, paid.billPaymentId);
+
+    expect(await suite.db.select().from(sales).where(eq(sales.id, saleId))).toMatchObject([
+      { authorizedBy: approverId, total: -605, correctsSaleId: input.correctsSaleId },
+    ]);
+  });
+
+  it.each([
+    ["one still pending", [300, 305], "pending"],
+    ["one still pending beside the whole sum completed", [605, 300], "pending"],
+    ["a sum a cent short of the corrective", [300, 304], "completed"],
+    ["the amount of one alone", [605, 100], "completed"],
+    ["none completed", [], "completed"],
+  ] as const)("refuses %s", async (_, amounts, last) => {
+    const paid = await payAdvance(input.correctsSaleId);
+    const id = await openCorrection({ approver: requesterId });
+    for (const [index, amount] of amounts.entries())
+      await refundToward(id, paid, amount, index === 1 ? last : "completed");
+
+    await expect(fileFor(id, paid.billPaymentId)).rejects.toMatchObject(
+      approvalInvalid(id, "no_advance_refund"),
+    );
+  });
+
+  it("refuses a refund of the bill's other advance among them", async () => {
+    const paid = await payAdvance(input.correctsSaleId);
+    const other = await payAdvance(otherSaleId, paid.workingOrderId);
+    const id = await openCorrection({ approver: requesterId, gross: 1000 });
+    await refundToward(id, paid, 505);
+    await refundToward(id, other, 100);
+
+    for (const { billPaymentId } of [paid, other])
+      await expect(fileFor(id, billPaymentId)).rejects.toMatchObject(
+        approvalInvalid(id, "no_advance_refund"),
+      );
+  });
+});
