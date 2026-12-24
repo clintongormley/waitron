@@ -95,6 +95,9 @@ export interface BillRefundRequest {
   /** Staff confirms the refund has already completed on the standalone card terminal. */
   manualConfirmed?: boolean;
   drawer?: string;
+  split?: true;
+  splitTotal?: number;
+  skipOpening?: true;
   cashInstead?: boolean;
 }
 
@@ -152,6 +155,7 @@ export function refundFingerprint(
   cashInstead = false,
   overpaid = false,
   drawer?: string,
+  splitTotal?: number,
 ): string {
   return fingerprint({
     paymentId,
@@ -160,6 +164,7 @@ export function refundFingerprint(
     reason,
     ...(manualConfirmed ? { manualConfirmed: true } : {}),
     ...(cashInstead ? { cashInstead: true } : {}),
+    ...(splitTotal === undefined ? {} : { splitTotal }),
     ...(drawer === undefined ? {} : { drawer }),
     ...(overpaid ? { overpaid: true } : {}),
   });
@@ -246,6 +251,7 @@ async function readRefundSubject(
     cashInstead,
     req.overpaid,
     req.drawer,
+    req.splitTotal,
   );
   const earlier = await findSubmission(tx, workingOrderId, req.submissionId);
   const parent = earlier.refund?.tenderId == null ? undefined : await refundParentOf(tx, paymentId);
@@ -264,6 +270,7 @@ async function readRefundSubject(
         ...(advanceCorrectionId === undefined ? {} : { invoiceCorrectionId: advanceCorrectionId }),
         manualConfirmed: req.manualConfirmed === true,
         ...(cashInstead ? { cashInstead: true as const } : {}),
+        ...(req.splitTotal === undefined ? {} : { extraOf: req.splitTotal }),
         ...(req.drawer === undefined ? {} : { drawer: req.drawer }),
       });
     // The overpaid reason is in the box's language when the refund was made, which may since have
@@ -312,10 +319,11 @@ export async function refundPayment(
   /** The payment as read before the transaction, for checking an approver's PIN ahead of it. */
   paid?: RefundPayment,
 ): Promise<BillRefundResult> {
-  const applied = decimalToCents(decimal(req.appliedAmount));
-  const tip = decimalToCents(decimal(req.tipAmount));
-  const cashInstead = req.cashInstead === true;
-  if (req.overpaid && tip > 0 && !(await isCancelled(deps.db, workingOrderId)))
+  if (
+    req.overpaid &&
+    decimalToCents(decimal(req.tipAmount)) > 0 &&
+    !(await isCancelled(deps.db, workingOrderId))
+  )
     throw invalid("overpaid");
   let release: (() => void) | undefined;
   try {
@@ -334,7 +342,10 @@ export async function refundPayment(
     const begin = (checked: SecretCheck | undefined) => {
       const override =
         operator.attempts === undefined ? undefined : withCheck(req.override, checked);
-      return withIssuanceTransaction(deps.db, async (tx) => {
+      const processPayment = async (tx: Transaction, paymentId: string, req: BillRefundRequest) => {
+        const applied = decimalToCents(decimal(req.appliedAmount));
+        const tip = decimalToCents(decimal(req.tipAmount));
+        const cashInstead = req.cashInstead === true;
         await requireEconomicWrite(tx, cfg, deps.admission);
         const dashboard = await checkBillActor(tx, cfg, operator);
         const reading = deps.clock.now();
@@ -466,7 +477,7 @@ export async function refundPayment(
           if (
             excess === undefined ||
             applied > decimalToCents(excess) ||
-            (dashboard && (limit === undefined || applied > decimalToCents(limit)))
+            (dashboard && !req.split && (limit === undefined || applied > decimalToCents(limit)))
           )
             throw new AppError("bill.overpaid_changed", {
               workingOrderId,
@@ -609,18 +620,20 @@ export async function refundPayment(
           ...(req.drawer === undefined ? {} : { drawer: req.drawer }),
           manualPaymentRef: async () => provided!.paymentRef,
           openDrawer: (done, printers) =>
-            enqueueRefundDrawer(
-              tx,
-              cfg,
-              done.id,
-              operator.personId,
-              {
-                authorizedBy: approver!.authorizedBy,
-                viaOverride: approver!.viaOverride,
-              },
-              printers,
-              cashInstead,
-            ),
+            req.skipOpening
+              ? Promise.resolve()
+              : enqueueRefundDrawer(
+                  tx,
+                  cfg,
+                  done.id,
+                  operator.personId,
+                  {
+                    authorizedBy: approver!.authorizedBy,
+                    viaOverride: approver!.viaOverride,
+                  },
+                  printers,
+                  cashInstead,
+                ),
         });
         if (refund.state === "completed") {
           if (isDeviceConfig(cfg))
@@ -644,6 +657,62 @@ export async function refundPayment(
         // Inside the transaction, so no loop pass runs between the insert and the claim.
         release = claimTenderRefund(deps.db, refund.id);
         return { kind: "send" as const, refundId: refund.id, provider: provider! };
+      };
+      return withIssuanceTransaction(deps.db, async (tx) => {
+        if (!req.split) return processPayment(tx, paymentId, req);
+        const total = decimalToCents(decimal(req.keptTip ? req.tipAmount : req.appliedAmount));
+        const { refund } = await findSubmission(tx, workingOrderId, req.submissionId);
+        // The first payment holds the request id and whole amount. A retry must
+        // still work when the completed refund has removed the cash offer.
+        if (refund)
+          return processPayment(tx, paymentId, {
+            ...req,
+            splitTotal: total,
+            appliedAmount: centsToDecimal(refund.appliedAmount),
+            tipAmount: centsToDecimal(refund.tipAmount),
+          });
+        const balance = await readBillBalance(tx, workingOrderId, {
+          now: deps.clock.now().instant,
+        });
+        const offer = balance.refundDestinations?.[req.keptTip ? "keptTip" : "overpaid"].find(
+          (choice) => choice.method === "cash" && choice.available,
+        );
+        if (
+          !offer?.shares ||
+          offer.shares[0]?.paymentId !== paymentId ||
+          total > decimalToCents(offer.maximum)
+        )
+          throw new AppError("bill.overpaid_changed", {
+            workingOrderId,
+            overpaid: money(balance.overpaid),
+          });
+        let left = total;
+        let first: BillRefundResult | undefined;
+        for (const share of offer.shares) {
+          const amount = Math.min(left, decimalToCents(share.amount));
+          const payment = balance.payments.find((p) => p.id === share.paymentId)!;
+          const part = await processPayment(tx, share.paymentId, {
+            ...req,
+            ...(first
+              ? {
+                  submissionId: randomUUID(),
+                  skipOpening: true,
+                  cashInstead: payment.method === "card",
+                }
+              : { splitTotal: total }),
+            appliedAmount: centsToDecimal(req.keptTip ? 0 : amount),
+            tipAmount: centsToDecimal(req.keptTip ? amount : 0),
+          });
+          if (part.kind !== "done") throw invalid("split");
+          first ??= part.result;
+          left -= amount;
+          if (!left)
+            return {
+              kind: "done" as const,
+              result: { refund: first.refund, balance: part.result.balance },
+            };
+        }
+        throw invalid("split");
       });
     };
     const begun =
@@ -729,6 +798,7 @@ async function refundThroughTender(
     {
       submissionId: req.submissionId,
       tenderId: parent.tenderId,
+      ...(req.splitTotal === undefined ? {} : { extraOf: centsToDecimal(req.splitTotal) }),
       ...(correction === undefined
         ? {}
         : {
@@ -759,14 +829,16 @@ async function refundThroughTender(
     manualPaymentRef: async (reserved) => (await captureFor(tx, reserved))!.paymentRef,
     beforeCompletion: (reserved) => refuseUnlessProviderRefunds(tx, deps, reserved),
     openDrawer: (reserved, printers) =>
-      enqueueRefundDrawer(
-        tx,
-        cfg,
-        reserved.id,
-        by.requestedBy,
-        { authorizedBy: by.authorizedBy, viaOverride: by.viaOverride },
-        printers,
-        cashInstead,
-      ),
+      req.skipOpening
+        ? Promise.resolve()
+        : enqueueRefundDrawer(
+            tx,
+            cfg,
+            reserved.id,
+            by.requestedBy,
+            { authorizedBy: by.authorizedBy, viaOverride: by.viaOverride },
+            printers,
+            cashInstead,
+          ),
   });
 }

@@ -1222,6 +1222,53 @@ it.each([false, true])(
   },
 );
 
+it("rolls back a refused split Dashboard cash refund and opens once across retries", async () => {
+  const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
+  const a = await pay(billId, "card", "8.00");
+  const b = await pay(billId, "card", "6.00");
+  await pay(billId, "card", "5.00");
+  expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).status).toBe(200);
+  const { closedAt } = await closeBillOnNextDay(venue, billId);
+  const app = dashboardOrders(clockAtIso(new Date(closedAt.getTime() + HOUR).toISOString()));
+  const [device] = await venue.db.select().from(devices).where(eq(devices.id, venue.deviceId));
+  const submissionId = randomUUID();
+  const submit = (appliedAmount = "9.00") =>
+    send(app, managerCookie, "POST", `/management-api/orders/${billId}/payments/${a.id}/refunds`, {
+      submissionId,
+      overpaid: true,
+      appliedAmount,
+      tipAmount: "0.00",
+      reason: REASON,
+      drawer: device!.cashDrawerPrinterId!,
+      split: true,
+      cashInstead: true,
+    });
+  const counts = async () => [
+    await venue.db.$count(refunds),
+    await venue.db.$count(drawerEntries),
+    await venue.db.$count(drawerOpens),
+    await venue.db.$count(printJobs, eq(printJobs.kind, "drawer")),
+  ];
+  const before = await counts();
+  venue.db.run(sql`create trigger withdraw_drawer after insert on drawer_opens
+    begin update devices set cash_drawer_printer_id = null; end`);
+  try {
+    expect(await submit()).toMatchObject({
+      status: 409,
+      json: { code: "drawer.assignment_changed" },
+    });
+    expect(await counts()).toEqual(before);
+  } finally {
+    venue.db.run(sql`drop trigger withdraw_drawer`);
+  }
+  for (const result of await Promise.all([submit(), submit()]))
+    expect(result).toMatchObject({ status: 200, json: { balance: { overpaid: "0.00" } } });
+  expect(await submit("8.50")).toMatchObject({ json: { code: "submission.id_reused" } });
+  expect(await counts()).toEqual(before.map((n, i) => n + (i < 2 ? 2 : 1)));
+  expect(providerRefundsOf(a.id)).toEqual([]);
+  expect(providerRefundsOf(b.id)).toEqual([]);
+});
+
 it("checks a lost card answer only for the matching bill and a permitted cashier", async () => {
   const other = await dayCloseExcess();
   const { id, billId, clock, check, card } = await dashboardReservation();

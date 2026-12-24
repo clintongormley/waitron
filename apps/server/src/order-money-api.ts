@@ -128,6 +128,18 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
         if (typeof body.drawer !== "string") throw invalid("drawer");
         refund.drawer = body.drawer;
       }
+      if (body.split !== undefined) {
+        if (
+          body.split !== true ||
+          refund.drawer === undefined ||
+          refund.manualConfirmed ||
+          (refund.keptTip
+            ? refund.overpaid || Number(refund.appliedAmount)
+            : !refund.overpaid || Number(refund.tipAmount))
+        )
+          throw invalid("split");
+        refund.split = true;
+      }
       const personId = await withTransaction(deps.db, (tx) =>
         visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id),
       );

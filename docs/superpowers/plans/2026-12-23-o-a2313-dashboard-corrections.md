@@ -291,6 +291,7 @@ Comes after PR 2, but ask the watcher for its place in the order first: it rebui
   - Refund with none chosen sends nothing and puts "Choose where the cash comes from." in red under Cash from (new words). The cursor moves into the field, and Refund greys until one is chosen (DESIGN.md:498-500; 03d).
   - The drawer goes from the list while the window is open: the box refuses with `drawer.assignment_changed` before recording anything. The field empties, the list is read again, and "That drawer is unavailable." shows under it (new words, after "That printer is unavailable.", DESIGN.md:1775).
 - [ ] **The box.** A dashboard refund in cash carries a printer id or "none". A `PrinterLookup` that answers with the named drawer goes through `completeRefundReservation`, so the count's entry and the opening run the till's own code, with the refund's empty device matched as empty. "None" writes no entry, no `drawer_opens` row and no job. The rule on `drawer_opens` lets `bill_refund` and `tender_refund` have no device when they name a printer. `assertTakesCash` and `open-cash-drawer` belong to a device's profile, and the dashboard is not a device; the list keeps only drawers of tills whose profile may open them.
+- [ ] **One press across payments** (watcher, 24 December 03:51, lane F questions.md). The box refunds each payment's share in one transaction and queues one drawer opening for a named drawer. If any share is refused, nothing is given back. Repeating the request returns one answer for the whole amount. The till stays as it is.
 - [ ] **Opened once.** The drawer goes into the repeat check: both `refundFingerprint` (`bill-refunds.ts:132`) and `refundPrint` (`tender-refund-reservation.ts:143`), which is the one a settled bill uses. Only a dashboard request adds it, so a till's stays the same.
   - The window keeps one request id until it has an answer, and Refund is off while it waits. With no answer, "The box did not answer." shows and Check again replaces the choices (DESIGN.md:2593-2594), sending the same request with the same drawer.
   - Tests: two presses at once, a lost answer then Check again, a restart between them, the same id with another drawer or with none (`submission.id_reused`), and two computers at once (one refund, one opening, and the other sees "What this bill was paid over its total has changed."). Each counts one `drawer_opens` row and one `drawer` job.
@@ -316,6 +317,9 @@ Land-check:
 product: 450-700
 tests: 650-950
 files:
+- apps/server/src/tender-refund-types.ts
+- scripts/migration-baseline-epoch.json
+- docs/superpowers/plans/2026-12-23-o-a2313-dashboard-corrections.md
 - apps/dashboard/src/api/live-queries*.ts
 - apps/dashboard/src/api/orders-api.ts
 - apps/dashboard/src/document-printer-preference*.ts
