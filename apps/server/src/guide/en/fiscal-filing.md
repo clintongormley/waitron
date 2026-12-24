@@ -59,7 +59,8 @@ When AEAT refused a correction for a future date, the case asks for no day:
 **Send the replacement** issues the correction again, dated today.
 
 Once the box's time is right, AEAT holds the invoice and the bill is closed, Waitron does this by
-itself and **Alerts** says so. It waits for you if AEAT refuses the new one too.
+itself and **Alerts** says so. It waits for you if AEAT refuses the new one too, or if this box was
+restored from a backup or took over from another box after the refused correction was issued.
 
 When the refused simplified invoice
 is the credit issued when a receipt was made a full invoice, Fiscal filing offers its replacement

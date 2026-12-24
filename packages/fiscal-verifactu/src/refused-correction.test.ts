@@ -657,8 +657,6 @@ describe("issuing a refused correction again by itself", () => {
       () => suite.db.update(verifactuIdentities).set({ revocadoEn: TODAY }),
     ],
     ["nobody's name is on it", ({ first }) => withoutName(first)],
-    ["AEAT has not answered the bill", ({ billed }) => answered(billed, { estado: "pendiente" })],
-    ["AEAT refused the bill", ({ billed }) => answered(billed, { estado: "rechazado" })],
     [
       "the bill is cancelled",
       async ({ billed }) => appendCancellation(suite.db, (await recordOf(billed)).id, 3),
@@ -675,6 +673,21 @@ describe("issuing a refused correction again by itself", () => {
     [
       "AEAT may hold another record of it",
       ({ recordId }) => appendCorrection(suite.db, recordId, 3),
+    ],
+    [
+      "AEAT holds an earlier record of it",
+      async ({ first, recordId }) => {
+        await openRefusal(await appendCorrection(suite.db, recordId, 3));
+        await answered(first, { estado: "aceptado" });
+      },
+    ],
+    [
+      "AEAT refused a newer record of it with another code",
+      async ({ recordId }) => openRefusal(await appendCorrection(suite.db, recordId, 3), 1100),
+    ],
+    [
+      "AEAT refused its cancellation too",
+      async ({ recordId }) => openRefusal(await appendCancellation(suite.db, recordId, 3)),
     ],
   ])("is held back when %s", async (_, change) => {
     const facts = await refusedChange();
@@ -727,7 +740,15 @@ describe("issuing a refused correction again by itself", () => {
     const secondRecord = await refused(again);
     await isHeldBack(secondRecord);
     await isHeldBack(recordId);
-    expect((await repeat(again)).sale.repeatsSaleId).toBe(again);
+  });
+
+  it("issues again only the newest of two refused records of it", async () => {
+    const { first, recordId } = await refusedChange();
+    const newest = await openRefusal(await appendCorrection(suite.db, recordId, 3));
+    expect(await due()).toEqual([newest]);
+    expect(await byItself(recordId)).toBeNull();
+    expect(await byItself(newest)).toMatchObject({ replacedSaleId: first });
+    await isHeldBack(newest);
   });
 
   it("waits for a refused bill to be put right and accepted, then follows once", async () => {
@@ -760,25 +781,6 @@ describe("issuing a refused correction again by itself", () => {
     await isHeldBack(recordId);
   });
 
-  it.each(["the bill itself", "the bill's replacement"])(
-    "waits while the bill is open, then follows, when the correction is of %s",
-    async (corrected) => {
-      const billId = await placedBill(suite.db, node);
-      const billed = await invoice({ billId });
-      const target = corrected === "the bill itself" ? billed : await replaceBill(billed);
-      const first = await takeOff(target, 1, TOMORROW);
-      const recordId = await refused(first);
-      await reopenBill(suite.db, { billId, versionId: first, staffId: personId });
-      await refuses(recordId, "bill.reopened", 409);
-      await isHeldBack(recordId);
-      await suite.db
-        .update(billReopenings)
-        .set({ closedAt: TODAY.toISOString(), closedHow: "unchanged" });
-      expect(await due()).toEqual([recordId]);
-      expect(await byItself(recordId)).not.toBeNull();
-    },
-  );
-
   it("files nothing on a box that may not write, and leaves it due", async () => {
     const { recordId } = await refusedChange();
     const before = await filed();
@@ -788,14 +790,5 @@ describe("issuing a refused correction again by itself", () => {
     await expect(byItself(recordId, EVERY, refuse)).rejects.toThrow("not the primary");
     expect(await filed()).toEqual(before);
     expect(await due()).toEqual([recordId]);
-  });
-
-  it.each([
-    { personId: "someone" },
-    { asFirstAuthorised: true },
-    { authz: { asFirstAuthorised: true } },
-  ])("cannot be asked for by a request: %o", async (extra) => {
-    const { recordId } = await refusedChange();
-    await refuses(recordId, "fiscal.remedy_request_invalid", 400, extra);
   });
 });

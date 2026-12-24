@@ -192,7 +192,7 @@ async function askToSend(saleId: string, kind: string, emails: boolean, cookie: 
   });
 }
 
-/** Presses Send as the administrator, and it is sent. */
+/** Presses Send as the administrator, and it is issued. */
 async function press(saleId: string, kind = "repeat-correction", emails = false) {
   const answer = await askToSend(saleId, kind, emails, venue.adminDashboard);
   expect(answer.status, JSON.stringify(answer.json)).toBe(200);
@@ -511,16 +511,19 @@ function issuing({
   applies = () => true,
   waiting = () => false,
   settled = () => (waiting() ? 0 : Number.MAX_SAFE_INTEGER),
+  clock = venue.clock,
   ...delivery
 }: {
   applies?: () => boolean;
   waiting?: () => boolean;
   settled?: () => number;
+  clock?: OrderVenue["clock"];
   sendReplacement?: ReturnType<typeof replacementDelivery>["sendReplacement"];
 } = {}) {
   const real = replacementDelivery({ backend: venue.backend }, venue.cfg);
   const log = vi.fn();
   const seat = gateSeatOnStartClock(venue.backend, waiting);
+  const due = vi.fn(seat.refusedCorrectionsDue!.bind(seat));
   const reissue = vi.fn(seat.reissueRefusedCorrection!.bind(seat));
   const job: Job = refusedCorrectionJob(
     {
@@ -528,14 +531,14 @@ function issuing({
       recordGeneration: {
         nodeId: venue.cfg.nodeId,
         environment: "preproduction",
-        clock: venue.clock,
+        clock,
         requireClockConfirmed: () => {},
         requireWritable: () => {},
       },
       replacementDelivery: { ...real, ...delivery },
     },
     {
-      refusedCorrectionsDue: seat.refusedCorrectionsDue!.bind(seat),
+      refusedCorrectionsDue: due,
       reissueRefusedCorrection: reissue,
     },
     { refusalsSettledTo: settled },
@@ -543,12 +546,12 @@ function issuing({
     log,
   );
   const pass = () => job.pass({ now: new Date(), signal: new AbortController().signal });
-  return { job, log, pass, reissue };
+  return { job, log, pass, due, reissue };
 }
 
 const count = (rows: ReturnType<typeof sql>) =>
   venue.db.all<{ n: number }>(sql`select count(*) as n from ${rows}`)[0]!.n;
-/** Everything issuing a correction again by itself writes. */
+/** What issuing a correction again by itself adds, one row in each. */
 const written = () => ({
   sales: count(sql`sales`),
   records: count(sql`verifactu_records`),
@@ -639,25 +642,51 @@ it("issues one when two passes run at once", async () => {
   expect(written()).toEqual(oneMore(before));
 });
 
-it("issues nothing while the box's time is unconfirmed, and then one", async () => {
-  await refusedOne();
-  const before = written();
-  let waiting = true;
-  const { pass, log } = issuing({ waiting: () => waiting });
-  await pass();
-  expect(written()).toEqual(before);
+it.each(["before its turn to write", "while its refusals stay settled"])(
+  "holds, and issues one at the next pass, when the box's time stops being confirmed %s",
+  async (moment) => {
+    await refusedOne();
+    const before = written();
+    const looks = [Number.MAX_SAFE_INTEGER, 0];
+    const lost = issuing(
+      moment === "before its turn to write"
+        ? { settled: () => looks.shift()! }
+        : // As while a clock set is with the host.
+          { waiting: () => true, settled: () => Number.MAX_SAFE_INTEGER },
+    );
+    await lost.pass();
+    expect(lost.reissue).toHaveBeenCalledTimes(1);
+    expect(lost.log).not.toHaveBeenCalled();
+    expect(written()).toEqual(before);
 
-  // The time stops being confirmed once the pass has found it due.
-  const looks = [Number.MAX_SAFE_INTEGER, 0];
-  const lost = issuing({ settled: () => looks.shift()! });
-  await lost.pass();
-  expect(looks).toEqual([]);
-  expect(written()).toEqual(before);
+    await issuing().pass();
+    expect(written()).toEqual(oneMore(before));
+  },
+);
 
-  waiting = false;
-  await pass();
-  expect(written()).toEqual(oneMore(before));
-  expect(log).not.toHaveBeenCalled();
+it("dates it by the clock it checked, when the clock jumps right after the check", async () => {
+  const first = await refusedOne();
+  const today = venue.clock.now().instant;
+  let jumped = 0;
+  const clock = {
+    ...venue.clock,
+    now: () => ({
+      ...venue.clock.now(),
+      instant: new Date(today.getTime() + jumped * 24 * 60 * 60_000),
+    }),
+  };
+  let looks = 0;
+  const settled = () => {
+    // The first look finds it due; the second is the check made before filing it.
+    if (++looks === 2) queueMicrotask(() => (jumped = 3));
+    return Number.MAX_SAFE_INTEGER;
+  };
+  await issuing({ clock, settled }).pass();
+
+  expect(jumped).toBe(3);
+  const [day, month, year] = records.filedInvoiceOf(venue.db, repeatOf(first)!).issuedOn.split("-");
+  const madrid = today.toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
+  expect(`${year}-${month}-${day}`).toBe(madrid);
 });
 
 it.each(["that stepped down", "no longer the main box", "unchanged (control)"])(
@@ -666,7 +695,7 @@ it.each(["that stepped down", "no longer the main box", "unchanged (control)"])(
     const first = await refusedOne();
     const before = written();
     let main = true;
-    const { job, reissue } = issuing({ applies: () => main });
+    const { job, due, reissue } = issuing({ applies: () => main });
     const runner = createJobRunner({ now: () => new Date(), log: () => {} });
     let release!: () => void;
     let holding!: () => void;
@@ -678,9 +707,8 @@ it.each(["that stepped down", "no longer the main box", "unchanged (control)"])(
     await held;
     const pass = vi.spyOn(job, "pass");
     runner.add(job);
-    await vi.waitFor(() => expect(pass).toHaveBeenCalled());
     // The due list is read outside the turn, so only the write is left to wait for it.
-    await new Promise((resolve) => setTimeout(resolve, 50));
+    await vi.waitFor(() => expect(due.mock.settledResults[0]?.type).toBe("fulfilled"));
     if (change === "that stepped down") runner.signalStepdown();
     if (change === "no longer the main box") main = false;
     release();

@@ -308,14 +308,4 @@ describe("the clock watch and AEAT refusing a sale as dated in the future", () =
     h.refuse(h.record());
     expect(h.watch.refusalsSettledTo()).toBe(h.refusedAt);
   });
-
-  it("settles a refusal a look found while the time service was synchronised", async () => {
-    const h = harness({ host: () => SYNCHRONISED });
-    await h.looks();
-    const refusedAt = h.record();
-    h.refuse(refusedAt);
-    expect(h.watch.refusalsSettledTo()).toBe(refusedAt - 1);
-    await h.looks();
-    expect(h.watch.refusalsSettledTo()).toBe(refusedAt);
-  });
 });

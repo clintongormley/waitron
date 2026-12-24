@@ -54,7 +54,12 @@ export function repeatRemedy(
 
 /** The refused corrections nobody needs to decide on. Only this installation's, so a box restored
  * from an older copy files none; and never a repeat, so each is issued again by itself once. */
-async function dueCorrections(tx: Transaction, nodeId: NodeId, upToPosition: number) {
+async function dueCorrections(
+  tx: Transaction,
+  nodeId: NodeId,
+  upToPosition: number,
+  recordId?: string,
+) {
   const sifId = await openSifId(tx, nodeId);
   if (sifId === undefined) return [];
   const e = verifactuSubmissions;
@@ -69,8 +74,14 @@ async function dueCorrections(tx: Transaction, nodeId: NodeId, upToPosition: num
       and ${r.nodeId} = ${nodeId} and ${r.sifId} = ${sifId} and ${r.secuencia} <= ${upToPosition}
       and ${sales.repeatsSaleId} is null and ${sales.authorizedBy} is not null
       and ${REPEATABLE_CORRECTION} and ${EVERY_FILING_REFUSED}
+      and not exists (
+        select 1 from verifactu_records later indexed by verifactu_records_sale_idx
+        where later.sale_id = ${r.saleId}
+          and (later.corrects_registro_id = ${r.id} or later.tipo_registro = 'anulacion')
+      )
       and ${heldByAeat(sql`${sales.correctsSaleId}`)}
       and ${reopenedBillOf(sales.correctsSaleId)} is null
+      ${recordId === undefined ? sql`` : sql`and ${e.registroId} = ${recordId}`}
     order by ${r.secuencia}
   `);
 }
@@ -88,8 +99,7 @@ export async function reissueRefusedCorrection(
   backend: VerifactuBackend,
   { recordId, upToPosition, ...generation }: RefusedCorrectionInput & { environment: Entorno },
 ): Promise<ReissuedCorrection | null> {
-  const due = await dueCorrections(tx, generation.nodeId, upToPosition);
-  const found = due.find(({ id }) => id === recordId);
+  const [found] = await dueCorrections(tx, generation.nodeId, upToPosition, recordId);
   if (found === undefined) return null;
   let issued: ReissuedCorrection | null = null;
   await applyCorrectiveInvoice(tx, {

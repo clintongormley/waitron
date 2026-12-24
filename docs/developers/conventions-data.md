@@ -4954,7 +4954,9 @@ How it moves (A1420 plan D3; A1506 plan row 3):
   the watch this box's chain (`boot.start-clock-gate.test.ts`), and the tests are
   `apps/server/src/clock-watch.future-date.test.ts`. The cause and `refusedOn` reach the bell's
   alert, and the cause the till's notice and Box status's **Clock** row, which say the tax agency
-  refused a sale and offer no device count.
+  refused a sale and offer no device count. The watch's `refusalsSettledTo()` tells the job that issues
+  refused corrections again (`apps/server/src/refused-correction-job.ts`) the highest position whose
+  refusal needs no more checking of the time: zero while the start waits or a jump is unchecked.
 
 A confirmation that sets nothing writes a log line and no row. Each confirmation keeps the chain
 heads it was made at, read through the seat's optional `recordHeads?(tx)` (`packages/fiscal/src/backend.ts`).
@@ -4963,7 +4965,8 @@ heads it was made at, read through the seat's optional `recordHeads?(tx)` (`pack
 seat. The gate holds on a box that files records while the start waits, and also while a clock set
 is with the host, whatever the start's status. While the gate holds, its `refuseUntilRecordable` throws `clock.unconfirmed` (409, no
 params), so every route that calls it refuses before any card reader, refund send or drawer job;
-and its writers (`recordSale`, `recordVoid`, `recordCorrection`, `recordCredit`) throw
+and its writers (`recordSale`, `recordVoid`, `recordCorrection`, `recordCredit`,
+`reissueRefusedCorrection`) throw
 the same, so no path through the seat writes a record. Both wrappers are needed: the plan's R6 run
 showed that wrapping the writers alone charged a card and then answered `507`. A card already
 charged when a writer refuses is answered `507 sale.charged_not_recorded` with reason

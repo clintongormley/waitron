@@ -240,7 +240,7 @@ Route: Missing in the searched server routes: a filing-case decision action. The
 _2026-11-15 (A1407): the same replacement is built for a full invoice refused for a future date, as an R4 "S" naming the same customer, but switched off until full invoices' correctives get a series of their own (adviser question S14 is answered: they may not share the tickets' corrective series) and the probe on AEAT's test service has run, so the page still offers it for an invoice AEAT refused for a future date only when that invoice is simplified. A corrective refused for a future date (`1112`) has no fix on the page, and a refusal about the customer block (AEAT `1193`, `2001`) has no writer at all._
 _2026-11-23: full invoices' correctives now have a series of their own; the R4 "S" stays switched off until the probe on AEAT's test service has run._
 _2026-12-01 (A1407): AEAT's test service accepted the R4 "S" (verifactu run 46607297856) and the owner switched it on: the page now offers the replacement for a full invoice refused for a future date too._
-_2026-12-24: the page now offers to issue a correction refused for a future date again, dated today; the customer block still has no writer._
+_2026-12-24: the page now offers to issue a correction refused for a future date again, dated today, and the box also does it by itself once its time is right, AEAT holds the bill and the bill is closed; the customer block still has no writer._
 
 ### `fiscal.respuesta_descuadrada`
 

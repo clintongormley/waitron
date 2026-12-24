@@ -481,7 +481,7 @@ Unless an example names the document it starts from, it starts from one ticket, 
   The tax agency's test service accepted both replacements: a full invoice and a credit, each refused as dated in the future, then an R4 "S" replacing the full invoice and an R5 "S" replacing the credit, in that order.
 
   *Are the R4 by substitution for the full invoice and the R5 by substitution for the credit the right documents here?*
-- **A correction the tax agency refused as dated in the future** (added 24 December). The server's clock can also run ahead when money is given back. The tax agency then refuses the corrective (error 1112) and holds no record of it. An administrator can now have Waitron issue it again: a new corrective dated the day it is made, naming the refused corrective, not the ticket. It states the ticket as it stands now, and as replaced the ticket without the refused change. For example, a meal and a refund on 30 March, with the clock a day ahead when the refund is made, put right on 1 April:
+- **A correction the tax agency refused as dated in the future** (added 24 December). The server's clock can also run ahead when money is given back. The tax agency then refuses the corrective (error 1112) and holds no record of it. Waitron now issues it again, by itself once the server's clock is right or when an administrator asks: a new corrective dated the day it is made, naming the refused corrective, not the ticket. It states the ticket as it stands now, and as replaced the ticket without the refused change. For example, a meal and a refund on 30 March, with the clock a day ahead when the refund is made, put right on 1 April:
   1. A/40, F2, dated 30 March: €25.95 (base €23.59, VAT €2.36). Accepted.
   2. R/25, R5 "S", dated 31 March, date of operation 30 March: €15.95 (base €14.50, VAT €1.45). Names A/40; states €25.95 as replaced. The tax agency refuses it (error 1112).
   3. R/26, R5 "S", dated 1 April, date of operation 30 March: €15.95 (base €14.50, VAT €1.45). Names R/25; states €25.95 as replaced. Its paper says it replaces R/25 in full and gives −€10.00 as the amount of the correction.
@@ -837,7 +837,7 @@ Nota: ____
   El entorno de pruebas de la AEAT aceptó las dos sustituciones: una factura completa y un abono, rechazados ambos por tener fecha futura, y después una R4 "S" que sustituye a la factura completa y una R5 "S" que sustituye al abono, en ese orden.
 
   *¿Son la R4 por sustitución para la factura completa y la R5 por sustitución para el abono los documentos correctos en este caso?*
-- **Una rectificativa que la AEAT rechazó por tener fecha futura** (añadida el 24 de diciembre). El reloj del servidor también puede ir adelantado cuando se devuelve dinero. La AEAT rechaza entonces la rectificativa (error 1112) y no guarda ningún registro de ella. Ahora un administrador puede hacer que Waitron la expida de nuevo: una nueva rectificativa con fecha del día en que se hace, que identifica la rectificativa rechazada, no el tique. Recoge el tique tal como queda ahora y, como importes sustituidos, el tique sin el cambio rechazado. Por ejemplo, una comida y una devolución del 30 de marzo, con el reloj un día adelantado al hacer la devolución, que se corrige el 1 de abril:
+- **Una rectificativa que la AEAT rechazó por tener fecha futura** (añadida el 24 de diciembre). El reloj del servidor también puede ir adelantado cuando se devuelve dinero. La AEAT rechaza entonces la rectificativa (error 1112) y no guarda ningún registro de ella. Ahora Waitron la expide de nuevo, por sí solo cuando el reloj del servidor es correcto o cuando lo pide un administrador: una nueva rectificativa con fecha del día en que se hace, que identifica la rectificativa rechazada, no el tique. Recoge el tique tal como queda ahora y, como importes sustituidos, el tique sin el cambio rechazado. Por ejemplo, una comida y una devolución del 30 de marzo, con el reloj un día adelantado al hacer la devolución, que se corrige el 1 de abril:
   1. A/40, F2, con fecha de 30 de marzo: 25,95 € (base 23,59 €, cuota 2,36 €). Aceptada.
   2. R/25, R5 "S", con fecha de 31 de marzo, fecha de operación 30 de marzo: 15,95 € (base 14,50 €, cuota 1,45 €). Identifica A/40; importes sustituidos: 25,95 €. La AEAT la rechaza (error 1112).
   3. R/26, R5 "S", con fecha de 1 de abril, fecha de operación 30 de marzo: 15,95 € (base 14,50 €, cuota 1,45 €). Identifica R/25; importes sustituidos: 25,95 €. Su papel dice que sustituye íntegramente a R/25 e indica −10,00 € como importe de la rectificación.
@@ -1096,7 +1096,8 @@ verifactu run [48778153690](https://github.com/waitron-io/verifactu/actions/runs
 and B). Copy it into the shared Google Doc before sending.
 
 Question 17's last point, a correction the tax agency refused as dated in the future, was added in
-both parts on 24 December, when Waitron began to let an administrator issue one again. The example's
+both parts on 24 December, when Waitron began to issue one again, by itself or when an administrator
+asks. The example's
 figures are those of the plan's pictures; its dates are made up so that the quarter question arises.
 AEAT's test service accepted both kinds, for a ticket and a full invoice, in verifactu run
 [51319488018](https://github.com/waitron-io/verifactu/actions/runs/51319488018); that run does not

@@ -51,7 +51,7 @@ const INCIDENT_CODE_SOURCES = [
   "packages/payments/src/reconcile.ts",
 ];
 
-/** Dotted literals in those files that are thrown, logged or name a permission, never recorded. */
+/** Dotted literals in those files that are thrown, logged or name a permission or a job, never recorded. */
 const NOT_RECORDED = new Set([
   "authorization.not_permitted",
   "bill.refund_in_progress",

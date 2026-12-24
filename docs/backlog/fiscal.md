@@ -1186,6 +1186,12 @@ review of #5763):
 
 ## Decisions and deliberate limits
 
+**The box issues a refused correction again by itself (owner, 2026-12-22, "By itself
+(Recommended)").** Once for each correction AEAT refused for a future date
+(`apps/server/src/refused-correction-job.ts`). A person presses Send when AEAT refuses the new one
+too, when the refused one is not on the box's current installation (a restore, a takeover or a change
+of producer since it was issued), or when no name is stored on it.
+
 **A wrong VAT rate goes on a report for the accountant (owner, D6 and D12, 2026-11-16, after the
 adviser's answers 1.12 and 1.13, [Parts B6 and B13](../compliance/2026-11-15-adviser-answers.md);
 owner, 2026-11-18).** Moved here from the A1659 backlog entry, deleted once the

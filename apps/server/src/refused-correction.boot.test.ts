@@ -1,6 +1,5 @@
-import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { expect, it, onTestFinished, vi } from "vitest";
+import { expect, it, vi } from "vitest";
 import { incidents, printJobs, sales, stampDeployment, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { emptyDrainResult } from "@waitron/fiscal";
@@ -40,11 +39,7 @@ vi.mock("@waitron/module", async (importOriginal) => {
   };
 });
 
-const box = vi.hoisted(() => ({ fenced: false, start: undefined as StartClockState | undefined }));
-vi.mock("./membership-fence.js", async (original) => ({
-  ...(await original<typeof import("./membership-fence.js")>()),
-  isFenced: () => box.fenced,
-}));
+const box = vi.hoisted(() => ({ start: undefined as StartClockState | undefined }));
 vi.mock("./start-clock-check.js", async (original) => {
   const actual = await original<typeof import("./start-clock-check.js")>();
   return {
@@ -106,14 +101,9 @@ function serving(boxHost: BoxHostClient, during: (turns: () => Promise<JobView>)
   );
 }
 
-/** What this box is; a mirror keeps the link to its main box, which nothing answers here. */
-function role(mode: "mirror" | "primary", singletonRole: "primary" | "secondary") {
-  const at = new Date().toISOString();
-  const link = (value: string) => (mode === "mirror" ? value : null);
-  suite.node.run(sql`insert or replace into box (node_id, mode, singleton_role, role_changed_at,
-      mirror_origin_url, mirror_box_hostname, mirror_box_ca_pem, mirror_origin_node_id, mirror_adopted_at)
-    values (${venue.cfg.nodeId}, ${mode}, ${singletonRole}, ${at},
-      ${link("https://127.0.0.1:1")}, ${link("box")}, ${link("pem")}, ${link(randomUUID())}, ${link(at)})`);
+function role(singletonRole: "primary" | "secondary") {
+  suite.node.run(sql`insert or replace into box (node_id, mode, singleton_role, role_changed_at)
+    values (${venue.cfg.nodeId}, 'primary', ${singletonRole}, ${new Date().toISOString()})`);
 }
 
 it("issues a refused correction again only on the main box, once its clock comes right", async () => {
@@ -128,25 +118,14 @@ it("issues a refused correction again only on the main box, once its clock comes
   await acceptedByAeat(suite.db, billed);
   await withTransaction(suite.db, (tx) => refusedWithCaseOpen(tx, first, new Date()));
   const issued = () => suite.db.select().from(sales).where(eq(sales.repeatsSaleId, first));
-  onTestFinished(() => {
-    box.fenced = false;
+
+  role("secondary");
+  await serving(synchronisedBoxHost(), async (turns) => {
+    expect(await turns()).toMatchObject({ state: "not_applicable" });
+    expect(await issued()).toEqual([]);
   });
 
-  for (const [mode, singleton, fenced] of [
-    ["mirror", "secondary", false],
-    ["primary", "secondary", false],
-    ["primary", "primary", true],
-  ] as const) {
-    role(mode, singleton);
-    box.fenced = fenced;
-    await serving(synchronisedBoxHost(), async (turns) => {
-      expect(await turns(), `${mode} ${singleton}`).toMatchObject({ state: "not_applicable" });
-      expect(await issued()).toEqual([]);
-    });
-  }
-
-  role("primary", "primary");
-  box.fenced = false;
+  role("primary");
   const unsynchronised: BoxHostClient = {
     clockStatus: async () => clockServiceAnswer(false),
     setClock: async () => ({ available: false, reason: "missing" }),

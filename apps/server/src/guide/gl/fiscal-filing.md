@@ -67,7 +67,9 @@ Se a AEAT rexeitou unha rectificación por levar unha data futura, o caso non pi
 **Envía a substitución** volve emitir a rectificación, con data de hoxe.
 
 Cando a hora do servidor é correcta, a AEAT ten a factura e a conta está pechada, Waitron faino
-automaticamente e indícao en **Avisos**. Se a AEAT tamén rexeita a nova, espera a que o fagas ti.
+automaticamente e indícao en **Avisos**. Waitron espera a que o fagas ti se a AEAT tamén rexeita a
+nova ou se, despois de emitirse a rectificación rexeitada, este servidor se restaurou desde unha
+copia de seguridade ou substituíu outro servidor.
 
 Se a factura simplificada rexeitada é o abono que se emitiu ao converter un tícket en
 factura completa, **Envío á AEAT** só ofrece substituílo cando a AEAT xa ten tanto o tícket
