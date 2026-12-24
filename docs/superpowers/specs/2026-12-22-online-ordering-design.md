@@ -116,6 +116,10 @@ seat.
 - Settings: on or off, the counter orders go to, preparation time, minutes between times, most orders at each time. Hours
   and menus are those of that counter's department. Orders are always takeaway, whatever the department's own
   setting (**my call**); today a department with a fixed setting refuses anything else, so an online order needs to be allowed past it.
+- **First collection** (owner, 24 December). Allow the full preparation time from opening and after
+  each break or counter closure. With a 12:00 opening, 20 minutes to prepare and 15 minutes between
+  times, offer 12:20, then 12:30, 12:45 and so on. When one period follows another without a break,
+  the kitchen is already open. Keep the changeover time. The usual limits and last orders still apply.
 - **Now** counts towards the nearest time's limit.
 - **The menu is the one for the time of collection, not the time of ordering.** The existing read for a zone's menus already takes a
   moment in time and finds that period. Three later checks use the present moment and must use the collection time instead: which

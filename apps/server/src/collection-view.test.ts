@@ -292,7 +292,7 @@ it("says what can be collected before opening, open, closed and off, in one read
     at: at(wanted).toISOString(),
     menuVersionId,
   });
-  const later = [time("13:00"), time("14:00"), time("18:00", evening)];
+  const later = [time("13:00"), time("14:00"), time("18:11", evening)];
   const [lunchMenu, eveningMenu] = [noon, evening].map((menuVersionId) => ({
     menuVersionId,
     names: expect.any(Object),
@@ -305,10 +305,10 @@ it("says what can be collected before opening, open, closed and off, in one read
   };
   const none = { now: null, times: [], soldOut: { products: [], optionLabels: [] } };
   const closed = { menus: [lunchMenu], menuVersionId: noon, ...none };
-  const opensAt = "2026-10-06T10:00:00.000Z";
+  const opensAt = "2026-10-06T10:11:00.000Z";
   const now = { readyAt: at("12:41").toISOString(), menuVersionId: noon };
   const states: [string, object][] = [
-    ["08:00", { ...both, now: null, times: [time("12:00"), ...later] }],
+    ["08:00", { ...both, now: null, times: [time("12:11"), ...later] }],
     ["12:30", { ...both, now, times: later }],
     ["20:30", { ...closed, ordering: { state: "closed", opensAt } }],
   ];

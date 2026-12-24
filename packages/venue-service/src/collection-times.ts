@@ -47,7 +47,8 @@ export function collectionTimes(
 ): CollectionTime[] {
   const { settings, closed, counts, routes } = options;
   const at = Date.parse(service.clock.at);
-  const ready = at + settings.preparationMinutes * 60000;
+  const preparation = settings.preparationMinutes * 60000;
+  const ready = at + preparation;
   if (!Number.isSafeInteger(settings.intervalMinutes) || settings.intervalMinutes < 1)
     throw new RangeError("Invalid collection interval");
   const step = settings.intervalMinutes * 60000;
@@ -68,11 +69,24 @@ export function collectionTimes(
     start: instant(run.start),
     end: instant(run.end),
   }));
-  const slots: number[] = [];
-  for (const { run, start, end } of runs) {
-    if (!run.menuIds[0]) continue;
-    for (let slot = start; slot < end; slot += step) if (open(slot)) slots.push(slot);
-  }
+  let opening = 0;
+  const periods = runs.map(({ run, start, end }, index) => {
+    if (runs[index - 1]?.end !== start) opening = start;
+    const first = opening + preparation;
+    const candidates = new Set([first, ...closures.map((range) => range.end + preparation)]);
+    for (let slot = start; slot < end; slot += step) candidates.add(slot);
+    const offered = [...candidates]
+      .filter(
+        (slot) =>
+          slot >= start &&
+          slot < end &&
+          slot >= first &&
+          !closures.some((range) => range.start <= slot && slot < range.end + preparation),
+      )
+      .sort((a, b) => a - b);
+    return { run, start, end, offered };
+  });
+  const slots = periods.flatMap(({ run, offered }) => (run.menuIds[0] ? offered : []));
   if (!slots.length) return [];
   const nearest = (when: number) =>
     slots.reduce((best, slot) => (Math.abs(slot - when) <= Math.abs(best - when) ? slot : best));
@@ -85,7 +99,7 @@ export function collectionTimes(
     const slot = nearest(when);
     booked.set(slot, (booked.get(slot) ?? 0) + orders);
   }
-  for (const { run, start, end } of runs) {
+  for (const { run, start, end, offered } of periods) {
     const menuId = run.menuIds[0];
     if (!menuId) continue;
     if (ready >= end) continue;
@@ -94,7 +108,7 @@ export function collectionTimes(
     );
     const cutoff = stops.length ? Math.min(end, Math.max(...stops)) : end;
     const offer = (wanted: number, counted: number, now: boolean) => {
-      const starts = wanted - settings.preparationMinutes * 60000;
+      const starts = wanted - preparation;
       const countedAt = new Date(counted).toISOString();
       if (starts >= cutoff || !open(wanted)) return;
       ((booked.get(counted) ?? 0) >= settings.limit ? full : times).push({
@@ -106,7 +120,7 @@ export function collectionTimes(
       });
     };
     if (start <= ready && openNow) offer(ready, nearest(ready), true);
-    for (let wanted = start; wanted < end; wanted += step) {
+    for (const wanted of offered) {
       if (wanted > ready || (wanted === ready && !openNow)) offer(wanted, wanted, false);
     }
   }

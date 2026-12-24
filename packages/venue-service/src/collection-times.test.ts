@@ -93,18 +93,34 @@ it("counts Now against the nearest slot even when the next menu starts there", (
   });
 });
 
-it("offers later times before opening, skipping the counter's closure", () => {
+it("allows preparation once per continuous service and restarts it after a gap or closure", () => {
+  const run = service.runs[0]!;
+  const runs = [
+    { ...run, start: 480, end: 540 },
+    { ...run, start: 540, end: 600, menuIds: ["second"] },
+    { ...run, start: 615, end: 625 },
+  ];
+  const before = { ...service, runs, minute: 420, clock: { ...service.clock, at: time("11:00") } };
+  const times = collectionTimes(before, {
+    ...options,
+    settings: { ...settings, preparationMinutes: 20 },
+    closed: [{ startsAt: "13:10", endsAt: "13:20" }],
+  });
+  expect(times.map((t) => t.wantedAt)).toEqual(
+    ["12:20", "12:30", "12:45", "13:00", "13:40", "13:45"].map(time),
+  );
+  expect(times[3]).toMatchObject({ menuId: "second", startsAt: time("12:40") });
+});
+
+it("offers nothing when reopening leaves no time before last orders", () => {
   const before = { ...service, minute: 1080, clock: { ...service.clock, at: time("22:00") } };
   const closed = [{ startsAt: "23:45", endsAt: "00:15" }];
-  expect(collectionTimes(before, { ...options, closed }).map((t) => t.wantedAt)).toEqual([
-    time("23:30"),
-    time("00:15"),
-  ]);
+  expect(collectionTimes(before, { ...options, closed }).map((t) => t.wantedAt)).toEqual([]);
 });
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 
-it("lists only published menus today and gives tomorrow's opening as a label after service", () =>
+it("lists only published menus today and gives tomorrow's first collection as a label after service", () =>
   withTransaction(suite.db, async (tx) => {
     const v = await setMenuFixture(tx);
     await tx.update(floorZones).set({ orderStart: "counter" });
@@ -118,15 +134,15 @@ it("lists only published menus today and gives tomorrow's opening as a label aft
       { menu: "Dinner", startsAt: "20:00", endsAt: "23:00" },
     ]);
     const today = await read(v.midday);
-    expect(today.times).toHaveLength(12);
+    expect(today.times).toHaveLength(11);
     expect(today.times[0]).toMatchObject({
       menuId: v.dinner,
-      wantedAt: "2026-10-05T18:00:00.000Z",
+      wantedAt: "2026-10-05T18:15:00.000Z",
     });
     await v.publish();
     const late = await read(new Date("2026-10-05T21:15:00Z"));
     expect(late.times).toEqual([]);
-    expect(late.reopensAt).toBe("2026-10-06T10:00:00.000Z");
+    expect(late.reopensAt).toBe("2026-10-06T10:15:00.000Z");
     expect(late.menu?.menuId).toBe(v.lunch);
   }));
 
@@ -189,15 +205,19 @@ it("offers the saved counter's interval and limit only while collection is on", 
     await configure(0, 5, 1);
     await reserve("abandoned");
     await reserve("settled", true);
-    expect((await justAfter()).times[0]).toMatchObject({ now: true, countedAt: slot });
+    expect((await justAfter()).times[0]).toMatchObject({
+      now: true,
+      countedAt: "2026-10-05T18:05:00.000Z",
+    });
     await reserve("open");
     expect((await justAfter()).times[0]?.wantedAt).toBe("2026-10-05T18:30:00.000Z");
     await configure(1, 20, 2);
-    expect((await read()).times[0]?.wantedAt).toBe(slot);
+    const first = "2026-10-05T18:20:00.000Z";
+    expect((await read()).times[0]?.wantedAt).toBe(first);
     await reserve("settled");
     const result = await read();
     expect(result).toMatchObject({ enabled: true, zoneId: v.zoneId, preparationMinutes: 20 });
-    expect(result.full.map((t) => t.wantedAt)).toEqual([slot]);
+    expect(result.full.map((t) => t.wantedAt)).toEqual([first]);
     expect(result.times).toHaveLength(5);
     expect(result.times[0]).toMatchObject({
       wantedAt: "2026-10-05T18:30:00.000Z",
@@ -209,22 +229,22 @@ it("offers the saved counter's interval and limit only while collection is on", 
 
 it("reports full times apart from the times still offered, leaving out closed and stopped ones", () => {
   const counts = new Map([
-    [time("23:45"), 2],
+    [time("00:15"), 2],
     [time("00:00"), 2],
     [time("00:30"), 2],
   ]);
   const before = { ...service, minute: 1080, clock: { ...service.clock, at: time("22:00") } };
-  const closed = [{ startsAt: "23:45", endsAt: "00:00" }];
+  const closed = [{ startsAt: "23:50", endsAt: "00:00" }];
   const full: ReturnType<typeof collectionTimes> = [];
   const times = collectionTimes(before, { ...options, closed, counts }, full);
-  expect(times.map((t) => t.wantedAt)).toEqual([time("23:30"), time("00:15")]);
+  expect(times.map((t) => t.wantedAt)).toEqual([time("23:45")]);
   expect(full).toEqual([
     {
       now: false,
       menuId: "supper",
-      wantedAt: time("00:00"),
-      startsAt: time("23:45"),
-      countedAt: time("00:00"),
+      wantedAt: time("00:15"),
+      startsAt: time("00:00"),
+      countedAt: time("00:15"),
     },
   ]);
 });
@@ -322,6 +342,6 @@ it("keeps a live time while any station making the menu's guest dishes still tak
     for (const id of [v.soup, toast!.id]) await updateProduct(tx, id, { available: false });
     const closed = new Date("2026-10-05T21:15:00Z");
     expect((await readCollectionTimes(tx, closed, { live: true })).reopensAt).toBe(
-      "2026-10-06T10:00:00.000Z",
+      "2026-10-06T10:15:00.000Z",
     );
   }));

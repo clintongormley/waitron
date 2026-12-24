@@ -101,6 +101,8 @@ Selecciona un bloque para cambiar o rol ou o número de persoas. Arrastra o bord
 
 Abre **Períodos** en **Configuración do local**, a carón de **Calendario**. Escolle unha fila para editala ou preme **Engade un período** para crear un. Para manter a lista aberta mentres editas nun ordenador, preme co botón dereito na fila ou en **Edita** no menú **⋮** e abre a ligazón noutra lapela. Usa o menú **⋮** da fila para editar ou eliminar o período. Nunha semana habitual ou nun día especial, preme no lapis a carón do período para editar os detalles. Abre a ligazón do lapis noutra lapela para editalo en **Períodos**.
 
+Para os pedidos para recoller, conta co tempo de preparación ao abrir e despois de cada pausa. Se abres ás 12:00 e fixas 20 minutos de preparación e 15 minutos entre recollidas, os clientes poden escoller as 12:20, as 12:30, as 12:45 e así sucesivamente. Se o seguinte período comeza ás 16:00 sen pausa, poden recoller o pedido ás 16:00.
+
 Publica a carta Terraza e abre Mediodía en **Períodos**. En **Carta por zona**, escolle Terraza para a terraza e preme **Garda**. Deixa o comedor en **Herdar** para usar a **Carta para a clientela** do período.
 
 Abre **Cor** para ver que outros períodos do departamento usan cada cor. O editor de temporadas amosa que outras temporadas usan cada cor.
