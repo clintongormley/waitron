@@ -87,12 +87,13 @@ header is the only part of this notice that reaches `/etc/apparmor.d`.
 The dashboard, till and setup web apps, served from `/app/web/` in the image, carry icon paths
 adapted from Google's Material Symbols icon set (<https://fonts.google.com/icons>), Copyright
 Google, licensed under the Apache License, Version 2.0: some of the dashboard's icons in
-`apps/dashboard/src/icons.ts`, the shared `account-person` and `menu-retry` paths in
+`apps/dashboard/src/icons.ts`, the shared `account-person` path in
 `packages/ui-core/src/components/wt-icon.ts`, the shared `check` path in `packages/ui/src/components/wt-icon.ts`
 used by choice tiles and dropdowns, the shared `home` path there used by the till menu's path, the shared `backspace` path there drawn on the till keypad's backspace key, and the `allergies`
 mark in `packages/ui-core/src/nutrition-icons.ts`, registered by the dashboard and till.
 The shared action menus, the shared `pencil` icon (which reuses the menus' `menu-edit` path) and the
-Help switch use outlined paths in `packages/ui/src/components/wt-icon.ts`
+Help switch use outlined paths in `packages/ui/src/components/wt-icon.ts`,
+`packages/ui-core/src/components/wt-icon.ts` (for `menu-retry`)
 and `packages/ui/src/components/wt-help-switch.ts`, adapted from Google material-design-icons
 revision `10ecc14790612ca8fd164e3f4ffe9c16fc50d5b7`.
 The source notes beside these paths identify their licences.
