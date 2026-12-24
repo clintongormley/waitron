@@ -68,7 +68,7 @@ Les caixes vinculades al servidor de preparació continuen cobrant vendes de pr�
 Repassa esta llista al tauler del servidor nou.
 
 - **Cartes:** les cartes importades arriben sense publicar, excepte les que s’hagen publicat en connectar amb Cloud. Obri cadascuna de les que continuen sense publicar, tria **Revisa i publica** i després **Publica ara**.
-- **Horari:** obri **Calendari** i comprova l’horari de les quatre [temporades](opening-hours.md#seasons). Si no el vas canviar durant la preparació, és de 10:00 a mitjanit, cada dia. Fora del teu horari, la caixa no té carta.
+- **Horari:** obri **Calendari** i comprova l’horari de les quatre [temporades](opening-hours.md#seasons). Si no el vas canviar durant la preparació, és de 10:00 a mitjanit, cada dia.
 - **Impressores:** les impressores importades estan desactivades. [Torna a afegir-les una per una](printers.md#add-printer) i comprova a **Estacions de preparació** que cada estació té una impressora o una pantalla. Un plat enviat a una estació sense cap de les dos no arriba a la cuina.
 - **Dispositius:** a cada caixa, mòbil i tauleta, [instal·la el certificat del servidor nou](table-service.md#certificate-trust) i [vincula el dispositiu](devices.md#add-a-device). Després comprova a **Dispositius** quina impressora utilitza cada caixa. Si has restablit el mateix servidor, el certificat no ha canviat i només cal que els vincules.
 - **Personal:** excepte el teu, els comptes importats encara no poden iniciar sessió. A **Usuaris**, tria **Activa i envia una invitació** al menú **⋮** de cada persona. Consulta [Accés al compte](staff.md#account-access).

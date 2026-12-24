@@ -168,7 +168,16 @@ export function mountTillDraftRoutes(
       const cfg = requestCfg(deps.cfg, session);
       const answer = await deps.db.withWriteLock(async () => {
         await checkZones(deps.db, session, [{ partyId }]);
-        return readDraftPreview(deps.db, cfg, partyId, billId);
+        const query = c.req.query();
+        const choice = query.occurrenceKey === undefined ? undefined : query;
+        return readDraftPreview(
+          deps.db,
+          cfg,
+          partyId,
+          billId,
+          undefined,
+          parseClosedZoneConfirmation(undefined, session.personId, choice),
+        );
       });
       return c.json(answer);
     }),
@@ -184,8 +193,15 @@ export function mountTillDraftRoutes(
       const raw = await readRawJsonBody<unknown>(c);
       const answer = await deps.db.withWriteLock(async () => {
         await checkZones(deps.db, session, [{ partyId }]);
-        const { lines } = asObject(raw);
-        return readDraftPreview(deps.db, cfg, partyId, billId, { lines });
+        const { lines, closedOrder } = asObject(raw);
+        return readDraftPreview(
+          deps.db,
+          cfg,
+          partyId,
+          billId,
+          { lines },
+          parseClosedZoneConfirmation(undefined, session.personId, closedOrder),
+        );
       });
       return c.json(answer);
     }),
@@ -438,7 +454,11 @@ export function mountTillDraftRoutes(
         expectedEdit: parseBillEditExpected(body.expectedEdit),
         draftRevision: requireRevision(body.draftRevision, "draftRevision"),
         groups: parseDraftGroups(body.groups),
-        zoneConfirmation: parseClosedZoneConfirmation(body.closedZoneId, personId),
+        zoneConfirmation: parseClosedZoneConfirmation(
+          body.closedZoneId,
+          personId,
+          body.closedOrder,
+        ),
         ...joinGroupOf(body),
         dining: requireDining(body.dining),
       };

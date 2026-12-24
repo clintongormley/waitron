@@ -188,6 +188,7 @@ export class TillCounterPlacement {
     check?: (questions: CounterCheck) => Promise<boolean>,
   ) {
     return askCounterDeadEnds(this.options.api(), this.options.store, this.options.counterZone(), {
+      ...this.options.menuOffers.closedCounter.confirmation,
       step,
       proceedWithoutAnswer,
       clearInactiveChoices,
@@ -283,17 +284,14 @@ export class TillCounterPlacement {
     const id = store.id;
     const basketLines = [...store.lines];
     const lines = counterSaleLines(store);
-    const parked = await options.overLimit.park(options.api(), {
-      id,
+    const parked = await parking.parkBasket(
+      options,
       lines,
-      label: store.label,
-      dining: store.dining,
-      ...(store.kitchenNote === null ? {} : { kitchenNote: store.kitchenNote }),
-      ...(allergy && { allergy }),
-      ...(lateSend === undefined ? {} : { lateSend }),
-      ...(closedZoneId === undefined ? {} : { closedZoneId }),
-      ...options.customItemApproval(),
-    });
+      store.label,
+      lateSend,
+      closedZoneId,
+      allergy,
+    );
     if (options.hasLeftCounterOrder(id, session) || basketVisit !== store.loadGeneration)
       return false;
     if (
@@ -645,19 +643,15 @@ export class TillCounterPlacement {
             return;
           }
         } else {
-          const parked = await options.overLimit.park(api, {
-            id,
+          const parked = await parking.parkBasket(
+            options,
             lines,
             label,
-            dining: options.store.dining,
-            ...(allergy && { allergy }),
-            ...(options.store.kitchenNote === null
-              ? {}
-              : { kitchenNote: options.store.kitchenNote }),
-            ...(lateSend === undefined ? {} : { lateSend }),
-            ...(closedZoneId === undefined ? {} : { closedZoneId }),
-            ...options.customItemApproval(),
-          });
+            lateSend,
+            closedZoneId,
+            allergy,
+            api,
+          );
           if (!current()) return;
           options.setSavedCounterFlow(parked?.serviceMode);
           if (parked.behind) {
@@ -699,6 +693,7 @@ export class TillCounterPlacement {
           expectedEdit: options.counterExpectedEdit(id),
           lateSend,
           closedZoneId,
+          ...options.menuOffers.closedCounter.confirmation,
           ...options.customItemApproval(),
         });
         if (!current()) return;
@@ -713,11 +708,13 @@ export class TillCounterPlacement {
           return;
         }
       } else {
-        await (lateSend === undefined
-          ? api.placeOrder(id, null)
-          : api.placeOrder(id, null, lateSend));
+        const { closedOrder } = options.menuOffers.closedCounter.confirmation;
+        if (closedOrder) await api.placeOrder(id, null, lateSend, closedOrder);
+        else if (lateSend) await api.placeOrder(id, null, lateSend);
+        else await api.placeOrder(id, null);
       }
       if (!current()) return;
+      options.menuOffers.closedCounter.clear();
       this.#releasePlaceEditLock();
       this.#unconfirmedPlace = undefined;
       if (!round && options.afterFirstSend()) {

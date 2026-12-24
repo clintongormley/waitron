@@ -548,13 +548,19 @@ export function mountBillPaymentsApi(
         lateSend = parseLateSend(draft.lateSend);
         approval = parseCustomItemApproval(draft.customItemApproval);
         discountApprover = parseDiscountApprover(draft.discountApprover);
+        const confirmation = parseClosedZoneConfirmation(
+          draft.closedZoneId,
+          personId,
+          draft.closedOrder,
+        );
         basket = {
           lines: draft.lines,
           revision,
           label: draft.label,
           zoneId,
           kitchenNote: draft.kitchenNote as string | null | undefined,
-          closedZoneId: parseClosedZoneConfirmation(draft.closedZoneId, personId).zoneId,
+          closedZoneId: confirmation.zoneId,
+          closedOrder: confirmation.closedOrder,
           invoiceType: draft.invoiceType,
           recipient: draft.recipient,
           changedDishDiscounts: parseChangedDishDiscounts(draft.changedDishDiscounts),

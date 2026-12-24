@@ -76,8 +76,10 @@ it.each([
     const api = new TillApi();
     const preview = vi.spyOn(api, "askSaleDeadEnds").mockResolvedValue(answer);
 
+    const closedOrder = { zoneId: "counter", occurrenceKey: "early" };
     const result = await askCounterDeadEnds(api, store, "counter", {
       step: "edit",
+      closedOrder,
       proceedWithoutAnswer: false,
       clearInactiveChoices: false,
       open: async () => ({ choices: {}, removed }),
@@ -90,6 +92,7 @@ it.each([
         { menuItemId: "pie", quantity: "1", makeAt: null },
       ],
       "order",
+      closedOrder,
     );
     expect(store.lines.map(({ product }) => product.name)).toEqual(left);
     expect(store.lines[0]?.workingOrderLineId).toBe("sent-bread");

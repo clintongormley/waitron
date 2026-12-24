@@ -95,6 +95,7 @@ export function mountTillWorkingOrderRoutes(
         label?: string;
         kitchenNote?: string | null;
         closedZoneId?: unknown;
+        closedOrder?: unknown;
         lateSend?: unknown;
         customItemApproval?: unknown;
         dining?: unknown;
@@ -137,7 +138,11 @@ export function mountTillWorkingOrderRoutes(
             label: body.label,
             kitchenNote: body.kitchenNote,
             operatorId: personId,
-            zoneConfirmation: parseClosedZoneConfirmation(body.closedZoneId, personId),
+            zoneConfirmation: parseClosedZoneConfirmation(
+              body.closedZoneId,
+              personId,
+              body.closedOrder,
+            ),
             lateSend: late,
             dining,
             customItemConfirmation,
@@ -220,6 +225,7 @@ export function mountTillWorkingOrderRoutes(
         revision?: unknown;
         expectedEdit: BillEditExpected | null;
         closedZoneId?: unknown;
+        closedOrder?: unknown;
         lateSend?: unknown;
         automatic?: unknown;
         changedDishDiscounts?: unknown;
@@ -257,7 +263,11 @@ export function mountTillWorkingOrderRoutes(
             operatorId: personId,
             expectedEdit: body.expectedEdit,
             allergy: body.allergy,
-            zoneConfirmation: parseClosedZoneConfirmation(body.closedZoneId, personId),
+            zoneConfirmation: parseClosedZoneConfirmation(
+              body.closedZoneId,
+              personId,
+              body.closedOrder,
+            ),
             lateSend: late,
             changedDishDiscounts,
             discountApproverId,
@@ -475,6 +485,7 @@ export function mountTillWorkingOrderRoutes(
         lines: (UpdateHeldOrderRequest["lines"][number] & SetMenuWireFields)[];
         saveOnly?: unknown;
         revision?: unknown;
+        closedOrder?: unknown;
         expectedEdit: BillEditExpected | null;
         closedZoneId?: unknown;
         lateSend?: unknown;
@@ -491,7 +502,11 @@ export function mountTillWorkingOrderRoutes(
       const lines = parseSetMenuWireLines(body.lines);
       const approval = parseCustomItemApproval(body.customItemApproval);
       const late = parseLateSend(body.lateSend);
-      const zoneConfirmation = parseClosedZoneConfirmation(body.closedZoneId, session.personId);
+      const zoneConfirmation = parseClosedZoneConfirmation(
+        body.closedZoneId,
+        session.personId,
+        body.closedOrder,
+      );
       const cfg = sendingCfg(requestCfg(deps.cfg, session), c, session.device);
       const customItemConfirmation = await checkCustomItemApproval(
         deps.db,
@@ -549,6 +564,7 @@ export function mountTillWorkingOrderRoutes(
       await gateZones(deps, session, [{ orderId: id }]);
       const body = await readJsonBody<{
         expectedEdit: BillEditExpected | null;
+        closedOrder?: unknown;
         lateSend?: unknown;
       }>(c);
       const lateSend = parseLateSend(body.lateSend);
@@ -567,6 +583,7 @@ export function mountTillWorkingOrderRoutes(
           personId,
           body.expectedEdit,
           late,
+          parseClosedZoneConfirmation(undefined, personId, body.closedOrder),
         ),
       );
       return c.json(result);

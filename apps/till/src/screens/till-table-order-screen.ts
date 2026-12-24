@@ -328,12 +328,15 @@ export class TillTableOrderScreen extends LitElement {
     keepOpen: null,
   };
   @property({ attribute: false }) api?: TillApi;
+  @property({ attribute: false })
+  closedOrder?: import("../api/drafts-api.js").DraftPreviewOptions["closedOrder"];
   @property() zoneId = "";
   @property({ type: Boolean }) orderingAllowed = true;
   /** Sending, moving and changing New order lines; unset, they follow `orderingAllowed`. */
   @property({ attribute: false }) draftActionsAllowed?: boolean;
   @property({ type: Boolean }) tablePayFirst = false;
   @property({ attribute: false }) productSelectable?: (product: TillProduct) => boolean;
+  @property({ attribute: false }) continueOrder?: () => void;
   @property({ attribute: false }) menuEditor?: import("../widgets/service-period.js").MenuEditor;
   @property() departmentName = "";
   @property({ attribute: false })

@@ -437,7 +437,11 @@ async function saveCounterBasket(
 ): Promise<void> {
   refuseUnavailableInvoiceRequest(basket.invoiceType, basket.recipient);
   const lines = parseSetMenuWireLines(basket.lines);
-  const zoneConfirmation = { zoneId: basket.closedZoneId, personId: operatorId };
+  const zoneConfirmation = {
+    zoneId: basket.closedZoneId,
+    closedOrder: basket.closedOrder,
+    personId: operatorId,
+  };
   const customItemConfirmation =
     basket.customItemConfirmation ?? operatorCustomItemConfirmation(operatorId);
   if (status !== undefined) {

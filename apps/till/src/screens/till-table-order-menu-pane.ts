@@ -153,7 +153,7 @@ export class TableOrderMenuPane {
     if (menusOffered(screen.service, screen.menus))
       return html`${keyed(screen.orderId, this.#menuBrowser(draft))}`;
     return html`${menuSwitcher(screen.menus, "", screen.service, false)}
-    ${menuReason(screen.service, screen.departmentName, screen.zoneName, screen.menuEditor)}
+    ${menuReason(screen.service, screen.departmentName, screen.zoneName, screen.menuEditor, screen.continueOrder)}
     ${screen.service.open && screen.setMenuCopies.length > 0 ? keyed(screen.orderId, this.#menuBrowser(draft)) : nothing}`;
   }
 }

@@ -19,6 +19,18 @@ const owned = {
 };
 
 describe("bill editing over the till client", () => {
+  it("sends the chosen service on Place without confirming a closed zone", async () => {
+    const fetch = vi.fn(async () => Response.json({ id: "bill-2", status: "placed" }));
+    const closedOrder = { zoneId: "bar", occurrenceKey: "today" };
+    await new TillApi("", fetch).placeOrder("bill-2", null, undefined, closedOrder);
+    expect(fetch).toHaveBeenCalledWith(
+      "/api/working-orders/bill-2/place",
+      expect.objectContaining({
+        body: JSON.stringify({ expectedEdit: null, closedOrder }),
+      }),
+    );
+  });
+
   it.each([null, { billId: "bill-2", editorVersion: 7, draftId: "draft-2", draftRevision: 3 }])(
     "places an order with its explicit editing observation %j",
     async (expectedEdit) => {

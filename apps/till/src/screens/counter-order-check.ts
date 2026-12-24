@@ -35,6 +35,7 @@ export async function checkCounterOrder(
   do {
     removed = false;
     const proceed = await askCounterDeadEnds(options.api(), store, options.counterZone(), {
+      ...options.menuOffers.closedCounter.confirmation,
       step,
       proceedWithoutAnswer: false,
       unread: () => {

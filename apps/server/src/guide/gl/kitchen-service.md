@@ -497,7 +497,7 @@ Se o punto de venda indica **A estación dun dos pratos xa non admite pedidos.**
 revisa o pedido e retira eses pratos antes de volver envialo.
 
 Se o prato tamén se vende no período actual, envíase sen marca como de costume. Se se engadiu
-nunha xornada anterior e nunca se aparcou nin se enviou, indica **Xa non está á venda** e non
+nunha xornada anterior e nunca se aparcou nin se enviou, indica **Agora non está á venda** e non
 se pode enviar. Na mesa, **Retira** quítao e **Mantén** déixao no pedido sen enviar. No mostrador,
 só podes cobrar unha vez retirado.
 

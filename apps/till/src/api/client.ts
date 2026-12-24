@@ -159,6 +159,7 @@ type CounterPaymentBasket = Partial<CounterPaymentEdit> & {
   recipient?: unknown;
   lateSend?: LateSend;
   closedZoneId?: string;
+  closedOrder?: import("@waitron/module").ClosedZoneConfirmation["closedOrder"];
   customItemApproval?: CustomItemApproval;
 };
 type CounterPaymentRequest = WholeBillTender & {
@@ -358,6 +359,7 @@ export class TillApi extends FindBillApi {
     edit?: CounterPaymentEdit,
     closedZoneId?: string,
     customItemApproval?: CustomItemApproval,
+    closedOrder?: CounterPaymentBasket["closedOrder"],
   ): Promise<TillSaleResult> {
     const basket =
       lines.length === 0 && expectedEdit !== null
@@ -369,6 +371,7 @@ export class TillApi extends FindBillApi {
             kitchenNote,
             lateSend,
             closedZoneId,
+            closedOrder,
             ...(customItemApproval === undefined ? {} : { customItemApproval }),
             ...edit,
           };
@@ -452,6 +455,7 @@ export class TillApi extends FindBillApi {
       kitchenNote?: string | null;
       lateSend?: LateSend;
       closedZoneId?: string;
+      closedOrder?: CounterPaymentBasket["closedOrder"];
       customItemApproval?: CustomItemApproval;
       edit?: CounterPaymentEdit;
     },
@@ -471,6 +475,7 @@ export class TillApi extends FindBillApi {
       recipient,
       lateSend,
       closedZoneId,
+      closedOrder,
       customItemApproval,
       edit,
       tip,
@@ -487,6 +492,7 @@ export class TillApi extends FindBillApi {
             recipient,
             lateSend,
             closedZoneId,
+            closedOrder,
             ...(customItemApproval === undefined ? {} : { customItemApproval }),
             ...edit,
           };
@@ -572,6 +578,7 @@ export class TillApi extends FindBillApi {
     kitchenNote?: string | null;
     lateSend?: LateSend;
     closedZoneId?: string;
+    closedOrder?: import("@waitron/module").ClosedZoneConfirmation["closedOrder"];
     customItemApproval?: CustomItemApproval;
     /** The customer an order over the simplified-invoice limit is opened with, as the
      * invoice-choice save takes a full invoice. */
@@ -683,6 +690,7 @@ export class TillApi extends FindBillApi {
       ...basketFields
     }: Partial<CounterPaymentBasket> = basket ?? {};
     // As in the server's fingerprint, the approvals do not make two payments different.
+    delete basketFields.closedOrder;
     delete basketFields.customItemApproval;
     delete basketFields.discountApprover;
     const agreed = JSON.stringify([lateSend?.menuIds, lateSend?.stationIds]);

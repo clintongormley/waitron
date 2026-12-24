@@ -47,7 +47,7 @@ import {
   type LastOrdersDecision,
 } from "@waitron/venue-service";
 import { and, inArray, eq } from "drizzle-orm";
-import { closedZoneRefusal } from "./closed-zone-refusal.js";
+import { closedZoneRefusal, confirmedClosedMenus } from "./closed-zone-refusal.js";
 import { countsAsCourses } from "./counts-as-courses.js";
 import { screenNote } from "./screen-note.js";
 import { requireCourse, requireLiveCourse } from "./kitchen.js";
@@ -366,6 +366,7 @@ export async function priceOrderLines(
           menuVersionId: line.menuVersionId ?? null,
         });
   };
+  let closedMenus: readonly string[] = [];
   let service: Awaited<ReturnType<typeof VENUE_SERVICE.resolveDepartmentService>> | null = null;
   let closedZone: AppError<"service_zone.closed"> | undefined;
   // Dishes and extras added to sent dishes can be marked when their menu ended earlier today.
@@ -390,6 +391,13 @@ export async function priceOrderLines(
     if (newService)
       closedZone = await once(closedZoneRefusal, tx, context.zoneId, at, zoneConfirmation);
     service = await routing.departmentService(context);
+    closedMenus = await confirmedClosedMenus(tx, context.zoneId, at, zoneConfirmation);
+    const hours = service.lastOrders;
+    const early = hours?.runs.some(
+      (run) =>
+        run.occurrenceKey === zoneConfirmation?.closedOrder?.occurrenceKey &&
+        run.start > hours.minute,
+    );
     for (const menu of service.endedMenus) periodOf.set(menu.menuId, menu);
     const items: { productId: string; variantId: string | null }[] = [];
     type Candidate = Parameters<typeof lastOrderDishes<(typeof requestedLines)[number]>>[2][number];
@@ -400,6 +408,13 @@ export async function priceOrderLines(
         selected?.offer ??
         (line[SET_MENU_DRAFT_LINE] === undefined ? offerById.get(line.menuItemId) : undefined);
       if (offer === undefined) continue;
+      if (
+        early &&
+        closedMenus.includes(offer.menuId) &&
+        !line[ADDED_EXTRAS_ONLY] &&
+        !line[STORED_RISE]
+      )
+        continue;
       if (checked(line)) {
         const departmentId = line[STORED_DEPARTMENT] ?? context.departmentId;
         const group = candidates.get(departmentId) ?? [];
@@ -530,6 +545,7 @@ export async function priceOrderLines(
       selected?.fromRecordedCopy !== true &&
       line[ADDED_EXTRAS_ONLY] !== true &&
       !line[STORED_ROUTE] &&
+      !closedMenus.includes(offer.menuId) &&
       !service.orderableMenuIds.includes(offer.menuId)
     ) {
       throw new AppError("menu_period.not_running", {
@@ -552,7 +568,10 @@ export async function priceOrderLines(
       !line[ADDED_EXTRAS_ONLY] &&
       !line[STORED_ROUTE]
     ) {
-      const main = period?.sourceMenuIds[0] ?? service.customerMenuId;
+      const main =
+        (closedMenus.includes(offer.menuId) ? closedMenus[0] : undefined) ??
+        period?.sourceMenuIds[0] ??
+        service.customerMenuId;
       offer = mainOffer(main, offer, line.variantId ?? null, line.menuVersionId !== undefined);
     }
     if (!offer.available) {

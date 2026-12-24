@@ -45,6 +45,7 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedTaxpayer, seedVenue } from "@waitron/db/testing/seed.js";
 import { serviceMomentAt } from "./service-day.js";
+import * as calendar from "./day-resolver.js";
 import { occurrenceKey } from "./floor-layout-due.js";
 import { addDays } from "./hours-rules.js";
 import { CALENDAR_COLOURS } from "./hours-types.js";
@@ -1009,6 +1010,68 @@ const invalid = (field: string, extra: Record<string, string> = {}) => ({
 });
 
 describe("the menu a zone starts on", () => {
+  it("offers the next service before and between meals, then the last, only when closed", async () => {
+    const v = await timed();
+    await scoped((tx) =>
+      updateMenuPeriod(tx, v.periods.mornings, { staffMenuIds: [v.menus.Drinks] }),
+    );
+    const at = (time: string) =>
+      scoped((tx) => VENUE_SERVICE.closedOrderMenus(tx, v.bar, madrid(MONDAY, time)));
+    expect((await at("08:40"))?.menuIds).toEqual([v.menus.Breakfast, v.menus.Drinks]);
+    expect(await at("09:00")).toBeUndefined();
+    expect((await at("16:00"))?.menuIds).toEqual([v.menus.Dinner]);
+    expect((await at("20:00"))?.menuIds).toEqual([v.menus.Dinner]);
+  });
+
+  it("refreshes the last service a minute after a day-off poll", async () => {
+    const v = await timed();
+    const previous = new Map();
+    const read = (time: string) =>
+      scoped((tx) => VENUE_SERVICE.closedOrderMenus(tx, v.bar, madrid(MONDAY, time), previous));
+    const change = (start: string) =>
+      scoped((tx) =>
+        replaceMenuWeek(
+          tx,
+          v.restaurant,
+          weekOf((day) => (day === 0 ? [slot(v.periods.noon, start, "17:00")] : [])),
+          AT,
+          1,
+        ),
+      );
+    await change("13:00");
+    const zoneMenus = [{ zoneId: v.bar, menuId: v.menus.Coffee }];
+    await scoped((tx) => updateMenuPeriod(tx, v.periods.noon, { zoneMenus }));
+    expect((await read("10:00"))?.menuIds[0]).toBe(v.menus.Coffee);
+    expect((await read("10:00"))?.occurrenceKey).toContain('"13:00"');
+    await change("13:30");
+    expect((await read("10:01"))?.occurrenceKey).toContain('"13:30"');
+  });
+
+  it("shares a day-off lookup across the department's tills, including a week without service", async () => {
+    const v = await timed();
+    await scoped((tx) =>
+      replaceMenuWeek(
+        tx,
+        v.restaurant,
+        weekOf(() => []),
+        AT,
+        1,
+      ),
+    );
+    const days = vi.spyOn(calendar, "resolveDepartmentDays");
+    const previous = new Map();
+    const read = (zone: string, date: string) =>
+      scoped((tx) => VENUE_SERVICE.closedOrderMenus(tx, zone, madrid(date, "10:00"), previous));
+    const searches = () => days.mock.calls.filter(([, , dates]) => dates.length > 1).length;
+    expect(await read(v.bar, MONDAY)).toBeUndefined();
+    const first = searches();
+    expect(first).toBeGreaterThan(0);
+    expect(await read(v.diningRoom, MONDAY)).toBeUndefined();
+    expect(searches()).toBe(first);
+    await read(v.bar, TUESDAY);
+    expect(searches()).toBeGreaterThan(first);
+  });
+
   it("follows the week's named periods, start included and end excluded, closing in a gap", async () => {
     const v = await timed();
     const { menus: menuRows, periods } = v;

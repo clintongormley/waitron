@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_HOME_ORDER, type LastOrdersState } from "@waitron/shared";
 import type { TillProduct, TillZoneMenu } from "../api/menu-api.js";
 import { beer, flan } from "../screens/till-table-order-screen.test-helpers.js";
-import { EndedMenuOffers, endedChoice, type OfferedMenu } from "./ended-menus.js";
+import { EndedMenuOffers, endedChoice, menusOffered, type OfferedMenu } from "./ended-menus.js";
 import { LastOrders } from "./last-orders.js";
 
 const zoneMenu = (id: string, name: string, orderable: boolean): TillZoneMenu => ({
@@ -210,4 +210,24 @@ describe("endedChoice", () => {
       "m-breakfast",
     );
   });
+});
+
+it("offers the grid only for the closed service this order chose", () => {
+  const menu = { ...menus[0]!, closedOrderKey: "today" };
+  const service = {
+    open: false,
+    zoneOpen: true,
+    periodName: null,
+    periodOccurrenceKey: null,
+    closedZoneName: null,
+    keepOpen: null,
+    closedOrder: { occurrenceKey: "today", mainMenuId: menu.id, menuIds: [menu.id] },
+  };
+  expect(menusOffered(service, menus)).toBe(false);
+  expect(menusOffered(service, [menu])).toBe(true);
+  expect(menusOffered(service, [{ ...menu, closedOrderKey: "yesterday" }])).toBe(false);
+  expect(menusOffered({ ...service, zoneOpen: false }, [menu])).toBe(false);
+  expect(
+    menusOffered({ ...service, closedOrder: { ...service.closedOrder, menuIds: [] } }, [menu]),
+  ).toBe(false);
 });

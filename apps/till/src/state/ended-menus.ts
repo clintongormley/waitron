@@ -1,3 +1,4 @@
+import { chosenWhileClosed } from "./closed-order.js";
 import type { MenuState } from "../api/client.js";
 import type { TillProduct, TillZoneMenu } from "../api/menu-api.js";
 import { answerReleases, heldAtEnd, type HeldMenu } from "./held-menu.js";
@@ -8,6 +9,7 @@ import type { LastOrders } from "./last-orders.js";
  * period's name and their dishes already stopped, which only search shows; a menu held since its
  * period ended carries that period's name as `held` and `periodName`. */
 export type OfferedMenu = TillZoneMenu & {
+  readonly closedOrderKey?: string;
   readonly until?: string;
   readonly periodName?: string;
   readonly stopped?: readonly TillProduct[];
@@ -212,8 +214,6 @@ export function endedChoice(chosen: string, menus: readonly OfferedMenu[]): stri
   return running.find((menu) => menu.isDefault)?.id ?? "";
 }
 
-/** Whether the order's menus can be browsed: a period is running with a menu on, or an ended menu
- * is still offered to it or held. */
 export function menusOffered(
   service: MenuState["service"] | null | undefined,
   menus: readonly OfferedMenu[],
@@ -222,7 +222,11 @@ export function menusOffered(
     service != null &&
     menus.some(
       (menu) =>
-        menu.orderable && (service.open || menu.until !== undefined || menu.held !== undefined),
+        menu.orderable &&
+        (service.open ||
+          chosenWhileClosed(service, menu) ||
+          menu.until !== undefined ||
+          menu.held !== undefined),
     )
   );
 }

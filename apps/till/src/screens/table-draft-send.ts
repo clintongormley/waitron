@@ -81,7 +81,7 @@ export interface TableDraftSendHost {
   readonly courses: readonly TillCourse[];
   readonly tabGroups: readonly OrderGroup[];
   readonly handheldMode: boolean;
-  readonly menuOffers: Pick<TillMenuOffers, "markUnsellable" | "refreshRound">;
+  readonly menuOffers: Pick<TillMenuOffers, "markUnsellable" | "refreshRound" | "closedTable">;
   readonly billDiscounts: Pick<BillDiscountsController, "ask">;
   readonly partyKitchenNote: Pick<PartyKitchenNote, "flush">;
   readonly tableAllergy: Pick<TableAllergy, "prepare" | "write" | "holdSend" | "close">;
@@ -622,6 +622,7 @@ export class TableDraftSend {
       if (allergy === null) return;
       const command: Omit<DraftSubmission, keyof AllergyCommand> = {
         expectedEdit: sync.expectedEdit!,
+        ...this.host.menuOffers.closedTable.confirmation,
         dining: this.host.tableBillDining(sync.expectedEdit!.billId),
         ...(closed === undefined ? {} : { closedZoneId: closed.zoneId }),
         draftRevision: sync.revision,
@@ -740,6 +741,8 @@ export class TableDraftSend {
     )
       this.#lastSend = { partyId: party.id, revision: submitted.revision };
     sync.submitted(submitted.draft, sent, submitted.edit);
+    if (this.host.draftSync === sync && !sync.store.lineCount)
+      this.host.menuOffers.closedTable.clear();
     if (submitted.invoice !== undefined) {
       this.host.setResult(submitted.invoice);
       this.host.showTicket(submitted.tabId, true, { surface: "table", cashChange: null });

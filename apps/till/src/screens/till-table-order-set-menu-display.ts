@@ -95,6 +95,7 @@ export class TableOrderSetMenuDisplay {
       priced && !host.loading && host.isConnected
         ? draftPreviewAuthority({
             api: host.api,
+            closedOrder: host.closedOrder,
             bill,
             linesRevision: host.revision,
             visit: host.serviceVisit,

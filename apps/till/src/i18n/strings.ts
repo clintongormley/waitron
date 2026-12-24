@@ -106,6 +106,7 @@ export const en = {
   "venue.time_zone_confirm": "Trading is stopped until the venue's time zone is confirmed.",
   "venue.time_zone_restart": "The time zone was saved. Wait for restart, then reload.",
 
+  "service.continue_anyway": "Continue anyway",
   "service.open": "Open",
   "service.open_until": "Open · until {time}",
   "service.printer_unknown": "Receipt printer status unknown",
@@ -2972,7 +2973,7 @@ export const en = {
   // Menu and service-zone names are server data, not keys here.
   "menu.period_not_running": "{menu} is not available in the current period.",
   "menu.last_orders_ended": "Nothing can be ordered now",
-  "basket.blocked.period_ended": "No longer on sale",
+  "basket.blocked.period_ended": "Not on sale now",
   "basket.period_ended": "{period} ended",
   // {station} is one station's name, or several joined as a list.
   "last_orders.closed": "{station} closed",
@@ -3241,6 +3242,7 @@ export const es: Record<StringKey, string> = {
   "venue.time_zone_restart":
     "La zona horaria se ha guardado. Espera al reinicio y vuelve a cargar.",
 
+  "service.continue_anyway": "Continuar de todos modos",
   "service.open": "Abierto",
   "service.open_until": "Abierto · hasta las {time}",
   "service.printer_unknown": "Estado de la impresora de tickets desconocido",
@@ -6111,7 +6113,7 @@ export const es: Record<StringKey, string> = {
   "boot.error": "No se pudo cargar la caja.",
   "menu.period_not_running": "{menu} no está disponible en el periodo actual.",
   "menu.last_orders_ended": "Ahora no se puede pedir nada",
-  "basket.blocked.period_ended": "Ya no está a la venta",
+  "basket.blocked.period_ended": "Ahora no está a la venta",
   "basket.period_ended": "Ha terminado {period}",
   "last_orders.closed": "{station}: no admite pedidos",
   "last_orders.closed_many": "{station}: no admiten pedidos",

@@ -522,7 +522,7 @@ revisa la comanda i treu-ne aquests plats abans de tornar-la a enviar.
 
 Si el plat també es ven durant el període actual, s’envia com sempre, sense cap marca.
 Si vas afegir el plat en una jornada anterior i no l’has aparcat ni enviat mai, veuràs
-**Ja no es ven** i no el podràs enviar. A taula, **Treu** el treu de la comanda i **Mantén**
+**Ara no es ven** i no el podràs enviar. A taula, **Treu** el treu de la comanda i **Mantén**
 l’hi deixa sense enviar. Al taulell, l’has de treure abans de cobrar.
 
 Els plats enviats després de l’hora límit amb el vistiplau de l’estació porten una marca.

@@ -1146,8 +1146,10 @@ zona con **Cobra antes de enviar** activado, ao marcar un prato só aparece a pa
 pantalla. Desmárcao para volver ver **Cobra e envía**.
 
 Toca o nome da carta na parte superior para ver o período actual e o seguinte e cambiar entre
-as cartas dispoñibles agora. As cartas doutros períodos non aparecen, agás se na mesa ou no
-pedido de Mostrador se pediu durante un período que xa rematou. Nese caso seguen aparecendo as
+as cartas dispoñibles. Tras tocar **Continúa igualmente**, busca as cartas do seguinte
+servizo. Se hoxe non queda ningún, busca as do último servizo.
+
+Se xa tomaches un pedido nunha mesa ou no Mostrador durante un período que xa rematou, seguen aparecendo as
 cartas dese período, por exemplo «Xantar, ata as 16:00», só cos pratos das estacións que aínda
 admiten pedidos, mesmo cando non hai ningún período activo. Pasa do primeiro bloque para atopar
 **Atallos** ou **Carta completa**, segundo cal veña despois. A mesma carta ábrese na mesma orde en
@@ -1161,6 +1163,10 @@ Se non hai carta dispoñible, o punto de venda indícache o motivo. Se o departa
 está pechado e volve abrir hoxe, verás a que hora. Se podes entrar no panel e cambiar
 o horario, **Horario de apertura** ábreo noutra lapela. Se non hai ningunha carta
 publicada e podes xestionar as cartas no panel, verás **Cartas**.
+
+Se alguén che pide un café antes de abrir, toca **Continúa igualmente** no aviso de peche.
+Ábrese a carta principal do seguinte servizo. Comproba o prezo antes de engadir o café. A
+excepción dura ata que envíes ou cobres o pedido. Nunha mesa, tamén remata se saes dela.
 
 Escribe o nome dun prato en **Busca na carta** para atopalo na carta da pantalla e nas demais
 cartas dispoñibles agora. Se non atopas ningún produto, cambia a busca ou bórraa para volver a onde estabas.

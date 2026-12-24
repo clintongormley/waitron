@@ -1021,8 +1021,11 @@ els treu. **Cancel·la** atura la selecció. En una zona amb **Cobra abans d’e
 només apareix la paperera al peu. Desmarca’l per tornar a veure **Cobra i envia**.
 
 Toca el nom de la carta a dalt de la carta per veure quina franja està activa i quina vindrà després, i
-per canviar entre les cartes actives. Si la franja d’una carta no està activa, no surt a la llista, tret d’una taula
-o una comanda del Taulell que va demanar durant una franja que ja ha acabat. En aquest cas, les cartes d’aquella franja continuen a la llista, com ara «Dinar, fins a
+per canviar de carta. Després de tocar **Continua igualment**, busca les cartes del servei
+següent. Si avui no en queda cap, busca les de l’últim servei.
+
+Si ja has pres una comanda en una taula o al Taulell durant una franja que ja ha acabat,
+les cartes d’aquella franja continuen a la llista, com ara «Dinar, fins a
 les 16:00», només amb els plats de les estacions que encara admeten comandes, fins i tot si no hi ha cap franja activa. Desplaça’t
 més avall del primer bloc per trobar **Dreceres** o **Carta completa**, segons què hi hagi a continuació. La mateixa carta comença en
 el mateix ordre en tots els dispositius del punt de venda.
@@ -1035,6 +1038,10 @@ Si no hi ha cap carta disponible, el punt de venda t’indica el motiu. Si el de
 està tancat i torna a obrir avui, veuràs a quina hora. Si pots entrar al tauler i canviar
 l’horari, **Horari d’obertura** l’obre en una altra pestanya. Si no hi ha cap carta
 publicada i pots gestionar les cartes al tauler, veuràs **Cartes**.
+
+Si algú et demana un cafè abans d’obrir, toca **Continua igualment** a l’avís de tancament.
+S’obre la carta principal del servei següent. Comprova el preu abans d’afegir el cafè. L’excepció
+dura fins que enviïs o cobris la comanda. En una taula, també s’acaba si en surts.
 
 Escriu el nom d’un plat a **Cerca a la carta** per trobar-lo a la carta de la pantalla i a les altres cartes
 actives. Si no hi ha cap producte que hi coincideixi, canvia la cerca o esborra-la per tornar on eres.

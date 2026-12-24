@@ -244,6 +244,7 @@ export interface DraftSubmission extends GroupCommand {
   joinGroupId?: string;
   billId?: string;
   lateSend?: LateSend;
+  closedOrder?: DraftPreviewOptions["closedOrder"];
   closedZoneId?: string;
   /** The way the screen showed the bill. */
   dining: Dining;
@@ -284,6 +285,9 @@ export interface SplitSources {
   bills: { billId: string; lines: TabLine[]; balance: BillBalance }[];
 }
 
+export type DraftPreviewOptions = ReadOptions &
+  Pick<import("@waitron/module").ClosedZoneConfirmation, "closedOrder">;
+
 export class DraftsApi extends PaymentsApi {
   readonly #request: TillRequest;
   constructor(request: TillRequest) {
@@ -312,10 +316,10 @@ export class DraftsApi extends PaymentsApi {
   getDraftPreview(
     partyId: string,
     billId: string,
-    options: ReadOptions = {},
+    options: DraftPreviewOptions = {},
   ): Promise<DraftPreview> {
     return this.#request(
-      `/api/parties/${partyId}/bills/${billId}/draft-preview`,
+      `/api/parties/${partyId}/bills/${billId}/draft-preview${options.closedOrder ? "?" + new URLSearchParams(options.closedOrder).toString() : ""}`,
       "GET",
       undefined,
       options.signal,
@@ -326,12 +330,12 @@ export class DraftsApi extends PaymentsApi {
     partyId: string,
     billId: string,
     lines: readonly DraftLineInput[],
-    options: ReadOptions = {},
+    options: DraftPreviewOptions = {},
   ): Promise<DraftPreview> {
     return this.#request(
       `/api/parties/${partyId}/bills/${billId}/draft-preview`,
       "POST",
-      { lines },
+      { lines, closedOrder: options.closedOrder },
       options.signal,
     );
   }
@@ -376,16 +380,20 @@ export class DraftsApi extends PaymentsApi {
   askSaleDeadEnds(
     request:
       | ({ step: "pay" | "place"; lines: SaleLine[]; dining?: Dining } & {
+          closedOrder?: import("@waitron/module").ClosedZoneConfirmation["closedOrder"];
           zoneId?: string;
           workingOrderId?: string;
         })
       | (SaleLine & { workingOrderLineId?: string })[],
     workingOrderId?: string,
+    closedOrder?: import("@waitron/module").ClosedZoneConfirmation["closedOrder"],
   ): Promise<SaleDeadEndAnswer> {
     return this.#request(
       "/api/dead-ends/sale",
       "POST",
-      Array.isArray(request) ? { step: "edit", lines: request, workingOrderId } : request,
+      Array.isArray(request)
+        ? { step: "edit", lines: request, workingOrderId, closedOrder }
+        : request,
     );
   }
   setMakeAt(

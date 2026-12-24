@@ -1,3 +1,4 @@
+import { closedOrderMenus } from "./closed-order-menus.js";
 import {
   readPartyAllergy,
   partiesWithAllergicGuests,
@@ -184,6 +185,7 @@ export const VENUE_SERVICE: VenueServiceContribution = {
   recordLateSendMarks,
   listServiceZones,
   resolveZoneContext,
+  closedOrderMenus,
   resolveDepartmentService,
   resolveNextDepartmentMenu,
   resolveZoneMainMenu,

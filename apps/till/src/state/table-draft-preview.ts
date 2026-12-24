@@ -1,7 +1,7 @@
 import type { TillApi } from "../api/client.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
-import type { DraftLineInput, DraftPreview } from "../api/drafts-api.js";
+import type { DraftLineInput, DraftPreview, DraftPreviewOptions } from "../api/drafts-api.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "./draft-sync.js";
 
 type Authority = {
@@ -12,6 +12,7 @@ type Authority = {
   billRevision: number;
   draftId: string;
   draftRevision: number;
+  closedOrder?: DraftPreviewOptions["closedOrder"];
   held?: Held;
   ordered?: readonly DraftLineInput[];
 };
@@ -29,6 +30,7 @@ export function draftPreviewAuthority({
   routingRevision,
   others,
   held,
+  closedOrder,
   ordered,
 }: {
   api: TillApi | undefined;
@@ -39,6 +41,7 @@ export function draftPreviewAuthority({
   edit: BillEditExpected | null;
   routingRevision: number | null;
   others: readonly { id: string; revision: number }[];
+  closedOrder?: DraftPreviewOptions["closedOrder"];
   held?: Held;
   ordered?: readonly DraftLineInput[];
 }): Authority | undefined {
@@ -64,6 +67,7 @@ export function draftPreviewAuthority({
   return {
     api,
     visit,
+    closedOrder,
     partyId: bill.partyId,
     billId: bill.workingOrderId,
     billRevision: bill.revision,
@@ -106,6 +110,8 @@ export class TableDraftPreview {
       next?.billRevision === current?.billRevision &&
       next?.draftId === current?.draftId &&
       next?.draftRevision === current?.draftRevision &&
+      next?.closedOrder?.zoneId === current?.closedOrder?.zoneId &&
+      next?.closedOrder?.occurrenceKey === current?.closedOrder?.occurrenceKey &&
       next?.held?.key === current?.held?.key &&
       next?.ordered?.length === current?.ordered?.length &&
       (next?.ordered === undefined ||
@@ -137,7 +143,7 @@ export class TableDraftPreview {
     if (wasUnavailable) this.changed();
     const limit = limited(TABLE_REQUEST_LIMIT_MS, abort.signal);
     try {
-      const options = { signal: limit.signal };
+      const options = { signal: limit.signal, closedOrder: target.closedOrder };
       const lines = target.ordered ?? target.held?.lines;
       const quote =
         lines === undefined

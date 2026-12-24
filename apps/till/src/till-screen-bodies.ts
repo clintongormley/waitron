@@ -74,6 +74,18 @@ export class TillScreenBodies {
       ],
     });
   }
+  readonly #continueTable = () => {
+    const offers = this.options.placement.menuOffers;
+    offers.closedTable.start();
+    offers.markDraft();
+  };
+
+  readonly #continueCounter = () => {
+    const offers = this.options.placement.menuOffers;
+    offers.closedCounter.start();
+    offers.evaluateBasket();
+  };
+
   #tabBody(tab: BuiltInScreen): TemplateResult | typeof nothing {
     const transfers = this.options.transfers().incoming;
     if (tab === "counter") {
@@ -108,6 +120,7 @@ export class TillScreenBodies {
         .api=${this.options.app.api}
         .store=${this.options.placement.store}
         .products=${this.options.placement.products()}
+        .continueOrder=${this.options.bill.capabilities.includes("take-orders") ? this.#continueCounter : undefined}
         .menus=${this.options.menus()}
         .menuEditor=${this.options.menuEditor()}
         .departmentName=${this.options.counterDepartmentName()}
@@ -274,6 +287,8 @@ export class TillScreenBodies {
       .answeringWarnings=${this.options.warningAnswers().pending}
       .tablePayFirst=${this.options.zones().find((zone) => zone.id === this.options.openingHost.tableZoneId())?.tablePayFirst === true}
       .draftActionsAllowed=${this.options.deviceSettings().deviceZoneAllows(this.options.openingHost.tableZoneId() ?? "", true)}
+      .continueOrder=${this.options.bill.capabilities.includes("take-orders") ? this.#continueTable : undefined}
+      .closedOrder=${this.options.placement.menuOffers.closedTable.confirmation.closedOrder}
       .productSelectable=${this.options.placement.menuOffers.tableProductSelectable}
       .setMenuCopies=${this.options.placement.menuOffers.tableSetMenuCopies()}
       .nextRoundMenu=${this.options.placement.menuOffers.nextRoundMenu}
@@ -410,6 +425,8 @@ export class TillScreenBodies {
           .answeringWarnings=${this.options.warningAnswers().pending}
           .tablePayFirst=${this.options.zones().find((zone) => zone.id === this.options.openingHost.tableZoneId())?.tablePayFirst === true}
           .draftActionsAllowed=${this.options.deviceSettings().deviceZoneAllows(this.options.openingHost.tableZoneId() ?? "", true)}
+          .continueOrder=${this.options.bill.capabilities.includes("take-orders") ? this.#continueTable : undefined}
+          .closedOrder=${this.options.placement.menuOffers.closedTable.confirmation.closedOrder}
           .productSelectable=${this.options.placement.menuOffers.tableProductSelectable}
           .setMenuCopies=${this.options.placement.menuOffers.tableSetMenuCopies()}
           .nextRoundMenu=${this.options.placement.menuOffers.nextRoundMenu}

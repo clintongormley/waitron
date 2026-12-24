@@ -1,3 +1,4 @@
+import { ClosedOrder } from "./closed-order.js";
 import type { TillApi } from "../api/client.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type {
@@ -41,7 +42,7 @@ export type BasketRefreshDialogState = BasketRefresh & {
   lines: readonly OrderLine[];
 };
 
-interface TillMenuOffersHost {
+export interface TillMenuOffersHost {
   api(): TillApi;
   operatorSession(): number;
   counterOfferRequest(): number;
@@ -100,8 +101,12 @@ interface TillMenuOffersHost {
 }
 
 export class TillMenuOffers {
-  constructor(private readonly host: TillMenuOffersHost) {}
-
+  constructor(private readonly host: TillMenuOffersHost) {
+    this.closedCounter = new ClosedOrder(host, false, this.#counterShown, this.counterOffers);
+    this.closedTable = new ClosedOrder(host, true, this.#tableShown, this.tableOffers);
+  }
+  readonly closedTable: ClosedOrder;
+  readonly closedCounter: ClosedOrder;
   /** Live offers drive refusal and refresh checks; a boundary's grid waits for an empty order. */
   readonly counterOffers = new ZoneOfferIndex();
   readonly #counterCopiesRead = new CounterCopiesRead();
@@ -154,24 +159,20 @@ export class TillMenuOffers {
   #draftRereading = false;
   #zoneMenuMemory?: ZoneMenuMemory;
   #counterDefaultMenuId: string | null = null;
-
   get counterDefaultMenuId(): string | null {
     return this.#counterDefaultMenuId;
   }
   #tableDefaultMenuId: string | null = null;
-
   get tableDefaultMenuId(): string | null {
     return this.#tableDefaultMenuId;
   }
   #counterMenuPending = false;
-
   get counterMenuPending(): boolean {
-    return this.#counterMenuPending;
+    return this.#counterMenuPending || this.closedCounter.expired;
   }
   #pendingCounterMenus?: TillZoneMenu[];
   #counterOffersDue = false;
   #tableMenuPending = false;
-
   get tableMenuPending(): boolean {
     return this.#tableMenuPending;
   }
@@ -179,7 +180,6 @@ export class TillMenuOffers {
   readonly #polledOccurrences = new Map<string, string | null>();
   readonly #polledDefaults = new Map<string, string | null>();
 
-  /** Menu selection filters the product grid without changing the working order or browser history. */
   onMenuSelected(event: CustomEvent<{ id: string }>): void {
     if (this.host.tableMenuActive()) {
       this.#selectTableMenu(event.detail.id);
@@ -222,6 +222,7 @@ export class TillMenuOffers {
       this.#counterOffersDue = true;
       return;
     }
+    zoneOffers = this.closedCounter.load(zoneOffers, loaded);
     const { menus, service } = zoneOffers;
     const changeMenu =
       collectionZoneId !== undefined &&
@@ -385,6 +386,7 @@ export class TillMenuOffers {
       );
     if (zoneId !== this.host.tableZoneId()) this.host.setTableDining(null);
     this.host.setTableZoneId(zoneId);
+    zoneOffers = this.closedTable.load(zoneOffers, loaded);
     const pricesMoved = this.tableOffers.load(zoneOffers, loaded);
     if (deferGrid) {
       this.#pendingTableMenus = zoneOffers.menus;
@@ -557,7 +559,7 @@ export class TillMenuOffers {
       this.#polledOccurrences.set(zoneId, state.service.periodOccurrenceKey);
       const busy = this.#counterMenuBusy();
       const counterMoved =
-        menusMoved(this.#counterShown.menus, state.menus) ||
+        menusMoved(this.closedCounter.original ?? this.#counterShown.menus, state.menus) ||
         state.liveFields !== this.counterOffers.liveFields;
       if ((counterMoved || serviceMoved) && busy) {
         this.#counterOffersDue = true;
@@ -580,7 +582,7 @@ export class TillMenuOffers {
       }
       const serviceMoved = menuServiceChanged(state.service, this.host.tableService());
       if (
-        !menusMoved(this.#tableShown.menus, state.menus) &&
+        !menusMoved(this.closedTable.original ?? this.#tableShown.menus, state.menus) &&
         state.liveFields === this.tableOffers.liveFields &&
         !serviceMoved
       ) {
@@ -666,6 +668,7 @@ export class TillMenuOffers {
   }
 
   followDefault(): void {
+    if (this.closedCounter.expired) this.closedCounter.clear();
     if (this.host.store().lines.length === 0 && !this.#counterMenuBusy()) {
       if (this.#basketRefreshing !== undefined) return;
       if (this.#counterOffersDue) {
@@ -689,16 +692,18 @@ export class TillMenuOffers {
       }
     }
     const zoneId = this.host.counterServiceZoneId();
-    const menuId = this.resolveZoneMenu(
-      zoneId,
-      this.#polledOccurrences.has(zoneId)
-        ? this.#polledOccurrences.get(zoneId)!
-        : (this.host.counterService()?.periodOccurrenceKey ?? null),
-      this.host.menus(),
-      this.#polledDefaults.has(zoneId)
-        ? this.#polledDefaults.get(zoneId)!
-        : this.#counterDefaultMenuId,
-    );
+    const menuId =
+      this.closedCounter.selection ??
+      this.resolveZoneMenu(
+        zoneId,
+        this.#polledOccurrences.has(zoneId)
+          ? this.#polledOccurrences.get(zoneId)!
+          : (this.host.counterService()?.periodOccurrenceKey ?? null),
+        this.host.menus(),
+        this.#polledDefaults.has(zoneId)
+          ? this.#polledDefaults.get(zoneId)!
+          : this.#counterDefaultMenuId,
+      );
     this.#counterMenuPending =
       this.#counterOffersDue ||
       this.#pendingCounterMenus !== undefined ||
@@ -709,6 +714,7 @@ export class TillMenuOffers {
   }
 
   followTableMenu(): void {
+    if (this.closedTable.expired) this.closedTable.clear();
     if (!this.#tableMenuBusy() && this.#pendingTableMenus !== undefined) {
       this.#tableShown.setMenus(this.#pendingTableMenus);
       this.#pendingTableMenus = undefined;
@@ -721,6 +727,7 @@ export class TillMenuOffers {
     }
     const menuId =
       this.#tableShown.heldMenuId ??
+      this.closedTable.selection ??
       this.resolveZoneMenu(
         this.host.tableZoneId(),
         this.host.tableService()?.periodOccurrenceKey ?? null,
@@ -966,6 +973,8 @@ export class TillMenuOffers {
   }
 
   resetPolledMenus(): void {
+    this.closedCounter.clear();
+    this.closedTable.clear();
     this.#polledDefaults.clear();
     this.#polledOccurrences.clear();
     this.#counterMenuPending = false;

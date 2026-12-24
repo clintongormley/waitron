@@ -101,6 +101,11 @@ export function zoneClosed(service: MenuState["service"] | null, zoneName = "") 
 export const menuReasonStyles = [
   emptyReadMessageStyles,
   css`
+    .menu-reason wt-button + wt-button {
+      display: flex;
+      width: fit-content;
+      margin: var(--wt-space-2) auto 0;
+    }
     .menu-reason wt-icon {
       color: var(--wt-color-text-muted);
     }
@@ -142,25 +147,48 @@ function editorLink(service: MenuState["service"], editor?: MenuEditor) {
   </wt-button>`;
 }
 
+function continueFromNotice(event: Event, proceed: () => void) {
+  const root = (event.currentTarget as HTMLElement).getRootNode();
+  proceed();
+  if (!(root instanceof ShadowRoot)) return;
+  // The phone Counter moves focus to the sheet itself.
+  setTimeout(() => {
+    if (
+      root.host.localName === "till-counter-screen" &&
+      root.activeElement?.matches("[data-menu-sheet]")
+    )
+      return;
+    root.querySelector("till-menu-switcher")?.shadowRoot?.querySelector("wt-row-actions")?.focus();
+  });
+}
+
 export function menuReason(
   service: MenuState["service"] | null,
   department: string,
   zone: string,
   editor?: MenuEditor,
+  continueOrder?: () => void,
 ) {
   if (!service) return nothing;
   const time = service.nextPeriod?.startsAt;
+  let action: ReturnType<typeof html> | typeof nothing = nothing;
   let message: string;
   if (service.hasPublishedMenu === false) message = t("menu.unpublished");
   else if (!service.zoneOpen)
     message = fill(t("menu.zone_closed"), { zone: service.closedZoneName ?? zone });
-  else if (!service.open && department)
+  else if (!service.open && department) {
+    if (continueOrder && service.closedOrder?.menuIds.length)
+      action = html`<wt-button
+        variant="secondary"
+        @click=${(event: Event) => continueFromNotice(event, continueOrder)}
+        >${t("service.continue_anyway")}</wt-button
+      >`;
     message = time
       ? fill(t("menu.opens"), { department, time })
       : fill(t("menu.closed"), { department });
-  else if (service.hasPublishedMenu && service.open) message = t("menu.no_zone_menu");
+  } else if (service.hasPublishedMenu && service.open) message = t("menu.no_zone_menu");
   else message = t("menu.last_orders_ended") + ".";
   return html`<div class="menu-reason" ?data-last-orders-ended=${service.open}>
-    ${emptyReadMessage(message)}${editorLink(service, editor)}
+    ${emptyReadMessage(message)}${action}${editorLink(service, editor)}
   </div>`;
 }
