@@ -8,8 +8,7 @@ export interface ReplacementDelivery {
     tx: Transaction,
     input: {
       saleId: string;
-      /** The sale of the invoice `saleId` replaces: the caller passes the one `recordReplacement`
-       * was given as `correctsSaleId`. */
+      /** The sale of the invoice or correction `saleId` replaces. */
       replacedSaleId: string;
       personId: string;
     },

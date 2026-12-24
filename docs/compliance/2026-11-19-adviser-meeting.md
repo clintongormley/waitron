@@ -486,7 +486,7 @@ Unless an example names the document it starts from, it starts from one ticket, 
   2. R/25, R5 "S", dated 31 March, date of operation 30 March: €15.95 (base €14.50, VAT €1.45). Names A/40; states €25.95 as replaced. The tax agency refuses it (error 1112).
   3. R/26, R5 "S", dated 1 April, date of operation 30 March: €15.95 (base €14.50, VAT €1.45). Names R/25; states €25.95 as replaced. Its paper says it replaces R/25 in full and gives −€10.00 as the amount of the correction.
 
-  Sometimes Waitron cannot state the ticket again: everything was given back, the ticket was refused too and replaced first, it has since been made a full invoice, or an amount replaced would be below zero. The new corrective is then by differences and carries only the change, for example −€25.95 naming R/25. For a full invoice Waitron does the same in the full invoices' corrective series.
+  Sometimes Waitron cannot state the ticket again: everything was given back, the ticket was refused too and replaced first, it has since been made a full invoice, an amount replaced would be below zero, or an earlier corrective of it already went by differences. The new corrective is then by differences and carries only the change, for example −€25.95 naming R/25. For a full invoice Waitron does the same in the full invoices' corrective series.
 
   The tax agency's test service accepted the restated corrective, the one by differences after everything was given back, and a later correction on top, for a ticket and for a full invoice.
 
@@ -842,7 +842,7 @@ Nota: ____
   2. R/25, R5 "S", con fecha de 31 de marzo, fecha de operación 30 de marzo: 15,95 € (base 14,50 €, cuota 1,45 €). Identifica A/40; importes sustituidos: 25,95 €. La AEAT la rechaza (error 1112).
   3. R/26, R5 "S", con fecha de 1 de abril, fecha de operación 30 de marzo: 15,95 € (base 14,50 €, cuota 1,45 €). Identifica R/25; importes sustituidos: 25,95 €. Su papel dice que sustituye íntegramente a R/25 e indica −10,00 € como importe de la rectificación.
 
-  A veces Waitron no puede volver a recoger el tique: se devolvió todo, el tique también fue rechazado y se sustituyó antes, se ha convertido después en factura completa, o algún importe sustituido quedaría por debajo de cero. La nueva rectificativa es entonces por diferencias y recoge solo el cambio, por ejemplo −25,95 €, e identifica R/25. Con una factura completa Waitron hace lo mismo, en la serie de las rectificativas de facturas completas.
+  A veces Waitron no puede volver a recoger el tique: se devolvió todo, el tique también fue rechazado y se sustituyó antes, se ha convertido después en factura completa, algún importe sustituido quedaría por debajo de cero, o una rectificativa anterior del tique ya fue por diferencias. La nueva rectificativa es entonces por diferencias y recoge solo el cambio, por ejemplo −25,95 €, e identifica R/25. Con una factura completa Waitron hace lo mismo, en la serie de las rectificativas de facturas completas.
 
   El entorno de pruebas de la AEAT aceptó la rectificativa que recoge el tique completo, la que va por diferencias cuando se devolvió todo y una corrección posterior, tanto para un tique como para una factura completa.
 

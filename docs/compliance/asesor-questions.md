@@ -3506,6 +3506,7 @@ replacement's date). Waitron files it only when AEAT refused every record Waitro
 invoice's number, none with code 3000 (AEAT already holds one). No screen offers it yet._
 _2026-11-14: the Fiscal filing case dialog offers it for (2), a simplified invoice refused for a future date (Q37-FIX PR 3); (1) is not offered._
 _2026-12-01: it also offers, for a full invoice refused for a future date, a replacement R4 "S" naming the same customer (A1407)._
+_2026-12-24: for a correction refused for a future date, it offers to issue that correction again, dated today (question 17 of the [19 November sheet](2026-11-19-adviser-meeting.md))._
 
 **Proposed interim treatment:** preserve the rejected record and response, show the invoice as
 unresolved, and require an explicit corrective action. D2 proposes continuing later submissions
