@@ -8,6 +8,8 @@ import {
   billAdvances,
   billKeptTips,
   billPayments,
+  invoiceCorrectionRefunds,
+  invoiceCorrections,
   invoiceSeries,
   persons,
   readLiveSeriesIdTx,
@@ -38,8 +40,10 @@ import {
 } from "./find-bill-transactions.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
-import { inTx, seatedWith, send } from "./testing/bill-venue.js";
+import { inTx, seatedWith, send, takeContribution } from "./testing/bill-venue.js";
+import { saveDraftForTest } from "./testing/draft-command-fixture.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
+import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import {
   RECEIPT_CARD_LAST4,
@@ -402,6 +406,27 @@ describe("Find Transactions SQL paging", () => {
         statements.every((s) => s === ofPage[0] || /count\(\*\)|limit \? offset \?/i.test(s.sql)),
       ).toBe(true);
       execute.mockRestore();
+    });
+  });
+
+  it("reads no order while it counts, then builds only the page's sales, each found by id", async () => {
+    await invoice({ workingOrderId: await parked(venue, "Small beer") });
+    await inTx(venue, async (tx) => {
+      const execute = vi.spyOn(tx, "execute");
+      const { total } = await readFindTransactions(tx, query());
+      const statements = execute.mock.calls.map(([statement]) => statement as SQL);
+      execute.mockRestore();
+      expect(total).toBe(1);
+      const orders: boolean[] = [];
+      const salesReads: string[][] = [];
+      for (const statement of statements) {
+        const { rows } = await tx.execute<{ detail: string }>(sql`explain query plan ${statement}`);
+        orders.push(rows.some((r) => /\b(SCAN|SEARCH) wo\b|working_orders/.test(r.detail)));
+        salesReads.push(rows.map((r) => r.detail).filter((d) => /\b(SCAN|SEARCH) s\b/.test(d)));
+      }
+      expect(orders).toEqual([false, true, false]);
+      expect(salesReads[1]!.length).toBeGreaterThan(0);
+      expect(salesReads[1]!.filter((d) => !d.endsWith("(id=?)"))).toEqual([]);
     });
   });
 
@@ -853,6 +878,141 @@ describe("completed post-invoice refund Transactions", () => {
       `sale:${saleId}`,
     ]);
   });
+
+  it("lists neither a paid sale that was voided nor the refund of its bill's payment", async () => {
+    const order = await placedIssuedBill(venue, "Small beer");
+    expect((await collect(venue, order, "3.00")).status).toBe(200);
+    const saleId = await saleOf(order);
+    const [paid] = await inTx(venue, (tx) =>
+      tx.select().from(billPayments).where(eq(billPayments.workingOrderId, order)),
+    );
+    const refund = await returned(saleId, {
+      saleId: null,
+      tenderId: null,
+      billPaymentId: paid!.id,
+    });
+    const ids = async () => (await list()).rows.map((r) => r.transactionId);
+    expect(await ids()).toEqual(expect.arrayContaining([`sale:${saleId}`, `refund:${refund.id}`]));
+    await voidInvoice(venue, order);
+    expect(await ids()).toEqual([]);
+  });
+
+  describe("on a day none of whose sales it was made on", () => {
+    const refundDay = { preset: "custom", from: "2026-10-16", to: "2026-10-16" };
+
+    it("shows a bill payment's refund under the bill's receipt, only in that bill's zone", async () => {
+      const order = await parked(venue, "Small beer");
+      const receipt = await invoice({ workingOrderId: order });
+      const bp = randomUUID();
+      await inTx(venue, (tx) =>
+        tx.insert(billPayments).values({
+          id: bp,
+          workingOrderId: order,
+          submissionId: randomUUID(),
+          kind: "contribution",
+          method: "cash",
+          tendered: 1210,
+          applied: 1210,
+          fingerprint: "bill payment",
+          requestedBy: venue.operatorId,
+          source: "device",
+          deviceId: venue.deviceId,
+          state: "received",
+          receivedAt: AT,
+        }),
+      );
+      const refund = await returned(receipt, { saleId: null, tenderId: null, billPaymentId: bp });
+      const inZones = (zones: string[]) => (id: SQL) => VENUE_SERVICE.orderInZones(id, zones);
+      const inDay = (zones: string[]) =>
+        inTx(venue, (tx) => readFindTransactions(tx, query(refundDay), inZones(zones)));
+
+      const shown = {
+        total: 1,
+        rows: [
+          {
+            transactionId: `refund:${refund.id}`,
+            saleId: receipt,
+            invoiceNumber: "A/900001",
+            scopeOrderIds: [order],
+          },
+        ],
+      };
+      expect(await list(refundDay)).toMatchObject(shown);
+      expect(await inDay([venue.counterZone])).toMatchObject(shown);
+      expect(await inDay([])).toMatchObject({ total: 0, rows: [] });
+    });
+
+    it("shows a refund a correction gave under the ticket corrected, not the sale it was paid on", async () => {
+      const ticket = await invoice();
+      const paidOn = await invoice();
+      const refund = await returned(paidOn);
+      await inTx(venue, async (tx) => {
+        const [correction] = await tx
+          .insert(invoiceCorrections)
+          .values({
+            originalSaleId: ticket,
+            submissionId: randomUUID(),
+            fingerprint: "given back",
+            gross: 200,
+            reason: "Customer returned",
+            requestedBy: venue.supervisorId,
+            authorizedBy: venue.supervisorId,
+            viaOverride: false,
+            source: "device",
+            deviceId: venue.deviceId,
+            nodeId: venue.cfg.nodeId,
+            state: "open",
+          })
+          .returning({ id: invoiceCorrections.id });
+        await tx.insert(invoiceCorrectionRefunds).values({
+          invoiceCorrectionId: correction!.id,
+          requestId: randomUUID(),
+          tenderRefundId: refund.id,
+        });
+      });
+
+      expect(await list(refundDay)).toMatchObject({
+        total: 1,
+        rows: [{ transactionId: `refund:${refund.id}`, saleId: ticket }],
+      });
+    });
+
+    it("reads that day's sales and those its refunds are shown under, never every sale", async () => {
+      const elsewhere = await invoice();
+      await returned(elsewhere, { completedAt: AT });
+      const refunded = await invoice();
+      await returned(refunded);
+      const sold = await invoice({ issuedAt: "2026-10-16T12:00:00.000Z" });
+      await inTx(venue, async (tx) => {
+        const execute = vi.spyOn(tx, "execute");
+        const { total } = await readFindTransactions(tx, query({ ...refundDay, q: "A/" }));
+        const statements = execute.mock.calls.map(([statement]) => statement as SQL);
+        execute.mockRestore();
+        expect(total).toBe(2);
+        const salesReads: string[] = [];
+        const listed = new Set<unknown>();
+        for (const statement of statements) {
+          const { rows } = await tx.execute<{ detail: string }>(
+            sql`explain query plan ${statement}`,
+          );
+          salesReads.push(
+            ...rows.map((r) => r.detail).filter((d) => /\b(SCAN|SEARCH) (s|sales)\b/.test(d)),
+          );
+          for (const param of new SQLiteSyncDialect().sqlToQuery(statement).params)
+            if (typeof param === "string" && param.startsWith("["))
+              for (const id of JSON.parse(param) as unknown[]) listed.add(id);
+        }
+        expect(salesReads.length).toBeGreaterThan(0);
+        expect(
+          salesReads.filter((d) => !/\(id=\?\)$|\(issued_at>\? AND issued_at<\?\)$/.test(d)),
+        ).toEqual([]);
+        expect([elsewhere, refunded, sold].filter((id) => listed.has(id))).toEqual([
+          refunded,
+          sold,
+        ]);
+      });
+    });
+  });
 });
 
 describe("Find Transactions amount search", () => {
@@ -880,6 +1040,47 @@ describe("Find Transactions amount search", () => {
     await invoice({ total: 125 });
     expect((await list({ q: "12,5" })).rows.map((r) => r.saleId)).toEqual([twelveFifty]);
     expect((await list()).rows.every((r) => r.amountMatch === null)).toBe(true);
+  });
+
+  it("ranks a bill paid by two cards by their digits in order, whichever was taken first", async () => {
+    const paidBy = async (minute: number, ...cards: string[]) => {
+      const order = await parked(venue, "Small beer");
+      const id = await invoice(
+        {
+          workingOrderId: order,
+          issuedAt: `2026-10-15T12:0${minute}:00.000Z`,
+          total: 605 * cards.length,
+        },
+        false,
+      );
+      for (const last4 of cards) {
+        const bp = randomUUID();
+        await inTx(venue, (tx) =>
+          tx.insert(billPayments).values({
+            id: bp,
+            workingOrderId: order,
+            submissionId: randomUUID(),
+            kind: "contribution",
+            method: "card",
+            applied: 605,
+            fingerprint: last4,
+            requestedBy: venue.operatorId,
+            source: "device",
+            deviceId: venue.deviceId,
+            state: "received",
+            receivedAt: AT,
+          }),
+        );
+        await tender(id, "card", { amount: 605, billPaymentId: bp });
+        await attempt(order, id, last4, { billPaymentId: bp });
+      }
+      await settle(id);
+      return id;
+    };
+    const one = await paidBy(1, "0091", "5555");
+    const two = await paidBy(2, "5555", "0091");
+
+    expect((await list({ q: "0091" })).rows.map((r) => r.saleId)).toEqual([two, one]);
   });
 
   it("finds a refund by what it gave back, with or without its sign", async () => {
@@ -1665,4 +1866,48 @@ it("finds one kept tip across two payments without an invoice, within zone and s
       .toMatchObject({ total: 1, rows: [{ amount: "6.00" }] });
   }
   expect(await list({ type, staffId: venue.adminId })).toMatchObject({ total: 0 });
+});
+
+it("lists a bill's kept tip and what it was overpaid since as two rows, and finds the tip alone by its amount", async () => {
+  const { partyId, tabId } = await seatedWith(venue, "Croquettes", "Octopus", "Small beer");
+  const cancel = async (lineNo: number) =>
+    expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, tabId, lineNo)).toMatchObject({
+      status: 200,
+    });
+  await takeContribution(venue, tabId, "30.00");
+  // An order not yet sent stops Keep as tip from closing the bill.
+  await inTx(venue, (tx) =>
+    saveDraftForTest(tx, partyId, venue.operatorId, {
+      billId: tabId,
+      draftId: null,
+      revision: 0,
+      lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+    }),
+  );
+  await cancel(1);
+  expect(
+    await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${tabId}/overpaid/keep-as-tip`,
+      { submissionId: randomUUID(), overpaid: "7.00" },
+    ),
+  ).toMatchObject({ status: 200 });
+  await cancel(3);
+  expect((await closeBillOnNextDay(venue, tabId)).outcome.kind).toBe("issued");
+
+  const type = "overpaid";
+  const { total, rows } = await list({ type });
+  expect(total).toBe(2);
+  expect(new Map(rows.map((row) => [row.transactionId, row.amount]))).toEqual(
+    new Map([
+      [`tip:${tabId}`, "7.00"],
+      [`overpaid:${tabId}`, "3.00"],
+    ]),
+  );
+  expect(await list({ type, q: "€7.00" })).toMatchObject({
+    total: 1,
+    rows: [{ transactionId: `tip:${tabId}`, amount: "7.00", amountMatch: "amount" }],
+  });
 });
