@@ -1,3 +1,4 @@
+import { invoiceSequence } from "@waitron/fiscal-verifactu/src/testing/returned-invoice.js";
 import { personHolding, confineTo } from "./testing/session-holding.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -253,13 +254,10 @@ it.each(["before cancellation", "during refund"])(
             receiveReturnedOriginals(tx, cfg.nodeId, batch, new Date()),
           ),
         ).toMatchObject({ complete: when === "before cancellation" });
-      expect(
-        copy.venue.all(sql`select secuencia, tipo_factura as kind, total
-        from verifactu_records r join sales s on s.id=r.sale_id order by secuencia`),
-      ).toEqual([
-        { secuencia: 1, kind: "F2", total: 2500 },
-        { secuencia: 2, kind: "R5", total: -2500 },
-        { secuencia: 3, kind: "F2", total: 2500 },
+      expect(copy.venue.all(invoiceSequence)).toEqual([
+        { position: 1, kind: "F2", total: 2500 },
+        { position: 2, kind: "R5", total: -2500 },
+        { position: 3, kind: "F2", total: 2500 },
       ]);
     } finally {
       await copy.close();
