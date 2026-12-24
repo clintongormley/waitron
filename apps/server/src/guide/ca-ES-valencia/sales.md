@@ -9,6 +9,8 @@ tria **Torna-ho a provar** en **Historial de tancaments de calaix** per a tornar
 
 L’avís compta tots els comptes pagats de més que encara estan pendents. A **Pagat de més, pendent de resoldre** pots vore els que vas obrir els dies seleccionats.
 
+Obri un compte tancat de la llista per a conservar tot l’import pagat de més com a propina o retornar-ne una part o tot a una targeta. Fes la devolució a una targeta cada vegada. Si vas usar un datàfon independent, fes la devolució en eixe datàfon abans de confirmar-la ací. Per a tornar diners en efectiu, usa la caixa.
+
 Quan comptes el calaix, recorda que **Efectiu** ja descompta les **Devolucions en efectiu de pagaments amb targeta**. Si les tornes a restar, comptaràs de menys.
 
 ## Obri els ajustos d’una persona {#open-adjustment-entries}

@@ -515,6 +515,7 @@ export class OrderDetailDialog extends LitElement {
     super.disconnectedCallback();
   }
 
+  #bill = "";
   #cardForm(balance: OrderMoney) {
     const fields = this.#fields(balance);
     const draft = this.card!;
@@ -568,7 +569,7 @@ export class OrderDetailDialog extends LitElement {
         this.#closeCard();
       }}
       .beforeClose=${this.#beforeClose}
-      heading=${fill("orders.detail.refund_card", { amount: money(balance.overpaid) })}
+      heading=${fill("orders.detail.overpaid_title", { amount: money(balance.overpaid), bill: this.#bill })}
     >
       ${step?.body ?? fields.body}${!step && fields.remainder ? html`<p>${fields.remainder}</p>` : nothing}
       <wt-form-actions slot="footer" .error=${this.refusal ?? ""}>
@@ -631,6 +632,9 @@ export class OrderDetailDialog extends LitElement {
             if (this.card && !this.settling && this.balance?.overpaid !== balance.overpaid) {
               this.#balanceChanged();
             }
+            const { orderNumber, counter, label } = detail.row;
+            const name = balance.billName ?? (counter ? label || null : null);
+            this.#bill = orderMoney.billLabel(name, balance.billNumber, orderNumber);
             this.balance = balance;
             const request = this.permissionContinuation?.takeHandOver(ORDER_SETTLEMENT) as
               orderMoney.Settlement | undefined;
@@ -839,6 +843,7 @@ export class OrderDetailDialog extends LitElement {
         ?form-width=${!detail}
         .open=${this.orderId !== null}
         heading=${t("orders.view")}
+        .description=${detail && this.balance ? [detail.row.counter ? t("orders.counter") : detail.row.tables.join(", "), this.#bill, date(detail.row.at)].filter(Boolean).join(" · ") : ""}
         .opener=${this.opener?.() ?? null}
       >
         <slot></slot>

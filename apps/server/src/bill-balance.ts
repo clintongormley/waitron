@@ -136,6 +136,8 @@ export interface BillPaymentView extends OutsideCardDetails {
 
 export interface BillBalance {
   alreadyRefunded?: Decimal;
+  billNumber?: number | null;
+  billName?: string | null;
   timeZone?: string;
   keeps?: { by: string; at: string; amount: Decimal }[];
   captureWarning?: import("@waitron/payments").CaptureMismatch;
@@ -477,11 +479,20 @@ export async function readBillBalance(
     total,
     waiting,
     now,
+    dashboard,
     showTimeZone,
-  }: { showTimeZone?: boolean; total?: Decimal; waiting?: WaitingSeats; now: Date | null },
+  }: {
+    dashboard?: boolean;
+    showTimeZone?: boolean;
+    total?: Decimal;
+    waiting?: WaitingSeats;
+    now: Date | null;
+  },
 ): Promise<BillBalance> {
   const [order] = await tx
     .select({
+      billNumber: workingOrders.billNumber,
+      billName: workingOrders.billName,
       status: workingOrders.status,
       revision: workingOrders.revision,
       partyId: workingOrders.partyId,
@@ -622,6 +633,7 @@ export async function readBillBalance(
     outstanding: order.status === "abandoned" ? ZERO : money(outstanding),
     overpaid,
     tips: money(sumDecimals(tipsHeld(held))),
+    ...(dashboard && { billNumber: order.billNumber, billName: order.billName }),
     ...(showTimeZone && clock && { timeZone: clock.timeZone }),
     ...(keeps.size && { keeps: [...keeps.values()] }),
     payments: held.map((payment) =>

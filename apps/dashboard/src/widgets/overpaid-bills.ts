@@ -5,9 +5,10 @@ import { DialogEntryHistory, UrlStateController, type DataTableColumn } from "@w
 import "@waitron/ui/src/components/wt-banner.js";
 import type { OverpaidReport } from "../api/reporting-api.js";
 import { overpaidNotice } from "../i18n/alerts.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { currentLocale, t } from "../i18n/t.js";
 import { dashboardPath, orderDetailPath } from "../navigation.js";
 import "./order-detail-dialog.js";
+import { billLabel } from "./order-money.js";
 import type { SalesScreen } from "../screens/dashboard-sales-screen.js";
 import { renderMetric } from "./metric-row.js";
 
@@ -71,11 +72,7 @@ export function renderOverpaidBills(links: OverpaidBills, report: OverpaidReport
   const locale = currentLocale();
   const title = t("sales.overpaid_title");
   const bill = (row: Row) => {
-    const label =
-      row.billName ??
-      (row.billNumber === null
-        ? fill("orders.order_number", { number: String(row.orderNumber) })
-        : t("sales.bill") + " " + row.billNumber);
+    const label = billLabel(row.billName, row.billNumber, row.orderNumber);
     return (row.tableName ?? t("orders.counter")) + " · " + label;
   };
   const columns: DataTableColumn<Row>[] = [

@@ -6,6 +6,8 @@ import { ReportingApi } from "./reporting-api.js";
 
 export interface OrderMoney extends BillMoneyBalance {
   overpaid: string;
+  billNumber?: number | null;
+  billName?: string | null;
   timeZone?: string;
   payments: readonly (HistoryPayment & { id: string; entry: "manual" | "reader" | null })[];
   refundDestinations?: { overpaid: RefundOffer[] };

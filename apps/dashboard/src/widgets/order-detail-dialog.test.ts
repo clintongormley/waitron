@@ -1572,6 +1572,7 @@ it.each(["dashboard", "till"])("refreshes a pending %s refund", async (source) =
 async function openCardRefund(entry = "reader") {
   setLocale("en");
   const balance = {
+    billNumber: 2,
     total: "30.00",
     received: "35.00",
     tips: "0.00",
@@ -1782,6 +1783,8 @@ it("stacks both settlement buttons across the bill and sizes the refund separate
         (d) => d.shadowRoot!.querySelector("dialog")!.getBoundingClientRect().width,
       );
     await expect.poll(widths).toEqual([576, 480]);
+    expect(root.querySelector("wt-dialog")!.description).toContain("Table 5 · Bill 2 · ");
+    expect(root.querySelectorAll("wt-dialog")[1]!.heading).toBe("Refund €5.00 overpaid on Bill 2");
     const paymentWidth = root.querySelector(".payments")!.getBoundingClientRect().width;
     for (const selector of ["[data-refund-card]", "[data-keep-tip]"])
       expect(root.querySelector(selector)!.getBoundingClientRect().width).toBe(paymentWidth);

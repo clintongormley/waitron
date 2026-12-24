@@ -13,6 +13,12 @@ import { currentLocale, t, fill as label } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { OrderMoney } from "../api/orders-api.js";
 
+export function billLabel(name?: string | null, bill?: number | null, order?: number | null) {
+  if (name) return name;
+  if (bill != null) return t("sales.bill") + " " + bill;
+  return label("orders.order_number", { number: String(order) });
+}
+
 export type Settlement = { id: string } & (
   | { submissionId: string; overpaid: string }
   | { refundId: string }

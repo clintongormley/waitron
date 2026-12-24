@@ -3,6 +3,7 @@ import type { StringKey } from "../strings.js";
 export const catalanOrders = {
   "orders.detail.refund_payment": "Retorna un pagament",
   "orders.detail.refund_card": "Retorna {amount}",
+  "orders.detail.overpaid_title": "Retorna {amount} pagats de més a {bill}",
   "orders.detail.keep_tip": "Conserva {amount} com a propina",
   "orders.detail.lines": "Articles",
   "orders.detail.recorded_when_sent": "Es registra en enviar-la",
@@ -211,6 +212,7 @@ export const catalanOrders = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianOrders = {
+  "orders.detail.overpaid_title": "Retorna {amount} pagats de més en {bill}",
   "orders.detail.departure": "Se n’han anat sense pagar",
   "orders.detail.delivery_late_check": "Pot ser que la factura ja haja arribat al client.",
   "orders.detail.delivery_unknown": "Pot ser que no s’haja lliurat.",

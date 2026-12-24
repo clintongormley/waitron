@@ -1073,6 +1073,7 @@ it("checks a lost card answer only for the matching bill and a permitted cashier
   ).toMatchObject({
     status: 200,
     json: {
+      billNumber: 1,
       payments: expect.arrayContaining([
         expect.objectContaining({ refunds: [expect.objectContaining({ id, dashboard: true })] }),
       ]),

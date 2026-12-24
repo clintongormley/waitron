@@ -173,9 +173,11 @@ Settled bills only. Only cards are offered until PR 1c, so a single card is plai
   - After line 2900 add "A closed bill (View details, Refund)" with drawings 02 and 03. Record approval only once the owner gives it.
   - Line 2751: after "the same on a day and on a range." add "Each bill is a link that opens it over the page."
 
+On 24 December at 01:35 the watcher cleared up to 1,050 product and 800 test additions, including the pieces moved from the till. The dashboard reads the bill name and number with the balance for drawings 02 and 03b.
+
 Land-check:
-product: 420-600
-tests: 400-540
+product: 420-1050
+tests: 400-800
 files:
 - apps/dashboard/src/api/client-routes.test.ts
 - apps/dashboard/src/api/live-queries.ts
@@ -199,6 +201,7 @@ files:
 - apps/dashboard/src/widgets/order-detail-dialog*.ts
 - apps/dashboard/src/widgets/order-money*.ts
 - apps/dashboard/src/widgets/overpaid-bills*.ts
+- apps/server/src/order-money-api.ts
 - apps/server/src/bill-balance.ts
 - apps/server/src/bill-refunds.card.test.ts
 - apps/server/src/guide/*/sales.md
