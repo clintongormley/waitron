@@ -1,3 +1,8 @@
+import { renderEmail } from "@waitron/ui-core/email";
+import { SERVER_THEME_DEFAULTS } from "./theme-defaults.js";
+import { moneySpacing } from "./receipt-money.js";
+import { readNoticeLogo, noticeImage } from "./text-email.js";
+import type { MailLogo } from "./mail-brand.js";
 import {
   enqueueMail,
   MAIL_LIFETIME_MS,
@@ -7,7 +12,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { computeDailyClose, resolveVenueClock } from "@waitron/reporting";
-import { formatMoney, nodeId, type OutputLanguage } from "@waitron/shared";
+import { formatAbsoluteDate, formatMoney, nodeId, type OutputLanguage } from "@waitron/shared";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
 import { readStaffEmailRecipients } from "./manager-email-recipients.js";
 import { summariseClosures } from "./daily-sales-figures.js";
@@ -39,6 +44,7 @@ export interface DailyReportFacts {
 }
 
 interface PreparedReport {
+  logo: MailLogo | null;
   language: "en" | "es";
   localLanguage: OutputLanguage;
   venue: string;
@@ -85,6 +91,7 @@ export function dailyReportMail(deps: {
       return {
         recipient: recipient.email,
         prepared: {
+          logo: await readNoticeLogo(tx),
           timeZone: clock.timeZone,
           language: recipient.language,
           localLanguage: recipient.localLanguage,
@@ -101,11 +108,14 @@ export function dailyReportMail(deps: {
         },
       };
     },
-    async compose({ language, localLanguage, venue, timeZone, facts }, mail) {
+    async compose({ logo, language, localLanguage, venue, timeZone, facts }, mail) {
       const { businessDay, salesUrl, totals } = facts;
       const copy = DAILY_REPORT_EMAIL_WORDS[localLanguage];
-      const money = (amount: string) => formatMoney(amount, localLanguage);
-      const subject = `${copy.title} · ${businessDay}`;
+      const money = (amount: string) =>
+        moneySpacing(formatMoney(amount, localLanguage), localLanguage);
+      const day = formatAbsoluteDate(businessDay, localLanguage);
+      const image = await noticeImage(logo);
+      const subject = `${copy.mailTitle} · ${day}`;
       return {
         subject,
         staffNotice: {
@@ -116,18 +126,22 @@ export function dailyReportMail(deps: {
           expiresAt: mail.notAfter,
           facts,
         },
-        text: [
-          venue,
-          subject,
-          "",
-          `${copy.received}  ${money(totals.received)}`,
-          `${copy.deferred}  ${money(totals.deferredPayments)}`,
-          `${copy.tips}  ${money(totals.tips)}`,
-          `${copy.billsClosed}  ${totals.billsClosed.count} · ${money(totals.billsClosed.total)}`,
-          `${copy.gross}  ${money(totals.gross)}`,
-          "",
-          `${copy.fullReport} ${salesUrl}`,
-        ].join("\n"),
+        ...renderEmail(SERVER_THEME_DEFAULTS, {
+          sender: venue,
+          language: localLanguage,
+          title: copy.mailTitle,
+          subtitle: day,
+          ...(image && { logo: image.size }),
+          highlight: { label: copy.gross, value: money(totals.gross) },
+          rows: [
+            [copy.billsClosed, `${totals.billsClosed.count} · ${money(totals.billsClosed.total)}`],
+            [copy.received, money(totals.received)],
+            [copy.tips, money(totals.tips)],
+            [copy.deferred, money(totals.deferredPayments)],
+          ],
+          action: { label: copy.fullReport, url: salesUrl },
+        }),
+        ...(image && { attachments: [image.attachment] }),
       };
     },
     async settle() {},

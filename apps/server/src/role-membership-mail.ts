@@ -1,6 +1,9 @@
+import { mailTime } from "./mail-time.js";
+import { noticeEmail, readNoticeLogo } from "./text-email.js";
+import type { MailLogo } from "./mail-brand.js";
 import { mailPreference } from "./manager-email-recipients.js";
 import { mailLanguage, mailWords } from "./i18n/mail-words.js";
-import { formatAbsoluteTime, shownRoleName } from "@waitron/shared";
+import { shownRoleName } from "@waitron/shared";
 import { cloudEmailLocale, cloudNoticeLabel } from "./cloud-email.js";
 import type { MailKindOwner } from "./mail-sender.js";
 import { persons, readVenue } from "@waitron/db";
@@ -10,6 +13,7 @@ import { ROLE_MEMBERSHIP_EMAIL_WORDS } from "./i18n/role-membership-email.js";
 
 interface RoleMembershipWords {
   locale: string;
+  logo: MailLogo | null;
   venue: string;
   change: "added" | "removed";
   builtInKey: BuiltInRoleKey | null;
@@ -38,6 +42,7 @@ export function roleMembershipMail(deps: {
         recipient: person.email,
         prepared: {
           locale: person.locale ?? deps.venueLocale,
+          logo: await readNoticeLogo(tx),
           venue: (await readVenue(tx)).name,
           change: mail.params.change as RoleMembershipWords["change"],
           builtInKey: mail.params.builtInKey as BuiltInRoleKey | null,
@@ -56,10 +61,17 @@ export function roleMembershipMail(deps: {
         words.customRoles,
         words.locale,
       ).label;
-      const when = formatAbsoluteTime(words.at, words.locale, { timeZone });
+      const when = mailTime(words.at, words.locale, timeZone);
       return {
-        subject: copy[words.change].subject(role),
-        text: copy[words.change].text(words.editorName, role, when),
+        ...(await noticeEmail(
+          words.venue,
+          words.locale,
+          {
+            subject: copy[words.change].subject(role),
+            text: copy[words.change].text(words.editorName, role, when),
+          },
+          words.logo,
+        )),
         staffNotice: {
           class: "role_membership_changed",
           displayName: words.venue,

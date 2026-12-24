@@ -6,13 +6,13 @@ export const expected = {
     " o introduce estos seis dígitos en tu caja.\n\nSi no esperabas este correo, puedes ignorarlo.",
   gl: {
     pin: "Cambiouse o teu PIN de Waitron",
-    pinText: "Alex cambiou o teu PIN en Corner Bistro o 13 nov. 2026 13:00.",
+    pinText: "Alex cambiou o teu PIN en Corner Bistro o 13 nov. 2026 13:00 CET.",
     password: "Cambiouse o teu contrasinal.",
     addressSubject: "Cambiouse o teu correo de acceso",
     address:
-      "Editor cambiou o correo co que accedes a Corner Bistro o 13 nov. 2026 13:00. Agora as mensaxes da túa conta envíanse ao novo enderezo.",
+      "Editor cambiou o correo co que accedes a Corner Bistro o 13 nov. 2026 13:00 CET. Agora as mensaxes da túa conta envíanse ao novo enderezo.",
     role: "Rol engadido: Responsable",
-    added: "Editor engadiute ao rol Responsable o 13 nov. 2026 13:00.",
+    added: "Editor engadiute ao rol Responsable o 13 nov. 2026 13:00 CET.",
   },
   replaced: {
     "ca-ES": "Corner Bistro: aquest servidor s’ha substituït",
@@ -22,12 +22,12 @@ export const expected = {
   rolesHtml: "Els teus rols: Personal, Bar &lt;&amp;.",
   addressSubject: "Ha canviat el teu correu d’accés",
   address:
-    "Editor ha canviat el correu amb què accedixes a Corner Bistro el 13 de nov. 2026 13:00. Ara els missatges del teu compte s’envien a la nova adreça.",
+    "Editor ha canviat el correu amb què accedixes a Corner Bistro el 13 de nov. 2026 13:00 CET. Ara els missatges del teu compte s’envien a la nova adreça.",
   added: (role: string) => `Rol afegit: ${role}`,
-  addedText: (role: string) => `Editor t’ha afegit al rol ${role} el 13 de nov. 2026 13:00.`,
+  addedText: (role: string) => `Editor t’ha afegit al rol ${role} el 13 de nov. 2026 13:00 CET.`,
   security: "Ha canviat la seguretat del teu compte",
   password: "Ha canviat la teva contrasenya.",
   passwordValencia: "Ha canviat la teua contrasenya.",
   pin: "Ha canviat el teu PIN de Waitron",
-  pinText: "Alex ha canviat el teu PIN a Corner Bistro el 13 de nov. 2026 13:00.",
+  pinText: "Alex ha canviat el teu PIN a Corner Bistro el 13 de nov. 2026 13:00 CET.",
 };

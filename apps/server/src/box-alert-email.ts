@@ -1,5 +1,5 @@
 import type { MailLogo } from "./mail-brand.js";
-import { noticeEmail, readNoticeLogo } from "./text-email.js";
+import { noticeEmail, readNoticeLogo, type NoticeDetails } from "./text-email.js";
 import { catalanTemplate } from "./i18n/catalan-mail.js";
 import { mailWords, type RegionalMailLocale } from "./i18n/mail-words.js";
 import { randomUUID } from "node:crypto";
@@ -126,7 +126,7 @@ function wordsFor(
   code: EmailCode,
   language: "en" | "es" | RegionalMailLocale,
   params?: Readonly<Record<string, unknown>>,
-): { subject: string; text: string; values?: Record<string, string> } {
+): { subject: string; text: string; values?: Record<string, string>; details?: NoticeDetails } {
   const locale = language === "es" ? "es-ES" : language === "en" ? "en-GB" : language;
   if (code === "start.shutdown_paused") return mailWords(SHUTDOWN_PAUSED_EMAIL_WORDS, language);
   if (code === "start.shutdown_upload_stalled")
@@ -180,18 +180,27 @@ function wordsFor(
     };
     const editor = params?.["editorName"];
     const editorName = typeof editor === "string" ? editor.trim() : "";
+    const body = editorName ? words.changed : words.changedWithoutName;
+    const previousAccount = account("previousAccount");
+    const newAccount = account("newAccount");
     return {
       subject: words.subject,
-      text: [
-        `${editorName ? words.changed : words.changedWithoutName}\n`,
-        words.previous,
-        `${words.current}\n`,
-        words.check,
-      ].join("\n"),
+      details: {
+        body,
+        rows: [
+          [
+            fillTemplate(words.previous, { previousAccount: "" }).trim().replace(/:$/, ""),
+            previousAccount,
+          ],
+          [fillTemplate(words.current, { newAccount: "" }).trim().replace(/:$/, ""), newAccount],
+        ],
+        notice: [words.check],
+      },
+      text: [`${body}\n`, words.previous, `${words.current}\n`, words.check].join("\n"),
       values: {
         editorName,
-        previousAccount: account("previousAccount"),
-        newAccount: account("newAccount"),
+        previousAccount,
+        newAccount,
       },
     };
   }
@@ -238,7 +247,7 @@ export function boxEmailMessage(
   language: "en" | "es" | RegionalMailLocale,
   venue: string,
   params?: Readonly<Record<string, unknown>>,
-): { subject: string; text: string } {
+): { subject: string; text: string; details?: NoticeDetails } {
   const words = wordsFor(code, language, params);
   const values: Record<string, string> = { ...words.values };
   for (const [name, offsetName] of Object.entries(TIME_PLACEHOLDERS)) {
@@ -255,7 +264,11 @@ export function boxEmailMessage(
         : template,
       slots,
     );
-  return { subject: render(words.subject), text: render(words.text) };
+  return {
+    subject: render(words.subject),
+    text: render(words.text),
+    ...(words.details && { details: { ...words.details, body: render(words.details.body) } }),
+  };
 }
 
 /** The open alerts of `INCIDENT_EMAIL_CODES`, oldest first, read in one write-lock turn with no

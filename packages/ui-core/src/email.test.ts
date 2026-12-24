@@ -104,3 +104,45 @@ it("puts warning details before the action in both versions", () => {
   expect(mail.html).toMatch(/A &amp; B<br>C.*<table.*>View<\/a>/s);
   expect(mail.text).toContain("A & B\nC\n\nView:");
 });
+
+it("keeps each report label beside its escaped value between the total and the link", () => {
+  const { text, html } = renderEmail(WAITRON_DEFAULTS, {
+    ...facts,
+    rows: [
+      ["A & B", "<first>"],
+      ["Tips", "€3.10"],
+    ],
+    action: { label: "Report", url: "https://example.org" },
+  });
+  expect(text).toContain("€19.69\n\nA & B  <first>\nTips  €3.10\n\nReport:");
+  expect(html).toMatch(
+    /€19.69.*<tr>.*A &amp; B<.*&lt;first&gt;<.*<\/tr><tr>.*Tips<.*€3.10<.*<\/tr>.*>Report</s,
+  );
+});
+
+it("keeps the bank label in one piece next to a named account on a phone", () => {
+  const { html } = renderEmail(WAITRON_DEFAULTS, {
+    sender: "Cafe",
+    language: "en",
+    title: "Bank account changed",
+    rows: [["Before:", "ES91 •••• •••• •••• •••• 1332 (Banco Santander, S.A.)"]],
+  });
+  const phone = document.createElement("iframe");
+  phone.width = "390";
+  document.body.append(phone);
+  try {
+    const doc = phone.contentDocument!;
+    doc.open();
+    doc.write(html);
+    doc.close();
+    const value = getComputedStyle(doc.querySelector("td")!);
+    expect(value.borderTopWidth).toBe("1px");
+    expect(value.fontWeight).toBe("600");
+    const label = doc.createRange();
+    label.selectNodeContents(doc.querySelector("th")!);
+    expect(label.getClientRects()).toHaveLength(1);
+    expect(doc.documentElement.scrollWidth).toBeLessThanOrEqual(390);
+  } finally {
+    phone.remove();
+  }
+});

@@ -35,19 +35,19 @@ it.each([
     venueLocale: "es-ES",
     cloudLocale: "en-GB",
     subject: "Your sign-in email was changed",
-    text: "Editor changed the email address you sign in with at Corner Bistro on 13 Nov 2026 13:00. Messages for your account now go to the new address.",
+    text: "Editor changed the email address you sign in with at Corner Bistro on 13 Nov 2026 13:00 CET. Messages for your account now go to the new address.",
   },
   {
     locale: "es-ES",
     venueLocale: "en-GB",
     subject: EMAIL_CHANGED_WORDS.es.subject,
-    text: EMAIL_CHANGED_WORDS.es.text("Editor", "Corner Bistro", "13 nov 2026 13:00"),
+    text: EMAIL_CHANGED_WORDS.es.text("Editor", "Corner Bistro", "13 nov 2026 13:00 CET"),
   },
   {
     locale: null,
     venueLocale: "es-ES",
     subject: EMAIL_CHANGED_WORDS.es.subject,
-    text: EMAIL_CHANGED_WORDS.es.text("Editor", "Corner Bistro", "13 nov 2026 13:00"),
+    text: EMAIL_CHANGED_WORDS.es.text("Editor", "Corner Bistro", "13 nov 2026 13:00 CET"),
   },
 ])(
   "sends to the old address using person $locale before venue $venueLocale",
@@ -88,6 +88,7 @@ it.each([
       log: () => {},
     });
     expect(send).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+      html: expect.stringMatching(/Corner Bistro<.*<h3.*13:00 CET/s),
       to: "old@example.test",
       subject,
       text: text.replace("Editor", fullEditor),

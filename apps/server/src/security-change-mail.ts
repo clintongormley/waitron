@@ -1,14 +1,17 @@
+import { mailTime } from "./mail-time.js";
+import { noticeEmail, readNoticeLogo } from "./text-email.js";
+import type { MailLogo } from "./mail-brand.js";
 import { mailPreference } from "./manager-email-recipients.js";
 import { mailLanguage, mailWords } from "./i18n/mail-words.js";
 import { persons, readVenue } from "@waitron/db";
 import { eq } from "drizzle-orm";
-import { formatAbsoluteTime } from "@waitron/shared";
 import { cloudEmailLocale, cloudNoticeLabel } from "./cloud-email.js";
 import type { MailKindOwner } from "./mail-sender.js";
 import { SECURITY_CHANGE_EMAIL_WORDS } from "./i18n/security-change-email.js";
 
 interface SecurityChangeWords {
   locale: string;
+  logo: MailLogo | null;
   venue: string;
   facts:
     | { change: keyof typeof SECURITY_CHANGE_EMAIL_WORDS.en.changes }
@@ -34,6 +37,7 @@ export function securityChangeMail(deps: {
         recipient: person.email,
         prepared: {
           locale: person.locale ?? deps.venueLocale,
+          logo: await readNoticeLogo(tx),
           venue: (await readVenue(tx)).name,
           facts: mail.params as SecurityChangeWords["facts"],
         },
@@ -54,10 +58,14 @@ export function securityChangeMail(deps: {
         const language = mailLanguage(words.locale);
         const copy = mailWords(SECURITY_CHANGE_EMAIL_WORDS, language).managerPin;
         const dateLocale = language === "en" ? "en-GB" : words.locale;
-        const when = formatAbsoluteTime(mail.queuedAt, dateLocale, { timeZone });
+        const when = mailTime(mail.queuedAt, dateLocale, timeZone);
         return {
-          subject: copy.subject,
-          text: copy.text(words.facts.editorName, words.venue, when),
+          ...(await noticeEmail(
+            words.venue,
+            words.locale,
+            { subject: copy.subject, text: copy.text(words.facts.editorName, words.venue, when) },
+            words.logo,
+          )),
           staffNotice: {
             ...notice,
             facts: {
@@ -69,10 +77,14 @@ export function securityChangeMail(deps: {
         };
       }
       const copy = mailWords(SECURITY_CHANGE_EMAIL_WORDS, mailLanguage(words.locale));
-      const when = formatAbsoluteTime(mail.queuedAt, words.locale, { timeZone });
+      const when = mailTime(mail.queuedAt, words.locale, timeZone);
       return {
-        subject: copy.subject,
-        text: copy.text(words.venue, copy.changes[change], when),
+        ...(await noticeEmail(
+          words.venue,
+          words.locale,
+          { subject: copy.subject, text: copy.text(words.venue, copy.changes[change], when) },
+          words.logo,
+        )),
         staffNotice: {
           ...notice,
           facts: { change, at: mail.queuedAt },

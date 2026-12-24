@@ -1,3 +1,7 @@
+import { formatAbsoluteDate } from "@waitron/shared";
+import { catalanTemplate } from "./i18n/catalan-mail.js";
+import { noticeEmail, readNoticeLogo } from "./text-email.js";
+import type { MailLogo } from "./mail-brand.js";
 import { mailPreference } from "./manager-email-recipients.js";
 import { fillTemplate } from "./fill-template.js";
 import { mailWords, type RegionalMailLocale } from "./i18n/mail-words.js";
@@ -32,9 +36,14 @@ export function attendanceReminderMessage(
   const copy = mailWords(ATTENDANCE_EMAIL_WORDS, regionalLocale ?? locale);
   const missing = missingKinds.length === 2 ? "both" : missingKinds[0] === "in" ? "in" : "out";
   const words = { in: copy.missingIn, out: copy.missingOut, both: copy.missingBoth };
+  const values = {
+    businessDay: formatAbsoluteDate(businessDay, regionalLocale ?? locale),
+    venueName,
+    missing: words[missing],
+  };
   return {
-    subject: fillTemplate(copy.subject, { businessDay }),
-    text: fillTemplate(copy.text, { businessDay, venueName, missing: words[missing] }),
+    subject: fillTemplate(copy.subject, values),
+    text: fillTemplate(regionalLocale ? catalanTemplate(copy.text, values) : copy.text, values),
     ...(cloud && {
       staffNotice: {
         class: "attendance_question",
@@ -47,7 +56,7 @@ export function attendanceReminderMessage(
   };
 }
 export const ATTENDANCE_RETRY_MS = 15 * 60_000;
-type Prepared = AttendanceReminder & { timeZone: string };
+type Prepared = AttendanceReminder & { logo: MailLogo | null; timeZone: string };
 
 export function attendanceReminderMail(deps: {
   nodeId: string;
@@ -91,6 +100,7 @@ export function attendanceReminderMail(deps: {
         locale: language,
         regionalLocale,
         businessDay: current.day.businessDay,
+        logo: await readNoticeLogo(tx),
         venueName: venue.name,
         timeZone: venue.timeZone,
         missingKinds,
@@ -151,10 +161,19 @@ export function attendanceReminderMail(deps: {
       );
     },
     async compose(prepared, mail) {
-      return attendanceReminderMessage(prepared, {
+      const message = attendanceReminderMessage(prepared, {
         timeZone: prepared.timeZone,
         expiresAt: mail.notAfter,
       });
+      return {
+        ...message,
+        ...(await noticeEmail(
+          prepared.venueName,
+          prepared.regionalLocale ?? prepared.locale,
+          message,
+          prepared.logo,
+        )),
+      };
     },
     async settle() {},
   };

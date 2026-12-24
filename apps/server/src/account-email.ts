@@ -1,7 +1,8 @@
+import { mailTime } from "./mail-time.js";
 import { renderEmail } from "@waitron/ui-core/email";
 import { SERVER_THEME_DEFAULTS } from "./theme-defaults.js";
 import { mailLanguage, mailWords } from "./i18n/mail-words.js";
-import { formatAbsoluteTime, formatZoneName, shownRoleName } from "@waitron/shared";
+import { shownRoleName } from "@waitron/shared";
 import { ACCOUNT_EMAIL_WORDS } from "./i18n/account-email.js";
 import type { MailMessage } from "./mail-sender.js";
 import type { AccountActionPurpose, BuiltInRoleKey } from "@waitron/identity";
@@ -38,12 +39,7 @@ export function composeAccountEmail(
         : message.purpose === "pin_recovery"
           ? copy.pinRecoverySubject
           : copy.emailChangeSubject;
-  const expiryInVenue = (iso: string) => {
-    const at = new Date(iso);
-    const { timeZone } = config;
-    return `${formatAbsoluteTime(at, message.locale, { timeZone })} ${formatZoneName(at, message.locale, timeZone)}`;
-  };
-  const codeExpiry = expiryInVenue(message.codeExpiresAt);
+  const codeExpiry = mailTime(message.codeExpiresAt, message.locale, config.timeZone);
   const { purpose, code, actionUrl } = message;
   const invitation = purpose === "invitation";
   const change = purpose === "email_change";

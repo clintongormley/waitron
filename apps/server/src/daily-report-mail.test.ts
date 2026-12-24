@@ -1,3 +1,4 @@
+import { setMailLogo } from "./testing/mail-logo.js";
 import {
   expectedDailyReport,
   expectedGalicianDailyReport,
@@ -111,7 +112,7 @@ it.each([
   expect(sent).toEqual([
     {
       to: "alex@example.test",
-      subject: expected.split("\n")[1],
+      subject: expected.split("\n").slice(1, 3).join(" · "),
       text: expected,
     },
   ]);
@@ -170,8 +171,30 @@ it("queues a report once per day and recipient and rechecks each recipient at se
     }),
   );
   expect(calculateReport).not.toHaveBeenCalled();
+  await setMailLogo(suite.db);
   const claim = await owner!.claim(suite.db, report, now);
   if (!claim || !("prepared" in claim)) throw new Error("The report was not claimed");
+  const example = await owner!.compose(
+    {
+      ...claim.prepared,
+      facts: {
+        ...claim.prepared.facts,
+        totals: {
+          received: decimal("0.00"),
+          tips: "9.50",
+          gross: "17.00",
+          deferredPayments: decimal("6.00"),
+          billsClosed: { count: 2, total: decimal("21.00") },
+        },
+      },
+    },
+    report,
+  );
+  expect(example.attachments).toMatchObject([{ cid: "logo@waitron" }]);
+  expect(example.html).toContain("cid:logo@waitron");
+  expect(example.html).toMatch(
+    /17,00.*<tr>.*2 · 21,00.*<tr>.*0,00.*<tr>.*9,50.*<tr>.*6,00.*href="https:\/\/box.test\/sales\/daily-report\/2026-10-12"/s,
+  );
   const notice = (await owner!.compose(claim.prepared, report)).staffNotice;
   if (notice?.class !== "daily_report") throw new Error("Missing Cloud report template");
   expect(notice.facts).toEqual({
@@ -190,20 +213,24 @@ it("queues a report once per day and recipient and rechecks each recipient at se
   expect(sent).toEqual([
     {
       to: "alex@example.test",
-      subject: expect.stringContaining("2026-10-12"),
+      subject: DAILY_REPORT_EMAIL_WORDS.es.mailTitle + " · 12 oct 2026",
       text: expect.stringContaining("0,00"),
     },
   ]);
   const spanish = DAILY_REPORT_EMAIL_WORDS.es;
-  expect(String(sent[0]?.text).split("\n").slice(2)).toEqual([
+  expect(String(sent[0]?.text).split("\n").slice(1)).toEqual([
+    spanish.mailTitle,
+    "12 oct 2026",
+    spanish.gross,
+    "1,50 €",
     "",
-    `${spanish.received}  0,00\u00a0€`,
-    `${spanish.deferred}  0,00\u00a0€`,
-    `${spanish.tips}  0,00\u00a0€`,
-    `${spanish.billsClosed}  0 · 0,00\u00a0€`,
-    `${spanish.gross}  1,50\u00a0€`,
+    `${spanish.billsClosed}  0 · 0,00 €`,
+    `${spanish.received}  0,00 €`,
+    `${spanish.tips}  0,00 €`,
+    `${spanish.deferred}  0,00 €`,
     "",
-    `${spanish.fullReport} https://box.test/sales/daily-report/2026-10-12`,
+    `${spanish.fullReport}:`,
+    "https://box.test/sales/daily-report/2026-10-12",
   ]);
   expect(sent[0]?.text).not.toContain("Coffee");
   expect(await queued()).toEqual(
@@ -288,7 +315,7 @@ it("reports a department's takings and the amount refunded on an outside payment
   await runMailPass(deps);
   expect(sent.map(({ to }) => to)).toEqual(["manager@example.test"]);
   expect(sent[0]?.text).toMatch(
-    /Payments received[^\n]*\nDeferred payments[^\n]*\nTips[^\n]*\nBills closed[^\n]*\nTotal including VAT[^\n]*24.00[^\n]*\n\n[^\n]*https:\/\/box\.test\/sales\/daily-report\/2026-10-12$/,
+    /Total including VAT\n€24\.00\n\nBills closed[^\n]*\nPayments received[^\n]*\nTips[^\n]*\nDeferred payments[^\n]*\n\nView full report:\nhttps:\/\/box\.test\/sales\/daily-report\/2026-10-12$/,
   );
   expect(sent[0]?.text).not.toContain("Terrace till");
 
