@@ -19,9 +19,11 @@ import {
   balanceOf,
   billOf,
   cardPaymentOf,
+  dialog,
   discardUnsavedLeave,
   emit,
   flush,
+  inDialog,
   invoiceOf,
   lock,
   openTable,
@@ -138,10 +140,19 @@ async function typeAddress(el: TillApp, value: string) {
 }
 const chooseWay = (el: TillApp, way: "print" | "email") =>
   segmentedButton(sheet(el)!.shadowRoot!, "wt-segmented-control", way)!.click();
+async function chooseEmail(el: TillApp, to: string) {
+  await expect.poll(() => inSheet(el, ".receipt-way")).not.toBeNull();
+  chooseWay(el, "email");
+  await typeAddress(el, to);
+}
 async function pressRefund(el: TillApp, selector = "[data-refund-continue]") {
   pastEarlyPress();
   inSheet(el, selector)!.click();
   await flush(el);
+}
+async function refundAndClose(el: TillApp, selector?: string) {
+  await pressRefund(el, selector);
+  await expect.poll(() => sheet(el)).toBeNull();
 }
 const receipts = () => sent.map(({ request }) => request.receipt);
 
@@ -246,6 +257,13 @@ it("resends the same refund under a corrected address after a lost answer", asyn
   await expect.poll(() => sent.at(-1)!.request).toEqual({ ...lost, receipt: toEva });
 });
 
+async function changePerson(el: TillApp, unsaved = false) {
+  emit(shell(el), "logout");
+  if (unsaved) await discardUnsavedLeave(el);
+  await expect.poll(() => lock(el)).toBeTruthy();
+  await openTable(el, ["payment.take"], "p2");
+}
+
 it.each(["another bill", "sign-out"])(
   "forgets the address typed on a till that may not print after %s",
   async (after) => {
@@ -260,12 +278,8 @@ it.each(["another bill", "sign-out"])(
     });
     await openRefund(el);
     await typeAddress(el, eva);
-    if (after === "sign-out") {
-      emit(shell(el), "logout");
-      await discardUnsavedLeave(el);
-      await expect.poll(() => lock(el)).toBeTruthy();
-      await openTable(el, ["payment.take"], "p2");
-    } else {
+    if (after === "sign-out") await changePerson(el, true);
+    else {
       inSheet(el, "[data-refund-close]")!.click();
       await expect.poll(() => sheet(el)).toBeNull();
       emit(tableOrder(el), "switch-bill", { workingOrderId: "wo-5" });
@@ -434,7 +448,7 @@ it.each([
   await expect.poll(() => sheet(el)).toBeNull();
   await flush(el, 6);
   expect(documentWindow(el)).toBeNull();
-  expect(text(el.shadowRoot!.querySelector("[data-nfc-notice]"))).toBe("");
+  expect(toast(el)).toBe("");
 });
 
 const anna = "The correction is being emailed to anna@example.com.";
@@ -486,18 +500,17 @@ async function refundAtCounter(
   emit(counter(el), "retrieve-order", { id: "wo-4" });
   await expect.poll(() => counter(el).store.id).toBe("wo-4");
   emit(counter(el), "counter-give-back", { excess: "10.00" });
-  await expect.poll(() => inSheet(el, ".receipt-way")).not.toBeNull();
-  if (over.getBillBalance) {
-    chooseWay(el, "email");
-    await typeAddress(el, ana);
-  }
+  if (over.getBillBalance) await chooseEmail(el, ana);
   await expect.poll(() => address(el)?.value).toBe(ana);
   await pressRefund(el);
   return el;
 }
 
-it("starts the Counter's new sale once the listed receipt's window closes", async () => {
-  const el = await refundAtCounter({ way: "listed" });
+it.each([
+  ["listed receipt's", () => ({})],
+  ["first receipt's, whose email failed,", () => ({ ...firstReceipt, ...refusedEmail() })],
+])("starts the Counter's new sale once the %s window closes", async (_, over) => {
+  const el = await refundAtCounter({ way: "listed" }, over());
   await expect.poll(() => said(el)).not.toBe("");
   await flush(el);
   expect(outcome(el)).toBe(done);
@@ -509,23 +522,24 @@ it("starts the Counter's new sale once the listed receipt's window closes", asyn
 });
 
 const reader = cardPaymentOf({ applied: "130.00" });
-const cardRefund = (state: BillRefundView["state"]) => (request: BillRefundRequest, id: string) => {
-  const { refund, balance } = refunded(request, id);
-  return { refund: { ...refund, method: "card", state }, balance };
-};
-const cardPaid = () => over([reader], [{ ...cardOffer, paymentId: reader.id }]);
-const byCard = (state: BillRefundView["state"]) => ({
-  getBillBalance: answers(cardPaid()),
-  refundBillPayment: cardRefund(state),
+const cardRefunds = (states: readonly BillRefundView["state"][], left?: object) => ({
+  refundBillPayment: (request: BillRefundRequest, id: string) => {
+    const { refund, balance } = refunded(request, id);
+    const state = states[sent.length - 1]!;
+    return { refund: { ...refund, method: "card", state }, balance: left ?? balance };
+  },
 });
+const cardPaid = () => over([reader], [{ ...cardOffer, paymentId: reader.id }]);
+const byCard = { getBillBalance: answers(cardPaid()) };
+const pendingText = t("bill_refund.pending").replace("{amount}", "€10.00");
 const unreadable = { getFiledTicket: vi.fn().mockRejectedValue(new TypeError("offline")) };
 it.each([
   [{ way: "emailed", recipient: "anna@example.com" }, {}, `${done} ${anna}`],
   [{ way: "emailed", recipient: ana }, {}, done],
   [{ way: "printed" }, {}, done],
   [{ way: "listed" }, unreadable, `${done} Receipt could not print`],
-  [undefined, byCard("completed"), doneCard],
-  [undefined, byCard("pending"), t("bill_refund.pending").replace("{amount}", "€10.00")],
+  [undefined, { ...byCard, ...cardRefunds(["completed"]) }, doneCard],
+  [undefined, { ...byCard, ...cardRefunds(["pending"]) }, pendingText],
 ] as const)(
   "answered %j, says what it did over the Counter's new sale (%#)",
   async (did, over, says) => {
@@ -540,50 +554,42 @@ const noReceipt = () => ({ ...cashOverpaid(), saleId: undefined });
 const emailed = (api: TillApi) =>
   vi.mocked(api.requestEmailDelivery).mock.calls.map(([bill, recipient]) => [bill, recipient]);
 const holdFromPay = (el: TillApp, billId = "wo-4") => {
-  const { viewOptions } = el as unknown as { viewOptions: TillApp["viewOptions"] };
-  const session = viewOptions.placement.operatorSession();
-  viewOptions.documentDelivery().payEmail.set(billId, ana, session);
+  const { viewOptions: view } = el as unknown as { viewOptions: TillApp["viewOptions"] };
+  view.documentDelivery().payEmail.set(billId, ana, view.placement.operatorSession());
 };
-const refusedEmail = vi.fn().mockRejectedValue({ code: "invoice_delivery.unavailable" });
-const failedEmail = answers({ status: "failed" });
-
-/** Refunds a bill that has no receipt yet, whose first receipt the box then lists. */
-async function refundFirst(way: "print" | "email", over: Record<string, unknown> = {}) {
-  const { el, api } = await openApp({
-    ...listedReads(),
-    getReceiptPrintStatus: answers({ status: "not_queued" }),
-    getDeviceEquipment: answers({ roles: unset }),
-    getInvoiceDeliveryOptions: answers(due()),
-    getBillBalance: answers(noReceipt()),
-    refundBillPayment: answering({ way: "listed" }),
-    ...over,
-  });
-  holdFromPay(el);
-  await openRefund(el);
-  await expect.poll(() => inSheet(el, ".receipt-way")).not.toBeNull();
-  if (way === "email") {
-    chooseWay(el, "email");
-    await typeAddress(el, eva);
-  }
-  await pressRefund(el);
-  await expect.poll(() => sheet(el)).toBeNull();
-  await flush(el, 6);
-  expect(receipts()).toEqual([undefined]);
-  return { el, api };
-}
+const firstReceipt = {
+  getInvoiceDeliveryOptions: answers(due()),
+  getBillBalance: answers(noReceipt()),
+};
+const unavailable = { code: "invoice_delivery.unavailable" };
+const refusedEmail = () => ({ requestEmailDelivery: vi.fn().mockRejectedValue(unavailable) });
+const failedEmail = { requestEmailDelivery: answers({ status: "failed" }) };
+const pendingCard = cardRefunds(["pending"], noReceipt());
 
 it.each([
-  { way: "email", sending: {}, asks: [["wo-4", eva]], prints: 0, opens: false },
-  { way: "email", sending: refusedEmail, asks: [["wo-4", eva]], prints: 0, opens: true },
-  { way: "email", sending: failedEmail, asks: [["wo-4", eva]], prints: 0, opens: true },
-  { way: "print", sending: {}, asks: [], prints: 1, opens: true },
+  { way: "email", over: {}, asks: [["wo-4", eva]], prints: 0, opens: false },
+  { way: "email", over: refusedEmail(), asks: [["wo-4", eva]], prints: 0, opens: true },
+  { way: "email", over: failedEmail, asks: [["wo-4", eva]], prints: 0, opens: true },
+  { way: "email", over: pendingCard, asks: [], prints: 0, opens: false },
+  { way: "print", over: {}, asks: [], prints: 1, opens: true },
 ] as const)(
-  "sends a first receipt itself by $way, and opens its window only while undelivered (%#)",
-  async ({ way, sending, asks, prints, opens }) => {
-    const { el, api } = await refundFirst(
-      way,
-      typeof sending === "function" ? { requestEmailDelivery: sending } : {},
-    );
+  "sends a refunded bill's first receipt by $way, and opens its window only while undelivered (%#)",
+  async ({ way, over, asks, prints, opens }) => {
+    const { el, api } = await openApp({
+      ...listedReads(),
+      getReceiptPrintStatus: answers({ status: "not_queued" }),
+      getDeviceEquipment: answers({ roles: unset }),
+      ...firstReceipt,
+      refundBillPayment: answering({ way: "listed" }),
+      ...over,
+    });
+    holdFromPay(el);
+    await openRefund(el);
+    await expect.poll(() => inSheet(el, ".receipt-way")).not.toBeNull();
+    if (way === "email") await chooseEmail(el, eva);
+    await refundAndClose(el);
+    await flush(el, 6);
+    expect(receipts()).toEqual([undefined]);
     expect(emailed(api)).toEqual(asks);
     expect(api.printReceipt).toHaveBeenCalledTimes(prints);
     await expect.poll(() => documentWindow(el) !== null).toBe(opens);
@@ -597,70 +603,31 @@ it.each([
   },
 );
 
-it("sends nothing for a first receipt while its card refund is pending", async () => {
-  const { el, api } = await refundFirst("email", {
-    refundBillPayment: (request: BillRefundRequest, paymentId: string) => {
-      const { refund } = refunded(request, paymentId);
-      return { refund: { ...refund, state: "pending" }, balance: noReceipt() };
-    },
-  });
-  expect(emailed(api)).toEqual([]);
-  expect(api.printReceipt).not.toHaveBeenCalled();
-  expect(documentWindow(el)).toBeNull();
-});
-
 const customer = { taxId: "B12345678", legalName: "Ana SL" };
+const boxEmails = { refundBillPayment: answering({ way: "emailed", recipient: ana }) };
 const fullInvoice = answers([{ ...overpaidBill(), invoiceType: "F1", recipient: customer }]);
 it.each([
   ["holds a full invoice", { getPartyBills: fullInvoice }],
-  [
-    "holds a full invoice the box emails",
-    {
-      getPartyBills: fullInvoice,
-      refundBillPayment: answering({ way: "emailed", recipient: ana }),
-    },
-  ],
+  ["holds a full invoice the box emails", { getPartyBills: fullInvoice, ...boxEmails }],
   ["has no dish left", { getBillBalance: answers({ ...noReceipt(), total: "0.00" }) }],
 ])("asks nothing about the receipt of a bill that %s", async (_, over) => {
   const requestEmailDelivery = answers({});
-  const { el } = await openApp({
-    getInvoiceDeliveryOptions: answers(due()),
-    getBillBalance: answers(noReceipt()),
-    requestEmailDelivery,
-    ...over,
-  });
+  const { el } = await openApp({ ...firstReceipt, requestEmailDelivery, ...over });
   await openRefund(el);
   await flush(el, 6);
   expect(inSheet(el, ".receipt-way, .receipt-unavailable")).toBeNull();
-  await pressRefund(el);
-  await expect.poll(() => sheet(el)).toBeNull();
+  await refundAndClose(el);
   expect(receipts()).toEqual([undefined]);
   expect(requestEmailDelivery).not.toHaveBeenCalled();
   const notice = () => tableOrder(el).shadowRoot!.querySelector("[data-refund-outcome]");
   await expect.poll(() => text(notice())).toBe(done);
 });
 
-it("holds the Counter's new sale while a first receipt whose email failed is on screen", async () => {
-  const el = await refundAtCounter(
-    { way: "listed" },
-    {
-      getInvoiceDeliveryOptions: answers(due()),
-      getBillBalance: answers(noReceipt()),
-      requestEmailDelivery: refusedEmail,
-    },
-  );
-  await expect.poll(() => documentWindow(el)).not.toBeNull();
-  expect(counter(el).store.id).toBe("wo-4");
-  inWindow(el, "[data-settlement-done]")!.click();
-  await expect.poll(() => counter(el).store.id).not.toBe("wo-4");
-});
-
 it("holds the Counter's new sale only so long for an email that gets no answer", async () => {
   onTestFinished(() => void vi.useRealTimers());
   const requestEmailDelivery = vi.fn(() => new Promise(() => {}));
   const el = await refundAtCounter(undefined, {
-    getInvoiceDeliveryOptions: answers(due()),
-    getBillBalance: answers(noReceipt()),
+    ...firstReceipt,
     requestEmailDelivery,
     refundBillPayment: (request: BillRefundRequest, paymentId: string) => {
       vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
@@ -675,6 +642,47 @@ it("holds the Counter's new sale only so long for an email that gets no answer",
   expect(requestEmailDelivery).toHaveBeenCalledOnce();
 });
 
+it("says and opens nothing for the next person once the email of a refund's receipt fails", async () => {
+  const email = deferred<object>();
+  const requestEmailDelivery = vi.fn(() => email.promise);
+  const el = await refundAtCounter(undefined, { ...firstReceipt, requestEmailDelivery });
+  await expect.poll(() => requestEmailDelivery).toHaveBeenCalledOnce();
+  await changePerson(el);
+  emit(shell(el), "screen-select", { screen: "counter" });
+  await flush(el);
+  const { id } = counter(el).store;
+  email.reject(unavailable);
+  await flush(el, 6);
+  expect(toast(el)).toBe("");
+  expect(documentWindow(el)).toBeNull();
+  expect(counter(el).store.id).toBe(id);
+});
+
+it.each([
+  ["the same person", done],
+  ["the next person", ""],
+])("once a refund's payments window closes by itself, tells %s: %j", async (who, says) => {
+  const bills = deferred<object[]>();
+  const { el } = await openApp({
+    getPartyBills: vi.fn(async () => (sent.length ? bills.promise : [overpaidBill()])),
+    refundBillPayment: answering({ way: "printed" }),
+  });
+  const order = tableOrder(el).shadowRoot!;
+  await expect.poll(() => order.querySelector("[data-view-payments]")).not.toBeNull();
+  order.querySelector<HTMLElement>("[data-view-payments]")!.click();
+  await expect.poll(() => dialog(el) && inDialog(el, "[data-payment-refund]")).toBeTruthy();
+  inDialog(el, "[data-payment-refund]")!.click();
+  await expect.poll(() => inSheet(el, ".receipt-way")).not.toBeNull();
+  await refundAndClose(el);
+  expect(dialog(el)).not.toBeNull();
+  if (who === "the next person") await changePerson(el);
+  bills.resolve([overpaidBill("wo-5", 2)]);
+  await expect.poll(() => dialog(el)).toBeNull();
+  await flush(el, 6);
+  expect(toast(el)).toBe(says);
+});
+
+const listed = { fullInvoice: false };
 /** Finish table's answer: each bill it corrected, and whether it could only list the correction. */
 async function finishTable(
   listed: Record<string, { fullInvoice: boolean } | undefined>,
@@ -691,10 +699,10 @@ async function finishTable(
     ...reads,
     getDeviceEquipment: answers({ roles: unset }),
     getInvoiceDeliveryOptions: answers(due()),
-    getBillBalance: vi.fn(async (workingOrderId: string) => ({
+    getBillBalance: vi.fn(async (id: string) => ({
       ...paid,
       status: "settled",
-      workingOrderId,
+      workingOrderId: id,
     })),
     finishTable: vi
       .fn()
@@ -714,26 +722,16 @@ const sheetError = (el: TillApp) =>
   inSheet<HTMLElementTagNameMap["wt-form-actions"]>(el, "wt-form-actions")?.error;
 
 it("emails a receipt Finish only listed once its refund is made, not after a failed one", async () => {
-  const states = ["failed", "pending"] as const;
-  const { el, api } = await finishTable(
-    { "wo-4": { fullInvoice: false } },
-    {
-      refundBillPayment: (request: BillRefundRequest, id: string) => ({
-        ...cardRefund(states[sent.length - 1]!)(request, id),
-        balance: over([reader], [{ ...cardOffer, paymentId: reader.id, maximum: "4.00" }], "4.00"),
-      }),
-    },
-  );
-  await expect.poll(() => inSheet(el, ".receipt-way")).not.toBeNull();
-  chooseWay(el, "email");
-  await typeAddress(el, eva);
+  const left = over([reader], [{ ...cardOffer, paymentId: reader.id, maximum: "4.00" }], "4.00");
+  const refunds = cardRefunds(["failed", "pending"], left);
+  const { el, api } = await finishTable({ "wo-4": listed }, refunds);
+  await chooseEmail(el, eva);
   await pressRefund(el);
   await expect.poll(() => sheetError(el)).toBe(notRefunded);
   expect(emailed(api)).toEqual([]);
   expect(address(el)!.value).toBe(eva);
   expect(text(inSheet(el, "[data-refund-continue]"))).toContain("€4.00");
-  await pressRefund(el);
-  await expect.poll(() => sheet(el)).toBeNull();
+  await refundAndClose(el);
   await flush(el, 6);
   expect(emailed(api)).toEqual([["wo-4", eva]]);
   expect(receipts()).toEqual([undefined, undefined]);
@@ -744,77 +742,74 @@ it("emails a receipt Finish only listed once its refund is made, not after a fai
 
 it("asks about a full invoice's correction in its own words after Finish", async () => {
   const { el, api } = await finishTable({ "wo-4": { fullInvoice: true } });
-  await expect.poll(() => inSheet(el, ".receipt-heading")).not.toBeNull();
-  expect(text(inSheet(el, ".receipt-heading"))).toBe("Invoice correction");
+  await expect.poll(() => text(inSheet(el, ".receipt-heading"))).toBe("Invoice correction");
   const button = segmentedButton(sheet(el)!.shadowRoot!, "wt-segmented-control", "email")!;
   expect(text(button)).toBe("Email invoice");
-  button.click();
-  await typeAddress(el, eva);
+  await chooseEmail(el, eva);
   await pressRefund(el);
   await expect.poll(() => emailed(api)).toEqual([["wo-4", eva]]);
 });
 
 it("asks nothing after Finish delivered the receipt itself, and a failed refund stays open", async () => {
-  const { el, api } = await finishTable(
-    { "wo-4": undefined },
-    {
-      refundBillPayment: (request: BillRefundRequest, id: string) => ({
-        ...cardRefund(sent.length === 1 ? "failed" : "completed")(request, id),
-        balance: { ...cardPaid(), status: "settled" },
-      }),
-    },
-  );
+  const refunds = cardRefunds(["failed", "completed"], { ...cardPaid(), status: "settled" });
+  const { el, api } = await finishTable({ "wo-4": undefined }, refunds);
   await expect.poll(() => sheet(el)).not.toBeNull();
   await flush(el, 6);
   expect(inSheet(el, ".receipt-way, .receipt-unavailable")).toBeNull();
   await pressRefund(el);
   await expect.poll(() => sheetError(el)).toBe(notRefunded);
   expect(toast(el)).toBe("");
-  await pressRefund(el);
-  await expect.poll(() => sheet(el)).toBeNull();
+  await refundAndClose(el);
   await expect.poll(() => toast(el)).toBe(doneCard);
   await flush(el, 6);
   expect(emailed(api)).toEqual([]);
   expect(documentWindow(el)).toBeNull();
 });
 
-const listed = { fullInvoice: false };
+const finishList = (el: TillApp) => el.shadowRoot!.querySelector(".finish-refund-list");
+async function openFromList(el: TillApp) {
+  await expect.poll(() => finishList(el)).not.toBeNull();
+  finishList(el)!.querySelector<HTMLElement>("[data-finish-refund]")!.click();
+  await expect.poll(() => inSheet(el, "[data-refund-continue]")).not.toBeNull();
+  await flush(el);
+}
+async function refundNext(el: TillApp, press?: string) {
+  await openFromList(el);
+  await refundAndClose(el, press);
+}
 
-it("says a cash refund after Finish on Tables at once, then only in the receipt's window", async () => {
+it.each([
+  { then: "only in the receipt's window", bills: { "wo-4": listed }, left: "" },
+  { then: "keeps the next bill's own", bills: { "wo-4": listed, "wo-5": undefined }, left: done },
+])("says a cash refund after Finish on Tables at once, then $then", async ({ bills, left }) => {
   const email = deferred<object>();
   const requestEmailDelivery = vi.fn(() => email.promise);
-  const { el } = await finishTable({ "wo-4": listed }, { requestEmailDelivery }, cashOverpaid());
-  await expect.poll(() => inSheet(el, ".receipt-way")).not.toBeNull();
-  chooseWay(el, "email");
-  await typeAddress(el, eva);
+  const { el } = await finishTable(bills, { requestEmailDelivery }, cashOverpaid());
+  if (left) await openFromList(el);
+  await chooseEmail(el, eva);
   await pressRefund(el);
+  if (left) await refundNext(el);
   await expect.poll(() => toast(el)).toBe(done);
-  email.reject({ code: "invoice_delivery.unavailable" });
+  email.reject(unavailable);
   await expect.poll(() => outcome(el)).toBe(done);
-  expect(toast(el)).toBe("");
+  expect(toast(el)).toBe(left);
 });
 
 it("says each refund after Finish once, on the list of bills left and then on Tables", async () => {
-  const bills = { "wo-4": undefined, "wo-5": undefined, "wo-6": undefined };
-  const { el } = await finishTable(bills, {}, cashOverpaid());
-  const list = () => el.shadowRoot!.querySelector(".finish-refund-list");
-  const line = () => text(list()!.querySelector("[data-refund-outcome]:first-child"));
-  const next = async (press: string) => {
-    await expect.poll(list).not.toBeNull();
-    list()!.querySelector<HTMLElement>("[data-finish-refund]")!.click();
-    await expect.poll(() => inSheet(el, "[data-refund-continue]")).not.toBeNull();
-    await flush(el);
-    await pressRefund(el, press);
-    await expect.poll(() => sheet(el)).toBeNull();
-  };
-  await next("[data-refund-continue]");
+  const bills = { "wo-4": listed, "wo-5": undefined, "wo-6": undefined, "wo-7": undefined };
+  const { el } = await finishTable(bills, unreadable, cashOverpaid());
+  const line = () => text(finishList(el)!.querySelector("[data-refund-outcome]:first-child"));
+  await refundNext(el);
+  await expect.poll(line).toBe(`${done} No receipt printer is assigned to this device.`);
+  expect(toast(el)).toBe("");
+  await refundNext(el);
   await expect.poll(line).toBe(done);
   expect(toast(el)).toBe("");
-  await next("[data-refund-close]");
+  await refundNext(el, "[data-refund-close]");
   await expect.poll(line).toBe("");
-  await next("[data-refund-continue]");
+  await refundNext(el);
   await expect.poll(() => toast(el)).toBe(done);
-  expect(list()).toBeNull();
+  expect(finishList(el)).toBeNull();
 });
 
 it("sends each bill Finish corrected its own way", async () => {
@@ -822,10 +817,8 @@ it("sends each bill Finish corrected its own way", async () => {
     { "wo-4": listed, "wo-5": listed, "wo-6": listed },
     { requestEmailDelivery: vi.fn().mockRejectedValueOnce({ code: "x" }).mockResolvedValue({}) },
   );
-  const pick = async (billId: string) => {
-    const row = () => el.shadowRoot!.querySelector<HTMLElement>(`[data-finish-refund="${billId}"]`);
-    await expect.poll(row).not.toBeNull();
-    row()!.click();
+  const pick = async () => {
+    await openFromList(el);
     await expect.poll(() => inSheet(el, ".receipt-way")).not.toBeNull();
     expect(address(el)).toBeNull();
   };
@@ -834,16 +827,14 @@ it("sends each bill Finish corrected its own way", async () => {
     inWindow(el, "[data-settlement-done]")!.click();
     await expect.poll(() => documentWindow(el)).toBeNull();
   };
-  await pick("wo-4");
-  chooseWay(el, "email");
-  await typeAddress(el, eva);
+  await pick();
+  await chooseEmail(el, eva);
   await pressRefund(el);
   await readWindow();
-  await pick("wo-5");
-  chooseWay(el, "email");
-  await typeAddress(el, ana);
+  await pick();
+  await chooseEmail(el, ana);
   await pressRefund(el);
-  await pick("wo-6");
+  await pick();
   expect(documentWindow(el)).toBeNull();
   holdFromPay(el, "wo-6");
   await pressRefund(el);
