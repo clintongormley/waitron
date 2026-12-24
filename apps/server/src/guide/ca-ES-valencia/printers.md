@@ -106,13 +106,6 @@ tria **Afig una impressora**, **Afig** al costat del nom i **Afig** una altra ve
 Conserva el nom i la configuració. Torna a assignar-li els dispositius i els perfils
 de dispositiu.
 
-Quan importes una configuració, les impressores USB, Bluetooth i de xarxa continuen activades o
-desactivades, tal com estaven. Torna a aparellar els
-[agents d’impressió d’altres dispositius](printers.md#print-agents). En un altre servidor, posa cada
-impressora Bluetooth en mode d’aparellament, obri **Afig una impressora** i tria **Aparella** al
-costat del nom, perquè l’aparellament es queda al servidor anterior. Torna a afegir les impressores
-d’oficina (A4).
-
 A **Dispositius**, fes clic a la fila del dispositiu per editar-lo. Tria **Hereta**
 per usar l’equipament del perfil o tria un element pel nom per assignar-lo
 al dispositiu. Al mòbil, la fila mostra les impressores que usa. A la taula
@@ -145,6 +138,16 @@ pots tocar amb el mòbil en lloc d’escanejar-la.
 
 Si no es carrega la llista d’impressores, tria **Torna-ho a provar**. També pots
 imprimir l’etiqueta des d’este ordinador.
+
+## Després d’importar una configuració {#after-import}
+
+Les impressores USB, Bluetooth i de xarxa continuen activades o desactivades, tal com estaven. Algunes necessiten alguna cosa més:
+
+- **Impressores USB:** si és un altre servidor, connecta-les-hi.
+- **Impressores Bluetooth:** si és un altre servidor, posa en mode d’aparellament cada impressora que estava aparellada amb l’anterior, perquè l’aparellament s’hi queda. Obri **Afig una impressora**, tria **Aparella** al costat del nom, introduïx el PIN i torna a triar **Aparella**.
+- **Agents d’impressió d’altres dispositius:** si en tens, [torna a aparellar-los](printers.md#print-agents).
+- **Impressores d’oficina (A4):** torna-les a afegir amb **Afig una impressora**.
+- **Impressores del local i dels departaments:** [torna-les a triar](printers.md#venue-printers).
 
 ## Impressores del local {#venue-printers}
 

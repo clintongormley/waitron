@@ -43,29 +43,36 @@ export class SetupConfigurationPreviewScreen extends LitElement {
 
   override render(): TemplateResult {
     if (this.preview === undefined) return html`<h1>${t("config_preview.heading")}</h1>`;
+    const { reconnectModules, stationsWithoutOutput } = this.preview;
     return html`
       <h1>${t("config_preview.heading")}</h1>
       <h2>${t("config_preview.copy_heading")}</h2>
       <ul>
         ${this.preview.modules.map((module) => html`<li>${label(PREVIEW_MODULE_LABELS, module)}</li>`)}
       </ul>
-      <h2>${t("config_preview.reconnect_heading")}</h2>
-      <p data-test="reconnect">
-        ${
-          this.preview.reconnectModules.length === 0
-            ? t("config_preview.no_reconnect")
-            : this.preview.reconnectModules
-                .map((module) => label(PREVIEW_RECONNECT_LABELS, module))
-                .join(", ")
-        }
-      </p>
       ${
-        this.preview.stationsWithoutOutput.length === 0
+        reconnectModules.length === 0 && stationsWithoutOutput.length === 0
+          ? null
+          : html`<h2>${t("config_preview.reconnect_heading")}</h2>`
+      }
+      ${
+        reconnectModules.length === 0
+          ? null
+          : html`
+              <p data-test="reconnect">
+                ${reconnectModules
+                  .map((module) => label(PREVIEW_RECONNECT_LABELS, module))
+                  .join(", ")}
+              </p>
+            `
+      }
+      ${
+        stationsWithoutOutput.length === 0
           ? null
           : html`
               <p>${t("config_preview.stations")}</p>
               <ul data-test="stations">
-                ${this.preview.stationsWithoutOutput.map(({ name, printers, demo }) => {
+                ${stationsWithoutOutput.map(({ name, printers, demo }) => {
                   const previous = demo ? t("config_preview.demo") : printers.join(", ");
                   const description = previous
                     ? format("config_preview.previous", { station: name, printers: previous })

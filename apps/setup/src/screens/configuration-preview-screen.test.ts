@@ -33,6 +33,7 @@ const preview: ConfigurationPreview = {
 };
 const terms = (el: SetupConfigurationPreviewScreen, selector: string) =>
   [...el.shadowRoot!.querySelectorAll(selector)].map((node) => node.textContent);
+const headings = (el: SetupConfigurationPreviewScreen) => terms(el, "h2");
 const reconnectLine = (el: SetupConfigurationPreviewScreen) =>
   el.shadowRoot!.querySelector("[data-test=reconnect]")?.textContent?.trim();
 
@@ -160,12 +161,41 @@ describe("SetupConfigurationPreviewScreen", () => {
     expect(el.shadowRoot!.textContent).not.toContain("null");
   });
 
-  it("says so when no hardware needs reconnecting", async () => {
+  const stations = [{ name: "Bar", printers: ["Window"], demo: false }];
+  it.each([
+    ["shows no reconnect section when nothing needs it", [], [], undefined],
+    [
+      "shows the stations straight under the heading when no module needs reconnecting",
+      stations,
+      [],
+      ["Reconnect after setup", "Stations left without a printer or screen", "Bar: used Window"],
+    ],
+    [
+      "shows the modules and then the stations when both need work",
+      stations,
+      ["core"],
+      [
+        "Reconnect after setup",
+        "Printers",
+        "Stations left without a printer or screen",
+        "Bar: used Window",
+      ],
+    ],
+  ])("%s", async (_name, stationsWithoutOutput, reconnectModules, section) => {
     const { el } = await mountWidget<SetupConfigurationPreviewScreen>(
       "setup-configuration-preview-screen",
-      { preview: { ...preview, stationsWithoutOutput: [], reconnectModules: [] } },
+      { preview: { ...preview, stationsWithoutOutput, reconnectModules } },
     );
-    expect(reconnectLine(el)).toBe("No hardware reconnection is listed.");
+    const lines = terms(el, "h2, p, li").map((line) => line?.trim());
+    const start = lines.indexOf("Reconnect after setup");
+    const end = lines.indexOf("Whose restaurant is this?");
+    expect(start === -1 ? undefined : lines.slice(start, end)).toEqual(section);
+    expect(headings(el)).toEqual([
+      "Configuration to copy",
+      ...(section === undefined ? [] : ["Reconnect after setup"]),
+      "Whose restaurant is this?",
+    ]);
+    expect(lines).not.toContain("");
   });
 
   it("steps back to the live source choice", async () => {
@@ -192,9 +222,7 @@ describe("SetupConfigurationPreviewScreen in Spanish", () => {
       { preview: { ...preview, stationsWithoutOutput: [], reconnectModules: [] } },
     );
     expect(el.shadowRoot!.querySelector("h1")?.textContent).toBe("Revisar la configuración");
-    expect(el.shadowRoot!.textContent).toContain(
-      "No hay ningún hardware en la lista para reconectar.",
-    );
+    expect(headings(el)).toEqual(["Configuración que se copia", "¿De quién es este restaurante?"]);
     expect(
       el.shadowRoot!.querySelector("wt-choice-row[data-test=same-tax-id]")?.getAttribute("heading"),
     ).toBe("Mismo NIF");

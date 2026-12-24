@@ -128,7 +128,6 @@ export const restoreEn = {
   "config_preview.stations": "Stations left without a printer or screen",
   "config_preview.previous": "{station}: used {printers}",
   "config_preview.demo": "the demo printer, for practice only",
-  "config_preview.no_reconnect": "No hardware reconnection is listed.",
   "config_preview.module.core":
     "Menus, products, courses, prep stations, floor plans, printers, device profiles and appearance",
   "config_preview.module.menu": "Sections, extras, options and units",
@@ -287,7 +286,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "config_preview.stations": "Estaciones que se quedan sin impresora ni pantalla",
   "config_preview.previous": "{station}: usaba {printers}",
   "config_preview.demo": "la impresora de demostración, solo para practicar",
-  "config_preview.no_reconnect": "No hay ningún hardware en la lista para reconectar.",
   "config_preview.module.core":
     "Cartas, productos, orden de platos, estaciones de preparación, planos de sala, impresoras, perfiles de dispositivo y apariencia",
   "config_preview.module.menu": "Secciones, extras, opciones y unidades",
@@ -445,7 +443,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "config_preview.stations": "Estacions que queden sense impressora ni pantalla",
   "config_preview.previous": "{station}: feia servir {printers}",
   "config_preview.demo": "la impressora de demostració, només per practicar",
-  "config_preview.no_reconnect": "No hi ha cap aparell a la llista per tornar a connectar.",
   "config_preview.module.core":
     "Menús, productes, ordre dels plats, estacions de preparació, plànols de sala, impressores, perfils de dispositiu i aparença",
   "config_preview.module.menu": "Seccions, extres, opcions i unitats",
@@ -503,7 +500,6 @@ export const restoreValencia = {
   "config_preview.stations": "Estacions que queden sense impressora ni pantalla",
   "config_preview.previous": "{station}: usava {printers}",
   "config_preview.demo": "la impressora de demostració, només per a practicar",
-  "config_preview.no_reconnect": "No hi ha cap aparell en la llista per a tornar a connectar.",
   "restore.review.heading": "Vols restaurar esta còpia de seguretat?",
   "restore.review.replaces":
     "Este servidor rep la carta, el personal, la configuració i les vendes d’esta còpia. El que ja tinga se substituïx.",
