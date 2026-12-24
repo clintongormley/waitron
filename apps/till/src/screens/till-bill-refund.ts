@@ -418,7 +418,6 @@ export interface RefundHost {
   showDocument(billId: string, ticket: TillSaleResult, document: SettlementDocument): void;
   /** Says it on Finish table's list of bills left, else in a page message a new sale leaves up. */
   say(message: string): object;
-  /** Clears the page's message only while it is `said`, which `say` returned. */
   unsay(said: object | undefined): void;
   refreshCounter(): void;
   rereadPayingOrder(open: PayingOrder, balance?: BillBalance): Promise<void>;
@@ -924,7 +923,7 @@ export class BillRefunds {
       this.app.refundedOn = { id: result.refund.id, notice: refunded, current };
     }
     if (open.surface === "counter" && result.balance.status === "settled") {
-      if (paying?.paymentsOnly && paying.refundExcess) {
+      if (paying?.paymentsOnly) {
         this.app.navigation.retireCounterPayments();
         this.app.closeBillPaying();
       }
@@ -934,7 +933,7 @@ export class BillRefunds {
       const sale = this.app.hasLeftCounterOrder(open.billId, open.visit)
         ? show?.()
         : this.app.newSaleAfterSettled(show && (() => show(true)));
-      const message = show ? undefined : refundMessage(open, did, why);
+      const message = !show && refundMessage(open, did, why);
       if (message && session === this.actions.operatorSession) this.app.say(message);
       return sale;
     }
@@ -944,8 +943,9 @@ export class BillRefunds {
     const listClosed =
       paying !== null && !paying.openingRefund && this.app.billPayingNow(paying.id) === null;
     this.app.refundClosed(open.billId, open.payId, listClosed ? null : result.balance);
-    if (listClosed) this.app.say(did);
+    const said = listClosed ? this.app.say(did) : undefined;
     const { show, why } = await undeliveredDocument(open, delivered, did, this.app, this.actions);
+    if (show) this.app.unsay(said);
     show?.();
     if (why) this.app.say(listClosed ? `${did} ${why}` : why);
   }

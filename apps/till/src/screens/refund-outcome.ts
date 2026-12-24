@@ -65,8 +65,7 @@ export function refundNoticeOf(
   };
 }
 
-/** The page's message once no window opens. Finish table and a found receipt have already said what
- * the refund did, the second still on screen. */
+/** The page's message once no window opens, less what Finish table or a found receipt has said. */
 export function refundMessage({ found }: BillRefunding, did: string, why?: string) {
   if (!why) return found ? undefined : did;
   return found && !found.table ? why : `${did} ${why}`;
