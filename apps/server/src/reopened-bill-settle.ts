@@ -12,7 +12,7 @@ import {
 import { readBillAdvances } from "./bill-advances.js";
 import { ZERO } from "./bill-allocation.js";
 import { advancesTakenOff, type BillFigures, readBillFigures } from "./bill-payment-rows.js";
-import { refuseGoodwillGivenAway } from "./bill-reopen-change.js";
+import { refuseGoodwillGivenAway } from "./bill-reopen-goodwill.js";
 import {
   type InvoiceCorrectionRow,
   readCorrectionMoney,
@@ -74,7 +74,9 @@ async function settledMoney(
  * figures but `figures` when it closes nothing. A domain refusal from the close undoes only the
  * close, so the payment or refund that settled the bill stands and the bill stays reopened.
  * Refuses as {@link refuseGoodwillGivenAway} and {@link refuseStoppingPendingPayment} do first,
- * unless the press moved money, which a refusal would leave unrecorded.
+ * unless the press moved money, which a refusal would leave unrecorded. Once money moved or was kept
+ * as a tip (`keptAt`), the close writes a discount that no longer holds as it stands, so what moved
+ * is filed.
  */
 export async function settleReopenedBill(
   tx: Transaction,
@@ -86,6 +88,7 @@ export async function settleReopenedBill(
     figures?: BillFigures;
     received?: string;
     moneyMoved?: boolean;
+    keptAt?: string;
     unattended?: true;
     beforeClosing?: () => Promise<void>;
   },
@@ -106,7 +109,8 @@ export async function settleReopenedBill(
   const refused = await withRecoverableWrite(
     tx,
     async () => {
-      await closeSettledReopenedBill(tx, deps, cfg, billId, operatorId ?? null);
+      const asked = !moneyMoved && options.keptAt === undefined;
+      await closeSettledReopenedBill(tx, deps, cfg, billId, operatorId ?? null, asked);
       return undefined;
     },
     (error: unknown) => {

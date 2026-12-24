@@ -34,7 +34,7 @@ it.each([
   ["0.50 off the burger", "22.00", { action: "discount_amount", amount: "0.50" }, true],
   ["the burger given free", "22.00", { action: "comp" }, true],
   ["10% off the bill", "19.80", { action: "discount_percent", percentBp: 1000 }, false],
-  ["5.00 off the bill", "19.14", { action: "discount_amount", amount: "5.00" }, false],
+  ["5.00 off the bill", "17.00", { action: "discount_amount", amount: "5.00" }, false],
   ["no money off", "22.00", null, false],
 ] as const)(
   "Reopen bill after a dish with %s was taken off does not charge it again",

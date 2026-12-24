@@ -7,6 +7,7 @@ import {
   placeBillDiscount,
   placeSetMenuDiscount,
   readPendingDiscounts,
+  recordDiscountTakenOff,
   workOutBillDiscounts,
   type BillDiscountLine,
   type NewShare,
@@ -556,7 +557,8 @@ function sharesOntoLines(
  * it holds back into that amount, and drops one of a percentage it holds, or a copy of it. Unless
  * the waiter keeps them (`answer`) or it holds no whole-bill percentage, drops the rest too, and
  * refuses when there is a rest and no answer. A share dropped goes back into the nearest whole-bill
- * amount it was shared from that any bill still holds, and is deleted when there is none.
+ * amount it was shared from that any bill still holds, and is deleted when there is none, `actorId`
+ * recorded as taking it off.
  */
 export async function dropSharesMovedIn(
   tx: Transaction,
@@ -564,13 +566,14 @@ export async function dropSharesMovedIn(
   toBillId: string,
   lineIds: readonly string[],
   answer: OriginalDiscounts | undefined,
+  actorId: string | undefined,
 ): Promise<void> {
   const moved = new Set(lineIds);
   const onBill = await readPendingDiscounts(tx, [toBillId]);
   const amounts = wholeBillAmounts(onBill);
   const percentages = percentagesHeld(onBill);
   const keep = keepsShares(percentages, answer);
-  const gone: string[] = [];
+  const gone: PendingDiscount[] = [];
   const givenBack: AmountGivenBack[] = [];
   for (const row of onBill) {
     if (row.origin !== "bill_share" || row.lineId === null || !moved.has(row.lineId)) continue;
@@ -580,12 +583,17 @@ export async function dropSharesMovedIn(
     else if (!keep || comingHome) {
       if (!comingHome && answer === undefined) refuseUnanswered(fromBillId, toBillId, onBill);
       const from = await wholeBillAmountAbove(tx, row.id);
-      if (from === null) gone.push(row.id);
+      if (from === null) gone.push(row);
       else givenBack.push({ row, into: from });
     }
   }
   await giveBackInto(tx, givenBack);
-  await deletePendingDiscounts(tx, gone);
+  await deletePendingDiscounts(
+    tx,
+    gone.map(({ id }) => id),
+  );
+  for (const row of gone)
+    await recordDiscountTakenOff(tx, toBillId, row, actorId ?? row.requestedBy, null);
 }
 
 /** Gives each whole-bill share of an amount that `billId`, a bill about to be merged away, closed

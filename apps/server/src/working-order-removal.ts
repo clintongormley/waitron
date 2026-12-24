@@ -1,5 +1,6 @@
 import "./errors.js";
 import {
+  adjustmentLines,
   type Transaction,
   billReopenings,
   workingOrderLines,
@@ -306,7 +307,18 @@ export async function deleteDishes(
   const isKept = new Set(keptIds);
   await tx
     .update(workingOrderLines)
-    .set({ unitPriceGross: 0, lineTotal: 0, servedQuantity: 0, lastServedAt: null, servedAt: null })
+    .set({
+      // The menu price its receipt's money off was taken from, which that record's readers show.
+      listUnitPriceGross: sql`case when exists (select 1 from ${adjustmentLines} as taken
+          where taken.line_id = ${workingOrderLines.id})
+        then coalesce(${workingOrderLines.listUnitPriceGross}, ${workingOrderLines.unitPriceGross})
+        else ${workingOrderLines.listUnitPriceGross} end`,
+      unitPriceGross: 0,
+      lineTotal: 0,
+      servedQuantity: 0,
+      lastServedAt: null,
+      servedAt: null,
+    })
     .where(inArray(workingOrderLines.id, keptIds));
   await tx.delete(ticketItems).where(inArray(ticketItems.workingOrderLineId, keptIds));
   await deletePendingDiscounts(

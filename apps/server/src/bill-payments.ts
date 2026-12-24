@@ -10,6 +10,7 @@ import { requireOrderBillEditor } from "./bill-editing.js";
 import { readSaleOperationDescription } from "./sale-operation-description.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { selectOrderInvoice } from "./invoice-selection.js";
+import { refuseGoodwillGivenAway } from "./bill-reopen-goodwill.js";
 import { mayCoverBill, refuseSourcesNotClosing } from "./bill-reopen-close.js";
 import { reopenedChainIds } from "./reopened-bills.js";
 import { reopenedOwed } from "./reopened-bill-money.js";
@@ -65,7 +66,7 @@ import type { Logger } from "./logger.js";
 import { refuseForDiskStop } from "./disk-full-state.js";
 import {
   type HeldMoney,
-  coversBill,
+  paysOff,
   readHeld,
   fundsOf,
   type PaymentRow,
@@ -227,8 +228,8 @@ export async function previewBillPayment(
       tipsEnabled: doc.tipsEnabled,
     });
     // A hand-keyed card is charged before its payment is sent, so this is where it is asked.
-    if (coversBill(payable, funds, preview.applied))
-      await checkCoveringPayment(tx, deps, cfg, workingOrderId, advances, figures);
+    if (paysOff(funds, preview.applied))
+      await checkCoveringPayment(tx, deps, cfg, workingOrderId, { payable, advances, figures });
     else if (await mayCoverBill(tx, payable, funds, preview.applied))
       await checkLateCardCompleting(tx, deps, cfg, workingOrderId, advances);
     await checkPayingOffPrintedBill(tx, workingOrderId, payable, funds, preview.applied);
@@ -549,22 +550,28 @@ export async function checkIssuable(
   }
 }
 
-/** The fourth step of {@link checkTradingFor}'s four, for a payment that covers the bill: also,
- * what closing a reopened bill its dishes came from would refuse ({@link refuseSourcesNotClosing}),
- * leaving out the discounts of `discountsUnheldOn`. */
+/** The fourth step of {@link checkTradingFor}'s four, for a payment that pays the bill off: what
+ * issuing its invoice, or closing it when it is reopened, would refuse over its discounts, over the
+ * dishes give-backs were made on, or over a reopened bill its dishes came from
+ * ({@link refuseSourcesNotClosing}). Nothing of a bill whose invoice stands. */
 export async function checkCoveringPayment(
   tx: Transaction,
   deps: TillSaleDeps,
   cfg: TradingContext & { origin: SaleOrigin },
   workingOrderId: string,
-  advances: HeldMoney["advances"],
-  figures: BillFigures,
-  discountsUnheldOn?: string,
+  bill: {
+    payable: Pick<PayableBill, "invoiced" | "reopened">;
+    advances: HeldMoney["advances"];
+    figures: BillFigures;
+  },
 ): Promise<void> {
-  if (advances.credits.has(workingOrderId))
+  const { payable, advances, figures } = bill;
+  if (payable.invoiced && !payable.reopened) return;
+  if (!payable.reopened && advances.credits.has(workingOrderId))
     await refuseWhileAdvanceCorrectionOpen(tx, workingOrderId);
   await refuseDiscountsNotHolding(tx, workingOrderId, figures.discounts);
-  await refuseSourcesNotClosing(tx, deps, cfg, workingOrderId, { discountsUnheldOn });
+  await refuseSourcesNotClosing(tx, deps, cfg, workingOrderId);
+  if (payable.reopened) await refuseGoodwillGivenAway(tx, deps, cfg, workingOrderId);
 }
 
 /** Refuses `advance.correction_open` for a payment that would pay off a printed bill. Asked by the
@@ -577,7 +584,7 @@ async function checkPayingOffPrintedBill(
   funds: BillFunds,
   applied: Decimal,
 ): Promise<void> {
-  if (payable.invoiced && payable.status === "placed" && coversBill({}, funds, applied))
+  if (payable.invoiced && payable.status === "placed" && paysOff(funds, applied))
     await refuseWhileAdvanceCorrectionOpen(tx, workingOrderId);
 }
 
@@ -592,7 +599,7 @@ async function checkLateCardCompleting(
 ): Promise<void> {
   if (advances.credits.has(workingOrderId))
     await refuseWhileAdvanceCorrectionOpen(tx, workingOrderId);
-  await refuseSourcesNotClosing(tx, deps, cfg, workingOrderId, { asked: false });
+  await refuseSourcesNotClosing(tx, deps, cfg, workingOrderId, false);
 }
 
 /**
@@ -747,10 +754,12 @@ export async function beginBillPayment(
       tip: decimal(basket === undefined ? req.tip : (addedTip ?? ZERO)),
     },
   );
-  const covers = coversBill(payable, funds, allocation.applied);
-  // Refused before any card is charged: the payment, by itself or with a replaced card charged late,
-  // would issue the bill's invoice.
-  if (covers) await checkCoveringPayment(tx, deps, cfg, workingOrderId, advances, figures);
+  const covers = paysOff(funds, allocation.applied);
+  // Refused before any card is charged: the payment would issue the bill's invoice, or close it when
+  // reopened. On a bill with no invoice, also when it would only do so with a replaced card charged
+  // late.
+  if (covers)
+    await checkCoveringPayment(tx, deps, cfg, workingOrderId, { payable, advances, figures });
   else if (await mayCoverBill(tx, payable, funds, allocation.applied))
     await checkLateCardCompleting(tx, deps, cfg, workingOrderId, advances);
   if (state === "pending")
@@ -769,7 +778,7 @@ export async function beginBillPayment(
         )
       : {};
   // A reserved card may finish on recovery, so save the language once the bill is covered.
-  if (req.receiptLanguage !== undefined && covers)
+  if (req.receiptLanguage !== undefined && covers && !payable.invoiced)
     await storeSentReceiptLanguage(tx, workingOrderId, payable, req.receiptLanguage);
 
   await requireEconomicWrite(tx, cfg, deps.admission);

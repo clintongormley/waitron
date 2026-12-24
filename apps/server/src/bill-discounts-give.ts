@@ -360,6 +360,8 @@ async function holdDiscount(
     approvedBy: opts.approvedBy,
     note: args.note,
     givenAt: (opts.at ?? new Date()).toISOString(),
+    reappliesAdjustmentId:
+      opts.held.find(({ id }) => id === replaced)?.reappliesAdjustmentId ?? null,
   });
   // One row per portion, an amount shared over them as a split line's is (plan A1621 D10).
   const copies = await copyPendingDiscountsToParts(

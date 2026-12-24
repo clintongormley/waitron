@@ -329,20 +329,19 @@ describe("a payment that would close a reopened bill whose discount no longer ho
     async (_, by) => {
       const bill = await printedDaily();
       await reopen(bill);
-      expect(heldOn(bill.tabId)).toEqual([]);
+      const [held] = heldOn(bill.tabId);
+      expect(held).toMatchObject({ percentBp: 1000 });
       const before = written();
       const revision = await billRevision(bill.tabId);
 
       const refused = await payForItem(bill, "Sirloin", by("19.00"));
 
-      const [held] = heldOn(bill.tabId);
-      expect(held).toMatchObject({ percentBp: 1000 });
       expect({ status: refused.status, json: refused.json }).toEqual(
         refusedFor(bill.tabId, held!.id),
       );
       expect(written()).toEqual(before);
-      // Holding the receipt's discounts again changed the bill: other tills see it.
-      expect(await billRevision(bill.tabId)).toBe(revision + 1);
+      expect(heldOn(bill.tabId)).toEqual([held]);
+      expect(await billRevision(bill.tabId)).toBe(revision);
       await removeDiscount(bill.tabId, held!.id);
       const preview = await post(`/api/working-orders/${bill.tabId}/item-payments/preview`, {
         picks: [{ lineId: await specLineId(spec, bill.tabId, "Sirloin") }],
@@ -356,9 +355,10 @@ describe("a payment that would close a reopened bill whose discount no longer ho
     },
   );
 
-  it("previews Pay for items on a bill just reopened writing nothing, leaving the 10% to the payment to name", async () => {
+  it("refuses the preview of Pay for items on a bill just reopened as its payment, naming the 10% and writing nothing", async () => {
     const bill = await printedDaily();
     await reopen(bill);
+    const [held] = heldOn(bill.tabId);
     const revision = await billRevision(bill.tabId);
     const prices = () =>
       venue.db.all(sql`select id, unit_price_gross, list_unit_price_gross from working_order_lines
@@ -371,12 +371,13 @@ describe("a payment that would close a reopened bill whose discount no longer ho
       tendered: "100.00",
     });
 
-    expect(preview.status, JSON.stringify(preview.json)).toBe(200);
-    expect(heldOn(bill.tabId)).toEqual([]);
+    expect({ status: preview.status, json: preview.json }).toEqual(
+      refusedFor(bill.tabId, held!.id),
+    );
+    expect(heldOn(bill.tabId)).toEqual([held]);
     expect(prices()).toEqual(pricesBefore);
     expect(await billRevision(bill.tabId)).toBe(revision);
-    const refused = await payForItem(bill, "Sirloin", cash(preview.json.total as string));
-    const [held] = heldOn(bill.tabId);
+    const refused = await payForItem(bill, "Sirloin", cash("19.00"));
     expect({ status: refused.status, json: refused.json }).toEqual(
       refusedFor(bill.tabId, held!.id),
     );

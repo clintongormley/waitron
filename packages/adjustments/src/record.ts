@@ -9,6 +9,7 @@ import {
   type Decimal,
 } from "@waitron/shared";
 import { isFullComp } from "./full-comp.js";
+import type { PendingDiscount } from "./pending-discounts.js";
 import type { AdjustmentAction, AdjustmentPolicySnapshot } from "@waitron/shared";
 import {
   adjustmentLines,
@@ -101,6 +102,36 @@ export async function recordAdjustment(tx: Transaction, row: NewAdjustment): Pro
   return written!.id;
 }
 
+/** Records that `held` no longer counts, because staff took it off, a move dropped it or its set menu
+ * was gone at the close: an amount of nothing giving its record again. Writes nothing for a discount
+ * no receipt had. */
+export async function recordDiscountTakenOff(
+  tx: Transaction,
+  workingOrderId: string,
+  held: PendingDiscount,
+  requestedBy: string,
+  approvedBy: string | null,
+): Promise<void> {
+  if (held.reappliesAdjustmentId === null) return;
+  const nothing = centsToDecimal(0);
+  await recordAdjustment(tx, {
+    workingOrderId,
+    line: null,
+    quantity: null,
+    reason: { id: held.reasonId, name: held.reasonName, policy: held.policySnapshot },
+    action: "discount_amount",
+    percentBp: null,
+    beforeAmount: nothing,
+    afterAmount: nothing,
+    reduction: nothing,
+    nominalValue: nothing,
+    requestedBy,
+    approvedBy,
+    note: null,
+    reappliesAdjustmentId: held.reappliesAdjustmentId,
+  });
+}
+
 /** What one of a reason's comps or discounts took off a line, the line's quantity then, and its
  * quantity now. */
 export interface ReasonStandingRow {
@@ -110,8 +141,9 @@ export interface ReasonStandingRow {
 }
 
 /** What the reason's comps and discounts, recorded on any bill, took off each line now on this
- * bill. Only comps and discounts write rows today; a
- * cancel's would be left out all the same, since a reason changed from Void to Comp keeps its id. */
+ * bill, leaving out a record that a later one, or a discount held now, gives again. Only comps and
+ * discounts write rows today; a cancel's would be left out all the same, since a reason changed from
+ * Void to Comp keeps its id. */
 export async function readReasonStanding(
   tx: Transaction,
   query: { workingOrderId: string; reasonId: string },
@@ -129,6 +161,10 @@ export async function readReasonStanding(
     join adjustments record on record.id = taken.adjustment_id
     join working_order_lines line on line.id = taken.line_id
     where record.reason_id = ${reasonId} and record.action <> 'cancel'
+      and not exists (select 1 from adjustments later
+        where later.reapplies_adjustment_id = record.id)
+      and not exists (select 1 from bill_discounts held
+        where held.reapplies_adjustment_id = record.id)
       and line.working_order_id = ${workingOrderId}`);
   return rows.rows.map((row) => ({
     reduction: rawCentsToDecimal(row.reduction),
@@ -163,7 +199,9 @@ export interface BillAdjustment {
  * oldest first: each that still takes something off a row now on this bill, wherever it was given,
  * and each given on this bill that never took anything off a row now elsewhere. A record stays on the bill it was
  * given on while its rows move (a set menu moved whole keeps its discount), so the rows decide.
- * Cancellations are not read.
+ * Cancellations are not read. Of the records a reopened bill's discount left on this bill, only the
+ * first is read, as the receipt was issued with it; of those on another bill, only the last that
+ * reached this one.
  */
 export async function readBillAdjustments(
   tx: Transaction,
@@ -185,6 +223,29 @@ export async function readBillAdjustments(
     .where(
       and(
         ne(adjustments.action, "cancel"),
+        sql`not exists (
+          with recursive earlier(bill, reapplies) as (
+            select first.working_order_id, first.reapplies_adjustment_id
+              from ${adjustments} as first where first.id = ${adjustments.reappliesAdjustmentId}
+            union all
+            select next.working_order_id, next.reapplies_adjustment_id
+              from earlier join ${adjustments} as next on next.id = earlier.reapplies)
+          select 1 from earlier where earlier.bill = ${workingOrderId})`,
+        or(
+          eq(adjustments.workingOrderId, workingOrderId),
+          sql`not exists (
+            with recursive later(id, bill) as (
+              select first.id, first.working_order_id
+                from ${adjustments} as first where first.reapplies_adjustment_id = ${adjustments.id}
+              union all
+              select next.id, next.working_order_id
+                from later join ${adjustments} as next on next.reapplies_adjustment_id = later.id)
+            select 1 from later where later.bill = ${workingOrderId}
+              or exists (select 1 from ${adjustmentLines} as reached
+                join ${workingOrderLines} as here on here.id = reached.line_id
+                where reached.adjustment_id = later.id and reached.reduction > 0
+                  and here.working_order_id = ${workingOrderId}))`,
+        ),
         or(
           inArray(
             adjustments.id,

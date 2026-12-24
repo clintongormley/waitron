@@ -63,7 +63,7 @@ export const billDiscounts = table(
     approvedBy: id("approved_by"),
     note: label("note"),
     givenAt: tsString("given_at").notNull(),
-    // The printed bill's record that Reopen to split gives again with this row.
+    // The receipt's record this row gives again, or that the discount it replaced did.
     reappliesAdjustmentId: id("reapplies_adjustment_id"),
   },
   (t) => [

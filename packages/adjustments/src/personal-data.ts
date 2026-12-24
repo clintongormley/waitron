@@ -7,7 +7,21 @@ import {
   thousandthsToDecimal,
   ADJUSTMENT_ACTIONS,
 } from "@waitron/shared";
-import { and, asc, eq, or } from "drizzle-orm";
+import { and, asc, eq, not, or, sql } from "drizzle-orm";
+import { TAKEN_OFF } from "./last-of-chain.js";
+
+/** Leaves out a record that repeats the one it gives again, as a reopened bill's closing writes it,
+ * so a discount is listed as the person first gave it. Of a fixed amount one person replaces with
+ * another, for the same reason and with the same note and approver, only the first is listed. */
+const NOT_REPEATED = sql`not exists (select 1 from ${adjustments} as earlier
+    where earlier.id = ${adjustments.reappliesAdjustmentId}
+      and earlier.requested_by = ${adjustments.requestedBy}
+      and earlier.approved_by is ${adjustments.approvedBy}
+      and earlier.reason_id is ${adjustments.reasonId}
+      and earlier.note is ${adjustments.note}
+      and (earlier.action = ${adjustments.action} or ${adjustments.sharedFromBillName} is not null)
+      and coalesce(earlier.percent_bp, earlier.shared_from_percent_bp)
+        is coalesce(${adjustments.percentBp}, ${adjustments.sharedFromPercentBp}))`;
 
 /** A row marked `by_guest` is the guests' request, never the requester's, as the Adjustment report
  * counts it; its approver's part still stands. `note` is left out: it is free text that can name
@@ -37,7 +51,9 @@ export const ADJUSTMENTS_PERSONAL_DATA: ModulePersonalData = {
       })
       .from(adjustments)
       .innerJoin(workingOrders, eq(workingOrders.id, adjustments.workingOrderId))
-      .where(or(requestedOwn, eq(adjustments.approvedBy, personId)))
+      .where(
+        and(or(requestedOwn, eq(adjustments.approvedBy, personId)), not(TAKEN_OFF), NOT_REPEATED),
+      )
       .orderBy(asc(adjustments.createdAt), asc(adjustments.id));
 
     return async () => {

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import {
   adjustmentLines,
   adjustments,
@@ -10,16 +10,9 @@ import {
   shiftPendingDiscounts,
   type NewPendingDiscount,
 } from "@waitron/adjustments";
-import {
-  removedLine,
-  withTransaction,
-  workingOrderLines,
-  type Database,
-  type Transaction,
-} from "@waitron/db";
-import { decimalToCents, hasCode, isAppError } from "@waitron/shared";
+import { removedLine, workingOrderLines, type Transaction } from "@waitron/db";
+import { decimalToCents } from "@waitron/shared";
 import { isReopenedIn } from "./reopened-party-guard.js";
-import { bumpRevision } from "./working-order-edit-state.js";
 import "./errors.js";
 
 const GIVEN_AGAIN = ["comp", "discount_percent", "discount_amount"] as const;
@@ -61,31 +54,14 @@ export function atListPrice(
   };
 }
 
-/** Whether the reopened bill `billId` still holds its receipt's discounts in its lines' prices,
- * not yet held again ({@link holdReceiptDiscountsAgain}). */
-export async function receiptDiscountsUnheld(tx: Transaction, billId: string): Promise<boolean> {
-  if (!(await isReopenedIn(tx, null, billId))) return false;
-  const [priced] = await tx
-    .select({ id: workingOrderLines.id })
-    .from(workingOrderLines)
-    .where(
-      and(
-        eq(workingOrderLines.workingOrderId, billId),
-        isNotNull(workingOrderLines.listUnitPriceGross),
-      ),
-    )
-    .limit(1);
-  return priced !== undefined;
-}
-
 /**
  * Puts the reopened bill `billId`, whose receipt wrote its discounts into its lines' prices, back at
  * list prices and holds those discounts again on it ({@link giveDiscountsAgain}), ahead of any
  * discount given since, as they were given first. Does nothing on a bill not reopened, or no line
- * of which holds a list price, so it runs once per reopening.
+ * of which, those taken wholly off it aside, holds a list price.
  */
-export async function holdReceiptDiscountsAgain(tx: Transaction, billId: string): Promise<boolean> {
-  if (!(await isReopenedIn(tx, null, billId))) return false;
+export async function holdReceiptDiscountsAgain(tx: Transaction, billId: string): Promise<void> {
+  if (!(await isReopenedIn(tx, null, billId))) return;
   const lines = await tx
     .select({
       id: workingOrderLines.id,
@@ -95,9 +71,9 @@ export async function holdReceiptDiscountsAgain(tx: Transaction, billId: string)
     })
     .from(workingOrderLines)
     .where(eq(workingOrderLines.workingOrderId, billId));
-  const priced = lines.filter((line) => line.listUnitPriceGross !== null);
-  if (priced.length === 0) return false;
   const removed = await removedLineIds(tx, billId);
+  const priced = lines.filter((line) => line.listUnitPriceGross !== null && !removed.has(line.id));
+  if (priced.length === 0) return;
   for (const row of priced)
     await tx
       .update(workingOrderLines)
@@ -117,32 +93,6 @@ export async function holdReceiptDiscountsAgain(tx: Transaction, billId: string)
     since.map(({ id }) => id),
     given,
   );
-  return true;
-}
-
-/**
- * Runs `run`; when it refuses `adjustment.no_longer_applies` and the bill `billId` is reopened with
- * its receipt's discounts not yet held again, holds them again in a transaction of their own, which
- * counts as a write on the bill, and runs it once more, so that the refusal names discounts Remove
- * can take, not ones its own rollback undid.
- */
-export async function withReceiptDiscountsHeldOnRefusal<T>(
-  db: Database,
-  billId: string,
-  run: () => Promise<T>,
-): Promise<T> {
-  try {
-    return await run();
-  } catch (error) {
-    if (!isAppError(error) || !hasCode(error, "adjustment.no_longer_applies")) throw error;
-    const held = await withTransaction(db, async (tx) => {
-      if (!(await holdReceiptDiscountsAgain(tx, billId))) return false;
-      await bumpRevision(tx, [billId]);
-      return true;
-    });
-    if (!held) throw error;
-    return run();
-  }
 }
 
 /**

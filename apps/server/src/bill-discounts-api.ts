@@ -1,6 +1,6 @@
 import type { Hono } from "hono";
 import { and, eq, inArray, sql } from "drizzle-orm";
-import { deletePendingDiscounts } from "@waitron/adjustments";
+import { deletePendingDiscounts, recordDiscountTakenOff } from "@waitron/adjustments";
 import {
   billDiscounts,
   recordActivity,
@@ -187,10 +187,10 @@ async function planRemoval(tx: Transaction, ask: RemoveAsk) {
     throw new AppError("working_order.out_of_date", { workingOrderId: orderId, revision });
   }
   await requireOrderBillEditor(tx, orderId, { operatorId: personId, expectedEdit });
-  const givenTogether = bill!.held.get(discountId)!.givenTogether;
+  const named = bill!.held.get(discountId)!;
   const gone = new Set(
     [...bill!.held.values()]
-      .filter((row) => row.givenTogether === givenTogether)
+      .filter((row) => row.givenTogether === named.givenTogether)
       .map(({ id }) => id),
   );
   const past = await removalPastLimits(tx, orderId, {
@@ -199,7 +199,7 @@ async function planRemoval(tx: Transaction, ask: RemoveAsk) {
     changed: gone,
     operatorId: personId,
   });
-  return { removed, gone, past };
+  return { removed, gone, past, named };
 }
 
 /** Takes the discount off as {@link mountBillDiscountsApi} says, its checks made first, and works
@@ -210,13 +210,14 @@ export async function removeHeldDiscount(
   ask: RemoveAsk & { approver: AdjustmentArgs["approver"] },
 ) {
   const { orderId, personId, approver } = ask;
-  const { removed, gone, past } = await planRemoval(tx, ask);
+  const { removed, gone, past, named } = await planRemoval(tx, ask);
   const approved = past === null ? null : await approvedBy(tx, past.approval, approver, past.named);
   // Regrouping writes lines, so a placed bill is opened for it while it still holds the discount.
   await withPlacedOrderOpenForDiscounts(tx, orderId, async () => {
     await deletePendingDiscounts(tx, [...gone]);
     await regroupBills(tx, [orderId]);
   });
+  await recordDiscountTakenOff(tx, orderId, named, personId, approved);
   // A dish back in a set menu can leave the bill cheaper than with its discount.
   await refuseBelowAdvances(tx, orderId, () => storedOrderTotal(tx, orderId));
   await tx

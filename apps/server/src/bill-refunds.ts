@@ -38,6 +38,7 @@ import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { wasReopened } from "./receipt-version.js";
 import { refuseStoppingPendingPayment } from "./bill-reopen-close.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
+import { refuseGoodwillGivenAway } from "./bill-reopen-goodwill.js";
 import { reopenedOverpaid } from "./reopened-bill-money.js";
 import { readBillBalance, toRefundView } from "./bill-balance.js";
 import { readBillExcess, readOnePaymentMoney } from "./bill-payment-rows.js";
@@ -415,6 +416,9 @@ export async function refundPayment(
           await refusePendingPartPayment(tx, [workingOrderId], "any");
         } else {
           await refusePaymentInFlight(tx, [workingOrderId]);
+          // Its close could not file the money once it has gone.
+          if (await isReopenedIn(tx, null, workingOrderId))
+            await refuseGoodwillGivenAway(tx, deps, cfg, workingOrderId);
         }
 
         if (backedOutExcess) await refuseWhileCorrectionOpen(tx, finalSale);

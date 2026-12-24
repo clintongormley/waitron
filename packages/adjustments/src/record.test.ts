@@ -13,6 +13,7 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { decimal, decimalToCents, stringToThousandths, subtractDecimal } from "@waitron/shared";
+import { insertPendingDiscount } from "./pending-discounts.js";
 import { policySnapshotOf, type AdjustmentReason } from "./policy.js";
 import {
   readBillAdjustments,
@@ -133,7 +134,7 @@ async function lineOn(workingOrderId: string, quantity: string): Promise<string>
 async function recordTaking(
   row: NewAdjustment,
   taken: { lineId: string; reduction: string; quantity: string }[],
-): Promise<void> {
+): Promise<string> {
   const adjustmentId = await record(row);
   await db.insert(adjustmentLines).values(
     taken.map(({ lineId, reduction, quantity }) => ({
@@ -143,6 +144,7 @@ async function recordTaking(
       quantity: stringToThousandths(quantity),
     })),
   );
+  return adjustmentId;
 }
 
 describe("recordAdjustment", () => {
@@ -352,6 +354,37 @@ describe("readReasonStanding: what a reason took off each line now on the bill (
     );
     expect(await standing(order, reason.id)).toEqual(["1.00 off 1.000 now 1.000"]);
   });
+
+  it("counts a discount given again as its last record, and as none while it is held again", async () => {
+    const order = await seedWorkingOrder(db);
+    const reason = await seedReason(db);
+    const line = await lineOn(order, "1");
+    const first = await recordTaking(percent(order, reason, line, 700), [
+      { lineId: line, reduction: "0.70", quantity: "1" },
+    ]);
+    const again = await recordTaking(
+      { ...percent(order, reason, line, 1000), reappliesAdjustmentId: first },
+      [{ lineId: line, reduction: "1.00", quantity: "1" }],
+    );
+    expect(await standing(order, reason.id)).toEqual(["1.00 off 1.000 now 1.000"]);
+    await withTransaction(db, (tx) =>
+      insertPendingDiscount(tx, {
+        workingOrderId: order,
+        action: "discount_percent",
+        percentBp: 1000,
+        origin: "given",
+        givenTogether: randomUUID(),
+        position: 1,
+        reasonId: reason.id,
+        reasonName: reason.name,
+        policySnapshot: policySnapshotOf(reason, { maxBillComp: null }),
+        requestedBy: WAITER,
+        givenAt: "2026-11-27T12:00:00.000Z",
+        reappliesAdjustmentId: again,
+      }),
+    );
+    expect(await standing(order, reason.id)).toEqual([]);
+  });
 });
 
 describe("readBillAdjustments", () => {
@@ -534,6 +567,89 @@ describe("readBillAdjustments", () => {
         full: false,
       },
     ]);
+  });
+
+  it("reads a discount given again as the first record on its own bill and as the last on the bill its line moved to", async () => {
+    const [own, reached] = [await seedWorkingOrder(db), await seedWorkingOrder(db)];
+    const reason = await seedReason(db);
+    const line = await lineOn(own, "1");
+    const give = (order: string, percentBp: number, reappliesAdjustmentId: string | null) =>
+      recordTaking({ ...percent(order, reason, line, percentBp), reappliesAdjustmentId }, [
+        { lineId: line, reduction: "1.00", quantity: "1" },
+      ]);
+    const read = async (order: string) =>
+      (await withTransaction(db, (tx) => readBillAdjustments(tx, order))).map(
+        (row) => row.percentBp,
+      );
+    const again = await give(own, 1100, await give(own, 1000, null));
+    expect(await read(own)).toEqual([1000]);
+    await db
+      .update(workingOrderLines)
+      .set({ workingOrderId: reached })
+      .where(eq(workingOrderLines.id, line));
+    expect(await read(reached)).toEqual([1100]);
+    await give(reached, 1200, again);
+    expect(await read(reached)).toEqual([1200]);
+  });
+
+  it.each([
+    ["A, B, A", [0, 1, 0], 700],
+    ["A, B, C, A", [0, 1, 2, 0], 700],
+    ["A, B, A, B", [0, 1, 0, 1], 800],
+    ["A, B off another dish, C", [0, 1, 2], 900],
+  ])(
+    "reads once, on the last of them, a discount given again on bills %s as its dish moves",
+    async (name, chain, read) => {
+      const orders = [
+        await seedWorkingOrder(db),
+        await seedWorkingOrder(db),
+        await seedWorkingOrder(db),
+      ];
+      const reason = await seedReason(db);
+      const line = await lineOn(orders[0]!, "1");
+      const otherDish = await lineOn(orders[1]!, "1");
+      let given: string | null = null;
+      for (const [at, order] of chain.entries()) {
+        const taken = at === 1 && name.includes("another dish") ? otherDish : line;
+        await db
+          .update(workingOrderLines)
+          .set({ workingOrderId: orders[order]! })
+          .where(eq(workingOrderLines.id, line));
+        given = await recordTaking(
+          {
+            ...percent(orders[order]!, reason, line, 700 + at * 100),
+            reappliesAdjustmentId: given,
+          },
+          [{ lineId: taken, reduction: "1.00", quantity: "1" }],
+        );
+      }
+      const rows = await withTransaction(db, (tx) =>
+        readBillAdjustments(tx, orders[chain.at(-1)!]!),
+      );
+      expect(rows.map((row) => row.percentBp)).toEqual([read]);
+    },
+  );
+
+  it("reads no money off on the bill a line moved to once the line's discount was taken off there", async () => {
+    const [own, reached] = [await seedWorkingOrder(db), await seedWorkingOrder(db)];
+    const reason = await seedReason(db);
+    const line = await lineOn(reached, "1");
+    const given = await recordTaking(percent(own, reason, line, 1000), [
+      { lineId: line, reduction: "1.00", quantity: "1" },
+    ]);
+    await record(
+      comp(reached, reason, {
+        action: "discount_amount",
+        line: null,
+        quantity: null,
+        beforeAmount: decimal("0.00"),
+        reduction: decimal("0.00"),
+        nominalValue: decimal("0.00"),
+        reappliesAdjustmentId: given,
+      }),
+    );
+    const read = await withTransaction(db, (tx) => readBillAdjustments(tx, reached));
+    expect(read.map((row) => row.reduction)).toEqual(["0.00"]);
   });
 
   it("reads the bill's adjustments through the index that leads with the working order", async () => {

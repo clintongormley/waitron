@@ -25,6 +25,7 @@ import {
 } from "@waitron/shared";
 import { DEFAULT_ENTRY_PAGE_SIZE, MAX_ENTRY_PAGE_SIZE } from "./entry-pages.js";
 import { BILL_CANCELLED_REASON, LEFT_WITHOUT_PAYING_REASON } from "./fixed-reasons.js";
+import { LAST_OF_CHAIN } from "./last-of-chain.js";
 
 /** An inclusive range of the venue's business days, and the clock that places them. */
 export interface AdjustmentReportInput extends BusinessDayClock {
@@ -173,13 +174,6 @@ function stageGroupOf(stage: AdjustmentStage | null): AdjustmentStageGroup {
 function validated(input: AdjustmentReportInput): SQL {
   return validatedRangeWindow(input)(sql`${workingOrders.openedAt}`);
 }
-
-/**
- * Leaves out a record a reopened bill's record gives again (plan D17), so a chain counts once, as
- * its last record.
- */
-const LAST_OF_CHAIN = sql`not exists (select 1 from ${adjustments} as given_again_by
-    where given_again_by.reapplies_adjustment_id = ${adjustments.id})`;
 
 /**
  * A dish Close without paying took off a printed bill, whose lines cannot change: its line is still

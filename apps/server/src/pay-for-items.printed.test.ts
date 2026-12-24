@@ -41,7 +41,6 @@ import { alertsOf } from "./testing/undelivered-alerts.js";
 import { failEmailContactReads } from "./testing/unreadable-email-contact.js";
 import { CANCEL_REASON, cancelItemHttp, reasonIdOf } from "./testing/cancel-line.js";
 import { expectNoDishOnTwoLiveReceipts } from "./testing/live-receipts.js";
-import { receiptDiscountsUnheld } from "./split-after-print-discounts.js";
 
 // Pay for items on a printed bill (A1515-1 PR4-D7): the bill is reopened, the chosen
 // dishes move to a bill of their own and the payment is taken there, in one step.
@@ -1454,7 +1453,7 @@ describe("the dishes Pay > Items lists on a printed bill", () => {
   });
 });
 
-describe("previewing Pay for items on a bill reopened with its receipt's discounts not held again", () => {
+describe("previewing Pay for items on a bill reopened with its receipt's discounts held again", () => {
   it("still refuses for another reopened bill of the party whose discount no longer holds, and prices once it is removed", async () => {
     const party = await seatedWith(venue);
     await inTx(venue, (tx) =>
@@ -1522,7 +1521,6 @@ describe("previewing Pay for items on a bill reopened with its receipt's discoun
       { reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)) },
     );
     expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
-    expect(await inTx(venue, (tx) => receiptDiscountsUnheld(tx, paidFrom.tabId))).toBe(true);
     const body = { picks: [{ lineId: oneBeer }], method: "cash", tendered: "100.00" };
 
     const refused = await preview(paidFrom.tabId, body);

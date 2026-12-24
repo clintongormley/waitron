@@ -6,7 +6,6 @@ import { workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { closeReopenedBill } from "./bill-reopen-close.js";
-import { reopenBill } from "./bill-reopen.js";
 import { insertPartyBill } from "./parties.js";
 import { payForItems, previewPayForItems, type ItemPick } from "./pay-for-items.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
@@ -23,6 +22,7 @@ import {
   seatWithNoAllergies,
   type PartyVenue,
 } from "./testing/party-venue.js";
+import { reopenBillAsTill } from "./testing/reopen-bill.js";
 import {
   printSpecBill,
   serveSpecBill,
@@ -114,7 +114,7 @@ async function printAndReopen(bill: Bill) {
   else await printSpecBill(spec, bill.partyId, bill.tabId);
   const revision = await revisionOf(bill.tabId);
   await inTx(venue, (tx) =>
-    reopenBill(tx, specDeps(spec), venue.cfg, bill.tabId, revision, {
+    reopenBillAsTill(tx, specDeps(spec), venue.cfg, bill.tabId, revision, {
       personId: venue.operator.personId,
       sessionId: randomUUID(),
     }),
