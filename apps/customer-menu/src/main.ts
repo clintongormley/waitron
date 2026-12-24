@@ -300,13 +300,13 @@ function showMenu(
               icon="chevron-left"
               ?disabled=${(opening && paying) || (!refused && !changed && !stopped && !checkout.paymentId)}
               ?loading=${paying && !opening}
-              @click=${() => (refused ? back(false) : changed ? back(true) : act(true))}
+              @click=${() => (refused ? back(false) : changed && !checkout.paymentId ? back(true) : act(true))}
               >${text.menu}</wt-button
             >`;
             render(
               html`${orderSummary(checkout, total, menuButton)}
                 <wt-foot-button-bar>
-                  ${failed ? (refused ?? [text.checkFailed!]).map((line) => formMessage(line, "message")) : opening || stopped ? "" : formMessage(changed ? text.priceChanged!.replace("{price}", formatMoney(changed.toBill, language)) : text.cardDeclined!, "message")}
+                  ${failed ? (refused ?? [text.checkFailed!]).map((line) => formMessage(line, "message")) : opening || (stopped && !changed) ? "" : formMessage(changed ? text.priceChanged!.replace("{price}", formatMoney(changed.toBill, language)) : text.cardDeclined!, "message")}
                   ${
                     refused
                       ? ""
@@ -387,12 +387,12 @@ function showMenu(
           showPayment();
           try {
             const result = stop
-              ? await stopPayment(key!, checkoutFor(key!)!.paymentId!)
+              ? await stopPayment(key!, checkoutFor(key!)!.paymentId!, payment?.state === "stopped")
               : await payCollection(key!, payment?.state === "stopped", confirmed);
             opening = false;
             if ("other" in result) return paymentReturn(main, result.other, true, snapshot);
             if ("code" in result) {
-              payment = undefined;
+              if (result.code !== "payment.amount_changed") payment = undefined;
               switch (result.code) {
                 case "payment.amount_changed":
                   changed = result.params;
@@ -453,7 +453,7 @@ function showMenu(
             }
             opening = false;
             failed = true;
-            payment = undefined;
+            if (!stop || payment?.state !== "stopped") payment = undefined;
           } finally {
             retrying = false;
             paying = false;

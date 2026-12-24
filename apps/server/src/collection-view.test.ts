@@ -204,11 +204,12 @@ function releaseAtPreparationTime(id: string) {
 }
 
 it.each([
-  [one, one],
-  [null, at("12:41").toISOString()],
+  [one, one, false],
+  [null, at("12:41").toISOString(), false],
+  [null, at("12:41").toISOString(), true],
 ])(
-  "marks a no-preparation collection (%s) ready at the promised time",
-  async (requested, promised) => {
+  "marks a no-preparation collection (%s) ready at %s or on early handover (%s)",
+  async (requested, promised, earlyHandover) => {
     const row = { kind: "product", productId: await productOf("Steak") } as const;
     await withTransaction(suite.db, (tx) =>
       setRoutingCell(tx, { row, zoneId: lunch.zoneId }, { kind: "no_preparation" }),
@@ -223,7 +224,12 @@ it.each([
     if (requested) await releaseAtPreparationTime(id);
     vi.setSystemTime(new Date(Date.parse(promised) - 1));
     expect(await view(id)).toMatchObject({ progress: "received" });
-    vi.setSystemTime(new Date(promised));
+    if (earlyHandover)
+      await suite.db
+        .update(workingOrders)
+        .set({ collectedAt: new Date().toISOString() })
+        .where(eq(workingOrders.id, id));
+    else vi.setSystemTime(new Date(promised));
     expect(await view(id)).toMatchObject({ progress: "ready" });
   },
 );

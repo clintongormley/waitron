@@ -2438,7 +2438,8 @@ it("keeps the basket locked until Menu gets a confirmed stop", async () => {
   await expect.element(page.getByRole("textbox", { name: /Email/ })).toHaveValue("sam@example.org");
 });
 
-it.each(["leave", "stopped", "expired", "paid", "waiting", "pending stop", "pending retry"])(
+const leaving = ["leave delayed", "leave", "leave unavailable", "leave changed"];
+it.each([...leaving, "stopped", "expired", "paid", "waiting", "pending stop", "pending retry"])(
   "checks the order during checkout (%s)",
   async (outcome) => {
     atPath("/_order/collect");
@@ -2461,9 +2462,11 @@ it.each(["leave", "stopped", "expired", "paid", "waiting", "pending stop", "pend
       vi.restoreAllMocks();
     });
     let pressed = false;
+    let stops = 0;
     const read = vi.spyOn(window, "fetch").mockImplementation(async (url) => {
       const state =
-        outcome === "stopped" || outcome === "leave"
+        outcome === "stopped" ||
+        (outcome.startsWith("leave") && (outcome !== "leave delayed" || stops > 0))
           ? "stopped"
           : !pressed
             ? "waiting"
@@ -2476,12 +2479,23 @@ it.each(["leave", "stopped", "expired", "paid", "waiting", "pending stop", "pend
           state,
           declined: !pressed && !outcome.startsWith("pending"),
         });
+      if (url === "/_order/api/payments" && outcome === "leave changed")
+        return Response.json(
+          { error: { code: "payment.amount_changed", params: { toBill: "8.75", owed: "8.75" } } },
+          { status: 409 },
+        );
       if (url === endpoint + "/stop") {
+        stops++;
+        if (outcome === "leave delayed" && stops === 1)
+          return Response.json({
+            payment: { paymentId, state: "waiting", declined: false, payUrl: null },
+          });
+        if (outcome === "leave unavailable") return Response.json({}, { status: 503 });
         pressed = true;
         return Response.json({
           payment: {
             paymentId,
-            state: outcome === "expired" || outcome === "leave" ? "stopped" : outcome,
+            state: outcome === "expired" || outcome.startsWith("leave") ? "stopped" : outcome,
             declined: false,
             payUrl: null,
           },
@@ -2489,8 +2503,8 @@ it.each(["leave", "stopped", "expired", "paid", "waiting", "pending stop", "pend
       }
       if (url === "/_order/api/order")
         return Response.json(
-          pressed && (outcome === "expired" || outcome === "leave")
-            ? { state: outcome === "leave" ? "cancelled" : "expired" }
+          pressed && (outcome === "expired" || outcome.startsWith("leave"))
+            ? { state: outcome.startsWith("leave") ? "cancelled" : "expired" }
             : {
                 state: "waiting_for_payment",
                 at: "2026-12-24T11:00:00Z",
@@ -2528,15 +2542,26 @@ it.each(["leave", "stopped", "expired", "paid", "waiting", "pending stop", "pend
         .toBe(true);
       return;
     }
-    if (outcome === "leave") {
+    if (outcome.startsWith("leave")) {
       await expect.element(page.getByRole("button", { name: /Pay.*6/ })).toBeVisible();
+      if (outcome === "leave changed") {
+        await page.getByRole("button", { name: /Pay.*6/ }).click();
+        await expect.element(page.getByRole("button", { name: /Pay.*8.75/ })).toBeVisible();
+      }
       expect(read.mock.calls.some(([url]) => url === endpoint + "/stop")).toBe(false);
       await page.getByRole("button", { name: "Menu", exact: true }).click();
       expect(read).toHaveBeenCalledWith(
         endpoint + "/stop",
         expect.objectContaining({ body: JSON.stringify({ leave: true }) }),
       );
+      if (outcome === "leave unavailable") {
+        await expect.element(page.getByRole("button", { name: "Menu", exact: true })).toBeVisible();
+        expect(sessionStorage.getItem("collection-order-key")).toBe("private");
+        expect(main.textContent).not.toContain("Waiting for payment");
+        return;
+      }
       await expect.poll(() => sessionStorage.getItem("collection-order-key")).toBeNull();
+      if (outcome === "leave delayed") expect(stops).toBe(2);
       return;
     }
     if (outcome !== "stopped") {

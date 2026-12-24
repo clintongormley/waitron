@@ -126,15 +126,22 @@ export async function readPayment(id: string, signal: AbortSignal) {
   return result;
 }
 
-export async function stopPayment(key: string, id: string) {
-  sessionStorage.setItem(storage, JSON.stringify({ ...checkoutFor(key), stopping: true }));
+export async function stopPayment(key: string, id: string, alreadyStopped: boolean) {
+  const markStopping = () => {
+    const checkout = checkoutFor(key);
+    if (checkout?.paymentId === id)
+      sessionStorage.setItem(storage, JSON.stringify({ ...checkout, stopping: true }));
+  };
+  if (!alreadyStopped) markStopping();
   const response = await postCollection(
     "/_order/api/payments/" + encodeURIComponent(id) + "/stop",
     JSON.stringify({ leave: true }),
     key,
   );
   if (!response.ok) throw response;
-  return ((await response.json()) as { payment: Payment }).payment;
+  const { payment } = (await response.json()) as { payment: Payment };
+  if (alreadyStopped) markStopping();
+  return payment;
 }
 
 type Refusal =
@@ -249,6 +256,7 @@ export async function payCollection(key: string, restart = false, confirmed?: st
 async function startPayment(key: string, restart: boolean, confirmed?: string) {
   const checkout = checkoutFor(key);
   if (!checkout) throw new Error("Missing checkout");
+  const stopped = restart && checkout.paymentId ? { ...checkout } : undefined;
   if (confirmed) checkout.expectedTotal = confirmed;
   if (restart || confirmed) {
     sessionStorage.removeItem("collection-return");
@@ -265,6 +273,12 @@ async function startPayment(key: string, restart: boolean, confirmed?: string) {
   const response = await postCollection("/_order/api/payments", body, key);
   if (response.status === 409) {
     const { error } = (await response.json()) as { error: Refusal };
+    if (
+      error.code === "payment.amount_changed" &&
+      stopped &&
+      checkoutFor(key)?.submissionId === checkout.submissionId
+    )
+      sessionStorage.setItem(storage, JSON.stringify(stopped));
     if (error.code === "payment.in_progress") localStorage.setItem(active, error.params.paymentId);
     if (
       error.code === "payment.in_progress" &&
