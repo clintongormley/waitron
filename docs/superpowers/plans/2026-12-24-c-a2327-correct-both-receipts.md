@@ -7,6 +7,16 @@ Branch `fix/c-a2327-correct-both-receipts`, from main `3ca0ccbe79`. One pull req
 
 Staff find the advance's receipt in **Find a bill** and press **Refund**, as today. When its bill's final ticket is printed but not fully paid, one press gives the money back and corrects both receipts. The bill then asks for the right amount: €54.50, not €49.50. It works the same for a Counter order and a table's bill.
 
+## Review findings, fixed 24 December
+
+Each was a failing test in `apps/server/src/advance-reopening.test.ts` before its fix.
+
+| Finding | Fix |
+| --- | --- |
+| 1. While the advance's correction waited to be filed, Pay later was still accepted | `deferred-close.ts`: Pay later refuses `advance.correction_open`, as Close without paying and Left unpaid do |
+| 2. A card refund declined late left its correction open, so the bill could not be paid in full, and with two advances the other one's refund could not be filed | `tender-refund-sends.ts`: recording the decline drops the correction, unless some of its money is already back. `give-back-reader.ts`: an immediate decline no longer logs an error when that has already happened |
+| 3. A reader refund pressed as the trading day changed gave the money back, then could not be filed, because the right was decided at the press's first reading of the clock | `give-back.ts`: the right is asked again at the time the correction opens, before the card is asked. It now refuses `authorization.not_permitted` (`sale.rectify`) and moves no money |
+
 ## Reuse search
 
 Searched `apps/server/src`, `apps/till/src`, `packages/core/src`, `docs` with `rg` for `reopenBill`, `closeSettledReopenedBill`, `refusePlainRefundOfAdvance`, `billReopenRefusal`, `taken_off_final_invoice`, `close-reopened`.
@@ -38,10 +48,10 @@ Searched `apps/server/src`, `apps/till/src`, `packages/core/src`, `docs` with `r
 | --- | --- |
 | Cash, a filing is refused | Everything is undone: no money recorded, nothing filed, bill not reopened, drawer not opened (drawer: read) |
 | Reader or keyed card, a filing is refused after the money moved | Nothing filed, bill not reopened, alert `invoice_correction.filing_refused`. The bill refuses full payment (`advance.correction_open`). The background check retried, filed both and cleared the alert; one refund only |
-| Reader declines | Correction dropped, nothing filed, still asks 49.50 |
-| Reader does not answer | Payment refused (`bill.refund_in_progress`). When the answer comes, both are filed. If it was declined, nothing is filed |
+| Reader declines, at once or later | The refund is recorded as declined, its correction is dropped, nothing is filed and the bill still asks 49.50. A correction with any of its money already back stays open (review finding 2) |
+| Reader does not answer | Payment refused (`bill.refund_in_progress`). When the answer comes, both are filed, or if it was declined the row above applies |
 | Same press repeated, or twice at once | Same answer, one refund, two corrections |
-| Refund given in two parts | Files when the last part is back |
+| Refund given in two parts | Cannot happen: each press opens its own correction and refunds the whole of it once (decision 1) |
 
 ## What is filed
 
@@ -61,7 +71,7 @@ Searched `apps/server/src`, `apps/till/src`, `packages/core/src`, `docs` with `r
 | File | Change |
 | --- | --- |
 | `packages/core/src/partial-correction-breakdown.ts:135` | `!dishes` → `(!dishes && !closesReopening)`. Needed only when the whole advance goes back: without it, that case is refused `sale.correction_breakdown_invalid` (ran) |
-| `apps/server/src/advance-reopening.ts` (new) | Which unpaid printed bill took this advance off; may it be reopened; reopen and close it |
+| `apps/server/src/advance-reopening.ts` (new) | Which unpaid printed bill took this advance off; may it be reopened; reopen and close it; whose refund approves the filing |
 | `apps/server/src/bill-reopen.ts` | Same checks as `reopenBill`, without a screen's revision; stores the refund's approver |
 | `apps/server/src/advance-taken-off.ts` | `refusePlainRefundOfAdvance` refuses whenever a ticket took the advance off; the `settled` flag goes. New check for corrections: allowed while the bill can be reopened. A payment or refund under way shows as a wait, not as "taken off" |
 | `apps/server/src/invoice-corrections.ts` (997 of 1,000 lines) | The two correction checks (`:175`, `:277`) call the new one; `fileCorrectionIn` ends by correcting the bill. Move `billOfAdvance` to `bill-advances.ts` to make room. Its deps type widens to `InvoiceCorrectionEndDeps` |
@@ -73,10 +83,11 @@ Searched `apps/server/src`, `apps/till/src`, `packages/core/src`, `docs` with `r
 | --- | --- |
 | `apps/server/src/give-back.ts`, `give-back-plan.ts` (`:278-290`) | A refund that also corrects the unpaid ticket asks the refund's own right, not `sale.rectify`, unless the ticket is from an earlier trading day |
 | `apps/server/src/invoice-corrections.ts`, `invoice-correction-alerts.ts:191` | That filing, at once or late, stands on the completed refunds' approval (`advanceCorrectionId`); the caller has checked the bill |
-| `packages/core/src/correction-reopen.ts`, comment at `record-correction.ts:152` | The sum rule above |
-| `apps/server/src/close-without-paying.ts`, `unpaid-departure.ts` | Refuse `advance.correction_open`, naming the receipt, while the correction is open |
+| `apps/server/src/close-without-paying.ts`, `unpaid-departure.ts`, `deferred-close.ts` | Refuse `advance.correction_open`, naming the receipt, while the correction is open |
+| `apps/server/src/tender-refund-sends.ts`, `give-back-reader.ts` | A declined card refund drops its correction (finding 2) |
+| `apps/server/src/give-back-press.ts`, `invoice-correction-api.ts`, `invoice-correction-cash.ts` | Types and dependencies the filing now needs |
 
-**Task 3 · Words and records** (about 40 calls): `apps/till/src/i18n/codes.ts:1500,2549`; comments at `closed-bill-money.ts:137` (delete its untrue first sentence, keep the one on refund order) and `errors.ts:895-907,1050-1056`; the guide's `table-service.md` in five languages (English `:722-726` says a Counter order is the exception); a dated pointer at DA2 in `docs/superpowers/plans/2026-12-07-a1914-reopen-left-unpaid.md`.
+**Task 3 · Words and records** (about 40 calls): `apps/till/src/i18n/codes.ts`, and a comment in `apps/till/src/widgets/pay-refusal.ts`; comments at `closed-bill-money.ts:137` (delete its untrue first sentence, keep the one on refund order) and `errors.ts:895-907,1050-1056`; the guide's `table-service.md` in five languages (English `:722-726` says a Counter order is the exception); dated pointers in `docs/superpowers/plans/2026-11-25-reopen-with-advance.md` and at DA2 in `docs/superpowers/plans/2026-12-07-a1914-reopen-left-unpaid.md`; `docs/backlog/fiscal.md`.
 
 **Who else reads the changed rules**
 
@@ -95,40 +106,44 @@ Searched `apps/server/src`, `apps/till/src`, `packages/core/src`, `docs` with `r
 
 ## Tests, failing first
 
-The named money cases run at the Counter and at a table. One goodwill case, and each fault the reader found, are committed once, not for both.
+All the server cases are in `apps/server/src/advance-reopening.test.ts`. The main case runs for three pairs of place and payment, which between them cover both places and all three ways to pay; the other cases run at one place each unless named.
 
 Main today: Counter files nothing and asks 49.50; table refuses (ran, both red).
 
 | Test | Assertion that fails if the behaviour goes |
 | --- | --- |
-| 71.50/22/5, Counter and table × cash, keyed, reader | asks "54.50"; versions 17.00 then 54.50; paid 54.50 files nothing more; kept = declared = 71.50 |
-| Whole advance back, then Cancel | asks "71.50"; then every total 0 |
-| Food taken, Close without paying | unpaid "54.50" |
-| All money back after a reader payment | 54.50 then 17.00 accepted; kept 0, declared 0 (two.md finding 1) |
-| Goodwill of 52, 54.50, 55, 60 after payment | the press accepts what the preview showed (one.md 1) |
-| €72 dish: cut 52; and goodwill 48 then cut 4 | the bill closes (one.md 2) |
-| A waiter who takes payments and cannot correct receipts; the same on a ticket from an earlier day | no PIN, both filed; on the earlier day `authorization.not_permitted`, and a holder's PIN files both |
-| Filing refused after the card refund, then Close without paying, and Left unpaid | both refused `advance.correction_open`; the retry then files both and the bill can be paid or closed (**these two come first**) |
-| Core: two completed refunds adding up; one pending; one alone; more than asked; another payment | accepted; the other four refused `no_advance_refund` |
-| Reader declined, unanswered, late; same press twice | versions filed 0 or 2; one refund |
-| Filing refused after the money moved, then retried | payment refused meanwhile; then two corrections, one refund, no alert |
-| Two advances on a part-paid ticket | ticket corrected 39.50 → 44.50 → 54.50 |
-| Run once and reported in the pull request, not committed: seeds 757455 and 337748; lane L's 110 from 990017 and 110 with tables from 5150; goodwill of 52, 54.50, 55 and 60; the €72 dish | declared less kept = what the bill asks, at every step |
-| Core: a deduction reversal alone | accepted when closing a reopening, still refused otherwise |
+| 71.50/22/5: Counter with cash, Counter with a hand-keyed card, table with the reader | asks "54.50"; versions 17.00 then 54.50; paid 54.50 files nothing more; kept = declared = 71.50; cash and reader ask no PIN, the keyed card asks only `sale.refund` |
+| Whole advance back, then Cancel order | asks "71.50"; then every total 0 |
+| Two advances on a part-paid ticket, and a second refund of the same advance | each refund corrects its own advance and the ticket again |
+| Goodwill of 55.00 after payment, more than the ticket's own 54.50 | the press accepts what the preview showed (one.md 1); kept = declared = 16.50 |
+| Same press twice at once and again later; another waiter sending it again | one refund, filed once |
+| A full invoice for the advance, and for the ticket | R1 for the full invoice, R5 for the other; asks 54.50 |
+| A tip on the advance | stays given |
+| Ticket from an earlier trading day, cash and reader; a reader refund pressed as the day changes (finding 3) | asks `sale.rectify` before any money moves; a holder's PIN files both |
+| Reader declined at once; unanswered then completed or failed; two advances, one declined late (finding 2) | versions filed 0 or 2, one refund; after the late decline the bill is paid 49.50 in full |
+| Declined late with some of the correction's money back | the decline is recorded and the correction stays open |
+| Cash refund whose filing is refused | everything undone, drawer not opened |
+| Filing refused after the money moved, then retried | payment refused meanwhile; then two corrections, one refund, no alert; also on a later day |
+| The same, then Close without paying, Left unpaid, Pay later (finding 1, Counter and table) | all refused `advance.correction_open`; File now files both; then Close without paying leaves 54.50 unpaid |
 | **Still allowed:** advance refunded before the ticket prints | one correction only, no reopening |
-| **Still refused:** ticket fully paid; bill left unpaid | `advance.taken_off_final_invoice`, nothing filed |
+| **Still refused:** ticket fully paid; bill left unpaid; money moving on the ticket | `advance.taken_off_final_invoice`, or `order.payment_in_flight`; nothing filed |
+| Core: a deduction reversal alone | accepted when closing a reopening, still refused otherwise |
+| Run and reported in the pull request, not committed | the random sequences below; on the prototype, goodwill of 52, 54.50, 55 and 60, and the €72 dish cut by 52, or given 48 back and then cut by 4 |
 
-**Ran on the prototype:** the 110 from 990017: 109 pass; 1409724 fails, a known separate fault. 110 more from 5150 with tables added: 109 pass, 72 refunds on this route; 527804 fails the same way on untouched main and never uses the route. Core: 952 pass. 94 server files on advances and corrections: 3,545 pass, 4 fail, all below.
+**Random sequences, on the finished code:** seeds 757455 and 337748 pass. The 110 from 990017: 109 pass, 1409724 fails. The 110 from 5150 with tables added: 109 pass, 72 refunds on this route; 527804 fails. Both failures end with the reopened bill still open after `bill.dish_holds_goodwill`, a known separate fault; on the prototype, 527804 failed the same way on untouched main and never used the route.
 
 ## Changed test checks
 
+Line numbers are this branch's.
+
 | Where | Before | After | Why |
 | --- | --- | --- | --- |
-| `give-back-advances.test.ts:746` | plain refund 200, then 49.50 settles | plain refund 409; same amounts through Refund, then 54.50 settles | the fault itself |
+| `apps/server/src/give-back-advances.test.ts:746` | plain refund 200, then 49.50 settles | plain refund 409; same amounts through Refund, then 54.50 settles | the fault itself |
 | `reopen-with-advance.test.ts:1120` | printed bill with no table: plain refund 200 | 409 | same |
 | `reopen-with-advance.test.ts:927` | table, printed: Refund refused | allowed; both corrected | same at a table. **Not named in the queue** |
-| `reopen-with-advance.test.ts:993` | the same, view and preview | allowed; the plain refund stays 409 | as above, and it is the owner's RA-D4: see decision 2. **Not named in the queue** |
-| `codes.test.ts:1611-1632`, `till-app-bill-payments.test.ts:11317` | "the table's bill" | "the bill" | words below |
+| `reopen-with-advance.test.ts:994` | the same, view and preview | allowed; the plain refund stays 409 | as above, and it is the owner's RA-D4: see decision 2. **Not named in the queue** |
+| `codes.test.ts:1608-1650`, `till-app-bill-payments.test.ts:11294,11317` | "the table's bill" | "the bill" | words below |
+| `free-item-share.test.ts:391`, `invoice-correction-alerts.test.ts:105`, `invoice-correction-cards.test.ts:63`, `invoice-corrections.test.ts:195`, and the helper `testing/invoice-correction.ts:192` | dependencies without the database and trading check | the same with both | the filing's new dependencies; no assertion changed |
 
 `reopened-bill-money.test.ts:384`, the queue's third test, **passes unedited**. Golden huella and inmutabilidad stay unedited.
 
@@ -152,27 +167,33 @@ No new refusal. Two existing ones say "the table's bill", which is wrong for a C
 - **Seed 663288 is not made more reachable.** I reproduced it with no refund before payment: reopen a paid bill, cut it, return part of an advance, cut again, return more: `invoice_correction.already_open`. This route files at once and leaves no correction open. Named for lane L, not fixed.
 - **A bill left unpaid** cannot have its advance refunded until it is paid. Tables refuse this today; Counter orders allowed it, with wrong figures.
 - **If a filing keeps being refused** after a card refund, the bill cannot be fully paid until it files. That is safer than taking 49.50.
-- Not run: a refund on a later day than the ticket, a real browser, a real card.
+- **Reopen bill at a table (the older credit-and-new-bill route) does not wait for the correction.** Ran: a card refund whose filing was refused, then Reopen bill, is accepted. The new bill refuses full payment (`advance.correction_open`) and the background check can no longer file, until a holder of `sale.rectify` presses File now; it then asks 54.50 and is paid. Not changed here.
+- **A reader payment of the whole 49.50 while the correction waits** is taken; the bill stays unpaid, and once the correction files it asks the missing 5.00 (ran).
+- Not run: a real browser, a real card.
 
 ## Decisions (watcher, 24 December 02:10, after a fresh reader ran the prototype)
 
-1. **Who may do it.** Anyone who takes payments, with no PIN; a PIN only where a manager must approve (O5, O7 of the 8 December refund spec). This is the approval #6918 built for reopened bills (`bill-refunds.ts:459`, core `authorizeAdvanceRefund`), used here too, late filing included (`invoice-correction-alerts.ts:191`). `sale.rectify`, or its holder's PIN, stays only when the ticket is from an earlier trading day (O9). Refunding the same advance before its ticket prints is not changed.
+1. **Who may do it.** Anyone who takes payments, with no PIN for a cash or reader refund; a hand-keyed card asks `sale.refund`, as it already did; otherwise a PIN only where a manager must approve (O5, O7 of the 8 December refund spec). This is the approval #6918 built for reopened bills (`bill-refunds.ts:459`, core `authorizeAdvanceRefund`), used here too, late filing included (`invoice-correction-alerts.ts:191`). `sale.rectify`, or its holder's PIN, stays only when the ticket is from an earlier trading day (O9), judged when the correction opens. Refunding the same advance before its ticket prints is not changed.
 2. **Tables work the same as the Counter.** The 8 December spec, later than RA-D4 (25 November), says staff refund an advance "like any other" and "Waitron does the paperwork itself" (section 2.5). The pull request says in plain words that this replaces the owner's answer of 25 November.
-3. **A dead end is closed.** The card refund goes through, its filing is refused, staff then use Close without paying: the filing could never succeed, with 0.00 kept and 71.50 declared for ever. While that correction is open, Close without paying (`close-without-paying.ts`) and Left unpaid (`unpaid-departure.ts`) refuse `advance.correction_open`.
+3. **A dead end is closed.** The card refund goes through, its filing is refused, staff then use Close without paying: the filing could never succeed, with 0.00 kept and 71.50 declared for ever. While that correction is open, Close without paying (`close-without-paying.ts`), Left unpaid (`unpaid-departure.ts`) and Pay later (`deferred-close.ts`) refuse `advance.correction_open`.
 
-**Core, needed by decision 1.** `authorizeAdvanceRefund` (`packages/core/src/correction-reopen.ts:83`) accepts only ONE refund equal to the whole correction. A refund here can come back in two parts, card and cash. New rule: at least one completed refund and none pending; every refund of the correction that has not failed is of the named payment; the corrective equals their sum to the cent, and is no more than the correction asked for. Any other amount, payment or receipt is still refused. The approver is the last refund's, by row order. A2333 uses the same rule and rebases on it.
+**Core's approval rule is unchanged.** `authorizeAdvanceRefund` (`packages/core/src/correction-reopen.ts`) accepts one completed refund equal to the whole correction. This plan first widened it to the sum of several refunds, for a refund coming back in two parts. That cannot happen: a press opens a correction and refunds the whole of it once, and a second refund against the same correction was refused in every state tried (declined, pending, back but not filed, filed). The wider rule was built and then removed in a commit of its own, so A2333 can bring it back if it needs it.
 
 ```
 Land-check:
-product: 100-210
-tests: 200-360
+product: 240-310
+tests: 850-950
 files:
 - packages/core/src/partial-correction-breakdown.ts
-- packages/core/src/*correction*.test.ts
-- packages/core/src/correction-reopen.ts
-- packages/core/src/record-correction.ts
+- packages/core/src/partial-correction-breakdown.test.ts
 - apps/server/src/give-back.ts
 - apps/server/src/give-back-plan.ts
+- apps/server/src/give-back-press.ts
+- apps/server/src/give-back-reader.ts
+- apps/server/src/tender-refund-sends.ts
+- apps/server/src/deferred-close.ts
+- apps/server/src/free-item-share.test.ts
+- apps/server/src/testing/invoice-correction.ts
 - apps/server/src/close-without-paying*.ts
 - apps/server/src/unpaid-departure*.ts
 - apps/server/src/advance-reopening*.ts
@@ -191,6 +212,9 @@ files:
 - apps/till/src/i18n/codes.ts
 - apps/till/src/i18n/codes.test.ts
 - apps/till/src/till-app-bill-payments.test.ts
+- apps/till/src/widgets/pay-refusal.ts
+- docs/backlog/fiscal.md
+- docs/superpowers/plans/2026-11-25-reopen-with-advance.md
 - docs/superpowers/plans/2026-12-07-a1914-reopen-left-unpaid.md
 - docs/superpowers/plans/2026-12-24-c-a2327-correct-both-receipts.md
 ```
