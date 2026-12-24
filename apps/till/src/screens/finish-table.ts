@@ -1,4 +1,4 @@
-import { menuPricing, finishWaitsOn } from "./finish-table-pricing.js";
+import { finishWaitsOn, menuPricing, refundBudget } from "./finish-table-pricing.js";
 import { finishRightLacking } from "./finish-right-lacking.js";
 import { failedTillRead } from "../state/first-read.js";
 import { paidTableFoot } from "./table-order-foot-options.js";
@@ -10,7 +10,6 @@ import {
   subtractDecimal,
   compareDecimal,
   decimal,
-  sumDecimals,
   toScale,
 } from "@waitron/shared";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
@@ -113,8 +112,14 @@ interface OverpaidFinish {
   balances: Map<string, BillBalance | undefined>;
   activity?: "reading" | "settling";
   refunding: boolean;
+  /** Finish waits only for these bills, so settling the last one finishes the table. */
+  thenFinish?: true;
   error: string;
   retry: boolean;
+}
+
+function overpaidFinish(context: OverpaidFinish["context"]): OverpaidFinish {
+  return { context, balances: new Map(), refunding: false, error: "", retry: false };
 }
 
 export class FinishTable {
@@ -235,13 +240,7 @@ export class FinishTable {
   }
 
   async #openOverpaid(asked: BillComposition, rereadFloor = false): Promise<void> {
-    const open: OverpaidFinish = {
-      context: asked,
-      balances: new Map(),
-      refunding: false,
-      error: "",
-      retry: false,
-    };
+    const open = overpaidFinish(asked);
     const read = await this.host.loadPartyBills();
     if (!this.#overpaidCurrent(open)) return;
     const blocker = finishBlocker(read.bills ?? [], this.host.activeTabId);
@@ -292,7 +291,34 @@ export class FinishTable {
     const open = this.#overpaid;
     if (!open?.refunding || !open.balances.has(billId) || !this.#overpaidCurrent(open)) return;
     open.refunding = false;
-    void this.#refreshOverpaid(open);
+    void this.#refreshOverpaid(open).then(() => this.#finishOnceSettled(open));
+  }
+
+  async #finishOnceSettled(open: OverpaidFinish): Promise<void> {
+    if (!open.thenFinish || this.#overpaid !== open || !this.#overpaidCurrent(open)) return;
+    if (open.retry || open.error !== "" || shownBills(this.host.partyBills).some(finishWaitsOn))
+      return;
+    if ([...open.balances.values()].some((balance) => overpaidOf(balance ?? null) !== null)) return;
+    this.#overpaid = undefined;
+    this.host.update();
+    // A bill still open with nothing over waits for the box to file its correction.
+    if (open.balances.size === 0) await this.onFinishTable();
+  }
+
+  /** Finish took the dishes off and left the table open for the money to go back. */
+  async #refundThenFinish(asked: BillComposition): Promise<void> {
+    const open = { ...overpaidFinish(asked), refunding: true, thenFinish: true as const };
+    this.#overpaid = open;
+    await this.#readAfterFinishRefused(asked.visit, true);
+    if (this.#overpaid !== open || !this.#overpaidCurrent(open)) return;
+    await this.#refreshOverpaid(open);
+    if (this.#overpaid !== open) return;
+    const [only, ...others] = open.balances;
+    const excess = overpaidOf(only?.[1] ?? null);
+    if (excess !== null && others.length === 0 && !open.retry)
+      return this.#settleOverpaid(open, only![0], excess, "refund");
+    open.refunding = false;
+    this.host.update();
   }
 
   async #settleOverpaid(
@@ -330,6 +356,7 @@ export class FinishTable {
     if (this.#overpaid !== open || !this.#overpaidCurrent(open)) return;
     open.error = this.#takeError();
     await this.#refreshOverpaid(open);
+    await this.#finishOnceSettled(open);
   }
 
   #takeError(fallback?: string): string {
@@ -457,21 +484,15 @@ export class FinishTable {
         )
           continue;
         if (!budgets.has(consent.saleId)) {
-          const payments = await this.host.itemCancellation.cancellationTenders(
+          const { budget, atTill } = await refundBudget(
+            this.host,
             asked.api,
             consent,
             opening.controller.signal,
           );
           if (!current()) return;
-          const available = payments.filter((row) =>
-            this.host.itemCancellation.cancellationPaymentAvailable(row),
-          );
-          const eligible = available.filter((row) => this.host.refundMethodAllowed(row));
-          refundAtTill ||= available.length > 0 && eligible.length === 0;
-          budgets.set(
-            consent.saleId,
-            sumDecimals(eligible.map((row) => decimal(row.appliedRemaining))),
-          );
+          refundAtTill ||= atTill;
+          budgets.set(consent.saleId, budget);
         }
         if (preview) {
           if (compareDecimal(budgets.get(consent.saleId)!, decimal("0")) > 0) {
@@ -633,6 +654,7 @@ export class FinishTable {
       );
       if (!this.host.finishCurrent(asked)) return;
       this.closeFinishTable();
+      if (answer.state === "open") return void (await this.#refundThenFinish(asked));
       const bills = (answer.refunds ?? []).map((bill) => ({
         ...bill,
         label:

@@ -9,7 +9,11 @@ import { codeMessage } from "../i18n/codes.js";
 import { billNumberLabel, overpaidOf, reservedOf } from "../state/bill-state.js";
 import { liveRefundPayments } from "../screens/till-bill-refund.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { overpaidActions, overpaidChoiceReason } from "../screens/bill-money-notice.js";
+import {
+  excessCanBeTip,
+  overpaidActions,
+  overpaidChoiceReason,
+} from "../screens/bill-money-notice.js";
 import { billRefundSheetTitleStyles } from "./bill-refund-dialog.js";
 import { trackDialog } from "./track-dialog.js";
 
@@ -126,7 +130,10 @@ export function finishOverpaidBlocks(
         waiting: waiting !== "",
         busy: options.disabled || waiting !== "",
         refund: refund ? options.ask(id, excess, "refund") : undefined,
-        keep: refund && options.takesPayment ? options.ask(id, excess, "keep") : undefined,
+        keep:
+          refund && options.takesPayment && excessCanBeTip(balance!, excess)
+            ? options.ask(id, excess, "keep")
+            : undefined,
       },
     ];
   });

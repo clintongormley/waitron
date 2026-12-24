@@ -7,11 +7,17 @@ import {
   formatMoney,
   isZeroDecimal,
   subtractDecimal,
+  sumDecimals,
 } from "@waitron/shared";
 import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { cancelledRefundAmount, moneyPlus, paidOnBill } from "../state/bill-payment.js";
+import {
+  cancelledRefundAmount,
+  moneyPlus,
+  paidOnBill,
+  refundableOf,
+} from "../state/bill-payment.js";
 import { billNumberLabel, overpaidOf } from "../state/bill-state.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { firstReadNotice } from "../widgets/first-read-notice.js";
@@ -103,6 +109,16 @@ export function overpaidChoiceReason(
   return payments.length === 0 ? t(liveRefundRefusal(balance)) : "";
 }
 
+/** The box keeps an excess as a tip only from payments with no receipt of their own. It lets a bill
+ * come to less than the others only once its own receipt is issued. */
+export function excessCanBeTip({ saleId, payments }: BillBalance, excess: string): boolean {
+  if (saleId === undefined || !payments.some((paid) => paid.hasTicket)) return true;
+  const ordinary = payments
+    .filter((paid) => !paid.hasTicket && paid.state === "received")
+    .flatMap((paid) => [decimal(refundableOf(paid).applied), decimal(paid.held ?? "0")]);
+  return compareDecimal(sumDecimals(ordinary), decimal(excess)) >= 0;
+}
+
 export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeof nothing {
   const balance = notice.balance ?? notice.sentBalance ?? null;
   const outcome = refundOutcomeLine(notice.refundOutcome);
@@ -150,7 +166,10 @@ export function billOrderTotals(notice: BillOrderTotals): TemplateResult | typeo
   const reason = refundPending
     ? codeMessage("bill.refund_in_progress")
     : overpaidChoiceReason(balance, payments);
-  const keep = notice.takesPayment && !refundPending ? notice.onKeepAsTip : undefined;
+  const keep =
+    notice.takesPayment && !refundPending && excess !== null && excessCanBeTip(balance, excess)
+      ? notice.onKeepAsTip
+      : undefined;
   return html`<div class="bill-order-totals" ?data-overpaid=${shownExcess !== null}>
     <dl data-bill-totals>
       ${total === null ? nothing : html`<div>${billTotalPair(t("bill_pay.total"), total)}</div>`}

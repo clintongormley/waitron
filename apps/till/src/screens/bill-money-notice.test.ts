@@ -164,6 +164,29 @@ describe("bill money notices", () => {
     expect(host.querySelector("[data-keep-as-tip]")).not.toBeNull();
   });
 
+  it.each([
+    { account: "26.70", ordinary: "2.20", overpaid: "7.80", kept: false },
+    { account: "20.00", ordinary: "8.90", overpaid: "7.80", kept: true },
+    { account: "20.00", ordinary: "7.80", overpaid: "7.80", kept: true },
+  ])(
+    "offers to keep $overpaid of $account on account and $ordinary: $kept",
+    ({ account, ordinary, overpaid: excess, kept }) => {
+      overpaid({
+        balance: balance({
+          saleId: "bill-sale",
+          overpaid: excess,
+          outstanding: `-${excess}`,
+          payments: [
+            paymentOf({ id: "account", applied: account, tendered: account, hasTicket: true }),
+            card(ordinary),
+          ],
+        }),
+      });
+      expect(text(host.querySelector("[data-give-back]"))).toBe(`Refund ${money(excess)}`);
+      expect(host.querySelector("[data-keep-as-tip]") !== null).toBe(kept);
+    },
+  );
+
   it("offers to keep as a tip the full mixed overpayment", () => {
     const asked = overpaid({
       balance: balance({
