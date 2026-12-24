@@ -71,3 +71,12 @@ it("shows a single count when asked to, and still nothing for no amount", () => 
   expect(label("1", "Tortilla", "", true)).toBe("Tortilla\u00a0×\u00a01");
   expect(label("", "Tortilla", "", true)).toBe("Tortilla");
 });
+
+it("limits guest cuts to five kilograms without limiting liquid measures", () => {
+  expect(shared.guestQuantityLimit("kg")).toBe(5);
+  expect(shared.guestQuantityLimit("g")).toBe(5000);
+  expect(shared.guestQuantityLimit("mg")).toBe(5000000);
+  expect(shared.guestQuantityLimit("l")).toBe(Infinity);
+  expect(shared.guestQuantityLimit("ml")).toBe(Infinity);
+  expect(shared.guestQuantityLimit(null)).toBe(Infinity);
+});

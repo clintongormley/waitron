@@ -1,3 +1,4 @@
+import type { HardwareUnit } from "./hardware-unit.js";
 import { decimal, divideDecimal, multiplyDecimal } from "./money.js";
 
 export function formatNameWithQuantity(
@@ -48,6 +49,8 @@ export function perDishExtraPicks(
   );
 }
 
-export function guestQuantityLimit(unit: "kg" | "g" | "mg" | null): number {
-  return unit === null ? Infinity : { kg: 5, g: 5000, mg: 5000000 }[unit];
+export function guestQuantityLimit(unit: HardwareUnit | null): number {
+  return unit === null
+    ? Infinity
+    : { kg: 5, g: 5000, mg: 5000000, l: Infinity, ml: Infinity }[unit];
 }

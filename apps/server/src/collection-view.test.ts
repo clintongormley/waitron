@@ -1840,6 +1840,12 @@ it("keeps two 200 g cuts separate when the same collection order is sent again",
   const body = order(await publish(), [steak(0.2), { ...steak(0.2), key: "second" }], "10.00");
   const orderId = await place(body);
   expect(await place(body)).toBe(orderId);
-  const cut = { name: customerNameOf("Steak"), quantity: 0.2, unit: "kg", price: "5.00" };
+  const cut = {
+    name: customerNameOf("Steak"),
+    quantity: 0.2,
+    unit: "kg",
+    hardwareUnit: "kg",
+    price: "5.00",
+  };
   expect(await view(orderId)).toMatchObject({ dishes: [cut, cut], total: "10.00" });
 });
