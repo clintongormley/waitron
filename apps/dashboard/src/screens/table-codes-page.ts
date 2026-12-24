@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { keyed } from "lit/directives/keyed.js";
 import {
   baseStyles,
   encodePathSegment,
@@ -19,6 +20,7 @@ import {
   type TableCodesProvider,
   type TableCodesView,
   type TableCodesZone,
+  type TableOrderingMode,
 } from "@waitron/dashboard-kit";
 import { t } from "../i18n/t.js";
 import { clearedWay, leftToBrowser } from "../navigation.js";
@@ -27,6 +29,7 @@ import { parentLink, parentLinkStyles } from "../widgets/parent-link.js";
 import "../widgets/status-dot.js";
 import type { StatusDotTone } from "../widgets/status-dot.js";
 import { titleRowStyles } from "../widgets/title-row.js";
+import "./table-codes-zone-dialog.js";
 
 const CLOUD_PATH = "/cloud";
 const CLOUD_PERMISSION = "system.manage";
@@ -82,6 +85,9 @@ export class TableCodesPage extends LitElement {
   @property({ attribute: false }) zoneId: string | null = null;
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
 
+  /** The zone saved last in this visit: the Print window opens on it. */
+  lastSavedZoneId: string | null = null;
+
   @state() private view: TableCodesView | null = null;
   @state() private readError?: TableReadError;
   #stop?: () => void;
@@ -108,7 +114,9 @@ export class TableCodesPage extends LitElement {
     if (changed.has("provider") || !this.#stop) this.#watch();
   }
 
-  override updated() {
+  override updated(changed: PropertyValues) {
+    const left = changed.get("zoneId") as string | null | undefined;
+    if (left && !this.zoneId) this.#focusRow(left);
     if (this.zoneId && this.view && !this.view.zones.some(({ id }) => id === this.zoneId))
       void this.address?.write({ orderingZone: null }, true);
   }
@@ -211,6 +219,30 @@ export class TableCodesPage extends LitElement {
     >`;
   }
 
+  #focusRow(id: string) {
+    this.renderRoot
+      .querySelector("wt-data-table")
+      ?.shadowRoot?.querySelector<HTMLElement>(`tr[data-row-key="${CSS.escape(id)}"] .row-activate`)
+      ?.focus();
+  }
+
+  #zoneWindow() {
+    const zone = this.view?.zones.find(({ id }) => id === this.zoneId);
+    if (!zone) return nothing;
+    return keyed(
+      zone.id,
+      html`<dashboard-table-codes-zone-dialog
+        .zone=${zone}
+        .save=${async (mode: TableOrderingMode) => {
+          await this.provider!.save(zone.id, mode);
+          this.lastSavedZoneId = zone.id;
+        }}
+        .permissionContinuation=${this.permissionContinuation}
+        @closed=${() => void this.address?.write({ orderingZone: null }, true)}
+      ></dashboard-table-codes-zone-dialog>`,
+    );
+  }
+
   override render() {
     return html`${parentLink({
         href: "/ways-to-order",
@@ -231,7 +263,7 @@ export class TableCodesPage extends LitElement {
               >
             </div>`
           : nothing
-      }`;
+      }${this.#zoneWindow()}`;
   }
 }
 

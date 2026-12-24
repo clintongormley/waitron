@@ -16,6 +16,9 @@ export const catalanTableCodes = {
   "table_codes.to_print": "Per imprimir els codis",
   "table_codes.replace": "Substitueix tots els codis…",
   "table_codes.load_failed": "No s’han pogut carregar els codis QR de les taules.",
+  "table_codes.menu_only": "Els codis d’aquestes taules només obren la carta.",
+  "table_codes.zone_paid_first": "A {zone} es cobra abans d’enviar la comanda.",
+  "table_codes.change_paid": "Canvia com es cobra a {zone}",
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianTableCodes = {
@@ -23,4 +26,5 @@ export const valencianTableCodes = {
   "table_codes.once_seated": "Quan els assega un cambrer",
   "table_codes.to_print": "Per a imprimir els codis",
   "table_codes.replace": "Substituïx tots els codis…",
+  "table_codes.menu_only": "Els codis d’estes taules només obrin la carta.",
 } satisfies Partial<Record<StringKey, string>>;

@@ -62,7 +62,12 @@ function sessionWith(permissions: string[], signedIn: string[] | null = null) {
 
 async function openPage(
   view: TableCodesView | null,
-  { path = PAGE, width = 1280, continuation = sessionWith(["system.manage"]).continuation } = {},
+  {
+    path = PAGE,
+    width = 1280,
+    continuation = sessionWith(["system.manage"]).continuation,
+    save = vi.fn<TableCodesProvider["save"]>(async () => {}),
+  } = {},
 ) {
   await page.viewport(width, 800);
   history.replaceState(null, "", path);
@@ -73,7 +78,7 @@ async function openPage(
   });
   const provider: TableCodesProvider = {
     watch,
-    save: vi.fn(),
+    save,
     readCodes: vi.fn(),
     print: vi.fn(),
     replace: vi.fn(),
@@ -115,6 +120,7 @@ async function openPage(
     root,
     table,
     watch,
+    save,
     send,
     rows,
     row: (name: string) => rows().find((row) => row.textContent!.includes(name))!,
@@ -240,6 +246,8 @@ it("a row opens its zone, and one without tables its floor plan", async () => {
   await userEvent.click(row("Terrace"));
   await expect.poll(() => location.pathname).toBe(`${PAGE}/zone/terrace`);
   expect(el.zoneId).toBe("terrace");
+  await userEvent.keyboard("{Escape}");
+  await expect.poll(() => location.pathname).toBe(PAGE);
   await userEvent.click(row("Garden"));
   await expect.poll(() => location.pathname + location.search).toBe(noTables.floorPlanHref);
 });
@@ -276,3 +284,183 @@ it("shares no word's key with venue-service, whose words would replace it at sig
   expect(own).toContain("table_codes.title");
   expect(own.filter((key) => key in venue.en || key in venue.es)).toEqual([]);
 });
+
+type OpenedPage = Awaited<ReturnType<typeof openPage>>;
+
+const MENU_ONLY = "Codes on these tables only open the menu.";
+const SEATED = "once_seated";
+
+function zoneWindow({ root }: OpenedPage) {
+  const editor = () => root.querySelector("dashboard-table-codes-zone-dialog")?.shadowRoot;
+  const modal = () => editor()?.querySelector<HTMLElementTagNameMap["wt-dialog"]>("[open]");
+  const buttons = () => [...(modal()?.querySelectorAll("wt-button") ?? [])];
+  return {
+    modal,
+    buttons,
+    button: (label: string) => buttons().find((button) => words(button) === label)!,
+    choice: () => modal()!.querySelector("wt-segmented-control")!,
+    choose: async (value: string) => {
+      const control = modal()!.querySelector("wt-segmented-control")!;
+      await userEvent.click(control.shadowRoot!.querySelector(`button[value=${value}]`)!);
+    },
+    refusal: () => modal()?.shadowRoot!.querySelector("[data-error]")?.textContent?.trim(),
+  };
+}
+
+async function openZone(shown: TableCodesZone, more: Parameters<typeof openPage>[1] = {}) {
+  const opened = await openPage(view([shown, zone("Patio")]), {
+    path: `${PAGE}/zone/${shown.id}`,
+    ...more,
+  });
+  const dialog = zoneWindow(opened);
+  await expect.poll(dialog.modal).toBeTruthy();
+  return { ...opened, ...dialog };
+}
+
+const focusedRow = ({ table }: OpenedPage) =>
+  table.shadowRoot!.activeElement?.closest("tr")?.dataset.rowKey;
+
+it("saves one zone's choice once it has changed, and goes back to its row", async () => {
+  const opened = await openZone(off);
+  const { el, modal, choice, choose, button, save } = opened;
+  expect(modal()!.heading).toBe("Terrace");
+  expect(choice().label).toBe("Guests can order");
+  expect(choice().options.map(({ label }) => label)).toEqual(["Off", "Once a waiter seats them"]);
+  expect(choice().value).toBe("off");
+  expect(button("Save").disabled).toBe(true);
+  await choose(SEATED);
+  expect(button("Save").disabled).toBe(false);
+  await choose("off");
+  expect(button("Save").disabled).toBe(true);
+  await choose(SEATED);
+  await userEvent.click(button("Save"));
+  await expect.poll(() => location.pathname).toBe(PAGE);
+  expect(save.mock.calls).toEqual([["terrace", SEATED]]);
+  expect(modal()).toBeFalsy();
+  expect(el.lastSavedZoneId).toBe("terrace");
+  await expect.poll(() => focusedRow(opened)).toBe("terrace");
+});
+
+it("says the codes only open the menu while Off is chosen", async () => {
+  const already = await openZone(off);
+  expect(already.modal()!.textContent).toContain(MENU_ONLY);
+  await already.choose(SEATED);
+  expect(already.modal()!.textContent).not.toContain(MENU_ONLY);
+  cleanupWidgets();
+  const now = await openZone(on);
+  expect(now.modal()!.textContent).not.toContain(MENU_ONLY);
+  await now.choose("off");
+  expect(now.modal()!.textContent).toContain(MENU_ONLY);
+});
+
+it("keeps the choice under a refusal in red, which goes when the choice changes", async () => {
+  const save = vi.fn<TableCodesProvider["save"]>(() =>
+    Promise.reject({ code: "connection.failed" }),
+  );
+  const { el, choice, choose, button, refusal } = await openZone(off, { save });
+  await choose(SEATED);
+  await userEvent.click(button("Save"));
+  await expect.poll(refusal).toBe("This browser could not connect to Waitron.");
+  expect(choice().value).toBe(SEATED);
+  expect(button("Save").disabled).toBe(false);
+  expect(location.pathname).toBe(`${PAGE}/zone/terrace`);
+  expect(el.lastSavedZoneId).toBeNull();
+  await choose("off");
+  await expect.poll(refusal).toBeUndefined();
+});
+
+it.each(["Cancel", "the browser's Back"])(
+  "%s closes the zone's window and the keyboard returns to its row",
+  async (by) => {
+    const opened = await openPage(view([on, off]));
+    const { modal, button } = zoneWindow(opened);
+    await userEvent.click(opened.row("Terrace"));
+    await expect.poll(modal).toBeTruthy();
+    if (by === "Cancel") await userEvent.click(button("Cancel"));
+    else history.back();
+    await expect.poll(() => location.pathname).toBe(PAGE);
+    await expect.poll(modal).toBeFalsy();
+    await expect.poll(() => focusedRow(opened)).toBe("terrace");
+    expect(opened.save).not.toHaveBeenCalled();
+  },
+);
+
+it("a zone paid first says why, and offers Back and its settings", async () => {
+  const opened = await openZone(paidFirst);
+  const { modal, buttons, button, save } = opened;
+  expect(modal()!.heading).toBe("Bar");
+  expect(words(modal()!.querySelector("p")!)).toBe("Bar is paid before the order is sent.");
+  expect(modal()!.querySelector("wt-segmented-control")).toBeNull();
+  expect(buttons().map(words)).toEqual(["Back", "Change how Bar is paid"]);
+  const settings = button("Change how Bar is paid");
+  expect(settings.variant).toBe("primary");
+  expect(settings.shadowRoot!.querySelector("a")!.getAttribute("href")).toBe(
+    paidFirst.settingsHref,
+  );
+  await userEvent.click(button("Back"));
+  await expect.poll(() => location.pathname).toBe(PAGE);
+  await expect.poll(() => focusedRow(opened)).toBe("bar");
+  expect(save).not.toHaveBeenCalled();
+});
+
+function saveRight(replaced: boolean) {
+  let handOver: { value: unknown; draft?: object } | undefined;
+  let stopped = true;
+  const signIn = vi.fn(async (input: Parameters<DashboardPermissionContinuation["signIn"]>[0]) => {
+    if (stopped) return "stopped" as const;
+    handOver = input.handOver;
+    if (replaced) cleanupWidgets();
+    return "signed-in" as const;
+  });
+  const continuation: DashboardPermissionContinuation = {
+    snapshot: () => ({ accountGeneration: 1, authenticated: true, permissions: [] }),
+    subscribe: () => () => {},
+    signIn,
+    takeHandOver: () => {
+      const value = handOver?.value;
+      handOver = undefined;
+      return value;
+    },
+  };
+  return { continuation, signIn, let: () => (stopped = false) };
+}
+
+it.each([
+  ["on the same page", false],
+  ["on the page drawn for the new account", true],
+])(
+  "keeps the choice and offers the sign-in when the right to save is lost, %s",
+  async (_, replaced) => {
+    const right = saveRight(replaced);
+    const { continuation, signIn } = right;
+    const save = vi.fn<TableCodesProvider["save"]>().mockRejectedValue({
+      code: "authorization.not_permitted",
+      params: { permission: "venue.configure" },
+    });
+    const first = await openZone(off, { save, continuation });
+    await first.choose(SEATED);
+    await userEvent.click(first.button("Save"));
+    await expect.poll(first.refusal).toBe("You don't have permission to do that.");
+    expect(first.buttons().map(words)).toEqual(["Cancel", "Sign in for this action"]);
+    await userEvent.click(first.button("Sign in for this action"));
+    expect(signIn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        permission: "venue.configure",
+        handOver: expect.objectContaining({
+          draft: first.root.querySelector("dashboard-table-codes-zone-dialog"),
+        }),
+      }),
+    );
+    expect(first.choice().value).toBe(SEATED);
+    expect(first.refusal()).toBe("You don't have permission to do that.");
+    right.let();
+    await userEvent.click(first.button("Sign in for this action"));
+    const { choice, button, refusal } = replaced
+      ? await openZone(off, { save, continuation })
+      : first;
+    await expect.poll(() => button("Save")?.disabled).toBe(false);
+    expect(choice().value).toBe(SEATED);
+    expect(refusal()).toBeUndefined();
+    expect(save).toHaveBeenCalledOnce();
+  },
+);
