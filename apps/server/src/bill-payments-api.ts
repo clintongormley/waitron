@@ -11,7 +11,7 @@ import { billPayments, withTransaction } from "@waitron/db";
 import { withIssuanceTransaction } from "@waitron/core";
 import { authorize, listActivePersonsWithPermission, type PinThrottle } from "@waitron/identity";
 import { findPaymentByBillPayment, type RequestReaderStop } from "@waitron/payments";
-import { AppError, compareDecimal, decimal, diskFullIn } from "@waitron/shared";
+import { AppError, compareDecimal, decimal } from "@waitron/shared";
 import { readRawJsonBody, requireString, requireUuidParam } from "@waitron/server-kit";
 import { parseChangedDishDiscounts } from "./bill-discounts-rewrite.js";
 import type { Approver } from "./approver-pin.js";
@@ -47,6 +47,7 @@ import {
   type PayForItemsRequest,
 } from "./pay-for-items.js";
 import { invoiceEmailAvailableFor, isEmailDelivery } from "./invoice-choice-delivery.js";
+import { itemsOnFullDisk } from "./pay-for-items-full-disk.js";
 import { itemsInvoiceDelivery, parseItemsInvoice } from "./pay-for-items-invoice.js";
 import {
   readRefundPayment,
@@ -91,30 +92,7 @@ import {
 } from "./custom-item-approval.js";
 import type { CustomItemConfirmation } from "./custom-item.js";
 import { gateZones } from "./zone-access.js";
-import { fullDiskShaped } from "./boot-failure.js";
-import { diskFullRefusal } from "./disk-full-state.js";
 import { parseShownInvoice } from "./merge-invoice.js";
-
-/**
- * Pay for items' failure as `storage.disk_full` when it is {@link fullDiskShaped} and `venueFull`
- * answers true: SQLite refuses a temporary file it cannot make as "cannot open" (14), which the
- * store does not map, so `note` stands in for the store's notice. `venueFull` answers only whether
- * the venue's folder has under FULL_DISK_BYTES free.
- */
-async function itemsOnFullDisk<T>(
-  venueFull: (() => Promise<boolean>) | undefined,
-  work: () => Promise<T>,
-  note: () => void = () => {},
-): Promise<T> {
-  try {
-    return await work();
-  } catch (error) {
-    if (diskFullIn(error)) throw error;
-    if (!fullDiskShaped(error) || (await venueFull?.()) !== true) throw error;
-    note();
-    throw diskFullRefusal();
-  }
-}
 
 function moneyField(value: unknown, field: string): string {
   if (typeof value !== "string" || !MONEY.test(value)) throw invalid(field);
