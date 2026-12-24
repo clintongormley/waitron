@@ -3658,17 +3658,18 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   the changed-menu line, and the wide layout.
   **Checking the order, when ordering is on:** `c1` 3 and 4; built in #6928. On the test page,
   **Your order** has one main button in the bar at its foot (`wt-foot-button-bar`): **Send to the
-  kitchen** («Enviar a cocina») on a table's open, unpaid bill, or at a free table in an area set to
-  **On their own**, where the area takes payment afterwards, and **Pay** on a collection order. A
-  table's order is also checked by itself when it opens or changes (#7099). It checks only the
-  dishes still sold; when none is left there is no button and no line above it (the watcher, 23 Dec
-  2026 08:22). While the box answers, the button shows its spinner. A dish the box reports sold out,
-  or no longer on the menu, looks exactly as it does when the live update says so, never in red.
-  Every dish past the kitchen's last orders is set aside in the same way, with **Sold out** in place
-  of its price and left out of Total (the watcher, 23 Dec 2026 09:06), and the red line above the
-  button says "A dish in your order is no longer available." («Un plato de tu pedido ya no está
-  disponible.»), one sentence however many dishes are late. The same red line shows alone when the
-  box cannot name the dish. A dish the box set aside stays so, even when its count goes down, until
+  kitchen** («Enviar a cocina») on a table's open, unpaid bill, for a new bill at a seated table, or
+  at a free table in an area set to **On their own**, where the area takes payment afterwards, and
+  **Pay** on a collection order. A table's order is also checked by itself when it opens or changes
+  (#7099). It checks only the dishes still sold; when none is left there is no button and no line
+  above it (the watcher, 23 Dec 2026 08:22). While the box answers, the button shows its spinner. A
+  dish the box reports sold out, or no longer on the menu, looks exactly as it does when the live
+  update says so, never in red. Every dish past the kitchen's last orders is set aside in the same
+  way, with **Sold out** in place of its price and left out of Total (the watcher, 23 Dec 2026
+  09:06), and the red line above the button says "A dish in your order is no longer available." («Un
+  plato de tu pedido ya no está disponible.»), one sentence however many dishes are late. The same
+  red line shows alone when the box cannot name the dish. A dish the box set aside stays so, even
+  when its count goes down, until
   the guest removes it or the menu changes. Reloading the page or changing its language forgets both
   the set-aside dishes and the box's prices until the next check. A changed total is the red line
   "The total has changed to €20.00." («El total ha cambiado a 20,00 €.»); the lines, Total and View
@@ -3839,20 +3840,21 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   22 Dec; the built page approved 24 Dec 2026 (#7010). No guest can use it yet. With several bills,
   or with a single one after a first order was not sent because the table already had a bill,
   **Which bill is yours?** («¿Cuál es tu cuenta?») lists each bill's number and name, each ending in
-  ›. Once a bill is open, the table card shows its number and ends in ⌄, which does not turn;
-  tapping it opens the same list under the card, with the bill in use ticked and no ›. **Menu** and
-  **Our order** («Nuestro pedido») are `wt-tabs` under the card. View order stays at the foot of
-  **Menu** and is not on **Our order**. Dishes sit under their course, headed as on a set menu's
-  page, with "After Mains" («Después de Principales») in grey at the right of a course still to
-  come, whose waiting dishes have no badge. Dishes, choices, extras, courses and set menus are named
-  in the language the guest chose. A dish ordered on its own, with its choices and extras, takes its
-  name from the menu now on sale, or keeps the name saved when it was ordered if it is no longer on
-  the table's menus. A set menu, and a dish ordered inside it with its choices and extras, take
-  their names from the version of that set menu recorded on the bill, even after it changes or
-  leaves the menu (the watcher, 23 Dec 2026 23:30 and 23:52; not an owner decision). A row is the
-  amount, with its unit when weighed ("0.35 kg"), then the name, with the price level with the name
-  and the kitchen's word under the price as a status badge: Not started, Sent, Being prepared, Ready
-  or Served, or Later when a dish waits and its course cannot say what it follows. A set menu's dish
+  ›. Once a bill is open, the table card shows its name, or its number when it has none (the
+  watcher, 24 Dec 2026 09:01; not an owner decision), and ends in ⌄, which does not turn; tapping it
+  opens the same list under the card, with the bill in use ticked and no ›. **Menu** and **Our
+  order** («Nuestro pedido») are `wt-tabs` under the card. View order stays at the foot of **Menu**
+  and is not on **Our order**. Dishes sit under their course, headed as on a set menu's page, with
+  "After Mains" («Después de Principales») in grey at the right of a course still to come, whose
+  waiting dishes have no badge. Dishes, choices, extras, courses and set menus are named in the
+  language the guest chose. A dish ordered on its own, with its choices and extras, takes its name
+  from the menu now on sale, or keeps the name saved when it was ordered if it is no longer on the
+  table's menus. A set menu, and a dish ordered inside it with its choices and extras, take their
+  names from the version of that set menu recorded on the bill, even after it changes or leaves the
+  menu (the watcher, 23 Dec 2026 23:30 and 23:52; not an owner decision). A row is the amount, with
+  its unit when weighed ("0.35 kg"), then the name, with the price level with the name and the
+  kitchen's word under the price as a status badge: Not started, Sent, Being prepared, Ready or
+  Served, or Later when a dish waits and its course cannot say what it follows. A set menu's dish
   says "In Lunch special" («En Menú del día») in grey and shows no price, or a supplement as
   "+€2.00"; the set follows the dishes with its one price. A cancelled dish that is still charged
   keeps its price and says "Cancelled, charged" («Cancelado, se cobra») in place of the kitchen's
@@ -3864,6 +3866,33 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   to its top and the bill stays. On a wide screen the bill is as wide as **Your order**. Not drawn
   or shown to the owner, and not owner decisions: the list opening under the card, a weighed dish,
   the empty bill and the wide layout.
+  **Starting your own bill, for a phone that scanned a table:**
+  `mockups/2026-12-22-online-ordering/` `s4` 1–3. Spec: `2026-12-22-online-ordering-design.md` §6.
+  Approved 22 Dec; the built pages 24 Dec 2026 10:00 (#7141), as the watcher records. No guest can
+  use it yet. **Start my own bill** («Abrir mi propia cuenta»), an outlined button with a plus, is
+  the last thing under the list of bills. It is there when the list opens from the table card too,
+  even with one bill, and under the question after an order was not sent because the table already
+  had a bill. It is not offered while the table cannot take orders, where guests pay before sending,
+  on a phone following a bill that was moved on its own, or on a phone that sees no bill. It opens a
+  `wt-step-sheet` with the same title, **Your name** («Tu nombre»), required and at most 40 letters,
+  the sentence "Dishes already ordered stay where they are." («Los platos ya pedidos se quedan donde
+  están.») 16 px below the field and 16 px above the button, and **Start bill** («Abrir cuenta»),
+  all on one left edge. The sentence stays because without it a guest could think their earlier
+  dishes came along, and leave them unpaid (lane P's read). The sheet closes by its grab bar, a tap
+  outside or Escape, and stays above the phone's keyboard. No bill exists until the first order is
+  sent. Until then the table card, on the menu and in **Your order**, already shows the guest's
+  name, and the opened list shows that name ticked under the bills. Once the order is sent the card
+  keeps the name, and the list shows the new bill's number with the name under it. The choice stays
+  through a reload, until the guest picks another bill, sends the order or the visit ends. When the
+  guest's bill is paid and another is open, **Your order** asks "Which bill is yours?" and lists
+  only the open bills and **Start my own bill** (the watcher, 24 Dec 2026 06:30, and lane P's read;
+  not an owner decision). Once every bill the phone sees is paid, a new order starts a new bill
+  without asking a name; if another phone has opened a bill meanwhile, the order is not sent and the
+  question is asked under the red line, as in "Sending an order from a table" below (the watcher, 24
+  Dec 2026 21:58; not an owner decision). If the last open bill is paid while an order is on its
+  way, "Order not accepted." shows without Send until the next press; Send then starts a new bill.
+  Not drawn, and not owner decisions: the list opening under the card, the card and the ticked row
+  with the guest's name, the paid cases, the empty-name message and the wide layout.
   **Calling a waiter and asking for the bill:** `mockups/2026-12-22-online-ordering/` `s1` 2, `s2` 1,
   `s4` 1, 2 and 4, `s6` 3. Spec: `2026-12-22-online-ordering-design.md` §6. Approved 22 Dec; the built
   page approved 24 Dec 2026 (#7019). No guest can use it yet. **Call waiter** («Llamar al camarero») is
@@ -3883,16 +3912,19 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   wide layout.
   **Sending an order from a table:** `mockups/2026-12-22-online-ordering/` `s1` 2–4 and `s6` 1–2.
   Spec: `2026-12-22-online-ordering-design.md` §6. Approved 22 Dec; the built pages 24 Dec 2026
-  10:00 (#7099, #7130), as the watcher records. No guest can use it yet. **Send to the kitchen** («Enviar a
-  cocina») is the main button of **Your order** on a table's open bill, and at a free table in an
-  area set to **On their own**, with the replies under checking above. Menu and Our order appear
-  once the phone has an open bill. At a free table the first order seats the guests and starts the
-  table's first bill, without a name; looking at the menu and checking prices leave the table free.
-  When the last party still holds the table but is ready to be finished, the same order finishes
-  that party first. While a party that has paid is still waiting for food, a phone that scans the
-  table cannot start a bill: **Your order** keeps the dishes and Total, with no Send and no line,
-  and **Call waiter** is on the table card on the menu (the watcher, 24 Dec 2026 20:55; not an owner
-  decision). Starting another bill there is not built yet. The party's first order opens a
+  10:00 (#7099, #7130, #7141), as the watcher records. No guest can use it yet. **Send to the
+  kitchen** («Enviar a cocina») is the main button of **Your order** on a table's open bill, for a
+  new bill at a seated table ("Starting your own bill" above), and at a free table in an area set to
+  **On their own**, with the replies under checking above. Menu and Our order appear once the phone
+  has an open bill. At a free table the first order seats the guests and starts the table's first
+  bill, without a name; looking at the menu and checking prices leave the table free. When the last
+  party still holds the table but is ready to be finished, the same order finishes that party first.
+  While a party that has paid is still waiting for food, a phone that scans the table sees no bill,
+  and never the earlier guests' bills or names; Send opens a new bill without a name by itself, as
+  at a free table (the watcher, 24 Dec 2026 22:13; not an owner decision). It is not asked about
+  allergies when the party has already answered; asking it again is not built yet. A phone that
+  scanned before the table paid still sees its paid bills and can start another. The party's first
+  order opens a
   `wt-step-sheet`, "Before we send it" («Antes de enviarlo»), over **Your order**. It asks "How many
   are you?" («¿Cuántos sois?»), ten round `wt-choice-tile` pills of which 10+ opens `wt-stepper`,
   and "Any allergies?" («¿Alguna alergia?»), the till's two side-by-side tiles, No and Yes. A number
@@ -3919,7 +3951,8 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   order** stays open at its top, or opens again after an unanswered order or a reload, with the red
   line "Order not sent: this table already has a bill." («Pedido no enviado: esta mesa ya tiene una
   cuenta.») over "Which bill is yours?". The dishes and allergies are kept, and nothing is sent
-  until the guest picks a bill, which clears the line, and presses Send again. If the page is
+  until the guest picks a bill or starts their own, which clears the line, and presses Send again.
+  If the page is
   reloaded after that refusal, the question is still asked, on the menu, without the line. With no
   answer after about 30 seconds, the order shows read-only, drawn as **Your order**, with the red
   line "Request unsuccessful, please try again." and Send in the bar at the foot. Send repeats the
