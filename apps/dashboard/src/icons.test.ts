@@ -14,3 +14,14 @@ test("the dashboard registers every shared nutrition glyph", async () => {
     expect(icon.shadowRoot!.querySelector("path")?.getAttribute("d"), name).toBe(path);
   }
 });
+
+test("the four shared icons still draw after Dashboard registration", async () => {
+  registerIcons(DASHBOARD_ICONS);
+  for (const name of ["account-person", "hamburger", "download", "warning"]) {
+    const icon = document.createElement("wt-icon");
+    icon.name = name;
+    document.body.append(icon);
+    await icon.updateComplete;
+    expect(icon.shadowRoot!.querySelector("path")?.getAttribute("d"), name).toBeTruthy();
+  }
+});

@@ -50,7 +50,6 @@ const ICONS = [
   "menu-clock-in",
   "menu-start-break",
   "menu-end-break",
-  "menu-retry",
   "menu-hours",
   "menu-list",
   "menu-map",
@@ -83,6 +82,8 @@ it.each([
   "close",
   "pencil",
   "column-grip",
+  "menu-retry",
+  "chevron-right",
 ])("registers the shared %s icon", async (name) => {
   const icon = await mount(`<wt-icon name="${name}"></wt-icon>`);
   expect(icon.shadowRoot!.querySelector("svg path")?.getAttribute("d")).toMatch(/^M/);
