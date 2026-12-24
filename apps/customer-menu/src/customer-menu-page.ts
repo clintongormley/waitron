@@ -374,6 +374,13 @@ export class CustomerMenuPage extends LitElement {
     void this.#showDetail({ kind: "basket", name: text.yourOrder! });
   }
 
+  sendDish?: (request: guest.DishRequest) => void;
+  @state() private edit?: guest.DishEdit;
+  dishResult(result: string) {
+    if (!this.edit) return;
+    if (result === "saved" && this.detail) this.#returnToMenu(this.detail);
+    else this.edit = { ...this.edit, result };
+  }
   @state() private query = "";
   @state() private excluded: string[] = [];
   @state() private diet = "";
@@ -553,6 +560,7 @@ export class CustomerMenuPage extends LitElement {
   }
 
   async #closeDetail(detail?: OpenDetail): Promise<void> {
+    this.edit = undefined;
     this.detail = undefined;
     this.onDishChange?.();
     if (this.publicMenuPath && this.menu) this.ownerDocument.title = this.menu.name;
@@ -866,6 +874,7 @@ export class CustomerMenuPage extends LitElement {
       detail?.member.kind === "product" ? detail.member : undefined,
       this.excluded,
       () => this.#returnToMenu(detail!),
+      this.edit,
     );
     const setChoices = basket?.setDetail(
       detail?.member.kind === "set_menu" ? detail.member : undefined,
@@ -881,6 +890,13 @@ export class CustomerMenuPage extends LitElement {
         ? this.photoSource?.(logoImage, "logo")
         : undefined;
     const bill = this.table?.bill;
+    const change =
+      bill && basket && this.sendDish
+        ? basket.changeButton((dish, event, line) => {
+            this.edit = { ...line, billId: bill.billId, send: this.sendDish! };
+            this.#openDetail(dish, event, undefined);
+          })
+        : undefined;
     const search = html`<search lang=${words.language}>
       <wt-input
         name="dish-search"
@@ -963,7 +979,7 @@ export class CustomerMenuPage extends LitElement {
               </div>
               ${staticHtml`<${titleTag} class="menu-title" tabindex="-1">${detail.member.name}</${titleTag}>`}
               ${detail.member.kind === "basket" ? html`${place}${notice}${order?.order}${placeCard.timeFoot(this, words)}` : html`${this.orderState === "closed" ? place : nothing}${notice}${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, dishWarning(words, detailSoldOut, basket && detail.member.kind === "product" && detail.member.counted === false), setChoices)}${this.#reportLink(words, detail.member)}`}
-              ${choices?.foot ?? setChoices?.foot}
+              ${choices?.cancel}${choices?.foot ?? setChoices?.foot}
             </div>`
           : nothing
       }
@@ -979,7 +995,7 @@ export class CustomerMenuPage extends LitElement {
           </div>
           ${place}${notice} ${bill ? nothing : search}
         </header>
-        ${bill ? guest.tableTabs(this.table!, bill, menu.language, words, money, html`${search}${list}`) : list}
+        ${bill ? guest.tableTabs(this.table!, bill, menu.language, words, money, html`${search}${list}`, change) : list}
         ${order?.bar}${guest.callBar(this.table, words)}
       </div>
       ${guest.callStatus(this.table, words)} ${placeCard.collectionSheet(this, words)}

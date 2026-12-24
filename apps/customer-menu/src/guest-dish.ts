@@ -1,3 +1,17 @@
+export interface SavedDish {
+  lineId: string;
+  menuItemId: string;
+  variantId: string | null;
+  options: { listId: string; labelId: string }[];
+  extras: { listId: string; picks: { productId: string; quantity: number }[] }[];
+  quantity: number;
+}
+export interface DishEdit extends SavedDish {
+  billId: string;
+  send: (request: DishRequest) => void;
+  result?: string;
+}
+
 export interface DishRequest {
   lineId: string;
   billId: string;
