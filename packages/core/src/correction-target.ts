@@ -1,7 +1,7 @@
 import { and, asc, eq, gt, gte, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
 import { correctivesOf, saleLines, saleReissues, sales } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
-import { saleId as brandSaleId } from "@waitron/shared";
+import { AppError, saleId as brandSaleId } from "@waitron/shared";
 import type { SaleId } from "@waitron/shared";
 import { versionFigureColumns } from "./restatement-figures.js";
 
@@ -37,6 +37,20 @@ export async function correctionTargetsFor(
   const standing = new Map(saleIds.map((saleId) => [saleId, invoiceOf.get(saleId) ?? saleId]));
   const replaced = await replacementsOf(tx, [...standing.values()]);
   return new Map([...standing].map(([saleId, target]) => [saleId, replaced.get(target) ?? target]));
+}
+
+/** The first correction in the line of repeats ending at `saleId`, the one carrying the change:
+ * `saleId`'s own sale when it repeats none. */
+export async function firstOfRepeats(
+  tx: Transaction,
+  saleId: SaleId,
+): Promise<typeof sales.$inferSelect> {
+  for (let id: string = saleId; ;) {
+    const [row] = await tx.select().from(sales).where(eq(sales.id, id));
+    if (row === undefined) throw new AppError("sale.not_found", { saleId });
+    if (row.repeatsSaleId === null) return row;
+    id = row.repeatsSaleId;
+  }
 }
 
 /** `saleId`'s replacement when it has one, else `saleId`. A sale has at most one replacement
@@ -125,6 +139,7 @@ export interface EarlierCorrections {
     | "restatesSaleId"
     | "restatedTotal"
     | "restatedVatBreakdown"
+    | "repeatsSaleId"
   >[];
   lines: Pick<
     typeof saleLines.$inferSelect,

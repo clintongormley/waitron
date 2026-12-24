@@ -85,6 +85,9 @@ export type CorrectionRequest = {
   reason: "article_80" | "other";
   rectifiesSaleId?: SaleId;
   operationDate?: string;
+  /** The correction the authority refused that this one issues again. `sale` carries that one's
+   * change; a `restatement` states the invoice as it stands, and as it stands without the change. */
+  repeats?: SaleId;
 } & (
   | {
       replaces: true;

@@ -9,6 +9,7 @@ import {
   decimal,
   decimalToBasisPoints,
   decimalToCents,
+  negateDecimal,
 } from "@waitron/shared";
 import type { SaleId } from "@waitron/shared";
 
@@ -40,6 +41,18 @@ export function restate(replaced: Figures, change: Figures): Figures {
   };
 }
 
+/** `change` taken back: every amount with its sign turned. */
+export function reversed({ total, vatBreakdown }: Figures): Figures {
+  return {
+    total: negateDecimal(total),
+    vatBreakdown: vatBreakdown.map(({ rate, base, tax }) => ({
+      rate,
+      base: negateDecimal(base),
+      tax: negateDecimal(tax),
+    })),
+  };
+}
+
 /** A stored VAT split, as `sales.vat_breakdown` and `sales.restated_vat_breakdown` hold it. */
 export type StoredSplit = readonly { rate: string; base: string; tax: string }[];
 
@@ -50,12 +63,13 @@ export const versionFigureColumns = {
   vatBreakdown: sales.vatBreakdown,
   restatedTotal: sales.restatedTotal,
   restatedVatBreakdown: sales.restatedVatBreakdown,
+  repeatsSaleId: sales.repeatsSaleId,
 };
 
 /** What {@link versionFigureColumns} reads. */
 export type VersionFigures = Pick<
   typeof sales.$inferSelect,
-  "id" | "total" | "vatBreakdown" | "restatedTotal" | "restatedVatBreakdown"
+  "id" | "total" | "vatBreakdown" | "restatedTotal" | "restatedVatBreakdown" | "repeatsSaleId"
 >;
 
 /**
