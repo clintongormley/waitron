@@ -10,7 +10,14 @@ import {
   tryGetCredential,
   type KeyRing,
 } from "@waitron/credentials";
-import { diningTables, parties, partyTables, workingOrders, type Transaction } from "@waitron/db";
+import {
+  diningTables,
+  parties,
+  partyTables,
+  workingOrders,
+  type Database,
+  type Transaction,
+} from "@waitron/db";
 import { sha256Hex } from "@waitron/handover";
 
 import { readBillEditState } from "./bill-editing.js";
@@ -315,6 +322,7 @@ async function currentTable(tx: Transaction, partyId: string, scanned: string) {
 export function tableSummary(
   ring: KeyRing,
   booking?: NonNullable<FloorAnnotator["seating"]>["read"],
+  db?: Database,
 ) {
   return async (
     tx: Transaction,
@@ -357,7 +365,7 @@ export function tableSummary(
     return {
       table: {
         ...(chosen && {
-          bill: await guestBillBalance(tx, chosen, at, header.place, language, visit.phoneId),
+          bill: await guestBillBalance(tx, chosen, at, header.place, language, visit.phoneId, db),
         }),
         version: 1,
         at: at.toISOString(),

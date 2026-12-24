@@ -6,6 +6,7 @@ import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
 import {
   checkCheckout,
   checkoutDeclined,
+  checkoutUrl,
   checkoutFailure,
   recoverCheckout,
   requestCheckoutCancellation,
@@ -18,7 +19,13 @@ import {
 import { randomUUID } from "node:crypto";
 import { type BillPaymentsLoopDeps, settleFromProviderRow } from "./bill-payments-loop.js";
 import { and, eq, inArray } from "drizzle-orm";
-import { billPayments, workingOrders, withTransaction } from "@waitron/db";
+import {
+  type Database,
+  type Transaction,
+  billPayments,
+  workingOrders,
+  withTransaction,
+} from "@waitron/db";
 import { ONLINE_PAYMENT_PROVIDER } from "@waitron/composition";
 import type { PolledPaymentProvider } from "@waitron/payments";
 import { insertInitiated, payments, readPaymentsSettings } from "@waitron/payments";
@@ -429,35 +436,91 @@ export function collectionPaymentReturn(
   };
 }
 
+const paymentFields = {
+  state: payments.state,
+  resolutionOutcome: payments.resolutionOutcome,
+  checkoutId: payments.checkoutId,
+  externalRef: payments.externalRef,
+  stopping: payments.cancelRequestedAt,
+  bill: billPayments.state,
+  paymentRef: payments.paymentRef,
+  amount: payments.amount,
+  createdAt: payments.createdAt,
+};
+
+function publicPayments(tx: Transaction) {
+  return tx
+    .select(paymentFields)
+    .from(payments)
+    .innerJoin(billPayments, eq(payments.billPaymentId, billPayments.id));
+}
+
+function paymentStatus(
+  db: Database,
+  row: Awaited<ReturnType<typeof publicPayments>>[number],
+): PaymentStatus {
+  if (row.state === "refunded") return { state: "refunded", declined: false };
+  if (released(row)) return { state: row.externalRef ? "waiting" : "stopped", declined: false };
+  if (row.bill === "received") return { state: "paid", declined: false };
+  if (row.state !== "initiated" || row.externalRef) return { state: "waiting", declined: false };
+  return {
+    state: row.checkoutId || row.stopping ? "waiting" : "starting",
+    declined: checkoutDeclined(db, row.paymentRef),
+  };
+}
+
+function stopTime(createdAt: string) {
+  return new Date(Date.parse(createdAt) + ONLINE_PAYMENT_HOLD_MS).toISOString();
+}
+
+export async function phonePayments(
+  tx: Transaction,
+  db: Database,
+  billId: string,
+  phoneId: string,
+  now: Date,
+) {
+  const rows = await publicPayments(tx).where(
+    and(
+      eq(payments.provider, ONLINE_PAYMENT_PROVIDER),
+      eq(payments.source, "customer"),
+      eq(payments.workingOrderId, billId),
+      eq(billPayments.phoneId, phoneId),
+    ),
+  );
+  return rows.map((row) => {
+    const status = paymentStatus(db, row);
+    const stopsAt = stopTime(row.createdAt);
+    const amount = centsToDecimal(row.amount);
+    const canPay =
+      status.state === "waiting" &&
+      row.state === "initiated" &&
+      !row.externalRef &&
+      !row.stopping &&
+      now.getTime() < Date.parse(stopsAt);
+    return {
+      paymentId: row.paymentRef,
+      ...status,
+      amount,
+      toBill: amount,
+      tip: "0.00",
+      stopsAt,
+      payUrl: canPay ? checkoutUrl(db, row.paymentRef) : null,
+    };
+  });
+}
+
 export function collectionPaymentReader(db: BillPaymentDeps["db"]) {
   return async (paymentRef: string): Promise<PaymentStatus | null> => {
-    const [row] = await db
-      .select({
-        state: payments.state,
-        resolutionOutcome: payments.resolutionOutcome,
-        checkoutId: payments.checkoutId,
-        externalRef: payments.externalRef,
-        stopping: payments.cancelRequestedAt,
-        bill: billPayments.state,
-      })
-      .from(payments)
-      .innerJoin(billPayments, eq(payments.billPaymentId, billPayments.id))
-      .where(
-        and(
-          eq(payments.provider, ONLINE_PAYMENT_PROVIDER),
-          eq(payments.source, "customer"),
-          eq(payments.paymentRef, paymentRef),
-        ),
-      );
+    const [row] = await publicPayments(db).where(
+      and(
+        eq(payments.provider, ONLINE_PAYMENT_PROVIDER),
+        eq(payments.source, "customer"),
+        eq(payments.paymentRef, paymentRef),
+      ),
+    );
     if (!row) return null;
-    if (row.state === "refunded") return { state: "refunded", declined: false };
-    if (released(row)) return { state: row.externalRef ? "waiting" : "stopped", declined: false };
-    if (row.bill === "received") return { state: "paid", declined: false };
-    if (row.state !== "initiated" || row.externalRef) return { state: "waiting", declined: false };
-    return {
-      state: row.checkoutId || row.stopping ? "waiting" : "starting",
-      declined: checkoutDeclined(db, paymentRef),
-    };
+    return paymentStatus(db, row);
   };
 }
 
@@ -633,9 +696,7 @@ export function collectionPaymentWriter(
         amount,
         toBill: amount,
         tip: "0.00",
-        stopsAt: row.phoneId
-          ? new Date(Date.parse(row.createdAt) + ONLINE_PAYMENT_HOLD_MS).toISOString()
-          : payBy,
+        stopsAt: row.phoneId ? stopTime(row.createdAt) : payBy,
       },
     };
   };
