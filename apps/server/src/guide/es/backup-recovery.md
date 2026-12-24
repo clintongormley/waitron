@@ -229,7 +229,7 @@ cierra el panel. Tampoco repara nada; para sustituir los ajustes guardados, elig
 destinos y aplícalos. Conserva las claves de cifrado de copias y los archivos de copia existentes.
 
 Si la campana o **Estado del servidor** indica que no se están limpiando las copias antiguas de la
-ubicación de la copia de seguridad o del servidor en espera, se conservan esas copias. Waitron lo intenta cada día mientras la
+ubicación de la copia de seguridad o del servidor de reserva, se conservan esas copias. Waitron lo intenta cada día mientras la
 copia funciona con normalidad y retira el aviso cuando encuentra el marcador. Para pedir un
 marcador nuevo antes, un encargado o administrador puede
 usar **Estado del servidor**, **Reiniciar el servidor** cuando no estéis atendiendo. Esto inicia una

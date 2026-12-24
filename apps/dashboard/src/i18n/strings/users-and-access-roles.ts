@@ -119,7 +119,7 @@ export const catalanUsersAndAccessRoles = {
     "Gestiona les còpies de seguretat i la connexió al núvol, descarrega fitxers de recuperació, consulta els diagnòstics i reinicia el servidor. Instal·la certificats fiscals i torna a provar els enviaments fiscals. Per canviar l’hora o el servidor de correu et cal el permís «Gestiona els servidors».",
   "permission.node.manage": "Gestiona els servidors",
   "permission.node.manage.help":
-    "Prepara un servidor de recanvi o una rèplica, traspassa el servei, pren el relleu amb un servidor de recanvi, o retira, esborra o restableix un servidor. Confirma o corregeix l’hora i canvia el servidor de correu. Per obrir Estat del servidor et cal «Gestiona el sistema». Per obrir Correu electrònic et cal «Gestiona les dades del personal». La secció Servidor de correu també requereix «Gestiona el sistema».",
+    "Prepara un servidor de reserva o una rèplica, traspassa el servei, pren el relleu amb un servidor de reserva, o retira, esborra o restableix un servidor. Confirma o corregeix l’hora i canvia el servidor de correu. Per obrir Estat del servidor et cal «Gestiona el sistema». Per obrir Correu electrònic et cal «Gestiona les dades del personal». La secció Servidor de correu també requereix «Gestiona el sistema».",
   "staff.address_unavailable": "Aquesta persona ja no està disponible.",
   "staff.title": "Usuaris",
   "staff.add_user": "Afegeix un usuari",
@@ -269,7 +269,7 @@ export const valencianUsersAndAccessRoles = {
   "permission.system.manage.help":
     "Gestiona les còpies de seguretat i la connexió al núvol, descarrega fitxers de recuperació, consulta els diagnòstics i reinicia el servidor. Instal·la certificats fiscals i torna a provar els enviaments fiscals. Per a canviar l’hora o el servidor de correu et cal el permís «Gestiona els servidors».",
   "permission.node.manage.help":
-    "Prepara un servidor de recanvi o una rèplica, traspassa el servei, pren el relleu amb un servidor de recanvi, o retira, esborra o restablix un servidor. Confirma o corregix l’hora i canvia el servidor de correu. Per a obrir Estat del servidor et cal «Gestiona el sistema». Per a obrir Correu electrònic et cal «Gestiona les dades del personal». La secció Servidor de correu també requerix «Gestiona el sistema».",
+    "Prepara un servidor de reserva o una rèplica, traspassa el servei, pren el relleu amb un servidor de reserva, o retira, esborra o restablix un servidor. Confirma o corregix l’hora i canvia el servidor de correu. Per a obrir Estat del servidor et cal «Gestiona el sistema». Per a obrir Correu electrònic et cal «Gestiona les dades del personal». La secció Servidor de correu també requerix «Gestiona el sistema».",
   "staff.add_user": "Afig un usuari",
   "staff.search": "Busca usuaris",
   "staff.filter_current_help":

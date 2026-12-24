@@ -340,13 +340,13 @@ export const ALERT_MESSAGES: Readonly<
       toSpare: {
         mode: "replace",
         en: "No up-to-date copy of your data is being kept: there are no scheduled backups, and the standby box is not receiving the restaurant's data.",
-        es: "No se está guardando ninguna copia al día de tus datos: no hay copias de seguridad programadas, y el servidor en espera no está recibiendo los datos del restaurante.",
+        es: "No se está guardando ninguna copia al día de tus datos: no hay copias de seguridad programadas, y el servidor de reserva no está recibiendo los datos del restaurante.",
         "gl-ES":
           "Non se está a gardar ningunha copia actualizada dos teus datos. Non hai copias de seguridade programadas e o servidor de reserva non recibe os datos do local.",
         "ca-ES":
-          "No es desa cap còpia al dia de les teves dades: no hi ha còpies de seguretat programades i el servidor en espera no rep les dades del restaurant.",
+          "No es desa cap còpia al dia de les teves dades: no hi ha còpies de seguretat programades i el servidor de reserva no rep les dades del restaurant.",
         "ca-ES-valencia":
-          "No es guarda cap còpia al dia de les teues dades: no hi ha còpies de seguretat programades i el servidor en espera no rep les dades del restaurant.",
+          "No es guarda cap còpia al dia de les teues dades: no hi ha còpies de seguretat programades i el servidor de reserva no rep les dades del restaurant.",
       },
     },
   },
@@ -375,7 +375,7 @@ export const ALERT_MESSAGES: Readonly<
         "gl-ES":
           "A copia no servidor de reserva leva {seconds} segundos de atraso mentres {phase:spare_copy_phase}. As vendas continúan.",
         "ca-ES":
-          "La còpia al servidor en espera porta {seconds} segons de retard mentre {phase:spare_copy_phase}. Les vendes continuen.",
+          "La còpia al servidor de reserva porta {seconds} segons de retard mentre {phase:spare_copy_phase}. Les vendes continuen.",
       },
     },
   },
@@ -390,11 +390,11 @@ export const ALERT_MESSAGES: Readonly<
       toSpare: {
         mode: "replace",
         en: "Old copies on the standby box are not being tidied because their marker could not be found. Waitron tries again daily while the copy is running normally.",
-        es: "No se están limpiando las copias antiguas del servidor en espera porque no se ha encontrado su marcador. Waitron lo intenta de nuevo cada día mientras la copia funciona con normalidad.",
+        es: "No se están limpiando las copias antiguas del servidor de reserva porque no se ha encontrado su marcador. Waitron lo intenta de nuevo cada día mientras la copia funciona con normalidad.",
         "gl-ES":
           "Consérvanse as copias antigas no servidor de reserva porque non se atopou o seu marcador. Waitron volve tentalo cada día mentres funcione a copia continua.",
         "ca-ES":
-          "Es conserven les còpies antigues al servidor en espera perquè no s’ha trobat el marcador. Waitron ho torna a provar cada dia mentre la còpia funciona amb normalitat.",
+          "Es conserven les còpies antigues al servidor de reserva perquè no s’ha trobat el marcador. Waitron ho torna a provar cada dia mentre la còpia funciona amb normalitat.",
       },
     },
   },
@@ -409,13 +409,13 @@ export const ALERT_MESSAGES: Readonly<
       toSpare: {
         mode: "replace",
         en: "The copy to the standby box is paused: this box could not reach the standby for so long that it stopped copying to protect its disk. Sales continue.",
-        es: "La copia en el servidor en espera está en pausa: este servidor no ha podido contactar con él durante tanto tiempo que ha dejado de copiar para proteger su disco. Las ventas continúan.",
+        es: "La copia en el servidor de reserva está en pausa: este servidor no ha podido contactar con él durante tanto tiempo que ha dejado de copiar para proteger su disco. Las ventas continúan.",
         "gl-ES":
           "A copia no servidor de reserva está en pausa. Este servidor leva tanto tempo sen poder contactar co de reserva que deixou de copiar para protexer o seu disco. As vendas continúan.",
         "ca-ES":
-          "La còpia al servidor en espera està en pausa: ha passat tant de temps sense que aquest servidor hi pogués contactar que ha deixat de copiar per protegir el disc. Les vendes continuen.",
+          "La còpia al servidor de reserva està en pausa: ha passat tant de temps sense que aquest servidor hi pogués contactar que ha deixat de copiar per protegir el disc. Les vendes continuen.",
         "ca-ES-valencia":
-          "La còpia al servidor en espera està en pausa: ha passat tant de temps sense que este servidor hi poguera contactar que ha deixat de copiar per protegir el disc. Les vendes continuen.",
+          "La còpia al servidor de reserva està en pausa: ha passat tant de temps sense que este servidor hi poguera contactar que ha deixat de copiar per protegir el disc. Les vendes continuen.",
       },
     },
   },
@@ -432,9 +432,9 @@ export const ALERT_MESSAGES: Readonly<
       toSpare: {
         mode: "replace",
         en: "The copy to the standby box was refused. {reason:standby_copy_refusal}",
-        es: "Se ha rechazado la copia en el servidor en espera. {reason:standby_copy_refusal}",
+        es: "Se ha rechazado la copia en el servidor de reserva. {reason:standby_copy_refusal}",
         "gl-ES": "Rexeitouse a copia no servidor de reserva. {reason:standby_copy_refusal}",
-        "ca-ES": "S’ha rebutjat la còpia al servidor en espera. {reason:standby_copy_refusal}",
+        "ca-ES": "S’ha rebutjat la còpia al servidor de reserva. {reason:standby_copy_refusal}",
       },
     },
   },
@@ -447,13 +447,13 @@ export const ALERT_MESSAGES: Readonly<
       toSpare: {
         mode: "replace",
         en: "The copy to the standby box has not started because this box's own configuration could not be used safely. Sales continue. This is a fault in Waitron or this box's installation, and restarting the box does not change it.",
-        es: "La copia en el servidor en espera no se ha iniciado porque no se ha podido usar de forma segura la configuración del propio servidor. Las ventas continúan. Es un fallo de Waitron o de la instalación de este servidor, y reiniciar el servidor no lo cambia.",
+        es: "La copia en el servidor de reserva no se ha iniciado porque no se ha podido usar de forma segura la configuración del propio servidor. Las ventas continúan. Es un fallo de Waitron o de la instalación de este servidor, y reiniciar el servidor no lo cambia.",
         "gl-ES":
           "A copia no servidor de reserva non se iniciou porque non se puido usar con seguridade a configuración deste servidor. As vendas continúan. É un fallo de Waitron ou da instalación deste servidor. Reinicialo non resolve o fallo.",
         "ca-ES":
-          "La còpia al servidor en espera no s’ha iniciat perquè no s’ha pogut fer servir amb seguretat la configuració del servidor mateix. Les vendes continuen. És una fallada de Waitron o de la instal·lació d’aquest servidor. Reiniciar-lo no ho resol.",
+          "La còpia al servidor de reserva no s’ha iniciat perquè no s’ha pogut fer servir amb seguretat la configuració del servidor mateix. Les vendes continuen. És una fallada de Waitron o de la instal·lació d’aquest servidor. Reiniciar-lo no ho resol.",
         "ca-ES-valencia":
-          "La còpia al servidor en espera no s’ha iniciat perquè no s’ha pogut fer servir amb seguretat la configuració del servidor mateix. Les vendes continuen. És una fallada de Waitron o de la instal·lació d’este servidor. Reiniciar-lo no ho resol.",
+          "La còpia al servidor de reserva no s’ha iniciat perquè no s’ha pogut fer servir amb seguretat la configuració del servidor mateix. Les vendes continuen. És una fallada de Waitron o de la instal·lació d’este servidor. Reiniciar-lo no ho resol.",
       },
     },
   },
@@ -470,13 +470,13 @@ export const ALERT_MESSAGES: Readonly<
       toSpare: {
         mode: "replace",
         en: "The standby box is not receiving the restaurant's data: this box cannot reach it, or the standby is refusing this box. Sales continue.",
-        es: "El servidor en espera no está recibiendo los datos del restaurante: este servidor no consigue contactar con él, o el servidor en espera está rechazando este servidor. Las ventas continúan.",
+        es: "El servidor de reserva no está recibiendo los datos del restaurante: este servidor no consigue contactar con él, o el servidor de reserva está rechazando este servidor. Las ventas continúan.",
         "gl-ES":
           "O servidor de reserva non recibe os datos do local porque este servidor non pode contactar con el ou porque o de reserva o rexeita. As vendas continúan.",
         "ca-ES":
-          "El servidor en espera no rep les dades del restaurant: aquest servidor no hi pot contactar o el servidor en espera el rebutja. Les vendes continuen.",
+          "El servidor de reserva no rep les dades del restaurant: aquest servidor no hi pot contactar o el servidor de reserva el rebutja. Les vendes continuen.",
         "ca-ES-valencia":
-          "El servidor en espera no rep les dades del restaurant: este servidor no hi pot contactar o el servidor en espera el rebutja. Les vendes continuen.",
+          "El servidor de reserva no rep les dades del restaurant: este servidor no hi pot contactar o el servidor de reserva el rebutja. Les vendes continuen.",
       },
     },
   },
@@ -500,11 +500,11 @@ export const ALERT_MESSAGES: Readonly<
       toSpare: {
         mode: "replace",
         en: "The copy to the standby box is not running, so new changes are not reaching the standby box. Sales continue.{reason:bucket_copy_stop}",
-        es: "La copia en el servidor en espera no está en marcha, así que los cambios nuevos no llegan al servidor en espera. Las ventas continúan.{reason:bucket_copy_stop}",
+        es: "La copia en el servidor de reserva no está en marcha, así que los cambios nuevos no llegan al servidor de reserva. Las ventas continúan.{reason:bucket_copy_stop}",
         "gl-ES":
           "A copia no servidor de reserva non funciona e non lle chegan cambios novos. As vendas continúan.{reason:bucket_copy_stop}",
         "ca-ES":
-          "La còpia al servidor en espera no funciona i els canvis nous no hi arriben. Les vendes continuen.{reason:bucket_copy_stop}",
+          "La còpia al servidor de reserva no funciona i els canvis nous no hi arriben. Les vendes continuen.{reason:bucket_copy_stop}",
       },
     },
   },
@@ -669,9 +669,9 @@ export const ALERT_MESSAGES: Readonly<
         "gl-ES":
           "Hai unha diferenza de {differenceMs:duration} entre o reloxo do servidor de reserva e o deste servidor. Comproba a data e a hora dos dous servidores.",
         "ca-ES":
-          "Hi ha una diferència de {differenceMs:duration} entre el rellotge del servidor en espera i el d’aquest servidor. Comprova la data i l’hora de tots dos servidors.",
+          "Hi ha una diferència de {differenceMs:duration} entre el rellotge del servidor de reserva i el d’aquest servidor. Comprova la data i l’hora de tots dos servidors.",
         "ca-ES-valencia":
-          "Hi ha una diferència de {differenceMs:duration} entre el rellotge del servidor en espera i el d’este servidor. Comprova la data i l’hora dels dos servidors.",
+          "Hi ha una diferència de {differenceMs:duration} entre el rellotge del servidor de reserva i el d’este servidor. Comprova la data i l’hora dels dos servidors.",
       },
     },
   },
@@ -1695,13 +1695,13 @@ export const ALERT_WORDS: Readonly<
     words: {
       pointer_changed: {
         en: "Another box may be writing the copy to the standby. If this box restarts, it can take over the copy from the other box.",
-        es: "Puede que otro servidor esté copiando los datos al servidor en espera. Si este servidor se reinicia, puede tomar el relevo de la copia del otro servidor.",
+        es: "Puede que otro servidor esté copiando los datos al servidor de reserva. Si este servidor se reinicia, puede tomar el relevo de la copia del otro servidor.",
         "gl-ES":
           "Pode que outro servidor estea a copiar os datos ao servidor de reserva. Este servidor pode facerse cargo da copia do outro ao reiniciarse.",
         "ca-ES":
-          "Un altre servidor pot estar copiant les dades al servidor en espera. Si aquest servidor es reinicia, pot prendre el relleu de la còpia de l’altre servidor.",
+          "Un altre servidor pot estar copiant les dades al servidor de reserva. Si aquest servidor es reinicia, pot prendre el relleu de la còpia de l’altre servidor.",
         "ca-ES-valencia":
-          "Un altre servidor pot estar copiant les dades al servidor en espera. Si este servidor es reinicia, pot prendre el relleu de la còpia de l’altre servidor.",
+          "Un altre servidor pot estar copiant les dades al servidor de reserva. Si este servidor es reinicia, pot prendre el relleu de la còpia de l’altre servidor.",
       },
       pointer_newer_term: COPY_NEWER_CLAIM,
     },
@@ -1778,7 +1778,7 @@ export const ALERT_WORDS: Readonly<
         en: "changes wait to be sent to the spare",
         es: "hay cambios pendientes de enviar al servidor de reserva",
         "gl-ES": "hai cambios pendentes de enviar ao servidor de reserva",
-        "ca-ES": "hi ha canvis pendents d’enviar al servidor en espera",
+        "ca-ES": "hi ha canvis pendents d’enviar al servidor de reserva",
       },
       apply: {
         en: "received changes wait to be applied",
