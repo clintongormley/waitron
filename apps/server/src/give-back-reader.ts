@@ -65,7 +65,7 @@ interface ReaderSequence {
     tx: Transaction,
     reading: TrustedReading,
     part: GiveBackPart,
-    rectify: Authorization,
+    authorization: Authorization,
   ) => ReturnType<typeof openCorrectionPart>;
 }
 
@@ -183,7 +183,7 @@ async function readerPart(
       };
       let correctionId: string | undefined;
       if (step.part.kind === "correction") {
-        const opened = await sequence.open(tx, reading, step.part, fresh.rectify!);
+        const opened = await sequence.open(tx, reading, step.part, fresh.rectify ?? fresh.refund!);
         if (opened.replayed) return null;
         correctionId = opened.correction.id;
       }

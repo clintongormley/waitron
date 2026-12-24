@@ -2,9 +2,11 @@ import { and, eq, isNull } from "drizzle-orm";
 import { saleSettlements, sales, workingOrders, type Transaction } from "@waitron/db";
 import { AppError, hasCode } from "@waitron/shared";
 import { advancesTakenOff, refuseTakenOffAdvance } from "./advance-taken-off.js";
+import { billOfAdvance } from "./bill-advances.js";
 import { closeSettledReopenedBill } from "./bill-reopen-close.js";
 import { refuseUnreopenable, reopenForAdvance } from "./bill-reopen.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
+import { receivedOnEarlierDay } from "./trading-day.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import "./errors.js";
 
@@ -46,9 +48,45 @@ export async function refuseUncorrectableAdvance(tx: Transaction, saleId: string
 }
 
 /**
+ * Whether the right to refund the advance `saleId` at `at` is enough to correct it: its printed
+ * ticket already took it off then, and is of that trading day. An earlier day's ticket asks
+ * `sale.rectify`, as reopening its bill does, and so does an advance no ticket took off.
+ */
+export async function refundApprovesCorrection(
+  tx: Transaction,
+  saleId: string,
+  at: Date,
+): Promise<boolean> {
+  const final = (await advancesTakenOff(tx, [saleId])).get(saleId);
+  if (final === undefined) return false;
+  const [ticket] = await tx
+    .select({ issuedAt: sales.issuedAt })
+    .from(sales)
+    .where(eq(sales.id, final.saleId));
+  const { issuedAt } = ticket!;
+  return Date.parse(issuedAt) <= at.getTime() && !(await receivedOnEarlierDay(tx, issuedAt, at));
+}
+
+/**
+ * The approval of its completed refunds that `correction` files on when their right was enough to
+ * open it ({@link refundApprovesCorrection}) and its advance's bill is still unpaid; undefined for
+ * any other correction. Judged as of its opening, so a filing refused then can file on a later day.
+ */
+export async function approvalOfRefunds(
+  tx: Transaction,
+  correction: { id: string; originalSaleId: string; createdAt: string },
+): Promise<{ advanceCorrectionId: string; billPaymentId: string } | undefined> {
+  const { id, originalSaleId, createdAt } = correction;
+  if ((await unpaidBillTakingOff(tx, originalSaleId)) === undefined) return undefined;
+  if (!(await refundApprovesCorrection(tx, originalSaleId, new Date(createdAt)))) return undefined;
+  const { billPaymentId } = (await billOfAdvance(tx, originalSaleId))!;
+  return { advanceCorrectionId: id, billPaymentId };
+}
+
+/**
  * Once the advance `saleId`'s correction is filed, files the correction of the printed bill that
  * took it off, by reopening that bill and closing it again, on the approval `who` holds, the
- * refund's own. Does nothing when no unpaid bill did, or when that bill is reopened already: its
+ * correction's own. Does nothing when no unpaid bill did, or when that bill is reopened already: its
  * own close files its correction.
  */
 export async function correctBillOfAdvance(

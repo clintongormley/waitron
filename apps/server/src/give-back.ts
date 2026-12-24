@@ -16,6 +16,7 @@ import {
   type SecretCheck,
 } from "@waitron/identity";
 import { AppError, centsToDecimal, hasCode, type SaleId } from "@waitron/shared";
+import { refundApprovesCorrection } from "./advance-reopening.js";
 import { invalid } from "./bill-allocation.js";
 import { correctionPaymentSales } from "./correction-payments.js";
 import { sameCorrectiveDelivery } from "./corrective-delivery.js";
@@ -392,6 +393,13 @@ async function resendRights(
     extra: ask.expected.some((part) => part.kind === "extra"),
     correction: stored.correction !== undefined,
     leg: legs.length > 0,
+    refundApproves:
+      stored.correction !== undefined &&
+      (await refundApprovesCorrection(
+        tx,
+        stored.correction.originalSaleId,
+        new Date(stored.correction.createdAt),
+      )),
     refundRight: refundPermission(of),
   });
 }
@@ -549,11 +557,11 @@ export async function giveBack(
     into: Transaction,
     reading: TrustedReading,
     part: GiveBackPart,
-    rectify: Authorization,
+    authorization: Authorization,
   ) =>
     openCorrectionPart(into, deps, cfg, reading, saleId, ask, part, {
       personId: who.personId,
-      authorization: rectify,
+      authorization,
     });
 
   if (!cashInstead && !plan.manual && ask.request.way !== "cash")
@@ -567,7 +575,10 @@ export async function giveBack(
             const fresh: { refund?: Authorization; rectify?: Authorization } = {};
             const needs: NeededRight[] =
               part.kind === "correction"
-                ? ["sale.rectify", ...(leg > 0 ? [refundRight] : [])]
+                ? [
+                    ...(rights.includes("sale.rectify") ? (["sale.rectify"] as const) : []),
+                    ...(leg > 0 ? [refundRight] : []),
+                  ]
                 : part.kind === "extra" || granted.refund !== undefined
                   ? [refundRight]
                   : [];
@@ -674,7 +685,7 @@ export async function giveBack(
   }
   let fileAfter: string | null = null;
   if (correction !== undefined) {
-    const opened = await open(tx, reading, correction, granted.rectify!);
+    const opened = await open(tx, reading, correction, granted.rectify ?? granted.refund!);
     if (leg > 0 && manual === null)
       await giveCorrectionCash(
         tx,

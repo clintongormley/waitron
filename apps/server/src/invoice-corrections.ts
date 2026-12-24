@@ -681,7 +681,7 @@ export async function fileCorrectionIn(
   cfg: DeviceRequestConfig,
   correctionId: string,
   authz: RecordCorrectionInput["authz"],
-  /** Null when filed automatically, on the correction's opening approval. */
+  /** Null when filed automatically. */
   endedBy: string | null,
   /** The device of the person at a till waiting on this filing; null for a background pass. */
   askedAt: DeviceOrigin | null,

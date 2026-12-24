@@ -1,17 +1,27 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import type { Hono } from "hono";
 import { expect, it } from "vitest";
+import { invoiceCorrections } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import type { FiscalBackend } from "@waitron/fiscal";
+import { filedInvoicesOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
+import { loginWithPin } from "@waitron/identity";
+import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { AppError } from "@waitron/shared";
+import { approvalOfRefunds } from "./advance-reopening.js";
 import { readBillBalance } from "./bill-balance.js";
+import { sweepInvoiceCorrections } from "./invoice-correction-alerts.js";
+import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
 import { cancelBillRequest, closeWithoutPayingPath } from "./testing/cancel-bill.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
+import { fixturePinHash } from "./testing/known-secret-hashes.js";
+import { clockDayAfter } from "./testing/later-sale-date-fixture.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
-import { printed } from "./testing/split-after-print-fixture.js";
+import { printed, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { parkOrder } from "./working-order-open.js";
 import "./errors.js";
@@ -34,8 +44,7 @@ useVenueDb({
 
 const venue = () => advanceVenue.venue;
 const steps = advanceBills(() => advanceVenue);
-const { advance, cardDeposit, cash, pressBody, tenderOf, correctivesAgainst, filedAs, numberOf } =
-  steps;
+const { advance, cardDeposit, cash, pressBody, tenderOf, correctivesAgainst, numberOf } = steps;
 
 type Where = "Counter" | "table";
 type How = "cash" | "reader";
@@ -88,7 +97,27 @@ async function filed(billId: string, advanceId: string): Promise<string[]> {
     ...(await correctivesAgainst(advanceId)),
     ...(await correctivesAgainst(await steps.restId(billId))),
   ];
-  return Promise.all(correctives.map(async ({ id }) => (await filedAs(id)).total));
+  // Some cases file a day ahead of this machine's clock.
+  const later = new Date(Date.now() + 48 * 3600_000);
+  return correctives.map(({ id }) => {
+    const [record, ...others] = filedInvoicesOf(venue().db, id, later);
+    expect([record!.errors, others]).toEqual([[], []]);
+    return record!.total;
+  });
+}
+
+/** Who approved each corrective of {@link filed}, then each reopening of the bill. */
+async function approvers(billId: string, advanceId: string) {
+  const own = await steps.restId(billId);
+  return venue()
+    .db.all<{ by: string }>(
+      sql`select * from (select authorized_by as by from sales
+          where corrects_sale_id in (${advanceId}, ${own}) order by corrects_sale_id = ${own}, rowid)
+        union all select authorized_by from bill_reopenings where working_order_id = ${billId}`,
+    )
+    .map(({ by }) =>
+      by === venue().adminId ? "holder" : by === venue().operatorId ? "waiter" : by,
+    );
 }
 
 async function asks(billId: string) {
@@ -114,22 +143,72 @@ const refusingCorrectives = () =>
 
 const giveBackPath = (saleId: string) => `/api/transactions/${saleId}/give-back`;
 
+/** The person's press for EUR 5.00 of the advance, sent to `app`, with no PIN unless `pin` says a
+ * holder typed theirs; `needs` is what its preview says the person lacks. */
+async function refund(
+  advanceId: string,
+  how: How,
+  { app = venue().app, pin = false }: { app?: Hono; pin?: boolean } = {},
+) {
+  const way = how === "cash" ? "cash" : await tenderOf(advanceId);
+  const { override, ...body } = await pressBody(advanceId, "5.00", way);
+  const path = giveBackPath(advanceId);
+  const shown = await send(app, venue().cookie, "POST", `${path}/preview`, body);
+  const sent = pin ? { ...body, override } : body;
+  const given = await send(app, venue().cookie, "POST", path, sent);
+  return { needs: shown.json.needs, body, ...given };
+}
+
 /** EUR 5.00 of the advance back on its card, the filing refused after the money moved. */
 async function refundedUnfiled(where: Where) {
   const bill = await printedBill(where, "reader");
   const { billId, advanceId } = bill;
-  const body = await pressBody(advanceId, "5.00", await tenderOf(advanceId));
-  const given = await send(
-    refusingCorrectives(),
-    venue().cookie,
-    "POST",
-    giveBackPath(advanceId),
-    body,
-  );
+  const given = await refund(advanceId, "reader", { app: refusingCorrectives() });
   expect(given.status, JSON.stringify(given.json)).toBe(200);
   expect(await steps.refundsOf(advanceId)).toEqual([{ appliedAmount: 500, state: "completed" }]);
   expect(await filed(billId, advanceId)).toEqual([]);
   return bill;
+}
+
+/** The box's background check, at `clock`. */
+const sweepAt = (clock: TrustedClock) =>
+  sweepInvoiceCorrections({ ...deps(), clock, cfg: venue().cfg }, clock.now().instant);
+
+const notPermitted = (permission: string) => ({
+  status: 403,
+  json: { code: "authorization.not_permitted", params: { permission } },
+});
+
+/** EUR 5.00 of the advance asked back on its card, which the card company turned down only once the
+ * press had ended: its correction stays open with nothing back. */
+async function declinedLater() {
+  const { billId, advanceId } = await printedBill("Counter", "reader");
+  venue().card.scriptNextRefund({
+    made: "failed",
+    answer: { kind: "uncertain", reason: "timeout" },
+  });
+  expect((await refund(advanceId, "reader")).status).toBe(200);
+  await recoverTenderRefunds({
+    ...deps(),
+    cfg: venue().cfg,
+    refundProviderFor: (name) => venue().pool.get(name),
+  });
+  const [correction] = await steps.correctionsOf(advanceId);
+  return { billId, advanceId, correctionId: correction!.id };
+}
+
+/** The session, on the second till, of another person who takes payments and no more. */
+async function otherWaiter() {
+  const token = await inTx(venue(), async (tx) => {
+    const [person] = await seedPersons(tx, {
+      displayName: `Bea ${randomUUID()}`,
+      pinHash: fixturePinHash("5555"),
+      role: "staff",
+    });
+    const { device2Id: deviceId } = venue();
+    return (await loginWithPin(tx, { deviceId, personId: person!.id, pin: "5555" })).token;
+  });
+  return venue().cookie2.replace(/=[^;]+/, `=${token}`);
 }
 
 /** Closes the bill over Close without paying, every dish served, as the till does. */
@@ -204,4 +283,147 @@ it("Left unpaid waits while the refunded advance's filing is refused; the retry 
   expect(await filed(billId, advanceId)).toEqual(BOTH);
   expect((await cash(billId, "54.50")).status).toBe(200);
   expect(await asks(billId)).toBe("0.00");
+});
+
+it.each([
+  ["Counter", "cash"],
+  ["table", "cash"],
+  ["Counter", "reader"],
+] as const)(
+  "%s, %s: a waiter refunds the advance of today's printed bill with no PIN, and both corrections name them",
+  async (where, how) => {
+    const { billId, advanceId } = await printedBill(where, how);
+
+    const given = await refund(advanceId, how);
+
+    expect(given.status, JSON.stringify(given.json)).toBe(200);
+    expect(given.needs).toEqual([]);
+    expect(await filed(billId, advanceId)).toEqual(BOTH);
+    expect(await approvers(billId, advanceId)).toEqual(["waiter", "waiter", "waiter"]);
+  },
+);
+
+it.each([
+  ["cash", ["sale.refund", "sale.rectify"]],
+  ["reader", ["sale.rectify"]],
+] as const)(
+  "%s: a ticket from an earlier trading day still asks for a holder of sale.rectify, whose PIN files both",
+  async (how, rights) => {
+    const { billId, advanceId } = await printedBill("table", how);
+    const app = venue().appAt(await clockDayAfter(venue(), billId));
+
+    const { status, json, needs } = await refund(advanceId, how, { app });
+
+    expect({ status, json }).toEqual(notPermitted(rights[0]));
+    expect(needs).toEqual(rights);
+    expect(await steps.refundsOf(advanceId)).toEqual([]);
+
+    const given = await refund(advanceId, how, { app, pin: true });
+    expect(given.status, JSON.stringify(given.json)).toBe(200);
+    expect(await filed(billId, advanceId)).toEqual(BOTH);
+    expect(await approvers(billId, advanceId)).toEqual(["holder", "holder", "holder"]);
+  },
+);
+
+it("a refund approved before the ticket printed still asks another waiter for sale.rectify when sent again after", async () => {
+  const { billId, advanceId } = await openBill("Counter", "cash");
+  const { body } = await refund(advanceId, "cash", { pin: true });
+  await issueOrderInvoice(deps(), venue().cfg, billId, venue().operatorId);
+
+  const { status, json } = await steps.press(advanceId, body, await otherWaiter());
+
+  expect({ status, json }).toEqual(notPermitted("sale.rectify"));
+});
+
+it("a waiter's press sent again by another waiter, after the bill is paid, answers the first and asks no PIN", async () => {
+  const { billId, advanceId } = await printedBill("table", "cash");
+  const first = await refund(advanceId, "cash");
+  expect((await cash(billId, "54.50")).status).toBe(200);
+  const again = await steps.press(advanceId, first.body, await otherWaiter());
+
+  expect(again.status, JSON.stringify(again.json)).toBe(200);
+  const [part] = first.json.parts as { correctionId: string }[];
+  expect(again.json.parts).toMatchObject([
+    { correctionId: part!.correctionId, cashGiven: "5.00", state: "completed" },
+  ]);
+  expect(await steps.refundsOf(advanceId)).toHaveLength(1);
+  expect(await filed(billId, advanceId)).toEqual(BOTH);
+});
+
+it("an advance whose ticket has not printed still asks a waiter for sale.rectify", async () => {
+  const { advanceId } = await openBill("table", "cash");
+
+  const { status, json, needs } = await refund(advanceId, "cash");
+
+  expect({ status, json }).toEqual(notPermitted("sale.rectify"));
+  expect(needs).toEqual(["sale.rectify"]);
+  expect((await refund(advanceId, "cash", { pin: true })).status).toBe(200);
+  expect((await correctivesAgainst(advanceId)).length).toBe(1);
+});
+
+it.each([
+  ["the same day", () => Promise.resolve(venue().clock)],
+  ["on a later trading day", (billId: string) => clockDayAfter(venue(), billId)],
+])("a waiter's card refund whose filing was refused files %s on their approval", async (_, at) => {
+  const { billId, advanceId } = await refundedUnfiled("table");
+
+  await sweepAt(await at(billId));
+
+  expect(await filed(billId, advanceId)).toEqual(BOTH);
+  expect(await approvers(billId, advanceId)).toEqual(["waiter", "waiter", "waiter"]);
+});
+
+it("a refund given back part on the card, then the rest in cash, files once, on the last part's approval", async () => {
+  const { billId, advanceId, correctionId } = await declinedLater();
+  const tenderId = await tenderOf(advanceId);
+
+  const card = await send(
+    venue().app,
+    venue().cookie,
+    "POST",
+    `/api/transactions/${advanceId}/refunds`,
+    {
+      submissionId: randomUUID(),
+      tenderId,
+      appliedAmount: "3.00",
+      tipAmount: "0.00",
+      reason: "Sent back",
+      invoiceCorrectionId: correctionId,
+    },
+  );
+  expect(card.status, JSON.stringify(card.json)).toBe(200);
+  await steps.sweep();
+  expect(await filed(billId, advanceId)).toEqual([]);
+  const rest = await send(
+    venue().app,
+    venue().cookie,
+    "POST",
+    `/api/invoice-corrections/${correctionId}/cash`,
+    {
+      submissionId: randomUUID(),
+      amount: "2.00",
+      tenderId,
+      override: { personId: venue().adminId, pin: "1234" },
+    },
+  );
+
+  expect(rest.status, JSON.stringify(rest.json)).toBe(200);
+  expect(await filed(billId, advanceId)).toEqual(BOTH);
+  expect(await approvers(billId, advanceId)).toEqual(["holder", "waiter", "waiter"]);
+  await steps.sweep();
+  expect(await filed(billId, advanceId)).toEqual(BOTH);
+});
+
+it("once staff reopen the bill, the refund's approval no longer files its correction on its own", async () => {
+  const { billId, advanceId } = await refundedUnfiled("table");
+  const [correction] = await venue()
+    .db.select()
+    .from(invoiceCorrections)
+    .where(eq(invoiceCorrections.originalSaleId, advanceId));
+  const approval = () => inTx(venue(), (tx) => approvalOfRefunds(tx, correction!));
+  expect(await approval()).toMatchObject({ advanceCorrectionId: correction!.id });
+
+  expect((await reopenInPlace(venue(), billId)).status).toBe(200);
+
+  expect(await approval()).toBeUndefined();
 });

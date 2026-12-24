@@ -457,10 +457,10 @@ export async function refuseBelowAdvances(
   });
 }
 
-/** The bill the payment of the advance `saleId` is on; undefined when `saleId` is no advance. */
+/** The payment of the advance `saleId` and the bill it is on; undefined when `saleId` is no advance. */
 export async function billOfAdvance(tx: Transaction, saleId: string) {
   const [advance] = await tx
-    .select({ workingOrderId: billPayments.workingOrderId })
+    .select({ workingOrderId: billPayments.workingOrderId, billPaymentId: billPayments.id })
     .from(billAdvances)
     .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
     .where(eq(billAdvances.advanceSaleId, saleId));
