@@ -186,6 +186,7 @@ describe("mapLook", () => {
       job: { text: "Calling", time: "2 min ago", compactTime: "2′" },
     });
     expect(nextMapJobMinute(row, now)).toBe(now + 60000);
+    expect(mapLook([row], now - 61000).job?.time).toBe("just now");
   });
 
   const startLocale = currentLocale();

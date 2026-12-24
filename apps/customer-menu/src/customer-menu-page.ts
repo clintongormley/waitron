@@ -980,6 +980,9 @@ export class CustomerMenuPage extends LitElement {
         ${bill ? guest.tableTabs(this.table!, bill, menu.language, words, money, html`${search}${list}`) : list}
         ${order?.bar}${guest.callBar(this.table, words)}
       </div>
+      <span class="order-announcement" role="status" lang=${words.language}
+        >${guest.callStatus(this.table, words)}</span
+      >
     </article>`;
   }
 }

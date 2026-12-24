@@ -1058,7 +1058,7 @@ it("answers a free table call and clears seating and allergy jobs separately", a
     return new Response(null, { status: 204 });
   });
   const client = new TillApi("", send);
-  await phone({
+  const el = await phone({
     getTablesState: async () => [
       seated({ signals: [...signals] }),
       { ...table9, signals: calling ? [{ kind: "calling", dueAt }] : [] },
@@ -1066,6 +1066,15 @@ it("answers a free table call and clears seating and allergy jobs separately", a
     answerGuestJob: (...args: Parameters<TillApi["answerGuestJob"]>) =>
       client.answerGuestJob(...args),
   });
+  await expect.element(page.getByRole("button", { name: /^OK · Allergy/ })).toBeVisible();
+  const row = floor(el)!.shadowRoot!.querySelector('[data-job="allergy"]')!;
+  const gaps = Array.from(row.querySelectorAll(".floor-job-words"), (words) => {
+    const button =
+      words.closest(".floor-job-guest")?.querySelector("wt-button") ??
+      row.querySelector("wt-button")!;
+    return Math.floor(button.getBoundingClientRect().top - words.getBoundingClientRect().bottom);
+  });
+  expect(gaps).toEqual([8, 8]);
   let sent = 0;
   for (const [name, id, body] of [
     [/^On my way · .*9$/, "t9", { kind: "calling", dueAt }],

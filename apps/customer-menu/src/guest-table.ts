@@ -164,6 +164,16 @@ function callButton(table: GuestTable, what: "waiter" | "bill", label: string, f
   >`;
 }
 
+export function callStatus(
+  table: GuestTable | undefined,
+  { text }: ReturnType<typeof guestMenuWords>,
+) {
+  const reply = table?.call === "calling" || table?.call === "coming" ? text[table.call] : "";
+  const bill =
+    table?.billRequested && table.bill && Number(table.bill.owed) > 0 ? text.requestedBill : "";
+  return [reply, bill].filter(Boolean).join(". ");
+}
+
 export function callBar(
   table: GuestTable | undefined,
   { text, language }: ReturnType<typeof guestMenuWords>,
@@ -174,7 +184,7 @@ export function callBar(
   const what = bill ? "bill" : "waiter";
   return html`<wt-foot-button-bar class="order-bar" ?data-bill-bar=${!!bill} lang=${language}>
     ${formMessage(table.callFailed === what ? text.checkFailed! : "", "message")}
-    ${bill && table.billRequested ? html`<span role="status">${text.requestedBill}</span>` : callButton(table, what, bill ? text.askBill! : text.waiter!, true)}
+    ${bill && table.billRequested ? html`<span>${text.requestedBill}</span>` : callButton(table, what, bill ? text.askBill! : text.waiter!, true)}
   </wt-foot-button-bar>`;
 }
 
@@ -195,7 +205,7 @@ export function heading(
   const error =
     table?.callFailed === "waiter" && waiter !== nothing ? formMessage(text.checkFailed!) : nothing;
   const reply = table?.call === "calling" || table?.call === "coming" ? text[table.call] : area;
-  const line = html`<span slot="detail" role="status">${reply}</span>`;
+  const line = html`<span slot="detail">${reply}</span>`;
   const billLabel = (bill: BillLabel) => text.billNumber!.replace("{n}", String(bill.number));
   const state = table?.ordering.state;
   if (state === "menu_only") return nothing;

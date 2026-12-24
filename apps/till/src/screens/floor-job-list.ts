@@ -606,6 +606,9 @@ export const floorJobListStyles = css`
     grid-template-columns: subgrid;
     align-items: center;
   }
+  .floor-job:is([data-job="allergy"], [data-job="sat_down"], [data-job="calling"]) {
+    row-gap: 0;
+  }
   .floor-job-guest {
     --job-color: var(--wt-color-warning);
     flex-direction: column;
