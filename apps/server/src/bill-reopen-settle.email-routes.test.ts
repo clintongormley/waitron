@@ -1,8 +1,9 @@
 import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { describe, expect, it } from "vitest";
 import { loadKeyRing } from "@waitron/credentials";
-import { taxpayer, withTransaction } from "@waitron/db";
+import { devices, printJobs, receiptReprints, taxpayer, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readBillEditState } from "./bill-editing.js";
@@ -18,6 +19,7 @@ import {
   type Answer,
 } from "./testing/bill-venue.js";
 import { cancelItemHttp, cancelItemsRequest, cancelReasonId } from "./testing/cancel-line.js";
+import { decodeTicket } from "./testing/decode-ticket.js";
 import { chooseFullInvoice } from "./testing/full-invoice-give-back.js";
 import { takeTheTillsPrinter } from "./testing/receipt-printing-till.js";
 import {
@@ -30,6 +32,7 @@ import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { billRevisionOf, dishesOf, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
+import { addPrintAgent, printNextJob, receiptPrinter } from "./testing/venue-printing.js";
 import "./errors.js";
 
 // Spec §2.3: the corrected receipt is emailed where the last one was emailed and not printed,
@@ -74,7 +77,8 @@ useVenueDb({
 });
 
 const venue = () => v.venue;
-const { pay, refund, settledCardBill, discountDish, tenderRefundsOf } = settledBillSteps(venue);
+const { pay, refund, settledCardBill, discountDish, reopenedWithDiscount, tenderRefundsOf } =
+  settledBillSteps(venue);
 const { ok, sendDish, ownSale, correctivesOf, reopeningsOf, printersOf, emailedTo, email } =
   reopenedSettleSteps(() => v);
 
@@ -231,7 +235,7 @@ describe("Finish table's Cancel and refund, telling the till about the corrected
     ["a receipt listed with no printer", false, false, { fullInvoice: false }],
     ["a full invoice listed with no printer", true, false, { fullInvoice: true }],
     ["nothing of a receipt it printed", false, true, undefined],
-  ])("names %s, the same when sent again", async (_what, full, prints, receiptListed) => {
+  ])("names %s, the same when sent again", async (_what, full, prints, listed) => {
     const bill = await seatedWith(venue(), "Octopus", "Croquettes");
     if (full) await chooseFullInvoice(venue(), bill.tabId);
     await pay(bill.tabId, "cash", "30.00");
@@ -242,15 +246,71 @@ describe("Finish table's Cancel and refund, telling the till about the corrected
     const answer = await finish();
 
     ok(answer);
+    const [corrective] = correctivesOf(saleId);
+    const receiptListed = listed && { ...listed, saleId: corrective!.id };
     const refunds = [
       { billId: bill.tabId, overpaid: "30.00", ...(receiptListed && { receiptListed }) },
     ];
     expect(answer.json.refunds).toEqual(refunds);
-    const [corrective] = correctivesOf(saleId);
     expect(printersOf(corrective!.id)).toEqual(prints ? [{ printerId: v.printer1 }] : []);
     expect(await alertsOf(venue(), corrective!.id)).toEqual(prints ? [] : ["failed"]);
     if (!prints) await email(corrective!.id, "guest@example.test");
     expect((await finish()).json.refunds).toEqual(refunds);
     expect(correctivesOf(saleId)).toHaveLength(1);
+  });
+
+  /** The correction Finish, or a refund of a reopened bill's extra, only listed, on a till then given
+   * a printer; `press` sends the same again and `reprint` prints what Print again queued. */
+  async function listedCorrection(full = false, byRefund = false) {
+    const bill = await seatedWith(venue(), "Octopus", "Croquettes");
+    if (full) await chooseFullInvoice(venue(), bill.tabId);
+    const paid = await pay(bill.tabId, "cash", "30.00");
+    const own = await ownSale(bill.tabId);
+    if (byRefund) await reopenedWithDiscount(bill.tabId);
+    await takeTheTillsPrinter(venue());
+    const extra = { overpaid: true as const, app: till(), submissionId: randomUUID() };
+    const press = byRefund ? () => refund(bill.tabId, paid, "9.50", extra) : await finishOf(bill);
+    const first = (await press()).json.receipt;
+    const { id: saleId } = correctivesOf(own)[0]!;
+    if (byRefund) expect(first).toEqual({ way: "listed", saleId });
+    const { id: receiptPrinterId } = await receiptPrinter(venue());
+    const { db, deviceId, cookie } = venue();
+    await db.update(devices).set({ receiptPrinterId }).where(eq(devices.id, deviceId));
+    const reprint = async () => {
+      ok(await send(till(), cookie, "POST", `/api/transactions/${saleId}/reprint`, {}));
+      const id = await printNextJob(venue(), await addPrintAgent(venue()), receiptPrinterId);
+      const [job] = await db.select().from(printJobs).where(eq(printJobs.id, id));
+      const audits = await db.$count(receiptReprints, eq(receiptReprints.printJobId, id));
+      const marked = decodeTicket(job!.payload).includes("DUPLICADO");
+      return { saleId: job!.saleId, copy: job!.receiptCopy, marked, audits };
+    };
+    return { saleId, reprint, press };
+  }
+  const paper = (saleId: string, copy: boolean) => ({ saleId, copy, marked: copy, audits: +copy });
+
+  it.each([false, true])(
+    "prints a correction only listed as the original, then as copies (full invoice: %s)",
+    async (full) => {
+      for (const byRefund of [false, true]) {
+        const { saleId, reprint, press } = await listedCorrection(full, byRefund);
+        expect(await alertsOf(venue(), saleId)).toEqual(["failed"]);
+        expect(await reprint()).toEqual(paper(saleId, false));
+        expect(await alertsOf(venue(), saleId)).toEqual([]);
+        if (byRefund) expect((await press()).json.receipt).toEqual({ way: "listed", saleId });
+        expect(await reprint()).toEqual(paper(saleId, true));
+      }
+    },
+  );
+
+  const copy = { receiptCopy: true, status: "done", payload: Buffer.from("copy") } as const;
+  const copyPrinted = (saleId: string) =>
+    inTx(venue(), (tx) => tx.insert(printJobs).values({ ...copy, saleId, printerId: v.printer1 }));
+  it.each([
+    ["a copy has printed", copyPrinted],
+    ["an email is on its way", (saleId: string) => email(saleId, "guest@example.test")],
+  ])("prints a correction it only listed as a copy once %s", async (_, before) => {
+    const { saleId, reprint } = await listedCorrection();
+    await before(saleId);
+    expect(await reprint()).toEqual(paper(saleId, true));
   });
 });

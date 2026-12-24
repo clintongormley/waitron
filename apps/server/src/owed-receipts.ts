@@ -445,6 +445,25 @@ function recordedUndelivered(q: Transaction, saleId: SQLiteColumn): SQL {
   );
 }
 
+/** Whether a sale recorded as not delivered, which {@link neitherVoidedNorReissued} keeps, has no
+ * paper or original email that came or may yet, but for a copy held at a switched-off printer. */
+export async function owesFirstPaper(tx: Transaction, saleId: string): Promise<boolean> {
+  const [owed] = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .where(
+      and(
+        eq(sales.id, saleId),
+        recordedUndelivered(tx, sales.id),
+        neitherVoidedNorReissued(tx, sales.id),
+        noDeliveryDoneOrUnderway(tx, sales.id),
+        noCompletedPrint(tx),
+        not(printMayStillCome(tx, sales.id)),
+      ),
+    );
+  return owed !== undefined;
+}
+
 const originalJob = alias(printJobs, "owed_original_job");
 
 /** Whether the sale has an original receipt job, on any printer, in any state. */

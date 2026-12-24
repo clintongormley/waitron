@@ -473,15 +473,16 @@ describe("finishing paid food service", () => {
 
       const answer = await post(p, body);
 
+      const after = await snapshot(p);
+      const filed = after.sales.filter((sale) => !before.sales.some((old) => old.id === sale.id));
+      const receiptListed = { fullInvoice: false, saleId: filed[0]!.id };
       expect(answer).toEqual({
         status: 200,
         body: {
           state: "closed",
-          refunds: [{ billId: p.billId, overpaid: "26.00", receiptListed: { fullInvoice: false } }],
+          refunds: [{ billId: p.billId, overpaid: "26.00", receiptListed }],
         },
       });
-      const after = await snapshot(p);
-      const filed = after.sales.filter((sale) => !before.sales.some((old) => old.id === sale.id));
       expect(filed).toEqual([expect.objectContaining({ correctsSaleId: receipt!.id })]);
       expect(fiscalRecordCount(venue)).toBe(records + 1);
       expect(await alertsOf(venue, filed[0]!.id)).toEqual(["failed"]);

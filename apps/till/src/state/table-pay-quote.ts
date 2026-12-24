@@ -44,7 +44,7 @@ export interface PayingOrder {
     invoice?: StoredInvoice & { failedCountedCard?: string; tables?: readonly string[] };
     /** The bill is a table's, named as one though opened without its table. */
     table?: true;
-    receiptListed?: import("../api/invoice-delivery-api.js").CorrectionDue | undefined;
+    receiptListed?: import("../api/invoice-delivery-api.js").ListedCorrection | undefined;
   };
   /** This Pay does not show the guest's bill again. */
   guestHandedBack?: boolean;

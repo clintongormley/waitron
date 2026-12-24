@@ -22,7 +22,7 @@ import "./bill-refund-dialog.js";
 import type { TillBillRefundDialog } from "./bill-refund-dialog.js";
 import type { AdjustmentReason, BillPaymentView } from "../api/payments-api.js";
 import type { RefundAsk } from "../state/bill-payment.js";
-import { BAR_PRINTER, roleOf } from "../../test/pay-equipment-fixtures.js";
+import { BAR_PRINTER, devicesWith, noPrinter, roleOf } from "../../test/pay-equipment-fixtures.js";
 import type { RefundReceiptOffer } from "./bill-refund-delivery.js";
 
 afterEach(cleanupWidgets);
@@ -1395,6 +1395,32 @@ it("shows the PIN step for a full cash refund with a kept tip but not a meal-onl
   expect(root(el).querySelector("[data-refund-next]")).toBeNull();
 });
 
+const hardware = (el: TillBillRefundDialog) => root(el).querySelector("till-device-sheet");
+const hardwareMenu = (el: TillBillRefundDialog) =>
+  hardware(el)!.shadowRoot!.querySelector("wt-row-actions")!;
+const crossedOut = (el: TillBillRefundDialog) =>
+  hardware(el)!.shadowRoot!.querySelector("[data-printer-off]") !== null;
+
+it("shows Pay's device button on a refund of one payment, held while it is sent", async () => {
+  const el = await mount({ devices: devicesWith(noPrinter) });
+  expect(crossedOut(el)).toBe(true);
+  expect(hardware(el)!.disabled).toBe(false);
+  el.busy = true;
+  await el.updateComplete;
+  expect(hardware(el)!.disabled).toBe(true);
+});
+
+it("says in the window what a printer's label did while the device sheet is shut", async () => {
+  const el = await mount({ devices: devicesWith(noPrinter) });
+  for (const tone of ["info", "refusal", "refusal"] as const) {
+    el.terminal = el.devices?.notice?.tone === "refusal";
+    el.devices = { ...el.devices!, notice: { message: `Label ${tone}`, tone } };
+    await el.updateComplete;
+    const place = tone === "info" ? ".body" : "wt-form-actions";
+    expect(text(root(el).querySelector(`${place} [data-pay-notice]`))).toBe(`Label ${tone}`);
+  }
+});
+
 describe("the corrected receipt's print or email choice", () => {
   afterEach(resetPage);
   const ways = 'wt-segmented-control[name="delivery"]';
@@ -1423,6 +1449,7 @@ describe("the corrected receipt's print or email choice", () => {
         correctionDue: { fullInvoice: false, ...correctionDue },
         ...offer,
       },
+      devices: devicesWith(offer.equipment ?? noPrinter),
     });
     return { el, sent: capture<{ receipt?: unknown }>(el, "bill-refund-continue") };
   }
@@ -1461,6 +1488,59 @@ describe("the corrected receipt's print or email choice", () => {
     expect(drawn(el)).toEqual(shown);
     await click(el, "[data-refund-continue]");
     expect(sent.map((ask) => ask.receipt)).toEqual([receipt]);
+  });
+
+  it.each([
+    ["no known address", {}, "eva@example.com", {}, undefined],
+    ["a known address", ana, "", { way: "email", address: ana.emailedTo }, byEmail(ana.emailedTo)],
+  ])("picking a printer with %s keeps the amount and method", async (_, due, typed, shown, to) => {
+    const { el, sent } = await correcting({}, due);
+    expect(crossedOut(el)).toBe(true);
+    el.addEventListener("bill-refund-payment", (event) => {
+      el.payment = (event as CustomEvent<BillPaymentView>).detail;
+    });
+    await click(el, '[data-way="card"]');
+    await type(el, "amount", "10");
+    if (typed) {
+      segmentedButton(root(el), ways, "email")!.click();
+      await el.updateComplete;
+      await type(el, "email", typed);
+    }
+    el.devices = devicesWith(printer);
+    el.receiptOffer = { ...el.receiptOffer!, equipment: printer };
+    await el.updateComplete;
+    await hardware(el)!.updateComplete;
+    expect(crossedOut(el)).toBe(false);
+    expect(drawn(el)).toEqual(shown);
+    expect(field(el, "amount")?.value).toBe("10");
+    expect(root(el).querySelector('[data-way="card"]')).toMatchObject({ selected: true });
+    await click(el, "[data-refund-continue]");
+    expect(sent.map(({ receipt }) => receipt)).toEqual([to]);
+  });
+
+  it("Escape shuts the device sheet alone, keeping what was typed", async () => {
+    const { el } = await correcting({}, ana);
+    const closes = capture(el, "bill-refund-close");
+    await type(el, "amount", "10");
+    await type(el, "email", "eva@example.com");
+    await userEvent.click(hardwareMenu(el));
+    await expect.poll(() => hardwareMenu(el).hasAttribute("data-open")).toBe(true);
+    await userEvent.keyboard("5{Escape}");
+    await expect.poll(() => hardwareMenu(el).hasAttribute("data-open")).toBe(false);
+    expect(closes).toEqual([]);
+    expect(root(el).querySelector("wt-step-sheet")!.open).toBe(true);
+    expect(field(el, "amount")?.value).toBe("10");
+    expect(drawn(el)).toEqual({ way: "email", address: "eva@example.com" });
+  });
+
+  it.each([390, 1280])("sets the device button beside Close at %i", async (width) => {
+    await pageAt(width, 800);
+    const { el } = await correcting();
+    const close = root(el).querySelector("wt-step-sheet")!.shadowRoot!;
+    const x = close.querySelector(".form-heading wt-icon-button")!;
+    const gap = () => x.getBoundingClientRect().left - hardware(el)!.getBoundingClientRect().right;
+    await expect.poll(gap).toBeGreaterThan(0);
+    expect(gap()).toBeLessThan(24);
   });
 
   it("asks only while the whole extra is refunded", async () => {

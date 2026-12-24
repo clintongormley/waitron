@@ -37,6 +37,7 @@ import {
   switchToReceipt,
 } from "./invoice-delivery-actions.js";
 import { readInvoiceDeliveryState } from "./invoice-delivery-status.js";
+import { owesFirstPaper } from "./owed-receipts.js";
 import { isUndeliveredAdvance, owesUndeliveredAdvance } from "./receipt-undelivered.js";
 import { canEmailInvoice } from "./invoice-email-contact.js";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
@@ -480,6 +481,7 @@ export function mountTransactionReceiptApi(
         } else if (
           ticket.corrects?.replacement === true ||
           (await owesUndeliveredAdvance(tx, id)) ||
+          (await owesFirstPaper(tx, id)) ||
           (await owesInvoiceMadeFromReceipt(tx, id))
         ) {
           const original = await enqueueOriginalReceipt(tx, cfg, ticket, id, {

@@ -63,6 +63,8 @@ export interface CorrectionDue {
   /** Where the box would email it with no choice; absent when this device may not see it. */
   emailedTo?: string;
 }
+/** A correction Finish table filed and could only list under Alerts. */
+export type ListedCorrection = CorrectionDue & { saleId: string };
 /** A printer a full invoice can be sent to (`InvoicePrinterChoice`,
  * `apps/server/src/document-printer-offers.ts`). */
 export interface InvoicePrinterChoice {

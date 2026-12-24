@@ -102,7 +102,8 @@ export class BillRefundDelivery {
     const needed = needsReceiptChoice(offer.mayPrint, offer.equipment);
     if (!offer.emailAvailable) return needed ? "none" : "hidden";
     if (!offer.mayPrint) return "email";
-    return needed || offer.correctionDue.emailedTo ? "both" : "hidden";
+    // Filed by Finish table already, the document waits on this choice even with a printer picked.
+    return needed || offer.extra === null || offer.correctionDue.emailedTo ? "both" : "hidden";
   }
 
   #address({ email }: RefundDeliveryDraft) {

@@ -1,6 +1,10 @@
 import { ref } from "lit/directives/ref.js";
 import { revealDeliveryAddress } from "./pay-delivery.js";
-import { renderDeviceSheet, type PayDeviceSheetInputs } from "./pay-device-sheet.js";
+import {
+  deviceSheetHeadingStyles,
+  renderDeviceSheet,
+  type PayDeviceSheetInputs,
+} from "./pay-device-sheet.js";
 import { isValidEmail } from "@waitron/shared";
 import { deliveryChoice } from "@waitron/ui/src/components/wt-delivery-choice.js";
 import { state } from "lit/decorators.js";
@@ -37,14 +41,8 @@ export class TillDeferredCloseDialog extends LitElement {
   static override styles = [
     baseStyles,
     helpAnchorStyles,
+    deviceSheetHeadingStyles,
     css`
-      wt-dialog::part(heading-row) {
-        width: 100%;
-        align-items: center;
-        justify-content: space-between;
-        padding-inline-end: 0;
-      }
-
       .body {
         display: flex;
         flex-direction: column;

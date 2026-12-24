@@ -230,7 +230,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
         margin-block: var(--wt-space-2);
       }
 
-      [data-settlement-choice] {
+      :is([data-settlement-choice], [data-print-undelivered]) {
         margin-block-end: var(--wt-space-2);
       }
     `,
@@ -259,6 +259,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
   @property({ attribute: false }) paidTendered?: string;
   @property({ type: Boolean }) newSale = false;
 
+  @state() private printed = false;
   @state() private paidDelivery = false;
   @state() private choice: "receipt" | "invoice" = "receipt";
 
@@ -344,6 +345,8 @@ export class TillSettlementDocumentDialog extends TillTicketView {
   /** Until a choice is tapped, the choice follows the result's document. */
   override willUpdate(changed: PropertyValues<this>): void {
     super.willUpdate(changed);
+    if (changed.get("undelivered"))
+      [this.printed, this.deliveryBusy, this.actionError] = [false, false, ""];
     if (this.shadowRoot?.activeElement?.hasAttribute("data-check-pending"))
       void this.renderRoot.querySelector("till-paid-screen")?.focusBack({ preserveFocus: true });
     if (this.#tapped || !changed.has("result") || this.result === undefined) return;
@@ -764,6 +767,26 @@ export class TillSettlementDocumentDialog extends TillTicketView {
     `;
   }
 
+  async #printUndelivered(): Promise<void> {
+    const { undelivered } = this;
+    this.deliveryBusy = true;
+    const failed = await undelivered!.print!.send().catch(() => "failed");
+    if (this.undelivered !== undelivered) return;
+    [this.deliveryBusy, this.printed] = [false, !failed];
+    this.actionError = failed ? t("invoice.print_failed") : "";
+  }
+
+  #printButton(printer?: string) {
+    if (printer === undefined) return nothing;
+    return html`<wt-button
+      variant="secondary"
+      data-print-undelivered
+      ?disabled=${this.deliveryBusy}
+      @click=${() => void this.#printUndelivered()}
+      >${fill(t("invoice.print_on"), { printer })}</wt-button
+    >`;
+  }
+
   #undelivered(refund: { refunded: string; why: string }, done: TemplateResult) {
     const emailed = this.emailedTo !== undefined && !originalEmailEnded(this.deliveries);
     const full = deliversAsFullInvoice(this.result);
@@ -780,7 +803,7 @@ export class TillSettlementDocumentDialog extends TillTicketView {
       }}
     >
       ${refundOutcomeLine(refund.refunded)}
-      ${emailed ? nothing : html`<div data-undelivered>${formMessage(refund.why)}</div>`}
+      ${emailed || this.printed ? nothing : html`<div data-undelivered>${formMessage(this.actionError || refund.why)}</div>`}
       ${
         unread
           ? failedReadPanel(
@@ -790,20 +813,22 @@ export class TillSettlementDocumentDialog extends TillTicketView {
                   new CustomEvent("refresh-receipt", { bubbles: true, composed: true }),
                 ),
             )
-          : emailed
-            ? html`<p role="status" data-emailed-to>
+          : emailed || this.printed
+            ? html`<p role="status" ?data-emailed-to=${emailed}>
                 ${
-                  medium === "email" && status === "sent"
-                    ? fill(t("invoice.pay_emailed_to"), { address: this.emailedTo! })
-                    : t(full ? "invoice.delivery_sending" : "paid.receipt_sending")
+                  this.printed
+                    ? t(full ? "invoice.print_queued" : "paid.receipt_printing")
+                    : medium === "email" && status === "sent"
+                      ? fill(t("invoice.pay_emailed_to"), { address: this.emailedTo! })
+                      : t(full ? "invoice.delivery_sending" : "paid.receipt_sending")
                 }
               </p>`
             : this.canPrintReceipt
-              ? this.renderDelivery()
+              ? html`${this.#printButton(this.undelivered?.print?.on)}${this.renderDelivery()}`
               : nothing
       }
       ${renderOpenInvoiceEmailDialog(this, this.emailAction() !== null)}
-      <wt-form-actions slot="footer" .error=${this.actionError}>${done}</wt-form-actions>
+      <wt-form-actions slot="footer">${done}</wt-form-actions>
     </wt-dialog>`;
   }
 

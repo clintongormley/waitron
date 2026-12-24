@@ -180,7 +180,9 @@ describe("a refund that closes a reopened bill, with a choice for the corrected 
     const bill = await overpaidCashBill(full);
     setUp?.();
     const emailed = receipt === TO_CHOSEN && canEmail;
-    const said = emailed ? { way: "emailed", recipient: CHOSEN } : { way: way ?? "printed" };
+    const said = emailed
+      ? { way: "emailed", recipient: CHOSEN }
+      : { way: way ?? "printed", ...(way && { saleId: expect.any(String) }) };
     const app = canEmail ? emailing() : venue().app;
     const submissionId = randomUUID();
 

@@ -1,4 +1,4 @@
-import { html, type TemplateResult } from "lit";
+import { css, html, type TemplateResult } from "lit";
 import type { WtRowActions } from "@waitron/ui";
 import "./device-sheet.js";
 import { listedRole } from "./equipment-dialog.js";
@@ -24,6 +24,23 @@ export interface PayDeviceSheetInputs {
   readonly fixedReader: FixedReader | null;
   readonly invoicePrinter: SheetInvoicePrinter | null;
 }
+
+export interface DeviceSheetSource {
+  devices(panelInset: number): PayDeviceSheetInputs;
+  pick: (event: CustomEvent<PayEquipmentPick>) => void;
+  sticker: (event: CustomEvent<EquipmentCode>) => void;
+  askNfc(): void;
+}
+
+/** Puts the sheet's button, in a `wt-dialog`'s `help` slot, at the end of the heading. */
+export const deviceSheetHeadingStyles = css`
+  wt-dialog::part(heading-row) {
+    width: 100%;
+    align-items: center;
+    justify-content: space-between;
+    padding-inline-end: 0;
+  }
+`;
 
 export function offerReaderChoice(
   host: PayDeviceSheetInputs & { takesReaderCard: boolean },

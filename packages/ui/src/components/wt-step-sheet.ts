@@ -35,7 +35,7 @@ import {
   stepSheetRules,
 } from "./menu-sheet-styles.js";
 import { watchLastLine } from "./menu-sheet-last-line.js";
-import { carryVeilOn, fadeCarriedVeilOut, openSheetAround } from "./menu-sheet-veil.js";
+import { carryVeilOn, fadeCarriedVeilOut, inOwnSheet, openSheetAround } from "./menu-sheet-veil.js";
 
 const SWIPE_CLOSE_PX = 60;
 
@@ -464,8 +464,9 @@ export class WtStepSheet extends LitElement {
     this.#swipe?.disconnect();
     if (this.grip)
       this.#swipe = new Gestures(this.grip, {
-        panEnd: ({ travelX, travelY }) => {
+        panEnd: ({ target, travelX, travelY }) => {
           if (
+            !inOwnSheet(target as Node, this.grip) &&
             !this.hasAttribute("data-sheet-panel") &&
             !this.hasAttribute("data-form-wide") &&
             travelY >= SWIPE_CLOSE_PX &&

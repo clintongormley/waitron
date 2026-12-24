@@ -2647,6 +2647,8 @@ repair permanently refused. An expired or unusable reserved CA still refuses.
 `enqueueOriginalReceipt` keeps a sale's existing original job for both F1 and F2, including failed
 jobs. When the receipt helper resolves no printer, it adds no job. Deleting an original's printer
 retains that original's history; an explicit reprint can send a marked copy to its replacement.
+`POST /api/transactions/:saleId/reprint` also prints the original of a receipt recorded as not
+delivered while `owesFirstPaper` (`apps/server/src/owed-receipts.ts`) holds for it.
 The printer-job action makes a marked copy of a completed original on an active receipt printer.
 An original that printed or has an active retry blocks another original retry. Exhausted attempts
 without one of those reservations may retry on their retained printer or another active printer.

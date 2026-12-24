@@ -621,6 +621,7 @@ Se está dispoñible, **Efectivo** xa está seleccionado. Para devolver os carto
 Se a xanela de devolución ofrece as dúas opcións, escolle **Imprime o tícket**
 ou **Envía por correo**. Se o último tícket se enviou por correo e non se imprimiu, o enderezo xa
 aparece escrito. Se o tícket non se imprime nin se envía, aparece en **Avisos** do panel de control.
+Se este punto de venda non ten impresora de tíckets, preme a icona de pagamento sen contacto na parte superior da xanela de devolución e escolle unha.
 
 Se un cambio deixase o total da conta por debaixo da suma dos pagamentos con tícket ou factura
 de seu, [devolve a diferenza neses documentos](table-service.md#give-money-back) antes de volver
@@ -761,7 +762,7 @@ este dispositivo non admite, a xanela indica **Este dispositivo non pode devolve
 Ao pechar a mesa, Waitron retira os pratos que escolliches devolver de cada conta pagada. Se o último
 tícket se enviou por correo e non se imprimiu, e o servidor pode enviar correos, envía o tícket
 rectificativo por correo; se non, imprímeo. Se non pode saír de ningunha das dúas formas, aparece en
-**Avisos** do panel de control ata que se envía desde a xanela **Devolución** ou se imprime desde **Busca unha conta ou tícket** nun punto de
+**Avisos** do panel de control ata que se imprime ou se envía desde a xanela **Devolución** ou **Documento para o cliente** ou se imprime desde **Busca unha conta ou tícket** nun punto de
 venda con impresora de tíckets.
 En **Devolución**, escolle unha conta cun importe pagado de máis para devolver a diferenza.
 Se só hai unha, a xanela de devolución ábrese directamente.

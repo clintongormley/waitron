@@ -10,7 +10,6 @@ import { refundedText, type RefundNotice } from "../widgets/payment-taken.js";
 import { receiptPrinterFault } from "./receipt-printer-note.js";
 import type { RefundActions, RefundHost } from "./till-bill-refund.js";
 import { deliversAsFullInvoice } from "./ticket-delivery.js";
-import type { TillDocumentDelivery } from "./till-document-delivery.js";
 
 const chosenAddress = ({ receipt: chosen }: BillRefunding) =>
   typeof chosen === "object" && chosen.medium === "email" ? chosen.recipient : undefined;
@@ -26,14 +25,24 @@ export function refundReceiptRequest({ receipt, deliveryOptions }: BillRefunding
   return deliveryOptions?.correctionDue && receipt && receipt !== "none" ? { receipt } : {};
 }
 
+const printerFault = (equipment: DeviceEquipment | null, full: boolean) =>
+  receiptPrinterFault(
+    equipment?.roles.find((each) => each.role === "receipt"),
+    full ? "document.no_receipt_printer_assigned_invoice" : "document.no_receipt_printer_assigned",
+  );
+
+const listedToPrint = ({ found, receipt: chosen }: BillRefunding) =>
+  chosen !== "none" && chosen?.medium !== "email" ? found?.receiptListed : undefined;
+
 /** Sends what the refund leaves due and the box did not; resolves to what became of the document. */
 export async function deliverAfterRefund(
   open: BillRefunding,
   prior: BillBalance | null | undefined,
   { balance, receipt: did }: BillRefundResult,
-  { documentDelivery }: { documentDelivery: TillDocumentDelivery },
-  { operatorSession }: { operatorSession: number },
+  app: Pick<RefundHost, "documentDelivery" | "equipment">,
+  { api, operatorSession, mayPrintReceipt }: RefundActions,
 ): Promise<BillRefundResult["receipt"]> {
+  const { documentDelivery } = app;
   const correctionDue = open.deliveryOptions?.correctionDue;
   if (open.receipt || correctionDue || did) documentDelivery.payEmail.clear(open.billId);
   const settled = prior && prior.status !== "settled" && balance.status === "settled";
@@ -45,6 +54,11 @@ export async function deliverAfterRefund(
     return (await withinLimit(send, READ_LIMIT_MS)) ? undefined : { way: "listed" };
   }
   if (settled) void documentDelivery.printOwedReceipt(open.billId);
+  const toPrint = listedToPrint(open);
+  if (toPrint && mayPrintReceipt && !printerFault(app.equipment(), toPrint.fullInvoice)) {
+    const print = () => api.reprintTransaction(toPrint.saleId).then(() => true);
+    if (await withinLimit(print, READ_LIMIT_MS).catch(() => false)) return undefined;
+  }
   return listed ?? did;
 }
 
@@ -72,37 +86,32 @@ export function refundMessage({ found }: BillRefunding, did: string, why?: strin
 }
 
 /** Whether staff have yet to be told that the document is listed as not delivered. */
-function tellsUndelivered(
-  { receipt: chosen }: BillRefunding,
-  did: BillRefundResult["receipt"],
-  mayPrint: boolean,
-): boolean {
-  if (did?.way !== "listed" || chosen === "none") return false;
+function tellsUndelivered({ receipt: chosen }: BillRefunding, mayPrint: boolean): boolean {
+  if (chosen === "none") return false;
   // A till that may not print is told unless the sheet offered it an address, left blank.
   return mayPrint || chosen?.medium !== "print";
 }
 
 /** Why the document was not delivered, `ticket` null when it could not be read. */
 function undeliveredText(
-  { receipt: chosen, deliveryOptions, found }: BillRefunding,
+  open: BillRefunding,
   ticket: TillSaleResult | null,
   mayPrint: boolean,
   equipment: DeviceEquipment | null,
 ): string {
+  const { receipt: chosen, deliveryOptions, found } = open;
   const full = ticket
     ? deliversAsFullInvoice(ticket)
     : (found?.receiptListed ?? deliveryOptions?.correctionDue)?.fullInvoice === true;
+  const unsent = t(full ? "invoice.corrective_not_delivered" : "paid.receipt_not_sent");
   if (!mayPrint) {
     // Asked for no address, the box lists it without trying email.
-    if (typeof chosen !== "object")
-      return t(full ? "invoice.corrective_not_delivered" : "paid.receipt_not_sent");
+    if (typeof chosen !== "object") return unsent;
     return t(full ? "customer_change.correction_unsendable" : "payment.receipt_no_way");
   }
   const role = equipment?.roles.find((each) => each.role === "receipt");
-  const fault = receiptPrinterFault(
-    role,
-    full ? "document.no_receipt_printer_assigned_invoice" : "document.no_receipt_printer_assigned",
-  );
+  const fault = printerFault(equipment, full);
+  if (!fault && found?.receiptListed && !listedToPrint(open)) return unsent;
   if (!fault) return t(full ? "invoice.print_failed" : "paid.receipt_failed");
   // The fault's own words for a printer that is off call the document a ticket.
   return full && fault.kind === "off"
@@ -113,24 +122,32 @@ function undeliveredText(
 /** For a document still listed, what opens it, or only why it did not go when it cannot be shown. */
 export async function undeliveredDocument(
   open: BillRefunding,
+  prior: BillBalance | null | undefined,
   delivered: ReturnType<typeof deliverAfterRefund>,
   refunded: string,
   app: RefundHost,
   actions: RefundActions,
 ) {
   const { api, operatorSession, mayPrintReceipt: mayPrint } = actions;
-  if (!tellsUndelivered(open, await delivered, mayPrint)) return {};
+  const did = await delivered;
+  if (did?.way !== "listed" || !tellsUndelivered(open, mayPrint)) return {};
   const ticket = await readPendingTicket(api, open.billId);
   if (api !== actions.api || operatorSession !== actions.operatorSession) return {};
   const why = undeliveredText(open, ticket, mayPrint, app.equipment());
   const moved = open.surface === "table" && !open.found && actions.activeTabId !== open.billId;
   if (ticket === null || moved) return { why };
+  const saleId = open.found?.receiptListed?.saleId ?? did.saleId;
+  const printer = app.equipment()?.roles.find(({ role }) => role === "receipt")?.resolved;
+  const send = () =>
+    saleId ? api.reprintTransaction(saleId, undefined, printer!.id) : api.printReceipt(open.billId);
+  const print = printer?.available &&
+    (saleId || (prior && !prior.saleId)) && { print: { on: printer.name, send } };
   const show = (startsSale = false) =>
     app.showDocument(open.billId, ticket, {
       surface: open.surface,
       cashChange: null,
       returnTo: open.billId,
-      undelivered: { refunded, why },
+      undelivered: { refunded, why, ...print },
       ...(open.surface === "counter" && !startsSale && { keepsBasket: true as const }),
     });
   return { show };

@@ -57,6 +57,7 @@ import {
   type BillRefundOutcome,
 } from "./refund-outcome.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
+import type { DeviceSheetSource } from "../widgets/pay-device-sheet.js";
 import "../widgets/bill-refund-dialog.js";
 
 export interface BillRefundRefusal {
@@ -300,6 +301,7 @@ export function renderBillRefunding(view: {
   takesCash: boolean;
   mayPrint: boolean;
   equipment: DeviceEquipment | null;
+  deviceSheet: DeviceSheetSource;
   invoices: ReturnType<PrintBillHost["payInvoiceFacts"]>;
   permissions: readonly string[];
   approvers?: StaffMember[];
@@ -349,6 +351,10 @@ export function renderBillRefunding(view: {
       .overpaid=${overpaid && { ...overpaid, bill, excessOnly }}
       .takesCash=${view.takesCash}
       .receiptOffer=${refundReceiptOffer(view)}
+      .devices=${view.deviceSheet.devices(overpaid ? 0 : view.panelInset)}
+      @pay-equipment-pick=${view.deviceSheet.pick}
+      @pay-equipment-sticker=${view.deviceSheet.sticker}
+      @pay-equipment-nfc=${view.deviceSheet.askNfc}
       .terminal=${open.terminal}
       .refusal=${open.refusal}
       .busy=${open.busy}
@@ -406,6 +412,7 @@ export interface RefundHost {
   panelInset(open: BillRefunding): number;
   takesCash(): boolean;
   equipment(): DeviceEquipment | null;
+  readonly deviceSheet: DeviceSheetSource;
   hasLeftCounterOrder(id: string, session: number): boolean;
   openPay(order: PayingOrder | undefined, current: () => boolean): Promise<BillPaying | null>;
   openReceipt(open: BillPaying, saleId: string): void;
@@ -487,6 +494,7 @@ export class BillRefunds {
         takesCash: this.app.takesCash(),
         mayPrint: this.actions.mayPrintReceipt,
         equipment: this.app.equipment(),
+        deviceSheet: this.app.deviceSheet,
         invoices: this.actions.payInvoiceFacts(),
         permissions: this.actions.permissions,
         approvers: this.app.refundApprovers,
@@ -915,6 +923,7 @@ export class BillRefunds {
     if (refunded.method === "cash" && returned !== "0.00" && refunded.state === "completed")
       refunded.amount = moneyPlus(returned, refunded.amount);
     const did = refundedText(refunded);
+    const unsent = () => undeliveredDocument(open, prior, delivered, did, this.app, this.actions);
     const current = open.live?.current ?? paying?.openingRefund;
     if (paying !== null && !paying.openingRefund)
       this.app.billPaying = { ...paying, balance: result.balance, taken: null, refunded };
@@ -928,7 +937,7 @@ export class BillRefunds {
         this.app.closeBillPaying();
       }
       const said = open.found?.table ? this.app.say(did) : undefined;
-      const { show, why } = await undeliveredDocument(open, delivered, did, this.app, this.actions);
+      const { show, why } = await unsent();
       if (show) this.app.unsay(said);
       const sale = this.app.hasLeftCounterOrder(open.billId, open.visit)
         ? show?.()
@@ -944,7 +953,7 @@ export class BillRefunds {
       paying !== null && !paying.openingRefund && this.app.billPayingNow(paying.id) === null;
     this.app.refundClosed(open.billId, open.payId, listClosed ? null : result.balance);
     const said = listClosed ? this.app.say(did) : undefined;
-    const { show, why } = await undeliveredDocument(open, delivered, did, this.app, this.actions);
+    const { show, why } = await unsent();
     if (show) this.app.unsay(said);
     show?.();
     if (why) this.app.say(listClosed ? `${did} ${why}` : why);

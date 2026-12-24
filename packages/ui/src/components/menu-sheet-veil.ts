@@ -1,4 +1,5 @@
 import { layerGone, layerLeaving } from "../leaving-layer.js";
+import { renderedParent } from "../tabbable.js";
 import type { WtStepSheet } from "./wt-step-sheet.js";
 
 /** Goes on with the fade `from`'s veil is part-way through, if it is, on the layer `to` that takes
@@ -47,4 +48,11 @@ export function openSheetAround(menu: Element): WtStepSheet | undefined {
   const around = menu.parentElement?.closest("wt-row-actions")?.shadowRoot;
   const sheet = around?.querySelector<WtStepSheet>("wt-step-sheet[action-sheet]");
   return sheet?.open ? sheet : undefined;
+}
+
+/** Whether `node`, inside `area`, is drawn in a sheet opened from there, such as a menu's own. */
+export function inOwnSheet(node: Node, area: Node): boolean {
+  for (let at = renderedParent(node); at && at !== area; at = renderedParent(at))
+    if ((at as Element).localName === "wt-step-sheet") return true;
+  return false;
 }

@@ -3,6 +3,7 @@ import type {
   EquipmentItem,
   RoleEquipment,
 } from "../src/api/device-session-api.js";
+import type { PayDeviceSheetInputs } from "../src/widgets/pay-device-sheet.js";
 
 export function equipmentItem(
   id: string,
@@ -52,3 +53,15 @@ export function twoReaderEquipment(reader: EquipmentItem | null): DeviceEquipmen
     ],
   };
 }
+
+export const noPrinter: DeviceEquipment = { roles: [roleOf("receipt", null, [BAR_PRINTER])] };
+const idle = { equipmentSaving: null, equipmentErrors: {}, notice: null, nfcPermission: null };
+const noReader = { readerReason: null, readerHint: null, fixedReader: null, nfcUnavailable: false };
+export const devicesWith = (equipment: DeviceEquipment): PayDeviceSheetInputs => ({
+  ...idle,
+  ...noReader,
+  panelInset: 0,
+  equipment,
+  capabilities: ["print-receipt"],
+  invoicePrinter: null,
+});

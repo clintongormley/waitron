@@ -574,6 +574,7 @@ en esa cuenta. Si está disponible, **Efectivo** ya está seleccionado. Para dev
 Si la ventana de devolución ofrece las dos opciones, elige **Imprimir ticket** o
 **Enviar por correo**. Si el último ticket se envió por correo y no se imprimió, la dirección aparece
 rellenada. Si el ticket no se imprime ni se envía, aparece en **Avisos** del panel.
+Si este punto de venta no tiene impresora de tickets, pulsa el icono sin contacto de la parte superior de la ventana de devolución y elige una.
 
 Si un cambio dejara la cuenta por debajo del total de los pagos con ticket o factura propios, [devuelve
 la diferencia en esos documentos](table-service.md#give-money-back) antes de volver a intentarlo.
@@ -707,7 +708,7 @@ acepta, la ventana dice **Este dispositivo no puede devolver este pago.**
 Cuando la mesa se cierra, a cada cuenta pagada se le quitan los platos que has elegido devolver, y su
 ticket corregido se envía por correo si el último ticket de la cuenta se envió así y no se imprimió, y
 el servidor puede enviar correo; si no, se imprime. Si no puede salir de ninguna de las dos formas,
-aparece en **Avisos** del panel hasta que se envía desde la ventana **Devolución** o se imprime desde **Buscar cuenta o ticket** en una caja con
+aparece en **Avisos** del panel hasta que se imprime o se envía desde la ventana **Devolución** o **Documento para el cliente** o se imprime desde **Buscar cuenta o ticket** en una caja con
 impresora de tickets. Una ventana **Devolución** muestra cada una de esas cuentas que ahora está
 pagada de más; elige una para devolver la diferencia. Si solo hay una, se abre directamente.
 

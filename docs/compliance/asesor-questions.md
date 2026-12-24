@@ -2382,6 +2382,11 @@ own when none was chosen (`print_jobs.page_language`; `laidOutAgain`,
 **Source update, 2026-12-03.** For (d), the till's Print receipt handler is now
 [`onPrintReceipt`](../../apps/till/src/screens/till-document-delivery.ts).
 
+**Source update, 2026-12-24 (A2011).** For (d), a receipt or correction recorded as not delivered
+prints as the original the first time staff print it from **Find a bill**, unless an email of it has
+gone or may still arrive, and so does a correction printed after a refund (`owesFirstPaper`,
+`apps/server/src/owed-receipts.ts`). The bill's own Reprint (`reprintSale`) still prints **DUPLICADO**.
+
 > **(a)** En un establecimiento de hostelería que expide **facturas simplificadas**, cuando varios
 > clientes comparten mesa y desean cada uno su propio justificante, ¿es conforme a derecho expedir una
 > **factura simplificada independiente por cada cliente**, documentando cada una los consumos que se le
