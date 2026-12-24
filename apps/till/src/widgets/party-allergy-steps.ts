@@ -1,8 +1,7 @@
-import { allergyGuestName } from "@waitron/shared";
 import { css, html, nothing } from "lit";
 import { allergenIcons } from "@waitron/ui";
 import type { AllergyDish, AllergyGuestInput } from "@waitron/module";
-import { allergenLabel, type ProductAllergens } from "@waitron/shared";
+import { allergyGuestName, allergenLabel, type ProductAllergens } from "@waitron/shared";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { dishAllergyClash } from "../state/party-allergy.js";
 import { dishQuantityText, storedExtraLabel } from "./dish-format.js";

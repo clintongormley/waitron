@@ -1,4 +1,3 @@
-import { allergyGuestName } from "@waitron/shared";
 import { guestAllergyQuestion } from "@waitron/ui/src/guest-allergy-question.js";
 import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { LitElement, html, nothing, type PropertyValues } from "lit";
@@ -25,7 +24,13 @@ import type {
   AllergyPatch,
   PartyAllergyRead,
 } from "@waitron/module";
-import { canonicalAllergens, allergenKinds, type Kind, allergenName } from "@waitron/shared";
+import {
+  allergyGuestName,
+  canonicalAllergens,
+  allergenKinds,
+  type Kind,
+  allergenName,
+} from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import { type WtStepSheetDismissReason } from "@waitron/ui/src/components/wt-step-sheet.js";

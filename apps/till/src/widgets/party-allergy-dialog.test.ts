@@ -162,6 +162,8 @@ describe("A669 refreshed editor recovery", () => {
     expect(el.shadowRoot!.textContent).toContain(name);
     await click(el, '[data-edit="0"]');
     expect(el.shadowRoot!.querySelector<WtInput>('[name="guest-0-who"]')!.value).toBe(name);
+    await fill(el, "guest-0-who", "Online 12");
+    expect(el.shadowRoot!.querySelector<WtInput>('[name="guest-0-who"]')!.value).toBe("Online 12");
     await fill(el, "guest-0-who", name + "x");
     await fill(el, "guest-0-who", name);
     await fill(el, "guest-0-note", "Separate pan");

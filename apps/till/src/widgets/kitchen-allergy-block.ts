@@ -1,10 +1,14 @@
-import { allergyGuestName } from "@waitron/shared";
 import { dangerIcon } from "@waitron/ui/src/danger-panel.js";
 import type { HeldAllergies } from "../api/station-queue-types.js";
 import { kitchenNoteLine } from "./row-text.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import type { KitchenAllergyBlock } from "@waitron/module";
-import { type AllergenMap, allergenLabel, conjunctionList } from "@waitron/shared";
+import {
+  allergyGuestName,
+  type AllergenMap,
+  allergenLabel,
+  conjunctionList,
+} from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 
 export const kitchenAllergyStyles = css`
