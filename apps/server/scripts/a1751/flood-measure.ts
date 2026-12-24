@@ -672,6 +672,8 @@ async function flood(planFile: string, resultFile: string) {
       }
     } while (!stopping && !once);
   };
+  // Waiting for a signal does not keep a process alive once a burst's last reply is in.
+  setInterval(() => {}, 1000);
   const { perMinute } = plan;
   if (perMinute) {
     const sent: Record<string, number> = (result.sent = {});
