@@ -6,7 +6,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import { leavingSheet } from "../widgets/leaving-sheet.js";
 import { MONEY_SCALE, compareDecimal, decimal, subtractDecimal, toScale } from "@waitron/shared";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
-import type { UnservedDish } from "../api/finish-table-types.js";
+import type { FinishTableAnswer, UnservedDish } from "../api/finish-table-types.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { CancellationRead } from "../api/line-cancel-types.js";
 import type { BillBalance, KeepAsTipAsk } from "../api/payments-api.js";
@@ -301,8 +301,12 @@ export class FinishTable {
     return this.host.orderParty === null;
   }
 
-  /** Finish took the dishes off and left the table open for the money to go back. */
-  async #refundThenFinish(asked: BillComposition): Promise<void> {
+  /** Finish took the dishes off and left the table open for the money to go back. Refund opens by
+   * itself only at an amount the box `answered`. */
+  async #refundThenFinish(
+    asked: BillComposition,
+    answered: FinishTableAnswer["refunds"],
+  ): Promise<void> {
     const open = { ...overpaidFinish(asked), refunding: true, thenFinish: true as const };
     this.#overpaid = open;
     await this.#readAfterFinishRefused(asked.visit, true);
@@ -311,7 +315,8 @@ export class FinishTable {
     if (this.#overpaid !== open) return;
     const [only, ...others] = open.balances;
     const excess = overpaidOf(only?.[1] ?? null);
-    if (excess !== null && others.length === 0 && !open.retry)
+    const told = answered?.find(({ billId }) => billId === only?.[0])?.overpaid;
+    if (excess !== null && excess === told && others.length === 0 && !open.retry)
       return this.#settleOverpaid(open, only![0], excess, "refund");
     open.refunding = false;
     this.host.update();
@@ -642,7 +647,8 @@ export class FinishTable {
       );
       if (!this.host.finishCurrent(asked)) return;
       this.closeFinishTable();
-      if (answer.state === "open") return void (await this.#refundThenFinish(asked));
+      if (answer.state === "open")
+        return void (await this.#refundThenFinish(asked, answer.refunds));
       const bills = (answer.refunds ?? []).map((bill) => ({
         ...bill,
         label:

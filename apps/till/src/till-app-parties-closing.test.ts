@@ -1952,14 +1952,16 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     const oneBill = (pays = [account, rest], extra = 780) => [{ id: "wo-4", pays, extra }];
     /** The box, for bills each `extra` over once Finish takes a dish off: it leaves the table open
      * until the bills paid on account are not over, and offers one payment that holds all of it,
-     * else ordinary ones first. `after` is how a refund ends: "unfiled" or "pending". */
+     * else ordinary ones first. `after` is how a refund ends: "unfiled" or "pending". Another till
+     * then takes `more` off the first bill. */
     async function finished(
       bills: { id: string; pays: Pay[]; extra: number }[],
       {
         after = "",
+        more = 0,
         may = ["take-cash", "hand-keyed-card-payment"],
         ...overrides
-      }: { after?: string; may?: string[]; [method: string]: unknown } = {},
+      }: { after?: string; more?: number; may?: string[]; [method: string]: unknown } = {},
     ) {
       const box = { after, finished: false };
       const over = new Map(bills.map(({ id, extra }) => [id, extra]));
@@ -2044,7 +2046,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
           box.finished = true;
           const open = bills.some(({ id }) => balance(id).status === "open");
           if (!command && open) throw { code: "party.bill_outstanding" };
-          return { state: open ? "open" : "closed" };
+          const refunds = bills.map(({ id }) => ({ billId: id, overpaid: euros(over.get(id)!) }));
+          if (more) over.set(bills[0]!.id, (bills[0]!.extra += more));
+          return open ? { state: "open", refunds } : { state: "closed" };
         }),
         getPartyBills: vi.fn(async (partyId: string) =>
           bills.map(({ id }) => ({
@@ -2150,15 +2154,19 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       expect(finishDialog(el)!.refunds).toEqual({ "line-1": "2.20" });
     });
 
-    it("keeps the table open, with Refund and no Keep, when the window is closed", async () => {
-      const { el } = await finished(oneBill());
+    it.each([
+      ["its window is closed", 0, "7.80"],
+      ["another till took 1.20 more off, opening no window", 120, "9.00"],
+    ])("keeps the table open, with Refund and no Keep, when %s", async (_, more, over) => {
+      const { el } = await finished(oneBill(), { more });
       const reads = vi.mocked(api.getTabLines).mock.calls.length;
       await choose(el, true);
-      await expect.poll(() => refundWindow(el)?.suggested).toBe("7.80");
+      await expect.poll(() => refundWindow(el)?.suggested ?? said(el)[0]).toContain(over);
       expect(vi.mocked(api.getTabLines).mock.calls.length).toBeGreaterThan(reads);
-      refundWindow(el)!.shadowRoot!.querySelector<HTMLElement>("[data-refund-close]")!.click();
+      expect(refundWindow(el) === null).toBe(more > 0);
+      refundWindow(el)?.shadowRoot!.querySelector<HTMLElement>("[data-refund-close]")!.click();
       await expect.poll(() => inSheet(el, "[data-give-back]")?.disabled).toBe(false);
-      expect(said(el)).toEqual(["Bill 1 is overpaid by €7.80."]);
+      expect(said(el)).toEqual([`Bill 1 is overpaid by €${over}.`]);
       expect(inSheet(el, "[data-keep-as-tip]")).toBeNull();
       expect(api.finishTable).toHaveBeenCalledTimes(2);
     });
