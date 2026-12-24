@@ -171,6 +171,12 @@ describe("server-first workflow routing", () => {
       new URL("../.github/workflows/server-health.yml", import.meta.url),
       "utf8",
     );
+    const job = parse(workflow).jobs.check;
+    expect(job["timeout-minutes"]).toBeGreaterThan(
+      job.steps.reduce((sum, step) => sum + (step["timeout-minutes"] ?? 0), 0),
+    );
+    expect(workflow.indexOf("mjs check")).toBeLessThan(workflow.indexOf("mjs recover-stranded"));
+    expect(workflow).toContain("node scripts/ci-server-health.mjs recover-stranded");
     expect(workflow).toContain("node scripts/ci-server-health.mjs check");
     expect(workflow).toContain("node scripts/ci-server-health.mjs recover-planners");
     expect(workflow).toContain("HOSTED_ATTEMPTS: ${{ vars.DISPOSABLE_TESTS_HOSTED_ATTEMPTS }}");

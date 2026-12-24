@@ -492,6 +492,21 @@ resume cancelled runs from history alone. Age, nominal schedule and cancellation
 about twelve minutes; GitHub's own queue can add more. Qualify server placement with an owned guest tool/history/API check and an
 owned unavailable-label PR drill; rerunning an unrelated failing job is not that proof.
 
+The `recover-stranded` step checks first attempts of owned CI runs. A server job other than `changes` must have
+waited over 30 minutes without a runner, and a server job in a later-created run must have
+started after that wait began. It looks at queued and running CI runs and, when needed,
+the jobs of up to ten newer owned runs among the last 100 completed runs. This limit applies
+across the pass. Runs without server jobs count, so it can miss a pickup. It rereads the run
+and its jobs before cancelling. An assigned
+or running job stops recovery, including one on GitHub. Another job could start after the read.
+For pull requests it checks before cancellation and again before retry that at least one linked
+pull request is open in this repository at the same commit, with its branch here too.
+After cancellation it asks GitHub to retry failed jobs for one run per pass. Check earlier
+failures in the first attempt even if the retry passes. The step lists failures and assigned
+jobs that timed out or were cancelled. If cancellation ends with another result or GitHub
+refuses the retry, the step reports the run number for manual intervention. If the pass
+stops after cancellation, check the run manually. Later passes skip completed runs.
+
 The following `check` command reads the queue without changing runs. A server job waiting five
 minutes without a runner raises `SERVER STUCK` unless a capacity observation less than five minutes
 old establishes a full pool, the same run started a server job within the last five minutes, or

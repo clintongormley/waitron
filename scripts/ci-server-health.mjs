@@ -299,6 +299,12 @@ export async function serverHealth(options, unavailable, staleQueuedCount, plann
         serverLabel(job, repositoryId, prefix || "dt", run.id, run.run_attempt),
       );
     }
+    if (options.strandedOnly) {
+      options.observe(run, jobs);
+      const waiting = jobs.filter((job) => strandedJob(options, run, job));
+      if (run.run_attempt === 1 && waiting.length) waitingRuns.push({ ...run, waiting });
+      continue;
+    }
     running += jobs.filter(assigned).length;
     recentPickups.push(...jobs.filter((job) => pickedUpRecently(job, now)));
     for (const job of jobs) {
@@ -568,6 +574,16 @@ function stalledMutation(options, run, jobs) {
   });
 }
 
+function strandedJob({ repositoryId, prefix = "dt", now = Date.now() }, run, job) {
+  return (
+    job.name !== "changes" &&
+    job.status === "queued" &&
+    !job.runner_id &&
+    now - waitingSince(job) > 1_800_000 &&
+    serverLabel(job, repositoryId, prefix, run.id, 1)
+  );
+}
+
 export async function recoverServer(options) {
   const { request, repository, wait = delay, plannersOnly = false, mutationOnly = false } = options;
   const capacity = plannersOnly ? currentServerCapacity(options).current : undefined;
@@ -580,35 +596,82 @@ export async function recoverServer(options) {
     }
     return { retried: [] };
   }
+  const { strandedOnly } = options;
+  const failedOnly = mutationOnly || strandedOnly;
+  const pickups = [];
+  const observe = (run, jobs) => {
+    for (const job of jobs)
+      if (job.runner_id > 0 && Date.parse(job.started_at) <= (options.now ?? Date.now()))
+        pickups.push({ created: Date.parse(run.created_at), started: Date.parse(job.started_at) });
+  };
   const retried = [],
     preserved = [],
     state = await serverHealth(
       {
         ...options,
+        observe,
         onUnreadableJob: plannersOnly ? (message) => options.report?.(message) : undefined,
       },
       undefined,
       undefined,
       plannersOnly ? (message) => options.report?.(`Planner ${message}`) : undefined,
     );
-  if (
-    !mutationOnly &&
-    !plannersOnly &&
-    state.stuck.length &&
-    (await completedServerTraffic(options))
-  )
+  if (!failedOnly && !plannersOnly && state.stuck.length && (await completedServerTraffic(options)))
     return { retried };
-  // Mutation runs keep completed reports. Only work still running in this run delays recovery.
-  const oldest = (mutationOnly ? state.waitingRuns : state.stuck).sort(
+
+  const oldest = (failedOnly ? state.waitingRuns : state.stuck).sort(
     (a, b) =>
       Date.parse(a.run_started_at || a.created_at) - Date.parse(b.run_started_at || b.created_at),
   );
+  let completed,
+    remaining = 10;
   for (const run of oldest) {
+    const overtaken = (job) =>
+      pickups.some((p) => p.created > Date.parse(run.created_at) && p.started > waitingSince(job));
+    if (strandedOnly) {
+      const newer = () => run.waiting.some(overtaken);
+      if (!newer()) {
+        completed ??= await inventory(
+          inventoryReader(options),
+          `/repos/${repository}/actions/workflows/ci.yml/runs?status=completed`,
+          "workflow_runs",
+          100,
+        );
+        while (remaining && completed.length && !newer()) {
+          const other = completed.shift();
+          if (
+            owned(other, options.repositoryId) &&
+            oldest.some(
+              (candidate) => Date.parse(other.created_at) > Date.parse(candidate.created_at),
+            )
+          ) {
+            remaining--;
+            observe(other, await serverJobs(options, other));
+          }
+        }
+      }
+      if (!newer()) continue;
+    }
     if (run.run_attempt > 1) {
       preserved.push(run.id);
       continue;
     }
     const path = `/repos/${repository}/actions/runs/${run.id}`;
+    const openHead = async (current) => {
+      for (const { number } of current.pull_requests ?? []) {
+        if (!Number.isSafeInteger(number)) continue;
+        const pull = await request(`/repos/${repository}/pulls/${number}`);
+        if (
+          pull.number === number &&
+          pull.state === "open" &&
+          pull.head?.sha === run.head_sha &&
+          pull.head.repo?.id === options.repositoryId &&
+          pull.base?.repo?.id === options.repositoryId
+        )
+          return true;
+      }
+      return false;
+    };
     let retryRefusal;
     const eligible = async (cancelled = false) => {
       const current = await request(path);
@@ -637,19 +700,42 @@ export async function recoverServer(options) {
           skip("PR link missing or changed");
           return;
         }
-        const pull = await request(`/repos/${repository}/pulls/${current.pull_requests[0].number}`);
-        if (
-          pull.number !== current.pull_requests[0].number ||
-          pull.state !== "open" ||
-          pull.head?.sha !== run.head_sha ||
-          pull.head.repo?.id !== options.repositoryId ||
-          pull.base?.repo?.id !== options.repositoryId
-        ) {
+        if (!(await openHead(current))) {
           skip("PR head changed or identity is not an open owned PR");
           return;
         }
       }
+      if (
+        strandedOnly &&
+        (current.event !== run.event ||
+          !owned(current, options.repositoryId) ||
+          current.workflow_id !== run.workflow_id ||
+          (run.event === "pull_request" && !(await openHead(current))))
+      ) {
+        options.report?.(`Skipped CI run ${run.id}. Run or PR changed.`);
+        return;
+      }
       const jobs = await runJobs(options, current);
+      if (strandedOnly) {
+        if (
+          jobs.some(assigned) ||
+          !jobs.some((job) => strandedJob(options, current, job) && overtaken(job))
+        ) {
+          preserved.push(run.id);
+          return;
+        }
+        const failures = jobs
+          .filter(
+            (job) =>
+              job.conclusion === "failure" ||
+              (job.runner_id > 0 && ["timed_out", "cancelled"].includes(job.conclusion)),
+          )
+          .map((job) => job.id);
+        options.report?.(
+          `Stranded CI run ${run.id}, retry includes earlier failures: ${failures.join(", ") || "none"}.`,
+        );
+        return current;
+      }
       if (mutationOnly) {
         if (current.workflow_id !== run.workflow_id || !stalledMutation(options, current, jobs))
           return;
@@ -702,10 +788,10 @@ export async function recoverServer(options) {
       }
       return current;
     };
-    if (!plannersOnly && !mutationOnly && !(await eligible())) continue;
+    if (!plannersOnly && !failedOnly && !(await eligible())) continue;
     if (
       !plannersOnly &&
-      !mutationOnly &&
+      !failedOnly &&
       !(await serverHealth(options)).stuck.some(
         (current) => current.id === run.id && current.run_attempt === run.run_attempt,
       )
@@ -720,6 +806,11 @@ export async function recoverServer(options) {
       continue;
     }
     if (!current) continue;
+    const beforeCancel = current;
+    if (strandedOnly)
+      options.report?.(
+        `Recovering CI run ${run.id}. If this pass stops before retry, intervention is needed.`,
+      );
     if (plannersOnly)
       options.report?.(
         `Recovering PR run ${run.id}; cancellation/retry pending. If this pass stops, intervention is needed.`,
@@ -744,8 +835,16 @@ export async function recoverServer(options) {
       await wait(5000);
     }
     assert.equal(current.status, "completed", "Stuck run cancellation did not finish");
+    if (strandedOnly && current.conclusion !== "cancelled")
+      throw new Error(
+        `CI run ${run.id} ended with ${current.conclusion} without retry. Manual intervention needed.`,
+      );
     if (current.conclusion === "cancelled") {
       try {
+        if (strandedOnly && run.event === "pull_request" && !(await openHead(beforeCancel))) {
+          options.report?.(`Cancelled CI run ${run.id} is obsolete.`);
+          break;
+        }
         if (plannersOnly) {
           if (!(await eligible(true))) {
             const number = run.pull_requests[0].number;
@@ -763,10 +862,14 @@ export async function recoverServer(options) {
             );
           }
         }
-        await request(path + (mutationOnly ? "/rerun-failed-jobs" : "/rerun"), { method: "POST" });
+        await request(path + (failedOnly ? "/rerun-failed-jobs" : "/rerun"), { method: "POST" });
         retried.push(run.id);
         if (plannersOnly) options.report?.(`Retried PR run ${run.id} on GitHub.`);
       } catch (error) {
+        if (strandedOnly)
+          throw new Error(`Cancelled CI run ${run.id}, intervention needed: ${error.message}`, {
+            cause: error,
+          });
         if (!plannersOnly) throw error;
         if (retryRefusal) plannerSkip(options, run, run.plannerJobs, retryRefusal);
         throw new Error(`Cancelled PR run ${run.id}; intervention needed: ${error.message}`, {
@@ -966,10 +1069,13 @@ export async function healthCommand(command, requestOptions, { report, output, r
         report("Queued workflow inventory was short; unread runs may contain waiting work.");
       else if (!waitingRunIds && !unreadableRuns.length)
         report("No stalled server queue needs attention.");
-    } else if (["recover", "recover-planners", "recover-mutation"].includes(command)) {
+    } else if (
+      ["recover", "recover-planners", "recover-mutation", "recover-stranded"].includes(command)
+    ) {
       const { retried, preserved = [] } = await recoverServer({
         ...options,
         plannersOnly: command === "recover-planners",
+        strandedOnly: command === "recover-stranded",
         mutationOnly: command === "recover-mutation",
         refreshCapacity,
         report,
@@ -981,10 +1087,12 @@ export async function healthCommand(command, requestOptions, { report, output, r
       if (retried.length || !preserved.length)
         report(
           retried.length
-            ? `SERVER STUCK: cancelled and retried runs ${retried.join(", ")} after five minutes without assigned${command === "recover" ? " or recently progressing server" : ""} work.`
+            ? `SERVER STUCK: cancelled and retried runs ${retried.join(", ")} after ${command === "recover-stranded" ? "a server job waited over thirty minutes" : `five minutes without assigned${command === "recover" ? " or recently progressing server" : ""} work`}.`
             : command === "recover-planners"
               ? "No planner was retried."
-              : "No stalled server run needed recovery.",
+              : command === "recover-stranded"
+                ? "No stranded CI run was retried."
+                : "No stalled server run needed recovery.",
         );
     } else {
       assert.equal(command, "probe", "Unknown server health command");
