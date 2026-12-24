@@ -5,7 +5,6 @@ import {
   enumCheck,
   enumType,
   flag,
-  hardwareUnit,
   id,
   json,
   label,
@@ -15,6 +14,7 @@ import {
   table,
   tsString,
 } from "../columns.js";
+import { hardwareUnit } from "../hardware-unit.js";
 import { kitchenStations } from "../kitchen-stations.js";
 import { ticketItems } from "../ticket-items.js";
 import { workingOrders } from "../orders.js";

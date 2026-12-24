@@ -7,7 +7,6 @@ import {
   enumCheck,
   flag,
   enumType,
-  hardwareUnit,
   id,
   json,
   label,
@@ -22,6 +21,7 @@ import {
 } from "./columns.js";
 import { billPayments } from "./bill-payments.js";
 import { devices } from "./devices.js";
+import { hardwareUnit } from "./hardware-unit.js";
 import { persons } from "./identity/persons.js";
 import { nodes } from "./nodes.js";
 import { originChecks, customerSaleSourceColumn } from "./origin.js";

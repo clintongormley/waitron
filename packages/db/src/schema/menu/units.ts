@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { check, unique } from "drizzle-orm/sqlite-core";
-import { count, enumCheck, flag, hardwareUnit, id, json, label, newId, table } from "../columns.js";
+import { count, enumCheck, flag, id, json, label, newId, table } from "../columns.js";
+import { hardwareUnit } from "../hardware-unit.js";
 
 export const units = table(
   "units",

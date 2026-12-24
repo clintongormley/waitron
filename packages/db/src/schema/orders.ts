@@ -6,7 +6,6 @@ import {
   enumCheck,
   enumType,
   flag,
-  hardwareUnit,
   id,
   json,
   label,
@@ -21,6 +20,7 @@ import { menus, products } from "./menus.js";
 import { devices } from "./devices.js";
 import { diningTables } from "./dining-tables.js";
 import { floorZones } from "./floor-zones.js";
+import { hardwareUnit } from "./hardware-unit.js";
 import { kitchenCourses } from "./kitchen-courses.js";
 import { kitchenStations } from "./kitchen-stations.js";
 import { menuItems } from "./menu/menu.js";

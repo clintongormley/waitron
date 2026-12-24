@@ -1,4 +1,4 @@
-import { HARDWARE_UNITS, newRowId } from "@waitron/shared";
+import { newRowId } from "@waitron/shared";
 import { sql, type AnyColumn } from "drizzle-orm";
 import { customType, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
@@ -134,8 +134,6 @@ export const enumCheck = (column: AnyColumn) => {
     sql`, `,
   )})`.inlineParams();
 };
-
-export const hardwareUnit = enumType(HARDWARE_UNITS);
 
 export const jsonShapeCheck = (column: AnyColumn, shape: "array" | "object") =>
   sql`json_valid(${column}) and json_type(${column}) = ${shape}`.inlineParams();
