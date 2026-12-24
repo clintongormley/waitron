@@ -40,3 +40,23 @@ export function readableQuantity(
     ? { quantity: withoutEndZeros(inSmall), unit: small }
     : { quantity: withoutEndZeros(multiplyDecimal(inSmall, THOUSANDTH)), unit: large };
 }
+
+/** The unit a person types an amount in: always grams or millilitres, never kilograms or litres. */
+export function typedUnit(unit: HardwareUnit): HardwareUnit {
+  return unit === "mg" ? unit : PAIRS[unit].small;
+}
+
+/** The amount to save, in `unit`, for one typed in `typedUnit(unit)`. */
+export function storedFromTyped(typed: string, unit: HardwareUnit): string {
+  return rescaled(typed, typedUnit(unit) === unit ? null : THOUSANDTH);
+}
+
+/** The amount to show in a box typed in `typedUnit(unit)`, for one saved in `unit`. */
+export function typedFromStored(stored: string, unit: HardwareUnit): string {
+  return rescaled(stored, typedUnit(unit) === unit ? null : THOUSAND);
+}
+
+function rescaled(amount: string, factor: Decimal | null): string {
+  const value = decimal(amount);
+  return withoutEndZeros(factor === null ? value : multiplyDecimal(value, factor));
+}
