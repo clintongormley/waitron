@@ -3181,6 +3181,18 @@ it.each(["+34 123", null])(
   },
 );
 
+it("stops offering a retry when a failed cancellation reaches the cutoff", async () => {
+  const { main, order, cancel, response } = collectionCancellation();
+  await cancel.click();
+  response.offline = true;
+  await page.getByRole("button", { name: "Yes, cancel order" }).click();
+  await expect.poll(() => main.textContent).toContain("Request unsuccessful");
+  order.cancelUntil = null;
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(() => cancel.query()).toBeNull();
+  expect(main.textContent).toContain("This order can no longer be cancelled.");
+});
+
 it("keeps the refusal when the first reply shows the kitchen started", async () => {
   const { main, cancel, response, order } = collectionCancellation();
   await cancel.click();
