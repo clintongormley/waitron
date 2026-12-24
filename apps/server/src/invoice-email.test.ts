@@ -182,7 +182,11 @@ async function attachmentText(message: string) {
 
 it("embeds a small logo beside the PDF and still sends without a readable image", async () => {
   const framing = { x: 5000, y: 5000, zoom: 100 };
-  const bytes = await sampleImage({ width: 800, height: 200, format: "png" });
+  const bytes = await sharp({
+    create: { width: 800, height: 200, channels: 4, background: "transparent" },
+  })
+    .png()
+    .toBuffer();
   const message = await composeInvoiceEmail({ document: fixture, logo: { bytes, framing } });
   expect(message.html).toContain("cid:logo@waitron");
   expect(message.attachments?.[0]?.contentType).toBe("application/pdf");
@@ -195,6 +199,9 @@ it("embeds a small logo beside the PDF and still sends without a readable image"
     hasAlpha: false,
   });
   expect(message.html).toContain('width="120" height="36"');
+  const small = await sampleImage({ width: 100, height: 20, format: "png" });
+  const compact = await composeInvoiceEmail({ document: fixture, logo: { bytes: small, framing } });
+  expect(compact.html).toContain('width="108" height="28"');
   const fallback = await composeInvoiceEmail({
     document: fixture,
     logo: { bytes: new Uint8Array(), framing },
@@ -512,6 +519,9 @@ describe("invoice SMTP transport", () => {
         result: { ...fixture.result, invoiceType, invoiceNumber: "FF-0EBGA/4", total: "2.00" },
       },
     });
+    expect(message.html).toContain(
+      '<html lang="' + (invoiceLocale === "fr-FR" ? "es-ES" : invoiceLocale) + '">',
+    );
     expect(message.text).toBe(`Juniper Test Cafe\n${body}`);
     expect(message.attachments?.[0]?.filename).toBe("FF-0EBGA-4.pdf");
   });

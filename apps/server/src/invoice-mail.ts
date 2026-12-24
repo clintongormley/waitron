@@ -90,7 +90,7 @@ export function invoiceMail(deps: {
           const document = await deps.readDocument(tx, delivery);
           return {
             document,
-            logo: await readMailLogo(tx).catch(() => {
+            logo: await readMailLogo(tx, document).catch(() => {
               deps.log?.("warn", "invoice.logo_unavailable");
               return null;
             }),

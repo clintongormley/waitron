@@ -15,7 +15,7 @@ it("keeps the sender and total readable without images or a dark style sheet", (
   expect(html).toMatch(/A &amp; &lt;B&gt;.*Invoice F1\/42.*Total.*€19.69/s);
   expect(html).not.toContain("<img");
   expect(html).not.toContain("<span");
-  expect(html).toContain("color:#231f20");
+  expect(html).toContain("background:#ffffff;color:#231f20");
   expect(html).toContain("prefers-color-scheme: dark");
   expect(html).toContain("#eceef2");
 });
@@ -26,17 +26,23 @@ it("marks a copy, keeps the full order address in text and links the notice last
     logo: { width: 124, height: 36 },
     badge: "COPY",
     action: { label: "View order", url: "https://example.org/o?a=1&b=2" },
-    notice: ["Contact ", { label: "me@example.org", url: "mailto:me@example.org" }, "."],
+    noticeLanguage: "es",
+    notice: ["Contact\n", { label: "me@example.org", url: "mailto:me@example.org" }, "."],
   });
   expect(html).toContain('<html lang="en-GB">');
   expect(html).toContain('cellspacing="0" cellpadding="0"');
   expect(html).toContain("Total<br>");
+  expect(html).toMatch(/<td [^>]+background:#007392/);
+  expect(html).toContain(".action {background:#71cfeb");
+  expect(html).toContain(".contact {color:#71cfeb");
   expect(html).toContain('src="cid:logo@waitron" alt=""');
   expect(html).toMatch(/Invoice F1\/42.*<span[^>]*>COPY<\/span>.*Total/s);
   expect(html).toContain('href="https://example.org/o?a=1&amp;b=2"');
-  expect(html).toMatch(/View order.*Contact .*href="mailto:me@example.org"/s);
+  expect(html).toMatch(
+    /View order.*<div lang="es"[^>]*>Contact<br>.*href="mailto:me@example.org"/s,
+  );
   expect(text).toBe(
-    "A & <B>\nInvoice F1/42 · COPY\nTotal\n€19.69\n\nView order:\nhttps://example.org/o?a=1&b=2\n\nContact me@example.org.",
+    "A & <B>\nInvoice F1/42 · COPY\nTotal\n€19.69\n\nView order:\nhttps://example.org/o?a=1&b=2\n\nContact\nme@example.org.",
   );
 });
 

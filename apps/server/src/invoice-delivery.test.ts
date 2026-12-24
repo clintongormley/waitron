@@ -2148,36 +2148,49 @@ describe("invoice mail pass", () => {
     });
   });
 
-  it.each([true, false])("delivers the PDF with a readable theme logo: %s", async (readable) => {
-    await queued();
-    const source = await samplePreparedImage({ width: 800, height: 200 });
-    const { image } = await withTransaction(suite.db, (tx) =>
-      media.uploadImage(tx, { image: source, names: { en: "Logo" } }),
-    );
-    await putThemeInUse(suite.db, { light: image.filename });
-    const failure =
-      !readable &&
-      vi.spyOn(media, "readCurrentImage").mockRejectedValueOnce(new Error("unavailable"));
-    let sent: Parameters<MailTransport>[1] | undefined;
-    try {
-      await runInvoiceMailPass({
-        db: suite.db,
-        now: () => start,
-        readDocument: documentFor,
-        render: composeInvoiceEmail,
-        send: async (message) => {
-          sent = message.sent;
-          return { status: "sent" };
-        },
-      });
-    } finally {
-      if (failure) failure.mockRestore();
-    }
-    expect(sent?.attachments?.[0]).toMatchObject({ contentType: "application/pdf" });
-    expect(sent?.attachments).toHaveLength(readable ? 2 : 1);
-    if (readable)
-      expect(sent?.attachments?.[1]).toMatchObject({ cid: "logo@waitron", filename: "logo.png" });
-  });
+  it.each(["theme", "department", "untrusted", "failed read"])(
+    "delivers the PDF with its selected logo: %s",
+    async (kind) => {
+      const readable = kind === "theme" || kind === "department";
+      await queued();
+      const own = kind === "department";
+      const size = own ? { width: 200, height: 800 } : { width: 800, height: 200 };
+      const source = await samplePreparedImage(size);
+      const { image } = await withTransaction(suite.db, (tx) =>
+        media.uploadImage(tx, { image: source, names: { en: "Logo" } }),
+      );
+      await putThemeInUse(suite.db, own ? {} : { light: image.filename });
+      const raster = { widthDots: 8, heightDots: 1, bits: new Uint8Array([64]) };
+      const failure =
+        kind === "failed read" &&
+        vi.spyOn(media, "readCurrentImage").mockRejectedValueOnce(new Error("unavailable"));
+      let sent: Parameters<MailTransport>[1] | undefined;
+      try {
+        await runInvoiceMailPass({
+          db: suite.db,
+          now: () => start,
+          readDocument: async (tx, delivery) => ({
+            ...(await documentFor(tx, delivery)),
+            receipt: { ...documentFixture.receipt, logo: image.filename },
+            logo: kind === "untrusted" ? null : raster,
+          }),
+          render: composeInvoiceEmail,
+          send: async (message) => {
+            sent = message.sent;
+            return { status: "sent" };
+          },
+        });
+      } finally {
+        if (failure) failure.mockRestore();
+      }
+      expect(sent?.attachments?.[0]).toMatchObject({ contentType: "application/pdf" });
+      expect(sent?.attachments).toHaveLength(readable ? 2 : 1);
+      if (readable) {
+        expect(sent?.html).toContain(`width="${own ? 15 : 120}" height="36"`);
+        expect(sent?.attachments?.[1]).toMatchObject({ cid: "logo@waitron", filename: "logo.png" });
+      }
+    },
+  );
 
   it("rebuilds a paid email as a duplicate without changing the original delivery", async () => {
     const { delivery } = await queued();

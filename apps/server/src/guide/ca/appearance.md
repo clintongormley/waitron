@@ -189,8 +189,9 @@ El logotip propi de la pestanya **Rebuts** del departament sempre té prioritat.
 pot imprimir una imatge diferent de la resta del local. Al paper sempre s’imprimeix el logotip
 principal, mai la versió per a pantalles fosques.
 
-Si fas servir el teu propi servidor de correu, el logotip principal del tema en ús també apareix
-damunt del nom del local als correus de rebuts i factures.
+Si fas servir el teu propi servidor de correu, els correus de rebuts i factures porten el
+logotip del PDF adjunt. El logotip de rebut del departament té prioritat sobre el del tema en
+ús.
 
 Canviar o treure el logotip i activar un altre tema afecta el pròxim rebut o factura, encara que
 reimprimeixis una venda anterior. Si el tema no està en ús, no se n’imprimeix el logotip. Si el rebut ja

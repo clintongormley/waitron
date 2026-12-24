@@ -173,8 +173,8 @@ facturas A4 dos departamentos sen logotipo de tícket propio e nas vendas sen de
 O logotipo que escollas na lapela **Tíckets** dun departamento ten preferencia. Así podes
 imprimir unha imaxe distinta da do resto do local. No papel úsase sempre o logotipo principal.
 
-Se usas o teu propio servidor de correo, o logotipo principal do tema en uso tamén aparece sobre
-o nome do local nos correos de tíckets e facturas.
+Se usas o teu propio servidor de correo, os correos de tíckets e facturas levan o logotipo do
+PDF adxunto. O logotipo de tícket do departamento ten preferencia sobre o do tema en uso.
 
 Se gardas outro logotipo, o retiras ou activas outro tema, o cambio aplícase ao seguinte tícket
 ou factura, mesmo se reimprimes unha venda anterior. Un tema fóra de uso non afecta á impresión.
