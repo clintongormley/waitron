@@ -469,6 +469,21 @@ function takesOnly(way: "cash" | "card"): Record<string, unknown> {
 }
 const closesBy = { cash: { method: "cash" }, card: { method: "card", entry: "reader" } };
 
+const waterAlone = {
+  lines: [{ menuItemId: "offer-water", quantity: "1", makeAt: null }],
+  dining: "eat_in",
+};
+
+/** The one save of the changed basket: its Water alone, over the order as Pay left it, and before
+ * the close. */
+function expectWaterSavedBeforeClose(api: TillApi, id: string): void {
+  const saves = vi.mocked(api.updateWorkingOrder).mock;
+  expect(saves.calls).toEqual([[id, { ...waterAlone, revision: 1, expectedEdit: null }]]);
+  expect(saves.invocationCallOrder[0]).toBeLessThan(
+    vi.mocked(api.closeZeroBill).mock.invocationCallOrder[0]!,
+  );
+}
+
 describe("the Counter's choice", () => {
   it("is saved after the walk-up basket when Pay is tapped", async () => {
     const { el, api, form, id } = await openCounterSaleInvoice(options({ printers: [OFFICE] }));
@@ -516,8 +531,19 @@ describe("the Counter's choice", () => {
       await vi.waitFor(() => expect(api.closeZeroBill).toHaveBeenCalledOnce());
       expect(vi.mocked(api.closeZeroBill).mock.calls[0]).toEqual([
         id,
-        expect.objectContaining({ ...closesBy[way], shownInvoice: null }),
+        {
+          ...closesBy[way],
+          sent: false,
+          revision: 0,
+          expectedEdit: null,
+          dining: "eat_in",
+          shownInvoice: null,
+        },
       ]);
+      expect(vi.mocked(api.parkOrder).mock.calls).toEqual([[{ id, ...waterAlone }]]);
+      expect(vi.mocked(api.parkOrder).mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(api.closeZeroBill).mock.invocationCallOrder[0]!,
+      );
       expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
     },
   );
@@ -561,8 +587,16 @@ describe("the Counter's choice", () => {
       expect(choices.invocationCallOrder[1]).toBeLessThan(closing.invocationCallOrder[0]!);
       expect(closing.calls[0]).toEqual([
         id,
-        expect.objectContaining({ ...closesBy[way], shownInvoice: null, revision: 3 }),
+        {
+          ...closesBy[way],
+          sent: false,
+          revision: 3,
+          expectedEdit: null,
+          dining: "eat_in",
+          shownInvoice: null,
+        },
       ]);
+      expectWaterSavedBeforeClose(api, id);
     },
   );
 
@@ -636,7 +670,7 @@ describe("the Counter's choice", () => {
     ] as const)(
       "closes nothing on a lost answer the box %s, keeps the edited basket, and closes at a later press",
       async (_saved, second, switches, unpaidTaps) => {
-        const { el, api } = await savedThenSwitched(second);
+        const { el, api, id } = await savedThenSwitched(second);
         for (let tap = 1; tap <= unpaidTaps; tap++) {
           await closeNothing(el);
           await vi.waitFor(() => expect(api.setOrderInvoiceChoice).toHaveBeenCalledTimes(1 + tap));
@@ -644,15 +678,24 @@ describe("the Counter's choice", () => {
           expect(appRefusal(el)?.textContent).toContain(t("sale.error"));
         }
         expect(api.closeZeroBill).not.toHaveBeenCalled();
+        expect(api.recordSale).not.toHaveBeenCalled();
         expect(basketNames(el)).toEqual(["Water"]);
 
         await closeNothing(el);
         await vi.waitFor(() => expect(api.closeZeroBill).toHaveBeenCalledOnce());
         expect(api.setOrderInvoiceChoice).toHaveBeenCalledTimes(switches);
-        expect(vi.mocked(api.closeZeroBill).mock.calls[0]![1]).toMatchObject({
-          shownInvoice: null,
-          revision: 3,
-        });
+        expect(vi.mocked(api.closeZeroBill).mock.calls[0]).toEqual([
+          id,
+          {
+            method: "cash",
+            sent: false,
+            revision: 3,
+            expectedEdit: null,
+            dining: "eat_in",
+            shownInvoice: null,
+          },
+        ]);
+        expectWaterSavedBeforeClose(api, id);
       },
     );
 
@@ -664,6 +707,7 @@ describe("the Counter's choice", () => {
         expect(appRefusal(el)?.textContent).toContain(t("held.changed_elsewhere")),
       );
       expect(api.closeZeroBill).not.toHaveBeenCalled();
+      expect(api.recordSale).not.toHaveBeenCalled();
       expect(basketNames(el)).toEqual(["Lunch"]);
     });
 
@@ -673,6 +717,7 @@ describe("the Counter's choice", () => {
 
       await vi.waitFor(() => expect(appRefusal(el)?.textContent).toContain(t("sale.error")));
       expect(api.closeZeroBill).not.toHaveBeenCalled();
+      expect(api.recordSale).not.toHaveBeenCalled();
       expect(basketNames(el)).toEqual(["Water"]);
     });
   });
@@ -687,11 +732,16 @@ describe("the Counter's choice", () => {
     await vi.waitFor(() => expect(api.closeZeroBill).toHaveBeenCalledOnce());
     expect(vi.mocked(api.closeZeroBill).mock.calls[0]).toEqual([
       "wo-2",
-      expect.objectContaining({ sent: true, shownInvoice: { taxId: "12345678Z" } }),
+      {
+        method: "cash",
+        sent: true,
+        revision: 3,
+        expectedEdit: null,
+        dining: "eat_in",
+        shownInvoice: { taxId: "12345678Z" },
+      },
     ]);
-    expect(
-      vi.mocked(api.setOrderInvoiceChoice).mock.calls.map(([, choice]) => choice.invoiceType),
-    ).not.toContain("F2");
+    expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
   });
 
   it("is saved when Pay opens on a retrieved order", async () => {
