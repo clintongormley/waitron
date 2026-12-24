@@ -90,7 +90,7 @@ import type {
 } from "./api/client.js";
 import { PREVIEW_NULLABLE_VENUE_FIELDS, type VenueNameState } from "./api/client.js";
 import { setupCloudAddressProvider } from "./api/cloud-address-provider.js";
-import { readSetupCloudReturn } from "./setup-cloud-return.js";
+import { readSetupCloudReturn, saveSetupCloudReturn } from "./setup-cloud-return.js";
 import { dispatchSetupGoto } from "./events.js";
 import { serversPageOf } from "./servers-page.js";
 import type {
@@ -763,19 +763,20 @@ export class SetupApp extends LitElement {
       this.installationOrigin !== "usb",
       this.developmentMode,
     );
-    if (!saved || !this.#offersCloudSignIn(saved.mode)) return false;
-    const { outcome, mode, locale, tab, heldAdmin } = saved;
+    if (!saved || !this.#offersCloudSignIn(saved.draft.mode)) return false;
+    const { outcome, locale, tab, heldAdmin, draft } = saved;
     if (typeof locale === "string") {
       this.#localeChosen = true;
       setLocale(locale);
     }
-    this.draft = { mode, ...(heldAdmin && { venue: { admin: heldAdmin } }) };
+    this.draft = draft;
     if (heldAdmin && tab) this.#cloudAdminTab = tab;
     if (outcome === "signed-in") {
       if (tab) sessionStorage.setItem("waitron-setup-cloud-signed-in", tab);
       this.#cloudOfferedAfterAdmin = this.#cloudAdminTab !== undefined;
       this.screen = this.#cloudOfferedAfterAdmin ? "venue" : "admin";
     } else {
+      sessionStorage.removeItem("waitron-setup-cloud-signed-in");
       if (outcome !== "cancelled")
         this.cloudSignInFailure = outcome === "expired" ? "expired" : "error";
       this.screen = "cloud-sign-in";
@@ -822,18 +823,10 @@ export class SetupApp extends LitElement {
       this.#goto("venue");
       return;
     }
-    sessionStorage.setItem(
-      "waitron-setup-cloud-return",
-      JSON.stringify({
-        mode: this.draft.mode,
-        admin: {
-          firstNames: admin.firstNames,
-          lastNames: admin.lastNames,
-          displayName: admin.displayName,
-          email: admin.email,
-        },
-        ...(this.#localeChosen ? { locale: currentLocale() } : {}),
-      }),
+    saveSetupCloudReturn(
+      sessionStorage,
+      this.draft,
+      this.#localeChosen ? currentLocale() : undefined,
     );
     location.assign(authorizationUrl);
   }
@@ -1415,6 +1408,7 @@ export class SetupApp extends LitElement {
 
   #reenterCloudAdmin(): void {
     this.#cloudAdminTab = undefined;
+    if (this.#cloudSignInTab) this.#cloudOfferedAfterAdmin = false;
     this.#goto("admin");
     this.adminRefusal = say("admin.cloud_expired");
   }
@@ -2163,6 +2157,7 @@ export class SetupApp extends LitElement {
       this.#rootBaseline = submitted;
       this.#rootScope?.commit(submitted);
       if (cloudSignInTab) sessionStorage.removeItem("waitron-setup-cloud-signed-in");
+      sessionStorage.removeItem("waitron-setup-cloud-return");
       this.recoveryPackPdf = result.recoveryPackPdf;
       this.masterKey = result.masterKey;
       this.masterKeyName = result.masterKeyName;

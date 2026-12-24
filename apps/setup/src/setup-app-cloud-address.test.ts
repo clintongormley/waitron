@@ -26,6 +26,7 @@ afterEach(() => {
   app?.remove();
   for (const key of ["tab", "return", "result", "signed-in"])
     sessionStorage.removeItem("waitron-setup-cloud-" + key);
+  history.replaceState(null, "", location.pathname + location.search);
   setLocale(locale);
 });
 
@@ -694,6 +695,276 @@ it("opens Admin before Cloud sign-in in Prepare and keeps the administrator afte
   const venueName = screen("venue")!.shadowRoot!.querySelector("[data-test=name]");
   expect(venueName).toHaveProperty("value", "El Olivo");
 });
+
+async function refusedCloudSave(mode: "prepare" | "demo", patch: object) {
+  sessionStorage.setItem("waitron-setup-cloud-tab", tab);
+  sessionStorage.setItem(
+    "waitron-setup-cloud-return",
+    JSON.stringify({ mode, locale: "en", admin: adminDisplay }),
+  );
+  sessionStorage.setItem("waitron-setup-cloud-result", "signed-in");
+  let refuse = true;
+  const { api, requests } = wizardApi({
+    intercept: (path) => {
+      if (path === "/setup-api/status")
+        return Response.json({
+          provisioned: false,
+          environment: "preproduction",
+          needs: ["venue"],
+          cloudSignInAvailable: true,
+          demoCloudSignInAvailable: true,
+        });
+      if (path === startRoute) return Response.json({ authorizationUrl: "#cloud" });
+      if (path === route) return Response.json({ available: false });
+      if (path === "/setup-api/provision") {
+        if (!refuse) return Response.json({ provisioned: true, restarting: true });
+        refuse = false;
+        return Response.json(
+          { error: { code: "cloud.request_unavailable", params: {} } },
+          { status: 409 },
+        );
+      }
+    },
+  });
+  const mount = () => {
+    app = new SetupApp();
+    app.api = api;
+    document.body.append(app);
+  };
+  const screen = (name: string) => app!.shadowRoot?.querySelector(`[data-test=screen-${name}]`);
+  const current = () =>
+    app!.shadowRoot?.querySelector("[data-test^=screen-]")?.getAttribute("data-test");
+  const click = async (step: string, name: string) => {
+    const control = screen(step)!.shadowRoot!.querySelector(`[data-test=${name}]`)!;
+    await userEvent.click(control.shadowRoot!.querySelector("button")!);
+  };
+  const save = async () => {
+    dispatchSetupGoto(screen("venue")!, "review");
+    await expect.poll(current).toBe("screen-review");
+    dispatchProvisionRequested(screen("review")!);
+  };
+  const visitCloud = async (outcome: string) => {
+    await click("cloud-sign-in", "sign-in");
+    const stored = () => sessionStorage.getItem("waitron-setup-cloud-return");
+    await expect.poll(stored).not.toBeNull();
+    const text = stored()!;
+    sessionStorage.setItem("waitron-setup-cloud-result", outcome);
+    app!.remove();
+    mount();
+    return text;
+  };
+  mount();
+  await expect.poll(current).toBe("screen-venue");
+  dispatchSetupPatch(screen("venue")!, patch);
+  await save();
+  return { requests, screen, current, click, save, visitCloud };
+}
+
+it.each([
+  ["Skip", undefined, null],
+  ["a signed-in trip", "signed-in", tab],
+  ["a cancelled trip, then Skip", "cancelled", tab],
+  ["an expired trip, then Skip", "expired", tab],
+])(
+  "offers Cloud sign-in again after a refused save and keeps the venue through %s",
+  async (_, outcome, savedTab) => {
+    const secrets = ["mail-secret", "certificate-secret", "certificate-file"];
+    const { requests, screen, current, click, save, visitCloud } = await refusedCloudSave(
+      "prepare",
+      {
+        venue: { ...venue, name: "El Olivo", admin: { ...venue.admin, password: "", pin: "" } },
+        email: { server: "smtp.example.test", password: secrets[0] },
+        aeatCert: { passphrase: secrets[1], pfxBase64: secrets[2] },
+      },
+    );
+    await expect.poll(current).toBe("screen-admin");
+    dispatchSetupPatch(screen("admin")!, { venue: { admin: venue.admin } });
+    dispatchSetupGoto(screen("admin")!, "venue");
+    await expect.poll(current).toBe("screen-cloud-sign-in");
+    if (outcome) {
+      const stored = await visitCloud(outcome);
+      for (const secret of [venue.admin.password, venue.admin.pin, "smtp.example.test", ...secrets])
+        expect(stored).not.toContain(secret);
+    }
+    if (outcome !== "signed-in") {
+      await expect.poll(current).toBe("screen-cloud-sign-in");
+      await click("cloud-sign-in", "skip");
+    }
+    await expect.poll(current).toBe("screen-venue");
+    const value = (name: string) =>
+      screen("venue")!.shadowRoot!.querySelector<HTMLElement & { value: string }>(
+        `[data-test=${name}]`,
+      )!.value;
+    expect(value("name")).toBe("El Olivo");
+    expect(value("addressLine1")).toBe(venue.addressLine1);
+    sessionStorage.setItem("waitron-setup-cloud-return", "abandoned trip");
+    await save();
+    await expect.poll(current).toBe("screen-done");
+    expect(sessionStorage.getItem("waitron-setup-cloud-return")).toBeNull();
+    const saves = requests.filter(({ path }) => path === "/setup-api/provision");
+    expect(saves.map(({ headers }) => headers.get("X-Waitron-Setup-Cloud-Tab"))).toEqual([
+      tab,
+      savedTab,
+    ]);
+    const { admin, ...details } = venue;
+    expect(saves[1]!.body).toMatchObject({
+      venue: { ...details, name: "El Olivo", admin: { email: admin.email } },
+    });
+  },
+);
+
+it.each([
+  [
+    "a different one with a second line",
+    { street: "Calle Fiscal 2", line2: "Piso 3", postalCode: "28014" },
+    "Calle Fiscal 2, Piso 3, 28014 Madrid",
+  ],
+  [
+    "the venue's own, typed separately",
+    { street: venue.addressLine1, line2: "", postalCode: venue.postalCode },
+    "Main Street 1, 28001 Madrid",
+  ],
+])(
+  "keeps the registered address as typed through a Cloud trip: %s",
+  async (_, typed, taxpayerDomicile) => {
+    const { requests, screen, current, click, visitCloud } = await refusedCloudSave("prepare", {
+      registeredAddress: { sameAsVenue: false, ...typed, city: "Madrid", province: "Madrid" },
+      venue: { ...venue, taxpayerDomicile, admin: { ...venue.admin, password: "", pin: "" } },
+    });
+    await expect.poll(current).toBe("screen-admin");
+    dispatchSetupPatch(screen("admin")!, { venue: { admin: venue.admin } });
+    dispatchSetupGoto(screen("admin")!, "venue");
+    await expect.poll(current).toBe("screen-cloud-sign-in");
+    await visitCloud("signed-in");
+    await expect.poll(current).toBe("screen-venue");
+    const field = (name: string) =>
+      screen("venue")!.shadowRoot!.querySelector(`[data-test=${name}]`);
+    expect(field("registeredSameAsVenue")).toHaveProperty("checked", false);
+    expect(field("registeredStreet")).toHaveProperty("value", typed.street);
+    expect(field("registeredLine2")).toHaveProperty("value", typed.line2);
+    await click("venue", "next");
+    await expect.poll(current).toBe("screen-email");
+    dispatchSetupGoto(screen("email")!, "review");
+    await expect.poll(current).toBe("screen-review");
+    dispatchProvisionRequested(screen("review")!);
+    await expect.poll(current).toBe("screen-done");
+    const saves = requests.filter(({ path }) => path === "/setup-api/provision");
+    expect(saves[1]!.body).toMatchObject({ venue: { taxpayerDomicile } });
+  },
+);
+
+it("opens an empty venue form after a first Cloud trip", async () => {
+  const { api } = wizardApi({
+    intercept: (path) => {
+      if (path === "/setup-api/status")
+        return Response.json({
+          provisioned: false,
+          environment: "preproduction",
+          needs: ["venue"],
+          cloudSignInAvailable: true,
+        });
+      if (path === startRoute) return Response.json({ authorizationUrl: "#cloud" });
+      if (path === route) return Response.json({ available: false });
+    },
+  });
+  const mount = () => {
+    app = new SetupApp();
+    app.api = api;
+    document.body.append(app);
+  };
+  const screen = (name: string) => app!.shadowRoot?.querySelector(`[data-test=screen-${name}]`);
+  mount();
+  await expect.poll(() => screen("mode")).toBeTruthy();
+  dispatchSetupPatch(screen("mode")!, { mode: "prepare" });
+  dispatchSetupGoto(screen("mode")!, "admin");
+  await expect.poll(() => screen("admin")).toBeTruthy();
+  dispatchSetupPatch(screen("admin")!, { venue: { admin: venue.admin } });
+  dispatchSetupGoto(screen("admin")!, "venue");
+  await expect.poll(() => screen("cloud-sign-in")).toBeTruthy();
+  await userEvent.click(
+    screen("cloud-sign-in")!.shadowRoot!.querySelector<HTMLElement>("[data-test=sign-in]")!,
+  );
+  await expect.poll(() => sessionStorage.getItem("waitron-setup-cloud-return")).not.toBeNull();
+  sessionStorage.setItem("waitron-setup-cloud-result", "signed-in");
+  app!.remove();
+  mount();
+  await expect.poll(() => screen("venue")).toBeTruthy();
+  for (const name of ["taxId", "legalName", "name", "addressLine1", "postalCode", "city"])
+    expect(screen("venue")!.shadowRoot!.querySelector(`[data-test=${name}]`), name).toHaveProperty(
+      "value",
+      "",
+    );
+});
+
+it.each(["automatic", "custom"] as const)(
+  "keeps a Demo's %s venue name through a Cloud trip",
+  async (demoVenueNameSource) => {
+    const { requests, screen, current, click, visitCloud } = await refusedCloudSave("demo", {
+      demoVenueNameSource,
+      venue: { ...venue, name: "El Olivo", admin: { ...venue.admin, password: "", pin: "" } },
+    });
+    await expect.poll(current).toBe("screen-cloud-sign-in");
+    await visitCloud("signed-in");
+    await expect.poll(current).toBe("screen-venue");
+    expect((app as unknown as { draft: unknown }).draft).toMatchObject({
+      demoVenueNameSource,
+      venue: { name: "El Olivo" },
+    });
+    await click("venue", "next");
+    await expect.poll(current).toBe("screen-review");
+    dispatchProvisionRequested(screen("review")!);
+    await expect.poll(current).toBe("screen-done");
+    const body = requests.filter(({ path }) => path === "/setup-api/provision")[1]!.body;
+    expect(body).toMatchObject({
+      demoVenueNameSource,
+      venue: {
+        addressLine1: venue.addressLine1,
+        name: demoVenueNameSource === "custom" ? "El Olivo" : expect.not.stringMatching("El Olivo"),
+      },
+    });
+  },
+);
+
+it.each([undefined, null, "El Olivo", ["El Olivo"]])(
+  "ignores unusable venue details %j in a Cloud return",
+  async (saved) => {
+    sessionStorage.setItem("waitron-setup-cloud-tab", tab);
+    sessionStorage.setItem(
+      "waitron-setup-cloud-return",
+      JSON.stringify({
+        mode: "prepare",
+        admin: adminDisplay,
+        venue: saved,
+        registeredAddress: saved,
+        demoVenueNameSource: saved,
+      }),
+    );
+    sessionStorage.setItem("waitron-setup-cloud-result", "signed-in");
+    const { api } = wizardApi({
+      intercept: (path) =>
+        path === "/setup-api/status"
+          ? Response.json({
+              provisioned: false,
+              environment: "preproduction",
+              needs: ["venue"],
+              cloudSignInAvailable: true,
+            })
+          : path === route
+            ? Response.json({ available: false })
+            : undefined,
+    });
+    app = new SetupApp();
+    app.api = api;
+    document.body.append(app);
+    await expect
+      .poll(() => app!.shadowRoot?.querySelector("[data-test=screen-venue]"))
+      .toBeTruthy();
+    expect((app as unknown as { draft: unknown }).draft).toEqual({
+      mode: "prepare",
+      venue: { admin: { ...adminDisplay, password: "", pin: "" } },
+    });
+  },
+);
 
 it.each([undefined, "{", "null", JSON.stringify({ mode: "live" })])(
   "discards an unusable Cloud return %s without signing in on a non-development box",
