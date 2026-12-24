@@ -1,3 +1,7 @@
+import { randomUUID } from "node:crypto";
+import { changeGuestDish } from "./guest-dish.js";
+import { openVisit, tableCodes } from "./guest-visit.js";
+
 import { kitchenScreenDevice } from "./testing/kitchen-screen-device.js";
 import { seedDeviceProfiles, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { optionLabels } from "@waitron/menu";
@@ -6,7 +10,7 @@ import { republishMenus } from "./testing/publish-menu.js";
 import { routeProductTo } from "./testing/zone-offers.js";
 import { createStation } from "./kitchen.js";
 import { expect, it } from "vitest";
-import { products, withTransaction } from "@waitron/db";
+import { floorZones, products, withTransaction } from "@waitron/db";
 import { guestBillBalance } from "./guest-table.js";
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
 import { openPartyTab, serveLine } from "./testing/serve-line.js";
@@ -151,4 +155,62 @@ it("shows Sent until the extra's station also has a working screen", async () =>
   expect(await dish()).toMatchObject({ state: "sent", canChange: false });
   await screen(kitchen.id, now);
   expect(await dish()).toMatchObject({ state: "not_started", canChange: true });
+});
+
+it("keeps the original dishes until the guest accepts the revised row price", async () => {
+  const { cfg, coffeeId } = await setupVenue();
+  const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
+  const { billId, code, options, extras, lineId } = await withTransaction(db, async (tx) => {
+    await createStation(tx, { name: "Kitchen", isDefault: true });
+    const milk = await addOptionList(tx, coffeeId, "Milk", ["Oat", "Soy"]);
+    const syrup = await addExtraList(tx, coffeeId, "Syrup");
+    await republishMenus(tx);
+    const tableId = await makeTable(tx);
+    await tx.update(floorZones).set({ tableOrdering: "once_seated" });
+    const { tabId: billId } = await openPartyTab(tx, cfg, { tableId });
+    const choice = (i: number) => [{ listId: milk.listId, labelId: milk.labelIds[i]! }];
+    await addGroupedRound(tx, cfg, billId, [
+      { productId: coffeeId, quantity: "2", hold: true, options: choice(0) },
+    ]);
+    const bill = await guestBillBalance(
+      tx,
+      { billId, name: null, number: 1 },
+      new Date(),
+      (await tableOffers(tx)).zoneId,
+    );
+    return {
+      billId,
+      code: (await tableCodes(tx, ring, false)).get(tableId)!,
+      options: choice(1),
+      extras: [{ listId: syrup.listId, picks: [{ productId: syrup.productId, quantity: 1 }] }],
+      lineId: bill.courses[0]!.dishes[0]!.lineId,
+    };
+  });
+  const now = () => new Date();
+  const visit = await openVisit(db, ring, code, now().getTime());
+  if ("error" in visit) throw new Error(visit.error);
+  const edit = (quantity: number, expectedPrice: string, selected = options) =>
+    changeGuestDish({ db, ring, now, cfg, serving: () => true }, visit.pass, lineId, {
+      submissionId: randomUUID(),
+      billId,
+      change: { kind: "edit", options: selected, extras, quantity, expectedPrice, courseId: null },
+    });
+  expect(await edit(3, "6.00")).toMatchObject({
+    status: 400,
+    error: { params: { field: "quantity" } },
+  });
+  expect(await edit(1, "2.00", [{ ...options[0]!, labelId: randomUUID() }])).toMatchObject({
+    status: 409,
+    error: { code: "order.changed", params: { differences: [{ key: lineId, what: "choice" }] } },
+  });
+  expect(await edit(1, "1.50")).toMatchObject({
+    status: 409,
+    error: { code: "order.changed", params: { total: "2.00" } },
+  });
+  expect(await edit(2, "4.00")).toMatchObject({
+    table: { bill: { total: "4.00", courses: [{ dishes: [{ options, extras, quantity: 2 }] }] } },
+  });
+  expect(await edit(1, "2.00")).toMatchObject({
+    table: { bill: { total: "2.00", courses: [{ dishes: [{ options, extras, quantity: 1 }] }] } },
+  });
 });
