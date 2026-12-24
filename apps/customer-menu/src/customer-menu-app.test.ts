@@ -1857,15 +1857,17 @@ it.each([true, false])(
       live.menus.pop();
     }
     await page.getByRole("button", { name: "Try again" }).click();
-    const root = main.querySelector("customer-menu-page")!.shadowRoot!;
-    await expect.poll(() => root.querySelectorAll(".order-line").length, { timeout: 1500 }).toBe(2);
-    expect(root.querySelector(".order-line")?.textContent).toContain("Eggs");
+    const basket = () => main.querySelector("customer-menu-page")?.shadowRoot;
     if (lost) {
-      await expect.poll(() => root.textContent).toContain("21:00 is now full");
-      expect(root.querySelector(".order-summary")?.textContent).toContain("€13.00");
+      await expect.poll(() => basket()?.textContent).toContain("21:00 is now full");
+      expect(basket()?.querySelector(".order-summary")?.textContent).toContain("€13.00");
     } else {
-      expect(root.querySelectorAll(".order-line[data-sold-out]")).toHaveLength(2);
+      await expect
+        .poll(() => basket()?.querySelectorAll(".order-line[data-sold-out]"))
+        .toHaveLength(2);
     }
+    expect(basket()?.querySelectorAll(".order-line")).toHaveLength(2);
+    expect(basket()?.querySelector(".order-line")?.textContent).toContain("Eggs");
     expect(page.getByRole("button", { name: /Pay/ }).query()).toBeNull();
   },
 );
