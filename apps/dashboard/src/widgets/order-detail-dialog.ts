@@ -213,7 +213,10 @@ export class OrderDetailDialog extends LitElement {
   @state() private emailAgainBusy: ReadonlySet<string> = new Set();
   readonly #reread = new TickingClock(this, DELIVERY_REREAD_MS, undefined, {
     startOnConnect: false,
-    onTick: () => this.#readDeliveries(),
+    onTick: () =>
+      this.api.liveData.invalidate([
+        { type: this.#waitingForDrawer() ? "print_jobs" : "invoice_deliveries" },
+      ]),
   });
   readonly #queries = new DashboardQueries(
     this,
@@ -600,6 +603,7 @@ export class OrderDetailDialog extends LitElement {
             const name = balance.billName ?? (counter ? label || null : null);
             this.#bill = orderMoney.billLabel(name, balance.billNumber, orderNumber);
             this.balance = balance;
+            this.#syncReread();
             const request = this.permissionContinuation?.takeHandOver(ORDER_SETTLEMENT) as
               orderMoney.Settlement | undefined;
             if (request?.id === detail.row.id) void this.#settle(request);
@@ -609,9 +613,16 @@ export class OrderDetailDialog extends LitElement {
       .catch(() => undefined);
   }
 
+  #waitingForDrawer() {
+    return this.balance?.payments.some((payment) =>
+      payment.refunds.some((refund) => refund.drawer?.opening === "waiting"),
+    );
+  }
+
   #syncReread(): void {
     const status = this.detail?.deliveries?.current?.status;
-    if (status === "queued" || status === "sending") this.#reread.start();
+    if (status === "queued" || status === "sending" || this.#waitingForDrawer())
+      this.#reread.start();
     else this.#reread.stop();
   }
 

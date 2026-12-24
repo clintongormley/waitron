@@ -315,13 +315,18 @@ export function history(balance: OrderMoney) {
       ${ui.paymentHistory(balance, currentLocale(), balance.timeZone, {
         payment: (_, __, row) => html`<li>${row}</li>`,
         refund: (_, __, row) => html`<li>${row}</li>`,
-        refundNote: ({ reason }, keptTipOnly) =>
-          !keptTipOnly &&
-          reason &&
-          reason !== en["sales.overpaid"] &&
-          reason !== es["sales.overpaid"]
-            ? `${t("payments.bill.refund_reason")}: ${reason}`
-            : "",
+        refundNote: ({ reason, drawer }, keptTipOnly) =>
+          [
+            !keptTipOnly &&
+            reason &&
+            reason !== en["sales.overpaid"] &&
+            reason !== es["sales.overpaid"]
+              ? `${t("payments.bill.refund_reason")}: ${reason}`
+              : "",
+            drawer && label("orders.detail.drawer", { printer: drawer.name }),
+          ]
+            .filter(Boolean)
+            .join("\n"),
       })}
     </ul>`;
 }

@@ -351,6 +351,8 @@ files:
 - apps/server/src/tender-refund-drawer.test.ts
 - apps/server/src/tender-refund-reservation*.ts
 - docs/backlog/payments.md
+- docs/developers/shared-pieces.md
+- docs/developers/design-system.md
 - docs/developers/conventions-ui.md
 - packages/db/drizzle/*
 - packages/db/src/schema/bill-payments.test.ts

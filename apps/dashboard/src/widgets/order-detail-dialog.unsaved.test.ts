@@ -732,3 +732,62 @@ it("explains why cash from a waiter's float needs a drawer", async () => {
     .poll(() => root.querySelectorAll("wt-dialog")[1]?.querySelector("wt-form-actions")?.error)
     .toBe("This refund was not made: the cash was taken into a waiter's float.");
 });
+
+it("follows a cash opening without a push and keeps the recorded refund when the drawer fails", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  try {
+    setLocale("en-GB");
+    const { detail, balance } = paidOrder();
+    let opening = "waiting";
+    const getOrderMoney = vi.fn(async () => ({
+      ...balance,
+      overpaid: "0.00",
+      received: "30.00",
+      payments: [
+        {
+          ...balance.payments[0],
+          refunds: [
+            {
+              id: "cash",
+              state: "completed",
+              method: "cash",
+              appliedAmount: "5.00",
+              tipAmount: "0.00",
+              createdAt: detail.row.at,
+              completedAt: detail.row.at,
+              drawer: { name: "Bar", opening },
+            },
+          ],
+        },
+      ],
+    }));
+    const api = {
+      liveData: new LiveData(),
+      getOrder: async () => detail,
+      getOrderMoney,
+    } as unknown as DashboardApi;
+    const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+      api,
+      orderId: detail.row.id,
+    });
+    const root = el.shadowRoot!;
+    const row = () =>
+      root.querySelectorAll("wt-menu-row[data-history]")[1]?.shadowRoot?.textContent;
+    await expect.poll(row).toContain("Bar drawer");
+    expect(root.textContent).not.toContain("Drawer didn’t open");
+    opening = "failed";
+    vi.advanceTimersByTime(5_000);
+    await expect.poll(() => root.textContent).toContain("Drawer didn’t open");
+    expect(row()).toContain("Refunded in cash");
+    expect(row()).toContain("−€5.00");
+    vi.advanceTimersByTime(10_000);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(getOrderMoney).toHaveBeenCalledTimes(2);
+    opening = "unknown";
+    api.liveData.invalidate([{ type: "print_jobs" }]);
+    await expect.poll(() => root.textContent).not.toContain("Drawer didn’t open");
+    expect(row()).toContain("Bar drawer");
+  } finally {
+    vi.useRealTimers();
+  }
+});
