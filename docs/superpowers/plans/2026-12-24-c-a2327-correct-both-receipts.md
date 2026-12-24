@@ -73,7 +73,7 @@ Searched `apps/server/src`, `apps/till/src`, `packages/core/src`, `docs` with `r
 
 | File | Change |
 | --- | --- |
-| `packages/core/src/partial-correction-breakdown.ts:135` | `!dishes` → `(!dishes && !closesReopening)`. Needed only when the whole advance goes back: without it, that case is refused `sale.correction_breakdown_invalid` (ran) |
+| `packages/core/src/partial-correction-breakdown.ts` | Nothing here: #6999 landed the rule this plan needed, that a correction closing a reopened bill may hold only an advance's reversed line. Used when the whole advance goes back |
 | `apps/server/src/advance-reopening.ts` (new) | Which unpaid printed bill took this advance off; may it be reopened; reopen and close it; whose refund approves the filing |
 | `apps/server/src/bill-reopen.ts` | Same checks as `reopenBill`, without a screen's revision; stores the refund's approver |
 | `apps/server/src/advance-taken-off.ts` | `refusePlainRefundOfAdvance` refuses whenever a ticket took the advance off; the `settled` flag goes. New check for corrections: allowed while the bill can be reopened. A payment or refund under way shows as a wait, not as "taken off" |
@@ -201,8 +201,6 @@ Land-check:
 product: 240-350
 tests: 850-960
 files:
-- packages/core/src/partial-correction-breakdown.ts
-- packages/core/src/partial-correction-breakdown.test.ts
 - apps/server/src/give-back.ts
 - apps/server/src/give-back-plan.ts
 - apps/server/src/give-back-press.ts
