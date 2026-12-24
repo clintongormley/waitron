@@ -43,15 +43,25 @@ function unavailableLogo(log?: Logger) {
   };
 }
 
+export function noticeImage(logo: MailLogo | null | undefined, log?: Logger) {
+  return logo && mailLogo(logo).catch(unavailableLogo(log));
+}
+
+export interface NoticeDetails {
+  body: string;
+  rows: [string, string][];
+  notice: string[];
+}
+
 export async function noticeEmail(
   sender: string,
   language: string,
-  { subject, text }: { subject: string; text: string },
+  { subject, text, details }: { subject: string; text: string; details?: NoticeDetails },
   logo?: MailLogo | null,
   log?: Logger,
   action?: { label: string; url: string },
 ) {
-  const image = logo && (await mailLogo(logo).catch(unavailableLogo(log)));
+  const image = await noticeImage(logo, log);
   const heading = subject.startsWith(sender + ": ") ? subject.slice(sender.length + 2) : subject;
   const title = heading.charAt(0).toUpperCase() + heading.slice(1);
   const { html } = renderEmail(SERVER_THEME_DEFAULTS, {
@@ -59,6 +69,7 @@ export async function noticeEmail(
     language,
     title,
     body: text,
+    ...details,
     ...(action && { action }),
     ...(image && { logo: image.size }),
   });

@@ -10,6 +10,7 @@ type Email = {
   title: string;
   subtitle?: string;
   body?: string;
+  rows?: readonly (readonly [label: string, value: string])[];
   language: string;
   logo?: { width: number; height: number };
   badge?: string;
@@ -41,6 +42,7 @@ export function renderEmail({ light, dark }: WaitronDefaults, mail: Email) {
       ...(mail.deadline ? [mail.deadline] : []),
     ].join("\n"),
     mail.body,
+    mail.rows?.map(([label, value]) => label + "  " + value).join("\n"),
     action && action.label + ":\n" + action.url,
     notice?.map((part) => (typeof part === "string" ? part : part.label)).join(""),
   ]
@@ -57,6 +59,12 @@ export function renderEmail({ light, dark }: WaitronDefaults, mail: Email) {
       : "text-decoration:underline;color:" + light["--wt-color-primary-text"];
     return `<a class="${button ? "action" : "contact"}" href="${escape(url)}" style="${style}">${escape(label)}</a>`;
   };
+  const rows = mail.rows
+    ?.map(
+      ([label, value]) =>
+        `<tr><th scope="row" style="text-align:left;font-weight:400;padding:6px 12px 6px 0">${escape(label)}</th><td style="text-align:right;font-variant-numeric:tabular-nums;padding:6px 0">${escape(value)}</td></tr>`,
+    )
+    .join("");
   const html = `<!doctype html><html lang="${escape(mail.language)}"><head>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
@@ -71,7 +79,7 @@ ${mail.logo ? `<img src="cid:logo@waitron" alt="" width="${mail.logo.width}" hei
 <h2 style="margin:8px 0 24px;font:bold 20px/1.3 system-ui,sans-serif">${escape(sender)}</h2>
 <h3 style="margin:0;font-size:18px">${escape(title)}${badge ? ' <span style="margin-left:6px;font-size:14px;border:1px solid currentColor;padding:3px 6px;border-radius:4px">' + escape(badge) + "</span>" : ""}</h3>${mail.subtitle ? '<p style="margin:8px 0 0">' + escape(mail.subtitle) + "</p>" : ""}
 ${highlight ? `<p style="margin:8px 0 0">${escape(highlight.label)}<br><strong style="font-size:36px;line-height:1.25;font-variant-numeric:tabular-nums">${escape(highlight.value)}</strong>${mail.deadline ? "<br>" + escape(mail.deadline) : ""}</p>` : ""}
-${mail.body ? '<div style="margin-top:22px">' + escape(mail.body).replaceAll("\n", "<br>") + "</div>" : ""}${action ? '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:24px"><tr><td class="action" align="center" style="border-radius:8px;mso-padding-alt:12px;background:' + light["--wt-color-primary"] + '">' + link(action, true) + "</td></tr></table>" : ""}
+${mail.body ? '<div style="margin-top:22px">' + escape(mail.body).replaceAll("\n", "<br>") + "</div>" : ""}${rows ? '<table width="100%" cellspacing="0" cellpadding="0" style="margin-top:16px">' + rows + "</table>" : ""}${action ? '<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-top:24px"><tr><td class="action" align="center" style="border-radius:8px;mso-padding-alt:12px;background:' + light["--wt-color-primary"] + '">' + link(action, true) + "</td></tr></table>" : ""}
 ${notice ? `<div lang="${escape(mail.noticeLanguage ?? mail.language)}" style="margin-top:22px">` + notice.map((part) => (typeof part === "string" ? escape(part).replaceAll("\n", "<br>") : link(part))).join("") + "</div>" : ""}
 </div></body></html>`;
   return { text, html };

@@ -1,3 +1,5 @@
+import { noticeEmail, readNoticeLogo } from "./text-email.js";
+import type { MailLogo } from "./mail-brand.js";
 import { mailPreference } from "./manager-email-recipients.js";
 import { mailLanguage, mailWords } from "./i18n/mail-words.js";
 import { persons, readVenue } from "@waitron/db";
@@ -9,6 +11,7 @@ import { EMAIL_CHANGED_WORDS } from "./i18n/email-changed-email.js";
 
 interface EmailChangedWords {
   locale: string;
+  logo: MailLogo | null;
   venue: string;
   editorName: string;
   at: string;
@@ -31,6 +34,7 @@ export function emailChangedMail(deps: {
         recipient: mail.params.oldEmail as string,
         prepared: {
           locale: person!.locale ?? deps.venueLocale,
+          logo: await readNoticeLogo(tx),
           venue: (await readVenue(tx)).name,
           editorName: mail.params.editorName as string,
           at: mail.params.at as string,
@@ -42,8 +46,12 @@ export function emailChangedMail(deps: {
       const copy = mailWords(EMAIL_CHANGED_WORDS, mailLanguage(words.locale));
       const when = formatAbsoluteTime(words.at, words.locale, { timeZone });
       return {
-        subject: copy.subject,
-        text: copy.text(words.editorName, words.venue, when),
+        ...(await noticeEmail(
+          words.venue,
+          words.locale,
+          { subject: copy.subject, text: copy.text(words.editorName, words.venue, when) },
+          words.logo,
+        )),
         staffNotice: {
           class: "email_changed",
           displayName: words.venue,

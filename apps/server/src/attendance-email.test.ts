@@ -647,6 +647,7 @@ describe("attendance_question queue owner", () => {
     await seedMissing();
     await seedVenueSettings(suite.db, { name: "Sevilla" });
     expect(await pass()).toMatchObject({ processed: true });
+    expect(sent()[0]).toMatchObject({ html: expect.stringMatching(/Sevilla<.*<h3.*2026-01-05/s) });
     expect(send).toHaveBeenCalledOnce();
     expect(sent()[0]).toMatchObject(
       attendanceReminderMessage({

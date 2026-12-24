@@ -88,6 +88,7 @@ it.each([
       log: () => {},
     });
     expect(send).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+      html: expect.stringMatching(/Corner Bistro<.*<h3.*13:00/s),
       to: "old@example.test",
       subject,
       text: text.replace("Editor", fullEditor),

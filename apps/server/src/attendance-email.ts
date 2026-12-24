@@ -1,3 +1,5 @@
+import { noticeEmail, readNoticeLogo } from "./text-email.js";
+import type { MailLogo } from "./mail-brand.js";
 import { mailPreference } from "./manager-email-recipients.js";
 import { fillTemplate } from "./fill-template.js";
 import { mailWords, type RegionalMailLocale } from "./i18n/mail-words.js";
@@ -47,7 +49,7 @@ export function attendanceReminderMessage(
   };
 }
 export const ATTENDANCE_RETRY_MS = 15 * 60_000;
-type Prepared = AttendanceReminder & { timeZone: string };
+type Prepared = AttendanceReminder & { logo: MailLogo | null; timeZone: string };
 
 export function attendanceReminderMail(deps: {
   nodeId: string;
@@ -91,6 +93,7 @@ export function attendanceReminderMail(deps: {
         locale: language,
         regionalLocale,
         businessDay: current.day.businessDay,
+        logo: await readNoticeLogo(tx),
         venueName: venue.name,
         timeZone: venue.timeZone,
         missingKinds,
@@ -151,10 +154,19 @@ export function attendanceReminderMail(deps: {
       );
     },
     async compose(prepared, mail) {
-      return attendanceReminderMessage(prepared, {
+      const message = attendanceReminderMessage(prepared, {
         timeZone: prepared.timeZone,
         expiresAt: mail.notAfter,
       });
+      return {
+        ...message,
+        ...(await noticeEmail(
+          prepared.venueName,
+          prepared.regionalLocale ?? prepared.locale,
+          message,
+          prepared.logo,
+        )),
+      };
     },
     async settle() {},
   };

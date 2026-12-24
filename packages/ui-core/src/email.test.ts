@@ -104,3 +104,18 @@ it("puts warning details before the action in both versions", () => {
   expect(mail.html).toMatch(/A &amp; B<br>C.*<table.*>View<\/a>/s);
   expect(mail.text).toContain("A & B\nC\n\nView:");
 });
+
+it("keeps each report label beside its escaped value between the total and the link", () => {
+  const { text, html } = renderEmail(WAITRON_DEFAULTS, {
+    ...facts,
+    rows: [
+      ["A & B", "<first>"],
+      ["Tips", "€3.10"],
+    ],
+    action: { label: "Report", url: "https://example.org" },
+  });
+  expect(text).toContain("€19.69\n\nA & B  <first>\nTips  €3.10\n\nReport:");
+  expect(html).toMatch(
+    /€19.69.*<tr>.*A &amp; B<.*&lt;first&gt;<.*<\/tr><tr>.*Tips<.*€3.10<.*<\/tr>.*>Report</s,
+  );
+});

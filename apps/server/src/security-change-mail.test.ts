@@ -108,6 +108,7 @@ it.each(
     await queue(change, locale);
     const { send } = await deliver(locale === "es-ES" ? "en-GB" : "es-ES");
     expect(send).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+      html: expect.stringMatching(/Corner Bistro<.*<h3.*13:00/s),
       to: "original@example.test",
       subject,
       text,
@@ -136,6 +137,7 @@ it("uses the current address and venue language at claim, without sending to a s
   );
   const { send, composed } = await deliver("es-ES");
   expect(send).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+    html: expect.stringMatching(/Corner Bistro<.*<h3.*13:00/s),
     to: "current@example.test",
     subject: SECURITY_CHANGE_EMAIL_WORDS.es.subject,
     text: expect.stringContaining(SECURITY_CHANGE_EMAIL_WORDS.es.changes.password_changed),
@@ -192,6 +194,7 @@ it.each([
     await queue("pin_changed_by_manager", locale, "Alex");
     const { send, composed } = await deliver(venueLocale);
     expect(send).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
+      html: expect.stringMatching(/Corner Bistro<.*<h3.*13:00/s),
       to: "original@example.test",
       subject,
       text,

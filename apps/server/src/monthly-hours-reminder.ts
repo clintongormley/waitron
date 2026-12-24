@@ -1,3 +1,5 @@
+import { noticeEmail, readNoticeLogo } from "./text-email.js";
+import type { MailLogo } from "./mail-brand.js";
 import { catalanTemplate } from "./i18n/catalan-mail.js";
 import { fillTemplate } from "./fill-template.js";
 import { mailWords, type RegionalMailLocale } from "./i18n/mail-words.js";
@@ -63,6 +65,7 @@ export async function queueMonthlyHoursReminder(
 }
 
 interface PreparedReminder {
+  logo: MailLogo | null;
   venue: string;
   language: "en" | "es";
   regionalLocale?: RegionalMailLocale;
@@ -103,6 +106,7 @@ export function monthlyHoursReminderMail(deps: {
         count,
         language: recipient.language,
         regionalLocale: recipient.regionalLocale,
+        logo: await readNoticeLogo(tx),
         venue: (await readVenue(tx)).name,
       },
     };
@@ -115,7 +119,7 @@ export function monthlyHoursReminderMail(deps: {
     longestWaitMs: 600_000,
     claim: readRetry,
     readRetry,
-    async compose({ close, count, language, regionalLocale, venue }, mail) {
+    async compose({ logo, close, count, language, regionalLocale, venue }, mail) {
       const cloudLocale = language === "en" ? "en-GB" : "es-ES";
       const locale = regionalLocale ?? cloudLocale;
       const month = formatMonthInSentence(close.period.start.slice(0, 7), locale);
@@ -129,11 +133,19 @@ export function monthlyHoursReminderMail(deps: {
           issue: count === 1 ? words.one : words.many,
           month,
           date,
-          url: hoursUrl,
         });
+      const text = render(words.text);
+      const label = render(words.action);
       return {
-        subject: render(words.subject),
-        text: render(words.text),
+        ...(await noticeEmail(
+          venue,
+          locale,
+          { subject: render(words.subject), text },
+          logo,
+          undefined,
+          { label, url: hoursUrl },
+        )),
+        text: `${text}\n\n${label}\n${hoursUrl}`,
         staffNotice: {
           class: "monthly_hours_reminder",
           displayName: venue,
