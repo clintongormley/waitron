@@ -29,10 +29,11 @@ WHEN new.medium = 'email' AND new.person_id IS NULL
 BEGIN
   SELECT raise(abort, 'CHECK constraint failed: invoice_deliveries_person_ck')
   WHERE NOT EXISTS (
-    SELECT 1 FROM sales s JOIN sale_settlements st ON st.sale_id = s.id
-    WHERE s.id = new.sale_id AND s.source = 'customer' AND s.operator_id IS NULL
-      AND s.corrects_sale_id IS NULL
-      AND (EXISTS (
+    SELECT 1 FROM sales s LEFT JOIN sale_settlements st ON st.sale_id = s.id
+    WHERE s.id = new.sale_id AND s.corrects_sale_id IS NULL
+      AND ((s.source = 'customer' AND s.operator_id IS NULL AND st.sale_id IS NOT NULL)
+        OR (s.source = 'business_day_close' AND s.counterparty_tax_id IS NULL))
+      AND ((s.source = 'customer' AND EXISTS (
         SELECT 1 FROM tenders t JOIN bill_payments b ON b.id = t.bill_payment_id
         WHERE t.sale_id = s.id AND b.source = 'customer' AND b.receipt_email = new.recipient
           AND ((b.phone_id IS NOT NULL AND b.id = new.request_key AND
@@ -41,7 +42,7 @@ BEGIN
               WHERE a.bill_payment_id = b.id AND a.advance_sale_id = s.id)))
             OR (b.phone_id IS NULL AND NOT EXISTS (
               SELECT 1 FROM tenders other JOIN bill_payments p ON p.id = other.bill_payment_id
-              WHERE other.sale_id = s.id AND p.source IS NOT 'customer'))))
+              WHERE other.sale_id = s.id AND p.source IS NOT 'customer')))))
       OR (new.request_key, new.recipient) = (
         SELECT b.id, d.recipient FROM sale_lines l
         JOIN bill_advances a ON a.advance_sale_id = l.deducts_sale_id

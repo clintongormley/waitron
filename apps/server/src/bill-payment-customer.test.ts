@@ -1,5 +1,7 @@
 import { setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
 import { RECIPIENT } from "./testing/deferred-close-fixture.js";
+import { clockAt } from "./testing/deferred-close-fixture.js";
+import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { readRows } from "./adjustment-rows.js";
@@ -17,6 +19,7 @@ import { expect, it, onTestFinished } from "vitest";
 import { eq } from "drizzle-orm";
 import {
   taxpayer,
+  readVenueClock,
   floorZones,
   billPayments,
   saveSettings,
@@ -30,7 +33,7 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { decimal } from "@waitron/shared";
+import { businessDayAt, businessDayBounds, decimal } from "@waitron/shared";
 import {
   fiscalRecordCount,
   inTx,
@@ -652,5 +655,85 @@ it.each([true, false])(
     expect(await db.select().from(invoiceDeliveries)).toMatchObject([
       { medium: "email", recipient: request.receiptEmail, status: "queued" },
     ]);
+  },
+);
+
+it.each([false, true])(
+  "emails only the last deducted payer at day close and only for a simplified receipt (full %s)",
+  async (full) => {
+    const { venue, db, workingOrderId, request, pay, tableId } = await checkout({
+      cash: false,
+      fire: true,
+      extra: ["Tarta"],
+    });
+    if (full) {
+      await db.update(taxpayer).set({ taxpayerDomicile: "8 Fiscal Street, Madrid" });
+      const revision = await inTx(venue, (tx) => readOrderRevision(tx, workingOrderId));
+      await setOrderInvoiceChoice(db, venue.backend, venue.cfg, workingOrderId, {
+        revision,
+        invoiceType: "F1",
+        recipient: RECIPIENT,
+      });
+    }
+    request.applied = decimal("8.00");
+    expect(await pay()).toEqual({ state: "paid" });
+    const [earlier] = await db.select().from(invoiceDeliveries);
+    request.visit.pass = (await scanTable(db, tableId)).pass;
+    request.submissionId = randomUUID();
+    request.receiptEmail = "last@example.org";
+    request.applied = decimal("12.00");
+    expect(await pay()).toEqual({ state: "paid" });
+    const venueClock = await inTx(venue, (tx) => readVenueClock(tx));
+    const { endAt } = businessDayBounds(
+      venueClock,
+      businessDayAt(venueClock, venue.clock.now().instant),
+    );
+    const result = await inTx(venue, (tx) =>
+      issueBillAtClose(
+        tx,
+        {
+          db,
+          backend: venue.backend,
+          clock: clockAt(Date.parse(endAt) + 60000),
+          admission: testTradingAdmission(),
+        },
+        closeOfDayConfig(venue.cfg),
+        workingOrderId,
+        { venueClock, dayStartedAt: new Date(endAt) },
+      ),
+    );
+    if (result.kind !== "issued") throw new Error(result.kind);
+    const deliveries = await db
+      .select()
+      .from(invoiceDeliveries)
+      .where(eq(invoiceDeliveries.saleId, result.saleId));
+    const [last] = await db
+      .select()
+      .from(billPayments)
+      .where(eq(billPayments.submissionId, request.submissionId));
+    const refused = (requestKey: string, recipient: string) =>
+      expect(
+        inTx(venue, (tx) =>
+          tx.insert(invoiceDeliveries).values({
+            saleId: result.saleId,
+            requestKey,
+            recipient,
+            medium: "email",
+            designation: "original",
+            generation: 1,
+            personId: null,
+          }),
+        ),
+      ).rejects.toThrow("invoice_deliveries_person_ck");
+    if (full) {
+      expect(deliveries.map((d) => d.medium)).not.toContain("email");
+      await refused(last!.id, request.receiptEmail);
+    } else {
+      expect(deliveries).toMatchObject([
+        { medium: "email", recipient: request.receiptEmail, status: "queued" },
+      ]);
+      await refused(last!.id, "unrelated@example.org");
+      await refused(earlier!.requestKey, earlier!.recipient!);
+    }
   },
 );
