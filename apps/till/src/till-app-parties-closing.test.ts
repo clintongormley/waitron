@@ -662,6 +662,17 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     finishDialog(el)?.shadowRoot!.querySelector<TillSupervisorOverrideDialog>(
       "till-supervisor-override-dialog",
     ) ?? null;
+  const refundOf = (id: string, paymentId: string, appliedAmount: string): BillRefundView => ({
+    id: `refund-${id}`,
+    paymentId,
+    submissionId: `refund-submission-${id}`,
+    appliedAmount,
+    tipAmount: "0.00",
+    reason: "Overpaid",
+    state: "completed",
+    createdAt: "2026-09-30T20:02:00.000Z",
+    completedAt: "2026-09-30T20:02:00.000Z",
+  });
   async function mountFinish(overrides: Record<string, unknown> = {}, smallScreen = false) {
     return mountApp(
       {
@@ -699,17 +710,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         listApprovers: vi.fn().mockResolvedValue([{ personId: "m1", displayName: "Marta" }]),
         refundBillPayment: vi.fn(
           async (billId: string, paymentId: string, body: { appliedAmount: string }) => {
-            const refund: BillRefundView = {
-              id: `refund-${billId}`,
-              paymentId,
-              submissionId: `refund-submission-${billId}`,
-              appliedAmount: body.appliedAmount,
-              tipAmount: "0.00",
-              reason: "Overpaid",
-              state: "completed",
-              createdAt: "2026-09-30T20:02:00.000Z",
-              completedAt: "2026-09-30T20:02:00.000Z",
-            };
+            const refund = refundOf(billId, paymentId, body.appliedAmount);
             return { balance: overpaidBy(billId, "0.00"), refund };
           },
         ),
@@ -2053,16 +2054,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         refundBillPayment: vi.fn(
           async (id: string, paymentId: string, ask: { appliedAmount: string }) => {
             const pending = box.after === "pending";
-            const refund: BillRefundView = {
-              id: `refund-${refunds.length}`,
-              paymentId,
-              submissionId: `submission-${refunds.length}`,
-              appliedAmount: ask.appliedAmount,
-              tipAmount: "0.00",
-              reason: "Overpaid",
-              state: pending ? "pending" : "completed",
-              createdAt: "2026-09-30T20:02:00.000Z",
-              completedAt: pending ? null : "2026-09-30T20:02:00.000Z",
+            const refund = {
+              ...refundOf(`${refunds.length}`, paymentId, ask.appliedAmount),
+              ...(pending && { state: "pending" as const, completedAt: null }),
             };
             refunds.push(refund);
             if (!pending) over.set(id, over.get(id)! - Math.round(Number(ask.appliedAmount) * 100));

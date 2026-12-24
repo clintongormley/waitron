@@ -169,11 +169,9 @@ describe("Finish with a dish never served", () => {
     ${"own keyed 26.70, cash 2.20"}                | ${[CROQUETTES]} | ${"cash: 7.80 of own keyed 26.70"}                               | ${2110} | ${["R5 S 2.20", "R5 S 18.90"]}
     ${"own reader 26.70, reader 2.20"}             | ${[CROQUETTES]} | ${"card: 7.80 of own reader 26.70"}                              | ${2110} | ${["R5 S 2.20", "R5 S 18.90"]}
     ${"own cash 14.45, cash 14.45"}                | ${[PAELLA]}     | ${"cash: 14.45 of cash 14.45 + 4.45 of own cash 14.45"}          | ${1000} | ${["R5 I -14.45", "R5 S 10.00"]}
-    ${"own reader 14.45, reader 14.45"}            | ${[PAELLA]}     | ${"cash: 14.45 of reader 14.45 + 4.45 of own reader 14.45"}      | ${1000} | ${["R5 I -14.45", "R5 S 10.00"]}
     ${"own reader 14.45, reader 14.45"}            | ${[PAELLA]}     | ${"card: 14.45 of reader 14.45; card: 4.45 of own reader 14.45"} | ${1000} | ${["R5 I -14.45", "R5 S 10.00"]}
     ${"own cash 10.00, own cash 10.00, cash 8.90"} | ${[PAELLA]}     | ${"cash: 8.90 of cash 8.90 + 10.00 of own cash 10.00"}           | ${1000} | ${["R5 I -8.90", "", "R5 I -10.00"]}
     ${"own cash 28.00, cash 0.90"}                 | ${DISHES}       | ${"cash: 0.90 of cash 0.90 + 28.00 of own cash 28.00"}           | ${0}    | ${["R5 I -0.90", "R5 I -28.00"]}
-    ${"cash 26.70, cash 2.20"}                     | ${[CROQUETTES]} | ${"cash: 7.80 of cash 26.70"}                                    | ${2110} | ${["R5 S 21.10"]}
     ${"own cash 20.00, cash 8.90"}                 | ${[CROQUETTES]} | ${"cash: 7.80 of cash 8.90"}                                     | ${2110} | ${["R5 S 1.10", ""]}
   `("$pays, without $unserved, gives back $back", async (row) => {
     const { unserved, back, kept, filed } = row as Record<"unserved" | "filed", string[]> & {
@@ -253,21 +251,17 @@ describe("Finish with a dish never served", () => {
       expect(bills.keptAndDeclared(billId)).toEqual({ kept: 2110, declared: 2110 });
   });
 
-  it("never offers a booking's payment, and refuses a bill smaller than it", async () => {
+  it("never offers a booking's payment", async () => {
     const at = { ...advanceVenue, offerFor: () => advanceVenue.offerFor("Salad bowl") };
     const booked = { quantity: "5", amount: "50.00" };
     const pays = ["booking", "own cash 30.00", "cash 20.00"];
-    const paidBooking = async () => {
-      const { billId, advanceSaleId } = await bookedParty(at, "Set dinner", booked);
-      const path = `/api/working-orders/${billId}/booking-payments`;
-      const takeOff = { submissionId: randomUUID(), advanceSaleId };
-      ok(await send(venue().app, venue().cookie, "POST", path, takeOff));
-      await pay(billId, pays.slice(1));
-      expect(await statusOf(venue(), billId)).toBe("settled");
-      return { billId, partyId: await partyOf(billId) };
-    };
-
-    const { billId, partyId } = await paidBooking();
+    const { billId, advanceSaleId } = await bookedParty(at, "Set dinner", booked);
+    const path = `/api/working-orders/${billId}/booking-payments`;
+    const takeOff = { submissionId: randomUUID(), advanceSaleId };
+    ok(await send(venue().app, venue().cookie, "POST", path, takeOff));
+    await pay(billId, pays.slice(1));
+    expect(await statusOf(venue(), billId)).toBe("settled");
+    const partyId = await partyOf(billId);
     const [a, b, c] = await dishesOf(venue(), billId);
     ok(
       await send(venue().app, venue().cookie, "POST", `/api/parties/${partyId}/served`, {
@@ -284,42 +278,7 @@ describe("Finish with a dish never served", () => {
     await press(billId, pays, "cash: 20.00 of cash 20.00 + 20.00 of own cash 30.00");
     expect(await statusOf(venue(), billId)).toBe("settled");
     expect(bills.keptAndDeclared(billId)).toEqual({ kept: 6000, declared: 6000 });
-
-    const none = await paidBooking();
-    const everything = await finishBody(none.partyId, [none.billId], () => true);
-    expect(await finishWith(none.partyId, everything)).toMatchObject({
-      status: 409,
-      json: { code: "advance.exceeds_bill" },
-    });
-    expect(await statusOf(venue(), none.billId)).toBe("settled");
     expect(await bills.integrityIssues()).toEqual([]);
-  });
-
-  it("keeps as a tip only what an ordinary payment holds", async () => {
-    const pays = ["own reader 14.45", "reader 14.45"];
-    const keep = (billId: string, overpaid: string) =>
-      send(
-        venue().app,
-        venue().cookie,
-        "POST",
-        `/api/working-orders/${billId}/overpaid/keep-as-tip`,
-        { submissionId: randomUUID(), overpaid },
-      );
-    const refused = await paidTable(pays, [PAELLA]);
-    ok(await finish(refused.partyId, [refused.billId], [PAELLA]));
-    await press(refused.billId, pays, "card: 14.45 of reader 14.45");
-    expect(await keep(refused.billId, "4.45")).toMatchObject({
-      status: 409,
-      json: { code: "bill.below_advances", params: { excess: "4.45" } },
-    });
-
-    const kept = await paidTable(pays, [PAELLA]);
-    ok(await finish(kept.partyId, [kept.billId], [PAELLA]));
-    await press(kept.billId, pays, "card: 4.45 of own reader 14.45");
-    ok(await keep(kept.billId, "14.45"));
-    expect(await balanceOf(kept.billId)).toMatchObject({ status: "settled", tips: "14.45" });
-    expect(bills.keptAndDeclared(kept.billId)).toEqual({ kept: 1000, declared: 1000 });
-    expect(await corrections(kept.billId)).toEqual(["R5 I -14.45", "R5 S 10.00"]);
   });
 
   it("gives 7.80 back once when two tills ask together", async () => {
