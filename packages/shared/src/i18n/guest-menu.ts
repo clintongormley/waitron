@@ -24,7 +24,7 @@ statusUnavailable|Order status unavailable|Estado del pedido no disponible|Estat
 cardDeclined|The payment didn't go through|El pago no se ha completado|El pagament no s’ha completat|Non se completou o pagamento
 paymentUnconfirmed|Payment unconfirmed|Pago sin confirmar|Pagament sense confirmar|Pagamento sen confirmar
 paymentReceived|Payment received|Pago recibido|Pagament rebut|Pagamento recibido
-paymentStopped|Payment stopped|Pago cancelado|Pagament cancel·lat|Pagamento cancelado
+paymentStopped|Payment cancelled|Pago cancelado|Pagament cancel·lat|Pagamento cancelado
 paymentRefunded|Payment refunded|Pago reembolsado|Pagament reemborsat|Pagamento reembolsado
 waitingForPayment|Waiting for payment|Esperando el pago|Esperant el pagament|Agardando polo pagamento
 readyAt|Ready at {time}|Listo a las {time}|A punt a les {time}|Listo ás {time}
