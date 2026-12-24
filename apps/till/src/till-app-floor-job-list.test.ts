@@ -1217,6 +1217,8 @@ describe("phone orders", () => {
           new MouseEvent("contextmenu", { bubbles: true, composed: true, cancelable: true }),
         );
       await expect.element(allow).toBeVisible();
+      expect(allow.element().querySelector('wt-icon[slot="leading"]')).toBeVisible();
+      expect(allow.element()).toHaveAttribute("data-row-choice");
       await allow.click();
       await vi.waitFor(() =>
         expect(answerGuestJob).toHaveBeenCalledWith("t4", {

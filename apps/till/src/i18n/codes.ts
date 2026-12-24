@@ -1785,6 +1785,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "This visit has ended.",
     es: "Esta visita ha terminado.",
     "ca-ES": "Aquesta visita ha acabat.",
+    "ca-ES-valencia": "Esta visita ha acabat.",
     "gl-ES": "Esta visita rematou.",
   },
   "order.not_waiting": {
@@ -1792,6 +1793,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "This order is no longer waiting for approval.",
     es: "Este pedido ya no está pendiente de aprobación.",
     "ca-ES": "Aquesta comanda ja no està pendent d’aprovació.",
+    "ca-ES-valencia": "Esta comanda ja no està pendent d’aprovació.",
     "gl-ES": "Este pedido xa non está pendente de aprobación.",
   },
   "order.changed": {
@@ -1806,6 +1808,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "This bill is closed.",
     es: "Esta cuenta está cerrada.",
     "ca-ES": "Aquest compte està tancat.",
+    "ca-ES-valencia": "Este compte està tancat.",
     "gl-ES": "Esta conta está pechada.",
   },
   "bill.payment_in_progress": {
@@ -1813,6 +1816,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "A card payment is in progress on this bill.",
     es: "Hay un pago con tarjeta en curso en esta cuenta.",
     "ca-ES": "Hi ha un pagament amb targeta en curs en aquest compte.",
+    "ca-ES-valencia": "Hi ha un pagament amb targeta en curs en este compte.",
     "gl-ES": "Hai un pagamento con tarxeta en curso nesta conta.",
   },
   "bill.limit_reached": {
@@ -1827,6 +1831,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "This table is closed to online orders.",
     es: "Esta mesa no admite pedidos en línea.",
     "ca-ES": "Aquesta taula no admet comandes en línia.",
+    "ca-ES-valencia": "Esta taula no admet comandes en línia.",
     "gl-ES": "Esta mesa non admite pedidos en liña.",
   },
   "ordering.not_open": {
@@ -1841,6 +1846,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "Guests are already seated at this table.",
     es: "Ya hay clientes sentados en esta mesa.",
     "ca-ES": "Ja hi ha clients asseguts en aquesta taula.",
+    "ca-ES-valencia": "Ja hi ha clients asseguts en esta taula.",
     "gl-ES": "Xa hai clientes sentados nesta mesa.",
   },
   "table.guests_needed": {
@@ -1855,6 +1861,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     en: "The guest’s table link is invalid.",
     es: "El enlace del cliente para esta mesa no es válido.",
     "ca-ES": "L’enllaç del client per a aquesta taula no és vàlid.",
+    "ca-ES-valencia": "L’enllaç del client per a esta taula no és vàlid.",
     "gl-ES": "A ligazón do cliente para esta mesa non é válida.",
   },
   "order.payment_in_flight": {

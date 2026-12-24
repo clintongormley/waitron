@@ -611,6 +611,7 @@ export class TillLockScreen extends LitElement {
             ? this.modeBadge
             : nothing
       }
+      ${pinScreen ? nothing : this.#waitingOrders()}
       <div
         class=${pinScreen ? "screen pin-screen" : "screen chooser-screen"}
         ?data-paired-till=${list && this.deviceId !== undefined}
@@ -648,6 +649,14 @@ export class TillLockScreen extends LitElement {
     `;
   }
 
+  #waitingOrders() {
+    return this.#bar.rows.length
+      ? html`<till-notice-strip
+          .orders=${this.#bar.rows.map((table) => ({ table, review: () => this.reviewTable(table) }))}
+        ></till-notice-strip>`
+      : nothing;
+  }
+
   #renderNotices() {
     const line = (notice: StaffNotice) =>
       html`<div
@@ -661,7 +670,6 @@ export class TillLockScreen extends LitElement {
     const elsewhere = (notice: StaffNotice) => notice.code === "venue.sells_elsewhere";
     return html`
       ${this.notices.filter((notice) => !elsewhere(notice)).map(line)}
-      ${this.#bar.rows.length ? html`<till-notice-strip .orders=${this.#bar.rows.map((table) => ({ table, review: () => this.reviewTable(table) }))}></till-notice-strip>` : nothing}
       ${
         this.loggedOutByOther
           ? html`<p class="clock status" role="status" data-logged-out-by-other>
@@ -866,7 +874,7 @@ export class TillLockScreen extends LitElement {
         tabindex=${hasNotices ? 0 : nothing}
       >
         ${this.retryBoot ? firstReadNotice({ failed: "boot.error" }, this.retryBoot, true) : nothing}
-        ${this.#renderNotices()}
+        ${this.#waitingOrders()} ${this.#renderNotices()}
       </div>
       <div class="pad-wrap" ?inert=${throttled}>
         <till-numeric-pad

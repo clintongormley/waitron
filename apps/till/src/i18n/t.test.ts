@@ -532,3 +532,15 @@ it("uses the Galician command forms and Valencian demonstratives for phone order
   expect.soft(t("table.this_items", "ca-ES-valencia")).toBe("{now} articles en esta comanda");
   expect.soft(t("table.this_money", "ca-ES-valencia")).toBe("{now} en esta comanda");
 });
+
+it.each([
+  "visit.ended",
+  "order.not_waiting",
+  "bill.closed",
+  "bill.payment_in_progress",
+  "table.not_open",
+  "table.seated",
+  "pass.invalid",
+])("uses a Valencian demonstrative for %s", (code) => {
+  expect(codeMessage(code, "ca-ES-valencia")).toMatch(/\best[ae]\b/i);
+});

@@ -31,6 +31,7 @@ const actionIcons: Partial<Record<StringKey, string>> = {
   "floor.destination_bill": "menu-bill",
   "floor.destination_table": "menu-guests",
   "floor.destination_name": "menu-rename",
+  "table.allow_orders": "check",
   "table.action_guests": "menu-guests",
   "table.action_join": "table-join",
   "table.action_merge_bills": "table-join",

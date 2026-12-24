@@ -1,3 +1,4 @@
+import { expectAtEdges } from "../../test/page-layout.js";
 import "../till-app-icons.js";
 import { modeBadge } from "../widgets/floor-clock-controls.js";
 import { PERSON_HEADER } from "@waitron/shared";
@@ -137,6 +138,27 @@ describe("till-lock-screen", () => {
     vi.advanceTimersByTime(20_000);
     expect(play).toHaveBeenCalledTimes(2);
     await expect(play.mock.results[1]!.value).resolves.toBeUndefined();
+  });
+
+  it("shows the waiting order above a long staff list across the full sign-in width", async () => {
+    onTestFinished(resetPage);
+    await pageAt(390, 667);
+    const staff = Array.from({ length: 14 }, (_, i) => ({
+      personId: String(i),
+      displayName: "Staff " + (i + 1),
+    }));
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
+      api: stubApi({ listStaff: async () => staff }),
+      deviceId: "till",
+    });
+    await flush(el);
+    el.waitingTables = ["Table 12"];
+    await flush(el);
+    const bar = query(el, "till-notice-strip")!;
+    expect(bar.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+      query(el, ".chooser-screen")!.getBoundingClientRect().top,
+    );
+    await expectAtEdges(bar, "waiting order");
   });
 
   it("shows all of Review above the PIN keys on a short phone", async () => {

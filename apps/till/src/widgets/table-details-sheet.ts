@@ -320,8 +320,10 @@ export class TillTableDetailsSheet extends LitElement {
       ${floorTableMenuPrimary(this.primary, () => this.#emit("details-close"))}
       ${
         this.allowOrders
-          ? html`<button type="button" @click=${this.allowOrders}>
-              <wt-menu-row label=${t("table.allow_orders")}></wt-menu-row>
+          ? html`<button type="button" data-row-choice @click=${this.allowOrders}>
+              <wt-menu-row label=${t("table.allow_orders")}
+                >${tableActionIcon("table.allow_orders")}</wt-menu-row
+              >
             </button>`
           : nothing
       }
