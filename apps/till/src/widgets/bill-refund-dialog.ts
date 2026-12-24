@@ -675,7 +675,7 @@ export class TillBillRefundDialog extends LitElement {
         ?data-compact=${this.#keys.compactKeys && !this.terminal && this.howMuch === "part"}
         @keydown=${(event: KeyboardEvent) => this.#enter(event)}
       >
-        ${payNotice(this.devices?.notice ?? null)}${payRefusal(this.devices?.notice ?? null)}
+        ${payNotice(this.devices?.notice ?? null)}
         ${this.overpaid && !this.terminal ? nothing : refundNotice(this.previous)}
         ${this.overpaid ? (this.overpaid.destinations ? nothing : this.#payments(this.overpaid.payments)) : this.#summary(this.payment)}
         ${step.fields}
@@ -871,7 +871,8 @@ export class TillBillRefundDialog extends LitElement {
             </p>`
           : nothing
       }
-      ${recoveryLink(this.shownRefusal)} ${this.#cancelButton()}
+      ${payRefusal(this.devices?.notice ?? null, "above")} ${recoveryLink(this.shownRefusal)}
+      ${this.#cancelButton()}
       <wt-button
         variant=${fixedReason || (this.#reason() && !this.reasonsLoading) ? "primary" : "secondary"}
         data-refund-continue
@@ -960,7 +961,8 @@ export class TillBillRefundDialog extends LitElement {
       )}
     </p>`;
     const actions = html`<wt-form-actions slot="footer" .error=${this.#bottomMessage()}
-      >${recoveryLink(this.shownRefusal)} ${this.#cancelButton()}
+      >${payRefusal(this.devices?.notice ?? null, "above")} ${recoveryLink(this.shownRefusal)}
+      ${this.#cancelButton()}
       <wt-button
         variant="primary"
         data-refund-terminal-done

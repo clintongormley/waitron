@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { page } from "vitest/browser";
 import type { TillApi } from "../api/client.js";
 import type { CorrectionDue } from "../api/invoice-delivery-api.js";
 import type {
@@ -885,6 +886,15 @@ it.each(surfaces)("picks a receipt printer in the refund opened from %s", async 
     selection: { id: BAR_PRINTER.id },
   });
   expect(hardware(el)!.errors).toEqual({});
+});
+
+it("opens the hardware sheet over the centred window, not in the order column", async () => {
+  const { innerWidth: width, innerHeight: height } = window;
+  onTestFinished(() => page.viewport(width, height));
+  await page.viewport(1280, 800);
+  const el = await openAtTable();
+  await expect.poll(() => sheet(el)!.panelInset).toBeGreaterThan(0);
+  expect(hardware(el)!.panelInset).toBe(0);
 });
 
 it("forgets a refused printer pick once its refund window closes", async () => {

@@ -351,7 +351,7 @@ export function renderBillRefunding(view: {
       .overpaid=${overpaid && { ...overpaid, bill, excessOnly }}
       .takesCash=${view.takesCash}
       .receiptOffer=${refundReceiptOffer(view)}
-      .devices=${view.deviceSheet.devices(view.panelInset)}
+      .devices=${view.deviceSheet.devices(overpaid ? 0 : view.panelInset)}
       @pay-equipment-pick=${view.deviceSheet.pick}
       @pay-equipment-sticker=${view.deviceSheet.sticker}
       @pay-equipment-nfc=${view.deviceSheet.askNfc}
