@@ -623,7 +623,8 @@ export async function recoverServer(options) {
     (a, b) =>
       Date.parse(a.run_started_at || a.created_at) - Date.parse(b.run_started_at || b.created_at),
   );
-  let completed;
+  let completed,
+    remaining = 10;
   for (const run of oldest) {
     const overtaken = (job) =>
       pickups.some((p) => p.created > Date.parse(run.created_at) && p.started > waitingSince(job));
@@ -636,15 +637,17 @@ export async function recoverServer(options) {
           "workflow_runs",
           100,
         );
-        while (completed.length && !newer()) {
+        while (remaining && completed.length && !newer()) {
           const other = completed.shift();
           if (
             owned(other, options.repositoryId) &&
             oldest.some(
               (candidate) => Date.parse(other.created_at) > Date.parse(candidate.created_at),
             )
-          )
+          ) {
+            remaining--;
             observe(other, await serverJobs(options, other));
+          }
         }
       }
       if (!newer()) continue;
@@ -654,6 +657,21 @@ export async function recoverServer(options) {
       continue;
     }
     const path = `/repos/${repository}/actions/runs/${run.id}`;
+    const openHead = async (current) => {
+      for (const { number } of current.pull_requests ?? []) {
+        if (!Number.isSafeInteger(number)) continue;
+        const pull = await request(`/repos/${repository}/pulls/${number}`);
+        if (
+          pull.number === number &&
+          pull.state === "open" &&
+          pull.head?.sha === run.head_sha &&
+          pull.head.repo?.id === options.repositoryId &&
+          pull.base?.repo?.id === options.repositoryId
+        )
+          return true;
+      }
+      return false;
+    };
     let retryRefusal;
     const eligible = async (cancelled = false) => {
       const current = await request(path);
@@ -682,28 +700,35 @@ export async function recoverServer(options) {
           skip("PR link missing or changed");
           return;
         }
-        const pull = await request(`/repos/${repository}/pulls/${current.pull_requests[0].number}`);
-        if (
-          pull.number !== current.pull_requests[0].number ||
-          pull.state !== "open" ||
-          pull.head?.sha !== run.head_sha ||
-          pull.head.repo?.id !== options.repositoryId ||
-          pull.base?.repo?.id !== options.repositoryId
-        ) {
+        if (!(await openHead(current))) {
           skip("PR head changed or identity is not an open owned PR");
           return;
         }
       }
+      if (
+        strandedOnly &&
+        (current.event !== run.event ||
+          !owned(current, options.repositoryId) ||
+          current.workflow_id !== run.workflow_id ||
+          (run.event === "pull_request" && !(await openHead(current))))
+      )
+        return;
       const jobs = await runJobs(options, current);
       if (strandedOnly) {
         if (
-          !owned(current, options.repositoryId) ||
-          current.workflow_id !== run.workflow_id ||
           jobs.some(assigned) ||
           !jobs.some((job) => strandedJob(options, current, job) && overtaken(job))
-        )
+        ) {
+          preserved.push(run.id);
           return;
-        const failures = jobs.filter((job) => job.conclusion === "failure").map((job) => job.id);
+        }
+        const failures = jobs
+          .filter(
+            (job) =>
+              job.conclusion === "failure" ||
+              (job.runner_id > 0 && ["timed_out", "cancelled"].includes(job.conclusion)),
+          )
+          .map((job) => job.id);
         options.report?.(
           `Stranded CI run ${run.id}, retry includes earlier failures: ${failures.join(", ") || "none"}.`,
         );
@@ -779,6 +804,10 @@ export async function recoverServer(options) {
       continue;
     }
     if (!current) continue;
+    if (strandedOnly)
+      options.report?.(
+        `Recovering CI run ${run.id}. If this pass stops before retry, intervention is needed.`,
+      );
     if (plannersOnly)
       options.report?.(
         `Recovering PR run ${run.id}; cancellation/retry pending. If this pass stops, intervention is needed.`,
@@ -803,8 +832,14 @@ export async function recoverServer(options) {
       await wait(5000);
     }
     assert.equal(current.status, "completed", "Stuck run cancellation did not finish");
+    if (strandedOnly && current.conclusion !== "cancelled")
+      throw new Error(
+        `CI run ${run.id} ended with ${current.conclusion} without retry. Manual intervention needed.`,
+      );
     if (current.conclusion === "cancelled") {
       try {
+        if (strandedOnly && run.event === "pull_request" && !(await openHead(current)))
+          throw new Error("No linked open PR verified at this commit");
         if (plannersOnly) {
           if (!(await eligible(true))) {
             const number = run.pull_requests[0].number;
@@ -826,6 +861,10 @@ export async function recoverServer(options) {
         retried.push(run.id);
         if (plannersOnly) options.report?.(`Retried PR run ${run.id} on GitHub.`);
       } catch (error) {
+        if (strandedOnly)
+          throw new Error(`Cancelled CI run ${run.id}, intervention needed: ${error.message}`, {
+            cause: error,
+          });
         if (!plannersOnly) throw error;
         if (retryRefusal) plannerSkip(options, run, run.plannerJobs, retryRefusal);
         throw new Error(`Cancelled PR run ${run.id}; intervention needed: ${error.message}`, {
@@ -1043,7 +1082,7 @@ export async function healthCommand(command, requestOptions, { report, output, r
       if (retried.length || !preserved.length)
         report(
           retried.length
-            ? `SERVER STUCK: cancelled and retried runs ${retried.join(", ")} after ${command === "recover-stranded" ? "over thirty" : "five"} minutes without assigned${command === "recover" ? " or recently progressing server" : ""} work.`
+            ? `SERVER STUCK: cancelled and retried runs ${retried.join(", ")} after ${command === "recover-stranded" ? "a server job waited over thirty minutes" : `five minutes without assigned${command === "recover" ? " or recently progressing server" : ""} work`}.`
             : command === "recover-planners"
               ? "No planner was retried."
               : "No stalled server run needed recovery.",
