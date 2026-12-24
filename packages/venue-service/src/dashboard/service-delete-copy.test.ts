@@ -11,7 +11,7 @@ it.each([
   [
     "zone_menus",
     "Removes the zone’s menu choice for {names}.",
-    "Quita la selección de carta de la zona para {names}.",
+    VENUE_SERVICE_STRINGS.es["venue.delete_item_zone_menus"],
   ],
   ["tables", "Deletes {count} tables. {names}", "Elimina {count} mesas. {names}"],
   [
