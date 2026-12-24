@@ -35,6 +35,7 @@ export interface PaymentsListHost {
   readonly busy: boolean;
   readonly showHeading: boolean;
   readonly refunded: TillBillPayDialog["refunded"];
+  readonly cancelOnline?: (id: string) => Promise<void>;
   readonly countPending?: (id: string) => Promise<void>;
   readonly checkPending?: (submissionId: string) => Promise<void>;
   emit(type: string, detail: unknown): void;
@@ -165,7 +166,10 @@ export function separateRow(pay: TillBillPayDialog) {
 }
 
 export function pendingRows(
-  host: Pick<PaymentsListHost, "balance" | "countPending" | "checkPending" | "busy">,
+  host: Pick<
+    PaymentsListHost,
+    "balance" | "cancelOnline" | "countPending" | "checkPending" | "busy"
+  >,
   checkedElsewhere?: string,
   timeout?: Pick<BillPaymentView, "submissionId" | "applied" | "tip">,
 ) {
@@ -260,7 +264,7 @@ function paymentHeading(n: number, method: string) {
 }
 
 function paymentRow(
-  host: Pick<PaymentsListHost, "countPending" | "checkPending" | "busy"> &
+  host: Pick<PaymentsListHost, "cancelOnline" | "countPending" | "checkPending" | "busy"> &
     Partial<Pick<PaymentsListHost, "emit">> & { record?: () => void },
   payment: BillPaymentView,
   n: number,
@@ -339,6 +343,18 @@ function paymentRow(
       }
     </div>
     ${host.record ? html`<wt-button variant="secondary" size="sm" data-record-outcome .disabled=${host.busy} @click=${host.record}>${t("bill_pay.record")}</wt-button>` : nothing}
+    ${
+      payment.state === "pending" && payment.entry === "online" && host.cancelOnline
+        ? html`<wt-button
+            variant="secondary"
+            size="sm"
+            data-cancel-online
+            .disabled=${host.busy}
+            @click=${() => host.cancelOnline!(payment.submissionId)}
+            >${t("bill_pay.cancel_reader")}</wt-button
+          >`
+        : nothing
+    }
     ${
       payment.state === "pending" && payment.entry === "reader" && host.checkPending
         ? pendingCheck(() => host.checkPending!(payment.submissionId), host.busy)

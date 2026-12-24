@@ -31,6 +31,7 @@ import { type TemplateResult, html, nothing } from "lit";
 import type { BillBalance, BillPaymentView, BookingKeep } from "./api/payments-api.js";
 import type { PayEquipmentPick, PaymentSlipAction } from "./widgets/pay-equipment.js";
 import type { TillApp } from "./till-app.js";
+import { requestBillReaderStop, type BillReaderStop } from "./state/bill-reader-stop.js";
 import { failedCard, counterFailedCard } from "./state/counter-owed.js";
 export class TillPayViews {
   constructor(private readonly options: TillApp["viewOptions"]) {}
@@ -236,6 +237,24 @@ export class TillPayViews {
         .partyBills=${this.options.bill.partyBills}
         .replacePending=${(id: string, done: (balance: BillBalance) => void) => results.checkPending(open, id, "replace", done)}
         .countPending=${(id: string) => results.checkPending(open, id, "count-paid")}
+        .cancelOnline=${
+          this.options.bill.capabilities.includes("integrated-card-payment")
+            ? async (submissionId: string) => {
+                const stop: BillReaderStop = { submissionId, status: "ready" };
+                await requestBillReaderStop(this.options.app.api, open.billId, stop, () => {
+                  const now = this.options.bill.billPayingNow(open.id);
+                  if (now?.billId === open.billId)
+                    this.options.billPaying = {
+                      ...now,
+                      busy: stop.status === "sending",
+                      refusal:
+                        stop.refusal ?? (stop.status === "unknown" ? { code: "unread" } : null),
+                    };
+                });
+                await results.rereadBillPaying(open.id, open.billId);
+              }
+            : undefined
+        }
         .checkPending=${(submissionId: string) => results.checkPending(open, submissionId)}
         .guestBill=${this.options.guestBill(open, bill, guestFacts)}
         .guestFacts=${guestFacts}
