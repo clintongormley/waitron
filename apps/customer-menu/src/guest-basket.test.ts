@@ -344,6 +344,7 @@ it("keeps View order at the foot of a short standalone menu", async () => {
     customer.table = {
       table: { name: "Table 7", area: "Garden" },
       bills: [label],
+      guests: 4,
       movedAlone: false,
       ordering: { state: "open" },
       bill: { ...label, total: "0.00", discount: "0.00", setMenus: [], courses: [] },

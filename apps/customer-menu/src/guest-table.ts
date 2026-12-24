@@ -13,7 +13,10 @@ interface BillLabel {
 }
 export interface GuestTable {
   table: { name: string; area: string };
-  bills: BillLabel[];
+  bills: (BillLabel & { paid?: boolean })[];
+  askGuests?: boolean;
+  guests: number | null;
+  payFirst?: boolean;
   movedAlone: boolean;
   call?: "none" | "calling" | "coming" | "not_offered";
   billRequested?: boolean;
@@ -53,6 +56,7 @@ export function followTable(
   visit: Promise<string | null>,
   language: string,
   show: (table: GuestTable | undefined, selected: boolean) => void,
+  locked: () => boolean,
 ) {
   const key = "guest-bill:" + location.pathname.split("/").at(-1);
   let ended = false;
@@ -65,11 +69,12 @@ export function followTable(
   let applied = 0;
   let pending: string | undefined;
   let sending: AbortSignal | undefined;
-  return async function refresh(
-    signal: AbortSignal,
-    selection?: string,
-    what?: string,
-  ): Promise<void> {
+  return { refresh, end };
+  function end() {
+    ended = true;
+    display(undefined, false);
+  }
+  async function refresh(signal: AbortSignal, selection?: string, what?: string): Promise<void> {
     if (sending && !sending.aborted && (selection || what || pending)) {
       if (selection) pending = selection;
       return;
@@ -120,7 +125,7 @@ export function followTable(
         response = await read(table.bills[0]!.billId);
         table = response.ok ? ((await response.json()) as GuestTable) : undefined;
       }
-      if (signal.aborted || ended || turn <= applied) return;
+      if (signal.aborted || ended || locked() || turn <= applied) return;
       ended = response.status === 410 || response.status === 401;
       if (!table && !ended) return;
       applied = turn;
@@ -147,14 +152,19 @@ export function followTable(
         if (pending && !signal.aborted) await refresh(signal, pending);
       }
     }
-  };
+  }
 }
 
 function waiting(table?: GuestTable) {
   return table?.ordering.state === "not_seated" || table?.ordering.state === "booked_soon";
 }
 
-function callButton(table: GuestTable, what: "waiter" | "bill", label: string, foot: boolean) {
+export function callButton(
+  table: GuestTable,
+  what: "waiter" | "bill",
+  label: string,
+  foot: boolean,
+) {
   return html`<wt-button
     variant=${foot ? "primary" : "secondary"}
     data-call=${what}
@@ -265,17 +275,19 @@ export function tableTabs(
   { text, language }: ReturnType<typeof guestMenuWords>,
   money: (value: string) => string,
   menu: TemplateResult,
+  page: { showOrder: boolean },
 ) {
   const quantity = (amount: number, unit?: string) =>
     formatDecimalInput(String(amount), language) + (unit ? " " + unit : "");
   const empty = !bill.setMenus.length && !bill.courses.some((course) => course.dishes.length);
   const sets = new Map(bill.setMenus.map((set) => [set.id, set.name]));
   return html`<wt-tabs
-    @wt-tab-change=${(event: CustomEvent<{ value: string }>) =>
-      (event.currentTarget as HTMLElement).toggleAttribute(
-        "data-showing-order",
-        event.detail.value === "order",
-      )}
+    .value=${page.showOrder ? "order" : "menu"}
+    ?data-showing-order=${page.showOrder}
+    @wt-tab-change=${(event: CustomEvent<{ value: string }>) => {
+      page.showOrder = event.detail.value === "order";
+      (event.currentTarget as HTMLElement).toggleAttribute("data-showing-order", page.showOrder);
+    }}
     label=${table.table.name}
     lang=${language}
     .items=${[
@@ -320,4 +332,11 @@ export function tableTabs(
       }
     </div>
   </wt-tabs>`;
+}
+
+export function focusOrder(root: ParentNode) {
+  root
+    .querySelector("wt-tabs")
+    ?.shadowRoot?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')
+    ?.focus();
 }

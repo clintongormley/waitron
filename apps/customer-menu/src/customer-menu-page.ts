@@ -1,7 +1,10 @@
+import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
+import { icon, declarations, dishWarning } from "./customer-menu-page-declarations.js";
 import * as guest from "./guest-table.js";
 import * as placeCard from "./customer-menu-place.js";
 import "@waitron/ui/src/components/wt-notice.js";
-import { GuestBasket, basketRefresh, dishWarning } from "./guest-basket.js";
+import { basketRefresh } from "./customer-menu-page-basket.js";
+import { GuestBasket } from "./guest-basket.js";
 import { scrollSource, jumpToMenuHeading } from "@waitron/ui/src/menu-jump.js";
 export { addMenuFont } from "./customer-menu-appearance.js";
 import "./customer-menu-font.css";
@@ -34,7 +37,6 @@ import type { PreparedMenuAppearance } from "./customer-menu-snapshot.js";
 import {
   declarationLabels,
   namedAllergenLabels,
-  allergenLabels,
   courseLabel,
   dishPrice,
   unitRate,
@@ -57,27 +59,6 @@ type OpenDetail = { member: DetailMember; button?: HTMLElement; top: number; lef
 
 function stripDepth(strip: HTMLElement): number {
   return strip.getBoundingClientRect().height + parseFloat(getComputedStyle(strip).marginBlockEnd);
-}
-
-function icon(name: string, label: string) {
-  return html`<wt-icon name=${name} role="img" aria-label=${label} title=${label}></wt-icon>`;
-}
-
-function declarations(
-  { allergens, dietary }: GuestDeclarations,
-  { language, text }: Words,
-  id: string,
-) {
-  return html`<span class="declarations" lang=${language} id=${id}>
-    ${allergenLabels(allergens, { language, text }).map(
-      ({ code, kinds, label }) =>
-        html`<span>
-          ${icon(`allergen-${code}`, label)}
-          ${kinds ? html`<span aria-hidden="true">${kinds}</span>` : nothing}
-        </span>`,
-    )}
-    ${dietary.map((diet) => icon(`diet-${diet}`, text[diet]!))}
-  </span>`;
 }
 
 function subheading(tag: StaticValue, text: string | ReturnType<typeof html>, language?: string) {
@@ -348,6 +329,12 @@ export class CustomerMenuPage extends LitElement {
   @property({ attribute: false }) defaultLanguage = "en";
   @property({ attribute: false }) appearance?: PreparedMenuAppearance;
   orderPass?: string;
+  onVisitEnded?: () => void;
+  onTableChange?: (showOrder: boolean) => void;
+  waitingOrder?: NonNullable<
+    ReturnType<typeof import("./guest-table-send.js").pendingTableOrder>
+  >["summary"];
+  showOrder = false;
   onCollectionSent?: (state: "submitted" | "unanswered") => void;
   lostTime?: "full" | "closed";
   collectionVenue?: string;
@@ -367,9 +354,11 @@ export class CustomerMenuPage extends LitElement {
     return this.#basket?.sending ?? false;
   }
 
+  @state() orderRefusal?: string;
+  recoveredBody?: string;
   showRefusal(response: Response) {
     if (!this.#basket || this.orderState !== "open") return;
-    this.#basket.resumeRefusal(response);
+    this.#basket.resumeRefusal(response, this.recoveredBody);
     const { text } = guestMenuWords(this.menu!.language, this.defaultLanguage);
     void this.#showDetail({ kind: "basket", name: text.yourOrder! });
   }
@@ -403,6 +392,7 @@ export class CustomerMenuPage extends LitElement {
       history.scrollRestoration = this.#scrollRestoration;
       this.#scrollRestoration = undefined;
     }
+    this.#basket?.cancelCheck();
     this.#resize.disconnect();
     this.#source?.removeEventListener("scroll", this.#markSection);
     this.#source = undefined;
@@ -558,6 +548,8 @@ export class CustomerMenuPage extends LitElement {
     if (this.publicMenuPath && this.menu) this.ownerDocument.title = this.menu.name;
     await this.updateComplete;
     if (this.detail || !this.isConnected) return;
+    if (this.showOrder && detail?.member.kind === "basket")
+      return guest.focusOrder(this.renderRoot);
     const button = detail?.button;
     if (!detail || !button?.getClientRects().length) {
       this.#scroller()?.scrollTo(0, 0);
@@ -742,6 +734,11 @@ export class CustomerMenuPage extends LitElement {
     const closed = this.orderState === "closed" || guest.tableClosed(this.table);
     const available = !closed && this.orderState === "open";
     const timing = placeCard.collectionLabel(this, words);
+    const selected = table?.bills.find((bill) => bill.billId === table.bill?.billId);
+    const billId =
+      available && table?.payFirst === false && selected?.paid === false
+        ? selected.billId
+        : undefined;
     const order = this.#basket?.view(
       (event) =>
         this.#openDetail({ kind: "basket", name: words.text.yourOrder! }, event, undefined),
@@ -749,15 +746,23 @@ export class CustomerMenuPage extends LitElement {
       menu,
       words,
       !available,
-      this.orderPass,
+      table && !billId ? undefined : this.orderPass,
       this.lostTime ? undefined : this.collectionAt,
       timing.summary,
+      this.isConnected && detail?.member.kind === "basket" ? billId : undefined,
+      this.table,
+      this.orderRefusal && words.text[this.orderRefusal],
     );
     const basket = available ? order : undefined;
     const hasQuery = this.query.trim() !== "";
-    const notice = this.menuChanged
-      ? html`<wt-notice duration="0" lang=${words.language}>${words.text.menuChanged}</wt-notice>`
-      : nothing;
+    const notice =
+      this.orderRefusal && !(detail?.member.kind === "basket" && order?.hasFoot)
+        ? formMessage(words.text[this.orderRefusal]!)
+        : this.menuChanged
+          ? html`<wt-notice duration="0" lang=${words.language}
+              >${words.text.menuChanged}</wt-notice
+            >`
+          : nothing;
     const place = order ? placeCard.orderPlace(this, words, timing, table) : nothing;
     const { entries: visible, dishes } = filterCustomerMenu(
       menu.members,
@@ -977,9 +982,9 @@ export class CustomerMenuPage extends LitElement {
             }</${titleTag}>`}
             ${detail ? nothing : html`<slot name="header-actions"></slot>`}
           </div>
-          ${place}${notice} ${bill ? nothing : search}
+          ${place}${detail ? nothing : notice} ${bill ? nothing : search}
         </header>
-        ${bill ? guest.tableTabs(this.table!, bill, menu.language, words, money, html`${search}${list}`) : list}
+        ${bill ? guest.tableTabs(this.table!, bill, menu.language, words, money, html`${search}${list}`, this) : list}
         ${order?.bar}${guest.callBar(this.table, words)}
       </div>
       ${guest.callStatus(this.table, words)} ${placeCard.collectionSheet(this, words)}

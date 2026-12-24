@@ -49,7 +49,16 @@ export class LinkWait extends Error {
   }
 }
 
-export async function postCollection(url: string, body: string, key?: string, until = Infinity) {
+export class RetryUnavailable extends Error {}
+
+export async function postCollection(
+  url: string,
+  body: string,
+  key?: string,
+  limit: number | { language: string; retryUntil: number } = Infinity,
+) {
+  const table = typeof limit === "number" ? undefined : limit;
+  const until = typeof limit === "number" ? limit : limit.retryUntil;
   let remaining = 60;
   for (;;) {
     const response = await fetch(url, {
@@ -57,6 +66,7 @@ export async function postCollection(url: string, body: string, key?: string, un
       signal: AbortSignal.timeout(10000),
       headers: {
         "Content-Type": "application/json",
+        ...(table ? { "Accept-Language": table.language } : {}),
         ...(key ? { Authorization: "Bearer " + key } : {}),
       },
       body,
@@ -65,13 +75,13 @@ export async function postCollection(url: string, body: string, key?: string, un
       const header = response.headers.get("Retry-After") ?? "";
       const seconds = Number(header);
       if (!/^\d+$/.test(header) || seconds < 1 || seconds > remaining)
-        throw new Error("Retry unavailable");
-      if (Date.now() + seconds * 1000 >= until) throw new Error("Retry unavailable");
+        throw new RetryUnavailable("Retry unavailable");
+      if (Date.now() + seconds * 1000 >= until) throw new RetryUnavailable("Retry unavailable");
       if (key && url === "/_order/api/payments" && checkoutFor(key)?.paymentId)
         throw new LinkWait(seconds);
       remaining -= seconds;
       await new Promise((resolve) => setTimeout(resolve, seconds * 1000));
-      if (Date.now() >= until) throw new Error("Retry unavailable");
+      if (Date.now() >= until) throw new RetryUnavailable("Retry unavailable");
       continue;
     }
     return response;

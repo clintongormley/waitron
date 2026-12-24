@@ -90,6 +90,10 @@ ordersPaused|No online orders right now|Ahora no se aceptan pedidos en línea|Ar
 collectionBack|Back at {time}|De nuevo a las {time}|De nou a les {time}|De novo ás {time}
 collectionBackTomorrow|Back tomorrow at {time}|De nuevo mañana a las {time}|De nou demà a les {time}|De novo mañá ás {time}
 collectionBackOn|Back {day} at {time}|De nuevo el {day} a las {time}|De nou el {day} a les {time}|De novo o {day} ás {time}
+bill.limit_reached|This order can't be added: the bill has reached its limit.|No se puede añadir este pedido porque la cuenta ha alcanzado su límite.|No es pot afegir aquesta comanda perquè el compte ha arribat al límit.|Non se pode engadir este pedido porque a conta chegou ao límite.
+bill.presented|This bill is ready for payment, so it cannot be changed.|Esta cuenta ya está lista para cobrar, así que no se puede cambiar.|El compte està a punt per cobrar i ja no es pot canviar.|Esta conta xa está lista para cobrar e non se pode cambiar.
+bill.payment_in_progress|A card payment is in progress on this bill.|Hay un pago con tarjeta en curso en esta cuenta.|Hi ha un pagament amb targeta en curs en aquest compte.|Hai un pagamento con tarxeta en curso nesta conta.
+bill.refund_in_progress|A refund is in progress on this bill.|Hay un reembolso en curso en esta cuenta.|Hi ha un reemborsament en curs en aquest compte.|Hai un reembolso en curso nesta conta.
 ordersClosed|Online orders are closed|Los pedidos en línea están cerrados|Les comandes en línia estan tancades|Os pedidos en liña están pechados
 soldOut|Sold out|Agotado|Esgotat|Esgotado
 measuredUnavailable|Not available online|No disponible en línea|No disponible en línia|Non dispoñible en liña
@@ -102,6 +106,14 @@ decreaseDish|Decrease {dish}|Reducir {dish}|Redueix {dish}|Reducir {dish}
 collectionReady|Your order {number} is ready|Tu pedido {number} está listo|La teva comanda {number} està a punt|O teu pedido {number} está listo
 viewOrder|View order|Ver pedido|Veure comanda|Ver pedido
 yourOrder|Your order|Tu pedido|La teva comanda|O teu pedido
+beforeSend|Before we send it|Antes de enviarlo|Abans d’enviar-la|Antes de envialo
+partyGuests|Guests|Comensales|Comensals|Comensais
+allergicTo|Allergic to|Alergia a|Al·lèrgia a|Alerxia a
+partyCount|How many are you?|¿Cuántos sois?|Quants sou?|Cantos sodes?
+anyAllergies|Any allergies?|¿Alguna alergia?|Alguna al·lèrgia?|Algunha alerxia?
+partyNo|No|No|No|Non
+partyYes|Yes|Sí|Sí|Si
+sendKitchen|Send to the kitchen|Enviar a cocina|Envia a la cuina|Enviar á cociña
 checkOrder|Check order|Comprobar pedido|Comprova la comanda|Comprobar pedido
 orderChecked|Order checked|Pedido comprobado|Comanda comprovada|Pedido comprobado
 priceChanged|The total has changed to {price}.|El total ha cambiado a {price}.|El total ha canviat a {price}.|O total cambiou a {price}.
@@ -132,6 +144,8 @@ noDishesSearchAndFilters|No dishes match your search and filters.|Ningún plato 
 askAboutAllergens|Icons show declared allergens. No icon does not mean allergen-free. Tell staff about allergies.|Los iconos muestran los alérgenos declarados. La ausencia de iconos no significa que no haya alérgenos. Informa al personal de tus alergias.|Les icones mostren els al·lèrgens declarats. L’absència d’icones no vol dir que no hi hagi al·lèrgens. Informa el personal de les teves al·lèrgies.|As iconas mostran os alérxenos declarados. A ausencia de iconas non significa que non haxa alérxenos. Informa o persoal das túas alerxias.
 askAboutSetMenu|Ask staff about the choices in this set menu.|Pregunta al personal por las opciones de este menú.|Pregunta al personal per les opcions d’aquest menú.|Pregunta ao persoal polas opcións deste menú.
 checkChoices|Check the choices for allergens.|Consulta los alérgenos de las opciones.|Consulta els al·lèrgens de les opcions.|Consulta os alérxenos das opcións.
+remove|Remove|Quitar|Treu|Quitar
+removeDish|Remove {dish}|Quitar {dish}|Treu {dish}|Quitar {dish}
 selectedAllergen|Contains a selected allergen|Contiene un alérgeno seleccionado|Conté un al·lergen seleccionat|Contén un alérxeno seleccionado
 unreviewedAllergens|Allergens not reviewed|Alérgenos sin revisar|Al·lèrgens sense revisar|Alérxenos sen revisar
 variants|Variants|Variantes|Variants|Variantes

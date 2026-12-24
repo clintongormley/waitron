@@ -1,3 +1,5 @@
+import { allergenGridStyles } from "@waitron/ui/src/allergen-choices.js";
+import { togglePillStyles } from "@waitron/ui/src/toggle-pill.js";
 import { choiceControlRowStyles } from "@waitron/ui/src/choice-control-row.js";
 import { formMessageStyles } from "@waitron/ui-core/components/wt-form-actions";
 import { baseStyles, visuallyHiddenStyles } from "@waitron/ui/src/base-styles.js";
@@ -5,6 +7,8 @@ import { css } from "lit";
 
 export const customerMenuPageStyles = [
   baseStyles,
+  togglePillStyles,
+  allergenGridStyles,
   formMessageStyles,
   choiceControlRowStyles,
   css`
@@ -223,8 +227,18 @@ export const customerMenuPageStyles = [
       color: var(--wt-color-text-muted);
       overflow-wrap: anywhere;
     }
+    .party-count wt-choice-tile::part(button),
     .collection-times wt-choice-tile::part(button) {
       padding-inline: calc(var(--wt-space-2) - var(--wt-choice-border-width));
+    }
+    .party-count,
+    .guest-order .answers {
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: var(--wt-space-2);
+    }
+    .guest-order .answers {
+      grid-template-columns: 1fr 1fr;
     }
     .collection-times {
       display: grid;
@@ -356,6 +370,21 @@ export const customerMenuPageStyles = [
     .guest-order strong.order-summary,
     section.guest-order .order-summary {
       font-size: var(--wt-font-size-lg);
+    }
+    .waiting-count {
+      display: grid;
+      place-items: center;
+      width: var(--wt-tap-min);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      border: 1px solid var(--wt-color-border);
+    }
+    .order-line.dish-warning {
+      grid-template-columns: minmax(0, 1fr) auto;
+    }
+    wt-step-sheet .guest-order[slot="footer"] {
+      width: 100%;
+      margin-block-start: var(--wt-space-2);
     }
     .order-line {
       display: grid;

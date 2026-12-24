@@ -27,15 +27,11 @@ import {
   type PaymentStatus,
 } from "./collection-checkout.js";
 import type { CollectionAvailability } from "./customer-menu-place.js";
-import { followTable } from "./guest-table.js";
-import {
-  formatMoney,
-  type MenuUnavailable,
-  contentLanguageDisplayName,
-  guestMenuWords,
-} from "@waitron/shared";
+import { formatMoney, contentLanguageDisplayName, guestMenuWords } from "@waitron/shared";
+import { tableRefusal } from "./customer-menu-page-basket.js";
+import { pendingTableOrder, sendTableOrder } from "./guest-table-send.js";
+import { applySnapshot, watchAvailability, watchPage } from "./customer-menu-live.js";
 import { guestVisit } from "./guest-visit.js";
-import { addMenuFont } from "./customer-menu-page.js";
 import type { CustomerMenuSnapshot } from "./customer-menu-snapshot.js";
 
 function paymentMessage(payment: PaymentStatus | undefined, text: Record<string, string>) {
@@ -127,7 +123,7 @@ export function mountCustomerMenu(doc: Document, previousOrder?: string): void {
     history.replaceState(null, "", "/_order/collect" + location.hash);
     sessionStorage.setItem("collection-order-key", key);
   }
-  if (order?.visit) void guestVisit(main);
+  if (order?.visit) void guestVisit(main, pendingTableOrder()?.pass);
   const language = location.hash.slice(1).split("/")[0];
   if (
     order &&
@@ -160,6 +156,8 @@ function showMenu(
   unanswered = false,
   refusal?: Response,
   previousOrder?: string,
+  sent = false,
+  recoveredBody?: string,
 ) {
   const { address, order, menu, defaultLanguage, cloudOrigin } = snapshot;
   const page = doc.createElement("customer-menu-page");
@@ -172,13 +170,18 @@ function showMenu(
   page.cloudOrigin = cloudOrigin;
   applySnapshot(page, snapshot);
   if (order && menu.ordering && location.pathname.startsWith("/_order/")) {
+    page.showOrder = sent;
+    page.recoveredBody = recoveredBody;
     page.orderPass = order.pass;
-    if (order.place === "collect" && !order.pass) {
+    const pending = order.visit && pendingTableOrder();
+    if (pending) page.waitingOrder = pending.summary;
+    if (order.visit) page.onCollectionSent = () => showMenu(doc, main, snapshot, true);
+    if (pending || (order.place === "collect" && !order.pass)) {
       const { text, language } = guestMenuWords(menu.language, defaultLanguage);
       const panel = doc.createElement("section");
       panel.lang = language;
       const currentOrder = collectionValue("collection-order-key");
-      const key = previousOrder ?? currentOrder;
+      const key = pending ? null : (previousOrder ?? currentOrder);
       const backLabel = previousOrder && currentOrder ? text.yourOrder : text.backToMenu;
       const loading = () =>
         watchFirstRead((stage) => {
@@ -193,7 +196,7 @@ function showMenu(
           );
         });
       const savedOrder = collectionValue("collection-menu-order");
-      if (!key && hasOtherPayment(savedOrder)) {
+      if (!pending && !key && hasOtherPayment(savedOrder)) {
         const stopLoading = loading();
         panel.className = "collection-status payment-return";
         page.append(panel);
@@ -243,7 +246,7 @@ function showMenu(
           // A browser blocking storage can still show the menu.
         }
       };
-      if (!key && !collectionValue("collection-pending")) {
+      if (!pending && !key && !collectionValue("collection-pending")) {
         if (savedOrder)
           reopenOrder(text.yourOrder!, () => {
             sessionStorage.setItem("collection-order-key", savedOrder);
@@ -724,11 +727,15 @@ function showMenu(
           }
         });
       }
-      page.onCollectionSent = (state) => showMenu(doc, main, snapshot, state === "unanswered");
-      if (!key && collectionValue("collection-pending")) {
-        panel.className = "collection-status";
+      if (!pending)
+        page.onCollectionSent = (state) => showMenu(doc, main, snapshot, state === "unanswered");
+      if (pending || (!key && collectionValue("collection-pending"))) {
+        panel.className = pending ? "collection-status table-retry" : "collection-status";
         page.append(panel);
-        const saved = JSON.parse(collectionValue("collection-contact") ?? "{}") as {
+        const saved = (
+          pending ? pending.summary : JSON.parse(collectionValue("collection-contact") ?? "{}")
+        ) as {
+          draftKey: string;
           name: string;
           email: string;
           until: number;
@@ -738,17 +745,48 @@ function showMenu(
         };
         const show = (sending: boolean) =>
           render(
-            html`${orderSummary(saved, saved.total)}
+            html`${pending ? "" : orderSummary(saved, saved.total)}
               <wt-foot-button-bar>
                 ${sending ? "" : formMessage(text.checkFailed!, "message")}
-                <wt-button variant="primary" ?loading=${sending} @click=${retry}
-                  >${text.tryAgain}</wt-button
+                <wt-button variant="primary" ?loading=${sending} @click=${() => retry(true)}
+                  >${pending ? text.sendKitchen : text.tryAgain}</wt-button
                 >
               </wt-foot-button-bar>`,
             panel,
           );
-        const retry = () => {
+        const unansweredOrder = () => {
+          show(false);
+          if (pending) requestAnimationFrame(() => panel.querySelector("wt-button")?.focus());
+        };
+        const retry = (manual = false) => {
           show(true);
+          if (pending) {
+            void sendTableOrder(manual ? "retry" : undefined).then(
+              (accepted) => {
+                if (!accepted) return unansweredOrder();
+                sessionStorage.removeItem(saved.draftKey);
+                showMenu(doc, main, snapshot, false, undefined, undefined, true);
+              },
+              async (error: unknown) => {
+                const refusal =
+                  error instanceof Response
+                    ? new Response(await error.text(), { status: error.status })
+                    : undefined;
+                const showOrder = (await tableRefusal(refusal?.clone())) === "showTableOrder";
+                showMenu(
+                  doc,
+                  main,
+                  snapshot,
+                  false,
+                  showOrder ? undefined : refusal,
+                  undefined,
+                  showOrder,
+                  pending.body,
+                );
+              },
+            );
+            return;
+          }
           void sendCollection(undefined, saved.until).then(
             () => showMenu(doc, main, snapshot),
             (error: unknown) => {
@@ -758,7 +796,7 @@ function showMenu(
             },
           );
         };
-        if (unanswered || !(Date.now() < saved.until)) show(false);
+        if (unanswered || (!pending && !(Date.now() < saved.until))) unansweredOrder();
         else retry();
       }
     }
@@ -772,7 +810,7 @@ function showMenu(
       hostDisconnected: () => window.removeEventListener("hashchange", changeLanguage),
     });
   }
-  if (menu.languages.length > 1) {
+  if (menu.languages.length > 1 && !(order?.visit && pendingTableOrder())) {
     const words = guestMenuWords(menu.language, defaultLanguage);
     const chooser = doc.createElement("nav");
     chooser.lang = words.language;
@@ -804,195 +842,6 @@ function showMenu(
     page.append(languages);
   }
   main.replaceChildren(page);
-}
-
-function applySnapshot(
-  page: HTMLElementTagNameMap["customer-menu-page"],
-  snapshot: CustomerMenuSnapshot,
-) {
-  const doc = page.ownerDocument;
-  page.menu = snapshot.menu;
-  const { defaultLanguage, photos, menu, photoUrls, logoUrl, fontUrls, appearance } = snapshot;
-  doc.documentElement.lang = menu.language;
-  doc.title = menu.name;
-  const prepared =
-    appearance?.scheme === "light" || appearance?.scheme === "dark" ? appearance : undefined;
-  doc.documentElement.style.colorScheme = prepared?.scheme ?? "light";
-  for (const hash of prepared?.fontHashes ?? []) {
-    const url = fontUrls?.[hash];
-    if (url) addMenuFont(doc, hash, url);
-  }
-
-  page.defaultLanguage = defaultLanguage;
-  page.photos = photos;
-  page.appearance = prepared;
-  page.photoSource = (reference, use) => (use === "logo" ? logoUrl : photoUrls[reference]?.[use]);
-}
-
-function watchAvailability(
-  page: HTMLElementTagNameMap["customer-menu-page"],
-  order: NonNullable<CustomerMenuSnapshot["order"]>,
-  main: HTMLElement,
-  refusal?: Response,
-) {
-  const doc = page.ownerDocument;
-  const { place, label } = order;
-  page.place = order.visit ? undefined : label;
-  const refreshTable = order.visit
-    ? followTable(guestVisit(main), page.menu!.language, (view, selected) => {
-        page.table = view;
-        if (selected || !view || view.movedAlone) page.chooseBill = false;
-        page.place = view?.table.name;
-        page.area = view?.table.area;
-      })
-    : undefined;
-  page.orderState = "pending";
-  const refresh = watchPage(page, read);
-  let issued = 0;
-  let applied = 0;
-  const collecting = place === "collect" && !page.orderPass;
-  const [saved, savedEdition] = collecting
-    ? (collectionValue("collection-time")?.split("|") ?? [])
-    : [];
-  let chosen = saved === "now" ? null : saved;
-  if (collecting)
-    page.chooseTime = (at) => {
-      applied = issued;
-      chosen = at;
-      page.lostTime = undefined;
-      page.orderState = "pending";
-      const choice = refresh();
-      const sequence = issued;
-      void choice.then(() => {
-        if (sequence === issued && page.orderState === "pending") page.orderState = "failed";
-      });
-    };
-  async function read(signal: AbortSignal, selection?: string, what?: string) {
-    void refreshTable?.(signal, selection, what);
-    const sequence = ++issued;
-    const response = await fetch("/_order/api/live/" + encodeURIComponent(place), {
-      signal,
-      cache: "no-store",
-    });
-    if (!response.ok) return;
-    const live = (await response.json()) as CollectionAvailability & {
-      menuVersionId: string | null;
-      soldOut: MenuUnavailable;
-    };
-    const at =
-      collecting && chosen === undefined ? (live.now ? null : live.times?.[0]?.at) : chosen;
-    const slot =
-      collecting && (at === null ? live.now : live.times?.find((time) => time.at === at));
-    const lost = collecting && !slot && at !== undefined && live.ordering.state === "open";
-    const restoring = collecting && !page.collection && !!saved;
-    const edition = lost
-      ? (restoring &&
-          live.menus?.find((menu) => menu.menuVersionId === savedEdition)?.menuVersionId) ||
-        page.menu?.ordering?.edition
-      : slot
-        ? slot.menuVersionId
-        : live.menuVersionId;
-    if (signal.aborted || page.sendingCollection || sequence <= applied) return;
-    if (edition && edition !== page.menu?.ordering?.edition) {
-      const response = await fetch(
-        "/_order/api/menu/" + edition + "/" + encodeURIComponent(page.menu!.language),
-        { signal, cache: "no-store" },
-      );
-      const next = response.ok ? ((await response.json()) as CustomerMenuSnapshot) : undefined;
-      if (signal.aborted || page.sendingCollection || sequence <= applied) return;
-      if (next?.menu.ordering?.edition !== edition) {
-        page.orderState = "pending";
-        applied = sequence;
-        return;
-      }
-      applySnapshot(page, next);
-      page.menuChanged = !restoring;
-      doc.getElementById("customer-menu-data")!.textContent = JSON.stringify({
-        ...next,
-        order,
-      });
-    }
-    const menu = page.menu;
-    if (menu?.ordering) {
-      applied = sequence;
-      if (collecting) {
-        page.collection = live;
-        chosen = at;
-        if (at !== undefined && slot)
-          saveCollectionValue("collection-time", [at ?? "now", slot.menuVersionId].join("|"));
-        if (lost) page.lostTime ??= "closed";
-        page.collectionAt = at;
-      }
-      page.orderState = live.ordering.state === "open" && edition ? "open" : "closed";
-      page.menu = {
-        ...menu,
-        ordering: {
-          ...menu.ordering,
-          soldOut: live.soldOut.products,
-          soldOutLabels: live.soldOut.optionLabels,
-        },
-      };
-      if (refusal) {
-        const response = refusal;
-        refusal = undefined;
-        await page.updateComplete;
-        if (!signal.aborted) page.showRefusal(response);
-      }
-    }
-  }
-}
-
-function watchPage(
-  page: HTMLElementTagNameMap["customer-menu-page"],
-  read: (signal: AbortSignal, selection?: string, what?: string) => Promise<void>,
-) {
-  const doc = page.ownerDocument;
-  let timer: number | undefined;
-  let request: AbortController | undefined;
-  async function refresh(selection?: string, what?: string) {
-    request ??= new AbortController();
-    try {
-      await read(request.signal, selection, what);
-    } catch {
-      // Keep the last view until the next successful read.
-    }
-  }
-  function stop() {
-    window.clearInterval(timer);
-    request?.abort();
-    request = undefined;
-  }
-  function visibilityChanged() {
-    stop();
-    if (doc.visibilityState === "visible") {
-      void refresh();
-      timer = window.setInterval(() => void refresh(), 10_000);
-    }
-  }
-  function pressed(event: Event) {
-    page.menuChanged = false;
-    const choice = event
-      .composedPath()
-      .find(
-        (node): node is HTMLElement =>
-          node instanceof HTMLElement && node.matches("[data-bill-id],[data-call]"),
-      );
-    if (doc.visibilityState === "visible")
-      void refresh(choice?.dataset.billId, choice?.dataset.call);
-  }
-  page.addController({
-    hostConnected() {
-      page.addEventListener("click", pressed, true);
-      doc.addEventListener("visibilitychange", visibilityChanged);
-      visibilityChanged();
-    },
-    hostDisconnected() {
-      page.removeEventListener("click", pressed, true);
-      doc.removeEventListener("visibilitychange", visibilityChanged);
-      stop();
-    },
-  });
-  return refresh;
 }
 
 mountCustomerMenu(document);

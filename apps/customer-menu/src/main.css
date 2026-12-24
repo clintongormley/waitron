@@ -179,7 +179,8 @@ body {
   font-weight: var(--wt-font-weight-bold);
   outline: none;
 }
-.collection-status:has(.retry-time) {
+.collection-status:has(.retry-time),
+.collection-status.table-retry {
   display: flex;
   flex-direction: column;
   flex: 1;

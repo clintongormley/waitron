@@ -50,6 +50,7 @@ export async function guestTableHeader(
   const [row] = await tx
     .select({
       allergyAnswer: parties.allergyAnswer,
+      guestCount: parties.guestCount,
       billRequestedAt: parties.billRequestedAt,
       callingAt: diningTables.callingAt,
       comingAt: diningTables.onMyWayAt,
@@ -79,6 +80,7 @@ export async function guestTableHeader(
     place: row.place,
     table: { name: row.group ?? row.today ?? row.label, area: row.area },
     payFirst: tablePayFirst,
+    guests: row.guestCount,
     askGuests: row.mode === "off" || row.allergyAnswer === null,
     billRequested: row.mode !== "off" && row.billRequestedAt !== null,
     call: !staffed

@@ -87,7 +87,8 @@ export async function tableOrderTarget(
       if (!(error instanceof AppError)) throw error;
       if (error.code === "order.payment_in_flight") refuse(409, "bill.payment_in_progress", {});
       if (error.code === "bill.refund_in_progress") refuse(409, error.code, {});
-      if (error.code === "bill.presented") refuse(409, "bill.closed", { billId });
+      if (error.code === "bill.presented")
+        refuse(409, "bill.closed", { billId, reason: error.code });
       throw error;
     }
   }

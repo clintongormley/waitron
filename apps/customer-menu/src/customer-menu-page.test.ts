@@ -65,7 +65,12 @@ describe("Customer menu page", () => {
       true,
     );
     customer.place = "Patio";
-    const table = { table: { name: "Patio", area: "Garden" }, bills: [], movedAlone: false };
+    const table = {
+      table: { name: "Patio", area: "Garden" },
+      bills: [],
+      guests: null,
+      movedAlone: false,
+    };
     const add = page.getByRole("button", { name: "Add Roast pepper" });
     await expect.element(add).toBeVisible();
     await page.viewport(390, 320);
@@ -106,6 +111,7 @@ describe("Customer menu page", () => {
     customer.table = {
       table: { name: "Patio", area: "Garden" },
       bills: [label],
+      guests: 4,
       movedAlone: false,
       ordering: { state: "open" },
       bill: {

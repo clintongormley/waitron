@@ -36,7 +36,7 @@ import {
   onSecondBill,
   setupVenue,
 } from "./testing/order-groups.test-support.js";
-import { openVisit, tableCodes } from "./guest-visit.js";
+import { openVisit, tableCodes, tableSummary } from "./guest-visit.js";
 import {
   billRefundFields,
   seedCashWithTip,
@@ -149,7 +149,10 @@ it("allows a price check but stops a send during card payment even on a presente
   const target = (send: boolean) => inTx((tx) => tableOrderTarget(tx, ring, pass, at, tabId, send));
   await db.update(workingOrders).set({ status: "placed" }).where(eq(workingOrders.id, tabId));
   await expect(target(true)).rejects.toMatchObject({
-    reply: { status: 409, error: { code: "bill.closed", params: { billId: tabId } } },
+    reply: {
+      status: 409,
+      error: { code: "bill.closed", params: { billId: tabId, reason: "bill.presented" } },
+    },
   });
   await seedPendingCardPayment(db, tabId);
   await expect(target(false)).resolves.toMatchObject({ billId: tabId });
@@ -249,10 +252,13 @@ it("requires seating and a staff bill and rejects malformed guest answers", asyn
 
 it("prices before the party answers but requires a count and answer to send", async () => {
   const { seat, visit, body, deps } = await orderFixture();
+  const view = () => inTx((tx) => tableSummary(ring)(tx, visit.pass, at));
+  expect(await view()).toHaveProperty("table.guests", 4);
   await db
     .update(parties)
     .set({ allergyAnswer: null, allergyAnsweredAt: null, allergyAnsweredBy: null })
     .where(eq(parties.id, seat.partyId));
+  expect(await view()).toMatchObject({ table: { askGuests: true, guests: 4 } });
   for (const party of [null, { guests: null, allergies: ["nuts"] }]) {
     const value = { ...body, table: { ...body.table, party } };
     expect(await checkTableOrder(deps, visit.pass, value)).toMatchObject({ total: "22.00" });
@@ -263,6 +269,11 @@ it("prices before the party answers but requires a count and answer to send", as
       error: { code: "table.guests_needed", params: {} },
     });
   }
+  await db.update(floorZones).set({ tableOrdering: "off" });
+  expect(await view()).toHaveProperty("table.guests", 4);
+  await db.update(floorZones).set({ tableOrdering: "once_seated" });
+  await db.update(parties).set({ guestCount: null }).where(eq(parties.id, seat.partyId));
+  expect(await view()).toHaveProperty("table.guests", null);
 });
 
 it("warns about the waiter's and phone's allergens together without saving a check", async () => {
