@@ -1816,6 +1816,14 @@ it("binds Pay and Stop to the collection key even when two orders use the same s
   expect(await write(first, leave, origin)).toMatchObject({ payment: { state: "stopped" } });
   expect(await orderState(a.workingOrderId)).toBe("abandoned");
   expect(await contact(a.workingOrderId)).toEqual([{ name: "", email: "" }]);
+  expect(await write(first, press, origin)).toMatchObject({
+    payment: { ...stop, state: "stopped", payUrl: null },
+  });
+  expect(await write(first, { ...press, expectedTotal: "24.00" }, origin)).toMatchObject({
+    status: 409,
+    error: { code: "submission.id_reused" },
+  });
+  expect(initiate).toHaveBeenCalledTimes(1);
   expect(await orderState(b.workingOrderId)).toBe("open");
 });
 

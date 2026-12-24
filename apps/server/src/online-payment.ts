@@ -83,7 +83,8 @@ export async function reserveOnlinePayment(
     async (tx) => {
       const { nodeId } = cfg;
       const { workingOrderId, submissionId, applied, tip, receiptEmail } = request;
-      const print = fingerprint({ applied, tip, receiptEmail });
+      // The collection email belongs to the order and is erased on abandonment.
+      const print = fingerprint({ applied, tip });
       const previous = await findSubmission(tx, workingOrderId, submissionId);
       if (previous.payment || previous.refund) {
         const row = matchingPayment(previous, workingOrderId, print);
@@ -473,9 +474,7 @@ export function collectionPaymentWriter(
             return { status: 409, error: { code: "copied_bill.unanswered", params: {} } };
           }
           const { applied, tip } = request;
-          if (
-            !matchingPayment(previous, workingOrderId, fingerprint({ applied, tip, receiptEmail }))
-          )
+          if (!matchingPayment(previous, workingOrderId, fingerprint({ applied, tip })))
             return { status: 409, error: { code: "submission.id_reused", params: {} } };
         } else result = await startOnlinePayment(deps, deps.cfg, request, provider, origin);
       }
