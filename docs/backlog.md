@@ -158,6 +158,9 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   table, though both together are worth €3.50, which **Reopen bill** gives back. A refund
   that leaves a bill just covering an earlier receipted payment (€26.00 back from €41.80, €15.80
   receipted) is also refused there when taking only some of its dishes off would leave less.
+  With two discounted set menus, the window opens with some dishes grey, and unticking and ticking
+  in another order can free them and change the refund (€5.50 or €10.00 on one €22.00 bill). It could
+  ask for the amounts once more after leaving out the grey dishes.
 
 - **A2011: every receipt or invoice Waitron issues is printed or emailed** (fiscal, the owner lands
   it). In **Find a bill**, you can choose a full invoice for a sent Counter order before taking payment on a till that can take orders and payments. **A2298** remains open for parked, unsent Counter orders on phones. For those orders, an issued receipt or a till without order rights, make the receipt a full invoice after payment. Keep the delivery choice in the table menu until **Print the bill** offers it. Check the remaining final payments and delayed card answers. Left open by A2011
@@ -1015,8 +1018,8 @@ Not in any track until the standalone primary is done.
   still owes the money, even if the old box already returned it through SumUp. This lasts until the
   old box returns its records. Before opening online ordering to restaurants, check the original
   payment after a refusal and recognise a confirmed full refund without paying or correcting twice.
-  A trial that counted the old box's refund on the new box (24 December 2026, not landed) showed two
-  problems. Both boxes filed a correction for the one refund, and the old box could then not return
+  A trial that counted the old box's refund on the new box (24 December 2026, not landed;
+  `~/waitron-campaign-j/receipts/a1342-readback/report2`) showed two problems. Both boxes filed a correction for the one refund, and the old box could then not return
   its records, because the database allows a SumUp refund reference once per payment
   (`refunds_provider_event_key`). And a refusal must be saved before SumUp is asked again: if the box
   shuts down during that second request, the refusal is lost and the refund stays pending.

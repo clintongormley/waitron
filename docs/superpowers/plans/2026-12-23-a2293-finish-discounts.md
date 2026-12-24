@@ -1,5 +1,8 @@
 # A2293 — Keep the paid price when Finish table cancels a dish
 
+_24 December 2026 (A2350): on a bill with a set menu, Finish table now gives back what cancelling
+before paying saves, so Water with €3.33 off gives back €2.00, not its paid share of €1.68._
+
 This covers standalone dishes through Finish and extras through the adjustment routes on paid bills.
 Cancelling a dish inside the Daily can still
 give a different amount or fail, and printed unpaid bills remain outside this fix.
