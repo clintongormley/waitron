@@ -50,8 +50,8 @@ built on `main`; amounts after a name, 16 December 2026 (DESIGN.md, Quantities a
 4. **A unit a venue makes itself** (portion, bottle, tray) belongs to no other unit and works as today,
    its decimals and its **Sold by weight or volume** switch included (owner, 19 October 2026, A821).
 
-**The alternative** is a choice on each product, "Amounts in g or kg" (`draw-product-wide.png`,
-`draw-product-phone.png`), for a venue that prefers `1.25 kg` of fish. It costs a setting on every such
+**The alternative** is a choice on each product, "Amounts in g or kg" (`alternative/draw-product-wide.png`,
+`alternative/draw-product-phone.png`), for a venue that prefers `1.25 kg` of fish. It costs a setting on every such
 product, a second saved code on every line, and a control in every language. It can be added later
 without changing anything already sold. Recommended: without it.
 
