@@ -10,8 +10,19 @@ import {
   withTransaction,
   type Database,
 } from "@waitron/db";
-import type { JobDefinition } from "./job-runner.js";
+import type { JobDefinition, JobRunner } from "./job-runner.js";
 import type { TradingContext } from "./trading-context.js";
+
+export function registerCollectionRelease(
+  runner: JobRunner,
+  db: Database,
+  cfg: TradingContext,
+  isPrimary: () => boolean,
+  now: () => Date,
+  log: Logger,
+) {
+  runner.add(collectionReleaseJob({ db, cfg, isPrimary, now, log }));
+}
 
 export function collectionReleaseJob(deps: {
   db: Database;
