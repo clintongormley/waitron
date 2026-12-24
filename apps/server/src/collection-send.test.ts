@@ -428,8 +428,10 @@ it("links the paid collection receipt and its retry only for the guest while the
     .where(eq(outgoingMail.subjectId, delivery!.id));
   const { backend, cfg } = lunch.venue;
   let origin: string | undefined = "https://lunch.example.org";
+  const log = vi.fn();
   const collection = { ring, origin: async () => origin };
   const owner = invoiceMail({
+    log,
     db: suite.db,
     collection,
     readDocument: (tx, row) => readReceiptEmailDocument(backend, tx, cfg, row.saleId),
@@ -453,6 +455,7 @@ it("links the paid collection receipt and its retry only for the guest while the
   expect(other.staffNotice).not.toHaveProperty("facts.orderUrl");
   collection.ring = { current: { version: 1, key: Buffer.alloc(32, 8) } };
   const withoutKey = await owner.compose(delivery!, mail!);
+  expect(log).toHaveBeenCalledExactlyOnceWith("warn", "invoice.order_link_unavailable");
   expect(withoutKey.attachments).toHaveLength(1);
   expect(withoutKey.text).not.toContain("/_order/o/");
   expect(withoutKey.staffNotice).not.toHaveProperty("facts.orderUrl");

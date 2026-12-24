@@ -39,6 +39,7 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
+  readVenueClock,
   outgoingMail,
   lineServiceCancellations,
   ticketItems,
@@ -64,7 +65,12 @@ import {
   claimAbandonedCapture,
 } from "@waitron/payments";
 import { createPrinter } from "@waitron/printing";
-import { decimal, quoteLiteral, workingOrderId as brandWorkingOrderId } from "@waitron/shared";
+import {
+  businessDayAt,
+  decimal,
+  quoteLiteral,
+  workingOrderId as brandWorkingOrderId,
+} from "@waitron/shared";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import type { BillPaymentsPass } from "./bill-payments-loop.js";
@@ -1612,7 +1618,9 @@ it("waits for a reopened collection bill to settle again before sending Ready", 
 it("keeps a queued Ready email across the business day boundary", async ({ onTestFinished }) => {
   vi.setSystemTime(new Date("2026-12-24T03:49:50Z"));
   onTestFinished(() => void vi.useRealTimers());
-  const { pass, send } = await collectionSender();
+  const { pass, send, due } = await collectionSender();
+  const clock = await readVenueClock(venue.db);
+  expect(businessDayAt(clock, due)).not.toBe(businessDayAt(clock, new Date(+due + 30000)));
   await pass(30000);
   expect(send).toHaveBeenCalledTimes(1);
 });

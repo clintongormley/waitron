@@ -147,8 +147,8 @@ Continue becomes available after the mail server accepts a test of those setting
 With **Manage boxes** (Admin by default), choose **Remove mail server**, read the confirmation and choose **Remove**. **Cancel** keeps the settings.
 Removing the mail server clears its saved login details too; enter them again if you set it up later.
 
-On a production box, keep a mail server for receipts, order ready notices, the daily report and monthly Hours
-reminders. Choose **Change mail server** to replace it. If you have enabled test Cloud email,
+On a production box, keep a mail server for receipts, notices when orders are ready, the daily
+report and monthly Hours reminders. Choose **Change mail server** to replace it. If you have enabled test Cloud email,
 Cloud can send [account email](email.md#cloud-account-email). Sales continue. On a development box without
 Cloud email, check the test inbox. If the settings fail to reload after removal, retry loading
 them. The removal has already succeeded.

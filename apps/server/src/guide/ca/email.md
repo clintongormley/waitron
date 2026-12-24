@@ -168,7 +168,8 @@ Amb **Gestiona els servidors** (els administradors tenen aquest permís per defe
 la configuració. Si treus el servidor de correu, també s’esborren les dades d’accés desades.
 Si el tornes a configurar, introdueix-les de nou.
 
-En un servidor de producció, mantén un servidor de correu per enviar tiquets, avisos de comandes a punt per recollir, l’informe diari
+En un servidor de producció, mantén un servidor de correu per enviar tiquets,
+avisos de comandes a punt per recollir, l’informe diari
 i els recordatoris mensuals d’Hores. Tria **Canvia el servidor de correu** per substituir-lo.
 Si has activat el correu de Cloud de prova, Cloud pot enviar el [correu del compte](email.md#cloud-account-email).
 Les vendes continuen. En un servidor de desenvolupament sense correu de Cloud, revisa la safata

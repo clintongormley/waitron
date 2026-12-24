@@ -21,6 +21,7 @@ import {
   type InvoiceDelivery,
 } from "./invoice-delivery.js";
 import { composeInvoiceEmail, invoiceOutcome, type InvoiceEmailPrivacy } from "./invoice-email.js";
+import type { Logger } from "./logger.js";
 import type { KeyRing } from "@waitron/credentials";
 import { createOrderKey, verifyOrderKey } from "./collection-key.js";
 import type { ClaimedMail, MailKindOwner } from "./mail-sender.js";
@@ -49,6 +50,7 @@ async function invoicePrintDeadline(db: Transaction, now: Date) {
 
 export function invoiceMail(deps: {
   db: Database;
+  log?: Logger;
   collection?: { ring: KeyRing; origin(): Promise<string | undefined> };
   readDocument(tx: Transaction, delivery: InvoiceDelivery): Promise<ReceiptDocumentInput>;
   readPrivacy?(tx: Transaction, delivery: InvoiceDelivery): Promise<InvoiceEmailPrivacy>;
@@ -99,7 +101,10 @@ export function invoiceMail(deps: {
         collection &&
         (await withTransaction(deps.db, (tx) =>
           receiptOrderKey(tx, collection.ring, orderId, delivery),
-        ).catch(() => undefined));
+        ).catch(() => {
+          deps.log?.("warn", "invoice.order_link_unavailable");
+          return undefined;
+        }));
       const origin = key && (await deps.collection?.origin().catch(() => undefined));
       return (deps.render ?? composeInvoiceEmail)({
         document: { ...document, duplicate: delivery.designation === "duplicate" },

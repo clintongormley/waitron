@@ -2557,6 +2557,7 @@ async function bootServer(
     // A clock step can date new mail before start, so identify prior episodes by their row ids.
     const previousEpisodeMailIds = new Set<string>();
     const invoiceOwner = invoiceMail({
+      log,
       collection: { ring, origin: customerMenuOrigin },
       db,
       readDocument: (tx, delivery) =>
