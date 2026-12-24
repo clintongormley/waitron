@@ -16,6 +16,7 @@ import {
   AppError,
   centsToDecimal,
   decimal,
+  decimalToCents,
   decimalToThousandths,
   thousandthsToDecimal,
   type ErrorCode,
@@ -42,7 +43,9 @@ import { closedBillMoney } from "./closed-bill-money.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import type { OriginConfig } from "./trading-context.js";
 import { invalid } from "./bill-allocation.js";
-import { refuseBillHoldingMoney } from "./bill-payment-rows.js";
+import { readBillFigures, refuseBillHoldingMoney } from "./bill-payment-rows.js";
+import { readBillAdvances } from "./bill-advances.js";
+import { reopenedOverpaid } from "./reopened-bill-money.js";
 import type { OrderAttendance } from "./working-order-context.js";
 import { partyFamily, partyRevision, requireOpenParty, runServiceCommand } from "./parties.js";
 import { finishTable, readFamilyOwing, requirePartyClosingEdits } from "./party-close.js";
@@ -89,7 +92,9 @@ export interface FinishRefund {
   receiptListed?: { fullInvoice: boolean; saleId: string };
 }
 
-export type FinishPartyAnswer = { state: "closed"; refunds?: FinishRefund[] };
+/** `open` when a bill comes to less than its payments on account: it stays reopened, and the table
+ * open, until its refund closes it. */
+export type FinishPartyAnswer = { state: "closed" | "open"; refunds?: FinishRefund[] };
 
 export async function finishPartyService(
   tx: Transaction,
@@ -259,6 +264,7 @@ async function finish(
   for (const dish of dishes)
     if (byLine.get(dish.lineId)!.refundHandoff !== true) await cancel(dish, "keep_charge");
   const refunds: FinishRefund[] = [];
+  const waiting = new Set<string>();
   if (reopening !== undefined) {
     const { deps, sessionId, sameDay, cfg: deviceCfg } = reopening;
     for (const [billId, ticked] of reopened) {
@@ -277,10 +283,16 @@ async function finish(
         ticked.sort((a, b) => rank.get(a.lineId)! - rank.get(b.lineId)!);
       }
       for (const dish of ticked) await cancel(dish, "remove_charge");
-      await closeSettledReopenedBill(tx, deps, deviceCfg, billId, args.operatorId, true);
+      const { due } = await readBillFigures(tx, billId, await readBillAdvances(tx, [billId]));
+      if (decimalToCents(due) < 0) waiting.add(billId);
+      else await closeSettledReopenedBill(tx, deps, deviceCfg, billId, args.operatorId, true);
     }
     const money = await closedBillMoney(tx, [...reopened.keys()]);
     for (const billId of reopened.keys()) {
+      if (waiting.has(billId)) {
+        refunds.push({ billId, overpaid: (await reopenedOverpaid(tx, billId))! });
+        continue;
+      }
       const owed = money.get(billId)?.owed ?? 0;
       if (owed >= 0) continue;
       const receiptListed = await readListedCorrection(tx, billId);
@@ -295,6 +307,7 @@ async function finish(
     const actual = refunds.find(({ billId }) => billId === quote.billId)?.overpaid ?? "0.00";
     if (!reopened.has(quote.billId) || actual !== quote.overpaid) throw refused();
   }
+  if (waiting.size > 0) return { state: "open", refunds };
   const closed = await finishTable(
     tx,
     { ...args, expectedPartyRevision: await partyRevision(tx, args.partyId) },

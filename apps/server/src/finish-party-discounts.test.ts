@@ -11,6 +11,7 @@ import { computeTopSellers, resolveVenueClock } from "@waitron/reporting";
 import { billPayments, sales } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
 import { readCancellationContext } from "./line-cancel-context.js";
 import { readOrderRevision } from "./working-order-context.js";
@@ -599,4 +600,50 @@ it("does not flag a free Daily as paid when Wine is paid", async () => {
   expect(opening.json).toMatchObject({ code: "party.unserved_dishes" });
   const { dishes } = opening.json.params as { dishes: { lineId: string }[] };
   expect(dishes.find((d) => d.lineId === order.main)).not.toHaveProperty("needsFinishPreview");
+});
+
+it("gives a set menu's missing dishes back from its payment on account, then finishes the table", async () => {
+  const bill = await dailyBill(dbOf.db, 0, 0, "2.00", { allMissing: true, advance: "19.00" });
+  const { venue, app, cookie, partyId, tabId, rows, spec, water } = bill;
+  const post = async (path: string, body: object) => {
+    const answer = await send(app, cookie, "POST", path, { submissionId: randomUUID(), ...body });
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    return answer.json;
+  };
+  const finish = async (more: object) =>
+    post(`/api/parties/${partyId}/finish`, {
+      expectedPartyRevision: (await commandFor(venue, partyId)).expectedPartyRevision,
+      expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, tabId))],
+      ...more,
+    });
+  const cancellations = [];
+  for (const product of [spec.productIds.Sirloin, spec.productIds.Soup, water.productId]) {
+    const lineId = rows.find((row) => row.productId === product)!.id;
+    cancellations.push({
+      lineId,
+      quantity: "1.000",
+      preparationStarted: false,
+      ...(lineId !== water.id && { refundHandoff: true }),
+      reasonId: await inTx(venue, cancelReasonId),
+      expectedBillRevision: await inTx(venue, (tx) => readOrderRevision(tx, tabId)),
+      expectedContext: await readCancellationContext(venue.db, partyId, lineId),
+    });
+  }
+  const refunds = [{ billId: tabId, overpaid: "19.00" }];
+  expect(await finish({ cancellations, expectedRefunds: refunds })).toEqual({
+    state: "open",
+    refunds,
+  });
+  const balance = () => inTx(venue, (tx) => readBillBalance(tx, tabId, { now: new Date() }));
+  const { payments, refundDestinations } = await balance();
+  const [{ id: paymentId }] = payments as [(typeof payments)[0]];
+  expect(refundDestinations!.overpaid).toMatchObject([{ paymentId, maximum: "19.00" }]);
+  await post(`/api/working-orders/${tabId}/payments/${paymentId}/refunds`, {
+    appliedAmount: "19.00",
+    tipAmount: "0.00",
+    reason: "Overpaid",
+    overpaid: true,
+  });
+  expect(await balance()).toMatchObject({ status: "settled", total: "2.00", overpaid: "0.00" });
+  expect(await finish({})).toEqual({ state: "closed" });
 });

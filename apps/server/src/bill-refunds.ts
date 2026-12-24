@@ -401,8 +401,15 @@ export async function refundPayment(
           advanceCorrectionId === undefined &&
           !reopenedAdvance &&
           !backedOutExcess
-        )
+        ) {
+          // Another till gave the excess back, which closed the bill.
+          if (advanceBalance !== undefined && applied > decimalToCents(advanceBalance.overpaid))
+            throw new AppError("bill.overpaid_changed", {
+              workingOrderId,
+              overpaid: advanceBalance.overpaid,
+            });
           await refuseAdvanceRefund(tx, advanceSaleId, "bill.refund_of_advance", { paymentId });
+        }
 
         if (earlier.refund !== undefined) {
           assertRefundReplay(earlier.refund, print, req.submissionId);

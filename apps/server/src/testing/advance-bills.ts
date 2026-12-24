@@ -58,6 +58,9 @@ const DISHES: {
   { name: "Bottle of wine", price: "22.00", takeawayVatRate: "21.00" },
   { name: "Soup bowl", price: "9.00", takeawayVatRate: "10.00" },
   { name: "Small plate", price: "5.00", takeawayVatRate: "10.00" },
+  { name: "Ham croquettes", price: "7.80", takeawayVatRate: "10.00" },
+  { name: "House paella", price: "18.90", takeawayVatRate: "10.00" },
+  { name: "Bread basket", price: "2.20", takeawayVatRate: "10.00" },
 ];
 
 export const spanish = receiptLabelsFor("es-ES");
