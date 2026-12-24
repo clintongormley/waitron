@@ -1392,18 +1392,37 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
   });
 
   it.each([
-    ["bill.overpaid", "This bill has been paid more than it comes to."],
-    ["advance.exceeds_bill", "The booking's payment (€10.00) is more than this bill (€6.00)."],
+    ["bill.overpaid", codeMessage("bill.below_advances", "en")],
+    [
+      "advance.exceeds_bill",
+      "The booking's payment (€10.00) is more than this bill would come to (€6.00).",
+    ],
   ])("shows %s when an advance exceeds the remaining meal", async (code, message) => {
     const rows = [unserved("sirloin")];
+    const finishTable = vi
+      .fn()
+      .mockRejectedValueOnce(refusal(rows))
+      .mockResolvedValue(closedOverpaid());
     const { el } = await mountMenuFinish(rows, {
-      finishTable: vi.fn().mockRejectedValue(refusal(rows)),
-      previewFinish: async () => {
+      finishTable,
+      previewFinish: async (_party: string, { selected }: { selected: Dish[] }) => {
+        if (!selected.length) return { prices: { sirloin: null }, overpaid: "0.00" };
         throw { code, advances: "10.00", mealTotal: "6.00" };
       },
     });
     const root = (await openFinish(el))!.shadowRoot!;
-    expect(root.querySelector("wt-form-actions")!.error).toBe(message);
+    expect.soft(root.querySelector("wt-form-actions")!.error).toBe(message);
+    expect(root.querySelectorAll("wt-choice-tile")).toHaveLength(2);
+    await userEvent.click(
+      root.querySelector<HTMLElement>('[data-answer="cancel.paid_still_charge"]')!,
+    );
+    await flush(el);
+    expect(root.querySelector("wt-form-actions")!.error).toBeFalsy();
+    await choose(el);
+    expect(finishTable.mock.calls[1]![3].cancellations[0]).toEqual(
+      expect.objectContaining({ lineId: "sirloin", reasonId: "r-cancel" }),
+    );
+    expect(finishTable.mock.calls[1]![3].cancellations[0]).not.toHaveProperty("refundHandoff");
   });
 
   it("closes untouched held dishes without discarding changes", async () => {

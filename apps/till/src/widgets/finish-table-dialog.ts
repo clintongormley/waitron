@@ -246,12 +246,12 @@ export class TillFinishTableDialog extends LitElement {
   #priced(dish: UnservedDish) {
     return this.menuBills?.includes(dish.billId) && this.refunds[dish.lineId] !== undefined;
   }
-  #servedRefusal = false;
+  #offerKeepCharge = false;
   #unavailable = new Set<string>();
   #reprice(reset = false, retry = false) {
     if (reset) {
       this.#unavailable.clear();
-      this.#servedRefusal = false;
+      this.#offerKeepCharge = false;
     }
     if (!this.preview) {
       this.priceRefusal = undefined;
@@ -303,12 +303,16 @@ export class TillFinishTableDialog extends LitElement {
           return this.changedTable?.(error);
         const refusal = error as { code?: string; advances?: unknown; mealTotal?: unknown } | null;
         if (refusal?.code === "bill.overpaid" || refusal?.code === "advance.exceeds_bill") {
-          this.priceRefusal = codeMessage(refusal.code, undefined, refusal);
+          this.#offerKeepCharge = true;
+          this.priceRefusal =
+            refusal.code === "bill.overpaid"
+              ? codeMessage("bill.below_advances")
+              : codeMessage(refusal.code, undefined, { ...refusal, reason: "finish" });
           return;
         }
         if ((error as { code?: string } | null)?.code === "tab.free_item_with_dish") {
           const { reason } = error as { reason?: unknown };
-          if (reason === "served") this.#servedRefusal = true;
+          if (reason === "served") this.#offerKeepCharge = true;
           this.priceRefusal = freeItemAtFinishMessage(reason);
           return;
         }
@@ -481,7 +485,7 @@ export class TillFinishTableDialog extends LitElement {
     const keep =
       this.allowKeepCharge ||
       (this.#priced(dish) &&
-        (this.#servedRefusal ||
+        (this.#offerKeepCharge ||
           this.#unavailable.has(dish.lineId) ||
           (choice.preparationStarted === false && !choice.refund)));
     const plain = canRefund && !asks && !started && !keep;
