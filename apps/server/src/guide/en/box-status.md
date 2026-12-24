@@ -424,8 +424,7 @@ The box emails everyone who can manage the system and has an email address when:
 - it deleted old backups to make room;
 - a backup was not made for lack of room;
 - backups to one place have been failing for a day and the last good one there is more than two days
-  old, and again when a backup is stored there. If the first email cannot be sent within a day, the
-  box sends a new one with that day's facts. A restart does not repeat it.
+  old, and again when a backup is stored there.
 
 Each person gets one email per problem, in their own language, or the venue's if they have not
 chosen one. If it cannot be sent, because the box has no internet or the mail server refuses it

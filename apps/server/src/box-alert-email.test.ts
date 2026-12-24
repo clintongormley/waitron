@@ -1,8 +1,7 @@
-import { receiptDay } from "./receipt-dates.js";
 import { describe, expect, it } from "vitest";
 import { CORE_MIGRATIONS, incidents } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { formatDuration } from "@waitron/shared";
+import { formatAbsoluteDate, formatDuration } from "@waitron/shared";
 import {
   boxEmailMessage,
   isBoxEmailCode,
@@ -558,10 +557,10 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
         lastDate,
         severalDays,
       }).text;
-    expect(deleted(1)).toContain("(" + receiptDay(date, locale) + ")");
+    expect(deleted(1)).toContain("(" + formatAbsoluteDate(date, locale) + ")");
     expect(deleted(3)).toContain("3 ");
-    expect(deleted(3)).toContain("(" + receiptDay(date, locale) + ")");
-    expect(deleted(3, true)).toContain(receiptDay(date, locale));
-    expect(deleted(3, true)).toContain(receiptDay(lastDate, locale));
+    expect(deleted(3)).toContain("(" + formatAbsoluteDate(date, locale) + ")");
+    expect(deleted(3, true)).toContain(formatAbsoluteDate(date, locale));
+    expect(deleted(3, true)).toContain(formatAbsoluteDate(lastDate, locale));
   },
 );

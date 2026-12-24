@@ -132,3 +132,16 @@ it.each([
     );
   }
 });
+
+it.each([
+  ["en", "25 Sep 2026"],
+  ["es", "25 sep 2026"],
+] as const)("shortens September to three letters in the %s backup emails", (language, date) => {
+  const day = "2026-09-25";
+  for (const [code, facts] of [
+    ["backup.overdue", { failing: [{ place: "cloud", lastGood: day }], others: [] }],
+    ["backup.resumed", { working: [{ place: "cloud", day }], failing: [] }],
+    ["backup.archives_deleted", { count: 1, date: day, lastDate: day }],
+  ] as const)
+    expect(boxEmailMessage(code, language, "Corner Bistro", facts).text).toContain(date);
+});

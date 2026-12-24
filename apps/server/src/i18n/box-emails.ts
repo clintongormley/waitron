@@ -226,7 +226,8 @@ export const BACKUP_REFUSED_EMAIL_WORDS = {
   },
 } as const satisfies MailCopy;
 
-/** The English and Spanish are also Waitron Cloud's (`backupNotice` in its `relay-staff-notices.ts`). */
+/** The English and Spanish are also Waitron Cloud's: `backupNotice` in its `relay-staff-notices.ts`,
+ * and the link's words in its `relay-smtp.ts`. */
 export const BACKUP_STOPPED_EMAIL_WORDS = {
   en: {
     overdueSubject: "{venue}: a backup has stopped working",

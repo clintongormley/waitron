@@ -13,6 +13,7 @@ import {
   type Database,
   type Transaction,
 } from "@waitron/db";
+import { formatAbsoluteDate } from "@waitron/shared";
 import { streamUpToDate, type backupAlertSource } from "./alert-sources.js";
 import { LOCAL_ID } from "./archive-settings.js";
 import { BACKUP_STALE_AFTER_MS } from "./backup-config.js";
@@ -22,7 +23,6 @@ import { fillTemplate } from "./fill-template.js";
 import { BACKUP_STOPPED_EMAIL_WORDS } from "./i18n/box-emails.js";
 import { mailWords, type RegionalMailLocale } from "./i18n/mail-words.js";
 import type { ManagerEmailRecipient } from "./manager-email-recipients.js";
-import { receiptDay } from "./receipt-dates.js";
 
 type Place = keyof (typeof BACKUP_STOPPED_EMAIL_WORDS)["en"]["places"];
 
@@ -64,7 +64,7 @@ export function backupEmailWords(
     const day = lastGood ?? failingSince;
     if (day === undefined) return words.upToDate;
     const template = lastGood === undefined ? words.failingSince : words.lastGood;
-    return fillTemplate(template, { date: receiptDay(day, locale) });
+    return fillTemplate(template, { date: formatAbsoluteDate(day, locale) });
   };
   if (facts.code === "backup.resumed") {
     const working = facts.working.map((at) => `${name(at)}, ${state({ lastGood: at.day })}`);
@@ -143,9 +143,11 @@ async function readTold(db: Database | Transaction) {
 
 /**
  * Emails the managers once when backups in a place have been failing for a day and the last good one
- * there is over two days old, or, with none known, once they have been failing for two days; and once
- * when one is stored there again. The storage is read only when an email looks due. The first email
- * is queued only once a backup has failed, or the settings could not be used, since this start.
+ * there is over two days old (or, with none known, they have been failing for two days), and the
+ * place's overdue alert is raised (`backup.destination_overdue` in `errors.ts`) or the settings
+ * cannot be used; and once when one is stored there again. The storage is read only when an email
+ * looks due. The first email is queued only once a backup has failed, or the settings could not be
+ * used, since this start.
  */
 export function createBackupWatch(
   deps: BackupReads & {

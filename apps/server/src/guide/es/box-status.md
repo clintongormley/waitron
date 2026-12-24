@@ -459,8 +459,7 @@ correo cuando:
 - borró copias de seguridad antiguas para hacer sitio;
 - no se hizo una copia de seguridad por falta de espacio;
 - las copias en un sitio llevan un día fallando y la última correcta tiene más de dos días, y otra vez
-  cuando se guarda allí una copia. Si el primer correo no se puede enviar en un día, el servidor
-  envía uno nuevo con los datos de ese día. Un reinicio no lo repite.
+  cuando se guarda allí una copia.
 
 Cada persona recibe un correo por problema, en su propio idioma, o en el del local si no ha
 elegido ninguno. Si no se puede enviar, porque el servidor no tiene internet o el servidor de

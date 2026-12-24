@@ -77,7 +77,7 @@ function cloudFacts(
         return { code, neededBytes, availableBytes };
       break;
     }
-    // Queued whole by `createBackupWatch`, in the shape Cloud accepts.
+    // Queued by `createBackupWatch`; `compose` adds the link, without which Cloud refuses the email.
     case "backup.overdue":
     case "backup.resumed":
       return { code, ...params } as BackupEmailFacts;

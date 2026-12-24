@@ -14,7 +14,7 @@ import {
   type Database,
 } from "@waitron/db";
 import { codeOf } from "@waitron/server-kit";
-import { formatBytes, formatDuration } from "@waitron/shared";
+import { formatAbsoluteDate, formatBytes, formatDuration } from "@waitron/shared";
 import type { BackupOutcomeHolder } from "./alert-sources.js";
 import {
   backupEmailWords,
@@ -42,7 +42,7 @@ import {
   UPGRADE_ROLLBACK_EMAIL_WORDS,
 } from "./i18n/box-emails.js";
 import type { Logger } from "./logger.js";
-import { receiptDateTimeNumeric, receiptDay } from "./receipt-dates.js";
+import { receiptDateTimeNumeric } from "./receipt-dates.js";
 import {
   readManagerEmailRecipients,
   type ManagerEmailRecipient,
@@ -138,7 +138,7 @@ function wordsFor(
     const count = params?.["count"];
     const day = (name: string) => {
       const value = params?.[name];
-      return typeof value === "string" ? receiptDay(value, locale) : "";
+      return typeof value === "string" ? formatAbsoluteDate(value, locale) : "";
     };
     const template =
       params?.["severalDays"] === true ? words.severalDays : count === 1 ? words.one : words.text;
