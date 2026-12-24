@@ -47,12 +47,7 @@ type Words = ReturnType<typeof guestMenuWords>;
 type PageMember = { member: GuestMember; sectionId?: string };
 type MenuEntry = Exclude<GuestMember, { kind: "section" }>;
 type DetailMember = MenuEntry | { kind: "basket"; name: string };
-type OpenDetail = {
-  member: DetailMember;
-  button?: HTMLElement;
-  top: number;
-  left: number;
-};
+type OpenDetail = { member: DetailMember; button?: HTMLElement; top: number; left: number };
 
 function stripDepth(strip: HTMLElement): number {
   return strip.getBoundingClientRect().height + parseFloat(getComputedStyle(strip).marginBlockEnd);
@@ -367,7 +362,6 @@ export class CustomerMenuPage extends LitElement {
   @property({ reflect: true }) photos: CustomerMenuPhotoSize = "large";
   @property({ attribute: false }) defaultLanguage = "en";
   @property({ attribute: false }) appearance?: PreparedMenuAppearance;
-
   orderPass?: string;
   onCollectionSent?: (state: "submitted" | "unanswered") => void;
   lostTime?: "full" | "closed";
