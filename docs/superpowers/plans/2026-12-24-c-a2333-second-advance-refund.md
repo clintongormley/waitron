@@ -1,6 +1,6 @@
 # A2333 · Give back more of the same advance while its bill is reopened
 
-Branch `fix/c-a2333-second-advance-refund`, from main `280095271b`. One pull request. FISCAL: lane L reads it, the owner lands it.
+Branch `fix/c-a2333-second-advance-refund`, planned from main `280095271b`, built on `8d1751f747` (A2327, #7048, not landed). One pull request. FISCAL: lane L reads it, the owner lands it.
 "Advance" = a payment with its own receipt, later taken off the table's bill. "Ran" = run on main today. "Read" = code only.
 
 ## Outcome
@@ -10,6 +10,19 @@ The box accepts more than one refund of the same advance on a reopened bill. The
 **Today (ran, `apps/server`, cash):** a Grill for two and a Burger, €40.00 paid as an advance, the rest in cash, bill reopened. Take €20.00 off the Grill, refund €5.00 of the advance: accepted. Take €5.00 off the Burger, refund €5.00 more of the advance: refused, `invoice_correction.already_open`, "A refund on this receipt is already under way", though none is. The bill stays open, €20.00 overpaid.
 
 **Not as bad as the queue says:** staff can still return the excess from the other payment, when the bill has one that can be refunded. Read: the two limits below mean that the other payments can cover it. Seed 663288 itself passes on today's main with lane C's copy of the script, so the test is the hand case above, not the seed.
+
+## As built (24 December)
+
+Built on A2327, which files both corrections at once for a refund at a printed, **unpaid** bill. This work is the other case, a bill already reopened. What differs from the tables below:
+
+- **Core's rule** is the one A2327 built and removed (`1ab62bc088`), without its limit that the refunds may not pass what the correction first asked for.
+- **`approvalOfRefunds` still asks for one whole refund** (`advance-reopening.ts`). With a sum accepted there, A2327's two cases "a holder's correction given back in two parts files both on the holder's approval" fail. Only its comment changed.
+- **`tender-refund-sends.ts` needed no change:** A2327 already drops a correction after a failed card refund only when nothing on it has completed. With that condition removed, the declined-second-refund test here fails.
+- **`tender-refund-reservation.ts` needed no change:** its `correctionRead` carries what the joined refund may take, and that the filing checks have run.
+- **No refusal of its own for a pending refund** in `reopened-advance-correction.ts`: on a reopened bill the refund route refuses `bill.refund_in_progress` before it gets there (`refusePaymentInFlight`).
+- **`correctionLeft` and the view:** the view uses `correctionLeft`, so one place keeps `left` from going below 0.
+- **Not proved by a test:** that the opening checks are given what is already back plus the new amount, not the new amount alone. With the new amount alone every test here still passes, because the check on what the advance holds refuses first.
+- **Lines:** more than planned. About 30 of the product lines are the function that moved to its own file; the rest of the excess is reading what waits in an advance's open correction and the comments. The core tests came back with the helpers they were written with.
 
 ## Reuse search
 
@@ -105,10 +118,11 @@ Golden huella and inmutabilidad stay unedited.
 
 ```
 Land-check:
-product: 40-130
-tests: 180-380
+product: 40-215
+tests: 180-480
 files:
 - apps/server/src/reopened-advance-correction.ts
+- apps/server/src/advance-reopening.ts
 - apps/server/src/bill-balance.ts
 - packages/core/src/correction-reopen.ts
 - packages/core/src/record-correction*.test.ts

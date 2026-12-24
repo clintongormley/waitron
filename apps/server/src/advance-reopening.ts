@@ -98,8 +98,9 @@ async function refundApproved(
 /**
  * The approval `correction` files on when that is its refund's: one completed refund gave its whole
  * amount back, that refund's right was enough to open it ({@link refundApprovedCorrection}) and its
- * advance's bill is still unpaid. Undefined otherwise, as when the money came back in parts: core
- * takes no less than one whole refund (`authorizeAdvanceRefund`).
+ * advance's bill is still unpaid. Undefined otherwise, as when the money came back in parts: its
+ * callers then file on another approval, though core would take the parts' sum
+ * (`authorizeAdvanceRefund`).
  */
 export async function approvalOfRefunds(
   tx: Transaction,
