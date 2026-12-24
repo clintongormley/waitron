@@ -19,7 +19,7 @@ import {
   resolvedDates,
 } from "../test/find-bill-fixtures.js";
 import { page, userEvent } from "vitest/browser";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { formatClockTime, formatMoney, formatRecentMinute } from "@waitron/shared";
 import {
   expectNoA11yViolations,
@@ -121,6 +121,8 @@ describe("A737 Find a bill page", () => {
   it.each(["normal", "paid_on_old_box", "stale"])(
     "Counter orders opens the copied collection question and refreshes on %s",
     async (answer) => {
+      await pageAt(390, 667);
+      onTestFinished(resetPage);
       const row = billRow({
         tables: [],
         state: "held",
@@ -178,7 +180,7 @@ describe("A737 Find a bill page", () => {
         expect(normal).toContain(
           formatClockTime(row.copiedCollection!.payBy!, billOptions.timeZone, currentLocale()),
         );
-      else if (answer === "stale") expect(normal).toContain(t("find_page.unpaid"));
+      else if (answer === "stale") expect(normal).toBe(t("copied_bill.unpaid"));
       else expect(normal).toContain(t("copied_bill.ends"));
       await press("back");
       await expect.poll(dialog).toBeUndefined();
@@ -204,6 +206,19 @@ describe("A737 Find a bill page", () => {
         expect(
           dialog()!.querySelector(".order-preview")!.getBoundingClientRect().bottom,
         ).toBeLessThan(rows.getBoundingClientRect().bottom);
+        answerCopiedBill.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+        await press("unknown");
+        await expect.poll(() => dialog()?.querySelector(".form-message[data-error]")).toBeTruthy();
+        const line = dialog()!.querySelector(".form-message")!;
+        const visible = dialog()!
+          .querySelector("wt-step-sheet")!
+          .shadowRoot!.querySelector('[part="rows"]')!;
+        await expect
+          .poll(() => line.getBoundingClientRect().bottom)
+          .toBeLessThan(visible.getBoundingClientRect().bottom);
+        expect(line.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+          visible.getBoundingClientRect().top,
+        );
         await press("unknown");
       } else await press("normal");
       await expect.poll(() => view.shadowRoot!.querySelector("[data-bill]")).toBeNull();

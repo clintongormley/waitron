@@ -117,9 +117,10 @@ export class TillCopiedBillDialog extends LitElement {
       .order-preview > ul {
         padding: 0;
       }
-      section {
-        display: grid;
+      wt-step-sheet::part(rows) {
         gap: var(--wt-space-2);
+      }
+      wt-step-sheet {
         --copied-action-height: calc(var(--wt-tap-min) + var(--wt-space-2));
       }
       h2 {
@@ -148,7 +149,7 @@ export class TillCopiedBillDialog extends LitElement {
         --wt-action-font-size: var(--wt-form-actions-button-font-size);
       }
       [data-copied-back] {
-        justify-self: center;
+        align-self: center;
         margin-block-start: var(--wt-space-2);
         --wt-action-text: var(--wt-color-primary-text);
         --wt-action-font-size: var(--wt-font-size-md);
@@ -213,7 +214,7 @@ export class TillCopiedBillDialog extends LitElement {
     const normal = !copy
       ? t("copied_bill.normal")
       : copy.payBy === null
-        ? t("find_page.unpaid")
+        ? t("copied_bill.unpaid")
         : until > Date.now()
           ? fill(t("copied_bill.until"), { time: clockTime(until, copy.timeZone) })
           : t("copied_bill.ends");
@@ -308,7 +309,7 @@ export class TillCopiedBillDialog extends LitElement {
     >
       <h2 slot="heading" data-copied-heading>${heading}</h2>
       ${this.bill.collection ? html`<div slot="heading" class="order-info">${this.bill.label}${this.step === "number" ? html`<strong>${t("copied_bill.no_ticket")}</strong>` : nothing}</div>` : nothing}
-      <section>${this.step === "question" ? this.#question() : this.#numberStep()}</section>
+      ${this.step === "question" ? this.#question() : this.#numberStep()}
     </wt-step-sheet>`;
   }
 }

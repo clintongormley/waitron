@@ -11,6 +11,7 @@ export const galicianPay = {
   "copied_bill.guest": "Pagou o cliente no servidor anterior?",
   "copied_bill.sumup": "O pagamento en liña aparece en SumUp.",
   "copied_bill.until": "Sen pagar: pode pagar ata as {time}",
+  "copied_bill.unpaid": "Sen pagar",
   "copied_bill.ends": "Sen pagar: o pedido caduca",
   "copied_bill.no_ticket": "Este servidor non envía ningún tícket á cociña.",
   "copied_bill.collection_paid": "Pagado no servidor anterior",
