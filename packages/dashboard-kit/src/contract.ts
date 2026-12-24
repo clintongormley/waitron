@@ -19,6 +19,8 @@ export interface DashboardPermissionContinuation {
     permission: string;
     signal: AbortSignal;
     handOver?: DashboardHandOver;
+    /** Tells the person to choose the source again and that the action will not run by itself. */
+    sourceChosenAgain?: true;
   }): Promise<"signed-in" | "stopped">;
   /** The value handed over by the last completed sign-in when its key is `key`, given once and
    * only while the account signed in holds the permission that sign-in asked for. */
