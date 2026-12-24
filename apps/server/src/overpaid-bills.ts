@@ -83,12 +83,15 @@ export async function overpaidReport(
     tx,
     sql`
     select k.working_order_id as bill, null as receipt, k.amount_cents as cents, person.display_name as keptBy
-    from (${keptBillShares}) k
-    join working_orders w on w.id = k.working_order_id
+    from (
+      ${keptBillShares}
+      join working_orders w on w.id = bp.working_order_id
+      where w.status = 'settled'
+        and w.trusted_opened_at >= ${businessDayBounds(clock, from).startAt}
+        and w.trusted_opened_at < ${businessDayBounds(clock, to).endAt}
+    ) k
     join persons person on person.id = k.kept_by
-    where k.position = 1 and w.status = 'settled'
-      and w.trusted_opened_at >= ${businessDayBounds(clock, from).startAt}
-      and w.trusted_opened_at < ${businessDayBounds(clock, to).endAt}`,
+    where k.position = 1`,
   );
   const remaining = new Map<string, number>();
   for (const share of await keptTipShares(

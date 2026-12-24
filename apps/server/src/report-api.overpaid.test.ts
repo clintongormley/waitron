@@ -18,6 +18,7 @@ import {
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
+import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { closeBillOnNextDay, clockAtIso } from "./testing/later-sale-date-fixture.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
@@ -292,7 +293,8 @@ it("moves a Dashboard Keep from all waiting days to the day of the meal", async 
   vi.setSystemTime(new Date("2026-11-22T12:00:00Z"));
   const venue = await provisionBillVenue(suite.db);
   const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
-  await takeCashContribution(venue, billId, "12.00");
+  // The extra must span payments whichever one the box applies first.
+  for (let i = 0; i < 12; i++) await takeCashContribution(venue, billId, "1.00");
   expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 2)).toMatchObject({
     status: 200,
   });
@@ -323,11 +325,15 @@ it("moves a Dashboard Keep from all waiting days to the day of the meal", async 
     { submissionId: randomUUID(), overpaid: "2.00" },
   );
   expect(kept.status, JSON.stringify(kept.json)).toBe(200);
+  expect((await report("2026-11-21")).overpaid).toEqual(settled);
   expect((await report("2026-11-23")).overpaid).toEqual(settled);
   expect((await report("2026-11-22")).overpaid).toMatchObject({
     ...settled,
     rows: [{ billId, amount: "2.00", keptBy: expect.any(String) }],
   });
+  const reopened = await reopenInPlace(venue, billId);
+  expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
+  expect((await report("2026-11-22")).overpaid).toEqual(settled);
 });
 
 it("lists and totals all waiting bills regardless of opening day after a partial refund", async () => {
