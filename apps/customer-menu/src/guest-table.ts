@@ -242,9 +242,14 @@ export function callBar(
   checkout?: import("./table-checkout.js").TableCheckout,
 ) {
   const due = Number(table?.bill?.owed);
-  if ((due === 0 && Number(table?.bill?.waiting) > 0) || (table?.bill?.printed && due > 0))
+  const printed = table?.bill?.printed && due > 0;
+  if (
+    printed ||
+    (checkout && table?.bill?.readerPending) ||
+    (due === 0 && Number(table?.bill?.waiting) > 0)
+  )
     return html`<wt-foot-button-bar class="order-bar" data-bill-bar lang=${language}>
-      <span role="status">${due ? text.billPrinted : text["pay.payment.in_progress"]}</span>
+      <span role="status">${printed ? text.billPrinted : text["pay.payment.in_progress"]}</span>
     </wt-foot-button-bar>`;
   if (!table) return nothing;
   const bill = table.bill;

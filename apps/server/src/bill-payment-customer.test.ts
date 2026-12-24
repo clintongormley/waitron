@@ -132,26 +132,29 @@ it.each(["advance", "final"])("emails one %s guest receipt", async (choice) => {
   ]);
 });
 
-it("emails the closing receipt to the last deducted payer when a no-receipt part finishes last", async () => {
-  const { db, request, tableId, pay } = await checkout({ cash: false });
-  request.what = "amount";
-  request.applied = decimal("8.00");
-  request.receiptEmail = null;
-  expect(
-    await pay(async () => {
+it.each([true, false])(
+  "emails the closing receipt to the payer who gave an address (first charge without email %s)",
+  async (first) => {
+    const { db, request, tableId, pay } = await checkout({ cash: false, extra: ["Tarta"] });
+    request.applied = decimal("10.00");
+    request.receiptEmail = null;
+    const balance = async () => {
       request.visit.pass = (await scanTable(db, tableId)).pass;
       request.submissionId = randomUUID();
-      request.applied = decimal("12.00");
+      request.applied = decimal("28.00");
+      request.tip = decimal("2.00");
       request.receiptEmail = "last@example.org";
       expect(await pay()).toEqual({ state: "paid" });
-    }),
-  ).toEqual({ state: "paid" });
-  const [dish] = await db.select().from(saleLines).where(eq(saleLines.name, "Octopus"));
-  const emails = await db.select().from(invoiceDeliveries);
-  expect(emails.filter((d) => d.saleId === dish!.saleId)).toMatchObject([
-    { medium: "email", recipient: "last@example.org", status: "queued" },
-  ]);
-});
+    };
+    expect(await pay(first ? undefined : balance)).toEqual({ state: "paid" });
+    if (first) await balance();
+    const [dish] = await db.select().from(saleLines).where(eq(saleLines.name, "Octopus"));
+    const emails = await db.select().from(invoiceDeliveries);
+    expect(emails.filter((d) => d.saleId === dish!.saleId)).toMatchObject([
+      { medium: "email", recipient: "last@example.org", status: "queued" },
+    ]);
+  },
+);
 
 it.each(["ca", "gl"])(
   "uses the phone's short language code for the emailed receipt (%s)",

@@ -159,6 +159,10 @@ async function checkout(toBill = "20.00", tip = "0.00") {
 
 it.each([
   new AppError("clock.unconfirmed", {}),
+  new AppError("clock.unusable", { clockAt: "2001-01-01T00:00:00.000Z", offsetMinutes: 0 }),
+  new AppError("storage.disk_full", {}),
+  new AppError("bill.reopened", { workingOrderId: randomUUID() }),
+  new AppError("adjustment.no_longer_applies", { workingOrderId: randomUUID(), discounts: [] }),
   new AppError("advance.correction_open", {
     workingOrderId: randomUUID(),
     saleId: randomUUID(),
@@ -260,7 +264,9 @@ async function checkPayer(tip: string, amount: string) {
     expect(await read(other.pass, billId)).toMatchObject({
       table: { bill: { ...balance, payments: [] } },
     });
-    expect(await read(payer.pass, billId)).toMatchObject({
+    const own = await read(payer.pass, billId);
+    expect(own).not.toHaveProperty("table.bill.readerPending");
+    expect(own).toMatchObject({
       table: { bill: { ...balance, payments: [result.payment] } },
     });
   } finally {

@@ -502,7 +502,7 @@ async function issueOrSettleWhenFullyPaid(
     options.guestCount,
   );
   // A refusal rolls back with the issue: a captured card stays pending, as when the issue is refused.
-  if (!("customerPayment" in cfg))
+  if (!("customerPayment" in cfg) || cfg.customerPayment === null)
     await closeReopenedSourcesFirst(tx, { ...deps, clock }, cfg, workingOrderId, {
       personId: operatorId ?? null,
       asked,

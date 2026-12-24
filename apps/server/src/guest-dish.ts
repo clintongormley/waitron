@@ -295,7 +295,8 @@ export function changeGuestDish(
         "/_order/api/dishes/" + lineId,
       );
     }).catch((error: unknown) => {
-      if (issuing && error instanceof AppError) refuse(409, "dish.change_failed", {});
+      if (issuing && error instanceof AppError)
+        refuse(409, error.code === "bill.reopened" ? "dish.started" : "dish.change_failed", {});
       throw error;
     }),
   );

@@ -5291,9 +5291,15 @@ it("reload resumes the same payment and Back stops only this table checkout", as
   await expect.element(page.getByText("Another payment is in progress.")).toBeVisible();
   expect(page.getByRole("alert").element().getAttribute("slot")).toBe("message");
   expect(JSON.parse(firstBody)).toMatchObject({ table: { toBill: "6.00", tip: "0.75" } });
+  await button("Pay €6.00").click();
+  await button("Everything €6.00").click();
+  await expect.element(button("Back to Pay")).toBeVisible();
   waiting = "2.00";
   await vi.advanceTimersByTimeAsync(10000);
   await expect.element(button("Pay €6.00"), { timeout: 1500 }).not.toBeInTheDocument();
+  await expect
+    .element(page.getByRole("status").filter({ hasText: "Another payment is in progress." }))
+    .toBeVisible();
   waiting = "3.00";
   await vi.advanceTimersByTimeAsync(10000);
   await expect.element(button("Pay €6.00"), { timeout: 1500 }).toBeVisible();

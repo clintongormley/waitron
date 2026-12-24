@@ -49,7 +49,9 @@ calling|Calling a waiter|Llamando a un camarero|S’està cridant un cambrer|Cha
 coming|A waiter is on the way|Un camarero va de camino|Un cambrer ve de camí|Un camareiro vai de camiño
 pay.payment.in_progress|Another payment is in progress.|Hay otro pago en curso.|Hi ha un altre pagament en curs.|Hai outro pagamento en curso.
 pay.payment.amount_changed|The amount due has changed.|El importe pendiente ha cambiado.|L’import pendent ha canviat.|O importe pendente cambiou.
-pay.clock.unconfirmed|The restaurant’s clock hasn’t been confirmed.|No se ha confirmado la hora del restaurante.|No s’ha confirmat l’hora del restaurant.|Non se confirmou a hora do restaurante.
+pay.clock.unconfirmed|The restaurant’s clock hasn’t been confirmed.|No se ha confirmado la hora del reloj del restaurante.|No s’ha confirmat l’hora del rellotge del restaurant.|Non se confirmou a hora do reloxo do restaurante.
+pay.clock.unusable|The restaurant’s clock is wrong.|El reloj del restaurante marca una hora incorrecta.|El rellotge del restaurant marca una hora incorrecta.|O reloxo do restaurante marca unha hora incorrecta.
+pay.adjustment.no_longer_applies|A discount on this bill no longer applies.|Un descuento de esta cuenta ya no se aplica.|Un descompte d’aquest compte ja no s’aplica.|Un desconto desta conta xa non se aplica.
 pay.advance.correction_open|A payment on this bill is being corrected.|Se está corrigiendo un pago de esta cuenta.|S’està corregint un pagament d’aquest compte.|Estase corrixindo un pagamento desta conta.
 pay.sale.total_exceeds_simplified_limit|This bill exceeds the limit for a simplified invoice.|Esta cuenta supera el límite para una factura simplificada.|Aquest compte supera el límit per a una factura simplificada.|Esta conta supera o límite para unha factura simplificada.
 pay.bill.closed|This bill is closed.|Esta cuenta está cerrada.|Aquest compte està tancat.|Esta conta está pechada.

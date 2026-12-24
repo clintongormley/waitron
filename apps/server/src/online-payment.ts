@@ -42,6 +42,7 @@ import {
 } from "@waitron/payments";
 import {
   AppError,
+  type ErrorCode,
   matchLanguage,
   hasCode,
   decimal,
@@ -279,6 +280,16 @@ async function captureStatus(db: BillPaymentDeps["db"], id: string) {
   return bill?.state === "received" ? ("paid" as const) : ("waiting" as const);
 }
 
+const tablePaymentRefusals = new Set<ErrorCode>([
+  "clock.unconfirmed",
+  "clock.unusable",
+  "storage.disk_full",
+  "bill.reopened",
+  "adjustment.no_longer_applies",
+  "advance.correction_open",
+  "sale.total_exceeds_simplified_limit",
+]);
+
 // A timed-out write may still commit. Only a saved request can answer "waiting".
 const SAVE_MS = 4000;
 
@@ -295,15 +306,7 @@ export async function startOnlinePayment(
     null,
   ).catch((error: unknown) => {
     // Only a refusal before checkout can free the phone to submit a new payment.
-    if (
-      request.visit &&
-      error instanceof AppError &&
-      [
-        "clock.unconfirmed",
-        "advance.correction_open",
-        "sale.total_exceeds_simplified_limit",
-      ].includes(error.code)
-    )
+    if (request.visit && error instanceof AppError && tablePaymentRefusals.has(error.code))
       throw new GuestPaymentRefusal(409, error.code);
     throw error;
   });

@@ -1,3 +1,4 @@
+import { markOrderPlaced } from "./working-order-counter.js";
 import { createAdjustmentReason } from "@waitron/adjustments";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { cutDownOn, writtenAsItStood } from "./testing/bill-discounts.js";
@@ -602,13 +603,23 @@ it("recovers a guest-funded counter receipt with a discount cut down to the dish
   const { zoneId } = await inTx(venue, (tx) =>
     offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),
   );
-  await parkOrder(fiscal, venue.cfg, {
-    id,
-    zoneId,
-    operatorId: venue.operatorId,
-    lines: ["Tarta", "Steak"].map((name) => ({ menuItemId: venue.offerFor(name), quantity: "1" })),
+  await inTx(venue, (tx) =>
+    createOpenOrder(
+      tx,
+      { ...venue.cfg, origin: { source: "customer", deviceId: null } },
+      id,
+      ["Tarta", "Steak"].map((name) => ({ menuItemId: venue.offerFor(name), quantity: "1" })),
+      null,
+      { zoneId },
+    ),
+  );
+  await inTx(venue, async (tx) => {
+    await tx
+      .update(workingOrderLines)
+      .set({ sentAt: new Date().toISOString() })
+      .where(eq(workingOrderLines.workingOrderId, id));
+    await markOrderPlaced(tx, venue.clock, venue.cfg, id, venue.operatorId);
   });
-  await placeOrder(fiscal, venue.cfg, id, venue.operatorId);
   const reason = await inTx(venue, (tx) => createAdjustmentReason(tx, REASONS.complaint));
   const discountId = await cutDownOn(
     venue,

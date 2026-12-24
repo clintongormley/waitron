@@ -1,3 +1,6 @@
+import { commandFor } from "./testing/party-venue.js";
+import { moveDishes } from "./testing/bill-action-fixture.js";
+import { reopenBillAsTill } from "./testing/reopen-bill.js";
 import { AppError } from "@waitron/shared";
 import { billRefundFields, seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { guestBillBalance } from "./guest-table.js";
@@ -386,4 +389,35 @@ it("issues the paid bill once when a guest removes a priced extra", async () => 
   expect(answer).toMatchObject({ table: { bill: { total: "20.00", owed: "0.00" } } });
   expect(await send(undefined, remove)).toEqual(answer);
   expect(fiscalRecordCount(venue, billId)).toBe(1);
+});
+
+it("refuses a cancellation that would invoice a dish still on a reopened bill", async () => {
+  const { venue, partyId, billId, send } = await cancellation(true, "Octopus", "Tarta");
+  const { db, cfg, backend, clock, operatorId } = venue;
+  const rows = () => withTransaction(db, (tx) => readRows(tx, billId));
+  const [, main, dessert] = await rows();
+  const move = async (from: string, to: string | null, ids: string[]) => {
+    const command = await commandFor(venue, partyId);
+    return withTransaction(db, (tx) =>
+      moveDishes(tx, cfg, from, to, ids, { ...command, operatorId }),
+    );
+  };
+  const { billId: source } = await move(billId, null, [main!.id, dessert!.id]);
+  await takeCashContribution(venue, source, "38.00");
+  await withTransaction(db, async (tx) =>
+    reopenBillAsTill(
+      tx,
+      { backend, clock, admission: testTradingAdmission() },
+      cfg,
+      source,
+      await readOrderRevision(tx, source),
+      { personId: operatorId, sessionId: randomUUID() },
+    ),
+  );
+  await move(source, billId, [dessert!.id]);
+  await takeCashContribution(venue, billId, "18.00");
+  const before = fiscalRecordCount(venue);
+  expect(await send()).toMatchObject({ status: 409, error: { code: "dish.started" } });
+  expect(fiscalRecordCount(venue)).toBe(before);
+  expect(await rows()).toHaveLength(2);
 });
