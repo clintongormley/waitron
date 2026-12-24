@@ -80,6 +80,7 @@ body {
   display: block;
 }
 .collection-status h2[aria-describedby] {
+  text-wrap: balance;
   font-size: calc(var(--wt-font-size-md) * 34 / 14);
 }
 .collection-status h2[tabindex="-1"] {
@@ -105,7 +106,15 @@ body {
   gap: var(--wt-space-2);
   text-align: start;
 }
+.collection-progress {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 .collection-status ol {
+  align-items: flex-start;
   list-style: none;
   background: linear-gradient(var(--wt-color-border) 0 0) center
     calc(var(--wt-space-3) + var(--wt-font-size-md)) / 66% 2px no-repeat;
@@ -114,6 +123,18 @@ body {
   flex: 1;
   text-align: center;
   color: var(--wt-color-text-muted);
+}
+.collection-status li:nth-child(2) {
+  flex: 1.25;
+}
+.collection-status li[data-complete]::before {
+  content: "✓" / "";
+  display: grid;
+  place-items: center;
+  font-weight: var(--wt-font-weight-bold);
+  color: var(--wt-color-on-primary);
+  background: var(--wt-color-primary);
+  border: none;
 }
 .collection-status li::before {
   content: "";

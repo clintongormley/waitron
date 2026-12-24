@@ -300,13 +300,13 @@ function showMenu(
               icon="chevron-left"
               ?disabled=${(opening && paying) || (!refused && !changed && !stopped && !checkout.paymentId)}
               ?loading=${paying && !opening}
-              @click=${() => (refused ? back(false) : changed || stopped ? back(true) : act(true))}
+              @click=${() => (refused ? back(false) : changed && !checkout.paymentId ? back(true) : act(true))}
               >${text.menu}</wt-button
             >`;
             render(
               html`${orderSummary(checkout, total, menuButton)}
                 <wt-foot-button-bar>
-                  ${failed ? (refused ?? [text.checkFailed!]).map((line) => formMessage(line, "message")) : opening || stopped ? "" : formMessage(changed ? text.priceChanged!.replace("{price}", formatMoney(changed.toBill, language)) : text.cardDeclined!, "message")}
+                  ${failed ? (refused ?? [text.checkFailed!]).map((line) => formMessage(line, "message")) : opening || (stopped && !changed) ? "" : formMessage(changed ? text.priceChanged!.replace("{price}", formatMoney(changed.toBill, language)) : text.cardDeclined!, "message")}
                   ${
                     refused
                       ? ""
@@ -315,7 +315,7 @@ function showMenu(
                           ?disabled=${paying && !opening}
                           ?loading=${opening}
                           @click=${() => act(false)}
-                          >${failed ? text.tryAgain : text.payTotal!.replace("{price}", total)}</wt-button
+                          >${failed && !stopped ? text.tryAgain : text.payTotal!.replace("{price}", total)}</wt-button
                         >`
                   }
                 </wt-foot-button-bar>`,
@@ -387,12 +387,12 @@ function showMenu(
           showPayment();
           try {
             const result = stop
-              ? await stopPayment(key!, checkoutFor(key!)!.paymentId!)
+              ? await stopPayment(key!, checkoutFor(key!)!.paymentId!, payment?.state === "stopped")
               : await payCollection(key!, payment?.state === "stopped", confirmed);
             opening = false;
             if ("other" in result) return paymentReturn(main, result.other, true, snapshot);
             if ("code" in result) {
-              payment = undefined;
+              if (result.code !== "payment.amount_changed") payment = undefined;
               switch (result.code) {
                 case "payment.amount_changed":
                   changed = result.params;
@@ -453,7 +453,7 @@ function showMenu(
             }
             opening = false;
             failed = true;
-            payment = undefined;
+            if (!stop || payment?.state !== "stopped") payment = undefined;
           } finally {
             retrying = false;
             paying = false;
@@ -511,11 +511,27 @@ function showMenu(
             if (!response.ok) throw new Error("Order unavailable");
             const view = (await response.json()) as OrderView;
             if (!current()) return;
+            if (
+              !location.hash &&
+              view.language &&
+              view.language !== menu.language &&
+              menu.languages.includes(view.language)
+            ) {
+              history.replaceState(null, "", languagePath(view.language));
+              mountCustomerMenu(doc);
+              return;
+            }
             failures = 0;
             if (view.state === "cancelled" || view.state === "expired") confirmed = true;
             waiting = false;
             if (view.state === "expired" || view.state === "cancelled" || view.state === "received")
               void releaseUnanswered(key);
+            if (
+              view.state === "cancelled" &&
+              checkoutFor(key)?.stopping &&
+              latest?.state === "stopped"
+            )
+              return back(false);
             if (view.state === "cancelled") return unavailable(text.orderCancelled, "ended");
             if (view.state === "expired") return unavailable(text.orderExpired, "ended");
             if (view.state === "waiting_for_payment") {
@@ -526,7 +542,10 @@ function showMenu(
                 else render(html`<p role="status">${text.waitingForPayment}</p>`, panel);
                 return;
               }
-              if (latest?.state === "stopped" && checkoutFor(key)?.stopping) return back(false);
+              if (latest?.state === "stopped" && checkoutFor(key)?.stopping) {
+                if (payment?.state === "stopped") return back(false);
+                return act(true);
+              }
               payment = latest;
               if (
                 !waiting ||

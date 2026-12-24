@@ -1966,6 +1966,69 @@ it("switches the basket to the menu for the chosen collection time", async () =>
   expect(page.getByRole("button", { name: /Pay/ }).query()).toBeTruthy();
 });
 
+it.each([false, true])("warns when Now fills up during a pause (reload: %s)", async (reload) => {
+  const { main, live } = await twoMenus();
+  await page.viewport(960, 844);
+  let root = main.querySelector("customer-menu-page")!.shadowRoot!;
+  const place = () => root.querySelector(".place")?.textContent;
+  await expect.poll(place).toContain("Now");
+  live.ordering.state = "paused";
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(place).toContain("No online orders right now");
+  Object.assign(live, { now: null });
+  if (reload) {
+    mountCustomerMenu(document);
+    root = main.querySelector("customer-menu-page")!.shadowRoot!;
+    await expect.poll(place).toContain("No online orders right now");
+  }
+  live.ordering.state = "open";
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(place).toContain("Choose another time");
+  expect(root.textContent).toContain("That collection time is no longer available.");
+  const card = root.querySelector(".place")!.getBoundingClientRect();
+  const warning = root.querySelector(".form-message")!.getBoundingClientRect();
+  expect(warning.top).toBeGreaterThanOrEqual(card.bottom);
+  expect(warning.left).toBe(card.left);
+});
+
+it.each(["en", "es"])(
+  "keeps the emailed order or chosen language %s when returning to the menu",
+  async (language) => {
+    atPath("/_order/o/private" + (language === "es" ? "#es" : ""));
+    onTestFinished(() => {
+      vi.restoreAllMocks();
+      sessionStorage.removeItem("collection-order-key");
+    });
+    const ordering = { edition: "lunch", maxQuantity: 4 };
+    vi.spyOn(window, "fetch").mockImplementation(async (url) => {
+      if (url === "/_order/api/order") return Response.json({ state: "expired", language: "en" });
+      if (url === "/_order/api/menu/lunch/en")
+        return Response.json({
+          menu: { ...menu, ordering },
+          defaultLanguage: "es",
+          photos: "none",
+          photoUrls: {},
+        });
+      return Response.json({
+        ordering: { state: "open" },
+        now: { menuVersionId: "lunch", readyAt: "2026-12-23T12:00:00Z" },
+        timeZone: "Asia/Tokyo",
+        soldOut: { products: [], optionLabels: [] },
+      });
+    });
+    const main = openMenu("none", {}, { ...menu, language: "es", ordering }, undefined, undefined, {
+      order: { place: "collect", label: "Collection" },
+      defaultLanguage: "es",
+    });
+    await page
+      .getByRole("button", { name: guestMenuWords(language, "es").text.backToMenu! })
+      .click();
+    await expect
+      .poll(() => main.querySelector("customer-menu-page")?.menu?.language, { timeout: 1500 })
+      .toBe(language);
+  },
+);
+
 it("shows the paid order in venue time when payment clears after returning", async () => {
   atPath("/_order/collect");
   sessionStorage.setItem("collection-order-key", "private");
@@ -1975,41 +2038,58 @@ it("shows the paid order in venue time when payment clears after returning", asy
     vi.useRealTimers();
     vi.restoreAllMocks();
   });
+  let progress = "received";
   let paid = false;
   const read = vi.spyOn(window, "fetch").mockImplementation(async (url) =>
     Response.json(
-      url === "/_order/api/live/collect"
-        ? { timeZone: "Asia/Tokyo" }
-        : paid
-          ? {
-              state: "received",
-              number: 24,
-              readyAt: "2026-12-23T12:00:00Z",
-              venue: { name: "Cafe", address: "12 Hill & Park" },
-              dishes: [{ quantity: 2 }, { quantity: 1 }],
-              paid: "23.00",
-            }
-          : {
-              state: "waiting_for_payment",
-              at: "2026-12-24T11:00:00Z",
-              payBy: "2026-12-24T11:01:00Z",
-            },
+      url === "/_order/api/menu/lunch/en"
+        ? {
+            menu: { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } },
+            defaultLanguage: "es",
+            photos: "none",
+            photoUrls: {},
+          }
+        : url === "/_order/api/live/collect"
+          ? { timeZone: "Asia/Tokyo" }
+          : paid
+            ? {
+                state: "received",
+                progress,
+                language: "en",
+                number: 24,
+                readyAt: "2026-12-23T12:00:00Z",
+                venue: { name: "Cafe", address: "12 Hill & Park" },
+                dishes: [{ quantity: 2 }, { quantity: 1 }],
+                paid: "23.00",
+              }
+            : {
+                language: "en",
+                state: "waiting_for_payment",
+                at: "2026-12-24T11:00:00Z",
+                payBy: "2026-12-24T11:01:00Z",
+              },
     ),
   );
   const main = openMenu(
     "none",
     {},
-    { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } },
+    { ...menu, language: "es", ordering: { edition: "lunch", maxQuantity: 4 } },
     undefined,
     undefined,
-    { order: { place: "collect", label: "Collection" } },
+    { order: { place: "collect", label: "Collection" }, defaultLanguage: "es" },
   );
   await vi.advanceTimersByTimeAsync(0);
   await expect.poll(() => main.textContent).toContain("Waiting for payment");
-  const request = read.mock.calls.find(([url]) => url === "/_order/api/order");
-  const headers = new Headers(request?.[1]?.headers);
-  expect(headers.get("Authorization")).toBe("Bearer private");
-  expect(headers.get("Accept-Language")).toBe("en");
+  const requests = read.mock.calls.filter(([url]) => url === "/_order/api/order");
+  expect(
+    requests.map(([, init]) => {
+      const headers = new Headers(init?.headers);
+      return [headers.get("Authorization"), headers.get("Accept-Language")];
+    }),
+  ).toEqual([
+    ["Bearer private", "es"],
+    ["Bearer private", "en"],
+  ]);
   let older!: (response: Response) => void;
   const slow = new Promise<Response>((resolve) => {
     older = resolve;
@@ -2038,9 +2118,21 @@ it("shows the paid order in venue time when payment clears after returning", asy
   expect.soft(getComputedStyle(number).fontSize).toBe("112px");
   expect.soft(Number(getComputedStyle(number).fontWeight)).toBeGreaterThanOrEqual(600);
   expect.soft(map.getBoundingClientRect().width).toBeGreaterThanOrEqual(44);
+  expect.soft(main.querySelector(".menu-languages summary")?.textContent).toBe("EN");
+  expect(ready.closest("[lang]")?.getAttribute("lang")).toBe("en");
+  progress = "preparing";
   map.focus();
   await vi.advanceTimersByTimeAsync(10000);
   expect(document.activeElement).toBe(map);
+  expect(main.querySelector('[aria-current="step"]')?.textContent).toBe("Preparing");
+  expect.soft(main.querySelector('[role="status"]')?.textContent).toBe("Preparing");
+  expect.soft(main.querySelectorAll("li[data-complete]")).toHaveLength(1);
+  progress = "ready";
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(main.querySelector('[aria-current="step"]')?.textContent).toBe("Ready");
+  expect.soft(main.querySelectorAll("li[data-complete]")).toHaveLength(2);
+  expect(ready.textContent).toContain("Your order is ready");
+  expect(ready).toHaveAttribute("aria-live", "polite");
   read.mockRejectedValueOnce(new TypeError("offline"));
   await vi.advanceTimersByTimeAsync(10000);
   expect(main.querySelector("strong")).toBe(number);
@@ -2346,7 +2438,8 @@ it("keeps the basket locked until Menu gets a confirmed stop", async () => {
   await expect.element(page.getByRole("textbox", { name: /Email/ })).toHaveValue("sam@example.org");
 });
 
-it.each(["stopped", "expired", "paid", "waiting", "pending stop", "pending retry"])(
+const leaving = ["leave delayed", "leave", "leave unavailable", "leave changed"];
+it.each([...leaving, "stopped", "expired", "paid", "waiting", "pending stop", "pending retry"])(
   "checks the order during checkout (%s)",
   async (outcome) => {
     atPath("/_order/collect");
@@ -2369,9 +2462,11 @@ it.each(["stopped", "expired", "paid", "waiting", "pending stop", "pending retry
       vi.restoreAllMocks();
     });
     let pressed = false;
+    let stops = 0;
     const read = vi.spyOn(window, "fetch").mockImplementation(async (url) => {
       const state =
-        outcome === "stopped"
+        outcome === "stopped" ||
+        (outcome.startsWith("leave") && (outcome !== "leave delayed" || stops > 0))
           ? "stopped"
           : !pressed
             ? "waiting"
@@ -2384,12 +2479,23 @@ it.each(["stopped", "expired", "paid", "waiting", "pending stop", "pending retry
           state,
           declined: !pressed && !outcome.startsWith("pending"),
         });
+      if (url === "/_order/api/payments" && outcome === "leave changed")
+        return Response.json(
+          { error: { code: "payment.amount_changed", params: { toBill: "8.75", owed: "8.75" } } },
+          { status: 409 },
+        );
       if (url === endpoint + "/stop") {
+        stops++;
+        if (outcome === "leave delayed" && stops === 1)
+          return Response.json({
+            payment: { paymentId, state: "waiting", declined: false, payUrl: null },
+          });
+        if (outcome === "leave unavailable") return Response.json({}, { status: 503 });
         pressed = true;
         return Response.json({
           payment: {
             paymentId,
-            state: outcome === "expired" ? "stopped" : outcome,
+            state: outcome === "expired" || outcome.startsWith("leave") ? "stopped" : outcome,
             declined: false,
             payUrl: null,
           },
@@ -2397,8 +2503,8 @@ it.each(["stopped", "expired", "paid", "waiting", "pending stop", "pending retry
       }
       if (url === "/_order/api/order")
         return Response.json(
-          pressed && outcome === "expired"
-            ? { state: "expired" }
+          pressed && (outcome === "expired" || outcome.startsWith("leave"))
+            ? { state: outcome.startsWith("leave") ? "cancelled" : "expired" }
             : {
                 state: "waiting_for_payment",
                 at: "2026-12-24T11:00:00Z",
@@ -2436,6 +2542,35 @@ it.each(["stopped", "expired", "paid", "waiting", "pending stop", "pending retry
         .toBe(true);
       return;
     }
+    if (outcome.startsWith("leave")) {
+      await expect.element(page.getByRole("button", { name: /Pay.*6/ })).toBeVisible();
+      if (outcome === "leave changed") {
+        await page.getByRole("button", { name: /Pay.*6/ }).click();
+        await expect.element(page.getByRole("button", { name: /Pay.*8.75/ })).toBeVisible();
+        expect(main.textContent).toContain("The total has changed to");
+      }
+      expect(read.mock.calls.some(([url]) => url === endpoint + "/stop")).toBe(false);
+      await page.getByRole("button", { name: "Menu", exact: true }).click();
+      expect(read).toHaveBeenCalledWith(
+        endpoint + "/stop",
+        expect.objectContaining({ body: JSON.stringify({ leave: true }) }),
+      );
+      if (outcome === "leave unavailable") {
+        await expect.poll(() => main.textContent).toContain("Request unsuccessful");
+        const menuButton = page.getByRole("button", { name: "Menu", exact: true });
+        await menuButton.click();
+        await expect.poll(() => main.textContent).toContain("Request unsuccessful");
+        await expect.element(menuButton).toBeVisible();
+        expect(stops).toBe(2);
+        expect(page.getByRole("button", { name: /Pay.*6.50/ }).query()).not.toBeNull();
+        expect(sessionStorage.getItem("collection-order-key")).toBe("private");
+        expect(main.textContent).not.toContain("Waiting for payment");
+        return;
+      }
+      await expect.poll(() => sessionStorage.getItem("collection-order-key")).toBeNull();
+      if (outcome === "leave delayed") expect(stops).toBe(2);
+      return;
+    }
     if (outcome !== "stopped") {
       await expect
         .poll(() => main.textContent, { timeout: 1000 })
@@ -2446,7 +2581,7 @@ it.each(["stopped", "expired", "paid", "waiting", "pending stop", "pending retry
       expect(read).toHaveBeenCalledWith(endpoint + "/stop", {
         method: "POST",
         signal: expect.any(AbortSignal),
-        body: "{}",
+        body: JSON.stringify({ leave: true }),
         headers: { Authorization: "Bearer private", "Content-Type": "application/json" },
       });
     }

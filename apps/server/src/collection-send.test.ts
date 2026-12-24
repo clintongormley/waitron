@@ -172,6 +172,11 @@ it("refuses collection at opening and reserves the first prepared time only once
   expect(await send(order(first))).toMatchObject(changed(change("time_full")));
 });
 
+it("keeps a collection name on one line", async () => {
+  await placed(order(null, { name: " Sam\r\n\tLee\u0000Ann\u2028May " }));
+  expect(await saved()).toMatchObject({ times: [{ name: "Sam Lee Ann May" }] });
+});
+
 it("saves the order for the time asked and answers with its key", async () => {
   const body = order("2026-10-05T11:00:00Z", { name: "  Sam ", email: " sam@example.org " });
   const { workingOrderId, orderKey } = await placed(body);

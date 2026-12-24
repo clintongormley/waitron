@@ -1,7 +1,19 @@
 import type { BillPaymentsLoopDeps } from "./bill-payments-loop.js";
 import { markIncidentHandled, recordIncidentOnce } from "@waitron/core";
 import { centsToDecimal } from "@waitron/shared";
-import { and, eq, exists, isNull, lte, ne, not, notExists, or, type SQL } from "drizzle-orm";
+import {
+  and,
+  eq,
+  exists,
+  inArray,
+  isNull,
+  lte,
+  ne,
+  not,
+  notExists,
+  or,
+  type SQL,
+} from "drizzle-orm";
 import {
   type Database,
   type Transaction,
@@ -310,10 +322,21 @@ async function abandonOrAlert(tx: Transaction, eligible: SQL, now: Date) {
     eq(workingOrders.status, "open"),
     eq(workingOrders.source, "customer"),
   );
-  await tx
+  const ended = await tx
     .update(workingOrders)
     .set({ status: "abandoned" })
-    .where(and(open, noReceivedPayment(tx)));
+    .where(and(open, noReceivedPayment(tx)))
+    .returning({ id: workingOrders.id });
+  if (ended.length)
+    await tx
+      .update(collectionSchedule)
+      .set({ name: "", email: "" })
+      .where(
+        inArray(
+          collectionSchedule.orderId,
+          ended.map(({ id }) => id),
+        ),
+      );
   const blocked = await tx
     .select({ workingOrderId: workingOrders.id, orderNumber: workingOrders.orderNumber })
     .from(workingOrders)
@@ -328,9 +351,16 @@ async function abandonOrAlert(tx: Transaction, eligible: SQL, now: Date) {
 }
 
 export function expiredOrder(tx: Transaction, now: Date) {
+  return and(releasableOrder(tx), paymentDue(tx, now))!;
+}
+
+export async function leaveCollection(tx: Transaction, id: string, now: Date) {
+  await abandonOrAlert(tx, and(eq(workingOrders.id, id), releasableOrder(tx))!, now);
+}
+
+function releasableOrder(tx: Transaction) {
   return and(
     eq(workingOrders.beforeRestore, false),
-    paymentDue(tx, now),
     notExists(
       tx
         .select({ id: payments.id })

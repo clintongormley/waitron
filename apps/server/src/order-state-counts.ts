@@ -13,6 +13,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { parentJoin, parentProducts, menuItems, unitOwnerJoin, units } from "@waitron/menu";
+import { isStarted } from "./kitchen-ticket-state.js";
 import { initiatedAt } from "./kitchen-phase.js";
 import { notSetMenuLine } from "./set-menu-bill.js";
 import { earliestTime, latestTime } from "./time-order.js";
@@ -108,6 +109,7 @@ export async function readOrderStateCounts(
 }
 
 interface OrderProgress {
+  started: boolean;
   unsentLineIds: string[];
   counts: OrderStateCounts;
   sentAt: string | null;
@@ -121,7 +123,14 @@ export async function readOrderProgress(
   const result = new Map<string, OrderProgress & { preparingSince: string | null }>(
     orderIds.map((id) => [
       id,
-      { unsentLineIds: [], counts: { ...ZERO }, sentAt: null, readyAt: null, preparingSince: null },
+      {
+        started: false,
+        unsentLineIds: [],
+        counts: { ...ZERO },
+        sentAt: null,
+        readyAt: null,
+        preparingSince: null,
+      },
     ]),
   );
   if (orderIds.length === 0) return result;
@@ -154,6 +163,7 @@ export async function readOrderProgress(
   const extras = new Map<string, KitchenPart[]>();
   for (const line of lines) {
     const progress = result.get(line.orderId)!;
+    if (isStarted(line.ticketState)) progress.started = true;
     const sentAt = line.sentAt ?? initiatedAt(line);
     if (sentAt !== null)
       progress.sentAt = earliestTime(

@@ -747,9 +747,13 @@ export const customerMenuPageStyles = [
         grid-column: 1;
         grid-row: 2;
       }
+      header > .form-message,
       header > wt-notice {
         grid-column: 1;
         grid-row: 3;
+      }
+      header > .form-message ~ wt-notice {
+        grid-row: 4;
       }
       header > search {
         align-self: end;

@@ -56,6 +56,7 @@ readyAt|Ready at {time}|Listo a las {time}|A punt a les {time}|Listo ás {time}
 yourNumber|Your number|Tu número|El teu número|O teu número
 received|Received|Recibido|Rebuda|Recibido
 preparing|Preparing|En preparación|En preparació|En preparación
+orderReady|Your order is ready|Tu pedido está listo|La teva comanda està a punt|O teu pedido está listo
 ready|Ready|Listo|A punt|Listo
 map|Map|Mapa|Mapa|Mapa
 oneDish|1 dish|1 plato|1 plat|1 prato
@@ -80,6 +81,7 @@ collectionBackTomorrow|Back tomorrow at {time}|De nuevo mañana a las {time}|De 
 collectionBackOn|Back {day} at {time}|De nuevo el {day} a las {time}|De nou el {day} a les {time}|De novo o {day} ás {time}
 ordersClosed|Online orders are closed|Los pedidos en línea están cerrados|Les comandes en línia estan tancades|Os pedidos en liña están pechados
 soldOut|Sold out|Agotado|Esgotat|Esgotado
+measuredUnavailable|Not available online|No disponible en línea|No disponible en línia|Non dispoñible en liña
 maximumDish|Maximum {count}|Máximo {count}|Màxim {count}|Máximo {count}
 chooseDish|Choose {dish}|Elige {dish}|Tria {dish}|Escolle {dish}
 add|Add|Añadir|Afegeix|Engadir

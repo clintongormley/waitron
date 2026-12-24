@@ -45,7 +45,8 @@ const PREVIEW_CHOICE_MIN_WIDTH = 300;
 const REPORT_LINK_STYLE = `
 .report-link { display: flex; align-items: center; inline-size: fit-content; min-block-size: var(--wt-tap-min); margin-block-start: var(--wt-space-5); color: var(--wt-color-text-muted); font-size: var(--wt-font-size-sm); }
 `;
-export type PaymentPress = { submissionId: string; expectedTotal: string } | { paymentId: string };
+export type PaymentPress =
+  { submissionId: string; expectedTotal: string } | { paymentId: string; leave?: true };
 export type PaymentStatus = {
   state: "starting" | "waiting" | "paid" | "stopped" | "refunded";
   declined: boolean;
@@ -69,7 +70,12 @@ function object(value: unknown): value is Record<string, unknown> {
 
 function collectionPress(body: unknown, stopId: string | undefined): PaymentPress | undefined {
   if (!object(body)) return;
-  if (stopId) return Object.keys(body).length === 0 ? { paymentId: stopId } : undefined;
+  if (stopId) {
+    if (!Object.keys(body).length) return { paymentId: stopId };
+    if (Object.keys(body).length === 1 && body.leave === true)
+      return { paymentId: stopId, leave: true };
+    return;
+  }
   const { submissionId, collection } = body;
   if (
     Object.keys(body).length !== 2 ||
@@ -351,6 +357,7 @@ export function createCustomerMenuApp(
           "Cache-Control": cache,
           "X-Content-Type-Options": "nosniff",
           ...((table || collect || returning || orderLink) && {
+            ...((table || returning || orderLink) && { "X-Robots-Tag": "noindex" }),
             "Referrer-Policy": "no-referrer",
             "Content-Security-Policy":
               "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'",
@@ -539,14 +546,14 @@ export function createCustomerMenuApp(
         if (refresh || call || readOrder) {
           const pass = token;
           if (!pass) return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
+          const wait = waitForPass(pass, !call);
+          if (wait) return busy(wait);
           if (readOrder) {
             const result = await readOrder(pass, c.req.header("Accept-Language"));
             if ("error" in result)
               return c.json({ error: { code: result.error, params: {} } }, result.status);
             return reply(JSON.stringify(result.order), "application/json", "no-store");
           }
-          const wait = waitForPass(pass, !call);
-          if (wait) return busy(wait);
           const language = c.req.header("Accept-Language");
           let result;
           if (call) {

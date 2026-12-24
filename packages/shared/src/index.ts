@@ -798,3 +798,4 @@ export {
   type HeldGroupView,
   type PlaceContext,
 } from "./draft-place.js";
+export { preparationFinished } from "./counter-ready.js";

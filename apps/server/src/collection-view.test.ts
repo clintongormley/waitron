@@ -9,6 +9,7 @@ import {
   sales,
   saveSettings,
   withTransaction,
+  ticketItems,
   type Transaction,
   workingOrderLines,
   workingOrders,
@@ -46,6 +47,7 @@ import {
   saveMenuPeriod,
   setRoutingCell,
 } from "@waitron/venue-service";
+import { releaseCollection } from "./collection-release.js";
 import { placeCollectionOrder } from "./collection-send.js";
 import { collectionOrderView, collectionPreview } from "./collection-view.js";
 import { collectionLive, createPublicMenuView } from "./customer-menu-public-view.js";
@@ -93,12 +95,17 @@ const pick = (menuItemId: string) => ({ menuItemId, variantId: null, options: []
 const steak = (quantity = 1) =>
   ({ key: "steak", kind: "dish", quantity, ...pick(lunch.venue.offerFor("Steak")) }) as const;
 
-const order = (menuVersionId: string, dishes: object[] = [steak()], expectedTotal = "25.00") => ({
+const order = (
+  menuVersionId: string,
+  dishes: object[] = [steak()],
+  expectedTotal = "25.00",
+  requested: string | null = one,
+) => ({
   submissionId: randomUUID() as string,
   menuVersionId,
   expectedTotal,
   dishes,
-  collection: { at: one, name: "Sam", email: "sam@example.org", language: "ca" },
+  collection: { at: requested, name: "Sam", email: "sam@example.org", language: "ca" },
 });
 
 async function place(body: ReturnType<typeof order>) {
@@ -158,7 +165,7 @@ it("gives each order the state it is in now, also when its send is repeated", as
   const payBy = at("12:40").toISOString();
   const states: [string, string, (id: string) => Promise<unknown>, object][] = [
     ["unpaid", "12:39", async () => {}, { ...waiting, payBy }],
-    ["paid", "12:50", (id) => pay(id), received],
+    ["paid", "12:50", (id) => pay(id), { ...received, progress: "received" }],
     ["past its deadline, before the sweep", "12:40", async () => {}, expired],
     ["swept", "12:40", change({ status: "abandoned" }), expired],
     ["dropped early", "12:39", change({ status: "abandoned" }), { ...expired, state: "cancelled" }],
@@ -178,6 +185,7 @@ it("gives each order the state it is in now, also when its send is repeated", as
       version: 1,
       at: at(time).toISOString(),
       readyAt: one,
+      language: "ca",
       dishes: [{ name: customerNameOf("Steak"), choices: [], quantity: 1, price: "25.00" }],
       total: "25.00",
       cancelUntil: null,
@@ -188,6 +196,71 @@ it("gives each order the state it is in now, also when its send is repeated", as
     });
     expect.soft(JSON.stringify(shown), name).not.toMatch(/Sam|example\.org/);
   }
+});
+
+function releaseAtPreparationTime(id: string) {
+  vi.setSystemTime(at("12:49"));
+  return withTransaction(suite.db, (tx) => releaseCollection(tx, lunch.venue.cfg, id, new Date()));
+}
+
+it.each([
+  [one, one, false],
+  [one, one, true],
+  [null, at("12:41").toISOString(), false],
+  [null, at("12:41").toISOString(), true],
+])(
+  "marks a no-preparation collection (%s) ready at %s or on early handover (%s)",
+  async (requested, promised, earlyHandover) => {
+    const row = { kind: "product", productId: await productOf("Steak") } as const;
+    await withTransaction(suite.db, (tx) =>
+      setRoutingCell(tx, { row, zoneId: lunch.zoneId }, { kind: "no_preparation" }),
+    );
+    const id = await place(order(await publish(), [steak()], "25.00", requested));
+    await pay(id);
+    expect(await view(id)).toMatchObject({
+      state: "received",
+      progress: "received",
+      readyAt: promised,
+    });
+    if (requested) await releaseAtPreparationTime(id);
+    vi.setSystemTime(new Date(Date.parse(promised) - 1));
+    expect(await view(id)).toMatchObject({ progress: "received" });
+    if (earlyHandover)
+      await suite.db
+        .update(workingOrders)
+        .set({ collectedAt: new Date().toISOString() })
+        .where(eq(workingOrders.id, id));
+    else vi.setSystemTime(new Date(promised));
+    expect(await view(id)).toMatchObject({ progress: "ready" });
+  },
+);
+
+it("tracks the kitchen from Start until the last dish is ready and through handover", async () => {
+  const db = suite.db;
+  const id = await place(order(await publish(), [steak(), { ...steak(), key: "second" }], "50.00"));
+  await pay(id, "50.00");
+  const lines = await db
+    .select()
+    .from(workingOrderLines)
+    .where(eq(workingOrderLines.workingOrderId, id));
+  expect(lines).toHaveLength(2);
+  const first = eq(ticketItems.workingOrderLineId, lines[0]!.id);
+  expect(await view(id)).toMatchObject({ state: "received", progress: "received" });
+  await releaseAtPreparationTime(id);
+  vi.setSystemTime(at("13:01"));
+  expect(await view(id)).toMatchObject({ progress: "received" });
+  vi.setSystemTime(at("12:50"));
+  await db.update(ticketItems).set({ state: "preparing" }).where(first);
+  expect(await view(id)).toMatchObject({ progress: "preparing" });
+  await db.update(ticketItems).set({ state: "ready", readyAt: one }).where(first);
+  expect(await view(id)).toMatchObject({ progress: "preparing" });
+  await db
+    .update(ticketItems)
+    .set({ state: "ready", readyAt: one })
+    .where(eq(ticketItems.workingOrderLineId, lines[1]!.id));
+  expect(await view(id)).toMatchObject({ progress: "ready" });
+  await db.update(workingOrders).set({ collectedAt: one }).where(eq(workingOrders.id, id));
+  expect(await view(id)).toMatchObject({ progress: "ready" });
 });
 
 it("lists dishes and set menus with their choices, adding up to the total", async () => {
