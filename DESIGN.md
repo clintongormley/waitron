@@ -3507,13 +3507,50 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   watcher, 24 Dec 2026 03:22; not an owner decision). After payment the page shows the venue's name,
   "Ready at 13:30", the order's number, Received, Preparing and Ready, the address with Map, the
   number of dishes and the amount paid. Until then it says "Waiting for payment", or "Order status
-  unavailable" when it cannot read the order, with no button, and asks again every ten seconds.
-  **Back to menu** forgets the order, so it shows only once the order is cancelled or expired, or
-  its key no longer works (the watcher, 24 Dec 2026 10:27; not an owner decision). When orders are
-  closed the card keeps its bag and says when they open: "Open today at 19:00", "Open tomorrow at
-  09:00" or "Open 28 Dec at 09:00". Not drawn, and not owner decisions: waiting for payment, an
-  expired, cancelled or unavailable order, sending, a refused or unanswered order, an unconfirmed
-  time, "Open today", and the wide layout.
+  unavailable" when it cannot read the order, and asks again every ten seconds. **Back to menu**
+  shows, and forgets the order, once the order is cancelled or expired, or its key no longer works
+  (the watcher, 24 Dec 2026 10:27; not an owner decision). It also shows after a second failed read
+  in a row, and then the order is kept, as under paying below (#7047; not an owner decision). When
+  orders are closed the card keeps its bag and says when they open: "Open today at 19:00", "Open
+  tomorrow at 09:00" or "Open 28 Dec at 09:00". Not drawn, and not owner decisions: waiting for
+  payment, an expired, cancelled or unavailable order, sending, a refused or unanswered order, an
+  unconfirmed time, "Open today", and the wide layout.
+  **Paying for a collection order, and ordering again:** `b1` 1, `c1` 4, `c2` 3. Spec:
+  `2026-12-22-online-ordering-design.md` §§4, 5, 7 and 12. Approved 22 Dec; the built pages 24 Dec
+  2026 09:49 (#7047). No guest can use it yet. **Pay** keeps its spinner, with the order in view,
+  until SumUp's page opens, after a decline too. After a declined card the guest is back on **Your
+  order** with the time, dishes, total, name and email, the red line "The payment didn't go through"
+  («El pago no se ha completado») and one button, **Pay** with the total, which reopens the same
+  payment. "‹ Menu" stays at the left above "Your order", in the same place in every state, so
+  nothing moves when Pay is pressed. It is greyed until the box has given the payment a number or
+  refused it, and it stops an open payment before the menu opens. Until the box says that payment is
+  stopped or paid, no other payment can be started, in another tab either. If the page is reloaded
+  before the box has confirmed the stop, it says "Waiting for payment" («Esperando el pago») with
+  "‹ Menu", which asks the box again. When the box cannot email receipts, the order stays with two
+  red lines, "The payment didn't go through" and "Receipt email is unavailable." («No se puede
+  enviar el recibo por correo electrónico.»), and no button at the foot; "‹ Menu" opens the menu
+  with the basket, name and email kept. A changed total is the red line "The total has changed to
+  €8.75.", with the new total in the order and on the button. A stopped payment shows the same page
+  with no message. A request that fails, or gets no answer in ten seconds, keeps the order and says
+  "Request unsuccessful, please try again." above **Try again**. After **Back to menu** from an
+  order whose status could not be read, **Your order** («Tu pedido») at the top of the menu, before
+  the language button, opens that order again. A guest whose phone or tab does not hold the order
+  sees the venue's name and what became of the payment, in one centred sentence, with **Back to
+  menu** at the foot once it is cancelled or refunded. Until the first answer the venue's page shows
+  the grey loading shape, and it keeps asking after a failed check. **Order again** («Repetir
+  pedido») is a pale-outlined card above the first section, on a phone that has paid for an order
+  before and while the basket is empty: the last dishes that can still be ordered ("2 × Roast
+  pepper"), at today's prices. It opens **Your order** for review and never sends or pays by itself;
+  dishes left out are mentioned once, "Some dishes are no longer available." («Algunos platos ya no
+  están disponibles.»). While staff pause online orders the place card says "No online orders right
+  now" («Ahora no se aceptan pedidos en línea») and "Back at 14:30" («De nuevo a las 14:30»), "Back
+  tomorrow at 08:15" («De nuevo mañana a las 08:15»), or the date for a later day (the watcher, 24
+  Dec 2026 04:11; not an owner decision); with no end set, the first line stands alone. The menu
+  stays readable and the basket is kept. Not drawn, and not owner decisions: the spinner, a stopped
+  payment, a stop not yet confirmed, the changed total, a failed request and the receipt email
+  refusal on this page, the header above "‹ Menu", **Your order** at the top of the menu, the
+  payment page without the order, the missing-dishes line, hiding Order again once a dish is added,
+  a pause with no end or ending another day, and the wide layout.
   **Our order, for a phone that scanned a table:** `mockups/2026-12-22-online-ordering/` `s2` 1,
   `s1` 4, `s4` 1, 2 and 4, and `s6` 3–4. Spec: `2026-12-22-online-ordering-design.md` §6. Approved
   22 Dec; the built page approved 24 Dec 2026 (#7010). No guest can use it yet. With several bills,
