@@ -6,7 +6,9 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
+import { cutDownOn, discountsHeldOn, writtenAsItStood } from "./testing/bill-discounts.js";
 import { inTx, partyRevisionOf, send, statusOf } from "./testing/bill-venue.js";
+import { COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
 import { reopenedAdvanceSteps, type Way } from "./testing/reopened-advance-steps.js";
 import { dishesOf } from "./testing/split-after-print-fixture.js";
@@ -771,6 +773,80 @@ describe("paying a second bill for dishes from a reopened bill that holds an adv
       if (method === "card") steps.ok(await back());
       expect((await steps.balance(firstId)).overpaid).toBe("3.00");
       expect(await bills.integrityIssues()).toEqual([]);
+    },
+  );
+});
+
+describe("paying beside a replaced card that may still be charged, with a discount that no longer holds", () => {
+  /** A €4.00 card on `billId` that staff chose to replace, still at the reader. */
+  async function fourReplacedOn(billId: string) {
+    const { finish } = await atReader(() => pay(billId, "4.00", "reader"));
+    current.venue.db.run(sql`update bill_payments set reader_choice = 'replace'
+      where working_order_id = ${billId}`);
+    return finish;
+  }
+
+  /** Holds more off the bill's first dish than it costs. */
+  async function lapse(billId: string) {
+    const { venue } = current;
+    const complaint = await inTx(venue, (tx) => reasonIdOf(tx, COMP_BILL_REASON));
+    await cutDownOn(venue, { reasonId: { complaint }, staffId: venue.operatorId }, billId);
+  }
+
+  /** `discountedId`'s discount refuses a payment of all `total` of `billId`; `rest` is taken, and
+   * the late €4.00 completes the bill, the discount written as it stood. */
+  async function takesTheRest(
+    { billId, discountedId }: { billId: string; discountedId: string },
+    { total, rest }: { total: string; rest: string },
+    way: Way,
+  ) {
+    const { venue } = current;
+    const finish = await fourReplacedOn(billId);
+    for (const preview of [true, false])
+      expect(await pay(billId, total, way, preview)).toMatchObject({
+        status: 409,
+        json: { code: "adjustment.no_longer_applies", params: { workingOrderId: discountedId } },
+      });
+
+    const shown = await pay(billId, rest, way, true);
+    const paid = await pay(billId, rest, way);
+    expect([refused(shown), refused(paid)]).toEqual([
+      [200, undefined],
+      [200, undefined],
+    ]);
+    expect(paid.json).toMatchObject({ outcome: "received" });
+    expect((await steps.balance(billId)).outstanding).toBe("4.00");
+    expect(discountsHeldOn(venue, discountedId)).toHaveLength(1);
+
+    expect(steps.ok(await finish()).json).toMatchObject({ outcome: "received" });
+    expect(await statusOf(venue, billId)).toBe("settled");
+    expect(discountsHeldOn(venue, discountedId)).toEqual([]);
+    expect(await writtenAsItStood(venue, discountedId)).toHaveLength(1);
+    expect(await bills.integrityIssues()).toEqual([]);
+  }
+
+  it.each(WAYS)("takes €5.00 of the €9.00 bill that holds it, by %s", async (way) => {
+    const billId = await bills.seated("Side", "Soup bowl");
+    await lapse(billId);
+
+    await takesTheRest({ billId, discountedId: billId }, { total: "9.00", rest: "5.00" }, way);
+  });
+
+  it.each(WAYS)(
+    "takes €6.00 of a €10.00 second bill by %s when the reopened first holds it",
+    async (way) => {
+      const firstId = await bills.seated("Salad bowl", "Soup bowl", "Side", "Snack");
+      await steps.print(firstId);
+      await steps.reopen(firstId);
+      const secondId = await moveOff(firstId, "Side", "Snack");
+      await lapse(firstId);
+
+      await takesTheRest(
+        { billId: secondId, discountedId: firstId },
+        { total: "10.00", rest: "6.00" },
+        way,
+      );
+      expect(await statusOf(current.venue, firstId)).toBe("placed");
     },
   );
 });

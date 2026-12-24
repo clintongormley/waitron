@@ -1928,7 +1928,9 @@ Open point 2 (AEAT refuses case (l) → hold fix 2, ask the owner; fix 1 and 2b.
   21 Dec 01:43).
 - The check before money moves (`refuseSourcesNotClosing`) closes the first bill as the payment
   would and undoes it, so anything that close refuses is refused first, in the preview and at the
-  start. While a card payment that would complete a bill holding its dishes may still be charged, a
+  start. A payment that would complete the bill only together with replaced cards that may still be
+  charged is checked the same way, except for discounts, which a late card writes as they stood.
+  While a card payment that would complete a bill holding its dishes may still be charged, a
   change to the first bill, or a refund of any of its payments sent to the bank, that would stop it
   closing is refused `order.payment_in_flight` (`refuseStoppingPendingPayment`). An online payment that would
   close a reopened bill is refused `bill.reopened` (2026-12-23).

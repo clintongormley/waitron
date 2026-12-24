@@ -227,8 +227,10 @@ export async function previewBillPayment(
       tipsEnabled: doc.tipsEnabled,
     });
     // A hand-keyed card is charged before its payment is sent, so this is where it is asked.
-    if (await mayCoverBill(tx, payable, funds, preview.applied))
+    if (coversBill(payable, funds, preview.applied))
       await checkCoveringPayment(tx, deps, cfg, workingOrderId, advances, figures);
+    else if (await mayCoverBill(tx, payable, funds, preview.applied))
+      await checkLateCardCompleting(tx, deps, cfg, workingOrderId, advances);
     await checkPayingOffPrintedBill(tx, workingOrderId, payable, funds, preview.applied);
     return preview;
   });
@@ -579,6 +581,20 @@ async function checkPayingOffPrintedBill(
     await refuseWhileAdvanceCorrectionOpen(tx, workingOrderId);
 }
 
+/** {@link checkCoveringPayment} for a payment that covers the bill only with replaced cards charged
+ * late, without its discount checks: a late card writes discounts as they stood. */
+async function checkLateCardCompleting(
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: TradingContext & { origin: SaleOrigin },
+  workingOrderId: string,
+  advances: HeldMoney["advances"],
+): Promise<void> {
+  if (advances.credits.has(workingOrderId))
+    await refuseWhileAdvanceCorrectionOpen(tx, workingOrderId);
+  await refuseSourcesNotClosing(tx, deps, cfg, workingOrderId, { asked: false });
+}
+
 /**
  * The start every payment of a bill shares, in the caller's transaction: the operator must still
  * be signed in on the requesting device ({@link assertStillSignedIn}); a retry finds its first row;
@@ -732,10 +748,11 @@ export async function beginBillPayment(
     },
   );
   const covers = coversBill(payable, funds, allocation.applied);
-  // Refused before any card is charged: the payment, or a card it replaces charged late, would issue
-  // the bill's invoice.
-  if (await mayCoverBill(tx, payable, funds, allocation.applied))
-    await checkCoveringPayment(tx, deps, cfg, workingOrderId, advances, figures);
+  // Refused before any card is charged: the payment, by itself or with a replaced card charged late,
+  // would issue the bill's invoice.
+  if (covers) await checkCoveringPayment(tx, deps, cfg, workingOrderId, advances, figures);
+  else if (await mayCoverBill(tx, payable, funds, allocation.applied))
+    await checkLateCardCompleting(tx, deps, cfg, workingOrderId, advances);
   if (state === "pending")
     await checkPayingOffPrintedBill(tx, workingOrderId, payable, funds, allocation.applied);
   // Checked even when it covers the bill: money pending on another reader may yet be declined.

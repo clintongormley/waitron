@@ -759,8 +759,11 @@ export async function mayCoverBill(
         mayBeCharged,
       ),
     );
+  const left =
+    decimalToCents(funds.total) - decimalToCents(funds.received) - decimalToCents(funds.reserved);
   const sums = new Set([decimalToCents(applied)]);
-  for (const card of replaced) for (const sum of [...sums]) sums.add(sum + card.applied);
+  for (const card of replaced)
+    for (const sum of [...sums]) if (sum + card.applied <= left) sums.add(sum + card.applied);
   return [...sums].some((sum) => coversBill(payable, funds, centsToDecimal(sum)));
 }
 
