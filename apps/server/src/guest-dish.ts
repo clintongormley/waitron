@@ -166,7 +166,7 @@ export function changeGuestDish(
               }
               throw error;
             });
-            if (changed || moving) await bumpRevision(tx, [billId]);
+            if (changed || moving) await bumpRevision(tx, [billId], "fixed-online-allowed");
           } else {
             const row = (await readRows(tx, billId)).find((r) => r.id === lineId);
             if (!row) refuse(409, "dish.gone", {});
@@ -199,7 +199,10 @@ export function changeGuestDish(
                 warnings: [],
               });
           }
-          if (decimalToCents(result.table.bill.total) < decimalToCents(before.paid))
+          if (
+            decimalToCents(result.table.bill.total) <
+            decimalToCents(before.paid) + decimalToCents(before.waiting)
+          )
             refuse(409, "bill.covered", {});
           return { table: result.table };
         },

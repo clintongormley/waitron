@@ -184,7 +184,7 @@ export async function placeGroups(
   if (expectedEdit.billId !== tabId)
     throw new AppError("management.request_invalid", { field: "expectedEdit.billId" });
   await requireBillOfParty(tx, partyId, tabId);
-  await refusePaymentInFlight(tx, [tabId]);
+  await refusePaymentInFlight(tx, [tabId], input.intent ? undefined : "fixed-online-allowed");
   await requireBillEditor(tx, tabId, operatorId, expectedEdit);
   return writeGroups(tx, cfg, partyId, tabId, input, operatorId, routing, attendance, beforeOutput);
 }
@@ -198,7 +198,7 @@ export async function placeGuestGroups(
   groups: SubmitGroupsInput["groups"],
 ) {
   await requireBillOfParty(tx, partyId, tabId);
-  await refusePaymentInFlight(tx, [tabId]);
+  await refusePaymentInFlight(tx, [tabId], "fixed-online-allowed");
   await assertPartyAllergyAnswered(tx, partyId);
   await bumpPartyRevision(tx, partyId);
   let ids: string[] = [];
@@ -426,7 +426,7 @@ async function writeGroups(
     } else if (!fire) {
       await printHoldTickets(tx, cfg, [groupId]);
     }
-    await bumpRevision(tx, [tabId]);
+    await bumpRevision(tx, [tabId], "fixed-online-allowed");
     await recordGroupEvent(
       tx,
       {

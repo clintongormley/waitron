@@ -192,7 +192,11 @@ export async function removeFromLine(
       { kind: "HOLD CANCELLED" },
     );
   }
-  await bumpRevision(tx, [tabId]);
+  await bumpRevision(
+    tx,
+    [tabId],
+    typeof sender === "object" && sender.source === "customer" ? "fixed-online-allowed" : undefined,
+  );
   const keepPrices = await preservesPaidMenus(tx, tabId, [target.id]);
   if (removed === null) {
     if (target.parentLineId === null) {

@@ -138,7 +138,11 @@ export async function guestBillBalance(
       now,
       zoneId,
       Number(outstanding) > 0 ? "owed" : Number(reserved) > 0 ? "being_paid" : "paid",
-      Number(reserved) === 0 && !payments.some((p) => p.refunds.some((r) => r.state === "pending")),
+      !payments.some(
+        (p) =>
+          (p.state === "pending" && (p.entry !== "online" || p.kind !== "contribution")) ||
+          p.refunds.some((r) => r.state === "pending"),
+      ),
       language,
       phoneId,
     )),
@@ -170,7 +174,7 @@ async function guestCourses(
   now: Date,
   zoneId: string,
   money: "owed" | "being_paid" | "paid",
-  settledPayments: boolean,
+  canEditDuringPayment: boolean,
   language?: string,
   phoneId?: string,
 ) {
@@ -332,7 +336,7 @@ async function guestCourses(
               ? "not_started"
               : "sent";
       const canChange =
-        settledPayments &&
+        canEditDuringPayment &&
         money === "owed" &&
         decimalToCents(amount) > 0 &&
         !setMenu &&

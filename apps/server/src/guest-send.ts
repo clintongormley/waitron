@@ -82,7 +82,7 @@ export async function tableOrderTarget(
   if (send) {
     try {
       await refuseRefundInProgress(tx, [billId]);
-      await refusePendingPartPayment(tx, [billId], "any");
+      await refusePendingPartPayment(tx, [billId], "any", "fixed-online-allowed");
       await requireBillOfParty(tx, visit.partyId, billId);
     } catch (error) {
       if (!(error instanceof AppError)) throw error;
