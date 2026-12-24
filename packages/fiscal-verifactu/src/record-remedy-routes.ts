@@ -34,6 +34,7 @@ import { REMEDY_REFUSALS } from "./remedy-refusals.js";
 const ENABLED_REMEDIES: RemedyPolicy = new Set([
   "record-correction",
   "replacement-invoice",
+  "repeat-correction",
   ...(FULL_INVOICE_REPLACEMENT_ON ? ([FULL_INVOICE_REPLACEMENT] as const) : []),
 ]);
 
@@ -103,7 +104,7 @@ export function mountRecordRemedies(
             enabledRemedies,
             body,
           );
-        if (kind === "replacement-invoice")
+        if (kind === "replacement-invoice" || kind === "repeat-correction")
           return applyReplacementInvoiceRequest(
             tx,
             ctx,

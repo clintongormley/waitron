@@ -1,0 +1,359 @@
+import { seedPersons } from "@waitron/identity/test/person-rows.js";
+import { eq } from "drizzle-orm";
+import { Hono } from "hono";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  recordCorrection,
+  recordCustomerCorrection,
+  recordSale,
+  type RecordCorrectionInput,
+} from "@waitron/core";
+import {
+  billReopenings,
+  invoiceSeries,
+  saleLines,
+  sales,
+  taxpayer,
+  withTransaction,
+} from "@waitron/db";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { hashPin, registerModulePermissions, startManagementSession } from "@waitron/identity";
+import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { deviceOrigin, seriesId, workingOrderId, type SaleId } from "@waitron/shared";
+import { appendCorrection } from "../test/drain-fixtures.js";
+import { setFreshManagementSignIn } from "../test/fresh-management-sign-in.js";
+import { TEST_MIGRATIONS } from "../test/migrations.js";
+import { acceptedByAeat, saleInput, steadyClock } from "../test/write-path-fixtures.js";
+import { VerifactuBackend } from "./backend.js";
+import { openFilingCase } from "./filing-cases.js";
+import { FISCAL_PERMISSIONS } from "./permissions.js";
+import { mountRecordRemedies } from "./record-remedy-routes.js";
+import { verifactuRecords } from "./schema/verifactu-records.js";
+import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
+import { placedBill, reopenBill } from "./testing/reopened-bill-fixture.js";
+import { seedNode, type SeededNode } from "./testing/seed.js";
+import { verifyChain } from "./verify.js";
+
+const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
+const TODAY = new Date("2026-03-01T12:07:00Z");
+const TOMORROW = new Date("2026-03-02T12:07:00Z");
+const ANA = { taxId: "12345678Z", legalName: "Ana Garcia", countryCode: "ES" };
+const ADDRESS = "2 Main Street, 28013 Madrid, Spain";
+const clockAt = (instant: Date) => ({
+  ...steadyClock,
+  now: () => ({ ...steadyClock.now(), instant }),
+});
+
+let backend: VerifactuBackend;
+let node: SeededNode;
+let personId: string;
+let token: string;
+let series: Record<"F" | "R" | "RF", ReturnType<typeof seriesId>>;
+const sendReplacement = vi.fn();
+
+beforeEach(async () => {
+  registerModulePermissions(FISCAL_PERMISSIONS);
+  sendReplacement.mockReset();
+  backend = new VerifactuBackend({
+    db: suite.db,
+    clock: steadyClock,
+    environment: "preproduction",
+    deploymentEnvironment: "preproduction",
+  });
+  node = await seedNode(suite.db);
+  const [person] = await seedPersons(suite.db, {
+    displayName: "Administrator",
+    role: "admin",
+    pinHash: hashPin("2468"),
+  });
+  personId = person!.id;
+  token = await withTransaction(suite.db, async (tx) => {
+    const session = await startManagementSession(tx, { method: "password", personId });
+    await setFreshManagementSignIn(tx, session.token);
+    return session.token;
+  });
+  const rows = await suite.db
+    .insert(invoiceSeries)
+    .values([
+      { nodeId: node.nodeId, code: "F", purpose: "full" },
+      { nodeId: node.nodeId, code: "R", purpose: "corrective" },
+      { nodeId: node.nodeId, code: "RF", purpose: "full_corrective" },
+    ])
+    .returning({ id: invoiceSeries.id, code: invoiceSeries.code });
+  series = Object.fromEntries(rows.map(({ id, code }) => [code, seriesId(id)])) as typeof series;
+  await suite.db.update(taxpayer).set({ taxpayerDomicile: "8 Tax Street, 28001 Madrid" });
+});
+
+/** Two coffees, 12.10: a receipt, or a full invoice naming Ana, which AEAT accepted. */
+async function invoice({ full = false, billId = undefined as string | undefined } = {}) {
+  const { saleId } = await withTransaction(suite.db, (tx) =>
+    recordSale(
+      tx,
+      backend,
+      saleInput({
+        nodeId: node.nodeId,
+        seriesId: full ? series.F : seriesId(node.seriesId),
+        origin: deviceOrigin(node.deviceId),
+        ...(full && { counterparty: ANA, recipientAddress: ADDRESS }),
+        ...(billId !== undefined && { workingOrderId: workingOrderId(billId) }),
+        total: "12.10",
+        lines: [
+          {
+            lineNo: 1,
+            name: "Coffee",
+            descriptions: { "es-ES": "Coffee" },
+            quantity: "2",
+            unitPrice: "5.00",
+            vatRate: "21.00",
+            lineTotal: "10.00",
+            lineGross: "12.10",
+          },
+        ],
+        settlement: {
+          kind: "immediate",
+          tenders: [{ method: "cash", amount: "12.10", tipAmount: "0.00", settledAt: TODAY }],
+        },
+        clock: clockAt(TODAY),
+      }),
+    ),
+  );
+  await acceptedByAeat(suite.db, saleId);
+  return saleId;
+}
+
+/** `count` coffees taken off, 6.05 each. */
+async function takeOff(
+  invoiceId: SaleId,
+  count: 1 | 2,
+  at: Date,
+  options: Partial<RecordCorrectionInput> = {},
+) {
+  const [coffee] = await suite.db.select().from(saleLines).where(eq(saleLines.saleId, invoiceId));
+  const total = count === 1 ? "-6.05" : "-12.10";
+  const { saleId } = await withTransaction(suite.db, (tx) =>
+    recordCorrection(tx, backend, {
+      origin: deviceOrigin(node.deviceId),
+      operationDescription: "Food and drink",
+      nodeId: node.nodeId,
+      seriesId: options.fullInvoice ? series.RF : series.R,
+      correctsSaleId: invoiceId,
+      total,
+      lines: [
+        {
+          lineNo: 1,
+          name: "Coffee",
+          descriptions: { "es-ES": "Coffee" },
+          quantity: `-${count}`,
+          unitPrice: "5.00",
+          vatRate: "21.00",
+          lineTotal: count === 1 ? "-5.00" : "-10.00",
+          lineGross: total,
+          correctsLineId: coffee!.id,
+        },
+      ],
+      authz: { managementSessionId: token },
+      clock: clockAt(at),
+      ...options,
+    }),
+  );
+  return saleId;
+}
+
+/** Leaves the record `registroId` refused with `codigo`, by default a future date, its case open. */
+async function openRefusal(registroId: string, codigo = 1112) {
+  await withTransaction(suite.db, async (tx) => {
+    await tx
+      .update(verifactuSubmissions)
+      .set({ estado: "rechazado", codigoError: String(codigo) })
+      .where(eq(verifactuSubmissions.registroId, registroId));
+    await openFilingCase(tx, {
+      registroId,
+      cause: "fiscal.registro_rechazado",
+      evidence: { codigo, mensaje: null, csv: null },
+      now: TODAY,
+    });
+  });
+  return registroId;
+}
+
+const refused = async (saleId: SaleId, codigo?: number) =>
+  openRefusal((await recordOf(saleId)).id, codigo);
+
+function send(registroId: string, extra: Record<string, unknown> = {}) {
+  const app = new Hono();
+  mountRecordRemedies(
+    app,
+    {
+      db: suite.db,
+      recordGeneration: {
+        nodeId: node.nodeId,
+        environment: "preproduction",
+        clock: clockAt(TODAY),
+        requireWritable() {},
+        requireClockConfirmed() {},
+      },
+      replacementDelivery: { sendReplacement, replacementSent: async () => null },
+    },
+    () => {},
+  );
+  return app.request("/management-api/fiscal-records/remedy", {
+    method: "POST",
+    headers: { cookie: `${MANAGEMENT_COOKIE}=${token}`, "content-type": "application/json" },
+    body: JSON.stringify({
+      kind: "repeat-correction",
+      caseRegistroId: registroId,
+      registroId,
+      actionKey: `repeat-${registroId}`,
+      reason: "AEAT refused the correction for a future date",
+      ...extra,
+    }),
+  });
+}
+
+async function recordOf(saleId: string) {
+  const [record] = await suite.db
+    .select()
+    .from(verifactuRecords)
+    .where(eq(verifactuRecords.saleId, saleId));
+  return record!;
+}
+
+/** Presses Send for the refused `saleId`: the new sale and the record filed for it. */
+async function repeat(saleId: SaleId) {
+  const res = await send(await refused(saleId));
+  const result = (await res.json()) as { saleId: string };
+  expect({ status: res.status, result }).toMatchObject({ status: 200 });
+  const [sale] = await suite.db.select().from(sales).where(eq(sales.id, result.saleId));
+  return { sale: sale!, record: await recordOf(result.saleId), result };
+}
+
+const names = async (saleId: SaleId) => {
+  const { idEmisorFactura, numSerieFactura, fechaExpedicionFactura } = await recordOf(saleId);
+  return {
+    IDFacturaRectificada: [
+      {
+        IDEmisorFactura: idEmisorFactura,
+        NumSerieFactura: numSerieFactura,
+        FechaExpedicionFactura: fechaExpedicionFactura.split("-").reverse().join("-"),
+      },
+    ],
+  };
+};
+
+async function refuses(registroId: string, code: string, status: number, extra = {}) {
+  const filed = () =>
+    Promise.all([suite.db.select().from(verifactuRecords), suite.db.select().from(sales)]);
+  const before = await filed();
+  const res = await send(registroId, extra);
+  expect({ status: res.status, body: await res.json() }).toMatchObject({
+    status,
+    body: { error: { code } },
+  });
+  expect(await filed()).toEqual(before);
+}
+
+describe("sending a refused correction again", () => {
+  it("files the receipt as it stands, dated today, naming the refused correction, once", async () => {
+    const first = await takeOff(await invoice(), 1, TOMORROW);
+    const { sale, record, result } = await repeat(first);
+    expect(sale).toMatchObject({
+      repeatsSaleId: first,
+      total: 0,
+      restatedTotal: 605,
+      authorizedBy: personId,
+    });
+    expect(record).toMatchObject({
+      tipoFactura: "R5",
+      tipoRectificativa: "S",
+      numSerieFactura: "R/2",
+      fechaExpedicionFactura: "2026-03-01",
+      importeTotal: "6.05",
+      cuotaTotal: "1.05",
+      importeRectificacion: { BaseRectificada: "10.00", CuotaRectificada: "2.10" },
+      descripcionOperacion: "Food and drink",
+      facturasRectificadas: await names(first),
+    });
+    expect(sendReplacement.mock.calls.map(([, facts]) => facts)).toEqual([
+      { saleId: sale.id, replacedSaleId: first, personId },
+    ]);
+    const again = await send((await recordOf(first)).id);
+    expect(await again.json()).toEqual(result);
+    expect(await suite.db.select().from(sales)).toHaveLength(3);
+    const chain = await withTransaction(suite.db, (tx) => verifyChain(tx, node.nodeId));
+    expect(chain.issues).toEqual([]);
+  });
+
+  it("files only the change when everything was given back", async () => {
+    const first = await takeOff(await invoice(), 2, TOMORROW);
+    expect((await repeat(first)).record).toMatchObject({
+      tipoFactura: "R5",
+      tipoRectificativa: "I",
+      importeTotal: "-12.10",
+      importeRectificacion: null,
+      facturasRectificadas: await names(first),
+    });
+  });
+
+  it("files the full invoice as it stands after a later correction, for the customer it names now", async () => {
+    const billed = await invoice({ full: true });
+    const first = await takeOff(billed, 1, TOMORROW, { fullInvoice: true, reason: "other" });
+    const { saleId: renamed } = await withTransaction(suite.db, (tx) =>
+      recordCustomerCorrection(tx, backend, {
+        origin: deviceOrigin(node.deviceId),
+        operationDescription: "Food and drink",
+        nodeId: node.nodeId,
+        seriesId: series.RF,
+        correctsSaleId: billed,
+        counterparty: { ...ANA, legalName: "Ana Garcia Lopez" },
+        recipientAddress: ADDRESS,
+        authz: { managementSessionId: token },
+        clock: clockAt(TODAY),
+      }),
+    );
+    await acceptedByAeat(suite.db, renamed);
+    expect((await repeat(first)).record).toMatchObject({
+      tipoFactura: "R4",
+      tipoRectificativa: "S",
+      importeTotal: "6.05",
+      destinatarios: { IDDestinatario: [{ NombreRazon: "Ana Garcia Lopez", NIF: "12345678Z" }] },
+      facturasRectificadas: await names(first),
+    });
+  });
+
+  it("refuses an original, its replacement, another refusal code and a day of its own", async () => {
+    const original = await refused(await invoice());
+    await refuses(original, "fiscal.remedy_invalid", 400);
+    const replaced = await send(original, {
+      kind: "replacement-invoice",
+      operationDate: "2026-02-28",
+    });
+    const { saleId } = (await replaced.json()) as { saleId: SaleId };
+    await refuses(await refused(saleId), "fiscal.remedy_invalid", 400);
+    const first = await takeOff(await invoice(), 1, TOMORROW);
+    await refuses(await refused(first, 1100), "fiscal.remedy_invalid", 400);
+    await refuses((await recordOf(first)).id, "fiscal.remedy_request_invalid", 400, {
+      operationDate: "2026-03-01",
+    });
+  });
+
+  it("refuses a correction AEAT holds an earlier record of", async () => {
+    const first = await takeOff(await invoice(), 1, TOMORROW);
+    await acceptedByAeat(suite.db, first);
+    const id = await appendCorrection(suite.db, (await recordOf(first)).id, 3);
+    await openRefusal(id);
+    await refuses(id, "fiscal.correction_unsupported", 409);
+  });
+
+  it("waits while the bill is reopened, files nothing, and leaves the bill able to close", async () => {
+    const billId = await placedBill(suite.db, node);
+    const receipt = await invoice({ billId });
+    const first = await takeOff(receipt, 1, TOMORROW);
+    await reopenBill(suite.db, { billId, versionId: first, staffId: personId });
+    const registroId = await refused(first);
+    await refuses(registroId, "bill.reopened", 409);
+
+    const [reopening] = await suite.db.select().from(billReopenings);
+    const closed = await takeOff(receipt, 1, TODAY, { authz: { reopeningId: reopening!.id } });
+    expect((await recordOf(closed)).tipoRectificativa).toBe("I");
+  });
+});

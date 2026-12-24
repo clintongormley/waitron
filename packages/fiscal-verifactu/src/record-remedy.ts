@@ -19,6 +19,7 @@ export const REMEDY_KINDS = [
   "record-correction",
   "corrective-invoice",
   "replacement-invoice",
+  "repeat-correction",
   "absent-original-cancellation",
   "release-brake",
   "release-held-cancellation",

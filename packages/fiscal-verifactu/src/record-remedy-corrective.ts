@@ -23,7 +23,7 @@ export interface InvoiceRemedyRequest {
 /** A remedy that issues a new invoice for a case's record; `applyCorrectiveInvoice` makes the checks
  * every such remedy shares, saves the decision and records the case event. */
 export interface InvoiceRemedy {
-  kind: "corrective-invoice" | "replacement-invoice";
+  kind: "corrective-invoice" | "replacement-invoice" | "repeat-correction";
   /** The request's own facts, saved with its case fields as the decision a repeat must match. */
   action: Record<string, unknown>;
   /** This remedy's own checks of the case, its latest delivery and its record. */
