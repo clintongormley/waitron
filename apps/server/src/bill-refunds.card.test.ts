@@ -1477,6 +1477,8 @@ it("tracks the drawer for a kept cash tip across a lost reply and reassignment",
     expect(await venue.db.select().from(printJobs).where(job)).toMatchObject([
       { kind: "drawer", status: "queued", printerId: drawer },
     ]);
+    vi.useFakeTimers({ toFake: ["Date"] });
+    const now = Date.now();
     const read = async (opening: string) => {
       expect(await send(orders(), managerCookie, "GET", `${base}/money`)).toMatchObject({
         status: 200,
@@ -1488,24 +1490,36 @@ it("tracks the drawer for a kept cash tip across a lost reply and reassignment",
     await read("waiting");
     await venue.db
       .update(printJobs)
-      .set({ createdAt: new Date(Date.now() - 31000).toISOString() })
+      .set({ createdAt: new Date(now - 30_000).toISOString() })
       .where(job);
     await read("failed");
     await venue.db
       .update(printJobs)
-      .set({ status: "printing", claimedAt: new Date().toISOString() })
+      .set({ status: "printing", claimedAt: new Date(now).toISOString() })
       .where(job);
     await read("waiting");
+    await venue.db
+      .update(printJobs)
+      .set({ claimedAt: new Date(now - 60_000).toISOString() })
+      .where(job);
+    await read("unknown");
     await venue.db
       .update(printJobs)
       .set({ status: "failed", lastError: "print_job.drawer_outcome_unknown" })
       .where(job);
     await read("unknown");
-    await venue.db.update(printJobs).set({ lastError: "print_job.drawer_expired" }).where(job);
-    await read("failed");
+    for (const lastError of [
+      "print_job.drawer_expired",
+      "print_job.connection_refused",
+      "print_job.delivery_failed",
+    ]) {
+      await venue.db.update(printJobs).set({ lastError }).where(job);
+      await read("failed");
+    }
     await venue.db.update(printJobs).set({ status: "done", lastError: null }).where(job);
     await read("done");
   } finally {
+    vi.useRealTimers();
     await venue.db
       .update(printers)
       .set({ active: printer!.active, hasCashDrawer: printer!.hasCashDrawer })
