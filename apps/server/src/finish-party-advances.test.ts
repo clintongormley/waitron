@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
-import { workingOrders } from "@waitron/db";
+import { describe, expect, it, vi } from "vitest";
+import { incidents, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal } from "@waitron/shared";
@@ -19,7 +19,10 @@ import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { dishesOf, reopenInPlace, revisionOf, serve } from "./testing/split-after-print-fixture.js";
 import { combineParties } from "./testing/table-action-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { priceForIssuance } from "./working-order-invoice.js";
 import "./errors.js";
+
+vi.mock("./working-order-invoice.js", { spy: true });
 
 // Finish table over dishes never served, when the bill's payments on account come to more than
 // what is left of it.
@@ -341,6 +344,37 @@ describe("Finish with a dish never served", () => {
     expect(await statusOf(venue(), billId)).toBe("settled");
     expect(bills.keptAndDeclared(billId)).toEqual({ kept: 399, declared: 399 });
     expect(await bills.integrityIssues()).toEqual([]);
+  });
+
+  // The limit is 8: three dish rows, the one taken off now at 0.00, and one payment, each twice.
+  it.each([
+    [8, "files", true],
+    [9, "refuses", false],
+  ] as const)("with base and VAT %i cents wrong, %s the close", async (cents, _does, files) => {
+    const pays = ["own cash 26.70", "cash 2.20"];
+    const { billId, partyId } = await paidTable(pays);
+    ok(await finish(partyId, [billId], [CROQUETTES]));
+    const filed = fiscalRecordCount(venue());
+    const real = await vi.importActual<{ priceForIssuance: typeof priceForIssuance }>(
+      "./working-order-invoice.js",
+    );
+    const wrong = vi.mocked(priceForIssuance).mockImplementation(async (...asked) => {
+      const invoice = await real.priceForIssuance(...asked);
+      const [one, ...others] = invoice.priced.vatBreakdown;
+      const by = (amount: string, more: number) => decimal((Number(amount) + more).toFixed(2));
+      const moved = { ...one!, base: by(one!.base, cents / 100), tax: by(one!.tax, -cents / 100) };
+      return { ...invoice, priced: { ...invoice.priced, vatBreakdown: [moved, ...others] } };
+    });
+    await press(billId, pays, "cash: 7.80 of own cash 26.70").finally(() => wrong.mockReset());
+    expect(fiscalRecordCount(venue()) > filed).toBe(files);
+    expect(await statusOf(venue(), billId)).toBe(files ? "settled" : "open");
+    const [advance] = await bills.advancesOf(billId);
+    const alerts = venue().db.select().from(incidents).where(eq(incidents.saleId, advance!));
+    expect((await alerts).map(({ code }) => code)).toEqual(
+      files ? [] : ["invoice_correction.filing_refused"],
+    );
+    await bills.sweep();
+    expect(bills.keptAndDeclared(billId)).toEqual({ kept: 2110, declared: 2110 });
   });
 
   it("refuses before any money moves when part of the dish was given back already", async () => {

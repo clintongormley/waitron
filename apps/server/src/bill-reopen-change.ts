@@ -212,11 +212,15 @@ export async function changeSinceLastClose(
       .filter((rate) => !rates.has(rate))
       .map((rate) => ({ rate: basisPointsToDecimal(rate), base: ZERO, tax: ZERO })),
   ];
-  let settled = settleBases(drafts, split);
+  // A cent for each dish row and payment on account, as closed and as priced now.
+  const most =
+    slots.reduce((n, s) => n + s.receipt.length + s.added.length + s.priced.length, 0) +
+    2 * closed.deductions.length;
+  let settled = settleBases(drafts, split, most);
   if (settled.tight.length > 0) {
     drafts = draftsOf(slots, new Set([...bare, ...settled.tight]), billId, onBill);
     drafts.push(...deductions);
-    settled = settleBases(drafts, split);
+    settled = settleBases(drafts, split, most);
   }
   const lineNoOf = new Map(drafts.map((draft, index) => [draft.source, index + 1]));
   const lines = drafts.map((draft, index) => ({
@@ -951,17 +955,19 @@ function raiseDraft(slot: Slot, gross: number, base: number): Draft {
  * its VAT: a row's base is rounded on the whole row, so the changes to rows need not come to it. An
  * advance's line never moves: core refuses it at any base but the advance's own. Answers the rates
  * whose dish lines cannot hold it, as a line's base stays between nothing and its gross, and the
- * split with those cents taken into it, without a rate that then has no line and nothing to file. */
-function settleBases(drafts: readonly Draft[], split: readonly VatBreakdownLine[]) {
+ * split with those cents taken into it, without a rate that then has no line and nothing to file.
+ * More than `most` cents at a rate is no rounding: left as it is, for core to refuse. */
+function settleBases(drafts: readonly Draft[], split: readonly VatBreakdownLine[], most: number) {
   const tight: number[] = [];
   const settled = split.flatMap((group) => {
     const rate = decimalToBasisPoints(group.rate);
     const atRate = drafts.filter((draft) => draft.rate === rate);
     let over = atRate.reduce((total, draft) => total + draft.base, 0) - decimalToCents(group.base);
+    if (Math.abs(over) > most) return [group];
     for (const draft of atRate) {
       if (draft.line.advanceRole === "deduction") continue;
-      const [least, most] = [Math.min(draft.gross, 0), Math.max(draft.gross, 0)];
-      const base = Math.min(Math.max(draft.base - over, least), most);
+      const [low, high] = [Math.min(draft.gross, 0), Math.max(draft.gross, 0)];
+      const base = Math.min(Math.max(draft.base - over, low), high);
       over -= draft.base - base;
       draft.base = base;
     }
