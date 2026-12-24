@@ -1,3 +1,4 @@
+import { hasCorrective } from "./cancel-credit.js";
 import { AppError } from "@waitron/shared";
 import type { Transaction } from "@waitron/db";
 import { sql, type SQL } from "drizzle-orm";
@@ -42,13 +43,15 @@ export async function guestCancellationCandidate(tx: Transaction, orderId: strin
       and b.working_order_id = o.id and b.source = 'customer' and b.method = 'card'
       and b.state = 'received' and b.applied = s.total)
     and not exists (select 1 from sale_voids v where v.sale_id = s.id)
-    and not exists (select 1 from sales other where other.corrects_sale_id = s.id or other.credits_sale_id = s.id)
+    and not exists (select 1 from sales other where other.credits_sale_id = s.id)
     and not exists (select 1 from invoice_corrections i where i.original_sale_id = s.id and i.state = 'open')
   `,
     sql`s.total`,
     sql`0`,
   );
-  return candidate?.reason === null ? candidate : null;
+  if (candidate?.reason !== null || (await hasCorrective(tx, { id: candidate.saleId })))
+    return null;
+  return candidate;
 }
 
 function cancellationCandidate(

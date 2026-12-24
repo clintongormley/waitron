@@ -10,6 +10,8 @@
 
 **Watcher, 24 Dec 05:25.** The watcher’s fiscal reader reviewed the first commit in place of lane L. Reverse each VAT rate in full for article 80 and reject voided or credited originals. Keep cancelled orders from release, reassignment, deletion, replacement and handover. In commit 2 check the filed VAT split, include refunds staff closed without a corrective in the accountant’s list and use only the original receipt’s address. The watcher’s reader checks the finished build.
 
+**24 Dec, after review.** The watcher cleared the fiscal reader’s repair at 15:24. Test both returns in `collection-view.test.ts`, with copies from before cancellation and during the refund. This suite also covers the cutoff, automatic filing, delivery and transaction display together. The email address checks are in `invoice-corrections.test.ts`. If the provider is disconnected, refuse with 409 `order.refund_unavailable` and the receipt phone or null, leaving the order unchanged (watcher 15:22).
+
 ## C’s changes 1–7 · G’s questions.md lines 773–782
 
 Run each named Vitest case first, see the expected failure, make the smallest change and rerun green. Use `useVenueDb`, one run at a time with `--maxWorkers=2`.
@@ -35,7 +37,9 @@ tests: 520-1300
 files:
 - docs/superpowers/plans/2026-12-24-j-a2280-guest-cancel.md
 - docs/backlog/till.md
+- apps/server/src/cancel-credit.ts
 - apps/server/src/collection-cancel.ts
+- apps/server/src/closed-bill-money.ts
 - apps/server/src/tender-refund-authorization.ts
 - apps/server/src/collection-view.test.ts
 - apps/server/src/bill-payments-loop.test.ts
@@ -57,6 +61,7 @@ files:
 - apps/server/src/tender-refunds.ts
 - apps/server/src/bill-refund-alerts.ts
 - apps/server/src/invoice-corrections.ts
+- apps/server/src/reopened-advance-correction.ts
 - apps/server/src/invoice-correction-legs.ts
 - apps/server/src/invoice-correction-alerts*.ts
 - apps/server/src/partial-corrective.ts

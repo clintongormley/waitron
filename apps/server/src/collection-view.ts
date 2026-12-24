@@ -40,6 +40,21 @@ interface Dish {
   cents: number;
 }
 
+export async function collectionContact(tx: Transaction, orderId: string) {
+  const [order] = await tx
+    .select({ departmentId: workingOrders.departmentId })
+    .from(workingOrders)
+    .where(eq(workingOrders.id, orderId));
+  const receipt =
+    order?.departmentId &&
+    (await VENUE_SERVICE.readRetainedDepartmentReceipt(
+      tx,
+      { receiptLanguages: [] },
+      order.departmentId,
+    ));
+  return { phone: (receipt && receipt.phone) || null };
+}
+
 /** What the guest sees of an order: no name or email, as its link can be passed on. */
 export async function collectionOrderView<Payment>(
   tx: Transaction,
@@ -51,7 +66,6 @@ export async function collectionOrderView<Payment>(
       paidOnOldBox,
       number: workingOrders.orderNumber,
       collectedAt: workingOrders.collectedAt,
-      departmentId: workingOrders.departmentId,
       status: workingOrders.status,
       beforeRestore: workingOrders.beforeRestore,
       trustedOpenedAt: workingOrders.trustedOpenedAt,
@@ -82,10 +96,7 @@ export async function collectionOrderView<Payment>(
           : "waiting_for_payment";
   let refundDeclined = null;
   if (order.cancelledAt && collectionRefundsOwed(tx, orderId).length) {
-    const receipt =
-      order.departmentId &&
-      (await VENUE_SERVICE.readDepartmentReceipt(tx, { receiptLanguages: [] }, order.departmentId));
-    refundDeclined = { phone: (receipt && receipt.phone) || null };
+    refundDeclined = await collectionContact(tx, orderId);
   }
   const { doc } = await readVenueSettings(tx);
   return {

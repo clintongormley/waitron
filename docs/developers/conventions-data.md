@@ -164,8 +164,10 @@ Adding its source to the general list would also rebuild unrelated tables such a
 
 A customer correction has no staff approver. The open request must match the sale and the
 completed card refund. The correction must reverse the base and tax at each VAT rate.
-The insert also checks that the collection was cancelled at the time
-the refund was requested and has not been released. See `sales_customer_correction_insert`
+For a local correction, the insert also checks that the collection was cancelled at the time
+the refund was requested and has not been released. Returned invoices arrive without their
+correction requests. The trigger skips its checks for a sale from a box that handed over
+filing until a later activation gives that box filing back. See `sales_customer_correction_insert`
 in [core.sql](../../packages/db/triggers/core.sql) and the customer cases in
 [invoice-corrections.test.ts](../../packages/db/src/schema/invoice-corrections.test.ts).
 

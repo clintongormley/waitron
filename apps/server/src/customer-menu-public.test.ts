@@ -2161,7 +2161,7 @@ it("accepts only a submission ID and the order key for a guest cancellation", as
     expect((await post({ body: JSON.stringify(body) })).status).toBe(400);
   expect(cancelOrder).not.toHaveBeenCalled();
   expect(await (await post()).json()).toEqual(order);
-  expect(cancelOrder).toHaveBeenCalledWith("key-123456789012", submissionId);
+  expect(cancelOrder).toHaveBeenCalledWith("key-123456789012", submissionId, undefined);
   const error = { code: "order.cannot_cancel", params: { state: "received" } };
   cancelOrder.mockResolvedValueOnce({ status: 409, error });
   const refused = await post();

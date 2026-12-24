@@ -1,3 +1,4 @@
+import { handoverActivations } from "./handover/activations.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -157,6 +158,9 @@ describe("invoice_corrections and invoice_correction_refunds", () => {
     "second refund",
     "released",
     "uncancelled",
+    "handed over",
+    "took filing back",
+    "another box handed over",
     "pending",
     "unlinked",
     "short",
@@ -170,6 +174,9 @@ describe("invoice_corrections and invoice_correction_refunds", () => {
   ])(
     "checks a customer corrective against its cancellation and card refund: %s",
     async (scenario) => {
+      const handover = ["handed over", "took filing back", "another box handed over"].includes(
+        scenario,
+      );
       const order = await seedWorkingOrder(db);
       await db.insert(collectionSchedule).values({
         orderId: order.id,
@@ -179,7 +186,7 @@ describe("invoice_corrections and invoice_correction_refunds", () => {
         name: "Sam",
         email: "sam@example.org",
         language: "en",
-        cancelledAt: scenario === "uncancelled" ? null : AT,
+        cancelledAt: handover || scenario === "uncancelled" ? null : AT,
         releasedAt: scenario === "released" ? AT : null,
       });
       const [base] = await db.select().from(sales).where(eq(sales.id, originalSaleId));
@@ -311,6 +318,30 @@ describe("invoice_corrections and invoice_correction_refunds", () => {
             total: scenario === "wrong total" ? -999 : -1000,
           })
           .returning();
+      if (handover) {
+        const other = await seedNode(db);
+        const activate = (sourceNodeId: string, destinationNodeId: string) =>
+          db.insert(handoverActivations).values({
+            operationId: randomUUID(),
+            scenario: "emergency",
+            sourceNodeId,
+            destinationNodeId,
+            personId: refunder,
+            activatedAt: AT,
+            evidence: {
+              purpose: "waitron.handover.declaration.v1",
+              body: {},
+              signerNodeId: destinationNodeId,
+              signature: "signature",
+            },
+          });
+        await activate(scenario === "another box handed over" ? await seedNode(db) : nodeId, other);
+        if (scenario === "took filing back") await activate(other, nodeId);
+        if (scenario === "handed over") {
+          expect(await issue(4)).toMatchObject([{ correctsSaleId: sale.id, total: -1000 }]);
+          return;
+        }
+      }
       if (scenario === "matched" || scenario === "free side") {
         await db.insert(saleSettlements).values({ saleId: sale.id, settledAt: AT });
         const [corrective] = await issue(4);

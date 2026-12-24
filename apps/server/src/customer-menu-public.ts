@@ -158,7 +158,12 @@ type PublicView = Pick<
   cancelOrder?: (
     pass: string,
     submissionId: string,
-  ) => Promise<{ order: object } | Extract<PaymentReply, { status: number }> | null>;
+    language: string | undefined,
+  ) => Promise<
+    | { order: object }
+    | { status: 401 | 409 | 410; error: { code: string; params: Record<string, string | null> } }
+    | null
+  >;
   writePayment?: (
     pass: string,
     press: PaymentPress,
@@ -482,7 +487,7 @@ export function createCustomerMenuApp(
         if (!serving()) return unavailable();
         const result =
           typeof press === "string"
-            ? await view.cancelOrder!(pass, press)
+            ? await view.cancelOrder!(pass, press, c.req.header("Accept-Language"))
             : await view.writePayment!(pass, press, origin);
         if (!result || !serving()) return unavailable();
         if ("error" in result) return c.json({ error: result.error }, result.status);

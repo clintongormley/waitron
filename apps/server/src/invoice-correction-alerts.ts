@@ -210,9 +210,8 @@ export async function fileCorrectionAutomatically(
   let filed = false;
   try {
     if (row.source !== "customer" && (await approvalOfRefunds(deps.db, row)) === undefined) {
-      if (row.authorizedBy === null)
-        throw new AppError("origin.invalid", { source: row.source, deviceId: row.deviceId });
-      await authorizeApproval(deps.db, { personId: row.authorizedBy, permission: "sale.rectify" });
+      // invoice_corrections_actor_ck requires an approver for every staff request.
+      await authorizeApproval(deps.db, { personId: row.authorizedBy!, permission: "sale.rectify" });
     }
     const filing = await previewOrRefusal(
       deps.db,

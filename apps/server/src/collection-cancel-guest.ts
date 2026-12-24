@@ -1,6 +1,6 @@
 import type { KeyRing } from "@waitron/credentials";
 import { authenticateOrderKey } from "./collection-key.js";
-import { collectionOrderView } from "./collection-view.js";
+import { collectionContact, collectionOrderView } from "./collection-view.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import { carryNewTenderRefund, refuseUntilRefundable } from "./tender-refund-completion.js";
 import { claimTenderRefund, resolveClaimedTenderRefund } from "./tender-refund-sends.js";
@@ -68,7 +68,7 @@ class CancellationRefusal extends Error {
   constructor(
     readonly status: 409 | 410,
     readonly code: string,
-    readonly params: Record<string, string> = {},
+    readonly params: Record<string, string | null> = {},
   ) {
     super(code);
   }
@@ -79,6 +79,7 @@ export async function cancelGuestCollection(
   ring: KeyRing,
   key: string,
   submissionId: string,
+  language?: string,
 ) {
   const { db, cfg, backend } = deps;
   let claimed: { id: string; release: () => void } | undefined;
@@ -110,12 +111,24 @@ export async function cancelGuestCollection(
           const order = await collectionOrderView(tx, id, {
             now,
             payment: null,
-            language: undefined,
+            language,
           });
           if (!refund)
             throw new CancellationRefusal(409, "order.cannot_cancel", { state: order.state });
           await carryNewTenderRefund(tx, deps, cfg.nodeId, reading, refund, {
-            beforeCompletion: (row) => refuseUnlessProviderRefunds(tx, deps, row),
+            beforeCompletion: async (row) => {
+              try {
+                await refuseUnlessProviderRefunds(tx, deps, row);
+              } catch (error) {
+                if (error instanceof AppError && error.code === "tender.refund_unavailable")
+                  throw new CancellationRefusal(
+                    409,
+                    "order.refund_unavailable",
+                    await collectionContact(tx, id),
+                  );
+                throw error;
+              }
+            },
           });
           claimed = { id: refund.id, release: claimTenderRefund(db, refund.id) };
           return { order };

@@ -1,3 +1,13 @@
+import { personHolding, confineTo } from "./testing/session-holding.js";
+import { fixturePinHash } from "./testing/known-secret-hashes.js";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
+  readReturnedOriginals,
+  makeReturnedBatches,
+  receiveReturnedOriginals,
+} from "@waitron/fiscal-verifactu/src/handover-return.js";
 import { tenderRefundIsLive } from "./tender-refund-sends.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
 import { parseTransactionsQuery } from "./find-bill-query.js";
@@ -16,6 +26,8 @@ import { VENUE_PRINTERS } from "./venue-printers.js";
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import {
+  handoverActivations,
+  openVenueDatabase,
   collectionSchedule,
   invoiceDeliveries,
   invoiceCorrections,
@@ -35,7 +47,7 @@ import {
   workingOrderLines,
   workingOrders,
 } from "@waitron/db";
-import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
+import { seedNode, seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   addProductToMenu,
@@ -176,11 +188,106 @@ async function waitForRefund() {
   await vi.waitFor(() => expect(tenderRefundIsLive(suite.db, refund!.id)).toBe(false));
 }
 
+function uncertainRefund(email = true) {
+  const { card } = lunch.venue;
+  Object.defineProperty(card, "provider", { value: "sumup" });
+  const send = vi
+    .spyOn(card, "sendRefund")
+    .mockResolvedValue({ kind: "uncertain", reason: "timeout" });
+  const deps = {
+    ...lunch.venue,
+    admission: testTradingAdmission(),
+    invoiceEmailAvailable: async () => email,
+    refundProviderFor: async () => card,
+  };
+  const confirm = () =>
+    vi.spyOn(card, "lookupRefund").mockResolvedValue({
+      kind: "match",
+      providerRefundRef: randomUUID(),
+      outcome: "completed",
+      providerStatus: "completed",
+    });
+  return { deps, send, confirm };
+}
+
+it.each(["before cancellation", "during refund"])(
+  "returns a guest correction and the following sale to a copy from %s",
+  async (when) => {
+    const { db, cfg, adminId } = lunch.venue;
+    const version = await publish();
+    const id = await place(order(version));
+    await pay(id);
+    const key = await withTransaction(db, (tx) => createOrderKey(tx, ring, id));
+    const folder = await mkdtemp(join(tmpdir(), "guest-return-"));
+    onTestFinished(() => rm(folder, { recursive: true }));
+    const snapshot = () => db.run(sql`vacuum into ${join(folder, "venue.db")}`);
+    if (when === "before cancellation") snapshot();
+    const { deps, confirm } = uncertainRefund();
+    await cancelGuestCollection(deps, ring, key, randomUUID());
+    await waitForRefund();
+    if (when === "during refund") snapshot();
+    confirm();
+    await recoverTenderRefunds(deps);
+    await pay(await place(order(version)));
+    const records = await withTransaction(db, (tx) => readReturnedOriginals(tx, cfg.nodeId));
+    const copy = await openVenueDatabase(folder);
+    try {
+      const destinationNodeId = await seedNode(copy.venue);
+      await copy.venue.insert(handoverActivations).values({
+        operationId: randomUUID(),
+        scenario: "emergency",
+        sourceNodeId: cfg.nodeId,
+        destinationNodeId,
+        personId: adminId,
+        activatedAt: new Date().toISOString(),
+        evidence: {
+          purpose: "waitron.handover.declaration.v1",
+          body: {},
+          signerNodeId: destinationNodeId,
+          signature: "signature",
+        },
+      });
+      for (const batch of makeReturnedBatches(records))
+        expect(
+          await withTransaction(copy.venue, (tx) =>
+            receiveReturnedOriginals(tx, cfg.nodeId, batch, new Date()),
+          ),
+        ).toMatchObject({ complete: when === "before cancellation" });
+      expect(
+        copy.venue.all(sql`select secuencia, tipo_factura as kind, total
+        from verifactu_records r join sales s on s.id=r.sale_id order by secuencia`),
+      ).toEqual([
+        { secuencia: 1, kind: "F2", total: 2500 },
+        { secuencia: 2, kind: "R5", total: -2500 },
+        { secuencia: 3, kind: "F2", total: 2500 },
+      ]);
+    } finally {
+      await copy.close();
+    }
+  },
+);
+
+it("leaves a paid order intact when its card provider is disconnected", async () => {
+  const { db } = lunch.venue;
+  const id = await place(order(await publish()));
+  await pay(id);
+  const key = await withTransaction(db, (tx) => createOrderKey(tx, ring, id));
+  const deps = { ...lunch.venue, admission: testTradingAdmission() };
+  expect(await cancelGuestCollection(deps, ring, key, randomUUID())).toEqual({
+    status: 409,
+    error: { code: "order.refund_unavailable", params: { phone: null } },
+  });
+  expect(await view(id)).toMatchObject({ state: "received" });
+  expect(await db.select().from(refunds)).toEqual([]);
+  expect(await db.select().from(invoiceCorrections)).toEqual([]);
+});
+
 it.each(["email", "disabled", "refused", "no printer"])(
   "sends one refund and replays only the same cancellation even after expiry, delivery: %s",
   async (delivery) => {
     if (delivery !== "email")
       await withTransaction(suite.db, (tx) => setReceiptContact(tx, "venue@example.test"));
+    await withTransaction(suite.db, (tx) => rename(tx, "Steak", "Steak"));
     const version = await publish();
     const id = await place(order(version));
     const other = await place(order(version));
@@ -188,21 +295,10 @@ it.each(["email", "disabled", "refused", "no printer"])(
       withTransaction(suite.db, (tx) => createOrderKey(tx, ring, orderId));
     const key = await keyFor(id);
     const second = await keyFor(other);
-    const { card } = lunch.venue;
-    Object.defineProperty(card, "provider", { value: "sumup" });
-    const send = vi
-      .spyOn(card, "sendRefund")
-      .mockResolvedValue({ kind: "uncertain", reason: "timeout" });
-    const deps = {
-      ...lunch.venue,
-      db: suite.db,
-      admission: testTradingAdmission(),
-      invoiceEmailAvailable: async () => delivery !== "disabled",
-      refundProviderFor: async () => card,
-    };
+    const { deps, send, confirm } = uncertainRefund(delivery !== "disabled");
     const submissionId = randomUUID();
-    const cancel = (pass = key, press: string = submissionId) =>
-      cancelGuestCollection(deps, ring, pass, press);
+    const cancel = (pass = key, press: string = submissionId, language?: string) =>
+      cancelGuestCollection(deps, ring, pass, press, language);
     expect(await cancel("invalid")).toMatchObject({ status: 401, error: { code: "pass.invalid" } });
     expect(await cancel()).toMatchObject({
       status: 409,
@@ -232,7 +328,12 @@ it.each(["email", "disabled", "refused", "no printer"])(
     });
     const response = await app.request("/_order/api/cancel", {
       method: "POST",
-      headers: { origin, authorization: "Bearer " + key, "content-type": "application/json" },
+      headers: {
+        origin,
+        "Accept-Language": "ca",
+        authorization: "Bearer " + key,
+        "content-type": "application/json",
+      },
       body: JSON.stringify({ submissionId }),
     });
     release();
@@ -243,6 +344,7 @@ it.each(["email", "disabled", "refused", "no printer"])(
     });
     expect(response.status).toBe(200);
     const result = { order: await response.json() };
+    expect(result).toMatchObject({ order: { dishes: (await view(id, "ca")).dishes } });
     expect(result).toMatchObject({ order: { state: "cancelled", refunded: null, paid: "25.00" } });
     await suite.db
       .update(workingOrders)
@@ -270,12 +372,7 @@ it.each(["email", "disabled", "refused", "no printer"])(
     const file = () => fileCorrectionAutomatically(deps, request!.id, null);
     expect(await file()).toBe(false);
     const [original] = await suite.db.select().from(sales);
-    vi.spyOn(card, "lookupRefund").mockResolvedValue({
-      kind: "match",
-      providerRefundRef: randomUUID(),
-      outcome: "completed",
-      providerStatus: "completed",
-    });
+    confirm();
     const [printer] = await suite.db.select().from(printers);
     if (delivery !== "no printer")
       await withTransaction(suite.db, (tx) =>
@@ -376,7 +473,9 @@ it.each(["close", "card", "cash"])("lets staff finish a declined guest refund: %
   expect(await view(id)).toMatchObject({ refundDeclined: { phone: null } });
   const [department] = await db.select().from(departments);
   await seedDepartmentReceipt(db, department!.id, { phone: "922 123 456" });
+  await db.update(departments).set({ active: false }).where(eq(departments.id, department!.id));
   expect(await view(id)).toMatchObject({ refundDeclined: { phone: "922 123 456" } });
+  await db.update(departments).set({ active: true }).where(eq(departments.id, department!.id));
   const [guest] = await db.select().from(invoiceCorrections);
   const url = `/api/transactions/${guest!.originalSaleId}/give-back`;
   const ask = { purpose: "goodwill", amount: "25.00", extra: "0.00", way: failed!.tenderId };
@@ -411,6 +510,21 @@ it.each(["close", "card", "cash"])("lets staff finish a declined guest refund: %
       expect(await post(route, request)).toMatchObject({
         status: 403,
         json: { code: "authorization.not_permitted", params: { permission: "sale.rectify" } },
+      });
+      expect(await db.select().from(refunds)).toMatchObject([{ state: "failed" }]);
+      const pin = "8642";
+      const rectifier = await personHolding(db, ["sale.rectify"], { pinHash: fixturePinHash(pin) });
+      const retryAs = (personId: string) =>
+        post(route, { ...request, override: { personId, pin } });
+      expect(await retryAs(rectifier)).toMatchObject({
+        status: 403,
+        json: { params: { permission: "payment.take" } },
+      });
+      await confineTo(db, operatorId, ["sale.rectify"]);
+      const payer = await personHolding(db, ["payment.take"], { pinHash: fixturePinHash(pin) });
+      expect(await retryAs(payer)).toMatchObject({
+        status: 403,
+        json: { params: { permission: "sale.rectify" } },
       });
       expect(await db.select().from(refunds)).toMatchObject([{ state: "failed" }]);
       const retry = await post(route, { ...request, override });

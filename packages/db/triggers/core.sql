@@ -549,9 +549,14 @@ BEGIN
   SELECT raise(abort, 'an adjustment refund must name a sale refund');
 END;
 --> statement-breakpoint
+-- A box that handed over returns invoices without their correction requests.
 CREATE TRIGGER sales_customer_correction_insert
 BEFORE INSERT ON sales
 WHEN new.source = 'customer' AND new.corrects_sale_id IS NOT NULL
+  AND NOT EXISTS (
+    SELECT 1 FROM handover_activations a WHERE a.source_node_id = new.node_id
+      AND NOT EXISTS (SELECT 1 FROM handover_activations b
+                      WHERE b.destination_node_id = new.node_id AND b.rowid > a.rowid))
 BEGIN
   SELECT raise(abort, 'customer correction requires a matching cancelled collection and refund')
   WHERE NOT EXISTS (
