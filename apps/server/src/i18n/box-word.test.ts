@@ -151,3 +151,9 @@ describe("the server's pages' word for the backup location", () => {
     expect(saysBucket("Check the bucket name; revisa el nombre del bucket.")).toBe(false);
   });
 });
+
+it("translates passkeys in Spanish", () => {
+  expect(
+    allTexts().filter(([key, text]) => /\.es(-ES)?(\.|$)/.test(key) && /\bpasskeys?\b/i.test(text)),
+  ).toEqual([]);
+});

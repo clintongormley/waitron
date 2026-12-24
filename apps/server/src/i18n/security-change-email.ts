@@ -42,8 +42,8 @@ export const SECURITY_CHANGE_EMAIL_WORDS = {
     },
     changes: {
       password_changed: "Cambiouse o teu contrasinal.",
-      passkey_added: "Engadiuse unha chave de acceso á túa conta.",
-      passkey_removed: "Eliminouse unha chave de acceso da túa conta.",
+      passkey_added: "Engadiuse unha clave de acceso á túa conta.",
+      passkey_removed: "Eliminouse unha clave de acceso da túa conta.",
       authenticator_set_up: "Configurouse un autenticador para a túa conta.",
       authenticator_removed: "Eliminouse o autenticador da túa conta.",
       recovery_codes_regenerated: "Xeráronse de novo os teus códigos de recuperación.",

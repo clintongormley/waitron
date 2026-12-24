@@ -1695,7 +1695,7 @@ it("an automatic start the box refuses for want of the passkey opens no prompt; 
 
 it("the Spanish sentence asking for the passkey again says what failed and names no button", () => {
   expect(handoverEs["handover.emergency.passkey_again"]).toBe(
-    "Hay que volver a comprobar tu passkey.",
+    "Hay que volver a comprobar tu llave de acceso.",
   );
   expect(handoverEs["handover.emergency.passkey_again"]).not.toContain(
     handoverEs["handover.try_again"],

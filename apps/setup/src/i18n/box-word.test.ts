@@ -115,3 +115,7 @@ describe("setup's word for the backup location", () => {
     expect(saysBucket("Check the bucket name; revisa el nom del contenidor.")).toBe(false);
   });
 });
+
+it("translates passkeys in Spanish", () => {
+  expect(spanish().filter(([, text]) => /\bpasskeys?\b/i.test(text))).toEqual([]);
+});

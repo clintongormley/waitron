@@ -145,7 +145,7 @@ cable de red está conectado; si vuelve a funcionar, sigue usándolo. Hasta que 
 a Punto de venta** (**Volver** si no llegaste desde una caja) sale sin cambiar.
 
 Elige **Empezar el cambio**, escribe el correo de un administrador y elige **Continuar**, o elige
-una passkey guardada que te ofrezca el campo del correo. Si escribiste el correo, elige **Usar tu passkey**, o
+una llave de acceso guardada que te ofrezca el campo del correo. Si escribiste el correo, elige **Usar tu llave de acceso**, o
 escribe tu contraseña y el código actual del autenticador, si está configurado, y elige
 **Identificarse con contraseña**. Escribe la contraseña con cuidado: si es incorrecta, el servidor de reserva se reinicia y
 vuelve a poner al día su copia antes de que puedas intentarlo de nuevo.
@@ -178,9 +178,9 @@ hora de este servidor y la de este dispositivo. Si las dos son correctas, elige 
 hora**. Si solo es correcta la de este dispositivo, elige **Tu dispositivo tiene la hora correcta**;
 si no, corrige la hora de este dispositivo y elige **Volver a comprobar**. Introduces tu contraseña y código una sola vez; si
 el código caduca, introduce el código actual cuando se te pida y vuelve a intentar el paso. Con una
-passkey, la página te la pide cuando eliges un paso y el servidor de reserva la necesita,
+llave de acceso, la página te la pide cuando eliges un paso y el servidor de reserva la necesita,
 normalmente una vez, y de nuevo solo si la página pasa 15 minutos esperando a que elijas un paso; si en su lugar dice que hay que volver a
-comprobar tu passkey, vuelve a elegir el paso (después de **Cambiar a este servidor**, elige
+comprobar tu llave de acceso, vuelve a elegir el paso (después de **Cambiar a este servidor**, elige
 **Volver a intentarlo** o usa tu contraseña). El motivo y las declaraciones se conservan.
 
 Si la copia cambia antes de hacer el cambio, la página vuelve a **Preparando el local**: revisa su
@@ -330,7 +330,7 @@ Antes de que el servidor principal borre este servidor, descarga sus datos en **
 de este servidor**. Introduce el correo electrónico y la contraseña de un administrador, o de una
 cuenta con **Gestionar servidores**, tal como estaban la última vez que este servidor llevó el local,
 y el código del autenticador si la cuenta lo usa, y elige **Descargar**. También puedes elegir
-**Entrar con passkey** y usar una passkey que esa cuenta tuviera entonces; el archivo se
+**Entrar con llave de acceso** y usar una llave de acceso que esa cuenta tuviera entonces; el archivo se
 descarga enseguida.
 El inicio de sesión con Google no funciona aquí. La pestaña **Facturas** del archivo lista los
 registros de facturación; su primera línea dice si son solo los que el principal no tenía o todos

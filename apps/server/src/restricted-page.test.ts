@@ -1016,11 +1016,11 @@ describe("the restricted page's download section", () => {
       busy: "Este servidor ya está creando el archivo.",
       otherPage: "La solicitud de descarga procede de otra página. No se ha cambiado nada.",
       totpRequired: "Se requiere un código del autenticador.",
-      passkeyAction: "Entrar con passkey",
+      passkeyAction: "Entrar con llave de acceso",
       passkeyRefused:
-        "Esa passkey no ha podido iniciar tu sesión. Este servidor conoce las passkeys tal como estaban la última vez que llevó el local. No se ha cambiado nada.",
-      passkeyExpired: "La solicitud de passkey ha caducado. No se ha cambiado nada.",
-      passkeyCancelled: "El inicio de sesión con passkey no ha terminado.",
+        "Esa llave de acceso no ha podido iniciar tu sesión. Este servidor conoce las llaves de acceso tal como estaban la última vez que llevó el local. No se ha cambiado nada.",
+      passkeyExpired: "La solicitud de llave de acceso ha caducado. No se ha cambiado nada.",
+      passkeyCancelled: "El inicio de sesión con llave de acceso no ha terminado.",
       throttled:
         "Demasiados intentos incorrectos. El bloqueo termina en 2 minutos. No se ha cambiado nada.",
       emailMissing: "Falta el correo electrónico.",

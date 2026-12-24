@@ -69,7 +69,7 @@ esa contraseña temporal.
 
 Para iniciar sesión con otra dirección de correo, pulsa **Cambiar** junto a la dirección en la pantalla de inicio de sesión.
 
-En la pantalla de passkey, **Entrar con passkey** inicia la verificación y
+En la pantalla de llave de acceso, **Entrar con llave de acceso** inicia la verificación y
 **Usar tu contraseña** abre la pantalla de contraseña. Allí, pulsa **¿Has olvidado tu contraseña?**.
 La confirmación es la misma para todas las direcciones. Introduce los seis dígitos del correo
 en **Contraseña**. Escribe dos veces la contraseña nueva y pulsa **Guardar contraseña** en un
@@ -93,7 +93,7 @@ También confirmas antes de cambiar las copias de seguridad o la clave de las co
 o exportar la configuración o los datos de otro miembro del personal. La misma confirmación cubre conectar o desconectar proveedores de pagos,
 cambiar el servidor de correo o la conexión Cloud, activar el acceso remoto, preparar un servidor
 sustituto, instalar el certificado fiscal, cambiar la razón social, el domicilio fiscal o la cuenta bancaria y quitar un servidor.
-Usa tu contraseña o passkey y, si tienes
+Usa tu contraseña o llave de acceso y, si tienes
 verificación en dos pasos, un código del autenticador o de recuperación. La confirmación cubre
 estas acciones en este navegador durante 15 minutos o hasta que termine tu sesión.
 Elige **Cancelar** para dejar la acción sin realizar. Si el disco está lleno, abre **Estado del
@@ -135,7 +135,7 @@ vuelve a la pantalla de inicio de sesión. Usa allí tu nuevo PIN.
 En el panel, abre el menú de cuenta para elegir tu idioma o consultar **Mi horario**.
 En **Configuración de la cuenta**, abre **Tus datos** y pulsa **Editar** para cambiar tu nombre,
 apellidos, nombre visible, correo o teléfono. Para cambiar el PIN, pulsa **Cambiar** junto a **PIN**.
-Abre **Inicio de sesión** para gestionar tu contraseña, las passkeys, la aplicación de
+Abre **Inicio de sesión** para gestionar tu contraseña, las llaves de acceso, la aplicación de
 autenticación y Google si está disponible.
 Usa el menú de enlaces del navegador sobre **Configuración de la cuenta…** para copiar su dirección
 o abrirla en otra pestaña.
@@ -143,19 +143,19 @@ o abrirla en otra pestaña.
 Estos cambios usan la misma confirmación de 15 minutos que las otras acciones protegidas. Si usas
 un autenticador, introduce su código actual para cada cambio de acceso; un código de recuperación
 no lo sustituye. Puedes crear una contraseña con **Añadir** si normalmente accedes con una
-passkey.
+llave de acceso.
 
 Si el teléfono es extranjero, empieza con `+` y el prefijo del país.
 
 Para confirmar una nueva dirección, introduce el código que llegue a ella. Si el correo no está configurado, usa el enlace a Correo o **Iniciar sesión como administrador** que ofrece el resultado; después vuelve a tu cuenta, introduce de nuevo la dirección en **Tus datos** y guarda. Si el código no llega en unos minutos, vuelve a introducir la nueva dirección y guarda: solo funciona el código más reciente.
 
-En **Inicio de sesión**, elige **Añadir passkey** junto a **Passkeys**.
-Sigue las instrucciones de tu gestor de contraseñas para añadirla. Para eliminar una passkey, elige **Eliminar** junto a ella.
-En la red del local, añade y usa las passkeys en `https://waitron.local`, no en la dirección IP del servidor.
+En **Inicio de sesión**, elige **Añadir llave de acceso** junto a **Llaves de acceso**.
+Sigue las instrucciones de tu gestor de contraseñas para añadirla. Para eliminar una llave de acceso, elige **Eliminar** junto a ella.
+En la red del local, añade y usa las llaves de acceso en `https://waitron.local`, no en la dirección IP del servidor.
 
 Si tu local tiene una dirección web para el personal desde fuera, inicia sesión allí con tu
-correo y contraseña habituales. Para usar una passkey en esa dirección, abre allí
-**Configuración de la cuenta** y añade una, aunque ya uses una en la dirección de la red local. Si esa dirección cambia, entra con tu contraseña en la nueva dirección y añade allí una nueva passkey.
+correo y contraseña habituales. Para usar una llave de acceso en esa dirección, abre allí
+**Configuración de la cuenta** y añade una, aunque ya uses una en la dirección de la red local. Si esa dirección cambia, entra con tu contraseña en la nueva dirección y añade allí una nueva llave de acceso.
 
 ## Descargar tus datos {#own-data}
 

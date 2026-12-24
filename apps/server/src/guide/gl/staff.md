@@ -22,11 +22,11 @@ Escolle **Idioma** e preme **Garda** para gardar o idioma da persoa. Se o panel 
 
 ## Acceso á conta {#account-access}
 
-Mantén activa polo menos unha conta de administración que poida iniciar sesión no panel con contrasinal, Google ou unha chave de acceso. O PIN por si só dá acceso unicamente ao punto de venda.
+Mantén activa polo menos unha conta de administración que poida iniciar sesión no panel con contrasinal, Google ou unha clave de acceso. O PIN por si só dá acceso unicamente ao punto de venda.
 
 Como responsable podes engadir unha persoa e enviarlle unha invitación, volver enviala, restablecer o PIN ou o acceso e desactivar ou reactivar a conta. Ao restablecer o PIN, bórrase e a persoa escolle outro. Ao restablecer o acceso, bórranse as credenciais e envíase outra invitación se o correo está configurado. Consulta en [Perdas habituais](data-protection.md#breach-losses) cando o impide Waitron.
 
-Ao desactivar a conta tamén se eliminan o PIN, o contrasinal, as chaves de acceso, a configuración do segundo factor, os códigos de recuperación e a ligazón con Google. Ao reactivala envíase outra invitación. Waitron non permite restablecer o acceso nin reactivar a conta dunha persoa sen enderezo de correo ata que o engadas con **Edita…**. Só podes cambiar o acceso doutra persoa se tes todos os seus permisos.
+Ao desactivar a conta tamén se eliminan o PIN, o contrasinal, as claves de acceso, a configuración do segundo factor, os códigos de recuperación e a ligazón con Google. Ao reactivala envíase outra invitación. Waitron non permite restablecer o acceso nin reactivar a conta dunha persoa sen enderezo de correo ata que o engadas con **Edita…**. Só podes cambiar o acceso doutra persoa se tes todos os seus permisos.
 
 Podes definir o primeiro PIN dun compañeiro no punto de venda mentres a conta estea pendente, tamén despois de **Restablece o acceso** ou de reactivala. A conta aparece activa en Usuarios e a persoa pode iniciar sesión nos puntos de venda que admita o seu rol. Máis adiante pode definir o primeiro contrasinal do panel con **Esquecín o contrasinal**. Waitron avísaa por correo do cambio de contrasinal e a persoa conserva o PIN.
 
@@ -40,7 +40,7 @@ Para configurar no panel unha conta por invitación, abre o panel nunha rede des
 
 Para entrar con outro correo, escolle **Cambia** a carón do enderezo na pantalla de inicio de sesión.
 
-Na pantalla de chaves de acceso, **Inicia sesión cunha chave de acceso** inicia a verificación e **Usa o teu contrasinal** abre a pantalla do contrasinal.
+Na pantalla de claves de acceso, **Inicia sesión cunha clave de acceso** inicia a verificación e **Usa o teu contrasinal** abre a pantalla do contrasinal.
 
 Nesa pantalla escolle **Esquecín o contrasinal**. A mensaxe de confirmación é a mesma para todos os enderezos. Introduce en **Contrasinal** os seis díxitos do correo. Escribe dúas veces o contrasinal novo e preme **Garda o contrasinal** antes de que pasen dez minutos. A continuación, inicia sesión co contrasinal novo e o código da aplicación de autenticación se a usas. O contrasinal anterior vale ata que gardes o novo.
 
@@ -52,7 +52,7 @@ Waitron pídeche que volvas iniciar sesión antes de invitar unha persoa, reenvi
 
 Tamén confirmas a túa identidade antes de cambiar as copias de seguridade ou a súa chave, descargar ficheiros de recuperación ou exportar a configuración ou os datos doutra persoa do equipo. A mesma xanela aparece ao conectar ou desconectar provedores de pagamento, cambiar o servidor de correo ou a conexión con Cloud, activar o acceso remoto, preparar un servidor de substitución, instalar un certificado fiscal, cambiar a razón social, o domicilio fiscal ou a conta bancaria e retirar un servidor.
 
-Usa o contrasinal ou a chave de acceso e, se a túa conta o require, un código da aplicación de autenticación ou de recuperación. A confirmación vale para estas accións neste navegador durante 15 minutos ou ata que remate a sesión se remata antes. Escolle **Cancela** para deixar a acción sen facer. Se o disco está cheo, abre **Estado do servidor** e usa **Libera** para facer sitio antes de confirmar. Consulta [Libera espazo no servidor](box-status.md#free-space).
+Usa o contrasinal ou a clave de acceso e, se a túa conta o require, un código da aplicación de autenticación ou de recuperación. A confirmación vale para estas accións neste navegador durante 15 minutos ou ata que remate a sesión se remata antes. Escolle **Cancela** para deixar a acción sen facer. Se o disco está cheo, abre **Estado do servidor** e usa **Libera** para facer sitio antes de confirmar. Consulta [Libera espazo no servidor](box-status.md#free-space).
 
 ## Roles de acceso {#access-roles}
 
@@ -70,15 +70,15 @@ Asigna os roles en **Usuarios**, en **Roles de acceso — que pode facer**, e g�
 
 No punto de venda, abre **Máis** e escolle o teu nome. En **Ti** podes consultar as horas ou o horario, cambiar o PIN, escoller o idioma ou actualizar o teléfono. Cando cambias o PIN, o punto de venda volve á pantalla de inicio de sesión. Usa alí o PIN novo.
 
-No panel, abre o menú da conta para escoller o idioma ou consultar **O meu horario**. En **Configuración da conta**, abre **Os teus datos** e escolle **Edita** para cambiar o nome, o nome visible, o correo ou o teléfono. Para cambiar o PIN, escolle **Cambia** a carón de **PIN**. Abre **Inicio de sesión** para xestionar o contrasinal, as chaves de acceso, a aplicación de autenticación e Google se está dispoñible. Usa o menú de ligazóns do navegador en **Configuración da conta…** para copiar o enderezo ou abrilo noutra lapela.
+No panel, abre o menú da conta para escoller o idioma ou consultar **O meu horario**. En **Configuración da conta**, abre **Os teus datos** e escolle **Edita** para cambiar o nome, o nome visible, o correo ou o teléfono. Para cambiar o PIN, escolle **Cambia** a carón de **PIN**. Abre **Inicio de sesión** para xestionar o contrasinal, as claves de acceso, a aplicación de autenticación e Google se está dispoñible. Usa o menú de ligazóns do navegador en **Configuración da conta…** para copiar o enderezo ou abrilo noutra lapela.
 
-Estes cambios usan a mesma confirmación de 15 minutos que as demais accións protexidas. Se usas unha aplicación de autenticación, introduce o código actual en cada cambio de inicio de sesión. Aquí non vale un código de recuperación. Se adoitas entrar cunha chave de acceso, podes definir un contrasinal con **Engade**.
+Estes cambios usan a mesma confirmación de 15 minutos que as demais accións protexidas. Se usas unha aplicación de autenticación, introduce o código actual en cada cambio de inicio de sesión. Aquí non vale un código de recuperación. Se adoitas entrar cunha clave de acceso, podes definir un contrasinal con **Engade**.
 
 Comeza os teléfonos estranxeiros por `+` e o prefixo do país.
 
 Para confirmar un enderezo de correo novo, introduce o código que recibas nel. Se o correo está sen configurar, usa a ligazón de configuración ou **Inicia sesión como administrador** no estado do correo. Volve á túa conta, escribe de novo o enderezo en **Os teus datos** e garda. Se o código tarda máis duns minutos, escribe de novo o enderezo e garda. Só vale o último código.
 
-En **Inicio de sesión**, escolle **Engade unha chave de acceso** a carón de **Chaves de acceso**. Segue as indicacións do xestor de contrasinais. Para quitar unha chave, escolle **Retira** ao seu carón. Na rede do local, engade e usa as chaves en `https://waitron.local`, non no enderezo IP do servidor.
+En **Inicio de sesión**, escolle **Engade unha clave de acceso** a carón de **Claves de acceso**. Segue as indicacións do xestor de contrasinais. Para quitar unha chave, escolle **Retira** ao seu carón. Na rede do local, engade e usa as chaves en `https://waitron.local`, non no enderezo IP do servidor.
 
 Se o local ten un enderezo para acceder desde fóra como persoal, inicia sesión alí co correo e o contrasinal habituais. Para usar unha chave nese enderezo, abre alí **Configuración da conta** e engade unha, aínda que xa uses outra no enderezo da rede local. Se cambia o enderezo de acceso do persoal, entra no novo co contrasinal e engade alí outra chave.
 

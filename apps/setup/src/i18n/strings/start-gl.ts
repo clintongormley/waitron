@@ -13,7 +13,7 @@ export const startGl: Record<keyof typeof startEn, string> = {
   "emergency.heading": "Inicia o local na nube",
   "emergency.authenticator":
     "Necesitas unha aplicación de autenticación configurada en Waitron antes de que fallase o servidor. Non podes configurala aquí.",
-  "emergency.no_passkeys": "Aquí non se ofrecen chaves de acceso.",
+  "emergency.no_passkeys": "Aquí non se ofrecen claves de acceso.",
   "emergency.email": "Correo electrónico",
   "emergency.email_invalid": "Introduce un correo electrónico válido.",
   "emergency.password": "Contrasinal",
