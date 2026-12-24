@@ -1,11 +1,46 @@
-import { LitElement, css, html } from "lit";
-import { customElement, property } from "lit/decorators.js";
-import { baseStyles, pageTitleStyles, type UrlStateController } from "@waitron/ui";
-import type { DashboardPermissionContinuation, TableCodesProvider } from "@waitron/dashboard-kit";
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
+import {
+  baseStyles,
+  encodePathSegment,
+  navigationGuardFor,
+  pageTitleStyles,
+  type DataTableColumn,
+  type UrlStateController,
+} from "@waitron/ui";
+import "@waitron/ui/src/components/wt-button.js";
+import { rowLinkColumn } from "@waitron/ui/src/row-activate.js";
+import "@waitron/ui/src/components/wt-data-table.js";
+import type { TableReadError } from "@waitron/ui/src/components/wt-data-table-message.js";
+import {
+  makeT,
+  signInInPlace,
+  type DashboardPermissionContinuation,
+  type TableCodesProvider,
+  type TableCodesView,
+  type TableCodesZone,
+} from "@waitron/dashboard-kit";
 import { t } from "../i18n/t.js";
-import { clearedWay } from "../navigation.js";
+import { clearedWay, leftToBrowser } from "../navigation.js";
+import { dashboardReadError } from "../widgets/dashboard-read-notice.js";
 import { parentLink, parentLinkStyles } from "../widgets/parent-link.js";
+import "../widgets/status-dot.js";
+import type { StatusDotTone } from "../widgets/status-dot.js";
 import { titleRowStyles } from "../widgets/title-row.js";
+
+const CLOUD_PATH = "/cloud";
+const CLOUD_PERMISSION = "system.manage";
+
+/** Venue-service names its own page; its words are registered with the provider this page needs. */
+const venueWord = makeT<"nav.departments_zones">();
+
+const isOn = (zone: TableCodesZone) => zone.mode !== "off" && !zone.paidBeforeSending;
+
+/** A zone that is on keeps its window without planned tables: tables added for today have codes. */
+const zoneHref = (zone: TableCodesZone) =>
+  zone.mode === "off" && !zone.paidBeforeSending && zone.tableCount === 0
+    ? zone.floorPlanHref
+    : `/ways-to-order/way/tables/zone/${encodePathSegment(zone.id)}`;
 
 @customElement("dashboard-table-codes-page")
 export class TableCodesPage extends LitElement {
@@ -18,6 +53,26 @@ export class TableCodesPage extends LitElement {
       :host {
         display: block;
       }
+      h2 {
+        margin: 0 0 var(--wt-space-3);
+        font-size: var(--wt-font-size-lg);
+        font-weight: var(--wt-font-weight-bold);
+      }
+      .to-print {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--wt-space-3);
+      }
+      wt-data-table::part(choice) {
+        padding-inline-start: var(--wt-space-4);
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+      }
+      .foot {
+        display: flex;
+        margin-block-start: var(--wt-space-5);
+      }
     `,
   ];
 
@@ -27,6 +82,135 @@ export class TableCodesPage extends LitElement {
   @property({ attribute: false }) zoneId: string | null = null;
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
 
+  @state() private view: TableCodesView | null = null;
+  @state() private readError?: TableReadError;
+  #stop?: () => void;
+
+  override disconnectedCallback() {
+    this.#stop?.();
+    this.#stop = undefined;
+    super.disconnectedCallback();
+  }
+
+  readonly #watch = () => {
+    this.#stop?.();
+    this.readError = undefined;
+    this.#stop = this.provider?.watch((view, error) => {
+      if (view) this.view = view;
+      this.readError = view
+        ? undefined
+        : { ...dashboardReadError(error, t("table_codes.load_failed")), retry: this.#watch };
+    });
+  };
+
+  override willUpdate(changed: PropertyValues) {
+    if (changed.has("provider")) this.view = null;
+    if (changed.has("provider") || !this.#stop) this.#watch();
+  }
+
+  override updated() {
+    if (this.zoneId && this.view && !this.view.zones.some(({ id }) => id === this.zoneId))
+      void this.address?.write({ orderingZone: null }, true);
+  }
+
+  /** The Print window goes here. */
+  readonly #openPrint = () => {};
+
+  /** The question before replacing goes here. */
+  readonly #openReplace = () => {};
+
+  #open(path: string) {
+    const navigation = navigationGuardFor(window);
+    return navigation?.write(new URL(path, navigation.href));
+  }
+
+  readonly #openCloud = async (event: MouseEvent) => {
+    if (leftToBrowser(event)) return;
+    event.preventDefault();
+    const continuation = this.permissionContinuation;
+    if (
+      continuation &&
+      !continuation.snapshot().permissions.includes(CLOUD_PERMISSION) &&
+      (await signInInPlace(continuation, CLOUD_PERMISSION)) !== "signed-in"
+    )
+      return;
+    await this.#open(CLOUD_PATH);
+  };
+
+  #state(zone: TableCodesZone, phone: boolean) {
+    const [tone, text]: [StatusDotTone, string] = zone.paidBeforeSending
+      ? ["hollow", t("table_codes.paid_first")]
+      : isOn(zone)
+        ? this.#needsCloud
+          ? ["hollow", t("table_codes.needs_cloud")]
+          : ["success", t(phone ? "table_codes.on" : "table_codes.once_seated")]
+        : zone.tableCount === 0
+          ? ["hollow", t("table_codes.no_tables")]
+          : ["muted", t("table_codes.off")];
+    return html`<dashboard-status-dot tone=${tone}></dashboard-status-dot>${text}`;
+  }
+
+  get #needsCloud() {
+    return this.view?.address === "disconnected" || this.view?.address === "not_ready";
+  }
+
+  #paper() {
+    if (this.#needsCloud)
+      return html`<div class="to-print">
+        <span>${t("table_codes.to_print")}</span>
+        <wt-button variant="secondary" href=${CLOUD_PATH} data-own-click @click=${this.#openCloud}
+          >${t(this.view?.address === "disconnected" ? "cloud.connect" : "nav.cloud")}</wt-button
+        >
+      </div>`;
+    return this.view?.zones.some(isOn)
+      ? html`<wt-button variant="primary" @click=${this.#openPrint}
+          >${t("table_codes.print")}</wt-button
+        >`
+      : nothing;
+  }
+
+  #zones() {
+    const { view } = this;
+    const columns: DataTableColumn<TableCodesZone>[] = [
+      { key: "zone", label: t("table_codes.zone"), cell: ({ name }) => name },
+      {
+        key: "guests",
+        label: t("table_codes.guests"),
+        cell: (zone) =>
+          html`${this.#state(zone, false)}${
+            isOn(zone) && this.#needsCloud
+              ? html`<div part="choice">${t("table_codes.once_seated")}</div>`
+              : nothing
+          }`,
+      },
+      rowLinkColumn(t("table_codes.zone")),
+    ];
+    return html`<wt-data-table
+      aria-label=${t("table_codes.title")}
+      emptyMessage=""
+      .rows=${view?.zones ?? []}
+      .columns=${columns}
+      .loading=${!view && !this.readError}
+      .readError=${this.readError}
+      .rowKey=${({ id }: TableCodesZone) => id}
+      .phoneRow=${(zone: TableCodesZone) => ({
+        title: zone.name,
+        end: this.#state(zone, true),
+        detail: isOn(zone) ? t("table_codes.once_seated") : nothing,
+      })}
+      .rowHref=${zoneHref}
+      .rowClick=${(zone: TableCodesZone) => void this.#open(zoneHref(zone))}
+      .rowClickLabel=${({ name }: TableCodesZone) => name}
+      >${
+        view?.zones.length === 0
+          ? html`<wt-button slot="empty-action" variant="secondary" href="/venue-operations"
+              >${venueWord("nav.departments_zones")}</wt-button
+            >`
+          : nothing
+      }</wt-data-table
+    >`;
+  }
+
   override render() {
     return html`${parentLink({
         href: "/ways-to-order",
@@ -34,7 +218,20 @@ export class TableCodesPage extends LitElement {
         landmark: t("nav.ways"),
         back: () => void this.address?.write(clearedWay),
       })}
-      <div class="heading"><h1>${t("table_codes.title")}</h1></div>`;
+      <div class="heading">
+        <h1>${t("table_codes.title")}</h1>
+        ${this.#paper()}
+      </div>
+      <h2>${t("table_codes.from_phones")}</h2>
+      ${this.#zones()}${
+        this.view?.zones.some(isOn) && !this.#needsCloud
+          ? html`<div class="foot">
+              <wt-button variant="secondary" @click=${this.#openReplace}
+                >${t("table_codes.replace")}</wt-button
+              >
+            </div>`
+          : nothing
+      }`;
   }
 }
 
