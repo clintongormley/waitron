@@ -53,7 +53,7 @@ Searched `apps/server/src`, `apps/till/src`, `packages/core/src`, `docs` with `r
 | Reader declines, at once or later | The refund is recorded as declined, its correction is dropped, nothing is filed and the bill still asks 49.50. A correction with any of its money already back stays open (review finding 2) |
 | Reader does not answer | Payment refused (`bill.refund_in_progress`). When the answer comes, both are filed, or if it was declined the row above applies |
 | Same press repeated, or twice at once | Same answer, one refund, two corrections |
-| Refund given in two parts | No press leads to it: each opens its own correction and refunds the whole of it once. A correction a holder of `sale.rectify` opened without moving money can be refunded in parts, by card or in cash; both receipts then file on that holder's approval (final review, finding 1) |
+| Refund given in two parts | No press leads to it: each opens its own correction and refunds the whole of it once. A correction a holder of `sale.rectify` opened without moving money can be refunded in parts, by card or in cash. By card both receipts then file on that holder's approval; in cash the advance's files on that of the person giving the last part, who needs `sale.rectify` or a holder's PIN (ran at a table only; final review, finding 1) |
 
 ## What is filed
 
@@ -129,6 +129,9 @@ Main today: Counter files nothing and asks 49.50; table refuses (ran, both red).
 | The same, then Close without paying, Left unpaid, Pay later (finding 1, Counter and table) | all refused `advance.correction_open`; File now files both; then Close without paying leaves 54.50 unpaid |
 | **Still allowed:** advance refunded before the ticket prints | one correction only, no reopening |
 | **Still refused:** ticket fully paid; bill left unpaid; money moving on the ticket | `advance.taken_off_final_invoice`, or `order.payment_in_flight`; nothing filed |
+| A holder's correction given back in two parts, by reader and in cash (final review 1) | both receipts file; the bill is paid 54.50 |
+| Refund pressed after the box's clock stepped back past the ticket's time (final review 2) | asks no PIN; files on the waiter's approval on a later day |
+| A payment begun on the bill after the correction opened | the refund is refused `order.payment_in_flight`; the card company is not asked |
 | Core: a deduction reversal alone | accepted when closing a reopening, still refused otherwise |
 | Run and reported in the pull request, not committed | the random sequences below; on the prototype, goodwill of 52, 54.50, 55 and 60, and the €72 dish cut by 52, or given 48 back and then cut by 4 |
 
@@ -182,11 +185,11 @@ No new refusal. Two existing ones say "the table's bill", which is wrong for a C
 2. **Tables work the same as the Counter.** The 8 December spec, later than RA-D4 (25 November), says staff refund an advance "like any other" and "Waitron does the paperwork itself" (section 2.5). The pull request says in plain words that this replaces the owner's answer of 25 November.
 3. **A dead end is closed.** The card refund goes through, its filing is refused, staff then use Close without paying: the filing could never succeed, with 0.00 kept and 71.50 declared for ever. While that correction is open, Close without paying (`close-without-paying.ts`), Left unpaid (`unpaid-departure.ts`) and Pay later (`deferred-close.ts`) refuse `advance.correction_open`.
 
-**Core's approval rule is unchanged.** `authorizeAdvanceRefund` (`packages/core/src/correction-reopen.ts`) accepts one completed refund equal to the whole correction. This plan first widened it to the sum of several refunds, for a refund coming back in two parts. A press never needs it: it opens a correction and refunds the whole of it once, and a second refund against the same correction was refused in every state tried (declined, pending, back but not filed, filed). A holder's correction refunded in parts files on the holder's approval instead. The wider rule was built and then removed in a commit of its own, so A2333 can bring it back if it needs it.
+**Core's approval rule is unchanged.** `authorizeAdvanceRefund` (`packages/core/src/correction-reopen.ts`) accepts one completed refund equal to the whole correction. This plan first widened it to the sum of several refunds, for a refund coming back in two parts. A press never needs it: it opens a correction and refunds the whole of it once, and a second refund against the same correction was refused in every state tried (declined, pending, back but not filed, filed). A holder's correction refunded in parts files on the holder's approval by card, and on that of the person giving the last part in cash. The wider rule was built and then removed in a commit of its own, so A2333 can bring it back if it needs it.
 
 ```
 Land-check:
-product: 240-320
+product: 240-350
 tests: 850-950
 files:
 - packages/core/src/partial-correction-breakdown.ts

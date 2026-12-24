@@ -189,7 +189,7 @@ under payments on account, not under the dishes (D2 (a),
 So that a correction opened before the table's
 invoice cannot file a credit note after it, the table's invoice is held back while a correction of
 one of its advances is open: the payment that pays the bill off (refused before any card reader is
-asked), Print the bill, the unpaid departure, Close without paying on a printed bill, deferred close and an edit of the bill that would leave
+asked), Print the bill, the unpaid departure, Close without paying, deferred close and an edit of the bill that would leave
 it paid are refused with `advance.correction_open`; a reader payment started before the correction
 was opened keeps its money and issues no invoice; when the correction is closed or discarded, the
 table's invoice is issued if the bill is then paid off, under the device and person of the bill's
