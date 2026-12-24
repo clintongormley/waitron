@@ -204,6 +204,7 @@ async function correctKitchenBeforeLineEdits(
  * kitchen has not fired go on a new line, priced now, in that line's group and kitchen state (ruling
  * R12), a held one printing `+N` at the stations that have its group's HOLD paper; a held group the
  * edit empties is removed; the party's revision moves on.
+ * A joiningHeldLine has already left its old group’s paper. Print it on the new group’s paper only after its edits.
  */
 export async function applyLineEdits(
   tx: Transaction,
@@ -416,6 +417,7 @@ export async function applyLineEdits(
           parentLineId: parent.id,
           lineNo: ++nextLineNo,
           groupId: parent.groupId,
+          ...(parent.id === plan.joiningHeldLine ? { courseId: parent.courseId } : {}),
           creditedTo: parent.creditedTo,
           phoneId: parent.phoneId,
         });

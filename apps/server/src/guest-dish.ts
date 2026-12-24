@@ -147,7 +147,7 @@ export function changeGuestDish(
               );
               await tx
                 .update(workingOrderLines)
-                .set({ courseId, groupId, sentAt: null })
+                .set({ courseId, groupId, sentAt: null, sentNutrition: null })
                 .where(
                   or(eq(workingOrderLines.id, lineId), eq(workingOrderLines.parentLineId, lineId)),
                 );
