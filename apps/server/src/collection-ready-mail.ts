@@ -33,6 +33,7 @@ async function collections(tx: Transaction, now: Date, id?: string) {
       collectedAt: workingOrders.collectedAt,
       orderNumber: workingOrders.orderNumber,
       releasedAt: collectionSchedule.releasedAt,
+      wantedAt: collectionSchedule.wantedAt,
       email: collectionSchedule.email,
       language: collectionSchedule.language,
     })
@@ -66,9 +67,15 @@ async function collections(tx: Transaction, now: Date, id?: string) {
     rows.map((row) => row.id),
   );
   return rows.map((row) => {
-    const { counts } = progress.get(row.id)!;
+    const { counts, started } = progress.get(row.id)!;
     const canHandOver = canHandOverCounterOrder(row, counts);
-    return { ...row, ready: waitingOrderReady({ ...row, counts, canHandOver }) };
+    return {
+      ...row,
+      ready: waitingOrderReady(
+        { ...row, counts, canHandOver },
+        { started, wantedAt: row.wantedAt, now: now.getTime() },
+      ),
+    };
   });
 }
 

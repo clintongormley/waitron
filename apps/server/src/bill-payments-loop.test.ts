@@ -1705,15 +1705,17 @@ it("keeps a released drinks-only collection ready until handover without a kitch
   expect((await waiting())?.collection?.soldOut).toBeUndefined();
   await inTx(venue, (tx) => releaseCollection(tx, venue.cfg, id, due));
   expect(tickets()).toEqual([]);
-  await collectionReleaseJob({
-    db: venue.db,
-    cfg: venue.cfg,
-    now: () => due,
-    isPrimary: () => true,
-  }).pass({ now: due, signal: new AbortController().signal });
-  expect(
-    await venue.db.select().from(outgoingMail).where(eq(outgoingMail.subjectId, id)),
-  ).toMatchObject([{ kind: "collection_ready" }]);
+  const readyMail = async (now: Date) => {
+    await collectionReleaseJob({
+      db: venue.db,
+      cfg: venue.cfg,
+      now: () => now,
+      isPrimary: () => true,
+    }).pass({ now, signal: new AbortController().signal });
+    return venue.db.select().from(outgoingMail).where(eq(outgoingMail.subjectId, id));
+  };
+  expect(await readyMail(due)).toEqual([]);
+  expect(await readyMail(new Date(+due + 600_000))).toMatchObject([{ kind: "collection_ready" }]);
   expect(await waiting()).toMatchObject({
     canHandOver: true,
     readyAt: due.toISOString(),
