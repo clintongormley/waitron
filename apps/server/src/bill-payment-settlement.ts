@@ -232,7 +232,7 @@ interface ReadyBill {
   cancelled: boolean;
 }
 
-async function readyToIssue(
+export async function readyToIssue(
   tx: Transaction,
   workingOrderId: string,
   options: IssueOptions,
