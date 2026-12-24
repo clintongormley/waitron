@@ -2681,9 +2681,9 @@ it("routes the dish and extra by pickup period but stamps both at release", asyn
       { name: "Chips", customerName: "Hand-cut fries", kitchenName: "FRIES" },
       { name: "Cheese", customerName: "Mature cheddar", kitchenName: "CHED" },
     ]);
-    await tx.execute(sql`update products set unit_id=(select id from units where seed_key='g'),
+    await tx.execute(sql`update products set unit_id=(select id from units where seed_key='kg'),
       unit_price=0 where id=${cheese!}`);
-    await tx.execute(sql`update extra_list_items set portion=50000 where product_id=${cheese!}`);
+    await tx.execute(sql`update extra_list_items set portion=50 where product_id=${cheese!}`);
     const prep = await createOptionList(
       tx,
       {
