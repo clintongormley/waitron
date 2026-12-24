@@ -28,6 +28,8 @@
 5. Extend `overpaidBillAlertSource` and the order link allowlist in `alert-format.ts:145` for `bill.collection_refund_owed`. Show one ongoing row per cancelled collection from its first failed tender refund (`failedAt`) while money remains due. Count only that sale’s tender less completed tender refunds including tips. Exclude late bill payments. Test a late payment alongside a decline, initial pending without this row and a retry or partial repayment keeping the balance visible. No dismissal or new storage.
 6. The bell row states cancellation, order number and amount owed. Test the Dashboard link in `dashboard-app.test.ts`. Orders still shows Paid (`orders-list.ts:125`). Explain in the guide how staff use the number in Find on the till. Test decline → Find → ordinary full refund → emailed correction to zero and alert gone. Check a recorded manual repayment clears the same balance.
 
+For one card refund, `tender-refund-reservation.ts` passes the cancellation flag and `invoice-correction-legs.ts` accepts its tip. `give-back-press.ts` reports both amounts on repeat. `give-back.test.ts` checks receipt delivery after repayment.
+
 **Delivery.** Override print priority only for this cancellation, including recovery (`partial-corrective.ts:230–268`). Reuse `tender-refunds.test.ts:1607,1645` for the separate hour-old pending incident.
 
 **Landing.** G’s `2026-12-23-g-a2280-collection.md` PR4 at `47fae4829f`, staff split recommended in Claude’s `cancel-pr4.report`, with PR6’s till action assigned here. No starting database change, guest cancellation, pause or public ordering. Estimate including review changes (product and tests) is 210 and 285 for server cancellation and delivery, 140 and 105 for till and words, 70 and 60 for the alert. After G’s Later list, lane L review and lane P pass, request owner landing through the watcher.
@@ -51,6 +53,10 @@ files:
 - apps/server/src/collection-cancel.ts
 - apps/server/src/collection-cancel.test.ts
 - apps/server/src/give-back-api.ts
+- apps/server/src/give-back-press.ts
+- apps/server/src/invoice-correction-legs.ts
+- apps/server/src/tender-refund-reservation.ts
+- apps/server/src/give-back.test.ts
 - apps/server/src/give-back-plan.ts
 - apps/server/src/give-back.ts
 - apps/server/src/give-back-reader.ts

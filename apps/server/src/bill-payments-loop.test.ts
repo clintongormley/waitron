@@ -30,7 +30,8 @@ import { ordersWithUnfiledPayment } from "./till-sale.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { setReceiptContact } from "./testing/full-invoice-give-back.js";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
@@ -1850,13 +1851,18 @@ async function claimLatePayment(id: string, now: Date) {
   ).toMatchObject({ workingOrderId: id });
 }
 
-it.each([true, false])(
-  "requires the whole card payment including the tip to cancel a collection (late refund %s)",
-  async (late) => {
+it.each(["late refund", "now", "lost reply"])(
+  "requires the whole card payment including the tip to cancel a collection (%s)",
+  async (scenario) => {
+    await inTx(venue, (tx) => setReceiptContact(tx, "venue@example.test"));
+    onTestFinished(() => inTx(venue, (tx) => setReceiptContact(tx)));
+    const late = scenario === "late refund";
+    const lost = scenario === "lost reply";
     const sumup = Object.assign(new FakePaymentProvider(venue.db), { provider: "sumup" });
     using provider = vi.spyOn(venue.pool, "get").mockResolvedValue(sumup);
     void provider;
-    const { id } = await scheduledPayment(new Date(), false, 300);
+    const due = new Date(Date.now() + (lost ? 600_000 : 0));
+    const { id, tickets, recipient } = await scheduledPayment(due, false, 300);
     await settle();
     const [sale] = venue.db.all<{ saleId: string; way: string }>(
       sql`select t.sale_id as saleId, t.id as way from tenders t
@@ -1911,8 +1917,21 @@ it.each([true, false])(
         leg: randomUUID(),
       },
     };
-    const submit = () => send(venue.app, venue.cookie, "POST", url, body);
-    const result = await submit();
+    const invoiceEmailAvailable = () => Promise.resolve(true);
+    const app = venue.appWith({ invoiceEmailAvailable });
+    const submit = () => send(app, venue.cookie, "POST", url, body);
+    if (!late) {
+      expect(
+        await send(app, venue.cookie, "POST", url, { ...body, override: undefined }),
+      ).toMatchObject({
+        status: 403,
+        json: { code: "authorization.not_permitted" },
+      });
+      expect(await preview()).toMatchObject({ status: 200 });
+      expect(tickets()).toHaveLength(lost ? 0 : 1);
+    }
+    if (lost) sumup.scriptNextRefund({ made: "completed", answer: "throw" });
+    let result = await submit();
     const returned = venue.db.all(
       sql`select applied_amount, tip_amount from refunds where tender_id=${sale!.way}`,
     );
@@ -1922,7 +1941,45 @@ it.each([true, false])(
       return;
     }
     expect(result.status).toBe(200);
+    const correction = () =>
+      venue.db
+        .all(sql`select c.state, s.total, d.recipient, m.status as mail from invoice_corrections c
+      left join sales s on s.id=c.corrective_sale_id
+      left join invoice_deliveries d on d.sale_id=s.id and d.medium='email'
+      left join outgoing_mail m on m.subject_id=d.id and m.kind='invoice'
+      where c.original_sale_id=${sale!.saleId}`);
+    expect(tickets()).toEqual([]);
+    if (lost) {
+      expect(result.json).toMatchObject({ parts: [{ state: "pending" }, { state: "pending" }] });
+      expect(correction()).toEqual([{ state: "open", total: null, recipient: null, mail: null }]);
+      for (const mode of ["manual", "automatic"] as const)
+        expect(
+          await inTx(venue, (tx) => releaseCollection(tx, venue.cfg, id, due, mode)),
+        ).toBeNull();
+      expect(tickets()).toEqual([]);
+      await recoverTenderRefunds({
+        db: venue.db,
+        backend: venue.backend,
+        clock: venue.clock,
+        cfg: venue.cfg,
+        admission: testTradingAdmission(),
+        refundProviderFor: () => Promise.resolve(sumup),
+        invoiceEmailAvailable,
+      });
+      result = await submit();
+    }
     expect(await submit()).toMatchObject({ status: 200, json: result.json });
+    expect(sumup.refundCalls).toMatchObject([{ amount: "28.00" }]);
+    expect(correction()).toEqual([{ state: "filed", total: -2500, recipient, mail: "pending" }]);
+    expect(
+      venue.db.all(
+        sql`select requested_by, authorized_by from refunds where tender_id=${sale!.way}`,
+      ),
+    ).toEqual([{ requested_by: venue.operatorId, authorized_by: venue.operatorId }]);
+    expect(
+      venue.db.all(sql`select requested_by, authorized_by from invoice_corrections
+      where original_sale_id=${sale!.saleId}`),
+    ).toEqual([{ requested_by: venue.operatorId, authorized_by: venue.adminId }]);
     expect(result.json).toMatchObject({
       parts: [
         { kind: "extra", amount: "3.00", state: "completed" },
