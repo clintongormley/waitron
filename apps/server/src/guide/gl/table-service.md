@@ -208,7 +208,7 @@ Para obter unha copia dun tícket impreso,
 ábreo en **Busca unha conta ou tícket** e escolle **Imprime de novo**. Se queda outra conta por
 cobrar, preme **Cobra** co nome desa conta ou volve á mesa.
 
-Se non hai impresora asignada, **Pagado** indícao. Abre a ligazón da entrega para enviar o tícket por correo se está dispoñible. Se non se imprime nin se envía, aparece en **Alertas** do panel.
+Se non hai impresora asignada, **Pagado** indícao. Abre a ligazón da entrega para enviar o tícket por correo se está dispoñible. Se non se imprime nin se envía, aparece en **Avisos** do panel de control.
 
 Antes de cobrar, podes escoller **Usa unha factura completa**. Despois de cobrar, abre o tícket
 desde **⋮** → **Factura completa** na conta pagada ou desde **Busca unha conta ou tícket**.

@@ -190,7 +190,7 @@ Tria **Fes una factura completa** abans de cobrar. Per a una factura completa de
 **⋮** → **Factura completa** en el compte pagat o des de **Busca un compte o tiquet**. Si una modificació deixa un compte pagat, s’obri la finestra **Document per al client**. Tria **Tiquet**
 o **Factura completa** a la part de dalt de la finestra.
 
-Si no hi ha cap impressora assignada, **Cobrat** ho indica. Obri l’enllaç d’entrega per a enviar el tiquet per correu si pots. Si no s’imprimeix ni s’envia, apareix a **Alertes** del tauler.
+Si no hi ha cap impressora assignada, **Cobrat** ho indica. Obri l’enllaç d’entrega per a enviar el tiquet per correu si pots. Si no s’imprimeix ni s’envia, apareix en **Avisos** del tauler.
 
 Si és possible que una factura A4 no s’haja imprés, comprova la impressora que indica la finestra. Si encara
 la necessites, prem **Torna a imprimir**. Per a enviar-la a un altre lloc, tria **Impressora de factures**.
@@ -2012,8 +2012,8 @@ passa a **Cobra**.
 Amb les propines activades i un mitjà de pagament amb targeta disponible, **Deixar propina?** obri
 **El seu compte**, amb el total i les [propines suggerides](modules.md#payment-settings) del local.
 El client toca un percentatge per a tornar a **Cobra**, que mostra el compte i la propina. Amb **Un
-altre import**, el client introduïx el total, propina inclosa, i toca **Fet**. **Arrere** des d’**Un
-altre import** conserva el total escrit. En **El seu compte**, **Arrere** torna al compte, on el client
+altre import**, el client introduïx el total, propina inclosa, i toca **Fet**. **Tornar** des d’**Un
+altre import** conserva el total escrit. En **El seu compte**, **Tornar** torna al compte, on el client
 pot triar **Sense propina**.
 La propina es cobra amb el pagament amb targeta que ve a continuació. Un pagament en efectiu cobra
 només el compte, i **Un import** descarta la propina. Amb **Dividix a parts iguals** o **Plats**, la

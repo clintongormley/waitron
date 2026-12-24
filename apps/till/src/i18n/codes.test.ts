@@ -1667,7 +1667,7 @@ it.each([
 
 it("says in Galician that an advance was taken on account, not charged to the bill", () => {
   expect(codeMessage("bill.refund_of_advance", "gl-ES", { invoiceNumber: "A/12" })).toBe(
-    "Este pagamento cobrouse a conta e ten o seu propio tícket ou factura A/12. Non se pode devolver desde a conta.",
+    "Este pagamento a conta ten o seu propio tícket ou factura A/12. Non se pode devolver desde a conta.",
   );
 });
 

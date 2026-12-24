@@ -190,7 +190,7 @@ Tria **Fes una factura completa** abans de cobrar. Per obtenir una factura compl
 **⋮** → **Factura completa** al compte pagat o des de **Cerca un compte o tiquet**. Si un canvi deixa un compte liquidat, s’obre la finestra **Document per al client**. Tria **Tiquet**
 o **Factura completa** a la part superior de la finestra.
 
-Si no hi ha cap impressora assignada, **Cobrat** ho indica. Obre l’enllaç de lliurament per enviar el tiquet per correu si pots. Si no s’imprimeix ni s’envia, apareix a **Alertes** del tauler.
+Si no hi ha cap impressora assignada, **Cobrat** ho indica. Obre l’enllaç de lliurament per enviar el tiquet per correu si pots. Si no s’imprimeix ni s’envia, apareix a **Avisos** del tauler.
 
 Si no saps si s’ha imprès una factura A4, comprova la impressora que indica la finestra. Si encara et cal,
 prem **Torna a imprimir**. Per enviar-la a una altra impressora, tria **Impressora de factures**.
@@ -628,7 +628,7 @@ pregunten **Per què? (opcional)**. Toca un motiu o **Sense motiu**. Si no
 tens el permís **Fes devolucions en efectiu**, demana a algú que el tingui que introdueixi el seu PIN.
 
 Un plat de franc es pot retornar juntament amb l’últim plat pagat del compte. Aleshores, l’opció **Cancel·la i
-retorna** d’aquell plat l’inclou a **Es retorna amb el plat, de franc**, i l’import el té en compte.
+retorna** d’aquell plat l’inclou a **També es retiren els plats de franc**, i l’import el té en compte.
 Si cancel·les només un plat de franc, no es retorna cap import.
 
 **Cancel·la i retorna** només apareix si aquest dispositiu pot retornar el pagament. Si el client ha pagat
@@ -1871,14 +1871,14 @@ pantalla cap al client. **Omet** o **Fet** del client (**Sense propina** si s’
 Si les propines estan activades i es pot pagar amb targeta, **Deixar propina?** obre **El seu compte**, amb el total i les
 [propines suggerides](modules.md#payment-settings) del local. El client toca un percentatge per tornar a Cobra,
 que mostra el compte i la propina. Amb **Un altre import**, el client introdueix el total, propina inclosa,
-i toca **Fet**. **Enrere** des d’**Un altre import** conserva
-el total introduït. A **El teu compte**, **Enrere** et torna al compte, on el client pot triar **Sense propina**.
+i toca **Fet**. **Tornar** des d’**Un altre import** conserva
+el total introduït. A **El seu compte**, **Tornar** et torna al compte, on el client pot triar **Sense propina**.
 La propina es cobra amb el pagament amb targeta següent. Un pagament en efectiu només cobra el compte, i
 **Un import** treu la propina. Amb **Divideix a parts iguals** o **Plats**, la propina es reparteix entre els comensals.
 En una pantalla ampla, cobra a la columna de la comanda, a la dreta.
 Per sortir de **Cobra**, fes servir el botó o el gest de tornar enrere del navegador fins que tornis a la comanda
 del Taulell o al compte de la taula. Des de la part d’un comensal, Enrere et torna primer a **Divideix a parts iguals** o als
-plats triats a **Plats**, i des d’**El teu compte** d’un comensal, te’n torna al compte. Si has
+plats triats a **Plats**, i des d’**El seu compte** d’un comensal, te’n torna al compte. Si has
 introduït un import o el client ha deixat propina, tria **Continua editant** per quedar-te a Cobra o **Descarta** per sortir.
 Per tancar la càmera de codis QR i quedar-te a **Cobra**, torna enrere un cop al navegador.
 Si hi ha una finestra damunt de **Cobra**, com ara la llengua del tiquet o les dades de facturació, Enrere tanca la finestra i et deixa a **Cobra**.
