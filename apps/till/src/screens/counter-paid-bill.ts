@@ -144,6 +144,7 @@ export class CounterPaidBill {
     const buttons = this.#paid.buttons(store.id);
     return {
       ...buttons,
+      balance,
       waiting: buttons.waiting || balance === undefined,
       saves: !sent || store.dirty,
       onPress: (way) => void this.press(store.id, way),

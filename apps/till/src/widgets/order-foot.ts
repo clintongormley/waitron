@@ -2,6 +2,7 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { formMessageStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import { decimal, formatMoney } from "@waitron/shared";
+import type { BillBalance } from "../api/payments-api.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { CloseWay, PaidBillClose } from "../state/close-paid-bill.js";
 import { refusalPartStyles } from "./refusal-box.js";
@@ -58,8 +59,10 @@ export interface CounterFoot {
   readonly menuInSheet?: boolean;
   readonly sendLoading?: boolean;
   readonly busy: boolean;
-  /** As {@link OrderFoot.closes}; `saves` when Pay's checks and its save of the basket come first. */
-  readonly closes?: (ClosingFoot & { readonly saves: boolean }) | undefined;
+  /** As {@link OrderFoot.closes}; `saves` when Pay's checks and its save of the basket come first,
+   * and `balance` as read, whose payments the screen lists while Pay is gone. */
+  readonly closes?:
+    (ClosingFoot & { readonly saves: boolean; readonly balance?: BillBalance | null }) | undefined;
   /** The app's refusals: in the foot bar above its buttons, or above whatever else is drawn. */
   readonly message?: TemplateResult | typeof nothing;
 }

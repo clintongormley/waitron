@@ -14,6 +14,7 @@ import {
   invoiceOf,
   line,
   lock,
+  offers,
   paymentOf,
   resetBillPayDrafts,
   stubApi,
@@ -59,6 +60,8 @@ interface Setup {
   /** Whether the till may take orders, which also lets anyone on it close one that owes nothing. */
   takesOrders?: boolean;
   permissions?: string[];
+  /** The till's zone sends dishes before it takes payment. */
+  sendsFirst?: boolean;
 }
 
 /** A Counter till with one dish on its order, which owes nothing unless told otherwise. */
@@ -74,6 +77,7 @@ async function openCounter({
   unsaved = false,
   takesOrders = true,
   permissions = ["payment.take"],
+  sendsFirst = false,
 }: Setup = {}) {
   const dish: TillProduct = {
     id: "meal",
@@ -107,10 +111,19 @@ async function openCounter({
     ...invoiceOf(price),
     invoiceType: (order.invoiceType ?? "F2") as "F1" | "F2",
   };
+  const flow = sendsFirst ? ("ticket_then_pay" as const) : ("prepay" as const);
+  const menu = { ...offers, context: { ...offers.context, serviceMode: flow } };
+  const zones = deviceZonesFixture(["z1"]);
   const api = stubApi({
-    getDeviceZones: vi.fn().mockResolvedValue(deviceZonesFixture(["z1"])),
+    listDefaultZoneOffers: vi.fn(async () => menu),
+    listZoneOffers: vi.fn(async () => menu),
+    getDeviceZones: vi.fn().mockResolvedValue({
+      ...zones,
+      zones: zones.zones.map((zone) => ({ ...zone, serviceMode: flow })),
+    }),
     getTill: vi.fn().mockResolvedValue({
       ...till,
+      orderFlow: flow,
       deviceId: "dev-1",
       capabilities: [
         "take-cash",
@@ -129,6 +142,7 @@ async function openCounter({
           name: "Lunch",
           unitPriceGross: price,
           ...(sent ? { sentAt: "2026-12-24T10:00:00Z" } : {}),
+          ...(sendsFirst ? { sentAt: null, firedAt: null } : {}),
         }),
       ],
     })),
@@ -551,4 +565,89 @@ it("closes a sent order on a till without orders for someone who may take paymen
   await flush(other.el, 6);
   expect(counter(other.el).store.id).toBe(ID);
   expect(wayWords(other.el)).toEqual([]);
+});
+
+const viewPayments = (el: TillApp) =>
+  counter(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-view-payments]");
+const paidByCard = paymentOf({ id: "pay-1", method: "card", applied: "9.00" });
+
+it.each([true, false])(
+  "opens a paid sent order's payments, and their refund, beside its ways to close (takes orders: %s)",
+  async (takesOrders) => {
+    const refund = {
+      id: "refund-1",
+      paymentId: "pay-1",
+      submissionId: "submission-1",
+      appliedAmount: "9.00",
+      tipAmount: "0.00",
+      reason: "Charged twice",
+      state: "completed" as const,
+      createdAt: "2026-12-24T10:00:00Z",
+      completedAt: "2026-12-24T10:00:00Z",
+    };
+    const refunded = balanceOf({
+      workingOrderId: ID,
+      revision: 5,
+      status: "placed",
+      total: "9.00",
+      received: "0.00",
+      outstanding: "9.00",
+      payments: [{ ...paidByCard, left: "0.00", refunds: [refund] }],
+    });
+    const { el, api } = await openCounter({
+      sent: true,
+      takesOrders,
+      order: takesOrders ? {} : { canAddRound: false },
+      price: "9.00",
+      balance: { received: "9.00", payments: [paidByCard] },
+      permissions: ["payment.take", "sale.refund"],
+    });
+    Object.assign(api, {
+      refundBillPayment: vi.fn(async () => {
+        vi.mocked(api.getBillBalance).mockResolvedValue(refunded);
+        return { refund, balance: refunded };
+      }),
+    });
+    await ready(el);
+    const totals = counter(el).shadowRoot!.querySelectorAll(".bill-order-totals");
+    expect(totals).toHaveLength(1);
+    expect(viewPayments(el)?.checkVisibility()).toBe(true);
+    pastEarlyPress();
+    viewPayments(el)!.click();
+    const refundButton = () =>
+      dialog(el)?.shadowRoot!.querySelector<HTMLElement>('[data-payment-refund="pay-1"]');
+    const refundWindow = () => el.shadowRoot!.querySelector("till-bill-refund-dialog");
+    await expect.poll(refundButton).toBeTruthy();
+    expect(location.pathname).toMatch(/\/payment\/payments$/);
+    history.back();
+    await expect.poll(() => dialog(el)).toBeNull();
+    await ready(el);
+    viewPayments(el)!.click();
+    await expect.poll(refundButton).toBeTruthy();
+    refundButton()!.click();
+    await expect.poll(refundWindow).toBeTruthy();
+    emit(refundWindow()!, "bill-refund-continue", {
+      appliedAmount: "9.00",
+      tipAmount: "0.00",
+      reason: "Charged twice",
+    });
+    await expect.poll(refundWindow).toBeNull();
+    history.back();
+    await expect.poll(() => dialog(el)).toBeNull();
+    await expect.poll(() => words(el)[0]).toBe("Pay €9.00");
+    expect(closes(api)).toEqual([]);
+  },
+);
+
+it.each<[string, Setup["balance"], string]>([
+  ["owes", { received: "4.00", outstanding: "5.00" }, "Pay €5.00"],
+  ["is overpaid", { received: "11.00", outstanding: "-2.00", overpaid: "2.00" }, "Pay €0.00"],
+])("keeps the payments of a sent order that %s inside Pay", async (_, balance, pay) => {
+  const { el } = await openCounter({
+    sent: true,
+    price: "9.00",
+    balance: { ...balance, payments: [paidByCard] },
+  });
+  await expect.poll(() => words(el)).toEqual([pay, "Send"]);
+  expect(viewPayments(el)).toBeNull();
 });
