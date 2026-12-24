@@ -4,7 +4,9 @@ import { groupBy } from "./group-by.js";
 import { readPaymentsSettings } from "@waitron/payments";
 import { readHeldBillDiscounts } from "./bill-discounts-read.js";
 import { readBillBalance } from "./bill-balance.js";
-import { eq, sql } from "drizzle-orm";
+import { readGroups } from "./order-group-reads.js";
+import { kitchenCourses, workingOrders } from "@waitron/db";
+import { eq, sql, inArray } from "drizzle-orm";
 import { diningTables, parties, floorZones, tableMerges, type Transaction } from "@waitron/db";
 import type { FloorAnnotator } from "@waitron/module";
 import {
@@ -19,6 +21,7 @@ import {
   grossOf,
   sumDecimals,
   resolveSnapshotText,
+  resolveContentText,
   newCustomerPresentation,
   newCustomerText,
 } from "@waitron/shared";
@@ -152,6 +155,15 @@ export async function guestBillBalance(
   };
 }
 
+export async function heldCourseGroups(tx: Transaction, partyId: string) {
+  const targets = new Map<string, string>();
+  for (const group of await readGroups(tx, partyId)) {
+    if (group.state !== "held") continue;
+    for (const id of group.courseIds) if (!targets.has(id)) targets.set(id, group.id);
+  }
+  return targets;
+}
+
 async function guestCourses(
   tx: Transaction,
   billId: string,
@@ -243,6 +255,25 @@ async function guestCourses(
   const lists = new Map(
     offers.map((offer) => [offer.id, offerModifiers(offer, languages).options]),
   );
+  const [order] = await tx
+    .select({ partyId: workingOrders.partyId })
+    .from(workingOrders)
+    .where(eq(workingOrders.id, billId));
+  const held = order?.partyId
+    ? await heldCourseGroups(tx, order.partyId)
+    : new Map<string, string>();
+  const destinations = held.size
+    ? (
+        await tx
+          .select()
+          .from(kitchenCourses)
+          .where(inArray(kitchenCourses.id, [...held.keys()]))
+          .orderBy(kitchenCourses.displayOrder)
+      ).map(({ id, name, customerNames }) => ({
+        courseId: id,
+        name: resolveContentText(customerNames ?? {}, locale, languages.defaultLanguage) || name,
+      }))
+    : [];
   const groups = [...groupBy(dishes, (l) => l.courseId).values()];
   const courses = groups.map((group, i) => ({
     courseId: group[0]!.courseId,
@@ -300,6 +331,26 @@ async function guestCourses(
             : line.stationId && screensLive
               ? "not_started"
               : "sent";
+      const canChange =
+        settledPayments &&
+        money === "owed" &&
+        decimalToCents(amount) > 0 &&
+        !setMenu &&
+        !line.custom &&
+        !!offer &&
+        (state === "held" || state === "not_started") &&
+        screensLive &&
+        parts.every(
+          (part) =>
+            !part.servedAt &&
+            !part.cancelledQuantity &&
+            part.listUnitPriceGross === undefined &&
+            !net.has(part.id) &&
+            (part.stationId === null ||
+              (part.state === "queued" &&
+                part.changesAfterSending !== null &&
+                allowsChangeAfterSending(part.changesAfterSending, part.firedAt !== null))),
+        );
       return {
         lineId: line.id,
         name,
@@ -310,27 +361,8 @@ async function guestCourses(
         price: amount,
         state,
         mine: line.mine === true,
-        canChange:
-          settledPayments &&
-          money === "owed" &&
-          decimalToCents(amount) > 0 &&
-          !setMenu &&
-          !line.custom &&
-          !!offer &&
-          (state === "held" || state === "not_started") &&
-          screensLive &&
-          parts.every(
-            (part) =>
-              !part.servedAt &&
-              !part.cancelledQuantity &&
-              part.listUnitPriceGross === undefined &&
-              !net.has(part.id) &&
-              (part.stationId === null ||
-                (part.state === "queued" &&
-                  part.changesAfterSending !== null &&
-                  allowsChangeAfterSending(part.changesAfterSending, part.firedAt !== null))),
-          ),
-        moveTo: [],
+        canChange,
+        moveTo: canChange ? destinations.filter(({ courseId }) => courseId !== line.courseId) : [],
         money:
           decimalToCents(amount) === 0 && !(setMenu && chargedSets.has(setMenu)) ? "paid" : money,
         setMenu,
