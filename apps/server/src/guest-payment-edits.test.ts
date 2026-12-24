@@ -3,7 +3,7 @@ import { placeTableOrder } from "./guest-send.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
-import { kitchenCourses, floorZones } from "@waitron/db";
+import { adjustments, kitchenCourses, floorZones } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal } from "@waitron/shared";
@@ -57,17 +57,19 @@ it("keeps cash and the first phone's reservation covered when a waiter adds food
   const [original] = await rows();
   const courseId = randomUUID();
   await db.insert(kitchenCourses).values({ id: courseId, name: "Dessert", displayOrder: 1 });
-  const added = await send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/groups`, {
-    expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
-    submissionId: randomUUID(),
-    expectedPartyRevision: revisionOf(venue, partyId),
-    groups: [
-      {
-        release: "hold",
-        lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1", courseId }],
-      },
-    ],
-  });
+  const add = async (release: "hold" | "fire") =>
+    send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/groups`, {
+      expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+      submissionId: randomUUID(),
+      expectedPartyRevision: revisionOf(venue, partyId),
+      groups: [
+        {
+          release,
+          lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1", courseId }],
+        },
+      ],
+    });
+  const added = await add("hold");
   expect(added.status, JSON.stringify(added.json)).toBe(200);
   const extra = (await rows()).find((row) => row.id !== original!.id)!;
   const deps = { db, ring: other.ring, now: () => new Date(), cfg: venue.cfg, serving: () => true };
@@ -141,4 +143,24 @@ it("keeps cash and the first phone's reservation covered when a waiter adds food
   const removed = await waiterCancel(later.lineNo);
   expect(removed.status, JSON.stringify(removed.json)).toBe(200);
   expect((await rows()).map((row) => row.id)).toEqual([original!.id]);
+
+  expect((await add("fire")).status).toBe(200);
+  const started = (await rows()).find((row) => row.id !== original!.id)!;
+  const kept = await cancelItemHttp(
+    db,
+    venue.app,
+    venue.cookie,
+    billId,
+    started.lineNo,
+    undefined,
+    {
+      preparationStarted: true,
+      outcome: "keep_charge",
+    },
+  );
+  expect(kept.status, JSON.stringify(kept.json)).toBe(200);
+  expect((await rows()).map((row) => row.id)).toContain(started.id);
+  expect(await db.select().from(adjustments)).toContainEqual(
+    expect.objectContaining({ action: "cancel", chargeKept: true, preparationStarted: true }),
+  );
 });

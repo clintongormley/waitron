@@ -609,7 +609,7 @@ export async function cancelItem(
         await writeServiceCancellations(tx, families, operatorId, started);
         for (const [i, family] of freeFamilies.entries())
           await writeServiceCancellations(tx, [family], operatorId, freeStarted[i]!);
-        await whileOpen(() => bumpRevision(tx, [bill!.id]));
+        await whileOpen(() => bumpRevision(tx, [bill!.id], "fixed-online-allowed"));
         if (partyId !== null) await bumpPartyRevision(tx, partyId);
         await captureKitchenActivity(
           tx,
