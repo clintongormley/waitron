@@ -374,7 +374,7 @@ jobs:
             {"id":"test-fiscal-verifactu","count":4,"matrix":true,"enabled":${{ steps.classify.outputs.code == 'true' && steps.gates.outputs.fiscal_verifactu == 'true' }}},
             {"id":"test-ui","count":1,"matrix":false,"enabled":${{ steps.classify.outputs.code == 'true' && (steps.gates.outputs.ui == 'true' || steps.gates.outputs.ui_core == 'true') }}},
             {"id":"test-till","count":12,"server":9,"matrix":true,"enabled":${{ steps.classify.outputs.code == 'true' && steps.gates.outputs.till == 'true' }}},
-            {"id":"test-dashboard","count":6,"matrix":true,"enabled":${{ steps.classify.outputs.code == 'true' && steps.gates.outputs.dashboard == 'true' }}},
+            {"id":"test-dashboard","count":${{ steps.classify.outputs.full == 'true' && 7 || 6 }},"server":6,"matrix":true,"enabled":${{ steps.classify.outputs.code == 'true' && steps.gates.outputs.dashboard == 'true' }}},
             {"id":"test-setup","count":1,"matrix":false,"enabled":${{ steps.classify.outputs.code == 'true' && steps.gates.outputs.setup == 'true' }}},
             {"id":"test-customer-menu","count":1,"matrix":false,"enabled":${{ steps.classify.outputs.code == 'true' && steps.gates.outputs.customer_menu == 'true' }}},
             {"id":"test-venue-service","count":4,"matrix":true,"enabled":${{ steps.classify.outputs.code == 'true' && steps.gates.outputs.venue_service == 'true' }}},
@@ -2494,11 +2494,11 @@ jobs:
     timeout-minutes: 10
     needs: changes
     if: (needs.changes.outputs.code == 'true' && needs.changes.outputs.dashboard == 'true')
-    runs-on: ${{ (github.run_attempt == 1 && matrix.shard <= fromJSON(needs.changes.outputs.server_jobs || '{}')['test-dashboard'] || github.run_attempt != 1 && github.run_attempt == needs.changes.outputs.server_route_attempt && needs.changes.outputs.server_route == 'server') && vars.DISPOSABLE_TESTS_MODE == 'server' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.id == github.repository_id && github.event.pull_request.head.repo.full_name == github.repository)) && (vars.DISPOSABLE_TESTS_HEAD == '' || vars.DISPOSABLE_TESTS_HEAD == (github.event.pull_request.head.sha || github.sha)) && fromJSON(vars.DISPOSABLE_TESTS_HOSTED_ATTEMPTS || '{}')[github.run_id] != github.run_attempt && fromJSON(format('["self-hosted",{0}]', toJSON(format('{0}-{1}-{2}-{3}-test-dashboard-{4}', vars.DISPOSABLE_TESTS_LABEL_PREFIX || 'dt', github.repository_id, github.run_id, github.run_attempt, matrix.shard)))) || 'ubuntu-latest' }}
+    runs-on: ${{ matrix.shard <= 6 && (github.run_attempt == 1 && matrix.shard <= fromJSON(needs.changes.outputs.server_jobs || '{}')['test-dashboard'] || github.run_attempt != 1 && github.run_attempt == needs.changes.outputs.server_route_attempt && needs.changes.outputs.server_route == 'server') && vars.DISPOSABLE_TESTS_MODE == 'server' && (github.event_name != 'pull_request' || (github.event.pull_request.head.repo.id == github.repository_id && github.event.pull_request.head.repo.full_name == github.repository)) && (vars.DISPOSABLE_TESTS_HEAD == '' || vars.DISPOSABLE_TESTS_HEAD == (github.event.pull_request.head.sha || github.sha)) && fromJSON(vars.DISPOSABLE_TESTS_HOSTED_ATTEMPTS || '{}')[github.run_id] != github.run_attempt && fromJSON(format('["self-hosted",{0}]', toJSON(format('{0}-{1}-{2}-{3}-test-dashboard-{4}', vars.DISPOSABLE_TESTS_LABEL_PREFIX || 'dt', github.repository_id, github.run_id, github.run_attempt, matrix.shard)))) || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6]
+        shard: ${{ fromJSON(needs.changes.outputs.full == 'true' && '[1,2,3,4,5,6,7]' || '[1,2,3,4,5,6]') }}
     steps:
       - id: checkout
         name: Check out the code
@@ -2587,7 +2587,7 @@ jobs:
           pnpm --filter "@waitron/dashboard" ls --depth -1 --json \
             | node scripts/changed-packages.mjs runnable test:shard
           node scripts/run-with-deadline.mjs 360 --diagnostics -- pnpm --filter "@waitron/dashboard" test:shard --coverage.enabled=${{ needs.changes.outputs.full }} \
-            --shard=${{ matrix.shard }}/6 \
+            --shard=${{ matrix.shard }}/${{ strategy.job-total }} \
             --outputFile=.vitest-reports/blob-${{ matrix.shard }}.json \
             --reporter="$GITHUB_WORKSPACE/scripts/vitest-file-progress.mjs"
 
@@ -2889,7 +2889,7 @@ jobs:
 
       - id: download
         name: Download the dashboard coverage blobs
-        run: node scripts/download-coverage-blobs.mjs 'dashboard-blob-*' 'apps/dashboard/.vitest-reports' 6
+        run: node scripts/download-coverage-blobs.mjs 'dashboard-blob-*' 'apps/dashboard/.vitest-reports' 7
         timeout-minutes: 1
         continue-on-error: true
         env:
@@ -2902,7 +2902,7 @@ jobs:
 
       - name: Download the dashboard coverage blobs, second attempt
         if: steps.download.outcome == 'failure'
-        run: node scripts/download-coverage-blobs.mjs 'dashboard-blob-*' 'apps/dashboard/.vitest-reports' 6
+        run: node scripts/download-coverage-blobs.mjs 'dashboard-blob-*' 'apps/dashboard/.vitest-reports' 7
         timeout-minutes: 1
         env:
           GH_TOKEN: ${{ github.token }}
