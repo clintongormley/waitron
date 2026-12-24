@@ -297,6 +297,7 @@ it("reserves the sharing row while checking Cloud and explains the plan needed f
   await el.updateComplete;
   expect(root.querySelector("wt-placeholder")).toBeNull();
   await expect.poll(() => root.querySelector("wt-placeholder")).not.toBeNull();
+  expect(root.querySelector("wt-placeholder")!.getBoundingClientRect().height).toBe(44);
   read.reject({ code: "server.internal" });
   await expect
     .element(page.getByText("Could not check whether customers can order online."))

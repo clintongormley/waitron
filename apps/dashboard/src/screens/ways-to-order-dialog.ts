@@ -62,6 +62,9 @@ export class CollectionDialog extends LitElement {
       .checking {
         min-block-size: var(--wt-tap-min);
       }
+      .checking wt-placeholder {
+        block-size: var(--wt-tap-min);
+      }
       .online-live-link {
         overflow-wrap: anywhere;
         margin-inline-end: auto;
