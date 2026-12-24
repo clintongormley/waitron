@@ -62,7 +62,9 @@ export function counterFloorRow(order: RowOrder, now: number, options: CounterFl
     !options.ready &&
     due !== undefined &&
     (collection?.releasedAt ? Date.parse(collection.releasedAt) : now) - due >= 60_000;
-  const online = collection ? html`<span>${t("counter.online")}${SEPARATOR}</span>` : nothing;
+  const online = collection
+    ? html`<span class="online">${t("counter.online")}${SEPARATOR}</span>`
+    : nothing;
   const flags = collection?.soldOut
     ? html`<span class="collection-flags" data-preparation-alert="overdue"
         ><span class="lateness">${t("menu.sold_out")}: ${collection.soldOut.join(", ")}</span></span
@@ -231,6 +233,9 @@ export const counterListRowStyles = css`
   .counter-list-row .state .dishes {
     flex: 1 1 calc(var(--wt-space-5) + var(--wt-space-1));
     max-inline-size: max-content;
+  }
+  .counter-list-row .online + .dishes {
+    flex-basis: 14ch;
   }
   /* An ellipsis can hide a whole dish, including the first, but never just its amount. */
   .counter-list-row .dishes::before {
