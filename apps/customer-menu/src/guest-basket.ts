@@ -1,4 +1,11 @@
 import {
+  lineFor,
+  orderable,
+  restoreBasket,
+  type DishEntry,
+  type SavedEntry,
+} from "./customer-menu-basket.js";
+import {
   collectionValue,
   retryUntil,
   saveCollectionValue,
@@ -8,7 +15,7 @@ import type { CustomerMenuPage } from "./customer-menu-page.js";
 import { findSet, SetSelection, type GuestSet } from "./guest-set-menu.js";
 import { courseLabel } from "./customer-menu-dish.js";
 import { choiceCaution, extraCaution } from "./customer-menu-filters.js";
-import { defaults, pickKey, evaluate, type Picks, type Group } from "./guest-modifiers.js";
+import { defaults, pickKey, type Picks, type Group } from "./guest-modifiers.js";
 import {
   decimal,
   findGuestDish,
@@ -27,51 +34,6 @@ import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
 import { html, nothing } from "lit";
 
 type Dish = Extract<GuestMember, { kind: "product" }>;
-
-function lineFor(dish: Dish, picks: Picks, count: number) {
-  const variant = dish.variants.find((v) => v.variantId === picks.variant);
-  const { names, amounts, options, extras, missing, excess } = evaluate(
-    dish.modifiers,
-    picks,
-    count,
-  );
-  if (variant) names.unshift(variant.name);
-  amounts.push(grossOf(variant?.price ?? dish.price.min, String(count)));
-  const id =
-    variant || dish.modifiers.length
-      ? JSON.stringify([dish.menuItemId, picks.variant, options, extras])
-      : dish.menuItemId!;
-  return {
-    selection: {
-      kind: "dish",
-      quantity: count,
-      menuItemId: dish.menuItemId,
-      variantId: picks.variant ?? null,
-      options,
-      extras,
-    },
-    id,
-    dish,
-    count,
-    amount: sumDecimals(amounts),
-    names,
-    description: names.join(", "),
-    excess,
-    missing,
-  };
-}
-
-function orderable(dish: Dish) {
-  return (
-    dish.menuItemId &&
-    dish.counted &&
-    dish.variants.every((v) => v.variantId) &&
-    dish.modifiers.every((g) => g.listId)
-  );
-}
-
-type DishEntry = { offer: string; count: number; picks: Picks };
-type SavedEntry = DishEntry | { set: string; picks: SetSelection["picks"] };
 
 type SubmittedRow = {
   id: string;
@@ -146,7 +108,7 @@ export class GuestBasket {
         if (saved) this.#contact = saved;
       }
       const entries = JSON.parse(sessionStorage.getItem(storageKey) ?? "[]") as SavedEntry[];
-      this.#restore(menu, entries, this.#counts);
+      this.#nextSet = restoreBasket(menu, entries, this.#counts);
     } catch {
       this.#counts.clear();
     }
@@ -169,49 +131,6 @@ export class GuestBasket {
 
   #last?: { name: string; email: string; entries: SavedEntry[] };
   #removed = false;
-  #restore(
-    menu: PublicGuestMenu,
-    entries: SavedEntry[],
-    counts: Map<string, DishEntry | SetSelection>,
-  ) {
-    const lines: { dish: Dish | GuestSet; amount: ReturnType<typeof sumDecimals> }[] = [];
-    const repeating = entries === this.#last?.entries;
-    let nextSet = 0;
-    for (const entry of entries) {
-      if ("set" in entry) {
-        const set = findSet(menu.members, entry.set);
-        if (!set) continue;
-        const serving = new SetSelection(set, entry.picks);
-        const line = serving.line(set);
-        if (line) {
-          counts.set("set-" + ++nextSet, serving);
-          lines.push(line);
-        }
-      } else {
-        const dish = findGuestDish(menu.members, (item) => item.menuItemId === entry.offer);
-        if (
-          dish &&
-          (!repeating ||
-            (orderable(dish) &&
-              (dish.variants.length
-                ? dish.variants.some((v) => v.variantId === entry.picks.variant)
-                : !entry.picks.variant))) &&
-          Number.isInteger(entry.count) &&
-          entry.count > 0 &&
-          entry.count <= menu.ordering!.maxQuantity
-        ) {
-          const line = lineFor(dish, entry.picks, entry.count);
-          if (!line.missing && (!repeating || line.excess === undefined)) {
-            counts.set(line.id, entry);
-            lines.push(line);
-          }
-        }
-      }
-    }
-    if (counts === this.#counts) this.#nextSet = nextSet;
-    return lines;
-  }
-
   #previous = new Map<string, { dish: Dish | GuestSet; description: string; selection: object }>();
   private get storageKey() {
     return this.#key(this.edition);
@@ -432,7 +351,13 @@ export class GuestBasket {
       description: string;
       amount: ReturnType<typeof sumDecimals>;
     }[] = [];
-    for (const [id, entry] of this.#counts) {
+    const last =
+      collectionAt !== undefined && !closed && !this.#counts.size && !this.#removed
+        ? this.#last
+        : undefined;
+    const counts = last ? new Map<string, DishEntry | SetSelection>() : this.#counts;
+    const nextSet = last ? restoreBasket(menu, last.entries, counts, true) : 0;
+    for (const [id, entry] of counts) {
       if (entry instanceof SetSelection) {
         const set = findSet(menu.members, entry.menu.setMenuId!);
         const line =
@@ -466,6 +391,7 @@ export class GuestBasket {
           if (soldOut(dish) || names.length) unavailableLines.set(id, names);
         }
       }
+      if (last) continue;
       const latest = lines.at(-1);
       if (latest?.id === id) this.#previous.set(id, latest);
       else {
@@ -476,6 +402,8 @@ export class GuestBasket {
         }
       }
     }
+    const repeat = last ? lines.splice(0).filter(({ id }) => !unavailableLines.has(id)) : [];
+    if (last) unavailableLines.clear();
     const money = (amount: string) => formatMoney(amount, menu.language);
     const result = closed ? undefined : this.#check;
     for (const id of this.#rejected) if (!unavailableLines.has(id)) unavailableLines.set(id, []);
@@ -881,21 +809,20 @@ export class GuestBasket {
         </wt-foot-button-bar>`,
       };
     };
-    const last = pay && !closed && !this.#counts.size ? this.#last : undefined;
-    const repeat = last && this.#restore(menu, last.entries, new Map());
     const missing = this.#removed
       ? html`<wt-notice duration="0" lang=${language}>${text.dishesMissing}</wt-notice>`
       : nothing;
     return {
       again:
-        last && repeat && !this.#removed
+        last && repeat.length
           ? html`<button
-              class="set-menu"
+              class="set-menu order-again"
               lang=${language}
               @click=${(event: MouseEvent) => {
-                this.#restore(menu, last.entries, this.#counts);
+                this.#nextSet = nextSet;
+                for (const { id } of repeat) this.#counts.set(id, counts.get(id)!);
                 this.#removed = this.#counts.size !== last.entries.length;
-                sessionStorage.setItem("collection-contact", JSON.stringify(this.#contact));
+                saveCollectionValue("collection-contact", JSON.stringify(this.#contact));
                 this.#save();
                 this.refresh();
                 if (this.#counts.size) openOrder(event);
@@ -904,11 +831,11 @@ export class GuestBasket {
               <span
                 ><strong>${text.orderAgain}</strong
                 ><span class="description"
-                  >${repeat.map((line) => line.dish.name).join(", ")}</span
+                  >${repeat.map(({ count, dish }) => (count > 1 ? count + " × " + dish.name : dish.name)).join(", ")}</span
                 ></span
               >
               <strong class="set-price"
-                >${repeat.length ? money(toScale(sumDecimals(repeat.map((line) => line.amount)), 2)) : nothing}</strong
+                >${money(toScale(sumDecimals(repeat.map((line) => line.amount)), 2))}</strong
               >
             </button>`
           : this.#counts.size

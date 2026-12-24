@@ -231,6 +231,12 @@ export const customerMenuPageStyles = [
       grid-template-columns: repeat(4, minmax(0, 1fr));
       gap: var(--wt-space-2);
     }
+    .order-again {
+      border-color: var(--wt-color-border);
+    }
+    button.order-again strong {
+      font-size: var(--wt-text-control-font-size);
+    }
     button.set-menu {
       color: inherit;
     }
