@@ -314,9 +314,11 @@ Comes after PR 2, but ask the watcher for its place in the order first: it rebui
   - Line 2748: remove ", the last sentence in bold, naming "Find a bill or receipt"".
   - Line 2620, "first and already chosen", stays as it is: it is now true on the dashboard too.
 
+The tests came to 1,051 added lines, not the 650-950 estimated, because of the case of two people refunding the same bill and the refusals the watcher cleared on 24 December, 12:53.
+
 Land-check:
 product: 450-700
-tests: 650-950
+tests: 1051-1051
 files:
 - apps/server/src/alert-sources.test.ts
 - apps/server/src/overpaid-bill-alert.ts
