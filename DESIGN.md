@@ -312,10 +312,13 @@ Waitron's own weights are 400 (normal), 500 (medium) and 600 (bold), and the siz
 own. A venue's Appearance can set each of the four sizes and each of the three weights (from 400
 to 800) itself, and its text-size setting scales all of it.
 
-On the thermal roll (receipts, bills and kitchen tickets) every character is a 12 × 30 dot cell of
-Iosevka Term Bold drawn at 24 px, and a double-size line is 60 dots tall, so an accented capital
-keeps its accent's top (`packages/printing/src/glyphs.ts`, `raster-text.ts`). Owner, merging #6513,
-20 Dec 2026 (A2130).
+On the thermal roll (receipts, bills, kitchen tickets, order and bag slips, and equipment labels)
+text is Iosevka Term Bold. A normal character is a 12 × 30 dot cell drawn at 24 px. A double-size
+line is 60 dots tall, so an accented capital keeps its accent's top (owner, merging #6513, 20 Dec
+2026; A2130). Large text has smooth edges: every double-size character, and every digit of the
+collection number (up to 8 times the normal size), is drawn from the font at its own size, never
+enlarged from the small letter (`packages/printing/src/glyphs.ts`, `raster-text.ts`; owner, 24 Dec
+2026 13:01, "Yes, land it (Recommended)"; A2363, #7068).
 
 ### Named Rules
 
@@ -2757,13 +2760,14 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   that is less, a muted 14 px line centred in the foot, under the divider, says "€3.00 left to
   refund." («Quedan 3,00 € por devolver.»). No sentence says that a PIN is needed; it is asked for
   after Refund. The overpaid window lists the amount, the choices with no heading above them (the
-  group's name is spoken only), "Reason: Overpaid", then the keypad; Cancel is at the left. When
-  only part of a cash refund went through, its foot also says "Refunded €3.00 in cash."
-  («Devueltos 3,00 € en efectivo.») (words: owner, 24 Dec 2026). The foot's order is that sentence,
-  what is left, the red line, the buttons. On a short phone (390 x 640) the choices and keys are
-  44 px tall and closer together, so the whole amount and the last row of keys show together. Once
-  part of an overpayment has been refunded, the amount field is 44 px tall there too and the foot is
-  tighter, so its extra lines fit. In Find a bill the choice is its own step, a sheet on a phone and a window
+  group's name is spoken only), how a corrected receipt goes (below), then the keypad; Cancel is at
+  the left. When only part of a cash refund went through, its foot also says "Refunded €3.00 in
+  cash." («Devueltos 3,00 € en efectivo.») (words: owner, 24 Dec 2026). The foot's order is that
+  sentence, what is left, the red line, the buttons. On a short phone (390 x 640) the choices and
+  keys are 44 px tall and closer together, so the whole amount and the last row of keys show
+  together. Once part of an overpayment has been refunded, or while the field for an email address
+  shows, the amount field is 44 px tall there too and the foot is tighter, so the extra lines fit.
+  In Find a bill the choice is its own step, a sheet on a phone and a window
   on a wide till: the way back at the top, "Refund method", "Refund · €5.00" in small grey under it,
   the choices, and Refund alone at the right of the foot. A payment's own Refund uses the same
   choices within that payment, so a card payment's also starts on Cash. From a receipt, the choice
@@ -2799,6 +2803,32 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   Refund starting on Cash: owner, 23 Dec 2026 11:35, "Land it (Recommended)". Find's sheet and
   window: the watcher, 23 Dec 2026 02:33. The rest is from the plan, lane H and lane P's reads, not
   owner decisions; A2256, #6893.)
+  **How the corrected receipt goes:** when refunding the whole extra on a reopened bill will correct
+  its receipt, and the device has no receipt printer or the last receipt was emailed, the overpaid
+  window shows "Print receipt | Email receipt" («Imprimir ticket | Enviar por correo») between the
+  ways to refund and the keypad. It starts on Print, or on Email with the known address filled in.
+  No reason is shown. "Email for the receipt" is required; a wrong or empty one gets its red
+  sentence on the first press and greys Refund until it is valid. A device that may not print shows
+  the address alone, with no star, and an empty one refunds. A full invoice's correction has the
+  small heading "Invoice correction" («Corrección de factura») and Pay's words, "Print invoice |
+  Email invoice" and "Email for the invoice". Where neither way works, a quiet line says so, "The
+  receipt cannot be printed or emailed." or, for a full invoice, "This device cannot print the
+  invoice correction, and it cannot be emailed.", and nothing repeats it after the refund. Nothing
+  about a missing printer is said before the press. Refund gives the money back at the first press;
+  if the receipt was then neither printed nor emailed, Customer document opens with a red line
+  directly above Send by email naming the printer's fault: none assigned, none available, switched
+  off, or could not print. On a device that may not print, that line is "The receipt cannot be
+  printed or emailed." when a typed address could not be used, or "Receipt not sent" when the sheet
+  never asked. After Send by email the window says "Sending the receipt.", then "Emailed to
+  ana@example.com". A receipt nobody sends is listed under Alerts. When the box emailed an address
+  that was not on screen, the refund's own sentence ends "The correction is being emailed to
+  anna@example.com.", for a receipt and a full invoice alike; at the Counter the whole sentence
+  stays over the new sale. Held sideways, the whole address comes into view when the window opens on
+  Email and when Email is chosen. (Drawings `~/waitron-campaign-l/receipts/a2011/drawings/`
+  `d2-refund-*`: owner, 22 Dec 2026 08:52, "Yes, build them (Recommended)". Their red line before a
+  press is not built: owner, 22 Dec 2026 08:53, "After a press (Recommended)". The money first, then
+  the window about the printer: owner, 24 Dec 2026 10:23, "Give it back, then say so (Recommended)".
+  The rest is from the plan and lane P's reads, not owner decisions; A2011, #6981.)
   Next works until its first press. Pressed with no dish ticked under Which dishes? (marked *, in
   the same small muted label as Why and Refund), it puts 'Choose at least one item.' in red under
   the list, moves the cursor to the list, whose focus ring runs 4 px round it, and greys Next until a
