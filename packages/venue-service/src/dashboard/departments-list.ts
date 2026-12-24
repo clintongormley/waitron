@@ -35,6 +35,7 @@ import {
 import { DepartmentsZonesDrag, type ZonePlacement } from "./departments-zones-drag.js";
 import { format } from "./hours-view.js";
 import { t } from "./strings.js";
+import { zonePath } from "./zone-paths.js";
 import { counterZoneRefusal } from "./refusal.js";
 import { phoneDepartmentBandStyles } from "./phone-department-band.styles.js";
 import { periodsPath, specialDayPainterPath } from "./opening-hours-paths.js";
@@ -46,7 +47,7 @@ type PolicyField = "orderStart" | "paidWhen";
 const rowHref = (row: DepartmentZoneRow) =>
   row.kind === "department"
     ? `/venue-operations/department/${encodePathSegment(row.id)}`
-    : `/venue-operations/department/${encodePathSegment(row.departmentId)}/view/zones/zone/${encodePathSegment(row.id)}`;
+    : zonePath(row.departmentId, row.id);
 
 function setupIssue(content: unknown) {
   return html`<span part="setup-issue"><span>${content}</span></span>`;

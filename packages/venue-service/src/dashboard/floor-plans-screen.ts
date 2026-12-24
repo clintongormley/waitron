@@ -61,6 +61,7 @@ import { guideHref } from "./help-guide.js";
 import { periodPath, periodsPath } from "./opening-hours-paths.js";
 import { refusalOf } from "./refusal.js";
 import { t } from "./strings.js";
+import { layoutPath } from "./zone-paths.js";
 
 type Department = FloorPlanSetsModel["departments"][number];
 type FloorPlanSet = Department["sets"][number];
@@ -77,10 +78,6 @@ type Deletion = SetTarget & {
 };
 
 const PAGE = "/floor-plans";
-
-export function layoutPath(setId: string, zoneId: string): string {
-  return `/floor-plan/set/${encodeURIComponent(setId)}/zone/${encodeURIComponent(zoneId)}?back=${encodeURIComponent(PAGE)}`;
-}
 
 const swatchColours = unsafeCSS(
   Object.entries(CALENDAR_COLOUR_TOKENS)
@@ -486,7 +483,7 @@ export class FloorPlansScreen extends LitElement {
     if (this.readOnly) return html`<div class="zone-row">${content}</div>`;
     return html`<a
       class="zone-row"
-      href=${layoutPath(set.id, zone.id)}
+      href=${layoutPath(set.id, zone.id, PAGE)}
       aria-label=${this.zoneLinkLabel(department, set, zone)}
       >${content}<wt-icon name="chevron-right" aria-hidden="true"></wt-icon
     ></a>`;
@@ -594,14 +591,14 @@ export class FloorPlansScreen extends LitElement {
       .columns=${columns}
       .emptyMessage=${t(this.readOnly ? "floor_plans.no_sets" : "floor_plans.add_first_set")}
       .phoneRow=${phoneRow}
-      .rowKey=${({ set, zone }: SetRow) => (zone ? layoutPath(set.id, zone.id) : set.id)}
+      .rowKey=${({ set, zone }: SetRow) => (zone ? layoutPath(set.id, zone.id, PAGE) : set.id)}
       .rowParent=${({ set, zone }: SetRow) => (zone ? set.id : null)}
       .rowJoinsParent=${({ zone }: SetRow) => zone !== undefined}
       .rowActivation=${({ zone }: SetRow) => (zone && !this.readOnly ? "click" : "none")}
-      .rowHref=${({ set, zone }: SetRow) => (zone ? layoutPath(set.id, zone.id) : null)}
+      .rowHref=${({ set, zone }: SetRow) => (zone ? layoutPath(set.id, zone.id, PAGE) : null)}
       .rowClick=${({ set, zone }: SetRow) => {
         if (!zone) return;
-        const href = layoutPath(set.id, zone.id);
+        const href = layoutPath(set.id, zone.id, PAGE);
         const guard = navigationGuardFor(window);
         if (guard) void guard.write(href);
         else location.assign(href);

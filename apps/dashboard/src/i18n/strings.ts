@@ -34,6 +34,8 @@ import { catalanMenuStructure, valencianMenuStructure } from "./strings/menu-str
 import { catalanSetMenus, valencianSetMenus } from "./strings/set-menus.js";
 import { catalanMenuEditor, valencianMenuEditor } from "./strings/menu-editor.js";
 import { catalanFloorPlanEditor, valencianFloorPlanEditor } from "./strings/floor-plan-editor.js";
+import { catalanTableCodes, valencianTableCodes } from "./strings/table-codes.js";
+import { galicianTableCodes } from "./strings/table-codes-gl.js";
 import { galicianFloorPlanEditor } from "./strings/floor-plan-editor-gl.js";
 import { galicianAppearance } from "./strings/appearance-gl.js";
 import { catalanAppearance, valencianAppearance } from "./strings/appearance.js";
@@ -1774,6 +1776,11 @@ export const en = {
   "venue_privacy.notice_url_help_guide": "Privacy notice templates",
   "nav.group.online": "Online ordering",
   "nav.ways": "Ways to order",
+  "table_codes.title": "Table QR codes",
+  "table_codes.guests": "Guests can order",
+  "table_codes.off": "Off",
+  "table_codes.print": "Print codes…",
+  "table_codes.no_address": "The public address is not ready.",
   "collection.title": "Collection",
   "collection.way": "Way",
   "collection.payment": "Paid",
@@ -7221,6 +7228,11 @@ export const es: Record<StringKey, string> = {
   "nav.group.reports": "Ventas e impuestos",
   "nav.group.online": "Pedidos en línea",
   "nav.ways": "Formas de pedir",
+  "table_codes.title": "Códigos QR de las mesas",
+  "table_codes.guests": "Los clientes pueden pedir",
+  "table_codes.off": "No",
+  "table_codes.print": "Imprimir códigos…",
+  "table_codes.no_address": "La dirección pública aún no está disponible.",
   "collection.title": "Recogida",
   "collection.way": "Forma",
   "collection.payment": "Pago",
@@ -11090,6 +11102,7 @@ export const regionalDashboardCatalogues = {
     ...galicianLanguageSettings,
     ...galicianAppearance,
     ...galicianFloorPlanEditor,
+    ...galicianTableCodes,
   },
   "ca-ES": {
     ...catalanFloorPlanEditor,
@@ -11125,6 +11138,7 @@ export const regionalDashboardCatalogues = {
     ...catalanDiagnostics,
     ...catalanAlerts,
     ...catalanBoxStatus,
+    ...catalanTableCodes,
   },
   "ca-ES-valencia": {
     ...valencianFloorPlanEditor,
@@ -11160,6 +11174,7 @@ export const regionalDashboardCatalogues = {
     ...valencianDiagnostics,
     ...valencianAlerts,
     ...valencianBoxStatus,
+    ...valencianTableCodes,
   },
 };
 
