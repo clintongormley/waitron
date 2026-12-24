@@ -30,6 +30,9 @@ import {
   MediaQueryController,
   saveFile,
   baseStyles,
+  billHistoryStyles,
+  billPayBalance,
+  paymentHistory,
   currentContentLanguages,
   TickingClock,
 } from "@waitron/ui";
@@ -45,6 +48,7 @@ import type {
   OrderDeliveries,
   OrderDeliveryAttempt,
   OrderDetailDto,
+  OrderMoney,
   OrderInvoiceReferenceDto,
   OrderRefundDto,
   OrderRowDto,
@@ -266,6 +270,7 @@ export class OrderDetailDialog extends LitElement {
   static override styles = [
     baseStyles,
     FirstListRead.styles,
+    billHistoryStyles,
     dashboardReadNoticeStyles,
     css`
       .read-kept > .first-read-notice.inline {
@@ -305,6 +310,7 @@ export class OrderDetailDialog extends LitElement {
   /** The session holds `report.export`, which the PDF download and email need. */
   @property({ attribute: false }) mayExport = false;
   @property({ attribute: false }) canInspectInvoices = false;
+  @state() private balance: OrderMoney | null = null;
   @state() private detail: OrderDetailDto | null = null;
   @property({ attribute: false }) listFailure?: ReturnType<typeof dashboardReadError> & {
     retry: () => Promise<unknown>;
@@ -336,10 +342,14 @@ export class OrderDetailDialog extends LitElement {
       }
       this.failure = { error };
     },
+    () => {
+      this.failure = null;
+    },
   );
 
   override willUpdate(changed: PropertyValues<this>): void {
     if (!changed.has("orderId")) return;
+    this.#clearMoney();
     this.detail = null;
     this.failure = null;
     this.refusal = null;
@@ -348,12 +358,26 @@ export class OrderDetailDialog extends LitElement {
     if (this.orderId === null) this.#queries.release("getOrder");
     else void this.#load();
   }
+  #clearMoney() {
+    this.#queries.release("getOrderMoney");
+    this.balance = null;
+  }
+
   #load() {
     return this.#queries
       .watch("getOrder", [this.orderId!], (detail) => {
         this.failure = null;
         this.detail = detail;
         this.#syncReread();
+        if (detail.row.kind !== "bill" || detail.row.status !== "paid") {
+          this.#clearMoney();
+          return;
+        }
+        void this.#queries
+          .watch("getOrderMoney", [detail.row.id], (balance) => {
+            this.balance = balance;
+          })
+          .catch(() => undefined);
       })
       .catch(() => undefined);
   }
@@ -562,6 +586,14 @@ export class OrderDetailDialog extends LitElement {
           notice,
           detail
             ? html`
+                ${
+                  this.balance
+                    ? html`<section class="payments">
+                        ${billPayBalance(this.balance, currentLocale())}
+                        ${paymentHistory(this.balance, currentLocale(), this.balance.timeZone)}
+                      </section>`
+                    : nothing
+                }
                 <section>
                   <h3>${t("orders.detail.lines")}</h3>
                   <ul>
@@ -609,12 +641,16 @@ export class OrderDetailDialog extends LitElement {
                     }
                   </ul>
                 </section>
-                <section>
-                  <h3>${t("orders.detail.payments")}</h3>
-                  <ul>
-                    ${detail.tenders.map((tender) => (tender.method === "deferred" ? html`<li>${t("orders.detail.deferred_payment")} ${money(tender.amount)}</li>` : html`<li>${tender.method === "cash" ? t("orders.detail.cash") : t("orders.detail.card")} ${money(tender.amount)} · ${fill("orders.detail.tip", { amount: money(tender.tip) })}${tender.refunds?.map((refund) => refundLine(tender.method, refund))}</li>`))}${detail.payments.map((payment) => html`<li>${t(PAYMENT_METHODS[payment.method] ?? "orders.detail.card")} ${money(payment.applied)} · ${fill("orders.detail.tip", { amount: money(payment.tip) })} · ${stateLabel(payment.state, PAYMENT_STATES)} · ${t("orders.detail.before_invoice")} · ${date(payment.createdAt)}${payment.refunds.map((refund) => refundLine(payment.method, refund))}</li>`)}
-                  </ul>
-                </section>
+                ${
+                  this.balance
+                    ? nothing
+                    : html`<section>
+                        <h3>${t("orders.detail.payments")}</h3>
+                        <ul>
+                          ${detail.tenders.map((tender) => (tender.method === "deferred" ? html`<li>${t("orders.detail.deferred_payment")} ${money(tender.amount)}</li>` : html`<li>${tender.method === "cash" ? t("orders.detail.cash") : t("orders.detail.card")} ${money(tender.amount)} · ${fill("orders.detail.tip", { amount: money(tender.tip) })}${tender.refunds?.map((refund) => refundLine(tender.method, refund))}</li>`))}${detail.payments.map((payment) => html`<li>${t(PAYMENT_METHODS[payment.method] ?? "orders.detail.card")} ${money(payment.applied)} · ${fill("orders.detail.tip", { amount: money(payment.tip) })} · ${stateLabel(payment.state, PAYMENT_STATES)} · ${t("orders.detail.before_invoice")} · ${date(payment.createdAt)}${payment.refunds.map((refund) => refundLine(payment.method, refund))}</li>`)}
+                        </ul>
+                      </section>`
+                }
                 ${
                   detail.party
                     ? html`<section>

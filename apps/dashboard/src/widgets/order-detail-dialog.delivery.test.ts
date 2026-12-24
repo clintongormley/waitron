@@ -95,9 +95,19 @@ type Stubbed = DashboardApi & {
 };
 
 function stubApi(detail: OrderDetailDto, overrides: Record<string, unknown> = {}): Stubbed {
+  const getOrderMoney = async () => ({
+    total: detail.row.total,
+    received: detail.row.total,
+    tips: "0.00",
+    reserved: "0.00",
+    outstanding: "0.00",
+    overpaid: "0.00",
+    payments: [],
+  });
   return {
+    getOrderMoney,
     getOrder: vi.fn().mockResolvedValue(detail),
-    background: { getOrder: vi.fn().mockResolvedValue(detail) },
+    background: { getOrderMoney, getOrder: vi.fn().mockResolvedValue(detail) },
     liveData: new LiveData(),
     downloadOrderInvoicePdf: vi.fn().mockResolvedValue(new Blob(["%PDF"])),
     requestOrderEmailDelivery: vi.fn().mockResolvedValue(attempt({ medium: "email" })),

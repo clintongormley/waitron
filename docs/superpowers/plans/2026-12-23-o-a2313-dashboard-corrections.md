@@ -175,6 +175,8 @@ Land-check:
 product: 420-600
 tests: 400-540
 files:
+- apps/dashboard/src/api/client-routes.test.ts
+- apps/dashboard/src/api/live-queries.ts
 - apps/dashboard/src/api/orders-api.ts
 - apps/dashboard/src/api/reporting-api.ts
 - apps/dashboard/src/dashboard-app.test.ts

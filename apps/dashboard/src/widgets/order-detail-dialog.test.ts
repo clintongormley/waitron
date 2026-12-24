@@ -1336,3 +1336,79 @@ it("says who closed a party when the closer was not recorded", async () => {
     fill("orders.detail.closed_by", { name: t("orders.staff_unknown") }),
   );
 });
+
+it("starts a paid bill with its balance and one payment history and clears both on switching orders", async () => {
+  setLocale("en-GB");
+  const api = {
+    liveData: new LiveData(),
+    getOrder: async (id: string) =>
+      id === "bill-1"
+        ? { ...detail, row: { ...detail.row, status: "paid" } }
+        : { ...detail, row: { ...detail.row, id } },
+    getOrderMoney: async (id: string) => ({
+      total: "30.00",
+      received: "35.00",
+      tips: "0.00",
+      outstanding: "0.00",
+      reserved: "0.00",
+      overpaid: id === "bill-1" ? "5.00" : "0.00",
+      payments: [
+        {
+          id: "p",
+          method: "card",
+          entry: "reader",
+          state: "received",
+          cardLast4: "0007",
+          applied: "35.00",
+          tip: "0.00",
+          refunds: [],
+          createdAt: detail.row.at,
+          receivedAt: detail.row.at,
+        },
+      ],
+    }),
+  } as unknown as DashboardApi;
+  const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+    api,
+    orderId: "bill-1",
+  });
+  const root = el.shadowRoot!;
+  await expect
+    .poll(() => root.querySelector("[data-pay-overpaid]")?.textContent ?? "")
+    .toContain("5.00");
+  expect(root.querySelector("section [data-history]")?.closest("section")).toBe(
+    root.querySelector("section"),
+  );
+  expect(root.querySelector("wt-menu-row")?.label).toContain("0007");
+  expect(root.textContent).not.toContain("Wrong card");
+  el.orderId = "bill-2";
+  await expect.poll(() => root.textContent).toContain("Wrong card");
+  expect(root.querySelector("[data-pay-balance], [data-history]")).toBeNull();
+});
+
+it("clears a failed balance read when a kept tip arrives without a new order read", async () => {
+  const liveData = new LiveData();
+  const api = {
+    liveData,
+    getOrder: async () => ({ ...detail, row: { ...detail.row, status: "paid" } }),
+    getOrderMoney: vi.fn().mockRejectedValueOnce(new Error()).mockResolvedValue({
+      total: "30.00",
+      received: "30.00",
+      tips: "5.00",
+      reserved: "0.00",
+      outstanding: "0.00",
+      overpaid: "0.00",
+      payments: [],
+    }),
+  } as unknown as DashboardApi;
+  const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+    api,
+    orderId: "bill-1",
+  });
+  const root = el.shadowRoot!;
+  const failure = () => root.querySelector("[data-first-read-failed]");
+  await expect.poll(failure).not.toBeNull();
+  liveData.invalidate([{ type: "bill_kept_tips", id: "tip" }]);
+  await expect.poll(() => root.querySelector("[data-pay-tip-total]")).not.toBeNull();
+  expect(failure()).toBeNull();
+});
