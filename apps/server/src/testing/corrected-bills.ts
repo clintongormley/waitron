@@ -17,6 +17,7 @@ import { SimulatorPaymentProvider } from "@waitron/payments";
 import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
 import { readBillBalance } from "../bill-balance.js";
 import { readBillEditState } from "../bill-editing.js";
+import { closeReopenedBill } from "../bill-reopen-close.js";
 import { reopenBill } from "../bill-reopen.js";
 import type { GiveBackLine } from "../give-back-read.js";
 import { payForItems, previewPayForItems, type ItemPick } from "../pay-for-items.js";
@@ -26,6 +27,7 @@ import { readTransactionReceipt } from "../transaction-receipt.js";
 import { readOrderRevision } from "../working-order-context.js";
 import { takeBillPayment } from "./bill-payment-fixture.js";
 import { send, type BillVenue } from "./bill-venue.js";
+import { cancelItemForTest } from "./cancel-line.js";
 import { correctCustomer, replaceRefused } from "./customer-fix.js";
 import { ask, giveBackBody } from "./full-invoice-give-back.js";
 import { placeGroups } from "./group-submit-fixture.js";
@@ -43,6 +45,7 @@ import {
   setupSetMenuSpecVenue,
   specDeps,
   specPayRequest,
+  specRows,
   type SpecVenue,
 } from "./set-menu-spec-fixture.js";
 
@@ -70,7 +73,7 @@ const HARBOUR = { taxId: "B12345674", legalName: "Harbour Foods", countryCode: "
 const HARBOUR_ADDRESS = "2 Main Street, 28013 Madrid, Madrid";
 
 /** The set-menu spec venue with its dishes, a Ham the Daily menu lists at 3.00 more, the Lunch menu's
- * Lemonade and four oddly priced dishes on the full menu, and a clock a test can put wrong. */
+ * Lemonade, four oddly priced dishes and a free one on the full menu, and a clock a test can put wrong. */
 export async function setupCorrectedBills(db: Database): Promise<CorrectedBillVenue> {
   const spec = await setupSetMenuSpecVenue(db);
   const { venue } = spec;
@@ -90,6 +93,7 @@ export async function setupCorrectedBills(db: Database): Promise<CorrectedBillVe
     Figs: await addSpecDish(spec, "Figs", "3.35"),
     Coffee: await addSpecDish(spec, "Coffee", "1.45"),
     Cake: await addSpecDish(spec, "Cake", "4.95"),
+    "Tap water": await addSpecDish(spec, "Tap water", "0.00"),
   };
   offers.Lemonade = await offerOnFullMenu(spec, (await addSpecLunch(spec)).lemonadeId);
   await db.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, 28001 Madrid" });
@@ -306,6 +310,26 @@ export function correctedBills(current: () => CorrectedBillVenue) {
           await readOrderRevision(tx, bill.tabId),
           venue.operator,
         ),
+      );
+    },
+
+    /** Cancels the reopened bill's dish `lineId` whole, its charge taken off. */
+    cancel(bill: Bill, lineId: string) {
+      const { spec, venue } = current();
+      return inTx(venue, async (tx) => {
+        const line = (await specRows(spec, bill.tabId)).find(({ id }) => id === lineId)!;
+        const by = venue.operator.personId;
+        await cancelItemForTest(tx, venue.cfg, bill.tabId, line.lineNo, undefined, by);
+      });
+    },
+
+    /** Closes the reopened bill, taking no money. */
+    close({ tabId }: Bill) {
+      const { venue } = current();
+      return inTx(venue, (tx) =>
+        closeReopenedBill(tx, deps(), venue.cfg, tabId, "printed", {
+          personId: venue.operator.personId,
+        }),
       );
     },
 

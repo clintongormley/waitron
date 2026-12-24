@@ -39,13 +39,16 @@ _2026-12-02: the paper keeps every invoiced line, a served dish given back showi
 to 100 % (the owner's rule, relayed by the watcher at 18:20; built as A1642 Task 8a). The documents'
 totals below are unchanged; "2 chips, 6 €" reads as the bill with the beer discounted in full._
 
-_2026-12-23 (A1950): replaces "keeps every invoiced line" for a bill corrected by reopening it. The paper
-of a correction by substitution lists the dishes that were on the bill when it was filed, not one moved to
-another bill by then; a dish left on the bill at 100 % off still prints, and one cancelled off the printed
-bill, which stays on it charging nothing, prints at 0.00 with no discount beneath it. A paper that counts
-money given back, or whose correction kept no lines, still keeps every invoiced line, with what was given
-back as a discount. A replacement repeats the invoice as it was issued, and a correction by differences lists
-only its own change._
+_2026-12-23, revised 2026-12-24 (A1950, approved by the owner on 23 December): replaces "keeps every
+invoiced line" for a bill corrected by reopening it. The paper of a correction by substitution lists only the
+dishes still on the bill when it was filed: not one moved to another bill by then, nor one cancelled off the
+bill, which the bill itself holds at no charge. A dish given away or discounted to nothing still prints, with
+its price and its discount, and one free by the menu, or included in a set menu, prints as a first receipt
+prints it. Cancelling a dish that already charged nothing, and changing nothing else, files no correction, so
+no new paper follows. When every dish is cancelled the correction is one by differences, and its paper credits
+each dish. A paper that counts money given back, or whose correction kept no lines, still keeps every invoiced
+line, a cancelled dish included, with what came off as a discount. A replacement repeats the invoice as it was
+issued, and a correction by differences lists only its own change._
 
 | Case | Documents | Record notes |
 |---|---|---|

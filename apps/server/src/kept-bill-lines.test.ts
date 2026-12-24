@@ -15,7 +15,12 @@ import {
 import { paperOf } from "./testing/corrected-rows.js";
 import { inTx } from "./testing/party-venue.js";
 import { letTheTillPrintReceipts, refuseSalePrints } from "./testing/receipt-printing-till.js";
-import { compSpecLine, discountSpecLine, specLineId } from "./testing/set-menu-spec-fixture.js";
+import {
+  cancelSpecLineKeepingCharge,
+  compSpecLine,
+  discountSpecLine,
+  specLineId,
+} from "./testing/set-menu-spec-fixture.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import "./errors.js";
 
@@ -433,6 +438,203 @@ describe("a corrected receipt prints the lines kept when the bill was closed", (
     expect(await paper(await latest(bill))).toEqual(rows);
     expect(await paper(await steps.makeFullInvoice(sale))).toEqual(rows);
   });
+});
+
+const cancel = async (bill: Bill, name: string, nth = 0) =>
+  steps.cancel(bill, await specLineId(corrected.spec, bill.tabId, name, nth));
+
+describe.each([["receipt"], ["full invoice", "full" as const]])(
+  "a dish cancelled off a printed bill is not on its corrected %s",
+  (_, full?: "full") => {
+    /** Reopens the printed bill, runs `change` and closes it; the correction filed. */
+    async function correctedBy(bill: Bill, change: () => Promise<unknown>) {
+      await steps.reopen(bill);
+      await change();
+      await steps.close(bill);
+      return latest(bill);
+    }
+
+    it.each<[string, string[], string[], string[][]]>([
+      [
+        "one dish",
+        ["Soup", "Sirloin", "Water"],
+        ["Sirloin"],
+        [
+          ["Soup", "6.00"],
+          ["Agua mineral", "2.00"],
+        ],
+      ],
+      [
+        "one of two of the same",
+        ["Cake", "Olives", "Olives"],
+        ["Olives"],
+        [
+          ["Cake", "4.95"],
+          ["Olives", "3.35"],
+        ],
+      ],
+      [
+        "a set menu's dish, the other back at its own price",
+        ["Soup", "Hake", "Water"],
+        ["Hake"],
+        [
+          ["Soup", "6.00"],
+          ["Agua mineral", "2.00"],
+        ],
+      ],
+      ["a whole set menu", ["Soup", "Hake", "Water"], ["Soup", "Hake"], [["Agua mineral", "2.00"]]],
+    ])("%s", async (_case, dishes, cancelled, rows) => {
+      const bill = await printed(dishes, full);
+      const correction = await correctedBy(bill, async () => {
+        for (const name of cancelled) await cancel(bill, name);
+      });
+      expect(await paper(correction)).toEqual(rows);
+      expect(corrected.logged).toEqual([]);
+    });
+
+    it("beside one added, one given away and one free by its menu, which all print", async () => {
+      const bill = await printed(["Cake", "Olives", "Coffee", "Tap water"], full);
+      const correction = await correctedBy(bill, async () => {
+        await cancel(bill, "Cake");
+        await compSpecLine(
+          corrected.spec,
+          bill.tabId,
+          await specLineId(corrected.spec, bill.tabId, "Olives"),
+        );
+        await steps.order(bill, one("Figs"));
+      });
+      expect(await paper(correction)).toEqual([
+        ["Olives", "0.00", "comp 3.35"],
+        ["Coffee", "1.45"],
+        ["Tap water", "0.00"],
+        ["Figs", "3.35"],
+      ]);
+    });
+
+    it("on a later copy, and after a second reopening", async () => {
+      const bill = await printed(["Cake", "Olives", "Coffee"], full);
+      const first = await correctedBy(bill, () => cancel(bill, "Cake"));
+      const second = await correctedBy(bill, () => cancel(bill, "Olives"));
+      expect([await paper(first), await paper(second)]).toEqual([
+        [
+          ["Olives", "3.35"],
+          ["Coffee", "1.45"],
+        ],
+        [["Coffee", "1.45"]],
+      ]);
+    });
+
+    it("when it was one of two free by the menu, sold on one row", async () => {
+      const bill = await steps.bill([{ name: "Tap water", quantity: "2" }, ...one("Cake", "Figs")]);
+      if (full !== undefined) await steps.chooseFullInvoice(bill);
+      await steps.print(bill);
+      const correction = await correctedBy(bill, async () => {
+        await cancel(bill, "Tap water");
+        await cancel(bill, "Figs");
+      });
+      const { lines } = await steps.ticketOf(correction);
+      expect(lines.map(({ descriptions, quantity }) => [descriptions["es-ES"], quantity])).toEqual([
+        ["Tap water", "1"],
+        ["Cake", "1"],
+      ]);
+    });
+
+    it("and leaves the extra of a dish after it under its own dish", async () => {
+      const bill = await steps.bill([
+        ...one("Cake", "Olives"),
+        { name: "Soup", quantity: "1", bread: true },
+        ...one("Figs"),
+      ]);
+      if (full !== undefined) await steps.chooseFullInvoice(bill);
+      await steps.print(bill);
+      const { lines } = await steps.ticketOf(await correctedBy(bill, () => cancel(bill, "Cake")));
+      expect(lines.map(({ gross, parentLineNo }) => [gross, parentLineNo])).toEqual([
+        ["3.35", null],
+        ["6.00", null],
+        ["1.50", 2],
+        ["3.35", null],
+      ]);
+    });
+
+    it("with its own extra", async () => {
+      const bill = await steps.bill([
+        { name: "Soup", quantity: "1", bread: true },
+        ...one("Olives"),
+      ]);
+      if (full !== undefined) await steps.chooseFullInvoice(bill);
+      await steps.print(bill);
+      expect(await paper(await correctedBy(bill, () => cancel(bill, "Soup")))).toEqual([
+        ["Olives", "3.35"],
+      ]);
+    });
+
+    it("when it had been given away first", async () => {
+      const bill = await steps.bill(one("Cake", "Olives", "Coffee"));
+      const cake = await specLineId(corrected.spec, bill.tabId, "Cake");
+      await compSpecLine(corrected.spec, bill.tabId, cake);
+      if (full !== undefined) await steps.chooseFullInvoice(bill);
+      await steps.print(bill);
+      const correction = await correctedBy(bill, async () => {
+        await cancel(bill, "Cake");
+        await cancel(bill, "Olives");
+      });
+      expect(await paper(correction)).toEqual([["Coffee", "1.45"]]);
+    });
+
+    it("on a takeaway at two rates with a payment on account", async () => {
+      const bill = await steps.bill(one("Cake", "Olives", "Lemonade"), "takeaway");
+      await steps.payOnAccount(bill, "2.00");
+      if (full !== undefined) await steps.chooseFullInvoice(bill);
+      await steps.print(bill);
+      const correction = await correctedBy(bill, () => cancel(bill, "Olives"));
+      expect(await paper(correction)).toEqual([
+        ["Cake", "4.95"],
+        ["Lemonade", "3.50"],
+        ["advance", "-2.00"],
+      ]);
+      expect((await steps.ticketOf(correction)).vatBreakdown).toHaveLength(2);
+    });
+
+    it("but one given away and then cancelled with its charge kept is, with its discount", async () => {
+      const bill = await steps.bill(one("Cake", "Olives", "Coffee"));
+      const cake = await specLineId(corrected.spec, bill.tabId, "Cake");
+      await compSpecLine(corrected.spec, bill.tabId, cake);
+      if (full !== undefined) await steps.chooseFullInvoice(bill);
+      await steps.print(bill);
+      const correction = await correctedBy(bill, async () => {
+        await cancelSpecLineKeepingCharge(corrected.spec, bill.tabId, cake);
+        await cancel(bill, "Olives");
+      });
+      expect(await paper(correction)).toEqual([
+        ["Cake", "0.00", "comp 4.95"],
+        ["Coffee", "1.45"],
+      ]);
+    });
+
+    it("unless every dish was cancelled: the paper is a credit of each", async () => {
+      const bill = await printed(["Cake", "Olives"], full);
+      const credit = await correctedBy(bill, async () => {
+        await cancel(bill, "Cake");
+        await cancel(bill, "Olives");
+      });
+      expect(await paper(credit)).toEqual([
+        ["Cake", "-4.95"],
+        ["Olives", "-3.35"],
+      ]);
+      expect(corrected.logged).toEqual([]);
+    });
+  },
+);
+
+it("leaves a cancelled dish off a full invoice made from the corrected receipt", async () => {
+  const bill = await printed(["Cake", "Olives", "Coffee"]);
+  await steps.reopen(bill);
+  await cancel(bill, "Cake");
+  await steps.payRest(bill);
+  expect(await paper(await steps.makeFullInvoice(bill.sale))).toEqual([
+    ["Olives", "3.35"],
+    ["Coffee", "1.45"],
+  ]);
 });
 
 describe("an invoice made from a receipt corrected and then replaced", () => {

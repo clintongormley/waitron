@@ -923,7 +923,7 @@ describe("the money on a reopened bill", () => {
       if (restated) {
         expect(corrected).toContain("TOTAL 10,00 €");
         expect(deductions(corrected)).toEqual(remaining);
-        expect(corrected).toContain("Soup bowl (customer) 0,00");
+        expect(corrected.join(" ")).not.toContain("Soup bowl");
         expect(corrected.filter((line) => line.includes(spanish.discount))).toEqual([]);
         const { invoiceNumber } = await advanceFacts(saleId);
         expect(corrected.join(" ")).not.toContain(
@@ -997,21 +997,17 @@ describe("the money on a reopened bill", () => {
     const corrections = await correctivesAgainst(invoice);
     const cookie = await inTx(venue(), (tx) => adminTillCookie(tx, venue()));
     const { invoiceSaleId } = await makeFullInvoice(venue().app, cookie, invoice);
-    // A dish cancelled off a printed bill stays on it, charging nothing.
-    const bill = (side: string, taken: string) => ({
-      lines: [
-        ["Salad bowl (customer)", "20.00"],
-        ["Side (customer)", side],
-        ["Soup bowl (customer)", "0.00"],
-        ["advance", taken],
-      ],
+    const bill = (...lines: string[][]) => ({
+      lines: [["Salad bowl (customer)", "20.00"], ...lines],
       rows: "10.00",
       total: "10.00",
       drawnToFit: true,
     });
-    expect(await paper(corrections[0]!.id)).toEqual(bill("6.00", "-16.00"));
+    expect(await paper(corrections[0]!.id)).toEqual(
+      bill(["Side (customer)", "6.00"], ["advance", "-16.00"]),
+    );
     for (const id of [corrections[1]!.id, invoiceSaleId])
-      expect(await paper(id)).toEqual(bill("0.00", "-10.00"));
+      expect(await paper(id)).toEqual(bill(["advance", "-10.00"]));
   });
 
   it("leaves an advance still deducted off the full invoice’s payments", async () => {

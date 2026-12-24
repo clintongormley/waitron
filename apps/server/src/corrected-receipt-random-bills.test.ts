@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { expect, it } from "vitest";
 import { seededRandom } from "@waitron/adjustments/testing/random.js";
+import { removedLine } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal, isAppError, saleId as brandSaleId, subtractDecimal } from "@waitron/shared";
@@ -17,7 +18,8 @@ import { inTx } from "./testing/party-venue.js";
 import { compSpecLine, discountSpecLine } from "./testing/set-menu-spec-fixture.js";
 import "./errors.js";
 
-// Random bills corrected by Pay for items, some then given money back and corrected again.
+// Random bills corrected by Pay for items, some then with a dish cancelled,
+// or given money back and corrected again.
 const SEEDS = [4, 5, 7, 11, 14, 19, 21, 23, 26, 40, 41, 42, 43, 60, 62, 64, 65, 81, 92, 98];
 
 let corrected: CorrectedBillVenue;
@@ -41,12 +43,14 @@ function counted(lines: { name: string; quantity: number }[]): string {
   return JSON.stringify([...counts].sort());
 }
 
-/** Where `ticket` and the bill differ in how many of each dish they hold or what was taken off. */
+/** Where `ticket` and the bill, less the dishes cancelled off it, differ in how many of each dish
+ * they hold or what was taken off. */
 function billFaults(bill: Bill, ticket: TillSaleResult): string[] {
   const held = rows<{ name: string; quantity: number; off: number }>(
     sql`select descriptions ->> ${ticket.namesLocale} as name, quantity / 1000.0 as quantity,
         coalesce(round(list_unit_price_gross * quantity * 1.0 / price_quantity) - line_total, 0) as off
-      from working_order_lines where working_order_id = ${bill.tabId}`,
+      from working_order_lines line where working_order_id = ${bill.tabId}
+        and not ${removedLine(sql`line.id`)}`,
   );
   const onBill = counted(held);
   const onPaper = counted(
@@ -86,9 +90,12 @@ it.each(SEEDS)("prints every document of random bill %i right", async (seed) => 
   story.push(JSON.stringify(dishes));
 
   const linesOf = (alone: boolean) =>
-    rows<{ id: string; name: string; quantity: number }>(
-      sql`select id, name, quantity / 1000 as quantity from working_order_lines
+    rows<{ id: string; name: string; quantity: number; charged: number; off: number }>(
+      sql`select id, name, quantity / 1000 as quantity, line_total as charged,
+          list_unit_price_gross is not null as off
+        from working_order_lines line
         where working_order_id = ${bill.tabId} and parent_line_id is null
+          and not ${removedLine(sql`line.id`)}
           and (set_menu_role is null or (not ${alone} and set_menu_role <> 'set_menu'))
         order by line_no`,
     );
@@ -197,6 +204,19 @@ it.each(SEEDS)("prints every document of random bill %i right", async (seed) => 
     }
   }
   corrected.clock.ahead = 0;
+
+  // One dish cancelled, when another charged stays for the steps below. Not beside a dish with money
+  // off: cancelling can put the bill back to its menu prices, which is not this test's to judge.
+  const left = linesOf(false);
+  const charged = left.filter((line) => line.charged > 0);
+  if (charged.length > 1 && left.every(({ off }) => off === 0)) {
+    if (!steps.stateOf(bill).reopened) await steps.reopen(bill);
+    const { id, name } = charged[seed % charged.length]!;
+    await steps.cancel(bill, id);
+    await steps.close(bill);
+    story.push(`${name} cancelled`);
+    await check();
+  }
 
   if (after.chance(0.6)) {
     await steps.payRest(bill);
