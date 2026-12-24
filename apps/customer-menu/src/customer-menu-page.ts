@@ -251,6 +251,7 @@ function detailContent(
         : nothing
     }
     ${modifierRows(member.modifiers, choices)}
+    ${choices?.courses ? html`${subheading(tag, words.text.bringWith!, words.language)}${choices.courses}` : nothing}
     ${detailDeclarations(tag, words.text.allergens!, [...allergens, ...extraAllergens(member.modifiers)], words.language)}
     ${detailDeclarations(tag, words.text.diet!, diets, words.language)}
     <p class="description allergen-notice" lang=${words.language}>

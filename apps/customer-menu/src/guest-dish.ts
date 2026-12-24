@@ -25,7 +25,35 @@ export function editPrice(
   return { amount: centsToDecimal(Math.max(0, saved + difference)), revised: false };
 }
 
+export function courseChoices(
+  edit: DishEdit | undefined,
+  radio: ReturnType<typeof import("./customer-menu-dish.js").choiceRadio>,
+  label: string,
+) {
+  if (!edit?.moveTo?.length) return;
+  return html`<ul class="choices" role="radiogroup" aria-label=${label}>
+    ${edit.moveTo.map(
+      ({ courseId, name }) =>
+        html`<li role="none">
+          <label
+            >${radio(
+              "course",
+              name,
+              (edit.selectedCourse ?? edit.currentCourse) === courseId,
+              () => {
+                edit.selectedCourse = courseId;
+              },
+              editLocked(edit),
+            )}<span>${name}</span></label
+          >
+        </li>`,
+    )}
+  </ul>`;
+}
+
 export interface SavedDish {
+  currentCourse?: string | null;
+  moveTo?: { courseId: string; name: string }[];
   price: string;
   minimumCents?: number;
   lineId: string;
@@ -36,6 +64,7 @@ export interface SavedDish {
   quantity: number;
 }
 export interface DishEdit extends SavedDish {
+  selectedCourse?: string;
   billId: string;
   send: (request: DishRequest) => void;
   result?: DishResult;

@@ -2,6 +2,10 @@ import { republishMenus, publishWorkingMenu } from "./testing/publish-menu.js";
 import { sections, requireMenuRoot } from "@waitron/menu";
 import { COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import { billWith, lineIdOf, provisionAdjustmentVenue } from "./testing/adjustment-venue.js";
+import { randomUUID } from "node:crypto";
+import { currentRevision } from "./order-group-records.js";
+import { fireHeldLine } from "./order-group-release.js";
+import { splitBill } from "./testing/bill-action-fixture.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
 import {
   withTransaction,
@@ -114,7 +118,7 @@ it("keeps a held dish separate from dishes sent without a kitchen screen", async
 it("names the waiting course and its predecessor for the guest", async () => {
   const db = suite.db;
   const venue = await provisionBillVenue(db);
-  const { tabId } = await seatedHeldWith(venue, "Small beer", "Octopus");
+  const { tabId, partyId, revision } = await seatedHeldWith(venue, "Small beer", "Octopus");
   await seedVenueSettings(db, {
     invoiceLocales: ["es-ES"],
     contentLanguages: ["es", "en"],
@@ -134,6 +138,38 @@ it("names the waiting course and its predecessor for the guest", async () => {
   ]);
   const staff = await db.withReadTransaction((tx) => readBillLines(tx, tabId, "en-GB"));
   expect(staff.find((line) => line.courseId === "first")?.course?.name).toBe("Bar");
+  const { billId } = await withTransaction(db, (tx) =>
+    splitBill(tx, venue.cfg, tabId, [{ lineNo: 1 }], {
+      partyId,
+      expectedPartyRevision: revision,
+      operatorId: venue.operatorId,
+    }),
+  );
+  expect((await readBill(tabId, venue.zoneId, "en")).courses).toMatchObject([
+    {
+      name: "Mains",
+      dishes: [
+        {
+          moveTo: [
+            { courseId: "first", name: "Drinks" },
+            { courseId: "second", name: "Mains" },
+          ],
+        },
+      ],
+    },
+  ]);
+  const drink = (await readBill(billId, venue.zoneId)).courses[0]!.dishes[0]!;
+  await withTransaction(db, async (tx) =>
+    fireHeldLine(tx, venue.cfg, partyId, drink.lineId, {
+      submissionId: randomUUID(),
+      expectedPartyRevision: await currentRevision(tx, partyId),
+      operatorId: venue.operatorId,
+    }),
+  );
+  expect((await readBill(tabId, venue.zoneId)).courses[0]!.dishes[0]).toMatchObject({
+    canChange: true,
+    moveTo: [],
+  });
 });
 
 it("shows the set price once and links its dish to that set", async () => {

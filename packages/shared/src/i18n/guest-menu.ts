@@ -20,6 +20,8 @@ changeDish|Change {dish}|Cambiar {dish}|Canvia {dish}|Cambiar {dish}
 save|Save|Guardar|Desa|Gardar
 close|Close|Cerrar|Tanca|Pechar
 cancelDishes|Cancel {n} dishes|Cancelar {n} platos|Cancel·la {n} plats|Cancelar {n} pratos
+bringWith|Bring it with|Traer con|Porta-ho amb|Traer con
+course.sent|That course is no longer waiting.|Ese pase ya no está en espera.|Aquest passi ja no està en espera.|Ese pase xa non está en espera.
 dish.changed|This dish has changed.|Este plato ha cambiado.|Aquest plat ha canviat.|Este prato cambiou.
 dish.choice|That choice is no longer available.|Esa opción ya no está disponible.|Aquesta opció ja no està disponible.|Esa opción xa non está dispoñible.
 bill.closed|This bill can no longer be changed.|Esta cuenta ya no se puede cambiar.|Aquest compte ja no es pot canviar.|Esta conta xa non se pode cambiar.
