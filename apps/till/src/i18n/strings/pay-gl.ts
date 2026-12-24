@@ -10,7 +10,7 @@ export const galicianPay = {
   "copied_bill.heading": "Pagou esta mesa?",
   "copied_bill.guest": "Pagou o cliente no servidor anterior?",
   "copied_bill.sumup": "Se o cliente pagou en liña, o pagamento está en SumUp.",
-  "copied_bill.answer_not_saved": "O pedido cambiou. Non se gardou a túa resposta.",
+  "copied_bill.answer_late": "O pedido cambiou. A túa resposta chegou demasiado tarde.",
   "copied_bill.until": "Sen pagar: pode pagar ata as {time}",
   "copied_bill.unpaid": "Sen pagar",
   "copied_bill.ends": "Sen pagar: o pedido caduca",

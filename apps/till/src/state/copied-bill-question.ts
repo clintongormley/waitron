@@ -28,7 +28,7 @@ export interface CopiedBillTarget extends CopiedBill {
 
 /** `normal` and `paid` once the box has the answer; `back` when staff went back with nothing sent,
  * or the sheet was closed for them; `stale` when the bill must be read again before anything else
- * is done with it. */
+ * is done with it. Only an out-of-date collection answer returns `collection_changed`. */
 export type CopiedBillOutcome = "normal" | "paid" | "back" | "stale" | "collection_changed";
 
 /** Where the bill was being worked on: a table's screen, the Counter, or Find bill. */
@@ -109,7 +109,7 @@ export interface CopiedBillHost {
       | { code: string }
       | "held.reread_failed"
       | "copied_bill.answered_elsewhere"
-      | "copied_bill.answer_not_saved",
+      | "copied_bill.answer_late",
   ): void;
 }
 
@@ -282,7 +282,7 @@ export class CopiedBillQuestion {
     const outcome = await askCopiedBill(this.element, api, target, asking.signal, readInsets);
     if (outcome === "back" || !still()) return false;
     if (collection) {
-      if (outcome === "collection_changed") this.host.say("copied_bill.answer_not_saved");
+      if (outcome === "collection_changed") this.host.say("copied_bill.answer_late");
       collection.refresh();
       return false;
     }

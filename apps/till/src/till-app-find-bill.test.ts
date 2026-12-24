@@ -222,7 +222,7 @@ describe("A737 Find a bill page", () => {
         await press("unknown");
       } else await press("normal");
       await expect.poll(() => view.shadowRoot!.querySelector("[data-bill]")).toBeNull();
-      expect(appText(el).includes(t("copied_bill.answer_not_saved"))).toBe(answer === "stale");
+      expect(appText(el).includes(t("copied_bill.answer_late"))).toBe(answer === "stale");
       expect(answerCopiedBill).toHaveBeenCalledWith("bill-1", {
         expectedRevision: 0,
         expectedEdit: null,

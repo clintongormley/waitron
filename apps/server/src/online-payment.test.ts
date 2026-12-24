@@ -1568,13 +1568,15 @@ it("Not paid waits for confirmed time to start a missing collection deadline", a
     await tx.update(workingOrders).set({ trustedOpenedAt: null }).where(eq(workingOrders.id, id));
     await leaveOpenBillsForStaffTx(tx, "restore");
   });
-  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 1200000 });
   try {
     let clockHeld = true;
     venue.app = venue.appWith({ clockUnconfirmed: () => clockHeld });
     expect(await answerCollection(id)).toMatchObject({ code: "clock.unconfirmed" });
     clockHeld = false;
     expect(await answerCollection(id)).toEqual({ revision: 1 });
+    await inTx(venue, (tx) => abandonExpiredOrders(tx, new Date(Date.now() + 599999)));
+    expect(await orderState(id)).toBe("open");
     vi.setSystemTime(Date.now() + 600000);
     await expect(reserve()).rejects.toMatchObject({ code: "working_order.not_open" });
   } finally {
