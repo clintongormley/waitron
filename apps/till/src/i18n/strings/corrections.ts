@@ -258,8 +258,8 @@ export const catalanCorrections = {
   "bill_refund.unconfirmed": "No hi ha hagut resposta i pot ser que la devolució s’hagi fet.",
   "refund_payout.no_drawer": "Aquest dispositiu no té cap calaix assignat.",
   "refund_payout.pin": "Introdueix un PIN amb permís per fer devolucions en efectiu",
-  "bill_refund.done_cash": "Devolució registrada. Dona {amount} en efectiu al client.",
-  "bill_refund.done_card": "S’han retornat {amount} a la targeta.",
+  "bill_refund.done_cash": "Retornats {amount} en efectiu.",
+  "bill_refund.done_card": "Retornats {amount} a la targeta.",
   "bill_refund.done_terminal": "S’ha registrat la devolució de {amount} feta al datàfon.",
   "bill_refund.correction_emailing": "La correcció s’envia a {address}.",
   "bill_refund.pending":

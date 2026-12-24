@@ -20,8 +20,8 @@ export const galicianCorrections = {
   "bill_refund.close": "Pecha a devolución",
   "bill_refund.continue": "Devolve {amount}",
   "bill_refund.counter_order": "o pedido",
-  "bill_refund.done_card": "Devolvéronse {amount} á tarxeta.",
-  "bill_refund.done_cash": "Devolución rexistrada. Entrégalle {amount} en efectivo ao cliente.",
+  "bill_refund.done_card": "Devoltos {amount} á tarxeta.",
+  "bill_refund.done_cash": "Devoltos {amount} en efectivo.",
   "bill_refund.done_terminal": "Rexistrouse a devolución de {amount} feita no datáfono.",
   "bill_refund.correction_emailing": "A corrección envíase por correo a {address}.",
   "bill_refund.tip_on_advance":

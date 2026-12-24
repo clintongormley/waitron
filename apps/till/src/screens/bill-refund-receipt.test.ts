@@ -453,8 +453,8 @@ it.each([
 });
 
 const anna = "The correction is being emailed to anna@example.com.";
-const done = "Refunded: €10.00. Hand it over in cash.";
-const doneCard = "Refunded: €10.00 to the card.";
+const done = "Refunded €10.00 in cash.";
+const doneCard = "Refunded €10.00 to the card.";
 it.each([
   { shown: ana, says: `${done} ${anna}` },
   { shown: "anna@example.com", says: done },

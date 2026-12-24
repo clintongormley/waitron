@@ -2950,8 +2950,8 @@ export const en = {
   "split.credited_elsewhere_full": "This bill's invoice was already cancelled on another device.",
   "refund_payout.no_drawer": "This device has no cash drawer assigned.",
   "refund_payout.pin": "Enter a PIN with Give cash refunds permission",
-  "bill_refund.done_cash": "Refunded: {amount}. Hand it over in cash.",
-  "bill_refund.done_card": "Refunded: {amount} to the card.",
+  "bill_refund.done_cash": "Refunded {amount} in cash.",
+  "bill_refund.done_card": "Refunded {amount} to the card.",
   "bill_refund.done_terminal": "The refund of {amount} on the card terminal is recorded.",
   "bill_refund.correction_emailing": "The correction is being emailed to {address}.",
   "bill_refund.pending":
@@ -6088,8 +6088,8 @@ export const es: Record<StringKey, string> = {
   "split.credited_elsewhere_full": "La factura de esta cuenta ya se anuló en otro dispositivo.",
   "refund_payout.no_drawer": "Este dispositivo no tiene un cajón asignado.",
   "refund_payout.pin": "Introduce un PIN con permiso para dar devoluciones en efectivo",
-  "bill_refund.done_cash": "Devuelto: {amount}. Entrégalo en efectivo.",
-  "bill_refund.done_card": "Devuelto: {amount} a la tarjeta.",
+  "bill_refund.done_cash": "Devueltos {amount} en efectivo.",
+  "bill_refund.done_card": "Devueltos {amount} a la tarjeta.",
   "bill_refund.done_terminal": "La devolución de {amount} en el datáfono queda registrada.",
   "bill_refund.correction_emailing": "La corrección se envía a {address}.",
   "bill_refund.pending":
