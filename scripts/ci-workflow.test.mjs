@@ -277,7 +277,7 @@ describe("disposable family routing", () => {
     const entry = job(`test-${family}`);
     const routing = entry.body.find((line) => /^ {4}runs-on:/.test(line));
     const context = routingContext(family);
-    const shards = matrixShards(entry.body);
+    const shards = matrixShards(entry.body, "false");
     if (!shards) delete context.matrix;
     for (const cap of ["", "0", "1", "invalid"]) {
       context.vars[familyCap(family)] = cap;
@@ -329,7 +329,7 @@ describe("disposable family routing", () => {
       context.needs.changes.outputs.server_jobs = allServerJobs;
       const routing = body.find((line) => /^ {4}runs-on:/.test(line));
       // The watchdog matches the one disposable-capable typecheck member by its exact name.
-      const watchedShards = row.id === "typecheck" ? undefined : matrixShards(body);
+      const watchedShards = row.id === "typecheck" ? undefined : matrixShards(body, "false");
       expect(row.count).toBe(watchedShards?.length ?? 1);
       expect(row.matrix).toBe(watchedShards !== undefined);
       expect(jobCondition(body, context), row.id).toBe(true);
@@ -618,7 +618,11 @@ describe("disposable server routing", () => {
           const route = entry["runs-on"];
           if (route === undefined) continue;
           const matrix = entry.strategy?.matrix;
-          for (const shard of matrix?.shard ?? [1]) {
+          const numbers =
+            typeof matrix?.shard === "string"
+              ? expressionValue(matrix.shard, context)
+              : matrix?.shard;
+          for (const shard of numbers ?? [1]) {
             context.matrix.shard = shard;
             const selection =
               typeof route === "string" && route.startsWith("${{ ")
@@ -651,6 +655,28 @@ describe("disposable server routing", () => {
     expect(
       [...admitted.keys()].filter((name) => name !== "image / smoke" && !checked.has(name)),
     ).toEqual([]);
+  });
+
+  it.each([
+    ["false", 6],
+    ["true", 7],
+  ])("splits Dashboard full=%s into %i parts with six server slots", (full, count) => {
+    const context = routingContext("dashboard");
+    context.needs.changes.outputs.full = full;
+    const body = job("test-dashboard").body;
+    const row = watchFamilies(context).find(({ id }) => id === "test-dashboard");
+    expect([row.count, row.server]).toEqual([count, 6]);
+    expect(matrixShards(body, full)).toEqual(
+      Array.from({ length: count }, (_, i) => String(i + 1)),
+    );
+    expect(shardDenominator(body, full)).toBe(count);
+    const routing = body.find((line) => /^ {4}runs-on:/.test(line));
+    context.matrix.shard = 7;
+    for (const attempt of [1, 2]) {
+      context.github.run_attempt = attempt;
+      context.needs.changes.outputs.server_route_attempt = String(attempt);
+      expect(expressionValue(routing, context)).toBe("ubuntu-latest");
+    }
   });
 
   it("keeps till shards above 9 on GitHub's runners on every attempt", () => {
@@ -1657,7 +1683,13 @@ function packageRunning(body, script) {
 }
 
 /** The inline `strategy.matrix.shard` list as strings, e.g. ["1","2","3"], or undefined. */
-function matrixShards(body) {
+function matrixShards(body, full = "true") {
+  const expression = body.find((line) => line.startsWith("        shard: ${{ "));
+  if (expression) {
+    const context = routingContext();
+    context.needs.changes.outputs.full = full;
+    return Array.from(expressionValue(expression, context), String);
+  }
   const line = body.find((candidate) => /^ {8}shard:\s*\[/.test(candidate));
   if (line === undefined) return undefined;
   const inner = /\[([^\]]*)\]/.exec(line)?.[1] ?? "";
@@ -1672,9 +1704,14 @@ function matrixShards(body) {
  * numerator to be the matrix variable, so a constant numerator (every leg running one shard) makes
  * this undefined and fails the case rather than passing on a hidden bug.
  */
-function shardDenominator(body) {
+function shardDenominator(body, full = "true") {
   for (const line of body) {
     if (line.trim().startsWith("#")) continue;
+    if (
+      line.trim().replace(/\\$/, "").trim() ===
+      "--shard=${{ matrix.shard }}/${{ strategy.job-total }}"
+    )
+      return matrixShards(body, full)?.length;
     const found = /--shard=\$\{\{\s*matrix\.shard\s*\}\}\/(\d+)/.exec(line);
     if (found !== null) return Number(found[1]);
   }
@@ -4776,7 +4813,7 @@ describe("the sharded jobs", () => {
       shardedJobs.map(({ pkg, body }) => [pkg, shardDenominator(body)]),
     );
     expect(counts).toEqual({
-      "@waitron/dashboard": 6,
+      "@waitron/dashboard": 7,
       "@waitron/db": 3,
       "@waitron/fiscal-verifactu": 4,
       "@waitron/provisioning": 6,
