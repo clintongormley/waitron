@@ -4294,9 +4294,14 @@ export class TillApp extends TillStartup {
       newSaleAfterSettled: app.#newSaleAfterSettled.bind(app),
       showDocument: (billId, ticket, document) => {
         app.result = ticket;
+        if (app.nfcNotice?.message === document.undelivered?.refunded) app.nfcNotice = null;
         app.#showTicket(billId, true, document);
       },
       say: (message) => (app.nfcNotice = { message, tone: "info" }),
+      sayAfterFinish(message) {
+        if (app.finishRefunds) app.finishRefunds = { ...app.finishRefunds, refunded: message };
+        else this.say(message);
+      },
       rereadPayingOrder: app.#paymentChecks.rereadPayingOrder.bind(app.#paymentChecks),
 
       label: (open) =>

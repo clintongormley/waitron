@@ -44,19 +44,17 @@ import {
 import type { CounterError } from "../state/counter-error.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import type { BillPaying, PayingOrder } from "../state/table-pay-quote.js";
-import { readPendingTicket } from "../state/items-paid.js";
 import type { BillRefunding, SettlementDocument } from "../state/till-app-types.js";
 import { refundReceiptOffer } from "../widgets/bill-refund-delivery.js";
 import { readInvoiceDeliveryOptions } from "./invoice-details-view.js";
 import { refundedText, type RefundNotice } from "../widgets/payment-taken.js";
 import {
   deliverAfterRefund,
+  refundMessage,
   refundNoticeOf,
   refundReceiptRequest,
-  tellsUndelivered,
-  undeliveredText,
+  undeliveredDocument,
   type BillRefundOutcome,
-  type Delivered,
 } from "./refund-outcome.js";
 import { approverRefusal, type ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import "../widgets/bill-refund-dialog.js";
@@ -379,7 +377,7 @@ export function renderBillRefunding(view: {
     }`;
 }
 
-type RefundActions = Pick<
+export type RefundActions = Pick<
   PrintBillHost,
   | "api"
   | "operatorSession"
@@ -392,7 +390,7 @@ type RefundActions = Pick<
 > &
   Pick<TableBillConflictsHost, "tableMenus" | "tables"> & { errorKey: CounterError | undefined };
 
-interface RefundHost {
+export interface RefundHost {
   readonly element: LitElement;
   readonly navigation: TillNavigation;
   readonly documentDelivery: TillDocumentDelivery;
@@ -420,6 +418,8 @@ interface RefundHost {
   showDocument(billId: string, ticket: TillSaleResult, document: SettlementDocument): void;
   /** Says it in the page's message, which a new sale leaves up. */
   say(message: string): void;
+  /** Says it after Finish table: on its list of bills still to refund, else in the page's message. */
+  sayAfterFinish(message: string): void;
   refreshCounter(): void;
   rereadPayingOrder(open: PayingOrder, balance?: BillBalance): Promise<void>;
   rereadBillPaying(id: number, billId: string): Promise<BillBalance | undefined>;
@@ -896,7 +896,7 @@ export class BillRefunds {
     result: BillRefundResult,
     returned: string,
   ): Promise<void> {
-    if (open.found?.receiptListed && result.refund.state === "failed") {
+    if (open.found?.table && result.refund.state === "failed") {
       this.closeRefundApprovers();
       this.app.navigation.retirePayChild("refund-approval");
       const text = refundedText(refundNoticeOf(open, result));
@@ -912,9 +912,9 @@ export class BillRefunds {
     const prior = paying?.balance ?? open.live?.balance;
     const delivered = deliverAfterRefund(open, prior, result, this.app, this.actions);
     const refunded = refundNoticeOf(open, result, prior);
-    const sayEmailed = () => refunded.emailedTo && this.app.say(refundedText(refunded));
     if (refunded.method === "cash" && returned !== "0.00" && refunded.state === "completed")
       refunded.amount = moneyPlus(returned, refunded.amount);
+    const did = refundedText(refunded);
     const current = open.live?.current ?? paying?.openingRefund;
     if (paying !== null && !paying.openingRefund)
       this.app.billPaying = { ...paying, balance: result.balance, taken: null, refunded };
@@ -927,43 +927,26 @@ export class BillRefunds {
         this.app.navigation.retireCounterPayments();
         this.app.closeBillPaying();
       }
-      const show = await this.#undelivered(open, delivered, prior);
-      if (!this.app.hasLeftCounterOrder(open.billId, open.visit))
-        await this.app.newSaleAfterSettled(show && (() => show(true)));
-      else show?.();
-      sayEmailed();
-      return;
+      if (open.found?.table) this.app.sayAfterFinish(did);
+      const { show, why } = await undeliveredDocument(open, delivered, did, this.app, this.actions);
+      const sale = this.app.hasLeftCounterOrder(open.billId, open.visit)
+        ? show?.()
+        : this.app.newSaleAfterSettled(show && (() => show(true)));
+      // Closing the payments window drops the page's message.
+      await this.app.element.updateComplete;
+      const message = show ? undefined : refundMessage(open, did, why);
+      if (message) this.app.say(message);
+      return sale;
     }
     if (open.live && open.surface === "counter") return this.app.refreshCounter();
     await this.app.rereadPayingOrder(open, result.balance);
     const listClosed =
       paying !== null && !paying.openingRefund && this.app.billPayingNow(paying.id) === null;
     this.app.refundClosed(open.billId, open.payId, listClosed ? null : result.balance);
-    if (listClosed) sayEmailed();
-    (await this.#undelivered(open, delivered, prior))?.();
-  }
-
-  /** For a document still listed, returns what opens it; a first receipt's window words itself. */
-  async #undelivered(open: BillRefunding, delivered: Delivered, prior?: BillBalance | null) {
-    const { api, operatorSession, mayPrintReceipt: mayPrint } = this.actions;
-    if (!tellsUndelivered(open, await delivered, mayPrint)) return;
-    const ticket = await readPendingTicket(api, open.billId);
-    if (api !== this.actions.api || operatorSession !== this.actions.operatorSession) return;
-    const undelivered = undeliveredText(open, ticket, mayPrint, this.app.equipment());
-    const moved =
-      open.surface === "table" && !open.found && this.actions.activeTabId !== open.billId;
-    if (ticket === null || moved) {
-      this.app.say(undelivered);
-      return;
-    }
-    return (startsSale = false) =>
-      this.app.showDocument(open.billId, ticket, {
-        surface: open.surface,
-        cashChange: null,
-        returnTo: open.billId,
-        ...(prior?.saleId && { undelivered }),
-        ...(open.surface === "counter" && !startsSale && { keepsBasket: true as const }),
-      });
+    if (listClosed) this.app.say(did);
+    const { show, why } = await undeliveredDocument(open, delivered, did, this.app, this.actions);
+    show?.();
+    if (why) this.app.say(listClosed ? `${did} ${why}` : why);
   }
 
   async #onRefundRefused(
