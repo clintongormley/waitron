@@ -1,0 +1,49 @@
+# A2334 · Did the guest pay for this collection on the old box?
+
+## Reuse search
+
+- `rg 'staffOpenOrder|requireOrderBillEditor|listCounterWaiting' apps/server/src` · Held reads exclude unsold guest orders. Waiting excludes open orders. The answer fails the edit check at `bill-editing.ts:217–221`. Keep ordinary editing closed.
+- `rg 'listBills|find-bill-open|askCopiedBill' apps/till/src` · Extend **More → Find a bill or receipt → bills still open → Counter orders**. `till-find-bill-screen.ts:381` requests owed and Counter rows together. `find-bill-bills.ts` excludes unsold guest orders from both list and detail.
+- `rg 'copied_bill.unanswered|copied guest order' apps/server/src docs` · Keep `collectionPaymentWriter`, signed keys and [§7’s ten-minute deadline](../specs/2026-12-22-online-ordering-design.md#7-paying-online).
+
+## Current design
+
+- [Current drawings](../../../DESIGN.md#current-drawings) · More `m1a–h`, sheets `m2b/m2e/m3a–f` (10 Dec 2026), Find `be` (till redesign §§7.12–13, 26 Nov, single list 7 Dec).
+- [A1660 frame 2, C1/C3–5](../specs/2026-11-30-a1660-bills-after-emergency-switch-design.md#the-owners-answers) (30 Nov), [collection §5](../specs/2026-12-22-online-ordering-design.md#5-collection) (22 Dec). No collection-specific question drawing. Keep main’s two steps under the 7 Dec rule.
+
+## Pieces used
+
+- `screens/find-bill-sheets.ts` · `findBillStrip`, `findBillSheetRow`, `billLines`, `formatMoney`. `state/counter-paid-settlement.ts` · `orderLabelFor`.
+- `widgets/copied-bill-dialog.ts` · `wt-step-sheet`, `wt-button`, `wt-input`, `formMessage`, invoice number or **Not known**.
+
+## One PR · fix/j-a2334-copied-collection
+
+- [ ] **Server** · In `online-payment.test.ts` add “Not paid lets the guest pay once” and “Paid closes without another sale”. With `scheduledOrder` and `leaveOpenBillsForStaffTx`, expect a missing list row and `working_order.not_open` on POST. Keep line 1189’s unscheduled refusal. Assert one attributed answer, revision increase and row removal. Guest Pay stays blocked until `normal`, then starts once within time. Expiry still applies. `paid_on_old_box` saves the reference and abandons the order without payment or invoice.
+- [ ] Share the condition in `copied-bill-mark.ts` for open, marked customer orders with a schedule, no party and no sale. Only these skip `requireOrderBillEditor` in `answerCopiedBill`. Keep both branches and transaction checks. Add `copiedCollectionRevision?: number` to both BillRow types for the zone-filtered Counter list on take-orders devices only. Test stale revision, denied access, pending checkout and continued refusal of detail reads, edits and cash.
+- [ ] **Till** · In `till-app-find-bill.test.ts` add “Counter orders opens the copied collection question”. Watch `chooseBill` at revision zero miss the sheet. Test both answers, Back without writing and no basket or Pay.
+- [ ] Redirect the row handler in `found-bill-opening.ts` (1,000 lines) through `found-bill-refresh.ts`. Unflagged rows keep `onFindBillOpen`. Call `askCopiedBill` with the screen, abort signal, id, revision and null edit. It posts to `/api/working-orders/:id/copied-bill-answer`. Refresh after answer or stale reply. Localise “Collection”, “Has the guest paid?” with order number and “Not paid” in all five staff languages. Update both guides and date the §7 correction.
+- [ ] Run named files red then green, serially, with `pnpm --filter @waitron/<package> exec vitest run --maxWorkers=2 src/<file>`. Recheck copied bills, Find and guides. Inspect phone and wide in both themes. No new window, route, schema or checkout logic. Ask before exceeding 120 product lines. Lane L reviews money. After lane P passes, request owner landing.
+
+Land-check:
+product: 65-120
+tests: 100-190
+files:
+- apps/server/src/copied-bill-mark.ts
+- apps/server/src/copied-bill-answer.ts
+- apps/server/src/find-bill-api.ts
+- apps/server/src/find-bill-bills.ts
+- apps/server/src/find-bill-types.ts
+- apps/server/src/online-payment.test.ts
+- apps/till/src/api/find-bill-types.ts
+- apps/till/src/screens/find-bill-sheets.ts
+- apps/till/src/screens/found-bill-opening.ts
+- apps/till/src/screens/found-bill-refresh.ts
+- apps/till/src/widgets/copied-bill-dialog.ts
+- apps/till/src/i18n/strings.ts
+- apps/till/src/i18n/strings/floor.ts
+- apps/till/src/i18n/strings/pay-gl.ts
+- apps/till/src/till-app-find-bill.test.ts
+- apps/server/src/guide/*/table-service.md
+- apps/server/src/guide/*/servers.md
+- docs/superpowers/specs/2026-12-22-online-ordering-design.md
+- docs/superpowers/plans/2026-12-24-j-a2334-copied-collection.md
