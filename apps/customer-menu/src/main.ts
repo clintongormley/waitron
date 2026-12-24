@@ -291,14 +291,14 @@ function watchAvailability(
       : slot
         ? slot.menuVersionId
         : live.menuVersionId;
-    if (signal.aborted || sequence <= applied) return;
+    if (signal.aborted || page.sendingCollection || sequence <= applied) return;
     if (edition && edition !== page.menu?.ordering?.edition) {
       const response = await fetch(
         "/_order/api/menu/" + edition + "/" + encodeURIComponent(page.menu!.language),
         { signal, cache: "no-store" },
       );
       const next = response.ok ? ((await response.json()) as CustomerMenuSnapshot) : undefined;
-      if (signal.aborted || sequence <= applied) return;
+      if (signal.aborted || page.sendingCollection || sequence <= applied) return;
       if (next?.menu.ordering?.edition !== edition) {
         page.orderState = "pending";
         applied = sequence;

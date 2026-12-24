@@ -382,6 +382,10 @@ export class CustomerMenuPage extends LitElement {
   @property({ attribute: false }) menuChanged = false;
   #basket?: GuestBasket;
 
+  get sendingCollection() {
+    return this.#basket?.sending ?? false;
+  }
+
   showRefusal(response: Response) {
     if (!this.#basket || this.orderState !== "open") return;
     this.#basket.resumeRefusal(response);
@@ -488,6 +492,7 @@ export class CustomerMenuPage extends LitElement {
   }
 
   #syncLocation = (): void => {
+    if (this.sendingCollection) return;
     const path = location.pathname + (this.publicMenuPath?.includes("#") ? location.hash : "");
     const prefix = `${this.publicMenuPath}/dish/`;
     if (path.startsWith(prefix) && this.menu) {
@@ -905,6 +910,7 @@ export class CustomerMenuPage extends LitElement {
                 <div class="detail-controls">
                   <wt-button
                     class="back"
+                    ?disabled=${this.sendingCollection}
                     variant=${detailImage ? "secondary" : "ghost"}
                     icon="chevron-left"
                     lang=${words.language}

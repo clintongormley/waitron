@@ -908,8 +908,10 @@ async function collectionBasket(at: string | null) {
     ordering: { state: "open" },
     soldOut: { products: [], optionLabels: [] },
     now: at === null ? { readyAt: "2026-12-23T11:45:00.000Z", menuVersionId: "lunch" } : null,
+    menus: [{ menuVersionId: "lunch", names: { en: "Lunch for guests" } }],
     times: [{ at: "2026-12-23T12:00:00.000Z", menuVersionId: "lunch" }],
   };
+  const lines: { key: string; price: string }[] = [];
   const differences: { key: string | null; what: string }[] = [];
   onTestFinished(() => {
     sessionStorage.removeItem("collection-pending");
@@ -920,7 +922,7 @@ async function collectionBasket(at: string | null) {
     .mockImplementation(async (url) =>
       url === "/_order/api/orders"
         ? Response.json(
-            { error: { code: "order.changed", params: { lines: [], differences } } },
+            { error: { code: "order.changed", params: { lines, differences } } },
             { status: 409 },
           )
         : Response.json(live),
@@ -941,7 +943,7 @@ async function collectionBasket(at: string | null) {
   await page.getByRole("button", { name: /View order/ }).click();
   expect(page.getByRole("button", { name: "Check order" }).query()).toBeNull();
   expect(page.getByRole("button", { name: /Pay.*6[.,]50/ }).query()).toBeTruthy();
-  return { read, differences, main };
+  return { read, differences, main, lines };
 }
 
 async function fillContact() {
@@ -1028,6 +1030,22 @@ it("checks receipt details before Pay and shows all changes refused at submissio
   expect(root.textContent).not.toContain("Online orders are closed");
 });
 
+it("keeps the corrected price when Now fills up and sends it for the next time", async () => {
+  const { read, lines, differences, main } = await collectionBasket(null);
+  await fillContact();
+  differences.push({ key: null, what: "time_closed" }, { key: null, what: "price" });
+  lines.push({ key: "0", price: "9.00" });
+  await page.getByRole("button", { name: /Pay.*6/ }).click();
+  const root = main.querySelector("customer-menu-page")!.shadowRoot!;
+  expect.soft(root.querySelector(".order-summary")?.textContent).toContain("€9.00");
+  expect.soft(root.textContent).toContain("The total has changed to €9.00");
+  await page.getByRole("button", { name: /^Collect / }).click();
+  await page.getByRole("button", { name: "21:00" }).click();
+  await page.getByRole("button", { name: /Pay.*9/ }).click({ timeout: 1500 });
+  const sent = read.mock.calls.filter(([url]) => url === "/_order/api/orders");
+  expect(JSON.parse(String(sent[1]![1]?.body)).expectedTotal).toBe("9.00");
+});
+
 it("keeps contact and the Pay total visible but locked while sending", async () => {
   const { read } = await collectionBasket(null);
   await fillContact();
@@ -1043,6 +1061,10 @@ it("keeps contact and the Pay total visible but locked while sending", async () 
   await pay.click();
   try {
     expect(pay.query()?.getAttribute("aria-busy")).toBe("true");
+    expect.soft(page.getByRole("button", { name: "Roast pepper (1)" }).query()).toBeNull();
+    await expect.element(page.getByRole("button", { name: /^Collect / })).toBeDisabled();
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await expect.element(pay).toBeVisible();
     for (const [label, value] of [
       ["Name", "Sam"],
       ["Email", "sam@example.org"],
@@ -1055,6 +1077,9 @@ it("keeps contact and the Pay total visible but locked while sending", async () 
     finish(new Response(null, { status: 400 }));
   }
   await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
+  await page.getByRole("button", { name: "Roast pepper (1)" }).click();
+  await page.getByRole("button", { name: "Increase Roast pepper" }).click();
+  await expect.element(page.getByRole("button", { name: /Pay.*13/ })).toBeVisible();
 });
 
 it("resumes a lost collection reply on remount and keeps Pay off the pending order", async () => {

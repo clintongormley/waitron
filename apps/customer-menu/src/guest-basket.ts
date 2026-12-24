@@ -175,11 +175,16 @@ export class GuestBasket {
   #check?: {
     what: string;
     key?: string | null;
+    priceChanged?: boolean;
     lines?: { key: string; price: string }[];
   };
 
   #contact = { name: "", email: "" };
   #validate = false;
+
+  get sending() {
+    return this.#collectionAt !== undefined && this.#check?.what === "checking";
+  }
 
   resumeRefusal(response: Response) {
     void this.#verify(undefined, [...this.#counts.keys()], response, true);
@@ -225,6 +230,8 @@ export class GuestBasket {
         });
       else Object.assign(current, first ?? { what: "checked", key: null });
       if (quote.lines.length) Object.assign(current, { lines: quote.lines });
+      if (pay && quote.differences.some(({ what }) => what === "price"))
+        Object.assign(current, { priceChanged: true });
     } catch {
       if (pay && sessionStorage.getItem("collection-pending")) {
         this.refresh(false, "unanswered");
@@ -280,7 +287,7 @@ export class GuestBasket {
   ) {
     if (collectionAt !== this.#collectionAt) {
       this.#collectionAt = collectionAt;
-      this.#check = undefined;
+      if (!this.#check?.priceChanged) this.#check = undefined;
       if (collectionAt !== undefined) this.#rejected.clear();
     }
     const soldOut = (item: { productId?: string; variantId?: string | null }) =>
@@ -407,7 +414,7 @@ export class GuestBasket {
         }}
       ></wt-input>`;
     const message =
-      sameBasket && result?.what === "price"
+      sameBasket && (result?.what === "price" || result?.priceChanged)
         ? text.priceChanged!.replace("{price}", total)
         : result?.what === "failed"
           ? text.checkFailed
@@ -804,7 +811,7 @@ export class GuestBasket {
             const { id, dish, description } = line;
             const missing = unavailableLines.get(id);
             return html`<div class="order-line" ?data-sold-out=${!!missing}>
-              ${control(dish, id, description)}<span
+              ${this.sending ? line.count : control(dish, id, description)}<span
                 >${dish.name}${description ? html`<span class="description">${description}</span>` : nothing}
                 ${missing?.length ? html`<span class="description">${[...new Set(missing)].join(", ")}: ${text.soldOut}</span>` : nothing}</span
               >${missing ? html`<strong lang=${language}>${text.soldOut}</strong>` : html`<span>${money(price(line))}</span>`}
@@ -820,6 +827,7 @@ export class GuestBasket {
                 ${contactField("email", text.receiptEmail!, isValidEmail(email) ? "" : text.invalidEmail!)}`
               : nothing
           }
+          ${!pay && !pass && message ? formMessage(message) : nothing}
         </section>
         ${
           (pass || collectionAt !== undefined) && !closed && availableLines.length

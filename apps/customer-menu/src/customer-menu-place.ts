@@ -69,6 +69,7 @@ export function orderPlace(
     return html`<button
         type="button"
         class="place"
+        ?disabled=${page.sendingCollection}
         aria-haspopup="dialog"
         @click=${() => {
           page.choosingTime = true;
