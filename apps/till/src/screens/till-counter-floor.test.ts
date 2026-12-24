@@ -704,7 +704,7 @@ it("keeps the separator beside the dishes on narrow online Ready rows", async ()
     },
   ];
   const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
-    zoneId: open.zoneId,
+    zoneId: "zone-counter",
     waiting,
   });
   for (const { id } of waiting) {
