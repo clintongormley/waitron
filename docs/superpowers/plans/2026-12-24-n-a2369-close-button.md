@@ -95,7 +95,7 @@ notes: `~/waitron-campaign-shared/mockups/2026-12-24-a2369-close-button/NOTES.md
 
 Land-check:
 product: 120-200
-tests: 800-1150
+tests: 800-1350
 files:
 - apps/server/src/bill-left-open.later-sale-date.test.ts
 - apps/server/src/bill-payment-settlement.ts
