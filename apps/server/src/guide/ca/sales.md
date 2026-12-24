@@ -11,7 +11,7 @@ tria **Torna-ho a provar** a **Historial de tancaments de calaix** per tornar-lo
 
 Obre un compte tancat de la llista per conservar tot l’import pagat de més com a propina o retornar-ne una part o tot en efectiu o a una targeta. Fes la devolució a una targeta cada vegada. Si vas fer servir un datàfon independent, fes-hi la devolució abans de confirmar-la aquí.
 
-A **Origen de l’efectiu**, comprova de quin calaix trauràs els diners. Aquest navegador recorda l’últim calaix que vas fer servir. Si els diners venen d’un altre lloc, tria **No surt d’un calaix**.
+A **Origen de l’efectiu**, comprova de quin calaix trauràs els diners. El calaix triat s’obre quan Waitron registra la devolució. Aquest navegador recorda l’últim calaix que vas fer servir. Si els diners venen d’un altre lloc, tria **No surt d’un calaix**.
 
 Si has deixat l’import pagat de més com a propina per error, obre el compte a **Comandes** i tria **Retorna** sota els pagaments.
 

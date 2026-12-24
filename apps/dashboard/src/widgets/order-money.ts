@@ -172,6 +172,7 @@ export function cardFields(
     afterCash: cash
       ? html`<wt-combobox
           name="drawer"
+          search="auto"
           required
           label=${t("orders.detail.cash_from")}
           .options=${[...drawers.map(({ id, name }) => ({ value: id, label: label("orders.detail.drawer", { printer: name }) })), { value: "none", label: t("orders.detail.no_drawer") }]}

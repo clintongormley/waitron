@@ -644,6 +644,16 @@ it("keeps the card until it answers and starts the remaining refund on Cash", as
   expect(root.querySelector("[data-send-card]")?.textContent?.trim()).toBe("Refund €3.00");
 });
 
+it("opens a short cash source list directly on the choices", async () => {
+  const { root } = await openCardRefund("reader", true, false, true);
+  const drawer = root.querySelector("wt-combobox")!;
+  const list = drawer.shadowRoot!;
+  list.querySelector<HTMLElement>('[role="combobox"]')!.click();
+  await drawer.updateComplete;
+  expect(list.querySelectorAll('[role="option"]')).toHaveLength(2);
+  expect(list.querySelector(".search")).toBeNull();
+});
+
 it("requires a cash source then sends one mixed refund and remembers the drawer", async () => {
   const key = "waitron-dashboard-document-printer:drawer";
   localStorage.removeItem(key);

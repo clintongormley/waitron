@@ -10,7 +10,7 @@ Si Ventas pierde la conexión con el servidor, pulsa **Reintentar** una vez para
 
 Abre una cuenta cerrada de esa lista para dejar todo el importe pagado de más como propina o devolver una parte o todo en efectivo o a una tarjeta. Haz la devolución a una tarjeta cada vez. Si usaste un datáfono independiente, haz la devolución en ese datáfono antes de confirmarla aquí.
 
-En **Origen del efectivo**, comprueba de qué cajón vas a sacar el dinero. Este navegador recuerda el último cajón que usaste. Si el dinero viene de otro sitio, elige **No sale de un cajón**.
+En **Origen del efectivo**, comprueba de qué cajón vas a sacar el dinero. El cajón elegido se abre cuando Waitron registra la devolución. Este navegador recuerda el último cajón que usaste. Si el dinero viene de otro sitio, elige **No sale de un cajón**.
 
 Si dejaste el importe pagado de más como propina por error, abre la cuenta en **Pedidos** y elige **Devolver** debajo de los pagos.
 
