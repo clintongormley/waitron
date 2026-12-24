@@ -153,8 +153,9 @@ mostra la pàgina i aprova la sol·licitud. Torna al servidor i tria **Comprova 
 
 El servidor selecciona la còpia indicada a l’aprovació o, si no se n’ha indicat cap, l’última còpia verificada.
 Comprova’n la data i l’hora. Escriu la **Clau mestra** d’aquesta còpia o tria el paquet de recuperació. També pots
-canviar de còpia després de triar **Revisa la còpia**. Escriu la clau mestra de l’altra còpia i torna a triar **Revisa la còpia**. Si encara
-no hi ha cap còpia verificada, torna a triar **Comprova l’aprovació** quan n’hi hagi una.
+canviar de còpia després de triar **Revisa la còpia**. Si la pàgina mostra «Vols restaurar aquesta còpia de seguretat?»,
+tria primer **Enrere**. Selecciona l’altra còpia, escriu-ne la clau mestra i torna a triar **Revisa la còpia**. Si
+encara no hi ha cap còpia verificada, torna a triar **Comprova l’aprovació** quan n’hi hagi una.
 
 Amb **Afegeix un node rèplica**, aquest servidor s’uneix al principal i manté una còpia de les dades del restaurant.
 Un cop incorporat, pot prendre el relleu. Consulta [Traspassa el local a un servidor de reserva](servers.md#hand-over)
@@ -194,7 +195,8 @@ definitivament abans de marcar la casella addicional. Si restaures des de la tev
 pot ser que ja et demani aquesta confirmació en triar **Revisa la còpia**.
 
 Si veus «Aquest servidor no pot restaurar aquesta còpia», **Tria una altra còpia** et torna a
-«Uneix-te a un restaurant existent o recupera’l». A Waitron Cloud, et torna a la llista de còpies.
+«Uneix-te a un restaurant existent o recupera’l». Per a una còpia de Waitron Cloud, et torna a la llista de
+còpies.
 
 Conserva els paquets de recuperació anteriors. Potser et caldrà una de les claus mestres per obrir una còpia.
 
