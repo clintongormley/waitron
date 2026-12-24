@@ -34,16 +34,21 @@ For one card refund, `tender-refund-reservation.ts` passes the cancellation flag
 
 **Landing.** G’s `2026-12-23-g-a2280-collection.md` PR4 at `47fae4829f`, staff split recommended in Claude’s `cancel-pr4.report`, with PR6’s till action assigned here. No starting database change, guest cancellation, pause or public ordering. Estimate including review changes (product and tests) is 210 and 365 for server cancellation and delivery, 140 and 105 for till and words, 70 and 60 for the alert. After G’s Later list, lane L review and lane P pass, request owner landing through the watcher.
 
-The watcher cleared lane P’s corrections on 24 December at 02:44 in Lane D’s questions.md, up to 620 test and 470 product lines. Lane C takes the fiscal read per the 02:40 note.
+The watcher cleared lane P’s corrections at 02:44 on 24 December. After lane C’s fiscal review the watcher cleared the following at 03:16 in lane D’s questions.md. Refuse reopening a cancelled collection in the shared reopening check and reuse the till’s cancellation sentence. Test a handover between the initial check and reservation, and explain how to finish an open refund in each guide.
 
 <details>
 <summary>Files and size</summary>
 
 ```text
 Land-check:
-product: 280-470
-tests: 260-620
+product: 280-490
+tests: 260-665
 files:
+- apps/server/src/bill-reopen.ts
+- apps/server/src/errors.ts
+- apps/server/src/till-api-errors.ts
+- apps/till/src/i18n/codes.ts
+- apps/till/src/i18n/codes.test.ts
 - docs/superpowers/plans/2026-12-24-d-a2280-staff-cancel.md
 - apps/server/src/bill-payments-loop.test.ts
 - apps/server/src/find-bill-bills.ts

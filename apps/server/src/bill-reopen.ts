@@ -3,6 +3,7 @@ import { and, eq, inArray, isNull } from "drizzle-orm";
 import { correctionTargetFor, earlierCorrectionTotalsOf, latestVersionOf } from "@waitron/core";
 import {
   billReopenings,
+  collectionSchedule,
   sales,
   workingOrderLines,
   workingOrders,
@@ -189,16 +190,20 @@ async function refuseUnlessClosed(tx: Transaction, billId: string): Promise<Clos
       partyId: workingOrders.partyId,
       sale: { id: sales.id, issuedAt: sales.issuedAt, total: sales.total },
       reopeningId: billReopenings.id,
+      cancelledAt: collectionSchedule.cancelledAt,
     })
     .from(workingOrders)
     .leftJoin(sales, eq(sales.workingOrderId, workingOrders.id))
+    .leftJoin(collectionSchedule, eq(collectionSchedule.orderId, workingOrders.id))
     .leftJoin(
       billReopenings,
       and(eq(billReopenings.workingOrderId, workingOrders.id), isNull(billReopenings.closedAt)),
     )
     .where(eq(workingOrders.id, billId));
   if (bill === undefined) throw new AppError("working_order.not_found", { workingOrderId: billId });
-  const { reopeningId, sale, status, ...rest } = bill;
+  const { reopeningId, sale, status, cancelledAt, ...rest } = bill;
+  if (cancelledAt !== null)
+    throw new AppError("bill.collection_cancelled", { workingOrderId: billId });
   if (reopeningId !== null) throw new AppError("bill.reopened", { workingOrderId: billId });
   if ((status !== "placed" && status !== "settled") || sale === null)
     throw new AppError("bill.not_closed", { workingOrderId: billId });

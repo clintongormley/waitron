@@ -1,3 +1,4 @@
+import * as reader from "./give-back-reader.js";
 import { FakePaymentProvider } from "@waitron/payments/src/testing/fake-provider.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
 import { chooseVenuePrinters, receiptPrinter as newPrinter } from "./testing/venue-printing.js";
@@ -1851,7 +1852,7 @@ async function claimLatePayment(id: string, now: Date) {
   ).toMatchObject({ workingOrderId: id });
 }
 
-it.each(["late refund", "now", "lost reply", "declined", "collected", "refunded"])(
+it.each(["late refund", "now", "lost reply", "declined", "collected", "handover", "refunded"])(
   "requires the whole card payment including the tip to cancel a collection (%s)",
   async (scenario) => {
     await inTx(venue, (tx) => setReceiptContact(tx, "venue@example.test"));
@@ -1938,9 +1939,16 @@ it.each(["late refund", "now", "lost reply", "declined", "collected", "refunded"
     const invoiceEmailAvailable = () => Promise.resolve(true);
     const app = venue.appWith({ invoiceEmailAvailable });
     const submit = () => send(app, venue.cookie, "POST", url, body);
-    if (scenario === "collected") {
-      await markCollected({ db: venue.db }, venue.cfg, id);
+    if (scenario === "collected" || scenario === "handover") {
+      const collect = () => markCollected({ db: venue.db }, venue.cfg, id);
+      const reserve = reader.giveBackOnReader;
+      using atWrite = vi.spyOn(reader, "giveBackOnReader").mockImplementation(async (...args) => {
+        await collect();
+        return reserve(...args);
+      });
+      if (scenario === "collected") await collect();
       expect(await submit()).toMatchObject(blocked("collected"));
+      expect(atWrite).toHaveBeenCalledTimes(scenario === "collected" ? 0 : 1);
       expect(sumup.refundCalls).toEqual([]);
       return;
     }
@@ -2013,6 +2021,10 @@ it.each(["late refund", "now", "lost reply", "declined", "collected", "refunded"
     if (scenario === "declined") {
       expect(result.json).toMatchObject({ parts: [{ state: "failed" }, { state: "failed" }] });
       expect(await preview()).toMatchObject(blocked("cancelled"));
+      expect(await reopenInPlace(venue, id)).toMatchObject({
+        status: 409,
+        json: { code: "bill.collection_cancelled" },
+      });
       const balance = async () =>
         (await inTx(venue, (tx) => overpaidBillAlertSource().read({ tx, now: new Date() }))).filter(
           (row) => row.code === "bill.collection_refund_owed" && row.params?.orderId === id,

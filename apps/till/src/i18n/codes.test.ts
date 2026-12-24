@@ -2201,6 +2201,11 @@ it("words the refusals of Reopen bill and of closing a reopened bill in both lan
   for (const [code, en, es] of [
     ["bill.not_closed", "This bill is not closed", "Esta cuenta no está cerrada"],
     ["bill.reopened", "This bill has been reopened", "Esta cuenta se ha reabierto"],
+    [
+      "bill.collection_cancelled",
+      t("counter.collection_cancelled", "en"),
+      t("counter.collection_cancelled", "es"),
+    ],
     ["bill.closed_at_zero", "This bill was corrected to zero", "Esta cuenta se corrigió a cero"],
     [
       "bill.changed_since_last_close",

@@ -1,4 +1,7 @@
 import { billSettlementMessages } from "@waitron/ui";
+import { basqueFloor } from "./strings/floor-eu.js";
+import { catalanOrderEntry } from "./strings/order.js";
+import { galicianOrderEntry } from "./strings/order-gl.js";
 import { basqueKitchen } from "./strings/kitchen.js";
 import {
   conjunctionList,
@@ -1283,6 +1286,13 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     es: "Esta cuenta se ha reabierto",
     "ca-ES": "El compte s’ha reobert.",
     "gl-ES": "Reabriuse esta conta.",
+  },
+  "bill.collection_cancelled": {
+    en: en["counter.collection_cancelled"],
+    es: es["counter.collection_cancelled"],
+    "ca-ES": catalanOrderEntry["counter.collection_cancelled"],
+    "gl-ES": galicianOrderEntry["counter.collection_cancelled"],
+    "eu-ES": basqueFloor["counter.collection_cancelled"],
   },
   "bill.closed_at_zero": {
     en: "This bill was corrected to zero",
