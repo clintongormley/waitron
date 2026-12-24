@@ -1955,6 +1955,16 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Este tancament del calaix no està disponible.",
     "gl-ES": "Este peche de caixón xa non está dispoñible.",
   },
+  "waiter_float.refund_at_till": {
+    en: "This refund was not made: the cash was taken into a waiter's float.",
+    es: "No se hizo la devolución porque el efectivo se cobró en el fondo de cambio de un camarero.",
+    "ca-ES":
+      "No s’ha fet la devolució perquè els diners es van cobrar al fons de canvi d’un cambrer.",
+    "ca-ES-valencia":
+      "No s’ha fet la devolució perquè els diners es van cobrar al fons de canvi d’un cambrer.",
+    "gl-ES":
+      "Non se fixo a devolución porque os cartos se cobraron no fondo de cambio dun camareiro.",
+  },
   ...billSettlementMessages,
   "working_order.not_found": {
     en: "That bill was not found",

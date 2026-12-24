@@ -41,6 +41,10 @@ async function openCardRefund(entry = "reader", split = false, kept = false, cas
   }
   if (cash) {
     Object.assign(balance, { drawers: [{ id: "bar", name: "Bar" }] });
+    if (!split && !kept) {
+      balance.payments[0]!.method = "cash";
+      balance.refundDestinations.overpaid[0]!.method = "cash";
+    }
     if (split) {
       balance.payments[1]!.method = "cash";
       balance.refundDestinations.overpaid.splice(1);
@@ -674,4 +678,57 @@ it("clears a withdrawn drawer and can pay a kept tip from outside the drawer", a
   } finally {
     localStorage.removeItem(key);
   }
+});
+
+it("repeats a single cash refund with its original drawer and id after a lost reply", async () => {
+  const key = "waitron-dashboard-document-printer:drawer";
+  localStorage.removeItem(key);
+  try {
+    const { root, el, refundOrderOverpayment, signIn } = await openCardRefund(
+      "cash",
+      false,
+      false,
+      true,
+    );
+    refundOrderOverpayment.mockRejectedValueOnce(new Error());
+    root
+      .querySelector("wt-combobox")!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));
+    await el.updateComplete;
+    root.querySelector<HTMLElement>("[data-send-card]")!.click();
+    await expect
+      .poll(() => root.querySelector("wt-form-actions")?.error)
+      .toBe("The box did not answer.");
+    expect(localStorage.getItem(key)).toBeNull();
+    expect(root.querySelector("[data-send-card], [data-refund-card]")).toBeNull();
+    expect(refundOrderOverpayment).toHaveBeenCalledExactlyOnceWith("bill-1", "p", {
+      submissionId: expect.any(String),
+      reason: "Overpaid",
+      appliedAmount: "5.00",
+      drawer: "bar",
+    });
+    const original = structuredClone(refundOrderOverpayment.mock.calls[0]);
+    localStorage.setItem(key, "other");
+    const check = root.querySelector<HTMLElement>("wt-form-actions wt-button:last-child")!;
+    expect(check.textContent?.trim()).toBe("Check again");
+    check.click();
+    await expect.poll(() => localStorage.getItem(key)).toBe("bar");
+    expect(refundOrderOverpayment.mock.calls).toEqual([original, original]);
+    expect(signIn).not.toHaveBeenCalled();
+  } finally {
+    localStorage.removeItem(key);
+  }
+});
+
+it("explains why cash from a waiter's float needs a drawer", async () => {
+  const { root, el, refundOrderOverpayment } = await openCardRefund("cash", false, false, true);
+  refundOrderOverpayment.mockRejectedValueOnce({ code: "waiter_float.refund_at_till" });
+  root
+    .querySelector("wt-combobox")!
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "none" } }));
+  await el.updateComplete;
+  root.querySelector<HTMLElement>("[data-send-card]")!.click();
+  await expect
+    .poll(() => root.querySelectorAll("wt-dialog")[1]?.querySelector("wt-form-actions")?.error)
+    .toBe("This refund was not made: the cash was taken into a waiter's float.");
 });
