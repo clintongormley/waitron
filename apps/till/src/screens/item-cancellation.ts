@@ -750,7 +750,7 @@ export class ItemCancellation {
     const kept = refusal !== "row" && refusal.shown === true;
     if (!kept) this.host.cancellingItem = { ...open, busy: true, approval: undefined, refusal: "" };
     const read = await this.host.reloadCounterOrder(open.billId, open.session);
-    if (kept && read !== "read") return;
+    if (kept && read === "unread") return;
     const shown = this.host.cancellingItem;
     if (this.host.cancelItemRead !== undefined || (shown !== null && shown.id !== open.id)) return;
     const subject = open.lineIds ?? [open.lineId];

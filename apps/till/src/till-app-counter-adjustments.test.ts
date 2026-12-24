@@ -3536,6 +3536,30 @@ describe("till-app: comping a stored counter order", () => {
       );
     });
 
+    it("closes the sheet, saying the order is gone, when another till has paid it", async () => {
+      const { el, sheet } = await opened({
+        cancelItem: vi.fn().mockRejectedValue({
+          code: "order.payment_in_flight",
+          status: 409,
+          workingOrderId: "wo-9",
+        }),
+        retrieveWorkingOrder: vi
+          .fn()
+          .mockResolvedValueOnce(heldOrder(4))
+          .mockRejectedValue({ code: "working_order.not_found", status: 404 }),
+      });
+      emit(sheet, "cancel-item-choice", {
+        lineId: "l-1",
+        quantity: "1",
+        outcome: "remove_charge",
+        consent: sheet.consent,
+      });
+      await expect.poll(() => banner(el)?.textContent).toContain(t("held.stale"));
+      await flush(el, 8);
+      expect(cancelSheet(el)).toBeNull();
+      expect(banner(el)?.textContent?.trim()).toBe("That order is no longer available.");
+    });
+
     it("after a refusal for a changed dish, shows no amount when the cancellation is read at a later revision than the order", async () => {
       const { el } = await refusedThen(
         { code: "tab.cancel_context_changed", status: 409 },
