@@ -80,6 +80,7 @@ export interface StartupHost {
   readonly documentDelivery: TillDocumentDelivery;
   endOperatorSession(): void;
   readonly equipmentFlow: TillDeviceEquipment;
+  readonly zoneChoices: number;
   readonly floorRead: FloorRead;
   handheld(): boolean;
   homeScreen(): BuiltInScreen | undefined;
@@ -626,6 +627,7 @@ export abstract class TillStartup extends LitElement {
       if (menu && start === "menu") this.startNewOrder(counter);
       else if (menu && !this.deviceId && this.#pendingBoot) {
         const address = location.href;
+        const choices = this.startup.zoneChoices;
         const generation = this.bootGeneration;
         void this.#pendingBoot.then(() => {
           if (
@@ -633,8 +635,7 @@ export abstract class TillStartup extends LitElement {
             generation !== this.bootGeneration ||
             this.deviceMode ||
             location.href !== address ||
-            this.activeTabKey !== initialTab ||
-            this.drill !== initialDrill ||
+            this.startup.zoneChoices !== choices ||
             this.startup.orderVisit !== landingVisit ||
             this.startup.counterHasItems ||
             this.startup.counterOrderInFlight()

@@ -414,6 +414,9 @@ export class TillApp extends TillStartup {
       get equipmentFlow() {
         return app.#equipmentFlow;
       },
+      get zoneChoices() {
+        return app.#floorZoneChoice + app.#counterOfferRequest;
+      },
       get floorRead() {
         return app.#floorRead;
       },
