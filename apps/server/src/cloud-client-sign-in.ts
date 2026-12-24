@@ -414,6 +414,17 @@ export function createCloudClientSignIn({
         await authorize();
         if (!setup && options.signIn?.demo && attempt?.setupIntent !== "demo")
           throw new AppError("cloud.request_unavailable", {});
+        // Another tab of the same browser starts again; the older tab's sign-in ends.
+        if (
+          setup &&
+          attempt?.kind === "setup" &&
+          !attempt.publishedNodeId &&
+          attempt.tab !== binding.tab &&
+          attempt.session === hashSessionToken(binding.session)
+        ) {
+          delete state!.attempt;
+          attempt = undefined;
+        }
         if (setup && attempt && attempt.setupIntent !== binding.setupIntent) {
           if (
             attempt.publishedNodeId ||

@@ -854,9 +854,27 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
       const cookie = start.headers.get("set-cookie")!.split(";")[0]!;
       const headers = { ...origin, cookie };
       const otherTab = randomUUID();
-      const other = await post("start", { tab: otherTab, prepare: true, admin }, headers);
-      expect(await other.json()).toMatchObject({ error: { code: "cloud.binding_conflict" } });
       const startedState = readFileSync(statePath, "utf8");
+      const newTab = { tab: otherTab, prepare: true, admin };
+      const otherDevice = await post("start", newTab);
+      expect(otherDevice.status).toBe(409);
+      expect(await otherDevice.json()).toMatchObject({ error: { code: "cloud.binding_conflict" } });
+      const otherPort = await post("start", newTab, {
+        ...headers,
+        origin: "https://box.test:8443",
+      });
+      expect(otherPort.status).toBe(403);
+      expect(await otherPort.json()).toMatchObject({ error: { code: "setup.owner_required" } });
+      const noAdmin = await post("start", { tab: otherTab, prepare: true }, headers);
+      expect(await noAdmin.json()).toMatchObject({ error: { code: "cloud.request_unavailable" } });
+      expect(readFileSync(statePath, "utf8")).toBe(startedState);
+      expect(f.requests).toHaveLength(1);
+      const other = await post("start", newTab, headers);
+      expect(other.status).toBe(200);
+      expect(JSON.parse(readFileSync(statePath, "utf8"))).toMatchObject({
+        attempt: { tab: otherTab },
+        setupAdmin: { tab: otherTab },
+      });
       const expiredAttempt = JSON.parse(startedState);
       expiredAttempt.attempt.expiresAt = new Date(0).toISOString();
       writeFileSync(statePath, JSON.stringify(expiredAttempt));
@@ -877,7 +895,7 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
       expect(await cancel.json()).toMatchObject({ error: { code: "cloud.request_unavailable" } });
       const unbound = await post("start", { tab: otherTab, prepare: true }, headers);
       expect(await unbound.json()).toMatchObject({ error: { code: "cloud.request_unavailable" } });
-      expect(f.requests).toHaveLength(2);
+      expect(f.requests).toHaveLength(3);
 
       const body = {
         ...prepareBody(),
