@@ -1,3 +1,4 @@
+import { CheckoutCreationRefused } from "@waitron/payments";
 import { createServer } from "node:http";
 import { getEventListeners } from "node:events";
 import type { AddressInfo } from "node:net";
@@ -1300,6 +1301,23 @@ describe("SumUp hosted checkout", () => {
     expect(hosted).toBeDefined();
     return { hosted, fetch };
   }
+
+  it.each([400, 401, 403, 404, 408, 422, 429, 500])(
+    "classifies checkout creation HTTP %i",
+    async (status) => {
+      const { hosted } = setup(Response.json({}, { status }));
+      const error = await hosted.initiate(start).catch((cause: unknown) => cause);
+      expect(error).toBeInstanceOf(Error);
+      expect(error instanceof CheckoutCreationRefused).toBe([400, 401, 403].includes(status));
+      if (error instanceof CheckoutCreationRefused) expect(error.status).toBe(status);
+    },
+  );
+
+  it.each(["", "unreadable"])("classifies a 401 with body %j", async (body) => {
+    const { hosted } = setup(new Response(body, { status: 401 }));
+    const expected = body ? SyntaxError : CheckoutCreationRefused;
+    await expect(hosted.initiate(start)).rejects.toBeInstanceOf(expected);
+  });
 
   it("keeps the successful transaction code separate from the refund ID", async () => {
     const timestamp = "2026-12-22T13:41:00.000Z";

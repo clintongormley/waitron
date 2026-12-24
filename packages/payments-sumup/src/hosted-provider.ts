@@ -1,4 +1,4 @@
-import { CheckoutAmountMismatch } from "@waitron/payments";
+import { CheckoutCreationRefused, CheckoutAmountMismatch } from "@waitron/payments";
 import type { CheckoutRequest, CheckoutResult, PolledPaymentProvider } from "@waitron/payments";
 import { compareDecimal, toScale } from "@waitron/shared";
 import { SUMUP_PROVIDER, fromMajorUnits, toMinorUnits, transactionCode } from "./client.js";
@@ -141,6 +141,7 @@ export function hostedProvider(
         return_url: request.returnUrl,
       });
       if (status === 409) return (await lookup(request)) ?? invalid();
+      if ([400, 401, 403].includes(status)) throw new CheckoutCreationRefused(status);
       if (status !== 201) throw new Error("sumup checkout create: HTTP " + status);
       return readCheckout(json, request, merchant, true);
     },

@@ -13,6 +13,7 @@ import {
   checkoutUrl,
   checkoutFailure,
   recoverCheckout,
+  whileCreating,
   requestCheckoutCancellation,
   releaseCheckout,
   leaveCollection,
@@ -33,6 +34,7 @@ import {
 import { ONLINE_PAYMENT_PROVIDER } from "@waitron/composition";
 import type { PolledPaymentProvider } from "@waitron/payments";
 import {
+  CheckoutCreationRefused,
   findPaymentByBillPayment,
   insertInitiated,
   payments,
@@ -282,13 +284,37 @@ export async function startOnlinePayment(
       created
         ? provider.initiate({ ...input, redirectUrl })
         : recoverCheckout(
+            deps.db,
             provider,
             input,
             saved!.checkoutId,
             () => !!redirectUrl && deps.admission.snapshot().state === "ready",
             redirectUrl,
           )
-    ).catch((error: unknown) => checkoutFailure(deps, saved!, error));
+    ).catch(async (error: unknown) => {
+      await checkoutFailure(deps, saved!, error);
+      if (!created || !(error instanceof CheckoutCreationRefused)) return null;
+      const now = deps.clock.now().instant;
+      return withIssuanceTransaction(
+        deps.db,
+        async (tx) => {
+          if (
+            !(await releaseCheckout(tx, { id: saved!.id, checkoutId: null, cancelled: false }, now))
+          )
+            return null;
+          await settleFromProviderRow(tx, { ...deps, cfg }, saved!.billPaymentId!, now);
+          return { state: "cancelled" } as const;
+        },
+        deps.log,
+      ).catch((failure: unknown) => {
+        deps.log?.("warn", "payment.checkout_release_failed", {
+          paymentRef,
+          error: failure instanceof Error ? failure.name : "unknown",
+        });
+        return null;
+      });
+    });
+    if (result?.state === "cancelled") return result;
     if (!result) return waiting;
 
     const now = deps.clock.now().instant;
@@ -312,7 +338,8 @@ export async function startOnlinePayment(
     return waiting;
   }
 
-  return answerWithin(checkout(), 500, waiting);
+  const work = created ? whileCreating(deps.db, paymentRef, checkout) : checkout();
+  return (await answerWithin(work, 500, waiting)) ?? waiting;
 }
 
 async function answerWithin<T, W>(work: Promise<T>, ms: number, waiting: W) {
