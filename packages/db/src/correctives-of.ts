@@ -69,3 +69,13 @@ export function lastRepeatOf(saleId: SQL): SQL {
         on r.repeats_sale_id = repeated_by.id and r.repeats_sale_id is not null
     ) select id from repeated_by order by step desc limit 1)`;
 }
+
+/** The id of the first correction in the line of repeats ending at `saleId`, the one carrying the
+ * change: `saleId` itself when it repeats none. */
+export function firstOfRepeatsSql(saleId: SQL): SQL {
+  return sql`(with recursive repeating(id, repeats) as (
+      select r.id, r.repeats_sale_id from sales r where r.id = ${saleId}
+      union all
+      select r.id, r.repeats_sale_id from repeating join sales r on r.id = repeating.repeats
+    ) select id from repeating where repeats is null)`;
+}

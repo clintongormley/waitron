@@ -1,7 +1,13 @@
 import { keptBillShares, openExcess, overpaidRelation, tableNames } from "./overpaid-bills.js";
 import { billStaffNames, keptTipShares } from "./kept-tip-shares.js";
 import { sql, type SQL } from "drizzle-orm";
-import { receivedBeforeTip, correctivesOf, readVenueClock, type Transaction } from "@waitron/db";
+import {
+  receivedBeforeTip,
+  correctivesOf,
+  firstOfRepeatsSql,
+  readVenueClock,
+  type Transaction,
+} from "@waitron/db";
 import {
   businessDayAt,
   businessDayBounds,
@@ -90,11 +96,11 @@ export function saleScopeInZones(saleId: SQL, inZones: OrderZoneCondition): SQL 
 
 /** True when the corrective `s` takes the sale it corrects to zero, by the rule `takesToZero` uses
  * for the printed document: that sale's stored total plus each corrective of it written no later
- * than `s`. */
+ * than `s`, or than the first correction it repeats. */
 export const leavesNothingOwing = sql`(select t.total + (
     select coalesce(sum(k.total), 0) from sales k
     where ${correctivesOf(sql`k`, sql`case when t.replaces_original = 1 then t.corrects_sale_id else t.id end`)}
-      and k.rowid <= s.rowid)
+      and k.rowid <= (select f.rowid from sales f where f.id = ${firstOfRepeatsSql(sql`s.id`)}))
   from sales t where t.id = s.corrects_sale_id) = 0`;
 
 /** True when the sale `row` is the credit of a receipt made a full invoice, or that credit's

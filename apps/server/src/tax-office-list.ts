@@ -1,7 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { formatInvoiceNumber } from "@waitron/core";
-import { originalIsReceipt, sales, type Transaction } from "@waitron/db";
+import { firstOfRepeatsSql, originalIsReceipt, sales, type Transaction } from "@waitron/db";
 import { validatedRangeWindow } from "@waitron/reporting";
 import { rawCentsToDecimal, type Decimal } from "@waitron/shared";
 import { invoiceTypeSql } from "./invoice-typing.js";
@@ -67,9 +67,14 @@ const ISSUE_TIME = sql`time(s.issued_at, ${FILED_SHIFT})`;
 // `tax-office-list.kinds.e2e.test.ts` pins one filed sale of each kind.
 const KIND = invoiceTypeSql(alias(sales, "s"));
 
-// A restatement files its restated figures; its `total` and `vat_breakdown` hold the change.
-const FILED_TOTAL = sql`coalesce(s.restated_total, s.total)`;
-const FILED_SPLIT = sql`coalesce(s.restated_vat_breakdown, s.vat_breakdown)`;
+// A restatement files its restated figures; its `total` and `vat_breakdown` hold the change. A
+// correction issued again that restates nothing files the first refused one's change.
+const filed = (restated: string, change: string) =>
+  sql`coalesce(s.${sql.raw(restated)}, case when s.repeats_sale_id is null
+    then s.${sql.raw(change)} else (select f.${sql.raw(change)} from sales f
+      where f.id = ${firstOfRepeatsSql(sql`s.id`)}) end)`;
+const FILED_TOTAL = filed("restated_total", "total");
+const FILED_SPLIT = filed("restated_vat_breakdown", "vat_breakdown");
 
 // The JSON breakdown holds decimal text; scaled and rounded, it compares exactly with whole units.
 const scaled = (field: string) =>
@@ -125,14 +130,14 @@ export function taxOfficeInvoicesSql(filter: TaxOfficeFilter): SQL {
       s.counterparty_legal_name as customer_name, s.counterparty_tax_id as customer_tax_id,
       ${FILED_SPLIT} as vat_breakdown, cast(${FILED_TOTAL} as text) as total, ${KIND} as kind,
       case when s.restates_sale_id is null and s.replaces_original = 0
-        then s.corrects_sale_id end as differences_of,
+        and s.repeats_sale_id is null then s.corrects_sale_id end as differences_of,
       cs.code as corrected_series, c.invoice_number as corrected_number,
       rs.code as reissued_series, r.invoice_number as reissued_number,
       sv.voided_at as cancelled_at
     from sales s
     join invoice_series sr on sr.id = s.series_id
     left join sale_voids sv on sv.sale_id = s.id
-    left join sales c on c.id = coalesce(s.restates_sale_id, s.corrects_sale_id)
+    left join sales c on c.id = coalesce(s.repeats_sale_id, s.restates_sale_id, s.corrects_sale_id)
     left join invoice_series cs on cs.id = c.series_id
     left join sale_reissues ri on ri.invoice_sale_id = s.id
       and ${originalIsReceipt(sql`ri.original_sale_id`)}
@@ -156,7 +161,7 @@ interface RawRow extends Record<string, unknown> {
   vat_breakdown: string;
   total: string;
   kind: TaxOfficeKind;
-  /** On a correction by differences, the invoice it corrects. */
+  /** On a correction by differences, the invoice it corrects; null on one issued again. */
   differences_of: string | null;
   corrected_series: string | null;
   corrected_number: number | null;

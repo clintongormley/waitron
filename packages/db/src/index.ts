@@ -31,6 +31,7 @@ export type { SQL } from "drizzle-orm";
 export { runMigrations } from "./migrate.js";
 export {
   correctivesOf,
+  firstOfRepeatsSql,
   lastRepeatOf,
   originalIsReceipt,
   ownCorrectivesOf,

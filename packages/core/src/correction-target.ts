@@ -1,5 +1,5 @@
 import { and, asc, eq, gt, gte, inArray, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm";
-import { correctivesOf, saleLines, saleReissues, sales } from "@waitron/db";
+import { correctivesOf, firstOfRepeatsSql, saleLines, saleReissues, sales } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { AppError, saleId as brandSaleId } from "@waitron/shared";
 import type { SaleId } from "@waitron/shared";
@@ -92,15 +92,15 @@ async function correctionsSelection(
     correctivesOf(sql`${sales}`, sql`${replaced ?? targetId}`),
     upTo === undefined
       ? undefined
-      : sql`${sales}.rowid <= (select bound.rowid from ${sales} bound where bound.id = ${upTo})`,
+      : sql`${sales}.rowid <= (select bound.rowid from ${sales} bound where bound.id = ${firstOfRepeatsSql(sql`${upTo}`)})`,
   );
   return { ofTarget, replaced };
 }
 
 /**
  * The total of each correction {@link earlierCorrectionsOf} reads for `targetId`, without their
- * lines; with `upTo`, only those written no later than that sale, in the order this box wrote its
- * rows (`rowid`).
+ * lines; with `upTo`, only those written no later than that sale, or than the first one it repeats,
+ * in the order this box wrote its rows (`rowid`).
  */
 export async function earlierCorrectionTotalsOf(
   tx: Transaction,

@@ -9,7 +9,7 @@ import {
   workingOrders,
   type Transaction,
 } from "@waitron/db";
-import { formatInvoiceNumber, latestVersionOf, standsAtCents } from "@waitron/core";
+import { firstOfRepeats, formatInvoiceNumber, latestVersionOf, standsAtCents } from "@waitron/core";
 import { centsToDecimal, localCalendarDate, saleId as brandSaleId } from "@waitron/shared";
 import { storedInvoiceRecipient, type InvoiceRecipient } from "./invoice-selection.js";
 
@@ -21,6 +21,7 @@ export type TypedSale = Pick<
   | "replacesOriginal"
   | "correctionReason"
   | "restatesSaleId"
+  | "repeatsSaleId"
   | "total"
   | "supplyDay"
   | "issuedAt"
@@ -193,7 +194,7 @@ async function oneLineFor(tx: Transaction, invoiceId: string): Promise<{ oneLine
 /**
  * Whether the correction by differences `sale` took `correctsSaleId` to zero, summed as
  * `recordCorrection` checks what is left: from the invoice it names, over the corrections written
- * up to and including this one.
+ * up to and including this one, or the first it repeats.
  */
 async function takesToZero(
   tx: Transaction,
@@ -252,12 +253,15 @@ async function correctedVersion(
   sale: TypedSale,
   correctsSaleId: string,
 ): Promise<NonNullable<InvoiceTyping["corrects"]>> {
+  // A correction issued again names the refused one, and states that line's first change.
+  const { repeatsSaleId } = sale;
+  const change = repeatsSaleId === null ? sale : await firstOfRepeats(tx, brandSaleId(sale.id));
   if (sale.restatesSaleId !== null) {
     return {
-      ...(await namedInvoice(tx, sale.restatesSaleId)),
+      ...(await namedInvoice(tx, repeatsSaleId ?? sale.restatesSaleId)),
       inFull: true,
-      rectificationAmount: centsToDecimal(sale.total),
-      ...(await backsOutIn(tx, sale)),
+      rectificationAmount: centsToDecimal(change.total),
+      ...(await backsOutIn(tx, change)),
     };
   }
   if (sale.replacesOriginal) {
@@ -275,7 +279,10 @@ async function correctedVersion(
     };
   }
   return {
-    ...(await namedInvoice(tx, await latestVersionOf(tx, brandSaleId(correctsSaleId)))),
+    ...(await namedInvoice(
+      tx,
+      repeatsSaleId ?? (await latestVersionOf(tx, brandSaleId(correctsSaleId))),
+    )),
     ...((await takesToZero(tx, sale, correctsSaleId)) ? await oneLineFor(tx, correctsSaleId) : {}),
   };
 }
