@@ -825,7 +825,13 @@ forms before release.
     the day close issued with no person to name says there
     `The box, at the day close` / `El servidor, al cierre del día`, with no "Rung by" before it (the
     owner: the words, 23 Dec 2026 12:13, and this line, 24 Dec 2026 10:06; A2339, #7040). Any other
-    receipt with nobody recorded shows no name.
+    receipt with nobody recorded shows no name. Under Party, the line says who opened the party and
+    who closed it: the person's name, or `Unknown person` / `Persona desconocida` when it cannot be
+    found. A party seated by a phone order says `by Online` / `por En línea`, and so does one that
+    the next guests' phone order finished by itself. One closed with no staff name says `by The box,
+at the day close` / `por El servidor, al cierre del día` only when the box issued a receipt for
+    that bill at the day close (the watcher, 24 Dec 2026 05:02 and 05:20; not an owner decision;
+    A2276).
   - Fire's window: `It goes to the station now: Grilled sea bass 0.375 kg, Bread × 2`
   - the Counter's order preview, and the Counter list's folded summary. A folded summary too long
     for its line is shortened only between dishes, never inside one, so every dish it shows keeps
@@ -3638,24 +3644,25 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   the changed-menu line, and the wide layout.
   **Checking the order, when ordering is on:** `c1` 3 and 4; built in #6928. On the test page,
   **Your order** has one main button in the bar at its foot (`wt-foot-button-bar`): **Send to the
-  kitchen** («Enviar a cocina») on a table's open, unpaid bill, where the area takes payment
-  afterwards, and **Pay** on a collection order. A table's order is also checked by itself when it
-  opens or changes (#7099). It checks only the dishes still sold; when none is left there is no
-  button and no line above it (the watcher, 23 Dec 2026 08:22). While the box answers, the button
-  shows its spinner. A dish the box reports sold out, or no longer on the menu, looks exactly as it
-  does when the live update says so, never in red. Every dish past the kitchen's last orders is set
-  aside in the same way, with **Sold out** in place of its price and left out of Total (the watcher,
-  23 Dec 2026 09:06), and the red line above the button says "A dish in your order is no longer
-  available." («Un plato de tu pedido ya no está disponible.»), one sentence however many dishes are
-  late. The same red line shows alone when the box cannot name the dish. A dish the box set aside
-  stays so, even when its count goes down, until the guest removes it or the menu changes. Reloading
-  the page or changing its language forgets both the set-aside dishes and the box's prices until the
-  next check. A changed total is the red line "The total has changed to €20.00." («El total ha
-  cambiado a 20,00 €.»); the lines, Total and View order keep the box's prices, through a later
-  refusal too, until the guest changes the order or the menu changes, and the next press sends that
-  total. The changed-total line goes as soon as a live change alters which dishes are still sold.
-  Closed orders and a changed menu use the card and the line above. Not drawn, and not owner
-  decisions: the spinner, the two red sentences, the late dishes' row and the wide layout.
+  kitchen** («Enviar a cocina») on a table's open, unpaid bill, or at a free table in an area set to
+  **On their own**, where the area takes payment afterwards, and **Pay** on a collection order. A
+  table's order is also checked by itself when it opens or changes (#7099). It checks only the
+  dishes still sold; when none is left there is no button and no line above it (the watcher, 23 Dec
+  2026 08:22). While the box answers, the button shows its spinner. A dish the box reports sold out,
+  or no longer on the menu, looks exactly as it does when the live update says so, never in red.
+  Every dish past the kitchen's last orders is set aside in the same way, with **Sold out** in place
+  of its price and left out of Total (the watcher, 23 Dec 2026 09:06), and the red line above the
+  button says "A dish in your order is no longer available." («Un plato de tu pedido ya no está
+  disponible.»), one sentence however many dishes are late. The same red line shows alone when the
+  box cannot name the dish. A dish the box set aside stays so, even when its count goes down, until
+  the guest removes it or the menu changes. Reloading the page or changing its language forgets both
+  the set-aside dishes and the box's prices until the next check. A changed total is the red line
+  "The total has changed to €20.00." («El total ha cambiado a 20,00 €.»); the lines, Total and View
+  order keep the box's prices, through a later refusal too, until the guest changes the order or the
+  menu changes, and the next press sends that total. The changed-total line goes as soon as a live
+  change alters which dishes are still sold. Closed orders and a changed menu use the card and the
+  line above. Not drawn, and not owner decisions: the spinner, the two red sentences, the late
+  dishes' row and the wide layout.
   **Collecting an order, when ordering is on:** `b1` 1–2, `b2` 1, `c1` 1 and 3–4, `c2` 4. Spec:
   `2026-12-22-online-ordering-design.md` §5. Approved 22 Dec; the built pages 24 Dec 2026 09:49,
   once Name and Email took the sand of the drawing (#7033). No guest can use it yet. The place card
@@ -3816,6 +3823,7 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   **Our order, for a phone that scanned a table:** `mockups/2026-12-22-online-ordering/` `s2` 1,
   `s1` 4, `s4` 1, 2 and 4, and `s6` 3–4. Spec: `2026-12-22-online-ordering-design.md` §6. Approved
   22 Dec; the built page approved 24 Dec 2026 (#7010). No guest can use it yet. With several bills,
+  or with a single one after a first order was not sent because the table already had a bill,
   **Which bill is yours?** («¿Cuál es tu cuenta?») lists each bill's number and name, each ending in
   ›. Once a bill is open, the table card shows its number and ends in ⌄, which does not turn;
   tapping it opens the same list under the card, with the bill in use ticked and no ›. **Menu** and
@@ -3860,19 +3868,26 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   calling state, the failures and the wide layout.
   **Sending an order from a table:** `mockups/2026-12-22-online-ordering/` `s1` 2–4 and `s6` 1–2.
   Spec: `2026-12-22-online-ordering-design.md` §6. Approved 22 Dec; the built pages 24 Dec 2026
-  10:00 (#7099), as the watcher records. No guest can use it yet. **Send to the kitchen** («Enviar a
-  cocina») is the main button of **Your order** on a table's open bill, with the replies under
-  checking above. Menu and Our order appear once the phone has an open bill. The party's first order
-  opens a `wt-step-sheet`, "Before we send it" («Antes de enviarlo»), over **Your order**. It asks
-  "How many are you?" («¿Cuántos sois?»), ten round `wt-choice-tile` pills of which 10+ opens
-  `wt-stepper`, and "Any allergies?" («¿Alguna alergia?»), the till's two side-by-side tiles, No and
-  Yes. A number staff already gave is not asked again (the watcher, 24 Dec 2026 02:20; not an owner
-  decision). Nothing is picked at first, and the sheet's Send stays pale until both are answered.
-  Yes opens the 14 allergens in the same sheet, under "Allergic to" («Alergia a»), with
-  `allergenChoices`, and at least one is needed. Each question is a heading in the phone's question
-  style and names its group. The questions scroll and Send stays in view at the sheet's foot. When a
-  dish declares an allergen given at the table, Send first opens a sheet, "Contains a selected
-  allergen" («Contiene un alérgeno seleccionado»), on every order. It lists only those dishes, then
+  10:00 (#7099, #7130), as the watcher records. No guest can use it yet. **Send to the kitchen** («Enviar a
+  cocina») is the main button of **Your order** on a table's open bill, and at a free table in an
+  area set to **On their own**, with the replies under checking above. Menu and Our order appear
+  once the phone has an open bill. At a free table the first order seats the guests and starts the
+  table's first bill, without a name; looking at the menu and checking prices leave the table free.
+  When the last party still holds the table but is ready to be finished, the same order finishes
+  that party first. While a party that has paid is still waiting for food, a phone that scans the
+  table cannot start a bill: **Your order** keeps the dishes and Total, with no Send and no line,
+  and **Call waiter** is on the table card on the menu (the watcher, 24 Dec 2026 20:55; not an owner
+  decision). Starting another bill there is not built yet. The party's first order opens a
+  `wt-step-sheet`, "Before we send it" («Antes de enviarlo»), over **Your order**. It asks "How many
+  are you?" («¿Cuántos sois?»), ten round `wt-choice-tile` pills of which 10+ opens `wt-stepper`,
+  and "Any allergies?" («¿Alguna alergia?»), the till's two side-by-side tiles, No and Yes. A number
+  staff already gave is not asked again (the watcher, 24 Dec 2026 02:20; not an owner decision).
+  Nothing is picked at first, and the sheet's Send stays pale until both are answered. Yes opens the
+  14 allergens in the same sheet, under "Allergic to" («Alergia a»), with `allergenChoices`, and at
+  least one is needed. Each question is a heading in the phone's question style and names its group.
+  The questions scroll and Send stays in view at the sheet's foot. When a dish declares an allergen
+  given at the table, Send first opens a sheet, "Contains a selected allergen" («Contiene un
+  alérgeno seleccionado»), on every order. It lists only those dishes, then
   **Send to the kitchen** and **Call waiter**; only Send in the sheet sends them. The box refuses an
   order when a dish matches an allergy the phone had not shown, and nothing is sent (#7106; the
   watcher, 24 Dec 2026 16:40; not an owner decision). After a refusal for a new allergy or a new
@@ -3884,24 +3899,31 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   It never says who has the allergy, and never calls a dish safe. While the order is on its way Send
   shows its spinner and nothing can be changed; then **Our order** opens. The focus moves to its
   tab, back to Send after a refusal that opens no sheet, when a sheet closes or when an order gets
-  no answer, or to the next **Remove** while such dishes are left. With no answer after about 30
-  seconds, the order shows read-only, drawn as **Your order**, with the red line "Request
-  unsuccessful, please try again." and Send in the bar at the foot. Send repeats the same order and
-  never doubles it. After a reload the phone repeats it by itself only within five minutes of the
-  first press (the watcher, 24 Dec 2026 02:20; not an owner decision). When the check in **Your
-  order** fails, the same red line shows and Send checks again. When the box refuses the order for a
-  reason other than a new allergy, a new total or a dish, the red line above Send, in the allergen
-  sheet when that is open, says why: a card payment or a refund in progress on the bill, a bill that
-  has reached its limit, or "This bill is ready for payment, so it cannot be changed." («Esta cuenta
-  ya está lista para cobrar, así que no se puede cambiar.»). For anything else about the table or
-  the bill it says "Order not accepted." («Pedido no aceptado.»), as on a collection order. Where
-  there is no Send, the line shows once, under the table card, or under the venue's name once the
-  visit has ended. The order is kept while the visit lasts. "Order not accepted." goes at the next
-  press; a reason about the bill can stay until the guest changes the order, leaves **Your order**
-  or sends the order again, or until Send goes (the line's place and the reason, the watcher, 24 Dec
-  2026 16:50; not an owner decision). Not drawn, and not owner decisions: the allergens in the same
-  sheet, 10+ opened, the allergens under a dish's name, the spinner, the unanswered order, the
-  refusals and the wide layout.
+  no answer, to the next **Remove** while such dishes are left, or to "Which bill is yours?" when
+  the table was already seated. When another phone or a waiter seated the table first, **Your
+  order** stays open at its top, or opens again after an unanswered order or a reload, with the red
+  line "Order not sent: this table already has a bill." («Pedido no enviado: esta mesa ya tiene una
+  cuenta.») over "Which bill is yours?". The dishes and allergies are kept, and nothing is sent
+  until the guest picks a bill, which clears the line, and presses Send again. If the page is
+  reloaded after that refusal, the question is still asked, on the menu, without the line. With no
+  answer after about 30 seconds, the order shows read-only, drawn as **Your order**, with the red
+  line "Request unsuccessful, please try again." and Send in the bar at the foot. Send repeats the
+  same order and never doubles it. After a reload the phone repeats it by itself only within five
+  minutes of the first press (the watcher, 24 Dec 2026 02:20; not an owner decision). When the check
+  in **Your order** fails, the same red line shows and Send checks again. When the box refuses the
+  order for a reason other than a new allergy, a new total or a dish, the red line above Send, in
+  the allergen sheet when that is open, says why: a card payment or a refund in progress on the
+  bill, a bill that has reached its limit, or "This bill is ready for payment, so it cannot be
+  changed." («Esta cuenta ya está lista para cobrar, así que no se puede cambiar.»). For anything
+  else about the table or the bill, except a table that already has a bill, it says "Order not
+  accepted." («Pedido no aceptado.»), as on a collection order. Where there is no Send, the line
+  shows once, under the table card, or under the venue's name once the visit has ended. The order is
+  kept while the visit lasts. "Order not accepted." goes at the next press; a reason about the bill
+  can stay until the guest changes the order, leaves **Your order** or sends the order again, or
+  until Send goes (the line's place and the reason, the watcher, 24 Dec 2026 16:50; not an owner
+  decision). Not drawn, and not owner decisions: the allergens in the same sheet, 10+ opened, the
+  allergens under a dish's name, the spinner, the order not sent, the table that has paid, the
+  unanswered order, the refusals and the wide layout.
 - **The box's plain pages (waiting, recovery, trust, connection, print agent setup):**
   `mockups/2026-12-02-built-twice/pB-recovery-1280.png`, `pB-recovery-390.png`. Spec: one-of-each
   round 13. Approved 2 Dec. The restore waiting page's clock check and first setup's comparison of
