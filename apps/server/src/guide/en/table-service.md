@@ -1820,6 +1820,7 @@ If the card refund fails, the order stays cancelled. **Alerts** on the Dashboard
 shows the order number and how much is left to refund. On the till, open
 **Find a bill or receipt** and search for the receipt by order number. Include
 the receipt date in your search. Check the balance before you refund it.
+If a refund is already in progress, finish that refund.
 
 To pick up a colleague’s order, look under **Parked** here or in **All zones**.
 Check who parked it and how long ago,

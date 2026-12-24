@@ -1953,6 +1953,7 @@ Si falla la devolució a la targeta, la comanda continua cancel·lada. En **Avis
 voràs el número de comanda i quant queda per retornar. A la caixa, obri
 **Busca un compte o tiquet** i busca el tiquet pel número de comanda. Inclou la data
 del tiquet en la busca. Comprova el saldo abans de retornar-lo.
+Si ja hi ha una devolució en curs, acaba eixa devolució.
 
 Per a reprendre la comanda d’un company, busca-la en **Aparcades**, ací o en **Totes les zones**.
 Comprova qui l’ha aparcada i fa quant de temps,

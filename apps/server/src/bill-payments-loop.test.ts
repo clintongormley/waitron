@@ -2096,33 +2096,33 @@ it("keeps a cancelled collection in the bell from decline until the balance is r
     reason: "error",
     method: "card",
   } as const;
+  const card = { ...refund, provider: "sumup", providerPaymentRef: randomUUID() } as const;
   await venue.db.insert(refunds).values({
-    ...refund,
+    ...card,
     submissionId: randomUUID(),
     appliedAmount: 200,
     state: "failed",
     failedAt: new Date(now.getTime() - 60000).toISOString(),
-    provider: "sumup",
-    providerPaymentRef: randomUUID(),
+    createdAt: new Date(now.getTime() - 61000).toISOString(),
   });
   const [pending] = await venue.db
     .insert(refunds)
     .values({
-      ...refund,
+      ...card,
+      createdAt: at,
       submissionId: randomUUID(),
       appliedAmount: 2500,
       state: "pending",
-      provider: "sumup",
-      providerPaymentRef: randomUUID(),
     })
     .returning();
   expect(await read()).toEqual([]);
+  const since = new Date(now.getTime() - 40000).toISOString();
   await venue.db
     .update(refunds)
-    .set({ state: "failed", failedAt: at })
+    .set({ state: "failed", failedAt: since })
     .where(eq(refunds.id, pending!.id));
   expect(await read()).toMatchObject([
-    { screen: "orders", since: at, params: { orderNumber: sale!.orderNumber, amount: "25.00" } },
+    { screen: "orders", since, params: { orderNumber: sale!.orderNumber, amount: "25.00" } },
   ]);
   const repay = (appliedAmount: number) =>
     venue.db.insert(refunds).values({
