@@ -1,15 +1,18 @@
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
-import { baseStyles, TickingClock } from "@waitron/ui";
+import { formatDuration } from "@waitron/shared";
+import "@waitron/ui/src/components/wt-row-actions.js";
+import "@waitron/ui/src/components/wt-menu-row.js";
+import { formMessage, formMessageStyles, baseStyles, TickingClock } from "@waitron/ui";
 import { firstReadNoticeBaseStyles, listReadShapes } from "@waitron/ui/src/first-read-notice.js";
 import { watchFirstRead, type FirstReadView } from "@waitron/ui/src/first-read.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
 import type { DepartmentTransfer } from "../api/department-transfers-api.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
-import type { CounterWaitingOrder, HeldOrderSummary } from "../api/orders-api.js";
-import { t } from "../i18n/t.js";
+import type { OrdersApi, CounterWaitingOrder, HeldOrderSummary } from "../api/orders-api.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { watchCounterOrders } from "../state/counter-ready.js";
 import {
@@ -140,6 +143,7 @@ export class TillCounterFloor extends LitElement {
   static override styles = [
     baseStyles,
     firstReadNoticeBaseStyles,
+    formMessageStyles,
     floorJobListStyles,
     orderColumnWidth(":host"),
     css`
@@ -151,6 +155,19 @@ export class TillCounterFloor extends LitElement {
       :is(till-counter-waiting, till-held-orders)[inert],
       .list[data-offline] > .transfer-jobs {
         opacity: 0.55;
+      }
+      header {
+        display: grid;
+        grid-template-columns: 1fr auto 1fr;
+        align-items: center;
+        padding-inline: var(--wt-space-3);
+      }
+      header strong {
+        grid-column: 2;
+        overflow-wrap: anywhere;
+      }
+      wt-row-actions {
+        justify-self: end;
       }
       .list {
         display: flex;
@@ -187,6 +204,13 @@ export class TillCounterFloor extends LitElement {
 
   @property({ attribute: false }) live?: TillLiveConnection;
   @property({ attribute: false }) refresh?: () => void;
+  @property({ attribute: false }) api?: Pick<OrdersApi, "collectionPause" | "setCollectionPause">;
+  @property() zoneName = "";
+  @state() private paused?: boolean;
+  @state() private saving = false;
+  @state() private failed = false;
+  #readAt?: number;
+
   @property({ type: String }) zoneId = "";
   @property({ attribute: false }) waiting: CounterWaitingOrder[] = [];
   @property({ attribute: false }) incomingTransfers: readonly DepartmentTransfer[] = [];
@@ -230,11 +254,77 @@ export class TillCounterFloor extends LitElement {
   }
 
   override updated(changed: PropertyValues<this>): void {
+    if (changed.has("zoneId") || changed.has("api")) {
+      this.paused = undefined;
+      this.failed = false;
+      this.#readAt = undefined;
+    }
+    if (this.isConnected && this.#readAt !== this.#clock.now && !this.saving)
+      void this.#readPause();
     if (!this.isConnected || (this.#watch !== undefined && !changed.has("live"))) return;
     this.#watch?.stop();
     const run = () => this.refresh?.();
     this.#watch = watchCounterOrders(this.live, run);
     if (!this.live?.up) run();
+  }
+
+  async #readPause() {
+    const { api, zoneId } = this;
+    this.#readAt = this.#clock.now;
+    if (!zoneId || !api?.collectionPause) return;
+    const readAt = this.#readAt;
+    try {
+      const result = await api.collectionPause(zoneId);
+      if (zoneId === this.zoneId && readAt === this.#readAt && !this.saving)
+        this.paused = result.enabled ? result.paused : undefined;
+    } catch {
+      // The next clock tick retries the read without interrupting the order list.
+    }
+  }
+
+  async #changePause(minutes: number | null) {
+    const { api, zoneId } = this;
+    if (!api || this.saving) return;
+    this.saving = true;
+    this.failed = false;
+    try {
+      const result = await api.setCollectionPause(zoneId, minutes);
+      if (zoneId !== this.zoneId) return;
+      this.paused = result.paused;
+      this.renderRoot.querySelector("wt-row-actions")?.hide({ restoreFocus: true });
+    } catch {
+      if (zoneId === this.zoneId) this.failed = true;
+    } finally {
+      this.saving = false;
+    }
+  }
+
+  #pauseMenu() {
+    if (this.paused === undefined) return nothing;
+    const heading = t(this.paused ? "counter.resume_online" : "counter.pause_online");
+    return html`<header>
+      <strong>${this.zoneName}</strong>
+      <wt-row-actions
+        bottom-sheet
+        panel
+        iconSize="lg"
+        .label=${heading}
+        .sheetHeading=${this.paused ? this.zoneName : heading}
+        @wt-row-actions-toggle=${() => (this.failed = false)}
+      >
+        ${(this.paused ? [0] : [15, 30, 60, null]).map(
+          (minutes) =>
+            html`<wt-menu-row
+              action
+              data-keep-open
+              .disabled=${this.saving}
+              .label=${minutes === 0 ? heading : minutes === null ? t("counter.pause_until") : fill(t("counter.pause_for"), { duration: formatDuration(minutes * 60000, currentLocale()) })}
+              @click=${() => void this.#changePause(minutes)}
+            ></wt-menu-row>`,
+        )}
+        ${this.failed ? formMessage(t("first_read.failed")) : nothing}
+      </wt-row-actions>
+    </header>`;
   }
 
   #row(order: CounterFloorOrder, kind: CounterSection) {
@@ -285,6 +375,7 @@ export class TillCounterFloor extends LitElement {
       !this.ordersUnreachable &&
       !this.ordersReadFailed;
     return html`
+      ${this.#pauseMenu()}
       <div class="list" ?data-offline=${this.ordersUnreachable}>
         ${transferJobs(this.incomingTransfers, this.#clock.now, this.zoneId, this.ordersUnreachable)}
         ${showWaiting ? firstReadNotice("waiting", undefined, true) : nothing}

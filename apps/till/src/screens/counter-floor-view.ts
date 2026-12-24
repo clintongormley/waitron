@@ -8,6 +8,8 @@ export function counterFloorView(
   onNewOrder: () => void,
 ): TemplateResult {
   return html`<till-counter-floor
+    .api=${screen.api}
+    .zoneName=${screen.zoneName}
     .zoneId=${screen.selectedServiceZoneId}
     .live=${screen.live}
     .refresh=${screen.refreshFloorOrders}

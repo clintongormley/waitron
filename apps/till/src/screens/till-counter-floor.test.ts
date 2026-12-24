@@ -1,3 +1,4 @@
+import { TillApi } from "../api/client.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
@@ -716,4 +717,51 @@ it("keeps the separator beside the dishes on narrow online Ready rows", async ()
     const dot = state.querySelectorAll(".separator")[1]!.getBoundingClientRect();
     expect.soft(dot.top, id).toBe(dishes.top);
   }
+});
+
+it("pauses online orders at this counter and resumes without changing the waiting list", async () => {
+  setLocale("en");
+  const changes: unknown[] = [];
+  let paused = false;
+  const api = new TillApi("", async (url, init) => {
+    if (String(url) === "/api/orders/collection/pause/zone-counter")
+      return Response.json({ enabled: true, paused });
+    if (String(url) !== "/api/orders/collection/pause" || init?.method !== "POST")
+      return new Response(null, { status: 404 });
+    const body = JSON.parse(String(init.body)) as { minutes: number | null };
+    changes.push(body);
+    paused = body.minutes !== 0;
+    return Response.json({ paused, opensAt: null });
+  });
+  const { el } = await mountWidget<TillCounterFloor>("till-counter-floor", {
+    zoneId: "zone-counter",
+    zoneName: "Deli",
+    api,
+    waiting: [ready],
+  });
+  const root = el.shadowRoot!;
+  const menu = () => root.querySelector("wt-row-actions");
+  await vi.waitFor(() => expect(menu()?.label).toBe("Pause online orders"));
+  const choose = async (label: string) => {
+    await userEvent.click(menu()!.shadowRoot!.querySelector("button")!);
+    const row = [...menu()!.querySelectorAll("wt-menu-row")].find((item) => item.label === label);
+    await userEvent.click(row!.shadowRoot!.querySelector("button")!);
+  };
+  for (const [label, minutes] of [
+    ["For 15 minutes", 15],
+    ["For 30 minutes", 30],
+    ["For 1 hour", 60],
+    ["Until I turn it back on", null],
+  ] as const) {
+    await choose(label);
+    await vi.waitFor(() => expect(menu()?.label).toBe("Resume online orders"));
+    expect(menu()?.sheetHeading).toBe("Deli");
+    await choose("Resume online orders");
+    await vi.waitFor(() => expect(menu()?.label).toBe("Pause online orders"));
+    expect(changes.splice(0)).toEqual([
+      { zoneId: "zone-counter", minutes },
+      { zoneId: "zone-counter", minutes: 0 },
+    ]);
+  }
+  expect(root.querySelector("till-counter-waiting")?.orders[0]?.id).toBe(ready.id);
 });
