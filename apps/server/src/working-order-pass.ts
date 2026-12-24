@@ -41,7 +41,7 @@ import {
   minutesSince,
 } from "./working-order-station-queue.js";
 import type { TicketState } from "./kitchen-ticket-state.js";
-import { readStaffUnitNames } from "./staff-unit-names.js";
+import { readStaffUnitNames, unitCode, type StaffUnit } from "./staff-unit-names.js";
 
 /** One item on the cross-station expo board. */
 export interface ExpoItem {
@@ -52,6 +52,7 @@ export interface ExpoItem {
   name: string;
   qty: string;
   unitName: Record<string, string> | null;
+  hardwareUnit?: StaffUnit["hardwareUnit"];
   unitPrecision: number | null;
   /** Counted in Each, whose unit the expo board leaves out. */
   soldInEach: boolean;
@@ -108,6 +109,7 @@ export async function readPassRows(
       optionSnapshots: workingOrderLines.optionSnapshots,
       quantity: sql<number>`${firedQuantity} - ${workingOrderLines.servedQuantity}`,
       unitName: workingOrderLines.unitName,
+      hardwareUnit: workingOrderLines.hardwareUnit,
       unitPrecision: workingOrderLines.unitPrecision,
       lineNo: workingOrderLines.lineNo,
       stationName: kitchenStations.name,
@@ -206,6 +208,7 @@ export async function readPassRows(
       optionSnapshots: row.optionSnapshots,
       qty: thousandthsToDecimal(row.quantity),
       unitName: unitNames.get(row.lineId) ?? row.unitName,
+      ...unitCode(row.hardwareUnit),
       unitPrecision: row.unitPrecision,
       soldInEach: soldInEach.has(row.lineId),
       stationName: row.stationName,

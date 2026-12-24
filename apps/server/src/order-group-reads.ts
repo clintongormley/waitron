@@ -47,7 +47,12 @@ import { notSetMenuLine } from "./set-menu-bill.js";
 import { stillMovable } from "./station-move.js";
 import { earliestTime, latestTime } from "./time-order.js";
 import { dishesWithHeldExtra, isReleased, dishReleased } from "./working-order-serving.js";
-import { readStaffDishUnits, staffUnitColumns, staffDishUnit } from "./staff-unit-names.js";
+import {
+  readStaffDishUnits,
+  staffUnitColumns,
+  staffDishUnit,
+  type StaffUnit,
+} from "./staff-unit-names.js";
 
 export interface OrderGroup {
   id: string;
@@ -168,7 +173,7 @@ export async function readGroups(
     const counts = new Map<string, { label: string; unit: string; quantity: number }>();
     for (const line of active) {
       const label = staffPresentationName(line);
-      const unit = Object.values(staffDishUnit(line) ?? {})[0] ?? "";
+      const unit = Object.values(staffDishUnit(line)?.unitName ?? {})[0] ?? "";
       const key = JSON.stringify([label, unit]);
       counts.set(key, { label, unit, quantity: (counts.get(key)?.quantity ?? 0) + line.quantity });
     }
@@ -433,9 +438,9 @@ export type CurrentOrderExtra = {
   priceQuantity: string;
   /** Present only while its dish is cancelled in whole or part and the line stays stored on the bill. */
   cancelledQuantity?: string;
-} & ({ perDish: number } | { amount: string; unitName: Record<string, string> });
+} & ({ perDish: number } | ({ amount: string } & StaffUnit));
 /** A dish line of the party, on whichever of its bills, a paid one included. */
-export interface CurrentOrderRow {
+export interface CurrentOrderRow extends Partial<StaffUnit> {
   takenBy?: string;
   online?: true;
   billStatus: (typeof workingOrders.$inferSelect)["status"];
@@ -462,7 +467,6 @@ export interface CurrentOrderRow {
   /** Decimal places the line's unit takes, so a part can be served. */
   unitPrecision: number | null;
   countsWholePortions?: boolean;
-  unitName?: Record<string, string>;
   servedQuantity: string;
   servedAt: string | null;
   /** Whether Serve is offered: the waiter has asked for the dish ({@link serviceRequested}) and
@@ -613,7 +617,7 @@ export async function readCurrentOrdersWithState(tx: Transaction, partyId: strin
       asc(workingOrderLines.lineNo),
     );
   const nutrition = await readDisplayLineNutrition(tx, lines);
-  const unitNames = await readStaffDishUnits(tx, lines);
+  const units = await readStaffDishUnits(tx, lines);
   const cancellations = await readLineCancellations(
     tx,
     lines.map((line) => line.id),
@@ -692,11 +696,11 @@ export async function readCurrentOrdersWithState(tx: Transaction, partyId: strin
           lineId: extra.id,
           name: staffPresentationName(extra),
           quantity: extraQuantity,
-          ...(!unitNames.has(extra.id)
+          ...(!units.has(extra.id)
             ? { perDish: perDishOptionQuantity(extraQuantity, quantity) }
             : {
                 amount: divideDecimal(extraQuantity, quantity, QUANTITY_SCALE),
-                unitName: unitNames.get(extra.id)!,
+                ...units.get(extra.id)!,
               }),
           netAmount: centsToDecimal(extra.lineTotal),
           unitPriceGross: centsToDecimal(extra.unitPriceGross),
@@ -731,7 +735,7 @@ export async function readCurrentOrdersWithState(tx: Transaction, partyId: strin
         : {}),
       unitPrecision: line.unitPrecision,
       countsWholePortions: line.countAsPortions,
-      ...(unitNames.has(line.id) && { unitName: unitNames.get(line.id)! }),
+      ...units.get(line.id),
       servedQuantity: thousandthsToDecimal(line.servedQuantity),
       servedAt: line.servedAt,
       released: dishReleased(line, heldExtras.has(line.id)),

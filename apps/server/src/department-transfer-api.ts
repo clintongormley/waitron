@@ -229,7 +229,7 @@ export function mountDepartmentTransferApi(
           variantName: line.variantName,
           note: line.note,
           parentLineId: line.parentLineId,
-          ...(units.has(line.id) && { unitName: units.get(line.id)! }),
+          ...units.get(line.id),
           quantity: thousandthsToDecimal(line.quantity),
           unitPriceGross: centsToDecimal(line.unitPriceGross),
         }));

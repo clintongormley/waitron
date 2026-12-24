@@ -1,4 +1,9 @@
-import { draftDishUnits, readStaffDishUnits, staffUnitColumns } from "./staff-unit-names.js";
+import {
+  draftDishUnits,
+  readStaffDishUnits,
+  staffUnitColumns,
+  type StaffUnit,
+} from "./staff-unit-names.js";
 import { and, eq, inArray } from "drizzle-orm";
 import {
   BILL_CANCELLED_REASON,
@@ -218,13 +223,12 @@ function unusable(): never {
   throw new AppError("sale.correction_history_unusable", {});
 }
 
-export interface CloseDish {
+export interface CloseDish extends Partial<StaffUnit> {
   /** Null for a row the bill does not hold: one closing it makes, or a dish saved on the bill and
    * not sent, which closing it discards. */
   lineId: string | null;
   name: string;
   quantity: string;
-  unitName?: Record<string, string>;
   /** Null for a dish saved and not sent: it was never priced on the bill. */
   amount: Decimal | null;
   /** An unserved dish that comes off service only ({@link DishComingOff.chargeKept}). */
@@ -381,7 +385,7 @@ export async function prepareCloseWithoutPaying(
   const money = await readPaid(tx, billId);
   // Taking unserved dishes off can remove their rows before the preview is assembled.
   const labels = sent
-    ? new Map<string, Record<string, string>>()
+    ? new Map<string, StaffUnit>()
     : await readStaffDishUnits(
         tx,
         await tx
@@ -405,8 +409,7 @@ export async function prepareCloseWithoutPaying(
   const authority = await readPersonAuthority(tx, operatorId);
   for (const group of [figures.served, figures.sent, figures.held]) {
     for (const dish of group.dishes) {
-      const unitName = dish.lineId && labels.get(dish.lineId);
-      if (unitName) dish.unitName = unitName;
+      if (dish.lineId) Object.assign(dish, labels.get(dish.lineId));
     }
   }
   const unnamed = <Group extends CloseGroup>(group: Group) => ({
@@ -414,6 +417,7 @@ export async function prepareCloseWithoutPaying(
     dishes: group.dishes.map((dish) => {
       const row = { ...dish, lineId: null };
       delete row.unitName;
+      delete row.hardwareUnit;
       return row;
     }),
   });

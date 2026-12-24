@@ -435,12 +435,13 @@ it.each([false, true])(
     await sendDishes(bill, [{ name: "Soup" }, { name: "Water" }]);
     await serve(bill, "Soup");
     await sendDishes(bill, [{ name: "Burger" }], "hold");
-    const measure = (word: string) =>
+    const measure = (word: string, hardwareUnit: "kg" | null = null) =>
       inTx(venue, (tx) =>
         tx
           .update(workingOrderLines)
           .set({
             unitName: { en: word },
+            hardwareUnit,
             soldInEach: false,
             countAsPortions: false,
           })
@@ -460,6 +461,14 @@ it.each([false, true])(
     expect(await read(bill)).toMatchObject({
       shown: first.shown,
       held: { dishes: [{ unitName: { en: "kilo" } }] },
+    });
+    await measure("kilo", "kg");
+    const coded = { dishes: [{ unitName: { en: "kilo" }, hardwareUnit: "kg" }] };
+    expect(await read(bill)).toMatchObject({
+      shown: first.shown,
+      served: coded,
+      sent: coded,
+      held: coded,
     });
   },
 );

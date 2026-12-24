@@ -4,6 +4,7 @@ import type {
   TenderMethod,
   TransactionType,
 } from "@waitron/orders-sales/find-bill-types.js";
+import type { StaffUnit } from "./staff-unit-names.js";
 
 export type {
   BillsQuery,
@@ -34,12 +35,12 @@ export interface BillRow {
     wantedAt: string;
     payBy: string | null;
     revision: number;
-    items: {
+    items: ({
       name: string;
       quantity: string;
       note: null;
-      extras: { name: string; quantity: string }[];
-    }[];
+      extras: ({ name: string; quantity: string } & Partial<StaffUnit>)[];
+    } & Partial<StaffUnit>)[];
   };
   workingOrderId: string;
   openedAt: string;

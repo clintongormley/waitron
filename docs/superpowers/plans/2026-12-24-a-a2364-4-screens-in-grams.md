@@ -334,6 +334,7 @@ files:
 - apps/server/src/stored-order-lines.ts
 - apps/server/src/table-signals.test.ts
 - apps/server/src/table-signals.ts
+- apps/server/src/testing/order-venue.ts
 - apps/server/src/till-api.allergy-move.test.ts
 - apps/server/src/till-draft-routes.ts
 - apps/server/src/till-menu-routes.ts
@@ -434,6 +435,7 @@ files:
 - packages/menu/src/menu-document.test.ts
 - packages/menu/src/menu-document.ts
 - packages/module/src/module.ts
+- packages/module/src/party-allergy.ts
 - packages/shared/src/index.ts
 - packages/shared/src/menu-document/menu-document-types.ts
 - packages/shared/src/readable-quantity.test.ts

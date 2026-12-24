@@ -24,6 +24,7 @@ import {
 import {
   type DatedRate,
   type Decimal,
+  type HardwareUnit,
   centsToDecimal,
   decimalToCents,
   AppError,
@@ -451,6 +452,7 @@ export interface TabLine {
   countsWholePortions: boolean;
   /** A measured dish or extra's saved unit, with translations for staff display. */
   unitName?: Record<string, string>;
+  hardwareUnit?: HardwareUnit;
   unitPriceGross: string;
   /** The unit price the line had before a comp or a discount changed it; absent on a line no
    * adjustment has touched. */
@@ -567,7 +569,7 @@ export async function readBillLines(
     .orderBy(workingOrderLines.lineNo);
   const contexts = await VENUE_SERVICE.listLineContexts(tx, tabId);
   const nutrition = await readDisplayLineNutrition(tx, rows);
-  const unitNames = await readStaffDishUnits(tx, rows);
+  const staffUnits = await readStaffDishUnits(tx, rows);
   const menuItemByLine = new Map(
     contexts.map((context) => [context.workingOrderLineId, context.menuItemId]),
   );
@@ -632,7 +634,7 @@ export async function readBillLines(
       priceQuantity: thousandthsToDecimal(row.priceQuantity),
       unitPrecision: row.unitPrecision,
       countsWholePortions: row.countAsPortions,
-      ...(unitNames.has(row.id) && { unitName: unitNames.get(row.id)! }),
+      ...staffUnits.get(row.id),
       unitPriceGross: centsToDecimal(row.unitPriceGross),
       ...(row.listUnitPriceGross === null
         ? {}

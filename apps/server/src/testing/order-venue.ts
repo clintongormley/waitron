@@ -9,7 +9,12 @@ import type { Database, Transaction } from "@waitron/db";
 import { recordCorrection, recordSale, recordVoid } from "@waitron/core";
 import { loginWithPin, startManagementSession } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
-import { saleId as brandSaleId, seriesId as brandSeriesId, type SaleOrigin } from "@waitron/shared";
+import {
+  saleId as brandSaleId,
+  seriesId as brandSeriesId,
+  type HardwareUnit,
+  type SaleOrigin,
+} from "@waitron/shared";
 import type { Logger } from "../logger.js";
 import { mountOrdersApi } from "../orders-api.js";
 import { SESSION_COOKIE } from "../till-session.js";
@@ -312,6 +317,7 @@ export async function billlessSale(
     unitPrice = "10.00",
     quantity = "1",
     unitName,
+    hardwareUnit,
     receipt,
   }: {
     origin?: SaleOrigin;
@@ -321,6 +327,7 @@ export async function billlessSale(
     unitPrice?: string;
     quantity?: string;
     unitName?: Record<string, string>;
+    hardwareUnit?: HardwareUnit;
     receipt?: Parameters<typeof recordSale>[2]["receipt"];
   } = {},
 ): Promise<string> {
@@ -343,6 +350,7 @@ export async function billlessSale(
         descriptions: { [venue.cfg.locale]: name(index) },
         quantity,
         ...(unitName === undefined ? {} : { unitName }),
+        ...(hardwareUnit === undefined ? {} : { hardwareUnit }),
         unitPrice,
         vatRate: "21.00",
         lineTotal,

@@ -1090,6 +1090,50 @@ it("names both halves of an extra, kept apart for the guest but not for staff wh
   expect(preview).toMatchObject([{ quantity: "2" }]);
 });
 
+it("previews measured dishes and extras for staff with each amount, unit and code apart from its name", async () => {
+  const body = await withTransaction(suite.db, async (tx) => {
+    await rename(tx, "Small beer", "Beer");
+    const extras = await extrasOf(tx, await productOf("Small beer"), ["1.50"]);
+    const dishes = [
+      steak(),
+      { ...steak(), key: "extra", extras },
+      { ...steak(2), key: "two", extras },
+    ];
+    return order(await publishWorkingMenu(tx, lunch.menuId), dishes, "109.00");
+  });
+  const id = await place(body);
+  const unit = { unitName: { es: "kg" }, hardwareUnit: "kg" as const };
+  const preview = await withTransaction(suite.db, async (tx) => {
+    const lines = await tx
+      .select({ id: workingOrderLines.id, parentLineId: workingOrderLines.parentLineId })
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.workingOrderId, id))
+      .orderBy(workingOrderLines.lineNo);
+    const weighed = lines.filter((line) => line.parentLineId === null).slice(0, 2);
+    for (const { id, parentLineId } of lines) {
+      if (parentLineId === null && !weighed.some((line) => line.id === id)) continue;
+      const quantity = parentLineId === null ? 200 : 50;
+      await tx
+        .update(workingOrderLines)
+        .set({ ...unit, quantity, soldInEach: false, countAsPortions: false })
+        .where(eq(workingOrderLines.id, id));
+    }
+    return collectionPreview(tx, id);
+  });
+  const beer = { name: "Small beer", ...unit };
+  expect(preview).toEqual([
+    { name: "Steak", quantity: "0.2", ...unit, note: null, extras: [] },
+    {
+      name: "Steak",
+      quantity: "0.2",
+      ...unit,
+      note: null,
+      extras: [{ ...beer, quantity: "0.010" }],
+    },
+    { name: "Steak", quantity: "2", note: null, extras: [{ ...beer, quantity: "0.10" }] },
+  ]);
+});
+
 it("emails a receipt at the takeaway rate, where eating in pays 10%, and in the guest's language", async () => {
   await suite.db.update(departments).set({ dining: "eat_in" });
   const steakId = await productOf("Steak");

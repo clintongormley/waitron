@@ -1,4 +1,4 @@
-import { readStaffDishUnits, staffUnitColumns } from "./staff-unit-names.js";
+import { readStaffDishUnits, staffUnitColumns, type StaffUnit } from "./staff-unit-names.js";
 import { and, asc, eq, gt, inArray, isNotNull, isNull, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { parentJoin, parentProducts, staffPresentationName } from "@waitron/menu";
@@ -165,7 +165,7 @@ async function readCollectionDishes(tx: Transaction, lines: readonly KitchenLine
       );
       return {
         ...line,
-        unitName: units.get(line.id),
+        unit: units.get(line.id),
         cancelledQuantity,
         remaining,
         readyQuantity: Math.min(active, line.firedQuantity ?? active) - served,
@@ -188,7 +188,7 @@ type Collection = NonNullable<ReadyAtStation["collection"]>;
 type CollectionItem = NonNullable<Collection["items"]>[number];
 
 interface CollectionPart {
-  unitName: Record<string, string> | undefined;
+  unit: StaffUnit | undefined;
   stationId: string | null;
   name: string;
   variantName: string | null;
@@ -239,7 +239,7 @@ function stationCollection(
 ): Collection {
   const dishTotals = new Map<
     string,
-    { name: string; quantity: number; unitName: CollectionPart["unitName"] }
+    { name: string; quantity: number; unit: CollectionPart["unit"] }
   >();
   const stationItems: CollectionItem[] = [];
   for (const lineId of dishIds) {
@@ -251,19 +251,19 @@ function stationCollection(
       if (line.stationId === stationId && line.state === "ready" && line.readyQuantity > 0) {
         const name = staffPresentationName(line);
         // A ready preparation can still be waiting for another part of its dish.
-        const key = JSON.stringify([name, line.unitName, options, item !== undefined]);
+        const key = JSON.stringify([name, line.unit, options, item !== undefined]);
         const previous = dishTotals.get(key)?.quantity ?? 0;
         dishTotals.set(key, {
           name,
-          unitName: line.unitName,
+          unit: line.unit,
           quantity: previous + line.readyQuantity,
         });
       }
     }
   }
-  const dishes = [...dishTotals.values()].map(({ name, quantity, unitName }) => ({
+  const dishes = [...dishTotals.values()].map(({ name, quantity, unit }) => ({
     name,
-    ...(unitName && { unitName }),
+    ...unit,
     quantity: thousandthsToDecimal(quantity),
   }));
   return { dishes, items: stationItems.length > 0 ? allItems : null, stationItems };
