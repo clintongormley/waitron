@@ -1,4 +1,5 @@
 import { type MenuUnavailable, contentLanguageDisplayName, guestMenuWords } from "@waitron/shared";
+import { followTable } from "./guest-table.js";
 import { guestVisit } from "./guest-visit.js";
 import { addMenuFont } from "./customer-menu-page.js";
 import type { CustomerMenuSnapshot } from "./customer-menu-snapshot.js";
@@ -48,7 +49,7 @@ function showMenu(doc: Document, main: HTMLElement, snapshot: CustomerMenuSnapsh
   applySnapshot(page, snapshot);
   if (order && menu.ordering && location.pathname.startsWith("/_order/")) {
     page.orderPass = order.pass;
-    watchAvailability(page, order);
+    watchAvailability(page, order, main);
     const changeLanguage = () => {
       const language = location.hash.slice(1).split("/")[0] || defaultLanguage;
       if (language !== menu.language) mountCustomerMenu(doc);
@@ -117,19 +118,30 @@ function applySnapshot(
 
 function watchAvailability(
   page: HTMLElementTagNameMap["customer-menu-page"],
-  { place, label }: NonNullable<CustomerMenuSnapshot["order"]>,
+  order: NonNullable<CustomerMenuSnapshot["order"]>,
+  main: HTMLElement,
 ) {
   const doc = page.ownerDocument;
-  page.place = label;
+  const { place, label } = order;
+  page.place = order.visit ? undefined : label;
+  const refreshTable = order.visit
+    ? followTable(guestVisit(main), page.menu!.language, (view, selected) => {
+        page.table = view;
+        if (selected || !view || view.movedAlone) page.chooseBill = false;
+        page.place = view?.table.name;
+        page.area = view?.table.area;
+      })
+    : undefined;
   page.orderState = "pending";
   let timer: number | undefined;
   let request: AbortController | undefined;
   let issued = 0;
   let applied = 0;
-  async function refresh() {
+  async function refresh(selection?: string) {
     const sequence = ++issued;
     request ??= new AbortController();
     const { signal } = request;
+    void refreshTable?.(signal, selection);
     try {
       const response = await fetch("/_order/api/live/" + encodeURIComponent(place), {
         signal,
@@ -159,7 +171,7 @@ function watchAvailability(
         page.menuChanged = true;
         doc.getElementById("customer-menu-data")!.textContent = JSON.stringify({
           ...next,
-          order: { place, label, pass: page.orderPass },
+          order,
         });
       }
       const menu = page.menu;
@@ -191,9 +203,15 @@ function watchAvailability(
       timer = window.setInterval(() => void refresh(), 10_000);
     }
   }
-  function pressed() {
+  function pressed(event: Event) {
     page.menuChanged = false;
-    if (doc.visibilityState === "visible") void refresh();
+    const choice = event
+      .composedPath()
+      .find(
+        (node): node is HTMLElement =>
+          node instanceof HTMLElement && node.hasAttribute("data-bill-id"),
+      );
+    if (doc.visibilityState === "visible") void refresh(choice?.dataset.billId);
   }
   page.addController({
     hostConnected() {

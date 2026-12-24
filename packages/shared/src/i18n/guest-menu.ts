@@ -11,6 +11,25 @@ modifier.rule_exactly|Choose {n}|Elige {n}|Tria’n {n}|Escolle {n}
 modifier.rule_at_least|Choose at least {n}|Elige al menos {n}|Tria’n almenys {n}|Escolle polo menos {n}
 modifier.rule_between|Choose {min} to {max}|Elige de {min} a {max}|Tria’n de {min} a {max}|Escolle entre {min} e {max}
 menuChanged|The menu has changed|La carta ha cambiado|La carta ha canviat|A carta cambiou
+bookedSoon|Reserved for {time}|Reservada para las {time}|Reservada per a les {time}|Reservada para as {time}
+table.to_clear|This table is waiting to be cleared|Esta mesa está pendiente de recoger|Aquesta taula està pendent de recollir|Esta mesa está pendente de recoller
+table.area_closed|This area is closed|Esta zona está cerrada|Aquesta zona està tancada|Esta zona está pechada
+table.not_seated|This table has not been seated yet|Aún no se ha abierto esta mesa|Encara no s’ha obert aquesta taula|Aínda non se abriu esta mesa
+ourOrder|Our order|Nuestro pedido|La nostra comanda|O noso pedido
+afterCourse|After {course}|Después de {course}|Després de {course}|Despois de {course}
+discount|Discount|Descuento|Descompte|Desconto
+emptyBill|Nothing ordered yet|Aún no se ha pedido nada|Encara no s’ha demanat res|Aínda non se pediu nada
+inSet|In {set}|En {set}|Dins de {set}|En {set}
+cancelled|Cancelled, charged|Cancelado, se cobra|Cancel·lat, es cobra|Cancelado, cóbrase
+cancelledCount|{n} cancelled, charged|Cancelaciones con cargo: {n}|Cancel·lacions amb càrrec: {n}|Cancelacións con cargo: {n}
+dish.held|Later|Más tarde|Més tard|Máis tarde
+dish.not_started|Not started|Sin empezar|Sense començar|Sen comezar
+dish.sent|Sent|Enviado|Enviat|Enviado
+dish.preparing|Being prepared|En preparación|En preparació|En preparación
+dish.ready|Ready|Listo|A punt|Listo
+dish.served|Served|Servido|Servit|Servido
+whichBill|Which bill is yours?|¿Cuál es tu cuenta?|Quin és el teu compte?|Cal é a túa conta?
+billNumber|Bill {n}|Cuenta {n}|Compte {n}|Conta {n}
 ordersClosed|Online orders are closed|Los pedidos en línea están cerrados|Les comandes en línia estan tancades|Os pedidos en liña están pechados
 soldOut|Sold out|Agotado|Esgotat|Esgotado
 maximumDish|Maximum {count}|Máximo {count}|Màxim {count}|Máximo {count}

@@ -1,7 +1,15 @@
+import { republishMenus, publishWorkingMenu } from "./testing/publish-menu.js";
+import { sections, requireMenuRoot } from "@waitron/menu";
 import { COMP_BILL_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import { billWith, lineIdOf, provisionAdjustmentVenue } from "./testing/adjustment-venue.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
-import { lineServiceCancellations, workingOrderLines } from "@waitron/db";
+import {
+  withTransaction,
+  products,
+  kitchenCourses,
+  lineServiceCancellations,
+  workingOrderLines,
+} from "@waitron/db";
 import { seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { eq } from "drizzle-orm";
 import { saveSetMenuDraft } from "./testing/set-menu-bill-fixture.js";
@@ -18,6 +26,7 @@ import {
 } from "./testing/bill-venue.js";
 import { seedPendingCardPayment } from "./testing/bill-payment-fixture.js";
 import { setTipsForTest } from "./testing/payment-settings.js";
+import { readBillLines } from "./stored-order-lines.js";
 import { guestBillBalance } from "./guest-table.js";
 
 const suite = useVenueDb({
@@ -99,9 +108,57 @@ it("keeps a held dish separate from dishes sent without a kitchen screen", async
   });
 });
 
+it("names the waiting course and its predecessor for the guest", async () => {
+  const db = suite.db;
+  const venue = await provisionBillVenue(db);
+  const { tabId } = await seatedHeldWith(venue, "Small beer", "Octopus");
+  await seedVenueSettings(db, {
+    invoiceLocales: ["es-ES"],
+    contentLanguages: ["es", "en"],
+    defaultContentLanguage: "es",
+  });
+  await db.insert(kitchenCourses).values([
+    { id: "first", name: "Bar", customerNames: { en: "Drinks" }, displayOrder: 1 },
+    { id: "second", name: "Mains", displayOrder: 2 },
+  ]);
+  for (const [index, courseId] of ["first", "second"].entries()) {
+    const id = await lineIdOf(venue, tabId, index + 1);
+    await db.update(workingOrderLines).set({ courseId }).where(eq(workingOrderLines.id, id));
+  }
+  expect((await readBill(tabId, venue.zoneId, "en")).courses).toMatchObject([
+    { name: "Drinks" },
+    { name: "Mains", after: "Drinks" },
+  ]);
+  const staff = await db.withReadTransaction((tx) => readBillLines(tx, tabId, "en-GB"));
+  expect(staff.find((line) => line.courseId === "first")?.course?.name).toBe("Bar");
+});
+
 it("shows the set price once and links its dish to that set", async () => {
   const fixture = await setupSetMenuReaders(suite.db);
+  await seedVenueSettings(suite.db, {
+    invoiceLocales: ["es-ES"],
+    contentLanguages: ["es", "en"],
+    defaultContentLanguage: "es",
+  });
+  await withTransaction(suite.db, async (tx) => {
+    await tx
+      .update(products)
+      .set({ customerName: { es: "Flan", en: "Caramel pudding" } })
+      .where(eq(products.id, fixture.copy.productId));
+    const root = await requireMenuRoot(tx, fixture.copy.menuId);
+    await tx
+      .update(sections)
+      .set({ names: { es: "Daily menu", en: "Lunch special" } })
+      .where(eq(sections.id, root));
+    fixture.copy.versionId = await publishWorkingMenu(tx, fixture.copy.fullMenuId);
+  });
   const { billId, menuLineId, dishId, partyId } = await setMenuBill(fixture);
+  const english = await readBill(billId, fixture.venue.tables.zoneId, "en");
+  expect(english.courses[0]!.dishes[0]).toMatchObject({
+    name: "Caramel pudding",
+    setMenu: menuLineId,
+  });
+  expect(english.setMenus).toMatchObject([{ name: "Lunch special" }]);
   await saveSetMenuDraft(
     fixture.venue,
     { partyId, tabId: billId },
@@ -128,20 +185,36 @@ it.each(["paid", "being_paid"])("shows a fully covered dish as %s", async (money
   });
 });
 
-it("shows the saved guest language on a cancelled but charged dish", async () => {
+it("shows the guest menu language on a cancelled but charged dish", async () => {
   const db = suite.db;
   const venue = await provisionBillVenue(db);
+  await seedVenueSettings(db, {
+    invoiceLocales: ["es-ES"],
+    contentLanguages: ["es", "en"],
+    defaultContentLanguage: "es",
+  });
+  await db
+    .update(products)
+    .set({ customerName: { es: customerNameOf("Octopus"), en: "Grilled octopus" } })
+    .where(eq(products.name, "Octopus"));
+  await withTransaction(db, republishMenus);
   const { tabId: billId } = await seatedWith(venue, "Octopus");
   const lineId = await lineIdOf(venue, billId, 1);
-  await seedVenueSettings(db, { invoiceLocales: ["es-ES", "en-GB"] });
+
   await db
     .update(workingOrderLines)
-    .set({ descriptions: { "es-ES": customerNameOf("Octopus"), "en-GB": "Grilled octopus" } })
+    .set({
+      soldInEach: false,
+      countAsPortions: false,
+      unitName: { "es-ES": "kg" },
+    })
     .where(eq(workingOrderLines.id, lineId));
   await cancelOne(lineId, venue.operatorId);
   const read = (language: string) => readBill(billId, venue.zoneId, language);
   expect(await read("en")).toMatchObject({
-    courses: [{ dishes: [{ name: "Grilled octopus", cancelledQuantity: 1, price: "20.00" }] }],
+    courses: [
+      { dishes: [{ name: "Grilled octopus", unit: "kg", cancelledQuantity: 1, price: "20.00" }] },
+    ],
   });
   expect(await read("fr")).toMatchObject({
     courses: [{ dishes: [{ name: customerNameOf("Octopus") }] }],

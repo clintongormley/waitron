@@ -1,5 +1,5 @@
+import { tableClosed, tableTabs, tableHeading, type GuestTable } from "./guest-table.js";
 import "@waitron/ui/src/components/wt-notice.js";
-
 import { GuestBasket, basketRefresh } from "./guest-basket.js";
 import { scrollSource, jumpToMenuHeading } from "@waitron/ui/src/menu-jump.js";
 import { menuFontFamily, menuFontSource } from "./customer-menu-appearance.js";
@@ -40,7 +40,6 @@ import {
   filterCustomerMenu,
   hasCautionedChoice,
 } from "./customer-menu-filters.js";
-
 registerIcons(NUTRITION_ICONS);
 
 type Words = ReturnType<typeof guestMenuWords>;
@@ -367,9 +366,10 @@ export class CustomerMenuPage extends LitElement {
   @property({ reflect: true }) photos: CustomerMenuPhotoSize = "large";
   @property({ attribute: false }) defaultLanguage = "en";
   @property({ attribute: false }) appearance?: PreparedMenuAppearance;
-
   orderPass?: string;
   @property({ attribute: false }) place?: string;
+  @property({ attribute: false }) table?: GuestTable;
+  @state() chooseBill = false;
   @property({ attribute: false }) area?: string;
   @property({ attribute: false }) orderState: "pending" | "open" | "closed" = "open";
   @property({ attribute: false }) menuChanged = false;
@@ -640,6 +640,7 @@ export class CustomerMenuPage extends LitElement {
 
   protected override updated(changed: Map<PropertyKey, unknown>): void {
     if (
+      tableClosed(this.table, changed) ||
       (changed.has("orderState") && this.orderState === "closed") ||
       (changed.has("menuChanged") && this.menuChanged)
     )
@@ -736,29 +737,26 @@ export class CustomerMenuPage extends LitElement {
           this.standalone,
         );
     }
-    const closed = this.orderState === "closed";
+    const closed = this.orderState === "closed" || tableClosed(this.table);
+    const available = !closed && this.orderState === "open";
     const order = this.#basket?.view(
       (event) =>
         this.#openDetail({ kind: "basket", name: words.text.yourOrder! }, event, undefined),
       (dish, event) => this.#openDetail(dish, event, this.#dishPath(dish)),
       menu,
       words,
-      this.orderState !== "open",
+      !available,
       this.orderPass,
     );
-    const basket = this.orderState === "open" ? order : undefined;
+    const basket = available ? order : undefined;
     const hasQuery = this.query.trim() !== "";
     const notice = this.menuChanged
       ? html`<wt-notice duration="0" lang=${words.language}>${words.text.menuChanged}</wt-notice>`
       : nothing;
     const place = order
-      ? html`<div class="place" role="status" ?data-closed=${closed}>
-          <wt-icon name="menu-map" size="lg" aria-hidden="true"></wt-icon>
-          <div>
-            <strong>${closed ? words.text.ordersClosed : this.place}</strong
-            >${!closed && this.area ? html`<div>${this.area}</div>` : nothing}
-          </div>
-        </div>`
+      ? tableHeading(words, this.place, this.area, closed, this.table, this.chooseBill, () => {
+          this.chooseBill = !this.chooseBill;
+        })
       : nothing;
     const { entries: visible, dishes } = filterCustomerMenu(
       menu.members,
@@ -881,6 +879,57 @@ export class CustomerMenuPage extends LitElement {
       logoImage && MEDIA_FILENAME.test(logoImage)
         ? this.photoSource?.(logoImage, "logo")
         : undefined;
+    const bill = this.table?.bill;
+    const search = html`<search lang=${words.language}>
+      <wt-input
+        name="dish-search"
+        .value=${this.query}
+        type="search"
+        variant="outlined"
+        clear-label=${words.text.clearSearch!}
+        hide-label
+        label=${words.text.searchDishes!}
+        placeholder=${words.text.searchDishes!}
+        autocapitalize="none"
+        autocorrect="off"
+        spellcheck="false"
+        @wt-change=${(event: CustomEvent<{ value: string }>) => {
+          event.stopPropagation();
+          this.query = event.detail.value;
+        }}
+      ></wt-input>
+      <wt-button
+        class="filter-button"
+        variant=${filtered ? "primary" : "secondary"}
+        aria-haspopup="dialog"
+        aria-expanded=${String(this.filtersOpen)}
+        @click=${() => {
+          this.filtersOpen = true;
+        }}
+        >${words.text.filters}</wt-button
+      >
+    </search>`;
+    const list = html`${
+        sections.length
+          ? html`<nav
+              ?data-ordering=${basket !== undefined}
+              lang=${words.language}
+              aria-label=${words.text.menuSections!}
+            >
+              ${sections.map(
+                ({ member, sectionId }) =>
+                  html`<a href=${`#${sectionId}`} lang=${menu.language} @click=${this.#jump}
+                    >${member.name}</a
+                  >`,
+              )}
+            </nav>`
+          : nothing
+      }
+      <div role="status" lang=${words.language} class=${noResults ? "no-results" : nothing}>
+        ${noResults ? emptyMessage : nothing}
+      </div>
+      ${members(visible, this.standalone ? 2 : 3)} ${legend(subtitleTag, words)}
+      ${this.#reportLink(words)} ${this.#filterDialog(words)}`;
     return html`<article
       lang=${menu.language}
       data-theme=${this.appearance?.scheme ?? "light"}
@@ -926,57 +975,10 @@ export class CustomerMenuPage extends LitElement {
             }</${titleTag}>`}
             ${detail ? nothing : html`<slot name="header-actions"></slot>`}
           </div>
-          ${place}${notice}
-          <search lang=${words.language}>
-            <wt-input
-              name="dish-search"
-              type="search"
-              variant="outlined"
-              clear-label=${words.text.clearSearch!}
-              hide-label
-              label=${words.text.searchDishes!}
-              placeholder=${words.text.searchDishes!}
-              autocapitalize="none"
-              autocorrect="off"
-              spellcheck="false"
-              @wt-change=${(event: CustomEvent<{ value: string }>) => {
-                event.stopPropagation();
-                this.query = event.detail.value;
-              }}
-            ></wt-input>
-            <wt-button
-              class="filter-button"
-              variant=${filtered ? "primary" : "secondary"}
-              aria-haspopup="dialog"
-              aria-expanded=${String(this.filtersOpen)}
-              @click=${() => {
-                this.filtersOpen = true;
-              }}
-              >${words.text.filters}</wt-button
-            >
-          </search>
+          ${place}${notice} ${bill ? nothing : search}
         </header>
-        ${
-          sections.length
-            ? html`<nav
-                ?data-ordering=${basket !== undefined}
-                lang=${words.language}
-                aria-label=${words.text.menuSections!}
-              >
-                ${sections.map(
-                  ({ member, sectionId }) =>
-                    html`<a href=${`#${sectionId}`} lang=${menu.language} @click=${this.#jump}
-                      >${member.name}</a
-                    >`,
-                )}
-              </nav>`
-            : nothing
-        }
-        <div role="status" lang=${words.language} class=${noResults ? "no-results" : nothing}>
-          ${noResults ? emptyMessage : nothing}
-        </div>
-        ${members(visible, this.standalone ? 2 : 3)} ${legend(subtitleTag, words)}
-        ${this.#reportLink(words)} ${this.#filterDialog(words)} ${order?.bar}
+        ${bill ? tableTabs(this.table!.table.name, bill, menu.language, words, money, html`${search}${list}`) : list}
+        ${order?.bar}
       </div>
     </article>`;
   }

@@ -45,6 +45,178 @@ afterEach(async () => {
 });
 
 describe("Customer menu page", () => {
+  it("keeps the menu but removes Add while a table restriction applies", async () => {
+    const menu = published().menu;
+    const product = menu.members
+      .find((m) => m.kind === "section")!
+      .members.find((m) => m.kind === "product")!;
+    const dish = {
+      ...product,
+      variants: [],
+      modifiers: [],
+      counted: true,
+      productId: "pepper",
+      menuItemId: "roast",
+      price: { min: "6.50", max: "6.50" },
+    };
+    const { customer } = await openMenu(
+      { ...menu, members: [dish], ordering: { edition: "lunch", maxQuantity: 4 } },
+      "light",
+      true,
+    );
+    customer.place = "Patio";
+    const table = { table: { name: "Patio", area: "Garden" }, bills: [], movedAlone: false };
+    const add = page.getByRole("button", { name: "Add Roast pepper" });
+    await expect.element(add).toBeVisible();
+    await page.viewport(390, 320);
+    window.scrollTo(0, 240);
+    for (const [state, reason] of Object.entries({
+      booked_soon: "Reserved for 13:25",
+      to_clear: "This table is waiting to be cleared",
+      area_closed: "This area is closed",
+      outside_hours: "Online orders are closed",
+      not_seated: "This table has not been seated yet",
+      menu_only: null,
+    })) {
+      customer.table = { ...table, ordering: { state, bookedFor: "13:25" } };
+      await customer.updateComplete;
+      expect(add.query(), state).toBeNull();
+      expect(window.scrollY).toBe(0);
+      if (reason) {
+        await expect.element(page.getByText(reason)).toBeVisible();
+        expect(page.getByText("Patio").query()).toBeVisible();
+      }
+      await expect.element(page.getByText("Roast pepper", { exact: true })).toBeVisible();
+    }
+    customer.table = { ...table, ordering: { state: "open" } };
+    await expect.element(add).toBeVisible();
+  });
+
+  it("switches between the menu and the shared bill with one price per set", async () => {
+    const { customer } = await openMenu(
+      { ...published("en-GB").menu, ordering: { edition: "lunch", maxQuantity: 4 } },
+      "light",
+      true,
+    );
+    customer.place = "Patio";
+    const search = page.getByRole("searchbox", { name: "Search dishes" });
+    await search.fill("pepper");
+    const label = { billId: "a", number: 1, name: null };
+    const dish = { quantity: 1, cancelledQuantity: 0, price: "0.00", choices: [], setMenu: "set" };
+    customer.table = {
+      table: { name: "Patio", area: "Garden" },
+      bills: [label],
+      movedAlone: false,
+      ordering: { state: "open" },
+      bill: {
+        ...label,
+        total: "19.00",
+        discount: "0.00",
+        setMenus: [{ id: "set", name: "Lunch special", price: "14.00" }],
+        courses: [
+          {
+            name: "Starters",
+            after: null,
+            dishes: [
+              { ...dish, name: "Salad", state: "preparing" },
+              { ...dish, name: "Soup", state: "not_started" },
+              { ...dish, name: "Bread", state: "sent" },
+              { ...dish, name: "Olives", state: "ready" },
+              {
+                ...dish,
+                name: "Water",
+                state: "served",
+                quantity: 2,
+                price: "5.00",
+                setMenu: null,
+              },
+            ],
+          },
+          {
+            name: "Mains",
+            after: "Starters",
+            dishes: [{ ...dish, name: "Steak", choices: ["Medium"], state: "held" }],
+          },
+        ],
+      },
+    };
+    await customer.updateComplete;
+    await expect.element(search).toHaveValue("pepper");
+    await search.fill("");
+    const order = page.getByRole("tab", { name: "Our order" });
+    expect(order.query()).toBeTruthy();
+    expect(page.getByRole("tablist", { name: "Patio" }).query()).toBeVisible();
+    await order.click();
+    await expect.element(page.getByText("Salad", { exact: true })).toBeVisible();
+    const salad = page.getByText("Salad", { exact: true }).element();
+    const item = salad.closest("li");
+    expect(item?.parentElement?.tagName).toBe("UL");
+    expect(item).toHaveTextContent("In Lunch special");
+    expect(salad.closest("[lang]")).toHaveAttribute("lang", "en-GB");
+    expect(item?.querySelector("wt-lozenge")?.closest("[lang]")).toHaveAttribute("lang", "en");
+    for (const [name, state] of [
+      ["Soup", "Not started"],
+      ["Bread", "Sent"],
+      ["Olives", "Ready"],
+    ] as const) {
+      const row = page.getByText(name, { exact: true }).element().closest(".order-line");
+      expect(row?.querySelector("wt-lozenge")).toBeVisible();
+      expect(row).toHaveTextContent(state);
+    }
+    for (const word of [
+      "Being prepared",
+      "Served",
+      "Steak",
+      "Medium",
+      "Lunch special",
+      "€14.00",
+      "€5.00",
+      "€19.00",
+    ])
+      await expect.element(page.getByText(word, { exact: true })).toBeVisible();
+    const mains = page.getByRole("heading", { name: /Mains.*After Starters/ });
+    await expect.element(mains).toBeVisible();
+    expect(page.getByText("€0.00").query()).toBeNull();
+    await expect.element(page.getByText("Roast pepper", { exact: true })).not.toBeVisible();
+    expect(page.getByText("Discount", { exact: true }).query()).toBeNull();
+    const bill = customer.table.bill!;
+    const dishes = [
+      { ...dish, name: "Steak", price: "2.00", state: "ready" as const, cancelledQuantity: 1 },
+      {
+        ...dish,
+        name: "Soup",
+        setMenu: null,
+        price: "6.00",
+        quantity: 2,
+        cancelledQuantity: 1,
+        state: "sent" as const,
+      },
+    ];
+    const courses = [{ name: "", after: null, dishes }];
+    const updated = { ...bill, total: "19.00", discount: "3.00", courses };
+    customer.table = { ...customer.table, bill: updated };
+    await customer.updateComplete;
+    const amounts = ["+€2.00", "€6.00", "Discount", "−\u2060€3.00", "€19.00"];
+    for (const word of [...amounts, "Cancelled, charged", "1 cancelled, charged", "Sent"])
+      await expect.element(page.getByText(word, { exact: true })).toBeVisible();
+    expect(page.getByText("Ready", { exact: true }).query()).toBeNull();
+    Object.assign(dishes[1]!, { quantity: 0.35, cancelledQuantity: 0.1, unit: "kg" });
+    customer.menu = { ...customer.menu!, language: "es-ES" };
+    await customer.updateComplete;
+    await expect.element(page.getByText("0,35 kg", { exact: true })).toBeVisible();
+    await expect.element(page.getByText(/0,1 kg/)).toBeVisible();
+    customer.menu = { ...customer.menu!, language: "en-GB" };
+    customer.table = {
+      ...customer.table,
+      bill: { ...bill, courses: [], setMenus: [], total: "0.00" },
+    };
+    await customer.updateComplete;
+    await expect.element(page.getByText("Nothing ordered yet")).toBeVisible();
+    expect(page.getByText("€0.00").query()).toBeNull();
+    await page.getByRole("tab", { name: "Menu" }).click();
+    await expect.element(page.getByText("Roast pepper", { exact: true })).toBeVisible();
+  });
+
   it("joins the choices for a set-menu course in Galician", async () => {
     await openMenu({ ...published().menu, language: "gl-ES" });
     await page.getByRole("button", { name: "Two courses", exact: true }).click();

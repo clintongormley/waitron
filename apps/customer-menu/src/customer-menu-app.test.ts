@@ -54,7 +54,7 @@ function openMenu(
     fontUrls,
     defaultLanguage = "en",
   }: {
-    order?: { place: string; label: string; pass?: string };
+    order?: { place: string; label: string; pass?: string; visit?: boolean };
     address?: string;
     cloudOrigin?: string;
     fontUrls?: Record<string, string>;
@@ -1054,4 +1054,191 @@ it("keeps the checked prices but drops stale messages and sets late dishes aside
   quote = { lines: [], differences: [{ what: "time_closed", key: null }] };
   await check.click();
   expect(root.querySelector(".order-summary")?.textContent).toContain("€7.00");
+});
+
+const emptyBill = { courses: [], setMenus: [], discount: "0.00", total: "0.00" };
+
+it("opens the only bill and follows its move and merge through reload until the visit ends", async () => {
+  const code = crypto.randomUUID();
+  atPath("/_order/t/" + code);
+  const pass = crypto.randomUUID();
+  const navigation = vi
+    .spyOn(PerformanceNavigationTiming.prototype, "type", "get")
+    .mockReturnValue("navigate");
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    sessionStorage.removeItem("guest-visit:" + code);
+    sessionStorage.removeItem("guest-bill:" + code);
+  });
+  const reads: string[] = [];
+  let ended = false;
+  const read = vi.spyOn(window, "fetch").mockImplementation(async (url) => {
+    if (url === "/_order/api/visits") return Response.json({ pass });
+    if (url === "/_order/api/live/garden")
+      return Response.json({
+        menuVersionId: "lunch",
+        ordering: { state: "open" },
+        soldOut: { products: [], optionLabels: [] },
+      });
+    reads.push(String(url));
+    if (ended) return Response.json({ error: { code: "visit.ended" } }, { status: 410 });
+    const selected = url !== "/_order/api/table";
+    return Response.json({
+      table: { name: selected ? "Window" : "Patio", area: "Garden" },
+      ordering: { state: "open" },
+      place: "garden",
+      bills: [{ billId: "first", number: 1, name: null }],
+      ...(selected && {
+        bill: { ...emptyBill, billId: "merged", number: 1, name: null },
+      }),
+    });
+  });
+  const open = () =>
+    openMenu(
+      "none",
+      {},
+      {
+        ...menu,
+        members: [{ ...shareableDish, counted: true, productId: "pepper", menuItemId: "roast" }],
+        ordering: { edition: "lunch", maxQuantity: 4 },
+      },
+      undefined,
+      undefined,
+      { order: { place: "garden", label: "Original", visit: true } },
+    );
+  const main = open();
+  await vi.advanceTimersByTimeAsync(0);
+  await expect.poll(() => reads).toEqual(["/_order/api/table", "/_order/api/table/first"]);
+  expect(read).toHaveBeenCalledWith(
+    "/_order/api/table/first",
+    expect.objectContaining({
+      cache: "no-store",
+      headers: { Authorization: "Bearer " + pass, "Accept-Language": "en" },
+    }),
+  );
+  await expect.element(page.getByText("Window")).toBeVisible();
+  main.remove();
+  document.querySelector("#customer-menu-data")!.remove();
+  navigation.mockReturnValue("reload");
+  const second = open();
+  await vi.advanceTimersByTimeAsync(0);
+  await expect.poll(() => reads.slice(2)).toEqual(["/_order/api/table/merged"]);
+  await expect.element(page.getByText("Window")).toBeVisible();
+  const add = page.getByRole("button", { name: "Add Roast pepper" });
+  expect(add.query()).toBeTruthy();
+  ended = true;
+  await vi.advanceTimersByTimeAsync(10000);
+  await expect.poll(() => page.getByText("Window").query()).toBeNull();
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(add.query()).toBeNull();
+  expect(reads).toHaveLength(4);
+  second.remove();
+  document.querySelector("#customer-menu-data")!.remove();
+  ended = false;
+  open();
+  await expect.poll(() => reads.slice(4)).toEqual(["/_order/api/table/merged"]);
+  await expect.element(page.getByText("Window")).toBeVisible();
+  expect(read.mock.calls.filter(([url]) => url === "/_order/api/visits")).toHaveLength(1);
+});
+
+it("chooses by number and name, reopens from the table and follows a moved bill alone", async () => {
+  const code = crypto.randomUUID();
+  atPath("/_order/t/" + code);
+  vi.spyOn(PerformanceNavigationTiming.prototype, "type", "get").mockReturnValue("navigate");
+  onTestFinished(() => {
+    vi.restoreAllMocks();
+    sessionStorage.removeItem("guest-visit:" + code);
+    sessionStorage.removeItem("guest-bill:" + code);
+  });
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const replies: (() => void)[] = [];
+  let delayedRead = false;
+  const bills = [
+    { billId: "a", number: 1, name: "Alex" },
+    { billId: "b", number: 2, name: "Sam" },
+  ];
+  const reads: string[] = [];
+  vi.spyOn(window, "fetch").mockImplementation(async (url) => {
+    if (url === "/_order/api/visits") return Response.json({ pass: code });
+    if (url === "/_order/api/live/garden")
+      return Response.json({
+        menuVersionId: "lunch",
+        ordering: { state: "open" },
+        soldOut: { products: [], optionLabels: [] },
+      });
+    reads.push(String(url));
+    const delayed = reads.length === 3;
+    if (reads.length === 2 || delayed)
+      await new Promise<void>((resolve) => {
+        replies.push(resolve);
+      });
+    const bill = bills.find((b) => url === "/_order/api/table/" + b.billId);
+    const movedAlone = bill?.billId === "a";
+    const response = Response.json({
+      table: { name: movedAlone ? "Window" : "Patio", area: "Garden" },
+      ordering: { state: "open" },
+      place: "garden",
+      bills: movedAlone ? [bill] : bills,
+      movedAlone,
+      bill: bill && { ...bill, ...emptyBill },
+    });
+    if (delayed) {
+      const read = response.json.bind(response);
+      response.json = async () => {
+        const body: unknown = await read();
+        delayedRead = true;
+        return body;
+      };
+    }
+    return response;
+  });
+  openMenu(
+    "none",
+    {},
+    { ...menu, ordering: { edition: "lunch", maxQuantity: 4 } },
+    undefined,
+    undefined,
+    { order: { place: "garden", label: "Original", visit: true } },
+  );
+  const question = page.getByText("Which bill is yours?");
+  await expect.element(page.getByText("Patio")).toBeVisible();
+  expect(question.query()).not.toBeNull();
+  expect(question.element().tagName).toBe("H2");
+  expect(page.getByRole("button", { name: /Patio/ }).query()).toBeNull();
+  expect(reads).toEqual(["/_order/api/table"]);
+  await expect.element(page.getByText("Bill 2")).toBeVisible();
+  const firstChoice = page.getByRole("button", { name: /Sam/ }).element();
+  expect(firstChoice).not.toHaveAttribute("aria-pressed");
+  expect(firstChoice.querySelector('[part="chevron"]')).not.toBeNull();
+  await page.getByText("Sam", { exact: true }).click();
+  await expect.poll(() => reads.at(-1)).toBe("/_order/api/table/b");
+  await vi.advanceTimersByTimeAsync(10000);
+  expect(reads.at(2)).toBe("/_order/api/table/b");
+  replies[0]!();
+  await expect.element(question).not.toBeInTheDocument();
+  const picker = page.getByRole("button", { name: /Patio/ });
+  expect(picker.element()).toHaveAttribute("aria-expanded", "false");
+  await picker.click();
+  await expect.element(picker).toHaveAttribute("aria-expanded", "true");
+  expect(page.getByRole("button", { name: /Sam/ }).element()).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect(page.getByRole("button", { name: /Alex/ }).element()).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await page.getByText("Alex").click();
+  await expect.element(page.getByText("Window")).toBeVisible();
+  replies[1]!();
+  await expect.poll(() => delayedRead).toBe(true);
+  expect(sessionStorage.getItem("guest-bill:" + code)).toBe(code + ":a");
+  await expect.element(page.getByText("Window")).toBeVisible();
+  expect(page.getByRole("button", { name: /Window/ }).query()).toBeNull();
+  expect(question.query()).toBeNull();
 });

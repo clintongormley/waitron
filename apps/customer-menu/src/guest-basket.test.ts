@@ -330,6 +330,27 @@ it("keeps View order at the foot of a short standalone menu", async () => {
     await button("Add Soup").click();
     const bar = customer.shadowRoot!.querySelector(".order-bar")!.getBoundingClientRect();
     expect(bar.bottom).toBe(innerHeight);
+    const gap = (above: string) =>
+      customer.shadowRoot!.querySelector(".members")!.getBoundingClientRect().top -
+      customer.shadowRoot!.querySelector(above)!.getBoundingClientRect().bottom;
+    const menuGap = gap("header");
+    expect(menuGap).toBeGreaterThan(0);
+    const label = { billId: "a", number: 1, name: null };
+    customer.table = {
+      table: { name: "Table 7", area: "Garden" },
+      bills: [label],
+      movedAlone: false,
+      ordering: { state: "open" },
+      bill: { ...label, total: "0.00", discount: "0.00", setMenus: [], courses: [] },
+    };
+    await customer.updateComplete;
+    expect(gap("search")).toBe(menuGap);
+    const foot = customer.shadowRoot!.querySelector(".order-bar")!;
+    expect(foot.getBoundingClientRect().bottom).toBe(innerHeight);
+    await page.getByRole("tab", { name: "Our order" }).click();
+    expect(foot).not.toBeVisible();
+    await page.getByRole("tab", { name: "Menu" }).click();
+    expect(foot.getBoundingClientRect().bottom).toBe(innerHeight);
   } finally {
     await page.viewport(...size);
   }

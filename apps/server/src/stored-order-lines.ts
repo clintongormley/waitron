@@ -37,6 +37,7 @@ import {
   type ChangesAfterSending,
   staffPresentationName,
   joinCustomerPresentationText,
+  resolveContentText,
   resolveSnapshotText,
 } from "@waitron/shared";
 import { sql, type SQL, type GetColumnData, eq, inArray } from "drizzle-orm";
@@ -507,6 +508,7 @@ export async function readBillLines(
   tabId: string,
   namesLocale: string,
   phoneId?: string,
+  guestDefaultLanguage?: string,
 ): Promise<TabLine[]> {
   const rows = await tx
     .select({
@@ -529,6 +531,7 @@ export async function readBillLines(
       servedAt: workingOrderLines.servedAt,
       servedQuantity: workingOrderLines.servedQuantity,
       courseId: workingOrderLines.courseId,
+      courseNames: kitchenCourses.customerNames,
       course: {
         id: kitchenCourses.id,
         name: kitchenCourses.name,
@@ -581,6 +584,15 @@ export async function readBillLines(
     })),
   );
   return rows.map((row) => {
+    const course =
+      row.course && guestDefaultLanguage
+        ? {
+            ...row.course,
+            name:
+              resolveContentText(row.courseNames ?? {}, namesLocale, guestDefaultLanguage) ||
+              row.course.name,
+          }
+        : row.course;
     const sold = soldProduct(row);
     const waits =
       row.parentLineId === null &&
@@ -625,7 +637,7 @@ export async function readBillLines(
         : { listUnitPriceGross: centsToDecimal(row.listUnitPriceGross) }),
       servedAt: row.servedAt,
       courseId: row.courseId,
-      ...(row.course === null ? {} : { course: row.course }),
+      ...(course === null ? {} : { course }),
       sentAt: row.sentAt,
       firedAt: row.firedAt,
       state: row.state,

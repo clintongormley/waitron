@@ -1,8 +1,16 @@
 import { eq } from "drizzle-orm";
 import { expect, it } from "vitest";
-import { workingOrderLines } from "@waitron/db";
+import { seedVenueSettings } from "@waitron/db/testing/seed.js";
+import { guestBillBalance } from "./guest-table.js";
+import { products, workingOrderLines } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { createExtraList, createOptionList, menuItems, writeProductModifiers } from "@waitron/menu";
+import {
+  optionLabels,
+  createExtraList,
+  createOptionList,
+  menuItems,
+  writeProductModifiers,
+} from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { GroupRelease } from "./order-group-records.js";
 import { submitDraft, type Draft } from "./order-drafts.js";
@@ -60,6 +68,23 @@ useVenueDb({
       ]);
       option = { listId: options.id, labelId: options.labels[0]!.id };
       extra = { listId: extras.id, picks: [{ productId: topping, quantity: 1 }] };
+      await seedVenueSettings(tx, {
+        invoiceLocales: ["es-ES"],
+        contentLanguages: ["es", "en"],
+        defaultContentLanguage: "es",
+      });
+      await tx
+        .update(products)
+        .set({ customerName: { es: "Flan", en: "Caramel pudding" } })
+        .where(eq(products.id, flan));
+      await tx
+        .update(products)
+        .set({ customerName: { es: "Tart", en: "Berry tart" } })
+        .where(eq(products.id, topping));
+      await tx
+        .update(optionLabels)
+        .set({ customerName: { es: "With spoon", en: "Include spoon" } })
+        .where(eq(optionLabels.id, option.labelId));
       daily = await setMenuOnFullMenu(tx, venue.tables.menuId, flan);
       special = await setMenuOnFullMenu(
         tx,
@@ -145,6 +170,22 @@ it("sends a set-menu-folder dish at the grouping's price, removing a set menu it
     unitPriceGross: 500,
     lineTotal: 500,
     groupId: sent.groups[0]!.id,
+  });
+  const guest = await inTx(venue, (tx) =>
+    guestBillBalance(
+      tx,
+      { billId: bill.tabId, name: null, number: 1 },
+      new Date(),
+      venue.tables.zoneId,
+      "en",
+    ),
+  );
+  expect(
+    guest.courses.flatMap((c) => c.dishes).find((d) => d.lineId === included!.id),
+  ).toMatchObject({
+    name: "Caramel pudding",
+    choices: ["Include spoon", "Berry tart"],
+    setMenu: null,
   });
   expect(included!.optionSnapshots).toHaveLength(1);
   expect(added).toMatchObject({

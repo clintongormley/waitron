@@ -1,0 +1,211 @@
+import { formatDecimalInput } from "@waitron/ui-core/decimal-input";
+import "@waitron/ui/src/components/wt-choice-tile.js";
+import "@waitron/ui/src/components/wt-tabs.js";
+import "@waitron/ui/src/components/wt-lozenge.js";
+import { html, nothing, type TemplateResult } from "lit";
+import type { guestMenuWords } from "@waitron/shared";
+
+interface BillLabel {
+  billId: string;
+  number: number;
+  name: string | null;
+}
+export interface GuestTable {
+  table: { name: string; area: string };
+  bills: BillLabel[];
+  movedAlone: boolean;
+  ordering: { state: string; bookedFor?: string | null };
+  bill?: BillLabel & {
+    total: string;
+    discount: string;
+    setMenus: { id: string; name: string; price: string }[];
+    courses: {
+      name: string;
+      after: string | null;
+      dishes: {
+        quantity: number;
+        unit?: string;
+        cancelledQuantity: number;
+        name: string;
+        choices: string[];
+        price: string;
+        setMenu: string | null;
+        state: "held" | "not_started" | "sent" | "preparing" | "ready" | "served";
+      }[];
+    }[];
+  };
+}
+
+export function tableClosed(table?: GuestTable, changes?: Map<PropertyKey, unknown>) {
+  if (!table || table.ordering.state === "open") return false;
+  if (!changes) return true;
+  const previous = changes.get("table") as GuestTable | undefined;
+  return changes.has("table") && table.ordering.state !== previous?.ordering.state;
+}
+
+export function followTable(
+  visit: Promise<string | null>,
+  language: string,
+  show: (table: GuestTable | undefined, selected: boolean) => void,
+) {
+  const key = "guest-bill:" + location.pathname.split("/").at(-1);
+  let ended = false;
+  let issued = 0;
+  let applied = 0;
+  let pending: string | undefined;
+  return async (signal: AbortSignal, selection?: string) => {
+    const turn = ++issued;
+    if (selection) {
+      pending = selection;
+      applied = turn - 1;
+    }
+    const pass = await visit;
+    if (!pass || ended || signal.aborted) return;
+    const saved = sessionStorage.getItem(key);
+    const chosen =
+      pending ?? (saved?.startsWith(pass + ":") ? saved.slice(pass.length + 1) : undefined);
+    const read = (id?: string) =>
+      fetch("/_order/api/table" + (id ? "/" + encodeURIComponent(id) : ""), {
+        headers: { Authorization: "Bearer " + pass, "Accept-Language": language },
+        cache: "no-store",
+        signal,
+      });
+    try {
+      let response = await read(chosen);
+      if (chosen && (response.status === 409 || response.status === 400)) response = await read();
+      let table = response.ok ? ((await response.json()) as GuestTable) : undefined;
+      if (table && !table.bill && table.bills.length === 1) {
+        response = await read(table.bills[0]!.billId);
+        table = response.ok ? ((await response.json()) as GuestTable) : undefined;
+      }
+      if (signal.aborted || ended || turn <= applied) return;
+      ended = response.status === 410 || response.status === 401;
+      if (!table && !ended) return;
+      applied = turn;
+      if (table?.bill) sessionStorage.setItem(key, pass + ":" + table.bill.billId);
+      else if (response.status !== 410) sessionStorage.removeItem(key);
+      show(table, !!pending);
+      pending = undefined;
+    } catch {
+      // A missed refresh leaves the selection intact for the next visible read.
+    }
+  };
+}
+
+export function tableHeading(
+  { text, language }: ReturnType<typeof guestMenuWords>,
+  place: string | undefined,
+  area: string | undefined,
+  closed: boolean,
+  table: GuestTable | undefined,
+  choosing: boolean,
+  toggle: () => void,
+) {
+  const billLabel = (bill: BillLabel) => text.billNumber!.replace("{n}", String(bill.number));
+  const state = table?.ordering.state;
+  if (state === "menu_only") return nothing;
+  const reason =
+    state === "booked_soon"
+      ? text.bookedSoon!.replace("{time}", table!.ordering.bookedFor!)
+      : (text["table." + state] ?? text.ordersClosed);
+  const card = html`<div class="place" lang=${language} role="status" ?data-closed=${closed}>
+    <wt-icon name="menu-map" size="lg" aria-hidden="true"></wt-icon>
+    <div>
+      <strong>${place}</strong>${area ? html`<div>${area}</div>` : nothing}
+      ${closed ? html`<div>${reason}</div>` : nothing}
+    </div>
+  </div>`;
+  if (table?.bills.length && !table.movedAlone) {
+    const bill = table.bill;
+    return html`<div class="bill-list" lang=${language}>
+      ${
+        bill
+          ? html`<wt-choice-tile
+              size="row"
+              check-position="none"
+              chevron
+              aria-expanded=${String(choosing)}
+              .label=${place!}
+              .hint=${billLabel(bill)}
+              @click=${toggle}
+            >
+              <wt-icon slot="leading" name="menu-map" size="lg" aria-hidden="true"></wt-icon>
+              ${area ? html`<span slot="detail">${area}</span>` : nothing}
+            </wt-choice-tile>`
+          : card
+      }
+      ${bill && closed ? html`<wt-notice duration="0">${reason}</wt-notice>` : nothing}
+      ${
+        !bill || choosing
+          ? html`<h2>${text.whichBill}</h2>
+              ${table.bills.map((item) => html`<wt-choice-tile size="row" ?chevron=${!bill} check-position=${bill ? "end" : "none"} .selected=${item.billId === bill?.billId} .label=${billLabel(item)} data-bill-id=${item.billId}>${item.name ? html`<span slot="detail">${item.name}</span>` : nothing}</wt-choice-tile>`)}`
+          : nothing
+      }
+    </div>`;
+  }
+  return card;
+}
+
+export function tableTabs(
+  tableName: string,
+  bill: NonNullable<GuestTable["bill"]>,
+  menuLanguage: string,
+  { text, language }: ReturnType<typeof guestMenuWords>,
+  money: (value: string) => string,
+  menu: TemplateResult,
+) {
+  const quantity = (amount: number, unit?: string) =>
+    formatDecimalInput(String(amount), language) + (unit ? " " + unit : "");
+  const empty = !bill.setMenus.length && !bill.courses.some((course) => course.dishes.length);
+  const sets = new Map(bill.setMenus.map((set) => [set.id, set.name]));
+  return html`<wt-tabs
+    @wt-tab-change=${(event: CustomEvent<{ value: string }>) =>
+      (event.currentTarget as HTMLElement).toggleAttribute(
+        "data-showing-order",
+        event.detail.value === "order",
+      )}
+    label=${tableName}
+    lang=${language}
+    .items=${[
+      { key: "menu", label: text.menu },
+      { key: "order", label: text.ourOrder },
+    ]}
+  >
+    <div slot="menu" lang=${menuLanguage}>${menu}</div>
+    <div slot="order" class="guest-order" lang=${menuLanguage}>
+      ${bill.courses.map(
+        (course) => html`
+          ${course.name ? html`<h2 class="subheading order-summary">${course.name} ${course.after ? html`<small lang=${language}>${text.afterCourse!.replace("{course}", course.after)}</small>` : nothing}</h2>` : nothing}
+          <ul role="list">
+            ${course.dishes.map(
+              (dish) =>
+                html`<li class="order-line">
+                  <strong>${quantity(dish.quantity, dish.unit)}</strong>
+                  <div>
+                    <span>${dish.name}</span
+                    >${dish.choices.length ? html`<span class="description">${dish.choices.join(", ")}</span>` : nothing}
+                    ${dish.setMenu === null ? nothing : html`<span class="description" lang=${language}>${text.inSet!.replace("{set}", () => sets.get(dish.setMenu!)!)}</span>`}
+                  </div>
+                  <div class="dish-state">
+                    ${dish.setMenu === null || dish.price !== "0.00" ? html`<span>${dish.setMenu === null ? "" : "+"}${money(dish.price)}</span>` : nothing}
+                    ${dish.cancelledQuantity > 0 ? html`<wt-lozenge lang=${language} wrap tone="neutral">${dish.cancelledQuantity === dish.quantity ? text.cancelled : text.cancelledCount!.replace("{n}", quantity(dish.cancelledQuantity, dish.unit))}</wt-lozenge>` : nothing}
+                    ${dish.cancelledQuantity === dish.quantity || (dish.state === "held" && course.after) ? nothing : html`<wt-lozenge lang=${language} wrap tone=${dish.state === "ready" ? "success" : dish.state === "preparing" ? "current" : "neutral"}>${text["dish." + dish.state]}</wt-lozenge>`}
+                  </div>
+                </li>`,
+            )}
+          </ul>
+        `,
+      )}
+      ${bill.setMenus.map((set) => html`<div class="order-summary"><span>${set.name}</span><span>${money(set.price)}</span></div>`)}
+      ${bill.discount !== "0.00" ? html`<div class="order-summary"><span lang=${language}>${text.discount}</span><span>${money("-" + bill.discount)}</span></div>` : nothing}
+      ${
+        empty
+          ? html`<span lang=${language}>${text.emptyBill}</span>`
+          : html`<strong class="order-summary"
+              ><span lang=${language}>${text.orderTotal}</span
+              ><span>${money(bill.total)}</span></strong
+            >`
+      }
+    </div>
+  </wt-tabs>`;
+}
