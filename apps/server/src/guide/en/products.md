@@ -93,7 +93,10 @@ leave the field, correct the price before saving. Choose **Sold by weight or vol
 own that you sell by amount. The till asks for the amount when you tap the product. It also asks for amounts in Waitron's
 built-in units, and in units whose **Decimal places** allow a fraction. Type the amount into the product's
 field or use the till keypad. If the unit has no decimal places, type digits without separators.
-The receipt prints the amount and the unit's abbreviation, such as 250 ml. A product entered by amount does not take extras.
+The receipt prints the amount and the unit's abbreviation, such as 250 ml. From one kilogram or litre up
+it prints kilograms or litres, such as 1.25 kg. Below a dish sold in one of Waitron's own units it prints
+the price per unit, such as €90.00 / kg. A corrected receipt leaves this price out. A product entered by
+amount does not take extras.
 
 When you rename one of your own units used by an extra, the menu preview shows its old and new names even
 when the abbreviation stays the same. If the displayed unit label and decimal places are

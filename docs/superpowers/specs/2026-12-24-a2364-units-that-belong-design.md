@@ -1,7 +1,7 @@
 # Units that belong together: a price per kilogram, an amount in grams
 
 Status: the owner answered the one open question on 24 December 2026 at 13:01 (section 9). Pull
-requests 1 and 2 of section 8 (the saved code, and Waitron's own units fixed) are built; the rest is not. Item A2364; A2356 (guests order by
+requests 1 to 3 of section 8 (the saved code, Waitron's own units fixed, and paper) are built; the rest is not. Item A2364; A2356 (guests order by
 weight) waits for it.
 
 Drawings (never committed): `~/waitron-campaign/receipts/a2364/draw/`, named here by file. They are
@@ -139,8 +139,8 @@ units.
   tried). #3684 chose the exact match to stop invented prices; the price printed is now the
   recorded one. The test that pins the old rule (`receipt-facts.test.ts`, "weighed and rounded") changes.
 - **Full invoice and A4:** `200 g` or `1.25 kg` in the amount column, and the price before tax says what it is per:
-  `81,82 € / kg`. The till roll's column prints prices without €; pull request 3's plan says which form it
-  takes there.
+  `81,82 € / kg`. The till roll's column prints prices without € and is short of width, so there it says
+  `81,82/kg`.
 - **Guest's phone** (`guest.png`, lane G): `€90.00/kg`, and a field in grams; what was ordered reads by rule 3.
 - **Order details, Our order, bag slip, refund, move:** rule 3 of section 3.
 - **Extras with a portion:** typed in grams and read by the same rule (`50 g`), stored as now.
@@ -187,7 +187,8 @@ Typing in grams comes last, so nobody types grams while a screen still says kilo
    are involved, so the owner lands it. The owner's answer needs no second code.
 2. **Waitron's own units are fixed.** Units page, Translations, import, and the guide's Units section.
 3. **Paper and invoices** read by rule 3 of section 3, through one function in `packages/shared` that also
-   picks grams or kilograms, with the price per kilogram fault. The owner lands it.
+   picks grams or kilograms, with the price per kilogram fault. The owner lands it. Built:
+   [plan](../plans/2026-12-24-a-a2364-3-paper-and-invoices.md).
 4. **Every screen reads by the same function, and the till types grams:** till, kitchen screens, Order
    details, Our order, cancel, move, extras' portions, the amount in "The menu
    has changed" (section 4), the demo (whose weighed dishes lose
