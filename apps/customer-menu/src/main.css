@@ -64,6 +64,7 @@ body {
 
 .collection-status {
   display: block;
+  inline-size: 100%;
   max-inline-size: 32rem;
   margin: var(--wt-space-6) auto;
   text-align: center;
@@ -143,7 +144,8 @@ body {
 .collection-status:has(.retry-time) {
   display: flex;
   flex-direction: column;
-  min-block-size: 90dvh;
+  flex: 1;
+  margin-block-end: 0;
   gap: var(--wt-space-3);
 }
 .collection-status wt-foot-button-bar {

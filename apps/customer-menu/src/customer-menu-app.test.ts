@@ -1077,7 +1077,10 @@ it("resumes a lost collection reply on remount and keeps Pay off the pending ord
   await page.getByRole("button", { name: /Pay.*6/ }).click();
   await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
   const retry = page.getByRole("button", { name: "Try again" });
+  await page.viewport(390, 844);
   const checkOrder = () => {
+    expect(document.documentElement.scrollHeight).toBe(innerHeight);
+    expect(retry.element().getBoundingClientRect().bottom).toBeGreaterThan(innerHeight - 60);
     expect(page.getByRole("heading", { name: "Your order" }).query()).toBeTruthy();
     expect(main.querySelector("[data-danger-icon]")!.getBoundingClientRect().width).toBeLessThan(
       40,

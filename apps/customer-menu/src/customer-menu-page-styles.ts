@@ -63,7 +63,13 @@ export const customerMenuPageStyles = [
       justify-content: space-between;
       gap: var(--wt-space-2);
     }
+    article:has(> .status-title) {
+      display: flex;
+      flex-direction: column;
+      padding-block-end: 0;
+    }
     .status-title {
+      inline-size: 100%;
       max-inline-size: 32rem;
       margin-inline: auto;
     }
