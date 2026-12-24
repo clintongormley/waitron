@@ -14,7 +14,7 @@ afterEach(() => {
   setLocale(locale);
 });
 
-async function openCardRefund(entry = "reader", split = false, kept = false) {
+async function openCardRefund(entry = "reader", split = false, kept = false, cash = false) {
   setLocale("en");
   const { detail, balance } = paidOrder(entry);
   if (kept) {
@@ -38,6 +38,27 @@ async function openCardRefund(entry = "reader", split = false, kept = false) {
     const first = balance.refundDestinations.overpaid[0]!;
     first.maximum = "3.00";
     balance.refundDestinations.overpaid.push({ ...first, paymentId: "q", maximum: "2.00" });
+  }
+  if (cash) {
+    Object.assign(balance, { drawers: [{ id: "bar", name: "Bar" }] });
+    if (split) {
+      balance.payments[1]!.method = "cash";
+      balance.refundDestinations.overpaid.splice(1);
+      Object.assign(balance.refundDestinations, {
+        overpaid: [
+          {
+            method: "cash",
+            available: true,
+            maximum: "5.00",
+            shares: [
+              { paymentId: "p", amount: "3.00" },
+              { paymentId: "q", amount: "2.00" },
+            ],
+          },
+          ...balance.refundDestinations.overpaid,
+        ],
+      });
+    }
   }
   const refundOrderOverpayment = vi.fn(async () => ({
     refund: { state: "completed", refusalReason: "" },
@@ -77,6 +98,10 @@ async function openCardRefund(entry = "reader", split = false, kept = false) {
   expect(refund?.textContent?.trim()).toBe("Refund €5.00");
   refund!.click();
   await el.updateComplete;
+  if (kept && !cash) {
+    root.querySelector<HTMLElement>('[data-way="p"]')!.click();
+    await el.updateComplete;
+  }
   return { el, root, refundOrderOverpayment, balance, signIn };
 }
 
@@ -566,4 +591,87 @@ it("retires the tip offer when another refund wins before the live update", asyn
     .poll(() => root.querySelectorAll("wt-dialog")[1]?.querySelector("wt-form-actions")?.error)
     .toBe("The refundable tip has changed.");
   expect(root.querySelector("[data-send-card]")).toBeNull();
+});
+
+it("requires a cash source then sends one mixed refund and remembers the drawer", async () => {
+  const key = "waitron-dashboard-document-printer:drawer";
+  localStorage.removeItem(key);
+  try {
+    const { root, el, refundOrderOverpayment, signIn } = await openCardRefund(
+      "reader",
+      true,
+      false,
+      true,
+    );
+    expect(root.querySelector('[data-way="cash"]')).toMatchObject({ selected: true });
+    const drawer = root.querySelector("wt-combobox")!;
+    expect(drawer.options).toEqual([
+      { value: "bar", label: "Bar drawer" },
+      { value: "none", label: "Not from a drawer" },
+    ]);
+    expect(drawer.value).toBe("");
+    const send = root.querySelector<HTMLElement>("[data-send-card]")!;
+    send.click();
+    await el.updateComplete;
+    expect(drawer.error).toBe("Choose where the cash comes from.");
+    expect(root.activeElement === drawer).toBe(true);
+    expect(send).toMatchObject({ disabled: true });
+    expect(refundOrderOverpayment).not.toHaveBeenCalled();
+    drawer.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));
+    await el.updateComplete;
+    expect(localStorage.getItem(key)).toBeNull();
+    send.click();
+    await expect.poll(() => localStorage.getItem(key)).toBe("bar");
+    expect(signIn).toHaveBeenCalledTimes(1);
+    expect(refundOrderOverpayment).toHaveBeenCalledExactlyOnceWith("bill-1", "p", {
+      submissionId: expect.any(String),
+      reason: "Overpaid",
+      appliedAmount: "5.00",
+      drawer: "bar",
+      cashInstead: true,
+      split: true,
+    });
+  } finally {
+    localStorage.removeItem(key);
+  }
+});
+
+it("clears a withdrawn drawer and can pay a kept tip from outside the drawer", async () => {
+  const key = "waitron-dashboard-document-printer:drawer";
+  localStorage.setItem(key, "bar");
+  try {
+    const { root, el, balance, refundOrderOverpayment } = await openCardRefund(
+      "reader",
+      false,
+      true,
+      true,
+    );
+    const drawer = root.querySelector("wt-combobox")!;
+    expect(drawer.value).toBe("bar");
+    Object.assign(balance, { drawers: [] });
+    refundOrderOverpayment.mockRejectedValueOnce({ code: "drawer.assignment_changed" });
+    const send = root.querySelector<HTMLElement>("[data-send-card]")!;
+    send.click();
+    await expect.poll(() => drawer.error).toBe("That drawer is unavailable.");
+    expect(drawer.value).toBe("");
+    await expect
+      .poll(() => drawer.options)
+      .toEqual([{ value: "none", label: "Not from a drawer" }]);
+    drawer.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "none" } }));
+    await el.updateComplete;
+    expect(drawer.error).toBe("");
+    send.click();
+    await expect.poll(() => refundOrderOverpayment.mock.calls.length).toBe(2);
+    expect(refundOrderOverpayment).toHaveBeenLastCalledWith("bill-1", "p", {
+      submissionId: expect.any(String),
+      keptTip: true,
+      tipAmount: "5.00",
+      reason: "Tip",
+      drawer: "none",
+      cashInstead: true,
+    });
+    expect(localStorage.getItem(key)).toBe("bar");
+  } finally {
+    localStorage.removeItem(key);
+  }
 });

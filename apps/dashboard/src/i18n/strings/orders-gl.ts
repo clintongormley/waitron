@@ -6,6 +6,11 @@ const receiptPrinter = "Impresora de tíckets";
 const customerLeft = "Marcharon sen pagar";
 
 export const galicianOrders = {
+  "orders.detail.cash_from": "Orixe do efectivo",
+  "orders.detail.drawer": "Caixón de {printer}",
+  "orders.detail.no_drawer": "Non sae dun caixón",
+  "orders.detail.choose_drawer": "Escolle de onde sae o efectivo.",
+  "orders.detail.drawer_unavailable": "Ese caixón non está dispoñible.",
   "orders.detail.unanswered": "O servidor non respondeu.",
   "orders.detail.refund_payment": "Devolve un pagamento",
   "orders.detail.refund_card": "Devolve {amount}",

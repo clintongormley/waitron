@@ -10,12 +10,11 @@ const payments = [
   { id: "a", cardLast4: "0012", entry: "reader" },
   { id: "b", cardLast4: "3456", entry: "manual" },
 ] as const;
-const cash = { method: "cash", maximum: "9.00", available: true } as const;
 
-it("shows a single covering card as text and leaves cash off the dashboard", () => {
+it("shows a single covering card as text when only a card is offered", () => {
   setLocale("en");
   const root = document.createElement("div");
-  const form = cardFields([cash, first], payments, "5.00", null, false, () => {});
+  const form = cardFields([first], payments, "5.00", null, false, () => {});
   render(form.body, root);
   expect(root.querySelector("p[data-way]")?.textContent).toBe("Card ending 0012");
   expect(root.querySelector("wt-choice-tile")).toBeNull();
@@ -35,7 +34,7 @@ it("limits each part to its own card and shows what remains after a partial refu
   const root = document.createElement("div");
   let draft: { paymentId: string; amount: string } | null = null;
   const draw = () => {
-    const form = cardFields([cash, first, second], payments, "9.00", draft, false, (value) => {
+    const form = cardFields([first, second], payments, "9.00", draft, false, (value) => {
       draft = value;
     });
     render(form.body, root);
