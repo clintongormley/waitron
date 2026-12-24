@@ -1906,10 +1906,6 @@ is declined or no payment is taken, choose again before you try the card again.
 On a till that takes orders, choose **Change** beside the receipt language if the venue offers
 more than one. On a till that only takes payments, the saved details are read-only.
 
-**Being paid online** means the guest’s phone payment has reserved that amount. If the guest wants
-to pay in cash, choose **Cancel payment** on a till that accepts reader payments. Wait until the
-amount is due again before taking cash. The card payment may still go through.
-
 If this device has no receipt printer, choose **Email receipt** when offered and enter the address before taking the whole payment. Waitron emails the receipt when the payment goes through. If the guest has no email address, leave **Print receipt** selected and take the payment. If you see only the address field, you can leave it blank.
 
 **Choose what this guest pays.** Choose **Whole bill** to pay everything still due.
