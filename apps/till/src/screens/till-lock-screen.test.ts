@@ -115,6 +115,30 @@ afterEach(() => {
 });
 
 describe("till-lock-screen", () => {
+  it("retries a blocked order beep on the next reminder after a tap", async () => {
+    const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
+      api: stubApi(),
+      deviceId: "till",
+    });
+    await flush(el);
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, "play")
+      .mockRejectedValueOnce(new DOMException("Blocked", "NotAllowedError"));
+    onTestFinished(() => {
+      vi.useRealTimers();
+      play.mockRestore();
+    });
+    el.waitingTables = ["Table 12"];
+    await flush(el);
+    expect(play).toHaveBeenCalledTimes(1);
+    expect(query(el, "till-notice-strip")).toBeVisible();
+    await userEvent.click(query(el, '[data-person="p1"]')!);
+    vi.advanceTimersByTime(20_000);
+    expect(play).toHaveBeenCalledTimes(2);
+    await expect(play.mock.results[1]!.value).resolves.toBeUndefined();
+  });
+
   it("keeps the keys still while typing a PIN", async () => {
     const { el } = await mountWidget<TillLockScreen>("till-lock-screen", {
       api: stubApi(),

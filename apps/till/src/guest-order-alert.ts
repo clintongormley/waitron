@@ -57,9 +57,14 @@ export class OrderBar<T> {
     if (keys.length && !arrived) return;
     window.clearInterval(this.#repeat);
     if (arrived) {
-      const buzz = () => navigator.vibrate?.(200);
-      buzz();
-      this.#repeat = window.setInterval(buzz, 20_000);
+      const beep = new Audio(new URL("./guest-order-alert.mp3", import.meta.url).href);
+      const remind = () => {
+        navigator.vibrate?.(200);
+        // The browser may block playback until the first tap.
+        void beep.play().catch(() => undefined);
+      };
+      remind();
+      this.#repeat = window.setInterval(remind, 20_000);
     }
   }
 

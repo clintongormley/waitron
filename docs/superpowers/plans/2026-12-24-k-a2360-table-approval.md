@@ -113,6 +113,7 @@ files:
 - apps/till/src/state/staff-notices.ts
 - apps/till/src/state/equipment-poll.ts
 - apps/till/src/guest-order-alert*.ts
+- apps/till/src/guest-order-alert.mp3
 - apps/server/src/device-api*.ts
 - docs/superpowers/plans/2026-12-24-k-a2360-table-approval.md
 - apps/server/src/device-equipment-api.test.ts
