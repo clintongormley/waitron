@@ -4,7 +4,8 @@ import { saveDraftForTest } from "./testing/draft-command-fixture.js";
 import { randomUUID } from "node:crypto";
 import { expect, it, vi } from "vitest";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
-import { billPayments, floorZones } from "@waitron/db";
+import { eq } from "drizzle-orm";
+import { billPayments, deviceProfiles, floorZones } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments } from "@waitron/payments";
@@ -86,14 +87,26 @@ it("two phones press Everything after a waiter takes cash", async () => {
   const headers = { cookie: venue.cookie };
   const cancel = (cookie: string) =>
     venue.app.request(`${url}/${id}/cancel`, { method: "POST", headers: { cookie } });
-  expect((await cancel(venue.cookieNoCard)).status).toBe(403);
+  expect(await (await cancel(venue.cookieNoCard)).json()).toEqual({ outcome: "requested" });
   expect(await (await cancel(venue.cookie)).json()).toEqual({ outcome: "requested" });
+  await inTx(venue, (tx) =>
+    tx
+      .update(deviceProfiles)
+      .set({ capabilities: ["take-orders"] })
+      .where(eq(deviceProfiles.name, "Cash till")),
+  );
+  expect((await cancel(venue.cookieNoCard)).status).toBe(403);
   expect(await db.select().from(payments)).toMatchObject([
     { paymentRef: saved.paymentRef, cancelRequestedAt: expect.any(String) },
   ]);
   expect(await (await venue.app.request(url, { headers })).json()).toMatchObject({
     payments: expect.arrayContaining([
-      expect.objectContaining({ submissionId: id, entry: "online", state: "pending" }),
+      expect.objectContaining({
+        submissionId: id,
+        entry: "online",
+        state: "pending",
+        stopRequested: true,
+      }),
     ]),
   });
 });
