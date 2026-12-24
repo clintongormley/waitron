@@ -1587,7 +1587,7 @@ it.each([
   expect(words(row(el, "k").querySelector("[data-tag]"))).toBe(credit);
 });
 it.each(["en-GB", "es-ES"] as const)(
-  "in %s, shows no payment on a receipt's credit, the receipt's card icon and the customer on its full invoice, and Unpaid on a positive sale but not a zero closing receipt",
+  "in %s, shows no payment on a receipt's credit, the receipt's card icon and the customer on its full invoice, and Unpaid on a positive sale but not a zero receipt or invoice",
   async (language) => {
     const { el } = await mount(
       answering([
@@ -1610,6 +1610,14 @@ it.each(["en-GB", "es-ES"] as const)(
         }),
         transactionRow({ transactionId: "unpaid", type: "sale", customerName: null, methods: [] }),
         transactionRow({ transactionId: "closing", type: "sale", amount: "0.00", methods: [] }),
+        transactionRow({
+          transactionId: "zeroInvoice",
+          type: "full-invoice",
+          tableName: "Alex Lee",
+          customerName: "Alex Lee",
+          amount: "0.00",
+          methods: [],
+        }),
       ]),
     );
     setLocale(language);
@@ -1623,6 +1631,7 @@ it.each(["en-GB", "es-ES"] as const)(
     expect(detail("invoice")).toBe("Acme SL");
     expect(detail("unpaid")).toBe(`${t("find_page.unpaid", language)} · Alex`);
     expect(detail("closing")).toBe("Alex");
+    expect(detail("zeroInvoice")).toBe("Alex");
   },
 );
 it.each([
