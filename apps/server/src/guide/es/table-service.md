@@ -848,7 +848,8 @@ en **Sin pedido** o selecciona **Desactivado** para quitar el aviso. Pulsa **Gua
 
 ## Atender una llamada de una mesa {#guest-call}
 
-En la lista de **Mesas**, toca **Ya voy** junto a **Llamando** para avisar a los clientes.
+Puedes responder en la lista de **Mesas**, en el menú que se abre al mantener pulsada una mesa o arriba del pedido.
+Toca **Ya voy** junto a **Llamando** para avisar a los clientes.
 Toca **OK** junto a **Se han sentado** cuando hayas visto al grupo. Si aparece **Alerta de alergia**,
 confirma las alergias con los clientes antes de tocar **OK** en esa alerta.
 

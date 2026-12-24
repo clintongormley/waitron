@@ -915,7 +915,8 @@ Escolle **Garda**.
 
 ## Atender unha chamada dunha mesa {#guest-call}
 
-Na lista de **Mesas**, toca **Xa vou** ao lado de **Chamando** para avisar os clientes.
+Podes responder na lista de **Mesas**, no menú que se abre ao manter premida unha mesa ou na parte superior do pedido.
+Toca **Xa vou** ao lado de **Chamando** para avisar os clientes.
 Toca **OK** ao lado de **Sentaron** cando vexas o grupo. Se aparece **Alerta de alerxia**,
 confirma as alerxias cos clientes antes de tocar **OK** nesa alerta.
 

@@ -126,7 +126,7 @@ export function floorTableHeader(
       ${tableMenuSubheading(heading, summary(table), false)}
       ${jobs === nothing ? nothing : html`<div class="table-menu-jobs">${jobs}</div>`}
     </div>
-    ${table.party === null ? nothing : tableWarningBand([table], now, canAnswerWarnings, answeringWarnings)}`;
+    ${table.party === null && !table.signals.some((s) => s.kind === "calling") ? nothing : tableWarningBand([table], now, canAnswerWarnings, answeringWarnings)}`;
 }
 
 export function floorTableMenuPrimary(primary: FloorMenuPrimary | undefined, close: () => void) {

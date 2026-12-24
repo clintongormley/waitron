@@ -530,6 +530,9 @@ export const floorJobListStyles = css`
   }
   .floor-job:is(
     [data-job="fire"],
+    [data-job="calling"],
+    [data-job="allergy"],
+    [data-job="sat_down"],
     [data-job="overdue"],
     [data-job="unavailable"],
     [data-job="table-warning"],
@@ -604,7 +607,9 @@ export const floorJobListStyles = css`
     align-items: center;
   }
   .floor-job-guest {
-    align-items: center;
+    --job-color: var(--wt-color-warning);
+    flex-direction: column;
+    align-items: flex-start;
   }
   .floor-job-table + .floor-job-answers,
   .floor-job-guest {

@@ -45,10 +45,10 @@ export function signalChips(
       }
       case "sat_down": {
         const text = seatingText(guestCount);
-        return [{ key: signal.kind, text, tone: "primary" }];
+        return [{ key: signal.kind, text, tone: "warning" }];
       }
       case "allergy":
-        return [{ key: signal.kind, text: t("allergy.alert"), tone: "danger" }];
+        return [{ key: signal.kind, text: t("allergy.alert"), tone: "warning" }];
       case "no_order_yet":
       case "quiet_table":
         return [

@@ -321,3 +321,27 @@ it("leaves Bill requested and both Check answers when courses show the delay", a
   expect(strips[1]!.textContent).toContain("Check the table");
   expect(strips[1]!.querySelectorAll("wt-button")).toHaveLength(2);
 });
+
+it("keeps each guest answer below Forgotten on the order", async () => {
+  const p = party({ guestCount: 2 });
+  const dueAt = new Date().toISOString();
+  const { el } = await mountBand({
+    party: p,
+    canAnswerWarnings: true,
+    tables: [
+      row(p, {
+        timingBand: "forgotten",
+        signals: [
+          { kind: "sat_down", dueAt },
+          { kind: "calling", dueAt },
+          { kind: "allergy", dueAt },
+        ],
+      }),
+    ],
+  });
+  expect(
+    [...el.shadowRoot!.querySelectorAll("wt-button")].map((b) =>
+      b.getAttribute("aria-label")?.replace(/\s+/g, " "),
+    ),
+  ).toEqual(["On my way · Calling · 0 min ago", "OK · Allergy alert", "OK · Sat down · 2 guests"]);
+});
