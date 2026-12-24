@@ -135,6 +135,7 @@ export function refundDetails(
     view: GiveBackView;
     draft: Draft;
     /** Whether the amount was typed on since it was filled in: until then the first key replaces it. */
+    fixed?: boolean;
     amountTyped: boolean;
     limit: string;
     reserveError: string;
@@ -185,9 +186,9 @@ export function refundDetails(
         reasonError: errors.get("reason") ?? "",
         noteError: errors.get("note") ?? "",
       })}
-      ${amount.field} ${amount.pad}
+      ${options.fixed ? nothing : html`${amount.field} ${amount.pad}`}
       ${
-        purpose === "dishes" || errors.has("amount")
+        options.fixed || purpose === "dishes" || errors.has("amount")
           ? nothing
           : html`<p class="muted" data-up-to>
               ${fill(t("give_back.up_to"), { amount: options.limit })}
@@ -273,7 +274,7 @@ export function refundPanelHeadings(
   purpose: GiveBackPurpose | null,
   choosingWay: boolean,
   underWay: boolean,
-  ticket: { receipt: string; place: string; amount: string; extra: string },
+  ticket: { collection?: boolean; receipt: string; place: string; amount: string; extra: string },
   result: StringKey | undefined,
 ) {
   const refund = t("give_back.title");
@@ -288,7 +289,11 @@ export function refundPanelHeadings(
       subtitle: withContext(receipt, place),
       wrapBack: true,
     };
-  const details = t(`give_back.${purpose}`);
+  const details = ticket.collection
+    ? fill(t("cancel_item.refund"), {
+        amount: formatMoney(moneyPlus(ticket.amount, ticket.extra), currentLocale()),
+      })
+    : t(`give_back.${purpose}`);
   if (!choosingWay)
     return {
       heading: details,

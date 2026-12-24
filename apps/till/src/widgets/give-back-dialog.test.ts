@@ -59,9 +59,14 @@ afterEach(() => {
   localStorage.clear();
 });
 
-async function mount(api = fakeGiveBackApi(), session = new GiveBackSession(SCOPE, api)) {
+async function mount(
+  api = fakeGiveBackApi(),
+  session = new GiveBackSession(SCOPE, api),
+  cancelCollectionId?: string,
+) {
   const { el } = await mountWidget<TillGiveBackDialog>("till-give-back-dialog", {
     api,
+    cancelCollectionId,
     session,
     refunds: refundsOn(api),
     capabilities: ["take-cash", "integrated-card-payment"],
@@ -143,6 +148,34 @@ const submit = (el: TillGiveBackDialog) =>
   root(el).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-submit]")!;
 const nextButton = (el: TillGiveBackDialog) =>
   root(el).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-next]")!;
+it("refuses collection cancellation when the receipt has multiple payments", async () => {
+  const { el, api } = await mount(fakeGiveBackApi(), undefined, "collection-7");
+  expect(text(root(el))).toContain(t("cancel_item.refund_at_till"));
+  expect(api.previewGiveBack).not.toHaveBeenCalled();
+});
+
+it("locks collection cancellation to the original card including the tip", async () => {
+  const { el, api } = await mount(withView({ ways: [CARD] }), undefined, "collection-7");
+  expect(heading(el)).toBe("Cancel and refund €20.00");
+  expect(amountField(el)).toBeNull();
+  const request = {
+    purpose: "goodwill",
+    amount: "17.00",
+    extra: "3.00",
+    way: CARD.way,
+    cancelCollectionId: "collection-7",
+  };
+  expect(api.previewGiveBack).toHaveBeenLastCalledWith("sale-1", request);
+  await reason(el, "complaint");
+  await openRefundMethod(el);
+  expect(root(el).querySelector("wt-switch")).toBeNull();
+  expect(text(submit(el))).toContain("€20.00");
+  expect(api.giveBack).not.toHaveBeenCalled();
+  submit(el).click();
+  await vi.waitFor(() => expect(api.giveBack).toHaveBeenCalledTimes(1));
+  expect(asksOf(el)[0]!.request).toEqual(request);
+});
+
 async function backToDetails(el: TillGiveBackDialog) {
   if (root(el).querySelector("[data-how]")) refundBackButton(el).click();
   await el.updateComplete;

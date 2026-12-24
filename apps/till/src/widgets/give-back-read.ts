@@ -18,7 +18,9 @@ export function refundReadNotice(
   const message =
     refusal.code === "sale.not_found"
       ? t("give_back.read_failed")
-      : refusalWords(refusal, fullInvoice, null);
+      : refusal.code === "cancel_item.refund_at_till"
+        ? t(refusal.code)
+        : refusalWords(refusal, fullInvoice, null);
   const retry = noAnswer || message === codeMessage("server.internal");
   return html`<div data-receipt-read-error>
     ${firstReadNotice(
