@@ -27,7 +27,7 @@ Rebuild on latest main, no reserved slot. Count generated reset lines separately
 ```text
 Land-check:
 product: 200-330
-tests: 180-300
+tests: 180-330
 files:
 - docs/superpowers/plans/2026-12-24-h-a2280-collection-emails.md
 - apps/server/src/boot.ts
