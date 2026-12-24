@@ -46,13 +46,16 @@ export async function collectionOrderView<Payment>(
     .select({ applied: billPayments.applied })
     .from(billPayments)
     .where(and(eq(billPayments.workingOrderId, orderId), eq(billPayments.state, "received")));
+  const payBy = payByOf(order);
   const state = order.cancelledAt
     ? "cancelled"
     : received.length
       ? "received"
-      : order.expired || order.status === "abandoned"
-        ? "expired"
-        : "waiting_for_payment";
+      : order.status === "abandoned" && !(payBy && Date.parse(payBy) <= now.getTime())
+        ? "cancelled"
+        : order.expired || order.status === "abandoned"
+          ? "expired"
+          : "waiting_for_payment";
   const { doc } = await readVenueSettings(tx);
   return {
     version: 1,
@@ -63,7 +66,7 @@ export async function collectionOrderView<Payment>(
     dishes: await readDishes(tx, orderId),
     total: await storedOrderTotal(tx, orderId),
     paid: centsToDecimal(received.reduce((sum, { applied }) => sum + applied, 0)),
-    payBy: state === "waiting_for_payment" ? payByOf(order) : null,
+    payBy: state === "waiting_for_payment" ? payBy : null,
     cancelUntil: null,
     refunded: null,
     payment,
