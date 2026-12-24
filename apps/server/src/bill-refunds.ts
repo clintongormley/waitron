@@ -479,7 +479,6 @@ export async function refundPayment(
                   deps,
                   cfg,
                   saleId(parent.saleId),
-                  paymentId,
                   {
                     submissionId: randomUUID(),
                     gross: decimal(req.appliedAmount),

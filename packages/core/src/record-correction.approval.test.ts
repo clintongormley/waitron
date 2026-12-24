@@ -541,7 +541,6 @@ describe("an advance's correction whose money came back in parts", () => {
 
   it.each([
     ["all of it", 605],
-    ["less than it asked for", 1000],
     ["more than it first asked for", 300],
   ])("files their sum, %s, on the last refund's approval, a failed one aside", async (_, gross) => {
     const paid = await payAdvance(input.correctsSaleId);

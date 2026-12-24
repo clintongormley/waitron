@@ -2,9 +2,6 @@ import {
   receivedBeforeTip,
   type Transaction,
   billPayments,
-  invoiceCorrectionRefunds,
-  invoiceCorrections,
-  refunds as refundRows,
   workingOrders,
   saleReissues,
   readVenueClock,
@@ -28,7 +25,7 @@ import {
   addDecimal,
   compareDecimal,
 } from "@waitron/shared";
-import { and, eq, inArray, ne, sql } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { type TakenOffBy, advancesTakenOff } from "./advance-taken-off.js";
 import type { AdvanceTicket, AdvancePaymentMoney } from "./bill-advances.js";
 import { money, cashChange, ZERO } from "./bill-allocation.js";
@@ -353,7 +350,6 @@ function toView(
     | (PaymentMoney &
         Pick<AdvancePaymentMoney, "saleId" | "fullInvoiceSaleId" | "ticket" | "givenBack"> & {
           takenOffBy: TakenOffBy | undefined;
-          waiting: number;
         })
     | undefined,
   receivedOnEarlierDay: boolean | undefined,
@@ -446,20 +442,15 @@ function toView(
     }),
   };
 }
-/** What is left to refund of a received payment: for an advance, what is left of it less the refunds
- * `waiting` in its own open correction, in cents; for any other,
+/** What is left to refund of a received payment: for an advance, what is left of it; for any other,
  * its amount and tip less every refund of it that has not failed. */
 export function refundableOf(
   payment: PaymentRow,
   own: readonly PaymentRefund[],
-  advance: (PaymentMoney & { waiting: number }) | undefined,
+  advance: PaymentMoney | undefined,
 ): { applied: Decimal; tip: Decimal } {
   if (payment.state !== "received") return { applied: ZERO, tip: ZERO };
-  if (advance !== undefined)
-    return {
-      applied: subtractDecimal(advance.netApplied, centsToDecimal(advance.waiting)),
-      tip: advance.netTip,
-    };
+  if (advance !== undefined) return { applied: advance.netApplied, tip: advance.netTip };
   const held = own.filter((refund) => refund.state !== "failed");
   const less = (amount: number, pick: (refund: PaymentRefund) => number) =>
     centsToDecimal(
@@ -574,10 +565,6 @@ export async function readBillBalance(
     tx,
     [...advances.payments.values()].map((advance) => advance.saleId),
   );
-  const refundsWaiting = await waitingRefundsOf(
-    tx,
-    [...advances.payments.values()].map((advance) => advance.saleId),
-  );
   const advanceOf = (payment: PaymentMoney) => {
     const advance = advances.payments.get(payment.row.id);
     return advance === undefined
@@ -589,7 +576,6 @@ export async function readBillBalance(
           ticket: advance.ticket,
           givenBack: advance.givenBack,
           takenOffBy: takenOff.get(advance.saleId),
-          waiting: refundsWaiting.get(advance.saleId) ?? 0,
         };
   };
   const [reissue] =
@@ -672,34 +658,6 @@ export async function readBillBalance(
     ),
     ...(bookingPaymentsWaiting === undefined ? {} : { bookingPaymentsWaiting }),
   };
-}
-
-/** The cents of the refunds, completed or pending, in each of these advances' own open correction. */
-async function waitingRefundsOf(
-  tx: Transaction,
-  advanceSaleIds: readonly string[],
-): Promise<Map<string, number>> {
-  if (advanceSaleIds.length === 0) return new Map();
-  const rows = await tx
-    .select({
-      saleId: invoiceCorrections.originalSaleId,
-      cents: sql<number>`sum(${refundRows.appliedAmount})`.mapWith(Number),
-    })
-    .from(invoiceCorrections)
-    .innerJoin(
-      invoiceCorrectionRefunds,
-      eq(invoiceCorrectionRefunds.invoiceCorrectionId, invoiceCorrections.id),
-    )
-    .innerJoin(refundRows, eq(refundRows.id, invoiceCorrectionRefunds.tenderRefundId))
-    .where(
-      and(
-        inArray(invoiceCorrections.originalSaleId, [...advanceSaleIds]),
-        eq(invoiceCorrections.state, "open"),
-        ne(refundRows.state, "failed"),
-      ),
-    )
-    .groupBy(invoiceCorrections.originalSaleId);
-  return new Map(rows.map(({ saleId, cents }) => [saleId, cents]));
 }
 
 async function itemsBeingPaidOn(

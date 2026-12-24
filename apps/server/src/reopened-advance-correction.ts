@@ -1,6 +1,6 @@
 import type { Transaction } from "@waitron/db";
 import type { Authorization } from "@waitron/identity";
-import { AppError, decimal, decimalToCents, type Decimal, type SaleId } from "@waitron/shared";
+import { decimalToCents, type Decimal, type SaleId } from "@waitron/shared";
 import {
   correctionSelection,
   openCorrectionOf,
@@ -14,9 +14,7 @@ import {
   type InvoiceCorrectionDeps,
 } from "./invoice-corrections.js";
 import { fingerprint } from "./parties.js";
-import { readRefundableTenders } from "./tender-refund-balance.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
-import "./errors.js";
 
 /**
  * The open correction that a refund of `ask.gross` on the advance `saleId` of a reopened bill goes
@@ -29,7 +27,6 @@ export async function openReopenedAdvanceCorrection(
   deps: InvoiceCorrectionDeps,
   cfg: DeviceRequestConfig,
   saleId: SaleId,
-  paymentId: string,
   ask: { submissionId: string; gross: Decimal; reason: string },
   actor: { personId: string; authorization: Authorization },
 ): Promise<CorrectionRead> {
@@ -38,13 +35,6 @@ export async function openReopenedAdvanceCorrection(
   const openId = await openCorrectionOf(tx, saleId);
   if (openId !== undefined) {
     const correction = await readCorrectionRow(tx, openId);
-    const [tender] = await readRefundableTenders(tx, saleId);
-    if (tender && left > decimalToCents(decimal(tender.appliedRemaining)))
-      throw new AppError("bill.refund_exceeds_payment", {
-        paymentId,
-        applied: tender.appliedRemaining,
-        tip: tender.tipRemaining,
-      });
     const { completed: back } = await readCorrectionMoney(tx, openId);
     const whole = correctionSelection(correction, back + left);
     await checkCorrectionOpenable(tx, deps.backend, cfg, reading, saleId, whole, { back });

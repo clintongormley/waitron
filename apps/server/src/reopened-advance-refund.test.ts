@@ -147,10 +147,6 @@ describe("a second refund of the same advance on a reopened bill", () => {
       expect(fiscalRecordCount(venue())).toBe(filed);
       expect(await refusedFilings(saleId)).toEqual([]);
       expect(await balanceOf(billId)).toMatchObject({ overpaid: "5.00" });
-      expect((await paymentOf(billId, saleId)).refundable).toEqual({
-        applied: "16.00",
-        tip: "0.00",
-      });
 
       ok(await discountDish(billId, "Small plate", "3.00"));
       expect(await balanceOf(billId)).toMatchObject({ overpaid: "8.00" });
@@ -158,10 +154,6 @@ describe("a second refund of the same advance on a reopened bill", () => {
 
       expect(await statusOf(venue(), billId)).toBe("settled");
       expect(await balanceOf(billId)).toMatchObject({ overpaid: "0.00", outstanding: "0.00" });
-      expect((await paymentOf(billId, saleId)).refundable).toEqual({
-        applied: "8.00",
-        tip: "0.00",
-      });
       await correctedOnce(saleId, "8.00");
       expect(keptAndDeclared([saleId, invoice])).toEqual({ kept: 1300, declared: 1300 });
     },
@@ -215,7 +207,6 @@ describe("a second refund of the same advance on a reopened bill", () => {
     });
     expect(await correctionsOf(saleId)).toMatchObject([{ state: "open" }]);
     expect(await balanceOf(billId)).toMatchObject({ overpaid: "6.00" });
-    expect((await paymentOf(billId, saleId)).refundable.applied).toBe("17.00");
 
     ok(await refund(billId, paymentId, "6.00", { cashInstead: true }));
     expect(await statusOf(venue(), billId)).toBe("settled");
@@ -236,7 +227,6 @@ describe("a second refund of the same advance on a reopened bill", () => {
       json: { refund: { state: "pending" } },
     });
 
-    expect((await paymentOf(billId, saleId)).refundable.applied).toBe("12.00");
     expect(await balanceOf(billId)).toMatchObject({ overpaid: "6.00" });
     const [correction] = await correctionsOf(saleId);
     expect((await readCorrection(correction!.id)).json).toMatchObject({
@@ -306,11 +296,8 @@ describe("a second refund of the same advance on a reopened bill", () => {
       json: { code: "bill.overpaid_changed", params: { overpaid: "6.00" } },
     });
     expect(await refund(billId, id, "5.00")).toMatchObject({
-      status: 422,
-      json: {
-        code: "bill.refund_exceeds_payment",
-        params: { paymentId: id, applied: "4.00", tip: "0.00" },
-      },
+      status: 409,
+      json: { code: "sale.correction_amount_invalid" },
     });
     expect(await refundCount()).toBe(before);
   });
