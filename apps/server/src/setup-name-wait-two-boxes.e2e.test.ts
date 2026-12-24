@@ -10,8 +10,11 @@ import {
   httpsVia,
   provisionVenueBody,
 } from "./testing/boot-harness.js";
-import { freePort } from "./testing/free-ports.js";
 import { createHourTestClock } from "./testing/hour-test-clock.js";
+import {
+  retainHttpListener,
+  startWithRetainedListeners,
+} from "./testing/retained-http-listener.js";
 
 vi.mock("@waitron/fiscal-verifactu/src/hour-release.js", () => ({
   readHourRelease: () => ({ instantMs: Date.parse("2026-10-15T00:00:00Z") }),
@@ -50,21 +53,23 @@ async function box(at: number, off = 0) {
   await cp(template, join(directory, "venue"), { recursive: true });
   const clock = createHourTestClock(at + off);
   const boot = async () => {
-    const port = await freePort();
-    const server = await startServer(
-      {
-        WAITRON_VENUE_DIR: join(directory, "venue"),
-        WAITRON_HTTP_PORT: String(port),
-        WAITRON_MIGRATIONS_DIR: join(root, "migrations"),
-        WAITRON_STATE_DIR: stateDir,
-        WAITRON_ENV: "preproduction",
-        WAITRON_HTTP_LANDING_PORT: "0",
-        WAITRON_SETUP_APP_DIR: join(root, "page"),
-      },
-      {},
-      { testClock: clock },
+    const retained = await retainHttpListener();
+    const server = await startWithRetainedListeners([retained], () =>
+      startServer(
+        {
+          WAITRON_VENUE_DIR: join(directory, "venue"),
+          WAITRON_HTTP_PORT: String(retained.port),
+          WAITRON_MIGRATIONS_DIR: join(root, "migrations"),
+          WAITRON_STATE_DIR: stateDir,
+          WAITRON_ENV: "preproduction",
+          WAITRON_HTTP_LANDING_PORT: "0",
+          WAITRON_SETUP_APP_DIR: join(root, "page"),
+        },
+        {},
+        { testClock: clock },
+      ),
     );
-    return { server, base: `https://127.0.0.1:${port}` };
+    return { server, base: `https://127.0.0.1:${retained.port}` };
   };
   let running = await boot();
   const tls = httpsVia(await readFile(join(stateDir, "tls", "ca.crt")));
