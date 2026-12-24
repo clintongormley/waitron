@@ -37,12 +37,14 @@ import { seedGivenAwayLine } from "./testing/cancel-line.js";
 import { saveCounterAddition } from "./testing/counter-addition.js";
 import {
   closeRequest,
+  closeRevision,
   filedOf,
   heldCounterOrder,
   openedAt,
   sentCounterOrder,
   storeCash,
 } from "./testing/exactly-paid-fixture.js";
+import { issueOrderInvoice } from "./testing/issue-order.js";
 import { clockAtIso as clockAt } from "./testing/later-sale-date-fixture.js";
 import {
   dishesOf,
@@ -95,7 +97,33 @@ function press(
   app = venue.app,
   cookie = venue.cookie,
 ) {
-  return send(app, cookie, "POST", `/api/working-orders/${billId}/payments`, closeRequest(fields));
+  return send(
+    app,
+    cookie,
+    "POST",
+    `/api/working-orders/${billId}/payments`,
+    closeRequest({ ...closeRevision(venue, billId), ...fields }),
+  );
+}
+
+const outOfDate = (billId: string) => ({
+  code: "working_order.out_of_date",
+  params: { workingOrderId: billId, ...closeRevision(venue, billId) },
+});
+
+/** Pay's whole payment of an order of one Tarta, its basket sent with it unchanged. */
+function payBasket(billId: string, workingOrderLineId: string) {
+  return send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/payments`, {
+    submissionId: randomUUID(),
+    kind: "share",
+    shareOf: 1,
+    method: "cash",
+    tendered: "0.00",
+    dining: "eat_in",
+    basket: {
+      lines: [{ workingOrderLineId, menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+    },
+  });
 }
 
 async function dishesInKitchen(billId: string): Promise<number> {
@@ -274,6 +302,95 @@ describe("closing a bill that has nothing left to pay", () => {
     await expectRefused(tabId, await press(tabId, { expectedEdit: stale }), {
       code: "draft.out_of_date",
     });
+  });
+
+  it("refuses a Counter screen that has not seen a dish given away since, then closes from a fresh one", async () => {
+    const id = await heldCounterOrder(venue, payFirst, ["Tarta"]);
+    const seen = closeRevision(venue, id);
+    await seedGivenAwayLine(venue, id, 1);
+    expect(closeRevision(venue, id)).not.toEqual(seen);
+
+    expect(await statusOf(venue, id)).toBe("open");
+    const stale = await press(id, seen, venue.app, venue.cookie2);
+
+    await expectRefused(id, stale, outOfDate(id));
+    expect(stale.status).toBe(409);
+    expect(await press(id, {}, venue.app, venue.cookie2)).toMatchObject({
+      status: 200,
+      json: { invoice: { total: "0.00" } },
+    });
+    expect(filedOf(venue, id)).toMatchObject([{ total: 0, tendered: 0 }]);
+  });
+
+  it("answers a Counter screen left open on a closed order with its receipt", async () => {
+    const id = await heldCounterOrder(venue, payFirst, ["Tarta"]);
+    const seen = closeRevision(venue, id);
+    await seedGivenAwayLine(venue, id, 1);
+    expect((await press(id)).status).toBe(200);
+    expect(closeRevision(venue, id)).not.toEqual(seen);
+    const [record] = filedOf(venue, id);
+    const before = fiscalRecordCount(venue);
+
+    for (const fields of [seen, { revision: undefined }])
+      expect(await press(id, fields, venue.app, venue.cookie2)).toMatchObject({
+        status: 200,
+        json: { outcome: "settled", invoice: { invoiceNumber: record!.number, total: "0.00" } },
+      });
+
+    expect(fiscalRecordCount(venue)).toBe(before);
+  });
+
+  it.each([
+    ["no revision", undefined],
+    ["null", null],
+    ["a revision that is not a number", "1"],
+  ])("refuses a Counter close naming %s", async (_, revision) => {
+    const id = await sentCounterOrder(venue, sendFirst, ["Tarta"], { givenAway: [1] });
+    const answer = await press(id, { revision });
+    await expectRefused(
+      id,
+      answer,
+      { code: "management.request_invalid", params: { field: "revision" } },
+      "placed",
+    );
+    expect(answer.status).toBe(400);
+  });
+
+  it("closes a table bill that names no revision of its own", async () => {
+    const { tabId } = await seatedWith(venue, "Tarta");
+    await storeCash(venue, tabId, "18.00");
+    expect((await press(tabId, { revision: undefined })).status).toBe(200);
+    expect(filedOf(venue, tabId)).toMatchObject([{ total: 1800, tendered: 1800 }]);
+  });
+
+  it.each(["its basket", "0.00"])(
+    "closes a reopened Counter order of 0.00 from Pay sending %s",
+    async (sent) => {
+      const id = await sentCounterOrder(venue, sendFirst, ["Tarta"]);
+      const { db, backend, clock } = venue;
+      const deps = { db, backend, clock, admission: testTradingAdmission() };
+      await issueOrderInvoice(deps, venue.cfg, id, venue.operatorId);
+      expect((await reopenInPlace(venue, id)).status).toBe(200);
+      await seedGivenAwayLine(venue, id, 1);
+      const receipt = await invoiceOf(venue, id);
+      const lastSale = lastSaleRowid(venue);
+
+      const answer =
+        sent === "0.00" ? await press(id) : await payBasket(id, (await dishesOf(venue, id))[0]!.id);
+
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      expect(salesSince(venue, lastSale)).toEqual([[null, receipt.id, -1800]]);
+      expect(await statusOf(venue, id)).toBe("settled");
+    },
+  );
+
+  it("closes a pay-first order of free dishes and sends them to the kitchen", async () => {
+    const id = await heldCounterOrder(venue, payFirst, ["Tarta"]);
+    await seedGivenAwayLine(venue, id, 1);
+    expect(await dishesInKitchen(id)).toBe(0);
+    expect((await press(id)).status).toBe(200);
+    expect(filedOf(venue, id)).toMatchObject([{ total: 0, tendered: 0 }]);
+    expect(await dishesInKitchen(id)).toBe(1);
   });
 
   it("closes a bill of 0.00 whose money was all given back", async () => {

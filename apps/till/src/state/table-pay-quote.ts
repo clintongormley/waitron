@@ -120,7 +120,10 @@ export function counterZeroPay(
       if (left === null) return;
       const refusal = refusalOf(error);
       if (refusal.code === "network") refusal.text = t("deferred_close.unanswered");
-      if (refusal.code === "management.request_invalid" && refusal.field === "amount") {
+      if (
+        refusal.code === "working_order.out_of_date" ||
+        (refusal.code === "management.request_invalid" && refusal.field === "amount")
+      ) {
         show({ ...left, balance: null, busy: false, refusal: { code: "bill.allocation_changed" } });
         if ((await reread()) === undefined) {
           const currentBill = current();

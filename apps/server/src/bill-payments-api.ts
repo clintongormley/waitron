@@ -168,6 +168,7 @@ function parseRequest(body: Record<string, unknown>): BillPaymentRequest {
     applied: counter ? ZERO : moneyField(body.applied, "applied"),
     tip: counter ? ZERO : moneyField(body.tip, "tip"),
   };
+  if (body.revision !== undefined) request.revision = requireRevision(body.revision);
   if (counter && (request.kind !== "share" || request.shareOf !== 1)) throw invalid("kind");
   if (body.receiptLanguage !== undefined)
     request.receiptLanguage = requireString(body.receiptLanguage, "receiptLanguage");

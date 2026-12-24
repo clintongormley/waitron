@@ -47,6 +47,7 @@ import type { BillVenue } from "./testing/bill-venue.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { openTillSession } from "./testing/session-device.js";
 import { deferredCloseKit } from "./testing/deferred-close-fixture.js";
+import { closeRevision } from "./testing/exactly-paid-fixture.js";
 import "./errors.js";
 
 let venue: BillVenue;
@@ -336,6 +337,7 @@ async function closeCreditedBill(id: string) {
     id,
     {
       expectedEdit: await readBillEditState(venue.db, id),
+      ...closeRevision(venue, id),
       submissionId: randomUUID(),
       kind: "contribution",
       amount: "0.00",

@@ -2470,6 +2470,66 @@ describe("TillApi", () => {
     ]);
   });
 
+  it.each([
+    [
+      "Collect in cash",
+      (api: TillApi) =>
+        api.collectOrder("wo1", { method: "cash", amount: "10.00" }, undefined, null, null),
+    ],
+    [
+      "Collect on a typed card",
+      (api: TillApi) =>
+        api.collectOrder("wo1", { method: "card", amount: "10.00" }, undefined, null, null),
+    ],
+    [
+      "the reader",
+      (api: TillApi) =>
+        api.pay({ id: "wo1", lines: [], expectedEdit: null, dining: "eat_in", shownInvoice: null }),
+    ],
+  ])("names the order's revision when %s pays 0.00, and not otherwise", async (_, pay) => {
+    const invoice = { invoiceNumber: "A/8", total: "0.00" };
+    const posted = async (total: string) => {
+      const balance = { status: "placed", revision: 7, total, outstanding: total, payments: [] };
+      const fetchStub = vi.fn<typeof fetch>(async (_url, init) =>
+        jsonResponse(init!.method === "GET" ? balance : { outcome: "settled", balance, invoice }),
+      );
+      await pay(new TillApi("", fetchStub));
+      return postedBodies(fetchStub);
+    };
+
+    expect(await posted("0.00")).toEqual([
+      expect.objectContaining({ kind: "contribution", amount: "0.00", revision: 7 }),
+    ]);
+    expect(await posted("10.00")).toEqual([
+      expect.not.objectContaining({ revision: expect.anything() }),
+    ]);
+  });
+
+  it("closes a Counter order at the revision its screen showed", async () => {
+    const balance = {
+      status: "open",
+      revision: 8,
+      total: "0.00",
+      outstanding: "0.00",
+      payments: [],
+    };
+    const fetchStub = vi.fn<typeof fetch>(async (_url, init) =>
+      jsonResponse(init!.method === "GET" ? balance : { outcome: "settled", balance, invoice: {} }),
+    );
+    const tender = {
+      method: "cash",
+      expectedEdit: null,
+      dining: "eat_in",
+      shownInvoice: null,
+    } as const;
+    const api = new TillApi("", fetchStub);
+    await api.closeZeroBill("wo1", { ...tender, revision: 7 });
+    await api.closeZeroBill("wo1", tender);
+    const [seen, unnamed] = postedBodies(fetchStub);
+    expect(seen).toMatchObject({ amount: "0.00", revision: 7 });
+    expect(unnamed).not.toHaveProperty("revision");
+  });
+
   it("sends only an explicit zero close when Pay's saved bill now owes money", async () => {
     const error = { code: "management.request_invalid", params: { field: "amount" } };
     const fetchStub = wholeBillReplies("open", "4.00", {}, () => jsonResponse({ error }, 400));

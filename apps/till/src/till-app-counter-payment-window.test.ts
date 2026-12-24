@@ -260,6 +260,22 @@ it("reads the new amount when the box refuses the zero close because the bill ch
   expect(confirm.query()).toBeNull();
 });
 
+it("closes a free Counter order at the revision Pay showed, and reads it again when that is out of date", async () => {
+  const { el, api, confirm, id, closeZeroBill } = await openSetMenuPay({
+    balance: { revision: 5 },
+  });
+  vi.mocked(api.getBillBalance).mockResolvedValue(
+    balanceOf({ workingOrderId: id, total: "0.00", outstanding: "0.00", revision: 6 }),
+  );
+  closeZeroBill.mockRejectedValueOnce({ code: "working_order.out_of_date" });
+  await confirm.click();
+  await expect.poll(() => dialog(el)?.balance?.revision).toBe(6);
+  pastEarlyPress();
+  await confirm.click();
+  await expect.poll(() => closeZeroBill.mock.calls.length).toBe(2);
+  expect(closeZeroBill.mock.calls.map(([, bill]) => bill.revision)).toEqual([5, 6]);
+});
+
 it("asks staff to reopen Pay when the changed zero bill cannot be read again", async () => {
   const { el, api, confirm, closeZeroBill } = await openSetMenuPay();
   vi.mocked(api.getBillBalance).mockRejectedValue(new TypeError("Network request failed"));

@@ -28,6 +28,7 @@ import { openedCorrection, previewedSplit } from "./testing/invoice-correction.j
 import { offerProducts } from "./testing/zone-offers.js";
 import {
   closeRequest,
+  closeRevision,
   collectedAt,
   filedOf,
   heldCounterOrder,
@@ -330,7 +331,7 @@ describe("a close-of-day ticket's sale date", () => {
         venue.cookie,
         "POST",
         `/api/working-orders/${pressed}/payments`,
-        closeRequest(),
+        closeRequest(closeRevision(venue, pressed)),
       );
 
       expect(answer.status, JSON.stringify(answer.json)).toBe(200);
@@ -362,7 +363,7 @@ describe("a close-of-day ticket's sale date", () => {
       venue.cookie,
       "POST",
       `/api/working-orders/${pressed}/payments`,
-      closeRequest(),
+      closeRequest(closeRevision(venue, pressed)),
     );
 
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
@@ -517,7 +518,7 @@ describe("a sent Counter order at 0.00 that took a payment", () => {
       venue.cookie,
       "POST",
       `/api/working-orders/${id}/payments`,
-      closeRequest(),
+      closeRequest(closeRevision(venue, id)),
     );
 
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
