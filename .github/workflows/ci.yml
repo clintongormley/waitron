@@ -370,7 +370,7 @@ jobs:
             {"id":"lint","count":1,"matrix":false,"enabled":true},
             {"id":"test-server","count":24,"matrix":true,"enabled":${{ steps.classify.outputs.code == 'true' && steps.gates.outputs.server == 'true' }}},
             {"id":"test-server-stream","count":1,"matrix":false,"enabled":${{ steps.classify.outputs.code == 'true' && steps.gates.outputs.server == 'true' }}},
-            {"id":"test-heavy","count":3,"matrix":true,"enabled":${{ steps.classify.outputs.code == 'true' && steps.gates.outputs.heavy == 'true' }}},
+            {"id":"test-heavy","count":${{ steps.classify.outputs.full == 'true' && 3 || 1 }},"matrix":true,"enabled":${{ steps.classify.outputs.code == 'true' && steps.gates.outputs.heavy == 'true' }}},
             {"id":"test-fiscal-verifactu","count":4,"matrix":true,"enabled":${{ steps.classify.outputs.code == 'true' && steps.gates.outputs.fiscal_verifactu == 'true' }}},
             {"id":"test-ui","count":1,"matrix":false,"enabled":${{ steps.classify.outputs.code == 'true' && (steps.gates.outputs.ui == 'true' || steps.gates.outputs.ui_core == 'true') }}},
             {"id":"test-till","count":12,"server":9,"matrix":true,"enabled":${{ steps.classify.outputs.code == 'true' && steps.gates.outputs.till == 'true' }}},
@@ -1046,35 +1046,8 @@ jobs:
           printf 'pnpm typecheck exit %s after %ss\n' "$result" "$(( SECONDS - started ))"
           exit "$result"
 
-  # packages/db, SHARDED THREE WAYS across parallel runners. It was the workspace's critical-path job
-  # — 374s on the unfiltered `main` run 33890775789 (`gh run view 33890775789 --json jobs`), of which
-  # 348s was the test step — and unlike `test-light`, which bin-packs MANY packages across two runners,
-  # packages/db is ONE package, so the only way to spread it is to shard its test FILES with vitest's
-  # `--shard=i/N` (the matrix below). Three-way was chosen over two on 2026-09-04 on the expectation the
-  # suite keeps growing; rebalance the shard count if a run shows the merge job or a single shard
-  # dominating — but N must stay AT OR BELOW the package's test-file count, since a shard with no files
-  # exits 1 ("No test files found") even with the thresholds suppressed (verified on vitest 3.2.7).
-  #
-  # Sharding one package collides with the per-package coverage gate: each shard runs ~1/3 of the files
-  # and so sees only PARTIAL coverage, which would fail the package's thresholds on every shard. So
-  # the shards COLLECT coverage without ENFORCING it — `test:shard` (packages/db/package.json) is
-  # `test:coverage` plus `--reporter=blob` and the four thresholds overridden to 0 — and emit a `blob`
-  # report; `test-heavy-merge` below downloads all three blobs, merges them with
-  # `vitest --merge-reports`, and applies the REAL thresholds to the merged total. Verified on
-  # vitest 3.2.7 (2026-09-04) and again on vitest 4.1.11 (2026-09-19), each run rather than reasoned
-  # about: the merge EXITS NON-ZERO when the merged coverage is below threshold (functions 50% → exit
-  # 1 on 3.2.7; on 4.1.11, packages/printing over two shards reads 66.55% and 68.60% statements alone,
-  # 98.63% merged and exit 0, and exit 1 with the same blobs merged against a 100% bar) — the property
-  # the whole gate rests on;
-  # a blob captures coverage ONLY when `--coverage` is on (a blob written without it merges to an empty
-  # map that passes thresholds vacuously GREEN, so the missing flag is caught by ci-workflow.test.mjs,
-  # not at runtime); the shard's own threshold check fires on its partial coverage unless overridden;
-  # and `--merge-reports` re-runs NOTHING, so the merge job below needs no Docker.
-  #
-  # Each shard re-pays the install overhead, so the speed-up is sub-linear. maxWorkers: 4 is exactly
-  # as the un-sharded job had it; the `heavy` gate is unchanged and now feeds three jobs (these shards
-  # plus the merge) rather than one.
-  #
+  # Pull requests run all db files in one job. Full runs split them across three
+  # runners and enforce thresholds on merged coverage because each report is partial.
   # `ci` needs BOTH this matrix job AND test-heavy-merge: if a shard fails, the merge job's `needs` is
   # unsatisfied so it SKIPS; `ci` fails the run because it names test-heavy directly. `fail-fast: false` lets every shard report rather than one
   # failure cancelling its siblings. scripts/ci-workflow.test.mjs pins the matrix size against the
@@ -1092,7 +1065,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: ${{ fromJSON(needs.changes.outputs.full == 'true' && '[1,2,3]' || '[1]') }}
     steps:
       - id: checkout
         name: Check out the code
@@ -1161,7 +1134,7 @@ jobs:
           pnpm --filter "@waitron/db" ls --depth -1 --json \
             | node scripts/changed-packages.mjs runnable test:shard
           node scripts/run-with-deadline.mjs 414 --diagnostics -- pnpm --filter "@waitron/db" test:shard --coverage.enabled=${{ needs.changes.outputs.full }} \
-            --shard=${{ matrix.shard }}/3 \
+            --shard=${{ matrix.shard }}/${{ strategy.job-total }} \
             --outputFile=.vitest-reports/blob-${{ matrix.shard }}.json \
             --reporter="$GITHUB_WORKSPACE/scripts/vitest-file-progress.mjs"
 
@@ -1191,12 +1164,6 @@ jobs:
           retention-days: 1
           overwrite: true
 
-  # The coverage GATE for packages/db. The three test-heavy shards each emit a PARTIAL-coverage blob;
-  # this job merges them and enforces the package's real thresholds on the TOTAL. It runs no tests and
-  # boots no container — `vitest --merge-reports` (in `test:merge`) replays results and coverage from
-  # the blobs — so it needs only an install, the artifact download and the merge. It gates on the SAME
-  # `heavy` output as its shards, so it skips exactly when they do. See test-heavy above for why `ci`
-  # must name both this job and the matrix it depends on.
   test-heavy-merge:
     timeout-minutes: 5
     permissions:
@@ -1445,10 +1412,9 @@ jobs:
 
   # apps/server, packed by measured duration
   # (`scripts/vitest-duration-sequencer.mjs`, table `apps/server/test-durations.json`) — the same
-  # shard-and-merge mechanism as test-heavy above (see it for why one package can only be split by test
-  # file, why the shards suppress thresholds and emit blobs, and why the merge job needs no Docker).
-  # See SERVER_PACKAGE in scripts/changed-scope.mjs, and docs/developers/ci-and-gates.md, "The
-  # server's shards: sixteen, packed by measured duration".
+  # shard-and-merge mechanism as test-heavy above.
+  # See SERVER_PACKAGE in scripts/changed-scope.mjs and "The server's shards: twenty-four
+  # after A1297" in docs/developers/ci-and-gates.md.
   #
   # The dedicated runners also let apps/server run in SEVERAL workers (apps/server/vitest.config.ts's
   # maxWorkers): the @vitest/coverage-v8 branch under-merge that held it to one worker is a `pnpm -r`
