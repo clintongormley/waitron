@@ -20,6 +20,7 @@ import {
   decimal,
   decimalToCents,
   cancelRefundShare,
+  subtractDecimal,
   toScale,
 } from "@waitron/shared";
 import { PINS } from "./testing/adjustment-venue.js";
@@ -346,7 +347,8 @@ async function quoteFor(order: Awaited<ReturnType<typeof dailyBill>>) {
   const { venue, app, cookie, partyId, tabId, rows, spec } = order;
   const soup = rows.find((row) => row.productId === spec.productIds.Soup)!.id;
   const main = rows.find(
-    (row) => row.productId === spec.productIds.Hake || row.productId === spec.productIds.Sirloin,
+    (row) =>
+      row.productId !== null && row.productId !== spec.productIds.Soup && row.parentLineId === null,
   )!.id;
   const body = {
     billId: tabId,
@@ -533,6 +535,55 @@ it.each<
       "10.00": left - at21,
       "21.00": at21,
     });
+  },
+);
+
+it.each<
+  [
+    what: string,
+    discounts: [first: string, bill: string | number],
+    paid: string,
+    options: DailyOptions,
+    unserved: number[],
+    back: string,
+  ]
+>([
+  [
+    "6.00 off one, a third off the other, 25% off the bill",
+    ["6.00", 2500],
+    "22.00",
+    { twoSpecials: { second: 3333, served: [2, 4] } },
+    [0, 1, 3],
+    "5.50",
+  ],
+  [
+    "6.00 off one, 12.00 off the bill, taken away",
+    ["6.00", "12.00"],
+    "26.00",
+    { twoSpecials: { served: [1, 2, 4, 5] }, waters: "2", waterAt21: true },
+    [0, 3],
+    "14.00",
+  ],
+])(
+  "shows for two Specials what Finish gives back in the order asked: %s",
+  async (_what, [first, bill], paid, options, unserved, back) => {
+    const order = await quoteFor(await dailyBill(dbOf.db, first, bill, paid, options));
+    const { venue, tabId, rows, quote } = order;
+    const dishes = rows.filter((row) => row.productId !== null);
+    const missing = unserved.map((at) => dishes[at]!.id);
+    const shown = (await quote(...missing)) as {
+      overpaid: string;
+      prices: Record<string, string | null>;
+    };
+    // The till unticks a dish with no amount and sends the rest with the amount it already has.
+    const chosen = missing.filter((id) => shown.prices[id] !== null);
+    const expectedRefunds = [{ billId: tabId, overpaid: shown.overpaid }];
+    const finished = await askFinish(order, missing, chosen, { expectedRefunds });
+    expect(finished.json).toEqual({ state: "closed", refunds: expectedRefunds });
+    expect(shown.overpaid).toBe(back);
+    expect(toScale(await inTx(venue, (tx) => storedOrderTotal(tx, tabId)), 2)).toBe(
+      subtractDecimal(decimal(paid), decimal(back)),
+    );
   },
 );
 

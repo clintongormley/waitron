@@ -42,6 +42,10 @@ export interface DailyOptions {
   onlyServed?: "Water" | "Soup";
   /** The discount on the Water: basis points, an amount, or `comp` for free. */
   dish?: string | number;
+  /** Two Special menus in place of the Daily, a Soup and a Sea bass each: `daily` is the first one's
+   * discount and `second` the other's. `served` counts the dishes from 0 as the bill lists them:
+   * both Soups, both Sea bass, then the Waters. */
+  twoSpecials?: { second?: number; served: number[] };
   /** Takes the bill away, the Water at 21% VAT and the rest at 10%. */
   waterAt21?: boolean;
 }
@@ -52,7 +56,7 @@ export interface DailyOptions {
  * the Water. */
 export async function dailyBill(
   db: Database,
-  daily: number | "comp",
+  daily: number | string,
   bill: string | number,
   paid: string | null,
   {
@@ -66,6 +70,7 @@ export async function dailyBill(
     onlyServed,
     dish = 0,
     waterAt21 = false,
+    twoSpecials,
   }: DailyOptions = {},
 ) {
   const spec = await setupSetMenuSpecVenue(db);
@@ -81,14 +86,18 @@ export async function dailyBill(
       await setTakeawayVatRate(tx, venue.productId(drink), "21.00");
       await tx.update(workingOrders).set({ dining: "takeaway" }).where(eq(workingOrders.id, tabId));
     });
+  const special = [ordinary.Soup, ordinary["Sea bass"]];
   const draft = await saveSetMenuDraft(
     venue,
     table,
-    ...(bread ? [ordinary.Soup, ordinary.Soup] : [ordinary.Soup])
-      .concat(
-        starterOnly ? [] : [missingHake ? ordinary.Hake : ordinary.Sirloin],
-        venue.item(drink),
-      )
+    ...(twoSpecials
+      ? [...special, ...special, ...(waters === "2" ? [venue.item(drink)] : [])]
+      : [
+          ...(bread ? [ordinary.Soup, ordinary.Soup] : [ordinary.Soup]),
+          ...(starterOnly ? [] : [missingHake ? ordinary.Hake : ordinary.Sirloin]),
+        ]
+    )
+      .concat(venue.item(drink))
       .map((menuItemId) => ({
         ...(bread && menuItemId === ordinary.Soup ? { extras: [spec.bread] } : {}),
         menuItemId,
@@ -98,7 +107,7 @@ export async function dailyBill(
   await sendSpecDraft(spec, partyId, draft.id, "fire");
   const rows = await specRows(spec, tabId);
   const water = rows.find((row) => row.productId === venue.productId(drink))!;
-  if (waters === "2") await makeSpecRowOfTwo(spec, water.id, 400);
+  if (waters === "2" && !twoSpecials) await makeSpecRowOfTwo(spec, water.id, 400);
   const headers = { "content-type": "application/json", cookie };
   const discount = async (
     lineId: string | null,
@@ -125,7 +134,9 @@ export async function dailyBill(
     });
     expect(response.ok, await response.text()).toBe(true);
   };
-  if (daily) await discount(rows.find((row) => row.setMenuRole === "set_menu")!.id, daily);
+  const menus = rows.filter((row) => row.setMenuRole === "set_menu");
+  if (daily) await discount(menus[0]!.id, daily);
+  if (twoSpecials?.second) await discount(menus[1]!.id, twoSpecials.second);
   if (bill) await discount(null, bill);
   if (dish) await discount(water.id, dish);
   const command = await commandFor(venue, partyId);
@@ -135,18 +146,19 @@ export async function dailyBill(
         tx,
         venue.cfg,
         partyId,
-        rows
-          .filter((row) =>
-            onlyServed
-              ? onlyServed === "Soup"
-                ? row.productId === spec.productIds.Soup
-                : row.id === water.id
-              : row.productId &&
-                (waters === "2" ||
-                  row.productId !== (missingHake ? spec.productIds.Hake : water.productId)) &&
-                row.parentLineId === null,
-          )
-          .map((row) => ({ lineId: row.id, quantity: "1" })),
+        (twoSpecials
+          ? rows.filter((r) => r.productId).filter((_r, i) => twoSpecials.served.includes(i))
+          : rows.filter((row) =>
+              onlyServed
+                ? onlyServed === "Soup"
+                  ? row.productId === spec.productIds.Soup
+                  : row.id === water.id
+                : row.productId &&
+                  (waters === "2" ||
+                    row.productId !== (missingHake ? spec.productIds.Hake : water.productId)) &&
+                  row.parentLineId === null,
+            )
+        ).map((row) => ({ lineId: row.id, quantity: "1" })),
         { ...command, submissionId: randomUUID() },
       ),
     );

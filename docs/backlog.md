@@ -154,7 +154,9 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   open by A2350; fiscal, the owner lands it). With €3.33 off an €8.00 bill, a Water that never came
   gives back €1.17. **Reopen bill** then **Cancel** gives back €2.00, as cancelling it before paying does.
   Also left: with 75% off a menu of a €6.00 Soup and a €10.00 main, neither can be refunded at Finish
-  table, though both together are worth €3.50, which **Reopen bill** gives back.
+  table, though both together are worth €3.50, which **Reopen bill** gives back. A refund
+  that leaves a bill just covering an earlier receipted payment (€26.00 back from €41.80, €15.80
+  receipted) is also refused there when taking only some of its dishes off would leave less.
 
 - **A2011: every receipt or invoice Waitron issues is printed or emailed** (fiscal, the owner lands
   it). In **Find a bill**, you can choose a full invoice for a sent Counter order before taking payment on a till that can take orders and payments. **A2298** remains open for parked, unsent Counter orders on phones. For those orders, an issued receipt or a till without order rights, make the receipt a full invoice after payment. Keep the delivery choice in the table menu until **Print the bill** offers it. Check the remaining final payments and delayed card answers. Left open by A2011
