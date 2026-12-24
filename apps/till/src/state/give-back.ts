@@ -75,7 +75,7 @@ type GiveBackApi = Pick<TillApi, "giveBack" | "previewGiveBack"> & {
  * raises them only after it looked the ids up and found nothing (`giveBack` in
  * apps/server/src/give-back.ts plans only then; a resend's checks, `checkResend`, reach
  * `reserveTenderRefund` only for rows it finds, which answers them as replays first).
- * `venue.time_zone_not_ready` is in neither set: a card reader's first part commits its refund
+ * `venue.time_zone_not_ready` is in no set here: a card reader's first part commits its refund
  * before `requireEconomicWrite` can raise it (apps/server/src/tender-refund-sends.ts).
  */
 export const PROVES_NOTHING = new Set([
@@ -90,14 +90,12 @@ export const PROVES_NOTHING = new Set([
   "clock.unconfirmed",
   "sif.allocation_invalid",
 ]);
-/** A refusal of the corrective invoice's chosen way proves nothing on a first send, where the
- * server checks the way before it writes. */
-const refusesChosenWay = (refusal: { code: string; params: Record<string, unknown> } | null) =>
-  refusal !== null &&
-  (refusal.code === "invoice_delivery.printer_invalid" ||
-    refusal.code === "invoice_delivery.email_unavailable" ||
-    (refusal.code === "management.request_invalid" &&
-      String(refusal.params.field).startsWith("correctiveDelivery")));
+/** These prove it only on a first send, where the server raises them before it writes. */
+const FIRST_SEND_PROVES_NOTHING = new Set([
+  "invoice_delivery.printer_invalid",
+  "invoice_delivery.email_unavailable",
+  "management.request_invalid",
+]);
 /** Refusals a resend can meet too; on a first send they prove nothing, as the PIN and rights are
  * checked before anything is written. */
 const FIRST_SEND_REFUSALS = new Set([
@@ -235,7 +233,11 @@ export class GiveBackSession {
     } catch (error) {
       const refusal = refusalOf(error);
       const code = refusal?.code ?? "";
-      const proves = PROVES_NOTHING.has(code) || (firstSend && refusesChosenWay(refusal));
+      // Raised for a cancellation only when nothing is stored under the press's ids.
+      const proves =
+        PROVES_NOTHING.has(code) ||
+        refusal?.params.field === "cancelCollectionId" ||
+        (firstSend && FIRST_SEND_PROVES_NOTHING.has(code));
       const firstSendRefused = firstSend && FIRST_SEND_REFUSALS.has(code);
       const left = { ...saved, sent: proves ? null : { ...sent, firstSendRefused, refusal } };
       this.#settle(saleId, submissionIds.refund, proves && saved.rest === null ? null : left);

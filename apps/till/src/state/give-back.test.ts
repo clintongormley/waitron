@@ -942,6 +942,54 @@ it("keeps a lost press whose resend is refused before the server looks its ids u
   expect(sent(api, 2).submissionIds).toEqual(sent(api, 0).submissionIds);
 });
 
+describe("a refusal of what the press asks for", () => {
+  const cancellation = {
+    ...ask,
+    request: {
+      ...request,
+      purpose: "goodwill" as const,
+      lineIds: [],
+      cancelCollectionId: "order-1",
+    },
+  };
+  const code = "management.request_invalid";
+  const cancelled = { code, field: "cancelCollectionId", reason: "refunded" };
+  const amount = { code, field: "amount" };
+  const smaller = { ...ask, request: { ...request, amount: "14.00" } };
+
+  it.each([
+    { what: "a first cancellation", first: cancellation, lost: false, refusal: cancelled },
+    { what: "a lost cancellation sent again", first: cancellation, lost: true, refusal: cancelled },
+    { what: "a first press whose amount does not fit", first: ask, lost: false, refusal: amount },
+  ])("forgets $what, so another refund is sent", async ({ first, lost, refusal }) => {
+    const api = fakeApi();
+    const session = new GiveBackSession(scope, api);
+    if (lost) {
+      api.giveBack.mockRejectedValueOnce(new TypeError("lost answer"));
+      await expect(session.submit("sale-1", first)).rejects.toThrow("lost answer");
+    }
+    api.giveBack.mockRejectedValueOnce({ ...refusal, status: 400 });
+    await expect(
+      lost ? session.resend("sale-1") : session.submit("sale-1", first),
+    ).rejects.toMatchObject(refusal);
+    expect(session.read("sale-1")).toBeNull();
+    await session.submit("sale-1", smaller);
+    const last = api.giveBack.mock.calls.length - 1;
+    expect(sent(api, last).request).toEqual(smaller.request);
+    expect(sent(api, last).submissionIds.refund).not.toBe(sent(api, 0).submissionIds.refund);
+  });
+
+  it("keeps a lost press whose resend is refused for its amount, as its first send may have written", async () => {
+    const api = fakeApi();
+    api.giveBack.mockRejectedValueOnce(new TypeError("lost answer"));
+    api.giveBack.mockRejectedValueOnce({ ...amount, status: 400 });
+    const session = new GiveBackSession(scope, api);
+    await expect(session.submit("sale-1", ask)).rejects.toThrow("lost answer");
+    await expect(session.resend("sale-1")).rejects.toMatchObject(amount);
+    expect(session.read("sale-1")?.sent?.submissionIds).toEqual(sent(api, 0).submissionIds);
+  });
+});
+
 describe("a refusal of the corrective invoice's way", () => {
   const choice = {
     ...ask,
