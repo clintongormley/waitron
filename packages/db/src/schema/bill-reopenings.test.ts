@@ -526,6 +526,31 @@ describe("bill_reopenings and the triggers that hold a reopened bill", () => {
       expect(triggerRaised(error, REOPENING_DELETE_REFUSAL)).toBe(true);
     });
 
+    it("keeps the lines its correction prints with that correction, once", async () => {
+      const { saleId, reopeningId } = await reopenedBill("placed");
+      const correctiveSaleId = await byDifferences(saleId);
+      const write = (set: Partial<typeof billReopenings.$inferInsert>) =>
+        withTransaction(db, async (tx) =>
+          tx.update(billReopenings).set(set).where(eq(billReopenings.id, reopeningId)),
+        );
+      const close = { closedAt: LATER, closedHow: "printed" } as const;
+      const printedLines = { version: 1 };
+      for (const refused of [
+        { printedLines },
+        { ...close, printedLines },
+        { ...close, correctiveSaleId, printedLines: [] },
+      ])
+        expect(
+          checkFailed(await captureError(() => write(refused)), "bill_reopenings_printed_lines_ck"),
+        ).toBe(true);
+
+      await write({ ...close, correctiveSaleId, printedLines });
+
+      expect((await reopening(reopeningId)).printedLines).toEqual(printedLines);
+      const second = await captureError(() => write({ printedLines: { version: 2 } }));
+      expect(triggerRaised(second, REOPENING_CHANGE_REFUSAL)).toBe(true);
+    });
+
     it("refuses a close with no way of closing", async () => {
       const { reopeningId } = await reopenedBill("placed");
       const error = await captureError(() =>

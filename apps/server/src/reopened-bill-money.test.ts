@@ -49,6 +49,7 @@ import {
   type Answer,
 } from "./testing/bill-venue.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
+import { paperOf } from "./testing/corrected-rows.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { billRevisionOf, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
@@ -922,9 +923,8 @@ describe("the money on a reopened bill", () => {
       if (restated) {
         expect(corrected).toContain("TOTAL 10,00 €");
         expect(deductions(corrected)).toEqual(remaining);
-        expect(corrected.filter((line) => line.includes(spanish.discount))).toEqual([
-          `${spanish.discount} 100 % -9,00`,
-        ]);
+        expect(corrected.join(" ")).not.toContain("Soup bowl");
+        expect(corrected.filter((line) => line.includes(spanish.discount))).toEqual([]);
         const { invoiceNumber } = await advanceFacts(saleId);
         expect(corrected.join(" ")).not.toContain(
           spanish.advanceNoLongerTakenOff.replace("{number}", invoiceNumber),
@@ -964,6 +964,50 @@ describe("the money on a reopened bill", () => {
         expect(ticket.lines.filter((line) => line.advance)).toMatchObject([{ gross: "-10.00" }]);
       }
     }
+  });
+
+  it("lists the bill's dishes and the advance at what each refund left of it, adding up to each corrected total", async () => {
+    const billId = await seated("Salad bowl", "Side", "Soup bowl");
+    const saleId = await advance(billId, "20.00");
+    const cashId = await pay(billId, "cash", "15.00");
+    const invoice = await restId(billId);
+    ok(await reopenInPlace(venue(), billId));
+    await cancelDish(billId, 3);
+    const paymentId = (await balanceOf(billId)).payments.find((p) => p.saleId === saleId)!.id;
+    ok(await refund(billId, cashId, "5.00", { overpaid: true }));
+    ok(await refund(billId, paymentId, "4.00", { overpaid: true }));
+    ok(await reopenInPlace(venue(), billId));
+    await cancelDish(billId, 2);
+    ok(await refund(billId, paymentId, "6.00", { overpaid: true }));
+
+    const paper = async (id: string) => {
+      const ticket = await readTicket(id);
+      const { rows, drawn, against } = paperOf(ticket);
+      return {
+        lines: ticket.lines.map((line) => [
+          line.advance === undefined ? Object.values(line.descriptions)[0] : "advance",
+          line.gross,
+          ...(line.adjustments ?? []),
+        ]),
+        rows,
+        total: ticket.total,
+        drawnToFit: drawn === against,
+      };
+    };
+    const corrections = await correctivesAgainst(invoice);
+    const cookie = await inTx(venue(), (tx) => adminTillCookie(tx, venue()));
+    const { invoiceSaleId } = await makeFullInvoice(venue().app, cookie, invoice);
+    const bill = (...lines: string[][]) => ({
+      lines: [["Salad bowl (customer)", "20.00"], ...lines],
+      rows: "10.00",
+      total: "10.00",
+      drawnToFit: true,
+    });
+    expect(await paper(corrections[0]!.id)).toEqual(
+      bill(["Side (customer)", "6.00"], ["advance", "-16.00"]),
+    );
+    for (const id of [corrections[1]!.id, invoiceSaleId])
+      expect(await paper(id)).toEqual(bill(["advance", "-10.00"]));
   });
 
   it("leaves an advance still deducted off the full invoice’s payments", async () => {

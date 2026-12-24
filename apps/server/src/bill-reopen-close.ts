@@ -54,6 +54,7 @@ import { productKey } from "./added-rows.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
 import { optionalDocument } from "./optional-document.js";
+import { billLinesToKeep, type KeptBillLines } from "./kept-bill-lines.js";
 import { linkSaleDishes } from "./order-portions.js";
 import { correctiveReceiptPrints, deliverPartialCorrective } from "./partial-corrective.js";
 import { bumpPartyRevision } from "./parties.js";
@@ -69,6 +70,7 @@ import {
 import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 import { hasInvoice } from "./sent-order-open.js";
 import { readReceiptCopies, receiptDocumentsOf } from "./receipt-version.js";
+import { correctionPrints } from "./restated-receipt-lines.js";
 import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import type { DeviceRequestConfig, SaleOriginConfig, TradingContext } from "./trading-context.js";
@@ -161,15 +163,24 @@ export async function closeReopenedBill(
   // While the bill is still open, which is the only status whose revision moves.
   await bumpRevisionKeepingPayment(tx, [billId]);
   // The reopening first: the bill's trigger refuses its status while the reopening is open.
-  await tx
-    .update(billReopenings)
-    .set({
-      closedAt: deps.clock.now().instant.toISOString(),
-      closedBy: operator.personId,
-      closedHow: how,
-      correctiveSaleId,
-    })
-    .where(eq(billReopenings.id, reopening.id));
+  const closed = {
+    closedAt: deps.clock.now().instant.toISOString(),
+    closedBy: operator.personId,
+    closedHow: how,
+    correctiveSaleId,
+  };
+  const close = async (printedLines: KeptBillLines | null) => {
+    await tx
+      .update(billReopenings)
+      .set({ ...closed, printedLines })
+      .where(eq(billReopenings.id, reopening.id));
+  };
+  if (
+    change === null ||
+    correctiveSaleId === null ||
+    !(await closeKeepingLines(tx, deps, billId, change, correctiveSaleId, close))
+  )
+    await close(null);
   await tx
     .update(workingOrders)
     .set({ status: reopening.statusBefore, settledAt: reopening.settledAtBefore })
@@ -519,6 +530,35 @@ export async function ownSaleOf(tx: Transaction, billId: string): Promise<string
     .from(sales)
     .where(eq(sales.workingOrderId, billId));
   return own!.id;
+}
+
+/** Runs `close` with the lines of `change`, kept beside its correction `saleId`, and answers whether
+ * it did. False, and logged, when {@link correctionPrints} refuses them or when building, checking
+ * or storing them fails, any writes undone: a card may already have been charged. */
+async function closeKeepingLines(
+  tx: Transaction,
+  deps: Pick<TillSaleDeps, "log">,
+  billId: string,
+  change: ReopenedBillChange,
+  saleId: SaleId,
+  close: (lines: KeptBillLines) => Promise<void>,
+): Promise<boolean> {
+  let failure: { error?: string } = {};
+  const kept = await withRecoverableWrite(
+    tx,
+    async () => {
+      const lines = await billLinesToKeep(tx, change);
+      if (!(await correctionPrints(tx, saleId, lines))) return false;
+      await close(lines);
+      return true;
+    },
+    (error) => {
+      failure = { error: String(error) };
+      return false;
+    },
+  );
+  if (!kept) warnOfClose(deps, "bill.receipt_lines_not_kept", { billId, saleId, ...failure });
+  return kept;
 }
 
 async function openReopeningOf(tx: Transaction, billId: string) {

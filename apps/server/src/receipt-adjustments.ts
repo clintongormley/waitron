@@ -12,6 +12,9 @@ import {
   compareDecimal,
   type Decimal,
   decimal,
+  decimalToBasisPoints,
+  decimalToCents,
+  decimalToThousandths,
   isZeroDecimal,
   localCalendarDate,
   negateDecimal,
@@ -24,6 +27,7 @@ import {
   soldGross,
   ticketLinesFrom,
   trimQuantityForDisplay,
+  withReceiptListPrices,
   type ReceiptSource,
 } from "./receipt-lines.js";
 import { VENUE_SERVICE } from "./modules.js";
@@ -31,6 +35,7 @@ import type { AdvanceGroup } from "./advance-deduction.js";
 import { advanceOwnGroups } from "./advance-own-groups.js";
 import { withPrintedParts } from "./printed-set-menu-parts.js";
 import type { ReceiptAdjustment, TillSaleLine, TillSaleResult } from "./till-sale.js";
+import type { PricedInvoice } from "./working-order-invoice.js";
 import {
   hasStoredLines,
   readStoredOrder,
@@ -268,12 +273,58 @@ function advanceLine(
   };
 }
 
+/** The goods lines a receipt of `invoice` prints when its rows are filed as priced: a full invoice's
+ * as filed, a simplified one's as sold. {@link receiptLines} of a bill whose sale is not written
+ * yet. */
+export async function pricedReceiptLines(
+  tx: Transaction,
+  invoice: Pick<PricedInvoice, "id" | "priced" | "gross" | "identities">,
+  fullInvoice: boolean,
+): Promise<Pick<TillSaleResult, "lines" | "billAdjustments">> {
+  const cents = (amount: string | null | undefined) =>
+    amount == null ? null : decimalToCents(decimal(amount));
+  const rows = withReceiptListPrices(invoice.priced.lines, invoice.identities);
+  const filed = withPrintedParts(
+    rows.map((row) => ({
+      lineNo: row.lineNo,
+      rate: decimalToBasisPoints(decimal(row.vatRate)),
+      setMenuRole: row.setMenuRole ?? null,
+      setMenuPart: cents(row.setMenuPart),
+      counterpartyTaxId: fullInvoice ? "" : null,
+      reissued: false,
+      gross: cents(row.lineGross),
+      base: cents(row.lineTotal)!,
+      unitPrice: cents(row.unitPrice)!,
+      priceQuantity: decimalToThousandths(decimal(row.priceQuantity ?? "1")),
+      listGross: cents(row.listGross),
+      listUnitPriceGross: cents(row.listUnitPriceGross),
+    })),
+  );
+  const lines = rows.map((row, i) => ({ ...row, lineGross: invoice.gross.lines[i]!.lineGross }));
+  return dishLines(tx, invoice.id, { lines }, invoice.identities, filed, undefined);
+}
+
 async function dishLines(
   tx: Transaction,
   workingOrderId: string | null,
   priced: { lines: readonly ReceiptSource[] },
   identities: readonly Pick<OrderLineIdentity, "id" | "listUnitGross" | "lineIds">[],
-  filed: readonly FiledLine[] | undefined,
+  filed:
+    | readonly Pick<
+        FiledLine,
+        | "lineNo"
+        | "rate"
+        | "setMenuPart"
+        | "counterpartyTaxId"
+        | "reissued"
+        | "gross"
+        | "base"
+        | "unitPrice"
+        | "priceQuantity"
+        | "listGross"
+        | "listUnitPriceGross"
+      >[]
+    | undefined,
   stored: GrossOrder | null | undefined,
 ): Promise<Pick<TillSaleResult, "lines" | "billAdjustments">> {
   const each = await VENUE_SERVICE.readLinesSoldInEach(

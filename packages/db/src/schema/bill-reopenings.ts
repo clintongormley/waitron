@@ -1,6 +1,15 @@
 import { sql } from "drizzle-orm";
 import { check, foreignKey, index, unique, uniqueIndex } from "drizzle-orm/sqlite-core";
-import { enumCheck, enumType, id, newId, table, tsString } from "./columns.js";
+import {
+  enumCheck,
+  enumType,
+  id,
+  json,
+  jsonShapeCheck,
+  newId,
+  table,
+  tsString,
+} from "./columns.js";
 import { persons } from "./identity/persons.js";
 import { workingOrders } from "./orders.js";
 import { sales } from "./sales.js";
@@ -18,8 +27,8 @@ export const reopeningClosedHow = enumType([
  * One reopening of a closed bill: the bill goes back to `open` under it, and closing it files at
  * most one corrective and puts the bill back to `status_before` and `settled_at_before`. Triggers in
  * `packages/db/triggers/core.sql` check the row against its bill when it is written, hold the bill
- * until it is back, and let only the `closed_*` columns and `corrective_sale_id` be set, once, from
- * null.
+ * until it is back, and let only the `closed_*` columns, `corrective_sale_id` and `printed_lines` be
+ * set, once, from null.
  */
 export const billReopenings = table(
   "bill_reopenings",
@@ -39,6 +48,9 @@ export const billReopenings = table(
     closedHow: reopeningClosedHow("closed_how"),
     /** Null when the close filed nothing. */
     correctiveSaleId: id("corrective_sale_id"),
+    /** Lines kept for the correction's paper; null when none were. Presentation only: the amounts
+     * filed are the correction's own. */
+    printedLines: json<unknown>("printed_lines"),
   },
   (t) => [
     foreignKey({
@@ -83,6 +95,11 @@ export const billReopenings = table(
       sql`(${t.closedAt} is null and ${t.closedBy} is null and ${t.closedHow} is null
           and ${t.correctiveSaleId} is null)
         or (${t.closedAt} is not null and ${t.closedHow} is not null)`,
+    ),
+    check(
+      "bill_reopenings_printed_lines_ck",
+      sql`${t.printedLines} is null
+        or (${t.correctiveSaleId} is not null and ${jsonShapeCheck(t.printedLines, "object")})`,
     ),
     check(
       "bill_reopenings_unchanged_ck",

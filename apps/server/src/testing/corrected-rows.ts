@@ -7,6 +7,7 @@ import { centsToDecimal, decimal, decimalToCents } from "@waitron/shared";
 import { buildReceiptDocument } from "../receipt-document.js";
 import { readTransactionReceipt } from "../transaction-receipt.js";
 import { FULL_INVOICE_DOCUMENT_FIXTURE } from "./full-invoice-fixture.js";
+import type { TillSaleResult } from "../till-sale.js";
 import type { TradingContext } from "../trading-context.js";
 
 type Venue = { db: Database; backend: FiscalBackend; cfg: TradingContext };
@@ -38,36 +39,13 @@ export async function expectCorrectionsAddUp(venue: Venue, saleId: string): Prom
     const ticket = await withTransaction(venue.db, (tx) =>
       readTransactionReceipt(venue.backend, tx, venue.cfg, id),
     );
-    const rows = ticket.lines.reduce((sum, { gross }) => sum + decimalToCents(decimal(gross)), 0);
-    expect({ correction: id, rows: centsToDecimal(rows) }).toEqual({
+    const { rows, drawn, against, bases } = paperOf(ticket);
+    expect({ correction: id, rows, drawn }).toEqual({
       correction: id,
       rows: ticket.total,
+      drawn: against,
     });
-    const { elements } = buildReceiptDocument({
-      ...FULL_INVOICE_DOCUMENT_FIXTURE,
-      invoiceLocale: "es-ES",
-      namesLocale: "es-ES",
-      result: ticket,
-    });
-    const total = elements.findIndex((e) => e.kind === "amount" && e.caption === "TOTAL");
-    const rules = elements.flatMap((e, at) => (e.kind === "rule" && at < total ? [at] : []));
-    const table = elements.find((e) => e.kind === "table");
-    const drawn =
-      table === undefined ? elements.slice(rules.at(-2)! + 1, rules.at(-1)) : table.table.rows;
-    const against = elements.filter((e, at) =>
-      table === undefined
-        ? at === total
-        : e.kind === "amount" && e.caption.startsWith("Base imponible"),
-    );
-    expect(against, "the paper draws the figures its rows add up to").not.toEqual([]);
-    expect({ correction: id, drawn: sumDrawn(drawn) }).toEqual({
-      correction: id,
-      drawn: sumDrawn(against),
-    });
-    if (table !== undefined) {
-      const bases = against.flatMap((e) =>
-        e.kind === "amount" ? [[rateDrawn(e.caption), centsDrawn(e.amount)]] : [],
-      );
+    if (bases !== null) {
       const filed = filedInvoiceOf(venue.db, id).breakdown.map(({ rate, base }) => [
         Number(rate),
         decimalToCents(decimal(base)),
@@ -79,6 +57,48 @@ export async function expectCorrectionsAddUp(venue: Venue, saleId: string): Prom
     }
   }
   return corrections.length;
+}
+
+/** What `ticket`'s lines add up to, any reductions left out, and what its rows add up to as its paper
+ * draws them in Spanish, beside the figure drawn that the drawn rows must come to, as
+ * {@link expectCorrectionsAddUp} describes; and the `[rate, cents]` of each taxable base a full
+ * invoice draws, null for a receipt. */
+export function paperOf(ticket: TillSaleResult): {
+  rows: string;
+  drawn: string;
+  against: string;
+  bases: number[][] | null;
+} {
+  const { elements } = buildReceiptDocument({
+    ...FULL_INVOICE_DOCUMENT_FIXTURE,
+    invoiceLocale: "es-ES",
+    namesLocale: "es-ES",
+    result: ticket,
+  });
+  const total = elements.findIndex((e) => e.kind === "amount" && e.caption === "TOTAL");
+  const rules = elements.flatMap((e, at) => (e.kind === "rule" && at < total ? [at] : []));
+  const table = elements.find((e) => e.kind === "table");
+  const drawn =
+    table === undefined ? elements.slice(rules.at(-2)! + 1, rules.at(-1)) : table.table.rows;
+  const against = elements.filter((e, at) =>
+    table === undefined
+      ? at === total
+      : e.kind === "amount" && e.caption.startsWith("Base imponible"),
+  );
+  expect(against, "the paper draws the figures its rows add up to").not.toEqual([]);
+  return {
+    rows: centsToDecimal(
+      ticket.lines.reduce((sum, { gross }) => sum + decimalToCents(decimal(gross)), 0),
+    ),
+    drawn: sumDrawn(drawn),
+    against: sumDrawn(against),
+    bases:
+      table === undefined
+        ? null
+        : against.flatMap((e) =>
+            e.kind === "amount" ? [[rateDrawn(e.caption), centsDrawn(e.amount)]] : [],
+          ),
+  };
 }
 
 /** The VAT rate a drawn caption ends with, written as Spanish writes it. */

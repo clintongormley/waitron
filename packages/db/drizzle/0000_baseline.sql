@@ -1609,6 +1609,7 @@ CREATE TABLE `bill_reopenings` (
 	`closed_by` text,
 	`closed_how` text,
 	`corrective_sale_id` text,
+	`printed_lines` text,
 	FOREIGN KEY (`working_order_id`) REFERENCES `working_orders`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`reopened_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
 	FOREIGN KEY (`authorized_by`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
@@ -1620,6 +1621,8 @@ CREATE TABLE `bill_reopenings` (
 	CONSTRAINT "bill_reopenings_closed_ck" CHECK(("bill_reopenings"."closed_at" is null and "bill_reopenings"."closed_by" is null and "bill_reopenings"."closed_how" is null
           and "bill_reopenings"."corrective_sale_id" is null)
         or ("bill_reopenings"."closed_at" is not null and "bill_reopenings"."closed_how" is not null)),
+	CONSTRAINT "bill_reopenings_printed_lines_ck" CHECK("bill_reopenings"."printed_lines" is null
+        or ("bill_reopenings"."corrective_sale_id" is not null and json_valid("bill_reopenings"."printed_lines") and json_type("bill_reopenings"."printed_lines") = 'object')),
 	CONSTRAINT "bill_reopenings_unchanged_ck" CHECK("bill_reopenings"."closed_how" <> 'unchanged' or "bill_reopenings"."corrective_sale_id" is null)
 );
 --> statement-breakpoint

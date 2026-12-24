@@ -39,6 +39,22 @@ _2026-12-02: the paper keeps every invoiced line, a served dish given back showi
 to 100 % (the owner's rule, relayed by the watcher at 18:20; built as A1642 Task 8a). The documents'
 totals below are unchanged; "2 chips, 6 €" reads as the bill with the beer discounted in full._
 
+_2026-12-23, revised 2026-12-24 (A1950): replaces "keeps every invoiced line" for a bill corrected by
+reopening it. The paper of a correction by substitution lists only the dishes still on the bill when it was
+filed. A dish moved to another bill by then is not listed: the owner approved that on 23 December, asked about
+a dish somebody else paid for. Nor is one cancelled off the bill, which the bill itself holds at no charge:
+that rests on the owner's sentence of 2 December, that an unserved dish "can come off the order", which was
+about the order, not the paper. A dish given away or discounted to nothing still prints, with its price and its
+discount, while something else on the bill is charged, and one free by the menu, or included in a set menu,
+prints as a first receipt prints it. When a dish covered by a percentage off the whole bill is cancelled after
+printing, the paper shows the discount under each dish as "Descuento", without the percentage; the amounts are
+right. Cancelling a dish that already charged nothing, and changing nothing else, files no correction, so no
+new paper follows. When every dish is cancelled, or the rest given away, the correction is one by differences,
+and its paper is one line, "Servicio de restauración", with the whole amount. A paper that counts money given
+back, or whose correction kept no lines, still keeps every invoiced line, a cancelled dish included, with what
+came off as a discount. A replacement repeats the invoice as it was issued, and any other correction by
+differences lists only its own change._
+
 | Case | Documents | Record notes |
 |---|---|---|
 | Take the beer off a receipt | R5 "S": 2 chips, 6 € | names the latest version; replaced figures 8.18 + 0.82; paper also states the change, −3 € (RD 1619/2012 art. 15.5) |

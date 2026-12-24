@@ -3,7 +3,6 @@ import { and, eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { recordCustomerReissue, recordReissue, recordReplacement } from "@waitron/core";
 import {
-  products,
   readLiveSeriesIdTx,
   saleLines,
   sales,
@@ -15,13 +14,6 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { refusedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
-import {
-  addProducts,
-  addSetMenuDishes,
-  createProduct,
-  menuItems,
-  requireMenuRoot,
-} from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { SimulatorPaymentProvider } from "@waitron/payments";
 import { saleId as brandSaleId, seriesId as brandSeriesId } from "@waitron/shared";
@@ -43,8 +35,8 @@ import { takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
 import { commandFor, inTx, seatWithNoAllergies, type PartyVenue } from "./testing/party-venue.js";
-import { publishWorkingMenu } from "./testing/publish-menu.js";
 import {
+  addSpecDish,
   addSpecDishesToFullMenu,
   compSpecLine,
   discountSpecLine,
@@ -78,41 +70,10 @@ useVenueDb({
     spec = await setupSetMenuSpecVenue(db);
     venue = spec.venue;
     ordinary = await addSpecDishesToFullMenu(spec);
-    ham = await addHam();
+    ham = await addSpecDish(spec, "Ham", "12.00", 300);
     await db.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, 28001 Madrid" });
   },
 });
-
-/** Adds Ham to the full menu at 12.00, and to the Daily menu at a 3.00 supplement; its full menu item. */
-function addHam(): Promise<string> {
-  return inTx(venue, async (tx) => {
-    const [hake] = await tx
-      .select({ courseId: products.courseId, categoryId: products.categoryId })
-      .from(products)
-      .where(eq(products.id, spec.productIds.Hake));
-    const { id: productId } = await createProduct(tx, {
-      categoryId: hake!.categoryId,
-      name: "Ham",
-      pricingUnit: "each",
-      unitPrice: "12.00",
-    });
-    await tx.update(products).set({ courseId: hake!.courseId }).where(eq(products.id, productId));
-    const { menuId } = spec.daily;
-    await addSetMenuDishes(tx, menuId, [{ productId, excludedVariantIds: [] }]);
-    await tx
-      .update(menuItems)
-      .set({ grossPrice: 300 })
-      .where(and(eq(menuItems.menuId, menuId), eq(menuItems.productId, productId)));
-    const fullMenuId = venue.tables.menuId;
-    await addProducts(tx, await requireMenuRoot(tx, fullMenuId), [productId]);
-    spec.daily.versionId = spec.special.versionId = await publishWorkingMenu(tx, fullMenuId);
-    const [offer] = await tx
-      .select({ id: menuItems.id })
-      .from(menuItems)
-      .where(and(eq(menuItems.menuId, fullMenuId), eq(menuItems.productId, productId)));
-    return offer!.id;
-  });
-}
 
 type Bill = { partyId: string; tabId: string };
 
@@ -274,7 +235,6 @@ describe.each(Object.keys(ROUTES) as (keyof typeof ROUTES)[])(
       await expectZeroSubstitution(venue.db, receipt, newBill, [["Soup", 1000]]);
       expect(await expectCorrectedRowsAddUp(venue, bill.tabId)).toBe(1);
       expect(await printedRows(receipt, true)).toEqual([
-        ["Soup", "1", "0.00"],
         ["Hake", "1", "0.00"],
         ["Daily menu", "1", "14.00"],
       ]);
@@ -315,14 +275,10 @@ describe.each(Object.keys(ROUTES) as (keyof typeof ROUTES)[])(
         ["Sirloin", "1", "0.00", "comp 24.00"],
         ["Agua mineral", "1", "2.00"],
       ]);
-      expect(await printedRows(receipt, true)).toEqual([
-        ["Soup", "1", "6.00"],
-        ["Sirloin", "1", "0.00", "comp 24.00"],
-        ["Agua mineral", "1", "0.00", "comp 2.00"],
-      ]);
+      expect(await printedRows(receipt, true)).toEqual([["Soup", "1", "6.00"]]);
     });
 
-    it("prints the corrected receipt's rows as the receipt's when the Soup of a Daily with a supplement leaves", async () => {
+    it("prints the corrected receipt's rows as the receipt's, less the Soup, when the Soup of a Daily with a supplement leaves", async () => {
       const bill = await served(await billWith(["Soup", "Sirloin"], ["Water"]));
       const receipt = await printed(bill);
 
@@ -330,12 +286,11 @@ describe.each(Object.keys(ROUTES) as (keyof typeof ROUTES)[])(
 
       expect(await expectCorrectedRowsAddUp(venue, bill.tabId)).toBe(1);
       const rows = [
-        ["Soup", "1", "0.00"],
         ["Sirloin", "1", "5.00"],
         ["Agua mineral", "1", "2.00"],
         ["Daily menu", "1", "14.00"],
       ];
-      expect(await printedRows(receipt)).toEqual(rows);
+      expect(await printedRows(receipt)).toEqual([["Soup", "1", "0.00"], ...rows]);
       expect(await printedRows(receipt, true)).toEqual(rows);
     });
 
@@ -351,12 +306,7 @@ describe.each(Object.keys(ROUTES) as (keyof typeof ROUTES)[])(
         ["Daily menu", 1000, -1400],
       ]);
       expect(await expectCorrectedRowsAddUp(venue, bill.tabId)).toBe(1);
-      expect(await printedRows(receipt, true)).toEqual([
-        ["Soup", "1", "0.00"],
-        ["Hake", "1", "0.00"],
-        ["Agua mineral", "1", "2.00"],
-        ["Daily menu", "1", "0.00", "comp 14.00"],
-      ]);
+      expect(await printedRows(receipt, true)).toEqual([["Agua mineral", "1", "2.00"]]);
     });
 
     it("takes one of two Dailies' Soups off, one row of the two", async () => {
@@ -378,7 +328,6 @@ describe.each(Object.keys(ROUTES) as (keyof typeof ROUTES)[])(
       await expectZeroSubstitution(venue.db, receipt, newBill, [["Soup", 1000]]);
       expect(await expectCorrectedRowsAddUp(venue, bill.tabId)).toBe(1);
       expect(await printedRows(receipt, true)).toEqual([
-        ["Soup", "1", "0.00"],
         ["Hake", "1", "0.00"],
         ["Soup", "1", "0.00"],
         ["Hake", "1", "0.00"],
@@ -443,7 +392,7 @@ describe.each(Object.keys(PART_ROUTES) as (keyof typeof PART_ROUTES)[])(
       ]);
       expect((await printedRows(receipt, true)).find(([name]) => name === "Soup")).toEqual([
         "Soup",
-        "2",
+        "1",
         "0.00",
       ]);
     });
@@ -460,9 +409,8 @@ describe.each(Object.keys(PART_ROUTES) as (keyof typeof PART_ROUTES)[])(
       expect(await expectCorrectedRowsAddUp(venue, bill.tabId)).toBe(1);
       expect((await printedRows(receipt, true)).find(([name]) => name === "Agua mineral")).toEqual([
         "Agua mineral",
-        "2",
+        "1",
         "2.00",
-        "discount 2.00",
       ]);
     });
   },
@@ -604,11 +552,8 @@ describe.each(Object.keys(ROUTES) as (keyof typeof ROUTES)[])(
       });
       expect(await expectCorrectedRowsAddUp(venue, bill.tabId)).toBe(1);
       expect(await printedRows(receipt, true)).toEqual([
-        ["Soup", "1", "0.00"],
-        ["Ham", "1", "3.00"],
+        ["Ham", "1", "12.00"],
         ["Agua mineral", "1", "2.00"],
-        ["Daily menu", "1", "0.00", "comp 14.00"],
-        ["Ham", "1", "9.00"],
       ]);
     });
   },
@@ -637,11 +582,8 @@ describe("a dish left behind when its eat-in Daily breaks up", () => {
     });
     expect(await expectCorrectedRowsAddUp(venue, bill.tabId)).toBe(1);
     expect(await printedRows(invoice, true, "net")).toEqual([
-      ["Soup", "1", "0.00", "0.00", "0.00"],
-      ["Ham", "1", "3.00", "2.73", "2.73"],
+      ["Ham", "1", "12.00", "10.91", "10.91"],
       ["Agua mineral", "1", "2.00", "1.82", "1.82"],
-      ["Daily menu", "1", "0.00", "0.00", "12.73", "comp 14.00"],
-      ["Ham", "1", "9.00", "8.18", "8.18"],
     ]);
   });
 });

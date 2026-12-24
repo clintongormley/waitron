@@ -2215,6 +2215,7 @@ describe("bill_reopenings_guard_update", () => {
     ["closed_how", "'emailed'"],
     ["closed_at", `'2026-09-22T11:00:00.000Z'`],
     ["corrective_sale_id", "null"],
+    ["printed_lines", "'{}'"],
   ])("refuses %s changed once the reopening is closed", (column, value) => {
     const id = `wo-guard-reclose-${column}`;
     reopenedBill(id);

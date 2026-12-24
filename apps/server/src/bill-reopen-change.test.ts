@@ -887,7 +887,7 @@ describe("extras and rows priced together", () => {
     expect(await change(billId)).toEqual({ ...UNCHANGED, correctsSaleId: receiptId });
   });
 
-  it("prints a later reopening's raise of an added set menu's extra as filed: a line of its own, outside the menu", async () => {
+  it("prints a later reopening's raise of an added set menu's extra on the extra, once, though filed as a line of its own", async () => {
     const lunch = await lunchMenu();
     const { partyId, billId } = await taken("Rice pot");
     const receiptId = await print(billId);
@@ -922,10 +922,11 @@ describe("extras and rows priced together", () => {
     ).toEqual([
       ["Rice pot", "11.00", null],
       ["Soup", "3.29", null],
-      ["Bread", "1.50", 1],
+      ["Bread", "3.00", 2],
       ["Hake", "8.79", null],
       ["Lemonade", "1.92", null],
-      ["Bread", "1.50", null],
+      // The menu's 14.00 is on its dishes' rows; the paper draws it here, as a first receipt's does.
+      ["Lunch menu", "0.00", null],
     ]);
     expect({ total: ticket.total, vat: ticket.vatBreakdown }).toEqual({
       total: "28.00",

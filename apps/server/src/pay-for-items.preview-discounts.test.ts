@@ -1187,13 +1187,9 @@ describe("Pay for items' preview moves a share of a bill as the regrouping moves
           ...(row.adjustments ?? []).map(({ kind, amount }) => `${kind} ${amount}`),
         ]),
       ).toEqual([
-        ["Agua mineral", "0.54", "discount 1.46"],
-        ["Soup", "1.32"],
-        ["Hake", "3.51"],
-        ["Lemonade", "0.77"],
-        ["Lunch menu", "-3.51", "discount 8.40", "discount 3.51"],
-        ["Soup", "0.30"],
-        ["Lemonade", "0.17"],
+        ["Agua mineral", "2.00"],
+        ["Soup", "0.00", "comp 6.00"],
+        ["Lemonade", "1.10", "discount 2.40"],
       ]);
       expect(printed.vatBreakdown).toEqual([
         { rate: "10.00", base: "1.96", tax: "0.20" },
@@ -1233,12 +1229,8 @@ describe("Pay for items' preview moves a share of a bill as the regrouping moves
       ]),
     ).toEqual([
       ["Agua mineral", "0.54", "0.49", "1.82", "discount 1.46"],
-      ["Soup", "1.32", "1.20", "1.20"],
-      ["Hake", "0.00", "0.00", "3.19", "comp 3.51"],
-      ["Lemonade", "0.77", "0.64", "0.64"],
-      ["Lunch menu", "0.00", "0.00", "0.00", "discount 8.40"],
-      ["Soup", "0.30", "0.27", "0.27"],
-      ["Lemonade", "0.17", "0.14", "0.14"],
+      ["Soup", "1.62", "1.47", "0.00", "discount 4.38"],
+      ["Lemonade", "0.94", "0.78", "0.91", "discount 2.56"],
     ]);
     expect(printed.vatBreakdown).toEqual([
       { rate: "10.00", base: "1.96", tax: "0.20" },
@@ -1291,16 +1283,12 @@ describe("Pay for items' preview moves a share of a bill as the regrouping moves
     expect(printed.total).toBe("23.50");
     expect(await expectCorrectedRowsAddUp(venue, bill.tabId)).toBe(1);
     expect(rowsOf(printed)).toEqual([
+      ["Soup", "1", "6.00"],
+      ["Lemonade", "1", "3.50"],
       ["Soup", "1", "3.29"],
       ["Hake", "1", "8.79"],
       ["Lemonade", "1", "1.92"],
-      ["Soup", "1", "3.29"],
-      ["Hake", "1", "8.79"],
-      ["Lemonade", "1", "1.92"],
-      ["Lunch menu", "1", "-4.40", "discount 4.40"],
-      ["Lunch menu", "1", "-4.39", "discount 4.39"],
-      ["Soup", "1", "2.71"],
-      ["Lemonade", "1", "1.58"],
+      ["Lunch menu", "1", "0.00"],
     ]);
   });
 
@@ -1337,11 +1325,7 @@ describe("Pay for items' preview moves a share of a bill as the regrouping moves
       ["Soup", "1", "3.29"],
       ["Hake", "1", "8.79"],
       ["Lemonade", "1", "1.92"],
-      ["Soup", "1", "3.29"],
-      ["Hake", "1", "8.79"],
-      ["Lemonade", "1", "1.92"],
-      ["Lunch menu", "1", "-7.00", "discount 7.00"],
-      ["Lunch menu", "1", "-7.00", "discount 7.00"],
+      ["Lunch menu", "1", "0.00"],
     ]);
   });
 
@@ -1454,13 +1438,12 @@ describe("Pay for items' preview moves a share of a bill as the regrouping moves
     expect(await totalOf(bill.tabId)).toBe("23.50");
     expect(await expectCorrectedRowsAddUp(venue, bill.tabId)).toBe(1);
     expect(rowsOf(await correctedReceipt(saleId))).toEqual([
-      ["Soup", "2", "6.58"],
-      ["Hake", "2", "17.58"],
-      ["Lemonade", "2", "3.84"],
-      ["Lunch menu", "1", "-4.40", "discount 4.40"],
-      ["Lunch menu", "1", "-4.39", "discount 4.39"],
-      ["Soup", "1", "2.71"],
-      ["Lemonade", "1", "1.58"],
+      ["Soup", "1", "6.00"],
+      ["Soup", "1", "3.29"],
+      ["Hake", "1", "8.79"],
+      ["Lemonade", "1", "3.50"],
+      ["Lemonade", "1", "1.92"],
+      ["Lunch menu", "1", "0.00"],
     ]);
   });
 });
