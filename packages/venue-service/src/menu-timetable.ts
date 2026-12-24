@@ -287,7 +287,7 @@ type ServiceZone = { zoneId: string; counter: boolean } | "all";
 type DepartmentDay = Awaited<ReturnType<typeof departmentDay>>;
 type ServicePeriod = DepartmentDay["periods"][number];
 
-type MenuChoice = Pick<ServicePeriod, "menuId" | "zoneMenus">;
+type MenuChoice = { menuId: string; zoneMenus: Readonly<ServicePeriod["zoneMenus"]> };
 
 function mainMenuForPeriod(period: MenuChoice, zoneId?: string): string {
   return period.zoneMenus.find((choice) => choice.zoneId === zoneId)?.menuId ?? period.menuId;
@@ -690,6 +690,7 @@ async function menuDeleteChanges(tx: Transaction, menuId: string) {
             affected.map((choice) => choice.zoneId),
           ),
         )
+        .orderBy(asc(floorZones.displayOrder), asc(floorZones.id))
     : [];
   const collection = (await readCollectionSettings(tx)).doc.enabled;
   const departmentNames = new Map((await readActiveDepartments(tx)).map((d) => [d.id, d.name]));
@@ -899,6 +900,7 @@ export async function readOpeningHoursModel(tx: Transaction, at: Date): Promise<
     cutover,
   );
   const zones = await readZoneClosedTimes(tx, cutover, seasonList);
+  const zoneOrder = new Map(zones.map(({ id }, index) => [id, index]));
   const menuRows = await tx
     .select({ id: menus.id, name: menus.name, active: menus.active })
     .from(menus)
@@ -956,7 +958,15 @@ export async function readOpeningHoursModel(tx: Transaction, at: Date): Promise<
               name,
               colour,
               menuId,
-              ...(zoneMenus.length ? { zoneMenus } : {}),
+              ...(zoneMenus.length
+                ? {
+                    zoneMenus: [...zoneMenus].sort(
+                      (a, b) =>
+                        (zoneOrder.get(a.zoneId) ?? Infinity) -
+                        (zoneOrder.get(b.zoneId) ?? Infinity),
+                    ),
+                  }
+                : {}),
               ...(onlineMenu === null ? {} : { onlineMenu }),
               floorPlanSetId,
               staffMenuIds,

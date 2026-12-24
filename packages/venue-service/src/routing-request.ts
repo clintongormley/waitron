@@ -1,5 +1,5 @@
 import type { ProductItemsChange } from "@waitron/menu";
-import { requireBodyUuid, requireNullableBodyUuid } from "@waitron/server-kit";
+import { requireUuidParam, requireBodyUuid, requireNullableBodyUuid } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
 import { isRecord, onlyKeys } from "./request-keys.js";
 import type { RouteTarget } from "./routing.js";
@@ -110,4 +110,12 @@ export function requirePreviewChange(body: Record<string, unknown>): RoutingChan
   if (body.kind !== "cell") throw new AppError("management.request_invalid", { field: "kind" });
   onlyKeys(body, ["kind", "address", "target", "periods"]);
   return { kind: "cell", ...requireCellChange(body) };
+}
+
+export function requireZoneMenu(pair: string) {
+  const separator = pair.indexOf(":");
+  return {
+    zoneId: requireUuidParam(pair.slice(0, separator), "ZoneId"),
+    menuId: requireUuidParam(pair.slice(separator + 1), "MenuId"),
+  };
 }

@@ -1040,8 +1040,10 @@ Escriu el nom d’un plat a **Cerca a la carta** per trobar-lo a la carta de la 
 actives. Si no hi ha cap producte que hi coincideixi, canvia la cerca o esborra-la per tornar on eres.
 Si un plat surt a diverses cartes actives, només el veuràs un cop a la cerca.
 
-A la carta del personal veus el preu de la carta principal d’aquell servei si ven el
-mateix plat o variant per separat. Si no, veus el preu de la carta del personal.
+A la carta del personal veus el preu de la carta principal de la zona per a aquell servei si ven el
+mateix plat o variant per separat. Si no, veus el preu de la carta del personal. Si els clients
+passen del menjador a la terrassa, els plats ja demanats conserven el preu. Les comandes noves tenen
+els preus de terrassa.
 
 Obre una secció per veure’n tots els plats en una sola pàgina. Toca un nom a sota del camí de navegació per anar a la
 subsecció. Llisca els noms de costat per veure’n més. Toca la icona de casa al camí de navegació per tornar

@@ -340,6 +340,8 @@ porcentaje y pulsa **Aplicar**. Para anular la subida, pulsa **Deshacer** antes 
 Puedes ajustar precios sueltos. Los menús cerrados y los extras de pago conservan sus precios.
 Mediodía conserva sus precios. Si más adelante añades un plato a Mediodía, fija su precio en Terraza
 por separado.
+Si cambias un precio en Mediodía, se mantiene el que fijaste en Terraza. Vuelve a publicar Terraza
+para poner allí a la venta el plato nuevo.
 
 ## Declara los alérgenos y la aptitud dietética directamente {#allergens}
 

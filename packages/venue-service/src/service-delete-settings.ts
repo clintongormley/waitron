@@ -19,6 +19,18 @@ import { createLabelComparator, type DeleteImpactItem, type DeleteTarget } from 
 
 import { COLLECTION_SETTINGS, readCollectionSettings } from "./collection-settings.js";
 
+function targets(rows: DeleteTarget[]) {
+  const compare = createLabelComparator();
+  return [
+    ...new Map(
+      rows.map((row) => [
+        row.id,
+        { id: row.id, name: row.name, ...(row.deleted ? { deleted: true } : {}) },
+      ]),
+    ).values(),
+  ].sort((a, b) => compare(a.name, b.name) || a.id.localeCompare(b.id));
+}
+
 async function settings(
   tx: Transaction,
   requestedZones: readonly string[],
@@ -193,16 +205,6 @@ async function settings(
       ]),
     ).values(),
   ];
-  const compare = createLabelComparator();
-  const targets = (rows: DeleteTarget[]) =>
-    [
-      ...new Map(
-        rows.map((row) => [
-          row.id,
-          { id: row.id, name: row.name, ...(row.deleted ? { deleted: true } : {}) },
-        ]),
-      ).values(),
-    ].sort((a, b) => compare(a.name, b.name) || a.id.localeCompare(b.id));
   const liveProfile = (profile: typeof deviceProfiles.$inferSelect) =>
     profile.retiredAt === null && profile.formFactor !== "kds";
   const current = await readCollectionSettings(tx);
@@ -277,7 +279,22 @@ export async function readServiceDeleteSettings(
   zoneIds: readonly string[],
   departmentId: string | null,
 ): Promise<DeleteImpactItem[]> {
-  return (await settings(tx, zoneIds, departmentId)).removes;
+  const selected = await settings(tx, zoneIds, departmentId);
+  if (selected.departmentId === null && selected.zoneIds.length) {
+    const periods = await tx
+      .select({ id: menuPeriods.id, name: menuPeriods.name, zoneMenus: menuPeriods.zoneMenus })
+      .from(menuPeriods);
+    const affected = periods
+      .filter(({ zoneMenus }) => zoneMenus.some(({ zoneId }) => selected.zoneIds.includes(zoneId)))
+      .map(({ id, name }) => ({ id, name }));
+    if (affected.length)
+      selected.removes.push({
+        key: "zone_menus",
+        count: affected.length,
+        targets: targets(affected),
+      });
+  }
+  return selected.removes;
 }
 
 export async function clearZoneMenus(tx: Transaction, zoneIds: readonly string[]): Promise<void> {

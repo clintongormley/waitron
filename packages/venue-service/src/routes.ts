@@ -66,6 +66,7 @@ import {
 } from "./routing-store.js";
 import { readHolidays, saveHolidayArea } from "./holidays.js";
 import {
+  requireZoneMenu,
   requireCellChange,
   requirePreviewChange,
   requireProductItemsChange,
@@ -1111,12 +1112,20 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
         const onlineId = c.req.query("onlineMenuId");
         const onlineMenu =
           onlineId === undefined ? null : { menuId: requireUuidParam(onlineId, "MenuId") };
+        const zoneMenus = (c.req.queries("zoneMenu") ?? []).map(requireZoneMenu);
         const staffMenuIds = (c.req.queries("staffMenuId") ?? []).map((id) =>
           requireUuidParam(id, "MenuId"),
         );
         return c.json(
           await viewed(sessionId, (tx) =>
-            readLastOrderChoices(tx, { departmentId, menuId, periodId, staffMenuIds, onlineMenu }),
+            readLastOrderChoices(tx, {
+              departmentId,
+              menuId,
+              periodId,
+              staffMenuIds,
+              onlineMenu,
+              zoneMenus,
+            }),
           ),
         );
       }),

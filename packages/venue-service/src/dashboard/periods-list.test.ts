@@ -38,7 +38,7 @@ const period = (id: string, name: string, overrides: Partial<Period> = {}): Peri
   ...overrides,
 });
 
-function model(): OpeningHoursModel {
+function model(withTerrace = false): OpeningHoursModel {
   return {
     businessDayClock: { timeZone: "Europe/Madrid", dayCutover: "06:00", cutoverChanges: [] },
     clockRevision: 0,
@@ -65,9 +65,12 @@ function model(): OpeningHoursModel {
         name: "Restaurant",
         active: true,
         runningPeriodId: null,
-        zones: [],
+        zones: [{ id: "outside", name: "Terrace", seasonWeeks: [] }],
         periods: [
-          period("p1", "Lunch", { staffMenuIds: ["staff", "wine"] }),
+          period("p1", "Lunch", {
+            ...(withTerrace ? { zoneMenus: [{ zoneId: "outside", menuId: "bar" }] } : {}),
+            staffMenuIds: ["staff", "wine"],
+          }),
           period("p2", "Christmas set menu", { colour: "red" }),
         ],
         seasonWeeks: [],
@@ -187,7 +190,7 @@ it("groups each active department's periods under it in one table, and leaves ou
 
 it("shows the running period and an empty department in shared phone rows", async () => {
   await page.viewport(390, 844);
-  const data = model();
+  const data = model(true);
   data.departments[0]!.runningPeriodId = "p1";
   data.departments[2]!.periods = [];
   const grid = await loaded(
@@ -204,6 +207,9 @@ it("shows the running period and an empty department in shared phone rows", asyn
     )
     .toBe("Lunch");
   const lunch = summary("period:p1")!;
+  expect(lunch.textContent!.replace(/\s+/g, " ")).toContain(
+    "Lunch menu · Terrace: Bar menu · Staff-only menus: Staff snacks, Wine list",
+  );
   expect(lunch.querySelector('[part="phone-row-end"]')?.textContent?.trim()).toBe("Now");
   expect(lunch.closest("tr")!.querySelector("a.row-activate, wt-row-actions")).toBeNull();
   const empty = summary("department:bar")!;
@@ -442,10 +448,11 @@ it("keeps Spanish day labels whole and lines up times across periods", async () 
 });
 
 it("shows each period's colour, customer menu and staff-only menus, and no Floor plan column", async () => {
-  const el = await mount();
+  const el = await mount(answering(() => model(true)));
   const grid = await loaded(el);
   const text = grid.shadowRoot!.textContent!;
   expect(text).toContain("Lunch menu");
+  expect(text).toContain("Terrace: Bar menu");
   expect(text).not.toContain("includes");
   expect(text).toContain("Staff snacks, Wine list");
   const swatch = grid.shadowRoot!.querySelector<HTMLElement>("[part~=swatch][data-colour=green]");
@@ -741,7 +748,7 @@ it("at 390px period rows keep their swatches and menus inside the available widt
       "Wed 20:00–00:30 · Sat–Sun 09:00–13:00, 16:00–20:00",
     );
     expect(rows[0]!.textContent!.replace(/\s+/g, " ")).toContain(
-      "Lunch menu, Staff snacks, Wine list",
+      "Lunch menu · Staff-only menus: Staff snacks, Wine list",
     );
     expect(
       [...rows[0]!.querySelectorAll("[part=hours-span]")].map((span) => [

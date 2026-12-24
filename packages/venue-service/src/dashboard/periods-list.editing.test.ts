@@ -1394,3 +1394,23 @@ it("refreshes Last orders for a fixed online menu and drops it when disabled", a
   await change(dialog, "onlineMenu", "off");
   await expect.poll(() => reads.at(-1)).toBeNull();
 });
+
+it("refreshes Last orders when a terrace menu is chosen and cleared", async () => {
+  const data = model();
+  data.departments[0]!.zones = [{ id: "outside", name: "Terrace", seasonWeeks: [] }];
+  const reads: string[][] = [];
+  const el = await mount((async (url: string) => {
+    if (!url.includes("/last-order-choices?")) return data;
+    reads.push(new URL(url, location.origin).searchParams.getAll("zoneMenu"));
+    return [];
+  }) as DashboardRequest);
+  const dialog = await edit(el, "p1");
+  await change(dialog, "zone-outside", "drinks");
+  await expect.poll(() => reads.at(-1), { timeout: 1000 }).toEqual(["outside:drinks"]);
+  await change(dialog, "menuId", "drinks");
+  await expect.poll(() => reads.at(-1)).toEqual([]);
+  await change(dialog, "menuId", "lunch");
+  await expect.poll(() => reads.at(-1)).toEqual(["outside:drinks"]);
+  await change(dialog, "zone-outside", "");
+  await expect.poll(() => reads.at(-1)).toEqual([]);
+});

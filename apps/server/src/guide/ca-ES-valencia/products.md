@@ -314,6 +314,8 @@ de la fila de Terrassa i tria **Apuja tots els preus**. Introduïx un import o u
 **Aplica**. Per anul·lar la pujada, prem **Desfés** abans de tornar a editar o guardar. Pots ajustar preus concrets.
 Els menús tancats i els extres de pagament conserven els preus. Migdia conserva els seus
 preus. Si més endavant afiges un plat a Migdia, fixa’n el preu a Terrassa per separat.
+Si canvies un preu a Migdia, es manté el que vas fixar a Terrassa. Torna a publicar Terrassa per
+posar-hi a la venda el plat nou.
 
 ## Declara directament els al·lèrgens i la idoneïtat dietètica {#allergens}
 

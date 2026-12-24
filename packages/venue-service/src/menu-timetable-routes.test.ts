@@ -691,6 +691,10 @@ describe("the opening-hours period API", () => {
     const response = await r.send("GET", route, r.supervisor);
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual([{ kind: "no_preparation", name: null }]);
+    const terrace = route.replace("staffMenuId=", `zoneMenu=${r.barZone}:`);
+    expect(await (await r.send("GET", terrace, r.supervisor)).json()).toEqual([
+      { kind: "no_preparation", name: null },
+    ]);
     const online = route.replace("staffMenuId", "onlineMenuId");
     expect(await (await r.send("GET", online, r.supervisor)).json()).toEqual([
       { kind: "no_preparation", name: null },

@@ -101,6 +101,8 @@ Pulsa un bloque para cambiar su rol o el número de personas. Arrastra su borde 
 
 Abre **Periodos** en **Configuración del local**, junto a **Calendario**. Elige una fila para editarla, o **Añadir periodo** para crear uno. Para mantener la lista abierta mientras editas en un ordenador, haz clic con el botón derecho en la fila o en **Editar** en su menú **⋮** y abre el enlace en otra pestaña. Usa el menú **⋮** de la fila para editarlo o eliminarlo. En una semana estándar o un día especial, pulsa el lápiz junto a un periodo para editar sus datos. Abre el enlace del lápiz en otra pestaña para editar el periodo en **Periodos**.
 
+Publica la carta Terraza y abre Mediodía en **Periodos**. En **Carta por zona**, elige Terraza para la terraza y pulsa **Guardar**. Deja el comedor en **Heredar** para usar la **Carta de clientes** del periodo.
+
 Abre **Color** para ver qué otros periodos del departamento usan cada color. Al editar una temporada, la lista muestra qué otras temporadas usan cada color.
 
 Consulta el horario junto al nombre del periodo o debajo de él para ver la semana estándar de la temporada actual. Elige el enlace de una temporada o un día especial para consultar su horario. **Ahora** indica el periodo en curso en cada departamento.

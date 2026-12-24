@@ -1,4 +1,7 @@
-import { clearServiceDeleteSettings } from "./service-delete-settings.js";
+import {
+  clearServiceDeleteSettings,
+  readServiceDeleteSettings,
+} from "./service-delete-settings.js";
 import { readCollectionSettings } from "./collection-settings.js";
 import { saveCollectionSettings } from "./collection-management.js";
 import { VENUE_SERVICE } from "./service.js";
@@ -1953,6 +1956,18 @@ describe("the offers a zone lists at an instant", () => {
       const choices = async () =>
         (await tx.select().from(menuPeriods).where(eq(menuPeriods.id, v.periods.noon)))[0]!
           .zoneMenus;
+      await updateMenuPeriod(tx, v.periods.lateNight, { zoneMenus });
+      expect(await readServiceDeleteSettings(tx, [v.terrace], v.restaurant)).not.toContainEqual(
+        expect.objectContaining({ key: "zone_menus" }),
+      );
+      expect(await readServiceDeleteSettings(tx, [v.terrace], null)).toContainEqual({
+        key: "zone_menus",
+        count: 2,
+        targets: [
+          { id: v.periods.lateNight, name: "Late night" },
+          { id: v.periods.noon, name: "Noon" },
+        ],
+      });
       for (const orderStart of ["counter", "table"] as const) {
         await configureZone(tx, { zoneId: v.bar, departmentId: v.restaurant, orderStart });
         expect(await choices()).toEqual(zoneMenus);
@@ -2084,6 +2099,19 @@ describe("the offers a zone lists at an instant", () => {
       await updateMenuPeriod(tx, v.periods.noon, {
         zoneMenus: [v.terrace, v.bar].map((zoneId) => ({ zoneId, menuId })),
       });
+      const model = await readOpeningHoursModel(tx, AT);
+      const noon = model.departments
+        .flatMap((d) => d.periods)
+        .find((p) => p.id === v.periods.noon)!;
+      expect.soft(noon.zoneMenus?.map((z) => z.zoneId)).toEqual([v.bar, v.terrace]);
+      for (const [displayOrder, first, second] of [
+        [5, v.terrace, v.bar],
+        [0, v.bar, v.terrace],
+      ] as const) {
+        await tx.update(floorZones).set({ displayOrder }).where(eq(floorZones.id, v.bar));
+        const preview = (await readMenuDeletePeriods(tx, menuId)).find((p) => p.id === noon.id)!;
+        expect.soft(preview.zones?.map((z) => z.id)).toEqual([first, second]);
+      }
       const at = madrid(MONDAY, "13:00");
       expect(await VENUE_SERVICE.resolveZoneMainMenu(tx, v.terrace, at)).toBe(menuId);
       expect(await VENUE_SERVICE.resolveZoneMainMenu(tx, v.diningRoom, at)).toBe(v.menus.Lunch);

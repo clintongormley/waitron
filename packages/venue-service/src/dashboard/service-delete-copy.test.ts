@@ -8,6 +8,11 @@ async function copy(kind: "zone" | "department", name = "Patio") {
   return serviceDeleteCopy(kind, name) as DeleteDialogCopy;
 }
 it.each([
+  [
+    "zone_menus",
+    "Removes the zone’s menu choice for {names}.",
+    VENUE_SERVICE_STRINGS.es["venue.delete_item_zone_menus"],
+  ],
   ["tables", "Deletes {count} tables. {names}", "Elimina {count} mesas. {names}"],
   [
     "saved_tables",

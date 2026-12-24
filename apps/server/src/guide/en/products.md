@@ -315,6 +315,8 @@ Terrace row and choose **Raise all prices**. Enter an amount or percentage and c
 To reverse the increase, choose **Undo** before your next edit or save. You can also adjust individual prices.
 Lunch, set menus and paid extras keep their prices.
 If you add a dish to Lunch later, set its Terrace price separately.
+Changing a Lunch price leaves the price you set on Terrace intact. Publish Terrace again to put the
+new dish on sale there.
 
 ## Declare allergens and dietary suitability directly {#allergens}
 
