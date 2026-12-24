@@ -67,7 +67,13 @@ function privacyNotice(document: ReceiptDocumentInput, privacy: InvoiceEmailPriv
       before!,
       ...contacts.flatMap((label, index) => [
         ...(index ? [", "] : []),
-        { label, url: label === privacy.privacyEmail ? "mailto:" + label : label },
+        {
+          label,
+          url:
+            label === privacy.privacyEmail
+              ? "mailto:" + encodeURIComponent(label).replace("%40", "@")
+              : label,
+        },
       ]),
       after!,
     ],

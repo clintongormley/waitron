@@ -181,7 +181,7 @@ department prints a different picture from the rest of the venue.
 
 Paper takes the main logo, never the version for dark screens.
 
-If you use your own mail server, the main logo of the active theme also appears above the
+If you use your own mail server, the main logo of the theme in use also appears above the
 venue’s name in receipt and invoice emails.
 
 Saving a new logo, removing it, or putting another theme in use changes what the next receipt or

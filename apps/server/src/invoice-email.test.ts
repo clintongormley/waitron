@@ -190,11 +190,11 @@ it("embeds a small logo beside the PDF and still sends without a readable image"
   expect(image).toMatchObject({ cid: "logo@waitron", contentType: "image/png" });
   expect(await sharp(image!.content as Buffer).metadata()).toMatchObject({
     format: "png",
-    width: 264,
+    width: 240,
     height: 72,
     hasAlpha: false,
   });
-  expect(message.html).toContain('width="132" height="36"');
+  expect(message.html).toContain('width="120" height="36"');
   const fallback = await composeInvoiceEmail({
     document: fixture,
     logo: { bytes: new Uint8Array(), framing },
@@ -228,11 +228,12 @@ it("keeps the Basque receipt link in Basque and escapes the venue name", async (
       invoiceLocale: "eu-ES",
       receiptHeader: { tradingName: "A & <B>", printTradingName: true },
     },
-    privacy: { privacyEmail: "guest@example.org", privacyNoticeUrl: null, taxRecord: false },
+    privacy: { privacyEmail: "guest#1@example.org", privacyNoticeUrl: null, taxRecord: false },
     orderUrl: "https://example.org/_order/o/example",
   });
   expect(message.html).toContain('<html lang="eu-ES">');
   expect(message.html).toContain('<div lang="es"');
+  expect(message.html).toContain('href="mailto:guest%231@example.org"');
   expect(message.text).toContain("Ikusi eskaera:\nhttps://example.org/_order/o/example");
   expect(message.html).toContain(">Ikusi eskaera</a>");
   expect(message.html).toContain("A &amp; &lt;B&gt;");

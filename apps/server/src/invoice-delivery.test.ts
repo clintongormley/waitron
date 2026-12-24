@@ -3,7 +3,10 @@ import { readSettings, VENUE_SETTINGS } from "@waitron/db";
 import { AsyncResource } from "node:async_hooks";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import * as media from "@waitron/media";
+import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
+import { putThemeInUse } from "./testing/theme-logo.js";
 import {
   CORE_MIGRATIONS,
   billPayments,
@@ -2143,6 +2146,37 @@ describe("invoice mail pass", () => {
       status: "sent",
       designation: "duplicate",
     });
+  });
+
+  it.each([true, false])("delivers the PDF with a readable theme logo: %s", async (readable) => {
+    await queued();
+    const source = await samplePreparedImage({ width: 800, height: 200 });
+    const { image } = await withTransaction(suite.db, (tx) =>
+      media.uploadImage(tx, { image: source, names: { en: "Logo" } }),
+    );
+    await putThemeInUse(suite.db, { light: image.filename });
+    const failure =
+      !readable &&
+      vi.spyOn(media, "readCurrentImage").mockRejectedValueOnce(new Error("unavailable"));
+    let sent: Parameters<MailTransport>[1] | undefined;
+    try {
+      await runInvoiceMailPass({
+        db: suite.db,
+        now: () => start,
+        readDocument: documentFor,
+        render: composeInvoiceEmail,
+        send: async (message) => {
+          sent = message.sent;
+          return { status: "sent" };
+        },
+      });
+    } finally {
+      if (failure) failure.mockRestore();
+    }
+    expect(sent?.attachments?.[0]).toMatchObject({ contentType: "application/pdf" });
+    expect(sent?.attachments).toHaveLength(readable ? 2 : 1);
+    if (readable)
+      expect(sent?.attachments?.[1]).toMatchObject({ cid: "logo@waitron", filename: "logo.png" });
   });
 
   it("rebuilds a paid email as a duplicate without changing the original delivery", async () => {

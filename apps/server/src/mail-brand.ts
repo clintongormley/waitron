@@ -16,13 +16,13 @@ export async function mailLogo(source: MailLogo) {
   const framed = await renderRendition(source.bytes, "display", source.framing);
   const { default: sharp } = await import("sharp");
   const { data: content, info } = await sharp(framed)
-    .resize(440, 64, { fit: "inside", withoutEnlargement: true })
+    .resize(432, 56, { fit: "inside", withoutEnlargement: true })
     .flatten({ background: "white" })
-    .extend({ top: 4, bottom: 4, left: 4, right: 4, background: "white" })
+    .extend({ top: 8, bottom: 8, left: 8, right: 8, background: "white" })
     .png()
     .toBuffer({ resolveWithObject: true });
   return {
-    attachment: { content, contentType: "image/png", cid: "logo@waitron" },
+    attachment: { filename: "logo.png", content, contentType: "image/png", cid: "logo@waitron" },
     size: { width: Math.floor(info.width / 2), height: Math.floor(info.height / 2) },
   };
 }
