@@ -98,6 +98,7 @@ unpaid; a bill away from a table) keeps today's plain refund, the only way that 
 no new code for it.
 _2026-12-07: A1914 makes a bill its party left unpaid reopenable, so only a bill away from a table
 (a Counter order) keeps that plain refund. See [2026-12-07-a1914-reopen-left-unpaid.md](2026-12-07-a1914-reopen-left-unpaid.md) §4._
+_2026-12-24: A2327 ends that plain refund; see [its plan](2026-12-24-c-a2327-correct-both-receipts.md)._
 
 ### 3.2 What is filed, and what prints
 

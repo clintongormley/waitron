@@ -32,7 +32,7 @@ const fullInvoiceSeries = alias(invoiceSeries, "full_invoice_series");
 const reissuedFrom = alias(saleReissues, "reissued_from");
 
 /**
- * The invoice that took an advance off. `saleId` is always the sale holding the money, the table's
+ * The invoice that took an advance off. `saleId` is always the sale holding the money, the
  * bill as printed; `invoiceNumber` may be the number of the full invoice it was since made, whose
  * sale is `reissuedAs`. Money checks read `saleId`: reading the two as one document would let the
  * payment on account be given back twice.
@@ -111,18 +111,14 @@ export async function advancesTakenOff(
 
 /**
  * The money the invoice `finalSaleId`'s own payments still hold, tips aside, once it is paid; while
- * its bill is still being paid, the money paid on it so far. A bill still being paid whose own
- * state Reopen bill admits, at its own table or onto a table or the counter
- * ({@link billReopenRefusal}), is reopened first (`reopenBill`), even with nothing paid on it, so
- * the advance's money goes back with a corrective on the reopened bill; any other is given back
- * only once it is fully paid (`finalNotFullyPaid`). `settled` marks a paid invoice.
+ * its bill is not fully paid, the money paid on it so far. Such a bill is marked `reopenBill` when
+ * its own state lets the till's Reopen bill take it ({@link billReopenRefusal}), even with nothing
+ * paid on it, and otherwise `finalNotFullyPaid` once something is.
  */
 async function moneyLeftOn(
   tx: Transaction,
   finalSaleId: string,
-): Promise<
-  Pick<TakenOffParams, "finalMoneyLeft" | "finalNotFullyPaid" | "reopenBill"> & { settled: boolean }
-> {
+): Promise<Pick<TakenOffParams, "finalMoneyLeft" | "finalNotFullyPaid" | "reopenBill">> {
   const [sale] = await tx
     .select({
       workingOrderId: sales.workingOrderId,
@@ -144,37 +140,31 @@ async function moneyLeftOn(
       brandSaleId(finalSaleId),
       "either",
     );
-    if (refusal === undefined) return { finalMoneyLeft: paid, reopenBill: true, settled: false };
+    if (refusal === undefined) return { finalMoneyLeft: paid, reopenBill: true };
     return compareDecimal(paid, ZERO) > 0
-      ? { finalMoneyLeft: paid, finalNotFullyPaid: true, settled: false }
-      : { finalMoneyLeft: ZERO, settled: false };
+      ? { finalMoneyLeft: paid, finalNotFullyPaid: true }
+      : { finalMoneyLeft: ZERO };
   }
   const refundable = await readRefundableTenders(tx, finalSaleId);
   return {
     finalMoneyLeft: sumDecimals([ZERO, ...refundable.map((row) => decimal(row.appliedRemaining))]),
-    settled: sale !== undefined && sale.settled !== null,
   };
 }
 
 type TakenOffParams = ErrorParams["advance.taken_off_final_invoice"];
 
-/** An advance an invoice took off: {@link refuseTakenOffAdvance}'s refusal's params, and whether
- * that invoice is settled. */
-async function takenOffState(
+/** An advance an invoice took off: {@link refuseTakenOffAdvance}'s refusal's params. */
+async function takenOffParams(
   tx: Transaction,
   saleId: string,
-): Promise<{ params: TakenOffParams; settled: boolean } | undefined> {
+): Promise<TakenOffParams | undefined> {
   const final = (await advancesTakenOff(tx, [saleId])).get(saleId);
   if (final === undefined) return undefined;
-  const { settled, ...left } = await moneyLeftOn(tx, final.saleId);
   return {
-    params: {
-      saleId,
-      finalSaleId: final.saleId,
-      invoiceNumber: final.invoiceNumber,
-      ...left,
-    },
-    settled,
+    saleId,
+    finalSaleId: final.saleId,
+    invoiceNumber: final.invoiceNumber,
+    ...(await moneyLeftOn(tx, final.saleId)),
   };
 }
 
@@ -184,30 +174,21 @@ async function takenOffState(
  * was Reopen bill's, whose reopened bill takes the advance off again only once printed.
  */
 export async function refuseTakenOffAdvance(tx: Transaction, saleId: string): Promise<void> {
-  const state = await takenOffState(tx, saleId);
-  if (state !== undefined) throw new AppError("advance.taken_off_final_invoice", state.params);
+  const params = await takenOffParams(tx, saleId);
+  if (params !== undefined) throw new AppError("advance.taken_off_final_invoice", params);
 }
 
 /**
  * Refuses a plain refund of the advance `saleId`'s money with `tender.refund_of_advance` until an
- * invoice took the advance off; then with {@link refuseTakenOffAdvance}'s refusal while that
- * invoice is settled, has money paid on it or its bill can be reopened (`reopenBill`). An
- * unsettled invoice with nothing paid whose bill cannot be reopened refuses nothing.
+ * invoice took the advance off, and with {@link refuseTakenOffAdvance}'s refusal from then on: a
+ * plain refund corrects neither receipt.
  */
 export async function refusePlainRefundOfAdvance(
   tx: Transaction,
   saleId: string,
   params: Omit<ErrorParams["tender.refund_of_advance"], "saleId" | "invoiceNumber">,
 ): Promise<void> {
-  const state = await takenOffState(tx, saleId);
-  if (state === undefined)
-    await refuseNamingAdvance(tx, saleId, "tender.refund_of_advance", params);
-  else if (
-    state.settled ||
-    state.params.reopenBill === true ||
-    compareDecimal(decimal(state.params.finalMoneyLeft), ZERO) > 0
-  )
-    throw new AppError("advance.taken_off_final_invoice", state.params);
+  await refuseAdvanceRefund(tx, saleId, "tender.refund_of_advance", params);
 }
 
 type AdvanceRefundCode = "tender.refund_of_advance" | "bill.refund_of_advance";

@@ -457,6 +457,16 @@ export async function refuseBelowAdvances(
   });
 }
 
+/** The payment of the advance `saleId` and the bill it is on; undefined when `saleId` is no advance. */
+export async function billOfAdvance(tx: Transaction, saleId: string) {
+  const [advance] = await tx
+    .select({ workingOrderId: billPayments.workingOrderId, billPaymentId: billPayments.id })
+    .from(billAdvances)
+    .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
+    .where(eq(billAdvances.advanceSaleId, saleId));
+  return advance;
+}
+
 /**
  * The first advance on the bill `workingOrderId` with a correction still open, which could yet file
  * a corrective on it after the bill's invoice took it off by its filed figures. A correction with

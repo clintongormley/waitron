@@ -127,7 +127,7 @@ export function mountInvoiceCorrectionApi(
             admit,
           });
         },
-        // The last cash files the corrective, which asks sale.rectify.
+        // The last cash files the corrective, which can ask sale.rectify.
         {
           permissions: permission === undefined ? ["sale.rectify"] : [permission, "sale.rectify"],
           tender: "cash",

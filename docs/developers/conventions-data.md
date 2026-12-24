@@ -7677,7 +7677,8 @@ On 23 December 2026, A2294 added a price preview that uses the same opening writ
 `reopenBill`. `previewReopenedBill` rolls the preview back with `withWriteUndone`.
 
 2026-12-12: this section is about a placed order with no sale. A placed or settled bill holding its
-receipt goes back to `open` through `reopenBill` (`apps/server/src/bill-reopen.ts`), which first
+receipt goes back to `open` through `reopenBill` or, for the refund of an advance its receipt took off,
+`reopenForAdvance` (`apps/server/src/bill-reopen.ts`), which first
 writes a `bill_reopenings` row. The transition trigger allows the status-only update while that row is
 open. `bill_reopenings_check_insert` refuses a row whose status or settled time is not the bill's, or
 whose sale is not the document that stands for the bill: `latestVersionOf` of `correctionTargetFor`
@@ -7754,7 +7755,7 @@ has first written a held discount row on, so it rests on the write-path guard
 
 `scripts/sent-order-open.test.ts` reads literals, and allows the write in `sent-order-open.ts` and in
 `openCheckedBill` alone. In `bill-reopen.ts` it checks that direct calls to `openCheckedBill`
-fall inside the named functions `reopenBill` and `previewReopenedBill`. It counts calls in an
+fall inside the named functions `reopenBill`, `reopenForAdvance` and `previewReopenedBill`. It counts calls in an
 inline arrow under the enclosing declaration and cannot check rollback. It finds a `status` property set to the literal
 `"open"` inside a `.set(…)` call or a `set: {…}` object, and `status = 'open'` in one string or
 template naming `update working_orders … set`. It does not see a status held in a variable, built

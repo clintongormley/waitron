@@ -17,6 +17,7 @@ import {
   type Decimal,
   type SaleId,
 } from "@waitron/shared";
+import { refundApprovesCorrection } from "./advance-reopening.js";
 import { refusePlainRefundOfAdvance } from "./advance-taken-off.js";
 import { invalid } from "./bill-allocation.js";
 import {
@@ -275,19 +276,19 @@ export async function planGiveBack(
 
 /** The rights a give-back's parts need, whoever holds them (5.4, D9): `refundRight` for a plain
  * refund the cancel's approval does not cover, for an extra and for a correction's leg on this way;
- * `sale.rectify` for a correction. */
+ * `sale.rectify` when `rectify`, for a correction the refund's own right does not open. */
 export function rightsFor(parts: {
   refund: boolean;
   refundCovered: boolean;
   extra: boolean;
-  correction: boolean;
   leg: boolean;
+  rectify: boolean;
   refundRight: RefundPermission;
 }): NeededRight[] {
   const refund = (parts.refund && !parts.refundCovered) || parts.extra || parts.leg;
   return [
     ...(refund ? [parts.refundRight] : []),
-    ...(parts.correction ? ["sale.rectify" as const] : []),
+    ...(parts.rectify ? ["sale.rectify" as const] : []),
   ];
 }
 
@@ -659,8 +660,9 @@ export async function planWithRights(
       !(refundOf.paidBy === "card" && refundOf.payout === "cash") &&
       (await coveredByCancel(tx, saleId, request, cancellationIds, refund, way)),
     extra: extra > 0,
-    correction: correction !== undefined,
     leg: correction !== undefined && rest - leftUnderWay > 0,
+    rectify:
+      correction !== undefined && !(await refundApprovesCorrection(tx, saleId, reading.instant)),
     refundRight: refundPermission(refundOf),
   });
   return {

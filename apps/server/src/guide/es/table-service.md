@@ -747,10 +747,18 @@ registró una devolución de ese pago después de quedar pagada la cuenta, aunqu
 En el ticket de una mesa que descontó pagos con su propio ticket o factura, salvo el pago de una
 reserva, **Devolución** también puede devolver lo que tienen esos pagos, después de los pagos propios
 del ticket. Sus tickets o
-facturas se registran entonces a cero y el ticket de la mesa se rectifica sin ellos. Una vez que la
-cuenta ha descontado un pago así, **Devolución** en el ticket o factura propios del pago solo devuelve
-su propina, salvo que la cuenta sea un pedido de mostrador cuyo ticket se emitió sin que se pagara
-nada más en él.
+facturas se registran entonces a cero y el ticket de la mesa se rectifica sin ellos.
+
+Cuando un cliente ha pagado parte de la cuenta con su propio ticket o factura, aún puedes devolver
+ese pago después de imprimir la cuenta, siempre que la cuenta no esté pagada del todo. Elige
+**Devolución** en el ticket o factura propios del pago. Así se devuelve el dinero y se rectifican
+los dos documentos, y la cuenta pide entonces el nuevo importe. Si el ticket de la cuenta es de un
+día de trabajo anterior, necesitas **Emitir tickets y facturas rectificativos**, o el PIN de alguien
+que tenga ese permiso.
+
+Cuando la cuenta ya está pagada del todo, o se cerró con **Cerrar sin cobrar** o **Aplazar el
+pago**, **Devolución** en ese documento solo devuelve la propina del pago. Para devolver platos o un
+importe cuando la cuenta ya está pagada, usa **Devolución** en el ticket de la cuenta.
 
 Elige un motivo en **Por qué**. Si eliges uno como **Otro motivo**, escribe también una nota. Pulsa
 **Siguiente**. Si elegiste **Platos** y no marcaste ninguno, aparece un mensaje en rojo bajo

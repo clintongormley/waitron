@@ -12,8 +12,6 @@ import {
   type RecordCorrectionInput,
 } from "@waitron/core";
 import {
-  billAdvances,
-  billPayments,
   invoiceCorrectionRefunds,
   invoiceCorrections,
   invoiceSeries,
@@ -77,7 +75,8 @@ import {
   splitOf,
   type CorrectionReceiptPrint,
 } from "./partial-corrective.js";
-import { refuseTakenOffAdvance } from "./advance-taken-off.js";
+import { correctBillOfAdvance, refuseUncorrectableAdvance } from "./advance-reopening.js";
+import { billOfAdvance } from "./bill-advances.js";
 import {
   AdvanceNotStanding,
   completedRefundSales,
@@ -147,7 +146,7 @@ export type InvoiceCorrectionDeps = Pick<
   "backend" | "clock" | "attendance" | "invoiceEmailAvailable"
 >;
 
-/** What {@link closeInvoiceCorrection} needs besides, to issue the bill of an advance it ends. */
+/** What filing or closing a correction needs besides, for the bill of the advance it corrects. */
 export type InvoiceCorrectionEndDeps = InvoiceCorrectionDeps &
   Pick<TenderRefundDeps, "db" | "admission" | "log">;
 
@@ -172,7 +171,7 @@ async function checkCorrectionOpenable(
     .from(saleSettlements)
     .where(eq(saleSettlements.saleId, saleId));
   if (settled === undefined) throw new AppError("invoice_correction.not_settled", { saleId });
-  if (!reopenedAdvance) await refuseTakenOffAdvance(tx, saleId);
+  if (!reopenedAdvance) await refuseUncorrectableAdvance(tx, saleId);
   await refuseWhileCorrectionOpen(tx, saleId);
   const { sales: paying, tenders: refundable } = await readCorrectionPayments(tx, saleId);
   const pending = pendingRefundRefusal(saleId, refundable);
@@ -274,7 +273,7 @@ export async function readCorrectableNow(
       .from(saleSettlements)
       .where(eq(saleSettlements.saleId, saleId));
     if (settled === undefined) throw new AppError("invoice_correction.not_settled", { saleId });
-    await refuseTakenOffAdvance(tx, saleId);
+    await refuseUncorrectableAdvance(tx, saleId);
     lines = await readCorrectableLines(
       tx,
       backend,
@@ -673,15 +672,16 @@ export async function listWaitingCardRefunds(
  * (`correctionSelectionFor`), every advance not yet backed out is first credited to zero
  * (`creditStandingAdvances`) in the same transaction. An R1 is sent by
  * `sendFiledCorrective`, whoever files it, the way the correction holds. An R5 goes out as
- * `deliverPartialCorrective` sends it.
+ * `deliverPartialCorrective` sends it. A printed, unpaid bill that took the corrected advance off is
+ * corrected in the same transaction ({@link correctBillOfAdvance}).
  */
 export async function fileCorrectionIn(
   tx: Transaction,
-  deps: InvoiceCorrectionDeps,
+  deps: InvoiceCorrectionEndDeps,
   cfg: DeviceRequestConfig,
   correctionId: string,
   authz: RecordCorrectionInput["authz"],
-  /** Null when filed automatically, on the correction's opening approval. */
+  /** Null when filed automatically. */
   endedBy: string | null,
   /** The device of the person at a till waiting on this filing; null for a background pass. */
   askedAt: DeviceOrigin | null,
@@ -745,13 +745,15 @@ export async function fileCorrectionIn(
     await linkCorrectionToCancels(tx, saleId, legs, {
       filed: { allocations: preview.allocations, openedAt: correction.createdAt },
     });
+  const deliveryCfg = askedAt === null ? cfg : { ...cfg, origin: askedAt };
   await deliverPartialCorrective(
     tx,
     deps,
-    askedAt === null ? cfg : { ...cfg, origin: askedAt },
+    deliveryCfg,
     { saleId: correctiveSaleId, fullInvoice },
     { ...correction, personAsked: askedAt !== null },
   );
+  await correctBillOfAdvance(tx, deps, deliveryCfg, saleId, correction);
   return correctiveSaleId;
 }
 
@@ -761,7 +763,7 @@ export async function fileCorrectionIn(
  */
 export async function fileInvoiceCorrectionNow(
   tx: Transaction,
-  deps: InvoiceCorrectionDeps,
+  deps: InvoiceCorrectionEndDeps,
   cfg: DeviceRequestConfig,
   correctionId: string,
   request: { expectedSplit: readonly SplitLine[] },
@@ -848,15 +850,6 @@ async function issueAdvanceBill(
   const advance = await billOfAdvance(tx, saleId);
   if (advance === undefined) return;
   await issueHeldBill(tx, deps, cfg, advance.workingOrderId, operatorId);
-}
-
-export async function billOfAdvance(tx: Transaction, saleId: string) {
-  const [advance] = await tx
-    .select({ workingOrderId: billPayments.workingOrderId })
-    .from(billAdvances)
-    .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
-    .where(eq(billAdvances.advanceSaleId, saleId));
-  return advance;
 }
 
 /** The money `correction`'s refunds have given back, and its completed refunds in order; refused

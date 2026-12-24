@@ -388,7 +388,13 @@ describe("an amount given back on Correct invoice with no dishes chosen", () => 
 /** Opens a correction of `gross` with no dishes chosen, gives it in cash, and answers what it filed. */
 async function giveBackInCash(id: string, gross: string) {
   const saleId = brandSaleId(id);
-  const deps = { backend: venue.backend, clock: venue.clock, attendance: recordAttendanceFact };
+  const deps = {
+    db: venue.db,
+    admission: testTradingAdmission(),
+    backend: venue.backend,
+    clock: venue.clock,
+    attendance: recordAttendanceFact,
+  };
   const authorization = {
     authorizedBy: venue.managerId,
     permission: "sale.rectify",

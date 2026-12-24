@@ -697,7 +697,7 @@ envia els plats pendents.
 
 ## Retorna diners des d’un tiquet {#give-money-back}
 
-En un tiquet anterior, tria **Retorna**. **Què es retorna?** ofereix tres opcions.
+En un tiquet anterior, tria **Devolució**. **Què es retorna?** ofereix tres opcions.
 
 - **Plats**. Marca un plat servit per fer-hi un descompte. Quan apareguin **−** i **+**, fes-los servir per
   triar en quantes racions es basa el descompte. **Retorna** comença amb el valor d’aquestes racions i el pots
@@ -713,10 +713,19 @@ Després d’un canvi d’emergència, no pots retornar un pagament aquí si el 
 en va registrar una devolució després de liquidar el compte, encara que consti com a fallida. Pots retornar altres pagaments del compte.
 
 En un tiquet de taula del qual ja s’han descomptat pagaments amb tiquet o factura propis, llevat del pagament d’una
-reserva, **Retorna** també pot retornar l’import d’aquests pagaments després de retornar els del mateix tiquet. Aleshores, els tiquets o factures d’aquells pagaments
-es registren a zero i es rectifica el tiquet de la taula per deixar-los fora. Un cop el compte ha descomptat un
-pagament d’aquest tipus, **Retorna** al tiquet o factura propis del pagament només en retorna la propina, tret que el
-compte sigui una comanda del Taulell amb un tiquet que es va emetre sense cap altre pagament.
+reserva, **Devolució** també pot retornar l’import d’aquests pagaments després de retornar els del mateix tiquet. Aleshores, els tiquets o factures d’aquells pagaments
+es registren a zero i es rectifica el tiquet de la taula per deixar-los fora.
+
+Quan un client ha pagat part del compte amb un tiquet o factura propis, encara pots retornar aquest
+pagament després d’imprimir el compte, sempre que el compte no estigui pagat del tot. Tria
+**Devolució** al tiquet o factura propis del pagament. Així es retornen els diners i es rectifiquen
+tots dos documents, i el compte demana llavors el nou import. Si el tiquet del compte és d’una
+jornada anterior, et cal **Emet rebuts i factures rectificatius** o el PIN d’algú que tingui aquest
+permís.
+
+Quan el compte ja s’ha pagat del tot, o s’ha tancat amb **Tanca sense cobrar** o **Ajorna el
+pagament**, **Devolució** en aquell document només retorna la propina del pagament. Per retornar
+plats o un import quan el compte ja està pagat, fes servir **Devolució** al tiquet del compte.
 
 Tria un motiu a **Motiu**. Un motiu com **Altres** també et demana una nota. Tria **Següent**.
 Si has triat **Plats** i no n’has marcat cap, la llista mostra un missatge en vermell.

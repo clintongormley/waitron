@@ -1540,7 +1540,7 @@ it.each(["ca-ES", "ca-ES-valencia"])("joins the payments on account in %s", (loc
 it("joins the payments on account in Galician", () => {
   const params = { invoiceNumbers: ["S/90", "S/91", "S/92"] };
   expect(codeMessage("give_back.paid_by_advance", "gl-ES", params)).toBe(
-    "Este prato pagouse cos pagamentos á conta S/90, S/91 e S/92.",
+    "Este prato pagouse cos pagamentos a conta S/90, S/91 e S/92.",
   );
 });
 
@@ -1605,35 +1605,35 @@ it("says what can still go back from a payment on account's own ticket, naming i
   );
 });
 
-it("says the table's bill took the payment on account off, naming the bill when it is known", () => {
+it("says the bill took the payment on account off, naming the bill when it is known", () => {
   const params = { invoiceNumber: "A/45" };
   expect(codeMessage("advance.taken_off_final_invoice", "en", params)).toBe(
-    "This advance payment was taken off the table's bill A/45, so dishes or goodwill cannot be refunded from this ticket or invoice.",
+    "This advance payment was taken off the bill A/45, so dishes or goodwill cannot be refunded from this ticket or invoice.",
   );
   expect(codeMessage("advance.taken_off_final_invoice", "es", params)).toBe(
-    "Este pago a cuenta se descontó en la cuenta de la mesa A/45, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
+    "Este pago a cuenta se descontó de la cuenta A/45, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
   );
   expect(codeMessage("advance.taken_off_final_invoice", "en")).toBe(
-    "This advance payment was taken off the table's bill, so dishes or goodwill cannot be refunded from this ticket or invoice.",
+    "This advance payment was taken off the bill, so dishes or goodwill cannot be refunded from this ticket or invoice.",
   );
   expect(codeMessage("advance.taken_off_final_invoice", "es")).toBe(
-    "Este pago a cuenta se descontó en la cuenta de la mesa, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
+    "Este pago a cuenta se descontó de la cuenta, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
   );
 });
 
 it.each([
   [
     "en",
-    "This advance payment was taken off the table's bill A/45, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice.",
-    "This advance payment was taken off the table's bill, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice.",
+    "This advance payment was taken off the bill A/45, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice.",
+    "This advance payment was taken off the bill, which is not fully paid yet, so dishes or goodwill cannot be refunded from this ticket or invoice.",
   ],
   [
     "es",
-    "Este pago a cuenta se descontó en la cuenta de la mesa A/45, que aún no está pagada del todo, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
-    "Este pago a cuenta se descontó en la cuenta de la mesa, que aún no está pagada del todo, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
+    "Este pago a cuenta se descontó de la cuenta A/45, que aún no está pagada del todo, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
+    "Este pago a cuenta se descontó de la cuenta, que aún no está pagada del todo, así que no se puede devolver desde este ticket o factura dinero de platos o por cortesía.",
   ],
 ])(
-  "says the table's bill is not fully paid yet, whether or not it can be reopened, in %s",
+  "says the bill is not fully paid yet, whether or not it can be reopened, in %s",
   (locale, named, unnamed) => {
     const unpaid = { finalNotFullyPaid: true };
     expect(
@@ -1665,13 +1665,13 @@ it.each([
   expect(codeMessage("invoice_correction.money_short", locale)).toBe(plain);
 });
 
-it("says a receipt cannot be issued while a refund of the named advance is under way", () => {
+it("says a bill cannot be printed, paid or closed while a refund of the named advance is under way", () => {
   const advance = { invoiceNumber: "A/12" };
   expect(codeMessage("advance.correction_open", "en", advance)).toBe(
-    "The receipt cannot be issued while a refund on the advance payment A/12 is under way.",
+    "This bill cannot be printed, paid or closed while a refund on the advance payment A/12 is under way.",
   );
   expect(codeMessage("advance.correction_open", "es", advance)).toBe(
-    "El ticket no se puede emitir mientras siga en curso una devolución del pago a cuenta A/12.",
+    "La cuenta no se puede imprimir, cobrar ni cerrar mientras siga en curso una devolución del pago a cuenta A/12.",
   );
   expect(codeMessage("advance.correction_open", "en")).toMatch(
     /while a refund on the advance payment is under way\.$/,
@@ -2070,8 +2070,8 @@ it.each([
   ],
   [
     "advance_taken_off",
-    "This advance payment was already taken off the table's bill, so it cannot become a full invoice.",
-    "Este pago a cuenta ya se descontó en la cuenta de la mesa, así que no se puede convertir en factura completa.",
+    "This advance payment was already taken off the bill, so it cannot become a full invoice.",
+    "Este pago a cuenta ya se descontó de la cuenta, así que no se puede convertir en factura completa.",
   ],
 ] as const)("words sale.reissue_not_admitted for %s in English and Spanish", (reason, en, es) => {
   const params = { saleId: "s1", reason };

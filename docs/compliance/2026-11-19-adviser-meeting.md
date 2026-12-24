@@ -311,6 +311,8 @@ Open: which records need ten years.
 
 > **2026-12-07 (A1914):** a table's ticket whose guests left without paying can now be reopened, so A/12's money goes back through the reopened bill, filed, as for any table's ticket not yet paid. A/12's own ticket still gives its money back only for a Counter order's ticket issued with nothing paid on it. [docs/superpowers/plans/2026-12-07-a1914-reopen-left-unpaid.md](../superpowers/plans/2026-12-07-a1914-reopen-left-unpaid.md)
 
+> **2026-12-24 (A2327):** the last sentence of the note above no longer holds. While the ticket that took A/12 off is printed and not fully paid, at a table or the Counter, a refund on A/12 files a corrective of A/12 and then one restating that ticket. Once that ticket is paid, or while its bill is left unpaid, A/12's own ticket gives back only its tip; a table's bill left unpaid can still be reopened first, as the note above says. [docs/superpowers/plans/2026-12-24-c-a2327-correct-both-receipts.md](../superpowers/plans/2026-12-24-c-a2327-correct-both-receipts.md)
+
 **14. Built since your answers: have we done this right?** (added 23 November)
 
 > **2026-11-25:** the till's two buttons for this, Correct invoice and Refund a payment, became one Give money back, PR 2 of [docs/superpowers/plans/2026-11-24-give-money-back.md](../superpowers/plans/2026-11-24-give-money-back.md). The rules below are unchanged.

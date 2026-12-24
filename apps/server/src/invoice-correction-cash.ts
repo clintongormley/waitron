@@ -10,6 +10,7 @@ import {
   decimalToCents,
   type Decimal,
 } from "@waitron/shared";
+import { approvalOfRefunds } from "./advance-reopening.js";
 import { invalid } from "./bill-allocation.js";
 import { receiptCashSources } from "./give-back-read.js";
 import { fillFrom, giveBackRefundOf } from "./give-back-plan.js";
@@ -26,7 +27,7 @@ import {
   moneyOf,
   readInvoiceCorrection,
   uuidOf,
-  type InvoiceCorrectionDeps,
+  type InvoiceCorrectionEndDeps,
   type InvoiceCorrectionView,
 } from "./invoice-corrections.js";
 import { enqueueRefundDrawer } from "./receipt-print.js";
@@ -169,12 +170,13 @@ export async function correctionCashPermission(
 /**
  * Gives `request.amount` of the open correction `correctionId` back in cash with one drawer
  * opening, and, once the money back reaches the correction's gross, files its corrective in the
- * same transaction: a refused filing undoes the cash and the drawer job. A repeat of the same
- * submission answers its first legs.
+ * same transaction, on its refunds' own approval where that is enough
+ * ({@link approvalOfRefunds}), else on `actor.authz`: a refused filing undoes the cash and the
+ * drawer job. A repeat of the same submission answers its first legs.
  */
 export async function giveCorrectionCash(
   tx: Transaction,
-  deps: InvoiceCorrectionDeps,
+  deps: InvoiceCorrectionEndDeps,
   cfg: DeviceRequestConfig,
   correctionId: string,
   ask: CorrectionCashRequest,
@@ -325,7 +327,15 @@ export async function giveCorrectionCash(
   }
 
   if ((await readCorrectionMoney(tx, correctionId)).completed === correction.gross)
-    await fileCorrectionIn(tx, deps, cfg, correctionId, actor.authz, actor.personId, cfg.origin);
+    await fileCorrectionIn(
+      tx,
+      deps,
+      cfg,
+      correctionId,
+      (await approvalOfRefunds(tx, correction)) ?? actor.authz,
+      actor.personId,
+      cfg.origin,
+    );
   return {
     correction: await readInvoiceCorrection(tx, deps.backend, cfg, correctionId),
     refunds,

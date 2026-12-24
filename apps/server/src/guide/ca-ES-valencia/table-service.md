@@ -728,9 +728,18 @@ en va registrar una devolució després de liquidar el compte, encara que conste
 En el tiquet d’una taula que va descomptar pagaments amb tiquet o factura propis, excepte el pagament
 d’una reserva, **Devolució** també pot retornar el que tenen eixos pagaments, després dels pagaments
 propis del tiquet. Els seus tiquets o factures es registren aleshores a zero, i el tiquet de la
-taula es rectifica sense ells. Una vegada que el compte ha descomptat un pagament així,
-**Devolució** en el tiquet o factura propis del pagament només en retorna la propina, tret que el
-compte siga una comanda del Taulell el tiquet de la qual es va emetre sense cap altre pagament.
+taula es rectifica sense ells.
+
+Quan un client ha pagat part del compte amb un tiquet o factura propis, encara pots retornar eixe
+pagament després d’imprimir el compte, sempre que el compte no estiga pagat del tot. Tria
+**Devolució** en el tiquet o factura propis del pagament. Així es retornen els diners i es
+rectifiquen els dos documents, i el compte demana aleshores el nou import. Si el tiquet del compte
+és d’una jornada anterior, et cal **Emet rebuts i factures rectificatius** o el PIN d’algú que tinga
+este permís.
+
+Quan el compte ja s’ha pagat del tot, o s’ha tancat amb **Tanca sense cobrar** o **Ajorna el
+pagament**, **Devolució** en eixe document només retorna la propina del pagament. Per a retornar
+plats o un import quan el compte ja està pagat, utilitza **Devolució** en el tiquet del compte.
 
 Tria un motiu en **Motiu**. Un motiu com **Altre motiu** també demana una nota. Tria **Següent**.
 Si has triat **Plats** i no has marcat cap plat, la llista mostra un missatge en roig.

@@ -32,6 +32,7 @@ import { readPartyFinishReadiness } from "./finish-party-service.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import { stillOwedOnIssuedBill } from "./bill-payment-rows.js";
 import { issuedBillStanding } from "./bill-payment-money.js";
+import { refuseWhileAdvanceCorrectionOpen } from "./bill-advances.js";
 import { isCancelled } from "./cancelled-bill.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { closeReopenedBillFirst } from "./bill-reopen-close.js";
@@ -151,6 +152,8 @@ export async function recordUnpaidDeparture(
   if (issued === undefined && (await ordersWithUnfiredDish(tx, [req.billId])).has(req.billId))
     throw new AppError("unpaid_departure.unfired_dishes", { workingOrderId: req.billId });
   await refuseBillPaymentInFlight(tx, req.billId, bill.status);
+  // Left unpaid, the bill could not take the correction, which would then never file.
+  if (issued !== undefined) await refuseWhileAdvanceCorrectionOpen(tx, req.billId);
   if (await isCancelled(tx, req.billId))
     throw new AppError("unpaid_departure.nothing_outstanding", { partyId });
 

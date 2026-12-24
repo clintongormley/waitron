@@ -31,7 +31,7 @@ import {
 import type { Decimal, ErrorParams, SaleId } from "@waitron/shared";
 import { captureKitchenActivity, type AttendanceRecorder } from "./attendance-capture.js";
 import { invalid } from "./bill-allocation.js";
-import { readBillAdvances } from "./bill-advances.js";
+import { readBillAdvances, refuseWhileAdvanceCorrectionOpen } from "./bill-advances.js";
 import {
   advancesTakenOff,
   linkCardBillPayments,
@@ -309,6 +309,8 @@ async function refuseUndeferrableBill(
   if (issued !== undefined) {
     if (issued.correctsSaleId !== null) throw ineligible("correction");
     await refuseTouchedSale(tx, issued.id, ineligible);
+    // Closed first, the bill could not take the correction.
+    await refuseWhileAdvanceCorrectionOpen(tx, billId);
   }
   return issued;
 }

@@ -27,10 +27,9 @@ export interface PayRefusal {
   reason?: string;
   /** The ticket a payment on account was issued on, which gives it back. */
   invoiceNumber?: string;
-  /** An `advance.taken_off_final_invoice`'s: the table's bill is still being paid. */
+  /** An `advance.taken_off_final_invoice`'s: the bill is not fully paid. */
   finalNotFullyPaid?: true;
-  /** An `advance.taken_off_final_invoice`'s: the table's bill is still being paid and it is
-   * reopened before the money goes back. */
+  /** An `advance.taken_off_final_invoice`'s: the bill is a table's and is not fully paid. */
   reopenBill?: true;
   /** An `invoice_correction.own_money_left`'s or `advance_money_left`'s: what the payments the
    * refund waits for still hold. */

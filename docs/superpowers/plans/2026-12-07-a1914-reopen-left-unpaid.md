@@ -133,6 +133,7 @@ shape. `computeHuella`, chaining, numbering and the append-only triggers are unt
 through the reopened bill, filed. It stays for a Counter order issued unpaid that took a deposit off
 (`reopen-with-advance.test.ts:1077`; `advance-taken-off.test.ts:84-98` builds one), because a Counter
 order cannot be reopened (DA2). The tip exception stays.
+_2026-12-24: A2327 ends that plain refund; see [its plan](2026-12-24-c-a2327-correct-both-receipts.md)._
 
 ## 5. Worked example
 
@@ -306,7 +307,7 @@ read gets `bill.left_unpaid`'s sentence; a clash gets the move's existing `party
 | # | Question | Default | Who |
 | --- | --- | --- | --- |
 | DA1 | Where a reopened bill goes once its party closed | (a) the person picks the counter or a free or seated table; (b) back to its own table, refused when taken. The counter turns a table bill into a Counter order, which cannot be marked Left unpaid or reopened again, and which the end of the day does not issue | decided (a) with the counter, the owner, 7 Dec 21:48: "Offer the Counter (Recommended)" |
-| DA2 | A Counter order issued unpaid with a deposit taken off | (a) keep its plain refund (outside the owner's words); (b) queue Reopen for Counter orders | decided (a), the watcher, 7 Dec 14:42 |
+| DA2 | A Counter order issued unpaid with a deposit taken off | (a) keep its plain refund (outside the owner's words); (b) queue Reopen for Counter orders | decided (a), the watcher, 7 Dec 14:42. **Withdrawn by the watcher, 24 December 2026:** Refund on the deposit corrects both receipts ([A2327](2026-12-24-c-a2327-correct-both-receipts.md)) |
 | DA3 | Permission to reopen a left-unpaid bill | (a) Reopen bill's (`payment.take`); (b) Left unpaid's (`sale.void` with a PIN) | decided (a), the watcher, 7 Dec 14:42: "not a question", Reopen bill keeps `payment.take`, no PIN |
 | DA4 | How `moveBill` takes a bill from a closed party | (i) a narrow option only the reopen sets; (ii) open the bill in the destination party, losing its allergies | decided (i), the watcher (risk trigger), 7 Dec 14:42 |
 

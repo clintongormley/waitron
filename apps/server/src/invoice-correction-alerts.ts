@@ -25,7 +25,9 @@ import {
 import { correctionFilingHeld } from "./correction-filing-hold.js";
 import { recordFilingRefusal, settleReopenedBill } from "./reopened-bill-settle.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
-import { billOfAdvance, fileCorrectionIn, previewOrRefusal } from "./invoice-corrections.js";
+import { approvalOfRefunds } from "./advance-reopening.js";
+import { billOfAdvance } from "./bill-advances.js";
+import { fileCorrectionIn, previewOrRefusal } from "./invoice-corrections.js";
 import { storedDeviceOrigin } from "./request-config.js";
 import type { TenderRefundDeps } from "./tender-refunds.js";
 import { requireEconomicWrite } from "./trading-admission.js";
@@ -144,14 +146,15 @@ export function raiseCorrectionUnfinished(
 }
 
 /**
- * Files the open correction `correctionId` on its opening approval
- * (`{ invoiceCorrectionId }`), under the device that opened it, once its refunds have given all
- * its money back with none pending; does nothing otherwise. Before trying, it checks that the
- * approver is still active and holds `sale.rectify`, and that the filing is not refused for a reason
- * Close could end the correction over; while either fails it attempts no filing. Its corrective
- * goes out as `fileCorrectionIn` sends it for `askedAt`. A refusal, there or from the filing,
- * files nothing, raises `invoice_correction.filing_refused` once per ticket while it is open, and
- * is not thrown. True when this call filed it.
+ * Files the open correction `correctionId` on its refunds' approval where that is enough
+ * ({@link approvalOfRefunds}), else on its opening approval (`{ invoiceCorrectionId }`), under the
+ * device that opened it, once its refunds have given all its money back with none pending; does
+ * nothing otherwise. Before trying, it checks that an opening approval's approver is still active
+ * and holds `sale.rectify`, and that the filing is not refused for a reason Close could end the
+ * correction over; while either fails it attempts no filing. Its corrective goes out as
+ * `fileCorrectionIn` sends it for `askedAt`. A refusal, there or from the filing, files nothing,
+ * raises `invoice_correction.filing_refused` once per ticket while it is open, and is not thrown.
+ * True when this call filed it.
  */
 export async function fileCorrectionAutomatically(
   deps: TenderRefundDeps,
@@ -188,7 +191,8 @@ export async function fileCorrectionAutomatically(
   let refusal: AppError | null;
   let filed = false;
   try {
-    await authorizeApproval(deps.db, { personId: row.authorizedBy, permission: "sale.rectify" });
+    if ((await approvalOfRefunds(deps.db, row)) === undefined)
+      await authorizeApproval(deps.db, { personId: row.authorizedBy, permission: "sale.rectify" });
     const filing = await previewOrRefusal(
       deps.db,
       deps.backend,
@@ -206,7 +210,7 @@ export async function fileCorrectionAutomatically(
           deps,
           cfg,
           correctionId,
-          { invoiceCorrectionId: correctionId },
+          (await approvalOfRefunds(tx, row)) ?? { invoiceCorrectionId: correctionId },
           null,
           askedAt,
         );

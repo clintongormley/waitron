@@ -16,6 +16,7 @@ import {
   type SecretCheck,
 } from "@waitron/identity";
 import { AppError, centsToDecimal, hasCode, type SaleId } from "@waitron/shared";
+import { refundApprovedCorrection, refundApprovesCorrection } from "./advance-reopening.js";
 import { invalid } from "./bill-allocation.js";
 import { correctionPaymentSales } from "./correction-payments.js";
 import { sameCorrectiveDelivery } from "./corrective-delivery.js";
@@ -390,8 +391,9 @@ async function resendRights(
     refund: ask.expected.some((part) => part.kind === "refund"),
     refundCovered,
     extra: ask.expected.some((part) => part.kind === "extra"),
-    correction: stored.correction !== undefined,
     leg: legs.length > 0,
+    rectify:
+      stored.correction !== undefined && !(await refundApprovedCorrection(tx, stored.correction)),
     refundRight: refundPermission(of),
   });
 }
@@ -549,11 +551,11 @@ export async function giveBack(
     into: Transaction,
     reading: TrustedReading,
     part: GiveBackPart,
-    rectify: Authorization,
+    authorization: Authorization,
   ) =>
     openCorrectionPart(into, deps, cfg, reading, saleId, ask, part, {
       personId: who.personId,
-      authorization: rectify,
+      authorization,
     });
 
   if (!cashInstead && !plan.manual && ask.request.way !== "cash")
@@ -562,12 +564,18 @@ export async function giveBack(
         giveBackOnReader(refundDeps, cfg, saleId, ask, {
           personId: who.personId,
           // Each part's transaction asks the rights again, from the person's roles and session as
-          // they are then; the supervisor's PIN checked ahead is not asked again.
-          authorize: async (into, part) => {
+          // they are then; the supervisor's PIN checked ahead is not asked again. A correction's are
+          // judged as of its own opening, which is what its filing stands on.
+          authorize: async (into, part, reading) => {
             const fresh: { refund?: Authorization; rectify?: Authorization } = {};
             const needs: NeededRight[] =
               part.kind === "correction"
-                ? ["sale.rectify", ...(leg > 0 ? [refundRight] : [])]
+                ? [
+                    ...((await refundApprovesCorrection(into, saleId, reading.instant))
+                      ? []
+                      : (["sale.rectify"] as const)),
+                    ...(leg > 0 ? [refundRight] : []),
+                  ]
                 : part.kind === "extra" || granted.refund !== undefined
                   ? [refundRight]
                   : [];
@@ -674,7 +682,7 @@ export async function giveBack(
   }
   let fileAfter: string | null = null;
   if (correction !== undefined) {
-    const opened = await open(tx, reading, correction, granted.rectify!);
+    const opened = await open(tx, reading, correction, granted.rectify ?? granted.refund!);
     if (leg > 0 && manual === null)
       await giveCorrectionCash(
         tx,

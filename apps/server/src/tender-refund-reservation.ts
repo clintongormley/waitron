@@ -20,7 +20,8 @@ import {
   tenders,
   type Transaction,
 } from "@waitron/db";
-import { refusePlainRefundOfAdvance, refuseTakenOffAdvance } from "./advance-taken-off.js";
+import { refuseUncorrectableAdvance } from "./advance-reopening.js";
+import { refusePlainRefundOfAdvance } from "./advance-taken-off.js";
 import type { FiscalBackend, TrustedReading } from "@waitron/fiscal";
 import { authorizeApproval, type Authorization } from "@waitron/identity";
 import { assertReversible, payments } from "@waitron/payments";
@@ -419,15 +420,14 @@ export async function reserveTenderRefund(
   if (emergencyRefundTenders(tx, [saleId]).has(tenderId))
     throw new AppError("tender.refunded_on_another_box", { tenderId });
   // A correction's legs on its own invoice meet the refusal opening one would now; a leg on an
-  // advance its invoice took off is checked by checkCorrectionLeg. No known route issues the table's
-  // invoice while an advance's correction is open (`advance.correction_open`): a guard for one missed.
+  // advance its invoice took off is checked by checkCorrectionLeg.
   if (correctionLink === undefined) await refuseWhileCorrectionOpen(tx, saleId);
   else if (
     !reopenedAdvance &&
     (correctionRead?.correction ?? (await readCorrectionRow(tx, correctionLink.id)))
       .originalSaleId === saleId
   )
-    await refuseTakenOffAdvance(tx, saleId);
+    await refuseUncorrectableAdvance(tx, saleId);
   const returnsPayment = correctionLink === undefined && appliedAmount > 0;
   // The bill has checked its own excess when returning money from a reversed deduction.
   const partPayment = returnsPayment && (await isPartPayment(tx, saleId));

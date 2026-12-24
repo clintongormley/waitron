@@ -52,6 +52,7 @@ import {
   markDelivered,
   setReceiptContact,
 } from "./testing/full-invoice-give-back.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
 import { zonePaymentVenue } from "./testing/zone-payment-venue.js";
 
 /** While `on`, the next reservation of a corrective's delivery throws. */
@@ -101,7 +102,13 @@ function at(minutes: number) {
   v.set(new Date(start + minutes * 60_000).toISOString());
 }
 
-const deps = () => ({ backend: v.backend, clock: v.deps.clock, attendance: recordAttendanceFact });
+const deps = () => ({
+  db: v.db,
+  admission: testTradingAdmission(),
+  backend: v.backend,
+  clock: v.deps.clock,
+  attendance: recordAttendanceFact,
+});
 
 /** A €24.20 ticket paid in cash, its €20.00 correction opened and €15.00 of it given back in cash
  * now. */

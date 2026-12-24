@@ -31,8 +31,10 @@ import {
 } from "./bill-payment-settlement.js";
 import { claimLive, perDatabase } from "./live-in-process.js";
 import { correctionOfLeg } from "./tender-refund-reservation.js";
-import { billOfAdvance, closeInvoiceCorrection } from "./invoice-corrections.js";
-import { openCorrectionOf } from "./invoice-correction-legs.js";
+import { advancesTakenOff } from "./advance-taken-off.js";
+import { billOfAdvance } from "./bill-advances.js";
+import { closeInvoiceCorrection } from "./invoice-corrections.js";
+import { openCorrectionOf, readCorrectionMoney } from "./invoice-correction-legs.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { toTenderRefundView, type TenderRefundDeps } from "./tender-refunds.js";
 import "./errors.js";
@@ -322,7 +324,13 @@ async function recordOutcomeIn(
     const id = await correctionOfLeg(tx, refund.id);
     if (id && id === (await openCorrectionOf(tx, refund.saleId))) {
       const advance = await billOfAdvance(tx, refund.saleId);
-      if (advance && (await isReopenedIn(tx, null, advance.workingOrderId))) {
+      // Left open with nothing back, it would hold its reopened or printed bill's payment.
+      const holdsItsBill =
+        advance !== undefined &&
+        (await readCorrectionMoney(tx, id)).completed === 0 &&
+        ((await isReopenedIn(tx, null, advance.workingOrderId)) ||
+          (await advancesTakenOff(tx, [refund.saleId])).has(refund.saleId));
+      if (holdsItsBill) {
         await closeInvoiceCorrection(
           tx,
           deps,

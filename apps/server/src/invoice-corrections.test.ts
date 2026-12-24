@@ -193,6 +193,8 @@ async function payFor(id: string, parts: readonly (string | { card: string })[],
 }
 
 const deps = (clock: TrustedClock = venue.clock) => ({
+  db: venue.db,
+  admission: testTradingAdmission(),
   backend: venue.backend,
   clock,
   attendance: recordAttendanceFact,

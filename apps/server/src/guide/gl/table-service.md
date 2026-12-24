@@ -782,7 +782,7 @@ desa mesa. Ao cobrar, envíanse os pratos en espera.
 
 ## Devolver diñeiro desde un tícket {#give-money-back}
 
-Nun tícket anterior, escolle **Devolve**. En **Que se devolve?** tes tres opcións.
+Nun tícket anterior, escolle **Devolución**. En **Que se devolve?** tes tres opcións.
 
 - **Pratos**. Marca un prato servido para aplicarlle un desconto. Onde vexas **−** e **+**, úsaos
   para escoller sobre cantas racións calculas o desconto. En **Devolve** aparece de entrada o
@@ -793,17 +793,25 @@ Nun tícket anterior, escolle **Devolve**. En **Que se devolve?** tes tres opci�
   devolución para aplicar o desconto ás servidas. Se queres devolver máis do que valen os pratos
   que escolliches, escolle **Un importe**.
 - **Un importe**. Introduce co teclado o importe en **Devolve**, ata o saldo indicado.
-- **A propina**. Devolve todo ou parte do que o cliente pagou por riba da conta.
+- **Pago de máis**. Devolve todo ou parte do que o cliente pagou por riba da conta.
 
 Tras un cambio de emerxencia, non podes devolver aquí un pagamento se o servidor anterior
 rexistrou unha devolución dese pagamento tras liquidar a conta, aínda que figure como fallida. Podes devolver outros pagamentos da conta.
 
 Se no tícket dunha mesa se descontaron pagamentos con tícket ou factura de seu, agás o dunha
-reserva, con **Devolve** tamén podes devolver o que quede neses pagamentos despois dos do propio
+reserva, con **Devolución** tamén podes devolver o que quede neses pagamentos despois dos do propio
 tícket. Nese caso preséntanse a cero os seus tíckets ou facturas e rectifícase o tícket da mesa
-sen eses pagamentos. Unha vez descontado da conta un pagamento deste tipo, **Devolve** no tícket
-ou factura do pagamento só devolve a propina. A excepción é un pedido de Mostrador cuxo tícket
-se emitiu sen ningún outro pagamento.
+sen eses pagamentos.
+
+Cando un cliente pagou parte da conta cun tícket ou factura de seu, aínda podes devolver ese
+pagamento despois de imprimir a conta, sempre que a conta non estea pagada de todo. Escolle
+**Devolución** no tícket ou factura do pagamento. Así devólvense os cartos e rectifícanse os dous
+documentos, e a conta pide entón o novo importe. Se o tícket da conta é dunha xornada anterior,
+precisas **Emite tíckets e facturas rectificativas** ou o PIN de quen teña ese permiso.
+
+Cando a conta xa está pagada de todo, ou se pechou con **Pecha sen cobrar** ou **Adía o pagamento**,
+**Devolución** nese documento só devolve a propina do pagamento. Para devolver pratos ou un importe
+cando a conta xa está pagada, usa **Devolución** no tícket da conta.
 
 Escolle unha opción en **Motivo**. Algúns motivos, como **Outro**, tamén piden unha nota. Escolle
 **Seguinte**. Se escolliches **Pratos** e non marcaches ningún, verás unha mensaxe en vermello
