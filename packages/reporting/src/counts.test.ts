@@ -106,6 +106,31 @@ describe("computeCloseCounts", () => {
     });
   });
 
+  it("counts a refused correction and its repeat once", async () => {
+    const sale = await seedSale(suite.db, venue, {
+      invoiceNumber: 1,
+      issuedAt: noon,
+      total: "12.10",
+      lines: [line],
+    });
+    const refused = await seedSale(suite.db, venue, {
+      invoiceNumber: 2,
+      issuedAt: noon,
+      total: "-1.21",
+      correctsSaleId: sale,
+      lines: [{ vatRate: "21.00", lineTotal: "-1.00" }],
+    });
+    await seedSale(suite.db, venue, {
+      invoiceNumber: 3,
+      issuedAt: noon,
+      total: "0.00",
+      correctsSaleId: sale,
+      repeatsSaleId: refused,
+      lines: [],
+    });
+    expect(await run()).toEqual({ sales: 1, corrections: 1, voids: 0 });
+  });
+
   it("counts a replaced sale once, on its own day, and a refund of the replacement on the refund's", async () => {
     const original = await seedSale(suite.db, venue, {
       invoiceNumber: 1,

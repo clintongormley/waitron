@@ -32,6 +32,7 @@ import { readOrderRevision } from "./working-order-context.js";
 import { changeCustomer } from "./customer-change.js";
 import { checkAccess } from "./tender-refund-authorization.js";
 import { LIGHTHOUSE } from "./testing/moved-deferred-invoice.js";
+import { repeatRefused } from "./testing/customer-fix.js";
 import { reissue } from "./testing/reissued-receipt.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
 import { clockDayAfter, closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
@@ -660,3 +661,24 @@ it.each([
     });
   },
 );
+
+it("counts the same dishes after a refused correction is issued again, on the closed bill and on it reopened", async () => {
+  const { venue } = current.spec;
+  const { billId } = await taken("Rice pot", "House wine");
+  await print(billId);
+  await reopen(billId);
+  await discount(billId, "Rice pot");
+  const { saleId: refused } = await close(billId);
+  const now = venue.clock.now().instant;
+  const closed = await report(now);
+  expect(closed).toEqual({ "Rice pot": "1.000", "House wine": "1.000" });
+  await reopen(billId);
+  const open = await report(now);
+  await close(billId);
+
+  const { personId: adminId } = await manager();
+  await repeatRefused({ ...venue, deviceId: venue.cfg.origin.deviceId!, adminId }, refused!);
+  expect(await report(now)).toEqual(closed);
+  await reopen(billId);
+  expect(await report(now)).toEqual(open);
+});

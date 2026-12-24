@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import type { Transaction } from "@waitron/db";
+import { lastRepeatOf, type Transaction } from "@waitron/db";
 import {
   decimal,
   MONEY_SCALE,
@@ -99,7 +99,9 @@ function movementQuery(input: { year: number; period: LiquidationPeriod }, invoi
   //
   // `rooted` gives each start the invoice whose day it takes, itself or the invoice it corrects:
   // an ordinary invoice (its own day) or a replacement (its `supply_day`, else its original's own
-  // day). `placed`: each ordinary invoice and non-replacement corrective, with the day its VAT
+  // day). `filed` is the sale whose date a start takes: AEAT holds nothing of a sale it refused, so
+  // the last sale repeating or replacing it, when that is stamped earlier. `placed`: each ordinary
+  // invoice and non-replacement corrective, with the day its VAT
   // first belongs to and the day a void of it takes it off. A replacement's `supply_day`, voided
   // or not, is the second for the invoice it replaces and for each corrective under that invoice,
   // except one voided before the replacement was stamped; a corrective stamped after the
@@ -134,6 +136,9 @@ function movementQuery(input: { year: number; period: LiquidationPeriod }, invoi
       select r.corrects_sale_id from sales r indexed by sales_one_replacement_uq
       where r.replaces_original = 1
       union
+      select r.repeats_sale_id from sales r indexed by sales_one_repeat_uq
+      where r.repeats_sale_id is not null
+      union
       select sv.sale_id from sale_voids sv indexed by sale_voids_voided_at_idx
       where sv.voided_at >= ${bound.from} and sv.voided_at < ${bound.before}
     ),
@@ -143,19 +148,23 @@ function movementQuery(input: { year: number; period: LiquidationPeriod }, invoi
       select c.id from seeds x join sales c indexed by sales_corrects_idx on c.corrects_sale_id = x.id
       where c.replaces_original = 0
     ),
-    rooted(id, corrects_sale_id, issued_at, root_id, day) as (
-      select st.id, st.corrects_sale_id, st.issued_at, root.id, case
+    rooted(id, corrects_sale_id, issued_at, made_day, root_id, day) as (
+      select st.id, st.corrects_sale_id, filed.issued_at, ${issueDay("filed")}, root.id, case
         when root.replaces_original = 1 then coalesce(root.supply_day, ${ownDay("o")})
         else ${ownDay("root")}
       end
       from starts x
       join sales st on st.id = x.id
+      join sales last on last.id = coalesce(${lastRepeatOf(sql`st.id`)},
+        (select r.id from sales r indexed by sales_one_replacement_uq
+          where r.corrects_sale_id = st.id and r.replaces_original = 1), st.id)
+      join sales filed on filed.id = case when last.issued_at < st.issued_at then last.id else st.id end
       join sales root on root.id = coalesce(st.corrects_sale_id, st.id)
       left join sales o on o.id = root.corrects_sale_id
       where st.replaces_original = 0
     ),
-    placed(id, first_day, now_day, moved_by) as (
-      select t.id,
+    placed(id, issued_at, made_day, first_day, now_day, moved_by) as (
+      select t.id, t.issued_at, t.made_day,
         case
           when t.corrects_sale_id is not null and t.issued_at > r.issued_at
           then coalesce(r.supply_day, t.day)
@@ -174,9 +183,9 @@ function movementQuery(input: { year: number; period: LiquidationPeriod }, invoi
         on sv.sale_id = t.id and t.corrects_sale_id is not null
     ),
     m as (
-      select st.id as sale_id, st.corrects_sale_id, st.issued_at,
+      select st.id as sale_id, st.corrects_sale_id, p.issued_at,
         case when st.corrects_sale_id is null then 'invoice' else 'correction' end as kind,
-        1 as branch, 1 as sign, ${issueDay("st")} as made_day, p.first_day as belongs_day,
+        1 as branch, 1 as sign, p.made_day, p.first_day as belongs_day,
         st.vat_breakdown
       from placed p join sales st on st.id = p.id
       union all

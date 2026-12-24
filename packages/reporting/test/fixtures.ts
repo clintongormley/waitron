@@ -173,6 +173,8 @@ export async function seedSale(
       setMenuPart?: string;
     }>;
     correctsSaleId?: SaleId;
+    /** The refused correction this one issues again, with a total of 0.00 and no lines. */
+    repeatsSaleId?: SaleId;
     /** On a receipt's credit, the receipt it cancels when the receipt is made a full invoice. */
     creditsSaleId?: SaleId;
     /** A corrective by replacement: it carries the full amounts and takes `correctsSaleId`'s place. */
@@ -217,6 +219,7 @@ export async function seedSale(
       fiscalBackend: "fake",
       fiscalState: "recorded",
       correctsSaleId: opts.correctsSaleId,
+      repeatsSaleId: opts.repeatsSaleId,
       correctionReason: correctionReasonFor(opts),
       creditsSaleId: opts.creditsSaleId ?? null,
       replacesOriginal: opts.replacesOriginal ?? false,
@@ -226,6 +229,7 @@ export async function seedSale(
     })
     .returning({ id: sales.id });
   const saleId = brandSaleId(row!.id);
+  if (opts.lines.length === 0) return saleId;
   await db.insert(saleLines).values(
     opts.lines.map((line, i) => ({
       saleId,

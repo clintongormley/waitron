@@ -16,7 +16,7 @@ export async function computeCloseCounts(
   const issued = await tx.execute<{ sales: number; corrections: number }>(sql`
     select
       count(*) filter (where s.corrects_sale_id is null) as sales,
-      count(*) filter (where s.corrects_sale_id is not null) as corrections
+      count(*) filter (where s.corrects_sale_id is not null and s.repeats_sale_id is null) as corrections
     from sales s
     where ${issuedSalesClause(window)}
       ${nodeScopeClause(input.nodeIds)}

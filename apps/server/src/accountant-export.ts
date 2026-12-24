@@ -1,6 +1,6 @@
 import { listOutsidePayments, type OutsidePayment } from "./outside-payments-report.js";
 import { stampDate, validatedRangeWindow } from "@waitron/reporting";
-import { readVenueClock } from "@waitron/db";
+import { lastRepeatOf, readVenueClock } from "@waitron/db";
 import {
   and,
   asc,
@@ -568,7 +568,13 @@ export async function readAccountantInvoices(
   const originalId = sql<string | null>`coalesce(${sales.correctsSaleId}, ${sales.creditsSaleId})`;
   // The day the workbook lists the sale under: a replacement goes with the original it repeats; a
   // restatement lists its change on its own issue day, as a correction by differences does.
-  const periodDay = sql<string>`case when ${sales.replacesOriginal} = 1
+  const lastRepeat = lastRepeatOf(sql`${sales.id}`);
+  // A correction AEAT refused and Waitron issued again is listed on the earlier of the two days.
+  const periodDay = sql<string>`case
+    when ${lastRepeat} is not null
+      then min(${civilDate}, (select ${stampDate(sql`again.issued_at`, sql`again.issued_offset_minutes`)}
+        from sales again where again.id = ${lastRepeat}))
+    when ${sales.replacesOriginal} = 1
     then ${saleVatDay({
       replacementSupplyDay: sales.supplyDay,
       supplyDay: original.supplyDay,

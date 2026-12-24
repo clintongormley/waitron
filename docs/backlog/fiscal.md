@@ -1256,7 +1256,9 @@ movement table, which decides how each kind of record moves VAT, and the handove
 asked (the watcher, 2026-11-24): the accountant decides from the workbook, reading across the owner's rule of 2026-11-21 ("leave it up to
 the restaurant and their accountant. Our job then is to provide the information they need to do their
 job"). Deliberate limits:
-a record stamped under a wrong clock counts where its stamp puts it; invoices and voids returned
+a record stamped under a wrong clock counts where its stamp puts it, except one AEAT refused for a
+future date and Waitron issued again: it counts on the earlier of its own date and the last new
+one's; invoices and voids returned
 after a handover count on their own stamps, since nothing records when they arrived; every
 replacement and the invoice it replaces are read whatever their date. The purchases side is not
 covered: a supplier invoice dated in an ended period can still be added, changed or deleted, and

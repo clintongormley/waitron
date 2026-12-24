@@ -1394,6 +1394,38 @@ describe("accountant period selection", () => {
     ]);
   });
 
+  it.each([
+    ["2026-03-31", "2026-03-31"],
+    ["2026-04-02", "2026-04-01"],
+  ])(
+    "lists a correction refused for its date, 1 April, and issued again on %s under %s",
+    async (again, listed) => {
+      const receipt = await seedSale(suite.db, venue, {
+        invoiceNumber: 1,
+        issuedAt: "2026-02-10T10:00:00.000Z",
+        total: "11.00",
+        lines: [{ vatRate: "10.00", lineTotal: "10.00" }],
+      });
+      const refused = await seedSale(suite.db, venue, {
+        invoiceNumber: 2,
+        issuedAt: "2026-04-01T10:00:00.000Z",
+        total: "-5.50",
+        correctsSaleId: receipt,
+        lines: [{ vatRate: "10.00", lineTotal: "-5.00" }],
+      });
+      await seedSale(suite.db, venue, {
+        invoiceNumber: 3,
+        issuedAt: `${again}T10:00:00.000Z`,
+        total: "0.00",
+        correctsSaleId: receipt,
+        repeatsSaleId: refused,
+        lines: [],
+      });
+      expect((await list(listed, listed)).invoices.map((row) => row.id)).toContain(refused);
+      expect((await list("2026-03-01", "2026-04-30")).invoices).toHaveLength(2);
+    },
+  );
+
   it("puts every row in its sale's period, and over both quarters matches the returns and the corrections", async () => {
     const [series] = await suite.db
       .insert(invoiceSeries)
