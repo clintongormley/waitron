@@ -192,7 +192,7 @@ principal, mai la versió per a pantalles fosques.
 Si fas servir el teu propi servidor de correu, els correus de rebuts i factures porten el
 logotip del PDF adjunt. El logotip de rebut del departament té prioritat sobre el del tema en
 ús.
-El correu que avisa que la comanda està a punt fa servir el logotip principal del tema en ús.
+Amb el teu propi servidor de correu, el correu que avisa que la comanda està a punt fa servir el logotip principal del tema en ús.
 
 Canviar o treure el logotip i activar un altre tema afecta el pròxim rebut o factura, encara que
 reimprimeixis una venda anterior. Si el tema no està en ús, no se n’imprimeix el logotip. Si el rebut ja
