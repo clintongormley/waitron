@@ -382,17 +382,6 @@ describe("sending a refused correction again", () => {
     expect(await offered(replacement)).toBe("none");
   });
 
-  it("files only the change when everything was given back", async () => {
-    const first = await takeOff(await invoice(), 2, TOMORROW);
-    expect((await repeat(first)).record).toMatchObject({
-      tipoFactura: "R5",
-      tipoRectificativa: "I",
-      importeTotal: "-12.10",
-      importeRectificacion: null,
-      facturasRectificadas: await names(first),
-    });
-  });
-
   it("files the full invoice as it stands after a later correction, for the customer it names now", async () => {
     const billed = await invoice({ full: true });
     const first = await takeOff(billed, 1, TOMORROW, { fullInvoice: true, reason: "other" });

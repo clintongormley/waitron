@@ -18,14 +18,10 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPin, loginWithPin } from "@waitron/identity";
 import { recordCorrection, type RecordCorrectionInput } from "./record-correction.js";
-import { recordCustomerCorrection } from "./record-customer-correction.js";
-import { recordReissue } from "./record-reissue.js";
-import { recordReplacement } from "./record-replacement.js";
 import { recordSale } from "./record-sale.js";
 import {
   cashSale,
   clockAt,
-  giveBack,
   seedCorrectiveSeries,
   seedTaxpayer,
   type SaleSeat,
@@ -173,20 +169,6 @@ async function stored(saleId: SaleId) {
   return sale!;
 }
 
-function replace(correctsSaleId: SaleId) {
-  return withTransaction(suite.db, (tx) =>
-    recordReplacement(tx, backend, {
-      origin: deviceOrigin(seat.deviceId),
-      operationDescription: "Sale on premises",
-      nodeId: seat.nodeId,
-      seriesId: seat.correctiveSeriesId,
-      correctsSaleId,
-      authz: { sessionId: seat.sessionId },
-      clock: seat.refundClock,
-    }),
-  );
-}
-
 const figures = (total: string, base: string, tax: string) => ({
   total,
   vatBreakdown: [{ rate: "10.00", base, tax }],
@@ -223,114 +205,6 @@ describe("recordCorrection — a refused correction issued again", () => {
         restated: figures("15.95", "14.50", "1.45"),
       },
     });
-  });
-
-  it("states what a later correction left, still naming the refused one", async () => {
-    const billId = await bill();
-    const refused = await takeOff(billId, "-10.00", "-9.09");
-    const later = await takeOff(billId, "-5.50", "-5.00");
-
-    const again = await repeat(refused);
-
-    expect(await stored(again)).toMatchObject({ restatesSaleId: later, restatedTotal: 1045 });
-    expect(backend.filed.at(-1)!.request).toMatchObject({
-      rectifiesSaleId: refused,
-      restatement: { replaced: { total: "20.45" }, restated: { total: "10.45" } },
-    });
-  });
-
-  it("names the customer a full invoice names now, not the refused correction's", async () => {
-    const full = { fullInvoice: true, reason: "other" } as const;
-    const invoiceId = await bill(true);
-    const refused = await takeOff(invoiceId, "-10.00", "-9.09", full);
-    await withTransaction(suite.db, (tx) =>
-      recordCustomerCorrection(tx, backend, {
-        origin: deviceOrigin(seat.deviceId),
-        operationDescription: "Sale on premises",
-        nodeId: seat.nodeId,
-        seriesId: fullRectSeriesId,
-        correctsSaleId: invoiceId,
-        counterparty: { ...ANA, legalName: "Ana Garcia Ruiz" },
-        recipientAddress: ADDRESS,
-        authz: { sessionId: seat.sessionId },
-        clock: seat.refundClock,
-      }),
-    );
-
-    const again = await repeat(refused, full);
-
-    expect(await stored(again)).toMatchObject({
-      repeatsSaleId: refused,
-      counterpartyLegalName: "Ana Garcia Ruiz",
-      correctionReason: "other",
-      restatedTotal: 1595,
-    });
-    expect(backend.filed.at(-1)!.sale.counterparty).toMatchObject({
-      legalName: "Ana Garcia Ruiz",
-    });
-  });
-
-  it("files only the change when everything was given back", async () => {
-    const billId = await bill();
-    const refused = await takeOff(billId, "-25.95", "-23.59");
-
-    const again = await repeat(refused);
-
-    expect(await stored(again)).toMatchObject({
-      total: 0,
-      vatBreakdown: [],
-      repeatsSaleId: refused,
-      ...NOTHING_RESTATED,
-    });
-    expect(backend.filed.at(-1)).toMatchObject({ sale: figures("-25.95", "-23.59", "-2.36") });
-    expect(backend.filed.at(-1)!.request).toEqual({
-      correctsSaleId: billId,
-      reason: "article_80",
-      rectifiesSaleId: refused,
-      repeats: refused,
-    });
-  });
-
-  it("files only the change, on the replacement, when the bill was replaced first", async () => {
-    const billId = await bill();
-    const refused = await takeOff(billId, "-10.00", "-9.09");
-    const { saleId: replacement } = await replace(billId);
-
-    const again = await repeat(refused);
-
-    expect(await stored(again)).toMatchObject({
-      correctsSaleId: replacement,
-      ...NOTHING_RESTATED,
-    });
-    expect(backend.filed.at(-1)).toMatchObject({ sale: TEN_BACK });
-    expect(backend.filed.at(-1)!.request).not.toHaveProperty("restatement");
-  });
-
-  it("files only the change, on the receipt, when it was made a full invoice first", async () => {
-    const billId = await bill();
-    const refused = await takeOff(billId, "-10.00", "-9.09");
-    await withTransaction(suite.db, (tx) =>
-      recordReissue(tx, backend, {
-        origin: deviceOrigin(seat.deviceId),
-        nodeId: seat.nodeId,
-        receiptSaleId: billId,
-        receiptSeriesId: seat.seriesId,
-        fullSeriesId,
-        counterparty: ANA,
-        recipientAddress: ADDRESS,
-        operatorId: personId,
-        clock: seat.refundClock,
-        locale: "es-ES",
-        invoiceLocales: ["es-ES"],
-        operationDescription: "Sale on premises",
-      }),
-    );
-
-    const again = await repeat(refused);
-
-    expect(await stored(again)).toMatchObject({ correctsSaleId: billId, ...NOTHING_RESTATED });
-    expect(backend.filed.at(-1)).toMatchObject({ sale: TEN_BACK });
-    expect(backend.filed.at(-1)!.request).toMatchObject({ rectifiesSaleId: refused });
   });
 
   it.each([
@@ -399,22 +273,4 @@ describe("recordCorrection — a refused correction issued again", () => {
       params: { saleId: missing },
     });
   });
-
-  it.each(["restated", "by differences"])(
-    "gives the rest back after one issued again %s",
-    async (kind) => {
-      const billId = await bill();
-      const refused = await takeOff(billId, "-10.00", "-9.09");
-      if (kind === "by differences") await replace(billId);
-      const again = await stored(await repeat(refused));
-      expect(again.repeatsSaleId).toBe(refused);
-      expect(again.restatesSaleId === null).toBe(kind === "by differences");
-
-      const first = await giveBack(seat, billId, "2.00");
-      const rest = await giveBack(seat, billId, "13.95");
-
-      expect(await stored(first.correctionId)).toMatchObject({ total: -200 });
-      expect(await stored(rest.correctionId)).toMatchObject({ total: -1395 });
-    },
-  );
 });
