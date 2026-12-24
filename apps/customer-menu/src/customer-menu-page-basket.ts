@@ -75,11 +75,15 @@ export async function changedOrder(error: unknown): Promise<Quote | Pause> {
 export async function tableRefusal(error: unknown) {
   if (error instanceof Response && (error.status === 401 || error.status === 410))
     return "visitEnded";
-  if (!(error instanceof Response) || error.status !== 409) return "failed";
+  if (!(error instanceof Response) || ![400, 409].includes(error.status)) return "failed";
   const reply = (await error.json().catch(() => null)) as {
-    error?: { code?: string; params?: { reason?: string } };
+    error?: { code?: string; params?: { reason?: string; field?: string } };
   } | null;
   const code = reply?.error?.code;
+  if (error.status === 400)
+    return code === "request.invalid" && reply?.error?.params?.field === "table.bill"
+      ? "noBill"
+      : "failed";
   if (code === "bill.closed" && reply?.error?.params?.reason === "bill.presented")
     return "bill.presented";
   if (code === "table.seated") return code;

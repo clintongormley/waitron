@@ -34,7 +34,6 @@ import "@waitron/ui/src/components/wt-stepper.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
 import { html, nothing } from "lit";
-
 type Dish = Extract<GuestMember, { kind: "product" }>;
 
 export class GuestBasket {
@@ -898,7 +897,8 @@ export class GuestBasket {
         >${pay ? text.payTotal!.replace("{price}", total) : target ? text.sendKitchen : text.checkOrder}</wt-button
       >
     `;
-    const hasFoot = !!(pass || collectionAt !== undefined) && !closed && availableLines.length > 0;
+    const hasFoot =
+      !!(pass || pay) && !closed && availableLines.length > 0 && result?.what !== "noBill";
     return {
       hasFoot,
       again:

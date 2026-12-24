@@ -4090,9 +4090,14 @@ it.each([false, true, "waiting"])(
     await send.click();
     if (reload === "waiting") {
       await expect.element(page.getByRole("alert")).toBeVisible();
-      read.mockResolvedValueOnce(
-        Response.json({ error: { code: "table.seated", params: {} } }, { status: 409 }),
-      );
+      const original = read.getMockImplementation()!;
+      read.mockImplementation((url, init) => {
+        if (url !== "/_order/api/orders") return original(url, init);
+        read.mockImplementation(original);
+        return Promise.resolve(
+          Response.json({ error: { code: "table.seated", params: {} } }, { status: 409 }),
+        );
+      });
       await send.click();
     }
     const question = page.getByRole("heading", { name: "Which bill is yours?" });
@@ -4151,4 +4156,18 @@ it("withholds a first Send while a paid party waits for food", async () => {
       ordering: { state: "open" },
     }),
   ).toBeUndefined();
+});
+
+it("withholds Send when an apparently free table refuses a first bill", async () => {
+  const { release, sends } = await seatedBasket({ askGuests: true }, "table.seated");
+  const send = page.getByRole("button", { name: "Send to the kitchen" });
+  await expect.element(send).toBeVisible();
+  release(
+    Response.json(
+      { error: { code: "request.invalid", params: { field: "table.bill" } } },
+      { status: 400 },
+    ),
+  );
+  await expect.element(send).not.toBeInTheDocument();
+  expect(sends).toHaveLength(0);
 });
