@@ -39,6 +39,10 @@ describe("boxEmailMessage for backups that stopped and came back", () => {
       { place: "stream", upToDate: true },
     ],
   };
+  const oneFailing = {
+    failing: [{ place: "folder", failingSince: "2026-12-22" }],
+    others: [{ place: "spare", upToDate: true }],
+  };
   const one = { working: [{ place: "off_box", day: "2026-12-25" }], failing: [] };
   const several = {
     working: [...one.working, { place: "cloud", day: "2026-12-24" }],
@@ -50,56 +54,63 @@ describe("boxEmailMessage for backups that stopped and came back", () => {
       "en",
       [
         "Corner Bistro: a backup has stopped working",
-        "Backups are failing:\n\nOff-box storage: last good backup 21 Dec 2026. It refused the box access.\n\nBackup folder: no good backup since at least 22 Dec 2026.\n\nOther backups: Waitron Cloud, last good backup 23 Dec 2026; continuous copy, up to date.",
-        "Corner Bistro: backups are working again",
-        "Working again: Off-box storage, 25 Dec 2026.",
-        "Working again: Off-box storage, 25 Dec 2026; Waitron Cloud, 24 Dec 2026. Still failing: Backup folder, Copy on the spare box.",
+        "Not working:\n\nOff-box storage: last good backup 21 Dec 2026. Access was refused.\n\nBackup folder: failing since at least 22 Dec 2026.\n\nOther backups: Waitron Cloud, last good backup 23 Dec 2026; Continuous copy, up to date.",
+        "Corner Bistro: a backup is working again",
+        "Working again: Off-box storage, last good backup 25 Dec 2026.",
+        "Working again: Off-box storage, last good backup 25 Dec 2026; Waitron Cloud, last good backup 24 Dec 2026. Still failing: Backup folder, Copy on the spare box.",
+        "Not working:\n\nBackup folder: failing since at least 22 Dec 2026.\n\nOther backups: Copy on the spare box, up to date.",
+        "Working again: Off-box storage, last good backup 25 Dec 2026. Still failing: Backup folder.",
       ],
     ],
     [
       "es",
       [
         "Corner Bistro: una copia de seguridad ha dejado de funcionar",
-        "Las copias de seguridad fallan:\n\nAlmacenamiento fuera del servidor: última copia correcta, 21 dic 2026. No permitió el acceso de este servidor.\n\nCarpeta de copias: ninguna copia correcta desde al menos el 22 dic 2026.\n\nOtras copias: Waitron Cloud, última copia correcta, 23 dic 2026; copia continua, al día.",
-        "Corner Bistro: las copias de seguridad vuelven a funcionar",
-        "Vuelve a funcionar: Almacenamiento fuera del servidor, 25 dic 2026.",
-        "Vuelven a funcionar: Almacenamiento fuera del servidor, 25 dic 2026; Waitron Cloud, 24 dic 2026. Siguen fallando: Carpeta de copias, Copia en el servidor de reserva.",
+        "No funcionan:\n\nAlmacenamiento fuera del servidor: última copia correcta el 21 dic 2026. Se rechazó el acceso.\n\nCarpeta de copias: falla al menos desde el 22 dic 2026.\n\nOtras copias: Waitron Cloud, última copia correcta el 23 dic 2026; Copia continua, al día.",
+        "Corner Bistro: una copia de seguridad vuelve a funcionar",
+        "Vuelve a funcionar: Almacenamiento fuera del servidor, última copia correcta el 25 dic 2026.",
+        "Vuelven a funcionar: Almacenamiento fuera del servidor, última copia correcta el 25 dic 2026; Waitron Cloud, última copia correcta el 24 dic 2026. Siguen fallando: Carpeta de copias, Copia en el servidor de reserva.",
+        "No funciona:\n\nCarpeta de copias: falla al menos desde el 22 dic 2026.\n\nOtras copias: Copia en el servidor de reserva, al día.",
+        "Vuelve a funcionar: Almacenamiento fuera del servidor, última copia correcta el 25 dic 2026. Sigue fallando: Carpeta de copias.",
       ],
     ],
     [
       "ca-ES",
       [
         "Corner Bistro: una còpia de seguretat ha deixat de funcionar",
-        "Les còpies de seguretat fallen:\n\nEmmagatzematge fora del servidor: última còpia correcta, 21 de des. 2026. No ha permès l’accés d’aquest servidor.\n\nCarpeta de còpies de seguretat: cap còpia correcta com a mínim des del dia 22 de des. 2026.\n\nAltres còpies: Waitron Cloud, última còpia correcta, 23 de des. 2026; còpia contínua, al dia.",
-        "Corner Bistro: les còpies de seguretat tornen a funcionar",
-        "Torna a funcionar: Emmagatzematge fora del servidor, 25 de des. 2026.",
-        "Tornen a funcionar: Emmagatzematge fora del servidor, 25 de des. 2026; Waitron Cloud, 24 de des. 2026. Continuen fallant: Carpeta de còpies de seguretat, Còpia al servidor de reserva.",
+        "No funcionen:\n\nEmmagatzematge fora del servidor: última còpia correcta el dia 21 de des. 2026. S’ha denegat l’accés.\n\nCarpeta de còpies de seguretat: falla com a mínim des del dia 22 de des. 2026.\n\nAltres còpies: Waitron Cloud, última còpia correcta el dia 23 de des. 2026; Còpia contínua, al dia.",
+        "Corner Bistro: una còpia de seguretat torna a funcionar",
+        "Torna a funcionar: Emmagatzematge fora del servidor, última còpia correcta el dia 25 de des. 2026.",
+        "Tornen a funcionar: Emmagatzematge fora del servidor, última còpia correcta el dia 25 de des. 2026; Waitron Cloud, última còpia correcta el dia 24 de des. 2026. Continuen fallant: Carpeta de còpies de seguretat, Còpia al servidor de reserva.",
+        "No funciona:\n\nCarpeta de còpies de seguretat: falla com a mínim des del dia 22 de des. 2026.\n\nAltres còpies: Còpia al servidor de reserva, al dia.",
+        "Torna a funcionar: Emmagatzematge fora del servidor, última còpia correcta el dia 25 de des. 2026. Continua fallant: Carpeta de còpies de seguretat.",
       ],
     ],
     [
       "ca-ES-valencia",
       [
         "Corner Bistro: una còpia de seguretat ha deixat de funcionar",
-        "Les còpies de seguretat fallen:\n\nEmmagatzematge fora del servidor: última còpia correcta, 21 de des. 2026. No ha permés l’accés d’este servidor.\n\nCarpeta de còpies de seguretat: cap còpia correcta com a mínim des del dia 22 de des. 2026.\n\nAltres còpies: Waitron Cloud, última còpia correcta, 23 de des. 2026; còpia contínua, al dia.",
-        "Corner Bistro: les còpies de seguretat tornen a funcionar",
-        "Torna a funcionar: Emmagatzematge fora del servidor, 25 de des. 2026.",
-        "Tornen a funcionar: Emmagatzematge fora del servidor, 25 de des. 2026; Waitron Cloud, 24 de des. 2026. Continuen fallant: Carpeta de còpies de seguretat, Còpia al servidor de reserva.",
+        "No funcionen:\n\nEmmagatzematge fora del servidor: última còpia correcta el dia 21 de des. 2026. S’ha denegat l’accés.\n\nCarpeta de còpies de seguretat: falla com a mínim des del dia 22 de des. 2026.\n\nAltres còpies: Waitron Cloud, última còpia correcta el dia 23 de des. 2026; Còpia contínua, al dia.",
+        "Corner Bistro: una còpia de seguretat torna a funcionar",
+        "Torna a funcionar: Emmagatzematge fora del servidor, última còpia correcta el dia 25 de des. 2026.",
+        "Tornen a funcionar: Emmagatzematge fora del servidor, última còpia correcta el dia 25 de des. 2026; Waitron Cloud, última còpia correcta el dia 24 de des. 2026. Continuen fallant: Carpeta de còpies de seguretat, Còpia al servidor de reserva.",
+        "No funciona:\n\nCarpeta de còpies de seguretat: falla com a mínim des del dia 22 de des. 2026.\n\nAltres còpies: Còpia al servidor de reserva, al dia.",
+        "Torna a funcionar: Emmagatzematge fora del servidor, última còpia correcta el dia 25 de des. 2026. Continua fallant: Carpeta de còpies de seguretat.",
       ],
     ],
   ] as const)("words both emails in %s", (language, expected) => {
-    const stopped = boxEmailMessage("backup.overdue", language, "Corner Bistro", overdue);
-    const back = boxEmailMessage("backup.resumed", language, "Corner Bistro", one);
-    const severalBack = boxEmailMessage("backup.resumed", language, "Corner Bistro", several);
-    expect([stopped.subject, stopped.text, back.subject, back.text, severalBack.text]).toEqual(
-      expected,
-    );
-  });
-
-  it("says one place is still failing in the singular", () => {
-    const text = boxEmailMessage("backup.resumed", "es", "Corner Bistro", {
-      ...one,
-      failing: [{ place: "folder" }],
-    }).text;
-    expect(text).toContain(" Sigue fallando: Carpeta de copias.");
+    const words = (code: "backup.overdue" | "backup.resumed", facts: object) =>
+      boxEmailMessage(code, language, "Corner Bistro", { ...facts });
+    const stopped = words("backup.overdue", overdue);
+    const back = words("backup.resumed", one);
+    expect([
+      stopped.subject,
+      stopped.text,
+      back.subject,
+      back.text,
+      words("backup.resumed", several).text,
+      words("backup.overdue", oneFailing).text,
+      words("backup.resumed", { ...one, failing: [{ place: "folder" }] }).text,
+    ]).toEqual(expected);
   });
 });

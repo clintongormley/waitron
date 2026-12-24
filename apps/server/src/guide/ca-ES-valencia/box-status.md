@@ -459,7 +459,8 @@ estos casos.
 - Ha eliminat còpies antigues per a fer espai.
 - No s’ha fet una còpia per falta d’espai.
 - Les còpies en un lloc fa un dia que fallen i l’última correcta té més de dos dies. Rebràs un altre
-  correu quan s’hi torne a guardar una còpia.
+  correu quan s’hi torne a guardar una còpia. Si el primer correu no es pot enviar en un dia, el
+  servidor n’envia un de nou amb les dades d’aquell dia. Un reinici no el repetix.
 
 Cada persona rep un correu per problema en la seua llengua o, si no n’ha triat cap, en la del
 local. Si falta connexió a internet o el servidor de correu rebutja l’enviament, per exemple

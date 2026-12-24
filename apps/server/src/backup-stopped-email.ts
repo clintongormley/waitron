@@ -28,7 +28,7 @@ type Place = keyof (typeof BACKUP_STOPPED_EMAIL_WORDS)["en"]["places"];
 
 /** Days are `YYYY-MM-DD` in the venue's zone. Waitron Cloud refuses any other shape: a failing
  * entry has `lastGood` or `failingSince`, another place `lastGood`, and the continuous copy
- * `upToDate`. */
+ * and the copy on the spare box `upToDate`. */
 interface BackupState {
   place: Place;
   lastGood?: string;
@@ -58,22 +58,22 @@ export function backupEmailWords(
       ? []
       : [fillTemplate(places.length === 1 ? one : many, { places: places.join(gap) })];
   const name = ({ place }: { place: Place }) => words.places[place];
+  const state = ({ lastGood, failingSince }: Omit<BackupState, "place">) => {
+    const day = lastGood ?? failingSince;
+    if (day === undefined) return words.upToDate;
+    const template = lastGood === undefined ? words.failingSince : words.lastGood;
+    return fillTemplate(template, { date: receiptDay(day, locale) });
+  };
   if (facts.code === "backup.resumed") {
-    const working = facts.working.map((at) => `${name(at)}, ${receiptDay(at.day, locale)}`);
+    const working = facts.working.map((at) => `${name(at)}, ${state({ lastGood: at.day })}`);
     const text = [
       ...list(words.working, working, "; "),
       ...list(words.failing, facts.failing.map(name), ", "),
     ];
     return { subject: words.resumedSubject, text: text.join(" ") };
   }
-  const state = ({ lastGood, failingSince }: BackupState) => {
-    const day = lastGood ?? failingSince;
-    if (day === undefined) return words.upToDate;
-    const template = lastGood === undefined ? words.failingSince : words.lastGood;
-    return fillTemplate(template, { date: receiptDay(day, locale) });
-  };
   const text = [
-    words.heading,
+    words.heading[facts.failing.length === 1 ? 0 : 1],
     ...facts.failing.map(
       (at) => `${name(at)}: ${state(at)}.` + (at.refused ? ` ${words.refused}` : ""),
     ),
@@ -269,12 +269,7 @@ export function createBackupWatch(
         const others = ids
           .filter((id) => !failing.includes(id) && places[id]?.lastGood !== undefined)
           .map(dated);
-        if (upToDate)
-          others.push(
-            "toSpare" in stream
-              ? { place: "spare", lastGood: day(nowIso) }
-              : { place: "stream", upToDate },
-          );
+        if (upToDate) others.push({ place: "toSpare" in stream ? "spare" : "stream", upToDate });
         await queue(
           OVERDUE_KEY + episode,
           recipients.map(({ personId }) => personId),

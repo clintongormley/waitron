@@ -198,7 +198,7 @@ async function off(ms: number): Promise<void> {
 
 const subjects = () => sent.map((message) => message.subject);
 const STOPPED = `${VENUE}: a backup has stopped working`;
-const BACK = `${VENUE}: backups are working again`;
+const BACK = `${VENUE}: a backup is working again`;
 const rows = () => suite.db.select().from(outgoingMail).orderBy(asc(outgoingMail.seq));
 
 beforeEach(async () => {
@@ -243,7 +243,7 @@ describe("when a backup has stopped", () => {
       {
         to: "ben@example.test",
         subject: STOPPED,
-        text: "Backups are failing:\n\nOff-box storage: last good backup 21 Dec 2026. It refused the box access.",
+        text: "Not working:\n\nOff-box storage: last good backup 21 Dec 2026. Access was refused.",
       },
     ]);
   });
@@ -292,7 +292,7 @@ describe("when a backup has stopped", () => {
     await run({ bucket: "ok" });
     await on(DAY);
     expect(subjects()).toEqual([STOPPED, BACK]);
-    expect(sent[1]!.text).toBe("Working again: Off-box storage, 26 Dec 2026.");
+    expect(sent[1]!.text).toBe("Working again: Off-box storage, last good backup 26 Dec 2026.");
   });
 
   it("puts places failing together in one email, and a later one in a second", async () => {
@@ -305,12 +305,12 @@ describe("when a backup has stopped", () => {
       await run({ primary: "fails", bucket: "refused", cloud: "ok" });
     }
     expect(sent.map((message) => message.text)).toEqual([
-      "Backups are failing:\n\nBackup folder: last good backup 21 Dec 2026.\n\nOff-box storage: last good backup 21 Dec 2026. It refused the box access.\n\nOther backups: Waitron Cloud, last good backup 22 Dec 2026.",
+      "Not working:\n\nBackup folder: last good backup 21 Dec 2026.\n\nOff-box storage: last good backup 21 Dec 2026. Access was refused.\n\nOther backups: Waitron Cloud, last good backup 22 Dec 2026.",
     ]);
     await run({ primary: "ok", bucket: "refused", cloud: "fails" });
     expect(sent[1]).toMatchObject({
       subject: BACK,
-      text: "Working again: Backup folder, 24 Dec 2026. Still failing: Off-box storage.",
+      text: "Working again: Backup folder, last good backup 24 Dec 2026. Still failing: Off-box storage.",
     });
     for (let day = 0; day < 3; day++) {
       await on(DAY);
@@ -320,7 +320,7 @@ describe("when a backup has stopped", () => {
     expect(sent[2]!.text).toContain("Waitron Cloud: last good backup 24 Dec 2026.");
     await run({ primary: "ok", bucket: "ok", cloud: "ok" });
     expect(sent[3]!.text).toBe(
-      "Working again: Off-box storage, 27 Dec 2026; Waitron Cloud, 27 Dec 2026.",
+      "Working again: Off-box storage, last good backup 27 Dec 2026; Waitron Cloud, last good backup 27 Dec 2026.",
     );
   });
 
@@ -361,7 +361,7 @@ describe("when a backup has stopped", () => {
     expect(sent).toEqual([]);
     await on(HOUR);
     expect(sent[0]!.text).toBe(
-      "Backups are failing:\n\nOff-box storage: no good backup since at least 21 Dec 2026.",
+      "Not working:\n\nOff-box storage: failing since at least 21 Dec 2026.",
     );
   });
 
@@ -382,17 +382,12 @@ describe("when a backup has stopped", () => {
     ids = [];
     await check();
     await on(DAY + HOUR);
-    expect(sent[0]!.text).toBe(
-      "Backups are failing:\n\nOff-box storage: last good backup 21 Dec 2026.",
-    );
+    expect(sent[0]!.text).toBe("Not working:\n\nOff-box storage: last good backup 21 Dec 2026.");
   });
 
   it.each([
-    [{ state: "streaming", lagMs: 1000 }, " continuous copy, up to date."],
-    [
-      { state: "streaming", lagMs: 1000, toSpare: true },
-      " Copy on the spare box, last good backup 24 Dec 2026.",
-    ],
+    [{ state: "streaming", lagMs: 1000 }, " Continuous copy, up to date."],
+    [{ state: "streaming", lagMs: 1000, toSpare: true }, " Copy on the spare box, up to date."],
     [{ state: "streaming", lagMs: 16 * 60_000 }, undefined],
   ])("names the continuous copy only while it is up to date: %o", async (view, words) => {
     stream = view as never;
@@ -492,7 +487,7 @@ describe("when email does not work", () => {
     mailUp = true;
     await on(HOUR);
     expect(subjects()).toEqual([STOPPED]);
-    expect(sent[0]!.text).toContain("It refused the box access.");
+    expect(sent[0]!.text).toContain("Access was refused.");
   });
 
   it("sends neither email when backups work first", async () => {
