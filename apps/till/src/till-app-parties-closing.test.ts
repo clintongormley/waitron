@@ -1954,7 +1954,11 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
      * else ordinary ones first. `after` is how a refund ends: "unfiled" or "pending". */
     async function finished(
       bills: { id: string; pays: Pay[]; extra: number }[],
-      { after = "", may = ["take-cash", "hand-keyed-card-payment"] } = {},
+      {
+        after = "",
+        may = ["take-cash", "hand-keyed-card-payment"],
+        ...overrides
+      }: { after?: string; may?: string[]; [method: string]: unknown } = {},
     ) {
       const box = { after, finished: false };
       const over = new Map(bills.map(({ id, extra }) => [id, extra]));
@@ -2060,10 +2064,12 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
             };
             refunds.push(refund);
             if (!pending) over.set(id, over.get(id)! - Math.round(Number(ask.appliedAmount) * 100));
-            return { balance: balance(id), refund };
+            const receipt = box.after === "listed" && { receipt: { way: "listed" } };
+            return { balance: balance(id), refund, ...receipt };
           },
         ),
         keepOverpaidAsTip: vi.fn(async (id: string) => settle(id)),
+        ...overrides,
       });
       await openFinish(el);
       return { el, settle };
@@ -2084,6 +2090,12 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       vi
         .mocked(api.refundBillPayment)
         .mock.calls.map(([id, pay, ask]) => [id, pay, ask.appliedAmount]);
+    /** The message at the top, once it stays until staff close it. */
+    const atTheTop = (el: TillApp) => {
+      const notice =
+        el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>("[data-nfc-notice]");
+      return notice?.open && notice.duration === 0 ? notice.message : "";
+    };
     /** Closed by the third ask of Finish, with nothing left on screen. */
     async function expectClosed(el: TillApp) {
       await expect.poll(() => tableOrder(el)).toBeNull();
@@ -2100,6 +2112,26 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       await giveBackOverpaid(el);
       await expectClosed(el);
       expect(sent()).toEqual([["wo-4", "account", "7.80"]]);
+      await expect.poll(() => atTheTop(el)).toBe("Refunded €7.80 in cash.");
+    });
+
+    it("opens the corrected receipt that went no way, though the table closes first", async () => {
+      let read!: () => void;
+      const getFiledTicket = vi.fn(
+        () => new Promise((resolve) => (read = () => resolve(saleResult))),
+      );
+      const { el } = await finished(oneBill(), { after: "listed", getFiledTicket });
+      await choose(el, true);
+      await giveBackOverpaid(el);
+      await expectClosed(el);
+      read();
+      const said = () =>
+        el
+          .shadowRoot!.querySelector("till-settlement-document-dialog")
+          ?.shadowRoot!.querySelector("[data-refund-outcome]:has(+ [data-undelivered])")
+          ?.textContent!.trim();
+      await expect.poll(said).toBe("Refunded €7.80 in cash.");
+      expect(atTheTop(el)).toBe("");
     });
 
     it("offers less on a device that may not give money back to the payment on account", async () => {

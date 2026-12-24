@@ -287,22 +287,25 @@ export class FinishTable {
       );
   }
 
-  refundClosed(billId: string): void {
+  async refundClosed(billId: string): Promise<boolean> {
     const open = this.#overpaid;
-    if (!open?.refunding || !open.balances.has(billId) || !this.#overpaidCurrent(open)) return;
+    if (!open?.refunding || !open.balances.has(billId) || !this.#overpaidCurrent(open))
+      return false;
     open.refunding = false;
-    void this.#refreshOverpaid(open).then(() => this.#finishOnceSettled(open));
+    await this.#refreshOverpaid(open);
+    return this.#finishOnceSettled(open);
   }
 
-  async #finishOnceSettled(open: OverpaidFinish): Promise<void> {
-    if (!open.thenFinish || this.#overpaid !== open || !this.#overpaidCurrent(open)) return;
+  async #finishOnceSettled(open: OverpaidFinish): Promise<boolean> {
+    if (!open.thenFinish || this.#overpaid !== open || !this.#overpaidCurrent(open)) return false;
     if (open.retry || open.error !== "" || shownBills(this.host.partyBills).some(finishWaitsOn))
-      return;
-    if ([...open.balances.values()].some((balance) => overpaidOf(balance ?? null) !== null)) return;
+      return false;
+    if ([...open.balances.values()].some((left) => overpaidOf(left ?? null) !== null)) return false;
     this.#overpaid = undefined;
     this.host.update();
     // A bill still open with nothing over waits for the box to file its correction.
     if (open.balances.size === 0) await this.onFinishTable();
+    return this.host.orderParty === null;
   }
 
   /** Finish took the dishes off and left the table open for the money to go back. */
