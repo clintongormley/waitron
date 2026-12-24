@@ -1,0 +1,126 @@
+# A2333 · Give back more of the same advance while its bill is reopened
+
+Branch `fix/c-a2333-second-advance-refund`, from main `280095271b`. One pull request. FISCAL: lane L reads it, the owner lands it.
+"Advance" = a payment with its own receipt, later taken off the table's bill. "Ran" = run on main today. "Read" = code only.
+
+## Outcome
+
+The box accepts more than one refund of the same advance on a reopened bill. The till's refund window does not offer an advance yet (`till-bill-refund.ts:91-104` leaves it out; planned in `2026-12-08-f-overpaid-advance-correction.md`), so staff gain nothing to press until that step is built. When the money is right the bill closes by itself, and the advance's receipt is corrected once, for everything given back.
+
+**Today (ran, `apps/server`, cash):** a Grill for two and a Burger, €40.00 paid as an advance, the rest in cash, bill reopened. Take €20.00 off the Grill, refund €5.00 of the advance: accepted. Take €5.00 off the Burger, refund €5.00 more of the advance: refused, `invoice_correction.already_open`, "A refund on this receipt is already under way", though none is. The bill stays open, €20.00 overpaid.
+
+**Not as bad as the queue says:** staff can still return the excess from the other payment, when the bill has one that can be refunded. Read: the two limits below mean that the other payments can cover it. Seed 663288 itself passes on today's main with lane C's copy of the script, so the test is the hand case above, not the seed.
+
+## Reuse search
+
+`rg` in `apps/server/src`, `packages/core/src`, `packages/db` for `refuseWhileCorrectionOpen`, `openCorrectionOf`, `openReopenedAdvanceCorrection`, `correctionLeft`, `.gross`, `waitingAdvance`, `advanceCorrectionId`.
+
+| Found | Used? |
+| --- | --- |
+| The open correction the first refund made (`invoice_corrections`), which can hold many refunds (`invoice_correction_refunds`) | **Used**: the second refund joins it. A fresh reader built and ran this route |
+| `fileCorrectionIn` files what the completed refunds add up to, not the amount first asked | **Used as is** |
+| `waitingAdvanceRefundSql` adds every completed refund of an open correction | **Used as is** |
+| One correction per refund, each filed at the close | Not used: the database allows one open correction per receipt, and the guest would get two corrected receipts |
+| Letting `invoice_corrections.gross` change | Not used: the trigger forbids it, and a new trigger means a database reset |
+
+No screen, word or button changes. Reads the 8 December one refund window design, O19: "Pay, Refund … work on a reopened bill as on any bill".
+
+## What changes
+
+`gross` on an open correction stays what the first refund asked. What has been given back is the sum of its refunds, which can now be more.
+
+A joined refund meets every check the first one met (`checkCorrectionOpenable`), for the whole amount, before money moves. It does not rely on `checkLegFileable`, which lets a receipt that can never be corrected pass.
+
+| File | Change |
+| --- | --- |
+| `apps/server/src/bill-refunds.ts` | A further refund of a reopened advance joins the open correction instead of opening another. Delete the check that a first refund must leave no more than the other payments hold (`left > 0`, "Each advance can have only one open correction") |
+| `apps/server/src/reopened-advance-correction.ts` (new) | `openReopenedAdvanceCorrection` moves here, because `invoice-corrections.ts` is at 997 of 1,000 lines. It finds the open correction first. For it, in this order: refuse while one of its refunds is pending; refuse `bill.refund_exceeds_payment` when the advance holds less than the new amount, naming what it holds; then the opening checks for what is already back **plus** the new amount |
+| `apps/server/src/invoice-corrections.ts` | The opening checks take a joined refund. The view's `left` never goes below 0, and its `gross` is never less than completed plus pending |
+| `apps/server/src/bill-balance.ts` | What an advance shows as refundable leaves out the refunds waiting in its open correction. Today it still shows the whole advance after a refund. `netApplied` itself does not change: the bill's money reads it, and `waitingAdvanceRefundSql` counts the same refunds |
+| `apps/server/src/invoice-correction-legs.ts` | `correctionLeft` never below 0. The leg check is told that the filing checks have run and how much the joined refund may take |
+| `apps/server/src/bill-advances.ts` | `refuseBelowAdvances`: delete the part that refuses a discount or cancellation because a correction is waiting. A booking's money is still protected (`advance.exceeds_bill`) |
+| `apps/server/src/reopened-bill-settle.ts`, `invoice-correction-alerts.ts` | "All the money is back" becomes completed **at least** `gross`; the alert names what was really given back |
+| `apps/server/src/tender-refund-sends.ts` | When a card refund fails, drop the correction only if nothing on it has completed. Today's code would throw `still_correctable` after an earlier completed refund, so the failure could never be recorded and the refund would stay pending |
+| `packages/core/src/correction-reopen.ts` | `authorizeAdvanceRefund` accepts the advance's correction when: it has at least one completed refund and none pending; every refund of it that has not failed is of the named payment; and the corrective equals their **sum**. Today it wants one refund equal to `gross`. The approver is the last refund's, by row order |
+| `packages/core/src/record-correction.ts:152` | The comment on the exact refund says the new rule |
+| `apps/server/src/tender-refund-reservation.ts` | Passes on what the joined refund may take, if it cannot be done through its existing `correctionRead` |
+
+**The core check stays as strict:** the corrective must equal, to the cent, money that people with the right approved and that has gone back. Any other amount, payment or receipt is still refused.
+
+**Who approved:** each refund keeps its own approver on its own row. The corrective names one person; the last to approve.
+
+## What is filed
+
+Example in tests: a €25.00 bill, €20.00 advance, €5.00 cash; receipts 20.00 and 5.00.
+
+| Case | Filed at the close, in order |
+| --- | --- |
+| €9.00 off; advance refunds 4.00, then cash 5.00 (today) | advance −4.00; bill −5.00. **Unchanged** |
+| €9.00 off; advance refunds 3.00, then 6.00 | one advance correction of −9.00; bill as the cut leaves it. Kept = declared = 16.00 |
+| €9.00 off, 4.00 back; €3.00 more off, 8.00 back | one advance correction of −12.00; kept = declared = 13.00 |
+
+One correction per receipt, one close, nothing filed before it. The reader ran the second and third rows on a prototype.
+
+**Other readers of `gross`, unchanged (read):** `invoice-correction-cash.ts:261,273,327` refuses a reopened advance's correction, with nothing left to give, which is why `left` must not go below 0; `correction-approval.ts:53` is not used for a reopened advance.
+
+## Tests, failing first
+
+In `apps/server/src/reopened-bill-money.test.ts` (or a new file beside it) through the bill's refund route:
+
+| Test | Assertion that fails if the behaviour goes |
+| --- | --- |
+| Cut, refund, cut, refund, for cash, keyed card and reader | second answer 200; bill `settled`; one filed correction on the advance for the sum; kept = declared |
+| Two advances, each refunded twice | each has one correction for its own sum |
+| Second reader refund declined, then given in cash | first still counts; the failure is recorded; then one correction for the sum |
+| Second reader refund unanswered: a third press, and closing the bill | refused while it is pending; the late answer then files once |
+| Same press repeated after each refund | same answer, no new refund |
+| Close refused after the second refund, then retried by the background check | alert names the sum; then files once and clears |
+| Whole advance given back in two refunds | closes, with a dish cut; if nothing else on the bill changed, #6999 (open) is what lets it close |
+| Background check between the two refunds | files nothing |
+| Core: two completed refunds summing to the amount; one of them pending; the amount of one alone; more than the sum | accepted; refused `no_advance_refund` three times |
+| **Still refused:** more than the bill's excess; more than the advance holds; on a closed bill's advance | `bill.overpaid_changed`; `bill.refund_exceeds_payment` naming what is left; as today |
+| What the bill shows for the advance after each refund, and while one is pending | refundable falls by what is back or pending; what the bill is overpaid does not change |
+| A receipt that can no longer be corrected after the first refund | the second is refused before money moves |
+
+Then lane L's random sequences (scripts in `~/waitron-campaign-c/receipts/a2327/prototype/`): 110 from 990017 and 110 with tables from 5150, before and after.
+
+## Changed test checks
+
+| Where | Before | After | Why |
+| --- | --- | --- | --- |
+| `reopened-bill-money.test.ts:1042` | a first refund of 3.00 of a 9.00 excess is refused | accepted; the rest follows | the limit existed only because a second refund was impossible |
+| `reopened-bill-money.test.ts:~630` | taking another dish off is refused `already_open` while a correction waits | allowed; the bill then asks for the rest back | same |
+
+No core case pins "one refund equal to the amount" against a sum, so the core tests above are new.
+
+Golden huella and inmutabilidad stay unedited.
+
+## Limits
+
+- `bill.dish_holds_goodwill` can still refuse a close after goodwill given before the reopening. That fault is on main (seed 527804); an advance refund can now be waiting when it happens (seed 535723).
+- The alert for a refused close keeps the amount of the first refusal if more is given back later. It clears when the correction files.
+- #6999 also changes `record-correction.ts`; whichever lands second rebases.
+- A real card, a real browser and the papers were not tried when this was written.
+- A2327 is a separate pull request; it files at once and leaves no correction waiting.
+
+```
+Land-check:
+product: 40-130
+tests: 180-380
+files:
+- apps/server/src/reopened-advance-correction.ts
+- apps/server/src/bill-balance.ts
+- packages/core/src/correction-reopen.ts
+- packages/core/src/record-correction*.test.ts
+- packages/core/src/record-correction.ts
+- apps/server/src/bill-refunds.ts
+- apps/server/src/bill-advances.ts
+- apps/server/src/invoice-corrections.ts
+- apps/server/src/invoice-correction-legs.ts
+- apps/server/src/invoice-correction-alerts.ts
+- apps/server/src/reopened-bill-settle.ts
+- apps/server/src/reopened-*.test.ts
+- apps/server/src/tender-refund-sends.ts
+- apps/server/src/tender-refund-reservation.ts
+- docs/superpowers/plans/2026-12-24-c-a2333-second-advance-refund.md
+```
