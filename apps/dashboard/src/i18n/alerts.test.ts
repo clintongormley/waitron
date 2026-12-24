@@ -45,6 +45,15 @@ it("formats the archive date in a Galician backup alert", () => {
   expect(words).toContain(formatAbsoluteDate(day, "gl-ES"));
 });
 
+it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "names the refused correction, then the one issued again (%s)",
+  (locale) => {
+    const params = { number: "R/25", newNumber: "R/26" };
+    const words = alertMessage("fiscal.correction_issued_again", params, locale);
+    expect(words).toMatch(/AEAT.* R\/25 .*Waitron.* R\/26\.$/);
+  },
+);
+
 it("registers the dashboard's alert wording on import", () => {
   expect(hasAlertMessage("payment.refund_unresolved")).toBe(true);
   expect(alertMessage("payment.refund_unresolved", { amount: "12.50" }, "en")).toBe(
@@ -283,6 +292,8 @@ const UNMARKED_SLOTS: readonly string[] = [
   "invoice",
   "mensaje",
   "minutes",
+  "newNumber",
+  "number",
   "numSerieFactura",
   "orderNumber",
   "paymentRef",

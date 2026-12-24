@@ -28,6 +28,7 @@ const INCIDENT_CODE_SOURCES = [
   "apps/server/src/closed-station-alert.ts",
   "apps/server/src/dish-not-sent-alert.ts",
   "apps/server/src/invoice-correction-alerts.ts",
+  "apps/server/src/refused-correction-job.ts",
   "apps/server/src/reopened-bill-settle.ts",
   "apps/server/src/reset-alert.ts",
   "apps/server/src/return-payment-differences.ts",
@@ -52,11 +53,14 @@ const INCIDENT_CODE_SOURCES = [
 
 /** Dotted literals in those files that are thrown, logged or name a permission, never recorded. */
 const NOT_RECORDED = new Set([
+  "authorization.not_permitted",
   "bill.refund_in_progress",
   "bill.reopened_close_refused",
   "chain.append_contention",
   "fiscal.chain_handed_over",
   "fiscal.record_invalid",
+  "fiscal.refused_correction_not_issued",
+  "fiscal.refused_corrections",
   "fiscal.remedy_disabled",
   "fiscal.remedy_invalid",
   "fiscal.remedy_request_invalid",

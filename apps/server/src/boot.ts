@@ -167,6 +167,7 @@ import {
 import { readModuleConfig, modulesForMigration } from "./module-config.js";
 import { loadConfig, resolveDutyTimings, LOG_MAX_BYTES, LOG_MAX_FILES } from "./config.js";
 import { refuseUnreleasedBuild } from "./release-check.js";
+import { refusedCorrectionJob } from "./refused-correction-job.js";
 import { replacementDelivery } from "./replacement-delivery.js";
 import { assertDeploymentMatches } from "./deployment-guard.js";
 import { createDeploymentHolders } from "./deployment-holders.js";
@@ -3544,6 +3545,7 @@ async function bootServer(
   });
   correction.addAnchor(clockWatch);
   jobRunner.add(clockWatchJob(clockWatch, CLOCK_WATCH_MS));
+  jobRunner.add(refusedCorrectionJob(routeCtx, nodeBackend, clockWatch, filesRecords, log));
   monthCloseClockUnconfirmed = () => startClockHolds() || clockWatch.hasUncheckedJump();
   if (workforceEnabled) jobRunner.wake("attendance.end_of_day");
   const paymentsEnabled = enabledAtStart.some((module) => module.name === "payments");

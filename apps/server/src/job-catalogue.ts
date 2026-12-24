@@ -15,6 +15,7 @@ export const JOB_CATALOGUE = {
   },
   "menu.activation": stop,
   "receipt.owed": stop,
+  "fiscal.refused_corrections": stop,
   "bills.close_of_day": stop,
   "collection.release": stop,
   "fiscal.tamper_watch": {
