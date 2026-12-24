@@ -200,7 +200,6 @@ it.each([
   ["reader", "16.50", "order.payment_in_flight"],
   ["refund", "10.00", "bill.refund_in_progress"],
   ["reopened", "20.00", "bill.closed"],
-  ["draft", "20.00", "bill.unsent_dishes"],
 ] as const)(
   "refuses Everything before calling the provider for a bill with %s",
   async (kind, toBill, code) => {
@@ -230,16 +229,23 @@ it.each([
         ).status,
       ).toBe(200);
     }
-    if (kind === "draft")
-      await inTx(venue, (tx) =>
-        saveDraftForTest(tx, partyId, venue.operatorId, {
-          billId,
-          draftId: null,
-          revision: 0,
-          lines: [{ ...line, options: [], extras: [], note: null, courseId: null, makeAt: null }],
-        }),
-      );
     expect(await write(payer.pass, press, origin)).toMatchObject({ status: 409, error: { code } });
     expect(initiate).not.toHaveBeenCalled();
   },
 );
+
+it("offers checkout for sent dishes while a waiter has a draft", async () => {
+  const { venue, billId, partyId, payer, write, origin, press, page } = await checkout();
+  const line = { menuItemId: venue.offerFor("Octopus"), quantity: "1" };
+  await inTx(venue, (tx) =>
+    saveDraftForTest(tx, partyId, venue.operatorId, {
+      billId,
+      draftId: null,
+      revision: 0,
+      lines: [{ ...line, options: [], extras: [], note: null, courseId: null, makeAt: null }],
+    }),
+  );
+  expect(await write(payer.pass, press, origin)).toMatchObject({
+    payment: { state: "waiting", payUrl: page.url, amount: "20.00" },
+  });
+});

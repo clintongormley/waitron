@@ -1,5 +1,4 @@
 import { reopenedColumn } from "./reopened-party-guard.js";
-import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { refusePaymentInFlight } from "./working-order-edit-state.js";
 import { storeSentReceiptLanguage } from "./till-sale.js";
 import type { KeyRing } from "@waitron/credentials";
@@ -177,7 +176,6 @@ export async function reserveOnlinePayment(
           });
       }
       if (visit) {
-        await assertBillHasNoUnsent(tx, workingOrderId);
         await refusePaymentInFlight(tx, [workingOrderId]);
         await storeSentReceiptLanguage(tx, workingOrderId, order!, visit.language);
       }
@@ -650,12 +648,7 @@ export function collectionPaymentWriter(
         (error.code === "bill.payments_received" || error.code === "working_order.not_open")
       )
         return { status: 409, error: { code: "bill.closed", params: { billId: workingOrderId } } };
-      if (
-        table &&
-        ["bill.unsent_dishes", "bill.refund_in_progress", "order.payment_in_flight"].includes(
-          error.code,
-        )
-      )
+      if (table && ["bill.refund_in_progress", "order.payment_in_flight"].includes(error.code))
         return { status: 409, error: { code: error.code, params: { billId: workingOrderId } } };
       if (hasCode(error, "bill.allocation_changed")) {
         const toBill = error.params.preview.applied;

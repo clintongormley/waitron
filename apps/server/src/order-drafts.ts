@@ -629,7 +629,7 @@ export async function takeOverDraft(
       const billId = uuid(draft.billId, "billId");
       if (expectedEdit.billId !== billId) throw invalid("expectedEdit.billId");
       await requireBillOfParty(tx, partyId, billId);
-      await refusePaymentInFlight(tx, [billId]);
+      await refusePaymentInFlight(tx, [billId], "fixed-online-allowed");
       const edit = await transferBillEditor(tx, billId, operatorId, expectedEdit);
       if (draft.ownerId !== operatorId) {
         const at = nowIso();

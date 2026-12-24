@@ -1940,9 +1940,9 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
     await db.insert(saleSettlements).values({ saleId, settledAt: AT });
     const link = (advanceSaleId: string, billPaymentId: string) =>
       db.insert(billAdvances).values({ workingOrderId: billId, advanceSaleId, billPaymentId });
-    const email = (requestKey: string, address = recipient) =>
+    const email = (requestKey: string, address = recipient, target = saleId) =>
       db.insert(invoiceDeliveries).values({
-        saleId,
+        saleId: target,
         requestKey,
         generation: 1,
         medium: "email",
@@ -1951,6 +1951,12 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
         status: "queued",
       });
     const refusal = "invoice_deliveries_person_ck";
+    await expect(email(payment)).rejects.toThrow(refusal);
+    const staffPayment = await pay();
+    const staffSale = await tenderFor(staffPayment);
+    await db.insert(saleSettlements).values({ saleId: staffSale, settledAt: AT });
+    await link(staffSale, staffPayment);
+    await expect(email(staffPayment, recipient, staffSale)).rejects.toThrow(refusal);
     await link(await tenderFor(null), other);
     await expect(email(other)).rejects.toThrow(refusal);
     await link(saleId, payment);

@@ -237,6 +237,7 @@ async function readyToIssue(
   tx: Transaction,
   workingOrderId: string,
   options: IssueOptions,
+  phone: boolean,
 ): Promise<{ ready: ReadyBill } | { outcome: IssueOutcome; settled?: true; reopened?: true }> {
   const notYet = { outcome: { invoice: null, figures: options.figures } };
   const [order] = await tx
@@ -267,11 +268,13 @@ async function readyToIssue(
   // An advance given back in full through Correct invoice pays nothing of the bill.
   const crediting = credits.some((credit) => compareDecimal(credit.gross, ZERO) > 0);
   const ownReceived = received.filter((row) => !advancePayments.has(row.id));
-  if (
-    (ownReceived.length === 0 && !crediting && options.closeZero !== true) ||
-    rows.some((row) => row.state === "pending" && row.readerChoice !== "replace")
-  )
-    return notYet;
+  if (ownReceived.length === 0 && !crediting && options.closeZero !== true) return notYet;
+  if (rows.some((row) => row.state === "pending" && row.readerChoice !== "replace")) {
+    if (!phone) return notYet;
+    return {
+      outcome: { invoice: null, figures: await readBillFigures(tx, workingOrderId, advances) },
+    };
+  }
   // A card refund still pending leaves the bill's received money unknown.
   if (refunds.some((refund) => refund.state === "pending")) return notYet;
   // An issued receipt already fixes the dishes and total covered by a completed refund.
@@ -359,14 +362,14 @@ async function issueOrSettleWhenFullyPaid(
   options: IssueOptions,
 ): Promise<IssueOutcome> {
   await requireEconomicWrite(tx, cfg, deps.admission);
-  const found = await readyToIssue(tx, workingOrderId, options);
-  if ("customerPayment" in cfg && cfg.customerPayment.phoneId !== null) {
+  const phone = "customerPayment" in cfg && cfg.customerPayment.phoneId !== null;
+  const found = await readyToIssue(tx, workingOrderId, options, phone);
+  if (phone) {
     const bill = "ready" in found ? found.ready : found.outcome;
     if (
       bill.figures !== undefined &&
       bill.figures.issued === undefined &&
-      ((cfg.customerPayment.remainingAfter ?? 0) > 0 ||
-        (await billHasUnsent(tx, workingOrderId, "ready" in found ? found.ready.order : undefined)))
+      (!("ready" in found) || (await billHasUnsent(tx, workingOrderId, found.ready.order)))
     ) {
       await issueAdvance(tx, deps, cfg, cfg.customerPayment);
       return { invoice: null, figures: bill.figures };

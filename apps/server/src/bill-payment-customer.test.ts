@@ -1,3 +1,6 @@
+import { takeOverDraft } from "./order-drafts.js";
+import { listAdjustmentReasons } from "@waitron/adjustments";
+import { openedCorrection } from "./testing/invoice-correction.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { readBillUnsent } from "./bill-unsent.js";
 import { saveDraftForTest } from "./testing/draft-command-fixture.js";
@@ -14,6 +17,7 @@ import {
   provisionBillVenue,
   seatedWith,
   send,
+  strandedPending,
   takeCashContribution,
   tendersOfBill,
 } from "./testing/bill-venue.js";
@@ -29,11 +33,11 @@ const suite = useVenueDb({
   timeoutMs: 60_000,
 });
 
-async function checkout() {
+async function checkout(ownReceipt = false) {
   const db = suite.db;
   const venue = await provisionBillVenue(db);
   const { tableId, partyId, tabId: workingOrderId } = await seatedWith(venue, "Octopus");
-  await takeCashContribution(venue, workingOrderId, "3.50");
+  await takeCashContribution(venue, workingOrderId, "3.50", ownReceipt);
   await inTx(venue, (tx) =>
     seedVenueSettings(tx, { defaultContentLanguage: "es", contentLanguages: ["es", "ca"] }),
   );
@@ -95,39 +99,73 @@ it("cash then online sends one itemised receipt", async () => {
   expect(await db.select().from(drawerOpens)).toEqual(openings);
 });
 
-it("emails one advance when more food arrives during checkout and deducts it once", async () => {
-  const { db, venue, workingOrderId, partyId, request, pay } = await checkout();
-  const result = await pay(async () => {
-    const added = await send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/groups`, {
-      expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, workingOrderId)),
-      submissionId: randomUUID(),
-      expectedPartyRevision: revisionOf(venue, partyId),
-      groups: [
-        { release: "fire", lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }] },
-      ],
-    });
-    expect(added.status, JSON.stringify(added.json)).toBe(200);
-  });
-  expect(result).toEqual({ state: "paid" });
-  expect(await pay()).toEqual({ state: "paid" });
-  const receipts = await db.select().from(invoiceDeliveries);
-  expect(receipts).toMatchObject([
-    { medium: "email", recipient: request.receiptEmail, personId: null, status: "queued" },
-  ]);
-  const id = receipts[0]!.saleId;
-  expect(await db.select().from(sales)).toMatchObject([
-    { id, locale: "ca-ES", source: "customer", operatorId: null, total: 1650 },
-  ]);
-  expect(await db.select().from(saleLines)).toMatchObject([
-    { saleId: id, advanceRole: "payment_on_account", lineGross: 1650 },
-  ]);
-  await takeCashContribution(venue, workingOrderId, "18.00");
-  const final = (await db.select().from(sales)).filter((sale) => sale.id !== id);
-  expect(final).toMatchObject([{ workingOrderId, total: 2150 }]);
-  expect((await db.select().from(saleLines)).filter((line) => line.deductsSaleId)).toMatchObject([
-    { saleId: final[0]!.id, deductsSaleId: id, lineGross: -1650 },
-  ]);
+it("emails the phone advance while a correction on earlier cash is open", async () => {
+  const { db, venue, request, pay } = await checkout(true);
+  const [cash] = await db.select().from(sales);
+  const [reason] = await inTx(venue, (tx) => listAdjustmentReasons(tx));
+  expect(
+    await pay(async () => {
+      await openedCorrection(
+        venue,
+        cash!.id,
+        {
+          submissionId: randomUUID(),
+          gross: "3.50",
+          reasonId: reason!.id,
+          note: "Sent back",
+          expectedSplit: [{ rate: "10.00", base: "3.18", tax: "0.32" }],
+          override: { personId: venue.adminId, pin: "1234" },
+        },
+        venue.cookie,
+      );
+    }),
+  ).toEqual({ state: "paid" });
+  expect(await db.select().from(invoiceDeliveries)).toContainEqual(
+    expect.objectContaining({ recipient: request.receiptEmail, status: "queued" }),
+  );
+  expect(await db.select().from(saleLines)).toContainEqual(
+    expect.objectContaining({ advanceRole: "payment_on_account", lineGross: 1650 }),
+  );
 });
+
+it.each([true, false])(
+  "emails one advance when more food arrives during checkout (reader pending %s)",
+  async (reader) => {
+    const { db, venue, workingOrderId, partyId, request, pay } = await checkout();
+    const result = await pay(async () => {
+      const added = await send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/groups`, {
+        expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, workingOrderId)),
+        submissionId: randomUUID(),
+        expectedPartyRevision: revisionOf(venue, partyId),
+        groups: [
+          { release: "fire", lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }] },
+        ],
+      });
+      expect(added.status, JSON.stringify(added.json)).toBe(200);
+      if (reader) await strandedPending(venue, workingOrderId, 1800);
+    });
+    expect(result).toEqual({ state: "paid" });
+    expect(await pay()).toEqual({ state: "paid" });
+    const receipts = await db.select().from(invoiceDeliveries);
+    expect(receipts).toMatchObject([
+      { medium: "email", recipient: request.receiptEmail, personId: null, status: "queued" },
+    ]);
+    const id = receipts[0]!.saleId;
+    expect(await db.select().from(sales)).toMatchObject([
+      { id, locale: "ca-ES", source: "customer", operatorId: null, total: 1650 },
+    ]);
+    expect(await db.select().from(saleLines)).toMatchObject([
+      { saleId: id, advanceRole: "payment_on_account", lineGross: 1650 },
+    ]);
+    if (reader) return;
+    await takeCashContribution(venue, workingOrderId, "18.00");
+    const final = (await db.select().from(sales)).filter((sale) => sale.id !== id);
+    expect(final).toMatchObject([{ workingOrderId, total: 2150 }]);
+    expect((await db.select().from(saleLines)).filter((line) => line.deductsSaleId)).toMatchObject([
+      { saleId: final[0]!.id, deductsSaleId: id, lineGross: -1650 },
+    ]);
+  },
+);
 
 function saveDessert({ venue, partyId, workingOrderId }: Awaited<ReturnType<typeof checkout>>) {
   return inTx(venue, (tx) =>
@@ -191,27 +229,39 @@ it.each(["submit", "discard"])(
   },
 );
 
-it("emails an advance and keeps a new waiter draft open when the phone pays all sent dishes", async () => {
-  const table = await checkout();
-  const { db, venue, workingOrderId, request, pay } = table;
-  const result = await pay(async () => {
-    await saveDessert(table);
-  });
-  expect(await inTx(venue, (tx) => readBillUnsent(tx, workingOrderId))).toMatchObject([
-    { personId: venue.operatorId },
-  ]);
-  expect(result).toEqual({ state: "paid" });
-  expect(await pay()).toEqual({ state: "paid" });
-  expect(
-    await db
-      .select({ status: workingOrders.status })
-      .from(workingOrders)
-      .where(eq(workingOrders.id, workingOrderId)),
-  ).toEqual([{ status: "open" }]);
-  expect(await db.select().from(saleLines)).toMatchObject([
-    { advanceRole: "payment_on_account", lineGross: 1650 },
-  ]);
-  expect(await db.select().from(invoiceDeliveries)).toMatchObject([
-    { medium: "email", recipient: request.receiptEmail, status: "queued" },
-  ]);
-});
+it.each([true, false])(
+  "keeps the waiter draft and emails an advance (draft before Pay %s)",
+  async (before) => {
+    const table = await checkout();
+    const { db, venue, workingOrderId, request, pay } = table;
+    const draft = before ? await saveDessert(table) : null;
+    const result = await pay(async () => {
+      if (!draft) await saveDessert(table);
+      else
+        await inTx(venue, async (tx) =>
+          takeOverDraft(tx, table.partyId, draft.id, venue.adminId, {
+            revision: draft.revision,
+            submissionId: randomUUID(),
+            expectedEdit: await readBillEditState(tx, workingOrderId),
+          }),
+        );
+    });
+    expect(await inTx(venue, (tx) => readBillUnsent(tx, workingOrderId))).toMatchObject([
+      { personId: before ? venue.adminId : venue.operatorId },
+    ]);
+    expect(result).toEqual({ state: "paid" });
+    expect(await pay()).toEqual({ state: "paid" });
+    expect(
+      await db
+        .select({ status: workingOrders.status })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, workingOrderId)),
+    ).toEqual([{ status: "open" }]);
+    expect(await db.select().from(saleLines)).toMatchObject([
+      { advanceRole: "payment_on_account", lineGross: 1650 },
+    ]);
+    expect(await db.select().from(invoiceDeliveries)).toMatchObject([
+      { medium: "email", recipient: request.receiptEmail, status: "queued" },
+    ]);
+  },
+);
