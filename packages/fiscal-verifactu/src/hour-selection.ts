@@ -364,6 +364,8 @@ export function createHourSelection(options: {
   monotonicNow(): number;
   /** Read right after the box clock reading this select admitted, which `wallMs` records. */
   readBoot?(): Omit<SelectBoot, "wallMs"> | undefined;
+  /** Time since the setup page was last opened; undefined, no opening is known. */
+  setupWaitedMs?(): number | undefined;
   onNewIntent?(selection: ReturnType<typeof material>): void;
 }) {
   // Monotonic readings are process-local; persisted waits carry only their original UTC target.
@@ -534,12 +536,17 @@ export function createHourSelection(options: {
           ? latestWait
           : undefined;
       const settles = ["setup", "restore", "conflict-switch"].includes(request.binding.action);
+      const waitedMs = request.binding.action === "setup" ? options.setupWaitedMs?.() : undefined;
+      const settled = (Math.floor((now + SETTLE_MS - (waitedMs ?? 0)) / MINUTE_MS) + 1) * MINUTE_MS;
+      // An opening after a wait was recorded moves its end; with none known, the recorded end stands.
       const settleTarget = !settles
         ? -Infinity
         : currentWait !== undefined
-          ? currentWait.targetMs
+          ? persist && waitedMs !== undefined
+            ? Math.max(currentWait.targetMs, settled)
+            : currentWait.targetMs
           : persist
-            ? (Math.floor((now + SETTLE_MS) / MINUTE_MS) + 1) * MINUTE_MS
+            ? settled
             : -Infinity;
       let targetMs = Math.max(
         Math.ceil(settleTarget / MINUTE_MS) * MINUTE_MS,
