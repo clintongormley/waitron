@@ -4,17 +4,21 @@ import { describe, expect, it } from "vitest";
 import { workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { decimal } from "@waitron/shared";
 import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
+import { startOnlinePayment } from "./online-payment.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
 import { fiscalRecordCount, inTx, send, statusOf, type Answer } from "./testing/bill-venue.js";
 import { bookedParty } from "./testing/booked-party.js";
+import { scanTable } from "./testing/guest-scan.js";
 import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
 import { reasonIdOf } from "./testing/cancel-line.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { dishesOf, reopenInPlace, revisionOf, serve } from "./testing/split-after-print-fixture.js";
 import { combineParties } from "./testing/table-action-fixture.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
 import "./errors.js";
 
 // Finish table over dishes never served, when the bill's payments on account come to more than
@@ -53,11 +57,52 @@ const tableOf = (partyId: string) =>
 async function pay(billId: string, pays: readonly string[]) {
   for (const one of pays) {
     const [amount, by, own] = one.split(" ").reverse();
+    if (by === "phone") {
+      await payByPhone(billId, amount!);
+      continue;
+    }
     const card = { method: "card", entry: by === "keyed" ? "manual" : by, tendered: undefined };
     ok(
       await bills.cash(billId, amount!, { ...(by !== "cash" && card), ownReceipt: own === "own" }),
     );
   }
+}
+
+/** Pays all `amount` still owed from a guest's phone, as the table's own page does. */
+async function payByPhone(billId: string, amount: string) {
+  const { tableId } = venue().db.get<{ tableId: string }>(sql`
+    select table_id as tableId from party_tables where party_id = ${await partyOf(billId)}`)!;
+  const { ring, pass } = await scanTable(venue().db, tableId);
+  const { db, backend, clock, cfg } = venue();
+  const paid = { state: "paid", checkoutId: randomUUID(), externalRef: randomUUID() } as const;
+  const request = {
+    workingOrderId: billId,
+    submissionId: randomUUID(),
+    applied: decimal(amount),
+    tip: decimal("0.00"),
+    receiptEmail: "guest@example.org",
+    visit: { ring, pass, language: "en" },
+  };
+  expect(
+    await startOnlinePayment(
+      {
+        db,
+        backend,
+        clock,
+        admission: testTradingAdmission(),
+        invoiceEmailAvailable: async () => true,
+      },
+      cfg,
+      request,
+      {
+        provider: "sumup",
+        initiate: async () => paid,
+        lookup: async () => paid,
+        cancel: async () => "unresolved",
+      },
+      "https://example.org",
+    ),
+  ).toEqual({ state: "paid" });
 }
 
 /** A €28.90 table of the three dishes, paid, all served but `unserved`. */
@@ -180,6 +225,7 @@ describe("Finish with a dish never served", () => {
     ${"own reader 14.45, reader 14.45"}            | ${[PAELLA]}     | ${"card: 14.45 of reader 14.45; card: 4.45 of own reader 14.45"} | ${1000} | ${["R5 I -14.45", "R5 S 10.00"]}
     ${"own cash 10.00, own cash 10.00, cash 8.90"} | ${[PAELLA]}     | ${"cash: 8.90 of cash 8.90 + 10.00 of own cash 10.00"}           | ${1000} | ${["R5 I -8.90", "", "R5 I -10.00"]}
     ${"own cash 28.00, cash 0.90"}                 | ${DISHES}       | ${"cash: 0.90 of cash 0.90 + 28.00 of own cash 28.00"}           | ${0}    | ${["R5 I -0.90", "R5 I -28.00"]}
+    ${"own cash 26.70, phone 2.20"}                | ${DISHES}       | ${"cash: 2.20 of phone 2.20 + 26.70 of own cash 26.70"}          | ${0}    | ${["R5 I -2.20", "R5 I -26.70"]}
     ${"own cash 20.00, cash 8.90"}                 | ${[CROQUETTES]} | ${"cash: 7.80 of cash 8.90"}                                     | ${2110} | ${["R5 S 1.10", ""]}
   `("$pays, without $unserved, gives back $back", async (row) => {
     const { unserved, back, kept, filed } = row as Record<"unserved" | "filed", string[]> & {
