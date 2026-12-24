@@ -1,6 +1,6 @@
 import { LitElement, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, query, state } from "lit/decorators.js";
-import { compareDecimal, decimal, subtractDecimal } from "@waitron/shared";
+import { decimal, subtractDecimal } from "@waitron/shared";
 import {
   baseStyles,
   draftScopeFor,
@@ -16,7 +16,7 @@ import { trackDialog } from "./track-dialog.js";
 import { SidewaysFoot } from "./sideways-foot.js";
 import { money, refusalLines, type EarlierPress, type RefundFoot } from "./give-back-result.js";
 import { giveBackDialogStyles, typedAmountEntryStyles } from "./give-back-styles.js";
-import { fill, t } from "../i18n/t.js";
+import { t } from "../i18n/t.js";
 import type { TillApi } from "../api/client.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
 import type { RoleEquipment, StaffMember } from "../api/device-session-api.js";
@@ -36,7 +36,8 @@ import { billExtraRow, choiceRow, focusFirstControl, refundMaximum } from "./giv
 import { refundReadNotice } from "./give-back-read.js";
 import {
   refundChoices,
-  detailErrors,
+  amountLimitError,
+  formErrors,
   refundDetails,
   refundDetailsActions,
   refundMethodActions,
@@ -67,8 +68,7 @@ import {
 } from "./give-back-draft.js";
 import { failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
-import type { StringKey } from "../i18n/strings.js";
-import { REASON_MAX, moneyPlus, refusalOf, typedMoney } from "../state/bill-payment.js";
+import { moneyPlus, refusalOf, typedMoney } from "../state/bill-payment.js";
 import type { GiveBackSession } from "../state/give-back.js";
 import type { InvoiceCorrectionSession } from "../state/invoice-correction.js";
 import type { InvoiceCorrectionView } from "../api/invoice-correction-types.js";
@@ -106,10 +106,11 @@ import {
   readApprovers,
   recoveryLinkOf,
   recoveryText,
-  refusalWords,
+  refusalText,
   resendRefused,
   savedStep,
   sendRefusalOf,
+  sendRefusalText,
   sentNow,
   signInEnded,
   stillStarting,
@@ -362,28 +363,8 @@ export class TillGiveBackDialog extends LitElement {
     if (!positive(way.extraLeft)) change.extraOn = false;
     this.#set(change);
   }
-  #amountError({ amount, forDishes }: ReturnType<typeof refundLimit>): string {
-    return fill(t(forDishes ? "give_back.dish_limit" : "bill_refund.amount_invalid"), {
-      amount: money(amount),
-    });
-  }
   #errors(details = false): Map<Field, string> {
-    const errors = details ? detailErrors(this.purpose, this.draft) : new Map<Field, string>();
-    const amount = typedMoney(this.draft.amount);
-    const limit = this.#limit();
-    if (
-      amount === null ||
-      !positive(amount) ||
-      compareDecimal(decimal(amount), decimal(limit.amount)) > 0
-    )
-      errors.set("amount", this.#amountError(limit));
-    const reason = this.reasons?.find((row) => row.id === this.draft.reasonId);
-    if (!reason) errors.set("reason", t("adjust.reason_required"));
-    else if (reason.noteRequired && this.draft.note.trim() === "")
-      errors.set("note", t("adjust.note_required"));
-    else if (reason.noteRequired && this.draft.note.trim().length > REASON_MAX)
-      errors.set("note", t("bill_refund.reason_long"));
-    return errors;
+    return formErrors(this.purpose, this.draft, this.#limit(), this.reasons, details);
   }
   #chosen(): boolean {
     const hasLines = this.purpose !== "dishes" || this.draft.lineIds.length > 0;
@@ -425,9 +406,8 @@ export class TillGiveBackDialog extends LitElement {
     const shown = this.preview;
     return shown !== null && "refusal" in shown && shown.key === this.#key() ? shown.refusal : null;
   }
-  #refusalText(refusal: Refusal, lost: StringKey): string {
-    if (refusal.code === "network") return t(lost);
-    return refusalWords(refusal, this.fullInvoice, this.view);
+  #refusalText(refusal: Refusal): string {
+    return refusalText(refusal, this.fullInvoice, this.view);
   }
   async #confirm(): Promise<void> {
     this.#feedback.press();
@@ -603,19 +583,8 @@ export class TillGiveBackDialog extends LitElement {
     this.sendRefusal = refusal;
     if (refusal.code === "give_back.changed") void this.#preview();
   }
-  /** A fiscal conflict or a change thrown at a press proves nothing went back under it (the server
-   * checks before writing, and a reader's later part answers it instead), which is not said after an
-   * earlier part went back, `moved`. */
   #sendRefusalText(refusal: Refusal, moved = false): string {
-    if (refusal.code === "approvers") return t("give_back.approvers_failed");
-    if (refusal.code === "storage" || refusal.code === "busy")
-      return t(`give_back.${refusal.code}`);
-    const text = this.#refusalText(refusal, "give_back.preview_failed");
-    const { code } = refusal;
-    const conflict = code === "sif.allocation_invalid" && recoveryText(refusal) !== null;
-    return !moved && (conflict || code === "give_back.changed")
-      ? `${text} ${t("give_back.nothing_given")}`
-      : text;
+    return sendRefusalText(refusal, this.fullInvoice, this.view, moved);
   }
   #checkAgain(step: Extract<Step, { kind: "done" }>): Promise<void> {
     const { saleId, session } = this;
@@ -720,8 +689,7 @@ export class TillGiveBackDialog extends LitElement {
     const shownOwn = this.#feedback.attempted ? own : new Map<Field, string>();
     const errors = new Map<Field, string>(shownOwn);
     const shown = this.sendRefusal;
-    if (amountRefusal(shown))
-      errors.set("amount", this.#refusalText(shown!, "give_back.preview_failed"));
+    if (amountRefusal(shown)) errors.set("amount", this.#refusalText(shown!));
     return {
       body: refundDetails({
         purpose,
@@ -732,7 +700,7 @@ export class TillGiveBackDialog extends LitElement {
         namesLocale: this.namesLocale,
         allocation: this.#answer()?.parts.find((part) => part.kind === "correction")?.allocation,
         limit: money(limit.amount),
-        reserveError: this.#amountError(limit),
+        reserveError: amountLimitError(limit),
         reasons: this.reasons,
         reasonsLoading: this.reasonsLoading,
         reasonsFailure: this.reasonsFailure,
@@ -781,7 +749,7 @@ export class TillGiveBackDialog extends LitElement {
       sent !== null && onCorrective === ""
         ? this.#sendRefusalText(sent)
         : refusal !== null
-          ? this.#refusalText(refusal, "give_back.preview_failed")
+          ? this.#refusalText(refusal)
           : this.changedWhileChecking
             ? t("give_back.changed_while_checking")
             : "";

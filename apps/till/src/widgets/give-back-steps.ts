@@ -137,6 +137,33 @@ export const refusalWords = (
       : codeMessage(refusal.code, currentLocale(), refusal))
   );
 };
+/** What the form says of a preview refused or never answered. */
+export const refusalText = (
+  refusal: ReturnType<typeof refusalOf>,
+  fullInvoice: boolean,
+  view: GiveBackView | null,
+): string =>
+  refusal.code === "network"
+    ? t("give_back.preview_failed")
+    : refusalWords(refusal, fullInvoice, view);
+/** What a press's refusal says. A fiscal conflict or a change thrown at a press proves nothing went
+ * back under it (the server checks before writing, and a reader's later part answers it instead),
+ * which is not said after an earlier part went back, `moved`. */
+export function sendRefusalText(
+  refusal: ReturnType<typeof refusalOf>,
+  fullInvoice: boolean,
+  view: GiveBackView | null,
+  moved: boolean,
+): string {
+  const { code } = refusal;
+  if (code === "approvers") return t("give_back.approvers_failed");
+  if (code === "storage" || code === "busy") return t(`give_back.${code}`);
+  const text = refusalText(refusal, fullInvoice, view);
+  const conflict = code === "sif.allocation_invalid" && recoveryText(refusal) !== null;
+  return !moved && (conflict || code === "give_back.changed")
+    ? `${text} ${t("give_back.nothing_given")}`
+    : text;
+}
 /** Runs `work`, keeping the till from reloading for a box update until it ends, also when the
  * device locks meanwhile and the window goes. */
 export function holdingReload<T>(host: HTMLElement, work: () => Promise<T>): Promise<T> {
