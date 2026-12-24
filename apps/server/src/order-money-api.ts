@@ -1,3 +1,4 @@
+import { readRefundDrawers } from "./drawer-close-reminders.js";
 import type { Hono } from "hono";
 import { and, eq, or } from "drizzle-orm";
 import { billPayments, refunds, tenders, withTransaction } from "@waitron/db";
@@ -49,7 +50,14 @@ export function mountOrderMoneyApi(app: Hono, deps: OrdersApiDeps, log: Logger):
       return c.json(
         await withTransaction(deps.db, async (tx) => {
           await visibleOrderPerson(deps.cfg.nodeId, tx, sessionId, id);
-          return readBillBalance(tx, id, { dashboard: true, showTimeZone: true, now: new Date() });
+          return {
+            ...(await readBillBalance(tx, id, {
+              dashboard: true,
+              showTimeZone: true,
+              now: new Date(),
+            })),
+            drawers: await readRefundDrawers(tx),
+          };
         }),
       );
     }),
