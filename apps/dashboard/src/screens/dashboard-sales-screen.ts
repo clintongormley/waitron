@@ -496,7 +496,7 @@ export class SalesScreen extends LitElement {
     }
     const backwards = this.#rangeRunsBackwards();
     if (backwards) this.drawerRetry = null;
-    const range = backwards ? this.overpaidReport : this;
+    const range = backwards ? this.overpaidReport : { from: this.from, to: this.to };
     if (!range) {
       this.#queries.release("getDailyClose");
       this.#queries.release("getSalesPeriod");
