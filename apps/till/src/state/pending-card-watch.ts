@@ -33,7 +33,11 @@ export function watchPendingCard(
 export function heldRemainder(balance: BillBalance | null | undefined) {
   return balance?.outstanding === "0.00"
     ? balance.payments.find(
-        (p) => p.entry === "reader" && p.state === "pending" && !p.canChoose && !p.readerChoice,
+        (p) =>
+          (p.entry === "reader" || p.entry === "online") &&
+          p.state === "pending" &&
+          !p.canChoose &&
+          !p.readerChoice,
       )
     : undefined;
 }

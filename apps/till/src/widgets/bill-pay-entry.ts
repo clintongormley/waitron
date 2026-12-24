@@ -464,7 +464,7 @@ export class BillPayEntry {
         message: line,
         defer: this.pay.deferredOffered.state === "offered" ? this.#deferred(true) : nothing,
         card:
-          waiting && this.pay.checkPending
+          waiting?.entry === "reader" && this.pay.checkPending
             ? {
                 checkAgain: true,
                 retry: false,
@@ -493,6 +493,7 @@ export class BillPayEntry {
                       else void this.charge.continue();
                     });
                   },
+                  ...barred,
                 },
         cash: !this.pay.takesCash
           ? undefined
@@ -581,6 +582,7 @@ export class BillPayEntry {
   payments(checkedElsewhere?: string): TemplateResult | typeof nothing {
     return paymentsList({
       checkedElsewhere,
+      cancelOnline: this.pay.cancelOnline,
       checkPending: this.pay.checkPending,
       countPending: this.pay.countPending,
       balance: this.pay.balance,

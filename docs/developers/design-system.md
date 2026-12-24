@@ -789,6 +789,7 @@ completed refund’s ID with `bill-refund-acknowledgment`.
 
 Pass the balance, `busy` and `checkPending` to [`pendingRows()`](../../apps/till/src/widgets/bill-payments-list.ts).
 For a pending payment with `entry: "online"`, both the short list and the till’s payment history show **Being paid online**.
+Supply `cancelOnline` to offer **Cancel payment**. Keep the amount reserved until the box reports the outcome.
 Only a reader row passes the payment’s submission ID to `checkPending`. Supply `countPending` for
 **Count as paid** where the box offers the choice. When a counted card covers the balance,
 table Pay puts the rows in the `result` slot of `till-paid-screen` to replace the tick.

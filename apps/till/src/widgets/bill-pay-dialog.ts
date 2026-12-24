@@ -123,6 +123,7 @@ export class TillBillPayDialog extends LitElement {
   @property({ attribute: false }) panelInset = 0;
   @property({ attribute: false }) replacePending?: ReplacePending;
   @property({ attribute: false }) countPending?: (id: string) => Promise<void>;
+  @property({ attribute: false }) cancelOnline?: (id: string) => Promise<void>;
   @property({ attribute: false }) checkPending?: (submissionId: string) => Promise<void>;
   @property({ attribute: false }) balance: BillBalance | null = null;
   @property({ attribute: false }) checkTimeOffered = false;
@@ -1169,6 +1170,7 @@ export class TillBillPayDialog extends LitElement {
       return partPaidScreen({
         ...paid,
         payment: part,
+        cancelOnline: this.cancelOnline,
         checkPending: this.checkPending,
         countPending: this.countPending,
         printer: this.#receiptPrinterForTaken,

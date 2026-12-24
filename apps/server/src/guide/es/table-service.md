@@ -1956,6 +1956,10 @@ conserva la suya. Si la tarjeta se rechaza o no se cobra nada, vuelve a elegir a
 de nuevo. En un punto de venta que toma pedidos, elige **Cambiar** junto al idioma del ticket
 si el local ofrece más de uno. En un punto de venta que solo cobra, los datos guardados son de solo lectura.
 
+**Pago en línea en curso** indica que el pago desde el móvil ha reservado ese importe. Si el cliente
+prefiere pagar en efectivo, pulsa **Cancelar cobro** en una caja que admita pagos con lector.
+Espera a que el importe vuelva a estar pendiente. El pago con tarjeta aún podría completarse.
+
 Si el dispositivo no tiene impresora de tickets, elige **Enviar por correo** cuando aparezca y escribe la dirección antes de cobrar toda la cuenta. Waitron envía el ticket al completarse el pago. Si el cliente no tiene correo, deja **Imprimir ticket** y cobra. Si solo ves el campo de dirección, puedes dejarlo en blanco.
 
 **Elige qué paga este comensal.** Elige **Toda la cuenta** para cobrar todo lo que

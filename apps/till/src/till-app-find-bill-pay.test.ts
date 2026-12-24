@@ -4564,6 +4564,34 @@ it("a second card decline leaves the first €20 waiting and €32 payable", asy
   expect(choices()).toEqual([true, true]);
 });
 
+it("cancels the phone checkout and offers cash only after the box releases it", async () => {
+  const payment = cardPaymentOf({
+    state: "pending",
+    applied: "52.00",
+    entry: "online",
+    submissionId: "phone",
+  });
+  const held = { ...owing, reserved: "52.00", outstanding: "0.00", payments: [payment] };
+  const getBillBalance = vi.fn().mockResolvedValue(held);
+  const { el, posts } = await findBill([], {}, { getBillBalance });
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  try {
+    const shown = await openCollectionPay(el);
+    const cancel = inDialog(el, "[data-cancel-online]");
+    expect(cancel?.textContent?.trim()).toBe("Cancel payment");
+    cancel!.click();
+    await expect.poll(() => posts[0]?.path).toBe("/api/working-orders/wo-52/payments/phone/cancel");
+    await flush(el);
+    expect(offered(shown)).toEqual(["greyed", "greyed", "greyed"]);
+    getBillBalance.mockResolvedValue(owing);
+    await vi.advanceTimersByTimeAsync(10_000);
+    await expect.poll(() => offered(shown)[1]).toBe("on");
+    expect(inDialog(el, "[data-cancel-online]")).toBeNull();
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 it("one waiting card leaves the other card available for replacement when the box offers it", async () => {
   const payments = [true, false].map((canChoose, i) =>
     cardPaymentOf({

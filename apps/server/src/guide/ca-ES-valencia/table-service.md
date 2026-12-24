@@ -2000,6 +2000,10 @@ torna a triar abans de tornar a provar la targeta.
 En una caixa que pren comandes, tria **Canvia** al costat de l’idioma del tiquet si el local n’oferix
 més d’un. En una caixa que només cobra, les dades guardades no es poden modificar.
 
+**Pagament en línia en curs** indica que el pagament des del mòbil ha reservat este import. Si el
+client preferix pagar en efectiu, prem **Cancel·la el pagament** en una caixa que admeta pagaments
+amb lector. Espera que l’import torne a estar pendent. El pagament amb targeta encara es podria completar.
+
 Si el dispositiu no té impressora de tiquets, tria **Envia per correu** quan aparega i escriu l’adreça abans de cobrar tot el compte. Waitron envia el tiquet quan es completa el pagament. Si el client no té correu, deixa **Imprimix el tiquet** i cobra. Si només veus el camp de l’adreça, pots deixar-lo en blanc.
 
 **Tria què paga este comensal.** Tria **Tot el compte** per a cobrar tot el que queda pendent. Tria
