@@ -16,7 +16,11 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode, seedTaxpayer, seedVenue } from "@waitron/db/testing/seed.js";
-import type { StarterContentLanguage, StarterTranslations } from "@waitron/country-packs";
+import {
+  STARTER_CONTENT_LANGUAGES,
+  type StarterContentLanguage,
+  type StarterTranslations,
+} from "@waitron/country-packs";
 import { MENU_PROVISIONING, FIRST_MENU_NAME } from "./provisioning.js";
 import { MENU_SETTINGS, readMenuSettings, saveMenuDefaultColor } from "./settings.js";
 import { racePair } from "../test/fixtures.js";
@@ -26,6 +30,11 @@ import { readDefaultMenuId } from "./operations.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 const expected: StarterTranslations<StarterContentLanguage> = STARTER_UNIT_NAMES;
+
+/** What a built-in unit reads as in every language Waitron speaks, whatever the venue's own are. */
+const everyLanguage = (english: string) => ({ en: english, ...expected[english]! });
+const everyAbbreviation = (abbreviation: string) =>
+  Object.fromEntries(["en", ...STARTER_CONTENT_LANGUAGES].map((code) => [code, abbreviation]));
 
 /**
  * Every write and read below goes through its drizzle table. A row's `id` comes from the table's
@@ -169,40 +178,40 @@ describe("menu provisioning", () => {
     expect(await storedUnits()).toEqual([
       {
         seed_key: "g",
-        name: { en: "Gram", es: expected["Gram"]!.es },
-        abbreviation: { en: "g", es: "g" },
+        name: everyLanguage("Gram"),
+        abbreviation: everyAbbreviation("g"),
         precision: 0,
         hardware_unit: "g",
         measure: true,
       },
       {
         seed_key: "kg",
-        name: { en: "Kilogram", es: expected["Kilogram"]!.es },
-        abbreviation: { en: "kg", es: "kg" },
+        name: everyLanguage("Kilogram"),
+        abbreviation: everyAbbreviation("kg"),
         precision: 3,
         hardware_unit: "kg",
         measure: true,
       },
       {
         seed_key: "l",
-        name: { en: "Litre", es: expected["Litre"]!.es },
-        abbreviation: { en: "l", es: "l" },
+        name: everyLanguage("Litre"),
+        abbreviation: everyAbbreviation("l"),
         precision: 3,
         hardware_unit: "l",
         measure: true,
       },
       {
         seed_key: "mg",
-        name: { en: "Milligram", es: expected["Milligram"]!.es },
-        abbreviation: { en: "mg", es: "mg" },
+        name: everyLanguage("Milligram"),
+        abbreviation: everyAbbreviation("mg"),
         precision: 0,
         hardware_unit: "mg",
         measure: true,
       },
       {
         seed_key: "ml",
-        name: { en: "Millilitre", es: expected["Millilitre"]!.es },
-        abbreviation: { en: "ml", es: "ml" },
+        name: everyLanguage("Millilitre"),
+        abbreviation: everyAbbreviation("ml"),
         precision: 0,
         hardware_unit: "ml",
         measure: true,
@@ -256,12 +265,12 @@ it("authors seeded staff pairs independently and preserves staff edits on reseed
 // Each venue the two sides could treat differently: a regional content language that is not `ca`
 // (Valencia), a receipt language the staff screens cannot show (Barcelona's `ca-ES`), a receipt
 // language that overrides the area (Madrid's `en-GB`, alone and first of two), one language (London).
-const STARTER_VENUES: readonly [string, string, string | string[], "es" | "en", string[]][] = [
-  ["ES", "Valencia", "es-ES", "es", ["ca-ES-valencia", "es", "en"]],
-  ["ES", "Barcelona", "ca-ES", "es", ["ca", "es", "en"]],
-  ["ES", "Madrid", "en-GB", "en", ["es", "en"]],
-  ["ES", "Madrid", ["en-GB", "es-ES"], "en", ["es", "en"]],
-  ["GB", "London", "en-GB", "en", ["en"]],
+const STARTER_VENUES: readonly [string, string, string | string[], "es" | "en"][] = [
+  ["ES", "Valencia", "es-ES", "es"],
+  ["ES", "Barcelona", "ca-ES", "es"],
+  ["ES", "Madrid", "en-GB", "en"],
+  ["ES", "Madrid", ["en-GB", "es-ES"], "en"],
+  ["GB", "London", "en-GB", "en"],
 ];
 
 const STARTER_UNIT_ROWS = [
@@ -285,7 +294,7 @@ it.each(["en", "es"] as const)(
       STARTER_UNIT_ROWS.map(({ seedKey, english }) => ({
         seedKey,
         staffName: staffLanguage === "en" ? english : expected[english]!.es,
-        name: { en: english, es: expected[english]!.es },
+        name: everyLanguage(english),
       })),
     );
     expect(await suite.db.select({ name: menus.name }).from(menus)).toEqual([
@@ -308,8 +317,8 @@ async function seededUnits() {
 }
 
 it.each(STARTER_VENUES)(
-  "seeds each %s/%s (receipts %j) unit in the %s staff language with a name in each of %j",
-  async (country, province, receipt, staffLanguage, languages) => {
+  "seeds each %s/%s (receipts %j) unit in the %s staff language with a name in each of Waitron's languages",
+  async (country, province, receipt, staffLanguage) => {
     const node = await venue(country, province, receipt);
     await withTransaction(suite.db, (tx) => MENU_PROVISIONING.seed!.run(tx, node));
     expect(await seededUnits()).toEqual(
@@ -317,13 +326,8 @@ it.each(STARTER_VENUES)(
         seedKey,
         staffName: staffLanguage === "en" ? english : expected[english]![staffLanguage],
         staffAbbreviation: abbreviation,
-        name: Object.fromEntries(
-          languages.map((language) => [
-            language,
-            language === "en" ? english : expected[english]![language as StarterContentLanguage],
-          ]),
-        ),
-        abbreviation: Object.fromEntries(languages.map((language) => [language, abbreviation])),
+        name: everyLanguage(english),
+        abbreviation: everyAbbreviation(abbreviation),
       })),
     );
   },
