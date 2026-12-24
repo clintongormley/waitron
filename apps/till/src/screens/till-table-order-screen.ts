@@ -1,4 +1,3 @@
-import { allergyGuestName } from "@waitron/shared";
 import { keyed } from "lit/directives/keyed.js";
 import { JoinWarnings } from "./floor-layout-warnings.js";
 import { TableOrderDraftControls } from "./till-table-order-draft-controls.js";
@@ -22,7 +21,7 @@ import { TableOrderSentDishes, type SentLinePending } from "./till-table-order-s
 import type { OrderingCopy, OwnSetMenuOffers } from "../state/set-menus.js";
 import type { TillMenuOffers } from "../state/till-menu-offers.js";
 import { billDiscountsViews, discountFoot, NO_DISCOUNTS } from "../widgets/bill-discount-row.js";
-import type { PaidBillClose } from "../state/close-paid-bill.js";
+import type { PaidBillButtons } from "../state/close-paid-bill.js";
 import type { FirstReadView } from "../state/first-read.js";
 import { TableOrderRead, tableOrderLoading } from "./table-order-loading.js";
 import type { linesCurrent } from "../state/bill-lines.js";
@@ -36,10 +35,9 @@ import type { DiningChoice, ZoneDining } from "../api/menu-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { MenuState, TillApi } from "../api/client.js";
 import type { EndedMeal, MealEndUnservedDish, MoveDishPart } from "../api/floor-api.js";
-import { ContentLanguageController } from "@waitron/ui";
 import { LitElement, type PropertyValues, type TemplateResult, html, nothing, render } from "lit";
 import { POS_WIDE } from "../widgets/chooser-styles.js";
-import { MediaQueryController } from "@waitron/ui";
+import { ContentLanguageController, MediaQueryController } from "@waitron/ui";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   NO_SPLIT_PICKS,
@@ -60,6 +58,7 @@ import "../widgets/fired-ago.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import {
   allergenLabel,
+  allergyGuestName,
   decimal,
   formatMoney,
   type BillSetMenuState,
@@ -132,7 +131,6 @@ import type { SplitGuestsDetail } from "../widgets/guest-count.js";
 import { TableOrderDock } from "./table-order-dock.js";
 import { printProblem } from "./table-print-problem.js";
 import type { DishSources } from "./table-order-sources.js";
-
 import type { FloorPartyAction } from "../state/floor-job-actions.js";
 import { orderTableHeading } from "./table-party-menu.js";
 /** Group `lineIndexes` refer to `sent`, which may be only part of `store.lines`. */
@@ -389,11 +387,7 @@ export class TillTableOrderScreen extends LitElement {
   /** A bill payment on the bill on screen is being sent or got no answer: a tap on a bill-payment
    * control reopens it rather than starting one. */
   @property({ type: Boolean }) billPaymentHeld = false;
-  /** Closes a bill with nothing left to pay. */
-  @property({ attribute: false }) paidBill?: Pick<
-    PaidBillClose,
-    "buttons" | "press" | "emailStep" | "leave"
-  >;
+  @property({ attribute: false }) paidBill?: PaidBillButtons;
   /** `false` hides Pay; a payment that got no answer still shows, without Confirm payment. */
   @property({ type: Boolean }) canSettle = true;
   /** The signed-in person may take payment, which Print the bill and Reopen bill need. */

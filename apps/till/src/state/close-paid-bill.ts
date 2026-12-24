@@ -331,3 +331,5 @@ export class PaidBillClose {
     await this.till.closed(billId, ticket, opens ? undelivered : undefined);
   }
 }
+
+export type PaidBillButtons = Pick<PaidBillClose, "buttons" | "press" | "emailStep" | "leave">;

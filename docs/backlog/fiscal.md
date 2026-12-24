@@ -481,9 +481,11 @@ The shared Full invoice control is visible at the counter; the
 till saves that choice on the order before the Pay window opens. Pay itself also offers **Full invoice instead**, and **Receipt instead** under a saved full invoice's line. Placing a ticket-then-pay order saves it without issuing an invoice. The retired invoice-first
 zone setting creates no separate public issuance route. A payment that carries the Counter basket
 refuses F1 whatever its total. The till offers neither **Full invoice** nor **Full invoice instead** on
-a Counter bill that comes to €0.00, keeping a full invoice already saved on Pay's line with
-**Receipt instead**; an unsent Counter basket taken to €0.00 after a full invoice was chosen is paid
-with a receipt (A1697). A saved F1 choice still permits the bill to grow above the simplified ceiling;
+a Counter bill that comes to €0.00. An unsent Counter basket of ordinary dishes taken to €0.00 after a
+full invoice was chosen is closed with a receipt (A1697). A sent order or a set menu at €0.00 is closed
+with the full invoice already saved, and since A2369 (2026-12-25) nothing on the till puts it back to a
+receipt first: its closing buttons took the place of Pay, whose line had **Receipt instead**. A reopened
+order still opens Pay. A saved F1 choice still permits the bill to grow above the simplified ceiling;
 the existing recipient checks and F1 series selection remain in place.
 
 **Open, for the owner (left open by A1697):** a Counter bill closed at €0.00 without its basket

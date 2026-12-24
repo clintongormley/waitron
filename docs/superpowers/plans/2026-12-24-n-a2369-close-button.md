@@ -270,6 +270,7 @@ files:
 - apps/server/src/bill-payments-api.ts
 - apps/server/src/bill-payments.ts
 - apps/server/src/close-bill-access.ts
+- apps/server/src/errors.ts
 - apps/server/src/close-paid-bill.test.ts
 - apps/server/src/close-of-day.later-sale-date.test.ts
 - apps/server/src/collect-by-invoice.test.ts
@@ -330,6 +331,8 @@ files:
 - apps/till/src/till-app-close-counter-bill.test.ts
 - apps/till/src/till-app-counter-move-station.test.ts
 - apps/till/src/screens/counter-order-check.ts
+- docs/backlog/fiscal.md
+- docs/developers/conventions-ui.md
 - docs/developers/design-system.md
 - docs/developers/shared-pieces.md
 - packages/ui/src/components/wt-invoice-email-dialog.a11y.test.ts
