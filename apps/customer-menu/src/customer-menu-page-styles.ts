@@ -209,6 +209,12 @@ export const customerMenuPageStyles = [
     .set-menu .set-price {
       white-space: nowrap;
     }
+    .bill-sheet {
+      --wt-menu-row-padding-start: var(--wt-space-4);
+    }
+    .bill-stays {
+      margin: var(--wt-space-4) 0;
+    }
     .bill-list {
       display: grid;
       gap: var(--wt-space-3);

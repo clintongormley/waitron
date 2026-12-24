@@ -1,6 +1,15 @@
+import { watchKeyboardInsets } from "@waitron/ui/src/keyboard-inset.js";
+import { billSheet } from "./guest-bill-choice.js";
 import { orderBill } from "./guest-first-order.js";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
-import { icon, declarations, dishWarning, choiceRow } from "./customer-menu-page-declarations.js";
+import {
+  subheading,
+  detailDeclarations,
+  icon,
+  declarations,
+  dishWarning,
+  choiceRow,
+} from "./customer-menu-page-declarations.js";
 import * as guest from "./guest-table.js";
 import * as placeCard from "./customer-menu-place.js";
 import "@waitron/ui/src/components/wt-notice.js";
@@ -54,32 +63,6 @@ type OpenDetail = { member: DetailMember; button?: HTMLElement; top: number; lef
 
 function stripDepth(strip: HTMLElement): number {
   return strip.getBoundingClientRect().height + parseFloat(getComputedStyle(strip).marginBlockEnd);
-}
-
-function subheading(tag: StaticValue, text: string | ReturnType<typeof html>, language?: string) {
-  return staticHtml`<${tag} class="subheading" lang=${language ?? nothing}>${text}</${tag}>`;
-}
-
-function detailDeclarations(
-  tag: StaticValue,
-  heading: string,
-  labels: { icon: string; label: string; category?: string }[],
-  language: string,
-) {
-  return labels.length
-    ? html`<div lang=${language}>
-        ${subheading(tag, heading)}
-        <div class="declarations">
-          ${labels.map(
-            ({ icon: glyph, label, category }) =>
-              html`<span>
-                ${category ? icon(glyph, category) : html`<wt-icon name=${glyph} aria-hidden="true"></wt-icon>`}
-                ${label}
-              </span>`,
-          )}
-        </div>
-      </div>`
-    : nothing;
 }
 
 function detailContent(
@@ -301,6 +284,9 @@ export class CustomerMenuPage extends LitElement {
   chooseTime?: (at: string | null) => void;
   @property({ attribute: false }) place?: string;
   @property({ attribute: false }) table?: guest.GuestTable;
+  @state() billDraft?: string;
+  @state() billInvalid = false;
+  #stopKeyboard?: () => void;
   @state() chooseBill = false;
   @property({ attribute: false }) area?: string;
   @property({ attribute: false }) orderState: "pending" | "failed" | "open" | "closed" = "open";
@@ -360,6 +346,8 @@ export class CustomerMenuPage extends LitElement {
       this.#scrollRestoration = undefined;
     }
     this.#basket?.cancelCheck();
+    this.#stopKeyboard?.();
+    this.#stopKeyboard = undefined;
     this.#resize.disconnect();
     this.#source?.removeEventListener("scroll", this.#markSection);
     this.#source = undefined;
@@ -589,7 +577,8 @@ export class CustomerMenuPage extends LitElement {
   }
 
   protected override willUpdate() {
-    if (this.seatingRefused && this.table?.bill) this.seatingRefused = false;
+    if (this.seatingRefused && orderBill(this.table, this.orderPass) && this.table?.bills.length)
+      this.seatingRefused = false;
     if (!this.detail || !this.#basket) return;
     const { member } = this.detail;
     if (
@@ -609,6 +598,7 @@ export class CustomerMenuPage extends LitElement {
     if (guest.showNoticeAtTop(this, changed)) this.#scroller()?.scrollTo(0, 0);
     const root = this.renderRoot.querySelector<HTMLElement>("article");
     if (root && !root.hasAttribute("data-wt-theme-root")) applyTokens(root);
+    if (root) this.#stopKeyboard ??= watchKeyboardInsets(window, root);
     this.#jumpedAt = undefined;
     this.#watchScroll();
   }
@@ -704,7 +694,8 @@ export class CustomerMenuPage extends LitElement {
     const closed = this.orderState === "closed" || guest.tableClosed(this.table);
     const available = !closed && this.orderState === "open";
     const timing = placeCard.collectionLabel(this, words);
-    const target = available ? orderBill(table) : undefined;
+    const choice = available ? orderBill(table, this.orderPass) : undefined;
+    const target = this.orderRefusal === "orderRejected" && choice?.newBill ? undefined : choice;
     const order = this.#basket?.view(
       (event) =>
         this.#openDetail({ kind: "basket", name: words.text.yourOrder! }, event, undefined),
@@ -729,7 +720,14 @@ export class CustomerMenuPage extends LitElement {
               >${words.text.menuChanged}</wt-notice
             >`
           : nothing;
-    const place = order ? placeCard.orderPlace(this, words, timing, table) : nothing;
+    const place = order
+      ? placeCard.orderPlace(
+          this,
+          words,
+          timing,
+          detail?.member.kind === "basket" && available ? guest.orderTable(table) : table,
+        )
+      : nothing;
     const { entries: visible, dishes } = filterCustomerMenu(
       menu.members,
       this.query,
@@ -966,6 +964,7 @@ export class CustomerMenuPage extends LitElement {
         </div>
       </div>
       ${guest.callStatus(this.table, words)} ${placeCard.collectionSheet(this, words)}
+      ${billSheet(this, words)}
     </article>`;
   }
 }

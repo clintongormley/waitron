@@ -48,6 +48,10 @@ coming|A waiter is on the way|Un camarero va de camino|Un cambrer ve de camí|Un
 askBill|Ask for the bill|Pedir la cuenta|Demana el compte|Pedir a conta
 requestedBill|Bill requested|Cuenta pedida|Compte demanat|Conta pedida
 seatingRefused|Order not sent: this table already has a bill.|Pedido no enviado: esta mesa ya tiene una cuenta.|Comanda no enviada: aquesta taula ja té un compte.|Pedido non enviado: esta mesa xa ten unha conta.
+ownBill|Start my own bill|Abrir mi propia cuenta|Obre el meu propi compte|Abrir a miña propia conta
+billGuest|Your name|Tu nombre|El teu nom|O teu nome
+billStays|Dishes already ordered stay where they are.|Los platos ya pedidos se quedan donde están.|Els plats ja demanats es queden on són.|Os pratos xa pedidos quedan onde están.
+startBill|Start bill|Abrir cuenta|Obre el compte|Abrir conta
 whichBill|Which bill is yours?|¿Cuál es tu cuenta?|Quin és el teu compte?|Cal é a túa conta?
 billNumber|Bill {n}|Cuenta {n}|Compte {n}|Conta {n}
 orderAgain|Order again|Repetir pedido|Repeteix la comanda|Repetir pedido

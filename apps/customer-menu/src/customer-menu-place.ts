@@ -62,18 +62,7 @@ export function orderPlace(
   table: CustomerMenuPage["table"],
 ) {
   if (!page.chooseTime)
-    return heading(
-      words,
-      page.place,
-      page.area,
-      page.orderState === "closed" || tableClosed(page.table),
-      table,
-      page.chooseBill,
-      page.seatingRefused,
-      () => {
-        page.chooseBill = !page.chooseBill;
-      },
-    );
+    return heading(words, page, page.orderState === "closed" || tableClosed(page.table), table);
   const closed = page.orderState === "closed";
   const collection = page.collection;
   if (collection && !closed) {

@@ -1,7 +1,7 @@
-import { awaitingChoice, clearChoice } from "./guest-first-order.js";
 export { DishProgress } from "./guest-dish.js";
 export type { DishRequest, DishEdit, DishResult } from "./guest-dish.js";
 import { sendDish, type DishRequest, type DishResult, type SavedDish } from "./guest-dish.js";
+import { awaitingChoice, clearChoice, ownName, chooseOwn, billKey } from "./guest-first-order.js";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
 import { formatDecimalInput } from "@waitron/ui-core/decimal-input";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -64,7 +64,7 @@ export function followTable(
   dishResult?: (result: DishResult) => void,
   started?: (request: DishRequest) => void,
 ) {
-  const key = "guest-bill:" + location.pathname.split("/").at(-1);
+  const key = billKey();
   let ended = false;
   let current: GuestTable | undefined;
   const display: typeof show = (view, selected) => {
@@ -112,7 +112,7 @@ export function followTable(
       turn = ++issued;
       // A replay returns the bill at the time of the change, even after the visit ended.
     }
-    const saved = sessionStorage.getItem(key);
+    const saved = ownName(pass) ? null : sessionStorage.getItem(key);
     const chosen =
       pending ?? (saved?.startsWith(pass + ":") ? saved.slice(pass.length + 1) : undefined);
     const read = (id?: string) =>
@@ -156,6 +156,7 @@ export function followTable(
       if (!table && !ended) return;
       applied = turn;
       if (ended) clearChoice();
+      if (table?.bill && pending && ownName(pass)) chooseOwn(pass);
       if (table?.bill) sessionStorage.setItem(key, pass + ":" + table.bill.billId);
       else if (response.status !== 410) sessionStorage.removeItem(key);
       if (table && current?.sending && sending && !sending.aborted) table.sending = current.sending;
@@ -228,16 +229,29 @@ export function callBar(
   </wt-foot-button-bar>`;
 }
 
+export function orderTable(table?: GuestTable) {
+  if (table?.payFirst !== false || table.movedAlone) return table;
+  const bills = table.bills.filter((bill) => !bill.paid);
+  if (!bills.some((bill) => bill.paid === false)) return table;
+  const paid = table.bills.some((bill) => bill.billId === table.bill?.billId && bill.paid);
+  return { ...table, bills, bill: paid ? undefined : table.bill };
+}
+
 export function heading(
   words: ReturnType<typeof guestMenuWords>,
-  place: string | undefined,
-  area: string | undefined,
+  page: import("./customer-menu-page.js").CustomerMenuPage,
   closed: boolean,
   table: GuestTable | undefined,
-  choosing: boolean,
-  seatingRefused: boolean,
-  toggle: () => void,
 ) {
+  const { place, area, chooseBill: choosing, orderPass } = page;
+  const name = orderPass && ownName(orderPass);
+  const toggle = () => {
+    page.chooseBill = !choosing;
+  };
+  const start = () => {
+    page.billDraft = "";
+    page.billInvalid = false;
+  };
   const { text, language } = words;
   const waiter =
     table?.call === "none" && (table.bill || !waiting(table))
@@ -266,16 +280,17 @@ export function heading(
     ${error}`;
   if (table?.bills.length && !table.movedAlone) {
     const bill = table.bill;
+    const selected = bill ? (bill.name ?? billLabel(bill)) : name;
     return html`<div class="bill-list" lang=${language}>
       ${
-        bill
+        selected
           ? html`<wt-choice-tile
               size="row"
               check-position="none"
               chevron
               aria-expanded=${String(choosing)}
               .label=${place!}
-              .hint=${billLabel(bill)}
+              .hint=${selected}
               @click=${toggle}
             >
               <wt-icon slot="leading" name="menu-map" size="lg" aria-hidden="true"></wt-icon>
@@ -283,13 +298,14 @@ export function heading(
             </wt-choice-tile>`
           : card
       }
-      ${bill ? error : nothing}${bill ? waiter : nothing}
-      ${bill && closed ? html`<wt-notice duration="0">${reason}</wt-notice>` : nothing}
+      ${selected ? error : nothing}${selected ? waiter : nothing}
+      ${selected && closed ? html`<wt-notice duration="0">${reason}</wt-notice>` : nothing}
       ${
-        !bill || choosing
-          ? html`${!bill && seatingRefused ? formMessage(text.seatingRefused!) : nothing}
+        !selected || choosing
+          ? html`${!selected && page.seatingRefused ? formMessage(text.seatingRefused!) : nothing}
               <h2 tabindex="-1" class="bill-question">${text.whichBill}</h2>
-              ${table.bills.map((item) => html`<wt-choice-tile size="row" ?chevron=${!bill} check-position=${bill ? "end" : "none"} .selected=${item.billId === bill?.billId} .label=${billLabel(item)} data-bill-id=${item.billId}>${item.name ? html`<span slot="detail">${item.name}</span>` : nothing}</wt-choice-tile>`)}`
+              ${table.bills.map((item) => html`<wt-choice-tile size="row" ?chevron=${!selected} check-position=${selected ? "end" : "none"} .selected=${item.billId === bill?.billId} .label=${billLabel(item)} data-bill-id=${item.billId}>${item.name ? html`<span slot="detail">${item.name}</span>` : nothing}</wt-choice-tile>`)}
+              ${orderPass && !closed && table.payFirst === false ? html`${name ? html`<wt-choice-tile size="row" check-position="end" selected .label=${name} @click=${toggle}></wt-choice-tile>` : nothing}<wt-button variant="secondary" icon="menu-add" @click=${start}>${text.ownBill}</wt-button>` : nothing}`
           : nothing
       }
     </div>`;
