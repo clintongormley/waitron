@@ -50,9 +50,9 @@ export const STARTER_UNITS = [
     staffName: "Millilitre",
     staffAbbreviation: "ml",
     precision: 0,
-    hardwareUnit: null,
+    hardwareUnit: "ml",
   },
-  { seedKey: "l", staffName: "Litre", staffAbbreviation: "l", precision: 3, hardwareUnit: null },
+  { seedKey: "l", staffName: "Litre", staffAbbreviation: "l", precision: 3, hardwareUnit: "l" },
 ] as const;
 
 export const FIRST_MENU_NAME = "Menu";

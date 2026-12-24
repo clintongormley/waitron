@@ -7,6 +7,7 @@ import {
   enumCheck,
   flag,
   enumType,
+  hardwareUnit,
   id,
   json,
   label,
@@ -296,6 +297,7 @@ export const saleLines = table(
     // default content language of that time — presentation only.
     unitName: json<Record<string, string>>("unit_name"),
     unitPrecision: count("unit_precision"),
+    hardwareUnit: hardwareUnit("hardware_unit"),
     quantity: quantity("quantity").notNull(),
     priceQuantity: quantity("price_quantity").notNull().default(1000),
     unitPrice: money("unit_price").notNull(),
@@ -364,6 +366,7 @@ export const saleLines = table(
     }).onDelete("restrict"),
     check("sale_lines_advance_role_ck", enumCheck(t.advanceRole)),
     check("sale_lines_set_menu_role_ck", enumCheck(t.setMenuRole)),
+    check("sale_lines_hardware_unit_ck", enumCheck(t.hardwareUnit)),
     check(
       "sale_lines_advance_ck",
       sql`(${t.advanceRole} is 'deduction') = (${t.deductsSaleId} is not null)`,

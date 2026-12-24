@@ -1,5 +1,5 @@
 import type { AllergenMap } from "@waitron/db";
-import type { ServedSetMenu, HomeOrder, NextServicePeriod } from "@waitron/shared";
+import type { HardwareUnit, ServedSetMenu, HomeOrder, NextServicePeriod } from "@waitron/shared";
 
 export interface ZoneMenuOffer {
   readonly id: string;
@@ -31,7 +31,7 @@ export interface ZoneMenuOffer {
     // add-time pricing freeze does not re-read the unit.
     readonly abbreviation: Readonly<Record<string, string>>;
     readonly precision: number;
-    readonly hardwareUnit: "kg" | "g" | "mg" | null;
+    readonly hardwareUnit: HardwareUnit | null;
     /** Present only on a unit that measures an amount (ml, g…); a dish sold in one takes no extras. */
     readonly measure?: true;
   };
@@ -87,7 +87,7 @@ export type ZoneOfferedModifier =
           readonly name: Readonly<Record<string, string>>;
           readonly abbreviation: Readonly<Record<string, string>>;
           readonly precision: number;
-          readonly hardwareUnit: "kg" | "g" | "mg" | null;
+          readonly hardwareUnit: HardwareUnit | null;
         };
         readonly maxQuantity: number | null;
         readonly preselected: boolean;

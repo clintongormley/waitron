@@ -56,7 +56,7 @@ import type {
   ZoneSelling,
   ZoneSetMenus,
 } from "@waitron/module";
-import { AppError } from "@waitron/shared";
+import { AppError, type HardwareUnit } from "@waitron/shared";
 import {
   publishedOffers,
   servedSetMenus,
@@ -1383,7 +1383,7 @@ export async function listWorkingLineContexts(
     unitId: string;
     unitName: Record<string, string>;
     unitPrecision: number;
-    hardwareUnit: "kg" | "g" | "mg" | null;
+    hardwareUnit: HardwareUnit | null;
   }[]
 > {
   const rows = await tx
@@ -1419,7 +1419,7 @@ export async function listWorkingLineContexts(
     unitId: row.unitId!,
     unitName: row.unitName!,
     unitPrecision: row.unitPrecision!,
-    hardwareUnit: row.hardwareUnit as "kg" | "g" | "mg" | null,
+    hardwareUnit: row.hardwareUnit,
   }));
 }
 

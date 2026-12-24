@@ -22,7 +22,7 @@ import * as productModifiers from "./product-modifiers.js";
 import * as optionsModule from "./options.js";
 import { seedVenueWithSeries } from "../test/fixtures.js";
 import { EACH_UNIT } from "./units.js";
-import type { OfferedExtraItem } from "@waitron/shared";
+import type { HardwareUnit, OfferedExtraItem } from "@waitron/shared";
 
 expectTypeOf<OfferedExtraItem["portion"]>().toEqualTypeOf<string>();
 expectTypeOf<OfferedExtraItem["unit"]>().toEqualTypeOf<{
@@ -32,7 +32,7 @@ expectTypeOf<OfferedExtraItem["unit"]>().toEqualTypeOf<{
   name: Record<string, string>;
   abbreviation: Record<string, string>;
   precision: number;
-  hardwareUnit: "kg" | "g" | "mg" | null;
+  hardwareUnit: HardwareUnit | null;
   measure?: boolean;
 }>();
 

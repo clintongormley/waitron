@@ -4,6 +4,7 @@ import type {
   OfferedModifier,
   DietProfile,
   DietOverride,
+  HardwareUnit,
   AccessibleMenu,
   LiveOffer,
   ServedMenu,
@@ -71,7 +72,7 @@ export interface TillProduct {
     name: Record<string, string>;
     abbreviation: Record<string, string>;
     precision: number;
-    hardwareUnit: "kg" | "g" | "mg" | null;
+    hardwareUnit: HardwareUnit | null;
     measure?: true;
   };
   pricingUnit?: "each" | "weight";

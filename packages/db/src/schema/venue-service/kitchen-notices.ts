@@ -5,6 +5,7 @@ import {
   enumCheck,
   enumType,
   flag,
+  hardwareUnit,
   id,
   json,
   label,
@@ -47,6 +48,7 @@ export const kitchenNotices = table(
     kind: kitchenNoticeKind("kind").notNull(),
     lineName: label("line_name").notNull(),
     unitName: json<Record<string, string>>("unit_name"),
+    hardwareUnit: hardwareUnit("hardware_unit"),
     /** A flag rather than the unit's id: it must still answer after the unit is deleted. */
     soldInEach: flag("sold_in_each").notNull().default(false),
     quantity: quantity("quantity").notNull(),
@@ -103,6 +105,7 @@ export const kitchenNotices = table(
       "kitchen_notices_allergy_options_ck",
       sql`${t.kind} not in ('allergy_changed', 'allergy_removed') or ${t.orderNoteChange} is null`,
     ),
+    check("kitchen_notices_hardware_unit_ck", enumCheck(t.hardwareUnit)),
     check("kitchen_notices_quantity_ck", sql`${t.quantity} > 0`),
     check("kitchen_notices_moved_to_ck", sql`${t.kind} = 'moved' or ${t.movedTo} is null`),
     check(

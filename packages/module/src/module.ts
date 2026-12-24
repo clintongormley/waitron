@@ -5,7 +5,7 @@ import type {
   ZoneSelling,
   ZoneMenuState,
 } from "./zone-offers.js";
-import type { MenuDeletePeriod, OrderOrigin } from "@waitron/shared";
+import type { HardwareUnit, MenuDeletePeriod, OrderOrigin } from "@waitron/shared";
 import type {
   KitchenAllergyBlock,
   KitchenNoteChange,
@@ -511,7 +511,7 @@ export interface LineContextInput {
     id: string;
     name: Record<string, string>;
     precision: number;
-    hardwareUnit: "kg" | "g" | "mg" | null;
+    hardwareUnit: HardwareUnit | null;
   };
   /** The period of a late dish and, when agreed, the station and person who confirmed it. */
   late?: {
@@ -985,7 +985,7 @@ export interface VenueServiceContribution {
       unitId: string;
       unitName: Readonly<Record<string, string>>;
       unitPrecision: number;
-      hardwareUnit: "kg" | "g" | "mg" | null;
+      hardwareUnit: HardwareUnit | null;
     }[]
   >;
   /** Each line's offer is looked up in `offers`, the zone's offers the lines were priced from; one
