@@ -7,7 +7,7 @@ import { decimal } from "@waitron/shared";
 import { provisionBillVenue, seatedWith, takeCashContribution } from "./testing/bill-venue.js";
 import { scanTable } from "./testing/guest-scan.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
-import { reserveOnlinePayment } from "./online-payment.js";
+import { collectionPaymentWriter, reserveOnlinePayment } from "./online-payment.js";
 import "./errors.js";
 
 const suite = useVenueDb({
@@ -67,4 +67,64 @@ it("two phones press Everything after a waiter takes cash", async () => {
   expect(
     (await db.select().from(billPayments)).filter((row) => row.source === "customer"),
   ).toMatchObject([{ phoneId: visit.phoneId, applied: 1650, tip: 0, state: "pending" }]);
+});
+
+it("only the payer can stop a table checkout even when another phone knows its id", async () => {
+  const db = suite.db;
+  const venue = await provisionBillVenue(db);
+  const { tableId, tabId: billId } = await seatedWith(venue, "Octopus");
+  const payer = await scanTable(db, tableId);
+  const other = await scanTable(db, tableId);
+  const page = {
+    state: "pending" as const,
+    checkoutId: randomUUID(),
+    declined: false,
+    url: "https://example.org/pay",
+  };
+  const write = collectionPaymentWriter(
+    {
+      db,
+      cfg: venue.cfg,
+      backend: venue.backend,
+      clock: venue.clock,
+      admission: testTradingAdmission(),
+      invoiceEmailAvailable: async () => true,
+    },
+    payer.ring,
+    {
+      provider: "sumup",
+      initiate: async () => page,
+      lookup: async () => page,
+      cancel: async () => "cancelled",
+    },
+  );
+  const origin = "https://example.org";
+  const press = {
+    submissionId: randomUUID(),
+    table: {
+      billId,
+      what: { kind: "everything" },
+      toBill: "20.00",
+      tip: "0.00",
+      receipt: { kind: "email", email: "first@example.org", language: "en" },
+    },
+  } as const;
+  const result = await write(payer.pass, press, origin);
+  expect(result).toMatchObject({
+    payment: { state: "waiting", payUrl: page.url, amount: "20.00", stopsAt: expect.any(String) },
+  });
+  if (!result || !("payment" in result)) throw new Error("Missing payment");
+  const stop = { paymentId: result.payment.paymentId };
+  expect(await write(other.pass, press, origin)).toMatchObject({
+    status: 409,
+    error: { code: "submission.id_reused" },
+  });
+  expect(await write(other.pass, stop, origin)).toEqual({
+    status: 401,
+    error: { code: "pass.invalid", params: {} },
+  });
+  expect((await db.select().from(billPayments))[0]?.state).toBe("pending");
+  expect(await write(payer.pass, stop, origin)).toMatchObject({
+    payment: { ...stop, state: "stopped", payUrl: null },
+  });
 });
