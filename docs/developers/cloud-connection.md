@@ -578,8 +578,9 @@ The Cloud account page authorizes a target to read one snapshot. It does not con
 restore has finished. Waitron stages and validates the encrypted archive, restarts, runs cold
 restore, then tries to report completion to Cloud. Reporting is best effort and does not hold up
 the restored server if Cloud is unavailable. If a failed cold restore clears its staged request
-and leaves the replacement in setup, retry the approved snapshot. Waitron keeps the same
-request identity; an expired approval requires a new request.
+and leaves the replacement in setup, retry the approved snapshot. Do the same if the box stops
+before the restore is saved: the next start opens setup and drops the unfinished restore. Waitron
+keeps the same request identity; an expired approval requires a new request.
 
 ### Reconnect a restored box to its Cloud venue
 

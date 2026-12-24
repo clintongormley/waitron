@@ -1,5 +1,5 @@
 import { dirname, join } from "node:path";
-import { mkdir, mkdtemp, unlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { afterEach, describe, expect, it } from "vitest";
 import { AppError } from "@waitron/shared";
@@ -134,5 +134,41 @@ describe("setup operation store", () => {
       }),
     ).rejects.toMatchObject({ code: "person.email_invalid" });
     await expect(store.read()).resolves.toBeNull();
+  });
+
+  const leftover = async (raw: string) => {
+    const dir = await stateDir();
+    const path = join(dir, "flows/setup/operation.json");
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, raw);
+    const dropped = await createSetupOperationStore(dir).dropLeftoverRestore();
+    const left = await readFile(path, "utf8").catch((error: NodeJS.ErrnoException) => error.code);
+    return { dropped, left };
+  };
+
+  it("drops a leftover restore that never passed its first step", async () => {
+    expect(await leftover(JSON.stringify({ ...validState, kind: "restore" }))).toEqual({
+      dropped: true,
+      left: "ENOENT",
+    });
+  });
+
+  it.each([
+    ["a venue being created", JSON.stringify(validState)],
+    ["a join", JSON.stringify({ ...validState, kind: "adopt" })],
+    ["an import", JSON.stringify({ ...validState, kind: "import" })],
+    [
+      "a restore past its first step",
+      JSON.stringify({ ...validState, kind: "restore", phase: "venue_committed" }),
+    ],
+    ["a finished restore", JSON.stringify({ ...validState, kind: "restore", phase: "complete" })],
+    ["an unreadable record", "not-json"],
+  ])("keeps %s when dropping a leftover restore", async (_label, raw) => {
+    expect(await leftover(raw)).toEqual({ dropped: false, left: raw });
+  });
+
+  it("has nothing to drop when no operation was saved", async () => {
+    const store = createSetupOperationStore(await stateDir());
+    await expect(store.dropLeftoverRestore()).resolves.toBe(false);
   });
 });
