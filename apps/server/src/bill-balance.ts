@@ -111,6 +111,7 @@ export interface BillPaymentView extends OutsideCardDetails {
   kind: PaymentRow["kind"];
   shareOf: number | null;
   method: BillPaymentMethod;
+  stopRequested?: true;
   entry: "manual" | "reader" | "online" | null;
   applied: Decimal;
   held?: Decimal;
@@ -337,6 +338,7 @@ function toView(
     | (Parameters<typeof outsideCardDetails>[0] & {
         provider: string;
         state: string;
+        cancelRequestedAt: string | null;
         readerDispatchedAt: string | null;
         externalRef: string | null;
         cardLast4: string | null;
@@ -373,6 +375,9 @@ function toView(
     ...(canChooseReaderPayment(payment, card, choices.now) && { canChoose: true as const }),
     ...outsideCardDetails(manual ?? {}),
     ...(manual?.externalRef == null ? {} : { externalRef: manual.externalRef }),
+    ...(payment.phoneId &&
+      payment.state === "pending" &&
+      card?.cancelRequestedAt && { stopRequested: true as const }),
     ...(cardLast4 == null ? {} : { cardLast4 }),
     ...(advance === undefined
       ? {}
