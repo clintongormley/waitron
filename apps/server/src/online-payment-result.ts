@@ -327,7 +327,6 @@ async function abandonOrAlert(tx: Transaction, eligible: SQL, now: Date) {
     );
 }
 
-/** Past its deadline, with no payment that can still succeed. */
 export function expiredOrder(tx: Transaction, now: Date) {
   return and(
     eq(workingOrders.beforeRestore, false),

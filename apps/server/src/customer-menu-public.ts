@@ -16,10 +16,11 @@ import {
 } from "@waitron/shared";
 import { codeOf } from "@waitron/server-kit";
 import { startCloudTlsListener } from "./cloud-remote.js";
-import { answer, collectionShape, type CollectionRefusal } from "./collection-send.js";
+import { collectionShape, type CollectionRefusal } from "./collection-send.js";
 import {
   CUSTOMER_FONTS,
   CUSTOMER_PHOTOS,
+  sharedRead,
   type createPublicMenuView,
 } from "./customer-menu-public-view.js";
 import { renderBoxPage } from "./guide-pages.js";
@@ -38,7 +39,8 @@ const MAX_ACTIVE = 8;
 const MAX_PER_SECOND = 120;
 const REQUEST_MS = 4000;
 const MAX_COLLECTION_ACTIVE = 2;
-const MAX_COLLECTION_PER_MINUTE = 300; // Cloud lets one address send 240, so one alone cannot use it up.
+// Above the 240 POSTs a minute Cloud lets one address send.
+const MAX_COLLECTION_PER_MINUTE = 300;
 const PREVIEW_CHOICE_MIN_WIDTH = 300;
 const REPORT_LINK_STYLE = `
 .report-link { display: flex; align-items: center; inline-size: fit-content; min-block-size: var(--wt-tap-min); margin-block-start: var(--wt-space-5); color: var(--wt-color-text-muted); font-size: var(--wt-font-size-sm); }
@@ -104,7 +106,7 @@ type PublicView = Pick<
     visit?: (code: string) => Promise<{ pass: string; endsAt: string; table: object } | null>;
     visitor?: { code: string; label: string } | undefined;
     read: () => Promise<object>;
-    check?: ((body: unknown) => Promise<object>) | undefined;
+    check?: ((body: unknown) => Promise<object | CollectionRefusal>) | undefined;
     menu?: NonNullable<ReturnType<typeof createPublicMenuView>["ordering"]>["menu"];
     collection?:
       | {
@@ -190,7 +192,7 @@ export function createCustomerMenuApp(
     places.active++;
     return 0;
   };
-  let pending: Promise<object> | undefined;
+  const zoneLive = view.ordering && sharedRead(view.ordering.read);
   app.all("*", async (c) => {
     const { method, url } = c.req.raw;
     const { pathname } = new URL(url);
@@ -232,7 +234,7 @@ export function createCustomerMenuApp(
     if (!paymentRoute && !post && method !== "GET" && method !== "HEAD") return c.notFound();
     const live =
       method === "GET" && view.ordering && pathname === "/_order/api/live/" + view.ordering.zoneId
-        ? view.ordering
+        ? zoneLive
         : undefined;
     const collectionLive =
       method === "GET" && pathname === "/_order/api/live/collect" ? collection?.live : undefined;
@@ -447,7 +449,7 @@ export function createCustomerMenuApp(
           (named.collection === undefined && (checking || named.table !== undefined));
         if (forTable) {
           if (!tableCheck) return c.json({ error: { code: "pass.invalid", params: {} } }, 401);
-          return answered(await answer(() => tableCheck(body)));
+          return answered(await tableCheck(body));
         }
         const malformed = await collectionShape(body, !checking);
         if (malformed) return answered(malformed);
@@ -507,16 +509,8 @@ export function createCustomerMenuApp(
             ? reply(JSON.stringify(snapshot), "application/json", SHORT_CACHE)
             : c.json({ error: { code: "menu.not_current", params: {} } }, 404);
         }
-        if (collectionLive)
-          return reply(
-            JSON.stringify(await collectionLive()),
-            "application/json",
-            "public, max-age=5",
-          );
-        pending ??= live!.read().finally(() => {
-          pending = undefined;
-        });
-        return reply(JSON.stringify(await pending), "application/json", "public, max-age=5");
+        const snapshot = await (collectionLive ?? live!)();
+        return reply(JSON.stringify(snapshot), "application/json", "public, max-age=5");
       }
       if (asset !== undefined) {
         const bytes = await readFile(join(root, asset));

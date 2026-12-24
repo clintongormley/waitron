@@ -6,8 +6,10 @@ import {
   saveSettings,
   serviceCommands,
   withTransaction,
+  workingOrderLines,
   workingOrders,
 } from "@waitron/db";
+import { seedPerson } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { menuItems, writeContentLanguages } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -185,10 +187,14 @@ it("saves the order for the time asked and answers with its key", async () => {
       },
     ],
   });
-  const detail = await withTransaction(suite.db, (tx) =>
-    readOrderDetail(tx, workingOrderId, "all", false),
-  );
-  expect(detail).toMatchObject({ lines: [{ online: true, creditedTo: null }] });
+  const detail = () =>
+    withTransaction(suite.db, (tx) => readOrderDetail(tx, workingOrderId, "all", false));
+  expect(await detail()).toMatchObject({ lines: [{ online: true, creditedTo: null }] });
+  const creditedTo = await seedPerson(suite.db, { displayName: "Paul" });
+  await suite.db.update(workingOrderLines).set({ creditedTo });
+  const [line] = (await detail())!.lines;
+  expect(line).toMatchObject({ creditedTo, creditedToName: "Paul" });
+  expect(line).not.toHaveProperty("online");
 });
 
 it.each([

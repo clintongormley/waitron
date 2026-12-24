@@ -1,4 +1,4 @@
-import { checkCollection, placeCollectionOrder } from "./collection-send.js";
+import { answer, checkCollection, placeCollectionOrder } from "./collection-send.js";
 import { collectionOrderView } from "./collection-view.js";
 import { checkGuestBasket } from "./guest-order.js";
 import type { TradingContext } from "./trading-context.js";
@@ -276,12 +276,13 @@ function readCollectionLive(db: Database, venueLocale: string, at: Date) {
 }
 
 /** One read at a time, shared by every phone that asks while it runs. */
+export function sharedRead<T>(read: () => Promise<T>) {
+  let pending: Promise<T> | undefined;
+  return () => (pending ??= read().finally(() => (pending = undefined)));
+}
+
 export function collectionLive(db: Database, venueLocale: string, now: () => Date) {
-  let pending: ReturnType<typeof readCollectionLive> | undefined;
-  return () =>
-    (pending ??= readCollectionLive(db, venueLocale, now()).finally(() => {
-      pending = undefined;
-    }));
+  return sharedRead(() => readCollectionLive(db, venueLocale, now()));
 }
 
 export function createPublicMenuView(
@@ -349,7 +350,8 @@ export function createPublicMenuView(
         zoneId: area.zoneId,
         visitor: area.visitor,
         check: cfg
-          ? (body: unknown) => checkGuestBasket(db, cfg, area.zoneId, body, area.now())
+          ? (body: unknown) =>
+              answer(() => checkGuestBasket(db, cfg, area.zoneId, body, area.now()))
           : undefined,
         collection:
           area.collection && cfg

@@ -129,16 +129,9 @@ export async function readCollectionTimes(
   const counter = zoneId !== null && (await isCollectionCounter(tx, zoneId));
   const enabled = settings.enabled && counter;
   const full: CollectionTime[] = [];
-  const base = { enabled, zoneId, preparationMinutes, full };
+  const base = { enabled, zoneId: counter ? zoneId : null, preparationMinutes, full };
   if (!counter || (!enabled && !live))
-    return {
-      ...base,
-      zoneId: counter ? zoneId : null,
-      times: [],
-      menu: null,
-      menus: [],
-      reopensAt: null,
-    };
+    return { ...base, times: [], menu: null, menus: [], reopensAt: null };
   const today = await collectionDay(tx, zoneId, at);
   const earliest = today.service ? lastOrdersInstant(today.service, 0) : at.toISOString();
   const slots = await tx

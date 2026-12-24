@@ -7,7 +7,7 @@ import {
   workingOrders,
   type Transaction,
 } from "@waitron/db";
-import { customerOptionSnapshotLabels, readReceiptLanguage } from "@waitron/menu";
+import { readReceiptLanguage } from "@waitron/menu";
 import { centsToDecimal, joinCustomerPresentationText, resolveSnapshotText } from "@waitron/shared";
 
 import { payByOf } from "./collection-key.js";
@@ -22,7 +22,7 @@ interface Dish {
 }
 
 /** What the guest sees of an order: no name or email, as its link can be passed on. Text is in the
- * venue's language, the only one a dish's line keeps. */
+ * venue's default content language when the line was written, the only one it keeps. */
 export async function collectionOrderView<Payment>(
   tx: Transaction,
   orderId: string,
@@ -83,7 +83,9 @@ async function readDishes(tx: Transaction, orderId: string) {
     const names = joinCustomerPresentationText(descriptions, variantDescriptions, variantName);
     const dish: Dish = {
       name: resolveSnapshotText(names, locale, locale),
-      choices: customerOptionSnapshotLabels(optionSnapshots, locale),
+      choices: (optionSnapshots ?? []).map((o) =>
+        resolveSnapshotText(o.labelCustomerName ?? o.labelName, locale, locale),
+      ),
       quantity: quantity / 1000,
       cents: line.lineTotal,
     };

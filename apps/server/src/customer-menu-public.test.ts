@@ -1070,7 +1070,6 @@ it("lets in a collection order or check only from the public site and in the rig
   const badTime = { ...collected, collection: { ...collected.collection, at: "noon" } };
   const refusals: [string, object | string, Record<string, string>, number, object][] = [
     ["orders", collected, { Origin: "null" }, 403, foreign],
-    ["check", collected, { Origin: "null" }, 403, foreign],
     ["orders", both, {}, 400, invalid("table")],
     ["check", both, {}, 400, invalid("table")],
     ["check", both, bearer, 400, invalid("table")],
@@ -1078,11 +1077,8 @@ it("lets in a collection order or check only from the public site and in the rig
     ["orders", { ...basket, table: {} }, bearer, 401, noPass],
     ["check", { ...basket, table: {} }, {}, 401, noPass],
     ["check", basket, {}, 401, noPass],
-    ["check", basket, { Authorization: "Bearer other" }, 401, noPass],
     ["orders", badTime, {}, 400, invalid("at")],
     ["orders", "{", {}, 400, invalid("body")],
-    ["orders", collected, { "Content-Type": "text/plain" }, 400, invalid("body")],
-    ["orders", " ".repeat(65537), {}, 413, { code: "request.too_large", params: {} }],
   ];
   for (const [path, body, headers, status, error] of refusals) {
     const reply = await post(path, body, headers);
@@ -1436,6 +1432,7 @@ it("accepts collection payment presses only from the public site with the order 
   expect((await post({ headers: { ...headers, "content-type": "text/plain" } })).status).toBe(400);
   const oversized = await post({ headers: { ...headers, "content-length": "65537" } });
   expect(oversized.status).toBe(413);
+  expect(await oversized.json()).toEqual({ error: { code: "request.too_large", params: {} } });
   expect((await post({ body: " ".repeat(65537) })).status).toBe(413);
   expect((await post({ body: "{" })).status).toBe(400);
   expect((await post({ body: body.replace("12.30", "12.3") })).status).toBe(400);

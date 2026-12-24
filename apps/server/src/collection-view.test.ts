@@ -40,7 +40,8 @@ import { collectionOrderView } from "./collection-view.js";
 import { collectionLive, createPublicMenuView } from "./customer-menu-public-view.js";
 import { readReceiptEmailDocument } from "./invoice-document.js";
 import { startOnlinePayment } from "./online-payment.js";
-import { collectionLunch } from "./testing/collection-lunch.js";
+import { customerNameOf } from "./testing/bill-venue.js";
+import { at, collectionLunch } from "./testing/collection-lunch.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -50,7 +51,6 @@ const suite = useVenueDb({
   timeoutMs: 60_000,
 });
 const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
-const at = (time: string) => new Date(`2026-10-05T${time}:00+02:00`);
 const one = at("13:00").toISOString();
 let lunch: Awaited<ReturnType<typeof collectionLunch>>;
 let revision: number;
@@ -166,7 +166,7 @@ it("gives each order the state it is in now, also when its send is repeated", as
       version: 1,
       at: at(time).toISOString(),
       readyAt: one,
-      dishes: [{ name: "Chuletón a la brasa", choices: [], quantity: 1, price: "25.00" }],
+      dishes: [{ name: customerNameOf("Steak"), choices: [], quantity: 1, price: "25.00" }],
       total: "25.00",
       cancelUntil: null,
       refunded: null,
@@ -202,10 +202,10 @@ it("lists dishes and set menus with their choices, adding up to the total", asyn
     return order(version, [{ ...steak(2), options, extras }, deal], "70.00");
   });
   const id = await place(body);
-  const choices = ["Cooked: Pink", "Glass of lager × 2"];
+  const choices = ["Pink", `${customerNameOf("Small beer")} × 2`];
   const dishes = [
-    { name: "Chuletón a la brasa", choices, quantity: 2, price: "56.00" },
-    { name: "Lunch deal", choices: ["Tarta de queso"], quantity: 1, price: "14.00" },
+    { name: customerNameOf("Steak"), choices, quantity: 2, price: "56.00" },
+    { name: "Lunch deal", choices: [customerNameOf("Tarta")], quantity: 1, price: "14.00" },
   ];
   expect(await view(id)).toMatchObject({ dishes, total: "70.00" });
   await pay(id, "70.00");
