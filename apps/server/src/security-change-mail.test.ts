@@ -89,7 +89,7 @@ it.each(
       change,
       locale: "en-GB",
       subject: "Your account security changed",
-      text: `Corner Bistro: ${en} Changed on 13 Nov 2026 13:00.\n\nIf this was not you, sign in, remove any login method you don't recognise and change your password; if you can't sign in, ask a venue administrator to reset your login.`,
+      text: `Corner Bistro: ${en} Changed on 13 Nov 2026 13:00 CET.\n\nIf this was not you, sign in, remove any login method you don't recognise and change your password; if you can't sign in, ask a venue administrator to reset your login.`,
     },
     {
       change,
@@ -98,7 +98,7 @@ it.each(
       text: SECURITY_CHANGE_EMAIL_WORDS.es.text(
         "Corner Bistro",
         SECURITY_CHANGE_EMAIL_WORDS.es.changes[change],
-        "13 nov 2026 13:00",
+        "13 nov 2026 13:00 CET",
       ),
     },
   ]),
@@ -108,7 +108,7 @@ it.each(
     await queue(change, locale);
     const { send } = await deliver(locale === "es-ES" ? "en-GB" : "es-ES");
     expect(send).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
-      html: expect.stringMatching(/Corner Bistro<.*<h3.*13:00/s),
+      html: expect.stringMatching(/Corner Bistro<.*<h3.*13:00 CET/s),
       to: "original@example.test",
       subject,
       text,
@@ -137,7 +137,7 @@ it("uses the current address and venue language at claim, without sending to a s
   );
   const { send, composed } = await deliver("es-ES");
   expect(send).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
-    html: expect.stringMatching(/Corner Bistro<.*<h3.*13:00/s),
+    html: expect.stringMatching(/Corner Bistro<.*<h3.*13:00 CET/s),
     to: "current@example.test",
     subject: SECURITY_CHANGE_EMAIL_WORDS.es.subject,
     text: expect.stringContaining(SECURITY_CHANGE_EMAIL_WORDS.es.changes.password_changed),
@@ -179,14 +179,18 @@ it.each([
     "es-ES",
     "en-GB",
     "Your Waitron PIN was changed",
-    "Alex has changed your PIN at Corner Bistro on 13 Nov 2026 13:00.",
+    "Alex has changed your PIN at Corner Bistro on 13 Nov 2026 13:00 CET.",
   ],
   [
     "es-ES",
     "en-GB",
     "es-ES",
     SECURITY_CHANGE_EMAIL_WORDS.es.managerPin.subject,
-    SECURITY_CHANGE_EMAIL_WORDS.es.managerPin.text("Alex", "Corner Bistro", "13 nov 2026 13:00"),
+    SECURITY_CHANGE_EMAIL_WORDS.es.managerPin.text(
+      "Alex",
+      "Corner Bistro",
+      "13 nov 2026 13:00 CET",
+    ),
   ],
 ])(
   "names the manager in %s at %s over SMTP and in Cloud's signed notice",
@@ -194,7 +198,7 @@ it.each([
     await queue("pin_changed_by_manager", locale, "Alex");
     const { send, composed } = await deliver(venueLocale);
     expect(send).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
-      html: expect.stringMatching(/Corner Bistro<.*<h3.*13:00/s),
+      html: expect.stringMatching(/Corner Bistro<.*<h3.*13:00 CET/s),
       to: "original@example.test",
       subject,
       text,
@@ -223,5 +227,7 @@ it("uses Galician for a local password notice", async () => {
 it("keeps the English date with the English PIN fallback", async () => {
   await queue("pin_changed_by_manager", "eu-ES", "Alex");
   const { composed } = await deliver("es-ES");
-  expect(composed?.text).toBe("Alex has changed your PIN at Corner Bistro on 13 Nov 2026 13:00.");
+  expect(composed?.text).toBe(
+    "Alex has changed your PIN at Corner Bistro on 13 Nov 2026 13:00 CET.",
+  );
 });

@@ -1,15 +1,11 @@
+import { mailTime } from "./mail-time.js";
 import { noticeEmail, readNoticeLogo } from "./text-email.js";
 import type { MailLogo } from "./mail-brand.js";
 import { catalanTemplate } from "./i18n/catalan-mail.js";
 import { fillTemplate } from "./fill-template.js";
 import { mailWords, type RegionalMailLocale } from "./i18n/mail-words.js";
 import { enqueueMail, readMail, readVenue, withTransaction, type Database } from "@waitron/db";
-import {
-  businessDayAt,
-  businessDayBoundaryAt,
-  formatAbsoluteTime,
-  formatMonthInSentence,
-} from "@waitron/shared";
+import { businessDayAt, businessDayBoundaryAt, formatMonthInSentence } from "@waitron/shared";
 import { countMonthlyHoursIssues } from "@waitron/workforce";
 import { MONTHLY_HOURS_EMAIL_WORDS } from "./i18n/monthly-hours-email.js";
 import type { RetryRead } from "./paid-mail-retry.js";
@@ -123,9 +119,7 @@ export function monthlyHoursReminderMail(deps: {
       const cloudLocale = language === "en" ? "en-GB" : "es-ES";
       const locale = regionalLocale ?? cloudLocale;
       const month = formatMonthInSentence(close.period.start.slice(0, 7), locale);
-      const date = formatAbsoluteTime(close.scheduledCloseAt, locale, {
-        timeZone: close.clock.timeZone,
-      });
+      const date = mailTime(close.scheduledCloseAt, locale, close.clock.timeZone);
       const words = mailWords(MONTHLY_HOURS_EMAIL_WORDS, regionalLocale ?? language);
       const render = (template: string) =>
         fillTemplate(regionalLocale ? catalanTemplate(template, { month, date }) : template, {

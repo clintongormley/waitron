@@ -227,6 +227,7 @@ describe("attendance boot with permanent workforce", () => {
           expect(sender).toHaveBeenCalledTimes(1);
           expect(sender.mock.calls[0]![1]).toEqual({
             to: "missing@example.test",
+            html: expect.stringMatching(/Clock venue<.*<h3.*5 ene 2026/s),
             ...attendanceReminderMessage({
               locale: "es",
               businessDay: "2026-01-05",

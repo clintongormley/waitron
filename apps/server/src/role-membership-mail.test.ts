@@ -54,7 +54,7 @@ it.each([
     builtInKey: "manager",
     roleName: null,
     subject: "Role added: Manager",
-    text: "Editor added you to Manager on 13 Nov 2026 13:00.",
+    text: "Editor added you to Manager on 13 Nov 2026 13:00 CET.",
   },
   {
     locale: "es-ES",
@@ -67,7 +67,7 @@ it.each([
       ROLE_MEMBERSHIP_EMAIL_WORDS.es.removed.text(
         "Editor",
         PERSON_ROLE_NAMES.admin.es,
-        "13 nov 2026 13:00",
+        "13 nov 2026 13:00 CET",
       ),
   },
   {
@@ -77,7 +77,8 @@ it.each([
     builtInKey: null,
     roleName: fullRole,
     subject: () => ROLE_MEMBERSHIP_EMAIL_WORDS.es.added.subject(fullRole),
-    text: () => ROLE_MEMBERSHIP_EMAIL_WORDS.es.added.text("Editor", fullRole, "13 nov 2026 13:00"),
+    text: () =>
+      ROLE_MEMBERSHIP_EMAIL_WORDS.es.added.text("Editor", fullRole, "13 nov 2026 13:00 CET"),
   },
 ])(
   "sends $change to the current address using $locale before $venueLocale",
@@ -121,7 +122,7 @@ it.each([
       log: () => {},
     });
     expect(send).toHaveBeenCalledExactlyOnceWith(expect.anything(), {
-      html: expect.stringMatching(/Corner Bistro<.*<h3.*13:00/s),
+      html: expect.stringMatching(/Corner Bistro<.*<h3.*13:00 CET/s),
       to: "current@example.test",
       subject: typeof subject === "function" ? subject() : subject,
       text: (typeof text === "function" ? text() : text).replace("Editor", fullEditor),
@@ -249,7 +250,7 @@ it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
           text: copy[change].text(
             "Editor",
             label,
-            formatAbsoluteTime(now.toISOString(), locale, { timeZone: "Europe/Madrid" }),
+            formatAbsoluteTime(now.toISOString(), locale, { timeZone: "Europe/Madrid" }) + " CET",
           ),
         }),
       );

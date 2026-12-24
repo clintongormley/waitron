@@ -215,7 +215,7 @@ describe("missing-attendance SMTP", () => {
         const raw = rig.messages[0]!;
         expect(raw).toContain("From: venue@example.test");
         expect(raw).toContain("To: worker@example.test");
-        expect(decode(raw)).toContain("2026-01-05");
+        expect(decode(raw)).toContain(locale === "en" ? "5 Jan 2026" : "5 ene 2026");
         expect(decode(raw)).toContain("Madrid");
         expect(decode(raw)).toContain(missing);
         expect(decode(raw)).toContain(action);
@@ -301,7 +301,7 @@ it.each(["venue@example.test", { name: "Harbour Kitchen", address: "venue@exampl
           ? "From: venue@example.test"
           : "From: Harbour Kitchen <venue@example.test>",
       );
-      expect(decode(rig.messages[0]!)).toContain(message.businessDay);
+      expect(decode(rig.messages[0]!)).toContain("5 Jan 2026");
       expect(decode(rig.messages[0]!)).toContain(message.venueName);
     } finally {
       await rig.close();
@@ -455,8 +455,8 @@ describe("attendance_question queue owner", () => {
     await pass({ venueLocale });
     expect(sent()[0]).toMatchObject({
       to: message.recipient,
-      subject: "Fitxatges pendents: 2026-01-05",
-      text: `El 2026-01-05, a Madrid, no vas ${missing}. ${locale ? "Corregeix les hores quan tornis" : "Corregix les hores quan tornes"} a fitxar l’entrada.`,
+      subject: "Fitxatges pendents: 5 de gen. 2026",
+      text: `A Madrid, el 5 de gen. 2026 no vas ${missing}. ${locale ? "Corregeix les hores quan tornis" : "Corregix les hores quan tornes"} a fitxar l’entrada.`,
     });
   });
   it("retries only the missing finish and stops after clock-out without reconciling attendance", async () => {
@@ -647,7 +647,7 @@ describe("attendance_question queue owner", () => {
     await seedMissing();
     await seedVenueSettings(suite.db, { name: "Sevilla" });
     expect(await pass()).toMatchObject({ processed: true });
-    expect(sent()[0]).toMatchObject({ html: expect.stringMatching(/Sevilla<.*<h3.*2026-01-05/s) });
+    expect(sent()[0]).toMatchObject({ html: expect.stringMatching(/Sevilla<.*<h3.*5 ene 2026/s) });
     expect(send).toHaveBeenCalledOnce();
     expect(sent()[0]).toMatchObject(
       attendanceReminderMessage({

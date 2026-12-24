@@ -190,6 +190,7 @@ it("queues a report once per day and recipient and rechecks each recipient at se
     },
     report,
   );
+  expect(example.attachments).toMatchObject([{ cid: "logo@waitron" }]);
   expect(example.html).toContain("cid:logo@waitron");
   expect(example.html).toMatch(
     /17,00.*<tr>.*2 · 21,00.*<tr>.*0,00.*<tr>.*9,50.*<tr>.*6,00.*href="https:\/\/box.test\/sales\/daily-report\/2026-10-12"/s,

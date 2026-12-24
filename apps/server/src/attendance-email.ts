@@ -1,3 +1,5 @@
+import { formatAbsoluteDate } from "@waitron/shared";
+import { catalanTemplate } from "./i18n/catalan-mail.js";
 import { noticeEmail, readNoticeLogo } from "./text-email.js";
 import type { MailLogo } from "./mail-brand.js";
 import { mailPreference } from "./manager-email-recipients.js";
@@ -34,9 +36,14 @@ export function attendanceReminderMessage(
   const copy = mailWords(ATTENDANCE_EMAIL_WORDS, regionalLocale ?? locale);
   const missing = missingKinds.length === 2 ? "both" : missingKinds[0] === "in" ? "in" : "out";
   const words = { in: copy.missingIn, out: copy.missingOut, both: copy.missingBoth };
+  const values = {
+    businessDay: formatAbsoluteDate(businessDay, regionalLocale ?? locale),
+    venueName,
+    missing: words[missing],
+  };
   return {
-    subject: fillTemplate(copy.subject, { businessDay }),
-    text: fillTemplate(copy.text, { businessDay, venueName, missing: words[missing] }),
+    subject: fillTemplate(copy.subject, values),
+    text: fillTemplate(regionalLocale ? catalanTemplate(copy.text, values) : copy.text, values),
     ...(cloud && {
       staffNotice: {
         class: "attendance_question",

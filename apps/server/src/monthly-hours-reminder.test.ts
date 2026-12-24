@@ -67,7 +67,7 @@ it.each(["send", "resolved", "moved"])(
       expect(await owner.compose(claim.prepared, mail)).toEqual({
         subject: "Review hours for January 2026",
         html: expect.stringMatching(
-          /Madrid<.*1 issue is open.*5 Feb 2026 00:00.*href="https:\/\/box\.test\/hours"[^>]*>Open Hours<\/a>/s,
+          /Madrid<.*1 issue is open.*5 Feb 2026 00:00 CET.*href="https:\/\/box\.test\/hours"[^>]*>Open Hours<\/a>/s,
         ),
         staffNotice: {
           class: "monthly_hours_reminder",
@@ -83,7 +83,7 @@ it.each(["send", "resolved", "moved"])(
           },
         },
         text: expect.stringMatching(
-          /1 issue is open[\s\S]*5 Feb 2026 00:00[\s\S]*\nOpen Hours\nhttps:\/\/box\.test\/hours/,
+          /1 issue is open[\s\S]*5 Feb 2026 00:00 CET[\s\S]*\nOpen Hours\nhttps:\/\/box\.test\/hours/,
         ),
       });
       for (const [deadline, expiry] of [
@@ -114,12 +114,12 @@ it.each(["send", "resolved", "moved"])(
         expect(april.text).toContain(`\n${action} Hores\nhttps://box.test/hours`);
         expect(reminder.subject).toBe("Revisa les hores de gener del 2026");
         expect(reminder.text).toBe(
-          `Hi ha ${issue}. Les hores de gener del 2026 es tanquen el 5 de febr. 2026 00:00.\n\n${action} Hores\nhttps://box.test/hours`,
+          `Hi ha ${issue}. Les hores de gener del 2026 es tanquen el 5 de febr. 2026 00:00 CET.\n\n${action} Hores\nhttps://box.test/hours`,
         );
       }
       const spanish = await owner.compose({ ...claim.prepared, language: "es" }, mail);
       expect(spanish.subject).not.toBe("Review hours for January 2026");
-      expect(spanish.text).toMatch(/Hay 1 asunto pendiente.*5 feb 2026 00:00/);
+      expect(spanish.text).toMatch(/Hay 1 asunto pendiente.*5 feb 2026 00:00 CET/);
     } else {
       expect(claim).toBeNull();
     }
