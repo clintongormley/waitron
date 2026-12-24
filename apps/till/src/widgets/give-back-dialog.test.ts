@@ -148,6 +148,24 @@ const submit = (el: TillGiveBackDialog) =>
   root(el).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-submit]")!;
 const nextButton = (el: TillGiveBackDialog) =>
   root(el).querySelector<HTMLElementTagNameMap["wt-button"]>("[data-next]")!;
+it.each([
+  ["collected", codeMessage("working_order.already_collected", "en")],
+  ["cancelled", "The order is cancelled."],
+  ["pending", "A refund on this order is already under way."],
+  ["refunded", "Part of this order has already been refunded."],
+])("explains a %s collection before asking for a reason", async (reason, words) => {
+  const api = withView({ ways: [CARD] });
+  const code = "management.request_invalid";
+  api.previewGiveBack.mockRejectedValue({ code, field: "cancelCollectionId", reason });
+  const { el } = await mount(api, undefined, "collection-7");
+  expect(text(root(el))).toContain(words);
+  expect(nextButton(el)).toBeNull();
+});
+it("names collection cancellation in Basque", () => {
+  setLocale("eu-ES");
+  expect(t("counter.cancel_collection")).not.toBe(en["counter.cancel_collection"]);
+});
+
 it("refuses collection cancellation when the receipt has multiple payments", async () => {
   const { el, api } = await mount(fakeGiveBackApi(), undefined, "collection-7");
   expect(text(root(el))).toContain(t("cancel_item.refund_at_till"));

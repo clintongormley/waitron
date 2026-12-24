@@ -53,6 +53,7 @@ files:
 - apps/dashboard/src/i18n/alert-messages.ts
 - apps/dashboard/src/dashboard-app.test.ts
 - apps/dashboard/src/i18n/alerts.test.ts
+- packages/shared/src/errors.ts
 - apps/server/src/collection-cancel.ts
 - apps/server/src/collection-cancel.test.ts
 - apps/server/src/give-back-api.ts

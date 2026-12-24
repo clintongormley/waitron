@@ -192,7 +192,6 @@ export class TillGiveBackDialog extends LitElement {
   #lost() {
     return this.step?.kind === "lost" ? this.step : null;
   }
-  /** A write in flight keeps the window open until its answer can be shown. */
   #writing(): boolean {
     return this.sending || this.underWayNow.busy;
   }
@@ -617,8 +616,6 @@ export class TillGiveBackDialog extends LitElement {
       ? `${text} ${t("give_back.nothing_given")}`
       : text;
   }
-  /** Check again on an outcome: asks about the card refund it waits for and, once that is through,
-   * sends the rest. */
   #checkAgain(step: Extract<Step, { kind: "done" }>): Promise<void> {
     const { saleId, session } = this;
     return this.#send({
@@ -714,6 +711,9 @@ export class TillGiveBackDialog extends LitElement {
     if (!this.choosingWay) void this.#feedback.focus(this.shadowRoot!);
   }
   #details(view: GiveBackView, purpose: GiveBackPurpose) {
+    const blocked = this.#refusal();
+    if (blocked?.field === "cancelCollectionId")
+      return { body: refundReadNotice(blocked, this.fullInvoice, () => void this.#preview()) };
     const limit = this.#limit();
     const own = this.#errors(true);
     const shownOwn = this.#feedback.attempted ? own : new Map<Field, string>();

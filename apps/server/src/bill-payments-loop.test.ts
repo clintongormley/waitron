@@ -1851,7 +1851,7 @@ async function claimLatePayment(id: string, now: Date) {
   ).toMatchObject({ workingOrderId: id });
 }
 
-it.each(["late refund", "now", "lost reply", "declined"])(
+it.each(["late refund", "now", "lost reply", "declined", "collected", "refunded"])(
   "requires the whole card payment including the tip to cancel a collection (%s)",
   async (scenario) => {
     await inTx(venue, (tx) => setReceiptContact(tx, "venue@example.test"));
@@ -1913,9 +1913,13 @@ it.each(["late refund", "now", "lost reply", "declined"])(
     expect(await preview({ amount: "24.99" })).toMatchObject(refused);
     expect(await preview({ cashInstead: true })).toMatchObject(refused);
     expect(await preview({ extra: "0.00" })).toMatchObject(refused);
+    const blocked = (reason: string) => ({
+      ...refused,
+      json: { ...refused.json, params: { ...refused.json.params, reason } },
+    });
     if (late) {
       await claimLatePayment(id, new Date());
-      expect(await preview()).toMatchObject(refused);
+      expect(await preview()).toMatchObject(blocked("pending"));
     }
     const [reason] = venue.db.all<{ id: string }>(sql`select id from adjustment_reasons limit 1`);
     const body = {
@@ -1934,6 +1938,20 @@ it.each(["late refund", "now", "lost reply", "declined"])(
     const invoiceEmailAvailable = () => Promise.resolve(true);
     const app = venue.appWith({ invoiceEmailAvailable });
     const submit = () => send(app, venue.cookie, "POST", url, body);
+    if (scenario === "collected") {
+      await markCollected({ db: venue.db }, venue.cfg, id);
+      expect(await submit()).toMatchObject(blocked("collected"));
+      expect(sumup.refundCalls).toEqual([]);
+      return;
+    }
+    if (scenario === "refunded") {
+      const part = { cancelCollectionId: undefined, amount: "2.00", extra: "0.00" };
+      const expected = (await preview(part)).json.parts;
+      const paid = await send(app, venue.cookie, "POST", url, { ...body, ...part, expected });
+      expect(paid.status).toBe(200);
+      expect(await preview({ amount: "23.00" })).toMatchObject(blocked("refunded"));
+      return;
+    }
     if (!late) {
       expect(
         await send(app, venue.cookie, "POST", url, { ...body, override: undefined }),
@@ -1956,7 +1974,7 @@ it.each(["late refund", "now", "lost reply", "declined"])(
       sql`select applied_amount, tip_amount from refunds where tender_id=${sale!.way}`,
     );
     if (late) {
-      expect(result).toMatchObject(refused);
+      expect(result).toMatchObject(blocked("pending"));
       expect(returned).toEqual([]);
       return;
     }
@@ -1994,7 +2012,7 @@ it.each(["late refund", "now", "lost reply", "declined"])(
     expect(slips()).toEqual(lost ? [] : [...sent, { correction_slip: 1 }]);
     if (scenario === "declined") {
       expect(result.json).toMatchObject({ parts: [{ state: "failed" }, { state: "failed" }] });
-      expect(await preview()).toMatchObject(refused);
+      expect(await preview()).toMatchObject(blocked("cancelled"));
       const balance = async () =>
         (await inTx(venue, (tx) => overpaidBillAlertSource().read({ tx, now: new Date() }))).filter(
           (row) => row.code === "bill.collection_refund_owed" && row.params?.orderId === id,
