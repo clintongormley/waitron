@@ -4,11 +4,12 @@
 
 **What people get:** every staff screen says `Iberian ham 200 g` or `Sea bass 1.25 kg`, and people type `200` or `1250`. The box still stores 0.200 and 1.250 kilograms at the price per kilogram, so no price, sum, VAT, hash or filed record changes, and no table changes.
 
-**It splits in two,** because together it adds about 550 lines of product code:
-- **4a, reading:** every staff screen, and the demo. People still type `0.2` beside `kg`, and the row then says `200 g`. Both are true.
+**It is three pull requests:**
+- **4a, reading:** every staff screen. People still type `0.2` beside `kg`, and the row then says `200 g`. Both are true.
 - **4b, typing:** the two amount fields on the till and the extras' portion on the Dashboard. No screen says kilograms below one by then.
+- **4c, demo names:** 15 weighed dishes lose "(per kg)". It depends on neither, and neither depends on it.
 
-Both need pull request 3 on `main` first: it brings `readableQuantity` and the typing functions. This plan uses them as they are.
+**4a is built on pull request 3's branch and lands after it** (owner, 24 December 2026, 20:16, "yes"). That one brings `readableQuantity` and the typing functions, used here as they are. 4b follows 4a.
 
 ## 1. Reuse search
 
@@ -33,7 +34,7 @@ Both need pull request 3 on `main` first: it brings `readableQuantity` and the t
 - At 14:01 he answered "ok" to typing grams for a price per kilogram, and to the guide saying so.
 - On 16 December 2026 he chose that the amount follows the dish's name (A2086). Kitchen screens keep it in front.
 
-**The owner has not seen:** any drawing of 1 kg or more, `till-amount-wide.png`, kitchen screens, the options sheet, cancel, move, refund, Pay, Finish table, Fire, "The menu has changed", the bill the till shows a guest, Order details, or the extras form. He will see built pictures before each part lands.
+**The owner has not seen:** any drawing of 1 kg or more, `till-amount-wide.png`, kitchen screens, the options sheet, cancel, move, refund, Pay, Finish table, Fire, "The menu has changed", the bill the till shows a guest, Order details, or the extras form. **The owner sees the built pictures before landing, for 4a and for 4b;** lane P's pass alone is not enough. Both landing requests say so in those words.
 
 | On the screen | Drawn by |
 | --- | --- |
@@ -60,6 +61,7 @@ Both need pull request 3 on `main` first: it brings `readableQuantity` and the t
 | Refund; unserved dishes named when a bill is printed or a credit cancelled | `Iberian ham 200 g` (today `× 0.2`) | `Sea bass 1.25 kg` | `Hake 1 kg` (today `Hake`) |
 | "The menu has changed" | `Iberian ham 200 g` (today no amount) | `Sea bass 1.25 kg` | `Hake 1 kg` |
 | The bill the till shows a guest | `200 g` (today `0.2`) | `1.25 kg` | `1 kg` (today `1`) |
+| Find a bill's window for an unpaid online order | `Ham 200 g`, extra `Cheese 50 g` (today `Ham × 0.2`, `Cheese × 0.05`) | `Sea bass 1.25 kg` | `Hake 1 kg` (today `Hake`) |
 | Order details | `Iberian ham 200 g` | `Sea bass 1.25 kg` | `Hake 1 kg` |
 | Amount field, typed or opened again (4b) | `200` with `g` | `1250` with `g` | `1000` with `g` |
 
@@ -92,9 +94,10 @@ export interface StaffUnit { unitName: Record<string, string>; hardwareUnit?: Ha
 export const unitCode: (code: HardwareUnit | null | undefined) => { hardwareUnit?: HardwareUnit };
 ```
 
-`staffDishUnit`, `draftDishUnits`, `pricedDishUnit` and `readStaffDishUnits` answer a `StaffUnit`, and their users spread it. The code is sent only when there is one. By hand (tried): `working-order-station-queue.ts`, `working-order-pass.ts`, `rest-of-order.ts`, `made-here.ts`, `table-signals.ts`, `dead-ends.ts`, `orders-detail.ts`, `kitchen-notices.ts` in `packages/venue-service`, and `StationNotice` in `packages/module`.
+`staffDishUnit`, `draftDishUnits`, `pricedDishUnit` and `readStaffDishUnits` answer a `StaffUnit`, and their users spread it. The code is sent only when there is one. By hand (tried): `working-order-station-queue.ts`, `working-order-pass.ts`, `made-here.ts`, `table-signals.ts`, `dead-ends.ts`, `orders-detail.ts`, `kitchen-notices.ts` in `packages/venue-service`, and `StationNotice` in `packages/module`. `rest-of-order.ts` already sends it (pull request 3).
 
 **Places that need more than that:**
+- **Find a bill's window for an unpaid online order.** `collectionPreview` (`collection-view.ts:155`) sends no unit, and writes an extra's amount into its name. For staff, a measured dish, extra or set-menu dish sends its name, amount, unit and code apart (`staffDishUnit`). The till divides an extra's amount by the dish's (`storedExtraLabel`), so send it multiplied by the dish's, with `multiplyDecimal`. Two measured dishes stay two rows: today two of 200 g add up to 0.4. Counted ones, and what the guest reads from the same function, do not change. Lane G edits this function for the guest and still drops the unit here; whoever is second keeps both.
 - **Closing without payment** (`close-without-paying.ts:405-425`) compares two readings of the bill with the unit left out. The code must be left out too, or a till is told that the bill changed.
 - **Fire's window.** The till rebuilds the box's sentence and compares the two (`till-table-order-service-dialogs.ts:380`, `order-group-reads.ts:165`). If only one side changes, Fire also names dishes already sent. Both will call one new function in `readable-quantity.ts`: `groupSummaryText(rows: { name: string; quantity: string; unit: string; hardwareUnit?: HardwareUnit }[]): string`.
 - **Unserved dishes** (`meal-end.ts`) and **refund rows** (`cancelled-lines.ts`, `give-back-read.ts`) send no unit today. They send it, hidden for Each.
@@ -104,8 +107,6 @@ export const unitCode: (code: HardwareUnit | null | undefined) => { hardwareUnit
 - **Extras' portions** on the options sheet (`extraPortion`): a portion with a code reads `50 g`; others keep today's decimals.
 - **Dashboard:** Order details (`order-detail-dialog.ts`), and the menu preview's portion change and warning (`menu-preview-changes.ts`, `menu-publish-warnings.ts`), whose facts come from `menu-document.ts` and `menu-content-warnings.ts`.
 
-**Demo:** in `packages/country-es/src/demo/menu.ts`, 15 weighed dishes lose "(per kg)" from their customer-facing name in five languages. The guest's menu already prints `/kg` after the price.
-
 **Saved orders and offline.**
 - A table's unsent dishes are on the box as bare numbers in the price's unit, and a Counter order is in memory. Neither changes, so neither is misread.
 - **Make now** is the only amount kept on the device (`make-now-controller.ts`, `localStorage`). Its check of saved entries must accept the code. An entry saved before the update has none and says `0.2 kg`: untidy, true.
@@ -113,7 +114,14 @@ export const unitCode: (code: HardwareUnit | null | undefined) => { hardwareUnit
 
 ### 4b, typing
 
-New `apps/till/src/state/typed-amount.ts`, used by both fields:
+**One check of the typed text,** beside `storedFromTyped` in `packages/shared/src/readable-quantity.ts`. The till and the Dashboard's extras form use it here, and lane G's phone field can later:
+
+```ts
+/** Digits only, and over 0: what a person may type in `typedUnit` of any of Waitron's units. */
+export function isTypedAmount(typed: string): boolean;
+```
+
+New `apps/till/src/state/typed-amount.ts`, used by both till fields, and calling that check:
 
 ```ts
 /** The amount to store, in the price's unit; null when the text is not an amount this dish takes. */
@@ -124,11 +132,11 @@ export function typedAmount(stored: string, product: TillProduct): string;
 export function typedUnitName(product: TillProduct): string;
 ```
 
-**The typed text is checked first, then converted.** For a unit with a code it must be digits only and over 0. So `1.250` is refused rather than read as 1.25 or 1250, and pull request 3's functions need no change.
+**The typed text is checked first, then converted.** So `1.250` is refused rather than read as 1.25 or 1250, and pull request 3's functions need no change.
 
 - **Weighing** (`tender-pay-weighed-dish.ts`): the field shows `g`; Add stores the converted amount.
-- **Options sheet** (`modifier-picker.ts`, `modifier-picker-fields.ts`): `editedQuantity` stays in the price's unit, and the typed text is kept beside it. While the text is refused, the price shows as refused does today, and nothing sends the text as kilograms: 12.5 must never become 12.5 kg. The confirm event, its change event and the lowest amount allowed stay in the price's unit. `modifier-picker.ts` has 957 lines of 1,000, so the logic goes in the new file.
-- **Extras form** (`extra-list-form.ts`): the Portion field shows `50` with `g`; the price keeps `kg`. The draft keeps the stored portion. If the typed amount equals the saved one, keep the saved text: `0.05` against `0.050` would otherwise ask about unsaved changes.
+- **Options sheet** (`modifier-picker.ts`, `modifier-picker-fields.ts`): `editedQuantity` stays in the price's unit, and the typed text is kept beside it. While the text is refused, the price shows as refused does today, and nothing sends the text as kilograms: 12.5 must never become 12.5 kg. The confirm event and its change event stay in the price's unit. **A sent dish priced per kilogram or litre keeps its amount read-only** (`till-table-order-sent-dishes.ts:939`), so the lowest amount allowed never meets a converted amount and is not touched. `modifier-picker.ts` has 957 lines of 1,000, so the logic goes in the new file.
+- **Extras form** (`extra-list-form.ts`), with `isTypedAmount` and the typing functions: the Portion field shows `50` with `g`; the price keeps `kg`. The draft keeps the stored portion. If the typed amount equals the saved one, keep the saved text: `0.05` against `0.050` would otherwise ask about unsaved changes.
 
 **One new sentence** (`line.amount_whole` on the till, `extras.portion_whole` on the Dashboard), for a dish or portion whose typed unit has no decimals. `line.quantity_invalid` stays for a venue's own unit with decimals.
 
@@ -142,7 +150,11 @@ export function typedUnitName(product: TillProduct): string;
 
 English and Spanish are the design's. The others are built from sentences already in the same files; neither word list has these words, so the Basque and Galician go to the usual language read.
 
-**Not changed:** Best sellers, the adjustments report and the daily report, which print bare numbers (design, section 5).
+### 4c, demo names
+
+In `packages/country-es/src/demo/menu.ts`, 15 weighed dishes lose "(per kg)" from their customer-facing name in five languages. The guest's menu already prints `/kg` after the price.
+
+**Not changed by any of the three:** Best sellers, the adjustments report and the daily report, which print bare numbers (design, section 5).
 
 ## 4. Tasks
 
@@ -150,13 +162,14 @@ Run `pnpm --filter <package> exec vitest run <files> --maxWorkers=2 --reporter=d
 
 ### 4a
 
-**Task 1. The box sends the code.** Files: "The box" above, plus closing without payment.
+**Task 1. The box sends the code. It can start at once:** it needs nothing from pull request 3 and no other task here. Files: "The box" above, closing without payment, `collection-view.ts` and `find-bill-types.ts`.
+- `@waitron/server`, `src/collection-view.test.ts`: the preview of an order with two 0.2 kg dishes, one with a 0.05 kg extra, answers two rows, each amount with its unit and code, and no amount in a name. Set the weights on the saved lines, so the check does not depend on what a guest may order.
 - `@waitron/server`: `src/staff-unit-names.test.ts`: a dish in Waitron's kilograms, with an extra, answers `hardwareUnit: "kg"` in the order preview, sent rows, pass, station queue with "elsewhere", tab lines and floor signals; a venue's own unit named "kg" answers none.
 - `src/made-here.test.ts`, `src/dead-ends.test.ts` and `src/orders-list.test.ts` (a filed line): the same, one case each.
 - `src/close-without-paying-api.test.ts`, beside "shows the saved measure without changing confirmation": the code changes and `shown` does not. Fails if the code is not left out.
 - `@waitron/venue-service`, `src/kitchen-notices.test.ts:480`: the notice answers the code.
 
-**Task 2. The till's words.** Files: `dish-format.ts`, its callers, the copies listed above, and the types in `apps/till/src/api`.
+**Task 2. The till's words.** Files: `dish-format.ts`, its callers, the copies listed above, and the types in `apps/till/src/api` (`find-bill-types.ts` included).
 - `@waitron/till`: `src/widgets/dish-format.test.ts`: each exported function says `500 g` for 0.5 with a code and `0.5 kg` without; `sentUnitText` still says `kg`.
 - One check each that the code survives the copy, in the existing files: `src/state/bill-payment.test.ts`, `src/state/table-set-menu-bill.test.ts`, `src/widgets/items-paid.test.ts`, `src/widgets/pass-board.dishes.test.ts`, `src/widgets/late-send-dialog.test.ts`, `src/widgets/cancel-sheet.test.ts`, `src/widgets/portion-picker.test.ts`, `src/till-app-floor-job-list.test.ts`.
 - Finish with `rg -n -U '(dishQuantityText|quantityText)\([^;]*unitName' apps/till/src -g '!*.test.ts'`: no caller may be left.
@@ -174,34 +187,39 @@ Run `pnpm --filter <package> exec vitest run <files> --maxWorkers=2 --reporter=d
 - `@waitron/till`, `src/screens/till-table-order-screen.sent.test.ts`: with one of two weighed dishes sent, Fire names only the other, in grams. Fails if either side is left as it was.
 - `src/state/menu-refresh.test.ts`: a saved `2`, now priced per gram, is "ham 2 g". `src/widgets/dish-choice-groups.test.ts`: a portion of 0.050 kg says `50 g`.
 
-**Task 6. Dashboard and demo.**
+**Task 6. Dashboard.**
 - `@waitron/dashboard`: `src/widgets/order-detail-dialog.test.ts` and `src/widgets/menu-preview.test.ts`: `350 g`; portion changed "from 50 g to 100 g". `@waitron/menu`, `src/menu-document.test.ts`: the change carries the code.
-- `@waitron/country-es`, `src/demo/data.test.ts`; `@waitron/server`, `scripts/demo-seed/seed-names.test.ts` and `scripts/demo-seed/seed.madrid-baseline.test.ts`. The two `madrid-before-move` files are the old capture and stay.
 
-**Task 7. Words for reading.** Guides in `en`, `es`, `ca`, `ca-ES-valencia`, `gl`: `kitchen-service.md` (English line 23: `250 g Cheese`, still half a kilogram in all) and `table-service.md` (967: `Fish 500 g`; 1934: `Cheese 250 g`; `Fish 1 kg` stays). `design-system.md` (1468, 2429, 2435), `shared-pieces.md` (214, 261), the design's section 8, and the A2364 entry in `docs/backlog.md`.
+**Task 7. Words for reading.** Guides in `en`, `es`, `ca`, `ca-ES-valencia`, `gl`: `kitchen-service.md` (English line 23: `250 g Cheese`, still half a kilogram in all) and `table-service.md` (967: `Fish 500 g`; 1934: `Cheese 250 g`; `Fish 1 kg` stays). `design-system.md` (1468, and the examples from 2405 to 2444), `shared-pieces.md` (214, 261, 262), the design's section 8, and the A2364 entry in `docs/backlog.md`.
 
-**Finish.** `scripts/product-file-size.test.ts` at the root (`station-queue.ts` has 991 lines, `item-cancellation.ts` 994, `order-detail-dialog.ts` 980, `close-without-paying.ts` 976). Then `/finish-branch`. **DESIGN.md is lane P's:** the pull request has `Design rule change:` lines for its kilogram examples below one (lines 791-945, 2108, 2808, 3749) and for each place that had no unit.
+**Finish.** `scripts/product-file-size.test.ts` at the root (`station-queue.ts` has 991 lines, `item-cancellation.ts` 994, `order-detail-dialog.ts` 980, `close-without-paying.ts` 976). Then `/finish-branch`. **DESIGN.md is lane P's:** the pull request has `Design rule change:` lines for its kilogram examples below one (lines 791-945, 2111, 2816, 3829) and for each place that had no unit. The landing request says: "The owner sees the built pictures before landing."
 
 ### 4b
 
-**Task 8. The weighing field.** Files: `typed-amount.ts`, `tender-pay-weighed-dish.ts`, the till's words in six languages.
-- `src/state/typed-amount.test.ts`: digits, `0`, empty, `12.5` and `1.250` for kilograms; a venue's own unit with and without decimals.
+**Task 8. The check and the weighing field.** Files: `readable-quantity.ts`, `typed-amount.ts`, `tender-pay-weighed-dish.ts`, the till's words in six languages.
+- `@waitron/shared`, `src/readable-quantity.test.ts`: `isTypedAmount` takes `200` and refuses `0`, `000`, empty, `12.5`, `1.250`, `1,250` and `-5`.
+- `@waitron/till`, `src/state/typed-amount.test.ts`: `1250` for kilograms gives 1.25 and `12.5` gives null; a venue's own unit with and without decimals.
 - `src/widgets/tender-pay-weighed-dish.test.ts`: `1250` at 10.00 rings 1.25 for €12.50; `200.` is refused with the new sentence.
 
 **Task 9. The options sheet.** Files: `modifier-picker.ts`, `modifier-picker-fields.ts`.
 - `src/widgets/modifier-picker.quantity.test.ts`: 1.25 kg opens as `1250` with `g`; `200` confirms 0.2 and the price follows; `12.5` never confirms and the change event does not say 12.5; typing `1250` again leaves nothing to save.
-- `src/screens/till-table-order-screen.sent-change.test.ts`: a sent 0.35 kg changed to `200` is refused as below what was sent; `400` sends 0.4.
+- No check for a sent dish: `sent-change.test.ts:703` and `:988` already hold its amount read-only, and must pass unchanged.
 
 **Task 10. The extras form.** File: `extra-list-form.ts`, the Dashboard's words in five languages.
 - `src/widgets/extra-list-form.test.ts`: a saved 0.050 shows `50` with `g`; typing `75` submits 0.075 and the inherited price follows; `12.5` shows the new sentence; a venue's own unit is as today.
 - `src/widgets/extra-list-form.save-state.test.ts`: `75` then `50` again leaves nothing to save.
 
-**Task 11. Words for typing.** The five guides: `products.md`, Units section and line 95 ("Type grams for a price per kilogram, and millilitres for a price per litre: 1250 for 1.25 kg. The price stays per kilogram."); `modifiers.md` (portions are typed the same way); `table-service.md:928-934`. The design's section 8, the backlog entry deleted, and a `Design rule change:` line for "Number entry". Then `/finish-branch`.
+**Task 11. Words for typing.** The five guides: `products.md`, Units section and line 95 ("Type grams for a price per kilogram, and millilitres for a price per litre: 1250 for 1.25 kg. The price stays per kilogram."); `modifiers.md` (portions are typed the same way); `table-service.md:928-934`. The design's section 8, the backlog entry deleted, and a `Design rule change:` line for "Number entry". Then `/finish-branch`. The landing request says: "The owner sees the built pictures before landing."
 
-### Pictures for lane P
+### 4c
+
+**Task 12. Demo names.** Files: `menu.ts` and its three fixtures. It can start at any time.
+- `@waitron/country-es`, `src/demo/data.test.ts`; `@waitron/server`, `scripts/demo-seed/seed-names.test.ts`, `scripts/demo-seed/seed.madrid-baseline.test.ts` and `src/demo-seed.db.test.ts`. The two `madrid-before-move` files are the old capture and stay. Then `/finish-branch`.
+
+### Pictures, for lane P and then the owner
 
 At 390 and 1280, light and dark, in English and Spanish, plus one Galician picture of each new sentence:
-- **4a:** one table with 200 g ham, **1.25 kg sea bass**, exactly 1 kg hake and a dish with a 200 g extra: rows, a sent dish's sheet, Pay, move, cancel, refund, Fire, Finish table, the guest's bill. The same order on a station, on the pass and in Order details. "The menu has changed" with "Ham 2 g". An extra's `50 g` portion.
+- **4a:** one table with 200 g ham, **1.25 kg sea bass**, exactly 1 kg hake and a dish with a 200 g extra: rows, a sent dish's sheet, Pay, move, cancel, refund, Fire, Finish table, the guest's bill. An unpaid online order in Find a bill. The same order on a station, on the pass and in Order details. "The menu has changed" with "Ham 2 g". An extra's `50 g` portion.
 - **4b:** weighing with `1250` typed, and the row it makes (**1.25 kg**); the options sheet opened on it; the refusal; the extras form with `50`.
 
 Check that `1.25 kg` fits in front of the name on the guest's bill at 390.
@@ -229,7 +247,6 @@ Found by reading, so the list may be short of a few. After tasks 1 and 2, run th
 | `screens/till-table-order-screen.open-row.test.ts:475` | `0.25 kg` | `250 g` |
 | `screens/till-table-order-screen.move-dishes.test.ts:347` | `Cheese 0.25 kg` | `Cheese 250 g` |
 | `state/menu-refresh.test.ts:704,714,727,735` | `burger` | `burger 2 kg` |
-| `packages/country-es/src/demo/data.test.ts:265,274,283,284,287,288` | names with "(per kg)" or "(por kg)" | without; and in `plain-names.json` and both `plain-name-changes` files |
 
 Where a language case would lose its decimal sign, keep one with 1.375 kg.
 
@@ -251,10 +268,16 @@ Where a language case would lose its decimal sign, keep one with 1.375 kg.
 
 The Dashboard's extras tests use a kilogram without a code, so they do not change.
 
+**4c**
+
+| Where | Before | After |
+| --- | --- | --- |
+| `packages/country-es/src/demo/data.test.ts:265,274,283,284,287,288` | names with "(per kg)" or "(por kg)" | without; and in `plain-names.json` and both `plain-name-changes` files |
+
 ## 6. Decisions the design left open
 
-1. **Two pull requests,** reading first (the design says so above 500 lines).
-2. **Our order stays with lane G.** The design lists it in both pull requests, but it is a guest's phone screen and lane G has already written it on its branch. Both branches also change `stored-order-lines.ts`: lane G sends the code to guests only, this one to staff; whoever is second keeps both.
+1. **Three pull requests:** reading, typing, demo names (the design says to split above 500 lines).
+2. **Our order stays with lane G** (owner, 24 December 2026, 20:16, "yes"). The design lists it in both pull requests, but it is a guest's phone screen and lane G has already written it on its branch. Both branches also change `stored-order-lines.ts`: lane G sends the code to guests only, this one to staff; whoever is second keeps both.
 3. **`1.250` typed for grams is refused,** never read as 1.25 or 1250.
 4. **The new sentence is used for every typed unit without decimals,** a venue's own included.
 5. **The Dashboard's Portion field uses the same sentence:** "fits this product's unit" would puzzle someone typing grams for a product priced per kilogram.
@@ -265,63 +288,159 @@ The Dashboard's extras tests use a kilogram without a code, so they do not chang
 
 The prototype of tasks 1, 2 and part of 5 added about 210 lines of product code; the rest is estimated. No file matches the landing gate's list of fiscal files.
 
+The files are named one by one from reading. If a run shows another test that must change, add it to the list, and its before and after to section 5, before asking to land.
+
 ### Pull request 4a: staff screens read grams
 
 Land-check:
-product: 340-480
-tests: 260-480
+product: 270-400
+tests: 260-470
 files:
-- apps/dashboard/src/api/*.ts
-- apps/dashboard/src/widgets/menu-preview*.ts
-- apps/dashboard/src/widgets/menu-publish-warnings*.ts
-- apps/dashboard/src/widgets/order-detail-dialog*.ts
-- apps/server/scripts/demo-seed/**
+- apps/dashboard/src/api/orders-api.ts
+- apps/dashboard/src/widgets/menu-preview-changes.ts
+- apps/dashboard/src/widgets/menu-preview.test.ts
+- apps/dashboard/src/widgets/menu-preview.unit-changes.test.ts
+- apps/dashboard/src/widgets/menu-publish-warnings.ts
+- apps/dashboard/src/widgets/order-detail-dialog.test.ts
+- apps/dashboard/src/widgets/order-detail-dialog.ts
 - apps/server/src/cancelled-lines.ts
-- apps/server/src/close-without-paying*.ts
-- apps/server/src/dead-ends*.ts
-- apps/server/src/department-transfer-api*.ts
-- apps/server/src/finish-party-service*.ts
+- apps/server/src/close-without-paying-api.test.ts
+- apps/server/src/close-without-paying.ts
+- apps/server/src/collection-view.test.ts
+- apps/server/src/collection-view.ts
+- apps/server/src/dead-ends.test.ts
+- apps/server/src/dead-ends.ts
+- apps/server/src/department-transfer-api.ts
+- apps/server/src/find-bill-types.ts
+- apps/server/src/finish-party-service.ts
 - apps/server/src/give-back-read.ts
 - apps/server/src/give-back.test.ts
 - apps/server/src/guide/*/kitchen-service.md
 - apps/server/src/guide/*/table-service.md
-- apps/server/src/line-cancel-api*.ts
-- apps/server/src/made-here*.ts
-- apps/server/src/meal-end*.ts
-- apps/server/src/order-group-reads*.ts
-- apps/server/src/order-preview*.ts
+- apps/server/src/line-cancel-api.ts
+- apps/server/src/made-here.test.ts
+- apps/server/src/made-here.ts
+- apps/server/src/meal-end.test.ts
+- apps/server/src/meal-end.ts
+- apps/server/src/order-group-reads.test.ts
+- apps/server/src/order-group-reads.ts
+- apps/server/src/order-preview.test.ts
+- apps/server/src/order-preview.ts
 - apps/server/src/orders-detail.ts
 - apps/server/src/orders-list.test.ts
-- apps/server/src/party-allergy*.ts
-- apps/server/src/rest-of-order.ts
-- apps/server/src/staff-unit-names*.ts
+- apps/server/src/party-allergy.ts
+- apps/server/src/staff-unit-names.test.ts
+- apps/server/src/staff-unit-names.ts
 - apps/server/src/stored-order-lines.ts
-- apps/server/src/table-signals*.ts
+- apps/server/src/table-signals.test.ts
+- apps/server/src/table-signals.ts
 - apps/server/src/till-api.allergy-move.test.ts
 - apps/server/src/till-draft-routes.ts
 - apps/server/src/till-menu-routes.ts
 - apps/server/src/working-order-pass.ts
 - apps/server/src/working-order-station-queue.ts
-- apps/till/src/*.test.ts
-- apps/till/src/api/*.ts
-- apps/till/src/screens/*.ts
-- apps/till/src/state/*.ts
-- apps/till/src/widgets/*.ts
+- apps/till/src/api/close-without-paying-types.ts
+- apps/till/src/api/department-transfers-api.ts
+- apps/till/src/api/drafts-api.ts
+- apps/till/src/api/find-bill-types.ts
+- apps/till/src/api/finish-table-types.ts
+- apps/till/src/api/floor-api.ts
+- apps/till/src/api/give-back-types.ts
+- apps/till/src/api/kitchen-api.ts
+- apps/till/src/api/line-cancel-types.ts
+- apps/till/src/api/made-here-types.ts
+- apps/till/src/api/orders-api.ts
+- apps/till/src/api/payments-api.ts
+- apps/till/src/api/station-queue-types.ts
+- apps/till/src/screens/floor-job-list.ts
+- apps/till/src/screens/item-cancellation.ts
+- apps/till/src/screens/sent-selecting.ts
+- apps/till/src/screens/table-bill-print-panel.ts
+- apps/till/src/screens/till-table-order-screen.drafting.test.ts
+- apps/till/src/screens/till-table-order-screen.last-added-refresh.test.ts
+- apps/till/src/screens/till-table-order-screen.move-dishes.test.ts
+- apps/till/src/screens/till-table-order-screen.new-order-quantities.test.ts
+- apps/till/src/screens/till-table-order-screen.open-row.test.ts
+- apps/till/src/screens/till-table-order-screen.sent.test.ts
+- apps/till/src/screens/till-table-order-sent-view.ts
+- apps/till/src/screens/till-table-order-service-dialogs.ts
+- apps/till/src/state/bill-payment.test.ts
+- apps/till/src/state/bill-payment.ts
+- apps/till/src/state/bill-windows.ts
+- apps/till/src/state/guest-bill.ts
+- apps/till/src/state/items-paid.ts
+- apps/till/src/state/make-now-controller.ts
+- apps/till/src/state/menu-refresh.test.ts
+- apps/till/src/state/menu-refresh.ts
+- apps/till/src/state/order-line.test.ts
+- apps/till/src/state/order-line.ts
+- apps/till/src/state/portion-groups.ts
+- apps/till/src/state/table-set-menu-bill.test.ts
+- apps/till/src/state/table-set-menu-bill.ts
+- apps/till/src/till-app-boot-and-counter.test.ts
+- apps/till/src/till-app-floor-job-list.test.ts
+- apps/till/src/widgets/also-on-this-order.ts
+- apps/till/src/widgets/basket-adjustment-actions.ts
+- apps/till/src/widgets/basket.test.ts
+- apps/till/src/widgets/cancel-credit-dialog.ts
+- apps/till/src/widgets/cancel-sheet-view.ts
+- apps/till/src/widgets/cancel-sheet.test.ts
+- apps/till/src/widgets/cancel-sheet.ts
+- apps/till/src/widgets/close-without-paying-screen.ts
+- apps/till/src/widgets/counter-floor-row.ts
+- apps/till/src/widgets/dead-ends-section.ts
+- apps/till/src/widgets/department-transfers.ts
+- apps/till/src/widgets/dish-choice-groups.test.ts
+- apps/till/src/widgets/dish-choice-groups.ts
+- apps/till/src/widgets/dish-format.test.ts
+- apps/till/src/widgets/dish-format.ts
+- apps/till/src/widgets/draft-row.test.ts
+- apps/till/src/widgets/finish-table-dialog.test.ts
+- apps/till/src/widgets/finish-table-dialog.ts
+- apps/till/src/widgets/give-back-dialog.test.ts
+- apps/till/src/widgets/give-back-lines.ts
+- apps/till/src/widgets/guest-bill.test.ts
+- apps/till/src/widgets/guest-bill.ts
+- apps/till/src/widgets/items-paid.test.ts
+- apps/till/src/widgets/items-paid.ts
+- apps/till/src/widgets/items-pay.ts
+- apps/till/src/widgets/kitchen-board-parts.ts
+- apps/till/src/widgets/last-added.test.ts
+- apps/till/src/widgets/late-send-dialog.test.ts
+- apps/till/src/widgets/late-send-dialog.ts
+- apps/till/src/widgets/late-send-prompts.ts
+- apps/till/src/widgets/make-now.ts
+- apps/till/src/widgets/modifier-picker.panel.test.ts
+- apps/till/src/widgets/modifier-picker.quantity.test.ts
+- apps/till/src/widgets/modifier-picker.test.ts
+- apps/till/src/widgets/order-preview.ts
+- apps/till/src/widgets/party-allergy-steps.ts
+- apps/till/src/widgets/pass-board.dishes.test.ts
+- apps/till/src/widgets/pass-board.ts
+- apps/till/src/widgets/portion-picker.test.ts
+- apps/till/src/widgets/portion-picker.ts
+- apps/till/src/widgets/queue-crossrefs.ts
+- apps/till/src/widgets/row-text.test.ts
+- apps/till/src/widgets/sent-dish-sheet.ts
+- apps/till/src/widgets/set-menu-bill-view.ts
+- apps/till/src/widgets/station-queue.test.ts
+- apps/till/src/widgets/station-queue.ts
 - docs/backlog.md
 - docs/developers/design-system.md
 - docs/developers/shared-pieces.md
 - docs/superpowers/plans/2026-12-24-a-a2364-4-screens-in-grams.md
 - docs/superpowers/specs/2026-12-24-a2364-units-that-belong-design.md
-- packages/country-es/src/demo/*.ts
-- packages/country-es/test-fixtures/demo/plain-name*.json
-- packages/menu/src/menu-content-warnings*.ts
-- packages/menu/src/menu-document*.ts
+- packages/menu/src/menu-content-warnings.ts
+- packages/menu/src/menu-document.test.ts
+- packages/menu/src/menu-document.ts
 - packages/module/src/module.ts
 - packages/shared/src/index.ts
 - packages/shared/src/menu-document/menu-document-types.ts
-- packages/shared/src/readable-quantity*.ts
+- packages/shared/src/readable-quantity.test.ts
+- packages/shared/src/readable-quantity.ts
 - packages/shared/src/table-signals.ts
-- packages/venue-service/src/kitchen-notices*.ts
+- packages/venue-service/src/kitchen-notices.test.ts
+- packages/venue-service/src/kitchen-notices.ts
 
 ### Pull request 4b: people type grams
 
@@ -329,17 +448,53 @@ Land-check:
 product: 100-190
 tests: 130-260
 files:
-- apps/dashboard/src/i18n/**
-- apps/dashboard/src/widgets/extra-list-form*.ts
+- apps/dashboard/src/i18n/strings.ts
+- apps/dashboard/src/i18n/strings/product-dialogs-gl.ts
+- apps/dashboard/src/i18n/strings/product-dialogs.ts
+- apps/dashboard/src/widgets/extra-list-form.save-state.test.ts
+- apps/dashboard/src/widgets/extra-list-form.test.ts
+- apps/dashboard/src/widgets/extra-list-form.ts
 - apps/server/src/guide/*/modifiers.md
 - apps/server/src/guide/*/products.md
 - apps/server/src/guide/*/table-service.md
-- apps/till/src/i18n/**
-- apps/till/src/screens/*.test.ts
-- apps/till/src/state/typed-amount*.ts
-- apps/till/src/widgets/*.test.ts
-- apps/till/src/widgets/modifier-picker*.ts
-- apps/till/src/widgets/tender-pay*.ts
+- apps/till/src/i18n/strings.ts
+- apps/till/src/i18n/strings/order-eu.ts
+- apps/till/src/i18n/strings/order-gl.ts
+- apps/till/src/i18n/strings/order.ts
+- apps/till/src/screens/till-counter-screen.menu.test.ts
+- apps/till/src/screens/till-table-order-screen.drafting.test.ts
+- apps/till/src/screens/till-table-order-screen.last-added-refresh.test.ts
+- apps/till/src/screens/till-table-order-screen.menu-sheet.test.ts
+- apps/till/src/screens/till-table-order-screen.wide.test.ts
+- apps/till/src/state/typed-amount.test.ts
+- apps/till/src/state/typed-amount.ts
+- apps/till/src/widgets/basket.line-details.test.ts
+- apps/till/src/widgets/menu-browser.test.ts
+- apps/till/src/widgets/modifier-picker-fields.ts
+- apps/till/src/widgets/modifier-picker.quantity.test.ts
+- apps/till/src/widgets/modifier-picker.ts
+- apps/till/src/widgets/tender-pay-weighed-dish.test.ts
+- apps/till/src/widgets/tender-pay-weighed-dish.ts
+- apps/till/src/widgets/tender-pay.test.ts
 - docs/backlog.md
 - docs/superpowers/plans/2026-12-24-a-a2364-4-screens-in-grams.md
 - docs/superpowers/specs/2026-12-24-a2364-units-that-belong-design.md
+- packages/shared/src/index.ts
+- packages/shared/src/readable-quantity.test.ts
+- packages/shared/src/readable-quantity.ts
+
+### Pull request 4c: demo names without "(per kg)"
+
+Land-check:
+product: 70-90
+tests: 60-130
+files:
+- apps/server/scripts/demo-seed/seed-names.test.ts
+- apps/server/scripts/demo-seed/seed.madrid-baseline.test.ts
+- docs/superpowers/plans/2026-12-24-a-a2364-4-screens-in-grams.md
+- docs/superpowers/specs/2026-12-24-a2364-units-that-belong-design.md
+- packages/country-es/src/demo/data.test.ts
+- packages/country-es/src/demo/menu.ts
+- packages/country-es/test-fixtures/demo/plain-name-changes.en.json
+- packages/country-es/test-fixtures/demo/plain-name-changes.es.json
+- packages/country-es/test-fixtures/demo/plain-names.json
