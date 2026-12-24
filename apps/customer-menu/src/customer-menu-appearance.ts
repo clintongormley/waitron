@@ -32,6 +32,11 @@ function tintedSecondaryText(palette: Readonly<Record<string, string>>, tint: st
   return grounds.every((token) => contrastRatio(colored, palette[token]!) >= 4.5) ? colored : muted;
 }
 
+function menuFieldFill(page: string, scheme: Mode) {
+  const { C, H } = toOklch(page);
+  return fromOklch({ L: scheme === "light" ? 0.934 : 0.33, C: Math.min(C * 1.6, 0.025), H });
+}
+
 function menuFontStack(font: CustomerMenuFont, defaults: WaitronDefaults): string {
   return font === "noto-sans"
     ? `"Waitron Menu Noto Sans", ${typefaceStack("system", defaults)}`
@@ -81,7 +86,11 @@ function menuAppearanceTokens(
     handSet: {
       ...WAITRON_CHOICES.handSet,
       [scheme]: {
-        ...(pageColor && { bg: pageColor, surface: pageColor }),
+        ...(pageColor && {
+          bg: pageColor,
+          surface: pageColor,
+          "field-fill": menuFieldFill(pageColor, scheme),
+        }),
         ...(textColor && { text: textColor }),
       },
     },

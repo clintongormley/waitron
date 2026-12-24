@@ -1314,7 +1314,7 @@ it("chooses by number and name, reopens from the table and follows a moved bill 
   expect(page.getByRole("button", { name: "Pay" }).query()).toBeNull();
 });
 
-async function collectionBasket(at: string | null) {
+async function collectionBasket(at: string | null, scheme?: keyof typeof menuAppearances) {
   atPath("/_order/collect");
   onTestFinished(() => {
     sessionStorage.removeItem(JSON.stringify(["guest-basket", location.pathname, "lunch"]));
@@ -1350,7 +1350,7 @@ async function collectionBasket(at: string | null) {
     "none",
     {},
     { ...menu, members: [dish], ordering: { edition: "lunch", maxQuantity: 4 } },
-    undefined,
+    scheme && prepareMenuAppearance(WAITRON_DEFAULTS, menuAppearances[scheme]),
     undefined,
     { order: { place: "collect", label: "Collection" } },
   );
@@ -2029,3 +2029,24 @@ it("reports an offline time choice until the box confirms the new time", async (
     .element(page.getByRole("button", { name: /Collect 21:00 · Lunch for guests/ }))
     .toBeVisible();
 });
+
+it.each(["light", "dark"] as const)(
+  "tints the two collection fields to match the %s menu",
+  async (scheme) => {
+    const { main } = await collectionBasket(null, scheme);
+    const root = main.querySelector("customer-menu-page")!.shadowRoot!;
+    for (const field of ["name", "email"]) {
+      const box = root
+        .querySelector(`wt-input[name="${field}"]`)!
+        .shadowRoot!.querySelector('[part="field"]')!;
+      const [red, green, blue] = getComputedStyle(box).backgroundColor.match(/\d+/g)!.map(Number);
+      if (scheme === "light") {
+        expect(red!).toBeGreaterThan(green!);
+        expect(green!).toBeGreaterThan(blue!);
+      } else {
+        expect(green!).toBeGreaterThan(red!);
+        expect(green!).toBeGreaterThan(blue!);
+      }
+    }
+  },
+);
