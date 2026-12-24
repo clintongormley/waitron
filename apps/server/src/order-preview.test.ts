@@ -1,8 +1,9 @@
 import { eq } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   kitchenStations,
+  lineServiceCancellations,
   menuItems,
   nowIso,
   ticketItems,
@@ -19,12 +20,13 @@ import { listCounterWaiting } from "./working-order-counter.js";
 import { provisionBillVenue, type BillVenue } from "./testing/bill-venue.js";
 
 let venue: BillVenue;
-useVenueDb({
+const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60_000,
-  setup: async (db) => {
-    venue = await provisionBillVenue(db);
-  },
+});
+
+beforeEach(async () => {
+  venue = await provisionBillVenue(suite.db);
 });
 
 describe("A738 order previews", () => {
@@ -174,4 +176,82 @@ describe("A738 order previews", () => {
     expect(parked.map((row) => row.id)).toEqual([orders[0], orders[3]]);
     expect(waiting.map((row) => row.id)).toEqual([orders[1], orders[2]]);
   });
+
+  /** Previews an order of three Soups with six Cheeses, one Soup cancelled, and two Waters, both
+   * cancelled. */
+  async function previewCancelled(status: "open" | "placed" | "settled") {
+    const id = randomUUID();
+    const [soup, cheese, water] = [randomUUID(), randomUUID(), randomUUID()];
+    const priced = {
+      workingOrderId: id,
+      descriptions: { "es-ES": "Customer dish" },
+      kitchenName: "KITCHEN DISH",
+      unitPriceGross: 100,
+      lineTotal: 100,
+    };
+    const items = await withTransaction(venue.db, async (tx) => {
+      await seedWorkingOrder(tx, {
+        id,
+        source: "dashboard",
+        deviceId: null,
+        nodeId: venue.cfg.nodeId,
+        orderNumber: 200,
+        status: "open",
+      });
+      await tx.insert(workingOrderLines).values([
+        { ...priced, id: soup, lineNo: 1, name: "Soup", quantity: 3000 },
+        { ...priced, id: cheese, lineNo: 2, name: "Cheese", quantity: 6000, parentLineId: soup },
+        { ...priced, id: water, lineNo: 3, name: "Water", quantity: 2000 },
+      ]);
+      const cancel = (lineId: string, quantity: number) =>
+        tx.insert(lineServiceCancellations).values({
+          lineId,
+          quantity,
+          cancelledAt: nowIso(),
+          wasStarted: false,
+          actorId: venue.operatorId,
+        });
+      await cancel(soup, 1000);
+      await cancel(water, 2000);
+      if (status !== "open")
+        await tx
+          .update(workingOrders)
+          .set({ status, settledAt: status === "settled" ? nowIso() : null })
+          .where(eq(workingOrders.id, id));
+      return (await readOrderPreviewItems(tx, [id])).get(id);
+    });
+    return { items, soup, cheese, water };
+  }
+
+  it("names a settled order's dish by the quantity not cancelled, its extras with it, and leaves out one wholly cancelled", async () => {
+    const { items, soup, cheese } = await previewCancelled("settled");
+
+    expect(items).toEqual([
+      {
+        lineId: soup,
+        name: "Soup",
+        quantity: "2.000",
+        note: null,
+        extras: [{ lineId: cheese, name: "Cheese", quantity: "4.000" }],
+      },
+    ]);
+  });
+
+  it.each(["open", "placed"] as const)(
+    "names every dish of an unpaid %s order by its whole quantity, cancelled ones too",
+    async (status) => {
+      const { items, soup, cheese, water } = await previewCancelled(status);
+
+      expect(items).toEqual([
+        {
+          lineId: soup,
+          name: "Soup",
+          quantity: "3.000",
+          note: null,
+          extras: [{ lineId: cheese, name: "Cheese", quantity: "6.000" }],
+        },
+        { lineId: water, name: "Water", quantity: "2.000", note: null, extras: [] },
+      ]);
+    },
+  );
 });

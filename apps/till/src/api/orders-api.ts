@@ -91,7 +91,8 @@ export interface CounterWaitingOrder {
   readyAt: string | null;
   zoneId: string | null;
   collectedAt: string | null;
-  /** What collecting a placed order charges, correctives included. */
+  /** What collecting a placed order charges, correctives included; a settled order's price after
+   * refunds. */
   total: string;
   counts: OrderStateCounts;
   canHandOver: boolean;

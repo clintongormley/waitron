@@ -64,6 +64,7 @@ import {
   requireEditableOrder,
   type UpdateHeldOrderRequest,
 } from "./working-order-edit-state.js";
+import { readPriceAfterRefunds } from "./working-order-counter-total.js";
 import { matchBasketLines } from "./working-order-held-write.js";
 import { applyLineEdits } from "./working-order-line-edits.js";
 import { countEdit } from "./working-order-removal.js";
@@ -579,7 +580,7 @@ export interface CounterWaitingOrder {
   collectedAt: string | null;
   /** What collecting a placed order charges: the sale already issued for it, net of its credit
    * notes and 0.00 once voided (`readIssuedSales`), else its lines less its pending discounts. A settled order's is
-   * the sum of its lines. */
+   * its price after refunds (`readPriceAfterRefunds`), else the sum of its lines. */
   total: string;
   /** {@link handOverOrder} would accept it now. */
   canHandOver: boolean;
@@ -665,12 +666,16 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
       rows.map((row) => row.id),
     );
     const modes = await VENUE_SERVICE.findOrderModes(tx, placedIds);
-    const issued = await readIssuedSales(tx, placedIds);
+    const settledIds = rows.filter((row) => row.status === "settled").map((row) => row.id);
+    const issued = await readIssuedSales(
+      tx,
+      rows.map((row) => row.id),
+    );
     const numbers = await readInvoiceNumbers(
       tx,
-      [...issued.values()].map((sale) => sale.saleId),
+      placedIds.flatMap((id) => issued.get(id)?.saleId ?? []),
     );
-    const settledIds = rows.filter((row) => row.status === "settled").map((row) => row.id);
+    const priceAfterRefunds = await readPriceAfterRefunds(tx, settledIds, issued);
     const dishes =
       settledIds.length === 0
         ? []
@@ -741,7 +746,7 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
     for (const row of rows) {
       const placed = row.status === "placed";
       const place = places.get(row.id)!;
-      const sale = issued.get(row.id);
+      const sale = placed ? issued.get(row.id) : undefined;
       const { counts, sentAt, unsentLineIds } = progress.get(row.id)!;
       const eligible = canHandOverCounterOrder(row, counts);
       waiting.push({
@@ -775,7 +780,7 @@ export async function listCounterWaiting(deps: WorkingOrderDeps): Promise<Counte
         sentAt,
         ...optional("preparationTiming", preparation.get(row.id)),
         collectedAt: row.collectedAt,
-        total: sale?.amountDue ?? rawCentsToDecimal(row.total),
+        total: sale?.amountDue ?? priceAfterRefunds.get(row.id) ?? rawCentsToDecimal(row.total),
         canHandOver: eligible,
         serviceMode: placed ? (modes.get(row.id) ?? "prepay") : null,
         ...(sale === undefined
