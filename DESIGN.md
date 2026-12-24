@@ -1320,6 +1320,10 @@ file alone is in `docs/superpowers/specs/`.
 - **Periods on a phone:** a running period's **Now** sits at the end of its row, in the status place,
   never after the name; **Closed now** stays beside the department's name, and an empty department
   shows **No periods** under its name.
+  The menus are one grey line joined by " · ": the customer menu, then each zone that has its own
+  ("Terrace: Terrace menu"), then "Staff-only menus:" and their names. The wide table puts the
+  zones' menus after the customer menu, in the same column (lane P's read, not an owner decision;
+  A1523).
 - **Owner decision:** Now at the row's end, 11 Dec 2026; Closed now and No periods, the Periods spec (`2026-12-01-periods-headings-and-now.md` §1–§2) ([receipts](docs/developers/design-decisions.md#list-rows)).
 - **Staff roles, Access roles and Prep stations on a phone:** a staff role's or station's colour
   square stays before its name. Each detail is named by its wide column heading and a colon, and
@@ -3029,7 +3033,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
 - **Menus and Set menus lists:** `shots/menus-list-tabs-desktop.png`, each tab read as its own page.
   Spec: `2026-11-24-menus-list-tabs-design.md`. Approved 24 Nov. Set aside:
   `menus-list-tabs-phone.png`; on a phone, "Dashboard lists on a phone" (above) and #5870's pictures
-  apply (12 Dec).
+  apply (12 Dec). A menu that one zone uses names the period and the zone, "Lunch (Terrace)"
+  (lane P's read, not an owner decision; A1523).
 - **Menu editor:** `shots/menu-editor-mock-6.png`, `-7.png`, `-9.png`. Spec:
   `2026-11-24-menu-editor-redesign-design.md`. Approved 24 Nov.
 - **Raise all prices (menu editor):** A1523 drawings v4, `action`, `raise`, `percent`, `filled`,
@@ -3107,6 +3112,17 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   Dec (List rows). Set aside: `p1` for the headings; `phone-390-2130` for where "Now" sits.
 - **Period editor:** `mockups/2026-11-30-period-editor/e-*`. Spec:
   `2026-11-30-a1712-period-editor-cards.md`. Approved 30 Nov.
+- **Menu by zone (Period editor):** A1523 drawings v4, `period`, `zones`. Approved by the owner, 23
+  Dec 2026 12:10, "Yes, build it (Recommended)". In the Menus card, below Staff-only menus, the bold
+  heading "Menu by zone" («Carta por zona») is followed by one dropdown for each zone of the
+  department, tables and counters alike, in the order of Departments and zones. A zone with no menu
+  of its own shows the customer menu as an inherited value, "↳ Lunch menu", and "↳ Inherit: Lunch
+  menu" is first in its list. The customer menu and the staff-only menus are not offered again below
+  it, and a zone's menu is not offered under Staff-only menus. A department with no zones has no
+  heading. Later rules win over the pictures: there is no grey sentence under Staff-only menus, and
+  Save is grey until something changes. Deleting a menu says "{zone} will use the main menu for
+  {department} · {period}."; deleting a zone says "Removes the zone's menu choice for {periods}."
+  (No frame for either window, or for the menus left out of the lists; not owner decisions.)
 - **Table QR codes:** `mockups/2026-12-22-online-ordering/` `d2`; the printed label, `s1` 1. Spec:
   `2026-12-22-online-ordering-design.md` §6, §9. Approved 22 Dec. Later rules win over the pictures:
   Save is grey until something changes, and an area set to Pay before sending shows "Off" as text
