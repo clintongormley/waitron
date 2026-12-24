@@ -294,12 +294,12 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
     return insertPayment({ state: "received", receivedAt: AT, ...overrides });
   }
 
-  /** A sale on the bill with one tender naming `billPaymentId`. */
   async function tenderFor(
     billPaymentId: string | null,
     amount = 1000,
     workingOrderId: string | null = null,
     source: "device" | "customer" = "device",
+    staffPaymentId?: string,
   ): Promise<string> {
     nextInvoice += 1;
     const invoiceNumber = nextInvoice;
@@ -314,7 +314,7 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
           invoiceNumber,
           issuedAt: AT,
           issuedOffsetMinutes: 120,
-          total: amount,
+          total: staffPaymentId ? amount * 2 : amount,
           vatBreakdown: [],
           locale: "es",
           invoiceLocales: ["es"],
@@ -330,9 +330,40 @@ describe("bill payments: the two tables, their checks and their triggers", () =>
         settledAt: AT,
         billPaymentId,
       });
+      if (staffPaymentId)
+        await tx.insert(tenders).values({
+          saleId: sale!.id,
+          method: "card",
+          amount,
+          settledAt: AT,
+          billPaymentId: staffPaymentId,
+        });
       return sale!.id;
     });
   }
+
+  it("refuses a staff tender alongside a collection payment for a guest email", async () => {
+    const recipient = "payer@example.org";
+    const payment = await receivedPayment({
+      receiptEmail: recipient,
+      source: "customer",
+      deviceId: null,
+      requestedBy: null,
+    });
+    const saleId = await tenderFor(payment, 1000, null, "customer", await receivedPayment());
+    await suite.db.insert(saleSettlements).values({ saleId, settledAt: AT });
+    await expect(
+      suite.db.insert(invoiceDeliveries).values({
+        saleId,
+        requestKey: payment,
+        generation: 1,
+        medium: "email",
+        recipient,
+        designation: "original",
+        status: "queued",
+      }),
+    ).rejects.toThrow("invoice_deliveries_person_ck");
+  });
 
   it("only the original email of a customer-made, customer-paid sale needs no staff", async () => {
     const db = suite.db;

@@ -3297,10 +3297,14 @@ BEGIN
     WHERE s.id = new.sale_id AND s.source = 'customer' AND s.operator_id IS NULL
       AND EXISTS (
         SELECT 1 FROM tenders t JOIN bill_payments b ON b.id = t.bill_payment_id
-        WHERE t.sale_id = s.id AND b.receipt_email = new.recipient)
+        WHERE t.sale_id = s.id AND b.source = 'customer' AND b.receipt_email = new.recipient
+          AND ((b.phone_id IS NOT NULL AND b.id = new.request_key AND b.remaining_after = 0)
+            OR (b.phone_id IS NULL AND NOT EXISTS (
+              SELECT 1 FROM tenders other JOIN bill_payments p ON p.id = other.bill_payment_id
+              WHERE other.sale_id = s.id AND p.source IS NOT 'customer'))))
       AND NOT EXISTS (
         SELECT 1 FROM tenders t LEFT JOIN bill_payments b ON b.id = t.bill_payment_id
-        WHERE t.sale_id = s.id AND (b.source IS NOT 'customer' OR b.state IS NOT 'received'))
+        WHERE t.sale_id = s.id AND b.state IS NOT 'received')
   ) AND new.generation = 1;
   -- The payment address is cleared once the original is queued.
   SELECT raise(abort, 'CHECK constraint failed: invoice_deliveries_person_ck')
