@@ -22,6 +22,7 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  tableTextLinkStyles,
   saveFile,
   baseStyles,
   formMessage,
@@ -81,6 +82,7 @@ export class SalesScreen extends LitElement {
   }
 
   static override styles = [
+    tableTextLinkStyles,
     baseStyles,
     formMessageStyles,
     pageTitleStyles,
@@ -106,11 +108,19 @@ export class SalesScreen extends LitElement {
       .read-kept {
         --wt-floating-refusal-offset: calc(var(--wt-space-4) + 1lh + var(--wt-space-2));
       }
-      wt-data-table[viewKey="waitron.sales.overpaid"] {
-        --wt-table-cell-padding-inline: var(--wt-space-2);
+      wt-data-table[viewKey="waitron.sales.overpaid"]::part(table-text-link) {
+        text-decoration: underline;
+      }
+      wt-data-table::part(overpaid-status) {
+        overflow-wrap: anywhere;
+      }
+      @media (max-width: 600px) {
+        wt-data-table[viewKey="waitron.sales.overpaid"] {
+          --wt-table-cell-padding-inline: var(--wt-space-1);
+        }
       }
       wt-data-table + .pickers {
-        margin-top: var(--wt-space-4);
+        margin-top: var(--wt-space-5);
       }
       .pickers {
         margin-bottom: var(--wt-space-4);

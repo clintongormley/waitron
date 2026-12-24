@@ -97,6 +97,7 @@ export function renderOverpaidBills(
   const keptTotal = centsToDecimal(kept.reduce((sum, row) => sum + stringToCents(row.amount), 0));
   const total = (label: string, amount: string) => ({
     label,
+    spanEmptyColumns: true,
     cells: { amount: formatMoney(amount, locale) },
   });
   const totals =
@@ -114,7 +115,13 @@ export function renderOverpaidBills(
     return (row.tableName ?? t("orders.counter")) + " · " + label;
   };
   const columns: DataTableColumn<Row>[] = [
-    { key: "bill", label: t("sales.bill"), rowHeader: true, cell: bill, sortValue: bill },
+    {
+      key: "bill",
+      label: t("sales.bill"),
+      rowHeader: true,
+      cell: (row) => html`<span part="table-text-link">${bill(row)}</span>`,
+      sortValue: bill,
+    },
     {
       key: "day",
       choosable: "shown",
@@ -128,7 +135,11 @@ export function renderOverpaidBills(
       choosable: "shown",
       label: t("orders.status"),
       cell: (row) =>
-        row.keptBy === undefined ? waitingLabel : fill("sales.kept_by", { name: row.keptBy }),
+        row.keptBy === undefined
+          ? waitingLabel
+          : html`<span part="overpaid-status"
+              >${fill("sales.kept_by", { name: row.keptBy })}</span
+            >`,
       filter: {
         label: t("orders.status"),
         allLabel: t("orders.status.all"),

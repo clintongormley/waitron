@@ -360,6 +360,8 @@ files:
 
 The owner approved the list on 23 December 2026 at 19:15, "Yes, build it (Recommended)", as drawn in 01, 01b, 01c and 01e, with 01d's shared empty sentence. It needs PR 1b's links and PR 2's refund of a kept tip.
 
+24 December, watcher 05:14, Lane P read 1. Use the shared link colour and underline the bill name. Keep the last list and its dates while the report loads or fails. On a phone, narrower padding alone still split the dates, so let the total label use the empty columns before the amount. Check Tender, VAT, Categories and Adjustments too.
+
 - [ ] **The place.** The table, headed "Overpaid", moves to directly under the warning, above the dates. It uses the shared table's own Filters button, with one filter, Status, and a Status column.
 - [ ] **The three choices.**
   - **Not settled**, as it opens: every bill still waiting, whatever dates are chosen.
@@ -381,6 +383,10 @@ Land-check:
 product: 180-320
 tests: 280-450
 files:
+- packages/ui/src/components/wt-data-table-report.ts
+- packages/ui/src/components/wt-data-table.head-and-cells.test.ts
+- docs/developers/design-system.md
+- docs/developers/shared-pieces.md
 - apps/dashboard/src/widgets/order-money.test.ts
 - docs/superpowers/plans/2026-12-23-o-a2313-dashboard-corrections.md
 - apps/dashboard/src/api/reporting-api.ts

@@ -815,6 +815,10 @@ describe("dashboard-sales-screen", () => {
     const total = () => list().querySelector("tfoot")?.textContent?.replace(/\s/g, " ");
     expect(body()).toContain("Not settled");
     expect(body()).not.toContain("Marta");
+    const bill = list().querySelector('tbody th [part="table-text-link"]');
+    expect(list().querySelectorAll("tbody a[href]")).toHaveLength(1);
+    expect(bill?.textContent ?? "").toContain("Table 7");
+    expect(getComputedStyle(bill!).textDecorationLine).toContain("underline");
     expect(total()).toContain("€12.00");
     expect(root.querySelector("wt-banner[tone=warning] + h2")?.textContent).toBe("Overpaid");
     expect(root.querySelector("[data-test=overpaid-table] + wt-date-range-filter")).toBeTruthy();
@@ -874,45 +878,66 @@ describe("dashboard-sales-screen", () => {
     expect(fresh.querySelector("tbody")?.textContent).not.toContain("Marta");
   });
 
-  it("fits the Spanish amounts on a phone", async () => {
-    setLocale("es-ES");
-    const row = {
-      billId: "seven",
-      tableName: "Table 7",
-      billName: null,
-      billNumber: 1,
-      orderNumber: 21,
-      day: "2026-12-19",
-      amount: "12.00",
-    };
-    const overpaid = {
-      count: 1,
-      allIssued: true,
-      total: "12.00",
-      rows: [
-        row,
-        {
-          ...row,
-          day: "2026-12-22",
-          billId: "two",
-          tableName: "Table 2",
-          keptBy: "Marta",
-          amount: "3.15",
-        },
-      ],
-    };
-    const api = stubApi({ getDailyClose: vi.fn().mockResolvedValue({ ...close, overpaid }) });
-    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
-    el.style.width = "358px";
-    await flush(el);
-    const list = reportRoot(el.shadowRoot!, "overpaid");
-    (list.host as HTMLElementTagNameMap["wt-data-table"]).clearFilters();
-    await flush(el);
-    await document.fonts.ready;
-    expect(
-      list.querySelector("tbody tr td:last-child")!.getBoundingClientRect().right,
-    ).toBeLessThanOrEqual(list.host.getBoundingClientRect().right + 1);
-  });
+  it.each(["es-ES", "gl-ES"] as const)(
+    "fits the amounts and keeps the date range together on a phone in %s",
+    async (locale) => {
+      const { innerWidth, innerHeight } = window;
+      onTestFinished(() => page.viewport(innerWidth, innerHeight));
+      await page.viewport(390, 844);
+      setLocale(locale);
+      const row = {
+        billId: "seven",
+        tableName: "Table 7",
+        billName: null,
+        billNumber: 1,
+        orderNumber: 21,
+        day: "2026-12-19",
+        amount: "12.00",
+      };
+      const overpaid = {
+        count: 1,
+        allIssued: true,
+        total: "12.00",
+        rows: [
+          row,
+          {
+            ...row,
+            day: "2026-12-22",
+            billId: "two",
+            tableName: "Table 2",
+            keptBy: "Francisco",
+            amount: "3.15",
+          },
+        ],
+      };
+      const api = stubApi({
+        getSalesPeriod: vi.fn().mockResolvedValue({ ...period, overpaid }),
+        getDailyClose: vi.fn().mockResolvedValue({ ...close, overpaid }),
+      });
+      const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", {
+        api,
+        reportDay: "2026-12-22",
+      });
+      el.style.width = "358px";
+      await flush(el);
+      await setDate(el, "to", "2026-12-23");
+      await flush(el);
+      const list = reportRoot(el.shadowRoot!, "overpaid");
+      (list.host as HTMLElementTagNameMap["wt-data-table"]).clearFilters();
+      await flush(el);
+      await document.fonts.ready;
+      expect(list.querySelector("tbody")?.textContent).toContain("Francisco");
+      const label = list.querySelector("tfoot tr:last-child th")!;
+      const date = document.createRange();
+      const text = [...label.childNodes].find((node) => node.textContent?.includes("22"))!;
+      date.selectNodeContents(text);
+      date.setStart(text, text.textContent!.indexOf("22"));
+      expect(date.getClientRects()).toHaveLength(1);
+      expect(
+        list.querySelector("tbody tr td:last-child")!.getBoundingClientRect().right,
+      ).toBeLessThanOrEqual(list.host.getBoundingClientRect().right + 1);
+    },
+  );
 
   it("keeps the filter available when only a fully refunded kept tip remains", async () => {
     setLocale("en-GB");
