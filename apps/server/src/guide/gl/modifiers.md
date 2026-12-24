@@ -156,8 +156,8 @@ non levan declaracións alimentarias.
 
 Ao tocar un prato con listas para engadilo ao pedido, ábrese unha pantalla co nome e o prezo da
 carta na parte superior. Debaixo aparecen as listas, unha tras outra, na orde que elixiches.
-Se vendes o prato ao peso ou nunha unidade que admite decimais ou que configuraches para medir unha
-cantidade (ml, g…) sen admitir extras, o punto de venda pregunta primeiro pola cantidade. Despois só amosa as
+Se vendes o prato ao peso ou nunha unidade que admite decimais ou ten **Véndese por peso ou
+volume** activado, o punto de venda pregunta primeiro pola cantidade. Despois só amosa as
 listas de opcións.
 
 A carón do nome de cada lista verás que podes escoller segundo o mínimo e o máximo que fixaches.

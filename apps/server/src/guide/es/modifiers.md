@@ -151,8 +151,8 @@ declaraciones.
 
 Al tocar un plato que lleva una lista mientras lo añades, se abre una pantalla propia con el nombre
 del plato y su precio en la carta arriba. Sus listas siguen una debajo de otra, en el orden en que
-las colocaste. Si vendes el plato por peso o en una unidad que admite decimales o tiene **Mide una
-cantidad (ml, g…) — sin extras** activado, la caja pregunta primero la cantidad. Después muestra
+las colocaste. Si vendes el plato por peso o en una unidad que admite decimales o tiene **Se vende
+por peso o volumen** activado, la caja pregunta primero la cantidad. Después muestra
 solo las listas de opciones.
 
 Junto al nombre de cada lista, la caja dice lo que pide la lista,

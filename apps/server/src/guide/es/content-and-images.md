@@ -52,7 +52,7 @@ Abre **Traducciones** en **Productos y cartas** o sigue el enlace de la tarjeta 
 Pulsa el número de nombres pendientes para traducirlos. Abre la fila del idioma para incluir nombres
 que ya tienen texto o para editar una variante regional. Abre la fila del idioma o su número de
 nombres pendientes en una pestaña nueva para conservar la lista en la primera pestaña. Puedes editar los nombres regionales de
-productos, variantes, opciones, extras, cartas, menús, secciones, carpetas incluidas, unidades,
+productos, variantes, opciones, extras, cartas, menús, secciones, carpetas incluidas, tus propias unidades,
 orden de platos, fotos y motivos de cancelación y descuento. Los recuentos y **Traducir todo**
 no incluyen las variantes regionales.
 
@@ -70,9 +70,11 @@ Puedes cambiar el idioma principal aunque falten traducciones o nombres de fotog
 para el cliente. Con el nombre del personal **Patatas**, puedes guardar **Potatoes** en inglés y
 dejar vacío el español. La traducción española sigue faltando aunque se muestre un nombre alternativo.
 
-Da a cada unidad un nombre del personal y una abreviatura, como **Kilogramo** y **kg**.
+Da a cada unidad que añadas un nombre del personal y una abreviatura, como **Ración** y **rac**.
 Sus nombres y abreviaturas traducidos son opcionales e independientes. Una unidad cuenta como
 pendiente en un idioma cuando falta cualquiera de los dos campos, y cuenta una sola vez si faltan ambos.
+Waitron pone el nombre a sus unidades integradas, como los kilogramos, así que no aparecen en la
+página **Traducciones**.
 
 Usa **Mostrar**, **Tipo** y **Buscar nombres** para encontrar los nombres que quieres editar.
 Elige **Menú** para el nombre de un menú, **Orden de plato** para el nombre de un plato en el

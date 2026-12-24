@@ -205,7 +205,9 @@ the counter zone, starter courses and the starter menu period
 menu (`packages/menu/src/starter-content.ts`), A918.
 A language map, such as a reason's names, gets the venue's starting content languages (the area's
 default content language, the languages the area requires every venue to keep, then English) that
-the file carries, plus English. A field holding one name, such as a reason's plain name, the
+the file carries, plus English. The built-in units (Kilogram, Gram, Milligram, Litre and Millilitre)
+are the exception: their maps get all six languages setup offers, because nobody can translate them
+later. A field holding one name, such as a reason's plain name, the
 station's, a profile's, the first menu's or a unit's staff name, gets the working language chosen at
 initial setup. Live and Prepare offer English, Spanish, Catalan, Valencian, Galician and Basque.
 Demo offers English and Spanish. Valencian uses the Catalan entry where the file has no override
@@ -7568,6 +7570,14 @@ format 38 is refused as outdated. The raster cache stays with the department unt
 > 2026-11-15: the watcher retained the department raster cache after the write-lock timing ([decision](../backlog/architecture.md#decisions-and-deliberate-limits)); the separate removal mentioned above is retired.
 
 > 2026-11-15, A1308 vb6: the operation description mentioned in the vb5 receipt-storage note above now lives in `departments.operation_description`, outside `receipt_text`; configuration format 41 carries it.
+
+### Built-in units and configuration format 72 (2026-12-24, A2364)
+
+Waitron's own five units can't be edited, deleted or translated, and a new venue gets their names in
+all six languages. An older configuration file may hold one that was renamed or left untranslated,
+and an import copies unit rows as they are. The format therefore goes from 71 to 72, and a format-71
+file is refused as outdated; nothing converts it. The "export with editable built-in units" case in
+`apps/server/src/configuration-import.test.ts` checks that refusal.
 
 ## Archive keys and certificate opening
 

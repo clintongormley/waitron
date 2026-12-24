@@ -141,8 +141,8 @@ of the published menu: publish the menu to put a change live, or
 
 Tapping a dish that carries a list, while you add it, opens a screen of its own with the dish's
 name and menu price at the top. Its lists follow one under another, in the order you arranged them.
-If you sell the dish by weight or in a unit that allows decimal places or has **Measures a quantity
-(ml, g…) — no extras** on, the till asks how much first. Then it shows only the options lists.
+If you sell the dish by weight or in a unit that allows decimal places or has **Sold by weight or
+volume** on, the till asks how much first. Then it shows only the options lists.
 
 Beside each list's name the till says what the list asks for, from
 the fewest and most picks you set: **Choose one**, **Optional**, **Choose up to one**, **Choose up to 2**, **Choose 2**,

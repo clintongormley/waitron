@@ -208,4 +208,9 @@ dashboard's `help-guide.ts`.
 
 - Folding units into the product editor (decision 1).
 - Whether Waitron's own five units may be deleted: unchanged.
+
+  > 2026-12-24, A2364: decided since. They can no longer be edited, deleted or translated, and their
+  > row opens **Products sold in {name}**. See
+  > [Units that belong together](2026-12-24-a2364-units-that-belong-design.md).
+
 - A toast after saving or deleting: the house rule keeps saves quiet.

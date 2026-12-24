@@ -48,7 +48,7 @@ Abre **Traducións** en **Produtos e cartas** ou segue a ligazón da tarxeta de 
 Preme a cifra de traducións pendentes para traballar cos nomes que faltan. Abre a fila do idioma
 para incluír os nomes que xa teñen texto ou editar unha variante rexional. Podes abrir a fila ou
 a cifra noutra lapela para manter a lista aberta na primeira. Podes adaptar os nomes de produtos,
-variantes, opcións, extras, cartas, menús pechados, seccións, cartafoles incluídos, unidades,
+variantes, opcións, extras, cartas, menús pechados, seccións, cartafoles incluídos, as túas propias unidades,
 quendas de pratos, fotos e motivos de anulación e desconto. As variantes rexionais quedan fóra
 do reconto de traducións pendentes e de **Traduce todo**.
 
@@ -68,9 +68,10 @@ significa que o idioma segue activado. Podes deixar nomes en branco para a clien
 se o persoal ve **Patatas**, podes gardar **Potatoes** en inglés e deixar o castelán en branco.
 A tradución ao castelán segue pendente aínda que se vexa un nome doutro campo.
 
-Dálle a cada unidade un nome e unha abreviatura para o persoal, por exemplo **Quilogramo** e
-**kg**. Podes traducir cada campo por separado. Se falta un deles nese idioma, a unidade conta
-como pendente. Se faltan os dous, conta unha soa vez.
+Dálle a cada unidade que engadas un nome e unha abreviatura para o persoal, por exemplo **Ración** e
+**rac**. Podes traducir cada campo por separado. Se falta un deles nese idioma, a unidade conta
+como pendente. Se faltan os dous, conta unha soa vez. Waitron ponlles nome ás súas unidades
+integradas, como os quilogramos, e por iso non aparecen na páxina **Traducións**.
 
 Usa **Amosa**, **Tipo** e **Busca nomes** para atopar o que queres traducir. Escolle
 **Menú pechado** para os textos dun menú pechado, **Quenda de pratos** para o nome dunha quenda,

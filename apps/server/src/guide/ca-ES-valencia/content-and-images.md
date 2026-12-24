@@ -48,7 +48,7 @@ Selecciona el nombre de traduccions pendents per treballar amb els noms que falt
 fila de l’idioma per incloure els que ja tenen text o editar una variant regional. Obri la fila
 o el recompte en una pestanya nova per conservar la llista a la primera. Pots editar els noms
 regionals de productes, variants, opcions, extres, cartes, menús, seccions, carpetes incloses,
-unitats, passos del menú, fotos i motius de cancel·lació i de descompte. Les variants regionals
+les teues pròpies unitats, passos del menú, fotos i motius de cancel·lació i de descompte. Les variants regionals
 queden fora dels recomptes i de **Traduïx-ho tot**.
 
 Per conservar l’esborrany, obri l’enllaç de l’element en una pestanya nova.
@@ -67,9 +67,10 @@ vol dir que l’idioma es manté actiu. Pots deixar noms per als clients en blan
 amb el nom del personal **Patatas**, pots guardar **Potatoes** en anglés i deixar buit el castellà.
 La traducció al castellà continua pendent encara que es veja un nom de substitució.
 
-Dona a cada unitat un nom i una abreviatura per al personal, com ara **Quilogram** i **kg**.
+Dona a cada unitat que afiges un nom i una abreviatura per al personal, com ara **Ració** i **rac**.
 Pots traduir-los per separat o deixar-los en blanc. Si falta un dels dos camps en un idioma,
-la unitat compta com a pendent una sola vegada, encara que falten tots dos.
+la unitat compta com a pendent una sola vegada, encara que falten tots dos. Waitron posa el nom a
+les unitats integrades, com ara els quilograms, i per això no apareixen a la pàgina **Traduccions**.
 
 Amb **Mostra**, **Tipus** i **Busca noms** pots trobar els noms que vols. Tria **Menú** per als
 textos d’un menú, **Pas del menú** per als passos, **Imatge** per a la biblioteca d’imatges o

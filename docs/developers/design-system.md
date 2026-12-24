@@ -2073,7 +2073,7 @@ past the box that holds it: words too long end in an ellipsis unless `wrap` is s
 as plain text where a tight phone row needs it: an ancestor, or a `::part` rule on the badge, sets
 `--wt-lozenge-plain: true`, which works only in browsers that support style container queries.
 
-Themes and Access roles use `listNameWithBadge` for the wide name cell. Add `listNameBadgeStyles`
+Themes, Access roles and Units use `listNameWithBadge` for the wide name cell. Add `listNameBadgeStyles`
 to the Dashboard screen and pass the name with `part="name"` and the lozenge with `part="row-badge"`.
 The badge wraps below the name when the cell runs out of room. On a phone, use `phoneRowJoined`
 to place the badge among the details below the title.
