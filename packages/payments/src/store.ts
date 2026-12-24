@@ -421,6 +421,7 @@ export async function findCapturedPaymentForWorkingOrderAnyProvider(
 }
 
 const BILL_PAYMENT_COLUMNS = {
+  cancelRequestedAt: payments.cancelRequestedAt,
   readerDispatchedAt: payments.readerDispatchedAt,
   ...PAYMENT_WITH_KEY_COLUMNS,
   externalProvider: payments.externalProvider,
@@ -437,6 +438,7 @@ type BillPaymentProviderRow = PaymentRow &
     | "resolutionOutcome"
     | "resolvedBy"
     | "readerDispatchedAt"
+    | "cancelRequestedAt"
   >;
 
 /** The provider's row for one bill payment, in whatever state it is; at most one exists

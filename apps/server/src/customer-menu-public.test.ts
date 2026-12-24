@@ -1455,6 +1455,30 @@ it("accepts collection payment presses only from the public site with the order 
     { submissionId, expectedTotal: "12.30" },
     origin,
   );
+  const table = {
+    billId: "99999999-9999-4999-8999-999999999999",
+    what: { kind: "everything" },
+    toBill: "12.30",
+    tip: "0.00",
+    receipt: { kind: "email", email: "guest@example.org", language: "es" },
+  };
+  const visit = "visit-123456789012";
+  const pay = (fields: object) =>
+    post({
+      headers: { ...headers, authorization: "Bearer " + visit },
+      body: JSON.stringify({ submissionId, ...fields }),
+    });
+  for (const fields of [
+    { table, collection: { expectedTotal: "12.30" } },
+    { table: { ...table, what: { kind: "amount" } } },
+    { table: { ...table, tip: "1.00" } },
+    { table: { ...table, toBill: "12.3" } },
+    { table: { ...table, receipt: { ...table.receipt, email: "guest" } } },
+    { table: { ...table, receipt: { ...table.receipt, language: null } } },
+  ])
+    expect((await pay(fields)).status).toBe(400);
+  expect(await (await pay({ table })).json()).toEqual({ payment });
+  expect(writePayment).toHaveBeenLastCalledWith(visit, { submissionId, table }, origin);
   writePayment.mockResolvedValueOnce(null);
   const busy = await post({ body: "{}" }, stop);
   expect(busy.status).toBe(503);

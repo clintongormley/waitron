@@ -1,3 +1,4 @@
+import { scanTable } from "./testing/guest-scan.js";
 import { guestBuild } from "./testing/guest-build.js";
 import { createCustomerMenuApp } from "./customer-menu-public.js";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
@@ -58,6 +59,7 @@ import {
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { createOpenOrder } from "./working-order-open.js";
 import {
+  stopPhonePayment,
   refreshOnlinePayment,
   collectionPaymentReturn,
   collectionPaymentRoutes,
@@ -94,7 +96,7 @@ function paymentDisk() {
   });
 }
 
-async function customerOrder() {
+async function customerOrder(partyId?: string) {
   const workingOrderId = randomUUID();
   await inTx(venue, (tx) =>
     createOpenOrder(
@@ -103,6 +105,7 @@ async function customerOrder() {
       workingOrderId,
       [{ menuItemId: venue.offerFor("Steak"), quantity: "1" }],
       null,
+      { partyId },
     ),
   );
   const request = {
@@ -323,6 +326,10 @@ it("keeps a verified charge when a clock hold prevents the receipt on replay", a
   expect(
     await venue.db.select().from(payments).where(eq(payments.workingOrderId, workingOrderId)),
   ).toMatchObject([{ state: "captured", externalRef: paid.externalRef }]);
+  const [charge] = await venue.db.select().from(payments);
+  expect(
+    await stopPhonePayment({ ...deps, cfg: venue.cfg }, workingOrderId, charge!.billPaymentId!),
+  ).toBe("unavailable");
   deps.backend = venue.backend;
   expect(await settlePendingBillPayments({ ...deps, cfg: venue.cfg })).toMatchObject({
     received: 1,
@@ -465,6 +472,126 @@ it.each(["clock", "stepdown"])("defers issuance when %s stops a lookup in flight
   holds = false;
   expect(await settlePendingBillPayments(loop)).toMatchObject({ received: 1, errors: [] });
   expect(fiscalRecordCount(venue, workingOrderId)).toBe(1);
+});
+
+it("keeps a late table link hidden after Stop and settles once on restart without callbacks", async () => {
+  const { tableId, tabId: workingOrderId } = await seatedWith(venue, "Octopus");
+  const { ring, pass } = await scanTable(venue.db, tableId);
+  const deps = {
+    db: venue.db,
+    cfg: venue.cfg,
+    backend: venue.backend,
+    clock: venue.clock,
+    admission: testTradingAdmission(),
+    invoiceEmailAvailable: async () => true,
+  };
+  const page = {
+    state: "pending" as const,
+    checkoutId: randomUUID(),
+    declined: true,
+    url: "https://example.org/pay",
+  };
+  const lookup = vi
+    .fn<PolledPaymentProvider["lookup"]>()
+    .mockResolvedValueOnce(page)
+    .mockResolvedValue({ state: "paid", checkoutId: page.checkoutId, externalRef: randomUUID() });
+  const provider: PolledPaymentProvider = {
+    provider: "sumup",
+    lookup,
+    cancel: async () => "unresolved",
+    initiate: async ({ paymentRef }) => {
+      await refreshOnlinePayment(deps, provider, workingOrderId, paymentRef, "back");
+      return page;
+    },
+  };
+  const start = await startOnlinePayment(
+    deps,
+    venue.cfg,
+    {
+      workingOrderId,
+      submissionId: randomUUID(),
+      applied: decimal("20.00"),
+      tip: decimal("0"),
+      receiptEmail: "guest@example.org",
+      visit: { ring, pass, language: "en" },
+    },
+    provider,
+    "https://example.org",
+  );
+  expect(start).toEqual({ state: "waiting" });
+  expect(await venue.db.select().from(billPayments)).toMatchObject([{ state: "pending" }]);
+  expect(await venue.db.select().from(payments)).toMatchObject([
+    { cancelRequestedAt: expect.any(String), checkoutId: page.checkoutId },
+  ]);
+  const directory = await mkdtemp(join(tmpdir(), "table-checkout-"));
+  try {
+    venue.db.run(sql`vacuum into ${join(directory, "venue.db")}`);
+    const store = await openVenueDatabase(directory);
+    try {
+      const db = store.venue;
+      const run = () =>
+        settlePendingBillPayments({ ...deps, db, onlineProvider: async () => provider });
+      expect(await run()).toMatchObject({ received: 1, errors: [] });
+      expect(await run()).toMatchObject({ received: 0, errors: [] });
+      expect(fiscalRecordCount({ db }, workingOrderId)).toBe(1);
+    } finally {
+      await store.close();
+    }
+  } finally {
+    await rm(directory, { recursive: true });
+  }
+});
+
+it("a stopped table checkout leaves ten minutes for the next attempt", async () => {
+  const { partyId, tableId } = await seatedWith(venue, "Steak");
+  const { reserve, request, workingOrderId, deps } = await customerOrder(partyId);
+  const provider = {
+    provider: "sumup",
+    initiate: vi.fn(),
+    lookup: vi
+      .fn<PolledPaymentProvider["lookup"]>()
+      .mockResolvedValueOnce({ state: "pending", checkoutId: randomUUID(), declined: false })
+      .mockResolvedValue({ state: "pending", checkoutId: randomUUID(), declined: false }),
+    cancel: vi.fn<PolledPaymentProvider["cancel"]>().mockResolvedValue("cancelled"),
+  };
+  const pass = () =>
+    settlePendingBillPayments({ ...deps, cfg: venue.cfg, onlineProvider: async () => provider });
+  const order = () =>
+    venue.db.select().from(workingOrders).where(eq(workingOrders.id, workingOrderId));
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const start = Date.now();
+    const { ring, pass: token } = await scanTable(venue.db, tableId);
+    const tableRequest = { ...request, visit: { ring, pass: token, language: "es-ES" } };
+    const first = await reserve(tableRequest);
+    vi.setSystemTime(start + 300000);
+    expect(
+      await refreshOnlinePayment(
+        { ...deps, cfg: venue.cfg },
+        provider,
+        workingOrderId,
+        first.paymentRef,
+        "back",
+      ),
+    ).toBe("cancelled");
+    expect(await order()).toMatchObject([{ status: "open" }]);
+    await reserve({ ...tableRequest, submissionId: randomUUID() });
+    vi.setSystemTime(start + 899999);
+    expect(await pass()).toMatchObject({ failed: 0, errors: [] });
+    expect(provider.cancel).toHaveBeenCalledTimes(1);
+    vi.setSystemTime(start + 900000);
+    expect(await pass()).toMatchObject({ failed: 1, errors: [] });
+    expect(provider.cancel).toHaveBeenCalledTimes(2);
+    expect(await order()).toMatchObject([{ status: "open" }]);
+    await venue.db
+      .update(workingOrders)
+      .set({ partyId: null, billNumber: null })
+      .where(eq(workingOrders.id, workingOrderId));
+    await pass();
+    expect(await order()).toMatchObject([{ status: "open" }]);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it.each([true, false])(
@@ -1798,6 +1925,22 @@ it("binds Pay and Stop to the collection key even when two orders use the same s
     status: 401,
     error: { code: "pass.invalid", params: {} },
   });
+  expect(
+    await write(
+      first,
+      {
+        submissionId: press.submissionId,
+        table: {
+          billId: a.workingOrderId,
+          what: { kind: "everything" },
+          toBill: "25.00",
+          tip: "0.00",
+          receipt: { kind: "email", email: "guest@example.org", language: "es" },
+        },
+      },
+      origin,
+    ),
+  ).toEqual({ status: 401, error: { code: "pass.invalid", params: {} } });
   const result = await write(first, press, origin);
   expect(result).toEqual({
     payment: {
@@ -2136,7 +2279,7 @@ it("answers a copied Pay from storage and refuses a fresh press without retry", 
     error: { code: "submission.id_reused" },
   });
   expect(await pay(request.submissionId)).toMatchObject({
-    payment: { paymentId: paymentRef, payUrl: null },
+    payment: { paymentId: paymentRef, payUrl: null, stopsAt: null },
   });
   expect(lookup).not.toHaveBeenCalled();
   expect(initiate).not.toHaveBeenCalled();

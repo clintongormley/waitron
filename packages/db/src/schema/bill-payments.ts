@@ -35,6 +35,7 @@ export const billPayments = table(
     id: id("id").primaryKey().$defaultFn(newId),
     workingOrderId: id("working_order_id").notNull(),
     submissionId: label("submission_id").notNull(),
+    phoneId: id("phone_id"),
     fingerprint: label("fingerprint").notNull(),
     kind: billPaymentKind("kind").notNull(),
     shareOf: count("share_of"),

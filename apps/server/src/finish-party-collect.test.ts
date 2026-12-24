@@ -1269,6 +1269,7 @@ describe("a finished table's paid bills are collected (A1344)", () => {
     await pay(bill, "12.00");
     const waiting = await scan();
     expect(await waiting()).toMatchObject({ partyId: t.partyId, bills: [] });
+    await expect(waiting.payer(bill)).rejects.toMatchObject({ code: "pass.invalid" });
     expect(await waiting(bill)).toMatchObject({ status: 400, field: "billId" });
     const expectedPartyRevision = await partyRevision(t.partyId);
     const extra = await inTx(venue, (tx) =>
@@ -1291,6 +1292,7 @@ describe("a finished table's paid bills are collected (A1344)", () => {
     expect(await fresh(next.tabId)).toMatchObject({ billId: next.tabId });
     for (const earlier of [original, waiting]) {
       expect(await earlier()).toMatchObject({ status: 410 });
+      await expect(earlier.payer(next.tabId)).rejects.toMatchObject({ code: "pass.invalid" });
       expect(await earlier(next.tabId)).toMatchObject({ status: 400 });
     }
   });

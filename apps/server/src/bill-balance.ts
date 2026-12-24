@@ -112,8 +112,8 @@ export interface BillPaymentView extends OutsideCardDetails {
   kind: PaymentRow["kind"];
   shareOf: number | null;
   method: BillPaymentMethod;
-  /** A card's: keyed on a separate terminal (`manual`), or taken at a reader; `null` otherwise. */
-  entry: "manual" | "reader" | null;
+  stopRequested?: true;
+  entry: "manual" | "reader" | "online" | null;
   applied: Decimal;
   held?: Decimal;
   tip: Decimal;
@@ -341,6 +341,7 @@ function toView(
     | (Parameters<typeof outsideCardDetails>[0] & {
         provider: string;
         state: string;
+        cancelRequestedAt: string | null;
         readerDispatchedAt: string | null;
         externalRef: string | null;
         cardLast4: string | null;
@@ -377,6 +378,9 @@ function toView(
     ...(canChooseReaderPayment(payment, card, choices.now) && { canChoose: true as const }),
     ...outsideCardDetails(manual ?? {}),
     ...(manual?.externalRef == null ? {} : { externalRef: manual.externalRef }),
+    ...(payment.phoneId &&
+      payment.state === "pending" &&
+      card?.cancelRequestedAt && { stopRequested: true as const }),
     ...(cardLast4 == null ? {} : { cardLast4 }),
     ...(advance === undefined
       ? {}
@@ -397,7 +401,8 @@ function toView(
     kind: payment.kind,
     shareOf: payment.shareOf,
     method: payment.method,
-    entry: payment.method !== "card" ? null : manual ? "manual" : "reader",
+    entry:
+      payment.method !== "card" ? null : payment.phoneId ? "online" : manual ? "manual" : "reader",
     applied: centsToDecimal(payment.applied),
     ...(payment.held > 0 ? { held: centsToDecimal(payment.held) } : {}),
     tip: centsToDecimal(payment.tip),

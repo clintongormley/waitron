@@ -38,6 +38,7 @@ interface HistoryRefund {
 export interface HistoryPayment extends BillMoneyPayment {
   state: "pending" | "received" | "declined" | "failed";
   method: keyof typeof PAYMENT_METHODS;
+  entry?: string | null;
   by?: string;
   cardLast4?: string;
   keptTip?: string;
@@ -53,6 +54,7 @@ export function paymentHistory<P extends HistoryPayment>(
   locale: string,
   timeZone?: string,
   host?: {
+    onlineStatus?: (payment: P) => string;
     payment: (payment: P, number: number, row: TemplateResult) => TemplateResult;
     refundNote?: (refund: HistoryRefund, keptTipOnly: boolean) => string;
     refund: (payment: P, refund: HistoryRefund, row: TemplateResult) => TemplateResult;
@@ -83,7 +85,7 @@ export function paymentHistory<P extends HistoryPayment>(
       .value=${value}
     >
       <wt-icon slot="leading" name=${icon} size="lg"></wt-icon>
-      ${state ? html`<span slot="state" data-refund-state=${state}>${message ?? t(state === "pending" ? "bill_pay.refund_waiting" : "bill_pay.refund_failed_row")}</span>` : nothing}
+      ${state ? html`<span role="status" tabindex="-1" slot="state" data-refund-state=${state}>${message ?? t(state === "pending" ? "bill_pay.refund_waiting" : "bill_pay.refund_failed_row")}</span>` : nothing}
     </wt-menu-row>`;
   }
   for (const [index, payment] of balance.payments.entries()) {
@@ -109,9 +111,11 @@ export function paymentHistory<P extends HistoryPayment>(
       payment.state === "received" || payment.canChoose || payment.readerChoice === "count-paid"
         ? undefined
         : payment.state,
-      payment.state === "declined" || payment.state === "failed"
-        ? t(payment.state === "declined" ? "bill_pay.state_declined" : "bill_pay.state_failed")
-        : undefined,
+      payment.state === "pending" && payment.entry === "online"
+        ? (host?.onlineStatus?.(payment) ?? t("bill_pay.online_pending"))
+        : payment.state === "declined" || payment.state === "failed"
+          ? t(payment.state === "declined" ? "bill_pay.state_declined" : "bill_pay.state_failed")
+          : undefined,
     );
     events.push({
       at,
@@ -235,7 +239,11 @@ export const billHistoryStyles = css`
   [data-tip] .bill-order-totals > p:first-child {
     margin-block-end: var(--wt-space-4);
   }
+  :is(.payments, [data-tip]) .balance dd {
+    white-space: nowrap;
+  }
   :is(.payments, [data-tip]) .balance div {
+    gap: var(--wt-space-2);
     display: flex;
     flex-direction: row;
     justify-content: space-between;

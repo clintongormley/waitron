@@ -212,6 +212,11 @@ export const billPayDialogStyles = css`
 `;
 
 export const paymentRowStyles = css`
+  [data-refund-state][tabindex="-1"]:focus-visible,
+  [data-pay-stop-status][tabindex="-1"]:focus-visible {
+    outline: none;
+  }
+
   .payments {
     display: flex;
     flex-direction: column;

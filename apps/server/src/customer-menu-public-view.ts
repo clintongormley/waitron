@@ -543,7 +543,7 @@ function tableReads(
   { ring, annotators }: NonNullable<OrderingArea["tables"]>,
 ) {
   const booking = annotators.find((a) => a.seating)?.seating?.read;
-  const summary = tableSummary(ring, booking);
+  const summary = tableSummary(ring, booking, db);
   return {
     visit: (code: string) =>
       db.withReadTransaction(async (tx) => {
