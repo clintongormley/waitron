@@ -611,7 +611,7 @@ describe.each([["receipt"], ["full invoice", "full" as const]])(
       ]);
     });
 
-    it("unless every dish was cancelled: the paper is a credit of each", async () => {
+    it("unless every dish was cancelled: the correction's lines take off each", async () => {
       const bill = await printed(["Cake", "Olives"], full);
       const credit = await correctedBy(bill, async () => {
         await cancel(bill, "Cake");
