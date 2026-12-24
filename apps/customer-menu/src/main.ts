@@ -180,7 +180,8 @@ function showMenu(
             panel,
           );
         });
-      if (!key && hasOtherPayment()) {
+      const savedOrder = collectionValue("collection-menu-order");
+      if (!key && !savedOrder && hasOtherPayment()) {
         const stopLoading = loading();
         panel.className = "collection-status payment-return";
         page.append(panel);
@@ -208,7 +209,6 @@ function showMenu(
         void check();
         return;
       }
-      const savedOrder = collectionValue("collection-menu-order");
       if (!key && savedOrder && !sessionStorage.getItem("collection-pending")) {
         const reopen = doc.createElement("wt-button");
         reopen.slot = "header-actions";
@@ -258,6 +258,7 @@ function showMenu(
         let attempted = !!checkoutFor(key)?.paymentId;
         let paying = false;
         let opening = false;
+        let retryLinkAt = 0;
         let navigating = false;
         const leftPage = () => {
           if (navigating) navigating = opening = false;
@@ -267,6 +268,7 @@ function showMenu(
           hostDisconnected: () => window.removeEventListener("pagehide", leftPage),
         });
         let retrying = false;
+        let refused = false;
         let failed = false;
         let waiting = false;
         let payment: PaymentStatus | undefined;
@@ -293,22 +295,26 @@ function showMenu(
             const menuButton = html`<wt-button
               variant="ghost"
               icon="chevron-left"
-              ?disabled=${(opening && paying) || (!changed && !stopped && !checkout.paymentId)}
+              ?disabled=${(opening && paying) || (!refused && !changed && !stopped && !checkout.paymentId)}
               ?loading=${paying && !opening}
-              @click=${() => (changed || stopped ? back(true) : act(true))}
+              @click=${() => (refused ? back(false) : changed || stopped ? back(true) : act(true))}
               >${text.menu}</wt-button
             >`;
             render(
               html`${orderSummary(checkout, total, menuButton)}
                 <wt-foot-button-bar>
                   ${failed ? formMessage(text.checkFailed!, "message") : opening || stopped ? "" : formMessage(changed ? text.priceChanged!.replace("{price}", formatMoney(changed.toBill, language)) : text.cardDeclined!, "message")}
-                  <wt-button
-                    variant="primary"
-                    ?disabled=${paying && !opening}
-                    ?loading=${opening}
-                    @click=${() => act(false)}
-                    >${failed ? text.tryAgain : text.payTotal!.replace("{price}", total)}</wt-button
-                  >
+                  ${
+                    refused
+                      ? ""
+                      : html`<wt-button
+                          variant="primary"
+                          ?disabled=${paying && !opening}
+                          ?loading=${opening}
+                          @click=${() => act(false)}
+                          >${failed ? text.tryAgain : text.payTotal!.replace("{price}", total)}</wt-button
+                        >`
+                  }
                 </wt-foot-button-bar>`,
               panel,
             );
@@ -342,7 +348,7 @@ function showMenu(
                   : ""
               }
               ${
-                pending && !checkout?.statusOnly && (!checkout?.stopping || failed || paying)
+                pending && !checkout?.statusOnly
                   ? html`<wt-button
                       ?loading=${paying && !opening}
                       ?disabled=${retrying}
@@ -365,7 +371,7 @@ function showMenu(
           navigating = false;
           const confirmed = changed?.owed;
           changed = undefined;
-          failed = false;
+          refused = failed = false;
           showPayment();
           try {
             const result = stop
@@ -393,6 +399,11 @@ function showMenu(
                   paying = false;
                   await refresh();
                   break;
+                case "invoice_delivery.email_unavailable":
+                case "submission.id_reused":
+                  refused = true;
+                  failed = true;
+                  break;
                 default:
                   failed = true;
               }
@@ -406,10 +417,11 @@ function showMenu(
               !result.declined
             ) {
               opening = true;
+              retryLinkAt = Date.now() + 4000;
               window.setTimeout(() => {
                 if (panel.isConnected && opening && doc.visibilityState === "visible")
                   void refresh();
-              }, 1000);
+              }, 4000);
             }
             if (!stop && result.state === "waiting" && result.payUrl) {
               sessionStorage.setItem("collection-language:" + result.paymentId, menu.language);
@@ -494,7 +506,8 @@ function showMenu(
                 (latest && latest.state !== "starting" && latest.state !== "waiting")
               )
                 opening = false;
-              if ((!attempted || (opening && !navigating)) && waiting) void act(false);
+              if ((!attempted || (opening && !navigating && Date.now() >= retryLinkAt)) && waiting)
+                void act(false);
               else showPayment();
               return;
             }

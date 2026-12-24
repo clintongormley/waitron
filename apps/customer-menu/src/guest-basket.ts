@@ -356,7 +356,14 @@ export class GuestBasket {
         ? this.#last
         : undefined;
     const counts = last ? new Map<string, DishEntry | SetSelection>() : this.#counts;
-    const nextSet = last ? restoreBasket(menu, last.entries, counts, true) : 0;
+    let nextSet = 0;
+    if (last) {
+      try {
+        nextSet = restoreBasket(menu, last.entries, counts, true);
+      } catch {
+        counts.clear();
+      }
+    }
     for (const [id, entry] of counts) {
       if (entry instanceof SetSelection) {
         const set = findSet(menu.members, entry.menu.setMenuId!);

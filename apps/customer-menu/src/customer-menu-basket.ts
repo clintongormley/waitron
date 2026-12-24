@@ -65,7 +65,7 @@ export function restoreBasket(
   for (const entry of entries) {
     if ("set" in entry) {
       const set = findSet(menu.members, entry.set);
-      if (!set) continue;
+      if (!set || set.lines.length !== entry.picks.length) continue;
       const serving = new SetSelection(set, entry.picks);
       const line = serving.line(set);
       if (line) {

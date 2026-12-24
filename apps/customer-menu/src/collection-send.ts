@@ -9,6 +9,8 @@ export async function sendCollection(basket?: object, until = retryUntil()) {
   if (!body) {
     if (!basket) return null;
     if (await checkOtherPayment()) throw new Error("Payment pending");
+    localStorage.setItem("collection-storage-check", "1");
+    localStorage.removeItem("collection-storage-check");
     body = JSON.stringify({ ...basket, submissionId: crypto.randomUUID() });
     sessionStorage.setItem(pending, body);
   }
