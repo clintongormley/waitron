@@ -783,8 +783,8 @@ it("opens on the station's ticket grouping and held printing, after MOVED slips"
   expect(groupingField(el).label).toBe("Identical dishes on a station ticket");
   expect(groupingField(el).value).toBe("separate");
   expect(groupingField(el).options.map(({ value, label }) => [value, label])).toEqual([
-    ["combined", "One line: 3 × Burger"],
-    ["separate", "A line each: 1 × Burger, three times"],
+    ["combined", "One line: Burger × 3"],
+    ["separate", "A line each: Burger × 1, three times"],
   ]);
   expect(groupingField(el).hint).toBe(
     "Applies to new station tickets, reprints and Finish table cancellation slips.",

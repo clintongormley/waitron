@@ -19,7 +19,12 @@ import {
 import { kitchenPresentationName } from "@waitron/menu";
 import type { KitchenAllergyBlock, KitchenNoteChange } from "@waitron/module";
 import { enqueuePrintJob, type EscSetting } from "@waitron/printing";
-import { compareStationNames, thousandthsToDecimal } from "@waitron/shared";
+import {
+  compareStationNames,
+  formatNameWithQuantity,
+  formatQuantityName,
+  thousandthsToDecimal,
+} from "@waitron/shared";
 import { eq, and, inArray, isNull, or, isNotNull } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { groupBy } from "./group-by.js";
@@ -488,6 +493,8 @@ export async function enqueueHoldCorrections(
 export interface CancelledExtra {
   /** The extra as the dish's kitchen paper prints it. */
   label: string;
+  /** The extra as the kitchen screens name it, its amount first. */
+  noticeLabel: string;
   dishLineId: string;
   dishGroupId: string | null;
   /** Null when the dish has no kitchen item. */
@@ -533,15 +540,20 @@ export async function readCancelledExtra(
     .where(eq(extra.id, extraLineId));
   const found = row!;
   const soldInEach = (await VENUE_SERVICE.readLinesSoldInEach(tx, [extraLineId])).has(extraLineId);
-  return {
-    label: extraLabel(
+  const language = await readKitchenLanguage(tx);
+  const label = (join: typeof formatQuantityName) =>
+    extraLabel(
       kitchenPresentationName(found),
       thousandthsToDecimal(found.quantity),
       thousandthsToDecimal(found.dishQuantity),
-      await readKitchenLanguage(tx),
+      language,
       found.unitName === null || soldInEach ? undefined : ticketName(found.unitName, locale),
       found.hardwareUnit,
-    ),
+      join,
+    );
+  return {
+    label: label(formatNameWithQuantity),
+    noticeLabel: label(formatQuantityName),
     dishLineId: found.dishLineId,
     dishGroupId: found.dishGroupId,
     item:
@@ -569,16 +581,16 @@ export async function enqueueExtraCancelled(
   cfg: TradingContext,
   orderId: string,
   item: CorrectionItem,
-  cancelledExtra: string,
+  extra: Pick<CancelledExtra, "label" | "noticeLabel">,
 ): Promise<void> {
   if ((await withoutMadeHere(tx, [item])).length === 0) return;
   await VENUE_SERVICE.recordKitchenNotices(tx, orderId, [toNoticeItem(item)], "changed", {
-    cancelledExtra,
+    cancelledExtra: extra.noticeLabel,
   });
   await printCorrectionSlips(tx, cfg, orderId, [item], {
     kind: "EXTRA CANCELLED",
     held: item.ungroupedHold === true || item.group !== undefined,
-    cancelledExtra,
+    cancelledExtra: extra.label,
   });
 }
 /**

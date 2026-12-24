@@ -505,18 +505,12 @@ async function tellKitchenOfCancelledExtra(
     wasStarted: isStarted(item.state),
   };
   if (item.firedAt !== null) {
-    await enqueueExtraCancelled(tx, cfg, tabId, correction, extra.label);
+    await enqueueExtraCancelled(tx, cfg, tabId, correction, extra);
     return;
   }
   if (extra.dishGroupId === null) {
     if (hasUngroupedHoldPaper(item))
-      await enqueueExtraCancelled(
-        tx,
-        cfg,
-        tabId,
-        { ...correction, ungroupedHold: true },
-        extra.label,
-      );
+      await enqueueExtraCancelled(tx, cfg, tabId, { ...correction, ungroupedHold: true }, extra);
     return;
   }
   const group = (await holdPaperFor(tx, [extra.dishGroupId]))(extra.dishGroupId, item);
@@ -526,7 +520,7 @@ async function tellKitchenOfCancelledExtra(
     cfg,
     tabId,
     { ...correction, group, holdGroupId: extra.dishGroupId },
-    extra.label,
+    extra,
   );
 }
 /**

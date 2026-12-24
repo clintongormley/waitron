@@ -1,7 +1,12 @@
 import { decimal, divideDecimal, multiplyDecimal } from "./money.js";
 
-export function formatNameWithQuantity(amount: string, name: string, unit = ""): string {
-  if (amount === "" || (amount === "1" && unit === "")) return name;
+export function formatNameWithQuantity(
+  amount: string,
+  name: string,
+  unit = "",
+  showOne = false,
+): string {
+  if (amount === "" || (amount === "1" && unit === "" && !showOne)) return name;
   return unit === "" ? `${name}\u00a0×\u00a0${amount}` : `${name}\u00a0${amount}\u00a0${unit}`;
 }
 

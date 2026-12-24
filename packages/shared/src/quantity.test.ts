@@ -65,3 +65,9 @@ it("keeps the amount with the last word of the dish and omits only a single coun
   expect(label("0,5", "Fish", "kg")).toBe("Fish\u00a00,5\u00a0kg");
   expect(label("-1", "Salad")).toBe("Salad\u00a0×\u00a0-1");
 });
+
+it("shows a single count when asked to, and still nothing for no amount", () => {
+  const label = shared.formatNameWithQuantity;
+  expect(label("1", "Tortilla", "", true)).toBe("Tortilla\u00a0×\u00a01");
+  expect(label("", "Tortilla", "", true)).toBe("Tortilla");
+});

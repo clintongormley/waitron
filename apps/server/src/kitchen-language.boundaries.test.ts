@@ -236,7 +236,7 @@ describe("A964 language boundaries", () => {
         );
         const lines = printedLines((await v.db.select().from(printJobs)).at(-1)!.payload);
         expect(lines[0]).toBe(`*** ${kitchenTicketWords(language).holdChanged} ***`);
-        expect(lines).toContain(`${direction === "added" ? "+" : "-"}1 × Pass roast`);
+        expect(lines).toContain(`Pass roast × ${direction === "added" ? "+" : "-"}1`);
       }
       await inTx(v, (tx) =>
         enqueueHoldCorrections(tx, v.cfg, p.tabId, [heldTarget], { kind: "HOLD CANCELLED" }),
@@ -244,7 +244,12 @@ describe("A964 language boundaries", () => {
       expect(printedLines((await v.db.select().from(printJobs)).at(-1)!.payload)[0]).toBe(
         `*** ${kitchenTicketWords(language).holdCancelled} ***`,
       );
-      await inTx(v, (tx) => enqueueExtraCancelled(tx, v.cfg, p.tabId, heldTarget, "Pickles"));
+      await inTx(v, (tx) =>
+        enqueueExtraCancelled(tx, v.cfg, p.tabId, heldTarget, {
+          label: "Pickles",
+          noticeLabel: "Pickles",
+        }),
+      );
       const extra = printedLines((await v.db.select().from(printJobs)).at(-1)!.payload);
       expect(extra[0]).toBe(`*** ${kitchenTicketWords(language).holdChanged} ***`);
       expect(extra).toContain(`  ${kitchenTicketWords(language).cancel} Pickles`);

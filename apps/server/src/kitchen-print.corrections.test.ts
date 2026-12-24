@@ -116,7 +116,7 @@ describe("paper for a move to another station", () => {
           held ? "*** HOLD LIFTED ***" : `*** ${kitchenTicketWords("en").movedTo} GRILL ***`,
         );
         if (held) expect(lines).toContain("GROUP 2");
-        expect(lines).toContain("1 × Steak");
+        expect(lines).toContain("Steak × 1");
       }
     },
   );
@@ -316,6 +316,6 @@ describe("every correction reaches the station as a notice, printer or not", () 
 
     expect(slips).toHaveLength(1);
     const slip = decodeTicket(slips[0]!.payload);
-    expect(slip).toContain(`2 × Ribeye`);
+    expect(slip).toContain(`Ribeye × 2`);
   });
 });

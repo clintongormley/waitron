@@ -245,7 +245,7 @@ describe("A964 venue language", () => {
       expect(
         papers.filter((p) => p[0]?.startsWith(`*** ${w.reprint.split("{time}")[0]}`)),
       ).toHaveLength(2);
-      expect(papers.flat()).toContain("1 × BURG");
+      expect(papers.flat()).toContain("BURG × 1");
       for (const heading of [w.void, `${w.movedTo} FRYER`, w.moved]) {
         const paper = papers.find((p) => p[0] === `*** ${heading} ***`)!;
         expect(paper).toContain(`${w.forKitchen}Recorded order note`);
@@ -341,7 +341,7 @@ it("A964 language boundaries keep weighted units and all recorded presentation n
   const before = await jobs();
   expect(before).toHaveLength(2);
   for (const j of before) {
-    expect(printedLines(j.payload)).toContain("1 DE-unit Pass roast (Pass size)");
+    expect(printedLines(j.payload)).toContain("Pass roast (Pass size) 1 DE-unit");
     expect(printedLines(j.payload)).toContain("  + Pass list: Pass choice");
   }
   await withTransaction(suite.db, async (tx) => {
@@ -357,7 +357,7 @@ it("A964 language boundaries keep weighted units and all recorded presentation n
   for (const j of added) {
     const lines = printedLines(j.payload);
     expect(lines[0]).toContain(kitchenTicketWords("es").reprint.split("{time}")[0]);
-    expect(lines).toContain("1 DE-unit Pass roast (Pass size)");
+    expect(lines).toContain("Pass roast (Pass size) 1 DE-unit");
     expect(lines).toContain("  + Pass list: Pass choice");
     for (const word of [
       "Staff roast",
@@ -425,7 +425,7 @@ it.each(["en", "es"] as const)(
     ).toHaveLength(2);
     for (const paper of papers) {
       expect(paper).toContain("Split extras");
-      expect(paper).toContain("1 × BURG");
+      expect(paper).toContain("BURG × 1");
     }
   },
 );
@@ -540,7 +540,7 @@ it.each(["en", "es"] as const)(
     for (const job of added) {
       const paper = printedLines(job.payload);
       expect(paper[0]).toBe(`*** ${kitchenTicketWords(language).void} ***`);
-      expect(paper.filter((line) => line.includes("× BURG"))).toEqual(["2 × BURG"]);
+      expect(paper.filter((line) => line.includes("BURG × "))).toEqual(["BURG × 2"]);
       expect(paper).toContain(
         "  > " +
           kitchenTicketWords(language)
@@ -591,6 +591,6 @@ it.each([
     const printed = await jobs();
     expect(printed).toHaveLength(2);
     for (const job of printed)
-      expect(printedLines(job.payload).join("\n")).toContain(`1 ${unit} BURG`);
+      expect(printedLines(job.payload).join("\n")).toContain(`BURG 1 ${unit}`);
   },
 );

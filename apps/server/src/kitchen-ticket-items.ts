@@ -13,7 +13,7 @@ import {
   thousandthsToDecimal,
   contentLanguageCode,
   type Decimal,
-  formatQuantityName,
+  formatNameWithQuantity,
   perDishOptionQuantity,
   partyTablesName,
   type HardwareUnit,
@@ -23,7 +23,7 @@ import { eq, inArray } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { kitchenAllergenLabel, extraWithAllergens } from "./i18n/kitchen-allergy.js";
 import { kitchenLanguageFor } from "./i18n/kitchen-ticket.js";
-import { type KitchenTicketItem, crossRefText, quantityPrefix } from "./kitchen-ticket.js";
+import { type KitchenTicketItem, crossRefText, printedAmount } from "./kitchen-ticket.js";
 import { readLineNutrition } from "./line-nutrition.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { readGroupNumberLabels } from "./order-group-records.js";
@@ -85,11 +85,14 @@ export function extraLabel(
   locale: string,
   unit?: string,
   hardwareUnit?: HardwareUnit | null,
+  join: (amount: string, name: string, unit?: string) => string = formatNameWithQuantity,
 ): string {
-  if (unit !== undefined)
-    return `${quantityPrefix({ qty: quantity, unit, hardwareUnit }, locale)}${name}`;
+  if (unit !== undefined) {
+    const read = printedAmount({ qty: quantity, unit, hardwareUnit }, locale);
+    return join(read.amount, name, read.unit);
+  }
   const perDish = perDishOptionQuantity(quantity, dishQuantity);
-  return perDish > 1 ? formatQuantityName(String(perDish), name) : name;
+  return perDish > 1 ? join(String(perDish), name) : name;
 }
 /**
  * Display numbers identify paper across reorders; positions order its group sections.

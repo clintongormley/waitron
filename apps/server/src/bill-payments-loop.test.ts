@@ -1876,7 +1876,7 @@ it("prints one bag slip on the inherited receipt printer only at release", async
     const text = decodeTicket(slips[0]!.payload);
     expect(text).toContain("Sam");
     expect(text).toContain("12:30");
-    expect(text.split("\n")).toContain("1 × Glass of lager");
+    expect(text.split("\n")).toContain("Glass of lager × 1");
     expect(text).not.toContain("Small beer");
   } finally {
     await chooseVenuePrinters(venue, { receiptPrinterId: null, invoicePrinterId: null });
@@ -1884,8 +1884,8 @@ it("prints one bag slip on the inherited receipt printer only at release", async
 });
 
 it.each([
-  { unit: "kg", hardwareUnit: "kg" as const, quantity: 200, printed: "200 g Glass of lager" },
-  { unit: "tray", hardwareUnit: null, quantity: 500, printed: "0,5 tray Glass of lager" },
+  { unit: "kg", hardwareUnit: "kg" as const, quantity: 200, printed: "Glass of lager 200 g" },
+  { unit: "tray", hardwareUnit: null, quantity: 500, printed: "Glass of lager 0,5 tray" },
 ])("prints a dish sold by the $unit with its unit on the bag slip", async (sold) => {
   const printer = await newPrinter(venue, true);
   await chooseVenuePrinters(venue, { receiptPrinterId: printer.id, invoicePrinterId: null });
@@ -2818,12 +2818,12 @@ it("routes the dish and extra by pickup period but stamps both at release", asyn
       .from(printJobs)
       .where(eq(printJobs.printerId, printer.id));
     expect(decodeTicket(job!.payload).split("\n").slice(-7)).toEqual([
-      "2 × Beef burger with caramelised onions",
-      "    and mustard",
+      "Beef burger with caramelised onions and",
+      "    mustard × 2",
       "  + Preparation: Medium",
       "  + Hand-cut fries",
-      "  + 50 g Mature cheddar",
-      "1 × Valencian rice",
+      "  + Mature cheddar 50 g",
+      "Valencian rice × 1",
       "",
     ]);
   } finally {

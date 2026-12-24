@@ -169,13 +169,13 @@ describe("a dish sold by the piece prints no unit", () => {
 
     expect(jobs).toHaveLength(1);
     const lines = printedLines(jobs[0]!.payload);
-    expect(lines).toContain(`2 × Croquette`);
-    expect(lines).toContain(`3 × Meatball`);
-    expect(lines).toContain(`500 g Octopus`);
-    expect(lines).toContain(`200 g Almonds`);
+    expect(lines).toContain(`Croquette × 2`);
+    expect(lines).toContain(`Meatball × 3`);
+    expect(lines).toContain(`Octopus 500 g`);
+    expect(lines).toContain(`Almonds 200 g`);
     // Spelled like Each, but a unit of the venue's own: its abbreviation still prints, in the
     // default content language the line stored it in.
-    expect(lines).toContain(`1 ud Bread`);
+    expect(lines).toContain(`Bread 1 ud`);
   });
 
   it("a correction slip also leaves out the Each unit", async () => {
@@ -213,8 +213,8 @@ describe("a dish sold by the piece prints no unit", () => {
 
     expect(slips).toHaveLength(2);
     const printed = slips.flatMap((slip) => printedLines(slip.payload));
-    expect(printed).toContain(`2 × Croquette`);
-    expect(printed).toContain(`500 g Octopus`);
+    expect(printed).toContain(`Croquette × 2`);
+    expect(printed).toContain(`Octopus 500 g`);
   });
 
   // Fails if merging and splitting go by the unit's spelling while the unit's printing goes by its
@@ -226,28 +226,28 @@ describe("a dish sold by the piece prints no unit", () => {
       dish: "bread",
       name: "Bread",
       sold: ["1", "1"],
-      printed: ["1 ud Bread", "1 ud Bread"],
+      printed: ["Bread 1 ud", "Bread 1 ud"],
     },
     {
       grouping: "separate",
       dish: "bread",
       name: "Bread",
       sold: ["2"],
-      printed: ["2 ud Bread"],
+      printed: ["Bread 2 ud"],
     },
     {
       grouping: "combined",
       dish: "meatball",
       name: "Meatball",
       sold: ["1", "1"],
-      printed: ["2 × Meatball"],
+      printed: ["Meatball × 2"],
     },
     {
       grouping: "separate",
       dish: "meatball",
       name: "Meatball",
       sold: ["2"],
-      printed: ["1 × Meatball", "1 × Meatball"],
+      printed: ["Meatball × 1", "Meatball × 1"],
     },
   ] as const)(
     "merges or splits an entry only when its unit does not print ($dish, $grouping)",
@@ -269,7 +269,7 @@ describe("a dish sold by the piece prints no unit", () => {
       });
 
       expect(jobs).toHaveLength(1);
-      expect(printedLines(jobs[0]!.payload).filter((text) => text.endsWith(` ${name}`))).toEqual(
+      expect(printedLines(jobs[0]!.payload).filter((text) => text.startsWith(`${name} `))).toEqual(
         printed,
       );
     },
@@ -312,9 +312,9 @@ describe("a dish sold by the piece prints no unit", () => {
 
       const breads = (jobs: { payload: Uint8Array }[]) => {
         expect(jobs).toHaveLength(1);
-        return printedLines(jobs[0]!.payload).filter((text) => text.endsWith(" Bread"));
+        return printedLines(jobs[0]!.payload).filter((text) => text.startsWith("Bread "));
       };
-      expect(breads(counter)).toEqual(["1 ud Bread", "1 ud Bread"]);
+      expect(breads(counter)).toEqual(["Bread 1 ud", "Bread 1 ud"]);
       expect(breads(table)).toEqual(breads(counter));
     },
   );
@@ -338,12 +338,12 @@ describe("a dish sold by the piece prints no unit", () => {
 
     expect(jobs).toHaveLength(1);
     const lines = printedLines(jobs[0]!.payload);
-    expect(lines.filter((text) => text.endsWith(" × Burger"))).toEqual([
-      "1 × Burger",
-      "1 × Burger",
-      "1 × Burger",
+    expect(lines.filter((text) => text.startsWith("Burger × "))).toEqual([
+      "Burger × 1",
+      "Burger × 1",
+      "Burger × 1",
     ]);
-    expect(lines.filter((text) => text.endsWith(" × Salad"))).toEqual(["2 × Salad"]);
+    expect(lines.filter((text) => text.startsWith("Salad × "))).toEqual(["Salad × 2"]);
   });
 });
 
@@ -562,7 +562,7 @@ describe("the party's name on a kitchen ticket", () => {
     expect(corrections[0]![3]).toBe(
       `${kitchenTicketWords("es").order} ${(await billRow(v, p.tabId)).orderNumber} · Ana`,
     );
-    expect(corrections[0]).toContain("1 × BURG");
+    expect(corrections[0]).toContain("BURG × 1");
   });
   /** A printer on the venue's default station; returns its id. */
   async function kitchenPrinter(v: PartyVenue): Promise<string> {

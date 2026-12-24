@@ -241,7 +241,7 @@ describe("A1517-3 a dish's own allergens on English station paper", () => {
       .where(eq(workingOrderLines.workingOrderId, id));
     await withTransaction(suite.db, (tx) => reprintOrderTickets(tx, s.cfg, id));
     const papers = await papersOn(s.printers.grill);
-    expect(papers.map((paper) => paper.includes("1 × BURG"))).toEqual([true, true]);
+    expect(papers.map((paper) => paper.includes("BURG × 1"))).toEqual([true, true]);
     expect(papers.map((paper) => paper.filter((line) => line.startsWith("Contains")))).toEqual([
       ["Contains: Milk"],
       [],
@@ -253,7 +253,7 @@ describe("A1517-3 a dish's own allergens on English station paper", () => {
     await fire([{ productId: s.products.burger, quantity: "1" }]);
     const [paper] = await papersOn(s.printers.grill);
     expect(paper).toContain("Contains: Milk");
-    expect(paper!.indexOf("Contains: Milk")).toBe(paper!.indexOf("1 × BURG") + 1);
+    expect(paper!.indexOf("Contains: Milk")).toBe(paper!.indexOf("BURG × 1") + 1);
     expect(paper).not.toContain(KITCHEN_ALLERGY_WORDS.en.ticketHeading);
   });
 
@@ -262,7 +262,7 @@ describe("A1517-3 a dish's own allergens on English station paper", () => {
     await setAllergens(s.products.burger, null);
     await fire([{ productId: s.products.burger, quantity: "1" }]);
     const text = (await papersOn(s.printers.grill)).flat().join("\n");
-    expect(text).toContain("1 × BURG");
+    expect(text).toContain("BURG × 1");
     expect(text).not.toContain("Contains");
     expect(text).not.toMatch(/not reviewed/i);
   });
@@ -272,7 +272,7 @@ describe("A1517-3 a dish's own allergens on English station paper", () => {
     await setAllergens(s.products.burger, {}, ["vegan"]);
     await fire([{ productId: s.products.burger, quantity: "1" }]);
     const text = (await papersOn(s.printers.grill)).flat().join("\n");
-    expect(text).toContain("1 × BURG");
+    expect(text).toContain("BURG × 1");
     expect(text).not.toContain("Contains");
     expect(text).not.toMatch(/vegan/i);
   });
@@ -327,7 +327,7 @@ describe("A1517-3 a dish's own allergens on English station paper", () => {
       await fireNewOrder(tx, s.cfg, lines);
     });
     const [paper] = await papersOn(s.printers.grill);
-    expect(paper).toContain("1 × BURG (DBL)");
+    expect(paper).toContain("BURG (DBL) × 1");
     expect(paper!.join(" ")).toContain("Contains: Cereals containing gluten (Wheat)");
   });
 
