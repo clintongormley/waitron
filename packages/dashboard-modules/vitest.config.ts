@@ -3,6 +3,8 @@ import { configDefaults, coverageConfigDefaults, defineConfig } from "vitest/con
 export default defineConfig({
   test: {
     globals: true,
+    // The registry loads print labels, whose theme reads the raw token declarations.
+    css: { include: [/\.css\?raw$/] },
     clearMocks: false,
     exclude: [...configDefaults.exclude, "**/.stryker-tmp/**"],
     // Keep one worker: @vitest/coverage-v8 under-merges BRANCH coverage across fork
