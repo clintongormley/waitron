@@ -31,9 +31,9 @@ async function choose(doc: { receiptPrinterId: string | null; invoicePrinterId: 
 const read = () => withTransaction(suite.db, readVenuePrinters);
 
 describe("the venue printers settings document", () => {
-  it("defaults to no receipt printer and no invoice printer, and stays on this box", () => {
+  it("defaults to no receipt printer and no invoice printer, and crosses in a transfer", () => {
     expect(VENUE_PRINTERS.defaults()).toEqual({ receiptPrinterId: null, invoicePrinterId: null });
-    expect(VENUE_PRINTERS.transfers).toBe(false);
+    expect(VENUE_PRINTERS.transfers).toBe(true);
   });
 
   it("keeps a printer id or null for each choice and drops anything else", () => {

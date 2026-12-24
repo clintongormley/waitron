@@ -1,8 +1,9 @@
 import { importAccessRole } from "@waitron/identity";
-import type { Database, Transaction } from "@waitron/db";
+import { readSettings, type Database, type Transaction } from "@waitron/db";
 import type { ConfigurationTransferTable, WaitronModule } from "@waitron/module";
 import { AppError, isUuid } from "@waitron/shared";
 import { sql } from "drizzle-orm";
+import { missingFrom, transferredDocuments } from "./settings-transfer.js";
 import "./errors.js";
 
 type Row = Record<string, unknown>;
@@ -62,13 +63,13 @@ export function rewriteJsonReferences(
   }
 }
 
-/** Refuses an id the destination could not keep, and a declared reference to a row the import does
- * not bring. A value naming the exporting person is kept only in a `references` column, where
+/** The ids the import brings. Refuses an id the destination could not keep, and a declared reference
+ * to a row it does not bring. A value naming the exporting person is kept only in a `references` column, where
  * {@link destinationIds} gives it to the new administrator. */
 export function checkConfigurationIds(
   tables: readonly (readonly [ConfigurationTransferTable, readonly Row[]])[],
   sourceOperatorId: string,
-): void {
+): ReadonlySet<string> {
   const imported = new Set<string>();
   for (const [{ name }, rows] of tables) {
     const seen = new Set<string>();
@@ -95,6 +96,7 @@ export function checkConfigurationIds(
       });
     }
   }
+  return imported;
 }
 
 /** Imports the roles and answers the id each exported id has here: its own, except that a built-in
@@ -112,8 +114,9 @@ export async function destinationIds(
   return (id) => replaced.get(id) ?? id;
 }
 
-/** Every declared `references` or `jsonReferences` value that names no row of the modules'
- * transferred tables. It does not check which of those tables the row is in. */
+/** Every declared `references` or `jsonReferences` value, and every id in a settings document that
+ * transfers (under `settings.<module>`), that names no row of the modules' transferred tables. It
+ * does not check which of those tables the row is in. */
 export async function unresolvedReferences(
   db: Database | Transaction,
   modules: readonly WaitronModule[],
@@ -153,6 +156,11 @@ export async function unresolvedReferences(
         return id;
       });
     }
+  }
+  for (const definition of transferredDocuments(modules)) {
+    const { doc } = await readSettings(db, definition);
+    for (const id of missingFrom(definition, doc, (id) => held.has(id)))
+      missing.push({ table: "settings", column: definition.module, id });
   }
   return missing;
 }

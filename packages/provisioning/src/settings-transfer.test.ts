@@ -38,22 +38,22 @@ const imported = (value = entries) =>
 
 it("exports each saved transferring document at the code's version", async () => {
   await save();
-  expect(await exportSettingsDocuments(suite.db, ALL_MODULES)).toEqual(entries);
+  expect(await exportSettingsDocuments(suite.db, ALL_MODULES, () => true)).toEqual(entries);
 });
 it("transfers the monthly close grace in the workforce document", async () => {
   const value = { workforce: { version: 1, doc: { closeGraceDays: 0 } } };
   await withTransaction(suite.db, (tx) => importSettingsDocuments(tx, value, ALL_MODULES));
-  expect(await exportSettingsDocuments(suite.db, ALL_MODULES)).toEqual(value);
+  expect(await exportSettingsDocuments(suite.db, ALL_MODULES, () => true)).toEqual(value);
 });
 
 it("exports nothing for a document never saved", async () => {
-  expect(await exportSettingsDocuments(suite.db, ALL_MODULES)).toEqual({});
+  expect(await exportSettingsDocuments(suite.db, ALL_MODULES, () => true)).toEqual({});
 });
 it("leaves out a document that does not transfer", async () => {
   await save();
   const modules = [{ ...adjustments, settings: [{ ...definition, transfers: false }] }];
   expect(transferredDocuments(modules)).toEqual([]);
-  expect(await exportSettingsDocuments(suite.db, modules)).toEqual({});
+  expect(await exportSettingsDocuments(suite.db, modules, () => true)).toEqual({});
   await withTransaction(suite.db, (tx) => importSettingsDocuments(tx, {}, modules));
   expect(await readSettings(suite.db, definition)).toEqual({ doc, revision: 1 });
 });
@@ -139,7 +139,7 @@ it("keeps the box's business day setting across configuration imports", async ()
   await withTransaction(suite.db, (tx) =>
     saveSettings(tx, BUSINESS_DAY_SETTINGS, { doc, expectedRevision: 0, personId: null }),
   );
-  expect(await exportSettingsDocuments(suite.db, ALL_MODULES)).toEqual({});
+  expect(await exportSettingsDocuments(suite.db, ALL_MODULES, () => true)).toEqual({});
   await imported();
   expect(await readSettings(suite.db, BUSINESS_DAY_SETTINGS)).toEqual({ doc, revision: 1 });
   expect(() =>
@@ -161,7 +161,7 @@ it("round-trips the saved menu document with its starter-unit history", async ()
   await withTransaction(suite.db, (tx) =>
     saveSettings(tx, MENU_SETTINGS, { doc, expectedRevision: 0, personId: null }),
   );
-  const exported = await exportSettingsDocuments(suite.db, ALL_MODULES);
+  const exported = await exportSettingsDocuments(suite.db, ALL_MODULES, () => true);
   expect(exported).toEqual({ menu: { version: 1, doc } });
   await withTransaction(suite.db, (tx) => importSettingsDocuments(tx, exported, ALL_MODULES));
   expect(await readSettings(suite.db, MENU_SETTINGS)).toEqual({ doc, revision: 1 });
@@ -213,7 +213,7 @@ it("carries the tips switch, rates and other card machines and keeps the destina
       personId: null,
     }),
   );
-  const exported = await exportSettingsDocuments(suite.db, ALL_MODULES);
+  const exported = await exportSettingsDocuments(suite.db, ALL_MODULES, () => true);
   expect(exported).toEqual({
     payments: {
       version: 1,

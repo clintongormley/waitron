@@ -2,9 +2,10 @@ import type { ConfigurationBundle } from "../src/configuration-transfer.js";
 
 export function configurationBundle(): ConfigurationBundle {
   return {
-    version: 72,
+    version: 73,
     contentLanguages: null,
     holidayArea: null,
+    bankAccount: null,
     settings: {},
     createdAt: "2026-10-16T11:40:00Z",
     sourceOperatorId: "00000000-0000-4000-8000-0000000000ad",

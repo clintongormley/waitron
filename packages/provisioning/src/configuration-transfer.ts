@@ -10,6 +10,7 @@ import { readStarterStaffLanguage } from "@waitron/venue-service";
 import {
   exportSettingsDocuments,
   checkImportedSettings,
+  checkSettingsReferences,
   importSettingsDocuments,
   type TransferredSettings,
 } from "./settings-transfer.js";
@@ -48,6 +49,8 @@ import {
   menus,
   VENUE_SETTINGS,
   readVenueClock,
+  readTaxpayer,
+  type BankAccount,
   type Database,
   type Transaction,
 } from "@waitron/db";
@@ -166,6 +169,9 @@ export async function buildConfigurationBundle(
   if (splitBusinessDayChanges(clock, businessDay).waiting.length > 0)
     throw new AppError("setup.request_invalid", { field: "businessDayStart" });
   const transferred = await exportConfigurationTables(db, modules);
+  const exportedIds = new Set(
+    Object.values(transferred.tables).flatMap((rows) => rows.map((row) => row.id)),
+  );
   return {
     version: CONFIGURATION_FORMAT,
     createdAt: now.toISOString(),
@@ -188,7 +194,8 @@ export async function buildConfigurationBundle(
         ? null
         : { defaultLanguage: doc.defaultContentLanguage!, languages: doc.contentLanguages },
     holidayArea: doc.holidayArea,
-    settings: await exportSettingsDocuments(db, modules),
+    bankAccount: doc.bankAccount,
+    settings: await exportSettingsDocuments(db, modules, (id) => exportedIds.has(id)),
     modules: Object.fromEntries(
       Object.entries(moduleVersions).filter(([name]) =>
         modulesWithSets(modules).some((module) => module.name === name),
@@ -198,7 +205,7 @@ export async function buildConfigurationBundle(
   };
 }
 
-const CONFIGURATION_FORMAT = 72;
+const CONFIGURATION_FORMAT = 73;
 
 export interface ConfigurationBundle {
   preparation?: PreparationSource;
@@ -215,6 +222,7 @@ export interface ConfigurationBundle {
     cityKey: string;
     areaKey: string | null;
   } | null;
+  bankAccount: BankAccount | null;
   modules: Record<string, number>;
   tables: Record<string, Array<Record<string, unknown>>>;
   reconnect: string[];
@@ -614,10 +622,11 @@ function parseConfigurationBundle(value: unknown): ConfigurationBundle {
     contentLanguages: policy === null ? null : policy.languages,
     defaultContentLanguage: policy === null ? null : policy.defaultLanguage,
     holidayArea: value.holidayArea,
+    bankAccount: value.bankAccount,
   });
   if (!parsed.ok) {
     if (parsed.field === "contentLanguages") throw new AppError("content.languages_invalid", {});
-    throw new AppError("setup.request_invalid", { field: "holidayArea" });
+    throw new AppError("setup.request_invalid", { field: parsed.field });
   }
   requireCountryTimeZone(venue.country as string, venue.timeZone);
   return value as unknown as ConfigurationBundle;
@@ -738,7 +747,8 @@ export function validateConfigurationBundle(
     const contribution = module.configurationTransfer;
     if (contribution?.kind === "tables") contribution.validate?.(bundle.tables, exported);
   }
-  checkConfigurationIds(rows, bundle.sourceOperatorId);
+  const ids = checkConfigurationIds(rows, bundle.sourceOperatorId);
+  checkSettingsReferences(bundle.settings, modules, (id) => ids.has(id));
 }
 
 async function savePreparation(
@@ -997,12 +1007,16 @@ export async function importConfigurationTables(
     },
     null,
   );
+  const taxpayer = await readTaxpayer(tx);
+  const sameTaxpayer =
+    taxpayer?.country === bundle.venue.country && taxpayer.taxId === bundle.venue.taxId;
   await saveVenueFields(
     tx,
     {
       contentLanguages: bundle.contentLanguages?.languages ?? null,
       defaultContentLanguage: bundle.contentLanguages?.defaultLanguage ?? null,
       holidayArea: bundle.holidayArea,
+      ...(sameTaxpayer && { bankAccount: bundle.bankAccount }),
     },
     null,
   );

@@ -22,9 +22,9 @@ const read = (departmentId: string) =>
   withTransaction(suite.db, (tx) => readDepartmentReceiptPrinter(tx, departmentId));
 
 describe("the department printers settings document", () => {
-  it("defaults to no department's choice, and stays on this box", () => {
+  it("defaults to no department's choice, and crosses in a transfer", () => {
     expect(DEPARTMENT_PRINTERS.defaults()).toEqual({ receiptPrinterIds: {} });
-    expect(DEPARTMENT_PRINTERS.transfers).toBe(false);
+    expect(DEPARTMENT_PRINTERS.transfers).toBe(true);
   });
 
   it.each([

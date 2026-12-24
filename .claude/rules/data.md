@@ -350,8 +350,8 @@ are relative to this file.
   trigger on, names in a trigger body or writes at top level.** Guard: `scripts/module-graph-honesty.test.ts`,
   weaker than its name.
 - **A column of a transferred table that holds another row's id is a foreign key, a declared
-  `references` entry or left out of the export** (`omit`); any other column the export carries
-  arrives holding the exporting venue's id. A short id list kept as JSON (design R4) declares
+  `references` entry or left out of the export** (`omit`); the import notices a missing
+  row only in one of these. A short id list kept as JSON (design R4) declares
   `jsonReferences`. Guard: `scripts/id-columns-are-references.test.ts`, weaker than its name.
   [Detail](../../docs/developers/conventions-data.md#a-column-of-a-transferred-table-that-holds-another-rows-id-is-a-foreign-key-a-declared-references-entry-or-left-out-of-the-export).
 - **A module that can be switched off or swapped keeps a migration set of its own; any other adds

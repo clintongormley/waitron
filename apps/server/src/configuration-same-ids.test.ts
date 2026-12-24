@@ -16,17 +16,9 @@ import {
 import { attachStationPrinterForTest } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import {
-  importConfigurationTables,
-  planVenue,
-  type ConfigurationBundle,
-  type VenueRequest,
-} from "@waitron/provisioning";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { schemaVersionsByModule } from "./backup-manifest.js";
-import { buildConfigurationBundle } from "./configuration-transfer.js";
-import { ALL_MODULES } from "./modules.js";
-import { fixturePasswordHash, fixturePinHash } from "./testing/known-secret-hashes.js";
+import type { ConfigurationBundle } from "@waitron/provisioning";
+import { fixturePinHash } from "./testing/known-secret-hashes.js";
+import { practiceVenue, setUpImporting } from "./testing/practice-export.js";
 import { useTestProducer } from "./testing/test-producer.js";
 
 useTestProducer();
@@ -34,42 +26,12 @@ const source = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null
 const target = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 const UUID = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g;
 
-const request = (): VenueRequest => ({
-  country: "ES",
-  taxId: "B12345674",
-  legalName: "Casa Delgado SL",
-  taxpayerDomicile: "Calle Mayor 1, Madrid",
-  name: "Casa Delgado",
-  invoiceLocales: ["es-ES"],
-  fiscalTerritory: "ES-common",
-  addressLine1: "Calle Mayor 1",
-  addressLine2: null,
-  postalCode: "28001",
-  city: "Madrid",
-  province: "Madrid",
-  timeZone: "Europe/Madrid",
-  dayCutover: "06:00",
-  seriesCode: "F",
-  fullSeriesCode: "FF",
-  correctiveSeriesCode: "R",
-  admin: {
-    displayName: "Ana",
-    email: "ana@example.test",
-    pinHash: fixturePinHash("1234"),
-    passwordHash: fixturePasswordHash("a secure password"),
-  },
-});
-
 type Row = Record<string, unknown>;
 const rowsIn = (db: Database, table: string) =>
   db.all<Row>(sql`select * from ${sql.identifier(table)}`);
 
 async function prepared() {
-  const venue = await applyVenue(planVenue(request(), ALL_MODULES), {
-    db: source.db,
-    modules: ALL_MODULES,
-  });
-  const [administrator] = await source.db.select({ id: persons.id }).from(persons);
+  const { administrator, exported, importInto } = await practiceVenue(source);
   const [profile] = await source.db
     .select({ id: deviceProfiles.id })
     .from(deviceProfiles)
@@ -103,27 +65,12 @@ async function prepared() {
     { personId: luis, roleId: custom },
     { personId: luis, roleId: manager!.id },
   ]);
-  const versions = await schemaVersionsByModule(
-    { venue: source.db, node: source.node },
-    ALL_MODULES,
-  );
-  const bundle = await buildConfigurationBundle(
-    source.db,
-    { ...venue, sourceOperatorId: administrator!.id },
-    ALL_MODULES,
-    new Date("2026-12-24T12:00:00Z"),
-    versions,
-  );
-  const importVenue = () =>
-    applyVenue(planVenue(request(), ALL_MODULES), {
-      db: target.db,
-      modules: ALL_MODULES,
-      beforeCommit: (tx) => importConfigurationTables(tx, bundle, ALL_MODULES, versions),
-    });
+  const bundle = await exported();
+  const importVenue = () => setUpImporting(target, importInto(bundle));
   return {
     bundle,
     importVenue,
-    administrator: administrator!.id,
+    administrator,
     manager: manager!.id,
     kept: {
       printers: printer,

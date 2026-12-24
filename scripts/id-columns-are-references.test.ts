@@ -10,13 +10,13 @@ import { orderedMigrationSets } from "../packages/module/src/module.js";
 import { scratchParent } from "./scratch-dir.mjs";
 
 /**
- * A configuration import gives every row whose `id` is text a new one and rewrites only `id`,
- * foreign-key columns, the columns a table declares in `references`, and declared JSON paths
- * (`importConfigurationTables`, `packages/provisioning/src/configuration-transfer.ts`), and the
- * export leaves out `omit` columns. Any other column the export carries that holds a row's id keeps
- * the EXPORTING venue's id. This guard fails when a column of a transferred table looks like it
- * holds an id and is none of `id`, a foreign key, a `references`, `jsonReferences` or `omit` entry, or a column
- * `NOT_REFERENCES` lists below.
+ * A configuration import keeps every row's id, and checks that the row exists only for foreign-key
+ * columns, the columns a table declares in `references`, and declared JSON paths
+ * (`importConfigurationTables`, `packages/provisioning/src/configuration-transfer.ts`); the export
+ * leaves out `omit` columns. In any other column a missing row would not be noticed. This guard
+ * fails when a column of a transferred table looks like it holds an id and is none of `id`, a
+ * foreign key, a `references`, `jsonReferences` or `omit` entry, or a column `NOT_REFERENCES` lists
+ * below.
  *
  * Weaker than its name. It knows an id column only by its NAME — ending `_id` or `_ids` — so a
  * reference spelt otherwise (`parent`, `layout`) is invisible to it. It reads the schema a real
@@ -45,7 +45,7 @@ interface TableSchema {
   readonly jsonColumns: readonly string[];
 }
 
-/** `table.column` for every id-shaped column the import would carry across unchanged. */
+/** `table.column` for every id-shaped column the import would carry across unchecked. */
 function unrewrittenIdColumns(
   declarations: readonly ConfigurationTransferTable[],
   schema: (table: string) => TableSchema,
@@ -116,7 +116,7 @@ function realSchema(table: string): TableSchema {
   };
 }
 
-describe("every id-holding column of a transferred table is rewritten or left out of the export", () => {
+describe("every id-holding column of a transferred table is checked or left out of the export", () => {
   it("extracts JSON CHECK columns from the real stored table definition", () => {
     expect(realSchema("party_allergy_guests").jsonColumns).toEqual(["allergens"]);
   });
@@ -162,7 +162,7 @@ describe("every id-holding column of a transferred table is rewritten or left ou
     }
   });
 
-  it("finds none the import would carry across with the exporting venue's id", () => {
+  it("finds none the import would carry across unchecked", () => {
     expect(unrewrittenIdColumns(declarations, realSchema, NOT_REFERENCES)).toEqual([]);
   });
 

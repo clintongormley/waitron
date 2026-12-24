@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { ALL_MODULES } from "@waitron/composition";
-import { persons, withTransaction } from "@waitron/db";
+import { persons, VENUE_PRINTERS, withTransaction } from "@waitron/db";
 import { seedVenue } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { ensureBuiltInRoles } from "@waitron/identity";
@@ -212,4 +212,19 @@ it.each([
     importBundle(bundleOf({ zz_parents: [{ id: A }, { id: B }], zz_children: [child] }), removes),
   ).rejects.toMatchObject(refused(`zz_children.${column}`));
   expect((await suite.db.execute(sql`select * from zz_children`)).rows).toEqual([]);
+});
+
+it("refuses an import that ends with a settings document naming a row a module removed", async () => {
+  const module: WaitronModule = {
+    ...moduleWith([PARENTS, CHILDREN], async (tx) => {
+      await tx.execute(sql`delete from zz_parents where id = ${B}`);
+    }),
+    settings: [VENUE_PRINTERS],
+  };
+  const bundle = bundleOf({ zz_parents: [{ id: A }, { id: B }], zz_children: [] });
+  const doc = { receiptPrinterId: A, invoicePrinterId: B };
+  bundle.settings = { venue_printers: { version: 1, doc } };
+  await expect(importBundle(bundle, module)).rejects.toMatchObject(
+    refused("settings.venue_printers"),
+  );
 });
