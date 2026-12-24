@@ -72,12 +72,18 @@ export function collectionTimes(
     start: instant(run.start),
     end: instant(run.end),
   }));
+  const slots: number[] = [];
   let opening = 0;
   const periods = runs.map(({ run, start, end }, index) => {
     if (runs[index - 1]?.end !== start) opening = start;
     const first = opening + preparation;
-    const candidates = new Set([first, ...closures.map((range) => range.end + preparation)]);
-    for (let slot = start; slot < end; slot += step) candidates.add(slot);
+    const regular: number[] = [];
+    for (let slot = start; slot < end; slot += step) if (open(slot)) regular.push(slot);
+    const candidates = new Set([
+      ...regular,
+      first,
+      ...closures.map((range) => range.end + preparation),
+    ]);
     const offered = [...candidates]
       .filter(
         (slot) =>
@@ -87,15 +93,9 @@ export function collectionTimes(
           !closures.some((range) => range.start <= slot && slot < range.end + preparation),
       )
       .sort((a, b) => a - b);
+    if (run.menuIds.length) slots.push(...(offered.length ? offered : regular));
     return { run, start, end, offered };
   });
-  const slots = periods.flatMap(({ run, offered }) => (run.menuIds[0] ? offered : []));
-  if (!slots.length && openNow) {
-    for (const { run, start, end } of runs) {
-      if (!run.menuIds.length) continue;
-      for (let slot = start; slot < end; slot += step) if (open(slot)) slots.push(slot);
-    }
-  }
   if (!slots.length) return [];
   const nearest = (when: number) =>
     slots.reduce((best, slot) => (Math.abs(slot - when) <= Math.abs(best - when) ? slot : best));

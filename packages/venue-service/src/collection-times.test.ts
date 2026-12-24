@@ -115,9 +115,11 @@ it("allows preparation once per continuous service and restarts it after a gap o
 it("keeps Now across a short closure even when no scheduled collection fits", () => {
   const runs = [{ ...service.runs[0]!, end: 1205, offsets: [] }];
   const closed = [{ startsAt: "23:45", endsAt: "23:50" }];
-  expect(collectionTimes({ ...service, runs }, { ...options, closed })).toMatchObject([
-    { now: true, wantedAt: time("23:58") },
-  ]);
+  const now = [{ now: true, wantedAt: time("23:58"), countedAt: time("00:00") }];
+  expect(collectionTimes({ ...service, runs }, { ...options, closed })).toMatchObject(now);
+  runs.push({ ...service.runs[0]!, start: 1230, end: 1260, offsets: [] });
+  const counts = new Map([[time("00:45"), settings.limit]]);
+  expect(collectionTimes({ ...service, runs }, { ...options, closed, counts })).toMatchObject(now);
 });
 
 it("offers nothing when reopening leaves no time before last orders", () => {

@@ -3671,7 +3671,7 @@ it("lists published collection periods for the whole day before opening", async 
   await scoped(async (tx) => {
     await updateMenuPeriod(tx, mornings, { onlineMenu: { menuId: Dinner }, staffMenuIds: [Lunch] });
     await updateMenuPeriod(tx, supper, { onlineMenu: { menuId: null } });
-    const read = () => collectionDay(tx, v.diningRoom, madrid(MONDAY, "08:00"));
+    const read = (at = "08:00") => collectionDay(tx, v.diningRoom, madrid(MONDAY, at));
     const day = await read();
     expect(day.periods).toEqual([
       { periodId: mornings, startsAt: "09:00", endsAt: "12:00", menuId: Dinner },
@@ -3680,7 +3680,7 @@ it("lists published collection periods for the whole day before opening", async 
     expect(day.menus.map((menu) => menu.menuId)).toEqual([Dinner, Lunch]);
     for (const menuId of [Nightcaps, null]) {
       await updateMenuPeriod(tx, mornings, { onlineMenu: { menuId } });
-      const { service, closed, periods } = await read();
+      const { service, closed, periods } = await read("11:40");
       expect(periods).toEqual([day.periods[1]]);
       const times = collectionTimes(service!, {
         settings: { preparationMinutes: 20, intervalMinutes: 15, limit: 1 },
@@ -3688,7 +3688,10 @@ it("lists published collection periods for the whole day before opening", async 
         counts: new Map(),
         routes: new Map(),
       });
-      expect(times[0]?.wantedAt).toBe(madrid(MONDAY, "12:00").toISOString());
+      expect(times[0]).toMatchObject({
+        now: false,
+        wantedAt: madrid(MONDAY, "12:00").toISOString(),
+      });
     }
   });
 });
