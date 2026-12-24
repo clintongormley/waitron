@@ -338,7 +338,7 @@ export async function markOrderPlaced(
   clock: TrustedClock,
   cfg: OriginConfig,
   id: string,
-  operatorId: string,
+  operatorId: string | null,
   attendance?: AttendanceRecorder,
 ): Promise<void> {
   await tx
@@ -357,7 +357,8 @@ export async function markOrderPlaced(
     eventAt: now.instant,
     eventOffsetMinutes: now.offsetMinutes,
   });
-  await captureOrderAmendment(tx, attendance, amendment.id, operatorId, now.instant);
+  if (operatorId !== null)
+    await captureOrderAmendment(tx, attendance, amendment.id, operatorId, now.instant);
 }
 /** A bill's status, party and copy mark, as a caller has read them in this transaction. */
 export type BillRead = Pick<

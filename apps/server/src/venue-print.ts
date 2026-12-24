@@ -19,7 +19,7 @@ export async function printOnVenueReceiptPrinter(
   deps: Pick<InvoiceCorrectionDeps, "backend">,
   cfg: OriginConfig,
   saleId: string,
-  personId: string,
+  personId: string | null,
   printer: DevicePrinter | undefined,
 ): Promise<void> {
   const queued = await optionalDocument(tx, "printOnVenuePrinter", saleId, async () => {
@@ -49,7 +49,7 @@ export async function printOnDepartmentReceiptPrinter(
   deps: Pick<InvoiceCorrectionDeps, "backend">,
   cfg: OriginConfig,
   saleId: string,
-  personId: string,
+  personId: string | null,
 ): Promise<void> {
   const printer = await optionalDocument(tx, "printOnVenuePrinter", saleId, async () => {
     const used = (await usedSaleInvoiceDelivery(tx, saleId, { asSaved: true }))?.used;

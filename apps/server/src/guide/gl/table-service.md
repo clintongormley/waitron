@@ -1404,6 +1404,8 @@ conta aberta tras un cambio de emerxencia ou unha restauración, seguirá aberta
 [respondas a **Pagou esta mesa?**](table-service.md#copied-bill). Tras un cambio de emerxencia,
 tamén pode pecharse soa cando volva o servidor anterior.
 
+Se os clientes pediron co móbil e aínda deben cartos, en **Pedidos** o tícket pode indicar **O servidor, ao peche do día** se ninguén do persoal abriu a conta nin cobrou. Para atopar unha conta que quedou aberta, escolle **Calquera data** en **Apertura** e **Todos** no estado.
+
 Para atopar unha conta emitida ao rematar o día, escolle o día en que se abriu en **Vendas e
 cobramentos**. Para declarar os impostos, usa a [declaración do IVE (modelo 303)](invoices.md#vat-return).
 As datas das facturas poden situar a conta noutro período.

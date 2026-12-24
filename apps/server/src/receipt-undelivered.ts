@@ -69,7 +69,7 @@ export async function deliverDayCloseReceipt(
   backend: FiscalBackend,
   cfg: OriginConfig,
   saleId: string,
-  personId: string,
+  personId: string | null,
 ): Promise<void> {
   const goesElsewhere = await optionalDocument(tx, "recordReceiptUndelivered", saleId, async () => {
     if ((await deliveryStatuses(tx, saleId)).length > 0) return true;

@@ -1281,6 +1281,8 @@ open until that refund is finished or cancelled. A bill this box found open afte
 stays open until you [answer **Has this table paid?**](table-service.md#copied-bill) for it. After an
 emergency switch, it can also close by itself when the old box returns.
 
+If guests ordered by phone and still owe money, the receipt can show **The box, at the day close** in **Orders** when no member of staff opened the bill or took a payment. To find a bill left open overnight, choose **Any date** under **Opened** and **All** for the status.
+
 To find a bill issued when the business day ended, choose the day it opened in **Sales & takings**.
 For tax reporting, use [VAT return (modelo 303)](invoices.md#vat-return). The dates recorded on invoices can place a
 bill in a different period.

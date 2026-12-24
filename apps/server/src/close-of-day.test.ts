@@ -1,3 +1,4 @@
+import { listOrdersTablePage } from "./orders-list.js";
 import { readUndeliveredInvoices } from "./alert-sources.js";
 import { readOrderDetail } from "./orders-detail.js";
 import { readPaymentsSince } from "./old-box-data-since.js";
@@ -297,7 +298,12 @@ async function leftAlone(party: Pick<Party, "partyId" | "tabId">, run: () => Pro
   return outcome;
 }
 
-function insertPayment(billId: string, state: "pending" | "received", applied: number) {
+function insertPayment(
+  billId: string,
+  state: "pending" | "received",
+  applied: number,
+  customer = false,
+) {
   return inTx(venue, (tx) =>
     tx
       .insert(billPayments)
@@ -312,15 +318,153 @@ function insertPayment(billId: string, state: "pending" | "received", applied: n
         tip: 0,
         state,
         ...(state === "received" ? { receivedAt: new Date().toISOString() } : {}),
-        requestedBy: venue.operatorId,
-        source: "device",
-        deviceId: venue.deviceId,
+        requestedBy: customer ? null : venue.operatorId,
+        source: customer ? "customer" : "device",
+        deviceId: customer ? null : venue.deviceId,
       })
       .returning({ id: billPayments.id }),
   );
 }
 
 describe("issueBillAtClose", () => {
+  async function phoneTable(guest = true) {
+    const party = await seatedWith(venue, "Red wine bottle");
+    if (guest)
+      venue.db.run(
+        sql`update parties set opened_by = null, opened_by_customer = 1 where id = ${party.partyId}`,
+      );
+    expect(
+      venue.db.run(sql`update order_groups set submitted_by = null, submitted_by_customer = 1,
+      fired_by = null, fired_by_device_id = null where party_id = ${party.partyId}`).changes,
+    ).toBe(1);
+    return party;
+  }
+
+  it.each([false, true])(
+    "places an unpaid phone bill once at day close, printer %s",
+    async (print) => {
+      const printer = print ? await useDepartmentPrinters(venue) : undefined;
+      const { tabId, partyId } = await phoneTable();
+      const drawers = await drawerJobs(venue);
+      const kitchen = countOf(ticketItems);
+      expect(await close(tabId)).toMatchObject({ kind: "issued" });
+      expect(await close(tabId)).toEqual({ kind: "not_due" });
+      const issued = await salesOf(tabId);
+      expect(issued).toMatchObject([
+        { total: 3000, operatorId: null, source: "business_day_close" },
+      ]);
+      const saleId = issued[0]!.id;
+      expect(fiscalRecordCount(venue, tabId)).toBe(1);
+      expect(
+        venue.db.all(
+          sql`select kind, actor_id, captured_by_source, captured_by_node_id from order_amendments where working_order_id = ${tabId}`,
+        ),
+      ).toEqual([
+        {
+          kind: "order_placed",
+          actor_id: null,
+          captured_by_source: "business_day_close",
+          captured_by_node_id: venue.cfg.nodeId,
+        },
+      ]);
+      expect(owedOn(tabId)).toBe("30.00");
+      expect(await partyStateOf(partyId)).toBe("open");
+      expect(await drawerJobs(venue)).toBe(drawers);
+      expect(countOf(ticketItems)).toBe(kitchen);
+      if (printer)
+        expect(
+          await venue.db.select().from(printJobs).where(eq(printJobs.saleId, saleId)),
+        ).toMatchObject([{ printerId: printer.printsOn, receiptCopy: false }]);
+      else
+        expect(
+          await venue.db
+            .select()
+            .from(invoiceDeliveries)
+            .where(eq(invoiceDeliveries.saleId, saleId)),
+        ).toMatchObject([{ medium: "receipt", status: "failed", personId: null }]);
+      const detail = await inTx(venue, (tx) => readOrderDetail(tx, tabId, "all", false));
+      expect(detail.invoices).toMatchObject([{ rungBy: null, closedByBox: true }]);
+    },
+  );
+
+  it.each([true, false])(
+    "keeps the staff opener or payment requester on a phone bill, guest opener %s",
+    async (guest) => {
+      const { tabId } = await phoneTable(guest);
+      if (guest) await insertPayment(tabId, "received", 500);
+      await close(tabId);
+      expect(await salesOf(tabId)).toMatchObject([{ operatorId: venue.operatorId }]);
+      const detail = await inTx(venue, (tx) => readOrderDetail(tx, tabId, "all", false));
+      expect(detail.invoices[0]).not.toHaveProperty("closedByBox");
+    },
+  );
+
+  it.each(["zero", "draft", "overpaid", "counter"])(
+    "leaves %s visible the next day without a staff name",
+    async (kind) => {
+      const counter = kind === "counter";
+      const party = counter ? undefined : await phoneTable();
+      const id = party?.tabId ?? randomUUID();
+      if (!party) {
+        const orderDeps = { db: venue.db, backend: venue.backend, clock: venue.clock };
+        await parkOrder(orderDeps, venue.cfg, {
+          id,
+          lines: [{ menuItemId: venue.offerFor("Tarta"), quantity: "1" }],
+          zoneId: counterZone,
+          operatorId: venue.operatorId,
+        });
+        await placeOrder(
+          { ...orderDeps, admission: testTradingAdmission() },
+          venue.cfg,
+          id,
+          venue.operatorId,
+        );
+      }
+      if (kind === "overpaid" || counter) {
+        await insertPayment(id, "received", 6000, true);
+      } else await seedGivenAwayLine(venue, id, 1);
+      if (kind === "draft") await basket(party!);
+      const edit = () => inTx(venue, (tx) => readBillEditState(tx, id));
+      const before = await edit();
+      const log = vi.fn();
+      expect(
+        await inTx(venue, (tx) =>
+          issueBillAtClose(tx, { ...deps(), log }, closeOfDayConfig(venue.cfg), id, rule),
+        ),
+      ).toEqual({ kind: "left_open", reason: "missing_operator" });
+      expect(log).toHaveBeenCalledWith("warn", "close_of_day.missing_operator", {
+        workingOrderId: id,
+      });
+      expect(await edit()).toEqual(before);
+      expect(await salesOf(id)).toEqual([]);
+      expect(await statusOf(venue, id)).toBe(counter ? "placed" : "open");
+      if (kind === "overpaid" || counter)
+        expect(
+          venue.db.all(sql`select applied,held from bill_payments where working_order_id=${id}`),
+        ).toEqual([{ applied: 6000, held: 0 }]);
+      const day = businessDayAt(rule.venueClock, closeClock.now().instant);
+      const scope = { today: { ...rule.venueClock, from: day, to: day } };
+      const page = await inTx(venue, (tx) =>
+        listOrdersTablePage(
+          tx,
+          { scope, status: "all", dates: "any", credited: false, limit: 50 },
+          { page: 0, sortKey: "", sortDirection: "descending" },
+        ),
+      );
+      expect(page.rows.map((row) => row.id)).toContain(id);
+      if (kind === "draft") {
+        const floor = await send(venue.app, venue.cookie, "GET", "/api/tables/state");
+        expect(floor.json).toContainEqual(
+          expect.objectContaining({
+            id: party!.tableId,
+            hasOpenTab: true,
+            party: expect.objectContaining({ openingBillId: id }),
+          }),
+        );
+      }
+    },
+  );
+
   it("issues an unprinted, unpaid table bill for its total, with no print or kitchen job", async () => {
     const party = await seatedWith(venue, "Red wine bottle");
     const revision = revisionOf(party.partyId);

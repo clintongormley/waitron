@@ -81,7 +81,10 @@ export type CloseOfDayOutcome =
   /** A payment, a refund or a correction of one of its advances is still under way: try again
    * later. */
   | { kind: "money_moving" }
-  | { kind: "left_open"; reason: "dish_not_made" | "owes_nothing" | "unsent_dishes" };
+  | {
+      kind: "left_open";
+      reason: "dish_not_made" | "owes_nothing" | "unsent_dishes" | "missing_operator";
+    };
 
 export interface CloseOfDayDeps {
   admission: TradingAdmission;
@@ -134,10 +137,22 @@ export async function issueBillAtClose(
       return { kind: "not_due" };
     if (standing === "nothing_owed" && !(await billHasUnsent(tx, billId)))
       return { kind: "left_open", reason: "owes_nothing" };
+    if (standing === "overpaid" && bill.partyId === null && (await billHasUnsent(tx, billId)))
+      return { kind: "left_open", reason: "unsent_dishes" };
+    if (
+      bill.openedBy === null &&
+      !(
+        bill.openedByCustomer &&
+        bill.status === "open" &&
+        cfg.origin.source === "business_day_close" &&
+        compareDecimal(owed, ZERO) > 0
+      )
+    ) {
+      deps.log?.("warn", "close_of_day.missing_operator", { workingOrderId: billId });
+      return { kind: "left_open", reason: "missing_operator" };
+    }
     paidInFull = standing !== "owes";
     if (standing === "overpaid") {
-      if (bill.partyId === null && (await billHasUnsent(tx, billId)))
-        return { kind: "left_open", reason: "unsent_dishes" };
       for (const { row, cents } of await excessPayments(tx, billId, paid, overpaidBy(owed)!)) {
         await tx
           .update(billPayments)
@@ -194,7 +209,7 @@ async function finishPaidBill(
   tx: Transaction,
   cfg: SaleOriginConfig,
   billId: string,
-  bill: { partyId: string | null; openedBy: string; kitchenTicketed: boolean },
+  bill: { partyId: string | null; openedBy: string | null; kitchenTicketed: boolean },
 ) {
   if (bill.partyId === null) {
     if (bill.kitchenTicketed) await handOverOrder(tx, cfg, billId);
@@ -210,7 +225,7 @@ async function finishPaidBill(
   for (const id of empty) {
     if ((await billHasUnsent(tx, id)) || (await isReopenedIn(tx, null, id))) ready = false;
   }
-  if (ready) {
+  if (ready && bill.openedBy !== null) {
     const edits = [];
     for (const b of bills) edits.push(await readBillEditState(tx, b.id));
     await closeParty(tx, bill.partyId, empty, bill.openedBy, undefined, edits);
@@ -257,7 +272,10 @@ async function readCloseableBill(tx: Transaction, billId: string) {
       partyId: workingOrders.partyId,
       openedAt: workingOrders.trustedOpenedAt,
       kitchenTicketed: workingOrders.kitchenTicketed,
-      openedBy: sql<string>`coalesce(${parties.openedBy}, (select ${billPayments.requestedBy} from ${billPayments}
+      openedByCustomer: parties.openedByCustomer,
+      openedBy: sql<
+        string | null
+      >`coalesce(${parties.openedBy}, (select ${billPayments.requestedBy} from ${billPayments}
         where ${billPayments.workingOrderId} = ${workingOrders.id} and ${billPayments.state} = 'received'
         order by ${billPayments.receivedAt} desc, rowid desc limit 1))`,
       lines: count(workingOrderLines.id),
@@ -274,6 +292,7 @@ async function readCloseableBill(tx: Transaction, billId: string) {
     lines: bill.lines,
     kitchenTicketed: bill.kitchenTicketed,
     openedBy: bill.openedBy,
+    openedByCustomer: bill.openedByCustomer,
     openedAt: bill.openedAt,
   };
 }

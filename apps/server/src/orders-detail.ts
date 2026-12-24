@@ -91,6 +91,7 @@ export interface OrderInvoice extends OrderInvoiceReference {
   taxpayerDomicile?: string;
   total: Decimal;
   rungBy: string | null;
+  closedByBox?: true;
 }
 
 /** A receipt made a full invoice, or a full invoice moved to another customer or invoiced again
@@ -510,6 +511,8 @@ async function readInvoices(tx: Transaction, saleId: string): Promise<OrderInvoi
       issuedAt: sales.issuedAt,
       total: sales.total,
       rungBy: persons.displayName,
+      source: sales.source,
+      operatorId: sales.operatorId,
     })
     .from(sales)
     .innerJoin(latest, eq(latest.id, latestVersionIdSql(sql`${sales.id}`)))
@@ -567,6 +570,9 @@ async function readInvoices(tx: Transaction, saleId: string): Promise<OrderInvoi
       ...invoiceReference(invoice),
       total: centsToDecimal(invoice.total),
       rungBy: invoice.rungBy,
+      ...(invoice.source === "business_day_close" && invoice.operatorId === null
+        ? { closedByBox: true as const }
+        : {}),
     })),
     ...replacements.map((invoice): OrderInvoice => ({
       kind: "replacement",

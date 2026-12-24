@@ -32,6 +32,7 @@ export const galicianOrders = {
   "orders.detail.details_corrected_credit_replaced":
     "Factura emitida de novo cos datos corrixidos: {invoice} {customer} · abono {credit}, substituído por {replacement}",
   "orders.detail.rung_by": "por {name}",
+  "orders.detail.closed_by_box": "O servidor, ao peche do día",
   "orders.detail.payments": "Pagamentos",
   "orders.detail.cash": "Efectivo",
   "orders.detail.card": "Tarxeta",
