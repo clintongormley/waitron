@@ -111,17 +111,6 @@ export function wireTime(value: string): string {
   return value.slice(0, 5);
 }
 
-export async function tableOrderingAreas(tx: Transaction) {
-  return (await activeServiceZones(tx))
-    .filter((row) => effectiveOrderStart(row.zoneOrderStart, row.departmentOrderStart) === "table")
-    .map(({ id, name, tablePayFirst, tableOrdering }) => ({
-      id,
-      name,
-      tablePayFirst,
-      mode: tableOrdering,
-    }));
-}
-
 export async function listServiceZones(
   tx: Transaction,
   options: { withActiveFlag?: boolean } = {},
