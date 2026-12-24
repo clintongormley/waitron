@@ -47,7 +47,10 @@ export async function clockDayAfter(
   return clockAt(Date.parse(receipt!.issuedAt) + 30 * 3600_000);
 }
 
-export function closeBillOnNextDay(venue: BillVenue, billId: string) {
+export function closeBillOnNextDay(
+  venue: Pick<BillVenue, "db" | "backend" | "cfg">,
+  billId: string,
+) {
   return withTransaction(venue.db, async (tx) => {
     const [{ openedAt }] = await tx
       .select({ openedAt: workingOrders.trustedOpenedAt })

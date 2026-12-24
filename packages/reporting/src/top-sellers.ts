@@ -43,6 +43,11 @@ function originalInvoice(invoice: SQL): SQL {
   return sql`case when ${invoice}.replaces_original = 1 then ${invoice}.corrects_sale_id else ${invoice}.id end`;
 }
 
+function freeClosing(reopening: SQL): SQL {
+  return sql`not exists (select 1 from sale_lines z
+    where z.sale_id = ${reopening}.corrective_sale_id and z.line_gross is not 0)`;
+}
+
 // The bill only holds its latest dishes. Its change belongs to one day and box
 // only if all closes agree. A void cancels the invoice, including the original
 // dishes, so applying the bill's change as well would count removals twice.
@@ -131,7 +136,9 @@ export async function computeTopSellers(
   }
   const nodeClause = nodeScopeClause(input.nodeIds);
   const bills = await closedBills(tx, input, window);
-  const originalSale = originalInvoice(sql`dt`);
+  // A full invoice made from a receipt, or for another customer, repeats each row's whole quantity,
+  // the portions already gone included, so its rows are read as those of the sale it was made from.
+  const originalSale = sql`coalesce(made.original_sale_id, ${originalInvoice(sql`dt`)})`;
   // Every sum is taken by the engine over integer counts (cents, thousandths) and handed over as
   // TEXT, so a parent's figures are exact and never re-added here. One row per (parent, variant
   // group); the group with no variant name carries the parent's own sales and is not a nested row.
@@ -145,31 +152,9 @@ export async function computeTopSellers(
   }>(sql`
     with bills as (select value as id from json_each(${JSON.stringify(bills)})),
     closing_sales as (
-      select b.corrective_sale_id as id from bills
+      select b.corrective_sale_id as id, ${freeClosing(sql`b`)} as free from bills
       join bill_reopenings b on b.working_order_id = bills.id
       where b.corrective_sale_id is not null
-    ),
-    free_closings as materialized (
-      select b.corrective_sale_id as id, b.working_order_id as bill from bill_reopenings b
-      where b.corrective_sale_id is not null and not exists (
-        select 1 from sale_lines z where z.sale_id = b.corrective_sale_id and z.line_gross is not 0
-      )
-    ),
-    -- An unpaid receipt cancelled whole. Without its 0.00 corrections the cancel would void it.
-    cancelled as materialized (
-      select own.id from sales own
-      where own.working_order_id in (select bill from free_closings)
-        and ${window(sql`own.issued_at`)}
-        ${nodeScopeClause(input.nodeIds, sql`own.node_id`)}
-        and not exists (select 1 from bill_payments p
-          where p.working_order_id = own.working_order_id and p.state in ('pending', 'received'))
-        and (
-          select count(*) = 1 and sum(case when t.replaces_original = 0
-            and t.counterparty_tax_id is null and ${window(sql`c.issued_at`)}
-            ${nodeScopeClause(input.nodeIds, sql`c.node_id`)} then c.total else 1 end) = -own.total
-          from sales c join sales t on t.id = c.corrects_sale_id
-          where ${correctivesOf(sql`c`, sql`own.id`)} and c.id not in (select id from free_closings)
-        )
     ),
     changes as (
       select bills.id, w.name, w.variant_name, w.quantity
@@ -189,9 +174,6 @@ export async function computeTopSellers(
       where ${issuedSalesClause(window)}
         and sl.advance_role is null
         ${nodeClause}
-        and s.id not in (select id from cancelled)
-        and coalesce(s.corrects_sale_id, '') not in (select id from cancelled)
-        and not (s.id in (select id from closing_sales) and s.id in (select id from free_closings))
       union all
       select sl.id, sl.sale_id, sl.name, sl.variant_name, sl.quantity, sl.line_total,
         sl.line_gross, sl.set_menu_role, sl.set_menu_part, sl.corrects_line_id, sl.line_no, -1
@@ -235,7 +217,7 @@ export async function computeTopSellers(
         and r.sale_id in (select owner_sale from moved_totals)
     ),
     shares as (
-      select mn.name, t.sign,
+      select t.sale_id, mn.name, t.sign,
         t.net * mn.upto / mn.whole - t.net * (mn.upto - mn.price) / mn.whole as line_total
       from moved_totals t
       join menus mn on mn.sale_id = t.owner_sale
@@ -251,9 +233,9 @@ export async function computeTopSellers(
           select sum(${lineBalance(sql`cl`)})
           from sales cs
           join sale_lines cl on cl.sale_id = cs.id
-          where (cs.corrects_sale_id = ds.corrects_sale_id or cs.corrects_sale_id = dt.corrects_sale_id)
+          where (cs.corrects_sale_id = ds.corrects_sale_id or cs.corrects_sale_id = ${originalSale})
             and ${correctivesOf(sql`cs`, originalSale)}
-            and (cl.corrects_line_id = il.id or cl.corrects_line_id = original.id)
+            and (cl.corrects_line_id = named.id or cl.corrects_line_id = original.id)
             and (cs.issued_at, cs.invoice_number, cs.id, cl.line_no)
               < (ds.issued_at, ds.invoice_number, ds.id, l.line_no)
             and not exists (
@@ -262,12 +244,15 @@ export async function computeTopSellers(
         ) end as earlier
       from lines l
       left join moved m on m.id = l.id and m.sign = l.sign
-      left join sale_lines il on il.id = l.corrects_line_id
+      left join sale_lines named on named.id = l.corrects_line_id
       left join sales ds on ds.id = l.sale_id
       left join sales dt on dt.id = ds.corrects_sale_id
+      left join sale_reissues made on made.invoice_sale_id = dt.id
       -- Only copied rows change ID. A reopening's additions keep their own IDs.
-      left join sale_lines original on dt.replaces_original = 1 and il.sale_id = dt.id
-        and original.sale_id = ${originalSale} and original.line_no = il.line_no
+      left join sale_lines original on named.sale_id = dt.id and dt.id <> ${originalSale}
+        and original.sale_id = ${originalSale} and original.line_no = named.line_no
+        and original.name = named.name
+      left join sale_lines il on il.id = coalesce(original.id, named.id)
     ),
     balances as (
       select *, abs(line_balance) as price,
@@ -278,7 +263,7 @@ export async function computeTopSellers(
       from counted
     ),
     scoped as (
-      select name, variant_name,
+      select sale_id, name, variant_name,
         sign * case
           when sale_id in (select id from closing_sales) then 0
           when line_balance is null then quantity
@@ -287,30 +272,51 @@ export async function computeTopSellers(
         sign * line_total as line_total
       from balances
       union all
-      select name, variant_name, sum(quantity), 0 from changes
+      select null, name, variant_name, sum(quantity), 0 from changes
       group by id, name, variant_name having sum(quantity) <> 0
       union all
-      select name, null, 0, sign * line_total
+      select sale_id, name, null, 0, sign * line_total
       from shares
     ),
-    ranked as (
-      select name, sum(quantity) as quantity, sum(line_total) as total
+    figures as (
+      select name, variant_name, sum(quantity) as quantity, sum(line_total) as total
       from scoped
-      group by name
-      order by sum(quantity) desc, name asc
+      group by name, variant_name
+    ),
+    -- A finished row of 0 sold for 0.00 is left out when each sale behind it is a 0.00 closing
+    -- correction, or belongs to an unpaid, unnamed bill whose closing corrections are all 0.00.
+    ranked as (
+      select f.name, sum(f.quantity) as quantity, sum(f.total) as total
+      from figures f
+      group by f.name
+      having max(f.quantity <> 0 or f.total <> 0) or exists (
+        select 1 from scoped sc where sc.name = f.name and (sc.sale_id is null or not (
+          sc.sale_id in (select id from closing_sales where free)
+          or exists (
+            select 1 from sales s join sales own on own.id = coalesce(s.corrects_sale_id, s.id)
+            where s.id = sc.sale_id and own.counterparty_tax_id is null
+              and (select min(${freeClosing(sql`b`)}) from bill_reopenings b
+                where b.working_order_id = own.working_order_id
+                  and b.corrective_sale_id is not null)
+              and not exists (select 1 from bill_payments p
+                where p.working_order_id = own.working_order_id
+                  and p.state in ('pending', 'received'))
+          )
+        ))
+      )
+      order by sum(f.quantity) desc, f.name asc
       limit ${input.limit}
     )
     select
       r.name as name,
       cast(r.quantity as text) as parent_quantity,
       cast(r.total as text) as parent_total,
-      sc.variant_name as variant_name,
-      cast(sum(sc.quantity) as text) as quantity,
-      cast(sum(sc.line_total) as text) as total
+      f.variant_name as variant_name,
+      cast(f.quantity as text) as quantity,
+      cast(f.total as text) as total
     from ranked r
-    join scoped sc on sc.name = r.name
-    group by r.name, r.quantity, r.total, sc.variant_name
-    order by r.quantity desc, r.name asc, sum(sc.quantity) desc, sc.variant_name asc
+    join figures f on f.name = r.name
+    order by r.quantity desc, r.name asc, f.quantity desc, f.variant_name asc
   `);
   const sellers = new Map<string, TopSeller>();
   for (const row of rows) {

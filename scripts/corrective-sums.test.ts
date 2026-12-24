@@ -163,7 +163,7 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
   {
     file: "packages/reporting/src/top-sellers.ts",
     fragment:
-      "where (cs.corrects_sale_id = ds.corrects_sale_id or cs.corrects_sale_id = dt.corrects_sale_id)",
+      "where (cs.corrects_sale_id = ds.corrects_sale_id or cs.corrects_sale_id = ${originalSale})",
     lines: 1,
     reason:
       "nets corrective lines against the line they name, the invoice's own or one an earlier correction added; a replacement's name none",
@@ -174,13 +174,6 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
     lines: 1,
     reason:
       "finds the invoice a corrective corrects, to reach the one it replaced; it sums nothing",
-  },
-  {
-    file: "packages/reporting/src/top-sellers.ts",
-    fragment: "from sales c join sales t on t.id = c.corrects_sale_id",
-    lines: 1,
-    reason:
-      "finds the invoice a whole credit corrects, to tell a replaced or named one; the credits come from correctivesOf",
   },
   {
     file: "apps/server/src/corrective-delivery.ts",
