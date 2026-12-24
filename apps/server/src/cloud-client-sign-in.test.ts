@@ -712,7 +712,7 @@ it("keeps the Dashboard sign-in unavailable when Demo setup was skipped", async 
   }
 });
 
-it("replaces a Prepare attempt with a Demo attempt only in its original browser", async () => {
+it("replaces a Prepare attempt with a Demo attempt only in its original browser, where a new tab can start Demo again", async () => {
   const f = await installedSignInFixture(true);
   try {
     const setup = f.client();
@@ -852,6 +852,82 @@ it("keeps a setup sign-in with its own tab once the venue is recorded", async ()
   }
 });
 
+it.each([
+  ["a new tab's press", "the administrator is refused"],
+  ["a new tab's press", "permission ends"],
+  ["the same tab's switch to Demo", "the administrator is refused"],
+  ["the same tab's switch to Demo", "permission ends"],
+])("keeps the saved setup sign-in when %s fails because %s", async (press, refusal) => {
+  const f = await installedSignInFixture(true);
+  try {
+    const path = join(f.stateDir, "cloud/connection.json");
+    const setup = f.client();
+    const older = { ...f.binding, kind: "setup" } as const;
+    await setup.startSignIn(older, f.authorize, () => setupAdmin);
+    const saved = JSON.parse(await readFile(path, "utf8"));
+    saved.setupAdmin.expiresAt = Date.now() - 1;
+    await writeFile(path, JSON.stringify(saved));
+
+    const next =
+      press === "a new tab's press"
+        ? { ...older, tab: randomUUID() }
+        : ({ ...older, setupIntent: "demo" } as const);
+    const refused = new AppError("setup.owner_required", {});
+    const authorize = vi.fn(f.authorize);
+    const prepareAdmin = vi.fn(() => setupAdmin);
+    if (refusal === "permission ends")
+      authorize.mockResolvedValueOnce(undefined).mockRejectedValueOnce(refused);
+    else
+      prepareAdmin.mockImplementationOnce(() => {
+        throw refused;
+      });
+    await expect(setup.startSignIn(next, authorize, prepareAdmin)).rejects.toBe(refused);
+    expect(prepareAdmin).toHaveBeenCalledOnce();
+    expect(JSON.parse(await readFile(path, "utf8")).attempt).toEqual(saved.attempt);
+    expect(f.requests).toHaveLength(1);
+  } finally {
+    await f.close();
+  }
+});
+
+it("carries a live setup sign-in into the Dashboard from another tab of the same browser", async () => {
+  const f = await installedSignInFixture(true, true);
+  try {
+    const path = join(f.stateDir, "cloud/connection.json");
+    await signIn(f, f.client(), { ...f.binding, kind: "setup" });
+    const before = JSON.parse(await readFile(path, "utf8")).attempt;
+    await f.restartAsPublished().startSignIn({ ...f.binding, tab: randomUUID() }, f.authorize);
+    expect(JSON.parse(await readFile(path, "utf8")).attempt).toMatchObject({
+      resumeSetup: true,
+      provisionalRegistration: before.provisionalRegistration,
+    });
+  } finally {
+    await f.close();
+  }
+});
+
+it("refuses a setup press from another tab while a Dashboard sign-in is live", async () => {
+  const f = await installedSignInFixture(true);
+  try {
+    const path = join(f.stateDir, "cloud/connection.json");
+    await f.restartAsPublished().startSignIn(f.binding, f.authorize);
+    const saved = await readFile(path, "utf8");
+    await expect(
+      f
+        .client()
+        .startSignIn(
+          { ...f.binding, kind: "setup", tab: randomUUID() },
+          f.authorize,
+          () => setupAdmin,
+        ),
+    ).rejects.toMatchObject({ code: "cloud.binding_conflict" });
+    expect(await readFile(path, "utf8")).toBe(saved);
+    expect(f.requests).toHaveLength(1);
+  } finally {
+    await f.close();
+  }
+});
+
 it("lets another browser choose Demo after an abandoned Prepare sign-in expires", async () => {
   const f = await installedSignInFixture(true);
   try {
@@ -942,6 +1018,10 @@ it.each(["restart sign-in", "retry callback"])(
       ).rejects.toMatchObject({
         code: "cloud.binding_conflict",
       });
+      if (retry === "retry callback")
+        await expect(recover(f.authorize, { ...binding, tab: randomUUID() })).rejects.toMatchObject(
+          { code: "cloud.binding_conflict" },
+        );
       await expect(
         recover(async () => {
           if (f.requests.at(-1)?.[2] === "status") throw new AppError("setup.owner_required", {});
