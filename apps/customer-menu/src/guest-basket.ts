@@ -983,3 +983,15 @@ export class GuestBasket {
     };
   }
 }
+
+export function dishWarning(
+  words: ReturnType<typeof guestMenuWords>,
+  soldOut?: boolean,
+  measured?: boolean,
+) {
+  return soldOut || measured
+    ? html`<strong class="choice-caution" lang=${words.language}
+        >${soldOut ? words.text.soldOut : words.text.measuredUnavailable}</strong
+      >`
+    : nothing;
+}

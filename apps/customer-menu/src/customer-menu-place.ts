@@ -194,15 +194,3 @@ export function statusPage(page: CustomerMenuPage) {
     <slot></slot>
   </article>`;
 }
-
-export function dishWarning(
-  words: ReturnType<typeof guestMenuWords>,
-  soldOut?: boolean,
-  measured?: boolean,
-) {
-  return soldOut || measured
-    ? html`<strong class="choice-caution" lang=${words.language}
-        >${soldOut ? words.text.soldOut : words.text.measuredUnavailable}</strong
-      >`
-    : nothing;
-}

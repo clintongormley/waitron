@@ -1968,6 +1968,7 @@ it("switches the basket to the menu for the chosen collection time", async () =>
 
 it.each([false, true])("warns when Now fills up during a pause (reload: %s)", async (reload) => {
   const { main, live } = await twoMenus();
+  await page.viewport(960, 844);
   let root = main.querySelector("customer-menu-page")!.shadowRoot!;
   const place = () => root.querySelector(".place")?.textContent;
   await expect.poll(place).toContain("Now");
@@ -1984,6 +1985,10 @@ it.each([false, true])("warns when Now fills up during a pause (reload: %s)", as
   document.dispatchEvent(new Event("visibilitychange"));
   await expect.poll(place).toContain("Choose another time");
   expect(root.textContent).toContain("That collection time is no longer available.");
+  const card = root.querySelector(".place")!.getBoundingClientRect();
+  const warning = root.querySelector(".form-message")!.getBoundingClientRect();
+  expect(warning.top).toBeGreaterThanOrEqual(card.bottom);
+  expect(warning.left).toBe(card.left);
 });
 
 it.each(["en", "es"])(
@@ -2114,9 +2119,12 @@ it("shows the paid order in venue time when payment clears after returning", asy
   await vi.advanceTimersByTimeAsync(10000);
   expect(document.activeElement).toBe(map);
   expect(main.querySelector('[aria-current="step"]')?.textContent).toBe("Preparing");
+  expect.soft(main.querySelector('[role="status"]')?.textContent).toBe("Preparing");
+  expect.soft(main.querySelectorAll("li[data-complete]")).toHaveLength(1);
   progress = "ready";
   await vi.advanceTimersByTimeAsync(10000);
   expect(main.querySelector('[aria-current="step"]')?.textContent).toBe("Ready");
+  expect.soft(main.querySelectorAll("li[data-complete]")).toHaveLength(2);
   expect(ready.textContent).toContain("Your order is ready");
   expect(ready).toHaveAttribute("aria-live", "polite");
   read.mockRejectedValueOnce(new TypeError("offline"));

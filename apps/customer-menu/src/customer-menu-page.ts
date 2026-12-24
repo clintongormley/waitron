@@ -1,7 +1,7 @@
 import * as guest from "./guest-table.js";
 import * as placeCard from "./customer-menu-place.js";
 import "@waitron/ui/src/components/wt-notice.js";
-import { GuestBasket, basketRefresh } from "./guest-basket.js";
+import { GuestBasket, basketRefresh, dishWarning } from "./guest-basket.js";
 import { scrollSource, jumpToMenuHeading } from "@waitron/ui/src/menu-jump.js";
 export { addMenuFont } from "./customer-menu-appearance.js";
 import "./customer-menu-font.css";
@@ -151,7 +151,7 @@ function detailContent(
   excluded: readonly string[],
   filtered: boolean,
   choices?: ReturnType<ReturnType<GuestBasket["view"]>["detail"]>,
-  warning?: ReturnType<typeof placeCard.dishWarning>,
+  warning?: ReturnType<typeof dishWarning>,
   setChoices?: ReturnType<ReturnType<GuestBasket["view"]>["setDetail"]>,
 ) {
   const money = (value: string) => formatMoney(value, language);
@@ -841,7 +841,7 @@ export class CustomerMenuPage extends LitElement {
                     ${member.description ? html`<p class="description">${member.description}</p>` : nothing}
                     ${hasCautionedChoice(member, this.excluded) ? html`<p class="description" lang=${words.language}>${words.text.checkChoices}</p>` : nothing}
                     <p class="price">${dishPrice(member, menu.language)}</p>
-                    ${placeCard.dishWarning(words, soldOut, basket && member.counted === false)}
+                    ${dishWarning(words, soldOut, basket && member.counted === false)}
                   </div>
                   ${onPhoto ? nothing : control}
                 </div>
@@ -962,7 +962,7 @@ export class CustomerMenuPage extends LitElement {
                 ${detailImage ? html`<img src=${detailImage} alt="" />` : nothing}
               </div>
               ${staticHtml`<${titleTag} class="menu-title" tabindex="-1">${detail.member.name}</${titleTag}>`}
-              ${detail.member.kind === "basket" ? html`${place}${notice}${order?.order}${placeCard.timeFoot(this, words)}` : html`${this.orderState === "closed" ? place : nothing}${notice}${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, placeCard.dishWarning(words, detailSoldOut, basket && detail.member.kind === "product" && detail.member.counted === false), setChoices)}${this.#reportLink(words, detail.member)}`}
+              ${detail.member.kind === "basket" ? html`${place}${notice}${order?.order}${placeCard.timeFoot(this, words)}` : html`${this.orderState === "closed" ? place : nothing}${notice}${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, dishWarning(words, detailSoldOut, basket && detail.member.kind === "product" && detail.member.counted === false), setChoices)}${this.#reportLink(words, detail.member)}`}
               ${choices?.foot ?? setChoices?.foot}
             </div>`
           : nothing

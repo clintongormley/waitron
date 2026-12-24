@@ -81,7 +81,7 @@ collectionBackTomorrow|Back tomorrow at {time}|De nuevo mañana a las {time}|De 
 collectionBackOn|Back {day} at {time}|De nuevo el {day} a las {time}|De nou el {day} a les {time}|De novo o {day} ás {time}
 ordersClosed|Online orders are closed|Los pedidos en línea están cerrados|Les comandes en línia estan tancades|Os pedidos en liña están pechados
 soldOut|Sold out|Agotado|Esgotat|Esgotado
-measuredUnavailable|Measured portions unavailable online|No se vende por peso o medida en línea|No es ven a pes o per mesura en línia|Non se vende por peso ou medida en liña
+measuredUnavailable|Not available online|No disponible en línea|No disponible en línia|Non dispoñible en liña
 maximumDish|Maximum {count}|Máximo {count}|Màxim {count}|Máximo {count}
 chooseDish|Choose {dish}|Elige {dish}|Tria {dish}|Escolle {dish}
 add|Add|Añadir|Afegeix|Engadir
