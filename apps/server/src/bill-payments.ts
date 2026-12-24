@@ -90,6 +90,7 @@ import type {
   BillPaymentDeps,
   CounterPayment,
 } from "./bill-payment-types.js";
+import { datedLate } from "./close-of-day.js";
 import {
   issueWhenFullyPaid,
   recordBillDrawerPayment,
@@ -140,11 +141,6 @@ export async function requireRefundableBill(
   if (order?.status === "placed" && !(await hasInvoice(tx, workingOrderId))) return "placed";
   await requireOpenBill(tx, workingOrderId);
   return "open";
-}
-
-/** A Counter order closed after its money was taken happened when the last of it was accepted. */
-function datedLate({ partyId }: PayableBill): { datedByLatestAcceptance?: true } {
-  return partyId === null ? { datedByLatestAcceptance: true } : {};
 }
 
 interface PayableBill {
@@ -410,7 +406,7 @@ async function closeZeroBillIn(
       waitForReceipt: !req.noReceiptRequest,
       closeZero: true,
       guestCount: req.guestCount,
-      ...datedLate(payable),
+      ...(await datedLate(tx, workingOrderId, payable.partyId, reading.instant)),
     },
   );
   if (invoice === null) {
@@ -714,7 +710,7 @@ export async function beginBillPayment(
           waitForReceipt: !req.noReceiptRequest,
           figures,
           guestCount: req.guestCount,
-          ...datedLate(payable),
+          ...(await datedLate(tx, workingOrderId, payable.partyId, reading.instant)),
         },
       );
       if (invoice !== null) {

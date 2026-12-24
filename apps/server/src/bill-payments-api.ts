@@ -459,8 +459,10 @@ export function mountBillPaymentsApi(
 
   app.post("/api/working-orders/:id/payments", (c) =>
     runPayment(c, log, async () => {
+      const session = await requireSession(deps, c);
       const closing = await asksToClose(c);
-      const session = await requireSession(deps, c, closing ? {} : { permission: "payment.take" });
+      if (!closing)
+        await authorize(deps.db, { sessionId: session.sessionId, permission: "payment.take" });
       await assertRequestDevice(deps, c, session);
       const { personId, sessionId } = session;
       const cfg = requestCfg(deps.cfg, session);

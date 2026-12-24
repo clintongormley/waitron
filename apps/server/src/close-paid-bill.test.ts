@@ -11,6 +11,7 @@ import {
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { payments } from "@waitron/payments";
 import { businessDayAt, businessDayBounds } from "@waitron/shared";
 import { createDepartment, createServiceZone } from "@waitron/venue-service";
 import { readBillEditState } from "./bill-editing.js";
@@ -192,6 +193,37 @@ describe("closing a bill that has nothing left to pay", () => {
     await strandedPending(venue, tabId, pending);
     await expectRefused(tabId, await press(tabId), {
       code: "order.payment_in_flight",
+      params: { workingOrderId: tabId },
+    });
+  });
+
+  it("names the card its provider has not answered for on a sent order", async () => {
+    const id = await sentCounterOrder(venue, sendFirst, ["Tarta"]);
+    await storeCash(venue, id, "18.00");
+    await inTx(venue, (tx) =>
+      tx.insert(payments).values({
+        workingOrderId: id,
+        source: "device",
+        deviceId: venue.deviceId,
+        provider: "stripe",
+        paymentRef: randomUUID(),
+        amount: 1800,
+        state: "attempting",
+      }),
+    );
+    await expectRefused(
+      id,
+      await press(id),
+      { code: "order.payment_in_flight", params: { workingOrderId: id } },
+      "placed",
+    );
+  });
+
+  it("refuses a tip", async () => {
+    const { tabId } = await seatedWith(venue, "Tarta");
+    await storeCash(venue, tabId, "18.00");
+    await expectRefused(tabId, await press(tabId, { tip: "2.00" }), {
+      code: "bill.tip_not_allowed",
       params: { workingOrderId: tabId },
     });
   });
@@ -421,6 +453,18 @@ describe("the dates of a receipt closed after its payment", () => {
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(filedOf(venue, id)).toMatchObject([
       { total: 1800, tendered: 1800, operationDate: "2026-03-16", issueDate: "2026-03-19" },
+    ]);
+  });
+
+  it("are the press alone for a free Counter order pressed before its business day ends", async () => {
+    const id = await sentCounterOrder(venue, sendFirst, ["Tarta"], {
+      opened: MON_2200,
+      givenAway: [1],
+    });
+    const answer = await press(id, {}, venue.appAt(clockAt("2026-03-17T01:00:00.000Z")));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(filedOf(venue, id)).toMatchObject([
+      { total: 0, operationDate: null, issueDate: "2026-03-17" },
     ]);
   });
 

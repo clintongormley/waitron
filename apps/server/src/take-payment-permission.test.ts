@@ -395,6 +395,26 @@ describe("paying 0.00 to close a bill with nothing left to pay needs only take-o
     expect(filedOf(venue, billId)).toEqual([]);
   });
 
+  it("refuses a request with nobody signed in without reading its body", async () => {
+    const request = (cookie: string) =>
+      new Request(`http://localhost/api/working-orders/${randomUUID()}/payments`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie },
+        body: JSON.stringify(closeRequest()),
+      });
+    const nobody = request("");
+    const signedIn = request(venue.cookie);
+
+    const refused = await venue.app.request(nobody);
+    await venue.app.request(signedIn);
+
+    expect(refused.status).toBe(401);
+    expect({ nobody: nobody.bodyUsed, signedIn: signedIn.bodyUsed }).toEqual({
+      nobody: false,
+      signedIn: true,
+    });
+  });
+
   it("asks for a payment's rights, as before, on a till without take-orders", () =>
     withCapabilities(["take-cash"], async () => {
       const billId = await freeBill();

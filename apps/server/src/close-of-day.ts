@@ -29,6 +29,7 @@ import { billHasUnsent } from "./bill-unsent.js";
 import { readBillEditState } from "./bill-editing.js";
 import { excessPayments } from "./bill-overpaid.js";
 import {
+  latestHeldAcceptance,
   partPaymentTenders,
   settleEmptyBill,
   settlingPayments,
@@ -152,7 +153,7 @@ export async function issueBillAtClose(
       }
     }
 
-    // `closeOfDayEnd` dates a table bill, as on every path that issues one the close counts as due.
+    // `closeOfDayEnd` dates a table bill, and dates an overpaid Counter order no later than its day's end.
     const mealEndedAt =
       bill.partyId === null
         ? ((await latestAcceptance(
@@ -343,11 +344,37 @@ export async function closeOfDayEnd(
       .get())
   )
     return undefined;
+  return dueDayEnd(tx, billId, bill.openedAt, issuedAt);
+}
+
+/** The date of a Counter order closed after its money was taken: when the last of it was accepted,
+ * or, for one holding none, the day's end when the close counts it as due at `now`. */
+export async function datedLate(
+  tx: Transaction,
+  billId: string,
+  partyId: string | null,
+  now: Date,
+): Promise<{ datedByLatestAcceptance?: true; mealEndedBy?: string }> {
+  if (partyId !== null) return {};
+  if ((await latestHeldAcceptance(tx, billId)) !== undefined)
+    return { datedByLatestAcceptance: true };
+  const order = await readCloseableBill(tx, billId);
+  if (order === undefined) return {};
+  const mealEndedBy = await dueDayEnd(tx, billId, order.openedAt, now);
+  return mealEndedBy === undefined ? {} : { mealEndedBy };
+}
+
+async function dueDayEnd(
+  tx: Transaction,
+  billId: string,
+  openedAt: string,
+  issuedAt: Date,
+): Promise<string | undefined> {
   const venueClock = await readVenueClock(tx);
   const rule = { dayStartedAt: dayStartAt(venueClock, issuedAt), venueClock };
-  if (!(await isDue(tx, billId, bill.openedAt, rule))) return undefined;
+  if (!(await isDue(tx, billId, openedAt, rule))) return undefined;
   if ((await ordersWithUnfiredDish(tx, [billId])).has(billId)) return undefined;
-  return dayEndedAt(venueClock, bill.openedAt);
+  return dayEndedAt(venueClock, openedAt);
 }
 
 /** The start of the business day `at` falls in. */

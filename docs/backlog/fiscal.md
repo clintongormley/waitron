@@ -1689,9 +1689,11 @@ whichever path issues it: the owner's "whichever comes first" above (the owner's
 them to close of day", same record, chose to build nothing for these bills on this branch; the
 watcher has not yet cleared this). A bill paid in full before that day ended but held open past it is
 dated by the day's end, not by its last payment as that rule would give: a stated limit. Every other invoice carries one date.
-(2026-12-24, A2369: a Counter order closed on a later day by paying 0.00, or by the day close, carries
-the day its last payment was accepted, or at the day close, when it holds no money, the day its
-business day ended.) A card
+(2026-12-24, A2369: an exactly paid Counter order closed on a later day by paying 0.00, by Counter
+Pay finding its saved order already paid, or by the day close, carries the day the last payment it
+still holds was accepted. A sent one with no money of its own, free or covered by an advance, carries
+the day its business day ended when the 0.00 or the day close comes after that. An overpaid one
+the day close closes carries the earlier of the two.) A card
 found later carries roughly when the reader was asked (SumUp's time is the checkout's start), so a
 tap just after midnight still files the earlier day. The owner's answers relayed by the watcher on
 2026-11-15 at 12:12 and 20:59 (lane L `archive/questions-to-2026-11-18.md`): "sale day" for the

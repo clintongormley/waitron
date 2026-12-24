@@ -581,6 +581,13 @@ const EXTERNAL_ACTION_ROUTES: readonly RouteGroup[] = [
     proof: "matching request (source)",
     actions: ["take-orders", "take-cash", "integrated-card-payment", "hand-keyed-card-payment"],
     basis:
+      'Paying 0.00 to close a first bill with nothing left to pay: take-orders, or without it the payment\'s own action and `payment.take`. take-payment-permission.test.ts: "closes %s for a person who may not take payments, on a till that takes none" and "asks for a payment\'s rights, as before, on a till without take-orders"',
+    routes: ["POST /api/working-orders/:id/payments"],
+  },
+  {
+    proof: "matching request (source)",
+    actions: ["take-orders", "take-cash", "integrated-card-payment", "hand-keyed-card-payment"],
+    basis:
       'Take-orders or any payment action. This file: "reopens a closed bill in place on a till with any one of these actions" and "refuses reopening a closed bill in place on a till that neither takes orders nor takes payment, writing nothing"',
     routes: ["POST /api/working-orders/:id/reopen"],
   },

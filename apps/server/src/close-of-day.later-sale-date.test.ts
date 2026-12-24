@@ -1,3 +1,4 @@
+import { createAdjustmentReason } from "@waitron/adjustments";
 import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -6,14 +7,24 @@ import { readVenueClock, withTransaction } from "@waitron/db";
 import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
 import {
   provisionBillVenue,
+  refundCashAsManager,
   seatedWith,
+  send,
+  statusOf,
   takeCashContribution,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { REASONS } from "./testing/adjustment-venue.js";
+import { holdTenPercent } from "./testing/bill-discounts.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
 import { clockAtIso as clockAt, filedFor } from "./testing/later-sale-date-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
-import { filedOf, sentCounterOrder, storeCash } from "./testing/exactly-paid-fixture.js";
+import {
+  closeRequest,
+  filedOf,
+  sentCounterOrder,
+  storeCash,
+} from "./testing/exactly-paid-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import "./errors.js";
 
@@ -145,4 +156,82 @@ describe("a close-of-day ticket's sale date", () => {
       ]);
     },
   );
+
+  it.each([
+    ["free, days late", null, THU_1200, THU_0500, "2026-03-17", "2026-03-19"],
+    ["covered by an advance, days late", "16.20", THU_1200, THU_0500, "2026-03-17", "2026-03-19"],
+    ["free, just after its day", null, TUE_0501, TUE_0500, null, "2026-03-17"],
+    ["covered by an advance, just after its day", "16.20", TUE_0501, TUE_0500, null, "2026-03-17"],
+  ])(
+    "is the same from the day close and from paying 0.00 for a Counter order %s",
+    async (_, advance, at, dayStartedAt, operationDate, issueDate) => {
+      const venue = await provisionBillVenue(suite.db);
+      const { zoneId } = await withTransaction(venue.db, (tx) =>
+        offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),
+      );
+      const complaint = await withTransaction(
+        venue.db,
+        async (tx) => (await createAdjustmentReason(tx, REASONS.complaint)).id,
+      );
+      const order = async () => {
+        const id = await sentCounterOrder(venue, zoneId, ["Tarta"], {
+          opened: MON_2200,
+          givenAway: advance === null ? [1] : [],
+        });
+        if (advance !== null) {
+          const app = venue.appAt(clockAt(MON_2230));
+          await takeCashContribution({ ...venue, app }, id, advance, true);
+          await holdTenPercent(venue, complaint, id);
+        }
+        return id;
+      };
+      const [closed, pressed] = [await order(), await order()];
+
+      expect((await closeAt(venue, closed, at, dayStartedAt)).kind).toBe("issued");
+      const answer = await send(
+        venue.appAt(clockAt(at)),
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${pressed}/payments`,
+        closeRequest(),
+      );
+
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      for (const id of [closed, pressed])
+        expect(filedOf(venue, id)).toMatchObject([
+          { total: 0, tendered: 0, operationDate, issueDate },
+        ]);
+    },
+  );
+
+  it("is not moved by a later payment given back in full, by the day close or by paying 0.00", async () => {
+    const venue = await provisionBillVenue(suite.db);
+    const { zoneId } = await withTransaction(venue.db, (tx) =>
+      offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),
+    );
+    const order = async () => {
+      const id = await sentCounterOrder(venue, zoneId, ["Tarta"], { opened: MON_2200 });
+      const later = await storeCash(venue, id, "5.00", "2026-03-18T11:00:00.000Z");
+      await refundCashAsManager(venue, id, later, "5.00");
+      await storeCash(venue, id, "18.00", MON_2230);
+      expect(await statusOf(venue, id)).toBe("placed");
+      return id;
+    };
+    const [closed, pressed] = [await order(), await order()];
+
+    expect((await closeAt(venue, closed, THU_1200, THU_0500)).kind).toBe("issued");
+    const answer = await send(
+      venue.appAt(clockAt(THU_1200)),
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${pressed}/payments`,
+      closeRequest(),
+    );
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    for (const id of [closed, pressed])
+      expect(filedOf(venue, id)).toMatchObject([
+        { total: 1800, operationDate: "2026-03-16", issueDate: "2026-03-19" },
+      ]);
+  });
 });

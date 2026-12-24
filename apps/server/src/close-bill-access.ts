@@ -11,8 +11,8 @@ import { isReopenedIn } from "./reopened-party-guard.js";
 import { refuseBillPaymentInFlight } from "./till-sale.js";
 import "./errors.js";
 
-/** Whether a payment request asks to close a bill by paying 0.00, read before the route's checks:
- * a body the route will refuse answers false. */
+/** Whether a payment request's kind and amount ask to close a bill by paying 0.00. Its other fields
+ * are not checked here. */
 export async function asksToClose(c: Context): Promise<boolean> {
   const body = await readRawJsonBody<{ kind?: unknown; amount?: unknown }>(c).catch(() => null);
   return (
@@ -39,8 +39,9 @@ export async function requirePaymentTaker(
   assertTakesRequest(session.device, request);
 }
 
-/** Refuses a close at 0.00 of a bill with something left to pay, and of a reopened bill unless it
- * comes to 0.00 and `mayCloseReopened` has not refused. */
+/** Refuses a close at 0.00 of a bill with something left to pay or to give back, or with a card or
+ * refund under way; of a reopened bill unless it comes to 0.00 and `mayCloseReopened` has not
+ * refused; and of a request that applies money or adds a tip. */
 export async function requireNothingToPay(
   tx: Transaction,
   workingOrderId: string,
