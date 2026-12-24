@@ -52,7 +52,7 @@ Si Cloud deixa d’estar disponible, obri **Canvia la destinació o la programac
 
 La clau mestra de la primera pàgina del paquet de recuperació obri els fitxers de còpia de seguretat i les còpies contínues i n’autoritza la restauració. També la necessites per restaurar una còpia de Waitron Cloud. Per a cada còpia, conserva el paquet que conté la clau mestra que necessita.
 
-Per canviar la clau de les còpies, tria **Canvia la clau de les còpies** a la targeta **Paquet de recuperació** i escriu la clau mestra. Les còpies noves en una carpeta o en emmagatzematge fora del servidor utilitzaran la clau de les còpies següent, que un servidor que hages eliminat no pot llegir.
+Per canviar la clau de les còpies, tria **Canvia la clau de les còpies** a la targeta **Paquet de recuperació** i escriu la clau mestra. Les còpies noves, excepte les de Waitron Cloud, utilitzaran la clau de les còpies següent, que un servidor que hages eliminat no pot llegir.
 
 Conserva les claus i els paquets anteriors de les còpies que encara tens. Consulta [Demostra que tens accés a la còpia triada](backup-recovery.md#proof) per saber què necessites per restaurar-la.
 

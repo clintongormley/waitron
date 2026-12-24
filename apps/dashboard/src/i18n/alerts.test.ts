@@ -803,7 +803,7 @@ it.each([
   );
 });
 
-describe("the copy when it goes to the standby box, not the owner's bucket", () => {
+describe("the copy when it goes to the spare box, not the owner's bucket", () => {
   it.each([
     [
       "backup.stream_behind",
@@ -847,7 +847,7 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
       "The copy to the spare box has not started because this box's own configuration could not be used safely. Sales continue. This is a fault in Waitron or this box's installation, and restarting the box does not change it.",
       "La copia en el servidor de reserva no se ha iniciado porque no se ha podido usar de forma segura la configuración del propio servidor. Las ventas continúan. Es un fallo de Waitron o de la instalación de este servidor, y reiniciar el servidor no lo cambia.",
     ],
-  ])("words %s for the standby, never naming a bucket or the internet", (code, params, en, es) => {
+  ])("words %s for the spare, never naming a bucket or the internet", (code, params, en, es) => {
     expect(alertMessage(code, { ...params, toSpare: true }, "en")).toBe(en);
     expect(alertMessage(code, { ...params, toSpare: true }, "es")).toBe(es);
     for (const text of [en, es]) expect(text).not.toMatch(/bucket|internet/i);
@@ -958,7 +958,7 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
   it.each([
     ["reseal_required", "recovery data", "datos de recuperación"],
     ["pointer_missing", "find or create the copy marker", "encontrar ni crear el marcador"],
-  ])("explains %s for a stopped standby copy", (reason, en, es) => {
+  ])("explains %s for a stopped spare copy", (reason, en, es) => {
     for (const [lang, cause] of [
       ["en", en],
       ["es", es],
@@ -982,7 +982,7 @@ describe("the copy when it goes to the standby box, not the owner's bucket", () 
       "Restarting this box will not resume it",
       "aunque reinicies el servidor",
     ],
-  ])("gives the matching standby refusal reason for %s", (reason, en, es) => {
+  ])("gives the matching spare refusal reason for %s", (reason, en, es) => {
     const params = { reason, toSpare: true };
     expect(alertMessage("backup.stream_refused", params, "en")).toContain(en);
     expect(alertMessage("backup.stream_refused", params, "es")).toContain(es);
@@ -1623,7 +1623,7 @@ it.each(["en", "es"])("explains affiliate rejection and refund uncertainty in %s
 
 describe("regional backup and box alerts", () => {
   it.each(["ca-ES", "ca-ES-valencia"] as const)(
-    "names the standby box in the copy delay in %s",
+    "names the spare box in the copy delay in %s",
     (locale) => {
       expect(
         alertMessage(

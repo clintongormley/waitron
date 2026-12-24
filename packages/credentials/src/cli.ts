@@ -209,14 +209,14 @@ async function remove(argv: string[], deps: CliDeps): Promise<number> {
 
 const SPARE_JOINED: Record<PairLinkRole, string> = {
   streams: [
-    "This box has a standby server, which holds this key ring too.",
-    "Rotating here would leave the standby unable to open the venue's keys. Nothing was changed.",
-    "Remove the standby in the dashboard (Servers, then Remove from venue on its row; a standby that finished joining asks you to confirm it is switched off and that nobody is restoring the venue from a backup or switching it to another server) and rotate again.",
+    "This box has a spare box, which holds this key ring too.",
+    "Rotating here would leave the spare unable to open the venue's keys. Nothing was changed.",
+    "Remove the spare in the dashboard (Servers, then Remove from venue on its row; a spare that finished joining asks you to confirm it is switched off and that nobody is restoring the venue from a backup or switching it to another box) and rotate again.",
   ].join(" "),
   serves: [
-    "This box joined another server as its standby, so it holds that server's key ring.",
+    "This box joined another box as its spare, so it holds that box's key ring.",
     "Nothing was changed.",
-    "A key ring that two servers hold cannot be rotated in this version, because nothing sends the new one to the other server.",
+    "A key ring that two boxes hold cannot be rotated in this version, because nothing sends the new one to the other box.",
   ].join(" "),
 };
 

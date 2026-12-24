@@ -52,7 +52,7 @@ Se Cloud deixa de estar dispoñible, abre **Cambia o destino ou o horario** e es
 
 A chave mestra, na primeira páxina do paquete de recuperación, abre os ficheiros de copia de seguridade e as copias continuas e autoriza a súa restauración. Tamén a precisas para restaurar unha copia de Waitron Cloud. Conserva o paquete coa chave mestra que precisa cada copia.
 
-Para cambiar a chave das copias, escolle **Cambia a chave das copias de seguridade** na tarxeta **Paquete de recuperación** e escribe a chave mestra. As copias novas nun cartafol ou en almacenamento fóra do servidor usan a seguinte chave, que un servidor que retiraches non pode ler.
+Para cambiar a chave das copias, escolle **Cambia a chave das copias de seguridade** na tarxeta **Paquete de recuperación** e escribe a chave mestra. As copias novas, agás as de Waitron Cloud, usan a seguinte chave, que un servidor que retiraches non pode ler.
 
 Conserva as chaves e os paquetes anteriores das copias que aínda gardas. Consulta [Acredita o acceso á copia seleccionada](backup-recovery.md#proof) para saber que precisas ao restaurar.
 

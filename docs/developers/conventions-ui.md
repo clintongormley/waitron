@@ -1949,6 +1949,13 @@ Each guard below reads named string tables or rendered pages, and each is weaker
   English and "equipo" in Spanish with no exceptions. It does not read the box scripts' other
   output.
 
+**The spare box** is "spare box" in English and "servidor de reserva" in Spanish, Catalan, Valencian
+and Galician (watcher, 2026-12-24, A2380). Three guards above also check that name, in all five
+languages: the dashboard's in `catalogues`, `CODE_MESSAGES`, `ALERT_MESSAGES` and `ALERT_WORDS`, the
+server's in the texts its box check reads, and the guide's in every page. They refuse only "servidor
+en espera", "servidor de recanvi" and "standby" (the dashboard's looks for "standby" in English
+only), so any other wrong name passes.
+
 Apart from the rendered pages and the function calls named above, none of them reads words written
 inline in a screen, a component or any other message function (setup's screens, the sentences `codes.ts`'s `codeMessage` builds inline among them), emails other than
 those in `apps/server/src/i18n/`, another module's dashboard strings (`packages/*/src/dashboard/strings.ts`

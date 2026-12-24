@@ -2123,8 +2123,9 @@ export const en = {
   "backup_check.last": "Last checked with the master key",
   "recovery_pack.change_backup_key": "Change the backup key",
   "backup_key_dialog.text":
-    "New backups in a folder or off-box storage will use backup key {number}. A box you removed can't read them. Older backups still open with your master key.",
-  "backup_key_dialog.done": "Backups in a folder or off-box storage now use backup key {number}.",
+    "New backups, except those at Waitron Cloud, will use backup key {number}. A box you removed can't read them. Older backups still open with your master key.",
+  "backup_key_dialog.done":
+    "New backups, except those at Waitron Cloud, now use backup key {number}.",
   "master_key_refusal.no_master_key": "This venue has no master key yet.",
   "backup_key_dialog.saved_not_loaded": "Saved, but the box could not load the new settings.",
   "backup_key_dialog.unconfirmed":
@@ -7616,9 +7617,9 @@ export const es: Record<StringKey, string> = {
   "backup_check.last": "Última comprobación con la clave maestra",
   "recovery_pack.change_backup_key": "Cambiar la clave de las copias",
   "backup_key_dialog.text":
-    "Las copias nuevas en una carpeta o en almacenamiento fuera del servidor usarán la clave de las copias número {number}. Un servidor que hayas quitado no podrá leerlas. Las copias anteriores se siguen abriendo con tu clave maestra.",
+    "Las copias nuevas, salvo las de Waitron Cloud, usarán la clave de las copias número {number}. Un servidor que hayas quitado no podrá leerlas. Las copias anteriores se siguen abriendo con tu clave maestra.",
   "backup_key_dialog.done":
-    "Las copias en una carpeta o en almacenamiento fuera del servidor usan ahora la clave número {number}.",
+    "Las copias nuevas, salvo las de Waitron Cloud, usan ahora la clave número {number}.",
   "master_key_refusal.no_master_key": "Este local aún no tiene clave maestra.",
   "backup_key_dialog.saved_not_loaded":
     "El cambio se guardó, pero el servidor no ha podido cargar los ajustes nuevos.",

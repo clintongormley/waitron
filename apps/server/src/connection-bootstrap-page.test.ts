@@ -539,7 +539,7 @@ it.each([
   ["es", "repair-required", false],
   ["en", "healthy", true],
 ] as const)(
-  "a standby server's repair is explained as a restart, not offered (%s, %s)",
+  "a spare box's repair is explained as a restart, not offered (%s, %s)",
   async (locale, state, continuationRequired) => {
     const page = await browser!.newPage();
     try {

@@ -19,8 +19,9 @@ permission and a secure (HTTPS) connection to that box.
    **Use your passkey**. If your account uses an authenticator app, also enter a code from it or one
    of your recovery codes. This confirmation covers protected actions in this browser for 15 minutes
    or until your session ends.
-4. Choose **Download PDF**, **Open to print**, or both. The box keeps no copy, so save or print the
-   pack before you leave the page. Keep it locked away, off the box.
+4. Choose **Download PDF**, **Open to print**, or both. The box keeps no copy, so save the
+   pack or print it twice before you leave the page. Keep each one locked away in a different place,
+   off the box.
 5. Keep older packs for older backups. After **Make a new master key**, restoring an older
    backup may still need an earlier master key. A new master key cannot authorise restoring an
    older backup whose master key you have lost.
@@ -46,7 +47,7 @@ If you missed the pack during setup, the Dashboard offers a new one at administr
 **Download**, **Print** or **Copy** ends that offer once the box verifies the key. On the
 Backups card, you still need **Download** or **Print** to see **Continue**.
 
-New backups then use a backup key from the new master key. If the dialog or the card says backups still use a backup key from the old master key, choose **Change the backup key**.
+New backups, except those at Waitron Cloud, then use a backup key from the new master key. If the dialog or the card says backups still use a backup key from the old master key, choose **Change the backup key**.
 
 If the dialog cannot finish, it says which of these happened:
 
@@ -63,7 +64,7 @@ fresh identity just to obtain another pack.
 
 ## Change the backup key
 
-Choose **Change the backup key** on the card and type the master key, or choose the recovery pack PDF. New backups then use the next backup key, which a box you removed can't read. A wrong master key changes nothing. Backup files from before and after the change open with your master key.
+Choose **Change the backup key** on the card and type the master key, or choose the recovery pack PDF. New backups, except those at Waitron Cloud, then use the next backup key, which a box you removed can't read. A wrong master key changes nothing. Backup files from before and after the change open with your master key.
 
 ## Implementation references
 
