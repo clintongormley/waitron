@@ -9,7 +9,7 @@ import { codeMessage } from "../i18n/codes.js";
 import type { BillDiscountsController } from "../state/bill-discounts-controller.js";
 import { checkWording } from "../state/discount-check-words.js";
 import type { BillComposition, PartyComposition, Sent } from "../state/bill-windows.js";
-import type { TillApi } from "../api/client.js";
+import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { CopiedBillQuestion } from "../state/copied-bill-question.js";
 import type { ReadBills } from "../till-app-helpers.js";
 import { expectedEditOf } from "../state/bill-edit.js";
@@ -224,7 +224,7 @@ export class TableBillActions {
     const toTable = "tableId" in to;
     const bills = shownBills(this.host.partyBills);
     const paid = bills.some((bill) => bill.workingOrderId === billId && bill.status === "settled");
-    const last = bills.every((bill) => bill.workingOrderId === billId);
+    let last = bills.every((bill) => bill.workingOrderId === billId);
     const asked = await (prompt === undefined
       ? this.#relocationEdits([billId], toTable ? to.seated : null)
       : this.#relocationPrompts.get(prompt));
@@ -236,6 +236,7 @@ export class TableBillActions {
     };
     const live = () => this.host.billCompositionCurrent(asked.source);
     let result: MoveBillResult | undefined;
+    let unanswered = false;
     const confirmation = {};
     for (let attempt = 0; attempt < 2; attempt++) {
       try {
@@ -260,7 +261,7 @@ export class TableBillActions {
         if (!this.host.billCompositionUnchanged(asked.source)) return;
         const target = toTable
           ? { tableId: to.tableId }
-          : { counter: { zoneId: this.host.counterServiceZoneId || null } };
+          : { counter: { zoneId: paid ? null : this.host.counterServiceZoneId || null } };
         result = await writeWithClosedZone(
           (closedZoneId) =>
             asked.source.api.moveBill(billId, target, {
@@ -279,6 +280,10 @@ export class TableBillActions {
           (error as { code?: string } | undefined)?.code === "station.no_replacement"
         )
           continue;
+        if (paid && isNetworkFailure(error)) {
+          unanswered = true;
+          break;
+        }
         const checking = this.host.billDiscounts.ask(error, {
           counter: false,
           wording: checkWording("move_bill"),
@@ -290,17 +295,30 @@ export class TableBillActions {
         return;
       }
     }
-    if (result === undefined || !live()) return;
-    if (paid) void this.host.refreshAfterWrite("waiting", "refresh.waiting_after_move");
+    if ((result === undefined && !unanswered) || !live()) return;
+    if (paid) {
+      const after = unanswered ? "" : "_after_move";
+      void this.host.refreshAfterWrite("waiting", `refresh.waiting${after}`);
+      void this.host.refreshAfterWrite("held", `refresh.held${after}`);
+    }
+    if (unanswered) {
+      const { bills: read } = await this.host.loadPartyBills(undefined, false, false, false, true);
+      if (!live()) return;
+      if (read === null || read.some((bill) => bill.workingOrderId === billId)) {
+        this.host.errorKey = read === null ? "adjust.unconfirmed_unread" : "adjust.unconfirmed";
+        await this.host.refreshBillDraft();
+        return;
+      }
+      last = shownBills(read).length === 0;
+    }
     // The box finishes the table when its last bill, paid, has gone.
     if (paid && last) {
-      void this.host.refreshAfterWrite("held", "refresh.held_after_move");
       await this.host.onTableClosed(asked.source.partyId, asked.source.visit, asked.source.sent);
       return;
     }
     await this.host.refreshBillDraft();
     if (!live()) return;
-    if (!toTable) void this.host.refreshAfterWrite("held", "refresh.held_after_move");
+    if (!toTable && !paid) void this.host.refreshAfterWrite("held", "refresh.held_after_move");
     const floorRead = await this.host.refreshFloor();
     if (!live() || this.host.hasLeftOrder(billId, visit)) return;
     if (floorRead) this.host.rememberOrderParty();

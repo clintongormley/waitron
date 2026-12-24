@@ -3928,15 +3928,24 @@ describe("till-app: moving a bill", () => {
 
   describe("moving a paid bill to the counter", () => {
     const paid = { ...tabBill, status: "settled" as const, outstanding: "0.00" };
-    /** Bill 1 paid and moved, beside `others`; `after` is what the box answers once it has moved. */
-    async function movePaid(others: PartyBill[], after: () => Promise<PartyBill[]>) {
+    /** Bill 1 paid and moved, beside `others`; `after` is what the box answers once it has been
+     * asked. With `lost`, the answer to the move itself never arrives. */
+    async function movePaid(
+      others: PartyBill[],
+      after: () => Promise<PartyBill[]>,
+      { lost = false, listsFail = false, floorAfter = [table4, table7, table9] } = {},
+    ) {
       const bills = vi.fn().mockResolvedValue([paid, ...others]);
       const askOrderDeadEnds = vi.fn();
+      const { other, getTablesState } = floorThat([table4, table7, table9], floorAfter);
       const { el } = await mountApp({
         getPartyBills: bills,
         askOrderDeadEnds,
+        getTablesState,
         moveBill: vi.fn(async () => {
           bills.mockImplementation(after);
+          other.acted = true;
+          if (lost) throw new TypeError("Failed to fetch");
           return { partyId: null, billId: "wo-4" };
         }),
       });
@@ -3948,12 +3957,15 @@ describe("till-app: moving a bill", () => {
           (read) => vi.mocked(read).mock.calls.length,
         );
       const before = reads();
+      if (listsFail)
+        for (const read of [api.listWorkingOrders, api.listCounterWaiting])
+          vi.mocked(read).mockRejectedValue(new TypeError("Failed to fetch"));
       emit(tableOrder(el)!, "move-bill", { to: { counter: true } });
       await flush(el, 6);
 
       expect(api.moveBill).toHaveBeenCalledExactlyOnceWith(
         "wo-4",
-        { counter: { zoneId: zone.id } },
+        { counter: { zoneId: null } },
         {
           expectedPartyRevision: 3,
           partyId: "v1",
@@ -3962,7 +3974,6 @@ describe("till-app: moving a bill", () => {
       );
       expect(askOrderDeadEnds).not.toHaveBeenCalled();
       expect(reads()).toEqual(before.map((count) => count + 1));
-      expect(banner(el)).toBeNull();
       return el;
     }
 
@@ -3973,14 +3984,107 @@ describe("till-app: moving a bill", () => {
       expect(tableOrder(el)).toBeNull();
       expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull();
       expect(ended).not.toHaveBeenCalled();
+      expect(banner(el)).toBeNull();
     });
 
     it("stays at the table on the bill left there", async () => {
       const el = await movePaid([checkBill], async () => [checkBill]);
 
+      expect(banner(el)).toBeNull();
+
       expect(tableOrder(el)!.orderId).toBe("wo-check");
       expect(tableOrder(el)!.bills).toEqual([checkBill]);
     });
+
+    it("leaves the table when the move's answer is lost and the last bill has gone", async () => {
+      const abandoned: PartyBill = { ...checkBill, status: "abandoned" };
+      const el = await movePaid([abandoned], async () => [abandoned], {
+        lost: true,
+        floorAfter: [table(), table7, table9],
+      });
+
+      expect(tableOrder(el)).toBeNull();
+      expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull();
+      expect(banner(el)).toBeNull();
+    });
+
+    it.each([
+      ["left there", [checkBill]],
+      ["another till has added since", []],
+    ])(
+      "goes to the bill %s when the move's answer is lost and the bill has gone",
+      async (_, others) => {
+        const el = await movePaid(others, async () => [checkBill], { lost: true });
+
+        expect(tableOrder(el)!.orderId).toBe("wo-check");
+        expect(tableOrder(el)!.bills).toEqual([checkBill]);
+        expect(api.getTabLines).toHaveBeenLastCalledWith("wo-check");
+        expect(banner(el)).toBeNull();
+      },
+    );
+
+    it("stays on the bill when the move's answer is lost and the bill is still there", async () => {
+      const el = await movePaid([checkBill], async () => [paid, checkBill], { lost: true });
+
+      expect(tableOrder(el)!.orderId).toBe("wo-4");
+      expect(tableOrder(el)!.bills).toEqual([paid, checkBill]);
+      expect(banner(el)!.textContent).toContain(t("adjust.unconfirmed"));
+    });
+
+    it("says only that the lists could not refresh when they fail after a lost answer", async () => {
+      const el = await movePaid([checkBill], async () => [paid, checkBill], {
+        lost: true,
+        listsFail: true,
+      });
+
+      const notice = el.shadowRoot!.querySelector('[data-refresh-notice="both"] .refresh-message');
+      expect(notice!.textContent!.trim()).toBe(t("refresh.both"));
+    });
+
+    it("stays on the bill, saying it may have moved, when its answer is lost and the bills cannot be read", async () => {
+      const el = await movePaid(
+        [checkBill],
+        () => Promise.reject(new TypeError("Failed to fetch")),
+        { lost: true },
+      );
+
+      expect(tableOrder(el)!.orderId).toBe("wo-4");
+      expect(tableOrder(el)!.bills).toEqual([paid, checkBill]);
+      expect(banner(el)!.textContent).toContain(t("adjust.unconfirmed_unread"));
+      expect(banner(el)!.textContent).not.toContain(t("adjust.unconfirmed"));
+    });
+
+    it.each([
+      ["gone", []],
+      ["still there", [paid]],
+    ])(
+      "leaves another table on screen when it was opened while a lost move's bills were read: bill %s",
+      async (_, left) => {
+        const bill7: PartyBill = { ...tabBill, workingOrderId: "wo-7", partyId: "v7" };
+        let release: (bills: PartyBill[]) => void = () => undefined;
+        const el = await movePaid(
+          [],
+          () => new Promise<PartyBill[]>((resolve) => (release = resolve)),
+          { lost: true },
+        );
+        const answer = release;
+        vi.mocked(api.getPartyBills).mockResolvedValue([bill7]);
+        emit(tableOrder(el)!, "back-to-floor");
+        await waitForTableExit(el);
+        await flush(el);
+        emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
+        await flush(el);
+        expect(tableOrder(el)!.orderId).toBe("wo-7");
+
+        answer(left);
+        await flush(el);
+
+        expect(tableOrder(el)!.orderId).toBe("wo-7");
+        expect(tableOrder(el)!.party!.id).toBe("v7");
+        expect(tableOrder(el)!.bills).toEqual([bill7]);
+        expect(banner(el)).toBeNull();
+      },
+    );
   });
 
   it("sends that it read a free table free, and stays with the party", async () => {
