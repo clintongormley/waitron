@@ -1,0 +1,143 @@
+# A2353 · Finish table gives back an unserved dish worth more than the last payment
+
+Branch `fix/c-a2353-finish-unserved-dish`, on #7055 (A2333, `d515721c7b`). One pull request. FISCAL (`bill-refunds.ts` matches `fiscal-paths.txt`): lane C's fiscal reader reads it, the owner lands it.
+"Ran" = I ran it, on that head or on a prototype since removed. "Read" = code only. Everything behind a "ran" is in `receipts/a2353/`: `prototype-product.diff`, `probes/`, `base-server.txt`, `proto-server.txt`, `pictures/`.
+
+## Reuse search
+
+Searched `apps/server/src`, `apps/till/src`, `docs` in this worktree with `rg` for `bill.overpaid`, `exceeds_bill`, `closeSettledReopenedBill`, `refundDestinations`, `excessShares`, `reopenedOverpaid`, `finishRefunds`, `openOverpaid`, `finish_overpaid`, `uw_left`, `hasTicket`, `cancellationTenders`, `keep-as-tip`.
+
+| Found | Used? |
+| --- | --- |
+| Refund of a payment on account on a reopened bill, whose close files both corrections (A2333, `bill-refunds.ts:344-364`) | **As is.** It already does the money and the filing |
+| `reopenedOverpaid`: what a reopened bill holds over its total | **As is** |
+| `refundDestinations.overpaid` (`bill-balance.ts:237`): the ways offered, one press over several payments | **Extended** to payments on account, on a reopened bill |
+| Refund window: one press in cash for several payments, one tile per card, "€14.45 left to refund." | **As is** |
+| Finish sheet "Bill 1 is overpaid by €7.80.", with Refund and Finish table (`finish-table.ts:236-413`) | **As is**, opened from one more place |
+| `refundableOf`, `refundOffered`, `refundMethodAllowed` | **As is**, for the amount Finish offers |
+| `bill.overpaid_changed` and its words | **As is**, for the second till |
+| A2327: refund on a printed, unpaid bill | Not used: this bill is paid and reopened |
+| Lane F's plan 3a-ii (till refund over a payment on account, not built) | Partly delivered here. Left to F: the "Paid in advance" row and its drawing |
+
+**Current design:** one-refund-window spec, O17 and §4 row 6b (owner, 8 Dec 2026), O19 (owner, 14 Dec 2026), frame `4-refund`, and its newer drawings `~/waitron-campaign-h/receipts/a2256/revision-2/` (owner, 22 Dec 2026, "Yes, build it"), which DESIGN.md's Refunds entry lists for the refund window; Finish sheet from DESIGN.md's Finish table entry. **Pieces used:** `finish-table-dialog.ts`, `finish-overpaid-sheet.ts`, `bill-refund-dialog.ts`. **No new screen, button or sentence, so no drawing.**
+
+## Outcome
+
+Bill 28.90: 26.70 paid on account with its own receipt, then 2.20. A 7.80 dish was never served.
+Staff press **Finish table**, then **Cancel and refund €7.80**, then **Refund €7.80**. The table closes by itself. That is as many presses as an ordinary bill needs today; I read "one press" as the one **Refund** press (question 1).
+With two cards, each needing part, the window shows what is left after this refund, and the Finish sheet then offers the rest.
+
+## Should this exist?
+
+Yes. Today nothing goes back and the table cannot be finished with the refund. Nothing is stored in a new way: no table, column, error code or sentence. **Simpler, rejected:** offering only 2.20 (wrong amount), "Cancel, still charge" (refused by the watcher), and letting the bill close below its payments on account (it would need an invoice under zero).
+
+## Cause (ran)
+
+1. **Box.** Finish reopens the bill, takes the dish off and closes it in one step. The close cannot issue a 21.10 bill holding 26.70 on account: `advance-deduction.ts:90`, renamed `bill.overpaid` at `bill-reopen-change.ts:164`. All of Finish is undone. The limit is exact: 21.10 on account passes, 21.11 is refused.
+2. **Till.** The 2.20 offered counts only the payments on the bill's own receipt (`finish-table.ts:461`).
+3. **Box.** The balance never offers a payment on account as a way to refund (`bill-balance.ts:248`).
+
+## Route
+
+1. **Finish on the box** (`finish-party-service.ts`). After taking the dishes off, if the bill comes to less than its payments on account, it stays reopened and the table stays open. The answer is `state: "open"` with the amount. Every other bill closes as today.
+2. **Ways offered** (`bill-balance.ts`). On a reopened bill whose ordinary payments cannot cover the extra, payments on account count too, in this order (watcher, 24 December 12:02): one ordinary payment that holds the whole extra; if none, one payment on account that holds it all; if neither, ordinary payments first, then payments on account for the rest. Here all 7.80 comes from the 26.70. **The prototype sorts them all by size instead, so it is not to be copied here.** A booking's payment never counts.
+3. **Amount offered** (till). Add what the bill's payments on account can still give back on this device.
+4. **After Finish** (till). On `open`, open Refund for that bill, or the Finish sheet if several bills hold extra. When nothing is left, finish the table without another press.
+5. **Keep as tip** is hidden while the extra lies on a payment on account: the box refuses it today (`bill.below_advances`, ran).
+6. **Second till** (`bill-refunds.ts`, 6 lines). A refund of extra that is already gone answers `bill.overpaid_changed`, "What this bill was paid over its total has changed.", instead of a sentence about dishes and goodwill.
+7. `finish-table.ts` has 998 lines and the limit is 1,000, so the refund sums in `#readFinishDishes` move to `finish-table-pricing.ts` first, unchanged.
+
+**What is filed** when all 7.80 comes from the payment on account: its receipt goes from 26.70 to 18.90, and the bill's own stays 2.20 with a correction of 0.00 (ran, `base-a2346-probe.txt`, by hand on today's code).
+
+## If something fails
+
+| What happens | Result |
+| --- | --- |
+| Refund window closed without refunding | Table open, bill 7.80 over, nothing filed: 28.90 kept and declared (ran, box). The Finish sheet offers Refund (ran, till) |
+| Card declined | Nothing moved; the same ways are offered again (ran, box) |
+| Card with no answer | Finish waits, with "still waiting for the card provider" and Try again. Once the box finds the refund, the bill closes and Finish works (ran, box and till separately) |
+| Hand-keyed card | "Refunded on the terminal", as today (ran) |
+| Filing refused after the money went back | Money goes back once, an alert is raised, the bill stays open, and the box files on its next pass. Until then money kept is 21.10 and declared 28.90; after it, both 21.10 (ran). The till closes the sheet and shows the refund on the order (ran) |
+| Paid yesterday | Works with an administrator's approval (ran). Asking for that approval is today's code (read) |
+| Person without the right to refund | The window's own PIN step, as today (read) |
+| Same Finish press twice, or same refund press twice, even after the table closed | Same answer, card asked once (ran) |
+| Two tills refund 7.80 at once | 7.80 once; the other is told the amount changed (ran) |
+| Another till finishes from an old screen | `party.out_of_date` (ran) |
+| Nobody refunds before the day close | The day close skips a bill that already has a receipt (`isDue`, `close-of-day.ts`, read). So the table stays open, with 28.90 kept and 28.90 declared, until someone refunds |
+
+A2349 leaves the bill's own Refund out of `refundsSeen`, so nothing here has to send it (read, its plan). Check again when it lands.
+
+## Cases (all ran on the box; the base refused with `bill.overpaid` unless noted)
+
+The totals ran on the prototype. The splits over several payments below follow the watcher's order and have not run: the build's tests prove them.
+
+| Paid | Not served | Prototype: refund | Kept = declared |
+| --- | --- | --- | --- |
+| 26.70 on account + 2.20, cash | 7.80 | 7.80, one press | 21.10 |
+| the same, 26.70 hand-keyed: back to card, or in cash | 7.80 | 7.80, one press | 21.10 |
+| the same, both on a card reader | 7.80 | 7.80, one press | 21.10 |
+| the same, both by phone (see Limits) | 7.80 | 7.80, one press | 21.10 |
+| 14.45 on account + 14.45, cash, or two cards refunded in cash | 18.90 | 14.45 ordinary + 4.45 on account, one press | 10.00 |
+| two card readers, back to each card | 18.90 | 14.45 ordinary, then 4.45 on account: two presses | 10.00 |
+| the same, a part kept as a tip | 18.90 | to be run again in the new order: Keep is hidden while the extra lies on a payment on account | 10.00 plus the tip |
+| 10.00 + 10.00 on account + 8.90, cash | 18.90 | 8.90 ordinary + 10.00 on account, one press; one advance receipt corrected, not two (the prototype got this wrong: it needs its own test) | 10.00 |
+| 28.00 on account + 0.90, cash | everything | 28.90, one press | 0.00 |
+| set menu, 19.00 on account + 2.00 | 19.00 of it | 19.00 offered, as the price check said; refund not pressed | not checked |
+| two bills at one table, one of them ordinary | 7.80 on each | 7.80 on each, then Finish closes the table | 21.10 each |
+| booking 1,000.00 + 300.00 on account + 100.00 (base: `advance.exceeds_bill`) | 350.00 | 100.00 ordinary + 250.00 on account, one press | 1,050.00 |
+| the same booking | everything | refused `advance.exceeds_bill`, on the base too | unchanged |
+| **Must not change:** 26.70 ordinary + 2.20; 20.00 on account + 8.90 | 7.80 | as on the base: closes, then 7.80 | 21.10 |
+
+On the till, against made-up box answers: 7.80 offered, one Refund press and the table closes; window closed; no answer; filing refused; two hand-keyed cards (ran, 5 cases).
+
+## Tests, failing first
+
+- `finish-party-advances.test.ts` (new, box): the table above, each checking money kept, money declared, both corrections, the bill, the table and the chain check. Plus Finish's own answers: `open`, the same Finish press twice, two bills, booking, set menu to the end. A declined card, no answer, a refused filing and a repeated refund press are not repeated here: `reopened-advance-refund.test.ts` covers them on the same refund route.
+- In the same file, the balance: payments on account offered only on a reopened bill and only when ordinary money falls short; a booking's never.
+- Till, in `till-app-parties-closing.test.ts`: the five cases above; two bills; a device that may not refund that card. `bill-money-notice.test.ts` and the Finish sheet: Keep hidden.
+- **Proof by deletion:** remove each of steps 1, 2, 3 and 6, and see its test fail.
+
+**Changed test checks: none expected.** With the prototype, 59 box test files (1,503 tests) and 16 till files (1,069 tests) passed unedited (ran). Two small changes came after those runs: step 6, then checked with 7 refund and reopening files, and the till's way out after a refused filing, then checked with `till-app-parties-closing.test.ts` only. All passed. No golden huella, `inmutabilidad` or `packages/fiscal*` file is touched.
+
+## Tasks
+
+1. Box: steps 1, 2 and 6, with their tests.
+2. Till: step 7's move alone, no test edited. Then steps 3, 4 and 5, with their tests.
+3. Walk it on the practice venue, till against box: cash, reader and two cards, at 390 px and wide, in Spanish and English. Pictures to lane P. Update `docs/backlog*`. Dated notes: on the payment order at frame 4 of `docs/superpowers/specs/2026-12-08-one-refund-window-design.md`; and in lane F's plan, replacing 3a-ii's "cash, newest card, then advances" and its 5.00 + 4.00 example, and saying Keep as tip stays hidden here only until 3c, because the owner's 20 December rule offers it wherever Refund is.
+
+**One pull request.** The prototype adds 106 product lines. The box part cannot land first: today's till would read `open` as closed and leave the table. After #7026 (A2313, on `main`) this branch needs a rebase in `finish-party-service.ts`, `bill-balance.ts` and `bill-refunds.ts`; the Dashboard's refunds only take closed bills, so step 2 does not reach them (read).
+
+## Limits
+
+- **Phone payments at a table are not on this base** (lane I's branches). I took reader payments and changed their rows to a guest's, with the database guard lifted. That tests the refund, not SumUp and not how a phone payment is taken.
+- The till was never run against a real box, and the two-bill sheet was not run on the till.
+- After a refused filing, pressing Finish by hand says "A bill for this table is still unpaid." until the box files. That is today's sentence for any open bill (question 3).
+- While a card refund has no answer, the sheet shows Refund and Keep greyed.
+- A device that may not refund to a card still offers less at Finish than the bill is over, as today.
+- A booking payment larger than what was served still blocks Finish.
+
+## Decided by the watcher, 24 December 12:02 (plan cleared; `receipts/a2353/watcher-read.txt`)
+
+1. "One press" is the one **Refund** press after "Cancel and refund €7.80".
+2. One payment that can hold it all, first an ordinary one, then one on account: 7.80 from the 26.70. No owner question; say it in one line when this goes to the owner for landing (their example of 22 December, #6820, had no payment on account).
+3. The "still unpaid" sentence after a refused filing stays.
+
+## Landing: A2353 Finish table and payments on account
+
+Land-check:
+product: 100-200
+tests: 200-400
+files:
+- apps/server/src/finish-party-*
+- apps/server/src/bill-balance*
+- apps/server/src/bill-refunds*
+- apps/server/src/testing/advance-bills.ts
+- apps/till/src/api/finish-table-types.ts
+- apps/till/src/screens/finish-table*
+- apps/till/src/screens/bill-money-notice*
+- apps/till/src/widgets/finish-overpaid-sheet*
+- apps/till/src/till-app-parties-closing.test.ts
+- docs/backlog*
+- docs/superpowers/plans/2026-12-08-f-overpaid-advance-correction.md
+- docs/superpowers/plans/2026-12-24-c-a2353-finish-unserved-dish.md
+- docs/superpowers/specs/2026-12-08-one-refund-window-design.md
