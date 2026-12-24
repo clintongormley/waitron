@@ -77,7 +77,8 @@ useVenueDb({
 });
 
 const venue = () => v.venue;
-const { pay, refund, settledCardBill, discountDish, tenderRefundsOf } = settledBillSteps(venue);
+const { pay, refund, settledCardBill, discountDish, reopenedWithDiscount, tenderRefundsOf } =
+  settledBillSteps(venue);
 const { ok, sendDish, ownSale, correctivesOf, reopeningsOf, printersOf, emailedTo, email } =
   reopenedSettleSteps(() => v);
 
@@ -258,15 +259,20 @@ describe("Finish table's Cancel and refund, telling the till about the corrected
     expect(correctivesOf(saleId)).toHaveLength(1);
   });
 
-  /** The correction Finish only listed for a bill, on a till then given a printer; `reprint` presses
-   * Print again and prints what it queued. */
-  async function listedCorrection(full = false) {
+  /** The correction Finish, or a refund of a reopened bill's extra, only listed, on a till then given
+   * a printer; `press` sends the same again and `reprint` prints what Print again queued. */
+  async function listedCorrection(full = false, byRefund = false) {
     const bill = await seatedWith(venue(), "Octopus", "Croquettes");
     if (full) await chooseFullInvoice(venue(), bill.tabId);
-    await pay(bill.tabId, "cash", "30.00");
+    const paid = await pay(bill.tabId, "cash", "30.00");
+    const own = await ownSale(bill.tabId);
+    if (byRefund) await reopenedWithDiscount(bill.tabId);
     await takeTheTillsPrinter(venue());
-    const { json } = await (await finishOf(bill))();
-    const { saleId } = (json.refunds as { receiptListed: { saleId: string } }[])[0]!.receiptListed;
+    const extra = { overpaid: true as const, app: till(), submissionId: randomUUID() };
+    const press = byRefund ? () => refund(bill.tabId, paid, "9.50", extra) : await finishOf(bill);
+    const first = (await press()).json.receipt;
+    const { id: saleId } = correctivesOf(own)[0]!;
+    if (byRefund) expect(first).toEqual({ way: "listed", saleId });
     const { id: receiptPrinterId } = await receiptPrinter(venue());
     const { db, deviceId, cookie } = venue();
     await db.update(devices).set({ receiptPrinterId }).where(eq(devices.id, deviceId));
@@ -278,18 +284,21 @@ describe("Finish table's Cancel and refund, telling the till about the corrected
       const marked = decodeTicket(job!.payload).includes("DUPLICADO");
       return { saleId: job!.saleId, copy: job!.receiptCopy, marked, audits };
     };
-    return { saleId, reprint };
+    return { saleId, reprint, press };
   }
   const paper = (saleId: string, copy: boolean) => ({ saleId, copy, marked: copy, audits: +copy });
 
   it.each([false, true])(
-    "prints a correction it only listed as the original, then as copies (full invoice: %s)",
+    "prints a correction only listed as the original, then as copies (full invoice: %s)",
     async (full) => {
-      const { saleId, reprint } = await listedCorrection(full);
-      expect(await alertsOf(venue(), saleId)).toEqual(["failed"]);
-      expect(await reprint()).toEqual(paper(saleId, false));
-      expect(await alertsOf(venue(), saleId)).toEqual([]);
-      expect(await reprint()).toEqual(paper(saleId, true));
+      for (const byRefund of [false, true]) {
+        const { saleId, reprint, press } = await listedCorrection(full, byRefund);
+        expect(await alertsOf(venue(), saleId)).toEqual(["failed"]);
+        expect(await reprint()).toEqual(paper(saleId, false));
+        expect(await alertsOf(venue(), saleId)).toEqual([]);
+        if (byRefund) expect((await press()).json.receipt).toEqual({ way: "listed", saleId });
+        expect(await reprint()).toEqual(paper(saleId, true));
+      }
     },
   );
 

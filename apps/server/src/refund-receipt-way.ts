@@ -9,9 +9,9 @@ import type { RequestEffects } from "./trading-context.js";
 import "./errors.js";
 
 /** What the box did with the corrected or first receipt a refund filed; `listed` is not delivered, under
- * Alerts. */
+ * Alerts, with the sale of a correction. */
 export type RefundReceipt =
-  { way: "emailed"; recipient: string } | { way: "printed" } | { way: "listed" };
+  { way: "emailed"; recipient: string } | { way: "printed" } | { way: "listed"; saleId?: string };
 
 /** A refund request's `receipt`, as the choice for `billId`'s corrected receipt; none when absent. */
 export function parseRefundReceiptWay(
@@ -45,8 +45,10 @@ export async function readRefundReceipt(
     reopening.closedAt !== null &&
     completedAt >= reopening.reopenedAt &&
     completedAt <= reopening.closedAt
-  )
-    return deliveryOfCorrection(tx, reopening);
+  ) {
+    const sent = await deliveryOfCorrection(tx, reopening);
+    return sent?.way === "listed" ? { ...sent, saleId: reopening.correctiveSaleId! } : sent;
+  }
   const [first] = await tx
     .select({ id: sales.id })
     .from(sales)

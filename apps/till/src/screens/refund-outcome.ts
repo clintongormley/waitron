@@ -86,12 +86,8 @@ export function refundMessage({ found }: BillRefunding, did: string, why?: strin
 }
 
 /** Whether staff have yet to be told that the document is listed as not delivered. */
-function tellsUndelivered(
-  { receipt: chosen }: BillRefunding,
-  did: BillRefundResult["receipt"],
-  mayPrint: boolean,
-): boolean {
-  if (did?.way !== "listed" || chosen === "none") return false;
+function tellsUndelivered({ receipt: chosen }: BillRefunding, mayPrint: boolean): boolean {
+  if (chosen === "none") return false;
   // A till that may not print is told unless the sheet offered it an address, left blank.
   return mayPrint || chosen?.medium !== "print";
 }
@@ -133,18 +129,18 @@ export async function undeliveredDocument(
   actions: RefundActions,
 ) {
   const { api, operatorSession, mayPrintReceipt: mayPrint } = actions;
-  if (!tellsUndelivered(open, await delivered, mayPrint)) return {};
+  const did = await delivered;
+  if (did?.way !== "listed" || !tellsUndelivered(open, mayPrint)) return {};
   const ticket = await readPendingTicket(api, open.billId);
   if (api !== actions.api || operatorSession !== actions.operatorSession) return {};
   const why = undeliveredText(open, ticket, mayPrint, app.equipment());
   const moved = open.surface === "table" && !open.found && actions.activeTabId !== open.billId;
   if (ticket === null || moved) return { why };
-  const due = open.found?.receiptListed;
+  const saleId = open.found?.receiptListed?.saleId ?? did.saleId;
   const printer = app.equipment()?.roles.find(({ role }) => role === "receipt")?.resolved;
-  const send = () => (due ? api.reprintTransaction(due.saleId) : api.printReceipt(open.billId));
-  // No answer names a correction the refund itself filed, so nothing can ask for its print.
+  const send = () => (saleId ? api.reprintTransaction(saleId) : api.printReceipt(open.billId));
   const print = printer?.available &&
-    (due || (prior && !prior.saleId)) && { print: { on: printer.name, send } };
+    (saleId || (prior && !prior.saleId)) && { print: { on: printer.name, send } };
   const show = (startsSale = false) =>
     app.showDocument(open.billId, ticket, {
       surface: open.surface,

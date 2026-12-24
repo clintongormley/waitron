@@ -973,6 +973,17 @@ it("prints from its window a bill's first document the box could not deliver", a
   expect(printReceipt.mock.calls).toEqual([["wo-4", { ifOwed: true }], ["wo-4"], ["wo-4"]]);
 });
 
+it.each([undefined, "R4" as const])("prints a refund's listed correction (%s)", async (type) => {
+  const refundBillPayment = answering({ way: "listed", saleId: "sale-corrected" });
+  const { el, api } = await openApp({ ...listedReads(type), ...given(), refundBillPayment });
+  await openRefund(el);
+  await refundAndClose(el);
+  await expect.poll(() => text(printOn(el))).toBe("Print on Barra");
+  printOn(el)!.click();
+  await expect.poll(() => said(el)).toBe("");
+  expect(vi.mocked(api.reprintTransaction).mock.calls).toEqual([["sale-corrected"]]);
+});
+
 it.each([
   ["with its printer switched off", given({ available: false })],
   ["that may not print", { ...given(), getTill: mayNotPrint }],
