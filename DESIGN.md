@@ -1406,7 +1406,7 @@ file alone is in `docs/superpowers/specs/`.
 - **Account settings is one window:** Edit swaps Your details' rows for the form under the same title and tabs, never in a second window, and Cancel and Save take the place of Close and Edit in the window's foot. A refused save's message sits in that foot, above the buttons; the privacy notice, where the venue has one, stays above the foot. The window's top edge, title and tabs stay in place when the tab changes or Edit opens; only the bottom edge moves. Changing tab with unsaved edits asks first. Its smaller forms, such as Change PIN, open in their own window with their own foot. (Frames `d2`, `d2b`, `d3` of `mockups/2026-12-11-a2010-account-section/`, owner, 11 Dec 2026; the unsaved-edits question, and the refusal in the foot, the watcher, 16 Dec 2026; built in #6169.)
 - **A till sheet's surface:** the surface colour (white, or dark in the dark theme), solid, with a 1px `--wt-color-border` line over its top and down its sides. A wide panel not joined to the bar, and a centred window, have the line on all four sides.
 - **Grab bar and shadow:** a sheet that rises from the bottom has a grab bar at every width, 10px under its line (`--wt-menu-sheet-handle-gap`), and the till sheet shadow. A wide panel joined to the bar has that shadow and no grab bar. A wide panel placed by its button or row, and a centred window, have Shadow 2 and no grab bar.
-- **Behind a till sheet:** the screen is frosted, not dimmed (Elevation & Depth, Frost). On a tablet or till, a sheet opened from the order column frosts that column only; the menu and the line between them stay clear, and the shadow of a sheet inside the column stops at that line.
+- **Behind a till sheet:** the screen is frosted, not dimmed (Elevation & Depth, Frost). On a tablet or till, a sheet opened from the order column frosts that column only; the menu and the line between them stay clear, and the shadow of a sheet inside the column stops at that line. The reader-and-printer sheet opened from the centred Refund window frosts the whole screen.
 - **What this covers:** every `wt-step-sheet`, every `wt-row-actions bottom-sheet`, the phone's Menu, and the three windows that rise from the bottom: clocking out, a manager's PIN where it rises, and a dish's options beside the order column. On a tablet or till, Finish, Handed over and Refund for an overpaid bill stay centred and frost the whole screen. There too, an approver's PIN window opened over a discount question is an ordinary window: centred in the order column, with the scrim over the whole screen.
 - **Owner decision, a till sheet's look:** 9 Dec 2026; the drawings, 10 Dec 2026 (A1975). The three rising windows and the approver's PIN window: the watcher, 12 Dec 2026 ([receipts](docs/developers/design-decisions.md#pop-ups-sheets-and-dialogs)).
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 1 (sheets are the till's only; panel continuous with the bar) and Round 11 (delete asks; Undo for unsaved); the last row, the header and the order column, 9 Dec 2026 (`2026-12-09-phone-order-screen-quieter-design.md` §3, §10) ([receipts](docs/developers/design-decisions.md#pop-ups-sheets-and-dialogs)).
@@ -2867,17 +2867,43 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   "After a press (Recommended)". The money first, then the window about the printer: owner, 24 Dec
   2026 10:23, "Give it back, then say so (Recommended)". The rest is from the plan and lane P's
   reads, not owner decisions; A2011, #6981 and #7012.)
+  **Reader and printer on the Refund window:** Pay's reader-and-printer button stands at the right
+  of the title, level with ✕ and 14 px from it at every width; on the refund of one payment, which
+  has no ✕, it ends the title row, 6 px in from the text's right edge, as on Defer payment. It shows
+  the crossed-out printer from the start when no receipt printer is assigned, and is off while the
+  refund is sent. It opens Pay's own sheet over the window. However that sheet is closed, only it
+  closes, and the amount, the way to refund and any choice and address still shown are kept. On a
+  tablet or till, over the centred window, the sheet opens from the button and the whole screen is
+  frosted; on the refund of one payment it stays in the order column. Once a printer is picked,
+  "Print receipt | Email receipt" goes and the receipt prints, with nothing more said. The choice
+  stays when the last receipt was emailed, or when Finish table has already issued the correction.
+  What a sticker did shows at the top of the window; a refused sticker is the red line above Cancel
+  and Refund. After Finish table, Print receipt, or Print invoice for a full invoice's correction,
+  prints that document as the original on the printer picked, and no window opens. When a refund's
+  document could not go, whether Finish table or the refund itself filed it, Customer document says
+  "Receipt could not print", "Printing failed.", "Receipt not sent" or "Invoice correction not
+  delivered" on one red line, and offers "Print on Bar printer" above Send by email, 8 px apart,
+  while a printer can print. A correction's first paper from there is the original; later ones say
+  DUPLICADO. Send by email is off while the print is being asked for. If the print is refused,
+  "Printing failed." takes the red line's place above the buttons; there is never a second one. Once
+  the print is taken, the red line and both buttons go, and the window says "Receipt printing", or
+  "The original is waiting to print." for a full invoice. Once an email is asked for they go too,
+  and the window says "Sending the receipt.", or "Sending the invoice.", then "Emailed to" and the
+  address. (Drawings `~/waitron-campaign-l/receipts/a2011/drawings/` `d2-refund-*`: owner, 22 Dec
+  2026 08:52, "Yes, build them (Recommended)". Picking a printer as built, and the first paper as
+  the original: owner, 24 Dec 2026 10:26, "Original, land it (Recommended)". The rest is lane N's
+  build and lane P's reads, not owner decisions; A2011, #7077.)
   **What a refund says when its window closes:** the refund's own sentence, "Refunded €9.50 in
   cash." («Devueltos 9,50 € en efectivo.») or "Refunded €9.50 to the card." («Devueltos 9,50 € a la
   tarjeta.»), always shows on the next screen, however the receipt went. On a table's order it
   stands under Paid. At the Counter, over the new sale, and on the Tables screen after Finish table,
   it is the message at the top, which stays until staff close it with ✕ or a press on it, or until
-  Pay opens. When Customer document opens, it is that window's first line, in the normal text
-  colour, above the red line; when the list of bills still to refund comes back, it is the list's
-  first line. It names an email address only for a corrected receipt that the box sent to an address
-  staff had not seen. (The words: owner, 24 Dec 2026 10:24, "Yes, but don't say hand it over in
-  cash. Say refunded €9.50 in cash." Where they show: lane P's reads, not an owner decision; A2011,
-  #7012.)
+  Pay or another Refund window opens. When Customer document opens, it is that window's first line,
+  in the normal text colour, above the red line; when the list of bills still to refund comes back,
+  it is the list's first line. It names an email address only for a corrected receipt that the box
+  sent to an address staff had not seen. (The words: owner, 24 Dec 2026 10:24, "Yes, but don't say
+  hand it over in cash. Say refunded €9.50 in cash." Where they show: lane P's reads, not an owner
+  decision; A2011, #7012.)
   Next works until its first press. Pressed with no dish ticked under Which dishes? (marked *, in
   the same small muted label as Why and Refund), it puts 'Choose at least one item.' in red under
   the list, moves the cursor to the list, whose focus ring runs 4 px round it, and greys Next until a
@@ -3648,6 +3674,37 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   `check-en-390-light` and `done-open-en-390-light`; built in #6912. They win over `a-check-*` for
   the lines under the date only. The grey lines that `done-*` draw under Dashboard and Point of Sale,
   and under Box after a failed start, are left out (A2332, #7011).
+- **The recovery pack's paper:** `~/waitron-campaign-c/receipts/a2309/drawings-3/`, `pack-*`; as
+  built in #6987, in five languages, `built-3/` and `built-3b/`. One A4 page, in this order: the
+  master key, its QR code and, when there is one, the Waitron Cloud one, "If the box has failed or
+  is lost" with five steps, then "Where your copies were on" the date. The continuous copy is the
+  first row, as on Join or recover. Every row has a label. A copy that can be opened says which
+  button to choose; the box's own folder says its copies are lost with the box. The scheduled
+  copies' own storage is called "off-box storage" («almacenamiento fuera del servidor»). Labels are
+  in the ordinary font and storage values in the equal-width one. With no address the line is
+  "Storage: Amazon S3". A folder with spaces at its ends prints with a slash on each side ("/ shop
+  /"), which the restore page accepts as printed. Places print at 9.5 points and steps at 10.5; to
+  fit, the page's text shrinks together, never under 8, while the master key stays at 14. A value is
+  never cut or changed. When the places cannot be printed, one sentence stands in their place and
+  the key, codes and steps stay: "The places could not be read when this pack was made.", "The
+  places are too long to print." or "The places have characters that cannot be printed here." With
+  no copies it says "No copies were set up when this pack was made. Once they are, print a new pack
+  from Backups." When the only copies are in the box's folder, it also says "There is no copy away
+  from the box." It never holds a storage password or access key. Owner, 23 Dec 2026 16:03, on
+  `pack-both-en` and `pack-setup-en`: "Yes, build it (Recommended)". The built paper: owner, 24 Dec
+  2026 13:26, "Yes, land it (Recommended)". The sizes, the slashes and the exact words of the
+  sentences for places that cannot be printed: lane P's reads, not an owner decision (A2309).
+- **The Recovery pack card's line about the copies:**
+  `~/waitron-campaign-c/receipts/a2309/built-3/`, `card-*`, and `built-3b/`, `card-unreadable-*`;
+  built in #6987. It is the card's own status line, with the warning edge. When copies are set up
+  and the last pack does not say where they are now, it says in bold that the pack is out of date
+  and why, then "Print the recovery pack." in ordinary weight; when the Waitron Cloud code is
+  missing too, one sentence gives both reasons. When the box cannot read its backup settings, it
+  says in ordinary weight "Recovery pack 1, made on 23 Dec: the box cannot read where your copies
+  are now." and asks for no print; when the Cloud code is missing too, only the Cloud sentence
+  shows. With no copies set up now, the copies are never a reason for "out of date". The out-of-date
+  line: owner, 24 Dec 2026 13:26, "Yes, land it (Recommended)"; the rest: lane P's reads, not an
+  owner decision (A2309).
 - **Form fields:** `mockups/2026-11-29-field-look/1-underlines.png` column b,
   `2-fill-variants.png` variant 3. Spec: `2026-11-29-field-look-design.md`. Approved 29 Nov.
 - **Report a problem, saved on the box, and Problem reports on Diagnostics:**
