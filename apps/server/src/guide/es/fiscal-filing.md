@@ -68,10 +68,11 @@ Cuando la AEAT rechazó una rectificación porque su fecha era futura, el caso n
 **Enviar el rectificativo** o, si corrige una factura completa, **Enviar la factura rectificativa**
 emite de nuevo la rectificación, con fecha de hoy.
 
-Cuando la hora del servidor es correcta, la AEAT tiene la factura y la cuenta está cerrada, Waitron
-lo hace por sí solo y lo indica en **Avisos**. Waitron espera a que lo hagas tú si la AEAT rechaza
-también la nueva o si, después de emitirse la rectificación rechazada, este servidor se ha restaurado
-desde una copia de seguridad o ha sustituido a otro servidor.
+Cuando la hora del servidor es correcta y la AEAT tiene la factura, Waitron lo hace por sí solo y lo
+indica en **Avisos**. Si la cuenta se ha reabierto, espera a que vuelva a cerrarse. Waitron espera a
+que lo hagas tú si la AEAT rechaza también la nueva o si, después de emitirse la rectificación
+rechazada, este servidor se ha restaurado desde una copia de seguridad o ha sustituido a otro
+servidor.
 
 Cuando la factura simplificada
 rechazada es el abono emitido al pasar un ticket a factura completa, Remisión a la AEAT solo

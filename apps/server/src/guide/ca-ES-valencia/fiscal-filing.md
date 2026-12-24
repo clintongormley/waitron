@@ -66,10 +66,11 @@ Si l’AEAT ha rebutjat una rectificació perquè tenia una data futura, el cas 
 **Envia el tiquet rectificatiu** o, si corregix una factura completa, **Envia la factura rectificativa**
 torna a emetre la rectificació, amb data d’hui.
 
-Quan l’hora del servidor és correcta, l’AEAT té la factura i el compte està tancat, Waitron ho fa
-automàticament i ho indica en la pàgina **Avisos**. Waitron espera que ho faces tu si l’AEAT també
-rebutja la nova o si, després que s’emetera la rectificació rebutjada, este servidor s’ha restaurat
-des d’una còpia de seguretat o ha substituït un altre servidor.
+Quan l’hora del servidor és correcta i l’AEAT té la factura, Waitron ho fa automàticament i ho
+indica en la pàgina **Avisos**. Si el compte s’ha reobert, espera que es torne a tancar. Waitron
+espera que ho faces tu si l’AEAT també rebutja la nova o si, després que s’emetera la rectificació
+rebutjada, este servidor s’ha restaurat des d’una còpia de seguretat o ha substituït un altre
+servidor.
 
 Si la factura simplificada rebutjada és l’abonament que es va emetre en convertir un tiquet en
 factura completa, Enviament fiscal només permet substituir l’abonament quan l’AEAT ja té el

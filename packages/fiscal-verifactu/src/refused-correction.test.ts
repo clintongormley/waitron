@@ -662,7 +662,7 @@ describe("issuing a refused correction again by itself", () => {
       async ({ billed }) => appendCancellation(suite.db, (await recordOf(billed)).id, 3),
     ],
     [
-      "the bill is open",
+      "the bill has been reopened",
       ({ billId, first }) => reopenBill(suite.db, { billId, versionId: first, staffId: personId }),
     ],
     [
