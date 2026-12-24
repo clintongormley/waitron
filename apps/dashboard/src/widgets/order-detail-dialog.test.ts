@@ -1503,14 +1503,16 @@ it.each(["allowed", "sign in", "remount", "stop", "changed"])(
   },
 );
 
-it("checks a waiting card refund by id and refreshes the payment history", async () => {
+it.each(["dashboard", "till"])("refreshes a pending %s refund", async (source) => {
+  const dashboard = source === "dashboard";
+  let tillCompleted = false;
   setLocale("en");
   const resolveOrderRefund = vi.fn(async () => ({ outcome: "completed" }));
   const api = {
     liveData: new LiveData(),
     getOrder: async () => ({ ...detail, row: { ...detail.row, status: "paid" } }),
     getOrderMoney: async () => {
-      const done = resolveOrderRefund.mock.calls.length > 0;
+      const done = tillCompleted || resolveOrderRefund.mock.calls.length > 0;
       return {
         total: "30.00",
         received: done ? "30.00" : "35.00",
@@ -1531,6 +1533,7 @@ it("checks a waiting card refund by id and refreshes the payment history", async
             refunds: [
               {
                 id: "refund-2",
+                ...(dashboard && { dashboard: true }),
                 state: done ? "completed" : "pending",
                 appliedAmount: "5.00",
                 tipAmount: "0.00",
@@ -1558,8 +1561,10 @@ it("checks a waiting card refund by id and refreshes the payment history", async
   expect(root.querySelector("[data-keep-tip]")).toBeNull();
   const check = root.querySelector<HTMLElement>("wt-form-actions wt-button:last-child");
   expect(check?.textContent?.trim()).toBe("Check again");
+  tillCompleted = !dashboard;
   check!.click();
   await expect.poll(() => root.textContent).not.toContain("Waiting for the card provider");
-  expect(resolveOrderRefund).toHaveBeenCalledExactlyOnceWith("bill-1", "refund-2");
+  if (dashboard) expect(resolveOrderRefund).toHaveBeenCalledExactlyOnceWith("bill-1", "refund-2");
+  else expect(resolveOrderRefund).not.toHaveBeenCalled();
   expect(root.querySelector("wt-form-actions")?.textContent).not.toContain("Check again");
 });

@@ -1068,6 +1068,16 @@ it("checks a lost card answer only for the matching bill and a permitted cashier
   const resolve = (cookie: string, order = billId) =>
     send(app, cookie, "POST", `/management-api/orders/${order}/refunds/${id}/resolve`, {});
   const viewer = await sessionHolding(venue.db, ["report.view"]);
+  expect(
+    await send(app, viewer.cookie, "GET", `/management-api/orders/${billId}/money`),
+  ).toMatchObject({
+    status: 200,
+    json: {
+      payments: expect.arrayContaining([
+        expect.objectContaining({ refunds: [expect.objectContaining({ id, dashboard: true })] }),
+      ]),
+    },
+  });
   expect(await resolve(viewer.cookie)).toMatchObject({
     status: 403,
     json: { code: "authorization.not_permitted", params: { permission: "payment.take" } },
@@ -1355,6 +1365,14 @@ it("keeps the day-close settlement and shows the extra until the card refund com
     json: { refund: { state: "pending" }, balance: { status: "settled" } },
   });
   expect(await tendersOfBill(venue, billId)).toMatchObject([{ method: "card", amount: 1000 }]);
+  const balance = await inTx(venue, (tx) =>
+    readBillBalance(tx, billId, { now: new Date(askedAt) }),
+  );
+  const pending = balance.payments
+    .flatMap((payment) => payment.refunds)
+    .find((row) => row.state === "pending");
+  expect(pending).toBeDefined();
+  expect(pending).not.toHaveProperty("dashboard");
   const settledAt = venue.db
     .select({ at: workingOrders.settledAt })
     .from(workingOrders)

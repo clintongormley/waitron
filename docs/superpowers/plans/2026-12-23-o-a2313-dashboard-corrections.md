@@ -155,6 +155,8 @@ files:
 
 ## PR 1b screen · Keep as tip and card refunds
 
+On 24 December at 01:18 the watcher cleared marking dashboard refunds in the balance. Check again asks the box to resolve only those refunds. For a till refund it refreshes the bill.
+
 Settled bills only. Only cards are offered until PR 1c, so a single card is plain text, not a choice, and with two the first listed is chosen, as on the till when Cash is not offered (`give-back-dialog.ts:309-320`). Until PR 1c a bill paid only in cash shows Keep as tip alone (03n), and the warning keeps "Settle them in Find a bill or receipt on a till".
 
 - Share the offer mapping from `give-back-lines.ts` (`refundChoices`,
@@ -197,6 +199,8 @@ files:
 - apps/dashboard/src/widgets/order-detail-dialog*.ts
 - apps/dashboard/src/widgets/order-money*.ts
 - apps/dashboard/src/widgets/overpaid-bills*.ts
+- apps/server/src/bill-balance.ts
+- apps/server/src/bill-refunds.card.test.ts
 - apps/server/src/guide/*/sales.md
 - apps/server/src/guide/*/table-service.md
 - apps/till/src/i18n/codes.ts

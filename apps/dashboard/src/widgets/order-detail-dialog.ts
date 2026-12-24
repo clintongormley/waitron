@@ -416,7 +416,10 @@ export class OrderDetailDialog extends LitElement {
     return html`<wt-button
       variant="primary"
       .loading=${this.settling}
-      @click=${() => void this.#settle({ id: this.orderId!, refundId: refund.id })}
+      @click=${() => {
+        if (refund.dashboard) void this.#settle({ id: this.orderId!, refundId: refund.id });
+        else this.api.liveData.invalidate([{ type: "refunds" }]);
+      }}
       >${t("payments.check_again")}</wt-button
     >`;
   }

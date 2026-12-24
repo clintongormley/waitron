@@ -70,6 +70,7 @@ import {
 
 /** Money given back from one bill payment, before its bill settled or through the tender it became. */
 export interface BillRefundView {
+  dashboard?: true;
   by?: string;
   keptTipAmount?: Decimal;
   method?: "cash";
@@ -419,6 +420,7 @@ function toView(
       : {}),
     refunds: own.map((refund) => ({
       ...toRefundView(refund, payment.method),
+      ...(refund.source === "dashboard" && { dashboard: true as const }),
       by: choices.names.get(refund.requestedBy)!,
       ...(refund.keptTipAmount && { keptTipAmount: centsToDecimal(refund.keptTipAmount) }),
     })),
