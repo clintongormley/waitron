@@ -160,6 +160,7 @@ export async function recordKitchenNotices(
       variantKitchenName: workingOrderLines.variantKitchenName,
       note: workingOrderLines.note,
       unitName: workingOrderLines.unitName,
+      hardwareUnit: workingOrderLines.hardwareUnit,
     })
     .from(workingOrderLines)
     .where(
@@ -219,6 +220,7 @@ export async function recordKitchenNotices(
         ticketItemId: ticketByLine.get(item.workingOrderLineId) ?? null,
         lineName: kitchenPresentationName(line),
         unitName: line.unitName,
+        hardwareUnit: line.hardwareUnit,
         soldInEach: soldInEach.has(line.id),
         quantity: quantities[index]!,
         note: line.note,

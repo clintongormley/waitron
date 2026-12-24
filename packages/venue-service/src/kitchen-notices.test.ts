@@ -490,6 +490,7 @@ describe("recordKitchenNotices", () => {
         name: "Octopus",
         descriptions: { en: "Galician octopus" },
         unitName: { en: "kg", "es-ES": "kilo" },
+        hardwareUnit: "kg",
         quantity: 500,
         unitPriceGross: 4400,
         lineTotal: 2200,
@@ -517,6 +518,9 @@ describe("recordKitchenNotices", () => {
         unitName: { en: "kg", "es-ES": "kilo" },
         quantity: thousandthsToDecimal(500),
       }),
+    ]);
+    expect(await db.select({ code: kitchenNotices.hardwareUnit }).from(kitchenNotices)).toEqual([
+      { code: "kg" },
     ]);
   });
 

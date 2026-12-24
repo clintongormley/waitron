@@ -98,6 +98,7 @@ const EXPECTED: Record<
       "kitchen_notices_allergy_block_ck",
       "kitchen_notices_allergy_kind_ck",
       "kitchen_notices_allergy_options_ck",
+      "kitchen_notices_hardware_unit_ck",
       "kitchen_notices_quantity_ck",
       "kitchen_notices_moved_to_ck",
       "kitchen_notices_rerouted_to_ck",
