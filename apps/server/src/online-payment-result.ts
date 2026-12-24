@@ -1,3 +1,4 @@
+import { perDatabase, claimLive } from "./live-in-process.js";
 import type { BillPaymentsLoopDeps } from "./bill-payments-loop.js";
 import { markIncidentHandled, recordIncidentOnce } from "@waitron/core";
 import { centsToDecimal } from "@waitron/shared";
@@ -216,7 +217,21 @@ export async function requestCheckoutCancellation(db: Database, id: string, now:
 
 export type CheckoutRelease = { id: string; checkoutId: string; cancelled: boolean };
 
+const creating = perDatabase(() => new Set<string>());
+
+export async function whileCreating<T>(db: Database, ref: string, work: () => Promise<T>) {
+  const live = creating(db);
+  if (live.has(ref)) return null;
+  const done = claimLive(live, ref);
+  try {
+    return await work();
+  } finally {
+    done();
+  }
+}
+
 export async function recoverCheckout(
+  db: Database,
   provider: PolledPaymentProvider,
   input: CheckoutRequest,
   checkoutId: string | null,
@@ -226,7 +241,24 @@ export async function recoverCheckout(
   const found = await provider.lookup({ ...input, ...(checkoutId && { checkoutId }) });
   if (found !== null || checkoutId || !canRecreate()) return found;
   // Only an empty lookup by reference permits another create. SumUp rejects a duplicate reference.
-  return provider.initiate({ ...input, ...(redirectUrl && { redirectUrl }) });
+  return whileCreating(db, input.paymentRef, async () => {
+    // A first refusal or a capture may have committed while the lookup was in flight.
+    const [current] = await db
+      .select({ id: payments.id })
+      .from(payments)
+      .where(
+        and(
+          eq(payments.provider, ONLINE_PAYMENT_PROVIDER),
+          eq(payments.paymentRef, input.paymentRef),
+          eq(payments.state, "initiated"),
+          isNull(payments.checkoutId),
+          isNull(payments.externalRef),
+          redirectUrl ? isNull(payments.cancelRequestedAt) : undefined,
+        ),
+      );
+    if (!current || !canRecreate()) return null;
+    return provider.initiate({ ...input, ...(redirectUrl && { redirectUrl }) });
+  });
 }
 
 // Only detach network waits. A late reply must not touch the database after stepdown.
@@ -263,6 +295,7 @@ export async function checkCheckout(
   if (stopped() || deps.clockUnconfirmed?.()) return;
   const checkout = await untilStop(
     recoverCheckout(
+      db,
       provider,
       { paymentRef: row.paymentRef, amount: centsToDecimal(row.amount), currency: "EUR" },
       row.checkoutId,
@@ -299,7 +332,11 @@ function noReceivedPayment(tx: Transaction) {
   );
 }
 
-export async function releaseCheckout(tx: Transaction, release: CheckoutRelease, now: Date) {
+export async function releaseCheckout(
+  tx: Transaction,
+  release: CheckoutRelease | { id: string; checkoutId: null; cancelled: false },
+  now: Date,
+) {
   const [failed] = await tx
     .update(payments)
     .set({ state: "failed", updatedAt: now.toISOString() })
@@ -307,17 +344,19 @@ export async function releaseCheckout(tx: Transaction, release: CheckoutRelease,
       and(
         eq(payments.id, release.id),
         isNull(payments.externalRef),
-        eq(payments.checkoutId, release.checkoutId),
+        release.checkoutId === null
+          ? isNull(payments.checkoutId)
+          : eq(payments.checkoutId, release.checkoutId),
         eq(payments.state, "initiated"),
       ),
     )
     .returning();
-  if (!failed) return;
+  if (!failed) return false;
   await recordAttemptResolution(tx, failed, {
     personId: null,
     outcome: "failed",
     cancelledAtProvider: release.cancelled,
-    providerStatus: release.cancelled ? null : "EXPIRED",
+    providerStatus: release.cancelled || release.checkoutId === null ? null : "EXPIRED",
     resolvedAt: now,
   });
   if (failed.cancelRequestedAt)
@@ -326,6 +365,7 @@ export async function releaseCheckout(tx: Transaction, release: CheckoutRelease,
       and(eq(workingOrders.id, failed.workingOrderId), not(scheduled(tx)))!,
       now,
     );
+  return true;
 }
 
 async function abandonOrAlert(tx: Transaction, eligible: SQL, now: Date) {

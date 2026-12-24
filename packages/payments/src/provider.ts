@@ -378,6 +378,9 @@ export interface CheckoutRequest {
   currency: string;
 }
 
+/** Only the current create was refused. An earlier unanswered request may have succeeded. */
+export class CheckoutCreationRefused extends Error {}
+
 /** A charge succeeded, including on recovery of a duplicate. Keep the hold and
  * save externalRef for reconciliation or refund. Never start a new payment. */
 export class CheckoutAmountMismatch extends Error {

@@ -503,18 +503,77 @@ it.each(["table", "collection"])(
 );
 
 it("keeps a lost SumUp page reply reserved even when a retry is refused", async () => {
-  const { checkout } = await customerOrder();
+  const { partyId, tableId } = await seatedWith(venue, "Steak");
+  const { request, deps, workingOrderId } = await customerOrder(partyId);
+  const visit = { ...(await scanTable(venue.db, tableId)), language: "en" };
   const fetch = vi
     .fn<typeof globalThis.fetch>()
     .mockRejectedValueOnce(new Error("lost"))
     .mockResolvedValueOnce(Response.json([]))
     .mockResolvedValueOnce(Response.json({}, { status: 400 }));
   const { hosted } = sumupClient({ apiKey: "test", merchantCode: "MC", fetch });
-  const start = checkout(hosted);
+  const start = () =>
+    startOnlinePayment(
+      { ...deps, invoiceEmailAvailable: async () => true },
+      venue.cfg,
+      { ...request, visit },
+      hosted,
+      "https://example.org",
+    );
   expect(await start()).toEqual({ state: "waiting" });
   expect(await start()).toEqual({ state: "waiting" });
   expect(fetch).toHaveBeenCalledTimes(3);
-  expect(await venue.db.select().from(payments)).toMatchObject([{ state: "initiated" }]);
+  const [row] = await venue.db.select().from(payments);
+  expect(row).toMatchObject({ state: "initiated" });
+  const loop = { ...deps, cfg: venue.cfg };
+  expect(await stopPhonePayment(loop, workingOrderId, row!.billPaymentId!)).toBe("requested");
+  fetch
+    .mockResolvedValueOnce(Response.json([]))
+    .mockResolvedValueOnce(Response.json({}, { status: 400 }));
+  const pass = (provider: PolledPaymentProvider) =>
+    settlePendingBillPayments({ ...loop, onlineProvider: async () => provider });
+  expect(await pass(hosted)).toMatchObject({ pending: 1, errors: [] });
+  const checkoutId = randomUUID();
+  const cancel = vi.fn<PolledPaymentProvider["cancel"]>().mockResolvedValue("cancelled");
+  expect(
+    await pass({
+      ...hosted,
+      lookup: async () => ({ state: "pending", checkoutId, declined: false }),
+      cancel,
+    }),
+  ).toMatchObject({ failed: 1, errors: [] });
+  expect(cancel).toHaveBeenCalledWith(checkoutId);
+  expect(await start()).toEqual({ state: "cancelled" });
+});
+
+it("does not recreate a SumUp page from an empty lookup returned after refusal", async () => {
+  const { checkout } = await customerOrder();
+  let refuse!: (response: Response) => void;
+  let empty!: (response: Response) => void;
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        refuse = resolve;
+      }),
+    )
+    .mockReturnValueOnce(
+      new Promise<Response>((resolve) => {
+        empty = resolve;
+      }),
+    )
+    .mockResolvedValueOnce(Response.json({}, { status: 400 }));
+  const start = checkout(sumupClient({ apiKey: "test", merchantCode: "MC", fetch }).hosted);
+  const reply = start();
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+  const retry = start();
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  refuse(Response.json({}, { status: 400 }));
+  await reply;
+  empty(Response.json([]));
+  await retry;
+  expect(fetch).toHaveBeenCalledTimes(2);
+  expect(await start()).toEqual({ state: "cancelled" });
 });
 
 it("does not create another SumUp page while the first answer is outstanding", async () => {
