@@ -1271,8 +1271,7 @@ tot el compte, o plats que en porten una part, i el compte que rep ja té un per
 en tot el compte, la caixa pot preguntar primer: **Conserva** manté eixos descomptes i aplica el
 percentatge damunt, **Descarta** els lleva i en el seu lloc s’aplica el percentatge del compte que
 rep, i **No els unisques** no canvia res. Un descompte fet en el mateix plat sempre es mou amb el
-plat. Si mous a una altra banda l’últim compte de la taula, la caixa es queda en la taula amb un
-compte nou i buit.
+plat.
 
 Si hi ha comandes sense enviar que bloquegen **Unix taules**, **Mou a una altra taula**, **Mou este
 compte** o **Unix comptes**, tria **Fes-te càrrec de la comanda** per als comptes de la llista i torna

@@ -959,7 +959,8 @@ declare module "@waitron/shared" {
     "bill.payments_received": { workingOrderId: string };
     /** The bill has been presented (placed), so it takes no new order. */
     "bill.presented": { workingOrderId: string };
-    /** The bill is closed (paid, or closed as a deferred payment), so it takes no new order. */
+    /** The bill is closed (paid, or closed as a deferred payment), so it takes no new order, and moves
+     * only to the Counter, while it has kitchen food to come. */
     "bill.paid": { workingOrderId: string };
     /** Close this bill is for a bill with no dishes on it; one was added since the till read it. */
     "bill.not_empty": { workingOrderId: string };

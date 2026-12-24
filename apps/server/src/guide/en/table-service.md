@@ -1210,8 +1210,7 @@ to, or **Do not merge**. If the bill you add has a discount on the whole bill, o
 part of one, and the receiving bill already has a percentage off the whole bill, the till may ask
 first: **Keep** leaves those discounts on and takes the percentage off on top, **Discard** removes
 them and the receiving bill's percentage applies instead, and **Do not merge** changes nothing. A
-discount given on a dish itself always moves with the dish. If you move the table's last bill away,
-the till stays at the table with a fresh empty bill.
+discount given on a dish itself always moves with the dish.
 
 If unsent orders block **Join tables**, **Move to another table**, **Move this bill** or **Merge bills**,
 choose **Take over draft** for the bills listed, then try the action again.

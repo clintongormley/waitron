@@ -2,6 +2,7 @@ import { moveDraft } from "./move-draft.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { CounterError } from "../state/counter-error.js";
 import { billWriteError } from "../state/refusal-errors.js";
+import { RELOCATION_REFUSALS } from "../state/table-refusals.js";
 import { otherBillRefused } from "../state/table-action-checks.js";
 import { t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -136,16 +137,6 @@ export interface TableBillActionsHost {
     settlement: SettlementDocument,
   ): void;
 }
-
-/** Refusals of a move said in their code's own words, besides the table's own. */
-const RELOCATION_REFUSALS: ReadonlySet<string> = new Set([
-  "draft.out_of_date",
-  "draft.taken_over",
-  "bill.reopened",
-  "bill.overpaid",
-  "allergy.unanswered",
-  "service_zone.not_allowed",
-]);
 
 export class TableBillActions {
   constructor(

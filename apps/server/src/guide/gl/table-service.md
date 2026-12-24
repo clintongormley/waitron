@@ -1331,7 +1331,6 @@ os seguintes números do grupo que as recibe. Para xuntar dúas contas, abre a q
 outra e escolle **Xunta contas**. A primeira pode estar pagada en parte. A que engades non pode
 ter pagamentos. Se esta última ten unha factura completa para un cliente que non figura na
 primeira, o punto de venda pregúntache a quen facturar. Escolle o cliente ou **Non xuntes**.
-Se moves a última conta da mesa a outro sitio, segues na mesma mesa cunha conta nova baleira.
 
 Se hai pedidos sen enviar que impiden usar **Xunta mesas**, **Move a outra mesa**, **Move esta conta**
 ou **Xunta contas**, escolle **Asume o pedido** nas contas da lista e téntao de novo.
