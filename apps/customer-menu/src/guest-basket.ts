@@ -86,6 +86,18 @@ export function basketRefresh(
   };
 }
 
+type Quote = {
+  differences: { what: string; key: string | null }[];
+  lines: { key: string; price: string }[];
+};
+
+async function changedOrder(error: unknown): Promise<Quote> {
+  if (!(error instanceof Response) || error.status !== 409) throw error;
+  const reply = (await error.json()) as { error: { code: string; params: Quote } };
+  if (reply.error.code !== "order.changed") throw error;
+  return reply.error.params;
+}
+
 export class GuestBasket {
   readonly #counts = new Map<string, DishEntry | SetSelection>();
   #nextSet = 0;
@@ -169,25 +181,23 @@ export class GuestBasket {
   #contact = { name: "", email: "" };
   #validate = false;
 
+  resumeRefusal(response: Response) {
+    void this.#verify(undefined, [...this.#counts.keys()], response, true);
+  }
+
   async #verify(pass: string | undefined, ids: string[], body: object, pay: boolean) {
     const current = (this.#check = { ...this.#check, what: "checking" });
     this.refresh();
     try {
-      type Quote = {
-        differences: { what: string; key: string | null }[];
-        lines: { key: string; price: string }[];
-      };
       let quote: Quote;
-      if (pay) {
+      if (body instanceof Response) quote = await changedOrder(body);
+      else if (pay) {
         try {
           await sendCollection(body);
           this.refresh(false, "submitted");
           return;
         } catch (error) {
-          if (!(error instanceof Response) || error.status !== 409) throw error;
-          const reply = (await error.json()) as { error: { code: string; params: Quote } };
-          if (reply.error.code !== "order.changed") throw error;
-          quote = reply.error.params;
+          quote = await changedOrder(error);
         }
       } else {
         const response = await fetch("/_order/api/check", {

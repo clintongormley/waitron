@@ -1427,3 +1427,24 @@ it.each(["expired", "cancelled", "offline", "overdue", "slow"])(
     expect(read.mock.calls.some(([url]) => url === "/_order/api/live/collect")).toBe(true);
   },
 );
+
+it("shows a lost time and dish when Try again gets the refusal", async () => {
+  const { read, differences, main } = await collectionBasket("2026-12-23T12:00:00.000Z");
+  await fillContact();
+  const respond = read.getMockImplementation()!;
+  let lost = true;
+  read.mockImplementation(async (url, init) => {
+    if (url === "/_order/api/orders" && lost) {
+      lost = false;
+      throw new TypeError("lost");
+    }
+    return respond(url, init);
+  });
+  await page.getByRole("button", { name: /Pay.*6/ }).click();
+  differences.push({ key: null, what: "time_full" }, { key: "0", what: "sold_out" });
+  await page.getByRole("button", { name: "Try again" }).click();
+  const content = () => main.querySelector("customer-menu-page")?.shadowRoot?.textContent;
+  await expect.poll(content, { timeout: 1000 }).toContain("21:00 is now full");
+  expect(content()).toContain("Sold out");
+  expect(page.getByRole("button", { name: "Choose a time" }).query()).toBeTruthy();
+});

@@ -3,7 +3,7 @@ import "@waitron/ui/src/components/wt-notice.js";
 
 import { GuestBasket, basketRefresh } from "./guest-basket.js";
 import { scrollSource, jumpToMenuHeading } from "@waitron/ui/src/menu-jump.js";
-import { menuFontFamily, menuFontSource } from "./customer-menu-appearance.js";
+export { addMenuFont } from "./customer-menu-appearance.js";
 import "./customer-menu-font.css";
 import {
   ALLERGEN_CODES,
@@ -382,6 +382,13 @@ export class CustomerMenuPage extends LitElement {
   @property({ attribute: false }) orderState: "pending" | "open" | "closed" = "open";
   @property({ attribute: false }) menuChanged = false;
   #basket?: GuestBasket;
+
+  showRefusal(response: Response) {
+    if (!this.#basket || this.orderState !== "open") return;
+    this.#basket.resumeRefusal(response);
+    const { text } = guestMenuWords(this.menu!.language, this.defaultLanguage);
+    void this.#showDetail({ kind: "basket", name: text.yourOrder! });
+  }
 
   @state() private query = "";
   @state() private excluded: string[] = [];
@@ -990,13 +997,4 @@ declare global {
   interface HTMLElementTagNameMap {
     "customer-menu-page": CustomerMenuPage;
   }
-}
-
-export function addMenuFont(doc: Document, hash: string, url: string): FontFace {
-  const face = new FontFace(menuFontFamily(hash), menuFontSource(url), {
-    weight: "400",
-    display: "swap",
-  });
-  doc.fonts.add(face);
-  return face;
 }

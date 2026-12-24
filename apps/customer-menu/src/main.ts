@@ -45,6 +45,7 @@ function showMenu(
   main: HTMLElement,
   snapshot: CustomerMenuSnapshot,
   unanswered = false,
+  refusal?: Response,
 ) {
   const { address, order, menu, defaultLanguage, cloudOrigin } = snapshot;
   const page = doc.createElement("customer-menu-page");
@@ -162,9 +163,10 @@ function showMenu(
           show(true);
           void sendCollection().then(
             () => showMenu(doc, main, snapshot),
-            () => {
+            (error: unknown) => {
               if (sessionStorage.getItem("collection-pending")) show(false);
-              else showMenu(doc, main, snapshot);
+              else
+                showMenu(doc, main, snapshot, false, error instanceof Response ? error : undefined);
             },
           );
         };
@@ -172,7 +174,7 @@ function showMenu(
         else retry();
       }
     }
-    if (!page.querySelector(".collection-status")) watchAvailability(page, order);
+    if (!page.querySelector(".collection-status")) watchAvailability(page, order, refusal);
     const changeLanguage = () => {
       const language = location.hash.slice(1).split("/")[0] || defaultLanguage;
       if (language !== menu.language) mountCustomerMenu(doc);
@@ -242,6 +244,7 @@ function applySnapshot(
 function watchAvailability(
   page: HTMLElementTagNameMap["customer-menu-page"],
   { place, label }: NonNullable<CustomerMenuSnapshot["order"]>,
+  refusal?: Response,
 ) {
   const doc = page.ownerDocument;
   page.place = label;
@@ -326,6 +329,12 @@ function watchAvailability(
           soldOutLabels: live.soldOut.optionLabels,
         },
       };
+      if (refusal) {
+        const response = refusal;
+        refusal = undefined;
+        await page.updateComplete;
+        if (!signal.aborted) page.showRefusal(response);
+      }
     }
   }
 }

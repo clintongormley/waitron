@@ -149,3 +149,12 @@ export function prepareMenuAppearance(
     ...(appearance.dishLines === true && { dishLines: true }),
   };
 }
+
+export function addMenuFont(doc: Document, hash: string, url: string): FontFace {
+  const face = new FontFace(menuFontFamily(hash), menuFontSource(url), {
+    weight: "400",
+    display: "swap",
+  });
+  doc.fonts.add(face);
+  return face;
+}
