@@ -1123,21 +1123,41 @@ it("answers a free table call and clears seating and allergy jobs separately", a
 
 describe("phone orders", () => {
   usePressClock();
+  const phoneOrder = () => ({
+    tableId: "t4",
+    submissionId: "phone-4",
+    room: "Garden",
+    table: "Table 4",
+    alert: false,
+    reasons: ["first"],
+    previous: { dishes: 0, cents: 0 },
+    lines: [],
+    arrivedAt: new Date(Date.now() - 125000).toISOString(),
+    cents: 1200,
+    dishes: 1,
+  });
+
+  it("keeps Calling and Review in one table row", async () => {
+    const order = phoneOrder();
+    const el = await phone({
+      getTablesState: async () => [
+        seated({ signals: [{ kind: "calling", dueAt: order.arrivedAt }] }),
+      ],
+      getGuestOrders: async () => [order],
+    });
+    const review = page.getByRole("button", { name: /^Review · .*4$/ });
+    await expect.element(review).toBeVisible();
+    await expect.element(page.getByRole("button", { name: /^On my way · .*4$/ })).toBeVisible();
+    const rows = floor(el)!.shadowRoot!.querySelectorAll('[data-job-table="t4"]');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.textContent).toContain("Order waiting · 2 min");
+    await review.click();
+    await expect.element(page.getByRole("dialog", { name: "Table 4" })).toBeVisible();
+  });
+
   it("reviews a quiet phone order from its table and allows orders again after declining", async () => {
     const answerGuestJob = vi.fn(async () => {});
-    const order = {
-      tableId: "t4",
-      submissionId: "phone-4",
-      room: "Garden",
-      table: "Table 4",
-      alert: false,
-      reasons: ["first"],
-      previous: { dishes: 0, cents: 0 },
-      lines: [],
-      arrivedAt: new Date(Date.now() - 125000).toISOString(),
-      cents: 1200,
-      dishes: 1,
-    };
+    const order = phoneOrder();
     const el = await phone({
       getTablesState: async () => [seated({ signals: [] })],
       getGuestOrders: async () => [order],
@@ -1148,7 +1168,8 @@ describe("phone orders", () => {
     expect(floor(el)!.shadowRoot!.textContent).toContain("Order waiting · 2 min");
     expect(floor(el)!.shadowRoot!.querySelector(".floor-job-tables")).toBeNull();
     await review.click();
-    await expect.element(page.getByRole("dialog", { name: "Garden · Table 4" })).toBeVisible();
+    await expect.element(page.getByRole("dialog", { name: "Table 4" })).toBeVisible();
+    expect(el.shadowRoot!.querySelector("wt-dialog")!.description).toBe("Garden");
     pastEarlyPress();
     pastEarlyPress();
     await page.getByRole("button", { name: "Decline" }).click();

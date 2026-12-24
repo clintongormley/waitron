@@ -291,10 +291,39 @@ function guestAnswer({ kind, table, name, text }: FloorOtherJob, actions: ListAc
   );
 }
 
-function otherRows({ other }: Jobs, actions: ListActions) {
-  return other.length === 0
+function otherRows({ other, orders }: Jobs, actions: ListActions, now: number) {
+  const rows = new Map(other.map((job) => [job.key, job]));
+  const extras = new Map<FloorOtherJob, TemplateResult[]>();
+  const standalone = orders.flatMap(({ table, name, order, choose, busy }) => {
+    const waiting = "alert" in order;
+    const job: TableRowJob = {
+      table,
+      name,
+      marks: [],
+      kind: "phone-order",
+      text: waiting ? t("table.order_waiting") : t("table.order_declined"),
+      time: waiting ? formatDayLength(elapsedMinutes(Date.parse(order.arrivedAt), now)) : undefined,
+    };
+    const button = action(
+      t(waiting ? "table.review_after_take_over" : "table.allow_orders"),
+      name,
+      choose,
+      actions.offline || busy,
+    );
+    const row = rows.get(`table:${table.party?.id ?? table.id}`);
+    if (!row) return [tableRow(job, actions, button)];
+    extras.set(row, [
+      ...(extras.get(row) ?? []),
+      html`<div class="floor-job-answers floor-job-guest">
+        <span class="floor-job-words">${jobWords(job)}</span>${button}
+      </div>`,
+    ]);
+    return [];
+  });
+  return other.length === 0 && !standalone.length
     ? nothing
     : html`<ul class="floor-job-rows">
+        ${standalone}
         ${repeat(
           other,
           (job) => job.key,
@@ -312,6 +341,7 @@ function otherRows({ other }: Jobs, actions: ListActions) {
                       () => actions.moveBooking!.open(table),
                       actions.offline,
                     ),
+                extras.get(job),
               );
             }
             const warning = kind === "table-warning" ? tableWarning(table.signals) : undefined;
@@ -341,18 +371,16 @@ function otherRows({ other }: Jobs, actions: ListActions) {
                           table.movableDeliveries?.length
                         ? actionFor(t("floor.move_delivery"), () => actions.moveDelivery!(table))
                         : guestAnswer(job, actions);
-            return tableRow(
-              job,
-              actions,
-              button,
-              job.guestJobs?.map(
+            return tableRow(job, actions, button, [
+              ...(job.guestJobs?.map(
                 (extra) =>
                   html` <div class="floor-job-answers floor-job-guest">
                     <span class="floor-job-words">${jobWords(extra)}</span>
                     ${guestAnswer(extra, actions)}
                   </div>`,
-              ),
-            );
+              ) ?? []),
+              ...(extras.get(job) ?? []),
+            ]);
           },
         )}
       </ul> `;
@@ -385,39 +413,7 @@ export function floorJobList(jobs: Jobs, now: number, actions: ListActions): Tem
     }
     ${stations.length > 0 && (jobs.orders.length > 0 || jobs.other.length > 0 || actions.transfers.length > 0) ? html`<h2 class="floor-job-section">${t("floor.job_other")}</h2>` : nothing}
     ${transferJobs(actions.transfers, now, actions.zoneId, actions.offline)}
-    ${
-      jobs.orders.length
-        ? html`<ul class="floor-job-rows">
-            ${repeat(
-              jobs.orders,
-              ({ order }) => order.submissionId,
-              ({ table, name, order, choose, busy }) => {
-                const waiting = "alert" in order;
-                return tableRow(
-                  {
-                    table,
-                    name,
-                    marks: [],
-                    kind: "phone-order",
-                    text: waiting ? t("table.order_waiting") : t("table.order_declined"),
-                    time: waiting
-                      ? formatDayLength(elapsedMinutes(Date.parse(order.arrivedAt), now))
-                      : undefined,
-                  },
-                  actions,
-                  action(
-                    t(waiting ? "table.review_after_take_over" : "table.allow_orders"),
-                    name,
-                    choose,
-                    actions.offline || busy,
-                  ),
-                );
-              },
-            )}
-          </ul>`
-        : nothing
-    }
-    ${otherRows(jobs, actions)} ${tableCount(jobs.calm, seated, actions.card)}
+    ${otherRows(jobs, actions, now)} ${tableCount(jobs.calm, seated, actions.card)}
     ${tableCount(jobs.free, free, actions.card)}
   </div>`;
 }
