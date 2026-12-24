@@ -1943,7 +1943,7 @@ describe("replacing a simplified invoice AEAT refused for a future date", () => 
     const { screen } = await mount(vi.fn(async () => overview()));
     expect(text(screen, "[data-test=cases]")).not.toContain("Open a case to see");
     expect(text(screen, "[data-test=cases] [data-test=future-date-fix]")).toBe(
-      "Waitron can put right a simplified or full invoice AEAT refused for a future date: you give the day the sale really happened.",
+      "Waitron can put right an invoice or correction AEAT refused for a future date. For an invoice, you give the day the sale really happened.",
     );
     const { screen: empty } = await mount(
       vi.fn(async () => overview({ cases: [], totalCases: 0 })),
