@@ -166,12 +166,15 @@ function callButton(table: GuestTable, what: "waiter" | "bill", label: string, f
 
 export function callStatus(
   table: GuestTable | undefined,
-  { text }: ReturnType<typeof guestMenuWords>,
+  { text, language }: ReturnType<typeof guestMenuWords>,
 ) {
-  const reply = table?.call === "calling" || table?.call === "coming" ? text[table.call] : "";
+  if (!table) return nothing;
+  const reply = table.call === "calling" || table.call === "coming" ? text[table.call] : "";
   const bill =
-    table?.billRequested && table.bill && Number(table.bill.owed) > 0 ? text.requestedBill : "";
-  return [reply, bill].filter(Boolean).join(". ");
+    table.billRequested && table.bill && Number(table.bill.owed) > 0 ? text.requestedBill : "";
+  return html`<span class="order-announcement" role="status" lang=${language}
+    >${[reply, bill].filter(Boolean).join(". ")}</span
+  >`;
 }
 
 export function callBar(

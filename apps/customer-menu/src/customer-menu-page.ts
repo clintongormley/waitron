@@ -374,7 +374,6 @@ export class CustomerMenuPage extends LitElement {
   @property({ attribute: false }) orderState: "pending" | "open" | "closed" = "open";
   @property({ attribute: false }) menuChanged = false;
   #basket?: GuestBasket;
-
   @state() private query = "";
   @state() private excluded: string[] = [];
   @state() private diet = "";
@@ -980,9 +979,7 @@ export class CustomerMenuPage extends LitElement {
         ${bill ? guest.tableTabs(this.table!, bill, menu.language, words, money, html`${search}${list}`) : list}
         ${order?.bar}${guest.callBar(this.table, words)}
       </div>
-      <span class="order-announcement" role="status" lang=${words.language}
-        >${guest.callStatus(this.table, words)}</span
-      >
+      ${guest.callStatus(this.table, words)}
     </article>`;
   }
 }
