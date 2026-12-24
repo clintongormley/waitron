@@ -304,6 +304,11 @@ describe("the staff notices an open till keeps", () => {
     expect(dialog.heading).toBe("Table 12");
     expect(dialog.description).toBe("Garden · 3 guests");
     expect(dialog.descriptionSubtitle).toBe(true);
+    const style = (selector: string) => getComputedStyle(dialog.querySelector(selector)!);
+    expect.soft(style(".review-summary strong").fontSize).toBe("16px");
+    expect.soft(style(".review-line").fontSize).toBe("16px");
+    expect.soft(Number(style(".row-qty").fontWeight)).toBeGreaterThanOrEqual(600);
+    expect.soft(style("dd").fontSize).toBe("18px");
     for (const word of [
       "39 items sent in 10 minutes",
       "€399.00",

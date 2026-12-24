@@ -6,12 +6,20 @@ import type { GuestOrder } from "../api/floor-api.js";
 import { currentLocale, countText, fill, t } from "../i18n/t.js";
 import { billTotalPair } from "./bill-total-pair.js";
 import { countedNameText, quantityText } from "./dish-format.js";
-import { rowMore, rowQuantity, rowTextStyles } from "./row-text.js";
+import { quantityCell, rowMore, rowQuantity, rowTextStyles } from "./row-text.js";
 import { trackDialog } from "./track-dialog.js";
 
 export const guestApprovalStyles = css`
   .guest-review [data-allergy] {
     color: var(--wt-color-danger);
+    font-weight: var(--wt-font-weight-bold);
+  }
+  .guest-review .review-summary,
+  .guest-review .review-line {
+    font-size: var(--wt-font-size-till-action);
+  }
+  .guest-review .row-qty {
+    ${quantityCell}
     font-weight: var(--wt-font-weight-bold);
   }
   .guest-review .review-line {
@@ -25,12 +33,18 @@ export const guestApprovalStyles = css`
     display: flex;
     justify-content: space-between;
     font-weight: var(--wt-font-weight-bold);
+    font-size: var(--wt-font-size-lg);
     margin-block: var(--wt-space-3);
+    padding-bottom: var(--wt-space-3);
+    border-bottom: 1px solid var(--wt-color-border);
   }
   .guest-review dd {
     margin: 0;
   }
   .guest-review .review-summary {
+    display: grid;
+    gap: var(--wt-space-2);
+    border-bottom: 1px solid var(--wt-color-border);
     position: sticky;
     top: 0;
     background: var(--wt-dialog-surface);
