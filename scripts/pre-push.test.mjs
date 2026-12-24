@@ -329,7 +329,7 @@ describe("pre-push fast checks", () => {
       expect(result.stdout).not.toContain("and tests skipped");
     });
   });
-  it.each(["docs/developers/sub/test.md", ".claude/rules/sub/test.md"])(
+  it.each(["docs/developers/sub/test.md", ".claude/rules/sub/test.md", "docs/CLAUDE.md"])(
     "skips pointer checks for unrelated document %s",
     (file) => {
       fixture(file, ({ invoke }) => {

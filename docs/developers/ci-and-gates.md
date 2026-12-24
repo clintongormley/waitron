@@ -752,6 +752,15 @@ caps package concurrency at two. Direct package commands retain their Vitest tim
 
 ## The pre-push hook
 
+After formatting, the hook runs `scripts/claude-md-pointers.test.ts` once if the changed
+paths include the root `CLAUDE.md`, a Markdown file directly in `.claude/rules/` or any file
+directly in `docs/developers/`. This includes documentation-only pushes. The directory
+match lets the check add topics without a second list in the hook.
+
+The check reads your working tree. An untracked file can hide a missing target, and pushing
+a different commit can check the wrong content. Changes outside those paths alone, even
+deleting a link target, and unknown push ranges skip this step.
+
 The pre-push hook (`.husky/pre-push`) checks sign-offs, runs
 `pnpm install --frozen-lockfile`, formatting, lint and English on changed files, then
 `typecheck` over changed packages and their dependents. `scripts/changed-packages.mjs` resolves
@@ -964,8 +973,8 @@ A machinery-only push (`scripts/`, `.husky/`, `.github/`) is `scope=root` and st
 names, or a file `GLOBAL_ROOT_FILES` there names (the test-progress reporter every CI test command
 loads). A `ROOT_SCOPE_CONSUMERS` file selects the members listed against it (those that read it, or
 whose CI test job runs it): the hook typechecks them with their dependents, and CI tests them
-without. A `GLOBAL_ROOT_FILES` file typechecks the whole workspace here and runs every package in CI. A documentation-only push stops after formatting. Deletion-only pushes run no
-checks. Unknown ranges keep the full local gate, including workspace typechecking.
+without. A `GLOBAL_ROOT_FILES` file typechecks the whole workspace here and runs every package in CI. A documentation-only push stops after formatting and any applicable pointer check.
+Deleting only refs runs no checks. Unknown ranges keep workspace formatting, lint and typechecking.
 
 The hook no longer runs `pnpm reap`, and what is left to run it by hand FOR has narrowed to one of
 its two halves. `pnpm reap` (`scripts/reap-testcontainers.mjs`) removes stale containers and, as a
