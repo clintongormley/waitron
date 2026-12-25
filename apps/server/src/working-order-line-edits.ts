@@ -96,15 +96,15 @@ async function correctKitchenBeforeLineEdits(
   orderId: string,
   changes: PreparedLineEdit[],
   removed: LineEditPlan["removed"],
-  joiningHeldLine: string | undefined,
+  offPaper: string | undefined,
   keepsStarted: (ticket: NonNullable<EditableLine["ticket"]>) => boolean,
 ) {
   // Before any line changes: a notice and a slip copy the line as it stands.
-  // A dish joining this group goes on its paper once, with its final choices.
+  // A dish already off its paper is left out, so that only its final choices can print.
   const held = await planHeldCorrections(
     tx,
     orderId,
-    changes.filter((c) => c.parent.id !== joiningHeldLine),
+    changes.filter((c) => c.parent.id !== offPaper),
     removed,
   );
   const correctionFor = (part: EditableLine, quantity: number, agreed = false): CorrectionItem => ({
@@ -205,13 +205,14 @@ async function correctKitchenBeforeLineEdits(
  * R12), a held one printing `ADD:` at the stations that have its group's HOLD paper; a held group the
  * edit empties is removed; the party's revision moves on.
  * A joiningHeldLine has already left its old group’s paper. Print it on the new group’s paper only after its edits.
+ * A leavingHeldLine is off its group’s paper too, and prints nothing: the caller fires it next.
  */
 export async function applyLineEdits(
   tx: Transaction,
   cfg: TradingContext,
   orderId: string,
   order: EditableOrder,
-  plan: LineEditPlan & { joiningHeldLine?: string },
+  plan: LineEditPlan & { joiningHeldLine?: string; leavingHeldLine?: string },
   operatorId: string | undefined,
   attendance?: OrderAttendance,
   lateSend?: LateSendConfirmation,
@@ -329,13 +330,14 @@ export async function applyLineEdits(
   // The waiter's word counts as a start at the agreed station only when the box shows none there.
   const keepsStarted = (ticket: NonNullable<EditableLine["ticket"]>) =>
     isStarted(ticket.state) || (ticket.stationId === agreedStation && !agreedStarted);
+  const offPaper = plan.joiningHeldLine ?? plan.leavingHeldLine;
   const held = await correctKitchenBeforeLineEdits(
     tx,
     cfg,
     orderId,
     changes,
     plan.removed,
-    plan.joiningHeldLine,
+    offPaper,
     keepsStarted,
   );
 
@@ -737,7 +739,7 @@ export async function applyLineEdits(
           (row) => row.id === item.workingOrderLineId && row.parentLineId === parent.id,
         ),
     )?.parent;
-    if (parent && parent.id === plan.joiningHeldLine) return [];
+    if (parent && parent.id === offPaper) return [];
     const groupId = parent?.groupId ?? null;
     const group = groupId === null ? undefined : holdPaper(groupId, item);
     return groupId !== null && group !== undefined

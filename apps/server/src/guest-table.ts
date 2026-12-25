@@ -320,12 +320,7 @@ async function guestCourses(
         await tx
           .select()
           .from(kitchenCourses)
-          .where(
-            inArray(kitchenCourses.id, [
-              ...held.keys(),
-              ...dishes.flatMap((d) => d.courseId ?? []),
-            ]),
-          )
+          .where(inArray(kitchenCourses.id, [...held.keys()]))
           .orderBy(kitchenCourses.displayOrder)
       ).map(({ id, name, customerNames }) => ({
         courseId: id,
@@ -396,11 +391,7 @@ async function guestCourses(
         state,
         mine: line.mine === true,
         canChange,
-        moveTo:
-          canChange &&
-          destinations.some((c) => held.has(c.courseId) && c.courseId !== line.courseId)
-            ? destinations.filter((c) => held.has(c.courseId) || c.courseId === line.courseId)
-            : [],
+        moveTo: canChange ? destinations : [],
         money:
           decimalToCents(amount) === 0 && !(setMenu && chargedSets.has(setMenu)) ? "paid" : money,
         setMenu,

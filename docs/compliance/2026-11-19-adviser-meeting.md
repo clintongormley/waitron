@@ -470,6 +470,7 @@ Unless an example names the document it starts from, it starts from one ticket, 
 **16. A counter bill that comes to €0.00** (added 1 December)
 
 - **What Waitron does.** At the counter a bill can come to €0.00, for example a member of staff's meal given free in full. Waitron then issues a simplified invoice (ticket) for €0.00 and files it with the tax agency like any other; no money is taken. Staff are not offered a full invoice for such a bill, and if they chose one before the bill fell to €0.00 (by taking items off or giving them free), the bill is issued as a €0.00 ticket instead. One case is still different: a counter order sent to the kitchen to be paid later, with a full invoice already chosen, and then given free in full, is issued as a full invoice for €0.00 to that customer, unless staff choose **Receipt instead** on the payment screen. *Is a €0.00 ticket the right document for a bill given free in full? Is the €0.00 full invoice in the last case acceptable, or should it also be a ticket? If the customer asks for a full invoice for a €0.00 bill, should Waitron issue one?*
+  *(25 December: **Receipt instead** is now on the order itself, above the buttons that close it, not on the payment screen.)*
 
 **17. Replacing a refused full invoice, and the credit made with it** (added 1 December)
 
@@ -824,6 +825,7 @@ Nota: ____
 **16. Una cuenta de barra que suma 0,00 €** (añadida el 1 de diciembre)
 
 - **Lo que hace Waitron.** En la barra, una cuenta puede sumar 0,00 €, por ejemplo la comida de un empleado invitada por completo. Waitron expide entonces una factura simplificada (tique) de 0,00 € y la remite a la AEAT como cualquier otra; no se cobra nada. Al personal no se le ofrece factura completa para esa cuenta, y si la eligió antes de que la cuenta bajara a 0,00 € (quitando artículos o invitándolos), la cuenta se expide como tique de 0,00 €. Hay un caso que todavía es distinto: un pedido de barra enviado a cocina para pagarlo después, con la factura completa ya elegida, y después invitado por completo, se expide como factura completa de 0,00 € a ese cliente, salvo que el personal elija **Ticket en su lugar** en la pantalla de cobro. *¿Es un tique de 0,00 € el documento correcto para una cuenta invitada por completo? ¿Es aceptable la factura completa de 0,00 € del último caso, o debería ser también un tique? Si el cliente pide factura completa de una cuenta de 0,00 €, ¿debe Waitron expedirla?*
+  *(25 de diciembre: **Ticket en su lugar** está ahora en el propio pedido, encima de los botones que lo cierran, y no en la pantalla de cobro.)*
 
 Nota: ____
 
@@ -1037,6 +1039,8 @@ shown there by two throwaway server tests (settled, F1), not by a committed test
 bill Pay keeps the saved full invoice's line with **Receipt instead** (`payInvoiceChoiceFor`,
 `apps/till/src/state/pay-invoice-choice.ts`). Copy it into the
 shared Google Doc before sending.
+(25 December: since A2369 that line is above the order's closing buttons instead of in Pay:
+`apps/till/src/screens/counter-paid-bill.ts`.)
 
 Question 17, in both parts, was added on 1 December from the owner's words of that day (lane L
 `questions.md`, "WATCHER 2026-12-01 10:11": "Switch on + ask adviser (Recommended)"), which switched

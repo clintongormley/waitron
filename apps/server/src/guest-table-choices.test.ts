@@ -2,7 +2,7 @@ import { attachedPrinter } from "./testing/working-order.test-support.js";
 import { setStationPrinting } from "./testing/station-printing.js";
 import { setStationsWaitForPass } from "./testing/pass-waiting.js";
 import { printedLines } from "./testing/decode-ticket.js";
-import { workingOrders, orderEvents, printJobs } from "@waitron/db";
+import { workingOrders, orderEvents, orderGroups, printJobs } from "@waitron/db";
 import { fireHeldLine } from "./order-group-release.js";
 import { currentRevision } from "./order-group-records.js";
 import { parties } from "@waitron/db";
@@ -16,13 +16,18 @@ import { kitchenScreenDevice } from "./testing/kitchen-screen-device.js";
 import { seedDeviceProfiles, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { optionLabels, updateProduct } from "@waitron/menu";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import { enrolDeviceForTest } from "./testing/enrol.js";
+import { passScopeOf, readScopedPassBoard } from "./pass-board.js";
+import { releasePassItems } from "./pass-release.js";
 import { republishMenus } from "./testing/publish-menu.js";
 import { routeProductTo } from "./testing/zone-offers.js";
 import { createStation } from "./kitchen.js";
 import { expect, it } from "vitest";
 import {
+  incidents,
   kitchenCourses,
+  kitchenStations,
   ticketItems,
   workingOrderLines,
   floorZones,
@@ -542,5 +547,285 @@ it.each([
     }
     const notices = await db.select().from(kitchenNotices);
     expect(notices.filter((n) => n.kind === "recalled")).toHaveLength(hold ? 0 : pass ? 1 : 2);
+  },
+);
+
+/** Two held mains, one with syrup made at the bar; with `alone`, the other waits as dessert. */
+async function heldMains(opts: { alone?: boolean; pass?: boolean } = {}) {
+  const { cfg, coffeeId } = await setupVenue();
+  const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
+  const [courseId, dessertId] = [randomUUID(), randomUUID()];
+  const seeded = await withTransaction(db, async (tx) => {
+    const kitchen = await attachedPrinter(tx, { name: "Kitchen", isDefault: true }, "Kitchen");
+    const bar = await attachedPrinter(tx, { name: "Bar" }, "Bar");
+    await setStationPrinting(tx, { printHeldWork: true });
+    if (opts.pass) await setStationsWaitForPass(tx, true, [kitchen.station.id]);
+    const syrup = await addExtraList(tx, coffeeId, "Syrup", { price: "0.50" });
+    const sugar = await addExtraList(tx, coffeeId, "Sugar", { price: "0.00" });
+    const milk = await addOptionList(tx, coffeeId, "Milk", ["Oat", "Soy"]);
+    for (const { productId } of [syrup, sugar]) await routeProductTo(tx, productId, bar.station.id);
+    await republishMenus(tx);
+    const tableId = await makeTable(tx);
+    await tx.update(floorZones).set({ tableOrdering: "once_seated" });
+    const { tabId: billId, partyId } = await openPartyTab(tx, cfg, { tableId });
+    await tx.insert(kitchenCourses).values([
+      { id: courseId, name: "Mains", displayOrder: 1 },
+      { id: dessertId, name: "Dessert", displayOrder: 2 },
+    ]);
+    const offers = await tableOffers(tx);
+    const choice = (i: number) => [{ listId: milk.listId, labelId: milk.labelIds[i]! }];
+    const pick = ({ listId, productId }: typeof syrup) => ({
+      listId,
+      picks: [{ productId, quantity: 1 }],
+    });
+    const coffee = { productId: coffeeId, quantity: "1", options: choice(0), courseId };
+    const syruped = { ...coffee, extras: [pick(syrup)] };
+    await placeGuestGroups(
+      tx,
+      cfg,
+      partyId,
+      billId,
+      randomUUID(),
+      (opts.alone ? [[syruped], [{ ...coffee, courseId: dessertId }]] : [[syruped, coffee]]).map(
+        (lines) => ({ release: "hold", lines: offers.toOfferLines(lines) }),
+      ),
+    );
+    return {
+      cfg,
+      billId,
+      partyId,
+      kitchen,
+      bar,
+      soy: choice(1),
+      syrup,
+      coffeeId,
+      withSugar: [pick(syrup), pick(sugar)],
+      code: (await tableCodes(tx, ring, false)).get(tableId)!,
+      zoneId: offers.zoneId,
+    };
+  });
+  const { billId, kitchen, bar } = seeded;
+  const now = () => new Date();
+  for (const { station } of [kitchen, bar]) await screen(station.id, now());
+  const visit = await openVisit(db, ring, seeded.code, now().getTime());
+  if ("error" in visit) throw new Error(visit.error);
+  const readDishes = async () => {
+    const bill = await db.withReadTransaction((tx) =>
+      guestBillBalance(tx, { billId, name: null, number: 1 }, now(), seeded.zoneId),
+    );
+    return bill.courses.flatMap((c) => c.dishes);
+  };
+  const { lineId } = (await readDishes()).find((d) => d.extras.length)!;
+  const dish = async () => (await readDishes()).find((d) => d.lineId === lineId)!;
+  const send = async (change: Record<string, unknown> = {}, submissionId = randomUUID()) => {
+    const { quantity, options, extras, price } = await dish();
+    return changeGuestDish({ db, ring, now, cfg, serving: () => true }, visit.pass, lineId, {
+      submissionId,
+      billId,
+      change: {
+        kind: "edit",
+        quantity,
+        options,
+        extras,
+        expectedPrice: price,
+        courseId: "now",
+        saved: { quantity, options, extras },
+        ...change,
+      },
+    });
+  };
+  const lines = () => db.select().from(workingOrderLines);
+  const seen = new Set<string>();
+  const unseen = <T extends { id: string }>(rows: T[]) =>
+    rows.filter(({ id }) => !seen.has(id) && seen.add(id));
+  /** The events recorded since the last call. */
+  const events = async () => unseen(await db.select().from(orderEvents));
+  /** The slips queued since the last call: station, heading, then the dishes and choices named. */
+  const paper = async () =>
+    unseen(await db.select().from(printJobs)).map((job) => {
+      const [heading, ...text] = printedLines(job.payload);
+      const items = text.filter((line) => / × |Milk/.test(line)).map((line) => line.trim());
+      return [job.printerId === bar.printerId ? "Bar" : "Kitchen", heading!, ...items];
+    });
+  const revisions = async () => ({
+    bill: (await db.select().from(workingOrders).where(eq(workingOrders.id, billId)))[0]!.revision,
+    party: (await db.select().from(parties).where(eq(parties.id, seeded.partyId)))[0]!.revision,
+  });
+  await paper();
+  await events();
+  return { ...seeded, courseId, dessertId, lineId, dish, send, lines, events, paper, revisions };
+}
+
+const HOLD_CHANGED = "*** HOLD CHANGED ***";
+const FIRE = "*** FIRE ***";
+const oat = "+ Milk list kitchen: Oat kitchen";
+const soy = "+ Milk list kitchen: Soy kitchen";
+
+it("sends one waiting dish with its final choices and leaves the rest of its course waiting", async () => {
+  const table = await heldMains();
+  const [held] = await db.select().from(orderGroups);
+  const { options, extras } = await table.dish();
+  const id = randomUUID();
+  const send = () =>
+    table.send(
+      { options: table.soy, extras: table.withSugar, saved: { quantity: 1, options, extras } },
+      id,
+    );
+  const result = await send();
+  expect(result).toHaveProperty("table");
+  expect(await table.dish()).toMatchObject({ state: "not_started" });
+  const groups = await db.select().from(orderGroups);
+  expect(groups.find((group) => group.id === held!.id)).toEqual(held);
+  const sent = groups.find((group) => group.id !== held!.id)!;
+  const nobody = { submittedBy: null, firedBy: null };
+  expect(sent).toMatchObject({ state: "fired", submittedByCustomer: true, ...nobody });
+  const lines = await table.lines();
+  const goes = (line: (typeof lines)[number]) =>
+    line.id === table.lineId || line.parentLineId === table.lineId;
+  expect(lines).toHaveLength(4);
+  expect(lines.filter((line) => !goes(line))).toMatchObject([{ sentAt: null, groupId: held!.id }]);
+  for (const line of lines.filter(goes))
+    expect(line).toMatchObject({ sentAt: expect.any(String), groupId: sent.id });
+  const detail = { release: "fire", source: "customer", lineId: table.lineId, from: held!.id };
+  expect(await table.events()).toMatchObject([
+    { kind: "group.submitted", groupId: sent.id, actorId: null, detail },
+  ]);
+  const paper = await table.paper();
+  expect(paper.map(([, heading]) => heading)).toEqual([HOLD_CHANGED, HOLD_CHANGED, FIRE, FIRE]);
+  expect(paper.sort()).toEqual([
+    ["Bar", FIRE, "Syrup kitchen × 1", "Sugar kitchen × 1"],
+    ["Bar", HOLD_CHANGED, "CANCEL: Syrup kitchen × 1"],
+    ["Kitchen", FIRE, "Espresso × 1", soy],
+    ["Kitchen", HOLD_CHANGED, "CANCEL: Espresso × 1", oat],
+  ]);
+  const revisions = await table.revisions();
+  expect(await send()).toEqual(result);
+  expect(await table.paper()).toEqual([]);
+  expect(await table.events()).toEqual([]);
+  expect(await table.revisions()).toEqual(revisions);
+});
+
+it("sends nothing again when the dish has gone, and puts it back with its waiting course", async () => {
+  const table = await heldMains();
+  await table.send();
+  await table.paper();
+  await table.events();
+  expect((await table.dish()).moveTo).toEqual([{ courseId: table.courseId, name: "Mains" }]);
+  expect(await table.send()).toHaveProperty("table");
+  expect(await table.paper()).toEqual([]);
+  expect(await table.send({ options: table.soy })).toHaveProperty("table");
+  expect((await table.paper()).filter(([station]) => station === "Kitchen")).toEqual([
+    ["Kitchen", "*** RECALLED ***", "Espresso × 1", oat],
+    ["Kitchen", expect.stringContaining("Kitchen"), "Espresso × 1", soy],
+  ]);
+  expect(await table.events()).toEqual([]);
+  expect(await table.send({ courseId: table.courseId })).toHaveProperty("table");
+  expect(await table.dish()).toMatchObject({ state: "held" });
+  const lines = await table.lines();
+  expect(new Set(lines.map((line) => line.groupId)).size).toBe(1);
+  expect(lines.every((line) => line.sentAt === null)).toBe(true);
+});
+
+it("removes the held group its last dish leaves, and moves the party on", async () => {
+  const table = await heldMains({ alone: true });
+  const [mains] = await db.select().from(orderGroups);
+  const before = await table.revisions();
+  expect(await table.send()).toHaveProperty("table");
+  expect(await table.revisions()).toEqual({ bill: before.bill + 1, party: before.party + 1 });
+  expect(await table.events()).toMatchObject([
+    { kind: "group.submitted", actorId: null },
+    { kind: "group.removed", groupId: mains!.id, actorId: null, detail: { source: "customer" } },
+  ]);
+  expect((await table.dish()).moveTo).toEqual([{ courseId: table.dessertId, name: "Dessert" }]);
+  expect(await table.send({ courseId: table.courseId })).toMatchObject({
+    status: 409,
+    error: { code: "course.sent" },
+  });
+});
+
+it.each([
+  ["guest's Now", soy],
+  ["waiter's Fire now", oat],
+])("prints a %s as FIRE at a station that waits only once the pass fires it", async (_by, milk) => {
+  const table = await heldMains({ pass: true });
+  const { cfg, partyId, lineId, kitchen } = table;
+  if (milk === soy) await table.send({ options: table.soy });
+  else {
+    const { party: expectedPartyRevision } = await table.revisions();
+    const args = { submissionId: randomUUID(), expectedPartyRevision, operatorId: OPERATOR };
+    await withTransaction(db, (tx) => fireHeldLine(tx, cfg, partyId, lineId, args));
+  }
+  expect(
+    await db.select().from(ticketItems).where(eq(ticketItems.workingOrderLineId, table.lineId)),
+  ).toMatchObject([{ passControlled: true, requestedAt: expect.any(String), firedAt: null }]);
+  expect((await table.paper()).sort()).toEqual([
+    ["Bar", FIRE, "Syrup kitchen × 1"],
+    ["Bar", HOLD_CHANGED, "CANCEL: Syrup kitchen × 1"],
+    ["Kitchen", HOLD_CHANGED, "CANCEL: Espresso × 1", oat],
+  ]);
+  const capabilities = ["prepare-orders", "run-the-pass"];
+  const profiles = await seedDeviceProfiles(db, { name: "Pass", formFactor: "kds", capabilities });
+  const { deviceId } = await enrolDeviceForTest(db, cfg, {
+    name: "Pass",
+    profileId: profiles[0]!.id,
+    kitchenScreen: { kind: "pass", stationIds: [kitchen.station.id], zoneIds: null },
+  });
+  await withTransaction(db, async (tx) => {
+    const [screen] = await VENUE_SERVICE.readDeviceKitchenScreens(tx, deviceId);
+    const card = (await readScopedPassBoard(tx, passScopeOf(screen!))).toFire[0]!;
+    const { target, releaseTicketItemIds: ticketItemIds, releaseContext: expectedContext } = card;
+    const ask = { submissionId: randomUUID(), target, ticketItemIds, expectedContext };
+    await releasePassItems(tx, cfg, { deviceId, personId: null }, ask);
+  });
+  expect(await table.paper()).toEqual([["Kitchen", FIRE, "Espresso × 1", milk]]);
+});
+
+it("prints nothing more at the kitchen when a dish sent now changes before the pass fires it", async () => {
+  const table = await heldMains({ pass: true });
+  await table.send();
+  await table.paper();
+  expect(await table.send({ options: table.soy })).toHaveProperty("table");
+  expect((await table.paper()).filter(([station]) => station === "Kitchen")).toEqual([]);
+});
+
+it("warns staff about an extra it sends to a closed station", async () => {
+  const table = await heldMains();
+  await db
+    .update(kitchenStations)
+    .set({ active: false })
+    .where(eq(kitchenStations.id, table.bar.station.id));
+  expect(await table.send()).toHaveProperty("table");
+  expect(await db.select().from(incidents)).toMatchObject([
+    { code: "route.released_at_closed_station", source: "customer", deviceId: null },
+  ]);
+});
+
+it.each([
+  ["price", 409, "order.changed"],
+  ["dish", 409, "order.changed"],
+  ["extra", 409, "order.changed"],
+  ["allergy", 409, "dish.change_failed"],
+  ["field", 400, "request.invalid"],
+] as const)(
+  "keeps the dish waiting and prints nothing on a refused %s",
+  async (why, status, code) => {
+    const table = await heldMains();
+    await withTransaction(db, async (tx) => {
+      const gone = { dish: table.coffeeId, extra: table.syrup.productId }[why as string];
+      if (gone) await tx.update(products).set({ active: false }).where(eq(products.id, gone));
+      if (why === "allergy")
+        await tx.run(sql`update parties set allergy_answer = null, allergy_answered_by = null,
+          allergy_answered_by_customer = 0, allergy_answered_at = null`);
+    });
+    const lines = await table.lines();
+    const reply = await table.send(
+      why === "price" ? { expectedPrice: "0.01" } : why === "field" ? { courseId: "soon" } : {},
+    );
+    expect(reply).toMatchObject({ status, error: { code } });
+    const params = { differences: [{ key: table.lineId, what: "sold_out" }] };
+    if (why === "dish" || why === "extra") expect(reply).toMatchObject({ error: { params } });
+    expect(await table.lines()).toEqual(lines);
+    expect(await table.paper()).toEqual([]);
+    expect(await table.events()).toEqual([]);
   },
 );

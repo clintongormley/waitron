@@ -91,7 +91,8 @@ document by number in the booking's row menu.
 When a booking holds a payment no bill has taken off yet, **No-show** and **Cancel** each open a
 dialog that says what the guest paid. Choose **Keep** to keep the money, or **Cash refund** to
 record it as refunded in cash. Either way, Waitron corrects the payment's receipt or invoice to zero
-straight away. **Back** in the dialog closes it and leaves the booking as it was.
+straight away. **Back** in the dialog closes it and leaves the booking as it was. On a phone,
+**Cancel** is **Cancel booking** in the booking's row menu.
 
 On such a booking, **No-show** and **Cancel** need the **Issue corrective receipts and invoices**
 permission as well as **Manage bookings**. Without them, the dialog says so and keeps its choices:

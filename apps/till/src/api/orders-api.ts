@@ -564,6 +564,10 @@ export class OrdersApi extends FloorApi {
     await this.#request<void>(`/api/orders/${id}/start-now`, "POST", {}, options.signal);
   }
 
+  async cancelRefundedCollection(id: string, options: ReadOptions = {}): Promise<void> {
+    await this.#request<void>(`/api/orders/${id}/cancel-refunded`, "POST", {}, options.signal);
+  }
+
   collectionPause(
     zoneId: string,
   ): Promise<

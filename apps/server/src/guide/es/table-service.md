@@ -220,7 +220,7 @@ Desde **Pagado**, vuelve a la mesa, cobra la siguiente cuenta o empieza una vent
 **Documento para el cliente**, pulsa **Listo**. Al salir, la caja solicita el ticket si aún está
 pendiente. Si la impresora está desactivada o no funciona, se
 imprime por sí solo cuando vuelva a funcionar; si al día siguiente no se ha impreso, imprímelo desde la
-venta. Si el dispositivo no tiene impresora de tickets, elige una o envía el
+venta. Si al salir la caja dice **No se pudo imprimir el ticket.**, el servidor rechazó la impresión o no respondió; la cuenta sigue cerrada y el servidor imprime el ticket por sí solo unos diez minutos después del cobro. No vuelvas a cobrar. Si el dispositivo no tiene impresora de tickets, elige una o envía el
 correo antes de cerrar; si no, el panel indica que el ticket no ha llegado al cliente, y se imprime si el dispositivo pasa a tener una en el plazo de un día, salvo que ya lo hayas impreso desde **Pedidos**. Cierras la mesa por separado.
 Si el cliente ya tiene el ticket, imprime una copia solo si te la pide.
 Si necesitas un documento más tarde, abre la venta en **Buscar cuenta o ticket** y elige **Imprimir otra vez**.
@@ -275,7 +275,7 @@ a factura completa: elige **Factura completa en su lugar** en **Cobrar**, o en l
 después como siempre.
 
 ¿Has guardado una factura completa por error? Vuelve a abrir **Factura completa** y elige
-**Ticket en su lugar**, o elige **Ticket en su lugar** debajo del nombre del cliente en **Cobrar**. Cuando la cuenta ya está impresa, sigue siendo
+**Ticket en su lugar**, o elige **Ticket en su lugar** debajo del nombre del cliente, en **Cobrar** o, en el mostrador, encima de los [botones que cierran la cuenta](table-service.md#close-paid-bill). Cuando la cuenta ya está impresa, sigue siendo
 factura completa salvo que se reabra con **Reabrir cuenta**; una cuenta con un pago también sigue
 siéndolo, aunque un pago parcial con su propio ticket o factura no cuenta.
 
@@ -704,6 +704,7 @@ opciones. Cierra la mesa y devuelve el importe restante desde el ticket.
 Si devuelves parte del total de la cuenta, cada plato pagado muestra su parte.
 
 El importe de cada opción indica cuánto baja la cuenta según lo que ya has elegido.
+El importe que se devuelve puede bajar al quitar otro plato, porque un menú puede perder su descuento. Si una opción está en gris, elige antes para los demás platos y vuelve a mirarla.
 Comprueba el total antes de elegir **Cancelar y devolver**. Si no hay nada que devolver, elige **Cancelar**. ✕ (**Cerrar**) deja la mesa abierta. Para un plato que quitas cuyo ticket es de este día de trabajo,
 **Cancelar y devolver** necesita que tengas **Cobrar pagos** tú mismo; el PIN de otra persona no lo
 sustituye. Si el ticket es de un día de trabajo anterior, necesita en su lugar **Emitir tickets y
@@ -1934,7 +1935,9 @@ vuelve a enviar solo esos platos. Si ya los han preparado, revisa la lista de pl
 antes de confirmar la entrega.
 
 Para cancelar un pedido de recogida ya pagado antes de entregarlo, ábrelo y elige
-**⋮** → **Cancelar y devolver**. Revisa el importe total antes de confirmar.
+**⋮** → **Cancelar y devolver**. Revisa el importe antes de confirmar.
+Si ya has devuelto parte del dinero desde la caja, así se devuelve el resto. Cuando ya se ha
+devuelto todo, el menú muestra **Cancelar el pedido** en su lugar.
 
 Si falla la devolución a la tarjeta, el pedido sigue cancelado. En **Avisos** del panel
 verás el número de pedido y cuánto queda por devolver. En la caja, abre
@@ -2271,7 +2274,10 @@ a cobrar una tarjeta que sabes que ya se ha cobrado.
 Cuando una cuenta abierta con platos suma 0,00 €, o los clientes ya han pagado justo lo que suma,
 aparecen **Cerrar e imprimir** y **Cerrar y enviar por correo** en lugar de **Cobrar**, tanto en una
 mesa como en el mostrador. Elige cómo quiere el cliente el ticket o la factura completa: la cuenta se
-cierra y se emite el documento. **Cerrar y enviar por correo** pide antes la dirección de correo.
+cierra y se emite el documento. **Cerrar y enviar por correo** pide antes la dirección de correo. En
+el mostrador, una caja que no puede tomar pedidos muestra solo el botón de la forma de envío que ya
+tiene guardada la factura completa, y **Cerrar y enviar por correo** la envía entonces a la
+dirección guardada sin preguntar.
 
 Para un ticket, una caja que no puede imprimir muestra solo **Cerrar y enviar por correo**. Si el ticket no se puede
 imprimir ni enviar por correo, la caja muestra **Cerrar cuenta** y el ticket aparece después en

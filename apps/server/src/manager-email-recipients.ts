@@ -67,8 +67,9 @@ export async function readManagerEmailRecipient(
   tx: Transaction,
   personId: string,
   venueLanguage: string,
+  permission: Permission = "system.manage",
 ): Promise<(ManagerEmailRecipient & { localLanguage: OutputLanguage }) | undefined> {
-  const [recipient] = await readStaffEmailRecipients(tx, venueLanguage, "system.manage", personId);
+  const [recipient] = await readStaffEmailRecipients(tx, venueLanguage, permission, personId);
   return recipient && { ...managerRecipient(recipient), localLanguage: recipient.localLanguage };
 }
 

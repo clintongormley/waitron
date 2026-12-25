@@ -37,6 +37,9 @@ export interface ActivityKindData {
     readonly recordingId: string;
   };
   readonly "backup.master_key_checked": { readonly archiveAt: string; readonly keyName: string };
+  /** A person's first save of a prepared backup file from the Dashboard: its size only, never its
+   * name. */
+  readonly "backup.downloaded": { readonly bytes: number };
   readonly "credentials.saved": { readonly keyVersion: number };
   readonly "credentials.removed": { readonly keyVersion: number };
   /** The taxpayer-name exception in slice 2 registry rule 1. */
@@ -232,6 +235,7 @@ export const ACTIVITY_KINDS = {
   "product.deleted": { subject: "product" },
   "product.takeaway_vat_corrected": { subject: "product" },
   "backup.master_key_checked": { subject: "node" },
+  "backup.downloaded": { subject: "node" },
   "credentials.saved": { subject: "credential" },
   "credentials.removed": { subject: "credential" },
   "taxpayer.legal_name_changed": { subject: "taxpayer" },

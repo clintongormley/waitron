@@ -210,7 +210,7 @@ has refused the address.
 
 Go back, pay the next bill or start a new sale from **Paid**. If the **Customer document**
 window opens, press **Done**. The box requests any receipt still owed when you leave. If the printer is switched off or not working, it prints by itself when it is back; if it has
-not printed by the next day, print it from the sale. If the device has no receipt printer, choose one
+not printed by the next day, print it from the sale. If the till says **Receipt could not print.** after you leave, the box refused the print or did not answer; the bill stays closed, and the box prints the receipt by itself about ten minutes after the payment. Do not take the payment again. If the device has no receipt printer, choose one
 or send the email before closing; otherwise the dashboard lists the receipt as not delivered, and it prints if the device gets one within a day, unless you have printed it from **Orders** by then. You close the table separately.
 If the guest already has a receipt, print a copy only if they ask for another one.
 For a document later, open the sale in **Find a bill or receipt** and choose **Print again**.
@@ -262,7 +262,7 @@ too: choose **Full invoice instead** on **Pay**, or in the window **Find a bill 
 bill, then **Make it a full invoice**. The bill is then paid as usual.
 
 Saved a full invoice by mistake? Open **Full invoice** again and choose **Receipt
-instead**, or choose **Receipt instead** under the customer's name on **Pay**. Once the bill is printed, it stays a full invoice
+instead**, or choose **Receipt instead** under the customer's name, on **Pay** or, at the Counter, above the [buttons that close the order](table-service.md#close-paid-bill). Once the bill is printed, it stays a full invoice
 unless it is reopened with **Reopen bill**; a bill holding a payment stays one too, though a part
 payment that got its own receipt or invoice does not count.
 
@@ -677,6 +677,7 @@ choices. Finish the table, then refund any remaining amount from the receipt.
 When you refund part of the whole bill, each paid dish shows its share.
 
 The amount beside each choice shows how much comes off the bill after what you’ve already chosen.
+The amount to refund can go down when you take off another dish, because a set menu can lose its discount. If a choice is grey, choose for the other dishes first, then look at it again.
 Check the total before you choose **Cancel and refund**. If nothing comes back, choose **Cancel**.
 ✕ (**Close**) leaves the table open. For a dish you take off whose receipt is from today's business day,
 **Cancel and refund** needs **Take payments** of your own; nobody else's PIN can stand in for it. If
@@ -1837,7 +1838,9 @@ retries just those dishes. If the kitchen made them anyway, check the dishes lis
 before you confirm handover.
 
 To cancel a paid collection before handover, open the order and choose **⋮** →
-**Cancel and refund**. Check the full amount before you confirm.
+**Cancel and refund**. Check the amount before you confirm.
+If you have already refunded some of the money on the till, this refunds the rest. Once all of it
+has gone back, the menu shows **Cancel order** instead.
 
 If the card refund fails, the order stays cancelled. **Alerts** on the Dashboard
 shows the order number and how much is left to refund. On the till, open
@@ -2155,7 +2158,9 @@ already been charged.
 When an open bill with dishes comes to €0.00, or the guests have already paid exactly what it comes to,
 **Close and print** and **Close and email** appear in place of **Pay**, at a table and at the Counter.
 Choose how the guest wants the receipt or full invoice: the bill closes and the document is issued.
-**Close and email** asks for the email address first.
+**Close and email** asks for the email address first. At the Counter, a till that may not take
+orders shows only the button for the way a full invoice is already set to go, and **Close and
+email** then sends it to the saved address without asking.
 
 For a receipt, a till that may not print shows only **Close and email**. If the receipt can be neither printed nor
 emailed, the till shows **Close bill** instead, and the receipt is then listed under **Alerts** on the

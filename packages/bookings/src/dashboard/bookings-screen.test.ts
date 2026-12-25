@@ -210,7 +210,7 @@ describe("bookings-screen", () => {
 
   it.each([
     ["booking.no_show", "booked", "markNoShow", [{ payments: [] }]],
-    ["booking.cancel", "booked", "cancelBooking", [{ payments: [] }]],
+    ["booking.cancel_booking", "booked", "cancelBooking", [{ payments: [] }]],
     ["booking.complete", "seated", "completeBooking", []],
   ] as const)(
     "runs %s on the booking chosen from the phone list",

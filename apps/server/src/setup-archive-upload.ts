@@ -8,7 +8,8 @@ import { errnoOf } from "./errno.js";
 import { freeBytes } from "./free-bytes.js";
 import { START_FREE_SPACE_FLOOR } from "./start-space.js";
 import "./errors.js";
-export const MAX_ARCHIVE_UPLOAD_BYTES = 4 * 1024 ** 3;
+/** The most a backup file downloaded through a browser may hold: 4 GB as the screens show it. */
+export const MAX_ARCHIVE_UPLOAD_BYTES = 4_000_000_000;
 export interface ArchiveUpload {
   artifactPath: string;
   byteLength: number;

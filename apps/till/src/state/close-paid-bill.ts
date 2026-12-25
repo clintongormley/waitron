@@ -76,7 +76,7 @@ export async function saveInvoiceDelivery(
   }
 }
 
-function refusalOf(cause: unknown): CounterError {
+export function refusalOf(cause: unknown): CounterError {
   if (isNetworkFailure(cause)) return "deferred_close.unanswered";
   const { code, field } = invoiceDeliveryRefusalOf(cause);
   if (code === "invoice_delivery.printer_invalid") return "invoice.delivery_printer_changed";
@@ -235,7 +235,7 @@ export class PaidBillClose {
 
   constructor(
     private readonly host: Pick<ReactiveControllerHost, "requestUpdate">,
-    private readonly till: PaidBillCloseTill,
+    readonly till: PaidBillCloseTill,
   ) {}
 
   #current(billId: string): PaidBillView | undefined {
@@ -272,13 +272,36 @@ export class PaidBillClose {
     };
   }
 
-  /** "email" only opens its window; "close" is the lone Close bill. */
-  async press(billId: string, way: CloseWay): Promise<void> {
+  /** "email" only opens its window, unless it goes `to` an address; "close" is the lone Close bill. */
+  async press(billId: string, way: CloseWay, to?: string): Promise<void> {
     const view = this.#open(billId);
     if (view.busy || view.options === undefined) return;
     this.till.say(undefined);
-    if (way === "email") this.#update(view, { emailing: true, refusal: undefined });
-    else await this.#close(view, way);
+    if (way === "email" && !to) this.#update(view, { emailing: true, refusal: undefined });
+    else await this.#close(view, way, to);
+  }
+
+  /** Makes another change to the bill, within the till's request limit, while its buttons are greyed.
+   * A change that fails is said, then with `rereads` the bill is read again. */
+  async save(
+    billId: string,
+    change: (signal: AbortSignal) => Promise<void>,
+    rereads: boolean,
+  ): Promise<void> {
+    const view = this.#open(billId);
+    if (view.busy || view.options === undefined) return;
+    this.till.say(undefined);
+    this.#update(view, { busy: true });
+    const { signal, done } = limited(TABLE_REQUEST_LIMIT_MS);
+    try {
+      await change(signal).finally(done);
+    } catch (cause) {
+      if (view.session === this.till.operatorSession()) {
+        if (this.till.shows(billId)) this.till.say(refusalOf(cause));
+        if (rereads) await this.till.refused(billId, cause);
+      }
+    }
+    this.#update(view, { busy: false });
   }
 
   /** Closes a bill whose own buttons were not pressed: its document goes as the bill says. */

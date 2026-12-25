@@ -241,6 +241,12 @@ export const NODE_LOCAL_MANIFEST: readonly NodeLocalManifestRow[] = [
     treatment: "Each box keeps its own administrator shutdown hold",
   },
   {
+    item: "backup-download.json",
+    where: "state",
+    class: "destination-owned",
+    treatment: "Not carried: only the box that was preparing the backup file reports it unfinished",
+  },
+  {
     item: "backup-room-note.json",
     where: "state",
     class: "source-only",

@@ -410,6 +410,53 @@ files:
 - docs/backlog/fiscal.md
 - docs/superpowers/plans/2026-12-24-n-a2369-close-button.md
 
+## The full invoice first, at the Counter (25 December)
+
+**The need.** Owner, 25 December, 09:50, about the Counter's closing buttons: "Show the invoice first". When a Counter order will close as a
+full invoice, its foot says so above **Close and print**, with **Receipt instead**.
+
+1. **The line** is Pay's own (`till-pay-invoice-line`: customer, **Change**, **Receipt instead**), above the buttons at every width; a refusal
+   sits between the two. No new piece and no new words.
+2. **When.** Whenever the order shows its closing buttons and will close as a full invoice. Ordinary dishes not sent that come to 0.00 close
+   with a receipt, so they show none. A reopened order still opens Pay.
+3. **Receipt instead** is offered only where the box allows it: no payment other than an advance, and not over the limit for a receipt.
+   It saves the receipt while the buttons are grey, and keeps a dish not saved yet unless another till changed the order, as every save does.
+   Meanwhile **Change** and **Receipt instead** fade.
+4. **Change** keeps the new customer on the till until the close, which saves it first.
+5. The line ignores both presses from the first moment of a close.
+6. **Another till changed the order:** once it is read again, an invoice this till had already saved is let go, so an old address never goes
+   out over a corrected one and a press is not refused for ever. A customer not saved yet is kept.
+7. **A till that may not take orders** shows the customer only, and only the way the invoice is already saved for: the box needs `take-orders`
+   to change either. Saved for email, the line shows the address, and **Close and email** sends there without asking.
+
+A table's paid bill and Finish table do not change.
+
+Design rule change: a Counter order that closes as a full invoice shows Pay's invoice box and Receipt instead above its closing buttons.
+
+Land-check:
+product: 100-190
+tests: 330-560
+files:
+- apps/server/src/guide/*/table-service.md
+- apps/till/src/screens/counter-paid-bill.ts
+- apps/till/src/screens/till-counter-bill-pay.ts
+- apps/till/src/screens/till-invoice-recipient.ts
+- apps/till/src/state/close-paid-bill.test.ts
+- apps/till/src/state/close-paid-bill.ts
+- apps/till/src/state/counter-nothing-to-pay.ts
+- apps/till/src/state/pay-invoice-choice.ts
+- apps/till/src/till-app-close-counter-bill.test.ts
+- apps/till/src/till-app.ts
+- apps/till/src/widgets/order-foot.ts
+- apps/till/src/widgets/pay-invoice-line*.ts
+- apps/till/src/widgets/tender-pay-counter-foot.ts
+- apps/till/src/widgets/tender-pay.ts
+- docs/backlog/fiscal.md
+- docs/compliance/2026-11-19-adviser-meeting.md
+- docs/developers/design-system.md
+- docs/developers/shared-pieces.md
+- docs/superpowers/plans/2026-12-24-n-a2369-close-button.md
+
 ## 1c: staff changes stop closing first bills (fiscal, after both parts of 1b)
 
 1. **Each row of the second table:** still open, no record, no `invoice`. One such case per edit. Hand-over of a paid open Counter

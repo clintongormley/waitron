@@ -21,13 +21,19 @@ import {
   setRoutingCell,
 } from "@waitron/venue-service";
 import { listCounterWaiting, markCollected } from "./working-order-counter.js";
-import { closeReopening, reopenInPlace } from "./testing/split-after-print-fixture.js";
+import {
+  closeReopening,
+  lastSaleRowid,
+  reopenInPlace,
+  salesSince,
+} from "./testing/split-after-print-fixture.js";
 import { getHeldOrder, listHeldOrders } from "./working-order-held-read.js";
 import { requireEditableOrder } from "./working-order-edit-state.js";
 import { abandonHeldOrder } from "./working-order-held-write.js";
 import { runMailPass, type MailSenderDeps } from "./mail-sender.js";
 import { collectionReadyMail } from "./collection-ready-mail.js";
 import { collectionReleaseJob } from "./collection-release-job.js";
+import { reserveGuestCancellation } from "./collection-cancel-guest.js";
 import { collectionOrderView } from "./collection-view.js";
 import { releaseCollection } from "./collection-release.js";
 import { saveCollection } from "@waitron/orders-sales/collection.js";
@@ -38,7 +44,7 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { randomUUID } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { letTheTillPrintReceipts } from "./testing/receipt-printing-till.js";
-import { setReceiptContact } from "./testing/full-invoice-give-back.js";
+import { makeFullInvoice, setReceiptContact } from "./testing/full-invoice-give-back.js";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -55,11 +61,13 @@ import {
   parties,
   printJobs,
   sales,
+  taxpayer,
   workingOrderLines,
   workingOrders,
   type SingletonRole,
   type Transaction,
 } from "@waitron/db";
+import { correctionTargetFor, standsAtCents } from "@waitron/core";
 import type { FiscalBackend } from "@waitron/fiscal";
 import {
   insertCapturedPayment,
@@ -74,6 +82,7 @@ import {
   businessDayAt,
   decimal,
   quoteLiteral,
+  saleId as brandSaleId,
   workingOrderId as brandWorkingOrderId,
 } from "@waitron/shared";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
@@ -94,6 +103,7 @@ import {
   inTx,
   paymentRows,
   provisionBillVenue,
+  refundAsManager,
   refundsSeenOn,
   seatedWith,
   fiscalRecordCount,
@@ -1315,6 +1325,7 @@ async function customerOrder(
   amount = 2500,
   beer = false,
   tip = 0,
+  rice = false,
 ) {
   const id = randomUUID();
   const origin = { source: "customer", deviceId: null } as const;
@@ -1323,11 +1334,14 @@ async function customerOrder(
       tx,
       { ...venue.cfg, origin },
       id,
-      [{ menuItemId: venue.offerFor(beer ? "Small beer" : "Steak"), quantity: "1" }],
+      [beer ? "Small beer" : "Steak", ...(rice ? ["Seafood rice"] : [])].map((name) => ({
+        menuItemId: venue.offerFor(name),
+        quantity: "1",
+      })),
       null,
     );
   });
-  return customerPayment(id, state, amount + tip, beer ? 300 : 2500, tip);
+  return customerPayment(id, state, amount + tip, beer ? 300 : rice ? 6000 : 2500, tip);
 }
 
 async function customerPayment(
@@ -1457,13 +1471,14 @@ it("recovers a captured customer payment once after refused issuance and queues 
   ).toHaveLength(1);
 });
 
-async function scheduledPayment(lastOrdersAt: Date, beer = false, tip = 0) {
+async function scheduledPayment(lastOrdersAt: Date, beer = false, tip = 0, rice = false) {
   const wantedAt = new Date(+lastOrdersAt + 600_000);
   const { id, recipient, paymentId } = await customerOrder(
     "captured",
-    beer ? 300 : 2500,
+    beer ? 300 : rice ? 6000 : 2500,
     beer,
     tip,
+    rice,
   );
   await inTx(venue, (tx) =>
     saveCollection(
@@ -2177,6 +2192,28 @@ async function claimLatePayment(id: string, now: Date) {
   ).toMatchObject({ workingOrderId: id });
 }
 
+async function letTheKitchenPrint() {
+  const stations = await venue.db.select().from(kitchenStations);
+  const printer = await newPrinter(venue);
+  await venue.db.update(kitchenStations).set({ printerIds: [printer.id] });
+  onTestFinished(async () => {
+    for (const { id, printerIds } of stations)
+      await venue.db.update(kitchenStations).set({ printerIds }).where(eq(kitchenStations.id, id));
+  });
+}
+
+async function recoverRefunds(provider: FakePaymentProvider) {
+  await recoverTenderRefunds({
+    db: venue.db,
+    backend: venue.backend,
+    clock: venue.clock,
+    cfg: venue.cfg,
+    admission: testTradingAdmission(),
+    refundProviderFor: () => Promise.resolve(provider),
+    invoiceEmailAvailable: () => Promise.resolve(true),
+  });
+}
+
 it.each([
   "late refund",
   "now",
@@ -2195,16 +2232,7 @@ it.each([
       setReceiptContact(tx, scenario === "now" ? undefined : "venue@example.test"),
     );
     onTestFinished(() => inTx(venue, (tx) => setReceiptContact(tx)));
-    const stations = await venue.db.select().from(kitchenStations);
-    const printer = await newPrinter(venue);
-    await venue.db.update(kitchenStations).set({ printerIds: [printer.id] });
-    onTestFinished(async () => {
-      for (const { id, printerIds } of stations)
-        await venue.db
-          .update(kitchenStations)
-          .set({ printerIds })
-          .where(eq(kitchenStations.id, id));
-    });
+    await letTheKitchenPrint();
     const late = scenario === "late refund";
     const lost = scenario === "lost reply";
     const sumup = Object.assign(new FakePaymentProvider(venue.db), { provider: "sumup" });
@@ -2326,7 +2354,7 @@ it.each([
       const expected = (await preview(part)).json.parts;
       const paid = await send(app, venue.cookie, "POST", url, { ...body, ...part, expected });
       expect(paid.status).toBe(200);
-      expect(await preview({ amount: "23.00" })).toMatchObject(blocked("refunded"));
+      expect(await preview({ amount: "23.00" })).toMatchObject({ status: 200 });
       expect(await submitElsewhere()).toMatchObject(blocked("refunded"));
       expect(sumup.refundCalls).toMatchObject([{ amount: "2.00" }]);
       return;
@@ -2386,15 +2414,7 @@ it.each([
           await inTx(venue, (tx) => releaseCollection(tx, venue.cfg, id, due, mode)),
         ).toBeNull();
       expect(tickets()).toEqual([]);
-      await recoverTenderRefunds({
-        db: venue.db,
-        backend: venue.backend,
-        clock: venue.clock,
-        cfg: venue.cfg,
-        admission: testTradingAdmission(),
-        refundProviderFor: () => Promise.resolve(sumup),
-        invoiceEmailAvailable,
-      });
+      await recoverRefunds(sumup);
       result = await submit();
     }
     expect(await submit()).toMatchObject({ status: 200, json: result.json });
@@ -2468,6 +2488,374 @@ it.each([
     ).toEqual([{ order_id: id }]);
   },
 );
+
+/** A paid collection, in the kitchen unless `due` is still to come, whose card a simulated SumUp refunds. */
+async function refundableCollection({ tip = 0, rice = false, due = new Date() } = {}) {
+  await letTheTillPrintReceipts(venue);
+  await letTheKitchenPrint();
+  const sumup = Object.assign(new FakePaymentProvider(venue.db), { provider: "sumup" });
+  const provider = vi.spyOn(venue.pool, "get").mockResolvedValue(sumup);
+  onTestFinished(() => provider.mockRestore());
+  const { id, tickets, paymentId } = await scheduledPayment(due, false, tip, rice);
+  await settle();
+  const [paid] = venue.db.all<{ saleId: string; way: string }>(
+    sql`select t.sale_id as saleId, t.id as way from tenders t
+      join sales s on s.id=t.sale_id where s.working_order_id=${id}`,
+  );
+  const { saleId, way } = paid!;
+  const [reason] = venue.db.all<{ id: string }>(sql`select id from adjustment_reasons limit 1`);
+  const url = `/api/transactions/${saleId}/give-back`;
+  const post = (path: string, body: unknown) => send(venue.app, venue.cookie, "POST", path, body);
+  let last: unknown;
+  const press = async (changes: Record<string, unknown>) => {
+    const request = { purpose: "goodwill", extra: "0.00", way, ...changes };
+    const plan = await post(`${url}/preview`, request);
+    if (plan.status !== 200) return plan;
+    last = {
+      ...request,
+      expected: plan.json.parts,
+      refundsSeen: await refundsSeenOn(venue.app, venue.cookie, saleId),
+      override: { personId: venue.adminId, pin: "1234" },
+      reasonId: reason!.id,
+      note: "Refund",
+      submissionIds: {
+        refund: randomUUID(),
+        extra: randomUUID(),
+        correction: randomUUID(),
+        leg: randomUUID(),
+      },
+    };
+    return post(url, last);
+  };
+  const giveBack = async (amount: string, changes = {}) => {
+    const answer = await press({ amount, ...changes });
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  };
+  const rowid = lastSaleRowid(venue);
+  return {
+    id,
+    saleId,
+    paymentId,
+    sumup,
+    tickets,
+    giveBack,
+    cancel: (amount: string, extra = "0.00") => press({ amount, extra, cancelCollectionId: id }),
+    pressAgain: () => post(url, last),
+    cancelRefunded: () => post(`/api/orders/${id}/cancel-refunded`, {}),
+    sent: () => sumup.refundCalls.map((call) => call.amount),
+    corrections: () => salesSince(venue, rowid).flatMap(([, of, total]) => (of ? [total] : [])),
+    standsAt: () =>
+      inTx(venue, async (tx) =>
+        standsAtCents(tx, await correctionTargetFor(tx, brandSaleId(saleId))),
+      ),
+    correctionSlips: () =>
+      venue.db.all(sql`select id from kitchen_print_jobs
+        where working_order_id=${id} and correction_slip=1`).length,
+    guest: () =>
+      inTx(venue, (tx) =>
+        collectionOrderView(tx, id, { now: new Date(), payment: null, language: undefined }),
+      ),
+    waiting: async () =>
+      (await listCounterWaiting({ db: venue.db })).find((order) => order.id === id),
+    refundInSumUp: async (amount: string) => {
+      const [charge] = await venue.db
+        .select()
+        .from(payments)
+        .where(eq(payments.billPaymentId, paymentId));
+      await inTx(venue, (tx) =>
+        recordRefund(tx, {
+          provider: charge!.provider,
+          paymentRef: charge!.paymentRef,
+          amount: decimal(amount),
+          providerRefundRef: randomUUID(),
+        }),
+      );
+    },
+    /** Lets the money go back but not the receipt's correction. */
+    withCorrectionsFailing: async (run: () => Promise<unknown>) => {
+      venue.db.run(
+        sql.raw(`create trigger refuse_correction before insert on sales
+          when new.corrects_sale_id = '${saleId}' begin select raise(abort, 'refused'); end`),
+      );
+      try {
+        await run();
+      } finally {
+        venue.db.run(sql`drop trigger refuse_correction`);
+      }
+    },
+  };
+}
+
+type RefundableCollection = Awaited<ReturnType<typeof refundableCollection>>;
+
+function cannotCancel(reason?: string) {
+  const field = "cancelCollectionId";
+  return {
+    status: 400,
+    json: {
+      code: "management.request_invalid",
+      params: reason === undefined ? { field } : { field, reason },
+    },
+  };
+}
+
+it.each<{
+  before: string;
+  paid?: { tip?: number; rice?: boolean };
+  first: (order: RefundableCollection) => Promise<unknown>;
+  left: [amount: string, extra?: string];
+  short: string;
+  sent: string[];
+  corrections: number[];
+  guest: object;
+}>([
+  {
+    before: "€2.00 went back to the card",
+    paid: { tip: 300 },
+    first: (order) => order.giveBack("2.00"),
+    left: ["23.00", "3.00"],
+    short: "22.99",
+    sent: ["2.00", "26.00"],
+    corrections: [-200, -2300],
+    guest: { refunded: "28.00", refundedCash: null },
+  },
+  {
+    before: "€2.00 went back in cash",
+    first: (order) => order.giveBack("2.00", { cashInstead: true }),
+    left: ["23.00"],
+    short: "22.99",
+    sent: ["23.00"],
+    corrections: [-200, -2300],
+    guest: { refunded: "23.00", refundedCash: "2.00" },
+  },
+  {
+    before: "the receipt became a full invoice and €2.00 went back",
+    first: async (order) => {
+      await venue.db.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, 28001 Madrid" });
+      await makeFullInvoice(venue.app, venue.cookie, order.saleId);
+      await order.giveBack("2.00");
+    },
+    left: ["23.00"],
+    short: "22.99",
+    sent: ["2.00", "23.00"],
+    corrections: [-200, -2300],
+    guest: { refunded: "25.00", refundedCash: null },
+  },
+  {
+    before: "the bill was reopened to take a dish off",
+    paid: { rice: true },
+    first: async ({ id, paymentId }) => {
+      expect((await reopenInPlace(venue, id)).status).toBe(200);
+      expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, id, 1)).toMatchObject({
+        status: 200,
+      });
+      expect(
+        await refundAsManager(venue, id, paymentId, "25.00", { overpaid: true }),
+      ).toMatchObject({ status: 200 });
+    },
+    left: ["35.00"],
+    short: "34.99",
+    sent: ["25.00", "35.00"],
+    corrections: [-2500, -3500],
+    guest: { refunded: "60.00", refundedCash: null },
+  },
+])(
+  "cancels a collection giving back what is left after $before",
+  async ({ paid, first, left, short, sent, corrections, guest }) => {
+    const order = await refundableCollection(paid);
+    expect(order.tickets()).toHaveLength(paid?.rice ? 2 : 1);
+    await first(order);
+    const [amount, extra] = left;
+    expect(await order.cancel(short, extra)).toMatchObject(cannotCancel("refunded"));
+    expect(await order.cancel(paid?.rice ? "60.00" : "25.00", extra)).toMatchObject(
+      cannotCancel("refunded"),
+    );
+    const slips = order.correctionSlips();
+
+    const cancelled = await order.cancel(amount, extra);
+    expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
+    expect(cancelled.json).toMatchObject({
+      parts: expect.arrayContaining([
+        expect.objectContaining({ kind: "correction", state: "completed", cancellation: true }),
+      ]),
+    });
+    expect(await order.pressAgain()).toMatchObject({ status: 200, json: cancelled.json });
+
+    expect(order.sent()).toEqual(sent);
+    expect(order.corrections()).toEqual(corrections);
+    expect(await order.standsAt()).toBe(0);
+    expect(order.tickets()).toEqual([]);
+    expect(order.correctionSlips()).toBe(slips + 1);
+    expect(await order.guest()).toMatchObject({ state: "cancelled", ...guest });
+  },
+);
+
+it("refuses a cancellation when another refund completes after its preview", async () => {
+  const order = await refundableCollection({ tip: 300 });
+  await order.giveBack("2.00");
+  const write = reader.giveBackOnReader;
+  using atWrite = vi.spyOn(reader, "giveBackOnReader").mockImplementationOnce(async (...args) => {
+    await order.giveBack("1.00");
+    return write(...args);
+  });
+  expect(await order.cancel("23.00", "3.00")).toMatchObject(cannotCancel("refunded"));
+  expect(atWrite).toHaveBeenCalledTimes(2);
+  expect(order.sent()).toEqual(["2.00", "1.00"]);
+  expect(order.tickets()).toHaveLength(1);
+
+  expect(await order.cancel("22.00", "3.00")).toMatchObject({ status: 200 });
+  expect(order.sent()).toEqual(["2.00", "1.00", "25.00"]);
+  expect(order.corrections()).toEqual([-200, -100, -2200]);
+  expect(await order.standsAt()).toBe(0);
+});
+
+it("sends the rest once when the reply to a cancellation after an earlier refund is lost", async () => {
+  const order = await refundableCollection({ tip: 300 });
+  await order.giveBack("2.00");
+  order.sumup.scriptNextRefund({ made: "completed", answer: "throw" });
+  expect(await order.cancel("23.00", "3.00")).toMatchObject({
+    status: 200,
+    json: { parts: [{ state: "pending" }, { state: "pending" }] },
+  });
+  expect(order.corrections()).toEqual([-200]);
+
+  await recoverRefunds(order.sumup);
+  expect(await order.pressAgain()).toMatchObject({
+    status: 200,
+    json: { parts: [{ state: "completed" }, { state: "completed" }] },
+  });
+  expect(order.sent()).toEqual(["2.00", "26.00"]);
+  expect(order.corrections()).toEqual([-200, -2300]);
+  expect(await order.standsAt()).toBe(0);
+});
+
+it("stops a guest cancelling by themselves once staff have given part of the money back", async () => {
+  const order = await refundableCollection({ due: new Date(Date.now() + 600_000) });
+  expect((await order.guest()).cancelUntil).not.toBeNull();
+  await order.giveBack("2.00");
+  expect((await order.guest()).cancelUntil).toBeNull();
+  expect(
+    await inTx(venue, (tx) =>
+      reserveGuestCancellation(
+        tx,
+        venue.cfg,
+        { backend: venue.backend, reading: venue.clock.now() },
+        order.id,
+        randomUUID(),
+      ),
+    ),
+  ).toBeNull();
+});
+
+it("keeps only the rest owed when a cancellation after an earlier refund is declined", async () => {
+  const order = await refundableCollection({ tip: 300 });
+  await order.giveBack("2.00");
+  order.sumup.scriptNextRefund({ made: "failed", answer: "made" });
+  expect(await order.cancel("23.00", "3.00")).toMatchObject({
+    json: { parts: [{ state: "failed" }, { state: "failed" }] },
+  });
+  const alerts = await inTx(venue, (tx) => overpaidBillAlertSource().read({ tx, now: new Date() }));
+  expect(alerts.filter((row) => row.params?.orderId === order.id)).toMatchObject([
+    { code: "bill.collection_refund_owed", params: { amount: "26.00" } },
+  ]);
+});
+
+it("refuses to cancel while an earlier refund is missing from the receipt", async () => {
+  const outside = await refundableCollection();
+  await outside.refundInSumUp("2.00");
+  for (const amount of ["23.00", "25.00"])
+    expect(await outside.cancel(amount)).toMatchObject(cannotCancel("refunded"));
+
+  const unfiled = await refundableCollection();
+  await unfiled.withCorrectionsFailing(() => unfiled.giveBack("2.00"));
+  expect(await unfiled.cancel("23.00")).toMatchObject(cannotCancel("pending"));
+});
+
+it("cancels a wholly refunded collection once, moving no money and filing nothing", async () => {
+  const order = await refundableCollection();
+  expect(await order.cancelRefunded()).toMatchObject(cannotCancel());
+  await order.giveBack("2.00");
+  expect(await order.cancelRefunded()).toMatchObject(cannotCancel());
+  await order.giveBack("23.00");
+  expect(await order.waiting()).toMatchObject({ total: "0.00" });
+  expect(order.tickets()).toHaveLength(1);
+
+  for (let press = 0; press < 2; press++) {
+    expect(await order.cancelRefunded()).toMatchObject({ status: 200 });
+    expect(order.tickets()).toEqual([]);
+    expect(order.correctionSlips()).toBe(1);
+  }
+
+  expect(await order.waiting()).toBeUndefined();
+  expect(order.sent()).toEqual(["2.00", "23.00"]);
+  expect(order.corrections()).toEqual([-200, -2300]);
+  expect(await order.guest()).toMatchObject({ state: "cancelled", refunded: "25.00" });
+});
+
+it.each<{
+  after: string;
+  tip?: number;
+  then: (order: RefundableCollection) => Promise<unknown>;
+  refused: object;
+}>([
+  {
+    after: "it was handed over",
+    then: async ({ id, giveBack }) => {
+      await giveBack("25.00");
+      await markCollected({ db: venue.db }, venue.cfg, id);
+    },
+    refused: { status: 409, json: { code: "working_order.already_collected" } },
+  },
+  {
+    after: "the money went back on a reopened bill",
+    then: async ({ id, paymentId }) => {
+      expect((await reopenInPlace(venue, id)).status).toBe(200);
+      expect((await refundAsManager(venue, id, paymentId, "25.00")).status).toBe(200);
+    },
+    refused: cannotCancel(),
+  },
+  {
+    after: "a late second payment started going back",
+    then: async ({ id, giveBack }) => {
+      await giveBack("25.00");
+      await claimLatePayment(id, new Date());
+    },
+    refused: cannotCancel("pending"),
+  },
+  {
+    after: "its correction failed to file",
+    then: (order) => order.withCorrectionsFailing(() => order.giveBack("25.00")),
+    refused: cannotCancel("pending"),
+  },
+  {
+    after: "the refund of its tip got no reply",
+    tip: 300,
+    then: async ({ giveBack, sumup }) => {
+      await giveBack("25.00");
+      sumup.scriptNextRefund({ made: "completed", answer: "throw" });
+      await giveBack("3.00", { purpose: "extra" });
+    },
+    refused: cannotCancel("pending"),
+  },
+  {
+    after: "only its tip is left",
+    tip: 300,
+    then: (order) => order.giveBack("25.00"),
+    refused: cannotCancel(),
+  },
+  {
+    after: "the money went back only in SumUp's own app",
+    then: (order) => order.refundInSumUp("25.00"),
+    refused: cannotCancel(),
+  },
+])("refuses to cancel a wholly refunded collection once $after", async ({ tip, then, refused }) => {
+  const order = await refundableCollection({ tip });
+  await then(order);
+  expect(await order.cancelRefunded()).toMatchObject(refused);
+  expect(
+    venue.db.all(sql`select cancelled_at from collection_schedule where order_id=${order.id}`),
+  ).toEqual([{ cancelled_at: null }]);
+});
 
 it("keeps a cancelled collection in the bell from decline until the balance is repaid", async () => {
   const { id } = await scheduledPayment(new Date());

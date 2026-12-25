@@ -365,6 +365,7 @@ const ROUTES: readonly Row[] = [
   preparing("POST", `/api/orders/${id}/ready`),
   handingOver("POST", `/api/orders/${id}/collect`),
   ordering("POST", `/api/orders/${id}/start-now`),
+  ordering("POST", `/api/orders/${id}/cancel-refunded`),
   ordering("GET", `/api/orders/collection/pause/${id}`),
   ordering("POST", "/api/orders/collection/pause"),
   ordering("POST", `/api/orders/${id}/reprint`),

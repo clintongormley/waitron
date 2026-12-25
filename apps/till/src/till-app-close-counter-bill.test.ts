@@ -6,6 +6,7 @@ import type { TillProduct } from "./api/menu-api.js";
 import { cleanupWidgets, mountWidget, startCounterBasket } from "./widgets/test-helpers.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
+import { TABLE_REQUEST_LIMIT_MS } from "./state/draft-request.js";
 import {
   balanceOf,
   dialog,
@@ -20,6 +21,7 @@ import {
   stubApi,
   text,
   till,
+  OWED_PRINT,
 } from "../test/bill-pay-app.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { deferred } from "../test/clock-app.js";
@@ -64,6 +66,8 @@ interface Setup {
   sendsFirst?: boolean;
   /** The dish is on a set menu. */
   menu?: boolean;
+  /** The highest total a receipt may have. */
+  limit?: string;
 }
 
 /** A Counter till with one dish on its order, which owes nothing unless told otherwise. */
@@ -81,6 +85,7 @@ async function openCounter({
   permissions = ["payment.take"],
   sendsFirst = false,
   menu = false,
+  limit,
 }: Setup = {}) {
   const onMenu = menu ? { setMenuId: "daily" } : {};
   const dish: TillProduct = {
@@ -133,6 +138,8 @@ async function openCounter({
     }),
     getTill: vi.fn().mockResolvedValue({
       ...till,
+      ...(limit && { simplifiedInvoiceLimit: limit }),
+      fullInvoices: true,
       orderFlow: flow,
       deviceId: "dev-1",
       capabilities: [
@@ -579,7 +586,7 @@ it.each([
     await flush(el);
     expectNewOrder(el);
     expect(vi.mocked(api.printReceipt).mock.calls).toEqual(
-      way === "print" ? [[ID, { ifOwed: true }]] : [],
+      way === "print" ? [[ID, OWED_PRINT]] : [],
     );
     expect(requestEmailDelivery).toHaveBeenCalledTimes(way === "email" ? 1 : 0);
   },
@@ -1078,3 +1085,608 @@ it.each([
     expect(emailWindow(el)).toBeNull();
   },
 );
+
+const invoiceLine = (el: TillApp) =>
+  tender(el).shadowRoot!.querySelector<HTMLElementTagNameMap["till-pay-invoice-line"]>(
+    "[data-counter-order-foot] till-pay-invoice-line",
+  );
+/** The full invoice's name and the choices drawn with it; null when the foot shows none. */
+const invoiceShown = (el: TillApp) => {
+  const root = invoiceLine(el)?.shadowRoot;
+  return root
+    ? [root.querySelector("[data-pay-invoice-text]"), ...root.querySelectorAll("wt-button")].map(
+        text,
+      )
+    : null;
+};
+const ACME = "Full invoice · Acme SL";
+const WITH_RECEIPT = [ACME, "Change", "Receipt instead"];
+const choose = (el: TillApp, choice: "change-invoice" | "receipt-instead") =>
+  invoiceLine(el)!.shadowRoot!.querySelector<HTMLElement>(`[data-${choice}]`)!.click();
+const greyed = (el: TillApp) =>
+  [...invoiceLine(el)!.shadowRoot!.querySelectorAll("wt-button")].map((each) => each.unavailable);
+const detailsScreen = (el: TillApp) => el.shadowRoot!.querySelector("till-invoice-details-screen");
+/** The full invoice this till holds for the order itself; `saved` once the box has it. */
+const holdOwnChoice = (el: TillApp, saved = true) => {
+  Object.assign(el, {
+    invoiceChoice: {
+      orderId: counter(el).store.id,
+      invoice: {
+        invoiceType: "F1",
+        recipient: acme.recipient,
+        delivery: { medium: "receipt" },
+      },
+      ...(saved && { saved: true }),
+    },
+  });
+  el.requestUpdate();
+};
+const toPaper = { ...acme, invoiceDelivery: { medium: "receipt" as const } };
+const advance = (amount: string) => ({
+  balance: {
+    received: amount,
+    payments: [{ ...paymentOf({ applied: amount }), hasTicket: true as const }],
+  },
+});
+const lostAnswer = new TypeError("Failed to fetch");
+const outOfDate = { code: "working_order.out_of_date", status: 409 };
+
+it.each<[string, Setup, string[] | null]>([
+  ["a sent free order", { sent: true }, WITH_RECEIPT],
+  ["a sent free set menu", { sent: true, menu: true }, WITH_RECEIPT],
+  ["a saved free set menu", { menu: true }, WITH_RECEIPT],
+  [
+    "a sent order an advance covers, at the most a receipt may be",
+    { sent: true, price: "3000.00", limit: "3000.00", ...advance("3000.00") },
+    WITH_RECEIPT,
+  ],
+  [
+    "a sent order an advance covers, too large for a receipt",
+    { sent: true, price: "4000.00", limit: "3000.00", ...advance("4000.00") },
+    [ACME, "Change"],
+  ],
+  [
+    "an order not sent that ordinary money covers",
+    {
+      price: "9.00",
+      balance: { received: "9.00", payments: [paymentOf({ applied: "9.00" })] },
+      api: { listWorkingOrders: vi.fn().mockResolvedValue([paidRow]) },
+    },
+    [ACME, "Change"],
+  ],
+  ["free dishes not sent, which close with a receipt", {}, null],
+  ["a sent order on a till that may not take orders", { sent: true, takesOrders: false }, [ACME]],
+  ["a sent order saved for email", { sent: true, order: acme }, WITH_RECEIPT],
+  [
+    "one saved for email that can no longer go, on a till that may not take orders",
+    { sent: true, order: acme, takesOrders: false, email: false },
+    [ACME],
+  ],
+])("shows the full invoice above the closing buttons of %s", async (_, setup, expected) => {
+  const { el } = await openCounter({ order: toPaper, ...setup });
+  await ready(el);
+  expect(invoiceShown(el)).toEqual(expected);
+  if (expected === null) return;
+  const { bottom } = invoiceLine(el)!.getBoundingClientRect();
+  expect(bottom).toBeLessThanOrEqual(foot(el)[0]!.getBoundingClientRect().top);
+});
+
+it("shows no invoice line on an order set up as a receipt, or on a reopened one", async () => {
+  const { el } = await openCounter({ sent: true });
+  await ready(el);
+  expect(invoiceShown(el)).toBeNull();
+  cleanupWidgets();
+  const again = await openCounter({
+    menu: true,
+    order: { ...toPaper, invoiced: true },
+    balance: { status: "open", saleId: "sale-1" },
+  });
+  await expect.poll(() => words(again.el)).toContain("Pay €0.00");
+  expect(invoiceShown(again.el)).toBeNull();
+});
+
+it.each<[string, Setup]>([
+  ["sent", { sent: true }],
+  ["a saved set menu", { menu: true }],
+])(
+  "saves a receipt instead before the order can close, then closes it as one (%s)",
+  async (_, setup) => {
+    const answer = deferred<{ revision: number }>();
+    const setOrderInvoiceChoice = vi.fn(() => answer.promise);
+    const { el, api } = await openCounter({
+      ...setup,
+      order: toPaper,
+      api: { setOrderInvoiceChoice },
+    });
+    await ready(el);
+    choose(el, "receipt-instead");
+    await expect.poll(() => foot(el).map(({ disabled }) => disabled)).toEqual([true, true]);
+    await expect.poll(() => greyed(el)).toEqual([true, true]);
+    expect(counter(el).store.editsLocked).toBe(true);
+    press(el, "print");
+    choose(el, "receipt-instead");
+    choose(el, "change-invoice");
+    await flush(el, 6);
+    expect(closes(api)).toEqual([]);
+    expect(detailsScreen(el)).toBeNull();
+    answer.resolve({ revision: 9 });
+    await expect.poll(() => invoiceShown(el)).toBeNull();
+    await ready(el);
+    expect(words(el)).toEqual(PAIR);
+    await expect.poll(() => counter(el).shadowRoot!.activeElement?.id).toBe("counter-title");
+    press(el, "print");
+    await expect.poll(() => closes(api).length).toBe(1);
+    expect(
+      (setOrderInvoiceChoice.mock.calls as unknown[][]).map((call) => call.slice(0, 2)),
+    ).toEqual([[ID, { revision: 4, invoiceType: "F2", recipient: null, expectedEdit: null }]]);
+    expect(closes(api)[0]![1]).toMatchObject({ revision: 9, shownInvoice: null });
+  },
+);
+
+it("waits for Receipt instead no longer than the till's limit for a request", async () => {
+  for (const sent of [true, false]) {
+    const setOrderInvoiceChoice = vi.fn(
+      (_id: string, _choice: object, options?: { signal?: AbortSignal }) =>
+        new Promise<never>((_, reject) =>
+          options?.signal?.addEventListener("abort", () => reject(options.signal!.reason)),
+        ),
+    );
+    const { el } = await openCounter({
+      sent,
+      menu: !sent,
+      order: toPaper,
+      api: { setOrderInvoiceChoice },
+    });
+    await ready(el);
+    const timers = vi.spyOn(globalThis, "setTimeout");
+    choose(el, "receipt-instead");
+    await expect.poll(() => setOrderInvoiceChoice.mock.calls.length).toBe(1);
+    const limit = timers.mock.calls.find(([, ms]) => ms === TABLE_REQUEST_LIMIT_MS)?.[0];
+    timers.mockRestore();
+    expect(limit).toBeTypeOf("function");
+    (limit as () => void)();
+    await expect.poll(() => text(appRefusal(el))).toBe("The box did not answer.");
+    await ready(el);
+    expect(invoiceShown(el)).toEqual(WITH_RECEIPT);
+    cleanupWidgets();
+  }
+});
+
+it("lets a set menu's invoice go with nothing to save while the box has neither", async () => {
+  const setOrderInvoiceChoice = vi.fn();
+  const { el, api } = await openCounter({
+    unsaved: true,
+    menu: true,
+    api: { setOrderInvoiceChoice },
+  });
+  holdOwnChoice(el, false);
+  await expect.poll(() => invoiceShown(el)).toEqual(WITH_RECEIPT);
+  await ready(el);
+  choose(el, "receipt-instead");
+  await expect.poll(() => invoiceShown(el)).toBeNull();
+  await ready(el);
+  press(el, "print");
+  await expect.poll(() => closes(api).length).toBe(1);
+  expect(setOrderInvoiceChoice).not.toHaveBeenCalled();
+  expect(closes(api)[0]![1]).toMatchObject({ shownInvoice: null });
+});
+
+const locked = { code: "invoice.choice_locked", status: 409 };
+
+it.each<[string, unknown, string]>([
+  [
+    "refuses",
+    locked,
+    "This bill's invoice type can no longer change: its receipt has been issued, or it is set to a full invoice and has already taken a payment.",
+  ],
+  ["does not answer", lostAnswer, "The box did not answer."],
+])(
+  "keeps the invoice, and every dish, when the box %s Receipt instead",
+  async (_, cause, sentence) => {
+    for (const sent of [true, false]) {
+      const { el, api } = await openCounter({
+        sent,
+        menu: !sent,
+        order: toPaper,
+        api: { setOrderInvoiceChoice: vi.fn().mockRejectedValue(cause) },
+      });
+      await ready(el);
+      const { store } = counter(el);
+      if (!sent) store.addProduct({ ...store.lines[0]!.product, id: "tea", name: "Tea" }, "1");
+      const dishes = store.lines.length;
+      await ready(el);
+      choose(el, "receipt-instead");
+      await expect.poll(() => text(appRefusal(el))).toBe(sentence);
+      await ready(el);
+      expect(invoiceShown(el)).toEqual(WITH_RECEIPT);
+      expect(greyed(el)).toEqual([false, false]);
+      expect(store.lines).toHaveLength(dishes);
+      expect(closes(api)).toEqual([]);
+      cleanupWidgets();
+    }
+  },
+);
+
+it.each<[string, Setup, boolean | undefined]>([
+  ["sent", { sent: true }, undefined],
+  ["sent, with this till's own saved invoice", { sent: true }, true],
+  ["sent, with a customer this till has not saved", { sent: true }, false],
+  ["a saved set menu, with this till's own saved invoice", { menu: true }, true],
+])("shows a receipt that landed without an answer (%s)", async (_, setup, own) => {
+  const order: Record<string, unknown> = { ...toPaper };
+  const { el, api, box } = await openCounter({ ...setup, order });
+  Object.assign(api, {
+    setOrderInvoiceChoice: vi.fn(async () => {
+      box.revision = 5;
+      Object.assign(order, { invoiceType: "F2", recipient: null, invoiceDelivery: undefined });
+      throw lostAnswer;
+    }),
+  });
+  if (own !== undefined) holdOwnChoice(el, own);
+  await ready(el);
+  choose(el, "receipt-instead");
+  await expect.poll(() => text(appRefusal(el))).toBe("The box did not answer.");
+  await expect.poll(() => invoiceShown(el)).toBeNull();
+  await ready(el);
+  press(el, "print");
+  await expect.poll(() => closes(api).length).toBe(1);
+  expect(closes(api)[0]![1]).toMatchObject({ revision: 5, shownInvoice: null });
+});
+
+/** Holds back the `nth` read of the order from now, until its answer is given. */
+const holdRead = (api: Awaited<ReturnType<typeof openCounter>>["api"], nth: number) => {
+  const answer = deferred<void>();
+  const read = vi.mocked(api.retrieveWorkingOrder);
+  const asBefore = read.getMockImplementation()!;
+  let reads = 0;
+  read.mockImplementation(async (id, ...options) => {
+    if (id === ID && ++reads === nth) await answer.promise;
+    return asBefore(id, ...options);
+  });
+  return { ...answer, asked: () => expect.poll(() => reads).toBe(nth) };
+};
+const openAnother = async (el: TillApp) => {
+  emit(counter(el), "retrieve-order", { id: "order-8" });
+  await expect.poll(() => counter(el).store.id).toBe("order-8");
+  holdOwnChoice(el);
+  await ready(el);
+};
+const expectUntouched = async (el: TillApp) => {
+  await flush(el, 12);
+  expect(counter(el).store.id).toBe("order-8");
+  expect(text(appRefusal(el)) || "").toBe("");
+  expect(invoiceShown(el)?.[0]).toBe(ACME);
+  expect(counter(el).shadowRoot!.activeElement?.id).not.toBe("counter-title");
+};
+
+it("reads an order again whose Receipt instead came too late, unless staff left it", async () => {
+  for (const leaves of [false, true]) {
+    const { el, api, box } = await openCounter({
+      menu: true,
+      order: toPaper,
+      api: { setOrderInvoiceChoice: vi.fn().mockRejectedValue(outOfDate) },
+    });
+    await ready(el);
+    box.revision = 5;
+    const second = holdRead(api, 2);
+    choose(el, "receipt-instead");
+    await second.asked();
+    if (leaves) await openAnother(el);
+    second.resolve();
+    if (leaves) await expectUntouched(el);
+    else {
+      await expect.poll(() => counter(el).store.revision).toBe(5);
+      await ready(el);
+      expect(text(appRefusal(el))).toBe("Someone else changed this order.");
+      expect(invoiceShown(el)).toEqual(WITH_RECEIPT);
+    }
+    cleanupWidgets();
+  }
+});
+
+const closeRefused = (): Setup => ({
+  menu: true,
+  api: { closeZeroBill: vi.fn().mockRejectedValue(outOfDate) },
+});
+
+it("leaves the invoice of the order now open alone when an earlier one is read late", async () => {
+  const { el, api } = await openCounter(closeRefused());
+  await ready(el);
+  const read = holdRead(api, 1);
+  press(el, "print");
+  await read.asked();
+  await openAnother(el);
+  read.resolve();
+  await expectUntouched(el);
+});
+
+it("keeps this till's own invoice when a refused order cannot be read again", async () => {
+  const { el, api } = await openCounter(closeRefused());
+  holdOwnChoice(el);
+  await ready(el);
+  vi.mocked(api.retrieveWorkingOrder).mockRejectedValue(lostAnswer);
+  press(el, "print");
+  await expect.poll(() => vi.mocked(api.retrieveWorkingOrder).mock.calls.length).toBe(2);
+  await ready(el);
+  expect(invoiceShown(el)).toEqual(WITH_RECEIPT);
+});
+
+it.each<[string, Setup]>([
+  ["sent", { sent: true }],
+  ["a saved set menu", { menu: true }],
+])(
+  "closes with a receipt once another till turned this till's own invoice into one (%s)",
+  async (_, setup) => {
+    const order: Record<string, unknown> = { ...toPaper };
+    const { el, api, box } = await openCounter({ ...setup, order });
+    holdOwnChoice(el);
+    await ready(el);
+    box.revision = 5;
+    Object.assign(order, { invoiceType: "F2", recipient: null, invoiceDelivery: undefined });
+    const refuseStale = (sent: { revision: number; shownInvoice?: unknown }) => {
+      if (sent.revision !== 5) throw outOfDate;
+      if (sent.shownInvoice) throw { code: "invoice.choice_changed", status: 409 };
+    };
+    const answer = invoiceOf("0.00");
+    Object.assign(api, {
+      setOrderInvoiceChoice: vi.fn(async (_id: string, choice: { revision: number }) => {
+        refuseStale(choice);
+        return { revision: 6 };
+      }),
+      closeZeroBill: vi.fn(async (_id: string, bill: { revision: number }) => {
+        refuseStale(bill);
+        return answer;
+      }),
+    });
+    press(el, "print");
+    await expect.poll(() => text(appRefusal(el))).toBe("Someone else changed this order.");
+    await ready(el);
+    expect(invoiceShown(el)).toBeNull();
+    press(el, "print");
+    await expect.poll(() => counter(el).store.lineCount).toBe(0);
+    expect(closes(api).at(-1)![1]).toMatchObject({ revision: 5, shownInvoice: null });
+  },
+);
+
+it.each<[string, Setup]>([
+  ["sent", { sent: true }],
+  ["a saved set menu", { menu: true }],
+])("keeps an address another till corrected (%s)", async (_, setup) => {
+  const order: Record<string, unknown> = { ...toPaper };
+  const { el, api, box } = await openCounter({ ...setup, order });
+  const setOrderInvoiceChoice = vi.fn(
+    async (_id: string, choice: { revision: number; recipient: { address: string } }) => {
+      if (choice.revision !== box.revision) throw outOfDate;
+      return { revision: ++box.revision };
+    },
+  );
+  Object.assign(api, { setOrderInvoiceChoice });
+  holdOwnChoice(el);
+  await ready(el);
+  const emailIt = async (address: string) => {
+    press(el, "email");
+    await expect.poll(() => emailWindow(el)).not.toBeNull();
+    void emailWindow(el)!.send!(address);
+  };
+  vi.mocked(api.closeZeroBill).mockRejectedValueOnce({ code: "sale.closed_elsewhere" });
+  await emailIt("first@example.com");
+  await expect.poll(() => closes(api).length).toBe(1);
+  await expect.poll(() => emailWindow(el)?.refusal).toBeTruthy();
+  const before = setOrderInvoiceChoice.mock.calls.length;
+  box.revision = 8;
+  Object.assign(order, { recipient: { ...acme.recipient, address: "Calle 2" } });
+  void emailWindow(el)!.send!(ANA);
+  await expect.poll(() => counter(el).store.revision).toBe(8);
+  await expect.poll(() => emailWindow(el)?.busy).toBe(false);
+  void emailWindow(el)!.send!(ANA);
+  await expect.poll(() => closes(api).length).toBe(2);
+  const accepted = setOrderInvoiceChoice.mock.calls
+    .slice(before)
+    .map(([, choice]) => choice)
+    .filter(({ revision }) => revision >= 8);
+  expect(accepted.map(({ recipient }) => recipient.address)).toEqual(["Calle 2"]);
+});
+
+it("uses an address another till corrected once this till's own customer is saved and the close refused", async () => {
+  const order: Record<string, unknown> = { ...toPaper };
+  const savedAddresses: string[] = [];
+  const setOrderInvoiceChoice = vi.fn(
+    async (_id: string, { recipient }: { recipient: { address: string } }) => {
+      savedAddresses.push(recipient.address);
+      return { revision: ++box.revision };
+    },
+  );
+  const { el, api, box } = await openCounter({
+    sent: true,
+    order,
+    api: { setOrderInvoiceChoice },
+  });
+  holdOwnChoice(el, false);
+  vi.mocked(api.closeZeroBill).mockImplementationOnce(async () => {
+    box.revision = 8;
+    Object.assign(order, { recipient: { ...acme.recipient, address: "Calle 2" } });
+    throw outOfDate;
+  });
+  await ready(el);
+  press(el, "email");
+  await expect.poll(() => emailWindow(el)).not.toBeNull();
+  void emailWindow(el)!.send!(ANA);
+  await expect.poll(() => counter(el).store.revision).toBe(8);
+  await expect.poll(() => emailWindow(el)?.busy).toBe(false);
+  expect(savedAddresses.splice(0)).toEqual(["Calle 1", "Calle 1"]);
+  void emailWindow(el)!.send!(ANA);
+  await expect.poll(() => closes(api).length).toBe(2);
+  expect(savedAddresses).toEqual(["Calle 2"]);
+});
+
+it("keeps a corrected address when the order changed elsewhere before this till saved its dishes", async () => {
+  const order: Record<string, unknown> = { ...toPaper };
+  const setOrderInvoiceChoice = vi.fn(async () => ({ revision: ++box.revision }));
+  const { el, api, box } = await openCounter({
+    menu: true,
+    order,
+    api: { setOrderInvoiceChoice, updateWorkingOrder: vi.fn().mockRejectedValue(outOfDate) },
+  });
+  holdOwnChoice(el);
+  const { store } = counter(el);
+  store.addProduct({ ...store.lines[0]!.product, id: "tea", name: "Tea" }, "1");
+  await ready(el);
+  box.revision = 8;
+  Object.assign(order, { recipient: { ...acme.recipient, address: "Calle 2" } });
+  press(el, "email");
+  await expect.poll(() => store.revision).toBe(8);
+  await ready(el);
+  press(el, "email");
+  await expect.poll(() => emailWindow(el)).not.toBeNull();
+  void emailWindow(el)!.send!(ANA);
+  await expect.poll(() => closes(api).length).toBe(1);
+  expect(setOrderInvoiceChoice.mock.calls).toEqual([
+    [
+      ID,
+      expect.objectContaining({ recipient: { ...acme.recipient, address: "Calle 2" } }),
+      expect.anything(),
+    ],
+  ]);
+});
+
+it.each<[string, Setup]>([
+  ["sent", { sent: true }],
+  ["a saved set menu", { menu: true }],
+])(
+  "saves a changed customer before it closes, also after another till changed the order (%s)",
+  async (_, setup) => {
+    const setOrderInvoiceChoice = vi.fn(async (_id: string, choice: { revision: number }) => {
+      if (choice.revision !== box.revision) throw outOfDate;
+      return { revision: ++box.revision };
+    });
+    const { el, api, box } = await openCounter({
+      ...setup,
+      order: toPaper,
+      api: { setOrderInvoiceChoice },
+    });
+    await ready(el);
+    choose(el, "change-invoice");
+    await expect.poll(() => detailsScreen(el)).not.toBeNull();
+    const beta = { ...acme.recipient, legalName: "Beta SL", taxId: "B87654321" };
+    emit(detailsScreen(el)!, "invoice-recipient-confirm", { invoiceType: "F1", recipient: beta });
+    await expect.poll(() => invoiceShown(el)?.[0]).toBe("Full invoice · Beta SL");
+    expect(setOrderInvoiceChoice).not.toHaveBeenCalled();
+    box.revision = 7;
+    await ready(el);
+    press(el, "print");
+    await expect.poll(() => text(appRefusal(el))).toBe("Someone else changed this order.");
+    await ready(el);
+    expect(invoiceShown(el)?.[0]).toBe("Full invoice · Beta SL");
+    expect(closes(api)).toEqual([]);
+    press(el, "print");
+    await expect.poll(() => closes(api).length).toBe(1);
+    expect(setOrderInvoiceChoice.mock.calls.at(-1)![1]).toMatchObject({
+      revision: 7,
+      recipient: beta,
+    });
+    expect(closes(api)[0]![1]).toMatchObject({
+      revision: 8,
+      shownInvoice: { taxId: "B87654321" },
+    });
+  },
+);
+
+it("gives focus back to Change when staff leave the customer's page", async () => {
+  const { el } = await openCounter({ sent: true, order: toPaper });
+  await ready(el);
+  choose(el, "change-invoice");
+  await expect.poll(() => detailsScreen(el)).not.toBeNull();
+  history.back();
+  await expect.poll(() => detailsScreen(el)).toBeNull();
+  await expect
+    .poll(() => invoiceLine(el)?.shadowRoot!.activeElement?.hasAttribute("data-change-invoice"))
+    .toBe(true);
+});
+
+it("ignores Change and Receipt instead from the first moment of a close", async () => {
+  const asked = deferred<{ deadEnds: []; needsPreparation: false; numbered: false }>();
+  const saved = deferred<{ id: string; orderNumber: number; revision: number }>();
+  const setOrderInvoiceChoice = vi.fn(async () => ({ revision: 2 }));
+  const { el, api, box, id } = await openCounter({
+    unsaved: true,
+    menu: true,
+    api: {
+      askSaleDeadEnds: vi.fn(() => asked.promise),
+      parkOrder: vi.fn(() => saved.promise),
+      setOrderInvoiceChoice,
+    },
+  });
+  holdOwnChoice(el, false);
+  await ready(el);
+  await expect.poll(() => invoiceShown(el)).toEqual(WITH_RECEIPT);
+  expect(greyed(el)).toEqual([false, false]);
+  const tryBoth = async () => {
+    await expect.poll(() => greyed(el)).toEqual([true, true]);
+    choose(el, "change-invoice");
+    choose(el, "receipt-instead");
+    await flush(el, 6);
+    expect(detailsScreen(el)).toBeNull();
+    expect(invoiceShown(el)).toEqual(WITH_RECEIPT);
+  };
+  press(el, "print");
+  await expect.poll(() => vi.mocked(api.askSaleDeadEnds).mock.calls.length).toBe(1);
+  await tryBoth();
+  asked.resolve({ deadEnds: [], needsPreparation: false, numbered: false });
+  await expect.poll(() => vi.mocked(api.parkOrder).mock.calls.length).toBe(1);
+  await tryBoth();
+  box.revision = 1;
+  saved.resolve({ id, orderNumber: 7, revision: 1 });
+  await expect.poll(() => closes(api).length).toBe(1);
+  expect(closes(api)[0]![1]).toMatchObject({ shownInvoice: { taxId: "B12345678" } });
+});
+
+it.each([
+  ["email", acme, ["Close and email"]],
+  ["paper", toPaper, ["Close and print"]],
+])(
+  "offers a till that may not take orders only the way a full invoice is saved for (%s)",
+  async (_, order, expected) => {
+    const { el } = await openCounter({ sent: true, takesOrders: false, order });
+    await ready(el);
+    expect(words(el)).toEqual(expected);
+  },
+);
+
+it("closes to the saved address, asking for none, on a till that may not take orders", async () => {
+  const answer = deferred<ReturnType<typeof invoiceOf>>();
+  const setOrderInvoiceChoice = vi.fn();
+  const { el, api } = await openCounter({
+    sent: true,
+    takesOrders: false,
+    order: acme,
+    api: { setOrderInvoiceChoice, closeZeroBill: vi.fn(() => answer.promise) },
+  });
+  await ready(el);
+  expect(invoiceShown(el)).toEqual([
+    expect.stringMatching(/^Full invoice · Acme SL\s*Emailed to ana@example.com$/),
+  ]);
+  press(el, "email");
+  await flush(el, 6);
+  expect(emailWindow(el)).toBeNull();
+  await expect.poll(() => closes(api).length).toBe(1);
+  await expect.poll(() => foot(el).map(({ disabled }) => disabled)).toEqual([true]);
+  answer.resolve({ ...invoiceOf("0.00"), invoiceType: "F1" });
+  await expect.poll(() => counter(el).store.lineCount).toBe(0);
+  expect(setOrderInvoiceChoice).not.toHaveBeenCalled();
+  expect(closes(api)).toHaveLength(1);
+});
+
+it("says a refused close on the order of a till that may not take orders", async () => {
+  const { el } = await openCounter({
+    sent: true,
+    takesOrders: false,
+    order: acme,
+    api: { closeZeroBill: vi.fn().mockRejectedValue(outOfDate) },
+  });
+  await ready(el);
+  press(el, "email");
+  await expect.poll(() => text(appRefusal(el))).toBe("Someone else changed this order.");
+  expect(emailWindow(el)).toBeNull();
+  await ready(el);
+  expect(words(el)).toEqual(["Close and email"]);
+});

@@ -15,7 +15,7 @@ import {
 import { readNodeModeRow, setPrimaryRoleTx } from "@waitron/node-db";
 import { decodeMasterKeyCode, seriesId } from "@waitron/shared";
 import { and, eq, isNull, sql } from "drizzle-orm";
-import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
 import { agreeInternet, clock, host, key, node, root, suite } from "../test/hour-recovery-host.js";
@@ -32,9 +32,10 @@ import { RECOVERY_FILES } from "./state-secrets.js";
 import { backupKeyEnv, heldBackupKey } from "./testing/backup-key.js";
 import { TRADING_BOOT_KEY_ENV } from "./testing/boot-trading-fixture.js";
 import { recoverySelectPastWaits } from "./testing/hour-test-clock.js";
+import { WRONG_MASTER_KEY } from "./testing/master-key.js";
 import { formatEnvFile } from "./env-file.js";
 
-it("restores the latest sale, fiscal record and local role from the checked shutdown download", async () => {
+it.each(["shutdown", "dashboard"])("restores all from the %s download", async (from) => {
   const f = await host();
   await seedModuleSettings(suite.db, { "fiscal-none": false });
   const [standard] = await suite.db
@@ -90,11 +91,18 @@ it("restores the latest sale, fiscal record and local role from the checked shut
     stagingTurn: createStagingTurn(),
   });
   try {
-    const archive = await supervisor.runForShutdownDownload(
-      new AbortController().signal,
-      held,
-      null,
-    );
+    const attempt = new AbortController().signal;
+    const dashboardDownload = async () => {
+      const name = "dashboard.backup.enc";
+      const path = join(root, name);
+      const input = { attempt, key: held, downloadPath: path, spaceFloorBytes: 1 };
+      expect(await supervisor.captureDownload(input)).toBe("made");
+      return { name, path, bytes: (await stat(path)).size, remove: () => rm(path) };
+    };
+    const archive =
+      from === "shutdown"
+        ? await supervisor.runForShutdownDownload(attempt, held, null)
+        : await dashboardDownload();
     try {
       const bytes = await readFile(archive.path);
       expect(archive.bytes).toBe(bytes.byteLength);
@@ -116,6 +124,13 @@ it("restores the latest sale, fiscal record and local role from the checked shut
           environment: "preproduction" as const,
           log: () => {},
         };
+        await expect(
+          previewRecoveryArchive({
+            ...restore,
+            recoveryKey: heldBackupKey(decodeMasterKeyCode(WRONG_MASTER_KEY)).key,
+            masterKey: WRONG_MASTER_KEY,
+          }),
+        ).rejects.toMatchObject({ code: "recovery.passphrase_invalid" });
         const selected = await previewRecoveryArchive(restore);
         const { readRecoveryFacts: omitted, ...options } = f.options;
         void omitted;
@@ -161,7 +176,7 @@ it("restores the latest sale, fiscal record and local role from the checked shut
     } finally {
       await archive.remove();
     }
-    expect(await readdir(join(source, "scratch", "restore"))).toEqual([]);
+    if (from === "shutdown") expect(await readdir(join(source, "scratch", "restore"))).toEqual([]);
   } finally {
     await supervisor.stop();
   }

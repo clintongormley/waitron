@@ -1,12 +1,16 @@
-import type { DeviceEquipment } from "../api/device-session-api.js";
+import type { DeviceEquipment, StaffMember } from "../api/device-session-api.js";
 import type { BillBalance, BillRefundResult, TillSaleResult } from "../api/payments-api.js";
 import { READ_LIMIT_MS } from "../api/till-request.js";
+import type { TillApi } from "../api/client.js";
 import { fill, t } from "../i18n/t.js";
 import { moneyPlus } from "../state/bill-payment.js";
+import type { RefundRight } from "../state/bill-state.js";
+import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { readPendingTicket } from "../state/items-paid.js";
 import type { BillRefunding } from "../state/till-app-types.js";
 import { withinLimit } from "../state/write-answer.js";
 import { refundedText, type RefundNotice } from "../widgets/payment-taken.js";
+import { payoutParts } from "../widgets/refund-payout.js";
 import { receiptPrinterFault } from "./receipt-printer-note.js";
 import type { RefundActions, RefundHost } from "./till-bill-refund.js";
 import { deliversAsFullInvoice } from "./ticket-delivery.js";
@@ -53,7 +57,8 @@ export async function deliverAfterRefund(
     const send = async () => documentDelivery.printOwedReceipt(open.billId);
     return (await withinLimit(send, READ_LIMIT_MS)) ? undefined : { way: "listed" };
   }
-  if (settled) void documentDelivery.printOwedReceipt(open.billId);
+  const windowSays = (listed ?? did)?.way === "listed" && tellsUndelivered(open, mayPrintReceipt);
+  if (settled) void documentDelivery.printOwedReceipt(open.billId, true, { says: !windowSays });
   const toPrint = listedToPrint(open);
   if (toPrint && mayPrintReceipt && !printerFault(app.equipment(), toPrint.fullInvoice)) {
     const print = () => api.reprintTransaction(toPrint.saleId).then(() => true);
@@ -177,5 +182,67 @@ export function shownRefundOutcome(
     .find(({ id }) => id === outcome.id);
   return refundedText(
     saved ? { ...notice, state: saved.state, refusalReason: saved.refusalReason } : notice,
+  );
+}
+
+/** The refund `balance` lists under `submissionId`. Unlike the box's own answer, it does not say
+ * what became of the receipt. */
+export function refundIn(
+  balance: BillBalance | undefined,
+  submissionId: string,
+): BillRefundResult | undefined {
+  const refund = balance?.payments
+    .flatMap(({ refunds }) => refunds)
+    .find((each) => each.submissionId === submissionId);
+  return balance && refund && { refund, balance };
+}
+
+/** The bill after a refused refund. One that may have been made (`lost`) is never read again
+ * here: a second read could list the refund that the first one missed. */
+export async function rereadAfterRefusal(
+  { payId, billId }: BillRefunding,
+  lost: { read: BillBalance | undefined } | undefined,
+  read: () => Promise<BillBalance | undefined>,
+  app: Pick<RefundHost, "billPaying" | "billPayingNow" | "rereadBillPaying">,
+): Promise<BillBalance | undefined> {
+  if (!lost) return payId === undefined ? read() : app.rereadBillPaying(payId, billId);
+  const paying = payId === undefined ? null : app.billPayingNow(payId);
+  if (paying)
+    app.billPaying = lost.read
+      ? { ...paying, balance: lost.read }
+      : { ...paying, refusal: paying.refusal ?? { code: "unread" } };
+  return lost.read;
+}
+
+/** The holders of `permission`, the right the refund needs; unnamed, of `sale.refund`. */
+export async function readRefundAuthorizers(
+  api: TillApi,
+  permission: RefundRight | undefined,
+): Promise<StaffMember[] | undefined> {
+  const limit = limited(TABLE_REQUEST_LIMIT_MS);
+  try {
+    return await (permission === undefined
+      ? api.listRefundAuthorizers({ signal: limit.signal })
+      : api.listApprovers(permission, { signal: limit.signal }));
+  } catch {
+    return undefined;
+  } finally {
+    limit.done();
+  }
+}
+
+export function refundParts(open: BillRefunding) {
+  const request = open.asked!;
+  const offers = open.live?.balance.refundDestinations?.overpaid;
+  if (!offers?.length || !(request.cashInstead || open.payment.method === "cash"))
+    return [{ paymentId: open.payment.id, payment: open.payment, request }];
+  return payoutParts(open.live!.balance.payments, offers[0]!, request.appliedAmount).map(
+    ({ payment, amount }) => {
+      // The retry key includes the field order of the dialog's request.
+      const share = { ...request, appliedAmount: amount };
+      if (payment.method === "card") share.cashInstead = true;
+      else delete share.cashInstead;
+      return { paymentId: payment.id, payment, request: share };
+    },
   );
 }

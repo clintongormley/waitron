@@ -211,7 +211,7 @@ ha rebutjat l’adreça.
 
 Torna arrere, cobra el compte següent o comença una venda nova des de **Cobrat**. Si s’obri la finestra **Document per al client**,
 prem **Fet**. El servidor sol·licita qualsevol tiquet pendent quan ixes. Si la impressora està apagada o no funciona, el tiquet s’imprimix tot sol quan torna a funcionar; si l’endemà
-encara no s’ha imprés, imprimix-lo des de la venda. Si el dispositiu no té impressora de tiquets, tria’n una
+encara no s’ha imprés, imprimix-lo des de la venda. Si en eixir la caixa diu **No s’ha pogut imprimir el tiquet.**, el servidor ha rebutjat la impressió o no ha respost; el compte continua tancat i el servidor imprimix el tiquet tot sol uns deu minuts després del cobrament. No tornes a cobrar. Si el dispositiu no té impressora de tiquets, tria’n una
 o envia el correu abans de tancar; si no, el tauler mostra el tiquet com a no lliurat, i s’imprimix si el dispositiu en té una en el termini d’un dia, tret que ja l’hages imprés des de **Comandes**. La taula la tanques a banda.
 Si el client ja té un tiquet, imprimix-ne una còpia només si en demana un altre.
 Per a un document més tard, obri la venda en **Busca un compte o tiquet** i tria **Torna a imprimir**.
@@ -263,7 +263,7 @@ tria **Fes una factura completa** en **Cobra**, o en la finestra que obri **Busc
 compte, i després **Passa a factura completa**. El compte es cobra després com sempre.
 
 Has guardat una factura completa per error? Torna a obrir **Factura completa** i tria **Fes un
-tiquet**, o tria **Fes un tiquet** davall del nom del client en **Cobra**. Una vegada imprés el compte, continua sent una factura completa
+tiquet**, o tria **Fes un tiquet** davall del nom del client, en **Cobra** o, en el Taulell, damunt dels [botons que tanquen el compte](table-service.md#close-paid-bill). Una vegada imprés el compte, continua sent una factura completa
 tret que es torne a obrir amb **Reobri el compte**; un compte amb un pagament també ho continua sent, encara que un pagament
 parcial que ha tingut el seu propi tiquet o factura no hi compta.
 
@@ -686,6 +686,7 @@ opcions. Tanca la taula i retorna la resta des del tiquet.
 Si retornes una part del total del compte, cada plat pagat mostra la seua part.
 
 L’import de cada opció indica quant baixa el compte segons el que ja has triat.
+L’import que es retorna pot baixar quan lleves un altre plat, perquè un menú tancat pot perdre el descompte. Si una opció apareix en gris, tria primer per als altres plats i torna-la a mirar.
 Comprova el total abans de triar **Cancel·la i retorna**. Si no hi ha res a retornar, tria **Cancel·la**. ✕ (**Tanca**) deixa la taula oberta. Si el tiquet és de la jornada d’hui, per a usar **Cancel·la i retorna**
 et cal **Cobra pagaments**. El PIN d’una altra persona no servix per a este permís.
 Si és d’una jornada anterior, et cal **Emet rebuts i factures rectificatius** en lloc de **Cobra pagaments**.
@@ -1977,7 +1978,9 @@ torna a enviar només estos plats. Si ja els han preparat, revisa la llista de p
 abans de confirmar el lliurament.
 
 Per a cancel·lar una comanda de recollida ja pagada abans de lliurar-la, obri-la i tria
-**⋮** → **Cancel·la i retorna**. Revisa l’import total abans de confirmar.
+**⋮** → **Cancel·la i retorna**. Revisa l’import abans de confirmar.
+Si ja has retornat part dels diners des de la caixa, així es retorna la resta. Quan ja s’ha
+retornat tot, el menú mostra **Cancel·la la comanda** en el seu lloc.
 
 Si falla la devolució a la targeta, la comanda continua cancel·lada. En **Avisos** del tauler
 voràs el número de comanda i quant queda per retornar. A la caixa, obri
@@ -2327,7 +2330,9 @@ cobres una targeta que saps que ja s’ha cobrat.
 Quan un compte obert amb plats suma 0,00 €, o els clients ja han pagat exactament el que suma,
 apareixen **Tanca i imprimix** i **Tanca i envia per correu** en lloc de **Cobra**, tant en una taula com
 en el Taulell. Tria com vol el client el tiquet o la factura completa: el compte es tanca i s’emet el
-document. **Tanca i envia per correu** demana abans l’adreça electrònica.
+document. **Tanca i envia per correu** demana abans l’adreça electrònica. Al Taulell, una caixa que
+no pot prendre comandes només mostra el botó de la manera d’enviar la factura completa que ja està
+guardada, i **Tanca i envia per correu** l’envia llavors a l’adreça guardada sense demanar-la.
 
 Per a un tiquet, una caixa que no pot imprimir només mostra **Tanca i envia per correu**. Si el tiquet no es pot imprimir
 ni enviar per correu, la caixa mostra **Tanca el compte** i el tiquet apareix després en **Avisos** del

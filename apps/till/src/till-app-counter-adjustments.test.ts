@@ -4134,7 +4134,10 @@ describe("till-app: comping a stored counter order", () => {
         },
       );
       expect(documents(el)).toHaveLength(0);
-      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-9", { ifOwed: true });
+      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-9", {
+        ifOwed: true,
+        signal: expect.any(AbortSignal),
+      });
       expect(api.retrieveWorkingOrder).toHaveBeenCalledTimes(1);
       expect(counter(el).store.lines).toHaveLength(0);
       expect(counter(el).heldOrders).toEqual([]);

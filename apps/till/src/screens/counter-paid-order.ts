@@ -1,7 +1,7 @@
 import { orderPreview } from "../widgets/order-preview.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import { orderLabelFor } from "../state/counter-paid-settlement.js";
-import { formatMoney } from "@waitron/shared";
+import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import { billActionRow, orderBillSheet } from "./order-bill-sheet.js";
 import {
   failedTillRead,
@@ -27,6 +27,7 @@ export class CounterPaidOrder {
   order: CounterWaitingOrder | undefined;
   #starting: symbol | undefined;
   #confirming: string[] | undefined;
+  #cancelling = false;
   #saleId: string | undefined;
   #canInvoice = false;
   #tab: TabLines | undefined;
@@ -124,6 +125,7 @@ export class CounterPaidOrder {
     this.order = undefined;
     this.#starting = undefined;
     this.#confirming = undefined;
+    this.#cancelling = false;
     this.#tab = undefined;
     this.#saleId = undefined;
     this.#canInvoice = false;
@@ -148,7 +150,7 @@ export class CounterPaidOrder {
     const saleId = this.#saleId;
     const send = (type: string) =>
       host.dispatchEvent(new CustomEvent(type, { bubbles: true, composed: true, detail: { id } }));
-    const start = () => {
+    const run = (type: "start-collection-now" | "cancel-refunded-collection") => {
       if (this.#starting) return;
       const attempt = (this.#starting = Symbol());
       host.requestUpdate();
@@ -159,7 +161,7 @@ export class CounterPaidOrder {
         else host.requestUpdate();
       };
       host.dispatchEvent(
-        new CustomEvent("start-collection-now", {
+        new CustomEvent(type, {
           bubbles: true,
           composed: true,
           detail: { id, done },
@@ -174,11 +176,21 @@ export class CounterPaidOrder {
           detail: { saleId, id, cancelCollection, current: () => this.#saleId === saleId },
         }),
       );
+    const refunded =
+      order.collection &&
+      order.collectedAt === null &&
+      compareDecimal(decimal(order.total), decimal("0.00")) === 0;
+    const cancellable = refunded && host.canEditKitchenNote;
+    if (!cancellable || host.ordersUnreachable) this.#cancelling = false;
+    const askCancel = (asking: boolean) => {
+      this.#cancelling = asking;
+      host.requestUpdate();
+    };
     const items = [
       host.canEditKitchenNote &&
       order.collection &&
       (order.collection.releasedAt === null || order.unsentLineIds?.length)
-        ? billActionRow("counter.start_now", start, {
+        ? billActionRow("counter.start_now", () => run("start-collection-now"), {
             action: "start-now",
             direct: true,
             disabled: this.#starting !== undefined || host.ordersUnreachable,
@@ -197,7 +209,13 @@ export class CounterPaidOrder {
             action: "move-station",
           })
         : nothing,
-      saleId && order.collection && order.collectedAt === null
+      cancellable
+        ? billActionRow("counter.cancel_order", () => askCancel(true), {
+            action: "cancel-refunded",
+            disabled: this.#starting !== undefined || host.ordersUnreachable,
+          })
+        : nothing,
+      saleId && order.collection && order.collectedAt === null && !refunded
         ? billActionRow("counter.cancel_collection", () => receipt(saleId, true), {
             action: "cancel-collection",
             disabled: this.#starting !== undefined || host.ordersUnreachable,
@@ -205,6 +223,7 @@ export class CounterPaidOrder {
         : nothing,
     ] as const;
     const name = orderLabel(order);
+    const title = [orderLabelFor(order.orderNumber), name].filter(Boolean).join(" · ");
     const ids = order.unsentLineIds;
     const unsent = order.items.filter((item) => ids?.includes(item.lineId));
     const manual =
@@ -240,13 +259,7 @@ export class CounterPaidOrder {
         >`,
         actions: items.some((item) => item !== nothing)
           ? orderBillSheet({
-              heading: [
-                orderLabelFor(order.orderNumber),
-                name,
-                formatMoney(order.total, currentLocale()),
-              ]
-                .filter(Boolean)
-                .join(" · "),
+              heading: `${title} · ${formatMoney(order.total, currentLocale())}`,
               items,
               place: () => placeColumnPanels(host.renderRoot, host.wide),
             })
@@ -300,7 +313,30 @@ export class CounterPaidOrder {
               >
             </wt-form-actions>
           </wt-dialog>`
-        : nothing,
+        : this.#cancelling
+          ? html`<wt-dialog
+              ${trackDialog()}
+              data-cancel-order
+              .open=${true}
+              .heading=${fill(t("counter.cancel_order_title"), { order: title })}
+              @wt-close=${() => askCancel(false)}
+            >
+              <div class="order-preview">${orderPreview(order.items)}</div>
+              <wt-form-actions slot="footer">
+                <wt-button slot="cancel" variant="secondary" @click=${() => askCancel(false)}
+                  >${t("action.back")}</wt-button
+                >
+                <wt-button
+                  variant="danger"
+                  @click=${() => {
+                    askCancel(false);
+                    run("cancel-refunded-collection");
+                  }}
+                  >${t("counter.cancel_order")}</wt-button
+                >
+              </wt-form-actions>
+            </wt-dialog>`
+          : nothing,
       foot: html`${
         ready || message !== nothing
           ? html`<wt-foot-button-bar data-order-foot-bar>

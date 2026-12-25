@@ -143,7 +143,7 @@ export const en = {
   "permission.adjustment.manage.help":
     "Set the cancel reasons, and the discount reasons and their limits, in Cancellations and discounts. Applying or approving discounts uses separate permissions.",
   "permission.booking.manage.help":
-    "Create and change reservations on Bookings. Seat guests, cancel a reservation or mark it as completed or a no-show. When a no-show, cancellation or refund corrects a booking's payment, it needs Issue corrective receipts and invoices.",
+    "Create and change reservations on Bookings. In Orders, see who booked the table. Seat guests, cancel a reservation or mark it as completed or a no-show. When a no-show, cancellation or refund corrects a booking's payment, it needs Issue corrective receipts and invoices.",
   "permission.system.manage.help":
     "Manage backups and the Cloud connection, download recovery files, read diagnostics and restart the box. Install tax certificates and retry fiscal submissions. Changing the clock or mail server needs Manage boxes.",
   "permission.node.manage.help":
@@ -552,6 +552,12 @@ export const en = {
   "orders.detail.refund_state_pending": "Refund pending",
   "orders.detail.refund_state_completed": "Refund completed",
   "orders.detail.refund_state_failed": "Refund failed",
+  "orders.detail.online_order": "Online order {number}",
+  "orders.detail.booking": "Booking",
+  "orders.detail.party_size": "Party size",
+  "orders.detail.guest_email": "Email",
+  "orders.detail.booking_cancelled": "Cancelled",
+  "orders.detail.booking_no_show": "No-show",
   "orders.detail.party": "Party",
   "orders.detail.unnamed_party": "Unnamed party",
   "orders.detail.guests": "Guests: {count}",
@@ -5595,7 +5601,7 @@ export const es: Record<StringKey, string> = {
   "permission.adjustment.manage.help":
     "Configura los motivos de cancelación y los motivos y límites de descuento en Cancelaciones y descuentos. Aplicar o aprobar descuentos requiere permisos distintos.",
   "permission.booking.manage.help":
-    "Crea y cambia reservas en Reservas. Sienta a los clientes, cancela una reserva o márcala como finalizada o no presentada. Si marcarla como no presentada, cancelarla o hacer una devolución corrige el pago de la reserva, necesita Emitir tickets y facturas rectificativos.",
+    "Crea y cambia reservas en Reservas. En Pedidos, consulta quién reservó la mesa. Sienta a los clientes, cancela una reserva o márcala como finalizada o no presentada. Si marcarla como no presentada, cancelarla o hacer una devolución corrige el pago de la reserva, necesita Emitir tickets y facturas rectificativos.",
   "permission.system.manage.help":
     "Gestiona copias de seguridad y la conexión a Cloud, descarga archivos de recuperación, consulta diagnósticos y reinicia el servidor. Instala certificados fiscales y reintenta envíos fiscales. Para cambiar el reloj o el servidor de correo necesitas Gestionar servidores.",
   "permission.node.manage.help":
@@ -6009,6 +6015,12 @@ export const es: Record<StringKey, string> = {
   "orders.detail.refund_state_pending": "Devolución pendiente",
   "orders.detail.refund_state_completed": "Devolución completada",
   "orders.detail.refund_state_failed": "Devolución fallida",
+  "orders.detail.online_order": "Pedido en línea {number}",
+  "orders.detail.booking": "Reserva",
+  "orders.detail.party_size": "Comensales",
+  "orders.detail.guest_email": "Correo",
+  "orders.detail.booking_cancelled": "Cancelada",
+  "orders.detail.booking_no_show": "No presentada",
   "orders.detail.party": "Grupo",
   "orders.detail.unnamed_party": "Grupo sin nombre",
   "orders.detail.guests": "Comensales: {count}",

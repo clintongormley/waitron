@@ -1,0 +1,332 @@
+import { getRequestListener } from "@hono/node-server";
+import { activityLog, dashboardSessions, outgoingMail } from "@waitron/db";
+import { seedVenue } from "@waitron/db/testing/seed.js";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import {
+  openFreshManagementSession,
+  openManagementSession,
+} from "@waitron/identity/test/fixtures.js";
+import { seedPersons } from "@waitron/identity/test/person-rows.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { mintMtlsMaterial } from "@waitron/server-kit/testing/mtls.js";
+import { eq, sql } from "drizzle-orm";
+import { Hono } from "hono";
+import { mkdtemp, rm, truncate, writeFile, type FileHandle } from "node:fs/promises";
+import { createServer } from "node:https";
+import { Socket } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { TLSSocket } from "node:tls";
+import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { mountBackupDownloadApi } from "./backup-download-api.js";
+import { createBackupDownload } from "./backup-download.js";
+import { createStaffApp } from "./cloud-remote.js";
+import { backupKeyEnv } from "./testing/backup-key.js";
+import { BACKUP_NODE_ID } from "./testing/backup-node.js";
+import { httpsVia } from "./testing/boot-harness.js";
+import { mintMasterKey } from "./testing/master-key.js";
+import { HELD_BACKUP_KEY, HELD_MASTER_KEY } from "./testing/recovery-key.js";
+import { retainHttpListener } from "./testing/retained-http-listener.js";
+
+const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
+const tls = mintMtlsMaterial();
+const PATH = "/api/backup/download";
+/** More than the connection's own buffers hold, so an unread save stays under way. */
+const BYTES = 32 * 1024 * 1024;
+
+type Person = { personId: string; token: string };
+let ana: Person;
+let berta: Person;
+
+beforeEach(async () => {
+  await seedVenue(suite.db);
+  await mintMasterKey(suite.db, { bytes: HELD_MASTER_KEY });
+  ana = await openFreshManagementSession(suite.db, "admin");
+  berta = await openFreshManagementSession(suite.db, "admin");
+});
+
+/** The box behind its HTTPS listener; `remote` puts the address used from outside in front. */
+async function box(options: { remote?: boolean } = {}) {
+  const stateDir = await mkdtemp(join(tmpdir(), "waitron-bdl-api-"));
+  onTestFinished(() => rm(stateDir, { recursive: true, force: true }));
+  const log = vi.fn();
+  const role = { isPrimary: true };
+  const venue = { db: suite.db, nodeId: BACKUP_NODE_ID, now: () => new Date() };
+  const download = await createBackupDownload({
+    supervisor: {
+      captureDownload: async ({ downloadPath }) => {
+        await writeFile(downloadPath, "the backup");
+        await truncate(downloadPath, BYTES);
+        return "made";
+      },
+    },
+    ...venue,
+    stateDir,
+    readBoxEnv: async () => backupKeyEnv(HELD_BACKUP_KEY),
+    changed: () => {},
+    wake: () => {},
+    log,
+  });
+  const handles: FileHandle[] = [];
+  const open = download.open.bind(download);
+  vi.spyOn(download, "open").mockImplementation(async (id) => {
+    const opened = await open(id);
+    if (opened !== null) handles.push(opened.handle);
+    return opened;
+  });
+  const app = new Hono();
+  mountBackupDownloadApi(app, { ...venue, download, isPrimary: () => role.isPrimary }, log);
+  let base = "";
+  const served = options.remote ? createStaffApp(app, async () => base) : app;
+  const server = createServer(
+    { key: tls.serverKeyPem, cert: tls.serverCertPem },
+    getRequestListener(served.fetch),
+  );
+  const held = await retainHttpListener("127.0.0.1", server);
+  base = `https://127.0.0.1:${held.port}`;
+  const { via, close } = httpsVia(tls.caPem);
+  onTestFinished(async () => {
+    await close();
+    server.closeAllConnections();
+    await held.close();
+  });
+  const send = (person: Person, method: string, path = "", init: RequestInit = {}) =>
+    fetch(`${base}${PATH}${path}`, {
+      ...via,
+      ...init,
+      method,
+      headers: { ...cookie(person), ...init.headers },
+    });
+  const socket = new TLSSocket(new Socket());
+  onTestFinished(() => void socket.destroy());
+  /** Put straight to the app, over HTTPS unless `env` says otherwise. */
+  const direct = (path: string, init: RequestInit, env: object = { incoming: { socket } }) =>
+    app.request(`https://box.test${PATH}${path}`, init, env);
+  const make = () => download.job().pass({ now: new Date(), signal: new AbortController().signal });
+  const ready = async () => {
+    const { id } = (await (await send(ana, "POST")).json()) as { id: string };
+    await make();
+    return { id, file: `/${id}/file` };
+  };
+  return { direct, socket, download, handles, log, make, ready, role, send, stateDir };
+}
+
+const cookie = (person: Person) => ({ cookie: `waitron_management_session=${person.token}` });
+const answer = async (sent: Response | Promise<Response>) => {
+  const response = await sent;
+  return [response.status, (await response.json()) as unknown];
+};
+const refusal = (status: number, code: string) => [
+  status,
+  { error: expect.objectContaining({ code }) as unknown },
+];
+const size = async (response: Response) => (await response.arrayBuffer()).byteLength;
+/** The records of a downloaded backup are exactly one by each of `savers`, in that order. */
+async function expectSavesBy(...savers: Person[]) {
+  const kind = "backup.downloaded";
+  const saves = await suite.db.select().from(activityLog).where(eq(activityLog.kind, kind));
+  expect(saves.map(({ subjectId, personId, data }) => ({ subjectId, personId, data }))).toEqual(
+    savers.map(({ personId }) => ({
+      subjectId: BACKUP_NODE_ID,
+      personId,
+      data: { bytes: BYTES },
+    })),
+  );
+}
+const signedInMinutesAgo = (minutes: number) =>
+  suite.db
+    .update(dashboardSessions)
+    .set({ provedAt: new Date(Date.now() - minutes * 60_000).toISOString() });
+
+it.each([
+  ["on the venue's network", false],
+  ["through the address used from outside", true],
+])("prepares, cancels, saves and deletes the file %s", async (_where, remote) => {
+  const { send, make, stateDir, log, handles } = await box({ remote });
+  const idle = await send(ana, "GET");
+  expect(idle.headers.get("cache-control")).toBe("no-store");
+  expect(await idle.json()).toEqual({ status: "idle" });
+
+  const unwanted = (await (await send(ana, "POST")).json()) as { id: string };
+  expect((await send(ana, "POST", "/another/cancel")).status).toBe(404);
+  const cancelled = await answer(send(berta, "POST", `/${unwanted.id}/cancel`));
+  expect(cancelled).toEqual([200, { status: "idle" }]);
+
+  const prepared = await answer(send(ana, "POST"));
+  const making = prepared[1] as { id: string };
+  expect(prepared).toEqual([202, { status: "making", id: expect.any(String), askedByYou: true }]);
+  expect(await (await send(berta, "POST")).json()).toEqual({ ...making, askedByYou: false });
+  await make();
+  const view = (await (await send(berta, "GET")).json()) as { name: string };
+  expect(view).toEqual({
+    status: "ready",
+    id: making.id,
+    askedByYou: false,
+    name: expect.stringMatching(/\.enc$/),
+    bytes: BYTES,
+    until: expect.any(String),
+  });
+
+  await signedInMinutesAgo(60);
+  const saved = await send(ana, "GET", `/${making.id}/file`, { headers: { range: "bytes=0-3" } });
+  expect(saved.status).toBe(200);
+  expect(Object.fromEntries(saved.headers)).toMatchObject({
+    "content-type": "application/octet-stream",
+    "content-disposition": `attachment; filename="${view.name}"`,
+    "content-length": String(BYTES),
+    "cache-control": "no-store",
+    "x-content-type-options": "nosniff",
+  });
+  const bytes = Buffer.from(await saved.arrayBuffer());
+  expect(bytes.byteLength).toBe(BYTES);
+  expect(bytes.subarray(0, 10).toString()).toBe("the backup");
+  await vi.waitFor(() => expect(handles.map((handle) => handle.fd)).toEqual([-1]));
+
+  const deleted = await answer(send(ana, "DELETE", `/${making.id}`));
+  expect(deleted).toEqual([200, { status: "idle" }]);
+  for (const [method, path] of [
+    ["GET", `/${making.id}/file`],
+    ["DELETE", `/${making.id}`],
+    ["POST", `/${making.id}/cancel`],
+  ] as const)
+    expect(await answer(send(ana, method, path))).toEqual(refusal(404, "backup.download_missing"));
+  for (const secret of [stateDir, view.name])
+    expect(JSON.stringify(log.mock.calls)).not.toContain(secret);
+});
+
+it("prepares only within 15 minutes of a sign-in, by password or by passkey, which reading the state does not keep alive", async () => {
+  const { send, download } = await box();
+  const seen = new Date(Date.now() - 60_000).toISOString();
+  await suite.db.update(dashboardSessions).set({ lastSeenAt: seen });
+  expect((await send(ana, "GET")).status).toBe(200);
+  const rows = await suite.db.select({ at: dashboardSessions.lastSeenAt }).from(dashboardSessions);
+  expect(rows).toEqual([{ at: seen }, { at: seen }]);
+
+  await signedInMinutesAgo(16);
+  const refused = await answer(send(ana, "POST"));
+  expect(refused).toEqual(refusal(400, "management_session.proof_required"));
+  expect(download.view()).toEqual({ status: "idle" });
+  await signedInMinutesAgo(14);
+  await suite.db.execute(sql`update dashboard_sessions set proof_method = 'passkey'`);
+  expect((await send(ana, "POST")).status).toBe(202);
+});
+
+it("refuses every request from a manager, plain HTTP, another site's page and a spare box", async () => {
+  const { direct, ready, role, send, download } = await box();
+  const { id, file } = await ready();
+  const before = download.view();
+  const manager = await openManagementSession(suite.db, "manager");
+  for (const [method, path] of [
+    ["GET", ""],
+    ["POST", ""],
+    ["POST", `/${id}/cancel`],
+    ["DELETE", `/${id}`],
+    ["GET", file],
+  ] as const) {
+    const refused = async (sent: Response | Promise<Response>, status: number, code: string) =>
+      expect(await answer(sent), `${method} ${path}`).toEqual(refusal(status, code));
+    const pageRequired = "node.operation_page_required";
+    const otherSite = { ...cookie(ana), origin: "https://other.test" };
+    await refused(send(manager, method, path), 403, "authorization.not_permitted");
+    await refused(direct(path, { method, headers: cookie(ana) }, {}), 403, pageRequired);
+    await refused(direct(path, { method, headers: otherSite }), 403, pageRequired);
+    role.isPrimary = false;
+    await refused(send(ana, method, path), 409, "backup.not_primary");
+    role.isPrimary = true;
+  }
+  expect(download.view()).toEqual(before);
+  await expectSavesBy();
+});
+
+it("records each person's first save of each file and emails every administrator, and not for the headers only", async () => {
+  await seedPersons(suite.db, [
+    { displayName: "Manager", role: "manager", email: "manager@example.test" },
+    { displayName: "Suspended", role: "admin", email: "gone@example.test", status: "suspended" },
+    { displayName: "No email", role: "admin", email: null },
+  ]);
+  const expectMailedSavesBy = async (...savers: Person[]) => {
+    await expectSavesBy(...savers);
+    const mails = (await suite.db.select().from(outgoingMail)).map(({ personId, params }) => {
+      const { editorId } = JSON.parse(String(params.wording)) as { editorId: string };
+      return `${editorId} to ${personId}`;
+    });
+    const wanted = savers.flatMap((by) =>
+      [ana, berta].map((to) => `${by.personId} to ${to.personId}`),
+    );
+    expect(mails.sort()).toEqual(wanted.sort());
+  };
+  const { download, send, ready } = await box();
+  const first = await ready();
+  const head = await send(ana, "HEAD", first.file);
+  expect(head.status).toBe(405);
+  expect(head.headers.get("allow")).toBe("GET");
+  await expectMailedSavesBy();
+
+  // Neither save goes on to its record until both have opened the file.
+  const open = vi.mocked(download.open).getMockImplementation()!;
+  let proceed!: () => void;
+  const together = new Promise<void>((resolve) => (proceed = resolve));
+  let opened = 0;
+  vi.mocked(download.open).mockImplementation(async (id) => {
+    const file = await open(id);
+    if (++opened === 2) proceed();
+    await together;
+    return file;
+  });
+  const both = await Promise.all([send(ana, "GET", first.file), send(ana, "GET", first.file)]);
+  expect(await Promise.all(both.map(size))).toEqual([BYTES, BYTES]);
+  expect(await size(await send(ana, "GET", first.file))).toBe(BYTES);
+  await expectMailedSavesBy(ana);
+  expect(await size(await send(berta, "GET", first.file))).toBe(BYTES);
+  await expectMailedSavesBy(ana, berta);
+
+  await send(ana, "DELETE", `/${first.id}`);
+  const second = await ready();
+  expect(await size(await send(ana, "GET", second.file))).toBe(BYTES);
+  await expectMailedSavesBy(ana, berta, ana);
+});
+
+it.each([
+  ["recorded", activityLog],
+  ["emailed", outgoingMail],
+])("sends nothing when the save cannot be %s", async (_what, table) => {
+  const { send, ready, handles } = await box();
+  const { file } = await ready();
+  await suite.db.execute(
+    sql`create trigger refuse_save before insert on ${table} begin select raise(abort, 'refused'); end`,
+  );
+  try {
+    const refused = await send(ana, "GET", file);
+    expect(refused.status).toBe(500);
+    expect(await size(refused)).toBeLessThan(1_000);
+    await expectSavesBy();
+    expect(handles.map((handle) => handle.fd)).toEqual([-1]);
+  } finally {
+    await suite.db.execute(sql`drop trigger refuse_save`);
+  }
+  expect(await size(await send(ana, "GET", file))).toBe(BYTES);
+  await expectSavesBy(ana);
+});
+
+it("closes the file when the browser goes away, before or during the save, and not when the file is deleted or the session ends", async () => {
+  const { direct, socket, send, ready, handles } = await box();
+  const { id, file } = await ready();
+  const leaving = new AbortController();
+  await send(ana, "GET", file, { signal: leaving.signal });
+  expect(handles[0]!.fd).not.toBe(-1);
+  leaving.abort();
+  await vi.waitFor(() => expect(handles[0]!.fd).toBe(-1));
+
+  const left = { incoming: { socket }, outgoing: { destroyed: true } };
+  const gone = await direct(file, { headers: cookie(berta) }, left);
+  expect(gone.status).toBe(499);
+  expect(handles.map((handle) => handle.fd)).toEqual([-1, -1]);
+  await expectSavesBy(ana);
+
+  const slow = await send(ana, "GET", file);
+  expect((await send(berta, "DELETE", `/${id}`)).status).toBe(200);
+  await suite.db.execute(sql`delete from dashboard_sessions where person_id = ${ana.personId}`);
+  expect(handles[2]!.fd).not.toBe(-1);
+  expect(await size(slow)).toBe(BYTES);
+  await vi.waitFor(() => expect(handles[2]!.fd).toBe(-1));
+});

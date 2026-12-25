@@ -215,7 +215,7 @@ export class BackupSupervisor {
   readonly #buildBackend: (dest: BackupDestination) => StorageBackend;
   #controller: AbortController | undefined;
   #running: Promise<BackupSchedulePass> | undefined;
-  #download: { controller: AbortController; pending: Promise<ShutdownArchive> } | undefined;
+  #download: { controller: AbortController; pending: Promise<unknown> } | undefined;
   #schedule: ReturnType<typeof createBackupSchedule> | undefined;
   #loadedAsPrimary = false;
   #backends: StorageBackend[] = [];
@@ -474,15 +474,12 @@ export class BackupSupervisor {
     if (this.#deps.readSingletonRole() !== "primary") throw new AppError("backup.not_primary", {});
     if (this.#reloading) throw new AppError("backup.reload_in_progress", {});
     if (this.#stopped || this.#schedule) throw new AppError("backup.not_enabled", {});
-    if (this.#download) throw new AppError("backup.run_in_progress", {});
     const controller = new AbortController();
     const signal = AbortSignal.any([attempt, controller.signal]);
-    const pending = Promise.resolve().then(async () => {
+    return this.#runDownload(controller, async () => {
       signal.throwIfAborted();
-      const venue = await (this.#deps.openVenue ?? openVenueDatabase)(this.#deps.venueDir);
-      let archive: ShutdownArchive;
-      try {
-        archive = await prepareShutdownDownload(
+      const archive = await this.#withVenue((venue) =>
+        prepareShutdownDownload(
           backupArchiveKey(this.#now(), { nodeId: this.#deps.nodeId }),
           (downloadPath) =>
             captureBackupDownload({
@@ -492,14 +489,61 @@ export class BackupSupervisor {
               signal,
             }),
           { ...this.#deps, recoveryKey: key.key, migrationsRoot, signal },
-        );
-      } finally {
-        await venue.close().catch(() => {});
-      }
+        ),
+      );
       if (signal.aborted) await archive.remove();
       signal.throwIfAborted();
       return archive;
     });
+  }
+
+  /** Writes one backup file at `downloadPath`, whatever the backup settings; a reload stops it. The
+   * caller deletes what is there after any answer but `"made"`. */
+  async captureDownload(input: {
+    attempt: AbortSignal;
+    key: NonNullable<ReturnType<typeof loadBackupKey>>;
+    downloadPath: string;
+    spaceFloorBytes: number;
+  }): Promise<"made" | "older_key" | "settings_changed"> {
+    const { attempt, key, downloadPath, spaceFloorBytes } = input;
+    if (this.#deps.readSingletonRole() !== "primary") throw new AppError("backup.not_primary", {});
+    if (this.#stopped) throw new AppError("backup.not_enabled", {});
+    if (this.#reloading) return "settings_changed";
+    const running = this.#config?.recoveryKey;
+    if (running !== undefined && running !== key.key) return "older_key";
+    const controller = new AbortController();
+    const signal = AbortSignal.any([attempt, controller.signal]);
+    try {
+      await this.#runDownload(controller, () =>
+        this.#withVenue((venue) =>
+          captureBackupDownload({
+            ...this.#captureInputs(venue),
+            backupKey: backupKeyFrameInput(key),
+            downloadPath,
+            spaceFloorBytes,
+            signal,
+          }),
+        ),
+      );
+    } catch (error) {
+      if (!controller.signal.aborted || this.#stopped) throw error;
+    }
+    return controller.signal.aborted ? "settings_changed" : "made";
+  }
+
+  async #withVenue<T>(work: (venue: VenueDatabase) => Promise<T>): Promise<T> {
+    const venue = await (this.#deps.openVenue ?? openVenueDatabase)(this.#deps.venueDir);
+    try {
+      return await work(venue);
+    } finally {
+      await venue.close().catch(() => {});
+    }
+  }
+
+  /** One download at a time; a reload or a stop aborts `controller` and waits for `work`. */
+  async #runDownload<T>(controller: AbortController, work: () => Promise<T>): Promise<T> {
+    if (this.#download) throw new AppError("backup.run_in_progress", {});
+    const pending = Promise.resolve().then(work);
     this.#download = { controller, pending };
     try {
       return await pending;

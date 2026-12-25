@@ -1,7 +1,16 @@
 // Booking operations run on the caller's transaction. Route handlers own authorization.
 import "./errors.js";
 import { createHash } from "node:crypto";
-import { and, asc, eq, getTableColumns, inArray, sql, type InferSelectModel } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  getTableColumns,
+  inArray,
+  sql,
+  type InferSelectModel,
+  type SQL,
+} from "drizzle-orm";
 import { tableInService, diningTables, type Transaction } from "@waitron/db";
 import { AppError, bookingPartyName, isValidGuestCount, type Decimal } from "@waitron/shared";
 import type {
@@ -114,7 +123,8 @@ export async function createBooking(
   return { id: row!.id };
 }
 
-export function bookingsOnDay(tx: Transaction, date: string) {
+/** The bookings `which` keeps, each with its table's name, by time within a day. */
+export function bookingsWhere(tx: Transaction, which: SQL) {
   return tx
     .select({
       ...getTableColumns(bookings),
@@ -122,8 +132,12 @@ export function bookingsOnDay(tx: Transaction, date: string) {
     })
     .from(bookings)
     .leftJoin(diningTables, eq(diningTables.id, bookings.tableId))
-    .where(eq(bookings.bookingDate, date))
-    .orderBy(asc(bookings.bookingTime), asc(bookings.id));
+    .where(which)
+    .orderBy(asc(bookings.bookingDate), asc(bookings.bookingTime), asc(bookings.id));
+}
+
+export function bookingsOnDay(tx: Transaction, date: string) {
+  return bookingsWhere(tx, eq(bookings.bookingDate, date));
 }
 
 export async function listBookings(

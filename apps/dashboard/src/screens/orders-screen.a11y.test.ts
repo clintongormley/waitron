@@ -32,6 +32,8 @@ const row: OrderRowDto = {
 const detail = {
   row,
   lines: [],
+  timeZone: "UTC",
+  guest: {},
   discounts: [],
   invoices: [],
   tenders: [],

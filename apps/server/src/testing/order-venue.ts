@@ -16,6 +16,7 @@ import {
   type SaleOrigin,
 } from "@waitron/shared";
 import type { Logger } from "../logger.js";
+import { ALL_MODULES, enabledCustomerBookings } from "../modules.js";
 import { mountOrdersApi } from "../orders-api.js";
 import { SESSION_COOKIE } from "../till-session.js";
 import { parkOrder } from "../working-order-open.js";
@@ -111,6 +112,7 @@ export async function provisionOrderVenue(
         refundProviderFor: (name) => venue.pool.get(name),
       },
       invoiceEmailAvailable: () => Promise.resolve(false),
+      customerBookings: enabledCustomerBookings(ALL_MODULES),
     },
     quiet,
   );

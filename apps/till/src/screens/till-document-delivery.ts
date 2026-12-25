@@ -8,11 +8,14 @@ import type { InvoiceDeliveryStatus, OriginalReceiptPrint } from "../api/invoice
 import type { TillLiveConnection } from "../api/live-connection.js";
 import type { TillSaleResult } from "../api/payments-api.js";
 import type { TenderRefundAcknowledgment } from "../api/tender-refund-types.js";
+import { READ_LIMIT_MS, limited } from "../api/till-request.js";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import type { CounterError } from "../state/counter-error.js";
+import { resendUnanswered } from "../state/draft-request.js";
 import { counterError } from "../state/refusal-errors.js";
 import { reprintErrorKey } from "../state/sale-refusals.js";
+import { UnprintedReceipts, type BillPlace } from "../state/unprinted-receipts.js";
 import type {
   InvoiceEmailRefusal,
   InvoiceEmailSendDetail,
@@ -97,6 +100,8 @@ interface DocumentDeliveryView {
 interface TillDocumentDeliveryCallbacks {
   api(): TillApi;
   operatorSession(): number;
+  signedIn(): boolean;
+  billPlace(billId: string): BillPlace;
   result(): TillSaleResult | undefined;
   orderId(): string | undefined;
   historicalReceipt(): HistoricalReceipt | null;
@@ -156,6 +161,7 @@ export class TillDocumentDelivery {
   #invoicePrinterSaved = false;
   readonly #deliveryClock: TickingClock;
   readonly payEmail = new PayEmail();
+  readonly unprinted: UnprintedReceipts;
   #receiptPrintVisit = 0;
   #refundPrint?: object;
 
@@ -163,6 +169,7 @@ export class TillDocumentDelivery {
     private readonly host: LitElement,
     private readonly callbacks: TillDocumentDeliveryCallbacks,
   ) {
+    this.unprinted = new UnprintedReceipts(host, (id) => callbacks.billPlace(id));
     this.#deliveryClock = new TickingClock(host, DELIVERY_REREAD_MS, undefined, {
       startOnConnect: false,
     });
@@ -280,7 +287,7 @@ export class TillDocumentDelivery {
     await this.reprint(orderId, this.callbacks.result()?.locale);
   }
 
-  /** Settles, never rejects, once the request has its answer. */
+  /** Settles, never rejects, once the request is answered or given up. */
   askForOwedReceipt(): Promise<unknown> | undefined {
     const owed = this.callbacks.orderId();
     if (!this.callbacks.settlementOpen() || owed === undefined) return;
@@ -309,17 +316,23 @@ export class TillDocumentDelivery {
 
   retryOwedReceipts(): void {
     const owed = this.#betweenShifts.get(this.callbacks.api());
-    owed?.forEach((id) => void this.printOwedReceipt(id));
+    owed?.forEach((id) => void this.printOwedReceipt(id, true, { says: false }));
     owed?.clear();
   }
 
-  /** The receipt of a bill whose invoice was issued with no receipt window to close. */
-  printOwedReceipt(billId: string, signedIn = true): Promise<boolean | void> | undefined {
+  /** The receipt of a bill whose invoice was issued with no receipt window to close. `says` is false
+   * where something else tells staff it did not print, or nobody now signed in asked. */
+  printOwedReceipt(
+    billId: string,
+    signedIn = true,
+    { says = true }: { says?: boolean } = {},
+  ): Promise<boolean | void> | undefined {
     const email = this.payEmail.send(
       this.callbacks.api(),
       billId,
       this.callbacks.operatorSession(),
     );
+    void email?.then((went) => went && this.unprinted.remove(billId)).catch(() => {});
     if (email) return email.catch(recordOwedFailure);
     if (!this.callbacks.mayPrintReceipt()) return;
     if (!signedIn) {
@@ -327,7 +340,30 @@ export class TillDocumentDelivery {
       const owed = this.#betweenShifts.get(api) ?? new Set<string>();
       this.#betweenShifts.set(api, owed.add(billId));
     }
-    return this.callbacks.api().printReceipt(billId, { ifOwed: true }).catch(recordOwedFailure);
+    return this.#sendOwedPrint(billId, says && signedIn && this.callbacks.signedIn());
+  }
+
+  async #sendOwedPrint(billId: string, says: boolean): Promise<void> {
+    const [api, session] = [this.callbacks.api(), this.callbacks.operatorSession()];
+    const live = () => session === this.callbacks.operatorSession();
+    const ask = says ? this.unprinted.asked(billId) : undefined;
+    const send = async (signal: AbortSignal) => {
+      try {
+        await api.printReceipt(billId, { ifOwed: true, signal });
+      } catch (error) {
+        recordOwedFailure(error);
+        throw error;
+      }
+    };
+    const limit = limited(READ_LIMIT_MS);
+    try {
+      await resendUnanswered(send, limit.signal, live);
+      this.unprinted.remove(billId);
+    } catch {
+      if (ask) void this.unprinted.add(api, billId, ask, live);
+    } finally {
+      limit.done();
+    }
   }
 
   /** A copy of a filed sale's receipt: with several receipt languages the dialog asks which first. */
@@ -354,6 +390,7 @@ export class TillDocumentDelivery {
     }
     try {
       await send();
+      if (!target?.transaction) this.unprinted.remove(workingOrderId);
     } catch (error) {
       this.callbacks.reportError(reprintErrorKey(error));
     }
@@ -522,7 +559,7 @@ export class TillDocumentDelivery {
         const email = this.payEmail.send(this.callbacks.api(), target.id, session);
         if (email) {
           try {
-            await email;
+            if (await email) this.unprinted.remove(target.id);
           } catch (error) {
             if (this.#ticketIsCurrent(target, session, visit))
               this.#refusedInSection(invoiceDeliveryRefusalOf(error));
@@ -813,7 +850,8 @@ export class TillDocumentDelivery {
       invoiceEmailRefusal: undefined,
     });
     try {
-      await send(crypto.randomUUID());
+      const sent = (await send(crypto.randomUUID())) as { status?: string } | undefined;
+      if (sent?.status !== "failed" && sent?.status !== "unknown") this.unprinted.remove(target.id);
       if (this.#ticketIsCurrent(target, session, visit)) on.sent?.();
     } catch (error) {
       if (this.#ticketIsCurrent(target, session, visit)) {
@@ -912,6 +950,7 @@ export class TillDocumentDelivery {
         else await this.callbacks.api().retryReceipt(target.id);
       } else if (target.transaction) await this.callbacks.api().reprintTransaction(target.id);
       else await this.callbacks.api().printReceipt(target.id);
+      if (!target.transaction) this.unprinted.remove(target.id);
       if (!this.#ticketIsCurrent(target, session, visit)) return;
       this.#update({ originalReceiptAvailable: false, originalReceiptPrint: undefined });
       await Promise.all([

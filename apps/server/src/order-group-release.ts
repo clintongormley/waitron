@@ -19,6 +19,7 @@ import {
 import {
   type PartyFireArgs,
   type Firer,
+  type GroupSender,
   requireHeldGroup,
   readGroupNumberLabels,
   nextFireKind,
@@ -33,7 +34,7 @@ import {
   prepareAllergyRelease,
   assertPartyAllergyAnswered,
 } from "./party-allergy.js";
-import type { OriginConfig } from "./trading-context.js";
+import type { CustomerRequestConfig, OriginConfig, TradingContext } from "./trading-context.js";
 import type { OrderAttendance } from "./working-order-context.js";
 import { routingOnce } from "./working-order-kitchen-fire.js";
 import { fireOrderLines } from "./working-order-kitchen-service.js";
@@ -193,23 +194,17 @@ export async function fireHeldLine(
     cfg.madeHereSink,
   );
 }
-/** Fire these dishes of one bill, and their extras, out of their held group as a group of their
- * own; the held group's other dishes stay held. */
-async function releaseLinesOf(
+type HeldLines = { groupId: string; workingOrderId: string; lineIds: string[] };
+/** Take these held dishes and their extras, as they now stand, off their group's HOLD paper. */
+export async function takeOffHoldPaper(
   tx: Transaction,
-  cfg: OriginConfig,
+  cfg: TradingContext,
   partyId: string,
-  from: { groupId: string; workingOrderId: string; lineIds: string[] },
-  operatorId: string,
-  detail: Record<string, unknown>,
-  routing: ReturnType<typeof routingOnce>,
-  attendance?: { recorder: AttendanceRecorder; at: string },
+  { groupId: source, workingOrderId, lineIds }: HeldLines,
 ): Promise<void> {
-  const { groupId: source, workingOrderId, lineIds } = from;
   const printed = (await printedHeldGroups(tx, [source])).get(source);
-  const heldPaper = (await heldPaperStations(tx, [source])).get(source) ?? new Set<string>();
-  const labels = await readGroupNumberLabels(tx, [partyId]);
   if (printed !== undefined) {
+    const labels = await readGroupNumberLabels(tx, [partyId]);
     const items = [...(await heldItemsOf(tx, lineIds)).values()].flat();
     await correctHoldTickets(
       tx,
@@ -226,10 +221,27 @@ async function releaseLinesOf(
       { kind: "HOLD CHANGED", direction: "removed" },
     );
   }
+}
+/** Fire these dishes of one bill, and their extras, out of their held group as a group of their
+ * own; the held group's other dishes stay held. `offPaper`: they are already off its HOLD paper. */
+export async function releaseLinesOf(
+  tx: Transaction,
+  cfg: OriginConfig | CustomerRequestConfig,
+  partyId: string,
+  from: HeldLines & { offPaper?: boolean },
+  sender: GroupSender,
+  detail: Record<string, unknown>,
+  routing: ReturnType<typeof routingOnce>,
+  attendance?: { recorder: AttendanceRecorder; at: string },
+): Promise<void> {
+  const { groupId: source, workingOrderId, lineIds } = from;
+  const staff = typeof sender === "string";
+  if (!from.offPaper) await takeOffHoldPaper(tx, cfg, partyId, from);
+  const heldPaper = (await heldPaperStations(tx, [source])).get(source) ?? new Set<string>();
   const kind = (await nextFireKind(tx, partyId)) === "new_order" ? "new_order" : "next_course";
-  const groupId = await startGroup(tx, partyId, "fire", operatorId, kind, {
+  const groupId = await startGroup(tx, partyId, "fire", sender, kind, {
     at: routing.at.toISOString(),
-    by: { personId: operatorId },
+    by: staff ? { personId: sender } : { personId: null, submittedByCustomer: true },
   });
   await tx
     .update(workingOrderLines)
@@ -243,13 +255,17 @@ async function releaseLinesOf(
     {
       partyId,
       groupId,
-      kind: "group.fired",
-      actorId: operatorId,
-      detail: { ...detail, from: source },
+      ...(staff
+        ? { kind: "group.fired", actorId: sender, detail: { ...detail, from: source } }
+        : {
+            kind: "group.submitted",
+            actorId: null,
+            detail: { workingOrderId, release: "fire", ...sender, ...detail, from: source },
+          }),
     },
     attendance,
   );
-  await removeEmptiedHeldGroups(tx, partyId, [source], operatorId, attendance);
+  await removeEmptiedHeldGroups(tx, partyId, [source], sender, attendance);
 }
 /**
  * Before this bill leaves the party: fire its dishes of each held group, in the party's group

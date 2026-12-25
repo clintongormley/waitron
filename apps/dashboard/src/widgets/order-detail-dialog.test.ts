@@ -1,15 +1,15 @@
 import { paidOrder } from "./order-detail-dialog.test-fixture.js";
 import { getCountryPack } from "@waitron/country-packs";
 import { page, userEvent } from "vitest/browser";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { LiveData } from "@waitron/dashboard-kit";
-import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, expectNoA11yViolations, mountWidget, type Theme } from "./test-helpers.js";
 
 import { allergenLabel } from "../i18n/domain.js";
 import { en, es } from "../i18n/strings.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
-import type { OrderDetailDto, OrderInvoiceReferenceDto } from "../api/orders-api.js";
+import type { OrderDetailDto, OrderInvoiceReferenceDto, OrderRowDto } from "../api/orders-api.js";
 import "./order-detail-dialog.js";
 import type { OrderDetailDialog } from "./order-detail-dialog.js";
 
@@ -35,6 +35,8 @@ const detail: OrderDetailDto = {
     staff: [],
     departedAt: "2026-09-30T13:00:00Z",
   },
+  timeZone: "UTC",
+  guest: {},
   lines: [
     {
       lineNo: 1,
@@ -1403,8 +1405,8 @@ it("starts a paid bill with its balance and one payment history and clears both 
     liveData: new LiveData(),
     getOrder: async (id: string) =>
       id === "bill-1"
-        ? { ...detail, row: { ...detail.row, status: "paid" } }
-        : { ...detail, row: { ...detail.row, id } },
+        ? { ...detail, timeZone: "Europe/Madrid", row: { ...detail.row, status: "paid" } }
+        : { ...detail, timeZone: "Europe/Madrid", row: { ...detail.row, id } },
     getOrderMoney: async (id: string) => {
       const { balance } = paidOrder();
       const card = balance.payments[0]!;
@@ -1648,3 +1650,198 @@ it.each(["dashboard", "till", "failed"])("refreshes a pending %s refund", async 
     outcome === "failed" ? "The refund failed. No money was refunded by this attempt." : "",
   );
 });
+
+const PAID_MONEY = {
+  timeZone: "Europe/Madrid",
+  billNumber: null,
+  total: "30.00",
+  received: "30.00",
+  overpaid: "0.00",
+  tips: "0.00",
+  reserved: "0.00",
+  outstanding: "0.00",
+  payments: [],
+};
+const COLLECTION = {
+  name: "Bo Li",
+  email: "bo.li@terrace.example.com",
+  wantedAt: "2026-12-02T19:15:00Z",
+};
+const BOOKING = {
+  contactName: "Marta Ruiz",
+  contactPhone: "612 345 678",
+  partySize: 4,
+  bookingDate: "2027-01-08",
+  bookingTime: "21:00:00",
+  status: "completed",
+} as const;
+const ONLINE_ROW: OrderRowDto = {
+  ...detail.row,
+  status: "paid",
+  at: "2026-12-02T18:32:00Z",
+  orderNumber: 1042,
+  counter: true,
+  tables: [],
+};
+
+async function shownGuest(shown: Partial<OrderDetailDto>, theme?: Theme) {
+  setLocale("en-GB");
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-24T13:10:00Z") });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const api = {
+    getOrder: async () => ({
+      ...detail,
+      timeZone: "Europe/Madrid",
+      row: { ...detail.row, status: "paid" },
+      ...shown,
+    }),
+    getOrderMoney: async () => PAID_MONEY,
+    liveData: new LiveData(),
+  } as unknown as DashboardApi;
+  const { el, host } = await mountWidget<OrderDetailDialog>(
+    "dashboard-order-detail-dialog",
+    { api, orderId: "bill-1" },
+    theme,
+  );
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.querySelector(".payments")).toBeTruthy();
+  await expect.poll(() => root.querySelector("wt-dialog")!.description).not.toBe("");
+  return { root, host, dialog: root.querySelector("wt-dialog")! };
+}
+
+const guestHeadings = (root: ShadowRoot) =>
+  [...root.querySelectorAll("section:has(> dl.details) > h3")].map((h) => h.textContent);
+const guestFacts = (root: ShadowRoot) =>
+  [...root.querySelectorAll("dl.details > div")].map((row) => [
+    row.querySelector("dt")!.textContent,
+    row.querySelector("dd")!.textContent,
+  ]);
+
+it("an online order names its guest and its number, and no longer says Counter", async () => {
+  // This browser is on UTC; the venue is an hour ahead.
+  const { root, dialog } = await shownGuest({ row: ONLINE_ROW, guest: { collection: COLLECTION } });
+  expect(dialog.description).toBe("Online order 1042 · 2 Dec 19:32");
+  expect(guestHeadings(root)).toEqual(["Collection"]);
+  expect(guestFacts(root)).toEqual([
+    ["Name", "Bo Li"],
+    ["Email", "bo.li@terrace.example.com"],
+    ["Time", "2 Dec 20:15"],
+  ]);
+  const guest = root.querySelector("dl.details")!;
+  const money = root.querySelector(".payments")!;
+  expect(guest.compareDocumentPosition(money)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+});
+
+it.each(["open", "cancelled"] as const)(
+  "shows the times of an online order that is %s in the venue's zone",
+  async (status) => {
+    setLocale("en-GB");
+    // Vitest pins this browser to UTC, an hour behind the venue.
+    expect(new Date(COLLECTION.wantedAt).getHours()).toBe(19);
+    const shown: OrderDetailDto = {
+      ...detail,
+      timeZone: "Europe/Madrid",
+      row: { ...ONLINE_ROW, status },
+      guest: { collection: COLLECTION },
+      reprints: [
+        {
+          requestedAt: "2026-12-02T18:32:00Z",
+          personId: "p1",
+          personName: "Anna",
+          printerName: "Receipt printer",
+        },
+      ],
+    };
+    const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+      api: { getOrder: async () => shown, liveData: new LiveData() } as unknown as DashboardApi,
+      orderId: "bill-1",
+    });
+    const root = el.shadowRoot!;
+    await expect.poll(() => guestFacts(root).at(-1)?.[1]).toMatch(/^2 Dec.* 20:15$/);
+    expect(root.textContent).toMatch(/2 Dec[^:]* 19:32/);
+  },
+);
+
+it("keeps Counter for a counter bill that took over an online order", async () => {
+  const { root, dialog } = await shownGuest({
+    row: ONLINE_ROW,
+    guest: { collection: { ...COLLECTION, takenOver: true } },
+  });
+  expect(dialog.description).toBe("Counter · No. 1042 · 2 Dec 19:32");
+  expect(guestHeadings(root)).toEqual(["Collection"]);
+});
+
+it("shows no guest for a plain table", async () => {
+  const { root, dialog } = await shownGuest({});
+  expect(guestHeadings(root)).toEqual([]);
+  expect(guestFacts(root)).toEqual([]);
+  expect(dialog.description).toBe("Table 5 · No. 12 · 30 Sep 14:00");
+});
+
+it("keeps Counter for a counter order that nobody placed online", async () => {
+  const { dialog } = await shownGuest({ row: ONLINE_ROW });
+  expect(dialog.description).toBe("Counter · No. 1042 · 2 Dec 19:32");
+});
+
+it("keeps the table under the title of a bill that took over an online order", async () => {
+  const { root, dialog } = await shownGuest({ guest: { collection: COLLECTION } });
+  expect(dialog.description).toBe("Table 5 · No. 12 · 30 Sep 14:00");
+  expect(guestHeadings(root)).toEqual(["Collection"]);
+});
+
+it("shows who booked, and keeps the table under the title", async () => {
+  const { root, dialog } = await shownGuest({ guest: { booking: BOOKING } });
+  expect(dialog.description).toBe("Table 5 · No. 12 · 30 Sep 14:00");
+  expect(guestHeadings(root)).toEqual(["Booking"]);
+  expect(guestFacts(root)).toEqual([
+    ["Name", "Marta Ruiz"],
+    ["Phone", "612 345 678"],
+    ["Date", "8 Jan 2027"],
+    ["Time", "21:00"],
+    ["Party size", "4"],
+  ]);
+});
+
+it("leaves the phone out of a booking without one", async () => {
+  const { root } = await shownGuest({ guest: { booking: { ...BOOKING, contactPhone: null } } });
+  expect(guestFacts(root).map(([label]) => label)).toEqual(["Name", "Date", "Time", "Party size"]);
+});
+
+it.each([
+  ["cancelled", "Cancelled"],
+  ["no_show", "No-show"],
+] as const)("says that a booking was %s", async (status, word) => {
+  const { root } = await shownGuest({ guest: { booking: { ...BOOKING, status } } });
+  expect(guestFacts(root).at(-1)).toEqual(["Status", word]);
+});
+
+it.each(["light", "dark"] as const)(
+  "keeps a long guest inside its column at 390 px in %s",
+  async (theme) => {
+    const width = window.innerWidth;
+    const height = window.innerHeight;
+    onTestFinished(() => page.viewport(width, height));
+    await page.viewport(390, 844);
+    const { root, host } = await shownGuest(
+      {
+        row: ONLINE_ROW,
+        guest: {
+          booking: { ...BOOKING, contactName: "Maximiliana Featherstonehaugh ".repeat(5).trim() },
+          collection: { ...COLLECTION, email: `${"bo.li".repeat(12)}@terrace.example.com` },
+        },
+      },
+      theme,
+    );
+    expect(guestHeadings(root)).toEqual(["Booking", "Collection"]);
+    const body = root.querySelector("dl.details")!.getBoundingClientRect();
+    const values = [...root.querySelectorAll<HTMLElement>("dl.details dd")];
+    for (const value of values) {
+      expect(value.scrollWidth).toBeLessThanOrEqual(value.clientWidth);
+      expect(value.getBoundingClientRect().right).toBeLessThanOrEqual(body.right + 0.5);
+    }
+    expect(body.right).toBeLessThan(390);
+    await expectNoA11yViolations(host);
+  },
+);

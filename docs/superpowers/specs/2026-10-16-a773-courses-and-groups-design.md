@@ -1,5 +1,7 @@
 # A773. Courses, groups and the pass — design
 
+> **2026-12-25, A2276:** "Only the waiter fires" (Words used here, and §5) has an exception: a guest can send one waiting dish from their phone with **Now**. See [Online ordering §6](2026-12-22-online-ordering-design.md#the-shared-order).
+
 > **2026-12-10, A1980:** "Joins Group N" now names the group's courses ("Joins Mains"); a heading whose dishes are of just those courses names them once, without "Joins". The group's own number stays only where no course is known ("Joins Group 3", "Group 3 · Held"). Held groups with the same courses are told apart by their place in firing order, on their headings too ("Joins Mains · 2", "Mains · 2 · Held"); that place is not the printed group number and changes when they are reordered or one fires.
 
 > **2026-12-01:** §2's placement rules (the first-order and later-addition rules) are replaced by [Course timing: a held course waits until earlier courses are served](2026-12-01-course-timing-served-design.md).

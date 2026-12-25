@@ -178,7 +178,7 @@ import type { SignInClockAction } from "./state/clock-sign-in.js";
 import "./screens/till-counter-screen.js";
 import "./screens/till-ticket-view.js";
 import { CounterHandOver } from "./state/counter-hand-over.js";
-import { CounterPaidSettlement } from "./state/counter-paid-settlement.js";
+import { CounterPaidSettlement, orderLabelFor } from "./state/counter-paid-settlement.js";
 import { CounterRound, hasCounterAdditions, saveCounterAdditions } from "./state/counter-round.js";
 import "./widgets/settlement-document-dialog.js";
 import { readItemsSource } from "./state/items-paid.js";
@@ -1743,6 +1743,8 @@ export class TillApp extends TillStartup {
   readonly #documentDelivery = new TillDocumentDelivery(this, {
     api: () => this.api,
     operatorSession: () => this.#operatorSession,
+    signedIn: () => !!this.operatorName,
+    billPlace: (id) => this.#billPlace(id),
     result: () => this.result,
     orderId: () => this.ticketWorkingOrderId,
     historicalReceipt: () => this.historicalReceipt,
@@ -5225,6 +5227,20 @@ export class TillApp extends TillStartup {
     return bill === undefined ? undefined : billName(this.#orderPartyTitle(), bill);
   }
 
+  #billPlace(id: string) {
+    const held = this.heldOrders.find((row) => row.id === id);
+    const bill = this.partyBills.find((row) => row.workingOrderId === id) ?? held;
+    const parties = [this.orderParty, ...this.tables.map((row) => row.party)];
+    const party = parties.find((each) => each && each.id === bill?.partyId);
+    const table = party ? partyTitle(party, this.tables) : held?.partyId ? held.tableLabel : "";
+    if (table) return { table, bill: billName(table, bill!) };
+    const paid = this.ticketWorkingOrderId === id ? this.result : undefined;
+    const order = held ?? this.counterWaiting.find((row) => row.id === id);
+    const number = order?.orderNumber ?? paid?.orderNumber;
+    const name = order?.label || paid?.orderLabel;
+    return name || number ? { bill: name || orderLabelFor(number!) } : {};
+  }
+
   #orderPartyTitle(): string {
     return this.orderParty === null ? "" : partyTitle(this.orderParty, this.tables);
   }
@@ -5280,6 +5296,7 @@ export class TillApp extends TillStartup {
     this.#endReloadLock();
     this.staffNotices = [];
     this.captureWarning = null;
+    this.#documentDelivery.unprinted.clear();
     this.checkTimeOffered = false;
     this.boxTimeOpen = false;
     this.drawerDialog = null;
@@ -5865,6 +5882,7 @@ export class TillApp extends TillStartup {
       opening: () => this.#opening,
       payInvoiceChoice: this.#payInvoiceChoice.bind(this),
       payInvoiceFacts: this.#payInvoiceFacts.bind(this),
+      nothingToPay: () => this.#counterTender.nothingToPay(),
       payItems: () => this.#payItems,
       payOrderPanePlacement: () => this.#payOrderPanePlacement,
       payOwn: () => this.#payOwn,
@@ -6147,7 +6165,8 @@ export class TillApp extends TillStartup {
     const bootShown = retryBoot || this.#noBoxSpeaks();
     const pageError = pageRefusal(this.errorKey, bootShown, !!tag?.scanUnavailable);
     const covered = this.drill !== undefined && this.drill.kind !== "table-order";
-    const extra = [this.#ownTime.accessRefusal(), ...pagePayRefusals(notices)];
+    const unprinted = this.#documentDelivery.unprinted.refusal();
+    const extra = [this.#ownTime.accessRefusal(), ...pagePayRefusals(notices), unprinted];
     const messages = this.#refusals.render(refusal, this.#printBill, pageError, covered, ...extra);
     const onReceipt = this.drill?.kind === "ticket" && this.historicalReceipt !== null;
     const conflicts = this.billEditConflicts;
@@ -6212,7 +6231,8 @@ export class TillApp extends TillStartup {
         @place-order=${() => (this.#store.unplaced ? this.renderRoot.querySelector("till-order-destination")?.open() : void this.#counterPlacement.place())}
         @collect-order=${(event: Event) => void this.#counterTender.onCollectOrder(event)}
         @paid-order-receipt=${(event: CustomEvent<Parameters<FoundBillOpening["openPaidReceipt"]>[0]>) => void this.#opening.openPaidReceipt(event.detail)}
-        @start-collection-now=${({ detail }: CustomEvent<{ id: string; done?: (ok: boolean) => void }>) => void this.#handOver.startNow(detail.id).then(detail.done)}
+        @start-collection-now=${({ detail }: CustomEvent<{ id: string; done?: (ok: boolean) => void }>) => void this.#handOver.sendCollection("startCollectionNow", detail.id).then(detail.done)}
+        @cancel-refunded-collection=${({ detail }: CustomEvent<{ id: string; done: (ok: boolean) => void }>) => void this.#handOver.sendCollection("cancelRefundedCollection", detail.id).then(detail.done)}
         @hand-over-order=${({ detail }: CustomEvent<{ id: string; confirmedUnsent?: readonly string[] }>) => void this.#handOver.order(detail.id, false, detail.confirmedUnsent)}
         @edit-waiting-kitchen-note=${(event: CustomEvent<{ id: string }>) => void this.#waitingKitchenNote.openWaitingKitchenNote(event)}
         @pay-waiting-order=${(event: CustomEvent<PayWaitingOrderDetail>) => {

@@ -96,6 +96,7 @@ function fixture(now = checkedAt) {
       stream: { reload: async () => {} },
       sealedState: { refresh: async () => "sealed" },
       reloadBackups: async () => {},
+      masterKeyTaken: async () => {},
       backupCheck: { environment, migrationsRoot: null, modules: ALL_MODULES },
     },
     () => {},

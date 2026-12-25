@@ -40,6 +40,7 @@ export const SPARE_SPACE_FILE = "spare-space";
 export const SPARE_SPACE_RELEASED_FILE = "spare-space.released";
 export const STOP_MARK_FILE = "stop-mark.json";
 export const SHUTDOWN_MARK_FILE = "admin-shutdown.json";
+export const BACKUP_DOWNLOAD_MARK_FILE = "backup-download.json";
 export const REPLACED_FILE = "replaced.json";
 export const BACKUP_ROOM_NOTE_FILE = "backup-room-note.json";
 export const BACKUP_ROOM_START_DELETED_FILE = "backup-room-start-deleted.json";
@@ -56,6 +57,7 @@ export const SCRATCH_DIR = "scratch";
 export const RESTORE_FLOW_STAGING_PREFIX = `${SCRATCH_DIR}/restore-flow-`;
 export const SPARE_FOLLOW_DIR = `${SCRATCH_DIR}/spare-follow`;
 export const TAX_OFFICE_DOWNLOADS_DIR = `${SCRATCH_DIR}/tax-office`;
+export const BACKUP_DOWNLOAD_DIR = `${SCRATCH_DIR}/backup-download`;
 export const RESTORE_STAGING_DIR = "scratch/restore";
 export const BACKUP_STAGING_DIR = "scratch/backup";
 export const STREAM_RESTORE_PREFIX = "stream-restore-";
@@ -167,6 +169,13 @@ export const STATE_LAYOUT: readonly StateEntry[] = [
     kind: "file",
     reset: "deleted",
     why: "A deliberate shutdown must hold the next start until an administrator carries on.",
+  },
+  {
+    name: BACKUP_DOWNLOAD_MARK_FILE,
+    backup: { exclude: "The unfinished download belongs to this box." },
+    kind: "file",
+    reset: "deleted",
+    why: "The next start says the box restarted before a backup file for download was ready.",
   },
   {
     name: REPLACED_FILE,

@@ -95,6 +95,11 @@ by the answers):
   data-protection guide's "Table names and notes"); whatever the download or a deletion does with
   `parties.name` applies to it too. The slice puts it in no error's details and no log line, and
   the owner ruled it never goes on a kitchen ticket (2026-10-30).
+- **Guests who order online are not in the data protection guide.** `data-protection.md` in the staff
+  guide names guests who book and guests with allergies, but not the name and email an online order
+  keeps in `collection_schedule`. Since A2374 (25 December 2026) Order details shows both to
+  everybody who may open the order. The guide needs its row, its notice text and its record entry,
+  in five languages, before online ordering opens.
 - **The rest of "who did what" in the download** (design §2.1 row s12). What is left:
   - **The core columns** the guard in `apps/server/src/personal-data-actions.coverage.test.ts`
     lists as missing from the download include the person who chose how to handle an

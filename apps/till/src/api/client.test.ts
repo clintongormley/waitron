@@ -3173,6 +3173,16 @@ describe("TillApi", () => {
     );
   });
 
+  it("cancels a refunded collection with the caller's cancellation signal", async () => {
+    const fetchStub = vi.fn().mockResolvedValue(new Response(null));
+    const signal = new AbortController().signal;
+    await new TillApi("", fetchStub).cancelRefundedCollection("wo2", { signal });
+    expect(fetchStub).toHaveBeenCalledWith(
+      "/api/orders/wo2/cancel-refunded",
+      expect.objectContaining({ method: "POST", body: "{}", signal }),
+    );
+  });
+
   it("listCounterWaiting GETs the counter's waiting orders and returns them", async () => {
     const rows = [
       {
@@ -3428,6 +3438,22 @@ describe("TillApi", () => {
       "/api/sales/wo1/receipt",
       expect.objectContaining({ method: "POST", body: JSON.stringify({ ifOwed: true }) }),
     );
+  });
+
+  it("printReceipt and getInvoiceDeliveries end with the caller's signal, which is not sent", async () => {
+    const { signal } = new AbortController();
+    const fetchStub = vi.fn(async () => jsonResponse(null));
+    const api = new TillApi("", fetchStub);
+    const { signal: timed, done } = limited(1_000);
+
+    await api.printReceipt("wo1", { ifOwed: true, signal });
+    await api.getInvoiceDeliveries("wo1", { signal: timed });
+    done();
+
+    const [[, print], [, read]] = fetchStub.mock.calls as unknown as [string, RequestInit][];
+    expect(print).toMatchObject({ body: JSON.stringify({ ifOwed: true }) });
+    expect(print!.signal).toBe(signal);
+    expect(read!.signal).toBe(timed);
   });
 
   it.each([

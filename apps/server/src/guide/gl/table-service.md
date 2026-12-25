@@ -236,7 +236,7 @@ enderezo, xa non podes repetir o envío a ese enderezo.
 Desde **Pagado** podes volver atrás, cobrar a seguinte conta ou comezar outra venda. Se se abre
 **Documento para o cliente**, preme **Feito**. Ao saír, o servidor solicita os tíckets pendentes.
 Se a impresora está apagada ou avariada, o tícket imprímese en canto volve funcionar. Se ao día
-seguinte aínda non se imprimiu, imprímeo desde a venda.
+seguinte aínda non se imprimiu, imprímeo desde a venda. Se ao saír o punto de venda di **Non se puido imprimir o tícket.**, o servidor rexeitou a impresión ou non respondeu; a conta segue pechada e o servidor imprime o tícket por si só uns dez minutos despois do cobro. Non volvas cobrar.
 
 Se o dispositivo non ten impresora de tíckets, escolle unha ou envía o correo antes de pechar.
 Se non o fas, o tícket figura como non entregado no panel de control. Se o dispositivo pasa a ter
@@ -299,7 +299,7 @@ que se abre para esa conta en **Busca unha conta ou tícket**. Logo escolle **Co
 completa**. Cobra a conta como de costume.
 
 Gardaches unha factura completa por erro? Volve abrir **Factura completa** e escolle **Usa un
-tícket**, ou escolle **Usa un tícket** baixo o nome do cliente en **Cobra**. Unha vez impresa a
+tícket**, ou escolle **Usa un tícket** baixo o nome do cliente, en **Cobra** ou, no Mostrador, enriba dos [botóns que pechan a conta](table-service.md#close-paid-bill). Unha vez impresa a
 conta, seguirá sendo unha factura completa salvo que a abras de novo con **Reabre a conta**.
 Se a conta xa ten un pagamento, tamén seguirá sendo unha factura completa. Non contan os pagamentos
 parciais con tícket ou factura propios.
@@ -757,6 +757,7 @@ opcións. Pecha a mesa e devolve o importe restante desde o tícket.
 Se devolves parte do total da conta, cada prato de pago amosa a súa parte.
 
 O importe de cada opción indica canto baixa a conta segundo o que xa escolliches.
+O importe que se devolve pode baixar ao retirar outro prato, porque un menú pechado pode perder o seu desconto. Se unha opción aparece en gris, escolle antes para os demais pratos e volve mirala.
 Comproba o total antes de escoller **Cancela e devolve**. Se non hai nada que devolver, escolle **Cancela**.
 Con ✕ (**Pecha**) deixas a mesa aberta. Se o tícket é da xornada de hoxe, para **Cancela e devolve**
 precisas **Cobra pagamentos**. O PIN doutra persoa non serve para este permiso.
@@ -1993,10 +1994,12 @@ volve enviar só eses pratos. Se xa os prepararon, revisa a lista de pratos ante
 confirmar a entrega.
 
 Para cancelar un pedido de recollida xa pagado antes de entregalo, ábreo e escolle
-**⋮** → **Cancela e devolve**. Revisa o importe total antes de confirmar.
+**⋮** → **Cancela e devolve**. Revisa o importe antes de confirmar.
+Se xa devolviches parte do diñeiro desde o punto de venda, así se devolve o resto. Cando xa se
+devolveu todo, o menú amosa **Cancela o pedido** no seu lugar.
 
 Se falla a devolución á tarxeta, o pedido segue cancelado. En **Avisos** do panel
-verás o número de pedido e canto queda por devolver. Na caixa, abre
+verás o número de pedido e canto queda por devolver. No punto de venda, abre
 **Busca unha conta ou tícket** e busca o tícket polo número de pedido.
 Comproba a data do tícket e o saldo antes de devolvelo.
 Se xa hai unha devolución en curso, ábrea na franxa de devolucións da parte superior para rematala.
@@ -2358,7 +2361,9 @@ Non volvas facer un cargo que sabes que xa se cobrou.
 Cando unha conta aberta con pratos suma 0,00 €, ou os comensais xa pagaron xusto o que suma, aparecen
 **Pecha e imprime** e **Pecha e envía por correo** en lugar de **Cobra**, tanto nunha mesa como en
 Mostrador. Escolle como quere o cliente o tícket ou a factura completa: a conta péchase e emítese o
-documento. **Pecha e envía por correo** pide antes o enderezo electrónico.
+documento. **Pecha e envía por correo** pide antes o enderezo electrónico. No Mostrador, un punto de
+venda que non pode tomar pedidos só mostra o botón da forma de envío que xa ten gardada a factura
+completa, e **Pecha e envía por correo** envíaa entón ao enderezo gardado sen preguntar.
 
 Para un tícket, un punto de venda que non pode imprimir só mostra **Pecha e envía por correo**. Se o tícket non se pode
 imprimir nin enviar por correo, o punto de venda mostra **Pecha a conta** e o tícket aparece despois en

@@ -174,10 +174,15 @@ export class InvoiceDeliveryApi extends CustomerChangeApi {
     );
   }
   /** Null for a simplified invoice. */
-  getInvoiceDeliveries(workingOrderId: string): Promise<InvoiceDeliveryStatus | null> {
+  getInvoiceDeliveries(
+    workingOrderId: string,
+    options: ReadOptions = {},
+  ): Promise<InvoiceDeliveryStatus | null> {
     return this.#request<InvoiceDeliveryStatus | null>(
       `/api/sales/${workingOrderId}/deliveries`,
       "GET",
+      undefined,
+      options.signal,
     );
   }
   getReceiptEmailDeliveries(workingOrderId: string): Promise<InvoiceDeliveryStatus | null> {
@@ -234,8 +239,11 @@ export class InvoiceDeliveryApi extends CustomerChangeApi {
     );
   }
   /** Print the ORIGINAL receipt offered at invoice issuance. */
-  async printReceipt(workingOrderId: string, options: { ifOwed?: true } = {}): Promise<void> {
-    await this.#request<void>(`/api/sales/${workingOrderId}/receipt`, "POST", options);
+  async printReceipt(
+    workingOrderId: string,
+    { signal, ...body }: { ifOwed?: true } & ReadOptions = {},
+  ): Promise<void> {
+    await this.#request<void>(`/api/sales/${workingOrderId}/receipt`, "POST", body, signal);
   }
   getTransactionDeliveries(saleId: string): Promise<InvoiceDeliveryStatus> {
     return this.#request(`/api/transactions/${encodeURIComponent(saleId)}/deliveries`, "GET");

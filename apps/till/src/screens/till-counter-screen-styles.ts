@@ -42,7 +42,7 @@ export const counterScreenStyles = [
     ":host([wide]) .sale-grid",
   ),
   css`
-    [data-unsent] .order-preview > ul {
+    wt-dialog .order-preview > ul {
       padding-inline-start: 0;
     }
     .collection-summary {
