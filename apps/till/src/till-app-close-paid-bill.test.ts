@@ -410,3 +410,32 @@ it("shows each bill's own invoice once that bill is open", async () => {
   await expect.poll(() => invoiceShown(el)?.[0]).toBe("Full invoice · Beta SL");
   expect(words(el)).toEqual(PAIR);
 });
+
+it.each([
+  ["paper", "print", toPaper, "Close and print", ACME],
+  ["email", "email", acme, "Close and email", `${ACME}Emailed to ${ANA}`],
+])(
+  "closes an invoice saved for %s only that way, saving nothing, on a till that may not take orders",
+  async (_, way, bill, word, box) => {
+    const setOrderInvoiceChoice = vi.fn();
+    const { el, api } = await openPaid({ bill, orders: false, api: { setOrderInvoiceChoice } });
+    expect(words(el)).toEqual([word]);
+    expect(invoiceShown(el)).toEqual([box]);
+    press(el, way);
+    await expect.poll(() => words(el)).toEqual(["Finish table"]);
+    expect(emailWindow(el)).toBeNull();
+    expect(setOrderInvoiceChoice).not.toHaveBeenCalled();
+    expect(vi.mocked(api.closeZeroBill).mock.calls).toEqual([
+      ["wo-4", expect.objectContaining({ shownInvoice: { taxId: "B12345678" } })],
+    ]);
+    if (way === "print") return expect(api.printReceipt).toHaveBeenCalledOnce();
+    expect(api.getInvoiceDeliveries).toHaveBeenCalledWith("wo-4");
+    expect(api.printReceipt).not.toHaveBeenCalled();
+  },
+);
+
+it("offers a receipt both ways on a till that may not take orders", async () => {
+  const { el } = await openPaid({ orders: false });
+  expect(words(el)).toEqual(PAIR);
+  expect(invoiceShown(el)).toBeNull();
+});
