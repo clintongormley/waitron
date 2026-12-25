@@ -4,9 +4,9 @@
 Refund or Keep as tip that settles a bill closes it, as now. A change by staff never does. A guest's own change from
 their phone still does.
 
-**Six pull requests, all fiscal, so the owner lands each.** First bills: **1a** the box, **1b-i** the till's button, **1b-ii** Finish table, **1c**
-staff changes stop closing. Then **PR 2**, reopened bills, and **PR 3**, a reopened bill's customer. Never land 1c without 1a and
-both parts of 1b, so no bill is stuck.
+**Seven pull requests, all fiscal, so the owner lands each.** First bills: **1a** the box, **1a-ii** the day close with a dish
+never made, **1b-i** the till's button, **1b-ii** Finish table, **1c** staff changes stop closing. Then **PR 2**, reopened bills, and
+**PR 3**, a reopened bill's customer. Never land 1c without 1a and both parts of 1b, so no bill is stuck.
 
 Line numbers are at `8a017dcd6b`. Server paths are under `apps/server/src/`, till paths under `apps/till/src/`. Drawing
 notes: `~/waitron-campaign-shared/mockups/2026-12-24-a2369-close-button/NOTES.md`. Lane P's second read:
@@ -80,7 +80,7 @@ notes: `~/waitron-campaign-shared/mockups/2026-12-24-a2369-close-button/NOTES.md
 **Also wait for the bill to close:** the Counter's hand-over (`working-order-counter.ts:518`); a phone's scan of the table
 (`guest-visit.ts:92`); a deferred payment's and a walkout's own closing of the table (`deferred-close.ts:447`, `unpaid-departure.ts:290`).
 
-## 1a: the box closes an exactly paid bill when asked (fiscal, being built)
+## 1a: the box closes an exactly paid bill when asked (fiscal)
 
 1. **The button's route** (`close-paid-bill.test.ts`). `closeZeroBill` checks what is outstanding, not the total, and stops
    passing a zero price.
@@ -103,7 +103,7 @@ notes: `~/waitron-campaign-shared/mockups/2026-12-24-a2369-close-button/NOTES.md
    - **When it was settled:** the last payment's time, so Bills closed counts it on the day it was paid. An overpaid one keeps its day's end
      (2 December spec, section 6).
    - **Leave `closeOfDayEnd` as it is.** I removed its Counter exception and `close-of-day.every-path.later-sale-date.test.ts:256` failed.
-   - **A dish never made still leaves the bill open** (`:120`), as decided on 19 November. See Later step.
+   - **A dish never made still leaves the bill open** (`:120`), as decided on 19 November, until 1a-ii.
 
 Land-check:
 product: 120-200
@@ -462,15 +462,65 @@ files:
 - docs/superpowers/specs/2026-12-01-till-sent-dish-sheets-design.md
 - docs/superpowers/plans/2026-12-24-n-a2369-close-button.md
 
-## Later step, only if question 3 is answered yes: a paid bill with a dish never made
+## 1a-ii: the day close issues a paid bill with a dish never made (fiscal, being built)
 
-_24 December, 15:59: the owner approved the drawings with changes, so parts of this step and of questions 3 to 5 are out of date.
-The day close issues a paid bill with a dish never made and lists the dish under Alerts._
+**Needs on main:** 1a. Question 3, the owner, 24 December 15:59: "Issue it, add an alert (Recommended)".
 
-The day close issues an exactly paid bill, table or Counter, and lists the dish under Alerts by `raiseDishesNotSent`
-(`dish-not-sent-alert.ts:31`) with a sentence of its own: the check at `close-of-day.ts:120` moves below `:130`. Take the names from the
-dishes `ordersWithUnfiredDish` finds; my trial's alert left out a held course. Until then nothing says such a bill is open, and 1c makes
-more of them, as a change by staff no longer issues it.
+The day close issues an exactly paid bill, table or Counter, although a dish was never sent to the kitchen, sends nothing, and lists the
+dish under Alerts by `raiseDishesNotSent` (`dish-not-sent-alert.ts`) with a sentence of its own.
+- So is one whose advances cover the whole bill: the guest has paid, though its own invoice comes to 0.00.
+- One that owes, is overpaid, or comes to 0.00 with no advance taken off it, stays open with such a dish, as before.
+  An advance given back in full takes nothing off. A bill that owes stays open also while an advance is being given back.
+- Settling time and hand-over: as in 1a.
+- The names come from the dishes `ordersWithUnfiredDish` finds (`unfiredDishes`), so a held course is named, and so is a
+  dish the waiter asked for that the pass has not released. The kitchen refuses to start either, so the alert says it "was never told to
+  prepare" them, which is true of both.
+- A dish taken off sale since does not stop the receipt: the money is already in.
+- The alert names each dish as its order line saved it, so a later rename does not change it. The same alert raised at a payment or a
+  collection does so too, and now names a variant with its product, "Coffee (Large)".
+- **The date:** a dish never sent changes nothing about it. A table bill issued after its business day ended carries that day's end, however it
+  is closed and whenever it was paid. The owner chose this on 24 December, 21:20: "Same rule as other
+  tables (Recommended)". `closeOfDayEnd` and `datedLate` therefore no longer look at the dishes.
+- **Counter orders follow, which the owner was not asked:** one at 0.00 with a dish never sent, closed on a later day by paying 0.00, carries its
+  business day's end, as the same order sent does on main. Three kinds: all its money given back; its advance given back and the dishes made free;
+  an advance covering it. Only the last can change the tax, when the VAT rate changed in between.
+- If an advance is being given back on a fully paid bill with such a dish, the day close tries again every minute and the daily email waits
+  for it, as for a bill whose dishes were all sent.
+- **One test on main changes by the 15:59 answer:** `close-of-day.test.ts`, "leaves open an exactly paid bill with a dish the kitchen was never
+  given, table or Counter", which now expects the receipt and the alert.
+- **One test on main changes by the date decision:** `close-of-day.every-path.later-sale-date.test.ts`, "keeps one date when the bill holds a dish
+  the kitchen was never asked for, which the close leaves open" (#3398). Opened Monday 16 March and paid in cash on Thursday the 19th, the bill filed
+  the 19th alone at 10%; it now files the 17th at 21%, issued on the 19th. It is renamed "files the end of that day when cash pays on Thursday a
+  bill holding a dish the kitchen was never asked for".
+
+Land-check:
+product: 40-150
+tests: 400-750
+files:
+- apps/server/src/close-of-day.ts
+- apps/server/src/working-order-serving.ts
+- apps/server/src/working-order-invoice.ts
+- apps/server/src/dish-not-sent-alert.ts
+- apps/server/src/dish-not-sent-alert.test.ts
+- apps/server/src/till-sale.ts
+- apps/server/src/collection-release.ts
+- apps/server/src/working-order-kitchen-fire.ts
+- apps/server/src/till-api.unroutable-dish.test.ts
+- apps/server/src/errors.ts
+- apps/server/src/close-of-day.test.ts
+- apps/server/src/close-of-day.later-sale-date.test.ts
+- apps/server/src/close-of-day.every-path.later-sale-date.test.ts
+- apps/server/src/testing/later-sale-date-fixture.ts
+- apps/dashboard/src/i18n/alert-messages.ts
+- apps/dashboard/src/i18n/alerts.test.ts
+- apps/server/src/guide/en/table-service.md
+- apps/server/src/guide/es/table-service.md
+- apps/server/src/guide/ca/table-service.md
+- apps/server/src/guide/ca-ES-valencia/table-service.md
+- apps/server/src/guide/gl/table-service.md
+- docs/backlog/fiscal.md
+- docs/superpowers/plans/2026-12-24-n-a2369-close-button.md
+- docs/superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md
 
 ## PR 2: reopened bills, and what is no longer needed (fiscal)
 
@@ -545,6 +595,7 @@ Counter order is not due, and one at 0.00 is issued.
 3. **Owner** (the watcher asks it with the drawings; best answered before 1c): at the day close, should a bill paid in full get its receipt
    even if a dish was never made, with the dish listed under Alerts? On 19 November you accepted that such bills stay open
    (`docs/backlog/fiscal.md:1207`). *Recommended: yes; a payment already issues the receipt before the dish is made.*
+   **Answered 24 December: yes; built in 1a-ii.**
 4. **Owner:** **Close and print receipt** on a till with no printer assigned: stay open with the red line, or close and offer email?
    *Recommended: stay open; Email receipt is beside it.*
 5. **Owner:** the table's mark, "Receipt to correct", solid amber? *Recommended: yes.*
