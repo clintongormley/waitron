@@ -162,6 +162,19 @@ const paidCases = [
       editorName: null,
     },
   },
+  {
+    code: "backup.downloaded",
+    params: {
+      editorName: "Bea",
+      downloadedAt: "2026-11-09T11:30:00.000Z",
+      downloadedAtOffset: 60,
+    },
+    facts: {
+      editorName: "Bea",
+      downloadedAt: "2026-11-09T11:30:00.000Z",
+      downloadedAtOffset: 60,
+    },
+  },
 ] as const;
 const overdue = {
   failing: [
@@ -221,6 +234,7 @@ it.each([...cloudCases, ...paidCases])(
     const paid = paidCases.some((entry) => entry.code === code);
     const incident =
       code === "clock.corrected" || code === "backup.archives_deleted" || code.startsWith("start.");
+    if (code === "backup.downloaded") await setBuiltInRoleForTest(suite.db, personId, "admin");
     await queue(code, { incident, params });
     const grant = {
       id: "grant",

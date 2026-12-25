@@ -6,6 +6,7 @@ import { createErrorBoundary, requireManagementSession } from "@waitron/server-k
 import { AppError } from "@waitron/shared";
 import { streamFile } from "./admin-shutdown-download.js";
 import type { BackupDownload, BackupDownloadView } from "./backup-download.js";
+import { queueBackupDownloadedMail } from "./backup-download-mail.js";
 import type { Logger } from "./logger.js";
 import { requireNodeOperationHttps } from "./node-operation-https.js";
 
@@ -20,6 +21,7 @@ export interface BackupDownloadApiDeps {
   nodeId: string;
   download: Pick<BackupDownload, "view" | "start" | "cancel" | "remove" | "open">;
   isPrimary: () => boolean;
+  now: () => Date;
 }
 
 const run = createErrorBoundary(
@@ -74,12 +76,13 @@ export function mountBackupDownloadApi(app: Hono, deps: BackupDownloadApiDeps, l
     const held = recorded.get(key);
     if (held !== undefined) return held;
     const write = withTransaction(db, async (tx) => {
-      await recordActivity(tx, {
+      const { id: activityId } = await recordActivity(tx, {
         kind: "backup.downloaded",
         subjectId: deps.nodeId,
         personId,
         data: { bytes },
       });
+      await queueBackupDownloadedMail(tx, { editorId: personId, activityId, now: deps.now() });
     }).catch((error: unknown) => {
       recorded.delete(key);
       throw error;

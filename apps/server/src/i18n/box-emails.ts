@@ -369,3 +369,18 @@ export const BANK_ACCOUNT_CHANGED_EMAIL_WORDS = {
       "Si no reconoces este cambio, revísalo en Ajustes del local → Negocio antes de emitir más facturas.",
   },
 } as const;
+
+export const BACKUP_DOWNLOADED_EMAIL_WORDS = {
+  en: {
+    subject: "{venue}: a backup was downloaded",
+    text: "{editorName} downloaded a backup on {downloadedAt}. It holds your sales and staff data.",
+  },
+  "ca-ES": {
+    subject: "{venue}: s’ha descarregat una còpia de seguretat",
+    text: "{editorName} ha descarregat una còpia de seguretat el {downloadedAt}. Conté les dades de vendes i personal.",
+  },
+  es: {
+    subject: "{venue}: se ha descargado una copia de seguridad",
+    text: "{editorName} ha descargado una copia de seguridad el {downloadedAt}. Contiene los datos de ventas y personal.",
+  },
+} as const satisfies MailCopy;

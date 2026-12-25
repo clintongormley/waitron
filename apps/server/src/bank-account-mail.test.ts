@@ -1,15 +1,17 @@
-import { seedPersons } from "@waitron/identity/test/person-rows.js";
+import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
 import { eq } from "drizzle-orm";
 import { beforeEach, expect, it, vi } from "vitest";
 import { CORE_MIGRATIONS, outgoingMail, withTransaction } from "@waitron/db";
 import { seedVenue } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { maskIban } from "@waitron/shared";
+import { queueBackupDownloadedMail } from "./backup-download-mail.js";
 import { queueBankAccountChangedMail } from "./bank-account-mail.js";
 import { boxAlertMail } from "./box-alert-mail.js";
 import { transientBoxAlertMail } from "./box-alert-email.js";
 import { fillTemplate } from "./fill-template.js";
 import { BANK_ACCOUNT_CHANGED_EMAIL_WORDS } from "./i18n/box-emails.js";
+import { downloadedMail } from "./testing/i18n/backup-download-mail-words.js";
 import { runMailPass, type MailSenderDeps } from "./mail-sender.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
@@ -168,4 +170,27 @@ it("writes a change of bank name alone as different Before and Now lines", async
     fillTemplate(words.current, { newAccount: `${maskIban(OLD)} (Banco Ejemplo)` }),
   );
   expect(text).not.toContain(OLD);
+});
+
+it("tells everyone who is still an administrator who downloaded a backup, in their own language", async () => {
+  const admins = await seedPersons(
+    suite.db,
+    (["es-ES", "ca-ES", "ca-ES-valencia", "en-GB"] as const).map((locale, index) => ({
+      displayName: `Bea ${index}`,
+      role: "admin" as const,
+      email: `${locale}@example.test`,
+      locale,
+    })),
+  );
+  await withTransaction(suite.db, (tx) =>
+    queueBackupDownloadedMail(tx, { editorId: admins[0]!.id, activityId: "activity-2", now }),
+  );
+  expect(await suite.db.select().from(outgoingMail).where(transientBoxAlertMail())).toEqual([]);
+  await setBuiltInRoleForTest(suite.db, admins[3]!.id, "manager");
+  const sent: unknown[][] = [];
+  await sendAll(async (_smtp, { to, subject, text }) => {
+    sent.push([to, subject, text]);
+    return { status: "sent" };
+  });
+  expect(sent.sort()).toEqual(downloadedMail);
 });

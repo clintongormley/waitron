@@ -3969,6 +3969,7 @@ async function bootServer(
       nodeId: node.nodeId,
       download: backupDownload,
       isPrimary: () => holders.singletonRole.current === "primary",
+      now,
     },
     log,
   );

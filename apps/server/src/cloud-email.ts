@@ -359,6 +359,12 @@ type PaidBoxAlertFacts =
       editorName: string | null;
       previousAccount: string | null;
       newAccount: string | null;
+    }
+  | {
+      code: "backup.downloaded";
+      editorName: string;
+      downloadedAt: string;
+      downloadedAtOffset: number;
     };
 
 export type CloudBoxAlertFacts =
@@ -401,6 +407,7 @@ const PAID_BOX_ALERT_CODES: readonly PaidBoxAlertFacts["code"][] = [
   "start.shutdown_upload_stalled",
   "start.selling_unconfirmed",
   "venue.bank_account_changed",
+  "backup.downloaded",
 ];
 export function isPaidCloudBoxAlert(code: unknown): code is PaidBoxAlertFacts["code"] {
   return PAID_BOX_ALERT_CODES.some((candidate) => candidate === code);

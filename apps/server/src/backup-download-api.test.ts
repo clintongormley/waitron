@@ -1,10 +1,12 @@
 import { getRequestListener } from "@hono/node-server";
-import { activityLog, dashboardSessions } from "@waitron/db";
+import { activityLog, dashboardSessions, outgoingMail } from "@waitron/db";
+import { seedVenue } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   openFreshManagementSession,
   openManagementSession,
 } from "@waitron/identity/test/fixtures.js";
+import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { mintMtlsMaterial } from "@waitron/server-kit/testing/mtls.js";
 import { sql } from "drizzle-orm";
@@ -37,6 +39,7 @@ let ana: Person;
 let berta: Person;
 
 beforeEach(async () => {
+  await seedVenue(suite.db);
   await mintMasterKey(suite.db, { bytes: HELD_MASTER_KEY });
   ana = await openFreshManagementSession(suite.db, "admin");
   berta = await openFreshManagementSession(suite.db, "admin");
@@ -80,6 +83,7 @@ async function box(options: { remote?: boolean } = {}) {
       nodeId: BACKUP_NODE_ID,
       download,
       isPrimary: () => role.isPrimary,
+      now: () => new Date(),
     },
     log,
   );
@@ -325,6 +329,49 @@ it("sends nothing when the save cannot be recorded, and records the next one", a
   }
   expect(await size(await send(ana, "GET", file))).toBe(BYTES);
   expect(await saves()).toEqual([saveBy(ana)]);
+});
+
+it("queues an email to every administrator with each recorded save, and to nobody else", async () => {
+  await seedPersons(suite.db, [
+    { displayName: "Manager", role: "manager", email: "manager@example.test" },
+    { displayName: "Suspended", role: "admin", email: "gone@example.test", status: "suspended" },
+    { displayName: "No email", role: "admin", email: null },
+  ]);
+  const queued = async () =>
+    (await suite.db.select().from(outgoingMail)).map(
+      ({ personId, params }) =>
+        `${(JSON.parse(String(params.wording)) as { editorId: string }).editorId} to ${personId}`,
+    );
+  const mailsFor = (...savers: Person[]) =>
+    savers.flatMap((by) => [ana, berta].map((to) => `${by.personId} to ${to.personId}`)).sort();
+  const { send, ready } = await box();
+  const { file } = await ready();
+  await send(ana, "HEAD", file);
+  expect(await queued()).toEqual([]);
+  for (const [person, savers] of [
+    [ana, [ana]],
+    [ana, [ana]],
+    [berta, [ana, berta]],
+  ] as const) {
+    expect(await size(await send(person, "GET", file))).toBe(BYTES);
+    expect((await queued()).sort()).toEqual(mailsFor(...savers));
+  }
+});
+
+it("neither records nor sends the file when its email cannot be queued", async () => {
+  const { send, ready } = await box();
+  const { file } = await ready();
+  await suite.db.execute(
+    sql`create trigger refuse_mail before insert on outgoing_mail begin select raise(abort, 'refused'); end`,
+  );
+  try {
+    const refused = await send(ana, "GET", file);
+    expect(refused.status).toBe(500);
+    expect(await size(refused)).toBeLessThan(1_000);
+    expect(await saves()).toEqual([]);
+  } finally {
+    await suite.db.execute(sql`drop trigger refuse_mail`);
+  }
 });
 
 it("finishes two saves at once, one of them after the file is deleted and its session has ended", async () => {

@@ -6,6 +6,7 @@ import { mailWords, type RegionalMailLocale } from "./i18n/mail-words.js";
 import { eq } from "drizzle-orm";
 import { cancelMail, incidents, persons, readVenue } from "@waitron/db";
 import {
+  BACKUP_DOWNLOADED_EMAIL_CODE,
   BANK_ACCOUNT_CHANGED_EMAIL_CODE,
   boxEmailMessage,
   type BoxAlertCode,
@@ -65,6 +66,16 @@ function cloudFacts(
           changedAtOffset,
           editorName: typeof editorName === "string" ? cloudNoticeLabel(editorName) : null,
         };
+      break;
+    }
+    case BACKUP_DOWNLOADED_EMAIL_CODE: {
+      const { editorName, downloadedAt, downloadedAtOffset } = params;
+      if (
+        typeof editorName === "string" &&
+        typeof downloadedAt === "string" &&
+        typeof downloadedAtOffset === "number"
+      )
+        return { code, editorName: cloudNoticeLabel(editorName), downloadedAt, downloadedAtOffset };
       break;
     }
     case "storage.space_low":
@@ -144,9 +155,14 @@ export function boxAlertMail(deps: {
     async claim(tx, mail) {
       if (deps.previousEpisodeMailIds.has(mail.id)) return null;
       if (mail.personId === null) return null;
-      const recipient = await readManagerEmailRecipient(tx, mail.personId, deps.venueLanguage);
-      if (!recipient) return null;
       const code = mail.params.code as BoxAlertCode;
+      const recipient = await readManagerEmailRecipient(
+        tx,
+        mail.personId,
+        deps.venueLanguage,
+        code === BACKUP_DOWNLOADED_EMAIL_CODE ? "node.manage" : "system.manage",
+      );
+      if (!recipient) return null;
       let params: Readonly<Record<string, unknown>> | undefined;
       if (mail.subjectId !== null) {
         const [incident] = await tx
@@ -160,7 +176,7 @@ export function boxAlertMail(deps: {
         params =
           typeof mail.params.wording === "string" ? JSON.parse(mail.params.wording) : undefined;
         const editorId = params?.["editorId"];
-        if (code === BANK_ACCOUNT_CHANGED_EMAIL_CODE && typeof editorId === "string") {
+        if (typeof editorId === "string") {
           const [editor] = await tx
             .select({ name: persons.displayName })
             .from(persons)
