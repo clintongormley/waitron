@@ -23,9 +23,9 @@ offer: **Maximum quantity**, how many of it one dish may take (1 means "one or n
 **Preselected**, whether it starts chosen; and **Price**, what one pick costs.
 Press − from 2 to 1 and then to an empty box to remove the item's limit. The ∞ placeholder marks
 that empty value. The list's **Maximum choices** still limits the total picks when you set one.
-For a product sold in any unit except Each, also enter the **Portion** that one pick adds. Type
-grams for a product priced per kilogram, and millilitres for one priced per litre: 50 for 50 g.
-A product counted as Each always adds one. Type a price to set it for this
+For a product sold in any unit except Each, also enter the **Portion** that one pick adds, in the
+unit the field shows. Type grams for a product priced per kilogram, and millilitres for one priced
+per litre: 50 for 50 g. A product counted as Each always adds one. Type a price to set it for this
 portion, or leave it blank to use the amount shown from the product's price. If a number is
 highlighted when you leave it, correct it before you save. In **Number of choices**,
 leave **Minimum choices** blank to make the list optional. Leave **Maximum choices** blank for

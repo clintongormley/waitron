@@ -958,7 +958,7 @@ export class ExtraListForm extends LitElement {
           label=${t("extras.price")}
           hide-label
           fixed-unit
-          unit=${this.#unitLabel(item.productId)}
+          unit=${this.#portionKind(item.productId) === "each" ? this.#unitLabel(item.productId) : ""}
           align-amount-end
           locale=${currentLocale()}
           .inherited=${inheritedValue(this.#inheritedPrice(item), true)}

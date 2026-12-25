@@ -1891,7 +1891,7 @@ it("types a portion of a product priced per kilogram in grams, and saves kilogra
   const portion = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-portion");
   const price = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-price");
   expect([portion.value, portion.unit]).toEqual(["50", "g"]);
-  expect(price.getAttribute("unit")).toBe("kg");
+  expect(price.getAttribute("unit")).toBe("");
   expect(price.inherited?.value).toBe("5.00");
 
   await type(el, "item-0-portion", "12.5");
@@ -2064,7 +2064,31 @@ const PORTION = {
   abbreviation: {},
 };
 
-it("shows each price with its own product's unit, as text, abbreviated where it can be", async () => {
+it("shows and speaks a unit beside the price only for a product sold as Each", async () => {
+  const { el } = await mount({
+    value: {
+      ...addons,
+      items: addons.items.map((item) => ({ ...item, price: "1.50", portion: "0.050" })),
+    },
+    products: [
+      product({ unitId: KG.id, unit: { ...KG, hardwareUnit: "kg" }, unitPrice: "100.00" }),
+      eachEgg,
+    ],
+  });
+  const read = (name: string) => {
+    const root = field(el, name).shadowRoot!;
+    const ids = root.querySelector("input")!.getAttribute("aria-describedby") ?? "";
+    const spoken = ids.split(/\s+/).map((id) => root.getElementById(id)?.textContent?.trim() ?? "");
+    return { drawn: root.querySelector('[part="unit"]')?.textContent?.trim(), spoken };
+  };
+  expect(read("item-0-portion")).toMatchObject({ drawn: "g" });
+  expect(read("item-0-price").drawn).toBeUndefined();
+  expect(read("item-0-price").spoken).toEqual(["€"]);
+  expect(read("item-1-price").drawn).toBe("ea");
+  expect(read("item-1-price").spoken).toEqual(["€", "ea"]);
+});
+
+it("shows each portion with its own product's unit, abbreviated where it can be, and no unit beside its price", async () => {
   const before = currentLocale();
   setLocale("en-GB");
   onTestFinished(() => setLocale(before));
@@ -2078,7 +2102,12 @@ it("shows each price with its own product's unit, as text, abbreviated where it 
   const first = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-price");
   const second = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-1-price");
 
-  expect([first.tagName, first.unit, second.unit]).toEqual(["WT-PRICE-INPUT", "kg", "su"]);
+  expect([first.tagName, first.unit, second.unit]).toEqual(["WT-PRICE-INPUT", "", ""]);
+  expect(
+    [0, 1].map(
+      (index) => field<HTMLElementTagNameMap["wt-price-input"]>(el, `item-${index}-portion`).unit,
+    ),
+  ).toEqual(["kg", "su"]);
   expect([first.fixedUnit, first.hideLabel, first.label]).toEqual([true, true, t("extras.price")]);
   expect(first.shadowRoot!.querySelector("button")).toBeNull();
 });
@@ -2095,8 +2124,8 @@ it("reads a unit in the dashboard language before the configured default", async
       product({ id: EGG, name: "Fried egg", unitPrice: "0.80", unitId: PORTION.id, unit: PORTION }),
     ],
   });
-  expect(field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-price").unit).toBe("kg");
-  expect(field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-1-price").unit).toBe("su");
+  expect(field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-portion").unit).toBe("kg");
+  expect(field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-1-portion").unit).toBe("su");
 });
 
 it("removes a product with an icon-only bin button that keeps its spoken name", async () => {
@@ -2258,7 +2287,7 @@ it("reads a product with no unit as sold by the each, as the product editor does
   const unit = (name: string) => field<HTMLElementTagNameMap["wt-price-input"]>(el, name).unit;
 
   expect(unit("item-0-price")).toBe(t("editor.unit_each"));
-  expect(unit("item-1-price")).toBe("kg");
+  expect(unit("item-1-price")).toBe("");
   // A product this form was given no row for has no known unit, so it claims none.
   expect(unit("item-2-price")).toBe("");
 });
@@ -2338,8 +2367,9 @@ it("keeps an Extras price, its unit and its error readable on a phone in English
     expect(amount.right - amount.left, `${locale} amount`).toBeLessThanOrEqual(
       content.right - content.left + 1,
     );
-    const unit = root.querySelector('[part="unit"]')!;
-    expect(unit.textContent?.trim()).toBe("g");
+    expect(root.querySelector('[part="unit"]'), "a measured product's price").toBeNull();
+    const unit = field(el, "item-1-price").shadowRoot!.querySelector('[part="unit"]')!;
+    expect(unit.textContent?.trim()).toBe(locale === "en" ? "su" : "ud");
     const unitText = document.createRange();
     unitText.selectNodeContents(unit);
     const unitEnd =
@@ -2406,6 +2436,44 @@ it("draws the euro sign in each item's price where the language writes it, on a 
   }
 });
 
+it.each([
+  ["en-GB", 1280],
+  ["en-GB", 390],
+  ["en-GB", 340],
+  ["es-ES", 1280],
+  ["es-ES", 390],
+  ["es-ES", 340],
+] as const)(
+  "keeps the euro sign beside a measured extra's price, which has no unit, in %s at %ipx",
+  async (locale, frame) => {
+    const { innerWidth: width, innerHeight: height } = window;
+    const previous = currentLocale();
+    onTestFinished(async () => {
+      setLocale(previous);
+      await page.viewport(width, height);
+    });
+    setLocale(locale);
+    await page.viewport(frame, 844);
+    const { el } = await mount({
+      value: {
+        ...addons,
+        items: [{ ...addons.items[0]!, price: "4.20", portion: "0.200" }],
+      },
+      products: [product({ unitId: KG.id, unit: KG })],
+    });
+    const root = field(el, "item-0-price").shadowRoot!;
+    const input = root.querySelector("input")!;
+    const sign = root.querySelector('[part~="currency"]')!;
+    await vi.waitFor(() => {
+      const amount = typedTextBox(input);
+      const box = sign.getBoundingClientRect();
+      const gap = locale === "en-GB" ? amount.left - box.right : box.left - amount.right;
+      expect(gap).toBeGreaterThanOrEqual(-1);
+      expect(gap).toBeLessThan(12);
+    });
+  },
+);
+
 it("puts the unit beside the amount on a phone and a wide screen", async () => {
   const width = window.innerWidth,
     height = window.innerHeight;
@@ -2417,7 +2485,7 @@ it("puts the unit beside the amount on a phone and a wide screen", async () => {
         value: addons,
         products: [product({ unitId: KG.id, unit: KG }), products[1]!],
       });
-      const price = field(el, "item-0-price").shadowRoot!;
+      const price = field(el, "item-1-price").shadowRoot!;
       const input = price.querySelector("input")!.getBoundingClientRect();
       const unit = price.querySelector(".unit")!.getBoundingClientRect();
       expect(
@@ -2743,7 +2811,7 @@ it("adds and reopens a measured variant under its staff name", async () => {
 
   await type(el, "item-0-portion", "0.250");
   const price = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-price");
-  expect([price.inherited?.value, price.unit]).toEqual(["1.00", "kg"]);
+  expect([price.inherited?.value, price.unit]).toEqual(["1.00", ""]);
   await click(el, "save");
   expect(submitted[0]!.items[0]).toMatchObject({
     productId: sliced.id,
@@ -3193,7 +3261,7 @@ it("leaves archived products out of the extras picker while keeping active produ
   ).toEqual(["Fried egg"]);
 });
 
-it("shows the staff abbreviation on an extras item's price when every translated field is blank", async () => {
+it("shows the staff abbreviation on an extras item's portion when every translated field is blank", async () => {
   const { el } = await mount({
     value: addons,
     products: [
@@ -3211,7 +3279,8 @@ it("shows the staff abbreviation on an extras item's price when every translated
       product({ id: EGG, name: "Fried egg", unitPrice: "0.80", unitId: PORTION.id, unit: PORTION }),
     ],
   });
-  expect(field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-price").unit).toBe("st");
+  expect(field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-portion").unit).toBe("st");
+  expect(field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-price").unit).toBe("");
 });
 
 it("keeps its native dialog open through repeated Escape while busy without a coordinator", async () => {

@@ -126,6 +126,10 @@ export const extraListFormPhoneStyles = css`
         min-width: calc(var(--wt-space-6) * 2 + var(--wt-space-4));
         max-width: calc(var(--price-width) - var(--wt-space-3));
       }
+      /* With no unit after it, the amount fills the box its currency sign is placed in. */
+      wt-price-input[unit=""]::part(amount) {
+        max-width: none;
+      }
     }
     wt-price-input::part(unit) {
       flex: 1 1 0;

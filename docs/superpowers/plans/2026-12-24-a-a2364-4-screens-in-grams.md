@@ -136,7 +136,7 @@ export function typedUnitName(product: TillProduct): string;
 
 - **Weighing** (`tender-pay-weighed-dish.ts`): the field shows `g`; Add stores the converted amount.
 - **Options sheet** (`modifier-picker.ts`, `modifier-picker-fields.ts`): `editedQuantity` stays in the price's unit, and the typed text is kept beside it. While the text is refused, the price shows as refused does today, and nothing sends the text as kilograms: 12.5 must never become 12.5 kg. The confirm event and its change event stay in the price's unit. **A sent dish priced per kilogram or litre keeps its amount read-only** (`till-table-order-sent-dishes.ts:939`), so the lowest amount allowed never meets a converted amount and is not touched. `modifier-picker.ts` has 957 lines of 1,000, so the logic goes in the new file.
-- **Extras form** (`extra-list-form.ts`), with `editedFromTyped`, which the options sheet also uses, and the typing functions: the Portion field shows `50` with `g`; the price keeps `kg`. The draft keeps the stored portion. If the typed amount equals the saved one, keep the saved text: `0.05` against `0.050` would otherwise ask about unsaved changes.
+- **Extras form** (`extra-list-form.ts`), with `editedFromTyped`, which the options sheet also uses, and the typing functions: the Portion field shows `50` with `g`. An extra's price is for its portion, so beside a Portion it shows no unit, `€4.20`; a product sold as Each keeps `ea` (lane P's report on 4b, change 1). The draft keeps the stored portion. If the typed amount equals the saved one, keep the saved text: `0.05` against `0.050` would otherwise ask about unsaved changes.
 
 **One new sentence** (`line.amount_whole` on the till, `extras.portion_whole` on the Dashboard), for a dish or portion whose typed unit has no decimals. `line.quantity_invalid` stays for a venue's own unit with decimals.
 
@@ -296,6 +296,21 @@ The Dashboard's Portion field becomes a `wt-price-input`, so its unit is drawn i
 | `extra-list-form.test.ts`, "keeps the quantity, portion and price fields clear of one another" | finds the portion as `wt-input`, the price as the row's only `wt-price-input` | finds each as `wt-price-input`, by its name |
 | the same file, "shows a saved unit-sold item's portion as a plain 1" | no `wt-input` in the Portion cell | no `wt-price-input` there |
 | the same file and `extra-list-form.a11y.test.ts` | the Portion field's type is `wt-input` | `wt-price-input` |
+
+An extra's price shows no unit beside a Portion. In `extra-list-form.test.ts`:
+
+| Check | Before | After |
+| --- | --- | --- |
+| "types a portion of a product priced per kilogram in grams, and saves kilograms" | the price's unit is `kg` | it is empty |
+| "shows each price with its own product's unit…", now "shows each portion with its own product's unit… and no unit beside its price" | the prices' units are `kg` and `su` | they are empty, and the portions' units are `kg` and `su` |
+| "reads a unit in the dashboard language before the configured default" | reads `kg` and `su` on the prices | reads them on the portions |
+| "reads a product with no unit as sold by the each, as the product editor does" | the kilogram product's price says `kg` | it is empty. The other two prices do not change |
+| "adds and reopens a measured variant under its staff name" | the price's unit is `kg` | it is empty |
+| "shows the staff abbreviation on an extras item's price…", now "…portion…" | `st` on the price | `st` on the portion, and none on the price |
+| "keeps an Extras price, its unit and its error readable on a phone in English and Spanish" | the gram product's price says `g`, and the unit fits | that price has no unit; the unit that must fit is the Each product's, `su` or `ud` |
+| "puts the unit beside the amount on a phone and a wide screen" | measured on the kilogram product's price | measured on the Each product's price |
+
+Without a unit, a phone drew the € over the price's first digit. `extra-list-form-phone.styles.ts` now lets that amount fill its box, and a new check measures the gap at 1280, 390 and 340.
 
 The Dashboard's extras tests use a kilogram without a code, so their amounts do not change. No existing check changes for the unsent extras' weight; `widgets/unsent-extras.test.ts` is new. Thirteen till test files and `apps/till/test/dish-options.ts` give their counted extras the real id of Each instead of a made-up one, and check the same words.
 
@@ -478,8 +493,8 @@ files:
 ### Pull request 4b: people type grams
 
 Land-check:
-product: 270-320
-tests: 830-920
+product: 280-330
+tests: 910-1000
 files:
 - apps/dashboard/src/api/catalog-api.ts
 - apps/dashboard/src/i18n/strings.ts

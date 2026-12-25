@@ -147,7 +147,8 @@ units.
   `81,82/kg`.
 - **Guest's phone** (`guest.png`, lane G): `€90.00/kg`, and a field in grams; what was ordered reads by rule 3.
 - **Order details, Our order, bag slip, refund, move:** rule 3 of section 3.
-- **Extras with a portion:** typed in grams and read by the same rule (`50 g`), stored as now.
+- **Extras with a portion:** typed in grams and read by the same rule (`50 g`), stored as now. The price
+  beside it is for that portion and shows no unit.
 - **Best sellers and the adjustments report** print a bare number with no unit today. They stay as they
   are.
 
@@ -202,7 +203,8 @@ Typing in grams comes last, so nobody types grams while a screen still says kilo
      which counts a weighed dish as one dish.
    - **Typing. Built:** the till's two amount fields, an extra's Portion on the Dashboard, and the guides'
      words on typing (English, Spanish, Catalan, Valencian, Galician). People type whole grams or
-     millilitres, and the price stays per kilogram or litre. An unsent dish's extras also show their
+     millilitres, and a dish's price stays per kilogram or litre. An extra's
+     price is for its portion, so beside a Portion it shows no unit. An unsent dish's extras also show their
      weight, `Cabrales 100 g` for two portions of 50 g, as a sent dish's do.
    - **The demo,** whose weighed dishes lose "(per kg)" from their customer-facing names. It can land
      at any time.

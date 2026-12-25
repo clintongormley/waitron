@@ -26,8 +26,9 @@ El camp buit mostra ∞. Si has fixat un **Màxim d’eleccions** per a la llist
 continua limitat.
 **Preseleccionat** indica si l’extra ja està triat d’entrada.
 **Preu per ració** indica el cost de cada elecció. Si el producte té una unitat triada,
-indica també a **Ració** quina quantitat afig cada elecció. Escriu grams si el producte
-té el preu per quilogram i mil·lilitres si el té per litre: 50 per a 50 g.
+indica també a **Ració** quina quantitat afig cada elecció, en la unitat que mostra
+el camp. Escriu grams si el producte té el preu per quilogram i mil·lilitres si el té per litre:
+50 per a 50 g.
 Si mostra **Sense unitat**, la ració sempre és 1. Escriu el preu de la ració o deixa el camp
 buit per aplicar l’import que es mostra a partir del preu del producte.
 Si un nombre queda ressaltat quan ixes del camp, corregix-lo abans de guardar.
