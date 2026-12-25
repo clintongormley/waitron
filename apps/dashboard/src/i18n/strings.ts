@@ -2059,6 +2059,7 @@ export const en = {
   "profile.setup_google": "Set up Google login",
   "action.done": "Done",
   "action.download": "Download",
+  "action.download_size": "Download ({size})",
   "profile.passkeys": "Passkeys",
   "profile.no_passkeys": "You haven’t added a passkey yet.",
   "profile.remove_passkey": "Remove {name}?",
@@ -3014,6 +3015,26 @@ export const en = {
   "backup.configuration.too_large": "The configuration export is larger than 64 MB.",
   "backup.status.state": "Backups",
   "backup.run_now": "Back up now",
+  "backup.download.preparing": "Preparing the file…",
+  "backup.download.leave":
+    "The file downloads by itself when ready, if the Dashboard is still open.",
+  "backup.download.notice_ready": "The backup file has not been downloaded yet.",
+  "backup.download.notice_failed": "The backup file could not be prepared.",
+  "backup.download.ready": "The box keeps the file until {time}.",
+  "backup.download.delete": "Delete the file",
+  "backup.download.delete_question": "Delete the file?",
+  "backup.download.refused.over_limit": "The backup is over 4\u00a0GB, the most you can download.",
+  "backup.download.refused.no_room":
+    "The box does not have enough free space to prepare the backup file.",
+  "backup.download.refused.no_room_figures":
+    "The box does not have enough free space to prepare the backup file: {needed} needed, {free} free.",
+  "backup.download.refused.no_key":
+    "The file was not prepared because this box holds no backup key.",
+  "backup.download.refused.older_key":
+    "The file was not prepared because the box's backups still use the previous backup key.",
+  "backup.download.refused.settings_changed":
+    "The file was not prepared because the backup settings changed.",
+  "backup.download.refused.box_restarted": "The box restarted before the backup file was ready.",
   "backup.requested": "Backup requested",
   "backup.status.manual_running": "Manual backup in progress (started {time})",
   "backup.status.scheduled_running": "Scheduled backup in progress (started {time})",
@@ -7567,6 +7588,7 @@ export const es: Record<StringKey, string> = {
   "profile.setup_google": "Configurar el inicio con Google",
   "action.done": "Listo",
   "action.download": "Descargar",
+  "action.download_size": "Descargar ({size})",
   "profile.passkeys": "Llaves de acceso",
   "profile.no_passkeys": "Todavía no has añadido ninguna llave de acceso.",
   "profile.remove_passkey": "¿Eliminar {name}?",
@@ -8549,6 +8571,28 @@ export const es: Record<StringKey, string> = {
   "backup.configuration.too_large": "La exportación de la configuración ocupa más de 64 MB.",
   "backup.status.state": "Copias de seguridad",
   "backup.run_now": "Hacer copia ahora",
+  "backup.download.preparing": "Preparando el archivo…",
+  "backup.download.leave":
+    "El archivo se descargará automáticamente cuando esté listo si el panel sigue abierto.",
+  "backup.download.notice_ready": "El archivo de la copia de seguridad aún no se ha descargado.",
+  "backup.download.notice_failed": "No se pudo preparar el archivo de la copia de seguridad.",
+  "backup.download.ready": "El servidor conserva el archivo hasta las {time}.",
+  "backup.download.delete": "Eliminar el archivo",
+  "backup.download.delete_question": "¿Eliminar el archivo?",
+  "backup.download.refused.over_limit":
+    "La copia supera los 4\u00a0GB, el máximo que se puede descargar.",
+  "backup.download.refused.no_room":
+    "El servidor no tiene espacio libre suficiente para preparar el archivo de la copia.",
+  "backup.download.refused.no_room_figures":
+    "El servidor no tiene espacio libre suficiente para preparar el archivo de la copia: necesita {needed} y tiene {free} libres.",
+  "backup.download.refused.no_key":
+    "El archivo no se ha preparado porque este servidor no tiene clave de las copias.",
+  "backup.download.refused.older_key":
+    "El archivo no se ha preparado porque las copias del servidor siguen usando la clave anterior.",
+  "backup.download.refused.settings_changed":
+    "El archivo no se ha preparado porque han cambiado los ajustes de las copias.",
+  "backup.download.refused.box_restarted":
+    "El servidor se reinició antes de que el archivo de la copia de seguridad estuviera listo.",
   "backup.requested": "Copia de seguridad solicitada",
   "backup.status.manual_running": "Copia manual en curso (inicio: {time})",
   "backup.status.scheduled_running": "Copia programada en curso (inicio: {time})",

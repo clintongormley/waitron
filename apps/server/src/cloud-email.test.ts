@@ -4,7 +4,12 @@ import { join } from "node:path";
 import { createHash, randomUUID } from "node:crypto";
 import { expect, it, vi } from "vitest";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
-import { requestSetupCloudEmailGrant, sendCloudEmail, sendCloudMailRetry } from "./cloud-email.js";
+import {
+  cloudNoticeLabel,
+  requestSetupCloudEmailGrant,
+  sendCloudEmail,
+  sendCloudMailRetry,
+} from "./cloud-email.js";
 import { createCloudConnection } from "./cloud-client.js";
 import type { SavedCloudState } from "./cloud-client-types.js";
 
@@ -13,6 +18,23 @@ const grant = () => ({
   revision: 1,
   expiresAt: new Date(Date.now() + 3600000).toISOString(),
   enabled: true,
+});
+
+it.each([
+  "Mar\u00eda-Jos\u00e9 O'Neill",
+  "\u0645\u062d\u0645\u062f \u0639\u0644\u064a",
+  "\u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645",
+  "Chef \u{1f469}\u200d\u{1f373}",
+  "Bea \u2764\ufe0f",
+])("keeps the ordinary name %s in a notice", (name) => {
+  expect(cloudNoticeLabel(name)).toBe(name);
+});
+
+it("cuts a notice name to 80 characters after cleaning it", () => {
+  const name = "E".repeat(79) + "\u{1f37d}";
+  expect(cloudNoticeLabel("\u202e\n" + name + "more")).toBe(name);
+  const cook = "E".repeat(78) + "\u{1f469}";
+  expect(cloudNoticeLabel(cook + "\u200d\u{1f373}")).toBe(cook);
 });
 
 it("does not ask Cloud for delivery failures while paid mail is off", async () => {

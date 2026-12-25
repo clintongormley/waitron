@@ -18,7 +18,7 @@ it("quiets only the audited database queries while connected", () => {
     getVenueLanguages getVenueDefaults getVenuePrivacy listPurchaseInvoices
     getContentLanguages getContentTranslationGaps getContentTranslationTargets getContentTranslationCells
     getGoogleConfig getLocales getDepartmentReceipt getReceiptPaperWidths pairingMode
-    getTaxOfficeMonthDownload`.split(/\s+/);
+    getTaxOfficeMonthDownload getBackupDownload`.split(/\s+/);
   const api = new DashboardApi();
   const quiet = (Object.keys(QUERY_DEPENDENCIES) as DashboardQueryName[]).filter((name) => {
     const args = name === "getMenuRead" ? ["menu-1", ["status"]] : [];
@@ -30,6 +30,12 @@ it("quiets only the audited database queries while connected", () => {
 it("reads the person's tax-office month file on its own event, and every minute without the stream", () => {
   const query = dashboardQuery(new DashboardApi(), "getTaxOfficeMonthDownload", []);
   expect(query.dependencies).toEqual([{ type: "tax_office_download" }]);
+  expect(query.refreshMs).toBe(60_000);
+});
+
+it("reads the backup to download on its own event, and every minute without the stream", () => {
+  const query = dashboardQuery(new DashboardApi(), "getBackupDownload", []);
+  expect(query.dependencies).toEqual([{ type: "backup_download" }]);
   expect(query.refreshMs).toBe(60_000);
 });
 

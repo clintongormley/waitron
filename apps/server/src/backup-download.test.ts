@@ -57,16 +57,16 @@ async function box(options: { capture?: Capture; maxBytes?: number } = {}) {
   onTestFinished(() => rm(stateDir, { recursive: true, force: true }));
   const at = { now: new Date("2026-12-20T10:00:00.000Z") };
   const uses = { capture: options.capture ?? writes("the backup"), env: backupKeyEnv(HELD) };
-  const [log, wake] = [vi.fn(), vi.fn()];
+  const [log, wake, changed] = [vi.fn(), vi.fn(), vi.fn()];
   const make = (over: Partial<BackupDownloadDeps> = {}) =>
     createBackupDownload({
-      supervisor: { captureDownload: (input) => uses.capture(input) },
+      supervisor: { captureDownload: (input) => uses.capture(input), current: () => ({}) },
       db: suite.db,
       nodeId: BACKUP_NODE_ID,
       stateDir,
       readBoxEnv: async () => uses.env,
       now: () => at.now,
-      changed: () => {},
+      changed,
       wake,
       log,
       maxBytes: options.maxBytes,
@@ -87,7 +87,7 @@ async function box(options: { capture?: Capture; maxBytes?: number } = {}) {
     await Promise.race([started.opened, passing]);
     return { id, passing };
   };
-  return { download, again: make, copying, at, uses, files, stateDir, log, wake };
+  return { download, again: make, copying, at, uses, files, stateDir, log, wake, changed };
 }
 
 const pass = (download: BackupDownload, signal = new AbortController().signal) =>
@@ -162,6 +162,15 @@ describe("the one prepared file", () => {
     expect(await files()).toEqual([next.id]);
   });
 
+  it("deletes a file past its hour when the key cannot be read, and looks again in a minute", async () => {
+    const { download, uses, at, files } = await box();
+    await ready(download);
+    Object.defineProperty(uses, "env", { get: () => expect.unreachable() });
+    at.now = new Date(at.now.getTime() + BACKUP_DOWNLOAD_KEEP_MS);
+    expect((await pass(download)).nextDueAt).toEqual(new Date(at.now.getTime() + 60_000));
+    expect(await files()).toEqual([]);
+  });
+
   it("cancels only the file named, leaves nothing and makes the next one", async () => {
     const { download, copying, uses, files } = await box();
     const { id, passing } = await copying();
@@ -204,7 +213,7 @@ describe("the one prepared file", () => {
       capture: async (input) => {
         await writes("the backup")(input);
         await chmod(dirname(input.downloadPath), 0o500);
-        return how === "a refused file" ? "older_key" : "made";
+        return how === "a refused file" ? "settings_changed" : "made";
       },
     });
     const { id } = (await prepare(download)) as { id: string };
@@ -267,6 +276,32 @@ describe("the one prepared file", () => {
     expect(await files()).toEqual([]);
     expect((await again()).view()).toEqual({ status: "idle" });
   });
+
+  it.each([
+    ["no_key", {}],
+    ["older_key", backupKeyEnv(heldBackupKey(makeMasterKey()))],
+  ])(
+    "says %s before a press, and keeps the refusal past its hour, until the box holds a key it can use",
+    async (cause, env) => {
+      const { download, uses, at, changed } = await box();
+      const held = uses.env;
+      uses.env = env as typeof uses.env;
+      await pass(download);
+      await pass(download);
+      expect([download.view(), changed.mock.calls.length]).toEqual([{ status: "idle", cause }, 1]);
+      uses.env = held;
+      await pass(download);
+      expect([download.view(), changed.mock.calls.length]).toEqual([{ status: "idle" }, 2]);
+      uses.env = env as typeof uses.env;
+      await prepare(download);
+      at.now = new Date(at.now.getTime() + BACKUP_DOWNLOAD_KEEP_MS);
+      expect((await pass(download)).nextDueAt).toBeNull();
+      expect(download.view()).toMatchObject({ status: "refused", cause });
+      uses.env = held;
+      await pass(download);
+      expect(download.view()).toEqual({ status: "idle" });
+    },
+  );
 });
 
 describe("through the backup supervisor", () => {
@@ -343,7 +378,12 @@ describe("through the backup supervisor", () => {
           : (readings++ === 0 ? copied : 0) + SPACE_LOW_BYTES;
     });
     if (when === "to copy") disk.free = () => 2 * databaseBytes + SPACE_LOW_BYTES - 1;
-    expect(await prepare(download)).toMatchObject({ status: "refused", cause: "no_room" });
+    const view = await prepare(download);
+    expect(view).toMatchObject({ status: "refused", cause: "no_room" });
+    const neededBytes = 2 * databaseBytes + SPACE_LOW_BYTES;
+    if (when === "to copy")
+      expect(view).toMatchObject({ neededBytes, availableBytes: neededBytes - 1 });
+    else expect(Object.keys(view).sort()).toEqual(["askedBy", "cause", "id", "status"]);
     expect(copy).toHaveBeenCalledTimes(when === "to copy" ? 0 : 1);
     expect(await files()).toEqual([]);
     expect(await readFile(join(saved, OLD_BACKUP), "utf8")).toBe("an old backup");

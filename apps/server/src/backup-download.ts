@@ -21,6 +21,10 @@ import { MAX_ARCHIVE_UPLOAD_BYTES } from "./setup-archive-upload.js";
 
 export const BACKUP_DOWNLOAD_KEEP_MS = 3_600_000;
 const DELETE_AGAIN_MS = 60_000;
+/** Refusals that last until the box holds a backup key it can use; a reload of the backups wakes the
+ * job to look again. */
+const KEY_REFUSALS: readonly string[] = ["no_key", "older_key"];
+type KeyRefusal = "no_key" | "older_key";
 
 export type BackupDownloadRefusal =
   | "over_limit"
@@ -33,11 +37,14 @@ export type BackupDownloadRefusal =
 
 /** `askedBy` is the person whose press started the file. */
 type Asked = { id: string; askedBy: string };
+/** `neededBytes` counts the space the box keeps free, so it is always more than `availableBytes`. */
+type RoomFigures = { neededBytes: number; availableBytes: number };
 export type BackupDownloadView =
   | { status: "idle" }
+  | { status: "idle"; cause: KeyRefusal }
   | ({ status: "making" } & Asked)
   | ({ status: "ready"; name: string; bytes: number; until: string } & Asked)
-  | ({ status: "refused"; cause: BackupDownloadRefusal } & Asked);
+  | ({ status: "refused"; cause: BackupDownloadRefusal } & Partial<RoomFigures> & Asked);
 
 export interface BackupDownload {
   view(): BackupDownloadView;
@@ -56,7 +63,7 @@ export interface BackupDownload {
 }
 
 export interface BackupDownloadDeps {
-  supervisor: Pick<BackupSupervisor, "captureDownload">;
+  supervisor: Pick<BackupSupervisor, "captureDownload"> & { current(): { recoveryKey?: string } };
   db: Database;
   nodeId: string;
   stateDir: string;
@@ -76,7 +83,12 @@ type Making = Asked & {
   keepMark?: true;
 };
 type Ready = Asked & { status: "ready"; name: string; bytes: number; until: number };
-type Refused = Asked & { status: "refused"; cause: BackupDownloadRefusal; until: number };
+type Refused = Asked & {
+  status: "refused";
+  cause: BackupDownloadRefusal;
+  until: number;
+  figures?: RoomFigures;
+};
 
 export async function createBackupDownload(deps: BackupDownloadDeps): Promise<BackupDownload> {
   const { log, stateDir } = deps;
@@ -89,9 +101,11 @@ export async function createBackupDownload(deps: BackupDownloadDeps): Promise<Ba
     id,
     askedBy,
     cause,
-    until: untilNextHour(),
+    until: KEY_REFUSALS.includes(cause) ? Infinity : untilNextHour(),
   });
   let current: Making | Ready | Refused | undefined;
+  /** Why the last pass found no backup key the box can use. */
+  let keyRefusal: KeyRefusal | undefined;
   let stopped = false;
 
   /** False, and logged, when something is left: a file for a later pass, the mark for the next start. */
@@ -136,10 +150,12 @@ export async function createBackupDownload(deps: BackupDownloadDeps): Promise<Ba
 
   function view(): BackupDownloadView {
     const record = live();
-    if (record === undefined) return { status: "idle" };
+    if (record === undefined)
+      return keyRefusal === undefined ? { status: "idle" } : { status: "idle", cause: keyRefusal };
     const { id, askedBy } = record;
     if (record.status === "making") return { status: "making", id, askedBy };
-    if (record.status === "refused") return { status: "refused", id, askedBy, cause: record.cause };
+    if (record.status === "refused")
+      return { status: "refused", id, askedBy, cause: record.cause, ...record.figures };
     const { name, bytes } = record;
     const until = new Date(record.until).toISOString();
     return { status: "ready", id, askedBy, name, bytes, until };
@@ -164,13 +180,14 @@ export async function createBackupDownload(deps: BackupDownloadDeps): Promise<Ba
     if (!(await sweep())) deps.wake();
   }
 
-  async function currentKey(): Promise<BackupKeyRecord | "no_key" | "older_key"> {
+  async function currentKey(): Promise<BackupKeyRecord | KeyRefusal> {
     const env = await deps.readBoxEnv();
     const masterKey = await readCurrentMasterKey(deps.db);
     const facts = backupKeyFacts(env, masterKey?.publicKey ?? null);
     const key = facts === null ? undefined : loadBackupKey(env);
     if (key === undefined || masterKey === null) return "no_key";
-    return facts!.fromCurrentMasterKey ? key : "older_key";
+    const running = deps.supervisor.current().recoveryKey ?? key.key;
+    return facts!.fromCurrentMasterKey && running === key.key ? key : "older_key";
   }
 
   async function capture(
@@ -195,8 +212,13 @@ export async function createBackupDownload(deps: BackupDownloadDeps): Promise<Ba
     return { status: "ready", id, askedBy, name, bytes, until: untilNextHour() };
   }
 
-  async function failureCause(error: unknown): Promise<BackupDownloadRefusal> {
-    if (isAppError(error) && hasCode(error, "backup.staging_space_low")) return "no_room";
+  async function failed(record: Making, error: unknown): Promise<Refused | BackupDownloadRefusal> {
+    if (isAppError(error) && hasCode(error, "backup.staging_space_low")) {
+      const { neededBytes, availableBytes, afterDeleting } = error.params;
+      // Only a room step sets it, and a download's one room step is before the copy.
+      if (afterDeleting === undefined) return "no_room";
+      return { ...refusal(record, "no_room"), figures: { neededBytes, availableBytes } };
+    }
     if (["ENOSPC", "EDQUOT"].includes(errnoOf(error) ?? "")) return "no_room";
     if (fullDiskFailure(error, await freeBytes(stateDir))) return "no_room";
     log("error", "backup.download_failed", {
@@ -208,14 +230,14 @@ export async function createBackupDownload(deps: BackupDownloadDeps): Promise<Ba
 
   async function make(record: Making, stopping: AbortSignal): Promise<void> {
     const attempt = AbortSignal.any([record.controller.signal, stopping]);
-    let result: Ready | BackupDownloadRefusal;
+    let result: Ready | Refused | BackupDownloadRefusal;
     try {
       const { id, askedBy } = record;
       await writeFileDurable(mark, JSON.stringify({ id, askedBy }), 0o600);
       attempt.throwIfAborted();
       result = await capture(record, attempt);
     } catch (error) {
-      result = attempt.aborted ? "unknown" : await failureCause(error);
+      result = attempt.aborted ? "unknown" : await failed(record, error);
     }
     if (stopping.aborted && current === record) record.keepMark = true;
     // Before the file is shown as ready, so a restart never says a finished file was not.
@@ -244,11 +266,19 @@ export async function createBackupDownload(deps: BackupDownloadDeps): Promise<Ba
         await sweep();
         await make(next, signal);
       }
+      // A key that cannot be read changes nothing, and is read again in a minute.
+      const key = await currentKey().catch(() => undefined);
+      const last = keyRefusal;
+      if (key !== undefined) keyRefusal = typeof key === "string" ? key : undefined;
+      const held = current?.status === "refused" && KEY_REFUSALS.includes(current.cause);
+      if (held && typeof key === "object") become(undefined);
+      else if (keyRefusal !== last) deps.changed();
       if (current !== undefined && live() === undefined) {
         become(undefined);
         await removeMark();
       }
-      const again = (await sweep()) ? Infinity : deps.now().getTime() + DELETE_AGAIN_MS;
+      const again =
+        (await sweep()) && key !== undefined ? Infinity : deps.now().getTime() + DELETE_AGAIN_MS;
       const ends = current === undefined || current.status === "making" ? Infinity : current.until;
       const next = Math.min(again, ends);
       return { nextDueAt: next === Infinity ? null : new Date(next) };

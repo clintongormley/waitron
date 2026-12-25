@@ -19,6 +19,28 @@ export const catalanBackups = {
   "backup.configuration.too_large": "L’exportació de la configuració ocupa més de 64 MB.",
   "backup.status.state": "Còpies de seguretat",
   "backup.run_now": "Fes una còpia ara",
+  "backup.download.preparing": "Preparant el fitxer…",
+  "backup.download.leave":
+    "El fitxer es descarregarà automàticament quan estigui a punt si el tauler continua obert.",
+  "backup.download.notice_ready": "Encara no s’ha descarregat el fitxer de la còpia de seguretat.",
+  "backup.download.notice_failed": "No s’ha pogut preparar el fitxer de la còpia de seguretat.",
+  "backup.download.ready": "El servidor conserva el fitxer fins a les {time}.",
+  "backup.download.delete": "Elimina el fitxer",
+  "backup.download.delete_question": "Vols eliminar el fitxer?",
+  "backup.download.refused.over_limit":
+    "La còpia supera els 4\u00a0GB, el màxim que es pot descarregar.",
+  "backup.download.refused.no_room":
+    "El servidor no té prou espai lliure per preparar el fitxer de la còpia.",
+  "backup.download.refused.no_room_figures":
+    "El servidor no té prou espai lliure per preparar el fitxer de la còpia: necessita {needed} i en té {free} lliures.",
+  "backup.download.refused.no_key":
+    "El fitxer no s’ha preparat perquè el servidor no té cap clau de les còpies.",
+  "backup.download.refused.older_key":
+    "El fitxer no s’ha preparat perquè les còpies del servidor encara fan servir la clau anterior.",
+  "backup.download.refused.settings_changed":
+    "El fitxer no s’ha preparat perquè han canviat els ajustos de les còpies.",
+  "backup.download.refused.box_restarted":
+    "El servidor s’ha reiniciat abans que el fitxer de la còpia de seguretat estigués a punt.",
   "backup.requested": "Còpia de seguretat sol·licitada",
   "backup.status.manual_running": "Còpia manual en curs (inici: {time})",
   "backup.status.scheduled_running": "Còpia programada en curs (inici: {time})",
@@ -245,6 +267,14 @@ export const catalanBackups = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianBackups = {
+  "backup.download.leave":
+    "El fitxer es descarregarà automàticament quan estiga a punt si el tauler continua obert.",
+  "backup.download.refused.no_room":
+    "El servidor no té prou espai lliure per a preparar el fitxer de la còpia.",
+  "backup.download.refused.no_room_figures":
+    "El servidor no té prou espai lliure per a preparar el fitxer de la còpia: necessita {needed} i en té {free} lliures.",
+  "backup.download.refused.box_restarted":
+    "El servidor s’ha reiniciat abans que el fitxer de la còpia de seguretat estiguera a punt.",
   "backup.configuration.explanation":
     "Descarrega una còpia xifrada de les cartes, els plànols, els perfils del personal i els ajustos per a configurar un local nou. Les vendes, els registres de facturació i les credencials no es copien.",
   "backup.status.stopped_space_low":

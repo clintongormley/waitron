@@ -1,10 +1,10 @@
-import { formatBytes } from "@waitron/dashboard-kit";
 import { formatAbsoluteTime } from "@waitron/shared";
 import type { AlertView, BoxHealth, BoxNetwork, SpareFollowView } from "../api/servers-api.js";
 import { formatRecentMinute } from "../date-utils.js";
 import { alertMessage } from "../i18n/alerts.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
+import { fileSize } from "../tax-office-download.js";
 import { streamFailureMessage } from "./stream-status-guidance.js";
 
 export function boxStatusRecentTime(iso: string): string {
@@ -362,16 +362,11 @@ function bucketLine(stream: BoxHealth["stream"]): string {
   }
 }
 
-function diskSize(bytes: number, locale: string): string {
-  return formatBytes(bytes, locale).replaceAll(" ", "\u00a0");
-}
-
 function diskLine(disk: BoxHealth["disk"]): string {
   if (disk.freeBytes === null || disk.totalBytes === null) return t("box_status.disk.unreadable");
-  const locale = currentLocale();
   return fill("box_status.disk.free", {
-    free: diskSize(disk.freeBytes, locale),
-    total: diskSize(disk.totalBytes, locale),
+    free: fileSize(disk.freeBytes),
+    total: fileSize(disk.totalBytes),
   });
 }
 
@@ -457,7 +452,7 @@ function diskDetails(disk: BoxHealth["disk"]): string[] {
     ["box_status.disk.other", disk.otherBytes],
   ];
   const parts = sizes.flatMap(([key, bytes]) =>
-    bytes === null ? [] : [fill(key, { size: diskSize(bytes, locale) })],
+    bytes === null ? [] : [fill(key, { size: fileSize(bytes) })],
   );
   if (parts.length === 0) return [];
   const line = parts.join(" · ");

@@ -49,7 +49,7 @@ beforeEach(async () => {
 async function box(options: { remote?: boolean } = {}) {
   const stateDir = await mkdtemp(join(tmpdir(), "waitron-bdl-api-"));
   onTestFinished(() => rm(stateDir, { recursive: true, force: true }));
-  const log = vi.fn();
+  const [log, changed] = [vi.fn(), vi.fn()];
   const role = { isPrimary: true };
   const venue = { db: suite.db, nodeId: BACKUP_NODE_ID, now: () => new Date() };
   const download = await createBackupDownload({
@@ -59,6 +59,7 @@ async function box(options: { remote?: boolean } = {}) {
         await truncate(downloadPath, BYTES);
         return "made";
       },
+      current: () => ({}),
     },
     ...venue,
     stateDir,
@@ -75,7 +76,8 @@ async function box(options: { remote?: boolean } = {}) {
     return opened;
   });
   const app = new Hono();
-  mountBackupDownloadApi(app, { ...venue, download, isPrimary: () => role.isPrimary }, log);
+  const isPrimary = () => role.isPrimary;
+  mountBackupDownloadApi(app, { ...venue, download, isPrimary, changed }, log);
   let base = "";
   const served = options.remote ? createStaffApp(app, async () => base) : app;
   const server = createServer(
@@ -108,7 +110,12 @@ async function box(options: { remote?: boolean } = {}) {
     await make();
     return { id, file: `/${id}/file` };
   };
-  return { direct, socket, download, handles, log, make, ready, role, send, stateDir };
+  /** Whether the ready file is shown to `person` as one they requested. */
+  const requested = async (person: Person) =>
+    ((await (await send(person, "GET")).json()) as { fileRequestedByYou: unknown })
+      .fileRequestedByYou;
+  const made = { download, handles, make, ready, requested };
+  return { ...made, changed, direct, log, role, send, socket, stateDir };
 }
 
 const cookie = (person: Person) => ({ cookie: `waitron_management_session=${person.token}` });
@@ -165,6 +172,7 @@ it.each([
     name: expect.stringMatching(/\.enc$/),
     bytes: BYTES,
     until: expect.any(String),
+    fileRequestedByYou: false,
   });
 
   await signedInMinutesAgo(60);
@@ -286,12 +294,39 @@ it("records each person's first save of each file and emails every administrator
   await expectMailedSavesBy(ana, berta, ana);
 });
 
+it("shows only the person who requested the ready file that they did, and tells open pages once", async () => {
+  const { changed, direct, ready, requested, role, send, socket } = await box();
+  const { id, file } = await ready();
+  const manager = await openManagementSession(suite.db, "manager");
+  expect((await send(ana, "HEAD", file)).status).toBe(405);
+  expect((await send(manager, "GET", file)).status).toBe(403);
+  role.isPrimary = false;
+  expect((await send(ana, "GET", file)).status).toBe(409);
+  role.isPrimary = true;
+  const left = { incoming: { socket }, outgoing: { destroyed: true } };
+  expect((await direct(file, { headers: cookie(ana) }, left)).status).toBe(499);
+  expect([await requested(ana), await requested(berta)]).toEqual([false, false]);
+  expect(changed).not.toHaveBeenCalled();
+
+  for (let saves = 0; saves < 2; saves++) {
+    expect(await size(await send(ana, "GET", file))).toBe(BYTES);
+    expect([await requested(ana), await requested(berta)]).toEqual([true, false]);
+    expect(changed).toHaveBeenCalledTimes(1);
+  }
+
+  await send(ana, "DELETE", `/${id}`);
+  await ready();
+  expect(await requested(ana)).toBe(false);
+});
+
 it.each([
   ["recorded", activityLog],
   ["emailed", outgoingMail],
 ])("sends nothing when the save cannot be %s", async (_what, table) => {
-  const { send, ready, handles } = await box();
+  const { send, ready, handles, requested, changed } = await box();
   const { file } = await ready();
+  const shown: Promise<unknown>[] = [];
+  changed.mockImplementation(() => shown.push(requested(ana)));
   await suite.db.execute(
     sql`create trigger refuse_save before insert on ${table} begin select raise(abort, 'refused'); end`,
   );
@@ -301,6 +336,8 @@ it.each([
     expect(await size(refused)).toBeLessThan(1_000);
     await expectSavesBy();
     expect(handles.map((handle) => handle.fd)).toEqual([-1]);
+    expect(shown).toHaveLength(2);
+    expect(await shown[1]).toBe(false);
   } finally {
     await suite.db.execute(sql`drop trigger refuse_save`);
   }

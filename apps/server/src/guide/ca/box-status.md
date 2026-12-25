@@ -461,6 +461,9 @@ aquests casos.
   correu quan s’hi torni a desar una còpia. Rebràs els mateixos dos correus per la còpia contínua o la
   còpia al servidor de reserva; el segon, quan torni a estar al dia.
 
+Quan algú [descarrega una còpia de seguretat](backups.md#download), el servidor també envia un
+correu a tots els administradors que tinguin adreça electrònica.
+
 Cada persona rep un correu per problema en la seva llengua o, si no n’ha triat cap, en la del
 local. Si falta connexió a internet o el servidor de correu rebutja l’enviament, per exemple
 per una contrasenya incorrecta, el servidor ho torna a provar al cap d’un minut. Després espera

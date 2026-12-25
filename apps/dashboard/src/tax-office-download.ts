@@ -1,13 +1,22 @@
-import { formatClockTime, formatMonthInSentence } from "@waitron/shared";
+import { formatBytes, formatClockTime, formatMonthInSentence } from "@waitron/shared";
 import { saveFileUrl } from "@waitron/ui";
 import type { DashboardApi } from "./api/client.js";
-import { currentLocale } from "./i18n/t.js";
+import { currentLocale, fill } from "./i18n/t.js";
 
 export type StartDownload = (url: string) => void;
 
 /** A link carrying `download` saves its target without leaving the page. */
 export function startBrowserDownload(url: string): void {
   saveFileUrl(url, "");
+}
+
+/** A size whose number and unit stay on one line. */
+export function fileSize(bytes: number): string {
+  return formatBytes(bytes, currentLocale()).replace(/\s/g, "\u00a0");
+}
+
+export function downloadLabel(bytes: number): string {
+  return fill("action.download_size", { size: fileSize(bytes) });
 }
 
 /** `YYYY-MM` as the Invoices screen names it, such as "March 2026". */
@@ -33,4 +42,16 @@ export async function saveTaxOfficeFile(
     throw { code: "tax_office.download_missing" };
   start(api.taxOfficeMonthFileUrl(view.id));
   return view.id;
+}
+
+/** Starts the browser's download of the backup file `id`, once the server still holds it ready;
+ * otherwise throws `backup.download_missing`. */
+export async function saveBackupFile(
+  api: DashboardApi,
+  id: string,
+  start: StartDownload,
+): Promise<void> {
+  const file = await api.getBackupDownload();
+  if (file.status !== "ready" || file.id !== id) throw { code: "backup.download_missing" };
+  start(api.backupDownloadFileUrl(id));
 }

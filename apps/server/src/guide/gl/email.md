@@ -85,6 +85,8 @@ seguridade da conta e de cambios de rol. Se outra persoa cambia un enderezo en *
 Cloud envía un aviso ao enderezo anterior. As persoas responsables con enderezo de correo
 tamén poden recibir avisos do servidor por falta de espazo, copias de seguridade,
 actualizacións revertidas e correccións do reloxo.
+Os administradores con enderezo electrónico tamén poden recibir un aviso cando alguén
+[descarga unha copia de seguridade](backups.md#download).
 Se engades un servidor de correo propio, Waitron úsao para esas mensaxes.
 Para as facturas, consulta **Servidor de correo** en **Sistema → Correo electrónico**.
 Aí verás se Cloud está configurado para envialas.

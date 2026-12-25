@@ -12,8 +12,7 @@ Tin a mà:
 
 Abans de continuar, guarda en un altre lloc una còpia de seguretat completa del servidor de preparació i el seu [paquet de recuperació](backups.md#recovery-pack). Amb els dos pots [restaurar la còpia](backup-recovery.md#source) en un servidor buit i tornar a començar.
 
-- **Si no has configurat mai les còpies de seguretat:** obri **Sistema → Estat del servidor**, tria **Apaga este servidor** i confirma-ho amb la teua contrasenya. Tria **Descarrega la còpia comprovada** i després **Cancel·la i reprén la faena**. Fins aleshores, el servidor no ven.
-- **En els altres casos, o si no hi ha el botó Apaga este servidor:** comprova que les [còpies programades](backups.md#archives) estan activades i van a un emmagatzematge fora del servidor. A **Còpies de seguretat**, tria **Fes una còpia ara** i espera que la pàgina mostre la còpia nova fora del servidor.
+Per a fer eixa còpia, [descarrega-la](backups.md#download) des del tauler del servidor de preparació i conserva el fitxer en un altre dispositiu.
 
 Cloud pot negar-se a connectar el servidor nou, per exemple amb **Esta sol·licitud no està disponible.** Pot passar si el servidor de preparació té una ubicació de còpies guardada a Waitron Cloud, encara que hages desactivat eixes còpies. En eixe cas, el local encara no es pot connectar i les seues cartes en línia continuen al servidor de preparació. Si eixe servidor està connectat a Cloud, utilitza un segon servidor en lloc de restablir-lo: després de restablir-lo, les seues cartes queden tancades fins que connectes la configuració nova.
 

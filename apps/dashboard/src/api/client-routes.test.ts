@@ -932,6 +932,24 @@ describe("DashboardApi routes", () => {
     expect(new Headers(fetchImpl.mock.calls[0][1].headers).get("x-waitron-live")).toBeNull();
   });
 
+  it("asks for, cancels and deletes the backup to download, and names its file's address", async () => {
+    const view = { status: "making", id: "f/1", askedByYou: true };
+    const fetchImpl = vi.fn().mockImplementation(async () => jsonResponse(view));
+    const api = new DashboardApi("https://box.test", fetchImpl);
+    expect(await api.getBackupDownload()).toEqual(view);
+    expect(await api.startBackupDownload()).toEqual(view);
+    expect(await api.cancelBackupDownload("f/1")).toEqual(view);
+    expect(await api.deleteBackupDownload("f/1")).toEqual(view);
+    const base = "https://box.test/api/backup/download";
+    expect(callsOf(fetchImpl)).toEqual([
+      [base, "GET", undefined],
+      [base, "POST", undefined],
+      [`${base}/f%2F1/cancel`, "POST", undefined],
+      [`${base}/f%2F1`, "DELETE", undefined],
+    ]);
+    expect(api.backupDownloadFileUrl("f/1")).toBe(`${base}/f%2F1/file`);
+  });
+
   it("switches scheduled backups off through the disable route and returns its answer", async () => {
     const answer = {
       enabled: false,

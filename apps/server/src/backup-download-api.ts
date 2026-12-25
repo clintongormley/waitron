@@ -12,8 +12,13 @@ import { requireNodeOperationHttps } from "./node-operation-https.js";
 
 const BACKUP_DOWNLOAD_PATH = "/api/backup/download";
 
-type Shown<V> = V extends { askedBy: string } ? Omit<V, "askedBy"> & { askedByYou: boolean } : V;
-/** What the Dashboard is told: whether the reader pressed, never who did. */
+type Shown<V> = V extends { askedBy: string }
+  ? Omit<V, "askedBy"> & { askedByYou: boolean } & (V extends { status: "ready" }
+        ? { fileRequestedByYou: boolean }
+        : unknown)
+  : V;
+/** What the Dashboard is told: whether the reader pressed, never who did. `fileRequestedByYou` says
+ * the reader's request for the file reached the box, not that the file arrived. */
 export type BackupDownloadAnswer = Shown<BackupDownloadView>;
 
 export interface BackupDownloadApiDeps {
@@ -22,6 +27,8 @@ export interface BackupDownloadApiDeps {
   download: Pick<BackupDownload, "view" | "start" | "cancel" | "remove" | "open">;
   isPrimary: () => boolean;
   now: () => Date;
+  /** Called when what a reader is told about their own request changes. */
+  changed: () => void;
 }
 
 const run = createErrorBoundary(
@@ -36,12 +43,6 @@ const run = createErrorBoundary(
   },
   "backup.failed",
 );
-
-function shownTo(personId: string, view: BackupDownloadView): BackupDownloadAnswer {
-  if (view.status === "idle") return view;
-  const { askedBy, ...rest } = view;
-  return { ...rest, askedByYou: askedBy === personId };
-}
 
 const missing = () => new AppError("backup.download_missing", {});
 
@@ -71,8 +72,16 @@ export function mountBackupDownloadApi(app: Hono, deps: BackupDownloadApiDeps, l
   // In memory, by file and person: a prepared file never outlives the process either. Holding the
   // write itself makes a second save started beside the first wait for the same record.
   const recorded = new Map<string, Promise<void>>();
+  const keyOf = (fileId: string, personId: string) => `${fileId}:${personId}`;
+  function shownTo(personId: string, view: BackupDownloadView): BackupDownloadAnswer {
+    if (view.status === "idle") return view;
+    const { askedBy, ...rest } = view;
+    const askedByYou = askedBy === personId;
+    if (rest.status !== "ready") return { ...rest, askedByYou };
+    return { ...rest, askedByYou, fileRequestedByYou: recorded.has(keyOf(rest.id, personId)) };
+  }
   function recordFirstSave(fileId: string, personId: string, bytes: number): Promise<void> {
-    const key = `${fileId}:${personId}`;
+    const key = keyOf(fileId, personId);
     const held = recorded.get(key);
     if (held !== undefined) return held;
     const write = withTransaction(db, async (tx) => {
@@ -85,9 +94,11 @@ export function mountBackupDownloadApi(app: Hono, deps: BackupDownloadApiDeps, l
       await queueBackupDownloadedMail(tx, { editorId: personId, activityId, now: deps.now() });
     }).catch((error: unknown) => {
       recorded.delete(key);
+      deps.changed();
       throw error;
     });
     recorded.set(key, write);
+    deps.changed();
     return write;
   }
 

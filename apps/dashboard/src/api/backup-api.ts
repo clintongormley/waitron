@@ -283,6 +283,35 @@ export interface BackupAuditView {
   ))[];
 }
 
+/** LOCAL copy of `BackupDownloadRefusal` (`apps/server/src/backup-download.ts`). */
+export type BackupDownloadRefusal =
+  | "over_limit"
+  | "no_room"
+  | "no_key"
+  | "older_key"
+  | "settings_changed"
+  | "box_restarted"
+  | "unknown";
+type AskedDownload = { id: string; askedByYou: boolean };
+/** LOCAL copy of `BackupDownloadAnswer` (`apps/server/src/backup-download-api.ts`). */
+export type BackupDownloadDto =
+  | { status: "idle" }
+  | { status: "idle"; cause: "no_key" | "older_key" }
+  | ({ status: "making" } & AskedDownload)
+  | ({
+      status: "ready";
+      name: string;
+      bytes: number;
+      until: string;
+      fileRequestedByYou: boolean;
+    } & AskedDownload)
+  | ({
+      status: "refused";
+      cause: BackupDownloadRefusal;
+      neededBytes?: number;
+      availableBytes?: number;
+    } & AskedDownload);
+
 export class BackupApi extends CloudApi {
   readonly #request: DashboardRequest;
   constructor(request: DashboardRequest) {
@@ -334,6 +363,24 @@ export class BackupApi extends CloudApi {
   }
   runBackupNow(): Promise<void> {
     return this.#request<void>("/api/backup/run-now", "POST");
+  }
+  getBackupDownload(): Promise<BackupDownloadDto> {
+    return this.#request<BackupDownloadDto>("/api/backup/download", "GET");
+  }
+  startBackupDownload(): Promise<BackupDownloadDto> {
+    return this.#request<BackupDownloadDto>("/api/backup/download", "POST");
+  }
+  cancelBackupDownload(id: string): Promise<BackupDownloadDto> {
+    return this.#request<BackupDownloadDto>(
+      `/api/backup/download/${encodeURIComponent(id)}/cancel`,
+      "POST",
+    );
+  }
+  deleteBackupDownload(id: string): Promise<BackupDownloadDto> {
+    return this.#request<BackupDownloadDto>(
+      `/api/backup/download/${encodeURIComponent(id)}`,
+      "DELETE",
+    );
   }
   disableBackup(): Promise<BackupWriteAnswer> {
     return this.#request<BackupWriteAnswer>("/api/backup/disable", "POST");

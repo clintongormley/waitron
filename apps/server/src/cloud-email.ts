@@ -342,8 +342,14 @@ export interface CloudAccountEmail extends CloudEmailDetails {
 }
 export const cloudEmailLocale = (locale: string) => (locale.startsWith("es") ? "es-ES" : "en-GB");
 
-export function cloudNoticeLabel(value: string): string {
-  return Array.from(value.trim()).slice(0, 80).join("").trimEnd();
+/** Cloud refuses an empty label; pass `empty` as "" where the notice can leave the name out. */
+export function cloudNoticeLabel(value: string, empty = "?"): string {
+  const label = value
+    .replace(/(?![\u200c\u200d])\p{Cf}/gu, "")
+    .replace(/[\s\p{Cc}]+/gu, " ")
+    .replace(/^[ \u200c\u200d]+/u, "");
+  const cut = Array.from(label).slice(0, 80).join("");
+  return cut.replace(/[ \u200c\u200d]+$/u, "") || empty;
 }
 
 type EditorFacts = { editorName: string; at: string };

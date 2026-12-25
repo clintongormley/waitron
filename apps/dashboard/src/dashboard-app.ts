@@ -188,6 +188,7 @@ import "./widgets/alerts-bell.js";
 import type { AlertsBell } from "./widgets/alerts-bell.js";
 import { AlertArrivals } from "./state/alert-arrivals.js";
 import { goToLabel, markAlertHandled } from "./widgets/alert-format.js";
+import { BackupDownloadNotice, noticeButton } from "./widgets/backup-download-notice.js";
 import {
   alertToastStyles,
   alertToastView,
@@ -951,6 +952,11 @@ export class DashboardApp extends LitElement {
   @state() private taxOfficeFile: MonthDownloadDto | null = null;
   /** A file saved or found gone, whose Invoices line no longer applies. */
   @state() private taxOfficeSettled: string | null = null;
+  readonly #backupNotice = new BackupDownloadNotice(
+    this,
+    (toast, close) => this.#closeToast(toast, close),
+    (close) => this.#spaceStep(close),
+  );
   readonly #taxOfficePoll = new TickingClock(this, 10_000, undefined, {
     startOnConnect: false,
     onTick: () => {
@@ -1419,6 +1425,7 @@ export class DashboardApp extends LitElement {
     this.#watchAlerts();
     this.#watchDiskStop();
     this.#watchTaxOfficeDownload();
+    this.#backupNotice.watch(this.#sessionPermissions.includes("node.manage"));
     this.#watchVenueTheme();
   }
 
@@ -1713,8 +1720,7 @@ export class DashboardApp extends LitElement {
   }
 
   #onShellFocusIn(event: FocusEvent): void {
-    if ((event.target as Element).closest("[data-test=alert-toast], [data-test=tax-office-toast]"))
-      return;
+    if ((event.target as Element).closest(".toast-stack > wt-toast")) return;
     const deepest = event.composedPath()[0];
     if (deepest instanceof HTMLElement) this.#focusBeforeToast = deepest;
   }
@@ -1799,6 +1805,7 @@ export class DashboardApp extends LitElement {
     this.#diskStopQueries.release("getDiskStop");
     this.diskStop = null;
     this.#clearTaxOfficeDownload();
+    this.#backupNotice.clear();
     this.#clearAlerts();
     this.saveRefusal = null;
     this.contentLanguagesReady = false;
@@ -2441,7 +2448,7 @@ export class DashboardApp extends LitElement {
             if (this.alertToast === notice) this.alertToast = null;
           },
         })}
-        ${this.#taxOfficeToastView()}
+        ${this.#taxOfficeToastView()} ${this.#backupNotice.view()}
       </div>`;
   }
 
@@ -2459,47 +2466,31 @@ export class DashboardApp extends LitElement {
       }}
       >${
         notice?.kind === "ready"
-          ? html`<wt-button
-              slot="action"
-              variant="secondary"
-              data-test="tax-office-save"
-              @click=${(event: Event) => {
-                event.stopPropagation();
-                void this.#saveTaxOfficeFile(notice);
-              }}
-              >${t("tax_office.save_file")}</wt-button
-            >`
+          ? noticeButton(
+              "tax-office-save",
+              t("tax_office.save_file"),
+              () => void this.#saveTaxOfficeFile(notice),
+            )
           : notice?.kind === "failed" && notice.refusal !== null
-            ? this.#taxOfficeSpaceStep()
+            ? this.#spaceStep(() => this.#replaceTaxOfficeToast(null))
             : nothing
       }</wt-toast
     >`;
   }
 
-  /** Space is freed on Backups; a session that cannot open it is offered an administrator's sign-in. */
-  #taxOfficeSpaceStep(): TemplateResult {
+  /** A refusal's way to Backups, none when already there; a session that cannot open it is offered an administrator's sign-in. */
+  #spaceStep(close: () => void): TemplateResult | typeof nothing {
+    if (this.screen === "backup") return nothing;
     return this.#canOpenScreen("backup")
-      ? html`<wt-button
-          slot="action"
-          variant="secondary"
-          data-test="tax-office-go-to-backups"
-          @click=${(event: Event) => {
-            event.stopPropagation();
-            this.#replaceTaxOfficeToast(null);
-            this.#selectScreen("backup");
-          }}
-          >${goToLabel("backup")}</wt-button
-        >`
-      : html`<wt-button
-          slot="action"
-          variant="secondary"
-          data-test="tax-office-admin-sign-in"
-          @click=${(event: Event) => {
-            event.stopPropagation();
-            void this.#onLogout("backup");
-          }}
-          >${t("staff.sign_in_as_admin")}</wt-button
-        >`;
+      ? noticeButton("toast-go-to-backups", goToLabel("backup"), () => {
+          close();
+          this.#selectScreen("backup");
+        })
+      : noticeButton(
+          "toast-admin-sign-in",
+          t("staff.sign_in_as_admin"),
+          () => void this.#onLogout("backup"),
+        );
   }
 
   async #signInForDiskStop(): Promise<void> {
@@ -3919,6 +3910,7 @@ export class DashboardApp extends LitElement {
           .canManageMenus=${this.#sessionPermissions.includes("menu.manage")}
           .api=${this.api}
           .canManage=${this.#sessionPermissions.includes("system.manage")}
+          .canDownload=${this.#sessionPermissions.includes("node.manage")}
           .onboardingIntent=${this.onboardingIntent}
           @admin-sign-in=${() => void this.#onLogout()}
           @wt-alert-go-to=${this.#onAlertGoTo}

@@ -113,15 +113,21 @@ files:
 
 ### PR 1b: the card, the notice and the guide
 
+**25 December 2026, as built:** Download is the second button beside **Back up now**, or alone where that button is not shown, not a card. One press is enough: the button becomes "Preparing the file…", the file downloads by itself, and for the hour the box keeps it the button reads "Download (1.2 GB)". While the box has no backup key it can use, the page shows the reason from the start and no button. After lane P's read of the drawings, the refusals for no room, no key and an older key name the file, so they differ from the table under "PR 1"; an administrator who did not press sees no Cancel; and every refusal's notice has "Go to Backups", except on Backups itself. The watcher allowed up to 820 product and 1,100 test lines (25 December, 19:55), in place of the numbers below. The owner approved the drawings that day at 19:24: "Yes, land it when ready (Recommended)".
+
 Land-check:
 product: 150-350
 tests: 150-350
 files:
 - apps/dashboard/src/*
-- apps/server/src/guide/*/backups.md
-- apps/server/src/guide/*/going-live.md
-- apps/server/src/guide/*/email.md
+- apps/server/src/guide/*
 - apps/server/src/backup-download*
+- apps/server/src/backup-api.ts
+- apps/server/src/boot.ts
+- apps/server/src/boot-backup-download.ts
+- apps/server/src/boot.backup-download.test.ts
+- apps/server/src/box-alert-mail*.ts
+- apps/server/src/cloud-email*.ts
 - scripts/*.test.ts
 - docs/*
 

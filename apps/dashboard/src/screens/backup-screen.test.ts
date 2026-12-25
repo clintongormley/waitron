@@ -776,6 +776,27 @@ describe("backup-screen", () => {
     },
   );
 
+  it.each([
+    ["beside Back up now to an administrator", ENABLED, true, true],
+    ["to an administrator where backups are off", OFF, true, true],
+    ["to no manager", ENABLED, false, false],
+    ["to nobody on a spare", { ...ENABLED, isPrimary: false }, true, false],
+  ] as const)("offers Download %s", async (_name, status, canDownload, offered) => {
+    const getBackupDownload = vi.fn().mockResolvedValue({ status: "idle" });
+    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
+      api: stubApi({ getBackupDownload }, status),
+      canManage: true,
+      canDownload,
+    });
+    await flush(el);
+    const download = q(el, "dashboard-backup-download");
+    const runNow = q(el, "[data-test=run-now]");
+    expect(download !== null).toBe(offered);
+    expect(getBackupDownload.mock.calls.length > 0).toBe(offered);
+    expect(runNow !== null).toBe(status.enabled && status.isPrimary);
+    if (runNow) expect(download?.contains(runNow) ?? false).toBe(offered);
+  });
+
   it("explains a busy refusal and refreshes the running backup's status", async () => {
     const api = stubApi(
       {

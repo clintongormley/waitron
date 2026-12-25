@@ -12,8 +12,7 @@ Have these ready:
 
 Before you go on, keep a full backup of the Preparation box and its [recovery pack](backups.md#recovery-pack) somewhere else. With both, you can [restore the backup](backup-recovery.md#source) on an empty box and start again.
 
-- **If you have never set up backups:** open **System → Box status**, choose **Shut down this box** and confirm with your password. Choose **Download checked backup**, then **Cancel and resume work**. The box does not sell until you do.
-- **Otherwise, or if there is no Shut down this box button:** make sure [scheduled backups](backups.md#archives) are on and go to off-box storage. In **Backups**, choose **Back up now** and wait until the page shows the new copy off the box.
+To make that backup, [download it](backups.md#download) from the Preparation box’s Dashboard and keep the file on another device.
 
 Cloud may refuse to connect the new box, for example with **This request is unavailable.** This can happen if the Preparation box has a backup location saved in Waitron Cloud, even with those backups turned off. The venue then cannot be connected yet, and its online menus stay on the Preparation box. If that box is connected to Cloud, use a second box instead of resetting it: after a reset, its menus stay closed until the new setup is connected.
 

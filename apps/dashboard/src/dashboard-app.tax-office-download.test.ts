@@ -508,10 +508,8 @@ describe("the shell's notice for the tax office's month file", () => {
     await expect.poll(() => toast(el).open).toBe(true);
     expect(toast(el).message).toBe(RAN_OUT_EN);
     expect(toast(el).tone).toBe("error");
-    expect(toast(el).querySelector("[data-test=tax-office-go-to-backups]")).toBeNull();
-    const signInButton = toast(el).querySelector<HTMLElement>(
-      "[data-test=tax-office-admin-sign-in]",
-    )!;
+    expect(toast(el).querySelector("[data-test=toast-go-to-backups]")).toBeNull();
+    const signInButton = toast(el).querySelector<HTMLElement>("[data-test=toast-admin-sign-in]")!;
     expect(signInButton.textContent!.trim()).toBe("Sign in as an administrator");
     signInButton.click();
     await expect.poll(() => login(el)).not.toBeNull();
@@ -554,8 +552,17 @@ describe("the shell's notice for the tax office's month file", () => {
     await expect.poll(() => background.mock.calls.length).toBe(1);
     changed(liveData);
     await expect.poll(() => toast(el).open).toBe(true);
-    expect(toast(el).querySelector("[data-test=tax-office-admin-sign-in]")).toBeNull();
-    const goTo = toast(el).querySelector<HTMLElement>("[data-test=tax-office-go-to-backups]")!;
+    expect(toast(el).querySelector("[data-test=toast-admin-sign-in]")).toBeNull();
+    const goToBackups = () =>
+      toast(el).querySelector<HTMLElement>("[data-test=toast-go-to-backups]");
+    const start = location.pathname;
+    for (const path of ["/backup", start]) {
+      history.replaceState(null, "", path);
+      dispatchEvent(new PopStateEvent("popstate"));
+      await expect.poll(() => goToBackups() !== null).toBe(path === start);
+      expect(toast(el).message).toBe(RAN_OUT_EN);
+    }
+    const goTo = goToBackups()!;
     expect(goTo?.textContent?.trim()).toBe(goToLabel("backup"));
     goTo.click();
     await expect.poll(() => location.pathname).toBe("/backup");

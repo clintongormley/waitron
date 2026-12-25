@@ -5,6 +5,7 @@ export const galicianProfile = {
   "action.confirm": "Confirma",
   "action.delete_warning": "Isto non se pode desfacer.",
   "action.download": "Descarga",
+  "action.download_size": "Descarga ({size})",
   "action.remove": "Retira",
   "action.replace": "Substitúe",
   "action.save": "Garda",
