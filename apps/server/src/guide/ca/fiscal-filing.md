@@ -58,9 +58,9 @@ factura completa, una factura rectificativa que la substitueix a nom del mateix 
 Només un administrador pot enviar l’esmena o el document rectificatiu. Si no ho ets, pots iniciar
 la sessió com a administrador des del cas. El servidor envia el document rectificatiu per correu
 electrònic o l’imprimeix automàticament. A **Avisos** veuràs si no s’ha pogut enviar, si ha fallat
-el correu o la impressió o si espera que s’engegui una impressora apagada. Per imprimir-lo en una
-caixa, obre’l a **Cerca un compte o tiquet**. Si és una factura completa, també la pots enviar
-a la impressora d’oficina o per correu electrònic.
+el correu o la impressió o si espera que s’engegui una impressora apagada. Per imprimir-lo o
+enviar-lo per correu electrònic des d’una caixa, obre’l a **Cerca un compte o tiquet**. Si és una
+factura completa, també la pots enviar a la impressora d’oficina.
 
 Si l’AEAT ha rebutjat una rectificació perquè tenia una data futura, el cas no demana cap dia.
 **Envia el tiquet rectificatiu** o, si corregeix una factura completa, **Envia la factura rectificativa**

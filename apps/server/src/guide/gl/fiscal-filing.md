@@ -59,9 +59,9 @@ a nome do mesmo cliente.
 Só un administrador pode enviar estas correccións. Desde o propio caso podes iniciar sesión
 como administrador. O servidor envía o documento por correo electrónico ou imprímeo
 automaticamente. En **Avisos** verás se non se puido enviar a substitución, se fallou o correo
-ou a impresión ou se está á espera dunha impresora desactivada en Waitron. Para imprimila nun punto de venda, ábrea
-en **Busca unha conta ou tícket**. Se é dunha factura completa, tamén podes enviala á
-impresora de oficina ou por correo electrónico.
+ou a impresión ou se está á espera dunha impresora desactivada en Waitron. Para imprimila ou enviala por correo
+electrónico desde un punto de venda, ábrea en **Busca unha conta ou tícket**. Se é dunha factura
+completa, tamén podes enviala á impresora de oficina.
 
 Se a AEAT rexeitou unha rectificación por levar unha data futura, o caso non pide ningún día:
 **Envía a substitución** volve emitir a rectificación, con data de hoxe.
