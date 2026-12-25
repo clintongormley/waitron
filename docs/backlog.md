@@ -150,17 +150,16 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   left open by A2371): in the minute after that box is set up, restored, promoted, switched or given a
   new producer's installation, over two with clocks wrong. The tax agency then refuses one restaurant's invoices. Only the guide warns.
   Asked of the owner, 2026-12-25: may new restaurants' codes get their own first letter? It would not cover two setups.
-- **A2361. Finish table gives back too little on a bill with a fixed amount off and no set menu** (left
-  open by A2350; fiscal, the owner lands it). With €3.33 off an €8.00 bill, a Water that never came
-  gives back €1.17. **Reopen bill** then **Cancel** gives back €2.00, as cancelling it before paying does.
-  A bill already corrected after a reopening, or with a free dish at another VAT rate, gives the right amount.
-  Also left: with 75% off a menu of a €6.00 Soup and a €10.00 main, neither can be refunded at Finish
-  table, though both together are worth €3.50, which **Reopen bill** gives back. A refund
-  that leaves a bill just covering an earlier receipted payment (€26.00 back from €41.80, €15.80
-  receipted) is also refused there when taking only some of its dishes off would leave less.
-  With two discounted set menus, the window can open with some dishes grey, and unticking and ticking
-  in another order can free them and change the refund (€5.50 or €10.00 on one €22.00 bill). It could
-  ask for the amounts once more after leaving out the grey dishes.
+- **A2361. Finish table can still give back the wrong amount on some discounted set menus** (fiscal,
+  the owner lands it). With 75% off a menu of a €6.00 Soup and a €10.00 main, both sent to the
+  kitchen, neither can be refunded at Finish table, because taking either off alone would leave money
+  owing. Both together are worth €3.50, which **Reopen bill** then **Cancel** gives back. A sent dish
+  can also be grey until another dish is chosen. Staff who answer it first keep it charged, and the
+  refund differs unless they go back to it: €15.00 or €1.00 on one €22.00 bill, and €5.50, €10.00 or
+  €6.25 on another. With 75% off the menu on a €6.75 bill, a Sirloin listed before the Soup opens
+  grey, and staff who do not go back to it give back €0.00, not €4.75. A dish never sent can also be left
+  out as the window opens, and stays grey until staff charge another dish or take one off: one €14.00 bill gives back €1.00,
+  where adding a Soup would give €7.00. The till could ask for the amounts once more after leaving dishes out.
 
 - **A2011: every receipt or invoice Waitron issues is printed or emailed** (fiscal, the owner lands
   it). In **Find a bill**, you can choose a full invoice for a sent Counter order before taking payment on a till that can take orders and payments. **A2298** remains open for parked, unsent Counter orders on phones. For those orders, an issued receipt or a till without order rights, make the receipt a full invoice after payment. Keep the delivery choice in the table menu until **Print the bill** offers it. Check the remaining final payments and delayed card answers. Left open by A2011

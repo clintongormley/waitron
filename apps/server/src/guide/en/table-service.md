@@ -676,7 +676,8 @@ If you’ve already refunded some or all of a dish, you see the amount returned 
 choices. Finish the table, then refund any remaining amount from the receipt.
 When you refund part of the whole bill, each paid dish shows its share.
 
-For a set menu, the amount beside each choice shows how much comes off the bill after what you’ve already chosen.
+For a set menu or a bill with a discount, the amount beside each choice shows how much comes off the bill after what you’ve already chosen.
+The amount to refund can go down when you take off another dish, because a set menu can lose its discount. If a choice is grey, choose for the other dishes first, then look at it again.
 Check the total before you choose **Cancel and refund**. If nothing comes back, choose **Cancel**.
 ✕ (**Close**) leaves the table open. For a dish you take off whose receipt is from today's business day,
 **Cancel and refund** needs **Take payments** of your own; nobody else's PIN can stand in for it. If

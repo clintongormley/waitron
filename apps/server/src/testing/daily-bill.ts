@@ -36,6 +36,8 @@ export interface DailyOptions {
   starterOnly?: boolean;
   /** The Daily's Hake in place of its Sirloin, sent but not served; the Water is served. */
   missingHake?: boolean;
+  /** A Special of the Soup and a Sea bass in place of the Daily, with a Red wine bottle for the Water. */
+  oneSpecial?: boolean;
   /** Serves nothing. */
   allMissing?: boolean;
   /** Serves only this dish. */
@@ -44,10 +46,18 @@ export interface DailyOptions {
   dish?: string | number;
   /** Two Special menus in place of the Daily, a Soup and a Sea bass each: `daily` is the first one's
    * discount and `second` the other's. `served` counts the dishes from 0 as the bill lists them:
-   * the Soups, both Sea bass, then the Waters. `thirdSoup` adds a Soup on no menu. */
-  twoSpecials?: { second?: number; served: number[]; thirdSoup?: boolean };
-  /** Takes the bill away, the Water at 21% VAT and the rest at 10%. */
+   * the Soups, both Sea bass, then the Waters. `thirdSoup` adds a Soup on no menu; `sirloin`
+   * makes the second menu a Daily, with a Sirloin for its Sea bass. */
+  twoSpecials?: {
+    second?: string | number;
+    served: number[];
+    thirdSoup?: boolean;
+    sirloin?: boolean;
+  };
+  /** Takes the bill away, the Water and any `wine` at 21% VAT and the rest at 10%. */
   waterAt21?: boolean;
+  /** Adds a Red wine bottle, at the Water's rate. */
+  wine?: boolean;
 }
 
 /** A served bill of a Soup, a Sirloin and a Water, the first two a Daily set menu, holding the
@@ -66,26 +76,30 @@ export async function dailyBill(
     bread = false,
     starterOnly = false,
     missingHake = false,
+    oneSpecial = false,
     allMissing = false,
     onlyServed,
     dish = 0,
     waterAt21 = false,
     twoSpecials,
+    wine = false,
   }: DailyOptions = {},
 ) {
   const spec = await setupSetMenuSpecVenue(db);
   const { venue } = spec;
   const { app, cookie, personId } = await specTillApp(spec);
   const ordinary = await addSpecDishesToFullMenu(spec);
-  const drink = daily === "comp" ? "Red wine bottle" : "Water";
+  const drink = daily === "comp" || oneSpecial ? "Red wine bottle" : "Water";
   const tableId = await venue.table(randomUUID());
   const table = await seatWithNoAllergies(venue, tableId);
   const { partyId, tabId } = table;
   if (waterAt21)
     await inTx(venue, async (tx) => {
-      await setTakeawayVatRate(tx, venue.productId(drink), "21.00");
+      for (const name of wine ? [drink, "Red wine bottle"] : [drink])
+        await setTakeawayVatRate(tx, venue.productId(name), "21.00");
       await tx.update(workingOrders).set({ dining: "takeaway" }).where(eq(workingOrders.id, tabId));
     });
+  const main = oneSpecial ? "Sea bass" : missingHake ? "Hake" : "Sirloin";
   const special = [ordinary.Soup, ordinary["Sea bass"]];
   const draft = await saveSetMenuDraft(
     venue,
@@ -93,16 +107,16 @@ export async function dailyBill(
     ...(twoSpecials
       ? [
           ...special,
-          ...special,
+          ...(twoSpecials.sirloin ? [ordinary.Soup, ordinary.Sirloin] : special),
           ...(twoSpecials.thirdSoup ? [ordinary.Soup] : []),
           ...(waters === "2" ? [venue.item(drink)] : []),
         ]
       : [
           ...(bread ? [ordinary.Soup, ordinary.Soup] : [ordinary.Soup]),
-          ...(starterOnly ? [] : [missingHake ? ordinary.Hake : ordinary.Sirloin]),
+          ...(starterOnly ? [] : [ordinary[main]]),
         ]
     )
-      .concat(venue.item(drink))
+      .concat(venue.item(drink), wine ? [venue.item("Red wine bottle")] : [])
       .map((menuItemId) => ({
         ...(bread && menuItemId === ordinary.Soup ? { extras: [spec.bread] } : {}),
         menuItemId,
