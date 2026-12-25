@@ -30,7 +30,14 @@ import { expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { saveCheckoutResult } from "./online-payment-result.js";
 import { claimAbandonedCapture, recordRefund } from "@waitron/payments";
-import { floorZones, billPayments, sales, workingOrderLines, workingOrders } from "@waitron/db";
+import {
+  floorZones,
+  partyTables,
+  billPayments,
+  sales,
+  workingOrderLines,
+  workingOrders,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { updateProduct, writeContentLanguages } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -53,6 +60,7 @@ import {
   reserveOnlinePayment,
   startOnlinePayment,
 } from "./online-payment.js";
+import { moveGuestDishes } from "./guest-payment-items.js";
 import type { TablePress } from "./customer-menu-public.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import "./errors.js";
@@ -455,6 +463,14 @@ it("keeps a discounted supplement with its set menu and accepts the whole set", 
   language = "ca";
   const refused = await pay("4.50", meat);
   expect(refused).toMatchObject({ error: { params: { dishName: "CA guest steak" } } });
+  await expect(
+    inTx(venue, async (tx) => {
+      await tx.delete(partyTables).where(eq(partyTables.partyId, bill.partyId));
+      const what = { kind: "dishes" as const, lines: [{ lineId: meat, quantity: 1 }] };
+      const now = venue.clock.now().instant;
+      await moveGuestDishes(tx, venue.cfg, testTradingAdmission(), billId, what, now, "en");
+    }),
+  ).rejects.toHaveProperty("params", { dishName: "Sirloin" });
   expect(await specRows(spec, billId)).toEqual(before);
   expect(await db.select().from(billPayments)).toEqual([]);
   expect(await pay("18.50", meat, soup)).toMatchObject({ payment: { amount: "18.50" } });
