@@ -11,6 +11,7 @@ import { expectNoA11yViolations } from "./widgets/test-helpers.js";
 const route = "/setup-api/cloud/sign-in/address-lookup";
 const staffEmailRoute = "/setup-api/cloud/sign-in/staff-email";
 const startRoute = "/setup-api/cloud/sign-in/start";
+const resultRoute = "/setup-api/cloud/result";
 const accountRoute = "/setup-api/cloud/sign-in/account";
 const tab = "bd185bdc-b7dd-4abb-991a-a9c3d613d38e";
 const suggestion = "Calle Mayor 1, Madrid";
@@ -1075,7 +1076,7 @@ it.each(["prepare", "demo"])(
       .toBe("Signed in to Waitron Cloud as owner@cloud.example.test.");
     expect(app!.shadowRoot!.textContent).not.toContain(adminDisplay.email);
     expect(requests.find(({ path }) => path === accountRoute)?.body).toEqual({ tab });
-  await expectNoA11yViolations(app!);
+    await expectNoA11yViolations(app!);
   },
 );
 
@@ -1135,4 +1136,60 @@ it("shows Cloud's step again when another account could not be asked for", async
     .poll(() => screen("cloud-sign-in")?.shadowRoot?.querySelector("[role=alert]")?.textContent)
     .toBe("Cloud sign-in didn’t finish.");
   expect(starts()).toHaveLength(1);
+});
+
+it.each([
+  ["signed in", true],
+  ["signed in and then pressed Skip", false],
+  ["came back from Cloud without signing in", false],
+])("says on the last page whether the box connected only to who %s", async (arrival, told) => {
+  sessionStorage.setItem("waitron-setup-cloud-tab", tab);
+  sessionStorage.setItem(
+    "waitron-setup-cloud-return",
+    JSON.stringify({ mode: "prepare", locale: "en", admin: adminDisplay, venue }),
+  );
+  sessionStorage.setItem(
+    "waitron-setup-cloud-result",
+    arrival.startsWith("signed in") ? "signed-in" : "cancelled",
+  );
+  const { api, requests } = wizardApi({
+    intercept: (path) => {
+      if (path === "/setup-api/status")
+        return Response.json({
+          provisioned: false,
+          environment: "preproduction",
+          needs: ["venue"],
+          cloudSignInAvailable: true,
+        });
+      if (path === "/setup-api/provision")
+        return Response.json({ provisioned: true, restarting: true });
+      if (path === resultRoute) return Response.json({ connected: "yes" });
+    },
+  });
+  app = new SetupApp();
+  app.api = api;
+  document.body.append(app);
+  const screen = (name: string) => app!.shadowRoot?.querySelector(`[data-test=screen-${name}]`);
+  const open = () => app!.shadowRoot?.querySelector("[data-test^=screen-]");
+  await expect.poll(open).toBeTruthy();
+  if (arrival.includes("Skip")) {
+    await expect.poll(() => screen("venue")).not.toBeNull();
+    dispatchSetupGoto(screen("venue")!, "cloud-sign-in");
+  }
+  if (!told) {
+    await expect.poll(() => screen("cloud-sign-in")).not.toBeNull();
+    dispatchSetupGoto(screen("cloud-sign-in")!, "venue");
+  }
+  await expect.poll(() => screen("venue")).not.toBeNull();
+  dispatchSetupGoto(screen("venue")!, "review");
+  await expect.poll(() => screen("review")).not.toBeNull();
+  dispatchProvisionRequested(screen("review")!);
+  await expect.poll(() => screen("done")).not.toBeNull();
+  const line = () =>
+    screen("done")!.shadowRoot!.querySelector("setup-done-cloud-line")?.shadowRoot?.textContent;
+  if (told) await expect.poll(line).toContain("Connected to Waitron Cloud.");
+  else {
+    expect(line()).toBeUndefined();
+    expect(requests.some(({ path }) => path === resultRoute)).toBe(false);
+  }
 });

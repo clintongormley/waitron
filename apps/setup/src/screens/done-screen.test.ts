@@ -123,6 +123,35 @@ afterEach(() => {
   cleanupWidgets();
 });
 
+describe("the Cloud line", () => {
+  const line = (el: SetupDoneScreen) => q(el, "setup-done-cloud-line");
+
+  it("follows the mode and comes before the box's own state, after a sign-in", async () => {
+    const cloudResult = vi.fn(async () => ({ connected: "yes" as const }));
+    const el = await mountDone(readySetupRoute, {
+      api: { ...apiWith(readySetupRoute), cloudResult } as unknown as SetupApi,
+      onboardingIntent: "prepare",
+      cloudSignedIn: true,
+    });
+    await expect
+      .poll(() => line(el)?.shadowRoot?.textContent?.trim())
+      .toBe("Connected to Waitron Cloud.");
+    expect(line(el)!.previousElementSibling?.className).toBe("mode");
+    expect(line(el)!.nextElementSibling).toBe(q(el, "[data-test=status]"));
+  });
+
+  it("is left out, and the box never asked, without a sign-in", async () => {
+    const cloudResult = vi.fn();
+    const el = await mountDone(readySetupRoute, {
+      api: { ...apiWith(readySetupRoute), cloudResult } as unknown as SetupApi,
+      onboardingIntent: "prepare",
+    });
+    await expect.poll(() => q(el, "[data-test=status]")?.textContent).toContain(READY_EN);
+    expect(line(el)).toBeNull();
+    expect(cloudResult).not.toHaveBeenCalled();
+  });
+});
+
 describe("setup-done-screen", () => {
   it("waits before the first restart read and measures the next wait from its answer", async () => {
     vi.useFakeTimers();

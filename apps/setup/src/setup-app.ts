@@ -1152,6 +1152,7 @@ export class SetupApp extends LitElement {
   @state() private emailError?: Message;
 
   @state() private cloudStaffEmailUnavailable = false;
+  @state() private cloudSignedIn = false;
   @state() private contactUrl?: string;
 
   @state() private mirrorJoin = false;
@@ -2205,6 +2206,7 @@ export class SetupApp extends LitElement {
       if (!this.isConnected || generation !== this.#rootGeneration) return;
       this.#rootBaseline = submitted;
       this.#rootScope?.commit(submitted);
+      this.cloudSignedIn = this.#cloudSignInTab !== undefined;
       if (cloudSignInTab) sessionStorage.removeItem("waitron-setup-cloud-signed-in");
       sessionStorage.removeItem("waitron-setup-cloud-return");
       this.recoveryPackPdf = result.recoveryPackPdf;
@@ -2890,6 +2892,7 @@ export class SetupApp extends LitElement {
     this.masterKey = undefined;
     this.masterKeyName = undefined;
     this.cloudStaffEmailUnavailable = false;
+    this.cloudSignedIn = false;
     this.contactUrl = undefined;
     this.provisionMessage = undefined;
     this.provisionCanRetry = false;
@@ -3464,6 +3467,7 @@ export class SetupApp extends LitElement {
           data-test="screen-done"
           .api=${this.api}
           .cloudStaffEmailUnavailable=${this.cloudStaffEmailUnavailable}
+          .cloudSignedIn=${this.cloudSignedIn}
           .mirrorJoin=${this.mirrorJoin}
           .serversUrl=${this.primaryServersUrl}
           .contactUrl=${this.contactUrl}

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { cloudFixture as fixture } from "../test/cloud-fixture.js";
 import { createCloudConnection } from "./cloud-client.js";
+import type { PreparedSetupAdmin } from "./cloud-sign-in.js";
 
 async function installedSignInFixture(setup = false, provisional = false, freshKey = false) {
   const callback = "https://box.waitron.test/cloud/pairing/callback";
@@ -919,7 +920,7 @@ it("starts again for another account with the same key and administrator, and a 
     const binding = { ...f.binding, kind: "setup" } as const;
     await signIn(f, setup, binding);
     const first = f.requests[0]!;
-    const held = vi.fn((saved: typeof setupAdmin | undefined) => saved!);
+    const held = vi.fn((saved: PreparedSetupAdmin | undefined) => saved!);
     const again = await setup.startSignIn(binding, f.authorize, held, true);
     expect(held).toHaveBeenCalledWith(setupAdmin);
     const query = new URL(again.authorizationUrl!).searchParams;

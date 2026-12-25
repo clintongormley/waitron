@@ -38,6 +38,8 @@ export const finishEn = {
   "done.heading": "Setup complete",
   "done.cloud_staff_email_unavailable": "Waitron Cloud staff email could not be confirmed.",
   "done.cloud_staff_email_link": "Open System → Email",
+  "done.cloud_connected.yes": "Connected to Waitron Cloud.",
+  "done.cloud_connected.no": "Couldn’t connect to Waitron Cloud.",
   "done.heading_rebuilt": "Rebuilt from your backup",
   "done.heading_restored": "Restored from your backup",
   "done.restored_open":
@@ -168,6 +170,8 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.cloud_staff_email_unavailable":
     "No se ha podido confirmar el correo del personal de Waitron Cloud.",
   "done.cloud_staff_email_link": "Abrir Sistema → Correo",
+  "done.cloud_connected.yes": "Conectado a Waitron Cloud.",
+  "done.cloud_connected.no": "No se ha podido conectar con Waitron Cloud.",
   "done.heading_rebuilt": "Reconstruido desde tu copia de seguridad",
   "done.heading_restored": "Restaurado desde tu copia de seguridad",
   "done.restored_open":
@@ -303,6 +307,8 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.cloud_staff_email_unavailable":
     "No s’ha pogut confirmar el correu del personal de Waitron Cloud.",
   "done.cloud_staff_email_link": "Obre Sistema → Correu",
+  "done.cloud_connected.yes": "Connectat a Waitron Cloud.",
+  "done.cloud_connected.no": "No s’ha pogut connectar amb Waitron Cloud.",
   "done.heading_rebuilt": "Reconstruït des de la còpia de seguretat",
   "done.heading_restored": "Restaurat des de la còpia de seguretat",
   "done.restored_open":

@@ -35,6 +35,7 @@ import "@waitron/ui/src/components/wt-input.js";
 import { currentLocale, format, passwordVisibility, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import "../widgets/box-label.js";
+import "./done-cloud-line.js";
 
 const HEADINGS = {
   none: "done.heading",
@@ -182,6 +183,7 @@ export class SetupDoneScreen extends LitElement {
   @state() private packContinued = false;
 
   @property({ type: Boolean }) cloudStaffEmailUnavailable = false;
+  @property({ type: Boolean }) cloudSignedIn = false;
   @property() onboardingIntent?: "demo" | "prepare" | "live";
 
   /** Which restore ran, if one did: each re-issues the server's certificate for this machine's
@@ -795,6 +797,7 @@ export class SetupDoneScreen extends LitElement {
           ? nothing
           : html`<div class="mode">${modePill(this.onboardingIntent, "mode-indicator")}</div>`
       }
+      ${this.cloudSignedIn ? html`<setup-done-cloud-line .api=${this.api}></setup-done-cloud-line>` : nothing}
       <p class="intro restart-status" data-test="status" role="status">
         ${checking ? html`<wt-spinner decorative size="sm"></wt-spinner>` : nothing} ${message}
       </p>
