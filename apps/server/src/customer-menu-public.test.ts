@@ -1494,6 +1494,23 @@ it("accepts collection payment presses only from the public site with the order 
   const part = { ...table, what: { kind: "amount" }, receipt: { kind: "none" } };
   expect((await pay({ table: part })).status).toBe(200);
   expect(writePayment).toHaveBeenLastCalledWith(visit, { submissionId, table: part }, origin);
+  const pick = { lineId: table.billId, quantity: 0.125 };
+  const dishes = (lines: unknown) => ({ ...table, what: { kind: "dishes", lines } });
+  for (const lines of [
+    null,
+    [],
+    [pick, pick],
+    [null],
+    [{ ...pick, quantity: 0 }],
+    [{ ...pick, quantity: 1.0001 }],
+    [{ ...pick, lineId: "wrong" }],
+    [{ ...pick, price: 1 }],
+  ])
+    expect((await pay({ table: dishes(lines) })).status).toBe(400);
+  const selection = dishes([pick]);
+  expect((await pay({ table: { ...selection, receipt: { kind: "printed" } } })).status).toBe(400);
+  expect((await pay({ table: selection })).status).toBe(200);
+  expect(writePayment).toHaveBeenLastCalledWith(visit, { submissionId, table: selection }, origin);
   writePayment.mockResolvedValueOnce(null);
   const busy = await post({ body: "{}" }, stop);
   expect(busy.status).toBe(503);

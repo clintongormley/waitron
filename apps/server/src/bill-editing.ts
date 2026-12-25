@@ -119,9 +119,12 @@ export async function requireBillEditors(
   billIds: readonly string[],
   operatorId: string | null,
   expected: BillEditExpected[],
+  mode?: "guest-payment",
 ): Promise<BillEditState[]> {
   const { wanted, edits } = await readExpectedBillEdits(tx, billIds, expected);
-  const conflicts = edits.filter((edit) => edit.editorId !== null && edit.editorId !== operatorId);
+  const conflicts = edits.filter(
+    (edit) => mode !== "guest-payment" && edit.editorId !== null && edit.editorId !== operatorId,
+  );
   if (conflicts.length > 0) throw editorConflict(conflicts[0]!, conflicts);
   for (const [index, edit] of edits.entries()) requireExpectedState(edit, wanted[index]!);
   return edits;

@@ -652,9 +652,9 @@ export async function issueIfFullyPaid(
 export async function issueHeldBill(
   tx: Transaction,
   deps: TillSaleDeps,
-  cfg: DeviceRequestConfig,
+  cfg: TradingContext & Pick<DeviceRequestConfig | CustomerPaymentConfig, "origin">,
   workingOrderId: string,
-  operatorId: string,
+  operatorId: string | undefined,
   options: Pick<IssueOptions, "paymentUnderWay"> = {},
 ): Promise<TillSaleResult | null> {
   if (await billHasUnsent(tx, workingOrderId)) return null;
@@ -668,15 +668,21 @@ export async function issueHeldBill(
         latest === undefined || row.receivedAt! >= latest.receivedAt! ? row : latest,
       undefined,
     );
-  const useCaller = completing === undefined || completing.source === "customer";
-  return issueIfFullyPaid(
+  const staff = completing?.source === "customer" ? undefined : completing;
+  const issuer: DeviceRequestConfig | CustomerPaymentConfig = staff
+    ? { ...cfg, origin: storedDeviceOrigin(staff) }
+    : cfg.origin.source === "device"
+      ? { ...cfg, origin: cfg.origin }
+      : { ...cfg, origin: cfg.origin, customerPayment: null };
+  const issued = await issueWhenFullyPaid(
     tx,
     deps,
-    useCaller ? cfg : { ...cfg, origin: storedDeviceOrigin(completing) },
+    issuer,
     workingOrderId,
-    useCaller ? operatorId : paymentStaffId(completing),
+    staff ? paymentStaffId(staff) : operatorId,
     { moneyMoved: true, datedByLatestAcceptance: true, ...options },
   );
+  return issued.invoice;
 }
 export async function recordBillDrawerPayment(
   tx: Transaction,
@@ -787,8 +793,8 @@ export async function completeBillPayment(
     })
     .where(eq(billPayments.id, billPaymentId))
     .returning();
-  if (payment!.source === "customer")
-    return completeCustomerPayment(cfg, payment!, (customer) =>
+  if (payment!.source === "customer") {
+    const result = await completeCustomerPayment(cfg, payment!, (customer) =>
       issueOrSettleWhenFullyPaid(tx, deps, customer, payment!.workingOrderId, undefined, {
         moneyMoved: true,
         paymentUnderWay: true,
@@ -796,6 +802,12 @@ export async function completeBillPayment(
         received: payment!.receivedAt!,
       }),
     );
+    if (payment!.phoneId !== null) {
+      const items = await itemsPaymentSource(tx, payment!);
+      if (items) await issueHeldSource(tx, deps, cfg, payment!, items.sourceId);
+    }
+    return result;
+  }
   // Recovery files under the device that took the payment, whoever completes it.
   const takenAt = { ...cfg, origin: storedDeviceOrigin(payment!) };
   const printers = printerLookup(tx, takenAt.origin);
@@ -887,14 +899,8 @@ async function putItemsBack(
   const moved = items.alone && (await movedItemsBack(tx, cfg, failed, items.sourceId));
   if (!moved) await issueHeldSource(tx, deps, cfg, failed, items.sourceId);
 }
-/**
- * Issues the bill Pay for items held back for `payment` if its own payments now cover it, as
- * {@link issueHeldBill}: under the source's latest non-advance payment if taken by staff,
- * else `payment`'s device and person. With money moved, so an advance's correction opened while the
- * card was collected makes the invoice wait (closing it issues the bill) rather than undo a card
- * already captured. A copied source still awaiting staff's answer is issued only when `payment` was
- * received.
- */
+// A copied source awaiting staff's answer may issue only after capture. The dish payer's
+// receipt choice belongs to the moved dishes alone.
 async function issueHeldSource(
   tx: Transaction,
   deps: TillSaleDeps,
@@ -905,9 +911,15 @@ async function issueHeldSource(
   await issueHeldBill(
     tx,
     deps,
-    { ...cfg, origin: storedDeviceOrigin(payment) },
+    {
+      ...cfg,
+      origin:
+        payment.source === "customer"
+          ? { source: "customer", deviceId: null }
+          : storedDeviceOrigin(payment),
+    },
     sourceId,
-    paymentStaffId(payment),
+    payment.source === "customer" ? undefined : paymentStaffId(payment),
     payment.state === "received" ? { paymentUnderWay: true } : {},
   );
 }
@@ -930,10 +942,14 @@ async function movedItemsBack(
       try {
         await withSentOrderOpen(tx, sourceId, async () => {
           await moveOrderLines(tx, cfg, billId, sourceId, undefined, {
-            actorId: paymentStaffId(failed),
+            ...(failed.source === "customer" ? {} : { actorId: paymentStaffId(failed) }),
             discounts: "undo",
           });
-          await bumpRevision(tx, [sourceId, billId]);
+          await bumpRevision(
+            tx,
+            [sourceId, billId],
+            failed.source === "customer" ? "fixed-online-allowed" : undefined,
+          );
           await tx
             .update(workingOrders)
             .set({ status: "abandoned" })

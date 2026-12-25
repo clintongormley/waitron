@@ -1,3 +1,5 @@
+import { compareDecimal } from "@waitron/shared";
+import { billPaymentTotal, fundsOf, readHeld, receivedHoldsMoney } from "./bill-payment-rows.js";
 import { setBillRequest } from "./bill-request.js";
 import type { FloorAnnotator } from "@waitron/module";
 import { guestBillBalance, guestTableHeader } from "./guest-table.js";
@@ -288,9 +290,10 @@ async function guestBills(
   departureNumber: number,
   onlyBill?: string,
 ) {
-  return tx
+  const rows = await tx
     .select({
       billId: workingOrders.id,
+      itemsPaidFrom: workingOrders.itemsPaidFrom,
       number: workingOrders.billNumber,
       name: workingOrders.billName,
       paid: sql<boolean>`${workingOrders.status} = 'settled'`.mapWith(Boolean),
@@ -313,6 +316,18 @@ async function guestBills(
       ),
     )
     .orderBy(workingOrders.billNumber);
+  const bills = [];
+  for (const { itemsPaidFrom, ...bill } of rows) {
+    if (itemsPaidFrom !== null) {
+      const { held, advances } = await readHeld(tx, [bill.billId]);
+      if (held.some(receivedHoldsMoney)) {
+        const total = await billPaymentTotal(tx, bill.billId, advances);
+        if (compareDecimal(fundsOf(bill.billId, total, held).received, total) >= 0) continue;
+      }
+    }
+    bills.push(bill);
+  }
+  return bills;
 }
 
 async function currentTable(tx: Transaction, partyId: string, scanned: string) {

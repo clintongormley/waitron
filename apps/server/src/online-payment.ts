@@ -1,4 +1,5 @@
 import { readOfferedReceiptLanguages } from "./venue-locale.js";
+import { earlierItemsBill } from "./pay-for-items.js";
 import { reopenedColumn } from "./reopened-party-guard.js";
 import { refusePaymentInFlight } from "./working-order-edit-state.js";
 import { storeSentReceiptLanguage } from "./till-sale.js";
@@ -23,11 +24,12 @@ import {
 } from "./online-payment-result.js";
 import { randomUUID } from "node:crypto";
 import { type BillPaymentsLoopDeps, settleFromProviderRow } from "./bill-payments-loop.js";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 import {
   type Database,
   type Transaction,
   billPayments,
+  tableExists,
   workingOrders,
   withTransaction,
 } from "@waitron/db";
@@ -64,11 +66,17 @@ import {
 import {
   GuestPaymentRefusal,
   payingPhone,
-  paymentInProgress,
+  refusePendingPhonePayment,
   type PaymentVisit,
 } from "./guest-payment.js";
 import { money, ZERO, confirmAllocation, invalid, MONEY } from "./bill-allocation.js";
-import { fundsOf, readBillFigures, readHeld, refuseBillHoldingMoney } from "./bill-payment-rows.js";
+import {
+  billPaymentTotal,
+  fundsOf,
+  readBillFigures,
+  readHeld,
+  refuseBillHoldingMoney,
+} from "./bill-payment-rows.js";
 import { paidOnOldBox, refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { fingerprint } from "./parties.js";
 import { withIssuanceTransaction } from "@waitron/core";
@@ -78,6 +86,8 @@ import type { BillPaymentDeps } from "./bill-payment-types.js";
 import type { TradingContext } from "./trading-context.js";
 import type { Decimal } from "@waitron/shared";
 
+import { moveGuestDishes, type DishSelection } from "./guest-payment-items.js";
+
 type OnlinePayment = {
   visit?: PaymentVisit;
   workingOrderId: string;
@@ -85,7 +95,7 @@ type OnlinePayment = {
   applied: Decimal;
   tip: Decimal;
   receiptEmail: string | null;
-  what?: "amount" | "everything";
+  what?: "amount" | "everything" | DishSelection;
 };
 
 function matchingPayment(
@@ -117,7 +127,8 @@ export async function reserveOnlinePayment(
     deps.db,
     async (tx) => {
       const { nodeId } = cfg;
-      const { workingOrderId, submissionId, applied, tip, receiptEmail } = request;
+      let { workingOrderId } = request;
+      const { submissionId, applied, tip, receiptEmail } = request;
       // The collection email belongs to the order and is erased on abandonment.
       const { visit } = request;
       const ownReceipt = !!visit && receiptEmail !== null;
@@ -127,10 +138,15 @@ export async function reserveOnlinePayment(
         ...(visit && {
           receiptEmail,
           pass: visit.pass,
+          ...(typeof request.what === "object" && { workingOrderId }),
           language: visit.language,
           what: request.what ?? "everything",
         }),
       });
+      if (visit && typeof request.what === "object") {
+        const earlier = await earlierItemsBill(tx, workingOrderId, submissionId);
+        if (earlier) workingOrderId = earlier.billId;
+      }
       const previous = await findSubmission(tx, workingOrderId, submissionId);
       if (previous.payment || previous.refund) {
         const row = matchingPayment(previous, workingOrderId, print);
@@ -153,15 +169,19 @@ export async function reserveOnlinePayment(
       const reading = deps.clock.now();
       await checkTradingFor(tx, deps, cfg, reading);
       const phoneId = visit ? await payingPhone(tx, visit, reading.instant, workingOrderId) : null;
-      const [order] = await tx
-        .select({
-          source: workingOrders.source,
-          reopened: reopenedColumn,
-          revision: workingOrders.revision,
-          receiptLocale: workingOrders.receiptLocale,
-        })
-        .from(workingOrders)
-        .where(eq(workingOrders.id, workingOrderId));
+      const readOrder = async (id: string) =>
+        (
+          await tx
+            .select({
+              source: workingOrders.source,
+              reopened: reopenedColumn,
+              revision: workingOrders.revision,
+              receiptLocale: workingOrders.receiptLocale,
+            })
+            .from(workingOrders)
+            .where(eq(workingOrders.id, id))
+        )[0];
+      let order = await readOrder(workingOrderId);
       if (!visit && order?.source !== "customer")
         throw new AppError("working_order.not_found", { workingOrderId });
       await requireOpenBill(tx, workingOrderId);
@@ -178,15 +198,36 @@ export async function reserveOnlinePayment(
       if (!MONEY.test(applied)) throw invalid("applied");
       if (!MONEY.test(tip)) throw invalid("tip");
       const { held, advances } = await readHeld(tx, [workingOrderId]);
-      const figures = await readBillFigures(tx, workingOrderId, advances);
-      const funds = fundsOf(workingOrderId, figures.meal, held);
+      let figures = await readBillFigures(tx, workingOrderId, advances);
+      let funds = fundsOf(workingOrderId, figures.meal, held);
       let amount = figures.meal;
       if (phoneId) {
-        const pending = held.find(({ row }) => row.phoneId === phoneId && row.state === "pending");
-        if (pending) await paymentInProgress(tx, pending.row.id);
-        amount = money(
-          subtractDecimal(subtractDecimal(funds.total, funds.received), funds.reserved),
-        );
+        await refusePendingPhonePayment(tx, phoneId);
+        const covered = addDecimal(funds.received, funds.reserved);
+        const owed = money(subtractDecimal(funds.total, covered));
+        amount = owed;
+        if (typeof request.what === "object") {
+          if (!ownReceipt) throw new GuestPaymentRefusal(409, "payment.receipt_needed");
+          workingOrderId = await moveGuestDishes(
+            tx,
+            cfg,
+            deps.admission,
+            workingOrderId,
+            request.what,
+          );
+          if (workingOrderId !== request.workingOrderId) {
+            order = await readOrder(workingOrderId);
+            const remaining = await billPaymentTotal(tx, request.workingOrderId, advances);
+            figures = await readBillFigures(tx, workingOrderId, advances);
+            amount = money(figures.meal);
+            if (compareDecimal(remaining, covered) < 0 || compareDecimal(amount, applied) !== 0)
+              throw new GuestPaymentRefusal(409, "payment.amount_changed", {
+                owed,
+                toBill: amount,
+              });
+            funds = fundsOf(workingOrderId, amount, []);
+          }
+        }
         if (
           request.what === "amount" &&
           compareDecimal(applied, ZERO) > 0 &&
@@ -293,7 +334,11 @@ const tablePaymentRefusals = new Set<ErrorCode>([
 // A timed-out write may still commit. Only a saved request can answer "waiting".
 const SAVE_MS = 4000;
 
-export async function startOnlinePayment(
+export async function startOnlinePayment(...args: Parameters<typeof startCheckout>) {
+  return (await startCheckout(...args))?.result ?? null;
+}
+
+async function startCheckout(
   deps: BillPaymentDeps,
   cfg: TradingContext,
   request: OnlinePayment,
@@ -306,6 +351,12 @@ export async function startOnlinePayment(
     null,
   ).catch((error: unknown) => {
     // Only a refusal before checkout can free the phone to submit a new payment.
+    if (
+      typeof request.what === "object" &&
+      error instanceof AppError &&
+      error.code === "bill.reopened"
+    )
+      throw new GuestPaymentRefusal(409, "bill.closed", { billId: request.workingOrderId });
     if (request.visit && error instanceof AppError && tablePaymentRefusals.has(error.code))
       throw new GuestPaymentRefusal(409, error.code);
     throw error;
@@ -327,7 +378,7 @@ export async function startOnlinePayment(
     if (saved!.state !== "initiated" || saved!.externalRef !== null || saved!.cancelRequestedAt)
       return waiting;
     const due = () =>
-      onlinePaymentDue(deps.db, request.workingOrderId, deps.clock.now().instant, saved!.id);
+      onlinePaymentDue(deps.db, saved!.workingOrderId, deps.clock.now().instant, saved!.id);
     if (await due()) return waiting;
     const input = { paymentRef, amount: addDecimal(request.applied, request.tip), currency: "EUR" };
     const result = await (
@@ -389,7 +440,7 @@ export async function startOnlinePayment(
   }
 
   const work = created ? whileCreating(deps.db, paymentRef, checkout) : checkout();
-  return (await answerWithin(work, 500, waiting)) ?? waiting;
+  return { paymentRef, result: (await answerWithin(work, 500, waiting)) ?? waiting };
 }
 
 async function answerWithin<T, W>(work: Promise<T>, ms: number, waiting: W) {
@@ -610,11 +661,21 @@ export async function phonePayments(
   phoneId: string,
   now: Date,
 ) {
+  if (!(await tableExists(tx, "payments"))) return [];
   const rows = await publicPayments(tx).where(
     and(
       eq(payments.provider, ONLINE_PAYMENT_PROVIDER),
       eq(payments.source, "customer"),
-      eq(payments.workingOrderId, billId),
+      or(
+        eq(payments.workingOrderId, billId),
+        inArray(
+          payments.workingOrderId,
+          tx
+            .select({ id: workingOrders.id })
+            .from(workingOrders)
+            .where(eq(workingOrders.itemsPaidFrom, billId)),
+        ),
+      ),
       eq(billPayments.phoneId, phoneId),
     ),
   );
@@ -691,7 +752,7 @@ export function collectionPaymentWriter(
     if ("error" in order) return { status: order.status, error: { code: order.error, params: {} } };
     const { workingOrderId, receiptEmail, payBy } = order;
     const start = "submissionId" in press;
-    const saved = (condition: ReturnType<typeof eq>) =>
+    const saved = (condition: ReturnType<typeof eq>, paymentRef?: string) =>
       deps.db
         .select({
           paymentId: payments.paymentRef,
@@ -705,7 +766,9 @@ export function collectionPaymentWriter(
           and(
             eq(payments.provider, ONLINE_PAYMENT_PROVIDER),
             eq(payments.source, "customer"),
-            eq(payments.workingOrderId, workingOrderId),
+            paymentRef
+              ? eq(payments.paymentRef, paymentRef)
+              : eq(payments.workingOrderId, workingOrderId),
             condition,
           ),
         )
@@ -713,7 +776,7 @@ export function collectionPaymentWriter(
     const savedOnly = order.expired || order.copied;
     if (!start && order.expired)
       return { status: 410, error: { code: "order.closed", params: {} } };
-    let result;
+    let checkout;
     try {
       if (start) {
         const request = {
@@ -722,7 +785,7 @@ export function collectionPaymentWriter(
           submissionId: press.submissionId,
           applied: decimal("table" in press ? press.table.toBill : press.expectedTotal),
           ...(table && {
-            what: table.what.kind,
+            what: table.what.kind === "dishes" ? table.what : table.what.kind,
             visit: {
               ring,
               pass: key,
@@ -740,7 +803,7 @@ export function collectionPaymentWriter(
           const { applied, tip } = request;
           if (!matchingPayment(previous, workingOrderId, fingerprint({ applied, tip })))
             return { status: 409, error: { code: "submission.id_reused", params: {} } };
-        } else result = await startOnlinePayment(deps, deps.cfg, request, provider, origin);
+        } else checkout = await startCheckout(deps, deps.cfg, request, provider, origin);
       }
     } catch (error) {
       if (error instanceof GuestPaymentRefusal)
@@ -751,6 +814,10 @@ export function collectionPaymentWriter(
         (error.code === "bill.payments_received" || error.code === "working_order.not_open")
       )
         return { status: 409, error: { code: "bill.closed", params: { billId: workingOrderId } } };
+      if (table && hasCode(error, "set_menu.moves_with_set_menu"))
+        return { status: 409, error: { code: error.code, params: error.params } };
+      if (table?.what.kind === "dishes" && error.code === "order.payment_in_flight")
+        return { status: 409, error: { code: "bill.payment_in_progress", params: {} } };
       if (table && ["bill.refund_in_progress", "order.payment_in_flight"].includes(error.code))
         return { status: 409, error: { code: error.code, params: { billId: workingOrderId } } };
       if (hasCode(error, "bill.allocation_changed")) {
@@ -804,11 +871,12 @@ export function collectionPaymentWriter(
         return { status: 409, error: { code: error.code, params: {} } };
       throw error;
     }
-    if (result === null) return null;
+    if (checkout === null) return null;
     const [row] = await saved(
       start
         ? eq(billPayments.submissionId, press.submissionId)
         : eq(payments.paymentRef, press.paymentId),
+      checkout?.paymentRef,
     );
     if (!row) return { status: 401, error: { code: "pass.invalid", params: {} } };
     if (
@@ -822,7 +890,7 @@ export function collectionPaymentWriter(
       await withTransaction(deps.db, (tx) =>
         leaveCollection(tx, workingOrderId, deps.clock.now().instant),
       );
-    const pending = result?.state === "pending" ? result : null;
+    const pending = checkout?.result.state === "pending" ? checkout.result : null;
     return {
       payment: {
         paymentId: row.paymentId,

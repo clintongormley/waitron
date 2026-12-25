@@ -1,3 +1,4 @@
+import { GuestPaymentRefusal } from "./guest-payment.js";
 import { refuseClosedCharge } from "./missing-reader-charge.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
@@ -19,9 +20,10 @@ import {
 import {
   guardBillParty,
   guardPathParty,
-  moveDishes,
+  moveOrderDishes,
   refuseClosedBill,
-  type BillCommand,
+  type MoveConfig,
+  type MoveCommand,
 } from "./bill-actions.js";
 import { invalid, money, previewAllocation } from "./bill-allocation.js";
 import { readBillEditState, requireBillEditors } from "./bill-editing.js";
@@ -75,7 +77,7 @@ import { refuseSourcesNotClosing } from "./bill-reopen-close.js";
 import { readTabLines, type TabLine } from "./stored-order-lines.js";
 import type { TillSaleResult } from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
-import type { DeviceRequestConfig, OriginConfig } from "./trading-context.js";
+import type { DeviceRequestConfig } from "./trading-context.js";
 import { withTransactionUndone, withWriteUndone } from "./undone-write.js";
 import {
   assertDistinctTransferLines,
@@ -113,10 +115,12 @@ async function readPicks(
   tx: Transaction,
   billId: string,
   picks: readonly ItemPick[],
+  guest: boolean,
 ): Promise<PickedLine[]> {
   const rows = await tx
     .select({
       id: workingOrderLines.id,
+      name: workingOrderLines.name,
       lineNo: workingOrderLines.lineNo,
       parentLineId: workingOrderLines.parentLineId,
       setMenuRole: workingOrderLines.setMenuRole,
@@ -146,8 +150,13 @@ async function readPicks(
     priceQuantity: thousandthsToDecimal(row.priceQuantity),
     unitPrecision: row.unitPrecision,
   });
-  const chosen = picks.map((pick) => {
+  const lineIds: string[] = [];
+  const chosen = picks.flatMap((pick) => {
     const row = byId.get(pick.lineId);
+    if (!row && guest) {
+      lineIds.push(pick.lineId);
+      return [];
+    }
     if (row === undefined)
       throw new AppError("tab.line_not_found", { tabId: billId, lineId: pick.lineId });
     if (row.parentLineId !== null)
@@ -158,22 +167,34 @@ async function readPicks(
     billId,
     chosen.map(({ row }) => row),
   );
-  const picked = chosen.map(({ row, quantity }): PickedLine => {
-    const extras =
-      quantity === undefined
-        ? null
-        : checkLinePart(billId, asPart(row), quantity, (extrasOf.get(row.id) ?? []).map(asPart), {
-            splitExtras: true,
-          });
-    if (quantity === undefined || extras === null) return { id: row.id, lineNo: row.lineNo };
-    return { id: row.id, lineNo: row.lineNo, part: quantity };
+  const picked = chosen.flatMap<PickedLine>(({ row, quantity }) => {
+    try {
+      const extras =
+        quantity === undefined
+          ? null
+          : checkLinePart(billId, asPart(row), quantity, (extrasOf.get(row.id) ?? []).map(asPart), {
+              splitExtras: true,
+            });
+      if (quantity === undefined || extras === null) return { id: row.id, lineNo: row.lineNo };
+      return { id: row.id, lineNo: row.lineNo, part: quantity };
+    } catch (error) {
+      if (!guest || !isAppError(error) || error.code !== "tab.transfer_quantity_invalid")
+        throw error;
+      lineIds.push(row.id);
+      return [];
+    }
   });
+  if (lineIds.length) throw new GuestPaymentRefusal(409, "payment.dishes_taken", { lineIds });
   const ids = new Set(picked.map((line) => line.id));
   const wholePickIds = picked.flatMap((line) => (line.part === undefined ? [line.id] : []));
   const whole = new Set(wholePickIds);
   // Adding a menu also moves its dishes, so check the current membership inside the move.
   for (const [id, dishes] of dishesOf) {
     const menu = byId.get(id);
+    if (guest && dishes.some((dish) => !whole.has(dish.id))) {
+      const part = dishes.find((dish) => ids.has(dish.id));
+      if (part) throw new AppError("set_menu.moves_with_set_menu", { dishName: part.name });
+    }
     if (
       menu?.setMenuRole !== "set_menu" ||
       ids.has(id) ||
@@ -260,11 +281,11 @@ async function namingDiscountsAsBefore<T>(
  */
 export async function moveItemsToNewBill(
   tx: Transaction,
-  cfg: OriginConfig,
+  cfg: MoveConfig,
   fromBillId: string,
   picks: readonly ItemPick[],
-  command: BillCommand & { expectedEdits: BillEditExpected[]; admission: TradingAdmission },
-  sale: { deps: TillSaleDeps; cfg: DeviceRequestConfig },
+  command: MoveCommand & { expectedEdits: BillEditExpected[]; admission: TradingAdmission },
+  sale: { deps: TillSaleDeps; cfg: DeviceRequestConfig } | null,
   options: { holdSourceInvoice?: boolean; sentOrder?: boolean; mealEndedBy?: string } = {},
 ): Promise<{ billId: string; invoice?: TillSaleResult }> {
   if (picks.length === 0) throw new AppError("sale.empty_basket", {});
@@ -278,7 +299,7 @@ export async function moveItemsToNewBill(
     async () => {
       const path = await guardPathParty(tx, fromBillId, command, { bump: false });
       refuseClosedBill(fromBillId, path.status);
-      const picked = await readPicks(tx, fromBillId, picks);
+      const picked = await readPicks(tx, fromBillId, picks, command.operatorId === null);
       const parts = picked.flatMap((line) =>
         line.part === undefined ? [] : [{ lineNo: line.lineNo, quantity: line.part }],
       );
@@ -289,23 +310,29 @@ export async function moveItemsToNewBill(
       const lineIds = picked.map((line) =>
         line.part === undefined ? line.id : split.get(line.id)!.id,
       );
-      return moveDishes(tx, cfg, fromBillId, null, lineIds, command, { tellKitchen: false });
+      return moveOrderDishes(tx, cfg, fromBillId, null, lineIds, command, { tellKitchen: false });
     },
     options.sentOrder,
   );
   const ofSource = (
-    column: typeof workingOrders.receiptLocale | typeof workingOrders.collectedAt,
+    column:
+      | typeof workingOrders.receiptLocale
+      | typeof workingOrders.collectedAt
+      | typeof workingOrders.source
+      | typeof workingOrders.deviceId,
   ) =>
     sql`(${tx.select({ value: column }).from(workingOrders).where(eq(workingOrders.id, fromBillId))})`;
   await tx
     .update(workingOrders)
     .set({
       itemsPaidFrom: fromBillId,
+      source: ofSource(workingOrders.source),
+      deviceId: ofSource(workingOrders.deviceId),
       receiptLocale: ofSource(workingOrders.receiptLocale),
       collectedAt: ofSource(workingOrders.collectedAt),
     })
     .where(eq(workingOrders.id, billId));
-  if (options.holdSourceInvoice === true) {
+  if (options.holdSourceInvoice === true || command.operatorId === null || sale === null) {
     // Another action on the source can still issue it while the card is collected; a declined card
     // then leaves the items on their own bill (`putItemsBack`), which keeps the money consistent.
     await refuseCoveredWhileInvoiceRefused(tx, fromBillId);

@@ -1,7 +1,7 @@
 import type { KeyRing } from "@waitron/credentials";
-import type { Transaction } from "@waitron/db";
+import { billPayments, type Transaction } from "@waitron/db";
 import { payments } from "@waitron/payments";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { resolveVisit } from "./guest-visit.js";
 
 export type PaymentVisit = { ring: KeyRing; pass: string; language: string | undefined };
@@ -10,7 +10,7 @@ export class GuestPaymentRefusal extends Error {
   constructor(
     readonly status: 401 | 409 | 410,
     readonly code: string,
-    readonly params: Record<string, string> = {},
+    readonly params: Record<string, string | string[]> = {},
   ) {
     super(code);
   }
@@ -26,10 +26,12 @@ export async function payingPhone(tx: Transaction, visit: PaymentVisit, now: Dat
   return resolved.phoneId;
 }
 
-export async function paymentInProgress(tx: Transaction, id: string) {
+export async function refusePendingPhonePayment(tx: Transaction, phoneId: string) {
   const [saved] = await tx
     .select({ paymentId: payments.paymentRef })
     .from(payments)
-    .where(eq(payments.billPaymentId, id));
-  throw new GuestPaymentRefusal(409, "payment.in_progress", saved!);
+    .innerJoin(billPayments, eq(payments.billPaymentId, billPayments.id))
+    .where(and(eq(billPayments.phoneId, phoneId), eq(billPayments.state, "pending")))
+    .limit(1);
+  if (saved) throw new GuestPaymentRefusal(409, "payment.in_progress", saved);
 }
