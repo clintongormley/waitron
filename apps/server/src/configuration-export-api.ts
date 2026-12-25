@@ -26,6 +26,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "management.request_invalid": 400,
   "configuration_export.menu_changed": 409,
   "configuration_export.source_invalid": 500,
+  "configuration_export.too_large": 413,
 };
 const run = createErrorBoundary(STATUS, "configuration_export.failed");
 
@@ -154,7 +155,7 @@ export function mountConfigurationExportApi(
       );
       const artifact = await artifactReady;
       if (artifact.length > MAX_CONFIGURATION_UPLOAD_BYTES)
-        throw new AppError("configuration_export.source_invalid", { field: "artifact" });
+        throw new AppError("configuration_export.too_large", {});
       c.header("content-type", "application/octet-stream");
       c.header("content-disposition", 'attachment; filename="waitron-configuration.enc"');
       c.header("cache-control", "no-store");

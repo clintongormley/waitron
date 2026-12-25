@@ -333,7 +333,7 @@ describe("configuration export API", () => {
 
   it.each([
     { size: "exactly at", over: 0, status: 200 },
-    { size: "one byte over", over: 1, status: 500 },
+    { size: "one byte over", over: 1, status: 413 },
   ])("answers $status to a file $size setup's upload limit", async ({ over, status }) => {
     encoding.length = MAX_CONFIGURATION_UPLOAD_BYTES + over;
     try {
@@ -345,10 +345,12 @@ describe("configuration export API", () => {
       expect(response.status).toBe(status);
       if (over === 0)
         expect((await response.arrayBuffer()).byteLength).toBe(MAX_CONFIGURATION_UPLOAD_BYTES);
-      else
+      else {
+        expect(response.headers.get("content-disposition")).toBeNull();
         expect(await response.json()).toEqual({
-          error: { code: "configuration_export.source_invalid", params: { field: "artifact" } },
+          error: { code: "configuration_export.too_large", params: {} },
         });
+      }
     } finally {
       encoding.length = undefined;
     }

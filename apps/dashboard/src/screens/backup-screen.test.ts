@@ -2025,6 +2025,22 @@ describe("backup-screen failures and edit-mode prefill", () => {
     expect(q(el, "[data-test=configuration-export]")!.hasAttribute("disabled")).toBe(false);
   });
 
+  it("says that a configuration export is too large, without blaming the fields", async () => {
+    const api = stubApi({
+      exportConfiguration: vi
+        .fn()
+        .mockRejectedValue({ code: "configuration_export.too_large", params: {}, status: 413 }),
+    });
+    const el = await mountLoaded(api);
+    setInput(el, "[data-test=configuration-passphrase]", "a strong passphrase");
+    setInput(el, "[data-test=configuration-confirm]", "a strong passphrase");
+    q(el, "[data-test=configuration-export]")!.click();
+    await vi.waitFor(async () =>
+      expect(await configurationBottom(el)).toBe(t("backup.configuration.too_large")),
+    );
+    expect(configurationErrors(el)).toEqual(["", ""]);
+  });
+
   it("drops a failed configuration export's message when the export is pressed again", async () => {
     const api = stubApi({
       exportConfiguration: vi

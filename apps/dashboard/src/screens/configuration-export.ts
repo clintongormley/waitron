@@ -30,6 +30,8 @@ export function exportRefusal(error: unknown): { message: string; review?: strin
         : fill("backup.configuration.menu_changed", { menu });
     return { message, review: menuReviewPath(menuId) };
   }
+  if (codeOf(error) === "configuration_export.too_large")
+    return { message: t("backup.configuration.too_large") };
   return { message: t("backup.configuration.request_error") };
 }
 
