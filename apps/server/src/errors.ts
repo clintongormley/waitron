@@ -28,7 +28,7 @@ import type { UnservedBillDish } from "./meal-end.js";
  */
 declare module "@waitron/shared" {
   interface ErrorParams {
-    "set_menu.moves_with_set_menu": { dishName: string };
+    "set_menu.moves_with_set_menu": { dishName: string; lineId?: string };
     "set_menu.worked_out_by_bill": Record<string, never>;
     "module.not_prepared": { module: string };
     "module.providers_enabled": Record<string, never>;

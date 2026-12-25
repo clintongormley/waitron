@@ -32,6 +32,7 @@ import { saveCheckoutResult } from "./online-payment-result.js";
 import { claimAbandonedCapture, recordRefund } from "@waitron/payments";
 import { floorZones, billPayments, sales, workingOrderLines, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { updateProduct, writeContentLanguages } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal } from "@waitron/shared";
 import {
@@ -81,8 +82,8 @@ async function table() {
     submissionId = randomUUID(),
     receiptEmail: string | null = "guest@example.org",
     workingOrderId = tabId,
-  ) =>
     lines = [{ lineId, quantity: 1 }],
+  ) =>
     reserveOnlinePayment(
       {
         db,
@@ -235,7 +236,6 @@ it("retry finds the same checkout only for the original phone, bill and request"
   expect(await db.select().from(billPayments)).toHaveLength(1);
 });
 
-it("a dish needs a receipt email before any portion moves", async () => {
 it("takes the same dishes in another order as the same request", async () => {
   const { db, venue, tabId, lineId, left, pay } = await table();
   const id = randomUUID();
@@ -251,6 +251,7 @@ it("takes the same dishes in another order as the same request", async () => {
   expect(await db.select().from(billPayments)).toHaveLength(1);
 });
 
+it("a dish needs a receipt email before any portion moves", async () => {
   const { db, left, pay, tabId } = await table();
   await expect(pay(left, "20.00", "dishes", randomUUID(), null)).rejects.toMatchObject({
     code: "payment.receipt_needed",
@@ -370,6 +371,11 @@ it("keeps a discounted supplement with its set menu and accepts the whole set", 
   const db = suite.db;
   const spec = await setupSetMenuSpecVenue(db);
   const { venue } = spec;
+  await inTx(venue, async (tx) => {
+    await writeContentLanguages(tx, { defaultLanguage: "en", languages: ["en", "ca"] });
+    const customerName = { en: "Guest steak", ca: "CA guest steak" };
+    await updateProduct(tx, spec.productIds.Sirloin, { customerName, kitchenName: "Grill" });
+  });
   const offers = await addSpecDishesToFullMenu(spec);
   const tableId = await venue.table(randomUUID());
   const bill = await seatWithNoAllergies(venue, tableId);
@@ -422,6 +428,7 @@ it("keeps a discounted supplement with its set menu and accepts the whole set", 
       cancel: async () => "cancelled",
     },
   );
+  let language = "en";
   const pay = (toBill: string, ...ids: string[]) =>
     write(
       phone.pass,
@@ -432,7 +439,7 @@ it("keeps a discounted supplement with its set menu and accepts the whole set", 
           what: { kind: "dishes", lines: ids.map((lineId) => ({ lineId, quantity: 1 })) },
           toBill,
           tip: "0.00",
-          receipt: { kind: "email", email: "guest@example.org", language: "en" },
+          receipt: { kind: "email", email: "guest@example.org", language },
         },
       },
       "https://example.org",
@@ -443,8 +450,11 @@ it("keeps a discounted supplement with its set menu and accepts the whole set", 
   });
   expect(await pay("4.50", meat)).toMatchObject({
     status: 409,
-    error: { code: "set_menu.moves_with_set_menu", params: { dishName: "Sirloin" } },
+    error: { code: "set_menu.moves_with_set_menu", params: { dishName: "Guest steak" } },
   });
+  language = "ca";
+  const refused = await pay("4.50", meat);
+  expect(refused).toMatchObject({ error: { params: { dishName: "CA guest steak" } } });
   expect(await specRows(spec, billId)).toEqual(before);
   expect(await db.select().from(billPayments)).toEqual([]);
   expect(await pay("18.50", meat, soup)).toMatchObject({ payment: { amount: "18.50" } });

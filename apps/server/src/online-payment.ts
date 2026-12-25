@@ -224,6 +224,8 @@ export async function reserveOnlinePayment(
             deps.admission,
             workingOrderId,
             request.what,
+            reading.instant,
+            visit?.language,
           ).catch((error: unknown) => {
             if (!(error instanceof AppError) || !hasCode(error, "bill.below_advances")) throw error;
             const { advances: credited, excess } = error.params;
