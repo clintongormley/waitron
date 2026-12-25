@@ -9,7 +9,6 @@ import {
   isNull,
   lt,
   not,
-  notExists,
   or,
   sql,
 } from "drizzle-orm";
@@ -330,12 +329,7 @@ async function emptyBillsOfFinishedTables(
         eq(workingOrders.beforeRestore, false),
         lt(workingOrders.trustedOpenedAt, rule.dayStartedAt.toISOString()),
         not(reopenedColumn),
-        notExists(
-          tx
-            .select({ id: workingOrderLines.id })
-            .from(workingOrderLines)
-            .where(eq(workingOrderLines.workingOrderId, workingOrders.id)),
-        ),
+        not(hasDish(tx)),
         billId === undefined ? undefined : eq(workingOrders.id, billId),
       ),
     )
@@ -372,32 +366,33 @@ async function abandonBill(tx: Transaction, billId: string): Promise<void> {
   await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [billId]);
 }
 
-/** A function: imports run in a loop here, and `CANCELLED` may not be set yet as this file loads. */
-const unfinished = () =>
+/** Never a cancelled bill with a dish on it, which would be issued a receipt. A function: imports run
+ * in a loop here, and `CANCELLED` may not be set yet as this file loads. */
+const unfinished = (tx: Transaction) =>
   and(
     inArray(workingOrders.status, ["open", "placed"]),
     eq(workingOrders.beforeRestore, false),
-    not(CANCELLED),
+    or(not(CANCELLED), not(hasDish(tx))),
+  );
+
+const hasDish = (tx: Transaction) =>
+  exists(
+    tx
+      .select({ id: workingOrderLines.id })
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.workingOrderId, workingOrders.id)),
   );
 
 /** What the day close may take: {@link closeCandidate}'s and every unfinished Counter order. */
 function dueCandidate(tx: Transaction) {
-  return or(closeCandidate(tx), and(unfinished(), isNull(workingOrders.partyId)));
+  return or(closeCandidate(tx), and(unfinished(tx), isNull(workingOrders.partyId)));
 }
 
 function closeCandidate(tx: Transaction) {
   return and(
-    unfinished(),
+    unfinished(tx),
     or(
-      and(
-        isNotNull(workingOrders.partyId),
-        exists(
-          tx
-            .select({ id: workingOrderLines.id })
-            .from(workingOrderLines)
-            .where(eq(workingOrderLines.workingOrderId, workingOrders.id)),
-        ),
-      ),
+      and(isNotNull(workingOrders.partyId), hasDish(tx)),
       exists(
         tx
           .select({ id: billPayments.id })

@@ -16,7 +16,7 @@ import { closeAndDeliverReopenedBill } from "./bill-reopen-close.js";
 import { reopenForAdvance } from "./bill-reopen.js";
 import { clearBillRequestIfPaid } from "./bill-request.js";
 import { BY_DAY_CLOSE } from "./by-day-close.js";
-import { CANCELLED } from "./cancelled-bill.js";
+import { isCancelled } from "./cancelled-bill.js";
 import type { CloseOfDayDeps, CloseOfDayOutcome, CloseOfDayRule } from "./close-of-day.js";
 import { discardDayCloseDraft } from "./day-close-draft.js";
 import { heldDishes } from "./day-close-held.js";
@@ -81,16 +81,21 @@ export async function leaveOwing(
     source: cfg.origin.source,
     deviceId: cfg.origin.deviceId,
   });
+  await leaveKitchen(tx, billId);
+  await clearBillRequestIfPaid(tx, billId, log);
+}
+
+/** Takes the bill's dishes off the kitchen's screens, and a Counter order off the waiting list. */
+async function leaveKitchen(tx: Transaction, billId: string): Promise<void> {
   await tx
     .update(workingOrders)
     .set({ collectedAt: nowIso() })
     .where(and(eq(workingOrders.id, billId), isNull(workingOrders.collectedAt)));
-  await clearBillRequestIfPaid(tx, billId, log);
 }
 
 /** The printed bills still waiting for their money, opened before the business day began, or only
- * `billId`; never one left unpaid, cancelled, or waiting for staff to answer whether it was paid on
- * the old box. */
+ * `billId`; never one left unpaid, or waiting for staff to answer whether it was paid on the old
+ * box. */
 export async function dueUnpaid(
   tx: Transaction,
   rule: CloseOfDayRule,
@@ -105,7 +110,6 @@ export async function dueUnpaid(
         eq(workingOrders.status, "placed"),
         eq(workingOrders.beforeRestore, false),
         lt(workingOrders.trustedOpenedAt, rule.dayStartedAt.toISOString()),
-        not(CANCELLED),
         not(LEFT_UNPAID(tx)),
         billId === undefined ? undefined : eq(workingOrders.id, billId),
       ),
@@ -116,8 +120,9 @@ export async function dueUnpaid(
 /**
  * Closes the printed bill `billId` nobody finished paying: a dish never sent comes off its receipt
  * by the correction a reopened bill's close files, naming nobody; then it settles if it is paid, or
- * is left unpaid ({@link leaveOwing}). An online order wanted on a later day is left alone. Refuses
- * while its money is moving. The caller undoes what a refusal leaves written.
+ * is left unpaid ({@link leaveOwing}). A cancelled one, its receipt already corrected to nothing,
+ * settles with the money it holds set aside. An online order wanted on a later day is left alone.
+ * Refuses while its money is moving. The caller undoes what a refusal leaves written.
  */
 export async function closePrintedAtClose(
   tx: Transaction,
@@ -132,7 +137,7 @@ export async function closePrintedAtClose(
   await deps.backend.refuseUntilRecordable(tx, reading);
   await refuseMoneyMoving(tx, billId);
   await refuseWhileAdvanceCorrectionOpen(tx, billId);
-  if ((await heldDishes(tx, billId)).size > 0) {
+  if (!(await isCancelled(tx, billId)) && (await heldDishes(tx, billId)).size > 0) {
     await reopenForAdvance(tx, deps, billId, BY_DAY_CLOSE);
     await readyForDayClose(tx, cfg, billId);
     await closeAndDeliverReopenedBill(tx, deps, cfg, billId, null, () => "day_close", undefined, {
@@ -140,6 +145,7 @@ export async function closePrintedAtClose(
     });
   } else await settleClosedWithNoTill(tx, deps, cfg, billId, reading.instant.toISOString());
   await leaveOwing(tx, cfg, billId, deps.log);
+  await leaveKitchen(tx, billId);
   deps.log?.("info", "close_of_day.printed_closed", { workingOrderId: billId });
   return { kind: "printed_closed" };
 }

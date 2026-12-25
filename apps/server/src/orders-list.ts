@@ -137,12 +137,14 @@ export async function withBillVisibility<T extends { workingOrderId: string }>(
 
 /**
  * A void does not change the bill status, so it wins before Waiting for payment. A cancel settles
- * the invoice it credits, so an abandoned bill wins before Paid.
+ * the invoice it credits, so an abandoned bill wins before Paid, as does a cancelled one the day close
+ * settled with its money still to give back.
  */
 const BILL_STATUS = sql`case
   when wo.status = 'open' then 'open'
   when sv.id is not null then 'voided'
-  when wo.status = 'abandoned' then 'cancelled'
+  when wo.status = 'abandoned' or (wo.status = 'settled' and exists (select 1 from order_amendments oa
+    where oa.working_order_id = wo.id and oa.kind = 'order_cancelled')) then 'cancelled'
   when ud.id is not null and ss.id is null and wo.status = 'placed' then 'left_without_paying'
   when wo.status = 'placed' and ss.id is null then 'waiting_for_payment'
   when tc.id is not null then 'deferred_payment'

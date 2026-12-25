@@ -135,7 +135,13 @@ export async function settleClosedWithNoTill(
   const over = await excessOnIssuedSale(tx, billId);
   if (over !== undefined)
     await setAside(tx, await excessPayments(tx, billId, await readHeld(tx, [billId]), over));
-  const found = await readyToIssue(tx, billId, { closeZero: true }, false, false);
+  const found = await readyToIssue(
+    tx,
+    billId,
+    { closeZero: true, keptAt: reopenedAt },
+    false,
+    false,
+  );
   if (!("ready" in found)) return;
   const { received, advancePayments, crediting, held, figures } = found.ready;
   const { saleId } = figures.issued!;

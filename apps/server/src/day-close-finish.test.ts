@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { DAY_CLOSE_REASON, listAdjustmentReasons } from "@waitron/adjustments";
 import {
   billPayments,
@@ -27,6 +27,7 @@ import {
   seatedWith,
   strandedPending,
   takeCashContribution,
+  takeContribution,
 } from "./testing/bill-venue.js";
 import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
@@ -41,6 +42,8 @@ import {
   storeCash,
 } from "./testing/exactly-paid-fixture.js";
 import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
+import { issueOrderInvoice } from "./testing/issue-order.js";
+import { setTipsForTest } from "./testing/payment-settings.js";
 import { setStationsWaitForPass } from "./testing/pass-waiting.js";
 import { payInCash, printBill } from "./testing/split-after-print-fixture.js";
 import { combineParties } from "./testing/table-action-fixture.js";
@@ -48,6 +51,7 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { useDepartmentPrinters } from "./testing/venue-printing.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { TORTE } from "./testing/venue-dessert.js";
+import { listCounterWaiting } from "./working-order-counter.js";
 import { listStationQueue } from "./working-order-station-queue.js";
 import "./errors.js";
 
@@ -95,6 +99,15 @@ async function printedHeld(cash?: string): Promise<string> {
   ok(await printBill(venue(), party, party.tabId, true));
   if (cash !== undefined) await storeCash(venue(), party.tabId, cash);
   return party.tabId;
+}
+
+/** A Counter order of one 18.00 Torte, sent, its receipt issued. */
+async function printedCounterOrder(): Promise<string> {
+  const id = await sentCounterOrder(venue(), counterZone, [TORTE]);
+  const { db, backend, clock, cfg, operatorId } = venue();
+  const deps = { db, backend, clock, admission: testTradingAdmission() };
+  await issueOrderInvoice(deps, cfg, id, operatorId);
+  return id;
 }
 
 /** Every sale and correction the bill has, in cents, oldest first. */
@@ -410,6 +423,39 @@ describe("the correction of a printed bill the day close corrected, naming nobod
   });
 });
 
+it("settles a printed bill whose every dish was held, though it also holds a card tip", async () => {
+  await setTipsForTest(venue().db, true);
+  onTestFinished(() => setTipsForTest(venue().db, false));
+  const party = await seatedHeldWith(venue(), "Octopus");
+  ok(await printBill(venue(), party, party.tabId, true));
+  await takeContribution(venue(), party.tabId, "5.00", { method: "card", tip: "1.00" });
+
+  await closeDay();
+
+  expect(await standing(party.tabId)).toEqual({
+    status: "settled",
+    filed: [2000, -2000],
+    left: [],
+    overpaid: 500,
+  });
+});
+
+it("takes a printed Counter order it settles off the waiting list", async () => {
+  const id = await printedCounterOrder();
+  await storeCash(venue(), id, "20.00");
+
+  await closeDay();
+
+  expect(await standing(id)).toEqual({
+    status: "settled",
+    filed: [1800],
+    left: [],
+    overpaid: 200,
+  });
+  const waiting = await listCounterWaiting({ db: venue().db });
+  expect(waiting.map((order) => order.id)).not.toContain(id);
+});
+
 describe("a printed, unpaid bill the day close leaves alone", () => {
   it("is one opened today", async () => {
     const { tabId } = await steps.printedUnpaid();
@@ -422,12 +468,6 @@ describe("a printed, unpaid bill the day close leaves alone", () => {
   });
 
   it.each<[string, (tabId: string) => Promise<unknown> | unknown]>([
-    [
-      "staff cancelled, its money still to give back",
-      async (tabId) => {
-        ok(await cancelBillOnTill(venue(), tabId, { override: settled.ADMIN_PIN() }));
-      },
-    ],
     [
       "waiting for staff to say whether it was paid on the old box",
       (tabId) =>
@@ -675,17 +715,6 @@ describe("the table of a bill the day close is done with", () => {
     },
   );
 
-  it("stays taken while staff have money of a cancelled bill to give back", async () => {
-    const { partyId, tabId } = await seatedWith(venue(), "Octopus");
-    ok(await printBill(venue(), { partyId }, tabId, true));
-    await payInCash(venue(), tabId, "5.00");
-    ok(await cancelBillOnTill(venue(), tabId, { override: settled.ADMIN_PIN() }));
-
-    await closeDay();
-
-    expect(partyRow(partyId)).toEqual(TAKEN);
-  });
-
   it("is freed when a bill with nothing on it holds only a tip a refund left", async () => {
     const { partyId, tabId } = await seatedWith(venue());
     const now = new Date().toISOString();
@@ -763,5 +792,152 @@ describe("the table of a bill the day close is done with", () => {
     });
     await closeDay();
     expect(partyRow(partyId)).toEqual(FREED);
+  });
+});
+
+describe("a bill staff cancelled while it held the guest's money", () => {
+  /** Cancelled holding 5.00: what the set-up filed, its payment and its table. */
+  interface Cancelled {
+    billId: string;
+    paymentId: string;
+    partyId: string | null;
+  }
+
+  const cancel = async (billId: string) =>
+    ok(await cancelBillOnTill(venue(), billId, { override: settled.ADMIN_PIN() }));
+
+  async function cancelledTable({
+    printed = true,
+    held = false,
+    method = "cash" as "cash" | "card",
+    tip = "0.00",
+  } = {}): Promise<Cancelled> {
+    const party = held ? await heldCroquettes() : await seatedWith(venue(), "Octopus");
+    if (printed) ok(await printBill(venue(), party, party.tabId, true));
+    const paymentId = await takeContribution(venue(), party.tabId, "5.00", { method, tip });
+    await cancel(party.tabId);
+    return { billId: party.tabId, paymentId, partyId: party.partyId };
+  }
+
+  async function cancelledCounterOrder(): Promise<Cancelled> {
+    const billId = await printedCounterOrder();
+    const paymentId = await storeCash(venue(), billId, "5.00");
+    await cancel(billId);
+    return { billId, paymentId, partyId: null };
+  }
+
+  const tableOf = (partyId: string) =>
+    venue().db.get(sql`select state, closed_by as closedBy from parties where id = ${partyId}`);
+  const giveBack = ({ billId, paymentId }: Cancelled) =>
+    settled.refund(billId, paymentId, "5.00", { overpaid: true });
+
+  it.each<[string, () => Promise<Cancelled>, number[]]>([
+    ["with a receipt", () => cancelledTable(), [2000, -2000]],
+    ["with a receipt, paid by card", () => cancelledTable({ method: "card" }), [2000, -2000]],
+    ["with a receipt and a dish on hold", () => cancelledTable({ held: true }), [3000, -3000]],
+    ["with no receipt", () => cancelledTable({ printed: false }), []],
+    ["at the Counter", cancelledCounterOrder, [1800, -1800]],
+  ])(
+    "is closed and its money listed, which goes back once and files nothing: %s",
+    async (_, setUp, sales) => {
+      const cancelled = await setUp();
+      const { billId, partyId } = cancelled;
+      expect(["open", "placed"]).toContain(steps.billOf(billId).status);
+      const mails = await steps.dailyReportEmails();
+
+      await closeDay();
+
+      const closed = { status: "settled", filed: sales, left: [], overpaid: 500 };
+      expect(await standing(billId)).toEqual(closed);
+      if (partyId !== null) expect(tableOf(partyId)).toEqual({ state: "closed", closedBy: null });
+      const waiting = await listCounterWaiting({ db: venue().db });
+      expect(waiting.map(({ id }) => id)).not.toContain(billId);
+      expect(await mails()).toBe(1);
+
+      const after = everything();
+      await closeDay();
+      expect(everything()).toEqual(after);
+
+      ok(await giveBack(cancelled));
+      expect(await standing(billId)).toEqual({ ...closed, overpaid: 0 });
+      expect((await giveBack(cancelled)).status).toBe(409);
+      await closeDay();
+      expect(await standing(billId)).toEqual({ ...closed, overpaid: 0 });
+    },
+  );
+
+  it("is closed though it also holds a card tip, which one refund gives back with the rest", async () => {
+    await setTipsForTest(venue().db, true);
+    onTestFinished(() => setTipsForTest(venue().db, false));
+    const { billId, paymentId } = await cancelledTable({ method: "card", tip: "1.00" });
+
+    await closeDay();
+
+    const closed = { status: "settled", filed: [2000, -2000], left: [] };
+    expect(await standing(billId)).toEqual({ ...closed, overpaid: 500 });
+    ok(await settled.refund(billId, paymentId, "5.00", { tip: "1.00", overpaid: true }));
+    expect(await standing(billId)).toEqual({ ...closed, overpaid: 0 });
+    expect(
+      venue().db.all(sql`select sum(applied_amount) as applied, sum(tip_amount) as tip from refunds
+        where bill_payment_id = ${paymentId} and state = 'completed'`),
+    ).toEqual([{ applied: 500, tip: 100 }]);
+  });
+
+  it("is never issued a receipt, should a dish be on it", async () => {
+    const { billId } = await cancelledTable({ printed: false });
+    const other = await seatedWith(venue(), "Octopus");
+    venue().db.run(sql`update working_order_lines set working_order_id = ${billId}
+      where working_order_id = ${other.tabId}`);
+
+    await closeDay();
+
+    expect(await standing(billId)).toMatchObject({ status: "open", filed: [] });
+  });
+
+  describe.each([true, false])("that waits (receipt printed: %s)", (printed) => {
+    async function waitsUntil(cancelled: Cancelled, looks: ReturnType<typeof newDayCloseJob>) {
+      const before = everything();
+      await looks.pass();
+      expect(everything()).toEqual(before);
+      return cancelled;
+    }
+
+    it("for a card on it whose answer never came", async () => {
+      const cancelled = await cancelledTable({ printed });
+      const card = await strandedPending(venue(), cancelled.billId, 500);
+      const looks = await job();
+      await waitsUntil(cancelled, looks);
+
+      venue().db
+        .run(sql`update bill_payments set state = 'failed', failed_at = ${new Date().toISOString()}
+        where id = ${card}`);
+      expect(await looks.pass()).toBeNull();
+      expect(await standing(cancelled.billId)).toMatchObject({ status: "settled", overpaid: 500 });
+    });
+
+    it("for the box's time to be confirmed", async () => {
+      const cancelled = await cancelledTable({ printed });
+      let holding = true;
+      const { at } = await nextDayClose();
+      const looks = newDayCloseJob(venue(), { at, holding: () => holding });
+      await waitsUntil(cancelled, looks);
+
+      holding = false;
+      expect(await looks.pass()).toBeNull();
+      expect(await standing(cancelled.billId)).toMatchObject({ status: "settled", overpaid: 500 });
+    });
+
+    it("for staff to say whether it was paid on the old box", async () => {
+      const cancelled = await cancelledTable({ printed });
+      venue().db.run(
+        sql`update working_orders set before_restore = 1 where id = ${cancelled.billId}`,
+      );
+      await waitsUntil(cancelled, await job());
+    });
+
+    it("for the day to end, when it was opened today", async () => {
+      const cancelled = await cancelledTable({ printed });
+      await waitsUntil(cancelled, newDayCloseJob(venue(), { at: new Date() }));
+    });
   });
 });

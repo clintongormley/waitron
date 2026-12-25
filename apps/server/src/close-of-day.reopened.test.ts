@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { eq, sql } from "drizzle-orm";
-import { afterEach, describe, expect, it, onTestFinished } from "vitest";
-import { collectionSchedule, outgoingMail, persons, saveSettings, settings } from "@waitron/db";
+import { sql } from "drizzle-orm";
+import { afterEach, describe, expect, it } from "vitest";
+import { collectionSchedule } from "@waitron/db";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -17,7 +17,6 @@ import {
 import { createDepartment } from "@waitron/venue-service";
 import { readBillEditState } from "./bill-editing.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
-import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
 import { lineIdOf, REASONS } from "./testing/adjustment-venue.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { cutDownOn, writtenAsItStood } from "./testing/bill-discounts.js";
@@ -79,7 +78,7 @@ useVenueDb({
 const venue = () => advanceVenue.venue;
 const steps = dayCloseReopenedSteps(() => advanceVenue);
 const { settled, advances, onAdvance, receipts, ok, nextDayClose, correctionsOf } = steps;
-const { reopeningOf, billOf, everythingFiled, reopen, partyOf } = steps;
+const { reopeningOf, billOf, everythingFiled, reopen, partyOf, dailyReportEmails } = steps;
 const { printedUnpaid, moveToNewBill, moveDish, dishMovedBetweenPaidBills, emptied } = steps;
 
 // The day close passes over a bill a restore marked, so no test's bill reaches the next test's pass.
@@ -245,27 +244,6 @@ function pendingRefund(paymentId: string) {
     values (${randomUUID()}, ${paymentId}, ${randomUUID()}, 'pending', 950, 0, 'card', 'x',
       'pending', 'device', ${deviceId}, ${cfg.nodeId}, ${new Date().toISOString()}, ${operatorId},
       ${adminId}, 'fake', ${randomUUID()})`);
-}
-
-/** Turns the daily report email on until the test ends; the emails queued. */
-async function dailyReportEmails() {
-  const { db } = venue();
-  const [recipient] = await db
-    .select({ id: persons.id })
-    .from(persons)
-    .where(eq(persons.email, "owner@example.test"));
-  await inTx(venue(), (tx) =>
-    saveSettings(tx, DAILY_REPORT_MAIL_SETTINGS, {
-      doc: { enabled: true, recipientIds: [recipient!.id] },
-      expectedRevision: 0,
-      personId: null,
-    }),
-  );
-  onTestFinished(async () => {
-    await db.delete(settings).where(eq(settings.module, DAILY_REPORT_MAIL_SETTINGS.module));
-    await db.delete(outgoingMail).where(eq(outgoingMail.kind, "daily_report"));
-  });
-  return () => db.$count(outgoingMail, eq(outgoingMail.kind, "daily_report"));
 }
 
 describe("the day close on a bill left reopened", () => {
