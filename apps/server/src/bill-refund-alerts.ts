@@ -134,7 +134,7 @@ export async function raiseCollectionReturned(
       orderNumber: owing.orderNumber,
       amount: centsToDecimal(owing.returned),
     }),
-    severity: "error",
+    severity: "warning",
     detectedAt: now,
   });
 }

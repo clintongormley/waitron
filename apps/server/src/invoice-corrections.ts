@@ -63,6 +63,7 @@ import {
 import { optionalDocument } from "./optional-document.js";
 import { fingerprint } from "./parties.js";
 import { pendingRefundRefusal } from "./tender-refund-balance.js";
+import { returnedElsewhere } from "./closed-bill-money.js";
 import type { RefundableTender } from "./tender-refund-types.js";
 import { toTenderRefundView, type TenderRefundDeps } from "./tender-refunds.js";
 import type { TenderRefundView } from "./tender-refund-types.js";
@@ -125,6 +126,8 @@ export interface InvoiceCorrectionView {
   pending: string;
   /** gross − moneyBack − pending. */
   left: string;
+  /** What the provider showed returned by a refund this box has no record of, when that covers `left`. */
+  returned?: string;
   reason: string;
   openedAt: string;
   correctiveSaleId: string | null;
@@ -500,8 +503,12 @@ export async function readInvoiceCorrection(
   const { view, row, back, pending } = await summaryOf(tx, correctionId);
   const corrective = await readFiledCorrective(tx, cfg, row);
   const receiptPrint = await readCorrectionReceiptPrint(tx, cfg, row);
+  const used = view.legs.map((leg) => leg.tenderId);
+  const returned = returnedElsewhere(tx, sql`paid.sale_id = ${view.saleId} or paid.id in ${used}`);
+  const left = decimalToCents(decimal(view.left));
   return {
     ...view,
+    ...(returned && left > 0 && left <= decimalToCents(returned) && { returned }),
     ...(corrective == null ? {} : { corrective }),
     ...(receiptPrint === undefined ? {} : { receiptPrint }),
     ...(row.state !== "open" || pending > 0 || back === 0

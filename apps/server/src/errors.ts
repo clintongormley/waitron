@@ -1063,6 +1063,8 @@ declare module "@waitron/shared" {
     "tender.refund_of_advance": { tenderId: string; saleId: string; invoiceNumber: string };
     "tender.refund_unavailable": { tenderId: string };
     "tender.refunded_on_another_box": { tenderId: string };
+    /** The provider shows `money` of the payment returned by a refund this box has no record of. */
+    "tender.refunded_elsewhere": { money: string };
     "tender.refund_in_progress": { tenderId: string };
     "tender.refund_not_found": { refundId: string };
     "tender.refund_not_stuck": { refundId: string };

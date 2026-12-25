@@ -974,7 +974,14 @@ describe("settled-tender connected refund orchestration", () => {
     "sends nothing when the provider lists the whole payment returned by %s",
     async (_name, amounts, tip) => {
       const { t, provider, reads } = await listed(amounts, tip);
-      const result = await refundSettledTender(deps, cfg, t.saleId, request(t), operator());
+      const ask = request(t);
+      const result = await refundSettledTender(deps, cfg, t.saleId, ask, operator());
+      expect(result).toMatchObject({
+        state: "failed",
+        returned: tip === 0 ? "10.00" : "11.00",
+      });
+      expect(await refundSettledTender(deps, cfg, t.saleId, ask, operator())).toEqual(result);
+      expect(await resumeTenderRefund(deps, result.id, "retry")).toEqual(result);
       expect(provider.refundCalls).toEqual([]);
       expect(reads.mock.calls).toEqual([["processor-1"]]);
       expect(await row(result.id)).toMatchObject({
@@ -1020,12 +1027,22 @@ describe("settled-tender connected refund orchestration", () => {
   });
   it("asks the provider afresh for a later card refund of a payment seen returned", async () => {
     const { t, provider } = await listed(["10.00"]);
-    const seen = await refundSettledTender(deps, cfg, t.saleId, request(t), operator());
+    const ask = request(t);
+    const seen = await refundSettledTender(deps, cfg, t.saleId, ask, operator());
     expect(await row(seen.id)).toMatchObject({ state: "failed", providerStatus: "completed" });
     provider.existingRefundRefs = async () => [];
-    const sent = await refundSettledTender(deps, cfg, t.saleId, request(t), operator());
-    expect(sent.state).toBe("completed");
-    expect(provider.refundCalls.map((call) => call.refundId)).toEqual([sent.id]);
+    const send = (appliedAmount: string) =>
+      refundSettledTender(deps, cfg, t.saleId, request(t, { appliedAmount }), operator());
+    const repeat = () => refundSettledTender(deps, cfg, t.saleId, ask, operator());
+    const part = await send("2.00");
+    expect(part.state).toBe("completed");
+    expect(part).not.toHaveProperty("returned");
+    expect(await repeat()).toMatchObject({ id: seen.id, state: "failed", returned: "8.00" });
+    const rest = await send("8.00");
+    expect(rest.state).toBe("completed");
+    expect(provider.refundCalls.map((call) => call.refundId)).toEqual([part.id, rest.id]);
+    expect(await repeat()).toMatchObject({ id: seen.id, state: "failed" });
+    expect(await repeat()).not.toHaveProperty("returned");
   });
   it.each(["none", "unreachable", "ambiguous"] as const)(
     "loop lookup %s retains the reservation and never sends",

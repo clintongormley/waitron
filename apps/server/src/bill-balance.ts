@@ -84,6 +84,7 @@ export interface BillRefundView {
   state: "pending" | "completed" | "failed";
   createdAt: string;
   completedAt: string | null;
+  returned?: string;
 }
 
 export interface BillPaymentView extends OutsideCardDetails {

@@ -1332,18 +1332,18 @@ describe("combined Cash when SumUp already returned one of the receipt's two car
   }
   const drawerJobs = () =>
     venue.db.get<{ n: number }>(sql`select count(*) as n from print_jobs where kind = 'drawer'`)!.n;
-  /** Opens a refund of 10.00, paying nothing yet; `payCash` then pays it from combined Cash. */
-  async function openRefund(saleId: string) {
+  /** Opens a refund of `gross`, paying nothing yet; `payCash` then pays it from combined Cash. */
+  async function openRefund(saleId: string, gross = "10.00") {
     const [reason] = await inTx(venue, (tx) => listAdjustmentReasons(tx));
     return openedCorrection(
       venue,
       saleId,
       {
         submissionId: randomUUID(),
-        gross: "10.00",
+        gross,
         reasonId: reason!.id,
         note: "Cold",
-        expectedSplit: await previewedSplit(venue, saleId, { gross: "10.00" }),
+        expectedSplit: await previewedSplit(venue, saleId, { gross }),
         override: { personId: venue.adminId, pin: "1234" },
       },
       venue.cookie,
@@ -1379,6 +1379,7 @@ describe("combined Cash when SumUp already returned one of the receipt's two car
     const paid = await payCash(correctionId, body);
     ok(paid);
     expect(paid.json).toMatchObject({ correction: { state: "filed", moneyBack: "10.00" } });
+    expect(paid.json.correction).not.toHaveProperty("returned");
     expect(await payCash(correctionId, body)).toMatchObject({
       status: 200,
       json: { replayed: true },
@@ -1386,6 +1387,22 @@ describe("combined Cash when SumUp already returned one of the receipt's two car
     expect(await refundsOn(b)).toEqual([{ applied: 1000, tip: 0 }]);
     expect(await refundsOn(a)).toHaveLength(1);
     expect(drawerJobs()).toBe(jobs + 1);
+  });
+
+  it.each([
+    ["10.00", "15.00"],
+    ["15.00", "15.00"],
+    ["20.00", undefined],
+  ])("says of an open refund of %s that SumUp returned %s", async (gross, returned) => {
+    const { saleId } = await twoCards();
+    const read = await send(
+      venue.app,
+      venue.cookie,
+      "GET",
+      `/api/invoice-corrections/${await openRefund(saleId, gross)}`,
+    );
+    expect(read).toMatchObject({ status: 200, json: { state: "open", left: gross } });
+    expect(read.json.returned).toBe(returned);
   });
 
   it("offers and pays only the other card's money in a new refund", async () => {
@@ -1416,11 +1433,14 @@ describe("combined Cash when SumUp already returned one of the receipt's two car
         saleId,
         await pressBody(saleId, "goodwill", "10.00", "cash", { cashInstead: true }),
       ),
-    ).toMatchObject({ status: 409, json: { code: "tender.refund_unavailable" } });
+    ).toMatchObject({
+      status: 409,
+      json: { code: "tender.refunded_elsewhere", params: { money: "15.00" } },
+    });
     expect(await correctionsOf(saleId)).toHaveLength(corrections);
     expect(await payCash(await openRefund(saleId), cashBody("10.00"))).toMatchObject({
       status: 409,
-      json: { code: "tender.refund_unavailable" },
+      json: { code: "tender.refunded_elsewhere", params: { money: "15.00" } },
     });
     expect(drawerJobs()).toBe(jobs);
   });
@@ -1453,7 +1473,10 @@ describe("combined Cash when SumUp already returned one of the receipt's two car
         saleId,
         await pressBody(saleId, "extra", "4.50", "cash", { cashInstead: true }),
       ),
-    ).toMatchObject({ status: 409, json: { code: "tender.refund_unavailable" } });
+    ).toMatchObject({
+      status: 409,
+      json: { code: "tender.refunded_elsewhere", params: { money: "25.00" } },
+    });
     expect(drawerJobs()).toBe(jobs);
     expect((await windowOf(saleId)).extraPaid).toBe("4.50");
   });

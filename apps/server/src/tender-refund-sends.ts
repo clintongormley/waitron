@@ -49,6 +49,7 @@ import { billOfAdvance } from "./bill-advances.js";
 import { closeInvoiceCorrection } from "./invoice-corrections.js";
 import { openCorrectionOf, readCorrectionMoney } from "./invoice-correction-legs.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
+import { failedRefundReturned } from "./closed-bill-money.js";
 import { toTenderRefundView, type TenderRefundDeps } from "./tender-refunds.js";
 import "./errors.js";
 
@@ -708,7 +709,8 @@ export async function resumeTenderRefund(
   resolver: RefundResolver,
 ) {
   const { refund, release } = await claimPendingRefund(deps, refundId, readTenderRefund);
-  if (release === null) return toTenderRefundView(refund);
+  if (release === null)
+    return { ...toTenderRefundView(refund), ...failedRefundReturned(deps.db, refund) };
   return resolveClaimedTenderRefund(deps, refundId, resolver, release);
 }
 
@@ -752,6 +754,7 @@ export async function resolveClaimedTenderRefund(
   const { refund, refusalReason } = await resolveClaimedRefund(deps, refundId, resolver, release);
   return {
     ...toTenderRefundView(refund),
+    ...failedRefundReturned(deps.db, refund),
     ...(refusalReason === undefined ? {} : { refusalReason }),
   };
 }

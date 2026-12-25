@@ -48,6 +48,8 @@ export interface TenderRefundView {
   tipAmount: string;
   createdAt: string;
   completedAt: string | null;
+  /** On a failed refund: what the provider showed returned of its payment (`failedRefundReturned`). */
+  returned?: string;
 }
 
 /** A card refund as the request that sent or retried it is answered. */

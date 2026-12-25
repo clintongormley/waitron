@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { correctionPaymentSales } from "./correction-payments.js";
 import { type CorrectionRead, refuseWhileCorrectionOpen } from "./invoice-correction-legs.js";
 import { openReopenedAdvanceCorrection } from "./reopened-advance-correction.js";
-import { usedByPayment } from "./closed-bill-money.js";
+import { failedRefundReturned, usedByPayment } from "./closed-bill-money.js";
 import { remainingKeptTip } from "./kept-tip-shares.js";
 import {
   checkBillActor,
@@ -180,7 +180,10 @@ async function resultOf(
 ): Promise<BillRefundResult> {
   const receipt = await readRefundReceipt(tx, workingOrderId, refund.completedAt);
   return {
-    refund: toRefundView({ ...refund, paymentId }, originalMethod),
+    refund: {
+      ...toRefundView({ ...refund, paymentId }, originalMethod),
+      ...failedRefundReturned(tx, refund),
+    },
     balance: await readBillBalance(tx, workingOrderId, { now }),
     ...(receipt === undefined ? {} : { receipt }),
   };

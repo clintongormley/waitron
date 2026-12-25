@@ -6,6 +6,7 @@ import type { PinAttempts } from "@waitron/identity";
 import { codeOf, type Logger } from "@waitron/server-kit";
 import { payments, type PaymentProvider } from "@waitron/payments";
 import { AppError, centsToDecimal } from "@waitron/shared";
+import { failedRefundReturned } from "./closed-bill-money.js";
 import type { BillRefundDeps } from "./bill-refunds.js";
 import { holdCorrectionFiling } from "./correction-filing-hold.js";
 import { fileCorrectionAutomatically } from "./invoice-correction-alerts.js";
@@ -152,7 +153,7 @@ export async function beginSettledTenderRefund(
       if (begun.replayed) {
         if (begun.refund.state === "pending")
           await refuseUntilRefundable(tx, deps.backend, cfg.nodeId, reading);
-        return toTenderRefundView(begun.refund);
+        return { ...toTenderRefundView(begun.refund), ...failedRefundReturned(tx, begun.refund) };
       }
       const refund = await carryNewTenderRefund(tx, deps, cfg.nodeId, reading, begun.refund, {
         manualPaymentRef: async (reserved) => (await captureFor(tx, reserved))!.paymentRef,

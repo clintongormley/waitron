@@ -256,28 +256,17 @@ The till never works it out. The box tells it, every time it answers:
 | Card pressed in an open refund, **Check again**, or a repeat after a lost answer | `returned` on a failed `TenderRefundView` |
 | Refund on the bill | `returned` on the failed refund in the answer |
 
-`returned` is absent when there is no mark, or when this box's own card refunds have reached the whole payment.
+`returned` is absent when there is no mark, or when this box's own card refunds have reached the whole payment. On the open refund it is also absent when nothing is left, and when more is left than the marked amount: a receipt paid with two cards of 15.00, one returned, with 20.00 left, still says "€20.00 left to refund".
 
 **After a refused Cash, Card must work.** The refund window forgets a refused press only for the codes in `PROVES_NOTHING` (`state/give-back.ts`). `tender.refund_unavailable` is not one of them, so today the window offers only the refused Cash again (read). Add the new code there. It is safe: the refusal comes after the check for a repeat, and a cash press is one transaction, so nothing was saved.
 
 ### Task 4a: the server, and amber
 
-**Files, in `apps/server/src`:** `closed-bill-money.ts`, `tender-refund-reservation.ts`, `errors.ts`, `give-back-press.ts`, `invoice-corrections.ts`, `tender-refund-api.ts`, `tender-refund-sends.ts`, `tender-refunds.ts`, `tender-refund-types.ts`, `bill-refunds.ts`, `bill-balance.ts`, `bill-refund-alerts.ts`, and one status line each in `give-back-api.ts`, `invoice-correction-api.ts` and `till-api-errors.ts`.
+**Files, in `apps/server/src`:** `closed-bill-money.ts`, `tender-refund-reservation.ts`, `errors.ts`, `give-back-press.ts`, `invoice-corrections.ts`, `tender-refund-api.ts`, `tender-refund-sends.ts`, `tender-refunds.ts`, `tender-refund-types.ts`, `bill-refunds.ts`, `bill-balance.ts`, `bill-refund-alerts.ts`, and one status line in `till-api-errors.ts`, whose list the other two routes already include.
 
-One piece of SQL gives the marked amount to the alert, the guest and the till. It replaces `seenReturnedSql` and the `case` in `collectionRefundsOwed`:
+One piece of SQL, `returnedSql` in `closed-bill-money.ts`, gives the marked amount to the alert, the guest and the till. It replaces `seenReturnedSql` and the `case` in `collectionRefundsOwed`. It adds up the marked payments, takes off this box's completed card refunds of them, and gives null for nothing.
 
-```ts
-const returnedSql = (seen: SQL) =>
-  sql`(select nullif(sum(p.amount - coalesce((select sum(r.applied_amount + r.tip_amount) from refunds r
-      where r.provider = p.provider and r.provider_payment_ref = p.payment_ref and r.state = 'completed'), 0)), 0)
-    from payments p where (p.provider, p.payment_ref) in (select seen.provider, seen.provider_payment_ref
-      from refunds seen where seen.state = 'failed' and seen.provider_status = 'completed' and ${seen}))`;
-const refundsOfTenders = (t: SQL) =>
-  sql`exists (select 1 from tenders where (${t})
-    and (seen.tender_id = tenders.id or seen.bill_payment_id = tenders.bill_payment_id))`;
-```
-
-Two exports read it: `returnedElsewhere(tx, tenders)` for Cash and for the open refund (the sale's own payments and those its refunds used), and `failedRefundReturned(tx, refund)` for a failed refund. Keep the comment that one mark lasts for good.
+Two exports read it: `returnedElsewhere(tx, tenders)` for Cash and for the open refund (the sale's own payments and those its refunds used), and `failedRefundReturned(tx, refund)` for a failed refund, by its provider and payment. Keep the comment that one mark lasts for good. `readRefundableTenders` asks only on a sale with card payments: a database without the payments module has no `payments` table.
 
 **Amber:** `severity: "error"` becomes `"warning"` in `raiseCollectionReturned`.
 
@@ -296,6 +285,9 @@ Two exports read it: `returnedElsewhere(tx, tenders)` for Cash and for the open 
 | `bill-refunds.card.test.ts`: says a bill's payment is already returned | Open bill, card 20.00 all returned in SumUp, refund of 4.00 | `state: "failed"`, `returned: "20.00"`, nothing sent |
 | `tender-refund-reservation.test.ts`: the three marked-cash cases (existing) | As now | The new code with the payment's amount as `money` |
 | `tender-refunds.test.ts`: a repeat of a marked refund | The same submission twice | The second answer has `returned` too |
+| `give-back-overpaid-close.test.ts`: two cards of 15.00, one returned | Open refunds of 10.00, 15.00 and 20.00 | `returned: "15.00"` on the first two; none on the third, whose `left` is 20.00 |
+| the same: the 10.00 is then paid in cash from the other card | As now | The filed refund has no `returned` |
+| `give-back-advances.test.ts`: the deposit's card was returned | Open refund of the table's receipt, card tried on the deposit | `returned: "22.00"` on the open refund, only after the try |
 
 **Prove by deletion:** the new code in `outcomeOf`; `returned` on the open refund, on the single refund's GET, on the repeat, on the sent refund and on the bill's refund, one at a time; `r.state = 'completed'` and the subtraction (the 15.00 case must fail); `seen.provider_status` (the ordinary failure must fail); `state = 'failed'` in `failedRefundReturned`; the `bill_payment_id` half (the case before the receipt must fail); `nullif` (complete the whole payment after a mark: no `returned`).
 
@@ -314,7 +306,7 @@ pnpm run typecheck
 - **`give-back-result.ts`:** `refundedHeading(parts, returned?)` and `cancellationLines(left, returned?)` say the sentence when `returned` is given. `refundResult` leaves out a line equal to its large line. `correctionEnding` passes `correction.returned`.
 - **`give-back-steps.ts`:** reads the amount from the refusal, passes it to both, and leaves out a red line equal to the large line. `afterCheck` turns `returned` into that refusal.
 - **`give-back-under-way.ts`:** `#open` says the sentence instead of the amount left; `#cardDone` uses it for the red line; `#nothingEarlier` is false when `returned` is there.
-- **Do not touch** `give-back-dialog.ts` (1,000 lines) or `till-find-bill-screen.ts` (997). `give-back-under-way.ts` ends at 963 and `invoice-corrections.ts` at 985.
+- **Do not touch** `give-back-dialog.ts` (1,000 lines) or `till-find-bill-screen.ts` (997). `give-back-under-way.ts` ends at 963 and `invoice-corrections.ts` at 988.
 
 **Write these first and see each fail:**
 
@@ -386,7 +378,7 @@ The scratch build brought the branch from 165 to **exactly 240** added product l
   | Galician | {place} · en SumUp xa constan devoltos {amount} | Xa devolto en SumUp |
 
 - **The window for a kept tip** can still say "Nothing was refunded" (`find-tip-sheet.ts`, read). It goes in that second pull request.
-- **A receipt paid with two cards, one of them returned:** the open refund shows the sentence instead of the amount left, so staff no longer see what is left on the other card (read).
+- **A receipt paid with two cards, one of them returned:** while more is left than SumUp returned, the open refund still shows the amount left (ran). Once the amount left is the returned amount or less, it shows the sentence instead, even if the money left belongs to the other card (ran). Cash and Card for the other card still work.
 - **The bill's own list of refunds** still says that attempt "Did not go through", which is true of the attempt.
 - **The screens still offer Cash when only returned payments are left.** Pressing it gives the refusal.
 - **A refund SumUp later says failed:** the mark stays, so Cash is refused for good and the guest's page still says the money went back to the card, though the guest has nothing. Card still asks SumUp afresh (ran). Not known whether SumUp ever does this.
@@ -417,6 +409,7 @@ files:
 - apps/server/src/bill-refund-alerts.ts
 - apps/server/src/bill-refunds*.ts
 - apps/server/src/bill-balance.ts
+- apps/server/src/give-back-advances.test.ts
 - apps/server/src/give-back-api.ts
 - apps/server/src/give-back-overpaid-close.test.ts
 - apps/server/src/give-back-press.ts

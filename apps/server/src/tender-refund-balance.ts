@@ -1,5 +1,5 @@
 import { emergencyRefundTenders, returnedElsewhere, usedByPayment } from "./closed-bill-money.js";
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 import {
   receivedBeforeTip,
   refunds,
@@ -297,7 +297,7 @@ export async function readRefundableTenders(
       tipRemaining: tip,
       pendingRefundId: pending?.id ?? null,
       manual,
-      ...(returnedElsewhere(tx, row.id) && { returned: true }),
+      ...(captures[0] && returnedElsewhere(tx, sql`paid.id = ${row.id}`) && { returned: true }),
     });
   }
   return result;

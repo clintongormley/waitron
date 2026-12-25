@@ -370,6 +370,53 @@ function expectRefusedInProgress(answers: Record<string, Answer>, billId: string
   }
 }
 
+/** Makes the provider list the whole `captured` of every payment as returned, until the test ends. */
+function returnedByProvider(captured: string) {
+  const reads: Partial<PaymentProvider> = Object.assign(venue.card, {
+    existingRefundRefs: async () => ["outside"],
+    lookupCompletedRefunds: async (processorRef: string) => ({
+      kind: "known" as const,
+      processorRef,
+      captured: decimal(captured),
+      refunds: [{ providerRefundRef: "outside", amount: decimal(captured) }],
+    }),
+  });
+  onTestFinished(() => {
+    delete reads.existingRefundRefs;
+    delete reads.lookupCompletedRefunds;
+  });
+}
+
+it("says SumUp already returned an open bill's payment, on the press and on its repeat", async () => {
+  const billId = await bill("Octopus", "Croquettes");
+  const card = await pay(billId, "card", "20.00");
+  returnedByProvider("20.00");
+  const { answer, again } = await refund(billId, card.id, { applied: "4.00" });
+  const said = { status: 200, json: { refund: { state: "failed", returned: "20.00" } } };
+  expect(answer).toMatchObject(said);
+  expect((await again()).answer).toMatchObject(said);
+  expect(callsFor((await onlyRefundOf(card.id)).id)).toEqual([]);
+});
+
+it("refuses cash on a paid bill's payment SumUp already returned, opening no drawer", async () => {
+  const { tabId: billId } = await seatedWith(venue, "Croquettes");
+  const card = await pay(billId, "card", "10.00");
+  returnedByProvider("10.00");
+  expect((await refund(billId, card.id, { applied: "4.00" })).answer).toMatchObject({
+    status: 200,
+    json: { refund: { state: "failed", returned: "10.00" } },
+  });
+  const drawers = () => venue.db.$count(printJobs, eq(printJobs.kind, "drawer"));
+  const before = await drawers();
+  expect(
+    (await refund(billId, card.id, { applied: "4.00", cashInstead: true })).answer,
+  ).toMatchObject({
+    status: 409,
+    json: { code: "tender.refunded_elsewhere", params: { money: "10.00" } },
+  });
+  expect(await drawers()).toBe(before);
+});
+
 describe("who may refund a bill payment (one refund window §2.6)", () => {
   /** A cash payment taken `minutes` from the start of the venue's current trading day. */
   async function cashReceivedAtDayStartPlus(billId: string, minutes: number) {

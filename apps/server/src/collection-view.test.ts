@@ -625,7 +625,7 @@ const returnedAlert = (orderId: string, amount: string) => ({
   code: "bill.collection_refunded_elsewhere",
   area: "bills",
   screen: "orders",
-  severity: "error",
+  severity: "warning",
   params: { orderId, orderNumber: expect.any(Number), amount },
 });
 
@@ -740,7 +740,45 @@ async function paidThroughSumUp() {
     await settled();
     return reply;
   };
-  return { id, key, client, box, outside, give };
+  const ask = (method: "GET" | "POST", url: string, body?: object) =>
+    staffRequest(
+      lunch.venue.appWith({ invoiceEmailAvailable: async () => true }),
+      lunch.venue.cookie,
+      method,
+      url,
+      body,
+    );
+  /** Previews a goodwill refund of 5.00 to the card on `from`; each call of the answer sends the same
+   * press. */
+  const goodwill = async (from: ReturnType<typeof box>) => {
+    const { venue } = lunch;
+    const provider = vi.spyOn(venue.pool, "get").mockResolvedValue(from.sumup);
+    onTestFinished(() => provider.mockRestore());
+    const [tender] = await db.select().from(tenders);
+    const url = `/api/transactions/${tender!.saleId}/give-back`;
+    const request = { purpose: "goodwill", amount: "5.00", extra: "0.00", way: tender!.id };
+    const preview = await ask("POST", `${url}/preview`, request);
+    const [reason] = db.all<{ id: string }>(sql`select id from adjustment_reasons limit 1`);
+    const body = {
+      ...request,
+      expected: preview.json.parts,
+      override: { personId: venue.adminId, pin: "1234" },
+      reasonId: reason!.id,
+      note: "Goodwill",
+      submissionIds: {
+        refund: randomUUID(),
+        extra: randomUUID(),
+        correction: randomUUID(),
+        leg: randomUUID(),
+      },
+    };
+    return async () => {
+      const answer = await ask("POST", url, body);
+      await from.settled();
+      return answer;
+    };
+  };
+  return { id, key, client, box, outside, give, ask, goodwill };
 }
 
 it("says the money is back when the guest presses again on the box that took over", async () => {
@@ -818,19 +856,59 @@ it("says the money is back when the guest presses again on the box that took ove
 
 it("refuses cash once SumUp has shown the cancelled order's payment returned", async () => {
   const { db } = lunch.venue;
-  const { box, outside, give } = await paidThroughSumUp();
+  const { client, box, outside, give, ask } = await paidThroughSumUp();
   outside("25.00");
   await box().cancel();
   const before = await db.select().from(refunds);
   const jobs = await db.select().from(printJobs);
   expect(await give("cash", "25.00")).toEqual({
     status: 409,
-    json: { code: "tender.refund_unavailable", params: { tenderId: before[0]!.tenderId } },
+    json: { code: "tender.refunded_elsewhere", params: { money: "25.00" } },
   });
   expect(await db.select().from(refunds)).toEqual(before);
   expect(await db.select().from(drawerOpens)).toEqual([]);
   expect(await db.select().from(printJobs)).toEqual(jobs);
   expect(await box().corrections()).toEqual([]);
+
+  const [request] = await db.select().from(invoiceCorrections);
+  const refund = `/api/tender-refunds/${before[0]!.id}`;
+  const override = { personId: lunch.venue.adminId, pin: "1234" };
+  expect(await ask("GET", `/api/invoice-corrections/${request!.id}`)).toMatchObject({
+    json: { state: "open", left: "25.00", returned: "25.00" },
+  });
+  const failed = { json: { state: "failed", returned: "25.00" } };
+  expect(await ask("GET", refund)).toMatchObject(failed);
+  expect(await ask("POST", `${refund}/retry`, { override })).toMatchObject(failed);
+
+  vi.spyOn(SumUpCloudProvider.prototype, "existingRefundRefs").mockRejectedValueOnce(
+    new Error("unreadable"),
+  );
+  client.scriptNextSendRefund({ httpStatus: 409 });
+  expect(await give("card", "25.00")).toMatchObject(failed);
+  expect(client.sendRefundCalls).toHaveLength(1);
+});
+
+it("says nothing was returned after only an ordinary failure", async () => {
+  const { client, box, ask, goodwill } = await paidThroughSumUp();
+  client.scriptNextSendRefund({ httpStatus: 409 });
+  const pressed = await goodwill(box());
+  expect((await pressed()).json).toMatchObject({ refusal: { code: "give_back.refund_failed" } });
+  client.scriptNextSendRefund({ httpStatus: 409 });
+  await box().cancel();
+  const [request] = await lunch.venue.db
+    .select()
+    .from(invoiceCorrections)
+    .where(eq(invoiceCorrections.state, "open"));
+  const rows = await lunch.venue.db.select().from(refunds);
+  expect(rows).toHaveLength(2);
+  for (const url of [
+    `/api/invoice-corrections/${request!.id}`,
+    ...rows.map((row) => `/api/tender-refunds/${row.id}`),
+  ]) {
+    const read = await ask("GET", url);
+    expect(read.status).toBe(200);
+    expect(read.json).not.toHaveProperty("returned");
+  }
 });
 
 it("counts this box's own card refund apart from what SumUp's app returned", async () => {
@@ -846,7 +924,10 @@ it("counts this box's own card refund apart from what SumUp's app returned", asy
     guest: declined,
   });
   expect(client.sendRefundCalls).toHaveLength(2);
-  expect(await give("card", "15.00")).toMatchObject({ status: 200 });
+  expect(await give("card", "15.00")).toMatchObject({
+    status: 200,
+    json: { state: "failed", returned: "15.00" },
+  });
   expect(client.sendRefundCalls).toHaveLength(2);
   expect(await box().says()).toMatchObject({
     alerts: [returnedAlert(id, "15.00")],
@@ -891,7 +972,7 @@ it("raises one alert for the return, which a person marks handled without changi
   expect((await box().says()).alerts).toEqual([]);
   expect(await give("cash", "25.00")).toMatchObject({
     status: 409,
-    json: { code: "tender.refund_unavailable" },
+    json: { code: "tender.refunded_elsewhere" },
   });
   expect(before.guest).toEqual({ refunded: "25.00", refundedCash: null, refundDeclined: null });
   expect(await kept()).toEqual(before);
@@ -904,35 +985,19 @@ it("raises one alert for the return, which a person marks handled without changi
 
 it("alerts when the order is cancelled after its payment was seen returned", async () => {
   const { venue } = lunch;
-  const { id, client, box, outside } = await paidThroughSumUp();
+  const { id, client, box, outside, goodwill } = await paidThroughSumUp();
   outside("25.00");
   const cancelling = box();
-  const [tender] = await venue.db.select().from(tenders);
-  using provider = vi.spyOn(venue.pool, "get").mockResolvedValue(cancelling.sumup);
-  void provider;
-  const app = venue.appWith({ invoiceEmailAvailable: async () => true });
-  const post = (route: string, body: object) =>
-    staffRequest(app, venue.cookie, "POST", route, body);
-  const url = `/api/transactions/${tender!.saleId}/give-back`;
-  const ask = { purpose: "goodwill", amount: "5.00", extra: "0.00", way: tender!.id };
-  const preview = await post(`${url}/preview`, ask);
-  const [reason] = venue.db.all<{ id: string }>(sql`select id from adjustment_reasons limit 1`);
-  expect(
-    await post(url, {
-      ...ask,
-      expected: preview.json.parts,
-      override: { personId: venue.adminId, pin: "1234" },
-      reasonId: reason!.id,
-      note: "Goodwill",
-      submissionIds: {
-        refund: randomUUID(),
-        extra: randomUUID(),
-        correction: randomUUID(),
-        leg: randomUUID(),
-      },
-    }),
-  ).toMatchObject({ status: 200, json: { parts: [{ state: "failed" }] } });
-  await cancelling.settled();
+  const press = await goodwill(cancelling);
+  const said = {
+    status: 200,
+    json: {
+      parts: [{ state: "failed" }],
+      refusal: { code: "tender.refunded_elsewhere", params: { money: "25.00" } },
+    },
+  };
+  expect(await press()).toMatchObject(said);
+  expect(await press()).toMatchObject(said);
   expect(await venue.db.select().from(refunds)).toMatchObject([
     { state: "failed", providerStatus: "completed" },
   ]);

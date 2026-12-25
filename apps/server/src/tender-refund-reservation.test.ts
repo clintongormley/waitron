@@ -828,8 +828,8 @@ describe("cash for a card payment the provider already lists as returned", () =>
     await expect(
       reserve(target.saleId, request(target.tenderId, { cashInstead: true })),
     ).rejects.toMatchObject({
-      code: "tender.refund_unavailable",
-      params: { tenderId: target.tenderId },
+      code: "tender.refunded_elsewhere",
+      params: { money: "11.00" },
     });
     expect(await rows()).toEqual(before);
   });
@@ -867,8 +867,8 @@ describe("cash for a card payment the provider already lists as returned", () =>
     await expect(
       reserve(target.saleId, request(target.tenderId, { cashInstead: true })),
     ).rejects.toMatchObject({
-      code: "tender.refund_unavailable",
-      params: { tenderId: target.tenderId },
+      code: "tender.refunded_elsewhere",
+      params: { money: "11.00" },
     });
     expect(await rows()).toEqual([]);
   });

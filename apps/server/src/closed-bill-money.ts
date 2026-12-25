@@ -9,6 +9,7 @@ import {
   tenders,
   type Transaction,
 } from "@waitron/db";
+import { centsToDecimal } from "@waitron/shared";
 import { listedWithoutOrder } from "./orders-list.js";
 import type { RefundRow } from "./bill-payment-rows.js";
 
@@ -233,21 +234,30 @@ export function emergencyRefundTenders(tx: Transaction, saleIds: string[]) {
   );
 }
 
-/** Whether a card refund of this tender, or of its bill payment before the receipt, was not sent
- * because the provider already listed the whole payment as returned. One such refund marks the
- * payment for good: a later failure does not say whether the provider was read, and allowing cash
- * again by mistake would pay the guest twice. */
-const seenReturnedSql = (tender: SQL) =>
-  sql`exists (select 1 from refunds seen
-    where ((seen.sale_id = ${tender}.sale_id and seen.tender_id = ${tender}.id)
-        or seen.bill_payment_id = ${tender}.bill_payment_id)
-      and seen.state = 'failed' and seen.provider_status = 'completed')`;
+/** What the provider showed returned beyond this box's own card refunds, or null, over the payments
+ * whose mark `of` picks. The mark is a card refund not sent because the provider already listed the
+ * whole payment as returned. One lasts for good: a later failure does not say whether the provider
+ * was read, and allowing cash again by mistake would pay the guest twice. */
+const returnedSql = (of: SQL) => sql`(select nullif(sum(p.amount - coalesce((
+      select sum(r.applied_amount + r.tip_amount) from refunds r where r.state = 'completed'
+        and r.provider = p.provider and r.provider_payment_ref = p.payment_ref), 0)), 0)
+    from payments p where (p.provider, p.payment_ref) in (
+      select seen.provider, seen.provider_payment_ref from refunds seen
+      where seen.state = 'failed' and seen.provider_status = 'completed' and ${of}))`;
+/** The marks of the tenders `which` picks, and of the bill payments they came from. */
+const onTenders = (which: SQL) => sql`exists (select 1 from tenders paid where (${which})
+    and (seen.tender_id = paid.id or seen.bill_payment_id = paid.bill_payment_id))`;
 
-export function returnedElsewhere(tx: Transaction, tenderId: string): boolean {
-  return (
-    tx.all(sql`select 1 from tenders t where t.id = ${tenderId} and ${seenReturnedSql(sql`t`)}`)
-      .length > 0
-  );
+function returnedOf(tx: Transaction, of: SQL) {
+  const { cents } = tx.get<{ cents: number | null }>(sql`select ${returnedSql(of)} as cents`)!;
+  return cents === null ? undefined : centsToDecimal(cents);
+}
+export const returnedElsewhere = (tx: Transaction, which: SQL) => returnedOf(tx, onTenders(which));
+export function failedRefundReturned(tx: Transaction, refund: RefundRow) {
+  const { provider, providerPaymentRef: ref } = refund;
+  const same = sql`(seen.provider, seen.provider_payment_ref) = (${provider}, ${ref})`;
+  const returned = refund.state === "failed" && returnedOf(tx, same);
+  return returned ? { returned } : {};
 }
 
 export type PaymentRefund = RefundRow & { paymentId: string; emergencySource?: true };
@@ -356,7 +366,6 @@ export function excessRefunds(tx: Transaction) {
 
 // A late payment belongs to the bill, not to the tender frozen at settlement.
 // Cancellation and its refund share one reading. The clock may move before the failure arrives.
-// `returned` is what the provider showed returned beyond this box's own card refunds, if it was seen.
 export function collectionRefundsOwed(tx: Transaction, orderId?: string) {
   return tx.all<{
     orderId: string;
@@ -368,9 +377,7 @@ export function collectionRefundsOwed(tx: Transaction, orderId?: string) {
     select o.id as orderId, o.order_number as orderNumber,
       min(r.failed_at) filter (where r.created_at = c.cancelled_at) as since,
       t.amount - sum(case when r.state = 'completed' then r.applied_amount + r.tip_amount else 0 end) as owed,
-      case when ${seenReturnedSql(sql`t`)} then t.amount
-        - sum(case when r.state = 'completed' and r.method = 'card' then r.applied_amount + r.tip_amount else 0 end)
-      end as returned
+      ${returnedSql(onTenders(sql`paid.id = t.id`))} as returned
     from collection_schedule c join working_orders o on o.id = c.order_id
     join sales s on s.working_order_id = o.id join tenders t on t.sale_id = s.id
     join refunds r on r.tender_id = t.id

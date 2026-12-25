@@ -2907,7 +2907,13 @@ it("says the whole payment, tip included, is back when SumUp returned it before 
         leg: randomUUID(),
       },
     }),
-  ).toMatchObject({ status: 200, json: { parts: [{ state: "failed" }, { state: "failed" }] } });
+  ).toMatchObject({
+    status: 200,
+    json: {
+      parts: [{ state: "failed" }, { state: "failed" }],
+      refusal: { code: "tender.refunded_elsewhere", params: { money: "28.00" } },
+    },
+  });
   expect(sumup.refundCalls).toEqual([]);
   const alerts = await inTx(venue, (tx) => overpaidBillAlertSource().read({ tx, now: new Date() }));
   expect(alerts.filter((row) => row.params?.orderId === id)).toEqual([]);

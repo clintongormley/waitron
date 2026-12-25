@@ -1,5 +1,5 @@
 import { remainingKeptTip } from "./kept-tip-shares.js";
-import { and, eq, or } from "drizzle-orm";
+import { and, eq, or, sql } from "drizzle-orm";
 import {
   linkRefundToCancels,
   readCancelsForRefund,
@@ -427,8 +427,8 @@ export async function reserveTenderRefund(
   }
   if (emergencyRefundTenders(tx, [saleId]).has(tenderId))
     throw new AppError("tender.refunded_on_another_box", { tenderId });
-  if (request.cashInstead && returnedElsewhere(tx, tenderId))
-    throw new AppError("tender.refund_unavailable", { tenderId });
+  const money = request.cashInstead && returnedElsewhere(tx, sql`paid.id = ${tenderId}`);
+  if (money) throw new AppError("tender.refunded_elsewhere", { money });
   // A correction's legs on its own invoice meet the refusal opening one would now; a leg on an
   // advance its invoice took off is checked by checkCorrectionLeg.
   if (correctionLink === undefined) await refuseWhileCorrectionOpen(tx, saleId);
