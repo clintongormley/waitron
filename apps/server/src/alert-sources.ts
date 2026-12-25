@@ -53,7 +53,7 @@ import {
   readSendingPagePrinters,
 } from "./invoice-delivery-status.js";
 import {
-  leftUnpaid,
+  leftUnpaidByStaff,
   listableDocument,
   neitherVoidedNorReissued,
   noCompletedOriginal,
@@ -738,7 +738,7 @@ async function undeliveredCandidates(tx: Transaction, now: Date, emailAvailable:
           and(
             or(
               and(eq(printers.active, false), lt(printJobs.attempts, MAX_DELIVERY_ATTEMPTS)),
-              leftUnpaid(tx, sales.id),
+              leftUnpaidByStaff(tx, sales.id),
               immediate,
               exhaustedReceipt(tx, now),
             ),

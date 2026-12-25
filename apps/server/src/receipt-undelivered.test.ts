@@ -29,8 +29,9 @@ import { readBillEditState } from "./bill-editing.js";
 import { completeBillPayment, issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
+import { closePrintedAtClose } from "./day-close-finish.js";
 import type { CloseDeferredRequest } from "./deferred-close-types.js";
-import { departureOwesReceipt, printOwedTickets } from "./owed-receipts.js";
+import { departureOwesReceipt, givenUpOriginals, printOwedTickets } from "./owed-receipts.js";
 import {
   abandonInvoiceEmail,
   reserveInvoiceDelivery,
@@ -1368,6 +1369,125 @@ describe("a bill the day's close issued", () => {
     ok(await post(`/api/sales/${tabId}/receipt`, { ifOwed: true }));
 
     expect(await receiptsOf(sale.id)).toMatchObject([{ copy: true }, { printerId, copy: false }]);
+  });
+
+  describe("and left unpaid, when it is paid the next day", () => {
+    const originals = async (saleId: string) =>
+      (await receiptsOf(saleId)).filter(({ copy }) => !copy);
+    const originalEmails = async (saleId: string) =>
+      (await deliveriesOf(saleId)).filter(
+        ({ medium, designation }) => medium === "email" && designation === "original",
+      );
+
+    async function leftUnpaid() {
+      const { tabId } = await seatedWith(venue, "House salad");
+      await closeBillOnNextDay(venue, tabId);
+      expect(
+        await venue.db
+          .select({ by: unpaidDepartures.recordedBy })
+          .from(unpaidDepartures)
+          .where(eq(unpaidDepartures.workingOrderId, tabId)),
+      ).toEqual([{ by: null }]);
+      return { tabId, sale: (await saleOf(tabId))! };
+    }
+
+    /** Pays the whole bill as the till does, asking for the receipt if it is still owed. */
+    async function paid(tabId: string, how: "cash" | "card") {
+      await payPart(venue, tabId, how === "cash" ? { cash: "12.00" } : { reader: "12.00" });
+      expect((await orderOf(tabId)).status).toBe("settled");
+      ok(await post(`/api/sales/${tabId}/receipt`, { ifOwed: true }));
+    }
+
+    it("is not listed while a print from the close that gave up waits to be tried again, paid or not", async () => {
+      await useDepartmentPrinters(venue);
+      const { tabId, sale } = await leftUnpaid();
+      const { id } = (await originals(sale.id))[0]!;
+      await jobGaveUp(id);
+      const waits = async () => {
+        expect(await alertsOf(venue, sale.id)).toEqual([]);
+        expect(await originals(sale.id)).toHaveLength(1);
+        const again = await givenUpOriginals(venue.db, venue.cfg.nodeId, new Date());
+        expect(again.map((job) => job.id)).toContain(id);
+      };
+      await waits();
+      await paid(tabId, "cash");
+      await waits();
+    });
+
+    describe.each(["cash", "card"] as const)("by %s", (how) => {
+      it.each([
+        ["nothing went out", () => Promise.resolve()],
+        [
+          "a copy was printed",
+          async (sale: typeof sales.$inferSelect) => jobPrinted(await copyFromOrders(sale)),
+        ],
+      ])("prints one original when %s before", async (_, before) => {
+        const { tabId, sale } = await leftUnpaid();
+        await before(sale);
+        await paid(tabId, how);
+
+        const [original, ...more] = await originals(sale.id);
+        expect(original).toMatchObject({ printerId });
+        expect(more).toEqual([]);
+        await jobPrinted(original!.id);
+        expect(await alertsOf(venue, sale.id)).toEqual([]);
+        expect((await owedPass()).queued).not.toContain(sale.id);
+      });
+
+      it("prints none more when its department's printer printed it at the close", async () => {
+        const { printsOn } = await useDepartmentPrinters(venue);
+        const { tabId, sale } = await leftUnpaid();
+        await paid(tabId, how);
+
+        expect(await originals(sale.id)).toMatchObject([{ printerId: printsOn }]);
+      });
+
+      it("prints none when it was emailed before", async () => {
+        const { tabId, sale } = await leftUnpaid();
+        const send = { medium: "email", recipient: "ana@example.test", requestKey: randomUUID() };
+        ok(await post(`/api/sales/${tabId}/deliveries`, send));
+        await paid(tabId, how);
+
+        expect(await originals(sale.id)).toEqual([]);
+        expect(await originalEmails(sale.id)).toMatchObject([{ status: "queued" }]);
+        expect(await alertsOf(venue, sale.id)).toEqual([]);
+      });
+
+      it("stays listed as not delivered when the till cannot print it", async () => {
+        await withPrinter(false);
+        const { tabId, sale } = await leftUnpaid();
+        await paid(tabId, how);
+
+        expect(await receiptsOf(sale.id)).toEqual([]);
+        expect(await alertsOf(venue, sale.id)).toEqual(["failed"]);
+      });
+    });
+  });
+
+  it("still prints by itself a receipt a till issued and never printed, once the close leaves it unpaid", async () => {
+    const { tabId } = await seatedWith(venue, "House salad");
+    const deps = {
+      admission: testTradingAdmission(),
+      db: venue.db,
+      backend: venue.backend,
+      clock: venue.clock,
+    };
+    await printOrderForTest(deps, venue.cfg, tabId, venue.operatorId);
+    const venueClock = await inTx(venue, (tx) => readVenueClock(tx));
+    const { endAt } = businessDayBounds(venueClock, businessDayAt(venueClock, new Date()));
+    const dayStartedAt = new Date(endAt);
+    const closing = { ...deps, clock: clockAt(dayStartedAt.getTime() + 60_000) };
+    await inTx(venue, (tx) =>
+      closePrintedAtClose(tx, closing, closeOfDayConfig(venue.cfg), tabId, {
+        dayStartedAt,
+        venueClock,
+      }),
+    );
+    const sale = (await saleOf(tabId))!;
+    expect(await receiptsOf(sale.id)).toEqual([]);
+
+    expect((await owedPass()).queued).toContain(sale.id);
+    expect(await receiptsOf(sale.id)).toMatchObject([{ printerId, copy: false }]);
   });
 });
 

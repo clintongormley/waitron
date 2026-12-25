@@ -120,10 +120,11 @@ export function listableDocument(q: Transaction, saleId: SQLiteColumn): SQL {
 }
 
 /**
- * Whether an unpaid departure left the sale's bill owing. `saleId` names `sales.id` or a column
- * equal to it, and the caller's query has `sales` in its FROM.
+ * Whether a person's unpaid departure left the sale's bill owing, which delivered its receipt then.
+ * The day close's, naming nobody, may not have. `saleId` names `sales.id` or a column equal to it,
+ * and the caller's query has `sales` in its FROM.
  */
-export function leftUnpaid(q: Transaction, saleId: SQLiteColumn): SQL {
+export function leftUnpaidByStaff(q: Transaction, saleId: SQLiteColumn): SQL {
   // Found through the bill's unique key, as `unpaid_departures.sale_id` has no index; its one
   // writer, `insertDeparture`, names the bill's own sale.
   return exists(
@@ -134,6 +135,7 @@ export function leftUnpaid(q: Transaction, saleId: SQLiteColumn): SQL {
         and(
           eq(unpaidDepartures.workingOrderId, sales.workingOrderId),
           eq(unpaidDepartures.saleId, saleId),
+          isNotNull(unpaidDepartures.recordedBy),
         ),
       ),
   );
@@ -172,7 +174,7 @@ function stillOwed(q: Transaction, saleId: SQLiteColumn): SQL {
   return and(
     isNull(sales.correctsSaleId),
     neitherVoidedNorReissued(q, saleId),
-    not(leftUnpaid(q, saleId)),
+    not(leftUnpaidByStaff(q, saleId)),
     noDeliveryDoneOrUnderway(q, saleId),
   )!;
 }
