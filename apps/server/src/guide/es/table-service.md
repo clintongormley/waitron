@@ -2114,7 +2114,7 @@ factura, **Cobrar** muestra **Pago parcial** seleccionado. Si el cliente quiere 
 o factura, elige la opción de al lado. Dice **Factura propia** si el cobro tiene datos de factura
 completa y **Ticket propio** si no los tiene. En **Una cantidad**, haz la elección antes de pulsar
 **Cobrar**. Si el documento no se puede imprimir ni enviar por correo, aparece en **Avisos** del panel:
-ábrelo en **Buscar cuenta o ticket** para imprimirlo.
+ábrelo en **Buscar cuenta o ticket** para imprimirlo o enviarlo por correo.
 
 Para enviar un **Ticket propio**, elige **Enviar por correo** si aparece y escribe la dirección del cliente antes de cobrar. La dirección solo se usa para ese cobro.
 

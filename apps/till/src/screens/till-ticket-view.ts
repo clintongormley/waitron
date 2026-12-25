@@ -23,6 +23,7 @@ import {
   invoicePrintDestination,
   originalEmailEnded,
   receiptEmailUnknown,
+  receiptWentOutSince,
 } from "./ticket-delivery.js";
 import { billBalanceStyles } from "../widgets/bill-pay-dialog-styles.js";
 import { tillTicketViewStyles } from "./till-ticket-view-styles.js";
@@ -594,12 +595,19 @@ export class TillTicketView extends LitElement {
   }
 
   protected renderDelivery() {
+    // The space keeps two buttons apart in a window that sets them in a line of text.
+    return html`${this.#deliveryParts().map((part) => html`${part} `)}`;
+  }
+
+  /** What the delivery has to show, `nothing` in the place of each part it has not. */
+  #deliveryParts(): unknown[] {
     const status = this.deliveries;
     const mayHaveArrived = this.#mayHaveArrived;
     const receipt = !deliversAsFullInvoice(this.result);
-    const words = status?.current
-      ? deliveryWords(status.current, mayHaveArrived, this.autoRefreshDelivery, receipt)
-      : undefined;
+    const words =
+      status?.current && !receiptWentOutSince(this)
+        ? deliveryWords(status.current, mayHaveArrived, this.autoRefreshDelivery, receipt)
+        : undefined;
     const lateAttempt = status?.history.some((attempt) => attempt.lateSuccess) === true;
     const currentStatus = status?.current?.status;
     // A confirmed handover resolves doubt even if the delivery read predates it.
@@ -631,90 +639,80 @@ export class TillTicketView extends LitElement {
       lastEmail !== undefined && lastEmail.id !== status?.current?.id
         ? deliveryWords(lastEmail, false)
         : undefined;
-    return html`
-      ${words === undefined || doubtAnswered ? nothing : html`<p role="status" data-test="delivery-status">${words}</p>`}
-      ${
-        emailAddress === undefined
-          ? nothing
-          : html`<p data-test="delivery-email-address">
-              ${fill(t("invoice.delivery_email_address"), { address: emailAddress })}${emailOutcome === undefined ? nothing : ` · ${emailOutcome}`}
-            </p>`
-      }
-      ${
-        lateAttempt
-          ? html`<p role="status" data-test="delivery-late-success">
-              ${t("invoice.delivery_late_success")}
-            </p>`
-          : nothing
-      }
-      ${
-        askToCheck
-          ? html`<p role="status" data-test="delivery-late-check">
-              ${t("invoice.delivery_late_check")}
-            </p>`
-          : nothing
-      }
-      ${
-        this.deliveriesReadFailed
-          ? html`<p role="status" data-test="delivery-read-failed">
-              ${t(this.#rereadsByItself ? "invoice.delivery_rechecking" : "invoice.delivery_read_failed")}
-            </p>`
-          : nothing
-      }
-      ${deliveryRefusalLine(this.deliveryRefusal, receipt)}
-      ${this.invoicePrintersEnabled && this.savedA4Retry === undefined && !this.#showBillA4Printer ? nothing : this.renderInvoicePrint()}
-      ${
-        emailAgainId
-          ? html`<wt-button
-              variant="secondary"
-              data-test="email-again"
-              ?disabled=${busy}
-              @click=${() =>
-                this.dispatchEvent(
-                  new CustomEvent("retry-email", {
-                    detail: { deliveryId: emailAgainId },
-                    bubbles: true,
-                    composed: true,
-                  }),
-                )}
-              >${t("invoice.email_again")}</wt-button
-            >`
-          : nothing
-      }
-      ${
-        email
-          ? html`<wt-button
-              variant="secondary"
-              data-test="email-invoice"
-              ?disabled=${busy}
-              @click=${() => this.dispatchEvent(new CustomEvent("email-invoice", { bubbles: true, composed: true }))}
-              >${t(originalEmailEnded(status) ? "invoice.email_other" : email.designation === "duplicate" ? "invoice.email_copy" : "invoice.email_send")}</wt-button
-            >`
-          : nothing
-      }
-      ${
-        instead
-          ? html`<wt-button
-              variant="secondary"
-              data-test="receipt-instead"
-              ?disabled=${busy}
-              @click=${() =>
-                this.dispatchEvent(
-                  new CustomEvent("receipt-instead", {
-                    detail: { deliveryId: instead.deliveryId },
-                    bubbles: true,
-                    composed: true,
-                  }),
-                )}
-              >${
-                insteadPrinter === undefined
-                  ? t("invoice.receipt_instead")
-                  : t("invoice.receipt_instead_on").replace("{printer}", () => insteadPrinter)
-              }</wt-button
-            >`
-          : nothing
-      }
-    `;
+    return [
+      words === undefined || doubtAnswered
+        ? nothing
+        : html`<p role="status" data-test="delivery-status">${words}</p>`,
+      emailAddress === undefined
+        ? nothing
+        : html`<p data-test="delivery-email-address">
+            ${fill(t("invoice.delivery_email_address"), { address: emailAddress })}${emailOutcome === undefined ? nothing : ` · ${emailOutcome}`}
+          </p>`,
+      lateAttempt
+        ? html`<p role="status" data-test="delivery-late-success">
+            ${t("invoice.delivery_late_success")}
+          </p>`
+        : nothing,
+      askToCheck
+        ? html`<p role="status" data-test="delivery-late-check">
+            ${t("invoice.delivery_late_check")}
+          </p>`
+        : nothing,
+      this.deliveriesReadFailed
+        ? html`<p role="status" data-test="delivery-read-failed">
+            ${t(this.#rereadsByItself ? "invoice.delivery_rechecking" : "invoice.delivery_read_failed")}
+          </p>`
+        : nothing,
+      deliveryRefusalLine(this.deliveryRefusal, receipt),
+      this.invoicePrintersEnabled && this.savedA4Retry === undefined && !this.#showBillA4Printer
+        ? nothing
+        : this.renderInvoicePrint(),
+      emailAgainId
+        ? html`<wt-button
+            variant="secondary"
+            data-test="email-again"
+            ?disabled=${busy}
+            @click=${() =>
+              this.dispatchEvent(
+                new CustomEvent("retry-email", {
+                  detail: { deliveryId: emailAgainId },
+                  bubbles: true,
+                  composed: true,
+                }),
+              )}
+            >${t("invoice.email_again")}</wt-button
+          >`
+        : nothing,
+      email
+        ? html`<wt-button
+            variant="secondary"
+            data-test="email-invoice"
+            ?disabled=${busy}
+            @click=${() => this.dispatchEvent(new CustomEvent("email-invoice", { bubbles: true, composed: true }))}
+            >${t(originalEmailEnded(status) ? "invoice.email_other" : email.designation === "duplicate" ? "invoice.email_copy" : "invoice.email_send")}</wt-button
+          >`
+        : nothing,
+      instead
+        ? html`<wt-button
+            variant="secondary"
+            data-test="receipt-instead"
+            ?disabled=${busy}
+            @click=${() =>
+              this.dispatchEvent(
+                new CustomEvent("receipt-instead", {
+                  detail: { deliveryId: instead.deliveryId },
+                  bubbles: true,
+                  composed: true,
+                }),
+              )}
+            >${
+              insteadPrinter === undefined
+                ? t("invoice.receipt_instead")
+                : t("invoice.receipt_instead_on").replace("{printer}", () => insteadPrinter)
+            }</wt-button
+          >`
+        : nothing,
+    ];
   }
 
   protected renderReceiptRetry(
@@ -754,7 +752,7 @@ export class TillTicketView extends LitElement {
     showPrintReprint = false,
     retryFirst = false,
   } = {}) {
-    const attempt = this.deliveries?.current;
+    const attempt = receiptWentOutSince(this) ? null : this.deliveries?.current;
     const notQueued = this.originalReceiptPrint?.status === "not_queued";
     const failedReceipt = this.originalReceiptPrint?.status === "failed";
     const failedButDelivered = failedReceipt && this.deliveries?.originalCompleted === true;
@@ -790,72 +788,66 @@ export class TillTicketView extends LitElement {
       !this.#handoverConfirmed;
     if (closingPrints && !deliversAsFullInvoice(this.result)) return this.renderDelivery();
     const statusShown = printStatusShown(this, this.printAgainOn, failedButSuperseded);
-    return html`
-      ${
-        (deliversAsFullInvoice(this.result) && (!this.historical || this.historicalDelivery)) ||
-        (!deliversAsFullInvoice(this.result) &&
-          (includeRetry || this.historicalDelivery) &&
-          (this.deliveries != null ||
-            this.deliveriesReadFailed ||
-            this.originalReceiptReadFailed ||
-            (this.originalReceiptPrint !== undefined && !notQueued)))
-          ? html`<section
-              class="original-delivery"
-              data-test="original-delivery"
-              ?data-warning=${warning}
+    const full = deliversAsFullInvoice(this.result);
+    const shown =
+      (full && (!this.historical || this.historicalDelivery)) ||
+      (!full &&
+        (includeRetry || this.historicalDelivery) &&
+        (this.deliveries != null ||
+          this.deliveriesReadFailed ||
+          this.originalReceiptReadFailed ||
+          (this.originalReceiptPrint !== undefined && !notQueued)));
+    if (!shown) return nothing;
+    const parts = [
+      full && !lineSaysIt
+        ? html`<p role="status">
+            <strong
+              >${this.#handoverConfirmed ? t("invoice.handover_confirmed") : t(`invoice.${isCorrectiveFullInvoice(this.result) ? (this.result!.cancellation ? "cancellation_" : "corrective_") : ""}${delivered ? "delivered" : uncertain ? "may_not_be_delivered" : "not_delivered"}`)}</strong
             >
-              ${
-                deliversAsFullInvoice(this.result) && !lineSaysIt
-                  ? html`<p role="status">
-                      <strong
-                        >${this.#handoverConfirmed ? t("invoice.handover_confirmed") : t(`invoice.${isCorrectiveFullInvoice(this.result) ? (this.result!.cancellation ? "cancellation_" : "corrective_") : ""}${delivered ? "delivered" : uncertain ? "may_not_be_delivered" : "not_delivered"}`)}</strong
-                      >
-                    </p>`
-                  : nothing
-              }
-              ${
-                // An A4 or email attempt says where the invoice is, and a window whose closing
-                // prints the original says what happens next; "not sent to a printer", or a receipt
-                // failure that no longer matters, would contradict either.
-                closingPrints ||
-                !statusShown ||
-                (!this.originalReceiptReadFailed &&
-                  ((notQueued && attempt != null && attempt.medium !== "receipt") ||
-                    failedButSuperseded))
-                  ? nothing
-                  : html`<p>
-                        ${this.originalReceiptReadFailed ? t(this.#rereadsByItself ? "invoice.print_rechecking" : "invoice.print_status_failed") : this.originalReceiptPrint === undefined ? t("invoice.print_checking") : this.originalReceiptPrint.status === "failed" && this.originalReceiptPrint.failureCode === "printer.deleted" ? t(showPrintReprint ? "invoice.print_failed_deleted_choose" : "invoice.print_failed_deleted") : t(this.originalReceiptPrint.status === "failed" && this.originalReceiptPrint.printerWithdrawn ? "invoice.print_failed_withdrawn" : this.originalReceiptPrint.status === "failed" && !this.originalReceiptPrint.canRetry ? "invoice.print_auto_retry" : this.originalReceiptPrint.status === "failed" && this.#mayHaveArrived ? "invoice.print_failed_check" : this.originalReceiptPrint.status === "done" && this.originalReceiptPrint.handover ? "invoice.print_completed" : `invoice.print_${this.originalReceiptPrint.status}`)}
-                      </p>
-                      ${this.originalReceiptPrint?.status === "not_queued" ? nothing : invoiceFallbackNote(this.originalReceiptPrint?.fallback)}`
-              }
-              ${retryFirst ? retry : nothing} ${this.renderDelivery()}
-              ${
-                this.receiptNeedsHandover
-                  ? html`<wt-button
-                      variant="primary"
-                      data-test="confirm-handover"
-                      ?disabled=${receiptBusy}
-                      @click=${() => this.dispatchEvent(new CustomEvent("confirm-handover", { bubbles: true, composed: true }))}
-                      >${t("invoice.confirm_handover")}</wt-button
-                    >`
-                  : nothing
-              }
-              ${
-                closingPrints || this.autoRefreshDelivery || !statusShown
-                  ? nothing
-                  : html`<wt-button
-                      variant="secondary"
-                      data-test="refresh-receipt"
-                      ?disabled=${receiptBusy}
-                      @click=${() => this.dispatchEvent(new CustomEvent("refresh-receipt", { bubbles: true, composed: true }))}
-                      >${t("invoice.check_print")}</wt-button
-                    >`
-              }
-              ${retryFirst ? nothing : retry}
-            </section>`
-          : nothing
-      }
-    `;
+          </p>`
+        : nothing,
+      // An A4 or email attempt says where the invoice is, and a window whose closing
+      // prints the original says what happens next; "not sent to a printer", or a receipt
+      // failure that no longer matters, would contradict either.
+      closingPrints ||
+      !statusShown ||
+      (!this.originalReceiptReadFailed &&
+        ((notQueued && attempt != null && attempt.medium !== "receipt") || failedButSuperseded))
+        ? nothing
+        : html`<p>
+              ${this.originalReceiptReadFailed ? t(this.#rereadsByItself ? "invoice.print_rechecking" : "invoice.print_status_failed") : this.originalReceiptPrint === undefined ? t("invoice.print_checking") : this.originalReceiptPrint.status === "failed" && this.originalReceiptPrint.failureCode === "printer.deleted" ? t(showPrintReprint ? "invoice.print_failed_deleted_choose" : "invoice.print_failed_deleted") : t(this.originalReceiptPrint.status === "failed" && this.originalReceiptPrint.printerWithdrawn ? "invoice.print_failed_withdrawn" : this.originalReceiptPrint.status === "failed" && !this.originalReceiptPrint.canRetry ? "invoice.print_auto_retry" : this.originalReceiptPrint.status === "failed" && this.#mayHaveArrived ? "invoice.print_failed_check" : this.originalReceiptPrint.status === "done" && this.originalReceiptPrint.handover ? "invoice.print_completed" : `invoice.print_${this.originalReceiptPrint.status}`)}
+            </p>
+            ${this.originalReceiptPrint?.status === "not_queued" ? nothing : invoiceFallbackNote(this.originalReceiptPrint?.fallback)}`,
+      retryFirst ? retry : nothing,
+      ...this.#deliveryParts(),
+      this.receiptNeedsHandover
+        ? html`<wt-button
+            variant="primary"
+            data-test="confirm-handover"
+            ?disabled=${receiptBusy}
+            @click=${() => this.dispatchEvent(new CustomEvent("confirm-handover", { bubbles: true, composed: true }))}
+            >${t("invoice.confirm_handover")}</wt-button
+          >`
+        : nothing,
+      closingPrints || this.autoRefreshDelivery || !statusShown
+        ? nothing
+        : html`<wt-button
+            variant="secondary"
+            data-test="refresh-receipt"
+            ?disabled=${receiptBusy}
+            @click=${() => this.dispatchEvent(new CustomEvent("refresh-receipt", { bubbles: true, composed: true }))}
+            >${t("invoice.check_print")}</wt-button
+          >`,
+      retryFirst ? nothing : retry,
+    ];
+    if (parts.every((part) => part === nothing)) return nothing;
+    return html`<section
+      class="original-delivery"
+      data-test="original-delivery"
+      ?data-warning=${warning}
+    >
+      ${parts}
+    </section>`;
   }
 
   #receiptPrintActions(failedButSuperseded: boolean, reprint: unknown) {

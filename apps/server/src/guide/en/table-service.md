@@ -2008,7 +2008,7 @@ Pay starts on **Part payment**. If the guest wants their own document, choose th
 it. It reads **Separate invoice** when the payment has full invoice details and **Separate
 receipt** otherwise. In **An amount**, make the choice before pressing **Pay**.
 If the document cannot be printed or emailed, **Alerts** on the dashboard lists it: open it in **Find a
-bill or receipt** to print it.
+bill or receipt** to print or email it.
 
 To email a **Separate receipt**, choose **Email receipt** when available and enter the guest’s address before taking payment. The address applies only to that payment.
 

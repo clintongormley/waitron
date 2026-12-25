@@ -2012,7 +2012,7 @@ Cobra comença a **Pagament parcial**. Si el client vol un document propi, tria 
 costat. Diu **Factura separada** si el pagament té les dades de la factura completa, i **Tiquet
 separat** si no les té. A **Un import**, tria l’opció abans de prémer **Cobra**.
 Si el document no es pot imprimir ni enviar per correu, surt a **Avisos** al tauler: obre’l a **Cerca un
-compte o tiquet** per imprimir-lo.
+compte o tiquet** per imprimir-lo o enviar-lo per correu.
 
 Per enviar un **Tiquet separat**, tria **Envia per correu** si apareix i escriu l’adreça del client abans de cobrar. L’adreça només es fa servir per a aquest cobrament.
 

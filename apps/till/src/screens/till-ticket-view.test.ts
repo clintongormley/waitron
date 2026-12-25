@@ -1144,6 +1144,99 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
     );
   });
 
+  describe("a found receipt's delivery box", () => {
+    const done: OriginalReceiptPrint = { status: "done", jobId: "original", canRetry: false };
+    const queued: OriginalReceiptPrint = { status: "queued", jobId: "original", canRetry: false };
+    const offered = { email: { designation: "original" as const } };
+    const notDelivered = attempt({ medium: "receipt", status: "failed" });
+    const failedEmail = attempt({ medium: "email", status: "failed" });
+    const completed = (current: InvoiceDeliveryAttempt) => ({
+      ...statusOf(current),
+      originalCompleted: true,
+    });
+    const mountFound = (props: Record<string, unknown>) =>
+      mountF1({ historical: true, historicalDelivery: true, ...props }, { invoiceType: "F2" });
+
+    it.each([
+      [
+        "recorded as not delivered, then printed",
+        { deliveries: completed(notDelivered), originalReceiptPrint: done },
+      ],
+      [
+        "whose email failed before its original printed",
+        { deliveries: completed(failedEmail), originalReceiptPrint: done },
+      ],
+      [
+        "whose email may have arrived before its original printed",
+        {
+          deliveries: completed(attempt({ medium: "email", status: "unknown" })),
+          originalReceiptPrint: done,
+        },
+      ],
+      [
+        "whose retried original waits to print",
+        {
+          deliveries: statusOf(attempt({ medium: "receipt", status: "queued" })),
+          originalReceiptPrint: queued,
+        },
+      ],
+      [
+        "whose retried original printed",
+        {
+          deliveries: statusOf(attempt({ medium: "receipt", status: "sent" })),
+          originalReceiptPrint: done,
+        },
+      ],
+      ["recorded as not delivered on a box without email", { deliveries: statusOf(notDelivered) }],
+      [
+        "recorded as not delivered on a till that may not print receipts",
+        { deliveries: statusOf(notDelivered, offered), canPrintReceipt: false },
+      ],
+    ])("is not drawn for a receipt %s", async (_, props) => {
+      const { el } = await mountFound(props);
+      expect(button(el, "original-delivery")).toBeNull();
+    });
+
+    it.each([
+      ["an email of the original failed", { deliveries: statusOf(failedEmail) }],
+      [
+        "an email of a copy failed",
+        {
+          deliveries: completed({ ...failedEmail, designation: "duplicate" }),
+          originalReceiptPrint: done,
+        },
+      ],
+    ])("still says Not delivered in amber when %s", async (_, props) => {
+      const { el } = await mountFound(props);
+      expect(line(el)).toBe("Not delivered.");
+      expect(button(el, "original-delivery")!.hasAttribute("data-warning")).toBe(true);
+    });
+
+    it("still says a full invoice whose email failed is not delivered once its original printed", async () => {
+      const { el } = await mountF1({
+        deliveries: completed(failedEmail),
+        originalReceiptPrint: done,
+      });
+      expect(line(el)).toBe("Not delivered.");
+      expect(button(el, "original-delivery")!.hasAttribute("data-warning")).toBe(true);
+    });
+
+    it("says only that the original printed when Print again was pressed after a failed email", async () => {
+      const { el } = await mountFound({
+        deliveries: statusOf(failedEmail),
+        invoicePrintersEnabled: true,
+      });
+      button(el, "reprint")!.click();
+      el.deliveries = completed(failedEmail);
+      el.originalReceiptPrint = done;
+      await el.updateComplete;
+      const box = button(el, "original-delivery")!;
+      expect(box.textContent).toContain("Printing completed. Hand the original to the customer.");
+      expect(box.textContent).not.toContain("Not delivered.");
+      expect(box.hasAttribute("data-warning")).toBe(false);
+    });
+  });
+
   it("shows no delivery words before any attempt and while the status is unread", async () => {
     const { el } = await mountF1({ deliveries: statusOf(null) });
     expect(button(el, "delivery-status")).toBeNull();

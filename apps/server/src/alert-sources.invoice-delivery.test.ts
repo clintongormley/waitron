@@ -822,7 +822,7 @@ describe("invoiceDeliveryAlertSource", () => {
         expect(rows).toContainEqual(
           expect.objectContaining({
             key: `invoice_delivery.undelivered:${saleId}`,
-            code: "invoice_delivery.failed",
+            code: "invoice_delivery.uncertain",
             params: expect.objectContaining({ [kind]: true }),
           }),
         );

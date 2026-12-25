@@ -787,7 +787,11 @@ export async function readUndeliveredInvoices(
       !emailAvailable && current?.medium === "email" && current.status === "queued";
     const found =
       waitsOnSwitchedOff || blockedEmail
-        ? ({ kind: "failed", since: current.requestedAt } as const)
+        ? ({
+            // A printer that took the receipt may have printed it before it was switched off.
+            kind: current.status === "sending" ? "uncertain" : "failed",
+            since: current.requestedAt,
+          } as const)
         : undeliveredInvoice(status, now, context);
     if (found === null) return [];
     const attemptId = status.current?.id;

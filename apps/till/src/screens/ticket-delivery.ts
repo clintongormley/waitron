@@ -81,6 +81,18 @@ export function failedPrintSuperseded(ticket: TicketOriginal): boolean {
   );
 }
 
+/** Whether a receipt's original has gone out since its latest attempt failed or ended unknown, so
+ * that neither is said any more. A full invoice still says so. */
+export function receiptWentOutSince({ result, deliveries }: TicketOriginal): boolean {
+  const current = deliveries?.current;
+  return (
+    !deliversAsFullInvoice(result) &&
+    deliveries?.originalCompleted === true &&
+    current?.designation === "original" &&
+    (current.status === "failed" || current.status === "unknown")
+  );
+}
+
 export type TicketDeliveryTarget = { id: string; transaction: boolean };
 
 export function ticketDeliveryTarget(

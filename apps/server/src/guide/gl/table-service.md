@@ -2193,7 +2193,7 @@ ten factura, Cobra comeza en **Pagamento parcial**. Se quere un documento propio
 opción do lado. Di **Factura propia** se o pagamento ten datos de factura completa e **Tícket
 propio** nos demais casos. En **Un importe**, escolle antes de premer **Cobra**.
 Se o documento non se pode imprimir nin enviar por correo, aparece en **Avisos** do panel de control.
-Ábreo en **Busca unha conta ou tícket** para imprimilo.
+Ábreo en **Busca unha conta ou tícket** para imprimilo ou envialo por correo.
 
 Para enviar un **Tícket propio**, escolle **Envía por correo** se aparece e escribe o enderezo do cliente antes de cobrar. O enderezo só se usa para ese cobramento.
 
