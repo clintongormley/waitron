@@ -347,6 +347,7 @@ export class BackupSupervisor {
         schedule: cfg.schedule,
         retain: cfg.retain,
         retainDays: cfg.retainDays,
+        restoredAt: cfg.restoredAt,
         destinationTimeoutMs: cfg.destinationTimeoutMs,
         jitterSeed: this.#deps.jitterSeed,
         readClock: this.#deps.readClock,

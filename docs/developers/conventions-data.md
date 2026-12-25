@@ -5300,6 +5300,23 @@ one, including while its row and alert wait to be written (`unwrittenStep`, `lat
 `apps/server/src/clock-correction.ts`). The
 stream's generations need no hold: they are aged by the bucket's own clock (the table below).
 
+**Backups after a restore** (A2408). A restore brings back the backup limits as they were on the day
+of the backup it used, which can be tighter than the limits the older backups were kept under. So a
+restore writes `restoredAt`, the time it ran, into the stored backup settings
+(`markArchiveRestored`, `apps/server/src/archive-settings.ts`), in the transaction that opens the
+restored box's new installation (`runRestoreHooks`). While it is there and less than 90 days old,
+`pruneBackend` leaves alone every backup of this node stamped before it, or stamped more than a
+minute ahead of the clock, and does not count them towards the limits; newer backups follow the
+limits, and the clock step's hold above, as usual. The hold ends at the first of two things:
+somebody saves the backup settings on the Backups page, which stores them without `restoredAt`, or
+90 days pass. Changing the backup key, switching backups off, and Cloud backups being switched
+on when a box goes live from Cloud preparation, keep `restoredAt`. Stored settings that cannot be read are left as they are, and do not fail the restore.
+**A full disk:** on the box's own disk, making room deletes, oldest first, only backups stamped after
+the current installation began, and a restore opens a new installation, so it never offers one
+stamped before the restore. If that does not free enough, the backup is refused
+(`backup.staging_space_low`) and shows under Alerts. On another drive or in a bucket nothing is
+deleted to make room: the upload fails (`backup.destination_failed`).
+
 **The working-time record across a step back** (Tasks 15a and 15b). Every clock action is still
 written as before, with the time the clock read; only how a person's state is worked out changed.
 `readLatestLiveEntry` (`packages/workforce/src/record-reads.ts`) takes, in each chain (one per

@@ -14,7 +14,7 @@ import {
   saveCustomerMenuOnlineSettings,
 } from "@waitron/menu";
 import { menus, settings, readVenueSettings } from "@waitron/db";
-import { readArchiveSettings } from "./archive-settings.js";
+import { readArchiveSettings, writeArchiveSettings } from "./archive-settings.js";
 import { createTurns } from "./backup-turns.js";
 import { createCloudBootConnection, preparationGoLive } from "./cloud-boot-connection.js";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
@@ -2840,4 +2840,25 @@ it("names nothing when the old address will still open a menu", async () => {
   expect((await venue.connect()).status).toBe(200);
   expect(await venue.guests()).toEqual({ lunch: "9.00", dinner: "5.00", supper: "5.00" });
   expect(await venue.ending()).toBeUndefined();
+});
+
+it("switching Cloud backups on keeps the restore time of the settings held", async () => {
+  const [nodeId, venueId, installationId] = [randomUUID(), randomUUID(), randomUUID()];
+  const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
+  const saved = { cloudBackups: true, remoteAccess: false, menus: [] };
+  await seedVenueSettings(suite.db, {
+    preparation: { nodeId, venueId, installationId, origin: "https://cloud.test", ...saved },
+  });
+  const held = {
+    enabled: true,
+    destinations: [{ kind: "local-fs" as const, id: "primary", dir: "/var/backups" }],
+    schedule: { kind: "interval" as const, ms: 86_400_000 },
+    retention: { count: 7, days: 30 },
+    destinationTimeoutMs: 60_000,
+    restoredAt: "2026-12-25T10:00:00.000Z",
+  };
+  await withTransaction(suite.db, (tx) => writeArchiveSettings(tx, ring, held, null));
+  const live = preparationGoLive({ db: suite.db, ring, nodeId }, createTurns(), async () => {});
+  await live.finish(venueId, (await person("manager")).id);
+  expect(await readArchiveSettings(suite.db, ring)).toMatchObject({ ...held, cloud: true });
 });

@@ -34,6 +34,8 @@ export interface BackupConfig {
   retain: number;
   /** The age cap: an archive older than this many days is pruned even under the count cap. */
   retainDays: number;
+  /** See {@link ArchiveSettings.restoredAt}. */
+  restoredAt?: string;
   /** A last backup dated within this of now, either way, is never overdue (`isOverdue`). */
   staleAfterMs: number;
   /** How long one destination's upload and its pruning may run before both are stopped. */
@@ -178,6 +180,7 @@ export function resolveBackupConfig(input: {
     schedule: sealed.schedule,
     retain: sealed.retention.count,
     retainDays: sealed.retention.days,
+    ...(sealed.restoredAt === undefined ? {} : { restoredAt: sealed.restoredAt }),
     staleAfterMs: BACKUP_STALE_AFTER_MS,
     destinationTimeoutMs: sealed.destinationTimeoutMs,
     keyRotatedAt: loadKeyRotatedAt(env),

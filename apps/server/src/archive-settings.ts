@@ -29,6 +29,7 @@ import {
   type ArchiveSettingsReason,
 } from "./backup-settings-evidence.js";
 import { credentialField, UNREADABLE_CREDENTIAL } from "./credentials.js";
+import { isIsoTime } from "./mirror-bundle-fetch.js";
 import type { BackupDestination } from "./storage-backend.js";
 import type { StreamSettings } from "./stream-host.js";
 import { BACKUP_SETTINGS, type StoredArchive } from "./backup-settings-document.js";
@@ -46,6 +47,8 @@ export interface ArchiveSettings {
   schedule: BackupSchedule;
   retention: { count: number; days: number };
   destinationTimeoutMs: number;
+  /** When a restore brought these settings back; a Save drops it (see `pruneBackend`). */
+  restoredAt?: string;
 }
 
 // C0 controls, DEL and C1 controls.
@@ -229,10 +232,12 @@ const SETTINGS_FIELDS = [
 ] as const;
 
 export function parseArchiveSettings(raw: unknown, keys: ArchiveKeys | null): ArchiveSettings {
-  if (!isRecord(raw) || !hasExactKeys(raw, SETTINGS_FIELDS, ["writtenAt", "cloud"]))
+  if (!isRecord(raw) || !hasExactKeys(raw, SETTINGS_FIELDS, ["writtenAt", "cloud", "restoredAt"]))
     throw settingsInvalid("fields");
   const { revision, enabled, destinations, retention, destinationTimeoutMs, cloud = false } = raw;
+  const { restoredAt } = raw;
   if (typeof cloud !== "boolean") throw settingsInvalid("fields");
+  if (restoredAt !== undefined && !isIsoTime(restoredAt)) throw settingsInvalid("fields");
   if (typeof revision !== "string" || !UUID.test(revision)) throw settingsInvalid("revision");
   if (typeof enabled !== "boolean") throw settingsInvalid("enabled");
   if (!Array.isArray(destinations) || (destinations.length === 0 && !cloud)) {
@@ -272,6 +277,7 @@ export function parseArchiveSettings(raw: unknown, keys: ArchiveKeys | null): Ar
     schedule,
     retention: { count: retention.count, days: retention.days },
     destinationTimeoutMs,
+    ...(restoredAt === undefined ? {} : { restoredAt }),
   };
 }
 
@@ -406,6 +412,22 @@ export async function writeArchiveSettings(
     personId,
   });
   return stored;
+}
+
+/** Called in a restore's own transaction. A document that cannot be read is left as it is, so it
+ * never fails the restore. */
+export async function markArchiveRestored(tx: Transaction): Promise<void> {
+  try {
+    const { doc, revision } = await readSettings(tx, BACKUP_SETTINGS);
+    if (doc.archive === null) return;
+    await saveSettings(tx, BACKUP_SETTINGS, {
+      doc: { ...doc, archive: { ...doc.archive, restoredAt: nowIso() } },
+      expectedRevision: revision,
+      personId: null,
+    });
+  } catch (error) {
+    if (!isAppError(error) || !hasCode(error, "settings.invalid")) throw error;
+  }
 }
 
 const CUSTOM_FIELDS = [

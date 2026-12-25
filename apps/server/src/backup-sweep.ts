@@ -100,6 +100,9 @@ export interface BackupSweepDeps {
   latestClockStep?: () => Promise<LatestClockStep>;
   /** An artifact older than this many days is deleted even within the count cap. */
   retainDays: number;
+  /** When a restore brought back the limits above, until they are saved again (see
+   * {@link pruneBackend}). */
+  restoredAt?: string;
   /** Node-stable, so a fleet spreads its `auto` backups across a window rather than firing together. */
   jitterSeed: string;
   /** Read fresh each cycle, and only for a `wall-clock` schedule. */
@@ -460,6 +463,7 @@ async function stageBackup(
                 deps.nodeId,
                 key,
                 held,
+                deps.restoredAt,
               );
           });
           deps.log("info", "backup.destination_completed", { destination: backend.id, key });
@@ -649,6 +653,8 @@ export interface ClockStepHold {
   toMs: number;
 }
 
+const RESTORE_HOLD_DAYS = 90;
+
 /** Deletes an archive past EITHER cap: beyond the `retain` newest, or older than `retainDays`, both
  * by the stamp in its key, never the file's mtime. Only this node's recognised names take a kept
  * slot or can be deleted; every other name is left where it is. `justStored`,
@@ -656,7 +662,9 @@ export interface ClockStepHold {
  * archive stamped more than a minute ahead of `nowMs` ranks after every other. One stamped outside
  * `held` (see {@link clockStepHold}) takes no kept slot; the `retain` newest of those by stamp are
  * kept and the rest deleted, so this node keeps at most twice `retain`. `"everything"` deletes
- * nothing. */
+ * nothing. For {@link RESTORE_HOLD_DAYS} after `restoredAt`, archives stamped before it or more
+ * than a minute ahead of `nowMs` are all left and take no kept slot: a restore brings back the
+ * limits of its backup's day, which may be tighter than those the archives were kept under. */
 export async function pruneBackend(
   backend: StorageBackend,
   retain: number,
@@ -666,13 +674,20 @@ export async function pruneBackend(
   nodeId: string,
   justStored?: string,
   held?: ClockStepHold | "everything",
+  restoredAt?: string,
 ): Promise<void> {
   if (held === "everything") return;
+  const restoredMs = restoredAt === undefined ? -Infinity : Date.parse(restoredAt);
+  const heldByRestore =
+    nowMs - restoredMs < RESTORE_HOLD_DAYS * DAY_MS
+      ? { fromMs: restoredMs, toMs: nowMs + AHEAD_TOLERANCE_MS }
+      : undefined;
   const heldArchives: Array<{ key: string; ms: number }> = [];
   const archives = (await backend.list(BACKUP_KEY_PREFIX, call)).flatMap(({ key }) => {
     const stamp = ownArchiveStamp(key, nodeId);
     if (stamp === null) return [];
     const ms = stamp.getTime();
+    if (heldByStep(heldByRestore, ms)) return [];
     if (heldByStep(held, ms)) {
       heldArchives.push({ key, ms });
       return [];

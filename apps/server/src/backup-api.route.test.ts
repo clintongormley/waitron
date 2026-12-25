@@ -63,7 +63,12 @@ import {
   resolveBackupConfig,
   type BackupConfig,
 } from "./backup-config.js";
-import { ARCHIVE_PURPOSE, readArchiveSettings, type ArchiveSettings } from "./archive-settings.js";
+import {
+  ARCHIVE_PURPOSE,
+  markArchiveRestored,
+  readArchiveSettings,
+  type ArchiveSettings,
+} from "./archive-settings.js";
 import type {
   BackupDestination,
   StorageBackend,
@@ -2675,6 +2680,22 @@ describe("backup admin routes", () => {
       expect(after.destinations).toEqual(before.destinations);
       expect({ ...after, revision: before.revision, enabled: true }).toEqual(before);
       expect(sup.current().enabled).toBe(false);
+    }, 60_000);
+
+    it("a key change and Switch off keep the restore's mark, and a Save drops it", async () => {
+      const { post } = await primaryApp();
+      const save = () =>
+        post("/api/backup/apply", applyBody({ kind: "local-fs", dir: makeDestDir() }));
+      expect((await save()).status).toBe(200);
+      await withTransaction(suite.db, (tx) => markArchiveRestored(tx));
+      const { restoredAt } = (await readSealed())!;
+      expect(restoredAt).toEqual(expect.any(String));
+      expect((await post("/api/backup/rotate", changeKey())).status).toBe(200);
+      expect((await readSealed())!.restoredAt).toBe(restoredAt);
+      expect((await post("/api/backup/disable")).status).toBe(200);
+      expect((await readSealed())!.restoredAt).toBe(restoredAt);
+      expect((await save()).status).toBe(200);
+      expect(await readSealed()).not.toHaveProperty("restoredAt");
     }, 60_000);
 
     it("a disable queued behind another write is refused if the node stopped being primary while it waited", async () => {

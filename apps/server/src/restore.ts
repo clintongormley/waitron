@@ -96,6 +96,7 @@ import { removeReplacedResetMarker } from "./replaced-reset.js";
 import { type StagedSecrets, stageSecrets, moduleRecordEntries } from "./restore-secrets.js";
 import "./errors.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
+import { markArchiveRestored } from "./archive-settings.js";
 import {
   assertSnapshotRecoveryArchive,
   cloudRecoveryUnavailable,
@@ -878,6 +879,7 @@ export async function runRestoreHooks(args: {
     }
     // Bills from before a restore are left for staff (D6).
     await leaveOpenBillsForStaffTx(tx, "restore");
+    await markArchiveRestored(tx);
     for (const m of args.modules) {
       if (m.backup?.restore !== undefined) {
         try {
