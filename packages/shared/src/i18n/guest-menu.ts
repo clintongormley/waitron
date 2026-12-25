@@ -50,7 +50,6 @@ coming|A waiter is on the way|Un camarero va de camino|Un cambrer ve de camí|Un
 pay.payment.not_offered|Phone payment is unavailable.|El pago por móvil no está disponible.|El pagament amb el mòbil no està disponible.|O pagamento co móbil non está dispoñible.
 pay.payment.in_progress|Another payment is in progress.|Hay otro pago en curso.|Hi ha un altre pagament en curs.|Hai outro pagamento en curso.
 pay.payment.dishes_taken|You can no longer pay for a dish you chose.|Ya no puedes pagar un plato que has elegido.|Ja no pots pagar un plat que has triat.|Xa non podes pagar un prato que escolliches.
-pay.advance.correction_open|You can’t pay while a refund is in progress.|No puedes pagar mientras haya un reembolso en curso.|No pots pagar mentre hi hagi un reemborsament en curs.|Non podes pagar mentres haxa un reembolso en curso.
 pay.payment.amount_changed|The amount due has changed.|El importe pendiente ha cambiado.|L’import pendent ha canviat.|O importe pendente cambiou.
 pay.clock.unconfirmed|The restaurant’s clock hasn’t been confirmed.|No se ha confirmado la hora del reloj del restaurante.|No s’ha confirmat l’hora del rellotge del restaurant.|Non se confirmou a hora do reloxo do restaurante.
 pay.clock.unusable|The restaurant’s clock is wrong.|El reloj del restaurante marca una hora incorrecta.|El rellotge del restaurant marca una hora incorrecta.|O reloxo do restaurante marca unha hora incorrecta.

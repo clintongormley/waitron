@@ -2458,7 +2458,8 @@ lists, the guest’s own phone and a set menu’s courses on the printed menu, u
 leaves the name alone; `formatNameWithQuantity("1", "Croquette", "", true)` gives `Croquette × 1`. Non-breaking spaces keep the
 amount with the last word.
 
-On paper, on staff screens and for a dish in **Our order** on the guest’s phone, an amount in one of Waitron's own
+On paper, on staff screens and for a dish in **Our order** or among the dishes a guest chooses to
+pay for on their phone, an amount in one of Waitron's own
 units (a line with a `hardwareUnit`) goes first through `readableQuantity` from `@waitron/shared`: `200 g` below one kilogram
 or litre, `1.25 kg` from one up. An extra in **Our order** shows its count per dish, `Cheese × 2`, even when it has a
 portion in grams. A venue's own unit has no `hardwareUnit`, and keeps its amount and short

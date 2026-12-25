@@ -2192,9 +2192,10 @@ del tauler, i segueix els passos de
 [Ha fallat la comprovació d’un cobrament amb targeta](table-service.md#card-check-failed). No tornis a cobrar a una targeta si saps que el
 cobrament ja s’ha fet.
 
-Si un client vol pagar els seus plats, prem **Paga** al mòbil. **El que he demanat**
+Si un client vol pagar els seus plats, digues-li que premi **Paga** al seu mòbil. **El que he demanat**
 marca els plats demanats des d’aquell mòbil i només apareix si en queda algun per pagar.
-Amb **Tria plats** comença sense cap plat marcat. Comproveu junts l’import de **Continua**.
+Amb **Tria plats** comença sense cap plat marcat. Comprova amb el client
+l’import de **Continua**.
 
 ## Tanca un compte sense res per pagar {#close-paid-bill}
 
