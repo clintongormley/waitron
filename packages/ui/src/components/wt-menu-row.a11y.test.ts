@@ -7,6 +7,7 @@ import type { WtHelpTooltip } from "./wt-help-tooltip.js";
 import type { WtMenuRow } from "./wt-menu-row.js";
 import type { WtRowActions } from "./wt-row-actions.js";
 import "./wt-button.js";
+import "./wt-lozenge.js";
 import "./wt-menu-row.js";
 import "./wt-row-actions.js";
 
@@ -57,6 +58,23 @@ describe.each(["light", "dark"] as const)("wt-menu-row a11y (%s theme)", (theme)
     const action = page.getByRole("button", { name, exact: true });
     await expect.element(action).toHaveAttribute("aria-busy", "true");
     expect((action.element() as HTMLButtonElement).disabled).toBe(disabled);
+    await expectNoA11yViolations(host, { enable: ["target-size"] });
+  });
+
+  test.each([
+    ["on its own", 'value="Made 20 Dec" chevron', ""],
+    [
+      "with a fault below it",
+      'value="Yesterday 02:52" chevron',
+      '<div slot="below"><wt-lozenge tone="danger">Failed</wt-lozenge> The storage did not answer in time.</div>',
+    ],
+    ["disabled", 'value="Made 20 Dec" disabled', ""],
+  ])("a link row %s", async (_state, attributes, below) => {
+    await mountThemed(
+      `<wt-menu-row href="/backup/view/pack" label="Pack" ${attributes}>${below}</wt-menu-row>`,
+      theme,
+    );
+    await expect.element(page.getByRole("link", { name: /^Pack \S+ \S+/ })).toBeVisible();
     await expectNoA11yViolations(host, { enable: ["target-size"] });
   });
 

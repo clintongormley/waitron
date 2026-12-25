@@ -241,6 +241,14 @@ const panel = (theme: "light" | "dark") => `
         <wt-menu-row action label="Back to the Dinner plan" chevron></wt-menu-row>
       </wt-row-actions>
     </div>
+    <wt-card style="margin-top: 16px">
+      <wt-menu-row href="#recovery-pack" label="Recovery pack" value="Made 20 Dec" chevron divider></wt-menu-row>
+      <wt-menu-row href="#off-box-storage" label="Off-box storage" value="Yesterday 02:52" chevron>
+        <div slot="below">
+          <wt-lozenge tone="danger">Failed</wt-lozenge> The storage did not answer in time.
+        </div>
+      </wt-menu-row>
+    </wt-card>
     <wt-sheet heading="Tables" style="margin-top: 16px">
       <p>Table 1 · Table 2 · Table 3</p>
     </wt-sheet>

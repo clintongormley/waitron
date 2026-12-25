@@ -1248,6 +1248,12 @@ What each element sends, and what its code does not show at a glance:
   The action button contains the leading item, label, description and trailing indicator.
   A wrapped `value` aligns each line to the end of the row’s value area.
   `busy` does not disable the button; also set `disabled` where a tap must do nothing.
+  Set `href`, in place of `action`, where the row opens something with an address: it draws the
+  same row as a real link. For a screen that opens it in place, add `data-own-click` and handle
+  `click` with `openHere`. A `disabled` link has no address and ignores clicks.
+  Put a badge, a reason or further lines in `slot="below"`. They take the full width under the row,
+  in line with its label and above its `divider`, and are not part of the link’s or button’s name. A
+  click there does not open the row.
   Set `--wt-menu-row-label-size` to change label size. To restore the standard size inside a
   smaller menu, use `--wt-menu-row-default-label-size` (1rem). The till’s order and table menus
   use the larger of that size and `--wt-font-size-md`.

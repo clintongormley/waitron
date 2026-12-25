@@ -21,3 +21,17 @@ test("a menu row retains its divider and keyboard focus in forced colours", asyn
   const focus = getComputedStyle(button!);
   expect(focus.outlineStyle).toBe("solid");
 });
+
+test("a link row keeps its keyboard focus and divider in forced colours", async () => {
+  const row = await mount(
+    '<wt-menu-row href="/a" label="Pack" divider><div slot="below">Out of date</div></wt-menu-row>',
+  );
+  const link = row.shadowRoot!.querySelector("a");
+  expect(link?.textContent?.trim()).toBe("Pack");
+  await userEvent.tab();
+  expect(link!.matches(":focus-visible")).toBe(true);
+  expect(getComputedStyle(link!).outlineStyle).toBe("solid");
+  const border = getComputedStyle(row);
+  expect(border.borderBottomStyle).toBe("solid");
+  expect(border.borderBottomColor).not.toBe(border.backgroundColor);
+});
