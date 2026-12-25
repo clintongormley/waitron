@@ -579,7 +579,7 @@ export class BillRefunds {
         return;
       }
       this.app.navigation.openPay(direct.billId, direct.surface, "refund");
-      this.app.billRefunding = direct;
+      this.app.billRefunding = finish ? { ...direct, fromFinish: true } : direct;
       void this.#loadBillRefundReasons(direct.id);
       void this.#loadDeliveryOptions(direct.id);
       return true;
@@ -906,7 +906,7 @@ export class BillRefunds {
     result: BillRefundResult,
     returned: string,
   ): Promise<void> {
-    if (open.found?.table && result.refund.state === "failed") {
+    if ((open.found?.table || open.fromFinish) && result.refund.state === "failed") {
       this.closeRefundApprovers();
       this.app.navigation.retirePayChild("refund-approval");
       const text = refundedText(refundNoticeOf(open, result));

@@ -288,6 +288,8 @@ export interface BillRefunding extends PayingOrder {
   suggested: string | null;
   /** The most the window offers back: what Finish table said the bill is now paid over. */
   most?: string;
+  /** Opened from Finish table's sheet over the order, which would hide what the order says. */
+  fromFinish?: true;
   terminal: boolean;
   asked: RefundAsk | null;
   receipt?: RefundReceiptAnswer;
