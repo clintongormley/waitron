@@ -27,9 +27,9 @@ export const galicianUsersAndAccessRoles = {
   "permission.adjustment.approve.help":
     "Aplica descontos por riba dos límites do motivo ou da conta e retira o cargo dun prato que a cociña xa comezou ou serviu. Tamén o podes autorizar co teu PIN para outras persoas. O motivo segue a determinar as accións dispoñibles.",
   "permission.report.view.help":
-    "Consulta os informes de vendas, axustes e diferenzas de pagamento tras un traspaso no panel. En «Pedidos», consulta todo o historial.",
+    "Consulta os informes de vendas, axustes e diferenzas de pagamento tras un traspaso no panel. En «Pedidos» e en «Busca un cliente», consulta todo o historial.",
   "permission.report.export.help":
-    "Descarga as exportacións para a asesoría, as diferenzas de pagamento, as facturas e os rexistros da xornada doutras persoas. En «Pedidos», envía facturas por correo e consulta os enderezos usados. Tamén abre a declaración do IVE e «Envío á AEAT».",
+    "Descarga as exportacións para a asesoría, as diferenzas de pagamento, as facturas e os rexistros da xornada doutras persoas. En «Pedidos», envía facturas por correo. Alí e en «Busca un cliente», consulta os enderezos usados. Tamén abre a declaración do IVE e «Envío á AEAT».",
   "permission.fiscal.view.help":
     "Consulta os datos do certificado fiscal e os avisos fiscais. Para instalar ou substituír un certificado precisas «Xestiona o sistema».",
   "permission.invoice.inspect.help":
@@ -63,7 +63,7 @@ export const galicianUsersAndAccessRoles = {
   "permission.adjustment.manage.help":
     "Define os motivos de cancelación e os motivos e límites dos descontos en «Cancelacións e descontos». Aplicar ou aprobar descontos require permisos distintos.",
   "permission.booking.manage.help":
-    "Crea e cambia reservas en «Reservas». En «Pedidos», consulta quen reservou a mesa. Senta os comensais, cancela unha reserva ou marca que se completou ou que non se presentaron. Se marcar que non se presentaron, cancelala ou devolver o seu pagamento corrixe o pagamento da reserva, necesita o permiso «Emite tíckets e facturas rectificativas».",
+    "Crea reservas en «Reservas» e cámbiaas alí ou en «Busca un cliente». En «Pedidos», consulta quen reservou a mesa. Senta os comensais, cancela unha reserva ou marca que se completou ou que non se presentaron. Se marcar que non se presentaron, cancelala ou devolver o seu pagamento corrixe o pagamento da reserva, necesita o permiso «Emite tíckets e facturas rectificativas».",
   "permission.system.manage.help":
     "Xestiona as copias de seguridade e a conexión á nube, descarga os ficheiros de recuperación, consulta os diagnósticos e reinicia o servidor. Instala certificados fiscais e volve probar os envíos fiscais. Para cambiar o reloxo ou o servidor de correo precisas «Xestiona servidores».",
   "permission.node.manage.help":

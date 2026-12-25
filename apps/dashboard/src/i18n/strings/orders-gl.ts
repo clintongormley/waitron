@@ -148,7 +148,7 @@ export const galicianOrders = {
   "find.nothing": "Nada coincide coa túa busca.",
   "find.loading": "Cargando os resultados da busca",
   "find.load_failed": "Non se puideron cargar os resultados da busca.",
-  "find.show_more": "Mostra máis",
+  "find.show_more": "Amosa máis",
   "orders.status": "Estado",
   "orders.status.all": "Todos",
   "orders.status.open": "Aberto",

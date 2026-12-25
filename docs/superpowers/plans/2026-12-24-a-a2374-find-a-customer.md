@@ -36,7 +36,7 @@ Searched main with `git grep` in `apps`, `packages` and `scripts` for `waitron_s
 | --- | --- | --- | --- |
 | **1. The list, and Find a bill on the till** | Type "marta", "li bo" or a phone number and see that guest's bills from any day. Three of the five jobs | – | 1,000–1,350, of which about 220 moved / 1,000–1,400 |
 | **2. Who the guest is** | Order details on the Dashboard shows who booked or collects, with phone or email. Bookings' menu and windows sit in one file | – | 600–850, of which about 450 moved / 300–500 |
-| **3. Find a customer on the Dashboard** | One page for bookings, orders and invoices; change or cancel a booking there | 1, 2 | 900–1,250 / 850–1,250 |
+| **3. Find a customer on the Dashboard** | One page for bookings, orders and invoices; change or cancel a booking there | 1, 2 | 900–1,800 / 850–1,560 |
 | **4. Bookings on the till** | Find, change and cancel a booking by the phone | 1, 2 | 900–1,300 / 850–1,250 |
 | **5. The copy of a person's data** | An administrator ticks rows and downloads one file. Find an invoice customer goes | 3 | 500–750 / 700–1,000 |
 
@@ -347,6 +347,7 @@ files:
 - apps/server/src/orders-list*.ts
 - apps/server/src/order-guest*.ts
 - apps/server/src/orders-api*.ts
+- apps/server/src/orders-detail*.ts
 - apps/dashboard/src/widgets/order-guest*.ts
 - apps/dashboard/src/widgets/order-detail-dialog*.ts
 - apps/server/src/boot.ts
@@ -379,6 +380,8 @@ files:
 - scripts/dashboard-table-customisation.test.ts
 - scripts/shared-ui-users.test.ts
 - docs/backlog/box.md
+- docs/backlog/data-protection.md
+- docs/superpowers/specs/2026-12-24-a2374-find-a-customer-design.md
 - docs/superpowers/plans/2026-12-24-a-a2374-find-a-customer.md
 ```
 

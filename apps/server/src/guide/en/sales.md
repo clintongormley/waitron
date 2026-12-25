@@ -31,9 +31,10 @@ name, add their other name or type their phone number instead.
 Select a row to open it, and close it to return to the same results:
 
 - An order shows its dishes and payments. You can print its receipt or invoice again from there.
-- A booking to come opens so that you can change the time, the number of guests or the table. For
-  anything else, such as **Cancel booking**, use its **⋮** menu in the results.
-- A cancelled booking shows what was booked and what happened to any payment.
+- A booking to come opens so that you can change the date, the time, the number of guests or the table.
+  For anything else, such as **Cancel booking**, use its **⋮** menu in the results.
+- A booking that was cancelled, or whose guests never came, shows what was booked and what happened to
+  any payment.
 
 To see bookings here you need the **Manage bookings** permission. Without **View reports**, you find only today’s
 orders and unfinished ones.

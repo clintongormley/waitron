@@ -32,9 +32,10 @@ los más recientes. Si muchas personas comparten el nombre, añade el apellido o
 Pulsa una fila para abrirla y ciérrala para volver a los mismos resultados:
 
 - Un pedido muestra sus platos y sus pagos. Desde ahí puedes volver a imprimir su ticket o su factura.
-- Una reserva próxima se abre para que cambies la hora, el número de comensales o la mesa. Para lo
-  demás, como **Cancelar reserva**, usa su menú **⋮** en los resultados.
-- Una reserva cancelada muestra lo que se reservó y qué pasó con los pagos que tuviera.
+- Una reserva próxima se abre para que cambies la fecha, la hora, el número de comensales o la mesa.
+  Para lo demás, como **Cancelar reserva**, usa su menú **⋮** en los resultados.
+- Una reserva cancelada, o de alguien que no se presentó, muestra lo que se reservó y qué pasó con los
+  pagos que tuviera.
 
 Para ver aquí las reservas necesitas el permiso **Gestionar reservas**. Sin **Ver informes**, solo encuentras
 los pedidos de hoy y los que siguen sin terminar.

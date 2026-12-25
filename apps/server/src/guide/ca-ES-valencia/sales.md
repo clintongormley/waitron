@@ -33,9 +33,10 @@ més recents. Si moltes persones compartixen el nom, afig el cognom o escriu el 
 Prem una fila per a obrir-la i tanca-la per a tornar als mateixos resultats:
 
 - Una comanda mostra els plats i els pagaments. Des d’allí pots tornar a imprimir-ne el tiquet o la factura.
-- Una reserva pròxima s’obri perquè en canvies l’hora, el nombre de comensals o la taula. Per a la
-  resta, com ara **Cancel·la la reserva**, utilitza el menú **⋮** de la fila en els resultats.
-- Una reserva cancel·lada mostra què s’havia reservat i què se n’ha fet dels pagaments.
+- Una reserva pròxima s’obri perquè en canvies la data, l’hora, el nombre de comensals o la taula.
+  Per a la resta, com ara **Cancel·la la reserva**, utilitza el menú **⋮** de la fila en els resultats.
+- Una reserva cancel·lada, o d’algú que no s’ha presentat, mostra què s’havia reservat i què se n’ha
+  fet dels pagaments.
 
 Per a vore-hi les reserves et cal el permís **Gestiona les reserves**. Sense **Consulta els informes**, només trobes
 les comandes de hui i les que encara no s’han acabat.

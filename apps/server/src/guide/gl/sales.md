@@ -31,9 +31,10 @@ polos máis recentes. Se moitas persoas comparten o nome, engade o apelido ou es
 Preme unha fila para abrila e péchaa para volver aos mesmos resultados:
 
 - Un pedido mostra os pratos e os pagamentos. Desde aí podes volver imprimir o seu tícket ou a súa factura.
-- Unha reserva próxima ábrese para que cambies a hora, o número de comensais ou a mesa. Para o demais,
-  como **Cancela a reserva**, usa o seu menú **⋮** nos resultados.
-- Unha reserva cancelada mostra o que se reservou e que pasou cos pagamentos que tivese.
+- Unha reserva próxima ábrese para que cambies a data, a hora, o número de comensais ou a mesa.
+  Para o demais, como **Cancela a reserva**, usa o seu menú **⋮** nos resultados.
+- Unha reserva cancelada, ou de alguén que non se presentou, mostra o que se reservou e que pasou cos
+  pagamentos que tivese.
 
 Para ver aquí as reservas precisas o permiso **Xestiona reservas**. Sen **Consulta informes**, só atopas
 os pedidos de hoxe e os que seguen sen rematar.

@@ -458,7 +458,7 @@ Physical-box checks remain open on the M710q.
 
   The aims were 200 ms for a name and 500 ms for a common word after one year, and 400 ms and 900 ms after five. The watcher accepted the 525 ms, and left the memory and the five-year times to this check (2026-12-25). If a small box cannot hold it, the list can keep the last three years only.
 
-  Measure the Dashboard's Find a customer page there too: it asks the same list and holds up the box's other requests while it answers. After one year on the Mac, 95 of 100 searches for a name took 162 ms or less and for "terrace" 403 ms or less, before two changes that made it faster. It has not been measured after five years.
+  Measure the Dashboard's Find a customer page there too: it asks the same list and holds up the box's other requests while it answers. After one year on the Mac, 95 of 100 searches for a name took 162 ms or less and for "terrace" 403 ms or less, measured before the last changes to the search. It has not been measured after five years.
 
 APPROVED WITH CHANGES, owner 2026-10-26 ~12:15:
 “We don't need the configuration code. It's not a concern. The rest approved.”
