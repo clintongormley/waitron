@@ -304,6 +304,7 @@ export class SetupVenueScreen extends LitElement {
       }
 
       .cloud-account {
+        margin: 0 0 var(--wt-space-3);
         overflow-wrap: anywhere;
       }
 

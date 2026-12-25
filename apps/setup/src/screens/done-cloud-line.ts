@@ -14,6 +14,10 @@ export class SetupDoneCloudLine extends LitElement {
     baseStyles,
     css`
       p {
+        margin: 0 0 var(--wt-space-4);
+      }
+
+      p:empty {
         margin: 0;
       }
     `,
