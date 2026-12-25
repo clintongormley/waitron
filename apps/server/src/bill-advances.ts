@@ -1,3 +1,4 @@
+import { reopenedMoneyAt } from "./reopened-bill-money.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { paymentStaffId } from "./request-config.js";
 import "./errors.js";
@@ -402,8 +403,9 @@ function keptCredit(
   return { groups: [{ rate, ...splitGross(applied, rate) }], gross: applied };
 }
 
-/** A reopened bill can refund an advance after a cancellation or discount. Moving dishes
- * must still leave enough on the original bill to cover its advances. */
+/** A reopened bill can refund a guest's advance after a cancellation or discount, but not a
+ * booking's, which must fit in the dishes less what was already given back. Moving dishes must
+ * still leave enough on the original bill to cover its advances. */
 export async function refuseBelowAdvances(
   tx: Transaction,
   billId: string,
@@ -412,16 +414,18 @@ export async function refuseBelowAdvances(
 ): Promise<void> {
   const credits = (await readBillAdvances(tx, [billId])).credits.get(billId);
   if (credits === undefined) return;
-  const credited = sumDecimals(credits.map((credit) => credit.gross));
   const remaining = await left();
-  const excess = subtractDecimal(credited, remaining);
-  if (compareDecimal(excess, ZERO) <= 0) return;
   if (edit === "adjustment" && (await isReopenedIn(tx, null, billId))) {
     const booked = sumDecimals(credits.filter((c) => c.booking).map((c) => c.gross));
-    if (compareDecimal(remaining, booked) < 0)
-      throw new AppError("advance.exceeds_bill", { mealTotal: remaining, advances: booked });
+    const { givenBack } = (await reopenedMoneyAt(tx, billId, remaining))!;
+    const worth = subtractDecimal(remaining, centsToDecimal(givenBack));
+    if (compareDecimal(booked, ZERO) > 0 && compareDecimal(worth, booked) < 0)
+      throw new AppError("advance.exceeds_bill", { mealTotal: worth, advances: booked });
     return;
   }
+  const credited = sumDecimals(credits.map((credit) => credit.gross));
+  const excess = subtractDecimal(credited, remaining);
+  if (compareDecimal(excess, ZERO) <= 0) return;
   throw new AppError("bill.below_advances", {
     workingOrderId: billId,
     advances: money(credited),

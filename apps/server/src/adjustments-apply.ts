@@ -136,8 +136,9 @@ export interface AdjustmentArgs extends AdjustmentAsk {
   preparationStarted?: boolean;
   /** What a cancel row records as started; unlike `preparationStarted`, it touches no notice. */
   recordedPreparationStarted?: boolean;
-  /** A cancel's caller already queued the kitchen's slips and notices for it. */
-  kitchenTold?: true;
+  /** Finish table queues the kitchen's slips and notices for its cancels together, and checks the
+   * bill's payments on account once all its dishes are off. */
+  atFinish?: true;
   /** Someone the plan's approval admits ({@link approves}). */
   approver?: CheckedApprover;
 }
@@ -740,12 +741,13 @@ async function previewDiscountedTotal(
 function cancelPlanned(
   tx: Transaction,
   cfg: TradingContext,
-  args: AdjustmentAsk & Pick<AdjustmentArgs, "preparationStarted" | "kitchenTold">,
+  args: AdjustmentAsk & Pick<AdjustmentArgs, "preparationStarted" | "atFinish">,
   plan: Plan,
   activity?: Parameters<typeof removeFromLine>[6],
 ): Promise<number> {
   const { orderId, operatorId, preparationStarted } = args;
-  const options = { kitchenTold: args.kitchenTold === true };
+  const atFinish = args.atFinish === true;
+  const options = { kitchenTold: atFinish, allowBelowAdvances: atFinish };
   return plan.portions === null
     ? removeFromLine(
         tx,
@@ -792,8 +794,8 @@ export async function approvedBy(
 /**
  * Apply a cancellation, comp or discount to an open bill, a table's or a counter order, at most once
  * per submission id on the bill (plan D8): a cancel removes the part ({@link removeFromLine}),
- * telling the kitchen about a dish it had, or about the dish a cancelled extra came off, unless its
- * caller already did (`kitchenTold`); a comp or
+ * telling the kitchen about a dish it had, or about the dish a cancelled extra came off, unless
+ * Finish table already did (`atFinish`); a comp or
  * discount is held on the bill ({@link giveHeldDiscount}) and does not tell the kitchen. It moves
  * the bill's revision on, and its party's when it has one; a cancel records one adjustment. The PIN
  * never enters the recorded command. `fallbackLocale` names the reason for an operator with no

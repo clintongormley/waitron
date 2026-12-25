@@ -421,7 +421,7 @@ export async function cancelItem(
               approver: ask.approver,
               preparationStarted: ask.preparationStarted,
               recordedPreparationStarted: started,
-              ...(ask.atFinish === true && { kitchenTold: true as const }),
+              ...(ask.atFinish === true && { atFinish: true as const }),
             },
             policy.fallbackLocale,
             attendance,

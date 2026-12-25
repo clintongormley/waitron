@@ -119,6 +119,35 @@ async function paidTable(pays: readonly string[], unserved: readonly string[] = 
   return { billId, partyId };
 }
 
+/** `count` of `dish`, the first `served` of them served, paid with a booking's `booked` and then
+ * `pays` after its first. */
+async function bookedTable(
+  dish: string,
+  count: string,
+  booked: string,
+  pays: readonly string[],
+  served: number,
+) {
+  const at = { ...advanceVenue, offerFor: () => advanceVenue.offerFor(dish) };
+  const opts = { quantity: count, amount: booked };
+  const { billId, advanceSaleId } = await bookedParty(at, "Set dinner", opts);
+  const path = `/api/working-orders/${billId}/booking-payments`;
+  const takeOff = { submissionId: randomUUID(), advanceSaleId };
+  ok(await send(venue().app, venue().cookie, "POST", path, takeOff));
+  await pay(billId, pays.slice(1));
+  expect(await statusOf(venue(), billId)).toBe("settled");
+  const partyId = await partyOf(billId);
+  const lines = (await dishesOf(venue(), billId)).slice(0, served);
+  ok(
+    await send(venue().app, venue().cookie, "POST", `/api/parties/${partyId}/served`, {
+      submissionId: randomUUID(),
+      expectedPartyRevision: revisionOf(venue(), partyId),
+      items: lines.map((line) => ({ lineId: line.id, quantity: "1.000" })),
+    }),
+  );
+  return { billId, partyId };
+}
+
 const finishWith = (partyId: string, body: Record<string, unknown>) =>
   send(venue().app, venue().cookie, "POST", `/api/parties/${partyId}/finish`, body);
 
@@ -390,24 +419,8 @@ describe("Finish with a dish never served", () => {
   });
 
   it("never offers a booking's payment", async () => {
-    const at = { ...advanceVenue, offerFor: () => advanceVenue.offerFor("Salad bowl") };
-    const booked = { quantity: "5", amount: "50.00" };
     const pays = ["booking", "own cash 30.00", "cash 20.00"];
-    const { billId, advanceSaleId } = await bookedParty(at, "Set dinner", booked);
-    const path = `/api/working-orders/${billId}/booking-payments`;
-    const takeOff = { submissionId: randomUUID(), advanceSaleId };
-    ok(await send(venue().app, venue().cookie, "POST", path, takeOff));
-    await pay(billId, pays.slice(1));
-    expect(await statusOf(venue(), billId)).toBe("settled");
-    const partyId = await partyOf(billId);
-    const [a, b, c] = await dishesOf(venue(), billId);
-    ok(
-      await send(venue().app, venue().cookie, "POST", `/api/parties/${partyId}/served`, {
-        submissionId: randomUUID(),
-        expectedPartyRevision: revisionOf(venue(), partyId),
-        items: [a, b, c].map((line) => ({ lineId: line!.id, quantity: "1.000" })),
-      }),
-    );
+    const { billId, partyId } = await bookedTable("Salad bowl", "5", "50.00", pays, 3);
     const finished = await finishWith(
       partyId,
       await finishBody(partyId, [billId], ({ index }) => index > 2),
@@ -418,6 +431,39 @@ describe("Finish with a dish never served", () => {
     expect(bills.keptAndDeclared(billId)).toEqual({ kept: 6000, declared: 6000 });
     expect(await bills.integrityIssues()).toEqual([]);
   });
+
+  it.each([
+    { goodwill: "18.00", served: 4, mealTotal: "2.00", most: "7.00", own: "2.00 of cash 20.00 + " },
+    { goodwill: "20.00", served: 5, mealTotal: "5.00", most: "5.00", own: "" },
+  ])(
+    "refuses to leave the meal below the booking's payment after $goodwill of goodwill",
+    async ({ goodwill, served, mealTotal, most, own }) => {
+      const pays = ["booking", "own cash 5.00", "cash 20.00"];
+      const { billId, partyId } = await bookedTable("Small plate", "7", "10.00", pays, served);
+      await bills.giveBack(await bills.restId(billId), goodwill);
+      const before = bills.keptAndDeclared(billId);
+      expect(before.declared).toBe(before.kept);
+      const filed = fiscalRecordCount(venue());
+      const body = await finishBody(partyId, [billId], ({ index }) => index >= served);
+      expect(await finishWith(partyId, body)).toMatchObject({
+        status: 409,
+        json: { code: "advance.exceeds_bill", params: { mealTotal, advances: "10.00" } },
+      });
+      expect(fiscalRecordCount(venue())).toBe(filed);
+      expect(bills.keptAndDeclared(billId)).toEqual(before);
+      expect(await statusOf(venue(), billId)).toBe("settled");
+
+      ok(await reopenInPlace(venue(), billId));
+      expect(await steps.billDiscount(billId, (Number(most) + 0.01).toFixed(2))).toMatchObject({
+        json: { code: "advance.exceeds_bill", params: { mealTotal: "9.99", advances: "10.00" } },
+      });
+      ok(await steps.billDiscount(billId, most));
+      await press(billId, pays, `cash: ${own}5.00 of own cash 5.00`);
+      expect(await statusOf(venue(), billId)).toBe("settled");
+      expect(bills.keptAndDeclared(billId)).toEqual({ kept: 1000, declared: 1000 });
+      expect(await bills.integrityIssues()).toEqual([]);
+    },
+  );
 
   it("gives 7.80 back once when two tills ask together", async () => {
     const { billId, partyId } = await paidTable(["own cash 26.70", "cash 2.20"]);

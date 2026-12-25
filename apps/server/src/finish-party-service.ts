@@ -45,10 +45,11 @@ import type { TillSaleDeps } from "./working-order-context.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
 import { invalid } from "./bill-allocation.js";
 import { readBillFigures, refuseBillHoldingMoney } from "./bill-payment-rows.js";
-import { readBillAdvances } from "./bill-advances.js";
+import { readBillAdvances, refuseBelowAdvances } from "./bill-advances.js";
 import { reopenedMoneyAt } from "./reopened-bill-money.js";
 import type { OrderAttendance } from "./working-order-context.js";
 import { partyFamily, partyRevision, requireOpenParty, runServiceCommand } from "./parties.js";
+import { storedOrderTotal } from "./stored-order-lines.js";
 import { finishTable, readFamilyOwing, requirePartyClosingEdits } from "./party-close.js";
 import { notSetMenuLine } from "./set-menu-bill.js";
 import { readStaffDishUnits } from "./staff-unit-names.js";
@@ -284,6 +285,7 @@ async function finish(
         ticked.sort((a, b) => rank.get(a.lineId)! - rank.get(b.lineId)!);
       }
       for (const dish of ticked) await cancel(dish, "remove_charge");
+      await refuseBelowAdvances(tx, billId, () => storedOrderTotal(tx, billId), "adjustment");
       const { overpaid, waits } = await readFinishMoney(tx, deps, deviceCfg, billId);
       if (waits) waiting.set(billId, centsToDecimal(overpaid));
       else await closeSettledReopenedBill(tx, deps, deviceCfg, billId, args.operatorId, true);
