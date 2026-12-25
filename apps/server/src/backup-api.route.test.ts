@@ -2728,6 +2728,30 @@ describe("backup admin routes", () => {
       60_000,
     );
 
+    it("a Save choosing another folder beside an unchanged bucket keeps the restore's mark", async () => {
+      const { post } = await primaryApp();
+      const save = (dir: string, secretAccessKey: string) =>
+        post("/api/backup/apply", {
+          ...archiveSettings,
+          destinations: [
+            { kind: "local-fs", dir },
+            { ...CUSTOM, secretAccessKey },
+          ],
+        });
+      expect((await save(makeDestDir(), CUSTOM_SECRET)).status).toBe(200);
+      await withTransaction(suite.db, (tx) => markArchiveRestored(tx));
+      const before = (await readSealed())!;
+      expect(before.restoredAt).toEqual(expect.any(String));
+      const dir = makeDestDir();
+      expect((await save(dir, "")).status).toBe(200);
+      const after = (await readSealed())!;
+      expect(after.destinations).toEqual([
+        expect.objectContaining({ kind: "local-fs", dir }),
+        before.destinations[1],
+      ]);
+      expect(after.restoredAt).toBe(before.restoredAt);
+    }, 60_000);
+
     it("a disable queued behind another write is refused if the node stopped being primary while it waited", async () => {
       const inner = createTurns();
       let joined: (() => void) | undefined;
