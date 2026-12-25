@@ -4474,6 +4474,79 @@ it.each(tipActionCases)(
   },
 );
 
+it("says what SumUp had already returned when a tip's card refund fails for that", async () => {
+  const keptAt = "2026-12-01T21:41:00Z";
+  const { el } = await mount(
+    findBillApi(async ({ pathname }) => {
+      if (pathname.endsWith("options")) return json(billOptions);
+      if (pathname === "/api/bills") return json(listPage([]));
+      if (pathname.endsWith("/refunds"))
+        return json({ refund: { state: "failed", returned: "130.00" } });
+      if (pathname.endsWith("/payments"))
+        return json({
+          total: "125.00",
+          outstanding: "0.00",
+          tips: "5.00",
+          status: "settled",
+          keeps: [{ at: keptAt, by: "Ana", amount: "5.00" }],
+          refundDestinations: {
+            overpaid: [],
+            keptTip: [
+              { method: "card", paymentId: "card", maximum: "5.00", available: true, reason: null },
+            ],
+          },
+          payments: [
+            {
+              id: "card",
+              method: "card",
+              entry: "reader",
+              state: "received",
+              receivedAt: keptAt,
+              applied: "125.00",
+              tip: "5.00",
+              keptTip: "5.00",
+              refunds: [],
+            },
+          ],
+        });
+      const kept = {
+        paymentId: "card",
+        keptAt,
+        keptBy: "Ana",
+        amount: "5.00",
+        refunds: [],
+        pending: "0.00",
+        remaining: "5.00",
+        refundable: "5.00",
+      };
+      const tip = transactionRow({
+        type: "tip",
+        transactionId: "tip:order",
+        workingOrderId: "order",
+        amount: "5.00",
+        keptTips: [kept],
+      });
+      return json({ ...listPage([tip]), dates: resolvedDates });
+    }),
+  );
+  el.capabilities = ["integrated-card-payment"];
+  await ready(el);
+  await userEvent.click(row(el, "tip:order"));
+  const sheet = () => el.shadowRoot!.querySelector("wt-step-sheet[data-tip]")!;
+  const refund = () => sheet().querySelector<HTMLElement>("[slot=footer] [variant=primary]")!;
+  await vi.waitFor(() => expect(words(sheet().querySelector("[slot=footer]"))).toContain("€5.00"));
+  pastEarlyPress();
+  await userEvent.click(refund());
+  await vi.waitFor(() => expect(sheet().querySelector("[data-way]")).toBeTruthy());
+  pastEarlyPress();
+  await userEvent.click(
+    [...sheet().querySelectorAll("wt-button")].find((b) => words(b) === "Refund €5.00")!,
+  );
+  await vi.waitFor(() => expect(words(sheet())).toContain("SumUp shows €130.00 already refunded."));
+  expect(words(sheet())).not.toContain("Nothing was refunded");
+  expect(words(sheet())).not.toContain("No money was refunded");
+});
+
 const tipRefundScenarios = [
   "limited",
   "cash",

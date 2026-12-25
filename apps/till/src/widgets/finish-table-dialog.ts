@@ -57,6 +57,9 @@ export interface FinishTableChoice {
   expectedRefunds?: { billId: string; overpaid: string }[];
 }
 
+const tableChanged = (error: unknown) =>
+  isPartyOutOfDate(error) || (error as { code?: string } | null)?.code === "party.not_open";
+
 @customElement("till-finish-table-dialog")
 export class TillFinishTableDialog extends LitElement {
   static override styles = [
@@ -242,9 +245,12 @@ export class TillFinishTableDialog extends LitElement {
   }
   #offerKeepCharge = false;
   #unavailable = new Set<string>();
+  /** Unsent or held dishes whose card staff tapped: they keep both, so the choice can be undone. */
+  #tapped = new Set<string>();
   #reprice(reset = false, retry = false) {
     if (reset) {
       this.#unavailable.clear();
+      this.#tapped.clear();
       this.#offerKeepCharge = false;
     }
     if (!this.preview) {
@@ -296,17 +302,13 @@ export class TillFinishTableDialog extends LitElement {
               this.#unavailable = new Set(Object.keys(prices).filter((id) => prices[id] === null));
             },
             (e) =>
-              isPartyOutOfDate(e) && this.#order === off && !this.#busy() && this.changedTable?.(e),
+              tableChanged(e) && this.#order === off && !this.#busy() && this.changedTable?.(e),
           );
         }
       },
       (error: unknown) => {
         if (this.#order !== order) return;
-        if (
-          isPartyOutOfDate(error) ||
-          (error as { code?: string } | null)?.code === "party.not_open"
-        )
-          return this.changedTable?.(error);
+        if (tableChanged(error)) return this.changedTable?.(error);
         const refusal = error as { code?: string; advances?: unknown; mealTotal?: unknown } | null;
         if (
           refusal?.code === "bill.overpaid" ||
@@ -477,18 +479,21 @@ export class TillFinishTableDialog extends LitElement {
         .hint=${refund ? (loading ?? hint) : hint}
         .disabled=${this.#busy() || this.confirmationLocked || (refund && this.#unavailable.has(dish.lineId))}
         .selected=${choice.preparationStarted === preparationStarted && choice.refund === refund}
-        @click=${() =>
+        @click=${() => {
+          if (!asks) this.#tapped.add(dish.lineId);
           this.#set({
             choices: this.draft.choices.map((row) =>
               row === choice ? { ...row, preparationStarted, refund } : row,
             ),
-          })}
+          });
+        }}
       ></wt-choice-tile>`;
     const keep =
       this.allowKeepCharge ||
       (this.#priced(dish) &&
         (this.#offerKeepCharge ||
           this.#unavailable.has(dish.lineId) ||
+          this.#tapped.has(dish.lineId) ||
           (choice.preparationStarted === false && !choice.refund)));
     const plain = canRefund && !asks && !started && !keep;
     return html`<section class="dish" data-dish=${dish.lineId} aria-label=${dish.name}>

@@ -1147,6 +1147,7 @@ async function mountLeftOut(
     "soup,soup-2,steak": async () => quoteOf("1.00", { soup: null, "soup-2": null, steak: "1.00" }),
     steak: async () => quoteOf("1.00", { soup: "6.00", "soup-2": "6.00", steak: "1.00" }),
     "steak,soup": async () => quoteOf("7.00", { soup: "6.00", "soup-2": null, steak: "1.00" }),
+    "steak,soup-2": async () => quoteOf("7.00", { soup: null, "soup-2": "6.00", steak: "1.00" }),
     ...quotes,
   };
   const rows = [
@@ -1210,6 +1211,80 @@ it("lets staff take off a Soup the box left out as the window opened", async () 
   expect(calls[0]).not.toHaveProperty("cancellations.0.refundHandoff");
 });
 
+const stillCharge = "cancel.paid_still_charge";
+const cardsOf = (el: Dialog, id: string) =>
+  [...root(el).querySelectorAll<HTMLElement>(`[data-dish="${id}"] [data-answer]`)].map(
+    (card) => card.dataset.answer,
+  );
+
+it("keeps both cards of a left-out Soup once it is taken off, so it can be taken back", async () => {
+  const { el } = await mountLeftOut();
+  const total = () => button(el).textContent!.trim();
+  const both = ["cancel.off_bill", stillCharge];
+  const tap = async (id: string, answer: string) => {
+    const card = answerOf(el, id, answer);
+    pastEarlyPress();
+    await userEvent.click(page.elementLocator(card));
+    await el.updateComplete;
+    expect(answerOf(el, id, answer)).toBe(card);
+    expect(root(el).activeElement).toBe(card);
+    await settled(el);
+    expect(root(el).activeElement).toBe(card);
+    expect(card.selected).toBe(true);
+    expect(cardsOf(el, "soup")).toEqual(both);
+    expect(cardsOf(el, "soup-2")).toEqual(both);
+    // The Sirloin never went back to being charged.
+    expect(cardsOf(el, "steak")).toEqual([]);
+  };
+  await tap("soup", "cancel.off_bill");
+  expect(total()).toBe("Cancel and refund €7.00");
+  expect(answerOf(el, "soup").hint).toContain("€6.00");
+  expect(answerOf(el, "soup", stillCharge)).toMatchObject({ selected: false, hint: "€0.00" });
+  await tap("soup", stillCharge);
+  expect(total()).toBe("Cancel and refund €1.00");
+  expect(answerOf(el, "soup").selected).toBe(false);
+  await tap("soup-2", "cancel.off_bill");
+  expect(total()).toBe("Cancel and refund €7.00");
+  expect(answerOf(el, "soup").disabled).toBe(true);
+});
+
+it("shows a taken-off Soup as a plain line again once the dishes are read again", async () => {
+  const { el } = await mountLeftOut();
+  await click(el, '[data-dish="soup"] [data-answer="cancel.off_bill"]');
+  await settled(el);
+  el.preview = async () => quoteOf("7.00", { soup: "6.00", "soup-2": "0.00", steak: "1.00" });
+  el.dishes = el.dishes.map((row) => ({ ...row, billRevision: 8 }));
+  await settled(el);
+  await settled(el);
+  for (const { lineId } of el.dishes) expect(cardsOf(el, lineId)).toEqual([]);
+});
+
+it("drops the extra still-charge card of a sent dish once another answer is chosen", async () => {
+  let leaveOut = true;
+  const { el } = await mountLeftOut(
+    {
+      "steak,flan": async () =>
+        quoteOf("4.00", {
+          soup: null,
+          "soup-2": null,
+          steak: "1.00",
+          flan: leaveOut ? null : "3.00",
+        }),
+    },
+    [dish("flan", "fired")],
+  );
+  const own = ["table.sent_not_started", "cancel.started_charge", "cancel.started_no_charge"];
+  expect(cardsOf(el, "flan")).toEqual(own);
+  await click(el, '[data-dish="flan"] [data-answer="table.sent_not_started"]');
+  await settled(el);
+  expect(answerOf(el, "flan", stillCharge).selected).toBe(true);
+  leaveOut = false;
+  await click(el, '[data-dish="flan"] [data-answer="table.sent_not_started"]');
+  await settled(el);
+  expect(answerOf(el, "flan", "table.sent_not_started").selected).toBe(true);
+  expect(cardsOf(el, "flan")).toEqual(own);
+});
+
 it.each([
   ["leaves out the Sirloin too", async () => quoteOf("0.00", { soup: "6.00", steak: null })],
   ["cannot answer", () => Promise.reject(new Error())],
@@ -1256,6 +1331,7 @@ it.each([
 
 it.each([
   ["passes on that the table changed", "party.out_of_date", undefined, 1],
+  ["passes on that the table was closed elsewhere", "party.not_open", undefined, 1],
   ["keeps any other refusal quiet", "tab.free_item_with_dish", undefined, 0],
   [
     "stays quiet once staff changed what comes off",

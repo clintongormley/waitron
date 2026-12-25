@@ -95,10 +95,10 @@ export class TipRefund {
     this.host.requestUpdate();
   }
   #pending?: RefundSubmission;
-  #finish(refusal?: string) {
-    return this.refresh(refusal, this.#result(!!this.#pending));
+  #finish(refusal?: string, returned?: string) {
+    return this.refresh(refusal, this.#result(!!this.#pending, returned));
   }
-  #result(waiting = false): RefundEnding {
+  #result(waiting = false, returned?: string): RefundEnding {
     const title = resultTitle({
       back: this.#given.length > 0,
       waiting,
@@ -111,7 +111,7 @@ export class TipRefund {
         ? fill(t("give_back.waiting_amount"), {
             amount: formatMoney(this.#parts[0]!.amount, currentLocale()),
           })
-        : refundedHeading(this.#given),
+        : refundedHeading(this.#given, false, returned),
       now: cash.length ? [cashToHandOver(sumOf(cash.map((part) => part.amount)))] : [],
       details: waiting
         ? [
@@ -346,7 +346,9 @@ export class TipRefund {
           return;
         }
         this.#pending = undefined;
-        if (result.refund.state === "failed") return this.#finish(t("tender_refund.failed"));
+        const { state, returned } = result.refund;
+        if (state === "failed")
+          return this.#finish(returned ? undefined : t("tender_refund.failed"), returned);
         this.#given.push({
           amount: part.amount,
           way: part.cash ? "cash" : part.manual ? "terminal" : "card",
