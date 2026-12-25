@@ -25,8 +25,8 @@ import {
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { lineGross, offeredListsOf, productAsVariant } from "../state/order-line.js";
 import {
+  amountCarriesOver,
   amountRefusal,
-  sameUnit,
   takesAmount,
   typedAmount,
   type HeldAmount,
@@ -131,7 +131,7 @@ export class TillModifierPicker extends LitElement {
 
   @property({ attribute: false }) product!: TillProduct;
 
-  /** How many of the dish the line holds when the picker opens; the quantity field and stepper start from it. */
+  /** How many of the dish the line holds when the picker opens. */
   @property() quantity = "1";
 
   /** Picks no offered list carries that the row keeps: those a Save keeps or, on a read-only row,
@@ -154,7 +154,8 @@ export class TillModifierPicker extends LitElement {
   @property({ type: Boolean }) lineDetails = false;
   @property({ attribute: false }) removeDraft?: DishOptionsPanelProps["remove"];
   @property({ attribute: false }) orderSheetInsets?: OrderSheetInsets;
-  /** With {@link lineDetails}, the line's quantity is neither drawn nor sent. */
+  /** With {@link lineDetails}, the line's quantity is neither drawn nor sent, so no size it does
+   * not carry over to ({@link amountCarriesOver}) is offered but the line's own. */
   @property({ type: Boolean }) quantityReadOnly = false;
   /** With {@link lineDetails}, the lowest quantity Save accepts; below it the field shows
    * {@link minQuantityMessage} and the `min-quantity-action` slot. */
@@ -370,7 +371,7 @@ export class TillModifierPicker extends LitElement {
       (variant) =>
         !this.quantityReadOnly ||
         variant.id === this.product.variantId ||
-        sameUnit(variant, this.product),
+        amountCarriesOver(variant, this.product),
     );
     return this.initialSelections !== undefined
       ? variants
@@ -393,15 +394,17 @@ export class TillModifierPicker extends LitElement {
     return variant === undefined ? this.product : productAsVariant(this.product, variant);
   }
 
-  /** The chosen size is sold in another unit than the dish opened with, so no amount carries over. */
+  /** The opened dish's amount does not carry over to the chosen size ({@link amountCarriesOver}).
+   * A set menu's dish is always one. */
   get #otherUnit(): boolean {
-    return !this.setMenuDish && !sameUnit(this.#selectedProduct, this.product);
+    return !this.setMenuDish && !amountCarriesOver(this.#selectedProduct, this.product);
   }
 
   get #amount(): HeldAmount {
     if (!this.#otherUnit) return this.ownAmount;
     const selected = this.#selectedProduct;
-    if (this.otherAmount && sameUnit(this.otherAmount.sold, selected)) return this.otherAmount;
+    if (this.otherAmount && amountCarriesOver(this.otherAmount.sold, selected))
+      return this.otherAmount;
     return { quantity: soldByTheUnit(selected) ? "1" : "" };
   }
 
@@ -487,9 +490,7 @@ export class TillModifierPicker extends LitElement {
   }
 
   #renderRetainedExtras() {
-    const invalidQuantity = this.lineDetails && this.#quantityInvalid();
-    const previewLine = this.#previewLine();
-    return renderRetainedExtras(this.retainedExtras, previewLine, invalidQuantity);
+    return renderRetainedExtras(this.retainedExtras, this.#previewLine(), this.#quantityInvalid());
   }
 
   #setCount(listId: string, productId: string, quantity: number): void {
@@ -598,7 +599,7 @@ export class TillModifierPicker extends LitElement {
   override updated(): void {
     if (!this.inline || !this.product || !this.#scope) return;
     const { saveAction, choicesReady } = this.#checks;
-    const quantityRefused = this.feedback.attempted && this.lineDetails && this.#quantityInvalid();
+    const quantityRefused = this.feedback.attempted && this.#quantityInvalid();
     const extras = selectedExtras(this.#selections);
     const report: ModifierChangeDetail = {
       changed: !saveAction.unchanged,
