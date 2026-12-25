@@ -1,25 +1,44 @@
 import { sql, type SQL } from "drizzle-orm";
+import { scopeRelation } from "./find-bill-transactions.js";
 
-/** The orders that `orders` live on as: the bill each was merged into and the bill reopened from
- * it, in turn. A reopened bill is one still, with its receipt; a merged one is not. */
-export function visitsOf(orders: SQL): SQL {
+/** What `orders` and `sales` lead to, by the links saved at this moment. An order leads to the bill
+ * it was merged into and to the bill reopened from it, in turn; a reopened bill is still a visit,
+ * with its receipt, and a merged one is not. A sale leads to the orders of what it corrects,
+ * credits or replaces, or, when there are none, to the first of those sales. */
+export function visitsOf(orders: SQL, sales: SQL): SQL {
   // `union`, not `union all`: a bill already reached is not followed again, so a cycle ends.
-  return sql`with recursive reached(id) as (
+  return sql`${scopeRelation(sales)}, sale_orders(sale_id, order_id) as (
+      select sale_id, order_id from scope_orders
+      union select g.sale_id, b.working_order_id from invoice_scope g
+        join returned_sale_bills b on b.sale_id = g.source_sale_id
+    ), reached(id) as (
       select id from working_orders where id in ${orders}
+      union select order_id from sale_orders
       union select w.merged_into_bill_id from reached r join working_orders w on w.id = r.id
         where w.merged_into_bill_id is not null
       union select w.id from reached r join working_orders w on w.reopened_from = r.id
     )
     select r.id from reached r cross join working_orders w on w.id = r.id
-      where w.merged_into_bill_id is null`;
+      where w.merged_into_bill_id is null
+    union select s.id from invoice_scope g cross join sales s on s.id = g.source_sale_id
+      where s.corrects_sale_id is null and s.credits_sale_id is null
+        and not exists (select 1 from sale_reissues r where r.invoice_sale_id = s.id)
+        and g.sale_id not in (select sale_id from sale_orders)`;
 }
 
-/** The receipts and invoices of `visits`, with everything that corrects or credits them. */
+/** The receipts and invoices of `visits`: each order's own, those of the advances paid on it, and
+ * what corrects, credits or replaces them. */
 export function salesOfVisits(visits: SQL): SQL {
   return sql`with recursive documents(id) as (
       select id from sales where working_order_id in ${visits}
+      union select id from sales where id in ${visits}
+      union select sale_id from returned_sale_bills where working_order_id in ${visits}
+      union select ba.advance_sale_id from bill_payments bp
+        join bill_advances ba on ba.bill_payment_id = bp.id where bp.working_order_id in ${visits}
       union select s.id from documents d join sales s on s.corrects_sale_id = d.id
       union select s.id from documents d join sales s on s.credits_sale_id = d.id
+      union select r.invoice_sale_id from documents d
+        join sale_reissues r on r.original_sale_id = d.id
     )
     select id from documents`;
 }

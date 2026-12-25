@@ -4,7 +4,7 @@ import type { JobDefinition } from "./job-runner.js";
 const LONGEST_WAIT_MS = 10 * 60_000;
 
 export function customerSearchJob(deps: {
-  list: CustomerSearchList;
+  list: Pick<CustomerSearchList, "tables" | "refresh" | "close">;
   isPrimary: () => boolean;
 }): JobDefinition {
   return {

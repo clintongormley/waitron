@@ -52,7 +52,7 @@ export function amountSearchCents(q: string): { cents: number; strong: boolean }
 }
 
 /** `saleIds`, when given, is a SQL set of the sales whose scope is wanted. */
-function scopeRelation(saleIds?: SQL): SQL {
+export function scopeRelation(saleIds?: SQL): SQL {
   // SQLite keeps a cross join's table order, so the scoped sales are read first and each found by
   // id; left to choose, readSalePlaces's read ranges over every sale holding an order.
   const join = saleIds === undefined ? sql`join` : sql`cross join`;

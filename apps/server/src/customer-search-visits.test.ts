@@ -1,14 +1,19 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { diningTables } from "@waitron/db";
+import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
+import { billPayments, diningTables, refunds, sales, tenders } from "@waitron/db";
+import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { payments } from "@waitron/payments";
 import { readBillEditState, readPartyBillIds } from "./bill-editing.js";
+import { SEARCH_SOURCES } from "./customer-search-sources.js";
 import { salesOfVisits } from "./customer-search-visits.js";
 import { idSet } from "./find-bill-transactions.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import {
   inTx,
+  refundCashAsManager,
   seatedWith,
   send,
   statusOf,
@@ -21,14 +26,25 @@ import {
   expectSameWhenBuiltAgain,
   guestOf,
   readyList,
+  saveGuest,
 } from "./testing/customer-search.js";
+import { markDelivered } from "./testing/full-invoice-give-back.js";
 import { createTable } from "./testing/live-table.js";
-import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
+import {
+  collect,
+  parked,
+  placedIssuedBill,
+  provisionOrderVenue,
+  type OrderVenue,
+} from "./testing/order-venue.js";
+import { REISSUE_CUSTOMER, seedReissuedReceipt } from "./testing/reissued-receipt.js";
+import { seedReturnedSale } from "./testing/returned-sale.js";
 import {
   creditsOf,
   dishesOf,
   finishTable,
   invoiceOf,
+  payByCard,
   payInCash,
   printBill,
   printed,
@@ -265,4 +281,328 @@ describe("orders, their guests and their tables", () => {
     expect(await held.list.find("beth gil")).toHaveLength(2);
     await expectSameWhenBuiltAgain(suite.db, held);
   });
+});
+
+describe("receipts, invoices, payments and numbers", () => {
+  const paidTarta = async () => {
+    const id = await placedIssuedBill(venue, "Tarta");
+    expect((await collect(venue, id, "18.00")).status).toBe(200);
+    return id;
+  };
+  const orderNumbered = (orderNumber: number) =>
+    inTx(venue, async (tx) => (await seedWorkingOrder(tx, { orderNumber })).id);
+  let lastOrder = 900_000;
+  /** A copy of the bill's receipt under another number and order. */
+  const receiptNumbered = (templateSaleId: string, invoiceNumber: number, total = 1800) =>
+    inTx(venue, async (tx) => {
+      const { id: workingOrderId } = await seedWorkingOrder(tx, { orderNumber: ++lastOrder });
+      const [template] = await tx.select().from(sales).where(eq(sales.id, templateSaleId));
+      const id = randomUUID();
+      await tx.insert(sales).values({ ...template!, id, workingOrderId, invoiceNumber, total });
+      return { id, workingOrderId };
+    });
+  /** What a card company answers; the test's own names no digits. */
+  const showCard = (paymentId: string, cardLast4: string) =>
+    inTx(venue, (tx) =>
+      tx.update(payments).set({ cardLast4 }).where(eq(payments.billPaymentId, paymentId)),
+    );
+  const seriesCode = (seriesId: string) =>
+    suite.db.get<{ code: string }>(sql`select code from invoice_series where id = ${seriesId}`)!
+      .code;
+
+  it("a correction, a credit and a full invoice made from a receipt belong to its order", async () => {
+    const held = await readyList(suite.db);
+    const order = await parked(venue, "Tarta");
+    await inTx(venue, (tx) => guestOf(tx, order, "Rosa Gil"));
+    const { receipt, credit, fullInvoice, beerRefund } = await seedReissuedReceipt(venue, order, {
+      refundBeer: true,
+    });
+    const correction = (await creditsOf(venue, receipt.saleId))[0]!.id;
+    expect(beerRefund).toBeDefined();
+    const all = [receipt.saleId, credit.saleId, fullInvoice.saleId, correction].sort();
+    expect(await salesOf(held, "rosa")).toEqual(all);
+    for (const text of ["acme", REISSUE_CUSTOMER.taxId, "acme rosa"]) {
+      expect(await held.list.find(text)).toEqual([order]);
+      expect(await salesOf(held, text)).toEqual(all);
+    }
+    await expectSameWhenBuiltAgain(suite.db, held);
+  });
+
+  it("an address a receipt was sent to finds its bill", async () => {
+    const held = await readyList(suite.db);
+    const order = await paidTarta();
+    const { id } = await invoiceOf(venue, order);
+    await markDelivered(venue, id, { medium: "email", recipient: "pepper@example.org" });
+    await held.list.refresh(new AbortController().signal);
+    expect(await held.list.find("pepper@example.org")).toEqual([order]);
+    await expectSameWhenBuiltAgain(suite.db, held);
+  });
+
+  it("payments carried to a new bill find that bill", async () => {
+    const held = await readyList(suite.db);
+    const party = await seatedWith(venue, "Tarta");
+    const paymentId = await payByCard(venue, party.tabId, "5.00");
+    await printed(venue, party);
+    await showCard(paymentId, "0091");
+    // As the guest's own page saves one.
+    await inTx(venue, async (tx) => {
+      const [paid] = await tx.select().from(billPayments).where(eq(billPayments.id, paymentId));
+      const id = randomUUID();
+      await tx.insert(billPayments).values({
+        ...paid!,
+        id,
+        submissionId: id,
+        source: "customer",
+        deviceId: null,
+        requestedBy: null,
+        receiptEmail: "payer@example.org",
+      });
+    });
+    for (const text of ["payer@example.org", "0091"])
+      expect(await held.list.find(text)).toEqual([party.tabId]);
+    const { billId } = await ok(split(venue, party.tabId, venue.cookie));
+    for (const text of ["payer@example.org", "0091"])
+      expect(await held.list.find(text)).toEqual([billId]);
+    await expectSameWhenBuiltAgain(suite.db, held);
+  });
+
+  it("a sale returned by the other box is found by its bill's guest", async () => {
+    const templateSaleId = (await invoiceOf(venue, await paidTarta())).id;
+    const held = await readyList(suite.db);
+    const order = await parked(venue, "Tarta");
+    const [linked, unlinked] = await inTx(venue, async (tx) => {
+      await guestOf(tx, order, "Rosa Gil");
+      const other = await seedWorkingOrder(tx);
+      const from = { nodeId: venue.cfg.nodeId, templateSaleId };
+      return [
+        await seedReturnedSale(tx, { ...from, billId: order, total: 777 }),
+        await seedReturnedSale(tx, { ...from, billId: other.id, total: 888, linked: false }),
+      ];
+    });
+    expect(await salesOf(held, "rosa")).toEqual([linked]);
+    expect(await held.list.find("rosa 7.77")).toEqual([order]);
+    expect(await held.list.find("8.88")).toEqual([unlinked]);
+    expect(await salesOf(held, "8.88")).toEqual([unlinked]);
+    await expectSameWhenBuiltAgain(suite.db, held);
+  });
+
+  it("a deposit is found by the bill it was used on", async () => {
+    const held = await readyList(suite.db);
+    const party = await seated("Marta", "Terrace 3", "Tarta");
+    await payInCash(venue, party.tabId, "5.55", true);
+    const deposit = suite.db.get<{ id: string }>(
+      sql`select advance_sale_id as id from bill_advances where working_order_id = ${party.tabId}`,
+    )!.id;
+    expect(await salesOf(held, "marta")).toEqual([deposit]);
+    expect(await held.list.find("5.55 marta")).toEqual([party.tabId]);
+    await expectSameWhenBuiltAgain(suite.db, held);
+  });
+
+  it("an amount, a payment's part and a card's digits are found", async () => {
+    const held = await readyList(suite.db);
+    const party = await seatedWith(venue, "Tarta");
+    const payment = await payByCard(venue, party.tabId, "12.34");
+    await payInCash(venue, party.tabId, "5.66");
+    expect(await statusOf(venue, party.tabId)).toBe("settled");
+    await showCard(payment, "0091");
+    for (const text of ["18.00", "18", "18 €", "€18,00", "12.34", "5,66", "-5.66", "0091"])
+      expect(await held.list.find(text), text).toEqual([party.tabId]);
+    for (const text of ["12.35", "091", "91.00"])
+      expect(await held.list.find(text), text).toEqual([]);
+    expect(await held.hits("12.34")).toMatchObject({ amount: [party.tabId], withoutAmount: [] });
+    expect(await held.hits("0091")).toMatchObject({ amount: [], withoutAmount: [party.tabId] });
+    await expectSameWhenBuiltAgain(suite.db, held);
+  });
+
+  it("a refund's amount is found once the money is back", async () => {
+    const held = await readyList(suite.db);
+    const order = await paidTarta();
+    const { id: saleId } = await invoiceOf(venue, order);
+    const refund = await inTx(venue, async (tx) => {
+      const [tender] = await tx.select().from(tenders).where(eq(tenders.saleId, saleId));
+      const id = randomUUID();
+      await tx.insert(refunds).values({
+        id,
+        saleId,
+        tenderId: tender!.id,
+        submissionId: randomUUID(),
+        fingerprint: "one refund",
+        appliedAmount: 200,
+        tipAmount: 30,
+        reason: "Customer returned",
+        authorizedBy: venue.supervisorId,
+        requestedBy: venue.supervisorId,
+        source: "device",
+        deviceId: venue.deviceId,
+        nodeId: venue.cfg.nodeId,
+        method: "cash",
+        state: "pending",
+      });
+      return id;
+    });
+    expect(await held.list.find("2.30")).toEqual([]);
+    await inTx(venue, (tx) =>
+      tx
+        .update(refunds)
+        .set({ state: "completed", completedAt: new Date().toISOString() })
+        .where(eq(refunds.id, refund)),
+    );
+    expect(await held.list.find("2.30")).toEqual([order]);
+    await expectSameWhenBuiltAgain(suite.db, held);
+  });
+
+  it("a refund of a payment on an open bill finds the bill", async () => {
+    const held = await readyList(suite.db);
+    const party = await seatedWith(venue, "Tarta");
+    const payment = await payInCash(venue, party.tabId, "4.44");
+    expect(await held.list.find("4.44")).toEqual([]);
+    await refundCashAsManager(venue, party.tabId, payment, "4.44");
+    expect(await held.list.find("4.44")).toEqual([party.tabId]);
+    await expectSameWhenBuiltAgain(suite.db, held);
+  });
+
+  it("an amount written with a space for its thousands is read whole", async () => {
+    const { id } = await invoiceOf(venue, await paidTarta());
+    const { workingOrderId } = await receiptNumbered(id, 70_001, 123_450);
+    const held = await readyList(suite.db);
+    expect(await held.hits("1 234,50 €")).toMatchObject({ amount: [workingOrderId] });
+  });
+
+  it("tells an order number, an invoice number and an amount typed in full apart from the rest", async () => {
+    const { id, seriesId } = await invoiceOf(venue, await paidTarta());
+    const [order, longer] = [await orderNumbered(1187), await orderNumbered(11_875)];
+    const invoice = (await receiptNumbered(id, 1187)).workingOrderId;
+    const amount = (await receiptNumbered(id, 70_001, 118_700)).workingOrderId;
+    const held = await readyList(suite.db);
+    const guest = await saveGuest(suite.db, "Bruno", "bruno1187@example.org");
+    const hits = (await held.hits("1187"))!;
+    expect(hits).toMatchObject({
+      orderNumber: [order],
+      invoiceNumber: [invoice],
+      amount: [amount],
+    });
+    expect([...hits.withoutAmount].sort()).toEqual([order, invoice, longer, guest].sort());
+    const code = seriesCode(seriesId);
+    expect(await held.hits(`${code.toLowerCase()}/1187`)).toEqual({
+      orderNumber: [],
+      invoiceNumber: [invoice],
+      amount: [],
+      withoutAmount: [invoice],
+    });
+    expect(await held.list.find(`${code}/118`)).toEqual([]);
+    expect(await held.list.find("ZZ/1187")).toEqual([]);
+    expect(await held.hits("bruno 1187")).toEqual({
+      orderNumber: [],
+      invoiceNumber: [],
+      amount: [],
+      withoutAmount: [guest],
+    });
+  });
+
+  it("the start of a number finds it", async () => {
+    const { id } = await invoiceOf(venue, await paidTarta());
+    const orders = [
+      await orderNumbered(1187),
+      await orderNumbered(11_800),
+      await orderNumbered(11_899),
+    ];
+    for (const outside of [117, 119, 1179, 1190, 11_799, 11_900]) await orderNumbered(outside);
+    const invoice = (await receiptNumbered(id, 1_180_000)).workingOrderId;
+    await receiptNumbered(id, 1_190_000);
+    const held = await readyList(suite.db);
+    const hits = (await held.hits("118"))!;
+    expect([...hits.withoutAmount].sort()).toEqual([...orders, invoice].sort());
+    expect(hits).toMatchObject({ orderNumber: [], invoiceNumber: [], amount: [] });
+    expect((await held.list.find("11800"))?.sort()).toEqual([orders[1], invoice].sort());
+  });
+
+  it("a number in the middle does not, nor does a single digit or one with a zero before it", async () => {
+    const { id } = await invoiceOf(venue, await paidTarta());
+    const order = await orderNumbered(51_187);
+    await receiptNumbered(id, 61_187);
+    const held = await readyList(suite.db);
+    for (const text of ["1187", "187", "87", "5", "051"])
+      expect(await held.list.find(text), text).toEqual([]);
+    expect(await held.list.find("511")).toEqual([order]);
+  });
+
+  it("finds a number of six digits though a phone holds it too", async () => {
+    const order = await orderNumbered(612_345);
+    const guest = await saveGuest(suite.db, "Ana 612345678");
+    const held = await readyList(suite.db);
+    expect(await held.hits("612345")).toMatchObject({ orderNumber: [order] });
+    expect((await held.list.find("612345"))?.sort()).toEqual([order, guest].sort());
+    expect(await held.list.find("612 345")).toEqual([guest]);
+  });
+
+  it("gives the same list when built again", async () => {
+    const held = await readyList(suite.db);
+    const order = await parked(venue, "Tarta");
+    await seedReissuedReceipt(venue, order, { refundBeer: true });
+    const party = await seatedWith(venue, "Tarta", "Octopus");
+    await payByCard(venue, party.tabId, "5.00");
+    await held.list.refresh(new AbortController().signal);
+    await printed(venue, party);
+    await ok(split(venue, party.tabId, venue.cookie));
+    await expectSameWhenBuiltAgain(suite.db, held);
+  });
+});
+
+/** Those of `columns` whose usual name says they hold a person's name, phone, email or tax number,
+ * and that are neither searched nor left out on purpose. Weaker than that: a column under any
+ * other name is missed. */
+function forgotten(columns: readonly string[]) {
+  const searched: Record<string, string[]> = {
+    collection_schedule: ["collection_schedule.name", "collection_schedule.email"],
+    working_orders: ["working_orders.label", "working_orders.bill_name", "parties.name"],
+    sales: ["sales.counterparty_legal_name", "sales.counterparty_tax_id"],
+    invoice_deliveries: ["invoice_deliveries.recipient"],
+    bill_payments: ["bill_payments.receipt_email"],
+  };
+  for (const [source, copied] of Object.entries(searched)) {
+    const { words } = SEARCH_SOURCES.find(({ table }) => table === source)!;
+    const { sql: read } = new SQLiteSyncDialect().sqlToQuery(sql.join([...words], sql`, `));
+    for (const column of copied)
+      expect(read, column).toMatch(new RegExp(`\\b${column.split(".")[1]}\\b`));
+  }
+  const leftOut = [
+    // Typed for an invoice not issued yet, or for a correction.
+    "working_orders.recipient_tax_id",
+    "working_orders.recipient_legal_name",
+    "working_orders.invoice_delivery",
+    "bill_payments.recipient_tax_id",
+    "bill_payments.recipient_legal_name",
+    "bill_payments.invoice_delivery",
+    "invoice_corrections.delivery",
+    // Staff, the restaurant itself, its suppliers and its own mail.
+    "persons.email",
+    "persons.pending_email",
+    "persons.telephone",
+    "outgoing_mail.recipient",
+    "taxpayer.tax_id",
+    "taxpayer.legal_name",
+    "verifactu_certificates.tax_id",
+    "purchase_invoices.supplier_tax_id",
+    // Not copied yet: Bookings brings its own words.
+    "bookings.contact_name",
+    "bookings.contact_phone",
+  ];
+  const known = new Set([...Object.values(searched).flat(), ...leftOut]);
+  const personal =
+    /[._](email|phone|telephone|legal_name|tax_id|contact_name|recipient|delivery)$|^(collection_schedule|parties)\.name$|^working_orders\.(label|bill_name)$/;
+  expect(columns).toEqual(expect.arrayContaining([...known]));
+  return columns.filter((column) => personal.test(column) && !known.has(column));
+}
+
+it("names every column with a name, phone or email that is not searched", () => {
+  const columns = suite.db
+    .all<{ field: string }>(
+      sql`select t.name || '.' || c.name as field from sqlite_schema t, pragma_table_info(t.name) c
+        where t.type = 'table'`,
+    )
+    .map(({ field }) => field);
+  expect(forgotten(columns)).toEqual([]);
+  expect(forgotten([...columns, "working_orders.guest_phone"])).toEqual([
+    "working_orders.guest_phone",
+  ]);
 });

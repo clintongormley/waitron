@@ -12,11 +12,12 @@ import {
 import { seedVenue, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import type { VenueDbOptions } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { PAYMENTS_CHANGE_SOURCES } from "@waitron/payments";
 import { createCustomerSearchList } from "../customer-search-list.js";
 
 export const CUSTOMER_SEARCH_VENUE: VenueDbOptions = {
   migrations: migrationOptionsFor(manifestSets(), null),
-  setup: (db) => installChangeFeed(db, CORE_CHANGE_SOURCES),
+  setup: (db) => installChangeFeed(db, [...CORE_CHANGE_SOURCES, ...PAYMENTS_CHANGE_SOURCES]),
 };
 
 /** A moment the test reaches, or lets the code under test go on from. */
@@ -95,11 +96,16 @@ export function searchListFor(
     memory.exec("insert into search_words(search_words, rank) values ('integrity-check', 1)");
     return memory
       .prepare(
-        `select key, id, line from lines full join search_words on search_words.rowid = key order by key`,
+        `select key, id, figure, line from lines full join search_words on search_words.rowid = key order by key`,
       )
       .all();
   };
-  return { list, opened, failures, lines };
+  /** Every visit found, however it was. */
+  const find = async (text: string) => {
+    const hits = await list.find(text);
+    return hits && [...new Set([...hits.amount, ...hits.withoutAmount])];
+  };
+  return { list: { ...list, find }, hits: list.find, opened, failures, lines };
 }
 
 export const running = () => new AbortController().signal;

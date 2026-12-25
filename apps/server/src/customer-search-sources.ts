@@ -14,13 +14,25 @@ export interface SearchSource {
   readonly namedAs?: string;
   /** Read over one row of the table, each a text or null. */
   readonly words: readonly SQL[];
+  /** An amount or a card's digits, as `amountFigure` and `cardFigure` write them, or null. */
+  readonly figure?: SQL;
   /** Other tables a line copies words from, each with the ids of the lines the rows `ids` touch. */
   readonly touchedBy?: readonly { readonly table: string; readonly lines: (ids: SQL) => SQL }[];
   /** Another such table, too costly to follow back: each line keeps the id of the row it copied. */
   readonly copies?: { readonly table: string; readonly id: SQL };
   /** The orders the lines `ids` belong to. */
-  readonly orders: (ids: SQL) => SQL;
+  readonly orders?: (ids: SQL) => SQL;
+  /** The sales they belong to, which lead on to their orders. */
+  readonly sales?: (ids: SQL) => SQL;
 }
+
+const AMOUNT = "amount ";
+const CARD = "card ";
+/** A whole amount in cents, whatever its sign. */
+export const amountFigure = (cents: number) => `${AMOUNT}${Math.abs(cents)}`;
+export const cardFigure = (last4: string) => `${CARD}${last4}`;
+
+const same = (ids: SQL) => sql`select value from ${ids}`;
 
 /** The names a list of bills shows. No index leads from a table to the orders delivered to it. */
 const ORDERS: SearchSource = {
@@ -42,7 +54,7 @@ const ORDERS: SearchSource = {
     },
   ],
   copies: { table: "dining_tables", id: sql`wo.delivery_table_id` },
-  orders: (ids) => sql`select value from ${ids}`,
+  orders: same,
 };
 
 const ONLINE_GUESTS: SearchSource = {
@@ -50,7 +62,71 @@ const ONLINE_GUESTS: SearchSource = {
   id: "order_id",
   namedAs: "working_orders",
   words: [sql`name`, sql`email`],
-  orders: (ids) => sql`select value from ${ids}`,
+  orders: same,
 };
 
-export const SEARCH_SOURCES: readonly SearchSource[] = [ONLINE_GUESTS, ORDERS];
+const SALES: SearchSource = {
+  table: "sales",
+  id: "id",
+  words: [sql`counterparty_legal_name`, sql`counterparty_tax_id`],
+  figure: sql`${AMOUNT} || abs(total)`,
+  sales: same,
+};
+
+const EMAILED_DOCUMENTS: SearchSource = {
+  table: "invoice_deliveries",
+  id: "id",
+  words: [sql`recipient`],
+  sales: (ids) => sql`select sale_id from invoice_deliveries where id in ${ids}`,
+};
+
+/** The email a guest left when paying online. */
+const GUEST_PAYMENTS: SearchSource = {
+  table: "bill_payments",
+  id: "id",
+  words: [sql`receipt_email`],
+  orders: (ids) => sql`select working_order_id from bill_payments where id in ${ids}`,
+};
+
+const TENDERS: SearchSource = {
+  table: "tenders",
+  id: "id",
+  words: [],
+  figure: sql`${AMOUNT} || amount`,
+  sales: (ids) => sql`select sale_id from tenders where id in ${ids}`,
+};
+
+const REFUNDS: SearchSource = {
+  table: "refunds",
+  id: "id",
+  words: [],
+  figure: sql`case when state = 'completed' then ${AMOUNT} || (applied_amount + tip_amount) end`,
+  orders: (ids) => sql`select bp.working_order_id from refunds r
+    join bill_payments bp on bp.id = r.bill_payment_id where r.id in ${ids}`,
+  sales: (ids) => sql`select sale_id from refunds where id in ${ids} and sale_id is not null`,
+};
+
+/** A part payment's card belongs to the bill the payment is on now, which Reopen bill changes. */
+const CARDS: SearchSource = {
+  table: "payments",
+  id: "id",
+  words: [],
+  figure: sql`case when state in ('captured', 'refunded', 'partially_refunded')
+    then ${CARD} || card_last4 end`,
+  orders: (ids) => sql`select case when p.bill_payment_id is not null then bp.working_order_id
+      when p.sale_id is null then p.working_order_id end
+    from payments p left join bill_payments bp on bp.id = p.bill_payment_id where p.id in ${ids}`,
+  sales: (ids) => sql`select sale_id from payments
+    where id in ${ids} and bill_payment_id is null and sale_id is not null`,
+};
+
+export const SEARCH_SOURCES: readonly SearchSource[] = [
+  ONLINE_GUESTS,
+  ORDERS,
+  SALES,
+  EMAILED_DOCUMENTS,
+  GUEST_PAYMENTS,
+  TENDERS,
+  REFUNDS,
+  CARDS,
+];
