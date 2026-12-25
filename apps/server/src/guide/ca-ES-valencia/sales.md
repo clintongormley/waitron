@@ -19,6 +19,28 @@ Quan comptes el calaix, recorda que **Efectiu** ja descompta les **Devolucions e
 
 Per a saber de qui era una comanda, obri-la en **Comandes**: els detalls indiquen qui arreplega una comanda en línia i, si tens el permís **Gestiona les reserves**, qui va reservar la taula.
 
+## Busca un client {#find-a-customer}
+
+Qui telefona per una reserva o una comanda quasi mai recorda la data exacta, així que busca’l per les
+seues dades. Obri **Busca un client** al tauler i escriu el que et diga: un nom, un telèfon, un
+correu, un NIF o el número d’una comanda o d’una factura. En **Reserves**, el camp **Busca un client**
+et porta a la mateixa pàgina.
+
+Cada fila és una comanda o una reserva. En **Pròximes** estan les reserves i les comandes en línia que
+encara han d’arribar, començant per les més pròximes. En **Anteriors** està la resta, començant per les
+més recents. Si moltes persones compartixen el nom, afig el cognom o escriu el telèfon.
+
+Prem una fila per a obrir-la i tanca-la per a tornar als mateixos resultats:
+
+- Una comanda mostra els plats i els pagaments. Des d’allí pots tornar a imprimir-ne el tiquet o la factura.
+- Una reserva pròxima s’obri perquè en canvies la data, l’hora, el nombre de comensals o la taula.
+  Per a la resta, com ara **Cancel·la la reserva**, utilitza el menú **⋮** de la fila en els resultats.
+- Una reserva cancel·lada, o d’algú que no s’ha presentat, mostra què s’havia reservat i què se n’ha
+  fet dels pagaments.
+
+Per a vore-hi les reserves et cal el permís **Gestiona les reserves**. Sense **Consulta els informes**, només trobes
+les comandes de hui i les que encara no s’han acabat.
+
 ## Obri els ajustos d’una persona {#open-adjustment-entries}
 
 En **Informe d’ajustos**, tria **Per persona** per a obrir els ajustos d’algú. Per a comparar dos

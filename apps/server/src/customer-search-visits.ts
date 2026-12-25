@@ -26,16 +26,17 @@ export function visitsOf(orders: SQL, sales: SQL): SQL {
         and g.sale_id not in (select sale_id from scope_orders)`;
 }
 
-/** `orderId` and the orders whose links lead to it, by the links {@link visitsOf} follows between
- * orders: the bills merged into it and the bill it was reopened from, in turn. */
-export function ordersLeadingTo(orderId: string): SQL {
-  return sql`with recursive leading(id) as (
-      select ${orderId}
-      union select w.id from leading l join working_orders w on w.merged_into_bill_id = l.id
-      union select w.reopened_from from leading l join working_orders w on w.id = l.id
+/** For each of `orders`, as `visit`, itself and the orders whose links lead to it, by the links
+ * {@link visitsOf} follows between orders: the bills merged into it and the bill it was reopened
+ * from, in turn. */
+export function ordersLeadingTo(orders: SQL): SQL {
+  return sql`with recursive leading(visit, id) as (
+      select id, id from working_orders where id in ${orders}
+      union select l.visit, w.id from leading l join working_orders w on w.merged_into_bill_id = l.id
+      union select l.visit, w.reopened_from from leading l join working_orders w on w.id = l.id
         where w.reopened_from is not null
     )
-    select id from leading`;
+    select visit, id from leading`;
 }
 
 /** The receipts and invoices of `visits`: each order's own, those of the advances paid on it, and

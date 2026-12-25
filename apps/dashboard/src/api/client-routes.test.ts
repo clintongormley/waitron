@@ -212,6 +212,14 @@ describe("DashboardApi routes", () => {
     ]);
   });
 
+  it("sends what is typed for a customer in the request, never in its address", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ state: "preparing" }));
+    await new DashboardApi("", fetchImpl).findCustomers("bo li", 1);
+    expect(callsOf(fetchImpl)).toEqual([
+      ["/management-api/customers/find", "POST", { text: "bo li", pages: 1 }],
+    ]);
+  });
+
   it("requests orders across all dates without sending the previous date range", async () => {
     const page = { rows: [], total: 0, page: 0, pageSize: 50, from: null, to: null };
     const fetchImpl = vi.fn().mockResolvedValue(Response.json(page));

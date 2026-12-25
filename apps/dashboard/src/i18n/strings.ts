@@ -107,9 +107,9 @@ export const en = {
   "permission.adjustment.approve.help":
     "Apply discounts beyond the reason or bill limits, remove the charge of a dish the kitchen has started or served, and approve both for other staff with your PIN. The selected reason still determines which actions are available.",
   "permission.report.view.help":
-    "View sales reports, adjustments and payment differences after a switch in the dashboard. In Orders, browse the full order history.",
+    "View sales reports, adjustments and payment differences after a switch in the dashboard. In Orders and Find a customer, browse the full order history.",
   "permission.report.export.help":
-    "Download accountant exports, payment differences, invoices and other staff’s working-time records. In Orders, email invoices and see the addresses used. Open the VAT return and Fiscal filing pages too.",
+    "Download accountant exports, payment differences, invoices and other staff’s working-time records. In Orders, email invoices. There and in Find a customer, see the addresses used. Open the VAT return and Fiscal filing pages too.",
   "permission.fiscal.view.help":
     "Read tax-certificate details and see fiscal alerts. Installing or replacing a certificate needs Manage the system.",
   "permission.invoice.inspect.help":
@@ -143,7 +143,7 @@ export const en = {
   "permission.adjustment.manage.help":
     "Set the cancel reasons, and the discount reasons and their limits, in Cancellations and discounts. Applying or approving discounts uses separate permissions.",
   "permission.booking.manage.help":
-    "Create and change reservations on Bookings. In Orders, see who booked the table. Seat guests, cancel a reservation or mark it as completed or a no-show. When a no-show, cancellation or refund corrects a booking's payment, it needs Issue corrective receipts and invoices.",
+    "Create reservations on Bookings, and change them there or in Find a customer. In Orders, see who booked the table. Seat guests, cancel a reservation or mark it as completed or a no-show. When a no-show, cancellation or refund corrects a booking's payment, it needs Issue corrective receipts and invoices.",
   "permission.system.manage.help":
     "Manage backups and the Cloud connection, download recovery files, read diagnostics and restart the box. Install tax certificates and retry fiscal submissions. Changing the clock or mail server needs Manage boxes.",
   "permission.node.manage.help":
@@ -629,6 +629,16 @@ export const en = {
   "orders.print_invoice.print": "Print",
   "orders.print_invoice.queued": "Invoice {invoice} queued for {printer}.",
   "orders.print_invoice.copy_queued": "Copy of invoice {invoice} queued for {printer}.",
+  "find.title": "Find a customer",
+  "find.hint": "Name, phone, email, order or invoice",
+  "find.visit": "Visit",
+  "find.coming_up": "Coming up",
+  "find.past": "Past",
+  "find.nothing": "Nothing matches your search.",
+  "find.loading": "Loading search results",
+  "find.load_failed": "Search results could not be loaded.",
+  "find.more_failed": "More results could not be loaded.",
+  "find.show_more": "Show more",
   "nav.orders": "Orders",
   "nav.my_schedule": "My schedule",
   "orders.title": "Orders",
@@ -5566,9 +5576,9 @@ export const es: Record<StringKey, string> = {
   "permission.adjustment.approve.help":
     "Aplica descuentos que superan los límites del motivo o de la cuenta, quita el cargo de un plato que la cocina ya ha empezado o servido y aprueba ambas cosas para otros empleados con tu PIN. El motivo elegido sigue determinando las acciones disponibles.",
   "permission.report.view.help":
-    "Consulta los informes de ventas, ajustes y diferencias de pago tras un traspaso en el panel. En Pedidos, consulta el historial completo.",
+    "Consulta los informes de ventas, ajustes y diferencias de pago tras un traspaso en el panel. En Pedidos y en Buscar un cliente, consulta el historial completo.",
   "permission.report.export.help":
-    "Descarga exportaciones contables, diferencias de pago, facturas y registros horarios de otros empleados. En Pedidos, envía facturas por correo y consulta las direcciones usadas. También abre las páginas de declaración de IVA y Remisión a la AEAT.",
+    "Descarga exportaciones contables, diferencias de pago, facturas y registros horarios de otros empleados. En Pedidos, envía facturas por correo. Allí y en Buscar un cliente, consulta las direcciones usadas. También abre las páginas de declaración de IVA y Remisión a la AEAT.",
   "permission.fiscal.view.help":
     "Consulta los datos del certificado fiscal y las alertas fiscales. Para instalar o sustituir un certificado necesitas Gestionar el sistema.",
   "permission.invoice.inspect.help":
@@ -5602,7 +5612,7 @@ export const es: Record<StringKey, string> = {
   "permission.adjustment.manage.help":
     "Configura los motivos de cancelación y los motivos y límites de descuento en Cancelaciones y descuentos. Aplicar o aprobar descuentos requiere permisos distintos.",
   "permission.booking.manage.help":
-    "Crea y cambia reservas en Reservas. En Pedidos, consulta quién reservó la mesa. Sienta a los clientes, cancela una reserva o márcala como finalizada o no presentada. Si marcarla como no presentada, cancelarla o hacer una devolución corrige el pago de la reserva, necesita Emitir tickets y facturas rectificativos.",
+    "Crea reservas en Reservas y cámbialas allí o en Buscar un cliente. En Pedidos, consulta quién reservó la mesa. Sienta a los clientes, cancela una reserva o márcala como finalizada o no presentada. Si marcarla como no presentada, cancelarla o hacer una devolución corrige el pago de la reserva, necesita Emitir tickets y facturas rectificativos.",
   "permission.system.manage.help":
     "Gestiona copias de seguridad y la conexión a Cloud, descarga archivos de recuperación, consulta diagnósticos y reinicia el servidor. Instala certificados fiscales y reintenta envíos fiscales. Para cambiar el reloj o el servidor de correo necesitas Gestionar servidores.",
   "permission.node.manage.help":
@@ -6094,6 +6104,16 @@ export const es: Record<StringKey, string> = {
   "orders.print_invoice.queued": "Factura {invoice} puesta en cola para {printer}.",
   "orders.print_invoice.copy_queued":
     "Copia de la factura {invoice} puesta en cola para {printer}.",
+  "find.title": "Buscar un cliente",
+  "find.hint": "Nombre, tel., correo, pedido o factura",
+  "find.visit": "Visita",
+  "find.coming_up": "Próximas",
+  "find.past": "Anteriores",
+  "find.nothing": "Nada coincide con tu búsqueda.",
+  "find.loading": "Cargando los resultados de la búsqueda",
+  "find.load_failed": "No se pudieron cargar los resultados de la búsqueda.",
+  "find.more_failed": "No se pudieron cargar más resultados.",
+  "find.show_more": "Mostrar más",
   "nav.orders": "Pedidos",
   "nav.my_schedule": "Mi horario",
   "orders.title": "Pedidos",

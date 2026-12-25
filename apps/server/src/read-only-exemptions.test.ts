@@ -114,6 +114,9 @@ describe("the read-only exemption list", () => {
         false,
       );
       expect(isReadOnlyExempt({ method: "POST", path: "/management-api/menus" }, box)).toBe(false);
+      expect(
+        isReadOnlyExempt({ method: "POST", path: "/management-api/customers/find" }, box),
+      ).toBe(false);
     }
     expect(
       isReadOnlyExempt(

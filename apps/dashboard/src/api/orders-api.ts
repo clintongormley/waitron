@@ -1,6 +1,10 @@
 import type { BillMoneyBalance, HistoryPayment, RefundOffer } from "@waitron/ui";
 import type { RecipientIdentifierType, RecipientIdentifier } from "@waitron/country-packs";
-import type { DashboardRequest, DownloadedFile } from "@waitron/dashboard-kit";
+import type {
+  DashboardCustomerBooking,
+  DashboardRequest,
+  DownloadedFile,
+} from "@waitron/dashboard-kit";
 import type {
   AllergenDeclaration as AllergenEntry,
   HardwareUnit,
@@ -122,6 +126,37 @@ export interface OrderInvoiceReferenceDto {
   issueDay: string;
 }
 
+/** One visit the search for a customer found. */
+export interface FoundVisitDto {
+  id: string;
+  /** `exact` by an order or invoice number typed in full. */
+  part: "exact" | "coming" | "past";
+  coming: boolean;
+  /** When the order was opened, an online order is collected or a booking's guests come. */
+  at: string;
+  /** As the row shows them: `detail` under the name, or in its place. */
+  customer: { name: string | null; detail: string | null };
+  /** Null for a booking. */
+  order:
+    | (Pick<
+        OrderRowDto,
+        "orderNumber" | "label" | "tables" | "counter" | "status" | "credited" | "total"
+      > & { online: boolean })
+    | null;
+  /** The row itself, or the booking its order's guests were seated on. */
+  booking: DashboardCustomerBooking | null;
+}
+
+export type FoundVisitsDto =
+  | { state: "preparing" | "failed" }
+  | {
+      state: "ready";
+      rows: FoundVisitDto[];
+      more: boolean;
+      /** The venue's. */
+      timeZone: string;
+    };
+
 /** Who the order is for. A part is missing when there is none or this person may not see it. */
 export interface OrderGuestDto {
   booking?: {
@@ -133,6 +168,8 @@ export interface OrderGuestDto {
     bookingTime: string;
     status: "booked" | "seated" | "completed" | "no_show" | "cancelled";
   };
+  /** The other bookings of a bill joined from more than one booked party. */
+  moreBookings?: NonNullable<OrderGuestDto["booking"]>[];
   /** `takenOver` when it came with another bill, so this order's number is not the guest's. */
   collection?: { name: string; email: string; wantedAt: string; takenOver?: true };
 }
@@ -310,6 +347,10 @@ export class OrdersApi extends ReportingApi {
     params.set("sortKey", query.sortKey);
     params.set("sortDirection", query.sortDirection);
     return this.#request<OrdersPageDto>(`/management-api/orders?${params}`, "GET");
+  }
+  /** Every row of the first `pages` pages. A POST, so that no address holds what was typed. */
+  findCustomers(text: string, pages: number): Promise<FoundVisitsDto> {
+    return this.#request("/management-api/customers/find", "POST", { text, pages });
   }
   listOrderStaff(): Promise<{ staff: { id: string; name: string | null }[] }> {
     return this.#request("/management-api/orders/staff", "GET");

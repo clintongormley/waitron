@@ -33,12 +33,9 @@ describe.each(["light", "dark"] as const)("booking Save accessibility (%s)", (th
           contactPhone: "600100200",
           notes: "Window",
           tableId: null,
-          tableLabel: null,
           tableName: null,
           tabId: null,
           status: "booked",
-          createdBy: "manager",
-          createdAt: "2026-10-08T10:00:00Z",
           payments: [],
         };
       await el.updateComplete;

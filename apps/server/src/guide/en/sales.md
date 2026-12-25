@@ -17,6 +17,28 @@ When you count the drawer, **Cash** already includes the deduction for **Cash re
 
 To see who an order was for, open it in **Orders**: the details name who collects an online order and, if you have the **Manage bookings** permission, who booked the table.
 
+## Find a customer {#find-a-customer}
+
+When someone calls about a booking or an order, they rarely know the exact date, so look them up by
+who they are. Open **Find a customer** on the dashboard and type whatever they tell you: a name, a phone
+number, an email address, a tax number, or the number of an order or invoice. From **Bookings**, the
+**Find a customer** field takes you to the same page.
+
+Each row is one order or one booking. Under **Coming up** you see bookings and online orders not yet
+due, soonest first. Under **Past** you see earlier ones, latest first. If too many people share a
+name, add their other name or type their phone number instead.
+
+Select a row to open it, and close it to return to the same results:
+
+- An order shows its dishes and payments. You can print its receipt or invoice again from there.
+- A booking to come opens so that you can change the date, the time, the number of guests or the table.
+  For anything else, such as **Cancel booking**, use its **⋮** menu in the results.
+- A booking that was cancelled, or whose guests never came, shows what was booked and what happened to
+  any payment.
+
+To see bookings here you need the **Manage bookings** permission. Without **View reports**, you find only today’s
+orders and unfinished ones.
+
 ## Open someone’s adjustments {#open-adjustment-entries}
 
 In **Adjustment report**, use **By person** to open someone’s entries. To compare two people side by side, open a row in a new tab from the browser’s link menu. A link from **From / To** opens on those dates. Choose **Close the list** to close the entries and keep the dates. When you open a row in place, browser Back closes the entries too.

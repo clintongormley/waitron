@@ -693,6 +693,7 @@ describe("bookings", () => {
     await onBill(party, other, "merge", { fromBillId: party.tabId });
     expect(await guestIn(other)).toEqual({
       booking: expect.objectContaining({ contactName: "Bo Li" }),
+      moreBookings: [expect.objectContaining({ contactName: "Marta Ruiz" })],
       collection: expect.objectContaining({ name: "Anna Vega" }),
     });
   });

@@ -997,6 +997,36 @@ describe("Bookings API: a booking's payments", () => {
     expect(core.waysAsked).toEqual([]);
   });
 
+  it("answers one booking by its id as the day's list does, and not found for another id", async () => {
+    const { ctx, managerCookie } = await setupVenue();
+    const app = mountApp(ctx);
+    const read = (id: string) => send(app, "GET", `/management-api/bookings/${id}`, managerCookie);
+    const id = await acmeBooking(app, managerCookie);
+    await acmeBooking(app, managerCookie);
+    await send(app, "POST", `/management-api/bookings/${id}/payments`, managerCookie, e1());
+    const booking = (await (await read(id)).json()) as BookingRow & { bookingDate: string };
+    expect(booking).toMatchObject({ id, payments: [{ total: "1000.00" }] });
+    const listed = await listOn(app, managerCookie, booking.bookingDate);
+    expect(listed.find((row) => row.id === id)).toEqual(booking);
+    const absent = randomUUID();
+    const res = await read(absent);
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({
+      error: { code: "booking.not_found", params: { bookingId: absent } },
+    });
+    expect((await read("nobody")).status).toBe(400);
+  });
+
+  it("needs the bookings permission to read one booking by its id", async () => {
+    const { ctx, managerCookie, staffCookie } = await setupVenue();
+    const app = mountApp(ctx);
+    for (const id of [await acmeBooking(app, managerCookie), randomUUID()]) {
+      const res = await send(app, "GET", `/management-api/bookings/${id}`, staffCookie);
+      expect(res.status).toBe(403);
+      expect(await res.json()).toMatchObject({ error: { code: "authorization.not_permitted" } });
+    }
+  });
+
   it("refuses an email request with no valid address and sends nothing", async () => {
     const { ctx, core, managerCookie } = await setupVenue();
     const app = mountApp(ctx);

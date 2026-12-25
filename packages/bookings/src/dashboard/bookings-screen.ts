@@ -1,4 +1,5 @@
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
+import { watchTables } from "./watch-tables.js";
 import {
   subscribeLocale,
   QueryController,
@@ -25,6 +26,7 @@ import {
   keptRead,
   listReadShapes,
 } from "@waitron/ui/src/first-read-notice.js";
+import { searchClearText } from "@waitron/ui/src/i18n/search.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
@@ -42,13 +44,13 @@ import {
 } from "@waitron/ui/src/phone-row-layout.js";
 import type { WtInvoiceRecipientFields } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
 import { isCalendarDate } from "@waitron/shared";
-import { t, bookingStatusName } from "./strings.js";
+import { t, bookingStatusName, guestsText } from "./strings.js";
 import { codeMessage, currentLocale } from "@waitron/dashboard-kit";
 import { bookingHref, bookingsPath } from "./bookings-address.js";
 import { bookingsScreenStyles } from "./bookings-screen-styles.js";
 import { today } from "./date-utils.js";
 import { BookingActions } from "./booking-actions.js";
-import { paymentLine, paymentPanel, paymentStateLine } from "./booking-payment-row.js";
+import { paymentLines, paymentPanel } from "./booking-payment-row.js";
 import { tablesInNumberOrder } from "./booking-form.js";
 import type { Booking, BookingApi, DashboardTable } from "./client.js";
 
@@ -149,29 +151,15 @@ export class BookingsScreen extends LitElement {
     await this.#watchTables();
   }
 
-  async #watchTables(): Promise<void> {
-    try {
-      let initial = true;
-      await this.#queries.watch(
-        "tables",
-        {
-          key: "bookings:tables",
-          dependencies: QUERY_DEPENDENCIES.tables.map((type) => ({ type })),
-          refreshMs: 60_000,
-          read: () => {
-            const api = initial ? this.api : (this.api.background ?? this.api);
-            initial = false;
-            return api.listTables();
-          },
-        },
-        (value) => {
-          this.tables = tablesInNumberOrder(value);
-          this.#actions.keepSeatTableOffered();
-        },
-      );
-    } catch {
-      // QueryController keeps the failure for the panel.
-    }
+  #watchTables(): Promise<void> {
+    return watchTables(
+      this.#queries,
+      () => this.api,
+      (tables) => {
+        this.tables = tables;
+        this.#actions.keepSeatTableOffered();
+      },
+    );
   }
 
   #load(): Promise<void> {
@@ -375,20 +363,9 @@ export class BookingsScreen extends LitElement {
       title: b.contactName,
       end: bookingStatusName(b.status),
       detail: html`${phoneRowJoined(
-        [
-          b.bookingTime.slice(0, 5),
-          b.partySize === 1
-            ? t("booking.one_guest")
-            : t("booking.guests").replace("{count}", String(b.partySize)),
-          b.tableName ?? "",
-        ],
+        [b.bookingTime.slice(0, 5), guestsText(b), b.tableName ?? ""],
         " · ",
-      )}${b.payments.map(
-        (payment) =>
-          html`<span part="booking-payment-line"
-              >${paymentLine(payment, this.invoicePreviewHref)}</span
-            >${paymentStateLine(payment, "phone")}`,
-      )}`,
+      )}${paymentLines(b, this.invoicePreviewHref)}`,
     });
     return html`<wt-data-table
       class="phone-row-table"
@@ -471,14 +448,26 @@ export class BookingsScreen extends LitElement {
         >
       </div>
 
-      <wt-input
-        class="picker"
-        type="date"
-        data-test="booking-date-picker"
-        label=${t("booking.date")}
-        .value=${this.date}
-        @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onDateChange(e)}
-      ></wt-input>
+      <div class="toolbar">
+        <wt-input
+          class="picker"
+          type="date"
+          data-test="booking-date-picker"
+          label=${t("booking.date")}
+          .value=${this.date}
+          @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onDateChange(e)}
+        ></wt-input>
+        <a class="find-customer" href="/find" aria-label=${t("booking.find_customer")}>
+          <wt-input
+            inert
+            type="search"
+            variant="outlined"
+            clear-label=${searchClearText(currentLocale())}
+            label=${t("booking.find_customer")}
+            placeholder=${t("booking.find_customer")}
+          ></wt-input>
+        </a>
+      </div>
 
       ${keptRead(
         this.#readPanel(),

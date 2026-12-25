@@ -18,6 +18,28 @@ Al contar el cajón, ten en cuenta que **Efectivo** ya descuenta las **Devolucio
 
 Para saber de quién era un pedido, ábrelo en **Pedidos**: el detalle indica quién recoge un pedido en línea y, si tienes el permiso **Gestionar reservas**, quién reservó la mesa.
 
+## Busca un cliente {#find-a-customer}
+
+Quien llama por una reserva o un pedido casi nunca recuerda la fecha exacta, así que búscalo por sus
+datos. Abre **Buscar un cliente** en el panel y escribe lo que te diga: un nombre, un teléfono, un
+correo, un NIF o el número de un pedido o de una factura. En **Reservas**, el campo **Buscar un
+cliente** te lleva a la misma página.
+
+Cada fila es un pedido o una reserva. En **Próximas** aparecen las reservas y los pedidos en línea que
+aún están por llegar, empezando por los más cercanos. En **Anteriores** aparecen los demás, empezando por
+los más recientes. Si muchas personas comparten el nombre, añade el apellido o escribe el teléfono.
+
+Pulsa una fila para abrirla y ciérrala para volver a los mismos resultados:
+
+- Un pedido muestra sus platos y sus pagos. Desde ahí puedes volver a imprimir su ticket o su factura.
+- Una reserva próxima se abre para que cambies la fecha, la hora, el número de comensales o la mesa.
+  Para lo demás, como **Cancelar reserva**, usa su menú **⋮** en los resultados.
+- Una reserva cancelada, o de alguien que no se presentó, muestra lo que se reservó y qué pasó con los
+  pagos que tuviera.
+
+Para ver aquí las reservas necesitas el permiso **Gestionar reservas**. Sin **Ver informes**, solo encuentras
+los pedidos de hoy y los que siguen sin terminar.
+
 ## Abre los ajustes de una persona {#open-adjustment-entries}
 
 En **Informe de ajustes**, usa **Por persona** para abrir los ajustes de alguien. Para comparar a dos personas, abre una fila en una pestaña nueva desde el menú del enlace del navegador. Si has elegido **Desde / Hasta**, el enlace abre esas fechas. Pulsa **Cerrar la lista** para cerrar los ajustes y mantener las fechas. Si abres la fila en la misma pestaña, también puedes volver atrás en el navegador.

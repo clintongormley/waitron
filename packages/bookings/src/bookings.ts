@@ -140,12 +140,12 @@ export function bookingsOnDay(tx: Transaction, date: string) {
   return bookingsWhere(tx, eq(bookings.bookingDate, date));
 }
 
-export async function listBookings(
+/** `rows` in their order, each with its payments. */
+export async function withPayments<T extends { id: string }>(
   tx: Transaction,
-  { date }: { date: string },
+  rows: readonly T[],
   core: Pick<BookingAdvanceServices, "describeAdvances">,
-): Promise<ListedBooking[]> {
-  const rows = await bookingsOnDay(tx, date);
+): Promise<(T & { payments: BookingPayment[] })[]> {
   const links =
     rows.length === 0
       ? []
@@ -178,6 +178,25 @@ export async function listBookings(
     ]);
   });
   return rows.map((row) => ({ ...row, payments: payments.get(row.id) ?? [] }));
+}
+
+export async function listBookings(
+  tx: Transaction,
+  { date }: { date: string },
+  core: Pick<BookingAdvanceServices, "describeAdvances">,
+): Promise<ListedBooking[]> {
+  return withPayments(tx, await bookingsOnDay(tx, date), core);
+}
+
+/** One booking as {@link listBookings} gives it. */
+export async function readListedBooking(
+  tx: Transaction,
+  id: string,
+  core: Pick<BookingAdvanceServices, "describeAdvances">,
+): Promise<ListedBooking> {
+  const [row] = await withPayments(tx, await bookingsWhere(tx, eq(bookings.id, id)), core);
+  if (!row) throw new AppError("booking.not_found", { bookingId: id });
+  return row;
 }
 
 export interface RecordBookingAdvanceInput {

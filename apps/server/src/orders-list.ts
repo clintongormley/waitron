@@ -14,6 +14,7 @@ import {
 } from "@waitron/shared";
 import type { Decimal } from "@waitron/shared";
 import { FILTER_TEXT_MAX } from "./find-bill-query.js";
+import { idSet } from "./find-bill-transactions.js";
 import { outstandingOf } from "./bill-payment-money.js";
 import { readPaymentsByBill } from "./bill-payment-rows.js";
 import { readIssuedSales } from "./sale-due.js";
@@ -54,7 +55,8 @@ export interface OrderListFilter {
   search?: string;
   limit: number;
   after?: OrderCursor;
-  only?: string;
+  /** Reads only the bills and the sales without one that these ids name. */
+  ids?: readonly string[];
   collectable?: boolean;
   /** A further condition on a bill's order id; an invoice with no bill never passes it. */
   orderIn?: (orderId: SQL) => SQL;
@@ -180,16 +182,24 @@ export function listedWithoutOrder(sale: SQL): SQL {
       where ri.invoice_sale_id = ${sale}.id)`;
 }
 
+const amongIds = ({ ids }: OrderListFilter, id: SQL): SQL =>
+  ids === undefined ? sql`` : sql` and ${id} in ${idSet(ids)}`;
+
 // Money columns are cast to text: `rawCentsToDecimal` refuses the number an uncast integer arrives as.
-function rowsSql(filter: OrderListFilter, off: PendingOff): SQL {
+/** Without `off` no row has the sum of its dishes or of its corrections. */
+function rowsSql(filter: OrderListFilter, off?: PendingOff): SQL {
+  const corrections = off ? CORRECTIONS : sql`null`;
+  const dishes = off
+    ? sql`cast((select coalesce(sum(l.line_total), 0) from working_order_lines l where l.working_order_id = wo.id) - ${off.of(sql`wo.id`)} as text)`
+    : sql`null`;
   return sql`
   select 'bill' as kind, wo.id as id, wo.opened_at as at, wo.order_number as order_number, wo.label as label,
          wo.party_id as party_id, p.name as party_name, coalesce(dd.label, wo.delivery_table_label) as delivery_label,
          s.id as sale_id, sr.code as series_code, s.invoice_number as invoice_number,
          s.counterparty_tax_id as counterparty_tax_id,
          cast(s.total as text) as sale_total,
-         cast((select coalesce(sum(l.line_total), 0) from working_order_lines l where l.working_order_id = wo.id) - ${off.of(sql`wo.id`)} as text) as lines_total,
-         ${CORRECTIONS} as corrections, null as operator_id, null as operator_name,
+         ${dishes} as lines_total,
+         ${corrections} as corrections, null as operator_id, null as operator_name,
          ${BILL_STATUS} as status, ud.recorded_at as departed_at, p.table_names as party_table_names, wo.bill_name, wo.delivery_table_id
   from working_orders wo
   left join parties p on p.id = wo.party_id
@@ -200,11 +210,11 @@ function rowsSql(filter: OrderListFilter, off: PendingOff): SQL {
   left join sale_voids sv on sv.sale_id = s.id
   left join unpaid_departures ud on ud.working_order_id = wo.id
   left join deferred_closures tc on tc.working_order_id = wo.id
-  where ${filter.includeEmptyBills === true ? sql`1` : LISTED_BILL}${billScope(filter)}
+  where ${filter.includeEmptyBills === true ? sql`1` : LISTED_BILL}${billScope(filter)}${amongIds(filter, sql`wo.id`)}
   union all
   select 'sale', s.id, s.issued_at, null, null, null, null, null, s.id, sr.code, s.invoice_number,
          s.counterparty_tax_id,
-         cast(s.total as text), '0', ${CORRECTIONS}, s.operator_id, op.display_name,
+         cast(s.total as text), '0', ${corrections}, s.operator_id, op.display_name,
          case when sv.id is not null then 'voided' when ss.id is not null then 'paid' else 'waiting_for_payment' end,
          null, null, null, null
   from sales s indexed by sales_working_order_id_key
@@ -212,7 +222,7 @@ function rowsSql(filter: OrderListFilter, off: PendingOff): SQL {
   left join sale_settlements ss on ss.sale_id = s.id
   left join sale_voids sv on sv.sale_id = s.id
   left join persons op on op.id = s.operator_id
-  where ${listedWithoutOrder(sql`s`)}`;
+  where ${listedWithoutOrder(sql`s`)}${amongIds(filter, sql`s.id`)}`;
 }
 
 interface RawRow extends Record<string, unknown> {
@@ -314,7 +324,6 @@ function tableClause(table: string): SQL {
 
 function filterClauses(filter: OrderListFilter): SQL[] {
   const clauses: SQL[] = [];
-  if (filter.only !== undefined) clauses.push(sql`r.id = ${filter.only}`);
   // An invoice with no bill can be waiting for payment, but is outside a staff session's scope.
   if (filter.scope !== "all") {
     const { from, to, timeZone, dayCutover, cutoverChanges } = filter.scope.today;
@@ -412,15 +421,28 @@ export function ordersPageSql(filter: OrderListFilter, off: PendingOff): SQL {
     limit ${filter.limit + 1}`;
 }
 
+/** Every row the filter keeps, in no order, by what decides where it stands on Find a customer. */
+export async function readOrderPlacing(tx: Transaction, filter: OrderListFilter) {
+  const { rows } = await tx.execute<{
+    id: string;
+    at: string;
+    status: OrderStatus;
+    wantedAt: string | null;
+    cancelledAt: string | null;
+  }>(sql`with r as (${rowsSql(filter)})
+    select r.id, r.at, r.status, c.wanted_at as "wantedAt", c.cancelled_at as "cancelledAt"
+    from r left join collection_schedule c on c.order_id = r.id
+    where ${whereOf(filterClauses(filter))}`);
+  return rows;
+}
+
 /** `off` is read for the page unless the caller has read it already for what the page shows. */
 export async function listOrders(
   tx: Transaction,
   filter: OrderListFilter,
   off?: PendingOff,
 ): Promise<OrderPage> {
-  const pending =
-    off ??
-    (await readPendingOff(tx, filter.only === undefined ? undefined : { bills: [filter.only] }));
+  const pending = off ?? (await readPendingOff(tx, filter.ids && { bills: filter.ids }));
   const { rows: read } = await tx.execute<RawRow>(ordersPageSql(filter, pending));
   const raw = read.slice(0, filter.limit);
   const last = raw[filter.limit - 1];

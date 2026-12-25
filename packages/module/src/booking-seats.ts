@@ -203,10 +203,26 @@ export interface CustomerBooking {
   status: "booked" | "seated" | "completed" | "no_show" | "cancelled";
 }
 
+export type CustomerBookingPayment = DescribedAdvance & { purpose: "deposit" | "advance" };
+
 export interface CustomerBookings {
   /**
    * The bookings whose guests were seated on exactly these orders, the earliest first. It checks no
    * permission and follows no link between orders.
    */
   read(tx: Transaction, orderIds: readonly string[]): Promise<CustomerBooking[]>;
+  /**
+   * The bookings `ids` name, by their own id or by the id of a payment's sale, the earliest first,
+   * and which of `ids` are such sales. Any other id is ignored. It checks no permission.
+   */
+  find(
+    tx: Transaction,
+    ids: readonly string[],
+  ): Promise<{ found: CustomerBooking[]; saleIds: string[] }>;
+  /** `bookings` in their order, each with its payments, as the Bookings page lists them. */
+  withPayments<T extends { id: string }>(
+    tx: Transaction,
+    bookings: readonly T[],
+    core: Pick<BookingAdvanceServices, "describeAdvances">,
+  ): Promise<(T & { payments: CustomerBookingPayment[] })[]>;
 }

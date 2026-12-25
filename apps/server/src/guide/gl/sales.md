@@ -17,6 +17,28 @@ Ao contar o caixón, lembra que **Efectivo** xa desconta as **Devolucións en ef
 
 Para saber de quen era un pedido, ábreo en **Pedidos**: os detalles indican quen recolle un pedido en liña e, se tes o permiso **Xestiona reservas**, quen reservou a mesa.
 
+## Busca un cliente {#find-a-customer}
+
+Quen chama por unha reserva ou un pedido case nunca lembra a data exacta, así que búscao polos seus
+datos. Abre **Busca un cliente** no panel e escribe o que che diga: un nome, un teléfono, un correo, un
+NIF ou o número dun pedido ou dunha factura. En **Reservas**, o campo **Busca un cliente** lévate á
+mesma páxina.
+
+Cada fila é un pedido ou unha reserva. En **Próximas** aparecen as reservas e os pedidos en liña que
+aínda están por chegar, empezando polos máis próximos. En **Anteriores** aparecen os demais, empezando
+polos máis recentes. Se moitas persoas comparten o nome, engade o apelido ou escribe o teléfono.
+
+Preme unha fila para abrila e péchaa para volver aos mesmos resultados:
+
+- Un pedido mostra os pratos e os pagamentos. Desde aí podes volver imprimir o seu tícket ou a súa factura.
+- Unha reserva próxima ábrese para que cambies a data, a hora, o número de comensais ou a mesa.
+  Para o demais, como **Cancela a reserva**, usa o seu menú **⋮** nos resultados.
+- Unha reserva cancelada, ou de alguén que non se presentou, mostra o que se reservou e que pasou cos
+  pagamentos que tivese.
+
+Para ver aquí as reservas precisas o permiso **Xestiona reservas**. Sen **Consulta informes**, só atopas
+os pedidos de hoxe e os que seguen sen rematar.
+
 ## Consulta os axustes dunha persoa {#open-adjustment-entries}
 
 No **Informe de axustes**, abre os axustes de cada persoa en **Por persoa**. Para comparar dúas persoas en paralelo, abre unha fila nunha lapela nova desde o menú da ligazón do navegador. Se usas **Desde / Ata**, a ligazón conserva as datas. Escolle **Pecha a lista** para pechar os axustes e conservar as datas. Se abres a fila na mesma lapela, tamén podes pechar os axustes co botón Atrás do navegador.

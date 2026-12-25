@@ -1,0 +1,103 @@
+import {
+  QueryController,
+  type CustomerBookingsHost,
+  type CustomerBookingsView,
+  type DashboardModuleContext,
+} from "@waitron/dashboard-kit";
+import { html, nothing } from "lit";
+import { BookingActions } from "./booking-actions.js";
+import "./booking-facts.js";
+import { paymentLines } from "./booking-payment-row.js";
+import { bookingHref } from "./bookings-address.js";
+import type { AddressLookup, Booking, BookingApi, DashboardTable } from "./client.js";
+import { bookingStatusName, guestsText, t } from "./strings.js";
+import { watchTables } from "./watch-tables.js";
+
+/** Bookings on a page that is not Bookings: the same ⋮ and windows, and a past booking's facts. */
+export function customerBookingsView(
+  api: BookingApi,
+  ctx: DashboardModuleContext,
+  lookupAddress: AddressLookup | undefined,
+  host: CustomerBookingsHost,
+): CustomerBookingsView {
+  const { element } = host;
+  let tables: DashboardTable[] = [];
+  let facts: Booking | null = null;
+  let opening = 0;
+  const showFacts = (booking: Booking | null) => {
+    facts = booking;
+    element.requestUpdate();
+  };
+  const actions = new BookingActions(element, {
+    api: () => api,
+    bookings: () => host.bookings(),
+    tables: () => tables,
+    day: () => "",
+    lookupAddress: () => lookupAddress,
+    permissionContinuation: () => ctx.permissionContinuation,
+    changed: () => host.changed(),
+    edit: ({ id }) => host.open(id),
+    formClosed: (id) => host.closed(id),
+    clearRefusal: () => undefined,
+    focusLost: () => host.focusLost(),
+  });
+  const queries = new QueryController(
+    element,
+    () => api.liveData,
+    () => undefined,
+  );
+  const showTables = (value: DashboardTable[]) => {
+    tables = value;
+    actions.keepSeatTableOffered();
+    element.requestUpdate();
+  };
+  let watching = false;
+  element.addController({
+    // The ⋮ says "Seat…" or "Seat" by them, so they cannot wait until it is pressed.
+    hostUpdated() {
+      if (watching) return;
+      watching = actions.formOpen || host.bookings().some(({ status }) => status === "booked");
+      if (watching) void watchTables(queries, () => api, showTables);
+    },
+  });
+  const seating = () => host.bookings().find(({ id }) => id === actions.seatingId);
+
+  return {
+    menu: (booking) => actions.menu(booking),
+    payments: (booking) => paymentLines(booking, ctx.invoicePreviewHref),
+    guests: guestsText,
+    status: ({ status }) => bookingStatusName(status),
+    href: ({ status, bookingDate, id }) =>
+      status === "booked" ? bookingHref(bookingDate, id) : undefined,
+    async open(id) {
+      const mine = ++opening;
+      const booking = host.bookings().find((row) => row.id === id) ?? (await api.readBooking(id));
+      if (mine !== opening) return;
+      if (booking.status === "booked") actions.openForm(booking);
+      else showFacts(booking);
+    },
+    close() {
+      opening += 1;
+      actions.formOpen = false;
+      showFacts(null);
+    },
+    refusal: () =>
+      actions.errorKey === "booking.table_required" && queries.failing("tables")
+        ? t("booking.tables_load_failed")
+        : actions.refusal(seating() !== undefined),
+    clearRefusal: () => actions.clearRefusal(),
+    windows() {
+      const seated = seating();
+      return html`${seated ? actions.seatDialog(seated) : nothing}${actions.windows()}
+        <dashboard-booking-facts
+          .booking=${facts}
+          .invoicePreviewHref=${ctx.invoicePreviewHref}
+          @wt-close=${() => {
+            const closed = facts;
+            showFacts(null);
+            if (closed) host.closed(closed.id);
+          }}
+        ></dashboard-booking-facts>`;
+    },
+  };
+}

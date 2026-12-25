@@ -3083,6 +3083,7 @@ async function bootServer(
       deviceChooserEnabled,
       invoiceEmailAvailable: paidMail.invoiceEmailAvailable,
       customerBookings: enabledCustomerBookings(enabledAtStart),
+      customerFind: { customerSearch, bookingAdvances: routeCtx.core.bookingAdvances },
     },
     log,
   );

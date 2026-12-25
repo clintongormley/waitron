@@ -180,6 +180,24 @@ export function formatRecentMinute(
   return recentDay(day, calendarMinute(now, timeZone).day, locale, time);
 }
 
+/** A moment to come by its weekday, with the year only when it is a year or more away. */
+export function formatUpcomingMinute(
+  at: string | number | Date,
+  locale: string,
+  { now = new Date(), timeZone }: DateDisplay = {},
+): string {
+  const { day, time } = calendarMinute(new Date(at), timeZone);
+  const today = calendarMinute(now, timeZone).day;
+  const nextYear = `${Number(today.slice(0, 4)) + 1}${today.slice(4)}`;
+  const date =
+    day === today
+      ? formatRelativeDay(0, locale)
+      : day < nextYear
+        ? formatBusinessDate(day, locale)
+        : `${formatWeekday(day, locale, "short")} ${formatAbsoluteDate(day, locale)}`;
+  return `${date} ${time}`;
+}
+
 export function formatRecentDate(
   value: string | number | Date,
   locale: string,

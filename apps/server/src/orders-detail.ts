@@ -205,7 +205,7 @@ export async function readVisibleOrder(
 ): Promise<OrderRow> {
   const { rows } = await listOrders(
     tx,
-    { status: "all", dates: "any", credited: false, limit: 1, only: id, scope },
+    { status: "all", dates: "any", credited: false, limit: 1, ids: [id], scope },
     off,
   );
   const row = rows[0];

@@ -19,7 +19,7 @@ export async function visibleOrderPerson(
       dates: "any",
       credited: false,
       limit: 1,
-      only: id,
+      ids: [id],
       scope: orderScope(authority, clock),
     });
     if (rows.length === 0) throw new AppError("working_order.not_found", { workingOrderId: id });

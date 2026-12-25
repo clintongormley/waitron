@@ -1,5 +1,5 @@
 import type { LiveData } from "./live-data.js";
-import type { TemplateResult } from "lit";
+import type { LitElement, TemplateResult, nothing } from "lit";
 import type { DashboardRequest } from "./request.js";
 
 // The contract a dashboard module UI fills to contribute to the dashboard. A module hands the app
@@ -279,6 +279,86 @@ export interface MenuPeriodUsageProvider {
   watch(publish: (rows: readonly MenuPeriodUsage[] | null, error?: unknown) => void): () => void;
 }
 
+/** A payment a booking received before its day, as its current document reads. */
+export interface DashboardBookingPayment {
+  saleId: string;
+  documentSaleId: string;
+  invoiceNumber: string;
+  /** `YYYY-MM-DD`. */
+  issuedOn: string;
+  total: string;
+  kind: "ticket" | "full";
+  /** No bill holds it and its correctives leave something. */
+  waiting: boolean;
+  /** What its correctives leave, while it is waiting. */
+  left: string | null;
+  purpose: "deposit" | "advance";
+  /** What a No-show, Cancel or Refund… recorded for it; `on` is `YYYY-MM-DD`. */
+  outcome: { kind: "kept" | "given_back"; on: string } | null;
+  /** While it is waiting, whether its corrective would be emailed to the guest, printed on the
+   * named venue printer, or go neither way (`none`); null when it is not waiting. */
+  correctiveGoes: "email" | { kind: "print"; printer: string } | "none" | null;
+  /** The bill that took it off, by its table's name (null when it names none). */
+  usedOn: { table: string | null } | null;
+}
+
+/** A booking as the server's search for a customer answers it. */
+export interface DashboardCustomerBooking {
+  id: string;
+  /** The venue's own calendar day and wall-clock time. */
+  bookingDate: string;
+  bookingTime: string;
+  partySize: number;
+  contactName: string;
+  contactPhone: string | null;
+  notes: string | null;
+  tableId: string | null;
+  tableName: string | null;
+  tabId: string | null;
+  status: "booked" | "seated" | "completed" | "no_show" | "cancelled";
+  payments: DashboardBookingPayment[];
+}
+
+/** What a page gives the bookings it shows, and is told by them. */
+export interface CustomerBookingsHost {
+  /** The page. It draws `windows` in its own shadow root and is redrawn when they change. */
+  element: LitElement;
+  /** The bookings as the page last read them. */
+  bookings(): readonly DashboardCustomerBooking[];
+  /** A booking changed: the page reads again. */
+  changed(): Promise<void>;
+  /** Edit… was pressed: the page writes its address, then calls `open`. */
+  open(id: string): void;
+  /** The window of the booking `id` closed: the page puts its address back. */
+  closed(id: string): void;
+  /** The control a window hands focus back to has gone. */
+  focusLost(): void;
+}
+
+/** Bookings on a page that is not the module's own. */
+export interface CustomerBookingsView {
+  /** The booking's ⋮, or `nothing` when it has no action left. */
+  menu(booking: DashboardCustomerBooking): TemplateResult | typeof nothing;
+  /** A line for each payment, and what became of it. In a table its parts are
+   * `booking-payment-line` and `booking-payment-word`. */
+  payments(booking: DashboardCustomerBooking): TemplateResult[];
+  /** Its party, such as "4 guests". */
+  guests(booking: DashboardCustomerBooking): string;
+  status(booking: DashboardCustomerBooking): string;
+  /** Its address on the module's page, or undefined when that page would not open it. */
+  href(booking: DashboardCustomerBooking): string | undefined;
+  /** Opens the window that changes a booking still to come, or the facts of any other. Rejects
+   * with the server's refusal when it is on none of the page's rows and cannot be read. */
+  open(id: string): Promise<void>;
+  /** Closes what `open` opened, or is still reading. */
+  close(): void;
+  /** What the page says of the last action, or null. */
+  refusal(): string | null;
+  clearRefusal(): void;
+  /** Everything the bookings open, drawn once in the page. */
+  windows(): TemplateResult;
+}
+
 export type PublicPageLocale = "en" | "es" | "gl-ES" | "ca-ES" | "ca-ES-valencia";
 
 interface DashboardContributionBase {
@@ -304,6 +384,11 @@ interface DashboardContributionBase {
     readPermission: string;
     editPermission: string;
     create(ctx: DashboardModuleContext, canEdit: boolean): MenuPeriodUsageProvider;
+  };
+  /** For a page that shows bookings beside other visits. Create it once the page is connected. */
+  customerBookings?: {
+    requiresPermission: string;
+    create(ctx: DashboardModuleContext, host: CustomerBookingsHost): CustomerBookingsView;
   };
   searchDestinations?: readonly (DashboardSearchDestination | DashboardSettingSearchDestination)[];
   publicPages?: readonly {

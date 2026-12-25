@@ -106,6 +106,7 @@ export {
   formatRecentMinute,
   formatRelativeDay,
   formatTimeRange,
+  formatUpcomingMinute,
   formatZoneName,
   TIME_RANGE_SEPARATOR,
   subscribeLocalDay,

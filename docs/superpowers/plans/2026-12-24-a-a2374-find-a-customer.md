@@ -36,7 +36,7 @@ Searched main with `git grep` in `apps`, `packages` and `scripts` for `waitron_s
 | --- | --- | --- | --- |
 | **1. The list, and Find a bill on the till** | Type "marta", "li bo" or a phone number and see that guest's bills from any day. Three of the five jobs | – | 1,000–1,350, of which about 220 moved / 1,000–1,400 |
 | **2. Who the guest is** | Order details on the Dashboard shows who booked or collects, with phone or email. Bookings' menu and windows sit in one file | – | 600–850, of which about 450 moved / 300–500 |
-| **3. Find a customer on the Dashboard** | One page for bookings, orders and invoices; change or cancel a booking there | 1, 2 | 900–1,250 / 850–1,250 |
+| **3. Find a customer on the Dashboard** | One page for bookings, orders and invoices; change or cancel a booking there | 1, 2 | 900–1,800 / 850–1,560 |
 | **4. Bookings on the till** | Find, change and cancel a booking by the phone | 1, 2 | 900–1,300 / 850–1,250 |
 | **5. The copy of a person's data** | An administrator ticks rows and downloads one file. Find an invoice customer goes | 3 | 500–750 / 700–1,000 |
 
@@ -315,8 +315,8 @@ files:
 
 ## 7. Pull request 3: Find a customer on the Dashboard
 
-**3.1 The box's answer.** `POST /management-api/customers/find` with `{ text, page }`, in a new `apps/server/src/customer-find-api.ts`. It reads in `withReadTransaction`, so it never holds the place for writing. The list gives the visits; orders go through `rowsSql` with a new `ids` filter and `orderScope`, bookings through `customerBookings`. **Without `booking.manage`, every hit on a booking's own words is left out,** so a phone number does not lead to the order either. A number typed in full comes first, then Coming up, then Past, fifty at a time. Each row says which detail matched. Not ready: `{ state }`. While the list is being prepared the page keeps its loading piece and asks again; after a failure it shows "Couldn't load" with Try again. A box that has handed over, or a mirror, refuses this request like any other `POST`; it gets no exemption in `read-only-exemptions.ts`.
-- `customer-find-api.test.ts`: "one order is one row, whatever invoices it has"; "a seated booking joins its order"; "coming up soonest first, past latest first, the exact number before both"; "without reports, only today's and unfinished orders"; "without the bookings permission, a booking's phone finds nothing, its order included, and the count shows no trace"; "a sale is saved while a search is open"; "a list being prepared, and a failed one, say so"; "refuses an unknown session, and says nothing typed in the log or the refusal"; "a customer with a tax number shows it under the name".
+**3.1 The box's answer.** `POST /management-api/customers/find` with `{ text, pages }`, in a new `apps/server/src/customer-find-api.ts`. It reads in `withReadTransaction`, so it never holds the place for writing. The list gives the visits; orders go through `rowsSql` with a new `ids` filter and `orderScope`, bookings through `customerBookings`. **Without `booking.manage`, every hit on a booking's own words is left out,** so a phone number does not lead to the order either. A number typed in full comes first, then Coming up, then Past; the answer holds every row from the first to the last of the `pages` asked, fifty to a page, in one read. Each row says which detail matched. Not ready: `{ state }`. While the list is being prepared the page keeps its loading piece and asks again; after a failure it shows "Couldn't load" with Try again. A box that has handed over, or a mirror, refuses this request like any other `POST`; it gets no exemption in `read-only-exemptions.ts`.
+- `customer-find-api.test.ts`: "one order is one row, whatever invoices it has"; "a seated booking joins its order"; "coming up soonest first, past latest first, the exact number before both"; "without reports, only today's and unfinished orders"; "without the bookings permission, a booking's phone finds nothing, its order included, and the answer shows no trace"; "a sale is saved while a search is open"; "a list being prepared, and a failed one, say so"; "refuses an unknown session, and says nothing typed in the log or the refusal"; "a customer with a tax number shows it under the name".
 
 **Left by pull request 2:** `customerBookings` gains reading by booking ids and reading payments. And once the search can open one bill by either of two guests, Order details should name both bookings; today it names one.
 
@@ -335,19 +335,24 @@ files:
 
 Root guards: `dashboard-table-customisation`, `live-subscriptions`, `product-file-size`, `staff-catalogues`, `shared-ui-users`, `no-hardcoded-chrome-views`, `english-only`; also `read-only-exemptions.test.ts`. **Risks:** permissions, and reads by id (3.1, 3.2).
 
+The watcher cleared up to 1,700 new product lines, moved lines not counted, and 1,550 test lines, and that a booked guest's name still finds the order without the bookings permission, because it is the party's name on Orders already (25 December 2026, 15:26 and 16:19).
+
 ```
 Land-check:
-product: 900-1250
-tests: 850-1250
+product: 900-1800
+tests: 850-1560
 files:
 - apps/server/src/customer-find-api*.ts
 - apps/server/src/customer-search-*.ts
 - apps/server/src/orders-list*.ts
 - apps/server/src/order-guest*.ts
 - apps/server/src/orders-api*.ts
+- apps/server/src/orders-detail*.ts
+- apps/server/src/party-table-names.test.ts
 - apps/dashboard/src/widgets/order-guest*.ts
 - apps/dashboard/src/widgets/order-detail-dialog*.ts
 - apps/server/src/boot.ts
+- apps/server/src/boot.customer-search.test.ts
 - apps/server/src/read-only-exemptions.test.ts
 - apps/server/src/guide/*/sales.md
 - apps/server/test-durations.json
@@ -357,18 +362,28 @@ files:
 - packages/module/src/booking-seats.ts
 - packages/module/src/index.ts
 - packages/bookings/src/dashboard/*.ts
+- packages/bookings/src/testing/customer-bookings.ts
 - packages/dashboard-kit/src/contract*.ts
 - packages/dashboard-kit/src/index.ts
 - packages/shared/src/date-time*.ts
+- packages/shared/src/index.ts
 - packages/db/src/english-only.ts
+- apps/dashboard/src/access-rule.ts
 - apps/dashboard/src/api/*.ts
 - apps/dashboard/src/dashboard-app*.ts
 - apps/dashboard/src/navigation*.ts
 - apps/dashboard/src/screens/find-customer-*.ts
+- apps/dashboard/src/screens/orders-screen*.ts
+- apps/dashboard/src/testing/find-customer-fixture.ts
+- apps/dashboard/src/widgets/order-printing.ts
 - apps/dashboard/src/i18n/*.ts
 - apps/dashboard/src/i18n/strings/*.ts
 - scripts/dashboard-table-customisation.test.ts
 - scripts/shared-ui-users.test.ts
+- docs/backlog/box.md
+- docs/backlog/data-protection.md
+- docs/superpowers/specs/2026-12-24-a2374-find-a-customer-design.md
+- docs/superpowers/plans/2026-12-24-a-a2374-find-a-customer.md
 ```
 
 ## 8. Pull request 4: bookings on the till

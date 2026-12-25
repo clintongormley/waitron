@@ -99,12 +99,12 @@ Nothing new is drawn as a shared piece.
 
 - **Searching:** the shared loading piece, and the last results stay until the new ones come.
 - **The search failed:** the shared "Couldn't load" piece in the table's place, with its Try again.
-- **More than fifty rows:** Show more under the last one adds the next fifty.
+- **More than fifty rows:** Show more under the last one adds the next fifty. When only that fails, the shared "Couldn't load" piece stands beside the button, as on Invoices: "More results could not be loaded."
 - **One result:** one row like any other, with no heading; it does not open by itself.
 - **An exact number:** its row comes first, above both headings and with none of its own.
 - **An open order:** in Past, with its status as Orders says it and the total so far.
 - **An online order not yet due:** in Coming up, with the time it is collected.
-- **No permission for bookings:** no booking rows, and an order names its guest only by the invoice or the online order. A booking's name or phone finds nothing, its order included.
+- **No permission for bookings:** no booking rows, and an order names its guest only by the invoice or the online order. A booking's phone finds nothing, its order included. (Changed 25 December 2026, cleared by the watcher: once the guests have sat down, the booking's name finds their order, because it is the party's name on Orders already.)
 - **Bookings switched off:** no booking rows and no word about bookings, on either app.
 - **The ZIP being made:** Download ZIP spins and the ticks stay.
 - **The ZIP refused:** the red line under the dark bar, with the ticks kept.
@@ -225,12 +225,12 @@ Lane P's texts, one set for each pull request. These are true only once each par
 **Pull request 3 (the Dashboard page).**
 
 - **Line 702**, after "Produced by `formatRecentMinute` in `packages/shared/src/date-time.ts`.", add:
-  > "A booking to come has its short weekday in place of the year, because callers name the day: `Fri 8 Jan 21:00` / `vie 8 ene 21:00`, with the year only when it is a year or more away ([answer], [PR])."
+  > "A booking or online order to come has its short weekday in place of the year, because callers name the day: `Fri 8 Jan 21:00` / `vie 8 ene 21:00`, with the year only when it is a year or more away. Today's reads `Today 21:00`. Produced by `formatUpcomingMinute` in the same file ([answer], [PR])."
 
 - **Line 1264.** Keep the old sentence about Find an invoice customer. Directly after its "not an owner decision).", add:
   > "Find a customer uses the shared phone row too: the name in bold with the total at the end; the phone, email, tax number or typed number under it; then the visit and its date, joined by " · ", with the status only when it is not Paid, or Booked for a booking to come; then any payment line of a booking ([PR])."
 
-- **Line 1264.** Old text: "under a line, Cancel (a cross in a circle) are in ⋮." New text:
+- **Line 1264.** Old text: "under a line, Cancel booking (a cross in a circle) are in ⋮." New text:
   > "under a line, Cancel booking (a cross in a circle) are in ⋮, the same menu as on Find a customer."
 
 - **Line 1264.** Old text: "A tap on a Booked booking opens Edit…; a booking in any other state does not open." New text:
@@ -245,8 +245,17 @@ Lane P's texts, one set for each pull request. These are true only once each par
 - **Line 1817.** On this page Refund sits in ⋮ on a wide screen too. Old text: "On a phone it is "Refund €40.00 deposit…"". New text:
   > "On a phone, and on Find a customer at every width, it is "Refund €40.00 deposit…""
 
-- **Line 1826.** Old text: "On a closed bill its subtitle names the table (or Counter), the bill and when it opened. It starts with the bill's totals and payments, drawn as on the till (A bill's payments)." New text:
-  > "On a closed bill its subtitle names the table (or Counter, or "Online order 1042"), the bill and when it opened. When the order has a booking or a collection, that guest's name, phone or email, and time come first; then the bill's totals and payments, drawn as on the till (A bill's payments)."
+- **Order details' guest**, after "or **Collection** («Recogida»: name, email and time).", add:
+  > "When two booked tables were joined, each booking has its own **Booking** heading."
+
+- **The sidebar.** Old text: "a search box, then Overview and Bookings, a thin line, and the sections. Section names, Overview and Bookings are bold (600)". New text:
+  > "a search box, then Overview, Bookings and Find a customer, a thin line, and the sections. Section names, Overview, Bookings and Find a customer are bold (600)"
+
+- **A failed Show more.** Old text: "On Invoices and the Adjustment report, when only Show more fails,". New text:
+  > "On Invoices, the Adjustment report and Find a customer, when only Show more fails,"
+
+  Old text: "or "More invoices could not be loaded." / "More adjustments could not be loaded."" New text:
+  > "or "More invoices could not be loaded." / "More adjustments could not be loaded." / "More results could not be loaded.""
 
 - **New entry before line 3441**, "### Guest, box and form pages":
   > "- **Find a customer:** [pictures]. Third in the sidebar, with the `search` icon. One field, then one table: Customer, Visit, Date, Status, Total. Coming up is soonest first and Past latest first; the two headings show only when both have rows. Fifty rows, then Show more. A row opens Edit booking, View details or a past booking's facts (576 px wide) over the results. Money paid on a booking shows under it, as on Bookings. A booking still Booked or Seated, or with any payment, has the ⋮ of Bookings at every width; every other row has ›. Bookings has a field that opens this page. Owner, 23 Dec 2026 15:32: "all of these fields should be searchable from a single text box, using full text search"; 24 Dec 2026 13:22: "bo li and li bo should both be searchable" and "it should be a single table with search results, and you can click each row to see the details"; 14:03: "we may want to search for their orders or bookings or other stuff like that". The look: [answer]. Built in [PR]."

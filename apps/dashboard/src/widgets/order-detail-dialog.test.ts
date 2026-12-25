@@ -1804,6 +1804,19 @@ it("shows who booked, and keeps the table under the title", async () => {
   ]);
 });
 
+it("shows both bookings of a bill joined from two booked parties, its own first", async () => {
+  const { root } = await shownGuest({
+    guest: {
+      booking: BOOKING,
+      moreBookings: [{ ...BOOKING, contactName: "Bo Li" }],
+      collection: COLLECTION,
+    },
+  });
+  expect(guestHeadings(root)).toEqual(["Booking", "Booking", "Collection"]);
+  const names = guestFacts(root).filter(([label]) => label === "Name");
+  expect(names.map(([, name]) => name)).toEqual(["Marta Ruiz", "Bo Li", "Bo Li"]);
+});
+
 it("leaves the phone out of a booking without one", async () => {
   const { root } = await shownGuest({ guest: { booking: { ...BOOKING, contactPhone: null } } });
   expect(guestFacts(root).map(([label]) => label)).toEqual(["Name", "Date", "Time", "Party size"]);

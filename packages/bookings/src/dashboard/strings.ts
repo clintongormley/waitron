@@ -14,6 +14,9 @@ import {
 const en = {
   "nav.bookings": "Bookings",
   "booking.title": "Bookings",
+  "booking.one": "Booking",
+  "booking.status": "Status",
+  "booking.find_customer": "Find a customer",
   "booking.actions": "Booking actions",
   "booking.guests": "{count} guests",
   "booking.one_guest": "1 guest",
@@ -175,6 +178,9 @@ const en = {
 const es: Record<keyof typeof en, string> = {
   "nav.bookings": "Reservas",
   "booking.title": "Reservas",
+  "booking.one": "Reserva",
+  "booking.status": "Estado",
+  "booking.find_customer": "Buscar un cliente",
   "booking.actions": "Acciones de la reserva",
   "booking.guests": "{count} comensales",
   "booking.one_guest": "1 comensal",
@@ -336,6 +342,9 @@ const es: Record<keyof typeof en, string> = {
 const gl: Record<keyof typeof en, string> = {
   "nav.bookings": "Reservas",
   "booking.title": "Reservas",
+  "booking.one": "Reserva",
+  "booking.status": "Estado",
+  "booking.find_customer": "Busca un cliente",
   "booking.actions": "Accións da reserva",
   "booking.guests": "{count} comensais",
   "booking.one_guest": "1 comensal",
@@ -495,6 +504,9 @@ const gl: Record<keyof typeof en, string> = {
 const ca = {
   "nav.bookings": "Reserves",
   "booking.title": "Reserves",
+  "booking.one": "Reserva",
+  "booking.status": "Estat",
+  "booking.find_customer": "Cerca un client",
   "booking.actions": "Accions de la reserva",
   "booking.guests": "{count} comensals",
   "booking.one_guest": "1 comensal",
@@ -657,6 +669,7 @@ const ca = {
 } satisfies Record<keyof typeof en, string>;
 
 const valencia = {
+  "booking.find_customer": "Busca un client",
   "booking.add": "Afig una reserva",
   "booking.empty": "No hi ha reserves per a este dia.",
   "booking.new": "Afig una reserva",
@@ -805,4 +818,11 @@ const BOOKING_STATUS_NAMES: NameTable = {
 
 export function bookingStatusName(value: string, locale: string = currentLocale()): string {
   return resolveNameTable(BOOKING_STATUS_NAMES, value, locale);
+}
+
+/** A booking's party, such as "4 guests". */
+export function guestsText({ partySize }: { partySize: number }): string {
+  return partySize === 1
+    ? t("booking.one_guest")
+    : tf("booking.guests", { count: String(partySize) });
 }
