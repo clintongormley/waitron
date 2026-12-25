@@ -14,21 +14,18 @@ export function mountSetupCloudResult(
   deps: {
     practice: boolean;
     connection: Pick<CloudConnection, "status"> | undefined;
-    clockUnconfirmed: () => boolean;
     monotonic?: () => number;
   },
 ): void {
   const { connection, monotonic = () => performance.now() } = deps;
-  // Moved on at each look while the box waits for its time; the page looks throughout.
-  let mayTradeSince = monotonic();
+  const startedAt = monotonic();
   app.get("/setup-api/cloud/result", async (c) => {
     if (!deps.practice || !connection || isRemoteStaffRequest(c)) return c.notFound();
     c.header("Cache-Control", "no-store");
     // The Cloud worker already logs why a connection cannot be read.
     const status = await connection.status().catch(() => undefined);
     if (status?.state === "complete") return c.json({ connected: "yes" });
-    if (deps.clockUnconfirmed()) mayTradeSince = monotonic();
-    const late = monotonic() - mayTradeSince >= TIME_TO_CONNECT_MS;
+    const late = monotonic() - startedAt >= TIME_TO_CONNECT_MS;
     return c.json({ connected: late ? "no" : "not_yet" });
   });
 }

@@ -263,9 +263,8 @@ async function sell() {
 async function serving<T>(
   boxHost: BoxHostClient,
   during: (server: StartedServer) => Promise<T>,
-  extra: Record<string, string> = {},
 ): Promise<T> {
-  const env = { ...(await tradingEnv()), ...extra };
+  const env = await tradingEnv();
   let server: StartedServer | undefined;
   try {
     // The tests' requests come from this machine, which the clock routes refuse as the box's own.
@@ -327,32 +326,6 @@ describe("the start clock gate as boot wires it", () => {
         timeout: 5_000,
       });
     });
-  });
-
-  it("tells setup's last page that a practice box, whose start never waits for its time, could not connect to Cloud in two minutes, and tells nothing elsewhere", async () => {
-    const ask = () => fetch(`http://127.0.0.1:${httpPort()}/setup-api/cloud/result`);
-    const cloud = { WAITRON_CLOUD_ORIGIN: "https://cloud.example.test" };
-    const real = performance.now.bind(performance);
-    let later = 0;
-    const clock = vi.spyOn(performance, "now").mockImplementation(() => real() + later);
-    try {
-      await serving(
-        unsynchronisedHost().host,
-        async () => {
-          expect(await (await ask()).json()).toEqual({ connected: "not_yet" });
-          later = 120_000;
-          expect(await (await ask()).json()).toEqual({ connected: "no" });
-        },
-        { ...cloud, WAITRON_ONBOARDING_INTENT: "prepare" },
-      );
-    } finally {
-      clock.mockRestore();
-    }
-    await serving(
-      unsynchronisedHost().host,
-      async () => expect((await ask()).headers.get("content-type")).not.toContain("json"),
-      cloud,
-    );
   });
 
   it("asks the time service before the listener opens and, not synchronised, sets nothing and refuses a sale with 409 clock.unconfirmed", async () => {

@@ -3868,7 +3868,6 @@ async function bootServer(
   mountSetupCloudResult(app, {
     practice: tradingContext.practiceMode === true,
     connection: cloudConnection,
-    clockUnconfirmed: startClockHolds,
   });
   const suggestionRunner = mountContentSuggestionsApi(
     app,

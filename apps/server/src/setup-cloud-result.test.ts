@@ -8,14 +8,12 @@ const twoMinutes = 120_000;
 function box(overrides: Partial<Parameters<typeof mountSetupCloudResult>[1]> = {}) {
   const state = {
     status: async (): Promise<CloudConnectionStatus> => ({ state: "not_connected", code: "" }),
-    waiting: false,
     now: 1_000_000,
   };
   const app = new Hono();
   mountSetupCloudResult(app, {
     practice: true,
     connection: { status: () => state.status() },
-    clockUnconfirmed: () => state.waiting,
     monotonic: () => state.now,
     ...overrides,
   });
@@ -25,21 +23,9 @@ function box(overrides: Partial<Parameters<typeof mountSetupCloudResult>[1]> = {
   return { state, ask, connected };
 }
 
-it("says nothing is known until two minutes after the box may trade, then that it could not", async () => {
+it("says nothing is known for the first two minutes, then that it could not", async () => {
   const { state, connected } = box();
   expect(await connected()).toEqual({ connected: "not_yet" });
-  state.now += twoMinutes - 1;
-  expect(await connected()).toEqual({ connected: "not_yet" });
-  state.now += 1;
-  expect(await connected()).toEqual({ connected: "no" });
-});
-
-it("counts the two minutes from when the box's time is confirmed, not from its start", async () => {
-  const { state, connected } = box();
-  state.waiting = true;
-  state.now += twoMinutes * 5;
-  expect(await connected()).toEqual({ connected: "not_yet" });
-  state.waiting = false;
   state.now += twoMinutes - 1;
   expect(await connected()).toEqual({ connected: "not_yet" });
   state.now += 1;
