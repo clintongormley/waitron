@@ -21,7 +21,7 @@ export const paymentLineStyles = css`
     font-size: var(--wt-font-size-sm);
   }
   [part="booking-payment-word"] {
-    white-space: nowrap;
+    text-wrap: nowrap;
   }
 `;
 
