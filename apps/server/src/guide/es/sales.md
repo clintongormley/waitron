@@ -14,6 +14,8 @@ En **Origen del efectivo**, comprueba de qué cajón vas a sacar el dinero. El c
 
 Si dejaste el importe pagado de más como propina por error, abre la cuenta en **Pedidos** y elige **Devolver** debajo de los pagos.
 
+Para saber de quién era un pedido, ábrelo en **Pedidos**: el detalle indica quién recoge un pedido en línea y, si tienes el permiso **Gestionar reservas**, quién reservó la mesa.
+
 Al contar el cajón, ten en cuenta que **Efectivo** ya descuenta las **Devoluciones en efectivo de pagos con tarjeta**. Si las restas otra vez, contarás de menos.
 
 ## Abre los ajustes de una persona {#open-adjustment-entries}

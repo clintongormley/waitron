@@ -13,6 +13,8 @@ Under **Cash from**, check which drawer you’ll take the money from. The select
 
 If you kept the extra as a tip by mistake, open the bill in **Orders** and choose **Refund** under the payments.
 
+To see who an order was for, open it in **Orders**: the details name who collects an online order and, if you have the **Manage bookings** permission, who booked the table.
+
 When you count the drawer, **Cash** already includes the deduction for **Cash refunds for card payments**. Subtracting it again would leave you short.
 
 ## Open someone’s adjustments {#open-adjustment-entries}
