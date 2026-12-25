@@ -20,8 +20,7 @@ class ProofLeaveApp extends LitElement {
 }
 customElements.define("proof-leave-test-app", ProofLeaveApp);
 afterEach(cleanupWidgets);
-it("a typed proof can be kept on Escape, then discarded without carrying out the action", async () => {
-  const confirmFreshSignIn = vi.fn();
+async function typeProof(confirmFreshSignIn: () => Promise<void>) {
   const { el: app } = await mountWidget<ProofLeaveApp>("proof-leave-test-app", {
     api: {
       getProfile: async () => ({
@@ -55,6 +54,12 @@ it("a typed proof can be kept on Escape, then discarded without carrying out the
   await userEvent.keyboard("typed password");
   await expect.poll(() => app.leave.coordinator.isDirty()).toBe(true);
   const question = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
+  return { app, host, result, dialog, signIn, password, question };
+}
+
+it("a typed proof can be kept on Escape, then discarded without carrying out the action", async () => {
+  const confirmFreshSignIn = vi.fn();
+  const { app, result, dialog, signIn, password, question } = await typeProof(confirmFreshSignIn);
   await userEvent.keyboard("{Escape}");
   await expect.poll(() => question.open).toBe(true);
   question.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!.click();
@@ -72,3 +77,28 @@ it("a typed proof can be kept on Escape, then discarded without carrying out the
   expect(app.leave.coordinator.isDirty()).toBe(false);
   expect(confirmFreshSignIn).not.toHaveBeenCalled();
 });
+
+it.each([
+  { choice: "discard", carriesOn: false },
+  { choice: "keep", carriesOn: true },
+])(
+  "a password accepted while Escape's question is open waits for $choice",
+  async ({ choice, carriesOn }) => {
+    let accept!: () => void;
+    const confirmFreshSignIn = vi.fn(() => new Promise<void>((done) => (accept = done)));
+    const { host, result, question } = await typeProof(confirmFreshSignIn);
+    const answered = vi.fn();
+    void result.then(answered);
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => confirmFreshSignIn.mock.calls.length).toBe(1);
+    await userEvent.keyboard("{Escape}");
+    await expect.poll(() => question.open).toBe(true);
+    accept();
+    await new Promise((done) => setTimeout(done, 0));
+    await host.updateComplete;
+    expect(answered).not.toHaveBeenCalled();
+    expect(question.open).toBe(true);
+    question.shadowRoot!.querySelector<HTMLElement>(`[data-choice=${choice}]`)!.click();
+    expect(await result).toBe(carriesOn);
+  },
+);

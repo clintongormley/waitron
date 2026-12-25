@@ -69,6 +69,7 @@ export class FreshSignInDialog extends LitElement {
   #leave?: LeaveCoordinator;
   #finish?: (value: boolean) => void;
   #generation = 0;
+  #leaving?: Promise<boolean>;
   constructor() {
     super();
     new LocaleChangeController(this);
@@ -125,10 +126,16 @@ export class FreshSignInDialog extends LitElement {
     this.#close(false);
     super.disconnectedCallback();
   }
-  readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> =>
-    !this.#leave ||
-    !this.#scope ||
-    (await this.#leave.request({ scopes: [this.#scope.id], reason, proceed() {} })) === "proceeded";
+  readonly #beforeClose = (reason: LeaveReason): Promise<boolean> =>
+    (this.#leaving = this.#mayLeave(reason));
+  async #mayLeave(reason: LeaveReason): Promise<boolean> {
+    return (
+      !this.#leave ||
+      !this.#scope ||
+      (await this.#leave.request({ scopes: [this.#scope.id], reason, proceed() {} })) ===
+        "proceeded"
+    );
+  }
 
   async #confirm(method?: "password" | "passkey"): Promise<void> {
     const signIn = this.#signIn();
@@ -145,7 +152,9 @@ export class FreshSignInDialog extends LitElement {
         return;
       }
       await this.api.confirmFreshSignIn(body);
-      if (generation === this.#generation) this.#close(true);
+      // While the unsaved-changes question is open, its answer decides.
+      await this.#leaving;
+      if (generation === this.#generation && this.#dialog()?.open) this.#close(true);
     } catch (error) {
       if (generation === this.#generation) this.refusal = signIn.refuse(error);
     } finally {
