@@ -91,7 +91,8 @@ export async function refundBudget(
   };
 }
 
-/** What the box gives back for taking `dish` off, whatever this device can give back. */
+/** What the box gives back for taking `dish` off a bill it does not price itself, whatever this
+ * device can give back. */
 export function dishRefund(
   { refundValue, context }: CancellationRead,
   dish: UnservedDish,

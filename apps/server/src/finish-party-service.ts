@@ -1,7 +1,8 @@
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { isDeepStrictEqual } from "node:util";
 import {
+  billReopenings,
   lineServiceCancellations,
   orderGroups,
   saleLines,
@@ -361,6 +362,15 @@ export async function needsFinishPreview(tx: Transaction, billId: string): Promi
     .from(sales)
     .where(eq(sales.workingOrderId, billId));
   if (!sale) return false;
+  // Its first receipt no longer says what its dishes come to.
+  const [corrected] = await tx
+    .select({ id: billReopenings.id })
+    .from(billReopenings)
+    .where(
+      and(eq(billReopenings.workingOrderId, billId), isNotNull(billReopenings.correctiveSaleId)),
+    )
+    .limit(1);
+  if (corrected) return true;
   // A free dish's filed share reduces the paid dish's share, not its price on reopening.
   const { free } = await readShareHolders(tx, billId, sale.id);
   return free.length > 0;
