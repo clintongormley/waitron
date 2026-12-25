@@ -28,7 +28,7 @@ type Balances = Map<string, BillBalance | undefined>;
 const hasDishes = (app: PaidBillsApp, bill: PartyBill) =>
   !emptyOpenBill(bill, hasSentDishes(app.currentOrders(), bill.workingOrderId) ? 1 : 0, 0);
 
-/** The bills Finish table closes itself, by the test the bill's own button uses. */
+/** The bills Finish table closes itself. */
 export function paidOpenBills(
   app: PaidBillsApp,
   bills: readonly PartyBill[],

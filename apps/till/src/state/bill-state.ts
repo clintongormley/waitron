@@ -56,8 +56,8 @@ export function owing(bill: Pick<PartyBill, "status">): boolean {
   return bill.status === "open" || bill.status === "placed";
 }
 
-/** The bill Finish table's refusal names: an open or placed one owing money first, then one paid
- * over its total, closed or not, then an open bill with nothing left to pay, which may hold no
+/** The bill Finish table's refusal names: an open or placed one owing money, waiting for a card, or
+ * reopened with payments on it first, then one paid over its total, closed or not, then an open bill with nothing left to pay, which may hold no
  * dish, and Finish does not wait for a bill with no dish (`billOwes`,
  * apps/server/src/party-close.ts); within each, a bill other than `shownId` first, as the bill on
  * screen is charged below. */

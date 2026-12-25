@@ -181,7 +181,7 @@ Line numbers are at `daa695a4fc`; read there, not run. Till paths are under `app
      receipt printer. A receipt still needs the receipt printer (`needsReceiptChoice`, `widgets/pay-delivery.ts:35`).
 7. **Finish table** (1b-ii).
    - An exactly paid bill opens its window, where today it gives a refusal (`finishBlocker`, `state/bill-state.ts:64`; `screens/finish-table.ts:248`).
-   - Rows: **Receipt to print**, or **Receipt to issue** when it will not go to a printer; "Invoice to..." for a full invoice. An empty
+   - Rows: **Receipt to print**, or **Receipt to issue** when the till may not print it or it goes by email (a till that may print but has no printer assigned still says "to print"); "Invoice to..." for a full invoice. An empty
      bill (`emptyOpenBill`) gets no row and is not closed. A reopened bill: as today.
    - While the bills close, Finish table stays teal with its spinner, keeps focus and ignores presses.
    - **Finish** closes the listed bills one at a time through the button's route, prints each, then calls `finishTable`.
@@ -212,7 +212,7 @@ that package's `typecheck`. "Beside" means in separate worktrees. Sizes are esti
 
 #### 1b-i
 
-**T1. The box refuses a stale Counter order (30 / 140).** Beside T2 and T3.
+**T1. The box refuses a stale Counter order (30 / 140).** Beside T2.
 - `closeZeroBillIn` calls a check in `close-bill-access.ts` after `requirePayableBill`, which already reads `revision`. `bill-payments.ts` has 16
   lines left and `bill-payments-api.ts` 3, so each gets one or two; count again after 1a's last fixes.
 - **Ordinary Pay sends the revision too.** On a sent Counter order whose total is 0.00, `#payWholeBill` sends 0.00 (`api/client.ts:801`): Collect in
@@ -223,7 +223,7 @@ that package's `typecheck`. "Beside" means in separate worktrees. Sizes are esti
   order at 0.00 still closes from ordinary Pay**; a pay-first order of free dishes closes and its dishes reach the kitchen.
   `api/client.test.ts`: at 0.00, Collect and the reader both carry the revision.
 
-**T2. The closing flow, its words and the window (230 / 330).** Beside T1 and T3.
+**T2. The closing flow, its words and the window (230 / 330).** Beside T1.
 - New `state/close-paid-bill.ts`: which buttons, which printer, the press, a refusal, an answer that never came.
   Then the till reads the bill again: closed, it sends the same request again, which files nothing, and prints or emails as pressed; still
   open, it says "The box did not answer." and the buttons stay. `invoice-email-dialog.ts` takes its button's words, and its buttons stack on
@@ -405,6 +405,7 @@ files:
 - apps/till/src/widgets/basket-styles.ts
 - apps/till/src/widgets/counter-error-message.ts
 - apps/till/src/widgets/finish-overpaid-sheet.ts
+- docs/backlog/fiscal.md
 - docs/superpowers/plans/2026-12-24-n-a2369-close-button.md
 
 ## 1c: staff changes stop closing first bills (fiscal, after both parts of 1b)

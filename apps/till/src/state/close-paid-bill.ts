@@ -44,13 +44,13 @@ export interface PaidBillCloseTill {
   request(billId: string): Parameters<TillApi["closeZeroBill"]>[1];
   documentDelivery(): Pick<TillDocumentDelivery, "payEmail" | "printOwedReceipt">;
   shows(billId: string): boolean;
-  /** The red line on the order; undefined clears it. */
+  /** Shows why the bill was refused, or that its document did not go; undefined clears it. */
   say(error: CounterError | undefined): void;
   /** Refused, or not answered: the bill is read again, and the buttons wait for it. Resolves true
    * when that finds it closed. */
   refused(billId: string, cause: unknown): Promise<boolean>;
-  /** With `undelivered`, the "Customer document" window opens on it; otherwise nothing opens. The
-   * buttons wait for the bill to be read again. */
+  /** `undelivered` is set when a till that may print could not send the document. The buttons wait
+   * for the bill to be read again. */
   closed(billId: string, ticket: TillSaleResult, undelivered?: Undelivered): void | Promise<void>;
 }
 

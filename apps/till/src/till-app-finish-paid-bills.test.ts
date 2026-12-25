@@ -251,7 +251,7 @@ it("on a till that may not print, lists the receipt to issue and says it could n
   expect(documentWindow(el)).toBeNull();
 });
 
-it("prints an invoice for an A4 printer with no receipt printer, and says nothing", async () => {
+it("closes an invoice for an A4 printer with no receipt printer, and says nothing", async () => {
   const { el, log } = await openBox([{ ...first, ...onA4 }], {
     prints: false,
     equipment: noPrinter,
