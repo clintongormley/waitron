@@ -35,12 +35,7 @@ import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
 import { fill, t } from "../i18n/t.js";
-import {
-  guestLanguage,
-  type GuestBillDiscount,
-  type GuestBillRow,
-  type GuestBillView,
-} from "../state/guest-bill.js";
+import { guestLanguage, type GuestBillDiscount, type GuestBillView } from "../state/guest-bill.js";
 import {
   chosenGuestTip,
   customGuestTip,
@@ -49,6 +44,7 @@ import {
   type CustomGuestTip,
 } from "../state/guest-tip.js";
 import { dishQuantityText } from "./dish-format.js";
+import { rowAmount } from "./row-text.js";
 import { AmountFeedback } from "./till-amount-entry.js";
 import { PanelKeysFit, compactKeys } from "./compact-keys.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
@@ -150,10 +146,10 @@ export class TillGuestBill extends LitElement {
       .discount > :first-child {
         overflow-wrap: anywhere;
       }
-      .amount {
+      .row-qty {
         white-space: nowrap;
       }
-      .amount[data-venue-unit] {
+      .row[data-venue-unit] .row-qty {
         white-space: normal;
       }
       .discount {
@@ -417,10 +413,14 @@ export class TillGuestBill extends LitElement {
         view.rows,
         (row) => row.id,
         (row) =>
-          html`<div class="row" data-guest-row>
+          html`<div
+              class="row"
+              data-guest-row
+              ?data-venue-unit=${row.unitName != null && row.hardwareUnit == null}
+            >
               <span
                 ><span lang=${namesLanguage} data-guest-name>${row.name}</span
-                >${this.#amount(row, language)}</span
+                >${rowAmount(row.name, dishQuantityText(row.name, row.quantity, row, language))}</span
               ><span>${row.surcharge ? "+" : ""}${formatMoney(row.price, language)}</span>
             </div>
             ${row.discounts.map((discount) => this.#discount(discount, language))}`,
@@ -436,19 +436,6 @@ export class TillGuestBill extends LitElement {
         }
       </div>
     </div>`;
-  }
-
-  /** What follows the dish's name, apart from it because the two can be in different languages. */
-  #amount(row: GuestBillRow, language: string) {
-    const amount = dishQuantityText("", row.quantity, row, language);
-    return amount === ""
-      ? nothing
-      : html`<span
-          class="amount"
-          data-guest-amount
-          ?data-venue-unit=${row.unitName != null && row.hardwareUnit == null}
-          >${amount}</span
-        >`;
   }
 
   #failed(language: string) {

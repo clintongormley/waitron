@@ -490,7 +490,7 @@ describe("till-guest-bill", () => {
         const [dish, price] = [...row.children];
         const edge = row.getBoundingClientRect().left + space(el, "--wt-space-4");
         expect(box(dish!).left).toBe(edge);
-        const amount = dish!.querySelector("[data-guest-amount]")!;
+        const amount = dish!.querySelector(".row-qty")!;
         const tops = new Set([...wordsOf(amount).getClientRects()].map(({ top }) => top));
         expect.soft(tops.size, row.textContent!).toBe(1);
         const lastWord = [...dish!.querySelector("[data-guest-name]")!.getClientRects()].at(-1)!;
@@ -519,22 +519,33 @@ describe("till-guest-bill", () => {
       quantity: "0.200",
     }));
     const el = await mount(view({ lines, discounts: [], language: "es-ES" }));
-    const amounts = [...root(el).querySelectorAll("[data-guest-amount]")];
-    expect(amounts).toHaveLength(lines.length);
-    for (const amount of amounts)
+    const rows = [...root(el).querySelectorAll("[data-guest-row]")];
+    expect(rows).toHaveLength(lines.length);
+    for (const row of rows) {
+      const [dish, price] = [...row.children];
+      const amount = dish!.querySelector(".row-qty")!;
       expect
         .soft(new Set([...wordsOf(amount).getClientRects()].map(({ top }) => top)).size)
         .toBe(1);
+      expect
+        .soft(box(price!).left - box(dish!).right)
+        .toBeGreaterThanOrEqual(space(el, "--wt-space-2"));
+    }
   });
 
   it("wraps a venue's long unit on a phone at the largest text, clear of a price still on the screen", async () => {
     await pageAt(390, 844, 130);
     onTestFinished(resetPage);
-    const unit = { unitPrecision: 3, unitName: { es: "large portion for sharing" } };
+    const unit = {
+      unitPrecision: 3,
+      unitName: { es: "large portion for sharing between four people" },
+    };
     const lines = [{ ...burger, ...unit, customerName: "Rice with lobster" }];
     const el = await mount(view({ lines, discounts: [], language: "es-ES" }));
     const [dish, price] = [...root(el).querySelector("[data-guest-row]")!.children];
-    expect(dish!.textContent).toBe("Rice with lobster\u00a01\u00a0large portion for sharing");
+    expect(dish!.textContent).toBe(
+      "Rice with lobster\u00a01\u00a0large portion for sharing between four people",
+    );
     expect(box(price!).left - box(dish!).right).toBeGreaterThanOrEqual(space(el, "--wt-space-2"));
     expect(box(price!).right).toBeLessThanOrEqual(390);
   });
