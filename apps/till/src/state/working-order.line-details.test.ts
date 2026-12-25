@@ -4,6 +4,7 @@ import type { TillProduct } from "../api/menu-api.js";
 import { placeFor } from "./draft-place.js";
 import { DraftStore } from "./draft-sync.js";
 import { WorkingOrderStore } from "./working-order.js";
+import { productUnit } from "../widgets/product-name.js";
 
 const dish: TillProduct = {
   id: "soup",
@@ -183,4 +184,26 @@ it("A738 a combined course change inserts an earlier group and shifts its neighb
       { id: "other", place: { kind: "new", slot: 2 } },
     ],
   ]);
+});
+
+it("checks an amount against the new size's unit, not the line's", () => {
+  const kilo: TillProduct = { ...dish, pricingUnit: "weight", variantId: "kilo" };
+  const gram: TillProduct = {
+    ...kilo,
+    variantId: "gram",
+    unit: { ...productUnit(kilo), id: "g", hardwareUnit: "g", precision: 0 },
+  };
+  const store = new WorkingOrderStore();
+  store.loadFrom("saved", [
+    { product: gram, quantity: "500" },
+    { product: kilo, quantity: "0.500" },
+  ]);
+  const size = { quantity: "0.2", note: "", selection: {} };
+  expect(store.setLineDetails(0, { ...size, product: kilo })).toBe(true);
+  expect(store.lines[0]).toMatchObject({ quantity: "0.2", product: { variantId: "kilo" } });
+  const before = structuredClone(store.lines[1]);
+  expect(() => store.setLineDetails(1, { ...size, product: gram })).toThrow(
+    expect.objectContaining({ code: "quantity.invalid" }),
+  );
+  expect(store.lines[1]).toEqual(before);
 });

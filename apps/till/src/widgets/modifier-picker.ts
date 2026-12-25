@@ -9,13 +9,12 @@ import {
 } from "./modifier-picker-fields.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, draftScopeFor, FormFeedback, saveActionState } from "@waitron/ui";
-import { assertQuantityPrecision } from "@waitron/menu/src/unit-validation.js";
 import "@waitron/ui/src/components/wt-input.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { draftDishText, trimQuantity } from "./dish-format.js";
 import { typedAmountEntryStyles } from "./till-amount-entry.js";
 import type { DraftScope, LeaveCoordinator, LeaveReason, WtDialog } from "@waitron/ui";
-import type { HardwareUnit, ProductAllergens } from "@waitron/shared";
+import type { ProductAllergens } from "@waitron/shared";
 import {
   compareDecimal,
   decimal,
@@ -25,7 +24,13 @@ import {
 } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { lineGross, offeredListsOf, productAsVariant } from "../state/order-line.js";
-import { amountRefusal, typedAmount } from "../state/typed-amount.js";
+import {
+  amountRefusal,
+  sameUnit,
+  takesAmount,
+  typedAmount,
+  type HeldAmount,
+} from "../state/typed-amount.js";
 import { sameExtraSelections } from "../state/held-extras.js";
 import { allergensWithExtras } from "../state/party-allergy.js";
 import {
@@ -178,10 +183,9 @@ export class TillModifierPicker extends LitElement {
    * shows no amount, since the box, not this panel, prices the change. */
   @property({ attribute: false }) setMenuRowPrice?: CoursePrice;
   #reported?: ModifierChangeDetail;
-  @state() private editedQuantity = "1";
-  /** The field's text once a key is pressed, and the unit it was typed for: a menu update can change
-   * the dish's unit. Until then the keypad replaces the opening amount. */
-  @state() private typedQuantity?: { text: string; unit: HardwareUnit | null };
+  @state() private ownAmount: HeldAmount = { quantity: "1" };
+  /** The amount entered for a size in another unit than {@link product}'s, and what it was for. */
+  @state() private otherAmount?: HeldAmount & { sold: TillProduct };
   private readonly feedback = new FormFeedback(this);
 
   /** How many of each offered product is taken, keyed by {@link pickKey}. */
@@ -207,13 +211,13 @@ export class TillModifierPicker extends LitElement {
 
   get #selections(): ModifierPickerSelections {
     const { initialSelections, inline, filters, picks, answers } = this;
-    const product = this.#chosenVariant?.sizeOffer ?? this.product;
+    const product = this.#changedSize?.sizeOffer ?? this.product;
     return { product, initialSelections, inline, filters, picks, answers };
   }
 
   #draft(): ModifierDraft {
     return {
-      quantity: this.editedQuantity,
+      quantity: this.#amount.quantity,
       variantId: this.variantId,
       picks: { ...this.picks },
       answers: { ...this.answers },
@@ -274,9 +278,8 @@ export class TillModifierPicker extends LitElement {
         Object.keys(a.answers).length === Object.keys(b.answers).length &&
         Object.entries(a.answers).every(([key, label]) => b.answers[key] === label),
       restore: (value) => {
-        this.editedQuantity = value.quantity;
-        this.typedQuantity = undefined;
         this.variantId = value.variantId;
+        this.#holdAmount({ quantity: value.quantity });
         this.picks = { ...value.picks };
         this.answers = { ...value.answers };
         this.note = value.note;
@@ -298,8 +301,7 @@ export class TillModifierPicker extends LitElement {
   }
 
   #restore(selection: ModifierConfirmDetail): void {
-    if (selection.quantity !== undefined) this.editedQuantity = selection.quantity;
-    this.typedQuantity = undefined;
+    if (selection.quantity !== undefined) this.ownAmount = { quantity: selection.quantity };
     if (this.withNote) {
       this.note = selection.note ?? "";
       this.noteExpanded = this.note !== "";
@@ -324,11 +326,8 @@ export class TillModifierPicker extends LitElement {
 
   #seedSelections(): void {
     this.#seeded = true;
-    this.editedQuantity =
-      this.removeDraft && !soldByTheUnit(this.product)
-        ? trimQuantity(this.quantity)
-        : this.quantity;
-    this.typedQuantity = undefined;
+    const trims = this.removeDraft && !soldByTheUnit(this.product);
+    this.ownAmount = { quantity: trims ? trimQuantity(this.quantity) : this.quantity };
     if (this.initialSelections !== undefined) {
       this.variantId = this.product.variantId ?? "";
       if (this.withNote) this.note = this.initialSelections.note ?? "";
@@ -367,7 +366,12 @@ export class TillModifierPicker extends LitElement {
 
   get #variants() {
     if (this.inline) return [];
-    const variants = this.product.variants ?? [];
+    const variants = (this.product.variants ?? []).filter(
+      (variant) =>
+        !this.quantityReadOnly ||
+        variant.id === this.product.variantId ||
+        sameUnit(variant, this.product),
+    );
     return this.initialSelections !== undefined
       ? variants
       : variants.filter((variant) => allowsAllergenChoice(variant.allergens, this.filters));
@@ -377,10 +381,33 @@ export class TillModifierPicker extends LitElement {
     return this.#variants.find((variant) => variant.id === this.variantId && variant.available);
   }
 
+  /** A line left on its own size is saved as its own product, whatever now sells that size. */
+  get #changedSize() {
+    const variant = this.#chosenVariant;
+    return variant?.id === this.product.variantId ? undefined : variant;
+  }
+
   /** The product as chosen: the dish itself, or the chosen variant of it. */
   get #selectedProduct(): TillProduct {
-    const variant = this.#chosenVariant;
+    const variant = this.#changedSize;
     return variant === undefined ? this.product : productAsVariant(this.product, variant);
+  }
+
+  /** The chosen size is sold in another unit than the dish opened with, so no amount carries over. */
+  get #otherUnit(): boolean {
+    return !this.setMenuDish && !sameUnit(this.#selectedProduct, this.product);
+  }
+
+  get #amount(): HeldAmount {
+    if (!this.#otherUnit) return this.ownAmount;
+    const selected = this.#selectedProduct;
+    if (this.otherAmount && sameUnit(this.otherAmount.sold, selected)) return this.otherAmount;
+    return { quantity: soldByTheUnit(selected) ? "1" : "" };
+  }
+
+  #holdAmount(amount: HeldAmount): void {
+    if (this.#otherUnit) this.otherAmount = { ...amount, sold: this.#selectedProduct };
+    else this.ownAmount = amount;
   }
 
   #satisfied(
@@ -453,7 +480,7 @@ export class TillModifierPicker extends LitElement {
   #previewLine(): OrderLine {
     return {
       product: this.#selectedProduct,
-      quantity: this.lineDetails || this.#stepsPortions ? this.editedQuantity : this.quantity,
+      quantity: this.#amount.quantity,
       extras: selectedExtras(this.#selections),
       notOfferedExtras: this.retainedExtras,
     };
@@ -508,7 +535,7 @@ export class TillModifierPicker extends LitElement {
     if (unchanged && this.removeDraft === undefined) return;
     this.feedback.press();
     if (
-      (this.lineDetails && this.#quantityInvalid()) ||
+      this.#quantityInvalid() ||
       !this.#satisfied(stalePicks(this.#selections), listTotals(this.#selections))
     ) {
       void this.feedback.focus(this.shadowRoot!);
@@ -543,7 +570,7 @@ export class TillModifierPicker extends LitElement {
     const options = selectedOptions(this.#selections);
     const detail: ModifierConfirmDetail = {
       product: this.#selectedProduct,
-      ...(this.#editsQuantity ? { quantity: this.editedQuantity } : {}),
+      ...(this.#editsQuantity ? { quantity: this.#amount.quantity } : {}),
       ...(extras.length === 0 ? {} : { extras }),
       ...(options.length === 0
         ? {}
@@ -581,7 +608,7 @@ export class TillModifierPicker extends LitElement {
         !saveAction.unchanged &&
         !quantityRefused &&
         choicesReady,
-      ...(this.#editsQuantity ? { quantity: this.editedQuantity } : {}),
+      ...(this.#editsQuantity ? { quantity: this.#amount.quantity } : {}),
       ...(extras.length === 0 ? {} : { extras }),
     };
     const last = this.#reported;
@@ -666,9 +693,8 @@ export class TillModifierPicker extends LitElement {
     const variants = this.#variants;
     const adding = this.#adding;
     const editingDraft = this.removeDraft !== undefined && !this.readOnly;
-    const amount =
-      editingDraft || (!adding && this.#quantityInvalid()) ? null : lineGross(this.#previewLine());
-    const quantityRefused = this.feedback.attempted && !adding && this.#quantityInvalid();
+    const amount = editingDraft || this.#quantityInvalid() ? null : lineGross(this.#previewLine());
+    const quantityRefused = this.feedback.attempted && this.#quantityInvalid();
     const addDisabled =
       this.disabled ||
       !choicesReady ||
@@ -678,13 +704,17 @@ export class TillModifierPicker extends LitElement {
       ? (["action.add", "modifier.add_amount"] as const)
       : (["modifier.save", "modifier.save_amount"] as const);
     const selected = this.#selectedProduct;
+    const typesAmount = this.#editsQuantity && !this.#stepsPortions;
     const price = adding ? productTilePrice(this.product) : rowUnitPrice(selected);
     const name = adding ? productName(this.product) : lineProductName(selected);
     return renderDishOptionsPanel({
       open: this.active,
       orderSheetInsets: this.orderSheetInsets,
       heading:
-        soldByTheUnit(selected) || this.setMenuDish || this.setMenuRowPrice !== undefined
+        soldByTheUnit(selected) ||
+        this.#otherUnit ||
+        this.setMenuDish ||
+        this.setMenuRowPrice !== undefined
           ? name
           : draftDishText(name, { product: selected, quantity: this.quantity }),
       subtitle: this.setMenuDish
@@ -737,11 +767,13 @@ export class TillModifierPicker extends LitElement {
         this.#scope?.changed();
       },
       afterNote:
-        adding || this.readOnly
+        this.readOnly || (adding && !typesAmount)
           ? undefined
-          : html`${this.#editsQuantity && !this.#stepsPortions ? this.#renderQuantityField() : nothing}
-              <slot name="line-details"></slot>${renderStaleExtras(stale)}
-              ${this.#renderRetainedExtras()}`,
+          : adding
+            ? this.#renderQuantityField()
+            : html`${typesAmount ? this.#renderQuantityField() : nothing}
+                <slot name="line-details"></slot>${renderStaleExtras(stale)}
+                ${this.#renderRetainedExtras()}`,
       facts: adding
         ? undefined
         : (() => {
@@ -753,13 +785,15 @@ export class TillModifierPicker extends LitElement {
           })(),
       beforeAdd: this.#stepsPortions
         ? renderPortionStepper({
-            value: Number(this.editedQuantity),
+            value: Number(this.#amount.quantity),
             label: productName(this.product),
-            ...(adding ? {} : { max: Math.max(PORTIONS_AT_ONCE, Number(this.quantity)) }),
+            ...(adding || this.#otherUnit
+              ? {}
+              : { max: Math.max(PORTIONS_AT_ONCE, Number(this.quantity)) }),
             disabled: this.disabled,
             onChange: (value) => {
               if (!this.isConnected || !this.active || this.disabled) return;
-              this.editedQuantity = String(value);
+              this.#holdAmount({ quantity: String(value) });
               this.#scope?.changed();
             },
           })
@@ -782,18 +816,19 @@ export class TillModifierPicker extends LitElement {
   }
 
   #renderQuantityField() {
+    const product = this.#selectedProduct;
     const error =
       !this.feedback.attempted || !this.#quantityInvalid()
         ? ""
         : this.#quantityBelowMinimum()
           ? this.minQuantityMessage
-          : amountRefusal(this.product);
-    const { hardwareUnit } = productUnit(this.product);
-    const typed = this.typedQuantity?.unit === hardwareUnit ? this.typedQuantity.text : undefined;
+          : amountRefusal(product);
+    const { quantity, typed: entry } = this.#amount;
+    const typed = entry?.unit === productUnit(product).hardwareUnit ? entry.text : undefined;
     return renderPickerQuantity({
-      product: this.product,
+      product,
       inline: this.inline,
-      value: typed ?? typedAmount(this.editedQuantity, this.product),
+      value: typed ?? typedAmount(quantity, product),
       padValue: typed ?? "",
       error,
       needsMinimum: this.feedback.attempted && this.#quantityBelowMinimum(),
@@ -806,9 +841,12 @@ export class TillModifierPicker extends LitElement {
   #takeQuantity(event: CustomEvent, value: string): void {
     event.stopPropagation();
     if (!this.isConnected || !this.active || this.disabled || this.readOnly) return;
-    const { hardwareUnit } = productUnit(this.product);
-    this.editedQuantity = editedFromTyped(value, hardwareUnit, this.#baseline!.quantity);
-    this.typedQuantity = { text: value, unit: hardwareUnit };
+    const { hardwareUnit } = productUnit(this.#selectedProduct);
+    const saved = this.#otherUnit ? undefined : this.#baseline!.quantity;
+    this.#holdAmount({
+      quantity: editedFromTyped(value, hardwareUnit, saved),
+      typed: { text: value, unit: hardwareUnit },
+    });
     this.#scope?.changed();
   }
 
@@ -914,20 +952,21 @@ export class TillModifierPicker extends LitElement {
   get #editsQuantity(): boolean {
     return (
       this.#stepsPortions ||
+      (this.#adding && this.#otherUnit) ||
       (this.lineDetails && this.initialSelections !== undefined && !this.quantityReadOnly)
     );
   }
 
-  /** A weighed dish was weighed before it opened; a set menu's dish is added one at a time; a
-   * row whose count is not whole keeps the field that can show it. */
+  /** A set menu's dish is added one at a time; a row whose count is not whole keeps the field that
+   * can show it. */
   get #stepsPortions(): boolean {
-    if (this.inline || this.setMenuDish || !soldByTheUnit(this.product)) return false;
+    if (this.inline || this.setMenuDish || !soldByTheUnit(this.#selectedProduct)) return false;
     return (
       this.#adding ||
       (this.initialSelections !== undefined &&
         !this.readOnly &&
         !this.quantityReadOnly &&
-        Number.isInteger(Number(this.quantity)))
+        (this.#otherUnit || Number.isInteger(Number(this.quantity))))
     );
   }
 
@@ -936,16 +975,7 @@ export class TillModifierPicker extends LitElement {
   }
 
   #quantityImprecise(): boolean {
-    if (this.quantityReadOnly) return false;
-    const { precision } = productUnit(this.product);
-    if (precision === 0 && !soldByTheUnit(this.product) && !/^\d+$/.test(this.editedQuantity))
-      return true;
-    try {
-      assertQuantityPrecision(this.editedQuantity, precision, { positive: true });
-    } catch {
-      return true;
-    }
-    return false;
+    return !this.quantityReadOnly && !takesAmount(this.#amount.quantity, this.#selectedProduct);
   }
 
   /** Only a quantity the dish's unit can take is measured against the minimum, so a fraction is
@@ -954,7 +984,7 @@ export class TillModifierPicker extends LitElement {
     if (this.minQuantity === undefined || !this.#editsQuantity || this.#quantityImprecise())
       return false;
     try {
-      return compareDecimal(decimal(this.editedQuantity), decimal(this.minQuantity)) < 0;
+      return compareDecimal(decimal(this.#amount.quantity), decimal(this.minQuantity)) < 0;
     } catch {
       return false;
     }

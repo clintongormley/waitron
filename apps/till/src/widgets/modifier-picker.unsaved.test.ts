@@ -756,6 +756,23 @@ it("the basket's reopened picker keeps stored answers on Discard and commits onl
   expect((await question(app)).open).toBe(false);
 });
 
+it("an amount typed for a size in another unit than the tile's is unsaved, and Discard empties it", async () => {
+  const [small] = product.variants!;
+  const { app, form } = await mount({
+    product: { ...product, variants: [{ ...small!, pricingUnit: "weight" }] },
+  });
+  const field = form.shadowRoot!.querySelector<HTMLInputElement>('[name="quantity"]')!;
+  expect(unload()).toBe(false);
+  field.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "200" } }));
+  await form.updateComplete;
+  expect(unload()).toBe(true);
+  cancel(form);
+  const q = await question(app);
+  q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
+  await expect.poll(() => app.closes).toBe(1);
+  expect(field.value).toBe("");
+});
+
 it("inline, a changed draft asks before leaving, keeps it on Keep and restores it on Discard", async () => {
   const { el: app } = await mountWidget<ModifierLeaveApp>("modifier-leave-test-app", {
     product: { ...product, variants: undefined },

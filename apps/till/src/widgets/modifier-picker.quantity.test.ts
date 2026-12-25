@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { formatMoney } from "@waitron/shared";
+import { formatMoney, PORTIONS_AT_ONCE } from "@waitron/shared";
 import type { WtInput, WtButton, WtStepper } from "@waitron/ui";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
-import type { TillProduct } from "../api/menu-api.js";
+import { sellingValuesOf, type TillProduct } from "../api/menu-api.js";
 import { productUnit } from "./product-name.js";
 import type {
   TillModifierPicker,
@@ -12,6 +12,7 @@ import type {
 } from "./modifier-picker.js";
 import {
   cleanupWidgets,
+  lineNoteBox,
   mountWidget,
   quantityButton,
   recordedGroups,
@@ -476,6 +477,214 @@ describe("a dish priced per kilogram is typed in grams", () => {
     await enter("125");
     el.confirm();
     expect(sent[0]?.quantity).toBe("0.125");
+  });
+});
+
+describe("a size sold in another unit than the dish the sheet opened with", () => {
+  const kilo: TillProduct = { ...product, unitPrice: "10.00", pricingUnit: "weight" };
+  const unit = { ...productUnit(kilo), hardwareUnit: "g" as const, precision: 0 };
+  const gram: TillProduct = { ...kilo, unitPrice: "0.05", unit };
+  const size = (id: string, sold: TillProduct, sizeOffer?: TillProduct) => ({
+    ...sellingValuesOf(sold),
+    id,
+    name: id,
+    unitPrice: sold.unitPrice,
+    available: true,
+    ...(sizeOffer === undefined ? {} : { sizeOffer }),
+  });
+  const line = (own: TillProduct, ...others: ReturnType<typeof size>[]): TillProduct => ({
+    ...own,
+    variantId: "small",
+    variantName: "small",
+    variants: [size("small", own), ...others],
+  });
+  const money = (amount: string) => formatMoney(amount, currentLocale());
+
+  async function open(shown: TillProduct, props: Partial<TillModifierPicker> = {}) {
+    const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
+      product: shown,
+      lineDetails: true,
+      withNote: true,
+      initialSelections: {},
+      ...props,
+    });
+    const root = el.shadowRoot!;
+    const sent: ModifierConfirmDetail[] = [];
+    el.addEventListener("wt-modifier-confirm", (e) =>
+      sent.push((e as CustomEvent<ModifierConfirmDetail>).detail),
+    );
+    const press = async (selector: string) => {
+      root.querySelector<HTMLElement>(selector)!.click();
+      await el.updateComplete;
+    };
+    return {
+      el,
+      root,
+      sent,
+      field: () => root.querySelector<HTMLElementTagNameMap["wt-price-input"]>('[name="quantity"]'),
+      stepper: () => root.querySelector<WtStepper>(".dish-options-foot wt-stepper"),
+      heading: () => root.querySelector("wt-top-bar")!.heading,
+      save: () => root.querySelector<WtButton>(".confirm")!,
+      pick: (id: string) => press(`#variant-${id}`),
+      confirm: () => press(".confirm"),
+      enter: async (value: string) => {
+        root
+          .querySelector('[name="quantity"]')!
+          .dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
+        await el.updateComplete;
+      },
+    };
+  }
+
+  it.each([
+    ["gram", "kilo", gram, "500", kilo, "0.2", "2.00"],
+    ["kilo", "gram", kilo, "200.000", gram, "200", "10.00"],
+    ["piece", "kilo", product, "2", kilo, "0.2", "2.00"],
+  ] as const)(
+    "asks a line sold by the %s for its amount once a size sold by the %s is chosen",
+    async (_from, _to, own, quantity, other, saved, price) => {
+      const sheet = await open(line(own, size("large", other, other)), { quantity });
+      await sheet.pick("large");
+      expect(sheet.stepper()).toBeNull();
+      expect([sheet.field()?.value, sheet.field()?.getAttribute("unit")]).toEqual(["", "g"]);
+      expect(sheet.heading()).toBe("Staff soup (large)");
+      expect(sheet.save().textContent!.trim()).toBe(t("modifier.save"));
+      await sheet.confirm();
+      expect(sheet.sent).toEqual([]);
+      expect(sheet.field()!.error).toBe(t("line.amount_whole"));
+      expect(sheet.save().disabled).toBe(true);
+      await expect.poll(() => sheet.root.activeElement).toBe(sheet.field());
+      await sheet.enter("200");
+      expect(sheet.save().textContent).toContain(money(price));
+      await sheet.confirm();
+      expect(sheet.sent).toMatchObject([{ quantity: saved, product: { variantId: "large" } }]);
+    },
+  );
+
+  it.each([
+    ["500 g", gram, "500"],
+    ["half a kilo", kilo, "0.500"],
+  ])("starts a size sold by the piece at one for a line of %s", async (_name, own, quantity) => {
+    const sheet = await open(line(own, size("large", product, product)), { quantity });
+    await sheet.pick("large");
+    expect(sheet.field()).toBeNull();
+    expect([sheet.stepper()?.value, sheet.stepper()?.max]).toEqual([1, PORTIONS_AT_ONCE]);
+    expect(sheet.heading()).toBe("Staff soup (large)");
+    await stepPortionsTo(sheet.el, 3);
+    await sheet.confirm();
+    expect(sheet.sent[0]?.quantity).toBe("3");
+  });
+
+  it("shows the line's own amount again on the way back, and keeps it for a size in the same unit", async () => {
+    const others = [size("large", kilo, kilo), size("medium", gram, gram)];
+    const sheet = await open(line(gram, ...others), { quantity: "500" });
+    await sheet.pick("medium");
+    expect(sheet.field()!.value).toBe("500");
+    await sheet.pick("large");
+    await sheet.enter("200");
+    await sheet.pick("small");
+    expect(sheet.field()!.value).toBe("500");
+    expect(sheet.save().disabled).toBe(true);
+    await sheet.enter("300");
+    await sheet.pick("large");
+    await sheet.pick("small");
+    expect(sheet.field()!.value).toBe("300");
+    await sheet.confirm();
+    expect(sheet.sent[0]?.quantity).toBe("300");
+  });
+
+  it("asks for each unit's own amount while adding, before the first Add", async () => {
+    const variants = [size("small", kilo), size("large", gram), size("whole", product)];
+    const sheet = await open(
+      { ...product, variants },
+      { lineDetails: false, withNote: false, initialSelections: undefined },
+    );
+    expect(sheet.field()?.value).toBe("");
+    expect(sheet.save().textContent!.trim()).toBe(t("action.add"));
+    await sheet.confirm();
+    expect(sheet.sent).toEqual([]);
+    expect(sheet.field()!.error).toBe(t("line.amount_whole"));
+    await sheet.enter("200");
+    expect(sheet.save().textContent).toContain(money("2.00"));
+    await sheet.pick("whole");
+    expect([sheet.field(), sheet.stepper()?.value]).toEqual([null, 1]);
+    await sheet.pick("large");
+    expect(sheet.field()!.value).toBe("");
+    await sheet.pick("small");
+    await sheet.enter("200");
+    await sheet.confirm();
+    expect(sheet.sent).toMatchObject([{ quantity: "0.2", product: { variantId: "small" } }]);
+  });
+
+  it("asks no amount for a set menu's dish, which is added one at a time", async () => {
+    const shown = { ...product, variants: [size("small", kilo)] };
+    const sheet = await open(shown, { setMenuDish: true, initialSelections: undefined });
+    expect(sheet.field()).toBeNull();
+    await sheet.confirm();
+    expect(sheet.sent).toMatchObject([{ product: { variantId: "small" } }]);
+  });
+
+  const bacon = { productId: "bacon", name: "Bacon", price: "1.50" };
+  const extras: NonNullable<TillProduct["offeredModifiers"]>[number] = {
+    kind: "extras",
+    id: "extras",
+    name: "Extras",
+    customerName: {},
+    kitchenName: null,
+    minPicks: 0,
+    maxPicks: null,
+    items: [
+      {
+        ...bacon,
+        portion: "1",
+        unit: productUnit(product),
+        customerName: {},
+        kitchenName: null,
+        maxQuantity: 1,
+        preselected: false,
+        addAllergens: null,
+        suitableFor: [],
+        presentation: {
+          name: "Bacon",
+          customerName: null,
+          kitchenName: null,
+          variantName: null,
+          variantCustomerName: null,
+          variantKitchenName: null,
+        },
+      },
+    ],
+  };
+
+  it("keeps the line's own size as the line has it when another menu now sells that size by the kilo", async () => {
+    const own = { ...product, offeredModifiers: [extras] };
+    const picked = [{ ...bacon, listId: "extras", quantity: 1 }];
+    const sheet = await open(
+      { ...line(own), variants: [size("small", kilo, kilo)] },
+      { quantity: "2", initialSelections: { extras: picked } },
+    );
+    expect([sheet.field(), sheet.stepper()?.value]).toEqual([null, 2]);
+    expect(sheet.root.querySelector("wt-top-bar")!.subtitle).toContain(money("5.00"));
+    await stepPortionsTo(sheet.el, 3);
+    expect(sheet.save().textContent).toContain(money("19.50"));
+    await sheet.confirm();
+    expect(sheet.sent).toMatchObject([
+      { quantity: "3", extras: [{ productId: "bacon" }], product: { pricingUnit: "each" } },
+    ]);
+  });
+
+  it("offers a group of the same dish only its own size and those in the line's unit", async () => {
+    const others = [size("large", kilo, kilo), size("medium", product, product)];
+    const shown = { ...line(product, ...others), variants: [size("small", gram, gram), ...others] };
+    const sheet = await open(shown, { quantity: "1", quantityReadOnly: true });
+    const offered = [...sheet.root.querySelectorAll('[id^="variant-"]')].map(({ id }) => id);
+    expect(offered).toEqual(["variant-small", "variant-medium"]);
+    lineNoteBox(sheet.el).value = "Hot";
+    lineNoteBox(sheet.el).dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+    await sheet.el.updateComplete;
+    await sheet.confirm();
+    expect(sheet.sent).toMatchObject([{ note: "Hot", product: { variantId: "small" } }]);
+    expect(sheet.sent[0]).not.toHaveProperty("quantity");
   });
 });
 

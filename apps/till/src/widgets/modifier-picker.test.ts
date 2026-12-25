@@ -1033,6 +1033,13 @@ describe("till-modifier-picker", () => {
     const tiles = (picker: TillModifierPicker) =>
       radios(picker) as (Choice & { label: string; hint: string })[];
 
+    async function enterAmount(picker: TillModifierPicker) {
+      picker
+        .shadowRoot!.querySelector('[name="quantity"]')!
+        .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "0.15" } }));
+      await picker.updateComplete;
+    }
+
     it("reopens on a line's variant no longer available, and saves only once another is chosen", async () => {
       const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
         product: productAsVariant(wineProduct, wineProduct.variants![0]!),
@@ -1152,6 +1159,7 @@ describe("till-modifier-picker", () => {
       const { el, picker } = await openPicker(wineProduct, "House wine", store);
       radios(picker)[2]!.click();
       await picker.updateComplete;
+      await enterAmount(picker);
       addButton(picker).click();
       await el.updateComplete;
       expect(store.lines[0]!.product).toMatchObject({ variantId: "Wine 150", unitPrice: "4.00" });
@@ -1160,6 +1168,7 @@ describe("till-modifier-picker", () => {
     it("sells the chosen variant under its own unit, VAT, course, allergens and diet, not the parent's", async () => {
       const store = new WorkingOrderStore();
       const { el, picker } = await openPicker(wineProduct, "House wine", store);
+      await enterAmount(picker);
       addButton(picker).click();
       await el.updateComplete;
       const chosen = wineProduct.variants![1]!;

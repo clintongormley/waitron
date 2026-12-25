@@ -502,8 +502,8 @@ export class WorkingOrderStore {
     for (const line of lines) {
       if (line === undefined || !this.#lines.includes(line)) return false;
       const quantity = update.quantity ?? line.quantity;
-      assertQuantityPrecision(quantity, productUnit(line.product).precision, { positive: true });
       const product = withVariantOf(line, update.product);
+      assertQuantityPrecision(quantity, productUnit(product).precision, { positive: true });
       if (
         (compareDecimal(decimal(quantity), decimal(line.quantity)) > 0 ||
           product !== line.product) &&
