@@ -3119,11 +3119,17 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   notes: the owner deleted the sentences under Cash refunds for card payments and under the Overpaid
   table (23 Dec 2026 11:40, "Delete all"). The warning is `wt-banner tone="warning"` with medium
   corners, above the date chip: the shared triangle and amber words in place of the frame's round
-  mark and dark words, with nothing in bold and no sentence about where to settle them, though
-  `7-sales` draws one. The same alert in the bell has Go to Sales & takings. It counts every
-  unsettled bill in the venue whatever dates are chosen, the open bills Find a bill lists under
-  Overpaid included, and leaves out the receipt sentence unless the day close issued the receipt of
-  every one of them. The Overpaid table sits directly under the warning, above the date
+  mark and dark words, with nothing in bold. While any of the bills is still open, the warning ends
+  "Settle it in Find a bill or receipt on a till." («Resuélvela en Buscar cuenta o ticket en una
+  caja.»), or "Settle them in Find a bill or receipt on a till." («Resuélvelas en…») for several, as
+  `7-sales` draws, because an open bill cannot be settled on the Dashboard. When every bill is
+  closed it has no such sentence. (Alerts keep their instructions: owner, 15 Dec 2026. The sentence
+  for an open bill: the watcher, 24 Dec 2026 19:05; in the banner as well as the bell: lane P's
+  read; not owner decisions. A2313, #7157.) The same alert in the bell has the same words and Go to
+  Sales & takings. It counts every unsettled bill in the venue whatever dates are chosen, the open
+  bills Find a bill lists under Overpaid included, and leaves out the receipt sentence unless the
+  day close issued the receipt of every one of them. The Overpaid table sits directly under the
+  warning, above the date
   chip, and is the same on a day and on a range; it stays in place, with the dates it was read for,
   while new dates load, when they cannot be read, and while From is after To. Its drawings are
   `~/waitron-campaign-o/receipts/a2313/` `01` to `01e`, which replace `7-sales` for this table. Each
