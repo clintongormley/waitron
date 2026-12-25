@@ -634,7 +634,7 @@ it("keeps Add disabled if a filter chosen during weighing excludes every size", 
   await panel.updateComplete;
   panel
     .shadowRoot!.querySelector("till-numeric-pad")!
-    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "0.250" } }));
+    .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "250" } }));
   await panel.updateComplete;
   el.shadowRoot!.querySelector("till-diet-filter")!.dispatchEvent(
     new CustomEvent("menu-filters-selected", {

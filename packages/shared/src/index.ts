@@ -786,6 +786,7 @@ export { choiceRuleText } from "./choice-rule.js";
 export { HARDWARE_UNITS, isBuiltInUnit, type HardwareUnit } from "./hardware-unit.js";
 export {
   groupSummaryText,
+  isTypedAmount,
   readableQuantity,
   storedFromTyped,
   trimQuantityForDisplay,

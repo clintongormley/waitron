@@ -66,6 +66,11 @@ export function typedUnit(unit: HardwareUnit): HardwareUnit {
   return SMALL[unit];
 }
 
+/** Digits only, and over 0: what a person may type in `typedUnit` of any of Waitron's units. */
+export function isTypedAmount(typed: string): boolean {
+  return /^0*[1-9]\d*$/.test(typed);
+}
+
 /** The amount to save, in `unit`, for one typed in `typedUnit(unit)`. */
 export function storedFromTyped(typed: string, unit: HardwareUnit): string {
   return rescaled(typed, typedUnit(unit) === unit ? null : THOUSANDTH);

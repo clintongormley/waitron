@@ -575,11 +575,11 @@ it("enters a weighed dish in Menu and can remove it from the ticket", async () =
     .toBe("held.stale");
   expect(amount).toBeVisible();
   expect(pay.shadowRoot!.querySelector("wt-price-input")).toBeNull();
-  await userEvent.fill(amount!.shadowRoot!.querySelector("input")!, "0.350");
+  await userEvent.fill(amount!.shadowRoot!.querySelector("input")!, "350");
   await userEvent.click(inShadow(entry, ".add"));
   pastEarlyPress();
   await userEvent.click(inShadow(el, "[data-menu-foot]"));
-  expect(el.store.lines[2]!.quantity).toBe("0.350");
+  expect(el.store.lines[2]!.quantity).toBe("0.35");
   const basket = el.shadowRoot!.querySelector("till-basket")!;
   await userEvent.click(inShadow(basket, '[data-draft-row="2"]'));
   await userEvent.click(basket.querySelector<HTMLElement>("[data-draft-open-remove]")!);

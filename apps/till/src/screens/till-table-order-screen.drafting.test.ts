@@ -133,15 +133,15 @@ describe("till-table-order-screen: the last-added bar", () => {
     const amount = weigh.shadowRoot!.querySelector("wt-price-input");
     expect(amount?.label).toBe("Ham");
     await amount?.updateComplete;
-    expect(amount?.shadowRoot!.querySelector('[part="unit"]')?.textContent).toBe("kg");
+    expect(amount?.shadowRoot!.querySelector('[part="unit"]')?.textContent).toBe("g");
     const pad = weigh.shadowRoot!.querySelector<HTMLElement>("till-numeric-pad")!;
-    pad.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "0.250" } }));
+    pad.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "250" } }));
     await (weigh as HTMLElement & { updateComplete: Promise<unknown> }).updateComplete;
 
     weigh.shadowRoot!.querySelector<HTMLElement>("wt-button.add")!.click();
     await el.updateComplete;
 
-    expect(rows(el)).toEqual(["Ham ×0.250"]);
+    expect(rows(el)).toEqual(["Ham ×0.25"]);
     expect(barText(el)).toContain("Ham 250 g");
     const weighed = draftRow(el, 0)!;
     expect(weighed.querySelector(".row-name .product-name")!.textContent).toBe("Ham");
@@ -183,9 +183,7 @@ describe("till-table-order-screen: the last-added bar", () => {
     expect(add().disabled).toBe(true);
     await userEvent.fill(input, "250.5");
     expect(add().disabled).toBe(true);
-    expect(panel.shadowRoot!.querySelector("wt-price-input")?.error).toBe(
-      t("line.quantity_invalid"),
-    );
+    expect(panel.shadowRoot!.querySelector("wt-price-input")?.error).toBe(t("line.amount_whole"));
     await userEvent.keyboard("{Backspace}{Backspace}");
     expect(add().disabled).toBe(false);
     expect(getComputedStyle(input).textAlign).toBe("end");

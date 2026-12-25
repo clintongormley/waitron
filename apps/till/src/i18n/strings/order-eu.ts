@@ -179,6 +179,7 @@ export const basqueOrderEntry = {
   "line.options.button": "Aukerak",
   "line.quantity_invalid":
     "Kantitateak 0 baino handiagoa izan behar du eta plater honen unitatearekin bat etorri behar du.",
+  "line.amount_whole": "Kantitateak 0 baino handiagoa den zenbaki osoa izan behar du.",
   "menu.breadcrumb": "Non zaude kartan",
   "menu.closed": "{department} itxita dago.",
   "menu.department_closed": "{department} itxita dago: ez dago aldirik martxan",

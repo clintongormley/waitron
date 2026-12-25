@@ -51,7 +51,7 @@ describe("till-table-order-screen: last-added saved-line identity", () => {
         await weigh.updateComplete;
         weigh
           .shadowRoot!.querySelector("till-numeric-pad")!
-          .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "1.375" } }));
+          .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "1375" } }));
         await weigh.updateComplete;
         await userEvent.click(weigh.shadowRoot!.querySelector<HTMLElement>("wt-button.add")!);
         await el.updateComplete;

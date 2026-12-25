@@ -43,7 +43,7 @@ const weighed: TillProduct = {
     name: { en: "kilogram" },
     abbreviation: { en: "kg" },
     precision: 3,
-    hardwareUnit: "kg",
+    hardwareUnit: null,
   },
   unitPrice: "10.00",
 };

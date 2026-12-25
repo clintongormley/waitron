@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   groupSummaryText,
+  isTypedAmount,
   readableQuantity,
   storedFromTyped,
   typedFromStored,
@@ -73,6 +74,19 @@ describe("typing an amount", () => {
     expect(typedFromStored("1.250", "kg")).toBe("1250");
     expect(typedFromStored("200.000", "g")).toBe("200");
     expect(storedFromTyped("200.0", "g")).toBe("200");
+  });
+
+  it.each([
+    ["200", true],
+    ["0", false],
+    ["000", false],
+    ["", false],
+    ["12.5", false],
+    ["1.250", false],
+    ["1,250", false],
+    ["-5", false],
+  ])("takes %j as a typed amount: %s", (typed, taken) => {
+    expect(isTypedAmount(typed)).toBe(taken);
   });
 });
 

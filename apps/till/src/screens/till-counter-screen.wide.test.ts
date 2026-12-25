@@ -293,11 +293,11 @@ describe("Counter changes layout with the window", () => {
     await settled(el);
     expect(payment.shadowRoot!.querySelector(".card-outcome")).not.toBeNull();
     expect(footer.hidden).toBe(true);
-    await userEvent.fill(amount!.shadowRoot!.querySelector("input")!, "0.350");
+    await userEvent.fill(amount!.shadowRoot!.querySelector("input")!, "350");
     await userEvent.click(entry!.shadowRoot!.querySelector<HTMLElement>(".add")!);
     expect(el.store.lines.map((line) => [line.product.name, line.quantity])).toEqual([
       ["Coffee", "1"],
-      ["Ham", "0.350"],
+      ["Ham", "0.35"],
     ]);
   });
 

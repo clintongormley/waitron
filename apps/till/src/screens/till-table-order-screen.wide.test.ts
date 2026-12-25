@@ -2468,7 +2468,7 @@ describe.each(kinds)("a dish's options rise over the order column on %s", (_, ha
     const weigh = browser(el).shadowRoot!.querySelector<TillTenderPay>("till-tender-pay")!;
     await weigh.updateComplete;
     const pad = weigh.shadowRoot!.querySelector<HTMLElement>("till-numeric-pad")!;
-    pad.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "0.250" } }));
+    pad.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "250" } }));
     await weigh.updateComplete;
     weigh.shadowRoot!.querySelector<HTMLElement>("wt-button.add")!.click();
     await weigh.updateComplete;

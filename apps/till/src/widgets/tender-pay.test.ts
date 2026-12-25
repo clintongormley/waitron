@@ -441,7 +441,7 @@ describe("till-tender-pay", () => {
     const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
     store.emit("product-selected", ham);
     await el.updateComplete;
-    await type(el, "0.320");
+    await type(el, "320");
     click(el, ".add");
     click(el, ".add");
     expect(addSpy).toHaveBeenCalledTimes(1);
@@ -453,7 +453,7 @@ describe("till-tender-pay", () => {
     const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
     store.emit("product-selected", ham);
     await el.updateComplete;
-    await type(el, "0.320");
+    await type(el, "320");
     click(el, ".cancel");
     await el.updateComplete;
     expect(query(el, ".pay")).not.toBeNull();
@@ -466,7 +466,7 @@ describe("till-tender-pay", () => {
     const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
     store.emit("product-selected", ham);
     await el.updateComplete;
-    await type(el, "0.320");
+    await type(el, "320");
     if (sending) store.sending = true;
     else store.lockEdits();
     await el.updateComplete;
@@ -510,12 +510,12 @@ describe("till-tender-pay", () => {
     expect(query(el, "till-numeric-pad")).toBeNull();
   });
 
-  it("prompts for kg when a weight product is selected", async () => {
+  it("prompts for grams when a weight product is selected", async () => {
     const store = new WorkingOrderStore();
     const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
     store.emit("product-selected", ham);
     await el.updateComplete;
-    expect(query(el, 'wt-price-input[unit="kg"]')).not.toBeNull();
+    expect(query(el, 'wt-price-input[unit="g"]')).not.toBeNull();
     expect(query(el, ".prompt")).toBeNull();
     expect(query(el, "till-numeric-pad")).not.toBeNull();
     expect(query(el, "[data-quantity-step]")).toBeNull();
@@ -535,12 +535,12 @@ describe("till-tender-pay", () => {
     const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
     store.emit("product-selected", ham);
     await el.updateComplete;
-    await type(el, "0.320");
+    await type(el, "320");
     click(el, ".add");
     await el.updateComplete;
     expect(store.lines).toHaveLength(1);
     expect(store.lines[0]!.product).toBe(ham);
-    expect(store.lines[0]!.quantity).toBe("0.320");
+    expect(store.lines[0]!.quantity).toBe("0.32");
     expect(query(el, ".pay")).not.toBeNull();
   });
 
@@ -596,14 +596,14 @@ describe("till-tender-pay", () => {
     const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
     store.emit("product-selected", ham);
     await el.updateComplete;
-    await type(el, "0.1234");
+    await type(el, "12.5");
     expect(query(el, ".add")).toHaveProperty("disabled", false);
     const field = query(el, 'wt-price-input[name="quantity"]');
-    expect(field!.getAttribute("data-reserve-error")).toBe(t("line.quantity_invalid"));
+    expect(field!.getAttribute("data-reserve-error")).toBe(t("line.amount_whole"));
     expect(field).toHaveProperty("error", "");
     click(el, ".add");
     await el.updateComplete;
-    expect(field).toHaveProperty("error", t("line.quantity_invalid"));
+    expect(field).toHaveProperty("error", t("line.amount_whole"));
     expect(query(el, ".add")).toHaveProperty("disabled", true);
     expect(store.lines).toHaveLength(0);
   });
@@ -1749,15 +1749,15 @@ describe("a dish not sold by the unit offers its options but no extras", () => {
   };
 
   it.each([
-    ["weighed on a scale", ham],
-    ["in a unit with decimal places and no scale", portion],
-  ])("adds a dish %s with only extras lists straight to the basket", async (_, dish) => {
+    ["weighed on a scale", ham, "120"],
+    ["in a unit with decimal places and no scale", portion, "0.12"],
+  ])("adds a dish %s with only extras lists straight to the basket", async (_, dish, typed) => {
     const store = new WorkingOrderStore();
     const product: TillProduct = { ...dish, offeredModifiers: [extrasList] };
     const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
     store.emit("product-selected", product);
     await el.updateComplete;
-    await type(el, "0.12");
+    await type(el, typed);
     click(el, ".add");
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("till-modifier-picker")).toBeNull();
@@ -1767,15 +1767,15 @@ describe("a dish not sold by the unit offers its options but no extras", () => {
   });
 
   it.each([
-    ["weighed on a scale", ham],
-    ["in a unit with decimal places and no scale", portion],
-  ])("asks a dish %s its options list and offers no extras list", async (_, dish) => {
+    ["weighed on a scale", ham, "120"],
+    ["in a unit with decimal places and no scale", portion, "0.12"],
+  ])("asks a dish %s its options list and offers no extras list", async (_, dish, typed) => {
     const store = new WorkingOrderStore();
     const product: TillProduct = { ...dish, offeredModifiers: [extrasList, cookedList] };
     const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
     store.emit("product-selected", product);
     await el.updateComplete;
-    await type(el, "0.12");
+    await type(el, typed);
     click(el, ".add");
     await el.updateComplete;
     const picker =
@@ -1819,7 +1819,7 @@ it("asks for the variant of a weighed dish whose only question is one", async ()
   const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
   store.emit("product-selected", product);
   await el.updateComplete;
-  await type(el, "0.250");
+  await type(el, "250");
   click(el, ".add");
   await el.updateComplete;
   const picker =
@@ -1834,7 +1834,7 @@ it("asks for the variant of a weighed dish whose only question is one", async ()
   picker!.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
   expect(store.lines[0]?.product.variantId).toBe("v-iberico");
   expect(store.lines[0]?.product.unitPrice).toBe("30.00");
-  expect(store.lines[0]?.quantity).toBe("0.250");
+  expect(store.lines[0]?.quantity).toBe("0.25");
 });
 
 it("rings a weighed dish up unasked when it offers neither a variant nor a list", async () => {
@@ -1843,7 +1843,7 @@ it("rings a weighed dish up unasked when it offers neither a variant nor a list"
   const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
   store.emit("product-selected", ham);
   await el.updateComplete;
-  await type(el, "0.250");
+  await type(el, "250");
   click(el, ".add");
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("till-modifier-picker")).toBeNull();
@@ -2574,7 +2574,7 @@ describe("typing cash and weights with a keyboard", () => {
 
   it("Enter with a weight adds that much of the product", async () => {
     const { el, store } = await weighing();
-    await userEvent.keyboard("0.25");
+    await userEvent.keyboard("250");
     await el.updateComplete;
     await userEvent.keyboard("{Enter}");
     await el.updateComplete;
@@ -2591,7 +2591,7 @@ describe("typing cash and weights with a keyboard", () => {
     expect(query(el, ".add")).toHaveProperty("disabled", true);
     expect(query(el, 'wt-price-input[name="quantity"]')).toHaveProperty(
       "error",
-      t("line.quantity_invalid"),
+      t("line.amount_whole"),
     );
   });
 
