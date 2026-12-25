@@ -168,6 +168,7 @@ const ACTIONABLE_REFUSALS = new Set([
   "station.no_default",
   "order.dining_fixed",
   "order.dining_locked",
+  "bill.reopened_away",
   "bill.not_overpaid",
   "bill.overpaid_changed",
 ]);

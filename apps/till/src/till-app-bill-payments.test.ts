@@ -6709,6 +6709,25 @@ describe("till-app: a partly paid order at the counter", () => {
       expect(shown).not.toBe(t("sale.error"));
     });
 
+    it.each<[string, (el: TillApp) => void]>([
+      ["Save", (el) => emit(counter(el), "park-order", {})],
+      ["Pay", (el) => payRest(el)!.click()],
+    ])(
+      "refused at %s because the reopened order's receipt is from an earlier day says so",
+      async (_, press) => {
+        const updateWorkingOrder = vi
+          .fn()
+          .mockRejectedValue({ code: "bill.reopened_away", status: 409, workingOrderId: "wo-1" });
+        const el = await edited({ updateWorkingOrder });
+
+        press(el);
+        await flush(el);
+
+        expect(updateWorkingOrder).toHaveBeenCalledOnce();
+        expect(text(alertShown(el))).toBe(codeMessage("bill.reopened_away"));
+      },
+    );
+
     it("saved from a copy another till changed opens no dialog", async () => {
       const el = await edited({
         updateWorkingOrder: vi

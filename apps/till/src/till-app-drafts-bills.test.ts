@@ -1884,6 +1884,18 @@ describe("direct New order actions", () => {
       .toContain(codeMessage("station.no_default"));
   });
 
+  it("a send refused because the reopened bill's receipt is from an earlier day says so", async () => {
+    const submitDraft = vi.fn().mockRejectedValue({ code: "bill.reopened_away", status: 409 });
+    const { el } = await mountApp({ submitDraft });
+    await openTable(el);
+    await tap(el, "Beer");
+    await direct(el, "send-all");
+    expect(submitDraft).toHaveBeenCalledOnce();
+    await expect
+      .poll(() => banner(el)?.textContent ?? "")
+      .toContain(codeMessage("bill.reopened_away"));
+  });
+
   it("refreshes routing warnings after a refused direct send, without preview or automatic resubmission", async () => {
     let refused = false;
     const submitDraft = vi.fn(async () => {
@@ -2222,6 +2234,19 @@ it.each(["reducing", "adding"])(
     }
   },
 );
+
+it("a new dish's save refused because the reopened bill's receipt is from an earlier day says so", async () => {
+  const saveDraft = vi.fn().mockRejectedValue({ code: "bill.reopened_away", status: 409 });
+  const { el } = await mountApp({ saveDraft });
+  await openTable(el);
+
+  press(el, "Beer");
+
+  await vi.waitFor(() => expect(saveDraft).toHaveBeenCalled());
+  await expect
+    .poll(() => banner(el)?.textContent ?? "")
+    .toContain(codeMessage("bill.reopened_away"));
+});
 
 it("an unsent dish's save refused because a discount on the bill no longer applies asks Check the discount", async () => {
   const saveDraft = vi.fn(server.saveDraft).mockRejectedValueOnce({
