@@ -8,7 +8,8 @@ export const STATUS_READ_TIMEOUT_MS = 30_000;
 
 /**
  * A destination holding no artifact yet, or one that could not be read, reads `stale: true` with
- * null times: unhealthy, not absent. `readErrorCode` is the read's code, never its message.
+ * null times: unhealthy, not absent. A Waitron Cloud this box is no longer connected to keeps
+ * `lastBackupAt` while the box holds it. `readErrorCode` is the read's code, never its message.
  * `lastBackupStartedAt` is when that backup's run began, before its copy was taken: a change made
  * before it is in that backup, a later one may not be.
  * `awaitingFirst`: the place was read and is empty, and a backup is running or the first planned one

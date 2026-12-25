@@ -772,7 +772,7 @@ export class BackupSupervisor {
         const last = await this.#deps.cloudTarget?.readLastStoredAt?.().catch(() => null);
         return {
           // `lastBackupStartedAt` stays null: a removal asks it whether a backup was made since a
-          // takeover, and a Cloud this box cannot reach is no answer.
+          // takeover, and the box's own old record is no answer.
           ...unreadDestination("cloud", "backup.cloud_disconnected"),
           ...(last == null
             ? {}

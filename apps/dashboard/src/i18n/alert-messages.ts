@@ -242,6 +242,32 @@ export const ALERT_MESSAGES: Readonly<
       "As copias de seguridade {destination:backup_destination} van con atraso ou non se puido comprobar o destino.",
     "ca-ES":
       "Les còpies de seguretat {destination:backup_destination} van amb retard o no s’ha pogut comprovar la destinació.",
+    variants: {
+      unchecked: {
+        mode: "replace",
+        en: "Backups {destination:backup_destination} could not be checked.",
+        es: "No se han podido comprobar las copias de seguridad {destination:backup_destination}.",
+        "gl-ES":
+          "Non se puideron comprobar as copias de seguridade {destination:backup_destination}.",
+        "ca-ES":
+          "No s’han pogut comprovar les còpies de seguretat {destination:backup_destination}.",
+      },
+      noneYet: {
+        mode: "replace",
+        en: "No backup {destination:backup_destination} yet.",
+        es: "Todavía no hay copias de seguridad {destination:backup_destination}.",
+        "gl-ES": "Aínda non hai copias de seguridade {destination:backup_destination}.",
+        "ca-ES": "Encara no hi ha còpies de seguretat {destination:backup_destination}.",
+      },
+      cloudEnded: {
+        mode: "replace",
+        en: "This box is no longer connected to Waitron Cloud.",
+        es: "Este servidor ya no está conectado a Waitron Cloud.",
+        "gl-ES": "Este servidor xa non está conectado a Waitron Cloud.",
+        "ca-ES": "Aquest servidor ja no està connectat a Waitron Cloud.",
+        "ca-ES-valencia": "Este servidor ja no està connectat a Waitron Cloud.",
+      },
+    },
   },
   "backup.destination_failed": {
     en: "The last backup {destination:backup_destination} failed.",

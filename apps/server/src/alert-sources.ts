@@ -42,7 +42,7 @@ import {
   type ReaderStatus,
 } from "@waitron/payments";
 import type { JobView } from "./job-runner.js";
-import type { BackupStatus } from "./backup-status.js";
+import type { BackupStatus, DestinationStatus } from "./backup-status.js";
 import type { StaffNoticesRead } from "./staff-notices.js";
 import type { DiskFullState } from "./disk-full-state.js";
 import type { FreeSpaceState } from "./free-space-watch.js";
@@ -250,6 +250,24 @@ export function streamUpToDate(
   );
 }
 
+/** Why a stale destination is reported: overdue, unless one of the three facts says otherwise. */
+function staleDestinationAlert(d: DestinationStatus): OngoingAlert {
+  const cloudEnded = d.readErrorCode === "backup.cloud_disconnected";
+  const noneYet = d.readErrorCode === null && d.lastBackupAt === null;
+  return {
+    key: `backup.destination_overdue:${d.id}`,
+    code: "backup.destination_overdue",
+    params: {
+      destination: d.id,
+      ...(cloudEnded ? { cloudEnded } : d.readErrorCode !== null ? { unchecked: true } : {}),
+      ...(noneYet ? { noneYet } : {}),
+    },
+    severity: noneYet && d.awaitingFirst ? "warning" : "error",
+    since: d.lastBackupAt,
+    screen: cloudEnded && !d.cloudElsewhere ? "cloud" : BACKUP_SCREEN,
+  };
+}
+
 /**
  * The backups alert source. A fresh destination can still carry a failed last attempt, so overdue
  * and failed are both reported.
@@ -306,16 +324,7 @@ export function backupAlertSource(deps: {
         });
       }
       for (const d of status.destinations) {
-        if (d.stale) {
-          alerts.push({
-            key: `backup.destination_overdue:${d.id}`,
-            code: "backup.destination_overdue",
-            params: { destination: d.id },
-            severity: "error",
-            since: d.lastBackupAt,
-            screen: BACKUP_SCREEN,
-          });
-        }
+        if (d.stale) alerts.push(staleDestinationAlert(d));
         const failed = deps.outcomes.failed.get(d.id);
         if (failed) {
           alerts.push({

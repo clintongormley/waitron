@@ -1146,6 +1146,44 @@ describe("a backup destination named in words", () => {
     expect(text).not.toContain(destination);
     expect(text).not.toMatch(/bucket/i);
   });
+
+  it("words each reason a destination is reported, in five languages", () => {
+    const REASONS: Record<Locale, { unchecked: string; noneYet: string; cloudEnded: string }> = {
+      en: {
+        unchecked: "Backups … could not be checked.",
+        noneYet: "No backup … yet.",
+        cloudEnded: "This box is no longer connected to Waitron Cloud.",
+      },
+      es: {
+        unchecked: "No se han podido comprobar las copias de seguridad ….",
+        noneYet: "Todavía no hay copias de seguridad ….",
+        cloudEnded: "Este servidor ya no está conectado a Waitron Cloud.",
+      },
+      "gl-ES": {
+        unchecked: "Non se puideron comprobar as copias de seguridade ….",
+        noneYet: "Aínda non hai copias de seguridade ….",
+        cloudEnded: "Este servidor xa non está conectado a Waitron Cloud.",
+      },
+      "ca-ES": {
+        unchecked: "No s’han pogut comprovar les còpies de seguretat ….",
+        noneYet: "Encara no hi ha còpies de seguretat ….",
+        cloudEnded: "Aquest servidor ja no està connectat a Waitron Cloud.",
+      },
+      "ca-ES-valencia": {
+        unchecked: "No s’han pogut comprovar les còpies de seguretat ….",
+        noneYet: "Encara no hi ha còpies de seguretat ….",
+        cloudEnded: "Este servidor ja no està connectat a Waitron Cloud.",
+      },
+    };
+    for (const locale of LOCALES) {
+      for (const [reason, sentence] of Object.entries(REASONS[locale]))
+        for (const destination of IDS)
+          expect(
+            alertMessage("backup.destination_overdue", { destination, [reason]: true }, locale),
+          ).toBe(sentence.replace("…", destinationWords(locale)[destination]));
+      expect(codeMessage("backup.cloud_disconnected", locale)).toBe(REASONS[locale].cloudEnded);
+    }
+  });
 });
 
 describe("a backup that stopped before reaching any destination", () => {
