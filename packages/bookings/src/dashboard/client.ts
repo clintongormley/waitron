@@ -14,12 +14,7 @@ import type {
 
 export type BookingPayment = DashboardBookingPayment;
 
-/** The last three come with Bookings' own list and not with a search for a customer. */
-export interface Booking extends DashboardCustomerBooking {
-  tableLabel?: string | null;
-  createdBy?: string;
-  createdAt?: string;
-}
+export type Booking = DashboardCustomerBooking;
 
 /** A waiting payment as a No-show, Cancel or Refund… confirmation named it. */
 export interface ConfirmedPayment {

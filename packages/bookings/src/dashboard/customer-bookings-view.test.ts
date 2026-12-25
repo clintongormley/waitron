@@ -61,7 +61,6 @@ async function results(rows: DashboardCustomerBooking[], answers: Answers = {}) 
     invoicePreviewHref: (day: string, id: string) => `/invoices/${day}/${id}`,
   };
   const { el } = await mountWidget<ResultsPage>("test-customer-bookings-page", { ctx, rows });
-  await expect.poll(() => request.mock.calls.length).toBeGreaterThan(0);
   const root = el.shadowRoot!;
   const items = (id: string) => [
     ...root.querySelectorAll<HTMLElement>(`#${id} wt-row-actions :is(wt-button, a)`),
@@ -75,15 +74,28 @@ async function results(rows: DashboardCustomerBooking[], answers: Answers = {}) 
 const text = (node: Element) => node.textContent!.replace(/\s+/g, " ").trim();
 
 describe("a booking on another page", () => {
+  it("reads the venue's tables once a booking that can use one is there, and not before", async () => {
+    const { el, request } = await results([PAST]);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(request).not.toHaveBeenCalled();
+    el.rows = [PAST, BO];
+    el.requestUpdate();
+    await expect.poll(() => request.mock.calls.length).toBe(1);
+    el.requestUpdate();
+    await el.updateComplete;
+    expect(request).toHaveBeenCalledExactlyOnceWith(
+      "/management-api/tables",
+      "GET",
+      undefined,
+      expect.anything(),
+    );
+  });
+
   it("has the ⋮ of Bookings, and none when no action is left", async () => {
     const { el, view, items } = await results([BO, PAST]);
-    expect(items("bk-bo").map(text)).toEqual([
-      "Seat…",
-      "Record a payment…",
-      "No-show",
-      "Edit…",
-      "Cancel booking",
-    ]);
+    await expect
+      .poll(() => items("bk-bo").map(text))
+      .toEqual(["Seat…", "Record a payment…", "No-show", "Edit…", "Cancel booking"]);
     expect(items("bk-past").map(text)).toEqual(["Email Receipt S/2…"]);
     expect(view.menu({ ...PAST, payments: [] })).toBe(nothing);
     items("bk-bo")[3]!.click();
@@ -95,6 +107,7 @@ describe("a booking on another page", () => {
     const { root, request, items } = await results([BO], {
       "POST /management-api/bookings/bk-bo/seat": { tabId: "tab-1" },
     });
+    await expect.poll(() => text(items("bk-bo")[0]!)).toBe("Seat…");
     items("bk-bo")[0]!.click();
     await expect.poll(() => root.querySelector("wt-modal")?.heading).toBe("Seat Bo Li");
     root.querySelector<HTMLElement>("[data-test=confirm-seat-bk-bo]")!.click();
@@ -129,6 +142,13 @@ describe("opening a booking by its id", () => {
     expect(request.mock.calls.map(([path]) => path)).toEqual(["/management-api/tables"]);
     form().dispatchEvent(new CustomEvent("wt-close"));
     expect(closed).toHaveBeenCalledExactlyOnceWith("bk-bo");
+  });
+
+  it("offers the tables in the window of a booking that is on no row", async () => {
+    const { view, form } = await results([], { "GET /management-api/bookings/bk-bo": BO });
+    await view.open("bk-bo");
+    await expect.poll(() => form().tables).toEqual([TABLE]);
+    expect(form().open).toBe(true);
   });
 
   it("reads one that is on no row, and shows a past one's facts", async () => {

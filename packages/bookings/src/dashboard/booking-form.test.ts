@@ -70,12 +70,9 @@ const EDIT_BOOKING: Booking = {
   contactPhone: "600100200",
   notes: "Window",
   tableId: "t-2",
-  tableLabel: null,
   tableName: "Table 2",
   tabId: null,
   status: "booked",
-  createdBy: "p1",
-  createdAt: "2026-06-30T09:00:00.000Z",
   payments: [],
 };
 

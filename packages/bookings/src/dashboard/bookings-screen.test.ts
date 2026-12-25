@@ -28,12 +28,9 @@ function booking(overrides: Partial<Booking> = {}): Booking {
     contactPhone: null,
     notes: null,
     tableId: null,
-    tableLabel: null,
     tableName: null,
     tabId: null,
     status: "booked",
-    createdBy: "p1",
-    createdAt: "2026-08-19T10:00:00.000Z",
     payments: [],
     ...overrides,
   };

@@ -17,12 +17,9 @@ const booked: Booking = {
   contactPhone: null,
   notes: null,
   tableId: null,
-  tableLabel: null,
   tableName: null,
   tabId: null,
   status: "booked",
-  createdBy: "person-one",
-  createdAt: "2026-08-19T10:00:00.000Z",
   payments: [],
 };
 class BookingLeaveApp extends LitElement {

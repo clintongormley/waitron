@@ -62,7 +62,8 @@ export function paymentState(payment: BookingPayment): string | null {
   return tf("payment.state_given_back", { date: formatAbsoluteDate(outcome.on, currentLocale()) });
 }
 
-/** {@link paymentState} as its own line: a part on the phone row, a styled line in the panel. */
+/** {@link paymentState} as its own line: a part, which whoever draws it styles, or a styled line in
+ * the panel. */
 export function paymentStateLine(
   payment: BookingPayment,
   where: "phone" | "panel",
@@ -74,7 +75,7 @@ export function paymentStateLine(
     : html`<span class="payment-line" data-test="payment-state">${state}</span>`;
 }
 
-/** The payments under a booking's row in a table: parts, which the page styles. */
+/** The booking's payments: parts, which whoever draws them styles. */
 export function paymentLines(
   b: Booking,
   invoicePreviewHref?: DashboardModuleContext["invoicePreviewHref"],

@@ -18,12 +18,9 @@ const ACME: Booking = {
   contactPhone: null,
   notes: null,
   tableId: "t-7",
-  tableLabel: "7",
   tableName: "Table 7",
   tabId: null,
   status: "booked",
-  createdBy: "p1",
-  createdAt: "2026-12-01T10:00:00.000Z",
   payments: [
     {
       saleId: "sale-f3",

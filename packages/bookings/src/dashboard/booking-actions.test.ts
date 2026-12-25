@@ -15,12 +15,9 @@ const MARTA: Booking = {
   contactPhone: null,
   notes: null,
   tableId: null,
-  tableLabel: null,
   tableName: null,
   tabId: null,
   status: "booked",
-  createdBy: "p1",
-  createdAt: "2026-08-19T10:00:00.000Z",
   payments: [],
 };
 const TABLE: DashboardTable = {

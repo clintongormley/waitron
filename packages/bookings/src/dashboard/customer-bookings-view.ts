@@ -46,15 +46,20 @@ export function customerBookingsView(
     () => api.liveData,
     () => undefined,
   );
-  void watchTables(
-    queries,
-    () => api,
-    (value) => {
-      tables = value;
-      actions.keepSeatTableOffered();
-      element.requestUpdate();
+  const showTables = (value: DashboardTable[]) => {
+    tables = value;
+    actions.keepSeatTableOffered();
+    element.requestUpdate();
+  };
+  let watching = false;
+  element.addController({
+    // The ⋮ says "Seat…" or "Seat" by them, so they cannot wait until it is pressed.
+    hostUpdated() {
+      if (watching) return;
+      watching = actions.formOpen || host.bookings().some(({ status }) => status === "booked");
+      if (watching) void watchTables(queries, () => api, showTables);
     },
-  );
+  });
   const seating = () => host.bookings().find(({ id }) => id === actions.seatingId);
 
   return {

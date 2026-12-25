@@ -25,8 +25,6 @@ describe("BookingApi — bookings", () => {
     tableId: null,
     tabId: null,
     status: "booked",
-    createdBy: "p1",
-    createdAt: "2026-08-19T10:00:00.000Z",
   };
 
   it("listBookings GETs the day's collection with the date query and credentials", async () => {
