@@ -1209,6 +1209,65 @@ it("keeps an ordinary receipt number and way paid on one line each at 390 px", a
     await resetPage();
   }
 });
+it.each([390, 320])(
+  "at %i px keeps the payment icon beside the first line of the words, long or short",
+  async (width) => {
+    const face = await loadPhoneFont();
+    try {
+      await pageAt(width, 844);
+      const paid = {
+        type: "sale",
+        tableName: "Terrace 3",
+        customerName: null,
+        invoiceNumber: "A/1600",
+      } as const;
+      const { el, host } = await mount(
+        answering([
+          transactionRow({
+            ...paid,
+            transactionId: "long",
+            guestName: "Marta Vidal",
+            staff: { id: "staff-1", name: "Lucía Fernández" },
+          }),
+          transactionRow({
+            ...paid,
+            transactionId: "short",
+            methods: [{ method: "cash", last4: null }],
+            staff: null,
+          }),
+        ]),
+      );
+      host.style.setProperty("--wt-font-family", PHONE_FONT);
+      await ready(el);
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      const drawn = (id: string) => {
+        const way = row(el, id).querySelector("[data-way]")!;
+        const detail = way.querySelector(".detail")!;
+        return {
+          way: way.getBoundingClientRect(),
+          icon: way.querySelector("wt-icon")!.getBoundingClientRect(),
+          detail,
+          lines: textRects(detail).sort((a, b) => a.top - b.top),
+        };
+      };
+      const long = drawn("long");
+      expect(words(long.detail)).toBe("Marta Vidal · Card ··0091 · Lucía Fernández");
+      expect(linesOf(long.detail).length).toBeGreaterThan(1);
+      expect(brokenWords(long.detail)).toEqual([]);
+      const short = drawn("short");
+      expect(linesOf(short.detail)).toEqual(["Cash"]);
+      expect(short.way.height).toBeCloseTo(short.icon.height, 1);
+      const middle = (rect: DOMRect) => (rect.top + rect.bottom) / 2;
+      for (const { icon, lines } of [long, short]) {
+        expect(Math.abs(middle(icon) - middle(lines[0]!))).toBeLessThan(1);
+        for (const line of lines) expect(line.left).toBeGreaterThanOrEqual(icon.right);
+      }
+    } finally {
+      document.fonts.delete(face);
+      await resetPage();
+    }
+  },
+);
 it("names a counter sale by its zone and order number, and a cash payment by its way", async () => {
   const { el } = await mount(
     answering([
@@ -1267,9 +1326,12 @@ it("keeps a guest whose name is only part of the table's", async () => {
   ]);
 });
 it.each([
-  ["Marta Ruiz Gil", "Marta Ruiz · Marta Ruiz Gil"],
+  ["Marta Ruiz Gil", "Marta Ruiz Gil"],
+  ["MARTA RUIZ GIL", "MARTA RUIZ GIL"],
   ["Marta Ruiz", "Marta Ruiz"],
-])("names a full invoice's guest before its customer %s", async (customerName, way) => {
+  ["Talleres Vega SL", "Marta Ruiz · Talleres Vega SL"],
+  ["Marta Ruizgómez", "Marta Ruiz · Marta Ruizgómez"],
+])("names a full invoice's guest only when its customer %s does not", async (customerName, way) => {
   expect(
     await foundRow({
       type: "full-invoice",
@@ -1279,6 +1341,17 @@ it.each([
       customerName,
     }),
   ).toEqual(["Terrace 5", way]);
+});
+it("keeps a guest whose name is part of the staff member's", async () => {
+  expect(
+    await foundRow({
+      tableName: "Terrace 5",
+      guestName: "Marta",
+      methods: [],
+      amount: "0.00",
+      staff: { id: "staff-1", name: "Marta Vidal" },
+    }),
+  ).toEqual(["Terrace 5", "Marta · Marta Vidal"]);
 });
 it("labels a full invoice and shows its customer", async () => {
   const { el } = await mount(

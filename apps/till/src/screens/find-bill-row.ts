@@ -99,16 +99,24 @@ function ways(row: TransactionRow): string {
   return [paid || unpaid, row.staff?.name].filter(Boolean).join(" · ");
 }
 
+/** Whether `name` stands in `customer` as whole words, in capitals or not. */
+function holdsName(customer: string, name: string): boolean {
+  return ` ${customer} `.toLowerCase().includes(` ${name} `.toLowerCase());
+}
+
 function detail(row: TransactionRow, shownPlace: string): string {
   const invoice =
     row.type === "full-invoice" ||
     row.type === "full-correction" ||
     row.type === "full-cancellation" ||
     row.type === "full-replacement";
-  const rest =
-    invoice && row.customerName && row.customerName !== shownPlace ? row.customerName : ways(row);
+  const customer = invoice && row.customerName !== shownPlace ? row.customerName : null;
+  const rest = customer || ways(row);
   const guest = row.guestName;
-  return !guest || guest === rest || shownPlace.split(" · ").includes(guest)
+  return !guest ||
+    guest === rest ||
+    shownPlace.split(" · ").includes(guest) ||
+    (customer && holdsName(customer, guest))
     ? rest
     : [guest, rest].filter(Boolean).join(" · ");
 }
@@ -276,8 +284,7 @@ export const findBillRowStyles = css`
   .way {
     grid-column: 2;
     display: flex;
-    flex-wrap: wrap;
-    align-items: center;
+    align-items: flex-start;
     gap: var(--wt-space-1);
     min-inline-size: 0;
     color: var(--wt-color-text-muted);
@@ -290,6 +297,10 @@ export const findBillRowStyles = css`
   .detail {
     min-inline-size: 0;
     overflow-wrap: anywhere;
+  }
+  /* Centres the icon on the first line only. */
+  .way wt-icon + .detail {
+    padding-block-start: calc((var(--wt-font-size-lg) - 1lh) / 2);
   }
   .number {
     grid-column: 3;
