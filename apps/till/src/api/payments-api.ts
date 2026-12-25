@@ -580,6 +580,8 @@ export interface BillRefundResult {
    * sale of a correction. */
   receipt?:
     { way: "emailed"; recipient: string } | { way: "printed" } | { way: "listed"; saleId?: string };
+  /** An earlier send of the same press had already completed this refund. */
+  replayed: boolean;
 }
 /** The till's Pay result, mapped from the bill payment response. */
 export type PayOutcome = (

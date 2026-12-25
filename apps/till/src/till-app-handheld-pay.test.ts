@@ -1929,7 +1929,7 @@ describe("till-app: the next guest on a handheld", () => {
     vi.mocked(api.refundBillPayment).mockImplementationOnce(async () => {
       await recording.promise;
       getBillBalance.mockResolvedValue(after);
-      return { refund: recorded, balance: after };
+      return { replayed: false, refund: recorded, balance: after };
     });
     const action = () => paidScreen(el)!.querySelector('[data-payment-refund="pay-1"]')!;
     const refund = () => el.shadowRoot!.querySelector("till-bill-refund-dialog");

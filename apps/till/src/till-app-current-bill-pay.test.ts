@@ -560,6 +560,7 @@ it("keeps a refund being sent and shows its result after the bill moves", async 
   expect(tableOrder(el).orderId).toBe("wo-9");
   expect(refund() !== null).toBe(true);
   answer({
+    replayed: false,
     refund: {
       id: "refund-1",
       paymentId: payment.id,

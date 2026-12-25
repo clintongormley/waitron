@@ -52,6 +52,7 @@ import {
 } from "./testing/bill-venue.js";
 import { advanceBills } from "./testing/advance-bills.js";
 import { saleOf } from "./testing/full-invoice-give-back.js";
+import { expectRepeated } from "./testing/give-back-repeat.js";
 import { reissue } from "./testing/reissued-receipt.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
@@ -1407,7 +1408,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
     const again = await giveBack(billId, paymentId, "5.00", submissionId);
 
     expect(again.status, JSON.stringify(again.json)).toBe(200);
-    expect(again.json).toEqual(given.json);
+    expectRepeated(again, given);
     expect(await invoicesOf(billId)).toEqual(["10.00"]);
   });
 
@@ -1647,7 +1648,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
         status: 200,
         json: { refund: { state: "completed", completedAt: at }, balance: { status: "settled" } },
       });
-      expect(await giveBack(billId, paymentId, "3.00", submissionId, later)).toEqual(done);
+      expectRepeated(await giveBack(billId, paymentId, "3.00", submissionId, later), done);
     });
     expect(await drawers()).toBe(before);
     expect(await invoicesOf(billId)).toEqual(["10.00"]);
@@ -2807,6 +2808,38 @@ it("alerts once for only the excess across refunds before and after settlement",
     },
   ]);
 });
+
+it.each(["overpaid", "keptTip"] as const)(
+  "says a cash refund of %s sent again was already paid, and a new one was not",
+  async (what) => {
+    const { billId, paymentId } = await overpaidBill();
+    if (what === "keptTip") expect((await keepAsTip(billId, "5.00")).status).toBe(200);
+    const drawers = () => venue.db.$count(printJobs, eq(printJobs.kind, "drawer"));
+    const refund = (amount: string, submissionId = randomUUID()) =>
+      what === "keptTip"
+        ? giveBack(billId, paymentId, "0.00", submissionId, {
+            keptTip: true,
+            tip: amount,
+            asManager: true,
+          })
+        : giveBack(billId, paymentId, amount, submissionId, { overpaid: true });
+    const before = await drawers();
+    const refundsBefore = await venue.db.$count(refunds);
+    const submissionId = randomUUID();
+
+    const first = await refund("3.00", submissionId);
+    expect(first.json).toMatchObject({ replayed: false, refund: { state: "completed" } });
+    expectRepeated(await refund("3.00", submissionId), first);
+    expect(await venue.db.$count(refunds)).toBe(refundsBefore + 1);
+    expect(await drawers()).toBe(before + 1);
+
+    expect((await refund("2.00")).json).toMatchObject({
+      replayed: false,
+      refund: { state: "completed" },
+    });
+    expect(await drawers()).toBe(before + 2);
+  },
+);
 
 it("returns part of a Keep and refuses a stale second request without spending ordinary tips", async () => {
   const { billId, paymentId } = await overpaidBill("card", false, ["15.00"], "6.00");

@@ -4474,11 +4474,12 @@ it.each(tipActionCases)(
   },
 );
 
-/** Opens a €5.00 kept tip held by `shares` and presses its refund, by `method`, to the end. */
+/** Opens a €5.00 kept tip, or an overpayment, held by `shares` and presses its refund, by `method`, to the end. */
 async function refundKeptTip(
   method: "card" | "cash",
   shares: { paymentId: string; amount: string }[],
   answer: (paymentId: string) => Response,
+  overpaid = false,
 ) {
   const keptAt = "2026-12-01T21:41:00Z";
   const { el, fetcher } = await mount(
@@ -4491,11 +4492,13 @@ async function refundKeptTip(
           total: "125.00",
           outstanding: "0.00",
           tips: "5.00",
+          ...(overpaid && { overpaid: "5.00" }),
           status: "settled",
           keeps: [{ at: keptAt, by: "Ana", amount: "5.00" }],
           refundDestinations: {
             overpaid: [],
-            keptTip: [
+            keptTip: [],
+            [overpaid ? "overpaid" : "keptTip"]: [
               {
                 method,
                 ...(shares.length === 1 ? { paymentId: shares[0]!.paymentId } : { shares }),
@@ -4518,7 +4521,7 @@ async function refundKeptTip(
           })),
         });
       const tip = transactionRow({
-        type: "tip",
+        type: overpaid ? "overpaid" : "tip",
         transactionId: "tip:order",
         workingOrderId: "order",
         amount: "5.00",
@@ -4540,15 +4543,14 @@ async function refundKeptTip(
   await ready(el);
   await userEvent.click(row(el, "tip:order"));
   const sheet = () => el.shadowRoot!.querySelector("wt-step-sheet[data-tip]")!;
-  const refund = () => sheet().querySelector<HTMLElement>("[slot=footer] [variant=primary]")!;
-  await vi.waitFor(() => expect(words(sheet().querySelector("[slot=footer]"))).toContain("€5.00"));
+  const refund = () =>
+    [...sheet().querySelectorAll("wt-button")].find((b) => words(b) === "Refund €5.00")!;
+  await vi.waitFor(() => expect(refund()).toBeTruthy());
   pastEarlyPress();
   await userEvent.click(refund());
   await vi.waitFor(() => expect(sheet().querySelector("[data-way]")).toBeTruthy());
   pastEarlyPress();
-  await userEvent.click(
-    [...sheet().querySelectorAll("wt-button")].find((b) => words(b) === "Refund €5.00")!,
-  );
+  await userEvent.click(refund());
   return { sheet, fetcher };
 }
 
@@ -4599,6 +4601,54 @@ it("keeps SumUp's refusal beside the cash to hand over when only part of a tip w
     "SumUp shows €130.00 already refunded.",
   );
 });
+
+const give = (amount: string) => `Give the customer ${amount} in cash.`;
+const check = (amount: string) => `Check that the customer has their ${amount} in cash.`;
+
+/** `answers` holds the box's `replayed` for each send in turn, or "lost" for one whose answer never came. */
+it.each<[string, "tip" | "overpaid", string[], (boolean | "lost")[], string[]]>([
+  ["a tip paid at the first send", "tip", ["5.00"], [false], [give("€5.00")]],
+  ["a tip the box had paid", "tip", ["5.00"], ["lost", true], [check("€5.00")]],
+  ["an overpayment the box had paid", "overpaid", ["5.00"], ["lost", true], [check("€5.00")]],
+  ["a tip the box had not paid", "tip", ["5.00"], ["lost", false], [give("€5.00")]],
+  [
+    "a first part it had paid and a new second",
+    "tip",
+    ["3.00", "2.00"],
+    ["lost", true, false],
+    [give("€2.00"), check("€3.00")],
+  ],
+  [
+    "a new first part and a second it had paid",
+    "overpaid",
+    ["3.00", "2.00"],
+    [false, "lost", true],
+    [give("€3.00"), check("€2.00")],
+  ],
+])(
+  "asks staff to hand over only the cash not already paid: %s",
+  async (_name, type, amounts, answers, lines) => {
+    const left = [...answers];
+    const { sheet } = await refundKeptTip(
+      "cash",
+      amounts.map((amount, i) => ({ paymentId: `part-${i}`, amount })),
+      () => {
+        const replayed = left.shift();
+        if (replayed === "lost") throw new TypeError("disconnected");
+        return json({ replayed, refund: { state: "completed" } });
+      },
+      type === "overpaid",
+    );
+    if (answers.includes("lost")) {
+      await vi.waitFor(() => expect(sheet().querySelector("[data-lost]")).toBeTruthy());
+      pastEarlyPress();
+      await userEvent.click(sheet().querySelector<HTMLElement>("[data-send-again]")!);
+    }
+    await vi.waitFor(() => expect(sheet().querySelector("[data-completed]")).toBeTruthy());
+    expect(left).toEqual([]);
+    expect(words(sheet()).match(/(Give|Check) .+? in cash\./g)).toEqual(lines);
+  },
+);
 
 const tipRefundScenarios = [
   "limited",

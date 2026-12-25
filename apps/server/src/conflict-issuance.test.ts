@@ -9,6 +9,7 @@ import { openFilingCase } from "@waitron/fiscal-verifactu/src/filing-cases.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
 import { refundableCancel } from "./testing/cancel-line.js";
+import { expectRepeated } from "./testing/give-back-repeat.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 let venue: BillVenue;
@@ -137,7 +138,8 @@ describe("conflict issuance preflights over real routes", () => {
       expect(first.status).toBe(200);
       await markConflict();
       const replay = await send(venue.app, venue.cookie, "POST", request.path, request.body);
-      expect(replay).toEqual(first);
+      if (kind === "bill") expectRepeated(replay, first);
+      else expect(replay).toEqual(first);
       expect(venue.card.refundCalls).toHaveLength(1);
     });
 

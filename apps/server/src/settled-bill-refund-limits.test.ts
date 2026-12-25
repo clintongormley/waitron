@@ -19,6 +19,7 @@ import {
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
+import { expectRepeated } from "./testing/give-back-repeat.js";
 import { clockAtIso } from "./testing/later-sale-date-fixture.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { billRevisionOf, reopenInPlace } from "./testing/split-after-print-fixture.js";
@@ -137,7 +138,7 @@ describe("the limits on a refund of a settled bill's payment", () => {
       app: venue.appWith({ locale: "en-GB" }),
     });
 
-    expect(again).toEqual(first);
+    expectRepeated(again, first);
     expect(tenderRefundsOf(tabId)).toHaveLength(1);
   });
 
@@ -366,7 +367,7 @@ describe("a cash refund of a settled cash bill", () => {
     const second = await refund(tabId, cashId, "5.00", { submissionId });
 
     expect(first).toMatchObject({ status: 200, json: { refund: { state: "completed" } } });
-    expect(second).toEqual(first);
+    expectRepeated(second, first);
     expect(tenderRefundsOf(tabId)).toEqual([expect.objectContaining({ applied_amount: 500 })]);
     expect(await drawers()).toBe(before + 1);
   });
