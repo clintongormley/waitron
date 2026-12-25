@@ -113,16 +113,14 @@ function drawnUnder(row: Element): string {
   return "nothing";
 }
 
-it("draws the counter basket's dish discount under the dish, by its value, and Remove sends it", async () => {
+it("draws the counter basket's dish discount under the dish as Discount, and Remove sends it", async () => {
   const { el, rows } = await basketWith([onLine("d-burger", "burger-2")]);
   const heard: RemoveDiscountDetail[] = [];
   el.addEventListener("remove-discount", (event) =>
     heard.push((event as CustomEvent<RemoveDiscountDetail>).detail),
   );
 
-  expect(rows.map((row) => [label(row), drawnUnder(row)])).toEqual([
-    ["Discount €2.00", "the dish"],
-  ]);
+  expect(rows.map((row) => [label(row), drawnUnder(row)])).toEqual([["Discount", "the dish"]]);
   rows[0]!.shadowRoot!.querySelector<HTMLElement>("[data-discount-remove]")!.click();
   expect(heard).toEqual([{ discountId: "d-burger", counter: true }]);
 });
@@ -132,7 +130,7 @@ it("draws a discount on either burger's bacon under the Bacon row", async () => 
     onLine("d-bacon", "bacon-2", { action: "discount_percent", percentBp: 5000, amount: null }),
   ]);
 
-  expect(rows.map((row) => [label(row), drawnUnder(row)])).toEqual([["50%", "Bacon"]]);
+  expect(rows.map((row) => [label(row), drawnUnder(row)])).toEqual([["Discount", "Bacon"]]);
   expect(
     rows[0]!.shadowRoot!.querySelector("[data-discount-remove]")!.getAttribute("aria-label"),
   ).toBe("Remove 50% off the Bacon");
@@ -194,7 +192,7 @@ it("draws a set menu's discount once, at the foot, since the basket draws no set
 
   expect(rows.map((row) => row.discount.id)).toEqual(["d-menu"]);
   expect(rows[0]!.closest("[data-bill-discounts]")).not.toBeNull();
-  expect(label(rows[0]!)).toBe("10% · Set menu");
+  expect(label(rows[0]!)).toBe("Discount · Set menu");
 });
 
 it("draws a discount on an extra the menu no longer offers under that extra's row, not the dish's", async () => {
@@ -204,7 +202,7 @@ it("draws a discount on an extra the menu no longer offers under that extra's ro
   );
 
   expect(rows.map((row) => [label(row), drawnUnder(row).startsWith("Smoked bacon")])).toEqual([
-    ["10%", true],
+    ["Discount", true],
   ]);
 });
 
@@ -214,7 +212,9 @@ it("names the extra on a discount drawn under the dish when the basket draws no 
     {},
   );
 
-  expect(rows.map((row) => [label(row), drawnUnder(row)])).toEqual([["10% · Bacon", "the dish"]]);
+  expect(rows.map((row) => [label(row), drawnUnder(row)])).toEqual([
+    ["Discount · Bacon", "the dish"],
+  ]);
 });
 
 const unsent: StoredLines = {
@@ -235,7 +235,7 @@ it.each([
     );
 
     expect(el.shadowRoot!.querySelector("[data-draft-extra]")?.textContent).toContain("Bacon");
-    expect(rows.map((row) => label(row))).toEqual(["10% · Bacon"]);
+    expect(rows.map((row) => label(row))).toEqual(["Discount · Bacon"]);
   },
 );
 
@@ -252,7 +252,7 @@ it("keeps a dish discount's Remove under a closed saved row of the Counter's bas
   expect(row.hasAttribute("data-open")).toBe(false);
   expect(row.querySelector("[data-comp-line]")).toBeNull();
   expect(rows.map((each) => [label(each), each.closest(".draft-row") === row])).toEqual([
-    ["Discount €2.00", true],
+    ["Discount", true],
   ]);
   expect(rows[0]!.shadowRoot!.querySelector("[data-discount-remove]")).not.toBeNull();
 });

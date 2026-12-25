@@ -311,6 +311,11 @@ set-menu summary, or at the foot for the whole bill, with its value and what it 
 ("10%  −2.20", "Discount 10.00  −10.00"). Screen design is A1515-4's; the till does not draw
 discounts this way today.
 
+_2026-12-25: on the till's order and in Pay for items, a discount's line reads "Discount", not its
+percentage or amount, then what it takes off ("Discount  −€2.20") (the owner, 25 December: "it should
+just read Discount", A2393). The foot changes too, a dish, extra or set menu given with Free still
+reads "Free", and the guest's bill and paper keep the percentage (the watcher, 25 December)._
+
 Everything that reads "what the bill owes" before the invoice must go through it. Known readers
 (read, not exhaustive; the builder lists the rest by following each caller): `totalBeforeEdit`
 (`stored-order-lines.ts:280`); the comp window's before-and-after total (`billTotalOf`,

@@ -18,8 +18,8 @@ En una comanda aparcada del **Taulell**, toca un plat pendent d’enviar i tria 
 La finestra mostra la quantitat de cada extra per plat.
 
 Els descomptes de tot el compte i dels menús apareixen a **Descomptes**, al peu de la comanda.
-Si un plat és de franc o té un descompte del 10 % o de 2,00, ho veuràs a sota del
-plat. Si deixes un plat de franc o hi apliques un percentatge de descompte, també s’aplica als extres que hi afegeixis després. Si un extra és de franc o té un
+Si un plat és de franc o té un descompte, a sota del plat hi veuràs **De franc** o **Descompte** i l’import descomptat.
+Si deixes un plat de franc o hi apliques un percentatge de descompte, també s’aplica als extres que hi afegeixis després. Si un extra és de franc o té un
 descompte, ho veuràs a sota de l’extra o del plat, seguit del nom de l’extra. Per treure un
 descompte, tria **Treu** al seu costat abans de cobrar o imprimir el compte. Un plat de franc o
 amb descompte propi surt del menú i el descompte es resta del seu propi preu. El plat torna al

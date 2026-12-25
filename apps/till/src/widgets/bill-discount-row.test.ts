@@ -93,10 +93,7 @@ describe("the bill's foot", () => {
     const rows = await drawn(discountFoot(view([tenPercent, tenEuros])));
 
     expect(host.querySelector("wt-course-heading")!.textContent!.trim()).toBe("Discounts");
-    expect(rows.map((row) => text(row, "[data-discount-label]"))).toEqual([
-      "10%",
-      "Discount €10.00",
-    ]);
+    expect(rows.map((row) => text(row, "[data-discount-label]"))).toEqual(["Discount", "Discount"]);
     expect(rows.map((row) => text(row, "[data-discount-amount]"))).toEqual([
       "−\u2060€4.50",
       "−\u2060€10.00",
@@ -117,24 +114,24 @@ describe("the bill's foot", () => {
     const rows = await drawn(discountFoot(view([menuHalf, gone])));
 
     expect(rows.map((row) => text(row, "[data-discount-label]"))).toEqual([
-      "50% · Lunch menu",
-      "50% · Set menu",
+      "Discount · Lunch menu",
+      "Discount · Set menu",
     ]);
   });
 
-  it("labels a free bill or set menu Free, as the sheet does", async () => {
+  it("labels a free set menu Free, and a free bill, which is held as 100% off, Discount", async () => {
     const free = { action: "comp" as const, percentBp: null, amount: null };
     const rows = await drawn(
       discountFoot(
         view([
-          { ...tenPercent, ...free, id: "d-free" },
+          { ...tenPercent, percentBp: 10000, id: "d-free" },
           { ...menuHalf, ...free, id: "d-free-menu" },
         ]),
       ),
     );
 
     expect(rows.map((row) => text(row, "[data-discount-label]"))).toEqual([
-      "Free",
+      "Discount",
       "Free · Lunch menu",
     ]);
   });
@@ -145,13 +142,14 @@ describe("the bill's foot", () => {
     expect(rows.map((row) => row.discount.id)).toEqual(["d-eur"]);
   });
 
-  it("labels a whole-bill discount's share on a dish the surface does not draw as under a dish, naming the dish, and a dish's own discount by its value", async () => {
+  it("labels a whole-bill discount's share on a dish the surface does not draw as under a dish, naming the dish, and a dish's own discount the same way", async () => {
     const own: PendingDiscountView = { ...burgerShare, id: "d-own", origin: "given" };
     const rows = await drawn(discountFoot(view([burgerShare, own]), [], new Set()));
 
+    expect(rows.map((row) => row.discount.id)).toEqual(["d-share", "d-own"]);
     expect(rows.map((row) => text(row, "[data-discount-label]"))).toEqual([
       "Discount · Burger",
-      "Discount €1.20 · Burger",
+      "Discount · Burger",
     ]);
   });
 
@@ -365,9 +363,9 @@ describe("under a dish", () => {
 
     expect(shown).toEqual([
       ["Free", "−\u2060€12.00", "Remove €13.50 off the Burger"],
-      ["10%", "−\u2060€1.20", "Remove 10% off the Burger"],
+      ["Discount", "−\u2060€1.20", "Remove 10% off the Burger"],
       ["Free · Cheese", "−\u2060€1.50", "Remove €13.50 off the Burger"],
-      ["10% · Cheese", "−\u2060€0.15", "Remove 10% off the Burger"],
+      ["Discount · Cheese", "−\u2060€0.15", "Remove 10% off the Burger"],
     ]);
     expect(heard).toEqual(["d-free", "d-pc", "d-free", "d-pc"]);
   });
@@ -407,7 +405,7 @@ describe("under a dish", () => {
     expect(await drawn(discountsUnder(view([idle]), ["p1"], true))).toHaveLength(1);
   });
 
-  it("labels a dish's own discount by its value, as the foot labels one, and a moved share Discount; Remove names the dish", async () => {
+  it("labels a dish's own discount and a moved share Discount, and one given with Free Free; Remove names the dish", async () => {
     const own = (over: Partial<PendingDiscountView>): PendingDiscountView => ({
       ...burgerShare,
       origin: "given",
@@ -430,11 +428,11 @@ describe("under a dish", () => {
       heard((event as CustomEvent<RemoveDiscountDetail>).detail),
     );
 
-    expect(rows.map((row) => text(row, "[data-discount-label]"))).toEqual([
-      "10%",
-      "Discount €2.00",
-      "Free",
-      "Discount",
+    expect(rows.map((row) => [row.discount.id, text(row, "[data-discount-label]")])).toEqual([
+      ["d-pc", "Discount"],
+      ["d-two", "Discount"],
+      ["d-free", "Free"],
+      ["d-share", "Discount"],
     ]);
     expect(remove(rows[1]!).getAttribute("aria-label")).toBe("Remove €2.00 off the Burger");
     remove(rows[1]!).click();
@@ -570,7 +568,7 @@ describe("under a dish", () => {
       ),
     );
 
-    expect(text(row!, "[data-discount-label]")).toBe("Discount €1.20");
+    expect(text(row!, "[data-discount-label]")).toBe("Discount");
     expect(text(row!, "[data-discount-mark]")).toBe("More than the dish's price");
   });
 
@@ -600,6 +598,126 @@ describe("under a dish", () => {
   });
 });
 
+describe("the word on a discount's line", () => {
+  const onLine = (over: Partial<PendingDiscountView>): PendingDiscountView => ({
+    ...burgerShare,
+    origin: "given",
+    ...over,
+  });
+  const percent = { action: "discount_percent", percentBp: 1000, amount: null } as const;
+  const amount = { action: "discount_amount", percentBp: null, amount: "2.00" } as const;
+
+  it.each([
+    ["en", "Discount", "−\u2060€9.50", "Remove"],
+    ["es", "Descuento", "−9,50\u00a0€", "Quitar"],
+    ["ca-ES", "Descompte", "−9,50\u00a0€", "Treu"],
+    ["ca-ES-valencia", "Descompte", "−9,50\u00a0€", "Trau"],
+    ["gl-ES", "Desconto", "−9,50\u00a0€", "Retira"],
+  ])(
+    "in %s, a dish with its whole price off reads %s, %s and %s",
+    async (locale, word, off, button) => {
+      setLocale(locale);
+      const whole = onLine({
+        ...percent,
+        percentBp: 10000,
+        lines: [{ lineId: "burger", takes: "9.50" }],
+        takes: "9.50",
+      });
+      const [row] = await drawn(discountsUnder(view([whole]), ["burger"], true));
+
+      expect(text(row!, "[data-discount-label]")).toBe(word);
+      expect(text(row!, "[data-discount-amount]")).toBe(off);
+      expect(remove(row!).textContent!.trim()).toBe(button);
+    },
+  );
+
+  it.each([
+    ["a percentage", percent],
+    ["an amount", amount],
+  ])(
+    "%s reads Discount under a dish, an extra and a set menu, and at the foot",
+    async (_, given) => {
+      const bill = view([
+        onLine({ ...given, id: "d-dish" }),
+        onLine({
+          ...given,
+          id: "d-extra",
+          target: { kind: "line", lineId: "bacon" },
+          lines: [{ lineId: "bacon", takes: "1.20" }],
+        }),
+        { ...menuHalf, ...given },
+        { ...tenPercent, ...given, id: "d-bill" },
+      ]);
+      const rows = await drawn(
+        html`${discountsUnder(bill, ["burger"], true)}${discountsUnder(bill, ["bacon"], true)}
+        ${setMenuDiscountsUnder(bill, "menu-1", "Lunch menu")}${discountFoot(bill, ["menu-1"])}`,
+      );
+
+      expect(rows.map((row) => [row.discount.id, text(row, "[data-discount-label]")])).toEqual([
+        ["d-dish", "Discount"],
+        ["d-extra", "Discount"],
+        ["d-menu", "Discount"],
+        ["d-bill", "Discount"],
+      ]);
+    },
+  );
+
+  it.each([
+    [
+      "on one dish",
+      () =>
+        discountsUnder(
+          view([
+            onLine({
+              ...percent,
+              id: "d-pc",
+              lines: [{ lineId: "burger", takes: "1.45" }],
+              takes: "1.45",
+            }),
+            onLine({
+              ...amount,
+              id: "d-eur",
+              lines: [{ lineId: "burger", takes: "2.00" }],
+              takes: "2.00",
+            }),
+          ]),
+          ["burger"],
+          true,
+        ),
+      ["−\u2060€1.45", "Remove 10% off the Burger"],
+      ["−\u2060€2.00", "Remove €2.00 off the Burger"],
+    ],
+    [
+      "at the foot",
+      () => discountFoot(view([{ ...tenPercent, id: "d-pc" }, tenEuros])),
+      ["−\u2060€4.50", "Remove 10%"],
+      ["−\u2060€10.00", "Remove Discount €10.00"],
+    ],
+  ])(
+    "two discounts %s both read Discount, told apart by their amounts and spoken names, and each Remove sends its own",
+    async (_, draw, first, second) => {
+      const rows = await drawn(draw());
+      const heard: string[] = [];
+      host.addEventListener("remove-discount", (event) =>
+        heard.push((event as CustomEvent<RemoveDiscountDetail>).detail.discountId),
+      );
+      for (const row of rows) remove(row).click();
+
+      expect(
+        rows.map((row) => [
+          text(row, "[data-discount-label]"),
+          text(row, "[data-discount-amount]"),
+          remove(row).getAttribute("aria-label"),
+        ]),
+      ).toEqual([
+        ["Discount", ...first],
+        ["Discount", ...second],
+      ]);
+      expect(heard).toEqual(["d-pc", "d-eur"]);
+    },
+  );
+});
+
 describe("under a set menu", () => {
   const gone: PendingDiscountView = {
     ...menuHalf,
@@ -614,7 +732,7 @@ describe("under a set menu", () => {
     target: { kind: "set_menu", lineId: "menu-9" },
   };
 
-  it("draws a set menu's discount by its value alone, with a Remove naming the set menu", async () => {
+  it("draws a set menu's discount as Discount alone, with a Remove naming the set menu", async () => {
     const rows = await drawn(
       setMenuDiscountsUnder(
         view([menuHalf, tenPercent, burgerShare, gone]),
@@ -629,7 +747,7 @@ describe("under a set menu", () => {
 
     expect(rows.map((row) => row.discount.id)).toEqual(["d-menu"]);
     expect(rows[0]!.form).toBe("dish");
-    expect(text(rows[0]!, "[data-discount-label]")).toBe("50%");
+    expect(text(rows[0]!, "[data-discount-label]")).toBe("Discount");
     expect(text(rows[0]!, "[data-discount-amount]")).toBe("−\u2060€5.50");
     expect(remove(rows[0]!).getAttribute("aria-label")).toBe("Remove 50% off the Lunch menu");
     remove(rows[0]!).click();
@@ -646,9 +764,9 @@ describe("under a set menu", () => {
 
     expect(rows.map((row) => row.discount.id)).toEqual(["d-10", "d-gone", "d-elsewhere"]);
     expect(rows.map((row) => text(row, "[data-discount-label]"))).toEqual([
-      "10%",
-      "50% · Set menu",
-      "50% · Set menu",
+      "Discount",
+      "Discount · Set menu",
+      "Discount · Set menu",
     ]);
     expect(text(rows[1]!, "[data-discount-mark]")).toBe("No longer applies");
   });

@@ -18,8 +18,8 @@ On a parked **Counter** order, tap an unsent dish and choose **Discount**.
 The sheet shows the quantity of each extra per dish.
 
 Discounts on the whole bill and set menus appear under **Discounts** at the foot of the order.
-A dish's Free, 10% or 2.00 off shows under the
-dish. Free or a percentage off a dish also covers extras added to it later. An extra's Free or
+A dish's **Free** or **Discount** shows under the dish, with what came off.
+Free or a percentage off a dish also covers extras added to it later. An extra's Free or
 discount shows under the extra, or under its dish, followed by the extra's name. To take a
 discount off, choose **Remove** beside it before the bill is paid or printed. A dish that is free or
 has a discount of its own leaves its set menu, and the discount comes off its own price; it rejoins

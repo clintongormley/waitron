@@ -1600,9 +1600,7 @@ describe("till-app: Pay for items on a bill of their own", () => {
       expect(freePlaces).toContain(`Starter${t("set_menu.still_to_order")}`);
       expect(cakeRow?.querySelector(".amount")).toBeNull();
       const discount = view?.querySelector("till-bill-discount-row")?.shadowRoot;
-      expect(text(discount?.querySelector("[data-discount-label]"))).toBe(
-        `Discount ${money("1.00")}`,
-      );
+      expect(text(discount?.querySelector("[data-discount-label]"))).toBe("Discount");
       expect(text(discount?.querySelector("[data-discount-amount]"))).toBe("−\u2060€1.00");
       expect(discount?.querySelector("[data-discount-remove]")).toBeNull();
     } else {

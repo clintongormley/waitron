@@ -60,16 +60,23 @@ export function billDiscountsViews(): (
   };
 }
 
-/** The row's label: "10%", "Discount €10.00", "Free", or that and " · <set menu>" or
- * " · <dish>"; a whole-bill discount's share on a dish is "Discount", as under the dish. */
-function discountLabel(discount: PendingDiscountView, nameOf: BillDiscountsView["nameOf"]): string {
+/** The word a discount's row shows, never its percentage or its amount: "Free" for a dish, extra or
+ * set menu given with Free, "Discount" for any other. Free on the whole bill is held as 100% off, so
+ * it reads "Discount". */
+function discountWord(discount: PendingDiscountView): string {
+  return t(discount.action === "comp" ? "comp.free" : "bill_discount.on_dish");
+}
+
+/** `value`, or that and " · <set menu>" or " · <dish>" for a discount not on the whole bill. */
+function atFoot(
+  value: string,
+  discount: PendingDiscountView,
+  nameOf: BillDiscountsView["nameOf"],
+): string {
   if (discount.target.kind === "line") {
-    const value =
-      discount.origin === "bill_share" ? t("bill_discount.on_dish") : discountValueText(discount);
     const dish = nameOf(discount.target.lineId);
     return dish === undefined ? value : `${value} · ${dish}`;
   }
-  const value = discountValueText(discount);
   if (discount.target.kind !== "set_menu") return value;
   const lineId = discount.target.lineId;
   const menu = (lineId === null ? undefined : nameOf(lineId)) ?? t("bill_discount.set_menu");
@@ -103,7 +110,12 @@ export function discountFoot(
       (discount) =>
         html`<till-bill-discount-row
           .discount=${discount}
-          .label=${discountLabel(discount, view.nameOf)}
+          .label=${atFoot(discountWord(discount), discount, view.nameOf)}
+          .footName=${atFoot(
+            discount.origin === "bill_share" ? discountWord(discount) : discountValueText(discount),
+            discount,
+            view.nameOf,
+          )}
           .removing=${view.removing}
           .counter=${view.counter}
           .readOnly=${view.readOnly === true}
@@ -166,8 +178,7 @@ export function discountsUnder(
   if (shown.length === 0) return nothing;
   return html`${shown.map(({ discount, lineId, wholeTakes, on }) => {
     const name = view.nameOf(lineId);
-    const label =
-      discount.origin === "bill_share" ? t("bill_discount.on_dish") : discountValueText(discount);
+    const label = discountWord(discount);
     return html`<till-bill-discount-row
       form="dish"
       ?quiet=${quiet}
@@ -182,7 +193,7 @@ export function discountsUnder(
   })}`;
 }
 
-/** The discounts on the set menu `lineId`, drawn under it by their value. */
+/** The discounts on the set menu `lineId`, drawn under it. */
 export function setMenuDiscountsUnder(
   view: BillDiscountsView | null,
   lineId: string,
@@ -199,7 +210,7 @@ export function setMenuDiscountsUnder(
         form="dish"
         data-set-menu-discount
         .discount=${discount}
-        .label=${discountValueText(discount)}
+        .label=${discountWord(discount)}
         .dishName=${menuName}
         .removing=${view.removing}
         .counter=${view.counter}
@@ -282,6 +293,9 @@ export class TillBillDiscountRow extends LitElement {
 
   @property({ attribute: false }) discount!: PendingDiscountView;
   @property() label = "";
+  /** At the foot: what Remove's name says, the discount by its value, or only "Discount" for a share
+   * of an old bill's discount. */
+  @property() footName = "";
   @property({ reflect: true }) form: "foot" | "dish" = "foot";
   /** Under a sent dish, whose words are muted. */
   @property({ type: Boolean, reflect: true }) quiet = false;
@@ -300,7 +314,7 @@ export class TillBillDiscountRow extends LitElement {
   }
 
   #name(): string {
-    if (this.form !== "dish") return this.label;
+    if (this.form !== "dish") return this.footName;
     const kind = this.discount.target.kind === "set_menu" ? "set_menu" : "dish";
     const { what } = discountNames(
       { ...this.discount, discountId: this.discount.id, on: { kind, targetName: this.dishName } },

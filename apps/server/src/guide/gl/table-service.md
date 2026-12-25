@@ -21,7 +21,7 @@ Nun pedido de **Mostrador** aparcado, toca nun prato non enviado e escolle **Des
 mostra a cantidade de cada extra por prato.
 
 Os descontos da conta enteira e dos menús pechados aparecen en **Descontos**, ao pé do pedido. Debaixo de
-cada prato verás se é de balde ou se ten, por exemplo, un desconto do 10 % ou de 2,00 €. Se o prato
+cada prato verás **De balde** ou **Desconto**, se o ten, e o importe descontado. Se o prato
 é de balde ou ten un desconto porcentual, o desconto tamén se aplica aos extras que engadas despois.
 Se un extra é de balde ou ten desconto, veralo debaixo do extra ou debaixo do prato, co nome do
 extra a continuación. Para retirar un desconto, escolle **Retira** ao seu carón antes de cobrar ou

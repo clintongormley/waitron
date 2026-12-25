@@ -248,14 +248,14 @@ it("draws a set menu's discount once, under its set menu, and the bill's and a g
   expect(under.localName).toBe("till-bill-discount-row");
   expect(under.discount.id).toBe("d-menu");
   expect(under.form).toBe("dish");
-  expect(labelOf(under)).toBe("50%");
+  expect(labelOf(under)).toBe("Discount");
   expect(under.shadowRoot!.querySelector("[data-discount-remove]")).toBeNull();
   expect(menus[0]!.nextElementSibling?.localName).not.toBe("till-bill-discount-row");
 
   const foot = root.querySelector("[data-bill-discounts]")!;
   const footRows = [...foot.querySelectorAll<TillBillDiscountRow>("till-bill-discount-row")];
   expect(footRows.map((row) => row.discount.id)).toEqual(["d-bill", "d-gone"]);
-  expect(footRows.map(labelOf)).toEqual(["10%", "50% · Set menu"]);
+  expect(footRows.map(labelOf)).toEqual(["Discount", "Discount · Set menu"]);
   expect(footRows[1]!.shadowRoot!.querySelector("[data-discount-mark]")!.textContent!.trim()).toBe(
     "No longer applies",
   );
@@ -376,16 +376,16 @@ it("draws each held discount once by its dish, with charges less discounts addin
   const menus = root.querySelectorAll("[data-bill-menu]");
   expect(byId("d-sirloin").previousElementSibling).toBe(menus[0]);
   expect(byId("d-sirloin").checkVisibility()).toBe(true);
-  expect(labelOf(byId("d-sirloin"))).toBe("Discount €2.00 · Sirloin");
+  expect(labelOf(byId("d-sirloin"))).toBe("Discount · Sirloin");
   const burger = [...root.querySelectorAll("[data-bill-dish]")].find((row) =>
     row.textContent!.includes("Burger"),
   )!;
   expect(burger.nextElementSibling).toBe(byId("d-burger"));
-  expect(labelOf(byId("d-burger"))).toBe("Discount €1.00");
+  expect(labelOf(byId("d-burger"))).toBe("Discount");
   expect(byId("d-burger").nextElementSibling).toBe(byId("d-bacon"));
-  expect(labelOf(byId("d-bacon"))).toBe("Discount €0.50 · Bacon");
+  expect(labelOf(byId("d-bacon"))).toBe("Discount · Bacon");
   expect(byId("d-flan").closest("[data-bill-discounts]")).not.toBeNull();
-  expect(labelOf(byId("d-flan"))).toBe("Discount €0.70 · Flan");
+  expect(labelOf(byId("d-flan"))).toBe("Discount · Flan");
 
   const drawnCharges = [
     ...root.querySelectorAll("[data-bill-menu] > .row .amount, [data-bill-dish] .amount"),
