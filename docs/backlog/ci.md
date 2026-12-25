@@ -161,6 +161,15 @@ The screenshot does not establish when the row appeared.
 On 22 December, [#6708, Till shard 9](https://github.com/clintongormley/waitron/actions/runs/51032177874/job/157560142852)
 failed at line 501 after Back. The screenshot again shows Items with Tarta selected and
 “The card was declined.” Lane D kept the log and screenshot in receipts/a2158/dec22/finish.
+On 25 December, [#7223, Till shard 9](https://github.com/clintongormley/waitron/actions/runs/51832645607/job/160246537421)
+failed at the same lookup (line 511), with the same screenshot. Lane A kept the log and screenshots in receipts/a2374/ci-7223.
+The next full run passed it.
+
+**The Till floor case "leaves the tables where they are while the sheet is open and after it has slid
+away" failed once on CI (25 December 2026).** On #7223, [Till shard 4](https://github.com/clintongormley/waitron/actions/runs/51835392292/job/160253802552),
+`till-floor-screen.details.test.ts:754` read `[false, false, false]` where it expects three `true`.
+That pull request changes only a label in the screen. The case passed three runs on a Mac and the
+rerun of the job. The cause is open; lane A kept the log and screenshots in receipts/a2374/ci-7223.
 
 **The QR scanner's refused-decoder case has failed three times on CI (2026-11-26 and 2026-11-27)
 and in no attempt to reproduce it locally or in a Linux container.**
