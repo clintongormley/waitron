@@ -1750,13 +1750,21 @@ the receipt's last row, through the rows earlier corrections added, in order._
   reopened bill whose party Finish closed; a discount is accepted on both) → run → implement → pass → commit `-s`.
 
 **As built (25 December 2026, PR 2b-ii), where it differs from the text above:**
-- The check (`refuseDishOnEarlierReceipt`) is in the draft save route and `placeGroups`, which sends a basket
-  and a direct order, so taking a held dish back into the basket still works. A save with
-  no new line is accepted, even one that raises a quantity; sending is then refused.
+- The check (`refuseDishOnEarlierReceipt`) reads the box's clock itself and is called in four places:
+  - the draft save route (`till-draft-routes.ts`). Taking a held dish back into the basket still works, and a
+    save with no new line is accepted, even one that raises a quantity; sending is then refused.
+  - `placeGroups` (`order-group-submission.ts`), which sends a basket and a direct order.
+  - `saveHeldOrderIn` (`working-order-held-write.ts`), the Counter's save and a payment that sends its basket.
+    It refuses a line that matches no stored one; changing a stored dish, its variant too, and removing one
+    are accepted.
+  - `quoteTableOrder` (`guest-send.ts`), a guest's order from their phone, answered `bill.closed` with this code
+    as its `reason`. It is not in `tableOrderTarget`, which a guest cancelling a dish on hold also goes through.
+- The till shows the refusal's sentence at a table (`TABLE_REFUSALS`) and at the Counter (`ACTIONABLE_REFUSALS`).
 - A receipt the day close issued counts on the day the bill was opened. `reopenNeedsRectify` still goes
   by the time it was issued, so 3-i-a cannot use it to hide New order.
 - A finished table's bill was already refused `party.not_open`, so nothing was added for it.
-- Tests: `apps/server/src/reopened-earlier-receipt.test.ts`.
+- Tests: `apps/server/src/reopened-earlier-receipt.test.ts`; the guest's in `guest-send.test.ts` and
+  `guest-dish.test.ts`; the till's in `till-app-drafts-bills.test.ts` and `till-app-bill-payments.test.ts`.
 
 **PR 2b-i done when:** the tests of Tasks 2b.1 and 2b.5, and the restore-mark test ("A restore
 mark on a reopened bill", above), pass; AEAT's test service accepts
