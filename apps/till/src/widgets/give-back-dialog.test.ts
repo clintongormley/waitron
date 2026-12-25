@@ -195,6 +195,39 @@ it.each(["failed", "pending", "completed"] as const)(
   },
 );
 
+it.each([
+  ["en", "SumUp shows €17.00 already refunded.", "The order is cancelled."],
+  ["es", "En SumUp ya constan devueltos 17,00 €.", null],
+  ["ca-ES", "A SumUp ja consten 17,00 € retornats.", null],
+  ["ca-ES-valencia", "En SumUp ja consten 17,00 € retornats.", null],
+  ["gl-ES", "En SumUp xa constan devoltos 17,00 €.", null],
+  ["eu-ES", "SumUp shows 17,00 € already refunded.", null],
+])(
+  "says once in %s that SumUp already refunded a cancelled order, and no debt",
+  async (locale, said, cancelled) => {
+    setLocale(locale);
+    const api = withView({ ways: [{ ...CARD, extraLeft: "0.00" }] });
+    api.giveBack.mockResolvedValue({
+      parts: [
+        { kind: "correction", amount: "0.00", state: "failed", correctionId: "c-1", left: "17.00" },
+      ],
+      refusal: { code: "tender.refunded_elsewhere", params: { money: "17.00" } },
+      underWay: null,
+      rest: null,
+    });
+    const { el } = await mount(api, undefined, "collection-7");
+    await reason(el, "complaint");
+    await openRefundMethod(el);
+    submit(el).click();
+    await vi.waitFor(() => expect(root(el).querySelector("[data-outcome]")).not.toBeNull());
+    expect(text(root(el).querySelector("[data-outcome]"))).toBe(
+      `${said} ${cancelled ?? t("counter.collection_cancelled")}`,
+    );
+    expect(bottom(el)).toBe("");
+    expect(heading(el)).toBe(t("give_back.result_failed"));
+  },
+);
+
 it.each(["failed", "pending", "completed"] as const)(
   "reports cancellation for a %s correction without a tip",
   async (state) => {

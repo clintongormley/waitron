@@ -219,6 +219,7 @@ export const catalanCorrections = {
   "give_back.uw_stop_hint": "Es manté l’import de {amount} ja retornat. No es retorna res més.",
   "give_back.uw_cancel": "Cancel·la aquesta devolució",
   "give_back.uw_cancel_hint": "Encara no s’ha retornat res.",
+  "tender.refunded_elsewhere": "A SumUp ja consten {amount} retornats.",
   "give_back.uw_cancel_rest_hint": "Es manté el que ja s’ha retornat. No es retorna res més.",
   "give_back.uw_rest_cancelled": "S’ha cancel·lat la resta de la devolució.",
   "give_back.uw_finish_unrecorded": "Es manté l’import que ja s’ha retornat.",
@@ -572,6 +573,7 @@ export const valencianCorrections = {
   "give_back.rest":
     "Queden pendents de retornar {amount} fins que responga el proveïdor de la targeta.",
   "give_back.uw_no_cash": "Este dispositiu no pot fer devolucions en efectiu.",
+  "tender.refunded_elsewhere": "En SumUp ja consten {amount} retornats.",
   "give_back.uw_card_failed":
     "El proveïdor de la targeta no ha fet la devolució. No s’han retornat estos diners.",
   "give_back.uw_card_waiting":

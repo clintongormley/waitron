@@ -3782,3 +3782,56 @@ describe("a deposit's cash the ticket took off", () => {
     expect(second).toEqual(first);
   });
 });
+
+describe("an open refund SumUp already made", () => {
+  const RETURNED: InvoiceCorrectionView = { ...OPEN, returned: "6.05" };
+  const SAID = "SumUp shows €6.05 already refunded.";
+  const elsewhere = () => refused("tender.refunded_elsewhere", { money: "6.05" });
+  const left = (el: TillGiveBackUnderWay) => text(root(el).querySelector("[data-left]"));
+  function returnedApi(correction = RETURNED) {
+    const api = fakeApi();
+    api.getInvoiceCorrection.mockResolvedValue(correction);
+    api.closeInvoiceCorrection.mockResolvedValue({ ...correction, state: "discarded" });
+    return api;
+  }
+
+  it("says so instead of what is left, and that nothing more goes back once cancelled", async () => {
+    const { el } = await mount(RETURNED, returnedApi());
+    expect(left(el)).toBe(SAID);
+    expect(text(root(el))).not.toContain("left to refund");
+    expect(hint(el, "cancel")).toBe("Keeps what is already refunded; refunds no more.");
+  });
+
+  it("says so after the card and after cash, and once when cancelled", async () => {
+    const api = returnedApi();
+    api.refundTransaction.mockImplementationOnce(async (saleId, request) => ({
+      ...refundOf(saleId, request, "failed"),
+      returned: "6.05",
+    }));
+    api.giveInvoiceCorrectionCash.mockRejectedValueOnce(elsewhere());
+    const { el } = await mount(RETURNED, api);
+    press(el, "card");
+    await vi.waitFor(() => expect(bottom(el)).toBe(SAID));
+    await vi.waitFor(() => expect(idle(el)).toBe(true));
+    press(el, "cash");
+    await vi.waitFor(() => expect(api.giveInvoiceCorrectionCash).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expect(idle(el)).toBe(true));
+    expect(bottom(el)).toBe(SAID);
+    expect(left(el)).toBe(SAID);
+    press(el, "cancel");
+    await vi.waitFor(() => expect(outcome(el)).toBe(SAID));
+    expect(bottom(el)).toBe("");
+  });
+
+  it("says so for a cancelled order, and no debt, also once this refund is cancelled", async () => {
+    const { el } = await mount(RETURNED, returnedApi());
+    el.earlier = { collectionCancelled: true, given: [], cash: "0.00", foot: {} };
+    await el.updateComplete;
+    expect(text(root(el))).toContain("The order is cancelled.");
+    expect(text(root(el))).toContain(SAID);
+    expect(text(root(el))).not.toContain("You still owe");
+    expect(left(el)).toBe("");
+    press(el, "cancel");
+    await vi.waitFor(() => expect(outcome(el)).toBe(`${SAID} The order is cancelled.`));
+  });
+});

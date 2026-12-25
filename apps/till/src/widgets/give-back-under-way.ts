@@ -43,7 +43,7 @@ import {
   type RefundEnding,
   type RefundFoot,
 } from "./give-back-result.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, elsewhereText, t } from "../i18n/t.js";
 import { codeMessage, giveBackFilingMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { TillApi } from "../api/client.js";
@@ -568,6 +568,7 @@ export class TillGiveBackUnderWay extends LitElement {
         result.refusalReason === "provider_balance_unavailable"
           ? `${t("tender_refund.failed")} ${t("refund.provider_balance_unavailable")}`
           : t("give_back.uw_card_failed");
+    if (result.returned) this.message = elsewhereText(result.returned);
   }
   async #record(step: Terminal): Promise<void> {
     if (!step.confirmed) {
@@ -782,7 +783,7 @@ export class TillGiveBackUnderWay extends LitElement {
     return this.#money(sumOf([...amounts, ...given.map(({ amount }) => amount)]));
   }
   #nothingEarlier(): boolean {
-    return (this.earlier?.given.length ?? 0) === 0;
+    return !this.current.returned && (this.earlier?.given.length ?? 0) === 0;
   }
   #ending(correction: InvoiceCorrectionView): RefundEnding {
     return correctionEnding(
@@ -880,8 +881,8 @@ export class TillGiveBackUnderWay extends LitElement {
           .replace("{back}", () => this.#withEarlier(correction.moneyBack))
           .replace("{gross}", () => this.#withEarlier(correction.gross))}
       </p>
-      ${this.earlier?.collectionCancelled ? cancellationLines(left).map((line) => html`<p role="status">${line}</p>`) : nothing}
-      ${this.earlier?.collectionCancelled || !payout.showLeft ? nothing : html`<p data-left>${t("give_back.uw_left").replace("{amount}", () => this.#money(left))}</p>`}
+      ${this.earlier?.collectionCancelled ? cancellationLines(left, correction.returned).map((line) => html`<p role="status">${line}</p>`) : nothing}
+      ${this.earlier?.collectionCancelled || !(correction.returned || payout.showLeft) ? nothing : html`<p data-left>${correction.returned ? elsewhereText(correction.returned) : t("give_back.uw_left").replace("{amount}", () => this.#money(left))}</p>`}
       ${
         this.cashGiven === null
           ? nothing

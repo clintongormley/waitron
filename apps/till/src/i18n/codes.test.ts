@@ -2275,6 +2275,21 @@ it.each([
   );
 });
 
+it.each([
+  ["en", "SumUp shows €17.00 already refunded."],
+  ["es", "En SumUp ya constan devueltos 17,00\u00a0€."],
+  ["ca-ES", "A SumUp ja consten 17,00\u00a0€ retornats."],
+  ["ca-ES-valencia", "En SumUp ja consten 17,00\u00a0€ retornats."],
+  ["gl-ES", "En SumUp xa constan devoltos 17,00\u00a0€."],
+  // Basque has no words of its own for it.
+  ["eu-ES", "SumUp shows 17,00\u00a0€ already refunded."],
+])("names what SumUp already refunded in %s", (locale, words) => {
+  expect(codeMessage("tender.refunded_elsewhere", locale, { money: "17.00" })).toBe(words);
+  expect(codeMessage("tender.refunded_elsewhere", locale)).toBe(
+    codeMessage("server.internal", locale),
+  );
+});
+
 it("does not imply the other box's refund succeeded", () => {
   expect(codeMessage("tender.refunded_on_another_box", "en")).toBe(
     "Another box recorded a refund of this payment, so it cannot be refunded here.",

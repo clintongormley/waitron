@@ -209,4 +209,5 @@ export const galicianFindBill = {
   "tender_refund.choose": "Pagamento orixinal",
   "tender_refund.completed": "Devolvéronse os cartos. A factura orixinal non cambia.",
   "tender_refund.pending": "A devolución está pendente de confirmación.",
+  "tender.refunded_elsewhere": "En SumUp xa constan devoltos {amount}.",
 } satisfies Partial<Record<StringKey, string>>;

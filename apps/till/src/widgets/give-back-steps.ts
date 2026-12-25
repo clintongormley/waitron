@@ -606,6 +606,8 @@ function correctionLines(step: Done, fullInvoice: boolean) {
   ];
 }
 
+const returnedOf = ({ refusal }: GiveBackOutcome) =>
+  refusal?.code === "tender.refunded_elsewhere" ? String(refusal.params.money) : undefined;
 /** How a press ended, for the result layout. */
 function pressEnding(step: Done, way: GiveBackWay | undefined, fullInvoice: boolean): RefundEnding {
   const { outcome } = step;
@@ -618,7 +620,7 @@ function pressEnding(step: Done, way: GiveBackWay | undefined, fullInvoice: bool
     ...title,
     heading: waiting
       ? fill(t("give_back.waiting_amount"), { amount: money(sumOf([pending, rest])) })
-      : refundedHeading(given, step.manualConfirmed),
+      : refundedHeading(given, step.manualConfirmed, returnedOf(outcome)),
     now: [
       ...given.filter((part) => part.way === "cash").map((part) => cashToHandOver(part.amount)),
       ...(unrecorded(outcome) ? [t("give_back.not_recorded")] : []),
@@ -734,13 +736,13 @@ export function doneStep(
         .filter((part) => part.state === "failed")
         .map((part) => part.left ?? part.amount),
     );
-    ending.now.unshift(...cancellationLines(owed));
+    ending.now.unshift(...cancellationLines(owed, returnedOf(outcome)));
   }
   const body = refundResult(ending);
   const refused = pressRefusal(step);
   const said = {
     ...refused,
-    error: refusalLines(refused.error, printerRefusal(step)),
+    error: refusalLines(refused.error, printerRefusal(step)).filter((l) => l !== ending.heading),
   };
   if (!waitsForCard(outcome)) return { body, footer: endedFoot(on, said, sending) };
   return {

@@ -87,6 +87,7 @@ const PROVES_NOTHING = new Set([
   "invoice_correction.refund_pending",
   "tender.refund_in_progress",
   "tender.refund_of_advance",
+  "tender.refunded_elsewhere",
   "advance.taken_off_final_invoice",
   "clock.unconfirmed",
   "sif.allocation_invalid",

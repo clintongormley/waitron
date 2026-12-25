@@ -1327,6 +1327,23 @@ describe("a card refund sent in two parts", () => {
   );
 });
 
+describe("a refund SumUp already made", () => {
+  const elsewhere = (money: string) => ({ code: "tender.refunded_elsewhere", params: { money } });
+
+  it("is what the red line says when another part went back", async () => {
+    const el = await pressed(
+      "card-1",
+      answer([refund("10.00"), correction("0.00", "failed")], { refusal: elsewhere("15.00") }),
+    );
+    expect(await shown(el)).toMatchObject({
+      title: "Partly refunded",
+      heading: "€10.00 refunded on card ··4242",
+      details: [],
+      error: "SumUp shows €15.00 already refunded.",
+    });
+  });
+});
+
 describe("a refund still waiting", () => {
   const waiting = (rest: GiveBackRequest | null) =>
     pressed(

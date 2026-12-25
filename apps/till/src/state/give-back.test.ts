@@ -240,6 +240,18 @@ it.each([
   },
 );
 
+it("sends the card under a new id after cash was refused because SumUp already refunded it", async () => {
+  const api = fakeApi();
+  const code = "tender.refunded_elsewhere";
+  api.giveBack.mockRejectedValueOnce({ code, money: "20.00", status: 409 });
+  const session = new GiveBackSession(scope, api);
+  const cash = { ...ask, request: { ...request, way: "cash", cashInstead: true as const } };
+  await expect(session.submit("sale-1", cash)).rejects.toMatchObject({ code });
+  expect(await session.submit("sale-1", ask)).toEqual(outcome());
+  expect(sent(api, 1).request.way).toBe("card-1");
+  expect(sent(api, 1).submissionIds.refund).not.toBe(sent(api, 0).submissionIds.refund);
+});
+
 it("sends a press refused for a PIN again with the same ids once a PIN is given", async () => {
   const api = fakeApi();
   api.giveBack.mockRejectedValueOnce({ code: "authorization.not_permitted", status: 403 });

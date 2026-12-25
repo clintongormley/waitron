@@ -59,6 +59,9 @@ export function t(key: StringKey, l: string = locale): string {
 
 export { fill };
 
+export const elsewhereText = (amount: string, l = locale) =>
+  fill(t("tender.refunded_elsewhere", l), { amount: formatMoney(amount, l) });
+
 /** `message`, under the label of the `bill` it is about when it names one. */
 export function refusedOnBill(bill: string | undefined, message: string): string {
   return bill === undefined ? message : fill(t("table.refused_on_bill"), { bill, message });
