@@ -115,7 +115,7 @@ export async function releaseCollection(
   });
   const missed = unrouted.length
     ? {
-        productIds: unrouted.map((line) => line.productId!),
+        dishes: unrouted,
         refusal: mode === "manual" ? await noDefaultStation(tx, unrouted) : undefined,
       }
     : null;

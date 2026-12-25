@@ -220,6 +220,32 @@ it("names unanswered allergy information when a paid order could not be sent", (
   );
 });
 
+it.each([
+  [
+    "en",
+    "Paid order 42 was closed at the end of the day, but the kitchen was never told to prepare these dishes: Steak.",
+  ],
+  [
+    "es",
+    "El pedido pagado 42 se cerró al final del día sin que se diera a la cocina la orden de preparar estos platos: Steak.",
+  ],
+  [
+    "ca-ES",
+    "La comanda pagada 42 s’ha tancat al final de la jornada sense que s’hagi donat a la cuina l’ordre de preparar aquests plats: Steak.",
+  ],
+  [
+    "ca-ES-valencia",
+    "La comanda pagada 42 s’ha tancat al final de la jornada sense que s’haja donat a la cuina l’ordre de preparar estos plats: Steak.",
+  ],
+  [
+    "gl-ES",
+    "O pedido pagado 42 pechouse ao final do día sen que se lle dese á cociña a orde de preparar estes pratos: Steak.",
+  ],
+])("says in %s that a paid order was closed with dishes not prepared", (locale, sentence) => {
+  const params = { dishes: "Steak", orderNumber: 42, atDayClose: true };
+  expect(alertMessage("route.dish_not_sent", params, locale)).toBe(sentence);
+});
+
 it.each(["ca-ES", "ca-ES-valencia"])(
   "distinguishes routing and unanswered allergies for a paid order in %s",
   (locale) => {

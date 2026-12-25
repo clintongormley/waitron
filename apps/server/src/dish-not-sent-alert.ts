@@ -1,32 +1,38 @@
-import { eq, inArray } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import {
   isRefusal,
   NOT_NULL_VIOLATION,
-  products,
   refusalCode,
   UNIQUE_VIOLATION,
+  type workingOrderLines,
   workingOrders,
 } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { recordIncidentOnce } from "@waitron/core";
-import { AppError, saleId as brandSaleId } from "@waitron/shared";
+import { AppError, saleId as brandSaleId, staffPresentationName } from "@waitron/shared";
 import type { Logger } from "./logger.js";
 import type { OrderOrigin } from "@waitron/shared";
 import "./errors.js";
 
-/** The dishes of a paid order that could not be sent. */
+/** An order line's product, and the names the line saved for it. */
+export type NamedDish = Pick<
+  typeof workingOrderLines.$inferSelect,
+  "productId" | "name" | "variantName"
+>;
+
+/** The dishes of a paid order that the kitchen was not told to prepare. */
 export interface DishesNotSent {
-  /** In line order; a product may appear more than once. */
-  productIds: readonly string[];
+  /** In line order; a dish may appear more than once. */
+  dishes: readonly NamedDish[];
   allergyUnanswered?: true;
+  atDayClose?: true;
 }
 
 /**
- * Record one alert for a paid sale whose dishes were not sent to the kitchen, naming each dish once
- * by its staff name. Keyed by the sale, since the
- * incidents table keeps one open incident per source, device, code and sale. Called after the order
- * is settled, so it reads the label the sale froze. An alert the database refuses is logged under
- * its code instead.
+ * Record one alert for a paid sale's {@link DishesNotSent}, showing each staff name
+ * once. Keyed by the sale, since the incidents table keeps one open incident per source, device,
+ * code and sale. Called after the order is settled, so it reads the label the sale froze. An alert
+ * the database refuses is logged under its code instead.
  */
 export async function raiseDishesNotSent(
   tx: Transaction,
@@ -47,7 +53,11 @@ export async function raiseDishesNotSent(
     log?.("error", "route.dish_not_sent", {
       saleId,
       workingOrderId,
-      productIds: [...new Set(notSent.productIds)],
+      productIds: [
+        ...new Set(
+          notSent.dishes.flatMap(({ productId }) => (productId === null ? [] : [productId])),
+        ),
+      ],
       error: String(error),
     });
   }
@@ -63,12 +73,6 @@ async function recordDishesNotSent(
   notSent: DishesNotSent,
   now: Date,
 ): Promise<void> {
-  const ids = [...new Set(notSent.productIds)];
-  const rows = await tx
-    .select({ id: products.id, name: products.name })
-    .from(products)
-    .where(inArray(products.id, ids));
-  const nameOf = new Map(rows.map((row) => [row.id, row.name]));
   const [order] = await tx
     .select({ orderNumber: workingOrders.orderNumber, label: workingOrders.label })
     .from(workingOrders)
@@ -77,11 +81,12 @@ async function recordDishesNotSent(
     origin: cfg.origin,
     saleId: brandSaleId(saleId),
     error: new AppError("route.dish_not_sent", {
-      dishes: ids.map((id) => nameOf.get(id) || id).join(", "),
+      dishes: [...new Set(notSent.dishes.map(staffPresentationName))].join(", "),
       workingOrderId,
       orderNumber: order!.orderNumber,
       orderLabel: order!.label,
       ...(notSent.allergyUnanswered ? { allergyUnanswered: true } : {}),
+      ...(notSent.atDayClose ? { atDayClose: true } : {}),
     }),
     severity: "error",
     detectedAt: now,
