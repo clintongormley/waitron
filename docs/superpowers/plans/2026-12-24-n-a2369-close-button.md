@@ -471,17 +471,17 @@ as a full invoice shows the same box above **Close and print** and **Close and e
    payments could not be read, it is not offered.
 3. **The customer page**, opened from the box or from **⋮**, offers Receipt instead on a paid table bill only where the box does. A bill with
    money left to pay keeps the page as it was.
-4. **Change saves at once**, as a table always has. After that save, or Receipt instead, the closing buttons stay grey until the bill and its
-   dishes have been read again. Before, the till read only the bill, and a bill brought to 0.00 by a discount showed **Pay** at its full price.
+4. **Change saves at once**, as a table always has. After that save, or Receipt instead, the closing buttons stay grey until the bill has been
+   read again, and its dishes too after Receipt instead above the buttons or a save with no answer. Before, the till read only the bill, and a bill brought to 0.00 by a discount showed **Pay** at its full price.
 5. **A till that may not take orders** shows the customer only, and only the way the invoice is already saved for. Before, it offered both,
    and the box refused the one not saved.
-6. **A discounted bill that still owes** keeps its amount on **Pay** after its customer is changed, or after an invoice choice saved inside
-   Pay. Before, the till read the bill again but not its dishes, and showed the dishes' full price until the next read (added 25 December,
-   cleared by the watcher at 18:55 for the changed customer; the choice saved inside Pay came from the review).
+6. **A discounted bill that still owes** keeps its amount on **Pay** after its customer is changed. Before, the till read the bill again but
+   not its dishes, and showed the dishes' full price until the next read (added 25 December, cleared by the watcher at 18:55). After an
+   invoice choice saved inside Pay the till now reads the dishes at once too; the full price can still show until they arrive (from the review).
 7. **While a save or a close is out**, the bill's closing buttons stay grey, also after a visit to another bill, and a second change to that
-   bill does nothing (from the review).
+   bill does nothing. **Finish table** does not close a bill while its invoice change is being saved (from the review).
 
-**Print the bill** and **Finish table** do not change.
+**Print the bill** does not change, nor does **Finish table** beyond point 7.
 
 Design rule change: a table's paid bill that closes as a full invoice shows the same invoice box above its closing buttons as the Counter
 does. On such a bill the customer page offers Receipt instead only where the box does.
@@ -493,6 +493,7 @@ files:
 - apps/server/src/bill-payments.card.test.ts
 - apps/server/src/guide/*/table-service.md
 - apps/till/src/screens/counter-paid-bill.ts
+- apps/till/src/screens/finish-paid-bills.ts
 - apps/till/src/screens/table-order-dock.ts
 - apps/till/src/screens/table-paid-bill.ts
 - apps/till/src/screens/till-invoice-recipient.ts
