@@ -352,8 +352,7 @@ tarjeta o un importe, como 80,52. También sirven el nombre y el teléfono de un
 
 Al escribir, se busca en todas las fechas y el botón debajo de la búsqueda indica **Cualquier fecha**.
 Para buscar solo en ciertos días, elígelos con ese botón o elige **Desde / Hasta** e introduce ambas
-fechas. Tu elección se mantiene al escribir. Justo después de arrancar el servidor, es posible que solo
-se busque en las ventas de hoy. En ese caso, el botón indica **Hoy**.
+fechas. Tu elección se mantiene al escribir.
 
 Un número encuentra primero el pedido, el ticket o la factura con ese número exacto. Si escribes dos
 cifras o más, también encuentra los números más largos que empiezan por ellas: 118 encuentra el pedido 1187.
@@ -1927,8 +1926,8 @@ Para cancelar un pedido de recogida ya pagado antes de entregarlo, ábrelo y eli
 
 Si falla la devolución a la tarjeta, el pedido sigue cancelado. En **Avisos** del panel
 verás el número de pedido y cuánto queda por devolver. En la caja, abre
-**Buscar cuenta o ticket** y busca el ticket por número de pedido. Incluye la fecha
-del ticket en la búsqueda. Comprueba el saldo antes de devolverlo.
+**Buscar cuenta o ticket** y busca el ticket por número de pedido.
+Comprueba la fecha del ticket y el saldo antes de devolverlo.
 Si ya hay una devolución en curso, ábrela en la franja de devoluciones de arriba para terminarla.
 
 Para retomar el pedido de un compañero, busca en **Aparcados** aquí o en **Todas las zonas**.

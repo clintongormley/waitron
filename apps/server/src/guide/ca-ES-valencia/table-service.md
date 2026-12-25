@@ -337,8 +337,7 @@ número de comanda, de tiquet o de factura, les quatre últimes xifres d’una t
 
 Quan escrius, es busca en totes les dates i el botó de davall de la busca indica **Qualsevol data**. Per a
 buscar només en uns dies concrets, tria’ls amb este botó o tria **Des de / Fins a** i introduïx les dos
-dates. La teua tria es manté quan escrius. Just després d’arrencar el servidor, és possible que només es
-busque en les vendes de hui. En eixe cas, el botó indica **Hui**.
+dates. La teua tria es manté quan escrius.
 
 Un número troba primer la comanda, el tiquet o la factura amb eixe número exacte. Si escrius dos xifres o
 més, també troba els números més llargs que comencen així: 118 troba la comanda 1187.
@@ -1968,8 +1967,8 @@ Per a cancel·lar una comanda de recollida ja pagada abans de lliurar-la, obri-l
 
 Si falla la devolució a la targeta, la comanda continua cancel·lada. En **Avisos** del tauler
 voràs el número de comanda i quant queda per retornar. A la caixa, obri
-**Busca un compte o tiquet** i busca el tiquet pel número de comanda. Inclou la data
-del tiquet en la busca. Comprova el saldo abans de retornar-lo.
+**Busca un compte o tiquet** i busca el tiquet pel número de comanda.
+Comprova la data del tiquet i el saldo abans de retornar-lo.
 Si ja hi ha una devolució en curs, obri-la en la franja de devolucions de dalt per a acabar-la.
 
 Per a reprendre la comanda d’un company, busca-la en **Aparcades**, ací o en **Totes les zones**.

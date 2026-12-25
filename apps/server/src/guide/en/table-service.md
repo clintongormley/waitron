@@ -335,8 +335,7 @@ last four digits of a card or an amount, such as 80.52. The name and phone on a 
 
 When you type, it looks at every date, and the button under the search reads **Any date**. To look at
 certain days only, choose them from that button, or choose **From / To** and enter both dates. Your
-choice stays when you type. Just after the box starts, a search may cover only today's sales. The button
-then reads **Today**.
+choice stays when you type.
 
 A number finds the order, receipt or invoice with exactly that number first. If you type two digits or
 more, it also finds longer numbers that start with them: 118 finds order 1187.
@@ -1830,8 +1829,8 @@ To cancel a paid collection before handover, open the order and choose **⋮** �
 
 If the card refund fails, the order stays cancelled. **Alerts** on the Dashboard
 shows the order number and how much is left to refund. On the till, open
-**Find a bill or receipt** and search for the receipt by order number. Include
-the receipt date in your search. Check the balance before you refund it.
+**Find a bill or receipt** and search for the receipt by order number.
+Check the receipt's date and balance before you refund it.
 If a refund is already under way, open it from the refunds strip at the top of the list to finish it.
 
 To pick up a colleague’s order, look under **Parked** here or in **All zones**.

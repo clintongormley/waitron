@@ -379,8 +379,7 @@ tarxeta ou un importe, por exemplo 80,52. Tamén serven o nome e o teléfono dun
 
 Cando escribes, búscase en todas as datas e no botón baixo o campo de busca aparece **Calquera data**. Para
 buscar só nuns días concretos, escólleos con ese botón ou escolle **Desde / Ata** e introduce as dúas datas.
-A túa escolla mantense cando escribes. Xusto despois de arrincar o servidor, é posible que só se busque nas
-vendas de hoxe. Nese caso, no botón aparece **Hoxe**.
+A túa escolla mantense cando escribes.
 
 Un número atopa primeiro o pedido, o tícket ou a factura con ese número exacto. Se escribes dous díxitos ou
 máis, tamén atopa os números máis longos que comezan así: 118 atopa o pedido 1187.
@@ -1986,8 +1985,8 @@ Para cancelar un pedido de recollida xa pagado antes de entregalo, ábreo e esco
 
 Se falla a devolución á tarxeta, o pedido segue cancelado. En **Avisos** do panel
 verás o número de pedido e canto queda por devolver. Na caixa, abre
-**Busca unha conta ou tícket** e busca o tícket polo número de pedido. Inclúe a data
-do tícket na busca. Comproba o saldo antes de devolvelo.
+**Busca unha conta ou tícket** e busca o tícket polo número de pedido.
+Comproba a data do tícket e o saldo antes de devolvelo.
 Se xa hai unha devolución en curso, ábrea na franxa de devolucións da parte superior para rematala.
 
 Para retomar o pedido dun compañeiro, búscao en **Aparcados** aquí ou en **Todas as zonas**.
