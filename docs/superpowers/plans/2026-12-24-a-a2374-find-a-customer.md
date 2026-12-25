@@ -183,7 +183,7 @@ Root guards: `english-only`, `product-file-size`, `staff-catalogues`, `classific
 ```
 Land-check:
 product: 900-1050
-tests: 2000-2350
+tests: 2000-2450
 files:
 - packages/shared/src/word-search*.ts
 - packages/shared/src/party-name*.ts
@@ -217,6 +217,7 @@ files:
 - apps/dashboard/src/i18n/alert-messages.ts
 - docs/developers/design-system.md
 - docs/developers/testing-guide.md
+- scripts/corrective-sums.test.ts
 - docs/superpowers/plans/2026-12-24-a-a2374-find-a-customer.md
 - docs/superpowers/specs/2026-12-24-a2374-find-a-customer-design.md
 ```
