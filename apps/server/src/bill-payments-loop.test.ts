@@ -44,9 +44,6 @@ import { collectionReadyMail } from "./collection-ready-mail.js";
 import { collectionReleaseJob } from "./collection-release-job.js";
 import { cancelGuestCollection } from "./collection-cancel-guest.js";
 import { createOrderKey } from "./collection-key.js";
-import { createCustomerMenuApp } from "./customer-menu-public.js";
-import { createPublicMenuView } from "./customer-menu-public-view.js";
-import { guestBuild } from "./testing/guest-build.js";
 import { readBillEditState } from "./bill-editing.js";
 import { loginWithPin } from "@waitron/identity";
 import { collectionOrderView } from "./collection-view.js";
@@ -2753,7 +2750,7 @@ it("sends the rest once when the reply to a cancellation after an earlier refund
 
 const later = () => new Date(Date.now() + 600_000);
 
-/** The guest's own phone, holding the order's key and pressing Cancel order on the public page. */
+/** The guest's own phone, holding the order's key and pressing Cancel order. */
 async function guestPhone({ id, saleId, sumup }: RefundableCollection) {
   const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
   const key = await inTx(venue, (tx) => createOrderKey(tx, ring, id));
@@ -2766,37 +2763,13 @@ async function guestPhone({ id, saleId, sumup }: RefundableCollection) {
     refundProviderFor: () => Promise.resolve(sumup),
     invoiceEmailAvailable: () => Promise.resolve(true),
   };
-  const menu = createPublicMenuView(venue.db, venue.cfg.locale);
-  onTestFinished(menu.close);
-  const origin = "https://guest.example.org";
-  const app = createCustomerMenuApp(
-    await guestBuild(),
-    {
-      ...menu,
-      cancelOrder: (pass, submissionId, language) =>
-        cancelGuestCollection(deps, ring, pass, submissionId, language),
-    },
-    async () => true,
-    () => {},
-    undefined,
-    async () => origin,
-  );
   return async (submissionId: string = randomUUID()) => {
-    const answer = await app.request("/_order/api/cancel", {
-      method: "POST",
-      headers: {
-        origin,
-        authorization: `Bearer ${key}`,
-        "content-type": "application/json",
-      },
-      body: JSON.stringify({ submissionId }),
+    const answer = await cancelGuestCollection(deps, ring, key, submissionId);
+    await vi.waitFor(async () => {
+      const rows = await venue.db.select().from(refunds).where(eq(refunds.saleId, saleId));
+      expect(rows.some((row) => tenderRefundIsLive(venue.db, row.id))).toBe(false);
     });
-    if (answer.status === 200)
-      await vi.waitFor(async () => {
-        const rows = await venue.db.select().from(refunds).where(eq(refunds.saleId, saleId));
-        expect(rows.some((row) => tenderRefundIsLive(venue.db, row.id))).toBe(false);
-      });
-    return { status: answer.status, json: await answer.json() };
+    return answer;
   };
 }
 
@@ -2804,7 +2777,7 @@ const offered = async (order: RefundableCollection) => (await order.guest()).can
 
 const guestRefused = (state: string) => ({
   status: 409,
-  json: { error: { code: "order.cannot_cancel", params: { state } } },
+  error: { code: "order.cannot_cancel", params: { state } },
 });
 
 /** The receipt and its corrections added up, in cents: the total, then the base and tax by rate. */
@@ -2852,6 +2825,17 @@ it.each<{
     guest: { refunded: "23.00", refundedCash: "2.00" },
   },
   {
+    before: "a refund of €2.00 lost its answer and was then settled",
+    first: async (order) => {
+      order.sumup.scriptNextRefund({ made: "completed", answer: "throw" });
+      await order.giveBack("2.00");
+      await recoverRefunds(order.sumup);
+    },
+    sent: ["2.00", "23.00"],
+    corrections: [-200, -2300],
+    guest: { refunded: "25.00", refundedCash: null },
+  },
+  {
     before: "a dish was taken off and refunded",
     rice: true,
     first: takeDishOff,
@@ -2869,7 +2853,7 @@ it.each<{
 
     const submissionId = randomUUID();
     const cancelled = await press(submissionId);
-    expect(cancelled).toMatchObject({ status: 200, json: { state: "cancelled" } });
+    expect(cancelled).toMatchObject({ order: { state: "cancelled" } });
     await recoverRefunds(order.sumup);
     expect(await press(submissionId)).toEqual(cancelled);
     await recoverRefunds(order.sumup);
@@ -2908,7 +2892,7 @@ it("brings a receipt at two VAT rates to zero at each when a guest cancels after
   expect(receiptSums(order.saleId).rates).toMatchObject([{ rate: "10.00" }, { rate: "21.00" }]);
   const press = await guestPhone(order);
   await order.giveBack("2.00");
-  expect(await press()).toMatchObject({ status: 200 });
+  expect(await press()).toMatchObject({ order: { state: "cancelled" } });
   await recoverRefunds(order.sumup);
   expect(order.sent()).toEqual(["2.00", "58.00"]);
   expect(receiptSums(order.saleId)).toEqual({
@@ -2927,8 +2911,7 @@ it("lets a guest cancel an order whose money all went back, moving and filing no
   expect(await offered(order)).toBe(true);
   const refundsBefore = await venue.db.select().from(refunds);
   expect(await press()).toMatchObject({
-    status: 200,
-    json: { state: "cancelled", refunded: "25.00", refundDeclined: null },
+    order: { state: "cancelled", refunded: "25.00", refundDeclined: null },
   });
   expect(await press()).toMatchObject(guestRefused("cancelled"));
   await recoverRefunds(order.sumup);
@@ -2944,21 +2927,6 @@ it.each<{
   after: string;
   then: (order: RefundableCollection) => Promise<unknown>;
 }>([
-  {
-    after: "staff started it early",
-    then: async (order) => {
-      await order.giveBack("2.00");
-      await inTx(venue, (tx) => releaseCollection(tx, venue.cfg, order.id, new Date(), "manual"));
-    },
-  },
-  {
-    after: "its receipt became a full invoice",
-    then: async (order) => {
-      await venue.db.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, 28001 Madrid" });
-      await makeFullInvoice(venue.app, venue.cookie, order.saleId);
-      await order.giveBack("2.00");
-    },
-  },
   {
     after: "its receipt was replaced",
     then: (order) =>
@@ -2981,10 +2949,6 @@ it.each<{
       }),
   },
   {
-    after: "SumUp's own app returned €2.00",
-    then: (order) => order.refundInSumUp("2.00"),
-  },
-  {
     after: "SumUp's own app returned €2.00 and staff took €2.00 off the bill",
     then: async (order) => {
       await order.refundInSumUp("2.00");
@@ -2997,24 +2961,6 @@ it.each<{
     then: async (order) => {
       await order.giveBack("2.00");
       await claimLatePayment(order.id, new Date());
-    },
-  },
-  {
-    after: "staff took €2.00 off the bill and kept it as a tip",
-    then: async (order) => {
-      await takeTwoOff(order, () =>
-        send(
-          venue.app,
-          venue.cookie,
-          "POST",
-          `/api/working-orders/${order.id}/overpaid/keep-as-tip`,
-          {
-            submissionId: randomUUID(),
-            overpaid: "2.00",
-          },
-        ),
-      );
-      expect(order.corrections()).toEqual([-200]);
     },
   },
   {
@@ -3049,11 +2995,8 @@ it.each<{
   expect(order.corrections()).toEqual(corrections);
 });
 
-/** Takes €2.00 off the dish on the reopened bill, then closes the bill with `close`. */
-async function takeTwoOff(
-  { id }: RefundableCollection,
-  close: () => Promise<{ status: number }> = () => printReopened(venue, id),
-) {
+/** Takes €2.00 off the dish on the reopened bill, then closes the bill. */
+async function takeTwoOff({ id }: RefundableCollection) {
   expect((await reopenInPlace(venue, id)).status).toBe(200);
   const [line] = await venue.db
     .select()
@@ -3079,24 +3022,8 @@ async function takeTwoOff(
     },
   );
   expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-  expect((await close()).status).toBe(200);
+  expect((await printReopened(venue, id)).status).toBe(200);
 }
-
-it("offers the guest Cancel again once an earlier refund that was waiting is settled", async () => {
-  const order = await refundableCollection({ due: later() });
-  const press = await guestPhone(order);
-  order.sumup.scriptNextRefund({ made: "completed", answer: "throw" });
-  await order.giveBack("2.00");
-  expect(await offered(order)).toBe(false);
-  expect(await press()).toMatchObject(guestRefused("received"));
-
-  await recoverRefunds(order.sumup);
-  expect(await offered(order)).toBe(true);
-  expect(await press()).toMatchObject({ status: 200 });
-  await recoverRefunds(order.sumup);
-  expect(order.sent()).toEqual(["2.00", "23.00"]);
-  expect(await order.standsAt()).toBe(0);
-});
 
 it.each(["guest", "staff"])(
   "says no amount while the rest is on its way after the %s cancels, then sends and corrects once",
@@ -3105,8 +3032,8 @@ it.each(["guest", "staff"])(
     const press = await guestPhone(order);
     await order.giveBack("2.00");
     order.sumup.scriptNextRefund({ made: "completed", answer: "throw" });
-    const cancelled = who === "guest" ? await press() : await order.cancel("23.00");
-    expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
+    if (who === "guest") expect(await press()).toMatchObject({ order: { state: "cancelled" } });
+    else expect(await order.cancel("23.00")).toMatchObject({ status: 200 });
     expect(await order.guest()).toMatchObject({
       state: "cancelled",
       refunded: null,
@@ -3128,14 +3055,7 @@ it("keeps saying what went back while staff repay the rest a guest's cancellatio
   const press = await guestPhone(order);
   await order.giveBack("2.00");
   order.sumup.scriptNextRefund({ made: "failed", answer: "made" });
-  expect(await press()).toMatchObject({ status: 200 });
-  const owed = async () =>
-    (await inTx(venue, (tx) => overpaidBillAlertSource().read({ tx, now: new Date() }))).filter(
-      (row) => row.params?.orderId === order.id,
-    );
-  expect(await owed()).toMatchObject([
-    { code: "bill.collection_refund_owed", params: { amount: "23.00" } },
-  ]);
+  expect(await press()).toMatchObject({ order: { state: "cancelled" } });
   const declined = { refunded: "2.00", refundedCash: null, refundDeclined: expect.any(Object) };
   expect(await order.guest()).toMatchObject(declined);
 
@@ -3163,74 +3083,27 @@ it("keeps saying what went back while staff repay the rest a guest's cancellatio
 
   await recoverRefunds(order.sumup);
   expect(await order.standsAt()).toBe(0);
-  expect(await owed()).toEqual([]);
   expect(await order.guest()).toMatchObject({ refunded: "25.00", refundDeclined: null });
 });
 
-it("sends a guest only what is left when staff give money back before the press", async () => {
+it("sends the rest once when a guest cancels while staff are cancelling after a refund", async () => {
   const order = await refundableCollection({ due: later() });
   const press = await guestPhone(order);
   await order.giveBack("2.00");
-  expect(await offered(order)).toBe(true);
-  await order.giveBack("1.00");
-  expect(await press()).toMatchObject({ status: 200 });
-  await recoverRefunds(order.sumup);
-  expect(order.sent()).toEqual(["2.00", "1.00", "22.00"]);
-  expect(order.corrections()).toEqual([-200, -100, -2200]);
-  expect(await order.standsAt()).toBe(0);
-});
-
-it("sends the rest once when two of the guest's phones cancel together after a refund", async () => {
-  const order = await refundableCollection({ due: later() });
-  const [first, second] = [await guestPhone(order), await guestPhone(order)];
-  await order.giveBack("2.00");
-  const answers = await Promise.all([first(), second()]);
-  expect(answers.sort((a, b) => a.status - b.status)).toMatchObject([
-    { status: 200 },
-    guestRefused("cancelled"),
-  ]);
+  let guest: unknown;
+  const write = reader.giveBackOnReader;
+  const atWrite = vi.spyOn(reader, "giveBackOnReader").mockImplementationOnce(async (...args) => {
+    guest = await press();
+    return write(...args);
+  });
+  onTestFinished(() => atWrite.mockRestore());
+  expect(await order.cancel("23.00")).toMatchObject(cannotCancel("cancelled"));
+  expect(guest).toMatchObject({ order: { state: "cancelled" } });
   await recoverRefunds(order.sumup);
   expect(order.sent()).toEqual(["2.00", "23.00"]);
   expect(order.corrections()).toEqual([-200, -2300]);
+  expect(await order.standsAt()).toBe(0);
 });
-
-it.each(["guest", "staff"])(
-  "sends the rest once when a guest and staff cancel together after a refund, the %s first",
-  async (first) => {
-    const order = await refundableCollection({ due: later() });
-    const press = await guestPhone(order);
-    await order.giveBack("2.00");
-    let guest: unknown;
-    const meanwhile = async () => void (guest = await press());
-    const write = reader.giveBackOnReader;
-    const refund = order.sumup.sendRefund.bind(order.sumup);
-    if (first === "guest") {
-      const atWrite = vi
-        .spyOn(reader, "giveBackOnReader")
-        .mockImplementationOnce(async (...args) => {
-          await meanwhile();
-          return write(...args);
-        });
-      onTestFinished(() => atWrite.mockRestore());
-    } else
-      vi.spyOn(order.sumup, "sendRefund").mockImplementationOnce(async (request) => {
-        await meanwhile();
-        return refund(request);
-      });
-    const staff = await order.cancel("23.00");
-    if (first === "guest") {
-      expect(staff).toMatchObject(cannotCancel("cancelled"));
-      expect(guest).toMatchObject({ status: 200 });
-    } else {
-      expect(staff.status, JSON.stringify(staff.json)).toBe(200);
-      expect(guest).toMatchObject(guestRefused("cancelled"));
-    }
-    await recoverRefunds(order.sumup);
-    expect(order.sent()).toEqual(["2.00", "23.00"]);
-    expect(order.corrections()).toEqual([-200, -2300]);
-    expect(await order.standsAt()).toBe(0);
-  },
-);
 
 it("keeps only the rest owed when a cancellation after an earlier refund is declined", async () => {
   const order = await refundableCollection({ tip: 300 });

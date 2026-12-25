@@ -87,9 +87,10 @@ export async function stopCollection(
   await stopDepartureKitchen(tx, cfg, [orderId], personId, true);
 }
 
-/** The order a guest may still cancel, with what is `left` to give back in cents, or null. As strict
- * as the trigger `sales_customer_correction_insert`: a cancellation it allowed and the trigger
- * refused would send the money back and leave the receipt uncorrected. */
+/** The order a guest may still cancel, with what is `left` to give back in cents, or null. Must
+ * refuse whatever the trigger `sales_customer_correction_insert` would, except VAT by rate, which
+ * the correction's own split settles: a correction refused after the money went back leaves the
+ * receipt uncorrected. */
 export async function guestCancellationCandidate(tx: Transaction, orderId: string, now: Date) {
   const candidate = cancellationCandidate(
     tx,
@@ -113,7 +114,6 @@ export async function guestCancellationCandidate(tx: Transaction, orderId: strin
   const tender = (await readRefundableTenders(tx, receipt)).find(
     (row) => row.tenderId === candidate.tenderId,
   );
-  if (tender && decimalToCents(decimal(tender.tipRemaining)) !== 0) return null;
   const left = tender ? decimalToCents(decimal(tender.appliedRemaining)) : 0;
   if (candidate.refunded + left !== candidate.total || !(await wouldCancel(tx, receipt, left)))
     return null;
