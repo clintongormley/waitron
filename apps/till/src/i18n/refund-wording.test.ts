@@ -218,6 +218,16 @@ describe("Devolución names the receipt's action in Spanish", () => {
   });
 });
 
+it.each([
+  ["en-GB", "Check that the customer has their {amount} in cash."],
+  ["es-ES", "Comprueba que el cliente ha recibido {amount} en efectivo."],
+  ["ca-ES", "Comprova que el client ha rebut {amount} en efectiu."],
+  ["ca-ES-valencia", "Comprova que el client ha rebut {amount} en efectiu."],
+  ["gl-ES", "Comproba que o cliente recibiu {amount} en efectivo."],
+])("asks in %s to check the customer has cash the box had already paid", (locale, line) => {
+  expect(t("give_back.uw_cash_check", locale)).toBe(line);
+});
+
 describe("the Refund window's titles that share a phone's bar with the back link", () => {
   it.each([
     ["es-ES", "give_back.result_waiting", "Por devolver"],

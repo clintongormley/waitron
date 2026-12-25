@@ -412,7 +412,7 @@ describe("A737 post-invoice refund integration", () => {
       );
     });
 
-    it("offers Refund for a lost last cash part once nothing is left, says to give the customer the cash, and then offers it no more", async () => {
+    it("offers Refund for a lost last cash part once nothing is left, says to check that the customer has the cash, and then offers it no more", async () => {
       const ended = {
         ...UNDER_WAY,
         state: "filed",
@@ -461,7 +461,7 @@ describe("A737 post-invoice refund integration", () => {
             .shadowRoot!.querySelector("till-give-back-under-way")
             ?.shadowRoot!.querySelector("[data-outcome]")?.textContent ?? "",
         );
-      await vi.waitFor(() => expect(outcome()).toContain(spaced(cashToHandOver("4.00"))));
+      await vi.waitFor(() => expect(outcome()).toContain(spaced(cashToHandOver("4.00", true))));
       expect(giveInvoiceCorrectionCash.mock.calls[1]).toEqual(
         giveInvoiceCorrectionCash.mock.calls[0],
       );

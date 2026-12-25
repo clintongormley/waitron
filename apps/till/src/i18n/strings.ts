@@ -367,6 +367,7 @@ export const en = {
   "give_back.cancellation_number": "Cancellation invoice {number}",
   "give_back.uw_back": "{back} refunded so far, of {gross}.",
   "give_back.uw_cash_given": "Give the customer {amount} in cash.",
+  "give_back.uw_cash_check": "Check that the customer has their {amount} in cash.",
   "give_back.uw_no_cash": "This device cannot refund cash.",
   "give_back.uw_card_unread": "The card's payment could not be read, so nothing was sent.",
   "give_back.uw_card_changed":
@@ -3535,6 +3536,7 @@ export const es: Record<StringKey, string> = {
   "give_back.cancellation_number": "Factura de anulación {number}",
   "give_back.uw_back": "Devueltos {back} hasta ahora, de {gross}.",
   "give_back.uw_cash_given": "Da al cliente {amount} en efectivo.",
+  "give_back.uw_cash_check": "Comprueba que el cliente ha recibido {amount} en efectivo.",
   "give_back.uw_no_cash": "Este dispositivo no puede devolver en efectivo.",
   "give_back.uw_card_unread":
     "No se pudo cargar el pago con tarjeta, así que no se ha enviado nada.",

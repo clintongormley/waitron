@@ -6145,11 +6145,13 @@ describe("reopened after the answer to a refund's last part was lost", () => {
     return api;
   }
 
-  it("after a lost last cash part, says to give the customer the cash, once", async () => {
+  it("after a lost last cash part, says to check that the customer has the cash, once", async () => {
     const api = await lostLast("cash");
     const { el } = await mount(api);
     await vi.waitFor(() =>
-      expect(outcome(el)).toContain("€6.00 refunded Give the customer €4.00 in cash."),
+      expect(outcome(el)).toContain(
+        "€6.00 refunded Check that the customer has their €4.00 in cash.",
+      ),
     );
     expect(heading(el)).toBe("Refunded");
     const [first, again] = api.giveInvoiceCorrectionCash.mock.calls;
@@ -6238,23 +6240,27 @@ describe("reopened after the answer to a refund's last part was lost", () => {
     return api;
   }
 
-  it("says to give the customer the cash though a lost card part gets no answer again, and keeps the card part", async () => {
+  it("says to check that the customer has the cash though a lost card part gets no answer again, and keeps the card part", async () => {
     const api = await lostBoth();
     api.refundTransaction.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     const { el } = await mount(api);
-    await vi.waitFor(() => expect(outcome(el)).toContain("Give the customer €4.00 in cash."));
+    await vi.waitFor(() =>
+      expect(outcome(el)).toContain("Check that the customer has their €4.00 in cash."),
+    );
     await vi.waitFor(() => expect(api.refundTransaction).toHaveBeenCalledTimes(2));
     await vi.waitFor(() => expect(root(el).querySelector("wt-dialog")!.dismissible).toBe(true));
-    expect(outcome(el)).toContain("Give the customer €4.00 in cash.");
+    expect(outcome(el)).toContain("Check that the customer has their €4.00 in cash.");
     expect(cashSaved()).toBeNull();
     expect(refundsOn(api).read("sale-1")).not.toBeNull();
   });
 
-  it("says to give the customer the cash when a lost card part is answered too", async () => {
+  it("says to check that the customer has the cash when a lost card part is answered too", async () => {
     const api = await lostBoth();
     const { el } = await mount(api);
     await vi.waitFor(() => expect(refundsOn(api).read("sale-1")).toBeNull());
-    await vi.waitFor(() => expect(outcome(el)).toContain("Give the customer €4.00 in cash."));
+    await vi.waitFor(() =>
+      expect(outcome(el)).toContain("Check that the customer has their €4.00 in cash."),
+    );
     expect(cashSaved()).toBeNull();
   });
 
@@ -6311,7 +6317,9 @@ describe("reopened after the answer to a refund's last part was lost", () => {
     expect(cashSaved()).not.toBeNull();
 
     inUnderWay(el, "[data-choice=check]")!.click();
-    await vi.waitFor(() => expect(outcome(el)).toContain("Give the customer €4.00 in cash."));
+    await vi.waitFor(() =>
+      expect(outcome(el)).toContain("Check that the customer has their €4.00 in cash."),
+    );
     expect(cashSaved()).toBeNull();
   });
 

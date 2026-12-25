@@ -203,6 +203,7 @@ export const catalanCorrections = {
   "give_back.cancellation_number": "Factura d’anul·lació {number}",
   "give_back.uw_back": "S’han retornat {back} d’un total de {gross}.",
   "give_back.uw_cash_given": "Dona {amount} en efectiu al client.",
+  "give_back.uw_cash_check": "Comprova que el client ha rebut {amount} en efectiu.",
   "give_back.uw_no_cash": "Aquest dispositiu no pot fer devolucions en efectiu.",
   "give_back.uw_card_unread": "No s’ha pogut carregar el pagament amb targeta. No s’ha enviat res.",
   "give_back.uw_card_changed":

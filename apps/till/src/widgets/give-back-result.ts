@@ -119,9 +119,12 @@ export function refundedHeading(parts: readonly GivenBack[], confirmed = false, 
   );
 }
 
-/** Tells staff to hand over the cash a payout just gave back. */
-export const cashToHandOver = (amount: string) =>
-  fill(t("give_back.uw_cash_given"), { amount: money(amount) });
+/** Tells staff to hand over the cash a payout just gave back or, when the box answered that it had
+ * already paid it, to check the customer has it. */
+export const cashToHandOver = (amount: string, replayed = false) =>
+  fill(t(replayed ? "give_back.uw_cash_check" : "give_back.uw_cash_given"), {
+    amount: money(amount),
+  });
 
 export function cancellationLines(left: string, returned?: string) {
   const lines = [t("counter.collection_cancelled")];
@@ -141,11 +144,11 @@ export interface EarlierPress {
 }
 
 /** How a correction under way ended. `cash` is what this window's cash presses gave of it: all of
- * them together, and the last when it is what ended it. */
+ * them together, and the last when it is what ended it, `replayed` when the box had already paid it. */
 export function correctionEnding(
   correction: InvoiceCorrectionView,
   earlier: EarlierPress | null,
-  cash: { all: string; last: string | null },
+  cash: { all: string; last: string | null; replayed: boolean },
   details: RefundEnding["details"],
 ): RefundEnding {
   const { moneyBack, left, state } = correction;
@@ -173,7 +176,7 @@ export function correctionEnding(
     heading: refundedHeading(given, false, correction.returned),
     now: [
       ...(earlier?.collectionCancelled ? cancellationLines(left, correction.returned) : []),
-      ...(cash.last === null ? [] : [cashToHandOver(cash.last)]),
+      ...(cash.last === null ? [] : [cashToHandOver(cash.last, cash.replayed)]),
       ...(unrecorded ? [t("give_back.not_recorded")] : []),
     ],
     details: [

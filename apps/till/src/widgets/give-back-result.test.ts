@@ -700,7 +700,7 @@ describe("the cash to hand over", () => {
     [root(el), view(el)?.shadowRoot]
       .flatMap((within) => [...(within?.querySelectorAll("p") ?? [])])
       .map(text)
-      .filter((line) => line.startsWith("Give the customer"));
+      .filter((line) => /^(Give|Check that) the customer/.test(line));
   /** Waits for `choice`'s answer to be drawn: `left` is what is then left to refund. */
   async function step(el: TillGiveBackDialog, choice: string, left: string) {
     await choose(el, choice);
@@ -883,7 +883,7 @@ describe("the cash to hand over", () => {
       api.giveInvoiceCorrectionCash.mockResolvedValueOnce(replayed);
       await choose(el, "check");
       expect((await shown(el)).heading).toBe(heading);
-      expect(told(el)).toEqual(["Give the customer €2.00 in cash."]);
+      expect(told(el)).toEqual(["Check that the customer has their €2.00 in cash."]);
       const [first, again] = sentCash(api);
       expect(again).toEqual(first);
     });
@@ -896,7 +896,7 @@ describe("the cash to hand over", () => {
       );
       await choose(el, "card");
       expect((await shown(el)).heading).toBe("€6.00 refunded");
-      expect(told(el)).toEqual(["Give the customer €2.00 in cash."]);
+      expect(told(el)).toEqual(["Check that the customer has their €2.00 in cash."]);
     });
 
     it("stays said when the same Check again has another card refund answered", async () => {
@@ -906,7 +906,7 @@ describe("the cash to hand over", () => {
       await choose(el, "check");
       await shown(el);
       expect(api.retryTenderRefund).toHaveBeenCalledOnce();
-      expect(told(el)).toEqual(["Give the customer €2.00 in cash."]);
+      expect(told(el)).toEqual(["Check that the customer has their €2.00 in cash."]);
     });
 
     it("says only how the refund ended when the cash was never paid out", async () => {
@@ -941,7 +941,7 @@ describe("the cash to hand over", () => {
         new CustomEvent("override-confirm", { detail: override }),
       );
       expect((await shown(el)).heading).toBe("€6.00 refunded");
-      expect(told(el)).toEqual(["Give the customer €2.00 in cash."]);
+      expect(told(el)).toEqual(["Check that the customer has their €2.00 in cash."]);
       const [first, , approved] = sentCash(api);
       expect(approved).toEqual([first![0], { ...first![1], override }]);
     });
@@ -960,7 +960,7 @@ describe("the cash to hand over", () => {
       expect(told(el)).toEqual([]);
       await choose(el, "check");
       expect((await shown(el)).heading).toBe("€6.00 refunded");
-      expect(told(el)).toEqual(["Give the customer €2.00 in cash."]);
+      expect(told(el)).toEqual(["Check that the customer has their €2.00 in cash."]);
     });
 
     it("offers no Stop here while the refund is open, until the cash is sent again", async () => {
@@ -971,7 +971,7 @@ describe("the cash to hand over", () => {
       expect(find(el, "[data-cash-unknown]")!.textContent!.trim()).toBe(t("give_back.uw_unknown"));
       api.giveInvoiceCorrectionCash.mockResolvedValueOnce(replayed);
       await step(el, "cash", "€4.00");
-      expect(told(el)).toEqual(["Give the customer €2.00 in cash."]);
+      expect(told(el)).toEqual(["Check that the customer has their €2.00 in cash."]);
       expect(find(el, "[data-choice=stop]")).not.toBeNull();
       expect(find(el, "[data-cash-unknown]")).toBeNull();
     });

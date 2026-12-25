@@ -30,6 +30,7 @@ import {
   signInEnded,
   terminalStep,
 } from "./give-back-steps.js";
+import { cashNow } from "./give-back-cash-now.js";
 import { positive } from "./give-back-draft.js";
 import { filingReceiptNote } from "../screens/receipt-printer-note.js";
 import {
@@ -48,7 +49,7 @@ import { codeMessage, giveBackFilingMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { TillApi } from "../api/client.js";
 import type { RoleEquipment, StaffMember } from "../api/device-session-api.js";
-import type { GiveBackRight, GiveBackWaitReason } from "../api/give-back-types.js";
+import type { GiveBackRight } from "../api/give-back-types.js";
 import type {
   CorrectionSplitLine,
   InvoiceCorrectionView,
@@ -114,38 +115,6 @@ const REREAD_AFTER = new Set([
 const COUNTED_IN = { completed: "moneyBack", pending: "pending", failed: "left" } as const;
 const least = (a: string, b: string) => (compareDecimal(decimal(a), decimal(b)) < 0 ? a : b);
 
-/**
- * The cash one press gives back now, as the box's cash route takes it: each sale's cash in the
- * order `tenders` lists the sales (the bill's own first), up to and including the first sale whose
- * other payments still hold money, since a later sale's cash waits for those. `held` is that later
- * cash, with the reason the first of it waits.
- */
-function cashNow(tenders: readonly RefundableTender[]): {
-  now: string;
-  held: { amount: string; reason: GiveBackWaitReason } | null;
-} {
-  const sales = [...new Set(tenders.map((row) => row.saleId ?? ""))];
-  const cashOf = (rows: readonly RefundableTender[]) =>
-    rows.filter((row) => row.method === "cash" && positive(row.appliedRemaining));
-  const at = sales.findIndex((sale) =>
-    tenders.some(
-      (row) =>
-        (row.saleId ?? "") === sale && row.method !== "cash" && positive(row.appliedRemaining),
-    ),
-  );
-  const cut = at === -1 ? sales.length : at + 1;
-  const inSales = (from: readonly string[]) =>
-    cashOf(tenders.filter((row) => from.includes(row.saleId ?? "")));
-  const sum = (rows: readonly RefundableTender[]): string =>
-    sumDecimals(rows.map((row) => decimal(row.appliedRemaining)));
-  const later = inSales(sales.slice(cut));
-  const reason = later.find((row) => row.waiting)?.waiting ?? null;
-  return {
-    now: sum(inSales(sales.slice(0, cut))),
-    held: reason === null ? null : { amount: sum(later), reason },
-  };
-}
-
 /** A give-back still under way (D12): what is back, what is left, and the steps that finish it.
  * Closing the window it sits in ends nothing. `give-back-busy` says when a step starts and ends,
  * so the window is not closed before a step's answer is shown; as `held`, whether a step is out or
@@ -180,6 +149,8 @@ export class TillGiveBackUnderWay extends LitElement {
   /** The cash the last payout here gave back, until the next payout or a step that ends the refund
    * is answered, so staff are never told twice to hand the same money over. */
   @state() private cashGiven: string | null = null;
+  /** The box had already paid `cashGiven` before the send it answered. */
+  #cashReplayed = false;
   /** What this window's cash presses gave back of the correction together. */
   #cashTotal = "0.00";
   @state() private approvers: StaffMember[] | null = null;
@@ -524,6 +495,7 @@ export class TillGiveBackUnderWay extends LitElement {
         this.saleId,
       );
       this.cashGiven = amount;
+      this.#cashReplayed = given.replayed;
       this.#cashTotal = sumOf([this.#cashTotal, amount]);
       this.#answered(given.correction);
       if (given.correction.state === "open") await this.#readTenders();
@@ -827,7 +799,7 @@ export class TillGiveBackUnderWay extends LitElement {
     return correctionEnding(
       correction,
       this.earlier,
-      { all: this.#cashTotal, last: this.cashGiven },
+      { all: this.#cashTotal, last: this.cashGiven, replayed: this.#cashReplayed },
       correction.corrective === undefined ? [] : sentCorrectiveLines(correction.corrective),
     );
   }
@@ -928,7 +900,9 @@ export class TillGiveBackUnderWay extends LitElement {
       ${
         this.cashGiven === null
           ? nothing
-          : html`<p data-cash-given role="status">${cashToHandOver(this.cashGiven)}</p>`
+          : html`<p data-cash-given role="status">
+              ${cashToHandOver(this.cashGiven, this.#cashReplayed)}
+            </p>`
       }
       ${
         positive(pending)
