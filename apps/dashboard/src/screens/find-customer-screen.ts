@@ -3,7 +3,6 @@ import { customElement, property, state } from "lit/decorators.js";
 import type {
   CustomerBookingsHost,
   CustomerBookingsView,
-  DashboardCustomerBooking,
   DashboardModuleContext,
   DashboardPermissionContinuation,
 } from "@waitron/dashboard-kit";
@@ -21,12 +20,7 @@ import {
   type DataTableColumn,
 } from "@waitron/ui";
 import { phoneRowJoined } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
-import {
-  calendarDateKey,
-  formatMoney,
-  formatRecentMinute,
-  formatUpcomingMinute,
-} from "@waitron/shared";
+import { formatMoney, formatRecentMinute, formatUpcomingMinute } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -35,7 +29,11 @@ import type { FoundVisitDto } from "../api/orders-api.js";
 import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { dashboardPath } from "../navigation.js";
-import { dashboardReadError } from "../widgets/dashboard-read-notice.js";
+import {
+  dashboardReadError,
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
 import "../widgets/order-detail-dialog.js";
 import { mayReprint } from "../widgets/order-print-actions.js";
 import { OrderPrinting } from "../widgets/order-printing.js";
@@ -75,6 +73,7 @@ export class FindCustomerScreen extends LitElement {
     baseStyles,
     pageTitleStyles,
     tableTextLinkStyles,
+    dashboardReadNoticeStyles,
     css`
       :host {
         display: block;
@@ -145,7 +144,7 @@ export class FindCustomerScreen extends LitElement {
   #started = false;
   #openedFrom?: HTMLElement;
   readonly #search = new CustomerSearch(this, () => this.api);
-  readonly #retry = new PanelRetry(this, "wt-data-table", this.#search.retry);
+  readonly #retry = new PanelRetry(this, "wt-data-table, .more", this.#search.retry);
   readonly #refusals = new ListRefusalActions(this, "wt-data-table", () => {
     this.refusal = null;
     this.#bookings?.clearRefusal();
@@ -237,14 +236,6 @@ export class FindCustomerScreen extends LitElement {
       : [...exact, ...coming, ...past];
   }
 
-  #toCome({ status, bookingDate }: DashboardCustomerBooking): boolean {
-    return status === "booked" && bookingDate >= this.#today();
-  }
-
-  #today(): string {
-    return calendarDateKey(new Date(), this.#search.timeZone);
-  }
-
   #visit({ order, booking }: FoundVisitDto): string[] {
     if (order === null) return [t("orders.detail.booking"), this.#bookings?.guests(booking!) ?? ""];
     const number = String(order.orderNumber);
@@ -257,18 +248,9 @@ export class FindCustomerScreen extends LitElement {
     ];
   }
 
-  #date({ at, booking }: FoundVisitDto): string {
-    const locale = currentLocale();
-    const { timeZone } = this.#search;
-    if (at !== null)
-      return Date.parse(at) > Date.now()
-        ? formatUpcomingMinute(at, locale, { timeZone })
-        : formatRecentMinute(at, locale, { timeZone });
-    const { bookingDate: day, bookingTime: time } = booking!;
-    if (this.#toCome(booking!)) return formatUpcomingMinute({ day, time }, locale, { timeZone });
-    // The booking's own day and time are the venue's, so they are read, and today with them, as UTC.
-    const now = new Date(`${this.#today()}T12:00Z`);
-    return formatRecentMinute(`${day}T${time}Z`, locale, { now, timeZone: "UTC" });
+  #date({ at, coming }: FoundVisitDto): string {
+    const format = coming ? formatUpcomingMinute : formatRecentMinute;
+    return format(at, currentLocale(), { timeZone: this.#search.timeZone });
   }
 
   /** The status, then what a corrective took off it. */
@@ -297,11 +279,17 @@ export class FindCustomerScreen extends LitElement {
     return this.#bookings?.href(booking!) ?? `/find/booking/${path}`;
   }
 
+  #clickLabel(row: FoundVisitDto): string {
+    const edits = row.order === null && row.booking!.status === "booked";
+    const words = [row.customer.name ?? [], this.#visit(row), this.#date(row)].flat();
+    return `${t(edits ? "action.edit" : "orders.view")}: ${words.join(" · ")}`;
+  }
+
   #phoneRow(row: Row) {
     if (isHeading(row)) return { title: headingText(row) };
-    const { order, booking } = row;
+    const { order } = row;
     const { name, detail } = row.customer;
-    const usual = order ? order.status === "paid" && !order.credited : this.#toCome(booking!);
+    const usual = order ? order.status === "paid" && !order.credited : row.coming;
     const line = [...this.#visit(row), this.#date(row), ...(usual ? [] : this.#status(row))];
     return {
       title: name ?? none,
@@ -333,7 +321,7 @@ export class FindCustomerScreen extends LitElement {
         label: t("find.visit"),
         cell: of((row) => html`${this.#visit(row).join(" · ")}${this.#payments(row)}`),
       },
-      { key: "date", label: t("find.date"), cell: of((row) => this.#date(row)) },
+      { key: "date", label: t("menu_publications.date_label"), cell: of((row) => this.#date(row)) },
       {
         key: "status",
         label: t("orders.col.status"),
@@ -379,16 +367,16 @@ export class FindCustomerScreen extends LitElement {
           this.#openedFrom = opener;
           this.#open(row.order ? "order" : "booking", row.id);
         }}
-        .rowClickLabel=${(row: FoundVisitDto) =>
-          `${t(row.order === null && row.booking!.status === "booked" ? "action.edit" : "orders.view")}: ${row.customer.name ?? this.#visit(row).join(" · ")}`}
+        .rowClickLabel=${(row: FoundVisitDto) => this.#clickLabel(row)}
         .phoneRow=${(row: Row) => this.#phoneRow(row)}
         .loading=${found === undefined && !failure}
         .loadingMessage=${t("find.loading")}
         .emptyMessage=${t("find.nothing")}
         .noMatchesMessage=${t("find.nothing")}
-        .readError=${failure && { ...dashboardReadError(failure.error, t("find.load_failed")), retry: this.#retry.start }}
+        .readError=${failure && !failure.more && { ...dashboardReadError(failure.error, t("find.load_failed")), retry: this.#retry.start }}
         >${this.#refusals.render(refusal, t("action.close"), "row-refusal")}</wt-data-table
       >
+      ${failure?.more ? html`<div class="more">${dashboardReadNotice(failure.error, this.#retry.start, t("find.more_failed"), this.#retry.out)}</div>` : nothing}
       ${
         found && hasMore
           ? html`<wt-button

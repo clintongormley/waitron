@@ -13,11 +13,13 @@ import {
   timeZoneOffsetMinutes,
   type BusinessDayClock,
 } from "@waitron/shared";
+import { localTimeOccurrences, offsetMinutes } from "@waitron/venue-service";
 import { sql } from "drizzle-orm";
 import { chosenCustomer, documentsOf, type KnownPerson } from "./customer-find-api-names.js";
 import type { CustomerSearchHits } from "./customer-search-list.js";
 import { visitsOf } from "./customer-search-visits.js";
 import { idSet } from "./find-bill-transactions.js";
+import { groupBy } from "./group-by.js";
 import { readOrderGuests } from "./order-guest.js";
 import {
   DEFAULT_ORDER_PAGE_SIZE,
@@ -34,9 +36,9 @@ export interface FoundRow {
   id: string;
   /** `exact` by an order or invoice number typed in full. */
   part: "exact" | "coming" | "past";
-  /** When the order was opened, or when an online order is collected; null for a booking, whose
-   * `bookingDate` and `bookingTime` are the venue's own. */
-  at: string | null;
+  coming: boolean;
+  /** When the order was opened, an online order is collected or a booking's guests come. */
+  at: string;
   customer: KnownPerson;
   /** Null for a booking. `online` when the order itself, not one merged into it, was made online. */
   order:
@@ -51,22 +53,24 @@ export interface FoundRow {
 
 export interface FoundPage {
   rows: FoundRow[];
-  total: number;
-  pageSize: number;
+  more: boolean;
   timeZone: string;
 }
 
+export const MOST_PAGES = 100;
+
 /** Where a visit stands: by order number, by invoice number, coming up, past. */
 const PARTS = ["exact", "exact", "coming", "past"] as const;
-const ENDED: readonly OrderRow["status"][] = ["cancelled", "voided"];
 
-/** A booking's venue time as an instant, right but for the hour around a clock change. */
-function instantOf({ bookingDate, bookingTime }: CustomerBooking, timeZone: string): number {
-  const utc = new Date(`${bookingDate}T${bookingTime}Z`);
-  return utc.getTime() - timeZoneOffsetMinutes(timeZone, utc) * 60_000;
+/** A booking's venue time as an instant: the first of a time a clock change repeats, and one that
+ * it skips by the offset before the change. */
+function instantOf({ bookingDate, bookingTime }: CustomerBooking, timeZone: string): Date {
+  const utc = Date.parse(`${bookingDate}T${bookingTime}Z`);
+  const [first] = localTimeOccurrences(bookingDate, bookingTime, timeZone);
+  return first ?? new Date(utc - offsetMinutes(utc - 86_400_000, timeZone) * 60_000);
 }
 
-export async function readFoundPage(
+export async function readFound(
   tx: Transaction,
   deps: {
     /** Given only for somebody who holds the bookings permission. */
@@ -78,7 +82,7 @@ export async function readFoundPage(
   },
   hits: CustomerSearchHits,
   text: string,
-  page: number,
+  pages: number,
 ): Promise<FoundPage> {
   const { bookings, authority, clock } = deps;
   const { timeZone } = clock;
@@ -86,11 +90,13 @@ export async function readFoundPage(
   const today = localCalendarDate(now, timeZoneOffsetMinutes(timeZone, now));
 
   /** The rows that `ids` lead to: a payment leads to its booking, and a booking whose guests have
-   * sat down to its order. */
+   * sat down to its order, which `ids` already holds beside a booking of its own. */
   async function rowsOf(ids: readonly string[]) {
+    if (ids.length === 0) return { waiting: [], ids };
     const { found, saleIds } = (await bookings?.find(tx, ids)) ?? { found: [], saleIds: [] };
     const paid = new Set(saleIds);
-    const seated = found.flatMap(({ tabId }) => tabId ?? []);
+    const named = new Set(ids);
+    const seated = found.flatMap(({ id, tabId }) => (named.has(id) ? [] : (tabId ?? [])));
     const orders = await tx.all<{ id: string }>(sql`${visitsOf(idSet(seated), idSet([]))}`);
     return {
       waiting: found.filter(({ tabId }) => tabId === null),
@@ -104,58 +110,58 @@ export async function readFoundPage(
     new Set(hits.orderNumber),
     new Set([...byNumber.ids, ...byNumber.waiting.map(({ id }) => id)]),
   ];
-  const placeOf = (id: string, coming: boolean) => {
-    const exact = numbered.findIndex((ids) => ids.has(id));
-    return exact === -1 ? (coming ? 2 : 3) : exact;
+  const placedAt = (id: string, at: Date, coming: boolean) => {
+    const place = [...numbered.map((ids) => ids.has(id)), coming, true].indexOf(true);
+    return { id, at: at.toISOString(), coming, time: at.getTime(), place };
   };
+  const limit = pages * DEFAULT_ORDER_PAGE_SIZE;
   const filter: OrderListFilter = {
     status: "all",
     dates: "any",
     credited: false,
-    limit: DEFAULT_ORDER_PAGE_SIZE,
+    limit,
     scope: orderScope(authority, clock),
   };
   const placed = [
     ...(await readOrderPlacing(tx, { ...filter, ids: found.ids })).map((order) => {
-      const at = order.wantedAt ?? order.at;
       const coming =
         order.wantedAt !== null &&
         order.cancelledAt === null &&
-        !ENDED.includes(order.status) &&
+        !["cancelled", "voided"].includes(order.status) &&
         Date.parse(order.wantedAt) > now.getTime();
-      return { id: order.id, at, time: Date.parse(at), place: placeOf(order.id, coming) };
+      return placedAt(order.id, new Date(order.wantedAt ?? order.at), coming);
     }),
-    ...found.waiting.map((booking) => ({
-      id: booking.id,
-      at: null,
-      time: instantOf(booking, timeZone),
-      place: placeOf(booking.id, booking.status === "booked" && booking.bookingDate >= today),
-    })),
+    ...found.waiting.map((booking) => {
+      const coming = booking.status === "booked" && booking.bookingDate >= today;
+      return placedAt(booking.id, instantOf(booking, timeZone), coming);
+    }),
   ].sort(
     (a, b) =>
       a.place - b.place ||
       (a.place === 2 ? a.time - b.time : b.time - a.time) ||
       (a.id < b.id ? -1 : 1),
   );
-  const shown = placed.slice(page * DEFAULT_ORDER_PAGE_SIZE, (page + 1) * DEFAULT_ORDER_PAGE_SIZE);
+  const shown = placed.slice(0, limit);
 
   const waiting = new Map(found.waiting.map((booking) => [booking.id, booking]));
   const orderIds = shown.map(({ id }) => id).filter((id) => !waiting.has(id));
   const { rows: listed } = await listOrders(tx, { ...filter, ids: orderIds });
   const orders = new Map(listed.map((row) => [row.id, row]));
   const guests = await readOrderGuests(tx, orderIds, bookings);
-  const documents = await documentsOf(tx, orderIds);
+  const documents = groupBy(await documentsOf(tx, orderIds), ({ visit }) => visit);
   const seesEmails = holds(authority, "report.export");
   const bookingsOf = (id: string) => guests.get(id)?.bookings ?? [waiting.get(id)!];
   const booked = shown.flatMap(({ id }) => bookingsOf(id));
-  const paid = (await bookings?.withPayments(tx, booked, deps.core)) ?? [];
+  const paid = new Map(
+    (await bookings?.withPayments(tx, booked, deps.core))?.map((row) => [row.id, row]),
+  );
 
   const question = searchQuestion(text, deps.callingCode);
-  const rows = shown.map(({ id, at, place }): FoundRow => {
+  const rows = shown.map(({ id, at, coming, place }): FoundRow => {
     const order = orders.get(id);
     const collection = guests.get(id)?.collection;
-    const own = documents.filter(({ visit }) => visit === id);
-    const seen = bookingsOf(id).map((booking) => paid.find((row) => row.id === booking.id)!);
+    const own = documents.get(id) ?? [];
+    const seen = bookingsOf(id).map((booking) => paid.get(booking.id)!);
     const known: (KnownPerson & { booking?: FoundBooking })[] = [
       ...seen.map((each) => ({ name: each.contactName, detail: each.contactPhone, booking: each })),
       ...(collection ? [{ name: collection.name, detail: collection.email }] : []),
@@ -163,14 +169,16 @@ export async function readFoundPage(
       ...own.flatMap(({ email }) => (email && seesEmails ? { name: null, detail: email } : [])),
       ...(bookings && order?.partyName ? [{ name: order.partyName, detail: null }] : []),
     ];
-    const numbers = order
-      ? own.flatMap(({ code, number }) => (code === null ? [] : formatInvoiceNumber(code, number)))
-      : seen.flatMap(({ payments }) => payments.map(({ invoiceNumber }) => invoiceNumber));
-    if (order?.orderNumber) numbers.unshift(String(order.orderNumber));
+    const numbers = [
+      order?.orderNumber?.toString() ?? [],
+      own.flatMap(({ code, number }) => (code === null ? [] : formatInvoiceNumber(code, number))),
+      seen.flatMap(({ payments }) => payments.map(({ invoiceNumber }) => invoiceNumber)),
+    ].flat();
     const { customer, person } = chosenCustomer(known, numbers, question, deps.callingCode);
     return {
       id,
       part: PARTS[place]!,
+      coming,
       at,
       customer,
       order: order
@@ -188,5 +196,5 @@ export async function readFoundPage(
       booking: person?.booking ?? seen[0] ?? null,
     };
   });
-  return { rows, total: placed.length, pageSize: DEFAULT_ORDER_PAGE_SIZE, timeZone };
+  return { rows, more: pages < MOST_PAGES && placed.length > limit, timeZone };
 }

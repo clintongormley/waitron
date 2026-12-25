@@ -3,6 +3,7 @@ import type { CustomerBooking, CustomerBookings } from "@waitron/module";
 import { sql } from "drizzle-orm";
 import { ordersLeadingTo } from "./customer-search-visits.js";
 import { idSet } from "./find-bill-transactions.js";
+import { groupBy } from "./group-by.js";
 
 /** Who an order is for. A part is missing when there is none or when the caller may not be told,
  * and the answer does not say which. */
@@ -17,9 +18,9 @@ export interface OrderGuest {
   collection?: { name: string; email: string; wantedAt: string; takenOver?: true };
 }
 
-/** Everybody `orders` are for, by order: its own guests, then the earliest of those of the bills
- * merged into it or reopened as it. `bookings` is given only for somebody who holds the bookings
- * permission. */
+/** Everybody each order is for. `bookings` has the order's own first, then those of the bills merged
+ * into it or reopened as it; `collection` is its own, else the earliest of theirs. The `bookings`
+ * argument is given only for somebody who holds the bookings permission. */
 export async function readOrderGuests(
   tx: Transaction,
   orderIds: readonly string[],
@@ -34,17 +35,19 @@ export async function readOrderGuests(
   }>(sql`select o.visit, o.id, c.name, c.email, c.wanted_at as "wantedAt"
     from (${ordersLeadingTo(idSet(orderIds))}) o left join collection_schedule c on c.order_id = o.id
     order by o.id = o.visit desc, c.wanted_at, o.id`);
-  const booked = (await bookings?.read(tx, [...new Set(orders.map(({ id }) => id))])) ?? [];
+  const byVisit = groupBy(orders, ({ visit }) => visit);
+  const byId = groupBy(orders, ({ id }) => id);
+  const booked = new Map<string, CustomerBooking[]>(orderIds.map((id) => [id, []]));
+  for (const booking of (await bookings?.read(tx, [...byId.keys()])) ?? [])
+    for (const { visit } of byId.get(booking.tabId!)!) booked.get(visit)!.push(booking);
   return new Map(
     orderIds.map((orderId) => {
-      const leading = orders.filter(({ visit }) => visit === orderId);
-      const collected = leading.find(({ wantedAt }) => wantedAt !== null);
-      const others = leading.map(({ id }) => id).filter((id) => id !== orderId);
-      const on = (ids: string[]) => booked.filter(({ tabId }) => ids.includes(tabId!));
+      const collected = byVisit.get(orderId)?.find(({ wantedAt }) => wantedAt !== null);
+      const own = groupBy(booked.get(orderId)!, ({ tabId }) => tabId === orderId);
       return [
         orderId,
         {
-          bookings: [...on([orderId]), ...on(others)],
+          bookings: [true, false].flatMap((first) => own.get(first) ?? []),
           collection: collected && {
             name: collected.name!,
             email: collected.email!,

@@ -216,7 +216,7 @@ describe("DashboardApi routes", () => {
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ state: "preparing" }));
     await new DashboardApi("", fetchImpl).findCustomers("bo li", 1);
     expect(callsOf(fetchImpl)).toEqual([
-      ["/management-api/customers/find", "POST", { text: "bo li", page: 1 }],
+      ["/management-api/customers/find", "POST", { text: "bo li", pages: 1 }],
     ]);
   });
 

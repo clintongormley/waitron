@@ -5,7 +5,8 @@ import { salesOfVisits } from "./customer-search-visits.js";
 import { idSet, scopeRelation } from "./find-bill-transactions.js";
 
 /** The receipts and invoices of each of `visits`, the latest first, each with the customer it names
- * and an address it went to. A last row for each address that only a payment holds has no `code`. */
+ * and an address it went to. A visit's payments add rows with no `code`, holding only the
+ * address given for its receipt, if any. */
 export function documentsOf(tx: Transaction, visits: readonly string[]) {
   // `cross join` is meant: SQLite then starts from these visits and not from every sale by date.
   return tx.all<{
@@ -62,13 +63,13 @@ export function chosenCustomer<P extends KnownPerson>(
     return pieces.length - others.length + (typed ? 1 : 0);
   };
   const person = [...known].sort((a, b) => score(b) - score(a))[0];
-  const number = numbers.find((each) =>
-    pieces.some((piece) =>
-      /^\d{2,}$/.test(piece)
-        ? each.split("/").at(-1)!.startsWith(piece)
-        : foldForSearch(each) === foldForSearch(piece),
-    ),
-  );
+  const figure = (each: string) => each.split("/").at(-1)!;
+  const numberThat = (matches: (each: string, piece: string) => boolean) =>
+    numbers.find((each) => pieces.some((piece) => matches(each, piece)));
+  const number =
+    numberThat(
+      (each, piece) => foldForSearch(each) === foldForSearch(piece) || figure(each) === piece,
+    ) ?? numberThat((each, piece) => /^\d{2,}$/.test(piece) && figure(each).startsWith(piece));
   const name = person?.name ?? known.find((other) => other.name !== null)?.name;
   const detail = number ?? person?.detail ?? null;
   return { person, customer: name ? { name, detail } : { name: detail, detail: null } };

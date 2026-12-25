@@ -131,8 +131,9 @@ export interface FoundVisitDto {
   id: string;
   /** `exact` by an order or invoice number typed in full. */
   part: "exact" | "coming" | "past";
-  /** When the order was opened, or when an online order is collected; null for a booking. */
-  at: string | null;
+  coming: boolean;
+  /** When the order was opened, an online order is collected or a booking's guests come. */
+  at: string;
   /** As the row shows them: `detail` under the name, or in its place. */
   customer: { name: string | null; detail: string | null };
   /** Null for a booking. */
@@ -147,13 +148,11 @@ export interface FoundVisitDto {
 }
 
 export type FoundVisitsDto =
-  | { state: "preparing" }
-  | { state: "failed" }
+  | { state: "preparing" | "failed" }
   | {
       state: "ready";
       rows: FoundVisitDto[];
-      total: number;
-      pageSize: number;
+      more: boolean;
       /** The venue's. */
       timeZone: string;
     };
@@ -349,9 +348,9 @@ export class OrdersApi extends ReportingApi {
     params.set("sortDirection", query.sortDirection);
     return this.#request<OrdersPageDto>(`/management-api/orders?${params}`, "GET");
   }
-  /** A POST only so that what was typed, a person's name or phone, is in no address. */
-  findCustomers(text: string, page: number): Promise<FoundVisitsDto> {
-    return this.#request("/management-api/customers/find", "POST", { text, page });
+  /** Every row of the first `pages` pages. A POST only so that what was typed, a person's name or phone, is in no address. */
+  findCustomers(text: string, pages: number): Promise<FoundVisitsDto> {
+    return this.#request("/management-api/customers/find", "POST", { text, pages });
   }
   listOrderStaff(): Promise<{ staff: { id: string; name: string | null }[] }> {
     return this.#request("/management-api/orders/staff", "GET");

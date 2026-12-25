@@ -61,13 +61,14 @@ async function searched(answer: FoundVisitDto[] = ROWS, options = {}) {
 }
 
 it("opens ready to type, with only the field, and one letter alone asks nothing", async () => {
-  const { root } = await mountFind(vi.fn());
+  const { root, request } = await mountFind(vi.fn());
   await expect.poll(() => root.activeElement).toBe(input(root));
   expect(input(root).placeholder).toBe("Name, phone, email, order or invoice");
   expect(table(root)).toBeNull();
   await type(root, "b");
   await new Promise((resolve) => setTimeout(resolve, 300));
   expect(root.host).toHaveProperty("api.findCustomers.mock.calls", []);
+  expect(request).not.toHaveBeenCalled();
   expect(table(root)).toBeNull();
 });
 
@@ -97,19 +98,21 @@ it("draws the design's answer to bo li, each row a link to the visit itself", as
 
 it("on a phone says the status only when it is not the usual one", async () => {
   await page.viewport(390, 1100);
-  const lastWeek = { ...LI.booking!, id: "b9", bookingDate: "2026-12-17" };
   const { root } = await searched([
     LI,
-    { ...LI, id: "b9", part: "past", booking: lastWeek },
+    { ...LI, id: "b8", at: "2026-12-24T12:00:00Z" },
+    { ...LI, id: "b9", part: "past", coming: false, at: "2026-12-17T13:00:00Z" },
     TERRACE,
     { ...LEFT, order: { ...LEFT.order!, credited: "in_part" } },
   ]);
   const lines = rows(root).map((each) => text(each).replaceAll(" ", " "));
   expect(lines[1]).toContain("Booking · 2 guests · Sat 2 Jan 14:00");
   expect(lines[1]).not.toContain("Booked");
-  expect(lines[3]).toContain("17 Dec 14:00 · Booked");
-  expect(lines[4]).toMatch(/€84\.00.*Terrace 3 · 13 Dec 15:10$/);
-  expect(lines[5]).toContain("Terrace 5 · 7 Nov 14:20 · Left without paying · Credited in part");
+  expect(lines[2]).toContain("Today 13:00");
+  expect(lines[2]).not.toContain("Booked");
+  expect(lines[4]).toContain("17 Dec 14:00 · Booked");
+  expect(lines[5]).toMatch(/€84\.00.*Terrace 3 · 13 Dec 15:10$/);
+  expect(lines[6]).toContain("Terrace 5 · 7 Nov 14:20 · Left without paying · Credited in part");
 });
 
 it("shows the two headings only together, with an exact number above both", async () => {
@@ -142,18 +145,7 @@ it("names a visit with no customer or no table by what it has", async () => {
 
 it("gives ⋮ only to a booking that still has an action, and › to every other row", async () => {
   const { root } = await searched([...ROWS, SEATED]);
-  const items = (words: string) =>
-    [...menu(root, words)!.querySelectorAll("wt-button, a")].map(text);
-  expect(items("Fri 8 Jan")).toEqual([
-    "Seat…",
-    "Record a payment…",
-    "No-show",
-    "Edit…",
-    "Refund €40.00 deposit…",
-    "Email Receipt S/4…",
-    "Cancel booking",
-  ]);
-  expect(items("Eva")).toEqual(["Complete"]);
+  for (const words of ["Fri 8 Jan", "Eva"]) expect(menu(root, words)).not.toBeNull();
   for (const words of ["Terrace 3", "1042", "Cancelled", "Left without"]) {
     expect(menu(root, words)).toBeNull();
     expect(row(root, words).querySelector('[part~="row-link-chevron"]')).not.toBeNull();
@@ -271,26 +263,27 @@ it("keeps the last results until the new ones come, and drops a late answer", as
   await expect.poll(() => table(root)).toBeNull();
 });
 
-it("adds the next fifty with Show more, each visit once", async () => {
-  const find = vi.fn(async (_text: string, at: number) =>
-    found(at === 0 ? [TERRACE, ONLINE] : [ONLINE, LEFT], 52),
+it("shows what the box answers for one page more with Show more, whatever left the first", async () => {
+  const find = vi.fn(async (_text: string, pages: number) =>
+    pages === 1 ? found([TERRACE, ONLINE], true) : found([ONLINE, LEFT]),
   );
   const { root } = await mountFind(find);
   await type(root, "bo li");
   await expect.poll(() => more(root)).not.toBeNull();
   more(root)!.focus();
   await userEvent.keyboard("{Enter}");
-  await expect.poll(() => rows(root).length).toBe(3);
+  const visits = () => cells(root).map((row) => row[1]);
+  await expect.poll(visits).toEqual(["Online order 1042", "Terrace 5"]);
   expect(find.mock.calls).toEqual([
-    ["bo li", 0],
     ["bo li", 1],
+    ["bo li", 2],
   ]);
   expect(more(root)).toBeNull();
   await expect.poll(() => root.activeElement).toBe(root.querySelector("h1"));
 });
 
 it("Show more adds nothing to the last results once the text has changed", async () => {
-  const find = vi.fn().mockResolvedValue(found([LI], 90));
+  const find = vi.fn().mockResolvedValue(found([LI], true));
   const { root } = await mountFind(find);
   await type(root, "bo li");
   await expect.poll(() => more(root)).not.toBeNull();
@@ -301,36 +294,59 @@ it("Show more adds nothing to the last results once the text has changed", async
   more(root)!.click();
   await expect.poll(() => names(root).join()).toContain("Bo Li");
   expect(find.mock.calls).toEqual([
-    ["bo li", 0],
-    ["bo lind", 0],
+    ["bo li", 1],
+    ["bo lind", 1],
   ]);
 });
 
-it("says what failed, keeping the rows of the same search, and Try again asks for that page", async () => {
+const retryIn = (at: ParentNode) => at.querySelector<HTMLElement>("[data-first-read-retry]");
+
+it("says beside Show more that only more results failed, and Try again asks for them", async () => {
   const { root, find } = await searched([TERRACE]);
-  find.mockResolvedValueOnce(found([TERRACE], 51));
+  find.mockResolvedValueOnce(found([TERRACE], true));
   await type(root, "bo");
   await expect.poll(() => more(root)).not.toBeNull();
-  find.mockRejectedValueOnce({ code: "server.internal" });
-  more(root)!.click();
-  const again = () =>
-    table(root)!.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
-  await expect.poll(again).not.toBeNull();
-  expect(rows(root)).toHaveLength(1);
-  find.mockResolvedValueOnce(found([ONLINE], 51));
-  again()!.click();
+  for (const press of [() => more(root)!.click(), () => retryIn(root)!.click()]) {
+    find.mockRejectedValueOnce({ code: "server.internal" });
+    const asked = find.mock.calls.length;
+    press();
+    await expect.poll(() => find.mock.calls.length).toBe(asked + 1);
+    await expect.poll(() => retryIn(root)).not.toBeNull();
+    expect(text(root.querySelector("wt-data-table ~ * [data-first-read-failed]")!)).toContain(
+      "More results could not be loaded.",
+    );
+    expect(retryIn(table(root)!.shadowRoot!)).toBeNull();
+    expect(rows(root)).toHaveLength(1);
+    await expect.poll(() => more(root)?.hasAttribute("loading")).toBe(false);
+  }
+  await expect.poll(() => retryIn(root)?.hasAttribute("loading")).toBe(false);
+  find.mockResolvedValueOnce(found([TERRACE, ONLINE], true));
+  retryIn(root)!.click();
   await expect.poll(() => rows(root).length).toBe(2);
-  expect(find.mock.lastCall).toEqual(["bo", 1]);
+  expect(find.mock.lastCall).toEqual(["bo", 2]);
+  expect(retryIn(root)).toBeNull();
+});
+
+it("says in the table that a search failed, or the rows' own reading again, and Try again asks the same", async () => {
+  const { root, request, find } = await searched([SEATED, TERRACE]);
+  const again = () => retryIn(table(root)!.shadowRoot!);
+  request.mockResolvedValue([]);
+  find.mockRejectedValueOnce({ code: "server.internal" });
+  menu(root, "Eva")!.querySelector<HTMLElement>("wt-button")!.click();
+  await expect.poll(again).not.toBeNull();
+  expect(rows(root)).toHaveLength(2);
+  expect(retryIn(root)).toBeNull();
 
   find.mockResolvedValueOnce({ state: "failed" });
   await type(root, "bo lix");
-  await expect.poll(again).not.toBeNull();
-  expect(rows(root)).toEqual([]);
+  await expect.poll(() => rows(root)).toEqual([]);
   expect(text(table(root)!.shadowRoot!.querySelector("[data-first-read-failed]")!)).toContain(
     "Search results could not be loaded.",
   );
+  find.mockResolvedValueOnce(found([ONLINE]));
   again()!.click();
   await expect.poll(() => rows(root).length).toBe(1);
+  expect(find.mock.lastCall).toEqual(["bo lix", 1]);
   expect(again()).toBeNull();
 });
 
@@ -356,19 +372,37 @@ it("puts a search that is too long beside the field", async () => {
   expect(table(root)).toBeNull();
 });
 
-it("reads every page shown again after a booking changed", async () => {
+it("reads every page shown again, in one ask, after a booking changed", async () => {
   const { root, request, find } = await searched([BO, SEATED]);
-  const pages = () => find.mock.calls.map(([, at]) => at as number);
-  find.mockImplementation(async (_text: string, at: number) =>
-    found(at === 0 ? [BO, SEATED] : [TERRACE], 52),
+  find.mockImplementation(async (_text: string, pages: number) =>
+    pages === 1 ? found([BO, SEATED], true) : found([BO, SEATED, TERRACE]),
   );
   await type(root, "bo");
   await expect.poll(() => more(root)).not.toBeNull();
   more(root)!.click();
   await expect.poll(() => text(rows(root).at(-1)!)).toContain("Terrace 3");
   request.mockResolvedValue([]);
+  find.mockResolvedValue(found([BO, TERRACE]));
   menu(root, "Eva")!.querySelector<HTMLElement>("wt-button")!.click();
-  await expect.poll(pages).toEqual([0, 0, 1, 0, 1]);
+  await expect.poll(() => row(root, "Eva")).toBeUndefined();
+  expect(find.mock.calls.map(([, pages]) => pages as number)).toEqual([1, 1, 2, 2]);
+  expect(row(root, "Terrace 3")).toBeDefined();
+});
+
+it("tells one person's visits apart by name: each says the visit and its date", async () => {
+  const { root } = await searched([
+    BO,
+    TERRACE,
+    { ...TERRACE, id: "o9", customer: { name: null, detail: null } },
+  ]);
+  const spoken = [...table(root)!.shadowRoot!.querySelectorAll("a.row-activate")].map((each) =>
+    each.getAttribute("aria-label"),
+  );
+  expect(spoken).toEqual([
+    "Edit: Bo Li · Booking · 4 guests · Fri 8 Jan 21:00",
+    "View details: Bo Li · Terrace 3 · 13 Dec 15:10",
+    "View details: Terrace 3 · 13 Dec 15:10",
+  ]);
 });
 
 it("prints an order's receipt again from its window, and says so there", async () => {

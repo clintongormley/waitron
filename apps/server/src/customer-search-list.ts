@@ -18,7 +18,8 @@ export type CustomerSearchState = "preparing" | "ready" | "failed";
 export type ModuleHits = "their_visits" | "own_ids_too" | "left_out";
 
 /** Order ids, and the ids of sales that belong to no order, each under every way it was found. A
- * visit found stands in `amount`, in `withoutAmount` or in both. */
+ * visit found stands in `amount`, in `withoutAmount` or in both. With `own_ids_too`, also the ids of
+ * the modules' own rows. */
 export interface CustomerSearchHits {
   /** By an order number typed in full. */
   readonly orderNumber: string[];

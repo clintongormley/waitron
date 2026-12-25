@@ -317,14 +317,14 @@ describe("a visit to come", () => {
     ["ca-ES-valencia", "Hui 21:00", "dv. 8 de gen. 21:00", "dv. 14 de gen. 2028 21:00"],
     ["gl-ES", "Hoxe 21:00", "ven. 8 xan. 21:00", "ven. 14 xan. 2028 21:00"],
   ])("names its weekday in %s, and its year only a year away", (locale, today, soon, far) => {
-    const shown = (day: string) => formatUpcomingMinute({ day, time: "21:00:00" }, locale, options);
+    const shown = (day: string) => formatUpcomingMinute(`${day}T20:00:00Z`, locale, options);
     expect.soft(shown("2026-12-24")).toBe(today);
     expect.soft(shown("2027-01-08")).toBe(soon);
     expect.soft(shown("2028-01-14")).toBe(far);
   });
 
   it("gives the year from the same day of the next year on", () => {
-    const shown = (day: string) => formatUpcomingMinute({ day, time: "21:00" }, "en-GB", options);
+    const shown = (day: string) => formatUpcomingMinute(`${day}T20:00Z`, "en-GB", options);
     expect(shown("2027-12-23")).toBe("Thu 23 Dec 21:00");
     expect(shown("2027-12-24")).toBe("Fri 24 Dec 2027 21:00");
   });

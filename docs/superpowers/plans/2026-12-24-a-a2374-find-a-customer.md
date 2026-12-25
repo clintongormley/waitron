@@ -315,8 +315,8 @@ files:
 
 ## 7. Pull request 3: Find a customer on the Dashboard
 
-**3.1 The box's answer.** `POST /management-api/customers/find` with `{ text, page }`, in a new `apps/server/src/customer-find-api.ts`. It reads in `withReadTransaction`, so it never holds the place for writing. The list gives the visits; orders go through `rowsSql` with a new `ids` filter and `orderScope`, bookings through `customerBookings`. **Without `booking.manage`, every hit on a booking's own words is left out,** so a phone number does not lead to the order either. A number typed in full comes first, then Coming up, then Past, fifty at a time. Each row says which detail matched. Not ready: `{ state }`. While the list is being prepared the page keeps its loading piece and asks again; after a failure it shows "Couldn't load" with Try again. A box that has handed over, or a mirror, refuses this request like any other `POST`; it gets no exemption in `read-only-exemptions.ts`.
-- `customer-find-api.test.ts`: "one order is one row, whatever invoices it has"; "a seated booking joins its order"; "coming up soonest first, past latest first, the exact number before both"; "without reports, only today's and unfinished orders"; "without the bookings permission, a booking's phone finds nothing, its order included, and the count shows no trace"; "a sale is saved while a search is open"; "a list being prepared, and a failed one, say so"; "refuses an unknown session, and says nothing typed in the log or the refusal"; "a customer with a tax number shows it under the name".
+**3.1 The box's answer.** `POST /management-api/customers/find` with `{ text, pages }`, in a new `apps/server/src/customer-find-api.ts`. It reads in `withReadTransaction`, so it never holds the place for writing. The list gives the visits; orders go through `rowsSql` with a new `ids` filter and `orderScope`, bookings through `customerBookings`. **Without `booking.manage`, every hit on a booking's own words is left out,** so a phone number does not lead to the order either. A number typed in full comes first, then Coming up, then Past; the answer holds every row from the first to the last of the `pages` asked, fifty to a page, in one read. Each row says which detail matched. Not ready: `{ state }`. While the list is being prepared the page keeps its loading piece and asks again; after a failure it shows "Couldn't load" with Try again. A box that has handed over, or a mirror, refuses this request like any other `POST`; it gets no exemption in `read-only-exemptions.ts`.
+- `customer-find-api.test.ts`: "one order is one row, whatever invoices it has"; "a seated booking joins its order"; "coming up soonest first, past latest first, the exact number before both"; "without reports, only today's and unfinished orders"; "without the bookings permission, a booking's phone finds nothing, its order included, and the answer shows no trace"; "a sale is saved while a search is open"; "a list being prepared, and a failed one, say so"; "refuses an unknown session, and says nothing typed in the log or the refusal"; "a customer with a tax number shows it under the name".
 
 **Left by pull request 2:** `customerBookings` gains reading by booking ids and reading payments. And once the search can open one bill by either of two guests, Order details should name both bookings; today it names one.
 
@@ -348,6 +348,7 @@ files:
 - apps/server/src/order-guest*.ts
 - apps/server/src/orders-api*.ts
 - apps/server/src/orders-detail*.ts
+- apps/server/src/party-table-names.test.ts
 - apps/dashboard/src/widgets/order-guest*.ts
 - apps/dashboard/src/widgets/order-detail-dialog*.ts
 - apps/server/src/boot.ts

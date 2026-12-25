@@ -49,10 +49,12 @@ const DEPOSIT: DashboardBookingPayment = {
   correctiveGoes: "email",
   usedOn: null,
 };
-const visit = (of: DashboardCustomerBooking, part: FoundVisitDto["part"]): FoundVisitDto => ({
+/** Every `when` here is in winter, when the venue is an hour ahead of UTC. */
+const visit = (of: DashboardCustomerBooking, part: "coming" | "past"): FoundVisitDto => ({
   id: of.id,
   part,
-  at: null,
+  coming: part === "coming",
+  at: new Date(`${of.bookingDate}T${of.bookingTime}+01:00`).toISOString(),
   customer: { name: of.contactName, detail: of.contactPhone },
   order: null,
   booking: of,
@@ -67,6 +69,7 @@ const order = (
 ): FoundVisitDto => ({
   id,
   part: "past",
+  coming: false,
   at,
   customer: { name, detail },
   order: {
@@ -111,11 +114,10 @@ export const SEATED = {
   }),
 };
 
-export const found = (rows: FoundVisitDto[], total = rows.length) => ({
+export const found = (rows: FoundVisitDto[], more = false) => ({
   state: "ready",
   rows,
-  total,
-  pageSize: 50,
+  more,
   timeZone: "Europe/Madrid",
 });
 

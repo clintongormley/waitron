@@ -5,7 +5,7 @@ import type { FoundVisitDto } from "../api/orders-api.js";
 const typingPauseMs = 200;
 const preparingPauseMs = 1_000;
 
-/** The box's answers to what is typed for a customer, page after page. The text stays in this
+/** The box's answers to what is typed for a customer, a page more at a time. The text stays in this
  * object: the page writes it in no address. */
 export class CustomerSearch implements ReactiveController {
   /** Undefined until the first answer. They stay while a changed text is asked for. */
@@ -13,12 +13,13 @@ export class CustomerSearch implements ReactiveController {
   timeZone?: string;
   hasMore = false;
   loadingMore = false;
-  failure?: { error: unknown };
+  /** `more` when only Show more failed, and the rows stand. */
+  failure?: { error: unknown; more: boolean };
   #text = "";
   #answeredText = "";
   #pages = 0;
   /** What Try again repeats. */
-  #asked = { from: 0, to: 1 };
+  #asked = 1;
   /** Raised by every change of question, so that a late answer is dropped. */
   #run = 0;
   #timer?: ReturnType<typeof setTimeout>;
@@ -45,23 +46,23 @@ export class CustomerSearch implements ReactiveController {
     this.#text = text;
     this.#stop();
     this.failure = undefined;
-    if (this.asks) this.#timer = setTimeout(() => void this.#read(0, 1), typingPauseMs);
+    if (this.asks) this.#timer = setTimeout(() => void this.#read(1), typingPauseMs);
     else this.rows = undefined;
     this.host.requestUpdate();
   }
 
-  readonly retry = (): Promise<void> => this.#read(this.#asked.from, this.#asked.to);
+  readonly retry = (): Promise<void> => this.#read(this.#asked);
 
   /** Reads again every page shown. */
   async reread(): Promise<void> {
-    if (this.asks) await this.#read(0, this.#text === this.#answeredText ? this.#pages : 1);
+    if (this.asks) await this.#read(this.#text === this.#answeredText ? this.#pages : 1);
   }
 
   async showMore(): Promise<void> {
     if (this.loadingMore || this.#text !== this.#answeredText) return;
     this.loadingMore = true;
     this.host.requestUpdate();
-    await this.#read(this.#pages, this.#pages + 1);
+    await this.#read(this.#pages + 1);
   }
 
   #stop(): void {
@@ -70,34 +71,28 @@ export class CustomerSearch implements ReactiveController {
     clearTimeout(this.#timer);
   }
 
-  async #read(from: number, to: number): Promise<void> {
+  async #read(pages: number): Promise<void> {
     clearTimeout(this.#timer);
     const run = ++this.#run;
     const text = this.#text;
-    this.#asked = { from, to };
-    const rows = new Map((from === 0 ? [] : this.rows!).map((row) => [row.id, row]));
+    this.#asked = pages;
     try {
-      for (let page = from; page < to;) {
-        const answer = await this.api().findCustomers(text, page);
-        if (run !== this.#run) return;
-        if (answer.state === "failed") throw new Error("The box could not build its search list.");
-        if (answer.state === "preparing") {
-          await new Promise((resolve) => setTimeout(resolve, preparingPauseMs));
-          if (run !== this.#run) return;
-          continue;
-        }
-        page += 1;
-        for (const row of answer.rows) rows.set(row.id, row);
-        this.timeZone = answer.timeZone;
-        this.hasMore = page * answer.pageSize < answer.total;
+      let answer = await this.api().findCustomers(text, pages);
+      while (run === this.#run && answer.state === "preparing") {
+        await new Promise((resolve) => setTimeout(resolve, preparingPauseMs));
+        if (run === this.#run) answer = await this.api().findCustomers(text, pages);
       }
-      this.rows = [...rows.values()];
-      this.#pages = to;
+      if (run !== this.#run) return;
+      if (answer.state !== "ready") throw new Error("The box could not build its search list.");
+      this.rows = answer.rows;
+      this.timeZone = answer.timeZone;
+      this.hasMore = answer.more;
+      this.#pages = pages;
       this.#answeredText = text;
       this.failure = undefined;
     } catch (error) {
       if (run !== this.#run) return;
-      this.failure = { error };
+      this.failure = { error, more: text === this.#answeredText && pages > this.#pages };
       if (text !== this.#answeredText) this.rows = undefined;
     }
     this.loadingMore = false;

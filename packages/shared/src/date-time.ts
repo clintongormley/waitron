@@ -180,15 +180,13 @@ export function formatRecentMinute(
   return recentDay(day, calendarMinute(now, timeZone).day, locale, time);
 }
 
-/** A moment to come by its weekday, with the year only when it is a year or more away. A `day` and
- * `time` are the venue's own and are not moved between zones. */
+/** A moment to come by its weekday, with the year only when it is a year or more away. */
 export function formatUpcomingMinute(
-  at: string | number | Date | { day: string; time: string },
+  at: string | number | Date,
   locale: string,
   { now = new Date(), timeZone }: DateDisplay = {},
 ): string {
-  const { day, time } =
-    typeof at === "object" && "day" in at ? at : calendarMinute(new Date(at), timeZone);
+  const { day, time } = calendarMinute(new Date(at), timeZone);
   const today = calendarMinute(now, timeZone).day;
   const nextYear = `${Number(today.slice(0, 4)) + 1}${today.slice(4)}`;
   const date =
@@ -197,7 +195,7 @@ export function formatUpcomingMinute(
       : day < nextYear
         ? formatBusinessDate(day, locale)
         : `${formatWeekday(day, locale, "short")} ${formatAbsoluteDate(day, locale)}`;
-  return `${date} ${time.slice(0, 5)}`;
+  return `${date} ${time}`;
 }
 
 export function formatRecentDate(
