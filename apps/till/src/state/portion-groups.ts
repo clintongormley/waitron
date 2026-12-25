@@ -6,7 +6,7 @@ import {
 } from "@waitron/shared";
 import type { StationQueueItem } from "../api/client.js";
 import type { ExpoItem, LineNutrition, TabLine } from "../api/kitchen-api.js";
-import { trimQuantity } from "../widgets/dish-format.js";
+import { trimQuantity, type DishUnit } from "../widgets/dish-format.js";
 import { allergyGuestId } from "../widgets/party-allergy-mark.js";
 import type { SentSlice } from "./sent-panel.js";
 
@@ -36,6 +36,12 @@ export function portionGroups<T>(
   for (const group of groups) group.sort((a, b) => lineNoOf(a) - lineNoOf(b));
   return groups;
 }
+
+/** The unit for a key, whatever order its words were stored in. */
+export const unitKey = ({ unitName, hardwareUnit }: DishUnit) => [
+  unitName && Object.entries(unitName).sort(),
+  hardwareUnit,
+];
 
 const one = (value: string | undefined) => value === undefined || trimQuantity(value) === "1";
 
@@ -157,9 +163,7 @@ export function sentRowPortionKey(
     dish: JSON.stringify([
       unservedFacts(dish, lines, shown),
       row.extras
-        .map(({ name, perDish, amount, unitName }) =>
-          JSON.stringify([name, perDish, amount, unitName && Object.entries(unitName).sort()]),
-        )
+        .map((extra) => JSON.stringify([extra.name, extra.perDish, extra.amount, unitKey(extra)]))
         .sort(),
       slice.kind === "cancelled_charged",
       row.workingOrderId,

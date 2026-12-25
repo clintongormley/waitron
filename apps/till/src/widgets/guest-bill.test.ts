@@ -457,6 +457,31 @@ describe("till-guest-bill", () => {
     }
   });
 
+  it("wraps a venue's long unit on a phone at the largest text, leaving the names their room", async () => {
+    await pageAt(390, 844, 130);
+    onTestFinished(resetPage);
+    const unit = { unitPrecision: 3, unitName: { es: "ración grande para compartir" } };
+    const kg = { unitPrecision: 3, unitName: { es: "kg" }, hardwareUnit: "kg" as const };
+    const lines = [
+      burger,
+      { ...burger, ...kg, id: "bass", lineNo: 2, quantity: "1.250" },
+      { ...burger, ...unit, id: "rice", lineNo: 3, customerName: "Arroz con bogavante" },
+    ];
+    const el = await mount(view({ lines, language: "es-ES" }));
+    const inner = root(el).querySelector(".rows")!.clientWidth - 32;
+    const lineCounts = [...root(el).querySelectorAll("[data-guest-row]")].map((row) => {
+      const [amount, name, price] = [...row.children].map((cell) => cell.getBoundingClientRect());
+      expect(name!.width).toBeGreaterThanOrEqual(inner / 2 - price!.width);
+      const words = document.createRange();
+      words.selectNodeContents(row.firstElementChild!);
+      expect(words.getBoundingClientRect().right).toBeLessThan(name!.left);
+      expect(amount!.right).toBeLessThanOrEqual(name!.left);
+      return new Set([...words.getClientRects()].map(({ top }) => top)).size;
+    });
+    expect(lineCounts.slice(0, 2)).toEqual([1, 1]);
+    expect(lineCounts[2]).toBeGreaterThan(1);
+  });
+
   it("starts each dish's name where the quantity column ends, with the price kept clear of a long name", async () => {
     await page.viewport(390, 844);
     try {

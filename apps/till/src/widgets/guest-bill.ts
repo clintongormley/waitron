@@ -129,6 +129,7 @@ export class TillGuestBill extends LitElement {
         text-wrap: pretty;
       }
       .rows {
+        container-type: inline-size;
         display: grid;
         grid-template-columns:
           minmax(calc(var(--wt-space-4) + var(--wt-space-6) - var(--wt-space-1)), max-content)
@@ -149,6 +150,11 @@ export class TillGuestBill extends LitElement {
       .row > :first-child {
         padding-inline-end: var(--wt-space-2);
         white-space: nowrap;
+      }
+      .row > [data-venue-unit] {
+        max-inline-size: calc(0.4 * (100cqi - 2 * var(--wt-space-4)));
+        white-space: normal;
+        overflow-wrap: anywhere;
       }
       .row > :last-child,
       .discount > :last-child {
@@ -425,7 +431,8 @@ export class TillGuestBill extends LitElement {
           (row) => row.id,
           (row) =>
             html`<div class="row" data-guest-row>
-                <span>${quantityText(row.quantity, row, language)}</span
+                <span ?data-venue-unit=${row.unitName != null && row.hardwareUnit == null}
+                  >${quantityText(row.quantity, row, language)}</span
                 ><span lang=${namesLanguage} data-guest-name>${row.name}</span
                 ><span>${row.surcharge ? "+" : ""}${formatMoney(row.price, language)}</span>
               </div>
