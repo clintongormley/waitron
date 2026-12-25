@@ -1709,7 +1709,9 @@ _2026-12-25 (A2400): a correction by differences ("I") issued on a later day tha
 files and prints the sale's day too, as one by substitution does
 ([plan](../superpowers/plans/2026-12-25-a2400-sale-date-on-corrections.md)). AEAT lists it under the
 sale's month: its test service found a refund issued in December for a November sale under month 11
-and not under 12 (test run 51833037698). The VAT return, modelo 303 and the corrections report do
+and not under 12 (test run 51833037698), and its reply states the sale's day (lookup run
+51851507755). A record the monthly check cannot place no longer stops that month: it is listed as
+not checked. One the `@waitron/verifactu` parser refuses still does. The VAT return, modelo 303 and the corrections report do
 not change, and the accountant export still lists it under its own issue day._
 _2026-11-20 (LATER-SALE-DATE): an invoice an order issues on a later calendar day than the moment
 its meal ended files that day as `FechaOperacion`, uses its VAT rates, prints it as the date of the
