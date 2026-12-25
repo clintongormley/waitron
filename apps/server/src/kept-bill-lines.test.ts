@@ -1,6 +1,6 @@
 import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import { billReopenings, sales, taxpayer, type Transaction } from "@waitron/db";
+import { billReopenings, products, sales, taxpayer, units, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { addDecimal, decimal, subtractDecimal } from "@waitron/shared";
@@ -14,8 +14,10 @@ import {
 } from "./testing/corrected-bills.js";
 import { paperOf } from "./testing/corrected-rows.js";
 import { inTx } from "./testing/party-venue.js";
+import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { letTheTillPrintReceipts, refuseSalePrints } from "./testing/receipt-printing-till.js";
 import {
+  addSpecDish,
   cancelSpecLineKeepingCharge,
   compSpecLine,
   discountSpecLine,
@@ -282,6 +284,29 @@ describe("a corrected receipt prints the lines kept when the bill was closed", (
     expect(await paper(correction)).toEqual(rows);
     expect(await paper(await steps.replace(full))).toEqual(rows);
     expect(corrected.logged).toEqual([]);
+  });
+
+  it("carries a weighed dish's amount and the unit kept with it", async () => {
+    const { spec, venue, offers } = corrected;
+    offers["Weighed ham"] = await addSpecDish(spec, "Weighed ham", "90.00");
+    const [kilogram] = await venue.db.select().from(units).where(eq(units.hardwareUnit, "kg"));
+    await inTx(venue, async (tx) => {
+      const ham = eq(products.name, "Weighed ham");
+      await tx.update(products).set({ unitId: kilogram!.id }).where(ham);
+      spec.daily.versionId = await publishWorkingMenu(tx, venue.tables.menuId);
+      spec.special.versionId = spec.daily.versionId;
+    });
+    const bill = await steps.bill([
+      { name: "Weighed ham", quantity: "0.200" },
+      { name: "Sirloin", quantity: "1" },
+    ]);
+    await steps.print(bill);
+    await payFor(bill, "Sirloin");
+
+    const [filed] = await corrections(bill);
+    expect(filed!.kept!.receipt.lines).toMatchObject([{ quantity: "0.2", hardwareUnit: "kg" }]);
+    const { lines } = await steps.ticketOf(await latest(bill));
+    expect(lines).toMatchObject([{ quantity: "0.2", hardwareUnit: "kg" }]);
   });
 
   it("carries the lines to the invoice a changed customer is given", async () => {

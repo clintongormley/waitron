@@ -281,8 +281,8 @@ describe("A773 requested lifecycle: alerts and slips", () => {
         "GROUP 1",
       ];
       const pair = [
-        [...head, "-1 × BURG", ""].join("\n"),
-        [...head, "+1 × BURG", "  * No salt", ""].join("\n"),
+        [...head, "CANCEL: BURG × 1", ""].join("\n"),
+        [...head, "ADD: BURG × 1", "  * No salt", ""].join("\n"),
       ];
       expect(newSince(before, after, "grill")).toEqual(pair);
       expect(newSince(before, after, "pass")).toEqual(pair);

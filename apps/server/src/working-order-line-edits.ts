@@ -202,7 +202,7 @@ async function correctKitchenBeforeLineEdits(
  * the end of the sequence and credited to `operatorId`, a held one printing its HOLD ticket at the
  * stations that print held work in advance; the units added to a comped or discounted line the
  * kitchen has not fired go on a new line, priced now, in that line's group and kitchen state (ruling
- * R12), a held one printing `+N` at the stations that have its group's HOLD paper; a held group the
+ * R12), a held one printing `ADD:` at the stations that have its group's HOLD paper; a held group the
  * edit empties is removed; the party's revision moves on.
  * A joiningHeldLine has already left its old group’s paper. Print it on the new group’s paper only after its edits.
  */
@@ -817,7 +817,7 @@ export async function applyLineEdits(
       { kind: "HOLD CHANGED", direction: "added" },
     );
   }
-  // As a raise of the line itself would: `+N` at the stations that have its group's HOLD paper.
+  // As a raise of the line itself would: `ADD:` at the stations that have its group's HOLD paper.
   const joining = plan.edits.find((e) => e.parent.id === plan.joiningHeldLine)?.parent;
   if (joining?.groupId) joinedHeld.push({ groupId: joining.groupId, lineIds: [joining.id] });
   await correctJoin(tx, cfg, joinedHeld);

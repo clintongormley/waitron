@@ -17,6 +17,7 @@ import {
   workingOrderLines,
 } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
+import { createProduct } from "@waitron/menu";
 import { updatePrinter, endDeletedPrinterJobs } from "@waitron/printing";
 import type { OriginConfig } from "./trading-context.js";
 import { createCourse, createStation, updateStation } from "./kitchen.js";
@@ -32,7 +33,7 @@ import { enqueueKitchenTickets } from "./kitchen-ticket-enqueue.js";
 import { deletePrinter } from "./printer-delete.js";
 import { JOBS_WAITING_MS } from "./print-job-trouble.js";
 import { decodeTicket, printedCommands, printedLines } from "./testing/decode-ticket.js";
-import { offerProducts } from "./testing/zone-offers.js";
+import { offerProducts, routeProductTo } from "./testing/zone-offers.js";
 import "./errors.js";
 import {
   setupVenue,
@@ -201,7 +202,7 @@ describe("show the rest of the order", () => {
     const firstAt = (id: string) =>
       printedLines(result.first.find((job) => job.printerId === id)!.payload);
     expect(firstAt(result.grillPrinter).join(" ")).toContain(kitchenTicketWords("en").alsoOnOrder);
-    expect(firstAt(result.grillPrinter)).toContain(`1 × Chips — Fryer`);
+    expect(firstAt(result.grillPrinter)).toContain(`Chips × 1 — Fryer`);
     expect(firstAt(result.fryerPrinter).join(" ")).not.toContain(
       kitchenTicketWords("en").alsoOnOrder,
     );
@@ -212,20 +213,42 @@ describe("show the rest of the order", () => {
     const grillReprint = printedLines(
       result.reprinted.find((job) => job.printerId === result.grillPrinter)!.payload,
     );
-    expect(grillReprint).toContain(`1 × Chips — Fryer`);
-    expect(grillReprint).toContain(`1 × Salad — Cold`);
-    expect(grillReprint).toContain(`1 × Dessert — Pastry ${kitchenTicketWords("en").onHold}`);
+    expect(grillReprint).toContain(`Chips × 1 — Fryer`);
+    expect(grillReprint).toContain(`Salad × 1 — Cold`);
+    expect(grillReprint).toContain(`Dessert × 1 — Pastry ${kitchenTicketWords("en").onHold}`);
     expect(grillReprint.join(" ").match(/Also on this order/g)).toHaveLength(1);
-    expect(grillReprint.filter((entry) => entry.includes("Chips — Fryer"))).toHaveLength(1);
+    expect(grillReprint.filter((entry) => entry.includes("Chips × 1 — Fryer"))).toHaveLength(1);
     expect(grillReprint.join(" ")).not.toContain("Water");
     for (const jobs of [result.served, result.away]) {
       const grillText = decodeTicket(
         jobs.find((job) => job.printerId === result.grillPrinter)!.payload,
       );
-      if (jobs === result.served) expect(grillText).not.toContain("Chips — Fryer");
-      else expect(grillText).toContain("Chips — Fryer");
-      expect(grillText).toContain("Salad — Cold");
+      if (jobs === result.served) expect(grillText).not.toContain("Chips × 1 — Fryer");
+      else expect(grillText).toContain("Chips × 1 — Fryer");
+      expect(grillText).toContain("Salad × 1 — Cold");
     }
+  });
+
+  it("reads another station's weighed dish in grams", async () => {
+    const { cfg } = await setupVenue();
+    const jobs = await asApp(async (tx) => {
+      const grill = await createStation(tx, { name: "Grill", isDefault: true });
+      const fryer = await createStation(tx, { name: "Fryer" });
+      await updateStation(tx, grill.id, { showsRestOfOrder: true });
+      const printerId = await makePrinter(tx, "Grill printer");
+      await attachPrinterToStation(tx, { stationId: grill.id, printerId });
+      const burger = await makeProduct(tx, "Burger", { stationId: grill.id });
+      const { id: octopus } = await createProduct(tx, {
+        categoryId: null,
+        name: "Octopus",
+        pricingUnit: "weight",
+        unitPrice: "1.50",
+      });
+      await routeProductTo(tx, octopus, fryer.id);
+      await fireNewOrder(tx, cfg, [line(burger), { productId: octopus, quantity: "0.5" }]);
+      return printJobsFor(tx);
+    });
+    expect(printedLines(jobs[0]!.payload)).toContain("Octopus 500 g — Fryer");
   });
 });
 

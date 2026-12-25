@@ -931,7 +931,7 @@ describe("layoutA4Invoice", () => {
     delete input.result.billAdjustments;
     const words = texts(allElements(layoutA4Invoice(input))).map((text) => text.text);
     expect(words).toContain(money("2.50"));
-    expect(words).toContain(`${money("20.00")}/kg`);
+    expect(words).toContain(`${money("20.00")} / kg`);
     const lettered = texts(
       allElements(layoutA4Invoice(receiptCases.simplifiedDishDiscountOverExtraAtAnotherRate())),
     ).map((text) => text.text);

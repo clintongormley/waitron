@@ -1004,7 +1004,7 @@ describe("an arriving held group's advance HOLD ticket", () => {
           `*** ${kitchenTicketWords("es").hold} ***`,
           ...header,
           `${kitchenTicketWords("es").group} 2 · DESSERTS`,
-          "1 × FLAN",
+          "FLAN × 1",
         ],
       },
     ]);
@@ -1021,7 +1021,7 @@ describe("an arriving held group's advance HOLD ticket", () => {
           `*** ${kitchenTicketWords("es").fire} ***`,
           ...header,
           `${kitchenTicketWords("es").group} 2 · DESSERTS`,
-          "1 × FLAN",
+          "FLAN × 1",
         ],
       },
     ]);
@@ -1047,7 +1047,7 @@ describe("an arriving held group's advance HOLD ticket", () => {
           `*** ${kitchenTicketWords("es").hold} ***`,
           ...(await head("Notice 8", originalParty.tabId)),
           `${kitchenTicketWords("es").group} 2 · DESSERTS`,
-          "1 × FLAN",
+          "FLAN × 1",
         ],
       },
     ]);
@@ -1072,7 +1072,7 @@ describe("an arriving held group's advance HOLD ticket", () => {
     await inTx(v, (tx) => fireGroup(tx, v.cfg, receivingParty.partyId, held.id, fire));
 
     const atFire = (await jobs()).slice(fired);
-    expect(atFire).toEqual([{ kind: "document", lines: expect.arrayContaining(["1 × FLAN"]) }]);
+    expect(atFire).toEqual([{ kind: "document", lines: expect.arrayContaining(["FLAN × 1"]) }]);
     expect(atFire[0]!.lines[0]).not.toMatch(/\*\*\*/);
   });
 
@@ -1110,7 +1110,7 @@ describe("an arriving held group's advance HOLD ticket", () => {
           `*** ${kitchenTicketWords("es").hold} ***`,
           ...(await head("Notice 6", b2)),
           `${kitchenTicketWords("es").group} 2 · DESSERTS`,
-          "1 × FLAN",
+          "FLAN × 1",
         ],
       },
     ]);

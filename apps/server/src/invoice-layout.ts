@@ -365,7 +365,7 @@ const QUANTITY_WIDTH = 40;
 const QUANTITY_MAX_WIDTH = 72;
 
 function tableColumns({ labels, simplified }: ReceiptFacts, rows: TableRow[]): TableColumn[] {
-  // A weighed quantity ("0,375 kg") wraps in the narrow column, so the column grows to its widest
+  // A weighed quantity ("1,375 kg") wraps in the narrow column, so the column grows to its widest
   // quantity and Description gives up the room.
   const quantity = Math.min(
     QUANTITY_MAX_WIDTH,
@@ -406,6 +406,8 @@ function tableRows(facts: ReceiptFacts): TableRow[] {
   const money = (value: Decimal): string => formatMoney(value, locale, "a4");
   const lettered = (amount: Decimal, letter: string): string =>
     letter === "" ? money(amount) : `${money(amount)} ${letter}`;
+  const priced = (price: Decimal, unit: string | undefined): string =>
+    unit === undefined ? money(price) : `${money(price)} / ${unit}`;
   // A VAT-included row fills the price and the last column, whichever table it sits in.
   const withVat = (
     item: string,
@@ -426,7 +428,7 @@ function tableRows(facts: ReceiptFacts): TableRow[] {
           cells: [
             row.item,
             row.units,
-            row.unitPrice === undefined ? "" : money(row.unitPrice),
+            row.unitPrice === undefined ? "" : priced(row.unitPrice, row.priceUnit),
             row.amountExVat === undefined ? "" : money(row.amountExVat),
             row.rate === undefined ? "" : formatVatRate(row.rate, locale),
             row.chargedWithVat === undefined ? "" : money(row.chargedWithVat),
@@ -441,7 +443,7 @@ function tableRows(facts: ReceiptFacts): TableRow[] {
       const price =
         group.perUnit === undefined
           ? ""
-          : `${plus}${money(group.perUnit.price)}${group.perUnit.unitName === undefined ? "" : `/${group.perUnit.unitName}`}`;
+          : `${plus}${priced(group.perUnit.price, group.perUnit.unitName)}`;
       const amount =
         group.amount === undefined
           ? group.rateLetter

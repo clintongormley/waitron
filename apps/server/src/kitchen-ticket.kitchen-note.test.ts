@@ -57,7 +57,7 @@ describe.each([
             ),
           );
           expect(lines).toContain(heading);
-          expect(lines.indexOf(heading)).toBeLessThan(lines.indexOf("1 × Burger"));
+          expect(lines.indexOf(heading)).toBeLessThan(lines.indexOf("Burger × 1"));
           expect(lines).toContain("  * No onions");
         }
       }
@@ -79,7 +79,7 @@ describe.each([
       ),
     );
     expect(lines).toContain("For the station: Train 14:30");
-    expect(lines).toContain("1 × Burger");
+    expect(lines).toContain("Burger × 1");
   });
 
   it("prints the effective heading on MOVED and ordinary correction slips", () => {
@@ -120,7 +120,7 @@ describe.each([
     for (const lines of [moved, corrected]) {
       expect(lines).toContain("For the station: Train 14:30");
       expect(lines.indexOf("For the station: Train 14:30")).toBeLessThan(
-        lines.indexOf("1 × Burger"),
+        lines.indexOf("Burger × 1"),
       );
     }
   });
@@ -244,7 +244,7 @@ describe.each([
             locale,
             after,
           ),
-        ).toEqual([...top, "2 × Burger", "  * No onions", ""]);
+        ).toEqual([...top, "Burger × 2", "  * No onions", ""]);
         expect(
           slip(
             [
@@ -259,7 +259,7 @@ describe.each([
         ).toEqual([
           ...top,
           `${kitchenTicketWords(locale).group} 3`,
-          "2 × Burger",
+          "Burger × 2",
           "  * No onions",
           "",
         ]);
@@ -275,10 +275,10 @@ describe.each([
       expect(lines.slice(lines.indexOf("Was: Old time"))).toEqual([
         "Was: Old time",
         "Grill",
-        "2 × Burger",
+        "Burger × 2",
         "  * No onions",
         "Pastry",
-        "1 × Flan",
+        "Flan × 1",
         "",
       ]);
     });
@@ -296,8 +296,8 @@ describe.each([
       expect(shared.slice(shared.indexOf("Was: Old time"))).toEqual([
         "Was: Old time",
         "GROUP 1",
-        "1 × Burger",
-        "1 × Flan",
+        "Burger × 1",
+        "Flan × 1",
         "",
       ]);
       const two = slip([
@@ -312,9 +312,9 @@ describe.each([
       expect(two.slice(two.indexOf("Was: Old time"))).toEqual([
         "Was: Old time",
         "GROUP 1",
-        "1 × Burger",
+        "Burger × 1",
         "GROUP 2",
-        "1 × Flan",
+        "Flan × 1",
         "",
       ]);
     });

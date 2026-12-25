@@ -23,7 +23,7 @@ On kitchen screens, including **Make now**, read the extras under a dish per por
 If **2 × Lime** and **0.25 kg Cheese** appear under **2 × Croquette**, you need four limes and
 half a kilogram of cheese in all.
 
-The Counter preview also shows extras per portion. The amount follows the name, as in **Lime × 2**.
+The Counter preview and printed kitchen tickets also show extras per portion. The amount follows the name, as in **Lime × 2**.
 
 ## Retry a counter send after a lost reply {#counter-send-retry}
 

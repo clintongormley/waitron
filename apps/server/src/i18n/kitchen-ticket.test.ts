@@ -37,6 +37,16 @@ describe("A964 frame catalogue", () => {
       expect(words[key].trim()).not.toBe("");
     }
   });
+  it.each([
+    ["en", "ADD:", "CANCEL:"],
+    ["es", "AÑADIR:", "QUITAR:"],
+    ["ca", "AFEGIR:", "TREURE:"],
+    ["ca-ES-valencia", "AFEGIR:", "LLEVAR:"],
+    ["gl", "ENGADIR:", "RETIRAR:"],
+    ["eu", "GEHITU:", "KENDU:"],
+  ])("words a dish added to and taken off held work in %s", (locale, add, cancel) => {
+    expect(kitchenTicketWords(locale)).toMatchObject({ add, cancel });
+  });
   it("names the cancelled hold in Spanish", () => {
     expect(kitchenTicketWords("es").holdCancelled).toBe("RETENCIÓN LEVANTADA");
   });

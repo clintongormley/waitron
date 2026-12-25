@@ -1,0 +1,60 @@
+import type { HardwareUnit } from "./hardware-unit.js";
+import { compareDecimal, decimal, multiplyDecimal, type Decimal } from "./money.js";
+
+export interface ReadableQuantity {
+  quantity: string;
+  unit: HardwareUnit | null;
+}
+
+const THOUSAND = decimal("1000");
+const THOUSANDTH = decimal("0.001");
+
+const SMALL = { kg: "g", g: "g", mg: "mg", l: "ml", ml: "ml" } as const;
+const LARGE: Partial<Record<HardwareUnit, HardwareUnit>> = { g: "kg", ml: "l" };
+
+/** Without the zeros at the end: "2.000" reads "2" and "0.320" reads "0.32". */
+export function trimQuantityForDisplay(quantity: string): string {
+  return quantity.includes(".") ? quantity.replace(/\.?0*$/, "") : quantity;
+}
+
+/**
+ * The amount and unit a person reads: grams or millilitres below one kilogram or litre, else
+ * kilograms or litres. The result is a plain decimal; the caller writes the language's own sign.
+ */
+export function readableQuantity(
+  quantity: string,
+  unit: HardwareUnit | null | undefined,
+): ReadableQuantity {
+  if (unit == null) return { quantity, unit: null };
+  const small = typedUnit(unit);
+  const amount = typedFromStored(quantity, unit);
+  const large = LARGE[small];
+  const value = decimal(amount);
+  if (
+    large === undefined ||
+    (compareDecimal(value, THOUSAND) < 0 && compareDecimal(value, decimal("-1000")) > 0)
+  ) {
+    return { quantity: amount, unit: small };
+  }
+  return { quantity: storedFromTyped(amount, large), unit: large };
+}
+
+/** The unit a person types an amount in: always grams or millilitres, never kilograms or litres. */
+export function typedUnit(unit: HardwareUnit): HardwareUnit {
+  return SMALL[unit];
+}
+
+/** The amount to save, in `unit`, for one typed in `typedUnit(unit)`. */
+export function storedFromTyped(typed: string, unit: HardwareUnit): string {
+  return rescaled(typed, typedUnit(unit) === unit ? null : THOUSANDTH);
+}
+
+/** The amount to show in a field typed in `typedUnit(unit)`, for one saved in `unit`. */
+export function typedFromStored(stored: string, unit: HardwareUnit): string {
+  return rescaled(stored, typedUnit(unit) === unit ? null : THOUSAND);
+}
+
+function rescaled(amount: string, factor: Decimal | null): string {
+  const value = decimal(amount);
+  return trimQuantityForDisplay(factor === null ? value : multiplyDecimal(value, factor));
+}

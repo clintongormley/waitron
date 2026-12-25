@@ -353,7 +353,7 @@ describe("recallLine", () => {
     const slips = await newJobs(before.jobs);
     expect(slips).toHaveLength(1);
     expect(slips[0]![0]).toBe(`*** ${words.recalled} ***`);
-    expect(slips[0]!.join("\n")).toContain("2 × BURG");
+    expect(slips[0]!.join("\n")).toContain("BURG × 2");
     expect(answer.draft!.lines).toHaveLength(1);
     expect(answer.draft!.lines[0]).toMatchObject({ quantity: "2.000", noMerge: true });
   });

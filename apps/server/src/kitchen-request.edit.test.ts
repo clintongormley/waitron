@@ -212,8 +212,8 @@ describe("A773 requested lifecycle: edit", () => {
       expect(await slips(tx, venue.printers.grill)).toHaveLength(grillBefore);
       // The pass copies the chips' slips; none of its new jobs is the burger's own.
       const passNew = (await slips(tx, venue.printers.pass)).slice(passBefore);
-      expect(passNew.every((slip) => slip.includes("× CHIPS"))).toBe(true);
-      expect(passNew.some((slip) => slip.includes("× BURG"))).toBe(false);
+      expect(passNew.every((slip) => slip.includes("CHIPS × "))).toBe(true);
+      expect(passNew.some((slip) => slip.includes("BURG × "))).toBe(false);
     });
   });
 
@@ -326,7 +326,7 @@ describe("A773 requested lifecycle: edit", () => {
       expect(added[0]!.groupId).not.toBeNull();
       const newGrill = printedAfter.grill!.slice(printedBefore.grill!.length);
       expect(newGrill).toHaveLength(1);
-      expect(newGrill[0]).toContain("× BURG");
+      expect(newGrill[0]).toContain("BURG × ");
       expect(newGrill[0]).not.toContain("HOLD");
       for (const name of ["fryer", "kitchen", "bar"])
         expect(printedAfter[name]).toEqual(printedBefore[name]);
@@ -360,7 +360,7 @@ describe("A773 requested lifecycle: edit", () => {
       ]);
       const newGrill = (await slips(tx, venue.printers.grill)).slice(grillBefore);
       expect(newGrill).toHaveLength(1);
-      expect(newGrill[0]).toContain("× BURG");
+      expect(newGrill[0]).toContain("BURG × ");
     });
   });
 

@@ -286,7 +286,7 @@ describe("cancelling an extra of a dish the kitchen has fired (B11g)", () => {
     expect(slip!.printerId).toBe(venue.printerId);
     expect(slip!.kind).toBe("document");
     expect(slip!.lines[0]).toBe(`*** ${kitchenTicketWords("es").changed} ***`);
-    expect(slip!.lines).toContain("1 × FULL BURG");
+    expect(slip!.lines).toContain("FULL BURG × 1");
     expect(slip!.lines).toContain("  + CHIPS");
     expect(slip!.lines).toContain("  + GREENS");
     expect(slip!.lines).toContain(`  ${kitchenTicketWords("es").cancel} PICK`);
@@ -408,8 +408,8 @@ describe("cancelling an extra of a dish the kitchen has fired (B11g)", () => {
     });
 
     expect(printed).toHaveLength(1);
-    expect(printed[0]!.lines).toContain("2 × FULL BURG");
-    expect(printed[0]!.lines).toContain(`  ${kitchenTicketWords("es").cancel} 2 × PICK`);
+    expect(printed[0]!.lines).toContain("FULL BURG × 2");
+    expect(printed[0]!.lines).toContain(`  ${kitchenTicketWords("es").cancel} PICK × 2`);
     expect(recorded).toEqual([
       expect.objectContaining({ quantity: "2.000", cancelledExtra: "2 × PICK" }),
     ]);
@@ -431,8 +431,8 @@ describe("cancelling an extra of a dish the kitchen has fired (B11g)", () => {
     });
 
     expect(printed).toHaveLength(1);
-    expect(printed[0]!.lines).toContain("1 × FULL BURG");
-    expect(printed[0]!.lines).toContain(`  ${kitchenTicketWords("es").cancel} 2 × PICK`);
+    expect(printed[0]!.lines).toContain("FULL BURG × 1");
+    expect(printed[0]!.lines).toContain(`  ${kitchenTicketWords("es").cancel} PICK × 2`);
     expect(recorded).toEqual([
       expect.objectContaining({ quantity: "1.000", cancelledExtra: "2 × PICK" }),
     ]);
@@ -550,8 +550,8 @@ describe("cancelling an extra of a held dish (B11g)", () => {
       const lines = printed[0]!.lines;
       expect(lines[0]).toBe(`*** ${kitchenTicketWords("es").holdChanged} ***`);
       expect(lines).toContain(`${kitchenTicketWords("es").group} 1`);
-      expect(lines.slice(lines.indexOf("1 × FULL BURG"))).toEqual([
-        "1 × FULL BURG",
+      expect(lines.slice(lines.indexOf("FULL BURG × 1"))).toEqual([
+        "FULL BURG × 1",
         "  + CHIPS",
         "  + GREENS",
         `  ${kitchenTicketWords("es").cancel} PICK`,
@@ -672,7 +672,7 @@ describe("cancelling an extra of a held dish (B11g)", () => {
 
       expect(printed.map((job) => job.printerId)).toEqual([venue.printerId]);
       expect(printed[0]!.lines[0]).toBe(`*** ${kitchenTicketWords("es").holdChanged} ***`);
-      expect(printed[0]!.lines).toContain("1 × FULL BURG");
+      expect(printed[0]!.lines).toContain("FULL BURG × 1");
       expect(printed.some((job) => job.printerId === barPrinterId)).toBe(false);
       expect(await noticesOf(barId)).toEqual([
         { kind: "changed", lineName: "BARB", cancelledExtra: "PICK" },

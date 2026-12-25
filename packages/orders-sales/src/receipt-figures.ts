@@ -6,6 +6,7 @@ import {
   divideDecimal,
   isZeroDecimal,
   multiplyDecimal,
+  readableQuantity,
   resolveSnapshotText,
   subtractDecimal,
   sumDecimals,
@@ -26,7 +27,7 @@ export interface QuantityText {
 
 export const NO_QUANTITY: QuantityText = { amount: "", unit: null };
 
-/** A quantity in a column of its own: `2`, `0,35 kg`, or nothing for an empty amount. */
+/** A quantity in a column of its own: `2`, `1,35 kg`, or nothing for an empty amount. */
 export function columnText({ amount, unit }: QuantityText): string {
   return unit === null ? amount : `${amount} ${unit}`;
 }
@@ -278,9 +279,9 @@ function clamp(value: Decimal, ceiling: Decimal): Decimal {
 }
 
 /** A count for the Each unit, a line with no unit, or an extra priced per portion (its portions);
- *  an amount and its unit for any other. */
+ *  an amount and its unit for any other, one of Waitron's units read as `readableQuantity` says. */
 export function quantityText(
-  line: Pick<TillSaleLine, "quantity" | "unitName" | "soldInEach" | "net">,
+  line: Pick<TillSaleLine, "quantity" | "unitName" | "hardwareUnit" | "soldInEach" | "net">,
   namesLocale: string,
   locale: string,
 ): QuantityText {
@@ -293,8 +294,10 @@ export function quantityText(
         return { amount: portions, unit: null };
     }
   }
+  const read = readableQuantity(line.quantity, line.hardwareUnit);
+  const amount = quantityForDisplay(read.quantity, locale);
+  if (read.unit !== null) return { amount, unit: read.unit };
   const unitName = line.unitName;
-  const amount = quantityForDisplay(line.quantity, locale);
   if (unitName == null || line.soldInEach === true) return { amount, unit: null };
   // `soldInEach` marks a line whose recorded context says Each; any other line is judged by its names.
   const counted = isCountedInEach(unitName, line.quantity);

@@ -99,9 +99,12 @@ salir del campo, corrige el precio antes de guardar. Elige **Se vende por peso o
 propia que vendes por medida. La caja pide la cantidad cuando tocas el producto. También la pide para
 las unidades integradas de Waitron y para las que admiten fracciones en **Decimales**. Escribe la cantidad en el
 campo del producto o usa el teclado de la caja. Si la unidad no admite decimales, escribe las
-cifras sin separadores. El ticket imprime la cantidad y la abreviatura de la unidad, por ejemplo
-250 ml. Un producto que se vende por medida no admite
-extras.
+cifras sin separadores. El ticket imprime la cantidad y la abreviatura de la unidad. En las
+unidades integradas de Waitron imprime gramos o mililitros por debajo de un kilogramo o un litro, por
+ejemplo 250 ml, y kilogramos o litros a partir de uno, por ejemplo 1,25 kg. Debajo
+de un plato que se vende en una de las unidades integradas de Waitron imprime el precio por unidad, por
+ejemplo 90,00 € / kg. Un producto que se vende por
+medida no admite extras.
 
 Cuando cambias el nombre de una de tus propias unidades que usa un extra, la vista previa de la carta muestra
 el nombre anterior y el nuevo aunque la abreviatura siga igual. Si la etiqueta de la unidad y

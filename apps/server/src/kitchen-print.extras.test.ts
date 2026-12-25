@@ -63,13 +63,13 @@ afterEach(async () => {
 });
 
 it.each<[number, string, string, string]>([
-  [2000, "g", "en", "2 g Mint"],
-  [200_000, "g", "en", "200 g Mint"],
-  [1500, "kg", "en", "1.5 kg Mint"],
-  [2000, "g", "es", "2 g Mint"],
-  [1500, "kg", "es", "1,5 kg Mint"],
-  [150, "kg", "es-ES", "0,15 kg Mint"],
-  [150, "kg", "en-GB", "0.15 kg Mint"],
+  [2000, "g", "en", "Mint\u00a02\u00a0g"],
+  [200_000, "g", "en", "Mint\u00a0200\u00a0g"],
+  [1500, "kg", "en", "Mint\u00a01.5\u00a0kg"],
+  [2000, "g", "es", "Mint\u00a02\u00a0g"],
+  [1500, "kg", "es", "Mint\u00a01,5\u00a0kg"],
+  [150, "kg", "es-ES", "Mint\u00a00,15\u00a0kg"],
+  [150, "kg", "en-GB", "Mint\u00a00.15\u00a0kg"],
 ])(
   "prints a measured extra's %s thousandths in %s without whole-number decimals",
   (quantity, unit, locale, expected) => {
@@ -80,8 +80,8 @@ it.each<[number, string, string, string]>([
 );
 
 it.each<[number, number, string]>([
-  [2000, 1000, "2 × Mint"],
-  [6000, 3000, "2 × Mint"],
+  [2000, 1000, "Mint\u00a0×\u00a02"],
+  [6000, 3000, "Mint\u00a0×\u00a02"],
   [1000, 1000, "Mint"],
 ])(
   "prints a counted extra's %s thousandths on a %s-thousandth dish",
@@ -148,7 +148,7 @@ async function fireContextlessDish(
 describe("dish extras on kitchen tickets", () => {
   it("names a cancelled weighted extra by its saved physical amount", async () => {
     const { cfg } = await setupVenue();
-    const label = await asApp(async (tx) => {
+    const cancelled = await asApp(async (tx) => {
       const station = await createStation(tx, { name: "Kitchen", isDefault: true });
       const dish = await makeProduct(tx, "Toast", { stationId: station.id });
       const { listId, productIds } = await addExtras(tx, cfg, dish, [
@@ -167,10 +167,13 @@ describe("dish extras on kitchen tickets", () => {
       ]);
       const child = await tx.execute<{ id: string }>(sql`
         select id from working_order_lines where parent_line_id is not null`);
-      return (await readCancelledExtra(tx, child.rows[0]!.id, cfg.locale)).label;
+      return readCancelledExtra(tx, child.rows[0]!.id, cfg.locale);
     });
 
-    expect(label).toBe("0.15 kg HAM");
+    expect(cancelled).toMatchObject({
+      label: "HAM\u00a0150\u00a0g",
+      noticeLabel: "150 g HAM",
+    });
   });
 
   it("prints the physical amount of a weighted extra from its saved unit", async () => {
@@ -215,12 +218,12 @@ describe("dish extras on kitchen tickets", () => {
     });
 
     const ticket = decodeTicket(jobs.find((job) => job.printerId === printerId)!.payload);
-    expect(ticket).toContain("+ 0.15 kg HAM");
+    expect(ticket).toContain("+ HAM 150 g");
   });
 
   it.each([
-    ["es", "+ 0,15 kg HAM", "0,15 kg HAM"],
-    ["en", "+ 0.15 kg HAM", "0.15 kg HAM"],
+    ["es", "+ HAM 1,5 kg", "HAM\u00a01,5\u00a0kg"],
+    ["en", "+ HAM 1.5 kg", "HAM\u00a01.5\u00a0kg"],
   ])(
     "writes a weighted extra with the decimal mark of a %s kitchen",
     async (kitchenLanguage, printed, cancelled) => {
@@ -239,7 +242,7 @@ describe("dish extras on kitchen tickets", () => {
         ]);
         const [kg] = await tx.select({ id: units.id }).from(units).where(eq(units.seedKey, "kg"));
         await assignProductUnit(tx, productIds[0]!, kg!.id);
-        await tx.execute(sql`update extra_list_items set portion = 50, max_quantity = 3
+        await tx.execute(sql`update extra_list_items set portion = 500, max_quantity = 3
           where list_id = ${listId} and product_id = ${productIds[0]}`);
         await fireNewOrder(tx, cfg, [
           {
@@ -284,7 +287,6 @@ describe("dish extras on kitchen tickets", () => {
           name: { ca: "CA gram", es: "ES gramo" },
           abbreviation: { ca: "CA-g", es: "ES-g" },
           precision: 0,
-          hardwareUnit: "g",
         })
         .returning({ id: units.id });
       await assignProductUnit(tx, productIds[0]!, gram!.id);
@@ -302,7 +304,7 @@ describe("dish extras on kitchen tickets", () => {
     });
 
     const ticket = decodeTicket(jobs.find((job) => job.printerId === printerId)!.payload);
-    expect(ticket).toContain("+ 150 ES-g HAM");
+    expect(ticket).toContain("+ HAM 150 ES-g");
     expect(ticket).not.toContain("CA-g");
   });
 
@@ -575,14 +577,14 @@ describe("dish extras on kitchen tickets", () => {
     expect(jobs.map((job) => job.printerId)).toEqual(
       expect.arrayContaining([printers.grill, printers.fryer, printers.pass]),
     );
-    expect(paper(printers.grill)).toContain("1 × BURG");
+    expect(paper(printers.grill)).toContain("BURG × 1");
     expect(paper(printers.grill)).toContain("+ CHED");
     expect(paper(printers.grill)).toContain("> with CHIPS from Fryer");
-    expect(paper(printers.grill)).not.toContain("+ Chips");
-    expect(paper(printers.fryer)).toContain("1 × CHIPS");
+    expect(paper(printers.grill)).not.toContain("+ CHIPS");
+    expect(paper(printers.fryer)).toContain("CHIPS × 1");
     expect(
       printedLines(jobs.find((job) => job.printerId === printers.fryer)!.payload).filter((line) =>
-        line.includes("× CHIPS"),
+        line.includes("CHIPS × "),
       ),
     ).toHaveLength(1);
     expect(paper(printers.fryer)).toContain("> for BURG at Grill");
@@ -590,7 +592,7 @@ describe("dish extras on kitchen tickets", () => {
     expect(paper(printers.pass)).toContain("> for BURG at Grill");
     expect(
       printedLines(jobs.find((job) => job.printerId === printers.pass)!.payload).filter((line) =>
-        line.includes("× CHIPS"),
+        line.includes("CHIPS × "),
       ),
     ).toHaveLength(1);
     for (const job of jobs) {
@@ -619,8 +621,8 @@ describe("dish extras on kitchen tickets", () => {
 
     const paper = (printerId: string) =>
       decodeTicket(jobs.find((job) => job.printerId === printerId)!.payload);
-    expect(paper(printers.grill)).toContain("0.15 kg CHIPS from Fryer");
-    expect(paper(printers.fryer)).toContain("0.15 kg CHIPS");
+    expect(paper(printers.grill)).toContain("CHIPS 150 g from Fryer");
+    expect(paper(printers.fryer)).toContain("CHIPS 150 g");
     expect(paper(printers.fryer)).toContain("for BURG at Grill");
   });
 
@@ -682,10 +684,10 @@ describe("dish extras on kitchen tickets", () => {
     expect(grill).toContain("> with CHIPS from Kitchen");
     expect(
       printedLines(jobs.find((job) => job.printerId === printers.grill)!.payload).filter((line) =>
-        line.includes("× BURG"),
+        line.includes("BURG × "),
       ),
     ).toHaveLength(2);
-    expect(grill).not.toContain("2 × BURG");
+    expect(grill).not.toContain("BURG × 2");
   });
 
   it("keeps both references on the burger and chips VOID slips", async () => {
@@ -751,11 +753,11 @@ describe("dish extras on kitchen tickets", () => {
     const fryer = decodeTicket(jobs.find((job) => job.printerId === printers.fryer)!.payload);
     expect(grill).toContain("*** HOLD ***");
     expect(grill).toContain("> with CHIPS from Fryer");
-    expect(grill).not.toContain("+ Chips");
+    expect(grill).not.toContain("+ CHIPS");
     expect(fryer).toContain("*** HOLD ***");
     expect(
       printedLines(jobs.find((job) => job.printerId === printers.fryer)!.payload).filter((line) =>
-        line.includes("× CHIPS"),
+        line.includes("CHIPS × "),
       ),
     ).toHaveLength(1);
     expect(fryer).toContain("> for BURG at Grill");
@@ -916,7 +918,7 @@ describe("dish extras on kitchen tickets", () => {
 
   it("badges an extra's PER-DISH count when it exceeds one, leaving a single pick's line unchanged", async () => {
     // A child line stores the combined quantity (dish × pick); the ticket shows the per-dish count as
-    // an ASCII "xN" suffix only when it exceeds 1.
+    // `× N` after the name only when it exceeds 1.
     const { cfg } = await setupVenue();
     const { printerId, jobs } = await asApp(async (tx) => {
       const kitchenStation = await createStation(tx, { name: "Kitchen", isDefault: true });
@@ -957,10 +959,10 @@ describe("dish extras on kitchen tickets", () => {
     expect(stationJobs).toHaveLength(1);
     const ticket = decodeTicket(stationJobs[0]!.payload);
     expect(ticket).toContain("Flat white");
-    expect(ticket).toContain("+ 2 × CRM");
+    expect(ticket).toContain("+ CRM × 2");
     expect(ticket).toContain("+ OAT");
-    expect(ticket).not.toContain("× OAT");
-    expect(ticket).not.toMatch(/\+ CRM/u);
+    expect(ticket).not.toContain("OAT × ");
+    expect(ticket).not.toMatch(/\+ CRM$/m);
   });
 
   it("lets an unclaimed extra follow its dish when no default station is on", async () => {

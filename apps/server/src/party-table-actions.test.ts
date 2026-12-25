@@ -2570,7 +2570,7 @@ describe("A803 split", () => {
       printed
         .filter((lines) => lines[0] === `*** ${kitchenTicketWords("es").hold} ***`)
         .map((lines) => lines.at(-1)),
-    ).toEqual(["1 × FLAN", "1 × TARTA"]);
+    ).toEqual(["FLAN × 1", "TARTA × 1"]);
   });
 
   it("two whole bills with held dishes move each bill's own open draft with its own expected edit", async () => {

@@ -177,6 +177,7 @@ async function documentLines(tx: Transaction, sale: typeof sales.$inferSelect) {
         optionSnapshots: row.optionSnapshots,
         unitName: row.unitName,
         unitPrecision: row.unitPrecision,
+        hardwareUnit: row.hardwareUnit,
         quantity: thousandthsToDecimal(row.quantity),
         priceQuantity: thousandthsToDecimal(row.priceQuantity),
         // `receiptLines` adds a divided set menu's part back.

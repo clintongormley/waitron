@@ -24,7 +24,7 @@ En las pantallas de cocina, incluida **Preparar ahora**, lee por porción las ca
 extras que aparecen debajo de un plato. Si ves **2 × Lima** y **0,25 kg Queso** debajo de
 **2 × Croqueta**, necesitas cuatro limas y medio kilo de queso en total.
 
-La vista previa del mostrador también muestra los extras por porción. La cantidad va detrás del
+La vista previa del mostrador y las comandas impresas de cocina también muestran los extras por porción. La cantidad va detrás del
 nombre, como en **Lima × 2**.
 
 ## Reintenta un envío de mostrador si se pierde la respuesta {#counter-send-retry}

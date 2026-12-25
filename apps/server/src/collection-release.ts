@@ -5,7 +5,7 @@ import { readSaleDepartmentPrinter } from "./department-printers.js";
 import { queueCollectionNumber } from "./joined-receipt.js";
 import { customerOptionSnapshotLabels, readReceiptLanguage, type LockedLine } from "@waitron/menu";
 import { extraLabel } from "./kitchen-ticket-items.js";
-import { readLockedLines } from "./stored-order-lines.js";
+import { readLockedLines, type StoredOrderLine } from "./stored-order-lines.js";
 import {
   collectionSchedule,
   devices,
@@ -141,15 +141,23 @@ export async function releaseCollection(
         locale,
         locale,
       );
+    const each = await VENUE_SERVICE.readLinesSoldInEach(
+      tx,
+      lines.map(({ identity }) => identity.id),
+    );
+    const unitOf = ({ identity, locked }: StoredOrderLine): string | undefined =>
+      locked.unitName == null || each.has(identity.id)
+        ? undefined
+        : resolveSnapshotText(locked.unitName, locale, locale);
     const extras = new Map<number, string[]>();
-    for (const { locked: line } of lines) {
+    for (const stored of lines) {
+      const line = stored.locked;
       const parent = line.parentLineNo;
       if (parent == null) continue;
       const labels = extras.get(parent) ?? [];
       const dishes = decimal(lines[parent - 1]!.locked.quantity);
       const quantity = decimal(line.quantity);
-      const unit =
-        line.unitName == null ? undefined : resolveSnapshotText(line.unitName, locale, locale);
+      const unit = unitOf(stored);
       labels.push(
         extraLabel(
           nameOf(line),
@@ -157,6 +165,7 @@ export async function releaseCollection(
           dishes,
           locale,
           unit,
+          line.hardwareUnit,
         ),
       );
       extras.set(parent, labels);
@@ -177,6 +186,8 @@ export async function releaseCollection(
             : [
                 {
                   qty: line.quantity,
+                  unit: unitOf(lines[index]!),
+                  hardwareUnit: line.hardwareUnit,
                   name: nameOf(line),
                   modifiers: [
                     ...customerOptionSnapshotLabels(line.optionSnapshots ?? [], locale),

@@ -1876,11 +1876,38 @@ it("prints one bag slip on the inherited receipt printer only at release", async
     const text = decodeTicket(slips[0]!.payload);
     expect(text).toContain("Sam");
     expect(text).toContain("12:30");
-    expect(text.split("\n")).toContain("1 × Glass of lager");
+    expect(text.split("\n")).toContain("Glass of lager × 1");
     expect(text).not.toContain("Small beer");
   } finally {
     await chooseVenuePrinters(venue, { receiptPrinterId: null, invoicePrinterId: null });
   }
+});
+
+it.each([
+  { unit: "kg", hardwareUnit: "kg" as const, quantity: 200, printed: "Glass of lager 200 g" },
+  { unit: "tray", hardwareUnit: null, quantity: 500, printed: "Glass of lager 0,5 tray" },
+])("prints a dish sold by the $unit with its unit on the bag slip", async (sold) => {
+  const printer = await newPrinter(venue, true);
+  await chooseVenuePrinters(venue, { receiptPrinterId: printer.id, invoicePrinterId: null });
+  onTestFinished(() =>
+    chooseVenuePrinters(venue, { receiptPrinterId: null, invoicePrinterId: null }),
+  );
+  const due = new Date("2030-07-01T10:20:00Z");
+  const { id } = await scheduledPayment(due, true);
+  await venue.db
+    .update(workingOrderLines)
+    .set({
+      quantity: sold.quantity,
+      unitName: { en: sold.unit },
+      hardwareUnit: sold.hardwareUnit,
+      soldInEach: false,
+      unitPriceGross: (300 * 1000) / sold.quantity,
+    })
+    .where(eq(workingOrderLines.workingOrderId, id));
+  expect(await settle()).toMatchObject({ received: 1, errors: [] });
+  await inTx(venue, (tx) => releaseCollection(tx, venue.cfg, id, due));
+  const [slip] = await venue.db.select().from(printJobs).where(eq(printJobs.printerId, printer.id));
+  expect(decodeTicket(slip!.payload).split("\n")).toContain(sold.printed);
 });
 
 it("catches up paid collections after restart only on a primary with confirmed time", async () => {
@@ -2663,9 +2690,9 @@ it("routes the dish and extra by pickup period but stamps both at release", asyn
       { name: "Chips", customerName: "Hand-cut fries", kitchenName: "FRIES" },
       { name: "Cheese", customerName: "Mature cheddar", kitchenName: "CHED" },
     ]);
-    await tx.execute(sql`update products set unit_id=(select id from units where seed_key='g'),
+    await tx.execute(sql`update products set unit_id=(select id from units where seed_key='kg'),
       unit_price=0 where id=${cheese!}`);
-    await tx.execute(sql`update extra_list_items set portion=50000 where product_id=${cheese!}`);
+    await tx.execute(sql`update extra_list_items set portion=50 where product_id=${cheese!}`);
     const prep = await createOptionList(
       tx,
       {
@@ -2791,12 +2818,12 @@ it("routes the dish and extra by pickup period but stamps both at release", asyn
       .from(printJobs)
       .where(eq(printJobs.printerId, printer.id));
     expect(decodeTicket(job!.payload).split("\n").slice(-7)).toEqual([
-      "2 × Beef burger with caramelised onions",
-      "    and mustard",
+      "Beef burger with caramelised onions and",
+      "    mustard × 2",
       "  + Preparation: Medium",
       "  + Hand-cut fries",
-      "  + 50 g Mature cheddar",
-      "1 × Valencian rice",
+      "  + Mature cheddar 50 g",
+      "Valencian rice × 1",
       "",
     ]);
   } finally {

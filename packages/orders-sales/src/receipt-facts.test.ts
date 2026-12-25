@@ -517,7 +517,8 @@ describe("receipt figure details", () => {
   it.each([
     ["counted", "2", "10.00", undefined, { price: "5.00" }],
     ["weighed", "0.4", "2.00", { en: "kg" }, { price: "5.00", unitName: "kg" }],
-    ["weighed and rounded", "0.333", "1.67", { en: "kg" }, undefined],
+    ["weighed and rounded", "0.333", "1.67", { en: "kg" }, { price: "5.00", unitName: "kg" }],
+    ["weighed and undercharged", "0.333", "1.66", { en: "kg" }, undefined],
   ])(
     "shows a %s surcharge's unit price only when it gives back the amount",
     (_kind, quantity, gross, unitName, perUnit) => {
@@ -562,6 +563,55 @@ describe("receipt figure details", () => {
       group: { item: "Pie", quantity: { amount: quantity, unit: null }, amount: gross },
     });
     expect(section?.kind === "withVat" && section.group).not.toHaveProperty("perUnit");
+  });
+
+  const ham = (line: Partial<TillSaleLine>): TillSaleLine => ({
+    descriptions: { en: "Ham" },
+    quantity: "0.235",
+    gross: "20.92",
+    unitName: { en: "kg" },
+    unitPrecision: 3,
+    hardwareUnit: "kg",
+    unitPriceGross: "89.00",
+    ...line,
+  });
+  const perUnitOf = (line: TillSaleLine) => {
+    const input = structuredClone(FULL_INVOICE_DOCUMENT_FIXTURE);
+    input.invoiceLocale = "en-GB";
+    input.result.invoiceType = "F2";
+    input.result.lines = [line];
+    const [section] = receiptFigures(input).sections;
+    if (section?.kind !== "withVat") throw new Error("no dish priced with VAT");
+    return section.group.perUnit;
+  };
+
+  it.each([
+    ["0.235", "20.92"],
+    ["1", "89.00"],
+  ])("prices %s kg charged %s per kg", (quantity, gross) => {
+    expect(perUnitOf(ham({ quantity, gross }))).toEqual({ price: "89.00", unitName: "kg" });
+  });
+
+  it("prints no price per unit for one of a venue's own unit", () => {
+    const tray = { unitName: { en: "tray" }, hardwareUnit: undefined };
+    expect(perUnitOf(ham({ quantity: "1", gross: "89.00", ...tray }))).toBeUndefined();
+  });
+
+  it("names a filed row's price unit only where the price is for one of Waitron's units", () => {
+    const input = structuredClone(FULL_INVOICE_DOCUMENT_FIXTURE);
+    const net = { unitPrice: "81.82", base: "16.36", tax: "1.64", rate: "10" };
+    const extra = { gross: "3.50", parentLineNo: 1, quantity: "0.350", unitPriceGross: undefined };
+    const portion = { unitPrice: "3.18", base: "3.18", tax: "0.32", rate: "10" };
+    input.result.lines = [
+      ham({ quantity: "0.2", gross: "18.00", net: { ...net, priceQuantity: "1.000" } }),
+      ham({ ...extra, net: { ...portion, priceQuantity: "0.350" } }),
+    ];
+    const [section] = receiptFigures(input).sections;
+    const rows = section?.kind === "filed" ? section.rows : [];
+    expect(rows.map(({ units, unitPrice, priceUnit }) => [units, unitPrice, priceUnit])).toEqual([
+      ["200 g", "81.82", "kg"],
+      ["1", "3.18", undefined],
+    ]);
   });
 
   it("carries every extra's total, counted or measured", () => {

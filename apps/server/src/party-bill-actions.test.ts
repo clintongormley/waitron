@@ -1447,7 +1447,7 @@ describe("sent work moved between a party's bills at two of its tables", () => {
     expect((await linesOf(v, main)).map((l) => l.name)).toEqual(["Burger", "Red wine bottle"]);
     expect(await printedBy(printerId)).toEqual([
       ...printed,
-      movedSlip(`${secondNumber} -> ${mainNumber}`, "Table 50", ["1 × TINTO"]),
+      movedSlip(`${secondNumber} -> ${mainNumber}`, "Table 50", ["TINTO × 1"]),
     ]);
     expect(noticesOn([main, second])).toEqual([
       ...notices,
@@ -1476,7 +1476,7 @@ describe("sent work moved between a party's bills at two of its tables", () => {
     ]);
     expect(await printedBy(printerId)).toEqual([
       ...printed,
-      movedSlip(`${mainNumber} -> ${secondNumber}`, "Table 51", ["1 × BURG"]),
+      movedSlip(`${mainNumber} -> ${secondNumber}`, "Table 51", ["BURG × 1"]),
     ]);
     expect(noticesOn([main, second])).toEqual([
       ...notices,
