@@ -45,6 +45,7 @@ import {
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { practiceVenue, setUpImporting } from "./testing/practice-export.js";
 import { useTestProducer } from "./testing/test-producer.js";
+import { startVenueDay } from "./testing/venue-day.js";
 
 useTestProducer();
 const source = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
@@ -57,6 +58,8 @@ const inTarget = <T>(work: (tx: Transaction) => Promise<T>) => withTransaction(t
 /** A practice venue whose tables are offered an unpublished Lunch, no two of its rows sharing a
  * name, price or photo. */
 async function lunchVenue() {
+  // `provisionBillVenue` moves the clock to this day; the editions' times must be on it too.
+  startVenueDay();
   const practice = await practiceVenue(source);
   const [soupPhoto, lemonPhoto, sectionPhoto] = await Promise.all(
     [31, 37, 41].map((width) => samplePreparedImage({ width })),
