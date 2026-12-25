@@ -73,6 +73,7 @@ interface InvoiceRecipientOptions {
   orderParty(): TableParty | null;
   partyBillsRead(): number;
   loadPartyBills(): Promise<ReadBills>;
+  billMoved(orderId: string, from: number, to: number): void;
   billChoiceEdit(orderId: string): BillEditExpected | null;
   billChoiceCurrent(expected: BillEditExpected): boolean;
   billChoiceMatches(expected: BillEditExpected): boolean;
@@ -399,6 +400,8 @@ export class TillInvoiceRecipient {
       if (!current()) return reached;
       this.#rememberAddress(bill.orderId, address);
       const close = complete();
+      // The choice changes no dish or amount, so what was read before it still adds up to the total.
+      this.options.billMoved(bill.orderId, bill.revision, saved.revision);
       bill.revision = saved.revision;
       bill.full = choice.invoiceType === "F1";
       this.#setOpen(!close);

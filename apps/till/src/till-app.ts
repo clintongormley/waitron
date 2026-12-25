@@ -2297,6 +2297,12 @@ export class TillApp extends TillStartup {
     orderParty: () => this.orderParty,
     partyBillsRead: () => this.#tableReads.partyBillsRead,
     loadPartyBills: () => this.#tableReads.loadPartyBills(),
+    billMoved: (id, from, to) => {
+      this.partyBills = this.partyBills.map((bill) =>
+        bill.workingOrderId === id && bill.revision === from ? { ...bill, revision: to } : bill,
+      );
+      if (this.activeTabId === id && this.tabRevision === from) this.tabRevision = to;
+    },
     billChoiceEdit: (id) => this.#tableChecks.billChoiceEdit(id),
     billChoiceCurrent: (expected) => this.#tableChecks.billChoiceCurrent(expected),
     billChoiceMatches: (expected) => this.#tableChecks.billChoiceMatches(expected),

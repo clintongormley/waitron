@@ -672,3 +672,34 @@ it("gives focus back to Change when staff leave the customer page", async () => 
   await expect.poll(() => page(el)).toBeNull();
   await onChange(el);
 });
+
+it.each<[string, () => Promise<never>]>([
+  ["waits", () => new Promise<never>(() => {})],
+  ["fails", () => Promise.reject(lostAnswer)],
+])(
+  "keeps the discounted amount on Pay after a changed customer when the dishes' read %s",
+  async (_, dishes) => {
+    const half = { ...toPaper, total: "60.00", outstanding: "60.00", hasPayments: false };
+    const { el, api } = await openPaid({ bill: half });
+    const pay = () => words(el).find((each) => each.startsWith("Pay"));
+    expect(pay()).toBe("Pay €60.00");
+    await openPage(el, "menu");
+    const bills = holdBack(api, "getPartyBills");
+    vi.mocked(api.getTabLines).mockImplementation(dishes);
+    const drawn = new Set<string>();
+    const watch = new MutationObserver(() => drawn.add(words(el).join()));
+    const seen = { childList: true, characterData: true, subtree: true };
+    watch.observe(tableOrder(el).shadowRoot!, seen);
+    for (const button of foot(el)) watch.observe(button, seen);
+    saveBeta(el);
+    await expect.poll(() => page(el)).toBeNull();
+    await flush(el, 6);
+    expect(pay()).toBe("Pay €60.00");
+    bills.resolve();
+    await expect.poll(() => tableOrder(el).bills[0]!.recipient?.legalName).toBe("Beta SL");
+    await flush(el, 6);
+    watch.disconnect();
+    expect(pay()).toBe("Pay €60.00");
+    expect([...drawn].filter((each) => each.includes("120.00"))).toEqual([]);
+  },
+);
