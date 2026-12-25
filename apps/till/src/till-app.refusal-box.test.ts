@@ -937,6 +937,7 @@ describe("A2037 at the Counter, a refusal goes at the person's next change to a 
     const sheet = basket.querySelector<HTMLElement>('[data-draft-dish-sheet="0"]')!;
     await expect.poll(() => sheet.hasAttribute("data-open")).toBe(true);
     await flush(el);
+    await Promise.all(sheet.shadowRoot!.getAnimations().map((rise) => rise.finished));
     return sheet;
   }
 
