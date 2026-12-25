@@ -2149,7 +2149,7 @@ describe("till-app session activity", () => {
     expect(card).not.toMatch(/0[.,]5 kg/);
   });
 
-  it("says a kept entry's coded weight in grams and drops an entry whose code is no unit", async () => {
+  it("says a kept entry's coded weight in grams and drops an entry whose code is no unit or whose coded amount is no plain decimal", async () => {
     const weighed = {
       name: "Cheese",
       quantity: "0.250",
@@ -2178,6 +2178,13 @@ describe("till-app session activity", () => {
           name: "Soup",
           extras: [{ ...extra, ...kg, hardwareUnit: 1 }],
         },
+        { ...weighed, lineId: "comma", name: "Trout", hardwareUnit: "kg", quantity: "0,3" },
+        {
+          ...weighed,
+          lineId: "comma-extra",
+          name: "Bread",
+          extras: [{ ...extra, ...kg, hardwareUnit: "kg", amountPerDish: "0,3" }],
+        },
       ]),
     );
     const { el } = await mountApp();
@@ -2190,6 +2197,8 @@ describe("till-app session activity", () => {
     expect(card).toMatch(/0[.,]25 kg Olives/);
     expect(card).not.toContain("Cider");
     expect(card).not.toContain("Soup");
+    expect(card).not.toContain("Trout");
+    expect(card).not.toContain("Bread");
   });
 
   it("keeps Done usable when site data methods throw", async () => {

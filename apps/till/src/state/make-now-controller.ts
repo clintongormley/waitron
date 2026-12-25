@@ -1,4 +1,4 @@
-import { HARDWARE_UNITS } from "@waitron/shared";
+import { HARDWARE_UNITS, decimal } from "@waitron/shared";
 import type { ReactiveControllerHost } from "lit";
 import type { MadeHereItem } from "../api/client.js";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
@@ -70,8 +70,17 @@ export class MakeNowController {
         value !== null &&
         !Array.isArray(value) &&
         Object.values(value).every((part) => typeof part === "string");
-      const knownUnit = (row: object): boolean =>
-        !("hardwareUnit" in row) || HARDWARE_UNITS.some((code) => code === row.hardwareUnit);
+      const plainDecimal = (value: string): boolean => {
+        try {
+          decimal(value);
+          return true;
+        } catch {
+          return false;
+        }
+      };
+      const readableUnit = (row: object, amount: string): boolean =>
+        !("hardwareUnit" in row) ||
+        (HARDWARE_UNITS.some((code) => code === row.hardwareUnit) && plainDecimal(amount));
       const optionSnapshot = (value: unknown): boolean =>
         typeof value === "object" &&
         value !== null &&
@@ -97,7 +106,7 @@ export class MakeNowController {
           typeof item.quantity === "string" &&
           typeof item.soldInEach === "boolean" &&
           (item.unitName === null || textMap(item.unitName)) &&
-          knownUnit(item) &&
+          readableUnit(item, item.quantity) &&
           Array.isArray(item.optionSnapshots) &&
           item.optionSnapshots.every(optionSnapshot) &&
           Array.isArray(item.extras) &&
@@ -109,10 +118,12 @@ export class MakeNowController {
               typeof extra.name === "string" &&
               "quantity" in extra &&
               typeof extra.quantity === "string" &&
-              (!("amountPerDish" in extra) || typeof extra.amountPerDish === "string") &&
               "unitName" in extra &&
               (extra.unitName === null || textMap(extra.unitName)) &&
-              knownUnit(extra) &&
+              ("amountPerDish" in extra
+                ? typeof extra.amountPerDish === "string" &&
+                  readableUnit(extra, extra.amountPerDish)
+                : readableUnit(extra, "0")) &&
               "soldInEach" in extra &&
               typeof extra.soldInEach === "boolean" &&
               "perDish" in extra &&
