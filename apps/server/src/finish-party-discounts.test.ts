@@ -50,7 +50,7 @@ it.each<
   [0, 0, "20.80", "1.80", 1900, "0.20", "1"],
   [1000, 0, "21.10", "2.00", 1910, 0, "2"],
   [0, 700, "21.39", "1.86", 1953, 0, "2"],
-  [0, "3.33", "4.67", "1.17", 350, 0, "1", "1.17", true],
+  [0, "3.33", "4.67", "1.17", 267, 0, "1", "2.00", true],
 ])(
   "Finish takes the Water off with Daily %i, bill %s, paid %s, its paid share %s, restated cents %i and Water discount %s",
   async (
@@ -415,9 +415,10 @@ it.each([
       .soft(await quote(soup))
       .toEqual({ overpaid: "0.00", prices: { [soup]: "0.00", [steak]: "4.75", ...drink } });
     const chosen = sirloinFirst ? [steak, soup] : [soup, steak];
-    expect
-      .soft(await quote(...chosen))
-      .toEqual({ overpaid: "4.75", prices: { [soup]: "0.00", [steak]: "4.75", ...drink } });
+    expect.soft(await quote(...chosen)).toEqual({
+      overpaid: "4.75",
+      prices: { [chosen[0]!]: "0.00", [chosen[1]!]: "4.75", ...drink },
+    });
     await checkFinish(order, served ? chosen : [...chosen, water.id], chosen, "4.75");
   },
 );
@@ -622,7 +623,7 @@ it.each<
     "22.00",
     { twoSpecials: { second: 3333, served: [2, 4] } },
     [0, 1, 3],
-    "5.50",
+    "6.25",
   ],
   [
     "6.00 off one, 12.00 off the bill, taken away",
@@ -983,3 +984,155 @@ it.each([
     expect(await statusOf(at.venue, tabId)).toBe("settled");
   },
 );
+
+const plain = (bill: string | number, paid: string, more: DailyOptions = {}) =>
+  menuQuote(0, paid, 0, undefined, false, undefined, bill, { starterOnly: true, ...more });
+const idOf = (
+  { rows, venue }: Awaited<ReturnType<typeof menuQuote>>,
+  name: "Water" | "Red wine bottle",
+) => rows.find((row) => row.productId === venue.productId(name))!.id;
+
+it.each<
+  [
+    what: string,
+    bill: string | number,
+    paid: string,
+    dish: "Water" | "Red wine bottle",
+    back: string,
+    filed: [at10: number, at21: number],
+    more?: DailyOptions,
+  ]
+>([
+  ["a Water with 1.42% off", 142, "7.89", "Water", "1.98", [591, 0]],
+  [
+    "a Wine when the 10.00 off covers what is left",
+    "10.00",
+    "28.00",
+    "Red wine bottle",
+    "28.00",
+    [0, 0],
+    { wine: true },
+  ],
+  [
+    "a Wine at 21% with 5.00 off",
+    "5.00",
+    "33.00",
+    "Red wine bottle",
+    "30.00",
+    [225, 75],
+    { wine: true, waterAt21: true },
+  ],
+])(
+  "gives back what cancelling before paying would save, with no set menu: %s",
+  async (_what, bill, paid, dish, back, [at10, at21], more) => {
+    const order = await plain(bill, paid, more);
+    const missing = order.rows
+      .filter((row) => row.productId && !row.parentLineId)
+      .map(({ id }) => id);
+    await checkFinish(order, missing, [idOf(order, dish)], back);
+    expect({ "10.00": 0, "21.00": 0, ...(await filedByRate(order)) }).toEqual({
+      "10.00": at10,
+      "21.00": at21,
+    });
+  },
+);
+
+it.each([
+  ["3.33", "4.67", true],
+  [0, "8.00", undefined],
+])("asks the box for the amounts on a bill with %s off: %s paid", async (bill, paid, asked) => {
+  const order = await plain(bill, paid);
+  const opening = await send(
+    order.app,
+    order.cookie,
+    "POST",
+    `/api/parties/${order.partyId}/finish`,
+    { ...order.body, submissionId: randomUUID() },
+  );
+  const { dishes } = opening.json.params as { dishes: { needsFinishPreview?: boolean }[] };
+  expect(dishes.map((d) => d.needsFinishPreview)).toEqual([asked, asked]);
+});
+
+it("offers a refund worth more than is left beside a payment with its own receipt", async () => {
+  const order = await plain("3.33", "1.67", { advance: "3.00" });
+  const water = idOf(order, "Water");
+  await checkFinish(order, [order.soup, water], [water], "2.00", undefined, "open");
+  expect(await filedByRate(order)).toEqual({ "10.00": 467 });
+  const [onAccount, cash] = await order.venue.db.select().from(billPayments);
+  await payBack(order, "1.67", cash);
+  await payBack(order, "0.33", onAccount);
+  expect(await filedByRate(order)).toEqual({ "10.00": 267 });
+});
+
+it("refuses the Water when a booking paid more than the discounted Soup", async () => {
+  const order = await plain("3.33", "1.67", { booking: "3.00" });
+  const water = idOf(order, "Water");
+  expect.soft(await order.quote(water)).toMatchObject({
+    code: "advance.exceeds_bill",
+    params: { mealTotal: "2.67", advances: "3.00" },
+  });
+  await checkFinish(order, [order.soup, water], [water], "2.00", "advance.exceeds_bill");
+  expect(await order.venue.db.select().from(sales)).toHaveLength(2);
+});
+
+const specials = { twoSpecials: { second: 3333, served: [2, 4] } };
+it.each([
+  ["14.00 of it with its own receipt", "14.00", "8.00"],
+  ["one payment", undefined, "22.00"],
+] as const)(
+  "reaches 6.25 for two Specials tapped one at a time, %s",
+  async (_what, advance, paid) => {
+    const order = await quoteFor(
+      await dailyBill(dbOf.db, "6.00", 2500, paid, { ...specials, advance }),
+    );
+    const [soup, first, , bass] = order.rows.filter((row) => row.productId).map(({ id }) => id);
+    const { quote } = order;
+    expect.soft(await quote()).toEqual({
+      overpaid: "0.00",
+      prices: { [soup!]: null, [first!]: null, [bass!]: "5.50" },
+    });
+    expect.soft(await quote(bass!)).toEqual({
+      overpaid: "5.50",
+      prices: { [soup!]: "4.50", [first!]: "4.50", [bass!]: "5.50" },
+    });
+    expect.soft(await quote(bass!, first!)).toEqual({
+      overpaid: "10.00",
+      prices: { [soup!]: "0.00", [first!]: "4.50", [bass!]: "5.50" },
+    });
+    expect.soft(await quote(bass!, first!, soup!)).toEqual({
+      overpaid: "6.25",
+      prices: { [soup!]: "0.00", [first!]: "0.75", [bass!]: "5.50" },
+    });
+    await checkFinish(order, [soup!, first!, bass!], [bass!, first!, soup!], "6.25");
+    expect(await filedByRate(order)).toEqual({ "10.00": 1575 });
+  },
+);
+
+it("leaves out only the dish that would leave money owing", async () => {
+  const order = await menuQuote(7500, "5.50", 0, undefined, false, undefined, 0, {
+    missingHake: true,
+  });
+  const { quote, soup, main, water } = order;
+  const alone = { overpaid: "2.00", prices: { [main]: null, [soup]: "0.00", [water.id]: "2.00" } };
+  expect.soft(await quote(water.id)).toEqual(alone);
+  expect.soft(await quote(water.id, main)).toEqual(alone);
+  expect.soft(await quote(main, water.id)).toEqual(alone);
+  await checkFinish(order, [soup, main, water.id], [water.id], "2.00");
+});
+
+it("gives back two Specials at a quarter of their price only together", async () => {
+  const twoSpecials = { second: 7500, served: [] };
+  const order = await quoteFor(
+    await dailyBill(dbOf.db, 7500, 0, "11.50", { twoSpecials, allMissing: true, dish: "0.50" }),
+  );
+  const { quote, water } = order;
+  const menus = order.rows.filter((row) => row.productId && row.id !== water.id);
+  const [soup, other, bass, last] = menus.map(({ id }) => id) as [string, string, string, string];
+  const grey = { [soup]: null, [other]: null, [bass]: null, [last]: null };
+  expect.soft(await quote()).toEqual({ overpaid: "0.00", prices: { ...grey, [water.id]: "1.50" } });
+  expect.soft(await quote(water.id, bass, last)).toMatchObject({
+    overpaid: "1.50",
+    prices: { [bass]: null, [last]: null, [water.id]: "1.50" },
+  });
+  await checkFinish(order, [soup, other, bass, last, water.id], [soup, other, bass, last], "10.00");
+});

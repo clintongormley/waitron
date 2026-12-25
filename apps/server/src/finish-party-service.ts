@@ -1,5 +1,5 @@
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
-import { and, eq, inArray, isNull, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { isDeepStrictEqual } from "node:util";
 import {
   correctivesOf,
@@ -373,6 +373,20 @@ export async function needsFinishPreview(tx: Transaction, billId: string): Promi
     .where(correctivesOf(sql`${sales}`, sql`${sale.id}`))
     .limit(1);
   if (corrected) return true;
+  // Discounts are worked out again on the dishes left, so a dish's share of the price paid is not
+  // what taking it off gives back.
+  const [discounted] = await tx
+    .select({ id: workingOrderLines.id })
+    .from(workingOrderLines)
+    .where(
+      and(
+        eq(workingOrderLines.workingOrderId, billId),
+        isNotNull(workingOrderLines.listUnitPriceGross),
+        gt(workingOrderLines.unitPriceGross, 0),
+      ),
+    )
+    .limit(1);
+  if (discounted) return true;
   // A free dish's filed share reduces the paid dish's share, not its price on reopening.
   const { free } = await readShareHolders(tx, billId, sale.id);
   return free.length > 0;

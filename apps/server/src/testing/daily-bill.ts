@@ -48,6 +48,8 @@ export interface DailyOptions {
   twoSpecials?: { second?: number; served: number[]; thirdSoup?: boolean };
   /** Takes the bill away, the Water at 21% VAT and the rest at 10%. */
   waterAt21?: boolean;
+  /** Adds a Red wine bottle, at the Water's rate. */
+  wine?: boolean;
 }
 
 /** A served bill of a Soup, a Sirloin and a Water, the first two a Daily set menu, holding the
@@ -71,6 +73,7 @@ export async function dailyBill(
     dish = 0,
     waterAt21 = false,
     twoSpecials,
+    wine = false,
   }: DailyOptions = {},
 ) {
   const spec = await setupSetMenuSpecVenue(db);
@@ -83,7 +86,8 @@ export async function dailyBill(
   const { partyId, tabId } = table;
   if (waterAt21)
     await inTx(venue, async (tx) => {
-      await setTakeawayVatRate(tx, venue.productId(drink), "21.00");
+      for (const name of wine ? [drink, "Red wine bottle"] : [drink])
+        await setTakeawayVatRate(tx, venue.productId(name), "21.00");
       await tx.update(workingOrders).set({ dining: "takeaway" }).where(eq(workingOrders.id, tabId));
     });
   const special = [ordinary.Soup, ordinary["Sea bass"]];
@@ -102,7 +106,7 @@ export async function dailyBill(
           ...(starterOnly ? [] : [missingHake ? ordinary.Hake : ordinary.Sirloin]),
         ]
     )
-      .concat(venue.item(drink))
+      .concat(venue.item(drink), wine ? [venue.item("Red wine bottle")] : [])
       .map((menuItemId) => ({
         ...(bread && menuItemId === ordinary.Soup ? { extras: [spec.bread] } : {}),
         menuItemId,
