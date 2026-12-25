@@ -893,6 +893,15 @@ it("refuses cash once SumUp has shown the cancelled order's payment returned", a
   expect(await db.select().from(refunds).where(eq(refunds.sendCount, 1))).toMatchObject([
     { state: "failed", providerStatus: null },
   ]);
+
+  vi.spyOn(SumUpCloudProvider.prototype, "existingRefundRefs").mockRejectedValueOnce(
+    new Error("unreadable"),
+  );
+  client.scriptNextSendRefund({ made: "REFUNDED", throws: true });
+  expect(await give("card", "25.00")).toMatchObject({ json: { state: "pending" } });
+  expect(await box().says()).toMatchObject({
+    guest: { refunded: "25.00", refundedCash: null, refundDeclined: null },
+  });
 });
 
 it("refuses cash when SumUp returns the payment while the guest's refund is being sent", async () => {
@@ -1111,7 +1120,7 @@ it("reserves the original card in full with a linked customer correction before 
     }),
   ).rejects.toThrow("interrupted before commit");
   expect((await view(id)).cancelUntil).toBe(at("12:49").toISOString());
-  const reserved = await reserve();
+  const { refund: reserved } = (await reserve())!;
   expect(reserved).toMatchObject({ provider: "sumup", state: "pending", appliedAmount: 2500 });
   expect(await reserve()).toBeNull();
   for (const mode of ["manual", "automatic"] as const)

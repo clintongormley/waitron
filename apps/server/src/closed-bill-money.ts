@@ -395,7 +395,7 @@ export function collectionRefundsOwed(tx: Transaction, orderId?: string) {
       t.id as tenderId
     from collection_schedule c join working_orders o on o.id = c.order_id
     join sales s on s.working_order_id = o.id join tenders t on t.sale_id = s.id
-    join refunds r on r.tender_id = t.id
+    join refunds r on r.tender_id = t.id and r.sale_id = s.id
     where c.cancelled_at is not null
       ${orderId === undefined ? sql`` : sql`and c.order_id = ${orderId}`}
     group by t.id having since is not null and owed > 0`);

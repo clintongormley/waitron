@@ -25,10 +25,15 @@ export async function reserveGuestCancellation(
   const { backend, reading } = fiscal;
   const candidate = await guestCancellationCandidate(tx, orderId, reading.instant);
   if (!candidate) return null;
-  const original = saleId(candidate.saleId);
-  const gross = centsToDecimal(candidate.total);
-  const preview = await previewInvoiceCorrection(tx, backend, cfg, reading, original, { gross });
   const createdAt = reading.instant.toISOString();
+  await tx
+    .update(collectionSchedule)
+    .set({ cancelledAt: createdAt })
+    .where(eq(collectionSchedule.orderId, orderId));
+  if (candidate.left === 0) return { refund: null };
+  const original = saleId(candidate.saleId);
+  const gross = centsToDecimal(candidate.left);
+  const preview = await previewInvoiceCorrection(tx, backend, cfg, reading, original, { gross });
   const customer = { ...cfg, origin: { source: "customer", deviceId: null } as const };
   const reason = "Customer cancelled collection";
   const { id } = await insertCorrection(
@@ -58,11 +63,7 @@ export async function reserveGuestCancellation(
     createdAt,
     { ...fiscal, collectionCancellation: true },
   );
-  await tx
-    .update(collectionSchedule)
-    .set({ cancelledAt: createdAt })
-    .where(eq(collectionSchedule.orderId, orderId));
-  return refund;
+  return { refund };
 }
 
 class CancellationRefusal extends Error {
@@ -102,7 +103,7 @@ export async function cancelGuestCollection(
           if (auth.copied) throw new CancellationRefusal(409, "copied_bill.unanswered");
           await requireEconomicWrite(tx, cfg, deps.admission);
           await refuseUntilRefundable(tx, backend, cfg.nodeId, reading);
-          const refund = await reserveGuestCancellation(
+          const reserved = await reserveGuestCancellation(
             tx,
             cfg,
             { backend, reading },
@@ -114,8 +115,10 @@ export async function cancelGuestCollection(
             payment: null,
             language,
           });
-          if (!refund)
+          if (!reserved)
             throw new CancellationRefusal(409, "order.cannot_cancel", { state: order.state });
+          const { refund } = reserved;
+          if (!refund) return { order };
           await carryNewTenderRefund(tx, deps, cfg.nodeId, reading, refund, {
             beforeCompletion: async (row) => {
               try {

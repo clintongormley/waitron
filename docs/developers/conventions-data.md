@@ -162,8 +162,10 @@ Keep attendance on `sourceColumn`. A backup writes only incidents.
 Adding its source to the general list would also rebuild unrelated tables such as
 `unpaid_departures` and `deferred_closures` (A1167 slice 1 plan, deviation 3).
 
-A customer correction has no staff approver. The open request must match the sale and the
-completed card refund. The correction must reverse the base and tax at each VAT rate.
+A customer correction has no staff approver. The open request must match the correction and the
+completed card refund. With any earlier corrections, the correction must bring the receipt to zero,
+in total and in base and tax at each VAT rate, and the completed refunds must add up to the original
+total. An earlier replacement or credit still refuses it.
 For a local correction, the insert also checks that the collection was cancelled at the time
 the refund was requested and has not been released. Returned invoices arrive without their
 correction requests. The trigger skips its checks for a sale from a box that handed over
