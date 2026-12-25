@@ -3147,6 +3147,23 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   question they answered "Yes, everybody (Recommended)", 24 Dec 2026 17:37. Who served: decided with
   the owner, 26 Nov 2026, till redesign §7.12. "Best match first", the icon and the invoice's names:
   lane P's read, not owner decisions; #7185.)
+  A receipt recorded as not delivered shows **Send by email**, where the box can send it, in an
+  amber outline between the receipt and Print again. So do a receipt correction, cancellation
+  receipt or credit of a receipt recorded the same way or whose print gave up, and a guest's own
+  receipt recorded the same way or whose email failed or may not have arrived. A guest's own receipt
+  whose automatic print gave up does not offer it, and a guest's own full invoice offers it only
+  when recorded as not delivered. When a receipt's email failed the outline says "Not delivered.";
+  when the box never learned whether the email arrived, "May not have been delivered."; under
+  either, **Send the email again** (left out when the mail server refused the address) and **Send to
+  another address**. Once it is emailed the outline is grey and says "Receipt sent by email." Once
+  its original has printed, those two lines and the amber go; a printed copy leaves them. The
+  outline is never drawn empty. When the email of a receipt failed, its first paper is the original.
+  When the box never learned whether it arrived, the paper says DUPLICADO and Retry original is not
+  offered; a full invoice still prints its original. (The first paper as the original: owner, 24 Dec
+  2026 10:26, "Original, land it (Recommended)". The failed and unknown emails, and the button on a
+  guest's own receipt: the watcher, 25 Dec 2026 08:49. Never empty, and no "Not delivered." once
+  printed: lane P's reads, not owner decisions. The owner said yes to landing the button on a listed
+  corrected receipt, 25 Dec 2026 16:53; A2392, #7191.)
   The on-screen receipt's tables (no frame): a price, amount, unit or figure heading never breaks
   while its row can fit on one line; a dish's name wraps between words in the width left. Where the
   card is too narrow for its text (a 320 px phone, or larger text), each dish on a full invoice keeps
