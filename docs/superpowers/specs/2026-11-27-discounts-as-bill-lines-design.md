@@ -383,6 +383,9 @@ refund** asks nobody either. On a bill with a set menu, an earlier correction, o
 part of the price, it puts the discounts back, takes the dishes off, and writes a discount that no
 longer holds as it stands, with the activity entry. Other bills are A2361._
 
+_25 December 2026 (A2361; the watcher, 07:18): it now does the same on any bill with a discount, set menu or
+not. The dishes chosen come off together, as cancelling them before paying would._
+
 ### 6.7 Set menus
 
 - The grouping runs on undiscounted prices and never looks at discounts, except that a dish with

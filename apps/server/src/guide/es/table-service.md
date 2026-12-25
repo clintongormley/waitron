@@ -703,7 +703,7 @@ Si ya has devuelto parte o todo el importe de un plato, verás cuánto has devue
 opciones. Cierra la mesa y devuelve el importe restante desde el ticket.
 Si devuelves parte del total de la cuenta, cada plato pagado muestra su parte.
 
-En un menú, el importe de cada opción indica cuánto baja la cuenta según lo que ya has elegido.
+En un menú o en una cuenta con descuento, el importe de cada opción indica cuánto baja la cuenta según lo que ya has elegido.
 Comprueba el total antes de elegir **Cancelar y devolver**. Si no hay nada que devolver, elige **Cancelar**. ✕ (**Cerrar**) deja la mesa abierta. Para un plato que quitas cuyo ticket es de este día de trabajo,
 **Cancelar y devolver** necesita que tengas **Cobrar pagos** tú mismo; el PIN de otra persona no lo
 sustituye. Si el ticket es de un día de trabajo anterior, necesita en su lugar **Emitir tickets y

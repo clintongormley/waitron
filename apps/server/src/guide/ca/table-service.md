@@ -672,7 +672,7 @@ Si ja has retornat una part o tot l’import d’un plat, veuràs l’import ret
 opcions. Tanca la taula i retorna la resta des del tiquet.
 Si retornes una part del total del compte, cada plat pagat mostra la seva part.
 
-En un menú tancat, l’import de cada opció indica quant baixa el compte segons el que ja has triat.
+En un menú tancat o en un compte amb descompte, l’import de cada opció indica quant baixa el compte segons el que ja has triat.
 Comprova el total abans de triar **Cancel·la i retorna**. Si no hi ha res a retornar, tria **Cancel·la**.
 ✕ (**Tanca**) deixa la taula oberta. Si el tiquet és de la jornada d’avui, per fer servir **Cancel·la i retorna**
 et cal **Cobra pagaments**. El PIN d’una altra persona no serveix per a aquest permís.
