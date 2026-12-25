@@ -446,8 +446,28 @@ function recordedUndelivered(q: Transaction, saleId: SQLiteColumn): SQL {
   );
 }
 
-/** Whether a sale recorded as not delivered, which {@link neitherVoidedNorReissued} keeps, has no
- * paper or original email that came or may yet, but for a copy held at a switched-off printer. */
+function receiptEmailFailed(q: Transaction, saleId: SQLiteColumn): SQL {
+  return and(
+    not(deliversAsFullInvoiceSql()),
+    exists(
+      q
+        .select({ one: sql`1` })
+        .from(undeliveredRecord)
+        .where(
+          and(
+            eq(undeliveredRecord.saleId, saleId),
+            eq(undeliveredRecord.medium, "email"),
+            eq(undeliveredRecord.designation, "original"),
+            eq(undeliveredRecord.status, "failed"),
+          ),
+        ),
+    ),
+  )!;
+}
+
+/** Whether a sale recorded as not delivered, or a receipt whose original's email failed, which
+ * {@link neitherVoidedNorReissued} keeps, has no paper or original email that came or may yet, but
+ * for a copy held at a switched-off printer. */
 export async function owesFirstPaper(tx: Transaction, saleId: string): Promise<boolean> {
   const [owed] = await tx
     .select({ id: sales.id })
@@ -455,7 +475,7 @@ export async function owesFirstPaper(tx: Transaction, saleId: string): Promise<b
     .where(
       and(
         eq(sales.id, saleId),
-        recordedUndelivered(tx, sales.id),
+        or(recordedUndelivered(tx, sales.id), receiptEmailFailed(tx, sales.id)),
         neitherVoidedNorReissued(tx, sales.id),
         noDeliveryDoneOrUnderway(tx, sales.id),
         noCompletedPrint(tx),

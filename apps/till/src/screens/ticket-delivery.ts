@@ -59,7 +59,7 @@ export function ticketDeliveryTarget(
   if (
     historical?.kind === "invoice" &&
     historical.workingOrderId === null &&
-    deliversAsFullInvoice(result)
+    (deliversAsFullInvoice(result) || result?.deliveryTracked)
   )
     return { id: historical.saleId, transaction: true };
   return orderId === undefined ? undefined : { id: orderId, transaction: false };

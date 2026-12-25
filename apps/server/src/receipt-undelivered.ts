@@ -1,9 +1,11 @@
 import { emailDeductedPayer } from "./bill-payment-customer.js";
-import { and, eq, inArray } from "drizzle-orm";
-import { billAdvances, invoiceDeliveries, sales, type Transaction } from "@waitron/db";
+import { and, eq, gte, inArray, isNotNull, or } from "drizzle-orm";
+import { billAdvances, invoiceDeliveries, printJobs, sales, type Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
+import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import { recordUnsentInvoiceDelivery } from "./invoice-delivery.js";
 import { readReceiptEmailDeliveries } from "./invoice-delivery-status.js";
+import { deliversAsFullInvoice } from "./invoice-selection.js";
 import { optionalDocument } from "./optional-document.js";
 import { neitherVoidedNorReissued, UNDELIVERED_KEY } from "./owed-receipts.js";
 import { deviceMayPrintReceipts, printerLookup, type PrinterLookup } from "./receipt-print.js";
@@ -111,6 +113,24 @@ export async function deliverDepartureReceipt(
   else if (delivered === undefined) await recordReceiptUndelivered(tx, saleId, personId);
 }
 
+/** Whether an original email of the sale ended unknown, with no other under way. */
+export async function receiptEmailUnknown(tx: Transaction, saleId: string): Promise<boolean> {
+  const rows = await tx
+    .select({ status: invoiceDeliveries.status })
+    .from(invoiceDeliveries)
+    .where(
+      and(
+        eq(invoiceDeliveries.saleId, saleId),
+        eq(invoiceDeliveries.medium, "email"),
+        eq(invoiceDeliveries.designation, "original"),
+      ),
+    );
+  const statuses = rows.map(({ status }) => status);
+  return (
+    statuses.includes("unknown") && !statuses.includes("queued") && !statuses.includes("sending")
+  );
+}
+
 async function deliveryStatuses(tx: Transaction, saleId: string) {
   const rows = await tx
     .select({ status: invoiceDeliveries.status })
@@ -162,12 +182,64 @@ export async function isUndeliveredAdvance(tx: Transaction, id: string): Promise
 /** {@link isUndeliveredAdvance}, while its original has not gone out and
  * {@link neitherVoidedNorReissued} keeps it. */
 export async function owesUndeliveredAdvance(tx: Transaction, id: string): Promise<boolean> {
+  if (!(await standsUndelivered(tx, id))) return false;
+  const delivery = await readReceiptEmailDeliveries(tx, id, { emailAvailable: false });
+  return !delivery.originalCompleted;
+}
+
+async function standsUndelivered(tx: Transaction, id: string): Promise<boolean> {
   if (!(await isUndeliveredAdvance(tx, id))) return false;
   const [stands] = await tx
     .select({ id: sales.id })
     .from(sales)
     .where(and(eq(sales.id, id), neitherVoidedNorReissued(tx, sales.id)));
-  if (stands === undefined) return false;
+  return stands !== undefined;
+}
+
+/**
+ * For a correction or credit of a receipt that {@link neitherVoidedNorReissued} keeps, once a
+ * delivery of it was recorded or its original print gave up: whether its original has still not gone
+ * out, one under way included. Null for any other sale, a full invoice's correction included.
+ */
+export async function listedCorrection(
+  tx: Transaction,
+  id: string,
+): Promise<{ owed: boolean } | null> {
+  const [sale] = await tx
+    .select({ counterpartyTaxId: sales.counterpartyTaxId })
+    .from(sales)
+    .where(
+      and(
+        eq(sales.id, id),
+        or(isNotNull(sales.correctsSaleId), isNotNull(sales.creditsSaleId)),
+        neitherVoidedNorReissued(tx, sales.id),
+      ),
+    );
+  if (sale === undefined || deliversAsFullInvoice(sale)) return null;
   const delivery = await readReceiptEmailDeliveries(tx, id, { emailAvailable: false });
-  return !delivery.originalCompleted;
+  if (!delivery.history.some((attempt) => attempt.id !== null) && !(await printGaveUp(tx, id)))
+    return null;
+  return { owed: !delivery.originalCompleted };
+}
+
+async function printGaveUp(tx: Transaction, saleId: string): Promise<boolean> {
+  const [job] = await tx
+    .select({ id: printJobs.id })
+    .from(printJobs)
+    .where(
+      and(
+        eq(printJobs.saleId, saleId),
+        eq(printJobs.kind, "document"),
+        eq(printJobs.receiptCopy, false),
+        eq(printJobs.status, "failed"),
+        gte(printJobs.attempts, MAX_DELIVERY_ATTEMPTS),
+      ),
+    )
+    .limit(1);
+  return job !== undefined;
+}
+
+/** Whether Find a bill shows how the receipt or correction `id` went out. */
+export async function deliveryTracked(tx: Transaction, id: string): Promise<boolean> {
+  return (await standsUndelivered(tx, id)) || (await listedCorrection(tx, id)) !== null;
 }

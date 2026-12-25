@@ -30,6 +30,7 @@ import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
 import type { CloseDeferredRequest } from "./deferred-close-types.js";
 import { departureOwesReceipt, printOwedTickets } from "./owed-receipts.js";
+import { abandonInvoiceEmail, startInvoiceEmail } from "./invoice-delivery.js";
 import * as receiptPrint from "./receipt-print.js";
 import { recordRestoredAdvance } from "./receipt-undelivered.js";
 import { lineIdOf, REASONS } from "./testing/adjustment-venue.js";
@@ -852,6 +853,69 @@ describe("a payer's own receipt", () => {
     ok(await reprint());
     expect((await receiptsOf(saleId)).map(({ copy }) => copy)).toEqual([false, true]);
     expect((await email(saleId)).json.code).toBe("invoice_delivery.full_invoice_required");
+  });
+
+  it.each([
+    ["failed", false],
+    ["unknown", true],
+    ["sent", true],
+  ] as const)(
+    "whose email from Find a bill ended %s first prints there as a copy: %s",
+    async (outcome, copy) => {
+      await withPrinter(false);
+      const { saleId } = await ownReceipt();
+      const { json } = ok(await email(saleId));
+      if (outcome === "unknown")
+        await inTx(venue, async (tx) => {
+          await startInvoiceEmail(tx, json.id as string);
+          await abandonInvoiceEmail(tx, json.id as string, new Date());
+        });
+      else await mailEnds(venue, outcome, saleId);
+      await withPrinter(true);
+
+      ok(await post(`/api/transactions/${saleId}/reprint`, {}));
+      const [printed, ...others] = await receiptsOf(saleId);
+      expect(others).toEqual([]);
+      expect(printed).toMatchObject({ printerId, copy });
+      expect(decodeTicket(printed!.payload!).includes("DUPLICADO")).toBe(copy);
+    },
+  );
+
+  it("refuses a print while a second email is on its way, though the first ended unknown", async () => {
+    await withPrinter(false);
+    const { saleId } = await ownReceipt();
+    const { json } = ok(await email(saleId));
+    await inTx(venue, async (tx) => {
+      await startInvoiceEmail(tx, json.id as string);
+      await abandonInvoiceEmail(tx, json.id as string, new Date());
+    });
+    ok(await email(saleId));
+    await withPrinter(true);
+
+    expect(await post(`/api/transactions/${saleId}/reprint`, {})).toMatchObject({
+      status: 409,
+      json: { code: "invoice_delivery.active" },
+    });
+    expect(await receiptsOf(saleId)).toEqual([]);
+  });
+
+  it("is marked for its delivery on the receipt read once listed, until a full invoice replaces it", async () => {
+    const marked = async (saleId: string) =>
+      ok(await send(venue.app, venue.cookie, "GET", `/api/transactions/${saleId}/receipt`)).json
+        .deliveryTracked;
+    const { saleId: printed } = await ownReceipt();
+    expect(await marked(printed)).toBeUndefined();
+
+    await withPrinter(false);
+    const { saleId } = await ownReceipt();
+    expect(await marked(saleId)).toBe(true);
+    ok(await email(saleId));
+    await mailEnds(venue, "sent", saleId);
+    expect(await marked(saleId)).toBe(true);
+
+    const cookie = await inTx(venue, (tx) => adminTillCookie(tx, venue));
+    await makeFullInvoice(venue.app, cookie, saleId);
+    expect(await marked(saleId)).toBeUndefined();
   });
 
   /** Lists the receipt `saleId`, already listed once, as a restored card's confirmed payment does. */
