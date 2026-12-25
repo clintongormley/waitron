@@ -161,6 +161,7 @@ import {
   enabledBookingPayments,
   enabledFloorAnnotators,
   enabledStaffNoticeSources,
+  enabledSearchSources,
   enabledTableRemovals,
   VENUE_SERVICE,
 } from "./modules.js";
@@ -422,6 +423,7 @@ import { dailyReportMail } from "./daily-report-mail.js";
 import { monthlyHoursReminderMail } from "./monthly-hours-reminder.js";
 import { collectionReadyMail } from "./collection-ready-mail.js";
 import { registerCollectionRelease } from "./collection-release-job.js";
+import { customerSearchJob, venueCustomerSearch } from "./customer-search-job.js";
 import { closeOfDayJob } from "./close-of-day.js";
 import { housekeepingJob } from "./housekeeping.js";
 import { listBoxIpv4 } from "./box-reach.js";
@@ -2330,6 +2332,12 @@ async function bootServer(
   const takenOverFrom = await readTakenOverFrom(db, tradingContext.nodeId);
   const collectionOwners = () =>
     sweepOwners(tradingContext.nodeId, readSingletonRole(), takenOverFrom);
+  const customerSearch = await venueCustomerSearch({
+    db,
+    moduleSources: enabledSearchSources(enabledAtStart),
+    runner: jobRunner,
+    log,
+  });
   mountTillApi(
     app,
     {
@@ -2344,6 +2352,7 @@ async function bootServer(
       floorAnnotators: enabledFloorAnnotators(enabledAtStart),
       bookingPayments: enabledBookingPayments(enabledAtStart),
       tableRemovals,
+      customerSearch,
       secureCookies,
       cardProvider: cardSimulator,
       collectionOwners,
@@ -4271,6 +4280,7 @@ async function bootServer(
     }),
   );
   registerCollectionRelease(jobRunner, db, tradingContext, cloudPrimary, now, log);
+  jobRunner.add(customerSearchJob({ list: customerSearch, isPrimary: cloudPrimary }));
   jobRunner.add(
     closeOfDayJob({
       admission: tradingAdmission,

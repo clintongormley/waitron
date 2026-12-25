@@ -1986,6 +1986,13 @@ export const ALERT_WORDS: Readonly<
         "ca-ES": "preparació de les descàrregues de factures",
         "gl-ES": "a preparación de descargas de facturas",
       },
+      "customer.search": {
+        en: "preparing the search for customers",
+        es: "la preparación de la búsqueda de clientes",
+        "ca-ES": "preparació de la cerca de clients",
+        "ca-ES-valencia": "preparació de la busca de clients",
+        "gl-ES": "a preparación da busca de clientes",
+      },
     },
     otherwise: {
       en: "one of its background tasks",

@@ -12,6 +12,7 @@ import {
   keptTipRelation,
   readFindTransactions,
 } from "./find-bill-transactions.js";
+import { salesFound } from "./find-bill-word-search.js";
 import { parseBillsQuery, parseTransactionsQuery } from "./find-bill-query.js";
 import type { FindBillOptions } from "./find-bill-types.js";
 import type { Logger } from "./logger.js";
@@ -106,13 +107,15 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
     run(c, log, async () => {
       const session = await requireSession(deps, c);
       const query = parseTransactionsQuery(new URL(c.req.url).searchParams);
-      const result = await withTransaction(deps.db, async (tx) =>
-        readFindTransactions(
-          tx,
-          query,
-          await orderZoneCondition(tx, session.device.deviceProfileId),
-        ),
-      );
+      const hits =
+        query.q === "" || query.type === "overpaid"
+          ? undefined
+          : await deps.customerSearch?.find(query.q);
+      const result = await deps.db.withReadTransaction(async (tx) => {
+        const inZones = await orderZoneCondition(tx, session.device.deviceProfileId);
+        const found = hits && (await salesFound(tx, hits, query.q, inZones));
+        return readFindTransactions(tx, query, inZones, found);
+      });
       return c.json(result);
     }),
   );

@@ -1,0 +1,665 @@
+import { randomUUID } from "node:crypto";
+import { eq, sql } from "drizzle-orm";
+import type { Hono } from "hono";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { bookings } from "@waitron/bookings";
+import {
+  devices,
+  floorZones,
+  refunds,
+  sales,
+  saleSettlements,
+  tenders,
+  workingOrders,
+} from "@waitron/db";
+import { correctionReasonFor, seedWorkingOrder } from "@waitron/db/testing/seed.js";
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { payments } from "@waitron/payments";
+import { setProfileServiceAccess } from "@waitron/venue-service";
+import { salesFound } from "./find-bill-word-search.js";
+import type { TransactionRow, TransactionsPage } from "./find-bill-types.js";
+import type { Logger } from "./logger.js";
+import { VENUE_SERVICE } from "./modules.js";
+import { inTx, send } from "./testing/bill-venue.js";
+import {
+  CUSTOMER_SEARCH_VENUE,
+  guestOf,
+  moment,
+  openList,
+  readyList,
+} from "./testing/customer-search.js";
+import { markDelivered } from "./testing/full-invoice-give-back.js";
+import {
+  collect,
+  placedIssuedBill,
+  provisionOrderVenue,
+  type OrderVenue,
+} from "./testing/order-venue.js";
+import { seedReturnedCardSale } from "./testing/returned-sale.js";
+import { orderZoneCondition } from "./zone-access.js";
+
+const suite = useVenueDb({ ...CUSTOMER_SEARCH_VENUE, timeoutMs: 60_000 });
+let venue: OrderVenue;
+beforeEach(async () => {
+  venue = await provisionOrderVenue(suite.db);
+});
+afterEach(() => vi.restoreAllMocks());
+
+const OLD = "2026-10-15T12:00:00.000Z";
+const OLD_DAY = { preset: "custom", from: "2026-10-15", to: "2026-10-15" };
+
+let [orders, invoices] = [0, 0];
+type Sale = Partial<typeof sales.$inferInsert>;
+
+/** A settled sale; its number is far from every number typed here unless given. */
+async function sale(values: Sale = {}, paid: readonly number[] = [values.total ?? 1210]) {
+  const id = randomUUID();
+  await inTx(venue, async (tx) => {
+    await tx.insert(sales).values({
+      id,
+      source: "device",
+      deviceId: venue.deviceId,
+      nodeId: venue.cfg.nodeId,
+      seriesId: venue.seriesId,
+      invoiceNumber: 900_000 + ++invoices,
+      issuedAt: OLD,
+      issuedOffsetMinutes: 120,
+      total: 1210,
+      vatBreakdown: [],
+      locale: venue.cfg.locale,
+      invoiceLocales: [venue.cfg.locale],
+      fiscalBackend: "verifactu",
+      fiscalState: "not_applicable",
+      operatorId: venue.operatorId,
+      correctionReason: correctionReasonFor(values),
+      ...values,
+    });
+    if (values.correctsSaleId != null) return;
+    for (const amount of paid)
+      await tx.insert(tenders).values({ saleId: id, method: "cash", amount, settledAt: OLD });
+    await tx.insert(saleSettlements).values({ saleId: id, settledAt: OLD });
+  });
+  return id;
+}
+
+/** An order with its receipt. */
+async function receipt(order: Partial<typeof workingOrders.$inferInsert> = {}, values: Sale = {}) {
+  const { id: orderId } = await inTx(venue, async (tx) => {
+    const zoneId = order.zoneId ?? venue.counterZone;
+    const [zone] = await tx.select().from(floorZones).where(eq(floorZones.id, zoneId));
+    return seedWorkingOrder(tx, {
+      zoneId,
+      departmentId: zone!.departmentId,
+      serviceMode: "ticket_then_pay",
+      orderNumber: 500_000 + ++orders,
+      ...order,
+    });
+  });
+  return { orderId, saleId: await sale({ workingOrderId: orderId, ...values }) };
+}
+
+const guest = (orderId: string, name: string, email?: string) =>
+  inTx(venue, (tx) => guestOf(tx, orderId, name, email));
+
+const booked = (tabId: string, contactPhone: string) =>
+  inTx(venue, (tx) =>
+    tx.insert(bookings).values({
+      bookingDate: "2026-10-15",
+      bookingTime: "21:00",
+      partySize: 4,
+      contactName: "Ana Vega",
+      contactPhone,
+      createdBy: venue.adminId,
+      status: "seated",
+      tabId,
+    }),
+  );
+
+async function refundOf(saleId: string, completedAt: string) {
+  return inTx(venue, async (tx) => {
+    const [tender] = await tx.select().from(tenders).where(eq(tenders.saleId, saleId));
+    const id = randomUUID();
+    await tx.insert(refunds).values({
+      id,
+      saleId,
+      tenderId: tender!.id,
+      submissionId: randomUUID(),
+      fingerprint: id,
+      appliedAmount: 200,
+      tipAmount: 0,
+      reason: "Customer returned",
+      authorizedBy: venue.supervisorId,
+      requestedBy: venue.supervisorId,
+      source: "device",
+      deviceId: venue.deviceId,
+      nodeId: venue.cfg.nodeId,
+      method: "cash",
+      state: "completed",
+      createdAt: completedAt,
+      completedAt,
+    });
+    return id;
+  });
+}
+
+/** Lets the till's device see only the counter's zone. */
+const onlyCounter = () =>
+  inTx(venue, async (tx) => {
+    const [device] = await tx
+      .select({ profile: devices.deviceProfileId })
+      .from(devices)
+      .where(eq(devices.id, venue.deviceId));
+    const [zone] = await tx
+      .select({ departmentId: floorZones.departmentId })
+      .from(floorZones)
+      .where(eq(floorZones.id, venue.counterZone));
+    await setProfileServiceAccess(tx, device!.profile, {
+      departmentId: zone!.departmentId,
+      allowedZoneIds: [venue.counterZone],
+      startingZoneId: venue.counterZone,
+    });
+  });
+
+type Page = TransactionsPage & { rows: TransactionRow[] };
+
+async function ask(app: Hono, params: Record<string, string>) {
+  const query = new URLSearchParams(params);
+  const { status, json } = await send(app, venue.cookie, "GET", `/api/transactions?${query}`);
+  expect(status, JSON.stringify(json)).toBe(200);
+  return json as unknown as Page;
+}
+
+/** The till's routes with a list that is ready. */
+async function tillWithList() {
+  const held = await readyList(suite.db);
+  const app = venue.appWith({ customerSearch: { find: held.hits } });
+  return {
+    held,
+    search: (q: string, params: Record<string, string> = {}) =>
+      ask(app, { preset: "unchosen", q, ...params }),
+  };
+}
+
+const idsOf = ({ rows }: Page) => rows.map(({ transactionId }) => transactionId);
+
+describe("with the list ready", () => {
+  it("finds an online order by its guest's name and email", async () => {
+    const { orderId, saleId } = await receipt();
+    await guest(orderId, "Marta Ruiz", "marta@example.org");
+    await receipt();
+    const { search } = await tillWithList();
+    for (const q of ["ruiz mar", "marta@example.org"])
+      expect(await search(q), q).toMatchObject({
+        total: 1,
+        dates: null,
+        rows: [{ transactionId: `sale:${saleId}` }],
+      });
+    expect(await search("marta vega")).toMatchObject({ total: 0, rows: [] });
+  });
+
+  it("finds a table by the phone of its booking, on any date", async () => {
+    const { orderId, saleId } = await receipt();
+    await booked(orderId, "+34 612 345 678");
+    const { search } = await tillWithList();
+    for (const params of [{ preset: "unchosen" }, { preset: "any" }])
+      expect(idsOf(await search("612345678", params))).toEqual([`sale:${saleId}`]);
+  });
+
+  it("finds nothing of a zone the device may not see, by name, phone, number or amount", async () => {
+    const hidden = await receipt(
+      { zoneId: venue.zoneId, orderNumber: 1187 },
+      { total: 4321, invoiceNumber: 2299 },
+    );
+    const seen = await receipt({ orderNumber: 11_870 }, { total: 4321, invoiceNumber: 22_990 });
+    for (const { orderId } of [hidden, seen]) {
+      await guest(orderId, "Marta Ruiz");
+      await booked(orderId, "+34 612 345 678");
+    }
+    await refundOf(hidden.saleId, "2026-10-16T12:00:00.000Z");
+    const { search } = await tillWithList();
+    const typed = ["marta", "612345678", "1187", "2299", "43.21", "43.21 marta"];
+    // The refund is of another amount.
+    for (const q of typed) expect((await search(q)).total, q).toBe(q === "43.21" ? 2 : 3);
+    await onlyCounter();
+    for (const q of typed) {
+      const page = await search(q);
+      expect(idsOf(page), q).toEqual([`sale:${seen.saleId}`]);
+      expect(page.total, q).toBe(1);
+    }
+  });
+
+  it("reads no sale of an order the device may not see", async () => {
+    const hidden = await receipt({ zoneId: venue.zoneId, orderNumber: 1187, label: "Marta" });
+    const seen = await receipt({ label: "Marta 1187" });
+    const { held } = await tillWithList();
+    const read = async () => {
+      const hits = (await held.hits("1187"))!;
+      expect(hits.orderNumber).toEqual([hidden.orderId]);
+      return inTx(venue, async (tx) => {
+        const [device] = await tx.select().from(devices).where(eq(devices.id, venue.deviceId));
+        const inZones = await orderZoneCondition(tx, device!.deviceProfileId);
+        const { all, exact } = await salesFound(tx, hits, "1187", inZones);
+        const { rows } = await tx.execute<{ value: string }>(sql`select value from ${all}`);
+        return { all: rows.map(({ value }) => value).sort(), exact };
+      });
+    };
+    expect(await read()).toEqual({
+      all: [hidden.saleId, seen.saleId].sort(),
+      exact: [hidden.saleId],
+    });
+    await onlyCounter();
+    expect(await read()).toEqual({ all: [seen.saleId], exact: [] });
+  });
+
+  it("still finds, on a device limited to some zones, a sale that belongs to no order", async () => {
+    const id = await sale({ invoiceNumber: 2299 });
+    const { search } = await tillWithList();
+    await onlyCounter();
+    expect(idsOf(await search("2299"))).toEqual([`sale:${id}`]);
+  });
+
+  it("finds a returned receipt of a hidden zone's bill by its own fields, never by the bill's", async () => {
+    const customer = { counterpartyLegalName: "Harbour Foods", counterpartyTaxId: "B12345674" };
+    const hidden = await receipt(
+      { zoneId: venue.zoneId, label: "Marta", orderNumber: 1187 },
+      { ...customer, total: 4321 },
+    );
+    await guest(hidden.orderId, "Rosa Gil");
+    const returned = await inTx(venue, async (tx) => {
+      const id = await seedReturnedCardSale(tx, {
+        billId: hidden.orderId,
+        nodeId: venue.cfg.nodeId,
+        templateSaleId: hidden.saleId,
+        deviceId: venue.deviceId,
+        personId: venue.supervisorId,
+      });
+      await tx.update(payments).set({ cardLast4: "0091" }).where(eq(payments.saleId, id));
+      return id;
+    });
+    await markDelivered(venue, returned, { medium: "email", recipient: "pepper@example.org" });
+    const { search } = await tillWithList();
+    const own = [
+      "harbour",
+      "B12345674",
+      "pepper@example.org",
+      "0091",
+      "43.21",
+      `old-${hidden.orderId}/1`,
+      "foods 0091",
+    ];
+    const ofBill = ["marta", "rosa", "1187", "marta harbour", "rosa 0091"];
+    for (const q of [...own, ...ofBill])
+      expect(idsOf(await search(q)), q).toContain(`sale:${returned}`);
+    await onlyCounter();
+    for (const q of own)
+      expect(await search(q), q).toMatchObject({
+        total: 1,
+        rows: [{ transactionId: `sale:${returned}` }],
+      });
+    for (const q of ofBill) expect(await search(q), q).toMatchObject({ total: 0, rows: [] });
+  });
+
+  it("finds the same whether or not a hidden zone holds the email typed", async () => {
+    await receipt({ label: "Marta Ruiz, UK, at example org" });
+    const whole = await receipt();
+    await guest(whole.orderId, "Ana", "marta.ruiz@example.org.es");
+    const { search } = await tillWithList();
+    await onlyCounter();
+    const typed = ["marta.ruiz@example.org", "marta.ruiz@example.org.uk"];
+    const before = [];
+    for (const q of typed) before.push(idsOf(await search(q)));
+    const hidden = await receipt({ zoneId: venue.zoneId });
+    await guest(hidden.orderId, "Bruno", "marta.ruiz@example.org.uk");
+    const after = [];
+    for (const q of typed) after.push(idsOf(await search(q)));
+    expect(after).toEqual(before);
+    expect(after).toEqual([[`sale:${whole.saleId}`], []]);
+  });
+
+  it("finds the same whether or not a hidden zone holds the phone typed in pieces", async () => {
+    const seen = await receipt({ label: "Room 612 at 345" });
+    const { search } = await tillWithList();
+    await onlyCounter();
+    expect(idsOf(await search("612 345"))).toEqual([`sale:${seen.saleId}`]);
+    await receipt({ zoneId: venue.zoneId, label: "Marta 612345" });
+    expect(idsOf(await search("612 345"))).toEqual([`sale:${seen.saleId}`]);
+  });
+
+  it("still finds a visible bill by the guest of a hidden one merged into it or reopened as it", async () => {
+    const hidden = { zoneId: venue.zoneId };
+    const [into, merged] = [await receipt(), await receipt(hidden)];
+    const [old, reopened] = [await receipt(hidden), await receipt()];
+    await guest(merged.orderId, "Marta Ruiz");
+    await guest(old.orderId, "Marta Vega");
+    await inTx(venue, async (tx) => {
+      const change = (id: string, values: Partial<typeof workingOrders.$inferInsert>) =>
+        tx.update(workingOrders).set(values).where(eq(workingOrders.id, id));
+      await change(merged.orderId, { status: "abandoned", mergedIntoBillId: into.orderId });
+      await change(old.orderId, { status: "placed" });
+      await change(reopened.orderId, { reopenedFrom: old.orderId });
+    });
+    const { search } = await tillWithList();
+    await onlyCounter();
+    expect(idsOf(await search("ruiz"))).toEqual([`sale:${into.saleId}`]);
+    expect(idsOf(await search("vega"))).toEqual([`sale:${reopened.saleId}`]);
+  });
+
+  it("1187 lists order 1187 first, though newer phones and invoices contain it", async () => {
+    const at = (day: number) => `2026-10-${day}T12:00:00.000Z`;
+    const order = await receipt({ orderNumber: 1187 }, { issuedAt: at(10) });
+    const invoice = await receipt({}, { issuedAt: at(11), invoiceNumber: 1187 });
+    const phone = await receipt({}, { issuedAt: at(13) });
+    await booked(phone.orderId, "600 118 700");
+    const longer = await receipt({ orderNumber: 11_875 }, { issuedAt: at(12) });
+    const amount = await receipt({}, { issuedAt: at(14), total: 118_700 });
+    const { search } = await tillWithList();
+    const [first, second, third, fourth, last] = [order, invoice, phone, longer, amount].map(
+      ({ saleId }) => `sale:${saleId}`,
+    );
+    expect(idsOf(await search("1187"))).toEqual([first, second, third, fourth, last]);
+    expect(idsOf(await search("1187 €"))).toEqual([first, second, last, third, fourth]);
+  });
+
+  it("lists an amount written as money before what its words find, and a plain one after", async () => {
+    const at = (day: number) => `2026-10-${day}T12:00:00.000Z`;
+    const words = await receipt({ label: "Party 12.50" }, { issuedAt: at(12) });
+    const amount = await receipt({}, { issuedAt: at(10), total: 1250 });
+    const twelve = await receipt({}, { issuedAt: at(14), total: 1200 });
+    const { search } = await tillWithList();
+    const ids = (...found: { saleId: string }[]) => found.map(({ saleId }) => `sale:${saleId}`);
+    expect(idsOf(await search("12.50"))).toEqual(ids(amount, words));
+    expect(idsOf(await search("12"))).toEqual(ids(words, twelve));
+  });
+
+  it("lists by an amount only what is of that amount, or was paid by a part of it", async () => {
+    const { saleId } = await receipt({ label: "Terrace" });
+    const refund = await refundOf(saleId, "2026-10-17T12:00:00.000Z");
+    const correction = await sale({ correctsSaleId: saleId, total: -300 });
+    const named = await receipt({ label: "Party 2.00" }, { total: 5000 });
+    const { search } = await tillWithList();
+    const [receiptRow, refundRow, correctionRow] = [
+      `sale:${saleId}`,
+      `refund:${refund}`,
+      `sale:${correction}`,
+    ];
+    for (const [q, rows] of [
+      ["12.10", [receiptRow]],
+      ["-3,00", [correctionRow]],
+      ["2.00", [refundRow, `sale:${named.saleId}`]],
+    ] as const) {
+      for (const params of [{}, { preset: "any" }, OLD_DAY] as object[]) {
+        const page = await search(q, params as Record<string, string>);
+        const listed = params === OLD_DAY ? rows.filter((row) => row !== refundRow) : [...rows];
+        expect(idsOf(page), q).toEqual(listed);
+        expect(page.total, q).toBe(listed.length);
+      }
+    }
+    expect((await search("terrace 12.10")).total).toBe(3);
+  });
+
+  it("lists by an amount a receipt paid in two parts, one of them that amount", async () => {
+    const saleId = await sale({}, [700, 510]);
+    const { search } = await tillWithList();
+    for (const q of ["7.00", "5.10"])
+      expect(await search(q), q).toMatchObject({
+        total: 1,
+        rows: [{ transactionId: `sale:${saleId}`, amountMatch: "payment" }],
+      });
+  });
+
+  it("finds a bill by two numbers typed together, though they also read as one amount", async () => {
+    const { saleId } = await receipt({ orderNumber: 1187 }, { total: 4321 });
+    const one = await receipt({}, { total: 123_450 });
+    const { search } = await tillWithList();
+    for (const q of ["1187 43.21", "43.21 1187"])
+      expect(idsOf(await search(q)), q).toEqual([`sale:${saleId}`]);
+    expect(idsOf(await search("1 234,50"))).toEqual([`sale:${one.saleId}`]);
+  });
+
+  it("lists a refund of another amount after the receipt of the amount typed", async () => {
+    const { saleId } = await receipt({ label: "Party 12 10" });
+    const refund = await refundOf(saleId, "2026-10-17T12:00:00.000Z");
+    const { search } = await tillWithList();
+    expect(idsOf(await search("12.10"))).toEqual([`sale:${saleId}`, `refund:${refund}`]);
+  });
+
+  it("finds an invoice number of 16 digits typed in full", async () => {
+    const id = await sale({ invoiceNumber: 1_000_000_000_000_001 });
+    const longest = await sale({ invoiceNumber: Number.MAX_SAFE_INTEGER });
+    const { search } = await tillWithList();
+    expect(idsOf(await search("1000000000000001"))).toEqual([`sale:${id}`]);
+    expect(idsOf(await search("9007199254740991"))).toEqual([`sale:${longest}`]);
+    for (const q of ["9007199254740992", "9".repeat(60)])
+      expect(await search(q), q).toMatchObject({ total: 0 });
+  });
+
+  it("lists the refund and the correction of the order it found", async () => {
+    const { orderId, saleId } = await receipt();
+    await guest(orderId, "Marta Ruiz");
+    const correction = await sale({
+      correctsSaleId: saleId,
+      total: -100,
+      issuedAt: "2026-10-16T12:00:00.000Z",
+    });
+    const refund = await refundOf(saleId, "2026-10-17T12:00:00.000Z");
+    const { search } = await tillWithList();
+    const all = [`refund:${refund}`, `sale:${correction}`, `sale:${saleId}`];
+    expect(idsOf(await search("marta"))).toEqual(all);
+    const day = (on: string) => ({ preset: "custom", from: on, to: on });
+    expect(idsOf(await search("marta", day("2026-10-17")))).toEqual([all[0]]);
+    expect(idsOf(await search("marta", day("2026-10-16")))).toEqual([all[1]]);
+  });
+
+  it("keeps the kind, the staff and a chosen date", async () => {
+    const old = await receipt({ label: "Marta" });
+    const others = await receipt({ label: "Marta" }, { operatorId: venue.supervisorId });
+    const today = await receipt({ label: "Marta" }, { issuedAt: new Date().toISOString() });
+    await receipt({ label: "Bruno" });
+    const refund = await refundOf(old.saleId, "2026-10-17T12:00:00.000Z");
+    const { search } = await tillWithList();
+    expect((await search("marta")).total).toBe(4);
+    expect(idsOf(await search("marta", { type: "refund" }))).toEqual([`refund:${refund}`]);
+    expect(idsOf(await search("marta", { staffId: venue.supervisorId, type: "sale" }))).toEqual([
+      `sale:${others.saleId}`,
+    ]);
+    expect(idsOf(await search("marta", { preset: "today" }))).toEqual([`sale:${today.saleId}`]);
+    expect(idsOf(await search("marta", OLD_DAY)).sort()).toEqual(
+      [`sale:${old.saleId}`, `sale:${others.saleId}`].sort(),
+    );
+  });
+
+  it("with no words typed, unchosen means Today and every sale of it", async () => {
+    await receipt();
+    const { saleId } = await receipt({}, { issuedAt: new Date().toISOString() });
+    const { search } = await tillWithList();
+    const page = await search("");
+    expect(page.dates).not.toBeNull();
+    expect(idsOf(page)).toEqual([`sale:${saleId}`]);
+  });
+
+  it("reads Overpaid without the list", async () => {
+    const { held } = await tillWithList();
+    const find = vi.fn(held.hits);
+    const page = await ask(venue.appWith({ customerSearch: { find } }), {
+      preset: "unchosen",
+      q: "marta",
+      type: "overpaid",
+    });
+    expect(page.dates).not.toBeNull();
+    expect(find).not.toHaveBeenCalled();
+  });
+});
+
+describe("with more than a thousand matches", () => {
+  /** `count` receipts at a table named Terrace 1187, the first the newest; the two newest are in a
+   * zone the counter's device may not see. */
+  async function terrace(count: number) {
+    const [{ orderId, saleId }] = [await receipt({ label: "Terrace 1187", zoneId: venue.zoneId })];
+    const made = await inTx(venue, async (tx) => {
+      const [order] = await tx.select().from(workingOrders).where(eq(workingOrders.id, orderId));
+      const [template] = await tx.select().from(sales).where(eq(sales.id, saleId));
+      const ids: string[] = [];
+      for (let i = 0; i < count - 1; i++) {
+        const [id, workingOrderId] = [randomUUID(), randomUUID()];
+        await tx.insert(workingOrders).values({
+          ...order!,
+          id: workingOrderId,
+          orderNumber: i === count - 2 ? 1187 : 600_000 + i,
+          zoneId: i === 0 ? venue.zoneId : venue.counterZone,
+        });
+        await tx.insert(sales).values({
+          ...template!,
+          id,
+          workingOrderId,
+          invoiceNumber: 950_000 + i,
+          // Two at a time share their moment, so that a page must also keep to one order of ids.
+          issuedAt: new Date(Date.parse(OLD) - (1 + Math.floor(i / 2)) * 60_000).toISOString(),
+        });
+        await tx
+          .insert(tenders)
+          .values({ saleId: id, method: "cash", amount: 1210, settledAt: OLD });
+        await tx.insert(saleSettlements).values({ saleId: id, settledAt: OLD });
+        ids.push(id);
+      }
+      return ids;
+    });
+    return [saleId, ...made];
+  }
+
+  const everyPage = async (read: (page: string) => Promise<Page>, total: number) => {
+    const ids: string[] = [];
+    for (let page = 0; page * 50 < total; page++) ids.push(...idsOf(await read(String(page))));
+    return ids;
+  };
+
+  it("keeps the newest thousand the device may see, says there are more, and never loses an exact number", async () => {
+    const made = await terrace(1_003);
+    const oldest = `sale:${made.at(-1)}`;
+    // Among the newest, though the sale it is shown under is not.
+    const refund = await refundOf(made.at(-1)!, "2026-10-16T12:00:00.000Z");
+    const { search } = await tillWithList();
+    const first = await search("terrace");
+    expect(first).toMatchObject({ total: 1_000, more: true });
+    const ids = await everyPage((page) => search("terrace", { page }), 1_000);
+    expect(ids).toHaveLength(1_000);
+    expect(new Set(ids).size).toBe(1_000);
+    expect(ids.slice(0, 2)).toEqual([`refund:${refund}`, `sale:${made[0]}`]);
+    expect(ids).not.toContain(oldest);
+
+    const exact = await search("1187");
+    expect(exact).toMatchObject({ total: 1_001, more: true });
+    expect(idsOf(exact).slice(0, 2)).toEqual([`refund:${refund}`, oldest]);
+
+    for (const params of [
+      { type: "sale" },
+      { staffId: venue.operatorId },
+      { ...OLD_DAY },
+    ] as Record<string, string>[]) {
+      const page = await search("terrace", params);
+      expect(page.total, JSON.stringify(params)).toBe(1_003);
+      expect(page, JSON.stringify(params)).not.toHaveProperty("more");
+    }
+
+    await onlyCounter();
+    // 1,002 are left, so the two hidden ones may not have taken a place among the thousand.
+    const allowed = await search("terrace");
+    expect(allowed).toMatchObject({ total: 1_000, more: true });
+    expect(await everyPage((page) => search("terrace", { page }), 1_000)).not.toContain(
+      `sale:${made[0]}`,
+    );
+  });
+
+  it("counts no row of another amount towards the thousand", async () => {
+    const made = await terrace(1_000);
+    const refund = await refundOf(made.at(-1)!, "2026-10-16T12:00:00.000Z");
+    const { search } = await tillWithList();
+    const page = await search("12.10");
+    expect(page.total).toBe(1_000);
+    expect(page).not.toHaveProperty("more");
+    expect(await search("2.00")).toMatchObject({
+      total: 1,
+      rows: [{ transactionId: `refund:${refund}` }],
+    });
+    expect(await search("terrace")).toMatchObject({ total: 1_000, more: true });
+  });
+
+  it("says nothing of more at a thousand exactly", async () => {
+    const made = await terrace(1_002);
+    await onlyCounter();
+    const { search } = await tillWithList();
+    const page = await search("terrace");
+    expect(made).toHaveLength(1_002);
+    expect(page.total).toBe(1_000);
+    expect(page).not.toHaveProperty("more");
+  });
+});
+
+describe("without an answer from the list", () => {
+  /** Today's and an old receipt, whose number holds 187 in its middle: only today's matcher finds it. */
+  async function twoDays() {
+    await receipt({ label: "Marta" });
+    const { saleId } = await receipt(
+      { label: "Marta", orderNumber: 51_187 },
+      { issuedAt: new Date().toISOString() },
+    );
+    return `sale:${saleId}`;
+  }
+  async function expectTodaysPath(app: Hono, today: string) {
+    for (const q of ["marta", "187"]) {
+      const page = await ask(app, { preset: "unchosen", q });
+      expect(idsOf(page), q).toEqual([today]);
+      expect(page.dates, q).not.toBeNull();
+    }
+    expect((await ask(app, { preset: "any", q: "marta" })).total).toBe(2);
+  }
+
+  it("while preparing, unchosen means Today and today's matcher", async () => {
+    const today = await twoDays();
+    const held = openList(suite.db);
+    await expectTodaysPath(venue.appWith({ customerSearch: { find: held.hits } }), today);
+  });
+
+  it("after a failure, the same, and nothing typed is logged", async () => {
+    const today = await twoDays();
+    const held = await readyList(suite.db);
+    const log = vi.fn<Logger>();
+    held.opened.at(-1)!.close();
+    await expectTodaysPath(venue.appWith({ customerSearch: { find: held.hits }, log }), today);
+    expect(held.failures).toHaveLength(1);
+    expect(held.list.state()).toBe("failed");
+    expect(JSON.stringify(log.mock.calls)).not.toMatch(/marta|187/i);
+  });
+});
+
+it("an open search keeps no sale from being saved, and refuses no payment", async () => {
+  const { saleId } = await receipt({ label: "Marta" });
+  const billId = await placedIssuedBill(venue, "Tarta");
+  const { search } = await tillWithList();
+  const [open, goOn] = [moment(), moment()];
+  const read = VENUE_SERVICE.readProfileZones;
+  const zones = vi.spyOn(VENUE_SERVICE, "readProfileZones");
+  zones.mockImplementationOnce(async (...args) => {
+    const answer = await read(...args);
+    open.come();
+    await goOn.reached;
+    return answer;
+  });
+  const searching = search("marta");
+  await open.reached;
+  let late: NodeJS.Timeout | undefined;
+  let paying: ReturnType<typeof collect>;
+  try {
+    const kept = new Promise<"kept waiting">((resolve) => {
+      late = setTimeout(() => resolve("kept waiting"), 5_000);
+    });
+    const saved = placedIssuedBill(venue, "Tarta");
+    expect(await Promise.race([saved, kept])).not.toBe("kept waiting");
+    // Paying first reads who may, in the one snapshot at a time that the search holds.
+    paying = collect(venue, billId, "18.00");
+  } finally {
+    clearTimeout(late);
+    goOn.come();
+  }
+  expect(await paying).toMatchObject({ status: 200 });
+  expect(idsOf(await searching)).toEqual([`sale:${saleId}`]);
+});

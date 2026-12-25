@@ -1,7 +1,9 @@
 export type FindBillDates =
   | { preset: "today" | "yesterday" | "business-day" | "last-7-days" | "this-month" }
   | { preset: "custom"; from: string; to: string }
-  | { preset: "any" };
+  | { preset: "any" }
+  /** Every date when the list of customers answers the words typed, otherwise today. */
+  | { preset: "unchosen" };
 export type FindBillSort = { key: string; direction: "ascending" | "descending" };
 export type FindBillQuery = { q: string; page: number; staffId?: string };
 export type BillState = "unpaid" | "held" | "part-paid" | "paid-not-handed-over";

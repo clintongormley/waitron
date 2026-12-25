@@ -14,6 +14,7 @@ describe("job catalogue", () => {
       "cloud.problem_reports",
       "cloud.suggestions",
       "collection.release",
+      "customer.search",
       "demo.printer",
       "fiscal.certificate_reminders",
       "fiscal.drain",
