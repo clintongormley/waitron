@@ -36,10 +36,10 @@ import { sameFinishContext, type ReadBills } from "../till-app-helpers.js";
 import { refusalField } from "../state/adjustment-refusal-field.js";
 import type { FinishTableChoice } from "../widgets/finish-table-dialog.js";
 import { afterApproverRefused } from "../widgets/supervisor-override-dialog.js";
-import { refundedText, refundOutcomeLine, type RefundNotice } from "../widgets/payment-taken.js";
-import { trackDialog } from "../widgets/track-dialog.js";
+import { refundedText, type RefundNotice } from "../widgets/payment-taken.js";
 import type { ItemCancellation } from "./item-cancellation.js";
 import { finishOverpaidBlocks, finishOverpaidSheet } from "../widgets/finish-overpaid-sheet.js";
+import { finishRefundList } from "../widgets/finish-refund-list.js";
 import {
   type Undelivered,
   closePaidBills,
@@ -974,41 +974,12 @@ export class FinishTable {
     ${
       handoff === null || this.host.billRefundOpen()
         ? nothing
-        : html`<wt-dialog
-            ${trackDialog()}
-            .open=${true}
-            .heading=${t("find_page.refund")}
-            .beforeClose=${async () => !this.host.finishRefunds?.busy}
-            @wt-close=${(event: Event) => {
-              event.stopPropagation();
-              this.closeFinishRefunds();
-            }}
-          >
-            ${refundOutcomeLine(handoff.refunded)}
-            <div class="finish-refund-list">
-              ${handoff.bills.map(
-                (bill) =>
-                  html`<wt-button
-                    data-finish-refund=${bill.billId}
-                    .disabled=${handoff.busy}
-                    .loading=${handoff.busy}
-                    @click=${() => void this.#openFinishRefund(bill)}
-                    >${bill.label}</wt-button
-                  >`,
-              )}
-            </div>
-            <wt-form-actions slot="footer" .error=${handoff.refusal}>
-              <wt-button
-                slot="cancel"
-                variant="secondary"
-                .disabled=${handoff.busy}
-                @click=${() => {
-                  if (!this.host.finishRefunds?.busy) this.closeFinishRefunds();
-                }}
-                >${t("action.back")}</wt-button
-              >
-            </wt-form-actions>
-          </wt-dialog>`
+        : finishRefundList({
+            ...handoff,
+            ask: (bill) => void this.#openFinishRefund(bill),
+            busyNow: () => this.host.finishRefunds?.busy === true,
+            close: () => this.closeFinishRefunds(),
+          })
     }`;
   }
 }
