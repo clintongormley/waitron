@@ -475,6 +475,8 @@ as a full invoice shows the same box above **Close and print** and **Close and e
    dishes have been read again. Before, the till read only the bill, and a bill brought to 0.00 by a discount showed **Pay** at its full price.
 5. **A till that may not take orders** shows the customer only, and only the way the invoice is already saved for. Before, it offered both,
    and the box refused the one not saved.
+6. **A discounted bill that still owes** keeps its amount on **Pay** after its customer is changed. Before, the till read the bill again but
+   not its dishes, and showed the dishes' full price until the next read (added 25 December, cleared by the watcher at 18:55).
 
 **Print the bill** and **Finish table** do not change.
 
@@ -482,9 +484,10 @@ Design rule change: a table's paid bill that closes as a full invoice shows the 
 does. On such a bill the customer page offers Receipt instead only where the box does.
 
 Land-check:
-product: 160-230
+product: 160-240
 tests: 280-480
 files:
+- apps/server/src/bill-payments.card.test.ts
 - apps/server/src/guide/*/table-service.md
 - apps/till/src/screens/counter-paid-bill.ts
 - apps/till/src/screens/table-order-dock.ts
@@ -496,6 +499,7 @@ files:
 - apps/till/src/state/close-paid-bill.ts
 - apps/till/src/state/pay-invoice-choice.ts
 - apps/till/src/till-app-close-paid-bill.test.ts
+- apps/till/src/till-app.ts
 - apps/till/src/widgets/order-foot.ts
 - apps/till/src/widgets/tender-pay-counter-foot.ts
 - docs/developers/design-system.md
