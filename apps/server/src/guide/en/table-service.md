@@ -2155,8 +2155,9 @@ already been charged.
 When an open bill with dishes comes to €0.00, or the guests have already paid exactly what it comes to,
 **Close and print** and **Close and email** appear in place of **Pay**, at a table and at the Counter.
 Choose how the guest wants the receipt or full invoice: the bill closes and the document is issued.
-**Close and email** asks for the email address first, except for a full invoice at a Counter till that may
-not take orders, which goes to its saved address.
+**Close and email** asks for the email address first. At the Counter, a till that may not take
+orders shows only the button for the way a full invoice is already set to go, and **Close and
+email** then sends it to the saved address without asking.
 
 For a receipt, a till that may not print shows only **Close and email**. If the receipt can be neither printed nor
 emailed, the till shows **Close bill** instead, and the receipt is then listed under **Alerts** on the

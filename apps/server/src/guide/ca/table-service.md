@@ -2159,8 +2159,9 @@ cobrament ja s’ha fet.
 Quan un compte obert amb plats suma 0,00 €, o els clients ja han pagat exactament el que suma,
 apareixen **Tanca i imprimeix** i **Tanca i envia per correu** en lloc de **Cobra**, tant en una taula
 com al Taulell. Tria com vol el client el tiquet o la factura completa: el compte es tanca i s’emet el
-document. **Tanca i envia per correu** demana abans l’adreça electrònica, excepte per a una factura
-completa en una caixa del Taulell que no pot prendre comandes: s’envia a l’adreça desada.
+document. **Tanca i envia per correu** demana abans l’adreça electrònica. Al Taulell, una caixa que
+no pot prendre comandes només mostra el botó de la manera d’enviar la factura completa que ja està
+desada, i **Tanca i envia per correu** l’envia llavors a l’adreça desada sense demanar-la.
 
 Per a un tiquet, una caixa que no pot imprimir només mostra **Tanca i envia per correu**. Si el tiquet no es pot imprimir
 ni enviar per correu, la caixa mostra **Tanca el compte** i el tiquet apareix després a **Avisos** del
