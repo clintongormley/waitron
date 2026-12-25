@@ -250,6 +250,7 @@ export interface OrderDetailDto {
     reason: string;
     recordedBy: string | null;
     authorizedBy: string | null;
+    closedByBox?: true;
     amount: string;
   } | null;
   reprints: {

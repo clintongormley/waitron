@@ -22,8 +22,9 @@ export const unpaidDepartures = table(
     saleId: id("sale_id").notNull(),
     amount: money("amount").notNull(),
     reason: label("reason").notNull(),
-    recordedBy: id("recorded_by").notNull(),
-    authorizedBy: id("authorized_by").notNull(),
+    /** Both null for a bill the day close left unpaid, and only then. */
+    recordedBy: id("recorded_by"),
+    authorizedBy: id("authorized_by"),
     source: sourceColumn("source").notNull(),
     deviceId: id("device_id").references(() => devices.id, { onDelete: "restrict" }),
     recordedAt: tsString("recorded_at").notNull().$defaultFn(nowIso),
@@ -56,6 +57,11 @@ export const unpaidDepartures = table(
     }).onDelete("restrict"),
     unique("unpaid_departures_working_order_key").on(t.workingOrderId),
     check("unpaid_departures_amount_ck", sql`${t.amount} > 0`),
+    check(
+      "unpaid_departures_person_ck",
+      sql`(${t.recordedBy} is null) = (${t.source} = 'business_day_close')
+        and (${t.authorizedBy} is null) = (${t.source} = 'business_day_close')`,
+    ),
     ...originChecks("unpaid_departures", t.source, t.deviceId),
   ],
 );

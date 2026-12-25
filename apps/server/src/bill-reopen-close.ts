@@ -125,7 +125,7 @@ export async function closeReopenedBill(
   operator: { personId: string | null },
   closingAbove: ReadonlySet<string> = new Set(),
   sources: SourceClosing = {},
-): Promise<{ reopeningId: string; reopenedBy: string; correctiveSaleId: SaleId | null }> {
+): Promise<{ reopeningId: string; reopenedBy: string | null; correctiveSaleId: SaleId | null }> {
   await requireEconomicWrite(tx, cfg, deps.admission);
   await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
   const reopening = await openReopeningOf(tx, billId);

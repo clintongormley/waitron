@@ -11,6 +11,7 @@ import { withTransaction } from "../tenancy.js";
 import { isRefusal } from "../unique-violation.js";
 import { workingOrderLines, workingOrders } from "./orders.js";
 import { persons } from "./identity/persons.js";
+import { lineServiceCancellations } from "./line-service-cancellations.js";
 
 const ACTOR = "cccccccc-2222-4000-8000-000000000001";
 const AT = "2026-10-17T10:00:00.000Z";
@@ -97,6 +98,36 @@ describe("charged service cancellations", () => {
     const { line } = await fixture();
     const error = await captureError(() => record(line.id, quantity));
     expect(checkFailed(error, "line_service_cancellations_quantity_ck")).toBe(true);
+  });
+
+  function recordAs(
+    lineId: string,
+    by: { actorId: string | null; byClose: boolean },
+    started = false,
+  ) {
+    return withTransaction(suite.db, async (tx) =>
+      tx
+        .insert(lineServiceCancellations)
+        .values({ lineId, quantity: 1000, cancelledAt: AT, wasStarted: started, ...by })
+        .returning(),
+    );
+  }
+
+  it("keeps a dish the day close took off, naming nobody", async () => {
+    const { line } = await fixture();
+    expect(await recordAs(line.id, { actorId: null, byClose: true })).toMatchObject([
+      { actorId: null, byClose: true, wasStarted: false },
+    ]);
+  });
+
+  it.each([
+    ["nobody outside the day close", { actorId: null, byClose: false }, false],
+    ["a person on a day-close row", { actorId: ACTOR, byClose: true }, false],
+    ["a started dish cancelled by nobody", { actorId: null, byClose: true }, true],
+  ])("refuses %s", async (_, by, started) => {
+    const { line } = await fixture();
+    const error = await captureError(() => recordAs(line.id, by, started));
+    expect(checkFailed(error, "line_service_cancellations_actor_ck")).toBe(true);
   });
 
   it("refuses a cancellation without its bill line", async () => {

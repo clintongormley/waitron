@@ -1870,6 +1870,7 @@ BEGIN
     OR new.working_order_id IS NOT old.working_order_id
     OR new.reopened_at IS NOT old.reopened_at
     OR new.reopened_by IS NOT old.reopened_by
+    OR new.reopened_by_close IS NOT old.reopened_by_close
     OR new.authorized_by IS NOT old.authorized_by
     OR new.status_before IS NOT old.status_before
     OR new.settled_at_before IS NOT old.settled_at_before

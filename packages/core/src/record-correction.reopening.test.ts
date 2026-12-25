@@ -107,13 +107,14 @@ async function reopen(
   billId: string,
   versionId: SaleId,
   authorizedBy: string | null = null,
+  by: { reopenedBy: string | null; reopenedByClose?: boolean } = { reopenedBy: staffId },
 ): Promise<string> {
   const [row] = await suite.db
     .insert(billReopenings)
     .values({
       workingOrderId: billId,
       reopenedAt: AT,
-      reopenedBy: staffId,
+      ...by,
       authorizedBy,
       statusBefore: "placed",
       reopenedVersionId: versionId,
@@ -196,6 +197,16 @@ it("names whoever authorized the reopening when somebody did", async () => {
   const { billId, saleId } = await closedBill();
   const filed = await file(saleId, await reopen(billId, saleId, managerId));
   expect(filed.authorizedBy).toBe(managerId);
+});
+
+it("names nobody when the day close reopened the bill", async () => {
+  const { billId, saleId } = await closedBill();
+  const reopeningId = await reopen(billId, saleId, null, {
+    reopenedBy: null,
+    reopenedByClose: true,
+  });
+  const filed = await file(saleId, reopeningId);
+  expect(filed).toMatchObject({ authorizedBy: null, total: -605, restatedTotal: 605 });
 });
 
 it("files a second reopening's correction, which started from the first one's", async () => {

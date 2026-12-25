@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "5a65fb43-e7fa-40da-a44e-70b9cf793fe3",
+  "id": "c613c0d4-b7d2-44f1-9237-fb0345245750",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -2549,7 +2549,7 @@
         },
         "order_events_group_ck": {
           "name": "order_events_group_ck",
-          "value": "\"order_events\".\"kind\" not like 'group.%' or\n        (\"order_events\".\"party_id\" is not null and case\n          when json_extract(\"order_events\".\"detail\", '$.source') is 'customer' then\n            \"order_events\".\"kind\" in ('group.submitted', 'group.joined', 'group.removed')\n            and \"order_events\".\"actor_id\" is null and \"order_events\".\"actor_device_id\" is null\n          else (\"order_events\".\"actor_id\" is null) <> (\"order_events\".\"actor_device_id\" is null)\n        end)"
+          "value": "\"order_events\".\"kind\" not like 'group.%' or\n        (\"order_events\".\"party_id\" is not null and case\n          when json_extract(\"order_events\".\"detail\", '$.source') is 'customer' then\n            \"order_events\".\"kind\" in ('group.submitted', 'group.joined', 'group.removed')\n            and \"order_events\".\"actor_id\" is null and \"order_events\".\"actor_device_id\" is null\n          when json_extract(\"order_events\".\"detail\", '$.source') is 'business_day_close' then\n            \"order_events\".\"kind\" = 'group.removed'\n            and \"order_events\".\"actor_id\" is null and \"order_events\".\"actor_device_id\" is null\n          else (\"order_events\".\"actor_id\" is null) <> (\"order_events\".\"actor_device_id\" is null)\n        end)"
         },
         "order_events_draft_ck": {
           "name": "order_events_draft_ck",
@@ -5028,8 +5028,16 @@
           "name": "actor_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
+        },
+        "by_close": {
+          "name": "by_close",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         }
       },
       "indexes": {},
@@ -5064,6 +5072,10 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {
+        "line_service_cancellations_actor_ck": {
+          "name": "line_service_cancellations_actor_ck",
+          "value": "(\"line_service_cancellations\".\"actor_id\" is null) = \"line_service_cancellations\".\"by_close\" and (\"line_service_cancellations\".\"by_close\" = 0 or \"line_service_cancellations\".\"was_started\" = 0)"
+        },
         "line_service_cancellations_quantity_ck": {
           "name": "line_service_cancellations_quantity_ck",
           "value": "\"line_service_cancellations\".\"quantity\" > 0"
@@ -10500,8 +10512,16 @@
           "name": "reopened_by",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
+        },
+        "reopened_by_close": {
+          "name": "reopened_by_close",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         },
         "authorized_by": {
           "name": "authorized_by",
@@ -10685,6 +10705,10 @@
         "bill_reopenings_closed_ck": {
           "name": "bill_reopenings_closed_ck",
           "value": "(\"bill_reopenings\".\"closed_at\" is null and \"bill_reopenings\".\"closed_by\" is null and \"bill_reopenings\".\"closed_how\" is null\n          and \"bill_reopenings\".\"corrective_sale_id\" is null)\n        or (\"bill_reopenings\".\"closed_at\" is not null and \"bill_reopenings\".\"closed_how\" is not null)"
+        },
+        "bill_reopenings_reopener_ck": {
+          "name": "bill_reopenings_reopener_ck",
+          "value": "(\"bill_reopenings\".\"reopened_by\" is null) = \"bill_reopenings\".\"reopened_by_close\"\n        and (\"bill_reopenings\".\"reopened_by\" is not null or (\"bill_reopenings\".\"authorized_by\" is null and \"bill_reopenings\".\"closed_by\" is null\n          and coalesce(\"bill_reopenings\".\"closed_how\", 'day_close') = 'day_close'))"
         },
         "bill_reopenings_printed_lines_ck": {
           "name": "bill_reopenings_printed_lines_ck",
@@ -12241,14 +12265,14 @@
           "name": "recorded_by",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "authorized_by": {
           "name": "authorized_by",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
+          "notNull": false,
           "autoincrement": false
         },
         "source": {
@@ -12368,6 +12392,10 @@
         "unpaid_departures_amount_ck": {
           "name": "unpaid_departures_amount_ck",
           "value": "\"unpaid_departures\".\"amount\" > 0"
+        },
+        "unpaid_departures_person_ck": {
+          "name": "unpaid_departures_person_ck",
+          "value": "(\"unpaid_departures\".\"recorded_by\" is null) = (\"unpaid_departures\".\"source\" = 'business_day_close')\n        and (\"unpaid_departures\".\"authorized_by\" is null) = (\"unpaid_departures\".\"source\" = 'business_day_close')"
         },
         "unpaid_departures_source_ck": {
           "name": "unpaid_departures_source_ck",
@@ -12601,6 +12629,13 @@
           "notNull": false,
           "autoincrement": false
         },
+        "working_order_id": {
+          "name": "working_order_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "code": {
           "name": "code",
           "type": "text",
@@ -12690,7 +12725,8 @@
             "source",
             "case when \"device_id\" is null then '' else \"device_id\" end",
             "code",
-            "case when \"sale_id\" is null then '' else \"sale_id\" end"
+            "case when \"sale_id\" is null then '' else \"sale_id\" end",
+            "case when \"working_order_id\" is null then '' else \"working_order_id\" end"
           ],
           "isUnique": true,
           "where": "\"incidents\".\"acknowledged_at\" is null"
@@ -12716,6 +12752,19 @@
           "tableTo": "sales",
           "columnsFrom": [
             "sale_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        },
+        "incidents_working_order_id_working_orders_id_fk": {
+          "name": "incidents_working_order_id_working_orders_id_fk",
+          "tableFrom": "incidents",
+          "tableTo": "working_orders",
+          "columnsFrom": [
+            "working_order_id"
           ],
           "columnsTo": [
             "id"
@@ -21537,6 +21586,9 @@
             "isExpression": true
           },
           "case when \"sale_id\" is null then '' else \"sale_id\" end": {
+            "isExpression": true
+          },
+          "case when \"working_order_id\" is null then '' else \"working_order_id\" end": {
             "isExpression": true
           }
         }

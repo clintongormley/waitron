@@ -505,6 +505,7 @@ describe("bill_reopenings and the triggers that hold a reopened bill", () => {
       ["reopened_version_id", "reopened_version_id = 'other'"],
       ["working_order_id", "working_order_id = 'other'"],
       ["authorized_by", `authorized_by = '${PERSON}'`],
+      ["reopened_by_close", "reopened_by_close = 1"],
     ])("refuses a change of %s on an open reopening", async (_c, set) => {
       const { reopeningId } = await reopenedBill("placed");
       const error = await captureError(() =>
@@ -513,6 +514,53 @@ describe("bill_reopenings and the triggers that hold a reopened bill", () => {
         ),
       );
       expect(triggerRaised(error, REOPENING_CHANGE_REFUSAL)).toBe(true);
+    });
+
+    const BY_CLOSE = { reopenedBy: null, reopenedByClose: true };
+
+    it("is written and closed by the day close, naming nobody", async () => {
+      const { billId, saleId } = await closedBill("placed");
+      const id = await reopen(billId, saleId, "placed", BY_CLOSE);
+      expect(await reopening(id)).toMatchObject({ ...BY_CLOSE, authorizedBy: null });
+      await withTransaction(db, async (tx) =>
+        tx
+          .update(billReopenings)
+          .set({ closedAt: LATER, closedHow: "day_close" })
+          .where(eq(billReopenings.id, id)),
+      );
+      expect(await reopening(id)).toMatchObject({
+        ...BY_CLOSE,
+        closedBy: null,
+        closedHow: "day_close",
+      });
+    });
+
+    it.each([
+      ["nobody outside the day close", { reopenedBy: null }],
+      ["a person on a day-close reopening", { reopenedByClose: true }],
+      ["a day-close reopening somebody authorized", { ...BY_CLOSE, authorizedBy: PERSON }],
+    ])("refuses %s", async (_c, other) => {
+      const { billId, saleId } = await closedBill("placed");
+      const error = await captureError(() => reopen(billId, saleId, "placed", other));
+      expect(checkFailed(error, "bill_reopenings_reopener_ck")).toBe(true);
+    });
+
+    it.each([
+      ["by a person", { closedBy: PERSON, closedHow: "day_close" }],
+      ["as printed", { closedHow: "printed" }],
+      ["as unchanged", { closedHow: "unchanged" }],
+    ] as const)("refuses closing a day-close reopening %s", async (_c, set) => {
+      const { billId, saleId } = await closedBill("placed");
+      const id = await reopen(billId, saleId, "placed", BY_CLOSE);
+      const error = await captureError(() =>
+        withTransaction(db, async (tx) =>
+          tx
+            .update(billReopenings)
+            .set({ closedAt: LATER, ...set })
+            .where(eq(billReopenings.id, id)),
+        ),
+      );
+      expect(checkFailed(error, "bill_reopenings_reopener_ck")).toBe(true);
     });
 
     it.each([false, true])("refuses a delete (closed: %s)", async (closed) => {

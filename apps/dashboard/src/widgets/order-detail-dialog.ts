@@ -937,7 +937,7 @@ export class OrderDetailDialog extends LitElement {
                     ? html`<section>
                         <h3>${t("orders.detail.departure")}</h3>
                         <p>
-                          ${fill("orders.detail.departure_line", { date: date(detail.departure.recordedAt), reason: detail.departure.reason, recorder: detail.departure.recordedBy ?? t("orders.staff_unknown"), approver: detail.departure.authorizedBy ?? t("orders.staff_unknown"), amount: money(detail.departure.amount) })}
+                          ${fill("orders.detail.departure_line", { date: date(detail.departure.recordedAt), reason: detail.departure.reason, recorder: detail.departure.recordedBy ?? t(detail.departure.closedByBox ? "orders.detail.closed_by_box" : "orders.staff_unknown"), approver: detail.departure.authorizedBy ?? t(detail.departure.closedByBox ? "orders.detail.closed_by_box" : "orders.staff_unknown"), amount: money(detail.departure.amount) })}
                         </p>
                       </section>`
                     : nothing

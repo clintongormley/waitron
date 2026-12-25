@@ -3,6 +3,7 @@ import { check, foreignKey, index, unique, uniqueIndex } from "drizzle-orm/sqlit
 import {
   enumCheck,
   enumType,
+  flag,
   id,
   json,
   jsonShapeCheck,
@@ -36,7 +37,9 @@ export const billReopenings = table(
     id: id("id").primaryKey().$defaultFn(newId),
     workingOrderId: id("working_order_id").notNull(),
     reopenedAt: tsString("reopened_at").notNull(),
-    reopenedBy: id("reopened_by").notNull(),
+    /** Null for a reopening the day close made, and only then. */
+    reopenedBy: id("reopened_by"),
+    reopenedByClose: flag("reopened_by_close").notNull().default(false),
     authorizedBy: id("authorized_by"),
     statusBefore: reopeningStatusBefore("status_before").notNull(),
     settledAtBefore: tsString("settled_at_before"),
@@ -95,6 +98,12 @@ export const billReopenings = table(
       sql`(${t.closedAt} is null and ${t.closedBy} is null and ${t.closedHow} is null
           and ${t.correctiveSaleId} is null)
         or (${t.closedAt} is not null and ${t.closedHow} is not null)`,
+    ),
+    check(
+      "bill_reopenings_reopener_ck",
+      sql`(${t.reopenedBy} is null) = ${t.reopenedByClose}
+        and (${t.reopenedBy} is not null or (${t.authorizedBy} is null and ${t.closedBy} is null
+          and coalesce(${t.closedHow}, 'day_close') = 'day_close'))`,
     ),
     check(
       "bill_reopenings_printed_lines_ck",

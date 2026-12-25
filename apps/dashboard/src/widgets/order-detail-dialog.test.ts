@@ -237,6 +237,25 @@ it("names the box only on the invoice it closed", async () => {
   ]);
 });
 
+it("names the box on a bill the day close left unpaid", async () => {
+  setLocale("en-GB");
+  const shown: OrderDetailDto = {
+    ...detail,
+    departure: { ...detail.departure!, recordedBy: null, authorizedBy: null, closedByBox: true },
+  };
+  const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+    api: { getOrder: async () => shown, liveData: new LiveData() } as unknown as DashboardApi,
+    orderId: "bill-1",
+  });
+  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Forgot wallet"));
+  const departure = [...el.shadowRoot!.querySelectorAll("h3")].find(
+    (h) => h.textContent === t("orders.detail.departure"),
+  )!.parentElement!;
+  expect(departure.textContent).toContain(
+    "Recorded by The box, at the day close, authorised by The box, at the day close.",
+  );
+});
+
 it("shows the bill's items, invoices, payments, party, departure and copies", async () => {
   setLocale("en-GB");
   const api = {

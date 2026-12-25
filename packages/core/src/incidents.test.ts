@@ -16,7 +16,7 @@ import {
 } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { seedDevice } from "@waitron/db/testing/seed.js";
+import { seedDevice, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import {
   currentIncidentsOf,
   findIncident,
@@ -689,6 +689,28 @@ describe("incidents open-dedup invariant (partial unique index)", () => {
     expect(second).toBe(false);
     const rows = await incidentsForDevice(deviceId);
     expect(rows.filter((r) => r.saleId === null)).toHaveLength(1);
+  });
+
+  it.each([
+    ["recordIncidentOnce", recordIncidentOnce],
+    ["recordIncident", recordIncident],
+  ])("keeps one open alert per bill without a receipt (%s)", async (_name, record) => {
+    const [first, second] = [await seedWorkingOrder(suite.db), await seedWorkingOrder(suite.db)];
+    const raise = (workingOrderId: string) =>
+      withTransaction(suite.db, async (tx) =>
+        record(tx, {
+          origin: jobOrigin("business_day_close"),
+          workingOrderId,
+          error: new AppError("clock.degraded", { deviceId, anchorAgeSeconds: 999 }),
+          severity: "warning",
+          detectedAt: BASE,
+        }),
+      );
+    const answers = [];
+    for (const { id } of [first, second, first]) answers.push(await raise(id));
+    if (record === recordIncidentOnce) expect(answers).toEqual([true, true, false]);
+    const rows = await suite.db.select().from(incidents);
+    expect(rows.map((row) => row.workingOrderId).sort()).toEqual([first.id, second.id].sort());
   });
 
   it("frees the key after acknowledgement (a recurring condition resurfaces)", async () => {

@@ -3,6 +3,7 @@ import { check, index, uniqueIndex } from "drizzle-orm/sqlite-core";
 import { id, json, label, newId, table, tsString } from "./columns.js";
 import { devices } from "./devices.js";
 import { incidentSourceColumn, originChecks } from "./origin.js";
+import { workingOrders } from "./orders.js";
 import { sales } from "./sales.js";
 import { persons } from "./identity/persons.js";
 
@@ -30,6 +31,8 @@ export const incidents = table(
     source: incidentSourceColumn("source").notNull(),
     deviceId: id("device_id").references(() => devices.id, { onDelete: "restrict" }),
     saleId: id("sale_id").references(() => sales.id),
+    /** The bill the alert is about, where it has no sale. */
+    workingOrderId: id("working_order_id").references(() => workingOrders.id),
     code: label("code").notNull(),
     params: json<Record<string, unknown>>("params").notNull().default({}),
     severity: label("severity").$type<IncidentSeverity>().notNull(),
@@ -48,14 +51,14 @@ export const incidents = table(
     index("incidents_handled_idx").on(t.acknowledgedAt),
     // Box status's wrongly dated sales reads (`apps/server/src/box-health.ts`): one code, by detection.
     index("incidents_code_detected_idx").on(t.code, t.detectedAt),
-    // At most one OPEN incident per (source, device, code, sale), so a repeat of the same problem
-    // collides rather than stacking a second alert on the dashboard. Partial on
+    // At most one OPEN incident per (source, device, code, sale, bill), so a repeat of the same
+    // problem collides rather than stacking a second alert on the dashboard. Partial on
     // `acknowledged_at is null`, so handled rows accumulate freely.
     //
-    // A NULL `device_id` and a NULL `sale_id` are each indexed as the empty string. SQLite has no
-    // `NULLS NOT DISTINCT`, and in a SQLite unique index every NULL differs from every other NULL,
-    // so two open incidents from one job source with the same code and no sale would both be
-    // accepted. The empty string can stand in for NULL because `newId` never mints an empty ID. Written as a CASE rather than
+    // A NULL `device_id`, `sale_id` or `working_order_id` is indexed as the empty string. SQLite has
+    // no `NULLS NOT DISTINCT`, and in a SQLite unique index every NULL differs from every other NULL,
+    // so two open incidents from one job source with the same code and no sale or bill would both
+    // be accepted. The empty string can stand in for NULL because `newId` never mints an empty ID. Written as a CASE rather than
     // `coalesce(x, '')` because drizzle-kit splits an index expression on its commas and emits each
     // piece as a quoted identifier.
     //
@@ -69,6 +72,7 @@ export const incidents = table(
         sql`case when ${t.deviceId} is null then '' else ${t.deviceId} end`,
         t.code,
         sql`case when ${t.saleId} is null then '' else ${t.saleId} end`,
+        sql`case when ${t.workingOrderId} is null then '' else ${t.workingOrderId} end`,
       )
       .where(sql`${t.acknowledgedAt} is null`),
     check("incidents_severity_ck", sql`${t.severity} in ('warning', 'error')`),

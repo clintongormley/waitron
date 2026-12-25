@@ -4,7 +4,7 @@ import { checkFailed } from "../constraint-target.js";
 import { CORE_MIGRATIONS } from "../migrations.js";
 import { FOREIGN_KEY_VIOLATION } from "../sql-state.js";
 import { captureError } from "../testing/errors.js";
-import { seedPerson, seedVenue, seedWorkingOrder } from "../testing/seed.js";
+import { seedDevice, seedPerson, seedVenue, seedWorkingOrder } from "../testing/seed.js";
 import { useVenueDb } from "../testing/venue-db.js";
 import { isRefusal } from "../unique-violation.js";
 import { newId } from "./columns.js";
@@ -62,6 +62,37 @@ describe("order events", () => {
       `);
     expect(insert(partyId)).toEqual({ group_id: null });
     expect(checkFailed(await captureError(() => insert(null)), "order_events_group_ck")).toBe(true);
+  });
+
+  it("lets the day close remove a group naming nobody, and do nothing else to one", async () => {
+    const insert = (kind: string, source: string, actor: string | null, device: string | null) =>
+      suite.db.get(sql`
+        insert into order_events (id, kind, at, party_id, actor_id, actor_device_id, detail)
+        values (${newId()}, ${kind}, ${AT}, ${partyId}, ${actor}, ${device},
+          ${JSON.stringify({ source })})
+        returning actor_id, actor_device_id
+      `);
+    const { deviceId } = await seedDevice(suite.db);
+    expect(insert("group.removed", "business_day_close", null, null)).toEqual({
+      actor_id: null,
+      actor_device_id: null,
+    });
+    for (const [kind, source, actor, device] of [
+      ["group.submitted", "business_day_close", null, null],
+      ["group.fired", "business_day_close", null, null],
+      ["group.removed", "business_day_close", ACTOR, null],
+      ["group.removed", "business_day_close", null, deviceId],
+      ["group.fired", "business_day_close", ACTOR, null],
+      ["group.removed", "dashboard", null, null],
+    ] as const) {
+      expect(
+        checkFailed(
+          await captureError(() => insert(kind, source, actor, device)),
+          "order_events_group_ck",
+        ),
+        `${kind} ${source} ${actor} ${device}`,
+      ).toBe(true);
+    }
   });
 
   it("requires a draft, actor and new owner on a draft event", async () => {

@@ -11,7 +11,9 @@ export const lineServiceCancellations = table(
     quantity: quantity("quantity").notNull(),
     cancelledAt: tsString("cancelled_at").notNull(),
     wasStarted: flag("was_started").notNull(),
-    actorId: id("actor_id").notNull(),
+    /** Null for a dish the day close took off, and only then. */
+    actorId: id("actor_id"),
+    byClose: flag("by_close").notNull().default(false),
   },
   (t) => [
     foreignKey({
@@ -24,6 +26,10 @@ export const lineServiceCancellations = table(
       foreignColumns: [persons.id],
       name: "line_service_cancellations_actor_fk",
     }).onDelete("restrict"),
+    check(
+      "line_service_cancellations_actor_ck",
+      sql`(${t.actorId} is null) = ${t.byClose} and (${t.byClose} = 0 or ${t.wasStarted} = 0)`,
+    ),
     check("line_service_cancellations_quantity_ck", sql`${t.quantity} > 0`),
   ],
 );

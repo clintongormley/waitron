@@ -100,6 +100,9 @@ export const orderEvents = table(
           when json_extract(${t.detail}, '$.source') is 'customer' then
             ${t.kind} in ('group.submitted', 'group.joined', 'group.removed')
             and ${t.actorId} is null and ${t.actorDeviceId} is null
+          when json_extract(${t.detail}, '$.source') is 'business_day_close' then
+            ${t.kind} = 'group.removed'
+            and ${t.actorId} is null and ${t.actorDeviceId} is null
           else (${t.actorId} is null) <> (${t.actorDeviceId} is null)
         end)`,
     ),
