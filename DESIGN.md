@@ -2151,7 +2151,17 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     watcher, 24 Dec 2026 09:21; not an owner decision; A2276, #7149).
     A fact that fits the column moves to the next line
     whole (`dotParts`, `packages/ui/src/dot-parts.ts`). The order list does not show who took a dish
-    (owner, 16 Dec 2026).
+    (owner, 16 Dec 2026). A cancelled dish that charges nothing, its extras included, is left out of
+    a table's order and out of Done, so "Cancelled, charged" never stands beside €0.00. It is left
+    out of Pay's Items too, so choosing every dish listed there pays the whole bill. The Paid
+    screen's dishes left to pay, and a paid Counter order, leave the same dish out (A2385). Move
+    dishes leaves it out on a bill that has a receipt; on a bill without one it stays listed, so
+    that it can move with the rest. When only some of a free dish is cancelled, the order lists what
+    is left. The plain list shown while the current orders cannot be read follows the order's rule.
+    A cancelled dish in a set menu stays in all of these, because the menu charges for it, and on
+    the order its price column names the menu (the watcher, 25 Dec 2026 03:01 and 03:45, for leaving
+    the row out; the set menu's dish, the bill without a receipt, the Paid screen and the paid
+    Counter order: A2385, #7165; not owner decisions).
   - **Serve buttons:** a sent dish still to serve has Serve 1 and Serve n under the header. The
     sheet closes once the last of that dish is served, on this till or another, so Undo, Pay and
     Tables can be pressed at once. With some left, or when the serve is refused, it stays. A dish
