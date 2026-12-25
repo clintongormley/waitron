@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  billPayments,
   CORE_CHANGE_SOURCES,
   dayCutoverChanges,
   installChangeFeed,
@@ -36,6 +37,7 @@ import {
   inTx,
   provisionBillVenue,
   seatedWith,
+  strandedPending,
   takeCashContribution,
   type BillVenue,
 } from "./testing/bill-venue.js";
@@ -46,6 +48,7 @@ import { overpaidBillAlertSource } from "./alert-sources.js";
 import { seedCashWithTip } from "./testing/bill-payment-fixture.js";
 import { filedFor } from "./testing/later-sale-date-fixture.js";
 import { cancelItemHttp, seedGivenAwayLine } from "./testing/cancel-line.js";
+import { filedOf, sentCounterOrder } from "./testing/exactly-paid-fixture.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { parkOrder } from "./working-order-open.js";
@@ -277,6 +280,36 @@ describe("bills.close_of_day", () => {
       expect(alerts.find((a) => a.code === "bill.overpaid")?.params.billIds).toContain(id);
     },
   );
+
+  it("issues a free Counter order at the look after the card it waits for fails, not before", async () => {
+    const { zoneId } = await inTx(venue, (tx) =>
+      offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),
+    );
+    const id = await sentCounterOrder(venue, zoneId, ["Tarta"], { givenAway: [1] });
+    const payment = await strandedPending(venue, id, 1800);
+    const definition = job();
+    at = day(0).endAt + 60_000;
+
+    await look(definition);
+    expect(salesOf(id)).toEqual([]);
+
+    await venue.db
+      .update(billPayments)
+      .set({ state: "failed", failedAt: new Date(at).toISOString() })
+      .where(eq(billPayments.id, payment));
+    at += 60_000;
+    await look(definition);
+    at += 60_000;
+    await look(definition);
+
+    expect(salesOf(id)).toEqual([
+      expect.objectContaining({
+        source: "business_day_close",
+        issuedAt: new Date(at - 60_000).toISOString(),
+      }),
+    ]);
+    expect(filedOf(venue, id)).toMatchObject([{ total: 0, tendered: 0 }]);
+  });
 
   it("frees the table and holds all the money without issuing for a cancelled last dish", async () => {
     const { tabId, partyId } = await seatedWith(venue, "Croquettes");
