@@ -14,6 +14,7 @@ import type { TillApp } from "../till-app.js";
 import "../till-app.js";
 import { chooseApprover, typeApproverPin } from "../widgets/approval-step.test-helpers.js";
 import { pastEarlyPress, usePressClock } from "../widgets/early-press.test-helpers.js";
+import { refundedText } from "../widgets/payment-taken.js";
 import {
   cleanupWidgets,
   mountWidget,
@@ -262,6 +263,395 @@ it("resends the same refund under a corrected address after a lost answer", asyn
   await pressRefund(el);
   await expect.poll(() => sent.at(-1)!.request).toEqual({ ...lost, receipt: toEva });
 });
+
+const readerPaid = cardPaymentOf({ id: "reader-1", applied: "130.00" });
+const paidOver = (payment: BillPaymentView, saleId: string | undefined) => ({
+  ...over([payment], [{ ...offer, method: payment.method, paymentId: payment.id }]),
+  saleId,
+});
+
+/** A box that makes a refund once per number, as the real one does, lists each under its number in
+ * the bill, and loses its answers until `online`. */
+function losingBox(
+  payment: BillPaymentView,
+  { saleId }: { saleId?: string } = { saleId: "sale-1" },
+) {
+  const refunds: BillRefundView[] = [];
+  const balance = () =>
+    refunds.length === 0
+      ? paidOver(payment, saleId)
+      : balanceOf({
+          saleId,
+          status: "settled",
+          received: "120.00",
+          outstanding: "0.00",
+          payments: [{ ...payment, refunds: [...refunds] }],
+        });
+  const box = {
+    online: false,
+    reaches: true,
+    refunds,
+    balance,
+    getBillBalance: vi.fn<TillApi["getBillBalance"]>(async () => balance()),
+    refundBillPayment: (request: BillRefundRequest, paymentId: string) => {
+      const made = () => refunds.find((each) => each.submissionId === request.submissionId);
+      if ((box.reaches || box.online) && !made()) {
+        if (request.overpaid && refunds.length > 0)
+          throw Object.assign(new Error(), { code: "bill.not_overpaid", status: 409 });
+        const { refund } = refunded(request, paymentId);
+        refunds.push({ ...refund, id: `r-${refunds.length}` });
+      }
+      if (!box.online) throw new TypeError("Failed to fetch");
+      return { refund: made()!, balance: balance() };
+    },
+  };
+  return box;
+}
+type LosingBox = ReturnType<typeof losingBox>;
+const boxReads = ({ getBillBalance, refundBillPayment }: LosingBox) => ({
+  getBillBalance,
+  refundBillPayment,
+});
+const otherTills = (): BillRefundView =>
+  refunded(
+    { submissionId: "other", appliedAmount: "10.00", tipAmount: "0.00", reason: "Overpaid" },
+    cashPaid.id,
+  ).refund;
+const numbers = () => new Set(sent.map(({ request }) => request.submissionId)).size;
+const lostAnswer = (el: TillApp) =>
+  expect.poll(() => sheet(el)?.refusal?.code, { timeout: 5_000 }).toBe("network");
+const refundButton = (el: TillApp) => text(inSheet(el, "[data-refund-continue]"));
+async function openFrom(el: TillApp, place: "bill" | "payments") {
+  if (place === "bill") return openRefund(el);
+  emit(tableOrder(el), "table-give-back", { excess: null });
+  await expect.poll(() => dialog(el) && inDialog(el, "[data-payment-refund]")).toBeTruthy();
+  inDialog(el, "[data-payment-refund]")!.click();
+  await expect.poll(() => sheet(el)).not.toBeNull();
+  await flush(el);
+  inSheet(el, '[data-way="reader-1"]')?.click();
+  await flush(el);
+}
+/** The payments list of a settled bill holds the outcome without drawing it. */
+function refundSaid(el: TillApp, place: "bill" | "payments") {
+  if (place === "bill")
+    return text(tableOrder(el).shadowRoot!.querySelector("[data-refund-outcome]"));
+  const said = dialog(el)?.refunded;
+  return said ? refundedText(said) : "";
+}
+
+async function expectRefundMade(el: TillApp, place: "bill" | "payments", says: string) {
+  await expect.poll(() => refundSaid(el, place), { timeout: 5_000 }).toBe(says);
+  if (place === "payments")
+    await expect.poll(() => inDialog(el, "[data-payment-refunded]")).not.toBeNull();
+}
+
+const lostCases = [
+  { place: "bill", payment: cashPaid, says: "Refunded €10.00 in cash." },
+  { place: "bill", payment: readerPaid, says: "Refunded €10.00 to the card." },
+  { place: "payments", payment: cashPaid, says: "Refunded €10.00 in cash." },
+  { place: "payments", payment: readerPaid, says: "Refunded €10.00 to the card." },
+] as const;
+
+it.each(lostCases)(
+  "says a refund whose answers were lost was made, sending nothing more ($place, $payment.method)",
+  async ({ place, payment, says }) => {
+    const box = losingBox(payment);
+    const { el } = await openApp(boxReads(box));
+    await openFrom(el, place);
+    await pressRefund(el);
+    await expectRefundMade(el, place, says);
+    expect(sheet(el)).toBeNull();
+    expect([sent.length, numbers(), box.refunds.length]).toEqual([3, 1, 1]);
+  },
+);
+
+it.each(lostCases)(
+  "keeps a lost refund's amount and number when the bill cannot be read, and pays once ($place, $payment.method)",
+  async ({ place, payment, says }) => {
+    const box = losingBox(payment);
+    const { el } = await openApp(boxReads(box));
+    await openFrom(el, place);
+    // Only the first read fails: the order screen's own later read lists the refund.
+    box.getBillBalance.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await pressRefund(el);
+    await lostAnswer(el);
+    await flush(el, 6);
+    expect(sheet(el)!.overpaid?.excess).toBe("10.00");
+    expect(refundButton(el)).toBe("Refund €10.00");
+    box.online = true;
+    await pressRefund(el);
+    await expectRefundMade(el, place, says);
+    expect([sent.length, numbers(), box.refunds.length]).toEqual([4, 1, 1]);
+  },
+);
+
+it.each(lostCases)(
+  "sends a refund that never reached the box only when staff press again, under its number ($place, $payment.method)",
+  async ({ place, payment, says }) => {
+    const box = losingBox(payment);
+    box.reaches = false;
+    const { el } = await openApp(boxReads(box));
+    await openFrom(el, place);
+    await pressRefund(el);
+    await lostAnswer(el);
+    await flush(el, 6);
+    expect([sent.length, box.refunds.length]).toEqual([3, 0]);
+    expect(refundButton(el)).toBe("Refund €10.00");
+    box.online = true;
+    await pressRefund(el);
+    await expectRefundMade(el, place, says);
+    expect([sent.length, numbers(), box.refunds.length]).toEqual([4, 1, 1]);
+  },
+);
+
+it.each(["bill", "payments"] as const)(
+  "pays nothing more when another till refunded the extra while the answers were lost (%s)",
+  async (place) => {
+    const box = losingBox(cashPaid);
+    box.reaches = false;
+    const { el } = await openApp(boxReads(box));
+    await openFrom(el, place);
+    box.refunds.push(otherTills());
+    box.getBillBalance.mockClear();
+    await pressRefund(el);
+    await lostAnswer(el);
+    await flush(el, 6);
+    expect(box.getBillBalance).toHaveBeenCalledTimes(1);
+    expect(sheet(el)!.overpaid?.excess).toBe("10.00");
+    box.online = true;
+    await pressRefund(el);
+    await expect.poll(() => sheet(el)?.refusal?.code).toBe("bill.not_overpaid");
+    expect([sent.length, numbers(), box.refunds.length]).toEqual([4, 1, 1]);
+    await expect.poll(() => sheet(el)!.overpaid?.excess).not.toBe("10.00");
+  },
+);
+
+it.each(["cannot be read", "holds another till's refund"])(
+  "keeps a lost refund's window when the approver's PIN is then refused and the bill %s",
+  async (bill) => {
+    const needs = { inCash: "sale.refund" } as const;
+    const box = losingBox({ ...cashPaid, refundNeeds: needs });
+    box.reaches = bill === "cannot be read";
+    let wrongPin = false;
+    const { el } = await openApp(
+      {
+        ...boxReads(box),
+        refundBillPayment: (request: BillRefundRequest, paymentId: string) => {
+          if (wrongPin) throw Object.assign(new Error(), { code: "pin.invalid", status: 401 });
+          return box.refundBillPayment(request, paymentId);
+        },
+      },
+      ["payment.take"],
+    );
+    const approval = () => el.shadowRoot!.querySelector("till-supervisor-override-dialog");
+    const pin = async () => {
+      await expect.poll(approval).not.toBeNull();
+      emit(approval()!, "override-confirm", { personId: "m-1", pin: "1234" });
+      await flush(el, 6);
+    };
+    await openFrom(el, "payments");
+    box.getBillBalance.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await pressRefund(el);
+    await pin();
+    await lostAnswer(el);
+    if (box.reaches) box.getBillBalance.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    else box.refunds.push(otherTills());
+    wrongPin = true;
+    await pressRefund(el);
+    await pin();
+    expect(approval()!.error?.code).toBe("pin.invalid");
+    expect(sheet(el)!.overpaid?.excess).toBe("10.00");
+    wrongPin = false;
+    box.online = true;
+    await pin();
+    expect([numbers(), box.refunds.length]).toEqual([1, 1]);
+    if (box.reaches) await expectRefundMade(el, "payments", "Refunded €10.00 in cash.");
+    else expect(sheet(el)!.refusal?.code).toBe("bill.not_overpaid");
+  },
+);
+
+it.each(["bill", "payments"] as const)(
+  "sends the receipt staff chose once a lost refund is found made (%s)",
+  async (place) => {
+    const requestEmailDelivery = answers({ status: "sent" });
+    const { el, api } = await openApp({
+      ...boxReads(losingBox(cashPaid, place === "bill" ? {} : { saleId: "sale-1" })),
+      getInvoiceDeliveryOptions: answers(place === "bill" ? due() : known),
+      requestEmailDelivery,
+    });
+    await openFrom(el, place);
+    await chooseEmail(el, eva);
+    await pressRefund(el);
+    await expect.poll(() => sheet(el), { timeout: 5_000 }).toBeNull();
+    await flush(el, 6);
+    if (place === "payments") return expect(receipts()).toEqual(Array(3).fill(toEva));
+    const asked = vi.mocked(api.requestEmailDelivery).mock.calls;
+    expect(asked.map(([bill, to]) => [bill, to])).toEqual([["wo-4", eva]]);
+  },
+);
+
+it("goes on to the second cash part once the first, its answers lost, is found made", async () => {
+  const first = { ...cashPaid, id: "first", applied: "65.00" };
+  const second = { ...cashPaid, id: "second", applied: "65.00" };
+  const shares = [
+    { paymentId: first.id, amount: "6.00" },
+    { paymentId: second.id, amount: "4.00" },
+  ];
+  let made: BillRefundView | undefined;
+  const { el } = await openApp({
+    getBillBalance: vi.fn(async () =>
+      made
+        ? over(
+            [{ ...first, refunds: [made] }, second],
+            [cashOffer({ paymentId: second.id, maximum: "4.00" })],
+            "4.00",
+          )
+        : over([first, second], [cashOffer({ shares })]),
+    ),
+    refundBillPayment: (request: BillRefundRequest, paymentId: string) => {
+      if (paymentId === second.id) return refunded(request, paymentId);
+      made ??= refunded(request, paymentId).refund;
+      throw new TypeError("Failed to fetch");
+    },
+  });
+  await openRefund(el);
+  await pressRefund(el);
+  await expect
+    .poll(() => refundSaid(el, "bill"), { timeout: 5_000 })
+    .toBe("Refunded €10.00 in cash.");
+  expect(sent.map(({ paymentId, request }) => [paymentId, request.appliedAmount])).toEqual([
+    [first.id, "6.00"],
+    [first.id, "6.00"],
+    [first.id, "6.00"],
+    [second.id, "4.00"],
+  ]);
+  expect(numbers()).toBe(2);
+});
+
+it("waits only the ordinary read's limit for the bill after a refund's answers were lost", async () => {
+  onTestFinished(() => void vi.useRealTimers());
+  const box = losingBox(cashPaid);
+  const { el } = await openApp(boxReads(box));
+  await openRefund(el);
+  let signal: AbortSignal | undefined;
+  box.getBillBalance.mockImplementationOnce(
+    (_bill, options) =>
+      new Promise((_resolve, reject) => {
+        signal = options!.signal!;
+        signal.addEventListener("abort", () => reject(signal!.reason as Error));
+      }),
+  );
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+  pastEarlyPress();
+  inSheet(el, "[data-refund-continue]")!.click();
+  await vi.waitFor(() => expect(signal).toBeDefined(), { timeout: 5_000 });
+  await vi.advanceTimersByTimeAsync(READ_LIMIT_MS);
+  expect(signal!.aborted).toBe(true);
+  vi.useRealTimers();
+  await lostAnswer(el);
+  expect(sheet(el)!.busy).toBe(false);
+});
+
+it.each(lostCases)(
+  "sends an answered refund once and says it was made ($place, $payment.method)",
+  async ({ place, payment, says }) => {
+    const box = losingBox(payment);
+    box.online = true;
+    const { el } = await openApp(boxReads(box));
+    await openFrom(el, place);
+    await pressRefund(el);
+    await expectRefundMade(el, place, says);
+    expect([sent.length, box.refunds.length]).toEqual([1, 1]);
+  },
+);
+
+/** A box whose first answer to a refund is `fault`, sent after making the refund or, unless it
+ * `makes` it, before. */
+function faultingBox(
+  payment: BillPaymentView,
+  fault: { code: string; status: number },
+  makes = true,
+) {
+  const box = losingBox(payment);
+  box.online = true;
+  const answer = box.refundBillPayment;
+  let failed = false;
+  box.refundBillPayment = (request, paymentId) => {
+    if (failed) return answer(request, paymentId);
+    failed = true;
+    if (makes) answer(request, paymentId);
+    throw Object.assign(new Error(), fault);
+  };
+  return box;
+}
+const faultCases = lostCases.flatMap((each) => [
+  { ...each, code: "server.internal", status: 500 },
+  { ...each, code: "storage.disk_full", status: 507 },
+]);
+
+it.each(faultCases)(
+  "says a refund was made when the box failed after making it ($place, $payment.method, $code)",
+  async ({ place, payment, says, code, status }) => {
+    const box = faultingBox(payment, { code, status });
+    const { el } = await openApp(boxReads(box));
+    await openFrom(el, place);
+    await pressRefund(el);
+    await expectRefundMade(el, place, says);
+    expect(sheet(el)).toBeNull();
+    expect([sent.length, numbers(), box.refunds.length]).toEqual([1, 1, 1]);
+  },
+);
+
+it.each(faultCases)(
+  "keeps the amount and number when the box failed and the bill cannot be read ($place, $payment.method, $code)",
+  async ({ place, payment, says, code, status }) => {
+    const box = faultingBox(payment, { code, status });
+    const { el } = await openApp(boxReads(box));
+    await openFrom(el, place);
+    box.getBillBalance.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await pressRefund(el);
+    await lostAnswer(el);
+    await flush(el, 6);
+    expect(sheet(el)!.overpaid?.excess).toBe("10.00");
+    await pressRefund(el);
+    await expectRefundMade(el, place, says);
+    expect([sent.length, numbers(), box.refunds.length]).toEqual([2, 1, 1]);
+  },
+);
+
+it.each(lostCases)(
+  "shows the box's own failure when it made no refund, and sends the same number again ($place, $payment.method)",
+  async ({ place, payment, says }) => {
+    const box = faultingBox(payment, { code: "server.internal", status: 500 }, false);
+    const { el } = await openApp(boxReads(box));
+    await openFrom(el, place);
+    await pressRefund(el);
+    await expect.poll(() => sheet(el)?.refusal?.code).toBe("server.internal");
+    await flush(el, 6);
+    expect([sent.length, box.refunds.length]).toEqual([1, 0]);
+    await pressRefund(el);
+    await expectRefundMade(el, place, says);
+    expect([sent.length, numbers(), box.refunds.length]).toEqual([2, 1, 1]);
+  },
+);
+
+it.each(lostCases)(
+  "says a refund was made when its first answer was lost and its second refused ($place, $payment.method)",
+  async ({ place, payment, says }) => {
+    const box = losingBox(payment);
+    const { el } = await openApp({
+      ...boxReads(box),
+      refundBillPayment: (request: BillRefundRequest, paymentId: string) => {
+        if (sent.length === 1) return box.refundBillPayment(request, paymentId);
+        throw Object.assign(new Error(), { code: "authorization.not_permitted", status: 403 });
+      },
+    });
+    await openFrom(el, place);
+    await pressRefund(el);
+    await expectRefundMade(el, place, says);
+    expect([sent.length, numbers(), box.refunds.length]).toEqual([2, 1, 1]);
+  },
+);
 
 async function changePerson(el: TillApp, unsaved = false) {
   emit(shell(el), "logout");

@@ -228,15 +228,10 @@ export function unansweredAfter<S extends { unconfirmed?: boolean }>(
   const code = (error as { code?: unknown }).code;
   if (typeof code === "string" && FRESH_ID_AFTER.has(code)) return null;
   if ("billId" in sent && paymentNotRecorded(error)) return null;
-  return isNetworkFailure(error) ||
-    ("billId" in sent
-      ? billPaymentUnconfirmed(error, earlierUnanswered)
-      : earlierUnanswered && refusedBeforeRoute(error))
-    ? { ...sent, unconfirmed: true }
-    : sent;
+  return mayHaveSaved(error, earlierUnanswered) ? { ...sent, unconfirmed: true } : sent;
 }
 
-function billPaymentUnconfirmed(error: unknown, earlierUnanswered: boolean): boolean {
+export function mayHaveSaved(error: unknown, earlierUnanswered: boolean): boolean {
   const code = (error as { code?: unknown } | null)?.code;
   if (refusedBeforeRoute(error)) return earlierUnanswered;
   // Raised only after the route's submission lookup found no payment, inside a transaction it
