@@ -44,7 +44,6 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readRows } from "./adjustment-rows.js";
 import { readBillEditState } from "./bill-editing.js";
-import { republishMenus } from "./testing/publish-menu.js";
 import { printed, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import {
   fiscalRecordCount,
