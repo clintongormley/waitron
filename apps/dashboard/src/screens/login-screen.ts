@@ -685,12 +685,12 @@ export class LoginScreen extends LitElement {
     } else this.#focusField("password");
   }
 
-  /** For a temporary password already sent to `email`: sends no request itself. */
-  showResetSent(email: string): void {
+  /** Call once a reset request for `email` has been accepted: sends no request itself. */
+  showResetSent(email: string, sentAt = Date.now()): void {
     this.email = email;
     this.#showPasswordStep();
     this.recovery = "sent";
-    this.resetDeadlines.set(email.trim().toLowerCase(), Date.now() + 60_000);
+    this.resetDeadlines.set(email.trim().toLowerCase(), sentAt + 60_000);
     this.#resetClock.stop();
     this.#resetClock.start();
   }

@@ -2414,6 +2414,27 @@ describe("dashboard-app", () => {
     expect(requestPasswordReset).toHaveBeenCalledExactlyOnceWith("manager@example.com");
   });
 
+  it("the resend wait runs from when Set password asked for the email", async () => {
+    const { el, question } = await pressSetPassword(
+      vi.fn(async () => {}),
+      vi.fn(async () => {}),
+    );
+    await expect.poll(() => question.open).toBe(true);
+    const later = Date.now() + 61_000;
+    const now = vi.spyOn(Date, "now").mockImplementation(() => later);
+    onTestFinished(() => now.mockRestore());
+    await userEvent.click(
+      question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!,
+    );
+    const resend = () =>
+      login(el)?.shadowRoot?.querySelector<HTMLElementTagNameMap["wt-button"]>(
+        "[data-test=resend-reset]",
+      );
+    await expect.poll(resend).toBeTruthy();
+    expect(resend()!.disabled).toBe(false);
+    expect(resend()!.textContent).not.toMatch(/\d/);
+  });
+
   it("Set password keeps the person signed in when the box cannot send the email", async () => {
     const logout = vi.fn(async () => {});
     const { el, actions, result, question, stop, draftValue } = await pressSetPassword(

@@ -4,6 +4,7 @@ import { page, userEvent } from "vitest/browser";
 import { formMessageOf, loadPhoneFont, PHONE_FONT } from "@waitron/ui/src/test-helpers.js";
 import type { DashboardApi } from "../api/client.js";
 import type { OwnProfile } from "../api/account-api.js";
+import { codeMessage } from "../i18n/codes.js";
 import { regionalDashboardCatalogues, type StringKey } from "../i18n/strings.js";
 import { setLocale, t } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -351,6 +352,33 @@ it("a Set password refusal stays through later profile reads and goes when the w
   expect(await message()).toBe("Your account has no password or passkey.");
   again.abort();
   expect(await reopened).toBe(false);
+});
+
+it("a Set password refusal follows a change of language", async () => {
+  const { api, stop, result, button, message } = await openSetPassword();
+  const code = "account_action.delivery_unavailable";
+  api.requestPasswordReset.mockRejectedValueOnce({ code });
+  await userEvent.click(button()!);
+  const english = "This box cannot send email. The temporary password was not sent.";
+  await expect.poll(message).toBe(english);
+  setLocale("es-ES");
+  const spanish = codeMessage(code);
+  expect(spanish).not.toBe(english);
+  await expect.poll(message).toBe(spanish);
+  stop.abort();
+  expect(await result).toBe(false);
+});
+
+it("Cancel wins over a Set password request accepted before the window reports its close", async () => {
+  const { el, api, result, onSetPassword, button } = await openSetPassword();
+  let accept!: () => void;
+  api.requestPasswordReset.mockReturnValueOnce(new Promise<void>((done) => (accept = done)));
+  button()!.click();
+  await expect.poll(() => button()!.loading).toBe(true);
+  expect(await el.shadowRoot!.querySelector("wt-dialog")!.requestClose("cancel")).toBe(true);
+  accept();
+  expect(await result).toBe(false);
+  expect(onSetPassword).not.toHaveBeenCalled();
 });
 
 it("two quick presses on Set password ask for one email", async () => {

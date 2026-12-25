@@ -64,7 +64,7 @@ export class FreshSignInDialog extends LitElement {
   @state() private busy = false;
   @state() private ways: SignInWays | null = null;
   @state() private refusal: string | TemplateResult = "";
-  @state() private resetRefusal = "";
+  @state() private resetRefusal: string | null = null;
   #scope?: DraftScope<boolean>;
   #leave?: LeaveCoordinator;
   #finish?: (value: boolean) => void;
@@ -116,7 +116,7 @@ export class FreshSignInDialog extends LitElement {
     this.opened = false;
     this.busy = false;
     this.refusal = "";
-    this.resetRefusal = "";
+    this.resetRefusal = null;
     const finish = this.#finish;
     this.#finish = undefined;
     finish?.(success);
@@ -164,17 +164,17 @@ export class FreshSignInDialog extends LitElement {
     if (this.busy) return;
     const generation = this.#generation;
     this.busy = true;
-    this.resetRefusal = "";
-    let refusal = "";
+    this.resetRefusal = null;
+    let refusal: string | null = null;
     try {
       await this.api.requestPasswordReset(email);
     } catch (error) {
-      refusal = codeMessage(codeOf(error));
+      refusal = codeOf(error);
     }
-    if (generation !== this.#generation) return;
+    if (generation !== this.#generation || !this.#dialog()?.open) return;
     this.busy = false;
     this.resetRefusal = refusal;
-    if (refusal) return;
+    if (refusal !== null) return;
     this.#close(false);
     this.onSetPassword?.(email);
   }
@@ -185,7 +185,9 @@ export class FreshSignInDialog extends LitElement {
     const noCredentials = noWayIn && !this.passwordOnly;
     const recoveryEmail = noCredentials ? signIn?.recoveryEmail : null;
     const message = noCredentials
-      ? this.resetRefusal || t("fresh_sign_in.no_way_in")
+      ? this.resetRefusal !== null
+        ? codeMessage(this.resetRefusal)
+        : t("fresh_sign_in.no_way_in")
       : bottomMessage(this.refusal, signIn?.notice);
     const dialog = html`<wt-dialog
       .open=${this.opened}
