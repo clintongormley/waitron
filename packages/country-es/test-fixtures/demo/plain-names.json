@@ -284,7 +284,7 @@
         "en": "IBERIAN HAM · DELI",
         "es": "JAMÓN · CHARCUTERÍA"
       },
-      "customerEnglish": "Sliced Iberian ham (per kg)"
+      "customerEnglish": "Sliced Iberian ham"
     },
     "chorizo-iberico.png": {
       "staff": {
@@ -295,7 +295,7 @@
         "en": "CHORIZO · DELI",
         "es": "CHORIZO · CHARCUTERÍA"
       },
-      "customerEnglish": "Iberian chorizo (per kg)"
+      "customerEnglish": "Iberian chorizo"
     },
     "lomo-embuchado.png": {
       "staff": {
@@ -306,7 +306,7 @@
         "en": "PORK LOIN · DELI",
         "es": "LOMO · CHARCUTERÍA"
       },
-      "customerEnglish": "Cured pork loin (per kg)"
+      "customerEnglish": "Cured pork loin"
     },
     "salchichon.png": {
       "staff": {
@@ -317,7 +317,7 @@
         "en": "SALCHICHÓN · DELI",
         "es": "SALCHICHÓN · CHARCUTERÍA"
       },
-      "customerEnglish": "Salchichón sausage (per kg)"
+      "customerEnglish": "Salchichón sausage"
     },
     "cecina.png": {
       "staff": {
@@ -328,7 +328,7 @@
         "en": "CECINA · DELI",
         "es": "CECINA · CHARCUTERÍA"
       },
-      "customerEnglish": "Cured beef cecina (per kg)"
+      "customerEnglish": "Cured beef cecina"
     },
     "sobrasada.png": {
       "staff": {
@@ -339,7 +339,7 @@
         "en": "SOBRASADA · DELI",
         "es": "SOBRASADA · CHARCUTERÍA"
       },
-      "customerEnglish": "Mallorcan sobrasada (per kg)"
+      "customerEnglish": "Mallorcan sobrasada"
     },
     "manchego-curado.png": {
       "staff": {
@@ -350,7 +350,7 @@
         "en": "MANCHEGO · DELI",
         "es": "MANCHEGO · CHARCUTERÍA"
       },
-      "customerEnglish": "Cured Manchego (per kg)"
+      "customerEnglish": "Cured Manchego"
     },
     "cabrales.png": {
       "staff": {
@@ -361,7 +361,7 @@
         "en": "CABRALES · DELI",
         "es": "CABRALES · CHARCUTERÍA"
       },
-      "customerEnglish": "Cabrales blue cheese (per kg)"
+      "customerEnglish": "Cabrales blue cheese"
     },
     "idiazabal.png": {
       "staff": {
@@ -372,7 +372,7 @@
         "en": "IDIAZÁBAL · DELI",
         "es": "IDIAZÁBAL · CHARCUTERÍA"
       },
-      "customerEnglish": "Idiazábal smoked cheese (per kg)"
+      "customerEnglish": "Idiazábal smoked cheese"
     },
     "torta-del-casar.png": {
       "staff": {
@@ -383,7 +383,7 @@
         "en": "TORTA · DELI",
         "es": "TORTA · CHARCUTERÍA"
       },
-      "customerEnglish": "Torta del Casar (per kg)"
+      "customerEnglish": "Torta del Casar"
     },
     "mahon.png": {
       "staff": {
@@ -394,7 +394,7 @@
         "en": "MAHÓN · DELI",
         "es": "MAHÓN · CHARCUTERÍA"
       },
-      "customerEnglish": "Mahón cheese (per kg)"
+      "customerEnglish": "Mahón cheese"
     },
     "anchoas.png": {
       "staff": {
@@ -405,7 +405,7 @@
         "en": "ANCHOVIES · DELI",
         "es": "ANCHOAS · CHARCUTERÍA"
       },
-      "customerEnglish": "Cantabrian anchovies (per kg)"
+      "customerEnglish": "Cantabrian anchovies"
     },
     "aceitunas.png": {
       "staff": {
@@ -416,7 +416,7 @@
         "en": "OLIVES · DELI",
         "es": "ACEITUNAS · CHARCUTERÍA"
       },
-      "customerEnglish": "Marinated olives (per kg)"
+      "customerEnglish": "Marinated olives"
     },
     "pulpo-en-aceite.png": {
       "staff": {
@@ -427,7 +427,7 @@
         "en": "OCTOPUS · DELI",
         "es": "PULPO · CHARCUTERÍA"
       },
-      "customerEnglish": "Octopus in olive oil (per kg)"
+      "customerEnglish": "Octopus in olive oil"
     },
     "bonito.png": {
       "staff": {
@@ -438,7 +438,7 @@
         "en": "TUNA BELLY · DELI",
         "es": "VENTRESCA · CHARCUTERÍA"
       },
-      "customerEnglish": "White tuna belly (per kg)"
+      "customerEnglish": "White tuna belly"
     },
     "coca-cola-zero-lata.png": {
       "staff": {

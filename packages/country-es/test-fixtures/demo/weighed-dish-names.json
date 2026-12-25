@@ -1,0 +1,17 @@
+[
+  ["jamon-iberico", "Sliced Iberian ham", "Jamón ibérico cortado"],
+  ["chorizo-iberico", "Iberian chorizo", "Chorizo ibérico"],
+  ["lomo-embuchado", "Cured pork loin", "Lomo embuchado"],
+  ["salchichon", "Salchichón sausage", "Salchichón"],
+  ["cecina", "Cured beef cecina", "Cecina de León"],
+  ["sobrasada", "Mallorcan sobrasada", "Sobrasada"],
+  ["manchego-curado", "Cured Manchego", "Manchego curado"],
+  ["cabrales", "Cabrales blue cheese", "Cabrales"],
+  ["idiazabal", "Idiazábal smoked cheese", "Idiazábal"],
+  ["torta-del-casar", "Torta del Casar", "Torta del Casar"],
+  ["mahon", "Mahón cheese", "Queso de Mahón"],
+  ["anchoas", "Cantabrian anchovies", "Anchoas del Cantábrico"],
+  ["aceitunas", "Marinated olives", "Aceitunas aliñadas"],
+  ["pulpo-en-aceite", "Octopus in olive oil", "Pulpo en aceite de oliva", "Pulpo en aceite"],
+  ["bonito", "White tuna belly", "Ventresca de bonito"]
+]

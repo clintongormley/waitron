@@ -67,6 +67,10 @@ same check, left open by A321 (the demo's included Drinks menu opens onto four s
 The restaurant's Coca-Cola Zero and bottled beer, which the deli also lists, are drafts too; least
 sure: the Galician "Botellín" (staff and kitchen name) and the Valencian "Llanda de Coca-Cola Zero".
 
+Also drafts, from A2364: the Catalan and Valencian "Sobrassada de Mallorca", "Formatge de Cabrales",
+"Formatge Idiazábal" and "Pop en oli d'oliva", and the Galician "Sobrasada de Mallorca", "Polbo en
+aceite de oliva" and "Salchichón ao peso" (staff name).
+
 ## A guided tutorial for Demo and Preparation (A250, owner 2026-10-03)
 
 **OPEN, partly designed, not
