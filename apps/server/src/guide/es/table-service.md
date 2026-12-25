@@ -275,7 +275,7 @@ a factura completa: elige **Factura completa en su lugar** en **Cobrar**, o en l
 después como siempre.
 
 ¿Has guardado una factura completa por error? Vuelve a abrir **Factura completa** y elige
-**Ticket en su lugar**, o elige **Ticket en su lugar** debajo del nombre del cliente en **Cobrar**. Cuando la cuenta ya está impresa, sigue siendo
+**Ticket en su lugar**, o elige **Ticket en su lugar** debajo del nombre del cliente en **Cobrar**, o encima de **Cerrar e imprimir** en el mostrador. Cuando la cuenta ya está impresa, sigue siendo
 factura completa salvo que se reabra con **Reabrir cuenta**; una cuenta con un pago también sigue
 siéndolo, aunque un pago parcial con su propio ticket o factura no cuenta.
 

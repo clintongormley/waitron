@@ -299,7 +299,7 @@ que se abre para esa conta en **Busca unha conta ou tícket**. Logo escolle **Co
 completa**. Cobra a conta como de costume.
 
 Gardaches unha factura completa por erro? Volve abrir **Factura completa** e escolle **Usa un
-tícket**, ou escolle **Usa un tícket** baixo o nome do cliente en **Cobra**. Unha vez impresa a
+tícket**, ou escolle **Usa un tícket** baixo o nome do cliente en **Cobra**, ou enriba de **Pecha e imprime** en Mostrador. Unha vez impresa a
 conta, seguirá sendo unha factura completa salvo que a abras de novo con **Reabre a conta**.
 Se a conta xa ten un pagamento, tamén seguirá sendo unha factura completa. Non contan os pagamentos
 parciais con tícket ou factura propios.

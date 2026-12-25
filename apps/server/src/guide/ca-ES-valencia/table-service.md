@@ -263,7 +263,7 @@ tria **Fes una factura completa** en **Cobra**, o en la finestra que obri **Busc
 compte, i després **Passa a factura completa**. El compte es cobra després com sempre.
 
 Has guardat una factura completa per error? Torna a obrir **Factura completa** i tria **Fes un
-tiquet**, o tria **Fes un tiquet** davall del nom del client en **Cobra**. Una vegada imprés el compte, continua sent una factura completa
+tiquet**, o tria **Fes un tiquet** davall del nom del client en **Cobra**, o damunt de **Tanca i imprimix** en el Taulell. Una vegada imprés el compte, continua sent una factura completa
 tret que es torne a obrir amb **Reobri el compte**; un compte amb un pagament també ho continua sent, encara que un pagament
 parcial que ha tingut el seu propi tiquet o factura no hi compta.
 
