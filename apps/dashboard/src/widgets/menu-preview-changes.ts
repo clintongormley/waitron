@@ -100,7 +100,7 @@ export function changeWords(change: MenuChange, subject: (name: string) => unkno
       const locale = currentLocale().slice(0, 2);
       const amount = ({ portion, abbreviation, hardwareUnit }: typeof change.from) => {
         const read = readableQuantity(portion, hardwareUnit);
-        if (read.unit !== null) return `${quantity(read.quantity)} ${read.unit}`;
+        if (read.unit !== null) return `${quantity(read.quantity)}\u00a0${read.unit}`;
         const unit =
           abbreviation[locale] ?? abbreviation.en ?? Object.values(abbreviation)[0] ?? "";
         return `${portion} ${unit}`.trim();

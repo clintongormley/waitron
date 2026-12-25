@@ -561,9 +561,9 @@ it("says a changed portion in grams for Waitron's own kilogram", async () => {
   });
   const portionChange = (name: string, from: string, to: string) =>
     fill("menu_preview.extra_portion_changed", { list: "Extras", name, from, to });
-  const shown = items(el, "changes").join(" ");
-  expect(shown).toContain(portionChange("Ham", "50 g", "100 g"));
-  expect(shown).toContain(portionChange("Hake", "50 g", "1,25 kg"));
+  const shown = el.shadowRoot!.querySelector('[data-test="changes"]')!.textContent;
+  expect(shown).toContain(portionChange("Ham", "50\u00a0g", "100\u00a0g"));
+  expect(shown).toContain(portionChange("Hake", "50\u00a0g", "1,25\u00a0kg"));
 });
 
 it("names an extra's change to no quantity limit in both languages", async () => {

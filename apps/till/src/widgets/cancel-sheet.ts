@@ -343,10 +343,12 @@ export class TillCancelSheet extends LitElement {
   }
 
   #quantityLine(remaining: string) {
-    if (this.wholeLine)
+    if (this.wholeLine) {
+      const amount = quantityText(remaining, this.unit);
       return html`<p data-sheet-message data-whole-quantity>
-        ${t("adjust.quantity")}: ${quantityText(remaining, this.unit)}
+        ${this.unit?.unitName ? amount : `${t("adjust.quantity")}: ${amount}`}
       </p>`;
+    }
     if (Number(remaining) <= 1) return nothing;
     return html`<wt-count-row
       .label=${t("adjust.quantity")}

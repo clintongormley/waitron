@@ -327,7 +327,7 @@ it("says grams for a dish in Waitron's kilograms, and for one that comes back fr
     unit,
     refundAvailable: true,
   });
-  expect(root(el).querySelector("[data-whole-quantity]")!.textContent).toContain("200 g");
+  expect(root(el).querySelector("[data-whole-quantity]")!.textContent!.trim()).toBe("200 g");
   const refund = root(el).querySelector(answer("cancel_item.refund"))!;
   expect(refund.getAttribute("description")).toBe(
     "Comes back with it, given free: Cheese\u00a050\u00a0g",
@@ -412,7 +412,7 @@ it("a weighed dish shows its quantity as a line, not a count, and cancels all of
   read.context.components[0]!.kitchenQuantity = "0.450";
   const { el, calls } = await mount({ consent: read, wholeLine: true });
   expect(root(el).querySelector("wt-count-row")).toBeNull();
-  expect(root(el).querySelector("[data-whole-quantity]")!.textContent).toContain("0.45");
+  expect(root(el).querySelector("[data-whole-quantity]")!.textContent).toContain("How many: 0.45");
   await tap(el, answer("table.sent_not_started"));
   expect(calls).toMatchObject([{ quantity: "0.450" }]);
 });
