@@ -131,6 +131,14 @@ export const profileScreenStyles = css`
     margin: 0;
     color: var(--wt-color-text-muted);
   }
+  .app-stores {
+    white-space: nowrap;
+  }
+  .app-stores a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--wt-tap-min);
+  }
   .authenticator-qr {
     display: block;
     width: min(var(--wt-authenticator-qr-size), 100%);

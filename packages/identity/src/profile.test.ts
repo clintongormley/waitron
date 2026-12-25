@@ -6,7 +6,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedTaxpayer } from "@waitron/db/testing/seed.js";
 import { quoteLiteral } from "@waitron/shared";
 import { and, eq, sql } from "drizzle-orm";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { generateSync } from "otplib";
 import { codeOf, seedManager, seedSessionDevice, TOTP_KEY_RING } from "../test/fixtures.js";
 import { startManagementSession } from "./management-session.js";
@@ -696,7 +696,7 @@ describe("your profile", () => {
           }),
         ),
       ),
-    ).toBe("totp.invalid");
+    ).toBe("totp.setup_expired");
     expect((await withTransaction(suite.db, (tx) => readOwnProfile(tx, f))).hasTotp).toBe(false);
   });
 
@@ -933,7 +933,7 @@ describe("a fresh sign-in by the signed-in person", () => {
 });
 
 describe("an authenticator enrolment begun before a backward clock step", () => {
-  const TEN_MINUTES_MS = 10 * 60 * 1000;
+  const FIFTEEN_MINUTES_MS = 15 * 60 * 1000;
   const keyRing = { current: { version: 1, key: Buffer.alloc(32, 5) } };
 
   async function finishWithExpiry(aheadOfClockMs: number): Promise<string> {
@@ -960,12 +960,52 @@ describe("an authenticator enrolment begun before a backward clock step", () => 
     }
   }
 
-  it("refuses an enrolment whose expiry lies more than its ten minutes ahead of the clock", async () => {
-    expect(await finishWithExpiry(400 * 24 * 60 * 60 * 1000)).toBe("totp.invalid");
-    expect(await finishWithExpiry(TEN_MINUTES_MS + 60_000)).toBe("totp.invalid");
+  it("refuses an enrolment whose expiry lies more than its fifteen minutes ahead of the clock", async () => {
+    expect(await finishWithExpiry(400 * 24 * 60 * 60 * 1000)).toBe("totp.setup_expired");
+    expect(await finishWithExpiry(FIFTEEN_MINUTES_MS + 60_000)).toBe("totp.setup_expired");
   });
 
-  it("finishes an enrolment whose expiry lies just inside its ten minutes", async () => {
-    expect(await finishWithExpiry(TEN_MINUTES_MS - 5_000)).toBe("accepted");
+  it("finishes an enrolment whose expiry lies just inside its fifteen minutes", async () => {
+    expect(await finishWithExpiry(FIFTEEN_MINUTES_MS - 5_000)).toBe("accepted");
+  });
+});
+
+describe("how long an authenticator enrolment lasts", () => {
+  const keyRing = { current: { version: 1, key: Buffer.alloc(32, 5) } };
+  const START = Date.now();
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  async function finishAfter(minutes: number, codeFor: (secret: string) => string) {
+    vi.useFakeTimers({ toFake: ["Date"], now: START });
+    const f = await fixture();
+    const pending = await withTransaction(suite.db, (tx) =>
+      beginOwnTotpEnrollment(tx, { ...f, keyRing }),
+    );
+    expect(pending.expiresAt).toBe(new Date(START + 15 * 60_000).toISOString());
+    vi.setSystemTime(START + minutes * 60_000);
+    return withTransaction(suite.db, (tx) =>
+      finishOwnTotpEnrollment(tx, {
+        ...f,
+        enrollmentId: pending.enrollmentId,
+        code: codeFor(pending.secret),
+        keyRing,
+      }),
+    );
+  }
+  const rightCode = (secret: string) =>
+    generateSync({ secret, epoch: Math.floor(Date.now() / 1000) });
+
+  it("takes a right code after 14 minutes", async () => {
+    expect((await finishAfter(14, rightCode)).codes).toHaveLength(10);
+  });
+
+  it("calls the setup expired, not the code wrong, after 16 minutes", async () => {
+    await expect(finishAfter(16, rightCode)).rejects.toMatchObject({ code: "totp.setup_expired" });
+  });
+
+  it("calls a malformed code wrong while the setup lasts", async () => {
+    await expect(finishAfter(14, () => "12345")).rejects.toMatchObject({ code: "totp.invalid" });
   });
 });

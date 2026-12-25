@@ -1516,6 +1516,33 @@ describe("mountMeApi — own credentials and second factor", () => {
     expect((await personRow(personId)).totpSecret).toBeNull();
   });
 
+  it("400s (totp.setup_expired) finishing an enrolment whose time has passed, even with a right code", async () => {
+    const personId = await personWithPassword();
+    const app = mountApp();
+    const cookie = await cookieFor(personId);
+    const begun = await send(app, "POST", "/management-api/session/me/totp/begin", {
+      cookie,
+      body: {},
+    });
+    const { enrollmentId, secret } = (await begun.json()) as {
+      enrollmentId: string;
+      secret: string;
+    };
+    const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
+    const [createdAt, expiresAt] = [minutesAgo(16), minutesAgo(1)];
+    await suite.db.execute(
+      sql`update sign_in_challenges set created_at = ${createdAt}, expires_at = ${expiresAt} where id = ${enrollmentId}`,
+    );
+
+    const res = await send(app, "POST", "/management-api/session/me/totp/finish", {
+      cookie,
+      body: { enrollmentId, code: generateSync({ secret }) },
+    });
+    expect(res.status).toBe(400);
+    expect(await res.json()).toEqual({ error: { code: "totp.setup_expired", params: {} } });
+    expect((await personRow(personId)).totpSecret).toBeNull();
+  });
+
   it("unlinks the person's Google sign-in inside the confirmation window", async () => {
     await seedPersons(suite.db, {
       displayName: "Usable Admin",

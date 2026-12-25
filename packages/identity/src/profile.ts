@@ -1,5 +1,5 @@
 import { openText, sealText, type KeyRing } from "@waitron/credentials";
-import { insertSignInChallenge } from "./sign-in-challenges.js";
+import { insertSignInChallenge, TOTP_ENROLLMENT_TTL_MS } from "./sign-in-challenges.js";
 import { queueSecurityChangeMail } from "./security-change-mail.js";
 import "./errors.js";
 import {
@@ -155,8 +155,6 @@ export async function verifyOwnCredentials(
   return person;
 }
 
-const TOTP_ENROLLMENT_TTL_MS = 10 * 60 * 1000;
-
 export async function beginOwnTotpEnrollment(
   tx: Transaction,
   input: Owner & Credentials,
@@ -209,8 +207,8 @@ export async function finishOwnTotpEnrollment(
     );
   const secret =
     enrollment === undefined ? null : openText(input.keyRing, "totp", enrollment.encryptedSecret!);
-  if (secret === null || !verifyTotp(input.code, secret.value))
-    throw new AppError("totp.invalid", {});
+  if (secret === null) throw new AppError("totp.setup_expired", {});
+  if (!verifyTotp(input.code, secret.value)) throw new AppError("totp.invalid", {});
   await tx
     .update(persons)
     .set(withFoldedPersonChanges({ totpSecret: enrollment!.encryptedSecret }))

@@ -2035,6 +2035,7 @@ export const en = {
   "profile.setup_authenticator": "Set up authenticator",
   "profile.authenticator_scan":
     "Scan this QR code with your authenticator app, then enter its current six-digit code.",
+  "profile.authenticator_no_app": "No app yet?",
   "profile.authenticator_secret": "Setup key",
   "profile.authenticator_qr_alt": "QR code for adding Waitron to your authenticator app",
   "profile.authenticator_cannot_scan": "Can’t scan the QR code?",
@@ -7532,6 +7533,7 @@ export const es: Record<StringKey, string> = {
   "profile.setup_authenticator": "Configurar autenticador",
   "profile.authenticator_scan":
     "Escanea este código QR con tu aplicación de autenticación e introduce su código actual de seis dígitos.",
+  "profile.authenticator_no_app": "¿Aún no tienes una?",
   "profile.authenticator_secret": "Clave de configuración",
   "profile.authenticator_qr_alt": "Código QR para añadir Waitron a tu aplicación de autenticación",
   "profile.authenticator_cannot_scan": "¿No puedes escanear el código QR?",

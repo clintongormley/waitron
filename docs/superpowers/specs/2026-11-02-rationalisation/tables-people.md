@@ -1,5 +1,7 @@
 > Appendix to [README.md](README.md), the rationalisation design of 2 November 2026: one researcher's proposal for this area, written to the shared rules. Where README.md §5 decides differently, README.md wins.
 
+> **2026-12-25, D773:** an authenticator setup now lasts 15 minutes, not 10, and `TOTP_ENROLLMENT_TTL_MS` is in `packages/identity/src/sign-in-challenges.ts`. The lifetimes below are the earlier ones.
+
 > **2026-11-16:** The owner's first/latest per-planned-shift decision supersedes this appendix's
 > per-action attendance and discovery design; see the [DB-GROWTH plan](https://github.com/clintongormley/waitron/blob/0baa2c3869d2a4b5e4f7e632c081ad0b8da7a2ec/docs/superpowers/plans/2026-11-15-db-growth.md).
 > Other table changes remain separate work.

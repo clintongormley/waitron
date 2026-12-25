@@ -8,7 +8,7 @@ import {
   type Database,
   type Transaction,
 } from "@waitron/db";
-import { IDLE_TIMEOUT_MS, LONGEST_CHALLENGE_LIFETIME_MS } from "@waitron/identity";
+import { IDLE_TIMEOUT_MS, lapsedSignInChallenge } from "@waitron/identity";
 import { MAX_DELIVERY_ATTEMPTS, PRINTER_DELETED } from "@waitron/printing";
 import { codeOf } from "@waitron/server-kit";
 import type { BusinessDayClock } from "@waitron/shared";
@@ -53,11 +53,7 @@ function deletionStep(
 }
 
 export const HOUSEKEEPING_STEPS: readonly HousekeepingStep[] = [
-  deletionStep(
-    "sign_in_challenges",
-    (now) => sql`
-    expires_at <= ${now.toISOString()} or expires_at > ${new Date(now.getTime() + LONGEST_CHALLENGE_LIFETIME_MS).toISOString()}`,
-  ),
+  deletionStep("sign_in_challenges", lapsedSignInChallenge),
   deletionStep(
     "dashboard_sessions",
     (now) => sql`

@@ -352,6 +352,7 @@ export const catalanProfile = {
   "profile.setup_authenticator": "Configura l’aplicació d’autenticació",
   "profile.authenticator_scan":
     "Escaneja aquest codi QR amb l’aplicació d’autenticació i introdueix el codi de sis dígits que hi apareix.",
+  "profile.authenticator_no_app": "Encara no tens cap aplicació?",
   "profile.authenticator_secret": "Clau de configuració",
   "profile.authenticator_qr_alt": "Codi QR per afegir Waitron a l’aplicació d’autenticació",
   "profile.authenticator_cannot_scan": "No pots escanejar el codi QR?",
