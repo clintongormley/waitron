@@ -412,7 +412,7 @@ export class BookingActions {
                 icon="menu-cancel"
                 variant="danger"
                 @click=${() => this.close(b, "cancel")}
-                >${t("booking.cancel")}</wt-button
+                >${t("booking.cancel_booking")}</wt-button
               >`,
             ])
           : nothing
