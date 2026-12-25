@@ -2752,9 +2752,11 @@ describe("backup admin routes", () => {
         nodeId: BACKUP_NODE_ID,
       });
       bucket.objects.set(old, Buffer.from("old archive"));
+      bucket.calls = [];
       await (
         await startManualRun(sup)
       ).run;
+      expect(bucket.calls).toContain("list waitron-");
       expect(bucket.objects.has(old)).toBe(true);
       expect((await save(dir, "", 8)).status).toBe(200);
       await (

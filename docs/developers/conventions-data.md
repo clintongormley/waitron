@@ -5312,11 +5312,12 @@ restored box's new installation (`runRestoreHooks`). While it is there and less 
 minute ahead of the clock, and does not count them towards the limits; newer backups follow the
 limits, and the clock step's hold above, as usual. The hold ends at the first of three things:
 somebody saves the backup settings on the Backups page with another number of backups or of days to
-keep, somebody saves there over stored settings the box cannot read (both store them without
-`restoredAt`), or 90 days pass. A save that leaves both limits as they were keeps `restoredAt`, even
-when it changes the hour or the folder (A2413); so do changing the backup key, switching backups
-off, and Cloud backups being switched on when a box goes live from Cloud preparation. A stored
-settings document of the wrong version, or whose outer shape is wrong, is left as it is and does not fail the restore; one
+keep, somebody saves there while the stored `archive` part or its bucket keys cannot be read (both
+store the settings without `restoredAt`), or 90 days pass. A save that leaves both limits as they were
+keeps `restoredAt`, even when it changes the hour or the folder (A2413); so do changing the backup
+key, switching backups off, and Cloud backups being switched on when a box goes live from Cloud
+preparation. A stored settings document of the wrong version, or whose outer shape is wrong, is left
+as it is and does not fail the restore; one
 whose `archive` part is refused only when the settings are read still gets the mark. **Limits:** "before the restore" is read from the
 stamp in a backup's name, and the 90 days from the box's clock.
 
