@@ -551,7 +551,7 @@ async function lookup(
     return { kind: "unreachable" };
   }
 }
-/** `null` when the provider gives no answer; an answer that does not show the whole payment
+/** `null` when the provider gives no clear answer; a clear one that does not show the whole payment
  * returned is false. */
 async function returnedInFull(
   provider: PaymentProvider,
