@@ -79,7 +79,7 @@ it.each([
 it.each(["ca-ES", "ca-ES-valencia"])(
   "offers to check a backup from the recovery pack card in %s",
   async (locale) => {
-    history.replaceState(null, "", "/backup");
+    history.replaceState(null, "", "/backup/view/keys");
     setLocale(locale);
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
       api: stubApi(
@@ -189,10 +189,15 @@ it.each([390, 1280])(
   },
 );
 
-it.each(["en-GB", "es-ES"])(
-  "fits the recovery-pack action labels on one line each on a desktop in %s",
-  async (locale) => {
-    history.replaceState(null, "", "/backup");
+it.each([
+  ["en-GB", "pack", 1],
+  ["en-GB", "keys", 2],
+  ["es-ES", "pack", 1],
+  ["es-ES", "keys", 2],
+] as const)(
+  "fits the recovery-pack action labels on one line each on a desktop in %s on the %s page",
+  async (locale, view, count) => {
+    history.replaceState(null, "", `/backup/view/${view}`);
     const [width, height] = [innerWidth, innerHeight];
     onTestFinished(() => page.viewport(width, height));
     await page.viewport(1280, 700);
@@ -205,7 +210,7 @@ it.each(["en-GB", "es-ES"])(
     el.style.maxWidth = "928px";
     const card = el.shadowRoot!.querySelector("dashboard-recovery-pack-card")!;
     const buttons = () => [...card.shadowRoot!.querySelectorAll(".pack-actions wt-button")];
-    await expect.poll(() => buttons().length).toBe(3);
+    await expect.poll(() => buttons().length).toBe(count);
 
     const labels = buttons().map((button) => {
       const label = document.createRange();
@@ -214,12 +219,12 @@ it.each(["en-GB", "es-ES"])(
         [...label.getClientRects()].filter((rect) => rect.width > 0).map((rect) => rect.top),
       ).size;
     });
-    expect(labels).toEqual([1, 1, 1]);
+    expect(labels).toEqual(Array(count).fill(1));
   },
 );
 
 it("does not offer key replacement without system.manage", async () => {
-  history.replaceState(null, "", "/backup");
+  history.replaceState(null, "", "/backup/view/keys");
   const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
     api: stubApi({}, OFF),
     canManage: false,
@@ -524,7 +529,7 @@ describe("backup-screen", () => {
   });
 
   it("shows the bucket copy panel, handing it the screen's api", async () => {
-    history.replaceState(null, "", "/backup");
+    history.replaceState(null, "", "/backup/view/continuous");
     const api = stubApi({}, ENABLED);
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
     await flush(el);
@@ -2743,41 +2748,42 @@ describe("an archive form's action row in a short scroller", () => {
   );
 });
 
-it("offers one administrator sign-in for permission refusals", async () => {
-  history.replaceState(null, "", "/backup");
-  const api = stubApi({
-    getBackupStatus: vi.fn().mockRejectedValue({
-      code: "authorization.not_permitted",
-      params: { permission: "system.manage" },
-    }),
-    getStreamSettings: vi.fn().mockRejectedValue({
-      code: "authorization.not_permitted",
-      params: { permission: "system.manage" },
-    }),
-  });
-  const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
-  await flush(el);
-  const buttons = el.shadowRoot!.querySelectorAll<HTMLElement>("[data-test=backup-admin-sign-in]");
-  expect(buttons).toHaveLength(1);
-  expect(q(el, ".form-message")).toBeNull();
-  const heading = q(el, "dashboard-stream-settings")!.shadowRoot!.querySelector("h2")!;
-  expect(
-    heading.getBoundingClientRect().top -
-      q(el, ".guide")!.parentElement!.getBoundingClientRect().bottom,
-  ).toBeLessThanOrEqual(24);
-  expect(
-    q(el, "dashboard-stream-settings")!.shadowRoot!.querySelector(".form-message")?.textContent,
-  ).toBe(codeMessage("authorization.not_permitted"));
-  expect(buttons[0]!.textContent!.trim()).toBe(t("staff.sign_in_as_admin"));
-  const heard = vi.fn();
-  document.body.addEventListener("admin-sign-in", heard);
-  try {
-    buttons[0]!.click();
-    expect(heard).toHaveBeenCalledOnce();
-  } finally {
-    document.body.removeEventListener("admin-sign-in", heard);
-  }
-});
+it.each(["scheduled", "continuous"])(
+  "offers one administrator sign-in for a permission refusal on the %s page",
+  async (view) => {
+    history.replaceState(null, "", `/backup/view/${view}`);
+    const api = stubApi({
+      getBackupStatus: vi.fn().mockRejectedValue({
+        code: "authorization.not_permitted",
+        params: { permission: "system.manage" },
+      }),
+      getStreamSettings: vi.fn().mockRejectedValue({
+        code: "authorization.not_permitted",
+        params: { permission: "system.manage" },
+      }),
+    });
+    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
+    await flush(el);
+    const buttons = el.shadowRoot!.querySelectorAll<HTMLElement>(
+      "[data-test=backup-admin-sign-in]",
+    );
+    expect(buttons).toHaveLength(1);
+    const messages = [
+      ...el.shadowRoot!.querySelectorAll(".form-message"),
+      ...(q(el, "dashboard-stream-settings")?.shadowRoot!.querySelectorAll(".form-message") ?? []),
+    ].map((message) => message.textContent);
+    expect(messages).toEqual([codeMessage("authorization.not_permitted")]);
+    expect(buttons[0]!.textContent!.trim()).toBe(t("staff.sign_in_as_admin"));
+    const heard = vi.fn();
+    document.body.addEventListener("admin-sign-in", heard);
+    try {
+      buttons[0]!.click();
+      expect(heard).toHaveBeenCalledOnce();
+    } finally {
+      document.body.removeEventListener("admin-sign-in", heard);
+    }
+  },
+);
 
 it("keeps a refused Turn off beside its button when continuous copy also refuses permission", async () => {
   history.replaceState(null, "", "/backup");
@@ -2803,7 +2809,7 @@ it("keeps a refused Turn off beside its button when continuous copy also refuses
 });
 
 it("offers administrator sign-in when only the stream panel refuses permission", async () => {
-  history.replaceState(null, "", "/backup");
+  history.replaceState(null, "", "/backup/view/continuous");
   const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
     api: stubApi(
       {
@@ -2848,7 +2854,6 @@ it.each(["turn-on", "settings"] as const)(
 );
 
 it("does not offer administrator sign-in for a connection failure", async () => {
-  history.replaceState(null, "", "/backup");
   const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
     api: stubApi({ getBackupStatus: vi.fn().mockRejectedValue({ code: "connection.failed" }) }),
   });
