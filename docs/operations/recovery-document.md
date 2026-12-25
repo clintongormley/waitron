@@ -10,7 +10,7 @@ needs the current master key; if you have lost the recovery pack,
 [make a new master key](#make-a-new-master-key) instead. You need the system-management
 permission and a secure (HTTPS) connection to that box.
 
-1. Open **Backups**. The **Recovery pack** card at the top says which pack is the latest and
+1. Open **Backups**, then **Recovery pack**. The page says which pack is the latest and
    whether it is up to date, or that the box cannot read where the copies are now. Choose **Print the recovery pack**.
 2. Type the current master key, or choose the recovery pack PDF that holds it. Printing changes no
    key: the new pack holds the same master key. A wrong master key prints nothing. If the master
@@ -34,7 +34,7 @@ or stop and change nothing.
 
 ## Make a new master key
 
-Choose **Make a new master key** on the card. The dialog asks you to keep the old pack, and every
+In **Backups**, open **More**, then **Keys and backup check**, and choose **Make a new master key**. The dialog asks you to keep the old pack, and every
 earlier pack, for as long as you keep any backup that might need one of those keys; it gives no date.
 Choose **Make a new master key** and confirm it is you as above. It makes a new master key in a
 new pack, but the box keeps the current master key until the pack has reached this browser: the
@@ -44,10 +44,10 @@ takes the key, the dialog shows it with its name. Choose **Download** or **Print
 **Continue**. **Copy** puts just the key on your clipboard.
 
 If you missed the pack during setup, the Dashboard offers a new one at administrator sign-in.
-**Download**, **Print** or **Copy** ends that offer once the box verifies the key. On the
-Backups card, you still need **Download** or **Print** to see **Continue**.
+**Download**, **Print** or **Copy** ends that offer once the box verifies the key. In
+**Backups**, you still need **Download** or **Print** to see **Continue**.
 
-Restoring any new backup then needs the new master key. New backups are encrypted with a backup key from it, except those at Waitron Cloud, which use Cloud's own key. If the dialog or the card says backups still use a backup key from the old master key, choose **Change the backup key**.
+Restoring any new backup then needs the new master key. New backups are encrypted with a backup key from it, except those at Waitron Cloud, which use Cloud's own key. If the dialog or the page says backups still use a backup key from the old master key, choose **Change the backup key**.
 
 If the dialog cannot finish, it says which of these happened:
 
@@ -64,7 +64,7 @@ fresh identity just to obtain another pack.
 
 ## Change the backup key
 
-Choose **Change the backup key** on the card and type the master key, or choose the recovery pack PDF. New backups, except those at Waitron Cloud, then use the next backup key, which a box you removed can't read. A wrong master key changes nothing. Backup files from before and after the change open with your master key.
+In **Backups**, open **More**, then **Keys and backup check**. Choose **Change the backup key** and type the master key, or choose the recovery pack PDF. New backups, except those at Waitron Cloud, then use the next backup key, which a box you removed can't read. A wrong master key changes nothing. Backup files from before and after the change open with your master key.
 
 ## Implementation references
 

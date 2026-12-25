@@ -613,11 +613,11 @@ actiu amb accés al tauler. Este administrador obri **Configuració del compte**
 al costat d’**Aplicació d’autenticació** i la torna a configurar.
 
 Revoca les claus d’accés antigues al proveïdor d’emmagatzematge. Waitron no ho pot fer per tu. A
-**Còpies de seguretat**, tria **Canvia la ubicació de la còpia de seguretat** i introduïx les claus
+**Còpies de seguretat**, obri **Còpia contínua**, tria **Canvia la ubicació de la còpia de seguretat** i introduïx les claus
 noves. Les còpies programades fora del servidor tenen claus pròpies que esta acció no modifica.
-Si feien servir les antigues, tria també **Canvia la destinació o la programació**, introduïx les
+Si feien servir les antigues, obri també **Còpia programada**, tria **Canvia la destinació o la programació**, introduïx les
 noves a **Identificador de la clau d’accés** i **Clau d’accés secreta** i tria **Guarda els canvis**.
-A la targeta **Paquet de recuperació**, tria **Crea una clau mestra nova**. Això també canvia la
+A **Còpies de seguretat**, obri **Més**, entra a **Claus i comprovació** i tria **Crea una clau mestra nova**. Això també canvia la
 clau de les còpies perquè les còpies noves facen servir una clau que esta persona no té. La clau
 nova no canvia les contrasenyes ni les claus dels altres proveïdors. Canvia-les també a cadascun.
 Conserva el paquet corresponent a cada còpia antiga que pugues necessitar. Per restaurar-la encara

@@ -6,25 +6,25 @@ Abre **Copias de seguridade** no panel para escoller onde gardar as copias e pre
 
 Se non gardaches o paquete durante a configuración, inicia sesión no panel como administrador. Se o servidor non ten constancia de que se gardase o paquete, escolle **Crea unha chave mestra nova**. Descarga ou imprime o paquete ou copia a chave. Se escolles **Detén**, a sesión segue aberta e o panel volve ofrecer o paquete a próxima vez que un administrador inicie sesión.
 
-Escolle **Imprime o paquete de recuperación**, escribe a túa chave mestra, volve escoller **Imprime o paquete de recuperación** e identifícate como che pide a pantalla. Usa **Descarga o PDF** ou **Abre para imprimir** e imprime o paquete dúas veces. Garda cada un baixo chave nun lugar distinto, fóra do servidor: se perdes o servidor e un dos paquetes, o outro segue abrindo as túas copias.
+En **Copias de seguridade**, abre **Paquete de recuperación** e escolle **Imprime o paquete de recuperación**. Escribe a túa chave mestra, volve escoller **Imprime o paquete de recuperación** e identifícate como che pide a pantalla. Usa **Descarga o PDF** ou **Abre para imprimir** e imprime o paquete dúas veces. Garda cada un baixo chave nun lugar distinto, fóra do servidor: se perdes o servidor e un dos paquetes, o outro segue abrindo as túas copias.
 
 A primeira páxina ten a chave mestra, cinco pasos breves para cando o servidor falle ou se perda, e onde estaba cada unha das túas copias o día que fixeches o paquete. Se o servidor non puido ler ou imprimir esas localizacións, a páxina dío. Nunca leva o contrasinal nin as chaves de acceso do teu almacenamento, así que gárdaos tamén nun lugar seguro, lonxe do servidor.
 
-O paquete da primeira configuración non pode nomear ningunha copia, porque as copias de seguridade configúranse despois. Imprime un paquete novo cando as teñas configuradas e cada vez que cambies onde se gardan. Mentres non o fagas, ou se a páxina non puido mostrar esas localizacións, a tarxeta **Paquete de recuperación** di que o paquete quedou desactualizado.
+O paquete da primeira configuración non pode nomear ningunha copia, porque as copias de seguridade configúranse despois. Imprime un paquete novo cando as teñas configuradas e cada vez que cambies onde se gardan. Mentres non o fagas, ou se a páxina non puido mostrar esas localizacións, **Paquete de recuperación**, en **Copias de seguridade**, indica que o paquete non está ao día.
 
-Se perdiches a chave mestra ou puido vela alguén que non debía, escolle **Crea unha chave mestra nova**. Descarga o paquete novo ou imprímeo dúas veces e escolle **Continúa**. Garda un en cada lugar: os paquetes anteriores non abren as copias feitas coa chave nova. Conserva o paquete antigo e todos os anteriores mentres gardes algunha copia que poida precisar unha desas chaves.
+Se perdiches a chave mestra ou puido vela alguén que non debía, abre **Máis** en **Copias de seguridade**, entra en **Chaves e comprobación** e escolle **Crea unha chave mestra nova**. Descarga o paquete novo ou imprímeo dúas veces e escolle **Continúa**. Garda un en cada lugar: os paquetes anteriores non abren as copias feitas coa chave nova. Conserva o paquete antigo e todos os anteriores mentres gardes algunha copia que poida precisar unha desas chaves.
 
-Revisa esta tarxeta despois de cambiar onde se gardan as túas copias, de abrir o arranque de emerxencia en Cloud ou de crear unha chave mestra nova. Segue as indicacións para imprimir un paquete novo e conserva os paquetes anteriores que che pida gardar. Se perdes un paquete ou queda exposto, consulta [Perdas habituais](data-protection.md#breach-losses). Para o arranque de emerxencia, consulta [Comproba o arranque de emerxencia en Cloud](servers.md#cloud-emergency).
+Revisa **Paquete de recuperación** en **Copias de seguridade** despois de cambiar onde se gardan as túas copias, de abrir o arranque de emerxencia en Cloud ou de crear unha chave mestra nova. Segue as indicacións para imprimir un paquete novo e conserva os paquetes anteriores que che pida gardar. Se perdes un paquete ou queda exposto, consulta [Perdas habituais](data-protection.md#breach-losses). Para o arranque de emerxencia, consulta [Comproba o arranque de emerxencia en Cloud](servers.md#cloud-emergency).
 
 ## Comproba unha copia de seguridade {#check-a-backup}
 
-Comproba que tes a chave que precisas antes de que falle o servidor. Na tarxeta **Paquete de recuperación**, escolle **Comproba unha copia de seguridade**, introduce a chave mestra e escolle **Comproba a copia de seguridade**. O servidor comproba a copia programada máis recente do cartafol ou do almacenamento fóra do servidor que configuraches. A tarxeta amosa a data da última comprobación correcta e a chave que usaches.
+Comproba que tes a chave que precisas antes de que falle o servidor. En **Copias de seguridade**, abre **Máis** e entra en **Chaves e comprobación**. Escolle **Comproba unha copia de seguridade**, introduce a chave mestra e escolle **Comproba a copia de seguridade**. O servidor comproba a copia programada máis recente do cartafol ou do almacenamento fóra do servidor que configuraches. A páxina amosa a data da última comprobación correcta e a chave que usaches.
 
 Se a copia precisa unha chave anterior, usa o paquete coa chave indicada na mensaxe. Se non se puideron abrir os datos secretos da copia, escolle **Crea unha chave mestra nova** e volve facer a comprobación despois da seguinte copia, ou escolle **Informa dun problema**.
 
 ## Exportación da configuración {#configuration-export}
 
-Para reutilizar a configuración nun local novo, introduce e confirma unha frase de acceso para a exportación de polo menos 12 caracteres e escolle **Descarga a configuración**. Garda o ficheiro descargado e a frase de acceso nun lugar seguro. Para recuperar este local a partir dunha copia, segue [Recupera unha copia de seguridade](backup-recovery.md#source).
+Para reutilizar a configuración nun local novo, abre **Máis** en **Copias de seguridade** e entra en **Exportación da configuración**. Introduce e confirma unha frase de acceso para a exportación de polo menos 12 caracteres e escolle **Descarga a configuración**. Garda o ficheiro descargado e a frase de acceso nun lugar seguro. Para recuperar este local a partir dunha copia, segue [Recupera unha copia de seguridade](backup-recovery.md#source).
 
 Ao importar a configuración, verás as estacións que quedan sen impresora nin pantalla e as impresoras que tiñan.
 
@@ -34,7 +34,7 @@ Para abrir o restaurante de verdade coa configuración coa que practicaches, seg
 
 ## Copias programadas {#archives}
 
-Se escolles **Un cartafol neste servidor**, introduce a ruta completa. O exemplo `/var/lib/waitron/backups` é o cartafol de copias do propio servidor. Se falla o disco, perderás a copia gardada nel. Escolle almacenamento fóra do servidor ou Waitron Cloud para gardar unha copia fóra do servidor.
+En **Copias de seguridade**, abre **Copia programada** para escoller onde e cando se fan as copias. Se escolles **Un cartafol neste servidor**, introduce a ruta completa. O exemplo `/var/lib/waitron/backups` é o cartafol de copias do propio servidor. Se falla o disco, perderás a copia gardada nel. Escolle almacenamento fóra do servidor ou Waitron Cloud para gardar unha copia fóra do servidor.
 
 Para usar **Almacenamento compatible con S3**, cubre os campos **Nome do depósito**, **Rexión**, **Identificador da chave de acceso** e **Chave de acceso secreta** cos datos do teu provedor. Indica o **Enderezo de conexión (en branco para Amazon S3)** ou o **Cartafol (opcional)** se cómpre. Podes escoller só o almacenamento ou gardar as copias tanto no cartafol coma no almacenamento.
 
@@ -44,9 +44,9 @@ Se a mensaxe por riba dos controis indica que o servidor non puido cargar a conf
 
 Se podes escoller **Waitron Cloud**, esa opción usa a conexión do servidor con Cloud. Waitron Cloud pode ler as vendas, os datos do persoal e dos clientes, as reservas e as notas de alerxias destas copias, porque garda a chave da súa base de datos. Selecciona **Todos os días** para que Cloud reciba as copias segundo o horario do teu local. Waitron Cloud decide cando caducan as súas copias antigas.
 
-Coas copias activadas, usa **Cambia o destino ou o horario** e **Garda os cambios** para axustalas. Comproba o día e a hora da última copia de cada destino e atende os fallos que aparezan.
+Coas copias activadas, usa **Cambia o destino ou o horario** e **Garda os cambios** na páxina **Copia programada** para axustalas. En **Copias de seguridade**, comproba a primeira liña e o día e a hora da última copia de cada destino, e atende os fallos que aparezan.
 
-Se Cloud deixa de estar dispoñible, abre **Cambia o destino ou o horario** e escolle **Retira Waitron Cloud**. Mantén seleccionado un cartafol ou o almacenamento fóra do servidor e garda os cambios.
+Se Cloud deixa de estar dispoñible, abre **Copia programada**, escolle **Cambia o destino ou o horario** e despois **Retira Waitron Cloud**. Mantén seleccionado un cartafol ou o almacenamento fóra do servidor e garda os cambios.
 
 ## Descarga unha copia de seguridade {#download}
 
@@ -62,7 +62,7 @@ O ficheiro contén os datos de vendas e persoal e só se abre coa túa chave mes
 
 A chave mestra, na primeira páxina do paquete de recuperación, abre os ficheiros de copia de seguridade e as copias continuas e autoriza a súa restauración. Tamén a precisas para restaurar unha copia de Waitron Cloud. Conserva o paquete coa chave mestra que precisa cada copia.
 
-Para cambiar a chave das copias, escolle **Cambia a chave das copias de seguridade** na tarxeta **Paquete de recuperación** e escribe a chave mestra. As copias novas, agás as de Waitron Cloud, usan a seguinte chave, que un servidor que retiraches non pode ler.
+Para cambiar a chave das copias, abre **Máis** en **Copias de seguridade** e entra en **Chaves e comprobación**. Escolle **Cambia a chave das copias de seguridade** e escribe a chave mestra. As copias novas, agás as de Waitron Cloud, usan a seguinte chave, que un servidor que retiraches non pode ler.
 
 Conserva as chaves e os paquetes anteriores das copias que aínda gardas. Consulta [Acredita o acceso á copia seleccionada](backup-recovery.md#proof) para saber que precisas ao restaurar.
 
@@ -70,7 +70,7 @@ Conserva as chaves e os paquetes anteriores das copias que aínda gardas. Consul
 
 O modo Demostración non ofrece esta copia.
 
-En **Copia continua na túa localización das copias de seguridade**, introduce os datos de conexión da localización das copias de seguridade. Escolle **Proba** e despois **Garda e activa**. Revisa **Última copia confirmada** e **Cambios pendentes na localización das copias de seguridade** para saber ata que punto está ao día a túa copia.
+En **Copias de seguridade**, abre **Copia continua** e introduce os datos de conexión da localización das copias de seguridade. Escolle **Proba** e despois **Garda e activa**. Revisa **Última copia confirmada** e **Cambios pendentes na localización das copias de seguridade** para saber ata que punto está ao día a túa copia.
 
 Usa **Cambia a localización das copias de seguridade** para actualizar a conexión. Se precisas restaurar a copia noutro servidor, segue [Escolle a túa copia](backup-recovery.md#source).
 

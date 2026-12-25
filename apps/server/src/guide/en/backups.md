@@ -6,25 +6,25 @@ Use **Backups** in the dashboard to choose where you keep copies and to prepare 
 
 If you missed the pack during setup, sign in to the dashboard as an administrator. If the box has no record of anyone saving the pack, choose **Make a new master key**. Download or print the pack, or copy the key. If you choose **Stop**, you stay signed in and the offer returns at the next administrator sign-in.
 
-Choose **Print the recovery pack**, type your master key, then choose **Print the recovery pack** and complete the sign-in it asks for. Use **Download PDF** or **Open to print**, and print the pack twice. Keep each one locked away in a different place, off the box: if the box and one pack are lost, the other still opens your backups.
+In **Backups**, open **Recovery pack** and choose **Print the recovery pack**. Type your master key, then choose **Print the recovery pack** and complete the sign-in it asks for. Use **Download PDF** or **Open to print**, and print the pack twice. Keep each one locked away in a different place, off the box: if the box and one pack are lost, the other still opens your backups.
 
 The first page holds the master key, five short steps for when the box has failed or is lost, and where each of your copies was on the day you made the pack. If the box could not read or print those places, the page says so. It never holds your storage password or access keys, so keep those somewhere safe too, away from the box.
 
-The pack from first setup can't name any copies, because you set up backups afterwards. Print a new pack once your backups are set up, and again whenever you change where they are kept. Until you do, or if the page could not print those places, the **Recovery pack** card says the pack is out of date.
+The pack from first setup can't name any copies, because you set up backups afterwards. Print a new pack once your backups are set up, and again whenever you change where they are kept. Until you do, or if the page could not print those places, **Recovery pack** in **Backups** says the pack is out of date.
 
-If the master key is lost, or someone who should not have it may have seen it, choose **Make a new master key**. Download the new pack or print it twice, then choose **Continue**. Put one in each place: older packs do not open backups made with the new key. Keep the old pack, and every earlier pack, for as long as you keep any backup that might need one of those keys.
+If the master key is lost, or someone who should not have it may have seen it, open **More** in **Backups**, then **Keys and backup check**, and choose **Make a new master key**. Download the new pack or print it twice, then choose **Continue**. Put one in each place: older packs do not open backups made with the new key. Keep the old pack, and every earlier pack, for as long as you keep any backup that might need one of those keys.
 
-Check this card after you change where your copies are kept, open emergency start in Cloud or make a new master key. Follow its instructions to print a new pack and keep the older packs it asks you to keep. For a lost or exposed pack, follow [Common losses](data-protection.md#breach-losses). For emergency start, see [Check emergency start in Cloud](servers.md#cloud-emergency).
+Check **Recovery pack** in **Backups** after you change where your copies are kept, open emergency start in Cloud or make a new master key. Follow its instructions to print a new pack and keep the older packs it asks you to keep. For a lost or exposed pack, follow [Common losses](data-protection.md#breach-losses). For emergency start, see [Check emergency start in Cloud](servers.md#cloud-emergency).
 
 ## Check a backup {#check-a-backup}
 
-Check that you have the key you need before the box fails. On the **Recovery pack** card, choose **Check a backup**, enter the master key and choose **Check the backup**. The box checks the newest scheduled backup in your configured folder or off-box storage. The card shows the date of the last successful check and the key you used.
+Check that you have the key you need before the box fails. In **Backups**, open **More**, then **Keys and backup check**. Choose **Check a backup**, enter the master key and choose **Check the backup**. The box checks the newest scheduled backup in your configured folder or off-box storage. The page shows the date of the last successful check and the key you used.
 
 If the backup needs an older key, use the pack with the key shown in the message. If the backup's secrets did not open, choose **Make a new master key**, then check again after the next backup, or choose **Report a problem**.
 
 ## Configuration export {#configuration-export}
 
-To reuse your setup for a new venue, enter and confirm an export passphrase of at least 12 characters, then choose **Download configuration export**. Keep the downloaded file and its passphrase somewhere safe. To recover this venue from a backup instead, follow [Recover from backup](backup-recovery.md#source).
+To reuse your setup for a new venue, open **More** in **Backups**, then **Configuration export**. Enter and confirm an export passphrase of at least 12 characters, then choose **Download configuration export**. Keep the downloaded file and its passphrase somewhere safe. To recover this venue from a backup instead, follow [Recover from backup](backup-recovery.md#source).
 
 When you import the configuration, the preview lists stations left without a printer or screen and names their previous printers.
 
@@ -34,7 +34,7 @@ To open the real restaurant with the setup you practised with, follow [Going liv
 
 ## Scheduled backups {#archives}
 
-If you choose **A folder on this box**, enter a full path. The example `/var/lib/waitron/backups` is the box's own backup folder. If its disk fails, a copy there goes with it. Choose off-box storage or Waitron Cloud to keep a copy off the box.
+In **Backups**, open **Scheduled backup** to choose where and when to back up. If you choose **A folder on this box**, enter a full path. The example `/var/lib/waitron/backups` is the box's own backup folder. If its disk fails, a copy there goes with it. Choose off-box storage or Waitron Cloud to keep a copy off the box.
 
 For **S3-compatible storage**, enter the bucket name, region, access key ID and secret access key from your storage provider. Enter an **Endpoint** or a **Folder (optional)** if needed. You can choose the storage on its own or keep the folder and the storage together.
 
@@ -44,9 +44,9 @@ If the message above the backup controls says the box could not load the new set
 
 If you can choose **Waitron Cloud**, it uses the box’s Cloud connection. Waitron Cloud can read the sales, staff and customer details, bookings and allergy notes in these copies, because it keeps the key to their database. Select **Every day** so Cloud can receive backups on your venue's schedule. Waitron Cloud decides when its old copies expire.
 
-Once backups are on, use **Change destination or schedule** and **Save changes** to adjust them. Check the day and time of the last backup for each destination and act on any failure shown there.
+Once backups are on, use **Change destination or schedule** and **Save changes** on the **Scheduled backup** page to adjust them. On **Backups**, check the first line and the day and time of the last backup for each destination, and act on any failure shown there.
 
-If Cloud becomes unavailable, open **Change destination or schedule** and choose **Remove Waitron Cloud**. Keep a folder or off-box storage selected and save your changes.
+If Cloud becomes unavailable, open **Scheduled backup**, choose **Change destination or schedule**, then **Remove Waitron Cloud**. Keep a folder or off-box storage selected and save your changes.
 
 ## Download a backup {#download}
 
@@ -62,7 +62,7 @@ The file holds your sales and staff data and opens only with your master key, so
 
 The master key, on the first page of your recovery pack, opens backup files and continuous copies and authorises their restore. You also need it to restore a copy from Waitron Cloud. Keep the pack that holds the master key each backup needs.
 
-To change the backup key, choose **Change the backup key** on the **Recovery pack** card and type the master key. New backups, except those at Waitron Cloud, then use the next backup key, which a box you removed can't read.
+To change the backup key, open **More** in **Backups**, then **Keys and backup check**. Choose **Change the backup key** and type the master key. New backups, except those at Waitron Cloud, then use the next backup key, which a box you removed can't read.
 
 Keep older keys and packs for the backups you still hold. See [Prove access to the selected backup](backup-recovery.md#proof) for what you need when restoring.
 
@@ -70,7 +70,7 @@ Keep older keys and packs for the backups you still hold. See [Prove access to t
 
 Demo does not offer this copy.
 
-In **Continuous copy to your backup location**, enter your backup location's connection details. Choose **Test**, then **Save and turn on**. Check **Last confirmed copy** and **Changes not yet in your backup location** to see how recent your copy is.
+In **Backups**, open **Continuous copy** and enter your backup location's connection details. Choose **Test**, then **Save and turn on**. Check **Last confirmed copy** and **Changes not yet in your backup location** to see how recent your copy is.
 
 Use **Change backup location** to update the connection. If you need to restore the copy on another box, follow [Choose your copy](backup-recovery.md#source).
 

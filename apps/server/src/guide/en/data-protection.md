@@ -584,10 +584,10 @@ and unlock the passwords and keys stored in it, including your backup location's
 protects two-factor secrets, so also choose **Reset login** for
 each person who uses two-factor sign-in. Waitron refuses **Reset login** for the venue's only active admin who can sign in to the dashboard, who instead opens **Account settings**, chooses **Disable** beside **Authenticator
 app**, and sets it up again. Revoke the old access keys at your storage provider, which
-Waitron cannot do for you. Then, on **Backups**, choose **Change backup location** and enter the new keys. Scheduled
+Waitron cannot do for you. Then open **Continuous copy** in **Backups**, choose **Change backup location** and enter the new keys. Scheduled
 backups to off-box storage keep their own keys, which **Change backup location** does not change: if they used the
-old keys, also choose **Change destination or schedule**, enter the new keys in **Access key ID**
-and **Secret access key**, and choose **Save changes**. Then, on the **Recovery pack** card, choose **Make a new master key**, which also changes the backup key, so new backups use a key that person does not have. A new backup key does not change the passwords and keys for your other providers,
+old keys, also open **Scheduled backup**, choose **Change destination or schedule**, enter the new keys in **Access key ID**
+and **Secret access key**, and choose **Save changes**. Then, in **Backups**, open **More**, then **Keys and backup check**, and choose **Make a new master key**, which also changes the backup key, so new backups use a key that person does not have. A new backup key does not change the passwords and keys for your other providers,
 so change those at each provider too. Keep the matching recovery pack for any older copy you may need to restore.
 To replace the master key, choose **Make a new master key**; restoring an older backup still needs the old one.
 

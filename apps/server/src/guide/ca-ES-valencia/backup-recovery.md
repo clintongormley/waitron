@@ -221,7 +221,7 @@ Si estàs canviant la clau, encara pots copiar o descarregar les dues claus que 
 pàgina sense tornar a enviar res. La pàgina no pot diagnosticar conflictes entre els ajustos de les claus ni confirmar
 quina clau obre una còpia concreta. No substituïsques cap de les dues claus guardades basant-te en este avís.
 
-Si les còpies programades estan desactivades perquè no es poden fer servir els ajustos guardats, obri **Còpies de
+Si les còpies programades estan desactivades perquè no es poden fer servir els ajustos guardats, obri **Còpia programada** a **Còpies de
 seguretat** i llig l’error al costat de l’estat de les còpies. Torna a triar les destinacions i la programació.
 **Activa les còpies** substituïx els ajustos guardats. Per conservar-los, ix sense aplicar els canvis.
 
@@ -229,7 +229,7 @@ Tria una carpeta fora de la carpeta temporal del servidor, que es buida en arran
 carpeta, corregix-la abans de tornar a aplicar els canvis. Encara que els canvis s’hagen guardat, pot aparéixer un
 error de càrrega. Comprova l’estat abans de confiar en la còpia nova.
 
-Si **Còpies de seguretat** indica que no es poden fer servir els ajustos guardats, tria **Què ha registrat el
+Si **Còpies de seguretat** indica que no es poden fer servir els ajustos guardats, obri **Còpia programada** i tria **Què ha registrat el
 servidor**. El tauler mostra fins a cinc errors des de l’última arrancada, del més recent al més antic. Per a cadascun
 indica quan ha passat i què ha fallat, per exemple, el número de la clau que protegia els ajustos i els números de les
 claus que té el servidor.
@@ -243,8 +243,8 @@ secret. De la clau de xifratge només en mostra l’empremta.
 no repara res. Per substituir els ajustos guardats, torna a triar les destinacions i aplica els canvis. Conserva les
 claus de xifratge i els fitxers de les còpies.
 
-Si la còpia contínua indica que no s’han pogut fer servir els ajustos amb seguretat, tria **Canvia la ubicació de la
-còpia de seguretat** a **Còpies de seguretat**. Corregix els camps marcats. **Prova** comprova l’accés, l’escriptura segura i el xifratge sense canviar els ajustos.
+Si la còpia contínua indica que no s’han pogut fer servir els ajustos amb seguretat, obri **Còpia contínua** a
+**Còpies de seguretat** i tria **Canvia la ubicació de la còpia de seguretat**. Corregix els camps marcats. **Prova** comprova l’accés, l’escriptura segura i el xifratge sense canviar els ajustos.
 Llig un fitxer de prova amb la clau correcta i comprova que no es puga llegir amb una clau incorrecta ni sense clau.
 Si el proveïdor permet llegir el fitxer sense la clau correcta, tria un altre proveïdor.
 **Prova** també indica si els ajustos del proveïdor bloquegen les claus de xifratge proporcionades pel client.

@@ -26,12 +26,11 @@ en cada inicio hasta que un administrador [deje que siga sin él](servers.md#car
 
 Antes de empezar, comprueba dos cosas en el servidor principal:
 
-- Tiene una clave de las copias, que el servidor de reserva necesita. Si no la tiene, elige
-  **Cambiar la clave de las copias** en la tarjeta **Paquete de recuperación** de **Copias de
-  seguridad**.
-- **Copia continua en tu ubicación de la copia de seguridad** está desactivada. El local copia sus cambios en un solo sitio a
+- Tiene una clave de las copias, que el servidor de reserva necesita. Si no la tiene, abre **Más** en
+  **Copias de seguridad**, entra en **Claves y comprobación** y elige **Cambiar la clave de las copias**.
+- **Copia continua**, en **Copias de seguridad**, está desactivada. El local copia sus cambios en un solo sitio a
   la vez, y el servidor de reserva ocupa ese sitio. Para añadirlo de todos modos, elige
-  **Desactivar** en ese apartado; tu ubicación de la copia de seguridad deja entonces de recibir los cambios del local y, en
+  **Desactivar** en su página; tu ubicación de la copia de seguridad deja entonces de recibir los cambios del local y, en
   esta versión, no puede volver a recibirlos mientras el servidor de reserva siga en el local.
 
 También necesitas un dispositivo con la sesión iniciada en el servidor principal con una cuenta que
@@ -458,7 +457,7 @@ Mantén este servidor encendido y conserva sus datos mientras devuelve los regis
 restablecerlo desde un terminal, pero eso borra sus datos del local aunque la devolución se haya detenido o no haya
 terminado.
 
-Cuando un servidor pase a ser el principal, abre **Copias de seguridad** y comprueba que cada carpeta de copias esté en este servidor.
+Cuando un servidor pase a ser el principal, abre **Copia programada** en **Copias de seguridad** y comprueba que cada carpeta de copias esté en este servidor.
 
 ## Conectar con Waitron Cloud durante la configuración {#setup-cloud-sign-in}
 

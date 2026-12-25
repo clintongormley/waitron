@@ -831,9 +831,8 @@ against this box's own key and that pinned key (`assertHeldDocumentTrusted`,
   and “Este servidor no está conectado a Waitron Cloud” in Spanish.
 - **A Demo venue does not offer a bucket copy** (watcher, 2026-11-17 19:30, lane B questions, point 2,
   answer (a); kept by the watcher 2026-11-24, not asked). Its copy could not be restored, since restoring needs a server key a
-  Demo venue never has and no restore path names a Demo invoice series. The Backups screen shows a
-  line saying so in place of the bucket-copy settings when the venue's setup choice is Demo; an
-  unknown choice still shows them.
+  Demo venue never has and no restore path names a Demo invoice series. The Backups page leaves out
+  **Continuous copy** when the venue's setup choice is Demo; an unknown choice still shows it.
   _2026-11-25, A1323 PR 3b: there is no server key; restore needs the master key, which a Demo
   venue now has._
 - **A placed Cloud emergency copy seals its new signing key with a fresh key ring of its own; the

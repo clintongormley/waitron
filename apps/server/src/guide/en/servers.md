@@ -24,10 +24,10 @@ While a joined spare is switched off, the main box waits at each start until an 
 
 Before you start, check two things on the main box:
 
-- It has a backup key, which the spare needs. If it has none, choose **Change the backup
-  key** on the **Recovery pack** card in **Backups**.
-- **Continuous copy to your backup location** is off. The venue copies its changes to one place at a time,
-  and a spare takes that place. To add a spare anyway, choose **Turn off** under that heading; your
+- It has a backup key, which the spare needs. If it has none, open **More** in **Backups**, then
+  **Keys and backup check**, and choose **Change the backup key**.
+- **Continuous copy** in **Backups** is off. The venue copies its changes to one place at a time,
+  and a spare takes that place. To add a spare anyway, choose **Turn off** on its page; your
   backup location then stops receiving the venue's changes, and in this version it cannot receive them again
   while the spare is there.
 
@@ -411,7 +411,7 @@ Use the new main box. Older boxes may share an address: check which box you open
 Keep this box running with its data while it returns records. A reset from a terminal remains
 possible, but it deletes this box's venue data even if the return has stopped or is unfinished.
 
-After a box becomes the main box, open **Backups** and check that each backup folder is on this box.
+After a box becomes the main box, open **Scheduled backup** in **Backups** and check that each backup folder is on this box.
 
 ## Connect to Waitron Cloud during setup {#setup-cloud-sign-in}
 

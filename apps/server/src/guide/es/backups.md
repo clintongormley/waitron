@@ -6,25 +6,25 @@ Usa **Copias de seguridad** en el panel para elegir dónde guardas las copias y 
 
 Si no guardaste el paquete durante la configuración, inicia sesión en el panel como administrador. Si el servidor no tiene constancia de que se haya guardado el paquete, elige **Crear una clave maestra nueva**. Descarga o imprime el paquete o copia la clave. Si eliges **Parar**, tu sesión sigue abierta y el panel vuelve a ofrecer el paquete la próxima vez que un administrador inicie sesión.
 
-Elige **Imprimir el paquete de recuperación**, escribe tu clave maestra, elige **Imprimir el paquete de recuperación** y completa la identificación que te pida. Usa **Descargar PDF** o **Abrir para imprimir** e imprime el paquete dos veces. Guarda cada uno bajo llave en un lugar distinto, fuera del servidor: si pierdes el servidor y uno de los paquetes, el otro sigue abriendo tus copias.
+En **Copias de seguridad**, abre **Paquete de recuperación** y elige **Imprimir el paquete de recuperación**. Escribe tu clave maestra, elige **Imprimir el paquete de recuperación** y completa la identificación que te pida. Usa **Descargar PDF** o **Abrir para imprimir** e imprime el paquete dos veces. Guarda cada uno bajo llave en un lugar distinto, fuera del servidor: si pierdes el servidor y uno de los paquetes, el otro sigue abriendo tus copias.
 
 La primera página tiene la clave maestra, cinco pasos breves para cuando el servidor falle o se pierda, y dónde estaba cada una de tus copias el día que hiciste el paquete. Si el servidor no pudo leer o imprimir esas ubicaciones, la página lo dice. Nunca lleva la contraseña ni las claves de acceso de tu almacenamiento, así que guárdalas también en un lugar seguro, lejos del servidor.
 
-El paquete de la primera configuración no puede nombrar ninguna copia, porque las copias de seguridad se configuran después. Imprime un paquete nuevo cuando las tengas configuradas y cada vez que cambies dónde se guardan. Mientras no lo hagas, o si la página no pudo mostrar esas ubicaciones, la tarjeta **Paquete de recuperación** dice que el paquete no está al día.
+El paquete de la primera configuración no puede nombrar ninguna copia, porque las copias de seguridad se configuran después. Imprime un paquete nuevo cuando las tengas configuradas y cada vez que cambies dónde se guardan. Mientras no lo hagas, o si la página no pudo mostrar esas ubicaciones, **Paquete de recuperación**, en **Copias de seguridad**, indica que el paquete no está al día.
 
-Si la clave maestra se ha perdido o alguien que no debía ha podido verla, elige **Crear una clave maestra nueva**. Descarga el paquete nuevo o imprímelo dos veces y elige **Continuar**. Guarda uno en cada lugar: los paquetes anteriores no abren las copias hechas con la clave nueva. Guarda el paquete antiguo, y todos los anteriores, mientras guardes alguna copia de seguridad que pueda necesitar una de esas claves.
+Si la clave maestra se ha perdido o alguien que no debía ha podido verla, abre **Más** en **Copias de seguridad**, entra en **Claves y comprobación** y elige **Crear una clave maestra nueva**. Descarga el paquete nuevo o imprímelo dos veces y elige **Continuar**. Guarda uno en cada lugar: los paquetes anteriores no abren las copias hechas con la clave nueva. Guarda el paquete antiguo, y todos los anteriores, mientras guardes alguna copia de seguridad que pueda necesitar una de esas claves.
 
-Revisa esta tarjeta después de cambiar dónde se guardan tus copias, de abrir el arranque de emergencia en Cloud o de crear una clave maestra nueva. Sigue sus indicaciones para imprimir un paquete nuevo y conserva los paquetes anteriores que te pida conservar. Si pierdes un paquete o queda expuesto, sigue [Pérdidas habituales](data-protection.md#breach-losses). Para el arranque de emergencia, consulta [Consultar el arranque de emergencia en Cloud](servers.md#cloud-emergency).
+Revisa **Paquete de recuperación** en **Copias de seguridad** después de cambiar dónde se guardan tus copias, de abrir el arranque de emergencia en Cloud o de crear una clave maestra nueva. Sigue sus indicaciones para imprimir un paquete nuevo y conserva los paquetes anteriores que te pida conservar. Si pierdes un paquete o queda expuesto, sigue [Pérdidas habituales](data-protection.md#breach-losses). Para el arranque de emergencia, consulta [Consultar el arranque de emergencia en Cloud](servers.md#cloud-emergency).
 
 ## Comprueba una copia {#check-a-backup}
 
-Comprueba que tienes la clave que necesitas antes de que falle el servidor. En la tarjeta **Paquete de recuperación**, elige **Comprobar una copia**, introduce la clave maestra y elige **Comprobar la copia**. El servidor comprueba la copia programada más reciente de la carpeta o el almacenamiento fuera del servidor que hayas configurado para las copias. La tarjeta muestra la fecha de la última comprobación correcta y la clave que usaste.
+Comprueba que tienes la clave que necesitas antes de que falle el servidor. En **Copias de seguridad**, abre **Más** y entra en **Claves y comprobación**. Elige **Comprobar una copia**, introduce la clave maestra y elige **Comprobar la copia**. El servidor comprueba la copia programada más reciente de la carpeta o el almacenamiento fuera del servidor que hayas configurado para las copias. La página muestra la fecha de la última comprobación correcta y la clave que usaste.
 
 Si la copia necesita una clave anterior, usa el paquete que contiene la clave indicada en el mensaje. Si no se abrieron los secretos de la copia, elige **Crear una clave maestra nueva** y vuelve a comprobarlo después de la próxima copia, o elige **Informar de un problema**.
 
 ## Exportar la configuración {#configuration-export}
 
-Para reutilizar tu configuración en un local nuevo, introduce y confirma una contraseña de exportación de al menos 12 caracteres y elige **Descargar configuración**. Guarda el archivo descargado y su contraseña en un lugar seguro. Si lo que necesitas es recuperar este local desde una copia, sigue [Recuperar desde una copia](backup-recovery.md#source).
+Para reutilizar tu configuración en un local nuevo, abre **Más** en **Copias de seguridad** y entra en **Exportar la configuración**. Introduce y confirma una contraseña de exportación de al menos 12 caracteres y elige **Descargar configuración**. Guarda el archivo descargado y su contraseña en un lugar seguro. Si lo que necesitas es recuperar este local desde una copia, sigue [Recuperar desde una copia](backup-recovery.md#source).
 
 Al importar la configuración, verás las estaciones que se quedan sin impresora ni pantalla y las impresoras que tenían.
 
@@ -34,7 +34,7 @@ Para abrir el restaurante de verdad con la configuración con la que has practic
 
 ## Copias programadas {#archives}
 
-Para guardar copias en **Una carpeta de este servidor**, escribe una ruta completa. El ejemplo `/var/lib/waitron/backups` es la carpeta de copias del propio servidor. Si falla su disco, perderás la copia guardada allí. Elige almacenamiento fuera del servidor o Waitron Cloud para guardar una copia fuera del servidor.
+En **Copias de seguridad**, abre **Copia programada** para elegir dónde y cuándo se hacen las copias. Para guardar copias en **Una carpeta de este servidor**, escribe una ruta completa. El ejemplo `/var/lib/waitron/backups` es la carpeta de copias del propio servidor. Si falla su disco, perderás la copia guardada allí. Elige almacenamiento fuera del servidor o Waitron Cloud para guardar una copia fuera del servidor.
 
 Para usar **Almacenamiento compatible con S3**, introduce el nombre del bucket, la región, el ID de la clave de acceso y la clave de acceso secreta de tu proveedor. Indica un **Punto de enlace** o una **Carpeta (opcional)** si hace falta. Puedes elegir solo el almacenamiento o guardar copias tanto en la carpeta como en el almacenamiento.
 
@@ -44,9 +44,9 @@ Si el aviso sobre los controles de las copias indica que el servidor no ha podid
 
 Si puedes elegir **Waitron Cloud**, usa la conexión del servidor con Cloud. Waitron Cloud puede leer las ventas, los datos del personal y de los clientes, las reservas y las notas de alergias de estas copias, porque guarda la clave de su base de datos. Selecciona **Todos los días** para que Cloud reciba las copias según la programación de tu local. Waitron Cloud decide cuándo caducan sus copias antiguas.
 
-Con las copias activadas, usa **Cambiar el destino o la programación** y **Guardar cambios** para ajustarlas. Revisa el día y la hora de la última copia de cada destino y atiende los fallos que muestre.
+Con las copias activadas, usa **Cambiar el destino o la programación** y **Guardar cambios** en la página **Copia programada** para ajustarlas. En **Copias de seguridad**, revisa la primera línea y el día y la hora de la última copia de cada destino, y atiende los fallos que se muestren.
 
-Si Cloud deja de estar disponible, abre **Cambiar el destino o la programación** y elige **Quitar Waitron Cloud**. Mantén una carpeta o almacenamiento fuera del servidor seleccionado y guarda los cambios.
+Si Cloud deja de estar disponible, abre **Copia programada**, elige **Cambiar el destino o la programación** y después **Quitar Waitron Cloud**. Mantén una carpeta o almacenamiento fuera del servidor seleccionado y guarda los cambios.
 
 ## Descargar una copia de seguridad {#download}
 
@@ -62,7 +62,7 @@ El archivo contiene los datos de ventas y personal y solo se abre con tu clave m
 
 La clave maestra, en la primera página de tu paquete de recuperación, abre los archivos de copia y las copias continuas y autoriza su restauración. También la necesitas para restaurar una copia de Waitron Cloud. Conserva el paquete con la clave maestra que necesita cada copia.
 
-Para cambiar la clave de las copias, elige **Cambiar la clave de las copias** en la tarjeta **Paquete de recuperación** y escribe la clave maestra. Las copias nuevas, salvo las de Waitron Cloud, usan entonces la clave siguiente, que un servidor que hayas quitado no puede leer.
+Para cambiar la clave de las copias, abre **Más** en **Copias de seguridad** y entra en **Claves y comprobación**. Elige **Cambiar la clave de las copias** y escribe la clave maestra. Las copias nuevas, salvo las de Waitron Cloud, usan entonces la clave siguiente, que un servidor que hayas quitado no puede leer.
 
 Conserva las claves y los paquetes antiguos de las copias que aún guardes. Consulta [Identifícate ante la copia elegida](backup-recovery.md#proof) para saber qué necesitas al restaurar.
 
@@ -70,7 +70,7 @@ Conserva las claves y los paquetes antiguos de las copias que aún guardes. Cons
 
 Demostración no ofrece esta copia.
 
-En **Copia continua en tu ubicación de la copia de seguridad**, introduce los datos de conexión de la ubicación de la copia de seguridad. Elige **Probar** y después **Guardar y activar**. Revisa **Última copia confirmada** y **Cambios que aún no están en la ubicación de la copia de seguridad** para saber cómo de reciente es tu copia.
+En **Copias de seguridad**, abre **Copia continua** e introduce los datos de conexión de la ubicación de la copia de seguridad. Elige **Probar** y después **Guardar y activar**. Revisa **Última copia confirmada** y **Cambios que aún no están en la ubicación de la copia de seguridad** para saber cómo de reciente es tu copia.
 
 Usa **Cambiar la ubicación de la copia de seguridad** para actualizar la conexión. Si necesitas restaurar la copia en otro servidor, sigue [Elige tu copia](backup-recovery.md#source).
 

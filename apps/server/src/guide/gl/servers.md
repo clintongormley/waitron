@@ -16,8 +16,8 @@ Mentres un servidor de reserva que xa se incorporou estea apagado, o servidor pr
 
 Antes de comezar, comproba dúas cousas no servidor principal.
 
-- Ten unha chave das copias de seguridade, que o servidor de reserva precisa. Se non a ten, escolle **Cambia a chave das copias de seguridade** na tarxeta **Paquete de recuperación**, en **Copias de seguridade**.
-- **Copia continua na túa localización das copias de seguridade** está desactivada. O local copia os cambios nun só sitio á vez e o servidor de reserva ocupa ese sitio. Para engadilo igualmente, escolle **Desactiva** nesa sección. A localización das copias de seguridade deixará de recibir os cambios do local e, nesta versión, non poderá volver recibilos mentres o servidor de reserva siga incorporado.
+- Ten unha chave das copias de seguridade, que o servidor de reserva precisa. Se non a ten, abre **Máis** en **Copias de seguridade**, entra en **Chaves e comprobación** e escolle **Cambia a chave das copias de seguridade**.
+- **Copia continua**, en **Copias de seguridade**, está desactivada. O local copia os cambios nun só sitio á vez e o servidor de reserva ocupa ese sitio. Para engadilo igualmente, escolle **Desactiva** na súa páxina. A localización das copias de seguridade deixará de recibir os cambios do local e, nesta versión, non poderá volver recibilos mentres o servidor de reserva siga incorporado.
 
 Tamén precisas un dispositivo cunha sesión aberta no servidor principal cunha conta que poida abrir **Sistema → Servidores**.
 
@@ -189,7 +189,7 @@ Se a copia confirma que outro servidor se fixo cargo do local, este servidor rex
 
 Mantén este servidor acendido e conserva os seus datos mentres devolve os rexistros. Podes restablecelo desde un terminal, pero iso borra os datos do local que garda, mesmo se a devolución se detivo ou quedou a medias.
 
-Cando un servidor pase a ser o principal, abre **Copias de seguridade** e comproba que cada cartafol de copias estea nese servidor.
+Cando un servidor pase a ser o principal, abre **Copia programada** en **Copias de seguridade** e comproba que cada cartafol de copias estea nese servidor.
 
 ## Conecta con Waitron Cloud durante a configuración {#setup-cloud-sign-in}
 
