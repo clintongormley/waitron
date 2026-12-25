@@ -244,6 +244,17 @@ describe("the alert on a bill the day close closed", () => {
     expect(second!.sale).not.toBe(first!.sale);
   });
 
+  it("is a row for a bill closed only for another one that took a dish of its", async () => {
+    const { from, to } = await steps.dishMovedBetweenPaidBills();
+
+    await closeDay();
+
+    for (const bill of [from, to]) {
+      expect(steps.billOf(bill).status).toBe("settled");
+      expect(told(bill)).toMatchObject([{ notServed: expect.any(String), dishesNotServed: true }]);
+    }
+  });
+
   it("names a dish that came off a bill closed only for another one that took a dish of its", async () => {
     const { from, to } = await steps.dishMovedBetweenPaidBills();
     await addDish(

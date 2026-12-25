@@ -61,7 +61,7 @@ export async function readyForDayClose(
  * {@link readyForDayClose} for a reopened bill closed only because a bill the day close is issuing
  * holds one of its dishes. One the day close would leave open by itself, reopened since the business
  * day began or an online order for a later day, is refused `bill.dish_not_made` while it holds a dish
- * the kitchen is not making. Raises the alert on dishes it takes off, which nothing after it does.
+ * the kitchen is not making. Raises the alert on it, as the close that follows raises none.
  */
 export async function readySourceForDayClose(
   tx: Transaction,
@@ -88,8 +88,7 @@ export async function readySourceForDayClose(
     (await ordersWithUnfiredDish(tx, [billId])).has(billId)
   )
     throw new AppError("bill.dish_not_made", { workingOrderId: billId });
-  const takenOff = await readyForDayClose(tx, cfg, billId);
-  if (takenOff.length > 0) await raiseClosedAtDayEnd(tx, deps, cfg, billId, takenOff);
+  await raiseClosedAtDayEnd(tx, deps, cfg, billId, await readyForDayClose(tx, cfg, billId));
 }
 
 /** Whoever opened the bill's table, else took its last payment, of a query joining `parties`. */
