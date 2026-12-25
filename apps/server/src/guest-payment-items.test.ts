@@ -82,6 +82,7 @@ async function table() {
     receiptEmail: string | null = "guest@example.org",
     workingOrderId = tabId,
   ) =>
+    lines = [{ lineId, quantity: 1 }],
     reserveOnlinePayment(
       {
         db,
@@ -97,7 +98,7 @@ async function table() {
         applied: decimal(amount),
         tip: decimal("0.00"),
         receiptEmail,
-        what: kind === "amount" ? kind : { kind: "dishes", lines: [{ lineId, quantity: 1 }] },
+        what: kind === "amount" ? kind : { kind: "dishes", lines },
         visit: { ring: phone.ring, pass: phone.pass, language: undefined },
       },
     );
@@ -235,6 +236,21 @@ it("retry finds the same checkout only for the original phone, bill and request"
 });
 
 it("a dish needs a receipt email before any portion moves", async () => {
+it("takes the same dishes in another order as the same request", async () => {
+  const { db, venue, tabId, lineId, left, pay } = await table();
+  const id = randomUUID();
+  const send = (lines: { lineId: string; quantity: number }[]) =>
+    pay(left, "30.00", "dishes", id, undefined, undefined, lines);
+  const one = { lineId, quantity: 1 };
+  const two = { ...one, lineId: await lineIdOf(venue, tabId, 2) };
+  const three = { ...one, lineId: await lineIdOf(venue, tabId, 3) };
+  const first = await send([one, two]);
+  await expect(send([two, one])).resolves.toEqual({ ...first, created: false });
+  for (const changed of [[three, two], [one, { ...two, quantity: 2 }], [two]])
+    await expect(send(changed)).rejects.toMatchObject({ code: "submission.id_reused" });
+  expect(await db.select().from(billPayments)).toHaveLength(1);
+});
+
   const { db, left, pay, tabId } = await table();
   await expect(pay(left, "20.00", "dishes", randomUUID(), null)).rejects.toMatchObject({
     code: "payment.receipt_needed",

@@ -141,7 +141,10 @@ export async function reserveOnlinePayment(
           pass: visit.pass,
           ...(typeof request.what === "object" && { workingOrderId }),
           language: visit.language,
-          what: request.what ?? "everything",
+          what:
+            typeof request.what === "object"
+              ? request.what.lines.map((line) => `${line.lineId} ${line.quantity}`).sort()
+              : (request.what ?? "everything"),
         }),
       });
       if (visit && typeof request.what === "object") {
