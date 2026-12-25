@@ -45,6 +45,16 @@ export function refusalLines(...said: (string | readonly string[] | undefined)[]
   return [...new Set(said.flat())].filter((line): line is string => !!line);
 }
 
+/** What a refund whose answer was lost was sending: each amount and how it was going back. */
+export const lostParts = (parts: readonly { amount: string; name?: string }[]) =>
+  html`<div class="body-step" data-lost>
+    ${parts.map(
+      ({ amount, name }) =>
+        html`<p class="total">${money(amount)}</p>
+          ${name === undefined ? nothing : html`<p>${name}</p>`}`,
+    )}
+  </div>`;
+
 /** How a refund ended: the window's title and mark, and what the result says. */
 export interface RefundEnding {
   title: StringKey;
