@@ -72,6 +72,8 @@ export class TableOrderPaySummary {
   #payStore?: TabPayStore;
   /** This person's New order, and whether it was being sent, when a quiet Pay was tapped. */
   #payQuietFor = "";
+  /** The bill whose closing buttons were last drawn. */
+  #closing?: string | undefined;
 
   constructor(
     private readonly screen: TillTableOrderScreen,
@@ -160,10 +162,16 @@ export class TableOrderPaySummary {
 
   /** An open bill with dishes, all sent, and nothing left to pay or give back: the foot closes it. */
   closesBill(draft: WorkingOrderStore | null): boolean {
+    const id = this.options.shownBill?.workingOrderId;
+    // A change saved here raises the bill's revision before the dishes are read at it.
+    if (id === undefined || !this.screen.paidBill?.changing(id))
+      this.#closing = this.#nothingLeft(draft) ? id : undefined;
+    return id !== undefined && this.#closing === id;
+  }
+
+  #nothingLeft(draft: WorkingOrderStore | null): boolean {
     const { screen } = this;
     const bill = this.options.shownBill;
-    // A change saved here raises the bill's revision before the dishes are read at it.
-    if (bill && screen.paidBill?.changing(bill.workingOrderId)) return true;
     const pay = this.payAmount(draft);
     return (
       screen.paidBill !== undefined &&
@@ -181,14 +189,6 @@ export class TableOrderPaySummary {
       pay !== null &&
       compareDecimal(decimal(pay), decimal("0")) === 0
     );
-  }
-
-  /** What the bill on screen has been paid; null until its payments are read, or once that failed. */
-  paidSoFar(): Pick<BillBalance, "payments" | "total"> | null {
-    const bill = this.options.shownBill;
-    if (bill === undefined || bill.hasPayments || bill.bookingPaymentWaiting)
-      return this.balanceShown();
-    return { payments: [], total: bill.total };
   }
 
   billDraftLines(draft: WorkingOrderStore | null): readonly OrderLine[] {

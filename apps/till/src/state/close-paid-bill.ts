@@ -340,9 +340,11 @@ export class PaidBillClose {
     });
   }
 
-  /** Greys the bill's buttons while `run` changes the bill and reads it again. */
+  /** Greys the bill's buttons, if they have been drawn, while `run` changes the bill and reads it
+   * again. */
   async hold(billId: string, run: () => Promise<void>): Promise<void> {
-    const view = this.#open(billId);
+    const view = this.#current(billId);
+    if (!view) return run();
     this.#update(view, { busy: true, changing: true });
     try {
       await run();
@@ -424,7 +426,11 @@ export class PaidBillClose {
 /** What a table's order screen draws and presses. */
 export interface PaidBillButtons extends Pick<
   PaidBillClose,
-  "press" | "emailStep" | "leave" | "changing"
+  "press" | "emailStep" | "leave" | "changing" | "hold"
 > {
-  closes(billId: string, paid: PaidSoFar | null): ReturnType<PaidBillClose["closes"]>;
+  closes(billId: string): ReturnType<PaidBillClose["closes"]>;
+  /** Whether the customer page may offer a receipt: with nothing left to pay, only where the box
+   * above the closing buttons does. */
+  receiptAllowed(billId: string): boolean;
+  reread(billId: string): Promise<void>;
 }

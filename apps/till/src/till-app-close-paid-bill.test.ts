@@ -542,3 +542,133 @@ it.each<[string, unknown, Partial<PartyBill>, string, string | undefined]>([
     expect(api.closeZeroBill).not.toHaveBeenCalled();
   },
 );
+
+const page = (el: TillApp) => el.shadowRoot!.querySelector("till-invoice-details-screen");
+const receiptOnPage = (el: TillApp) =>
+  page(el)!.shadowRoot!.querySelector<HTMLElement>("[data-invoice-simplified]");
+/** Opens the customer page from the invoice box, or from the order's own menu. */
+async function openPage(el: TillApp, from: "box" | "menu" = "box") {
+  if (from === "box") choose(el, "change-invoice");
+  else emit(tableOrder(el), "choose-bill-invoice", { workingOrderId: "wo-4", revision: 0 });
+  await expect.poll(() => page(el)).not.toBeNull();
+  await page(el)!.updateComplete;
+}
+const saveBeta = (el: TillApp) =>
+  emit(page(el)!, "invoice-recipient-confirm", {
+    invoiceType: "F1",
+    recipient: beta,
+    delivery: { medium: "receipt" },
+  });
+const onChange = (el: TillApp) =>
+  expect
+    .poll(() => invoiceLine(el)?.shadowRoot!.activeElement?.hasAttribute("data-change-invoice"))
+    .toBe(true);
+/** Holds back the next answer to `method`, which is worked out once it is let go. */
+function holdBack(api: TillApi, method: "setOrderInvoiceChoice" | "getPartyBills") {
+  const gate = deferred<void>();
+  const answer = vi.mocked(api[method] as (...args: unknown[]) => Promise<unknown>);
+  const now = answer.getMockImplementation()!;
+  answer.mockImplementationOnce(async (...args) => {
+    await gate.promise;
+    return now(...args);
+  });
+  return gate;
+}
+
+it.each<[string, Setup, boolean]>([
+  ["at 0.00 with no payment", FREE, true],
+  ["an advance covers, within the limit", ADVANCE, true],
+  ["an advance covers, too large for a receipt", OVER_LIMIT, false],
+  ["at 0.00 whose payment was given back in full", GIVEN_BACK, false],
+  ["ordinary money covers", ORDINARY, false],
+  ["whose payments could not be read", UNREAD, false],
+])("offers a receipt on the customer page of a bill %s only where the box does", async (...row) => {
+  const [, setup, offered] = row;
+  for (const from of ["box", "menu"] as const) {
+    const { el } = await openPaid(setup);
+    await openPage(el, from);
+    expect(receiptOnPage(el) !== null).toBe(offered);
+    cleanupWidgets();
+  }
+});
+
+it("keeps the page's receipt on a bill with money left to pay", async () => {
+  const bill = { ...toPaper, outstanding: "20.00" };
+  const { el } = await openPaid({ bill, balance: { ...ordinary, outstanding: "20.00" } });
+  expect(invoiceShown(el)).toBeNull();
+  await openPage(el, "menu");
+  expect(receiptOnPage(el)).not.toBeNull();
+});
+
+it("saves a receipt chosen on the customer page, and leaves focus on the order's menu", async () => {
+  const { el, api } = await openPaid(FREE);
+  await openPage(el);
+  receiptOnPage(el)!.click();
+  await expect.poll(() => page(el)).toBeNull();
+  await expect.poll(() => [off(el), invoiceShown(el)]).toEqual([[false, false], null]);
+  expect(words(el)).toEqual(PAIR);
+  await expect.poll(() => focused(el)?.hasAttribute("data-table-menu")).toBe(true);
+  expect(api.setOrderInvoiceChoice).toHaveBeenCalledOnce();
+  expect(api.closeZeroBill).not.toHaveBeenCalled();
+});
+
+it("closes nothing between a changed customer's save and the bill being read again", async () => {
+  const { el, api } = await openPaid(FREE);
+  await openPage(el);
+  const read = holdBack(api, "getPartyBills");
+  saveBeta(el);
+  await expect.poll(() => page(el)).toBeNull();
+  expect([words(el), off(el)]).toEqual([PAIR, [true, true]]);
+  await expect.poll(() => greyed(el)).toEqual([true, true]);
+  await pressAll(el);
+  expect(page(el)).toBeNull();
+  read.resolve();
+  await expect.poll(() => off(el)).toEqual([false, false]);
+  expect([words(el), invoiceShown(el)?.[0]]).toEqual([PAIR, "Full invoice · Beta SL"]);
+  await onChange(el);
+  press(el, "print");
+  await expect.poll(() => words(el)).toEqual(["Finish table"]);
+  expect(api.setOrderInvoiceChoice).toHaveBeenCalledOnce();
+  expect(vi.mocked(api.closeZeroBill).mock.calls).toEqual([
+    ["wo-4", expect.objectContaining({ shownInvoice: { taxId: "B87654321" } })],
+  ]);
+});
+
+it("reads the bill again when staff go back while a changed customer is being saved", async () => {
+  const { el, api } = await openPaid(FREE);
+  await openPage(el);
+  const save = holdBack(api, "setOrderInvoiceChoice");
+  saveBeta(el);
+  await flush(el);
+  history.back();
+  const question = () => el.shadowRoot!.querySelector("wt-unsaved-changes");
+  await flush(el, 6);
+  question()?.shadowRoot?.querySelector<HTMLElement>("[data-choice=discard]")?.click();
+  await expect.poll(() => page(el)).toBeNull();
+  await expect.poll(() => off(el)).toEqual([true, true]);
+  save.resolve();
+  await expect.poll(() => off(el)).toEqual([false, false]);
+  expect(invoiceShown(el)?.[0]).toBe("Full invoice · Beta SL");
+  expect(api.closeZeroBill).not.toHaveBeenCalled();
+});
+
+it("reads the bill again when a changed customer's save gets no answer", async () => {
+  const { el, api, box } = await openPaid(FREE);
+  await openPage(el);
+  vi.mocked(api.setOrderInvoiceChoice).mockImplementationOnce(async () => {
+    Object.assign(box, { recipient: beta, revision: 1 });
+    throw lostAnswer;
+  });
+  saveBeta(el);
+  await expect.poll(() => invoiceShown(el)?.[0]).toBe("Full invoice · Beta SL");
+  expect(words(el)).toEqual(PAIR);
+  expect(page(el)).not.toBeNull();
+});
+
+it("gives focus back to Change when staff leave the customer page", async () => {
+  const { el } = await openPaid(FREE);
+  await openPage(el);
+  history.back();
+  await expect.poll(() => page(el)).toBeNull();
+  await onChange(el);
+});

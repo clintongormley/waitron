@@ -1248,6 +1248,9 @@ describe("the foot of an open bill with nothing left to pay", () => {
     emailStep: vi.fn(() => null),
     leave: vi.fn(),
     changing: () => false,
+    hold: vi.fn(),
+    reread: vi.fn(),
+    receiptAllowed: () => true,
   });
   const exact: PartyBill = { ...footerBill, outstanding: "0.00", hasPayments: true };
   const settledUp = { ...footerBalance, received: "10.00", outstanding: "0.00" };
