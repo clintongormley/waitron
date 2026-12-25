@@ -86,7 +86,12 @@ export function searchListFor(
   {
     pause = async () => {},
     modules = ALL_MODULES,
-  }: { pause?: () => Promise<unknown>; modules?: typeof ALL_MODULES } = {},
+    open = () => new DatabaseSync(":memory:"),
+  }: {
+    pause?: () => Promise<unknown>;
+    modules?: typeof ALL_MODULES;
+    open?: () => DatabaseSync;
+  } = {},
 ) {
   const opened: DatabaseSync[] = [];
   const failures: unknown[] = [];
@@ -96,7 +101,7 @@ export function searchListFor(
     callingCode: "34",
     searchFailed: (error) => failures.push(error),
     open: () => {
-      opened.push(new DatabaseSync(":memory:"));
+      opened.push(open());
       return opened.at(-1)!;
     },
     pause,
@@ -111,12 +116,14 @@ export function searchListFor(
       )
       .all();
   };
+  /** How many rows were ever written to the list, its removals included. */
+  const written = () => opened.at(-1)!.prepare("select total_changes() as n").get()!.n as number;
   /** Every visit found, however it was. */
   const find = async (text: string) => {
     const hits = await list.find(text);
     return hits && [...new Set([...hits.amount, ...hits.withoutAmount])];
   };
-  return { list: { ...list, find }, hits: list.find, opened, failures, lines };
+  return { list: { ...list, find }, hits: list.find, opened, failures, lines, written };
 }
 
 export const running = () => new AbortController().signal;

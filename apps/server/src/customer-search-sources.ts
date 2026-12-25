@@ -2,6 +2,15 @@ import { sql, type SQL } from "drizzle-orm";
 import type { ModuleSearchSource } from "@waitron/module";
 import { tableNames } from "./overpaid-bills.js";
 
+export interface TouchingTable {
+  readonly table: string;
+  /** The one column copied, never null, when the table also changes in ways that leave it as it was:
+   * then a changed row counts only if this did change. */
+  readonly column?: string;
+  /** The ids of the lines the rows `ids` touch. */
+  readonly lines: (ids: SQL) => SQL;
+}
+
 /** A table the list copies words from, one line for each of its rows that has any. */
 export interface SearchSource {
   readonly table: string;
@@ -11,18 +20,14 @@ export interface SearchSource {
   readonly row?: string;
   /** The column holding the id a line stands for. */
   readonly id: string;
-  /** What a change to the table calls that id, when not by the table's own name. */
-  readonly namedAs?: string;
   /** Read over one row of the table, each a text or null. */
   readonly words: readonly SQL[];
   /** Phone numbers, read likewise and kept as `searchPhone` writes them. */
   readonly phones?: readonly SQL[];
   /** An amount or a card's digits, as `amountFigure` and `cardFigure` write them, or null. */
   readonly figure?: SQL;
-  /** Other tables a line copies words from, each with the ids of the lines the rows `ids` touch. */
-  readonly touchedBy?: readonly { readonly table: string; readonly lines: (ids: SQL) => SQL }[];
-  /** Another such table, too costly to follow back: each line keeps the id of the row it copied. */
-  readonly copies?: { readonly table: string; readonly id: SQL };
+  /** Other tables a line copies words from. */
+  readonly touchedBy?: readonly TouchingTable[];
   /** The orders the lines `ids` belong to. */
   readonly orders?: (ids: SQL) => SQL;
   /** The sales they belong to, which lead on to their orders. */
@@ -37,14 +42,15 @@ export const cardFigure = (last4: string) => `${CARD}${last4}`;
 
 const same = (ids: SQL) => sql`select value from ${ids}`;
 
-/** The names a list of bills shows. No index leads from a table to the orders delivered to it. */
+/** The names a list of bills shows, and the name and email an online guest left. */
 const ORDERS: SearchSource = {
   table: "working_orders",
   from: sql`working_orders wo left join parties p on p.id = wo.party_id
-    left join dining_tables dt on dt.id = wo.delivery_table_id`,
+    left join dining_tables dt on dt.id = wo.delivery_table_id
+    left join collection_schedule c on c.order_id = wo.id`,
   row: "wo",
   id: "id",
-  words: [sql`wo.label`, sql`wo.bill_name`, sql`p.name`, tableNames],
+  words: [sql`wo.label`, sql`wo.bill_name`, sql`p.name`, sql`c.name`, sql`c.email`, tableNames],
   touchedBy: [
     {
       table: "parties",
@@ -52,19 +58,13 @@ const ORDERS: SearchSource = {
     },
     {
       table: "dining_tables",
+      column: "label",
+      // No index leads from a table to the orders delivered to it, so this reads every order.
       lines: (ids) => sql`select wo.id from party_tables pt
-        join working_orders wo on wo.party_id = pt.party_id where pt.table_id in ${ids}`,
+          join working_orders wo on wo.party_id = pt.party_id where pt.table_id in ${ids}
+        union select id from working_orders where delivery_table_id in ${ids}`,
     },
   ],
-  copies: { table: "dining_tables", id: sql`wo.delivery_table_id` },
-  orders: same,
-};
-
-const ONLINE_GUESTS: SearchSource = {
-  table: "collection_schedule",
-  id: "order_id",
-  namedAs: "working_orders",
-  words: [sql`name`, sql`email`],
   orders: same,
 };
 
@@ -124,7 +124,6 @@ const CARDS: SearchSource = {
 };
 
 const OWN_SOURCES: readonly SearchSource[] = [
-  ONLINE_GUESTS,
   ORDERS,
   SALES,
   EMAILED_DOCUMENTS,

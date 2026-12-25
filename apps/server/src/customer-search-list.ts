@@ -45,7 +45,6 @@ interface Line {
 
 interface CopiedRow {
   readonly id: string;
-  readonly copied: string | null;
   readonly figure: string | null;
 }
 
@@ -62,12 +61,12 @@ interface Kept {
   readonly noted: readonly Set<string>[];
   /** For each of `touches`, the ids of that table's changed rows. */
   readonly touched: readonly Set<string>[];
+  /** For each of `touches` with a `column`, what the lines hold of it, by its row's id. */
+  readonly copied: readonly Map<string, string>[];
   readonly unsubscribe: () => void;
   readonly put: (key: number, row: CopiedRow, line: string) => void;
   readonly remove: (key: number) => void;
   readonly keysOf: (id: string) => number[];
-  /** The lines that copied words from the row `id` of the table their source `copies`. */
-  readonly copiesOf: (id: string) => Line[];
   readonly holding: (words: string) => Line[];
   readonly withFigure: (figure: string) => Line[];
   ready: boolean;
@@ -101,31 +100,41 @@ export function createCustomerSearchList(deps: {
 }): CustomerSearchList {
   const { db, callingCode, open = () => new DatabaseSync(":memory:"), pause = nextTurn } = deps;
   const sources = searchSources(deps.moduleSources);
-  /** Each other table a source's lines copy words from; without `lines`, the lines say so. */
-  const touches = sources.flatMap(({ touchedBy = [], copies }, index) => [
-    ...touchedBy.map(({ table, lines }) => ({ index, table, lines })),
-    ...(copies === undefined ? [] : [{ index, table: copies.table, lines: undefined }]),
-  ]);
+  /** Each other table a source's lines copy words from. */
+  const touches = sources.flatMap(({ touchedBy = [] }, index) =>
+    touchedBy.map((touching) => ({ index, ...touching })),
+  );
   let kept: Kept | undefined;
   let failed = false;
 
   function begin(): Kept {
     const memory = open();
+    try {
+      return setUp(memory);
+    } catch (error) {
+      memory.close();
+      throw error;
+    }
+  }
+
+  const readColumn = (table: string, column: string, where = sql`1`) =>
+    db.all<{ id: string; value: string }>(
+      sql`select id, ${sql.identifier(column)} as value from ${sql.identifier(table)}
+        where ${where}`,
+    );
+
+  function setUp(memory: DatabaseSync): Kept {
     memory.exec(`
       pragma temp_store = memory;
-      create table lines (key integer primary key, id text not null, copied text, figure text);
+      create table lines (key integer primary key, id text not null, figure text);
       create index lines_id on lines (id);
-      create index lines_copied on lines (copied) where copied is not null;
       create index lines_figure on lines (figure) where figure is not null;
       create virtual table search_words using fts5(line, tokenize = 'trigram case_sensitive 1');`);
     const removeLine = memory.prepare("delete from lines where key = ?");
     const removeWords = memory.prepare("delete from search_words where rowid = ?");
-    const addLine = memory.prepare(
-      "insert into lines (key, id, copied, figure) values (?, ?, ?, ?)",
-    );
+    const addLine = memory.prepare("insert into lines (key, id, figure) values (?, ?, ?)");
     const addWords = memory.prepare("insert into search_words (rowid, line) values (?, ?)");
     const keysOf = memory.prepare("select key from lines where id = ?");
-    const copiesOf = memory.prepare("select key, id from lines where copied = ?");
     const withFigure = memory.prepare("select key, id from lines where figure = ?");
     const holding = memory.prepare(
       `select key, id from search_words join lines on key = search_words.rowid
@@ -137,29 +146,35 @@ export function createCustomerSearchList(deps: {
     };
     const noted = sources.map(() => new Set<string>());
     const touched = touches.map(() => new Set<string>());
+    const copied = touches.map(
+      ({ table, column }) =>
+        new Map(
+          column === undefined ? [] : readColumn(table, column).map(({ id, value }) => [id, value]),
+        ),
+    );
+    const setsOf = new Map<string, Set<string>[]>();
+    const follow = (table: string, ids: Set<string>) =>
+      setsOf.set(table, [...(setsOf.get(table) ?? []), ids]);
+    sources.forEach(({ table }, index) => follow(table, noted[index]!));
+    touches.forEach(({ table }, index) => follow(table, touched[index]!));
     // Runs inside the saver's own call, so it does nothing that can fail.
     const unsubscribe = subscribeToChanges(({ resources }) => {
-      const note = (ids: Set<string>, named: string) => {
-        for (const { type, id } of resources) if (type === named && id !== undefined) ids.add(id);
-      };
-      sources.forEach(({ table, namedAs = table }, index) => {
-        if (resources.some(({ type }) => type === table)) note(noted[index]!, namedAs);
-      });
-      touches.forEach(({ table }, index) => note(touched[index]!, table));
+      for (const { type, id } of resources)
+        if (id !== undefined) for (const ids of setsOf.get(type) ?? []) ids.add(id);
     });
     return {
       memory,
       noted,
       touched,
+      copied,
       unsubscribe,
-      put(key, { id, copied, figure }, line) {
+      put(key, { id, figure }, line) {
         remove(key);
-        addLine.run(key, id, copied, figure);
+        addLine.run(key, id, figure);
         if (line !== "") addWords.run(key, line);
       },
       remove,
       keysOf: (id) => (keysOf.all(id) as { key: number }[]).map(({ key }) => key),
-      copiesOf: (id) => copiesOf.all(id) as unknown as Line[],
       holding: (words) => holding.all(matchFor(words)) as unknown as Line[],
       withFigure: (figure) => withFigure.all(figure) as unknown as Line[],
       ready: false,
@@ -190,14 +205,12 @@ export function createCustomerSearchList(deps: {
       words,
       phones = [],
       figure,
-      copies,
     } = sources[index]!;
     const place = sql`${sql.identifier(row)}.rowid`;
     const own = sql`${sql.identifier(row)}.${sql.identifier(id)}`;
     const texts = (columns: readonly SQL[]) => sql`json_array(${sql.join([...columns], sql`, `)})`;
     const rows = db.all<CopiedRow & { place: number; words: string; phones: string }>(
-      sql`select ${place} as place, ${own} as id, ${copies?.id ?? sql`null`} as copied,
-          ${figure ?? sql`null`} as figure, ${texts(words)} as words, ${texts(phones)} as phones
+      sql`select ${place} as place, ${own} as id, ${figure ?? sql`null`} as figure, ${texts(words)} as words, ${texts(phones)} as phones
         from ${from} where ${where(place, own)}`,
     );
     for (const row of rows) {
@@ -228,6 +241,8 @@ export function createCustomerSearchList(deps: {
             (select rowid from ${name} where rowid > ${after} order by rowid limit ${BATCH})`,
         )?.place;
         if (last == null) break;
+        // So that `copied` holds what these rows are about to copy.
+        while (noteTouched(list));
         write(list, () =>
           copyRows(list, index, (place) => sql`${place} > ${after} and ${place} <= ${last}`),
         );
@@ -241,17 +256,22 @@ export function createCustomerSearchList(deps: {
   function noteTouched(list: Kept): boolean {
     const place = list.touched.findIndex((ids) => ids.size > 0);
     if (place === -1) return false;
-    const { index, lines } = touches[place]!;
-    const ids = take(list.touched[place]!, BATCH);
-    const touched =
-      lines === undefined
-        ? ids.flatMap(list.copiesOf).filter(({ key }) => key % sources.length === index)
-        : db.all<{ id: string }>(lines(idSet(ids)));
-    for (const { id } of touched) list.noted[index]!.add(id);
+    const { index, table, column, lines } = touches[place]!;
+    let ids = take(list.touched[place]!, BATCH);
+    if (column !== undefined) {
+      const copied = list.copied[place]!;
+      const changed = readColumn(table, column, sql`id in ${idSet(ids)}`).filter(
+        ({ id, value }) => copied.get(id) !== value,
+      );
+      for (const { id, value } of changed) copied.set(id, value);
+      ids = changed.map(({ id }) => id);
+    }
+    if (ids.length > 0)
+      for (const { id } of db.all<{ id: string }>(lines(idSet(ids)))) list.noted[index]!.add(id);
     return true;
   }
 
-  /** False when it was told to stop while rows were still noted. */
+  /** False when it was told to stop after one of its steps, the last included. */
   async function catchUp(list: Kept, goOn: () => boolean): Promise<boolean> {
     for (;;) {
       while (noteTouched(list));

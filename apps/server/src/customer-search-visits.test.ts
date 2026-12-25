@@ -208,6 +208,42 @@ describe("orders, their guests and their tables", () => {
     await expectSameWhenBuiltAgain(suite.db, held);
   });
 
+  it("a table called or marked for clearing writes nothing again, and one renamed does", async () => {
+    const party = await seated("Marta", "Terrace 3", "Tarta");
+    const table = await freeTable("Pool 1", venue.counterZone);
+    const delivery = await deliveryTo(table);
+    const held = await readyList(suite.db);
+    const before = held.written();
+    const now = new Date().toISOString();
+    for (const tableId of [table, party.tableId])
+      for (const change of [{ callingAt: now }, { needsClearingSince: now }, { shortName: "9" }]) {
+        await inTx(venue, (tx) =>
+          tx.update(diningTables).set(change).where(eq(diningTables.id, tableId)),
+        );
+        await held.list.refresh(new AbortController().signal);
+      }
+    expect(held.written()).toBe(before);
+    await nameTable(table, "Beach 9");
+    expect(await held.list.find("beach")).toEqual([delivery]);
+    expect(held.written()).toBeGreaterThan(before);
+    await expectSameWhenBuiltAgain(suite.db, held);
+  });
+
+  it("a table renamed and named back during the build is found by its name alone", async () => {
+    const table = await freeTable("Pool 1", venue.counterZone);
+    const delivery = await deliveryTo(table);
+    const names = ["Beach 9", "Pool 1"];
+    const held = await readyList(suite.db, {
+      pause: async () => {
+        const name = names.shift();
+        if (name !== undefined) await nameTable(table, name);
+      },
+    });
+    expect(names).toEqual([]);
+    expect(await held.list.find("beach")).toEqual([]);
+    expect(await held.list.find("pool")).toEqual([delivery]);
+  });
+
   it("a moved party's paid and unpaid bills are found by the new table, and still by the old, which its row names too", async () => {
     const party = await seated("Marta", "Terrace 3", "Tarta", "Small beer");
     const paid = await splitOff(party, party.tabId);
@@ -537,18 +573,6 @@ describe("receipts, invoices, payments and numbers", () => {
     expect((await held.list.find("612345"))?.sort()).toEqual([order, guest].sort());
     expect(await held.list.find("612 345")).toEqual([guest]);
   });
-
-  it("gives the same list when built again", async () => {
-    const held = await readyList(suite.db);
-    const order = await parked(venue, "Tarta");
-    await seedReissuedReceipt(venue, order, { refundBeer: true });
-    const party = await seatedWith(venue, "Tarta", "Octopus");
-    await payByCard(venue, party.tabId, "5.00");
-    await held.list.refresh(new AbortController().signal);
-    await printed(venue, party);
-    await ok(split(venue, party.tabId, venue.cookie));
-    await expectSameWhenBuiltAgain(suite.db, held);
-  });
 });
 
 describe("bookings", () => {
@@ -655,15 +679,6 @@ describe("bookings", () => {
     expect(await statusOf(venue, tabId)).toBe("settled");
     expect(held.failures).toEqual([]);
   });
-
-  it("gives the same list when built again", async () => {
-    const held = await readyList(suite.db);
-    const early = await book({ contactName: "Li Bo" });
-    await seatedOnBooking("Tarta");
-    await inTx(venue, (tx) => tx.delete(bookings).where(eq(bookings.id, early)));
-    await book({ contactName: "Bo Derek", contactPhone: "(0044) 20 7946 0000" });
-    await expectSameWhenBuiltAgain(suite.db, held);
-  });
 });
 
 /** Those of `columns` whose usual name says they hold a person's name, phone, email or tax number,
@@ -671,8 +686,13 @@ describe("bookings", () => {
  * other name is missed. */
 function forgotten(columns: readonly string[]) {
   const searched: Record<string, string[]> = {
-    collection_schedule: ["collection_schedule.name", "collection_schedule.email"],
-    working_orders: ["working_orders.label", "working_orders.bill_name", "parties.name"],
+    working_orders: [
+      "working_orders.label",
+      "working_orders.bill_name",
+      "parties.name",
+      "collection_schedule.name",
+      "collection_schedule.email",
+    ],
     sales: ["sales.counterparty_legal_name", "sales.counterparty_tax_id"],
     invoice_deliveries: ["invoice_deliveries.recipient"],
     bill_payments: ["bill_payments.receipt_email"],

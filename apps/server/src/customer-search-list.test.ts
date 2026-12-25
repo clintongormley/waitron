@@ -1,6 +1,7 @@
+import { DatabaseSync } from "node:sqlite";
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
-import { collectionSchedule, withTransaction } from "@waitron/db";
+import { collectionSchedule, withTransaction, workingOrders } from "@waitron/db";
 import { seedVenue, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import * as search from "./testing/customer-search.js";
@@ -123,6 +124,9 @@ describe("following what is saved", () => {
     expect(await held.list.find("marta")).toBeUndefined();
     await build;
     expect(pauses).toBeGreaterThan(2);
+    // Before any search, which would write the changes itself.
+    const built = held.lines().filter(({ line }) => String(line).includes("marta"));
+    expect(built.map(({ id }) => id).sort()).toEqual([ids[0], late].sort());
     expect((await held.list.find("marta"))?.sort()).toEqual([ids[0], late].sort());
     expect(await held.list.find("regular")).toHaveLength(298);
     await expectSameWhenBuiltAgain(held);
@@ -138,7 +142,7 @@ describe("following what is saved", () => {
     await expectSameWhenBuiltAgain(held);
   });
 
-  it("writes a change of one place in two steps without keeping both", async () => {
+  it("follows a guest moved to another order when the change takes two steps", async () => {
     const ids = await saveManyGuests(suite.db, 300);
     const held = await readyList();
     const [moved, taken] = [ids[0]!, ids[299]!];
@@ -196,33 +200,21 @@ describe("following what is saved", () => {
       const old = await saveGuest(suite.db, "Marta");
       const held = await readyList();
       const place = () =>
-        suite.db.get<{ n: number }>(sql`select max(rowid) as n from collection_schedule`)!.n;
+        suite.db.get<{ n: number }>(sql`select max(rowid) as n from working_orders`)!.n;
+      const deleteOrder = async (id: string) => {
+        await deleteGuest(id);
+        await withTransaction(suite.db, (tx) =>
+          tx.delete(workingOrders).where(eq(workingOrders.id, id)),
+        );
+      };
       const before = place();
-      await deleteGuest(old);
+      await deleteOrder(old);
       const taker = await saveGuest(suite.db, "Bruno");
       expect(place()).toBe(before);
       expect(await held.list.find("marta")).toEqual([]);
       expect(await held.list.find("bruno")).toEqual([taker]);
-      await deleteGuest(taker);
+      await deleteOrder(taker);
       expect(await held.list.find("bruno")).toEqual([]);
-      await expectSameWhenBuiltAgain(held);
-    });
-
-    it("gives the same list when built again", async () => {
-      const held = await readyList();
-      const [first, second, third] = [
-        await saveGuest(suite.db, "Li Bo"),
-        await saveGuest(suite.db, "Marta Ruiz"),
-        await saveGuest(suite.db, "Zoë Noël"),
-      ];
-      await changeGuest(suite.db, first, { name: "Bo Li", email: "" });
-      await held.list.refresh(running());
-      const other = await withTransaction(suite.db, (tx) => seedWorkingOrder(tx));
-      await changeGuest(suite.db, second, { orderId: other.id });
-      await deleteGuest(third);
-      await saveGuest(suite.db, "Bruno");
-      await held.list.refresh(running());
-      expect(held.lines()).toHaveLength(3);
       await expectSameWhenBuiltAgain(held);
     });
   });
@@ -252,6 +244,23 @@ describe("when the list fails", () => {
     await saveGuest(suite.db, "Marta");
     await expect(held.list.refresh(running())).rejects.toThrow("database is not open");
     expect(held.list.state()).toBe("failed");
+  });
+
+  it("a list that cannot be set up closes its database, and the next pass builds it", async () => {
+    let first = true;
+    const held = openList({
+      open: () => {
+        const memory = new DatabaseSync(":memory:");
+        if (first) memory.exec("create table lines (key)");
+        first = false;
+        return memory;
+      },
+    });
+    await expect(held.list.refresh(running())).rejects.toThrow("lines already exists");
+    expect(held.list.state()).toBe("failed");
+    expect(held.opened[0]!.isOpen).toBe(false);
+    await held.list.refresh(running());
+    expect(held.list.state()).toBe("ready");
   });
 
   it("a search under way when the list closes has no answer and is no failure", async () => {
