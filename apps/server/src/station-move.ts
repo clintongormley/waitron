@@ -35,7 +35,7 @@ import {
 } from "./order-group-hold-paper.js";
 import { readLineCancellations } from "./line-service-state.js";
 import { runServiceCommand } from "./parties.js";
-import type { OriginConfig, TradingContext } from "./trading-context.js";
+import type { CustomerRequestConfig, OriginConfig, TradingContext } from "./trading-context.js";
 import { bumpRevisionKeepingPayment } from "./working-order-edit-state.js";
 import { lastOrderLineColumns, makersByLine } from "./working-order-kitchen-fire.js";
 import { readOrderRevision } from "./working-order-context.js";
@@ -63,7 +63,7 @@ export function unchosenAtClosedStation(
 /** Rerouting a paid bill changes the ticket, not the line's make-at choice. */
 export async function rerouteHeldAtRelease(
   tx: Transaction,
-  cfg: OriginConfig,
+  cfg: OriginConfig | CustomerRequestConfig,
   orderId: string,
   scope: SQL,
   routing: RoutingOnce,

@@ -1,5 +1,5 @@
 import "./errors.js";
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, or } from "drizzle-orm";
 import { profileAllows, type FormFactor } from "@waitron/layouts";
 import { AppError, isUuid } from "@waitron/shared";
 import { deviceProfiles, devices, nowIso, serviceCommands, ticketItems } from "@waitron/db";
@@ -206,25 +206,19 @@ async function printRelease(
 ): Promise<string[]> {
   const jobIds: string[] = [];
   const ids = new Set(releasedIds);
-  const fire =
-    target.kind === "group"
-      ? {
-          heldPaper:
-            (await heldPaperStations(tx, [target.groupId])).get(target.groupId) ??
-            new Set<string>(),
-        }
-      : {
-          heldLines: new Set(
-            (
-              await tx
-                .select({ lineId: ticketItems.workingOrderLineId })
-                .from(ticketItems)
-                .where(
-                  and(inIds(ticketItems.id, releasedIds), eq(ticketItems.holdPaperQueued, true)),
-                )
-            ).map((item) => item.lineId),
-          ),
-        };
+  const groupIds = target.kind === "group" ? [target.groupId] : [];
+  const recorded = [...(await heldPaperStations(tx, groupIds)).values()].flatMap((at) => [...at]);
+  // A dish fired alone out of a held group is in a new group, which has no HOLD paper recorded.
+  const onPaper = await tx
+    .select({ lineId: ticketItems.workingOrderLineId })
+    .from(ticketItems)
+    .where(
+      and(
+        inIds(ticketItems.id, releasedIds),
+        or(eq(ticketItems.holdPaperQueued, true), inIds(ticketItems.stationId, recorded)),
+      ),
+    );
+  const fire = { heldLines: new Set(onPaper.map((item) => item.lineId)) };
   const byOrder = new Map<string, FiredItem[]>();
   for (const row of cardRows) {
     if (!ids.has(row.item.id)) continue;

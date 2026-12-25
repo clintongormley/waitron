@@ -30,7 +30,7 @@ import {
   prepareAllergyRelease,
 } from "./party-allergy.js";
 import { rerouteHeldAtRelease, type Rerouted } from "./station-move.js";
-import type { OriginConfig, TradingContext } from "./trading-context.js";
+import type { CustomerRequestConfig, OriginConfig, TradingContext } from "./trading-context.js";
 import { isOpenOrder, type OrderAttendance, captureOrderService } from "./working-order-context.js";
 import { bumpRevisionKeepingPayment } from "./working-order-edit-state.js";
 import {
@@ -46,7 +46,7 @@ import type { TicketState } from "./kitchen-ticket-state.js";
 
 export async function fireOrderLines(
   tx: Transaction,
-  cfg: OriginConfig,
+  cfg: OriginConfig | CustomerRequestConfig,
   orderId: string,
   lineIds: readonly string[],
   fire?: { heldPaper: ReadonlySet<string> },
@@ -65,7 +65,7 @@ export async function fireOrderLines(
 
 async function releaseHeld(
   tx: Transaction,
-  cfg: OriginConfig,
+  cfg: OriginConfig | CustomerRequestConfig,
   orderId: string,
   ticketScope: SQL,
   noRouteScope: { courseIds: readonly (string | null)[]; lineIds: readonly string[] },

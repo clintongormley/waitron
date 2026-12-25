@@ -3737,6 +3737,8 @@ const sharedEdits = [
   ["13.00", "", "main"],
   ["13.00", "", "none"],
   ["13.00", "", "last"],
+  ["13.00", "", "now"],
+  ["13.00", "", "sent"],
   ["7.00", ""],
   ["7.01", ""],
   ["7.02", ""],
@@ -3823,7 +3825,7 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
     choices: ["Hot"],
     quantity: single ? 1 : 2,
     cancelledQuantity: 0,
-    state: "held",
+    state: initial && initial !== "sent" ? "held" : "not_started",
     price: single ? owed : extras.length ? "15.00" : "13.00",
     setMenu: null,
   };
@@ -3845,6 +3847,7 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
     if (url === "/_order/api/dishes/line") {
       writes.push(JSON.parse(String(init?.body)));
       if (initial) {
+        if (initial === "now" || initial === "sent") return Response.json({ table: {} });
         if (writes.length === 1)
           return Response.json({ error: { code: "course.sent" } }, { status: 409 });
         courseId = JSON.parse(String(init?.body)).change.courseId ?? courseId;
@@ -3933,7 +3936,27 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
   await button("Change Roast pepper").click();
   if (initial) {
     const dessert = page.getByRole("radio", { name: "Dessert" });
-    await expect.element(page.getByRole("heading", { name: "Bring it with" })).toBeVisible();
+    const main = page.getByRole("radio", { name: "Main" });
+    const now = page.getByRole("radio", { name: "Now" });
+    await expect.element(page.getByRole("heading", { name: "When to bring it" })).toBeVisible();
+    const rows = page.getByRole("radiogroup", { name: "When to bring it" }).getByRole("radio");
+    expect(rows.first().element()).toBe(now.element());
+    expect(now.element().closest("li")!.getAttribute("lang")).toBe("en");
+    if (initial === "now" || initial === "sent") {
+      const [first, other] = initial === "sent" ? [now, main] : [main, now];
+      for (const target of [undefined, first, other]) {
+        await expect.element(first).toBeChecked();
+        await expect.element(other).not.toBeChecked();
+        if (target) await other.click();
+        if (target === first) await first.click();
+        await button("Save €13.00").click();
+        await button("Change Roast pepper").click();
+      }
+      const sent = [null, null, initial === "sent" ? "main" : "now"];
+      expect(writes).toMatchObject(sent.map((courseId) => ({ change: { courseId } })));
+      return;
+    }
+    await expect.element(now).not.toBeChecked();
     if (initial === "main")
       await expect.element(page.getByRole("radio", { name: "Main" })).toBeChecked();
     await expect.element(dessert).not.toBeChecked();
@@ -3945,7 +3968,8 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
       .toHaveTextContent("That course is no longer waiting.");
     expect(writes[0]).toMatchObject({ change: { courseId: "sweet", quantity: 1 } });
     expect(dessert.query()).toBeNull();
-    if (initial === "last") expect(page.getByText("Bring it with").query()).toBeNull();
+    await expect.element(now).not.toBeChecked();
+    if (initial === "last") await expect.element(main).toBeChecked();
     else {
       const drinks = page.getByRole("radio", { name: "Drinks" });
       await expect.element(drinks).not.toBeChecked();
@@ -3965,7 +3989,7 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
       await expect.element(page.getByRole("radio", { name: "Drinks" })).toBeChecked();
     return;
   }
-  expect(page.getByText("Bring it with").query()).toBeNull();
+  expect(page.getByText("When to bring it").query()).toBeNull();
   if (single) {
     await expect.element(button("Cancel dish")).toBeVisible();
     expect(button("Decrease Roast pepper").query()).toBeNull();

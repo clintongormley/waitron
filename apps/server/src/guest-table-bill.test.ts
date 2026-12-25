@@ -155,7 +155,8 @@ it("names the waiting course and its predecessor for the guest", async () => {
 
   const drink = (await readBill(billId, venue.zoneId)).courses[0]!.dishes[0]!;
   await cancelOne(drink.lineId, venue.operatorId);
-  expect((await main()).moveTo).toEqual([]);
+  const moveTo = [{ courseId: "a-main", name: "Mains" }];
+  expect((await main()).moveTo).toEqual(moveTo);
   await db
     .delete(lineServiceCancellations)
     .where(eq(lineServiceCancellations.lineId, drink.lineId));
@@ -166,7 +167,7 @@ it("names the waiting course and its predecessor for the guest", async () => {
       operatorId: venue.operatorId,
     }),
   );
-  expect(await main()).toMatchObject({ canChange: true, moveTo: [] });
+  expect(await main()).toMatchObject({ canChange: true, moveTo });
   const sent = (await readBill(billId, venue.zoneId)).courses[0]!.dishes[0]!;
   expect(sent).toMatchObject({ canChange: false, moveTo: [] });
 });
