@@ -1690,6 +1690,7 @@ For now this covers what goes through the venue's own mail server: a guest's rec
 
 - **Use:** one ring on every screen, `--wt-focus-ring`: 2px of Waitron Teal, Sky on dark screens. It shows where the keyboard is: after Tab, an arrow or another navigation key, or when Enter or Space presses a control. A tap or click clears it, and typing in a field afterwards does not bring it back.
 - **Fields:** an underlined field or dropdown shows its 2px line however it was reached, and the ring beside it when reached by keyboard. A boxed field whose border thickens on focus, such as a table's search box, shows that border alone, with no second ring round it, unless it is invalid; a boxed field whose border stays thin shows the ring. Leave 4px round a field inside a scrolling box, or the ring is cut off.
+- **The × at the end of an order's row** (`removeX`: a dish's, an extra's, a discount's): the ring is drawn inside the button, because a phone's row can end at the screen's edge (lane P's read, not an owner decision; #7194).
 - **Marks that are not focus:** an outline that says something is selected, in error or refused stays after a tap or click; one drawn like the ring uses `--wt-state-outline`.
 - **Till keypad:** on a touch screen a tapped key keeps its resting border; under a mouse the border turns teal.
 - **Headings:** a heading that takes focus only to place a keyboard user (an `h1`–`h3` with `tabindex="-1"`, such as after a successful Try again, the till's guest bill, My hours and the split-joined window) shows no ring, on every screen; it is not a control. In a bill's payments and Pay, the status line of a card payment being cancelled shows no ring either.
@@ -2795,7 +2796,31 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   the box to say how the document can go; a wrong address greys it until valid; a device that can
   neither print nor email a receipt shows Pay's quiet line and still closes the bill.
 - **Discounts on the bill:** `mockups/2026-11-29-discounts-on-the-till/` `dt-a` to `dt-e`. Spec:
-  `2026-11-27-discounts-as-bill-lines-design.md`. Approved 29 Nov.
+  `2026-11-27-discounts-as-bill-lines-design.md`. Approved 29 Nov. Two things they draw on a
+  discount's line are replaced: its label ("10%", "Discount €10.00", "50% · Menú del día") and its
+  Remove button. The line reads **Discount** («Descuento»), then what came off, then an ×, never the
+  percentage or the amount it was given as: at a table and at the Counter, under a dish, an extra or
+  a set menu, and at the foot of the order. The × is the one a dish's row has (`removeX`,
+  `apps/till/src/widgets/remove-x.ts`), 44 by 44 px to touch, in the same column, and takes that
+  discount off at once. The amount ends where the dishes' prices end. On a full Counter row under
+  360 px wide, the × drops below the amount, as a dish's drops below its price. While a discount is
+  being removed, a spinner takes the ×'s place. In Pay for items the line under a set menu has no ×,
+  and its amount still ends with the prices. At the foot a set menu's name follows, "Discount ·
+  Daily menu"; where a dish's extras show only as words, the extra's name does, "Discount · Bacon".
+  A long name wraps. A dish, an extra or a set menu given with Free reads "Free" («Gratis»); one
+  discounted 100% reads "Discount", and so does the whole bill given with Free. The ×'s spoken name
+  keeps the value, "Remove 10% off the Steak", so that two discounts on one dish can be told apart.
+  The Discount sheet, and the headings and sentences that say which discount is meant, keep it too.
+  The answers in Check the discount, the cancel question and the changed dish question stay words,
+  never an ×. Receipts, printed bills, invoices and the bill the till shows a guest keep their own
+  wording. The word: owner, 25 Dec 2026 09:48, "I see a discount line in there saying 100%. We
+  agreed that it should just read Discount, didn't we?"
+  (`~/waitron-campaign-shared/desk/done/20261224-2313-n-7143-unsent-dish-date.md`). The ×: owner,
+  25 Dec 2026 14:24, "Replace the Remove button with an X" (`20261225-1316-c-a2393-discount-word.md`
+  there), and, shown it on every discount's line and told that it acts at once, 16:53, "Yes, land it"
+  (`20261225-1553-c-7194-x-on-discounts.md` there). The foot of the order, Free staying, and paper
+  and the guest's bill unchanged (the watcher, 25 Dec 2026 11:08), the dish's column and Remove's
+  spoken name (the watcher, 25 Dec 2026 14:24), and the rest are not owner decisions (A2393, #7194).
 - **Counter (its list, its order screen, the one check at Pay or Send, the zone list and All
   zones, the number slip joined to the receipt):** `mockups/2026-12-09-counter/` `c1` to `c6`
   (`-dark` alike, rendered but not reviewed by the owner); the order foot's Pay and Send,
@@ -2929,7 +2954,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     sent dishes keep their own controls for now (the watcher, 15 Dec 2026 01:47).
     Anything sent that can be cancelled has one ×, at least 44 by 44 px to touch, which opens its
     Cancel sheet; there is no Cancel button beside it (owner, 23 Dec 2026 18:17, "Land it, then drop
-    the button (Recommended)"). An extra that can be cancelled on its own has its own ×, at the end
+    the button (Recommended)"). A discount's line under it has an × of its own, which takes off only
+    that discount, at once, with no Cancel sheet (owner, 25 Dec 2026 16:53, "Yes, land it"; see
+    Discounts on the bill). An extra that can be cancelled on its own has its own ×, at the end
     of the extra's row, or between its name and its price where the order is under 360 px wide. Its
     spoken name and its sheet's title name the extra and the dish, "Cancel Cheese (with Croquettes)"
     (the extra's ×, the watcher, 23 Dec 2026 19:54, not an owner decision; A2308, #6995). The screen
