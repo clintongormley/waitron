@@ -8,7 +8,7 @@ import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { renderOrderFoot, type OrderFoot } from "../widgets/order-foot.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
 
-function hasSentDishes(orders: CurrentOrders | null, billId: string | undefined): boolean {
+export function hasSentDishes(orders: CurrentOrders | null, billId: string | undefined): boolean {
   const onBill = (row: { workingOrderId: string }) => row.workingOrderId === billId;
   return (
     orders?.ungrouped.some(onBill) === true ||

@@ -40,7 +40,10 @@ export function errorText(
     return billUnsentText(billLabel, error.manualCard);
   if (typeof error === "string") return t(error);
   if ("unprintedReceipt" in error) {
-    const reason = error.unprintedReceipt;
+    const { after, unprintedReceipt: reason } = error;
+    if (after !== undefined)
+      return html`${errorText(after, menus, tables, billLabel, checkTime, surface)}
+      ${errorText({ ...error, after: undefined }, menus, tables)}`;
     if (!error.orderGone) return t(reason);
     const failed = t("paid.receipt_failed") + ".";
     return reason === "paid.receipt_failed" ? failed : failed + " " + t(reason);

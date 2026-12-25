@@ -4837,6 +4837,9 @@ export class TillApp extends TillStartup {
 
   #createFinishActions(app: TillApp) {
     const host: FinishTableHost = {
+      get viewOptions() {
+        return app.viewOptions;
+      },
       get operatorSession() {
         return app.#operatorSession;
       },

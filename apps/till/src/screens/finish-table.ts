@@ -16,13 +16,7 @@ import { finishFreeItems } from "../finish-free-items.js";
 import { codeMessage, refusalForDisplay, freeItemAtFinishMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import { t } from "../i18n/t.js";
-import {
-  billNumberLabel,
-  finishBlocker,
-  owing,
-  overpaidOf,
-  shownBills,
-} from "../state/bill-state.js";
+import { billNumberLabel, owing, overpaidOf, shownBills } from "../state/bill-state.js";
 import { isPaymentsReceived, isTakePaymentRefusal } from "../state/bill-payment.js";
 import type {
   BillComposition,
@@ -46,9 +40,18 @@ import { refundedText, refundOutcomeLine, type RefundNotice } from "../widgets/p
 import { trackDialog } from "../widgets/track-dialog.js";
 import type { ItemCancellation } from "./item-cancellation.js";
 import { finishOverpaidBlocks, finishOverpaidSheet } from "../widgets/finish-overpaid-sheet.js";
-import { readRefundBalance } from "./till-bill-refund.js";
+import {
+  UnprintedReceipt,
+  closePaidBills,
+  finishOpensOn,
+  paidBillRows,
+  paidOpenBills,
+  readBalances,
+} from "./finish-paid-bills.js";
+import type { TillApp } from "../till-app.js";
 
 export interface FinishTableHost {
+  readonly viewOptions: TillApp["viewOptions"];
   readonly api: TillApi;
   readonly operatorSession: number;
   orderVisit(): number;
@@ -109,7 +112,7 @@ interface OverpaidFinish {
   thenFinish?: true;
   /** What the refund just made says, until the next one is asked for. */
   refunded?: string;
-  error: string;
+  error: string | TemplateResult;
   retry: boolean;
 }
 
@@ -119,6 +122,7 @@ function overpaidFinish(context: OverpaidFinish["context"]): OverpaidFinish {
 
 export class FinishTable {
   #overpaid?: OverpaidFinish;
+  readonly #unprinted = new UnprintedReceipt();
   #finishOpening?: { composition: BillComposition; controller: AbortController; reading?: boolean };
 
   constructor(private readonly host: FinishTableHost) {}
@@ -138,15 +142,25 @@ export class FinishTable {
             this.host.operatorSession !== this.#finishOpening.composition.session))
     )
       this.closeFinishTable();
+    if (
+      this.#overpaid === undefined &&
+      this.#finishOpening === undefined &&
+      this.host.finishingTable === null
+    )
+      this.#unprinted.say(this.host);
   }
 
   async #changedTable(asked: BillComposition, error: unknown) {
     if (this.host.finishingTable?.composition !== asked || !this.host.finishCurrent(asked)) return;
+    // Said once the refusal is, which would replace it.
+    const say = this.#unprinted.hold();
     this.closeFinishTable();
     await this.host.onTableRefusal(
       error,
       () => this.host.api === asked.api && this.host.operatorSession === asked.session,
     );
+    say();
+    this.host.update();
     if (this.host.finishCurrent(asked)) await this.host.refreshBillDraft();
   }
 
@@ -218,6 +232,7 @@ export class FinishTable {
       return;
     } finally {
       if (this.#finishOpening === opening) this.#finishOpening = undefined;
+      this.host.update();
     }
     if (live()) await this.host.onTableClosed(party.id, asked.visit, asked.sent);
   }
@@ -238,8 +253,14 @@ export class FinishTable {
     const open = overpaidFinish(asked);
     const read = await this.host.loadPartyBills();
     if (!this.#overpaidCurrent(open)) return;
-    const blocker = finishBlocker(read.bills ?? [], this.host.activeTabId);
-    if (blocker === undefined || overpaidOf(blocker) === null) {
+    const { opens, balances } = await finishOpensOn(
+      this.host.viewOptions,
+      read.bills ?? [],
+      this.host.activeTabId,
+    );
+    if (!this.#overpaidCurrent(open)) return;
+    open.balances = balances;
+    if (!opens) {
       this.host.finishRefused = true;
       if (rereadFloor || this.host.settlementOnTable())
         await this.#readAfterFinishRefused(asked.visit, true);
@@ -260,16 +281,11 @@ export class FinishTable {
       (bill) =>
         overpaidOf(bill) !== null || (open.balances.has(bill.workingOrderId) && owing(bill)),
     );
-    const balances = await Promise.all(
-      bills.map(
-        async ({ workingOrderId }) =>
-          [workingOrderId, await readRefundBalance(open.context.api, workingOrderId)] as const,
-      ),
-    );
+    if (initial === undefined || bills.some((bill) => !open.balances.has(bill.workingOrderId)))
+      open.balances = await readBalances(open.context.api, bills);
     if (this.#overpaid !== open || !this.#overpaidCurrent(open)) return;
-    open.balances = new Map(balances);
     open.retry =
-      !floorRead || read.bills === null || balances.some(([, balance]) => balance === undefined);
+      !floorRead || read.bills === null || [...open.balances.values()].includes(undefined);
     if (open.retry) open.error ||= t("bill_pay.balance_unavailable");
     open.activity = undefined;
     this.host.update();
@@ -393,6 +409,7 @@ export class FinishTable {
       disabled: open.activity !== undefined || open.retry,
       ask,
     });
+    const closing = paidOpenBills(this.host.viewOptions, bills, open.balances);
     const canFinish =
       open.activity === undefined &&
       !open.retry &&
@@ -407,6 +424,7 @@ export class FinishTable {
     return finishOverpaidSheet({
       table: this.host.tableTitle(),
       refunded: open.refunded,
+      closing: paidBillRows(this.host.viewOptions, closing),
       paid: bills
         .filter(
           (bill) =>
@@ -441,10 +459,35 @@ export class FinishTable {
       close,
       finish: () => {
         if (!canFinish || this.#overpaid !== open || open.activity !== undefined) return;
-        close();
-        void this.onFinishTable();
+        void this.#closePaid(open, closing);
       },
     });
+  }
+
+  async #closePaid(open: OverpaidFinish, bills: readonly PartyBill[]): Promise<void> {
+    const { session, visit } = open.context;
+    if (bills.length > 0) {
+      open.activity = "settling";
+      open.error = "";
+      this.host.update();
+      const { refusal } = await closePaidBills(
+        this.host.viewOptions,
+        bills,
+        () => this.#overpaid === open && this.#overpaidCurrent(open),
+        (reason) => this.#unprinted.note(session, reason),
+      );
+      this.host.update();
+      if (this.#overpaid !== open || !this.#overpaidCurrent(open)) return;
+      if (refusal !== undefined) {
+        open.error = refusal;
+        return this.#refreshOverpaid(open);
+      }
+      await this.host.rereadAmounts(this.host.activeTabId!, visit);
+      if (this.#overpaid !== open || !this.#overpaidCurrent(open)) return;
+    }
+    this.#overpaid = undefined;
+    this.host.update();
+    await this.onFinishTable();
   }
 
   async #readAfterFinishRefused(visit: number, rereadFloor = false): Promise<void> {

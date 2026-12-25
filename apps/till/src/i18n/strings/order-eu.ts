@@ -457,6 +457,10 @@ export const basqueOrderEntry = {
   "table.kept_as_tip": "{amount} eskupeko gisa utzita",
   "table.finish_overpaid": "{bill}: {amount} gehiegi ordaindu da.",
   "table.finish_title": "Itxi {table}",
+  "table.finish_receipt_to_print": "Inprimatzeko tiketa",
+  "table.finish_invoice_to_print": "Inprimatzeko faktura",
+  "table.finish_receipt_to_issue": "Igortzeko tiketa",
+  "table.finish_invoice_to_issue": "Igortzeko faktura",
   "table.fire_group_body": "Orain sukaldeko partidara bidaliko da: {summary}",
   "table.fire_group_title": "Talde hau bidali?",
   "table.flag_choices":

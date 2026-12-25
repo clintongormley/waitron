@@ -26,7 +26,7 @@ import { counterError } from "./refusal-errors.js";
 import type { SettlementDocument } from "./till-app-types.js";
 import { withinLimit } from "./write-answer.js";
 
-type Undelivered = NonNullable<SettlementDocument["undelivered"]>;
+type Undelivered = NonNullable<SettlementDocument["undelivered"]> & { reason: StringKey };
 export type CloseWay = "print" | "email" | "close";
 
 /** What closing a bill with nothing left to pay reads and changes in the till. */
@@ -114,6 +114,13 @@ function mayGoToPrinter(
   return hasPrinter(till, delivery);
 }
 
+/** Whether the bill's document, sent as the bill says, is one this device has printed; on a device
+ * that may print, also with no printer assigned. */
+export function documentToPrinter(till: PaidBillCloseTill, billId: string): boolean {
+  const delivery = deliveryOf(till.invoice(billId));
+  return delivery?.medium !== "email" && (till.mayPrint() || hasPrinter(till, delivery));
+}
+
 const emailUnderWay = ({ history }: InvoiceDeliveryStatus, to: string) =>
   history.some(
     ({ medium, designation, status, invoiceRecipientEmail = to }) =>
@@ -167,11 +174,12 @@ async function closePaidBill(
     }
     const full = deliversAsFullInvoice(ticket);
     const documents = till.documentDelivery();
-    const undelivered = (closed: "unassigned" | "unsent", why: string) => ({
+    const undelivered = (closed: "unassigned" | "unsent", reason: StringKey) => ({
       ticket,
       undelivered: {
         refunded: t("close_paid.closed"),
-        why,
+        why: t(reason),
+        reason,
         closed,
         print: { send: () => api.printReceipt(billId) },
       },
@@ -194,7 +202,7 @@ async function closePaidBill(
       if (!live()) return undefined;
       return sent
         ? { ticket }
-        : undelivered("unsent", t(full ? "invoice.not_delivered" : "paid.receipt_not_sent"));
+        : undelivered("unsent", full ? "invoice.not_delivered" : "paid.receipt_not_sent");
     }
     if (way === "print") {
       if (live() && !hasPrinter(till, delivery)) {
@@ -202,10 +210,7 @@ async function closePaidBill(
           ? "document.no_receipt_printer_assigned_invoice"
           : "document.no_receipt_printer_assigned";
         const role = till.equipment()?.roles.find((each) => each.role === "receipt");
-        return undelivered(
-          "unassigned",
-          receiptPrinterFault(role, unassigned)?.text ?? t(unassigned),
-        );
+        return undelivered("unassigned", receiptPrinterFault(role, unassigned)?.key ?? unassigned);
       }
       void documents.printOwedReceipt(billId, live());
     }
@@ -274,6 +279,15 @@ export class PaidBillClose {
     this.till.say(undefined);
     if (way === "email") this.#update(view, { emailing: true, refusal: undefined });
     else await this.#close(view, way);
+  }
+
+  /** Closes a bill whose own buttons were not pressed: its document goes as the bill says. */
+  async closeAsSaved(billId: string): Promise<void> {
+    const delivery = deliveryOf(this.till.invoice(billId));
+    const session = this.till.operatorSession();
+    const view: PaidBillView = { billId, session, options: null, busy: false, emailing: false };
+    if (delivery?.medium === "email") await this.#close(view, "email", delivery.recipient);
+    else await this.#close(view, "print");
   }
 
   emailStep(billId: string) {

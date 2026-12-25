@@ -1326,6 +1326,13 @@ Si has cobrado de más, elige **Devolver** o **Dejar de propina** en **Cerrar me
 Al dejar de propina todo lo pagado de más, quedan registrados tu nombre y la hora.
 Cuando hayas resuelto todas las cuentas, elige **Cerrar mesa** de nuevo.
 
+Si los clientes han pagado justo lo que suma una cuenta con platos, pero sigue abierta, **Cerrar mesa** la muestra con
+**Ticket por imprimir**, o con **Ticket por emitir** si el ticket no va a una impresora. Elige
+**Cerrar mesa** en esa ventana para cerrar esas cuentas, emitir el ticket o la factura completa de cada una y
+cerrar la mesa. Si queda algún plato sin servir, la caja te pregunta por él cuando las cuentas ya están
+cerradas. Si un ticket no se puede imprimir, su cuenta se cierra igualmente, la caja te avisa y el
+ticket aparece en **Avisos** del panel.
+
 Si un cliente se va sin pagar, o los clientes se van antes de que se sirva nada, selecciona su
 cuenta, abre **⋮** y elige **Cerrar sin cobrar**. Muestra los platos de la cuenta
 en tres grupos, con sus totales: lo **Servido** queda en la cuenta; lo **Enviado** y lo que está

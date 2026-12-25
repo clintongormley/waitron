@@ -146,12 +146,14 @@ type FinishOverpaidSheet = (
   | { table: string; refunded?: string; canFinish: boolean; finish: () => void }
   | { handOverTitle: string }
 ) & {
+  /** Bills Finish closes itself, and what becomes of each one's document. */
+  closing?: { label: string; total: string; words: string }[];
   paid: { label: string; total: string; kept?: string }[];
   blocks: OverpaidBlock[];
   busy: boolean;
   reading: boolean;
   retry?: () => void;
-  error: string;
+  error: string | TemplateResult;
   close: () => void;
 };
 
@@ -186,6 +188,13 @@ export function finishOverpaidSheet(view: FinishOverpaidSheet): TemplateResult {
     <h2 class="sheet-title" slot="heading">${title}</h2>
     <div class="finish-overpaid-bills">
       ${"handOverTitle" in view ? nothing : refundOutcomeLine(view.refunded)}
+      ${view.closing?.map(
+        ({ label, total, words }) =>
+          html`<wt-menu-row
+            .label=${`${label} · ${formatMoney(total, currentLocale())}`}
+            .value=${words}
+          ></wt-menu-row>`,
+      )}
       ${view.paid.map(
         ({ label, total, kept }) =>
           html`<wt-menu-row

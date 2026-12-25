@@ -57,7 +57,7 @@ export function owing(bill: Pick<PartyBill, "status">): boolean {
 }
 
 /** The bill Finish table's refusal names: an open or placed one owing money first, then one paid
- * over its total, closed or not, then an open bill with nothing to pay on it, which may hold no
+ * over its total, closed or not, then an open bill with nothing left to pay, which may hold no
  * dish, and Finish does not wait for a bill with no dish (`billOwes`,
  * apps/server/src/party-close.ts); within each, a bill other than `shownId` first, as the bill on
  * screen is charged below. */
@@ -69,7 +69,10 @@ export function finishBlocker(
     (bill) => !bill.leftUnpaid && (owing(bill) || overpaidOf(bill) !== null),
   );
   const nothingToPay = (bill: PartyBill) =>
-    bill.status === "open" && !bill.hasPayments && isZeroDecimal(decimal(bill.total));
+    bill.status === "open" &&
+    isZeroDecimal(decimal(bill.outstanding)) &&
+    reservedOf(bill) === null &&
+    !(bill.reopened && bill.hasPayments);
   for (const tier of [
     unpaid.filter((bill) => overpaidOf(bill) === null && !nothingToPay(bill)),
     unpaid.filter((bill) => overpaidOf(bill) !== null),
@@ -250,6 +253,37 @@ export function canCloseRefundedZeroBill(bill: PartyBill, balance: BillBalance |
     !balance.payments.some((payment) =>
       payment.refunds.some((refund) => refund.state === "pending"),
     )
+  );
+}
+
+/** An open bill, not reopened, that no refund under way or money still held keeps from closing. */
+export function mayClosePaid(bill: PartyBill, balance: BillBalance | null): boolean {
+  return (
+    bill.status === "open" &&
+    !bill.reopened &&
+    !bill.cancelled &&
+    (!bill.hasPayments ||
+      !isZeroDecimal(decimal(bill.total)) ||
+      canCloseRefundedZeroBill(bill, balance)) &&
+    !balance?.payments.some(({ refunds }) => refunds.some(({ state }) => state === "pending"))
+  );
+}
+
+/** {@link mayClosePaid}, with dishes, all sent, and nothing to pay, give back or wait for: Finish
+ * table closes it. `balance` is undefined when it could not be read. */
+export function paidOpenBill(
+  bill: PartyBill,
+  balance: BillBalance | undefined,
+  { dishes, unsent }: { dishes: boolean; unsent: boolean },
+): boolean {
+  return (
+    dishes &&
+    !unsent &&
+    mayClosePaid(bill, balance ?? null) &&
+    [bill, balance ?? null].every(
+      (read) => overpaidOf(read) === null && reservedOf(read) === null,
+    ) &&
+    isZeroDecimal(decimal(leftToPay(bill)))
   );
 }
 

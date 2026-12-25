@@ -1334,6 +1334,13 @@ Si has cobrat de més, tria **Retorna** o **Conserva com a propina** a **Tanca l
 Quan conserves tot el que has cobrat de més com a propina, es registren el teu nom i l’hora.
 Quan cada compte estiga resolt, torna a triar **Tanca la taula**.
 
+Si els clients han pagat exactament el que suma un compte amb plats, però encara està obert, **Tanca la taula** el mostra amb
+**Tiquet per imprimir**, o amb **Tiquet per emetre** si el tiquet no va a una impressora. Tria
+**Tanca la taula** en eixa finestra per a tancar eixos comptes, emetre el tiquet o la factura completa de cada un i
+tancar la taula. Si queda algun plat per servir, la caixa t’ho pregunta quan els comptes ja estan
+tancats. Si un tiquet no es pot imprimir, el compte es tanca igualment, la caixa t’avisa i el
+tiquet apareix en **Avisos** del tauler.
+
 Si un client se’n va sense pagar, o els clients se’n van abans que se servisca res, selecciona el
 seu compte, obri **⋮** i tria **Tanca sense cobrar**. Mostra els plats del compte en tres grups, amb
 els totals: **Servit** es queda en el compte; **Enviat** i **En espera** se’n lleven. Si s’ha servit

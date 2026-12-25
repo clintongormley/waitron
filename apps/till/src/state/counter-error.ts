@@ -11,8 +11,9 @@ export type ExcessCause = "move" | "line" | "send" | "merge";
  * screen, with a second message when something else failed since. */
 export type CounterError =
   | StringKey
-  /** Once the order is gone, name what failed before explaining why. */
-  | { unprintedReceipt: StringKey; orderGone: boolean }
+  /** Once the order is gone, name what failed before explaining why. `after` is a refusal said first,
+   * so that neither hides the other. */
+  | { unprintedReceipt: StringKey; orderGone: boolean; after?: CounterError | undefined }
   /** `tableId`: the table a refusal names, for wording that names it; `bill`: the label of the
    * bill it names when that is not the bill on screen. */
   | {
