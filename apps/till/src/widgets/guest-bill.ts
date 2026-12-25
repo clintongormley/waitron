@@ -131,7 +131,7 @@ export class TillGuestBill extends LitElement {
       .rows {
         display: grid;
         grid-template-columns:
-          minmax(calc(var(--wt-space-6) - var(--wt-space-1)), max-content)
+          minmax(calc(var(--wt-space-4) + var(--wt-space-6) - var(--wt-space-1)), max-content)
           minmax(0, 1fr) auto;
       }
       .rows > * {

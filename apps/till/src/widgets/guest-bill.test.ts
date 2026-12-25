@@ -478,6 +478,19 @@ describe("till-guest-bill", () => {
     }
   });
 
+  it.each(["1", "10"])(
+    "keeps the quantity column at its least width, inside the row's padding, for %s of a counted dish",
+    async (quantity) => {
+      const el = await mount(view({ lines: [{ ...burger, quantity }], discounts: [] }));
+      const token = (name: string) => parseFloat(getComputedStyle(el).getPropertyValue(name));
+      const row = root(el).querySelector("[data-guest-row]")!;
+      const name = row.querySelector("[data-guest-name]")!;
+      expect(name.getBoundingClientRect().left - row.getBoundingClientRect().left).toBe(
+        token("--wt-space-4") + token("--wt-space-6") - token("--wt-space-1"),
+      );
+    },
+  );
+
   it.each(["[data-guest-skip]", "[data-guest-done]"])(
     "%s hands the bill back once",
     async (selector) => {
