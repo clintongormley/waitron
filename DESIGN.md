@@ -4236,6 +4236,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   No guest can use it yet. Until preparation is due to start, the paid order's page has one button
   in the bar at the foot of the screen (`wt-foot-button-bar`), **Cancel order** («Cancelar pedido»),
   outlined and lettered in the page's main colour, never filled. An order for **Now** has none.
+  An earlier refund made in Waitron does not take it away (the owner, 25 Dec 2026 11:12, "Land it, lift both next";
+  #7232).
   Pressing it asks "Cancel this order?" («¿Cancelar este pedido?») in bold in the same bar, above
   **Keep order** («Mantener pedido») and then **Yes, cancel order** («Sí, cancelar pedido»), both
   outlined. While it is sent, **Yes, cancel order** shows its spinner and **Keep order** is faded.
@@ -4253,9 +4255,10 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   after a refusal removes none of these lines. The focus goes to the question, then to the heading
   or the first button that is left. A paid order that is cancelled has the heading "Order cancelled"
   («Pedido cancelado»), its number, and **Back to menu** in the bar at the foot. It says nothing
-  about money until the card company answers; then "€23.00 refunded to your card" («Se han devuelto
-  23,00 € a tu tarjeta»). If the card company refuses, it says "The restaurant will return your
-  money." («El restaurante te devolverá el dinero.»), with a filled **Call +34 910 000 000** above
+  about money until the card company answers, not even about an earlier refund, which would read as
+  all of it; then "€23.00 refunded to your card" («Se han devuelto 23,00 € a tu tarjeta»), with an
+  earlier refund counted in. When all the money had already gone back, it shows the amount at once.
+  If the card company refuses, it says "The restaurant will return your money." («El restaurante te devolverá el dinero.»), with a filled **Call +34 910 000 000** above
   **Back to menu**; with no telephone number, the sentence stands alone. When SumUp already shows
   the whole payment refunded, the page says "€23.00 refunded to your card" instead, with no **Call**
   (not an owner decision; A1342, #7187). When the restaurant returns
