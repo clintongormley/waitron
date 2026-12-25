@@ -233,6 +233,20 @@ export function emergencyRefundTenders(tx: Transaction, saleIds: string[]) {
   );
 }
 
+/** A card refund not sent because the provider already listed the whole payment as returned. */
+const seenReturnedSql = (refund: SQL) =>
+  sql`(${refund}.state = 'failed' and ${refund}.provider_status is 'completed')`;
+
+/** One such refund marks the payment for good: a later failed attempt does not show the money is
+ * still there. */
+export function returnedElsewhere(tx: Transaction, tenderId: string): boolean {
+  return (
+    tx.all(sql`select 1 from tenders t
+      join refunds r on r.sale_id = t.sale_id and r.tender_id = t.id
+      where t.id = ${tenderId} and ${seenReturnedSql(sql`r`)} limit 1`).length > 0
+  );
+}
+
 export type PaymentRefund = RefundRow & { paymentId: string; emergencySource?: true };
 
 /** Every refund of these bill payments, oldest first: those given back from a payment before

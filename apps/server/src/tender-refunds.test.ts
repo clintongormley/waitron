@@ -17,6 +17,7 @@ import {
   deviceProfiles,
   devices,
   drawerOpens,
+  invoiceCorrections,
   invoiceSeries,
   printers,
   printJobs,
@@ -38,7 +39,7 @@ import {
 } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments } from "@waitron/payments";
-import { AppError, deviceOrigin, type ResourceIdentity } from "@waitron/shared";
+import { AppError, decimal, deviceOrigin, type ResourceIdentity } from "@waitron/shared";
 
 import { paymentRefunds } from "@waitron/payments/src/schema/payment-refunds.js";
 import { FakePaymentProvider } from "@waitron/payments/src/testing/fake-provider.js";
@@ -57,7 +58,7 @@ import {
 } from "./tender-refund-sends.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { runRefundFollowUp } from "./testing/card-follow-up.js";
-import type { RefundAnswer, RefundLookup } from "@waitron/payments";
+import type { CompletedRefunds, RefundAnswer, RefundLookup } from "@waitron/payments";
 import type { DeviceRequestConfig } from "./trading-context.js";
 
 import type { TenderRefundRequest } from "./tender-refund-types.js";
@@ -935,6 +936,96 @@ describe("settled-tender connected refund orchestration", () => {
         excludeRefs: [],
       },
     ]);
+  });
+  /** A card payment of 10.00 and `tip` for which the provider lists refunds of `amounts`. */
+  async function listed(
+    amounts: readonly string[],
+    tip = 0,
+    read: Partial<Extract<CompletedRefunds, { kind: "known" }>> | "unknown" | "throws" = {},
+  ) {
+    const { t, provider } = await connected(tip);
+    await store.db
+      .update(payments)
+      .set({ externalRef: "processor-1" })
+      .where(eq(payments.paymentRef, t.paymentRef));
+    provider.existingRefundRefs = async () => amounts.map((_, i) => `outside-${i}`);
+    const reads = vi.fn(async (processorRef: string): Promise<CompletedRefunds> => {
+      if (read === "throws") throw new Error("provider unavailable");
+      if (read === "unknown") return { kind: "unknown" };
+      return {
+        kind: "known",
+        processorRef,
+        captured: decimal(tip === 0 ? "10.00" : "11.00"),
+        refunds: amounts.map((amount, i) => ({
+          providerRefundRef: `outside-${i}`,
+          amount: decimal(amount),
+        })),
+        ...read,
+      };
+    });
+    Object.assign(provider, { lookupCompletedRefunds: reads });
+    return { t, provider, reads };
+  }
+  it.each([
+    ["one refund", ["10.00"], 0],
+    ["two refunds", ["4.00", "6.00"], 0],
+    ["a refund of the payment and one of its tip", ["10.00", "1.00"], 100],
+  ] as const)(
+    "sends nothing when the provider lists the whole payment returned by %s",
+    async (_name, amounts, tip) => {
+      const { t, provider, reads } = await listed(amounts, tip);
+      const result = await refundSettledTender(deps, cfg, t.saleId, request(t), operator());
+      expect(provider.refundCalls).toEqual([]);
+      expect(reads.mock.calls).toEqual([["processor-1"]]);
+      expect(await row(result.id)).toMatchObject({
+        state: "failed",
+        providerStatus: "completed",
+        providerRefundRef: null,
+        failedAt: AT,
+        completedAt: null,
+        sentAt: null,
+        sendCount: 0,
+      });
+      expect(await store.db.select().from(paymentRefunds)).toEqual([]);
+      expect(await store.db.select().from(drawerOpens)).toEqual([]);
+      expect(await store.db.select().from(printJobs)).toEqual([]);
+      expect(await store.db.select().from(invoiceCorrections)).toEqual([]);
+    },
+  );
+  it.each([
+    ["part of the payment returned", ["4.00"], 0, {}],
+    ["the payment returned without its tip", ["10.00"], 100, {}],
+    ["an unknown answer", ["10.00"], 0, "unknown"],
+    ["a failed read", ["10.00"], 0, "throws"],
+    ["another payment", ["10.00"], 0, { processorRef: "processor-2" }],
+    ["another captured amount", ["12.00"], 0, { captured: decimal("12.00") }],
+  ] as const)("sends when the provider answers with %s", async (_name, amounts, tip, read) => {
+    const { t, provider, reads } = await listed(amounts, tip, read);
+    provider.scriptNextRefund({ made: false, answer: LOST });
+    const result = await refundSettledTender(deps, cfg, t.saleId, request(t), operator());
+    expect(reads).toHaveBeenCalledTimes(1);
+    expect(provider.refundCalls).toHaveLength(1);
+    expect(await row(result.id)).toMatchObject({
+      state: "pending",
+      providerStatus: null,
+      refsBeforeSend: ["outside-0"],
+      sendCount: 1,
+    });
+  });
+  it("makes no second read when the provider lists no earlier refund", async () => {
+    const { t, provider, reads } = await listed([]);
+    await refundSettledTender(deps, cfg, t.saleId, request(t), operator());
+    expect(reads).not.toHaveBeenCalled();
+    expect(provider.refundCalls).toHaveLength(1);
+  });
+  it("asks the provider afresh for a later card refund of a payment seen returned", async () => {
+    const { t, provider } = await listed(["10.00"]);
+    const seen = await refundSettledTender(deps, cfg, t.saleId, request(t), operator());
+    expect(await row(seen.id)).toMatchObject({ state: "failed", providerStatus: "completed" });
+    provider.existingRefundRefs = async () => [];
+    const sent = await refundSettledTender(deps, cfg, t.saleId, request(t), operator());
+    expect(sent.state).toBe("completed");
+    expect(provider.refundCalls.map((call) => call.refundId)).toEqual([sent.id]);
   });
   it.each(["none", "unreachable", "ambiguous"] as const)(
     "loop lookup %s retains the reservation and never sends",

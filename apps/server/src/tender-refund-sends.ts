@@ -21,7 +21,14 @@ import {
   type RefundRefusalReason,
 } from "@waitron/payments";
 import { paymentRefunds } from "@waitron/payments/src/schema/payment-refunds.js";
-import { AppError, centsToDecimal, isAppError, jobOrigin } from "@waitron/shared";
+import {
+  AppError,
+  centsToDecimal,
+  compareDecimal,
+  isAppError,
+  jobOrigin,
+  sumDecimals,
+} from "@waitron/shared";
 import { raiseRefundOutcomeConflict, raiseTenderRefundConflict } from "./bill-refund-alerts.js";
 import {
   alertOrigin,
@@ -78,6 +85,8 @@ export async function refundRefused(tx: Transaction, deps: TenderRefundDeps): Pr
 /** What is known of a card refund, from which design §6b's table decides its outcome. */
 export type RefundEvidence =
   | { kind: "never_sent" }
+  /** The provider lists refunds adding up to the whole payment before this one was sent. */
+  | { kind: "already_returned" }
   | { kind: "answer"; answer: RefundAnswer; sendCount: number }
   | { kind: "lookup"; lookup: RefundLookup }
   | { kind: "attested"; outcome: "completed" | "failed" };
@@ -92,6 +101,7 @@ export type RefundEvidence =
 export function refundOutcome(evidence: RefundEvidence): RefundOutcome {
   switch (evidence.kind) {
     case "never_sent":
+    case "already_returned":
       return "failed";
     case "attested":
       return evidence.outcome;
@@ -317,6 +327,7 @@ async function recordOutcomeIn(
       ...attestationColumns(attestation),
       ...(outcome === "pending" ? {} : { nextRetryAt: null }),
       ...(providerRef === null ? {} : { providerRefundRef: providerRef, providerStatus: outcome }),
+      ...(evidence.kind === "already_returned" ? { providerStatus: "completed" } : {}),
       ...(outcome === "completed" ? { completedAt: now } : {}),
       ...(outcome === "failed" ? { failedAt: now } : {}),
     })
@@ -542,6 +553,29 @@ async function lookup(
     return { kind: "unreachable" };
   }
 }
+/** Any doubt answers false, so the refund is sent. */
+async function returnedInFull(
+  provider: PaymentProvider,
+  payment: typeof payments.$inferSelect,
+  signal: AbortSignal,
+): Promise<boolean> {
+  if (provider.lookupCompletedRefunds === undefined) return false;
+  const processorRef = payment.externalRef ?? payment.paymentRef;
+  try {
+    const found = await providerResult(signal, () =>
+      provider.lookupCompletedRefunds!(processorRef),
+    );
+    return (
+      found.kind === "known" &&
+      found.processorRef === processorRef &&
+      compareDecimal(found.captured, centsToDecimal(payment.amount)) === 0 &&
+      compareDecimal(sumDecimals(found.refunds.map((row) => row.amount)), found.captured) === 0
+    );
+  } catch {
+    signal.throwIfAborted();
+    return false;
+  }
+}
 async function send(
   deps: TenderRefundDeps,
   provider: PaymentProvider,
@@ -561,6 +595,8 @@ async function send(
         })
       : null;
   signal.throwIfAborted();
+  if (refs?.length && (await returnedInFull(provider, payment, signal)))
+    return recordOutcome(deps, refund.id, { kind: "already_returned" }, resolution);
   if (expired()) return read(deps.db, refund.id);
   // The reservation and send intent commit separately so no provider wait holds the venue writer.
   const stamped = await withTransaction(deps.db, async (tx) => {
