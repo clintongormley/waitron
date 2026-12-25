@@ -7,7 +7,9 @@ import {
   deviceOrigin,
   nodeId as brandNodeId,
   saleId as brandSaleId,
+  decimalToCents,
   type NodeId,
+  type SaleId,
 } from "@waitron/shared";
 import { createFakeAeat } from "@waitron/verifactu/testing";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
@@ -236,6 +238,80 @@ describe("reconcile — a sale filed with an earlier sale day", () => {
     expect((await reconcile(depsAgainstEmptyAeat(), { year: "2026", month: "04" })).checked).toBe(
       0,
     );
+  });
+});
+
+describe("reconcile — a refund by differences issued in a later month than its sale", () => {
+  it("looks the refund up under the sale's month, beside the sale", async () => {
+    const backend = new VerifactuBackend({
+      deploymentEnvironment: "production",
+      clock: steadyClock,
+      db: suite.db,
+    });
+    const receiptId = brandSaleId("b2222222-2222-4222-8222-222222222222");
+    const refundId = brandSaleId("b3333333-3333-4333-8333-333333333333");
+    const onOneRate = (sign: "" | "-") => ({
+      total: decimal(`${sign}12.10`),
+      vatBreakdown: [
+        { rate: decimal("21.00"), base: decimal(`${sign}10.00`), tax: decimal(`${sign}2.10`) },
+      ],
+    });
+    const issue = async (
+      id: SaleId,
+      invoiceNumber: number,
+      issuedAt: Date,
+      amounts: ReturnType<typeof onOneRate>,
+      correction?: { correctsSaleId: SaleId; operationDate: string },
+    ) =>
+      suite.db.transaction(async (tx) => {
+        await tx.insert(sales).values({
+          id,
+          source: "device",
+          deviceId: venue.deviceId,
+          nodeId: venue.nodeId,
+          seriesId: venue.seriesId,
+          invoiceNumber,
+          issuedAt: issuedAt.toISOString(),
+          issuedOffsetMinutes: 60,
+          total: decimalToCents(amounts.total),
+          vatBreakdown: amounts.vatBreakdown,
+          locale: "es",
+          invoiceLocales: ["es"],
+          fiscalBackend: "verifactu",
+          fiscalState: "recorded",
+          ...(correction !== undefined && {
+            correctsSaleId: correction.correctsSaleId,
+            correctionReason: "article_80" as const,
+          }),
+        });
+        const sale = {
+          origin: deviceOrigin(venue.deviceId),
+          nodeId: venue.nodeId,
+          saleId: id,
+          seriesId: venue.seriesId,
+          seriesCode: "A",
+          invoiceNumber,
+          issuedAt,
+          offsetMinutes: 60,
+          descriptionOfOperation: "Venta en establecimiento",
+          ...amounts,
+          counterparty: null,
+        };
+        if (correction === undefined) await backend.recordSale(tx, sale);
+        else await backend.recordCorrection(tx, sale, { ...correction, reason: "article_80" });
+      });
+    await issue(receiptId, 1, new Date("2026-11-30T20:00:00Z"), onOneRate(""));
+    await issue(refundId, 2, new Date("2026-12-01T10:00:00Z"), onOneRate("-"), {
+      correctsSaleId: receiptId,
+      operationDate: "2026-11-30",
+    });
+
+    const checked = async (month: string) =>
+      (await reconcile(depsAgainstEmptyAeat(), { year: "2026", month })).checked;
+    expect(await checked("11")).toBe(2);
+    // The control: the refund's own issue date does name December.
+    expect(await rowsMatchingPrefix("2026-12")).toBe(1);
+    expect(await checked("12")).toBe(0);
   });
 });
 

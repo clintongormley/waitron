@@ -1095,17 +1095,17 @@ describe("sales — a replacement corrective", () => {
     expect(row!.replacesOriginal).toBe(false);
   });
 
-  it("refuses a supply day on a corrective by differences", async () => {
-    const byDifferences = await captureError(() =>
-      insert({
-        invoiceNumber: 3,
-        total: -50,
-        correctsSaleId: originalSaleId,
-        supplyDay: "2026-02-28",
-      }),
+  it("stores a supply day on a corrective by differences", async () => {
+    const [row] = await insert({
+      invoiceNumber: 3,
+      total: -50,
+      correctsSaleId: originalSaleId,
+      supplyDay: "2026-02-28",
+    });
+    const [stored] = suite.db.all<{ supply_day: string | null }>(
+      sql`select supply_day from sales where id = ${row!.id}`,
     );
-    expect(isRefusal(byDifferences, CHECK_VIOLATION)).toBe(true);
-    expect(engineErrorMessage(byDifferences)).toMatch(/sales_supply_day_ck/);
+    expect(stored!.supply_day).toBe("2026-02-28");
   });
 
   it("stores a supply day on a replacement", async () => {
@@ -1209,16 +1209,12 @@ describe("sales — a restatement", () => {
     expect(checkFailed(error, "sales_restatement_ck")).toBe(true);
   });
 
-  it("stores a supply day on a restatement, and still refuses one on a correction by differences", async () => {
+  it("stores a supply day on a restatement", async () => {
     const id = await restate(targetId, { supplyDay: "2026-02-28" });
     const [stored] = suite.db.all<{ supply_day: string | null }>(
       sql`select supply_day from sales where id = ${id}`,
     );
     expect(stored!.supply_day).toBe("2026-02-28");
-    const byDifferences = await captureError(() =>
-      insert({ total: -50, correctsSaleId: targetId, supplyDay: "2026-02-28" }),
-    );
-    expect(checkFailed(byDifferences, "sales_supply_day_ck")).toBe(true);
   });
 
   it("chains target, first restatement, second restatement, then accepts a correction by differences", async () => {

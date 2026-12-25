@@ -25,7 +25,6 @@ export function seedReceiptCorrectionByDifferences(
       restatesSaleId: null,
       restatedTotal: null,
       restatedVatBreakdown: null,
-      supplyDay: null,
     }),
     (correction) => ({
       correctsSaleId: correction.correctsSaleId,
@@ -33,6 +32,7 @@ export function seedReceiptCorrectionByDifferences(
       ...(correction.rectifiesSaleId !== undefined && {
         rectifiesSaleId: correction.rectifiesSaleId,
       }),
+      ...(correction.operationDate !== undefined && { operationDate: correction.operationDate }),
     }),
   );
 }

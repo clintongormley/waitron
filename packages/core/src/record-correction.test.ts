@@ -2999,6 +2999,61 @@ describe("recordCorrection — a restatement, chosen when the receipt stays abov
     ]);
   });
 
+  it.each([
+    { name: "its issue day", operationDate: undefined, day: "2026-02-28" },
+    { name: "its own earlier sale day", operationDate: "2026-02-27", day: "2026-02-27" },
+  ])(
+    "stores and files the receipt's day, $name, on a later correction by differences and on the one issued again for it",
+    async ({ operationDate, day }) => {
+      const at = (iso: string) =>
+        fixedClock(() => ({
+          instant: new Date(iso),
+          offsetMinutes: 60,
+          confident: true,
+          confidence: "anchored",
+          anchorAgeSeconds: 0,
+        }));
+      const backend = new KeepsRequestsBackend(suite.db);
+      const { saleId: receiptId } = await sell(
+        backend,
+        nineEuroReceipt({ clock: at("2026-02-28T13:05:00+01:00"), operationDate }),
+      );
+
+      const { saleId } = await correct(backend, receiptId, {
+        ...credit("7.44", "-9.00"),
+        clock: at("2026-03-01T00:30:00+01:00"),
+      });
+      expect(await stored(saleId)).toMatchObject({ restatesSaleId: null, supplyDay: day });
+      expect(backend.requests).toEqual([
+        {
+          correctsSaleId: receiptId,
+          reason: "article_80",
+          rectifiesSaleId: receiptId,
+          operationDate: day,
+        },
+      ]);
+
+      const { saleId: again } = await correct(backend, receiptId, {
+        total: "0.00",
+        lines: [],
+        repeats: saleId,
+        clock: at("2026-03-05T10:00:00+01:00"),
+      });
+      expect(await stored(again)).toMatchObject({ restatesSaleId: null, supplyDay: day });
+      expect(backend.requests.at(-1)).toMatchObject({ repeats: saleId, operationDate: day });
+    },
+  );
+
+  it("stores and files no day of operation on a correction by differences issued the same day", async () => {
+    const backend = new KeepsRequestsBackend(suite.db);
+    const { saleId: receiptId } = await sell(backend, nineEuroReceipt());
+
+    const { saleId } = await correct(backend, receiptId, credit("7.44", "-9.00"));
+
+    expect((await stored(saleId)).supplyDay).toBeNull();
+    expect(backend.requests[0]).not.toHaveProperty("operationDate");
+  });
+
   it("files by differences a whole-invoice credit", async () => {
     const backend = new KeepsRequestsBackend(suite.db);
     const { saleId: receiptId } = await sell(backend, nineEuroReceipt());

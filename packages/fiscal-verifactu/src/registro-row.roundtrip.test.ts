@@ -166,29 +166,16 @@ describe("registro-row round-trip of the four AEAT rectificativa fields", () => 
     expect(row.fecha_operacion).not.toBeNull();
   });
 
-  it("refuses an operation date on an R1 by differences", () => {
+  it("round-trips an R1 by differences with its operation date", async () => {
     const built = buildAltaRecord({
       ...r1RestatementInput(),
       TipoRectificativa: "I",
       ImporteRectificacion: undefined,
     });
+    const row = await storeAndReadBack(built);
 
-    expect(() =>
-      toRegistroRow(built, {
-        origin: deviceOrigin(node.deviceId),
-        nodeId: node.nodeId,
-        sifId: node.sifId,
-        saleId: "unused" as never,
-        secuencia: 1,
-        offsetMinutes: 120,
-        entorno: "production",
-      }),
-    ).toThrow(
-      expect.objectContaining({
-        code: "fiscal.record_invalid",
-        params: { fields: ["FechaOperacion"], codes: ["UNSUPPORTED_FIELD"] },
-      }),
-    );
+    expect(fromRegistroRow(row)).toEqual(built);
+    expect(row.fecha_operacion).toBe("2026-07-18");
   });
 
   it("round-trips an F3 canje carrying FacturasSustituidas and Destinatarios", async () => {

@@ -858,7 +858,6 @@ const EXPECTED_CHECK_CONSTRAINTS = [
   "sales_restates_other_ck",
   "sales_restatement_ck",
   "sales_repeats_ck",
-  "sales_supply_day_ck",
   "sales_source_ck",
   "sales_source_device_ck",
   "reconciliation_runs_attempts_ck",

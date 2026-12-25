@@ -116,7 +116,8 @@ it.each([
 
 it.each([
   { name: "a full invoice for tickets (F3)", type: { TipoFactura: "F3" } },
-  { name: "a corrective by differences", type: { TipoFactura: "R5", TipoRectificativa: "I" } },
+  { name: "an R2 by differences", type: { TipoFactura: "R2", TipoRectificativa: "I" } },
+  { name: "an R3 by differences", type: { TipoFactura: "R3", TipoRectificativa: "I" } },
 ] as const)("refuses to store an operation date on $name", ({ type }) => {
   expect(() => altaRowWithOperationDate(type)).toThrow(
     expect.objectContaining({
@@ -125,6 +126,15 @@ it.each([
     }),
   );
 });
+
+it.each(["R1", "R4", "R5"] as const)(
+  "stores the operation date of an %s by differences",
+  (type) => {
+    const row = altaRowWithOperationDate({ TipoFactura: type, TipoRectificativa: "I" });
+
+    expect(row.fechaOperacion).toBe("2026-07-18");
+  },
+);
 
 it("stores the operation date of a replacement corrective (R5 by replacement)", () => {
   const row = altaRowWithOperationDate({
@@ -139,7 +149,6 @@ it("stores the operation date of a replacement corrective (R5 by replacement)", 
 it.each([
   { name: "an R2 by replacement", type: { TipoFactura: "R2", TipoRectificativa: "S" } },
   { name: "an R3 by replacement", type: { TipoFactura: "R3", TipoRectificativa: "S" } },
-  { name: "an R4 by differences", type: { TipoFactura: "R4", TipoRectificativa: "I" } },
 ] as const)("refuses to store an operation date on $name", ({ type }) => {
   expect(() =>
     altaRowWithOperationDate({

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "4e21c79e-f7be-45a1-bcb6-de20e8f607d0",
+  "id": "ddce61f2-6270-4543-bfb3-aa86a2d05079",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -11892,10 +11892,6 @@
         "sales_credit_ck": {
           "name": "sales_credit_ck",
           "value": "\"sales\".\"credits_sale_id\" is null or (\"sales\".\"corrects_sale_id\" is null and \"sales\".\"replaces_original\" = 0\n        and \"sales\".\"counterparty_tax_id\" is null and \"sales\".\"total\" < 0)"
-        },
-        "sales_supply_day_ck": {
-          "name": "sales_supply_day_ck",
-          "value": "\"sales\".\"supply_day\" is null or \"sales\".\"replaces_original\" = 1 or \"sales\".\"corrects_sale_id\" is null\n        or \"sales\".\"restates_sale_id\" is not null"
         },
         "sales_repeats_ck": {
           "name": "sales_repeats_ck",

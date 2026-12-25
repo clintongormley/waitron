@@ -737,7 +737,7 @@ export class VerifactuBackend implements FiscalBackend {
     const desglose = sale.vatBreakdown.map(toDetalleDesglose);
     const cuotaTotal = sumDecimals(sale.vatBreakdown.map((line) => line.tax));
     const fechaOperacion =
-      (replacesRefused || restated !== undefined) && operationDate !== undefined
+      operationDate !== undefined
         ? fechaOperacionFor(operationDate, sale.issuedAt, sale.offsetMinutes)
         : undefined;
 
