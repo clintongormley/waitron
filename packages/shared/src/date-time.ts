@@ -187,15 +187,24 @@ export function formatUpcomingMinute(
   { now = new Date(), timeZone }: DateDisplay = {},
 ): string {
   const { day, time } = calendarMinute(new Date(at), timeZone);
+  return `${formatUpcomingDay(day, locale, { now, timeZone })} ${time}`;
+}
+
+/** {@link formatUpcomingMinute}'s day alone, from a `YYYY-MM-DD` day. */
+export function formatUpcomingDay(
+  day: string,
+  locale: string,
+  { now = new Date(), timeZone }: DateDisplay = {},
+): string {
   const today = calendarMinute(now, timeZone).day;
+  if (day === today) return formatRelativeDay(0, locale);
   const nextYear = `${Number(today.slice(0, 4)) + 1}${today.slice(4)}`;
-  const date =
-    day === today
-      ? formatRelativeDay(0, locale)
-      : day < nextYear
-        ? formatBusinessDate(day, locale)
-        : `${formatWeekday(day, locale, "short")} ${formatAbsoluteDate(day, locale)}`;
-  return `${date} ${time}`;
+  return day < nextYear ? formatBusinessDate(day, locale) : formatWeekdayDate(day, locale);
+}
+
+/** A `YYYY-MM-DD` day with its short weekday and its year. */
+export function formatWeekdayDate(day: string, locale: string): string {
+  return `${formatWeekday(day, locale, "short")} ${formatAbsoluteDate(day, locale)}`;
 }
 
 export function formatRecentDate(

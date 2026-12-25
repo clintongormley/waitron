@@ -1,0 +1,90 @@
+import { css, html, nothing, type TemplateResult } from "lit";
+import { formatAbsoluteDate, formatMoney } from "@waitron/shared";
+import { bookingPaymentWords, type BookingPaymentWords } from "./i18n/booking-payment-strings.js";
+
+/** What a booking's payment line reads of the payment. */
+export interface BookingPaymentFacts {
+  kind: "ticket" | "full";
+  purpose: "deposit" | "advance";
+  invoiceNumber: string;
+  total: string;
+  issuedOn: string;
+  outcome: { kind: "kept" | "given_back"; on: string } | null;
+  usedOn: { table: string | null } | null;
+}
+
+/** For a shadow root that draws {@link paymentLines} itself. */
+export const paymentLineStyles = css`
+  [part="booking-payment-line"] {
+    display: block;
+    color: var(--wt-color-text-muted);
+    font-size: var(--wt-font-size-sm);
+  }
+  [part="booking-payment-word"] {
+    white-space: nowrap;
+  }
+`;
+
+function words(locale: string): BookingPaymentWords {
+  const language = locale.toLowerCase().split("-")[0]!;
+  return Object.hasOwn(bookingPaymentWords, language)
+    ? bookingPaymentWords[language as keyof typeof bookingPaymentWords]
+    : bookingPaymentWords.en;
+}
+
+/** Each number, amount and date is kept whole, so the line breaks only between them. `href` makes
+ * the document's number a link. */
+export function paymentLine(
+  payment: BookingPaymentFacts,
+  locale: string,
+  href?: string,
+): TemplateResult {
+  const said = words(locale);
+  const parts: Record<string, string | TemplateResult> = {
+    purpose: said[`payment.purpose_${payment.purpose}`],
+    kind: said[payment.kind === "full" ? "payment.full_invoice" : "payment.receipt"],
+    number: href
+      ? html`<a href=${href} part="table-text-link">${payment.invoiceNumber}</a>`
+      : payment.invoiceNumber,
+    amount: formatMoney(payment.total, locale),
+    date: formatAbsoluteDate(payment.issuedOn, locale),
+  };
+  const pieces = said["payment.line"].split(/(\{\w+\})/);
+  return html`${pieces.map((piece) => {
+    const name = /^\{(\w+)\}$/.exec(piece)?.[1];
+    if (name === undefined) return piece;
+    if (name === "purpose") return parts[name];
+    return html`<span class="whole" part="booking-payment-word">${parts[name]}</span>`;
+  })}`;
+}
+
+/** What became of the payment, or null while it still waits. */
+export function paymentState(payment: BookingPaymentFacts, locale: string): string | null {
+  const said = words(locale);
+  if (payment.usedOn !== null) {
+    const { table } = payment.usedOn;
+    return table === null
+      ? said["payment.state_on_bill"]
+      : said["payment.state_on_table_bill"].replace("{table}", () => table);
+  }
+  const { outcome } = payment;
+  if (outcome === null) return null;
+  if (outcome.kind === "kept") return said["payment.state_kept"];
+  return said["payment.state_given_back"].replace("{date}", () =>
+    formatAbsoluteDate(outcome.on, locale),
+  );
+}
+
+/** The payments, each with what became of it under it: parts, which whoever draws them styles. */
+export function paymentLines<T extends BookingPaymentFacts>(
+  payments: readonly T[],
+  locale: string,
+  href?: (payment: T) => string | undefined,
+): TemplateResult[] {
+  return payments.map((payment) => {
+    const state = paymentState(payment, locale);
+    return html`<span part="booking-payment-line"
+        >${paymentLine(payment, locale, href?.(payment))}</span
+      >${state === null ? nothing : html`<span part="booking-payment-line">${state}</span>`}`;
+  });
+}

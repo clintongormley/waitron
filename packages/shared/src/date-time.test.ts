@@ -19,7 +19,9 @@ import {
   formatMonthInSentence,
   formatMonthTitle,
   formatTimeRange,
+  formatUpcomingDay,
   formatUpcomingMinute,
+  formatWeekdayDate,
   formatRecentDate,
   formatRecentMinute,
   formatZoneName,
@@ -332,5 +334,15 @@ describe("a visit to come", () => {
   it("reads an instant in the venue's zone", () => {
     expect(formatUpcomingMinute("2026-12-24T22:45:00Z", "en-GB", options)).toBe("Today 23:45");
     expect(formatUpcomingMinute("2026-12-24T23:15:00Z", "en-GB", options)).toBe("Fri 25 Dec 00:15");
+  });
+
+  it("names a day of its own by the same rule", () => {
+    const shown = (day: string) => formatUpcomingDay(day, "en-GB", options);
+    expect([shown("2026-12-24"), shown("2027-01-09"), shown("2027-12-24")]).toEqual([
+      "Today",
+      "Sat 9 Jan",
+      "Fri 24 Dec 2027",
+    ]);
+    expect(formatWeekdayDate("2027-01-09", "en-GB")).toBe("Sat 9 Jan 2027");
   });
 });
