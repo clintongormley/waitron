@@ -37,6 +37,7 @@ import { storedExtraLabel, trimQuantity } from "../widgets/dish-format.js";
 import { savedDishChoices } from "../widgets/option-snapshot.js";
 import type { PayLine, PayRefusal } from "../widgets/bill-pay-dialog.js";
 import type { ItemsPart } from "./pay-for-items.js";
+import { isListed } from "./sent-panel.js";
 import { apartInSetMenus, tabLineHeldDiscountIds, tabLinePortionKey } from "./portion-groups.js";
 import { discountsOf } from "./discount-check-words.js";
 
@@ -523,6 +524,8 @@ export const setMenuOfRow = ({
   quantity,
 }: PayLine): NonNullable<PayLine["setMenu"]> => ({ lineId, name, total, quantity });
 
+/** The rows of Pay, Items. A dish taken off at no charge is not one ({@link isListed}), or picking
+ * every other dish would not count as the whole bill. */
 export function itemsPayLines(
   lines: readonly TabLine[],
   name: (line: TabLine) => string,
@@ -541,8 +544,13 @@ export function itemsPayLines(
       compareDecimal(owedOn.get(line.id)!, decimal("0")) === 0,
     ]);
   const menus = new Set(setMenus?.setMenus.map(({ lineId }) => lineId));
+  const inSetMenu = new Set(setMenus?.dishes.map(({ lineId }) => lineId));
+  const lineOf = new Map(lines.map((line) => [line.id, line]));
   return withOwed(
-    setMenuPayLines(lines, name, setMenus, heldKey).filter(({ lineId }) => !menus.has(lineId)),
+    setMenuPayLines(lines, name, setMenus, heldKey).filter(
+      ({ lineId, total }) =>
+        !menus.has(lineId) && isListed(lineOf.get(lineId)!, decimal(total), inSetMenu),
+    ),
   );
 
   function withOwed(rows: PayLine[]): PayLine[] {

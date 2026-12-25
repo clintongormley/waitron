@@ -2,7 +2,7 @@ import type { BillSetMenuState, Decimal } from "@waitron/shared";
 import { decimal, shareByWeight, subtractDecimal } from "@waitron/shared";
 import { html, type TemplateResult } from "lit";
 import type { TabLine } from "../api/kitchen-api.js";
-import { cancelledFree } from "../state/sent-panel.js";
+import { isListed, listedQuantity } from "../state/sent-panel.js";
 import { shareAmong } from "../state/sent-portions.js";
 import { type SentRow, push } from "../state/sent-sections.js";
 import { together, type CoursePrice, type TableSetMenuBill } from "../state/table-set-menu-bill.js";
@@ -90,16 +90,12 @@ export function sentFallbackRows<T extends { members: readonly TabLine[]; each: 
   const known = Boolean(display?.menus.length);
   const charges = new Set(known ? setMenus?.setMenus.map(({ lineId }) => lineId) : []);
   const inSetMenu = new Set(setMenus?.dishes.map(({ lineId }) => lineId));
-  const leftOf = ({ id, quantity, cancelledQuantity = "0" }: TabLine, charge: Decimal) =>
-    cancelledFree(id, charge, inSetMenu)
-      ? subtractDecimal(decimal(quantity), decimal(cancelledQuantity))
-      : decimal(quantity);
   return groups
     .filter(({ members }) => !members.some(({ id }) => charges.has(id)))
     .map((group) => ({
       ...group,
       // A set menu's dish can share its group with an identical one outside the menu.
-      members: group.members.filter((dish) => Number(leftOf(dish, group.each)) > 0),
+      members: group.members.filter((dish) => isListed(dish, group.each, inSetMenu)),
     }))
     .filter(({ members }) => members.length > 0)
     .map((group) => {
@@ -109,7 +105,7 @@ export function sentFallbackRows<T extends { members: readonly TabLine[]; each: 
       const view = course && coursePriceView(course);
       return {
         ...group,
-        left: leftOf(group.members[0]!, group.each),
+        left: listedQuantity(group.members[0]!, group.each, inSetMenu),
         ...(view && { price: html`<span ?data-in-menu=${view.inMenu}>${view.price}</span>` }),
         unsent: group.members.some(
           (line) => line.groupId === null && line.sentAt === null && line.state === null,

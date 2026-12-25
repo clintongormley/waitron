@@ -31,6 +31,7 @@ import { readOrderRevision } from "./working-order-context.js";
 import { splitLinesWithinOrder } from "./working-order-transfer.js";
 import { moveDishes } from "./testing/bill-action-fixture.js";
 import { takeBillPayment } from "./testing/bill-payment-fixture.js";
+import { cancelItemForTest } from "./testing/cancel-line.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
 import { commandFor, inTx, seatWithNoAllergies, type PartyVenue } from "./testing/party-venue.js";
@@ -1153,5 +1154,60 @@ describe("Pay for items of a dish that joined a set menu while its printed bill 
     expect(filedSince(before)).toEqual([]);
     expect(openReopenings(bill)).toHaveLength(1);
     expect(openReopenings(paidFor)).toEqual([]);
+  });
+});
+
+describe("a dish taken off a reopened bill at 0.00 beside a Daily", () => {
+  /** A Daily of Soup and Hake (14.00), a Flan (5.00) and a Water printed and reopened, the Water
+   * taken off and kept at no charge. */
+  async function withoutWater(): Promise<Bill> {
+    const bill = await served(await billWith(["Soup", "Hake"], ["Flan", "Water"]));
+    await printed(bill);
+    await reopened(bill);
+    const [water] = await venue.db
+      .select()
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.id, await specLineId(spec, bill.tabId, "Water")));
+    await inTx(venue, (tx) => cancelItemForTest(tx, venue.cfg, bill.tabId, water!.lineNo));
+    expect(await inTx(venue, (tx) => storedOrderTotal(tx, bill.tabId))).toBe("19.00");
+    return bill;
+  }
+
+  const payWhole = (billId: string, amount: string) =>
+    takeBillPayment(
+      specDeps(spec),
+      venue.cfg,
+      billId,
+      {
+        submissionId: randomUUID(),
+        kind: "share",
+        shareOf: 1,
+        method: "cash",
+        tendered: amount,
+        applied: amount,
+        tip: "0.00",
+      },
+      venue.operator,
+    );
+
+  const statusOf = async (billId: string) =>
+    (await venue.db.select().from(workingOrders).where(eq(workingOrders.id, billId)))[0]!.status;
+
+  it("the whole bill is the Daily and the Flan, paid once", async () => {
+    const bill = await withoutWater();
+    await payWhole(bill.tabId, "19.00");
+    expect(await statusOf(bill.tabId)).toBe("settled");
+    await expect(payWhole(bill.tabId, "19.00")).rejects.toMatchObject({
+      code: "working_order.not_open",
+    });
+  });
+
+  it("the Daily's dishes paid for leave exactly the Flan", async () => {
+    const bill = await withoutWater();
+    const newBill = await ROUTES["Pay for items"](bill, ["Soup", "Hake"]);
+    expect(await inTx(venue, (tx) => storedOrderTotal(tx, newBill))).toBe("14.00");
+    expect(await inTx(venue, (tx) => storedOrderTotal(tx, bill.tabId))).toBe("5.00");
+    await payWhole(bill.tabId, "5.00");
+    expect(await statusOf(bill.tabId)).toBe("settled");
   });
 });

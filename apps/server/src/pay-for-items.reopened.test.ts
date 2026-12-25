@@ -3,9 +3,23 @@ import { sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { decimal, decimalToCents } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
-import { inTx, seatedWith, send, statusOf, type Answer } from "./testing/bill-venue.js";
-import { CANCEL_REASON, cancelItemHttp, reasonIdOf } from "./testing/cancel-line.js";
+import { holdTenPercent } from "./testing/bill-discounts.js";
+import {
+  cashPayment,
+  inTx,
+  seatedWith,
+  send,
+  statusOf,
+  type Answer,
+} from "./testing/bill-venue.js";
+import {
+  CANCEL_REASON,
+  COMP_BILL_REASON,
+  cancelItemHttp,
+  reasonIdOf,
+} from "./testing/cancel-line.js";
 import { credit, provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import * as fixture from "./testing/split-after-print-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
@@ -91,9 +105,9 @@ describe("Pay for items on a reopened bill", () => {
 });
 
 describe("Pay for items on a printed bill a reopening took a dish wholly off", () => {
-  /** Tarta, Octopus and Croquettes printed; reopened, the Croquettes taken wholly off and kept on
-   * the bill at no charge, and printed again. */
-  async function printedWithoutCroquettes(): Promise<Party & { receiptId: string }> {
+  /** Tarta, Octopus and Croquettes printed; reopened, and the Croquettes taken wholly off and kept
+   * on the bill at no charge. */
+  async function reopenedWithoutCroquettes(): Promise<Party & { receiptId: string }> {
     const party = await printedAndReopened("Tarta", "Octopus", "Croquettes");
     const croquettes = (await fixture.dishesOf(venue, party.tabId)).find(
       (line) => line.name === "Croquettes",
@@ -109,10 +123,68 @@ describe("Pay for items on a printed bill a reopening took a dish wholly off", (
         { reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)) },
       ),
     );
+    return party;
+  }
+
+  /** {@link reopenedWithoutCroquettes}, printed again. */
+  async function printedWithoutCroquettes(): Promise<Party & { receiptId: string }> {
+    const party = await reopenedWithoutCroquettes();
     ok(await fixture.printReopened(venue, party.tabId));
     expect(await statusOf(venue, party.tabId)).toBe("placed");
     return party;
   }
+
+  const received = (billId: string) =>
+    venue.db.all<{ applied: number }>(
+      sql`select applied from bill_payments where working_order_id = ${billId} and state = 'received'`,
+    );
+
+  // The dish taken off is worth 10.00, so a total that still held it would differ in every case.
+  it.each([
+    { discount: "no discount", percent: false, whole: "38.00", octopus: "20.00", rest: "18.00" },
+    {
+      discount: "10% off the bill",
+      percent: true,
+      whole: "34.20",
+      octopus: "18.00",
+      rest: "16.20",
+    },
+  ])(
+    "with $discount, the whole bill is every dish left, paid once, and one dish paid leaves exactly the rest",
+    async ({ percent, whole, octopus, rest }) => {
+      const reopened = async () => {
+        const party = await reopenedWithoutCroquettes();
+        if (percent) {
+          const reason = await inTx(venue, (tx) => reasonIdOf(tx, COMP_BILL_REASON));
+          await holdTenPercent(venue, reason, party.tabId);
+        }
+        return party;
+      };
+      const outstanding = async (billId: string) =>
+        (await fixture.balanceOf(venue, billId)).json.outstanding;
+
+      const atOnce = await reopened();
+      expect(await outstanding(atOnce.tabId)).toBe(whole);
+      ok(await cashPayment(venue, venue.cookie, atOnce.tabId, whole));
+      expect(await statusOf(venue, atOnce.tabId)).toBe("settled");
+      expect(received(atOnce.tabId)).toEqual([{ applied: decimalToCents(decimal(whole)) }]);
+      const again = await cashPayment(venue, venue.cookie, atOnce.tabId, whole);
+      expect(again.status, JSON.stringify(again.json)).toBe(409);
+      expect(received(atOnce.tabId)).toHaveLength(1);
+
+      const inTwo = await reopened();
+      const paid = await payForItems(inTwo, [await lineOf(inTwo.tabId, "Octopus")], octopus);
+      ok(paid);
+      expect(await dishNames(paid.json.billId as string)).toEqual(["Octopus"]);
+      expect(await outstanding(inTwo.tabId)).toBe(rest);
+      ok(await cashPayment(venue, venue.cookie, inTwo.tabId, rest));
+      expect(await statusOf(venue, inTwo.tabId)).toBe("settled");
+      expect([...received(paid.json.billId as string), ...received(inTwo.tabId)]).toEqual([
+        { applied: decimalToCents(decimal(octopus)) },
+        { applied: decimalToCents(decimal(rest)) },
+      ]);
+    },
+  );
 
   it("does not offer, move or leave behind the dish taken off", async () => {
     const party = await printedWithoutCroquettes();
