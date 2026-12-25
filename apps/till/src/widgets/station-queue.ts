@@ -19,7 +19,7 @@ import { classifyBand, conjunctionList, type StationColour } from "@waitron/shar
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { nutritionIconStyles } from "./nutrition-icons.js";
 import { kitchenCard, kitchenCardStyles, kitchenOrderNote } from "./kitchen-card.js";
-import { dishLine, stationWorkLabel } from "./dish-format.js";
+import { dishLine, dishLineParts, stationWorkLabel, type DishLineParts } from "./dish-format.js";
 import {
   type CourseSection,
   type KitchenCard,
@@ -47,8 +47,6 @@ import {
   heldPart,
   kitchenBoardStyles,
   kitchenDishName,
-  kitchenDishParts,
-  type KitchenDishParts,
   measureBoard,
   overviewList,
 } from "./kitchen-board-parts.js";
@@ -927,7 +925,7 @@ export class TillStationQueue extends LitElement {
     members: StationQueueItem[],
     steps: boolean,
     state: TemplateResult | typeof nothing,
-    parts: KitchenDishParts,
+    parts: DishLineParts,
   ): TemplateResult {
     const [item] = members as [StationQueueItem, ...StationQueueItem[]];
     const move = item.lastMove;
@@ -982,7 +980,7 @@ export class TillStationQueue extends LitElement {
 
   /** The name is the server-resolved kitchen label and is rendered as sent. */
   #dishParts(item: StationQueueItem, portions: number) {
-    return kitchenDishParts(
+    return dishLineParts(
       portions === 1 ? item : { ...item, quantity: String(portions) },
       item.name,
     );

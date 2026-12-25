@@ -31,7 +31,6 @@ export type LateSendPurpose = "send" | "save" | "extras" | "stored";
 export interface LateSendDish extends DishUnit {
   quantity: string;
   name: string;
-  soldInEach?: boolean;
   /** The extras a change adds to the dish, by name; absent on a dish asked about itself. */
   extras?: readonly string[];
 }
@@ -248,7 +247,7 @@ export class TillLateSendDialog extends LitElement {
           ${dishes.map(
             (dish) =>
               html`<li>
-                ${dishQuantityText(dish.name, dish.quantity, dish.soldInEach ? undefined : dish)}${dish.extras?.length ? ` + ${dish.extras.join(", ")}` : ""}
+                ${dishQuantityText(dish.name, dish.quantity, dish)}${dish.extras?.length ? ` + ${dish.extras.join(", ")}` : ""}
               </li>`,
           )}
         </ul>`;

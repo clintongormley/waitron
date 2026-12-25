@@ -51,7 +51,7 @@ describe("till-table-order-screen: last-added saved-line identity", () => {
         await weigh.updateComplete;
         weigh
           .shadowRoot!.querySelector("till-numeric-pad")!
-          .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "0.375" } }));
+          .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "1.375" } }));
         await weigh.updateComplete;
         await userEvent.click(weigh.shadowRoot!.querySelector<HTMLElement>("wt-button.add")!);
         await el.updateComplete;
@@ -71,11 +71,13 @@ describe("till-table-order-screen: last-added saved-line identity", () => {
         expect(draft.lastAdded).toBe(replacement);
         expect(bar(el)?.checkVisibility() ?? false).toBe(drawn);
         if (drawn) {
-          expect(bar(el)?.textContent).toContain("375\u00a0g");
+          expect(bar(el)?.textContent).toContain(
+            locale === "es" ? "1,375\u00a0kg" : "1.375\u00a0kg",
+          );
           expect(bar(el)?.textContent).toContain("Ham 1.5, 2 small");
           expect(lastAddedStepper(bar(el)!)).toBeNull();
         } else expect(el.shadowRoot!.querySelector("till-last-added")).toBeNull();
-        expect(draft.lines[0]!.quantity).toBe("0.375");
+        expect(draft.lines[0]!.quantity).toBe("1.375");
         expect(draft.lines).toEqual([replacement]);
         expect(draft.dirty).toBe(false);
       });

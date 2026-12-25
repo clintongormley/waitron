@@ -13,7 +13,7 @@ afterEach(() => {
 
 const dishes = [
   { quantity: "2.000", name: "Omelette", unitName: null },
-  { quantity: "1.000", name: "Steak", unitName: { en: "each" }, soldInEach: true },
+  { quantity: "1.000", name: "Steak" },
 ];
 
 async function mount(props: Partial<TillLateSendDialog>, locale = "en-GB") {
@@ -150,7 +150,7 @@ describe("till-late-send-dialog", () => {
 
   it("shows a dish sold by weight with its unit", async () => {
     const { el } = await mount({
-      dishes: [{ quantity: "0.320", name: "Ham", unitName: { en: "kg" }, soldInEach: false }],
+      dishes: [{ quantity: "0.320", name: "Ham", unitName: { en: "kg" } }],
       periodNames: ["Lunch"],
       purpose: "send",
     });

@@ -34,11 +34,10 @@ import {
   heldPart,
   kitchenBoardStyles,
   kitchenDishName,
-  kitchenDishParts,
-  type KitchenDishParts,
   measureBoard,
   overviewList,
 } from "./kitchen-board-parts.js";
+import { dishLineParts, type DishLineParts } from "./dish-format.js";
 import { kitchenAllergyBlock, kitchenAllergyStyles } from "./kitchen-allergy-block.js";
 import { kitchenCard, kitchenCardStyles, kitchenOrderNote } from "./kitchen-card.js";
 import { queueCrossRefs } from "./queue-crossrefs.js";
@@ -318,13 +317,8 @@ export class TillPassBoard extends LitElement {
     const dishes = this.#rowsOf(view).map((members) => {
       const row = members[0]!;
       const { item } = row;
-      const parts = kitchenDishParts(
-        {
-          quantity: members.length === 1 ? item.qty : String(members.length),
-          unitName: item.unitName,
-          hardwareUnit: item.hardwareUnit,
-          soldInEach: item.soldInEach,
-        },
+      const parts = dishLineParts(
+        { ...item, quantity: members.length === 1 ? item.qty : String(members.length) },
         item.name,
       );
       return { row, parts };
@@ -379,7 +373,7 @@ export class TillPassBoard extends LitElement {
     });
   }
 
-  #item(view: ItemView, parts: KitchenDishParts): TemplateResult {
+  #item(view: ItemView, parts: DishLineParts): TemplateResult {
     const { item } = view;
     const held = item.phase === "held";
     return html`<li

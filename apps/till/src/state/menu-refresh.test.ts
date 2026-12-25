@@ -535,6 +535,7 @@ describe("refreshBasket", () => {
     precision: 3,
     hardwareUnit: "kg" as const,
   };
+  const inKg = "burger\u00a02\u00a0kg";
   const portion = {
     id: "unit-portion",
     staffName: "Staff unit",
@@ -701,13 +702,7 @@ describe("refreshBasket", () => {
     };
     const outcome = refreshBasket([line], [byWeight], live);
     expect(outcome.changed).toEqual([
-      {
-        lineNo: 1,
-        name: "burger\u00a02\u00a0kg",
-        from: "9.00",
-        to: "8.00",
-        units: { from: unit, to: kg },
-      },
+      { lineNo: 1, name: inKg, from: "9.00", to: "8.00", units: { from: unit, to: kg } },
     ]);
     expect(outcome.blocked).toEqual([{ lineNo: 1, name: "cheese", reason: "extra_removed" }]);
     expect(outcome.adopted.get(0)!.extras).toEqual([cheese]);
@@ -717,13 +712,7 @@ describe("refreshBasket", () => {
     const line = lineOf(burger, "v1", { quantity: "2" });
     const outcome = refreshBasket([line], [{ ...burger, unit: kg }], live);
     expect(outcome.changed).toEqual([
-      {
-        lineNo: 1,
-        name: "burger\u00a02\u00a0kg",
-        from: "9.00",
-        to: "9.00",
-        units: { from: unit, to: kg },
-      },
+      { lineNo: 1, name: inKg, from: "9.00", to: "9.00", units: { from: unit, to: kg } },
     ]);
   });
 
@@ -736,13 +725,7 @@ describe("refreshBasket", () => {
     });
     const outcome = refreshBasket([line], [{ ...burger, unit: kg }], live);
     expect(outcome.changed).toEqual([
-      {
-        lineNo: 1,
-        name: "burger\u00a02\u00a0kg",
-        from: "9.00",
-        to: "9.00",
-        units: { from: unit, to: kg },
-      },
+      { lineNo: 1, name: inKg, from: "9.00", to: "9.00", units: { from: unit, to: kg } },
     ]);
   });
 
@@ -750,13 +733,7 @@ describe("refreshBasket", () => {
     const line = lineOf(burger, "v1", { quantity: "2" });
     const outcome = refreshBasket([line], [{ ...burger, unit: kg, unitPrice: "8.00" }], live);
     expect(outcome.changed).toEqual([
-      {
-        lineNo: 1,
-        name: "burger\u00a02\u00a0kg",
-        from: "9.00",
-        to: "8.00",
-        units: { from: unit, to: kg },
-      },
+      { lineNo: 1, name: inKg, from: "9.00", to: "8.00", units: { from: unit, to: kg } },
     ]);
     expect(outcome.adopted.get(0)!.product.unitPrice).toBe("8.00");
   });

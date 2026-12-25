@@ -83,11 +83,12 @@ it("splits a counted or measured kitchen label without changing its words", () =
   setLocale("es-ES");
   expect(
     dishLineParts({ quantity: "2.000", unitName: { es: "pc" }, soldInEach: true }, "Croquette"),
-  ).toEqual({ quantity: "2 ×", name: "Croquette", unit: false });
+  ).toEqual({ quantity: "2 ×", name: "Croquette", unit: false, ownUnit: false });
   expect(dishLineParts({ quantity: "0.500", unitName: { es: "kg" } }, "Octopus")).toEqual({
     quantity: "0,5 kg",
     name: "Octopus",
     unit: true,
+    ownUnit: false,
   });
 });
 
@@ -210,6 +211,7 @@ it.each([
     quantity: amount,
     name: "Ham",
     unit: true,
+    ownUnit: hardwareUnit != null,
   });
   expect(dishLine({ quantity: "0.500", ...measured }, "Ham")).toBe(`${amount} Ham`);
   expect(kitchenExtraLabel(extra)).toBe(`${amount} Ham`);

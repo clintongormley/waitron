@@ -158,8 +158,11 @@ export function dishLineParts(
     quantity: formatQuantityName(amount, "", unit).trimEnd(),
     name,
     unit: unit !== "",
+    ownUnit: unit !== "" && line.hardwareUnit != null,
   };
 }
+
+export type DishLineParts = ReturnType<typeof dishLineParts>;
 
 export function dishLine(line: Parameters<typeof dishLineParts>[0], name: string): string {
   return `${dishLineParts(line, name).quantity} ${name}`;
@@ -169,10 +172,7 @@ export function kitchenExtraLabel(
   extra: DishUnit & { name: string; perDish?: number; amount?: string },
 ): string {
   if (extra.amount !== undefined && extra.unitName !== undefined)
-    return dishLine(
-      { quantity: extra.amount, unitName: extra.unitName, hardwareUnit: extra.hardwareUnit },
-      extra.name,
-    );
+    return dishLine({ ...extra, quantity: extra.amount }, extra.name);
   return extra.perDish !== undefined && extra.perDish > 1
     ? formatQuantityName(String(extra.perDish), extra.name)
     : extra.name;
@@ -203,12 +203,7 @@ export function extraLine(
     return kitchenExtraLabel({ name: extra.name, perDish: extra.perDish });
   return extra.amountPerDish === undefined
     ? extra.name
-    : kitchenExtraLabel({
-        name: extra.name,
-        amount: extra.amountPerDish,
-        unitName: extra.unitName,
-        hardwareUnit: extra.hardwareUnit,
-      });
+    : kitchenExtraLabel({ ...extra, amount: extra.amountPerDish });
 }
 
 export function storedExtraLabel(

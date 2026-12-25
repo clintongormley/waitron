@@ -25,7 +25,7 @@ import {
 import type { ColumnKey } from "../state/kitchen-columns.js";
 import type { OverviewRow } from "../state/kitchen-overview.js";
 import { nutritionIcons } from "./nutrition-icons.js";
-import { dishLineParts, kitchenExtraLabel, quantityText } from "./dish-format.js";
+import { kitchenExtraLabel, quantityText, type DishLineParts } from "./dish-format.js";
 import { kitchenNoteLine, quantityCell, quantitySizerStyles, rowQuantity } from "./row-text.js";
 import { kitchenExtraLine, kitchenExtraStyles } from "./kitchen-extra.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
@@ -645,22 +645,15 @@ export function heldPart(count: number): TemplateResult {
   </h3>`;
 }
 
-export type KitchenDishParts = ReturnType<typeof kitchenDishParts>;
-
-export function kitchenDishParts(line: Parameters<typeof dishLineParts>[0], name: string) {
-  const parts = dishLineParts(line, name);
-  return { ...parts, ownUnit: parts.unit && line.hardwareUnit != null };
-}
-
 /** The amounts a card's quantity column makes room for: a count, or an amount in Waitron's own unit,
  * kept whole. */
-export const cardQuantities = (dishes: readonly KitchenDishParts[]): string[] =>
+export const cardQuantities = (dishes: readonly DishLineParts[]): string[] =>
   dishes.map(({ quantity, unit, ownUnit }) =>
     unit && !ownUnit ? quantity : quantity.replaceAll(" ", "\u00a0"),
   );
 
 export function kitchenDishName(
-  dish: KitchenDishParts,
+  dish: DishLineParts,
   prefix: string,
   stationDetails?: TemplateResult,
 ): TemplateResult {

@@ -399,16 +399,7 @@ export class TableOrderServiceDialogs {
     };
     const rowsOf = group.lineIds.map((id) => byId.get(id)!);
     // The two reads can arrive separately; a stale row must not change what Fire confirms.
-    if (
-      groupSummaryText(
-        tally(rowsOf).map(({ row, quantity, unit }) => ({
-          name: row.name,
-          quantity,
-          unit,
-          hardwareUnit: row.hardwareUnit,
-        })),
-      ) !== group.summary
-    )
+    if (groupSummaryText(tally(rowsOf).map((dish) => ({ ...dish.row, ...dish }))) !== group.summary)
       return group.summary;
     // The server's summary also names the group's dishes already sent, which Fire does not send
     // again.

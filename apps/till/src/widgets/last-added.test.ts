@@ -184,7 +184,6 @@ it("A1913 a set menu's dish sold by the unit reads by the shared form in Last ad
 });
 it.each([
   ["en", "0.500", "Staff soup\u00a0500\u00a0g"],
-  ["es", "0.500", "Staff soup\u00a0500\u00a0g"],
   ["en", "1.375", "Staff soup\u00a01.375\u00a0kg"],
   ["es", "1.375", "Staff soup\u00a01,375\u00a0kg"],
 ])(

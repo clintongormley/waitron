@@ -34,7 +34,7 @@ describe("New order quantities keep display separate from submission", () => {
           host.style.width = "100%";
           await resized(el);
           const draft = store(el);
-          draft.addProduct(product, "0.375", { note: "Cut 1.5, 2 small" });
+          draft.addProduct(product, "1.375", { note: "Cut 1.5, 2 small" });
           if (locked) draft.lockEdits();
           el.requestUpdate();
           await el.updateComplete;
@@ -48,9 +48,11 @@ describe("New order quantities keep display separate from submission", () => {
           expect(lead.checkVisibility()).toBe(true);
           expect(quantity.checkVisibility()).toBe(true);
           expect(lead.textContent).toBe("Ham 1.5, 2 small");
-          expect(lead.parentElement!.textContent!.trim()).toBe("Ham 1.5, 2 small\u00a0375\u00a0g");
+          expect(lead.parentElement!.textContent!.trim()).toBe(
+            `Ham 1.5, 2 small\u00a0${locale === "es" ? "1,375" : "1.375"}\u00a0kg`,
+          );
           expect(basket.shadowRoot!.textContent).toContain("Cut 1.5, 2 small");
-          expect(draft.lines[0]!.quantity).toBe("0.375");
+          expect(draft.lines[0]!.quantity).toBe("1.375");
           expect(basket.shadowRoot!.querySelector(".stepper")).toBeNull();
           const submits: SubmitDraftDetail[] = [];
           el.addEventListener("submit-draft", (event) =>
@@ -69,10 +71,10 @@ describe("New order quantities keep display separate from submission", () => {
             );
             expect(submits).toHaveLength(1);
             expect(submits[0]!.lines).toEqual([
-              { menuItemId: "offer-jamon", quantity: "0.375", note: "Cut 1.5, 2 small" },
+              { menuItemId: "offer-jamon", quantity: "1.375", note: "Cut 1.5, 2 small" },
             ]);
             expect(submits[0]!.sent).toEqual([draft.lines[0]]);
-            expect(draft.lines[0]!.quantity).toBe("0.375");
+            expect(draft.lines[0]!.quantity).toBe("1.375");
           }
         });
       }
