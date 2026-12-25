@@ -429,7 +429,7 @@ describe("a close-of-day ticket's sale date", () => {
             venue.cookie,
             "POST",
             `/api/working-orders/${pressed}/payments`,
-            closeRequest(),
+            closeRequest(closeRevision(venue, pressed)),
           );
           expect(answer.status, JSON.stringify(answer.json)).toBe(200);
           for (const [way, id] of Object.entries({ closed, pressed }))
@@ -616,7 +616,13 @@ describe("a bill with a dish never sent", () => {
     await refundCashAsManager(venue, id, await storeCash(venue, id, "5.00", MON_2230), "5.00");
     const path = `/api/working-orders/${id}/payments`;
 
-    const answer = await send(venue.app, venue.cookie, "POST", path, closeRequest());
+    const answer = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      path,
+      closeRequest(closeRevision(venue, id)),
+    );
 
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(filedOf(venue, id)).toMatchObject([
