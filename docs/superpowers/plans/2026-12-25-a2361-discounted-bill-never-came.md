@@ -1,7 +1,8 @@
 # A2361 · A dish that never came gives back what cancelling it before paying would have saved
 
-Fiscal: the owner lands it, after #7151 (A2350) and #7142 (A2353). Cleared by the watcher (25 December, 06:58 and
-07:18). Amounts in euros, run on both branches joined (`07fdddb7f0`, a base to throw away) unless a line says otherwise.
+Fiscal: the owner lands it. Cleared by the watcher (25 December, 06:58 and 07:18). It builds on #7151 (A2350) and #7142
+(A2353), both on `main` since 25 December (`15506190fd`, `01ba656889`). Amounts in euros, run on a trial join of the two
+(`07fdddb7f0`) unless a line says otherwise. `finish-party-pricing.ts` is the same there as on `main`.
 Patch with product code and tests: `~/waitron-campaign-l/receipts/a2361/prototype-joined.patch`; results beside it.
 
 ## Reuse search
@@ -62,6 +63,8 @@ amounts (owner, 23 Dec, 11:36 and 14:03). **Pieces used:** the same window and c
   The three scripts give the same results as before: 40 named bills, 34 tap orders and 95 random tapped bills, plus 195 random bills.
 - 655 random bills with steep menu discounts, every missing dish chosen at once (`steep-menus.joined-after.txt`): shown and given
   agree in all, and the cards add up. Trying again changed 3 of them: 10.00 to 16.00, 4.00 to 10.00 and 2.00 to 8.00.
+- After the move onto `main` (`e1806067b8`): the 40 named bills and 34 tap orders give exactly the same results. Three discounted
+  bills that were paid but still open, closed first as Finish table now does (A2369, #7162), then gave back 2.00, 12.00 and 6.25.
 - **Not run:** the till in a browser, a card reader, a full invoice, a printer, a box's own hardware.
 - **Two tills at once** (the money read): one Finish closes the table, the other gets `party.not_open`, and one correction is filed.
 - **Speed** (the money read, at 416ff56e5a, on this Mac, not a box): a discounted bill with no menu now asks the box at opening and
@@ -82,9 +85,8 @@ amounts (owner, 23 Dec, 11:36 and 14:03). **Pieces used:** the same window and c
 
 ## Task 1 · Server and its tests (one implementer, under 100 tool calls)
 
-Once #7151 and #7142 are on `main`, start from `main` and carry over only this plan. If only one has landed, stop and ask.
-**Check one rule first.** For a chosen dish that goodwill blocks, #7151 shows no amount and #7142 refuses with the reason. The base
-keeps #7142's refusal, because its till can show it, and the patch assumes that. If `main` ended up the other way, stop and ask.
+Built on the trial join, then moved onto `main` once #7151 and #7142 had landed. For a chosen dish that goodwill blocks, `main`
+keeps #7142's refusal with its reason, as this change assumes (the watcher, 25 December, 08:31).
 In `finish-party-discounts.test.ts`, write these first and see them fail; then make the change.
 
 | Test | Input | Expected |
@@ -136,7 +138,8 @@ From the root: `pnpm exec vitest run scripts/product-file-size.test.ts scripts/e
 
 ## The pull request must say
 
-- `Design rule change:` lane P's text, on top of #7142's and #7151's:
+- `Design rule change:` lane P's text. `DESIGN.md` on `main` already has #7142's and #7151's words, so parts E and F of lane P's
+  read (`~/waitron-campaign-l/receipts/a2361/impeccable-1.md`) are done and only these four are left:
 
   **A. After #7151's "on a paid bill that already has a correction, goodwill included (A2350),", add:**
   > on a paid bill with a discount on a dish that still costs something (A2361),
@@ -150,19 +153,14 @@ From the root: `pnpm exec vitest run scripts/product-file-size.test.ts scripts/e
   **D. Replace #7151's text from "One limit remains." to "narrowed by A2350; not an owner decision)." with:**
   > Taking a dish off can break up a set menu, and the menu's own discount goes with it, so the refund can fall. A dish that only lowers the refund reads €0.00 and can be chosen. The fall shows on the other chosen cards and on the button, with no warning on the dish itself. With a menu at 75% off, and a €15.00 tart and the menu's soup both missing, the button reads €15.00, then €1.00 once the soup is chosen too (the watcher, 25 Dec 2026, 07:18, A2361, in place of the watcher's rule of 23 Dec 2026, 14:45; no warning: lane P's read 1; not an owner decision). One limit remains. While taking a dish off would leave the guests owing money, its "don't charge" cards are grey with no amount and "Cancel, still charge" shows, until other chosen dishes cover the difference. Staff who answer that soup first can only keep it charged, and the button reads €15.00 unless they go back to it after the tart. Dishes that are each grey alone stay grey: a menu at 75% off of a €6.00 and a €10.00 dish, both sent to the kitchen, gives nothing back, though together they are worth €3.50 (A2350, A2361; not an owner decision).
 
-  **E. Drop #7151's next sentence** ("A dish is also grey when taking it off would make another dish cheaper than the goodwill already given back on it (A2350)."). #7142's text covers it.
-
-  **F. In #7142's text A,** "any dish on a paid bill with a set menu, or with a free dish that holds a share of the price" becomes "any dish on one of these bills", as #7151 already asks.
-
 - **For the owner:**
   1. The 23 December answer, "Same as before paying", was about a set menu. Here it covers every discount, percentages too.
   2. The total can fall as staff tap, and the order matters. Show `2-soup-still-charged-es-390-light.png` and
      `3-after-soup-tapped-es-390-light.png`, and leave picture 1 out. Words: "A tart (€15.00) and the soup of a set menu at 75% off never came. If staff take off only the tart, €15.00 goes back; if they take off the soup too, €1.00 goes back, because the menu loses its discount and the sea bass returns to its full €19.00. The soup can be taken off only after the tart, so staff who answer the soup first keep it charged and give back €15.00."
      If the owner says yes, add it to part D of the design rule text.
-  3. 20.00 off Burger and Paella: the Paella never came, so all 12.00 goes back although the Burger was eaten. This is #7151's
-     question, point 1; if the owner changes that, this waits.
+  3. 20.00 off Burger and Paella: the Paella never came, so all 12.00 goes back although the Burger was eaten. The owner
+     landed the same rule for #7151 (25 December, 09:53).
   4. The booking bill above: 1.17 today, refused after.
-  5. If the owner refuses #7142, the 15.00 bill goes from 8.47 to a refusal (run on #7151 alone), and this plan needs redoing.
 
 ```
 Land-check:
