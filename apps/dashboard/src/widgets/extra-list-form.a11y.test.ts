@@ -216,8 +216,9 @@ describe.each(["light", "dark"] as const)("extra list form (%s)", (theme) => {
       el.shadowRoot!.querySelector('[data-test="item-0-portion-fixed"]')!.checkVisibility(),
     ).toBe(frame === 1280);
     expect(
-      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="item-1-portion"]')!
-        .error,
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+        '[name="item-1-portion"]',
+      )!.error,
     ).not.toBe("");
     await expectNoA11yViolations(host);
   });

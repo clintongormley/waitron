@@ -2453,7 +2453,9 @@ Fire summary, and the till's check of it, use `groupSummaryText` from `@waitron/
 `hardwareUnit` together, to spread into what a staff screen receives.
 
 For a field that takes grams or millilitres, `typedUnit`, `storedFromTyped` and `typedFromStored` convert what
-is typed and what is saved.
+is typed and what is saved. Check the text with `isTypedAmount` first: converted, `1250.0` g would pass as
+1.25 kg. `editedFromTyped` checks and converts for a field whose saved amount can be edited, and gives "" for
+text it refuses. On the till, use `apps/till/src/state/typed-amount.ts`.
 
 On kitchen paper, the bag slip, receipts, the printed bill and invoices, `quantityForDisplay` from
 `@waitron/orders-sales/receipt-lines.js` removes trailing zeros and uses the paper language’s decimal
@@ -2483,8 +2485,9 @@ beside it. On narrow cards, the quantity and name share a line. Give `kitchenCar
 For extras under a dish, use `kitchenExtraLabel` from `apps/till/src/widgets/dish-format.ts`.
 Pass `amount`, `unitName` and `hardwareUnit` for an extra measured per dish, as in `250 g Cheese`, or
 `perDish` for a counted extra, as in `2 × Lime`. The label leaves the count off when there is one.
-Draft order rows, the basket, selection, Last added and draft summaries use the counted label
-with `perDish`. A folded draft row shows matching portions. Pass one portion’s extras, short
+Draft order rows, the basket, selection, Last added and draft summaries use `orderExtraLabel`, from the
+same file, with the order line and the extra: its portion times its count for one dish, `Cheese 100 g`,
+or the count alone for an extra sold as Each. A folded draft row shows matching portions. Pass one portion’s extras, short
 staff answers from `optionNames` and note to `rowMore`. With `rowTextStyles`, each detail that
 fits the column moves to the next line whole. On a kitchen screen, pass the label to `kitchenExtraLine`
 to show the `+` marker. Use `kitchenExtraStyles` with
@@ -2495,8 +2498,8 @@ When every portion belongs to a set menu and the total is zero, mark the price w
 The menu names wrap within the column. Keep money on one line.
 
 Sent Table rows and their More sheet use `sentExtraText` with the per-dish quantities
-from Current orders. The Counter basket and a parked dish's sheet use each selected
-extra's count per dish. Pass the extras and options to `rowMore` with `rowTextStyles` so a detail
+from Current orders. The Counter basket shows a sent dish's extras as they were sent, with
+`storedExtraLabel`, and a new dish's with `orderExtraLabel`. A parked dish's sheet uses `unsentExtra`. Pass the extras and options to `rowMore` with `rowTextStyles` so a detail
 that fits the column moves to the next line whole. For a folded row, include the note after the
 options. For a single row or an opened portion, draw the note on its own line with `rowNote`.
 

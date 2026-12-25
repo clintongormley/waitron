@@ -359,7 +359,7 @@ it.each([390, 310])(
     expect(wrap.scrollWidth).toBe(wrap.clientWidth);
     expect(wrap.querySelector("thead")!.checkVisibility()).toBe(false);
     const [whole, measured] = wrap.querySelectorAll("tbody tr");
-    expect(whole!.querySelector('wt-input[name$="-portion"]')).toBeNull();
+    expect(whole!.querySelector('wt-price-input[name$="-portion"]')).toBeNull();
     await expect
       .element(page.getByRole("textbox", { name: t("extras.portion"), exact: true }))
       .toBeVisible();
@@ -370,11 +370,11 @@ it.each([390, 310])(
     expect(box(whole!, "wt-switch").bottom).toBeLessThanOrEqual(price.top);
     expect(wholeQuantity.top).toBe(price.top);
     expect(wholeQuantity.right).toBeLessThan(price.left);
-    const measuredPrice = box(measured!, "wt-price-input");
+    const measuredPrice = box(measured!, 'wt-price-input[name$="-price"]');
     expect(measuredPrice.left).toBeCloseTo(price.left, 0);
     expect(measuredPrice.right).toBeCloseTo(price.right, 0);
     const quantity = box(measured!, "wt-number-stepper");
-    const portion = box(measured!, 'wt-input[name$="-portion"]');
+    const portion = box(measured!, 'wt-price-input[name$="-portion"]');
     expect(quantity.top).toBe(measuredPrice.top);
     if (frame === 390) {
       expect(portion.top).toBe(measuredPrice.top);
@@ -392,6 +392,50 @@ it.each([390, 310])(
     }
   },
 );
+
+it.each([
+  ["grams", "g", { hardwareUnit: "kg" as const }, "0.050", "50"],
+  ["millilitres", "ml", { hardwareUnit: "l" as const }, "1.000", "1000"],
+  ["a venue's own unit", "srv", { abbreviation: { en: "srv" }, precision: 0 }, "1000", "1000"],
+])("shows %s whole inside the Portion field, beside the amount", async (...row) => {
+  const [, unit, unitFields, portion, shown] = row;
+  const width = innerWidth;
+  const height = innerHeight;
+  onTestFinished(() => page.viewport(width, height));
+  for (const frame of [1280, 390, 310]) {
+    await page.viewport(frame, 844);
+    const { el, host } = await mount({
+      value: { ...addons, items: [{ ...addons.items[0]!, portion }] },
+      products: [product({ unitId: KG.id, unit: { ...KG, ...unitFields } })],
+    });
+    const root = field(el, "item-0-portion").shadowRoot!;
+    const input = root.querySelector("input")!;
+    const suffix = root.querySelector('[part="unit"]');
+    expect(suffix?.textContent, `${frame}`).toBe(unit);
+    expect(input.value).toBe(shown);
+    const text = document.createRange();
+    text.selectNodeContents(suffix!);
+    const drawn = text.getBoundingClientRect();
+    const outer = root.querySelector('[part~="field"]')!.getBoundingClientRect();
+    expect(drawn.width).toBeGreaterThan(5);
+    expect(suffix!.checkVisibility({ visibilityProperty: true })).toBe(true);
+    expect(suffix!.scrollWidth).toBeLessThanOrEqual(suffix!.clientWidth);
+    expect(input.scrollWidth, `${frame}`).toBeLessThanOrEqual(input.clientWidth);
+    expect(drawn.left).toBeGreaterThanOrEqual(input.getBoundingClientRect().right);
+    expect(drawn.right).toBeLessThanOrEqual(outer.right);
+    expect(drawn.bottom).toBeLessThanOrEqual(outer.bottom);
+
+    const box = page.getByRole("textbox", { name: t("extras.portion"), exact: true });
+    await expect.element(box).toHaveAccessibleDescription(unit);
+    await type(el, "item-0-portion", "");
+    await click(el, "save");
+    await expect
+      .element(box)
+      .toHaveAccessibleDescription(expect.stringContaining(t("extras.portion_required")));
+    await expect.element(box).toHaveAccessibleDescription(expect.stringContaining(unit));
+    host.remove();
+  }
+});
 
 it("refuses a list with no staff name, beside the name field", async () => {
   const { el, host } = await mount();
@@ -1818,7 +1862,7 @@ it("requires a weighed extra portion and hints the price for that portion", asyn
   await type(el, "name", "Extras");
   await addItem(el, "Bacon");
 
-  const portion = field<HTMLElementTagNameMap["wt-input"]>(el, "item-0-portion");
+  const portion = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-portion");
   expect(portion).not.toBeNull();
   expect(
     field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-price").inherited,
@@ -1836,13 +1880,125 @@ it("requires a weighed extra portion and hints the price for that portion", asyn
   expect(submitted[0]!.items[0]!.portion).toBe("0.050");
 });
 
+it("types a portion of a product priced per kilogram in grams, and saves kilograms", async () => {
+  const { el, host } = await mount({
+    value: { ...addons, items: [{ ...addons.items[1]!, productId: BACON, portion: "0.050" }] },
+    products: [
+      product({ unitId: KG.id, unit: { ...KG, hardwareUnit: "kg" }, unitPrice: "100.00" }),
+    ],
+  });
+  const submitted = record(host);
+  const portion = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-portion");
+  const price = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-price");
+  expect([portion.value, portion.unit]).toEqual(["50", "g"]);
+  expect(price.getAttribute("unit")).toBe("");
+  expect(price.inherited?.value).toBe("5.00");
+
+  await type(el, "item-0-portion", "12.5");
+  expect(price.inherited).toBeUndefined();
+  await click(el, "save");
+  expect(submitted).toHaveLength(0);
+  expect([portion.value, portion.error]).toEqual(["12.5", t("extras.portion_whole")]);
+
+  await type(el, "item-0-portion", "75");
+  expect(portion.value).toBe("75");
+  expect(price.inherited?.value).toBe("7.50");
+  await click(el, "save");
+  expect(submitted[0]!.items[0]!.portion).toBe("0.075");
+});
+
+it("saves a portion of 0200 typed over 75 as 200 g, and refuses one too long to save", async () => {
+  const { el, host } = await mount({
+    value: { ...addons, items: [{ ...addons.items[0]!, portion: "0.050" }] },
+    products: [product({ unitId: KG.id, unit: { ...KG, hardwareUnit: "kg" } })],
+  });
+  const submitted = record(host);
+  const portion = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-portion");
+  const input = portion.shadowRoot!.querySelector("input")!;
+  await userEvent.fill(input, "75");
+  await userEvent.fill(input, "9".repeat(20));
+  await click(el, "save");
+  expect(submitted).toHaveLength(0);
+  expect(portion.error).toBe(t("extras.portion_whole"));
+  await userEvent.fill(input, "0200");
+  await el.updateComplete;
+  await click(el, "save");
+  expect(submitted[0]!.items[0]!.portion).toBe("0.2");
+});
+
+it.each([
+  ["grams", { id: "gram", precision: 0, hardwareUnit: "g" as const }, "2", "2"],
+  ["a venue's own unit", { id: "tray" }, "2", "2"],
+])(
+  "shows what Save will send once the product's unit changes to %s under a typed portion",
+  async (_name, unit, shown, saved) => {
+    const inKilograms = product({ unitId: KG.id, unit: { ...KG, hardwareUnit: "kg" } });
+    const { el, host } = await mount({
+      value: { ...addons, items: [{ ...addons.items[0]!, portion: "0.050" }] },
+      products: [inKilograms],
+    });
+    const submitted = record(host);
+    const portion = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-portion");
+    await type(el, "item-0-portion", "2000");
+    el.products = [product({ unitId: unit.id, unit: { ...KG, ...unit } })];
+    await el.updateComplete;
+    expect(portion.value).toBe(shown);
+    await click(el, "save");
+    expect(submitted[0]!.items[0]!.portion).toBe(saved);
+  },
+);
+
+it("empties a refused portion once the product's unit changes, and still refuses it", async () => {
+  const { el, host } = await mount({
+    value: { ...addons, items: [{ ...addons.items[0]!, portion: "0.050" }] },
+    products: [product({ unitId: KG.id, unit: { ...KG, hardwareUnit: "kg" } })],
+  });
+  const submitted = record(host);
+  const portion = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-portion");
+  await type(el, "item-0-portion", "12.5");
+  el.products = [
+    product({ unitId: "gram", unit: { ...KG, id: "gram", precision: 0, hardwareUnit: "g" } }),
+  ];
+  await el.updateComplete;
+  expect(portion.value).toBe("");
+  await click(el, "save");
+  expect(submitted).toHaveLength(0);
+  expect(portion.error).toBe(t("extras.portion_required"));
+});
+
+it("keeps text that is no amount in the field when the product's unit becomes the kilogram, and refuses it", async () => {
+  const { el, host } = await mount({
+    value: { ...addons, items: [{ ...addons.items[0]!, portion: "0.050" }] },
+    products: [product({ unitId: KG.id, unit: KG })],
+  });
+  const submitted = record(host);
+  const portion = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-portion");
+  await type(el, "item-0-portion", "nope");
+  el.products = [product({ unitId: KG.id, unit: { ...KG, hardwareUnit: "kg" } })];
+  await el.updateComplete;
+  expect([portion.value, portion.unit]).toEqual(["nope", "g"]);
+  await click(el, "save");
+  expect(submitted).toHaveLength(0);
+  expect(portion.error).toBe(t("extras.portion_whole"));
+});
+
+it("shows every decimal of a portion in a venue's unit called %", async () => {
+  const { el } = await mount({
+    value: { ...addons, items: [{ ...addons.items[0]!, portion: "0.125" }] },
+    products: [product({ unitId: KG.id, unit: { ...KG, abbreviation: { en: "%" } } })],
+  });
+  const root = field(el, "item-0-portion").shadowRoot!;
+  expect(root.querySelector('[part="unit"]')!.textContent).toBe("%");
+  expect(root.querySelector("input")!.value).toBe("0.125");
+});
+
 it("shows a measured portion without trailing zeroes and keeps the entered precision on Save", async () => {
   const { el, host } = await mount({
     value: { ...addons, items: [{ ...addons.items[0]!, portion: "0.250" }] },
     products: [product({ unitId: KG.id, unit: KG })],
   });
   const submitted = record(host);
-  const portion = field<HTMLElementTagNameMap["wt-input"]>(el, "item-0-portion");
+  const portion = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-portion");
   const input = portion.shadowRoot!.querySelector("input")!;
   expect(input.value).toBe("0.25");
   await userEvent.fill(input, "0.500");
@@ -1866,7 +2022,7 @@ it("keeps an unchanged saved portion after its unit loses precision", async () =
   });
   const submitted = record(host);
 
-  expect(field<HTMLElementTagNameMap["wt-input"]>(el, "item-0-portion").value).toBe("0.055");
+  expect(field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-portion").value).toBe("0.055");
   expect(text(el, "item-0-portion-warning")).toContain("0.055");
   await type(el, "name", "Updated extras");
   await click(el, "save");
@@ -1875,7 +2031,7 @@ it("keeps an unchanged saved portion after its unit loses precision", async () =
   await type(el, "item-0-portion", "0.056");
   await click(el, "save");
   expect(submitted).toHaveLength(1);
-  expect(field<HTMLElementTagNameMap["wt-input"]>(el, "item-0-portion").error).toBe(
+  expect(field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-portion").error).toBe(
     t("extras.portion_invalid"),
   );
 
@@ -1894,7 +2050,7 @@ it("marks malformed portion input beside its field without crashing the form", a
   await type(el, "item-0-portion", "nope");
   await click(el, "save");
   expect(submitted).toHaveLength(0);
-  expect(field<HTMLElementTagNameMap["wt-input"]>(el, "item-0-portion").error).toBe(
+  expect(field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-portion").error).toBe(
     t("extras.portion_invalid"),
   );
   expect(await bottomOf(el)).toBe("");
@@ -1908,7 +2064,31 @@ const PORTION = {
   abbreviation: {},
 };
 
-it("shows each price with its own product's unit, as text, abbreviated where it can be", async () => {
+it("shows and speaks a unit beside the price only for a product sold as Each", async () => {
+  const { el } = await mount({
+    value: {
+      ...addons,
+      items: addons.items.map((item) => ({ ...item, price: "1.50", portion: "0.050" })),
+    },
+    products: [
+      product({ unitId: KG.id, unit: { ...KG, hardwareUnit: "kg" }, unitPrice: "100.00" }),
+      eachEgg,
+    ],
+  });
+  const read = (name: string) => {
+    const root = field(el, name).shadowRoot!;
+    const ids = root.querySelector("input")!.getAttribute("aria-describedby") ?? "";
+    const spoken = ids.split(/\s+/).map((id) => root.getElementById(id)?.textContent?.trim() ?? "");
+    return { drawn: root.querySelector('[part="unit"]')?.textContent?.trim(), spoken };
+  };
+  expect(read("item-0-portion")).toMatchObject({ drawn: "g" });
+  expect(read("item-0-price").drawn).toBeUndefined();
+  expect(read("item-0-price").spoken).toEqual(["€"]);
+  expect(read("item-1-price").drawn).toBe("ea");
+  expect(read("item-1-price").spoken).toEqual(["€", "ea"]);
+});
+
+it("shows each portion with its own product's unit, abbreviated where it can be, and no unit beside its price", async () => {
   const before = currentLocale();
   setLocale("en-GB");
   onTestFinished(() => setLocale(before));
@@ -1922,7 +2102,12 @@ it("shows each price with its own product's unit, as text, abbreviated where it 
   const first = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-price");
   const second = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-1-price");
 
-  expect([first.tagName, first.unit, second.unit]).toEqual(["WT-PRICE-INPUT", "kg", "su"]);
+  expect([first.tagName, first.unit, second.unit]).toEqual(["WT-PRICE-INPUT", "", ""]);
+  expect(
+    [0, 1].map(
+      (index) => field<HTMLElementTagNameMap["wt-price-input"]>(el, `item-${index}-portion`).unit,
+    ),
+  ).toEqual(["kg", "su"]);
   expect([first.fixedUnit, first.hideLabel, first.label]).toEqual([true, true, t("extras.price")]);
   expect(first.shadowRoot!.querySelector("button")).toBeNull();
 });
@@ -1939,8 +2124,8 @@ it("reads a unit in the dashboard language before the configured default", async
       product({ id: EGG, name: "Fried egg", unitPrice: "0.80", unitId: PORTION.id, unit: PORTION }),
     ],
   });
-  expect(field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-price").unit).toBe("kg");
-  expect(field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-1-price").unit).toBe("su");
+  expect(field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-portion").unit).toBe("kg");
+  expect(field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-1-portion").unit).toBe("su");
 });
 
 it("removes a product with an icon-only bin button that keeps its spoken name", async () => {
@@ -2102,7 +2287,7 @@ it("reads a product with no unit as sold by the each, as the product editor does
   const unit = (name: string) => field<HTMLElementTagNameMap["wt-price-input"]>(el, name).unit;
 
   expect(unit("item-0-price")).toBe(t("editor.unit_each"));
-  expect(unit("item-1-price")).toBe("kg");
+  expect(unit("item-1-price")).toBe("");
   // A product this form was given no row for has no known unit, so it claims none.
   expect(unit("item-2-price")).toBe("");
 });
@@ -2182,8 +2367,9 @@ it("keeps an Extras price, its unit and its error readable on a phone in English
     expect(amount.right - amount.left, `${locale} amount`).toBeLessThanOrEqual(
       content.right - content.left + 1,
     );
-    const unit = root.querySelector('[part="unit"]')!;
-    expect(unit.textContent?.trim()).toBe("g");
+    expect(root.querySelector('[part="unit"]'), "a measured product's price").toBeNull();
+    const unit = field(el, "item-1-price").shadowRoot!.querySelector('[part="unit"]')!;
+    expect(unit.textContent?.trim()).toBe(locale === "en" ? "su" : "ud");
     const unitText = document.createRange();
     unitText.selectNodeContents(unit);
     const unitEnd =
@@ -2250,6 +2436,44 @@ it("draws the euro sign in each item's price where the language writes it, on a 
   }
 });
 
+it.each([
+  ["en-GB", 1280],
+  ["en-GB", 390],
+  ["en-GB", 340],
+  ["es-ES", 1280],
+  ["es-ES", 390],
+  ["es-ES", 340],
+] as const)(
+  "keeps the euro sign beside a measured extra's price, which has no unit, in %s at %ipx",
+  async (locale, frame) => {
+    const { innerWidth: width, innerHeight: height } = window;
+    const previous = currentLocale();
+    onTestFinished(async () => {
+      setLocale(previous);
+      await page.viewport(width, height);
+    });
+    setLocale(locale);
+    await page.viewport(frame, 844);
+    const { el } = await mount({
+      value: {
+        ...addons,
+        items: [{ ...addons.items[0]!, price: "4.20", portion: "0.200" }],
+      },
+      products: [product({ unitId: KG.id, unit: KG })],
+    });
+    const root = field(el, "item-0-price").shadowRoot!;
+    const input = root.querySelector("input")!;
+    const sign = root.querySelector('[part~="currency"]')!;
+    await vi.waitFor(() => {
+      const amount = typedTextBox(input);
+      const box = sign.getBoundingClientRect();
+      const gap = locale === "en-GB" ? amount.left - box.right : box.left - amount.right;
+      expect(gap).toBeGreaterThanOrEqual(-1);
+      expect(gap).toBeLessThan(12);
+    });
+  },
+);
+
 it("puts the unit beside the amount on a phone and a wide screen", async () => {
   const width = window.innerWidth,
     height = window.innerHeight;
@@ -2261,7 +2485,7 @@ it("puts the unit beside the amount on a phone and a wide screen", async () => {
         value: addons,
         products: [product({ unitId: KG.id, unit: KG }), products[1]!],
       });
-      const price = field(el, "item-0-price").shadowRoot!;
+      const price = field(el, "item-1-price").shadowRoot!;
       const input = price.querySelector("input")!.getBoundingClientRect();
       const unit = price.querySelector(".unit")!.getBoundingClientRect();
       expect(
@@ -2587,7 +2811,7 @@ it("adds and reopens a measured variant under its staff name", async () => {
 
   await type(el, "item-0-portion", "0.250");
   const price = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-price");
-  expect([price.inherited?.value, price.unit]).toEqual(["1.00", "kg"]);
+  expect([price.inherited?.value, price.unit]).toEqual(["1.00", ""]);
   await click(el, "save");
   expect(submitted[0]!.items[0]).toMatchObject({
     productId: sliced.id,
@@ -2733,7 +2957,7 @@ it("shows a saved unit-sold item's portion as a plain 1, and saves one unit when
 
   expect(portionCell(el, 1).textContent!.trim()).toBe("1");
   expect(field(el, "item-1-portion")).toBeNull();
-  expect(portionCell(el, 1).querySelector("wt-input, input, .required")).toBeNull();
+  expect(portionCell(el, 1).querySelector("wt-price-input, input, .required")).toBeNull();
   expect(field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-1-price").inherited?.value).toBe(
     "0.80",
   );
@@ -2787,7 +3011,7 @@ it.each([
   await type(el, "name", "Extras");
   await addItem(el, "Bacon");
 
-  const portion = field<HTMLElementTagNameMap["wt-input"]>(el, "item-0-portion");
+  const portion = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-portion");
   expect(portion.closest("td")).toBe(portionCell(el, 0));
   expect(portion.required).toBe(true);
   expect(portion.value).toBe("");
@@ -2827,7 +3051,7 @@ it("holds a mixed list's two kinds of row apart", async () => {
   });
   const submitted = record(host);
 
-  expect(field<HTMLElementTagNameMap["wt-input"]>(el, "item-0-portion").value).toBe("250");
+  expect(field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-portion").value).toBe("250");
   expect(portionCell(el, 1).textContent!.trim()).toBe("1");
   expect(field(el, "item-1-portion")).toBeNull();
   expectSaveQuiet(el);
@@ -2846,7 +3070,7 @@ it("switches a row between an editable portion and a fixed 1 when its product's 
 
   el.products = [product({ unitId: MILLILITRE.id, unit: MILLILITRE })];
   await el.updateComplete;
-  expect(field<HTMLElementTagNameMap["wt-input"]>(el, "item-0-portion").required).toBe(true);
+  expect(field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-portion").required).toBe(true);
   await click(el, "save");
   expect(submitted).toHaveLength(0);
   expect(errorOf(el, "item-0-portion")).toBe(t("extras.portion_required"));
@@ -2871,7 +3095,7 @@ it("shows the same Portion cells before a save and after the list is reopened wi
   await type(el, "item-1-portion", "250");
   const before = [
     portionCell(el, 0).textContent!.trim(),
-    field<HTMLElementTagNameMap["wt-input"]>(el, "item-1-portion").value,
+    field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-1-portion").value,
   ];
   await click(el, "save");
   const sent = submitted[0]!;
@@ -2896,7 +3120,7 @@ it("shows the same Portion cells before a save and after the list is reopened wi
   expect(before).toEqual(["1", "250"]);
   expect(portionCell(el, 0).textContent!.trim()).toBe("1");
   expect(field(el, "item-0-portion")).toBeNull();
-  expect(field<HTMLElementTagNameMap["wt-input"]>(el, "item-1-portion").value).toBe("250");
+  expect(field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-1-portion").value).toBe("250");
 
   expectSaveQuiet(el);
   await type(el, "kitchen-name", "XTR");
@@ -3011,7 +3235,7 @@ it("decimal input extra portion shows Spanish and submits the exact portion", as
   const submitted = record(host);
   await type(el, "name", "Extras");
   await addItem(el, "Bacon");
-  const control = field<HTMLElementTagNameMap["wt-input"]>(el, "item-0-portion");
+  const control = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-portion");
   await control.updateComplete;
   const native = control.shadowRoot!.querySelector("input")!;
   for (const separator of [".", ","]) {
@@ -3037,7 +3261,7 @@ it("leaves archived products out of the extras picker while keeping active produ
   ).toEqual(["Fried egg"]);
 });
 
-it("shows the staff abbreviation on an extras item's price when every translated field is blank", async () => {
+it("shows the staff abbreviation on an extras item's portion when every translated field is blank", async () => {
   const { el } = await mount({
     value: addons,
     products: [
@@ -3055,7 +3279,8 @@ it("shows the staff abbreviation on an extras item's price when every translated
       product({ id: EGG, name: "Fried egg", unitPrice: "0.80", unitId: PORTION.id, unit: PORTION }),
     ],
   });
-  expect(field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-price").unit).toBe("st");
+  expect(field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-portion").unit).toBe("st");
+  expect(field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-price").unit).toBe("");
 });
 
 it("keeps its native dialog open through repeated Escape while busy without a coordinator", async () => {

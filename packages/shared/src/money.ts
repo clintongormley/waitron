@@ -11,7 +11,7 @@ export type Decimal = Branded<string, "Decimal">;
 export const MONEY_SCALE = 2;
 export const MAX_MONEY_INTEGER_DIGITS = 12;
 
-const DECIMAL_PATTERN = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/;
+export const DECIMAL_PATTERN = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/;
 
 export function decimal(value: string): Decimal {
   if (typeof value !== "string" || !DECIMAL_PATTERN.test(value)) {

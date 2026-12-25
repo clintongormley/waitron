@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
+import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import { LitElement, html } from "lit";
 import { LeaveController } from "@waitron/ui";
 import { cleanupWidgets, mountWidget, pickerCancel } from "./test-helpers.js";
@@ -24,7 +25,7 @@ const offeredItem = (productId: string, name: string, price: string) => ({
   kitchenName: null,
   portion: "1",
   unit: {
-    id: "each",
+    id: EACH_UNIT_ID,
     staffName: "Each",
     staffAbbreviation: "ea",
     name: { en: "Each" },

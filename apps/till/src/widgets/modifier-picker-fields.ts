@@ -3,8 +3,9 @@ import { formatMoney } from "@waitron/shared";
 import type { TillProduct } from "../api/menu-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { extraGross } from "../state/order-line.js";
+import { amountRefusal, typedUnitName } from "../state/typed-amount.js";
 import type { OrderLine, SelectedExtra } from "../state/working-order.js";
-import { lineProductName, soldByTheUnit, unitName } from "./product-name.js";
+import { lineProductName, soldByTheUnit } from "./product-name.js";
 import { amountEntry } from "./till-amount-entry.js";
 import { countOf, decreaseLabel, increaseLabel, textOf } from "./count-row.js";
 
@@ -39,12 +40,12 @@ export function renderPickerQuantity({
     const entry = amountEntry({
       name: "quantity",
       label: inline ? lineProductName(product) : t("line.amount"),
-      unit: unitName(product),
+      unit: typedUnitName(product),
       value,
       padValue,
       required: true,
       compact: true,
-      reserveError: t("line.quantity_invalid"),
+      reserveError: amountRefusal(product),
       error,
       change,
       enter: onEnter,

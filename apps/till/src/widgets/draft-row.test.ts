@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
+import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import { decimal, formatMoney } from "@waitron/shared";
 import { currentLocale, t } from "../i18n/t.js";
 import { draftLinePrice } from "../state/draft-layout.js";
@@ -58,7 +59,7 @@ const burger = product("burger", "Burger", {
           price: "1.00",
           portion: "1",
           unit: {
-            id: "each",
+            id: EACH_UNIT_ID,
             staffName: "Each",
             staffAbbreviation: "ea",
             name: { en: "Each" },

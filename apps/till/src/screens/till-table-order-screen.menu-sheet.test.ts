@@ -1134,14 +1134,14 @@ describe("till-table-order-screen: the menu across the side-by-side width", () =
   const entry = (pad: TillTenderPay) =>
     pad.shadowRoot!.querySelector<HTMLElement & { value: string }>("till-numeric-pad");
 
-  /** Enters 0.25 for the weighed dish at phone width, then widens across the width and narrows back. */
+  /** Enters 250 g for the weighed dish at phone width, then widens across the width and narrows back. */
   async function weighedAcross() {
     const { el, host } = await phone({}, [croquettes, ham]);
     await tap(el, ham.name);
     const before = browser(el);
     const pad = weigh(el)!;
     await pad.updateComplete;
-    entry(pad)!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "0.25" } }));
+    entry(pad)!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "250" } }));
     await pad.updateComplete;
 
     host.style.width = "800px";
@@ -1156,7 +1156,7 @@ describe("till-table-order-screen: the menu across the side-by-side width", () =
     expect(browser(el)).toBe(before);
     expect(weigh(el)).toBe(pad);
     await pad.updateComplete;
-    expect(entry(pad)?.value).toBe("0.25");
+    expect(entry(pad)?.value).toBe("250");
     const footer = el.shadowRoot!.querySelector(".menu-sheet-footer")!;
     expect(footer.checkVisibility()).toBe(false);
     return { el, pad, footer };

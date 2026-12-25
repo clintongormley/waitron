@@ -2181,6 +2181,7 @@ export const en = {
   "table.original_discounts_discard": "Discard",
   "table.split_quantity": "Quantity",
   "line.quantity_invalid": "The amount must be over 0 and fit this dish’s unit.",
+  "line.amount_whole": "The amount must be a whole number over 0.",
   "line.amount": "Amount",
   "table.split_quantity_whole_error": "Choose a whole quantity from 1 up to the amount ordered",
   "table.move_dish_gone": "A dish you picked is no longer on this bill, so nothing moved.",
@@ -5333,6 +5334,7 @@ export const es: Record<StringKey, string> = {
   "table.split_quantity": "Cantidad",
   "line.quantity_invalid":
     "La cantidad debe ser mayor que 0 y ajustarse a la unidad de este plato.",
+  "line.amount_whole": "La cantidad debe ser un número entero mayor que 0.",
   "line.amount": "Cantidad",
   "table.split_quantity_whole_error": "Elige una cantidad entera entre 1 y la cantidad pedida",
   "table.move_dish_gone":

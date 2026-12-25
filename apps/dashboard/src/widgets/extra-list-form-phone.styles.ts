@@ -68,7 +68,7 @@ export const extraListFormPhoneStyles = css`
     .table-wrap tbody wt-number-stepper {
       justify-self: start;
     }
-    .table-wrap tbody tr:has(wt-input) td:nth-child(3) .card-label {
+    .table-wrap tbody tr:has(wt-price-input[name$="-portion"]) td:nth-child(3) .card-label {
       max-inline-size: var(--wt-stepper-field-width);
     }
     .table-wrap tbody td:nth-child(4) {
@@ -93,7 +93,7 @@ export const extraListFormPhoneStyles = css`
     .table-wrap tbody td:nth-child(5):has(:where(.portion-warning)) {
       grid-row-end: 5;
     }
-    .table-wrap tbody td:nth-child(5):not(:has(wt-input)) {
+    .table-wrap tbody td:nth-child(5):not(:has(wt-price-input)) {
       display: none;
     }
     .table-wrap tbody td:nth-child(6) {
@@ -126,6 +126,10 @@ export const extraListFormPhoneStyles = css`
         min-width: calc(var(--wt-space-6) * 2 + var(--wt-space-4));
         max-width: calc(var(--price-width) - var(--wt-space-3));
       }
+      /* With no unit after it, the amount fills the box its currency sign is placed in. */
+      wt-price-input[unit=""]::part(amount) {
+        max-width: none;
+      }
     }
     wt-price-input::part(unit) {
       flex: 1 1 0;
@@ -137,6 +141,18 @@ export const extraListFormPhoneStyles = css`
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+    }
+    /* The narrow Portion column gives its room to four digits and the unit. */
+    wt-price-input[name$="-portion"]::part(amount) {
+      width: auto;
+      min-width: 0;
+      padding-inline: var(--wt-space-1);
+    }
+    wt-price-input[name$="-portion"]::part(unit) {
+      flex: 0 1 auto;
+      min-width: var(--wt-space-5);
+      padding-inline: 0 calc(var(--wt-space-1) / 2);
+      contain: none;
     }
   }
   @container (max-width: 350px) {

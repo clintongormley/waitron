@@ -4,6 +4,7 @@ import {
   divideDecimal,
   formatNameWithQuantity,
   formatQuantityName,
+  multiplyDecimal,
   perDishOptionQuantity,
   QUANTITY_SCALE,
   readableQuantity,
@@ -12,9 +13,11 @@ import {
   thousandthsToDecimal,
   type HardwareUnit,
 } from "@waitron/shared";
+import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import { currentContentLanguages, formatDecimalInput } from "@waitron/ui";
 import type { TillProduct } from "../api/menu-api.js";
 import { dishThousandths } from "../state/kitchen-overview.js";
+import type { NotOfferedExtra } from "../state/working-order-lines.js";
 import type { OrderLine } from "../state/working-order.js";
 import { productUnit, soldByTheUnit, unitName } from "./product-name.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -220,6 +223,37 @@ export function storedExtraLabel(
       ? String(perDishOptionQuantity(extra.quantity, dishQuantity))
       : divideDecimal(decimal(extra.quantity), decimal(dishQuantity), QUANTITY_SCALE);
   return dishQuantityText(extra.name, amount, extra);
+}
+
+export type PickedExtra = Pick<NotOfferedExtra, "listId" | "productId" | "name" | "quantity">;
+
+/** A pick not yet sent, as the sent row will read it: for one dish, whatever the dish's amount. */
+export function unsentExtra(line: Pick<OrderLine, "product">, extra: PickedExtra) {
+  const item = offeredExtraNutrition(line, extra);
+  if (item === undefined || item.unit.id === EACH_UNIT_ID)
+    return { name: extra.name, perDish: extra.quantity };
+  const unit = { ...item.unit, measure: item.unit.measure || undefined };
+  return {
+    name: extra.name,
+    amount: multiplyDecimal(decimal(item.portion), decimal(String(extra.quantity))),
+    ...productDishUnit({ unit, pricingUnit: "each" }),
+  };
+}
+
+export function orderExtraLabel(line: Pick<OrderLine, "product">, extra: PickedExtra): string {
+  return sentExtraText(unsentExtra(line, extra));
+}
+
+export function offeredExtraNutrition(
+  line: Pick<OrderLine, "product">,
+  extra: Pick<PickedExtra, "listId" | "productId">,
+) {
+  const list = line.product.offeredModifiers?.find(
+    (entry) => entry.kind === "extras" && entry.id === extra.listId,
+  );
+  return list?.kind === "extras"
+    ? list.items.find((candidate) => candidate.productId === extra.productId)
+    : undefined;
 }
 
 /** Resolve live menu text against enabled languages and the configured content default. */

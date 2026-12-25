@@ -934,8 +934,9 @@ un suc venut per mil·lilitres, toca el plat, introdueix la quantitat al camp o 
 i tria **Afegeix**. Per exemple, 250 ml van en una sola línia. Abans d’enviar el plat, toca’n la fila i tria
 **Opcions** per editar la quantitat al teclat numèric. En una taula, **Serveix** a la fila enviada serveix tota la quantitat.
 Si la quantitat és zero o té massa decimals per a la unitat, **Afegeix** o **Desa** mostra el motiu
-en vermell sota la quantitat. El botó continua gris fins que la corregeixes. Per indicar mil·lilitres sencers, introdueix
-**250**, per exemple, sense separador decimal.
+en vermell sota la quantitat. El botó continua gris fins que la corregeixes. Escriu grams si el plat té el preu per quilogram
+i mil·lilitres si el té per litre, sense separador decimal: **1250** per a 1,25 kg o **250** per a
+250 ml.
 
 En una taula o al taulell pots afegir fins a 99 racions d’un mateix plat alhora.
 

@@ -1,5 +1,6 @@
 import { refreshProductDeclarations } from "./state/menu-refresh.js";
 import { describe, expect, it } from "vitest";
+import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import {
   defaultMenu,
   activeFilterCount,
@@ -307,7 +308,7 @@ describe("A738 filter combinations", () => {
       },
       portion: "1",
       unit: {
-        id: "each",
+        id: EACH_UNIT_ID,
         staffName: "Each",
         staffAbbreviation: "ea",
         name: { en: "Each" },

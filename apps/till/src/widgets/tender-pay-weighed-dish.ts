@@ -1,13 +1,13 @@
 import { html, nothing } from "lit";
-import { assertQuantityPrecision } from "@waitron/menu/src/unit-validation.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { t } from "../i18n/t.js";
 import { refreshProductDeclarations } from "../state/menu-refresh.js";
 import { needsModifierPicker } from "../state/order-line.js";
+import { amountRefusal, storedAmount, typedUnitName } from "../state/typed-amount.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { amountEntry, type AmountFeedback } from "./till-amount-entry.js";
 import { leavingSheet } from "./leaving-sheet.js";
-import { lineProductName, productUnit, soldByTheUnit, unitName } from "./product-name.js";
+import { lineProductName, soldByTheUnit } from "./product-name.js";
 import { sayEditRefused } from "./order-edit-refused.js";
 import "./modifier-picker.js";
 import type { ModifierConfirmDetail } from "./modifier-picker.js";
@@ -101,9 +101,8 @@ function onPadChange(options: WeighedDishOptions, event: Event): void {
 function addWeight(options: WeighedDishOptions, product: TillProduct): void {
   const { host } = options;
   if (!host.isConnected || quantityBlocked(options) || options.getView() !== "weighing") return;
-  const quantity = quantityEntry(options);
-  if (!quantityFitsUnit(options.getEntry(), product, quantity))
-    return options.feedback.refuse(host.shadowRoot!);
+  const quantity = storedAmount(options.getEntry(), product);
+  if (quantity === null) return options.feedback.refuse(host.shadowRoot!);
   options.finishEntry();
   options.setSelected(undefined);
   options.setEntry("");
@@ -115,38 +114,23 @@ function addWeight(options: WeighedDishOptions, product: TillProduct): void {
   }
 }
 
-function quantityFitsUnit(entry: string, product: TillProduct, quantity: string): boolean {
-  const { precision } = productUnit(product);
-  if (precision === 0 && !/^\d+$/.test(entry)) return false;
-  try {
-    assertQuantityPrecision(quantity, precision, { positive: true });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function quantityEntry(options: WeighedDishOptions): string {
-  return options.getEntry().replace(/^(\d+)\.$/, "$1");
-}
-
 export function renderWeighing(options: WeighedDishOptions) {
   // `view === "weighing"` is only ever entered with a product set (see selectWeighedDish).
   const product = options.getSelected() as TillProduct;
-  const quantity = quantityEntry(options);
-  const invalid = !quantityFitsUnit(options.getEntry(), product, quantity);
+  const invalid = storedAmount(options.getEntry(), product) === null;
+  const refusal = amountRefusal(product);
   const blocked = quantityBlocked(options);
-  const error = options.feedback.error(invalid ? t("line.quantity_invalid") : "");
+  const error = options.feedback.error(invalid ? refusal : "");
   const canAdd = !error && !blocked;
   const weight = amountEntry({
     name: "quantity",
     label: lineProductName(product),
-    unit: unitName(product),
+    unit: typedUnitName(product),
     value: options.getEntry(),
     placeholder: " ",
     required: true,
     error,
-    reserveError: t("line.quantity_invalid"),
+    reserveError: refusal,
     disabled: blocked,
     change: (event) => onPadChange(options, event),
     keydown: (event) => options.onFormKey(event),

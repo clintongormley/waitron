@@ -1,6 +1,7 @@
 import type { DashboardRequest } from "@waitron/dashboard-kit";
 import type { DeclarationMenu, ProductItemsChange, ExtraOfferUsage } from "@waitron/menu";
 import type {
+  HardwareUnit,
   CalendarColour,
   ProductEditorSaveBody,
   Product,
@@ -66,7 +67,7 @@ export type ShownFolderCounts = Pick<
 >;
 
 export interface Unit {
-  hardwareUnit?: string | null;
+  hardwareUnit?: HardwareUnit | null;
   id: string;
   staffName: string;
   staffAbbreviation: string;

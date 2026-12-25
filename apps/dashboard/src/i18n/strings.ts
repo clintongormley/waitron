@@ -1103,6 +1103,7 @@ export const en = {
   "extras.portion": "Portion",
   "extras.portion_required": "Enter the amount supplied by one pick.",
   "extras.portion_invalid": "Enter a positive amount that fits this product's unit.",
+  "extras.portion_whole": "The amount must be a whole number over 0.",
   "extras.portion_saved_warning":
     "Saved portion {amount} exceeds this unit's current precision. You can keep it or enter a new valid amount.",
   "extras.max_quantity": "Maximum quantity",
@@ -6573,6 +6574,7 @@ export const es: Record<StringKey, string> = {
   "extras.portion_required": "Introduce la cantidad que aporta una selección.",
   "extras.portion_invalid":
     "Introduce una cantidad positiva que se ajuste a la unidad del producto.",
+  "extras.portion_whole": "La cantidad debe ser un número entero mayor que 0.",
   "extras.portion_saved_warning":
     "La porción guardada {amount} supera la precisión actual de esta unidad. Puedes conservarla o introducir una cantidad válida.",
   "extras.max_quantity": "Cantidad máxima",

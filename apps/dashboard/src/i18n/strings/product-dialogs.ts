@@ -35,6 +35,7 @@ export const catalanProductDialogs = {
   "extras.portion_invalid":
     "La quantitat ha de ser positiva i respectar els decimals de la unitat.",
   "extras.portion_required": "Indica la quantitat que correspon a una elecció.",
+  "extras.portion_whole": "La quantitat ha de ser un nombre enter superior a 0.",
   "extras.portion_saved_warning":
     "La ració desada ({amount}) té més decimals dels que admet ara la unitat. Es conserva fins que es modifica.",
   "extras.preselected": "Preseleccionat",

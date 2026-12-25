@@ -189,6 +189,7 @@ export const galicianOrderEntry = {
   "line.note.placeholder": "p. ex., sen cebola, alerxia a froitos secos",
   "line.options.button": "Opcións",
   "line.quantity_invalid": "A cantidade debe ser maior que 0 e axustarse á unidade do prato.",
+  "line.amount_whole": "A cantidade debe ser un número enteiro maior que 0.",
   "menu.breadcrumb": "Onde estás na carta",
   "menu.clear_search": "Borra a busca",
   "menu.unpublished": "Non hai ningunha carta publicada.",

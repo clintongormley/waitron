@@ -976,8 +976,9 @@ i després tria **Afig**. Per exemple, 250 ml van en una sola línia. Abans d’
 fila i tria **Opcions** per a editar la quantitat en el teclat numèric. En una taula, **Servix** en
 la fila enviada servix tota la quantitat.
 Si la quantitat és zero o té massa decimals per a la unitat, **Afig** o **Guarda** mostra el motiu
-en roig davall de la quantitat. El botó continua gris fins que la corregixes. Per a mil·lilitres
-sencers, escriu **250**, per exemple, sense coma decimal.
+en roig davall de la quantitat. El botó continua gris fins que la corregixes. Escriu
+grams si el plat té el preu per quilogram i mil·lilitres si el té per litre, sense coma decimal:
+**1250** per a 1,25 kg o **250** per a 250 ml.
 
 En una taula o en el taulell pots afegir fins a 99 porcions d’un mateix plat cada vegada.
 

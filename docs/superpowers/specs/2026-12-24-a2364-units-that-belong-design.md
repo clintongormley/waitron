@@ -1,8 +1,8 @@
 # Units that belong together: a price per kilogram, an amount in grams
 
 Status: the owner answered the one open question on 24 December 2026 at 13:01 (section 9). Pull
-requests 1 to 3 of section 8 (the saved code, Waitron's own units fixed, and paper) and the first part
-of 4 (staff screens read grams) are built; the rest is not. Item A2364; A2356 (guests order by weight)
+requests 1 to 3 of section 8 (the saved code, Waitron's own units fixed, and paper) and the first two
+parts of 4 (staff screens read grams, and people type them) are built; the rest is not. Item A2364; A2356 (guests order by weight)
 waits for it.
 
 Drawings (never committed): `~/waitron-campaign/receipts/a2364/draw/`, named here by file. They are
@@ -147,7 +147,8 @@ units.
   `81,82/kg`.
 - **Guest's phone** (`guest.png`, lane G): `€90.00/kg`, and a field in grams; what was ordered reads by rule 3.
 - **Order details, Our order, bag slip, refund, move:** rule 3 of section 3.
-- **Extras with a portion:** typed in grams and read by the same rule (`50 g`), stored as now.
+- **Extras with a portion:** typed in grams and read by the same rule (`50 g`), stored as now. The price
+  beside it is for that portion and shows no unit.
 - **Best sellers and the adjustments report** print a bare number with no unit today. They stay as they
   are.
 
@@ -200,8 +201,11 @@ Typing in grams comes last, so nobody types grams while a screen still says kilo
      (English, Spanish, Catalan, Valencian, Galician). Also three places this design did not name: the
      bill the till shows a guest, an unpaid online order in Find a bill, and Finish table's heading,
      which counts a weighed dish as one dish.
-   - **Typing:** the till's two amount fields, an extra's Portion on the Dashboard, and the guides'
-     words on typing.
+   - **Typing. Built:** the till's two amount fields, an extra's Portion on the Dashboard, and the guides'
+     words on typing (English, Spanish, Catalan, Valencian, Galician). People type whole grams or
+     millilitres, and a dish's price stays per kilogram or litre. An extra's
+     price is for its portion, so beside a Portion it shows no unit. An unsent dish's extras also show their
+     weight, `Cabrales 100 g` for two portions of 50 g, as a sent dish's do.
    - **The demo,** whose weighed dishes lose "(per kg)" from their customer-facing names. It can land
      at any time.
 
