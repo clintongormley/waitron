@@ -2,6 +2,7 @@ import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { tenders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { jobOrigin } from "@waitron/shared";
 import { closeAndDeliverReopenedBill, closeReopenedSourcesFirst } from "./bill-reopen-close.js";
@@ -137,11 +138,14 @@ describe("a reopened bill the day close closes", () => {
     await dayClose(billId);
 
     const { filed } = reopeningOf(billId);
-    expect(
-      venue().db.all(sql`select s.total, s.source, r.tipo_factura as type,
-          r.tipo_rectificativa as kind
-        from sales s join verifactu_records r on r.sale_id = s.id where s.id = ${filed}`),
-    ).toEqual([{ total: -500, source: "business_day_close", type: "R1", kind: "S" }]);
+    expect(venue().db.all(sql`select total, source from sales where id = ${filed}`)).toEqual([
+      { total: -500, source: "business_day_close" },
+    ]);
+    expect(filedInvoiceOf(venue().db, filed!)).toMatchObject({
+      kind: "R1",
+      correctionKind: "S",
+      total: "32.00",
+    });
   });
 
   it("files an advance's waiting correction on the till that asked for it, then the bill's own", async () => {
