@@ -1,14 +1,14 @@
 import { setImmediate as nextTurn } from "node:timers/promises";
 import type { Hono } from "hono";
-import { readTaxpayer, type Database } from "@waitron/db";
-import type { FiscalBackend } from "@waitron/fiscal";
+import { readTaxpayer } from "@waitron/db";
 import { authorizeManager } from "@waitron/identity";
-import { jsonFile, type BookingAdvanceServices, type WaitronModule } from "@waitron/module";
+import { jsonFile } from "@waitron/module";
 import { readPrivacyContact } from "@waitron/provisioning";
 import { civilDateOf, resolveVenueClock } from "@waitron/reporting";
 import { readJsonBody, requireManagementSession } from "@waitron/server-kit";
 import { AppError, isUuid, resolveActiveLocale } from "@waitron/shared";
 import { readCustomerCopy, type TickedRow } from "./customer-copy.js";
+import type { CustomerFindDeps } from "./customer-find-api.js";
 import { archiveFileName, zipArchiveInTurns } from "./download-archive.js";
 import { outputLanguage } from "./i18n/output-language.js";
 import {
@@ -16,27 +16,16 @@ import {
   type InvoiceCustomerFilesDeps,
 } from "./invoice-customer-data.js";
 import type { Logger } from "./logger.js";
-import { enabledCustomerBookings } from "./modules.js";
 import { withPersonalDataErrors } from "./personal-data-export-api.js";
 import { customerCopyReadme } from "./personal-data-readme.js";
-import type { TradingContext } from "./trading-context.js";
 import { knownZone } from "./venue-time-zone.js";
 
-export interface CustomerCopyDeps {
-  db: Database;
-  backend: FiscalBackend;
-  tradingContext: TradingContext;
+export interface CustomerCopyDeps
+  extends
+    Omit<InvoiceCustomerFilesDeps, "log">,
+    Pick<CustomerFindDeps, "customerBookings" | "bookingAdvances"> {
   venueLocale: string;
   now?: () => Date;
-  render?: InvoiceCustomerFilesDeps["render"];
-  readDocument?: InvoiceCustomerFilesDeps["readDocument"];
-  /** Read per request; true refuses the copy. */
-  onMirror: () => boolean;
-  /** What Find a customer reads bookings with. */
-  visits: {
-    modules: readonly WaitronModule[];
-    core: Pick<BookingAdvanceServices, "describeAdvances">;
-  };
 }
 
 export const MOST_COPIED = 500;
@@ -66,10 +55,8 @@ function parsedRows({ visits }: { visits?: unknown }): TickedRow[] {
  * person their rows show. A header tells the page what was left out. */
 export function mountCustomerCopyApi(app: Hono, deps: CustomerCopyDeps, log: Logger): void {
   const { db } = deps;
-  const bookings = enabledCustomerBookings(deps.visits.modules);
   app.post("/management-api/customers/copy", (c) =>
     withPersonalDataErrors(c, log, async () => {
-      if (deps.onMirror()) throw new AppError("node.read_only", {});
       const managementSessionId = requireManagementSession(c);
       // Read through the database itself: a transaction's closing write fails on a full disk.
       const authorize = () =>
@@ -91,7 +78,7 @@ export function mountCustomerCopyApi(app: Hono, deps: CustomerCopyDeps, log: Log
           privacyNoticeUrl: (await readPrivacyContact(tx))?.privacyNoticeUrl ?? undefined,
           copy: await readCustomerCopy(
             tx,
-            { bookings, core: deps.visits.core, authority, clock },
+            { bookings: deps.customerBookings, core: deps.bookingAdvances, authority, clock },
             ticked,
           ),
         };

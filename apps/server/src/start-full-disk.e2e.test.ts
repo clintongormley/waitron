@@ -614,8 +614,8 @@ describe("the Box status read and free-space deletion on a real full disk", () =
           simplifiedInvoiceLimit: null,
         },
         venueLocale: "en-GB",
-        onMirror: () => false,
-        visits: { modules: ALL_MODULES, core: { describeAdvances: async () => [] } },
+        customerBookings: ALL_MODULES.find((module) => module.customerBookings)!.customerBookings,
+        bookingAdvances: { describeAdvances: async () => [] },
       },
       () => {},
     );

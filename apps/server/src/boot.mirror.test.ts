@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { seedModuleSettings } from "../test/module-settings.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { mkdirSync } from "node:fs";
@@ -461,7 +460,7 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
       const copy = await fetch(`${base}/management-api/customers/copy`, {
         method: "POST",
         headers: { cookie, "content-type": "application/json" },
-        body: JSON.stringify({ visits: [{ id: randomUUID(), name: null, detail: null }] }),
+        body: "{}",
       });
       expect(copy.status).toBe(403);
       expect(await copy.json()).toEqual({ error: { code: "node.read_only", params: {} } });

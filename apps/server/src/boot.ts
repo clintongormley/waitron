@@ -3053,14 +3053,12 @@ async function bootServer(
     freeBytes: taxOfficeFreeBytes,
   });
   jobRunner.add(taxOfficeMonthBuilds.job());
+  const documentDeps = { db, backend: nodeBackend, tradingContext, venueLocale };
   mountTaxOfficeApi(
     app,
     {
-      db,
+      ...documentDeps,
       cfg: { nodeId: dataNodeId },
-      backend: nodeBackend,
-      tradingContext,
-      venueLocale,
       builds: taxOfficeMonthBuilds,
       freeBytes: taxOfficeFreeBytes,
     },
@@ -3091,12 +3089,9 @@ async function bootServer(
   mountCustomerCopyApi(
     app,
     {
-      db,
-      backend: nodeBackend,
-      tradingContext,
-      venueLocale,
-      onMirror: () => holders.mode.current === "mirror",
-      visits: { modules: enabledAtStart, core: routeCtx.core.bookingAdvances },
+      ...documentDeps,
+      customerBookings: enabledCustomerBookings(enabledAtStart),
+      bookingAdvances: routeCtx.core.bookingAdvances,
       now,
     },
     log,

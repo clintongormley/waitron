@@ -246,18 +246,18 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Este ficheiro xa non está no servidor.",
   },
   "invoice_customer.not_found": {
-    en: "One of these visits can no longer be found.",
-    es: "Una de estas visitas ya no se encuentra.",
-    "ca-ES": "Ja no es troba una d’aquestes visites.",
-    "ca-ES-valencia": "Ja no es troba una d’estes visites.",
-    "gl-ES": "Xa non se atopa unha destas visitas.",
+    en: "A selected visit has changed or can no longer be found.",
+    es: "Una visita seleccionada ha cambiado o ya no se encuentra.",
+    "ca-ES": "Una visita seleccionada ha canviat o ja no es troba.",
+    "ca-ES-valencia": "Una visita seleccionada ha canviat o ja no es troba.",
+    "gl-ES": "Unha visita seleccionada cambiou ou xa non se atopa.",
   },
-  "invoice_customer.person_unclear": {
-    en: "These visits name nobody.",
-    es: "Estas visitas no nombran a nadie.",
-    "ca-ES": "Aquestes visites no anomenen ningú.",
-    "ca-ES-valencia": "Estes visites no anomenen ningú.",
-    "gl-ES": "Estas visitas non nomean a ninguén.",
+  "customer_copy.nobody_named": {
+    en: "No selected row shows a customer.",
+    es: "Ninguna fila seleccionada muestra un cliente.",
+    "ca-ES": "Cap fila seleccionada no mostra cap client.",
+    "ca-ES-valencia": "Cap fila seleccionada mostra cap client.",
+    "gl-ES": "Ningunha fila seleccionada amosa un cliente.",
   },
   "vat_rate.area_unsupported": {
     "ca-ES":

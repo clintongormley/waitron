@@ -141,7 +141,7 @@ export async function buildInvoiceCustomerFiles(
       return await step();
     } catch (cause) {
       deps.log("error", "invoice_customer.pdf_failed", { saleId });
-      throw new Error("an invoice customer's invoice could not be made", { cause });
+      throw new Error("an invoice or receipt in a customer's copy could not be made", { cause });
     }
   }
   // Lock turns read through the database itself, not `withTransaction`: nothing is written, and
@@ -153,11 +153,13 @@ export async function buildInvoiceCustomerFiles(
     read.push(
       await made(sale.saleId, () =>
         deps.db.withWriteLock(async () => {
+          const isReceipt = sale.taxId === "";
           const document = await readDocument(deps.backend, tx, deps.tradingContext, sale.saleId);
           // Decision 11: a filed record is what the box sends to the tax authority. A regime
           // that kept records without sending them would make this flag, and the README's line
           // it gates, wrong.
           const taxRecord =
+            !isReceipt &&
             (await deps.backend.filedReceiptFor(tx, brandSaleId(sale.saleId))) !== undefined;
           const deliveries = await tx
             .select({
@@ -174,7 +176,6 @@ export async function buildInvoiceCustomerFiles(
             )
             .orderBy(asc(invoiceDeliveries.createdAt), asc(invoiceDeliveries.id));
           const kept = deliveries.filter(({ recipient }) => keepsEmail(recipient!));
-          const isReceipt = sale.taxId === "";
           const wasSent = kept.some(
             (row) => row.status === "sent" || row.reportedOutcome === "sent",
           );
@@ -185,7 +186,12 @@ export async function buildInvoiceCustomerFiles(
               isReceipt && !wasSent
                 ? undefined
                 : uniquePdfPath(taken, sale.code, sale.number, isReceipt ? "receipts" : "invoices"),
-            document: { ...document, duplicate: true },
+            // The label can be the name the table was booked under.
+            document: {
+              ...document,
+              duplicate: true,
+              result: { ...document.result, orderLabel: null },
+            },
             taxRecord,
             emails: kept.map((row) => ({
               to: row.recipient!,

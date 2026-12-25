@@ -1,6 +1,7 @@
 import { normaliseInvoiceTaxId } from "@waitron/country-packs";
 import type { Transaction } from "@waitron/db";
 import { holds } from "@waitron/identity";
+import type { CustomerBooking } from "@waitron/module";
 import {
   AppError,
   centsToDecimal,
@@ -10,31 +11,33 @@ import {
 } from "@waitron/shared";
 import { sql } from "drizzle-orm";
 import { refundsOfPayments } from "./closed-bill-money.js";
-import { personShown, type KnownPerson } from "./customer-find-api-names.js";
+import { documentsOf, type KnownPerson } from "./customer-find-api-names.js";
 import { readVisitPeople, type VisitDeps } from "./customer-find-api-rows.js";
-import { salesOfVisits } from "./customer-search-visits.js";
-import { idSet, scopeRelation } from "./find-bill-transactions.js";
+import { idSet } from "./find-bill-transactions.js";
 import { groupBy } from "./group-by.js";
 import { readInvoiceCustomerSales, type InvoiceCustomerSale } from "./invoice-customer-data.js";
 import { listOrders, orderScope } from "./orders-list.js";
 import "./errors.js";
 
-/** One place a visit names somebody: two that share a key are the same person. Each key has the
- * detail a search finds it by, or null when another of the keys stands for it. */
+/** One place a visit names somebody: two with one key are the same person. `detail` is what a search
+ * finds them by, or null when another place gives the same. */
 interface Mention {
+  key: string;
   name: string | null;
-  keys: Record<string, string | null>;
+  detail: string | null;
 }
 
-/** What the page sends for a ticked row: the visit, and the name and detail the row shows. */
+/** What the page sends for a ticked row: the visit and whom the row is for, as Find a customer said;
+ * nobody when both are null. */
 export interface TickedRow extends KnownPerson {
   id: string;
 }
 
-const bookingKey = (id: string) => `booking:${id}`;
+/** A phone alone can be a couple's, or a dash for none, so the name stands with it. */
+const bookingKey = ({ id, contactName, contactPhone }: CustomerBooking) =>
+  `booking:${searchPhone(contactPhone ?? "", undefined) || id}:${foldForSearch(contactName)}`;
 const partyKey = (visit: string) => `party:${visit}`;
 const emailKey = (email: string) => `email:${email.trim().toLowerCase()}`;
-const phoneKey = (phone: string) => `phone:${searchPhone(phone, undefined) || phone}`;
 
 function taxKey({ taxId, identifierType, identifierCountryCode }: InvoiceCustomerSale): string {
   return identifierType === undefined
@@ -42,36 +45,11 @@ function taxKey({ taxId, identifierType, identifierCountryCode }: InvoiceCustome
     : `tax:${JSON.stringify([identifierType, identifierCountryCode, taxId])}`;
 }
 
-/** `keys` with every key of whoever holds one of them. */
-function allKeysOf(keys: readonly string[], mentions: readonly Mention[]): Set<string> {
-  const all = new Set(keys);
-  for (let before = -1; before < all.size;) {
-    before = all.size;
-    for (const mention of mentions) {
-      const own = Object.keys(mention.keys);
-      if (own.some((key) => all.has(key))) for (const key of own) all.add(key);
-    }
-  }
-  return all;
-}
-
-/** The documents of `roots`, each an order or a booking payment's receipt. */
-function documentsOf(tx: Transaction, roots: readonly string[]): string[] {
-  return tx
-    .all<{ id: string }>(
-      sql`${scopeRelation(sql`(${salesOfVisits(idSet(roots))})`)}
-      select distinct g.sale_id as id
-      from invoice_scope g left join scope_orders so on so.sale_id = g.sale_id
-      where coalesce(so.order_id, g.source_sale_id) in ${idSet(roots)}`,
-    )
-    .map(({ id }) => id);
-}
-
-/** Every address each of `saleIds` was emailed to, or was to be. */
+/** Every address each of `saleIds` was emailed to, or was to be, and whether its original reached it. */
 function addressesOf(tx: Transaction, saleIds: readonly string[]) {
-  return tx.all<{ saleId: string; email: string; original: number }>(sql`
+  return tx.all<{ saleId: string; email: string; original: number | null }>(sql`
     select sale_id as "saleId", recipient as email,
-      max(designation = 'original' and not made_by_retry) as original
+      max(designation = 'original' and 'sent' in (status, reported_outcome)) as original
     from invoice_deliveries where medium = 'email' and sale_id in ${idSet(saleIds)}
     group by sale_id, recipient`);
 }
@@ -106,9 +84,9 @@ async function emailedPayments(tx: Transaction, orderIds: readonly string[]) {
 }
 
 /**
- * What the visits of `ticked` hold about the people their rows show, and nothing about anybody else
+ * What the visits of `ticked` hold about the people their rows are for, and nothing about anybody else
  * they name. Refuses `invoice_customer.not_found` unless every row is one Find a customer can show
- * this person now, and `invoice_customer.person_unclear` when none of them names anybody.
+ * this person now, and `customer_copy.nobody_named` when none of them is for anybody.
  */
 export async function readCustomerCopy(
   tx: Transaction,
@@ -137,17 +115,16 @@ export async function readCustomerCopy(
     ...orders.map((order) => ({ id: order.id, order })),
   ]);
   const bookings = [...visits.values()].flatMap((visit) => visit.bookings);
-  const bookingOfSale = new Map(
-    bookings.flatMap((booking) =>
-      booking.payments.flatMap(({ saleId, documentSaleId }) =>
-        [saleId, documentSaleId].map((id) => [id, booking] as const),
-      ),
+  const roots = new Set([
+    ...orderIds,
+    ...bookings.flatMap(({ payments }) =>
+      payments.flatMap(({ saleId, documentSaleId }) => [saleId, documentSaleId]),
     ),
+  ]);
+  const documents = (await documentsOf(tx, [...roots])).flatMap(({ visit, saleId }) =>
+    saleId !== null && roots.has(visit) ? saleId : [],
   );
-  const sales = await readInvoiceCustomerSales(
-    tx,
-    documentsOf(tx, [...orderIds, ...bookingOfSale.keys()]),
-  );
+  const sales = await readInvoiceCustomerSales(tx, [...new Set(documents)]);
   const addresses = groupBy(
     addressesOf(
       tx,
@@ -157,82 +134,84 @@ export async function readCustomerCopy(
   );
   const payments = await emailedPayments(tx, orderIds);
 
-  const emailed = (rows: readonly { email: string }[]) =>
-    Object.fromEntries(rows.map(({ email }) => [emailKey(email), email]));
-  const saleMentions = (sale: InvoiceCustomerSale): Mention[] => {
-    const all = addresses.get(sale.saleId) ?? [];
-    const booking = bookingOfSale.get(sale.saleId);
-    const buyer = {
-      ...(booking && { [bookingKey(booking.id)]: null }),
-      ...(sale.taxId !== "" && { [taxKey(sale)]: sale.taxId }),
-    };
-    const each = all.map((address) => ({ name: null, keys: emailed([address]) }));
-    if (Object.keys(buyer).length === 0) return each;
-    // The first address is the customer's own: later copies can go to anybody.
-    const own = emailed(all.filter(({ original }) => original));
-    return [{ name: sale.name || null, keys: { ...buyer, ...own } }, ...each];
-  };
+  const emailed = ({ email }: { email: string }): Mention => ({
+    key: emailKey(email),
+    name: null,
+    detail: email,
+  });
+  const sharesPhone = (one: CustomerBooking) =>
+    bookings.some(
+      (other) => other.contactPhone === one.contactPhone && bookingKey(other) !== bookingKey(one),
+    );
   const mentions: Mention[] = [
-    ...bookings.map(({ id, contactName, contactPhone }) => ({
-      name: contactName,
-      keys: contactPhone
-        ? { [phoneKey(contactPhone)]: contactPhone, [bookingKey(id)]: null }
-        : { [bookingKey(id)]: contactName },
+    ...bookings.map((booking) => ({
+      key: bookingKey(booking),
+      name: booking.contactName,
+      // A search for a phone two people share does not say which of them is meant.
+      detail: (sharesPhone(booking) ? null : booking.contactPhone) ?? booking.contactName,
     })),
     ...[...visits.values()].flatMap(({ collection }) =>
-      collection ? { name: collection.name, keys: emailed([collection]) } : [],
+      collection ? { ...emailed(collection), name: collection.name } : [],
     ),
-    // The latest first, so that its name is the one the file is under.
-    ...[...sales].reverse().flatMap(saleMentions),
-    ...payments.map((payment) => ({ name: null, keys: emailed([payment]) })),
+    // The latest first, so that its name is the one the file is under. An address is never joined to
+    // the buyer, nor a payer to the booking: nothing recorded says they are one person.
+    ...[...sales]
+      .reverse()
+      .flatMap((sale) => [
+        ...(sale.taxId === ""
+          ? []
+          : [{ key: taxKey(sale), name: sale.name || null, detail: sale.taxId }]),
+        ...(addresses.get(sale.saleId) ?? []).map(emailed),
+      ]),
+    ...payments.map(emailed),
     ...[...visits].flatMap(([visit, { people }]) =>
       people.flatMap(({ name, detail, booking }) => {
         if (detail !== null || booking) return [];
         const same = people.filter(
           (each) => foldForSearch(each.name ?? "") === foldForSearch(name!),
         );
-        return { name, keys: { [partyKey(visit)]: same.length > 1 ? null : name } };
+        return { key: partyKey(visit), name, detail: same.length > 1 ? null : name };
       }),
     ),
   ];
 
   const saleById = new Map(sales.map((sale) => [sale.saleId, sale]));
   const shown = ticked.flatMap((row) => {
-    const { people, numbers } = visits.get(row.id)!;
-    const person = personShown(people, numbers, row);
+    if (row.name === null && row.detail === null) return [];
+    const person = visits
+      .get(row.id)!
+      .people.find(({ name, detail }) => name === row.name && detail === row.detail);
     if (person === undefined) throw new AppError("invoice_customer.not_found", {});
-    if (person === "nobody") return [];
-    if (person.booking) return bookingKey(person.booking.id);
+    if (person.booking) return bookingKey(person.booking);
     if (person.saleId) return taxKey(saleById.get(person.saleId)!);
     return person.detail === null ? partyKey(row.id) : emailKey(person.detail);
   });
-  if (shown.length === 0) throw new AppError("invoice_customer.person_unclear", {});
-  const settled = allKeysOf(shown, mentions);
+  if (shown.length === 0) throw new AppError("customer_copy.nobody_named", {});
+  const settled = new Set(shown);
   const theirs = (key: string) => settled.has(key);
   const isTheirEmail = (email: string) => theirs(emailKey(email));
-  const named = mentions.filter(({ keys }) => Object.keys(keys).some(theirs));
-  const detailsOf = (each: readonly Mention[]) =>
-    each.flatMap(({ keys }) =>
-      Object.entries(keys).flatMap(([key, detail]) => (detail === null ? [] : { key, detail })),
+  const named = mentions.filter(({ key }) => theirs(key));
+  const isTheirs = (sale: InvoiceCustomerSale) =>
+    (sale.taxId !== "" && theirs(taxKey(sale))) ||
+    (addresses.get(sale.saleId) ?? []).some(
+      ({ email, original }) => (original || sale.taxId === "") && isTheirEmail(email),
     );
+  const without = new Set(sales.filter((sale) => !isTheirs(sale)).map(taxKey));
   const others = new Map<string, string>();
-  for (const { key, detail } of detailsOf(mentions))
-    if (!theirs(key) && !others.has(key)) others.set(key, detail);
+  for (const { key, detail } of mentions)
+    if (detail !== null && !theirs(key) && !others.has(key))
+      if (!key.startsWith("tax:") || without.has(key)) others.set(key, detail);
 
   return {
     /** How the file names them: by a name, else by a detail. */
-    customer: named.find(({ name }) => name !== null)?.name ?? detailsOf(named)[0]!.detail,
+    customer: named.find(({ name }) => name !== null)?.name ?? named[0]!.detail!,
     /** What the visits hold of anybody else: a phone, email or tax number, or a name alone. */
     leftOut: [...others.values()],
     isTheirEmail,
-    sales: sales.filter((sale) =>
-      sale.taxId === ""
-        ? (addresses.get(sale.saleId) ?? []).some(({ email }) => isTheirEmail(email))
-        : theirs(taxKey(sale)),
-    ),
+    sales: sales.filter(isTheirs),
     details: {
       bookings: bookings
-        .filter(({ id }) => theirs(bookingKey(id)))
+        .filter((booking) => theirs(bookingKey(booking)))
         .map((booking) => ({
           name: booking.contactName,
           phone: booking.contactPhone,

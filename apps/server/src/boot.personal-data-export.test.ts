@@ -229,11 +229,9 @@ describe("the personal-data downloads in a real start", () => {
         });
       const managerRefused = await copy(managerCookie);
       expect(managerRefused.status).toBe(403);
+      const params = { permission: "personal_data.export" };
       expect(await managerRefused.json()).toEqual({
-        error: {
-          code: "authorization.not_permitted",
-          params: { permission: "personal_data.export" },
-        },
+        error: { code: "authorization.not_permitted", params },
       });
       const noVisit = await copy(adminCookie);
       expect(noVisit.status).toBe(404);

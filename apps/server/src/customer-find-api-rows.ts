@@ -40,6 +40,8 @@ export interface FoundRow {
   /** When the order was opened, an online order is collected or a booking's guests come. */
   at: string;
   customer: KnownPerson;
+  /** Whom a copy of this row is for: null when it shows no more than a number. */
+  person: KnownPerson | null;
   /** Null for a booking. `online` when the order itself, not one merged into it, was made online. */
   order:
     | (Pick<
@@ -229,6 +231,7 @@ export async function readFound(
       coming,
       at,
       customer,
+      person: person ? { name: person.name, detail: person.detail } : null,
       order: order
         ? {
             orderNumber: order.orderNumber,

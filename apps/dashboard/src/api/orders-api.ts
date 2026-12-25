@@ -130,6 +130,8 @@ export interface FoundVisitDto {
   at: string;
   /** As the row shows them: `detail` under the name, or in its place. */
   customer: { name: string | null; detail: string | null };
+  /** Whom a copy of this row is for: null when it shows no more than a number. */
+  person: { name: string | null; detail: string | null } | null;
   /** Null for a booking. */
   order:
     | (Pick<
@@ -326,11 +328,13 @@ export class OrdersApi extends ReportingApi {
   findCustomers(text: string, pages: number): Promise<FoundVisitsDto> {
     return this.#request("/management-api/customers/find", "POST", { text, pages });
   }
-  /** One ZIP with what `visits` hold about the people their rows show. */
+  /** One ZIP with what `visits` hold about the people their rows are for. */
   async downloadCustomerCopy(
     visits: readonly FoundVisitDto[],
   ): Promise<DownloadedFile & { leftOut: LeftOutDto | null }> {
-    const body = { visits: visits.map(({ id, customer }) => ({ id, ...customer })) };
+    const body = {
+      visits: visits.map(({ id, person }) => ({ id, ...(person ?? { name: null, detail: null }) })),
+    };
     const file = await this.#request<DownloadedFile>(
       "/management-api/customers/copy",
       "POST",

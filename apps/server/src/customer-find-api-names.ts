@@ -44,19 +44,10 @@ function holds(value: string, piece: string): boolean {
   );
 }
 
-/** The name a row shows with, under it, the visit's number that was typed, else the person's own
- * detail. A detail with no name stands in the name's place. */
-function rowFor(
-  known: readonly KnownPerson[],
-  person: KnownPerson | undefined,
-  number: string | undefined,
-): KnownPerson {
-  const name = person?.name ?? known.find((other) => other.name !== null)?.name;
-  const detail = number ?? person?.detail ?? null;
-  return name ? { name, detail } : { name: detail, detail: null };
-}
-
-/** The one of `known` a visit's row is for: whoever was typed, else the first. */
+/** The one of `known` a visit's row is for, whoever was typed, else the first; and what the row
+ * shows: their name, else the first name there is, with the visit's number that was typed, else
+ * their own detail, under it or in a missing name's place. Under a number the row is for whoever
+ * has the name it shows, if anybody. */
 export function chosenCustomer<P extends KnownPerson>(
   known: readonly P[],
   numbers: readonly string[],
@@ -73,7 +64,7 @@ export function chosenCustomer<P extends KnownPerson>(
       others.some((piece) => holds(`${detail ?? ""} ${digits}`, piece));
     return pieces.length - others.length + (typed ? 1 : 0);
   };
-  const person = [...known].sort((a, b) => score(b) - score(a))[0];
+  const best = [...known].sort((a, b) => score(b) - score(a))[0];
   const figure = (each: string) => each.split("/").at(-1)!;
   const phones = known.map(({ detail }) => searchPhone(detail ?? "", callingCode));
   // The pieces of a phone somebody here has are no number of the visit.
@@ -86,25 +77,10 @@ export function chosenCustomer<P extends KnownPerson>(
     numberThat(
       (each, piece) => foldForSearch(each) === foldForSearch(piece) || figure(each) === piece,
     ) ?? numberThat((each, piece) => /^\d{2,}$/.test(piece) && figure(each).startsWith(piece));
-  return { person, customer: rowFor(known, person, number) };
-}
-
-/** Whom a row that showed `shown` is for, `nobody` when it showed no more than a number, or
- * undefined when no row of this visit shows that. A detail says who it is, whatever the name; under
- * a number the name does, and of two people with that name it is the first, as in
- * {@link chosenCustomer}. */
-export function personShown<P extends KnownPerson>(
-  known: readonly P[],
-  numbers: readonly string[],
-  shown: KnownPerson,
-): P | "nobody" | undefined {
-  const same = (row: KnownPerson) => row.name === shown.name && row.detail === shown.detail;
-  const byDetail = known.find((person) => same(rowFor(known, person, undefined)));
-  if (byDetail) return byDetail;
-  if (shown.name === null) return shown.detail === null ? "nobody" : undefined;
-  const number = numbers.find((each) => each === (shown.detail ?? shown.name));
-  if (number === undefined) return undefined;
-  const named = known.find(({ name }) => name === shown.name);
-  if (shown.detail !== null) return named;
-  return known.every(({ name }) => name === null) ? "nobody" : undefined;
+  const named = best?.name ? best : known.find(({ name }) => name);
+  const detail = number ?? best?.detail ?? null;
+  return {
+    person: number === undefined ? best : named,
+    customer: named ? { name: named.name, detail } : { name: detail, detail: null },
+  };
 }

@@ -372,6 +372,7 @@ it.each(["mirror", "primary"] as const)(
       expect(observed.orders?.customerBookings).toBe(BOOKINGS_CUSTOMERS);
       expect(observed.tillBookings).toBe(BOOKINGS_CUSTOMERS);
       expect(observed.customers?.tradingContext).toBe(observed.cfg);
+      expect(observed.customers?.customerBookings).toBe(BOOKINGS_CUSTOMERS);
       if (mode === "mirror") {
         const write = await fetch(`${base}/management-api/menus`, {
           method: "POST",
