@@ -38,7 +38,7 @@ export async function settleClosedWithNoTill(
   billId: string,
   reopenedAt: string,
 ): Promise<void> {
-  const found = await readyToIssue(tx, billId, { closeZero: true });
+  const found = await readyToIssue(tx, billId, { closeZero: true }, false, false);
   if (!("ready" in found)) return;
   const { received, advancePayments, crediting, held, figures } = found.ready;
   const { saleId } = figures.issued!;
