@@ -85,7 +85,7 @@ export function chosenCustomer<P extends VisitName>(
   const ofInvoice = (each: string) =>
     theirs && (foldForSearch(each) === foldForSearch(number!) || figure(number!).startsWith(each));
   const pieces = question.flatMap(({ typed }) => typed.filter((each) => !ofInvoice(each)));
-  const best = [theirs ?? [], known].flat().sort((a, b) => score(b) - score(a))[0];
+  const best = [...(theirs ? [theirs] : []), ...known].sort((a, b) => score(b) - score(a))[0];
   const person =
     theirs || number === undefined || best?.name ? best : known.find(({ name }) => name);
   const name = person?.name ?? person?.buyer;
