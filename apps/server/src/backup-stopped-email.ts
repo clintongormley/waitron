@@ -156,10 +156,10 @@ async function readTold(db: Database | Transaction) {
  * Emails the managers once when backups in a place have been failing for a day and the last good one
  * there is over two days old (or, with none known, they have been failing for two days), and once
  * when one is stored there again. For scheduled backups the place's overdue alert must also be raised
- * (`backup.destination_overdue` in `errors.ts`) or the settings be unusable; their storage is read
- * only when an email looks due. The first email is queued only once a backup has failed, or the
- * settings could not be used, since this start. The continuous copy fails and is back by the rules
- * in `noteCopy`.
+ * (`backup.destination_overdue` in `backup-alert-errors.ts`) or the settings be unusable; their
+ * storage is read only when an email looks due. The first email is queued only once a backup has
+ * failed, or the settings could not be used, since this start. The continuous copy fails and is
+ * back by the rules in `noteCopy`.
  */
 export function createBackupWatch(
   deps: BackupReads & {
