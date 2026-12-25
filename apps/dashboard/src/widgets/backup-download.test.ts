@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { html, render } from "lit";
 import type { WtButton, WtDeleteDialog } from "@waitron/ui";
 import type { DashboardApi } from "../api/client.js";
@@ -52,14 +52,17 @@ const part = <T extends HTMLElement>(el: HTMLElement, name: string) =>
   el.shadowRoot!.querySelector<T>(`[data-test=${name}]`);
 const main = (el: HTMLElement) => part<WtButton>(el, "backup-download");
 const quiet = (el: HTMLElement) => part<WtButton>(el, "backup-download-end");
+const status = (el: HTMLElement) => part(el, "backup-download-line")!;
 const question = (el: HTMLElement) =>
   el.shadowRoot!.querySelector<WtDeleteDialog>("wt-delete-dialog")!;
+const focused = (el: HTMLElement) =>
+  (el.shadowRoot!.activeElement as HTMLElement | null)?.dataset["test"];
 /** What the widget says: its red line, its button and the line below them. */
 const said = (el: HTMLElement) => ({
   error: el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim(),
   button: main(el)?.textContent?.trim(),
   busy: main(el)?.loading,
-  line: part(el, "backup-download-line")?.textContent?.trim(),
+  line: status(el).textContent!.trim() || undefined,
   end: quiet(el)?.textContent?.trim(),
 });
 const says = (el: HTMLElement, expected: Partial<ReturnType<typeof said>>) =>
@@ -141,6 +144,52 @@ it("cancels the file being made", async () => {
   quiet(el)!.click();
   await says(el, { button: "Download" });
   expect(api.cancelBackupDownload).toHaveBeenCalledWith("f1");
+});
+
+it("keeps the keyboard on its button from Download to Save the file, and after Cancel", async () => {
+  const { el, shows } = await mount(idle);
+  main(el)!.focus();
+  await userEvent.keyboard("{Enter}");
+  await says(el, PREPARING);
+  expect(focused(el)).toBe("backup-download");
+  shows(ready());
+  await says(el, READY);
+  expect(focused(el)).toBe("backup-download");
+  shows(making());
+  await says(el, PREPARING);
+  quiet(el)!.focus();
+  await userEvent.keyboard("{Enter}");
+  await says(el, { button: "Download" });
+  expect(focused(el)).toBe("backup-download");
+});
+
+it("puts the keyboard on Download after Delete the file", async () => {
+  const { el } = await mount(ready());
+  await says(el, READY);
+  quiet(el)!.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.element(page.getByRole("dialog", { name: "Delete the file?" })).toBeVisible();
+  await page.getByRole("button", { name: "Delete", exact: true }).click();
+  await says(el, { button: "Download" });
+  await expect.poll(() => question(el).shadowRoot!.querySelector(":modal")).toBeNull();
+  await expect.poll(() => focused(el)).toBe("backup-download");
+});
+
+it("keeps one status line on the page, which takes no room until it has words", async () => {
+  const { el, shows } = await mount(idle);
+  const line = status(el);
+  const room = () => el.getBoundingClientRect().bottom - main(el)!.getBoundingClientRect().bottom;
+  expect(line.getAttribute("role")).toBe("status");
+  expect(line.checkVisibility()).toBe(true);
+  expect(room()).toBe(0);
+  shows(making());
+  await says(el, PREPARING);
+  expect(status(el)).toBe(line);
+  expect(room()).toBeGreaterThan(0);
+  shows(idle);
+  await says(el, { button: "Download" });
+  expect(status(el)).toBe(line);
+  expect(room()).toBe(0);
 });
 
 it("shows the ready file, and no refusal, when Cancel comes too late", async () => {

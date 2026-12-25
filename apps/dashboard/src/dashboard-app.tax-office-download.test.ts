@@ -563,6 +563,29 @@ describe("the shell's notice for the tax office's month file", () => {
     expect(toast(el).open).toBe(false);
   });
 
+  it("offers no way to Backups on the low-disk notice on Backups itself", async () => {
+    history.replaceState(null, "", "/backup");
+    const background = vi
+      .fn()
+      .mockResolvedValueOnce(building())
+      .mockResolvedValue(failed("b1", "2026-03", ranOut));
+    const unread = vi.fn().mockRejectedValue({ code: "server.internal" });
+    const { api, liveData } = shellApi(
+      background,
+      ["venue.view", "invoice.inspect", "system.manage"],
+      undefined,
+      "en-GB",
+      { getBackupStatus: unread, getStreamSettings: unread },
+    );
+    const { el } = await mount(api);
+    await expect.poll(() => background.mock.calls.length).toBe(1);
+    changed(liveData);
+    await expect.poll(() => toast(el).open).toBe(true);
+    expect(location.pathname).toBe("/backup");
+    expect(toast(el).message).toBe(RAN_OUT_EN);
+    expect(toast(el).querySelector("[slot=action]")).toBeNull();
+  });
+
   it("keeps Save on the Invoices screen when the file turns ready before the request's own answer arrives", async () => {
     history.replaceState(null, "", "/invoices/from/2026-03-01/to/2026-03-31");
     let answer!: (view: MonthDownloadDto) => void;

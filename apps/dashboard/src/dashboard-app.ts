@@ -2479,7 +2479,8 @@ export class DashboardApp extends LitElement {
   }
 
   /** Space is freed on Backups; a session that cannot open it is offered an administrator's sign-in. */
-  #spaceStep(close: () => void): TemplateResult {
+  #spaceStep(close: () => void): TemplateResult | typeof nothing {
+    if (this.screen === "backup") return nothing;
     return this.#canOpenScreen("backup")
       ? noticeButton("tax-office-go-to-backups", goToLabel("backup"), () => {
           close();

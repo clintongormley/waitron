@@ -44,6 +44,8 @@ export class BackupDownloadButton extends LitElement {
         display: flex;
         align-items: center;
         gap: var(--wt-space-2);
+      }
+      .now:has(wt-button) {
         min-block-size: var(--wt-tap-min);
         margin-block-start: var(--wt-space-2);
       }
@@ -150,6 +152,8 @@ export class BackupDownloadButton extends LitElement {
   }
 
   async #cancel(id: string): Promise<void> {
+    // Cancel is about to be switched off, then go.
+    this.renderRoot.querySelector<HTMLElement>("[data-test=backup-download]")!.focus();
     const code = await this.#send("cancel", () => this.api.cancelBackupDownload(id));
     // The file became ready, or ended, just before the press.
     if (code !== MISSING) this.refusal = code;
@@ -170,45 +174,48 @@ export class BackupDownloadButton extends LitElement {
       : t(`backup.download.refused.${file.cause}`);
   }
 
+  /** One button for every step, so the keyboard stays on it. */
   #button(): TemplateResult | typeof nothing {
     const file = this.file;
-    if (file?.status === "making" || this.pending === "start")
-      return html`<wt-button variant="secondary" data-test="backup-download" loading
-        >${t("backup.download.preparing")}</wt-button
-      >`;
-    if (file?.status === "ready")
-      return html`<wt-button
-        variant="secondary"
-        data-test="backup-download"
-        ?loading=${this.pending === "save"}
-        @click=${() => void this.#save()}
-        >${fill("tax_office.save_file_size", {
-          size: formatBytes(file.bytes, currentLocale()).replace(/\s/g, " "),
-        })}</wt-button
-      >`;
-    if (file?.status === "refused" && file.askedByYou && file.cause === "over_limit")
+    const making = file?.status === "making" || this.pending === "start";
+    const ready = !making && file?.status === "ready" ? file : null;
+    if (!making && file?.status === "refused" && file.askedByYou && file.cause === "over_limit")
       return nothing;
     return html`<wt-button
       variant="secondary"
       data-test="backup-download"
-      ?disabled=${file === undefined && !this.#queries.failing("getBackupDownload")}
-      @click=${() => void this.#start()}
-      ><wt-icon name="download"></wt-icon>${t("action.download")}</wt-button
+      ?loading=${making || (ready !== null && this.pending === "save")}
+      ?disabled=${!making && file === undefined && !this.#queries.failing("getBackupDownload")}
+      @click=${() => void (ready ? this.#save() : this.#start())}
+      >${making || ready ? nothing : html`<wt-icon name="download"></wt-icon>`}${
+        making
+          ? t("backup.download.preparing")
+          : ready
+            ? fill("tax_office.save_file_size", {
+                size: formatBytes(ready.bytes, currentLocale()).replace(/\s/g, " "),
+              })
+            : t("action.download")
+      }</wt-button
     >`;
   }
 
-  #now(): TemplateResult | typeof nothing {
+  /** Its status line is always on the page: a screen reader can miss one added with its words. */
+  #now(): TemplateResult {
     const file = this.file;
-    const line = (words: string, end: string, press: () => void) =>
+    const line = (words: string, end?: string, press?: () => void) =>
       html`<div class="now">
         <p role="status" data-test="backup-download-line">${words}</p>
-        <wt-button
-          variant="ghost"
-          data-test="backup-download-end"
-          ?disabled=${this.pending !== null}
-          @click=${press}
-          >${end}</wt-button
-        >
+        ${
+          end === undefined
+            ? nothing
+            : html`<wt-button
+                variant="ghost"
+                data-test="backup-download-end"
+                ?disabled=${this.pending !== null}
+                @click=${press}
+                >${end}</wt-button
+              >`
+        }
       </div>`;
     if (file?.status === "making" && file.askedByYou)
       return line(t("backup.download.leave"), t("action.cancel"), () => void this.#cancel(file.id));
@@ -218,7 +225,7 @@ export class BackupDownloadButton extends LitElement {
         t("backup.download.delete"),
         () => (this.deleting = file.id),
       );
-    return nothing;
+    return line("");
   }
 
   /** Always drawn, so it closes as usual when the file goes while it asks. */

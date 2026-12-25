@@ -149,6 +149,16 @@ it("offers Backups when the box has no room for the file", async () => {
   expect(notice(el)).toBeNull();
 });
 
+it("says the box has no room, with no button to Backups, on Backups itself", async () => {
+  const { el, shows } = await mount(making(), ADMINISTRATOR, "/backup");
+  await shows(refused("no_room"));
+  expect(notice(el)).toEqual({
+    says: "The box does not have enough free space to prepare the backup file.",
+    tone: "error",
+    button: undefined,
+  });
+});
+
 it.each([
   ["ready", ready()],
   ["refused", refused("no_key")],

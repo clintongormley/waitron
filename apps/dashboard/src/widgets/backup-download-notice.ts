@@ -22,11 +22,11 @@ export class BackupDownloadNotice {
   readonly #queries: DashboardQueries;
 
   /** `closeToast` runs `close` and puts back focus the toast held; `spaceStep` is the button to
-   * Backups, which runs what it is given as it leaves. */
+   * Backups, if not already there, which runs what it is given as it leaves. */
   constructor(
     private readonly shell: Shell,
     private readonly closeToast: (toast: Element | null, close: () => void) => void,
-    private readonly spaceStep: (close: () => void) => TemplateResult,
+    private readonly spaceStep: (close: () => void) => TemplateResult | typeof nothing,
   ) {
     this.#queries = new DashboardQueries(
       shell,
