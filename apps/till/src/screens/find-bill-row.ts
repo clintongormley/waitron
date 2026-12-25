@@ -1,9 +1,11 @@
 import { css, html, nothing } from "lit";
 import {
   calendarDateKey,
+  foldForSearch,
   formatBusinessDate,
   formatMoney,
   formatRecentDate,
+  textSearch,
 } from "@waitron/shared";
 import type { SalePlace, TransactionRow } from "../api/find-bill-types.js";
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
@@ -101,9 +103,9 @@ function ways(row: TransactionRow): string {
   return [paid || unpaid, row.staff?.name].filter(Boolean).join(" · ");
 }
 
-/** Whether `name` stands in `customer` as whole words, in capitals or not. */
+/** Whether `customer` holds every word of `name`; the space after it makes the last one whole too. */
 function holdsName(customer: string, name: string): boolean {
-  return ` ${customer} `.toLowerCase().includes(` ${name} `.toLowerCase());
+  return textSearch(`${name} `)?.rank(foldForSearch(customer)) !== undefined;
 }
 
 function detail(row: TransactionRow, shownPlace: string): string {

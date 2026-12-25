@@ -1328,6 +1328,7 @@ it("keeps a guest whose name is only part of the table's", async () => {
 it.each([
   ["Marta Ruiz Gil", "Marta Ruiz Gil"],
   ["MARTA RUIZ GIL", "MARTA RUIZ GIL"],
+  ["Ruiz Gil, Marta", "Ruiz Gil, Marta"],
   ["Marta Ruiz", "Marta Ruiz"],
   ["Talleres Vega SL", "Marta Ruiz · Talleres Vega SL"],
   ["Marta Ruizgomez", "Marta Ruiz · Marta Ruizgomez"],
