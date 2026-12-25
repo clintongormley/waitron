@@ -117,6 +117,9 @@ altra prova abans de demanar una contrasenya temporal nova.
 
 ## Comprova els errors de lliurament {#delivery-failures}
 
+Si hi ha correus que ja haurien d’haver eixit i que fa més d’una hora que esperen, **Avisos** ho
+indica. El botó **Ves a Correu electrònic** de l’avís obri **Sistema → Correu electrònic**.
+
 Amb **Gestiona els permisos del personal**, obri **Sistema → Correu electrònic** i consulta
 **No s’ha pogut lliurar** mentres el correu de pagament de Cloud estiga activat. Per a cada error
 dels últims 31 dies veuràs l’adreça, el missatge, la data i l’hora en el fus horari del dispositiu i el motiu.

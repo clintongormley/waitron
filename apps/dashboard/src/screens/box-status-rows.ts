@@ -157,7 +157,12 @@ export function partOfAlert(
   )
     return "clock";
   if (alert.area === "fiscal") return "tax";
-  if (alert.code === "start.unplanned_stop" || alert.code === "start.selling_unconfirmed")
+  if (
+    alert.code === "start.unplanned_stop" ||
+    alert.code === "start.selling_unconfirmed" ||
+    alert.code === "email.not_sending" ||
+    alert.code === "job.failing"
+  )
     return null;
   if (alert.area === "box") return "disk";
   return null;

@@ -2,7 +2,13 @@ import { reserveInvoiceDelivery } from "./invoice-delivery.js";
 import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { FISCAL_SLOT } from "@waitron/fiscal-verifactu";
 import { describe, expect, it, vi } from "vitest";
-import { invoiceDeliveries, printAgents, taxpayer, withTransaction } from "@waitron/db";
+import {
+  enqueueMail,
+  invoiceDeliveries,
+  printAgents,
+  taxpayer,
+  withTransaction,
+} from "@waitron/db";
 import { hashDeviceToken } from "@waitron/identity";
 import { cardReaders } from "@waitron/payments";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -83,6 +89,31 @@ async function alertsIn(base: string, venue: Venue, area: string): Promise<Alert
   const body = (await response.json()) as { alerts: Alert[] };
   return body.alerts.filter((alert) => alert.area === area);
 }
+
+it("the running server lists emails that have waited over an hour", async () => {
+  const venue = await setupVenue(suite.db);
+  beforeServerStarts();
+  await seedPerson(suite.db, { id: "staff-one" });
+  const queued = new Date(Date.now() - 2 * 3_600_000);
+  await withTransaction(suite.db, (tx) =>
+    enqueueMail(tx, {
+      kind: "daily_report",
+      dedupeKey: "report-one",
+      personId: "staff-one",
+      now: queued,
+      notAfter: new Date(queued.getTime() + 24 * 3_600_000),
+    }),
+  );
+  await withServer(venue, async (base) => {
+    await vi.waitFor(
+      async () =>
+        expect(await alertsIn(base, venue, "box")).toContainEqual(
+          expect.objectContaining({ code: "email.not_sending", since: queued.toISOString() }),
+        ),
+      { timeout: 10_000, interval: 100 },
+    );
+  });
+});
 
 describe("the running server's undelivered invoice alert", () => {
   it("lists an original email still queued without a sender at startup", async () => {

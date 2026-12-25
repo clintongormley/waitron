@@ -116,6 +116,9 @@ envía otra prueba antes de solicitar otra contraseña temporal.
 
 ## Consulta los fallos de entrega {#delivery-failures}
 
+Si hay correos que ya deberían haber salido y llevan más de una hora esperando, **Avisos** lo indica.
+El botón **Ir a Correo** del aviso abre **Sistema → Correo**.
+
 Con **Gestionar permisos del personal**, abre **Sistema → Correo** y consulta **No se pudo entregar**
 mientras el correo de pago de Cloud esté activado. Para los fallos de entrega de los últimos 31 días,
 verás la dirección, el mensaje, la fecha y la hora en la zona horaria de tu dispositivo, y el motivo.

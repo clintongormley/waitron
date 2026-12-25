@@ -195,7 +195,7 @@ import { requireManagementChangeFromOwnPage } from "./own-page.js";
 import { corsForVenue } from "./cors.js";
 import { mountDiagnosticsApi } from "./diagnostics-api.js";
 import { mountAlertsApi } from "./alerts-api.js";
-import { venueAlertRegistry } from "./boot-alerts.js";
+import { jobAlertSources, venueAlertRegistry } from "./boot-alerts.js";
 import {
   appendOnlyRestoredAlertSource,
   awaitingCertAlertSource,
@@ -212,7 +212,6 @@ import {
   drawerCloseAlertSource,
   overpaidBillAlertSource,
   contentSuggestionsAlertSource,
-  jobFailingAlertSource,
   stationOutputAlertSource,
   storageAlertSource,
   staffNoticeAlertSource,
@@ -3573,7 +3572,7 @@ async function bootServer(
   });
   const menuAlert = createCustomerMenuAlert(config, db, cloudConnection, cloudPrimary, now);
   const serverAlertSources: AlertSource[] = [
-    jobFailingAlertSource({ views: () => jobRunner.views(), now }),
+    ...jobAlertSources(() => jobRunner.views(), now),
     clockSyncAlertSource({
       status: readClockService,
       production: config.environment === "production",
