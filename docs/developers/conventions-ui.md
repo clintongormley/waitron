@@ -705,7 +705,7 @@ a corrective, neither of which staff hold, from the operator or from someone
 holding it who enters their PIN, as an unpaid departure, a bill refund and opening the drawer accept (B33);
 collecting, like every route that takes
 a payment, and Reopen bill need `payment.take` (C128; Reopen bill, A1887, owner 2026-12-06), which
-every built-in role holds by default. Paying 0.00 to close a bill with nothing left to pay takes no
+every built-in role holds by default. Closing a bill with nothing left to pay takes no
 money, so on a till whose profile allows `take-orders` it needs neither `payment.take` nor a payment
 action (A2369, 2026-12-24); a till without `take-orders`, and a reopened bill, still need both. Reopening in place (`POST /api/working-orders/:id/reopen`) a
 bill whose receipt is from an earlier trading day also needs `sale.rectify`, the operator's or an

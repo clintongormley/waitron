@@ -157,6 +157,36 @@ export class TableOrderPaySummary {
     return this.payOffered() && this.#paysOnSheet(this.options.shownBill);
   }
 
+  /** An open bill with dishes, all sent, and nothing left to pay or give back: the foot closes it. */
+  closesBill(draft: WorkingOrderStore | null): boolean {
+    const { screen } = this;
+    const bill = this.options.shownBill;
+    const pay = this.payAmount(draft);
+    return (
+      screen.paidBill !== undefined &&
+      (screen.canSettle || screen.takesOrders) &&
+      bill?.status === "open" &&
+      !bill.reopened &&
+      !bill.cancelled &&
+      screen.billLinesState === "ready" &&
+      screen.lines.length > 0 &&
+      screen.billDraftReady &&
+      screen.retainedDraft === null &&
+      !this.billHasUnsent() &&
+      !screen.billPaymentHeld &&
+      screen.paymentConfirmation === undefined &&
+      this.#overpaidHere() === null &&
+      pay !== null &&
+      compareDecimal(decimal(pay), decimal("0")) === 0 &&
+      (!bill.hasPayments ||
+        compareDecimal(decimal(bill.total), decimal("0")) !== 0 ||
+        canCloseRefundedZeroBill(bill, this.balanceShown())) &&
+      !this.balanceShown()?.payments.some(({ refunds }) =>
+        refunds.some(({ state }) => state === "pending"),
+      )
+    );
+  }
+
   billDraftLines(draft: WorkingOrderStore | null): readonly OrderLine[] {
     return unsentLines(draft?.lines ?? null, this.screen.otherDrafts);
   }
@@ -382,6 +412,7 @@ export class TableOrderPaySummary {
 
   /** What the pay section holds besides the foot's Pay. */
   #paySection(totalsShown: boolean): TemplateResult | typeof nothing {
+    if (this.closesBill(this.options.draftStore)) return nothing;
     if (
       !this.payOffered() &&
       (this.screen.canSettle || this.screen.paymentConfirmation === undefined)

@@ -4911,7 +4911,7 @@ describe("till-app: giving back money just taken on this bill", () => {
   const refunds = () => vi.mocked(api.refundBillPayment).mock.calls.map(([, , request]) => request);
 
   /** wo-4 holding `keyed` with `overpaid` over its total: the Refund window opened on `keyed` by
-   * Give back (by Pay's Refund when nothing is overpaid) and a reason chosen and continued, by
+   * Give back (by View payments when nothing is overpaid) and a reason chosen and continued, by
    * someone holding `permissions`. */
   async function giveBackKeyed(
     overrides: Record<string, unknown>,
@@ -4931,7 +4931,8 @@ describe("till-app: giving back money just taken on this bill", () => {
     });
     const order = await openTable(el, permissions);
     if (overpaid === "0.00") {
-      await openDialog(el, "rest");
+      order.shadowRoot!.querySelector<HTMLElement>("[data-view-payments]")!.click();
+      await flush(el);
       await press(el, `[data-payment-refund="${keyed.id}"]`);
       const combo = inRefund(
         el,

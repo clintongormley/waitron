@@ -59,6 +59,8 @@ export type CounterPayment = CounterPaymentBasket & {
 export interface BillPaymentRequest extends BillPaymentAsk, OutsideCardDetails {
   noReceiptRequest?: boolean;
   submissionId: string;
+  /** The Counter order's revision the till showed; read only when 0.00 closes the order. */
+  revision?: number;
   /** A card only: `manual` is a card charged on a terminal the POS does not drive, `reader` one
    * the provider drives. */
   entry?: "manual" | "reader";

@@ -70,7 +70,7 @@ The total includes anything you add. If the order was overpaid, **Pay** returns 
 money still to pay. To refund or keep an overpayment as a tip after editing the order,
 use your browser’s Back button to save your changes, then reopen the order.
 
-To finish a €0.00 Counter set menu, choose **Pay**, then **Confirm payment**.
+To finish a €0.00 Counter set menu, [close its bill](table-service.md#close-paid-bill).
 
 Add an item before paying or sending an order.
 
@@ -1019,8 +1019,9 @@ at the bottom says how many new dishes you have and how much they add to the bil
 new · +€36.50**: tap it to see the order and send it from there.
 
 On **Order**, the bottom of the screen keeps **Menu**, **Pay** with the bill's amount, and **Send**
-with the number of dishes it will send, such as **Send 5**. Once the table is paid in full and there
-are no dishes to send, it shows **Menu** and **Finish table**. Each course heading over your new dishes
+with the number of dishes it will send, such as **Send 5**. When an open bill has nothing left to pay, the
+[buttons that close it](table-service.md#close-paid-bill) take the place of **Pay** and **Send**. Once every bill with dishes is paid in
+full and closed, and there are no dishes to send, it shows **Menu** and **Finish table**. Each course heading over your new dishes
 shows when they go to the kitchen. Dishes marked **sends now** go when you send. A held course waits until
 you fire it. On any round, send sharing plates and mains together to start the sharing plates and
 hold the mains. In the Spanish demo, Drinks go straight to their station and you can serve them
@@ -1224,11 +1225,12 @@ have not been saved.**, with **Discard changes** and **Update the order**. A bil
 till stays on your screen, marked **Paid**. Keep the bill open to see dishes another till sends
 to it.
 
-When the table is paid in full and there are no dishes to send, choose **Finish table** below the
-order when the guests leave. For another round, tap **Menu** next to it on a phone or tap a dish on
+When every bill with dishes is paid in full and closed, and there are no dishes to send, choose
+**Finish table** below the order when the guests leave. For another round, tap **Menu** next to it on a phone or tap a dish on
 a wide till. The till opens an empty bill for the round.
 
-Otherwise, the foot keeps **Pay** and **Send**. **Send** is grey when you have nothing to send.
+Otherwise, the foot keeps **Pay** and **Send**, or shows the
+[buttons that close the bill](table-service.md#close-paid-bill) when it has nothing left to pay. **Send** is grey when you have nothing to send.
 **Pay** shows what this bill still owes,
 including dishes not yet sent, less any card payment still waiting for an answer. Without **Take payments**, **To pay** shows that amount instead of
 **Pay**. When more than one bill still has an amount to pay, look for **Still to pay at this table**. It includes
@@ -1988,7 +1990,7 @@ If the guests paid €5.00 too much and want to leave it as a tip, choose **Keep
 This keeps all €5.00, whether they paid in cash, by card or both. You can do this even when
 the venue has turned off tips at payment.
 
-When you see the refund confirmation on a bill that comes to €0.00, choose **Cash** or **Card**
+When you see the refund confirmation on a reopened bill that comes to €0.00, choose **Cash** or **Card**
 and **Confirm payment** for €0.00 to close it.
 
 **A receipt or invoice of their own.** When a guest pays part of a bill that has no invoice yet,
@@ -2128,6 +2130,24 @@ charged but the payment was not recorded, open **Check card payments** under **S
 the dashboard and follow
 [A card-payment check failed](table-service.md#card-check-failed). Do not charge a card you know has
 already been charged.
+
+## Close a bill with nothing left to pay {#close-paid-bill}
+
+When an open bill with dishes comes to €0.00, or the guests have already paid exactly what it comes to,
+**Close and print** and **Close and email** appear in place of **Pay**, at a table and at the Counter.
+Choose how the guest wants the receipt or full invoice: the bill closes and the document is issued.
+**Close and email** asks for the email address first.
+
+For a receipt, a till that may not print shows only **Close and email**. If the receipt can be neither printed nor
+emailed, the till shows **Close bill** instead, and the receipt is then listed under **Alerts** on the
+dashboard.
+
+If this device has no printer assigned for the document, **Close and print** closes the bill and then opens
+**Customer document**. Choose another printer there, or **Send by email** when it is offered.
+
+You do not see these buttons while the bill has unsent dishes, except at a Counter that takes payment
+before sending. Nor do you see them while a card payment or refund is under way, on a reopened bill, or
+on a €0.00 bill that holds only a tip.
 
 ## Take off a booking's payment {#booking-payment}
 

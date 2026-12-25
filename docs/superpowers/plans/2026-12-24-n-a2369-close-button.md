@@ -4,9 +4,9 @@
 Refund or Keep as tip that settles a bill closes it, as now. A change by staff never does. A guest's own change from
 their phone still does.
 
-**Six pull requests, all fiscal, so the owner lands each.** First bills: **1a** the box, **1a-ii** the day close with a dish
-never made, **1b** the till's button, **1c** staff changes stop closing. Then **PR 2**, reopened bills, and **PR 3**, a reopened bill's customer. The button is on main
-before anything stops closing, so no bill is stuck. Never land 1c without 1a and 1b.
+**Seven pull requests, all fiscal, so the owner lands each.** First bills: **1a** the box, **1a-ii** the day close with a dish
+never made, **1b-i** the till's button, **1b-ii** Finish table, **1c** staff changes stop closing. Then **PR 2**, reopened bills, and
+**PR 3**, a reopened bill's customer. Never land 1c without 1a and both parts of 1b, so no bill is stuck.
 
 Line numbers are at `8a017dcd6b`. Server paths are under `apps/server/src/`, till paths under `apps/till/src/`. Drawing
 notes: `~/waitron-campaign-shared/mockups/2026-12-24-a2369-close-button/NOTES.md`. Lane P's second read:
@@ -15,28 +15,38 @@ notes: `~/waitron-campaign-shared/mockups/2026-12-24-a2369-close-button/NOTES.md
 ## Reuse search
 
 `rg` in this worktree for `issueWhenFullyPaid|settleReopenedBill`, `closeZero`, `close-reopened`, `PayEmail`, `renderOrderFoot`,
-`emptyOpenBill`, `readCorrectionDue`, `payment_in_flight`, `receipt_no_way`; and `docs/developers/shared-pieces.md`. No new route.
+`emptyOpenBill`, `readCorrectionDue`, `payment_in_flight`, `receipt_no_way`, `undelivered`, `renderInvoicePrinter`,
+`unprintedReceipt`, `needsReceiptChoice`, `payInvoiceDeliveryOf`, `readInvoiceDeliveryOptions`; and `docs/developers/shared-pieces.md`. No new route.
 
 | Found | Decision |
 |---|---|
 | `POST /api/working-orders/:id/payments` with 0.00 (`closeZeroBill`, `bill-payments.ts:319`) and the till's `closeZeroBill` (`api/client.ts:399`), which repeats an unanswered request | **Extended**: the first-bill button |
 | Counter Pay with its saved basket (`bill-payments.ts:692`) closes an order its money covers | **Used** when the Counter's basket has unsaved changes |
-| Finish table's window (`widgets/finish-overpaid-sheet.ts`), which settles overpaid bills one by one and then calls `finishTable` | **Extended**: it also closes exactly paid bills; `finishTable` and its dish dialog do not change |
+| Finish table's window (`widgets/finish-overpaid-sheet.ts`), which settles overpaid bills one by one and then calls `finishTable` | **Extended** (1b-ii): it also closes exactly paid bills. `finishTable` and its dish dialog do not change |
+| The "Customer document" window as after a refund (`undelivered`, `widgets/settlement-document-dialog.ts:790`), and its printer picker (`renderInvoicePrinter`, `screens/till-ticket-view.ts:384`) | **Extended** (1b-i): "Bill closed.", the picker and print, for a close with no printer. The refund's window does not change |
+| The email window (`widgets/invoice-email-dialog.ts`) | **Extended**: its main button can say "Close and email" |
+| `PayEmail`, `printOwedReceipt`, `#showTicket` | **Used**: email, paper, opening the window |
+| `needsReceiptChoice` (`widgets/pay-delivery.ts:35`), `payInvoiceDeliveryOf` (`state/pay-invoice-choice.ts:55`), `readInvoiceDeliveryOptions` (`screens/invoice-details-view.ts:83`) | **Used**: which printer counts, for a receipt and an invoice; whether email is possible |
+| The red box after Close without paying (`unprintedReceipt`, `state/counter-error.ts:15`) | **Used** (1b-ii): Finish table with no printer |
+| Words: `order.payment_in_flight`, `payment.receipt_no_way`, `document.no_receipt_printer_assigned`, `paid.receipt_not_sent`, `deferred_close.close` | **Used**. New: "Close and print", "Close and email", "Bill closed.", and Finish table's rows |
 | `emptyOpenBill` (`state/bill-state.ts:205`), `reopened` on the till's bill | **Used**: which open bills the window closes |
-| `PayEmail`, `printOwedReceipt`, `showTicket` | **Used**: email and paper |
-| Words: `order.payment_in_flight`, `payment.receipt_no_way`, `document.no_receipt_printer_assigned`, `deferred_close.close` | **Used** |
 | `POST …/close-reopened` (`bill-reopen-api.ts:88`); `closeSettledReopenedBill`, `readCorrectionDue` (`bill-reopen-close.ts`) | **Used** in PR 2 |
 | Print the bill; Close without paying; `POST /api/bills/:id/close` | Not used: refuses when nothing is owed; removes unserved dishes; empty bills only |
 
 ## Current design
 
-- **No screen work until the owner approves the frames.** 1b: `1`, `1b`, `1c`, `1d` (before and after the press), `1e`, `5`.
-  PR 2: `2`, `2c`, `4a` to `4d`, and `5`'s reopened row. PR 3: `2d`. Unchanged today: `3a`, `3b`. `2b` (Close, no changes) is lane L's 3-i-a.
+- **Approved by the owner on 24 December, 15:59,** with two changes: the words of the pair, and no printer. Both are redrawn; lane P's third
+  read found nothing material.
+- 1b-i: `1`, `1b`, `1c`, `1d-no-printer-assigned`, `1d-no-printer-assigned-pressed`, `1e`. 1b-ii: `5`. PR 2: `2`, `2c`, `4a` to `4d`, and `5`'s reopened row. PR 3: `2d`.
+  Unchanged today: `3a`, `3b`. `2b` (Close, no changes) is lane L's 3-i-a.
+- `1d-no-printer-assigned-pressed` shows a closed bill under the Customer document window. The first drawing, where the bill stayed open with Pay's
+  crossed-out printer button, is replaced.
 - They replace part of frame 2 and §2.3 of `2026-12-08-one-refund-window-design.md`, and O19's closing after an edit.
 
 **Pieces used:** `widgets/order-foot.ts` (`wt-foot-button-bar`, `wt-button`), `screens/bill-money-notice.ts`,
-`widgets/invoice-email-dialog.ts`, `screens/till-document-delivery.ts`, `widgets/finish-overpaid-sheet.ts`,
-`state/table-precedence.ts`, `state/floor-look.ts`, `floor-key.ts`, `screens/table-bill-controls.ts`. No new component.
+`widgets/settlement-document-dialog.ts` with `screens/till-ticket-view.ts`'s printer picker, `widgets/invoice-email-dialog.ts`,
+`screens/till-document-delivery.ts`, `widgets/finish-overpaid-sheet.ts`, `state/table-precedence.ts`, `state/floor-look.ts`, `floor-key.ts`,
+`screens/table-bill-controls.ts`. No new component.
 
 ## Everything that closes a bill today
 
@@ -121,96 +131,268 @@ files:
 - docs/superpowers/plans/2026-12-24-n-a2369-close-button.md
 - packages/fiscal-verifactu/test/invoice-records.ts
 
-## 1b: the till's button and Finish table (fiscal, after the drawings)
+## 1b: the till's button, then Finish table (fiscal, two pull requests)
 
-_24 December, 15:59: the drawings are approved with changes, so parts of this section and questions 4 and 5 are
-out of date. With no printer the bill closes and the till then offers email or another printer; the buttons read "Close and
-print" and "Close and email"; the day close issues a paid bill with a dish never made and lists the dish under Alerts._
+**1b-i** is the button, on tables and the Counter: T1, T2, T4, T6. **1b-ii** is Finish table: T3, T5. Drawings: the owner, 24 December, 15:59.
+Cleared by the watcher at 16:30 with six edits, all in here. Neither lands before 1a (#7101). Between the two, Finish table refuses an exactly
+paid bill as today, and the button is there to close it.
 
-1. **When it shows.** An open bill with dishes, not `reopened`, nothing left to pay, not overpaid, nothing unsent, no card or
-   refund under way. Read the card from `reserved`: `outstanding` says 0.00 in the bill's own figures while a card is waiting.
-2. **The button.** `order-foot.ts` draws it; new `state/close-paid-bill.ts` runs it for table and Counter.
+Line numbers are at `daa695a4fc`; read there, not run. Till paths are under `apps/till/src/`. "P3" is lane P's third read,
+`~/waitron-campaign-n/receipts/a2369/impeccable-drawing-3.md`.
+
+### What staff see
+
+1. **When the button shows.** An open bill with dishes, not `reopened`, nothing left to pay, not overpaid, no card or refund under
+   way. Read a waiting card from `reserved`: `outstanding` says 0.00 while a card is waiting.
+   - At a table, and on a Counter that sends first: nothing unsent.
+   - On a Counter that takes payment first, the dishes are unsent by nature. The press first runs what Pay runs today
+     (`screens/till-counter-bill-pay.ts`: save the basket, late send, allergy, invoice choice), then closes. If the saved order turns out
+     to owe money, Pay opens as today. Without this, a free Counter order would have no button.
+2. **The words**, the same for a receipt and a full invoice:
 
    | This device | Foot |
    |---|---|
-   | Prints | **Close and print receipt**, **Email receipt**. The email window's button reads **Close and email receipt** |
-   | May print, no printer assigned | The same two, and Pay's crossed-out printer button. Print sends nothing; the bill stays open under the red line "No receipt printer is assigned to this device." (question 4) |
-   | May not print | **Close and email receipt** alone, no amber words |
-   | Neither | "The receipt cannot be printed or emailed." above **Close bill**; the receipt is listed under Alerts as not delivered, as today (watcher, 14:18) |
+   | Prints | **Close and print**, **Close and email** |
+   | May print, no printer assigned | The same two, and nothing about the printer. Print closes the bill, then the window in point 4 opens |
+   | May not print | **Close and email** alone |
+   | Neither | "The receipt cannot be printed or emailed." above **Close bill**. The receipt is listed under Alerts |
 
-   The Counter sends the order's revision, and the box refuses a stale one. **The settled answer comes first**, so a stale
-   screen on a bill that has already closed gets its receipt, not a refusal.
-
-   The words for a full invoice are in the drawing notes. The 0.00 paths (`counterZeroPay`, `zeroClose`, the tablet's Cash
-   and Card at 0.00) go. Print the bill is not offered when nothing is owed.
-3. **Finish table's window.**
-   - `finishBlocker` (`state/bill-state.ts:64`) ranks an exactly paid bill with those that owe, so today the person gets a refusal and
-     no window (`finish-table.ts:248`). Rank it below them, and open the window for it.
-   - Rows: **Receipt to print**, or **Receipt to issue** when it will not go to a printer. An empty bill (`emptyOpenBill`) gets no row
-     and is not closed: the route refuses it `sale.empty_basket`, and `finishTable` already clears it. A reopened bill: as today.
-   - **Finish** closes each listed bill through the button's route, one saved closing each. One refused: stop, say why on the red
-     line, reread; the bills already closed stay closed and read Paid. All closed: reread, then call `finishTable`.
-   - **A missing printer must not stop it.** Here the bill closes and the till says afterwards that the receipt did not print, as
-     today; the window has no email choice, so stopping would leave no way to finish on that till.
-   - A dish taken off after that files a receipt and then its correction, as today.
-4. **Tests:** the four devices; phone and tablet, both themes, against the frames; Finish with two bills, the second refused; an empty
-   bill beside a paid one; no printer; two tills pressing at once put one original on paper. New words in every till language.
-5. `finish-table.ts` and `tender-pay.ts` are at the 1,000-line limit and `till-counter-screen.ts` at 999: new code goes in new files.
+   A switched-off printer counts as "Prints": its job waits. Whether email is possible comes from `readInvoiceDeliveryOptions`
+   (`screens/invoice-details-view.ts:83`). The buttons are greyed while it is read; if the read fails, email is offered.
+3. **Close and email** opens today's email window, whose main button says the same. The bill closes, then the email goes. A refused close
+   stays in that window, in red. If the email fails, the window in point 4 opens with "Receipt not sent". A till that may not
+   print cannot email from that window (`emailAction`, `screens/till-ticket-view.ts:210`), so it gets the red line on the order instead.
+4. **The window after a close with no printer** is frame `1d-no-printer-assigned-pressed`: "Bill closed.", the red line, "Receipt printer: None",
+   "Send by email", Done. No Receipt or Full invoice choice, no closing sentence.
+   - It is the refund's version of the "Customer document" window (`undelivered`, `widgets/settlement-document-dialog.ts:790`, state
+     `TillApp.settlementDocument`), opened through `#showTicket` (`till-app.ts:5465`) with "Bill closed." where the refund's words go.
+   - **Added, for a close only:** the window's own printer picker (`renderInvoicePrinter`, `screens/till-ticket-view.ts:384`) and, once a
+     printer is picked, "Print on Barra" for it; the red line then goes. After a refund the window stays as it is.
+   - "Send by email" opens the email step with today's words, not "Close and email": the bill is already closed.
+   - The first paper is the original (`enqueueOriginalReceipt`, `apps/server/src/receipt-print.ts:845`); a second press queues nothing.
+     Done after picking a printer prints it too, because the receipt is still owed.
+5. **The alert needs no new code.** When the device that closes the bill cannot print, the box lists the receipt as it closes the
+   bill (`recordUndeliveredUnlessPrintable`, `apps/server/src/receipt-undelivered.ts:45`) and clears it once printed or emailed.
+6. **A full invoice.** Pressing print when the saved choice is email, or the other way round, saves the new choice first, as Pay does
+   (`widgets/pay-delivery.ts` `proceed`). If that save is refused, nothing closes.
+   - **Which printer counts as assigned:** the one `payInvoiceDeliveryOf` names (`state/pay-invoice-choice.ts:55`): the invoice's saved printer, else
+     this device's invoice printer when another device saved the choice, else its receipt printer.
+   - So an invoice saved for an A4 printer shows "Close and print", prints there and opens no window, on a till with no
+     receipt printer. A receipt still needs the receipt printer (`needsReceiptChoice`, `widgets/pay-delivery.ts:35`).
+7. **Finish table** (1b-ii).
+   - An exactly paid bill opens its window, where today it gives a refusal (`finishBlocker`, `state/bill-state.ts:64`; `screens/finish-table.ts:248`).
+   - Rows: **Receipt to print**, or **Receipt to issue** when it will not go to a printer; "Invoice to..." for a full invoice. An empty
+     bill (`emptyOpenBill`) gets no row and is not closed. A reopened bill: as today.
+   - **Finish** closes the listed bills one at a time through the button's route, prints each, then calls `finishTable`.
+   - **No printer:** no window. Every bill closes, the table finishes, and the till's red box says once "Receipt could not print." and why
+     (`unprintedReceipt`, `state/counter-error.ts:15`, as after Close without paying). The receipts stay under Alerts. Anyone who wants email presses the
+     bill's own button first.
+   - One refused: stop, say why on the red line, read again. Bills already closed stay closed and read Paid. If the person leaves the
+     table or signs out part way, stop there too.
+8. **The box refuses a stale Counter order** with `working_order.out_of_date`. Today it checks only a table's order (`requireOrderBillEditor`,
+   `apps/server/src/bill-editing.ts:209`). **The settled answer comes first**, so a stale screen on a closed bill gets its receipt, not a refusal.
 
 **Until 1c is on main, a bill showing the button can still close by itself:** a second change by staff, or the recovery job at a
-restart or when the clock is confirmed. Pressing then answers that same receipt and files nothing. No change to 1b is needed for it.
+restart or when the clock is confirmed. Pressing then answers that same receipt and files nothing.
 
-Design rule change: Finish table takes Pay and Send's place once every bill with dishes is paid in full **and closed** (P2, change 1).
-Design rule change: new rule, "Closing a bill with nothing left to pay", its first-bill, email window and printer lines (P2, change 2).
-Design rule change: Finish table's rows "Receipt to print" and "Receipt to issue"; pointers to frames `1` to `1e` and `5` (P2, change 9).
+### Tasks
+
+Failing tests first, one run at a time: `pnpm --filter @waitron/till exec vitest run <files> --maxWorkers=2` (`@waitron/server` for the box), then
+that package's `typecheck`. "Beside" means in separate worktrees. Sizes are estimates: product lines / test lines.
+
+#### 1b-i
+
+**T1. The box refuses a stale Counter order (30 / 140).** Beside T2 and T3.
+- `closeZeroBillIn` calls a check in `close-bill-access.ts` after `requirePayableBill`, which already reads `revision`. `bill-payments.ts` has 16
+  lines left and `bill-payments-api.ts` 3, so each gets one or two; count again after 1a's last fixes.
+- **Ordinary Pay sends the revision too.** On a sent Counter order whose total is 0.00, `#payWholeBill` sends 0.00 (`api/client.ts:801`): Collect in
+  cash or a typed card (`screens/till-counter-tender.ts:910`), and the reader's `pay` with no basket (`api/client.ts:433`). Both pass it. Paying from
+  the basket (`:272`) sends a share with the basket's own revision, so nothing changes there.
+- Tests, `close-paid-bill.test.ts`: a discount from another till, then a stale press: refused, nothing filed; the fresh press closes; a stale
+  press on a closed bill: 200, same receipt; a Counter close with no revision: `management.request_invalid`; a table needs none; **a reopened Counter
+  order at 0.00 still closes from ordinary Pay**; a pay-first order of free dishes closes and its dishes reach the kitchen.
+  `api/client.test.ts`: at 0.00, Collect and the reader both carry the revision.
+
+**T2. The closing flow, its words and the window (230 / 330).** Beside T1 and T3.
+- New `state/close-paid-bill.ts`: which buttons, which printer, the press, a refusal, an answer that never came.
+  Then the till reads the bill again: closed, it sends the same request again, which files nothing, and prints or emails as pressed; still
+  open, it says "The box did not answer." and the buttons stay. `invoice-email-dialog.ts` takes its button's words, and its buttons stack on
+  an upright phone (`stackOnPhone` on the shared `wt-invoice-email-dialog`). `settlement-document-dialog.ts` (923 lines) gets point 4.
+- Tests, `state/close-paid-bill.test.ts`: each row of the table; two quick presses send one close; close refused; email failed, on a till that
+  may print and one that may not; **an A4 invoice on a till with no receipt printer prints there, no window**; an invoice's choice changed, and
+  its save refused; the person signs out while it runs. `settlement-document-dialog.test.ts` and its a11y file: the frame's five parts and nothing
+  else; a printer picked, then printed once; the email step's words; the refund's window unchanged.
+
+**T4. The table's foot (90 / 180).** After T2.
+- `widgets/order-foot.ts`, `screens/table-order-foot-options.ts`, `screens/till-table-order-pay-summary.ts`, `screens/table-order-dock.ts`; a few lines in
+  `till-app.ts` (6,701 of 6,750) and `screens/till-table-order-screen.ts` (1,603 of 1,610).
+- The wide till's amber "No receipt printer" line is not shown on a till that may not print (`screens/till-table-order-menu-pane.ts:141`), as
+  the drawing notes ask.
+- Tests, `widgets/order-foot.test.ts`, its a11y file, `screens/till-table-order-screen.order-foot.test.ts` and new
+  `till-app-close-paid-bill.test.ts`: the four devices; no printer, then print from the window; adding a dish brings back Pay and
+  Send; a waiting card shows no button; Finish table's button appears after the close; the amber line.
+
+**T6. The Counter's foot.** After T1 and T4.
+- `widgets/tender-pay.ts` is full: the Counter's foot moves to new `widgets/tender-pay-counter-foot.ts`, and what decides and runs its closing
+  buttons is new `screens/counter-paid-bill.ts`. `screens/till-counter-screen.ts` (1,000) gets no net line.
+- `counterZeroPay`, `counterZeroTender` (`state/table-pay-quote.ts`), `zeroClose` (`till-pay-views.ts`, `widgets/bill-pay-dialog.ts`,
+  `widgets/bill-pay-entry.ts`) and `quietZeroPay` (`widgets/quiet-pay.ts`) **stay**, for a reopened Counter order at 0.00 with a set menu: it gets
+  no closing button until PR 2, and Pay's Confirm closes it. `closeZeroOnReader` (`state/whole-bill-pay.ts`) stays for a reopened table bill at
+  0.00 until PR 2.
+- **Send alone**, as at a table, when nothing is owed and a dish is unsent: a Counter that sends first, or a sent order given a new free dish. An
+  order the box reads as reopened keeps Pay. View payments stays under the totals.
+- **The check window** that asks for a name or allergies before a pay-first close carries the words of the button pressed.
+- **After a close nothing opens, as at a table** (the watcher, 24 December, 23:13): the order is let go and the Counter is ready for a new one.
+  With no printer, or a failed email, point 4's window still opens.
+- **A full invoice stays a full invoice** where Pay kept it: on a set menu closed before it is sent, and on any sent order. Ordinary free dishes
+  closed before they are sent get a receipt, as Pay gave them.
+- When the box issues the document as the basket is saved, the Customer document window opens, as on main, and nothing is closed again.
+- Tests: new `till-app-close-counter-bill.test.ts`. `till-app-counter-payment-window.test.ts` keeps what it promises for a free set menu, now on a
+  reopened one, and the same from the button: one close, one receipt, the basket let go, a refusal said. A pay-first basket not yet saved; an
+  order that owes after saving opens Pay; a stale order is refused and read again.
+
+**Pictures for lane P.** 390 light in English and Spanish unless it says more; one dark of each at 390.
+1. The table's foot with both buttons, also at 1024, and at 390 in Galician. 2. May not print. 3. Neither way.
+4. The email window, an address typed. 5. No printer, after the press, also at 1024; then with a printer picked.
+6. The Counter's foot, also at 1024. 7. A full invoice's foot.
+
+Then two last tests (40 lines): two tills pressing at once put one original on paper; the new words exist in every till language.
+
+Design rule change: P3's Text 1: Finish table takes Pay and Send's place once every bill with dishes is paid in full **and closed**.
+Design rule change: P3's Text 2, its first-bill, email window, no-printer, may-not-print and neither-way lines (its reopened lines wait for PR 2).
+Design rule change: P3's Text 9, the Order screen's pointer to frames `1` to `1e`.
 
 Land-check:
-product: 250-400
-tests: 400-700
+product: 700-1050
+tests: 1800-3600
 files:
-- apps/till/src/widgets/order-foot*
-- apps/till/src/widgets/tender-pay.ts
-- apps/till/src/widgets/bill-pay-dialog.ts
-- apps/till/src/widgets/bill-pay-dialog.test.ts
-- apps/till/src/widgets/bill-pay-entry.ts
-- apps/till/src/widgets/invoice-email-dialog*
-- apps/till/src/widgets/finish-overpaid-sheet.ts
-- apps/till/src/screens/table-order-foot-options.ts
-- apps/till/src/screens/table-order-dock.ts
-- apps/till/src/screens/till-table-order-pay-summary.ts
-- apps/till/src/screens/till-table-order-screen.order-foot.test.ts
-- apps/till/src/screens/till-counter-screen.ts
-- apps/till/src/screens/till-counter-screen.test.ts
-- apps/till/src/screens/finish-table*
-- apps/till/src/state/close-paid-bill*
-- apps/till/src/state/table-pay-quote*
-- apps/till/src/state/bill-state*
-- apps/till/src/state/pay-email.ts
+- apps/server/src/bill-payment-types.ts
+- apps/server/src/bill-payments-api.ts
+- apps/server/src/bill-payments.ts
+- apps/server/src/close-bill-access.ts
+- apps/server/src/errors.ts
+- apps/server/src/close-paid-bill.test.ts
+- apps/server/src/close-of-day.later-sale-date.test.ts
+- apps/server/src/collect-by-invoice.test.ts
+- apps/server/src/counter-handover.test.ts
+- apps/server/src/pay-owing-nothing.test.ts
+- apps/server/src/testing/exactly-paid-fixture.ts
+- apps/server/src/till-sales.disk-full.test.ts
 - apps/till/src/api/client.ts
 - apps/till/src/api/client.test.ts
-- apps/till/src/till-pay-views.ts
+- apps/till/src/state/close-paid-bill.ts
+- apps/till/src/state/close-paid-bill.test.ts
+- apps/till/src/state/table-pay-quote.ts
+- apps/till/src/state/till-app-types.ts
+- apps/till/src/screens/table-order-dock.ts
+- apps/till/src/screens/table-order-foot-options.ts
+- apps/till/src/screens/table-paid-bill.ts
+- apps/till/src/screens/till-counter-bill-pay.ts
+- apps/till/src/screens/till-counter-screen.ts
+- apps/till/src/screens/till-counter-tender.ts
+- apps/till/src/screens/till-table-order-menu-pane.ts
+- apps/till/src/screens/till-table-order-pay-summary.ts
+- apps/till/src/screens/till-table-order-screen.ts
+- apps/till/src/screens/till-table-order-screen.order-foot.test.ts
+- apps/till/src/widgets/invoice-email-dialog.ts
+- apps/till/src/widgets/invoice-email-dialog.test.ts
+- apps/till/src/widgets/order-foot.ts
+- apps/till/src/widgets/order-foot.test.ts
+- apps/till/src/widgets/order-foot.a11y.test.ts
+- apps/till/src/widgets/order-foot.test-helpers.ts
+- apps/till/src/widgets/service-period.ts
+- apps/till/src/widgets/settlement-document-dialog.ts
+- apps/till/src/widgets/settlement-document-dialog.test.ts
+- apps/till/src/widgets/settlement-document-dialog.a11y.test.ts
+- apps/till/src/widgets/tender-pay.ts
+- apps/till/src/widgets/tender-pay-counter-foot.ts
 - apps/till/src/till-app.ts
+- apps/till/src/till-pay-views.ts
+- apps/till/src/till-screen-bodies.ts
+- apps/till/src/till-app-bill-payments.test.ts
 - apps/till/src/till-app-close-paid-bill.test.ts
+- apps/till/src/till-app-copied-bill.test.ts
 - apps/till/src/till-app-counter-payment-window.test.ts
-- apps/till/src/till-app-parties-closing.test.ts
+- apps/till/src/till-app-pay-for-items.test.ts
 - apps/till/src/i18n/strings.ts
 - apps/till/src/i18n/strings/order*
 - apps/till/src/i18n/strings/pay*
+- apps/server/src/guide/ca-ES-valencia/table-service.md
+- apps/server/src/guide/ca/table-service.md
+- apps/server/src/guide/en/table-service.md
+- apps/server/src/guide/es/table-service.md
+- apps/server/src/guide/gl/table-service.md
+- apps/till/src/i18n/strings.test.ts
+- apps/till/src/invoice-choice-requests.test.ts
+- apps/till/src/screens/counter-paid-bill.ts
+- apps/till/src/screens/counter-set-menu-prices.ts
+- apps/till/src/screens/till-counter-placement.ts
+- apps/till/src/state/counter-nothing-to-pay.ts
+- apps/till/src/till-app-close-counter-bill.test.ts
+- apps/till/src/till-app-counter-move-station.test.ts
+- apps/till/src/screens/counter-order-check.ts
+- docs/backlog/fiscal.md
+- docs/developers/conventions-ui.md
+- docs/developers/design-system.md
+- docs/developers/shared-pieces.md
+- packages/ui/src/components/wt-invoice-email-dialog.a11y.test.ts
+- packages/ui/src/components/wt-invoice-email-dialog.test.ts
+- packages/ui/src/components/wt-invoice-email-dialog.ts
+- docs/superpowers/plans/2026-12-24-n-a2369-close-button.md
+
+#### 1b-ii
+
+**T3. Move the overpaid part out of `screens/finish-table.ts` (230 moved / 0).** Beside T1 and T2.
+- `#overpaidCurrent` to `#renderOverpaid` go to new `screens/finish-overpaid.ts`; the file drops from 1,000 to about 800 lines. Nothing changes:
+  `till-app-parties-closing.test.ts` and `till-app-order-back.test.ts` pass untouched.
+
+**T5. Finish table closes paid bills (120 / 240).** After T2 and T3.
+- New `screens/finish-paid-bills.ts`; `screens/finish-overpaid.ts`, `widgets/finish-overpaid-sheet.ts`, `state/bill-state.ts`.
+- Tests, new `till-app-finish-paid-bills.test.ts` and `state/bill-state.test.ts`: two bills with a printer; two without: both close, the table
+  finishes, one red box, no window; an A4 invoice with no receipt printer prints and is not in that box; the second refused; an empty bill beside
+  a paid one; a paid bill beside one that owes (today's refusal) and beside an overpaid one; may not print; signing out between bills.
+
+**Pictures for lane P.** 390 light in English and Spanish, one dark of each at 390: a bill to print beside a paid one, also at 1024;
+"Receipt to issue"; the floor after finishing two bills with no printer.
+
+Design rule change: P3's Text 9, Finish table's rows "Receipt to print" and "Receipt to issue", and the Overpaid bills pointer to frame `5`.
+Design rule change: Finish table with no printer closes every bill, then says once, in the floating red box, "Receipt could not print." and the reason; no window
+opens (the watcher, 24 December, 16:30).
+
+Land-check:
+product: 300-450
+tests: 200-400
+files:
+- apps/till/src/screens/finish-overpaid.ts
+- apps/till/src/screens/finish-paid-bills.ts
+- apps/till/src/screens/finish-table.ts
+- apps/till/src/state/bill-state.ts
+- apps/till/src/state/bill-state.test.ts
+- apps/till/src/state/close-paid-bill.ts
+- apps/till/src/widgets/finish-overpaid-sheet.ts
+- apps/till/src/till-app.ts
+- apps/till/src/till-app-finish-paid-bills.test.ts
+- apps/till/src/till-app-parties-closing.test.ts
+- apps/till/src/i18n/strings.ts
 - apps/till/src/i18n/strings/floor*
 - docs/superpowers/plans/2026-12-24-n-a2369-close-button.md
 
-## 1c: staff changes stop closing first bills (fiscal, after 1b)
+## 1c: staff changes stop closing first bills (fiscal, after both parts of 1b)
 
 1. **Each row of the second table:** still open, no record, no `invoice`. One such case per edit. Hand-over of a paid open Counter
    order is refused until the press, then served.
 2. **Reopened bills keep closing by themselves until PR 2** (watcher, 15:11): the staff call sites use one small helper that closes
    only a reopened bill (new `close-reopened-after-change.ts`); PR 2 deletes it.
 3. **The recovery job goes,** or it would close an order staff left exactly paid: its block, `counterReceipts` and its use in `boot.ts`.
-4. **Free Counter orders at the day close: only if the owner says yes.** The watcher's question for him: "A dish is given away at the
+4. **Free Counter orders at the day close: only if the owner says yes.** Once staff changes stop closing bills, nothing else closes
+   one that nobody presses; if no, it stays open on the waiting list. The watcher's question for him: "A dish is given away at the
    counter and the order comes to 0.00. If nobody closes it, does the day close issue its 0.00 receipt, as for a table?" The code and
    tests taken out of 1a are in `~/waitron-campaign-n/receipts/a2369/free-counter-orders.patch`; add those files to Land-check then.
 5. **Guides,** `guide/{en,es,ca,ca-ES-valencia,gl}/table-service.md`; in English, lines 38, 189, 896, 1292 and 1456, and Finish table.
    Dated pointers at O19, §2.3 and frame 2, and at the 9 December notes of the sent-dish spec.
+6. **Till code this leaves for reopened bills only,** until PR 2 deletes it: what each change does with the `invoice` in its answer. Under
+   `apps/till/src/`: `state/counter-round.ts`, `state/bill-discounts-controller.ts`, `screens/till-counter-placement.ts`,
+   `screens/till-adjustments.ts`, `screens/item-cancellation.ts`, `screens/table-bill-actions.ts`, `screens/table-draft-send.ts`. Read, not run.
 
 **Tests that change on purpose.** Old: closes, answers an invoice, one record. New: open, no record. With closing off for first bills
 only, **126 tests in 28 files** failed (at `572ef109d0`; count again after 1a):

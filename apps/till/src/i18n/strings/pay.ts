@@ -321,6 +321,9 @@ export const catalanPay = {
   "payment.invoice_address": "Correu per a la factura",
   "payment.receipt_address": "Correu per al tiquet",
   "payment.receipt_no_way": "El tiquet no es pot imprimir ni enviar per correu electrònic.",
+  "close_paid.print": "Tanca i imprimeix",
+  "close_paid.email": "Tanca i envia per correu",
+  "close_paid.closed": "Compte tancat.",
   "invoice.choose_receipt": "Fes un tiquet",
   "invoice.full": "Factura completa",
   "invoice.full_instead": "Fes una factura completa",
@@ -504,6 +507,7 @@ export const catalanPay = {
 export const valencianPay = {
   "bill_pay.online_held": "Este compte s’està pagant en línia.",
   "payment.print_invoice": "Imprimix la factura",
+  "close_paid.print": "Tanca i imprimix",
   "paid.receipt_active": "Este tiquet ja està pendent d’entrega.",
   "paid.receipt_unavailable": "Este servidor no pot enviar el tiquet per correu.",
   "bill_pay.card_in_progress_ask":

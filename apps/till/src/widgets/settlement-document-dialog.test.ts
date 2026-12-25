@@ -2707,3 +2707,214 @@ it("offers email on Paid without print permission", async () => {
   await el.updateComplete;
   expect(root.querySelector("wt-invoice-email-dialog")).toBeTruthy();
 });
+
+describe("after a close whose document has not gone out", () => {
+  const bar = equipmentItem("bar", "Barra", { kind: "receipt" });
+  const office = equipmentItem("office", "Office", { kind: "a4" });
+  const undelivered = (offers: object = {}): TillSettlementDocumentDialog["deliveries"] => ({
+    current: null,
+    originalCompleted: false,
+    originalPrinterId: null,
+    history: [],
+    actions: {
+      print: null,
+      retryOriginal: null,
+      receiptInstead: null,
+      email: { designation: "original" },
+      ...offers,
+    },
+  });
+  const why = "No receipt printer is assigned to this device.";
+  const closedWindow = async (over: Partial<TillSettlementDocumentDialog> = {}) => {
+    const send = vi.fn().mockResolvedValue(undefined);
+    const { el } = await mountWidget<TillSettlementDocumentDialog>(
+      "till-settlement-document-dialog",
+      {
+        result: { ...invoiceOf("40.50"), invoiceType: "F2" },
+        undelivered: { refunded: "Bill closed.", why, closed: "unassigned", print: { send } },
+        invoicePrintersEnabled: true,
+        originalReceiptAvailable: true,
+        originalReceiptPrint: { status: "not_queued" },
+        deliveries: undelivered(),
+        receiptEquipment: roleOf("receipt", null, [bar]),
+        ...over,
+      },
+    );
+    return { el, send };
+  };
+  const parts = (el: TillSettlementDocumentDialog) =>
+    [
+      ...el.shadowRoot!.querySelectorAll(
+        "wt-dialog p, wt-dialog .form-message, wt-dialog wt-button",
+      ),
+    ]
+      .map((part) => part.textContent!.replace(/\s+/g, " ").trim())
+      .filter((text) => text !== "");
+  const printOn = (el: TillSettlementDocumentDialog) =>
+    el.shadowRoot!.querySelector<HTMLElement>("[data-print-undelivered]")!;
+
+  it("says the bill closed and why nothing printed, and offers a printer, email and Done alone", async () => {
+    const { el } = await closedWindow();
+    expect(el.shadowRoot!.querySelector("wt-dialog")!.heading).toBe("Customer document");
+    expect(parts(el)).toEqual([
+      "Bill closed.",
+      why,
+      "Receipt printer: None",
+      "Send by email",
+      "Done",
+    ]);
+  });
+
+  it("prints once on the printer picked, whose choice clears the red line", async () => {
+    const { el, send } = await closedWindow();
+    el.receiptEquipment = roleOf("receipt", bar, [bar]);
+    await el.updateComplete;
+    expect(parts(el)).toEqual([
+      "Bill closed.",
+      expect.stringContaining("Receipt printer: Barra"),
+      "Print on Barra",
+      "Send by email",
+      "Done",
+    ]);
+    printOn(el).click();
+    printOn(el).click();
+    await expect.poll(() => parts(el)).toEqual(["Bill closed.", "Receipt printing", "Done"]);
+    expect(send).toHaveBeenCalledOnce();
+  });
+
+  it("does not print while the printer picked is still being saved", async () => {
+    const { el } = await closedWindow({
+      receiptEquipment: roleOf("receipt", bar, [bar]),
+      invoicePrinterBlocked: true,
+    });
+    expect(printOn(el)).toHaveProperty("disabled", true);
+  });
+
+  it("says a print failed and offers it again", async () => {
+    const { el, send } = await closedWindow({ receiptEquipment: roleOf("receipt", bar, [bar]) });
+    send.mockRejectedValueOnce({ code: "x" });
+    printOn(el).click();
+    await expect.poll(() => parts(el)).toContain("Printing failed.");
+    printOn(el).click();
+    await expect.poll(() => parts(el)).toEqual(["Bill closed.", "Receipt printing", "Done"]);
+  });
+
+  it("says a printer picked is switched off, and offers no print on it", async () => {
+    const off = { ...bar, available: false };
+    const { el } = await closedWindow({ receiptEquipment: roleOf("receipt", off, [bar]) });
+    expect(parts(el)[1]).toBe("Barra is switched off");
+    expect(printOn(el)).toBeNull();
+  });
+
+  it("keeps saying an email did not go beside the printer this device already has", async () => {
+    const { el } = await closedWindow({
+      undelivered: {
+        refunded: "Bill closed.",
+        why: "Receipt not sent",
+        closed: "unsent",
+        print: { send: vi.fn() },
+      },
+      receiptEquipment: roleOf("receipt", bar, [bar]),
+    });
+    expect(parts(el)).toEqual([
+      "Bill closed.",
+      "Receipt not sent",
+      expect.stringContaining("Receipt printer: Barra"),
+      "Print on Barra",
+      "Send by email",
+      "Done",
+    ]);
+  });
+
+  it("keeps today's words in its email step, as the bill is already closed", async () => {
+    const { el } = await closedWindow({ emailOpen: true });
+    const step = el.shadowRoot!.querySelector("wt-invoice-email-dialog")!;
+    await step.updateComplete;
+    expect(step.shadowRoot!.querySelector("[data-email-send]")!.textContent!.trim()).toBe("Send");
+  });
+
+  it("prints a full invoice on the invoice printer picked, until it is on its way", async () => {
+    const invoiceWhy = "No receipt printer is assigned to this device to print the invoice on.";
+    const { el } = await closedWindow({
+      result: { ...invoiceOf("40.50"), invoiceType: "F1" },
+      undelivered: {
+        refunded: "Bill closed.",
+        why: invoiceWhy,
+        closed: "unassigned",
+        print: { send: vi.fn() },
+      },
+      invoiceEquipment: roleOf("invoice", null, [office]),
+    });
+    const before = ["Bill closed.", invoiceWhy, "Invoice printer: None", "Send by email", "Done"];
+    expect(parts(el)).toEqual(before);
+    const heard = vi.fn();
+    el.addEventListener("print-invoice", heard);
+    el.invoiceEquipment = roleOf("invoice", office, [office]);
+    const printers = [{ id: "office", name: "Office", kind: "a4" as const }];
+    el.deliveries = undelivered({ print: { printers, designation: "original" } });
+    await el.updateComplete;
+    expect(parts(el)).not.toContain(invoiceWhy);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=print-invoice]")!.click();
+    expect(heard).toHaveBeenCalledOnce();
+    const queued = {
+      id: "d-1",
+      medium: "a4",
+      designation: "original",
+      status: "queued",
+      printerHold: null,
+    } as InvoiceDeliveryAttempt;
+    el.deliveries = { ...undelivered({ email: null })!, current: queued, history: [queued] };
+    await el.updateComplete;
+    expect(parts(el)).toEqual(["Bill closed.", t("invoice.delivery_waiting_office"), "Done"]);
+  });
+
+  it("offers a full invoice whose A4 print failed once more, not twice", async () => {
+    const { el } = await closedWindow({
+      result: { ...invoiceOf("40.50"), invoiceType: "F1" },
+      invoiceEquipment: roleOf("invoice", office, [office]),
+      deliveries: undelivered({ retryA4: { id: "office", name: "Office", kind: "a4" } }),
+    });
+    expect(parts(el).filter((text) => text === t("invoice.print_it_again"))).toHaveLength(1);
+  });
+
+  it.each(["queued", "printing", "done"] as const)(
+    "offers no second original once another till has it %s",
+    async (status) => {
+      const { el } = await closedWindow({
+        originalReceiptPrint: { status, jobId: "original" } as OriginalReceiptPrint,
+        receiptEquipment: roleOf("receipt", bar, [bar]),
+      });
+      expect(parts(el)).toEqual(["Bill closed.", "Send by email", "Done"]);
+    },
+  );
+
+  it.each(["F2", "F1"] as const)(
+    "at 1024 draws its three buttons (%s) as wide as the window's content, a step apart",
+    async (invoiceType) => {
+      await page.viewport(1024, 844);
+      onTestFinished(resetPage);
+      const printers = [{ id: "office", name: "Office", kind: "a4" as const }];
+      const { el } = await closedWindow({
+        result: { ...invoiceOf("40.50"), invoiceType },
+        receiptEquipment: roleOf("receipt", bar, [bar]),
+        invoiceEquipment: roleOf("invoice", office, [office]),
+        deliveries: undelivered({ print: { printers, designation: "original" } }),
+      });
+      const boxes = [
+        ...el.shadowRoot!.querySelectorAll("wt-dialog > .invoice-printer, wt-dialog > wt-button"),
+      ].map((part) => part.getBoundingClientRect());
+      const foot = el.shadowRoot!.querySelector("wt-form-actions")!.getBoundingClientRect();
+      expect(boxes.map((box) => box.width)).toEqual([foot.width, foot.width, foot.width]);
+      expect(boxes.slice(1).map((box, i) => box.top - boxes[i]!.bottom)).toEqual([8, 8]);
+    },
+  );
+
+  it("offers no printer to pick after a refund", async () => {
+    const send = vi.fn();
+    const { el } = await closedWindow({
+      undelivered: { refunded: "Refunded.", why, print: { on: "Terrace", send } },
+      receiptEquipment: roleOf("receipt", bar, [bar]),
+    });
+    expect(parts(el)).toEqual(["Refunded.", why, "Print on Terrace", "Send by email", "Done"]);
+  });
+});

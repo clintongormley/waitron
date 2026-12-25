@@ -18,6 +18,7 @@ import { issueOrderInvoice } from "./testing/issue-order.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
 import { parkOrder } from "./working-order-open.js";
+import { closeRevision } from "./testing/exactly-paid-fixture.js";
 import "./errors.js";
 
 let venue: BillVenue;
@@ -321,6 +322,7 @@ describe("the sale routes while the full-disk stop holds", () => {
         "POST",
         `/api/working-orders/${id}/payments`,
         {
+          ...closeRevision(venue, id),
           submissionId: id,
           kind: "contribution",
           amount: "0.00",

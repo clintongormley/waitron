@@ -481,9 +481,11 @@ The shared Full invoice control is visible at the counter; the
 till saves that choice on the order before the Pay window opens. Pay itself also offers **Full invoice instead**, and **Receipt instead** under a saved full invoice's line. Placing a ticket-then-pay order saves it without issuing an invoice. The retired invoice-first
 zone setting creates no separate public issuance route. A payment that carries the Counter basket
 refuses F1 whatever its total. The till offers neither **Full invoice** nor **Full invoice instead** on
-a Counter bill that comes to €0.00, keeping a full invoice already saved on Pay's line with
-**Receipt instead**; an unsent Counter basket taken to €0.00 after a full invoice was chosen is paid
-with a receipt (A1697). A saved F1 choice still permits the bill to grow above the simplified ceiling;
+a Counter bill that comes to €0.00. An unsent Counter basket of ordinary dishes taken to €0.00 after a
+full invoice was chosen is closed with a receipt (A1697). A sent order or a set menu at €0.00 is closed
+with the full invoice already saved, and since A2369 (2026-12-25) the till offers no **Receipt instead**
+while the order shows its closing buttons, which took the place of Pay. A reopened
+order still opens Pay. A saved F1 choice still permits the bill to grow above the simplified ceiling;
 the existing recipient checks and F1 series selection remain in place.
 
 **Open, for the owner (left open by A1697):** a Counter bill closed at €0.00 without its basket
@@ -1700,11 +1702,11 @@ whichever path issues it: the owner's "whichever comes first" above (the owner's
 them to close of day", same record, chose to build nothing for these bills on this branch; the
 watcher has not yet cleared this). A bill paid in full before that day ended but held open past it is
 dated by the day's end, not by its last payment as that rule would give: a stated limit. Every other invoice carries one date.
-(2026-12-24, A2369: an exactly paid Counter order closed on a later day by paying 0.00, by Counter
+(2026-12-24, A2369: an exactly paid Counter order closed on a later day by its closing button, by Counter
 Pay finding its saved order already paid, or by the day close, carries the day the last payment it
 still holds was accepted. One at 0.00 that an advance covers carries the day its business day ended
-when the 0.00 or the day close comes after that; a free one that took no payment, closed by paying
-0.00, carries the issue date alone. One at 0.00 whose money was all given back is left open by the day
+when the button or the day close comes after that; a free one that took no payment, closed by its
+button, carries the issue date alone. One at 0.00 whose money was all given back is left open by the day
 close, and carries the day its business day ended when a 0.00 closes it after that. One at 0.00 that
 holds only a tip carries the day that payment was accepted when the day close closes it. An overpaid
 one the day close closes carries the day its business day ended, whenever it was paid. The day close

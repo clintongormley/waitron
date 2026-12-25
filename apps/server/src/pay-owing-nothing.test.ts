@@ -38,6 +38,7 @@ import {
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { compWholeBill, seedGivenAwayLine } from "./testing/cancel-line.js";
+import { closeRevision } from "./testing/exactly-paid-fixture.js";
 import "./errors.js";
 
 // Paying a bill that owes nothing: the sale is filed at 0.00 and settled with no tender, no card
@@ -255,6 +256,7 @@ describe("Pay on a bill whose every line was given away", () => {
 
 function closeOnReader(billId: string, tip = "0.00") {
   return send(venue.app, venue.cookie, "POST", `/api/working-orders/${billId}/payments`, {
+    ...closeRevision(venue, billId),
     submissionId: billId,
     kind: "contribution",
     amount: "0.00",
@@ -457,6 +459,7 @@ describe("other ways a bill owing nothing is paid", () => {
         "POST",
         `/api/working-orders/${id}/payments`,
         {
+          ...closeRevision(venue, id),
           noReceiptRequest: true,
           submissionId: randomUUID(),
           kind: "contribution",

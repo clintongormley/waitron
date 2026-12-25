@@ -859,6 +859,11 @@ This shows the payment breakdown without adding refund controls to the order.
 On tables and at the Counter, the last line uses the title size for both the label and the amount
 when the bill has money left to pay or an overpayment. Total and Paid stay at body size.
 
+When an open bill has nothing left to pay, pass `closes` to draw **Close and print** and **Close and
+email** in place of **Pay** and **Send**. With neither `print` nor `email`, the foot draws **Close bill**
+under a line saying the receipt cannot be printed or emailed. Set `waiting` to grey the buttons. On the
+Counter pass `CounterFoot.closes`, with `saves` when Pay's checks and save come first.
+
 For a table ready to finish, pass `onFinish`
 and set `payAmount` and `sendCount` to `null`. The footer uses the main button for **Finish table**.
 Keep the table order's action size at the `wt-foot-button-bar` default of 52 px at both widths.
@@ -1292,6 +1297,8 @@ What each element sends, and what its code does not show at a glance:
   can ask five times. Typing sends `wt-change` before asking. `wt-address-chosen` — `{ address }`.
 - `wt-invoice-email-dialog` shows `labels.note` below the email address when you supply it.
   The till uses it to explain delivery for an original ticket. Omit it for a copy.
+  Set `stackOnPhone` to stack its buttons on an upright phone, Cancel on top. The till sets it when
+  the button also closes the bill.
 - `deliveryChoice` draws the controls in your form. Pass `labels`, the current `medium`, `email`
   and `emailError`. Set `showWays` to show the Print and Email buttons. With `medium` set to
   `"email"`, the address field appears even if the buttons are hidden. Set `emailOptional` when you can take payment without an address. For any other medium,
