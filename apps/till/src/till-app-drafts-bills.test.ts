@@ -2259,6 +2259,8 @@ it("Send refused at its save because a discount on the bill no longer applies as
   const { el } = await mountApp({ saveDraft });
   await openTable(el);
 
+  // Held, so the edit is saved by Send and never first by its own timer.
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
   press(el, "Beer");
   await act(el, "send-all");
 

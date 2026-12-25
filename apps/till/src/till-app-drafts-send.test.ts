@@ -1275,6 +1275,8 @@ describe("till-app: sending the draft", () => {
     emit(floor(el)!, "open-table", { tableId: "t4", seated: true });
     await flush(el);
     expect(rows(el)).toEqual(["Beer ×1", "Beer ×1"]);
+    // Held, so the edit is saved by Send and never first by its own timer.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     draft(el).setLineExtras(1, { note: "cold" });
 
     await act(el, "fire-all");
@@ -1307,10 +1309,13 @@ describe("till-app: sending the draft", () => {
       saveDraft: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
     });
     await openTable(el);
+    // Held, so the edit is saved by Send and never first by its own timer.
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
     await tap(el, "Beer");
 
     await act(el, "fire-all");
 
+    expect(api.saveDraft).toHaveBeenCalledOnce();
     expect(api.submitDraft).not.toHaveBeenCalled();
     expect(banner(el)?.textContent ?? "").toContain(t("table.error"));
     expect(rows(el)).toEqual([]);
