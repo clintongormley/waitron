@@ -34,9 +34,10 @@ const cashFingerprint = (ask: CashAsk) =>
 /**
  * Saves each request's submission id in the refund journal before sending, so an unknown answer is
  * replayed with it. The server checks the session, the device, authorization and trading before it
- * recognises a repeat, so only a refusal of a first send, or a correction refusal (which comes after
- * that recognition, or names a correction that does not exist), proves the request did nothing and
- * releases its id. One send at a time, as in `TenderRefundSession`.
+ * recognises a repeat, so only a refusal of a first send, or a correction refusal or
+ * `tender.refunded_elsewhere` (which come after that recognition, or name a correction that does not
+ * exist), proves the request did nothing and releases its id. One send at a time, as in
+ * `TenderRefundSession`.
  */
 export class InvoiceCorrectionSession {
   #busy = false;

@@ -6462,8 +6462,7 @@ describe("reopened after the answer to a refund's last part was lost", () => {
       });
       if (answered === "refused")
         api.refundTransaction.mockRejectedValueOnce({
-          code: "tender.refunded_elsewhere",
-          money: "4.00",
+          code: "invoice_correction.not_open",
           status: 409,
         });
       else
