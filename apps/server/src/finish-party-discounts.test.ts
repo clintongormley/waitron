@@ -635,13 +635,9 @@ it.each([
     const { restId, viewOf, press, pressBody } = advanceBills(() => at);
     const saleId = await restId(tabId);
     const { lines } = await viewOf(saleId);
-    const lineIds = [
-      lines.find((line) => JSON.stringify(line.descriptions).includes(refunded))!.id,
-    ];
-    const given = await press(
-      saleId,
-      await pressBody(saleId, "3.00", "cash", { purpose: "dishes", lineIds }),
-    );
+    const { id } = lines.find((line) => JSON.stringify(line.descriptions).includes(refunded))!;
+    const dishes = { purpose: "dishes", lineIds: [id] };
+    const given = await press(saleId, await pressBody(saleId, "3.00", "cash", dishes));
     expect(given.status, JSON.stringify(given.json)).toBe(200);
     const fresh = await quoteFor(order);
     expect.soft(await fresh.quote()).toMatchObject({ prices: { [main]: null, [soup]: "0.00" } });

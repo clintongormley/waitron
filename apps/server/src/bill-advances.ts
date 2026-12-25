@@ -1,3 +1,6 @@
+import { refundableOf } from "./bill-balance.js";
+import { advancesTakenOff, readPaymentRows } from "./bill-payment-rows.js";
+import { refundsOfPayments } from "./closed-bill-money.js";
 import { reopenedMoneyAt } from "./reopened-bill-money.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { paymentStaffId } from "./request-config.js";
@@ -403,25 +406,41 @@ function keptCredit(
   return { groups: [{ rate, ...splitGross(applied, rate) }], gross: applied };
 }
 
-/** A reopened bill can refund a guest's advance after a cancellation or discount, but not a
- * booking's, which must fit in the dishes less what was already given back. Moving dishes must
- * still leave enough on the original bill to cover its advances. */
+/** Refuses an edit leaving a reopened bill overpaid by more than its payments but the booking's, which
+ * is never refunded on it, can still give back. Any edit but a cancellation or discount of a reopened
+ * bill must also leave the original bill enough to cover its advances. */
 export async function refuseBelowAdvances(
   tx: Transaction,
   billId: string,
   left: () => Promise<Decimal>,
   edit?: "adjustment",
 ): Promise<void> {
-  const credits = (await readBillAdvances(tx, [billId])).credits.get(billId);
+  const advances = await readBillAdvances(tx, [billId]);
+  const credits = advances.credits.get(billId);
   if (credits === undefined) return;
   const remaining = await left();
-  if (edit === "adjustment" && (await isReopenedIn(tx, null, billId))) {
-    const booked = sumDecimals(credits.filter((c) => c.booking).map((c) => c.gross));
-    const { givenBack } = (await reopenedMoneyAt(tx, billId, remaining))!;
-    const worth = subtractDecimal(remaining, centsToDecimal(givenBack));
-    if (compareDecimal(booked, ZERO) > 0 && compareDecimal(worth, booked) < 0)
-      throw new AppError("advance.exceeds_bill", { mealTotal: worth, advances: booked });
-    return;
+  if (await isReopenedIn(tx, null, billId)) {
+    const { rows } = await readPaymentRows(tx, [billId]);
+    const booked = rows.filter((row) => row.method === "booking_advance");
+    if (booked.length > 0) {
+      const refunds = await refundsOfPayments(
+        tx,
+        rows.map((row) => row.id),
+      );
+      const held = rows
+        .filter((row) => row.method !== "booking_advance")
+        .map((row) => {
+          const own = refunds.filter((r) => r.paymentId === row.id && r.state === "completed");
+          return refundableOf(row, own, undefined).applied;
+        });
+      const due = subtractDecimal(remaining, advancesTakenOff(advances, billId));
+      const { owed } = (await reopenedMoneyAt(tx, billId, due))!;
+      const booking = sumDecimals(booked.map((row) => advances.payments.get(row.id)!.left));
+      const worth = sumDecimals([booking, ...held, centsToDecimal(owed)]);
+      if (compareDecimal(worth, booking) < 0)
+        throw new AppError("advance.exceeds_bill", { mealTotal: worth, advances: booking });
+    }
+    if (edit === "adjustment") return;
   }
   const credited = sumDecimals(credits.map((credit) => credit.gross));
   const excess = subtractDecimal(credited, remaining);

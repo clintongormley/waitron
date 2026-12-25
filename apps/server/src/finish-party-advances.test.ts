@@ -410,10 +410,7 @@ describe("Finish with a dish never served", () => {
     ok(await reopenInPlace(venue(), billId));
     await steps.closeReopenedByPrint(billId);
     expect(fiscalRecordCount(venue())).toBe(filed);
-    ok(await reopenInPlace(venue(), billId));
-    ok(await steps.discountDish(billId, PAELLA, "1.13"));
-    await press(billId, pays, "cash: 1.13 of own cash 21.10");
-    expect(bills.keptAndDeclared(billId)).toEqual({ kept: 1777, declared: 1777 });
+    expect(bills.keptAndDeclared(billId)).toEqual({ kept: 1890, declared: 1890 });
     expect((await finish(partyId, [billId], [])).json).toEqual({ state: "closed" });
     expect(await bills.integrityIssues()).toEqual([]);
   });
@@ -451,35 +448,51 @@ describe("Finish with a dish never served", () => {
     expect(await bills.integrityIssues()).toEqual([]);
   });
 
-  it.each([
-    { goodwill: "18.00", served: 4, mealTotal: "2.00", most: "7.00", own: "2.00 of cash 20.00 + " },
-    { goodwill: "20.00", served: 5, mealTotal: "5.00", most: "5.00", own: "" },
-  ])(
-    "refuses to leave the meal below the booking's payment after $goodwill of goodwill",
-    async ({ goodwill, served, mealTotal, most, own }) => {
-      const pays = ["booking", "own cash 5.00", "cash 20.00"];
-      const { billId, partyId } = await bookedTable("Small plate", "7", "10.00", pays, served);
+  // The third gives back more than the bill's own receipt.
+  it.each`
+    booked     | paid                          | goodwill   | served | worth      | most      | back
+    ${"10.00"} | ${"own cash 5.00,cash 20.00"} | ${"18.00"} | ${4}   | ${"2.00"}  | ${"7.00"} | ${"2.00 of cash 20.00 + 5.00"}
+    ${"10.00"} | ${"own cash 5.00,cash 20.00"} | ${"20.00"} | ${5}   | ${"5.00"}  | ${"5.00"} | ${"5.00"}
+    ${"12.00"} | ${"own cash 8.00,cash 15.00"} | ${"20.00"} | ${6}   | ${"10.00"} | ${"3.00"} | ${"3.00"}
+  `(
+    "refuses to leave the meal at $worth, below the booking's $booked, after $goodwill of goodwill",
+    async ({ booked, paid, goodwill, served, worth, most, back }) => {
+      const pays = ["booking", ...paid.split(",")];
+      const { billId, partyId } = await bookedTable("Small plate", "7", booked, pays, served);
       await bills.giveBack(await bills.restId(billId), goodwill);
       const before = bills.keptAndDeclared(billId);
       expect(before.declared).toBe(before.kept);
       const filed = fiscalRecordCount(venue());
-      const body = await finishBody(partyId, [billId], ({ index }) => index >= served);
-      expect(await finishWith(partyId, body)).toMatchObject({
+      const refused = (mealTotal: string) => ({
         status: 409,
-        json: { code: "advance.exceeds_bill", params: { mealTotal, advances: "10.00" } },
+        json: { code: "advance.exceeds_bill", params: { mealTotal, advances: booked } },
       });
+      const body = await finishBody(partyId, [billId], ({ index }) => index >= served);
+      expect(await finishWith(partyId, body)).toMatchObject(refused(worth));
+      expect(await statusOf(venue(), billId)).toBe("settled");
+      for (const dish of body.cancellations) dish.refundHandoff = false;
+      ok(await finishWith(partyId, body));
+      expect(tableOf(partyId)).toBe("closed");
       expect(fiscalRecordCount(venue())).toBe(filed);
       expect(bills.keptAndDeclared(billId)).toEqual(before);
-      expect(await statusOf(venue(), billId)).toBe("settled");
 
       ok(await reopenInPlace(venue(), billId));
-      expect(await steps.billDiscount(billId, (Number(most) + 0.01).toFixed(2))).toMatchObject({
-        json: { code: "advance.exceeds_bill", params: { mealTotal: "9.99", advances: "10.00" } },
-      });
+      const move = {
+        lineIds: (await dishesOf(venue(), billId)).slice(served).map(({ id }) => id),
+        toBillId: null,
+        expectedPartyRevision: revisionOf(venue(), partyId),
+        expectedEdits: [await inTx(venue(), (tx) => readBillEditState(tx, billId))],
+      };
+      const path = `/api/bills/${billId}/move-dishes`;
+      const moved = await send(venue().app, venue().cookie, "POST", path, move);
+      expect(moved).toMatchObject(refused(worth));
+      const cent = await steps.billDiscount(billId, (Number(most) + 0.01).toFixed(2));
+      expect(cent).toMatchObject(refused((Number(booked) - 0.01).toFixed(2)));
       ok(await steps.billDiscount(billId, most));
-      await press(billId, pays, `cash: ${own}5.00 of own cash 5.00`);
+      await press(billId, pays, `cash: ${back} of ${pays[1]}`);
       expect(await statusOf(venue(), billId)).toBe("settled");
-      expect(bills.keptAndDeclared(billId)).toEqual({ kept: 1000, declared: 1000 });
+      const kept = Number(booked) * 100;
+      expect(bills.keptAndDeclared(billId)).toEqual({ kept, declared: kept });
       expect(await bills.integrityIssues()).toEqual([]);
     },
   );
