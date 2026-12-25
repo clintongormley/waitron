@@ -253,11 +253,11 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "Xa non se atopa unha destas visitas.",
   },
   "invoice_customer.person_unclear": {
-    en: "These visits do not name one person.",
-    es: "Estas visitas no identifican a una sola persona.",
-    "ca-ES": "Aquestes visites no identifiquen una sola persona.",
-    "ca-ES-valencia": "Estes visites no identifiquen una sola persona.",
-    "gl-ES": "Estas visitas non identifican unha soa persoa.",
+    en: "These visits name nobody.",
+    es: "Estas visitas no nombran a nadie.",
+    "ca-ES": "Aquestes visites no anomenen ningú.",
+    "ca-ES-valencia": "Estes visites no anomenen ningú.",
+    "gl-ES": "Estas visitas non nomean a ninguén.",
   },
   "vat_rate.area_unsupported": {
     "ca-ES":

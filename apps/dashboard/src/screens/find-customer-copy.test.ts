@@ -213,7 +213,7 @@ it.each(["a tick changes", "another copy starts", "Cancel"])(
 );
 
 it.each([
-  ["invoice_customer.person_unclear", "These visits do not name one person."],
+  ["invoice_customer.person_unclear", "These visits name nobody."],
   ["invoice_customer.not_found", "One of these visits can no longer be found."],
   [
     "node.read_only",
