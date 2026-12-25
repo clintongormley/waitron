@@ -247,9 +247,13 @@ export interface ReconcileResult {
   /** `acknowledged` locally, but the regime's own report for it disagrees. */
   drift: ReconcileMismatch[];
   incidentsRaised: number;
-  /** Records still being filed or whose local snapshot changed during the lookup, omitted when
-   * none were deferred. They were not classified or corrected from the older observation. */
+  /** Records still being filed, whose local snapshot changed during the lookup, or whose match in
+   * the regime's reply could not be checked, omitted when none were deferred. They were not
+   * classified or corrected. */
   deferred?: string[];
+  /** Invoice numbers in the regime's reply that could not be placed, whether or not this box holds
+   * them; omitted when there were none. While any is listed the period was not fully compared. */
+  notChecked?: string[];
   /** Confirmed conflicting invoice contents retained for the administrator procedure. */
   conflicts?: ReconcileMismatch[];
 }

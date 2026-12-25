@@ -150,7 +150,7 @@ export async function reconcile(
       : await withTransaction(deps.db, (tx) => liveLookupHeader(tx, deps.scope!));
   deps.signal?.throwIfAborted();
   const client = await deps.resolveClient();
-  const { authority, conflicts, unknown, observed } = await fetchAuthority(
+  const { authority, conflicts, unknown, observed, notChecked } = await fetchAuthority(
     client,
     cabecera,
     normalizedPeriod,
@@ -158,6 +158,8 @@ export async function reconcile(
     deps.scope !== undefined,
     deps.signal,
   );
+
+  if (notChecked.length > 0) result.notChecked = notChecked;
 
   const detectedAt = deps.clock.now().instant;
   await withTransaction(deps.db, async (tx) => {
@@ -362,11 +364,14 @@ async function fetchAuthority(
   conflicts: Map<string, LookupConflictEvidence>;
   unknown: Set<string>;
   observed: RegistroConsultado[];
+  notChecked: string[];
 }> {
   const expected = new Map(rows.map((row) => [row.id, row]));
   const authority = new Map<string, Reported>();
   const visited = new Set<string>();
   const observed: RegistroConsultado[] = [];
+  const unknown = new Set<string>();
+  const notChecked: string[] = [];
   const records = new Map<string, RegistroConsultado[]>();
   let clave: ConsultaFiltro["ClavePaginacion"];
   do {
@@ -381,32 +386,32 @@ async function fetchAuthority(
     });
     signal?.throwIfAborted();
     for (const r of resp.registros) {
+      const ref = (r.DatosRegistroFacturacion as { RefExterna?: string }).RefExterna;
+      const named = ref === undefined ? undefined : expected.get(ref);
+      const operation = r.DatosRegistroFacturacion.FechaOperacion;
+      const date = typeof operation === "string" ? operation : r.IDFactura.FechaExpedicionFactura;
+      if (
+        (compareContents &&
+          !(
+            /^\d{2}-\d{2}-\d{4}$/.test(date) && date.endsWith(`-${period.month}-${period.year}`)
+          )) ||
+        (named !== undefined &&
+          (r.IDFactura.IDEmisorFactura !== named.id_emisor_factura ||
+            r.IDFactura.NumSerieFactura !== named.num_serie_factura ||
+            r.IDFactura.FechaExpedicionFactura !== named.fecha_expedicion_factura))
+      ) {
+        notChecked.push(r.IDFactura.NumSerieFactura);
+        if (named !== undefined) unknown.add(named.id);
+        continue;
+      }
       if (compareContents) {
-        const operation = r.DatosRegistroFacturacion.FechaOperacion;
-        const date = typeof operation === "string" ? operation : r.IDFactura.FechaExpedicionFactura;
-        if (
-          !/^\d{2}-\d{2}-\d{4}$/.test(date) ||
-          date.slice(6) !== period.year ||
-          date.slice(3, 5) !== period.month
-        )
-          throw new Error("consulta returned an invoice outside the requested period");
         observed.push(r);
         const key = JSON.stringify([r.IDFactura.IDEmisorFactura, r.IDFactura.NumSerieFactura]);
         const group = records.get(key) ?? [];
         group.push(r);
         records.set(key, group);
       }
-      const ref = (r.DatosRegistroFacturacion as { RefExterna?: string }).RefExterna;
       if (ref !== undefined) {
-        const row = expected.get(ref);
-        if (
-          row !== undefined &&
-          (r.IDFactura.IDEmisorFactura !== row.id_emisor_factura ||
-            r.IDFactura.NumSerieFactura !== row.num_serie_factura ||
-            r.IDFactura.FechaExpedicionFactura !== row.fecha_expedicion_factura)
-        ) {
-          throw new Error("consulta identity does not match stored record");
-        }
         authority.set(ref, {
           estado: r.EstadoRegistro,
           codigo: r.CodigoErrorRegistro ?? null,
@@ -432,8 +437,10 @@ async function fetchAuthority(
       clave = undefined;
     }
   } while (clave !== undefined);
+  // AEAT did return something for these, so they must not read as missing there.
+  const unplaced = new Set(notChecked);
+  for (const row of rows) if (unplaced.has(row.num_serie_factura)) unknown.add(row.id);
   const conflicts = new Map<string, LookupConflictEvidence>();
-  const unknown = new Set<string>();
   if (compareContents) {
     for (const row of rows) {
       const key = JSON.stringify([row.id_emisor_factura, row.num_serie_factura]);
@@ -492,7 +499,7 @@ async function fetchAuthority(
       }
     }
   }
-  return { authority, conflicts, unknown, observed };
+  return { authority, conflicts, unknown, observed, notChecked };
 }
 
 function mismatchOf(row: PeriodRow, reported: EstadoRegistroConsulta | null): ReconcileMismatch {

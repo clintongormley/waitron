@@ -103,6 +103,8 @@ export const createRuntimeReconciliation: NonNullable<
             errorCode: period.errorCode,
             checked: period.result?.checked,
             deferred: period.result?.deferred?.length ?? 0,
+            notChecked: period.result?.notChecked?.length ?? 0,
+            notCheckedInvoices: period.result?.notChecked?.slice(0, 20),
           },
         );
       }

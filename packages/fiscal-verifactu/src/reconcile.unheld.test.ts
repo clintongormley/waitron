@@ -283,11 +283,46 @@ it("detects the same number already held on a different date across a month boun
     ],
   );
 });
-it("keeps a response outside the requested month unknown without retaining a partial conflict", async () => {
+it.each([
+  ["another month's issue date", "01-08-2026"],
+  ["an unreadable date", "2026-07-19"],
+])("lists a record with %s as not checked, and still checks the rest", async (_, date) => {
+  const f = await fixture();
+  f.foreign.IDFactura.FechaExpedicionFactura = date;
+  await suite.db.execute(sql`update verifactu_submissions set estado = 'pendiente'`);
+  const result = await run(f);
+  expect(result.notChecked).toEqual(["S1/99"]);
+  expect(result.lostAck.map((row) => row.recordId)).toEqual(f.seeded.registroIds);
+  expect((await suite.db.execute(sql`select estado from verifactu_submissions`)).rows).toEqual([
+    { estado: "aceptado" },
+  ]);
+  expect((await suite.db.execute(sql`select * from verifactu_series_conflicts`)).rows).toEqual([]);
+});
+
+it("does not count a month as compared when one record in the reply was not checked", async () => {
   const f = await fixture();
   f.foreign.IDFactura.FechaExpedicionFactura = "01-08-2026";
-  await expect(run(f)).rejects.toThrow("consulta returned an invoice outside the requested period");
-  expect((await suite.db.execute(sql`select * from verifactu_series_conflicts`)).rows).toEqual([]);
+  const sweep = (client: VerifactuClient) =>
+    createReconciliationSweep({
+      db: suite.db,
+      clock: f.seeded.clock,
+      retryMs: 300_000,
+      scope: {
+        nodeId: f.seeded.nodeId,
+        historyNodeIds: [f.seeded.nodeId],
+        taxpayerId: f.seeded.nif,
+        environment: "production",
+      },
+      resolveClient: staticResolver(client),
+    })(NOW);
+
+  const partly = await sweep(f.client);
+  expect(partly.periods[0]).toMatchObject({ outcome: "unknown", result: { checked: 1 } });
+  expect(partly.periods[0]!.result!.deferred).toBeUndefined();
+  expect(partly.nextDueAt).toEqual(new Date(NOW.getTime() + 300_000));
+
+  f.returned.registros = f.real.registros;
+  expect((await sweep(f.client)).periods[0]).toMatchObject({ outcome: "observed" });
 });
 
 it.each(["update", "delete", "replace"] as const)(

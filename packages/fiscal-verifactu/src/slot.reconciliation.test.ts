@@ -228,6 +228,31 @@ it("reports unknown then observed without calling either a freshness guarantee",
   expect(await states()).toEqual([{ estado: "aceptado" }]);
 });
 
+it("logs a record AEAT returns under another month as not checked", async () => {
+  const { authority, deps } = await fixture();
+  const log = vi.fn();
+  vi.mocked(mtlsFetch).mockReturnValue({
+    fetch: async (input, init) => {
+      const response = await authority.fetch(input, init);
+      return new Response((await response.text()).replaceAll("-07-2026<", "-08-2026<"), response);
+    },
+    close: async () => {},
+  });
+  await FISCAL_SLOT.createReconciliation!({ ...deps, log })(NOW);
+  expect(log).toHaveBeenCalledWith(
+    "warn",
+    "fiscal.reconciliation_observed",
+    expect.objectContaining({
+      month: "07",
+      outcome: "unknown",
+      errorCode: undefined,
+      notChecked: 1,
+      notCheckedInvoices: ["S1/1"],
+    }),
+  );
+  expect(await states()).toEqual([{ estado: "pendiente" }]);
+});
+
 it("restarts the scoped schedule if the venue taxpayer changes", async () => {
   const { authority, deps } = await fixture();
   vi.mocked(mtlsFetch).mockReturnValue({ fetch: authority.fetch, close: async () => {} });
