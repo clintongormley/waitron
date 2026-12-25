@@ -296,6 +296,7 @@ files:
 - apps/dashboard/src/i18n/strings.ts
 - apps/dashboard/src/i18n/strings/orders*.ts
 - apps/dashboard/src/i18n/strings/users-and-access-roles*.ts
+- docs/backlog/data-protection.md
 - docs/superpowers/plans/2026-12-24-a-a2374-find-a-customer.md
 ```
 
@@ -309,6 +310,7 @@ files:
 - `dashboard-app.test.ts`, `orders-screen*.test.ts`, `order-reprint-dialog.test.ts`: their sample orders need the two new fields.
 - `order-guest-words.test.ts`: the new words in five languages.
 - `users-and-access-roles*.ts`: the help of **Manage bookings** now says it shows who booked an order's table.
+- `docs/backlog/data-protection.md`: the guide does not name online guests yet.
 - this plan. `scripts/shared-ui-users.test.ts` left the list: it did not change.
 
 ## 7. Pull request 3: Find a customer on the Dashboard
