@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { BACKUP_DOWNLOAD_DIR, VENUE_FILE } from "@waitron/store";
@@ -186,6 +186,53 @@ describe("the one prepared file", () => {
     await download.masterKeyTaken();
     await passing;
     expect(download.view()).toMatchObject({ status: "refused", cause: "settings_changed" });
+    expect(await files()).toEqual([]);
+  });
+
+  it("deletes a file past its hour before copying the next, when Prepare beats the clean-up", async () => {
+    const { download, uses, at, files } = await box();
+    await ready(download);
+    at.now = new Date(at.now.getTime() + BACKUP_DOWNLOAD_KEEP_MS);
+    const { id } = download.start(OTHER) as { id: string };
+    const held: string[][] = [];
+    uses.capture = async (input) => {
+      held.push(await files());
+      return writes("the next backup")(input);
+    };
+    await pass(download);
+    expect(download.view()).toMatchObject({ status: "ready", id });
+    expect([...held, await files()]).toEqual([[id], [id]]);
+  });
+
+  it.skipIf(process.getuid?.() === 0).each([
+    ["the hour", 0],
+    ["Delete", 1],
+    ["a new master key", 1],
+    ["a refused file", 0],
+  ])("comes back in a minute when %s could not delete it", async (how, woken) => {
+    const { again, at, files, stateDir } = await box();
+    const wake = vi.fn();
+    const download = await again({
+      wake,
+      supervisor: {
+        captureDownload: async (input) => {
+          await writes("the backup")(input);
+          await chmod(dirname(input.downloadPath), 0o500);
+          return how === "a refused file" ? "older_key" : "made";
+        },
+      },
+    });
+    const { id } = download.start(PERSON) as { id: string };
+    await pass(download);
+    wake.mockClear();
+    if (how === "the hour") at.now = new Date(at.now.getTime() + BACKUP_DOWNLOAD_KEEP_MS);
+    if (how === "Delete") expect(await download.remove(id)).toBe(true);
+    if (how === "a new master key") await download.masterKeyTaken();
+    expect(wake).toHaveBeenCalledTimes(woken);
+    expect((await pass(download)).nextDueAt).toEqual(new Date(at.now.getTime() + 60_000));
+    expect(await files()).toEqual([id]);
+    await chmod(join(stateDir, BACKUP_DOWNLOAD_DIR, id), 0o700);
+    await pass(download);
     expect(await files()).toEqual([]);
   });
 

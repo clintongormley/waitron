@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { mkdir, open, readFile, rm, stat, type FileHandle } from "node:fs/promises";
+import { mkdir, open, readdir, readFile, rm, stat, type FileHandle } from "node:fs/promises";
 import { join } from "node:path";
 import { readCurrentMasterKey, type Database } from "@waitron/db";
 import { codeOf } from "@waitron/server-kit";
@@ -20,6 +20,7 @@ import type { Logger } from "./logger.js";
 import { MAX_ARCHIVE_UPLOAD_BYTES } from "./setup-archive-upload.js";
 
 export const BACKUP_DOWNLOAD_KEEP_MS = 3_600_000;
+const DELETE_AGAIN_MS = 60_000;
 
 export type BackupDownloadRefusal =
   | "over_limit"
@@ -93,16 +94,27 @@ export async function createBackupDownload(deps: BackupDownloadDeps): Promise<Ba
   let current: Making | Ready | Refused | undefined;
   let stopped = false;
 
-  // Best-effort: what cannot be deleted is left to the next start.
-  const quietly = async (work: Promise<void>): Promise<void> => {
+  /** False, and logged, when something is left: a file for a later pass, the mark for the next start. */
+  const quietly = async (work: Promise<unknown>): Promise<boolean> => {
     try {
       await work;
     } catch (error) {
+      if (errnoOf(error) === "ENOENT") return true;
       log("warn", "backup.download_remove_failed", { errno: errnoOf(error) ?? null });
+      return false;
     }
+    return true;
   };
-  const removeFile = (id: string) => quietly(rm(join(dir, id), { recursive: true, force: true }));
   const removeMark = () => quietly(removeFileDurable(mark));
+  async function removeOthers(): Promise<void> {
+    const found = await readdir(dir);
+    // Read after the folder is listed: a file started meanwhile is either kept or not listed.
+    const kept = current?.status === "refused" ? undefined : current?.id;
+    const others = found.filter((id) => id !== kept);
+    await Promise.all(others.map((id) => rm(join(dir, id), { recursive: true, force: true })));
+  }
+  /** Deletes every file but the one being made or ready; false when one is left. */
+  const sweep = () => quietly(removeOthers());
 
   try {
     const { id, askedBy } = JSON.parse(await readFile(mark, "utf8")) as Partial<Asked>;
@@ -148,9 +160,8 @@ export async function createBackupDownload(deps: BackupDownloadDeps): Promise<Ba
 
   async function removeReady(): Promise<void> {
     if (current?.status !== "ready") return;
-    const { id } = current;
     become(undefined);
-    await removeFile(id);
+    if (!(await sweep())) deps.wake();
   }
 
   async function currentKey(): Promise<BackupKeyRecord | "no_key" | "older_key"> {
@@ -213,7 +224,6 @@ export async function createBackupDownload(deps: BackupDownloadDeps): Promise<Ba
       const cause = stopping.aborted ? "box_restarted" : result;
       become(typeof cause === "string" ? refusal(record, cause) : cause);
     }
-    if (current?.status !== "ready" || current.id !== record.id) await removeFile(record.id);
   }
 
   const making = (): Making | undefined => (current?.status === "making" ? current : undefined);
@@ -230,17 +240,18 @@ export async function createBackupDownload(deps: BackupDownloadDeps): Promise<Ba
       if (next !== undefined) await make(next, AbortSignal.abort());
     },
     async pass({ signal }) {
-      for (let next = making(); next !== undefined; next = making()) await make(next, signal);
+      for (let next = making(); next !== undefined; next = making()) {
+        await sweep();
+        await make(next, signal);
+      }
       if (current !== undefined && live() === undefined) {
-        const { id } = current;
         become(undefined);
-        await removeFile(id);
         await removeMark();
       }
-      return {
-        nextDueAt:
-          current === undefined || current.status === "making" ? null : new Date(current.until),
-      };
+      const again = (await sweep()) ? Infinity : deps.now().getTime() + DELETE_AGAIN_MS;
+      const ends = current === undefined || current.status === "making" ? Infinity : current.until;
+      const next = Math.min(again, ends);
+      return { nextDueAt: next === Infinity ? null : new Date(next) };
     },
   };
 
