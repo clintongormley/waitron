@@ -4,7 +4,9 @@ import { ZERO } from "./bill-allocation.js";
 import { linkCardBillPayments, receivedHoldsMoney } from "./bill-payment-rows.js";
 import { partPaymentTenders, readyToIssue } from "./bill-payment-settlement.js";
 import { discardDayCloseDraft } from "./day-close-draft.js";
+import { refreshWaitingOriginals } from "./receipt-print.js";
 import { settleIssuedOrder } from "./till-sale.js";
+import type { TradingContext } from "./trading-context.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { refusePaymentInFlight } from "./working-order-edit-state.js";
 import { ordersWithUnfiredDish } from "./working-order-serving.js";
@@ -26,11 +28,13 @@ export async function readyForDayClose(tx: Transaction, billId: string): Promise
 /**
  * Settles the issued, unpaid bill `billId`, just closed again with no till, when its payments come
  * to exactly what it owes, nothing included: with those payments, at the end of the business day it
- * was reopened in, or now if that is earlier. Prints nothing and sends nothing to the kitchen.
+ * was reopened in, or now if that is earlier. Prints nothing and sends nothing to the kitchen; an
+ * original receipt still waiting at a printer is laid out again, so it asks for no money.
  */
 export async function settleClosedWithNoTill(
   tx: Transaction,
-  deps: Pick<TillSaleDeps, "clock" | "log">,
+  deps: Pick<TillSaleDeps, "backend" | "clock" | "log">,
+  cfg: TradingContext,
   billId: string,
   reopenedAt: string,
 ): Promise<void> {
@@ -54,4 +58,5 @@ export async function settleClosedWithNoTill(
     deps.log,
   );
   await linkCardBillPayments(tx, received, saleId, advancePayments);
+  await refreshWaitingOriginals(deps.backend, tx, cfg, billId, { justSettled: true });
 }

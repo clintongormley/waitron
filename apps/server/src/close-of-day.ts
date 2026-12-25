@@ -1,7 +1,21 @@
-import { and, count, eq, exists, gt, inArray, isNotNull, isNull, not, or, sql } from "drizzle-orm";
+import {
+  and,
+  count,
+  eq,
+  exists,
+  gt,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  not,
+  or,
+  sql,
+} from "drizzle-orm";
 import { withIssuanceTransaction } from "@waitron/core";
 import {
   billPayments,
+  billReopenings,
   nowIso,
   parties,
   readSettings,
@@ -34,6 +48,7 @@ import {
 import { billHasUnsent } from "./bill-unsent.js";
 import { readBillEditState } from "./bill-editing.js";
 import { excessPayments } from "./bill-overpaid.js";
+import { closeAndDeliverReopenedBill } from "./bill-reopen-close.js";
 import {
   latestHeldAcceptance,
   partPaymentTenders,
@@ -74,8 +89,10 @@ import {
   priceForIssuance,
   type PricedInvoice,
 } from "./working-order-invoice.js";
+import type { TillSaleDeps } from "./working-order-context.js";
 import { unfiredDishes } from "./working-order-serving.js";
 import { discardDayCloseDraft } from "./day-close-draft.js";
+import { readyForDayClose } from "./day-close-reopened.js";
 import "./errors.js";
 
 /** What "due" means for one call: bills counted as opened before `dayStartedAt` are due, and
@@ -93,9 +110,18 @@ const MONEY_MOVING: ReadonlySet<string> = new Set([
   "order.payment_in_flight",
 ]);
 
+/** Refusals that leave a bill open until the next day close, with the reason logged. */
+const LEFT_OPEN: ReadonlyMap<string, string> = new Map([
+  ["advance.exceeds_bill", "overpaid"],
+  ["bill.dish_not_made", "dish_not_made"],
+  ["bill.overpaid", "overpaid"],
+  ["copied_bill.unanswered", "copied_bill_unanswered"],
+]);
+
 export type CloseOfDayOutcome =
   | { kind: "issued"; saleId: string }
   | { kind: "closed_empty" }
+  | { kind: "reopened_closed" }
   | { kind: "not_due" }
   /** A payment, a refund or a correction of one of its advances is still under way: try again
    * later. */
@@ -108,6 +134,8 @@ export interface CloseOfDayDeps {
   backend: FiscalBackend;
   clock: TrustedClock;
   log?: Logger;
+  /** {@link TillSaleDeps}'s: whether a corrected receipt can be emailed. */
+  invoiceEmailAvailable?: TillSaleDeps["invoiceEmailAvailable"];
 }
 
 export function closeOfDayConfig(base: TradingContext): SaleOriginConfig {
@@ -245,6 +273,28 @@ function paidWhole(advances: BillAdvances, billId: string, due: Decimal, owed: D
     decimalToCents(owed) === 0 &&
     (decimalToCents(due) !== 0 || decimalToCents(advancesTakenOff(advances, billId)) !== 0)
   );
+}
+
+/**
+ * Closes the bill `billId`, reopened before the business day began, naming nobody: files what
+ * changed as one correction and delivers it ({@link closeAndDeliverReopenedBill}). Its table is left
+ * as it was. Refuses what {@link readyForDayClose} does, and `bill.overpaid`, or
+ * `advance.exceeds_bill` with a booking's payment, for a bill that comes to less than its advances.
+ */
+async function closeReopenedAtClose(
+  tx: Transaction,
+  deps: CloseOfDayDeps,
+  cfg: SaleOriginConfig,
+  billId: string,
+  rule: CloseOfDayRule,
+): Promise<CloseOfDayOutcome> {
+  if ((await dueReopenings(tx, rule, billId)).length === 0) return { kind: "not_due" };
+  await readyForDayClose(tx, billId);
+  await closeAndDeliverReopenedBill(tx, deps, cfg, billId, null, () => "day_close", undefined, {
+    asked: false,
+  });
+  deps.log?.("info", "close_of_day.reopened_closed", { workingOrderId: billId });
+  return { kind: "reopened_closed" };
 }
 
 async function finishPaidBill(
@@ -443,6 +493,30 @@ async function dueBills(tx: Transaction, rule: CloseOfDayRule): Promise<string[]
     .map((row) => row.id);
 }
 
+/** The bills still reopened that were reopened before the business day began, oldest reopening
+ * first, or only `billId`; never one still waiting for staff to answer whether it was paid on the
+ * old box. */
+async function dueReopenings(
+  tx: Transaction,
+  rule: CloseOfDayRule,
+  billId?: string,
+): Promise<string[]> {
+  const rows = await tx
+    .select({ id: billReopenings.workingOrderId })
+    .from(billReopenings)
+    .innerJoin(workingOrders, eq(workingOrders.id, billReopenings.workingOrderId))
+    .where(
+      and(
+        isNull(billReopenings.closedAt),
+        lt(billReopenings.reopenedAt, rule.dayStartedAt.toISOString()),
+        eq(workingOrders.beforeRestore, false),
+        billId === undefined ? undefined : eq(workingOrders.id, billId),
+      ),
+    )
+    .orderBy(sql`${billReopenings}.rowid`);
+  return rows.map(({ id }) => id);
+}
+
 const UNTRUSTED = (nodeId: string) =>
   and(
     eq(workingOrders.nodeId, nodeId),
@@ -509,9 +583,10 @@ export interface CloseOfDayJobDeps extends CloseOfDayDeps {
 const LOOK_MS = 60_000;
 
 /**
- * Each minute, issues through `issueBillAtClose` the eligible bills still open after the business day
- * they were opened in ended. The bill query runs on the first look, once a day's end has passed
- * since the last, when the clock gate lets go, and after a look that left work for later.
+ * Each minute, closes through `closeReopenedAtClose` the bills still reopened after the business day
+ * they were reopened in ended, then issues through `issueBillAtClose` the eligible bills still open
+ * after the one they were opened in ended. The bill query runs on the first look, once a day's end
+ * has passed since the last, when the clock gate lets go, and after a look that left work for later.
  */
 export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
   const cfg = closeOfDayConfig(deps.cfg);
@@ -546,9 +621,15 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
 
   /** What failed, and whether the look ended before trying every bill. */
   async function issueDue(rule: CloseOfDayRule, holds: number, signal: AbortSignal, at: number) {
-    let due: string[];
+    let due: { billId: string; finish: typeof issueBillAtClose }[];
     try {
-      due = await withTransaction(deps.db, (tx) => dueBills(tx, rule));
+      due = await withTransaction(deps.db, async (tx) => [
+        ...(await dueReopenings(tx, rule)).map((billId) => ({
+          billId,
+          finish: closeReopenedAtClose,
+        })),
+        ...(await dueBills(tx, rule)).map((billId) => ({ billId, finish: issueBillAtClose })),
+      ]);
     } catch (error) {
       queryAgain = true;
       throw error;
@@ -557,7 +638,16 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
     const stuck: string[] = [];
     const unfinished: string[] = [];
     const moving = new Map<string, number>();
-    for (const billId of due) {
+    const waitForMoney = (billId: string) => {
+      unfinished.push(billId);
+      for (const id of moneyUnderWay(deps.db, billId)) {
+        const since = movingSince.get(id) ?? at;
+        moving.set(id, since);
+        if (at - since >= STUCK_AFTER_MS) stuck.push(billId);
+      }
+      queryAgain = true;
+    };
+    for (const { billId, finish } of due) {
       let stop = stopBeforeBill(holds, signal);
       try {
         if (stop === undefined) {
@@ -567,21 +657,11 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
             deps.db,
             async (tx) => {
               stop = stopBeforeBill(holds, signal);
-              return stop === undefined
-                ? await issueBillAtClose(tx, deps, cfg, billId, rule)
-                : null;
+              return stop === undefined ? await finish(tx, deps, cfg, billId, rule) : null;
             },
             deps.log,
           );
-          if (outcome?.kind === "money_moving") {
-            unfinished.push(billId);
-            for (const id of moneyUnderWay(deps.db, billId)) {
-              const since = movingSince.get(id) ?? at;
-              moving.set(id, since);
-              if (at - since >= STUCK_AFTER_MS) stuck.push(billId);
-            }
-            queryAgain = true;
-          }
+          if (outcome?.kind === "money_moving") waitForMoney(billId);
         }
       } catch (error) {
         if (clockUnconfirmedRefusal(error)) {
@@ -592,10 +672,17 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
           queryAgain = true;
           return { failures, cutShort: true };
         }
-        deps.log("warn", "close_of_day.issue_failed", {
-          workingOrderId: billId,
-          errorCode: codeOf(error),
-        });
+        const code = codeOf(error);
+        if (MONEY_MOVING.has(code)) {
+          waitForMoney(billId);
+          continue;
+        }
+        const reason = LEFT_OPEN.get(code);
+        if (reason !== undefined) {
+          deps.log("info", "close_of_day.left_open", { workingOrderId: billId, reason });
+          continue;
+        }
+        deps.log("warn", "close_of_day.issue_failed", { workingOrderId: billId, errorCode: code });
         unfinished.push(billId);
         stuck.push(billId);
         failures.push(error);

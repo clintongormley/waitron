@@ -196,7 +196,7 @@ export async function closeReopenedBill(
       await issueIfFullyPaid(tx, deps, cfg, billId, operator.personId ?? undefined, {
         closeZero: true,
       });
-    else await settleClosedWithNoTill(tx, deps, billId, reopening.reopenedAt);
+    else await settleClosedWithNoTill(tx, deps, cfg, billId, reopening.reopenedAt);
   }
   return { reopeningId: reopening.id, reopenedBy: reopening.reopenedBy, correctiveSaleId };
 }
