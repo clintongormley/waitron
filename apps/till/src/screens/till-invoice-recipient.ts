@@ -598,7 +598,7 @@ export class TillInvoiceRecipient {
     const { menu, session } = opener;
     void this.host.updateComplete.then(() => {
       if (session !== this.options.operatorSession() || !menu.isConnected) return;
-      menu.shadowRoot?.querySelector<HTMLElement>('button[part="trigger"]')?.focus();
+      (menu.shadowRoot?.querySelector<HTMLElement>('button[part="trigger"]') ?? menu).focus();
     });
   }
 }

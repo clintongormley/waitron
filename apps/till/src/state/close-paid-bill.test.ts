@@ -664,3 +664,47 @@ describe("a person who signs out while it runs", () => {
     expect((await till.ready()).waiting).toBe(false);
   });
 });
+
+describe("another change to the bill", () => {
+  const refusal = { code: "invoice.choice_locked" };
+
+  it("greys the buttons, and a second one is not made meanwhile", async () => {
+    const made = deferred<void>();
+    const { flow, ready } = setUp();
+    await ready();
+    const change = vi.fn(() => made.promise);
+    const first = flow.save(BILL, change, true);
+    expect(flow.buttons(BILL).waiting).toBe(true);
+    await flow.save(BILL, change, true);
+    expect(change).toHaveBeenCalledOnce();
+    made.resolve();
+    await first;
+    expect(flow.buttons(BILL).waiting).toBe(false);
+  });
+
+  it("says why it failed before the bill is read again, when it is to be", async () => {
+    const { flow, till, ready } = setUp();
+    await ready();
+    till.refused.mockImplementationOnce(async () => {
+      expect(till.say.mock.calls).toEqual([[undefined], [refusal]]);
+      return false;
+    });
+    await flow.save(BILL, () => Promise.reject(refusal), true);
+    expect(till.refused).toHaveBeenCalledExactlyOnceWith(BILL, refusal);
+    await flow.save(BILL, () => Promise.reject(refusal), false);
+    expect(till.refused).toHaveBeenCalledOnce();
+  });
+
+  it("says and does nothing once the person has signed out", async () => {
+    const made = deferred<void>();
+    const { flow, till, ready, signOut } = setUp();
+    await ready();
+    const change = flow.save(BILL, () => made.promise, true);
+    till.say.mockClear();
+    signOut();
+    made.reject(refusal);
+    await change;
+    expect(till.say).not.toHaveBeenCalled();
+    expect(till.refused).not.toHaveBeenCalled();
+  });
+});

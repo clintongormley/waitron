@@ -275,7 +275,7 @@ a factura completa: elige **Factura completa en su lugar** en **Cobrar**, o en l
 después como siempre.
 
 ¿Has guardado una factura completa por error? Vuelve a abrir **Factura completa** y elige
-**Ticket en su lugar**, o elige **Ticket en su lugar** debajo del nombre del cliente en **Cobrar**. Cuando la cuenta ya está impresa, sigue siendo
+**Ticket en su lugar**, o elige **Ticket en su lugar** debajo del nombre del cliente, en **Cobrar** o, en el mostrador, encima de los [botones que cierran la cuenta](table-service.md#close-paid-bill). Cuando la cuenta ya está impresa, sigue siendo
 factura completa salvo que se reabra con **Reabrir cuenta**; una cuenta con un pago también sigue
 siéndolo, aunque un pago parcial con su propio ticket o factura no cuenta.
 
@@ -2274,7 +2274,10 @@ a cobrar una tarjeta que sabes que ya se ha cobrado.
 Cuando una cuenta abierta con platos suma 0,00 €, o los clientes ya han pagado justo lo que suma,
 aparecen **Cerrar e imprimir** y **Cerrar y enviar por correo** en lugar de **Cobrar**, tanto en una
 mesa como en el mostrador. Elige cómo quiere el cliente el ticket o la factura completa: la cuenta se
-cierra y se emite el documento. **Cerrar y enviar por correo** pide antes la dirección de correo.
+cierra y se emite el documento. **Cerrar y enviar por correo** pide antes la dirección de correo. En
+el mostrador, una caja que no puede tomar pedidos muestra solo el botón de la forma de envío que ya
+tiene guardada la factura completa, y **Cerrar y enviar por correo** la envía entonces a la
+dirección guardada sin preguntar.
 
 Para un ticket, una caja que no puede imprimir muestra solo **Cerrar y enviar por correo**. Si el ticket no se puede
 imprimir ni enviar por correo, la caja muestra **Cerrar cuenta** y el ticket aparece después en

@@ -111,6 +111,16 @@ describe("with a full invoice set up", () => {
     expect(change).not.toBeNull();
   });
 
+  it("draws Change and Receipt instead unavailable, keeping focus, while it waits", async () => {
+    const { el, change, receipt } = await mount(office, { waiting: true });
+    for (const choice of [change, receipt]) {
+      const button = choice!.shadowRoot!.querySelector("button")!;
+      expect(button.getAttribute("aria-disabled")).toBe("true");
+      choice!.focus();
+      expect(el.shadowRoot!.activeElement).toBe(choice);
+    }
+  });
+
   it("says the line in Spanish", async () => {
     setLocale("es");
     const { text, change, receipt } = await mount(office);

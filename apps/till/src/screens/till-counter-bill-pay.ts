@@ -16,7 +16,7 @@ import {
 import { counterError } from "../state/refusal-errors.js";
 import type { StoredLines } from "../widgets/basket.js";
 import { askCounterClosedZone } from "../widgets/late-send-prompts.js";
-import type { CloseWay } from "../state/close-paid-bill.js";
+import { refusalOf, type CloseWay } from "../state/close-paid-bill.js";
 import type { CounterPaidBill } from "./counter-paid-bill.js";
 import { counterSetMenuPrices } from "./counter-set-menu-prices.js";
 import type { CounterPlacementOptions, TillCounterPlacement } from "./till-counter-placement.js";
@@ -28,7 +28,7 @@ interface Host extends Pick<BillPaymentChecks, "counterPayLines" | "openBillPayi
   basketPaidInPart(): HeldOrderSummary | undefined;
   billPaying(): BillPaying | null;
   /** Closes a saved order that owes nothing, in place of opening Pay. */
-  paidBill(): Pick<CounterPaidBill, "nothingDue" | "press">;
+  paidBill(): Pick<CounterPaidBill, "nothingDue" | "press" | "refused" | "reread">;
   nothingToPay(): CounterNothingToPay;
   setSubmitting(value: boolean): void;
   setSendingTender(value: "pay" | null): void;
@@ -106,8 +106,10 @@ export class TillCounterBillPay {
           allergy,
         )) ||
         basketVisit !== this.options.store.loadGeneration
-      )
+      ) {
+        if (close) this.host.paidBill().reread(id, basketVisit);
         return;
+      }
       if (this.options.hasLeftCounterOrder(id, session)) return;
       if (toReceipt && !(await saveReceiptForNothing(this.host.nothingToPay()))) return;
       // Items chooses from the dishes last read. Unread ones are read only once sent: an unsent
@@ -164,7 +166,10 @@ export class TillCounterBillPay {
           );
         if (isCustomItemRefusal(error))
           return void this.options.customItemPinAgain(() => retry(lateSend));
-        this.options.say(counterError(error, "sale.error"));
+        const stale = (error as { code?: string }).code === "working_order.out_of_date";
+        this.options.say(close && stale ? refusalOf(error) : counterError(error, "sale.error"));
+        // The basket itself is saved, so reading the order again loses none of its dishes.
+        if (close && store.persisted && !store.dirty) await this.host.paidBill().refused(id, error);
       }
       const code = (error as { code?: string }).code ?? "";
       if (!retried && ["station.no_replacement", "route.station_inactive"].includes(code))
