@@ -1,8 +1,9 @@
-import { expect, it } from "vitest";
-import type { BillSetMenuState } from "@waitron/shared";
+import { describe, expect, it } from "vitest";
+import type { BillSetMenuState, PendingDiscountView } from "@waitron/shared";
 import type { TabLine } from "../api/kitchen-api.js";
 import { itemsPayLines, payLines, payWindowRows, setMenuPayLines } from "./bill-payment.js";
 import { payPortionGroups } from "./items-paid.js";
+import { itemsChoiceOf } from "./pay-for-items.js";
 
 const row = (over: Partial<TabLine> & Pick<TabLine, "lineNo">): TabLine => ({
   customerName: "Customer name",
@@ -254,4 +255,97 @@ it("the pay window lists set menus when refunding and their covered dishes when 
     ["soup", "Soup"],
     ["water", ""],
   ]);
+});
+
+describe("Pay, Items on a bill with a dish taken off at 0.00", () => {
+  const takenOff = { unitPriceGross: "0.00", cancelledQuantity: "1.000" };
+  const cake = row({ lineNo: 1, id: "cake", name: "Cake", unitPriceGross: "18.00" });
+  const octopus = row({ lineNo: 2, id: "octopus", name: "Octopus", unitPriceGross: "20.00" });
+  const gone = row({ lineNo: 3, id: "gone", name: "Croquettes", ...takenOff });
+  const items = (
+    lines: TabLine[],
+    setMenus?: BillSetMenuState,
+    discounts: PendingDiscountView[] = [],
+  ) => itemsPayLines(lines, (line) => line.name!, setMenus, discounts);
+  const picked = (...lineNos: number[]) => new Map(lineNos.map((lineNo) => [lineNo, 1]));
+
+  it("leaves it out, so every other dish picked is the whole bill and fewer are not", () => {
+    const shown = items([cake, octopus, gone]);
+    expect(shown.map(({ lineId }) => lineId)).toEqual(["cake", "octopus"]);
+    expect(itemsChoiceOf(shown, picked(1, 2))).toEqual({ kind: "whole" });
+    expect(itemsChoiceOf(shown, picked(2))).toEqual({
+      kind: "items",
+      picks: [{ lineNo: 2, lineId: "octopus" }],
+    });
+  });
+
+  it("does the same while a discount is held on another dish", () => {
+    const discount: PendingDiscountView = {
+      id: "d1",
+      lines: [{ lineId: "cake", takes: "1.80" }],
+      target: { kind: "line", lineId: "cake" },
+      action: "discount_percent",
+      percentBp: 1000,
+      amount: null,
+      takes: "1.80",
+      holds: "yes",
+      origin: "given",
+      reasonName: "Complaint",
+    };
+    const shown = items([cake, octopus, gone], undefined, [discount]);
+    expect(shown.map(({ lineId, owed }) => [lineId, owed])).toEqual([
+      ["cake", "16.20"],
+      ["octopus", undefined],
+    ]);
+    expect(itemsChoiceOf(shown, picked(1, 2)).kind).toBe("whole");
+    expect(itemsChoiceOf(shown, picked(1)).kind).toBe("items");
+  });
+
+  it("keeps a cancelled dish of a set menu, and leaves out one beside it in no set menu", () => {
+    const soup = row({ lineNo: 4, id: "soup", name: "Soup", ...takenOff });
+    const setMenus = { ...state(placed("soup", "daily-1", 0)), setMenus: [state().setMenus[0]!] };
+    const shown = items(
+      [menus[0]!, soup, { ...gone, lineNo: 5 }, { ...cake, lineNo: 6 }],
+      setMenus,
+    );
+    expect(shown.map(({ lineId }) => lineId)).toEqual(["soup", "cake"]);
+    expect(itemsChoiceOf(shown, picked(4, 6)).kind).toBe("whole");
+    expect(itemsChoiceOf(shown, picked(6)).kind).toBe("items");
+  });
+
+  it("keeps every dish that charges, and a free one with any of it not cancelled", () => {
+    const free: PendingDiscountView = {
+      id: "d2",
+      lines: [{ lineId: "ham", takes: "12.00" }],
+      target: { kind: "line", lineId: "ham" },
+      action: "comp",
+      percentBp: null,
+      amount: null,
+      takes: "12.00",
+      holds: "yes",
+      origin: "given",
+      reasonName: "Free",
+    };
+    const shown = items(
+      [
+        row({ lineNo: 1, id: "charged", unitPriceGross: "0.01", cancelledQuantity: "1.000" }),
+        row({ lineNo: 2, id: "toast", ...takenOff }),
+        row({ lineNo: 3, parentLineNo: 2, name: "Cheese", unitPriceGross: "1.50" }),
+        row({ lineNo: 4, id: "water" }),
+        row({ lineNo: 5, id: "tea", ...takenOff, quantity: "4.000" }),
+        row({ lineNo: 6, id: "ham", unitPriceGross: "12.00", cancelledQuantity: "1.000" }),
+        { ...gone, lineNo: 7 },
+        row({ lineNo: 8, parentLineNo: 7, name: "Free extra" }),
+      ],
+      undefined,
+      [free],
+    );
+    expect(shown.map(({ lineId, total }) => [lineId, total])).toEqual([
+      ["charged", "0.01"],
+      ["toast", "1.50"],
+      ["water", "0.00"],
+      ["tea", "0.00"],
+      ["ham", "12.00"],
+    ]);
+  });
 });

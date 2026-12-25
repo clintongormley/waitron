@@ -36,6 +36,30 @@ export const time = (value: string | null) =>
   value === null ? Number.POSITIVE_INFINITY : Date.parse(value);
 const zero = decimal("0");
 const positive = (value: Decimal) => compareDecimal(value, zero) > 0;
+/** The dishes, by line id, that sit in one of the bill's set menus. */
+export type InSetMenu = Pick<ReadonlySet<string>, "has">;
+
+/** Whether a list may leave out a dish's cancelled part: neither the dish nor an extra charges
+ * anything, and it is in no set menu, whose own row would charge for it. */
+export const cancelledFree = (lineId: string, charge: Decimal, inSetMenu?: InSetMenu): boolean =>
+  !positive(charge) && !inSetMenu?.has(lineId);
+
+/** How much of a dish is left to list once its cancelled part is left out where
+ * {@link cancelledFree} allows; `charge` is what the dish charges with its extras. */
+export const listedQuantity = (
+  { id, quantity, cancelledQuantity = "0" }: TabLine,
+  charge: Decimal,
+  inSetMenu?: InSetMenu,
+): Decimal =>
+  cancelledFree(id, charge, inSetMenu)
+    ? subtractDecimal(decimal(quantity), decimal(cancelledQuantity))
+    : decimal(quantity);
+
+/** Whether any of a dish is left to list. One wholly cancelled at no charge is not listed, unless it
+ * is in a set menu. */
+export const isListed = (...dish: Parameters<typeof listedQuantity>): boolean =>
+  positive(listedQuantity(...dish));
+
 const bounded = (value: Decimal, max: Decimal): Decimal =>
   compareDecimal(value, zero) < 0 ? zero : compareDecimal(value, max) > 0 ? max : value;
 
@@ -91,13 +115,19 @@ export function kitchenFoodToCome(
   );
 }
 
-export function sentPanel(current: CurrentOrders, billId: string): SentPanel {
+export function sentPanel(
+  current: CurrentOrders,
+  billId: string,
+  inSetMenu?: InSetMenu,
+): SentPanel {
   const served: SentSlice[] = [];
   const fired: SentSlice[] = [];
   const held: SentPanel["held"] = [];
   const take = (row: CurrentOrderRow, isHeld: boolean, heldRows: SentSlice[]) => {
     if (row.workingOrderId !== billId) return;
+    const free = cancelledFree(row.lineId, decimal(row.netAmount), inSetMenu);
     for (const slice of splitRow(row, isHeld)) {
+      if (free && slice.kind === "cancelled_charged") continue;
       if (slice.kind === "fired") fired.push(slice);
       else if (slice.kind === "held") heldRows.push(slice);
       else served.push(slice);

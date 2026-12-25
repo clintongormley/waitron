@@ -23,6 +23,8 @@ import {
 import type { TillPortionPicker } from "../widgets/portion-picker.js";
 import type { OrderLine } from "../state/working-order.js";
 import { DraftStore } from "../state/draft-sync.js";
+import { setMenuCopyOf } from "@waitron/shared";
+import { daily as dailyMenu } from "../../test/set-menu-widgets.js";
 import { beer, resized } from "./till-table-order-screen.test-helpers.js";
 
 function line(id: string, lineNo: number, over: Partial<TabLine> = {}): TabLine {
@@ -666,6 +668,85 @@ describe("A803 move dishes panel", () => {
     expect(textOf(confirm(el))).toBe("Move 1 dish to a new bill");
     await userEvent.click(confirm(el));
     expect(sent).toEqual([{ lineIds: ["h1"], toBillId: null, review: expect.any(Function) }]);
+  });
+
+  describe("a dish taken off at 0.00", () => {
+    const takenOff = { unitPriceGross: "0.00", cancelledQuantity: "1.000" };
+    const gone = line("gone", 6, { name: "Croquettes", ...takenOff });
+    const printedBefore = BILLS.map((bill) =>
+      bill.workingOrderId === "wo-2" ? { ...bill, receiptAvailable: true } : bill,
+    );
+    const listed = (el: TillTableOrderScreen) =>
+      picker(el).rows.map(({ members }) => members.map(({ id }) => id));
+
+    it("is not listed on a bill with a receipt, and the dishes that are move", async () => {
+      const el = await mountScreen({ bills: printedBefore, lines: [...BEERS, HAM, gone] });
+      const sent = capture(el, "move-dishes");
+      await openMoveDishes(el);
+      expect(listed(el)).toEqual([["c1", "c2", "c3", "c4"], ["h1"]]);
+      await toggleRow(el, "h1");
+      await userEvent.click(destination(el, "wo-4"));
+      await el.updateComplete;
+      await userEvent.click(confirm(el));
+      expect(sent).toEqual([{ lineIds: ["h1"], toBillId: "wo-4", review: expect.any(Function) }]);
+    });
+
+    it("leaves the list and the picks when it is taken off while the list is open", async () => {
+      const el = await mountScreen({ bills: printedBefore });
+      await openMoveDishes(el);
+      await toggleRow(el, "h1");
+      el.lines = [...BEERS, { ...HAM, ...takenOff }];
+      await el.updateComplete;
+      await el.updateComplete;
+      expect(listed(el)).toEqual([["c1", "c2", "c3", "c4"]]);
+      expect(picker(el).picks).toEqual(new Set());
+    });
+
+    it("stays listed on a bill with no receipt, which would keep it if the rest moved", async () => {
+      const el = await mountScreen({ lines: [HAM, gone] });
+      await openMoveDishes(el);
+      expect(listed(el)).toEqual([["h1"], ["gone"]]);
+    });
+
+    it("stays listed while it or an extra charges, any of it is left, or it is in a set menu", async () => {
+      const daily = setMenuCopyOf(dailyMenu, "daily-copy");
+      const bills = printedBefore.map((bill) => ({
+        ...bill,
+        setMenus: {
+          copies: [daily],
+          recorded: {},
+          exact: true,
+          setMenus: [{ lineId: "daily-1", copyId: "daily-copy", lineNo: 1 }],
+          dishes: [
+            {
+              lineId: "soup",
+              setMenuLineId: "daily-1",
+              place: 1,
+              productId: "soup",
+              variantId: null,
+              priceCents: 0,
+              countsAsCourseId: "starter",
+              movable: true,
+            },
+          ],
+        },
+      }));
+      const el = await mountScreen({
+        bills,
+        lines: [
+          line("daily-1", 1, { name: "Daily menu", productId: null, unitPriceGross: "14.00" }),
+          line("soup", 2, { name: "Soup", ...takenOff }),
+          line("charged", 3, { name: "Ham", cancelledQuantity: "1.000" }),
+          line("toast", 4, { name: "Toast", ...takenOff }),
+          line("cheese", 5, { name: "Cheese", parentLineNo: 4 }),
+          line("water", 6, { name: "Water", unitPriceGross: "0.00" }),
+          line("tea", 7, { name: "Tea", ...takenOff, quantity: "4.000" }),
+          line("gone", 8, { name: "Croquettes", ...takenOff }),
+        ],
+      });
+      await openMoveDishes(el);
+      expect(listed(el).flat()).toEqual(["daily-1", "soup", "charged", "toast", "water", "tea"]);
+    });
   });
 
   it("the picker reads the bill on screen's balance: the floor greys what would break it", async () => {

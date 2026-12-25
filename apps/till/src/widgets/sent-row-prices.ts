@@ -1,6 +1,8 @@
-import { decimal, shareByWeight, subtractDecimal, type BillSetMenuState } from "@waitron/shared";
+import type { BillSetMenuState, Decimal } from "@waitron/shared";
+import { decimal, shareByWeight, subtractDecimal } from "@waitron/shared";
 import { html, type TemplateResult } from "lit";
 import type { TabLine } from "../api/kitchen-api.js";
+import { isListed, listedQuantity } from "../state/sent-panel.js";
 import { shareAmong } from "../state/sent-portions.js";
 import { type SentRow, push } from "../state/sent-sections.js";
 import { together, type CoursePrice, type TableSetMenuBill } from "../state/table-set-menu-bill.js";
@@ -80,15 +82,22 @@ export function sentPortionPrices(
   return prices;
 }
 
-export function sentFallbackRows<T extends { members: readonly TabLine[] }>(
+export function sentFallbackRows<T extends { members: readonly TabLine[]; each: Decimal }>(
   groups: readonly T[],
   display: Pick<TableSetMenuBill, "menus" | "sent"> | undefined,
   setMenus: BillSetMenuState | undefined,
-): (T & { price?: TemplateResult; unsent: boolean })[] {
+): (T & { left: Decimal; price?: TemplateResult; unsent: boolean })[] {
   const known = Boolean(display?.menus.length);
   const charges = new Set(known ? setMenus?.setMenus.map(({ lineId }) => lineId) : []);
+  const inSetMenu = new Set(setMenus?.dishes.map(({ lineId }) => lineId));
   return groups
     .filter(({ members }) => !members.some(({ id }) => charges.has(id)))
+    .map((group) => ({
+      ...group,
+      // A set menu's dish can share its group with an identical one outside the menu.
+      members: group.members.filter((dish) => isListed(dish, group.each, inSetMenu)),
+    }))
+    .filter(({ members }) => members.length > 0)
     .map((group) => {
       const course = known
         ? knownPrices(group.members.map(({ id }) => display!.sent.get(id)))
@@ -96,6 +105,7 @@ export function sentFallbackRows<T extends { members: readonly TabLine[] }>(
       const view = course && coursePriceView(course);
       return {
         ...group,
+        left: listedQuantity(group.members[0]!, group.each, inSetMenu),
         ...(view && { price: html`<span ?data-in-menu=${view.inMenu}>${view.price}</span>` }),
         unsent: group.members.some(
           (line) => line.groupId === null && line.sentAt === null && line.state === null,
