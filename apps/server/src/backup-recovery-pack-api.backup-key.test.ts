@@ -146,7 +146,7 @@ function fixture(
         steps.push("backups reloaded");
         await options.reloadBackups?.();
       },
-      masterKeyTaken: options.masterKeyTaken,
+      masterKeyTaken: options.masterKeyTaken ?? (async () => {}),
     },
     (...values) => logs.push(values),
   );

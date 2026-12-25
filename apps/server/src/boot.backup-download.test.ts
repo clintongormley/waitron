@@ -1,0 +1,107 @@
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { openFreshManagementSession } from "@waitron/identity/test/fixtures.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import type { Hono } from "hono";
+import { mkdir, writeFile } from "node:fs/promises";
+import { Socket } from "node:net";
+import { dirname, join } from "node:path";
+import { TLSSocket } from "node:tls";
+import { expect, it, onTestFinished, vi } from "vitest";
+import { RECOVERY_FILES } from "./state-secrets.js";
+import {
+  ephemeralServerFixture,
+  untilBoxAnswers,
+  withTradingBootServer,
+} from "./testing/ephemeral-server-fixture.js";
+import { mintMasterKey } from "./testing/master-key.js";
+import { holdRecoveryKey, HELD_MASTER_KEY } from "./testing/recovery-key.js";
+import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
+import { setupVenue } from "./testing/venue-fixtures.js";
+
+vi.mock("@hono/node-server", async () => {
+  const { ephemeralHttpMock } = await import("./testing/ephemeral-listener.js");
+  return ephemeralHttpMock();
+});
+
+const { startServer, httpPort } = ephemeralServerFixture();
+const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
+
+it("a started box prepares the backup file, announces it, and deletes it once it takes a new master key", async () => {
+  const { cfg } = await setupVenue(suite.db);
+  await mintMasterKey(suite.db, { bytes: HELD_MASTER_KEY });
+  const { token } = await openFreshManagementSession(suite.db, "admin");
+  const socket = new TLSSocket(new Socket());
+  onTestFinished(() => void socket.destroy());
+  let app!: Hono;
+  const send = (path: string, method = "GET", body?: unknown) =>
+    app.request(
+      `https://box.example${path}`,
+      {
+        method,
+        headers: {
+          cookie: `waitron_management_session=${token}`,
+          ...(body === undefined ? {} : { "content-type": "application/json" }),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      },
+      { incoming: { socket } },
+    );
+  const view = async () => (await send("/api/backup/download")).json() as Promise<unknown>;
+
+  await withTradingBootServer(
+    {
+      db: suite.db,
+      nodeId: cfg.nodeId,
+      scratchPrefix: "boot-backup-download-",
+      httpPort,
+      start: async (env) => {
+        const stateDir = env.WAITRON_STATE_DIR!;
+        await holdRecoveryKey(stateDir);
+        const server = await startServer(env, env, {
+          boxHost: synchronisedBoxHost(),
+          observeApp: (observed) => {
+            app = observed;
+          },
+        });
+        for (const file of RECOVERY_FILES) {
+          await mkdir(dirname(join(stateDir, file)), { recursive: true });
+          await writeFile(join(stateDir, file), "Synthetic recovery fixture");
+        }
+        return server;
+      },
+    },
+    async () => {
+      const resources = encodeURIComponent(JSON.stringify([{ type: "backup_download" }]));
+      const events = await send(`/management-api/events?resources=${resources}`);
+      expect(events.status).toBe(200);
+      const reader = events.body!.pipeThrough(new TextDecoderStream()).getReader();
+      let heard = "";
+      const listening = (async () => {
+        for (let part = await reader.read(); !part.done; part = await reader.read())
+          heard += part.value;
+      })();
+
+      const prepared = await send("/api/backup/download", "POST");
+      expect(prepared.status).toBe(202);
+      await untilBoxAnswers(async () => expect(await view()).toMatchObject({ status: "ready" }));
+      await vi.waitFor(() => expect(heard).toContain('"type":"backup_download"'));
+      await reader.cancel();
+      await listening;
+
+      const made = await send("/api/backup/recovery-pack", "POST", {
+        locale: "en",
+        newMasterKey: true,
+      });
+      expect(made.status).toBe(200);
+      const number = made.headers.get("x-waitron-recovery-pack")!;
+      const masterKey = made.headers.get("x-waitron-master-key");
+      await made.arrayBuffer();
+      expect(await view()).toMatchObject({ status: "ready" });
+      const taken = await send(`/api/backup/recovery-pack/${number}/received`, "POST", {
+        masterKey,
+      });
+      expect(taken.ok).toBe(true);
+      expect(await view()).toEqual({ status: "idle" });
+    },
+  );
+}, 60_000);

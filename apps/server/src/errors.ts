@@ -80,7 +80,7 @@ declare module "@waitron/shared" {
     /** A month file's writing was stopped before it took the disk under the low-space line, and
      * the partial file deleted; `writtenBytes` is how much the file had taken in by then. */
     "tax_office.space_ran_out": { writtenBytes: number };
-    /** No ready month file on the box for this person. */
+    /** No ready month file on the box for this person, or no backup file under the id asked for. */
     "tax_office.download_missing": Record<string, never>;
     "invoice_delivery.full_invoice_required": Record<string, never>;
     /** Find a bill does not email this full invoice. */

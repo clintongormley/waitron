@@ -57,6 +57,7 @@ beforeEach(async () => {
       stream: { reload: async (write) => void (await write?.()) },
       sealedState: { refresh: async () => "sealed" },
       reloadBackups: async () => {},
+      masterKeyTaken: async () => {},
     },
     () => {},
   );

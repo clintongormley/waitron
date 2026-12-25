@@ -466,6 +466,7 @@ import { startClockCheck, startClockState } from "./start-clock-check.js";
 import { gateSeatOnStartClock, startClockGateHolds } from "./start-clock-gate.js";
 import { clockSyncAlertSource } from "./clock-sync-alert.js";
 import { createCustomerMenuAlert } from "./customer-menu-alert.js";
+import { mountBackupDownloadApi } from "./backup-download-api.js";
 import { createBackupDownload } from "./backup-download.js";
 import { createStagingTurn } from "./backup-staging-turn.js";
 import { readDiskUsage, type DiskUsage } from "./disk-usage.js";
@@ -3241,7 +3242,7 @@ async function bootServer(
     stateDir: config.stateDir,
     readBoxEnv: () => loadBoxEnv(base, config.stateDir),
     now,
-    changed: () => publishState(liveEvents, "backup_status", log),
+    changed: () => publishState(liveEvents, "backup_download", log),
     wake: () => jobRunner.wake("backups.download"),
     log,
   });
@@ -3958,6 +3959,16 @@ async function bootServer(
       sealedState,
       reloadBackups: () => backupSupervisor.reload(),
       masterKeyTaken: () => backupDownload.masterKeyTaken(),
+    },
+    log,
+  );
+  mountBackupDownloadApi(
+    app,
+    {
+      db,
+      nodeId: node.nodeId,
+      download: backupDownload,
+      isPrimary: () => holders.singletonRole.current === "primary",
     },
     log,
   );
