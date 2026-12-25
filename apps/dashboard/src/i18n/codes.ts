@@ -2659,6 +2659,13 @@ export const CODE_MESSAGES: Readonly<
       "El servidor necessita més espai lliure en el disc per a fer la còpia de seguretat.",
     "gl-ES": "O servidor non ten espazo libre suficiente no disco para a copia de seguridade.",
   },
+  "backup.cloud_disconnected": {
+    en: "This box is no longer connected to Waitron Cloud.",
+    es: "Este servidor ya no está conectado a Waitron Cloud.",
+    "ca-ES": "Aquest servidor ja no està connectat a Waitron Cloud.",
+    "ca-ES-valencia": "Este servidor ja no està connectat a Waitron Cloud.",
+    "gl-ES": "Este servidor xa non está conectado a Waitron Cloud.",
+  },
   "backup.destination_timed_out": {
     en: "The backup destination took too long to answer, so the box stopped waiting for it.",
     es: "El destino de las copias ha tardado demasiado en responder, así que el servidor ha dejado de esperarlo.",

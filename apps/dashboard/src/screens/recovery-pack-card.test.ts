@@ -397,7 +397,7 @@ describe.each(["en-GB", "es-ES"] as const)("the status line in %s", (locale) => 
         status({
           latest: latest({ number: 4 }),
           masterKey: { name: "2026-11-23 · QZJV", pack: 4 },
-          keep: { keyName: "2026-10-02 · RW7M" },
+          keep: { keyName: "2026-10-02 · RW7M", replacedAt: "2026-10-12T09:00:00.000Z" },
         }),
       ),
     );
@@ -1453,7 +1453,7 @@ it.each([
     "a keep line",
     status({
       latest: latest({ number: 4 }),
-      keep: { keyName: "2026-10-02 · RW7M" },
+      keep: { keyName: "2026-10-02 · RW7M", replacedAt: "2026-10-12T09:00:00.000Z" },
     }),
   ],
 ] as [string, RecoveryPackStatus][])("draws no emergency code row (%s)", async (_state, at) => {

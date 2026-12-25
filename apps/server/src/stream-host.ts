@@ -341,6 +341,9 @@ export class StreamHost {
   #notStarted: StreamNotStarted | undefined;
   /** Whether the last start's target was the spare's store. */
   #notStartedToSpare = false;
+  /** Where the last start copies to, once its settings are read. */
+  #place: string | undefined;
+  #lastCopy: { place: string | undefined; at: string } | undefined;
   #reloading = false;
   #reloadCount = 0;
   #stopped = false;
@@ -438,6 +441,7 @@ export class StreamHost {
     if (this.#stopped || this.#supervisor !== undefined) return;
     this.#notStarted = undefined;
     this.#notStartedToSpare = false;
+    this.#place = undefined;
     this.#outageSince = undefined;
     const { db, ring, log } = this.#deps;
     if (!this.#deps.isPrimary()) {
@@ -453,6 +457,10 @@ export class StreamHost {
         log("info", "stream.not_configured", {});
         return;
       }
+      this.#place =
+        "pair" in target
+          ? target.pair.storeUrl
+          : JSON.stringify({ ...target.bucket, accessKeyId: "", secretAccessKey: "" });
       if (this.#deps.mayStream?.() === false) {
         log("warn", "stream.first_start_pending", {});
         this.#notStartedFor(FIRST_START_PENDING);
@@ -642,6 +650,8 @@ export class StreamHost {
 
   #notStartedFor(reason: string): void {
     this.#notStarted = { state: "off", reason, stateSince: this.#deps.now().toISOString() };
+    const last = this.#lastCopy;
+    if (last && last.place === this.#place) this.#notStarted.lastConfirmedUploadAt = last.at;
     this.#publish();
   }
 
@@ -669,6 +679,8 @@ export class StreamHost {
   #retire(): Promise<void> {
     const supervisor = this.#supervisor;
     const pipe = this.#pipe;
+    const at = supervisor?.status().lastConfirmedUploadAt;
+    if (at) this.#lastCopy = { place: this.#place, at };
     this.#supervisor = undefined;
     this.#pipe = undefined;
     this.#pairedTarget = undefined;

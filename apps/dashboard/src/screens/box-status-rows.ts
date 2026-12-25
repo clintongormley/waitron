@@ -397,7 +397,7 @@ function detailsOf(id: PartId, health: BoxHealth, notices: readonly Notice[]): s
     case "bucket": {
       const last =
         "lastConfirmedUploadAt" in health.stream ? health.stream.lastConfirmedUploadAt : null;
-      return last === null
+      return last == null
         ? []
         : [fill("box_status.bucket.last", { time: boxStatusRecentTime(last) })];
     }

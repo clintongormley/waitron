@@ -2,6 +2,7 @@
 // fresh ambient module.
 import "@waitron/shared";
 import "@waitron/orders-sales/errors.js";
+import "./backup-alert-errors.js";
 import type { Dining } from "@waitron/shared";
 import type { VerifyFailure } from "@waitron/membership";
 import type { ProbeFailure } from "@waitron/stream";
@@ -1892,25 +1893,6 @@ declare module "@waitron/shared" {
     /** An alert source failed while being read. Its alerts are replaced by this one, under the
      * source's own area and permission. Built as data, never thrown. */
     "alert.source_unavailable": { area: string };
-    /** A backup destination's newest good backup is overdue (`isOverdue` in `backup-status.ts`; the
-     * Waitron Cloud copy by the two-day limit alone), it holds no archive, or it could not be
-     * listed. `destination` is the backend id (never a secret). Built as data by the backups alert
-     * source, never thrown. */
-    "backup.destination_overdue": { destination: string };
-    /** A backup destination's most recent attempt failed. `destination` is the backend id (never a
-     * secret). Built as data by the backups alert source, never thrown. */
-    "backup.destination_failed": { destination: string };
-    /** The most recent backup run stopped before reaching any destination; `errorCode` is the code
-     * it threw, `unknown` for an error that is not an AppError. `spaceLow` is set only when
-     * `errorCode` is `backup.staging_space_low`; `neededBytes` and `availableBytes` only then too,
-     * from that error's params.
-     * Built as data by the backups alert source, never thrown. */
-    "backup.run_stopped": {
-      errorCode: string;
-      spaceLow?: true;
-      neededBytes?: number;
-      availableBytes?: number;
-    };
     /** A small object put to a bucket destination, or read from any destination, is larger than
      * `maxBytes` (`SMALL_OBJECT_MAX_BYTES`, `storage-backend.ts`). */
     "backup.destination_object_too_large": { maxBytes: number };
@@ -1949,48 +1931,6 @@ declare module "@waitron/shared" {
     /** A destination's work was stopped because the backup duty stopped or reloaded. A
      * cancellation, never recorded as the destination failing. */
     "backup.destination_cancelled": Record<string, never>;
-    /** Neither an archive destination nor a live copy that is on and current: no copy of the data
-     * is being kept. Built as data by the backups alert source, never thrown. `toSpare`: the copy
-     * goes to the standby's store, not the owner's bucket. */
-    "backup.disabled": { toSpare?: true };
-    /** The dashboard's stored archive settings could not be read or used, so archives are off.
-     * Built as data by the backups alert source, never thrown. */
-    "backup.archive_settings_unusable": Record<string, never>;
-    /** Ordinary buckets use a fifteen-minute threshold and `minutes`; `toSpare` uses >60 seconds,
-     * `seconds` and `phase`. Ongoing alert built as data by the backups alert source, never thrown. */
-    "backup.stream_behind": {
-      minutes?: number;
-      seconds?: number;
-      phase?: "upload" | "apply";
-      toSpare?: true;
-    };
-    /** The live copy stopped Litestream at the side-file limit. Built as data by the backups alert
-     * source, never thrown. */
-    "backup.stream_paused": { toSpare?: true };
-    "backup.stream_retention_blocked": { toSpare?: true };
-    /** The live copy stopped because the pointer changed under it, or names a newer term: usually
-     * another box writing this venue; it can also be a late pointer write by this box from before a
-     * restart, or, on a bucket that refuses a conditional write to a missing object with 412, a
-     * pointer that was deleted. Built as data by the backups alert source, never
-     * thrown. */
-    "backup.stream_refused": { reason: "pointer_changed" | "pointer_newer_term"; toSpare?: true };
-    "backup.stream_settings_unusable": {
-      reason: "config_unsafe" | "folder_in_use";
-      toSpare?: true;
-    };
-    /** The copy's bucket refuses this box's key or fails the bucket check; or, when the copy goes to
-     * the standby (`toSpare`), its store cannot be reached or refuses this box. Built as data by the
-     * backups alert source, never thrown. */
-    "backup.stream_bucket_unusable": { toSpare?: true };
-    /** The live copy is set up but not running, and nobody stopped it: its supervisor failed, the
-     * pinned Litestream cannot run, it could not start, or it refused for a reason with no wording
-     * of its own. `reason` is the status's short tag. Built as data by the backups alert source,
-     * never thrown. */
-    "backup.stream_stopped": { reason: string | null; toSpare?: true; numberedKeyRequired?: true };
-    /** This node's last attempt to rewrite its sealed state row failed, so the row a rebuild reads
-     * is out of date or missing. `errorCode` is the failure's cause, `unknown` when unnamed. Built
-     * as data by the sealed-state alert source, never thrown. */
-    "backup.sealed_state_failed": { errorCode: string };
     /** The box's disk fell below `SPACE_LOW_BYTES` (`free-space-watch.ts`) free and no reading
      * since has reached `SPACE_OK_BYTES`. `freeBytes` is the latest reading. Built as data by the
      * box alert source, never thrown. */

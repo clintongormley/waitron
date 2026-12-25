@@ -36,6 +36,8 @@ export interface BackupConfig {
   retainDays: number;
   /** See {@link ArchiveSettings.restoredAt}. */
   restoredAt?: string;
+  /** When the saved settings were last written; absent when the read did not say. */
+  writtenAt?: string;
   /** A last backup dated within this of now, either way, is never overdue (`isOverdue`). */
   staleAfterMs: number;
   /** How long one destination's upload and its pruning may run before both are stopped. */
@@ -226,7 +228,10 @@ export async function loadBackupSettings(
     } else {
       ({ meta, settings: sealed } = await input.readSealedWithMeta());
     }
-    return resolveBackupConfig({ env, sealed });
+    const config = resolveBackupConfig({ env, sealed });
+    return config === undefined || meta === null
+      ? config
+      : { ...config, writtenAt: meta.writtenAt };
   } catch (error) {
     // A failure after a clean read names the record that read; a failing read carries its own.
     meta ??= recordMetaOf(error);

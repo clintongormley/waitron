@@ -58,7 +58,11 @@ import type { StagingTurn } from "./backup-staging-turn.js";
 import type { Statfs } from "./free-bytes.js";
 import type { Logger } from "./logger.js";
 import { BACKUP_STAGING_DIR } from "./start-space.js";
-import { cloudArchiveAvailable, type CloudArchiveTarget } from "./cloud-archive-target.js";
+import {
+  cloudArchiveAvailable,
+  cloudDisconnected,
+  type CloudArchiveTarget,
+} from "./cloud-archive-target.js";
 import type { CloudConnectionStatus } from "./cloud-client.js";
 import "./errors.js";
 
@@ -727,17 +731,30 @@ export class BackupSupervisor {
         last,
         this.#deps.jitterSeed,
       );
+    const { writtenAt } = cfg;
+    const firstNotDue = async () =>
+      writtenAt !== undefined &&
+      (await planned(new Date(writtenAt)).then(
+        (due) => now.getTime() < due,
+        () => false,
+      ));
+    const supervised = async (read: DestinationStatus): Promise<SupervisedDestinationStatus> => ({
+      ...read,
+      ...(read.lastBackupAt === null &&
+      read.readErrorCode === null &&
+      (activeRun !== undefined || (await firstNotDue()))
+        ? { awaitingFirst: true }
+        : {}),
+      ...(this.#deps.outcomes?.failed.get(read.id)?.refused ? { keyRefused: true } : {}),
+      ...(sweep.get(read.id) ?? NO_RECORD),
+    });
     const destinations = await Promise.all(
-      cfg.destinations.map(async (dest) => ({
-        ...(await this.#readDestination(dest, cfg.staleAfterMs, now, planned)),
-        ...(sweep.get(dest.id) ?? NO_RECORD),
-      })),
+      cfg.destinations.map(async (dest) =>
+        supervised(await this.#readDestination(dest, cfg.staleAfterMs, now, planned)),
+      ),
     );
     if (cfg.cloud) {
-      destinations.push({
-        ...(await this.#readCloudDestination(cfg.staleAfterMs, now)),
-        ...(sweep.get("cloud") ?? NO_RECORD),
-      });
+      destinations.push(await supervised(await this.#readCloudDestination(cfg.staleAfterMs, now)));
     }
     return {
       ...base,
@@ -750,7 +767,23 @@ export class BackupSupervisor {
 
   async #readCloudDestination(staleAfterMs: number, now: Date): Promise<DestinationStatus> {
     try {
-      if (!cloudArchiveAvailable(await this.#deps.readCloudStatus?.())) {
+      const status = await this.#deps.readCloudStatus?.();
+      if (cloudDisconnected(status)) {
+        const last = await this.#deps.cloudTarget?.readLastStoredAt?.().catch(() => null);
+        return {
+          // `lastBackupStartedAt` stays null: a removal asks it whether a backup was made since a
+          // takeover, and the box's own old record is no answer.
+          ...unreadDestination("cloud", "backup.cloud_disconnected"),
+          ...(last == null
+            ? {}
+            : {
+                lastBackupAt: new Date(last).toISOString(),
+                ageSeconds: Math.max(0, Math.floor((now.getTime() - last) / 1000)),
+              }),
+          ...(status?.installation?.wentLive ? { cloudElsewhere: true } : {}),
+        };
+      }
+      if (!cloudArchiveAvailable(status)) {
         return unreadDestination("cloud", "cloud.unavailable");
       }
       const storedAt = (await this.#deps.cloudTarget?.readCaptureState?.())?.storedAt;

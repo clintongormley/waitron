@@ -33,7 +33,13 @@ import {
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { BACKUP_ROOM_NOTE_FILE } from "@waitron/provisioning";
 import { readBackupRoomNote } from "./backup-room-note.js";
-import { backupAlertSource, type BackupOutcomeHolder } from "./alert-sources.js";
+import {
+  backupAlertSource,
+  recordBackupOutcome,
+  type BackupOutcomeHolder,
+} from "./alert-sources.js";
+import type { ArchiveSettings } from "./archive-settings.js";
+import { installationFixture } from "../test/cloud-installation-fixture.js";
 import { gunzipSync } from "node:zlib";
 import { decryptArtifactUnderBackupKey } from "./artifact-cipher.js";
 import { decryptBackupFile, readArtifactFileHeader } from "./artifact-cipher-file.js";
@@ -45,7 +51,7 @@ import { backupKeyEnv, heldBackupKey } from "./testing/backup-key.js";
 import { mintMasterKey } from "./testing/master-key.js";
 import { unpackArchive } from "./backup-archive.js";
 import { buildBackupBackend } from "./backup-backends.js";
-import { resolveBackupConfig, type BackupConfig } from "./backup-config.js";
+import { loadBackupSettings, resolveBackupConfig, type BackupConfig } from "./backup-config.js";
 import type { LatestClockStep } from "./backup-sweep.js";
 import { backupArchiveKey, parseBackupArchiveKey } from "./backup-keys.js";
 import { createStagingTurn } from "./backup-staging-turn.js";
@@ -3050,5 +3056,288 @@ describe("scheduled backup passes", () => {
       await sup.stop();
     }
     expect(await listArchives(dest)).toHaveLength(2);
+  });
+});
+
+describe("BackupSupervisor says why a place holds no backup it can show", () => {
+  const SAVED_AT = "2026-11-17T12:00:00.000Z";
+  const nightly = { kind: "wall-clock", days: "daily", at: { hour: 23, minute: 0 } } as const;
+
+  async function prepared(
+    choice: Partial<ArchiveSettings> = {},
+    overrides: Partial<BackupSupervisorDeps> = {},
+  ) {
+    const dest = await makeDestDir();
+    const settings: ArchiveSettings = {
+      revision: "6f1c2a43-8a49-4d0f-9b51-4d4f4c7c2a10",
+      enabled: true,
+      cloud: false,
+      destinations: [{ kind: "local-fs", id: "primary", dir: dest }],
+      schedule: nightly,
+      retention: { count: 7, days: 30 },
+      destinationTimeoutMs: 900_000,
+      ...choice,
+    };
+    const clock = { now: new Date(SAVED_AT) };
+    const stateDir = overrides.stateDir ?? (await makeStateDir());
+    const sup = new BackupSupervisor({
+      nodeId: BACKUP_NODE_ID,
+      buildConfig: () =>
+        loadBackupSettings({
+          env: backupKeyEnv(KEY_RECORDS[0]!),
+          readSealedWithMeta: async () => ({
+            meta: { keyVersion: 1, writtenAt: SAVED_AT, digest: "0123456789abcdef" },
+            settings,
+          }),
+        }),
+      readSingletonRole: () => "primary",
+      venueDir: await makeVenueDir(),
+      modules: ALL_MODULES,
+      environment: "production",
+      stateDir,
+      jitterSeed: "seed",
+      readClock: async () => ({ timeZone: "UTC", dayCutover: "00:00", cutoverChanges: [] }),
+      steadyNow: () => clock.now.getTime(),
+      log: () => {},
+      now: () => clock.now,
+      ...overrides,
+    });
+    const place = async () => {
+      const { backupStatus } = await sup.status();
+      if (!backupStatus.configured) throw new Error("backups are not set up");
+      return backupStatus.destinations[0]!;
+    };
+    return { sup, dest, clock, stateDir, place };
+  }
+
+  it("says a place with nothing in it is waiting for its first backup until the planned time has passed", async () => {
+    const { sup, clock, place } = await prepared();
+    try {
+      await sup.reload();
+      clock.now = new Date("2026-11-17T22:59:59Z");
+      expect(await place()).toMatchObject({
+        awaitingFirst: true,
+        stale: true,
+        lastBackupAt: null,
+        readErrorCode: null,
+      });
+      clock.now = new Date("2026-11-17T23:00:00Z");
+      expect(await place()).not.toHaveProperty("awaitingFirst");
+      clock.now = new Date("2026-11-17T22:00:00Z");
+      await sup.runNow();
+      // The folder dates its files by the machine's own clock.
+      clock.now = new Date();
+      expect(await place()).toMatchObject({ stale: false, lastBackupAt: expect.any(String) });
+      expect(await place()).not.toHaveProperty("awaitingFirst");
+    } finally {
+      await sup.stop();
+    }
+  });
+
+  it("does not say a place waits for its first backup when it could not be read or the plan is not known", async () => {
+    const unread = await prepared(
+      {},
+      {
+        buildBackend: (dest) => {
+          const backend = new LocalFsBackend(dest.id, "/unused");
+          backend.list = async () => {
+            throw new AppError("backup.destination_timed_out", { timeoutMs: 1 });
+          };
+          return backend;
+        },
+      },
+    );
+    const noClock = await prepared(
+      {},
+      {
+        readClock: () => Promise.reject(new Error("no venue clock")),
+      },
+    );
+    try {
+      await unread.sup.reload();
+      expect(await unread.place()).toMatchObject({ readErrorCode: "backup.destination_timed_out" });
+      expect(await unread.place()).not.toHaveProperty("awaitingFirst");
+      await noClock.sup.reload();
+      expect(await noClock.place()).toMatchObject({ lastBackupAt: null, readErrorCode: null });
+      expect(await noClock.place()).not.toHaveProperty("awaitingFirst");
+    } finally {
+      await unread.sup.stop();
+      await noClock.sup.stop();
+    }
+  });
+
+  it("still waits while that first backup is running", async () => {
+    const copy = gate();
+    const archive = store.archiveInWorker;
+    vi.spyOn(store, "archiveInWorker").mockImplementation(async (...args) => {
+      copy.entered();
+      await copy.released;
+      await archive(...args);
+    });
+    const { sup, clock, place } = await prepared();
+    let run: Promise<unknown> | undefined;
+    try {
+      await sup.reload();
+      clock.now = new Date("2026-11-18T09:00:00Z");
+      expect(await place()).not.toHaveProperty("awaitingFirst");
+      run = sup.runNow();
+      await copy.reached;
+      expect(await place()).toMatchObject({ awaitingFirst: true });
+    } finally {
+      copy.release();
+      await run;
+      await sup.stop();
+    }
+  });
+
+  it("passes on that the storage refused the access key", async () => {
+    const outcomes: BackupOutcomeHolder = { failed: new Map() };
+    const { sup, place } = await prepared({}, { outcomes });
+    const failWith = (status: number) =>
+      recordBackupOutcome(
+        outcomes,
+        "primary",
+        false,
+        SAVED_AT,
+        new AppError("backup.destination_request_failed", {
+          operation: "put",
+          key: "k",
+          status,
+          name: "Refused",
+        }),
+      );
+    try {
+      await sup.reload();
+      failWith(403);
+      expect(await place()).toMatchObject({ keyRefused: true });
+      failWith(500);
+      expect(await place()).not.toHaveProperty("keyRefused");
+    } finally {
+      await sup.stop();
+    }
+  });
+
+  it.each([
+    ["was ended", "revoke", { readErrorCode: "backup.cloud_disconnected" }],
+    ["cannot be reached", "offline", { readErrorCode: "cloud.unavailable" }],
+  ] as const)(
+    "tells a Cloud connection that has ended from a Cloud that cannot be reached: it %s",
+    async (_name, change, expected) => {
+      const cloud = await installationFixture(undefined, { snapshots: () => "ready" });
+      const { sup, place } = await prepared(
+        { cloud: true, destinations: [] },
+        { readCloudStatus: cloud.client.status },
+      );
+      try {
+        await cloud.client.refresh();
+        await sup.reload();
+        expect(await place()).toMatchObject({ id: "cloud", readErrorCode: null });
+        cloud[change]();
+        await cloud.client.refresh().catch(() => undefined);
+        vi.useFakeTimers({ toFake: ["Date"], now: Date.now() + 90 * 86_400_000 });
+        const found = await place();
+        expect(found).toMatchObject({ ...expected, stale: true, lastBackupAt: null });
+        expect(found).not.toHaveProperty("cloudElsewhere");
+      } finally {
+        vi.useRealTimers();
+        await sup.stop();
+        await cloud.close();
+      }
+    },
+  );
+
+  it("tells a box that holds no Cloud connection, as after a restore, from a Cloud that cannot be reached", async () => {
+    const cloud = await installationFixture(undefined, { unpaired: true });
+    const { sup, place } = await prepared(
+      { cloud: true, destinations: [] },
+      { readCloudStatus: cloud.client.status },
+    );
+    try {
+      await sup.reload();
+      expect((await cloud.client.status()).state).toBe("not_connected");
+      expect(await place()).toMatchObject({ readErrorCode: "backup.cloud_disconnected" });
+    } finally {
+      await sup.stop();
+      await cloud.close();
+    }
+  });
+
+  it("says when the restaurant went live on another box", async () => {
+    const cloud = await installationFixture(undefined, { snapshots: () => "ready" });
+    const { sup, place } = await prepared(
+      { cloud: true, destinations: [] },
+      { readCloudStatus: cloud.client.status },
+    );
+    try {
+      await cloud.client.refresh();
+      cloud.replaceByLiveBox();
+      await cloud.client.refresh();
+      await sup.reload();
+      expect(await place()).toMatchObject({
+        readErrorCode: "backup.cloud_disconnected",
+        cloudElsewhere: true,
+      });
+    } finally {
+      await sup.stop();
+      await cloud.close();
+    }
+  });
+
+  it("gives the last Cloud backup's time while the box still has it, and none after", async () => {
+    const cloud = await installationFixture(undefined, { snapshots: () => "ready" });
+    const stateDir = await makeStateDir();
+    const { registration } = await cloud.client.status();
+    const target = cloudArchive.createCloudArchiveTarget({
+      stateDir,
+      connection: cloud.client,
+      sourceNodeId: BACKUP_NODE_ID,
+      isPrimary: () => true,
+      upload: async () => {},
+    });
+    const { sup, clock, place } = await prepared(
+      { cloud: true, destinations: [] },
+      { stateDir, cloudTarget: target, readCloudStatus: cloud.client.status },
+    );
+    const file = join(stateDir, "cloud/snapshots/state.json");
+    try {
+      await cloud.client.refresh();
+      await mkdir(dirname(file), { recursive: true });
+      await writeFile(
+        file,
+        JSON.stringify({
+          version: 1,
+          installationId: registration!.installationId,
+          venueId: registration!.venueId,
+          lastMonth: "2026-11",
+          storedAt: Date.parse("2026-11-16T23:00:00Z"),
+        }),
+      );
+      cloud.revoke();
+      await cloud.client.refresh();
+      await sup.reload();
+      expect(await place()).toMatchObject({
+        readErrorCode: "backup.cloud_disconnected",
+        lastBackupAt: "2026-11-16T23:00:00.000Z",
+        // A removal must not take this backup as made since a takeover (`recoveredRecordsBackup`).
+        lastBackupStartedAt: null,
+        ageSeconds: 13 * 3600,
+        stale: true,
+      });
+      await writeFile(file, "damaged");
+      expect(await place()).toMatchObject({
+        readErrorCode: "backup.cloud_disconnected",
+        lastBackupAt: null,
+      });
+      clock.now = new Date("2026-11-17T12:05:00Z");
+      await rm(file);
+      expect(await place()).toMatchObject({
+        readErrorCode: "backup.cloud_disconnected",
+        lastBackupAt: null,
+        ageSeconds: null,
+      });
+    } finally {
+      await sup.stop();
+      await cloud.close();
+    }
   });
 });

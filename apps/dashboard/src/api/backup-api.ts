@@ -25,8 +25,16 @@ export type BackupDestinationStatus = {
   lastBackupAt: string | null;
   ageSeconds: number | null;
   stale: boolean;
-  /** Why this destination could not be listed; it then reads stale with null times. */
+  /** Why this destination could not be read; it then reads stale, with null times unless this box
+   * still holds the last time stored in a Waitron Cloud it is no longer connected to. */
   readErrorCode: string | null;
+  /** No backup of this box's is known there (for Waitron Cloud, by this box's own record), and a
+   * backup is running or the first one planned since the settings were last saved is not due yet. */
+  awaitingFirst?: true;
+  /** The storage refused the access key at the last backup there. */
+  keyRefused?: true;
+  /** The restaurant went live on another box, so this one cannot connect to Cloud again. */
+  cloudElsewhere?: true;
   /** This destination stored an archive since the running backup config was applied. */
   storedUnderCurrentKey: boolean;
   uploadErrorCode: string | null;
@@ -114,7 +122,9 @@ export interface StreamSupervisorStatus {
 /** LOCAL copy of `@waitron/stream`'s `StreamView`: a supervisor's status; a copy whose
  * settings are stored but that has no supervisor, with why; or plain off. */
 export type StreamStatusView = (
-  StreamSupervisorStatus | { state: "off"; reason: string; stateSince: string } | { state: "off" }
+  | StreamSupervisorStatus
+  | { state: "off"; reason: string; stateSince: string; lastConfirmedUploadAt?: string }
+  | { state: "off" }
 ) & { toSpare?: true };
 /** LOCAL copy of `LoadFailureDetail` (`apps/server/src/backup-settings-evidence.ts`). */
 export type BackupLoadFailureDetail = { reason: string } | { keyVersion: number } | { min: number };

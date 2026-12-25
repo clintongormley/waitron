@@ -30,6 +30,7 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { buildNextMembershipDocument, generateNodeKeyPair, endorseKey } from "@waitron/membership";
 import {
+  generationPrefix,
   pointerKey,
   signPointer,
   readPointer,
@@ -1103,6 +1104,60 @@ describe("the live copy's wiring", () => {
         } finally {
           await rt.stop();
         }
+      });
+
+      describe("the last copy's time while a copy is not started", () => {
+        /** Runs a copy until the bucket shows one, then reloads it under `bucket` so it cannot start. */
+        async function failsUnder(bucket: typeof SETTINGS) {
+          const store = new SwitchableStore(() => new Date());
+          let sealed: "sealed" | "failed" = "sealed";
+          const rt = runtime({
+            spawn: new FakeLitestream().spawn,
+            store,
+            refreshSealedState: async () => sealed,
+          });
+          try {
+            await rt.start();
+            await vi.waitFor(() => expect(generationOf(rt.status())).not.toBe(""));
+            store.upload(
+              `${generationPrefix(generationOf(rt.status()))}0000/0000000000000001-0000000000000001.ltx`,
+            );
+            await vi.waitFor(
+              () =>
+                expect(rt.status()).toMatchObject({ lastConfirmedUploadAt: expect.any(String) }),
+              { timeout: 10_000 },
+            );
+            const { lastConfirmedUploadAt: copiedAt } = rt.status() as StreamStatus;
+            sealed = "failed";
+            await rt.reload(() =>
+              withTransaction(db, (tx) => writeStreamSettings(tx, RING, bucket, null)),
+            );
+            const first = rt.status();
+            await rt.reload();
+            expect(rt.status()).toEqual({ ...first, stateSince: expect.any(String) });
+            return { first, copiedAt };
+          } finally {
+            await rt.stop();
+          }
+        }
+        const stopped = {
+          state: "off",
+          reason: "reseal_required",
+          stateSince: expect.any(String),
+        };
+
+        it("a copy that fails to start again keeps the time of its last copy", async () => {
+          const { first, copiedAt } = await failsUnder({
+            ...SETTINGS,
+            secretAccessKey: "replaced",
+          });
+          expect(first).toEqual({ ...stopped, lastConfirmedUploadAt: copiedAt });
+        });
+
+        it("a new location starts with no last copy", async () => {
+          const { first } = await failsUnder({ ...SETTINGS, prefix: "moved" });
+          expect(first).toEqual(stopped);
+        });
       });
 
       // A restored box whose first start has not finished holds a term that may not have moved

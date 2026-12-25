@@ -61,7 +61,7 @@ import {
   STREAM_BEHIND_AFTER_MS,
   storageAlertSource,
 } from "./alert-sources.js";
-import type { BackupStatus } from "./backup-status.js";
+import type { BackupStatus, DestinationStatus } from "./backup-status.js";
 import {
   provisionBillVenue,
   refundAsManager,
@@ -437,6 +437,72 @@ describe("backupAlertSource", () => {
       ["backup.destination_overdue:bucket", null],
       ["backup.destination_failed:bucket", "2026-09-15T11:59:00Z"],
     ]);
+    expect(alerts[0]!.params).toEqual({ destination: "bucket", unchecked: true });
+  });
+
+  describe("says why a destination is reported", () => {
+    const place = (facts: Partial<DestinationStatus>): BackupStatus => ({
+      configured: true,
+      destinations: [
+        {
+          id: "cloud",
+          lastBackupAt: null,
+          lastBackupStartedAt: null,
+          ageSeconds: null,
+          stale: true,
+          readErrorCode: null,
+          ...facts,
+        },
+      ],
+    });
+    const alertFor = async (facts: Partial<DestinationStatus>) => {
+      const alerts = await src(place(facts), { failed: new Map() }).read(ctx);
+      expect(alerts).toHaveLength(1);
+      const { key, code, params, severity, screen } = alerts[0]!;
+      expect([key, code]).toEqual([
+        "backup.destination_overdue:cloud",
+        "backup.destination_overdue",
+      ]);
+      return { params, severity, screen };
+    };
+
+    it("says a place could not be checked, not that it is overdue", async () => {
+      expect(await alertFor({ readErrorCode: "cloud.unavailable" })).toEqual({
+        params: { destination: "cloud", unchecked: true },
+        severity: "error",
+        screen: "backup",
+      });
+    });
+
+    it("says there is no backup yet, as a warning before the first planned one and as an error after it", async () => {
+      const params = { destination: "cloud", noneYet: true };
+      expect(await alertFor({ awaitingFirst: true })).toEqual({
+        params,
+        severity: "warning",
+        screen: "backup",
+      });
+      expect(await alertFor({})).toEqual({ params, severity: "error", screen: "backup" });
+    });
+
+    it("sends a disconnected Cloud to Cloud services, and to Backups when the restaurant went live elsewhere", async () => {
+      const ended = {
+        readErrorCode: "backup.cloud_disconnected",
+        lastBackupAt: "2026-09-10T00:00:00Z",
+      };
+      const params = { destination: "cloud", cloudEnded: true };
+      expect(await alertFor(ended)).toEqual({ params, severity: "error", screen: "cloud" });
+      expect(await alertFor({ ...ended, cloudElsewhere: true })).toEqual({
+        params,
+        severity: "error",
+        screen: "backup",
+      });
+      for (const elsewhere of [{}, { cloudElsewhere: true }] as const) {
+        const [alert] = await src(place({ ...ended, ...elsewhere }), { failed: new Map() }).read(
+          ctx,
+        );
+        expect(alert!.since).toBeNull();
+      }
+    });
   });
 
   it("raises nothing for a fresh, non-failed destination", async () => {
