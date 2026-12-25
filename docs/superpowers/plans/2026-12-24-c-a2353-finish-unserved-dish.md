@@ -76,6 +76,14 @@ One check from #7098 changed, as "Outcome" and "Route" step 1 require: an advanc
 
 #7051 (A2295) landed too. Its second try at a rounding cent runs first; what is still left goes to the split between base and VAT.
 
+**The second fiscal read and lane P's reading of the pictures** (`receipts/a2353/fiscal-read-2.md`, `impeccable-1.md`) led to these:
+
+- **A booking's payment and goodwill together.** Finish compared the booking's payment with what the dishes left come to, and did not take off what had already been given back, so it could take the dishes off and offer to refund money the booking holds. It now takes that off first, and refuses with `advance.exceeds_bill`. Finish makes this check once, after all the ticked dishes are off, so the amount named is the final one (`refuseBelowAdvances` in `bill-advances.ts`, called from `finish-party-service.ts`). The quote for a paid set menu or a free dish still checks dish by dish, so the amount it names can be a halfway one.
+- **The refusal names the amounts on an ordinary bill too:** "The booking's payment (€10.00) is more than this bill would come to (€2.00).", and each dish offers "Cancel, still charge".
+- **A declined card refund opened by Finish** keeps the refund window open, with the red line in it.
+- **After the first of two refunds** the Finish sheet opens with the sentence that says the first is recorded.
+- **#7136** landed: it took collection at the counter out of Finish. The rebase keeps that.
+
 **Left open:** with no printer, the till offers only the bill's own corrected receipt, not the payment on account's (`docs/backlog/fiscal.md`, the entry on receipts that must be printed or emailed).
 
 ## If something fails
@@ -83,7 +91,7 @@ One check from #7098 changed, as "Outcome" and "Route" step 1 require: an advanc
 | What happens | Result |
 | --- | --- |
 | Refund window closed without refunding | Table open, bill 7.80 over, nothing filed: 28.90 kept and declared (ran, box). The Finish sheet offers Refund (ran, till) |
-| Card declined | Nothing moved; the same ways are offered again (ran, box) |
+| Card declined | Nothing moved; the refund window stays open, says so in red, and offers the same ways again (ran, box; the till with a made-up answer) |
 | Card with no answer | Finish waits, with "still waiting for the card provider" and Try again. Once the box finds the refund, the bill closes and Finish works (ran, box and till separately) |
 | Hand-keyed card | "Refunded on the terminal", as today (ran) |
 | Filing refused after the money went back | Money goes back once, an alert is raised, the bill stays open, and the box files on its next pass. Until then money kept is 21.10 and declared 28.90; after it, both 21.10 (ran). The till closes the sheet and shows the refund on the order (ran) |
@@ -143,7 +151,7 @@ On the till, against made-up box answers: 7.80 offered, one Refund press and the
 - After a refused filing, pressing Finish by hand says "A bill for this table is still unpaid." until the box files. That is today's sentence for any open bill (question 3).
 - While a card refund has no answer, the sheet shows Refund and Keep greyed.
 - A device that may not refund to a card still offers less at Finish than the bill is over, as today.
-- A booking payment larger than what was served still blocks Finish.
+- A booking payment larger than what was served, less anything already given back, still blocks Finish.
 - A refund from one of several payments on account can leave one or two cents between base and VAT on the bill's own receipt. If the bill is reopened later, the next close by print then files one correction of 0.00 that puts them right, even with nothing changed.
 
 ## Decided by the watcher, 24 December 12:02 (plan cleared; `receipts/a2353/watcher-read.txt`)
@@ -158,6 +166,9 @@ Land-check:
 product: 240-320
 tests: 750-900
 files:
+- apps/server/src/adjustments-apply.ts
+- apps/server/src/bill-advances.ts
+- apps/server/src/line-cancel.ts
 - apps/server/src/finish-party-*
 - apps/server/src/bill-balance*
 - apps/server/src/bill-refunds*
@@ -175,6 +186,7 @@ files:
 - apps/till/src/widgets/finish-table-dialog.ts
 - apps/till/src/screens/refund-outcome.ts
 - apps/till/src/screens/till-bill-refund.ts
+- apps/till/src/state/till-app-types.ts
 - apps/till/src/till-app.ts
 - apps/till/src/till-app-parties-closing.test.ts
 - docs/backlog*
