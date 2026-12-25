@@ -730,7 +730,10 @@ export class TillFindBillScreen extends LitElement {
   }
   #orderLabel(): string {
     if (this.rows[0]?.amountMatch === "amount") return label("amount_match");
-    return label("newest_first");
+    const newestFirst = this.rows.every(
+      (row, index) => index === 0 || row.issuedAt <= this.rows[index - 1]!.issuedAt,
+    );
+    return label(newestFirst ? "newest_first" : "best_match");
   }
   #list(timeZone: string) {
     const error = this.listError;

@@ -60,7 +60,7 @@ export function placeName(row: SalePlace): string | null {
   return row.customerName;
 }
 
-/** Where, when and by whom, as the sale's row in the list names them. */
+/** The opened receipt's subtitle: where, when and by whom. */
 export function foundLine(row: TransactionRow, timeZone: string): string {
   return [placeName(row), rowTime(row.issuedAt, timeZone), row.staff?.name]
     .filter(Boolean)
@@ -249,6 +249,9 @@ export const findBillRowStyles = css`
     outline-offset: calc(-1 * var(--wt-focus-offset));
   }
   .time {
+    grid-row: 1 / span 2;
+    align-self: start;
+    padding-block-start: calc(var(--wt-space-1) / 2);
     color: var(--wt-color-text-muted);
     font-variant-numeric: tabular-nums;
   }

@@ -1852,6 +1852,19 @@ it.each([
   }
   expect(words(el.shadowRoot!.querySelector("[data-order-label]"))).toBe(heading);
 });
+it("says Best match first when a number typed puts an older sale above a newer one", async () => {
+  const { el, fetcher } = await mount(
+    answering([
+      transactionRow({ transactionId: "yesterday", issuedAt: "2026-10-14T20:58:00.000Z" }),
+      transactionRow({ transactionId: "today", issuedAt: "2026-10-15T07:42:00.000Z" }),
+    ]),
+  );
+  await ready(el);
+  await type(el, "1187");
+  await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
+  await ready(el);
+  expect(words(el.shadowRoot!.querySelector("[data-order-label]"))).toBe("Best match first");
+});
 const dateChip = (el: Screen) => words(daysMenu(el).querySelector('[slot="trigger"]'));
 const anyDateWithWords = (more?: true) =>
   findBillApi(async (url) =>
@@ -1961,6 +1974,34 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
         expect(linesOf(time), id).toHaveLength(id === "year" && language.startsWith("ca") ? 2 : 1);
         for (const text of textRects(time)) expect(text.width, id).toBeLessThanOrEqual(88);
       }
+    } finally {
+      document.fonts.delete(face);
+      await resetPage();
+    }
+  },
+);
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "gives a date on two lines the height its row already has, in %s",
+  async (language) => {
+    const face = await loadPhoneFont();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-10-15T21:30:00.000Z"));
+    try {
+      await pageAt(390, 844);
+      const { el, host } = await mount(
+        answering([
+          transactionRow({ transactionId: "today", issuedAt: "2026-10-15T20:58:00.000Z" }),
+          transactionRow({ transactionId: "year", issuedAt: "2025-11-28T20:58:00.000Z" }),
+        ]),
+        language,
+      );
+      host.style.setProperty("--wt-font-family", PHONE_FONT);
+      await ready(el);
+      await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+      expect(linesOf(row(el, "year").querySelector("[data-time]")!)).toHaveLength(2);
+      expect(row(el, "year").getBoundingClientRect().height).toBe(
+        row(el, "today").getBoundingClientRect().height,
+      );
     } finally {
       document.fonts.delete(face);
       await resetPage();

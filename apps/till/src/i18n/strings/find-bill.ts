@@ -112,6 +112,7 @@ export const catalanFindBill = {
   "find_page.refunded_custom": "Retornats {range}",
   "find_page.refunded_any": "Retornats en qualsevol data",
   "find_page.newest_first": "Els més recents primer",
+  "find_page.best_match": "Les millors coincidències primer",
   "find_page.amount_match": "Coincideixen amb l’import",
   "find_page.card_digits": "Targeta ··{last4}",
   "find_page.joined_cash": "efectiu",

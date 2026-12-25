@@ -111,6 +111,7 @@ export const galicianFindBill = {
   "find_page.refunded_custom": "Devoltas {range}",
   "find_page.refunded_any": "Devoltas en calquera data",
   "find_page.newest_first": "As máis recentes primeiro",
+  "find_page.best_match": "Mellores coincidencias primeiro",
   "find_page.amount_match": "Coinciden co importe",
   "find_page.card_digits": "Tarxeta ··{last4}",
   "find_page.joined_cash": "efectivo",
