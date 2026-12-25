@@ -160,15 +160,15 @@ export class TableOrderPaySummary {
     return this.payOffered() && this.#paysOnSheet(this.options.shownBill);
   }
 
-  /** An open bill with dishes, all sent, and nothing left to pay or give back: the foot closes it. */
   closesBill(draft: WorkingOrderStore | null): boolean {
     const id = this.options.shownBill?.workingOrderId;
-    // A change saved here raises the bill's revision before the dishes are read at it.
+    // Receipt instead, or a save with no answer, can show the bill's new revision before its dishes'.
     if (id === undefined || !this.screen.paidBill?.changing(id))
       this.#closing = this.#nothingLeft(draft) ? id : undefined;
     return id !== undefined && this.#closing === id;
   }
 
+  /** An open bill with dishes, all sent, and nothing left to pay or give back: the foot closes it. */
   #nothingLeft(draft: WorkingOrderStore | null): boolean {
     const { screen } = this;
     const bill = this.options.shownBill;

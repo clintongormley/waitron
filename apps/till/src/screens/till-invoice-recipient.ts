@@ -41,11 +41,7 @@ type InvoiceBill = (
   screen?: TillTableOrderScreen | undefined;
 };
 
-type BillChoice = [
-  choice: InvoiceRecipientDetail | { invoiceType: "F2"; recipient: null },
-  complete: () => boolean,
-  address?: RememberedAddress,
-];
+type BillChoice = InvoiceRecipientDetail | { invoiceType: "F2"; recipient: null };
 
 interface InvoiceRecipientOptions {
   api(): TillApi;
@@ -219,8 +215,8 @@ export class TillInvoiceRecipient {
     if (bill?.revision !== revision || partyId === undefined) return;
     const expectedEdit = this.options.billChoiceEdit(workingOrderId);
     if (expectedEdit === null) return;
-    // The screen sends the event, not the control, so the control is taken from the screen's focus
-    // where the tap put it there; otherwise focus goes back to the ⋮ (#returnInvoiceFocus).
+    // Without `opener`, the control is taken from the screen's focus where the tap put it there;
+    // otherwise focus goes back to the ⋮ (#returnInvoiceFocus).
     const tapped = screen?.shadowRoot?.activeElement;
     const target = {
       orderId: workingOrderId,
@@ -354,20 +350,25 @@ export class TillInvoiceRecipient {
   }
 
   /** A table's closing buttons wait until the bill has been read as it was saved. */
-  async #saveBillInvoiceChoice(...choice: BillChoice): Promise<void> {
+  async #saveBillInvoiceChoice(
+    choice: BillChoice,
+    complete: () => boolean,
+    address?: RememberedAddress,
+  ): Promise<void> {
     const bill = this.#bill;
     if (bill === undefined || this.#saving || bill.api !== this.options.api()) return;
     const paidBill = this.#fromPay() ? undefined : bill.screen?.paidBill;
-    const save = async () =>
-      (await this.#saveBillChoice(bill, ...choice)) &&
-      this.options.operatorSession() === bill.session;
-    await (paidBill ? paidBill.save(bill.orderId, save) : save());
+    const save = () => this.#saveBillChoice(bill, choice, complete, address);
+    await (paidBill ? paidBill.hold(bill.orderId, save) : save());
   }
 
-  /** Resolves true when the save may have reached the box and the bill has not been read since. */
+  /** Away from Pay, resolves true when the save may have reached the box and the bill has yet to be
+   * read again. */
   async #saveBillChoice(
     bill: InvoiceBill,
-    ...[choice, complete, address]: BillChoice
+    choice: BillChoice,
+    complete: () => boolean,
+    address?: RememberedAddress,
   ): Promise<boolean> {
     const lifetime = this.#lifetime;
     let writeStarted = false;
@@ -408,7 +409,7 @@ export class TillInvoiceRecipient {
       this.#setRefusal();
       if (close) {
         this.#bill = undefined;
-        // The box that opened the screen goes with the full invoice, so focus goes to the ⋮.
+        // The invoice line that opened the screen goes with the full invoice, so focus goes to the ⋮.
         if (!bill.full) bill.opener = undefined;
         this.#returnInvoiceFocus(bill);
       }
@@ -416,10 +417,8 @@ export class TillInvoiceRecipient {
         reached = false;
         await this.#readPayInvoiceAfterSave(pay, bill.orderId);
         if (close) this.options.focusPay();
-      } else if (
-        !bill.screen?.paidBill?.changing(bill.orderId) &&
-        this.options.orderParty()?.id === bill.partyId
-      ) {
+      } else if (this.options.orderParty()?.id === bill.partyId) {
+        reached = false;
         const refreshed = await this.options.loadPartyBills();
         if (
           refreshed.bills === null &&
@@ -600,7 +599,7 @@ export class TillInvoiceRecipient {
   }
 
   /** Opened from Pay, the screen's Receipt instead follows Pay's own; from a table's order, its
-   * invoice box's. */
+   * invoice line's. */
   #invoiceScreenOffersReceipt(): boolean {
     if (this.#bill?.full !== true) return false;
     if (this.#fromPay()) return this.options.receiptAllowed(this.options.billPaying()!) === true;

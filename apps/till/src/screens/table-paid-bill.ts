@@ -43,7 +43,7 @@ export function tablePaidBill(app: TillApp["viewOptions"]): PaidBillButtons {
     const screen = order();
     if (screen) await focusIn(screen, "[data-table-menu]", { preventScroll: true });
   };
-  // The box pressed is drawn from the bill's row, on the order screen.
+  // The invoice line pressed is drawn from the bill's row, on the order screen.
   const change = (billId: string, line?: HTMLElement) =>
     app.invoiceRecipient().chooseBillInvoice(billId, row(billId)!.revision, order()!, line);
   return {
@@ -56,7 +56,7 @@ export function tablePaidBill(app: TillApp["viewOptions"]): PaidBillButtons {
     emailStep: (billId) => close.emailStep(billId),
     leave: () => close.leave(),
     changing: (billId) => close.changing(billId),
-    save: (billId, run) =>
+    hold: (billId, run) =>
       close.hold(billId, async () => {
         if ((await run()) && close.changing(billId)) await reread(billId);
       }),
