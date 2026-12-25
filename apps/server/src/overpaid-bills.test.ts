@@ -1,11 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { readVenueClock, taxpayer } from "@waitron/db";
+import { readVenueClock, taxpayer, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createProduct } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments } from "@waitron/payments";
+import { businessDayAt, businessDayBounds } from "@waitron/shared";
 import { liftPaymentGuard } from "@waitron/payments/src/testing/lift-payment-guard.js";
 import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
@@ -13,7 +14,7 @@ import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { parseTransactionsQuery } from "./find-bill-query.js";
 import { readFindTransactions } from "./find-bill-transactions.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
-import { overpaidReport } from "./overpaid-bills.js";
+import { openExcess, overpaidRelation, overpaidReport } from "./overpaid-bills.js";
 import { advanceBills } from "./testing/advance-bills.js";
 import {
   inTx,
@@ -207,11 +208,29 @@ const overpaidRows = parseTransactionsQuery(
   new URLSearchParams({ preset: "any", type: "overpaid" }),
 );
 
+/** Every overpaid bill and its amount, first with the settled bills {@link openExcess} picks out, then
+ * with every settled bill reopened before the business day began worked out in full. */
+async function listedEitherWay(tx: Transaction, now: Date) {
+  const clock = await readVenueClock(tx);
+  const open = JSON.parse(await openExcess(tx, clock, now)) as { id: string }[];
+  const dayStartedAt = businessDayBounds(clock, businessDayAt(clock, now)).startAt;
+  const everyReopened = tx.all<{ id: string }>(sql`select distinct wo.id from bill_reopenings br
+    join working_orders wo on wo.id = br.working_order_id
+    where wo.status = 'settled' and br.reopened_at < ${dayStartedAt}`);
+  return [open, [...open, ...everyReopened]].map((named) =>
+    tx.all<{ bill: string; cents: number }>(
+      sql`select * from (${overpaidRelation(JSON.stringify(named))}) where cents > 0 order by bill`,
+    ),
+  );
+}
+
 /** What Find a bill, the alert and Sales & takings each say of the bill now, and the till's own
  * figure for it. */
 function shown(billId: string, day = OPENED) {
   return inTx(venue, async (tx) => {
     const now = new Date();
+    const [listedNow, workedOutInFull] = await listedEitherWay(tx, now);
+    expect(listedNow).toEqual(workedOutInFull);
     const found = (await readFindTransactions(tx, overpaidRows)).rows.filter(
       (row) => row.workingOrderId === billId && row.type === "overpaid",
     );
@@ -598,6 +617,34 @@ async function paidThenEmptied(): Promise<PaidBill> {
   return { billId, payments: [cardId] };
 }
 
+async function fullInvoiceThenCheaper(): Promise<PaidBill> {
+  const { tabId: billId } = await seatedWith(venue, "Soup", "Hake");
+  await chooseFullInvoice(venue, billId);
+  const payment = await takeContribution(venue, billId, "21.00");
+  expectOk(await fixture.reopenInPlace(venue, billId));
+  expectOk(await steps.discountDish(billId, "Hake", "5.00"));
+  return { billId, payments: [payment] };
+}
+
+/** €20.00 paid with its own receipt and €6.00 with the bill's, and €4.00 then taken off. */
+async function besideAnAdvanceThenCheaper(): Promise<PaidBill> {
+  const { tabId: billId } = await seatedWith(venue, "Salad bowl", "Soup");
+  await takeContribution(venue, billId, "20.00", { ownReceipt: true });
+  const payment = await takeContribution(venue, billId, "6.00");
+  expectOk(await fixture.reopenInPlace(venue, billId));
+  expectOk(await steps.discountDish(billId, "Salad bowl", "4.00"));
+  return { billId, payments: [payment] };
+}
+
+/** €10.00 given back as goodwill on a €30.00 bill, and €9.50 then taken off. */
+async function goodwillThenCheaper(): Promise<PaidBill> {
+  const { tabId: billId, cardId } = await steps.settledCardBill();
+  const { id: saleId } = await fixture.invoiceOf(venue, billId);
+  await giveBack(saleId, "10.00", (await steps.tenderOf(cardId)).id);
+  await steps.reopenedWithDiscount(billId);
+  return { billId, payments: [cardId] };
+}
+
 async function dishMovedToAnotherPaidBill(): Promise<PaidBill> {
   const { from, paymentId } = await dishMovedBetweenPaidBills();
   return { billId: from, payments: [paymentId] };
@@ -608,6 +655,8 @@ it.each<[string, () => Promise<PaidBill>, string, "refund" | "keep", string?]>([
   ["a dish made cheaper in a finished table", finishedThenCheaper, "9.50", "keep"],
   ["a paid Counter order", () => counterOrder("30.00"), "10.00", "keep"],
   ["every dish cancelled", paidThenEmptied, "30.00", "refund"],
+  ["a full invoice made cheaper", fullInvoiceThenCheaper, "5.00", "refund"],
+  ["cheaper, part of it paid in advance", besideAnAdvanceThenCheaper, "4.00", "keep"],
   ["closed on the way to another", dishMovedToAnotherPaidBill, "10.00", "refund", "split"],
 ])(
   "lists what a paid bill the day close closed was overpaid until settled: %s",
@@ -659,6 +708,37 @@ it("lists a paid bill reopened and closed on a later day only from the day after
   expect(await shown(billId)).toEqual(nowhere("9.50"));
   at("2027-01-14T04:00:00.000Z");
   expect(await shown(billId)).toEqual(everywhere("9.50"));
+});
+
+it("lists what a dish made cheaper left over beside goodwill given back earlier", async () => {
+  const { billId, payments } = await goodwillThenCheaper();
+  await steps.closeReopenedByPrint(billId);
+  nextDay();
+  const over = (await shown(billId)).till;
+  expect(over).toBe("9.50");
+  expect(await shown(billId)).toEqual(everywhere(over));
+  expectOk(await refund(billId, payments[0]!, over));
+  expect(await shown(billId)).toEqual(nowhere());
+});
+
+it("works out in full only a settled reopened bill holding more than it was invoiced", async () => {
+  const named = (now: Date) =>
+    inTx(venue, async (tx) => {
+      const open = await openExcess(tx, await readVenueClock(tx), now);
+      return (JSON.parse(open) as { id: string }[]).map(({ id }) => id);
+    });
+  const { tabId: exact } = await steps.settledCardBill();
+  expectOk(await fixture.reopenInPlace(venue, exact));
+  await steps.closeReopenedByPrint(exact);
+  const { billId: over, payments } = await paidThenCheaper();
+  await steps.closeReopenedByPrint(over);
+  nextDay();
+
+  expect(await named(new Date())).toContain(over);
+  expect(await named(new Date())).not.toContain(exact);
+
+  expectOk(await refund(over, payments[0]!, "9.50"));
+  expect(await named(new Date())).not.toContain(over);
 });
 
 it("never lists a paid bill reopened and closed exactly paid", async () => {
