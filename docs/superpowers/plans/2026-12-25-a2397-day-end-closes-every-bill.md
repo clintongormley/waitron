@@ -81,6 +81,8 @@ The riskiest lines here, taken exactly as the reader wrote them. Taking off less
 
 Otherwise today's exact check stays. *Ran:* 11 new cases, and the 279 correction checks in core pass.
 
+**Rounding.** The bill's receipt and corrections come to exactly 0.00, but their net and VAT can be a few cents apart, one up and the other down. Each dish is rounded alone, so it grows with the number of dishes. *Ran* (the fiscal review): ten 5.00 plates and a 20.00 bowl, advance 60.00, cash 10.00, the bowl cancelled: net +0.05 and VAT −0.05. The local copy of the tax agency's rules reports no error.
+
 ## 4. What #7143's checks become
 
 They are in `close-of-day.test.ts`, "a dish the kitchen was never given".
@@ -119,7 +121,8 @@ They are in `close-of-day.test.ts`, "a dish the kitchen was never given".
 ## 6. Overpaid bills, for an advance's extra (finding 10)
 
 The row shows the whole extra (17.00). Until lane F's part and A1950 3-i-a's Reopen button land:
-- **Refund** answers `advance.taken_off_final_invoice`. Reopening the bill first makes it work, but **no screen offers that yet**.
+- **Refund** answers `advance.taken_off_final_invoice`, or `bill.refund_of_advance` for an advance the bill's receipt never took off. Reopening the bill first makes it work, but **no screen offers that yet**.
+- **An advance the day close stopped taking off keeps its money on its own receipt.** Refunding it on the reopened bill corrects that receipt, and no correction or payment list of the bill counts it.
 - **Keep as tip** answers with the existing `bill.below_advances`: "Part of this bill was paid with its own receipt or invoice (20.00), so it cannot come to less than that." The sentence fits only roughly.
 - Ordinary extras (T5, T6, and T7 with no receipt): Keep as tip works (*ran*).
 
@@ -214,9 +217,15 @@ Searched `apps/server/src`, `packages/core`, `packages/db`, `packages/adjustment
 
 ```
 Land-check:
-product: 150-210
-tests: 300-420
+product: 230-290
+tests: 950-1100
 files:
+- apps/server/src/advance-extra-after-day-close.test.ts
+- apps/server/src/advance-final.test.ts
+- apps/server/src/advance-taken-off*.ts
+- apps/server/src/bill-refunds*.ts
+- apps/server/src/correction-payments*.ts
+- apps/server/src/sale-payments*.ts
 - apps/server/src/advances-within*.ts
 - apps/server/src/day-close-finish*.ts
 - apps/server/src/close-of-day*.ts

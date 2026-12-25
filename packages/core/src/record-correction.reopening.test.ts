@@ -818,6 +818,81 @@ describe("what closing a reopened bill may file that no other correction may (A1
       expect(await refusedAsReopening(bill, change)).toMatchObject(INVALID);
     });
 
+    describe("changed on the way", () => {
+      type Change = Omit<RecordCorrectionInput, "authz">;
+      const deducts = (line: RecordSaleLine) =>
+        line.advanceRole === "deduction" && line.correctsLineId == null;
+      const withSplit = (change: Change, lines: RecordSaleLine[], rates = ["10.00"]): Change => {
+        const groups = rates.map((rate) => {
+          const at = lines.filter((line) => line.vatRate === rate);
+          const base = sumDecimals(at.map((line) => decimal(line.lineTotal)));
+          const gross = sumDecimals(at.map((line) => decimal(line.lineGross!)));
+          return { rate: decimal(rate), base, tax: addDecimal(gross, negateDecimal(base)) };
+        });
+        return { ...change, lines, partialVatBreakdown: groups };
+      };
+
+      it.each<[string, (line: RecordSaleLine) => RecordSaleLine, string[]?]>([
+        [
+          "at 21%, its base the split at 21%",
+          (line) => ({
+            ...line,
+            vatRate: "21.00",
+            unitPrice: "-13.22",
+            lineTotal: "-13.22",
+          }),
+          ["10.00", "21.00"],
+        ],
+        [
+          "charged instead of taken off",
+          (line) => ({ ...line, lineTotal: "14.55", lineGross: "16.00" }),
+        ],
+        ["a base of another unit price", (line) => ({ ...line, unitPrice: "-14.54" })],
+        ["two of them", (line) => ({ ...line, quantity: "2" })],
+        ["naming no advance", (line) => ({ ...line, deductsSaleId: null })],
+      ])("refuses a deduction %s", async (_name, alter, rates) => {
+        const { bill, change } = await cutTo16(MEAL);
+        const lines = change.lines.map((line) => (deducts(line) ? alter(line) : line));
+        const altered = withSplit(change, lines, rates);
+        expect(await refusedAsReopening(bill, altered)).toMatchObject(INVALID);
+      });
+
+      it("refuses one advance taken off in two parts", async () => {
+        const { bill, change } = await cutTo16(MEAL);
+        const at = change.lines.findIndex(deducts);
+        const part = (lineNo: number, base: string, gross: string) => ({
+          ...change.lines[at]!,
+          lineNo,
+          unitPrice: `-${base}`,
+          lineTotal: `-${base}`,
+          lineGross: `-${gross}`,
+        });
+        const lines = [
+          ...change.lines.filter((line) => !deducts(line)),
+          part(at + 1, "9.09", "10.00"),
+          part(at + 2, "5.45", "6.00"),
+        ];
+        expect(await refusedAsReopening(bill, withSplit(change, lines))).toMatchObject(INVALID);
+      });
+
+      it("refuses another bill's advance in place of its own", async () => {
+        const { bill, change } = await cutTo16(MEAL);
+        const other = await paidOnAccount("18.18", "1.82", "20.00");
+        const lines = change.lines.map((line) =>
+          deducts(line) ? { ...line, deductsSaleId: other.saleId } : line,
+        );
+        expect(await refusedAsReopening(bill, withSplit(change, lines))).toMatchObject(INVALID);
+      });
+
+      it("accepts both advances cut, newest first or not", async () => {
+        const { bill, change } = await cutUnderTwo([
+          { base: "9.09", gross: "10.00" },
+          { base: "5.45", gross: "6.00" },
+        ]);
+        expect(await filedAsReopening(bill, change)).toMatchObject({ total: -500 });
+      });
+    });
+
     it("refuses it from a person", async () => {
       const { bill, change } = await cutTo16(MEAL);
       const byHand = { ...change, origin: deviceOrigin(seed.deviceId) };

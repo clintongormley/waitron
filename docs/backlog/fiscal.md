@@ -1353,8 +1353,8 @@ refused (`sale.correction_breakdown_invalid`)._
   ([A2397](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md)). The advance's own receipt
   stays as it is until money goes back. The rest is on the Overpaid bills list, where **Keep as tip** is
   refused for it and **Refund** needs the bill reopened first. An advance cut to nothing cannot be taken
-  off again: a bill reopened later and brought back above it is refused
-  (`sale.correction_breakdown_invalid`)._
+  off again: a bill reopened later that needs it again, brought back up or its extra refunded partly
+  from that advance and partly from another, is refused (`sale.correction_breakdown_invalid`)._
 
 **A finished day's figures stay as written (A2458; owner, 26 December: "each report should be immutable once
 written").** The daily report uses the day a thing is reported, and the bill's own list shows when it happened. The

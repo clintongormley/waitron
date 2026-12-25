@@ -13,7 +13,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { SQL_VARIABLE_LIMIT } from "@waitron/store";
-import { formatInvoiceNumber } from "@waitron/core";
+import { correctionTargetFor, formatInvoiceNumber, standsAtCents } from "@waitron/core";
 import {
   AppError,
   compareDecimal,
@@ -116,6 +116,21 @@ export async function advancesTakenOff(
         );
   }
   return takenOff;
+}
+
+/**
+ * Whether the bill stopped taking the advance off with none of its money given back, as the day
+ * close does with an advance larger than the bill: the last reversal of its deduction closed a
+ * reopening, and its own receipt still stands above 0.00. A back-out's reversal closes none, and
+ * credits that receipt to nothing. True too once the bill takes it off again.
+ */
+export async function stoppedTakingOff(tx: Transaction, advanceId: string): Promise<boolean> {
+  const last = tx.get<{ reopened: number }>(sql`
+    select exists(select 1 from bill_reopenings r where r.corrective_sale_id = l.sale_id) as reopened
+    from sale_lines l where l.deducts_sale_id = ${advanceId} and l.corrects_line_id is not null
+    order by l.rowid desc limit 1`);
+  if (last?.reopened !== 1) return false;
+  return (await standsAtCents(tx, await correctionTargetFor(tx, brandSaleId(advanceId)))) > 0;
 }
 
 /**

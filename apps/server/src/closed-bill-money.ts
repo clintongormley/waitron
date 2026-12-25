@@ -239,21 +239,31 @@ function giveBacksSql(sale: SQL, each: SQL): SQL {
       where ${correctivesOf(sql`gc`, sale)} and ${givenBackSql(sql`gc`)})`;
 }
 
-/** What the settled bill `bill`'s advances hold, in cents, over what its sale `sale` and the
- * corrections its reopenings filed take off for them; a deduction reversed outside a reopening still
- * counts, as in {@link owedCentsSql}. A booking's payment counts for no more than the bill took of
- * it. */
+/** What each of the settled bill `bill`'s advances holds, in cents, over what the bill's sale `sale`
+ * and the corrections its reopenings filed take off for it, added up; a deduction reversed outside a
+ * reopening still counts, as in {@link owedCentsSql}. A booking's payment counts for no more than
+ * the bill took of it. */
 export function advanceExcessCentsSql(sale: SQL, bill: SQL): SQL {
-  return sql`max(0, coalesce((select sum(min(
+  return sql`coalesce((select sum(max(0, min(
           av.total + coalesce((select sum(ac.total) from sales ac
             where ${correctivesOf(sql`ac`, sql`av.id`)}), 0),
-          case when ap.method = 'booking_advance' then ap.applied else av.total end))
+          case when ap.method = 'booking_advance' then ap.applied else av.total end)
+        + coalesce((select sum(dl.line_gross) from sale_lines dl
+          cross join sales dc on dc.id = dl.sale_id
+          where dl.deducts_sale_id = av.id and (dc.id = ${sale} or (${correctivesOf(sql`dc`, sale)}
+            and exists(select 1 from bill_reopenings dr where dr.corrective_sale_id = dc.id)))), 0)))
         from bill_payments ap join bill_advances ba on ba.bill_payment_id = ap.id
-        join sales av on av.id = ba.advance_sale_id where ap.working_order_id = ${bill}), 0)
-      - ${deductedBySql(sale)}
-      - coalesce((select sum(${deductedBySql(sql`dc.id`)}) from sales dc
-        where ${correctivesOf(sql`dc`, sale)}
-          and exists(select 1 from bill_reopenings dr where dr.corrective_sale_id = dc.id)), 0))`;
+        join sales av on av.id = ba.advance_sale_id where ap.working_order_id = ${bill}), 0)`;
+}
+
+/** What the settled bill `billId`'s advances hold over it ({@link advanceExcessCentsSql}); 0 for a
+ * bill not settled. */
+export function advanceExcessCents(tx: Transaction, billId: string): number {
+  const row = tx.get<{ excess: number }>(sql`
+    select ${advanceExcessCentsSql(sql`s.id`, sql`wo.id`)} as excess
+    from working_orders wo left join sales s on s.working_order_id = wo.id
+    where wo.id = ${billId} and wo.status = 'settled'`);
+  return row?.excess ?? 0;
 }
 
 /** What the bill owes on its sale, in cents: the sale's total and its correctives', excluding advance reversals

@@ -2,7 +2,12 @@ import { randomUUID } from "node:crypto";
 import { correctionPaymentSales } from "./correction-payments.js";
 import { type CorrectionRead, refuseWhileCorrectionOpen } from "./invoice-correction-legs.js";
 import { openReopenedAdvanceCorrection } from "./reopened-advance-correction.js";
-import { failedRefundReturned, paymentReturned, usedByPayment } from "./closed-bill-money.js";
+import {
+  advanceExcessCents,
+  failedRefundReturned,
+  paymentReturned,
+  usedByPayment,
+} from "./closed-bill-money.js";
 import { remainingKeptTip } from "./kept-tip-shares.js";
 import {
   checkBillActor,
@@ -462,7 +467,11 @@ export async function refundPayment(
           !backedOutExcess
         ) {
           // Another till gave the excess back, which closed the bill.
-          if (advanceBalance !== undefined && applied > decimalToCents(advanceBalance.overpaid))
+          if (
+            advanceBalance !== undefined &&
+            applied > decimalToCents(advanceBalance.overpaid) &&
+            advanceExcessCents(tx, workingOrderId) === 0
+          )
             throw new AppError("bill.overpaid_changed", {
               workingOrderId,
               overpaid: advanceBalance.overpaid,

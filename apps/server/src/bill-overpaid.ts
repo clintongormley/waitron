@@ -24,7 +24,7 @@ import { findSubmission, requireRefundableBill } from "./bill-payments.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { readBillAdvances } from "./bill-advances.js";
 import {
-  advanceExcessCentsSql,
+  advanceExcessCents,
   closedBillMoney,
   refundsOfPayments,
   undecidedPayments,
@@ -203,16 +203,13 @@ async function refuseAdvanceExcess(
   own: number,
 ): Promise<void> {
   if (decimalToCents(asked) <= own) return;
-  const row = tx.get<{ excess: number }>(sql`
-    select ${advanceExcessCentsSql(sql`s.id`, sql`wo.id`)} as excess
-    from working_orders wo left join sales s on s.working_order_id = wo.id
-    where wo.id = ${workingOrderId} and wo.status = 'settled'`);
-  if (!row?.excess) return;
+  const excess = advanceExcessCents(tx, workingOrderId);
+  if (excess === 0) return;
   const advances = await readBillAdvances(tx, [workingOrderId]);
   throw new AppError("bill.below_advances", {
     workingOrderId,
     advances: money(advancesTakenOff(advances, workingOrderId)),
-    excess: centsToDecimal(row.excess),
+    excess: centsToDecimal(excess),
   });
 }
 
