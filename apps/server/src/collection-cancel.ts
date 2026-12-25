@@ -102,7 +102,6 @@ export async function guestCancellationCandidate(tx: Transaction, orderId: strin
       and b.state = 'received' and b.applied = s.total)
     and not exists (select 1 from sale_voids v where v.sale_id = s.id)
     and not exists (select 1 from sales other where other.credits_sale_id = s.id)
-    and not exists (select 1 from invoice_corrections i where i.original_sale_id = s.id and i.state = 'open')
   `,
   );
   if (candidate?.reason !== null || (await hasCorrective(tx, { id: candidate.saleId })))

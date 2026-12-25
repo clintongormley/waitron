@@ -2202,6 +2202,18 @@ async function letTheKitchenPrint() {
   });
 }
 
+async function recoverRefunds(provider: FakePaymentProvider) {
+  await recoverTenderRefunds({
+    db: venue.db,
+    backend: venue.backend,
+    clock: venue.clock,
+    cfg: venue.cfg,
+    admission: testTradingAdmission(),
+    refundProviderFor: () => Promise.resolve(provider),
+    invoiceEmailAvailable: () => Promise.resolve(true),
+  });
+}
+
 it.each([
   "late refund",
   "now",
@@ -2402,15 +2414,7 @@ it.each([
           await inTx(venue, (tx) => releaseCollection(tx, venue.cfg, id, due, mode)),
         ).toBeNull();
       expect(tickets()).toEqual([]);
-      await recoverTenderRefunds({
-        db: venue.db,
-        backend: venue.backend,
-        clock: venue.clock,
-        cfg: venue.cfg,
-        admission: testTradingAdmission(),
-        refundProviderFor: () => Promise.resolve(sumup),
-        invoiceEmailAvailable,
-      });
+      await recoverRefunds(sumup);
       result = await submit();
     }
     expect(await submit()).toMatchObject({ status: 200, json: result.json });
@@ -2686,6 +2690,45 @@ it.each<{
   },
 );
 
+it("refuses a cancellation when another refund completes after its preview", async () => {
+  const order = await refundableCollection({ tip: 300 });
+  await order.giveBack("2.00");
+  const write = reader.giveBackOnReader;
+  using atWrite = vi.spyOn(reader, "giveBackOnReader").mockImplementationOnce(async (...args) => {
+    await order.giveBack("1.00");
+    return write(...args);
+  });
+  expect(await order.cancel("23.00", "3.00")).toMatchObject(cannotCancel("refunded"));
+  expect(atWrite).toHaveBeenCalledTimes(2);
+  expect(order.sent()).toEqual(["2.00", "1.00"]);
+  expect(order.tickets()).toHaveLength(1);
+
+  expect(await order.cancel("22.00", "3.00")).toMatchObject({ status: 200 });
+  expect(order.sent()).toEqual(["2.00", "1.00", "25.00"]);
+  expect(order.corrections()).toEqual([-200, -100, -2200]);
+  expect(await order.standsAt()).toBe(0);
+});
+
+it("sends the rest once when the reply to a cancellation after an earlier refund is lost", async () => {
+  const order = await refundableCollection({ tip: 300 });
+  await order.giveBack("2.00");
+  order.sumup.scriptNextRefund({ made: "completed", answer: "throw" });
+  expect(await order.cancel("23.00", "3.00")).toMatchObject({
+    status: 200,
+    json: { parts: [{ state: "pending" }, { state: "pending" }] },
+  });
+  expect(order.corrections()).toEqual([-200]);
+
+  await recoverRefunds(order.sumup);
+  expect(await order.pressAgain()).toMatchObject({
+    status: 200,
+    json: { parts: [{ state: "completed" }, { state: "completed" }] },
+  });
+  expect(order.sent()).toEqual(["2.00", "26.00"]);
+  expect(order.corrections()).toEqual([-200, -2300]);
+  expect(await order.standsAt()).toBe(0);
+});
+
 it("stops a guest cancelling by themselves once staff have given part of the money back", async () => {
   const order = await refundableCollection({ due: new Date(Date.now() + 600_000) });
   expect((await order.guest()).cancelUntil).not.toBeNull();
@@ -2782,6 +2825,16 @@ it.each<{
   {
     after: "its correction failed to file",
     then: (order) => order.withCorrectionsFailing(() => order.giveBack("25.00")),
+    refused: cannotCancel("pending"),
+  },
+  {
+    after: "the refund of its tip got no reply",
+    tip: 300,
+    then: async ({ giveBack, sumup }) => {
+      await giveBack("25.00");
+      sumup.scriptNextRefund({ made: "completed", answer: "throw" });
+      await giveBack("3.00", { purpose: "extra" });
+    },
     refused: cannotCancel("pending"),
   },
   {
