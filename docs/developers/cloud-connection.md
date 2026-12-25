@@ -208,10 +208,15 @@ links to it. To offer it in Demo setup as well,
 set `WAITRON_DEMO_CLOUD_SIGN_IN=enabled`; a box installed from USB never offers it in Demo.
 
 The page names the box by its short name, such as `box-cfac`. The box keeps those four characters in
-its state file `setup-box-name` until the venue is saved, then makes a node identifier that starts
-with them (`apps/server/src/setup-box-name.ts`). The file never holds a whole identifier, so a disk
-copied before saving does not give two boxes the same one. The link to Cloud carries the short name
-and the administrator's email after its `#`, as `box` and `email`.
+its state file `setup-box-name`. Saving a Prepare or Demo venue makes a node identifier that starts
+with them, then removes the file (`apps/server/src/setup-box-name.ts`). A development Live venue and
+a box that joins another get a different name. They, and a box that restores, keep the file until a
+reset. If the file cannot be written, the name lasts until the next restart. The link to Cloud
+carries the short name and the administrator's email after its `#`, as `box` and `email`.
+
+The file never holds a whole identifier. Prepare or Demo boxes set up from a disk copied before its
+venue was saved therefore get different identifiers. If the setup page had already chosen a name
+when the disk was copied, those boxes share the short name, and so the same network name.
 
 The box creates its key after Setup accepts the administrator details and saves the key with the
 first sign-in attempt. A cancelled attempt leaves the key available for a retry. The key file is

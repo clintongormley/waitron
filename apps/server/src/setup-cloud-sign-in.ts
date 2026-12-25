@@ -195,7 +195,7 @@ export function mountSetupCloudSignIn(
         );
         if (authorizationUrl === undefined || !boxName || email === undefined)
           return c.json({ authorizationUrl });
-        // Browsers send no server what follows the #, so Cloud learns the email only on Continue.
+        // Browsers do not send a server what follows the #.
         const link = new URL(authorizationUrl);
         link.hash = new URLSearchParams({ box: await boxName.read(), email }).toString();
         return c.json({ authorizationUrl: link.href });

@@ -19,14 +19,18 @@ export interface SetupBoxName {
 
 /**
  * The file never holds a whole identifier: a disk copied before the venue is saved would then give
- * two boxes the same one.
+ * two boxes the same one. They still share the short name.
  */
 export function createSetupBoxName(stateDir: string, log: Logger): SetupBoxName {
   const path = join(stateDir, SETUP_BOX_NAME_FILE);
   // One per process, so requests at the same time agree and an unwritable file keeps its name.
   let held: Promise<string> | undefined;
   const load = async (): Promise<string> => {
-    const saved = await readFile(path, "utf8").catch(() => "");
+    const saved = await readFile(path, "utf8").catch((error: unknown) => {
+      const errno = errnoOf(error) ?? null;
+      if (errno !== "ENOENT") log("warn", "setup.box_name_unreadable", { errno });
+      return "";
+    });
     if (/^[0-9a-f]{4}$/.test(saved)) return saved;
     const made = randomUUID().slice(0, 4);
     try {

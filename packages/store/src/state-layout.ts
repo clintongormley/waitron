@@ -235,10 +235,10 @@ export const STATE_LAYOUT: readonly StateEntry[] = [
   },
   {
     name: SETUP_BOX_NAME_FILE,
-    backup: { exclude: "The name belongs to this box, and is gone once its venue is saved." },
+    backup: { exclude: "The name setup showed belongs to this box." },
     kind: "file",
     reset: "deleted",
-    why: "The short name the setup page showed is the one the venue is saved under, across restarts.",
+    why: "A practice venue is saved under the short name its setup page showed, across restarts.",
   },
   {
     name: IDENTITY_CHANGE_FILE,

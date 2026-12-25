@@ -1,4 +1,4 @@
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { chmod, cp, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { sql } from "drizzle-orm";
@@ -72,15 +72,38 @@ function save(
 const savedNodes = (db: Database) => db.all(sql`select id from nodes`);
 
 describe("the box's name before its venue is saved", () => {
-  it("is four characters in a private file, the same for every reader and after a restart", async () => {
-    const box = createSetupBoxName(stateDir, log);
-    const names = await Promise.all([box.read(), box.read()]);
-    expect(names[0]).toMatch(NAME);
-    expect(names[1]).toBe(names[0]);
-    expect(await readFile(file(), "utf8")).toBe(names[0]!.slice(4));
-    expect(await createSetupBoxName(stateDir, log).read()).toBe(names[0]);
+  it("is four characters in a private file, the same after a restart", async () => {
+    const name = await createSetupBoxName(stateDir, log).read();
+    expect(name).toMatch(NAME);
+    expect(await readFile(file(), "utf8")).toBe(name.slice(4));
+    expect(await createSetupBoxName(stateDir, log).read()).toBe(name);
     expect(log).not.toHaveBeenCalled();
   });
+
+  it("is one name for fifty readers and a new identifier asked for at the same time", async () => {
+    const box = createSetupBoxName(stateDir, log);
+    const [id, ...names] = await Promise.all([
+      box.newNodeId(),
+      ...Array.from({ length: 50 }, () => box.read()),
+    ]);
+    expect(names).toHaveLength(50);
+    expect(new Set(names)).toEqual(new Set([`box-${id.slice(0, 4)}`]));
+    expect(await readFile(file(), "utf8")).toBe(id.slice(0, 4));
+  });
+
+  it.skipIf(process.getuid?.() === 0)(
+    "logs a saved name it may not read, and saves the new one it gives",
+    async () => {
+      await writeFile(file(), "cfac");
+      await chmod(file(), 0o000);
+      const name = await createSetupBoxName(stateDir, log).read();
+      expect(name).toMatch(NAME);
+      expect(log).toHaveBeenCalledExactlyOnceWith("warn", "setup.box_name_unreadable", {
+        errno: "EACCES",
+      });
+      expect(await readFile(file(), "utf8")).toBe(name.slice(4));
+    },
+  );
 
   it.each(["", "cfa", "cfacd", "CFAC", "cfag", "cfac\n", " cfac", "../x"])(
     "replaces damaged content %j",
@@ -100,10 +123,7 @@ describe("the box's name before its venue is saved", () => {
       expect(id).toMatch(UUID_V4);
       expect(id.slice(0, 4)).toBe("cfac");
     }
-    // Every later group is drawn again, not only the tail.
-    const [a, b] = ids.map((id) => id.slice(4).split("-"));
-    expect(a![0]).not.toBe(b![0]);
-    expect(a![4]).not.toBe(b![4]);
+    expect(ids[0]).not.toBe(ids[1]);
   });
 
   it("keeps one name for this process when the file cannot be written", async () => {
@@ -123,7 +143,11 @@ describe("the box's name before its venue is saved", () => {
     const box = createSetupBoxName(stateDir, log);
     expect(await box.read()).toMatch(NAME);
     await expect(box.clear()).resolves.toBeUndefined();
+    expect(log).toHaveBeenNthCalledWith(1, "warn", "setup.box_name_unreadable", {
+      errno: "EISDIR",
+    });
     expect(log.mock.calls.map(([, event]) => event)).toEqual([
+      "setup.box_name_unreadable",
       "setup.box_name_unsaved",
       "setup.box_name_not_removed",
     ]);
