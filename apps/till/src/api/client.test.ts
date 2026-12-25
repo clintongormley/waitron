@@ -3173,6 +3173,16 @@ describe("TillApi", () => {
     );
   });
 
+  it("cancels a refunded collection with the caller's cancellation signal", async () => {
+    const fetchStub = vi.fn().mockResolvedValue(new Response(null));
+    const signal = new AbortController().signal;
+    await new TillApi("", fetchStub).cancelRefundedCollection("wo2", { signal });
+    expect(fetchStub).toHaveBeenCalledWith(
+      "/api/orders/wo2/cancel-refunded",
+      expect.objectContaining({ method: "POST", body: "{}", signal }),
+    );
+  });
+
   it("listCounterWaiting GETs the counter's waiting orders and returns them", async () => {
     const rows = [
       {

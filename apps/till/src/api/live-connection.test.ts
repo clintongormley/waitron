@@ -211,6 +211,12 @@ it("follows changes to a bill's recorded set-menu copies", () => {
   expect(TILL_LIVE_TYPES.billDraft).toContain("bill_set_menu_copies");
 });
 
+it("keeps the Counter's prices current when another till gives money back", () => {
+  expect(TILL_LIVE_TYPES.counter).toEqual(
+    expect.arrayContaining(["refunds", "invoice_corrections"]),
+  );
+});
+
 it("follows a receipt made a full invoice", () => {
   expect(TILL_LIVE_TYPES.billDraft).toContain("sale_reissues");
 });

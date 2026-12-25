@@ -12,6 +12,7 @@ import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { assertRunsPass, recheckFireSession, readyCommand } from "./till-order-commands.js";
 import { asObject, submissionIdOf } from "./bill-payments-api.js";
+import { cancelRefundedCollection } from "./collection-cancel.js";
 import { releaseCollection } from "./collection-release.js";
 import { reprintOrderTickets } from "./kitchen-ticket-reprint.js";
 import type { TicketState } from "./kitchen-ticket-state.js";
@@ -224,6 +225,20 @@ export function mountTillKitchenCounterRoutes(app: Hono, deps: TillApiDeps, log:
       });
       // Commit the tickets that did reach a station before reporting the others.
       if (missed?.refusal) throw missed.refusal;
+      return c.body(null, 200);
+    }),
+  );
+
+  app.post("/api/orders/:id/cancel-refunded", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c, { action: "take-orders" });
+      const id = requireUuidId(c.req.param("id"), "working_order.not_found");
+      await withTransaction(deps.db, async (tx) => {
+        const current = await recheckFireSession(tx, session);
+        await checkKitchenOrderZone(tx, current, id);
+        const cfg = requestCfg(deps.cfg, current);
+        await cancelRefundedCollection(tx, cfg, id, current.personId, new Date());
+      });
       return c.body(null, 200);
     }),
   );

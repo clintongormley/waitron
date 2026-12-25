@@ -4,9 +4,7 @@ import { readPersonAuthority, type Authorization, type PersonAuthority } from "@
 import type { RefundRefusalReason } from "@waitron/payments";
 import { codeOf } from "@waitron/server-kit";
 import { AppError, type SaleId } from "@waitron/shared";
-import { sql } from "drizzle-orm";
-import { checkCollectionCancellation } from "./collection-cancel.js";
-import { stopDepartureKitchen } from "./unpaid-departure.js";
+import { checkCollectionCancellation, stopCollection } from "./collection-cancel.js";
 import { cents, type GiveBackPart } from "./give-back-plan.js";
 import {
   openCorrectionPart,
@@ -233,10 +231,7 @@ async function readerPart(
       );
       if (begun.replayed) return null;
       if (orderId !== undefined) {
-        await tx.run(
-          sql`update collection_schedule set cancelled_at=${reading.instant.toISOString()} where order_id=${orderId}`,
-        );
-        await stopDepartureKitchen(tx, cfg, [orderId], sequence.personId, true);
+        await stopCollection(tx, cfg, orderId, sequence.personId, reading.instant);
       }
       if (correctionId !== undefined) holds.push(holdCorrectionFiling(deps.db, correctionId));
       const carried = await carryNewTenderRefund(tx, deps, cfg.nodeId, reading, begun.refund, {
