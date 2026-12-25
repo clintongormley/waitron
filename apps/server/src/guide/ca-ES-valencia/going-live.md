@@ -27,6 +27,8 @@ L’exportació no inclou les vendes, els dispositius vinculats i la impressora 
 
 ## Configura el servidor nou {#set-up}
 
+**Un restaurant cada vegada.** Si diversos restaurants compartixen NIF, no configures un servidor mentres un altre dels seus s’estiga configurant o restaurant, estiga prenent el relleu del principal o estiga [recuperant una identitat de facturació en conflicte](box-status.md#invoice-conflict). Obri la pàgina de configuració només quan eixe servidor haja acabat. Si aleshores ja la tenies oberta, torna-la a carregar i ompli-la una altra vegada, o espera tres minuts des que acabe l’altre servidor abans de triar **Activa este servidor**. Si no, dos servidors poden utilitzar els mateixos números de factura, i l’AEAT rebutja les factures d’un dels restaurants.
+
 Connecta el servidor nou a la xarxa del local i encén-lo. Mentres el de preparació estiga encés, `waitron.local` pot obrir aquell, així que utilitza l’adreça amb números que mostra la pantalla del nou, com ara `http://192.168.1.21/setup/trust`. Un servidor que has restablit es continua obrint a `waitron.local`.
 
 En la pàgina del certificat del servidor nou pot aparéixer l’avís «Si el local ja usa Waitron per a vendes reals, no instal·les este certificat.» Les vendes del servidor de preparació són de prova. Comprova que l’adreça és la del servidor nou, instal·la’n el certificat i continua.

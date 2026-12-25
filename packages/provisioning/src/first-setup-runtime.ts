@@ -34,6 +34,7 @@ import {
 import { createFirstSetupNodeKeys } from "./first-setup-node-key.js";
 import { createFirstSetupRecoveryDelivery } from "./first-setup-recovery-delivery.js";
 import { createFirstSetupCommandDelivery } from "./first-setup-command-document.js";
+import { createNameWait } from "./name-wait.js";
 import "./errors.js";
 export function createModuleOperationHost(
   environment: Readonly<Record<string, string | undefined>>,
@@ -46,6 +47,7 @@ export function createModuleOperationHost(
     setBoxClock?: ModuleOperationHost["setBoxClock"];
     timeServiceSynchronised?: ModuleOperationHost["timeServiceSynchronised"];
     readBoot?: ModuleOperationHost["readBoot"];
+    nameWaitedMs?: ModuleOperationHost["nameWaitedMs"];
   },
 ): ModuleOperationHost {
   return Object.freeze({
@@ -56,6 +58,7 @@ export function createModuleOperationHost(
       ? {}
       : { timeServiceSynchronised: evidence.timeServiceSynchronised }),
     ...(evidence?.readBoot === undefined ? {} : { readBoot: evidence.readBoot }),
+    ...(evidence?.nameWaitedMs === undefined ? {} : { nameWaitedMs: evidence.nameWaitedMs }),
     ...(evidence?.readSetupFacts === undefined ? {} : { readSetupFacts: evidence.readSetupFacts }),
     ...(evidence?.readRecoveryFacts === undefined
       ? {}
@@ -113,8 +116,10 @@ export function createFirstSetupRuntime(options: {
   const setBoxClock = options.setBoxClock;
   const bootId = randomUUID();
   const readBoot = options.readBoot;
+  const nameWait = createNameWait(options.testClock?.monotonic);
   const host = createModuleOperationHost(options.environment, {
     testClock: options.testClock,
+    nameWaitedMs: nameWait.waitedMs,
     ...(setBoxClock === undefined
       ? {}
       : {
@@ -324,5 +329,6 @@ export function createFirstSetupRuntime(options: {
     bootId,
     keys,
     recoveryDelivery,
+    nameWait,
   };
 }

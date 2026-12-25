@@ -170,6 +170,7 @@ export function createHostedHourPreparation(
     withState: host.withPreparationState,
     monotonicNow,
     readBoot: () => selectionBoot(host),
+    setupWaitedMs: () => host.nameWaitedMs?.(),
     refreshClock: async (binding, state) => {
       if (options.readClock !== undefined) return;
       const { contextKey, context } = await host.readSetupFacts!(binding);

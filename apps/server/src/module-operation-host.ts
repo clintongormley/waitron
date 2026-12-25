@@ -120,5 +120,6 @@ export function createFirstSetupModuleHost(options: {
     assertSelection,
     preparation,
     modules,
+    nameWait: runtime.nameWait,
   };
 }

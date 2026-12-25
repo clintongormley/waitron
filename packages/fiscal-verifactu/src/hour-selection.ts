@@ -364,10 +364,15 @@ export function createHourSelection(options: {
   monotonicNow(): number;
   /** Read right after the box clock reading this select admitted, which `wallMs` records. */
   readBoot?(): Omit<SelectBoot, "wallMs"> | undefined;
+  /** Time since the setup page was last opened, on `monotonicNow`'s clock; undefined, no opening
+   * is known. */
+  setupWaitedMs?(): number | undefined;
   onNewIntent?(selection: ReturnType<typeof material>): void;
 }) {
   // Monotonic readings are process-local; persisted waits carry only their original UTC target.
-  const timers = new Map<string, { start: number; duration: number }>();
+  // `counted`: every opening before that reading is already in the wait's target.
+  const timers = new Map<string, { start: number; duration: number; counted?: number }>();
+  const timerKey = (wait: Wait) => JSON.stringify([fingerprint(wait), wait.targetMs]);
   const perform = async (
     supplied: BareRequest & { comparisonId?: string; confirmed?: true },
     mode: "select" | "preview" | "selected" | "committed",
@@ -391,6 +396,8 @@ export function createHourSelection(options: {
     if (mode === "select" && !text(request.comparisonId)) refuse("event_mismatch");
     return options.withState(request.binding, async (state) => {
       authorize();
+      // Read before the box's clock is, so that an opening from here on counts as new.
+      const counting = options.monotonicNow();
       const fresh: Omit<HourSelectionFacts, "clock"> & Partial<Pick<HourSelectionFacts, "clock">> =
         mode === "committed" && options.readCommitted !== undefined
           ? await options.readCommitted({ ...request.binding })
@@ -534,12 +541,26 @@ export function createHourSelection(options: {
           ? latestWait
           : undefined;
       const settles = ["setup", "restore", "conflict-switch"].includes(request.binding.action);
+      const waitedMs = request.binding.action === "setup" ? options.setupWaitedMs?.() : undefined;
+      const counted =
+        currentWait === undefined ? undefined : timers.get(timerKey(currentWait))?.counted;
+      const openingCounted =
+        request.binding.action !== "setup" ||
+        options.setupWaitedMs === undefined ||
+        (counted !== undefined &&
+          (waitedMs === undefined || waitedMs > options.monotonicNow() - counted));
+      const settled = (Math.floor((now + SETTLE_MS - (waitedMs ?? 0)) / MINUTE_MS) + 1) * MINUTE_MS;
+      // Only an opening not yet counted moves a recorded end: the box's clock drifts against the
+      // steady one, so working it out again for the same opening can land a minute later. A setup
+      // countdown this process has not counted moves too: a restart forgets the openings since.
       const settleTarget = !settles
         ? -Infinity
         : currentWait !== undefined
-          ? currentWait.targetMs
+          ? persist && !openingCounted
+            ? Math.max(currentWait.targetMs, settled)
+            : currentWait.targetMs
           : persist
-            ? (Math.floor((now + SETTLE_MS) / MINUTE_MS) + 1) * MINUTE_MS
+            ? settled
             : -Infinity;
       let targetMs = Math.max(
         Math.ceil(settleTarget / MINUTE_MS) * MINUTE_MS,
@@ -555,15 +576,16 @@ export function createHourSelection(options: {
           recheckInMs: targetMs - now - WAIT_BOUND_MS,
         });
       const waiting = (wait: Wait) => {
-        const timerKey = JSON.stringify([fingerprint(wait), wait.targetMs]);
+        const key = timerKey(wait);
         const monotonic = options.monotonicNow();
         if (!Number.isFinite(monotonic) || monotonic < 0) return refuse("clock_unconfirmed");
-        let timer = timers.get(timerKey);
+        let timer = timers.get(key);
         if (timer === undefined) {
           timer = { start: monotonic, duration: Math.max(0, wait.targetMs - now) };
-          timers.set(timerKey, timer);
+          timers.set(key, timer);
         }
         if (monotonic < timer.start) return refuse("clock_unconfirmed");
+        if (persist) timer.counted = counting;
         const remainingMs = Math.max(
           timer.duration - (monotonic - timer.start),
           wait.targetMs - now,
