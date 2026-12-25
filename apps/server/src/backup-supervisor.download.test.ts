@@ -109,10 +109,7 @@ it.each(["shutdown", "dashboard"])("restores all from the %s download", async (f
       expect(archive.name).toMatch(/\.backup\.enc$/);
       const stagingDir = join(root, "upload-staging");
       const upload = await receiveSetupArchive(
-        new Request("https://setup.test/restore", {
-          method: "POST",
-          body: new Uint8Array(bytes),
-        }),
+        new Request("https://setup.test/restore", { method: "POST", body: new Uint8Array(bytes) }),
         stagingDir,
       );
       try {

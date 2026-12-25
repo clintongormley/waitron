@@ -4,7 +4,7 @@ import { recordActivity, withTransaction, type Database } from "@waitron/db";
 import { authorizeManager, requireFreshManagementSignIn } from "@waitron/identity";
 import { createErrorBoundary, requireManagementSession } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
-import { streamFile } from "./admin-shutdown-download.js";
+import { liveOutgoing, streamFile } from "./admin-shutdown-download.js";
 import type { BackupDownload, BackupDownloadView } from "./backup-download.js";
 import { queueBackupDownloadedMail } from "./backup-download-mail.js";
 import type { Logger } from "./logger.js";
@@ -32,7 +32,7 @@ const run = createErrorBoundary(
     "authorization.not_permitted": 403,
     "node.operation_page_required": 403,
     "backup.not_primary": 409,
-    "tax_office.download_missing": 404,
+    "backup.download_missing": 404,
   },
   "backup.failed",
 );
@@ -43,7 +43,7 @@ function shownTo(personId: string, view: BackupDownloadView): BackupDownloadAnsw
   return { ...rest, askedByYou: askedBy === personId };
 }
 
-const missing = () => new AppError("tax_office.download_missing", {});
+const missing = () => new AppError("backup.download_missing", {});
 
 export function mountBackupDownloadApi(app: Hono, deps: BackupDownloadApiDeps, log: Logger): void {
   const { db, download } = deps;
@@ -131,9 +131,11 @@ export function mountBackupDownloadApi(app: Hono, deps: BackupDownloadApiDeps, l
       const { name, bytes, handle } = file;
       let response: Response | undefined;
       try {
-        await recordFirstSave(id, personId, bytes);
-        // The reader closes the handle however the save ends.
-        response = streamFile(c, { name, bytes, read: () => handle.createReadStream() });
+        if (liveOutgoing(c) !== undefined) {
+          await recordFirstSave(id, personId, bytes);
+          // The reader closes the handle however the save ends.
+          response = streamFile(c, { name, bytes, read: () => handle.createReadStream() });
+        }
       } finally {
         if (response === undefined) await handle.close();
       }

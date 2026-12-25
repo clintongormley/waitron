@@ -584,70 +584,23 @@ it("submits a signed 1 MiB invoice PDF and refuses a larger PDF before sending",
     expect(
       await f.client.sendEmail({ ...authority, enabled: false }, randomUUID(), payload),
     ).toMatchObject({ status: "rejected" });
+    const bankChanged = {
+      ...downloadNotice,
+      expiresAt: payload.expiresAt,
+      facts: {
+        code: "venue.bank_account_changed" as const,
+        changedAt: "2026-11-09T11:30:00.000Z",
+        changedAtOffset: 60,
+        editorName: "Bea",
+        previousAccount: null,
+        newAccount: "ES••••1234",
+      },
+    };
+    expect(await f.client.sendEmail(grant(), randomUUID(), bankChanged)).toMatchObject({
+      status: "rejected",
+      failureCode: "mail.relay_refused",
+    });
     expect(submit).toHaveBeenCalledOnce();
-  } finally {
-    await f.close();
-  }
-});
-
-it("submits the backup download warning without the paid grant, which the bank account one needs", async () => {
-  const id = randomUUID();
-  const authority = grant();
-  const notice = {
-    class: "box_alert" as const,
-    recipient: "admin@example.test",
-    displayName: "Corner Bistro",
-    locale: "en-GB",
-    timeZone: "Europe/Madrid",
-    expiresAt: new Date(Date.now() + 1800000).toISOString(),
-  };
-  const downloaded = {
-    code: "backup.downloaded" as const,
-    editorName: "Bea",
-    downloadedAt: "2026-11-09T11:30:00.000Z",
-    downloadedAtOffset: 60,
-  };
-  const bankChanged = {
-    code: "venue.bank_account_changed" as const,
-    changedAt: "2026-11-09T11:30:00.000Z",
-    changedAtOffset: 60,
-    editorName: "Bea",
-    previousAccount: null,
-    newAccount: "ES••••1234",
-  };
-  const submit = vi.fn();
-  const f = await installationFixture(undefined, {
-    email: async (v, _saved, _req, res) => {
-      const body = JSON.parse(String(v[7]));
-      submit(body);
-      res.end(
-        JSON.stringify({
-          version: 1,
-          messageId: body.messageId,
-          state: "accepted",
-          statusRevision: 1,
-          expiresAt: notice.expiresAt,
-          reason: null,
-        }),
-      );
-    },
-  });
-  try {
-    expect(
-      await f.client.sendEmail(authority, randomUUID(), { ...notice, facts: bankChanged }),
-    ).toMatchObject({ status: "rejected", failureCode: "mail.relay_refused" });
-    expect(submit).not.toHaveBeenCalled();
-    expect(await f.client.sendEmail(authority, id, { ...notice, facts: downloaded })).toEqual({
-      status: "sent",
-    });
-    expect(submit).toHaveBeenCalledExactlyOnceWith({
-      version: 2,
-      messageId: id,
-      grantId: authority.id,
-      grantRevision: 1,
-      ...notice,
-      facts: downloaded,
-    });
   } finally {
     await f.close();
   }
@@ -718,14 +671,29 @@ const securityNotice = {
   facts: { change: "password_changed" as const, at: "2026-11-13T12:00:00.000Z" },
 };
 
-it.each([false, true])(
-  "signs a v2 notice and reads v1 replies after a backward clock step: %s",
-  async (clockWentBack) => {
+const downloadNotice = {
+  ...securityNotice,
+  class: "box_alert" as const,
+  facts: {
+    code: "backup.downloaded" as const,
+    editorName: "Bea",
+    downloadedAt: "2026-11-09T11:30:00.000Z",
+    downloadedAtOffset: 60,
+  },
+};
+
+it.each([
+  [false, securityNotice],
+  [true, securityNotice],
+  [false, downloadNotice],
+])(
+  "signs a v2 notice without the paid grant and reads v1 replies (clock stepped back: %s, case %#)",
+  async (clockWentBack, unsent) => {
     const id = randomUUID();
     const authority = grant();
     const queuedAt = Date.now();
     const notice = {
-      ...securityNotice,
+      ...unsent,
       expiresAt: new Date(queuedAt + (clockWentBack ? 24 : 1) * 3600000).toISOString(),
     };
     const f = await installationFixture(undefined, {

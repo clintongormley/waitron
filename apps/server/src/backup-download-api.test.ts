@@ -51,6 +51,7 @@ async function box(options: { remote?: boolean } = {}) {
   onTestFinished(() => rm(stateDir, { recursive: true, force: true }));
   const log = vi.fn();
   const role = { isPrimary: true };
+  const venue = { db: suite.db, nodeId: BACKUP_NODE_ID, now: () => new Date() };
   const download = await createBackupDownload({
     supervisor: {
       captureDownload: async ({ downloadPath }) => {
@@ -59,11 +60,9 @@ async function box(options: { remote?: boolean } = {}) {
         return "made";
       },
     },
-    db: suite.db,
-    nodeId: BACKUP_NODE_ID,
+    ...venue,
     stateDir,
     readBoxEnv: async () => backupKeyEnv(HELD_BACKUP_KEY),
-    now: () => new Date(),
     changed: () => {},
     wake: () => {},
     log,
@@ -76,17 +75,7 @@ async function box(options: { remote?: boolean } = {}) {
     return opened;
   });
   const app = new Hono();
-  mountBackupDownloadApi(
-    app,
-    {
-      db: suite.db,
-      nodeId: BACKUP_NODE_ID,
-      download,
-      isPrimary: () => role.isPrimary,
-      now: () => new Date(),
-    },
-    log,
-  );
+  mountBackupDownloadApi(app, { ...venue, download, isPrimary: () => role.isPrimary }, log);
   let base = "";
   const served = options.remote ? createStaffApp(app, async () => base) : app;
   const server = createServer(
@@ -106,19 +95,31 @@ async function box(options: { remote?: boolean } = {}) {
       ...via,
       ...init,
       method,
-      headers: { cookie: `waitron_management_session=${person.token}`, ...init.headers },
+      headers: { ...cookie(person), ...init.headers },
     });
+  const socket = new TLSSocket(new Socket());
+  onTestFinished(() => void socket.destroy());
+  /** Put straight to the app, over HTTPS unless `env` says otherwise. */
+  const direct = (path: string, init: RequestInit, env: object = { incoming: { socket } }) =>
+    app.request(`https://box.test${PATH}${path}`, init, env);
   const make = () => download.job().pass({ now: new Date(), signal: new AbortController().signal });
-  const ready = async (person = ana) => {
-    const { id } = (await (await send(person, "POST")).json()) as { id: string };
+  const ready = async () => {
+    const { id } = (await (await send(ana, "POST")).json()) as { id: string };
     await make();
     return { id, file: `/${id}/file` };
   };
-  return { app, download, handles, log, make, ready, role, send, stateDir };
+  return { direct, socket, download, handles, log, make, ready, role, send, stateDir };
 }
 
-const code = async (response: Response) =>
-  ((await response.json()) as { error: { code: string } }).error.code;
+const cookie = (person: Person) => ({ cookie: `waitron_management_session=${person.token}` });
+const answer = async (sent: Response | Promise<Response>) => {
+  const response = await sent;
+  return [response.status, (await response.json()) as unknown];
+};
+const refusal = (status: number, code: string) => [
+  status,
+  { error: expect.objectContaining({ code }) as unknown },
+];
 const size = async (response: Response) => (await response.arrayBuffer()).byteLength;
 /** The records of a downloaded backup are exactly one by each of `savers`, in that order. */
 async function expectSavesBy(...savers: Person[]) {
@@ -148,14 +149,12 @@ it.each([
 
   const unwanted = (await (await send(ana, "POST")).json()) as { id: string };
   expect((await send(ana, "POST", "/another/cancel")).status).toBe(404);
-  const cancelled = await send(berta, "POST", `/${unwanted.id}/cancel`);
-  expect(cancelled.status).toBe(200);
-  expect(await cancelled.json()).toEqual({ status: "idle" });
+  const cancelled = await answer(send(berta, "POST", `/${unwanted.id}/cancel`));
+  expect(cancelled).toEqual([200, { status: "idle" }]);
 
-  const prepared = await send(ana, "POST");
-  expect(prepared.status).toBe(202);
-  const making = (await prepared.json()) as { id: string };
-  expect(making).toEqual({ status: "making", id: expect.any(String), askedByYou: true });
+  const prepared = await answer(send(ana, "POST"));
+  const making = prepared[1] as { id: string };
+  expect(prepared).toEqual([202, { status: "making", id: expect.any(String), askedByYou: true }]);
   expect(await (await send(berta, "POST")).json()).toEqual({ ...making, askedByYou: false });
   await make();
   const view = (await (await send(berta, "GET")).json()) as { name: string };
@@ -183,37 +182,29 @@ it.each([
   expect(bytes.subarray(0, 10).toString()).toBe("the backup");
   await vi.waitFor(() => expect(handles.map((handle) => handle.fd)).toEqual([-1]));
 
-  const deleted = await send(ana, "DELETE", `/${making.id}`);
-  expect(deleted.status).toBe(200);
-  expect(await deleted.json()).toEqual({ status: "idle" });
+  const deleted = await answer(send(ana, "DELETE", `/${making.id}`));
+  expect(deleted).toEqual([200, { status: "idle" }]);
   for (const [method, path] of [
     ["GET", `/${making.id}/file`],
     ["DELETE", `/${making.id}`],
     ["POST", `/${making.id}/cancel`],
-  ] as const) {
-    const gone = await send(ana, method, path);
-    expect(gone.status).toBe(404);
-    expect(await code(gone)).toBe("tax_office.download_missing");
-  }
+  ] as const)
+    expect(await answer(send(ana, method, path))).toEqual(refusal(404, "backup.download_missing"));
   for (const secret of [stateDir, view.name])
     expect(JSON.stringify(log.mock.calls)).not.toContain(secret);
 });
 
-it("does not keep a sign-in alive by reading the state", async () => {
-  const { send } = await box();
+it("prepares only within 15 minutes of a sign-in, by password or by passkey, which reading the state does not keep alive", async () => {
+  const { send, download } = await box();
   const seen = new Date(Date.now() - 60_000).toISOString();
   await suite.db.update(dashboardSessions).set({ lastSeenAt: seen });
   expect((await send(ana, "GET")).status).toBe(200);
   const rows = await suite.db.select({ at: dashboardSessions.lastSeenAt }).from(dashboardSessions);
   expect(rows).toEqual([{ at: seen }, { at: seen }]);
-});
 
-it("prepares only within 15 minutes of a sign-in, by password or by passkey", async () => {
-  const { send, download } = await box();
   await signedInMinutesAgo(16);
-  const refused = await send(ana, "POST");
-  expect(refused.status).toBe(400);
-  expect(await code(refused)).toBe("management_session.proof_required");
+  const refused = await answer(send(ana, "POST"));
+  expect(refused).toEqual(refusal(400, "management_session.proof_required"));
   expect(download.view()).toEqual({ status: "idle" });
   await signedInMinutesAgo(14);
   await suite.db.execute(sql`update dashboard_sessions set proof_method = 'passkey'`);
@@ -221,40 +212,26 @@ it("prepares only within 15 minutes of a sign-in, by password or by passkey", as
 });
 
 it("refuses every request from a manager, plain HTTP, another site's page and a spare box", async () => {
-  const { app, ready, role, send, download } = await box();
+  const { direct, ready, role, send, download } = await box();
   const { id, file } = await ready();
   const before = download.view();
   const manager = await openManagementSession(suite.db, "manager");
-  const socket = new TLSSocket(new Socket());
-  onTestFinished(() => void socket.destroy());
-  const requests = [
+  for (const [method, path] of [
     ["GET", ""],
     ["POST", ""],
     ["POST", `/${id}/cancel`],
     ["DELETE", `/${id}`],
     ["GET", file],
-  ] as const;
-  for (const [method, path] of requests) {
-    const answers = async (response: Response | Promise<Response>, status: number, why: string) => {
-      const answer = await response;
-      expect([answer.status, await code(answer)], `${method} ${path}`).toEqual([status, why]);
-    };
-    const direct = (headers: Record<string, string>, env?: object) =>
-      app.request(
-        `https://box.test${PATH}${path}`,
-        { method, headers: { cookie: `waitron_management_session=${ana.token}`, ...headers } },
-        env,
-      );
-    const secure = { incoming: { socket } };
-    await answers(send(manager, method, path), 403, "authorization.not_permitted");
-    await answers(direct({}), 403, "node.operation_page_required");
-    await answers(
-      direct({ origin: "https://other.test" }, secure),
-      403,
-      "node.operation_page_required",
-    );
+  ] as const) {
+    const refused = async (sent: Response | Promise<Response>, status: number, code: string) =>
+      expect(await answer(sent), `${method} ${path}`).toEqual(refusal(status, code));
+    const pageRequired = "node.operation_page_required";
+    const otherSite = { ...cookie(ana), origin: "https://other.test" };
+    await refused(send(manager, method, path), 403, "authorization.not_permitted");
+    await refused(direct(path, { method, headers: cookie(ana) }, {}), 403, pageRequired);
+    await refused(direct(path, { method, headers: otherSite }), 403, pageRequired);
     role.isPrimary = false;
-    await answers(send(ana, method, path), 409, "backup.not_primary");
+    await refused(send(ana, method, path), 409, "backup.not_primary");
     role.isPrimary = true;
   }
   expect(download.view()).toEqual(before);
@@ -331,33 +308,25 @@ it.each([
   await expectSavesBy(ana);
 });
 
-it("finishes a save after the file is deleted and the session that asked has ended", async () => {
-  const { send, ready, handles } = await box();
+it("closes the file when the browser goes away, before or during the save, and not when the file is deleted or the session ends", async () => {
+  const { direct, socket, send, ready, handles } = await box();
   const { id, file } = await ready();
-  const slow = await send(ana, "GET", file);
-  expect((await send(berta, "DELETE", `/${id}`)).status).toBe(200);
-  await suite.db.execute(sql`delete from dashboard_sessions where person_id = ${ana.personId}`);
-  expect(handles[0]!.fd).not.toBe(-1);
-  expect(await size(slow)).toBe(BYTES);
-  await vi.waitFor(() => expect(handles[0]!.fd).toBe(-1));
-});
-
-it("closes the file when the browser goes away, before or during the save", async () => {
-  const { app, send, ready, handles } = await box();
-  const { file } = await ready();
   const leaving = new AbortController();
   await send(ana, "GET", file, { signal: leaving.signal });
   expect(handles[0]!.fd).not.toBe(-1);
   leaving.abort();
   await vi.waitFor(() => expect(handles[0]!.fd).toBe(-1));
 
-  const socket = new TLSSocket(new Socket());
-  onTestFinished(() => void socket.destroy());
-  const gone = await app.request(
-    `https://box.test${PATH}${file}`,
-    { headers: { cookie: `waitron_management_session=${ana.token}` } },
-    { incoming: { socket }, outgoing: { destroyed: true } },
-  );
+  const left = { incoming: { socket }, outgoing: { destroyed: true } };
+  const gone = await direct(file, { headers: cookie(berta) }, left);
   expect(gone.status).toBe(499);
   expect(handles.map((handle) => handle.fd)).toEqual([-1, -1]);
+  await expectSavesBy(ana);
+
+  const slow = await send(ana, "GET", file);
+  expect((await send(berta, "DELETE", `/${id}`)).status).toBe(200);
+  await suite.db.execute(sql`delete from dashboard_sessions where person_id = ${ana.personId}`);
+  expect(handles[2]!.fd).not.toBe(-1);
+  expect(await size(slow)).toBe(BYTES);
+  await vi.waitFor(() => expect(handles[2]!.fd).toBe(-1));
 });

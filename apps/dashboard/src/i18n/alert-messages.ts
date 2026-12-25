@@ -1923,7 +1923,7 @@ export const ALERT_WORDS: Readonly<
       "backups.download": {
         en: "preparing a backup to download",
         es: "la preparación de una copia de seguridad para descargar",
-        "ca-ES": "preparació d'una còpia de seguretat per descarregar",
+        "ca-ES": "preparació d’una còpia de seguretat per descarregar",
         "gl-ES": "a preparación dunha copia de seguridade para descargar",
       },
       "backups.sealed_state": {

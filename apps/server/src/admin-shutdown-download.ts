@@ -28,11 +28,17 @@ export function streamShutdownDownload(
   return response;
 }
 
+/** The connection to answer on; undefined when the browser has already gone. */
+export function liveOutgoing(c: Context) {
+  const outgoing = outgoingOf(c);
+  return outgoing?.destroyed || c.req.raw.signal.aborted ? undefined : outgoing;
+}
+
 /** Undefined, with nothing read, when the browser has already gone. */
 export function streamFile(c: Context, file: OutgoingFile): Response | undefined {
-  const outgoing = outgoingOf(c);
+  const outgoing = liveOutgoing(c);
   const signal = AbortSignal.any([c.req.raw.signal, ...(file.signal ? [file.signal] : [])]);
-  if (!outgoing || outgoing.destroyed || signal.aborted) return undefined;
+  if (!outgoing || signal.aborted) return undefined;
   const reader = file.read();
   const body = Readable.toWeb(reader, { strategy: { highWaterMark: 0 } });
   function close(complete: boolean): void {

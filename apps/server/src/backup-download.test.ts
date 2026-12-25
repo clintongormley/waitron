@@ -1,5 +1,5 @@
 import { once } from "node:events";
-import { chmod, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { BACKUP_DOWNLOAD_DIR, VENUE_FILE } from "@waitron/store";
@@ -23,7 +23,7 @@ import { createStagingTurn } from "./backup-staging-turn.js";
 import { BackupSupervisor } from "./backup-supervisor.js";
 import { SPACE_LOW_BYTES } from "./free-space-watch.js";
 import { ALL_MODULES } from "./modules.js";
-import { RECOVERY_FILES } from "./state-secrets.js";
+import { RECOVERY_FILES, unpackStateFiles } from "./state-secrets.js";
 import { heldBackupKey } from "./testing/backup-key.js";
 import { BACKUP_NODE_ID } from "./testing/backup-node.js";
 import { mintMasterKey } from "./testing/master-key.js";
@@ -35,12 +35,6 @@ const MASTER_KEY = makeMasterKey();
 const HELD = heldBackupKey(MASTER_KEY);
 
 afterEach(() => vi.restoreAllMocks());
-
-async function folder(name: string): Promise<string> {
-  const dir = await mkdtemp(join(tmpdir(), `waitron-bdl-${name}-`));
-  onTestFinished(() => rm(dir, { recursive: true, force: true }));
-  return dir;
-}
 
 function gate() {
   let open!: () => void;
@@ -59,7 +53,8 @@ const writes =
 /** One box's download; `again` is the same box after a restart. */
 async function box(options: { capture?: Capture; maxBytes?: number } = {}) {
   await mintMasterKey(suite.db, { bytes: MASTER_KEY });
-  const stateDir = await folder("state");
+  const stateDir = await mkdtemp(join(tmpdir(), "waitron-bdl-"));
+  onTestFinished(() => rm(stateDir, { recursive: true, force: true }));
   const at = { now: new Date("2026-12-20T10:00:00.000Z") };
   const uses = { capture: options.capture ?? writes("the backup"), env: backupKeyEnv(HELD) };
   const [log, wake] = [vi.fn(), vi.fn()];
@@ -78,16 +73,34 @@ async function box(options: { capture?: Capture; maxBytes?: number } = {}) {
       ...over,
     });
   const files = () => readdir(join(stateDir, BACKUP_DOWNLOAD_DIR)).catch(() => []);
-  return { download: await make(), again: make, at, uses, files, stateDir, log, wake };
+  const download = await make();
+  /** Starts a file whose copy has written a part and waits for its signal. */
+  const copying = async (run: () => unknown = () => pass(download)) => {
+    const started = gate();
+    uses.capture = async ({ downloadPath, attempt }) => {
+      await writeFile(downloadPath, "part");
+      started.open();
+      return untilAborted(attempt);
+    };
+    const { id } = download.start(PERSON) as { id: string };
+    const passing = run();
+    await Promise.race([started.opened, passing]);
+    return { id, passing };
+  };
+  return { download, again: make, copying, at, uses, files, stateDir, log, wake };
 }
 
 const pass = (download: BackupDownload, signal = new AbortController().signal) =>
   download.job().pass({ now: new Date(), signal });
 
-async function ready(download: BackupDownload) {
+async function prepare(download: BackupDownload) {
   download.start(PERSON);
   await pass(download);
-  const view = download.view();
+  return download.view();
+}
+
+async function ready(download: BackupDownload) {
+  const view = await prepare(download);
   if (view.status !== "ready") throw new Error(`not ready: ${JSON.stringify(view)}`);
   return view;
 }
@@ -95,17 +108,6 @@ async function ready(download: BackupDownload) {
 async function untilAborted(signal: AbortSignal): Promise<never> {
   await once(signal, "abort");
   throw signal.reason;
-}
-
-/** A capture that has written part of its file and waits for its signal. */
-function hanging() {
-  const started = gate();
-  const capture: Capture = async ({ downloadPath, attempt }) => {
-    await writeFile(downloadPath, "part");
-    started.open();
-    return untilAborted(attempt);
-  };
-  return { capture, started: started.opened };
 }
 
 describe("the one prepared file", () => {
@@ -133,8 +135,8 @@ describe("the one prepared file", () => {
     expect((await again()).view()).toEqual({ status: "idle" });
   });
 
-  it("finishes a save the hour overtakes and leaves nothing", async () => {
-    const { download, at, files } = await box();
+  it("deletes a file past its hour under a save, and before copying another", async () => {
+    const { download, uses, at, files } = await box();
     const { id } = await ready(download);
     const { handle } = (await download.open(id))!;
     at.now = new Date(at.now.getTime() + BACKUP_DOWNLOAD_KEEP_MS - 1);
@@ -147,16 +149,24 @@ describe("the one prepared file", () => {
     expect(await files()).toEqual([]);
     expect(await handle.readFile("utf8")).toBe("the backup");
     await handle.close();
+    await ready(download);
+
+    at.now = new Date(at.now.getTime() + BACKUP_DOWNLOAD_KEEP_MS);
+    const next = download.start(OTHER) as { id: string };
+    uses.capture = async (input) => {
+      expect(await files()).toEqual([next.id]);
+      return writes("the next backup")(input);
+    };
+    await pass(download);
+    expect(download.view()).toMatchObject({ status: "ready", id: next.id });
+    expect(await files()).toEqual([next.id]);
   });
 
   it("cancels only the file named, leaves nothing and makes the next one", async () => {
-    const { capture, started } = hanging();
-    const { download, uses, files } = await box({ capture });
-    const first = download.start(PERSON);
-    const passing = pass(download);
-    await started;
+    const { download, copying, uses, files } = await box();
+    const { id, passing } = await copying();
     expect(download.cancel("another")).toBe(false);
-    expect(download.cancel((first as { id: string }).id)).toBe(true);
+    expect(download.cancel(id)).toBe(true);
     expect(download.view()).toEqual({ status: "idle" });
     uses.capture = writes("the next backup");
     download.start(OTHER);
@@ -166,8 +176,7 @@ describe("the one prepared file", () => {
   });
 
   it("Delete takes only the ready file named; a new master key takes it or stops one being made", async () => {
-    const { capture, started } = hanging();
-    const { download, uses, files } = await box();
+    const { download, copying, files } = await box();
     const { id } = await ready(download);
     expect(await download.remove("another")).toBe(false);
     expect(await files()).toEqual([id]);
@@ -178,28 +187,11 @@ describe("the one prepared file", () => {
     await download.masterKeyTaken();
     expect(download.view()).toEqual({ status: "idle" });
     expect(await files()).toEqual([]);
-    uses.capture = capture;
-    download.start(PERSON);
-    const passing = pass(download);
-    await started;
+    const { passing } = await copying();
     await download.masterKeyTaken();
     await passing;
     expect(download.view()).toMatchObject({ status: "refused", cause: "settings_changed" });
     expect(await files()).toEqual([]);
-  });
-
-  it("deletes a file past its hour before copying the next, when Prepare beats the clean-up", async () => {
-    const { download, uses, at, files } = await box();
-    await ready(download);
-    at.now = new Date(at.now.getTime() + BACKUP_DOWNLOAD_KEEP_MS);
-    const { id } = download.start(OTHER) as { id: string };
-    uses.capture = async (input) => {
-      expect(await files()).toEqual([id]);
-      return writes("the next backup")(input);
-    };
-    await pass(download);
-    expect(download.view()).toMatchObject({ status: "ready", id });
-    expect(await files()).toEqual([id]);
   });
 
   it.skipIf(process.getuid?.() === 0).each([
@@ -215,8 +207,7 @@ describe("the one prepared file", () => {
         return how === "a refused file" ? "older_key" : "made";
       },
     });
-    const { id } = download.start(PERSON) as { id: string };
-    await pass(download);
+    const { id } = (await prepare(download)) as { id: string };
     wake.mockClear();
     if (how === "the hour") at.now = new Date(at.now.getTime() + BACKUP_DOWNLOAD_KEEP_MS);
     if (how === "Delete") expect(await download.remove(id)).toBe(true);
@@ -235,13 +226,11 @@ describe("the one prepared file", () => {
     ["a stop before its pass", "box_restarted"],
     ["Shut down this box", "unknown"],
   ])("says after %s that the box restarted", async (how, cause) => {
-    const { capture, started } = hanging();
-    const { download, again, at, files } = await box({ capture });
+    const { download, copying, again, at, files } = await box();
     const stopping = new AbortController();
-    const { id } = download.start(PERSON) as { id: string };
-    const passing =
-      how === "a stop before its pass" ? download.job().onStop!() : pass(download, stopping.signal);
-    await Promise.race([started, passing]);
+    const { id, passing } = await copying(() =>
+      how === "a stop before its pass" ? download.job().onStop!() : pass(download, stopping.signal),
+    );
     if (how === "a clean stop") stopping.abort();
     if (how === "Shut down this box") download.stopForShutdown();
     if (how !== "a crash") {
@@ -274,9 +263,7 @@ describe("the one prepared file", () => {
       maxBytes: 9,
     });
     if (env !== undefined) uses.env = env as typeof uses.env;
-    download.start(PERSON);
-    await pass(download);
-    expect(download.view()).toMatchObject({ status: "refused", cause, askedBy: PERSON });
+    expect(await prepare(download)).toMatchObject({ status: "refused", cause, askedBy: PERSON });
     expect(await files()).toEqual([]);
     expect((await again()).view()).toEqual({ status: "idle" });
   });
@@ -284,16 +271,13 @@ describe("the one prepared file", () => {
 
 describe("through the backup supervisor", () => {
   const OLD_BACKUP = "waitron-20261201T000000Z.old.backup.enc";
-  const EVERY_HOUR = { kind: "interval", ms: 3_600_000 } as const;
 
   async function realBox(backups: "on" | "off" | "never set up" = "never set up") {
     const venueDir = dirname(suite.db.all<{ file: string }>(sql`pragma database_list`)[0]!.file);
     const f = await box();
-    for (const file of RECOVERY_FILES) {
-      await mkdir(dirname(join(f.stateDir, file)), { recursive: true });
-      await writeFile(join(f.stateDir, file), "Synthetic recovery fixture");
-    }
-    const saved = await folder("saved");
+    const recovery = RECOVERY_FILES.map((file) => [file, "Synthetic recovery fixture"]);
+    await unpackStateFiles(Object.fromEntries(recovery), f.stateDir);
+    const saved = await mkdtemp(join(f.stateDir, "saved-"));
     await writeFile(join(saved, OLD_BACKUP), "an old backup");
     const config =
       backups === "never set up"
@@ -303,7 +287,7 @@ describe("through the backup supervisor", () => {
             destinations: [{ kind: "local-fs", id: "primary", dir: saved }],
             ...HELD,
             recoveryKey: HELD.key,
-            schedule: EVERY_HOUR,
+            schedule: { kind: "interval", ms: 3_600_000 },
             retain: 7,
             retainDays: 365,
             staleAfterMs: 1,
@@ -359,9 +343,7 @@ describe("through the backup supervisor", () => {
           : (readings++ === 0 ? copied : 0) + SPACE_LOW_BYTES;
     });
     if (when === "to copy") disk.free = () => 2 * databaseBytes + SPACE_LOW_BYTES - 1;
-    download.start(PERSON);
-    await pass(download);
-    expect(download.view()).toMatchObject({ status: "refused", cause: "no_room" });
+    expect(await prepare(download)).toMatchObject({ status: "refused", cause: "no_room" });
     expect(copy).toHaveBeenCalledTimes(when === "to copy" ? 0 : 1);
     expect(await files()).toEqual([]);
     expect(await readFile(join(saved, OLD_BACKUP), "utf8")).toBe("an old backup");
@@ -408,8 +390,6 @@ describe("through the backup supervisor", () => {
   it("refuses while the running backups still use the key from before the last change", async () => {
     const { download, uses } = await realBox("on");
     uses.env = backupKeyEnv(heldBackupKey(MASTER_KEY, 2));
-    download.start(PERSON);
-    await pass(download);
-    expect(download.view()).toMatchObject({ status: "refused", cause: "older_key" });
+    expect(await prepare(download)).toMatchObject({ status: "refused", cause: "older_key" });
   });
 });

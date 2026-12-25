@@ -5,12 +5,10 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import * as store from "@waitron/store";
 import type { Hono } from "hono";
 import { once } from "node:events";
-import { mkdir, writeFile } from "node:fs/promises";
 import { Socket } from "node:net";
-import { dirname, join } from "node:path";
 import { TLSSocket } from "node:tls";
 import { expect, it, onTestFinished, vi } from "vitest";
-import { RECOVERY_FILES } from "./state-secrets.js";
+import { RECOVERY_FILES, unpackStateFiles } from "./state-secrets.js";
 import {
   ephemeralServerFixture,
   untilBoxAnswers,
@@ -64,14 +62,10 @@ it("a started box prepares the backup file, announces it, deletes it once it tak
         await holdRecoveryKey(stateDir);
         const server = await startServer(env, env, {
           boxHost: synchronisedBoxHost(),
-          observeApp: (observed) => {
-            app = observed;
-          },
+          observeApp: (observed) => void (app = observed),
         });
-        for (const file of RECOVERY_FILES) {
-          await mkdir(dirname(join(stateDir, file)), { recursive: true });
-          await writeFile(join(stateDir, file), "Synthetic recovery fixture");
-        }
+        const recovery = RECOVERY_FILES.map((file) => [file, "Synthetic recovery fixture"]);
+        await unpackStateFiles(Object.fromEntries(recovery), stateDir);
         return server;
       },
     },

@@ -83,10 +83,10 @@ async function fixture(
     nodeId: cfg.nodeId,
     stateDir,
     log,
-    runner,
     wake,
     runForShutdown,
     checkShutdownUpload,
+    runner,
     duties,
     shutdownIncidents,
   };
@@ -234,10 +234,10 @@ it("pauses when the paired spare cannot confirm it holds the final upload", asyn
   );
 });
 
-it("records no alert for an upload stall that lands after the shutdown was cancelled", async () => {
+it("keeps the prepared file's job running while the final backup is made, and records no alert for a stall that lands after the shutdown was cancelled", async () => {
   let reached!: () => void;
   const checking = new Promise<void>((resolve) => (reached = resolve));
-  const { duties, wake, log, shutdownIncidents } = await fixture({
+  const { duties, runner, wake, log, shutdownIncidents } = await fixture({
     runForShutdown: async (signal, _migrations, onUploadTimeout) => {
       await new Promise<void>((resolve) => {
         signal.addEventListener("abort", () => resolve(), { once: true });
@@ -246,8 +246,14 @@ it("records no alert for an upload stall that lands after the shutdown was cance
       await onUploadTimeout!(signal);
     },
   });
+  const pass = vi.fn(async () => ({ nextDueAt: null }));
+  const everyMs = { minSleepMs: 1, maxSleepMs: 1, backoff: { firstMs: 1, maxMs: 1 } };
+  runner.add({ name: "backups.download", applies: () => true, ...everyMs, pass });
+  onTestFinished(() => runner.stopJobs());
   await duties.start(actor);
   await checking;
+  pass.mockClear();
+  await vi.waitFor(() => expect(pass).toHaveBeenCalled());
   await duties.cancel();
   expect(duties.status()).toEqual({ phase: "idle" });
   expect(await shutdownIncidents()).toEqual([]);

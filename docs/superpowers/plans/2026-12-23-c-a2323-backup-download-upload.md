@@ -75,6 +75,7 @@ Ran once: a throwaway 3.04 GB database, the box's own copy and packing code, one
 - **`Design rule change:`** Backups gets a Download a backup card.
 
 **25 December 2026, watcher:** PR 1 is split. 1a is the box's part: the file, the routes, the record and the email. 1b is the card, the notice and the guide, once the Backups layout (A2372) is chosen.
+**25 December 2026, 11:15:** the owner chose Layout 1 of A2372: Download is the second button beside Back up now, not a card of its own as "PR 1" item 1 says. The proof "a sale is saved while the copy runs" is `packages/store/src/archive-worker.test.ts`, whose copy the download uses. The `Design rule change:` line and PR 1b's "card" mean that button too. A Cancel pressed just as the file becomes ready answers `backup.download_missing`: the page reads the state again instead of showing that sentence.
 
 ### PR 1a: the box's part
 
@@ -83,6 +84,7 @@ product: 450-700
 tests: 600-1000
 files:
 - apps/dashboard/src/i18n/alert-messages.ts
+- apps/dashboard/src/i18n/codes*.ts
 - apps/server/src/admin-shutdown-d*.ts
 - apps/server/src/adopt.test.ts
 - apps/server/src/backup-download*.ts
@@ -91,6 +93,7 @@ files:
 - apps/server/src/backup-supervisor*.ts
 - apps/server/src/backup-sweep.ts
 - apps/server/src/bank-account-mail.test.ts
+- apps/server/src/boot-backup-download.ts
 - apps/server/src/boot.backup-download.test.ts
 - apps/server/src/boot.ts
 - apps/server/src/box-alert-*.ts
@@ -105,6 +108,7 @@ files:
 - packages/handover/src/manifest.ts
 - packages/store/src/state-layout.ts
 - docs/backlog/box.md
+- docs/developers/conventions-data.md
 - docs/superpowers/plans/2026-12-23-c-a2323-backup-download-upload.md
 
 ### PR 1b: the card, the notice and the guide
@@ -115,6 +119,8 @@ tests: 150-350
 files:
 - apps/dashboard/src/*
 - apps/server/src/guide/*/backups.md
+- apps/server/src/guide/*/going-live.md
+- apps/server/src/guide/*/email.md
 - apps/server/src/backup-download*
 - scripts/*.test.ts
 - docs/*

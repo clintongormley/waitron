@@ -147,7 +147,8 @@ export interface BackupSweepDeps {
    * Advisory: nothing is reserved, and without this there is no check.
    */
   stagingEstimateBytes?: () => Promise<number>;
-  /** Free space a tick keeps beyond its need; defaults to `START_FREE_SPACE_FLOOR`. */
+  /** Free space kept beyond the need before the copy; defaults to `START_FREE_SPACE_FLOOR`. A
+   * download that sets it keeps it after the copy and while packing too. */
   spaceFloorBytes?: number;
   /** Free space a tick makes room toward beyond its need; defaults to `SPACE_LOW_BYTES`. */
   spaceAimBytes?: number;

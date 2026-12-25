@@ -65,7 +65,7 @@ export interface BackupDownloadDeps {
   changed: () => void;
   wake: () => void;
   log: Logger;
-  /** DI for tests; defaults to the limit a restore receives. */
+  /** DI for tests; defaults to `MAX_ARCHIVE_UPLOAD_BYTES`. */
   maxBytes?: number;
 }
 

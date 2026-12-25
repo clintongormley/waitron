@@ -466,7 +466,7 @@ import { startClockCheck, startClockState } from "./start-clock-check.js";
 import { gateSeatOnStartClock, startClockGateHolds } from "./start-clock-gate.js";
 import { clockSyncAlertSource } from "./clock-sync-alert.js";
 import { createCustomerMenuAlert } from "./customer-menu-alert.js";
-import { addBackupDownload } from "./backup-download-boot.js";
+import { addBackupDownload } from "./boot-backup-download.js";
 import { createStagingTurn } from "./backup-staging-turn.js";
 import { readDiskUsage, type DiskUsage } from "./disk-usage.js";
 import { createSpaceFreer, surveyLeftovers, type LeftoverDeps } from "./free-space-now.js";

@@ -80,7 +80,7 @@ declare module "@waitron/shared" {
     /** A month file's writing was stopped before it took the disk under the low-space line, and
      * the partial file deleted; `writtenBytes` is how much the file had taken in by then. */
     "tax_office.space_ran_out": { writtenBytes: number };
-    /** No ready month file on the box for this person, or no backup file under the id asked for. */
+    /** No ready month file on the box for this person. */
     "tax_office.download_missing": Record<string, never>;
     "invoice_delivery.full_invoice_required": Record<string, never>;
     /** Find a bill does not email this full invoice. */
@@ -1816,6 +1816,9 @@ declare module "@waitron/shared" {
      * A backup admin route (`apply`/`disable`/`rotate`) or the bucket copy's Test, Save or switch-off was refused
      * because this node is not the primary; only the primary runs the backup duty. */
     "backup.not_primary": Record<string, never>;
+    /** No backup file under the id asked for: none ready to save or delete, or none being made to
+     * cancel. */
+    "backup.download_missing": Record<string, never>;
     "backup.not_enabled": Record<string, never>;
     "backup.run_in_progress": Record<string, never>;
     /**

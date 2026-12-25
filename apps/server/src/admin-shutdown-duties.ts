@@ -176,7 +176,8 @@ export function adminShutdownDuties(deps: {
       // Pausing waits for a pass to end and stops none, so a file being made would hold it.
       deps.download.stopForShutdown();
       // Alert delivery may continue while the backup holds the rest of the venue's writers.
-      const pause = runner.pauseJobs(["box.alert_mail", "mail.send"]);
+      // `backups.download` still deletes its file on time; a press to make one is refused meanwhile.
+      const pause = runner.pauseJobs(["box.alert_mail", "mail.send", "backups.download"]);
       return {
         settled: pause.settled,
         drainRefunds: () => stopTenderRefundResolvers(db),

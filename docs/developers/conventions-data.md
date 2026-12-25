@@ -6068,7 +6068,8 @@ the run logs `backup.staging_disk_unreadable`.
 
 **The floor and the aim.** The floor is the need plus `START_FREE_SPACE_FLOOR` (256 MiB); the aim
 is the need plus `SPACE_LOW_BYTES` (2 GiB), never less than the floor (`spaceFloorBytes` and
-`spaceAimBytes` override them; only tests do). Free space at or above the aim, or unreadable, lets
+`spaceAimBytes` override them; only tests do, except that a backup prepared for download passes a
+floor of 2 GiB). Free space at or above the aim, or unreadable, lets
 the run through. Otherwise, if free space plus the size of every deletable archive is under the
 floor, the run deletes nothing and is refused `backup.staging_space_low` with `neededBytes` (the
 floor) and `availableBytes`. If not, it deletes toward the aim when the sum reaches it, else toward
@@ -6108,7 +6109,8 @@ the last reading is under the floor, as it is after the last deletion. A reading
 taken lets the run through. A stop (the run's signal) ends the step with the stop itself.
 
 **The second check.** After the copy, the run refuses (deleting nothing) when free space is under
-the copy's own size, as before. After encrypting, when at least one local destination is counted
+the copy's own size, as before. A backup prepared for download also needs its 2 GiB floor on top,
+there and while it is packed (`keepingFree`). After encrypting, when at least one local destination is counted
 as on the disk, the same room step runs again with the encrypted file's real size once per such
 destination.
 
