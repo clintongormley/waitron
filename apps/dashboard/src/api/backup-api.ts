@@ -120,7 +120,9 @@ export interface StreamSupervisorStatus {
 /** LOCAL copy of `@waitron/stream`'s `StreamView`: a supervisor's status; a copy whose
  * settings are stored but that has no supervisor, with why; or plain off. */
 export type StreamStatusView = (
-  StreamSupervisorStatus | { state: "off"; reason: string; stateSince: string } | { state: "off" }
+  | StreamSupervisorStatus
+  | { state: "off"; reason: string; stateSince: string; lastConfirmedUploadAt?: string }
+  | { state: "off" }
 ) & { toSpare?: true };
 /** LOCAL copy of `LoadFailureDetail` (`apps/server/src/backup-settings-evidence.ts`). */
 export type BackupLoadFailureDetail = { reason: string } | { keyVersion: number } | { min: number };
