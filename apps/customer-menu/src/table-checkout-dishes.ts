@@ -19,6 +19,7 @@ type PayBill = Pick<Bill, "setMenus" | "total" | "discount" | "owed"> & {
 };
 type Row = ReturnType<typeof dishRows>[number];
 
+export const dishRowId = (row: Row) => (row.kind === "line" ? row.group.lineId : row.menu.id);
 const dishesOf = (row: Row) => (row.kind === "line" ? [row.group] : row.dishes);
 const allMine = (row: Row) => dishesOf(row).every((dish) => dish.mine && dish.money === "owed");
 const pickKey = (dish: Dish) => dish.setMenu ?? dish.lineId;

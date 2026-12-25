@@ -6088,7 +6088,7 @@ it("reload resumes the same payment and Back stops only this table checkout", as
 });
 
 const returns = ["paid", "waiting", "part", "last amount", "refunded", "stopped", "my dishes"];
-it.each(returns)("returns from the card page once (%s)", async (state) => {
+it.each([...returns, "box figure"])("returns from the card page once (%s)", async (state) => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   onTestFinished(() => {
     vi.useRealTimers();
@@ -6109,8 +6109,9 @@ it.each(returns)("returns from the card page once (%s)", async (state) => {
       sessionStorage.removeItem(key);
   });
   let scans = 0;
-  const dishes = state === "my dishes";
-  let taken = dishes;
+  const dishes = state === "my dishes" || state === "box figure";
+  let taken = state === "my dishes";
+  let boxToBill = "";
   let refused = "";
   let reads = 0;
   const part = dishes || state === "part";
@@ -6127,6 +6128,8 @@ it.each(returns)("returns from the card page once (%s)", async (state) => {
     setMenu: null as string | null,
   };
   const water = { ...soup, lineId: "water", name: "Water", price: "3.50", mine: false };
+  const tea = { ...water, lineId: "tea", name: "Tea" };
+  const others = state === "box figure" ? [water, tea] : [water];
   const result = part || state === "last amount" ? "paid" : state;
   let tips = true;
   let owed = "6.00";
@@ -6163,7 +6166,12 @@ it.each(returns)("returns from the card page once (%s)", async (state) => {
         owed = "8.00";
         return Response.json({ error: { code: "payment.amount_changed" } }, { status: 409 });
       }
-      charges.push((JSON.parse(String(init?.body)) as { table: unknown }).table);
+      const { table } = JSON.parse(String(init?.body)) as { table: { toBill: string } };
+      if (boxToBill && table.toBill !== boxToBill) {
+        const error = { code: "payment.amount_changed", params: { toBill: boxToBill, owed } };
+        return Response.json({ error }, { status: 409 });
+      }
+      charges.push(table);
       return Response.json({ payment: { paymentId, state: "waiting", payUrl: "#en/card" } });
     }
     reads++;
@@ -6177,7 +6185,7 @@ it.each(returns)("returns from the card page once (%s)", async (state) => {
         ...label,
         ...emptyBill,
         courses: dishes
-          ? [{ name: "Lunch", after: null, dishes: charges.length ? [water] : [soup, water] }]
+          ? [{ name: "Lunch", after: null, dishes: charges.length ? [water] : [soup, ...others] }]
           : [],
         tips: tips ? { percents: [10] } : null,
         payments: charges.length ? [{ paymentId, state: result }] : [],
@@ -6203,7 +6211,47 @@ it.each(returns)("returns from the card page once (%s)", async (state) => {
   await page.getByRole("tab", { name: "Our order" }).click();
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await button("Pay €6.00").click();
-  if (dishes) {
+  if (state === "box figure") {
+    await button("Choose dishes").click();
+    const soupTick = page.getByRole("checkbox", { name: /Soup/ });
+    const waterTick = page.getByRole("checkbox", { name: /Water/ });
+    await waterTick.dblClick();
+    soup.money = "paid";
+    await vi.advanceTimersByTimeAsync(10000);
+    await expect.poll(() => soupTick.query()).toBeNull();
+    expect(waterTick.element().matches(":focus")).toBe(true);
+    soup.money = "owed";
+    soup.price = "3.00";
+    await vi.advanceTimersByTimeAsync(10000);
+    await soupTick.click();
+    await button("Continue €3.00").click();
+    await page.getByRole("button", { name: /10%/ }).click();
+    await page.getByRole("textbox", { name: "Email, for your receipt" }).fill("a@example.org");
+    await button("Choose dishes").click();
+    boxToBill = "2.50";
+    const refuse = async (estimate: string, withTip: string) => {
+      await button("Continue " + estimate).click();
+      await button("Pay " + withTip).click();
+      await expect.element(page.getByText("The amount due has changed.")).toBeVisible();
+      await expect.poll(() => reads).toBeGreaterThan(0);
+      await vi.advanceTimersByTimeAsync(10000);
+      await button("Continue €2.50").click({ timeout: 1500 });
+      await expect.element(page.getByRole("heading", { name: "€2.50" })).toBeVisible();
+      await expect.element(button("Pay €2.75")).toBeEnabled();
+      await button("Choose dishes").click();
+    };
+    await refuse("€3.00", "€3.30");
+    await waterTick.dblClick();
+    await refuse("€3.00", "€3.30");
+    soup.price = "3.20";
+    await vi.advanceTimersByTimeAsync(10000);
+    await refuse("€3.20", "€3.52");
+    await button("Continue €2.50").click();
+    await button("No").click();
+    await button("Pay €2.50").click();
+    const what = { kind: "dishes", lines: [{ lineId: "soup", quantity: 1 }] };
+    await expect.poll(() => charges).toMatchObject([{ what, toBill: "2.50", tip: "0.00" }]);
+  } else if (dishes) {
     await button("Choose dishes").click({ timeout: 1200 });
     await expect
       .element(page.getByRole("group", { name: "Choose dishes" }), { timeout: 1000 })
@@ -6274,6 +6322,7 @@ it.each(returns)("returns from the card page once (%s)", async (state) => {
     await page.getByRole("textbox", { name: "Email, for your receipt" }).fill("a@example.org");
     for (const [code, sentence] of [
       ["bill.payment_in_progress", "Another payment is in progress."],
+      ["payment.in_progress", "Another payment is in progress."],
       ["request.invalid", "Request unsuccessful, please try again."],
       ["set_menu.moves_with_set_menu", "You can no longer pay for a dish you chose."],
     ]) {

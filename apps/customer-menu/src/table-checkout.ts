@@ -14,10 +14,12 @@ import {
 import { paymentStatusText } from "@waitron/ui/src/bill-money/part-paid.js";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
 import { createRef, ref } from "lit/directives/ref.js";
+import { repeat } from "lit/directives/repeat.js";
 import { html, nothing } from "lit";
 import { postCollection, readPayment, type PaymentStatus } from "./collection-checkout.js";
 import {
   chosenDishes,
+  dishRowId,
   dishRows,
   guestDishRow,
   keepPicks,
@@ -42,6 +44,7 @@ const keepsChoices: Record<string, string> = {
   "payment.amount_changed": "payment.amount_changed",
   "payment.dishes_taken": "payment.dishes_taken",
   "bill.payment_in_progress": "payment.in_progress",
+  "payment.in_progress": "payment.in_progress",
   "set_menu.moves_with_set_menu": "payment.dishes_taken",
   "request.invalid": "request.invalid",
 };
@@ -53,6 +56,8 @@ export class TableCheckout {
   private latest?: GuestTable;
   private kind?: "amount" | "everything" | "mine" | "dishes";
   private picks?: Map<string, number>;
+  /** What the box says the picked dishes come to, once it has refused this page's own figure. */
+  private boxToBill?: string;
   private picking = false;
   private checked?: { amount: boolean; tip: boolean; email: boolean };
   private balanceChanged = false;
@@ -103,7 +108,9 @@ export class TableCheckout {
         if (!response.ok) {
           if (!stop && [400, 401, 409, 410].includes(response.status)) {
             this.refusedBill = attempt.billId;
-            const { error } = (await response.json()) as { error: { code: string } };
+            const { error } = (await response.json()) as {
+              error: { code: string; params?: { toBill?: string } };
+            };
             const kept = keepsChoices[error.code];
             const code =
               error.code === "order.payment_in_flight"
@@ -113,6 +120,7 @@ export class TableCheckout {
               sessionStorage.removeItem(this.key);
               this.attempt = undefined;
               this.picking = !!this.picks;
+              this.boxToBill = error.params?.toBill ?? this.boxToBill;
               this.billChanged(this.latest);
               this.reload();
             } else this.clear();
@@ -169,7 +177,7 @@ export class TableCheckout {
     });
     this.attempt = this.bill = undefined;
     this.kind = undefined;
-    this.picks = undefined;
+    this.picks = this.boxToBill = undefined;
     this.picking = false;
     this.checked = undefined;
     this.balanceChanged = false;
@@ -214,11 +222,9 @@ export class TableCheckout {
           const lost = [...this.picks].some(([key, count]) => retained.get(key) !== count);
           this.picks = retained;
           const after = chosenDishes(bill, retained);
-          if (
-            before?.toBill !== after?.toBill ||
-            lost ||
-            Number(after?.toBill) > Number(bill.owed)
-          ) {
+          const changed = lost || before?.toBill !== after?.toBill;
+          if (changed) this.boxToBill = undefined;
+          if (changed || Number(this.boxToBill ?? after?.toBill) > Number(bill.owed)) {
             this.picking = true;
             if (lost) this.failure = "pay.payment.dishes_taken";
             else if (this.failure !== "pay.payment.dishes_taken")
@@ -308,7 +314,7 @@ export class TableCheckout {
     const picks = this.picks;
     const selection = picks && bill ? chosenDishes(bill, picks) : null;
     const amount = picks
-      ? (selection?.toBill ?? null)
+      ? (this.boxToBill ?? selection?.toBill ?? null)
       : this.kind === "amount"
         ? typedMoney(this.input)
         : (bill?.owed ?? null);
@@ -448,8 +454,8 @@ export class TableCheckout {
                   ? picks
                     ? html`${title(text.chooseDishes!)}
                         <div role="group" aria-label=${text.chooseDishes}>
-                          ${rows.map((row) => {
-                            const id = row.kind === "line" ? row.group.lineId : row.menu.id;
+                          ${repeat(rows, dishRowId, (row) => {
+                            const id = dishRowId(row);
                             return guestDishRow(
                               row,
                               picks.get(id) ?? 0,
@@ -457,6 +463,7 @@ export class TableCheckout {
                               (count) => {
                                 if (count) picks.set(id, count);
                                 else picks.delete(id);
+                                this.boxToBill = undefined;
                                 this.failure = "";
                                 this.update();
                               },
