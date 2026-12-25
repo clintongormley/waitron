@@ -397,8 +397,9 @@ export function createCloudClientSignIn({
           if (state.setupOnly) await writeState(undefined);
           return;
         }
-        if (!state.setupAdmin) return;
+        if (!state.setupAdmin && !state.attempt?.accountEmail) return;
         delete state.setupAdmin;
+        delete state.attempt?.accountEmail;
         await writeState(state);
       });
     },

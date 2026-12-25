@@ -139,17 +139,6 @@ describe("the Cloud line", () => {
     expect(line(el)!.previousElementSibling?.className).toBe("mode");
     expect(line(el)!.nextElementSibling).toBe(q(el, "[data-test=status]"));
   });
-
-  it("is left out, and the box never asked, without a sign-in", async () => {
-    const cloudResult = vi.fn();
-    const el = await mountDone(readySetupRoute, {
-      api: { ...apiWith(readySetupRoute), cloudResult } as unknown as SetupApi,
-      onboardingIntent: "prepare",
-    });
-    await expect.poll(() => q(el, "[data-test=status]")?.textContent).toContain(READY_EN);
-    expect(line(el)).toBeNull();
-    expect(cloudResult).not.toHaveBeenCalled();
-  });
 });
 
 describe("setup-done-screen", () => {

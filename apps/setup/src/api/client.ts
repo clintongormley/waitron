@@ -135,7 +135,7 @@ export type CloudStaffEmailStatus = "available" | "unavailable" | "expired";
 
 export interface ProvisionBody {
   demoCloudSignIn?: true;
-  /** Without it a Prepare box never connects to the account that signed in. */
+  /** Without it, saving a Prepare venue does not connect the account that signed in. */
   prepareCloudSignIn?: true;
   demoVenueNameSource?: "automatic" | "custom";
   registeredAddress?: RegisteredAddressDraft;

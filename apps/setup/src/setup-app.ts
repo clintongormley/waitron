@@ -768,21 +768,21 @@ export class SetupApp extends LitElement {
     void this.leave.coordinator.request({
       scopes: [owner],
       reason: "navigation",
-      proceed: () => void this.#switchCloudAccount(),
+      proceed: () => void this.#switchCloudAccount(owner),
     });
   }
 
-  async #switchCloudAccount(): Promise<void> {
+  async #switchCloudAccount(owner: Element): Promise<void> {
     if (!this.#cloudSignInTab) return;
     // Taken off the page before the press is sent: the box may drop the sign-in and still not answer.
     sessionStorage.removeItem("waitron-setup-cloud-signed-in");
     this.#loadCloudAccount();
     this.otherCloudAccount = true;
-    const isCurrent = () => this.isConnected && this.screen === "venue";
+    this.#cloudOfferedAfterAdmin = false;
     try {
-      await this.#startCloudSignIn(isCurrent);
+      await this.#startCloudSignIn(() => owner.isConnected);
     } catch {
-      if (!isCurrent()) return;
+      if (!owner.isConnected) return;
       this.#goto("cloud-sign-in");
       this.cloudSignInFailure = "error";
     }
@@ -2209,7 +2209,7 @@ export class SetupApp extends LitElement {
       if (!this.isConnected || generation !== this.#rootGeneration) return;
       this.#rootBaseline = submitted;
       this.#rootScope?.commit(submitted);
-      this.cloudSignedIn = this.#cloudSignInTab !== undefined;
+      this.cloudSignedIn = submitted.mode !== "live" && this.#cloudSignInTab !== undefined;
       if (cloudSignInTab) sessionStorage.removeItem("waitron-setup-cloud-signed-in");
       sessionStorage.removeItem("waitron-setup-cloud-return");
       this.recoveryPackPdf = result.recoveryPackPdf;

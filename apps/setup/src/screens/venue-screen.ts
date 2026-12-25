@@ -1040,7 +1040,7 @@ export class SetupVenueScreen extends LitElement {
   }
 
   @property({ type: Boolean }) cloudSignedIn = false;
-  /** The account Cloud named, never the administrator's address. */
+  /** The account Cloud named; not filled in from the administrator's details. */
   @property() cloudAccountEmail?: string;
 
   @property({ type: Boolean }) certificateBeforeVenue = false;

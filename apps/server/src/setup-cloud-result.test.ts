@@ -62,7 +62,7 @@ it("only reads, and is never kept by a browser", async () => {
   expect((await ask(false, "POST")).status).toBe(404);
 });
 
-it("answers nothing to a request from outside the venue's network", async () => {
+it("answers nothing through remote staff access", async () => {
   const status = vi.fn();
   const { ask } = box({ connection: { status } });
   const answer = await ask(true);

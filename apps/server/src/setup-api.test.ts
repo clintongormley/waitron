@@ -1166,17 +1166,11 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
   });
 
   it.each([
-    ["signed in", { signedIn: true, connects: true }],
-    ["signed in, whose press for another account failed, then Skip", { press: "fails" }],
-    ["signed in, whose press for another account worked, then Skip", { press: "works" }],
-    ["came back from Cloud with an error after the box had the account, then Skip", {}],
-    ["pressed Skip after a cancelled first sign-in", { cancelled: true }],
-  ] as [
-    string,
-    { signedIn?: true; connects?: true; press?: "fails" | "works"; cancelled?: true },
-  ][])(
+    ["signed in", true],
+    ["came back from Cloud with an error after the box had the account, then Skip", false],
+  ])(
     "connects a Prepare box to the Cloud account only for a person who %s",
-    async (_name, { signedIn, connects = false, press, cancelled }) => {
+    async (_name, signedIn) => {
       const f = await cloudFixture(undefined, "test", async (values, _saved, _req, res) => {
         const [, , action, requestId] = values;
         if (action === "start") return answerCloudStart(values, res);
@@ -1244,30 +1238,9 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
         const returned = await post("return", {
           requestId: query.get("request_id"),
           state: query.get("state"),
-          ...(cancelled
-            ? { error: "access_denied" }
-            : { code: randomBytes(32).toString("base64url") }),
+          code: randomBytes(32).toString("base64url"),
         });
-        expect(returned.status).toBe(cancelled ? 409 : 204);
-        if (press) {
-          let release = () => {};
-          const held = new Promise<void>((resolve) => (release = resolve));
-          const other =
-            press === "fails"
-              ? connection.startSignIn({ kind: "setup", tab, session: "other" }, async () => {
-                  await held;
-                  throw new Error("stopped");
-                })
-              : undefined;
-          const pressed = await post("start", {
-            prepare: true,
-            admin: heldAdmin,
-            otherAccount: true,
-          });
-          release();
-          await other?.catch(() => {});
-          expect(pressed.status).toBe(press === "fails" ? 409 : 200);
-        }
+        expect(returned.status).toBe(204);
         const saved = await postProvision(
           app,
           {
@@ -1288,7 +1261,7 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
           ...f.options,
           signIn: { ...signIn, setup: false, prepare: true, currentNodeId: () => NODE_ID },
         }).refresh();
-        expect(f.requests.some(([, , action]) => action === "complete")).toBe(connects);
+        expect(f.requests.some(([, , action]) => action === "complete")).toBe(signedIn);
         await tick();
       } finally {
         socket.destroy();

@@ -1126,16 +1126,28 @@ it("asks before another account drops venue details typed on the page", async ()
   expect(part("name")).toHaveProperty("value", "Bar");
 });
 
-it("shows Cloud's step again when another account could not be asked for", async () => {
+it("ignores a late answer about another account once the person has left the venue page", async () => {
+  let answer!: (response: Response) => void;
   const { part, screen, starts } = await openSignedInVenue({
-    start: () => new Response(null, { status: 503 }),
+    start: () => new Promise<Response>((resolve) => (answer = resolve)),
   });
   await expect.poll(() => part("cloud-account")).not.toBeNull();
   await userEvent.click(part("other-cloud-account")!);
-  await expect
-    .poll(() => screen("cloud-sign-in")?.shadowRoot?.querySelector("[role=alert]")?.textContent)
-    .toBe("Cloud sign-in didn’t finish.");
-  expect(starts()).toHaveLength(1);
+  await expect.poll(() => starts().length).toBe(1);
+  dispatchSetupGoto(screen("venue")!, "admin");
+  await expect.poll(() => screen("admin")).not.toBeNull();
+  dispatchSetupPatch(screen("admin")!, { venue: { admin: venue.admin } });
+  dispatchSetupGoto(screen("admin")!, "venue");
+  await expect.poll(() => screen("cloud-sign-in")).not.toBeNull();
+  dispatchSetupGoto(screen("cloud-sign-in")!, "venue");
+  await expect.poll(() => screen("venue")).not.toBeNull();
+  answer(Response.json({ authorizationUrl: "#cloud" }));
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(location.hash).toBe("");
+  expect((app as unknown as { draft: unknown }).draft).toHaveProperty(
+    "venue.admin.password",
+    venue.admin.password,
+  );
 });
 
 it("keeps asking for another account after a failed press, until the box no longer holds the sign-in", async () => {
@@ -1146,12 +1158,14 @@ it("keeps asking for another account after a failed press, until the box no long
   });
   await expect.poll(() => part("cloud-account")).not.toBeNull();
   await userEvent.click(part("other-cloud-account")!);
-  await expect.poll(() => screen("cloud-sign-in")).not.toBeNull();
-  const step = () => screen("cloud-sign-in")!.shadowRoot!;
+  const step = () => screen("cloud-sign-in")?.shadowRoot;
+  await expect
+    .poll(() => step()?.querySelector("[role=alert]")?.textContent)
+    .toBe("Cloud sign-in didn’t finish.");
   for (const presses of [2, 3]) {
-    await userEvent.click(step().querySelector("[data-test=sign-in]")!);
+    await userEvent.click(step()!.querySelector("[data-test=sign-in]")!);
     await expect.poll(() => starts().length).toBe(presses);
-    await expect.poll(() => step().querySelector("[role=alert]")).toBeTruthy();
+    await expect.poll(() => step()!.querySelector("[role=alert]")).toBeTruthy();
   }
   expect(starts().map(({ body }) => (body as { otherAccount?: true }).otherAccount)).toEqual([
     true,
@@ -1165,11 +1179,13 @@ it.each([
   ["signed in and then pressed Skip", false],
   ["came back from Cloud without signing in", false],
   ["came back from Cloud with an error", false],
+  ["signed in for a development Live venue", false],
 ])("says on the last page whether the box connected only to who %s", async (arrival, told) => {
+  const live = arrival.includes("Live");
   sessionStorage.setItem("waitron-setup-cloud-tab", tab);
   sessionStorage.setItem(
     "waitron-setup-cloud-return",
-    JSON.stringify({ mode: "prepare", locale: "en", admin: adminDisplay, venue }),
+    JSON.stringify({ mode: live ? "live" : "prepare", locale: "en", admin: adminDisplay, venue }),
   );
   sessionStorage.setItem(
     "waitron-setup-cloud-result",
@@ -1187,6 +1203,7 @@ it.each([
           environment: "preproduction",
           needs: ["venue"],
           cloudSignInAvailable: true,
+          developmentMode: live,
         });
       if (path === "/setup-api/provision")
         return Response.json({ provisioned: true, restarting: true });
@@ -1203,7 +1220,7 @@ it.each([
     await expect.poll(() => screen("venue")).not.toBeNull();
     dispatchSetupGoto(screen("venue")!, "cloud-sign-in");
   }
-  if (!told) {
+  if (!told && !live) {
     await expect.poll(() => screen("cloud-sign-in")).not.toBeNull();
     dispatchSetupGoto(screen("cloud-sign-in")!, "venue");
   }

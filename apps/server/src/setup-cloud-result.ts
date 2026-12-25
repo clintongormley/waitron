@@ -7,7 +7,8 @@ const TIME_TO_CONNECT_MS = 120_000;
 
 /**
  * Tells setup's last page, still open while the box restarts with its venue, whether the box has
- * connected to Cloud. It needs no sign-in, so it says nothing else, and only on the venue's network.
+ * connected to Cloud. It needs no sign-in, so it says nothing else, and it refuses remote staff
+ * access.
  */
 export function mountSetupCloudResult(
   app: Hono,

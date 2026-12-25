@@ -65,7 +65,8 @@ si puedes exportar informes.
 
 En **Prepara tu restaurante**, inicia sesión en Waitron Cloud. Si el paso de correo ofrece **Enviar el correo
 del personal a través de Waitron Cloud**, marca esa opción, deja el servidor de correo en blanco y
-continúa. Cuando el servidor se reinicie y se conecte, Cloud podrá enviar invitaciones al personal, correos para restablecer contraseñas y códigos de cambio de correo.
+continúa. Cuando el servidor se reinicie y se conecte, Cloud podrá enviar invitaciones
+al personal, correos para restablecer contraseñas y códigos de cambio de correo.
 La última página de la configuración dice si el servidor se ha conectado.
 
 Si el servidor no ha podido comprobar el correo del personal en Cloud, pulsa **Volver a intentar**.

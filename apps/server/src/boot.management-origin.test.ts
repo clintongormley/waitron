@@ -210,28 +210,6 @@ describe("the card-provider notice in the running server", () => {
     );
   });
 
-  it.each([
-    ["prepare", "preproduction", true],
-    ["demo", "preproduction", true],
-    ["live", "dev", false],
-  ] as const)(
-    "answers setup's last page about Cloud on a %s box on %s: %s",
-    async (intent, environment, answers) => {
-      await withServer(
-        {
-          WAITRON_ENV: environment,
-          WAITRON_ONBOARDING_INTENT: intent,
-          WAITRON_CLOUD_ORIGIN: "https://cloud.example.test",
-        },
-        async () => {
-          const response = await fetch(url("/setup-api/cloud/result"));
-          if (answers) expect(await response.json()).toEqual({ connected: "not_yet" });
-          else expect(response.headers.get("content-type")).not.toContain("json");
-        },
-      );
-    },
-  );
-
   it("starts a Prepare box with the simulator", async () => {
     await withServer({ WAITRON_ONBOARDING_INTENT: "prepare" }, async ({ venue }) => {
       const response = await fetch(url("/management-api/session/me"), {
@@ -338,6 +316,30 @@ it("offers a local download without a Cloud report preview on an unlinked box", 
     },
     async () => {
       cookie = await cashierCookie();
+    },
+  );
+});
+
+describe("setup's last page asking the running server about Cloud", () => {
+  it.each([
+    ["prepare", "preproduction", true],
+    ["demo", "preproduction", true],
+    ["live", "dev", false],
+  ] as const)(
+    "answers setup's last page about Cloud on a %s box on %s: %s",
+    async (intent, environment, answers) => {
+      await withServer(
+        {
+          WAITRON_ENV: environment,
+          WAITRON_ONBOARDING_INTENT: intent,
+          WAITRON_CLOUD_ORIGIN: "https://cloud.example.test",
+        },
+        async () => {
+          const response = await fetch(url("/setup-api/cloud/result"));
+          if (answers) expect(await response.json()).toEqual({ connected: "not_yet" });
+          else expect(response.status).toBe(404);
+        },
+      );
     },
   );
 });

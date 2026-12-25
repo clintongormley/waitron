@@ -897,20 +897,52 @@ it("names the account when Cloud's answer to the return was lost", async () => {
   }
 });
 
-it.each([undefined, null, 7, "", "not an address", "a@" + "b".repeat(320)])(
-  "signs in without an account name when Cloud sends %j",
-  async (sent) => {
-    const f = await installedSignInFixture(true, true);
-    try {
-      f.nameAccount(sent);
-      const binding = { ...f.binding, kind: "setup" } as const;
-      await signIn(f, f.client(), binding);
-      expect(await f.client().setupStaffEmailStatus(binding)).toEqual({ status: "available" });
-    } finally {
-      await f.close();
-    }
-  },
-);
+it.each([
+  undefined,
+  null,
+  7,
+  "",
+  "not an address",
+  "a@" + "b".repeat(320),
+  "ana\u0000@cloud.example.test",
+  "ana@\u202ecloud.example.test",
+])("signs in without an account name when Cloud sends %j", async (sent) => {
+  const f = await installedSignInFixture(true, true);
+  try {
+    f.nameAccount(sent);
+    const binding = { ...f.binding, kind: "setup" } as const;
+    await signIn(f, f.client(), binding);
+    expect(await f.client().setupStaffEmailStatus(binding)).toEqual({ status: "available" });
+  } finally {
+    await f.close();
+  }
+});
+
+it("drops the account's address with the administrator's details, and stays readable with a bad one", async () => {
+  const f = await installedSignInFixture(true, true);
+  try {
+    f.nameAccount("owner@cloud.example.test");
+    const path = join(f.stateDir, "cloud/connection.json");
+    const setup = f.client();
+    const binding = { ...f.binding, kind: "setup" } as const;
+    await signIn(f, setup, binding);
+    const saved = JSON.parse(await readFile(path, "utf8"));
+    expect(saved.attempt.accountEmail).toBe("owner@cloud.example.test");
+    saved.attempt.accountEmail = "not an address";
+    await writeFile(path, JSON.stringify(saved));
+    expect(await setup.setupStaffEmailStatus(binding)).toMatchObject({ status: "available" });
+    await setup.clearSetupAdmin();
+    const attempt = { ...saved.attempt };
+    delete attempt.accountEmail;
+    delete saved.setupAdmin;
+    expect(JSON.parse(await readFile(path, "utf8"))).toEqual({ ...saved, attempt });
+    await writeFile(path, JSON.stringify(saved));
+    await setup.clearSetupAdmin();
+    expect(JSON.parse(await readFile(path, "utf8"))).toEqual({ ...saved, attempt });
+  } finally {
+    await f.close();
+  }
+});
 
 it("starts again for another account with the same key and administrator, and a new request", async () => {
   const f = await installedSignInFixture(true, true, true);

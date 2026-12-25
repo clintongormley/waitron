@@ -65,7 +65,9 @@ i **Imprimeix les vendes per categoria** o, si pots exportar informes, tria **De
 
 A **Prepara el teu restaurant**, inicia sessió a Waitron Cloud. Si el pas del correu ofereix **Envia el
 correu del personal a través de Waitron Cloud**, marca aquesta opció, deixa el servidor de correu en
-blanc i continua. Quan el servidor es reiniciï i es connecti, Cloud podrà enviar invitacions al personal, missatges per restablir la contrasenya i codis per canviar l’adreça electrònica.
+blanc i continua. Quan el servidor es reiniciï i
+es connecti, Cloud podrà enviar invitacions al personal, missatges per restablir la contrasenya i
+codis per canviar l’adreça electrònica.
 L’última pàgina de la configuració diu si el servidor s’ha connectat.
 
 Si el servidor no ha pogut comprovar el correu del personal a Cloud, tria **Torna-ho a provar**.

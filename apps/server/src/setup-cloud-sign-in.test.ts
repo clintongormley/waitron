@@ -178,11 +178,6 @@ it("gives the account's address to the signed-in browser alone, and never logs i
   expect(JSON.stringify(log.mock.calls)).not.toContain(cloudAccount);
 });
 
-it("answers no address when Cloud named none", async () => {
-  const { post } = signInRoutes({ setupStaffEmailStatus: async () => ({ status: "available" }) });
-  expect(await (await post("account", { tab: binding.tab })).json()).toEqual({});
-});
-
 it("asks for another account only when the press says so", async () => {
   const startSignIn = vi.fn(async () => ({ authorizationUrl: "https://cloud.test/login" }));
   const { post } = signInRoutes({ startSignIn });

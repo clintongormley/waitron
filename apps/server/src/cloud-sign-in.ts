@@ -74,7 +74,7 @@ const record = (value: unknown): value is Record<string, unknown> =>
 const instant = (value: unknown): value is string =>
   typeof value === "string" && Number.isFinite(Date.parse(value));
 const accountAddress = (value: unknown): value is string =>
-  typeof value === "string" && value.length <= 254 && /^[^\s@]+@[^\s@]+$/.test(value);
+  typeof value === "string" && value.length <= 254 && /^[^\s@\p{C}]+@[^\s@\p{C}]+$/u.test(value);
 
 function validSetupIntent(value: Record<string, unknown>): boolean {
   return (
@@ -159,7 +159,6 @@ export function readCloudSignInAttempt(value: unknown): Attempt | undefined {
       (value.emailRelayEnabled !== true ||
         value.provisionalRegistration === undefined ||
         (value.publishedNodeId === undefined && value.resumeSetup !== true))) ||
-    (value.accountEmail !== undefined && !accountAddress(value.accountEmail)) ||
     (value.resumeSetup !== undefined && (value.resumeSetup !== true || value.kind !== undefined)) ||
     (value.provisionalRegistration !== undefined &&
       value.kind !== "setup" &&
