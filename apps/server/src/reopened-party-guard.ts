@@ -134,11 +134,7 @@ export async function refuseReopenedBills(
 
 /** Refuses, as `bill.reopened_away`, a new dish on a reopened bill whose own receipt is from before
  * the current trading day; one the day close issued counts on the day the bill was opened. */
-export async function refuseDishOnEarlierReceipt(
-  tx: Transaction,
-  billId: string,
-  now: Date,
-): Promise<void> {
+export async function refuseDishOnEarlierReceipt(tx: Transaction, billId: string): Promise<void> {
   const [bill] = await tx
     .select({
       source: sales.source,
@@ -151,6 +147,6 @@ export async function refuseDishOnEarlierReceipt(
     .where(and(eq(workingOrders.id, billId), isNull(billReopenings.closedAt)));
   if (bill === undefined) return;
   const receiptAt = bill.source === "business_day_close" ? bill.openedAt : null;
-  if (await receivedOnEarlierDay(tx, receiptAt ?? bill.issuedAt, now))
+  if (await receivedOnEarlierDay(tx, receiptAt ?? bill.issuedAt, new Date()))
     throw new AppError("bill.reopened_away", { workingOrderId: billId });
 }
