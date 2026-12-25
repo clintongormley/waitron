@@ -3,26 +3,17 @@ import { setImmediate as nextTurn } from "node:timers/promises";
 import { sql, type SQL } from "drizzle-orm";
 import { subscribeToChanges, type Database } from "@waitron/db";
 import { searchQuestion, searchWords } from "@waitron/shared";
+import { SEARCH_SOURCES as sources } from "./customer-search-sources.js";
+import { visitsOf } from "./customer-search-visits.js";
+import { idSet } from "./find-bill-transactions.js";
 
 const BATCH = 256;
 
-/** A table the list copies words from, one line for each of its rows that has any. */
-interface SearchSource {
-  readonly table: string;
-  /** The column holding the id a line stands for. */
-  readonly id: string;
-  /** What a change to the table calls that id. */
-  readonly namedAs: string;
-  /** Read over one row of the table, each a text or null. */
-  readonly words: readonly SQL[];
-}
-
-const ONLINE_GUESTS: SearchSource = {
-  table: "collection_schedule",
-  id: "order_id",
-  namedAs: "working_orders",
-  words: [sql`name`, sql`email`],
-};
+/** Each other table a source's lines copy words from; without `lines`, the lines say so. */
+const TOUCHES = sources.flatMap(({ touchedBy = [], copies }, index) => [
+  ...touchedBy.map(({ table, lines }) => ({ index, table, lines })),
+  ...(copies === undefined ? [] : [{ index, table: copies.table, lines: undefined }]),
+]);
 
 export type CustomerSearchState = "preparing" | "ready" | "failed";
 
@@ -37,15 +28,32 @@ export interface CustomerSearchList {
   close(): void;
 }
 
+interface Line {
+  /** Its row's number times the count of sources, plus its source's place among them. */
+  readonly key: number;
+  readonly id: string;
+}
+
+/** The first `count` ids of a set, taken out of it. */
+function take(ids: Set<string>, count: number): string[] {
+  const taken = [...ids].slice(0, count);
+  for (const id of taken) ids.delete(id);
+  return taken;
+}
+
 interface Kept {
   readonly memory: DatabaseSync;
   /** For each source, the ids whose words may have changed. */
   readonly noted: readonly Set<string>[];
+  /** For each of `TOUCHES`, the ids of that table's changed rows. */
+  readonly touched: readonly Set<string>[];
   readonly unsubscribe: () => void;
-  readonly put: (key: number, id: string, line: string) => void;
+  readonly put: (key: number, id: string, copied: string | null, line: string) => void;
   readonly remove: (key: number) => void;
   readonly keysOf: (id: string) => number[];
-  readonly holding: (word: string) => string[];
+  /** The lines that copied words from the row `id` of the table their source `copies`. */
+  readonly copiesOf: (id: string) => Line[];
+  readonly holding: (word: string) => Line[];
   ready: boolean;
 }
 
@@ -71,7 +79,6 @@ export function createCustomerSearchList(deps: {
   pause?: () => Promise<unknown>;
 }): CustomerSearchList {
   const { db, callingCode, open = () => new DatabaseSync(":memory:"), pause = nextTurn } = deps;
-  const sources = [ONLINE_GUESTS];
   let kept: Kept | undefined;
   let failed = false;
 
@@ -79,16 +86,18 @@ export function createCustomerSearchList(deps: {
     const memory = open();
     memory.exec(`
       pragma temp_store = memory;
-      create table lines (key integer primary key, id text not null);
+      create table lines (key integer primary key, id text not null, copied text);
       create index lines_id on lines (id);
+      create index lines_copied on lines (copied) where copied is not null;
       create virtual table search_words using fts5(line, tokenize = 'trigram case_sensitive 1');`);
     const removeLine = memory.prepare("delete from lines where key = ?");
     const removeWords = memory.prepare("delete from search_words where rowid = ?");
-    const addLine = memory.prepare("insert into lines (key, id) values (?, ?)");
+    const addLine = memory.prepare("insert into lines (key, id, copied) values (?, ?, ?)");
     const addWords = memory.prepare("insert into search_words (rowid, line) values (?, ?)");
     const keysOf = memory.prepare("select key from lines where id = ?");
+    const copiesOf = memory.prepare("select key, id from lines where copied = ?");
     const holding = memory.prepare(
-      `select id from search_words join lines on key = search_words.rowid
+      `select key, id from search_words join lines on key = search_words.rowid
        where search_words match ?`,
     );
     const remove = (key: number) => {
@@ -96,26 +105,31 @@ export function createCustomerSearchList(deps: {
       removeLine.run(key);
     };
     const noted = sources.map(() => new Set<string>());
+    const touched = TOUCHES.map(() => new Set<string>());
     // Runs inside the saver's own call, so it does nothing that can fail.
-    const unsubscribe = subscribeToChanges(({ resources }) =>
-      sources.forEach(({ table, namedAs }, index) => {
-        if (!resources.some(({ type }) => type === table)) return;
-        for (const { type, id } of resources)
-          if (type === namedAs && id !== undefined) noted[index]!.add(id);
-      }),
-    );
+    const unsubscribe = subscribeToChanges(({ resources }) => {
+      const note = (ids: Set<string>, named: string) => {
+        for (const { type, id } of resources) if (type === named && id !== undefined) ids.add(id);
+      };
+      sources.forEach(({ table, namedAs = table }, index) => {
+        if (resources.some(({ type }) => type === table)) note(noted[index]!, namedAs);
+      });
+      TOUCHES.forEach(({ table }, index) => note(touched[index]!, table));
+    });
     return {
       memory,
       noted,
+      touched,
       unsubscribe,
-      put(key, id, line) {
+      put(key, id, copied, line) {
         remove(key);
-        addLine.run(key, id);
+        addLine.run(key, id, copied);
         addWords.run(key, line);
       },
       remove,
       keysOf: (id) => (keysOf.all(id) as { key: number }[]).map(({ key }) => key),
-      holding: (word) => (holding.all(matchFor(word)) as { id: string }[]).map(({ id }) => id),
+      copiesOf: (id) => copiesOf.all(id) as unknown as Line[],
+      holding: (word) => holding.all(matchFor(word)) as unknown as Line[],
       ready: false,
     };
   }
@@ -133,19 +147,22 @@ export function createCustomerSearchList(deps: {
     list.memory.exec("commit");
   }
 
-  /** Outside every transaction, so it reads what is saved by now and holds up no writer. */
-  function copyRows(list: Kept, index: number, where: SQL): void {
-    const { table, id, words } = sources[index]!;
-    const rows = db.all<{ place: number; id: string; texts: string }>(
-      sql`select rowid as place, ${sql.identifier(id)} as id,
+  /** Outside every transaction, so it reads what is saved by now and holds up no writer. `where`
+   * is over the row's number and the source's own id column. */
+  function copyRows(list: Kept, index: number, where: (place: SQL, id: SQL) => SQL): void {
+    const { table, from = sql.identifier(table), row = table, id, words, copies } = sources[index]!;
+    const place = sql`${sql.identifier(row)}.rowid`;
+    const own = sql`${sql.identifier(row)}.${sql.identifier(id)}`;
+    const rows = db.all<{ place: number; id: string; copied: string | null; texts: string }>(
+      sql`select ${place} as place, ${own} as id, ${copies?.id ?? sql`null`} as copied,
           json_array(${sql.join([...words], sql`, `)}) as texts
-        from ${sql.identifier(table)} where ${where}`,
+        from ${from} where ${where(place, own)}`,
     );
     for (const row of rows) {
       const line = lineOf(JSON.parse(row.texts) as (string | null)[]);
       // SQLite's own row number, which an in-place VACUUM may change. The server never runs one,
       // only VACUUM INTO, which writes a copy.
-      if (line !== "") list.put(row.place * sources.length + index, row.id, line);
+      if (line !== "") list.put(row.place * sources.length + index, row.id, row.copied, line);
     }
   }
 
@@ -162,33 +179,56 @@ export function createCustomerSearchList(deps: {
             (select rowid from ${name} where rowid > ${after} order by rowid limit ${BATCH})`,
         )?.place;
         if (last == null) break;
-        write(list, () => copyRows(list, index, sql`rowid > ${after} and rowid <= ${last}`));
+        write(list, () =>
+          copyRows(list, index, (place) => sql`${place} > ${after} and ${place} <= ${last}`),
+        );
         after = last;
       }
     }
     return true;
   }
 
+  /** Notes the lines that copy words from the other tables' changed rows; false when there were none. */
+  function noteTouched(list: Kept): boolean {
+    const place = list.touched.findIndex((ids) => ids.size > 0);
+    if (place === -1) return false;
+    const { index, lines } = TOUCHES[place]!;
+    const ids = take(list.touched[place]!, BATCH);
+    const touched =
+      lines === undefined
+        ? ids.flatMap(list.copiesOf).filter(({ key }) => key % sources.length === index)
+        : db.all<{ id: string }>(lines(idSet(ids)));
+    for (const { id } of touched) list.noted[index]!.add(id);
+    return true;
+  }
+
   /** False when it was told to stop while rows were still noted. */
   async function catchUp(list: Kept, goOn: () => boolean): Promise<boolean> {
     for (;;) {
+      while (noteTouched(list));
       const index = list.noted.findIndex((ids) => ids.size > 0);
       if (index === -1) return true;
-      const noted = list.noted[index]!;
-      const ids = [...noted].slice(0, BATCH);
-      for (const id of ids) noted.delete(id);
+      const ids = take(list.noted[index]!, BATCH);
       write(list, () => {
         for (const id of ids)
           for (const key of list.keysOf(id)) if (key % sources.length === index) list.remove(key);
-        const named = sql.join(
-          ids.map((id) => sql`${id}`),
-          sql`, `,
-        );
-        copyRows(list, index, sql`${sql.identifier(sources[index]!.id)} in (${named})`);
+        copyRows(list, index, (_, id) => sql`${id} in ${idSet(ids)}`);
       });
       await pause();
       if (!goOn()) return false;
     }
+  }
+
+  /** The visits the lines belong to, by the links saved at this moment. */
+  function visitsWith(lines: readonly Line[]): string[] {
+    const orders = sources.flatMap((source, index) => {
+      const ids = lines.filter(({ key }) => key % sources.length === index).map(({ id }) => id);
+      return ids.length === 0 ? [] : [source.orders(idSet(ids))];
+    });
+    if (orders.length === 0) return [];
+    return db
+      .all<{ id: string }>(visitsOf(sql`(${sql.join(orders, sql` union `)})`))
+      .map(({ id }) => id);
   }
 
   function match(list: Kept, text: string): string[] {
@@ -196,12 +236,12 @@ export function createCustomerSearchList(deps: {
       const held = phone === undefined ? [] : list.holding(phone);
       return held.length > 0 ? [held] : words.map(list.holding);
     });
-    const [first = [], ...others] = found.map((ids) => new Set(ids));
+    const [first = [], ...others] = found.map((lines) => new Set(visitsWith(lines)));
     return [...first].filter((id) => others.every((ids) => ids.has(id)));
   }
 
   return {
-    tables: sources.map(({ table }) => table),
+    tables: [...new Set([...sources, ...TOUCHES].map(({ table }) => table))],
     state: () => (kept?.ready ? "ready" : kept === undefined && failed ? "failed" : "preparing"),
     async refresh(signal) {
       let list = kept;

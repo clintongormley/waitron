@@ -1,5 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 import { eq } from "drizzle-orm";
+import { expect, onTestFinished } from "vitest";
 import {
   collectionSchedule,
   CORE_CHANGE_SOURCES,
@@ -25,11 +26,22 @@ export function moment() {
   return { reached, come };
 }
 
-export async function addGuest(tx: Transaction, name: string, email = "guest@example.org") {
+export async function addGuest(tx: Transaction, name: string, email?: string) {
   const { id } = await seedWorkingOrder(tx);
+  await guestOf(tx, id, name, email);
+  return id;
+}
+
+/** Gives an order an online guest. */
+export async function guestOf(
+  tx: Transaction,
+  orderId: string,
+  name: string,
+  email = "guest@example.org",
+) {
   const at = "2026-12-23T12:30:00.000Z";
   await tx.insert(collectionSchedule).values({
-    orderId: id,
+    orderId,
     wantedAt: at,
     countedAt: at,
     prepareAt: at,
@@ -37,7 +49,6 @@ export async function addGuest(tx: Transaction, name: string, email = "guest@exa
     email,
     language: "en",
   });
-  return id;
 }
 
 export const saveGuest = (db: Database, name: string, email?: string) =>
@@ -89,4 +100,28 @@ export function searchListFor(
       .all();
   };
   return { list, opened, failures, lines };
+}
+
+export const running = () => new AbortController().signal;
+
+export function openList(db: Database, options?: Parameters<typeof searchListFor>[1]) {
+  const held = searchListFor(db, options);
+  onTestFinished(() => held.list.close());
+  return held;
+}
+
+export async function readyList(db: Database, options?: Parameters<typeof searchListFor>[1]) {
+  const held = openList(db, options);
+  await held.list.refresh(running());
+  expect(held.list.state()).toBe("ready");
+  return held;
+}
+
+export async function expectSameWhenBuiltAgain(
+  db: Database,
+  held: ReturnType<typeof searchListFor>,
+) {
+  await held.list.refresh(running());
+  const again = await readyList(db);
+  expect(held.lines()).toEqual(again.lines());
 }

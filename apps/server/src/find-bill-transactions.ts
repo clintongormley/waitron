@@ -310,7 +310,7 @@ type PageKey = {
   amountMatch: TransactionRow["amountMatch"];
 };
 
-const idSet = (ids: readonly unknown[]) =>
+export const idSet = (ids: readonly unknown[]) =>
   sql`(select value from json_each(${JSON.stringify(ids)}))`;
 
 /** The sales issued and the refunds completed within `dates`, and those refunds' sales. The ids are

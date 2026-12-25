@@ -515,5 +515,7 @@ export const CORE_CHANGE_SOURCES: readonly ChangeSource[] = CORE_OWN_CLASSIFICAT
       ? [{ type: "printers", column: "printer_id" }]
       : table === "collection_schedule"
         ? [{ type: "working_orders", column: "order_id" }]
-        : [],
+        : table === "party_tables"
+          ? [{ type: "parties", column: "party_id" }]
+          : [],
 }));

@@ -1,39 +1,27 @@
 import { eq, sql } from "drizzle-orm";
-import { beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { collectionSchedule, withTransaction } from "@waitron/db";
 import { seedVenue, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import * as search from "./testing/customer-search.js";
 import {
   addGuest,
   changeGuest,
   CUSTOMER_SEARCH_VENUE,
   moment,
+  running,
   saveGuest,
   saveManyGuests,
-  searchListFor,
+  type searchListFor,
 } from "./testing/customer-search.js";
 
 const suite = useVenueDb(CUSTOMER_SEARCH_VENUE);
-const running = () => new AbortController().signal;
-
-function openList(options?: Parameters<typeof searchListFor>[1]) {
-  const held = searchListFor(suite.db, options);
-  onTestFinished(() => held.list.close());
-  return held;
-}
-
-async function readyList(options?: Parameters<typeof searchListFor>[1]) {
-  const held = openList(options);
-  await held.list.refresh(running());
-  expect(held.list.state()).toBe("ready");
-  return held;
-}
-
-async function expectSameWhenBuiltAgain(held: ReturnType<typeof searchListFor>) {
-  await held.list.refresh(running());
-  const again = await readyList();
-  expect(held.lines()).toEqual(again.lines());
-}
+const openList = (options?: Parameters<typeof searchListFor>[1]) =>
+  search.openList(suite.db, options);
+const readyList = (options?: Parameters<typeof searchListFor>[1]) =>
+  search.readyList(suite.db, options);
+const expectSameWhenBuiltAgain = (held: ReturnType<typeof searchListFor>) =>
+  search.expectSameWhenBuiltAgain(suite.db, held);
 
 const deleteGuest = (orderId: string) =>
   withTransaction(suite.db, async (tx) => {
