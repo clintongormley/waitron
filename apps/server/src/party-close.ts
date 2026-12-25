@@ -91,6 +91,7 @@ export async function finishTable(
     operatorId: string | null;
     expectedEdits: BillEditExpected[];
     keepCallsAfter?: string;
+    dayCloseAt?: string;
   },
   attendance?: { recorder: AttendanceRecorder },
 ): Promise<{ state: "closed" }> {
@@ -109,7 +110,7 @@ export async function finishTable(
     args.operatorId,
     attendance,
     args.expectedEdits,
-    { keepCallsAfter: args.keepCallsAfter },
+    args,
   );
   await handOverFinishedBills(tx, partyId);
   return closed;

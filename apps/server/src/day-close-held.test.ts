@@ -253,7 +253,13 @@ describe("the day close on a bill with a dish never sent to the kitchen", () => 
     [
       "a table that paid nothing",
       () => heldCroquettes(),
-      { status: "placed", party: "open", dishes: ["Octopus 2000"], filed: [OCTOPUS], overpaid: 0 },
+      {
+        status: "placed",
+        party: "closed",
+        dishes: ["Octopus 2000"],
+        filed: [OCTOPUS],
+        overpaid: 0,
+      },
     ],
     [
       "a table that paid for the sent dish alone",
@@ -313,7 +319,7 @@ describe("the day close on a bill with a dish never sent to the kitchen", () => 
       },
       {
         status: "settled",
-        party: "open",
+        party: "closed",
         dishes: ["Small beer 300"],
         filed: [{ total: 0, vat: ["0.00 + 0.00"] }],
         overpaid: 1700,
@@ -338,7 +344,7 @@ describe("the day close on a bill with a dish never sent to the kitchen", () => 
       },
       {
         status: "placed",
-        party: "open",
+        party: "closed",
         dishes: ["Octopus 1800"],
         filed: [TARTA],
         overpaid: 0,
@@ -433,7 +439,7 @@ describe("the day close on a bill with a dish never sent to the kitchen", () => 
 
     expect(await standing(tabId)).toEqual({
       status: "placed",
-      party: "open",
+      party: "closed",
       dishes: ["Torte 1800"],
       filed: [TARTA],
       overpaid: 0,
@@ -504,14 +510,18 @@ describe("the day close on a bill with a dish never sent to the kitchen", () => 
     ]);
   });
 
-  it("leaves alone an open table that ordered nothing and had its money given back", async () => {
+  it("frees a table that ordered nothing and had its money given back, filing nothing", async () => {
     const { tabId } = await seatedWith(venue());
     await refundCashAsManager(venue(), tabId, await storeCash(venue(), tabId, "5.00"), "5.00");
-    const before = everything();
 
     expect(await (await job()).pass()).toBeNull();
 
-    expect(everything()).toEqual(before);
+    expect(await standing(tabId)).toEqual({
+      status: "abandoned",
+      party: "closed",
+      ...NOTHING,
+      overpaid: 0,
+    });
   });
 
   it("removes the emptied group, saying the day close did it", async () => {

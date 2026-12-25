@@ -50,6 +50,7 @@ import { createDepartment, createServiceZone, setRoutingCell } from "@waitron/ve
 // Imported before anything that reaches till-sale.js: entered first, close-of-day.js binds to the
 // mocked till-sale.js below rather than to the original still loading inside the mock factory.
 import { closeOfDayConfig, issueBillAtClose, type CloseOfDayRule } from "./close-of-day.js";
+import { freeTableAtClose } from "./day-close-finish.js";
 import { readBillEditState } from "./bill-editing.js";
 import { liveKitchenDish } from "./kitchen-ticket-state.js";
 import type { Logger } from "./logger.js";
@@ -168,6 +169,13 @@ function deps() {
 function close(billId: string, at: CloseOfDayRule = rule, log?: Logger) {
   return withTransaction(venue.db, (tx) =>
     issueBillAtClose(tx, { ...deps(), log }, closeOfDayConfig(venue.cfg), billId, at),
+  );
+}
+
+/** Frees the table as the day close does once its bills are done with. */
+async function freeTable(partyId: string) {
+  await withTransaction(venue.db, (tx) =>
+    freeTableAtClose(tx, deps(), closeOfDayConfig(venue.cfg), partyId, rule),
   );
 }
 
@@ -550,7 +558,10 @@ describe("issueBillAtClose", () => {
             ? { payments: mixed ? 2 : 1, applied: 1800, held: 4200 }
             : { payments: 1, applied: 3000, held: 3000 },
         ]);
-        if (party) expect(await partyStateOf(party.partyId)).toBe("closed");
+        if (party) {
+          await freeTable(party.partyId);
+          expect(await partyStateOf(party.partyId)).toBe("closed");
+        }
       }
     },
   );
@@ -723,6 +734,7 @@ describe("issueBillAtClose", () => {
       expect(await close(tabId)).toMatchObject({ kind: "issued" });
       expect(await close(tabId)).toEqual({ kind: "not_due" });
       expect(await statusOf(venue, tabId)).toBe("settled");
+      await freeTable(partyId);
       expect(await partyStateOf(partyId)).toBe("closed");
       const [order] = await venue.db
         .select({ at: workingOrders.settledAt })
@@ -842,6 +854,7 @@ describe("issueBillAtClose", () => {
 
     expect(fiscalRecordCount(venue)).toBe(records);
     expect(await statusOf(venue, party.tabId)).toBe("abandoned");
+    await freeTable(party.partyId);
     expect(await partyStateOf(party.partyId)).toBe("closed");
   });
 
@@ -1062,6 +1075,7 @@ describe("issueBillAtClose", () => {
     expect(countOf(refunds)).toBe(beforeRefunds);
     expect(await venue.db.$count(saleSettlements, eq(saleSettlements.saleId, saleId))).toBe(1);
     expect(await statusOf(venue, tabId)).toBe("settled");
+    await freeTable(partyId);
     expect(await partyStateOf(partyId)).toBe("closed");
     const [order] = await venue.db
       .select({ at: workingOrders.settledAt })
@@ -1075,7 +1089,7 @@ describe("issueBillAtClose", () => {
       where working_order_id = ${tabId}`),
     ).toEqual([{ applied: 5000, tip: 0, held: 1000, tendered: 6000 }]);
     const detail = await inTx(venue, (tx) => readOrderDetail(tx, tabId, "all", false));
-    expect(detail.party).toMatchObject({ closedBy: "Anna", closedAtDayClose: true });
+    expect(detail.party).toMatchObject({ closedBy: null, closedAtDayClose: true });
     expect.soft(detail.payments).toMatchObject([{ applied: "60.00", tip: "0.00" }]);
     const history = await readPaymentsSince(venue.db, { kind: "all" });
     expect.soft(history.find((row) => row.id === payment!.id)).toMatchObject({
@@ -1580,6 +1594,7 @@ describe("issueBillAtClose", () => {
 
       expect(filedOf(venue, party.tabId)).toMatchObject([{ total: 1800, tendered: 1800 }]);
       expect(await overpaidOn(party.tabId)).toBe(1000);
+      await freeTable(party.partyId);
       expect(await partyStateOf(party.partyId)).toBe("closed");
       expect(await onKitchenScreens(party.tabId)).toEqual([]);
       expect(dishAlerts(party.tabId)).toEqual([]);

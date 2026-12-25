@@ -3,6 +3,7 @@ import { eq, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { collectionSchedule, outgoingMail, persons, saveSettings, settings } from "@waitron/db";
 import { receiptLabelsFor } from "@waitron/country-packs";
+import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { computeDailyClose, computeTopSellers } from "@waitron/reporting";
@@ -361,6 +362,16 @@ describe("the day close on a bill left reopened", () => {
 
   it("corrects the last correction when the bill is reopened again", async () => {
     const { partyId, tabId } = await paidThenChanged();
+    // A bill opened the next day keeps the table taken, so a dish can still be sent there.
+    const later = (await nextDayClose()).at.toISOString();
+    await inTx(venue(), (tx) =>
+      seedWorkingOrder(tx, {
+        partyId,
+        billNumber: 2,
+        nodeId: venue().cfg.nodeId,
+        trustedOpenedAt: later,
+      }),
+    );
     await dayClose();
     await reopen(tabId);
     await receipts.sendDish(partyId, tabId);
@@ -1071,7 +1082,7 @@ describe("the day close on dishes moved off a reopened bill", () => {
     expect(ownReceipts(second)).toEqual([{ total: 1000, source: "business_day_close" }]);
   });
 
-  it("leaves an empty bill of a table still open", async () => {
+  it("ends an empty bill of a table still open, and frees the table", async () => {
     const { tabId } = await printedUnpaid();
     await reopen(tabId);
     const empty = await moveToNewBill(tabId);
@@ -1080,7 +1091,8 @@ describe("the day close on dishes moved off a reopened bill", () => {
     await dayClose();
 
     expect(reopeningOf(tabId).how).toBe("day_close");
-    expect(await statusOf(venue(), empty)).toBe("open");
+    expect(await statusOf(venue(), empty)).toBe("abandoned");
+    expect(partyRow(tabId).state).toBe("closed");
   });
 
   it.each([

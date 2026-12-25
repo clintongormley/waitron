@@ -3,20 +3,31 @@ import { eq, sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DAY_CLOSE_REASON, listAdjustmentReasons } from "@waitron/adjustments";
 import {
+  billPayments,
   collectionSchedule,
   readVenueClock,
   ticketItems,
   withTransaction,
   workingOrderLines,
 } from "@waitron/db";
+import { seedNode, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { AppError } from "@waitron/shared";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
+import { closeOfDayConfig } from "./close-of-day.js";
+import { freeTableAtClose } from "./day-close-finish.js";
 import { outstandingBills } from "./overpaid-bills.js";
 import { addDish } from "./testing/added-dish.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
-import { inTx, seatedWith, takeCashContribution } from "./testing/bill-venue.js";
+import {
+  inTx,
+  refundCashAsManager,
+  seatedHeldWith,
+  seatedWith,
+  strandedPending,
+  takeCashContribution,
+} from "./testing/bill-venue.js";
 import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import {
@@ -32,6 +43,8 @@ import {
 import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
 import { setStationsWaitForPass } from "./testing/pass-waiting.js";
 import { payInCash, printBill } from "./testing/split-after-print-fixture.js";
+import { combineParties } from "./testing/table-action-fixture.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
 import { useDepartmentPrinters } from "./testing/venue-printing.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { TORTE } from "./testing/venue-dessert.js";
@@ -458,5 +471,297 @@ describe("a printed, unpaid bill the day close leaves alone", () => {
       await newDayCloseJob(venue(), { at: new Date(at.getTime() + 3 * 86_400_000) }).pass(),
     ).toBeNull();
     expect(leftUnpaid(tabId)).toEqual(LEFT(3000));
+  });
+});
+
+describe("the table of a bill the day close is done with", () => {
+  const partyRow = (partyId: string) =>
+    venue().db.get(sql`select state, closed_at is not null as closed, closed_by as closedBy,
+      closed_at_day_close as atDayClose,
+      (select count(*) from party_tables where party_id = parties.id) as tables
+      from parties where id = ${partyId}`);
+
+  const FREED = { state: "closed", closed: 1, closedBy: null, atDayClose: 1, tables: 0 };
+  const TAKEN = { state: "open", closed: 0, closedBy: null, atDayClose: 0, tables: 1 };
+
+  /** Another bill of the table, with nothing on it, opened at `openedAt`. */
+  const emptyBill = (partyId: string, openedAt: Date) =>
+    inTx(venue(), (tx) =>
+      seedWorkingOrder(tx, {
+        partyId,
+        billNumber: 2,
+        status: "open",
+        nodeId: venue().cfg.nodeId,
+        openedAt: openedAt.toISOString(),
+        trustedOpenedAt: openedAt.toISOString(),
+      }),
+    );
+
+  const openedAt = (billId: string, at: Date) =>
+    venue().db.run(
+      sql`update working_orders set trusted_opened_at = ${at.toISOString()} where id = ${billId}`,
+    );
+
+  /** A table whose 20.00 bill is paid, its receipt left for the day close to issue. */
+  async function paidNotIssued() {
+    const party = await seatedWith(venue(), "Octopus");
+    await storeCash(venue(), party.tabId, "20.00");
+    return party;
+  }
+
+  it.each<[string, () => Promise<{ partyId: string; tabId: string }>, string, unknown[]]>([
+    ["is paid", () => settled.settledCardBill(), "settled", []],
+    ["has nothing ordered", () => seatedWith(venue()), "abandoned", []],
+    [
+      "has only an unsent basket",
+      async () => {
+        const party = await seatedWith(venue());
+        await receipts.draft(party.partyId, party.tabId, advanceVenue.offerFor("Small plate"));
+        return party;
+      },
+      "abandoned",
+      [],
+    ],
+    ["the close left unpaid", () => heldCroquettes(), "placed", LEFT(2000)],
+    ["was printed and left unpaid", () => steps.printedUnpaid(), "placed", LEFT(3000)],
+    ["lost its every dish", () => seatedHeldWith(venue(), "Octopus"), "abandoned", []],
+    [
+      "its advance covers",
+      async () => {
+        const party = await heldCroquettes();
+        await takeCashContribution(venue(), party.tabId, "25.00", true);
+        return party;
+      },
+      "settled",
+      [],
+    ],
+    [
+      "was paid, then a refund left it owing",
+      async () => {
+        const bill = await settled.settledCardBill();
+        expect((await settled.refund(bill.tabId, bill.cardId, "10.00")).status).toBe(200);
+        return bill;
+      },
+      "settled",
+      LEFT(1000),
+    ],
+  ])("is freed, naming nobody, when the bill %s", async (_, setUp, status, left) => {
+    const { partyId, tabId } = await setUp();
+    expect(partyRow(partyId)).toEqual(TAKEN);
+
+    await closeDay();
+
+    expect(partyRow(partyId)).toEqual(FREED);
+    expect(steps.billOf(tabId).status).toBe(status);
+    expect(leftUnpaid(tabId)).toEqual(left);
+    expect(
+      venue().db.all(sql`select 1 from order_drafts where bill_id = ${tabId} and state = 'open'`),
+    ).toEqual([]);
+  });
+
+  it("follows the party when it joined another: both tables are freed", async () => {
+    const paid = await settled.settledCardBill();
+    const into = await seatedWith(venue(), "Octopus");
+    await inTx(venue(), (tx) =>
+      combineParties(tx, venue().cfg, {
+        from: paid.partyId,
+        into: into.partyId,
+        tables: "join",
+        operatorId: venue().operatorId,
+      }),
+    );
+    expect(partyRow(into.partyId)).toEqual({ ...TAKEN, tables: 2 });
+
+    await closeDay();
+
+    expect(partyRow(into.partyId)).toEqual(FREED);
+    expect(leftUnpaid(into.tabId)).toEqual(LEFT(2000));
+  });
+
+  it.each(["its own", "a joined party's"])(
+    "stays taken while %s bill was opened since the day began, and is freed the next day",
+    async (whose) => {
+      const { at, rule } = await nextDayClose();
+      const paid = await paidNotIssued();
+      let { partyId } = paid;
+      if (whose === "its own") await emptyBill(partyId, rule.dayStartedAt);
+      else {
+        openedAt(paid.tabId, rule.dayStartedAt);
+        const into = await seatedWith(venue());
+        partyId = into.partyId;
+        await inTx(venue(), (tx) =>
+          combineParties(tx, venue().cfg, {
+            from: paid.partyId,
+            into: partyId,
+            tables: "leave",
+            operatorId: venue().operatorId,
+          }),
+        );
+      }
+
+      await closeDay();
+      expect(partyRow(partyId)).toEqual(TAKEN);
+
+      const nextDay = new Date(at.getTime() + 86_400_000);
+      expect(await newDayCloseJob(venue(), { at: nextDay }).pass()).toBeNull();
+      expect(partyRow(partyId)).toEqual(FREED);
+    },
+  );
+
+  it("is left alone when its turn comes if it is no longer due, though another table is", async () => {
+    const { rule } = await nextDayClose();
+    await seatedWith(venue());
+    const { partyId, tabId } = await seatedWith(venue());
+    openedAt(tabId, rule.dayStartedAt);
+    const { db, backend, clock, cfg } = venue();
+    const deps = { admission: testTradingAdmission(), db, backend, clock };
+
+    expect(
+      await inTx(venue(), (tx) => freeTableAtClose(tx, deps, closeOfDayConfig(cfg), partyId, rule)),
+    ).toEqual({ kind: "not_due" });
+    expect(partyRow(partyId)).toEqual(TAKEN);
+  });
+
+  it("stays taken with no bill to say when it was opened, its only one moved to another", async () => {
+    const [{ partyId, tabId }, into] = [await seatedWith(venue()), await seatedWith(venue())];
+    venue().db.run(sql`update working_orders set party_id = ${into.partyId}, bill_number = 2
+      where id = ${tabId}`);
+
+    await closeDay();
+
+    expect(partyRow(partyId)).toEqual(TAKEN);
+    expect(partyRow(into.partyId)).toEqual(FREED);
+  });
+
+  it("is judged by its bill's trusted time, not by when the table says it was seated", async () => {
+    const { rule } = await nextDayClose();
+    const today = await seatedWith(venue());
+    openedAt(today.tabId, rule.dayStartedAt);
+    const noTime = await seatedWith(venue());
+    const other = await seatedWith(venue());
+    venue().db.run(sql`update parties set opened_at = '2026-01-01T12:00:00.000Z'
+      where id in (${today.partyId}, ${noTime.partyId})`);
+    venue().db.run(sql`update parties set opened_at = '2099-01-01T12:00:00.000Z'
+      where id = ${other.partyId}`);
+    // Another box's bill: this one never gives it a trusted time.
+    const elsewhere = await seedNode(venue().db);
+    venue().db.run(sql`update working_orders set trusted_opened_at = null, node_id = ${elsewhere}
+      where id = ${noTime.tabId}`);
+
+    await closeDay();
+
+    expect(partyRow(today.partyId)).toEqual(TAKEN);
+    expect(partyRow(noTime.partyId)).toEqual(TAKEN);
+    expect(partyRow(other.partyId)).toEqual(FREED);
+  });
+
+  it.each(["its only bill", "a bill beside a paid one"])(
+    "stays taken while staff have not said whether %s was paid on the old box",
+    async (which) => {
+      const only = which === "its only bill";
+      const { partyId, tabId } = await (only ? seatedWith(venue()) : paidNotIssued());
+      const marked = only ? tabId : (await emptyBill(partyId, new Date())).id;
+      const mark = (on: number) =>
+        venue().db.run(sql`update working_orders set before_restore = ${on} where id = ${marked}`);
+      mark(1);
+
+      await closeDay();
+      expect(partyRow(partyId)).toEqual(TAKEN);
+      expect(steps.billOf(marked).status).toBe("open");
+
+      mark(0);
+      await closeDay();
+      expect(partyRow(partyId)).toEqual(FREED);
+    },
+  );
+
+  it("stays taken while staff have money of a cancelled bill to give back", async () => {
+    const { partyId, tabId } = await seatedWith(venue(), "Octopus");
+    ok(await printBill(venue(), { partyId }, tabId, true));
+    await payInCash(venue(), tabId, "5.00");
+    ok(await cancelBillOnTill(venue(), tabId, { override: settled.ADMIN_PIN() }));
+
+    await closeDay();
+
+    expect(partyRow(partyId)).toEqual(TAKEN);
+  });
+
+  it("is freed when a bill with nothing on it holds only a tip a refund left", async () => {
+    const { partyId, tabId } = await seatedWith(venue());
+    const now = new Date().toISOString();
+    const [payment] = await venue()
+      .db.insert(billPayments)
+      .values({
+        workingOrderId: tabId,
+        submissionId: randomUUID(),
+        fingerprint: "tipped",
+        kind: "contribution",
+        method: "cash",
+        applied: 500,
+        tendered: 700,
+        tip: 200,
+        state: "received",
+        receivedAt: now,
+        requestedBy: venue().operatorId,
+        source: "device",
+        deviceId: venue().deviceId,
+      })
+      .returning({ id: billPayments.id });
+    await refundCashAsManager(venue(), tabId, payment!.id, "5.00");
+
+    await closeDay();
+
+    expect(partyRow(partyId)).toEqual(FREED);
+    expect(steps.billOf(tabId).status).toBe("settled");
+  });
+
+  it.each<[string, (tabId: string) => Promise<string>]>([
+    ["for a card on it whose answer never came", (tabId) => strandedPending(venue(), tabId, 500)],
+    [
+      "for a card paying its dishes from another bill",
+      async (tabId) => {
+        const other = await heldCounterOrder(venue(), counterZone, [TORTE]);
+        venue().db.run(
+          sql`update working_orders set items_paid_from = ${tabId} where id = ${other}`,
+        );
+        return strandedPending(venue(), other, 1800);
+      },
+    ],
+  ])("waits %s, writing nothing, and is freed at the look after it fails", async (_, card) => {
+    const { partyId, tabId } = await seatedWith(venue());
+    await receipts.draft(partyId, tabId, advanceVenue.offerFor("Small plate"));
+    const payment = await card(tabId);
+    const { at } = await nextDayClose();
+    const looks = newDayCloseJob(venue(), { at });
+    const baskets = () => venue().db.all(sql`select * from order_drafts order by rowid`);
+    const before = [everything(), baskets()];
+
+    expect(await looks.pass()).toBeNull();
+    expect(partyRow(partyId)).toEqual(TAKEN);
+    expect([everything(), baskets()]).toEqual(before);
+
+    venue().db.run(sql`update bill_payments set state = 'failed', failed_at = ${at.toISOString()}
+      where id = ${payment}`);
+    expect(await looks.pass(new Date(at.getTime() + 60_000))).toBeNull();
+    expect(partyRow(partyId)).toEqual(FREED);
+  });
+
+  it("names the table, not a bill, in the log of one it could not free", async () => {
+    const { partyId } = await seatedWith(venue());
+    venue().db.run(sql`create trigger refuse_free before update of state on parties
+      begin select raise(abort, 'no'); end`);
+    const looks = await job();
+    try {
+      await expect(looks.pass()).rejects.toThrow();
+    } finally {
+      venue().db.run(sql`drop trigger refuse_free`);
+    }
+
+    expect(looks.logged).toContainEqual({
+      event: "close_of_day.issue_failed",
+      fields: { partyId, errorCode: expect.any(String) },
+    });
+    await closeDay();
+    expect(partyRow(partyId)).toEqual(FREED);
   });
 });

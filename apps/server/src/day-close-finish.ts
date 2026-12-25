@@ -1,4 +1,4 @@
-import { and, eq, exists, isNull, lt, not } from "drizzle-orm";
+import { and, eq, exists, isNull, lt, not, sql } from "drizzle-orm";
 import { DAY_CLOSE_REASON } from "@waitron/adjustments";
 import {
   collectionSchedule,
@@ -10,6 +10,7 @@ import {
 } from "@waitron/db";
 import { centsToDecimal, saleId as brandSaleId } from "@waitron/shared";
 import { reasonNameIn } from "./adjustments-apply.js";
+import { readBillEditState } from "./bill-editing.js";
 import { refuseWhileAdvanceCorrectionOpen } from "./bill-advances.js";
 import { closeAndDeliverReopenedBill } from "./bill-reopen-close.js";
 import { reopenForAdvance } from "./bill-reopen.js";
@@ -17,6 +18,7 @@ import { clearBillRequestIfPaid } from "./bill-request.js";
 import { BY_DAY_CLOSE } from "./by-day-close.js";
 import { CANCELLED } from "./cancelled-bill.js";
 import type { CloseOfDayDeps, CloseOfDayOutcome, CloseOfDayRule } from "./close-of-day.js";
+import { discardDayCloseDraft } from "./day-close-draft.js";
 import { heldDishes } from "./day-close-held.js";
 import {
   readyForDayClose,
@@ -24,6 +26,8 @@ import {
   settleClosedWithNoTill,
 } from "./day-close-reopened.js";
 import type { Logger } from "./logger.js";
+import { partyFamily, partyRevision } from "./parties.js";
+import { finishTable, readFamilyBills } from "./party-close.js";
 import { settledBillOwing } from "./settled-bill-payable.js";
 import type { SaleOriginConfig } from "./trading-context.js";
 import { insertDeparture } from "./unpaid-departure.js";
@@ -138,4 +142,50 @@ export async function closePrintedAtClose(
   await leaveOwing(tx, cfg, billId, deps.log);
   deps.log?.("info", "close_of_day.printed_closed", { workingOrderId: billId });
   return { kind: "printed_closed" };
+}
+
+/** The tables still taken, or only `partyId`, none of whose bills is still to close, was opened since
+ * the business day began by its trusted time, or waits for staff to answer whether it was paid on
+ * the old box. */
+export function dueTables(tx: Transaction, rule: CloseOfDayRule, partyId?: string): string[] {
+  const rows = tx.all<{ id: string }>(sql`select p.id from parties p where p.state = 'open'
+    ${partyId === undefined ? sql`` : sql`and p.id = ${partyId}`}
+    and exists (select 1 from working_orders w where w.party_id = p.id)
+    and not exists (select 1 from working_orders w
+      left join unpaid_departures u on u.working_order_id = w.id
+      where w.party_id = p.id
+      and (w.trusted_opened_at is null or w.trusted_opened_at >= ${rule.dayStartedAt.toISOString()}
+        or (w.status in ('open', 'placed') and (w.before_restore = 1 or (u.id is null
+          and (w.status = 'placed' or exists (select 1 from working_order_lines l
+            where l.working_order_id = w.id)))))))`);
+  return rows.map(({ id }) => id);
+}
+
+/** Frees the table of `partyId` ({@link dueTables}) as Finish table does, naming nobody; a paid bill
+ * a refund left owing is left unpaid ({@link leaveOwing}). Refuses while money is moving on a bill
+ * not left unpaid. */
+export async function freeTableAtClose(
+  tx: Transaction,
+  deps: CloseOfDayDeps,
+  cfg: SaleOriginConfig,
+  partyId: string,
+  rule: CloseOfDayRule,
+): Promise<CloseOfDayOutcome> {
+  if (dueTables(tx, rule, partyId).length === 0) return { kind: "not_due" };
+  const expectedEdits = [];
+  for (const { id, status, leftUnpaid } of await readFamilyBills(
+    tx,
+    await partyFamily(tx, partyId),
+  )) {
+    if (status !== "abandoned" && !leftUnpaid) {
+      await refuseMoneyMoving(tx, id);
+      await leaveOwing(tx, cfg, id, deps.log);
+    }
+    await discardDayCloseDraft(tx, id);
+    expectedEdits.push(await readBillEditState(tx, id));
+  }
+  const expectedPartyRevision = await partyRevision(tx, partyId);
+  const by = { operatorId: null, dayCloseAt: nowIso() };
+  await finishTable(tx, { partyId, expectedPartyRevision, expectedEdits, ...by });
+  return { kind: "table_freed" };
 }

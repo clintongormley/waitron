@@ -44,7 +44,6 @@ import { advancesWithin } from "./advances-within.js";
 import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
 import { readBillAdvances, refuseWhileAdvanceCorrectionOpen } from "./bill-advances.js";
 import { billHasUnsent } from "./bill-unsent.js";
-import { readBillEditState } from "./bill-editing.js";
 import { excessPayments } from "./bill-overpaid.js";
 import { closeAndDeliverReopenedBill } from "./bill-reopen-close.js";
 import {
@@ -53,7 +52,7 @@ import {
   settleEmptyBill,
   settlingPayments,
 } from "./bill-payment-settlement.js";
-import { isReopenedIn, reopenedColumn } from "./reopened-party-guard.js";
+import { reopenedColumn } from "./reopened-party-guard.js";
 import {
   advancesTakenOff,
   billsHoldingMoney,
@@ -72,8 +71,8 @@ import { pinnedAt } from "./issue-moment.js";
 import type { JobDefinition } from "./job-runner.js";
 import type { Logger } from "./logger.js";
 import { VENUE_SERVICE } from "./modules.js";
-import { closeParty, handOverFinishedBills, readFamilyOwing } from "./party-close.js";
-import { bumpPartyRevision, partyFamily } from "./parties.js";
+import { handOverFinishedBills } from "./party-close.js";
+import { bumpPartyRevision } from "./parties.js";
 import { deliverDayCloseReceipt } from "./receipt-undelivered.js";
 import { latestAcceptance } from "./sale-day.js";
 import { readIssuedSales } from "./sale-due.js";
@@ -87,7 +86,14 @@ import type { TillSaleDeps } from "./working-order-context.js";
 import { refusePendingItemsPayment } from "./working-order-edit-state.js";
 import { unfiredDishes } from "./working-order-serving.js";
 import { discardDayCloseDraft } from "./day-close-draft.js";
-import { closePrintedAtClose, dueUnpaid, isForLaterDay, leaveOwing } from "./day-close-finish.js";
+import {
+  closePrintedAtClose,
+  dueTables,
+  dueUnpaid,
+  freeTableAtClose,
+  isForLaterDay,
+  leaveOwing,
+} from "./day-close-finish.js";
 import { cancelHeldDishes } from "./day-close-held.js";
 import {
   openedOrPaidSql,
@@ -136,6 +142,7 @@ export type CloseOfDayOutcome =
   | { kind: "reopened_closed" }
   | { kind: "printed_closed" }
   | { kind: "empty_ended" }
+  | { kind: "table_freed" }
   | { kind: "not_due" }
   | { kind: "left_open"; reason: "unsent_dishes" };
 
@@ -288,31 +295,17 @@ async function finishPaidBill(
   tx: Transaction,
   cfg: SaleOriginConfig,
   billId: string,
-  bill: { partyId: string | null; openedBy: string | null; kitchenTicketed: boolean },
+  bill: { partyId: string | null; kitchenTicketed: boolean },
 ) {
   if (bill.partyId === null) {
     if (bill.kitchenTicketed) await handOverOrder(tx, cfg, billId);
     return;
   }
-  const family = await partyFamily(tx, bill.partyId);
-  const { bills, owes } = await readFamilyOwing(tx, family, billId);
-  const empty = bills.filter((b) => b.status === "open" && b.lines === 0).map((b) => b.id);
-  let ready =
-    !owes &&
-    !bills.some((b) => b.status === "placed") &&
-    !(await billsHoldingMoney(tx, empty)).size;
-  for (const id of empty) {
-    if ((await billHasUnsent(tx, id)) || (await isReopenedIn(tx, null, id))) ready = false;
-  }
-  if (ready) {
-    const edits = [];
-    for (const b of bills) edits.push(await readBillEditState(tx, b.id));
-    const dayCloseAt = nowIso();
-    await closeParty(tx, bill.partyId, empty, bill.openedBy, undefined, edits, {
-      dayCloseAt,
-    });
-    await handOverFinishedBills(tx, bill.partyId, undefined, dayCloseAt);
-  }
+  const [party] = await tx
+    .select({ state: parties.state })
+    .from(parties)
+    .where(eq(parties.id, bill.partyId));
+  if (party!.state === "closed") await handOverFinishedBills(tx, bill.partyId, undefined, nowIso());
   await bumpPartyRevision(tx, bill.partyId);
 }
 
@@ -643,7 +636,7 @@ export const STUCK_AFTER_MS = 3_600_000;
 export interface CloseOfDayJobDeps extends CloseOfDayDeps {
   /** Set by each look that tries every bill: the ids of those whose close failed, that wait on
    * another bill left open, or where one payment, refund or correction has been under way for
-   * `STUCK_AFTER_MS` of looks. */
+   * `STUCK_AFTER_MS` of looks, and of tables it could not free, which name no bill. */
   stuckBills: { current: readonly string[] };
   cfg: TradingContext;
   log: Logger;
@@ -663,7 +656,8 @@ const LOOK_MS = 60_000;
  * they were reopened in ended, then issues through `issueBillAtClose` the eligible bills still open
  * after the one they were opened in ended, then ends through `endEmptyBillAtClose` the empty bills
  * left in finished tables, then closes through `closePrintedAtClose` the printed bills nobody
- * finished paying. The bill query runs on the first look, once a day's end
+ * finished paying, then frees through `freeTableAtClose` the tables with none left to close. The
+ * queries run on the first look, once a day's end
  * has passed since the last, when the clock gate lets go, and after a look that left work for later.
  */
 export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
@@ -700,8 +694,8 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
     return undefined;
   }
 
-  /** Each bill to close, and how. The printed ones are read last when a reopened bill is due: closing
-   * it can leave another it closed first printed and owing. */
+  /** Each bill to close, and how, then each table to free. The printed ones are read last when a reopened
+   * bill is due: closing it can leave another it closed first printed and owing. */
   async function* dueWork(rule: CloseOfDayRule) {
     const printed = async (tx: Transaction) =>
       (await dueUnpaid(tx, rule)).map((billId) => ({ billId, finish: closePrintedAtClose }));
@@ -723,6 +717,8 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
       });
       yield* work;
       if (reopened.length > 0) yield* await withTransaction(deps.db, printed);
+      // Read without the write lock: each is checked again in its own transaction.
+      for (const id of dueTables(deps.db, rule)) yield { billId: id, finish: freeTableAtClose };
     } catch (error) {
       queryAgain = true;
       throw error;
@@ -760,9 +756,8 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
     const stuck: string[] = [];
     const unfinished: string[] = [];
     const moving = new Map<string, number>();
-    const closeFailed = (billId: string, error: unknown) => {
-      const errorCode = codeOf(error);
-      deps.log("warn", "close_of_day.issue_failed", { workingOrderId: billId, errorCode });
+    const closeFailed = (billId: string, error: unknown, named: string) => {
+      deps.log("warn", "close_of_day.issue_failed", { [named]: billId, errorCode: codeOf(error) });
       unfinished.push(billId);
       stuck.push(billId);
       failures.push(error);
@@ -774,12 +769,12 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
     };
     // A copied bill needs the same hour of checks but never holds up a report.
     for (const { billId, id } of copied) observe(billId, id);
-    const waitForMoney = (billId: string, moneyOn = billId) => {
+    const waitForMoney = (billId: string, moneyOn: string, named: string) => {
       let underWay: string[];
       try {
         underWay = moneyUnderWay(deps.db, moneyOn);
       } catch (error) {
-        closeFailed(billId, error);
+        closeFailed(billId, error, named);
         return;
       }
       queryAgain = true;
@@ -787,6 +782,7 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
       for (const id of underWay) observe(billId, id);
     };
     for await (const { billId, finish } of cardsOnly ? [] : dueWork(rule)) {
+      const named = finish === freeTableAtClose ? "partyId" : "workingOrderId";
       let stop = stopBeforeBill(holds, signal);
       try {
         if (stop === undefined) {
@@ -813,7 +809,7 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
         }
         const moneyOn = moneyMovingOn(error);
         if (moneyOn !== undefined) {
-          waitForMoney(billId, moneyOn);
+          waitForMoney(billId, moneyOn, named);
           continue;
         }
         const left = leftOpenBy(error);
@@ -826,7 +822,7 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
           }
           continue;
         }
-        closeFailed(billId, error);
+        closeFailed(billId, error, named);
       }
       if (stop === "hold") {
         endUntilRelease();
