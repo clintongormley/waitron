@@ -42,6 +42,7 @@ vi.mock("undici", async (original) => ({
 
 const observed = vi.hoisted(() => ({
   cfg: undefined as TradingContext | undefined,
+  tillBookings: undefined as unknown,
   orders: undefined as Parameters<typeof import("./orders-api.js").mountOrdersApi>[1] | undefined,
   customers: undefined as
     | Parameters<typeof import("./invoice-customer-data-api.js").mountInvoiceCustomerDataApi>[1]
@@ -75,6 +76,7 @@ vi.mock("./till-api.js", async (original) => {
     ...actual,
     mountTillApi: (...args: Parameters<typeof actual.mountTillApi>) => {
       observed.cfg = args[1].cfg;
+      observed.tillBookings = args[1].customerBookings;
       return actual.mountTillApi(...args);
     },
   };
@@ -371,6 +373,7 @@ it.each(["mirror", "primary"] as const)(
       expect(observed.orders?.cfg).toStrictEqual({ nodeId: mode === "mirror" ? originNode : NODE });
       expect(observed.orders?.tradingContext).toBe(observed.cfg);
       expect(observed.orders?.customerBookings).toBe(BOOKINGS_CUSTOMERS);
+      expect(observed.tillBookings).toBe(BOOKINGS_CUSTOMERS);
       expect(observed.customers?.tradingContext).toBe(observed.cfg);
       if (mode === "mirror") {
         const write = await fetch(`${base}/management-api/menus`, {

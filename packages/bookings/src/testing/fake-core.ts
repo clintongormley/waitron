@@ -9,7 +9,8 @@
 // name it, a description reads that row as left untouched until a credit names it (its corrective
 // then dated 2026-12-07, and never emailed nor taken off by a bill), and a credit refuses as core
 // does unless the waiting payments are exactly those confirmed; a give-back refuses
-// `advance.not_waiting` once a credit has named the payment.
+// `advance.not_waiting` once a credit has named the payment, and `refuseWaitingAdvances` refuses
+// until then.
 //
 // `table.inactive`/`tab.already_open`/`advance.not_waiting` are apps/server's codes, declared here
 // so the package's production errors.ts does not claim them.
@@ -165,6 +166,10 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
           invoiceNumber: `R/${++correctiveNumbers}`,
           emailed: false,
         }));
+      },
+      async refuseWaitingAdvances(tx, saleIds) {
+        if ((await describe(tx, saleIds)).some(({ waiting }) => waiting))
+          throw new AppError("booking.payments_changed", {});
       },
       async giveBackBookingAdvance(tx, req) {
         const [payment] = await describe(tx, [req.saleId]);

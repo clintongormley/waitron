@@ -129,6 +129,9 @@ const BODIES: Readonly<Record<string, () => unknown>> = {
 };
 
 const NAMED_REFUSED = [
+  "GET /api/bookings/:id",
+  "PATCH /api/bookings/:id",
+  "POST /api/bookings/:id/cancel",
   "POST /api/parties/:id/drafts/:did/discard",
   "POST /api/parties/:id/drafts/:did/submit",
   "POST /api/parties/:id/end-meal",

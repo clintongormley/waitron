@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { beforeEach, expect, it } from "vitest";
-import { diningTables, withTransaction, type Transaction } from "@waitron/db";
+import { diningTables, withTransaction, workingOrders, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   seedCashSale,
@@ -138,5 +139,118 @@ it("finds a booking by its own id or by a payment's sale, once, and gives it its
       saleIds: [sales[0]],
     });
     expect(await BOOKINGS_CUSTOMERS.find(tx, [])).toEqual({ found: [], saleIds: [] });
+  });
+});
+
+const stored = async (id: string) =>
+  (await suite.db.select().from(bookings).where(eq(bookings.id, id)))[0]!;
+
+it("gives the bookings still to come among those named, the soonest first", async () => {
+  const today = await book({ bookingDate: "2026-12-14" });
+  const later = await book({ bookingDate: "2027-01-08" });
+  const sooner = await book({ bookingDate: "2027-01-08", bookingTime: "13:00:00" });
+  const sale = await pay(later, "deposit");
+  const others = [
+    await book({ bookingDate: "2026-12-13" }),
+    await book({ status: "seated", tabId: await seatedOrder() }),
+    await book({ status: "cancelled" }),
+  ];
+  await book({ bookingDate: "2027-01-09" });
+  const named = [...others, sale, today, sooner];
+  const read = await inTx((tx) => BOOKINGS_CUSTOMERS.upcoming(tx, named, "2026-12-14"));
+  expect(read.map(({ id }) => id)).toEqual([today, sooner, later]);
+});
+
+it("changes only the fields given, asking whether the table is out on that day", async () => {
+  const zone = await seedZone(suite.db, { name: "Terrace" });
+  const [table] = await suite.db
+    .insert(diningTables)
+    .values({ zoneId: zone.id, label: "Terrace 3", onFloor: true })
+    .returning({ id: diningTables.id });
+  const id = await book({ notes: "Window" });
+  const before = await stored(id);
+  await inTx((tx) => BOOKINGS_CUSTOMERS.change(tx, id, { partySize: 6 }, async () => undefined));
+  expect(await stored(id)).toEqual({ ...before, partySize: 6 });
+
+  const change = { tableId: table!.id, bookingTime: "20:30" };
+  const refused = inTx((tx) => BOOKINGS_CUSTOMERS.change(tx, id, change, async () => "Winter"));
+  await expect(refused).rejects.toMatchObject({
+    code: "booking.table_off_layout",
+    params: { field: "tableId", layoutName: "Winter" },
+  });
+  await inTx((tx) => BOOKINGS_CUSTOMERS.change(tx, id, change, async () => undefined));
+  expect(await stored(id)).toEqual({
+    ...before,
+    partySize: 6,
+    tableId: table!.id,
+    bookingTime: "20:30:00",
+  });
+});
+
+it("refuses to change a booking whose guests have sat down", async () => {
+  const id = await book({ status: "seated", tabId: await seatedOrder() });
+  const before = await stored(id);
+  const change = inTx((tx) =>
+    BOOKINGS_CUSTOMERS.change(tx, id, { partySize: 6 }, async () => undefined),
+  );
+  await expect(change).rejects.toMatchObject({
+    code: "booking.invalid_transition",
+    params: { bookingId: id },
+  });
+  expect(await stored(id)).toEqual(before);
+});
+
+const cancel = (id: string, core = fakeCore({ nodeId: randomUUID() }).bookingAdvances) =>
+  inTx((tx) => BOOKINGS_CUSTOMERS.cancel(tx, id, core));
+
+it("refuses to cancel one, and leaves the bill open", async () => {
+  const tabId = await seatedOrder();
+  const id = await book({ status: "seated", tabId });
+  await expect(cancel(id)).rejects.toMatchObject({
+    code: "booking.invalid_transition",
+    params: { bookingId: id },
+  });
+  expect(await stored(id)).toMatchObject({ status: "seated", tabId });
+  const [bill] = await suite.db.select().from(workingOrders).where(eq(workingOrders.id, tabId));
+  expect(bill!.status).toBe("open");
+});
+
+it("refuses to cancel once a deposit waits, also one paid since the window opened", async () => {
+  const id = await book();
+  const { bookingAdvances: core } = fakeCore({ nodeId: randomUUID() });
+  const [seen] = await inTx(async (tx) =>
+    BOOKINGS_CUSTOMERS.withPayments(tx, (await BOOKINGS_CUSTOMERS.find(tx, [id])).found, core),
+  );
+  expect(seen!.payments).toEqual([]);
+  await pay(id, "deposit");
+  await expect(cancel(id, core)).rejects.toMatchObject({ code: "booking.payments_changed" });
+  expect((await stored(id)).status).toBe("booked");
+});
+
+it("cancels when its only deposit was refunded", async () => {
+  const id = await book();
+  const saleId = await pay(id, "deposit");
+  const fake = fakeCore({ nodeId: randomUUID() });
+  const core = fake.bookingAdvances;
+  await inTx(async (tx) => {
+    const [payment] = await core.describeAdvances(tx, [saleId]);
+    await core.creditBookingAdvances(tx, {
+      saleIds: [saleId],
+      payments: [{ saleId, amount: payment!.left!, invoiceNumber: payment!.invoiceNumber }],
+      outcome: "given_back",
+      authz: { managementSessionId: "m" },
+      personId: RECORDER,
+    });
+  });
+  await cancel(id, core);
+  expect((await stored(id)).status).toBe("cancelled");
+  expect(fake.credited).toHaveLength(1);
+});
+
+it("answers not found when it cancels a booking that is not there", async () => {
+  const id = randomUUID();
+  await expect(cancel(id)).rejects.toMatchObject({
+    code: "booking.not_found",
+    params: { bookingId: id },
   });
 });

@@ -1,5 +1,6 @@
 import type { Database, Transaction } from "@waitron/db";
 import type { Decimal } from "@waitron/shared";
+import type { BookingTableOffLayout } from "./floor-annotations.js";
 
 /** A full invoice's customer as a request names it; core checks every field. */
 export interface InvoiceRecipientInput {
@@ -140,6 +141,8 @@ export interface BookingAdvanceServices {
     tx: Transaction,
     req: CreditBookingAdvancesRequest,
   ): Promise<CreditedAdvance[]>;
+  /** Refuses `booking.payments_changed` while any of `saleIds` is waiting. */
+  refuseWaitingAdvances(tx: Transaction, saleIds: readonly string[]): Promise<void>;
   /**
    * Gives back whole the payment `req.saleId` while it is waiting, once what is left of it is
    * `req.payment`; refuses `advance.not_waiting` when it is not waiting, and
@@ -219,10 +222,41 @@ export interface CustomerBookings {
     tx: Transaction,
     ids: readonly string[],
   ): Promise<{ found: CustomerBooking[]; saleIds: string[] }>;
+  /**
+   * Those `ids` name, as {@link find} reads them, that are still booked for the venue day `from`
+   * (`YYYY-MM-DD`) or later, the earliest first. It checks no permission.
+   */
+  upcoming(tx: Transaction, ids: readonly string[], from: string): Promise<CustomerBooking[]>;
   /** `bookings` in their order, each with its payments, as the Bookings page lists them. */
   withPayments<T extends { id: string }>(
     tx: Transaction,
     bookings: readonly T[],
     core: Pick<BookingAdvanceServices, "describeAdvances">,
   ): Promise<(T & { payments: CustomerBookingPayment[] })[]>;
+  /**
+   * Writes only the fields `change` gives. Refuses `booking.invalid_transition` unless the booking
+   * is still booked. It checks no permission.
+   */
+  change(
+    tx: Transaction,
+    id: string,
+    change: {
+      bookingDate?: string;
+      /** `HH:MM`. */
+      bookingTime?: string;
+      partySize?: number;
+      tableId?: string | null;
+    },
+    checkLayout: BookingTableOffLayout,
+  ): Promise<void>;
+  /**
+   * Cancels a booking that is still booked, crediting nothing. Refuses `booking.invalid_transition`
+   * for any other, and `booking.payments_changed` while a payment of it waits. It checks no
+   * permission.
+   */
+  cancel(
+    tx: Transaction,
+    id: string,
+    core: Pick<BookingAdvanceServices, "refuseWaitingAdvances">,
+  ): Promise<void>;
 }

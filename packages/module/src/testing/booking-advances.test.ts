@@ -42,5 +42,6 @@ it("refuses every booking payment verb and describes no payments", async () => {
       personId: "p",
     }),
   ).rejects.toEqual(refusal);
+  await expect(advances.refuseWaitingAdvances(tx, ["s"])).rejects.toEqual(refusal);
   await expect(advances.describeAdvances(tx, ["s"])).resolves.toEqual([]);
 });

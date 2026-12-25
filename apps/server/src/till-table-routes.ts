@@ -70,6 +70,7 @@ import { overrideToCheck, withPinCheckAhead, withCheckUnder } from "./pin-check-
 import { requestCfg } from "./request-config.js";
 import { joinTables, moveGuests, splitTable } from "./table-actions.js";
 import { listZones } from "./tables.js";
+import { mountTillBookingApi } from "./till-booking-api.js";
 import { groupCommand } from "./till-order-commands.js";
 import {
   requireGuestCount,
@@ -163,6 +164,7 @@ export function mountTillTableRoutes(
   fiscal: TillSaleDeps,
 ): void {
   mountFloorBookingMoveApi(app, deps, log, pinThrottle, catchUpFloor);
+  mountTillBookingApi(app, deps, log, pinThrottle);
   const bookingSeating = deps.floorAnnotators?.find((annotator) => annotator.seating)?.seating;
 
   app.get("/api/tables/state", (c) =>

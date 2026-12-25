@@ -396,7 +396,7 @@ export async function updateBooking(
   }
 }
 
-async function advanceStatus(
+export async function advanceStatus(
   tx: Transaction,
   id: string,
   from: readonly ("booked" | "seated" | "completed" | "no_show" | "cancelled")[],

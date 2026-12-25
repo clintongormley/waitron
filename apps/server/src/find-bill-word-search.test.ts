@@ -14,6 +14,7 @@ import {
 } from "@waitron/db";
 import { correctionReasonFor, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { addDay } from "@waitron/shared";
 import { payments } from "@waitron/payments";
 import { setProfileServiceAccess } from "@waitron/venue-service";
 import { salesFound } from "./find-bill-word-search.js";
@@ -21,6 +22,7 @@ import type { TransactionRow, TransactionsPage } from "./find-bill-types.js";
 import type { Logger } from "./logger.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { inTx, send } from "./testing/bill-venue.js";
+import { issueBookingPayment, venueToday } from "./testing/booked-party.js";
 import {
   CUSTOMER_SEARCH_VENUE,
   guestOf,
@@ -28,6 +30,7 @@ import {
   openList,
   readyList,
 } from "./testing/customer-search.js";
+import { createTable } from "./testing/live-table.js";
 import { markDelivered } from "./testing/full-invoice-give-back.js";
 import {
   collect,
@@ -662,4 +665,99 @@ it("an open search keeps no sale from being saved, and refuses no payment", asyn
   }
   expect(await paying).toMatchObject({ status: 200 });
   expect(idsOf(await searching)).toEqual([`sale:${saleId}`]);
+});
+
+describe("the bookings still to come", () => {
+  let today: string;
+  let tomorrow: string;
+  // Read once the venue is there, as setting it up may move the clock.
+  beforeEach(() => {
+    today = venueToday();
+    tomorrow = addDay(today, 1);
+  });
+  const coming = (values: Partial<typeof bookings.$inferInsert> = {}) =>
+    inTx(venue, async (tx) => {
+      const [booking] = await tx
+        .insert(bookings)
+        .values({
+          bookingDate: tomorrow,
+          bookingTime: "21:00:00",
+          partySize: 4,
+          contactName: "Marta Ruiz",
+          contactPhone: "612 345 678",
+          notes: "Window",
+          createdBy: venue.adminId,
+          ...values,
+        })
+        .returning({ id: bookings.id });
+      return booking!.id;
+    });
+  const table = (label: string, zoneId: string) =>
+    inTx(venue, async (tx) => (await createTable(tx, { label, zoneId })).id);
+  const upcoming = (page: Page) => page.upcoming?.map(({ id }) => id);
+
+  it("stand beside the bills found, the soonest first, with no phone or note", async () => {
+    const { orderId, saleId } = await receipt();
+    await guest(orderId, "Marta Ruiz");
+    const later = await coming({ tableId: await table("Terrace 3", venue.zoneId) });
+    const sooner = await coming({ bookingDate: today, bookingTime: "00:01:00" });
+    await coming({ bookingDate: addDay(today, -1) });
+    await coming({ status: "cancelled" });
+    await coming({ contactName: "Bo Li", contactPhone: null });
+    const { search } = await tillWithList();
+    const page = await search("marta");
+    expect(idsOf(page)).toEqual([`sale:${saleId}`]);
+    const facts = { bookingTime: "21:00:00", partySize: 4, contactName: "Marta Ruiz" };
+    expect(page.upcoming).toEqual([
+      { ...facts, id: sooner, bookingDate: today, bookingTime: "00:01:00", tableName: null },
+      { ...facts, id: later, bookingDate: tomorrow, tableName: "Terrace 3" },
+    ]);
+    expect(upcoming(await search("612345678"))).toEqual([sooner, later]);
+    expect(upcoming(await search("nobody"))).toEqual([]);
+  });
+
+  it("are found by the number of a payment's receipt", async () => {
+    const id = await coming();
+    const at = { bookingId: id, tableId: await table("T 1", venue.zoneId), day: today };
+    const saleId = await issueBookingPayment({ venue }, at, { invoice: "ticket", amount: "5.00" });
+    const [paid] = await suite.db.select().from(sales).where(eq(sales.id, saleId));
+    const { search } = await tillWithList();
+    const page = await search(`A/${paid!.invoiceNumber}`);
+    expect(idsOf(page)).toEqual([`sale:${saleId}`]);
+    expect(upcoming(page)).toEqual([id]);
+  });
+
+  it("are left out past the first page, and once a kind, a member of staff or a past date is chosen", async () => {
+    const id = await coming();
+    const { search } = await tillWithList();
+    const without: Record<string, string>[] = [
+      { page: "1" },
+      { type: "sale" },
+      { staffId: venue.operatorId },
+      { preset: "yesterday" },
+      OLD_DAY,
+    ];
+    for (const params of without)
+      expect(await search("marta", params), JSON.stringify(params)).not.toHaveProperty("upcoming");
+    for (const preset of ["any", "today", "business-day", "last-7-days", "this-month"])
+      expect(upcoming(await search("marta", { preset })), preset).toEqual([id]);
+  });
+
+  it("are not listed with nothing typed, nor before the list is ready", async () => {
+    await coming();
+    const { search } = await tillWithList();
+    expect(await search("")).not.toHaveProperty("upcoming");
+    const preparing = venue.appWith({ customerSearch: { find: openList(suite.db).hits } });
+    expect(await ask(preparing, { preset: "unchosen", q: "marta" })).not.toHaveProperty("upcoming");
+  });
+
+  it("show at a table of the device's zones, or at none", async () => {
+    const hidden = await coming({ tableId: await table("Terrace 3", venue.zoneId) });
+    const near = await coming({ tableId: await table("Bar 1", venue.counterZone) });
+    const free = await coming({ bookingTime: "22:00:00" });
+    const { search } = await tillWithList();
+    expect(upcoming(await search("marta"))).toEqual(expect.arrayContaining([hidden]));
+    await onlyCounter();
+    expect(upcoming(await search("marta"))).toEqual([near, free]);
+  });
 });

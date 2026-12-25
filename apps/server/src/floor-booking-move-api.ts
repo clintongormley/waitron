@@ -24,9 +24,8 @@ import { overridePinAttempts, parseOverrideField } from "./till-request-fields.j
 import { requireSession } from "./till-session.js";
 import { checkZones, inScope, readZoneScope } from "./zone-access.js";
 
-function bookingTime(value: unknown): string {
-  if (typeof value !== "string" || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value))
-    throw invalid("time");
+export function bookingTime(value: unknown, field = "time"): string {
+  if (typeof value !== "string" || !/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(value)) throw invalid(field);
   return value;
 }
 

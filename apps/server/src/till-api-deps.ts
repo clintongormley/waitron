@@ -4,6 +4,7 @@ import type { KeyRing } from "@waitron/credentials";
 import type { PinThrottle } from "@waitron/identity";
 import type {
   BookingPayments,
+  CustomerBookings,
   FloorAnnotator,
   ModuleTimeRecordExport,
   TableRemoval,
@@ -39,6 +40,8 @@ export interface TillApiDeps {
   cfg: TradingContext;
   floorAnnotators?: readonly FloorAnnotator[];
   bookingPayments?: readonly BookingPayments[];
+  /** Absent while no enabled module takes bookings. */
+  customerBookings?: CustomerBookings;
   tableRemovals?: readonly TableRemoval[];
   secureCookies: boolean;
   /**

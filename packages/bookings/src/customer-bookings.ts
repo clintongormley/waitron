@@ -1,6 +1,6 @@
-import { inArray, sql } from "drizzle-orm";
+import { and, asc, eq, gte, inArray, sql } from "drizzle-orm";
 import type { CustomerBookings } from "@waitron/module";
-import { bookingsWhere, withPayments } from "./bookings.js";
+import { advanceStatus, bookingsWhere, updateBooking, withPayments } from "./bookings.js";
 import { bookingAdvances } from "./schema/booking-advances.js";
 import { bookings } from "./schema/bookings.js";
 
@@ -23,5 +23,33 @@ export const BOOKINGS_CUSTOMERS: CustomerBookings = {
       saleIds: paid.map(({ sale }) => sale),
     };
   },
+  async upcoming(tx, ids, from) {
+    const named = oneOf(ids);
+    const paid = tx
+      .select({ id: bookingAdvances.bookingId })
+      .from(bookingAdvances)
+      .where(sql`${bookingAdvances.advanceSaleId} in ${named}`);
+    return bookingsWhere(
+      tx,
+      and(
+        eq(bookings.status, "booked"),
+        gte(bookings.bookingDate, from),
+        sql`(${bookings.id} in ${named} or ${bookings.id} in ${paid})`,
+      )!,
+    );
+  },
   withPayments,
+  change: updateBooking,
+  async cancel(tx, id, core) {
+    await advanceStatus(tx, id, ["booked"], "cancelled");
+    const links = await tx
+      .select({ saleId: bookingAdvances.advanceSaleId })
+      .from(bookingAdvances)
+      .where(eq(bookingAdvances.bookingId, id))
+      .orderBy(asc(bookingAdvances.createdAt), asc(bookingAdvances.id));
+    await core.refuseWaitingAdvances(
+      tx,
+      links.map(({ saleId }) => saleId),
+    );
+  },
 };
