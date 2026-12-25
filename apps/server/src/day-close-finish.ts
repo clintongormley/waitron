@@ -16,7 +16,6 @@ import { closeAndDeliverReopenedBill } from "./bill-reopen-close.js";
 import { reopenForAdvance } from "./bill-reopen.js";
 import { clearBillRequestIfPaid } from "./bill-request.js";
 import { BY_DAY_CLOSE } from "./by-day-close.js";
-import { isCancelled } from "./cancelled-bill.js";
 import type { CloseOfDayDeps, CloseOfDayOutcome, CloseOfDayRule } from "./close-of-day.js";
 import { discardDayCloseDraft } from "./day-close-draft.js";
 import { heldDishes } from "./day-close-held.js";
@@ -137,7 +136,7 @@ export async function closePrintedAtClose(
   await deps.backend.refuseUntilRecordable(tx, reading);
   await refuseMoneyMoving(tx, billId);
   await refuseWhileAdvanceCorrectionOpen(tx, billId);
-  if (!(await isCancelled(tx, billId)) && (await heldDishes(tx, billId)).size > 0) {
+  if ((await heldDishes(tx, billId)).size > 0) {
     await reopenForAdvance(tx, deps, billId, BY_DAY_CLOSE);
     await readyForDayClose(tx, cfg, billId);
     await closeAndDeliverReopenedBill(tx, deps, cfg, billId, null, () => "day_close", undefined, {
