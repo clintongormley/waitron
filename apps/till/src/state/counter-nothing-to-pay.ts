@@ -6,8 +6,6 @@ import type { storedInvoiceOf } from "./bill-state.js";
 import type { WorkingOrderStore } from "./working-order.js";
 import { definitelyRefused } from "./write-answer.js";
 
-/** What closing or paying the Counter's order at 0.00 reads and changes in the till, for the order in
- * the basket. */
 export interface CounterNothingToPay {
   api: TillApi;
   placed: boolean;
@@ -23,7 +21,7 @@ export interface CounterNothingToPay {
   hasLeft: () => boolean;
   expectedEdit: () => BillEditExpected | null;
   failed: (cause: unknown) => void;
-  reloadChangedOrder: () => Promise<void>;
+  reloadChangedOrder: () => Promise<unknown>;
 }
 
 /** An unsent basket at 0.00 is closed with a receipt: the box refuses a full invoice on a payment
@@ -51,7 +49,7 @@ export function receiptSaved(app: CounterNothingToPay, id: string, revision: num
  * lines stay unless another device changed the order. Other refusals throw. */
 export async function saveReceiptForNothing(
   app: CounterNothingToPay,
-  ...options: { signal: AbortSignal }[]
+  ...options: [] | [{ signal: AbortSignal }]
 ): Promise<boolean> {
   const id = app.store.id;
   const revision = app.store.revision;

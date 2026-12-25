@@ -203,7 +203,7 @@ export function saveReceiptInstead(
   orderId: string,
   revision: number,
   expectedEdit: BillEditExpected | null,
-  ...options: { signal: AbortSignal }[]
+  ...options: [] | [{ signal: AbortSignal }]
 ): Promise<{ revision: number }> {
   return api.setOrderInvoiceChoice(
     orderId,

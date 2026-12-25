@@ -252,7 +252,7 @@ export class TillTenderPay extends LitElement {
 
   @state() private chosenReaderId?: string;
   @state() private pickingReader = false;
-  #checkingTender = false;
+  @state() checkingTender = false;
   readonly #entryOwner = {};
   readonly #extrasOwner = {};
   #entryScope?: DraftScope<EntryDraft>;
@@ -550,11 +550,11 @@ export class TillTenderPay extends LitElement {
   }
 
   #checkBeforeTender(onProceed: (allergy?: AllergyPatch) => void, close?: CloseWay): void {
-    if (!this.isConnected || this.busy || this.#checkingTender || this.#reading) return;
-    this.#checkingTender = true;
+    if (!this.isConnected || this.busy || this.checkingTender || this.#reading) return;
+    this.checkingTender = true;
     this.#agreement = undefined;
     const resolve = (proceed: boolean, answer?: LateSend, allergy?: AllergyPatch) => {
-      this.#checkingTender = false;
+      this.checkingTender = false;
       if (proceed && this.isConnected && !this.busy) {
         if (answer) this.#agreement = { visit: this.store.loadGeneration, answer };
         onProceed(allergy);
@@ -807,7 +807,6 @@ export class TillTenderPay extends LitElement {
     return renderCounterFoot(this, foot, {
       pay: (close) => this.#openPaymentWindow(close),
       send: () => this.#place(),
-      checking: () => this.#checkingTender,
     });
   }
 

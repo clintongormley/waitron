@@ -235,7 +235,7 @@ export class PaidBillClose {
 
   constructor(
     private readonly host: Pick<ReactiveControllerHost, "requestUpdate">,
-    private readonly till: PaidBillCloseTill,
+    readonly till: PaidBillCloseTill,
   ) {}
 
   #current(billId: string): PaidBillView | undefined {
@@ -282,11 +282,11 @@ export class PaidBillClose {
   }
 
   /** Makes another change to the bill, within the till's request limit, while its buttons are greyed.
-   * A change that fails is said, then `failed` runs. */
+   * A change that fails is said, then with `rereads` the bill is read again. */
   async save(
     billId: string,
     change: (signal: AbortSignal) => Promise<void>,
-    failed: (cause: unknown) => Promise<unknown>,
+    rereads: boolean,
   ): Promise<void> {
     const view = this.#open(billId);
     if (view.busy || view.options === undefined) return;
@@ -298,7 +298,7 @@ export class PaidBillClose {
     } catch (cause) {
       if (view.session === this.till.operatorSession()) {
         if (this.till.shows(billId)) this.till.say(refusalOf(cause));
-        await failed(cause);
+        if (rereads) await this.till.refused(billId, cause);
       }
     }
     this.#update(view, { busy: false });

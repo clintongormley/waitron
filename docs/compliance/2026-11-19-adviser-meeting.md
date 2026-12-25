@@ -825,6 +825,7 @@ Nota: ____
 **16. Una cuenta de barra que suma 0,00 €** (añadida el 1 de diciembre)
 
 - **Lo que hace Waitron.** En la barra, una cuenta puede sumar 0,00 €, por ejemplo la comida de un empleado invitada por completo. Waitron expide entonces una factura simplificada (tique) de 0,00 € y la remite a la AEAT como cualquier otra; no se cobra nada. Al personal no se le ofrece factura completa para esa cuenta, y si la eligió antes de que la cuenta bajara a 0,00 € (quitando artículos o invitándolos), la cuenta se expide como tique de 0,00 €. Hay un caso que todavía es distinto: un pedido de barra enviado a cocina para pagarlo después, con la factura completa ya elegida, y después invitado por completo, se expide como factura completa de 0,00 € a ese cliente, salvo que el personal elija **Ticket en su lugar** en la pantalla de cobro. *¿Es un tique de 0,00 € el documento correcto para una cuenta invitada por completo? ¿Es aceptable la factura completa de 0,00 € del último caso, o debería ser también un tique? Si el cliente pide factura completa de una cuenta de 0,00 €, ¿debe Waitron expedirla?*
+  *(25 de diciembre: **Ticket en su lugar** está ahora en el propio pedido, encima de los botones que lo cierran, y no en la pantalla de cobro.)*
 
 Nota: ____
 

@@ -262,7 +262,7 @@ Tria **Fes una factura completa** a **Cobra** o a la finestra del compte que s�
 i després tria **Passa a factura completa**. Llavors cobra el compte com sempre.
 
 Has desat una factura completa per error? Torna a obrir **Factura completa** i tria **Fes un
-tiquet**, o tria **Fes un tiquet** sota el nom del client a **Cobra**, o a sobre de **Tanca i imprimeix** al Taulell. Un cop imprès, el compte continua sent una factura completa
+tiquet**, o tria **Fes un tiquet** sota el nom del client, a **Cobra** o, al Taulell, damunt dels [botons que tanquen el compte](table-service.md#close-paid-bill). Un cop imprès, el compte continua sent una factura completa
 tret que el tornis a obrir amb **Reobre el compte**. També ho continua sent si ja té un pagament, llevat que sigui un pagament
 parcial amb el seu propi tiquet o factura.
 
@@ -2159,7 +2159,8 @@ cobrament ja s’ha fet.
 Quan un compte obert amb plats suma 0,00 €, o els clients ja han pagat exactament el que suma,
 apareixen **Tanca i imprimeix** i **Tanca i envia per correu** en lloc de **Cobra**, tant en una taula
 com al Taulell. Tria com vol el client el tiquet o la factura completa: el compte es tanca i s’emet el
-document. **Tanca i envia per correu** demana abans l’adreça electrònica.
+document. **Tanca i envia per correu** demana abans l’adreça electrònica, excepte per a una factura
+completa en una caixa del Taulell que no pot prendre comandes: s’envia a l’adreça desada.
 
 Per a un tiquet, una caixa que no pot imprimir només mostra **Tanca i envia per correu**. Si el tiquet no es pot imprimir
 ni enviar per correu, la caixa mostra **Tanca el compte** i el tiquet apareix després a **Avisos** del

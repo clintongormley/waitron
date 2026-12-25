@@ -37,6 +37,7 @@ export function renderPayInvoiceLine(
   receiptLanguage: string | null,
   readOnly = false,
   choice: TemplateResult | typeof nothing = nothing,
+  waiting = false,
 ) {
   if (receiptLanguage === null && !(readOnly ? invoice !== null : offered)) return nothing;
   return html`<till-pay-invoice-line
@@ -47,6 +48,7 @@ export function renderPayInvoiceLine(
     .invoice=${invoice}
     .receiptLanguage=${receiptLanguage}
     .choosing=${choice !== nothing}
+    .waiting=${waiting}
     >${choice}</till-pay-invoice-line
   >`;
 }
@@ -152,6 +154,8 @@ export class TillPayInvoiceLine extends LitElement {
   @property({ type: Boolean }) choosing = false;
   @property({ type: Boolean }) invoiceOffered = true;
   @property({ type: Boolean }) readOnly = false;
+  /** Draws Change and Receipt instead greyed out; they still take a press and keep focus. */
+  @property({ type: Boolean }) waiting = false;
   /** The language the receipt or invoice prints in; null hides its choice. */
   @property({ attribute: false }) receiptLanguage: string | null = null;
 
@@ -221,6 +225,7 @@ export class TillPayInvoiceLine extends LitElement {
                   class="change"
                   data-change-invoice
                   variant="ghost"
+                  .unavailable=${this.waiting}
                   @click=${(event: Event) => this.#raise("pay-choose-invoice", event)}
                   >${t("invoice.pay_change")}</wt-button
                 >`
@@ -235,6 +240,7 @@ export class TillPayInvoiceLine extends LitElement {
               class="link"
               data-receipt-instead
               variant="ghost"
+              .unavailable=${this.waiting}
               @click=${(event: Event) => this.#raise("pay-receipt-instead", event)}
               >${t("invoice.choose_receipt")}</wt-button
             >`

@@ -2,12 +2,7 @@ import { compareDecimal, decimal, type Decimal } from "@waitron/shared";
 import { isNetworkFailure } from "../api/client.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { overpaidOf, paymentsHoldMoney, reservedOf } from "../state/bill-state.js";
-import {
-  PaidBillClose,
-  saveInvoiceDelivery,
-  type CloseWay,
-  type PaidBillCloseTill,
-} from "../state/close-paid-bill.js";
+import { PaidBillClose, saveInvoiceDelivery, type CloseWay } from "../state/close-paid-bill.js";
 import { CounterBillBalanceRead } from "../state/counter-overpaid.js";
 import { receiptSaved, saveReceiptForNothing } from "../state/counter-nothing-to-pay.js";
 import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-request.js";
@@ -20,6 +15,7 @@ import {
 import { counterZeroTender } from "../state/table-pay-quote.js";
 import { withinLimit } from "../state/write-answer.js";
 import type { TillApp } from "../till-app.js";
+import { focusIn } from "../widgets/focus-in.js";
 import type { CounterFoot } from "../widgets/order-foot.js";
 import { counterSetMenuPrices } from "./counter-set-menu-prices.js";
 import type { TillCounterScreen } from "./till-counter-screen.js";
@@ -47,7 +43,6 @@ function mayClose(balance: BillBalance, total: string): boolean {
 export class CounterPaidBill {
   readonly #paid: PaidBillClose;
   readonly #balance: CounterBillBalanceRead;
-  readonly refused: PaidBillCloseTill["refused"];
   #row?: { id: string; visit: number; revision: number };
 
   constructor(private readonly app: TillApp["viewOptions"]) {
@@ -95,7 +90,7 @@ export class CounterPaidBill {
         documentDelivery: () => app.documentDelivery(),
         shows,
         say: (error) => (bill.errorKey = error),
-        refused: (this.refused = async (billId, cause) => {
+        refused: async (billId, cause) => {
           if (bill.copiedBills.refused(cause, billId, "counter")) bill.errorKey = undefined;
           if (!shows(billId)) return false;
           const said = bill.errorKey;
@@ -106,7 +101,7 @@ export class CounterPaidBill {
             if (gone) bill.releaseCounterOrder(billId);
           } else if (shows(billId)) bill.errorKey = said;
           return gone;
-        }),
+        },
         closed: (billId, ticket, undelivered) => {
           void app.handOver.afterPayment(billId);
           bill.releaseCounterOrder(billId);
@@ -118,6 +113,10 @@ export class CounterPaidBill {
         },
       },
     );
+  }
+
+  refused(billId: string, cause: unknown): Promise<boolean> {
+    return this.#paid.till.refused(billId, cause);
   }
 
   /** Once the order has been read again since `visit`, the box's invoice replaces the one this till
@@ -160,12 +159,17 @@ export class CounterPaidBill {
     if (balance && (!mayClose(balance, total) || (!store.dirty && overpaidOf(balance) !== null)))
       return undefined;
     const buttons = this.#paid.buttons(store.id);
-    const held = this.#closesAs(screen, sent, total);
+    // Free dishes not sent, outside a set menu, close with a receipt: the box takes no full invoice.
+    const { hasSetMenus } = counterSetMenuPrices(screen.setMenuBill, store);
+    const mayBeFull = sent || !isZero(total) || hasSetMenus;
+    const held = mayBeFull ? counterHeldInvoice(store.id, app.payInvoiceFacts()) : null;
     const takesOrders = bill.capabilities.includes("take-orders");
     // The box saves another way for a full invoice only from a till that takes orders.
     const only = held && !takesOrders && (held.delivery?.medium === "email" ? "email" : "print");
     const paid = balance === undefined ? null : { payments: balance?.payments ?? [], total };
-    const shown = payInvoiceOf(held && held.recipient, null, paid, app.simplifiedInvoiceLimit());
+    const delivery = only === "email" && buttons.email ? held?.delivery : undefined;
+    const invoice = held && { ...held.recipient, delivery };
+    const shown = payInvoiceOf(invoice, null, paid, app.simplifiedInvoiceLimit());
     const choice = app.placement.invoiceChoice();
     return {
       print: buttons.print && only !== "email",
@@ -174,22 +178,13 @@ export class CounterPaidBill {
       waiting: buttons.waiting || balance === undefined,
       saves: !sent || store.dirty || (choice?.orderId === store.id && !choice.saved),
       invoice: shown && {
-        shown,
+        ...shown,
         readOnly: !takesOrders || !app.placement.fullInvoices(),
         onChange: (line) => app.invoiceRecipient().chooseCounter(line),
         onReceipt: () => void this.#receiptInstead(store.id),
       },
       onPress: (way) => void this.press(store.id, way),
     };
-  }
-
-  /** The full invoice the order closes as. The box takes no full invoice on dishes not sent that come
-   * to 0.00, outside a set menu, so those close with a receipt. */
-  #closesAs(screen: TillCounterScreen, sent: boolean, total: Decimal) {
-    const { setMenuBill, store } = screen;
-    return sent || !isZero(total) || counterSetMenuPrices(setMenuBill, store).hasSetMenus
-      ? counterHeldInvoice(store.id, this.app.payInvoiceFacts())
-      : null;
   }
 
   async #receiptInstead(billId: string): Promise<void> {
@@ -204,21 +199,21 @@ export class CounterPaidBill {
         return;
       }
       let failure: unknown;
-      await saveReceiptForNothing({ ...order, failed: (cause) => (failure = cause) }, { signal });
+      const failed = (cause: unknown) => (failure = cause);
+      const reloadChangedOrder = () => bill.reloadCounterOrder(billId, bill.operatorSession);
+      await saveReceiptForNothing({ ...order, failed, reloadChangedOrder }, { signal });
       if (failure !== undefined) throw failure;
     };
-    // Reading an order not sent again would lose its dishes not saved yet.
-    const failed = order.placed ? this.refused : async () => {};
     if (!order.choice?.saved && !order.storedFullInvoice()) order.dropChoice();
-    else await this.#locked(() => this.#paid.save(billId, save, (cause) => failed(billId, cause)));
+    // Reading an order not sent again would lose its dishes not saved yet.
+    else await this.#locked(() => this.#paid.save(billId, save, order.placed));
     if (order.hasLeft()) return;
     this.reread(billId, loadGeneration, true);
     app.requestUpdate();
     if (counterHeldInvoice(billId, payInvoiceFacts())) return;
     await app.updateComplete;
     const screen = bill.renderRoot.querySelector("till-counter-screen");
-    await screen?.updateComplete;
-    screen?.renderRoot.querySelector<HTMLElement>("#counter-title")?.focus({ preventScroll: true });
+    if (screen) await focusIn(screen, "#counter-title", { preventScroll: true });
   }
 
   /** Whether the basket's order draws Send and no Pay: it owes nothing and holds a dish not sent, so

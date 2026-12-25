@@ -30,6 +30,8 @@ export interface OrderFoot {
   readonly sendCount: number | null;
   readonly sendDisabled?: boolean;
   readonly sendLoading?: boolean;
+  /** Drawn in the message slot before `message`. */
+  readonly aboveMessage?: TemplateResult | null | undefined;
   /** Lines for the foot bar's message slot, above the buttons. */
   readonly message?: TemplateResult | typeof nothing;
   /** A help badge drawn after the buttons, for the screen to hang where it wants. */
@@ -42,7 +44,10 @@ export interface OrderFoot {
   readonly closes?: ClosingFoot | undefined;
 }
 
-type ClosingFoot = ReturnType<PaidBillClose["buttons"]> & { onPress(way: CloseWay): void };
+type ClosingFoot = ReturnType<PaidBillClose["buttons"]> & {
+  readonly invoice?: ClosingInvoice | null;
+  onPress(way: CloseWay): void;
+};
 
 export const CLOSE_WORDS = {
   print: "close_paid.print",
@@ -51,8 +56,7 @@ export const CLOSE_WORDS = {
 } as const;
 
 /** The full invoice an order closes as, and what its line's choices do. */
-interface ClosingInvoice {
-  readonly shown: PayInvoice;
+interface ClosingInvoice extends PayInvoice {
   readonly readOnly: boolean;
   onChange(line: HTMLElement | undefined): void;
   onReceipt(): void;
@@ -68,15 +72,10 @@ export interface CounterFoot {
   readonly menuInSheet?: boolean;
   readonly sendLoading?: boolean;
   readonly busy: boolean;
-  /** As {@link OrderFoot.closes}; `saves` when Pay's checks and its save of the basket come first,
-   * and `balance` as read, whose payments the screen lists while Pay is gone. */
+  /** As {@link OrderFoot.closes}; `saves` when Pay's checks, and its save of the basket or of a
+   * customer not saved yet, come first. The screen lists `balance`'s payments while Pay is gone. */
   readonly closes?:
-    | (ClosingFoot & {
-        readonly saves: boolean;
-        readonly balance?: BillBalance | null;
-        readonly invoice?: ClosingInvoice | null;
-      })
-    | undefined;
+    (ClosingFoot & { readonly saves: boolean; readonly balance?: BillBalance | null }) | undefined;
   /** The app's refusals: in the foot bar above its buttons, or above whatever else is drawn. */
   readonly message?: TemplateResult | typeof nothing;
 }
@@ -178,6 +177,10 @@ export const orderFootStyles = css`
   .foot-bar .foot-amount-held {
     font-variant-numeric: tabular-nums;
     font-weight: var(--wt-font-weight-medium);
+  }
+
+  .foot-bar [data-closing-invoice] {
+    margin-block: calc(-1 * var(--wt-space-3)) var(--wt-space-2);
   }
 
   .foot-bar [data-receipt-no-way] {
@@ -324,7 +327,7 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
     ?data-counter-round-foot=${foot.counterRound}
     layout="row"
   >
-    ${foot.message ?? nothing}${foot.extraAction ?? nothing}
+    ${foot.aboveMessage ?? nothing}${foot.message ?? nothing}${foot.extraAction ?? nothing}
     ${foot.closes ? closingButtons(foot.closes, busy) : html`${foot.preferPay ? send : pay}${foot.preferPay ? pay : send}`}${foot.help ?? nothing}
   </wt-foot-button-bar>`;
 }
