@@ -240,14 +240,14 @@ export class TillFindBillScreen extends LitElement {
     { locale: currentLocale },
   );
   #tipRead?: AbortController;
-  #closeTip() {
+  #closeWindows() {
     this.booking = undefined;
     this.#tipRead?.abort();
     this.tip = undefined;
   }
 
   async #openTip(row: TransactionRow, timeZone: string, refusal?: string, ending?: RefundEnding) {
-    this.#closeTip();
+    this.#closeWindows();
     const { signal } = (this.#tipRead = new AbortController());
     this.tip = { row, timeZone };
     try {
@@ -279,7 +279,7 @@ export class TillFindBillScreen extends LitElement {
           }
           if (!updated) {
             if (ending || refusal) this.tip = { row, timeZone, ending, refusal };
-            else this.#closeTip();
+            else this.#closeWindows();
             return;
           }
           await this.#openTip(updated, timeZone, refusal, ending);
@@ -311,7 +311,7 @@ export class TillFindBillScreen extends LitElement {
 
   protected override updated(changed: PropertyValues): void {
     if (changed.has("active") || changed.has("api")) {
-      this.#closeTip();
+      this.#closeWindows();
       this.#cancel();
       this.#optionsController?.abort();
       this.#optionsGeneration++;
@@ -334,7 +334,7 @@ export class TillFindBillScreen extends LitElement {
     }
   }
   override disconnectedCallback(): void {
-    this.#closeTip();
+    this.#closeWindows();
     this.#correctionsController?.abort();
     this.#owed.cancel();
     this.#cancel();
@@ -865,7 +865,7 @@ export class TillFindBillScreen extends LitElement {
               this.tip,
               this.#tipLoading.render(),
               this.capabilities,
-              () => this.#closeTip(),
+              () => this.#closeWindows(),
               () => void this.#openTip(this.tip!.row, this.tip!.timeZone),
             )
           : nothing

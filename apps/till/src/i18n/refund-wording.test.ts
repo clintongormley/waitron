@@ -241,13 +241,14 @@ describe("the Refund window's titles that share a phone's bar with the back link
 });
 
 it.each([
-  ["en-GB", "Find a bill"],
-  ["es-ES", "Buscar cuenta"],
-  ["ca-ES", "Cerca un compte"],
-  ["ca-ES-valencia", "Busca un compte"],
-  ["gl-ES", "Busca unha conta"],
-])("names the bill search in invoice and payment messages in %s", (language, heading) => {
+  ["en-GB", "Find a bill", "Find a bill or receipt"],
+  ["es-ES", "Buscar cuenta", "Buscar cuenta o ticket"],
+  ["ca-ES", "Cerca un compte", "Cerca un compte o tiquet"],
+  ["ca-ES-valencia", "Busca un compte", "Busca un compte o tiquet"],
+  ["gl-ES", "Busca unha conta", "Busca unha conta ou tícket"],
+])("names the bill search in invoice and payment messages in %s", (language, heading, fullName) => {
   expect(t("find_bill.title", language)).toBe(heading);
+  expect(t("find_bill.open", language)).toBe(fullName);
   expect(t("bill_pay.items_barred_found", language)).toContain(t("bill_pay.way_items", language));
   const reference = language.startsWith("ca-") ? `«${heading}»` : heading;
   const named = (text: string, from: string) => {

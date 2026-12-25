@@ -404,7 +404,8 @@ el nombre y el NIF del proveedor son datos personales si el proveedor es autóno
 - Destinatarios: _cualquiera con quien los compartas_.
 - Plazo de conservación: _fijar con tu asesor_.
 - Seguridad: como en todas las entradas. Las notas son texto libre, así que pide al personal que
-  escriba solo lo que necesita el servicio.
+  escriba solo lo que necesita el servicio. En una caja, cualquiera que haya iniciado sesión puede
+  ver el nombre, el teléfono y las notas de una reserva.
 
 **Nombres de mesa y notas.** El personal puede dar un nombre a una mesa, o a una de sus cuentas, en
 la caja y escribir notas en un pedido o en un plato para la estación.

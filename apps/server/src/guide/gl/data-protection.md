@@ -184,7 +184,7 @@ Para comezar o rexistro, copia e adapta o seguinte parágrafo e despois cada ent
 - Datos: nome, teléfono se o facilita, notas, data, hora, número de comensais e quen tomou a reserva. A reserva non garda ningún enderezo de correo.
 - Destinatarios: _con quen compartas os datos_.
 - Prazo: _acórdao coa túa asesoría_.
-- Seguridade: a común a todas as entradas. As notas son de texto libre. Pide ao persoal que escriba só o necesario para o servizo.
+- Seguridade: a común a todas as entradas. As notas son de texto libre. Pide ao persoal que escriba só o necesario para o servizo. No punto de venda, calquera que iniciase sesión pode ver o nome, o teléfono e as notas dunha reserva.
 
 **Nomes das mesas e notas.** No punto de venda, o persoal pode dar nome a unha mesa ou a unha das súas contas e escribir notas nun pedido ou prato para a estación de preparación.
 

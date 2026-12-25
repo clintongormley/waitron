@@ -379,7 +379,8 @@ del proveïdor són dades personals si és autònom.
 - Destinataris — _amb qui comparteixes les dades_.
 - Conservació — _acorda-la amb l’assessor_.
 - Seguretat — les mesures comunes a totes les entrades. Les notes són de text lliure. Demana al
-  personal que hi escrigui només el necessari per al servei.
+  personal que hi escrigui només el necessari per al servei. A la caixa, tothom qui hi ha iniciat la
+  sessió pot veure el nom, el telèfon i les notes d’una reserva.
 
 **Noms de taula i notes.** A la caixa, el personal pot donar nom a una taula o a un dels comptes i
 escriure notes per a l’estació en una comanda o un plat.

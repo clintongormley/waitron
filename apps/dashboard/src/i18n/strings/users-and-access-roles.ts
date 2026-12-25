@@ -113,7 +113,7 @@ export const catalanUsersAndAccessRoles = {
     "Configura els motius de cancel·lació i els motius i límits dels descomptes a Cancel·lacions i descomptes. Aplicar o aprovar descomptes requereix altres permisos.",
   "permission.booking.manage": "Gestiona les reserves",
   "permission.booking.manage.help":
-    "Crea reserves a Reserves i canvia-les allà o a Cerca un client. A Comandes pots veure qui va reservar la taula. Acomoda els clients, cancel·la una reserva o marca-la com a completada o com a no presentada. Si marcar-la com a no presentada, cancel·lar-la o retornar-ne el pagament corregeix el pagament de la reserva, cal el permís «Emet rebuts i factures rectificatius».",
+    "Crea reserves a Reserves i canvia-les allà, a Cerca un client o a Cerca un compte en una caixa. A Comandes pots veure qui va reservar la taula. Acomoda els clients, cancel·la una reserva o marca-la com a completada o com a no presentada. Si marcar-la com a no presentada, cancel·lar-la o retornar-ne el pagament corregeix el pagament de la reserva, cal el permís «Emet rebuts i factures rectificatius».",
   "permission.system.manage": "Gestiona el sistema",
   "permission.system.manage.help":
     "Gestiona les còpies de seguretat i la connexió al núvol, descarrega fitxers de recuperació, consulta els diagnòstics i reinicia el servidor. Instal·la certificats fiscals i torna a provar els enviaments fiscals. Per canviar l’hora o el servidor de correu et cal el permís «Gestiona els servidors».",
@@ -269,7 +269,7 @@ export const valencianUsersAndAccessRoles = {
   "permission.report.export.help":
     "Descarrega les exportacions per a comptabilitat, les diferències de pagament, les factures i el registre horari de la resta del personal. En Comandes pots enviar factures per correu. Allí i en Busca un client pots veure les adreces que s’han utilitzat. També pots obrir les pàgines de la declaració de l’IVA i d’enviament fiscal.",
   "permission.booking.manage.help":
-    "Crea reserves en Reserves i canvia-les allí o en Busca un client. En Comandes pots veure qui va reservar la taula. Acomoda els clients, cancel·la una reserva o marca-la com a completada o com a no presentada. Si marcar-la com a no presentada, cancel·lar-la o retornar-ne el pagament corregix el pagament de la reserva, cal el permís «Emet rebuts i factures rectificatius».",
+    "Crea reserves en Reserves i canvia-les allí, en Busca un client o en Busca un compte en una caixa. En Comandes pots veure qui va reservar la taula. Acomoda els clients, cancel·la una reserva o marca-la com a completada o com a no presentada. Si marcar-la com a no presentada, cancel·lar-la o retornar-ne el pagament corregix el pagament de la reserva, cal el permís «Emet rebuts i factures rectificatius».",
   "permission.adjustment.manage.help":
     "Configura els motius de cancel·lació i els motius i límits dels descomptes en Cancel·lacions i descomptes. Aplicar o aprovar descomptes requerix altres permisos.",
   "permission.system.manage.help":

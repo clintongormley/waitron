@@ -376,6 +376,7 @@ supplier's name and tax number are personal data if the supplier is a sole trade
 - Who receives it: _anyone you share it with_.
 - How long: _set with your adviser_.
 - Security: as for every entry. Notes are free text, so ask staff to write only what service needs.
+  On a till, everybody who is signed in can see a booking's name, telephone and notes.
 
 **Table names and notes.** Staff can give a table, or one of its bills, a name at the till, and type
 notes on an order or a dish for the station.
