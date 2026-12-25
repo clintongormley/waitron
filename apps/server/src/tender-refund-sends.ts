@@ -512,26 +512,6 @@ export function attestTenderRefund(
   );
 }
 
-async function stampLookup(
-  deps: TenderRefundDeps,
-  id: string,
-  signal: AbortSignal,
-): Promise<RefundRow> {
-  return withTransaction(deps.db, async (tx) => {
-    signal.throwIfAborted();
-    deps.stopSignal?.throwIfAborted();
-    await requireEconomicWrite(tx, deps.cfg, deps.admission);
-    const current = await read(tx, id);
-    if (current.state !== "pending") return current;
-    const [row] = await tx
-      .update(refunds)
-      .set({ lastLookupAt: deps.clock.now().instant.toISOString() })
-      .where(eq(refunds.id, id))
-      .returning();
-    return row!;
-  });
-}
-
 async function lookup(
   deps: TenderRefundDeps,
   provider: PaymentProvider,
@@ -542,7 +522,17 @@ async function lookup(
   if (provider.lookupRefund === undefined) return { kind: "unreachable" };
   const payment = await capture(deps.db, refund);
   const excludeRefs = await withTransaction(deps.db, (tx) => excludedRefs(tx, refund));
-  await stampLookup(deps, refund.id, signal);
+  await withTransaction(deps.db, async (tx) => {
+    signal.throwIfAborted();
+    deps.stopSignal?.throwIfAborted();
+    await requireEconomicWrite(tx, deps.cfg, deps.admission);
+    const current = await read(tx, refund.id);
+    if (current.state === "pending")
+      await tx
+        .update(refunds)
+        .set({ lastLookupAt: deps.clock.now().instant.toISOString() })
+        .where(eq(refunds.id, refund.id));
+  });
   // Refunds of one pass run side by side, so the stop can arrive while this one's stamp commits.
   deps.stopSignal?.throwIfAborted();
   try {
@@ -604,10 +594,9 @@ async function send(
     : null;
   signal.throwIfAborted();
   const returned = refs?.length ? await returnedInFull(provider, payment, signal) : false;
-  signal.throwIfAborted();
-  // Money already returned at the provider could go out again, so no answer sends nothing. The
-  // stamp on an unsent refund tells the loop to leave it waiting for the next press.
-  if ((asks && refs === null) || returned === null) return stampLookup(deps, refund.id, signal);
+  // Money already returned at the provider could go out again, so no clear answer sends nothing.
+  if ((asks && refs === null) || returned === null)
+    return recordOutcome(deps, refund.id, { kind: "never_sent" }, resolution);
   if (returned)
     return recordOutcome(deps, refund.id, { kind: "never_sent", returned: true }, resolution);
   if (expired()) return read(deps.db, refund.id);
@@ -677,7 +666,6 @@ async function resolve(
   const { expired, signal } = resolution;
   signal.throwIfAborted();
   await withTransaction(deps.db, (tx) => requireEconomicWrite(tx, deps.cfg, deps.admission));
-  if (refund.sentAt === null && refund.lastLookupAt !== null && resolver === "loop") return refund;
   if (refund.sentAt === null && resolver !== "retry")
     return recordOutcome(deps, refund.id, { kind: "never_sent" }, resolution);
   const provider = await providerResult(signal, async () => {

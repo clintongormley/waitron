@@ -1027,9 +1027,8 @@ describe("settled-tender connected refund orchestration", () => {
       expect(reads).toHaveBeenCalledTimes(1);
       expect(provider.refundCalls).toEqual([]);
       expect(await row(result.id)).toMatchObject({
-        state: "pending",
+        state: "failed",
         providerStatus: null,
-        refsBeforeSend: null,
         sentAt: null,
         sendCount: 0,
       });

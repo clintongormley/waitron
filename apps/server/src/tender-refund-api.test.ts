@@ -632,6 +632,7 @@ it.each([
   },
 );
 
+type Look = (url: string, signal: AbortSignal) => Promise<Response>;
 /** SumUp's real client and provider over a server that answers looks as `look` says. The 10.00
  * payment had `returned` given back in SumUp's app, and each refund sent here adds its event. */
 function sumupServer(returned: string) {
@@ -651,7 +652,7 @@ function sumupServer(returned: string) {
       currency: "EUR",
       transaction_events: events,
     });
-  const server = { look: answered as (url: string, signal: AbortSignal) => Promise<Response> };
+  const server = { look: answered as Look };
   const sent: number[] = [];
   const provider = new SumUpCloudProvider({
     captureAlerts,
@@ -677,7 +678,7 @@ function sumupServer(returned: string) {
   Object.assign(venue.card, {
     lookupCompletedRefunds: (ref: string) => provider.lookupCompletedRefunds(ref),
   });
-  return { sent, server, answered };
+  return { sent, server, answered, provider };
 }
 const recover = () =>
   recoverTenderRefunds({
@@ -687,12 +688,13 @@ const recover = () =>
     refundProviderFor: async () => venue.card,
   });
 
-it.each([
-  ["a network error", () => Promise.reject(new TypeError("fetch failed"))],
+const unreachable: Look = () => Promise.reject(new TypeError("fetch failed"));
+it.each<[string, Look, number?]>([
+  ["a network error", unreachable],
   [
     "a time-out",
-    (_url: string, signal: AbortSignal) =>
-      new Promise<Response>((_resolve, reject) =>
+    (_url, signal) =>
+      new Promise((_resolve, reject) =>
         signal.addEventListener("abort", () => reject(signal.reason as Error)),
       ),
   ],
@@ -706,63 +708,49 @@ it.each([
     async () =>
       Response.json({ status: "SUCCESSFUL", amount: 10, events: [{ event_type: "REFUND" }] }),
   ],
-] as const)(
-  "sends nothing when the look at SumUp gets %s, then sends once when two people try again",
-  async (_name, noAnswer) => {
-    const { sent, server, answered } = sumupServer("3.00");
-    server.look = noAnswer;
+  ["the refunds, but not how much came back", unreachable, 1],
+])(
+  "closes a refund as never sent when the look at SumUp gets %s, and sends the next one once",
+  async (_name, noAnswer, answers = 0) => {
+    const { sent, server, answered, provider } = sumupServer("3.00");
+    let looks = 0;
+    server.look = (url, signal) => (++looks <= answers ? answered(url) : noAnswer(url, signal));
     const t = await target("card");
-    const refund = await create(t.saleId, ask(t.tenderId, { appliedAmount: "3.00" }));
-    expect(refund).toMatchObject({ status: 200, json: { state: "pending" } });
-    expect(sent).toEqual([]);
-    const id = refund.json.id as string;
-    await recover();
-    expect(await retry(id)).toMatchObject({ status: 200, json: { id, state: "pending" } });
-    expect((await effects()).refunds).toMatchObject([
-      { state: "pending", sentAt: null, sendCount: 0, refsBeforeSend: null },
-    ]);
-    expect(await list(t.saleId)).toMatchObject({ json: [{ pendingRefundId: id }] });
-    expect(sent).toEqual([]);
+    const press = () => create(t.saleId, ask(t.tenderId, { appliedAmount: "3.00" }));
+    const closed = await press();
+    expect(closed).toMatchObject({ status: 200, json: { state: "failed" } });
+    expect(closed.json).not.toHaveProperty("returned");
+    expect(looks).toBe(answers + 1);
+    const unsent = { state: "failed", sentAt: null, sendCount: 0, providerStatus: null };
+    expect((await effects()).refunds).toMatchObject([unsent]);
+    expect(await list(t.saleId)).toMatchObject({
+      json: [{ pendingRefundId: null, appliedRemaining: "10.00" }],
+    });
 
     server.look = answered;
     await recover();
+    expect(await retry(closed.json.id as string)).toEqual(closed);
     expect(sent).toEqual([]);
-    const both = await Promise.all([retry(id), retry(id)]);
-    expect(both.map(({ json }) => json.state).sort()).toEqual(["completed", "pending"]);
-    expect(await retry(id)).toMatchObject({ json: { id, state: "completed" } });
+    let other: Awaited<ReturnType<typeof press>> | undefined;
+    venue.card.existingRefundRefs = async (ref) => {
+      other = await press();
+      return provider.existingRefundRefs(ref);
+    };
+    expect(await press()).toMatchObject({ status: 200, json: { state: "completed" } });
+    expect(other).toMatchObject({ status: 409, json: { code: "tender.refund_in_progress" } });
     expect(sent).toEqual([300]);
-    expect((await effects()).refunds).toMatchObject([
-      { state: "completed", sendCount: 1, refsBeforeSend: ["1"], providerRefundRef: "101" },
-    ]);
+    expect((await effects()).refunds).toHaveLength(2);
   },
 );
 
-it("sends nothing when SumUp lists a refund and then does not say how much came back", async () => {
-  const { sent, server, answered } = sumupServer("3.00");
-  let looks = 0;
-  server.look = async (url) =>
-    ++looks === 1 ? answered(url) : Promise.reject(new TypeError("fetch failed"));
-  const t = await target("card");
-  const refund = await create(t.saleId, ask(t.tenderId, { appliedAmount: "3.00" }));
-  expect(refund).toMatchObject({ status: 200, json: { state: "pending" } });
-  expect(looks).toBe(2);
-  expect(sent).toEqual([]);
-  server.look = answered;
-  await recover();
-  expect(await retry(refund.json.id as string)).toMatchObject({ json: { state: "completed" } });
-  expect(sent).toEqual([300]);
-});
-
-it("finds the payment returned in full once SumUp answers, and sends nothing", async () => {
+it("sends nothing to a new request once SumUp shows the payment returned in full", async () => {
   const { sent, server, answered } = sumupServer("10.00");
-  server.look = () => Promise.reject(new TypeError("fetch failed"));
+  server.look = unreachable;
   const t = await target("card");
-  const refund = await create(t.saleId, ask(t.tenderId, { appliedAmount: "10.00" }));
-  expect(refund).toMatchObject({ json: { state: "pending" } });
+  const press = () => create(t.saleId, ask(t.tenderId, { appliedAmount: "10.00" }));
+  expect((await press()).json).not.toHaveProperty("returned");
   server.look = answered;
-  expect(await retry(refund.json.id as string)).toMatchObject({
-    json: { state: "failed", returned: "10.00" },
-  });
+  expect(await press()).toMatchObject({ json: { state: "failed", returned: "10.00" } });
   expect(sent).toEqual([]);
 });
 

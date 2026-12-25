@@ -3126,24 +3126,22 @@ describe("the provider's refunds read before the first send", () => {
     }
   });
 
-  it("sends an open bill's refund only once the provider says which refunds exist", async () => {
+  it("closes an open bill's refund unsent when the provider cannot say which refunds exist, and sends the next one", async () => {
     const billId = await bill("Octopus", "Croquettes", "Croquettes");
     const card = await pay(billId, "card", "20.00");
     const sumup = sumupOver([refunded("made-a-minute-before", 60_000)]);
     sumup.reads.mockRejectedValueOnce(new Error("sumup unreachable"));
     try {
-      const asked = await refund(billId, card.id, { applied: "4.00" });
-      const [row] = await refundRowsOf(card.id);
-      expect(row).toMatchObject({ state: "pending", sendCount: 0, sentAt: null });
-      expect(callsFor(row!.id)).toEqual([]);
+      await refund(billId, card.id, { applied: "4.00" });
+      const [unsent] = await refundRowsOf(card.id);
+      expect(unsent).toMatchObject({ state: "failed", sendCount: 0, sentAt: null });
+      expect(callsFor(unsent!.id)).toEqual([]);
 
-      await asked.again();
-      expect(await onlyRefundOf(card.id)).toMatchObject({
-        state: "completed",
-        sendCount: 1,
-        refsBeforeSend: ["made-a-minute-before"],
-      });
-      expect(callsFor(row!.id)).toHaveLength(1);
+      const { answer } = await refund(billId, card.id, { applied: "4.00" });
+      expect(answer).toMatchObject({ status: 200, json: { refund: { state: "completed" } } });
+      const [, sent] = await refundRowsOf(card.id);
+      expect(sent).toMatchObject({ sendCount: 1, refsBeforeSend: ["made-a-minute-before"] });
+      expect(callsFor(sent!.id)).toHaveLength(1);
     } finally {
       sumup.restore();
     }

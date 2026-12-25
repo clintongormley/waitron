@@ -930,32 +930,31 @@ it("refuses cash when SumUp returns the payment while the guest's refund is bein
   expect(await box().corrections()).toEqual([]);
 });
 
-it("keeps a cancelled order's refund waiting while SumUp gives no answer, until staff try again", async () => {
+it("owes the guest a cancelled order's money, unsent, when SumUp gives no answer", async () => {
   const { db } = lunch.venue;
-  const { client, box, ask } = await paidThroughSumUp();
-  const cancelling = box();
+  const { id, key, client, box, give } = await paidThroughSumUp();
+  const { deps, settled, says } = box();
   const look = vi.spyOn(client, "findTransaction").mockRejectedValue(new Error("unreachable"));
-  await cancelling.cancel();
-  await recoverTenderRefunds(cancelling.deps);
-  const [waiting] = await db.select().from(refunds);
-  expect(waiting).toMatchObject({ state: "pending", sentAt: null, sendCount: 0 });
-  expect((await cancelling.says()).guest).toMatchObject({ refunded: null, refundDeclined: null });
-  vi.setSystemTime(Date.now() + 61 * 60_000);
-  await recoverTenderRefunds(cancelling.deps);
-  expect(await db.select({ code: incidents.code }).from(incidents)).toEqual([
-    { code: "payment.tender_refund_unresolved" },
+  await cancelGuestCollection(deps, ring, key, randomUUID());
+  await settled();
+  expect(await db.select().from(refunds)).toMatchObject([
+    { state: "failed", sentAt: null, sendCount: 0 },
   ]);
+  expect(await says()).toMatchObject({
+    alerts: [{ code: "bill.collection_refund_owed", params: { orderId: id, amount: "25.00" } }],
+    guest: { refunded: null, refundedCash: null, refundDeclined: { phone: null } },
+  });
   expect(client.sendRefundCalls).toEqual([]);
 
   look.mockRestore();
-  using provider = vi.spyOn(lunch.venue.pool, "get").mockResolvedValue(cancelling.sumup);
-  void provider;
-  const override = { personId: lunch.venue.adminId, pin: "1234" };
-  const press = () => ask("POST", `/api/tender-refunds/${waiting!.id}/retry`, { override });
-  expect(await press()).toMatchObject({ json: { state: "completed" } });
-  expect(await press()).toMatchObject({ json: { state: "completed" } });
+  await recoverTenderRefunds(deps);
+  expect(client.sendRefundCalls).toEqual([]);
+  expect(await give("card", "25.00")).toMatchObject({ json: { state: "completed" } });
   expect(client.sendRefundCalls).toHaveLength(1);
-  expect((await cancelling.says()).guest).toMatchObject({ refunded: "25.00" });
+  expect(await says()).toEqual({
+    alerts: [],
+    guest: { refunded: "25.00", refundedCash: null, refundDeclined: null },
+  });
 });
 
 it("says nothing was returned after only an ordinary failure", async () => {
