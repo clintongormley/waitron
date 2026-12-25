@@ -3016,6 +3016,8 @@ export const en = {
   "backup.run_now": "Back up now",
   "backup.download.preparing": "Preparing the file…",
   "backup.download.leave": "You can leave this page: a notice appears when it is ready.",
+  "backup.download.notice_ready": "The backup file is ready to save until {time}.",
+  "backup.download.notice_failed": "The backup file could not be prepared.",
   "backup.download.ready": "The file is ready to save until {time}.",
   "backup.download.delete": "Delete the file",
   "backup.download.delete_question": "Delete the file?",
@@ -8566,6 +8568,9 @@ export const es: Record<StringKey, string> = {
   "backup.run_now": "Hacer copia ahora",
   "backup.download.preparing": "Preparando el archivo…",
   "backup.download.leave": "Puedes salir de esta página: aparecerá un aviso cuando esté listo.",
+  "backup.download.notice_ready":
+    "El archivo de la copia de seguridad se puede guardar hasta las {time}.",
+  "backup.download.notice_failed": "No se pudo preparar el archivo de la copia de seguridad.",
   "backup.download.ready": "El archivo se puede guardar hasta las {time}.",
   "backup.download.delete": "Eliminar el archivo",
   "backup.download.delete_question": "¿Eliminar el archivo?",

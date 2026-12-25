@@ -63,6 +63,8 @@ export const galicianBackups = {
   "backup.run_now": "Fai unha copia agora",
   "backup.download.preparing": "Preparando o ficheiro…",
   "backup.download.leave": "Podes saír desta páxina. Verás un aviso cando estea listo.",
+  "backup.download.notice_ready": "Podes gardar o ficheiro da copia de seguridade ata as {time}.",
+  "backup.download.notice_failed": "Non se puido preparar o ficheiro da copia de seguridade.",
   "backup.download.ready": "Podes gardar o ficheiro ata as {time}.",
   "backup.download.delete": "Elimina o ficheiro",
   "backup.download.delete_question": "Queres eliminar o ficheiro?",

@@ -34,3 +34,11 @@ export async function saveTaxOfficeFile(
   start(api.taxOfficeMonthFileUrl(view.id));
   return view.id;
 }
+
+/** Starts the browser's download of the box's backup file, once the server still holds it ready;
+ * otherwise throws `backup.download_missing`. */
+export async function saveBackupFile(api: DashboardApi, start: StartDownload): Promise<void> {
+  const file = await api.getBackupDownload();
+  if (file.status !== "ready") throw { code: "backup.download_missing" };
+  start(api.backupDownloadFileUrl(file.id));
+}

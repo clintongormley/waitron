@@ -11,7 +11,12 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { clockTime, startBrowserDownload, type StartDownload } from "../tax-office-download.js";
+import {
+  clockTime,
+  saveBackupFile,
+  startBrowserDownload,
+  type StartDownload,
+} from "../tax-office-download.js";
 
 const MISSING = "backup.download_missing";
 
@@ -137,9 +142,10 @@ export class BackupDownloadButton extends LitElement {
 
   async #save(): Promise<void> {
     this.refusal = await this.#send("save", async () => {
-      const file = await this.api.getBackupDownload();
-      if (file.status !== "ready") throw { code: MISSING };
-      this.startDownload(this.api.backupDownloadFileUrl(file.id));
+      await saveBackupFile(this.api, this.startDownload);
+      this.dispatchEvent(
+        new CustomEvent("backup-download-saved", { bubbles: true, composed: true }),
+      );
     });
   }
 
