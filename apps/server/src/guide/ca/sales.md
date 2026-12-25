@@ -15,9 +15,9 @@ A **Origen de l’efectiu**, comprova de quin calaix trauràs els diners. El cal
 
 Si has deixat l’import pagat de més com a propina per error, obre el compte a **Comandes** i tria **Retorna** sota els pagaments.
 
-Per saber de qui era una comanda, obre-la a **Comandes**: els detalls indiquen qui recull una comanda en línia i, si tens el permís **Gestiona les reserves**, qui va reservar la taula.
-
 Quan comptis el calaix, recorda que **Efectiu** ja descompta les **Devolucions en efectiu de pagaments amb targeta**. Si les tornes a restar, comptaràs de menys.
+
+Per saber de qui era una comanda, obre-la a **Comandes**: els detalls indiquen qui recull una comanda en línia i, si tens el permís **Gestiona les reserves**, qui va reservar la taula.
 
 ## Obre els ajustos d’una persona {#open-adjustment-entries}
 
