@@ -2,7 +2,7 @@
 
 **Cleared by the watcher on 25 December 2026 at 00:18, with six changes. All six are in this plan.**
 
-**"Mark handled" is not in the build yet: it costs about 65 added product lines, not 20.** See [Mark handled](#mark-handled-needs-the-watchers-yes). Tasks 1 and 2 are complete without it.
+**The watcher then approved "Mark handled" in the same pull request, up to 185 added product lines.** It is [Task 3](#task-3-mark-handled-as-built).
 
 **Example.** Order 12, €25.00, paid online and cancelled. SumUp has already returned the €25.00, through the old box before an emergency switch or through SumUp's own app. Today this box says "€25.00 left to refund", and staff can pay the guest a second time in cash.
 
@@ -17,7 +17,7 @@ Searches: `git grep` for `collection_refund_owed`, `collectionRefundsOwed`, `loo
 | `existingRefundRefs`: asks SumUp for earlier refunds before each first send | Used as it is |
 | `lookupCompletedRefunds`: gives their amounts and changes nothing | Used as it is |
 | Column `refunds.provider_status`, written only by `tender-refund-sends.ts` | Used as the mark. No database change |
-| Alert `bill.collection_refund_owed`, and the alerts' `variants` wording | Extended with a second sentence |
+| Alert `bill.collection_refund_owed`, and the alerts' `variants` wording | Kept for a refund that failed in the ordinary way. A payment seen returned gets a saved alert, `bill.collection_refunded_elsewhere` |
 | The guest page's sentence for a card refund | Used as it is |
 | `tender.refund_unavailable`, "This payment cannot be refunded here." | Used as it is |
 | `emergencyRefundTenders` / `tender.refunded_on_another_box` (A2235): blocks a payment once the old box's refund has arrived | Kept, not widened. Its sentence, "Another box recorded a refund of this payment", is untrue for a refund made in SumUp's app. It also blocks Card, which must stay |
@@ -33,7 +33,7 @@ Only words and one amount change.
 
 ## Pieces used
 
-- Alert row: `apps/dashboard/src/widgets/alert-row.ts`. Its "Go to Orders" button stays.
+- Alert row: `apps/dashboard/src/widgets/alert-row.ts`. Its "Go to Orders" button stays, and a saved alert also has "Mark handled".
 - Alert words and money: `apps/dashboard/src/i18n/alert-messages.ts`, `{amount:money}`.
 - Guest's refund line: `cancelledOrder` in `apps/customer-menu/src/collection-received.ts`, `cardReturn` in `packages/shared/src/i18n/guest-menu.ts`.
 - Refusal: the till's existing words for `tender.refund_unavailable`. No new shared piece.
@@ -92,7 +92,7 @@ Every way to pay a closed sale's card payment back in cash goes through this fun
 - **Same request sent twice:** cash paid before the mark is answered again with its first result, and the drawer does not open again (ran). A refused request saved nothing, so its repeat is refused too.
 - **This also covers ordinary receipts,** not only cancelled orders, because the check is on the payment.
 
-**4. One amount for the alert and the guest.** Marked amount = the whole payment less this box's completed **card** refunds. The alert shows the marked amount. The guest sees this box's card refunds plus the marked amount. Cash has its own line and does not reduce it.
+**4. One amount for the alert and the guest.** Marked amount = the whole payment less this box's completed **card** refunds. The saved alert shows the marked amount. The guest sees this box's card refunds plus the marked amount. Cash has its own line and does not reduce it.
 
 | This box returned | SumUp shows | Alert | Guest reads |
 |---|---|---|---|
@@ -158,6 +158,8 @@ pnpm run typecheck && pnpm -w exec eslint apps/server/src && pnpm -w exec pretti
 
 ### Task 2: the alert, the guest's page, the guest's own id, the guide
 
+Task 3 replaced the `returned` variant described here with a saved alert, and moved its sentences and tests there.
+
 **Files:** `apps/server/src/closed-bill-money.ts` (`collectionRefundsOwed` also gives the marked amount, or null), `collection-view.ts`, `overpaid-bill-alert.ts` (`returned: true` and the marked amount), `collection-cancel-guest.ts`; `apps/dashboard/src/i18n/alert-messages.ts` (a `returned` variant, `mode: "replace"`); five `table-service.md`; `docs/backlog.md`; tests `collection-view.test.ts`, `bill-payments-loop.test.ts`, `apps/dashboard/src/i18n/alerts.test.ts`.
 
 **`collection-view.test.ts`**, with `SumUpCloudProvider` from `@waitron/payments-sumup` over a pretend client. Take the harness from the scratch file `~/waitron-campaign-l/receipts/a1342-refund-seen/two-box-scratch.test.ts.txt`, and only what these need:
@@ -188,28 +190,19 @@ pnpm run typecheck && pnpm --filter @waitron/dashboard typecheck
 
 Then two reviews, a fiscal read, and lane P's read of the words, with one picture of the alert on a phone in the longest language.
 
-## Mark handled: needs the watcher's yes
+## Task 3: Mark handled, as built
 
-**Today a person cannot close this alert.** There are two kinds:
+The Dashboard gives **Mark handled** only to alerts saved in `incidents`. So a cancelled order whose payment was seen returned now gets a saved alert, `bill.collection_refunded_elsewhere`, with the sentences above, the same severity and the same "Go to Orders" link. The button and its route are the existing ones. The live alert `bill.collection_refund_owed` skips these orders.
 
-- **Live alerts** are worked out again from the data at each read. They have no button. This is one of them (`overpaid-bill-alert.ts`).
-- **Stored alerts** are saved once in `incidents`. The Dashboard gives **Mark handled** only to these (`alert-format.ts`, `incidentIdOf`), through `POST /management-api/alerts/incidents/:id/handled`.
+- **Raised** by `raiseCollectionReturned` in the transaction that records a failed refund, once per sale while open, whoever pressed.
+- **Every failed refund checks, not only one that sees the return.** A goodwill refund can see the return before the order is cancelled. If the cancellation's own refund then fails in the ordinary way, the live alert skips the order, so this alert must appear then. A test covers it.
+- **Handled by a person:** only the alert changes. The refund, the refusal of Cash, the corrections and the guest's page stay as they are. If Card is pressed again and that refund fails too, a new alert appears.
+- **Closed by the box:** the payment check (`recoverTenderRefunds`) marks it handled, with no person, when nothing is owed any more.
+- **On another box:** `incidents` is copied with the rest of the database, as for its sibling alerts. The old box does not send its alerts back.
 
-So the existing button works only if the marked case becomes a stored alert. I built that and ran it: **65 added product lines, in 8 files.**
+**Files:** `bill-refund-alerts.ts`, `tender-refund-sends.ts`, `tender-refund-recovery.ts`, `overpaid-bill-alert.ts`, `errors.ts`; `packages/db/src/alerts.ts`; the Dashboard's `alert-messages.ts` and `alert-format.ts`.
 
-- Save a new alert, `bill.collection_refunded_elsewhere`, in the same transaction as the mark, once per sale while open. The live alert then skips marked orders.
-- Give it an area, a permission and its "Go to Orders" link.
-- Have the payment check close it when nothing is owed any more. Without this step it would stay after the old box returns, with a sentence that is no longer true.
-
-**After Mark handled (ran, by marking the saved alert directly in the database, not through the button):**
-
-- it does not come back by itself;
-- pressing Card again, with SumUp still showing the return, raises a new one;
-- Cash stays refused and the guest's page keeps its sentence, because both read the refund, not the alert.
-
-**Without it,** the red alert stays until the old box's refund arrives or Card completes. For a refund made in SumUp's app, neither happens.
-
-**If the answer is yes, this is task 3:** those 8 files, about 60 test lines (saved once; closed by a person; back after another Card press; closed by itself after the old box returns), and in the Land-check product 135-185, tests 170-260, plus `bill-refund-alerts.ts`, `tender-refund-recovery.ts`, `errors.ts`, `alert-format.ts` and `packages/db/src/alerts.ts`.
+**Limit:** the saved amount is not rewritten. If SumUp stopped listing the return and Card then sent part of the money, the open alert would keep its first amount.
 
 ## What stays open
 
@@ -225,9 +218,9 @@ So the existing button works only if the marked case becomes a stored alert. I b
 
 In `docs/backlog.md`, entry **A1342**, replace the text from "After an emergency switch, a guest cancellation" to "`provider.ts:765`." with:
 
-> When SumUp already shows a whole payment returned, Waitron sends nothing and refuses cash. Still open: who corrects the sale if the old box never returns (the owner's choice), Mark handled on that alert, a payment SumUp shows partly returned, and cash on a bill that has no receipt yet.
+> When SumUp already shows a whole payment returned, Waitron sends nothing and refuses cash. Still open: who corrects the sale if the old box never returns (the owner's choice), a payment SumUp shows partly returned, and cash on a bill that has no receipt yet.
 
-Leave the rest of the entry. Drop "Mark handled on that alert" if task 3 is built.
+Leave the rest of the entry.
 
 ## Land-check
 
@@ -235,18 +228,24 @@ One pull request. It changes refund files, so it goes to the owner's desk, not t
 
 ```
 Land-check:
-product: 70-110
-tests: 120-200
+product: 155-185
+tests: 630-700
 files:
+- apps/server/src/bill-refund-alerts.ts
 - apps/server/src/tender-refund-sends.ts
+- apps/server/src/tender-refund-recovery.ts
 - apps/server/src/tender-refund-reservation*.ts
 - apps/server/src/tender-refunds.test.ts
 - apps/server/src/closed-bill-money.ts
 - apps/server/src/collection-cancel-guest.ts
 - apps/server/src/collection-view*.ts
+- apps/server/src/errors.ts
 - apps/server/src/overpaid-bill-alert.ts
 - apps/server/src/bill-payments-loop.test.ts
+- apps/dashboard/src/dashboard-app.test.ts
 - apps/dashboard/src/i18n/alert*.ts
+- apps/dashboard/src/widgets/alert-format.ts
+- packages/db/src/alerts*.ts
 - apps/server/src/guide/*/table-service.md
 - docs/backlog.md
 - docs/superpowers/plans/*a1342*

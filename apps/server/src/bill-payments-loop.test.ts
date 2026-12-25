@@ -2910,11 +2910,12 @@ it("says the whole payment, tip included, is back when SumUp returned it before 
   ).toMatchObject({ status: 200, json: { parts: [{ state: "failed" }, { state: "failed" }] } });
   expect(sumup.refundCalls).toEqual([]);
   const alerts = await inTx(venue, (tx) => overpaidBillAlertSource().read({ tx, now: new Date() }));
+  expect(alerts.filter((row) => row.params?.orderId === id)).toEqual([]);
   expect(
-    alerts.filter(
-      (row) => row.code === "bill.collection_refund_owed" && row.params?.orderId === id,
-    ),
-  ).toMatchObject([{ params: { amount: "28.00", returned: true } }]);
+    await venue.db.select().from(incidents).where(eq(incidents.saleId, sale!.saleId)),
+  ).toMatchObject([
+    { code: "bill.collection_refunded_elsewhere", params: { orderId: id, amount: "28.00" } },
+  ]);
   expect(
     await inTx(venue, (tx) =>
       collectionOrderView(tx, id, { now: new Date(), payment: null, language: undefined }),

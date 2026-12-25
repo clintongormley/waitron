@@ -43,18 +43,14 @@ export function overpaidBillAlertSource(): AlertSource {
         });
       }
       for (const { orderId, orderNumber, since, owed, returned } of collectionRefundsOwed(tx)) {
+        if (returned !== null) continue;
         alerts.push({
           key: `bill.collection_refund_owed:${orderId}`,
           severity: "error",
           code: "bill.collection_refund_owed",
           screen: "orders",
           since,
-          params: {
-            orderId,
-            orderNumber,
-            amount: centsToDecimal(returned ?? owed),
-            ...(returned === null ? {} : { returned: true }),
-          },
+          params: { orderId, orderNumber, amount: centsToDecimal(owed) },
         });
       }
       return alerts;

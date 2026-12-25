@@ -2474,8 +2474,8 @@ it.each([
 ])("says SumUp already refunded the cancelled collection (%s)", (locale, sentence) => {
   expect(
     alertMessage(
-      "bill.collection_refund_owed",
-      { orderNumber: 42, amount: "20.00", returned: true },
+      "bill.collection_refunded_elsewhere",
+      { orderNumber: 42, amount: "20.00" },
       locale,
     ).replaceAll("\u00a0", " "),
   ).toBe(sentence);

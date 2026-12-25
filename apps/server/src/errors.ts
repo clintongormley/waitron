@@ -926,6 +926,9 @@ declare module "@waitron/shared" {
       workingOrderId: string;
       billTotal: { before: string; after: string };
     };
+    /** An incident: an order for collection was cancelled, and the card provider shows `amount` of
+     * its payment returned by a refund this box has no record of. */
+    "bill.collection_refunded_elsewhere": { orderId: string; orderNumber: number; amount: string };
     /** Moving the last dish off a bill would leave the applied money on an empty bill. */
     "bill.received_exceeds_total": { workingOrderId: string; excess: string };
     /** An answer to "Has this table paid?" for a bill that carries no copy mark, or is no longer open

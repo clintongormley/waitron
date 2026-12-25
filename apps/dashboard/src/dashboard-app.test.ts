@@ -9868,6 +9868,7 @@ describe("alerts in the shell", () => {
     ["invoice_delivery", "invoice_delivery.uncertain"],
     ["bills", "bill.excess_refund"],
     ["bills", "bill.collection_refund_owed"],
+    ["bills", "bill.collection_refunded_elsewhere"],
   ])("opens a filtered-out order from both %s alert surfaces", async (area, code) => {
     history.replaceState(null, "", "/orders/status/open");
     const orderId = "e518d75c-cecf-41c3-9919-48e1dc522d0d";

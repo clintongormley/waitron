@@ -13,6 +13,12 @@ it("claims chain., clock. and invoice_correction. incidents for fiscal.view, and
         permission: "report.view",
         screen: "handover-intervals",
       },
+      {
+        prefix: "bill.collection_refunded_elsewhere",
+        area: "bills",
+        permission: "report.view",
+        screen: "orders",
+      },
       { prefix: "start.", area: "box", permission: "system.manage" },
       { prefix: "backup.", area: "backup", permission: "system.manage", screen: "backup" },
     ],

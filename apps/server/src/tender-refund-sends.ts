@@ -29,7 +29,11 @@ import {
   jobOrigin,
   sumDecimals,
 } from "@waitron/shared";
-import { raiseRefundOutcomeConflict, raiseTenderRefundConflict } from "./bill-refund-alerts.js";
+import {
+  raiseCollectionReturned,
+  raiseRefundOutcomeConflict,
+  raiseTenderRefundConflict,
+} from "./bill-refund-alerts.js";
 import {
   alertOrigin,
   paymentStaffId,
@@ -333,6 +337,7 @@ async function recordOutcomeIn(
     })
     .where(eq(refunds.id, id))
     .returning();
+  if (outcome === "failed") await raiseCollectionReturned(tx, refund, reading.instant);
   if (outcome === "failed" && refund.saleId !== null) {
     const id = await correctionOfLeg(tx, refund.id);
     if (id && id === (await openCorrectionOf(tx, refund.saleId))) {
