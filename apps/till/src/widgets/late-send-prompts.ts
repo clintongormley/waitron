@@ -14,8 +14,7 @@ import { orderLineMergeKey } from "../state/draft-lines.js";
 import { portionGroups } from "../state/portion-groups.js";
 import { newOrderItems } from "../state/new-order-count.js";
 import type { OrderLine } from "../state/working-order.js";
-import { draftUnit } from "./dish-format.js";
-import { orderExtraLabel } from "./draft-row.js";
+import { draftUnit, orderExtraLabel } from "./dish-format.js";
 import { leavingSheet } from "./leaving-sheet.js";
 import { lineProductName } from "./product-name.js";
 import type {

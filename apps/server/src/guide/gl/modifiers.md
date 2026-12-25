@@ -30,7 +30,7 @@ ao total.
 
 Se o produto ten unha unidade escollida, indica tamén en **Ración** a cantidade que engade cada
 selección. Escribe gramos se o produto ten o prezo por quilogramo e mililitros se o ten por litro:
-50 para 50 g. O prezo segue sendo por quilogramo. Se aparece como **Sen unidade**, a ración é sempre 1. Escribe o prezo
+50 para 50 g. Se aparece como **Sen unidade**, a ración é sempre 1. Escribe o prezo
 da ración ou deixa o campo baleiro para usar o importe que ves, calculado a partir do prezo do produto.
 Se unha cifra queda resaltada ao saír do campo, corríxea antes de gardar.
 

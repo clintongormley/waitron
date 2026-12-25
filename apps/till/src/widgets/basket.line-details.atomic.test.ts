@@ -1,5 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
+import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import type { WtButton } from "@waitron/ui";
 import type { OfferedModifier } from "../api/client.js";
 import type { TillProduct } from "../api/menu-api.js";
@@ -42,7 +43,7 @@ function extraList(id: string, price: string): OfferedModifier {
         price,
         portion: "1",
         unit: {
-          id: "each",
+          id: EACH_UNIT_ID,
           staffName: "Staff unit",
           staffAbbreviation: "su",
           name: { en: "Each" },

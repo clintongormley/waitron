@@ -21,12 +21,10 @@ import { isProductPrice } from "@waitron/menu/src/price-limits.js";
 import { priceForExtraPortion } from "@waitron/menu/src/extra-contract.js";
 import { assertQuantityPrecision, EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import {
-  compareDecimal,
   createLabelComparator,
   decimal,
-  isTypedAmount,
+  editedFromTyped,
   newRowId,
-  storedFromTyped,
   toScale,
   typedFromStored,
   typedUnit,
@@ -73,8 +71,9 @@ interface DraftItem {
   preselected: boolean;
   price: string;
   portion?: string;
-  /** The Portion field's text, for one of Waitron's own units; {@link portion} is "" while it is refused. */
-  typedPortion?: string;
+  /** The Portion field's text and the unit it was typed for, for one of Waitron's own units;
+   * {@link portion} is "" while it is refused. */
+  typedPortion?: { text: string; unit: HardwareUnit };
 }
 
 /**
@@ -443,13 +442,15 @@ export class ExtraListForm extends LitElement {
 
   #portionPatch(item: DraftItem, typed: string): Pick<DraftItem, "portion" | "typedPortion"> {
     const unit = this.#hardwareUnit(item.productId);
-    if (unit === null) return { portion: typed, typedPortion: undefined };
-    if (!isTypedAmount(typed)) return { portion: "", typedPortion: typed };
-    const portion = storedFromTyped(typed, unit);
-    const saved = this.#savedPortion(item.id);
-    // The saved text is kept, or "0.05" against "0.050" would read as an unsaved change.
-    const same = saved && compareDecimal(decimal(portion), decimal(saved)) === 0;
-    return { portion: same ? saved : portion, typedPortion: typed };
+    return {
+      portion: editedFromTyped(typed, unit, this.#savedPortion(item.id)),
+      typedPortion: unit === null ? undefined : { text: typed, unit },
+    };
+  }
+
+  /** A read of the products can change a product's unit under the text typed for it. */
+  #typedPortion({ productId, typedPortion }: DraftItem): string | undefined {
+    return typedPortion?.unit === this.#hardwareUnit(productId) ? typedPortion.text : undefined;
   }
 
   #portionRefusal(productId: string): string {
@@ -563,8 +564,7 @@ export class ExtraListForm extends LitElement {
   #portionValue(item: DraftItem): string {
     const value = item.portion ?? "";
     const unit = this.#hardwareUnit(item.productId);
-    if (unit !== null)
-      return item.typedPortion ?? (value === "" ? "" : typedFromStored(value, unit));
+    if (unit !== null) return this.#typedPortion(item) ?? typedFromStored(value, unit);
     if (item.id === this.portionEditing || !/^\d+\.\d+$/.test(value)) return value;
     return value.replace(/0+$/, "").replace(/\.$/, "");
   }
@@ -672,7 +672,7 @@ export class ExtraListForm extends LitElement {
         validation[`item-${index}-price`] = t("extras.price_invalid");
       if (this.#asksPortion(item)) {
         if (!item.portion?.trim())
-          validation[`item-${index}-portion`] = item.typedPortion?.trim()
+          validation[`item-${index}-portion`] = this.#typedPortion(item)?.trim()
             ? this.#portionRefusal(item.productId)
             : t("extras.portion_required");
         else if (item.portion !== this.#savedPortion(item.id)) {
@@ -741,8 +741,6 @@ export class ExtraListForm extends LitElement {
     this.items.forEach((item) => {
       if (item.maxQuantity.trim() !== "" && wholeWithin(item.maxQuantity.trim(), 1) === null)
         invalid[`quantity:${item.id}`] = item.maxQuantity;
-      if (item.portion === "" && item.typedPortion)
-        invalid[`portion:${item.id}`] = item.typedPortion;
     });
     return { value: this.#value(), invalid };
   }
@@ -778,7 +776,6 @@ export class ExtraListForm extends LitElement {
         invalid[`quantity:${item.id}`] ??
         (item.maxQuantity === null ? "" : String(item.maxQuantity)),
       price: item.price ?? "",
-      typedPortion: invalid[`portion:${item.id}`],
     }));
   }
 
@@ -919,6 +916,7 @@ export class ExtraListForm extends LitElement {
                   fixed-unit
                   unit=${this.#portionUnitLabel(item.productId)}
                   align-amount-end
+                  keep-editing
                   .disabled=${this.busy}
                   .value=${this.#portionValue(item)}
                   .error=${errors[`item-${index}-portion`] ?? ""}

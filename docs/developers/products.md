@@ -828,8 +828,9 @@ only when the menu is published.
 
 Tapping a parent sold as whole portions opens the picker at once
 (`pickProduct`, `apps/till/src/widgets/product-pick.ts`). For a measure, a unit that accepts
-decimals or a unit with a code such as `kg` or `ml`, enter the amount in the product's field with its fixed
-unit, directly or with the till keypad. To change an unsent line's amount, tap the amount at the
+decimals or a unit with a code such as `kg` or `ml`, enter the amount in the product's field, directly or
+with the till keypad. The field's unit is fixed: `g` for a price per `kg`, `ml` for one per `l`, and
+otherwise the product's own. The line saves the amount in the price's unit. To change an unsent line's amount, tap the amount at the
 counter; at a table, open the line's row and choose **Options**.
 **Add** opens the same picker
 (`addWeight`, `apps/till/src/widgets/tender-pay-weighed-dish.ts`). The picker lists the variants in the one variant order,

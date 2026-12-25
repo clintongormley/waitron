@@ -13,8 +13,7 @@ import { nutritionIcons } from "../widgets/nutrition-icons.js";
 import { nutritionDietLabels } from "../diet-labels.js";
 import { optionAnswers } from "../widgets/option-snapshot.js";
 import { lineProductName, productName } from "../widgets/product-name.js";
-import { draftDishText, trimQuantity } from "../widgets/dish-format.js";
-import { orderExtraLabel } from "../widgets/draft-row.js";
+import { draftDishText, orderExtraLabel, trimQuantity } from "../widgets/dish-format.js";
 import { apartInSetMenus } from "../state/portion-groups.js";
 import { type DishSources, fallbackPortionKeys, sameSources } from "./table-order-sources.js";
 

@@ -11,13 +11,8 @@ import { draftPortionKey } from "../state/draft-lines.js";
 import { takesExtras } from "../state/order-line.js";
 import { portionGroups } from "../state/portion-groups.js";
 import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
-import { dishQuantityText } from "./dish-format.js";
-import {
-  draftPortionMore,
-  draftSplitChevron,
-  offeredExtraNutrition,
-  orderExtraLabel,
-} from "./draft-row.js";
+import { dishQuantityText, offeredExtraNutrition, orderExtraLabel } from "./dish-format.js";
+import { draftPortionMore, draftSplitChevron } from "./draft-row.js";
 import { extraNutrition } from "./diet-badges.js";
 import { rowAmount } from "./row-text.js";
 import { lineProductName } from "./product-name.js";

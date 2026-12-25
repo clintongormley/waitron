@@ -27,8 +27,7 @@ que cuesta cada selección. Pulsa − de 2 a 1 y después hasta dejar la casilla
 límite del elemento. El marcador ∞ indica ese valor vacío. Las **Selecciones máximas** de la lista
 siguen limitando el total de selecciones cuando fijas un valor. Si el producto tiene una unidad
 elegida, introduce también la **Porción** que añade cada selección. Escribe gramos si el producto
-tiene el precio por kilogramo y mililitros si lo tiene por litro: 50 para 50 g. El precio sigue
-siendo por kilogramo. Si el producto
+tiene el precio por kilogramo y mililitros si lo tiene por litro: 50 para 50 g. Si el producto
 aparece como **Sin unidad**, la porción es siempre 1. Escribe un
 precio para fijarlo para esta porción o deja el campo en blanco para usar el importe que se muestra
 según el precio del producto. Si se resalta un número al salir de su campo, corrígelo antes de

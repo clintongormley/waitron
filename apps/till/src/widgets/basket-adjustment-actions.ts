@@ -4,7 +4,7 @@ import { html, nothing } from "lit";
 import { indexRecordedBasketLines } from "./basket-recorded-lines.js";
 import { unsentNutrition } from "./unsent-nutrition.js";
 import { lineProductName } from "./product-name.js";
-import { offeredExtraNutrition, unsentExtra } from "./draft-row.js";
+import { offeredExtraNutrition, unsentExtra } from "./dish-format.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { AdjustDetail } from "../screens/till-table-order-screen.js";

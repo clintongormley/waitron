@@ -1,6 +1,5 @@
 import type { TabLine } from "../api/kitchen-api.js";
-import type { PickedExtra } from "./draft-row.js";
-import { storedExtraLabel } from "./dish-format.js";
+import { type PickedExtra, storedExtraLabel } from "./dish-format.js";
 
 export function indexRecordedBasketLines(lines: readonly TabLine[]) {
   const byId = new Map(lines.map((line) => [line.id, line]));

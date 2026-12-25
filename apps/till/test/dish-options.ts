@@ -1,3 +1,4 @@
+import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import type { OfferedExtraItem, OfferedExtrasList, OfferedModifier } from "../src/api/client.js";
 import type { TillProduct } from "../src/api/menu-api.js";
 
@@ -21,7 +22,7 @@ export function offeredExtra(
     },
     portion: "1",
     unit: {
-      id: "each",
+      id: EACH_UNIT_ID,
       staffName: "Each",
       staffAbbreviation: "ea",
       name: { en: "Each" },

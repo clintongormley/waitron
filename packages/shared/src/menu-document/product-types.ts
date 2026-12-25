@@ -42,7 +42,7 @@ export interface Unit {
   hardwareUnit?: HardwareUnit | null;
 }
 
-/** A {@link Unit} plus its fixed code, null for any unit outside `HARDWARE_UNITS`. */
+/** A {@link Unit} whose code is always given, null for any unit outside `HARDWARE_UNITS`. */
 export interface SellableUnit extends Unit {
   hardwareUnit: HardwareUnit | null;
 }

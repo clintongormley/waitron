@@ -1,5 +1,4 @@
 import { orderTopBar } from "../screens/order-column.js";
-import { refreshProductDeclarations } from "../state/menu-refresh.js";
 import {
   type BillDiscountsView,
   discountFoot,
@@ -39,7 +38,8 @@ import type {
   SelectedExtra,
   WorkingOrderStore,
 } from "../state/working-order.js";
-import { type DraftPortionRow, draftRow, draftRowTap, offeredExtraNutrition } from "./draft-row.js";
+import { type DraftPortionRow, draftRow, draftRowTap } from "./draft-row.js";
+import { offeredExtraNutrition, orderExtraLabel, type PickedExtra } from "./dish-format.js";
 import { draftLinePrice } from "../state/draft-layout.js";
 import { revealAddedRow } from "./row-text.js";
 import { lineProductName } from "./product-name.js";
@@ -54,7 +54,7 @@ import {
   basketLineActions,
 } from "./basket-adjustment-actions.js";
 import type { Station, TabLine } from "../api/kitchen-api.js";
-import { editableSizes, type SizeZone } from "./menu-index.js";
+import { editableSizes, refreshedSizes, type SizeZone } from "./menu-index.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { leavingSheet } from "./leaving-sheet.js";
 
@@ -407,6 +407,11 @@ export class TillBasket extends LitElement {
     return offeredExtraNutrition(line, extra);
   }
 
+  #extraLabel(line: OrderLine, extra: PickedExtra): string {
+    const saved = this.#savedLines.extraLabel(this.#sentLine(line), extra);
+    return saved ?? orderExtraLabel(line, extra);
+  }
+
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("store") && changed.get("store") !== undefined) {
       this.#lastStoreId = this.store.id;
@@ -419,11 +424,7 @@ export class TillBasket extends LitElement {
       this.#syncPausedNote();
     }
     if (this.#modifierProduct && this.modifierLine)
-      this.#modifierProduct = refreshProductDeclarations(
-        this.#modifierProduct,
-        this.modifierLine.product,
-        this.zone?.products,
-      );
+      this.#modifierProduct = refreshedSizes(this.#modifierProduct, this.modifierLine, this.zone);
     if (changed.has("nutritionLines") || changed.has("storedLines")) {
       this.#savedLines = indexRecordedBasketLines(
         (this.nutritionLines ?? this.storedLines)?.lines ?? [],
@@ -674,7 +675,7 @@ export class TillBasket extends LitElement {
               coursePrice: this.coursePrices?.get(line),
               nutrition: this.#nutrition(line),
               extraNutrition: (extra) => this.#extraOwnNutrition(line, extra),
-              savedExtraLabel: (extra) => this.#savedLines.extraLabel(this.#sentLine(line), extra),
+              extraLabel: (extra) => this.#extraLabel(line, extra),
               lastAdded: this.selectingLines === undefined && this.store.lastAdded === line,
               opened: this.openedLine === line,
               sheet:
@@ -718,7 +719,7 @@ export class TillBasket extends LitElement {
             nutrition: this.#nutrition(line),
             answers: this.#answers(line),
             extraOwnNutrition: (extra) => this.#extraOwnNutrition(line, extra),
-            savedExtraLabel: (extra) => this.#savedLines.extraLabel(this.#sentLine(line), extra),
+            extraLabel: (extra) => this.#extraLabel(line, extra),
             listExtra: (extra) => this.#listedExtra(listed, extra),
             discounts: this.discounts,
             discountIds,

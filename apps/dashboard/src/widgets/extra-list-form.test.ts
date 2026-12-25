@@ -1907,6 +1907,91 @@ it("types a portion of a product priced per kilogram in grams, and saves kilogra
   expect(submitted[0]!.items[0]!.portion).toBe("0.075");
 });
 
+it("saves a portion of 0200 typed over 75 as 200 g, and refuses one too long to save", async () => {
+  const { el, host } = await mount({
+    value: { ...addons, items: [{ ...addons.items[0]!, portion: "0.050" }] },
+    products: [product({ unitId: KG.id, unit: { ...KG, hardwareUnit: "kg" } })],
+  });
+  const submitted = record(host);
+  const portion = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-portion");
+  const input = portion.shadowRoot!.querySelector("input")!;
+  await userEvent.fill(input, "75");
+  await userEvent.fill(input, "9".repeat(20));
+  await click(el, "save");
+  expect(submitted).toHaveLength(0);
+  expect(portion.error).toBe(t("extras.portion_whole"));
+  await userEvent.fill(input, "0200");
+  await el.updateComplete;
+  await click(el, "save");
+  expect(submitted[0]!.items[0]!.portion).toBe("0.2");
+});
+
+it.each([
+  ["grams", { id: "gram", precision: 0, hardwareUnit: "g" as const }, "2", "2"],
+  ["a venue's own unit", { id: "tray" }, "2", "2"],
+])(
+  "shows what Save will send once the product's unit changes to %s under a typed portion",
+  async (_name, unit, shown, saved) => {
+    const inKilograms = product({ unitId: KG.id, unit: { ...KG, hardwareUnit: "kg" } });
+    const { el, host } = await mount({
+      value: { ...addons, items: [{ ...addons.items[0]!, portion: "0.050" }] },
+      products: [inKilograms],
+    });
+    const submitted = record(host);
+    const portion = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-portion");
+    await type(el, "item-0-portion", "2000");
+    el.products = [product({ unitId: unit.id, unit: { ...KG, ...unit } })];
+    await el.updateComplete;
+    expect(portion.value).toBe(shown);
+    await click(el, "save");
+    expect(submitted[0]!.items[0]!.portion).toBe(saved);
+  },
+);
+
+it("empties a refused portion once the product's unit changes, and still refuses it", async () => {
+  const { el, host } = await mount({
+    value: { ...addons, items: [{ ...addons.items[0]!, portion: "0.050" }] },
+    products: [product({ unitId: KG.id, unit: { ...KG, hardwareUnit: "kg" } })],
+  });
+  const submitted = record(host);
+  const portion = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-portion");
+  await type(el, "item-0-portion", "12.5");
+  el.products = [
+    product({ unitId: "gram", unit: { ...KG, id: "gram", precision: 0, hardwareUnit: "g" } }),
+  ];
+  await el.updateComplete;
+  expect(portion.value).toBe("");
+  await click(el, "save");
+  expect(submitted).toHaveLength(0);
+  expect(portion.error).toBe(t("extras.portion_required"));
+});
+
+it("keeps text that is no amount in the field when the product's unit becomes the kilogram, and refuses it", async () => {
+  const { el, host } = await mount({
+    value: { ...addons, items: [{ ...addons.items[0]!, portion: "0.050" }] },
+    products: [product({ unitId: KG.id, unit: KG })],
+  });
+  const submitted = record(host);
+  const portion = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-portion");
+  await type(el, "item-0-portion", "nope");
+  el.products = [product({ unitId: KG.id, unit: { ...KG, hardwareUnit: "kg" } })];
+  await el.updateComplete;
+  expect([portion.value, portion.unit]).toEqual(["nope", "g"]);
+  await click(el, "save");
+  expect(submitted).toHaveLength(0);
+  expect(portion.error).toBe(t("extras.portion_whole"));
+});
+
+it("shows every decimal of a portion in a venue's unit called %", async () => {
+  const { el } = await mount({
+    value: { ...addons, items: [{ ...addons.items[0]!, portion: "0.125" }] },
+    products: [product({ unitId: KG.id, unit: { ...KG, abbreviation: { en: "%" } } })],
+  });
+  const root = field(el, "item-0-portion").shadowRoot!;
+  expect(root.querySelector('[part="unit"]')!.textContent).toBe("%");
+  expect(root.querySelector("input")!.value).toBe("0.125");
+});
+
 it("shows a measured portion without trailing zeroes and keeps the entered precision on Save", async () => {
   const { el, host } = await mount({
     value: { ...addons, items: [{ ...addons.items[0]!, portion: "0.250" }] },
@@ -2942,7 +3027,7 @@ it("shows the same Portion cells before a save and after the list is reopened wi
   await type(el, "item-1-portion", "250");
   const before = [
     portionCell(el, 0).textContent!.trim(),
-    field<HTMLElementTagNameMap["wt-input"]>(el, "item-1-portion").value,
+    field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-1-portion").value,
   ];
   await click(el, "save");
   const sent = submitted[0]!;
@@ -2967,7 +3052,7 @@ it("shows the same Portion cells before a save and after the list is reopened wi
   expect(before).toEqual(["1", "250"]);
   expect(portionCell(el, 0).textContent!.trim()).toBe("1");
   expect(field(el, "item-0-portion")).toBeNull();
-  expect(field<HTMLElementTagNameMap["wt-input"]>(el, "item-1-portion").value).toBe("250");
+  expect(field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-1-portion").value).toBe("250");
 
   expectSaveQuiet(el);
   await type(el, "kitchen-name", "XTR");

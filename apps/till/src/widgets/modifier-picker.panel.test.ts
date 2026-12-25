@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import { LitElement, html } from "lit";
 import { DEFAULT_HOME_ORDER, formatMoney, PORTIONS_AT_ONCE } from "@waitron/shared";
 import { LeaveController, WtDialog, type WtChoiceTile, type WtStepper } from "@waitron/ui";
@@ -33,7 +34,7 @@ function item(productId: string, name: string, price: string, maxQuantity: numbe
     },
     portion: "1",
     unit: {
-      id: "each",
+      id: EACH_UNIT_ID,
       staffName: "Each",
       staffAbbreviation: "ea",
       name: { en: "Each" },

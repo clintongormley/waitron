@@ -591,7 +591,7 @@ describe("till-tender-pay", () => {
     expect(store.lines).toHaveLength(0);
   });
 
-  it("disables Add when the quantity exceeds the selected unit's precision", async () => {
+  it("refuses a decimal amount for a dish typed in grams", async () => {
     const store = new WorkingOrderStore();
     const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
     store.emit("product-selected", ham);

@@ -1,5 +1,6 @@
 import { render, type TemplateResult } from "lit";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import type { HardwareUnit } from "@waitron/shared";
 import { applyTokens } from "@waitron/ui";
 import type { TabLine } from "../api/kitchen-api.js";
@@ -10,8 +11,8 @@ import { mount as mountOrder, resized } from "../screens/till-table-order-screen
 import "./basket.js";
 import type { StoredLines, TillBasket } from "./basket.js";
 import { transferLocalCopy } from "./department-transfers.js";
+import { orderExtraLabel } from "./dish-format.js";
 import { draftFamilyHeader } from "./draft-portions.js";
-import { orderExtraLabel } from "./draft-row.js";
 import "./last-added.js";
 import type { TillLastAdded } from "./last-added.js";
 import { lateSendPrompt } from "./late-send-prompts.js";
@@ -30,7 +31,7 @@ const item = (
   productId: string,
   name: string,
   portion: string,
-  unit: { short: string; precision: number; hardwareUnit?: HardwareUnit },
+  unit: { id?: string; short: string; precision: number; hardwareUnit?: HardwareUnit },
 ) => ({
   presentation: {
     name,
@@ -47,7 +48,7 @@ const item = (
   price: "1.00",
   portion,
   unit: {
-    id: `unit-${unit.short}`,
+    id: unit.id ?? `unit-${unit.short}`,
     staffName: unit.short,
     staffAbbreviation: unit.short,
     name: {},
@@ -83,7 +84,8 @@ const board: TillProduct = {
         item("manchego", "Manchego", "0.200", kg),
         item("cabrales", "Cabrales", "0.050", kg),
         item("oil", "Oil", "0.5", { short: "sp", precision: 1 }),
-        item("bread", "Bread", "1", { short: "ea", precision: 0 }),
+        item("bread", "Bread", "1", { id: EACH_UNIT_ID, short: "ea", precision: 0 }),
+        item("rolls", "Rolls", "3", { short: "pk", precision: 0 }),
       ],
     },
   ],
@@ -132,28 +134,18 @@ function drawn(template: TemplateResult): HTMLElement {
   return host;
 }
 
-it.each<[string, OrderLine]>([
-  ["one dish", line()],
-  ["three of the dish", line({ quantity: "3" })],
-  [
-    "half a kilogram of the dish",
-    line({ product: { ...board, pricingUnit: "weight" }, quantity: "0.500" }),
-  ],
-])("shows an unsent extra's portion times its count for one dish, on %s", async (_name, each) => {
-  const el = await basketOf([each], { compactRows: true, stacked: true });
+it("shows an unsent extra's portion times its count for one dish, on three of the dish", async () => {
+  const el = await basketOf([line({ quantity: "3" })], { compactRows: true, stacked: true });
   expect(texts(el.shadowRoot!, "[data-draft-extra]")).toEqual(words);
 });
 
-it.each([
-  ["en", 5, "Manchego 1 kg"],
-  ["en", 6, "Manchego 1.2 kg"],
-  ["es", 6, "Manchego 1,2 kg"],
-])("reads kilograms from one up, in %s for %s picks", (locale, quantity, text) => {
-  setLocale(locale);
-  expect(orderExtraLabel(line(), pick("manchego", "Manchego", quantity))).toBe(text);
+it("writes an extra's weight with the screen language's decimal sign", () => {
+  setLocale("es");
+  expect(orderExtraLabel(line(), pick("manchego", "Manchego", 6))).toBe("Manchego 1,2 kg");
 });
 
-it("shows a venue's own measured unit, and leaves an extra no list offers as a count", () => {
+it("shows a venue's own unit, counted or measured, and a count for Each or an extra no list offers", () => {
+  expect(orderExtraLabel(line(), pick("rolls", "Rolls", 2))).toBe("Rolls 6 pk");
   expect(orderExtraLabel(line(), pick("oil", "Oil", 3))).toBe("Oil 1.5 sp");
   expect(orderExtraLabel(line(), pick("gone", "Gone", 2))).toBe("Gone × 2");
   expect(orderExtraLabel(line(), pick("bread", "Bread", 1))).toBe("Bread");

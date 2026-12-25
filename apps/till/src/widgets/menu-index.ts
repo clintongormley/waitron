@@ -5,11 +5,13 @@ import {
   type SectionStep,
 } from "@waitron/shared";
 import type { TillProduct, TillZoneMenu } from "../api/menu-api.js";
+import { refreshProductDeclarations } from "../state/menu-refresh.js";
 import { pricingMenu } from "../state/zone-offer-index.js";
 import { visibleProducts, type MenuFilters } from "../menu-filter.js";
 import type { OfferedMenu } from "../state/ended-menus.js";
 import type { OrderLine } from "../state/working-order.js";
 import type { OrderingCopy } from "../state/set-menus.js";
+import { productUnit } from "./product-name.js";
 
 export type SectionNode = Extract<DocumentMember, { kind: "section" }>;
 
@@ -104,6 +106,18 @@ export function editableSizes(line: OrderLine, zone?: SizeZone): TillProduct {
     ...product,
     variants: [],
   });
+}
+
+/** What an open options sheet shows after a menu update. Its line can have moved to another unit,
+ * and the amount typed there is saved in the line's unit. */
+export function refreshedSizes(
+  shown: TillProduct,
+  line: OrderLine,
+  zone: SizeZone | undefined,
+): TillProduct {
+  return productUnit(shown).id === productUnit(line.product).id
+    ? refreshProductDeclarations(shown, line.product, zone?.products)
+    : editableSizes(line, zone);
 }
 
 export function pricedTiles(

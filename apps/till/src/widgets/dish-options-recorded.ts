@@ -1,6 +1,5 @@
 import { css, html, nothing } from "lit";
-import { quantityText } from "./dish-format.js";
-import { orderExtraLabel } from "./draft-row.js";
+import { orderExtraLabel, quantityText } from "./dish-format.js";
 import type { LineNutrition } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { nutritionDietLabels } from "../diet-labels.js";

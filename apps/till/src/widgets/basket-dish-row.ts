@@ -12,8 +12,8 @@ import {
   type dishAndExtraLineIds,
 } from "./bill-discount-row.js";
 import { extraNutrition } from "./diet-badges.js";
-import { draftDishText } from "./dish-format.js";
-import { lineMarks, notOfferedMarker, orderExtraLabel, type PickedExtra } from "./draft-row.js";
+import { draftDishText, type PickedExtra } from "./dish-format.js";
+import { lineMarks, notOfferedMarker } from "./draft-row.js";
 import { renderLineExtrasEditor } from "./line-extras-editor.js";
 import type { StagedRemoval } from "./modifier-picker.js";
 import { soldByTheUnit } from "./product-name.js";
@@ -37,7 +37,7 @@ interface DishRow {
   nutrition: Markup;
   answers: string[];
   extraOwnNutrition: (extra: SelectedExtra) => Parameters<typeof extraNutrition>[0] | undefined;
-  savedExtraLabel: (extra: PickedExtra) => string | undefined;
+  extraLabel: (extra: PickedExtra) => string;
   listExtra: (extra: SelectedExtra) => TabLine | undefined;
   discounts: BillDiscountsView | null;
   discountIds: ReturnType<typeof dishAndExtraLineIds>;
@@ -113,7 +113,7 @@ export function renderBasketDishRow(row: DishRow) {
     nutrition,
     answers,
     extraOwnNutrition,
-    savedExtraLabel,
+    extraLabel,
     listExtra,
     discounts,
     discountIds,
@@ -219,7 +219,7 @@ export function renderBasketDishRow(row: DishRow) {
             const listedExtra = listExtra(extra);
             return html`
               <div class="option">
-                <span class="name">${savedExtraLabel(extra) ?? orderExtraLabel(line, extra)}</span>
+                <span class="name">${extraLabel(extra)}</span>
                 ${extraTotal(line, extra, listedExtra)}
                 ${
                   lineDetails && allowPickRemoval && !lineReadOnly
@@ -246,9 +246,7 @@ export function renderBasketDishRow(row: DishRow) {
         ${(line.notOfferedExtras ?? []).map(
           (extra, i) => html`
             <div class="option">
-              <span class="name"
-                >${savedExtraLabel(extra) ?? orderExtraLabel(line, extra)}${notOfferedMarker()}</span
-              >
+              <span class="name">${extraLabel(extra)}${notOfferedMarker()}</span>
               <span class="option-total"
                 >${formatMoney(extraGross(line, extra), currentLocale())}</span
               >

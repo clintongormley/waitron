@@ -1,5 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import type { TabLine } from "../api/kitchen-api.js";
@@ -44,7 +45,7 @@ const dish: TillProduct = {
           price: "1.25",
           portion: "1",
           unit: {
-            id: "each",
+            id: EACH_UNIT_ID,
             staffName: "Staff unit",
             staffAbbreviation: "su",
             name: { en: "Each" },

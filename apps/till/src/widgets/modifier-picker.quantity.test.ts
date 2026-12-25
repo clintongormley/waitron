@@ -4,6 +4,7 @@ import { formatMoney } from "@waitron/shared";
 import type { WtInput, WtButton, WtStepper } from "@waitron/ui";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { TillProduct } from "../api/menu-api.js";
+import { productUnit } from "./product-name.js";
 import type {
   TillModifierPicker,
   ModifierChangeDetail,
@@ -406,6 +407,47 @@ describe("a dish priced per kilogram is typed in grams", () => {
     expect(save(el).textContent).toContain(formatMoney("2.00", currentLocale()));
     save(el).click();
     expect(sent[0]?.quantity).toBe("0.2");
+  });
+
+  it("saves 0200 typed over 75 as 200 g, and refuses an amount too long to save", async () => {
+    const { el, sent, field } = await open();
+    const input = field.shadowRoot!.querySelector("input")!;
+    await userEvent.fill(input, "75");
+    await userEvent.fill(input, "9".repeat(20));
+    save(el).click();
+    await el.updateComplete;
+    expect(sent).toEqual([]);
+    expect(field.error).toBe(t("line.amount_whole"));
+    await userEvent.fill(input, "0200");
+    await el.updateComplete;
+    save(el).click();
+    expect(sent[0]?.quantity).toBe("0.2");
+  });
+
+  it.each([
+    ["grams", { hardwareUnit: "g" as const, precision: 0 }, "2", "2"],
+    ["a venue's own unit", { hardwareUnit: null, precision: 3 }, "2", "2"],
+  ])("shows what Save will send once the unit changes to %s", async (_name, unit, shown, saved) => {
+    const { el, sent, field, enter } = await open();
+    await enter("2000");
+    el.product = { ...el.product, unit: { ...productUnit(el.product), ...unit } };
+    await el.updateComplete;
+    expect(field.value).toBe(shown);
+    save(el).click();
+    expect(sent[0]?.quantity).toBe(saved);
+  });
+
+  it("empties a refused amount once the unit changes, and still refuses it", async () => {
+    const { el, sent, field, enter } = await open();
+    await enter("12.5");
+    const unit = { ...productUnit(el.product), hardwareUnit: "g" as const, precision: 0 };
+    el.product = { ...el.product, unit };
+    await el.updateComplete;
+    expect(field.value).toBe("");
+    save(el).click();
+    await el.updateComplete;
+    expect(sent).toEqual([]);
+    expect(field.error).toBe(t("line.amount_whole"));
   });
 
   it("has nothing to save once the opening amount is typed again", async () => {

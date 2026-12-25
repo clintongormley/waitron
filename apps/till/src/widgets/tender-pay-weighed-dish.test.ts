@@ -117,6 +117,51 @@ it("weighs a dish priced per kilogram in grams, and rings kilograms", async () =
   expect(store.total).toBe("12.50");
 });
 
+it("weighs 0200 typed over 75 as 200 g, and refuses an amount too long to save", async () => {
+  const store = new WorkingOrderStore();
+  const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
+  store.emit("product-selected", ham);
+  await el.updateComplete;
+  const field = el.shadowRoot!.querySelector("wt-price-input")!;
+  await field.updateComplete;
+  const input = field.shadowRoot!.querySelector("input")!;
+  await userEvent.fill(input, "75");
+  await userEvent.fill(input, "9".repeat(20));
+  click(el, ".add");
+  await el.updateComplete;
+  expect(store.lines).toEqual([]);
+  expect(field.error).toBe(t("line.amount_whole"));
+  await userEvent.fill(input, "0200");
+  await el.updateComplete;
+  click(el, ".add");
+  expect(store.lines).toEqual([{ product: ham, quantity: "0.2" }]);
+});
+
+it("keeps a dish being weighed in its unit when the menu's unit for it changes", async () => {
+  const weighed: TillProduct = { ...ham, menuItemId: "offer-ham" };
+  const store = new WorkingOrderStore();
+  const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
+  store.emit("product-selected", weighed);
+  await el.updateComplete;
+  await type(el, "2000");
+  el.products = [{ ...weighed, unit: { ...weighed.unit!, precision: 0, hardwareUnit: "g" } }];
+  await el.updateComplete;
+  click(el, ".add");
+  expect(store.lines).toEqual([{ product: weighed, quantity: "2" }]);
+});
+
+it("refuses a fourth decimal in a venue's own unit of three", async () => {
+  const store = new WorkingOrderStore();
+  const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store });
+  store.emit("product-selected", ownKilo);
+  await el.updateComplete;
+  await type(el, "1.2345");
+  click(el, ".add");
+  await el.updateComplete;
+  expect(store.lines).toEqual([]);
+  expect(el.shadowRoot!.querySelector("wt-price-input")!.error).toBe(t("line.quantity_invalid"));
+});
+
 it("cancelling the weighed dish's picker rings nothing and returns to idle", async () => {
   const store = new WorkingOrderStore();
   const { el, picker } = await openPicker(store);

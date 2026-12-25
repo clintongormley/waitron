@@ -1,10 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { userEvent } from "vitest/browser";
+import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
 import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { sellingValuesOf, type TillProduct } from "../api/menu-api.js";
 import { productAsVariant } from "../state/order-line.js";
 import { decimal, formatMoney, PORTIONS_AT_ONCE } from "@waitron/shared";
+import { productUnit } from "./product-name.js";
 import type { WtStepper } from "@waitron/ui";
 import type { WtInput } from "@waitron/ui";
 import type { ModifierConfirmDetail, TillModifierPicker } from "./modifier-picker.js";
@@ -109,7 +111,7 @@ it("A738 extra and note removal stage the same panel without changing the line",
               kitchenName: null,
               portion: "1",
               unit: {
-                id: "each",
+                id: EACH_UNIT_ID,
                 staffName: "Staff unit",
                 staffAbbreviation: "su",
                 name: { en: "Each" },
@@ -675,7 +677,7 @@ describe("editing a row through the dish options panel", () => {
     kitchenName: null,
     portion: "1",
     unit: {
-      id: "each",
+      id: EACH_UNIT_ID,
       staffName: "Each",
       staffAbbreviation: "ea",
       name: { en: "Each" },
@@ -974,6 +976,32 @@ describe("editing a row through the dish options panel", () => {
     save(picker)!.click();
     await basket.updateComplete;
     expect(store.lines[0]!.quantity).toBe("0.3");
+  });
+
+  it("a menu update that changes the dish's unit shows the amount the open sheet will save", async () => {
+    const weighed: TillProduct = { ...ham, menuItemId: "offer-ham" };
+    const { basket, store } = await editing(weighed, "1.000", {});
+    const picker = await opened(basket);
+    const amount = picker.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
+      'wt-price-input[name="quantity"]',
+    )!;
+    amount.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2000" } }));
+    const inGrams: TillProduct = {
+      ...weighed,
+      unit: { ...productUnit(weighed), id: "gram", precision: 0, hardwareUnit: "g" },
+      unitPrice: "0.03",
+    };
+    basket.zone = { products: [inGrams], menus: [] };
+    store.adoptLines(new Map([[0, { ...store.lines[0]!, product: inGrams }]]));
+    await basket.updateComplete;
+    await picker.updateComplete;
+    expect(pickerOf(basket)).toBe(picker);
+    expect([amount.value, amount.unit]).toEqual(["2", "g"]);
+    expect(save(picker)!.textContent).toContain(formatMoney("0.06", currentLocale()));
+    save(picker)!.click();
+    await basket.updateComplete;
+    expect(store.lines[0]!.quantity).toBe("2");
+    expect(store.lines[0]!.product).toBe(inGrams);
   });
 
   async function pressPickerPad(picker: TillModifierPicker, keys: Iterable<string>) {

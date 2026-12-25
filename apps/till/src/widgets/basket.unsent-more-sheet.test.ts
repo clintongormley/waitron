@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
+import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import { type LitElement, nothing } from "lit";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
@@ -64,7 +65,7 @@ const toppings: NonNullable<TillProduct["offeredModifiers"]> = [
         price: "1.00",
         portion: "1",
         unit: {
-          id: "each",
+          id: EACH_UNIT_ID,
           staffName: "Each",
           staffAbbreviation: "ea",
           name: { en: "Each" },

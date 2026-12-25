@@ -10,6 +10,8 @@ export interface ReadableQuantity {
 const THOUSAND = decimal("1000");
 const THOUSANDTH = decimal("0.001");
 
+const AMOUNT = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/;
+
 const SMALL = { kg: "g", g: "g", mg: "mg", l: "ml", ml: "ml" } as const;
 const LARGE: Partial<Record<HardwareUnit, HardwareUnit>> = { g: "kg", ml: "l" };
 
@@ -73,11 +75,28 @@ export function isTypedAmount(typed: string): boolean {
 
 /** The amount to save, in `unit`, for one typed in `typedUnit(unit)`. */
 export function storedFromTyped(typed: string, unit: HardwareUnit): string {
-  return rescaled(typed, typedUnit(unit) === unit ? null : THOUSANDTH);
+  const amount = typed.replace(/^0+(?=\d)/, "");
+  return rescaled(amount, typedUnit(unit) === unit ? null : THOUSANDTH);
 }
 
-/** The amount to show in a field typed in `typedUnit(unit)`, for one saved in `unit`. */
+/**
+ * The amount a form holds for its field's text, "" when `unit` refuses that text. With no `unit` it
+ * is the text as typed. An amount equal to the `saved` one keeps the saved text, so typing 50 over
+ * "0.050" changes nothing.
+ */
+export function editedFromTyped(typed: string, unit: HardwareUnit | null, saved?: string): string {
+  if (unit === null) return typed;
+  if (!isTypedAmount(typed)) return "";
+  const stored = storedFromTyped(typed, unit);
+  return saved && compareDecimal(decimal(stored), decimal(saved)) === 0 ? saved : stored;
+}
+
+/**
+ * The amount to show in a field typed in `typedUnit(unit)`, for one saved in `unit`. Text that is no
+ * amount, left from a unit that has since changed, is returned as it is.
+ */
 export function typedFromStored(stored: string, unit: HardwareUnit): string {
+  if (!AMOUNT.test(stored)) return stored;
   return rescaled(stored, typedUnit(unit) === unit ? null : THOUSAND);
 }
 

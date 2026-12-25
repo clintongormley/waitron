@@ -1,8 +1,8 @@
 # Units that belong together: a price per kilogram, an amount in grams
 
 Status: the owner answered the one open question on 24 December 2026 at 13:01 (section 9). Pull
-requests 1 to 3 of section 8 (the saved code, Waitron's own units fixed, and paper) and the first part
-of 4 (staff screens read grams) are built; the rest is not. Item A2364; A2356 (guests order by weight)
+requests 1 to 3 of section 8 (the saved code, Waitron's own units fixed, and paper) and the first two
+parts of 4 (staff screens read grams, and people type them) are built; the rest is not. Item A2364; A2356 (guests order by weight)
 waits for it.
 
 Drawings (never committed): `~/waitron-campaign/receipts/a2364/draw/`, named here by file. They are

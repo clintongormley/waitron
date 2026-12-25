@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, type TemplateResult } from "lit";
 import { page } from "vitest/browser";
+import { EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import { formatMoney, allergenName } from "@waitron/shared";
 import {
   currentContentLanguages,
@@ -70,7 +71,7 @@ const item = (
     },
     portion: "1",
     unit: {
-      id: "each",
+      id: EACH_UNIT_ID,
       staffName: "Each",
       staffAbbreviation: "ea",
       name: { en: "Each" },

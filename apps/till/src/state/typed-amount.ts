@@ -1,11 +1,4 @@
-import {
-  compareDecimal,
-  decimal,
-  isTypedAmount,
-  storedFromTyped,
-  typedFromStored,
-  typedUnit,
-} from "@waitron/shared";
+import { isTypedAmount, storedFromTyped, typedFromStored, typedUnit } from "@waitron/shared";
 import { assertQuantityPrecision } from "@waitron/menu/src/unit-validation.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { t } from "../i18n/t.js";
@@ -25,18 +18,6 @@ export function storedAmount(typed: string, product: Sold): string | null {
   } catch {
     return null;
   }
-}
-
-/**
- * The amount a row being edited holds for its field's text, "" when that is refused. An amount equal
- * to the `saved` one keeps the saved text, so typing it again changes nothing. A venue's own unit
- * holds the text as typed.
- */
-export function editedAmount(typed: string, product: Sold, saved: string): string {
-  if (productUnit(product).hardwareUnit === null) return typed;
-  const stored = storedAmount(typed, product);
-  if (stored === null) return "";
-  return compareDecimal(decimal(stored), decimal(saved)) === 0 ? saved : stored;
 }
 
 /** What the field shows for a stored amount. */

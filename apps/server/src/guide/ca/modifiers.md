@@ -27,8 +27,7 @@ continua limitat.
 **Preseleccionat** indica si l’extra ja està triat d’entrada.
 **Preu per ració** indica el cost de cada elecció. Si el producte té una unitat triada,
 indica també a **Ració** quina quantitat afegeix cada elecció. Escriu grams si el producte
-té el preu per quilogram i mil·lilitres si el té per litre: 50 per a 50 g. El preu continua sent
-per quilogram.
+té el preu per quilogram i mil·lilitres si el té per litre: 50 per a 50 g.
 Si mostra **Sense unitat**, la ració sempre és 1. Escriu el preu de la ració o deixa el camp
 buit per aplicar l’import que es mostra a partir del preu del producte.
 Si un nombre queda ressaltat quan surts del camp, corregeix-lo abans de desar.
