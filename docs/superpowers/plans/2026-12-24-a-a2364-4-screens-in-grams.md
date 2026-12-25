@@ -499,12 +499,11 @@ Land-check:
 product: 70-90
 tests: 60-130
 files:
-- apps/server/scripts/demo-seed/seed-names.test.ts
 - apps/server/scripts/demo-seed/seed.madrid-baseline.test.ts
+- docs/backlog/setup.md
 - docs/superpowers/plans/2026-12-24-a-a2364-4-screens-in-grams.md
 - docs/superpowers/specs/2026-12-24-a2364-units-that-belong-design.md
 - packages/country-es/src/demo/data.test.ts
 - packages/country-es/src/demo/menu.ts
-- packages/country-es/test-fixtures/demo/plain-name-changes.en.json
-- packages/country-es/test-fixtures/demo/plain-name-changes.es.json
 - packages/country-es/test-fixtures/demo/plain-names.json
+- packages/country-es/test-fixtures/demo/weighed-dish-names.json
