@@ -454,7 +454,7 @@ espera a una impresora de tickets desactivada se imprime cuando vuelves a activa
 **Imprimir en otra impresora** en la [Cola de impresión](printers.md#print-queue).
 El aviso de una corrección de ticket, una corrección de ticket por sustitución, un ticket de anulación o
 un abono de un ticket no tiene botón: abre el documento en **Buscar cuenta o ticket** en una caja para
-imprimirlo. Cada aviso desaparece cuando su documento se imprime o se envía por correo o, si esperaba a una impresora
+imprimirlo o enviarlo por correo. Cada aviso desaparece cuando su documento se imprime o se envía por correo o, si esperaba a una impresora
 desactivada, cuando vuelves a activarla o lo envías a otra desde la Cola de impresión.
 
 También recibes un aviso si un ticket sigue sin poder imprimirse un día después de su emisión
@@ -715,8 +715,7 @@ acepta, la ventana dice **Este dispositivo no puede devolver este pago.**
 Cuando la mesa se cierra, a cada cuenta pagada se le quitan los platos que has elegido devolver, y su
 ticket corregido se envía por correo si el último ticket de la cuenta se envió así y no se imprimió, y
 el servidor puede enviar correo; si no, se imprime. Si no puede salir de ninguna de las dos formas,
-aparece en **Avisos** del panel hasta que se imprime o se envía desde la ventana **Devolución** o **Documento para el cliente** o se imprime desde **Buscar cuenta o ticket** en una caja con
-impresora de tickets. Una ventana **Devolución** muestra cada una de esas cuentas que ahora está
+aparece en **Avisos** del panel hasta que se imprime o se envía desde la ventana **Devolución** o **Documento para el cliente**, o desde **Buscar cuenta o ticket**. Una ventana **Devolución** muestra cada una de esas cuentas que ahora está
 pagada de más; elige una para devolver la diferencia. Si solo hay una, se abre directamente. Si parte
 de la diferencia está en un pago con su propio ticket o factura, solo puedes devolverla. La mesa sigue
 abierta hasta que lo haces; si hay varias cuentas, la lista aparece en **Cerrar mesa**. Si
@@ -815,8 +814,7 @@ imprima. Una corrección de ticket, corrección de factura, ticket de anulación
 anulación que no se imprime sola se puede imprimir desde **Buscar cuenta o ticket**.
 Si la caja no tiene una impresora de tickets que pueda usar, una corrección de ticket o un ticket de
 anulación se envía por correo a la dirección a la que se envió el ticket, si el servidor puede enviar correo. Si no puede salir de ninguna de las dos
-formas, aparece en **Avisos** del panel hasta que se imprime desde **Buscar cuenta o ticket** en una
-caja con impresora de tickets.
+formas, aparece en **Avisos** del panel hasta que se imprime o se envía por correo desde **Buscar cuenta o ticket**.
 
 Si cierras la ventana antes de que se devuelva todo el dinero, toca la franja de devoluciones de arriba
 en **Buscar cuenta o ticket** y busca allí el ticket. Si no está, la devolución espera en este dispositivo: vuelve a abrir

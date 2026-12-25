@@ -496,7 +496,7 @@ volves activala. Tamén podes escoller **Imprime noutra impresora** na
 
 Os avisos de corrección dun tícket, de corrección dun tícket substitutivo, de tícket de anulación
 ou de abono dun tícket non teñen botón. Abre o documento en **Busca unha conta ou tícket**
-nun punto de venda para imprimilo. Cada aviso desaparece cando o documento se imprime
+nun punto de venda para imprimilo ou envialo por correo. Cada aviso desaparece cando o documento se imprime
 ou se envía por correo ou, se agardaba por unha impresora desactivada, cando volves activala ou o envías a outra desde a
 Cola de impresión.
 
@@ -769,8 +769,7 @@ este dispositivo non admite, a xanela indica **Este dispositivo non pode devolve
 Ao pechar a mesa, Waitron retira os pratos que escolliches devolver de cada conta pagada. Se o último
 tícket se enviou por correo e non se imprimiu, e o servidor pode enviar correos, envía o tícket
 rectificativo por correo; se non, imprímeo. Se non pode saír de ningunha das dúas formas, aparece en
-**Avisos** do panel de control ata que se imprime ou se envía desde a xanela **Devolución** ou **Documento para o cliente** ou se imprime desde **Busca unha conta ou tícket** nun punto de
-venda con impresora de tíckets.
+**Avisos** do panel de control ata que se imprime ou se envía desde a xanela **Devolución** ou **Documento para o cliente**, ou desde **Busca unha conta ou tícket**.
 En **Devolución**, escolle unha conta cun importe pagado de máis para devolver a diferenza.
 Se só hai unha, a xanela de devolución ábrese directamente.
 Se parte da diferenza está nun pagamento co seu propio tícket ou factura, só a podes devolver.
@@ -879,8 +878,8 @@ de factura, un tícket de anulación ou unha factura de anulación non se imprim
 podes imprimilo desde **Busca unha conta ou tícket**.
 Se o punto de venda non ten ningunha impresora de tíckets que poida usar, unha corrección de tícket ou un
 tícket de anulación envíase ao enderezo de correo ao que se enviou o tícket, se o servidor pode enviar correo. Se non pode saír de ningunha das
-dúas formas, aparece en **Avisos** do panel de control ata que se imprime desde **Busca unha conta ou
-tícket** nun punto de venda con impresora de tíckets.
+dúas formas, aparece en **Avisos** do panel de control ata que se imprime ou se envía por correo desde **Busca unha conta ou
+tícket**.
 
 Se pechas a xanela antes de devolver todo o diñeiro, toca a franxa de devolucións na parte superior
 de **Busca unha conta ou tícket** e busca aí o tícket. Se non está, a devolución queda pendente
