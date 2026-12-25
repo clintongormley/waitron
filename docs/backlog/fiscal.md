@@ -1248,8 +1248,26 @@ That is a bill with a payment, a refund or an advance's correction under way, or
   minute after the report, or an hour after the box starts again. The wait is there because a bill the day close leaves
   open on purpose can be taking an ordinary card payment the next day.
 - Bills left open on purpose are not named and do not hold back the report: one with a dish on hold, a Counter order that
-  still owes, a printed bill, a reopened one. A payment under way on one that has no receipt yet can hold the report within
-  that hour.
+  still owes, a printed bill, a reopened one the day close leaves open (below). A payment under way on one that has no
+  receipt yet, or on a reopened one, can hold the report within that hour.
+
+_2026-12-25 (A1950 PR 2b-ii; fiscal, for the owner to confirm at landing): the day close also closes a
+bill left reopened since before the business day began, at a table or the Counter. It discards the unsent
+basket, files what changed as one correction, naming nobody as the closer, and emails or prints the
+corrected receipt, or lists it as not delivered. An unchanged bill closes and files nothing. It leaves
+open a bill with a held dish, one a restore marked and staff have not answered for, and one with a card
+payment or refund under way, which it looks at again each minute._
+
+- _**Which day the correction counts on.** Sales & takings counts it on the day the bill was reopened; the
+  VAT return and the accountant's files count it on the day it was filed, usually the next morning. After
+  the last night of a month or quarter it is therefore on the new period's list of corrections to earlier
+  periods. A correction to an advance's own receipt counts on the day it was filed everywhere._
+- _**A day already emailed can change.** A reopened bill the day close leaves open one night and closes on a
+  later one takes its change off the day it was reopened, after that day's report was emailed. Ordinary
+  bills left open already do the same._
+- _**A reopened bill that comes to less than an advance on it stays reopened**, and is on the Overpaid bills
+  list until staff refund the extra. The day close will correct it once lane F's
+  [advance corrections](../superpowers/plans/2026-12-08-f-overpaid-advance-correction.md) piece 3c lands._
 
 **The recovery pack's paper-block check compares no venue id (owner, 2026-11-09).** The box's recovery key is what counts; the venue name printed on the sheet is for the person to check by eye, though the signed block still carries `recipientVenueId`. The owner's words: "There is only one venue so there is no point comparing the ID. We have the name on the sheet that the user can check, but the important bit for us is the recovery key." (2026-11-24: the node recovery pack this named was removed in A1323 PR 2c; the check itself, `verifyPaperBlockSnapshot`, remains and compares no venue id.)
 

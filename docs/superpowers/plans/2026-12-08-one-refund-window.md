@@ -143,7 +143,7 @@ together with what replaces it, test-first, each flipped test named under "Chang
 | issue an unpaid invoice | `working-order-invoice.ts:463` (`issueUnpaidInvoice`) | a second receipt | stays: a reopened bill closes through the close |
 | Pay later | `deferred-close.ts:277` | issues an unpaid invoice | stays |
 | table actions | `table-actions.ts:138` (`moveGuests` across zones), `:272` (`combineParties`), `:412` (`splitTable`), `:556` (`refuseUnsplittableBill`) | whole table | stays |
-| Finish, party walk-out | `party-close.ts:129` (`closeParty`, an emptied reopened bill) | whole party | stays until Task 2b.4 |
+| Finish, party walk-out | `party-close.ts:129` (`closeParty`, an emptied reopened bill) | whole party | stays until lane N's A2369 PR 2 |
 | copied bill's answer | `copied-bill-answer.ts:57`, `:115` | restore question | stays (2b-i's restore-mark rule) |
 | take a booking's payment off | `booking-advance-take-off.ts:118` | corrects the receipt the reopening holds | stays |
 | put right a refused invoice | `packages/fiscal-verifactu/src/record-remedy-corrective.ts:184` | the same | stays |
@@ -172,7 +172,7 @@ close-reopened), Close without paying (`close-without-paying.ts:352`), Reopen of
   move settles it.
 - **Task 2b.2's own pull request, PR 2b-i-b** (moved out of 2b-i, watcher, 20 December 07:07): it
   also lifts Pay for items' refusal on a reopened bill (about 310 production and 1,010 test lines).
-- **2b-ii: no change.** The day close (Task 2b.3) and Finish's one press (Task 2b.4, O17) stand.
+- **2b-ii: no change.** The day close (Task 2b.3) and Finish's one press (Task 2b.4, O17; built in #6496) stand.
 - **3-i-a:** after 2c-i and lane P's redrawn frames 2 and 2b, approved by the owner. Task 3.4 is
   rewritten (frame 2's Pay and pair; Print and Email in the ⋮; the notice's words; leaving closes an
   unchanged reopened bill). +~150 code, +~200 tests.
@@ -551,7 +551,7 @@ payments set's).
 | 4a-ii | 4a.3 | Move a whole payment | 4a-i, 2c-i | **yes** | ~500 | ~650 | ~150 | lane L |
 | 2b-i | 2b.1, 2b.5 | Split order; full invoices (O18). Task 2b.2 moved to its own pull request (watcher, 20 December 07:07) | 2a-iii, 2c-i | no | ~500 | ~850 | 0 | owner (files) |
 | 2b-i-b | 2b.2 and two fixes | Pay for items becomes reopen and move, and works on a reopened bill; a moved dish keeps its discount share and leaves the first receipt | 2b-i; verifactu cases (l), (m) run | **yes** | ~310 | ~1,010 | ~20 | owner (files; core's fiscal check) |
-| 2b-ii | 2b.3, 2b.4, 2b.6 | The day close closes reopened bills; Finish's Cancel and refund as one reopening (O17); no new dishes on an earlier day's bill | 2b-i, 4a-i (Finish's refund step refunds a settled bill); lane F's PR 5 if it landed first (rebase onto its day close) | no | ~400 | ~550 | 0 | owner (files) |
+| 2b-ii | 2b.3, 2b.6 (2b.4 landed as #6496) | The day close closes reopened bills; no new dishes on an earlier day's bill | 2b-i, 4a-i (Finish's refund step refunds a settled bill); lane F's PR 5 if it landed first (rebase onto its day close) | no | ~400 | ~550 | 0 | owner (files) |
 | 3-i-a | 3.0–3.5 | Reopen on the till: the read-only pricing, the picker tags, frames 1, 1b, 2, 2b and 8 | 2b-i-b, 2b-ii, 2c-i, 4a-i (frame 8's Pay and the Refund on a settled bill that closed overpaid need 4a.2); lane P's redrawn frames 2 and 2b, approved by the owner | no | ~650 (Task 3.0 not yet sized) | ~750 | 0 | owner (Task 3.0 changes how the close works out what it files) |
 | 3-i-b | 3.6, 3.7, 3.9 | Frame 7's Reopen bill row and an earlier day's bill on its own screen; Counter orders; guides | 3-i-a; lane P's frame for Task 3.6's own-screen header (the only PR that waits for it) | no | ~350 | ~350 | 0 | lane L |
 | 3-ii | 3.8 | Port A1914's entry onto `reopenBill`; delete today's reopen (box and till) and the receipt window's Dishes and An amount | 3-i-b | **yes** | ~1,500 (~1,300 deleted) | ~4,000 (~3,500 deleted) | ~100 | owner (deletes a filing path) |
@@ -1585,7 +1585,24 @@ Built in its own pull request, PR 2b-i-b below, which carries what this task lea
   `dueBills` and the unpaid paths first and write that expectation as found).
 - [ ] **Steps 2–5:** run → FAIL; implement; pass; commit `-s`.
 
+**As built (25 December 2026, PR 2b-ii), where it differs from the text above:**
+- Reopened bills are read in the same transaction as the ordinary ones (`dueReopenings`, `close-of-day.ts`)
+  and closed before them, so a bill's correction is filed before the receipt of a bill its dishes moved to.
+- A bill reopened after the business day began closes too when an older bill holding its dish is issued.
+- Left reopened: a bill with a held dish, one below an advance (until lane F's piece 3c), one waiting for a
+  restore's answer, and one with money under way. The unsent basket of a bill that closes is discarded.
+- A bill that now owes exactly nothing is settled at the end of the business day it was reopened in, or at
+  the time of the close if that is earlier.
+- Sales & takings counts the correction on the day the bill was reopened (`business-day.ts`,
+  `top-sellers.ts`), and Overpaid bills lists the extra of a settled bill reopened on an earlier day, however it
+  was closed (`overpaid-bills.ts`).
+- In a table already finished, the bills left empty are ended.
+
 ### Task 2b.4: Finish table's "Cancel and refund €X" is one reopening (O17)
+
+**Not built in PR 2b-ii (25 December 2026):** #6496 already does the one-press Cancel and refund. Finish
+table closing an already reopened bill that was emptied goes to lane N's A2369 PR 2; until then it is refused
+`bill.reopened`.
 
 **Files:**
 - Modify: `apps/server/src/till-table-routes.ts:355-432` and
@@ -1731,6 +1748,14 @@ the receipt's last row, through the rows earlier corrections added, in order._
 
 - [ ] **Steps:** failing case (a dish saved to yesterday's reopened bill is refused, and to today's
   reopened bill whose party Finish closed; a discount is accepted on both) → run → implement → pass → commit `-s`.
+
+**As built (25 December 2026, PR 2b-ii), where it differs from the text above:**
+- The check (`refuseDishOnEarlierReceipt`) is in the draft save route and `placeGroups`, which sends a basket
+  and a direct order, so taking a held dish back into the basket still works. A save that only keeps or takes out
+  dishes already in the basket is accepted.
+- A receipt the day close issued counts on the day the bill was opened.
+- A finished table's bill was already refused `party.not_open`, so nothing was added for it.
+- Tests: `apps/server/src/reopened-earlier-receipt.test.ts`.
 
 **PR 2b-i done when:** the tests of Tasks 2b.1 and 2b.5, and the restore-mark test ("A restore
 mark on a reopened bill", above), pass; AEAT's test service accepts
