@@ -450,10 +450,10 @@ own, can also make scheduled backups, and can export your setup to start another
 - Security: Waitron asks your storage provider to encrypt the continuous copy with a key derived from
   your backup encryption key. The provider receives the database and the encryption key. The passwords and
   keys Waitron keeps for your providers are also encrypted inside the database. Each scheduled
-  backup in a folder or off-box storage is encrypted with the backup encryption key, which
+  backup in a folder or off-box storage, and each backup you download, is encrypted with the backup encryption key, which
   the box keeps. If you keep copies in Waitron Cloud, it makes and keeps the key to the database in
   them, so it can read that data. In those copies, the certificate for the Tax Agency and your
-  providers' passwords and keys cannot be opened without your master key. A backup you download opens only with your master key. While it makes a scheduled
+  providers' passwords and keys cannot be opened without your master key. While it makes a scheduled
   backup or a backup to download, the box writes an unencrypted copy of the database on its own
   disk and deletes it when the backup ends, or at its next start if it stopped during a backup. The
   configuration export is encrypted under a passphrase of at least 12 characters, so it is as safe

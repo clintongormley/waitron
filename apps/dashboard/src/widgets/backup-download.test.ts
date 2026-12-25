@@ -236,12 +236,26 @@ it.each([
   expect(pressedHere("f1")).toBe(refusal !== GONE);
 });
 
+it("leaves the press forgotten when Cancel ends the session", async () => {
+  const cancelBackupDownload = vi.fn(async () => {
+    el.remove();
+    throw { code: "session.expired" };
+  });
+  const { el } = await mount(making(), { cancelBackupDownload });
+  await vi.waitFor(() => expect(quiet(el)).not.toBeNull());
+  quiet(el)!.click();
+  await expect.poll(() => el["pending"]).toBeNull();
+  expect(cancelBackupDownload).toHaveBeenCalledOnce();
+  expect(pressedHere("f1")).toBe(false);
+});
+
 it("starts the browser's download of a file the box still holds, and says so when it is gone", async () => {
   const { el, startDownload, holds } = await mount(ready());
   await says(el, READY);
   main(el)!.click();
   await expect.poll(() => startDownload.mock.calls).toEqual([["/api/backup/download/f1/file"]]);
   await says(el, READY);
+  expect(pressedHere("f1")).toBe(false);
   holds(ready(true, { id: "f2" }));
   main(el)!.click();
   await says(el, { ...READY, error: "This file is no longer on the box." });

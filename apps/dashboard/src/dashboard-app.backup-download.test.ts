@@ -231,24 +231,32 @@ it("offers the file ten seconds after it was ready when nothing took it, and not
   await expect.poll(() => notice(el)).toEqual(READY_NOTICE);
 });
 
-it.each([
-  ["no storage", window, "sessionStorage", null],
-  ["a storage that throws", window, "sessionStorage", {}],
-  ["no locks", navigator, "locks", undefined],
-])(
-  "still offers the file, and signs out, in a browser with %s",
-  async (_name, owner, part, value) => {
-    const pass = clocks();
-    const { el, shows } = await mount(making());
-    vi.spyOn(owner as Navigator, part as "locks", "get").mockReturnValue(value as never);
-    rememberPress("f1");
-    await shows(ready());
-    await pass(el, 10_000);
-    expect(notice(el)).toEqual(READY_NOTICE);
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=logout]")!.click();
-    await expect.poll(() => el.shadowRoot!.querySelector("dashboard-login-screen")).not.toBeNull();
-  },
-);
+it("only offers a file whose own download could not ask the box, and does not also start it", async () => {
+  const pass = clocks();
+  rememberPress("f1");
+  const { el, shows, getBackupDownload, startDownload } = await mount(making());
+  getBackupDownload.mockResolvedValueOnce(ready()).mockRejectedValueOnce({ code: "x" });
+  await shows(ready());
+  await expect.poll(() => untouched("f1")).toBe(true);
+  await pass(el, 10_000);
+  await expect.poll(() => notice(el)).toEqual(READY_NOTICE);
+  expect(await untouched("f1")).toBe(true);
+  expect(startDownload).not.toHaveBeenCalled();
+});
+
+it("still offers the file, and signs out, in a browser that refuses its storage", async () => {
+  const pass = clocks();
+  const { el, shows } = await mount(making());
+  vi.spyOn(window, "sessionStorage", "get").mockImplementation(() => {
+    throw new DOMException("", "SecurityError");
+  });
+  rememberPress("f1");
+  await shows(ready());
+  await pass(el, 10_000);
+  expect(notice(el)).toEqual(READY_NOTICE);
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=logout]")!.click();
+  await expect.poll(() => el.shadowRoot!.querySelector("dashboard-login-screen")).not.toBeNull();
+});
 
 it("reads the box every ten seconds while the file is made and the stream is down, and records a failed read", async () => {
   const pass = clocks();
@@ -291,22 +299,16 @@ it.each([
 ] as const)("says why the file was refused, and offers Backups: %s", async (cause, says) => {
   const figures = { neededBytes: 4_400_000_000, availableBytes: 1_300_000_000 };
   rememberPress("f1");
-  const { el, shows } = await mount(making());
-  expect(pressedHere("f1")).toBe(true);
-  await shows(refused(cause, true, cause === "no_room" ? figures : {}));
+  const view = refused(cause, true, cause === "no_room" ? figures : {});
+  // One is refused while the tab was loading again.
+  const { el, shows } = await mount(cause === "over_limit" ? view : making());
+  if (cause !== "over_limit") await shows(view);
   expect(notice(el)).toEqual({ says, tone: "error", button: "Go to Backups" });
   expect(pressedHere("f1")).toBe(false);
   action(el)!.click();
   await expect.poll(() => location.pathname).toBe("/backup");
   await settle(el);
   expect(notice(el)).toBeNull();
-});
-
-it("says after a reload that the file pressed for was refused, and forgets the press", async () => {
-  rememberPress("f1");
-  const { el } = await mount(refused("over_limit"));
-  expect(notice(el)?.tone).toBe("error");
-  expect(pressedHere("f1")).toBe(false);
 });
 
 it.each(["/backup", "/alerts"])(

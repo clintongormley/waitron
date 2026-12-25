@@ -57,8 +57,8 @@ export class BackupDownloadNotice {
   #file?: BackupDownloadDto;
   #notice: Notice | null = null;
   #shownRefusal = "";
-  #signIn = 0;
-  #saving = false;
+  /** The notice's Download being answered. */
+  #saving: object | null = null;
   readonly #queries: DashboardQueries;
   readonly #late: TickingClock;
 
@@ -95,7 +95,7 @@ export class BackupDownloadNotice {
   }
 
   clear(): void {
-    this.#signIn += 1;
+    this.#saving = null;
     this.#queries.release("getBackupDownload");
     this.#file = undefined;
     this.#late.stop();
@@ -111,9 +111,8 @@ export class BackupDownloadNotice {
     const making = file.status === "making";
     if (!waiting) this.#late.stop();
     if (making) this.#late.start();
-    const shown = this.#notice?.status;
-    const over = shown === "ready" ? !waiting : shown === "refused" && file.status !== "refused";
-    if (making || over) this.#replace(null);
+    const over = { ready: !waiting, refused: file.status !== "refused", unsaved: making };
+    if (this.#notice !== null && over[this.#notice.status]) this.#replace(null);
     if (waiting && pressed) void this.#take(file.id);
     if (JSON.stringify(last) === JSON.stringify(file)) return;
     if (pressed && file.status === "refused") forgetPress();
@@ -128,9 +127,8 @@ export class BackupDownloadNotice {
    * press, and sees the file ready at the same moment. */
   async #take(id: string): Promise<void> {
     const api = this.shell.api.background ?? this.shell.api;
-    // Browsers leave `locks` out of a page that is not secure.
-    await (navigator.locks as LockManager | undefined)
-      ?.request(`waitron-backup-download-${id}`, { ifAvailable: true }, async (lock) => {
+    await navigator.locks
+      .request(`waitron-backup-download-${id}`, { ifAvailable: true }, async (lock) => {
         if (lock === null) return;
         const file = await api.getBackupDownload();
         if (!untaken(file) || file.id !== id || !pressedHere(id)) return;
@@ -143,6 +141,7 @@ export class BackupDownloadNotice {
 
   /** Offers the file, should the box still say that no request for it came. */
   async #offer(): Promise<void> {
+    forgetPress();
     this.shell.api.liveData.invalidate([{ type: "backup_download" }]);
     await this.#queries.settled("getBackupDownload");
     if (untaken(this.#file)) this.#replace(this.#file);
@@ -159,17 +158,17 @@ export class BackupDownloadNotice {
   }
 
   async #save(id: string): Promise<void> {
-    if (this.#saving) return;
-    this.#saving = true;
-    const signIn = this.#signIn;
+    if (this.#saving !== null) return;
+    const saving = (this.#saving = {});
     let next: Notice | null = null;
     try {
       await saveBackupFile(this.shell.api, id, this.shell.startDownload);
     } catch (error) {
       next = { status: "unsaved", code: codeOf(error) };
     }
-    this.#saving = false;
-    if (signIn === this.#signIn) this.#replace(next);
+    if (saving !== this.#saving) return;
+    this.#saving = null;
+    this.#replace(next);
   }
 
   #message(): string {

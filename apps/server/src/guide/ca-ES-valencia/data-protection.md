@@ -463,10 +463,10 @@ altre local.
   clau de xifratge de les còpies de seguretat. El proveïdor rep la base de dades i la clau de
   xifratge. Les contrasenyes i les claus dels proveïdors també es guarden xifrades dins la base de
   dades. El servidor conserva la clau de xifratge de les còpies de seguretat, amb què xifra cada
-  còpia programada en una carpeta o en emmagatzematge fora del servidor. Si tens còpies a Waitron
+  còpia programada en una carpeta o en emmagatzematge fora del servidor i cada còpia que descarregues. Si tens còpies a Waitron
   Cloud, Cloud crea i conserva la clau de la base de dades que contenen, i per tant pot llegir estes
   dades. En estes còpies, el certificat per a l’Agència Tributària i les contrasenyes i claus dels
-  proveïdors no es poden obrir sense la teua clau mestra. Una còpia que descarregues només s’obri amb la teua clau mestra. Mentre fa una còpia programada o una còpia per a descarregar, el
+  proveïdors no es poden obrir sense la teua clau mestra. Mentre fa una còpia programada o una còpia per a descarregar, el
   servidor escriu al disc una còpia sense xifrar de la base de dades.
   L’esborra en acabar o, si s’atura durant la còpia, a l’arrencada següent. L’exportació de
   configuració es xifra amb una frase de pas de 12 caràcters com a mínim. La seguretat depén de la

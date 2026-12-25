@@ -143,24 +143,22 @@ export class BackupDownloadButton extends LitElement {
   }
 
   async #save(id: string): Promise<void> {
+    forgetPress();
     this.refusal = await this.#send("save", () => saveBackupFile(this.api, id, this.startDownload));
   }
 
   async #cancel(id: string): Promise<void> {
     // Cancel is about to be switched off, then go.
     this.renderRoot.querySelector<HTMLElement>("[data-test=backup-download]")!.focus();
-    const code = await this.#send("cancel", async () => {
+    const code = await this.#send("cancel", () => {
       // Forgotten first: a file that is ready by now must not download by itself.
       forgetPress();
-      try {
-        await this.api.cancelBackupDownload(id);
-      } catch (error) {
-        if (codeOf(error) !== MISSING) rememberPress(id);
-        throw error;
-      }
+      return this.api.cancelBackupDownload(id);
     });
     // The file became ready, or ended, just before the press.
-    if (code !== MISSING) this.refusal = code;
+    if (code === MISSING) return;
+    if (code !== "" && this.isConnected) rememberPress(id);
+    this.refusal = code;
   }
 
   async #delete(id: string): Promise<void> {
