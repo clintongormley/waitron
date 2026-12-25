@@ -2435,13 +2435,22 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   14:36, the same answer; no warning: lane P's read 1, not an owner decision; A2361). One limit
   remains. While taking a dish off would leave the guests owing money, its "don't charge" cards are
   grey with no amount and "Cancel, still charge" shows, until other chosen dishes cover the
-  difference. A dish that went back to being charged is grey too, until staff charge another dish or
-  take one off. Staff who answer that soup first can only keep it charged, and the button reads
-  €15.00 unless they go back to it after the tart. Dishes that are each grey alone stay grey: a menu
-  at 75% off of a €6.00 and a €10.00 dish, both sent to the kitchen, gives nothing back, though
-  together they are worth €3.50 (A2350, A2361; not an owner decision). The same goes for any dish on
-  one of these bills whose removal would leave the bill below a booking's payment, or a dish below
-  its part of a refund already made,
+  difference. When a chosen dish goes back to being charged and others still come off, the till asks
+  the box once more, without that dish. If the dish can now come off, its "don't charge" card shows
+  its amount and can be chosen, but nothing is chosen for staff: with two discounted set menus,
+  €14.00 paid, and both soups and a sirloin never sent, the window opens at €1.00, and tapping
+  either soup makes it €7.00. While the till asks this second time, the amounts and the button stay
+  as they are, with no grey shape and no "Still waiting for the box…". They also stay when that
+  answer fails or differs on a dish already coming off. If it says the table has changed or was
+  closed, the window closes and says so, unless staff have changed what comes off, Finish is being
+  sent, or Finish got no answer. A dish that still cannot come off, such as the second soup once the
+  first is off, is grey until staff charge another dish or take one off (A2404; not an owner
+  decision). In the tart example, staff who answer the soup first can only keep it charged, and the
+  button reads €15.00 unless they go back to it after the tart. Dishes that are each grey alone stay
+  grey: a menu at 75% off of a €6.00 and a €10.00 dish, both sent to the kitchen, gives nothing
+  back, though together they are worth €3.50 (A2350, A2361; not an owner decision). The same goes
+  for any dish on one of these bills whose removal would leave the bill below a booking's payment,
+  or a dish below its part of a refund already made,
   goodwill included (A2335, A2377, A2350, A2353; not an owner decision). On such a bill, where the
   dishes chosen would do that, as dishes never sent or still held can from the start, the red line
   above the button says so: "The booking's payment (€10.00) is more than this bill would come to
@@ -2482,20 +2491,24 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   other bill, on pressing the button (A2353); or the person may not take payments (the watcher, 22
   Dec 2026 15:19), where the red line stays and says why; or while the amount of a dish on one of
   these bills cannot be worked out or read (lane P's reads 1 and 2, #6969; A2377). That last card
-  stays while it is chosen and while the amounts are read again. The card for a booking's payment or
-  a refund already made stays until the window's dishes are read again, and beside it a dish's plain
-  line becomes a card, "Take it off the bill", still ticked (lane P's read 1, #7004; A2335, A2353).
-  Not owner decisions. A corrected receipt that can be neither printed nor emailed never stops
-  "Cancel and refund"; it is listed under Alerts (owner, 22 Dec 2026, "No, take the money"). Finish
-  table is one sheet, titled "Finish Table 7" in bold with ✕, in the middle of the screen on a
-  tablet or till (built in #6856). One Reason row covers every dish. It shows the reason's name and
-  an arrow, starts on the venue's Not served reason where it has one, and carries the required star;
-  with none chosen it says "Choose a reason" in regular weight. It opens "Why?" inside the sheet,
-  with the current reason ticked (the star and the tick: the watcher, 22 Dec 2026 21:09; not an
-  owner decision). A reason that needs a note opens "Add a few words", with the refund button still
-  under it (`c11`, without its counter link) and 16 px between the note box and the line above the
-  button; Back returns to the dishes. Nothing in the sheet sends the food to the counter (owner, 24
-  Dec 2026, "Then we can remove it entirely from the cancel order workflow"; frame 4 of
+  stays while it is chosen and while the amounts are read again. On a dish never sent or still held,
+  once staff tap either card, both cards stay until the window's dishes are read again, so that the
+  choice can be taken back. On a dish already sent, that last card stays in the same way once it has
+  been ticked and staff tap another answer; one that was never ticked is not kept (A2404; not an
+  owner decision). The card for a booking's payment or a refund already made stays until the
+  window's dishes are read again, and beside it a dish's plain line becomes a card, "Take it off the
+  bill", still ticked (lane P's read 1, #7004; A2335, A2353). Not owner decisions. A corrected
+  receipt that can be neither printed nor emailed never stops "Cancel and refund"; it is listed
+  under Alerts (owner, 22 Dec 2026, "No, take the money"). Finish table is one sheet, titled "Finish
+  Table 7" in bold with ✕, in the middle of the screen on a tablet or till (built in #6856). One
+  Reason row covers every dish. It shows the reason's name and an arrow, starts on the venue's Not
+  served reason where it has one, and carries the required star; with none chosen it says "Choose a
+  reason" in regular weight. It opens "Why?" inside the sheet, with the current reason ticked (the
+  star and the tick: the watcher, 22 Dec 2026 21:09; not an owner decision). A reason that needs a
+  note opens "Add a few words", with the refund button still under it (`c11`, without its counter
+  link) and 16 px between the note box and the line above the button; Back returns to the dishes.
+  Nothing in the sheet sends the food to the counter (owner, 24 Dec 2026, "Then we can remove it
+  entirely from the cancel order workflow"; frame 4 of
   `mockups/2026-12-24-a2379-finish-table-counter/`): Move this bill does (Table and bill menus
   entry). The approval is a step in the same sheet and names the table, the action and the amount:
   "Finish Table 7 · Cancel and refund €15.50". While the box checks the PIN the step stays open and
@@ -2519,12 +2532,15 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   and the device has no receipt printer or may not print, that refund window also asks how it goes,
   for any amount, with the choice and words in the Refunds entry. If a card refund fails, the window
   stays open however the receipt went, with any choice and address kept; the red line says "The card
-  refund of €9.50 did not go through, so nothing was refunded."
-  («La devolución de 9,50 € con tarjeta no se completó, así que no se ha devuelto nada.»), and
-  Refund stays pressable. (Lane N's build and lane P's reads, not owner decisions; A2011, #7012.)
-  When SumUp already shows that payment refunded, the line says "SumUp shows €9.50 already
-  refunded." instead, and Cash then leaves that card's share out unless no other share is left. A
-  refund tried from the bill's own window on an ordinary bill says the same. (Not owner decisions;
+  refund of €9.50 did not go through, so nothing was refunded." («La devolución de 9,50 € con
+  tarjeta no se completó, así que no se ha devuelto nada.»), and Refund stays pressable. (Lane N's
+  build and lane P's reads, not owner decisions; A2011, #7012.) When SumUp already shows that
+  payment refunded, the line says "SumUp shows €9.50 already refunded." instead, and Cash then
+  leaves that card's share out unless no other share is left. A refund tried from the bill's own
+  window on an ordinary bill says the same, also when it was first shown as waiting. In Find a bill,
+  the windows that refund a kept tip or an overpaid amount say it as the large line, in place of
+  "Nothing was refunded", for a card or a cash refund. When part of the cash already went back, the
+  large line gives that amount and SumUp's sentence is the red line (A2404). (Not owner decisions;
   A1342, #7187.)
 - **Close without paying (the ⋮ menu's last row):**
   `mockups/2026-12-09-close-without-paying/` `b1`–`b4`, in place of Record unpaid departure and Nothing
