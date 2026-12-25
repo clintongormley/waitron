@@ -2241,6 +2241,19 @@ it.each([
   expect(codeMessage(code, "es")).toBe(spanish);
 });
 
+it.each([
+  ["en", "This bill's receipt is from an earlier day, so it can't take new dishes."],
+  ["es", "El ticket de esta cuenta es de un día anterior, así que no admite platos nuevos."],
+  ["ca-ES", "El compte té un tiquet d’un dia anterior i no s’hi poden afegir plats nous."],
+  ["ca-ES-valencia", "El compte té un tiquet d’un dia anterior i no s’hi poden afegir plats nous."],
+  [
+    "gl-ES",
+    "Esta conta ten un tícket dun día anterior e xa non se lle poden engadir pratos novos.",
+  ],
+])("words a new dish's refusal on an earlier day's receipt in %s", (locale, words) => {
+  expect(codeMessage("bill.reopened_away", locale)).toBe(words);
+});
+
 it("explains why a named order cannot take a parked allergy", () => {
   expect(codeMessage("bill.allergy_answered", "en")).toBe(
     "This order already has an allergy answer.",

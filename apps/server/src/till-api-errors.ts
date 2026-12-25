@@ -265,6 +265,7 @@ export const STATUS: Record<string, ContentfulStatusCode> = {
   "bill.left_unpaid": 409,
   "bill.not_closed": 409,
   "bill.reopened": 409,
+  "bill.reopened_away": 409,
   "bill.collection_cancelled": 409,
   "bill.closed_at_zero": 409,
   "bill.changed_since_last_close": 409,
