@@ -53,6 +53,7 @@ import { RECEIPT_OUT_OF_DATE, type LayOutSaleReceipt } from "./receipt-print.js"
 import type { FiscalBackend } from "@waitron/fiscal";
 import { queueOriginal, savedElsewhere, usedInvoiceDelivery } from "./staged-invoice-printer.js";
 import { queueOwedOriginal } from "./till-sale.js";
+import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
 
@@ -530,6 +531,44 @@ export function owedSales(q: Transaction, nodeId: string, now: Date, saleId?: st
   );
 }
 
+const LISTED_FOR_MS = 31 * 24 * 60 * 60_000;
+
+/** Of any installation: a restored box lists the receipts its old one left. */
+export function missedReceipts(q: Transaction, now: Date) {
+  const before = (ms: number) => new Date(now.getTime() - ms).toISOString();
+  return q
+    .select({ id: sql<string>`${sales.id}` })
+    .from(sql`${sales} indexed by sales_issued_idx`)
+    .leftJoin(billAdvances, eq(billAdvances.advanceSaleId, sales.id))
+    .where(
+      and(
+        gte(sales.issuedAt, before(LISTED_FOR_MS)),
+        lt(sales.issuedAt, before(OWED_FOR_MS)),
+        eq(sales.source, "device"),
+        or(isNotNull(sales.workingOrderId), isNotNull(billAdvances.advanceSaleId)),
+        not(hasOriginalJob(q, sales.id)),
+        notExists(
+          q
+            .select({ one: sql`1` })
+            .from(undeliveredRecord)
+            .where(eq(undeliveredRecord.saleId, sales.id)),
+        ),
+        stillOwed(q, sales.id),
+        noCompletedPrint(q),
+      ),
+    );
+}
+
+async function listMissedReceipts(db: Database, now: Date, signal: AbortSignal): Promise<string[]> {
+  if ((await missedReceipts(db, now)).length === 0) return [];
+  return withTransaction(db, async (tx) => {
+    if (signal.aborted) return [];
+    const missed = await missedReceipts(tx, now);
+    for (const { id } of missed) await recordReceiptUndelivered(tx, id, null);
+    return missed.map(({ id }) => id);
+  });
+}
+
 /**
  * What a device that may print receipts can print an original on: its receipt printer, switched off
  * or not, else a switched-on receipt printer as its invoice printer, which takes only a full
@@ -657,6 +696,8 @@ export function owedReceiptJob(deps: {
       for (const jobId of resent) deps.log("info", "receipt.fresh_round", { jobId });
       const owed = await printOwedTickets(deps, now, signal);
       for (const saleId of owed.queued) deps.log("info", "receipt.owed_ticket", { saleId });
+      for (const saleId of await listMissedReceipts(deps.db, now, signal))
+        deps.log("info", "receipt.missed", { saleId });
       return { nextDueAt: earlier(nextDueAt, owed.nextDueAt) };
     },
   };

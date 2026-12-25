@@ -798,6 +798,38 @@ describe("invoiceDeliveryAlertSource", () => {
           }),
         );
     });
+
+    it("lists a receipt and a correction a switched-off printer took and never answered", async () => {
+      const v = await venue();
+      const receipt = await invoice(v, false);
+      const correction = await withTransaction(suite.db, (tx) =>
+        insertCorrective(tx, receipt.saleId, { total: "-0.01" }),
+      );
+      const taken = { status: "printing", attempts: 1, claimedAt: START.toISOString() } as const;
+      const jobs = [await receiptJob(receipt.saleId, taken), await receiptJob(correction, taken)];
+      const switchAll = async (active: boolean) => {
+        for (const job of jobs) await setPrinter(await printerOf(job), active);
+      };
+      expect(await alerts()).toEqual([]);
+
+      await switchAll(false);
+      const rows = await alerts();
+      expect(rows).toHaveLength(2);
+      for (const [saleId, kind] of [
+        [receipt.saleId, "receipt"],
+        [correction, "receiptCorrection"],
+      ] as const)
+        expect(rows).toContainEqual(
+          expect.objectContaining({
+            key: `invoice_delivery.undelivered:${saleId}`,
+            code: "invoice_delivery.failed",
+            params: expect.objectContaining({ [kind]: true }),
+          }),
+        );
+
+      await switchAll(true);
+      expect(await alerts()).toEqual([]);
+    });
   });
 
   it("raises one alert per sale, and none of them carries the customer's details", async () => {
