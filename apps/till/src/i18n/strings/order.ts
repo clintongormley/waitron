@@ -535,6 +535,8 @@ export const catalanOrderEntry = {
   "table.move_dishes_destination": "a {bill}",
   "table.move_dishes_floor":
     "Aquest compte ha de retenir {amount} pels pagaments rebuts o reservats.",
+  "table.move_dishes_floor_refunded":
+    "Aquest compte ha de retenir {amount} pels pagaments rebuts, reservats o retornats.",
   "table.move_dishes_heading": "de {bill}",
   "table.move_dishes_how_many": "Quants de cada plat?",
   "table.move_dishes_includes": "Amb {dishes}",
@@ -836,6 +838,8 @@ export const valencianOrderEntry = {
   "table.move_dish_gone": "Un dels plats triats ja no està en este compte. No s’ha mogut cap plat.",
   "table.move_dishes_floor":
     "Este compte ha de retenir {amount} pels pagaments rebuts o reservats.",
+  "table.move_dishes_floor_refunded":
+    "Este compte ha de retenir {amount} pels pagaments rebuts, reservats o retornats.",
   "table.move_invoice_cancel": "No els mogues",
   "table.name_save": "Guarda",
   "table.no_other_bills": "No hi ha cap altre compte d’este grup per a triar",

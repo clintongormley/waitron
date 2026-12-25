@@ -529,6 +529,8 @@ export const basqueOrderEntry = {
   "table.move_dishes_destination": "kontu honetara ({bill})",
   "table.move_dishes_floor":
     "Kontu honek {amount} atxiki behar du jasotako edo erreserbatutako ordainketengatik.",
+  "table.move_dishes_floor_refunded":
+    "Kontu honek {amount} atxiki behar du jasotako, erreserbatutako edo itzulitako ordainketengatik.",
   "table.move_dishes_heading": "kontu honetatik ({bill})",
   "table.move_dishes_how_many": "Plater bakoitzetik zenbat",
   "table.move_dishes_includes": "Plater hauekin: {dishes}",

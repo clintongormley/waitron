@@ -194,7 +194,7 @@ export class TillSplitPicker extends LitElement {
     const tick = billTick(source, this.split);
     const waitsForTakeOver = source.held !== null && tick === "none";
     const reasonId = `split-reason-${id}`;
-    const received = source.groups.floor?.received ?? ZERO;
+    const paid = source.groups.floor?.paid ?? ZERO;
     return html`<section class="bill" data-split-bill=${id}>
       <div class="header" data-split-header>
         <label>
@@ -216,10 +216,10 @@ export class TillSplitPicker extends LitElement {
           <span class="name" data-split-name>${billLabel(source.bill)}</span>
         </label>
         ${
-          compareDecimal(received, ZERO) > 0
+          compareDecimal(paid, ZERO) > 0
             ? html`<span class="paid" data-split-paid
                 >${fill(t("table.split_bill_part_paid"), {
-                  amount: this.money(toScale(received, MONEY_SCALE)),
+                  amount: this.money(toScale(paid, MONEY_SCALE)),
                 })}</span
               >`
             : nothing

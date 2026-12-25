@@ -565,8 +565,8 @@ export class FinishTable {
           continue;
         }
         const budget = budgets.get(consent.saleId)!;
-        const amount = dishRefund(consent, dish, budget);
-        if (compareDecimal(amount, decimal("0")) <= 0) continue;
+        const amount = dishRefund(consent, dish);
+        if ([amount, budget].some((money) => compareDecimal(money, decimal("0")) <= 0)) continue;
         refunds[dish.lineId] = toScale(amount, MONEY_SCALE);
         budgets.set(consent.saleId, subtractDecimal(budget, amount));
       }

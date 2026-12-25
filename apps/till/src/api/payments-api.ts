@@ -500,7 +500,7 @@ export interface BillBalance {
   cancelled?: true;
   total: string;
   /** The net applied of the received payments; on a settled or reopened bill, the total less what
-   * it owes, so a refund given back from a tender counts. */
+   * it owes. */
   received: string;
   /** The applied amount of the pending payments. */
   reserved: string;

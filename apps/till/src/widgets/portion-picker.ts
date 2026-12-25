@@ -229,7 +229,10 @@ export class TillPortionPicker extends LitElement {
 
   #reason(row: PickRow): string {
     if (row.blocked === null || row.blocked.reason === "presented") return "";
-    return fill(t("table.move_dishes_floor"), { amount: this.money(row.blocked.kept) });
+    const { kept, refunded } = row.blocked;
+    return fill(t(refunded ? "table.move_dishes_floor_refunded" : "table.move_dishes_floor"), {
+      amount: this.money(kept),
+    });
   }
 
   #row(row: PickRow): TemplateResult {

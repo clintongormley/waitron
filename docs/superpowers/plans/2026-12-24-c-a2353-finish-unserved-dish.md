@@ -65,7 +65,7 @@ The branch review found three more, each fixed:
 2. **A bill whose own receipt is corrected to zero** can be reopened, and finished, while a payment on account is still charged (`refuseClosedAtZero`, `bill-reopen.ts`). It used to be refused with `bill.closed_at_zero`.
 3. **Find a bill** no longer offers Keep as tip where the box refuses it.
 
-**After #7098 (A2335) landed.** Finish now shows amounts from the box before the press, for a paid set menu and, since #7117 (A2377), for a bill where a free dish holds a share of the price. That quote and the press use one rule, `readFinishMoney` (`finish-party-service.ts`):
+**After #7098 (A2335) landed.** Finish now shows amounts from the box before the press, for a paid set menu and, since #7117 (A2377), for a bill where a free dish holds a share of the price. _(25 December 2026: since #7151 (A2350), also for a bill whose receipt has been corrected.)_ That quote and the press use one rule, `readFinishMoney` (`finish-party-service.ts`):
 
 - Money on a payment on account is quoted and given back: 19.00 on account + 2.00, 19.00 not served, offers 19.00.
 - A booking's payment is still refused with `advance.exceeds_bill`, but only when the booking alone is more than what is left. #7098's quote counted the guest's payments on account too.
@@ -160,7 +160,7 @@ On the till, against made-up box answers: 7.80 offered, one Refund press and the
 - A dish ordered while the refund waits does not get the bill's discount.
 - After a refused filing, pressing Finish by hand says "A bill for this table is still unpaid." until the box files. That is today's sentence for any open bill (question 3).
 - While a card refund has no answer, the sheet shows Refund and Keep greyed.
-- A device that may not refund to a card still offers less at Finish than the bill is over, as today.
+- A device that may not refund to a card still offers less at Finish than the bill is over, as today. _(25 December 2026, A2387: each dish offered a refund now shows its whole amount; what the device may give back decides only which dishes are offered one.)_
 - A booking payment larger than what was served, less anything already given back, still blocks Finish, and on a reopened bill a move or a discount too.
 - A refund from one of several payments on account can leave one or two cents between base and VAT on the bill's own receipt. If the bill is reopened later, the next close by print then files one correction of 0.00 that puts them right, even with nothing changed.
 

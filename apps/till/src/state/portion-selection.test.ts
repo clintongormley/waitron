@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MONEY_SCALE, addDecimal, toScale } from "@waitron/shared";
-import type { BillBalance } from "../api/payments-api.js";
+import type { BillBalance, BillPaymentView } from "../api/payments-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { tabLineGross } from "./adjust-target.js";
 import { tabLinePortionKey } from "./portion-groups.js";
@@ -451,5 +451,82 @@ describe("A803 selection:", () => {
 
     expect(rows.map(ids)).toEqual([["p"], ["c1", "c4"]]);
     expect(pickedLineIds(rows, picks)).toEqual(["c1", "p", "c4"]);
+  });
+});
+
+describe("what a reopened bill's block says is paid", () => {
+  const payment = (applied: string, back: string, over: Partial<BillPaymentView> = {}) =>
+    ({
+      state: "received",
+      applied,
+      tip: "0.00",
+      refunds: [{ state: "completed", appliedAmount: back, tipAmount: "0.00" }],
+      ...over,
+    }) as BillPaymentView;
+  const reopened = (
+    received: string,
+    alreadyRefunded: string,
+    payments: BillPaymentView[],
+    over: Partial<BillBalance> = {},
+  ): BillBalance => ({ ...balance("19.70", received), alreadyRefunded, payments, ...over });
+  const lines = [dish("a", 1, "Hake", "11.70"), dish("b", 2, "Soup", "8.00")];
+  const said = (paid: BillBalance) => {
+    const bill = pickGroups(lines, keyFor(lines), paid);
+    return { paid: bill.floor!.paid, rows: pickRows(bill, new Set()) };
+  };
+  const pending = { state: "pending", applied: "3.00", tip: "0.00", refunds: [] };
+
+  it.each<[string, BillBalance, paid: string, kept: string]>([
+    ["8.00 given back", reopened("19.70", "8.00", [payment("19.70", "8.00")]), "11.70", "19.70"],
+    [
+      "more given back than the bill's own receipt",
+      reopened("18.90", "20.00", [payment("10.00", "10.00"), payment("18.90", "10.00")]),
+      "8.90",
+      "18.90",
+    ],
+    [
+      "a tip, which no dish has to cover",
+      reopened("19.70", "8.00", [payment("19.70", "8.00", { tip: "2.00" })], { tips: "2.00" }),
+      "11.70",
+      "19.70",
+    ],
+    [
+      "money held at day close, which the box counts in what it received",
+      reopened("12.00", "4.00", [payment("10.00", "7.00", { held: "5.00" })], { total: "10.00" }),
+      "8.00",
+      "12.00",
+    ],
+    [
+      "a card in progress, reserved but not paid",
+      reopened("19.70", "8.00", [payment("19.70", "8.00"), pending as unknown as BillPaymentView], {
+        reserved: "3.00",
+      }),
+      "11.70",
+      "22.70",
+    ],
+    [
+      "nothing given back",
+      { ...balance("19.70", "19.70"), payments: [payment("25.00", "0.00")] },
+      "19.70",
+      "19.70",
+    ],
+  ])("%s", (_, paid, amount, kept) => {
+    const { rows, ...floor } = said(paid);
+    expect(floor.paid).toBe(amount);
+    const blocked = {
+      reason: "floor",
+      kept,
+      ...(paid.alreadyRefunded !== undefined && { refunded: true }),
+    };
+    expect(rows.map((row) => row.blocked)).toEqual([blocked, blocked]);
+  });
+
+  it("still blocks a dish by all the box counts as received, given back or not", () => {
+    const { rows } = said(reopened("12.00", "8.00", [payment("12.00", "8.00")]));
+    expect(rows.map((row) => row.limit)).toEqual([0, 0]);
+    expect(rows.map((row) => row.blocked)).toEqual([
+      { reason: "floor", kept: "12.00", refunded: true },
+      { reason: "floor", kept: "12.00", refunded: true },
+    ]);
   });
 });

@@ -159,8 +159,7 @@ export interface BillBalance {
   cancelled?: true;
   total: Decimal;
   /** The net applied of the received payments; on a settled or reopened bill, the total less what
-   * it owes ({@link closedBillMoney}, {@link reopenedMoneyAt}), so a refund given back from a tender
-   * counts. */
+   * it owes ({@link closedBillMoney}, {@link reopenedMoneyAt}). */
   received: Decimal;
   /** Pending amounts still held against the bill, including cards counted as paid. */
   reserved: Decimal;
@@ -563,7 +562,7 @@ export async function readBillBalance(
     (await isReopenedIn(tx, null, workingOrderId))
       ? await reopenedMoneyAt(tx, workingOrderId, due)
       : undefined;
-  const alreadyRefunded = reopened && money(centsToDecimal(reopened.givenBack));
+  const alreadyRefunded = reopened && money(centsToDecimal(reopened.handedBack));
   const owed =
     order.status === "settled"
       ? (await closedBillMoney(tx, [workingOrderId])).get(workingOrderId)?.owed

@@ -512,6 +512,8 @@ export const galicianOrderEntry = {
   "table.move_dishes_destination": "a {bill}",
   "table.move_dishes_floor":
     "Esta conta debe reter {amount} para os pagamentos recibidos ou reservados.",
+  "table.move_dishes_floor_refunded":
+    "Esta conta debe reter {amount} para os pagamentos recibidos, reservados ou devoltos.",
   "table.move_dishes_heading": "de {bill}",
   "table.move_dishes_how_many": "Cantos de cada prato",
   "table.move_dishes_includes": "Con {dishes}",

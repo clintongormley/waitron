@@ -10,7 +10,7 @@ import {
 import type { BillBalance } from "../api/payments-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { billGross } from "./adjust-target.js";
-import { moneyPlus } from "./bill-payment.js";
+import { moneyPlus, paidOnBill } from "./bill-payment.js";
 import { heldLinesFree } from "./discounted-whole.js";
 import { portionGroups } from "./portion-groups.js";
 
@@ -26,11 +26,12 @@ export interface PickRow {
   /** The money one member takes off the bill, its extras included, at the money scale. */
   each: string;
   /** The most members of this row that can be picked while the other rows' picks stay as they are:
-   * never so many that the bill would hold less than it has received or reserved. */
+   * never so many that the bill would hold less than {@link PickGroups.floor}'s `kept`. */
   limit: number;
   /** Why no (more) member of this row can be picked, or why it holds more picks than its limit;
-   * null when one more can be, or when all are picked within the limit. */
-  blocked: { reason: "floor"; kept: string } | { reason: "presented" } | null;
+   * null when one more can be, or when all are picked within the limit. `refunded`: `kept`
+   * includes money given back. */
+  blocked: { reason: "floor"; kept: string; refunded?: true } | { reason: "presented" } | null;
 }
 
 export type Picks = ReadonlySet<string>;
@@ -65,9 +66,23 @@ interface PickGroup {
  * one grouping serves every drawing of the rows until what it is grouped from changes. */
 export interface PickGroups {
   readonly groups: readonly PickGroup[];
-  /** The bill's total, what it has received, and `kept`: that plus what a card in progress has
-   * reserved, which is the least the bill may hold. Null with no balance read. */
-  readonly floor: { total: Decimal; received: Decimal; kept: Decimal } | null;
+  /** The bill's total, and `kept`: what the box counts as received or reserved, money given back
+   * included (`refunded`), which is the least the bill may hold. `paid` is what a person is told was
+   * paid. Null with no balance read. */
+  readonly floor: { total: Decimal; kept: Decimal; paid: Decimal; refunded: boolean } | null;
+}
+
+function floorOf(balance: BillBalance): NonNullable<PickGroups["floor"]> {
+  const refunded = balance.alreadyRefunded !== undefined;
+  return {
+    total: decimal(balance.total),
+    kept: moneyPlus(balance.received, balance.reserved),
+    // Less the tips, which no dish has to cover.
+    paid: refunded
+      ? subtractDecimal(paidOnBill(balance), decimal(balance.tips))
+      : decimal(balance.received),
+    refunded,
+  };
 }
 
 export function pickGroups(
@@ -92,14 +107,7 @@ export function pickGroups(
   }));
   return {
     groups,
-    floor:
-      balance === null
-        ? null
-        : {
-            total: decimal(balance.total),
-            received: decimal(balance.received),
-            kept: moneyPlus(balance.received, balance.reserved),
-          },
+    floor: balance && floorOf(balance),
   };
 }
 
@@ -127,13 +135,13 @@ function rowOf(bill: PickGroups, group: PickGroup, picks: Picks, total: Decimal)
   }
   let blocked: PickRow["blocked"] = null;
   if (floor !== null && (picked > limit || (picked < members.length && picked >= limit)))
-    blocked = { reason: "floor", kept: floor.kept };
+    blocked = { reason: "floor", kept: floor.kept, ...(floor.refunded && { refunded: true }) };
   return { members, extras, counted: members.length > 1, each, limit, blocked };
 }
 
 /**
- * The rows drawn over a set of picks: a pick that would leave the bill's total below what it has
- * received or reserved is blocked `floor`. With no balance read, nothing is blocked.
+ * The rows drawn over a set of picks: a pick that would leave the bill's total below
+ * {@link PickGroups.floor}'s `kept` is blocked `floor`. With no balance read, nothing is blocked.
  */
 export function pickRows(bill: PickGroups, picks: Picks): PickRow[] {
   const total = pickedTotal(bill, picks);

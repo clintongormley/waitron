@@ -512,6 +512,87 @@ describe("Finish with a dish never served", () => {
   });
 });
 
+describe("Finish on a bill an earlier reopening closed again", () => {
+  /** A table of `names` paid in cash with none served, reopened, `change` made, and closed again. */
+  async function closedAgain(names: string[], paid: string, change?: (billId: string) => unknown) {
+    const billId = await bills.seated(...names);
+    await pay(billId, [`cash ${paid}`]);
+    const partyId = await partyOf(billId);
+    ok(await reopenInPlace(venue(), billId));
+    await change?.(billId);
+    await steps.closeReopenedByPrint(billId);
+    return { billId, partyId };
+  }
+
+  /** The dishes Finish lists as never served, by name, and whether the box is to price each. */
+  async function listed(partyId: string, billId: string) {
+    const body = await finishBody(partyId, [billId], () => false);
+    const { code, params } = (await finishWith(partyId, body)).json;
+    expect(code).toBe("party.unserved_dishes");
+    const { dishes } = params as { dishes: { name: string; needsFinishPreview?: boolean }[] };
+    return Object.fromEntries(dishes.map((dish) => [dish.name, dish.needsFinishPreview === true]));
+  }
+
+  it.each([
+    ["two dishes", [CROQUETTES, PAELLA], "26.70", ["7.80", "13.90"], "21.70"],
+    ["three dishes", DISHES, "28.90", ["7.80", "13.90", "2.20"], "23.90"],
+  ])(
+    "prices %s at what the refund then asks for, once the paella was made 5.00 cheaper",
+    async (_, names, paid, prices, overpaid) => {
+      const { billId, partyId } = await closedAgain(names, paid, async (id) =>
+        ok(await steps.discountDish(id, PAELLA, "5.00")),
+      );
+      await press(billId, [`cash ${paid}`], `cash: 5.00 of cash ${paid}`);
+      expect(await listed(partyId, billId)).toEqual(
+        Object.fromEntries(names.map((name) => [name, true])),
+      );
+
+      const body = await finishBody(partyId, [billId], () => true);
+      const quote = await send(
+        venue().app,
+        venue().cookie,
+        "POST",
+        `/api/parties/${partyId}/finish/preview`,
+        {
+          ...body,
+          billId,
+          expectedBillRevision: body.cancellations[0]!.expectedBillRevision,
+          selected: body.cancellations.map(({ lineId, quantity }) => ({ lineId, quantity })),
+        },
+      );
+      expect(quote.json).toEqual({
+        overpaid,
+        prices: Object.fromEntries(
+          body.cancellations.map(({ lineId }, index) => [lineId, prices[index]]),
+        ),
+      });
+      const expectedRefunds = [{ billId, overpaid }];
+      expect((await finishWith(partyId, { ...body, expectedRefunds })).json).toEqual({
+        state: "closed",
+        refunds: expectedRefunds,
+      });
+      const back = `cash: ${overpaid} of cash ${paid}`;
+      expect(await waysOn(billId, [`cash ${paid}`])).toEqual([back]);
+      await press(billId, [`cash ${paid}`], back);
+      expect(bills.keptAndDeclared(billId)).toEqual({ kept: 0, declared: 0 });
+    },
+  );
+
+  it("leaves a bill closed again unchanged to the till, and prices one that had money given back", async () => {
+    const same = await closedAgain([CROQUETTES, PAELLA], "26.70");
+    expect(await listed(same.partyId, same.billId)).toEqual({
+      [CROQUETTES]: false,
+      [PAELLA]: false,
+    });
+    const back = await paidTable(["cash 28.90"], [CROQUETTES, PAELLA]);
+    await bills.giveBack(await bills.restId(back.billId), "5.00");
+    expect(await listed(back.partyId, back.billId)).toEqual({
+      [CROQUETTES]: true,
+      [PAELLA]: true,
+    });
+  });
+});
+
 describe("the ways offered to give an excess back", () => {
   const offered = async (pays: readonly string[], cut: string, dish: string) => {
     const billId = await bills.seated(...DISHES);
