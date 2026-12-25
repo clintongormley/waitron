@@ -663,7 +663,7 @@ export async function withSimplifiedInvoiceLimit<T>(
   }
 }
 
-export async function statusOf(venue: BillVenue, billId: string): Promise<string> {
+export async function statusOf(venue: Pick<BillVenue, "db">, billId: string): Promise<string> {
   const [row] = await inTx(venue, (tx) =>
     tx
       .select({ status: workingOrders.status })

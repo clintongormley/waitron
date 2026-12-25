@@ -27,6 +27,7 @@ import { deferredCloseKit, type DeferredCloseKit } from "./testing/deferred-clos
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { parkOrder } from "./working-order-open.js";
+import { expectStillOpen, pressClose } from "./testing/exactly-paid-fixture.js";
 import "./errors.js";
 
 // The check before money moves (plan A1621 PR 2b, item 5; D6): every asked path that would issue a
@@ -320,7 +321,7 @@ describe("every other path that would issue the invoice is asked", () => {
     expect(discountsHeldOn(venue, sourceId)).toHaveLength(1);
   });
 
-  it("a cancel that leaves a part-paid bill exactly covered", async () => {
+  it("the button, after a cancel leaves a part-paid bill exactly covered", async () => {
     const party = await seatedWith(venue, "Tarta", "Steak", "Small beer");
     await cutDownOn(venue, giver, party.tabId);
     expect((await cash(party.tabId, "25.00")).status).toBe(200);
@@ -344,13 +345,14 @@ describe("every other path that would issue the invoice is asked", () => {
         expectedContext: await readCancellationContext(venue.db, party.partyId, beer),
         submissionId: randomUUID(),
         reasonId: voidReason,
-        closeConfirmed: true,
       },
     );
+    await expectStillOpen(venue, party.tabId, cancelled);
 
-    expectRefused(cancelled);
+    expectRefused(await pressClose(venue, venue.cookie, party.tabId));
     expect(await salesOf(venue, party.tabId)).toEqual([]);
-    expect(await lineIdOf(venue, party.tabId, 3)).toBe(beer);
+    expect(await statusOf(venue, party.tabId)).toBe("open");
+    expect(discountsHeldOn(venue, party.tabId)).toHaveLength(1);
   });
 });
 

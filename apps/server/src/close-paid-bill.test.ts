@@ -18,6 +18,9 @@ import { readBillEditState } from "./bill-editing.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
+import type { BillDraftSnapshot } from "./order-drafts.js";
+import { observedBillActionBody } from "./testing/bill-action-fixture.js";
+import { holdTenPercent } from "./testing/bill-discounts.js";
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
 import {
   fiscalRecordCount,
@@ -33,11 +36,21 @@ import {
   withTablePayFirst,
   type BillVenue,
 } from "./testing/bill-venue.js";
-import { seedGivenAwayLine } from "./testing/cancel-line.js";
+import {
+  cancelBody,
+  cancelItemHttp,
+  cancelItemsRequest,
+  cancelReasonId,
+  COMP_BILL_REASON,
+  GIVE_AWAY_REASON,
+  reasonIdOf,
+  seedGivenAwayLine,
+} from "./testing/cancel-line.js";
 import { saveCounterAddition } from "./testing/counter-addition.js";
 import {
   closeRequest,
   closeRevision,
+  expectStillOpen,
   filedOf,
   heldCounterOrder,
   openedAt,
@@ -48,9 +61,11 @@ import { chooseFullInvoice, setReceiptContact } from "./testing/full-invoice-giv
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { clockAtIso as clockAt } from "./testing/later-sale-date-fixture.js";
 import {
+  billRevisionOf,
   dishesOf,
   invoiceOf,
   lastSaleRowid,
+  printBill,
   printed,
   reopenInPlace,
   reopeningsOf,
@@ -627,6 +642,261 @@ describe("closing a bill that has nothing left to pay", () => {
     expect(await statusOf(venue, party.tabId)).toBe("open");
     expect(filedOf(venue, party.tabId)).toEqual([record]);
     expect(fiscalRecordCount(venue)).toBe(before);
+  });
+});
+
+/** A table's bill, sent dishes first: a Tarta at 18.00 and Croquettes at 10.00. */
+type Changed = { tabId: string; partyId: string };
+
+const lineIdsOn = (billId: string) =>
+  venue.db
+    .all<{ id: string }>(
+      sql`select id from working_order_lines where working_order_id = ${billId} order by line_no`,
+    )
+    .map(({ id }) => id);
+
+const editOf = (billId: string) => inTx(venue, (tx) => readBillEditState(tx, billId));
+
+async function billAction(
+  { partyId }: Changed,
+  billId: string,
+  action: "merge" | "move-dishes",
+  fields: Record<string, unknown>,
+) {
+  const path = `/api/bills/${billId}/${action}`;
+  const body = await observedBillActionBody(venue.db, path, {
+    ...fields,
+    expectedPartyRevision: revisionOf(venue, partyId),
+    submissionId: randomUUID(),
+  });
+  return send(venue.app, venue.cookie, "POST", path, body);
+}
+
+/** The Croquettes moved to a new bill of the party, whose id it answers. */
+async function croquettesApart(bill: Changed): Promise<string> {
+  const moved = await billAction(bill, bill.tabId, "move-dishes", {
+    lineIds: lineIdsOn(bill.tabId).slice(1),
+    toBillId: null,
+  });
+  expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+  return moved.json.billId as string;
+}
+
+/** Saves the party's unsent order on the bill, replacing `draft`. */
+async function saveUnsent(bill: Changed, names: string[], draft?: BillDraftSnapshot["draft"]) {
+  return send(venue.app, venue.cookie, "PUT", `/api/parties/${bill.partyId}/drafts`, {
+    billId: bill.tabId,
+    draftId: draft?.id ?? null,
+    revision: draft?.revision ?? 0,
+    expectedEdit: await editOf(bill.tabId),
+    lines: names.map((name) => ({ menuItemId: venue.offerFor(name), quantity: "1" })),
+  });
+}
+
+async function unsent(bill: Changed, name: string) {
+  const saved = await saveUnsent(bill, [name]);
+  expect(saved.status, JSON.stringify(saved.json)).toBe(200);
+  return (saved.json as unknown as BillDraftSnapshot).draft!;
+}
+
+async function onDraft(
+  bill: Changed,
+  action: string,
+  draft: NonNullable<BillDraftSnapshot["draft"]>,
+  fields: Record<string, unknown>,
+) {
+  const path = `/api/parties/${bill.partyId}/drafts/${draft.id}/${action}`;
+  return send(venue.app, venue.cookie, "POST", path, {
+    submissionId: randomUUID(),
+    expectedPartyRevision: revisionOf(venue, bill.partyId),
+    expectedEdit: await editOf(bill.tabId),
+    ...fields,
+  });
+}
+
+async function adjust(bill: Changed, fields: Record<string, unknown>) {
+  return send(venue.app, venue.cookie, "POST", `/api/working-orders/${bill.tabId}/adjustments`, {
+    ...(await cancelBody(venue.db, bill.tabId, 2)),
+    ...fields,
+  });
+}
+
+/** What staff do to a bill of 28.00, holding `held`, that leaves nothing to pay. A reopened bill is
+ * asked about first when a cancel would close it, so there it answers `closeConfirmed`. */
+const CHANGES: Record<
+  string,
+  {
+    held: string;
+    before?: (bill: Changed) => Promise<unknown>;
+    change: (bill: Changed, before: never, confirmed: object) => ReturnType<typeof send>;
+  }
+> = {
+  "cancelling a dish": {
+    held: "18.00",
+    change: async ({ tabId }, _, confirmed) =>
+      cancelItemHttp(venue.db, venue.app, venue.cookie, tabId, 2, undefined, {
+        reasonId: await inTx(venue, cancelReasonId),
+        ...confirmed,
+      }),
+  },
+  "cancelling several dishes at once": {
+    held: "18.00",
+    change: async ({ tabId }, _, confirmed) => {
+      const { path, body } = await cancelItemsRequest(venue.db, tabId, lineIdsOn(tabId).slice(1), {
+        reasonId: await inTx(venue, cancelReasonId),
+        ...confirmed,
+      });
+      return send(venue.app, venue.cookie, "POST", path, body);
+    },
+  },
+  "making a dish free": {
+    held: "18.00",
+    change: async (bill) =>
+      adjust(bill, {
+        action: "comp",
+        reasonId: await inTx(venue, (tx) => reasonIdOf(tx, GIVE_AWAY_REASON)),
+      }),
+  },
+  "removing a discount": {
+    held: "28.00",
+    before: async ({ tabId }) =>
+      holdTenPercent(venue, await inTx(venue, (tx) => reasonIdOf(tx, COMP_BILL_REASON)), tabId),
+    change: async ({ tabId }, discountId: string) =>
+      send(
+        venue.app,
+        venue.cookie,
+        "DELETE",
+        `/api/working-orders/${tabId}/discounts/${discountId}`,
+        {
+          submissionId: randomUUID(),
+          expectedRevision: await billRevisionOf(venue, tabId),
+          expectedEdit: await editOf(tabId),
+        },
+      ),
+  },
+  "discarding an unsent order": {
+    held: "28.00",
+    before: (bill) => unsent(bill, "Octopus"),
+    change: async (bill, draft: NonNullable<BillDraftSnapshot["draft"]>) =>
+      onDraft(bill, "discard", draft, {
+        revision: draft.revision,
+        expectedRevision: await billRevisionOf(venue, bill.tabId),
+      }),
+  },
+  "saving an unsent order emptied": {
+    held: "28.00",
+    before: (bill) => unsent(bill, "Octopus"),
+    change: (bill, draft: NonNullable<BillDraftSnapshot["draft"]>) => saveUnsent(bill, [], draft),
+  },
+  "splitting an unsent order off": {
+    held: "28.00",
+    before: (bill) => unsent(bill, "Octopus"),
+    change: (bill, draft: NonNullable<BillDraftSnapshot["draft"]>) =>
+      onDraft(bill, "split", draft, { lineIds: draft.lines.map(({ id }) => id) }),
+  },
+  "sending an unsent order": {
+    held: "28.00",
+    before: async (bill) => {
+      await seedGivenAwayLine(venue, bill.tabId, 2);
+      return unsent(bill, "Croquettes");
+    },
+    change: (bill, draft: NonNullable<BillDraftSnapshot["draft"]>) =>
+      onDraft(bill, "submit", draft, {
+        draftRevision: draft.revision,
+        dining: "eat_in",
+        groups: [{ release: "fire", lineIds: draft.lines.map(({ id }) => id) }],
+      }),
+  },
+  "editing a sent dish": {
+    held: "28.00",
+    change: async ({ tabId }) =>
+      send(venue.app, venue.cookie, "PUT", `/api/working-orders/${tabId}/lines/2`, {
+        revision: await billRevisionOf(venue, tabId),
+        expectedEdit: await editOf(tabId),
+        portionLineNos: [],
+        note: "No salt",
+      }),
+  },
+  "moving a dish off it": {
+    held: "18.00",
+    change: (bill) =>
+      billAction(bill, bill.tabId, "move-dishes", {
+        lineIds: lineIdsOn(bill.tabId).slice(1),
+        toBillId: null,
+      }),
+  },
+  "moving a dish onto it": {
+    held: "28.00",
+    before: croquettesApart,
+    change: (bill, other: string) =>
+      billAction(bill, other, "move-dishes", {
+        lineIds: lineIdsOn(other),
+        toBillId: bill.tabId,
+      }),
+  },
+  "joining another bill to it": {
+    held: "28.00",
+    before: croquettesApart,
+    change: (bill, other: string) => billAction(bill, bill.tabId, "merge", { fromBillId: other }),
+  },
+};
+
+describe("a change by staff that leaves a table's bill with nothing to pay", () => {
+  it.each(Object.keys(CHANGES))(
+    "leaves a bill with no receipt open after %s, for the button to close once",
+    async (name) => {
+      const { held, before, change } = CHANGES[name]!;
+      const bill = await seatedWith(venue, "Tarta", "Croquettes");
+      const prepared = await before?.(bill);
+      await storeCash(venue, bill.tabId, held);
+      const records = fiscalRecordCount(venue);
+
+      const answer = await change(bill, prepared as never, {});
+
+      await expectStillOpen(venue, bill.tabId, answer);
+      expect(fiscalRecordCount(venue)).toBe(records);
+
+      for (let time = 0; time < 2; time++) {
+        const closed = await press(bill.tabId);
+        expect(closed).toMatchObject({ status: 200, json: { invoice: { total: held } } });
+      }
+      expect(await statusOf(venue, bill.tabId)).toBe("settled");
+      expect(filedOf(venue, bill.tabId)).toMatchObject([{ tendered: Number(held) * 100 }]);
+      expect(fiscalRecordCount(venue)).toBe(records + 1);
+    },
+  );
+
+  // Joining a reopened bill to another is always refused.
+  const reopenedChanges = Object.keys(CHANGES).filter((name) => !name.startsWith("joining"));
+  it.each(reopenedChanges)("still closes a reopened bill after %s", async (name) => {
+    const { held, before, change } = CHANGES[name]!;
+    const bill = await seatedWith(venue, "Tarta", "Croquettes");
+    expect((await printBill(venue, bill, bill.tabId, true)).status).toBe(200);
+    await takeCashContribution(venue, bill.tabId, held);
+    expect((await reopenInPlace(venue, bill.tabId)).status).toBe(200);
+    const prepared = await before?.(bill);
+    expect(reopeningsOf(venue, bill.tabId)).toEqual([null]);
+    if (name.startsWith("cancelling")) {
+      const records = fiscalRecordCount(venue);
+      const lines = lineIdsOn(bill.tabId);
+      expect(await change(bill, prepared as never, {})).toEqual({
+        status: 409,
+        json: {
+          code: "bill.cancel_would_close",
+          params: { workingOrderId: bill.tabId, billTotal: { before: "28.00", after: "18.00" } },
+        },
+      });
+      expect(lineIdsOn(bill.tabId)).toEqual(lines);
+      expect(fiscalRecordCount(venue)).toBe(records);
+      expect(reopeningsOf(venue, bill.tabId)).toEqual([null]);
+    }
+
+    const answer = await change(bill, prepared as never, { closeConfirmed: true });
+
+    expect(answer.status, JSON.stringify(answer.json)).toBeLessThan(300);
+    expect(JSON.stringify(answer.json) ?? "").not.toMatch(/invoice":/i);
+    expect(await statusOf(venue, bill.tabId)).toBe("settled");
+    expect(reopeningsOf(venue, bill.tabId)).not.toContain(null);
   });
 });
 

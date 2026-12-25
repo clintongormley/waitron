@@ -181,7 +181,7 @@ export function mountTillApi(root: Hono, deps: TillApiDeps, log: Logger): void {
 
   mountTillDrawerAndReopenRoutes(app, deps, log, pinThrottle);
 
-  mountTillTableRoutes(app, deps, log, pinThrottle, catchUpFloor, fiscal);
+  mountTillTableRoutes(app, deps, log, pinThrottle, catchUpFloor);
 
   mountTillGroupRoutes(app, deps, log, pinThrottle);
 

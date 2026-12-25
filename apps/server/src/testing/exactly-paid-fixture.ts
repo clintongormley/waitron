@@ -1,12 +1,21 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
+import { expect } from "vitest";
 import { billPayments } from "@waitron/db";
 import { filedForOrder } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { decimalToCents, decimal } from "@waitron/shared";
-import { inTx, type BillVenue } from "./bill-venue.js";
+import {
+  fiscalRecordCount,
+  inTx,
+  send,
+  statusOf,
+  type Answer,
+  type BillVenue,
+} from "./bill-venue.js";
 import { seedGivenAwayLine } from "./cancel-line.js";
 import { placeOrder } from "./order-writer-fixture.js";
 import { testTradingAdmission } from "./trading-admission.js";
+import { readBillEditState } from "../bill-editing.js";
 import { parkOrder } from "../working-order-open.js";
 
 /** The payment a till sends to close a bill that has nothing left to pay. */
@@ -30,6 +39,51 @@ export function closeRevision(venue: Pick<BillVenue, "db">, billId: string): { r
     sql`select revision from working_orders where id = ${billId} and party_id is null`,
   );
   return order === undefined ? {} : { revision: order.revision };
+}
+
+/** Presses the button that closes the bill, as `cookie`'s till does. */
+export async function pressClose(
+  venue: Pick<BillVenue, "db" | "app">,
+  cookie: string,
+  billId: string,
+  fields: Record<string, unknown> = {},
+): Promise<Answer> {
+  const path = `/api/working-orders/${billId}/payments`;
+  const expectedEdit = await inTx(venue, (tx) => readBillEditState(tx, billId));
+  const body = closeRequest({ ...closeRevision(venue, billId), expectedEdit, ...fields });
+  return send(venue.app, cookie, "POST", path, body);
+}
+
+/** Expects `change`, which staff made to the bill, to have left it open with nothing filed for it, and
+ * to have answered no invoice. */
+export async function expectStillOpen(
+  venue: Pick<BillVenue, "db">,
+  billId: string,
+  change: Answer,
+  status = "open",
+): Promise<void> {
+  expect(change.status, JSON.stringify(change.json)).toBeLessThan(300);
+  expect(JSON.stringify(change.json) ?? "").not.toMatch(/invoice":/i);
+  expect(await statusOf(venue, billId)).toBe(status);
+  expect(fiscalRecordCount(venue, billId)).toBe(0);
+}
+
+/** {@link expectStillOpen}, then one press of the button closes the bill and files one record.
+ * Answers the press. */
+export async function expectClosedByButton(
+  venue: Pick<BillVenue, "db" | "app">,
+  cookie: string,
+  billId: string,
+  change: Answer,
+  status = "open",
+): Promise<Answer> {
+  await expectStillOpen(venue, billId, change, status);
+  const closed = await pressClose(venue, cookie, billId);
+  expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+  expect(closed.json).toHaveProperty("invoice");
+  expect(await statusOf(venue, billId)).toBe("settled");
+  expect(fiscalRecordCount(venue, billId)).toBe(1);
+  return closed;
 }
 
 export function openedAt(venue: BillVenue, billId: string, at: string): void {

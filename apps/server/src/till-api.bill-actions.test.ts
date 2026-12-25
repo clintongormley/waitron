@@ -25,6 +25,7 @@ import { discountRowsHeldOn, holdTenPercent } from "./testing/bill-discounts.js"
 import { VENUE_SERVICE } from "./modules.js";
 import { saveDraftForTest } from "./testing/draft-command-fixture.js";
 
+import { expectClosedByButton } from "./testing/exactly-paid-fixture.js";
 import "./errors.js";
 import { billActionBody, splitBill } from "./testing/bill-action-fixture.js";
 import { printOrderForTest } from "./testing/issue-order.js";
@@ -537,7 +538,7 @@ describe("the bill action routes", () => {
   });
 
   it.each(["move-dishes"] as const)(
-    "a %s that leaves the source fully paid issues its invoice",
+    "a %s that leaves the source fully paid leaves it open, and the button issues its invoice",
     async (route) => {
       const { partyId, tabId } = await seated("Seafood rice", "Small beer");
       await takeBillPayment(
@@ -571,10 +572,8 @@ describe("the bill action routes", () => {
         expectedPartyRevision: await revisionOf(partyId),
       });
 
-      expect(answer.status).toBe(200);
-      expect(fiscalRecordCount(venue, tabId)).toBe(1);
-      expect(answer.json).toMatchObject({ invoice: { total: "35.00", invoiceType: "F2" } });
-      expect(await statusOf(venue, tabId)).toBe("settled");
+      const closed = await expectClosedByButton(venue, venue.cookie, tabId, answer);
+      expect(closed.json).toMatchObject({ invoice: { total: "35.00", invoiceType: "F2" } });
       expect(fiscalRecordCount(venue, answer.json.billId as string)).toBe(0);
     },
   );

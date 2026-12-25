@@ -1,3 +1,4 @@
+import { expectClosedByButton } from "./testing/exactly-paid-fixture.js";
 import { markOrderPlaced } from "./working-order-counter.js";
 import { createAdjustmentReason } from "@waitron/adjustments";
 import { REASONS } from "./testing/adjustment-venue.js";
@@ -178,7 +179,7 @@ describe("payment reservations and previously received money", () => {
   });
 
   it.each(["empty save", "discard"] as const)(
-    "resumes deferred issuance after the last fresh draft's %s",
+    "leaves a paid bill open after the last fresh draft's %s, for the button to close",
     async (way) => {
       const billId = await tabWith(venue, "Tarta");
       const paid = await send(
@@ -224,9 +225,7 @@ describe("payment reservations and previously received money", () => {
                 expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
               },
             );
-      expect(answer.status).toBe(200);
-      expect(await statusOf(venue, billId)).toBe("settled");
-      expect(fiscalRecordCount(venue, billId)).toBe(1);
+      await expectClosedByButton(venue, venue.cookie, billId, answer);
     },
   );
 

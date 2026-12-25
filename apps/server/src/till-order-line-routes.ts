@@ -10,7 +10,7 @@ import { invalid } from "./bill-allocation.js";
 import { parseChangedDishDiscounts } from "./bill-discounts-rewrite.js";
 import { checkChangedDishApprover, parseDiscountApprover } from "./changed-dish-approver.js";
 import { requireOrderBillEditor } from "./bill-editing.js";
-import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import { closeReopenedAfterChange } from "./close-reopened-after-change.js";
 import { requireMakeAtStation } from "./dead-ends.js";
 import { parseLateSend, withLateSendCheck } from "./late-send.js";
 import { sendingCfg } from "./made-here.js";
@@ -246,11 +246,10 @@ export function mountTillOrderLineRoutes(
               { answers: changedDishDiscounts, approverId: discountApproverId },
               kitchenAgreed === true,
             );
-            const invoice = await issueIfFullyPaid(tx, fiscal, sendCfg, id, personId);
+            await closeReopenedAfterChange(tx, fiscal, sendCfg, id, personId);
             return {
               revision,
               party: await partyRevisionOfOrder(tx, id),
-              ...(invoice === null ? {} : { invoice }),
             };
           },
           log,

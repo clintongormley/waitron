@@ -56,6 +56,7 @@ import { expectRepeated } from "./testing/give-back-repeat.js";
 import { reissue } from "./testing/reissued-receipt.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
+import { expectClosedByButton } from "./testing/exactly-paid-fixture.js";
 import "./errors.js";
 
 let venue: BillVenue;
@@ -1838,8 +1839,8 @@ describe("A1515 a bill left owing less than it was paid", () => {
 
     const drink = await sendDish(partyId, billId, water);
 
-    expect(drink.status, JSON.stringify(drink.json)).toBe(200);
-    expect(await statusOf(venue, billId)).toBe("settled");
+    expect(await balanceOf(billId)).toMatchObject({ status: "open", outstanding: "0.00" });
+    await expectClosedByButton(venue, venue.cookie, billId, drink);
     expect(await invoicesOf(billId)).toEqual(["15.00"]);
   });
 

@@ -1,3 +1,4 @@
+import { expectClosedByButton, pressClose } from "./testing/exactly-paid-fixture.js";
 import { approverToCheck } from "./adjustments-api.js";
 import { getBillBalance } from "./bill-balance.js";
 import { createAdjustmentReason } from "@waitron/adjustments";
@@ -846,7 +847,7 @@ it.each(["remove_charge", "keep_charge"])(
 );
 
 it.each(["12.00", "13.00"])(
-  "part payment of %s issues only on confirmed exact cover",
+  "part payment of %s leaves the order open once a cancel leaves it covered, and only exact cover closes",
   async (amount) => {
     const { venue, id } = await sentOrder();
     await takeCashContribution(venue, id, amount);
@@ -855,8 +856,7 @@ it.each(["12.00", "13.00"])(
     const receipts = () => venue.db.select().from(sales).where(eq(sales.workingOrderId, id));
     expect(await receipts()).toHaveLength(0);
     if (amount === "12.00") {
-      expect(result).toMatchObject({ status: 409, json: { code: "bill.cancel_would_close" } });
-      expect(await cancel({ closeConfirmed: true })).toMatchObject({ status: 200 });
+      await expectClosedByButton(venue, venue.cookie, id, result, "placed");
       expect(await receipts()).toMatchObject([{ total: 1200 }]);
     } else {
       expect(result).toMatchObject({ status: 200 });
@@ -864,6 +864,8 @@ it.each(["12.00", "13.00"])(
         total: "12.00",
         overpaid: "1.00",
       });
+      expect((await pressClose(venue, venue.cookie, id)).status).toBe(400);
+      expect(await receipts()).toHaveLength(0);
     }
   },
 );

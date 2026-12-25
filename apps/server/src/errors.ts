@@ -919,8 +919,8 @@ declare module "@waitron/shared" {
     "advance.correction_open": { workingOrderId: string; saleId: string; invoiceNumber: string };
     "bill.allergy_answered": { billId: string };
     "bill.unsent_dishes": { billId: string };
-    /** A cancel of one or several dishes that removes their charge would leave the bill paid off, so
-     * the box would issue its invoice or settle it; it is refused unless the request carries
+    /** A cancel of one or several dishes that removes their charge would leave a reopened bill paid
+     * off, so the box would close it again; it is refused unless the request carries
      * `closeConfirmed: true`. `billTotal` is the bill's total before and after the whole request. */
     "bill.cancel_would_close": {
       workingOrderId: string;

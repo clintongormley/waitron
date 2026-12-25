@@ -6,6 +6,11 @@ import { withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal } from "@waitron/shared";
+import {
+  expectClosedByButton,
+  expectStillOpen,
+  pressClose,
+} from "./testing/exactly-paid-fixture.js";
 import "./errors.js";
 import { createTable } from "./testing/live-table.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
@@ -255,7 +260,7 @@ async function split(
 }
 
 describe("A803 split: issuance", () => {
-  it("a loose pick that leaves the bill exactly paid issues its one invoice, on the staying party", async () => {
+  it("a loose pick that leaves the bill exactly paid leaves it open, the button issuing its one invoice, on the staying party", async () => {
     const { partyId, tabId, first, leaving } = await atTwoTables("Seafood rice", "Small beer");
     await contribute(tabId, "35.00");
     const [, beerLineId] = lineIdsOf(tabId);
@@ -266,11 +271,9 @@ describe("A803 split: issuance", () => {
       loose: [{ billId: tabId, lineIds: [beerLineId!] }],
     });
 
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    await expectClosedByButton(venue, venue.cookie, tabId, answer);
     expect(salesOf(tabId)).toHaveLength(1);
     expect(salesOf(tabId)[0]!.total).toBe("3500");
-    expect(fiscalRecordCount(venue, tabId)).toBe(1);
-    expect(await statusOf(venue, tabId)).toBe("settled");
     expect(partyOfBill(tabId)).toBe(partyId);
     expect(operatorOfSale(tabId)).toBe(venue.operatorId);
     expect(frozenLabelOf(tabId)).toBe(tableLabelOf(first));
@@ -286,7 +289,7 @@ describe("A803 split: issuance", () => {
       loose: [{ billId: tabId, lineIds: [beerLineId!] }],
     });
 
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    await expectClosedByButton(venue, venue.cookie, tabId, answer);
     expect(partyOfBill(tabId)).toBe(partyId);
     expect(operatorOfSale(tabId)).toBe(venue.operatorId);
     expect(frozenLabelOf(tabId)).toBe(tableLabelOf(leaving));
@@ -381,14 +384,14 @@ describe("A803 split: issuance", () => {
     expect(await statusOf(venue, tabId)).toBe("open");
   });
 
-  it("two loose sources left paid make two invoices, in bill-number order, the second chained on the first", async () => {
+  it("two loose sources left paid stay open, and closing them in turn makes two invoices, the second chained on the first", async () => {
     const { partyId, leaving, bill1, bill2, picks } = await twoBillsLeftPaidByAPick();
 
     const answer = await split(partyId, leaving, { wholeBillIds: [], loose: picks });
 
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(await statusOf(venue, bill1)).toBe("settled");
-    expect(await statusOf(venue, bill2)).toBe("settled");
+    await expectStillOpen(venue, bill2, answer);
+    await expectClosedByButton(venue, venue.cookie, bill1, answer);
+    await expectClosedByButton(venue, venue.cookie, bill2, answer);
     const [first] = salesOf(bill1);
     const [second] = salesOf(bill2);
     expect(salesOf(bill1)).toHaveLength(1);
@@ -401,28 +404,32 @@ describe("A803 split: issuance", () => {
     expect(salesOf(newBill!)).toEqual([]);
   });
 
-  it("a refusal at the second invoice leaves no sale and no record, and takes no number", async () => {
+  it("a refusal of the button on either bill leaves no sale and no record, and takes no number", async () => {
     const { partyId, leaving, bill1, bill2, picks } = await twoBillsLeftPaidByAPick();
     const before = counts();
     const last = lastInvoiceNumber();
     const limited = mounted({ cfg: { ...venue.cfg, simplifiedInvoiceLimit: decimal("10.00") } });
 
     const answer = await split(partyId, leaving, { wholeBillIds: [], loose: picks }, limited);
+    await expectStillOpen(venue, bill1, answer);
+    await expectStillOpen(venue, bill2, answer);
+    const left = counts();
+    expect(left).toEqual({ ...before, parties: before.parties + 1 });
 
-    expect(answer.status).toBe(409);
-    expect(answer.json).toMatchObject({ code: "sale.total_exceeds_simplified_limit" });
+    const refused = await pressClose({ db: venue.db, app: limited }, venue.cookie, bill2);
+
+    expect(refused.status).toBe(409);
+    expect(refused.json).toMatchObject({ code: "sale.total_exceeds_simplified_limit" });
     expect(await statusOf(venue, bill1)).toBe("open");
     expect(await statusOf(venue, bill2)).toBe("open");
     expect(salesOf(bill1)).toEqual([]);
     expect(salesOf(bill2)).toEqual([]);
     expect(fiscalRecordCount(venue, bill1)).toBe(0);
     expect(fiscalRecordCount(venue, bill2)).toBe(0);
-    expect(counts()).toEqual(before);
-    expect(joinedTo(partyId)).toContain(leaving);
+    expect(counts()).toEqual(left);
 
-    const again = await split(partyId, leaving, { wholeBillIds: [], loose: picks });
-
-    expect(again.status, JSON.stringify(again.json)).toBe(200);
+    for (const bill of [bill1, bill2])
+      expect((await pressClose(venue, venue.cookie, bill)).status).toBe(200);
     expect(salesOf(bill1)[0]!.invoiceNumber).toBe(last + 1);
     expect(salesOf(bill2)[0]!.invoiceNumber).toBe(last + 2);
   });

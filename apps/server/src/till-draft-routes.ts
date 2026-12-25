@@ -19,7 +19,7 @@ import {
   parseBillEditExpecteds,
 } from "./bill-editing.js";
 import { asObject, submissionIdOf } from "./bill-payments-api.js";
-import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import { closeReopenedAfterChange } from "./close-reopened-after-change.js";
 import { readBillBalance } from "./bill-balance.js";
 import {
   readWaitingBookingPayments,
@@ -268,14 +268,14 @@ export function mountTillDraftRoutes(
             },
             deps.attendance,
           );
-          const invoice = await issueIfFullyPaid(
+          await closeReopenedAfterChange(
             tx,
             fiscal,
             sendingCfg(cfg, c, session.device),
             result.edit.billId,
             personId,
           );
-          return { ...result, ...(invoice === null ? {} : { invoice }) };
+          return result;
         },
         log,
       );
@@ -348,7 +348,13 @@ export function mountTillDraftRoutes(
                     null,
                   )
                 : partyId;
-              const invoice = await issueIfFullyPaid(tx, fiscal, saleCfg, billId, session.personId);
+              const invoice = await closeReopenedAfterChange(
+                tx,
+                fiscal,
+                saleCfg,
+                billId,
+                session.personId,
+              );
               return { destinationPartyId, invoice };
             },
           );
@@ -479,7 +485,7 @@ export function mountTillDraftRoutes(
               draftId,
               { ...input, lateSend: late },
               deps.attendance,
-              (billId) => issueIfFullyPaid(tx, fiscal, sendCfg, billId, personId),
+              (billId) => closeReopenedAfterChange(tx, fiscal, sendCfg, billId, personId),
             );
             return result;
           },

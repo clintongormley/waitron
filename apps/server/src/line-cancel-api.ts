@@ -30,7 +30,7 @@ import { parseBillEditExpected } from "./bill-editing.js";
 import { approverToCheck } from "./adjustments-api.js";
 import { requestLocale } from "./login-locale.js";
 import { invalid } from "./bill-allocation.js";
-import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import { closeReopenedAfterChange } from "./close-reopened-after-change.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { asObject, submissionIdOf } from "./bill-payments-api.js";
 import { assertDeviceStillProven, assertProfileAction } from "./device-session.js";
@@ -65,7 +65,7 @@ import { checkZones, orderZoneCondition } from "./zone-access.js";
 import { saleDepsOf } from "./working-order-context.js";
 import "./errors.js";
 
-/** Thrown inside the cancel's savepoint when it would issue or settle the bill. */
+/** Thrown inside the cancel's savepoint when it would close a reopened bill. */
 class WouldClose extends Error {
   constructor(
     readonly billId: string,
@@ -88,22 +88,22 @@ export async function admittedSession(
 }
 
 /**
- * Runs `cancel`, handing it what issues its bill's invoice once it is fully paid. With `ask`, a
- * cancel that would close the bill is undone and refused `bill.cancel_would_close` instead.
+ * Runs `cancel`, handing it {@link closeReopenedAfterChange}. With `ask`, a cancel that would close a
+ * reopened bill is undone and refused `bill.cancel_would_close` instead.
  */
 export async function cancelCompletingBill<T>(
   tx: Transaction,
   deps: {
-    fiscal: Parameters<typeof issueIfFullyPaid>[1];
-    cfg: Parameters<typeof issueIfFullyPaid>[2];
+    fiscal: Parameters<typeof closeReopenedAfterChange>[1];
+    cfg: Parameters<typeof closeReopenedAfterChange>[2];
     operatorId: string;
   },
   ask: boolean,
-  cancel: (complete: (billId: string) => ReturnType<typeof issueIfFullyPaid>) => Promise<T>,
+  cancel: (complete: (billId: string) => Promise<null>) => Promise<T>,
 ): Promise<T> {
   const run = () =>
     cancel(async (billId) => {
-      const invoice = await issueIfFullyPaid(
+      await closeReopenedAfterChange(
         tx,
         deps.fiscal,
         deps.cfg,
@@ -118,7 +118,7 @@ export async function cancelCompletingBill<T>(
           : {},
       );
       await replayPrepayMadeHere(tx, deps.cfg, billId);
-      return invoice;
+      return null;
     });
   if (!ask) return run();
   // The savepoint undoes the cancel, so the bill's total is read again as it stood.

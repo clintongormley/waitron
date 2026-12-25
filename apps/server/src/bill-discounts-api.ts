@@ -15,7 +15,7 @@ import { AppError } from "@waitron/shared";
 import { approvedBy, type AdjustmentArgs } from "./adjustments-apply.js";
 import { refuseBelowAdvances } from "./bill-advances.js";
 import { invalid } from "./bill-allocation.js";
-import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import { closeReopenedAfterChange } from "./close-reopened-after-change.js";
 import { namedAsHeld } from "./bill-discounts-crystallise.js";
 import { heldDiscountBillRevision } from "./bill-discounts-give.js";
 import { readHeldBillDiscounts } from "./bill-discounts-read.js";
@@ -121,9 +121,8 @@ export function mountBillDiscountsApi(
                   expectedEdit,
                   approver,
                 });
-                const invoice = await issueIfFullyPaid(tx, fiscal, saleCfg, orderId, personId);
+                await closeReopenedAfterChange(tx, fiscal, saleCfg, orderId, personId);
                 return {
-                  ...(invoice && { invoice }),
                   revision: await readOrderRevision(tx, orderId),
                   party: await partyRevisionOfOrder(tx, orderId),
                 };

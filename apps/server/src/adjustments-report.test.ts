@@ -29,6 +29,7 @@ import {
 } from "./testing/adjustment-venue.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import { parkOrder } from "./working-order-open.js";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import "./errors.js";
 
 // The adjustment report (service plan Task 12) over bills made through the till's own routes:
@@ -342,6 +343,8 @@ describe("a counter order's adjustment (B11c)", () => {
     });
 
     await adjust(nora, orderId, "Burger", "comp");
+    // A discount counts once the bill is closed, which writes its record.
+    expect((await pressClose(venue, nora.cookie, orderId)).status).toBe(200);
 
     expect(rowOf(await readReport(), nora)).toMatchObject({
       count: 1,
