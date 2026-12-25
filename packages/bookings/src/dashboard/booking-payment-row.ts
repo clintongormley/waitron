@@ -74,6 +74,18 @@ export function paymentStateLine(
     : html`<span class="payment-line" data-test="payment-state">${state}</span>`;
 }
 
+/** The payments under a booking's row in a table: parts, which the page styles. */
+export function paymentLines(
+  b: Booking,
+  invoicePreviewHref?: DashboardModuleContext["invoicePreviewHref"],
+): TemplateResult[] {
+  return b.payments.map(
+    (payment) =>
+      html`<span part="booking-payment-line">${paymentLine(payment, invoicePreviewHref)}</span
+        >${paymentStateLine(payment, "phone")}`,
+  );
+}
+
 /** The ⋮'s items for each of the booking's payments: Refund… on one still waiting, then Email. */
 export function paymentMenuItems(b: Booking, on: PaymentHandlers): TemplateResult[] {
   return b.payments.map(

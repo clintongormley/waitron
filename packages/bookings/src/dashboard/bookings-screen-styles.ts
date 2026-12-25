@@ -17,10 +17,21 @@ export const bookingsScreenStyles = css`
     margin: 0;
     color: var(--wt-color-text);
   }
-  .picker {
-    display: block;
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: var(--wt-space-3);
     margin-bottom: var(--wt-space-4);
-    max-width: var(--wt-date-field-max-width);
+  }
+  .picker {
+    flex: 0 1 var(--wt-date-field-max-width);
+  }
+  .find-customer {
+    flex: 1 1 calc(var(--wt-space-6) * 9);
+    max-width: calc(var(--wt-space-6) * 13);
+    text-decoration: none;
   }
   .list {
     display: flex;

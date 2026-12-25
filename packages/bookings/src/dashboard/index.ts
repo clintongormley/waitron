@@ -1,8 +1,23 @@
 import { html } from "lit";
-import type { DashboardContribution, DashboardFurtherScreen } from "@waitron/dashboard-kit";
-import { BookingApi, type AddressLookupOperation } from "./client.js";
+import type {
+  DashboardContribution,
+  DashboardFurtherScreen,
+  DashboardModuleContext,
+} from "@waitron/dashboard-kit";
+import { BookingApi, type AddressLookup } from "./client.js";
 import { BOOKINGS_STRINGS } from "./strings.js";
+import { customerBookingsView } from "./customer-bookings-view.js";
 import "./bookings-screen.js";
+
+function connected(ctx: DashboardModuleContext) {
+  const api = new BookingApi(ctx.request, ctx.liveData);
+  const searchesAddresses =
+    ctx.permissionContinuation?.snapshot().permissions.includes("venue.configure") === true;
+  const lookupAddress: AddressLookup | undefined = searchesAddresses
+    ? (operation) => api.addressLookup(operation)
+    : undefined;
+  return { api, lookupAddress };
+}
 
 export const BOOKINGS_DASHBOARD: DashboardContribution & DashboardFurtherScreen = {
   module: "bookings",
@@ -16,12 +31,7 @@ export const BOOKINGS_DASHBOARD: DashboardContribution & DashboardFurtherScreen 
   },
   strings: BOOKINGS_STRINGS,
   create(ctx) {
-    const api = new BookingApi(ctx.request, ctx.liveData);
-    const searchesAddresses =
-      ctx.permissionContinuation?.snapshot().permissions.includes("venue.configure") === true;
-    const lookupAddress = searchesAddresses
-      ? (operation: AddressLookupOperation) => api.addressLookup(operation)
-      : undefined;
+    const { api, lookupAddress } = connected(ctx);
     return {
       render: () =>
         html`<dashboard-bookings-screen
@@ -31,5 +41,12 @@ export const BOOKINGS_DASHBOARD: DashboardContribution & DashboardFurtherScreen 
           .permissionContinuation=${ctx.permissionContinuation}
         ></dashboard-bookings-screen>`,
     };
+  },
+  customerBookings: {
+    requiresPermission: "booking.manage",
+    create(ctx, host) {
+      const { api, lookupAddress } = connected(ctx);
+      return customerBookingsView(api, ctx, lookupAddress, host);
+    },
   },
 };

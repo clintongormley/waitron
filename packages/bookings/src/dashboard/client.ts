@@ -1,5 +1,9 @@
 import type { LiveData } from "@waitron/dashboard-kit";
-import type { DashboardRequest } from "@waitron/dashboard-kit";
+import type {
+  DashboardBookingPayment,
+  DashboardCustomerBooking,
+  DashboardRequest,
+} from "@waitron/dashboard-kit";
 import type {
   InvoiceRecipient,
   WtInvoiceRecipientFields,
@@ -8,47 +12,13 @@ import type {
 // Local copies of the server's JSON shapes: importing the server barrel would pull `@waitron/db` and
 // Node builtins into the browser bundle.
 
-export type BookingStatus = "booked" | "seated" | "completed" | "no_show" | "cancelled";
+export type BookingPayment = DashboardBookingPayment;
 
-export interface Booking {
-  id: string;
-  bookingDate: string;
-  bookingTime: string;
-  partySize: number;
-  contactName: string;
-  contactPhone: string | null;
-  notes: string | null;
-  tableId: string | null;
-  tableLabel: string | null;
-  tableName: string | null;
-  tabId: string | null;
-  status: BookingStatus;
-  createdBy: string;
-  createdAt: string;
-  payments: BookingPayment[];
-}
-
-/** A payment the booking received before its day, as its current document reads. */
-export interface BookingPayment {
-  saleId: string;
-  documentSaleId: string;
-  invoiceNumber: string;
-  /** `YYYY-MM-DD`. */
-  issuedOn: string;
-  total: string;
-  kind: "ticket" | "full";
-  /** No bill holds it and its correctives leave something. */
-  waiting: boolean;
-  /** What its correctives leave, while it is waiting. */
-  left: string | null;
-  purpose: "deposit" | "advance";
-  /** What a No-show, Cancel or Refund… recorded for it; `on` is `YYYY-MM-DD`. */
-  outcome: { kind: "kept" | "given_back"; on: string } | null;
-  /** While it is waiting, whether its corrective would be emailed to the guest, printed on the
-   * named venue printer, or go neither way (`none`); null when it is not waiting. */
-  correctiveGoes: "email" | { kind: "print"; printer: string } | "none" | null;
-  /** The bill that took it off, by its table's name (null when it names none). */
-  usedOn: { table: string | null } | null;
+/** The last three come with Bookings' own list and not with a search for a customer. */
+export interface Booking extends DashboardCustomerBooking {
+  tableLabel?: string | null;
+  createdBy?: string;
+  createdAt?: string;
 }
 
 /** A waiting payment as a No-show, Cancel or Refund… confirmation named it. */
@@ -132,9 +102,9 @@ export interface DashboardTable {
   createdAt: string;
 }
 
-type LookupAddress = NonNullable<WtInvoiceRecipientFields["lookupAddress"]>;
-export type AddressLookupOperation = Parameters<LookupAddress>[0];
-export type AddressLookupReply = Awaited<ReturnType<LookupAddress>>;
+export type AddressLookup = NonNullable<WtInvoiceRecipientFields["lookupAddress"]>;
+export type AddressLookupOperation = Parameters<AddressLookup>[0];
+export type AddressLookupReply = Awaited<ReturnType<AddressLookup>>;
 
 export class BookingApi {
   readonly #request: DashboardRequest;
@@ -153,6 +123,12 @@ export class BookingApi {
 
   listBookings(date: string): Promise<Booking[]> {
     return this.#request<Booking[]>(`/management-api/bookings?date=${date}`, "GET", undefined, {
+      passive: this.passive,
+    });
+  }
+
+  readBooking(id: string): Promise<Booking> {
+    return this.#request<Booking>(`/management-api/bookings/${id}`, "GET", undefined, {
       passive: this.passive,
     });
   }

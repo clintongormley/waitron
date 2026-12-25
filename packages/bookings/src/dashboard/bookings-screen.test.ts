@@ -1,5 +1,6 @@
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { page, userEvent } from "vitest/browser";
+import { captureAppLinks } from "@waitron/ui";
 import type { WtBanner } from "@waitron/ui/src/components/wt-banner.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -1598,5 +1599,68 @@ describe("the table each booking row shows", () => {
     expect(shown).toEqual({
       Ana: "Terrace 7",
     });
+  });
+});
+
+describe("the way to Find a customer", () => {
+  it.each(["en-GB", "ca-ES-valencia"])("is a field that is one link, in %s", async (locale) => {
+    const words = t("booking.find_customer", locale);
+    setLocale(locale);
+    onTestFinished(() => setLocale("en-GB"));
+    startAt("/bookings");
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
+      api: stubApi(),
+    });
+    const opened: string[] = [];
+    onTestFinished(
+      captureAppLinks(
+        el,
+        () => true,
+        (url) => opened.push(url.pathname),
+      ),
+    );
+    const link = page.getByRole("link", { name: words, exact: true });
+    const field = link.element().querySelector("wt-input")!;
+    expect(field.shadowRoot!.querySelector("input")).toMatchObject({
+      type: "search",
+      placeholder: words,
+    });
+    expect(field.shadowRoot!.querySelector("wt-icon")!.name).toBe("menu-search");
+    expect(getComputedStyle(link.element()).textDecorationLine).toBe("none");
+    await userEvent.click(link);
+    expect(opened).toEqual(["/find"]);
+    (link.element() as HTMLElement).focus();
+    await userEvent.keyboard("{Enter}");
+    expect(opened).toEqual(["/find", "/find"]);
+    await userEvent.tab();
+    expect(link.element().matches(":focus-within")).toBe(false);
+  });
+
+  it.each([
+    [390, "under"],
+    [1280, "beside"],
+  ] as const)("stands at %i px %s the date", async (width, where) => {
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(width, 844);
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
+      api: stubApi(),
+    });
+    const box = (selector: string) =>
+      el.shadowRoot!.querySelector(selector)!.getBoundingClientRect();
+    const [date, field, page_] = [
+      box(".picker"),
+      box(".find-customer"),
+      el.getBoundingClientRect(),
+    ];
+    expect(field.right).toBeCloseTo(page_.right, 0);
+    expect(field.height).toBeGreaterThanOrEqual(44);
+    if (where === "beside") {
+      expect(field.bottom).toBeCloseTo(date.bottom, 0);
+      expect(field.left).toBeGreaterThan(date.right);
+    } else {
+      expect(field.top).toBeGreaterThan(date.bottom);
+      expect(field.left).toBeCloseTo(page_.left, 0);
+    }
   });
 });
