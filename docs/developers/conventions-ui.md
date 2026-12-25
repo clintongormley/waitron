@@ -2665,7 +2665,9 @@ repair permanently refused. An expired or unusable reserved CA still refuses.
 jobs. When the receipt helper resolves no printer, it adds no job. Deleting an original's printer
 retains that original's history; an explicit reprint can send a marked copy to its replacement.
 `POST /api/transactions/:saleId/reprint` also prints the original of a receipt recorded as not
-delivered while `owesFirstPaper` (`apps/server/src/owed-receipts.ts`) holds for it.
+delivered, or whose original's email failed, while `owesFirstPaper`
+(`apps/server/src/owed-receipts.ts`) holds for it. When an email of the original ended unknown, it
+prints a marked copy instead, except for a full invoice.
 The printer-job action makes a marked copy of a completed original on an active receipt printer.
 An original that printed or has an active retry blocks another original retry. Exhausted attempts
 without one of those reservations may retry on their retained printer or another active printer.

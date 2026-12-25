@@ -2387,6 +2387,10 @@ prints as the original the first time staff print it from **Find a bill**, unles
 gone or may still arrive, and so does a correction printed after a refund (`owesFirstPaper`,
 `apps/server/src/owed-receipts.ts`). The bill's own Reprint (`reprintSale`) still prints **DUPLICADO**.
 
+**Source update, 2026-12-25 (A2392).** For (d), a receipt or correction whose email failed also prints
+as the original the first time staff print it from **Find a bill**, though it was never recorded as
+not delivered. When the box never learned whether the email arrived, it prints **DUPLICADO**.
+
 > **(a)** En un establecimiento de hostelería que expide **facturas simplificadas**, cuando varios
 > clientes comparten mesa y desean cada uno su propio justificante, ¿es conforme a derecho expedir una
 > **factura simplificada independiente por cada cliente**, documentando cada una los consumos que se le

@@ -107,7 +107,7 @@ The corrected receipt or invoice is emailed to the address the original was emai
 original was not emailed, it prints on the venue's receipt printer (a receipt) or invoice printer (a full invoice)
 ([Venue printers](printers.md#venue-printers)). If it cannot be emailed or printed that way, it is not
 sent: the dashboard has an alert for it, and it is in **Find a bill or receipt** on the till,
-where you can print it or email an invoice correction
+where you can print or email it
 ([Find a bill or receipt](table-service.md#find-a-bill)).
 
 In **Download for accountant (XLSX)** in **Sales & takings**, the correction's own row, not the

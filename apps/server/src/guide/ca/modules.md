@@ -118,7 +118,7 @@ El tiquet o la factura corregits s’envien per correu a l’adreça on es va en
 l’original no es va enviar per correu, s’imprimeixen a la impressora de tiquets del local (un tiquet)
 o a la de factures (una factura completa) ([Impressores del local](printers.md#venue-printers)). Si no es poden enviar per correu ni
 imprimir així, no s’envien: el tauler mostra un avís, i són a **Cerca un compte o tiquet** a la caixa, on
-pots imprimir-los o enviar per correu una correcció de factura
+pots imprimir-los o enviar-los per correu
 ([Cerca un compte o tiquet](table-service.md#find-a-bill)).
 
 A **Descarrega per a la gestoria (XLSX)** de **Vendes i cobraments**, la fila de la correcció
