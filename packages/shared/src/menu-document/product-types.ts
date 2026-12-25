@@ -38,6 +38,8 @@ export interface Unit {
   abbreviation: Record<string, string>;
   /** Present only on a unit that measures an amount (ml, g…), whose dishes take no extras. */
   measure?: true;
+  /** The code of a unit Waitron provides. */
+  hardwareUnit?: HardwareUnit | null;
 }
 
 /** A {@link Unit} plus its fixed code, null for any unit outside `HARDWARE_UNITS`. */

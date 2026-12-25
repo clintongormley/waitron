@@ -35,7 +35,12 @@ const KG = {
   abbreviation: { en: "kg", es: "kilo" },
 };
 
-function product(id: string, name: string, unitPrice: string, unit = EACH): Product {
+function product(
+  id: string,
+  name: string,
+  unitPrice: string,
+  unit: NonNullable<Product["unit"]> = EACH,
+): Product {
   return {
     id,
     modifiers: [],
@@ -277,6 +282,20 @@ it.each<[string, (el: ExtraListForm) => Promise<void>, (el: ExtraListForm) => Pr
     expect(await saveState(el)).toEqual(quiet);
   },
 );
+
+it("a portion typed in grams has nothing to save once its saved amount is typed again", async () => {
+  const inKilograms = product(CHEESE, "Manchego", "30.00", { ...KG, hardwareUnit: "kg" });
+  const { el } = await mount(ADDONS, {
+    products: products.map((each) => (each.id === CHEESE ? inKilograms : each)),
+  });
+  expect(await saveState(el)).toEqual(quiet);
+  for (const changed of ["75", "12.5"]) {
+    await type(el, "item-2-portion", changed);
+    expect(await saveState(el)).toEqual(ready);
+    await type(el, "item-2-portion", "50");
+    expect(await saveState(el)).toEqual(quiet);
+  }
+});
 
 it("removing an item makes Save primary and enabled, and the press sends the list without it", async () => {
   const { el } = await mount(ADDONS);

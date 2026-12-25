@@ -1836,6 +1836,33 @@ it("requires a weighed extra portion and hints the price for that portion", asyn
   expect(submitted[0]!.items[0]!.portion).toBe("0.050");
 });
 
+it("types a portion of a product priced per kilogram in grams, and saves kilograms", async () => {
+  const { el, host } = await mount({
+    value: { ...addons, items: [{ ...addons.items[1]!, productId: BACON, portion: "0.050" }] },
+    products: [
+      product({ unitId: KG.id, unit: { ...KG, hardwareUnit: "kg" }, unitPrice: "100.00" }),
+    ],
+  });
+  const submitted = record(host);
+  const portion = field<HTMLElementTagNameMap["wt-input"]>(el, "item-0-portion");
+  const price = field<HTMLElementTagNameMap["wt-price-input"]>(el, "item-0-price");
+  expect([portion.value, portion.hint]).toEqual(["50", "g"]);
+  expect(price.getAttribute("unit")).toBe("kg");
+  expect(price.inherited?.value).toBe("5.00");
+
+  await type(el, "item-0-portion", "12.5");
+  expect(price.inherited).toBeUndefined();
+  await click(el, "save");
+  expect(submitted).toHaveLength(0);
+  expect([portion.value, portion.error]).toEqual(["12.5", t("extras.portion_whole")]);
+
+  await type(el, "item-0-portion", "75");
+  expect(portion.value).toBe("75");
+  expect(price.inherited?.value).toBe("7.50");
+  await click(el, "save");
+  expect(submitted[0]!.items[0]!.portion).toBe("0.075");
+});
+
 it("shows a measured portion without trailing zeroes and keeps the entered precision on Save", async () => {
   const { el, host } = await mount({
     value: { ...addons, items: [{ ...addons.items[0]!, portion: "0.250" }] },

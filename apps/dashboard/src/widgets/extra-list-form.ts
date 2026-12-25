@@ -21,11 +21,17 @@ import { isProductPrice } from "@waitron/menu/src/price-limits.js";
 import { priceForExtraPortion } from "@waitron/menu/src/extra-contract.js";
 import { assertQuantityPrecision, EACH_UNIT_ID } from "@waitron/menu/src/unit-validation.js";
 import {
+  compareDecimal,
   createLabelComparator,
   decimal,
+  isTypedAmount,
   newRowId,
+  storedFromTyped,
   toScale,
+  typedFromStored,
+  typedUnit,
   type ContentLanguages,
+  type HardwareUnit,
 } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -67,6 +73,8 @@ interface DraftItem {
   preselected: boolean;
   price: string;
   portion?: string;
+  /** The Portion field's text, for one of Waitron's own units; {@link portion} is "" while it is refused. */
+  typedPortion?: string;
 }
 
 /**
@@ -405,7 +413,7 @@ export class ExtraListForm extends LitElement {
     if (
       !this.#asksPortion(item) ||
       item.portion === undefined ||
-      item.portion !== this.value?.items.find((saved) => saved.id === item.id)?.portion
+      item.portion !== this.#savedPortion(item.id)
     )
       return false;
     try {
@@ -418,6 +426,37 @@ export class ExtraListForm extends LitElement {
     } catch {
       return true;
     }
+  }
+
+  #hardwareUnit(productId: string): HardwareUnit | null {
+    return this.#productById.get(productId)?.unit?.hardwareUnit ?? null;
+  }
+
+  #portionUnitLabel(productId: string): string {
+    const unit = this.#hardwareUnit(productId);
+    return unit === null ? this.#unitLabel(productId) : typedUnit(unit);
+  }
+
+  #savedPortion(id: string): string | undefined {
+    return this.value?.items.find((saved) => saved.id === id)?.portion;
+  }
+
+  #portionPatch(item: DraftItem, typed: string): Pick<DraftItem, "portion" | "typedPortion"> {
+    const unit = this.#hardwareUnit(item.productId);
+    if (unit === null) return { portion: typed, typedPortion: undefined };
+    if (!isTypedAmount(typed)) return { portion: "", typedPortion: typed };
+    const portion = storedFromTyped(typed, unit);
+    const saved = this.#savedPortion(item.id);
+    // The saved text is kept, or "0.05" against "0.050" would read as an unsaved change.
+    const same = saved && compareDecimal(decimal(portion), decimal(saved)) === 0;
+    return { portion: same ? saved : portion, typedPortion: typed };
+  }
+
+  #portionRefusal(productId: string): string {
+    return this.#hardwareUnit(productId) !== null ||
+      this.#productById.get(productId)?.unit?.precision === 0
+      ? t("extras.portion_whole")
+      : t("extras.portion_invalid");
   }
 
   #unitLabel(productId: string): string {
@@ -523,6 +562,9 @@ export class ExtraListForm extends LitElement {
 
   #portionValue(item: DraftItem): string {
     const value = item.portion ?? "";
+    const unit = this.#hardwareUnit(item.productId);
+    if (unit !== null)
+      return item.typedPortion ?? (value === "" ? "" : typedFromStored(value, unit));
     if (item.id === this.portionEditing || !/^\d+\.\d+$/.test(value)) return value;
     return value.replace(/0+$/, "").replace(/\.$/, "");
   }
@@ -630,10 +672,10 @@ export class ExtraListForm extends LitElement {
         validation[`item-${index}-price`] = t("extras.price_invalid");
       if (this.#asksPortion(item)) {
         if (!item.portion?.trim())
-          validation[`item-${index}-portion`] = t("extras.portion_required");
-        else if (
-          item.portion !== this.value?.items.find((saved) => saved.id === item.id)?.portion
-        ) {
+          validation[`item-${index}-portion`] = item.typedPortion?.trim()
+            ? this.#portionRefusal(item.productId)
+            : t("extras.portion_required");
+        else if (item.portion !== this.#savedPortion(item.id)) {
           try {
             assertQuantityPrecision(
               item.portion,
@@ -641,7 +683,7 @@ export class ExtraListForm extends LitElement {
               { positive: true },
             );
           } catch {
-            validation[`item-${index}-portion`] = t("extras.portion_invalid");
+            validation[`item-${index}-portion`] = this.#portionRefusal(item.productId);
           }
         }
       }
@@ -699,6 +741,8 @@ export class ExtraListForm extends LitElement {
     this.items.forEach((item) => {
       if (item.maxQuantity.trim() !== "" && wholeWithin(item.maxQuantity.trim(), 1) === null)
         invalid[`quantity:${item.id}`] = item.maxQuantity;
+      if (item.portion === "" && item.typedPortion)
+        invalid[`portion:${item.id}`] = item.typedPortion;
     });
     return { value: this.#value(), invalid };
   }
@@ -734,6 +778,7 @@ export class ExtraListForm extends LitElement {
         invalid[`quantity:${item.id}`] ??
         (item.maxQuantity === null ? "" : String(item.maxQuantity)),
       price: item.price ?? "",
+      typedPortion: invalid[`portion:${item.id}`],
     }));
   }
 
@@ -871,7 +916,7 @@ export class ExtraListForm extends LitElement {
                   label=${t("extras.portion")}
                   hide-label
                   required
-                  hint=${this.#unitLabel(item.productId)}
+                  hint=${this.#portionUnitLabel(item.productId)}
                   .disabled=${this.busy}
                   .value=${this.#portionValue(item)}
                   .error=${errors[`item-${index}-portion`] ?? ""}
@@ -884,7 +929,11 @@ export class ExtraListForm extends LitElement {
                     if ((event.currentTarget as HTMLElement).matches(":focus-within"))
                       this.portionEditing = item.id;
                     this.#feedback.editNumber(`item:${item.id}:portion`);
-                    this.#editItem(item.id, { portion: event.detail.value }, "portion");
+                    this.#editItem(
+                      item.id,
+                      this.#portionPatch(item, event.detail.value),
+                      "portion",
+                    );
                   }}
                 ></wt-input>`
             : this.#portionKind(item.productId) === "each"

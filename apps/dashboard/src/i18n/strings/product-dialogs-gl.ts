@@ -39,6 +39,7 @@ export const galicianProductDialogs = {
   "extras.portion_invalid":
     "A cantidade debe ser positiva e respectar os decimais da unidade do produto.",
   "extras.portion_required": "Falta a cantidade que corresponde a unha selección.",
+  "extras.portion_whole": "A cantidade debe ser un número enteiro maior que 0.",
   "extras.portion_saved_warning":
     "A ración gardada ({amount}) ten máis decimais dos que admite agora a unidade. Consérvase ata que a cambies.",
   "extras.preselected": "Preseleccionado",
