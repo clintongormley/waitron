@@ -3938,8 +3938,8 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
     const dessert = page.getByRole("radio", { name: "Dessert" });
     const main = page.getByRole("radio", { name: "Main" });
     const now = page.getByRole("radio", { name: "Now" });
-    await expect.element(page.getByRole("heading", { name: "Bring it with" })).toBeVisible();
-    const rows = page.getByRole("radiogroup", { name: "Bring it with" }).getByRole("radio");
+    await expect.element(page.getByRole("heading", { name: "When to bring it" })).toBeVisible();
+    const rows = page.getByRole("radiogroup", { name: "When to bring it" }).getByRole("radio");
     expect(rows.first().element()).toBe(now.element());
     expect(now.element().closest("li")!.getAttribute("lang")).toBe("en");
     if (initial === "now" || initial === "sent") {
@@ -3989,7 +3989,7 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
       await expect.element(page.getByRole("radio", { name: "Drinks" })).toBeChecked();
     return;
   }
-  expect(page.getByText("Bring it with").query()).toBeNull();
+  expect(page.getByText("When to bring it").query()).toBeNull();
   if (single) {
     await expect.element(button("Cancel dish")).toBeVisible();
     expect(button("Decrease Roast pepper").query()).toBeNull();

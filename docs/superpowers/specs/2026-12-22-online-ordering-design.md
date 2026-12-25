@@ -206,7 +206,7 @@ seat.
   waiter", **owner**). A guest can send one waiting dish and its extras with **Now**; the rest of its course
   stays waiting ("Also need a Now option, beside held courses", **owner**, 25 December).
 - Anyone on the bill can change or cancel a dish the kitchen has not started, including one the waiter ordered.
-  **Bring it with** moves a dish to another course not yet sent, or sends it **Now**. A dish already paid for is changed only by a
+  **When to bring it** (drawn as "Bring it with") moves a dish to another course not yet sent, or sends it **Now**. A dish already paid for is changed only by a
   waiter.
 - **Kitchens with a screen, and kitchens that only print, are both supported** (**owner**: "we need to build for both"). In a kitchen
   that only prints, nothing tells the box that cooking has started. So a dish sent to a station
@@ -223,7 +223,9 @@ seat.
 
 - A party that seated itself gives the room a **Sat down** job with the number of guests; **OK** clears it. Its first order
   goes straight to the kitchen without waiting for that (**owner**: "yes", 22 December).
-- A dish sent by a guest says **Online** where the waiter's name would be.
+- A dish ordered by a guest says **Online** where the waiter's name would be. A waiter's dish that a guest sends with
+  **Now** is not marked **Online**: its opened row still says which waiter took it, and its More sheet gives only the
+  time it was sent.
 
 ### Paying
 
