@@ -113,7 +113,7 @@ export const catalanUsersAndAccessRoles = {
     "Configura els motius de cancel·lació i els motius i límits dels descomptes a Cancel·lacions i descomptes. Aplicar o aprovar descomptes requereix altres permisos.",
   "permission.booking.manage": "Gestiona les reserves",
   "permission.booking.manage.help":
-    "Crea i canvia reserves a Reserves. A Comandes, consulta qui va reservar la taula. Acomoda els clients, cancel·la una reserva o marca-la com a completada o com a no presentada. Si marcar-la com a no presentada, cancel·lar-la o retornar-ne el pagament corregeix el pagament de la reserva, cal el permís «Emet rebuts i factures rectificatius».",
+    "Crea i canvia reserves a Reserves. A Comandes pots veure qui va reservar la taula. Acomoda els clients, cancel·la una reserva o marca-la com a completada o com a no presentada. Si marcar-la com a no presentada, cancel·lar-la o retornar-ne el pagament corregeix el pagament de la reserva, cal el permís «Emet rebuts i factures rectificatius».",
   "permission.system.manage": "Gestiona el sistema",
   "permission.system.manage.help":
     "Gestiona les còpies de seguretat i la connexió al núvol, descarrega fitxers de recuperació, consulta els diagnòstics i reinicia el servidor. Instal·la certificats fiscals i torna a provar els enviaments fiscals. Per canviar l’hora o el servidor de correu et cal el permís «Gestiona els servidors».",
