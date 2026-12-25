@@ -16,6 +16,10 @@ import type { RecoveryPackCard } from "./recovery-pack-card.js";
 
 afterEach(cleanupWidgets);
 
+const testAddress = location.href;
+beforeEach(() => history.replaceState(null, "", "/backup/view/scheduled"));
+afterEach(() => history.replaceState(null, "", testAddress));
+
 const NAMESPACE = "waitron/";
 
 const quiet: BackupDestinationStatus = {
@@ -1473,9 +1477,9 @@ function turnsOff(
 }
 
 async function press(el: BackupScreen, test: string) {
-  const inside = q(el, "dashboard-backup-configuration-export")!.shadowRoot!;
+  const inside = q(el, "dashboard-backup-configuration-export")?.shadowRoot;
   const button =
-    q(el, `[data-test=${test}]`) ?? inside.querySelector<HTMLElement>(`[data-test=${test}]`);
+    q(el, `[data-test=${test}]`) ?? inside?.querySelector<HTMLElement>(`[data-test=${test}]`);
   button!.click();
   await el.updateComplete;
 }
@@ -1527,6 +1531,7 @@ describe("switching off", () => {
   });
 
   it("keeps its own colour while its own request is sent, whatever else is pressed", async () => {
+    history.replaceState(null, "", "/backup");
     const { el } = await mount(TWO, {
       disableBackup: vi.fn().mockReturnValue(new Promise(() => undefined)),
     });
@@ -1559,6 +1564,7 @@ describe("switching off", () => {
 
   for (const [other, overrides] of [["configuration-export", {}]] as const) {
     it(`pressing ${other} disarms it`, async () => {
+      history.replaceState(null, "", "/backup");
       const { el, api } = await mount(TWO, { disableBackup: vi.fn(), ...overrides });
       await press(el, "turn-off");
       await press(el, other);
@@ -1569,6 +1575,7 @@ describe("switching off", () => {
   }
 
   it("pressing make-recovery-pack disarms it", async () => {
+    history.replaceState(null, "", "/backup");
     const { el, api } = await mount(TWO, {
       disableBackup: vi.fn(),
       getRecoveryPackStatus: vi.fn(() => new Promise<never>(() => undefined)),

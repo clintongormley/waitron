@@ -1,6 +1,6 @@
 import { useLocale } from "../testing/locale-setup.js";
 import { LiveData, hasCodeMessage } from "@waitron/dashboard-kit";
-import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -27,6 +27,10 @@ useLocale("es-ES");
 
 afterEach(cleanupWidgets);
 
+const testAddress = location.href;
+beforeEach(() => history.replaceState(null, "", "/backup/view/scheduled"));
+afterEach(() => history.replaceState(null, "", testAddress));
+
 const OFF: BackupStatusView = {
   enabled: false,
   isPrimary: true,
@@ -42,6 +46,7 @@ const OFF: BackupStatusView = {
 };
 
 it("shows the Galician Backups heading from navigation", async () => {
+  history.replaceState(null, "", "/backup");
   setLocale("gl-ES");
   const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
     api: stubApi({}, OFF),
@@ -57,6 +62,7 @@ it.each([
   ["ca-ES", "Còpia contínua a la teva ubicació de la còpia de seguretat"],
   ["ca-ES-valencia", "Còpia contínua a la teua ubicació de la còpia de seguretat"],
 ] as const)("shows Backups and its continuous copy in %s", async (locale, continuousCopy) => {
+  history.replaceState(null, "", "/backup");
   setLocale(locale);
   const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
     api: stubApi({}, OFF),
@@ -73,6 +79,7 @@ it.each([
 it.each(["ca-ES", "ca-ES-valencia"])(
   "offers to check a backup from the recovery pack card in %s",
   async (locale) => {
+    history.replaceState(null, "", "/backup");
     setLocale(locale);
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
       api: stubApi(
@@ -98,6 +105,7 @@ it.each([
 ] as const)(
   "offers the Backups guide (%s, %s, %s, manager %s)",
   async (locale, label, href, canManage) => {
+    history.replaceState(null, "", "/backup");
     setLocale(locale);
     await mountWidget<BackupScreen>("dashboard-backup-screen", {
       api: stubApi({}, OFF),
@@ -111,6 +119,7 @@ it.each([
 );
 
 it("offers the manager the recovery pack card first, even with archives and bucket streaming off", async () => {
+  history.replaceState(null, "", "/backup");
   const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
     api: stubApi({}, OFF),
     canManage: true,
@@ -152,6 +161,7 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"])(
 it.each([390, 1280])(
   "spaces the status's failed-load panel from the card above and the section below, at the content's width, at %i pixels",
   async (viewport) => {
+    history.replaceState(null, "", "/backup");
     const [width, height] = [innerWidth, innerHeight];
     onTestFinished(() => page.viewport(width, height));
     await page.viewport(viewport, 800);
@@ -182,6 +192,7 @@ it.each([390, 1280])(
 it.each(["en-GB", "es-ES"])(
   "fits the recovery-pack action labels on one line each on a desktop in %s",
   async (locale) => {
+    history.replaceState(null, "", "/backup");
     const [width, height] = [innerWidth, innerHeight];
     onTestFinished(() => page.viewport(width, height));
     await page.viewport(1280, 700);
@@ -208,6 +219,7 @@ it.each(["en-GB", "es-ES"])(
 );
 
 it("does not offer key replacement without system.manage", async () => {
+  history.replaceState(null, "", "/backup");
   const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
     api: stubApi({}, OFF),
     canManage: false,
@@ -223,6 +235,7 @@ it.each([
 ] as const)(
   "draws the configuration export card for setup choice %s: %s",
   async (onboardingIntent, shown) => {
+    history.replaceState(null, "", "/backup");
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
       api: stubApi({}, { ...OFF, venueName: "Deli / East" }),
       canManage: true,
@@ -244,6 +257,7 @@ it.each([
 ] as const)(
   "offers the bucket copy for setup choice %s: %s, and otherwise says a Demo venue offers none",
   async (onboardingIntent, offered) => {
+    history.replaceState(null, "", "/backup");
     const api = stubApi({}, OFF);
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
       api,
@@ -481,6 +495,7 @@ describe("backup-screen", () => {
   });
 
   it("puts the recovery pack card above the continuous copy panel when the backup key is too short", async () => {
+    history.replaceState(null, "", "/backup");
     const api = stubApi({}, { ...OFF, recoveryKeySet: true, recoveryKeyTooShort: true });
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
       api,
@@ -493,6 +508,7 @@ describe("backup-screen", () => {
   });
 
   it("still shows the bucket-copy panel when the status read fails", async () => {
+    history.replaceState(null, "", "/backup");
     const api = stubApi({
       getBackupStatus: vi.fn().mockRejectedValue({ code: "connection.failed" }),
     });
@@ -508,6 +524,7 @@ describe("backup-screen", () => {
   });
 
   it("shows the bucket copy panel, handing it the screen's api", async () => {
+    history.replaceState(null, "", "/backup");
     const api = stubApi({}, ENABLED);
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
     await flush(el);
@@ -533,6 +550,7 @@ describe("backup-screen", () => {
   });
 
   it("acknowledges an accepted manual backup even when the status stays the same", async () => {
+    history.replaceState(null, "", "/backup");
     const { innerWidth: width, innerHeight: height } = window;
     onTestFinished(() => page.viewport(width, height));
     await page.viewport(390, 820);
@@ -564,6 +582,7 @@ describe("backup-screen", () => {
   });
 
   it("starts one manual backup and follows live status to the destination result", async () => {
+    history.replaceState(null, "", "/backup");
     vi.setSystemTime(new Date("2026-11-20T20:01:00Z"));
     onTestFinished(() => {
       vi.useRealTimers();
@@ -622,6 +641,7 @@ describe("backup-screen", () => {
   ])(
     "does not offer Back up now when the operator cannot start it",
     async ({ status, canManage }) => {
+      history.replaceState(null, "", "/backup");
       const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
         api: stubApi({}, status),
         canManage,
@@ -638,6 +658,7 @@ describe("backup-screen", () => {
     ["to no manager", ENABLED, false, false],
     ["to nobody on a spare", { ...ENABLED, isPrimary: false }, true, false],
   ] as const)("offers Download %s", async (_name, status, canDownload, offered) => {
+    history.replaceState(null, "", "/backup");
     const getBackupDownload = vi.fn().mockResolvedValue({ status: "idle" });
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
       api: stubApi({ getBackupDownload }, status),
@@ -654,6 +675,7 @@ describe("backup-screen", () => {
   });
 
   it("explains a busy refusal and refreshes the running backup's status", async () => {
+    history.replaceState(null, "", "/backup");
     const api = stubApi(
       {
         runBackupNow: vi.fn().mockRejectedValue({ code: "backup.run_in_progress" }),
@@ -678,6 +700,7 @@ describe("backup-screen", () => {
   });
 
   it("starting a backup cancels an armed Turn off confirmation", async () => {
+    history.replaceState(null, "", "/backup");
     const disableBackup = vi.fn().mockResolvedValue(OFF);
     const api = stubApi(
       { disableBackup, runBackupNow: vi.fn().mockResolvedValue(undefined) },
@@ -701,6 +724,7 @@ describe("backup-screen", () => {
   });
 
   it("shows that the last backup stopped because the disk is low on space", async () => {
+    history.replaceState(null, "", "/backup");
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
       api: stubApi({}, { ...ENABLED, runStoppedCode: "backup.staging_space_low" }),
       canManage: true,
@@ -725,6 +749,7 @@ describe("backup-screen", () => {
   ] as const)(
     "shows that changed settings stopped the backup and leaves Back up now enabled (%s)",
     async (locale, message, action) => {
+      history.replaceState(null, "", "/backup");
       setLocale(locale);
       const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
         api: stubApi({}, { ...ENABLED, runStoppedCode: "backup.settings_changed" }),
@@ -1077,6 +1102,7 @@ describe("the status watcher's read alerts", () => {
   });
 
   it("shows one failed-load panel when the status, bucket copy and recovery pack reads all fail because the box cannot be reached, and Try again reads all three", async () => {
+    history.replaceState(null, "", "/backup");
     const down = { code: "connection.failed" };
     const api = stubApi({
       getBackupStatus: vi.fn().mockRejectedValueOnce(down).mockResolvedValue(OFF),
@@ -1120,6 +1146,7 @@ describe("the status watcher's read alerts", () => {
   });
 
   describe("one failed-load panel for the reads that cannot reach the box", () => {
+    beforeEach(() => history.replaceState(null, "", "/backup"));
     const down = { code: "connection.failed" };
     const SETTINGS_OFF: StreamSettingsView = {
       revision: null,
@@ -2563,6 +2590,7 @@ describe("A1089 what the box recorded", () => {
 });
 
 describe("the recovery pack card after the screen's own writes", () => {
+  beforeEach(() => history.replaceState(null, "", "/backup"));
   const packLine = (el: BackupScreen) =>
     (
       el
@@ -2698,7 +2726,7 @@ describe("an archive form's action row in a short scroller", () => {
         q(el, "[data-test=edit-settings]")!.click();
         await flush(el);
       }
-      host.style.height = "300px";
+      host.style.height = "200px";
       host.style.overflow = "auto";
       q(el, "[data-test=status]")!.scrollIntoView({ block: "end" });
       const actions = q(el, row)!.closest("wt-form-actions")!;
@@ -2716,6 +2744,7 @@ describe("an archive form's action row in a short scroller", () => {
 });
 
 it("offers one administrator sign-in for permission refusals", async () => {
+  history.replaceState(null, "", "/backup");
   const api = stubApi({
     getBackupStatus: vi.fn().mockRejectedValue({
       code: "authorization.not_permitted",
@@ -2751,6 +2780,7 @@ it("offers one administrator sign-in for permission refusals", async () => {
 });
 
 it("keeps a refused Turn off beside its button when continuous copy also refuses permission", async () => {
+  history.replaceState(null, "", "/backup");
   const denied = { code: "authorization.not_permitted", params: { permission: "system.manage" } };
   const api = stubApi(
     {
@@ -2773,6 +2803,7 @@ it("keeps a refused Turn off beside its button when continuous copy also refuses
 });
 
 it("offers administrator sign-in when only the stream panel refuses permission", async () => {
+  history.replaceState(null, "", "/backup");
   const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
     api: stubApi(
       {
@@ -2817,6 +2848,7 @@ it.each(["turn-on", "settings"] as const)(
 );
 
 it("does not offer administrator sign-in for a connection failure", async () => {
+  history.replaceState(null, "", "/backup");
   const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
     api: stubApi({ getBackupStatus: vi.fn().mockRejectedValue({ code: "connection.failed" }) }),
   });

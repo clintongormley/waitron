@@ -1,5 +1,5 @@
 import { LiveData } from "@waitron/dashboard-kit";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import "./backup-screen.js";
@@ -148,6 +148,10 @@ const q = (el: BackupScreen, sel: string) => el.shadowRoot!.querySelector<HTMLEl
 
 afterEach(cleanupWidgets);
 
+const testAddress = location.href;
+beforeEach(() => history.replaceState(null, "", "/backup/view/scheduled"));
+afterEach(() => history.replaceState(null, "", testAddress));
+
 describe.each(["light", "dark"] as const)("backup-screen a11y (%s theme)", (theme) => {
   it("renders the permission recovery action accessibly", async () => {
     const overrides: Partial<DashboardApi> = {
@@ -251,6 +255,7 @@ describe.each(["light", "dark"] as const)("backup-screen a11y (%s theme)", (them
   });
 
   it("renders a Demo venue's line in place of the bucket copy accessibly", async () => {
+    history.replaceState(null, "", "/backup");
     const { el, host } = await mountWidget<BackupScreen>(
       "dashboard-backup-screen",
       { onboardingIntent: "demo", api: stubApi(OFF) },

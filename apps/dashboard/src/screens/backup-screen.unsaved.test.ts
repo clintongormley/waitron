@@ -1,5 +1,5 @@
 import { LitElement, html } from "lit";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { LeaveController } from "@waitron/ui";
 import { LiveData } from "@waitron/dashboard-kit";
 import { commands, page, userEvent } from "vitest/browser";
@@ -31,6 +31,10 @@ afterEach(() => {
   vi.restoreAllMocks();
   setLocale("en-GB");
 });
+
+const testAddress = location.href;
+beforeEach(() => history.replaceState(null, "", "/backup/view/scheduled"));
+afterEach(() => history.replaceState(null, "", testAddress));
 type Screen = HTMLElementTagNameMap["dashboard-backup-screen"];
 const off: BackupStatusView = {
   enabled: false,
