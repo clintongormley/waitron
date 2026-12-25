@@ -893,6 +893,37 @@ describe("what closing a reopened bill may file that no other correction may (A1
         ]);
         expect(await filedAsReopening(bill, change)).toMatchObject({ total: -500 });
       });
+
+      describe("no longer taking off a 0.01 advance the receipt took off at a base of 0.02", () => {
+        /** Its line given back at `base` and `gross`, the bill still coming to nothing. */
+        async function givenBack(base: string, gross: string, meal: Takes) {
+          const kept = await paidOnAccount("18.18", "1.82", "20.00");
+          const small = { ...(await paidOnAccount("0.01", "0.00", "0.01")), base: "0.02" };
+          const extra = { base: "8.20", gross: "9.01" };
+          const { bill, change } = await dayClose([kept, small], extra, [meal, null]);
+          const lines = change.lines.map((line) =>
+            line.deductsSaleId === small.saleId
+              ? { ...line, lineTotal: base, lineGross: gross }
+              : line,
+          );
+          return { bill, change: { ...withSplit(change, lines), total: "-5.00" } };
+        }
+
+        it("files the exact opposite of that line", async () => {
+          const { bill, change } = await givenBack("0.02", "0.01", MEAL);
+          expect(await filedAsReopening(bill, change)).toMatchObject(FILED);
+        });
+
+        it.each<[string, string, string, Takes]>([
+          ["a base a cent more", "0.03", "0.01", MEAL],
+          ["a base a cent less", "0.01", "0.01", MEAL],
+          // The other advance takes the cent, so that only this line is wrong.
+          ["a gross a cent more", "0.02", "0.02", { base: "14.55", gross: "16.01" }],
+        ])("refuses %s", async (_name, base, gross, meal) => {
+          const { bill, change } = await givenBack(base, gross, meal);
+          expect(await refusedAsReopening(bill, change)).toMatchObject(INVALID);
+        });
+      });
     });
 
     it("refuses it from a person", async () => {

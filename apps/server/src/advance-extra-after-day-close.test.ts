@@ -397,6 +397,32 @@ describe("a bill given goodwill, then cut below its advance", () => {
 });
 
 describe("a booking's payment the bill took only part of, cut and then needed again", () => {
+  /** Pays what is left of the bill from a booking's payment of `amount`, `kept` more than it. */
+  async function payFromBooking(
+    billId: string,
+    booking: Omit<Awaited<ReturnType<typeof bookedParty>>, "billId">,
+    amount: string,
+    kept: string,
+  ) {
+    vi.setSystemTime(new Date("2027-01-12T12:10:00.000Z"));
+    const advanceSaleId = await issueBookingPayment(
+      advanceVenue,
+      { ...booking, day: "2027-01-12" },
+      { amount },
+    );
+    const path = `/api/working-orders/${billId}/booking-payments`;
+    ok(
+      await send(venue().app, venue().cookie, "POST", path, {
+        submissionId: randomUUID(),
+        advanceSaleId,
+        keepDifference: true,
+        expectedKept: kept,
+        override: settled.ADMIN_PIN(),
+      }),
+    );
+    expect(billOf(billId).status).toBe("settled");
+  }
+
   /** A 120.00 bill paid 70.00 in advance, `cash`, and by `kept` less than a booking's 1,000.00,
    * issued last, so cut first. */
   async function keptDifference(cash: string | null, kept: string) {
@@ -407,28 +433,7 @@ describe("a booking's payment the bill took only part of, cut and then needed ag
     );
     await advances.advance(billId, "70.00");
     if (cash !== null) await settled.pay(billId, "cash", cash);
-    vi.setSystemTime(new Date("2027-01-12T12:10:00.000Z"));
-    const advanceSaleId = await issueBookingPayment(
-      advanceVenue,
-      { ...booking, day: "2027-01-12" },
-      { amount: "1000.00" },
-    );
-    ok(
-      await send(
-        venue().app,
-        venue().cookie,
-        "POST",
-        `/api/working-orders/${billId}/booking-payments`,
-        {
-          submissionId: randomUUID(),
-          advanceSaleId,
-          keepDifference: true,
-          expectedKept: kept,
-          override: settled.ADMIN_PIN(),
-        },
-      ),
-    );
-    expect(billOf(billId).status).toBe("settled");
+    await payFromBooking(billId, booking, "1000.00", kept);
     return billId;
   }
 
@@ -451,5 +456,29 @@ describe("a booking's payment the bill took only part of, cut and then needed ag
     expect(billOf(billId).status).toBe("settled");
     expect(onAdvance.filedByRate(billId)).toEqual(filed);
     expect(await listed(billId)).toEqual([]);
+  });
+
+  it("closes a bill it paid 0.01 of, filed at a base of 0.02, once 6.00 is taken off", async () => {
+    const { billId, ...booking } = await bookedParty(
+      { ...advanceVenue, offerFor: () => advanceVenue.offerFor("Small plate") },
+      "Set dinner",
+      { quantity: "5", amount: "50.00" },
+    );
+    await advances.advance(billId, "3.03");
+    await advances.advance(billId, "21.96");
+    await payFromBooking(billId, booking, "40.00", "39.99");
+    const receipt = await receipts.ownSale(billId);
+    expect(
+      venue().db.all(sql`select line_total as base, line_gross as gross from sale_lines
+        where sale_id = ${receipt} and advance_role = 'deduction' order by line_no`),
+    ).toContainEqual({ base: -2, gross: -1 });
+    await reopen(billId);
+    ok(await settled.billDiscount(billId, "6.00"));
+
+    for (const night of [13, 14]) expect(await dayClose(night)).toBeNull();
+
+    expect(billOf(billId).status).toBe("settled");
+    expect(onAdvance.filedByRate(billId)).toEqual({ "10.00": 6499 });
+    expect(await listed(billId)).toEqual([600]);
   });
 });

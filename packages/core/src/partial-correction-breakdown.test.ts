@@ -372,6 +372,14 @@ const REFUSED: Case[] = [
   ],
   ["VAT moved between two rates of added lines, the total unchanged", twoAdded("0.20", "0.11")],
   ["an added line's gross a cent past its split's", breadAt("3.36")],
+  [
+    "an added line's base past its gross",
+    (d) => (
+      besideAdded(d),
+      (at(d, 2).lineTotal = "1.11"),
+      void (d.split[0] = ["10.00", "0.25", "-0.10"])
+    ),
+  ],
   ["the same invoice line twice, at another rate", (d) => void (at(d, 1).corrects = 0)],
   ["the same invoice line twice, at its rate", twoAt21(1)],
   ["a duplicate line number", (d) => void (at(d, 1).lineNo = 1)],
