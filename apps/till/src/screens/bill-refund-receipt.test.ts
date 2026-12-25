@@ -435,6 +435,29 @@ it.each(lostCases)(
   },
 );
 
+it.each(["bill", "payments"] as const)(
+  "says what SumUp already refunded when the answers saying so were lost (%s)",
+  async (place) => {
+    const getBillBalance = answers(paidOver(readerPaid, "sale-1"));
+    const { el } = await openApp({
+      getBillBalance,
+      refundBillPayment: (request: BillRefundRequest, paymentId: string) => {
+        const { refund } = refunded(request, paymentId);
+        const failed = { ...refund, state: "failed" as const, completedAt: null };
+        const refunds = [{ ...failed, returned: "130.00" }];
+        getBillBalance.mockResolvedValue(paidOver({ ...readerPaid, refunds }, "sale-1"));
+        throw new TypeError("Failed to fetch");
+      },
+    });
+    await openFrom(el, place);
+    await pressRefund(el);
+    await expect
+      .poll(() => refundSaid(el, place), { timeout: 5_000 })
+      .toBe("SumUp shows €130.00 already refunded.");
+    expect([sent.length, numbers()]).toEqual([3, 1]);
+  },
+);
+
 it.each(lostCases)(
   "keeps a lost refund's amount and number when the bill cannot be read, and pays once ($place, $payment.method)",
   async ({ place, payment, says }) => {

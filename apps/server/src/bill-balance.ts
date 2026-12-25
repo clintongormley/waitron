@@ -49,6 +49,7 @@ import {
   type PaymentMove,
   type PaymentRefund,
   closedBillMoney,
+  failedRefundReturned,
   paymentMove,
   paymentReturned,
   refundsOfPayments,
@@ -373,6 +374,7 @@ function toView(
     | undefined,
   receivedOnEarlierDay: boolean | undefined,
   choices: {
+    tx: Transaction;
     names: Map<string, string>;
     kept: number;
     tendered: boolean;
@@ -445,6 +447,7 @@ function toView(
       : {}),
     refunds: own.map((refund) => ({
       ...toRefundView(refund, payment.method),
+      ...failedRefundReturned(choices.tx, refund),
       ...(refund.source === "dashboard" && { dashboard: true as const }),
       ...(refund.requestedBy !== null && { by: choices.names.get(refund.requestedBy)! }),
       ...(refund.keptTipAmount && { keptTipAmount: centsToDecimal(refund.keptTipAmount) }),
@@ -668,6 +671,7 @@ export async function readBillBalance(
         advanceOf(payment),
         earlierDay && payment.row.receivedAt !== null && earlierDay(payment.row.receivedAt),
         {
+          tx,
           names,
           kept: kept.get(payment.row.id) ?? 0,
           tendered: tendered.has(payment.row.id),

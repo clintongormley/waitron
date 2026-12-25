@@ -398,6 +398,17 @@ it("says SumUp already returned an open bill's payment, on the press and on its 
   expect(callsFor((await onlyRefundOf(card.id)).id)).toEqual([]);
 });
 
+it("says so in the bill's own list too, where the till finds a refund whose answers were lost", async () => {
+  const billId = await bill("Octopus", "Croquettes");
+  const card = await pay(billId, "card", "20.00");
+  returnedByProvider("20.00");
+  await refund(billId, card.id, { applied: "4.00" });
+  const read = await send(venue.app, venue.cookie, "GET", `/api/working-orders/${billId}/payments`);
+  expect(read.json.payments).toMatchObject([
+    { id: card.id, refunds: [{ state: "failed", returned: "20.00" }] },
+  ]);
+});
+
 it("refuses cash on a paid bill's payment SumUp already returned, opening no drawer", async () => {
   const { tabId: billId } = await seatedWith(venue, "Croquettes");
   const card = await pay(billId, "card", "10.00");
