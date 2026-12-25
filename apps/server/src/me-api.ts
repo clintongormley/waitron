@@ -79,6 +79,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "password.too_short": 400,
   "password.throttled": 429,
   "totp.invalid": 401,
+  "totp.setup_expired": 400,
   "pin.too_short": 400,
   "passkey.not_registered": 404,
   "person.email_taken": 409,

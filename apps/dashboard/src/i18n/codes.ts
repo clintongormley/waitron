@@ -1023,6 +1023,13 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES": "El codi no és correcte.",
     "gl-ES": "Código incorrecto.",
   },
+  "totp.setup_expired": {
+    en: "This setup has expired.",
+    es: "Esta configuración ha caducado.",
+    "ca-ES": "Aquesta configuració ha caducat.",
+    "ca-ES-valencia": "Esta configuració ha caducat.",
+    "gl-ES": "Esta configuración caducou.",
+  },
   "totp.required": {
     en: "Enter your authenticator or recovery code",
     es: "Introduce el código del autenticador o un código de recuperación",

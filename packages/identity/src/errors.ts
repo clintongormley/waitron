@@ -36,6 +36,8 @@ declare module "@waitron/shared" {
     "password.invalid": Record<string, never>;
     /** Also thrown for a malformed token. */
     "totp.invalid": Record<string, never>;
+    /** No live authenticator setup is held under this id, or its stored secret cannot be opened. */
+    "totp.setup_expired": Record<string, never>;
     /** The password verified, but this account requires its enrolled authenticator or a recovery code. */
     "totp.required": Record<string, never>;
     "google.invalid": Record<string, never>;

@@ -1,8 +1,20 @@
 import { signInChallenges, type Transaction } from "@waitron/db";
-import { gt, lte, or } from "drizzle-orm";
+import { and, gt, lte, ne, or, type SQL } from "drizzle-orm";
 
 export type SignInChallengeKind = typeof signInChallenges.$inferSelect.kind;
-export const LONGEST_CHALLENGE_LIFETIME_MS = 10 * 60 * 1000;
+export const TOTP_ENROLLMENT_TTL_MS = 15 * 60 * 1000;
+const LONGEST_OTHER_LIFETIME_MS = 10 * 60 * 1000;
+
+/** Expired, or stamped more than 15 minutes ahead for an authenticator setup, or 10 for any other kind, as after a backward clock step. */
+export function lapsedSignInChallenge(now: Date): SQL {
+  const { expiresAt, kind } = signInChallenges;
+  const ahead = (ms: number) => new Date(now.getTime() + ms).toISOString();
+  return or(
+    lte(expiresAt, now.toISOString()),
+    gt(expiresAt, ahead(TOTP_ENROLLMENT_TTL_MS)),
+    and(ne(kind, "totp_enrolment"), gt(expiresAt, ahead(LONGEST_OTHER_LIFETIME_MS))),
+  )!;
+}
 
 export async function insertSignInChallenge(
   tx: Transaction,
@@ -19,17 +31,7 @@ export async function insertSignInChallenge(
   },
 ): Promise<string> {
   const { now = new Date(), lifetimeMs, ...values } = row;
-  await tx
-    .delete(signInChallenges)
-    .where(
-      or(
-        lte(signInChallenges.expiresAt, now.toISOString()),
-        gt(
-          signInChallenges.expiresAt,
-          new Date(now.getTime() + LONGEST_CHALLENGE_LIFETIME_MS).toISOString(),
-        ),
-      ),
-    );
+  await tx.delete(signInChallenges).where(lapsedSignInChallenge(now));
   const [inserted] = await tx
     .insert(signInChallenges)
     .values({

@@ -42,6 +42,7 @@ import { enrolmentCode, enrolPasskey } from "../passkey-enrolment.js";
 import { linkedCodeMessage, passkeyParams } from "../passkey-errors.js";
 import { sendAcceptedPasskeys } from "../passkey-signals.js";
 import { beginAuthenticator } from "../authenticator-enrolment.js";
+import { authenticatorAppLinks } from "../widgets/authenticator-app-links.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import { profileScreenStyles } from "./profile-screen.styles.js";
 
@@ -990,6 +991,7 @@ export class ProfileScreen extends LitElement {
         this.mode === "totp" && this.totpSetup !== null
           ? html`
               <p>${t("profile.authenticator_scan")}</p>
+              ${authenticatorAppLinks()}
               <img
                 class="authenticator-qr"
                 data-test="authenticator-qr"

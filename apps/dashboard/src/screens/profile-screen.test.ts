@@ -7,8 +7,12 @@ import { cleanupWidgets, mountWidget, expectNoA11yViolations } from "../widgets/
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import type { DashboardApi } from "../api/client.js";
 import type { OwnProfile } from "../api/account-api.js";
-import { currentLocale, setLocale, t } from "../i18n/t.js";
+import { currentLocale, fill, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
+import {
+  authenticatorQuestionExpectedText,
+  setupExpiredExpectedText,
+} from "../i18n/authenticator-app-expected-words.js";
 import type { ProfileScreen } from "./profile-screen.js";
 import "./profile-screen.js";
 
@@ -946,6 +950,56 @@ describe("your profile", () => {
     expect(modal.getAttribute("size")).toBe("standard");
     expect(modal.hasAttribute("height")).toBe(false);
   });
+  it.each(Object.entries(authenticatorQuestionExpectedText))(
+    "links to an authenticator app in both shops in %s",
+    async (locale, question) => {
+      setLocale(locale);
+      const { el, host } = await mount();
+      expect(el.shadowRoot!.querySelector("[data-test=authenticator-apps]")).toBeNull();
+      await click(el, "setup-authenticator");
+      await flush(el);
+      const line = el.shadowRoot!.querySelector("[data-test=authenticator-apps]")!;
+      expect(line).not.toBeNull();
+      expect(line.textContent!.replace(/\s+/g, " ").trim()).toBe(
+        `${question} Google Authenticator: App Store · Google Play`,
+      );
+      const links = [...line.querySelectorAll("a")];
+      expect(links.map((a) => [a.textContent, a.href, a.target, a.rel])).toEqual([
+        [
+          "App Store",
+          "https://apps.apple.com/app/google-authenticator/id388497605",
+          "_blank",
+          "noopener noreferrer",
+        ],
+        [
+          "Google Play",
+          "https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2",
+          "_blank",
+          "noopener noreferrer",
+        ],
+      ]);
+      const { innerWidth, innerHeight } = window;
+      await page.viewport(390, 844);
+      try {
+        const [appStore, googlePlay] = links.map((link) => link.getBoundingClientRect());
+        expect(appStore!.top).toBe(googlePlay!.top);
+        for (const box of [appStore!, googlePlay!]) {
+          expect(box.width).toBeGreaterThanOrEqual(44);
+          expect(box.height).toBeGreaterThanOrEqual(44);
+        }
+      } finally {
+        await page.viewport(innerWidth, innerHeight);
+      }
+      for (const link of links) {
+        await expect.element(page.elementLocator(link)).toHaveAccessibleName(
+          fill("customer_menu.link_new_tab", {
+            label: `Google Authenticator: ${link.textContent}`,
+          }),
+        );
+      }
+      await expectNoA11yViolations(host);
+    },
+  );
   it("sets up an authenticator and shows recovery codes once", async () => {
     const { el, api } = await mount();
     await click(el, "setup-authenticator");
@@ -1747,6 +1801,22 @@ describe("your profile — field errors and request refusals", () => {
     expect(field(el, "setupCode").error).toBe("");
     expect(await bottomOf(el)).toBe("");
   });
+
+  it.each(Object.entries(setupExpiredExpectedText))(
+    "says in %s that the authenticator setup has expired, blaming no code",
+    async (locale, words) => {
+      setLocale(locale);
+      const { el } = await mount({
+        finishTotp: vi.fn().mockRejectedValue({ code: "totp.setup_expired" }),
+      });
+      await click(el, "setup-authenticator");
+      await flush(el);
+      input(el, "setupCode", "123456");
+      await click(el, "save");
+      expect(await bottomOf(el)).toBe(words);
+      expect(field(el, "setupCode").error).toBe("");
+    },
+  );
 
   it("keeps Save waiting on a field emptied while a request was out, even when the refusal names it", async () => {
     let reject!: (error: unknown) => void;

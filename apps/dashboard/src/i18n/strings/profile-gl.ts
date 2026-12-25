@@ -54,6 +54,7 @@ export const galicianProfile = {
   "profile.setup_authenticator": "Configura a aplicación",
   "profile.authenticator_scan":
     "Escanea este código QR coa aplicación de autenticación e introduce o código actual de seis díxitos.",
+  "profile.authenticator_no_app": "Aínda non tes ningunha?",
   "profile.authenticator_secret": "Chave de configuración",
   "profile.authenticator_qr_alt": "Código QR para engadir Waitron á aplicación de autenticación",
   "profile.authenticator_cannot_scan": "Non podes escanear o código QR?",

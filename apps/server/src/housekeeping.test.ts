@@ -245,14 +245,55 @@ describe("daily housekeeping steps", () => {
       errorCode: "unknown",
     });
   });
-  it("deletes expired and far-future challenges while keeping live boundaries", async () => {
+  it("deletes expired challenges, and those over ten minutes ahead or fifteen for an authenticator setup", async () => {
+    const google = { nonce: "nonce", verifier: "verifier" };
+    const passkey = { kind: "passkey_login", challenge: "challenge" } as const;
+    const totp = async (displayName: string) =>
+      ({
+        kind: "totp_enrolment",
+        personId: await seedPerson(suite.db, { displayName }),
+        encryptedSecret: "sealed",
+      }) as const;
+    await suite.db.insert(signInChallenges).values(
+      (
+        [
+          ["expired", "2026-11-14T03:59:59.999Z", passkey],
+          ["now", "2026-11-14T04:00:00.000Z", passkey],
+          ["live", "2026-11-14T04:00:00.001Z", passkey],
+          ["passkey-kept", "2026-11-14T04:10:00.000Z", passkey],
+          ["passkey-ahead", "2026-11-14T04:10:00.001Z", passkey],
+          [
+            "google-kept",
+            "2026-11-14T04:10:00.000Z",
+            { kind: "google_login", stateHash: "a".repeat(64), ...google },
+          ],
+          [
+            "google-ahead",
+            "2026-11-14T04:10:00.001Z",
+            { kind: "google_login", stateHash: "b".repeat(64), ...google },
+          ],
+          ["totp-now", "2026-11-14T04:00:00.000Z", await totp("Ana")],
+          ["totp-kept", "2026-11-14T04:15:00.000Z", await totp("Berta")],
+          ["totp-ahead", "2026-11-14T04:15:00.001Z", await totp("Carla")],
+        ] as const
+      ).map(([id, expiresAt, row]) => ({ id, expiresAt, createdAt: old, ...row })),
+    );
+    await pass();
+    expect((await suite.db.select().from(signInChallenges)).map((row) => row.id).sort()).toEqual([
+      "google-kept",
+      "live",
+      "passkey-kept",
+      "totp-kept",
+    ]);
+  });
+
+  it("deletes a lapsed challenge only within the batch it scanned", async () => {
+    const step = HOUSEKEEPING_STEPS.find((step) => step.name === "sign_in_challenges")!;
     await suite.db.insert(signInChallenges).values(
       [
-        ["expired", "2026-11-14T03:59:59.999Z"],
-        ["now", "2026-11-14T04:00:00.000Z"],
-        ["live", "2026-11-14T04:00:00.001Z"],
-        ["ten-minutes", "2026-11-14T04:10:00.000Z"],
-        ["clock-stepped", "2026-11-14T04:10:00.001Z"],
+        ["first", "2026-11-14T04:00:00.000Z"],
+        ["later-expired", "2026-11-14T04:00:00.000Z"],
+        ["later-ahead", "2026-11-14T04:15:00.001Z"],
       ].map(([id, expiresAt]) => ({
         id: id!,
         expiresAt: expiresAt!,
@@ -261,10 +302,13 @@ describe("daily housekeeping steps", () => {
         createdAt: old,
       })),
     );
-    await pass();
+    expect(await withTransaction(suite.db, (tx) => step.deleteBatch(tx, now, 1))).toMatchObject({
+      scanned: 1,
+      deleted: 1,
+    });
     expect((await suite.db.select().from(signInChallenges)).map((row) => row.id).sort()).toEqual([
-      "live",
-      "ten-minutes",
+      "later-ahead",
+      "later-expired",
     ]);
   });
 
