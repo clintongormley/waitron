@@ -53,6 +53,15 @@ it("counts raw chunks without a declared length and cancels an oversized body", 
   expect(cancelled).toBe(true);
   expect(await readdir(dir)).toEqual([]);
 });
+it("receives a file declared at 4 GB and refuses one a byte over", async () => {
+  const dir = await root();
+  const declared = (bytes: number) =>
+    receiveSetupArchive(request("x", { "content-length": String(bytes) }), dir);
+  await expect(declared(4_000_000_001)).rejects.toMatchObject({
+    code: "restore.archive_resource_limit",
+  });
+  await (await declared(4_000_000_000)).dispose();
+});
 it("aborting a partial upload cancels the reader and removes the private file", async () => {
   const dir = await root();
   const abort = new AbortController();
