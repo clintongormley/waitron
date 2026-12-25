@@ -1505,7 +1505,9 @@ file alone is in `docs/superpowers/specs/`.
   that holds only a tip. Until A2369's next steps, a change staff make can still close a bill by
   itself too.
   - **The email window's** main button says "Close and email" too. On an upright phone its buttons
-    stack, Cancel on top. A refused close stays in that window, on its red line.
+    stack, Cancel on top. A refused close stays in that window, on its red line. On a Counter till
+    that may not take orders, a full invoice saved for email goes to its saved address with no
+    window, and the box above the buttons shows that address (not an owner decision; #7195).
   - **May print, no printer assigned:** the same two buttons, and nothing by them about the printer;
     the wide till's amber "No receipt printer" stays above the menu. Pressing print closes the bill.
     Customer document then says "Bill closed." («Cuenta cerrada.»), with "No receipt printer is
@@ -1516,6 +1518,14 @@ file alone is in `docs/superpowers/specs/`.
   - **May not print:** for a receipt, "Close and email" alone, teal, full width, and no amber "No
     receipt printer" on a wide till. **Neither way:** "The receipt cannot be printed or emailed."
     above "Close bill" («Cerrar cuenta») alone.
+  - **A full invoice at the Counter:** when the order will close as a full invoice, Pay's box, "Full
+    invoice · Acme SL" with Change, stands above the closing buttons at every width, with "Receipt
+    instead" under it where the bill may have a receipt. The box starts 10 px under the foot's line,
+    and Receipt instead's tap area ends 16 px above the buttons or the red line, which comes between
+    the two. While the buttons are grey, Change and Receipt instead fade to half. A till that may not
+    take orders shows the customer without Change or Receipt instead, and only the button for the way
+    already saved. Free dishes not sent, outside a set menu, close with a receipt and show no box. A
+    table's bill does not show it yet.
   - **After the close** no window opens when the document could go. When the email fails, or a full
     invoice did not go to the address typed, Customer document opens with "Receipt not sent" or
     "Full invoice not delivered"; on a till that may not print, that is the red line on the order. A
@@ -1526,9 +1536,11 @@ file alone is in `docs/superpowers/specs/`.
   (`mockups/2026-12-24-a2369-close-button/` `1` to `1e`; all but `1e` were redrawn after that
   answer, for the new words and the no-printer window). The shorter words, the Counter's buttons and
   "Close bill" were shown as built, 25 Dec 2026 09:50; the owner's one change, "Show the invoice
-  first", for a Counter order at €0.00 that will close as a full invoice, is not built yet
-  (`desk/done/20261225-0143-n-7156-closing-buttons.md`; A2369, #7156). "Bill closed." and the choice
-  of window are not owner decisions.
+  first" (`desk/done/20261225-0143-n-7156-closing-buttons.md`; A2369, #7156), is "A full invoice at
+  the Counter" above. They approved it from pictures of the build, 25 Dec 2026 14:31, "Yes, land it
+  (Recommended)" (`desk/done/20261225-1357-n-7195-invoice-first.md`; #7195); its distances, the
+  fading and what a till that may not take orders shows are lane N's and lane P's. "Bill closed."
+  and the choice of window are not owner decisions.
 - **Paid's foot is buttons only:** "Print payment slip" is `wt-button variant="link"` in the result, centred under the receipt line (under the red receipt link when the receipt could not print), on Paid, Split equally and Items Paid, at every size: upright, sideways, full screen and in the Counter's docked pane (`apps/till/src/widgets/paid-screen.ts`). Once the slip is sent, the same place shows a muted line in its stead. A slip that could not print is said on the refusal line above the buttons, and the link stays.
 - **How a refund ends (the till's Refund window):** one layout, `refundResult`, `resultTitle` and `refundFoot` (`apps/till/src/widgets/give-back-result.ts`): the title (Refunded, Partly refunded, Refund waiting, Refund failed or Refund cancelled); Paid's green mark only when all the money went back and the refund is recorded; one large centred line with the amount and, where known, how it went back; muted lines under it, with a cash instruction and "The refund could not be recorded." in the normal text colour; the buttons in the pinned foot. They are "Back to the receipt" (main) and "Find a bill"; while money still waits, "Check again" or "Refund the rest" (main), then "Back to the receipt". Never "Done". A refund given in two steps shows its total. A refusal is the red line above the buttons. When the box did not queue the corrected receipt, or its print failed, the red line says "Receipt could not print" («No se pudo imprimir el ticket»), on whichever till shows the filed correction (`filingReceiptNote`, `apps/till/src/screens/receipt-printer-note.ts`). The same goes for a booking advance's credit filed with it. When the box queued nothing for a correction this device filed and the device's printer settings explain why, the line gives that reason instead: "No receipt printer is available to this device." when it has no receipt printer to choose, "No receipt printer is assigned to this device." when printers are offered but none is assigned, and the till's switched-off sentence when its printer is off. There is no line while the print is queued, printing or printed, or when the receipt was emailed and that email has not failed. When the box does not answer a refund, "The box did not answer, so it is not known whether the refund went through. The same refund is never made twice." is the red line above Send again, in the Refund window and in Refund under way, and the body still shows the refund being sent. The result draws no focus ring. The Refund window's other steps also keep their main buttons in the pinned foot, except the notice that a receipt could not be read and an open refund's own list of choices, which stays in the page; there "Stop here" is never teal, and Send again, when shown, is the one main button. Find a bill's Tip window uses the same ending above the bill's own lines, with Close in place of Back to the receipt and Find a bill; its red line sits 16px under the window's last line or button, and in its Refund method step in the foot, above Refund (built in #6756; not an owner decision).
 - **Owner decision:** 12 Dec 2026 12:16, "the "done" buttons seem to float in the middle of nowhere" (desk `done/20261212-0436-l-5780-refund-done.md`); the printer sentence as the red line, 13 Dec 2026 16:25 (desk `done/20261212-2130-l-a2011-pay-no-printer.md`); "assigned", as the till says elsewhere, 14 Dec 2026 11:37 (desk `done/20261214-0317-l-a2011-printer-wording.md`); landed 14 Dec 2026 14:59 (desk `done/20261214-0618-l-a2011-5780-land.md`), #5780; "Receipt could not print" from the box's own print result, 21 Dec 2026 23:28, "Land it" (desk `done/20261221-2311-l-a2011-3b-print-line.md`), #6718.
@@ -2087,7 +2099,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   The foot of a first bill with nothing left to pay: `mockups/2026-12-24-a2369-close-button/` `1`,
   `1b`, `1c`, `1d-no-printer-assigned`, `1d-no-printer-assigned-pressed` and `1e` (owner, 24 Dec
   2026 15:59, "Yes, as drawn (Recommended)"; all but `1e` redrawn after that answer; A2369, #7156;
-  Patterns, "Closing a bill with nothing left to pay").
+  Patterns, "Closing a bill with nothing left to pay"). The full invoice above the Counter's buttons
+  has no drawing; its box is Pay's, `d1-pay-full-invoice-*`.
 - **Menu sheet and period dropdown:** `mockups/2026-11-27-period-line/shots-light/` and
   `shots-dark/` `1400x1300-full.png` (second version); the veil under the open box,
   `~/waitron-campaign-c/a1624-2-shots/round3/`. Spec: `2026-11-27-till-menu-period-dropdown-design.md`
@@ -2880,7 +2893,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     rooms; A2110 6c, #6611). Once part of a pay-first order is paid, Send is not shown and Pay
     and the payment controls stay (watcher, 17 Dec 2026 21:20). An order with nothing left to pay
     has the table's closing buttons, in the table's places and widths, "Close and print" at the left
-    also on a pay-first counter (Patterns, "Closing a bill with nothing left to pay"). A pay-first
+    also on a pay-first counter (Patterns, "Closing a bill with nothing left to pay"). When it will
+    close as a full invoice, Pay's invoice box and "Receipt instead" stand above them (the same
+    entry). A pay-first
     counter shows them before the dishes are sent; a pay-later one only after. When an order owes
     nothing but holds a dish not sent, Send n stands alone, on a pay-later counter and on any order
     already sent, and View payments stays under the totals if the order has a payment. A reopened
