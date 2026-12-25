@@ -295,6 +295,7 @@ it.each(["en", "es"] as const)(
       wholeLine: true,
       unit: { unitName: { en: "ml", es: "ml" } },
     });
+    expect(root(el).querySelector("[data-whole-quantity]")!.textContent!.trim()).toBe("250 ml");
     await tap(el, answer("cancel.started_no_charge"));
     expect(sheet(el).backLabel).toBe(
       fill(t("cancel.answer_back"), {

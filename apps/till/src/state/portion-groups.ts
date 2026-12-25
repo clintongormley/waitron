@@ -38,7 +38,7 @@ export function portionGroups<T>(
 }
 
 /** The unit for a key, whatever order its words were stored in. */
-export const unitKey = ({ unitName, hardwareUnit }: DishUnit) => [
+const unitKey = ({ unitName, hardwareUnit }: DishUnit) => [
   unitName && Object.entries(unitName).sort(),
   hardwareUnit,
 ];

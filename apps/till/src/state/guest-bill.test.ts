@@ -355,25 +355,23 @@ describe("guestBillView", () => {
     ]);
   });
 
-  it("keeps Waitron's grams apart from a venue's own unit of the same name, on a dish or an extra", () => {
+  it("gives each measured dish, or dish with a measured extra, a row of its own, as the receipt does", () => {
     const g = { quantity: "600.000", unitName: { es: "g", en: "g" }, unitPriceGross: "0.02" };
     const own = { ...g, hardwareUnit: "g" as const };
-    const reordered = { ...own, unitName: { en: "g", es: "g" } };
     const units = (over: Partial<TabLine>[]) =>
       guestBillView(source({ lines: over.map((each, at) => line(`d${at}`, at + 1, each)) }));
-    const rows = units([own, g, reordered, g]).rows;
+    const rows = units([own, own, g]).rows;
     expect(rows.map((row) => [row.quantity, row.hardwareUnit])).toEqual([
-      ["1200", "g"],
-      ["1200", undefined],
+      ["600", "g"],
+      ["600", "g"],
+      ["600", undefined],
     ]);
     const lines = [own, g, own].flatMap((unit, at) => [
       line(`d${at}`, at + 1),
       { ...extra(`x${at}`, at + 1), ...unit },
     ]);
-    expect(guestBillView(source({ lines })).rows.map(({ quantity }) => quantity)).toEqual([
-      "2",
-      "1",
-    ]);
+    const split = guestBillView(source({ lines })).rows;
+    expect(split.map(({ quantity }) => quantity)).toEqual(["1", "1", "1"]);
   });
 
   it("shows a quantity line's own quantity and price", () => {

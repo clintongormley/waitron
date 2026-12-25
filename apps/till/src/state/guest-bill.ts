@@ -17,7 +17,7 @@ import { dishAndExtraLineIds } from "../widgets/bill-discount-row.js";
 import { trimQuantity } from "../widgets/dish-format.js";
 import { tabLineGross } from "./adjust-target.js";
 import { lineDiscountShare } from "./discounted-whole.js";
-import { portionGroups, unitKey } from "./portion-groups.js";
+import { portionGroups } from "./portion-groups.js";
 import type { BillPaying } from "./table-pay-quote.js";
 
 const ZERO = decimal("0.00");
@@ -146,6 +146,7 @@ export function guestBillView(source: GuestBillSource): GuestBillView {
   const roleOf = (dish: TabLine) =>
     setMenuIds.has(dish.id) ? "set_menu" : setMenuDishIds.has(dish.id) ? "dish" : null;
   const counted = (line: TabLine) =>
+    line.unitName == null &&
     line.unitPrecision === 0 &&
     /^[1-9]\d*$/.test(trimQuantity(line.quantity)) &&
     line.listUnitPriceGross === undefined;
@@ -161,12 +162,10 @@ export function guestBillView(source: GuestBillSource): GuestBillView {
       dish.customerName,
       optionAnswersKey(dish.optionSnapshots),
       price(dish),
-      unitKey(dish),
       extras.map((extra) => [
         extra.customerName,
         divideDecimal(decimal(extra.quantity), decimal(dish.quantity), 3),
         price(extra),
-        unitKey(extra),
       ]),
     ]);
   };
