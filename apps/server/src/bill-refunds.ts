@@ -107,7 +107,8 @@ export interface BillRefundResult {
   balance: BillBalance;
   /** How the document this refund issued went; absent while the till is still to print it. */
   receipt?: RefundReceipt;
-  /** An earlier send of the same press had already completed this refund. */
+  /** This refund had already ended, completed or failed, before this send of the same press; false
+   * when this send carried on a pending one. */
   replayed: boolean;
 }
 
@@ -309,8 +310,9 @@ async function readRefundSubject(
  * answer; it may leave the bill owing (O14). The sale covers its tender, while the day close's extra stays on the payment. When a refund leaves an unsettled bill exactly paid, issue it or settle its receipt, or
  * close it if it was reopened.
  *
- * Keyed by `submissionId` across the whole bill (design §5.1): the same refund again answers the
- * first and writes nothing, except that a card refund still pending is resumed; the id with another
+ * Keyed by `submissionId` across the whole bill (design §5.1): the same refund again answers that
+ * refund as it stands now, marked `replayed`, and writes nothing, except that a card refund still
+ * pending is resumed, and its answer is not marked; the id with another
  * request, of another payment, or naming one of the bill's payments is `submission.id_reused`.
  *
  * Cash and staff-confirmed standalone-terminal refunds are completed in this transaction. A
