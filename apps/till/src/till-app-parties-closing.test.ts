@@ -1457,6 +1457,20 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(finishTable.mock.calls[1]![3].cancellations[0]).not.toHaveProperty("refundHandoff");
   });
 
+  it("says a booking's payment is more than an ordinary bill, and lets the charge stay", async () => {
+    const finishTable = vi
+      .fn()
+      .mockRejectedValueOnce(refusal([dish()]))
+      .mockRejectedValue({ code: "advance.exceeds_bill", advances: "10.00", mealTotal: "2.00" });
+    const { el } = await mountFinish({ finishTable });
+    const root = (await openFinish(el))!.shadowRoot!;
+    await choose(el, true);
+    await expect
+      .poll(() => root.querySelector("wt-form-actions")!.error)
+      .toBe("The booking's payment (€10.00) is more than this bill would come to (€2.00).");
+    expect(root.querySelector('[data-answer="cancel.paid_still_charge"]')).not.toBeNull();
+  });
+
   it("closes untouched held dishes without discarding changes", async () => {
     const rows = ["soup", "sirloin"].map(unserved);
     const { el } = await mountMenuFinish(rows, {

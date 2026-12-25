@@ -737,11 +737,12 @@ export class FinishTable {
         );
       } else {
         const field = refusalField(code, "cancel", false);
+        const booked = code === "advance.exceeds_bill";
         const blocked = isTakePaymentRefusal(error) ? t("take_payment.not_permitted") : undefined;
         this.host.finishingTable = {
           ...open,
           busy: false,
-          allowKeepCharge: blocked !== undefined || open.allowKeepCharge === true,
+          allowKeepCharge: blocked !== undefined || booked || open.allowKeepCharge === true,
           refusalField: field === "reason" || field === "note" ? field : null,
           reasons:
             code === "adjustment.note_required"
@@ -761,7 +762,8 @@ export class FinishTable {
             ? t("adjust.unconfirmed")
             : (blocked ??
               codeMessage(refusalForDisplay(code, approver !== undefined), undefined, {
-                reason: (error as { reason?: unknown } | undefined)?.reason,
+                ...(booked && (error as { advances?: unknown; mealTotal?: unknown })),
+                reason: booked ? "finish" : (error as { reason?: unknown } | undefined)?.reason,
               })),
         };
         if (DRAFT_REFUSALS.has(code)) await this.host.refreshBillDraft();
