@@ -2,14 +2,16 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
+import { BOOKINGS_FLOOR_ANNOTATIONS, bookings } from "@waitron/bookings";
 import { billPayments, diningTables, refunds, sales, tenders } from "@waitron/db";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { payments } from "@waitron/payments";
 import { readBillEditState, readPartyBillIds } from "./bill-editing.js";
-import { SEARCH_SOURCES } from "./customer-search-sources.js";
+import { searchSources } from "./customer-search-sources.js";
 import { salesOfVisits } from "./customer-search-visits.js";
 import { idSet } from "./find-bill-transactions.js";
+import { ALL_MODULES, enabledSearchSources } from "./modules.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import {
   inTx,
@@ -29,6 +31,7 @@ import {
   saveGuest,
 } from "./testing/customer-search.js";
 import { markDelivered } from "./testing/full-invoice-give-back.js";
+import { issueBookingPayment, venueToday } from "./testing/booked-party.js";
 import { createTable } from "./testing/live-table.js";
 import {
   collect,
@@ -548,6 +551,121 @@ describe("receipts, invoices, payments and numbers", () => {
   });
 });
 
+describe("bookings", () => {
+  const withoutBookings = ALL_MODULES.filter(({ name }) => name !== "bookings");
+  const book = (values: Partial<typeof bookings.$inferInsert> = {}) =>
+    inTx(venue, async (tx) => {
+      const [booking] = await tx
+        .insert(bookings)
+        .values({
+          bookingDate: venueToday(),
+          bookingTime: "21:00",
+          partySize: 4,
+          contactName: "Marta Ruiz",
+          contactPhone: "+34 612 345 678",
+          notes: "Window, allergic to nuts",
+          createdBy: venue.adminId,
+          ...values,
+        })
+        .returning({ id: bookings.id });
+      return booking!.id;
+    });
+  /** Seats a party as the till does for a booking, by the module's own seat. */
+  async function seatedOnBooking(...dishes: string[]) {
+    const party = await seated("", "Terrace 3", ...dishes);
+    const bookingId = await book({ tableId: party.tableId });
+    await inTx(venue, (tx) =>
+      BOOKINGS_FLOOR_ANNOTATIONS.seating!.open(
+        tx,
+        new Date(),
+        party.tableId,
+        bookingId,
+        async () => party,
+      ),
+    );
+    return { ...party, bookingId };
+  }
+
+  it("a booking's name or phone finds the bill it was seated on, also after a merge", async () => {
+    const held = await readyList(suite.db);
+    const party = await seatedOnBooking("Tarta", "Small beer");
+    for (const text of ["612345678", "612 34 56 78", "0034 612345678", "345678", "ruiz terrace"])
+      expect(await held.list.find(text), text).toEqual([party.tabId]);
+    for (const text of ["window", "nuts"]) expect(await held.list.find(text), text).toEqual([]);
+    const other = await splitOff(party, party.tabId);
+    await onBill(party, other, "merge", { fromBillId: party.tabId });
+    expect(await held.list.find("612345678")).toEqual([other]);
+    await expectSameWhenBuiltAgain(suite.db, held);
+  });
+
+  it("a booking's phone finds the old receipt, its credit and the new receipts of a bill split after print", async () => {
+    const held = await readyList(suite.db);
+    const party = await printed(venue, await seatedOnBooking("Tarta", "Small beer"));
+    const receipt = await invoiceOf(venue, party.tabId);
+    const reopened = (await ok(split(venue, party.tabId, venue.cookie))).billId as string;
+    await ok(printBill(venue, party, reopened));
+    const [credit] = await creditsOf(venue, receipt.id);
+    expect(await salesOf(held, "612345678")).toEqual(
+      [receipt.id, credit!.id, (await invoiceOf(venue, reopened)).id].sort(),
+    );
+    await expectSameWhenBuiltAgain(suite.db, held);
+  });
+
+  it("a deposit is found by its booking, and once used by the booking's bill alone", async () => {
+    const held = await readyList(suite.db);
+    const party = await seatedOnBooking("Tarta");
+    const deposit = await issueBookingPayment(
+      { venue },
+      { bookingId: party.bookingId, tableId: party.tableId, day: venueToday() },
+      { invoice: "ticket", amount: "5.00" },
+    );
+    expect((await held.list.find("612345678"))?.sort()).toEqual([party.tabId, deposit].sort());
+    await post(`/api/working-orders/${party.tabId}/booking-payments`, {
+      submissionId: randomUUID(),
+      advanceSaleId: deposit,
+    });
+    expect(await held.list.find("612345678")).toEqual([party.tabId]);
+    expect(await salesOf(held, "612345678")).toEqual([deposit]);
+    await expectSameWhenBuiltAgain(suite.db, held);
+  });
+
+  it("a booking that became no order is copied and gives no visit, and a changed or deleted one is forgotten", async () => {
+    const held = await readyList(suite.db);
+    const id = await book();
+    expect(await held.list.find("612345678")).toEqual([]);
+    expect(held.lines()).toMatchObject([{ line: "  marta  ruiz  612345678" }]);
+    const change = (values: Partial<typeof bookings.$inferInsert>) =>
+      inTx(venue, (tx) => tx.update(bookings).set(values).where(eq(bookings.id, id)));
+    await change({ contactName: "Anna", contactPhone: null });
+    await held.list.refresh(new AbortController().signal);
+    expect(held.lines()).toMatchObject([{ line: "  anna" }]);
+    await inTx(venue, (tx) => tx.delete(bookings).where(eq(bookings.id, id)));
+    await held.list.refresh(new AbortController().signal);
+    expect(held.lines()).toEqual([]);
+    await expectSameWhenBuiltAgain(suite.db, held);
+  });
+
+  it("with Bookings off, no booking is copied and a sale still saves", async () => {
+    const held = await readyList(suite.db, { modules: withoutBookings });
+    expect(held.list.tables).not.toContain("bookings");
+    const { tabId } = await seatedOnBooking("Tarta");
+    expect(await held.list.find("612345678")).toEqual([]);
+    expect(await held.list.find("terrace")).toEqual([tabId]);
+    await payInCash(venue, tabId, "18.00");
+    expect(await statusOf(venue, tabId)).toBe("settled");
+    expect(held.failures).toEqual([]);
+  });
+
+  it("gives the same list when built again", async () => {
+    const held = await readyList(suite.db);
+    const early = await book({ contactName: "Li Bo" });
+    await seatedOnBooking("Tarta");
+    await inTx(venue, (tx) => tx.delete(bookings).where(eq(bookings.id, early)));
+    await book({ contactName: "Bo Derek", contactPhone: "(0044) 20 7946 0000" });
+    await expectSameWhenBuiltAgain(suite.db, held);
+  });
+});
+
 /** Those of `columns` whose usual name says they hold a person's name, phone, email or tax number,
  * and that are neither searched nor left out on purpose. Weaker than that: a column under any
  * other name is missed. */
@@ -558,10 +676,15 @@ function forgotten(columns: readonly string[]) {
     sales: ["sales.counterparty_legal_name", "sales.counterparty_tax_id"],
     invoice_deliveries: ["invoice_deliveries.recipient"],
     bill_payments: ["bill_payments.receipt_email"],
+    bookings: ["bookings.contact_name", "bookings.contact_phone"],
   };
   for (const [source, copied] of Object.entries(searched)) {
-    const { words } = SEARCH_SOURCES.find(({ table }) => table === source)!;
-    const { sql: read } = new SQLiteSyncDialect().sqlToQuery(sql.join([...words], sql`, `));
+    const { words, phones = [] } = searchSources(enabledSearchSources(ALL_MODULES)).find(
+      ({ table }) => table === source,
+    )!;
+    const { sql: read } = new SQLiteSyncDialect().sqlToQuery(
+      sql.join([...words, ...phones], sql`, `),
+    );
     for (const column of copied)
       expect(read, column).toMatch(new RegExp(`\\b${column.split(".")[1]}\\b`));
   }
@@ -583,9 +706,6 @@ function forgotten(columns: readonly string[]) {
     "taxpayer.legal_name",
     "verifactu_certificates.tax_id",
     "purchase_invoices.supplier_tax_id",
-    // Not copied yet: Bookings brings its own words.
-    "bookings.contact_name",
-    "bookings.contact_phone",
   ];
   const known = new Set([...Object.values(searched).flat(), ...leftOut]);
   const personal =

@@ -37,6 +37,7 @@ import type { BillIdentity } from "./bill-identity.js";
 import type { ReplacementDelivery } from "./replacement-delivery.js";
 import type { ModuleTimeRecordExport } from "./record-export.js";
 import type { ModulePersonalData } from "./personal-data.js";
+import type { ModuleSearchSource } from "./search-source.js";
 import semver from "semver";
 import type { Hono } from "hono";
 import { AppError, type ErrorParams } from "@waitron/shared";
@@ -1340,6 +1341,7 @@ export interface WaitronModule {
   readonly routes?: ModuleRoutes;
   readonly timeRecordExport?: ModuleTimeRecordExport;
   readonly personalData?: ModulePersonalData;
+  readonly searchSource?: ModuleSearchSource;
   readonly describeShifts?: (
     tx: Transaction,
     shiftIds: readonly string[],

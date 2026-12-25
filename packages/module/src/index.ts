@@ -196,6 +196,7 @@ export type {
   PersonalDataPart,
   PersonalDataSubject,
 } from "./personal-data.js";
+export type { ModuleSearchSource } from "./search-source.js";
 import "./errors.js";
 
 export type { BusinessDayClockConflict } from "./module.js";

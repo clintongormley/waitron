@@ -1,6 +1,7 @@
 import { DatabaseSync } from "node:sqlite";
 import { eq } from "drizzle-orm";
 import { expect, onTestFinished } from "vitest";
+import { BOOKINGS_CHANGE_SOURCES } from "@waitron/bookings";
 import {
   collectionSchedule,
   CORE_CHANGE_SOURCES,
@@ -14,10 +15,16 @@ import type { VenueDbOptions } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { PAYMENTS_CHANGE_SOURCES } from "@waitron/payments";
 import { createCustomerSearchList } from "../customer-search-list.js";
+import { ALL_MODULES, enabledSearchSources } from "../modules.js";
 
 export const CUSTOMER_SEARCH_VENUE: VenueDbOptions = {
   migrations: migrationOptionsFor(manifestSets(), null),
-  setup: (db) => installChangeFeed(db, [...CORE_CHANGE_SOURCES, ...PAYMENTS_CHANGE_SOURCES]),
+  setup: (db) =>
+    installChangeFeed(db, [
+      ...CORE_CHANGE_SOURCES,
+      ...PAYMENTS_CHANGE_SOURCES,
+      ...BOOKINGS_CHANGE_SOURCES,
+    ]),
 };
 
 /** A moment the test reaches, or lets the code under test go on from. */
@@ -76,12 +83,16 @@ export async function saveManyGuests(db: Database, count: number) {
 /** A list whose own database, and the pauses between its steps, the test holds. */
 export function searchListFor(
   db: Database,
-  { pause = async () => {} }: { pause?: () => Promise<unknown> } = {},
+  {
+    pause = async () => {},
+    modules = ALL_MODULES,
+  }: { pause?: () => Promise<unknown>; modules?: typeof ALL_MODULES } = {},
 ) {
   const opened: DatabaseSync[] = [];
   const failures: unknown[] = [];
   const list = createCustomerSearchList({
     db,
+    moduleSources: enabledSearchSources(modules),
     callingCode: "34",
     searchFailed: (error) => failures.push(error),
     open: () => {

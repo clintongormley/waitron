@@ -1,4 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
+import type { ModuleSearchSource } from "@waitron/module";
 import { tableNames } from "./overpaid-bills.js";
 
 /** A table the list copies words from, one line for each of its rows that has any. */
@@ -14,6 +15,8 @@ export interface SearchSource {
   readonly namedAs?: string;
   /** Read over one row of the table, each a text or null. */
   readonly words: readonly SQL[];
+  /** Phone numbers, read likewise and kept as `searchPhone` writes them. */
+  readonly phones?: readonly SQL[];
   /** An amount or a card's digits, as `amountFigure` and `cardFigure` write them, or null. */
   readonly figure?: SQL;
   /** Other tables a line copies words from, each with the ids of the lines the rows `ids` touch. */
@@ -120,7 +123,7 @@ const CARDS: SearchSource = {
     where id in ${ids} and bill_payment_id is null and sale_id is not null`,
 };
 
-export const SEARCH_SOURCES: readonly SearchSource[] = [
+const OWN_SOURCES: readonly SearchSource[] = [
   ONLINE_GUESTS,
   ORDERS,
   SALES,
@@ -129,4 +132,24 @@ export const SEARCH_SOURCES: readonly SearchSource[] = [
   TENDERS,
   REFUNDS,
   CARDS,
+];
+
+function ofModule({ table, words, phones, order, deposits }: ModuleSearchSource): SearchSource {
+  const name = sql.identifier;
+  return {
+    table,
+    id: "id",
+    words: words.map((column) => sql`${name(column)}`),
+    phones: phones.map((column) => sql`${name(column)}`),
+    orders: (ids) => sql`select ${name(order)} from ${name(table)} where id in ${ids}`,
+    sales: (ids) =>
+      sql`select ${name(deposits.sale)} from ${name(deposits.table)}
+        where ${name(deposits.row)} in ${ids}`,
+  };
+}
+
+/** The server's own tables, and those the modules in use add. */
+export const searchSources = (modules: readonly ModuleSearchSource[]): readonly SearchSource[] => [
+  ...OWN_SOURCES,
+  ...modules.map(ofModule),
 ];
