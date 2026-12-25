@@ -247,11 +247,15 @@ files:
 **2.1 Read a booking by its order (`@waitron/bookings`, `@waitron/module`).** One module read, `customerBookings`: by booking ids or by order ids, giving the booking as Bookings lists it, with its payments. An order that took over a merged bill, or that came from a reopened one, gives that bill's booking.
 - `packages/bookings/src/customer-bookings.test.ts`: "gives the booking of the bill that lives on"; "gives it for a bill reopened and split"; "gives nothing for an order without one".
 
+**As built, 25 December 2026:** `read(tx, orderIds)` gives the bookings seated on exactly those orders. It gives no payments and follows no link between orders: `apps/server/src/order-guest.ts` follows them, through `ordersLeadingTo`, and the merged and reopened cases are in `apps/server/src/customer-search-visits.test.ts`. Reading by booking ids and reading payments had no caller here, so pull request 3 adds both, with their first use.
+
 **2.2 The box adds the guest to an order.** In a new `apps/server/src/order-guest.ts`: `booking` (name, phone, guests, date, time, status), only for a person with `booking.manage`; `collection` (name, email, time) for anybody who may read the order. `orders-detail.ts` gains one field.
 - `orders-api.test.ts`: "names who booked, only with the bookings permission"; "names who collects an online order".
 
 **2.3 Order details shows it first.** New `apps/dashboard/src/widgets/order-guest.ts`, because `order-detail-dialog.ts` has 993 of its 1,000 lines. **Booking** or **Collection** above the money; "Online order 1042 · 2 Dec 19:32" under the title in place of Counter.
 - `order-detail-dialog.test.ts`: "an online order names its guest and its number, and no longer says Counter"; "shows no guest for a plain table".
+
+**As built, 25 December 2026:** an order that is not paid still has no line under the title, as on main, so its online number shows once it is paid. When two booked parties end on one bill, only one booking shows: that of the order itself, else the earliest.
 
 **2.4 One file for a booking's menu and windows.** New `packages/bookings/src/dashboard/booking-actions.ts`: ⋮, Seat, the booking window, payment, no-show, cancel, refund and email, moved unchanged from `bookings-screen.ts` with their single-press rule. It says when a booking changed; the page reads again. The ⋮'s last line becomes **Cancel booking**, with a text of its own; the wide row's button stays **Cancel**.
 - All tests of `bookings-screen*` stay as they are, except the menu's word. `booking-actions.test.ts`: "tells its page once when a booking changed".
@@ -264,28 +268,55 @@ product: 600-850
 tests: 300-500
 files:
 - packages/bookings/src/customer-bookings*.ts
+- packages/bookings/src/bookings.ts
+- packages/bookings/src/classification*.ts
 - packages/bookings/src/index.ts
 - packages/bookings/src/dashboard/*.ts
 - packages/module/src/booking-seats.ts
+- packages/module/src/index.ts
 - packages/module/src/module.ts
 - packages/composition/src/modules.ts
 - apps/server/src/order-guest*.ts
 - apps/server/src/orders-detail.ts
 - apps/server/src/orders-api*.ts
+- apps/server/src/customer-search-visits*.ts
+- apps/server/src/modules*.ts
 - apps/server/src/boot.ts
+- apps/server/src/boot.node-configuration.test.ts
+- apps/server/src/testing/order-venue.ts
 - apps/server/src/guide/*/sales.md
+- apps/server/src/guide/*/modules.md
 - apps/dashboard/src/api/orders-api.ts
+- apps/dashboard/src/dashboard-app.test.ts
+- apps/dashboard/src/screens/orders-screen*.test.ts
 - apps/dashboard/src/widgets/order-guest*.ts
 - apps/dashboard/src/widgets/order-detail-dialog*.ts
+- apps/dashboard/src/widgets/order-reprint-dialog.test.ts
+- apps/dashboard/src/i18n/order-guest-words.test.ts
 - apps/dashboard/src/i18n/strings.ts
 - apps/dashboard/src/i18n/strings/orders*.ts
-- scripts/shared-ui-users.test.ts
+- apps/dashboard/src/i18n/strings/users-and-access-roles*.ts
+- docs/superpowers/plans/2026-12-24-a-a2374-find-a-customer.md
 ```
+
+**Files added to the list on 25 December 2026,** with the reason for each:
+- `bookings.ts`: the query that lists bookings, now shared with the read by order.
+- `classification*.ts`: a changed booking also tells an open Order details window.
+- `packages/module/src/index.ts`, `apps/server/src/modules*.ts`: how the server gets the module's new read.
+- `customer-search-visits*.ts`: the links between merged and reopened orders already live there.
+- `boot.node-configuration.test.ts`, `testing/order-venue.ts`: they prove, and use, that wiring.
+- `guide/*/modules.md`: on a phone, Cancel is now Cancel booking.
+- `dashboard-app.test.ts`, `orders-screen*.test.ts`, `order-reprint-dialog.test.ts`: their sample orders need the two new fields.
+- `order-guest-words.test.ts`: the new words in five languages.
+- `users-and-access-roles*.ts`: the help of **Manage bookings** now says it shows who booked an order's table.
+- this plan. `scripts/shared-ui-users.test.ts` left the list: it did not change.
 
 ## 7. Pull request 3: Find a customer on the Dashboard
 
 **3.1 The box's answer.** `POST /management-api/customers/find` with `{ text, page }`, in a new `apps/server/src/customer-find-api.ts`. It reads in `withReadTransaction`, so it never holds the place for writing. The list gives the visits; orders go through `rowsSql` with a new `ids` filter and `orderScope`, bookings through `customerBookings`. **Without `booking.manage`, every hit on a booking's own words is left out,** so a phone number does not lead to the order either. A number typed in full comes first, then Coming up, then Past, fifty at a time. Each row says which detail matched. Not ready: `{ state }`. While the list is being prepared the page keeps its loading piece and asks again; after a failure it shows "Couldn't load" with Try again. A box that has handed over, or a mirror, refuses this request like any other `POST`; it gets no exemption in `read-only-exemptions.ts`.
 - `customer-find-api.test.ts`: "one order is one row, whatever invoices it has"; "a seated booking joins its order"; "coming up soonest first, past latest first, the exact number before both"; "without reports, only today's and unfinished orders"; "without the bookings permission, a booking's phone finds nothing, its order included, and the count shows no trace"; "a sale is saved while a search is open"; "a list being prepared, and a failed one, say so"; "refuses an unknown session, and says nothing typed in the log or the refusal"; "a customer with a tax number shows it under the name".
+
+**Left by pull request 2:** `customerBookings` gains reading by booking ids and reading payments. And once the search can open one bill by either of two guests, Order details should name both bookings; today it names one.
 
 **3.2 A booking by its id.** `GET /management-api/bookings/:id` through the same `gated` check. `routes.test.ts`: "needs the bookings permission"; "answers not found for another id".
 
@@ -316,6 +347,9 @@ files:
 - apps/server/test-durations.json
 - packages/bookings/src/routes*.ts
 - packages/bookings/src/customer-bookings*.ts
+- packages/bookings/src/bookings.ts
+- packages/module/src/booking-seats.ts
+- packages/module/src/index.ts
 - packages/bookings/src/dashboard/*.ts
 - packages/dashboard-kit/src/contract*.ts
 - packages/dashboard-kit/src/index.ts
