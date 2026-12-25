@@ -92,7 +92,6 @@ export function guestDishRow(
   count: number,
   { text, language }: ReturnType<typeof guestMenuWords>,
   setCount: (count: number) => void,
-  discount = "0.00",
 ) {
   function draw(dish: Dish, inMenu: boolean) {
     const busy = dish.money !== "owed";
@@ -113,8 +112,9 @@ export function guestDishRow(
       remaining,
       busy,
       wholeFirst: dish.mine,
-      portionAmount:
-        discount === "0.00" ? formatMoney(centsToDecimal(portionCents(dish, units)), language) : "",
+      portionAmount: dish.discounted
+        ? ""
+        : formatMoney(centsToDecimal(portionCents(dish, units)), language),
       portionLabel: text.payingFor!,
       formatCount: (value, max) =>
         text.portionCount!.replace("{count}", String(value)).replace("{total}", String(max)),

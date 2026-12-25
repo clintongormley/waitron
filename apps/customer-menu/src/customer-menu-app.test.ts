@@ -6113,6 +6113,8 @@ it.each([...returns, "box figure"])("returns from the card page once (%s)", asyn
   let taken = state === "my dishes";
   let boxToBill = "";
   let refused = "";
+  const questions: unknown[] = [];
+  let answer: (signal: AbortSignal) => Promise<Response>;
   let reads = 0;
   const part = dishes || state === "part";
   const single = { quantity: 1, cancelledQuantity: 0, choices: [], setMenu: null as string | null };
@@ -6140,6 +6142,11 @@ it.each([...returns, "box figure"])("returns from the card page once (%s)", asyn
         ...(state === "last amount" && { emailQueued: true }),
       });
     if (url === "/_order/api/payments") {
+      const body = JSON.parse(String(init?.body)) as { lines?: 1; table: { toBill: string } };
+      if (body.lines) {
+        questions.push(body);
+        return answer(init!.signal!);
+      }
       reads = 0;
       if (refused) {
         if (refused.startsWith("set_menu")) soup.setMenu = "lunch";
@@ -6157,7 +6164,7 @@ it.each([...returns, "box figure"])("returns from the card page once (%s)", asyn
         owed = "8.00";
         return Response.json({ error: { code: "payment.amount_changed" } }, { status: 409 });
       }
-      const { table } = JSON.parse(String(init?.body)) as { table: { toBill: string } };
+      const { table } = body;
       if (boxToBill && table.toBill !== boxToBill) {
         await meanwhile();
         held = new Promise((done) => (release = done));
@@ -6227,8 +6234,44 @@ it.each([...returns, "box figure"])("returns from the card page once (%s)", asyn
     await expect.poll(() => soupTick.query()).toBeNull();
     expect(waterTick.element().matches(":focus")).toBe(true);
     soup.money = "owed";
+    Object.assign(soup, { discounted: true });
     await due("6.50", "3.00");
+    let late = () => {};
+    answer = () => new Promise((done) => (late = () => done(Response.json({ toBill: "9" }))));
+    questions.length = 0;
     await soupTick.click();
+    await waterTick.click();
+    await expect.element(button("Continue €6.50")).toBeEnabled();
+    await waterTick.click();
+    await expect.element(button("Continue")).toBeDisabled();
+    expect(questions).toEqual([]);
+    await expect.poll(() => questions).toEqual([{ billId: label.billId, lines: what.lines }]);
+    answer = async () => Response.json({ toBill: "2.99" });
+    await soupTick.dblClick();
+    await expect.element(button("Continue €2.99")).toBeEnabled();
+    late();
+    await new Promise(requestAnimationFrame);
+    await button("Continue €2.99").click();
+    water.money = "being_paid";
+    await due("2.99");
+    await expect.element(button("Pay €2.99")).toBeEnabled();
+    expect(changed.query()).toBeNull();
+    water.money = "owed";
+    await due("6.50", "3.10");
+    await expect.element(changed).toBeVisible();
+    await due("6.50", "3.00");
+    const limit = AbortSignal.timeout.bind(AbortSignal);
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => limit(ms / 10));
+    for (const reply of [
+      (signal: AbortSignal) => new Promise<never>((_, no) => (signal.onabort = () => no(signal))),
+      async () => Response.error(),
+      async () => new Response(null, { status: 429 }),
+    ]) {
+      answer = reply;
+      await soupTick.dblClick();
+      await expect.element(button("Continue")).toBeDisabled();
+      await expect.element(button("Continue €3.00"), { timeout: 5000 }).toBeEnabled();
+    }
     await button("Continue €3.00").click();
     await page.getByRole("button", { name: /10%/ }).click();
     await email.fill("a@example.org");
@@ -6256,6 +6299,7 @@ it.each([...returns, "box figure"])("returns from the card page once (%s)", asyn
     boxToBill = "2.50";
     meanwhile = () => due("6.70", "3.20");
     await refuse("€3.00", "€3.30", "€2.50", "€2.75");
+    Object.assign(soup, { discounted: false });
     await waterTick.click();
     await expect.element(button("Continue €6.70")).toBeEnabled();
     await waterTick.click();
@@ -6530,6 +6574,7 @@ it.each([...returns, "box figure"])("returns from the card page once (%s)", asyn
     if (part) await expect.element(button("Pay €3.50")).toBeVisible();
   }
   expect([scans, charges.length]).toEqual([1, 1]);
+  expect(questions.length > 0).toBe(state === "box figure");
 });
 
 it("keeps Our order, Pay and Call waiter through Off and reload", async () => {

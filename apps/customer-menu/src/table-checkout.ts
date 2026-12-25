@@ -38,6 +38,8 @@ type Attempt = {
   stop?: "requested" | "sent";
 };
 type Words = ReturnType<typeof guestMenuWords>;
+/** The box's sum for the choice `for`. Without `toBill` the phone's own sum stands. */
+type BoxSum = { for: string; toBill?: string; waiting?: boolean };
 
 /** The refusals after which the guest's choices stay, with the sentence each shows. */
 const keepsChoices: Record<string, string> = {
@@ -56,8 +58,7 @@ export class TableCheckout {
   private latest?: GuestTable;
   private kind?: "amount" | "everything" | "mine" | "dishes";
   private picks?: Map<string, number>;
-  /** The box's figure from its last refusal, used only while the choice `for` is unchanged. */
-  private boxFigure?: { for: string; toBill: string };
+  private box?: BoxSum;
   private picking = false;
   private checked?: { amount: boolean; tip: boolean; email: boolean };
   private balanceChanged = false;
@@ -130,7 +131,7 @@ export class TableCheckout {
                 chosen?.what.kind === "dishes" &&
                 JSON.stringify(chosen.what) === JSON.stringify(what)
               )
-                this.boxFigure = { for: JSON.stringify(chosen), toBill };
+                this.box = { for: JSON.stringify(chosen), toBill };
               this.reload();
             } else this.clear();
             this.failure = "pay." + code;
@@ -186,7 +187,7 @@ export class TableCheckout {
     });
     this.attempt = this.bill = undefined;
     this.kind = undefined;
-    this.picks = this.boxFigure = undefined;
+    this.picks = this.box = undefined;
     this.picking = false;
     this.checked = undefined;
     this.balanceChanged = false;
@@ -200,8 +201,40 @@ export class TableCheckout {
   }
 
   private toBill(chosen: ReturnType<typeof chosenDishes>) {
-    const figure = this.boxFigure;
-    return figure?.for === JSON.stringify(chosen) ? figure.toBill : chosen?.toBill;
+    return (this.box?.for === JSON.stringify(chosen) && this.box.toBill) || chosen?.toBill;
+  }
+
+  /** On a bill with a discount, asks the box what the ticked dishes cost, half a second after the
+   * last change. Busy, refused or slow, it leaves the phone's own sum. */
+  private ask() {
+    const { bill } = this;
+    const chosen = bill && this.picks ? chosenDishes(bill, this.picks) : null;
+    const choice = JSON.stringify(chosen);
+    if (this.box?.for === choice) return;
+    this.box = undefined;
+    const cheaper = bill?.courses.some(({ dishes }) => dishes.some((dish) => dish.discounted));
+    if (!cheaper || chosen?.what.kind !== "dishes") return;
+    const { lines } = chosen.what;
+    const box: BoxSum = (this.box = { for: choice, waiting: true });
+    setTimeout(async () => {
+      if (this.box !== box) return;
+      try {
+        const response = await fetch("/_order/api/payments", {
+          method: "POST",
+          signal: AbortSignal.timeout(3000),
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: "Bearer " + (await this.visit),
+          },
+          body: JSON.stringify({ billId: bill!.billId, lines }),
+        });
+        if (response.ok) box.toBill = ((await response.json()) as { toBill: string }).toBill;
+      } catch {
+        // The guest can always pay at the phone's own sum.
+      }
+      box.waiting = false;
+      this.update();
+    }, 500);
   }
 
   billChanged(table?: GuestTable) {
@@ -231,12 +264,15 @@ export class TableCheckout {
           if (this.kind === "amount") this.balanceChanged = true;
         }
         if (this.picks) {
-          const before = this.toBill(chosenDishes(previous, this.picks));
+          const before = chosenDishes(previous, this.picks);
+          const shown = this.toBill(before);
           const retained = keepPicks(bill, this.picks);
           const lost = [...this.picks].some(([key, count]) => retained.get(key) !== count);
           this.picks = retained;
-          const after = this.toBill(chosenDishes(bill, retained));
-          if (lost || before !== after || Number(after) > Number(bill.owed)) {
+          const after = chosenDishes(bill, retained);
+          // Two sums of the phone's own tell a change; only the last dishes left need the shown one.
+          const same = after?.what.kind === "everything" ? shown : before?.toBill;
+          if (lost || after?.toBill !== same || Number(this.toBill(after)) > Number(bill.owed)) {
             this.picking = true;
             if (lost) this.failure = "pay.payment.dishes_taken";
             else if (this.failure !== "pay.payment.dishes_taken")
@@ -244,6 +280,7 @@ export class TableCheckout {
           }
         }
         this.bill = bill;
+        this.ask();
       }
     }
     if (this.active) return;
@@ -325,8 +362,9 @@ export class TableCheckout {
     const mine = bill && !attempt && !this.kind ? chosenDishes(bill) : null;
     const picks = this.picks;
     const selection = picks && bill ? chosenDishes(bill, picks) : null;
+    const waiting = !!this.box?.waiting;
     const amount = picks
-      ? (this.toBill(selection) ?? null)
+      ? (!waiting && this.toBill(selection)) || null
       : this.kind === "amount"
         ? typedMoney(this.input)
         : (bill?.owed ?? null);
@@ -468,18 +506,13 @@ export class TableCheckout {
                         <div role="group" aria-label=${text.chooseDishes}>
                           ${repeat(rows, dishRowId, (row) => {
                             const id = dishRowId(row);
-                            return guestDishRow(
-                              row,
-                              picks.get(id) ?? 0,
-                              words,
-                              (count) => {
-                                if (count) picks.set(id, count);
-                                else picks.delete(id);
-                                this.failure = "";
-                                this.update();
-                              },
-                              bill!.discount,
-                            );
+                            return guestDishRow(row, picks.get(id) ?? 0, words, (count) => {
+                              if (count) picks.set(id, count);
+                              else picks.delete(id);
+                              this.failure = "";
+                              this.ask();
+                              this.update();
+                            });
                           })}
                         </div>`
                     : html`${title(text.pay!)}
@@ -500,13 +533,14 @@ export class TableCheckout {
                             if (kind === "dishes") this.picks = new Map();
                             this.picking = !!this.picks;
                             this.failure = "";
+                            this.ask();
                             this.update();
                           }}
                           >${names ? html`<span slot="detail">${names}</span>` : nothing}</wt-choice-tile
                         >`;
                       })}`
                   : html`<h1 class="menu-title" tabindex="-1" ${ref(this.focusTitle)}>
-                        ${this.kind === "amount" ? text.anotherAmount : money(amount!)}
+                        ${this.kind === "amount" ? text.anotherAmount : amount ? money(amount) : text.chooseDishes}
                       </h1>
                       ${
                         this.kind === "amount"
@@ -614,7 +648,7 @@ export class TableCheckout {
                       !attempt && this.kind && !this.picking
                         ? html`<wt-button
                             variant="primary"
-                            ?disabled=${!!(shownAmountError || shownTipError || shownEmailError)}
+                            ?disabled=${waiting || !!(shownAmountError || shownTipError || shownEmailError)}
                             @click=${submit}
                             >${text.pay}${total ? " " + formatMoney(total, language) : ""}</wt-button
                           >`

@@ -55,6 +55,8 @@ export interface GuestTable {
         name: string;
         choices: string[];
         price: string;
+        /** A discount of its own, its set's or the bill's lowers its price. */
+        discounted?: true;
         setMenu: string | null;
         state: "held" | "not_started" | "sent" | "preparing" | "ready" | "served";
       } & ({ canChange?: false } | ({ canChange: true } & SavedDish)))[];

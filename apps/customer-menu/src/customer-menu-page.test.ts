@@ -109,7 +109,7 @@ describe("Customer menu page", () => {
     await search.fill("pepper");
     const label = { billId: "a", number: 1, name: null };
     const one = { quantity: 1, cancelledQuantity: 0, price: "0.00", choices: [], setMenu: "set" };
-    const dish = { ...one, mine: false, money: "owed" as const };
+    const dish = { ...one, lineId: "dish", mine: false, money: "owed" as const };
     customer.table = {
       table: { name: "Patio", area: "Garden" },
       bills: [label],
@@ -126,13 +126,12 @@ describe("Customer menu page", () => {
             name: "Starters",
             after: null,
             dishes: [
-              { ...dish, lineId: "Salad", name: "Salad", state: "preparing" },
-              { ...dish, lineId: "Soup", name: "Soup", state: "not_started" },
-              { ...dish, lineId: "Bread", name: "Bread", state: "sent" },
-              { ...dish, lineId: "Olives", name: "Olives", state: "ready" },
+              { ...dish, name: "Salad", state: "preparing" },
+              { ...dish, name: "Soup", state: "not_started" },
+              { ...dish, name: "Bread", state: "sent" },
+              { ...dish, name: "Olives", state: "ready" },
               {
                 ...dish,
-                lineId: "Water",
                 name: "Water",
                 state: "served",
                 quantity: 2,
@@ -144,9 +143,7 @@ describe("Customer menu page", () => {
           {
             name: "Mains",
             after: "Starters",
-            dishes: [
-              { ...dish, lineId: "Steak", name: "Steak", choices: ["Medium"], state: "held" },
-            ],
+            dishes: [{ ...dish, name: "Steak", choices: ["Medium"], state: "held" }],
           },
         ],
       },
@@ -193,17 +190,9 @@ describe("Customer menu page", () => {
     expect(page.getByText("Discount", { exact: true }).query()).toBeNull();
     const bill = customer.table.bill!;
     const dishes = [
+      { ...dish, name: "Steak", price: "2.00", state: "ready" as const, cancelledQuantity: 1 },
       {
         ...dish,
-        lineId: "Steak",
-        name: "Steak",
-        price: "2.00",
-        state: "ready" as const,
-        cancelledQuantity: 1,
-      },
-      {
-        ...dish,
-        lineId: "Soup",
         name: "Soup",
         setMenu: null,
         price: "6.00",

@@ -10,15 +10,8 @@ async function draw(options: Partial<Parameters<typeof portionRow>[0]> = {}) {
   const leaked = vi.fn();
   host.addEventListener("wt-change", leaked);
   const template = portionRow({
-    name: "Water",
-    label: "Water × 6",
-    amount: "€18.00",
-    details: ["Cold", "Large"],
-    units: 0,
-    remaining: 6,
-    busy: false,
-    wholeFirst: false,
-    portionLabel: "Paying for",
+    ...{ name: "Water", label: "Water × 6", amount: "€18.00", details: ["Cold", "Large"] },
+    ...{ units: 0, remaining: 6, busy: false, wholeFirst: false, portionLabel: "Paying for" },
     formatCount: (value, max) => `${value} of ${max}`,
     decreaseLabel: (name) => "Fewer " + name,
     increaseLabel: (name) => "More " + name,

@@ -16,14 +16,8 @@ const soup = {
   state: "served",
 } as const;
 const meat = { ...soup, lineId: "meat", name: "Steak", price: "3.00" };
-const water = {
-  ...soup,
-  lineId: "water",
-  name: "Water",
-  price: "35.00",
-  setMenu: null,
-  mine: false,
-};
+const drink = { ...soup, setMenu: null, mine: false };
+const water = { ...drink, lineId: "water", name: "Water", price: "35.00" };
 const bill = {
   discount: "10.00",
   total: "40.00",
@@ -35,10 +29,7 @@ const bill = {
 const picks = (counts: Record<string, number>) => new Map(Object.entries(counts));
 
 it("counts a set across courses once and keeps its discounted price even above the balance", () => {
-  const lines = [
-    { lineId: "soup", quantity: 1 },
-    { lineId: "meat", quantity: 1 },
-  ];
+  const lines = ["soup", "meat"].map((lineId) => ({ lineId, quantity: 1 }));
   expect(chosenDishes(bill)).toEqual({ what: { kind: "dishes", lines }, toBill: "12.00" });
   expect(chosenDishes(bill, new Map([["lunch", 1]]))).toEqual(chosenDishes(bill));
   expect(chosenDishes(bill, picks({ water: 1, lunch: 1 }))).toEqual({
@@ -49,13 +40,9 @@ it("counts a set across courses once and keeps its discounted price even above t
 
 it("drops taken lines on refresh and keeps measured dishes whole", () => {
   const byWeight = { ...water, lineId: "fish", unit: "kg", quantity: 0.45, price: "10.00" };
-  const changed = {
-    ...bill,
-    courses: [{ dishes: [byWeight, water, { ...meat, money: "being_paid" as const }] }],
-    total: "45.00",
-    discount: "0.00",
-    owed: "45.00",
-  };
+  const dishes = [byWeight, water, { ...meat, money: "being_paid" as const }];
+  const sums = { total: "45.00", discount: "0.00", owed: "45.00" };
+  const changed = { ...bill, courses: [{ dishes }], ...sums };
   expect(chosenDishes(changed)).toBeNull();
   expect(chosenDishes(changed, picks({ lunch: 1, fish: 1 }))).toEqual({
     what: { kind: "dishes", lines: [{ lineId: "fish", quantity: 0.45 }] },
@@ -91,13 +78,13 @@ it("shows one pick for a set across courses, keeps pending dishes and omits paid
 
 type Row = Parameters<typeof guestDishRow>[0];
 let count = 0;
-async function draw(row: Row, units = 0, { locale = "en", discount = "0.00" } = {}) {
+async function draw(row: Row, units = 0, { locale = "en" } = {}) {
   count = 0;
   const host = document.createElement("div");
   document.body.append(host);
   onTestFinished(() => host.remove());
   const words = guestMenuWords(locale, "en");
-  const drawn = guestDishRow(row, units, words, (value) => (count = value), discount);
+  const drawn = guestDishRow(row, units, words, (value) => (count = value));
   render(drawn, host);
   const rows = [...host.querySelectorAll("wt-dish-pick-row")];
   await Promise.all(rows.map((each) => each.updateComplete));
@@ -110,7 +97,8 @@ it("starts with one of six drinks ordered elsewhere and hides uncertain portion 
   tick((await draw(six))[0]!).click();
   expect(count).toBe(1);
   expect((await draw(six, 1))[0]!.portionAmount).toBe("€3.00");
-  expect((await draw(six, 1, { discount: "1.00" }))[0]!.portionAmount).toBe("");
+  const cheaper = { ...six, group: { ...six.group, discounted: true as const } };
+  expect((await draw(cheaper, 1))[0]!.portionAmount).toBe("");
 });
 
 it("starts with every portion of the guest's own dish and locks a pending dish", async () => {
