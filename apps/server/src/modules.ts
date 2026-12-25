@@ -6,6 +6,7 @@ import type {
   AlertEventClaim,
   AlertSource,
   BookingPayments,
+  CustomerBookings,
   FloorAnnotator,
   ModulePermission,
   ModuleSearchSource,
@@ -30,6 +31,12 @@ export function enabledBookingPayments(
   modules: readonly WaitronModule[],
 ): readonly BookingPayments[] {
   return modules.flatMap((m) => (m.bookingPayments ? [m.bookingPayments] : []));
+}
+
+export function enabledCustomerBookings(
+  modules: readonly WaitronModule[],
+): CustomerBookings | undefined {
+  return modules.find((m) => m.customerBookings)?.customerBookings;
 }
 
 export function enabledTableRemovals(modules: readonly WaitronModule[]): readonly TableRemoval[] {

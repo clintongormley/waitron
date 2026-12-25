@@ -23,6 +23,7 @@ import { startManagementSession } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { stringToCents } from "@waitron/shared";
 import { mintSelfSignedServerCert } from "./self-signed-cert.js";
+import { BOOKINGS_CUSTOMERS } from "@waitron/bookings";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { TradingContext } from "./trading-context.js";
@@ -369,6 +370,7 @@ it.each(["mirror", "primary"] as const)(
       expect(observed.cfg).toMatchObject({ nodeId: NODE });
       expect(observed.orders?.cfg).toStrictEqual({ nodeId: mode === "mirror" ? originNode : NODE });
       expect(observed.orders?.tradingContext).toBe(observed.cfg);
+      expect(observed.orders?.customerBookings).toBe(BOOKINGS_CUSTOMERS);
       expect(observed.customers?.tradingContext).toBe(observed.cfg);
       if (mode === "mirror") {
         const write = await fetch(`${base}/management-api/menus`, {

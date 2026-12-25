@@ -15,6 +15,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
+import type { CustomerBookings } from "@waitron/module";
 import { currentBusinessDay } from "@waitron/reporting";
 import { authorizeManager, resolveManagementSession, holds } from "@waitron/identity";
 import {
@@ -148,6 +149,8 @@ export interface OrdersApiDeps {
   deviceChooserEnabled?: boolean;
   /** Whether a mail transport is set up to email invoices. */
   invoiceEmailAvailable: () => Promise<boolean>;
+  /** Absent while no enabled module takes bookings. */
+  customerBookings?: CustomerBookings;
 }
 
 export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): void {
@@ -260,6 +263,7 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
             scope,
             transport,
             holds(authority, "report.export"),
+            holds(authority, "booking.manage") ? deps.customerBookings : undefined,
           );
           const reference = ({ number, saleId, issuedAt }: OrderInvoiceReference) => ({
             number,

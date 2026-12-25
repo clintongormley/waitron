@@ -159,6 +159,7 @@ import {
   ALL_MODULES,
   ALL_MODULE_PERMISSIONS,
   enabledBookingPayments,
+  enabledCustomerBookings,
   enabledFloorAnnotators,
   enabledStaffNoticeSources,
   enabledSearchSources,
@@ -3084,6 +3085,7 @@ async function bootServer(
       devMode: config.devMode,
       deviceChooserEnabled,
       invoiceEmailAvailable: paidMail.invoiceEmailAvailable,
+      customerBookings: enabledCustomerBookings(enabledAtStart),
     },
     log,
   );

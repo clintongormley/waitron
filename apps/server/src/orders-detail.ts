@@ -1,6 +1,7 @@
 import { customerColumns, formatInvoiceNumber, storedCounterparty } from "@waitron/core";
 import { sameCustomer } from "@waitron/country-packs";
 import type { RecipientIdentifierType } from "@waitron/country";
+import type { CustomerBookings } from "@waitron/module";
 import {
   receivedBeforeTip,
   type Transaction,
@@ -55,6 +56,7 @@ import {
   staffUnitColumns,
   type StaffUnit,
 } from "./staff-unit-names.js";
+import { readOrderGuest, type OrderGuest } from "./order-guest.js";
 import { type OrderRow, type OrderListFilter, listOrders } from "./orders-list.js";
 import "./errors.js";
 
@@ -177,6 +179,7 @@ export interface OrderInvoicePdfDownload {
 
 export interface OrderDetail {
   row: OrderRow;
+  guest: OrderGuest;
   lines: OrderLine[];
   /** An open bill's pending discounts, which its lines' totals do not yet take off. */
   discounts: PendingDiscountView[];
@@ -216,11 +219,14 @@ export async function readOrderDetail(
   scope: OrderListFilter["scope"],
   emailTransport: boolean,
   includeInvoiceRecipientEmail = false,
+  /** Given only for somebody who holds the bookings permission. */
+  bookings?: CustomerBookings,
 ): Promise<OrderDetail> {
   const off = await readPendingOff(tx, { bills: [id] });
   const row = await readVisibleOrder(tx, id, scope, off);
   return {
     row,
+    guest: row.kind === "bill" ? await readOrderGuest(tx, id, bookings) : {},
     lines: row.kind === "bill" ? await readBillLines(tx, id) : await readSaleLines(tx, id),
     discounts: row.kind === "bill" ? off.discountsOf(id) : [],
     invoices: row.saleId === null ? [] : await readInvoices(tx, row.saleId),

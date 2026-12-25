@@ -18,8 +18,11 @@ import { seriesId as brandSeriesId } from "@waitron/shared";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode } from "@waitron/db/testing/seed.js";
+import { bookings } from "@waitron/bookings";
+import { guestOf } from "./testing/customer-search.js";
 import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import { seatedWith, send } from "./testing/bill-venue.js";
+import { ALL_MODULES, enabledCustomerBookings } from "./modules.js";
 import { mountOrdersApi } from "./orders-api.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
 import { seedReissuedReceipt } from "./testing/reissued-receipt.js";
@@ -306,6 +309,113 @@ describe("Orders routes", () => {
       status: 200,
       json: { staff: expect.arrayContaining([{ id: person!.id, name: "Paul" }]) },
     });
+  });
+
+  it("names who booked, only with the bookings permission", async () => {
+    const billId = await parked(venue, "Small beer");
+    const guestAt = async (cookie: string) => {
+      const answer = await get(cookie, `/${billId}`);
+      expect(answer.status).toBe(200);
+      return answer.json.guest;
+    };
+    expect(await guestAt(venue.adminDashboard)).toEqual({});
+    await withTransaction(venue.db, (tx) =>
+      tx.insert(bookings).values({
+        bookingDate: "2027-01-08",
+        bookingTime: "21:00:00",
+        partySize: 4,
+        contactName: "Bo Li",
+        contactPhone: "612 345 678",
+        notes: "Allergic to nuts",
+        tabId: billId,
+        status: "seated",
+        createdBy: venue.adminId,
+      }),
+    );
+    const booking = {
+      contactName: "Bo Li",
+      contactPhone: "612 345 678",
+      partySize: 4,
+      bookingDate: "2027-01-08",
+      bookingTime: "21:00:00",
+    };
+    // A booking cancelled after its guests sat down keeps its order, and still says who booked.
+    for (const status of ["seated", "completed", "cancelled", "no_show"] as const) {
+      await withTransaction(venue.db, (tx) =>
+        tx.update(bookings).set({ status }).where(eq(bookings.tabId, billId)),
+      );
+      expect(await guestAt(venue.adminDashboard)).toEqual({ booking: { ...booking, status } });
+    }
+    expect(await guestAt(venue.supervisorDashboard)).toEqual({});
+    expect(await guestAt(venue.staffDashboard)).toEqual({});
+  });
+
+  it("says nothing of a booking while Bookings is switched off", async () => {
+    expect(
+      enabledCustomerBookings(ALL_MODULES.filter(({ name }) => name !== "bookings")),
+    ).toBeUndefined();
+    const billId = await parked(venue, "Small beer");
+    await withTransaction(venue.db, (tx) =>
+      tx.insert(bookings).values({
+        bookingDate: "2027-01-08",
+        bookingTime: "21:00:00",
+        partySize: 4,
+        contactName: "Bo Li",
+        tabId: billId,
+        status: "seated",
+        createdBy: venue.adminId,
+      }),
+    );
+    const app = new Hono();
+    mountOrdersApi(
+      app,
+      {
+        db: venue.db,
+        backend: venue.backend,
+        cfg: { nodeId: venue.cfg.nodeId },
+        tradingContext: venue.cfg,
+        invoiceEmailAvailable: () => Promise.resolve(false),
+      },
+      () => {},
+    );
+    const path = `/management-api/orders/${billId}`;
+    const answer = await send(app, venue.adminDashboard, "GET", path);
+    expect(answer).toMatchObject({ status: 200, json: { guest: {} } });
+    expect(answer.json.guest).toEqual({});
+  });
+
+  it("names who collects an online order, to whoever may open it", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-01-01T12:00:00.000Z"));
+    let earlier: string;
+    try {
+      earlier = await placedIssuedBill(venue, "Small beer");
+      expect((await collect(venue, earlier, "3.00")).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+    const open = await parked(venue, "Small beer");
+    await withTransaction(venue.db, async (tx) => {
+      for (const id of [earlier, open]) await guestOf(tx, id, "Marta Ruiz", "marta@example.org");
+    });
+    const guest = {
+      collection: {
+        name: "Marta Ruiz",
+        email: "marta@example.org",
+        wantedAt: "2026-12-23T12:30:00.000Z",
+      },
+    };
+    expect((await get(venue.staffDashboard, `/${open}`)).json.guest).toEqual(guest);
+    expect((await get(venue.supervisorDashboard, `/${earlier}`)).json.guest).toEqual(guest);
+    expect(await get(venue.staffDashboard, `/${earlier}`)).toEqual({
+      status: 404,
+      json: { code: "working_order.not_found", params: { workingOrderId: earlier } },
+    });
+  });
+
+  it("names nobody on a sale without an order", async () => {
+    const sale = await billlessSale(venue);
+    expect((await get(venue.adminDashboard, `/${sale}`)).json.guest).toEqual({});
   });
 
   it("reads a departed, part credited, collected bill's parts", async () => {
