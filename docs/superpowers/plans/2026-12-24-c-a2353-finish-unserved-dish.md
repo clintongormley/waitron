@@ -84,6 +84,14 @@ One check from #7098 changed, as "Outcome" and "Route" step 1 require: an advanc
 - **After the first of two refunds** the Finish sheet opens with the sentence that says the first is recorded.
 - **#7136** landed: it took collection at the counter out of Finish. The rebase keeps that.
 
+**The third fiscal read** (`receipts/a2353/fiscal-read-3.md`) found two roads the first of these missed: moving a dish off a reopened bill after goodwill, and goodwill larger than the bill's own receipt, where the booking's payment read 0.00. One rule now covers both, in `refuseBelowAdvances`:
+
+- **An edit of a reopened bill holding a booking's payment is refused when the bill would be overpaid by more than its other payments can still give back.** It applies to moves as well as to Finish and discounts, and answers `advance.exceeds_bill` with what the bill would come to. It does not use the goodwill figure, which also contains the payments' reversed deductions once goodwill is larger than the bill's own receipt.
+- The amount named can be below zero, when the dishes left are worth less than what was already given back.
+- A throwaway script ran 700 random bills (seeds 1 to 700; bookings, goodwill above and below the own receipt, moves, one to four reopenings). With the rule, 1,943 closes, none stuck, and money kept equal to money declared each time. The same bills on `3ac7219336` gave 57 stuck or unequal. At each bill's first difference, 36 edits were newly refused, and each of those bills ended stuck or unequal on `3ac7219336`.
+
+**Not done on the till:** a move, a cancelled dish or a discount refused this way still shows "Request unsuccessful, please try again." instead of the booking sentence. On an ordinary bill, the red booking sentence at Finish stays after staff change an answer.
+
 **Left open:** with no printer, the till offers only the bill's own corrected receipt, not the payment on account's (`docs/backlog/fiscal.md`, the entry on receipts that must be printed or emailed).
 
 ## If something fails
@@ -151,7 +159,7 @@ On the till, against made-up box answers: 7.80 offered, one Refund press and the
 - After a refused filing, pressing Finish by hand says "A bill for this table is still unpaid." until the box files. That is today's sentence for any open bill (question 3).
 - While a card refund has no answer, the sheet shows Refund and Keep greyed.
 - A device that may not refund to a card still offers less at Finish than the bill is over, as today.
-- A booking payment larger than what was served, less anything already given back, still blocks Finish.
+- A booking payment larger than what was served, less anything already given back, still blocks Finish, and on a reopened bill a move or a discount too.
 - A refund from one of several payments on account can leave one or two cents between base and VAT on the bill's own receipt. If the bill is reopened later, the next close by print then files one correction of 0.00 that puts them right, even with nothing changed.
 
 ## Decided by the watcher, 24 December 12:02 (plan cleared; `receipts/a2353/watcher-read.txt`)
@@ -162,9 +170,11 @@ On the till, against made-up box answers: 7.80 offered, one Refund press and the
 
 ## Landing: A2353 Finish table and payments on account
 
+The ranges below were raised on 25 December from 240-320 and 750-900 to what the branch is: 358 product lines and 999 test lines added against `7150c308f2`, with 19 guide lines besides.
+
 Land-check:
-product: 240-320
-tests: 750-900
+product: 340-400
+tests: 950-1000
 files:
 - apps/server/src/adjustments-apply.ts
 - apps/server/src/bill-advances.ts
