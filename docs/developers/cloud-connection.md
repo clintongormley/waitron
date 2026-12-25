@@ -344,17 +344,21 @@ published prices take effect after the reply's own calendar day.
 When the read fails, the screen clears the values it showed and says the details are not
 available. A 404 whose body carries Cloud's own code (`{"error":"not_found"}`) means this Cloud does
 not offer the read: the box answers `null` and the screen draws no section. Any other 404 is a
-failure. The section is also absent until the first answer, and a failure after a `null` does not
-bring it back. **Emergency start in Cloud** follows the same rules, and its `null` also drops the
-emergency facts the box remembered in memory. With both sections absent, **Open Cloud account** stands
-beside **Refresh status** instead. The signing vector is `apps/server/test/billing-display-vector.json`, a copy of the
+failure. [Cloud's code at db78a9556](https://github.com/waitron-io/waitron-cloud/blob/db78a9556/packages/account-http/src/installations.ts)
+answers that way for an installation route it does not have, emergency start among them; there, a Cloud
+without a billing display answers 503, a failure. The section is also absent until the first answer or
+failure, and a failure after a `null` does not bring it back. **Emergency start in Cloud** treats a
+404 and its first read the same way. When Cloud has said it offers neither, **Open Cloud account**
+stands beside **Refresh status** instead. The signing vector is `apps/server/test/billing-display-vector.json`, a copy of the
 contract's.
 
 ## Emergency entrance facts
 
 The box saves the emergency address, whether the entrance is open and the reply's `asOf`
 in `cloud/connection.json`, tied to its registration and management origin. Emergency refresh replaces them
-when the address or open state changes; lifecycle saves retain them. The saved time prevents an older reply replacing those
+when the address or open state changes; lifecycle saves retain them.
+A `null` answer (Cloud does not offer emergency start) removes them, so a till's next setup read no longer
+offers the entrance; an `unavailable` answer or a failed read keeps them. The saved time prevents an older reply replacing those
 facts after restart. Prices are not saved; the dashboard still needs
 Cloud after restart. The minute worker refreshes emergency facts separately from other services.
 
@@ -373,7 +377,9 @@ navigation to an explicit Open here. Cloud's display endpoint and hosting are st
 before a real venue receives an open entrance; this path starts no venue itself.
 
 Unchanged facts take no write turn. Changed facts take the existing shared turn only to recheck
-registration and save; its wait for that turn honours caller cancellation. Those short writes can still cause
+registration and save; its wait for that turn honours caller cancellation.
+Removing them after a `null` answer does not wait: if the turn is busy or the write fails, the saved facts stay until
+the next read that answers `null`. It goes ahead even when every caller has left. Those short writes can still cause
 `cloud.busy` for another Cloud action. An optional file-write failure does not reject the live Cloud facts; the projection continues to follow the stored hints. Emergency read failures use `cloud.emergency_read_failed`
 (`info` for unavailable Cloud), separate from connection-refresh failures; local warm-up and optional-write failures
 use `cloud.emergency_state_failed`.

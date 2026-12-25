@@ -424,7 +424,7 @@ export class CloudServicesScreen extends LitElement {
   get #billingFailure() {
     return this.#billingQueries.failure("getCloudBilling");
   }
-  #billingWatched = false;
+  #billingKey: string | undefined;
   // Its own controller, so a billing failure never becomes the status read's `readError`.
   readonly #billingQueries = new QueryController(
     this,
@@ -448,10 +448,15 @@ export class CloudServicesScreen extends LitElement {
   readonly #peopleRead = new FirstListRead(
     this,
     () =>
-      !!this.#emergencyKey && this.canManageEmergency && !this.emergencyPeople && !this.peopleError,
+      !!this.#emergencyKey &&
+      this.emergency !== null &&
+      this.canManageEmergency &&
+      !this.emergencyPeople &&
+      !this.peopleError,
   );
   #detailNotice(name?: "status" | "recovery" | "billing" | "emergency" | "people") {
-    const key = this.#emergencyKey;
+    const key = this.#emergencyKey,
+      billingKey = this.#billingKey;
     const reads = {
       status: [this.readError, t("cloud.status_load_error"), () => this.#watchStatus()],
       recovery: [
@@ -459,7 +464,11 @@ export class CloudServicesScreen extends LitElement {
         t("cloud.recovery_load_error"),
         () => this.#loadRecovery(),
       ],
-      billing: [this.#billingFailure, t("cloud.billing_load_error"), () => this.#loadBilling()],
+      billing: [
+        this.#billingFailure,
+        t("cloud.billing_load_error"),
+        () => billingKey && this.#loadBilling(billingKey),
+      ],
       emergency: [
         this.#emergencyFailure,
         t("cloud.emergency_load_error"),
@@ -485,10 +494,13 @@ export class CloudServicesScreen extends LitElement {
       name === "recovery" && this.recoveryBusy,
     );
   }
-  #stopEmergency() {
+  #stopPeople() {
     this.emergencyPeople = undefined;
     this.peopleError = undefined;
     this.#peopleQueries.release("getCloudEmergencyPeople");
+  }
+  #stopEmergency() {
+    this.#stopPeople();
     this.#emergencyQueries.release("getCloudEmergency");
     this.#emergencyKey = undefined;
     this.emergency = undefined;
@@ -525,6 +537,8 @@ export class CloudServicesScreen extends LitElement {
     return this.#emergencyQueries
       .watch("getCloudEmergency", { ...query, key: `${query.key}:${key}` }, (value) => {
         if (key !== this.#emergencyKey) return;
+        if (value === null) this.#stopPeople();
+        else if (this.emergency === null && this.canManageEmergency) void this.#loadPeople(key);
         this.emergency = value;
       })
       .catch(() => undefined);
@@ -593,26 +607,32 @@ export class CloudServicesScreen extends LitElement {
       this.#recoveryKey = key;
     }
     this.#watchEmergency();
-    // Watched once while billing applies: `watch` would replace the slot and read again. A
-    // detached screen's last update must not start a watch nobody releases.
-    if (!this.isConnected || readsBilling(this.status) === this.#billingWatched) return;
-    if (this.#billingWatched) {
-      this.#stopBilling();
-      return;
-    }
-    this.#billingWatched = true;
-    void this.#loadBilling();
+    this.#watchBilling();
   }
-  #loadBilling() {
+  #watchBilling() {
+    // A detached screen's last update must not start a watch nobody releases.
+    if (!this.isConnected) return;
+    // An unchanged key returns early: `watch` would replace the slot and read again.
+    const key = readsBilling(this.status)
+      ? JSON.stringify(this.status?.registration ?? null)
+      : undefined;
+    if (key === this.#billingKey) return;
+    this.#stopBilling();
+    if (key === undefined) return;
+    this.#billingKey = key;
+    void this.#loadBilling(key);
+  }
+  #loadBilling(key: string) {
+    const query = dashboardQuery(this.api, "getCloudBilling", []);
     return this.#billingQueries
-      .watch("getCloudBilling", dashboardQuery(this.api, "getCloudBilling", []), (billing) => {
-        this.billing = billing;
+      .watch("getCloudBilling", { ...query, key: `${query.key}:${key}` }, (billing) => {
+        if (key === this.#billingKey) this.billing = billing;
       })
       .catch(() => undefined);
   }
   #stopBilling() {
     this.#billingQueries.release("getCloudBilling");
-    this.#billingWatched = false;
+    this.#billingKey = undefined;
     this.billing = undefined;
   }
   protected override updated() {
