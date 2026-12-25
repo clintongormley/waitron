@@ -423,6 +423,40 @@ describe("till-guest-bill", () => {
     expect(getComputedStyle(pill).backgroundColor).toBe("rgba(0, 0, 0, 0)");
   });
 
+  it("shows a weighed dish's amount and unit in the bill's language, with every name lined up", async () => {
+    await page.viewport(390, 844);
+    try {
+      const kg = { unitPrecision: 3, unitName: { es: "kg" }, hardwareUnit: "kg" as const };
+      const lines = [
+        burger,
+        { ...burger, ...kg, id: "bass", lineNo: 2, customerName: "Sea bass", quantity: "1.250" },
+        { ...burger, ...kg, id: "ham", lineNo: 3, customerName: "Ham", quantity: "0.200" },
+        { ...burger, id: "half", lineNo: 4, unitPrecision: 1, quantity: "0.500" },
+      ];
+      const el = await mount(view({ lines, discounts: [], language: "es-ES" }));
+      const rows = [...root(el).querySelectorAll("[data-guest-row]")].map((row) => [
+        ...row.children,
+      ]);
+      expect(rows.map(([amount]) => amount!.textContent)).toEqual(["1", "1,25 kg", "200 g", "0,5"]);
+      const starts = rows.map(([, name]) => name!.getBoundingClientRect().left);
+      expect(new Set(starts).size).toBe(1);
+      const ends = rows.map(([, , price]) => {
+        const words = document.createRange();
+        words.selectNodeContents(price!);
+        return Math.round(words.getBoundingClientRect().right);
+      });
+      expect(new Set(ends).size).toBe(1);
+      for (const [amount] of rows) {
+        const words = document.createRange();
+        words.selectNodeContents(amount!);
+        expect(words.getBoundingClientRect().right).toBeLessThan(starts[0]!);
+        expect(words.getClientRects()).toHaveLength(1);
+      }
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  });
+
   it("starts each dish's name where the quantity column ends, with the price kept clear of a long name", async () => {
     await page.viewport(390, 844);
     try {

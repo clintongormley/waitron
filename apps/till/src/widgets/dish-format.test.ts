@@ -13,6 +13,7 @@ import {
   kitchenExtraLabel,
   quantityText,
   reopenUnservedText,
+  unservedDishText,
   sentDishText,
   sentExtraText,
   sentQuantityText,
@@ -48,6 +49,17 @@ it("names two unserved dishes in the plural even when they share one row", () =>
   expect(reopenUnservedText([{ dishName: "Beer", quantity: "2.000" }])).toBe(
     "This bill cannot be reopened because these dishes are not marked served: Beer\u00a0×\u00a02.",
   );
+});
+
+it("names an unserved weighed dish with its amount in grams", () => {
+  const ham = {
+    dishName: "Ham",
+    quantity: "0.200",
+    unitName: { en: "kg" },
+    hardwareUnit: "kg" as const,
+  };
+  expect(unservedDishText(ham)).toBe("Ham\u00a0200\u00a0g");
+  expect(reopenUnservedText([ham])).toContain("Ham\u00a0200\u00a0g");
 });
 
 it("keeps a stored receipt name in a language the venue has since disabled", () => {

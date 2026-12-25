@@ -2,6 +2,7 @@ import { takesExtras, type ExtrasUnit } from "@waitron/menu/src/unit-extras.js";
 import { and, eq, inArray, isNotNull, sql } from "drizzle-orm";
 import { units, workingOrderLines, type Transaction } from "@waitron/db";
 import { EACH_UNIT_ID, readContentLanguages, readSavedContentLanguages } from "@waitron/menu";
+import { isCountedInEach } from "@waitron/orders-sales/receipt-figures.js";
 import { unitPresentation } from "@waitron/menu/src/unit-presentation.js";
 import { FALLBACK_LOCALE, resolveEnabledContentText, type HardwareUnit } from "@waitron/shared";
 
@@ -115,6 +116,16 @@ export async function draftDishUnits(tx: Transaction) {
 
 export function pricedDishUnit(line: Parameters<typeof staffDishUnit>[0]): Partial<StaffUnit> {
   return staffDishUnit(line) ?? {};
+}
+
+/** A receipt line's unit; it keeps no mark of a sale in Each, so its words are read. */
+export function filedLineUnit(
+  line: Pick<StaffLine, "unitName" | "hardwareUnit">,
+  quantity: string,
+): Partial<StaffUnit> {
+  return line.unitName === null || isCountedInEach(line.unitName, quantity)
+    ? {}
+    : { unitName: line.unitName, ...unitCode(line.hardwareUnit) };
 }
 
 export async function readStaffDishUnits(tx: Transaction, lines: readonly StaffLine[]) {

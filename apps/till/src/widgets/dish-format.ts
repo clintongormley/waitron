@@ -40,8 +40,8 @@ export interface DishUnit {
 }
 
 /** Pass the whole line: its words alone also typecheck here, and then show no unit. */
-export function quantityText(quantity: string, dish?: DishUnit): string {
-  const read = readable(quantity, dish);
+export function quantityText(quantity: string, dish?: DishUnit, locale?: string): string {
+  const read = readable(quantity, dish, locale);
   return `${read.amount}${read.unit === "" ? "" : ` ${read.unit}`}`;
 }
 
@@ -63,11 +63,11 @@ export function stationWorkLabel(thousandths: number): string {
     : fill(t("station.to_make"), { n: quantityText(thousandthsToDecimal(thousandths)) });
 }
 
-function readable(stored: string, dish?: DishUnit) {
+function readable(stored: string, dish?: DishUnit, locale = currentLocale()) {
   const { quantity, unit } = readableQuantity(stored, dish?.hardwareUnit);
   return {
-    amount: formatDecimalInput(trimQuantity(quantity), currentLocale()),
-    unit: unit ?? (dish?.unitName ? snapshotDescriptionFor(dish.unitName, "") : ""),
+    amount: formatDecimalInput(trimQuantity(quantity), locale),
+    unit: unit ?? (dish?.unitName ? snapshotDescriptionFor(dish.unitName, "", locale) : ""),
   };
 }
 
@@ -112,13 +112,13 @@ export function draftDishText(name: string, line: Pick<OrderLine, "product" | "q
   return dishQuantityText(name, line.quantity, draftUnit(line.product));
 }
 
-export function unservedDishText(dish: { dishName: string; quantity: string }): string {
-  return dishQuantityText(dish.dishName, dish.quantity);
+type NamedDish = DishUnit & { dishName: string; quantity: string };
+
+export function unservedDishText(dish: NamedDish): string {
+  return dishQuantityText(dish.dishName, dish.quantity, dish);
 }
 
-export function reopenUnservedText(
-  dishes: readonly { dishName: string; quantity: string }[],
-): string {
+export function reopenUnservedText(dishes: readonly NamedDish[]): string {
   if (dishes.length === 0) return t("split.unserved");
   const single =
     dishes.length === 1 && compareDecimal(decimal(dishes[0]!.quantity), decimal("1")) === 0;

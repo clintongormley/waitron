@@ -1,7 +1,6 @@
 import { customerColumns, formatInvoiceNumber, storedCounterparty } from "@waitron/core";
 import { sameCustomer } from "@waitron/country-packs";
 import type { RecipientIdentifierType } from "@waitron/country";
-import { isCountedInEach } from "@waitron/orders-sales/receipt-figures.js";
 import {
   receivedBeforeTip,
   type Transaction,
@@ -51,9 +50,9 @@ import { cancellingIds } from "./corrective-to-zero.js";
 import { invoiceTypeSql } from "./invoice-typing.js";
 import { VENUE_SERVICE } from "./modules.js";
 import {
+  filedLineUnit,
   readStaffDishUnits,
   staffUnitColumns,
-  unitCode,
   type StaffUnit,
 } from "./staff-unit-names.js";
 import { type OrderRow, type OrderListFilter, listOrders } from "./orders-list.js";
@@ -477,9 +476,7 @@ async function readSaleLines(tx: Transaction, saleId: string): Promise<OrderLine
       name: line.name,
       variantName: line.variantName,
       quantity,
-      ...(line.unitName === null || isCountedInEach(line.unitName, quantity)
-        ? {}
-        : { unitName: line.unitName, ...unitCode(line.hardwareUnit) }),
+      ...filedLineUnit(line, quantity),
       total: centsToDecimal(line.gross ?? line.total),
       listUnitPrice: null,
       creditedTo: null,

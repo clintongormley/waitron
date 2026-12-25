@@ -9,7 +9,14 @@ import { approvalStep, approvalStepStyles, leaveApproval } from "./approval-step
 import { voidReasons } from "./reason-picker.js";
 import { firstReadNotice, fieldLoading, firstReadNoticeStyles } from "./first-read-notice.js";
 import { failedTillRead, type FailedReadView } from "../state/first-read.js";
-import { addDecimal, compareDecimal, decimal, formatMoney } from "@waitron/shared";
+import {
+  addDecimal,
+  compareDecimal,
+  decimal,
+  formatMoney,
+  thousandthsToDecimal,
+} from "@waitron/shared";
+import { dishThousandths } from "../state/kitchen-overview.js";
 import {
   baseStyles,
   draftScopeFor,
@@ -592,15 +599,13 @@ export class TillFinishTableDialog extends LitElement {
   }
   override render() {
     const heading = (rows: UnservedDish[]) => {
-      const count = rows.reduce((sum, row) => addDecimal(sum, decimal(row.quantity)), decimal("0"));
-      return fill(
-        t(
-          compareDecimal(count, decimal("1")) === 0
-            ? "finish_table.unserved_one"
-            : "finish_table.unserved",
-        ),
-        { n: quantityText(count) },
+      const count = rows.reduce(
+        (sum, row) => sum + dishThousandths(row.quantity, row.unitName, false),
+        0,
       );
+      return fill(t(count === 1000 ? "finish_table.unserved_one" : "finish_table.unserved"), {
+        n: quantityText(thousandthsToDecimal(count)),
+      });
     };
     const total = this.#refundTotal();
     const serverField = this.refusalCleared ? null : this.refusalField;

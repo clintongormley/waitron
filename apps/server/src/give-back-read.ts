@@ -18,6 +18,7 @@ import {
 import { refusePlainRefundOfAdvance } from "./advance-taken-off.js";
 import { readBillBalance, type BillBalance } from "./bill-balance.js";
 import type { RefundProviderFor } from "./bill-refunds.js";
+import { filedLineUnit, type StaffUnit } from "./staff-unit-names.js";
 import { cancelsAndFreeByLine, correctionTargetLines } from "./cancelled-lines.js";
 import { closedBillMoney } from "./closed-bill-money.js";
 import { assertTakesTender, type DeviceBinding } from "./device-session.js";
@@ -53,7 +54,7 @@ export interface Availability {
 
 export type GiveBackPurpose = "dishes" | "goodwill" | "extra";
 
-export interface GiveBackLine extends Availability {
+export interface GiveBackLine extends Availability, Partial<StaffUnit> {
   id: string;
   descriptions: Record<string, string>;
   optionLabels?: string[];
@@ -691,11 +692,13 @@ export async function readFacts(
     const optionLabels = line.optionSnapshots
       ?.map(({ labelName }) => Object.values(labelName)[0] ?? "")
       .filter(Boolean);
+    const quantity = thousandthsToDecimal(line.quantity);
     const view = {
       id: line.id,
       descriptions: line.descriptions,
       ...(optionLabels?.length ? { optionLabels } : {}),
-      quantity: thousandthsToDecimal(line.quantity),
+      quantity,
+      ...filedLineUnit(line, quantity),
       gross: centsToDecimal(line.lineGross ?? 0),
       left: centsToDecimal(left),
       cancelled:

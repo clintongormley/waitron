@@ -59,7 +59,7 @@ export interface GuestBillDiscount {
   takes: string;
 }
 
-export interface GuestBillRow {
+export interface GuestBillRow extends Pick<TabLine, "unitName" | "hardwareUnit"> {
   id: string;
   quantity: string;
   name: string;
@@ -187,6 +187,8 @@ export function guestBillView(source: GuestBillSource): GuestBillView {
       {
         id: first.id,
         quantity: trimQuantity(sumDecimals(group.map((dish) => decimal(dish.quantity)))),
+        unitName: first.unitName,
+        hardwareUnit: first.hardwareUnit,
         name: first.customerName,
         price: total,
         surcharge: inSetMenu && above(tabLineGross(first)),

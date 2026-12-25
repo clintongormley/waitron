@@ -43,6 +43,7 @@ import {
   guestTipShown,
   type CustomGuestTip,
 } from "../state/guest-tip.js";
+import { quantityText } from "./dish-format.js";
 import { AmountFeedback } from "./till-amount-entry.js";
 import { PanelKeysFit, compactKeys } from "./compact-keys.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
@@ -127,18 +128,32 @@ export class TillGuestBill extends LitElement {
         color: var(--wt-color-text-muted);
         text-wrap: pretty;
       }
+      .rows {
+        display: grid;
+        grid-template-columns:
+          minmax(calc(var(--wt-space-6) - var(--wt-space-1)), max-content)
+          minmax(0, 1fr) auto;
+      }
+      .rows > * {
+        grid-column: 1 / -1;
+      }
       .row,
       .discount {
         display: grid;
-        grid-template-columns: calc(var(--wt-space-6) - var(--wt-space-1)) minmax(0, 1fr) auto;
+        grid-template-columns: subgrid;
         padding: calc(var(--wt-space-2) + 1px) var(--wt-space-4);
         border-bottom: 1px solid var(--wt-color-border);
         background: var(--wt-color-surface);
         font-variant-numeric: tabular-nums;
       }
+      .row > :first-child {
+        padding-inline-end: var(--wt-space-2);
+        white-space: nowrap;
+      }
       .row > :last-child,
       .discount > :last-child {
         padding-inline-start: var(--wt-space-2);
+        text-align: end;
       }
       .row > :nth-child(2),
       .discount .label {
@@ -404,18 +419,20 @@ export class TillGuestBill extends LitElement {
     const namesLanguage = view.languages[0] ?? view.language;
     const labels = guestBillLabelsFor(language);
     return html`<div lang=${language}>
-      ${repeat(
-        view.rows,
-        (row) => row.id,
-        (row) =>
-          html`<div class="row" data-guest-row>
-              <span>${row.quantity}</span
-              ><span lang=${namesLanguage} data-guest-name>${row.name}</span
-              ><span>${row.surcharge ? "+" : ""}${formatMoney(row.price, language)}</span>
-            </div>
-            ${row.discounts.map((discount) => this.#discount(discount, language))}`,
-      )}
-      ${view.billDiscounts.map((discount) => this.#discount(discount, language))}
+      <div class="rows">
+        ${repeat(
+          view.rows,
+          (row) => row.id,
+          (row) =>
+            html`<div class="row" data-guest-row>
+                <span>${quantityText(row.quantity, row, language)}</span
+                ><span lang=${namesLanguage} data-guest-name>${row.name}</span
+                ><span>${row.surcharge ? "+" : ""}${formatMoney(row.price, language)}</span>
+              </div>
+              ${row.discounts.map((discount) => this.#discount(discount, language))}`,
+        )}
+        ${view.billDiscounts.map((discount) => this.#discount(discount, language))}
+      </div>
       ${this.#failed(language)}
       <div class="total" data-guest-total ?hidden=${view.failed}>
         <span>${labels.total}</span>
