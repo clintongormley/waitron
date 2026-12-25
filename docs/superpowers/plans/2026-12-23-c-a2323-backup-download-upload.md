@@ -74,27 +74,48 @@ Ran once: a throwaway 3.04 GB database, the box's own copy and packing code, one
 - **Proofs, each failing with its part removed:** a manager, an old sign-in, plain HTTP and another site are refused; works with backups on, off and never set up; a sale is saved while the copy runs; a disk one byte short is refused with nothing written and no old backup deleted; two presses make one file; one pressed during a scheduled run waits; two saves at once both finish and the file is still there; nothing is left after the hour, Cancel, Delete or a restart; a person who left the page sees the notice when preparing fails or the box restarts, and nobody else does; after a new master key the ready file is gone and the next one opens with the new key; Shut down stops a file being made and its own backup then runs; a headers-only request leaves no record; one record for each person and file; the file restores with the master key and not with another; the shutdown download's own tests pass unedited, except the limit's number.
 - **`Design rule change:`** Backups gets a Download a backup card.
 
+**25 December 2026, watcher:** PR 1 is split. 1a is the box's part: the file, the routes, the record and the email. 1b is the card, the notice and the guide, once the Backups layout (A2372) is chosen.
+
+### PR 1a: the box's part
+
 Land-check:
-product: 500-800
-tests: 550-900
+product: 450-700
+tests: 600-980
 files:
-- apps/server/src/backup-*.ts
-- apps/server/src/admin-shutdown*.ts
-- apps/server/src/setup-archive-upload.ts
-- apps/server/src/box-status.ts
+- apps/dashboard/src/i18n/alert-messages.ts
+- apps/server/src/admin-shutdown-d*.ts
+- apps/server/src/adopt.test.ts
+- apps/server/src/backup-download*.ts
+- apps/server/src/backup-master-key-check.route.test.ts
+- apps/server/src/backup-recovery-pack-api*.ts
+- apps/server/src/backup-supervisor*.ts
+- apps/server/src/backup-sweep.ts
+- apps/server/src/bank-account-mail.test.ts
+- apps/server/src/boot.backup-download.test.ts
 - apps/server/src/boot.ts
+- apps/server/src/box-alert-*.ts
+- apps/server/src/cloud-email.ts
 - apps/server/src/errors.ts
+- apps/server/src/i18n/box-emails.ts
+- apps/server/src/job-catalogue*.ts
 - apps/server/src/live-resources.ts
-- apps/server/src/job-catalogue.ts
-- apps/server/src/cloud-remote*.ts
-- apps/server/src/*.test.ts
-- apps/server/src/*mail*.ts
-- apps/server/src/i18n/*
-- apps/server/src/guide/*/backups.md
-- packages/db/src/activity-kinds*.ts
+- apps/server/src/manager-email-recipients.ts
+- apps/server/src/setup-archive-upload*.ts
+- packages/db/src/activity-kinds.ts
+- packages/handover/src/manifest.ts
 - packages/store/src/state-layout.ts
-- packages/diagnostics/src/path-patterns.ts
+- docs/backlog/box.md
+- docs/superpowers/plans/2026-12-23-c-a2323-backup-download-upload.md
+
+### PR 1b: the card, the notice and the guide
+
+Land-check:
+product: 150-350
+tests: 150-350
+files:
 - apps/dashboard/src/*
+- apps/server/src/guide/*/backups.md
+- apps/server/src/backup-download*
 - scripts/*.test.ts
 - docs/*
 
