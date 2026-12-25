@@ -19,7 +19,7 @@ import { classifyBand, conjunctionList, type StationColour } from "@waitron/shar
 import { clockTime, currentLocale, fill, t } from "../i18n/t.js";
 import { nutritionIconStyles } from "./nutrition-icons.js";
 import { kitchenCard, kitchenCardStyles, kitchenOrderNote } from "./kitchen-card.js";
-import { dishLine, dishLineParts, stationWorkLabel } from "./dish-format.js";
+import { dishLine, stationWorkLabel } from "./dish-format.js";
 import {
   type CourseSection,
   type KitchenCard,
@@ -38,6 +38,7 @@ import { overviewRows, rowsToMake } from "../state/kitchen-overview.js";
 import { type ColumnKey, type ColumnState, STATION_COLUMNS } from "../state/kitchen-columns.js";
 import { type BoardMeasure, columnsFit } from "../state/kitchen-board-fit.js";
 import {
+  cardQuantities,
   BoardWidth,
   columnHeading,
   dishAllergens,
@@ -46,6 +47,8 @@ import {
   heldPart,
   kitchenBoardStyles,
   kitchenDishName,
+  kitchenDishParts,
+  type KitchenDishParts,
   measureBoard,
   overviewList,
 } from "./kitchen-board-parts.js";
@@ -868,8 +871,10 @@ export class TillStationQueue extends LitElement {
       now,
       reducedMotion: this.reducedMotion,
       notes: card.orders.map((order) => kitchenOrderNote(order.kitchenNote, tag(order))),
-      quantities: sections.flatMap((section) =>
-        section.rows.map((members) => this.#dishParts(members[0]!, members.length).quantity),
+      quantities: cardQuantities(
+        sections.flatMap((section) =>
+          section.rows.map((members) => this.#dishParts(members[0]!, members.length)),
+        ),
       ),
       body: html`
         ${card.orders.map((order) => this.#printProblem(order, tag(order)))}
@@ -922,7 +927,7 @@ export class TillStationQueue extends LitElement {
     members: StationQueueItem[],
     steps: boolean,
     state: TemplateResult | typeof nothing,
-    parts: ReturnType<typeof dishLineParts>,
+    parts: KitchenDishParts,
   ): TemplateResult {
     const [item] = members as [StationQueueItem, ...StationQueueItem[]];
     const move = item.lastMove;
@@ -977,7 +982,7 @@ export class TillStationQueue extends LitElement {
 
   /** The name is the server-resolved kitchen label and is rendered as sent. */
   #dishParts(item: StationQueueItem, portions: number) {
-    return dishLineParts(
+    return kitchenDishParts(
       portions === 1 ? item : { ...item, quantity: String(portions) },
       item.name,
     );

@@ -21,11 +21,11 @@ import {
 } from "../state/pass-view.js";
 import { kitchenPortionKey, portionGroups } from "../state/portion-groups.js";
 import { nutritionIconStyles } from "./nutrition-icons.js";
-import { dishLineParts } from "./dish-format.js";
 import { groupName } from "./group-name.js";
 import { helpBadge, kitchenHelpStyles } from "./help-badge.js";
 import { kitchenDeviceHeader, type KitchenHeaderBoard } from "./kitchen-device-header.js";
 import {
+  cardQuantities,
   BoardWidth,
   columnHeading,
   dishAllergens,
@@ -34,6 +34,8 @@ import {
   heldPart,
   kitchenBoardStyles,
   kitchenDishName,
+  kitchenDishParts,
+  type KitchenDishParts,
   measureBoard,
   overviewList,
 } from "./kitchen-board-parts.js";
@@ -316,7 +318,7 @@ export class TillPassBoard extends LitElement {
     const dishes = this.#rowsOf(view).map((members) => {
       const row = members[0]!;
       const { item } = row;
-      const parts = dishLineParts(
+      const parts = kitchenDishParts(
         {
           quantity: members.length === 1 ? item.qty : String(members.length),
           unitName: item.unitName,
@@ -359,7 +361,7 @@ export class TillPassBoard extends LitElement {
           card.orders.length === 1 ? "" : ` #${order.orderNumber}`,
         ),
       ),
-      quantities: dishes.map(({ parts }) => parts.quantity),
+      quantities: cardQuantities(dishes.map(({ parts }) => parts)),
       body: html`<ul class="items">
         ${dishes.map(({ row, parts }) => this.#item(row, parts))}
       </ul>`,
@@ -377,7 +379,7 @@ export class TillPassBoard extends LitElement {
     });
   }
 
-  #item(view: ItemView, parts: ReturnType<typeof dishLineParts>): TemplateResult {
+  #item(view: ItemView, parts: KitchenDishParts): TemplateResult {
     const { item } = view;
     const held = item.phase === "held";
     return html`<li

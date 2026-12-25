@@ -402,6 +402,7 @@ files:
 - apps/till/src/widgets/items-paid.test.ts
 - apps/till/src/widgets/items-paid.ts
 - apps/till/src/widgets/items-pay.ts
+- apps/till/src/widgets/kitchen-board-parts.ts
 - apps/till/src/widgets/last-added.test.ts
 - apps/till/src/widgets/late-send-dialog.test.ts
 - apps/till/src/widgets/late-send-dialog.ts
@@ -416,10 +417,12 @@ files:
 - apps/till/src/widgets/portion-picker.test.ts
 - apps/till/src/widgets/portion-picker.ts
 - apps/till/src/widgets/row-text.test.ts
+- apps/till/src/widgets/row-text.ts
 - apps/till/src/widgets/sent-dish-sheet.ts
 - apps/till/src/widgets/set-menu-bill-view.test.ts
 - apps/till/src/widgets/set-menu-bill-view.ts
 - apps/till/src/widgets/station-queue.test.ts
+- apps/till/src/widgets/station-queue.ts
 - docs/backlog.md
 - docs/developers/design-system.md
 - docs/developers/products.md

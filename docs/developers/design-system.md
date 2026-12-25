@@ -2462,7 +2462,7 @@ On receipts and invoices, take the quantity and its unit from `quantityText` in
 portions. It calls `quantityForDisplay` for every other quantity.
 
 For kitchen dishes, `dishLine` writes a counted dish as `2 × Croquette` and a measured one as
-`500 g Pulpo` or `1.25 kg Pulpo`. A venue's own unit shows its word in the screen language. Pass `dishLineParts` to `kitchenDishName` on
+`500 g Pulpo` or `1.25 kg Pulpo`. A venue's own unit shows its word in the screen language. Pass `kitchenDishParts` to `kitchenDishName` on
 Station, Pass and Pass display. It puts the quantity in its own column and starts the wrapping name
 beside it. On narrow cards, the quantity and name share a line. Give `kitchenCard` the displayed
 quantities to align the rows within the card.
@@ -2528,7 +2528,9 @@ on Counter orders to omit the table heading. Draw options and extras
 before the note, other-station references, Contains and the warning. Align these with the name
 and indent the extras beneath them.
 
-Use `kitchenDishName` to align the quantities and names within each card. A name can use the side
+Use `kitchenDishName` to align the quantities and names within each card, and pass every row's
+`kitchenDishParts` through `cardQuantities` to the card's `quantities`. An amount in one of Waitron's
+own units, `200 g`, stays on one line; a venue's own long unit name wraps. A name can use the side
 margin up to 4 px from the card's edge and breaks a word only when it cannot fit on its own line.
 Station passes the details with a finished name so Undo can move below the row when the available
 space beside the button cannot hold a whole word. The details wrap across the text column beneath

@@ -25,7 +25,7 @@ import {
 import type { ColumnKey } from "../state/kitchen-columns.js";
 import type { OverviewRow } from "../state/kitchen-overview.js";
 import { nutritionIcons } from "./nutrition-icons.js";
-import { type dishLineParts, kitchenExtraLabel, quantityText } from "./dish-format.js";
+import { dishLineParts, kitchenExtraLabel, quantityText } from "./dish-format.js";
 import { kitchenNoteLine, quantityCell, quantitySizerStyles, rowQuantity } from "./row-text.js";
 import { kitchenExtraLine, kitchenExtraStyles } from "./kitchen-extra.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
@@ -187,8 +187,13 @@ export const kitchenBoardStyles = css`
     font-variant-numeric: tabular-nums;
   }
 
-  .row-qty:not([data-unit]) {
+  .row-qty:is(:not([data-unit]), [data-own-unit]) {
     white-space: nowrap;
+  }
+
+  /* An amount in Waitron's own unit stays whole past the cap, and a count's name still lines up. */
+  .ticket:has([data-own-unit]) .row-qty:is(:not([data-unit]), [data-own-unit]) {
+    min-inline-size: min-content;
   }
 
   .row-sizer::after {
@@ -640,14 +645,28 @@ export function heldPart(count: number): TemplateResult {
   </h3>`;
 }
 
+export type KitchenDishParts = ReturnType<typeof kitchenDishParts>;
+
+export function kitchenDishParts(line: Parameters<typeof dishLineParts>[0], name: string) {
+  const parts = dishLineParts(line, name);
+  return { ...parts, ownUnit: parts.unit && line.hardwareUnit != null };
+}
+
+/** The amounts a card's quantity column makes room for: a count, or an amount in Waitron's own unit,
+ * kept whole. */
+export const cardQuantities = (dishes: readonly KitchenDishParts[]): string[] =>
+  dishes.map(({ quantity, unit, ownUnit }) =>
+    unit && !ownUnit ? quantity : quantity.replaceAll(" ", "\u00a0"),
+  );
+
 export function kitchenDishName(
-  dish: ReturnType<typeof dishLineParts>,
+  dish: KitchenDishParts,
   prefix: string,
   stationDetails?: TemplateResult,
 ): TemplateResult {
   const name = html`<span class="dish-name"> ${dish.name}</span>`;
   return html`<span class="${prefix}-name"
-    >${rowQuantity(dish.quantity, dish.unit)}${
+    >${rowQuantity(dish.quantity, dish.unit, dish.ownUnit)}${
       stationDetails === undefined
         ? name
         : html`<span class="dish-name-copy"
