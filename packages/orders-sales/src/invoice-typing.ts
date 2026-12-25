@@ -76,7 +76,7 @@ export interface InvoiceTyping {
    * recorded, else the receipt. */
   replaces?: DatedInvoice;
   credits?: DatedInvoice & { oneLine?: OneLine };
-  /** The real day (`YYYY-MM-DD`) of the sale, when it is not its issue day: an F1/F2 issued on a later day, a restatement or a replacement. */
+  /** The real day (`YYYY-MM-DD`) of the sale, when it is not its issue day. */
   saleDay?: string;
   recipient?: InvoiceRecipient;
 }
