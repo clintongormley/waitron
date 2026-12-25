@@ -78,6 +78,7 @@ export async function readGroups(
   tx: Transaction,
   partyId: string,
   only?: readonly string[],
+  courses: "all" | "active" = "all",
 ): Promise<OrderGroup[]> {
   const numberLabels = await readGroupNumberLabels(tx, [partyId]);
   const scope = only === undefined ? [] : [inArray(orderGroups.id, [...only])];
@@ -179,7 +180,11 @@ export async function readGroups(
       ...(isReady ? { ready: true as const } : {}),
       lineIds: active.map((line) => line.id),
       courseIds: [
-        ...new Set(own.flatMap((line) => (line.courseId === null ? [] : [line.courseId]))),
+        ...new Set(
+          (courses === "active" ? active : own).flatMap((line) =>
+            line.courseId === null ? [] : [line.courseId],
+          ),
+        ),
       ],
       summary: [...counts.values()]
         .map(({ label, quantity, unit }) =>

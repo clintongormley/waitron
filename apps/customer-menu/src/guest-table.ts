@@ -33,6 +33,7 @@ export interface GuestTable {
     discount: string;
     setMenus: { id: string; name: string; price: string }[];
     courses: {
+      courseId?: string | null;
       name: string;
       after: string | null;
       dishes: ({
@@ -367,7 +368,7 @@ export function tableTabs(
                     <span>${dish.name}</span
                     >${dish.choices.length ? html`<span class="description">${dish.choices.join(", ")}</span>` : nothing}
                     ${dish.setMenu === null ? nothing : html`<span class="description" lang=${language}>${text.inSet!.replace("{set}", () => sets.get(dish.setMenu!)!)}</span>`}
-                    ${dish.canChange ? edit?.({ ...dish, minimumCents: stringToCents(dish.price) - available }) : nothing}
+                    ${dish.canChange ? edit?.({ ...dish, currentCourse: course.courseId ?? null, minimumCents: stringToCents(dish.price) - available }) : nothing}
                   </div>
                   <div class="dish-state">
                     ${dish.setMenu === null || dish.price !== "0.00" ? html`<span>${dish.setMenu === null ? "" : "+"}${money(dish.price)}</span>` : nothing}

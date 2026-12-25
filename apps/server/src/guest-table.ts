@@ -1,3 +1,4 @@
+import { readGroups } from "./order-group-reads.js";
 import { phonePayments } from "./online-payment.js";
 import type { Database } from "@waitron/db";
 import { groupBy } from "./group-by.js";
@@ -7,6 +8,8 @@ import { readBillBalance } from "./bill-balance.js";
 import { memberTables } from "./parties.js";
 import { eq, inArray, sql } from "drizzle-orm";
 import {
+  kitchenCourses,
+  workingOrders,
   needsMoving,
   tableInService,
   diningTables,
@@ -25,6 +28,7 @@ import {
   perDishExtraPicks,
   grossOf,
   sumDecimals,
+  resolveContentText,
   resolveSnapshotText,
   newCustomerText,
 } from "@waitron/shared";
@@ -191,6 +195,15 @@ export async function guestBillBalance(
   };
 }
 
+export async function heldCourseGroups(tx: Transaction, partyId: string) {
+  const targets = new Map<string, string>();
+  for (const group of await readGroups(tx, partyId, undefined, "active")) {
+    if (group.state !== "held") continue;
+    for (const id of group.courseIds) if (!targets.has(id)) targets.set(id, group.id);
+  }
+  return targets;
+}
+
 async function guestCourses(
   tx: Transaction,
   billId: string,
@@ -288,6 +301,33 @@ async function guestCourses(
   const lists = new Map(
     offers.map((offer) => [offer.id, offerModifiers(offer, languages).options]),
   );
+  const [order] =
+    changesAllowed && money === "owed"
+      ? await tx
+          .select({ partyId: workingOrders.partyId })
+          .from(workingOrders)
+          .where(eq(workingOrders.id, billId))
+      : [];
+  const held = order?.partyId
+    ? await heldCourseGroups(tx, order.partyId)
+    : new Map<string, string>();
+  const destinations = held.size
+    ? (
+        await tx
+          .select()
+          .from(kitchenCourses)
+          .where(
+            inArray(kitchenCourses.id, [
+              ...held.keys(),
+              ...dishes.flatMap((d) => d.courseId ?? []),
+            ]),
+          )
+          .orderBy(kitchenCourses.displayOrder)
+      ).map(({ id, name, customerNames }) => ({
+        courseId: id,
+        name: resolveContentText(customerNames ?? {}, locale, languages.defaultLanguage) || name,
+      }))
+    : [];
   const groups = [...groupBy(dishes, (l) => l.courseId).values()];
   const courses = groups.map((group, i) => ({
     courseId: group[0]!.courseId,
@@ -352,7 +392,11 @@ async function guestCourses(
         state,
         mine: line.mine === true,
         canChange,
-        moveTo: [],
+        moveTo:
+          canChange &&
+          destinations.some((c) => held.has(c.courseId) && c.courseId !== line.courseId)
+            ? destinations.filter((c) => held.has(c.courseId) || c.courseId === line.courseId)
+            : [],
         money:
           decimalToCents(amount) === 0 && !(setMenu && chargedSets.has(setMenu)) ? "paid" : money,
         setMenu,

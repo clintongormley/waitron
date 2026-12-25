@@ -3720,6 +3720,9 @@ it("keeps the unpaid refund on the menu when the newer order expires", async () 
 });
 
 const sharedEdits = [
+  ["13.00", "", "main"],
+  ["13.00", "", "none"],
+  ["13.00", "", "last"],
   ["7.00", ""],
   ["7.01", ""],
   ["7.02", ""],
@@ -3734,7 +3737,7 @@ const sharedEdits = [
   ["13.00", "pepper"],
   ["13.00", "option"],
 ] as const;
-it.each(sharedEdits)("edits a shared dish with %s owed and %s sold out", async (owed, sold) => {
+it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial = undefined) => {
   const single = owed.startsWith("7.");
   const extras =
     sold === "egg" ? [{ listId: "side", picks: [{ productId: "egg", quantity: 1 }] }] : [];
@@ -3788,7 +3791,15 @@ it.each(sharedEdits)("edits a shared dish with %s owed and %s sold out", async (
     ],
   };
   const ordering = { state: "open" };
+  let courseId = initial === "none" ? null : "main";
   const line = {
+    moveTo: initial
+      ? [
+          ...(courseId ? [{ courseId, name: "Main" }] : []),
+          { courseId: "sweet", name: "Dessert" },
+          ...(initial === "last" ? [] : [{ courseId: "bar", name: "Drinks" }]),
+        ]
+      : [],
     ...dish,
     lineId: "line",
     canChange: true,
@@ -3819,6 +3830,12 @@ it.each(sharedEdits)("edits a shared dish with %s owed and %s sold out", async (
       });
     if (url === "/_order/api/dishes/line") {
       writes.push(JSON.parse(String(init?.body)));
+      if (initial) {
+        if (writes.length === 1)
+          return Response.json({ error: { code: "course.sent" } }, { status: 409 });
+        courseId = JSON.parse(String(init?.body)).change.courseId ?? courseId;
+        return Response.json({ table: {} });
+      }
       if (owed === "12.00" && writes.length > 1) {
         if (writes.length > 3) return cancellation;
         const params = { differences: [], warnings: [{ key: "line", allergens: ["eggs"] }] };
@@ -3874,7 +3891,16 @@ it.each(sharedEdits)("edits a shared dish with %s owed and %s sold out", async (
         ...emptyBill,
         total: cancelled ? "0.00" : line.price,
         owed,
-        courses: cancelled ? [] : [{ name: "Main", after: null, dishes: [line] }],
+        courses: cancelled
+          ? []
+          : [
+              {
+                courseId,
+                name: courseId === "sweet" ? "Dessert" : courseId ? "Main" : "",
+                after: null,
+                dishes: [line],
+              },
+            ],
       },
     });
   });
@@ -3891,6 +3917,41 @@ it.each(sharedEdits)("edits a shared dish with %s owed and %s sold out", async (
   await expect.element(button("Change Roast pepper"), { timeout: 1500 }).toBeVisible();
   const push = vi.spyOn(history, "pushState");
   await button("Change Roast pepper").click();
+  if (initial) {
+    const dessert = page.getByRole("radio", { name: "Dessert" });
+    await expect.element(page.getByRole("heading", { name: "Bring it with" })).toBeVisible();
+    if (initial === "main")
+      await expect.element(page.getByRole("radio", { name: "Main" })).toBeChecked();
+    await expect.element(dessert).not.toBeChecked();
+    await dessert.click();
+    await button("Decrease Roast pepper").click();
+    await button(/Save.*6.50/).click();
+    await expect
+      .element(page.getByRole("alert"))
+      .toHaveTextContent("That course is no longer waiting.");
+    expect(writes[0]).toMatchObject({ change: { courseId: "sweet", quantity: 1 } });
+    expect(dessert.query()).toBeNull();
+    if (initial === "last") expect(page.getByText("Bring it with").query()).toBeNull();
+    else {
+      const drinks = page.getByRole("radio", { name: "Drinks" });
+      await expect.element(drinks).not.toBeChecked();
+      if (initial === "main") {
+        await expect.element(page.getByRole("radio", { name: "Main" })).toBeChecked();
+        await drinks.click();
+        await expect.element(page.getByRole("alert")).not.toBeInTheDocument();
+      }
+    }
+    await button(/Save.*6.50/).click();
+    await expect.poll(() => writes.length).toBe(2);
+    expect(writes[1]).toMatchObject({
+      change: { courseId: initial === "main" ? "bar" : null, quantity: 1 },
+    });
+    await button("Change Roast pepper").click();
+    if (initial === "main")
+      await expect.element(page.getByRole("radio", { name: "Drinks" })).toBeChecked();
+    return;
+  }
+  expect(page.getByText("Bring it with").query()).toBeNull();
   if (single) {
     await expect.element(button("Cancel dish")).toBeVisible();
     expect(button("Decrease Roast pepper").query()).toBeNull();
