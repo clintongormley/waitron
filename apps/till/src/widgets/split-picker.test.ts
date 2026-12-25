@@ -252,6 +252,12 @@ describe("till-split-picker", () => {
     expect(text(el, '[data-split-bill="b1"] [data-split-paid]')).toBe(
       fill(t("table.split_bill_part_paid"), { amount: money("11.70") }),
     );
+    const { rows } = inner(el, "b1")!;
+    const tick = rowTick(el, "b1", rows[0]!.members[0]!.id);
+    expect(
+      inner(el, "b1")!.shadowRoot!.getElementById(tick.getAttribute("aria-describedby")!)!
+        .textContent,
+    ).toBe("This bill must keep €19.70 for payments received, reserved or refunded.");
   });
 
   it("money only reserved by a card in progress is not called paid, and still keeps its dishes on the bill", async () => {

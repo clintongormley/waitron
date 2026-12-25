@@ -2300,6 +2300,8 @@ export const en = {
   "table.new_bill_menu": "New bill",
   "table.pick_count": "{count} of {total}",
   "table.move_dishes_floor": "This bill must keep {amount} for payments received or reserved.",
+  "table.move_dishes_floor_refunded":
+    "This bill must keep {amount} for payments received, reserved or refunded.",
   "table.move_dishes_none": "No dishes to move",
   // A refusal that names another bill than the one on screen: that bill's label, then its words.
   "table.refused_on_bill": "{bill}: {message}",
@@ -5447,6 +5449,8 @@ export const es: Record<StringKey, string> = {
   "table.pick_count": "{count} de {total}",
   "table.move_dishes_floor":
     "Esta cuenta debe retener {amount} por los pagos recibidos o reservados.",
+  "table.move_dishes_floor_refunded":
+    "Esta cuenta debe retener {amount} por los pagos recibidos, reservados o devueltos.",
   "table.move_dishes_none": "No hay platos para mover",
   "table.refused_on_bill": "{bill}: {message}",
   "table.action_move_dishes": "Mover platos",

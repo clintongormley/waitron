@@ -477,24 +477,24 @@ describe("what a reopened bill's block says is paid", () => {
   const pending = { state: "pending", applied: "3.00", tip: "0.00", refunds: [] };
 
   it.each<[string, BillBalance, paid: string, kept: string]>([
-    ["8.00 given back", reopened("19.70", "8.00", [payment("19.70", "8.00")]), "11.70", "11.70"],
+    ["8.00 given back", reopened("19.70", "8.00", [payment("19.70", "8.00")]), "11.70", "19.70"],
     [
       "more given back than the bill's own receipt",
       reopened("18.90", "20.00", [payment("10.00", "10.00"), payment("18.90", "10.00")]),
       "8.90",
-      "8.90",
+      "18.90",
     ],
     [
       "a tip, which no dish has to cover",
       reopened("19.70", "8.00", [payment("19.70", "8.00", { tip: "2.00" })], { tips: "2.00" }),
       "11.70",
-      "11.70",
+      "19.70",
     ],
     [
       "money held at day close, which the box counts in what it received",
       reopened("12.00", "4.00", [payment("10.00", "7.00", { held: "5.00" })], { total: "10.00" }),
       "8.00",
-      "8.00",
+      "12.00",
     ],
     [
       "a card in progress, reserved but not paid",
@@ -502,7 +502,7 @@ describe("what a reopened bill's block says is paid", () => {
         reserved: "3.00",
       }),
       "11.70",
-      "14.70",
+      "22.70",
     ],
     [
       "nothing given back",
@@ -513,18 +513,20 @@ describe("what a reopened bill's block says is paid", () => {
   ])("%s", (_, paid, amount, kept) => {
     const { rows, ...floor } = said(paid);
     expect(floor.paid).toBe(amount);
-    expect(rows.map((row) => row.blocked)).toEqual([
-      { reason: "floor", kept },
-      { reason: "floor", kept },
-    ]);
+    const blocked = {
+      reason: "floor",
+      kept,
+      ...(paid.alreadyRefunded !== undefined && { refunded: true }),
+    };
+    expect(rows.map((row) => row.blocked)).toEqual([blocked, blocked]);
   });
 
   it("still blocks a dish by all the box counts as received, given back or not", () => {
     const { rows } = said(reopened("12.00", "8.00", [payment("12.00", "8.00")]));
     expect(rows.map((row) => row.limit)).toEqual([0, 0]);
     expect(rows.map((row) => row.blocked)).toEqual([
-      { reason: "floor", kept: "4.00" },
-      { reason: "floor", kept: "4.00" },
+      { reason: "floor", kept: "12.00", refunded: true },
+      { reason: "floor", kept: "12.00", refunded: true },
     ]);
   });
 });

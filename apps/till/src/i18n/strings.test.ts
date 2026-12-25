@@ -71,6 +71,23 @@ it.each([
   expect(t("table.move_dishes_floor", locale)).toBe(sentence);
 });
 
+it.each([
+  ["en-GB", "This bill must keep {amount} for payments received, reserved or refunded."],
+  ["es-ES", "Esta cuenta debe retener {amount} por los pagos recibidos, reservados o devueltos."],
+  ["ca-ES", "Aquest compte ha de retenir {amount} pels pagaments rebuts, reservats o retornats."],
+  [
+    "ca-ES-valencia",
+    "Este compte ha de retenir {amount} pels pagaments rebuts, reservats o retornats.",
+  ],
+  ["gl-ES", "Esta conta debe reter {amount} para os pagamentos recibidos, reservados ou devoltos."],
+  [
+    "eu-ES",
+    "Kontu honek {amount} atxiki behar du jasotako, erreserbatutako edo itzulitako ordainketengatik.",
+  ],
+])("names refunded payments among those a bill must keep in %s", (locale, sentence) => {
+  expect(t("table.move_dishes_floor_refunded", locale)).toBe(sentence);
+});
+
 it("says why a zone cannot be hidden in Spanish", () => {
   expect(t("device_zones.order_in_zone", "es-ES")).toBe(
     "No se puede ocultar la zona mientras este pedido esté en curso.",

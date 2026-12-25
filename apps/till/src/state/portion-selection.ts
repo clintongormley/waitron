@@ -29,8 +29,9 @@ export interface PickRow {
    * never so many that the bill would hold less than it has received or reserved. */
   limit: number;
   /** Why no (more) member of this row can be picked, or why it holds more picks than its limit;
-   * null when one more can be, or when all are picked within the limit. */
-  blocked: { reason: "floor"; kept: string } | { reason: "presented" } | null;
+   * null when one more can be, or when all are picked within the limit. `refunded`: what is `kept`
+   * holds money given back. */
+  blocked: { reason: "floor"; kept: string; refunded?: true } | { reason: "presented" } | null;
 }
 
 export type Picks = ReadonlySet<string>;
@@ -66,22 +67,21 @@ interface PickGroup {
 export interface PickGroups {
   readonly groups: readonly PickGroup[];
   /** The bill's total, and `kept`: what the box counts as received or reserved, money given back
-   * included, which is the least the bill may hold. `paid`, and `said` with what is reserved, are
-   * what a person is told. Null with no balance read. */
-  readonly floor: { total: Decimal; kept: Decimal; paid: Decimal; said: Decimal } | null;
+   * included (`refunded`), which is the least the bill may hold. `paid` is what a person is told was
+   * paid. Null with no balance read. */
+  readonly floor: { total: Decimal; kept: Decimal; paid: Decimal; refunded: boolean } | null;
 }
 
 function floorOf(balance: BillBalance): NonNullable<PickGroups["floor"]> {
-  // Less the tips, which no dish has to cover.
-  const paid =
-    balance.alreadyRefunded === undefined
-      ? decimal(balance.received)
-      : subtractDecimal(paidOnBill(balance), decimal(balance.tips));
+  const refunded = balance.alreadyRefunded !== undefined;
   return {
     total: decimal(balance.total),
     kept: moneyPlus(balance.received, balance.reserved),
-    paid,
-    said: moneyPlus(paid, balance.reserved),
+    // Less the tips, which no dish has to cover.
+    paid: refunded
+      ? subtractDecimal(paidOnBill(balance), decimal(balance.tips))
+      : decimal(balance.received),
+    refunded,
   };
 }
 
@@ -135,7 +135,7 @@ function rowOf(bill: PickGroups, group: PickGroup, picks: Picks, total: Decimal)
   }
   let blocked: PickRow["blocked"] = null;
   if (floor !== null && (picked > limit || (picked < members.length && picked >= limit)))
-    blocked = { reason: "floor", kept: floor.said };
+    blocked = { reason: "floor", kept: floor.kept, ...(floor.refunded && { refunded: true }) };
   return { members, extras, counted: members.length > 1, each, limit, blocked };
 }
 
