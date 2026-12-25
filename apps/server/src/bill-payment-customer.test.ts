@@ -838,3 +838,83 @@ it("emails the closing bill to its own payer when another phone buys dessert", a
   ).toMatchObject([{ medium: "email", recipient: request.receiptEmail, status: "queued" }]);
   expect(await db.select().from(printJobs).where(eq(printJobs.saleId, closing.id))).toEqual([]);
 });
+
+it("says an email is queued only for the payment whose own address it went to", async () => {
+  const { venue, workingOrderId, tableId, request, pay } = await checkout({
+    cash: false,
+    extra: ["Tarta"],
+  });
+  for (const { id } of await venue.db.select().from(departments))
+    await seedDepartmentReceipt(venue.db, id, {
+      operationDescription: "Restaurant",
+      email: "venue@example.org",
+    });
+  const first = request.submissionId;
+  request.applied = decimal("10.00");
+  request.receiptEmail = null;
+  expect(await pay()).toEqual({ state: "paid" });
+  request.visit.pass = (await scanTable(venue.db, tableId)).pass;
+  request.submissionId = randomUUID();
+  request.applied = decimal("28.00");
+  request.receiptEmail = "last@example.org";
+  expect(await pay()).toEqual({ state: "paid" });
+  expect(await saysEmailQueued(request.submissionId)).toBe(true);
+  expect(await saysEmailQueued(first)).toBe(false);
+
+  await venue.db.update(invoiceDeliveries).set({ status: "sent" });
+  const [payment] = await venue.db
+    .select()
+    .from(billPayments)
+    .where(eq(billPayments.submissionId, first));
+  const sent = await send(
+    venue.appWith({ invoiceEmailAvailable: async () => true }),
+    venue.cookie,
+    "POST",
+    `/api/sales/${workingOrderId}/deliveries`,
+    { medium: "email", recipient: "staff-typed@example.org", requestKey: payment!.id },
+  );
+  expect(sent.status, JSON.stringify(sent.json)).toBe(200);
+  expect(await saysEmailQueued(first)).toBe(false);
+});
+
+it("prints the original bill's receipt at the venue when only the dish payer gave an address", async () => {
+  const { db, venue, workingOrderId, tableId, request, pay } = await checkout({
+    cash: false,
+    extra: ["Tarta"],
+  });
+  const [printer] = await db.select().from(printers);
+  await inTx(venue, (tx) =>
+    saveSettings(tx, VENUE_PRINTERS, {
+      doc: { receiptPrinterId: printer!.id, invoicePrinterId: null },
+      expectedRevision: 0,
+      personId: null,
+    }),
+  );
+  request.applied = decimal("20.00");
+  request.receiptEmail = null;
+  expect(await pay()).toEqual({ state: "paid" });
+  const lineId = await lineIdOf(venue, workingOrderId, 2);
+  const phone = await scanTable(db, tableId);
+  expect(
+    await pay(undefined, {
+      ...request,
+      submissionId: randomUUID(),
+      applied: decimal("18.00"),
+      receiptEmail: "dessert@example.org",
+      visit: { ...request.visit, pass: phone.pass },
+      what: { kind: "dishes", lines: [{ lineId, quantity: 1 }] },
+    }),
+  ).toEqual({ state: "paid" });
+  const issued = await db.select().from(sales);
+  const original = issued.find((sale) => sale.workingOrderId === workingOrderId)!;
+  const dessert = issued.find((sale) => sale.workingOrderId !== workingOrderId)!;
+  expect(original).toMatchObject({ total: 2000, source: "customer", operatorId: null });
+  expect(await db.select().from(printJobs).where(eq(printJobs.saleId, original.id))).toMatchObject([
+    { kind: "document", printerId: printer!.id },
+  ]);
+  const emails = await db
+    .select()
+    .from(invoiceDeliveries)
+    .where(eq(invoiceDeliveries.medium, "email"));
+  expect(emails).toMatchObject([{ saleId: dessert.id, recipient: "dessert@example.org" }]);
+});
