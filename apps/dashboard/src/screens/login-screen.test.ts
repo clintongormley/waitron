@@ -2281,19 +2281,21 @@ describe("login-screen: password reset by email", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("explains a refused reset and stays on the password step", async () => {
-    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", {
-      api: stubApi({
-        requestPasswordReset: vi.fn().mockRejectedValue({ code: "account_action.rate_limited" }),
-      }),
-    });
-    await openPassword(el);
-    click(el, "reset-by-email");
-    await flush(el);
-    expect(await bottomOf(el)).toBe(codeMessage("account_action.rate_limited"));
-    expect(el.shadowRoot!.querySelector("[data-test=reset-sent]")).toBeNull();
-    expect(field(el, "password")).not.toBeNull();
-  });
+  it.each(["account_action.rate_limited", "account_action.delivery_unavailable"])(
+    "explains a reset refused with %s and stays on the password step",
+    async (code) => {
+      const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", {
+        api: stubApi({ requestPasswordReset: vi.fn().mockRejectedValue({ code }) }),
+      });
+      await openPassword(el);
+      click(el, "reset-by-email");
+      await flush(el);
+      expect(await bottomOf(el)).toBe(codeMessage(code));
+      expect(el.shadowRoot!.querySelector("[data-test=reset-sent]")).toBeNull();
+      expect(el.shadowRoot!.querySelector("[data-test=resend-reset]")).toBeNull();
+      expect(field(el, "password")).not.toBeNull();
+    },
+  );
 
   it("takes back the sent line when the box cannot email a second temporary password", async () => {
     setLocale("en-GB");

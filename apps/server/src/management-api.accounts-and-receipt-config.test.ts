@@ -3871,6 +3871,20 @@ describe("queued account requests", () => {
     expect(suite.db.all(sql`select id from account_actions`)).toEqual([]);
   });
 
+  it("fails every reset alike, and queues nothing, when the mail mode cannot be read", async () => {
+    await setupVenue();
+    const app = mountApp(undefined, undefined, undefined, noopLog, async () => {
+      throw new Error("the mail settings could not be read");
+    });
+    for (const email of [MANAGER_EMAIL, "unknown-queued@example.test"]) {
+      const response = await requestReset(app, email);
+      expect(response.status).toBe(500);
+      expect(await response.text()).toBe('{"error":{"code":"server.internal"}}');
+      await app.settle();
+    }
+    expect(suite.db.all(sql`select id from outgoing_mail`)).toEqual([]);
+  });
+
   it("queues nothing when the box stops being able to send after the reset was accepted", async () => {
     await setupVenue();
     const log = vi.fn<Logger>();

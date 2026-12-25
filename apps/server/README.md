@@ -536,8 +536,9 @@ The server reads this credential when it sends, so rotating it does not require 
 SMTP takes precedence over local account-email capture in development. Ordinary Prepare and Live
 installations never fall back to Mailpit: if SMTP
 is missing or the relay is unavailable, creating a person still succeeds and reports that the
-invitation was not sent. A password-reset request is refused the same way for every address when the
-box has no usable email setup; when a saved mail server is only unreachable, it is still accepted.
+invitation was not sent. A password-reset request that passes the main-box and rate-limit checks is
+refused the same way for every address when the box has no usable email setup; when a saved mail
+server is only unreachable, it is still accepted.
 Once SMTP is restored, request another reset or resend the invitation from Users.
 
 `WAITRON_MANAGEMENT_ORIGIN` determines the link host. It must use HTTPS unless it is a loopback

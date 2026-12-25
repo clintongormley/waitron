@@ -118,8 +118,8 @@ export function mountManagementAccountRoutes(
     }),
   );
 
-  // The answer never says whether the address has an account, so a box that cannot send email refuses
-  // before reading anything about the address.
+  // The answer never says whether the address has an account. A box that cannot send email refuses
+  // before reading the address's reset attempts.
   app.post("/management-api/password-reset", (c) =>
     run(c, log, async () => {
       await deps.assertAccountMailPrimary?.();
