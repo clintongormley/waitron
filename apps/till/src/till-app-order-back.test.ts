@@ -117,6 +117,7 @@ async function optionsOnPhone(): Promise<{
   await openDraftLine(shown.order, 0);
   await flush(shown.el);
   expect(openDialogs(document)).toHaveLength(1);
+  await slidIn(slideOf(picker(shown.order)!).sheet);
   return { ...shown, base };
 }
 
