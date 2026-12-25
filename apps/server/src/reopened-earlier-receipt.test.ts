@@ -47,9 +47,16 @@ let advanceVenue: AdvanceVenue;
 let counterZone: string;
 /** A dish sold as a large or a small one, as the Counter offers it. */
 let pasta: { menuItemId: string; large: string; small: string };
-/** A dish sold by the kilo, and one with an extra the pasta offers too, each as the Counter offers it. */
+/** A dish sold by the kilo, and one with extras the pasta offers too, each as the Counter offers it.
+ * The burger's `sidesId` list offers its bacon a second time. */
 let ham: string;
-let burger: { menuItemId: string; listId: string; bacon: string };
+let burger: {
+  menuItemId: string;
+  listId: string;
+  sidesId: string;
+  bacon: string;
+  cheese: string;
+};
 
 useVenueDb({
   resetPerTest: false,
@@ -103,6 +110,11 @@ useVenueDb({
         pricingUnit: "each",
         unitPrice: "1.50",
       });
+      const { id: cheeseId } = await createProduct(tx, {
+        ...sold("Goat cheese"),
+        pricingUnit: "weight",
+        unitPrice: "20.00",
+      });
       const { id: listId } = await createExtraList(
         tx,
         {
@@ -110,17 +122,48 @@ useVenueDb({
           customerName: null,
           kitchenName: null,
           minPicks: 0,
-          maxPicks: 2,
+          maxPicks: 3,
           active: true,
-          items: [{ productId: baconId, maxQuantity: 2, preselected: false, price: "1.50" }],
+          items: [
+            { productId: baconId, maxQuantity: 2, preselected: false, price: "1.50" },
+            {
+              productId: cheeseId,
+              maxQuantity: 2,
+              preselected: false,
+              price: "0.70",
+              portion: "0.030",
+            },
+          ],
         },
         advanceVenue.venue.cfg.locale,
       );
-      for (const dish of [burgerId, id])
-        await writeProductModifiers(tx, dish, [{ kind: "extras", id: listId }]);
+      const { id: sidesId } = await createExtraList(
+        tx,
+        {
+          name: "Sides",
+          customerName: null,
+          kitchenName: null,
+          minPicks: 0,
+          maxPicks: 1,
+          active: true,
+          items: [{ productId: baconId, maxQuantity: 1, preselected: false, price: "1.50" }],
+        },
+        advanceVenue.venue.cfg.locale,
+      );
+      await writeProductModifiers(tx, id, [{ kind: "extras", id: listId }]);
+      await writeProductModifiers(tx, burgerId, [
+        { kind: "extras", id: listId },
+        { kind: "extras", id: sidesId },
+      ]);
       const offers = await offerProducts(tx, { zone: "counter", orderStart: "counter" });
       ham = offers.offerFor(hamId);
-      burger = { menuItemId: offers.offerFor(burgerId), listId, bacon: baconId };
+      burger = {
+        menuItemId: offers.offerFor(burgerId),
+        listId,
+        sidesId,
+        bacon: baconId,
+        cheese: cheeseId,
+      };
       counterZone = offers.zoneId;
       pasta = { menuItemId: offers.offerFor(id), large: large!.id, small: small!.id };
     });
@@ -627,6 +670,37 @@ describe("the Counter's basket saved on a reopened order", () => {
       { ...plain!, extras: bacon() },
       { ...withBacon!, extras: [] },
     ]);
+  });
+
+  it("may keep two extras of one list, one sold by weight, but not gain one of them from another list, when the receipt is from an earlier day", async () => {
+    const extras = [
+      {
+        listId: burger.listId,
+        picks: [
+          { productId: burger.bacon, quantity: 1 },
+          { productId: burger.cheese, quantity: 2 },
+        ],
+      },
+    ];
+    const id = await yesterday(() =>
+      reopenedUnsentWith({ menuItemId: burger.menuItemId, quantity: "1", extras }),
+    );
+    const [octopus, stored] = await basketOf(id);
+    const loaded = { ...stored!, extras };
+
+    ok(await saveBasket(id, [octopus!, loaded]));
+    expect((await dishesOf(venue(), id)).map(({ name, quantity }) => [name, quantity])).toEqual([
+      ["Octopus", 1000],
+      ["Veggie burger", 1000],
+      ["Smoked bacon", 1000],
+      ["Goat cheese", 60],
+    ]);
+
+    const sides = {
+      listId: burger.sidesId,
+      picks: [{ productId: burger.bacon, quantity: 1 }],
+    };
+    await expectBasketRefused(id, [octopus!, { ...loaded, extras: [...extras, sides] }]);
   });
 
   it("is refused an extra sent with a payment when the receipt is from an earlier day", async () => {
