@@ -804,14 +804,17 @@ forms before release.
   `1,25 kg`, `950 ml`. Milligrams stay milligrams, and a venue's own unit keeps its amount and short
   name. Chosen by `readableQuantity` (`packages/shared/src/readable-quantity.ts`) when the paper is
   made or the screen is drawn. The price beside it keeps its own unit, `€90.00 / kg`. Best sellers,
-  the adjustments report and the daily report show bare numbers, with no unit. Until A2364's next
-  pull request people still type kilograms, `0.2`, and an unsent dish's extras show how many were
-  picked, `Cabrales × 2`, without their weight. Until A2356 a guest's phone still shows `0,35 kg`.
+  the adjustments report and the daily report show bare numbers, with no unit. An unsent dish's
+  weighed extra reads as it will once sent, its portion times its count for one dish:
+  `Manchego 200 g · Cabrales 100 g`. One in a venue's own unit, counted or measured, does too:
+  `Rolls 6 pk`, `Oil 1.5 sp`. An extra sold as Each keeps its count, `Bread × 2`, and so does one
+  the menu no longer offers. Until A2356 a guest's phone still shows `0,35 kg`.
 - **Owner decision:** kilograms from one kilogram up and grams below, 24 Dec 2026 13:01, "1.25 kg
   (Recommended)" (`~/waitron-campaign-shared/desk/done/20261224-1126-a-a2364-units.md`); the staff
   screens as built, 25 Dec 2026 09:43, "Looks good" (`20261225-0323-a-7161-grams-on-screens.md`,
   same folder; #7161). Litres the same way: the watcher, 24 Dec 2026 13:01. Milligrams and a venue's
-  own units: not owner decisions (#7135).
+  own units: not owner decisions (#7135). An unsent extra's amount: asked for by lane P;
+  the owner approved it as built, 25 Dec 2026 09:44 (#7169).
 - **Rule, the amount before the name:** the kitchen boards (Station, Pass, Make now), invoices and
   A4 pages give the amount first. A counted quantity is the number, a space, the `×` sign, a space,
   then the name: `2 × Croqueta`. When a unit shows, for a weighed dish or a weighed extra, the
@@ -988,7 +991,8 @@ forms before release.
 - **Rule, folding unsent dishes on the order screen:** unsent dishes fold into one row only when
   they are identical: the same dish, extras, options and kitchen note. The row reads the dish and
   its count (`Burger × 2`), and under it one dish's details in the same form as a folded sent row:
-  `Chips × 2 · Medium · No salt` / `Patatas × 2 · Al punto · Sin sal`. A dish that differs in any
+  `Chips × 2 · Medium · No salt` / `Patatas × 2 · Al punto · Sin sal`, with a weighed extra's amount
+  for one dish, `Cabrales 100 g`. A dish that differs in any
   of these has its own row, and a plain dish reads `Burger`. A dish assigned to a guest with an
   allergy keeps its own row and the guest's label, even when it matches. Opened, each dish has its
   own row, its count and name set 24 px (`--wt-space-5`) in from the heading's, on the Table and the
@@ -1598,7 +1602,7 @@ file alone is in `docs/superpowers/specs/`.
 
 ### Number entry
 
-- **Use:** money and percentages: `wt-price-input` (two decimals once left; left in a form, right in a column). Dashboard counts: `wt-number-stepper`. Till counts, and a guest's own order: `wt-stepper`; the − n + row that sets how many of a dish is labelled "How many" / «Cuántos» / «Quants» (`adjust.quantity`), as on Cancel, Change dish, Discount and Undo served; the stepper on a dish's options sheet takes the dish's name instead. Cancel for a dish sold in a unit, Waitron's own or the venue's, has no such row and shows its amount alone, `1.25 kg`, with no label; an amount with no unit keeps "How many" (A2364; not an owner decision). Times: `wt-input type="time"`. Any amount typed on the till: `amountEntry` with the till keypad (`apps/till/src/widgets/till-amount-entry.ts`), 1 2 3 on top; the device keyboard never opens.
+- **Use:** money and percentages: `wt-price-input` (two decimals once left; left in a form, right in a column). Dashboard counts: `wt-number-stepper`. Till counts, and a guest's own order: `wt-stepper`; the − n + row that sets how many of a dish is labelled "How many" / «Cuántos» / «Quants» (`adjust.quantity`), as on Cancel, Change dish, Discount and Undo served; the stepper on a dish's options sheet takes the dish's name instead. Cancel for a dish sold in a unit, Waitron's own or the venue's, has no such row and shows its amount alone, `1.25 kg`, with no label; an amount with no unit keeps "How many" (A2364; not an owner decision). Times: `wt-input type="time"`. Any amount typed on the till: `amountEntry` with the till keypad (`apps/till/src/widgets/till-amount-entry.ts`), 1 2 3 on top; the device keyboard never opens. The amount of a dish sold in one of Waitron's own units, and an extra's Portion on the Dashboard, is typed in whole grams for a price per kilogram and whole millilitres for a price per litre: `1250` with `g` for `1.25 kg`. A price per gram, milligram or millilitre keeps its unit, and a venue's own unit is typed as it is sold. The unit stands in grey after the number, inside the field: `amountEntry` on the till, `wt-price-input` with `fixed-unit` and no € on the Dashboard. A dish's price keeps its own unit, `€90.00 / kg`; an extra's price is for its portion and shows no unit. An amount opened again shows what was typed. Digits only: `12.5`, `1.250` and 0 are refused with "The amount must be a whole number over 0." / "La cantidad debe ser un número entero mayor que 0.", the sentence for any typed unit without decimals, a venue's own included. Typing grams for a price per kilogram: owner, 24 Dec 2026 14:01, "ok"; the screens as built: owner, 25 Dec 2026 09:44, "Yes, land it (Recommended)" (`~/waitron-campaign-shared/desk/done/20261225-0623-a-7169-type-grams.md`; #7169). The details of the refusal and of a venue's own unit are not owner decisions (A2364).
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 8; bold keypad keys, 6 Dec 2026 (the till spec §14.2 Keypad line); "How many" everywhere, 13 Dec 2026 ("how many is fine", `desk/done/20261213-1222-p-quantity-or-how-many.md`).
 - **An amount typed alone on its screen (till):** the figure is large and centred in a teal-edged box
   (`amountEntry` with `centered`), its muted label above it, what belongs to it under it, then the
@@ -3627,6 +3631,10 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   `2026-11-28-extras-and-options-pages.md` §3. Approved 28 Nov. Set aside:
   `modifiers-look-page-options-phone.png`; on a phone, "Dashboard lists on a phone" and #5859's
   pictures apply.
+  In an extras list, Portion shows its unit inside the field, `200 g`, and the price beside it,
+  which is for that portion, shows none: `€4.20`. A product sold by the each has no portion to type
+  and keeps its short name beside the price, `€0.50 ea`. This replaces §3.3's units beside the price
+  for a product with a portion (as built: owner, 25 Dec 2026 09:44, #7169).
 - **Image library:** `mockups/2026-11-28-image-library/` `f1`–`f11`. Spec:
   `2026-11-28-image-library-design.md`. Approved 28 Nov.
 - **Units:** `mockups/2026-11-28-units-screen/` `units-list`, `units-list-menu`, `units-edit`,
