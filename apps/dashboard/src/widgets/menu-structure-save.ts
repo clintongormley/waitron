@@ -96,7 +96,7 @@ export class MenuStructureSave implements ReactiveController {
     return this.#pendingWrite;
   }
 
-  watchIncludes(active: boolean): void {
+  watchIncludes(active: boolean, again = false): void {
     const wanted = new Set(active ? this.draft.directIncludes : []);
     for (const id of this.#watchedIncludes)
       if (!wanted.has(id)) {
@@ -105,7 +105,7 @@ export class MenuStructureSave implements ReactiveController {
       }
     const api = this.api();
     for (const id of wanted) {
-      if (this.#watchedIncludes.has(id)) continue;
+      if (!again && this.#watchedIncludes.has(id)) continue;
       this.#watchedIncludes.add(id);
       void this.#includeQueries
         .watch(

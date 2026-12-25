@@ -12113,11 +12113,13 @@ it.each(["home", "preview"])(
     client.listMenus.mockResolvedValue(menus);
     if (view === "preview") client.getMenuPublications.mockResolvedValue(publications);
     const failedRead = client.getMenuRead.mock.calls.length;
+    const failedList = client.listMenus.mock.calls.length;
     await retry.click();
+    await vi.waitFor(() =>
+      expect(client.getMenuRead.mock.calls.length).toBeGreaterThan(failedRead),
+    );
+    expect(client.listMenus).toHaveBeenCalledTimes(failedList + 1);
     if (view === "home") {
-      await vi.waitFor(() =>
-        expect(client.getMenuRead.mock.calls.length).toBeGreaterThan(failedRead),
-      );
       await el.updateComplete;
       await expect.poll(() => retry.elements()).toHaveLength(1);
       await expect.element(retry).toBeVisible();
@@ -12125,6 +12127,64 @@ it.each(["home", "preview"])(
       await vi.waitFor(() => expect(client.getMenuPublications).toHaveBeenCalledTimes(4));
       await expect.poll(() => retry.elements()).toHaveLength(1);
     }
+  },
+);
+
+it("reads an included menu again from the connection retry in Structure", async () => {
+  setLocale("en-GB");
+  const { client, live, rename } = winesClient({ showAsFolder: true, overrides: {} });
+  const el = await mount(client, LUNCH_PATH);
+  const wineReads = () => client.getMenuRead.mock.calls.filter(([id]) => id === "wine").length;
+  const wines = () => structure(el).nodes.find(({ includedMenuId }) => includedMenuId === "wine");
+  await expect.poll(wineReads).toBe(1);
+  await expect.poll(() => wines()?.names).toEqual(WINE_NAMES);
+  const answerRead = client.getMenuRead.getMockImplementation()!;
+  const timeout = { code: "connection.timed_out" };
+  client.listMenus.mockRejectedValue(timeout);
+  client.getMenuRead.mockRejectedValue(timeout);
+  live.refresh();
+  const retry = page.getByRole("button", { name: "Try again", exact: true });
+  await expect.poll(() => retry.elements()).toHaveLength(1);
+  await expect.poll(wineReads).toBe(2);
+  client.listMenus.mockResolvedValue(menus);
+  client.getMenuRead.mockImplementation(answerRead);
+  rename({ en: "Cellar" });
+  await retry.click();
+  await expect.poll(() => wines()?.names).toEqual({ en: "Cellar" });
+  expect(wineReads()).toBe(3);
+});
+
+it.each([
+  ["connection.timed_out", "list"],
+  ["connection.timed_out", "tab"],
+  ["server.internal", "list"],
+  ["server.internal", "tab"],
+])(
+  "reads failed publications (%s) again from the Home retry of the %s, before Preview is opened",
+  async (code, failed) => {
+    setLocale("en-GB");
+    const liveData = new LiveData();
+    const client = api({ liveData });
+    const publications = await client.getMenuPublications("menu-lunch");
+    const el = await mount(client, "/menus/menu/menu-lunch/view/home");
+    await expect.poll(() => client.getMenuPublications.mock.calls.length).toBe(2);
+    const answerRead = client.getMenuRead.getMockImplementation()!;
+    const timeout = { code: "connection.timed_out" };
+    if (failed === "list") client.listMenus.mockRejectedValue(timeout);
+    client.getMenuRead.mockRejectedValue(timeout);
+    client.getMenuPublications.mockRejectedValue({ code });
+    liveData.refresh();
+    const retry = page.getByRole("button", { name: "Try again", exact: true });
+    await expect.poll(() => retry.elements()).toHaveLength(1);
+    await expect.poll(() => client.getMenuPublications.mock.calls.length).toBe(3);
+    client.listMenus.mockResolvedValue(menus);
+    client.getMenuRead.mockImplementation(answerRead);
+    client.getMenuPublications.mockResolvedValue(publications);
+    await retry.click();
+    await expect.poll(() => client.getMenuPublications.mock.calls.length).toBe(4);
+    await expect.poll(() => retry.elements()).toHaveLength(0);
+    await visit(el, "/menus/menu/menu-lunch/view/preview", "Lunch Menu");
+    expect(retry.elements()).toHaveLength(0);
   },
 );
 
