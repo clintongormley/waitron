@@ -352,7 +352,8 @@ are relative to this file.
 - **A column of a transferred table that holds another row's id is a foreign key, a declared
   `references` entry or left out of the export** (`omit`); the import notices a
   missing row only through a foreign key, a `references` column or a `jsonReferences` path. A short
-  id list kept as JSON (design R4) declares `jsonReferences`. Guard: `scripts/id-columns-are-references.test.ts`, weaker than its name.
+  id list kept as JSON (design R4) declares `jsonReferences`. A stored document that must not be
+  rewritten declares `leaveBehindWhenNaming`, which only the export checks. Guard: `scripts/id-columns-are-references.test.ts`, weaker than its name.
   [Detail](../../docs/developers/conventions-data.md#a-column-of-a-transferred-table-that-holds-another-rows-id-is-a-foreign-key-a-declared-references-entry-or-left-out-of-the-export).
 - **Every table, every column of a table a configuration file carries, and every settings field says
   whether the file carries it; a settings document that transfers and names rows declares

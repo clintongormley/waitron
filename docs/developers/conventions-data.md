@@ -2285,6 +2285,9 @@ named key. Unrelated scalar values selected by a wildcard are skipped. String va
 parsing and serialization can normalize whitespace or numeric values. Whole-column nulls, nulls along a path,
 null id fields and missing keys are skipped. It does not check target kinds.
 
+A stored document that must not be rewritten declares `leaveBehindWhenNaming`, which only the export
+checks (`menu_versions.document`).
+
 Deleting a referenced row calls `removeIdFromJson` in the same transaction. It removes matching
 array elements and nulls matching object fields, including nested ones, leaving other rows' text
 unchanged. These choices address the import and export-pruning gaps in
@@ -2319,12 +2322,14 @@ The export leaves behind each row whose `leaveBehindWhenSet` column is not null 
 device profile, `retired_at`; the hidden product behind a custom item, `custom_item_key`), or whose
 `leaveBehindWhenFalse` column holds false or 0 (a deleted course, station, product or variant,
 `active`). `custom_item_key` is also in `omit`, so no exported row carries it and an import refuses
-one that does. The export
+one that does. It also leaves behind each row whose `leaveBehindWhenNaming` column holds JSON naming
+the id of a row left behind (a menu edition's `document`). A table's `onlyWhere` condition is applied
+first: the rows it passes over are not read, and no other table's rows follow them. The export
 then excludes every row of a transferred table whose foreign key names a row left behind, repeating
 until nothing more is left behind (`exportConfigurationTables`,
 `packages/provisioning/src/configuration-transfer.ts`). It reads the keys from `pragma_foreign_key_list`,
 never the `references` lists, and follows only those between transferred tables that lead from a
-table declaring either selector to its children, and on to theirs. A key's parent table is
+table declaring any of these selectors to its children, and on to theirs. A key's parent table is
 matched ignoring the case of ASCII letters, as SQLite matches table names; a key that names no
 parent columns points at the parent's primary key. SQLite itself decides which rows a key names,
 by joining the two tables, so the parent column's collation and type rules apply, and a key with a
@@ -7671,9 +7676,9 @@ classifies `ledger` or `local` stays without being listed. Its guard,
 A configuration file carries each menu's live and queued editions, so a menu published in practice
 is published after an import, at the prices it had. Superseded and cancelled editions stay behind,
 and so does an edition in another document format, or one whose stored document names a row the
-export left out: with no such row the till could not sell the dish. The import checks each edition's format, menu and content hash. A
+export left out, such as a deleted set menu, which the till would still offer and then fail to order. The import checks each edition's format, menu, content hash and photos. A
 change to `MENU_DOCUMENT_FORMAT` therefore needs a new configuration format, or an older file is
-refused as altered (`setup.request_invalid`) instead of outdated.
+refused as altered (`setup.request_invalid`) instead of outdated. Nothing guards it.
 
 The export looks only for rows it read and left out. It does not notice a document naming a row
 deleted before the export, which the practice box's own till has to live with too.

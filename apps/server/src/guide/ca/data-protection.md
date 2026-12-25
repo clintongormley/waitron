@@ -439,7 +439,7 @@ altre local.
   l’exportació de configuració, el personal actual i anterior.
 - Dades — la còpia contínua i cada còpia programada contenen tota la base de dades. L’exportació
   inclou cada persona de la llista de personal amb nom, correu, telèfon, rol, estat i dades
-  laborals, incloses la retribució i la disponibilitat. També inclou el compte bancari del negoci, si l’has indicat. Mai no conté PIN, contrasenyes, claus
+  laborals, incloses la retribució i la disponibilitat. També inclou el compte bancari del negoci, si l’has indicat. Indica qui va publicar cada versió de les cartes que està a la venda, qui va programar cadascuna de les pendents, i quan. Mai no conté PIN, contrasenyes, claus
   d’accés personals, secrets del segon factor, codis de recuperació ni vincles amb Google.
 - Destinataris — el proveïdor d’emmagatzematge de còpies, qualsevol altre proveïdor d’emmagatzematge
   fora del servidor on enviïs còpies programades, Waitron Cloud, si hi tens còpies, i qui rebi el fitxer de configuració. Les còpies
@@ -623,7 +623,7 @@ et caldrà la clau mestra antiga.
 
 **Filtració d’una exportació de configuració.** El fitxer inclou tot el personal, també el que ja no
 hi treballa, amb nom, correu, telèfon, rol, estat i dades laborals amb retribució i disponibilitat.
-També inclou el compte bancari del negoci, si l’has indicat. Mai no conté PIN, contrasenyes, claus d’accés personals, secrets del segon factor, codis de
+També inclou el compte bancari del negoci, si l’has indicat. Indica qui va publicar cada versió de les cartes que està a la venda, qui va programar cadascuna de les pendents, i quan. Mai no conté PIN, contrasenyes, claus d’accés personals, secrets del segon factor, codis de
 recuperació ni vincles amb Google. Es xifra amb la frase de pas triada en descarregar-lo, de 12
 caràcters com a mínim. L’exposició depèn de la solidesa de la frase i de si també s’ha filtrat. Cap
 pantalla mostra qui ha descarregat l’exportació.
