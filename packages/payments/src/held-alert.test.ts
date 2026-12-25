@@ -8,9 +8,11 @@ import { currentIncidentsOf, markIncidentHandled, recordIncidentOnce } from "@wa
 import { PAYMENTS_MIGRATIONS } from "./migrations.js";
 import { getPaymentByRef, insertCapturedPayment } from "./store.js";
 import { listOpenHolds, recordHold, recordHoldOutcome } from "./holds.js";
-import { refreshHeldAlert, recordOnlineIssue } from "./held-alert.js";
+import { refreshHeldAlert, recordOnlineIssue, saveLateCharge } from "./held-alert.js";
 import type { HeldAlertSink } from "./held-alert.js";
-import { freshNif, seedWorkingOrder } from "../test/seed.js";
+import { CheckoutAmountMismatch } from "./provider.js";
+import { payments } from "./schema/payments.js";
+import { freshNif, seedReleasedGuestPayment, seedWorkingOrder } from "../test/seed.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS, PAYMENTS_MIGRATIONS] });
 
@@ -356,4 +358,139 @@ it("updates each late refund separately on the same order and ignores repeated r
   expect(openRows(rows).map((row) => row.params.payments)).toEqual([
     [{ ...second, reference: "start" }],
   ]);
+});
+
+describe("recordOnlineIssue", () => {
+  const order = { workingOrderId: "order", orderNumber: 42 };
+  const record = (issue: Parameters<typeof recordOnlineIssue>[2]) =>
+    withTransaction(suite.db, (tx) => recordOnlineIssue(tx, sink, issue, SETTLED));
+  const openPayments = async () => openRows(await incidentRows()).map((row) => row.params.payments);
+
+  it("replaces a refused refund's alert only when the amount left to refund changes", async () => {
+    const refused = { ...order, paymentRef: "guest", outcome: "refused", amount: "10.00" } as const;
+    await record(refused);
+    await record(refused);
+    expect(await incidentRows()).toHaveLength(1);
+    await record({ ...refused, amount: "6.00" });
+    expect(await incidentRows()).toHaveLength(2);
+    expect(await openPayments()).toEqual([[{ ...refused, amount: "6.00", reference: "start" }]]);
+  });
+
+  it("keeps the transaction code when a later outcome arrives without one", async () => {
+    const late = { ...order, paymentRef: "guest", amount: "10.00" };
+    await record({ ...late, outcome: "unconfirmed", transactionCode: "TPAGE" });
+    await record({ ...late, outcome: "overdue" });
+    expect(await openPayments()).toEqual([
+      [{ ...late, outcome: "overdue", transactionCode: "TPAGE", reference: "code" }],
+    ]);
+  });
+
+  it("closes the alert when its last refund is confirmed", async () => {
+    const late = { ...order, paymentRef: "guest" };
+    await record({ ...late, outcome: "unconfirmed" });
+    await record({ ...late, outcome: "confirmed" });
+    const rows = await incidentRows();
+    expect(rows.map((row) => row.acknowledgedAt)).toEqual([SETTLED.toISOString()]);
+  });
+
+  it("names an order holding received money once, even after the alert is handled", async () => {
+    const received = { ...order, outcome: "received" } as const;
+    await record(received);
+    expect(await openPayments()).toEqual([[received]]);
+    await handleOpen("2026-07-01T09:00:00.000Z");
+    await record(received);
+    expect(await incidentRows()).toHaveLength(1);
+  });
+});
+
+describe("saveLateCharge", () => {
+  const NOW = new Date("2026-07-01T09:00:00.000Z");
+  const STARTED = "2026-07-01T08:00:00.000Z";
+  const paid = {
+    state: "paid",
+    checkoutId: "page",
+    externalRef: "charge",
+    transactionCode: "TPAGE",
+  } as const;
+
+  async function guestPayment(change: Partial<typeof payments.$inferInsert> = {}) {
+    const seeded = await seedWorkingOrder(suite.db, freshNif());
+    await seedReleasedGuestPayment(suite.db, seeded, change);
+    return seeded.workingOrderId;
+  }
+  const save = (result: Parameters<typeof saveLateCharge>[4]) =>
+    withTransaction(suite.db, (tx) => saveLateCharge(tx, sink, "sumup", "guest", result, NOW));
+  const saved = () =>
+    suite.db.select({ state: payments.state, externalRef: payments.externalRef }).from(payments);
+
+  it("saves a charge on a released guest payment and alerts once, leaving it released", async () => {
+    const workingOrderId = await guestPayment();
+    await save(paid);
+    await save({ ...paid, externalRef: "another" });
+    expect(await saved()).toEqual([{ state: "failed", externalRef: "charge" }]);
+    const rows = await incidentRows();
+    expect(rows.map(({ code, params }) => ({ code, params }))).toEqual([
+      {
+        code: "payment.online_attention",
+        params: {
+          payments: [
+            {
+              workingOrderId,
+              orderNumber: expect.any(Number),
+              paymentRef: "guest",
+              outcome: "unconfirmed",
+              amount: "10.00",
+              transactionCode: "TPAGE",
+              startedAt: STARTED,
+              reference: "code",
+            },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it("records a late charge of the wrong amount as a capture mismatch with both amounts", async () => {
+    const workingOrderId = await guestPayment();
+    await save(new CheckoutAmountMismatch("page", "charge", decimal("12.00"), "EUR"));
+    expect(await saved()).toEqual([{ state: "failed", externalRef: "charge" }]);
+    const rows = await incidentRows();
+    expect(rows.map(({ code, params }) => ({ code, params }))).toEqual([
+      {
+        code: "payment.capture_mismatch",
+        params: {
+          payments: [
+            {
+              provider: "sumup",
+              paymentRef: "guest",
+              workingOrderId,
+              orderNumber: expect.any(Number),
+              externalRef: "charge",
+              requestedAmount: "10.00",
+              reportedAmount: "12.00",
+            },
+          ],
+        },
+      },
+    ]);
+  });
+
+  it.each([
+    [
+      "still open",
+      {
+        state: "initiated",
+        resolutionOutcome: null,
+        resolvedAt: null,
+        resolutionCancelledAtProvider: null,
+      },
+    ],
+    ["for another checkout", { checkoutId: "other" }],
+  ] as const)("writes nothing for a payment %s", async (_, change) => {
+    await guestPayment(change);
+    const before = await saved();
+    await save(paid);
+    expect(await saved()).toEqual(before);
+    expect(await incidentRows()).toEqual([]);
+  });
 });

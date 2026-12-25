@@ -858,6 +858,26 @@ describe("selecting a reader another device holds", () => {
   });
 });
 
+describe("the card readers that profiles list", () => {
+  it("lists none for a profile whose list was never saved", async () => {
+    const s = await seed();
+    await inTx((tx) =>
+      setProfileReaderList(tx, s.profileId, { readerIds: [s.r1], defaultReaderId: null }),
+    );
+    const { listed } = await inTx((tx) =>
+      readReaderEquipment(
+        tx,
+        [
+          { id: s.deviceA, profileId: s.profileId },
+          { id: s.deviceC, profileId: s.otherProfileId },
+        ],
+        { lists: true },
+      ),
+    );
+    expect(listed).toEqual([{ profileId: s.profileId, id: s.r1, isDefault: false }]);
+  });
+});
+
 describe("reader automatic-slip equipment projection", () => {
   it("reports false on a newly registered reader", async () => {
     const s = await seed();

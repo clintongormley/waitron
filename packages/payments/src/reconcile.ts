@@ -389,8 +389,6 @@ export async function reconcilePayments(
     // Gate ORDER decides which reason a row tripping several gates reports.
     //   - `workingOrderNotAbandoned`: on a `settled` working order a sale exists, so the orphan may
     //     be a lost associate-back and refunding would hand back money owed against a live invoice.
-    //   - `stateNotCaptured`: a `settled` payment has no reversal path, so claiming it would stamp a
-    //     permanent marker for a reversal that must fail. Keep this gate until it has one.
     //   - `alreadyClaimed`: an earlier sweep, or a concurrent one that won the race, owns the
     //     reversal. Provider-specific recovery handles the claim outside this period audit.
     //   - held: a payment with a hold waits for a person to record its outcome, whatever this
@@ -412,10 +410,6 @@ export async function reconcilePayments(
       }
       if (entry.row.workingOrderStatus !== "abandoned") {
         remediation.set(ref, "workingOrderNotAbandoned");
-        continue;
-      }
-      if (entry.row.state !== "captured") {
-        remediation.set(ref, "stateNotCaptured");
         continue;
       }
       if (entry.row.reconcileRemediatedAt !== null) {

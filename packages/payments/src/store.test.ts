@@ -56,7 +56,13 @@ import {
   stampAttemptingRef,
 } from "./store.js";
 import { listOpenHolds, recordHold, recordHoldOutcome } from "./holds.js";
-import { freshNif, seedBillPayment, seedSale, seedWorkingOrder } from "../test/seed.js";
+import {
+  freshNif,
+  seedBillPayment,
+  seedReleasedGuestPayment,
+  seedSale,
+  seedWorkingOrder,
+} from "../test/seed.js";
 import type { Seeded } from "../test/seed.js";
 import { seedDeviceProfiles, seedNode } from "@waitron/db/testing/seed.js";
 
@@ -975,7 +981,7 @@ async function setOrderStatus(
 ): Promise<void> {
   await suite.db.execute(sql`
     update working_orders
-    set status = ${status}, settled_at = ${status === "settled" ? sql`now()` : null}
+    set status = ${status}, settled_at = ${status === "settled" ? new Date().toISOString() : null}
     where id = ${seeded.workingOrderId}`);
 }
 
@@ -1674,6 +1680,16 @@ describe("rows written within one millisecond", () => {
     expect(listed.map((row) => row.paymentRef)).toEqual(refs);
   });
 
+  it("listAttempting lists only the payment it is asked for", async () => {
+    const seeded = await seedTaxpayer();
+    const refs = await writePayments(seeded, "attempting", () => null);
+    const owners = { nodeId: seeded.nodeId, takenOverFrom: [], unowned: true };
+
+    const listed = await suite.db.transaction((tx) => listAttempting(tx, "fake", owners, refs[1]));
+
+    expect(listed.map((row) => row.paymentRef)).toEqual([refs[1]]);
+  });
+
   it("recordedRefundRefs lists the refunds in the order they were written", async () => {
     const seeded = await seedTaxpayer();
     const [bill] = await suite.db
@@ -1914,7 +1930,62 @@ it("reads only the latest successful payment audit generation for each requested
   ).toEqual([]);
 });
 
+const LATE_CHARGE = {
+  provider: "sumup",
+  paymentRef: "guest",
+  amount: decimal("10.00"),
+  checkoutId: "page",
+  externalRef: "charge",
+  settledAt: SETTLED,
+  at: SETTLED,
+};
+
+it.each(["open", "settled", "abandoned"] as const)(
+  "claims a released guest charge once, by its own checkout and amount, on an order that is %s",
+  async (status) => {
+    const seeded = await seedTaxpayer();
+    await seedReleasedGuestPayment(suite.db, seeded);
+    await setOrderStatus(seeded, status);
+    await withTransaction(suite.db, async (tx) => {
+      const claim = (change: Partial<typeof LATE_CHARGE> = {}) =>
+        claimAbandonedCapture(tx, { ...LATE_CHARGE, ...change });
+      expect(await claim({ checkoutId: "other" })).toBeUndefined();
+      expect(await claim({ amount: decimal("9.00") })).toBeUndefined();
+      expect(await claim()).toMatchObject({
+        paymentRef: "guest",
+        externalRef: "charge",
+        workingOrderStatus: status,
+      });
+      expect(await claim()).toBeUndefined();
+    });
+  },
+);
+
 describe("listAbandonedRefundOutcomes", () => {
+  it("leaves guest payments out when asked for the orders staff took", async () => {
+    const seeded = await seedTaxpayer();
+    await seedReleasedGuestPayment(suite.db, seeded);
+    await withTransaction(suite.db, async (tx) => {
+      await insertCapturedPayment(tx, {
+        origin: deviceOrigin(seeded.deviceId),
+        workingOrderId: seeded.workingOrderId,
+        nodeId: seeded.nodeId,
+        provider: "sumup",
+        paymentRef: "till",
+        amount: decimal("10.00"),
+        settledAt: SETTLED,
+      });
+      await markReconcileRemediated(tx, { provider: "sumup", paymentRef: "till", at: SETTLED });
+      await claimAbandonedCapture(tx, LATE_CHARGE);
+      const refs = async (scope?: "orders") =>
+        (await listAbandonedRefundOutcomes(tx, "sumup", undefined, false, scope)).map(
+          (row) => row.paymentRef,
+        );
+      expect(await refs()).toEqual(["guest", "till"]);
+      expect(await refs("orders")).toEqual(["till"]);
+    });
+  });
+
   it("keeps marked outcomes visible until the whole refund is recorded, excluding other providers and unclaimed payments", async () => {
     const seeded = await seedTaxpayer();
     const confirmed = await capture(seeded, "refund-confirmed");
