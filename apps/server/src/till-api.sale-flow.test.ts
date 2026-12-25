@@ -267,8 +267,7 @@ describe("settling edit answers", () => {
             });
       expect(answer.status, JSON.stringify(answer.json)).toBe(200);
       expect(answer.json).toMatchObject({ revision: order!.revision + 1 });
-      const { json } =
-        kind === "line" ? await expectClosedByButton(venue, venue.cookie, id, answer) : answer;
+      const { json } = await expectClosedByButton(venue, venue.cookie, id, answer);
       expect(json).toMatchObject({ invoice: { total: "30.00" } });
     },
   );

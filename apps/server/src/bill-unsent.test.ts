@@ -1,4 +1,8 @@
-import { expectClosedByButton } from "./testing/exactly-paid-fixture.js";
+import {
+  expectClosedByButton,
+  expectStillOpen,
+  pressClose,
+} from "./testing/exactly-paid-fixture.js";
 import { markOrderPlaced } from "./working-order-counter.js";
 import { createAdjustmentReason } from "@waitron/adjustments";
 import { REASONS } from "./testing/adjustment-venue.js";
@@ -425,7 +429,7 @@ describe("unsent dishes block new payments on their own bill", () => {
 });
 
 const clocks = ["unconfirmed", "unusable", "ready", "unconfirmed with guest payment"];
-it.each(clocks)("issues once after Counter Send (clock: %s)", async (state) => {
+it.each(clocks)("issues once, not at Counter Send but after it (clock: %s)", async (state) => {
   const guest = state === "unconfirmed with guest payment";
   const held = state !== "ready";
   const id = randomUUID();
@@ -565,6 +569,9 @@ it.each(clocks)("issues once after Counter Send (clock: %s)", async (state) => {
     expect(fiscalRecordCount(venue, id)).toBe(1);
     return;
   }
+  const sent = await submit();
+  await expectStillOpen(venue, id, sent, "placed");
+  expect(sent.json).toMatchObject({ status: "placed", revision: revision + 1 });
   const mismatch = "fiscal.fingerprint_mismatch";
   const refusing = vi.spyOn(venue.backend, "recordSale").mockRejectedValueOnce(
     new IssuanceRefusal(new AppError(mismatch, {}), {
@@ -572,15 +579,14 @@ it.each(clocks)("issues once after Counter Send (clock: %s)", async (state) => {
       detectedAt: new Date(),
     }),
   );
-  const refused = await submit().finally(() => refusing.mockRestore());
+  const refused = await pressClose(venue, venue.cookie, id).finally(() => refusing.mockRestore());
   expect(refused.json).toMatchObject({ code: mismatch });
   expect(fiscalRecordCount(venue, id)).toBe(0);
   expect(await venue.db.select().from(incidents).where(eq(incidents.code, mismatch))).toHaveLength(
     1,
   );
-  const result = await submit();
-  expect(result.json).toMatchObject({ revision: revision + 1 });
-  expect(fiscalRecordCount(venue, id)).toBe(1);
+  await expectClosedByButton(venue, venue.cookie, id, await submit(), "placed");
+  expect(await submit()).toEqual(sent);
   expect(await issue()).toBeNull();
 });
 

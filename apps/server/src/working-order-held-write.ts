@@ -22,7 +22,7 @@ import {
 } from "@waitron/shared";
 import { and, eq, isNotNull, isNull } from "drizzle-orm";
 import { type OrderEditAuthority, requireOrderBillEditor } from "./bill-editing.js";
-import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import { closeReopenedAfterChange } from "./close-reopened-after-change.js";
 import { refuseBillHoldingMoney } from "./bill-payment-rows.js";
 import { invalid } from "./bill-allocation.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
@@ -36,7 +36,6 @@ import type { LateSendConfirmation } from "./late-send.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { requireOrderDining } from "./order-dining.js";
 import { ensureFamilyBill, bumpPartyRevision } from "./parties.js";
-import type { TillSaleResult } from "./till-sale.js";
 import { type TradingAdmission, requireEconomicWrite } from "./trading-admission.js";
 import type { TradingContext, OriginConfig } from "./trading-context.js";
 import {
@@ -96,7 +95,7 @@ export async function setWorkingOrderLabel(
  * offer and variant, edits it; any other line is new; a stored dish line no basket line edits is
  * removed. A dish that is served, started or fired, or was sent with no kitchen record, is refused
  * rather than replaced, left out or lowered. An absent label clears it: the whole request is the
- * new state. A save given `issue` may issue the bill's invoice, so it must name who saves.
+ * new state. A save given `issue` may close a reopened bill, so it must name who saves.
  */
 export async function updateHeldOrder(
   deps: WorkingOrderDeps & { admission: TradingAdmission },
@@ -114,7 +113,7 @@ export async function updateHeldOrder(
   req: UpdateHeldOrderRequest & { operatorId: string },
   issue: IssueOnSave,
   attendance?: OrderAttendance,
-): Promise<{ revision: number; invoice?: TillSaleResult }>;
+): Promise<{ revision: number }>;
 
 export async function updateHeldOrder(
   deps: WorkingOrderDeps & { admission: TradingAdmission },
@@ -123,7 +122,7 @@ export async function updateHeldOrder(
   req: UpdateHeldOrderRequest,
   issue?: IssueOnSave,
   attendance?: OrderAttendance,
-): Promise<number | { revision: number; invoice?: TillSaleResult }> {
+): Promise<number | { revision: number }> {
   return withIssuanceTransaction(deps.db, async (tx) => {
     await requireEconomicWrite(tx, cfg, deps.admission);
     const { revision, changed, at } = await saveHeldOrderIn(tx, cfg, id, req, attendance);
@@ -139,25 +138,23 @@ export async function updateHeldOrder(
           ),
         );
     }
-    const invoice =
-      issue === undefined
-        ? null
-        : await issueIfFullyPaid(
-            tx,
-            issue.fiscal,
-            issue.saleCfg,
-            id,
-            req.operatorId,
-            issue.automatic
-              ? {
-                  beforeClosing: async () => {
-                    throw new AppError("working_order.automatic_settlement", {});
-                  },
-                }
-              : undefined,
-          );
+    if (issue !== undefined)
+      await closeReopenedAfterChange(
+        tx,
+        issue.fiscal,
+        issue.saleCfg,
+        id,
+        req.operatorId,
+        issue.automatic
+          ? {
+              beforeClosing: async () => {
+                throw new AppError("working_order.automatic_settlement", {});
+              },
+            }
+          : undefined,
+      );
     if (changed) await captureOrderEdit(tx, attendance, id, req.operatorId, revision, "save", at);
-    return issue === undefined ? revision : { revision, ...(invoice === null ? {} : { invoice }) };
+    return issue === undefined ? revision : { revision };
   });
 }
 

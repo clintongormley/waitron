@@ -34,6 +34,7 @@ import {
   tabWith,
   takeCashContribution,
   withTablePayFirst,
+  type Answer,
   type BillVenue,
 } from "./testing/bill-venue.js";
 import {
@@ -50,6 +51,7 @@ import { saveCounterAddition } from "./testing/counter-addition.js";
 import {
   closeRequest,
   closeRevision,
+  collectedAt,
   expectStillOpen,
   filedOf,
   heldCounterOrder,
@@ -528,7 +530,7 @@ describe("closing a bill that has nothing left to pay", () => {
     ["sent", "print"],
     ["sent", "email"],
   ])(
-    "files one receipt when the save before the press (order %s) issues it, sent once by %s",
+    "files one receipt at the press, not at the save before it (order %s), sent once by %s",
     async (stage, way) => {
       const sent = stage === "sent";
       const id = await (sent
@@ -539,17 +541,19 @@ describe("closing a bill that has nothing left to pay", () => {
 
       const saved = await saveUnchanged(id, sent);
 
-      expect(saved.status, JSON.stringify(saved.json)).toBe(200);
-      const [record] = filedOf(venue, id);
-      expect(saved.json.invoice).toMatchObject({ invoiceNumber: record!.number, total: "18.00" });
-      expect(papersOf(id)).toEqual([]);
-      expect(deliveriesOf(id)).toEqual([]);
+      await expectStillOpen(venue, id, saved, sent ? "placed" : "open");
+      expect(fiscalRecordCount(venue)).toBe(before);
 
-      for (let presses = 0; presses < 2; presses++)
-        expect(await press(id, { revision: saved.json.revision })).toMatchObject({
+      for (let presses = 0; presses < 2; presses++) {
+        const pressed = await press(id, { revision: saved.json.revision });
+        const [record] = filedOf(venue, id);
+        expect(pressed).toMatchObject({
           status: 200,
           json: { invoice: { invoiceNumber: record!.number, total: "18.00" } },
         });
+        expect(papersOf(id)).toEqual([]);
+        expect(deliveriesOf(id)).toEqual([]);
+      }
       await inTx(venue, (tx) => setReceiptContact(tx, "venue@example.test"));
       const app = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
       const email = { medium: "email", recipient: "ana@example.test", requestKey: randomUUID() };
@@ -575,7 +579,7 @@ describe("closing a bill that has nothing left to pay", () => {
     ["sent", "print"],
     ["sent", "email"],
   ])(
-    "delivers a full invoice the save before the press (order %s) issued, due the other way, by %s",
+    "delivers the full invoice of an order saved before the press (order %s), due the other way, by %s",
     async (stage, way) => {
       const sent = stage === "sent";
       const id = await (sent
@@ -592,12 +596,15 @@ describe("closing a bill that has nothing left to pay", () => {
       if (way === "print") await chooseFullInvoice(venue, id, { medium: "receipt" });
       await storeCash(venue, id, "18.00");
       const saved = await saveUnchanged(id, sent);
-      expect(saved.json.invoice).toMatchObject({ invoiceType: "F1", total: "18.00" });
-      expect(papersOf(id)).toEqual([]);
+      await expectStillOpen(venue, id, saved, sent ? "placed" : "open");
 
       const { revision } = saved.json;
       const pressed = await press(id, { revision });
-      expect(pressed).toMatchObject({ status: 200, json: { invoice: { invoiceType: "F1" } } });
+      expect(pressed).toMatchObject({
+        status: 200,
+        json: { invoice: { invoiceType: "F1", total: "18.00" } },
+      });
+      expect(papersOf(id)).toEqual([]);
       const asked = await (way === "print"
         ? printOwed(id)
         : send(app, venue.cookie, "POST", `/api/sales/${id}/deliveries`, {
@@ -721,6 +728,22 @@ async function adjust(bill: Changed, fields: Record<string, unknown>) {
   });
 }
 
+/** Saves the open bill's whole order as its first `names.length` dishes, one of each. */
+async function saveOrder(billId: string, names: string[], fields: Record<string, unknown> = {}) {
+  const ids = lineIdsOn(billId);
+  return send(venue.app, venue.cookie, "PUT", `/api/working-orders/${billId}`, {
+    revision: await billRevisionOf(venue, billId),
+    expectedEdit: await editOf(billId),
+    dining: "eat_in",
+    lines: names.map((name, index) => ({
+      workingOrderLineId: ids[index],
+      menuItemId: venue.offerFor(name),
+      quantity: "1",
+    })),
+    ...fields,
+  });
+}
+
 /** What staff do to a bill of 28.00, holding `held`, that leaves nothing to pay. A reopened bill is
  * asked about first when a cancel would close it, so there it answers `closeConfirmed`. */
 const CHANGES: Record<
@@ -817,6 +840,10 @@ const CHANGES: Record<
         note: "No salt",
       }),
   },
+  "saving the whole order": {
+    held: "28.00",
+    change: ({ tabId }) => saveOrder(tabId, ["Tarta", "Croquettes"]),
+  },
   "moving a dish off it": {
     held: "18.00",
     change: (bill) =>
@@ -898,6 +925,127 @@ describe("a change by staff that leaves a table's bill with nothing to pay", () 
     expect(await statusOf(venue, bill.tabId)).toBe("settled");
     expect(reopeningsOf(venue, bill.tabId)).not.toContain(null);
   });
+
+  it("refuses the automatic save that would close a reopened bill, saving nothing", async () => {
+    const bill = await seatedWith(venue, "Tarta", "Croquettes");
+    expect((await printBill(venue, bill, bill.tabId, true)).status).toBe(200);
+    await takeCashContribution(venue, bill.tabId, "28.00");
+    expect((await reopenInPlace(venue, bill.tabId)).status).toBe(200);
+    const revision = await billRevisionOf(venue, bill.tabId);
+    const lines = lineIdsOn(bill.tabId);
+    const records = fiscalRecordCount(venue);
+
+    const names = ["Tarta", "Croquettes"];
+    expect(await saveOrder(bill.tabId, names, { automatic: true })).toMatchObject({
+      status: 409,
+      json: { code: "working_order.automatic_settlement" },
+    });
+
+    expect(await billRevisionOf(venue, bill.tabId)).toBe(revision);
+    expect(lineIdsOn(bill.tabId)).toEqual(lines);
+    expect(reopeningsOf(venue, bill.tabId)).toEqual([null]);
+    expect(fiscalRecordCount(venue)).toBe(records);
+  });
+});
+
+async function sentWithUnsentCroquettes(): Promise<string> {
+  const id = await sentCounterOrder(venue, sendFirst, ["Tarta"]);
+  await inTx(venue, (tx) =>
+    saveCounterAddition(tx, venue, venue.operatorId, id, venue.offerFor("Croquettes")),
+  );
+  return id;
+}
+
+/** What staff do to a Counter order that leaves it exactly paid at `total`. */
+const COUNTER_CHANGES: Record<
+  string,
+  { status: string; total: string; change: () => Promise<{ id: string; answer: Answer }> }
+> = {
+  "saving it": {
+    status: "open",
+    total: "18.00",
+    change: async () => {
+      const id = await heldCounterOrder(venue, payFirst, ["Tarta", "Croquettes"]);
+      await storeCash(venue, id, "18.00");
+      return { id, answer: await saveOrder(id, ["Tarta"]) };
+    },
+  },
+  "its automatic save": {
+    status: "open",
+    total: "18.00",
+    change: async () => {
+      const id = await heldCounterOrder(venue, payFirst, ["Tarta", "Croquettes"]);
+      await storeCash(venue, id, "18.00");
+      return { id, answer: await saveOrder(id, ["Tarta"], { automatic: true }) };
+    },
+  },
+  "sending its new dish": {
+    status: "placed",
+    total: "28.00",
+    change: async () => {
+      const id = await sentWithUnsentCroquettes();
+      await storeCash(venue, id, "28.00");
+      const path = `/api/working-orders/${id}/rounds`;
+      const answer = await send(venue.app, venue.cookie, "POST", path, {
+        submissionId: randomUUID(),
+        revision: await billRevisionOf(venue, id),
+        expectedEdit: await editOf(id),
+        saveOnly: false,
+        lines: [
+          {
+            workingOrderLineId: lineIdsOn(id)[1],
+            menuItemId: venue.offerFor("Croquettes"),
+            quantity: "1",
+          },
+        ],
+      });
+      expect(await dishesInKitchen(id)).toBe(2);
+      return { id, answer };
+    },
+  },
+  "saving it without its unsent dish": {
+    status: "placed",
+    total: "18.00",
+    change: async () => {
+      const id = await sentWithUnsentCroquettes();
+      await storeCash(venue, id, "18.00");
+      const answer = await saveUnchanged(id, true);
+      expect(lineIdsOn(id)).toHaveLength(1);
+      return { id, answer };
+    },
+  },
+};
+
+const handOver = (id: string) =>
+  send(venue.app, venue.cookie, "POST", `/api/orders/${id}/collect`, {});
+
+describe("a change by staff that leaves a Counter order with nothing to pay", () => {
+  it.each(Object.keys(COUNTER_CHANGES))(
+    "leaves it open after %s, for the button to close once and only then be handed over",
+    async (name) => {
+      const { status, total, change } = COUNTER_CHANGES[name]!;
+      const records = fiscalRecordCount(venue);
+
+      const { id, answer } = await change();
+
+      await expectStillOpen(venue, id, answer, status);
+      expect(answer.json.revision).toBe(await billRevisionOf(venue, id));
+      expect(await handOver(id)).toMatchObject({
+        status: 409,
+        json: { code: "working_order.not_settled" },
+      });
+      expect(collectedAt(venue, id)).toBeNull();
+      expect(fiscalRecordCount(venue)).toBe(records);
+
+      for (let time = 0; time < 2; time++)
+        expect(await press(id)).toMatchObject({ status: 200, json: { invoice: { total } } });
+      expect(filedOf(venue, id)).toMatchObject([{ tendered: Number(total) * 100 }]);
+      expect(fiscalRecordCount(venue)).toBe(records + 1);
+      const handed = await handOver(id);
+      expect(handed.status, JSON.stringify(handed.json)).toBeLessThan(300);
+      expect(collectedAt(venue, id)).not.toBeNull();
+    },
+  );
 });
 
 describe("a bill Pay for items reopened and left open, its card declined", () => {

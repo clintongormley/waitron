@@ -4225,7 +4225,7 @@ describe("a line write that leaves the bill exactly paid (design §7)", () => {
     await expectInvoicedOnDevice(billId, 2800);
   });
 
-  it("issues the invoice when saving the whole order leaves the bill exactly paid", async () => {
+  it("leaves the bill open when saving the whole order leaves it exactly paid", async () => {
     const billId = await tabWith("Steak", "Cake");
     expect((await contribute(billId, "25.00")).status).toBe(200);
     const [steak] = await inTx((tx) =>
@@ -4241,7 +4241,7 @@ describe("a line write that leaves the bill exactly paid (design §7)", () => {
       revision: await revisionOf(billId),
     });
 
-    expect(saved.status).toBe(200);
+    await closedByButton(billId, saved);
     await expectInvoicedOnDevice(billId, 2500);
   });
 
@@ -4303,7 +4303,7 @@ describe("a line write that leaves the bill exactly paid (design §7)", () => {
       const edited = await reduceToReceivedMoney(billId, route);
 
       expect(edited, JSON.stringify(edited)).toMatchObject({ status: 200 });
-      if (route !== "held edit") await closedByButton(billId, edited);
+      await closedByButton(billId, edited);
       await expectInvoicedOnDevice(billId, amount);
       const [sale] = await saleOf(billId);
       expect(
@@ -4374,14 +4374,10 @@ describe("a line write that leaves the bill exactly paid (design §7)", () => {
           series: await tx.select(seriesWithNextNumber).from(invoiceSeries),
           jobs: await tx.select().from(printJobs),
         }));
-      if (route !== "held edit")
-        await expectStillOpen({ db: suite.db }, billId, await reduceToReceivedMoney(billId, route));
+      await expectStillOpen({ db: suite.db }, billId, await reduceToReceivedMoney(billId, route));
       const before = await snapshot();
 
-      const refused =
-        route === "held edit"
-          ? await reduceToReceivedMoney(billId, route)
-          : await pressClose({ db: suite.db, app: venue.app }, venue.cookie, billId);
+      const refused = await pressClose({ db: suite.db, app: venue.app }, venue.cookie, billId);
 
       expect(refused).toEqual({
         status: 400,
