@@ -119,6 +119,38 @@ export function dayCloseReopenedSteps(current: () => AdvanceVenue) {
     return moved.json.billId as string;
   }
 
+  /** Moves the bill's line `lineNo` onto `toBillId`, another bill of its table. */
+  async function moveDish(billId: string, toBillId: string, lineNo: number) {
+    const path = `/api/bills/${billId}/move-dishes`;
+    ok(
+      await send(
+        venue().app,
+        venue().cookie,
+        "POST",
+        path,
+        await observedBillActionBody(venue().db, path, {
+          lineIds: [await lineIdOf(venue(), billId, lineNo)],
+          toBillId,
+          expectedPartyRevision: await partyRevisionOf(venue(), billId),
+        }),
+      ),
+    );
+  }
+
+  /** A table's €30.00 bill and its €10.00 bill, both paid, the smaller reopened first, and the other's
+   * €10.00 Croquettes then moved to it: the day close takes the smaller first, and closes the other
+   * on the way. */
+  async function dishMovedBetweenPaidBills() {
+    const { tabId: from } = await seatedWith(venue(), "Octopus", "Croquettes", "Croquettes");
+    const to = await moveToNewBill(from, 3);
+    const paymentId = await settled.pay(from, "cash", "30.00");
+    await settled.pay(to, "cash", "10.00");
+    await reopen(to);
+    await reopen(from);
+    await moveDish(from, to, 2);
+    return { from, to, paymentId };
+  }
+
   /** Takes every dish off the bill, onto another table's open bill. */
   async function emptied(billId: string) {
     const other = await seatedWith(venue(), "Small beer");
@@ -143,6 +175,8 @@ export function dayCloseReopenedSteps(current: () => AdvanceVenue) {
     partyOf,
     printedUnpaid,
     moveToNewBill,
+    moveDish,
+    dishMovedBetweenPaidBills,
     emptied,
   };
 }

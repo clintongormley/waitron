@@ -6,15 +6,12 @@ import { receiptLabelsFor } from "@waitron/country-packs";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { computeDailyClose, computeTopSellers } from "@waitron/reporting";
-import { businessDayAt, isAppError } from "@waitron/shared";
+import { businessDayAt } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
-import { closeOfDayJob } from "./close-of-day.js";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
-import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { lineIdOf, REASONS } from "./testing/adjustment-venue.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
-import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { cutDownOn } from "./testing/bill-discounts.js";
 import {
   inTx,
@@ -27,6 +24,7 @@ import {
 } from "./testing/bill-venue.js";
 import { bookedParty } from "./testing/booked-party.js";
 import { cancelItemHttp, cancelReasonId, reasonIdOf } from "./testing/cancel-line.js";
+import { newDayCloseJob, type Logged } from "./testing/day-close-job.js";
 import {
   dayCloseReopenedSteps,
   provisionDayCloseVenue,
@@ -41,7 +39,6 @@ import {
   reopenInPlace,
   serve,
 } from "./testing/split-after-print-fixture.js";
-import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import "./errors.js";
 
@@ -68,46 +65,13 @@ const venue = () => advanceVenue.venue;
 const steps = dayCloseReopenedSteps(() => advanceVenue);
 const { settled, advances, onAdvance, receipts, ok, nextDayClose, correctionsOf } = steps;
 const { reopeningOf, billOf, everythingFiled, reopen, partyOf } = steps;
-const { printedUnpaid, moveToNewBill, emptied } = steps;
+const { printedUnpaid, moveToNewBill, moveDish, dishMovedBetweenPaidBills, emptied } = steps;
 
 // The day close passes over a bill a restore marked, so no test's bill reaches the next test's pass.
 afterEach(() => inTx(venue(), (tx) => leaveOpenBillsForStaffTx(tx, "restore")));
 
-interface Logged {
-  event: string;
-  fields: Record<string, unknown>;
-}
-
-function newJob({ at, emailing = false }: { at: Date; emailing?: boolean }) {
-  const logged: Logged[] = [];
-  const { clock, db, cfg, backend } = venue();
-  const job = closeOfDayJob({
-    admission: testTradingAdmission(),
-    db,
-    backend: gateSeatOnStartClock(backend, () => holding),
-    clock: { ...clock, now: () => ({ ...clock.now(), instant: at }) },
-    cfg,
-    log: (_level, event, fields) => void logged.push({ event, fields: fields ?? {} }),
-    selling: { mode: () => "primary", role: () => "primary", fenced: () => false },
-    clockUnconfirmed: () => holding,
-    clockHoldsBegun: () => 0,
-    clockReleasedAt: () => null,
-    invoiceEmailAvailable: () => Promise.resolve(emailing),
-  });
-  return {
-    logged,
-    /** One pass; the code of the failure it ends with, or null. */
-    pass: async (): Promise<string | null> => {
-      try {
-        await job.pass({ now: at, signal: new AbortController().signal });
-        return null;
-      } catch (error) {
-        if (!isAppError(error)) throw error;
-        return error.code;
-      }
-    },
-  };
-}
+const newJob = (options: { at: Date; emailing?: boolean }) =>
+  newDayCloseJob(venue(), { ...options, holding: () => holding });
 
 /** The day close of the business day after today's, by a job that has not run before. */
 const nextDaysJob = async (emailing?: boolean) =>
@@ -178,38 +142,6 @@ async function holdDish(billId: string) {
       ],
     }),
   );
-}
-
-/** Moves the bill's line `lineNo` onto `toBillId`, another bill of its table. */
-async function moveDish(billId: string, toBillId: string, lineNo: number) {
-  const path = `/api/bills/${billId}/move-dishes`;
-  ok(
-    await send(
-      venue().app,
-      venue().cookie,
-      "POST",
-      path,
-      await observedBillActionBody(venue().db, path, {
-        lineIds: [await lineIdOf(venue(), billId, lineNo)],
-        toBillId,
-        expectedPartyRevision: await partyRevisionOf(venue(), billId),
-      }),
-    ),
-  );
-}
-
-/** A table's €30.00 bill and its €10.00 bill, both paid, the smaller reopened first, and the other's
- * €10.00 Croquettes then moved to it: the day close takes the smaller first, and closes the other
- * on the way. */
-async function dishMovedBetweenPaidBills() {
-  const { tabId: from } = await seatedWith(venue(), "Octopus", "Croquettes", "Croquettes");
-  const to = await moveToNewBill(from, 3);
-  const paymentId = await settled.pay(from, "cash", "30.00");
-  await settled.pay(to, "cash", "10.00");
-  await reopen(to);
-  await reopen(from);
-  await moveDish(from, to, 2);
-  return { from, to, paymentId };
 }
 
 /** A card refund of €9.50 of `paymentId` whose answer has not come back. */
