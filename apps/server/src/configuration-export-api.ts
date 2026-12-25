@@ -14,6 +14,7 @@ import {
   buildConfigurationBundle,
   encodeConfigurationBundleAsync,
 } from "./configuration-transfer.js";
+import { MAX_CONFIGURATION_UPLOAD_BYTES } from "./setup-archive-upload.js";
 import "./errors.js";
 
 const STATUS: Record<string, ContentfulStatusCode> = {
@@ -152,6 +153,8 @@ export function mountConfigurationExportApi(
         () => undefined,
       );
       const artifact = await artifactReady;
+      if (artifact.length > MAX_CONFIGURATION_UPLOAD_BYTES)
+        throw new AppError("configuration_export.source_invalid", { field: "artifact" });
       c.header("content-type", "application/octet-stream");
       c.header("content-disposition", 'attachment; filename="waitron-configuration.enc"');
       c.header("cache-control", "no-store");

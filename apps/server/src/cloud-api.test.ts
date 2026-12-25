@@ -2479,7 +2479,8 @@ it("the production boot connection refuses an import from a different Cloud befo
 });
 
 /** A box holding these imported menus, one Connect away from live sales. A menu was live and online
- * in preparation, at its lower-case name, unless its entry says otherwise. */
+ * in preparation, at its lower-case name, unless its entry says otherwise. They arrive unpublished
+ * here, as when the export left their editions behind. */
 async function importedVenue(
   imported: Record<string, { address?: null; published?: boolean; online?: boolean }>,
 ) {

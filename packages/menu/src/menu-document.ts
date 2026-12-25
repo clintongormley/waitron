@@ -99,6 +99,8 @@ export type {
   MenuState,
 } from "@waitron/shared";
 
+/** A change here also needs a new `CONFIGURATION_FORMAT`
+ * (`packages/provisioning/src/configuration-transfer.ts`). */
 export const MENU_DOCUMENT_FORMAT = 9;
 
 export interface OmittedShortcut {

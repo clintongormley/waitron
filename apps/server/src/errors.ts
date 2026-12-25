@@ -1483,7 +1483,8 @@ declare module "@waitron/shared" {
       live?: string;
     };
     /** The configuration export found this box's own stored data or a module's table declarations
-     * unusable; `field` names which part, for the log. */
+     * unusable, or built a file larger than setup accepts (`artifact`); `field` names which part, for
+     * the log. */
     "configuration_export.source_invalid": { field: string };
     "setup.mode_not_allowed": { environment: "production" } | { installationOrigin: "usb" };
     /**

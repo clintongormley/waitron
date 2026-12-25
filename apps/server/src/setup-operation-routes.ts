@@ -44,7 +44,7 @@ import {
   runBucketRestore,
   runConfiguration,
 } from "./setup-api-errors.js";
-import type { ArchiveUpload } from "./setup-archive-upload.js";
+import { MAX_CONFIGURATION_UPLOAD_BYTES, type ArchiveUpload } from "./setup-archive-upload.js";
 import { mountSetupCloudRecoverySessionRoutes } from "./setup-cloud-recovery-session-routes.js";
 import {
   recordSetupCloudPublication,
@@ -137,7 +137,6 @@ function restoreFields(
   if (Buffer.byteLength(selectedSourceId) > 4096) invalidRequest("selectedSourceId");
   return { masterKey, oldBoxGone, credentials, selectedSourceId } as const;
 }
-export const MAX_CONFIGURATION_UPLOAD_BYTES = 64 * 1024 * 1024;
 // Finish joining reads nothing from its body, so every resend counts as the same request.
 const JOIN_ADOPT_REQUEST_HASH = createHash("sha256").update("adopt-joined").digest("hex");
 

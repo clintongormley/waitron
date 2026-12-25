@@ -295,8 +295,9 @@ function asciiLower(name: string): string {
   return name.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
 }
 
-/** Read the explicitly declared configuration tables (one taxpayer per database), less the rows a
- * table's leave-behind selector excludes and every row whose foreign key names one of them. */
+/** Read the explicitly declared configuration tables (one taxpayer per database), only the rows
+ * `onlyWhere` admits, less the rows a leave-behind selector excludes and every row whose foreign key
+ * names one of them. */
 export async function exportConfigurationTables(
   db: Database | Transaction,
   modules: readonly WaitronModule[],

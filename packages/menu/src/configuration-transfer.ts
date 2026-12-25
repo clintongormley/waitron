@@ -20,7 +20,7 @@ import { checkedContentLanguages } from "./content-languages.js";
 import { checkSectionMemberRows } from "./include-folder.js";
 import { dropMenuPricesOfProductsWithVariants } from "./menu-removal.js";
 import { syncMenuOffers } from "./menu-structure.js";
-import { MENU_DOCUMENT_FORMAT, menuDocumentHash } from "./menu-document.js";
+import { documentImages, MENU_DOCUMENT_FORMAT, menuDocumentHash } from "./menu-document.js";
 import { MENU_SETTINGS } from "./settings.js";
 import { readVenueVatRates, vatRatesOfArea } from "./takeaway-vat-rates.js";
 import { customerMenuFontHash, isCustomerMenuFontName } from "./customer-menu-fonts.js";
@@ -294,22 +294,38 @@ function checkCustomerMenuStyles(rows: Rows, images: Rows, fonts: Set<string>): 
   }
 }
 
-/** The till sells from an edition's document as it stands, so each must be this format's document of
- * its own menu, unchanged since it was published. */
-function checkMenuVersions(rows: Rows): void {
-  for (const row of rows) {
-    let document: MenuDocument | null = null;
+/** The till takes names and prices from an edition's document, so each must be this format's document
+ * of its own menu and match its stored hash. Its photo rows are what keep its photos from deletion,
+ * so they must be the photos the document names. */
+function checkMenuVersions(versions: Rows, photos: Rows): void {
+  const refuse = (field: string): never => {
+    throw new AppError("setup.request_invalid", { field });
+  };
+  const photosOf = new Map<unknown, unknown[]>();
+  for (const { version_id, filename } of photos) {
+    const held = photosOf.get(version_id);
+    if (held === undefined) photosOf.set(version_id, [filename]);
+    else held.push(filename);
+  }
+  for (const row of versions) {
+    let document: MenuDocument;
+    let named: string[];
     try {
-      document = JSON.parse(String(row.document)) as MenuDocument | null;
-    } catch {
-      // Refused below.
+      document = JSON.parse(String(row.document)) as MenuDocument;
+      named = documentImages(document);
+    } catch (error) {
+      if (!(error instanceof SyntaxError || error instanceof TypeError)) throw error;
+      return refuse("menu_versions.document");
     }
     if (
-      document?.format !== MENU_DOCUMENT_FORMAT ||
+      document.format !== MENU_DOCUMENT_FORMAT ||
       document.menuId !== row.menu_id ||
       menuDocumentHash(document) !== row.content_hash
     )
-      throw new AppError("setup.request_invalid", { field: "menu_versions.document" });
+      refuse("menu_versions.document");
+    const stored = (photosOf.get(row.id) ?? []).sort();
+    if (named.length !== stored.length || named.some((filename, i) => filename !== stored[i]))
+      refuse("menu_version_images.filename");
   }
 }
 
@@ -380,7 +396,7 @@ export function validateMenuConfiguration(
   checkColors(tables.sections, "sections");
   checkSectionMemberRows(tables.section_members, tables.sections, tables.menus);
   checkMenuShells(tables);
-  checkMenuVersions(tables.menu_versions ?? []);
+  checkMenuVersions(tables.menu_versions ?? [], tables.menu_version_images ?? []);
   const parentOf = new Map((tables.categories ?? []).map((row) => [row.id, row.parent_id ?? null]));
   const byParent = new Map<unknown, string[]>();
   for (const category of tables.categories ?? []) {
@@ -421,8 +437,7 @@ export function validateMenuConfiguration(
   }
 }
 
-/** The editions on sale or planned, in the format the import accepts. The rest are the exporting
- * venue's history. */
+/** The editions on sale or planned, in the format the import accepts. */
 const CURRENT_VERSIONS = `(select version_id from menu_releases r
   join menu_versions v on v.id = r.version_id
   where state in ('live', 'queued') and json_extract(document, '$.format') = ${MENU_DOCUMENT_FORMAT})`;
@@ -448,7 +463,7 @@ export const MENU_CONFIGURATION_TRANSFER = {
     {
       name: "menu_versions",
       onlyWhere: `id in ${CURRENT_VERSIONS}`,
-      // The till would offer a dish the import brings no row for.
+      // The till would still offer a deleted set menu, and ordering from it would fail.
       leaveBehindWhenNaming: "document",
     },
     { name: "menu_version_images", onlyWhere: `version_id in ${CURRENT_VERSIONS}` },
