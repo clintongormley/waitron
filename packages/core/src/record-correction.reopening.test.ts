@@ -17,6 +17,9 @@ import {
   addDecimal,
   decimal,
   deviceOrigin,
+  jobOrigin,
+  negateDecimal,
+  sumDecimals,
   saleId as brandSaleId,
   workingOrderId,
   type SaleId,
@@ -662,6 +665,170 @@ describe("what closing a reopened bill may file that no other correction may (A1
       expect(history.taken.map((piece) => piece.gross)).toEqual(rate === "10.00" ? ["16.00"] : []);
     },
   );
+
+  describe("the day close bringing a reopened bill to nothing", () => {
+    type Takes = { base: string; gross: string } | null;
+    const EXCEEDS = { code: "sale.correction_exceeds_total" };
+
+    const paidOnAccount = async (base: string, tax: string, gross: string) => {
+      const advance = await sell(
+        [{ ...row(1, "Advance", base, gross), advanceRole: "payment_on_account" }],
+        gross,
+        [["10.00", base, tax]],
+      );
+      return { base, gross, saleId: advance.saleId, ids: advance.ids };
+    };
+    type Advance = Awaited<ReturnType<typeof paidOnAccount>>;
+
+    /** A bill of a 16.00 meal, an extra and `advances`, 5.00 still to pay, and the day close's
+     * correction taking the dishes `off` and `takes` of each advance, or none of it when null. */
+    async function dayClose(
+      advances: Advance[],
+      extra: { base: string; gross: string },
+      takes: Takes[],
+      off: ("Meal" | "Extra")[] = ["Extra"],
+    ) {
+      const dishes = [
+        { name: "Meal", base: "14.55", gross: "16.00" },
+        { name: "Extra", ...extra },
+      ];
+      const deduction = (advance: Advance, lineNo: number, less: NonNullable<Takes>) => ({
+        ...row(lineNo, "Advance", `-${less.base}`, `-${less.gross}`),
+        unitPrice: `-${less.base}`,
+        advanceRole: "deduction" as const,
+        deductsSaleId: advance.saleId,
+      });
+      const bill = await sell(
+        [
+          ...dishes.map((dish, at) => row(at + 1, dish.name, dish.base, dish.gross)),
+          ...advances.map((advance, at) => deduction(advance, at + 3, advance)),
+        ],
+        "5.00",
+        [["10.00", "4.55", "0.45"]],
+      );
+      const taken = off.map((name): Taken => {
+        const at = dishes.findIndex((dish) => dish.name === name);
+        return [at, name, `-${dishes[at]!.base}`, `-${dishes[at]!.gross}`];
+      });
+      const drafted = draft(bill, taken, ["0.00", "0.00"]);
+      const lines = [
+        ...drafted.lines,
+        ...advances.map((advance, at) => ({
+          ...deduction(advance, at + 3, advance),
+          quantity: "-1",
+          correctsLineId: bill.ids[at + 2]!,
+          lineTotal: advance.base,
+          lineGross: advance.gross,
+        })),
+        ...advances.flatMap((advance, at) => {
+          const less = takes[at]!;
+          return less === null ? [] : [deduction(advance, at + 3, less)];
+        }),
+      ].map((line, at) => ({ ...line, lineNo: at + 1 }));
+      const sum = (values: string[]) => sumDecimals(values.map((value) => decimal(value)));
+      const base = sum(lines.map((line) => line.lineTotal));
+      const total = sum(lines.map((line) => line.lineGross!));
+      const change: Omit<RecordCorrectionInput, "authz"> = {
+        ...drafted,
+        origin: jobOrigin("business_day_close"),
+        total,
+        partialVatBreakdown: [
+          { rate: decimal("10.00"), base, tax: addDecimal(total, negateDecimal(base)) },
+        ],
+        lines,
+      };
+      return { bill, change };
+    }
+
+    /** A 25.00 meal with a 20.00 advance and 5.00 cash, cut to 16.00. */
+    async function cutTo16(takes: Takes) {
+      const advance = await paidOnAccount("18.18", "1.82", "20.00");
+      return { advance, ...(await dayClose([advance], { base: "8.18", gross: "9.00" }, [takes])) };
+    }
+
+    /** A 35.00 meal with advances of 20.00 and 10.00 and 5.00 cash, cut to 16.00. */
+    const cutUnderTwo = async (takes: [Takes, Takes]) =>
+      dayClose(
+        [
+          await paidOnAccount("18.18", "1.82", "20.00"),
+          await paidOnAccount("9.09", "0.91", "10.00"),
+        ],
+        { base: "17.27", gross: "19.00" },
+        takes,
+      );
+
+    const MEAL = { base: "14.55", gross: "16.00" };
+    const FILED = { total: -500, vatBreakdown: [{ rate: "10.00", base: "-4.55", tax: "-0.45" }] };
+
+    it("takes off no more than the meal when the day close brings a reopened bill to nothing", async () => {
+      const { bill, change } = await cutTo16(MEAL);
+      expect(await filedAsReopening(bill, change)).toMatchObject(FILED);
+    });
+
+    it("stops taking an advance off when the other covers the meal", async () => {
+      const { bill, change } = await cutUnderTwo([MEAL, null]);
+      expect(await filedAsReopening(bill, change)).toMatchObject(FILED);
+    });
+
+    it("stops taking the advance off when every dish is cancelled", async () => {
+      const advance = await paidOnAccount("18.18", "1.82", "20.00");
+      const { bill, change } = await dayClose(
+        [advance],
+        { base: "8.18", gross: "9.00" },
+        [null],
+        ["Meal", "Extra"],
+      );
+      expect(await filedAsReopening(bill, change)).toMatchObject(FILED);
+    });
+
+    it.each<[string, Takes]>([
+      ["10.00", { base: "9.09", gross: "10.00" }],
+      ["0.01", { base: "0.01", gross: "0.01" }],
+      ["nothing", null],
+      ["a base 1.00 more", { base: "15.55", gross: "16.00" }],
+      ["a base 1.00 less", { base: "13.55", gross: "16.00" }],
+      ["a base 0.01 more", { base: "14.56", gross: "16.00" }],
+      ["a base 0.01 less", { base: "14.54", gross: "16.00" }],
+    ])("refuses it when it takes off %s", async (_name, takes) => {
+      const { bill, change } = await cutTo16(takes);
+      expect(await refusedAsReopening(bill, change)).toMatchObject(INVALID);
+    });
+
+    it("refuses it when an advance is taken off again at 0.00", async () => {
+      const { bill, change } = await cutUnderTwo([MEAL, { base: "0.00", gross: "0.00" }]);
+      expect(await refusedAsReopening(bill, change)).toMatchObject(INVALID);
+    });
+
+    it.each<[string, Takes]>([
+      ["20.00", { base: "18.18", gross: "20.00" }],
+      ["21.00", { base: "19.09", gross: "21.00" }],
+    ])("refuses %s, which takes the bill below nothing", async (_name, takes) => {
+      const { bill, change } = await cutTo16(takes);
+      expect(await refusedAsReopening(bill, change)).toMatchObject(EXCEEDS);
+    });
+
+    it("refuses more than the advance stands at", async () => {
+      const { bill, change } = await cutUnderTwo([null, MEAL]);
+      expect(await refusedAsReopening(bill, change)).toMatchObject(INVALID);
+    });
+
+    it("refuses it for an advance already cut", async () => {
+      const { advance, bill, change } = await cutTo16({ base: "4.55", gross: "5.00" });
+      await fileFromTill(draft(advance, [[0, "Advance", "-3.64", "-4.00"]], ["-3.64", "-0.36"]));
+      expect(await refusedAsReopening(bill, change)).toMatchObject(INVALID);
+    });
+
+    it("refuses it from a person", async () => {
+      const { bill, change } = await cutTo16(MEAL);
+      const byHand = { ...change, origin: deviceOrigin(seed.deviceId) };
+      expect(await refusedAsReopening(bill, byHand)).toMatchObject(INVALID);
+    });
+
+    it("refuses it from a day close that closes no reopening", async () => {
+      const { change } = await cutTo16(MEAL);
+      expect(await refusedFromTill(change)).toMatchObject(INVALID);
+    });
+  });
 
   describe.each(["10.00", "21.00"])(
     "a €16 meal less a €6 advance, the meal at %s percent",

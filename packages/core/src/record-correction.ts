@@ -6,17 +6,20 @@ import { insertInChunks, allocateInvoiceNumber, saleLines, saleVoids, sales } fr
 import type { Transaction } from "@waitron/db";
 import {
   AppError,
+  addDecimal,
   basisPointsToDecimal,
   centsToDecimal,
   compareDecimal,
   decimal,
   decimalToCents,
+  divideDecimal,
   localCalendarDate,
+  multiplyDecimal,
   negateDecimal,
   stringToCents,
   sumDecimals,
 } from "@waitron/shared";
-import type { NodeId, SaleId, SaleOrigin, SeriesId } from "@waitron/shared";
+import type { Decimal, NodeId, SaleId, SaleOrigin, SeriesId } from "@waitron/shared";
 import type {
   FiscalBackend,
   FiscalRecordRef,
@@ -216,7 +219,8 @@ export interface RecordCorrectionInput {
  * with the correction's own total or lines, and after `sale.correction_line_not_on_invoice`, before
  * the number, with the same code when it disagrees with the invoice or the corrections already
  * recorded against it (including a replacement deduction differing from its advance, and, closing a
- * reopened bill, a deduction reversed and not replaced while its advance stands above zero),
+ * reopened bill, a deduction reversed and not replaced while its advance stands above zero; the day
+ * close may take off less, or none, where that brings the reopened bill to exactly 0.00),
  * or with `sale.correction_history_unusable` when what is stored about them
  * cannot be checked (`checkPartialCorrectionHistory`). A partial correction's lines may name a line
  * or not; without `partialVatBreakdown` they may name the same one, but none that an earlier
@@ -463,9 +467,15 @@ export async function recordCorrection(
   const replaces = (line: RecordSaleLine) =>
     line.advanceRole === "deduction" && line.correctsLineId == null;
   const replaced = new Set(lines.filter(replaces).map((line) => line.deductsSaleId));
+  // The day close may take off less of an advance than it stands at, or none, only where the reopened
+  // bill then comes to exactly nothing: the guest's extra stays on the advance's own receipt.
+  const toNothing =
+    input.origin.source === "business_day_close" &&
+    "reopeningId" in input.authz &&
+    standsAt + totalCents === 0;
   for (const line of lines) {
-    // A partial correction closing a reopened bill stops taking an advance off only once that
-    // advance stands at nothing.
+    // A partial correction closing a reopened bill otherwise stops taking an advance off only once
+    // that advance stands at nothing.
     const dropped =
       partial !== undefined &&
       "reopeningId" in input.authz &&
@@ -485,15 +495,16 @@ export async function recordCorrection(
       storedFigures(sale),
     );
     if (dropped) {
-      if (compareDecimal(standing.total, ZERO) === 0) continue;
+      if (toNothing || compareDecimal(standing.total, ZERO) === 0) continue;
       throw new AppError("sale.correction_breakdown_invalid", {});
     }
     const [group] = standing.vatBreakdown;
     if (
       standing.vatBreakdown.length !== 1 ||
       compareDecimal(group!.rate, decimal(line.vatRate)) !== 0 ||
-      decimalToCents(group!.base) !== -stringToCents(line.lineTotal) ||
-      decimalToCents(standing.total) !== -stringToCents(line.lineGross!)
+      ((decimalToCents(group!.base) !== -stringToCents(line.lineTotal) ||
+        decimalToCents(standing.total) !== -stringToCents(line.lineGross!)) &&
+        !(toNothing && takesPartOf(standing.total, line)))
     )
       throw new AppError("sale.correction_breakdown_invalid", {});
   }
@@ -633,6 +644,23 @@ export async function recordCorrection(
   );
 
   return { saleId, fiscal };
+}
+
+/** Whether a deduction takes some, but not all, of an advance standing at `standing`, its base the
+ * split of its gross that `splitGross` in `@waitron/menu`, which this package cannot import, gives. */
+function takesPartOf(standing: Decimal, line: RecordSaleLine): boolean {
+  const gross = negateDecimal(decimal(line.lineGross!));
+  const hundred = decimal("100");
+  const base = divideDecimal(
+    multiplyDecimal(gross, hundred),
+    addDecimal(hundred, decimal(line.vatRate)),
+    2,
+  );
+  return (
+    compareDecimal(gross, ZERO) > 0 &&
+    compareDecimal(gross, standing) < 0 &&
+    decimalToCents(base) === -stringToCents(line.lineTotal)
+  );
 }
 
 function authorizedAtFirst(first: { authorizedBy: string | null } | undefined) {
