@@ -1025,10 +1025,16 @@ Not in any track until the standalone primary is done.
   refuses cash for that payment; before that it still pays cash. Still open: who corrects the sale
   if the old box never returns (the owner's choice); a payment SumUp shows partly returned; a bill
   paid over on several cards, where the amount left does not go down when SumUp returned one of
-  them, so cash from another card can give back too much; the Dashboard, which refuses that cash
-  without saying why; and Find a bill, which still says the money is left to refund. Fix Find a bill
-  before opening online ordering to restaurants (words in the
+  them, so cash from another card can give back too much; a table left open when the payment on
+  account that holds the money was the one returned; the Dashboard, which refuses that cash without
+  saying why; and Find a bill, which still says the money is left to refund. Fix Find a bill before
+  opening online ordering to restaurants (words in the
   [plan](superpowers/plans/2026-12-25-a1342-refund-already-returned.md#what-stays-open)).
+  A trial that counted the old box's refund on the new box (24 December 2026, not landed;
+  `~/waitron-campaign-j/receipts/a1342-readback/report2`) made both boxes file a correction for the
+  one refund, and the old box could then not return its records, because the database allows a SumUp
+  refund reference once per payment (`refunds_provider_event_key`). A power cut while SumUp's list is
+  read after its refusal still leaves that refund pending; an ordinary stop saves the refusal first.
   Sale lines, reprints and real-box qualification remain open, and two
   boxes' corrections of one receipt can still be refused or misnamed when the earlier box's arrives last.
   Returning sales omits the dishes, bill payments and tip history. Without the dishes the receiving

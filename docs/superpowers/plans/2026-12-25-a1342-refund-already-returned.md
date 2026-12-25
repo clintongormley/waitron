@@ -120,7 +120,7 @@ The alert still disappears when this box's own completed refunds, cash included,
 
 ## The guide
 
-In `table-service.md`, in the paragraph that starts "If the card refund fails, the order stays cancelled", after "Check the balance before you refund it." and its translations:
+In `table-service.md`, in the paragraph that starts "If the card refund fails, the order stays cancelled", after "Check the receipt's date and balance before you refund it." and its translations:
 
 - **en:** If SumUp already shows the whole payment returned when Waitron tries the card, nothing more is refunded, the alert says so and Waitron refuses **Cash**. If you refund the payment in SumUp’s app after the card refund has failed, the alert keeps showing the amount left until someone tries the card again. Until then, Waitron still accepts **Cash**.
 - **es:** Si SumUp ya muestra devuelto todo el pago cuando Waitron intenta la devolución a la tarjeta, no se devuelve nada más, el aviso lo indica y Waitron rechaza **Efectivo**. Si devuelves el pago en la aplicación de SumUp después de que falle la devolución a la tarjeta, el aviso sigue mostrando el importe pendiente hasta que alguien vuelva a intentarlo con la tarjeta. Hasta entonces, Waitron sigue aceptando **Efectivo**.
@@ -313,7 +313,7 @@ pnpm run typecheck
 - **`give-back-steps.ts`:** reads the amount from the refusal, passes it to both, and leaves out a red line equal to the large line. `afterCheck` turns `returned` into that refusal.
 - **`give-back-under-way.ts`, as built:** a payment row with `returned: true` is left out of the cards and of Cash; `tender.refunded_elsewhere` is in `REREAD_AFTER`; the "left to refund" line above the main button is not shown beside the sentence. `#open` says the sentence instead of the amount left; `#cardDone` uses it for the red line; `#nothingEarlier` is false when `returned` is there.
 - **`askedAgainText`** says the sentence, for Check again.
-- **Do not touch** `give-back-dialog.ts` (1,000 lines) or `till-find-bill-screen.ts` (997). `give-back-under-way.ts` ends at 970 and `invoice-corrections.ts` at 988.
+- **Do not touch** `give-back-dialog.ts` (1,000 lines) or `till-find-bill-screen.ts` (997). `give-back-under-way.ts` ends at 969 and `invoice-corrections.ts` at 988.
 
 **Write these first and see each fail:**
 
@@ -361,11 +361,11 @@ On a phone (390 wide), light, in Catalan, the longest; the first also dark, wide
 DESIGN.md is not edited on this branch.
 
 ```
-Design rule change: DESIGN.md line 1387, after "…A2280, #7080).": When SumUp already shows that payment refunded by a refund this box did not make, another alert takes its place: a Warning, "Order 42 was cancelled. SumUp shows €10.00 already refunded. This box has no record of that refund.", with Mark handled and the same link to the order. It stays until a person marks it handled or the refunds this box holds, another box's included, reach the whole payment (lane P's read, not an owner decision; A1342).
-Design rule change: DESIGN.md line 2739, after "…only for money that is not waiting for the card company.": When SumUp already shows the payment refunded, "SumUp shows €17.00 already refunded." replaces "You still owe the guest €17.00." in both places. In the result it is the large line, in place of "Nothing was refunded", and is said once (the new words allowed by the watcher, 25 Dec 2026 07:05; the large line, lane P's read; not an owner decision; A1342).
-Design rule change: DESIGN.md line 3000, after "…and the card is chosen.": On a refund you come back to, a card payment that SumUp already shows refunded is left out of the choices and of Cash's amount, and "SumUp shows €25.00 already refunded." stands in place of what is left. When no other way is left, the foot has Close alone, and "€0.00 refunded so far" is left out. Check again and Cancel this refund stay, with "Keeps what is already refunded; refunds no more." under Cancel this refund. (lane P's read, not an owner decision; A1342).
-Design rule change: DESIGN.md line 2370, after "…and Refund stays pressable.": When SumUp already shows that payment refunded, the line says "SumUp shows €9.50 already refunded." instead, and Cash then leaves that card's share out unless no other share is left. A refund tried from the bill's own window on an ordinary bill says the same (lane P's read; Cash, the review before the pull request; not an owner decision; A1342).
-Design rule change: DESIGN.md line 3869, after "…the sentence stands alone.": When SumUp already shows the whole payment refunded, the page says "€23.00 refunded to your card" instead, with no **Call** (not an owner decision; A1342).
+Design rule change: DESIGN.md line 1403, after "…A2280, #7080).": When SumUp already shows that payment refunded by a refund this box did not make, another alert takes its place: a Warning, "Order 42 was cancelled. SumUp shows €10.00 already refunded. This box has no record of that refund.", with Mark handled and the same link to the order. It stays until a person marks it handled or the refunds this box holds, another box's included, reach the whole payment (lane P's read, not an owner decision; A1342).
+Design rule change: DESIGN.md line 2820, after "…only for money that is not waiting for the card company.": When SumUp already shows the payment refunded, "SumUp shows €17.00 already refunded." replaces "You still owe the guest €17.00." in both places. In the result it is the large line, in place of "Nothing was refunded", and is said once (the new words allowed by the watcher, 25 Dec 2026 07:05; the large line, lane P's read; not an owner decision; A1342).
+Design rule change: DESIGN.md line 3097, after "…and the card is chosen.": On a refund you come back to, a card payment that SumUp already shows refunded is left out of the choices and of Cash's amount, and "SumUp shows €25.00 already refunded." stands in place of what is left. When no other way is left, the foot has Close alone, and "€0.00 refunded so far" is left out. Check again and Cancel this refund stay, with "Keeps what is already refunded; refunds no more." under Cancel this refund. (lane P's read, not an owner decision; A1342).
+Design rule change: DESIGN.md line 2445, after "…and Refund stays pressable.": When SumUp already shows that payment refunded, the line says "SumUp shows €9.50 already refunded." instead, and Cash then leaves that card's share out unless no other share is left. A refund tried from the bill's own window on an ordinary bill says the same (lane P's read; Cash, the review before the pull request; not an owner decision; A1342).
+Design rule change: DESIGN.md line 3995, after "…the sentence stands alone.": When SumUp already shows the whole payment refunded, the page says "€23.00 refunded to your card" instead, with no **Call** (not an owner decision; A1342).
 ```
 
 ### Size
@@ -409,9 +409,10 @@ As built, the branch adds 300 product lines (tests, documents and the guide not 
 - **The first refund window still offers Cash when only returned payments are left** (read). Pressing it gives the refusal. An open refund no longer offers it.
 - **An open refund that cannot be read again after Card finds the return:** the red line says the sentence, but the body can still say the money is left to refund, or "You still owe the guest" after a cancelled order, and still offers the payment. Check again corrects it once the refund can be read (read).
 - **A refund SumUp later says failed:** the mark stays, so Cash is refused for good and the guest's page still says the money went back to the card, though the guest has nothing. Card still asks SumUp afresh (ran). Not known whether SumUp ever does this.
-- **A bill closed €9.50 overpaid whose whole payment was returned in SumUp's app:** Card sends nothing, Cash is refused and Finish table refuses. The way out is **Keep as tip**, which records a €9.50 tip nobody gave (ran).
+- **A bill closed €9.50 overpaid whose whole payment was returned in SumUp's app:** Card sends nothing, Cash is refused and Finish table refuses. On a closed bill the way out is **Keep as tip**, which records a €9.50 tip nobody gave (ran).
 - **The same €9.50 on cards of 25.00 and 5.00, the 25.00 returned:** Cash gives back at most the 5.00 of the other card, then refuses, and the bill stays €4.50 overpaid (ran). The box still counts the €9.50 as owed, although the 25.00 may already have covered it.
-- **The amount paid over does not go down by what SumUp returned.** A bill of 10.00 was paid with cards of 8.00, 6.00 and 5.00, so 9.00 is over. SumUp has already returned the 6.00, so 3.00 is really left. Once the box has seen that, the bill window still offers 8.00 in cash from the first card (ran), which would make 14.00 back. With the 8.00 returned instead, Cash offers the right 1.00, but the bill then still reads 8.00 over (ran). Main offers the whole 9.00 in both cases. Taking the return off would change what the box says is owed, on the bill, in Finish table and in the alerts, and would be wrong when SumUp's refund was for something else: the watcher decides.
+- **After Finish table takes a dish off a bill paid on account by a card SumUp already returned,** the table can stay open with no refund that works. Example (ran): €28.90 was paid €26.70 by card on account and €2.20 in cash, and a dish of €7.80 is taken off. Card sends nothing, Cash is refused, and Keep as tip is not offered because the money is on a payment with its own receipt. If another payment gave part back first, the money kept and declared differ until the bill closes (ran: €14.45 and €28.90). The way out is to order a dish of the same price again, then Finish with "Cancel, still charge" (ran for the €7.80). Main closes the table by paying the €7.80 a second time.
+- **The amount paid over does not go down by what SumUp returned.** This also applies after Finish table reopens a bill with a payment on account. A bill of 10.00 was paid with cards of 8.00, 6.00 and 5.00, so 9.00 is over. SumUp has already returned the 6.00, so 3.00 is really left. Once the box has seen that, the bill window still offers 8.00 in cash from the first card (ran), which would make 14.00 back. With the 8.00 returned instead, Cash offers the right 1.00, but the bill then still reads 8.00 over (ran). Main offers the whole 9.00 in both cases. Taking the return off would change what the box says is owed, on the bill, in Finish table and in the alerts, and would be wrong when SumUp's refund was for something else: the watcher decides.
 - **The same for a kept tip on the Dashboard:** its total comes from the Cash offer, so with one card returned it shows the other cards' part first (read).
 - **A refund whose failure is learnt later,** by the payment check, by Check again or from a manager's answer, does not ask SumUp whether the whole payment is back, so Cash is still accepted (read).
 - **The Dashboard has no words of its own for this.** After Cash it shows its general sentence for a failed request; after Card it says "The refund failed. No money was refunded by this attempt." (read). The drawer stays shut.
@@ -424,9 +425,9 @@ As built, the branch adds 300 product lines (tests, documents and the guide not 
 
 Task 2 already made this edit; Task 4b adds the last point, about Find a bill. In `docs/backlog.md`, entry **A1342**, replace the text from "After an emergency switch, a guest cancellation" to "`provider.ts:765`." with:
 
-> When staff or a guest try a card refund and SumUp already shows the whole payment returned, before the refund is sent or after SumUp refuses it, Waitron refunds nothing more and from then on refuses cash for that payment; before that it still pays cash. Still open: who corrects the sale if the old box never returns (the owner's choice); a payment SumUp shows partly returned; a bill paid over on several cards, where the amount left does not go down when SumUp returned one of them, so cash from another card can give back too much; the Dashboard, which refuses that cash without saying why; and Find a bill, which still says the money is left to refund. Fix Find a bill before opening online ordering to restaurants (words in the [plan](superpowers/plans/2026-12-25-a1342-refund-already-returned.md#what-stays-open)).
+> When staff or a guest try a card refund and SumUp already shows the whole payment returned, before the refund is sent or after SumUp refuses it, Waitron refunds nothing more and from then on refuses cash for that payment; before that it still pays cash. Still open: who corrects the sale if the old box never returns (the owner's choice); a payment SumUp shows partly returned; a bill paid over on several cards, where the amount left does not go down when SumUp returned one of them, so cash from another card can give back too much; a table left open when the payment on account that holds the money was the one returned; the Dashboard, which refuses that cash without saying why; and Find a bill, which still says the money is left to refund. Fix Find a bill before opening online ordering to restaurants (words in the [plan](superpowers/plans/2026-12-25-a1342-refund-already-returned.md#what-stays-open)).
 
-Leave the rest of the entry.
+The 24 December trial's findings stay, shortened, after this text. Leave the rest of the entry.
 
 ## Land-check
 
@@ -435,7 +436,7 @@ One pull request. It changes refund files, so it goes to the owner's desk, not t
 ```
 Land-check:
 product: 300
-tests: 1941
+tests: 1955
 files:
 - apps/dashboard/src/dashboard-app.test.ts
 - apps/dashboard/src/i18n/alert-messages.ts

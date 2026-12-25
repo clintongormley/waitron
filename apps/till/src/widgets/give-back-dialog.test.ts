@@ -10,6 +10,7 @@ import { en, es } from "../i18n/strings.js";
 import { guideHref } from "../help-guide.js";
 import { decimal, formatMoney, sumDecimals } from "@waitron/shared";
 import type {
+  GiveBackAsk,
   GiveBackOutcome,
   GiveBackPreview,
   GiveBackRequest,
@@ -4829,7 +4830,7 @@ describe("sending", () => {
     const again = (el: TillGiveBackDialog) =>
       root(el).querySelector<HTMLElement>("[data-send-again]");
     /** Opens on a press whose answer was lost, and presses Send again, which `error` refuses. */
-    async function sendAgain(api: Api, error: object, ask = goodwillAsk) {
+    async function sendAgain(api: Api, error: object, ask: GiveBackAsk = goodwillAsk) {
       api.giveBack.mockRejectedValueOnce(new TypeError("Failed to fetch"));
       api.giveBack.mockRejectedValueOnce(error);
       await expect(new GiveBackSession(SCOPE, api).submit("sale-1", ask)).rejects.toThrow();
@@ -4915,6 +4916,16 @@ describe("sending", () => {
         expect(text(foot(el, "[data-close]"))).toBe(t("give_back.back_receipt"));
       },
     );
+
+    it("keeps saying a refund confirmed on the terminal is not recorded, and what SumUp returned once", async () => {
+      const { el } = await sendAgain(
+        fakeGiveBackApi(UNDER),
+        { code: "tender.refunded_elsewhere", money: "17.00", status: 409 },
+        { ...goodwillAsk, manualConfirmed: true },
+      );
+      await vi.waitFor(() => expect(bottom(el)).toBe("SumUp shows €17.00 already refunded."));
+      expect(outcomeText(el)).toBe(t("give_back.not_recorded"));
+    });
 
     it("ends a press refused by a fiscal conflict with the recovery link, saying nothing was given back", async () => {
       const { el } = await sendAgain(fakeGiveBackApi(UNDER), {

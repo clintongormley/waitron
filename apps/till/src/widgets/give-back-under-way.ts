@@ -879,7 +879,6 @@ export class TillGiveBackUnderWay extends LitElement {
     const { left, pending } = correction;
     const payout = this.#payout(left);
     const said = correction.returned && elsewhereText(correction.returned);
-    // Whether the red line above the foot's buttons already says it.
     const told = !!said && [this.#foot().error].flat().includes(said);
     const none =
       !positive(correction.moneyBack) && !positive(pending) && !this.earlier?.given.length;

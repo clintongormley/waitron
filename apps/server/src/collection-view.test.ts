@@ -762,6 +762,7 @@ async function paidThroughSumUp() {
     const body = {
       ...request,
       expected: preview.json.parts,
+      refundsSeen: (await ask("GET", url)).json.refundIds,
       override: { personId: venue.adminId, pin: "1234" },
       reasonId: reason!.id,
       note: "Goodwill",

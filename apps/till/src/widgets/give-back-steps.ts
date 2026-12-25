@@ -81,7 +81,6 @@ export const RECEIPT_CHECK = { rights: [], needs: [], way: "", check: true } sat
   Sending,
   "send"
 >;
-/** What the window shows once a send is answered, and a send that follows it. */
 export interface Sent {
   step: Step | null;
   next?: Sending;
@@ -462,7 +461,6 @@ const partsBack = (outcome: GiveBackOutcome) =>
 const unrecorded = ({ parts }: GiveBackOutcome) =>
   parts.some((part) => endedUnfiled(part) && positive(part.amount));
 
-/** What a press and the earlier sends of the same refund gave back together. */
 export const givenSoFar = ({ outcome, before = "0.00" }: Done) =>
   sumOf([before, partsBack(outcome)]);
 
@@ -608,7 +606,6 @@ function correctionLines(step: Done, fullInvoice: boolean) {
 
 const returnedOf = ({ refusal }: GiveBackOutcome) =>
   refusal?.code === "tender.refunded_elsewhere" ? String(refusal.params.money) : undefined;
-/** How a press ended, for the result layout. */
 function pressEnding(step: Done, way: GiveBackWay | undefined, fullInvoice: boolean): RefundEnding {
   const { outcome } = step;
   const title = pressTitle(step);
@@ -697,7 +694,6 @@ const restReady = (outcome: GiveBackOutcome) =>
   outcome.rest !== null &&
   !outcome.parts.some((part) => part.state === "pending" && part.kind !== "correction");
 
-/** Whether a card refund in `outcome` still waits for the card company. */
 export const waitsForCard = (outcome: GiveBackOutcome) =>
   outcome.refusal === null &&
   (outcome.rest !== null ||
@@ -939,7 +935,6 @@ export const sendRefusalOf = (error: unknown) =>
     ? { code: error.kind === "storage" || error.kind === "busy" ? error.kind : "network" }
     : refusalOf(error);
 
-/** Why the receipt could not be read. */
 export const readRefusalOf = (error: unknown): ReturnType<typeof refusalOf> =>
   failedTillRead(error, "give_back.read_failed") === "box-unreachable"
     ? { code: "network" }

@@ -2896,6 +2896,7 @@ it("says the whole payment, tip included, is back when SumUp returned it before 
   expect(
     await send(app, venue.cookie, "POST", url, {
       ...request,
+      refundsSeen: await refundsSeenOn(venue.app, venue.cookie, sale!.saleId),
       expected: preview.json.parts,
       override: { personId: venue.adminId, pin: "1234" },
       reasonId: reason!.id,

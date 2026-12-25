@@ -107,12 +107,8 @@ export function refundedLines(parts: readonly GivenBack[]): string[] {
 }
 
 /** The total of every step, naming how it went back when all went the same way. With none, that
- * nothing was refunded or, once staff `confirmed` a refund the box refused, that it is not recorded. */
-export function refundedHeading(
-  parts: readonly GivenBack[],
-  confirmed = false,
-  returned?: string,
-): string {
+ * nothing was refunded, what SumUp `returned`, or not recorded once staff `confirmed` a refused one. */
+export function refundedHeading(parts: readonly GivenBack[], confirmed = false, returned?: string) {
   if (parts.length === 0 && returned && !confirmed) return elsewhereText(returned);
   if (parts.length === 0)
     return t(confirmed ? "give_back.not_recorded" : "give_back.nothing_refunded");
