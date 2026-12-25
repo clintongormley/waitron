@@ -106,10 +106,12 @@ export class InvoiceCorrectionSession {
       const code = codeOf(error);
       const status = statusOf(error);
       if (
-        // `invoice_correction.*` as in the card leg, and `sale.correction_*`, which the cash route
-        // raises only after its submission lookup.
+        // `invoice_correction.*` as in the card leg, and the others, which the cash route raises only
+        // after its submission lookup.
         (typeof code === "string" &&
-          (code.startsWith("invoice_correction.") || code.startsWith("sale.correction_"))) ||
+          (code.startsWith("invoice_correction.") ||
+            code.startsWith("sale.correction_") ||
+            code === "tender.refunded_elsewhere")) ||
         (fresh && typeof status === "number" && status < 500)
       )
         this.#forget(key, request.submissionId);
@@ -164,8 +166,8 @@ export class InvoiceCorrectionSession {
 }
 
 /** The receipt as the Refund window opens on it. When nothing is under way but this person's press
- * on a refund that has since ended is still saved under `saleId`, that refund is the one under
- * way. */
+ * on a refund that has since ended is still saved under `saleId`, that refund is returned as
+ * `underWay`. */
 export async function readRefundWithLost(window: {
   api: Pick<TillApi, "readGiveBack" | "getInvoiceCorrection">;
   saleId: string;

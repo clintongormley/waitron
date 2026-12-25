@@ -6450,6 +6450,49 @@ describe("reopened after the answer to a refund's last part was lost", () => {
     },
   );
 
+  it.each(["refused", "failed"])(
+    "says what was refunded and what SumUp already returned when the lost card part is %s",
+    async (answered) => {
+      const api = await lostLast("card");
+      api.getInvoiceCorrection.mockResolvedValue({
+        ...UNDER_WAY,
+        state: "filed",
+        fileNow: null,
+        returned: "4.00",
+      });
+      if (answered === "refused")
+        api.refundTransaction.mockRejectedValueOnce({
+          code: "tender.refunded_elsewhere",
+          money: "4.00",
+          status: 409,
+        });
+      else
+        api.refundTransaction.mockResolvedValueOnce(
+          refundAnswer({ state: "failed", appliedAmount: "4.00", returned: "4.00" }),
+        );
+      const { el } = await mount(api);
+      await vi.waitFor(() =>
+        expect(outcome(el)).toBe("€2.00 refunded SumUp shows €4.00 already refunded."),
+      );
+      expect(heading(el)).toBe("Partly refunded");
+      expect(bottom(el)).toBe("");
+    },
+  );
+
+  it("draws a lost cash part as any lost answer when the approvers' list gets no answer", async () => {
+    const api = await lostLast("cash");
+    api.giveInvoiceCorrectionCash.mockRejectedValueOnce({
+      code: "authorization.not_permitted",
+      permission: "sale.refund",
+      status: 403,
+    });
+    api.listApprovers.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const { el } = await mount(api);
+    await vi.waitFor(() => expect(api.listApprovers).toHaveBeenCalledOnce());
+    await vi.waitFor(() => expectLost(el, "€4.00 Cash", t("give_back.lost")));
+    expect(cashSaved()).not.toBeNull();
+  });
+
   it.each(["cash", "card"] as const)(
     "asks in place for the PIN a repeated %s part needs",
     async (way) => {

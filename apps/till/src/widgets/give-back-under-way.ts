@@ -189,7 +189,6 @@ export class TillGiveBackUnderWay extends LitElement {
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("correction")) {
       this.current = this.correction;
-      // Opens as under way when a saved press still has to be sent again.
       if (this.correction.state !== "open" && (this.#savedCash() ?? this.#savedCard()) !== null)
         this.current = { ...this.correction, state: "open" };
     }

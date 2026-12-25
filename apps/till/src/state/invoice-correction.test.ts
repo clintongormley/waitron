@@ -105,6 +105,15 @@ it("cash: a refused first send or a correction refusal on a retry lets a new att
   expect(h.sent[3]!.submissionId).not.toBe(h.sent[2]!.submissionId);
 });
 
+it("cash: forgets the press when its repeat is refused because SumUp already returned the money", async () => {
+  const h = harness([lost(), refusal("tender.refunded_elsewhere")]);
+  await expect(send(h.session)).rejects.toThrow("Failed to fetch");
+  expect(saved(h.session)).not.toBeNull();
+  await expect(send(h.session)).rejects.toMatchObject({ code: "tender.refunded_elsewhere" });
+  expect(h.sent[1]!.submissionId).toBe(h.sent[0]!.submissionId);
+  expect(saved(h.session)).toBeNull();
+});
+
 it("refuses a different amount of cash on the same correction while one waits for its answer", async () => {
   const h = harness([lost()]);
   await expect(send(h.session)).rejects.toThrow("Failed to fetch");

@@ -187,6 +187,9 @@ export function correctionEnding(
     now: [
       ...(earlier?.collectionCancelled ? cancellationLines(left, correction.returned) : []),
       ...(cash.last === null ? [] : [cashToHandOver(cash.last, cash.replayed)]),
+      ...(correction.returned && !earlier?.collectionCancelled
+        ? [elsewhereText(correction.returned)]
+        : []),
       ...(unrecorded ? [t("give_back.not_recorded")] : []),
     ],
     details: [
