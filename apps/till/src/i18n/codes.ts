@@ -475,6 +475,23 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES-valencia": "Esta reserva ja no està disponible en esta taula.",
     "gl-ES": "Esta reserva xa non está dispoñible nesta mesa.",
   },
+  "booking.not_found": {
+    en: "That booking could not be found.",
+    es: "No se ha encontrado esa reserva.",
+    "ca-ES": "No s’ha trobat aquesta reserva.",
+    "ca-ES-valencia": "No s’ha trobat esta reserva.",
+    "gl-ES": "Non se atopou esa reserva.",
+  },
+  "booking.payments_changed": {
+    en: "This booking's payments changed after they were shown, so that change can't be made.",
+    es: "Los pagos de esta reserva han cambiado desde que se mostraron, así que no se puede hacer ese cambio.",
+    "ca-ES":
+      "Els pagaments d’aquesta reserva han canviat després de mostrar-se. No s’ha pogut fer el canvi.",
+    "ca-ES-valencia":
+      "Els pagaments d’esta reserva han canviat després de mostrar-se. No s’ha pogut fer el canvi.",
+    "gl-ES":
+      "Os pagamentos desta reserva cambiaron despois de mostrarse. Non se puido facer o cambio.",
+  },
   "table.needs_clearing": {
     "eu-ES": "Mahai hori garbitu behar da.",
     en: "That table needs clearing",

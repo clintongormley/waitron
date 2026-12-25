@@ -23,7 +23,9 @@ import {
   json,
   listPage,
   resolvedDates,
+  foundBooking,
   transactionRow,
+  upcomingBooking,
 } from "../../test/find-bill-fixtures.js";
 import type { TillApi } from "../api/client.js";
 import type { BillRow, BillState, TransactionRow } from "../api/find-bill-types.js";
@@ -5139,3 +5141,120 @@ it.each(decisionCases)(
     }
   },
 );
+
+type BookingAnswer = { rows?: TransactionRow[]; upcoming?: unknown[]; total?: number };
+async function searched(answer: (url: URL) => BookingAnswer, language = "en-GB") {
+  const mounted = await mount(
+    findBillApi(async (url) => {
+      if (url.pathname.endsWith("options")) return json(billOptions);
+      if (url.pathname === "/api/bookings/booking-1")
+        return json({ booking: foundBooking(), authorizers: [] });
+      if (url.pathname.endsWith("/cancel")) return new Response(null, { status: 204 });
+      if (url.pathname === "/api/bills") return json(listPage([], 0));
+      const { rows = [], upcoming, total = rows.length } = answer(url);
+      return json({ ...listPage(rows, total), dates: null, ...(upcoming && { upcoming }) });
+    }),
+    language,
+  );
+  await vi.waitFor(() => expect(requests(mounted.fetcher)).toHaveLength(1));
+  await type(mounted.el, "marta");
+  await vi.waitFor(() =>
+    expect(requests(mounted.fetcher).at(-1)!.searchParams.get("q")).toBe("marta"),
+  );
+  await vi.waitFor(() =>
+    expect(mounted.el.shadowRoot!.querySelector("[data-list-loading]")).toBeNull(),
+  );
+  return mounted;
+}
+const bookingRows = (el: Screen) => [
+  ...el.shadowRoot!.querySelectorAll<HTMLButtonElement>("button[data-booking]"),
+];
+const headings = (el: Screen) => [...el.shadowRoot!.querySelectorAll(".order")].map(words);
+
+it("lists bookings to come above the bills, under Coming up and Past, and counts both", async () => {
+  const { el } = await searched(() => ({
+    rows: [transactionRow({ amountMatch: null })],
+    upcoming: [
+      upcomingBooking(),
+      upcomingBooking({ id: "booking-2", partySize: 1, tableName: null }),
+    ],
+  }));
+  expect(bookingRows(el).map((each) => [...each.children].map(words).filter(Boolean))).toEqual([
+    ["Sat 9 Jan", "Marta Ruiz", "Booking · 21:00 · 4 guests", "Terrace 3"],
+    ["Sat 9 Jan", "Marta Ruiz", "Booking · 21:00 · 1 guest"],
+  ]);
+  expect(headings(el)).toEqual(["Coming up", "Past"]);
+  expect(topBar(el).subtitle).toBe("3 found");
+  expect(bookingRows(el)[1]!.getBoundingClientRect().bottom).toBeLessThan(
+    row(el).getBoundingClientRect().top,
+  );
+  const weight = (node: Element) => getComputedStyle(node.querySelector(".place")!).fontWeight;
+  expect(weight(bookingRows(el)[0]!)).toBe(weight(row(el)));
+});
+
+it.each([
+  ["es-ES", ["Próximas", "Anteriores"], "Reserva · 21:00 · 4 comensales"],
+  ["ca-ES", ["Properes", "Anteriors"], "Reserva · 21:00 · 4 comensals"],
+  ["ca-ES-valencia", ["Pròximes", "Anteriors"], "Reserva · 21:00 · 4 comensals"],
+  ["gl-ES", ["Próximas", "Anteriores"], "Reserva · 21:00 · 4 comensais"],
+])("words the bookings to come in %s", async (language, titles, line) => {
+  const { el } = await searched(
+    () => ({ rows: [transactionRow()], upcoming: [upcomingBooking()] }),
+    language,
+  );
+  expect(headings(el)).toEqual(titles);
+  expect(words(bookingRows(el)[0]!.querySelector(".way"))).toBe(line);
+});
+
+it("shows bookings with no bill found, with neither a heading nor the empty message", async () => {
+  const { el } = await searched(() => ({ upcoming: [upcomingBooking()] }));
+  expect(bookingRows(el)).toHaveLength(1);
+  expect(headings(el)).toEqual([]);
+  expect(el.shadowRoot!.querySelector("[data-list-empty]")).toBeNull();
+  expect(topBar(el).subtitle).toBe("1 found");
+});
+
+it("keeps Matching the amount over the bills when bookings are found too", async () => {
+  const { el } = await searched(() => ({
+    rows: [transactionRow({ amountMatch: "amount" })],
+    upcoming: [upcomingBooking()],
+  }));
+  expect(headings(el)).toEqual(["Coming up", "Matching the amount"]);
+});
+
+it("keeps the bookings on Show more, and drops them with the next search", async () => {
+  const { el } = await searched((url) => {
+    if (url.searchParams.get("q") !== "marta") return { rows: [transactionRow()] };
+    return url.searchParams.get("page") === "0"
+      ? { rows: [transactionRow()], total: 51, upcoming: [upcomingBooking()] }
+      : { rows: [transactionRow({ transactionId: "sale-2" })], total: 51 };
+  });
+  el.shadowRoot!.querySelector<HTMLElement>("[data-list-more]")!.click();
+  await vi.waitFor(() => expect(shown(el)).toHaveLength(2));
+  expect(bookingRows(el)).toHaveLength(1);
+  await type(el, "ruiz");
+  await vi.waitFor(() => expect(headings(el)).toEqual(["Newest first"]));
+  expect(bookingRows(el)).toHaveLength(0);
+});
+
+it("opens a booking's window, and reads the results again once it was cancelled", async () => {
+  let gone = false;
+  const { el, fetcher } = await searched(() => ({
+    rows: [transactionRow()],
+    ...(!gone && { upcoming: [upcomingBooking()] }),
+  }));
+  bookingRows(el)[0]!.click();
+  const dialog = await vi.waitFor(() => {
+    const found = el.shadowRoot!.querySelector("till-found-booking-dialog");
+    expect(found?.shadowRoot!.querySelector("dl")).toBeTruthy();
+    return found!;
+  });
+  const reads = requests(fetcher).length;
+  gone = true;
+  pastEarlyPress();
+  dialog.shadowRoot!.querySelector<HTMLElement>("[data-booking-cancel]")!.click();
+  await vi.waitFor(() => expect(bookingRows(el)).toHaveLength(0));
+  expect(el.shadowRoot!.querySelector("till-found-booking-dialog")).toBeNull();
+  expect(requests(fetcher)).toHaveLength(reads + 1);
+  expect(shown(el)).toHaveLength(1);
+});

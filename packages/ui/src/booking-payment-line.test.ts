@@ -27,8 +27,8 @@ const lines = (
 it.each([
   ["en-GB", "Deposit: Receipt S/4 · €40.00 · 7 Dec 2026"],
   ["es-ES", "Señal: Ticket S/4 · 40,00 € · 7 dic 2026"],
-  ["ca-ES", "Senyal: Tiquet S/4 · 40,00 € · 7 des. 2026"],
-  ["ca-ES-valencia", "Senyal: Tiquet S/4 · 40,00 € · 7 des. 2026"],
+  ["ca-ES", "Senyal: Tiquet S/4 · 40,00 € · 7 de des. 2026"],
+  ["ca-ES-valencia", "Senyal: Tiquet S/4 · 40,00 € · 7 de des. 2026"],
   ["gl-ES", "Sinal: Tícket S/4 · 40,00 € · 7 dec. 2026"],
 ])("words a booking's payment in %s, with no link", (locale, line) => {
   expect(lines(deposit, locale)).toEqual([line]);
