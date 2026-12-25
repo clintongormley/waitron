@@ -43,7 +43,7 @@ Guarda el [paquete de recuperación](backups.md#recovery-pack) nuevo. El del ser
 
 Sáltate este apartado si nunca te has conectado a Cloud. Sirve si elegiste **Mismo NIF** y descargaste la exportación con el servidor de preparación conectado. Si no, los códigos QR impresos no se conservan y el servidor nuevo se conecta a Cloud como un local nuevo.
 
-No cambies las cartas importadas hasta que el servidor nuevo esté conectado. Las que estaban en línea conservan sus códigos QR impresos.
+Las cartas importadas que estaban en línea conservan sus códigos QR impresos, salvo que las elimines o cambies su dirección.
 
 El último paso, **Conectar este local**, no se puede deshacer. Al elegirlo:
 
@@ -67,7 +67,7 @@ Las cajas vinculadas al servidor de preparación siguen cobrando ventas de prác
 
 Repasa esta lista en el panel del servidor nuevo.
 
-- **Cartas:** las cartas que publicaste en preparación llegan publicadas, con los mismos precios, y las versiones programadas siguen programadas. Cuando hayas vinculado una caja, compruébalas en **Punto de venta**. Si alguna sigue sin publicar, ábrela en el panel, elige **Revisar y publicar** y después **Publicar ahora**.
+- **Cartas:** las cartas que publicaste durante la preparación llegan publicadas, con los mismos precios, y las versiones programadas conservan su fecha. En **Cartas**, busca las que estén marcadas como **Sin publicar**: las cajas no las ofrecen. Abre cada una que quieras usar, elige **Revisar y publicar** y después **Publicar ahora**.
 - **Horario:** abre **Calendario** y comprueba el horario de las cuatro [temporadas](opening-hours.md#seasons). Si no lo cambiaste durante la preparación, es de 10:00 a medianoche, todos los días.
 - **Impresoras:** las impresoras USB, Bluetooth y de red siguen activadas o desactivadas, como estaban. Si el servidor nuevo es otra máquina, conéctale las impresoras USB y vuelve a emparejar las Bluetooth. Sigue [Después de importar una configuración](printers.md#after-import), que también explica qué hacer con los agentes de impresión de otros dispositivos y las impresoras de oficina (A4). Después comprueba en **Estaciones de preparación** que cada estación tiene una impresora o una pantalla. Un plato enviado a una estación sin ninguna de las dos no llega a la cocina. Por último, abre **Impresoras** y elige **Imprimir página de prueba** en el menú de la fila de cada impresora que uses.
 - **Dispositivos:** en cada caja, móvil y tableta, [instala el certificado del servidor nuevo](table-service.md#certificate-trust) y [vincula el dispositivo](devices.md#add-a-device). Después comprueba en **Dispositivos** qué impresora usa cada caja. Si has restablecido el mismo servidor, su certificado no ha cambiado y solo tienes que vincularlos.

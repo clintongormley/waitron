@@ -150,6 +150,9 @@ export const galicianReadme: ReadmeWords = {
       holds:
         "as edicións que publicaches ou programaches e as cancelacións rexistradas ao teu nome, co identificador da carta, o nome actual da carta, o número de edición, a acción (created abrangue a publicación, a programación e os cambios nunha carta publicada) e a hora da creación orixinal ou da cancelación. Un cambio nunha carta publicada pode cancelar unha edición programada a nome de quen a edita. A edición que a substitúe ten un número novo e conserva a autoría e a hora orixinais.",
       use: "O local usa estes datos para saber quen publicou, programou ou cancelou unha edición da carta.",
+      sentTo: [
+        "Un responsable ou administrador pode descargar unha exportación da configuración coas edicións ao teu nome que seguen á venda ou programadas, mesmo despois de que deixes de traballar no local.",
+      ],
     },
     "bookings-created.json": {
       holds: "o identificador de cada reserva que creaches e cando a creaches.",
