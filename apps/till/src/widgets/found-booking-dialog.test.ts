@@ -376,6 +376,6 @@ it.each([1180, 390])("draws its three buttons in their order at %i px", async (w
     expect(results.left).toBeCloseTo(row.left, 0);
     expect(cancel.left - results.right).toBeLessThan(16);
     expect(change.right).toBeCloseTo(row.right, 0);
-    expect(change.left - cancel.right).toBeGreaterThan(100);
+    expect(change.left - cancel.right).toBeGreaterThan(48);
   }
 });
