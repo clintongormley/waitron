@@ -8,7 +8,6 @@ const formatter = "packages/shared/src/quantity.ts";
 
 // Keep the count of existing matches per file so any change in a file's count fails.
 const otherSurfaces = {
-  "apps/customer-menu/src/customer-menu-dish.ts": 1,
   "apps/customer-menu/src/customer-menu-page.ts": 1,
 };
 

@@ -74,6 +74,7 @@ files:
 - apps/server/src/guest-table-choices.test.ts
 - apps/dashboard/src/screens/menus-screen.customer-preview.test.ts
 - docs/backlog.md
+- scripts/shared-quantity-names.test.ts
 - docs/developers/shared-pieces.md
 - docs/developers/design-system.md
 - docs/superpowers/specs/2026-12-24-a2364-units-that-belong-design.md
