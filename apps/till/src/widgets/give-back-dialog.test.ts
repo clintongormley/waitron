@@ -5659,7 +5659,7 @@ describe("a give-back still under way", () => {
       await settled(el, api.giveInvoiceCorrectionCash);
 
       expect(text(inUnderWay(el, "[data-outcome]"))).toBe(
-        "€6.00 refunded Give the customer €4.00 in cash. €2.00 refunded",
+        "€6.00 refunded Give the customer €4.00 in cash.",
       );
     });
 
@@ -6149,9 +6149,7 @@ describe("reopened after the answer to a refund's last part was lost", () => {
     const api = await lostLast("cash");
     const { el } = await mount(api);
     await vi.waitFor(() =>
-      expect(outcome(el)).toContain(
-        "€6.00 refunded Check that the customer has their €4.00 in cash.",
-      ),
+      expect(outcome(el)).toBe("€6.00 refunded Check that the customer has their €4.00 in cash."),
     );
     expect(heading(el)).toBe("Refunded");
     const [first, again] = api.giveInvoiceCorrectionCash.mock.calls;

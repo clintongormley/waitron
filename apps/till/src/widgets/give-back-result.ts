@@ -180,7 +180,7 @@ export function correctionEnding(
       ...(unrecorded ? [t("give_back.not_recorded")] : []),
     ],
     details: [
-      ...refundedLines(given.slice(0, -1)),
+      ...refundedLines(given.slice(0, -1).filter(({ way }) => way !== null)),
       ...(cancelled && given.length > 0 ? [t("give_back.uw_rest_cancelled")] : []),
       ...details,
     ],

@@ -417,7 +417,7 @@ const ENDINGS: [string, () => Promise<TillGiveBackDialog>, Shown][] = [
       title: "Refunded",
       mark: true,
       heading: "€6.00 refunded",
-      details: ["!Give the customer €4.00 in cash.", "€2.00 refunded"],
+      details: ["!Give the customer €4.00 in cash."],
       error: NO_PRINTER(),
       buttons: BACK,
     },
@@ -684,11 +684,7 @@ describe("a refund given in more than one step", () => {
     expect(await shown(el)).toMatchObject({
       title: "Refunded",
       heading: "€5.00 refunded",
-      details: [
-        "!Give the customer €2.00 in cash.",
-        "€2.00 refunded on card ··4242",
-        "€1.00 refunded",
-      ],
+      details: ["!Give the customer €2.00 in cash.", "€2.00 refunded on card ··4242"],
       error: NO_PRINTER(),
     });
   });
@@ -840,7 +836,7 @@ describe("the cash to hand over", () => {
     await choose(el, "cash");
     expect(await shown(el)).toMatchObject({
       heading: "€6.00 refunded",
-      details: ["!Give the customer €1.00 in cash.", "€5.00 refunded"],
+      details: ["!Give the customer €1.00 in cash."],
       error: NO_PRINTER(),
     });
     expect(told(el)).toHaveLength(1);
