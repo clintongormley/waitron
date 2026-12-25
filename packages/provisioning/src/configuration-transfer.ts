@@ -537,7 +537,7 @@ function leaveBehindNaming(
     const leaving = leftBehind.get(name)!;
     for (const row of read.get(name)!) {
       if (leaving.has(row[ROWID])) continue;
-      const strings = String(row[column]).matchAll(/"((?:[^"\\]|\\.)*)"/g);
+      const strings = [...String(row[column]).matchAll(/"((?:[^"\\]|\\.)*)"/g)];
       if (!strings.some(([, text]) => gone.has(text))) continue;
       leaving.add(row[ROWID]);
       added = true;

@@ -38,7 +38,10 @@ it("exports picture bytes before their metadata", () => {
   ]);
   expect(MEDIA_CONFIGURATION_TRANSFER.tables).toEqual([
     { name: "media_blobs", before: ["media_images"] },
-    { name: "media_images", before: ["products", "sections", "section_members"] },
+    {
+      name: "media_images",
+      before: ["products", "sections", "section_members", "menu_version_images"],
+    },
   ]);
 });
 

@@ -265,6 +265,11 @@ it.each([
     field: "zz_parents.gone",
   },
   {
+    create: "create table zz_parents (id text primary key)",
+    declaration: { name: "zz_parents", leaveBehindWhenNaming: "document" },
+    field: "zz_parents.document",
+  },
+  {
     create: "create table zz_parents (id text primary key, rowid text, gone text)",
     declaration: { name: "zz_parents", leaveBehindWhenSet: "gone" },
     field: "zz_parents.rowid",

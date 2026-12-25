@@ -74,7 +74,7 @@ async function lunchVenue() {
     const photo = async (image: typeof soupPhoto, name: string) =>
       (await uploadImage(tx, { image: image!, names: { es: name } }, { fallbackLanguage: "es" }))
         .image.filename;
-    const dish = (name: string, unitPrice: string, image: string | null = null) =>
+    const dish = (name: string, unitPrice: string, image?: string) =>
       createProduct(tx, {
         categoryId: null,
         name,
