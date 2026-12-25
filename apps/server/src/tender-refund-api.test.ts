@@ -25,7 +25,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { deviceProfileAdmissionRoles, persons, tillSessions } from "@waitron/identity";
 import { payments } from "@waitron/payments";
 import { captureAlerts } from "@waitron/payments/test/capture-alerts.js";
-import { SumUpCloudProvider } from "@waitron/payments-sumup";
+import { SumUpCloudProvider, sumupClient } from "@waitron/payments-sumup";
 import type { SumUpClient, SumUpTransaction } from "@waitron/payments-sumup";
 import { decimal } from "@waitron/shared";
 import { setProfileServiceAccess } from "@waitron/venue-service";
@@ -39,7 +39,10 @@ import {
 import { inTx, seatedWith, send } from "./testing/bill-venue.js";
 import { cancelItemForTest } from "./testing/cancel-line.js";
 import { insertCorrective } from "./testing/replacement-fixture.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import { systemClock } from "./till-backend.js";
 import { fingerprint } from "./parties.js";
+import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import type { TenderRefundRequest } from "./tender-refund-types.js";
 
 const store = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
@@ -628,6 +631,134 @@ it.each([
     expect(await list(t.saleId)).toMatchObject({ json: [{ appliedRemaining: "8.00" }] });
   },
 );
+
+/** SumUp's real client and provider over a server that answers looks as `look` says. The 10.00
+ * payment had `returned` given back in SumUp's app, and each refund sent here adds its event. */
+function sumupServer(returned: string | null) {
+  const event = (id: number, amount: number) => ({
+    id,
+    event_type: "REFUND",
+    status: "REFUNDED",
+    amount,
+    timestamp: new Date().toISOString(),
+  });
+  const events = returned === null ? [] : [event(1, Number(returned))];
+  const answered = async (url: string) =>
+    Response.json({
+      id: new URL(url).searchParams.get("id"),
+      status: "SUCCESSFUL",
+      amount: 10,
+      currency: "EUR",
+      transaction_events: events,
+    });
+  const server = { look: answered as (url: string, signal: AbortSignal) => Promise<Response> };
+  const sent: number[] = [];
+  const provider = new SumUpCloudProvider({
+    captureAlerts,
+    db: venue.db,
+    incidents: () => Promise.resolve(true),
+    client: sumupClient({
+      apiKey: "key",
+      merchantCode: "M",
+      timeoutMs: 100,
+      fetch: async (url, init) => {
+        if (init?.method !== "POST") return server.look(String(url), init!.signal!);
+        const { amount } = JSON.parse(String(init.body)) as { amount: number };
+        sent.push(amount);
+        events.push(event(100 + sent.length, amount / 100));
+        return Response.json({}, { status: 201 });
+      },
+    }),
+  });
+  venue.card.refundResendWindowMs = provider.refundResendWindowMs;
+  venue.card.existingRefundRefs = (ref) => provider.existingRefundRefs(ref);
+  venue.card.sendRefund = (request) => provider.sendRefund(request);
+  venue.card.lookupRefund = (query) => provider.lookupRefund(query);
+  Object.assign(venue.card, {
+    lookupCompletedRefunds: (ref: string) => provider.lookupCompletedRefunds(ref),
+  });
+  return { sent, server, answered };
+}
+const recover = () =>
+  recoverTenderRefunds({
+    ...venue,
+    admission: testTradingAdmission(),
+    clock: systemClock(),
+    refundProviderFor: async () => venue.card,
+  });
+
+it.each([
+  ["a network error", () => Promise.reject(new TypeError("fetch failed"))],
+  [
+    "a time-out",
+    (_url: string, signal: AbortSignal) =>
+      new Promise<Response>((_resolve, reject) =>
+        signal.addEventListener("abort", () => reject(signal.reason as Error)),
+      ),
+  ],
+  ["a 503", async () => new Response("", { status: 503 })],
+  ["a 429", async () => Response.json({}, { status: 429 })],
+  ["a page that is not JSON", async () => new Response("<html>")],
+  ["no list of events", async () => Response.json({ id: "t", status: "SUCCESSFUL", amount: 10 })],
+] as const)(
+  "sends nothing when the look at SumUp gets %s, then sends once when two people try again",
+  async (_name, noAnswer) => {
+    const { sent, server, answered } = sumupServer("3.00");
+    server.look = noAnswer;
+    const t = await target("card");
+    const refund = await create(t.saleId, ask(t.tenderId, { appliedAmount: "3.00" }));
+    expect(refund).toMatchObject({ status: 200, json: { state: "pending" } });
+    expect(sent).toEqual([]);
+    const id = refund.json.id as string;
+    await recover();
+    expect(await retry(id)).toMatchObject({ status: 200, json: { id, state: "pending" } });
+    expect((await effects()).refunds).toMatchObject([
+      { state: "pending", sentAt: null, sendCount: 0, refsBeforeSend: null },
+    ]);
+    expect(await list(t.saleId)).toMatchObject({ json: [{ pendingRefundId: id }] });
+    expect(sent).toEqual([]);
+
+    server.look = answered;
+    await recover();
+    expect(sent).toEqual([]);
+    const both = await Promise.all([retry(id), retry(id)]);
+    expect(both.map(({ json }) => json.state).sort()).toEqual(["completed", "pending"]);
+    expect(await retry(id)).toMatchObject({ json: { id, state: "completed" } });
+    expect(sent).toEqual([300]);
+    expect((await effects()).refunds).toMatchObject([
+      { state: "completed", sendCount: 1, refsBeforeSend: ["1"], providerRefundRef: "101" },
+    ]);
+  },
+);
+
+it("sends nothing when SumUp lists a refund and then does not say how much came back", async () => {
+  const { sent, server, answered } = sumupServer("3.00");
+  let looks = 0;
+  server.look = async (url) =>
+    ++looks === 1 ? answered(url) : Promise.reject(new TypeError("fetch failed"));
+  const t = await target("card");
+  const refund = await create(t.saleId, ask(t.tenderId, { appliedAmount: "3.00" }));
+  expect(refund).toMatchObject({ status: 200, json: { state: "pending" } });
+  expect(looks).toBe(2);
+  expect(sent).toEqual([]);
+  server.look = answered;
+  await recover();
+  expect(await retry(refund.json.id as string)).toMatchObject({ json: { state: "completed" } });
+  expect(sent).toEqual([300]);
+});
+
+it("finds the payment returned in full once SumUp answers, and sends nothing", async () => {
+  const { sent, server, answered } = sumupServer("10.00");
+  server.look = () => Promise.reject(new TypeError("fetch failed"));
+  const t = await target("card");
+  const refund = await create(t.saleId, ask(t.tenderId, { appliedAmount: "10.00" }));
+  expect(refund).toMatchObject({ json: { state: "pending" } });
+  server.look = answered;
+  expect(await retry(refund.json.id as string)).toMatchObject({
+    json: { state: "failed", returned: "10.00" },
+  });
+  expect(sent).toEqual([]);
+});
 
 it("competing retry requests cannot send while another resolver owns the attempt", async () => {
   const t = await pendingCard();

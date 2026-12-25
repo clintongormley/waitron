@@ -1002,8 +1002,6 @@ describe("settled-tender connected refund orchestration", () => {
   it.each([
     ["part of the payment returned", ["4.00"], 0, {}],
     ["the payment returned without its tip", ["10.00"], 100, {}],
-    ["an unknown answer", ["10.00"], 0, "unknown"],
-    ["a failed read", ["10.00"], 0, "throws"],
     ["another payment", ["10.00"], 0, { processorRef: "processor-2" }],
     ["another captured amount", ["12.00"], 0, { captured: decimal("12.00") }],
     ["our amount returned of a larger capture", ["10.00"], 0, { captured: decimal("12.00") }],
@@ -1020,6 +1018,23 @@ describe("settled-tender connected refund orchestration", () => {
       sendCount: 1,
     });
   });
+  it.each(["unknown", "throws"] as const)(
+    "sends no tip refund when the provider lists a refund and its amounts read %s",
+    async (read) => {
+      const { t, provider, reads } = await listed(["10.00"], 100, read);
+      const tip = request(t, { appliedAmount: "0.00", tipAmount: "1.00" });
+      const result = await refundSettledTender(deps, cfg, t.saleId, tip, operator());
+      expect(reads).toHaveBeenCalledTimes(1);
+      expect(provider.refundCalls).toEqual([]);
+      expect(await row(result.id)).toMatchObject({
+        state: "pending",
+        providerStatus: null,
+        refsBeforeSend: null,
+        sentAt: null,
+        sendCount: 0,
+      });
+    },
+  );
   it("makes no second read when the provider lists no earlier refund", async () => {
     const { t, provider, reads } = await listed([]);
     await refundSettledTender(deps, cfg, t.saleId, request(t), operator());
@@ -1033,17 +1048,13 @@ describe("settled-tender connected refund orchestration", () => {
     ...(balance ? { reason: "provider_balance_unavailable" as const } : {}),
   });
   it.each([
-    ["listed nothing", [], false],
-    ["failed", null, false],
-    ["listed nothing and the refusal blames the balance", [], true],
+    ["listed nothing", false],
+    ["listed nothing and the refusal blames the balance", true],
   ] as const)(
     "marks the payment returned when a refused send finds it so and the first read %s",
-    async (_name, first, balance) => {
+    async (_name, balance) => {
       const { t, provider, reads } = await listed(["10.00"]);
-      provider.existingRefundRefs = async () => {
-        if (first === null) throw new Error("provider unavailable");
-        return [...first];
-      };
+      provider.existingRefundRefs = async () => [];
       provider.scriptNextRefund({ made: false, answer: refusal(balance) });
       const result = await refundSettledTender(deps, cfg, t.saleId, request(t), operator());
       expect(result).toMatchObject({ state: "failed", returned: "10.00" });

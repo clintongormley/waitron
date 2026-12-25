@@ -512,6 +512,26 @@ export function attestTenderRefund(
   );
 }
 
+async function stampLookup(
+  deps: TenderRefundDeps,
+  id: string,
+  signal: AbortSignal,
+): Promise<RefundRow> {
+  return withTransaction(deps.db, async (tx) => {
+    signal.throwIfAborted();
+    deps.stopSignal?.throwIfAborted();
+    await requireEconomicWrite(tx, deps.cfg, deps.admission);
+    const current = await read(tx, id);
+    if (current.state !== "pending") return current;
+    const [row] = await tx
+      .update(refunds)
+      .set({ lastLookupAt: deps.clock.now().instant.toISOString() })
+      .where(eq(refunds.id, id))
+      .returning();
+    return row!;
+  });
+}
+
 async function lookup(
   deps: TenderRefundDeps,
   provider: PaymentProvider,
@@ -522,17 +542,7 @@ async function lookup(
   if (provider.lookupRefund === undefined) return { kind: "unreachable" };
   const payment = await capture(deps.db, refund);
   const excludeRefs = await withTransaction(deps.db, (tx) => excludedRefs(tx, refund));
-  await withTransaction(deps.db, async (tx) => {
-    signal.throwIfAborted();
-    deps.stopSignal?.throwIfAborted();
-    await requireEconomicWrite(tx, deps.cfg, deps.admission);
-    const current = await read(tx, refund.id);
-    if (current.state === "pending")
-      await tx
-        .update(refunds)
-        .set({ lastLookupAt: deps.clock.now().instant.toISOString() })
-        .where(eq(refunds.id, refund.id));
-  });
+  await stampLookup(deps, refund.id, signal);
   // Refunds of one pass run side by side, so the stop can arrive while this one's stamp commits.
   deps.stopSignal?.throwIfAborted();
   try {
@@ -551,26 +561,27 @@ async function lookup(
     return { kind: "unreachable" };
   }
 }
-/** Any doubt answers false: the refund is then sent, or one refused stays an ordinary failure. */
+/** `null` when the provider gives no answer; an answer that does not show the whole payment
+ * returned is false. */
 async function returnedInFull(
   provider: PaymentProvider,
   payment: typeof payments.$inferSelect,
   signal: AbortSignal,
-): Promise<boolean> {
+): Promise<boolean | null> {
   if (provider.lookupCompletedRefunds === undefined) return false;
   const processorRef = payment.externalRef ?? payment.paymentRef;
   try {
     const found = await providerResult(signal, () =>
       provider.lookupCompletedRefunds!(processorRef),
     );
+    if (found.kind === "unknown") return null;
     return (
-      found.kind === "known" &&
       found.processorRef === processorRef &&
       decimalToCents(found.captured) === payment.amount &&
       found.refunds.reduce((sum, row) => sum + decimalToCents(row.amount), 0) === payment.amount
     );
   } catch {
-    return false;
+    return null;
   }
 }
 async function send(
@@ -582,17 +593,22 @@ async function send(
   const { expired, signal } = resolution;
   signal.throwIfAborted();
   const payment = await capture(deps.db, refund);
-  const refs =
-    refund.sentAt === null && provider.existingRefundRefs !== undefined
-      ? await providerResult(signal, () =>
-          provider.existingRefundRefs!(payment.externalRef ?? payment.paymentRef),
-        ).catch(() => {
-          signal.throwIfAborted();
-          return null;
-        })
-      : null;
+  const asks = refund.sentAt === null && provider.existingRefundRefs !== undefined;
+  const refs = asks
+    ? await providerResult(signal, () =>
+        provider.existingRefundRefs!(payment.externalRef ?? payment.paymentRef),
+      ).catch(() => {
+        signal.throwIfAborted();
+        return null;
+      })
+    : null;
   signal.throwIfAborted();
-  if (refs?.length && (await returnedInFull(provider, payment, signal)))
+  const returned = refs?.length ? await returnedInFull(provider, payment, signal) : false;
+  signal.throwIfAborted();
+  // Money already returned at the provider could go out again, so no answer sends nothing. The
+  // stamp on an unsent refund tells the loop to leave it waiting for the next press.
+  if ((asks && refs === null) || returned === null) return stampLookup(deps, refund.id, signal);
+  if (returned)
     return recordOutcome(deps, refund.id, { kind: "never_sent", returned: true }, resolution);
   if (expired()) return read(deps.db, refund.id);
   // The reservation and send intent commit separately so no provider wait holds the venue writer.
@@ -661,6 +677,7 @@ async function resolve(
   const { expired, signal } = resolution;
   signal.throwIfAborted();
   await withTransaction(deps.db, (tx) => requireEconomicWrite(tx, deps.cfg, deps.admission));
+  if (refund.sentAt === null && refund.lastLookupAt !== null && resolver === "loop") return refund;
   if (refund.sentAt === null && resolver !== "retry")
     return recordOutcome(deps, refund.id, { kind: "never_sent" }, resolution);
   const provider = await providerResult(signal, async () => {

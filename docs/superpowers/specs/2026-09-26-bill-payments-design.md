@@ -770,6 +770,9 @@ _(2026-09-27, finish-branch review, changing the lookup rules above:)_
   not in the list. With no before-send list (the reading failed), an event stamped before `sent_at`
   makes the answer ambiguous, so the refund stays pending (`lookupRefund`,
   `packages/payments-sumup/src/provider.ts`).
+  _(2026-12-25: a failed reading before the first send now sends nothing. The refund stays pending
+  and unsent, the loop leaves it, and the next retry reads again; `send` and `resolve`,
+  `apps/server/src/tender-refund-sends.ts`.)_
 - **Stripe, one HTTP attempt.** The Stripe library sends a request again by itself after the
   connection drops (`ECONNRESET` or `EPIPE`), even with its retries set to zero, so a refusal may
   answer a repeat of an attempt Stripe acted on. The client counts the attempts of each send

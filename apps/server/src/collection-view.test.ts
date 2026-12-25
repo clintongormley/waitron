@@ -637,6 +637,7 @@ async function paidThroughSumUp() {
     foreignTransactionId: randomUUID(),
     status: "SUCCESSFUL",
     amount: decimal("25.00"),
+    refundEvents: [],
   });
   const { id: externalRef } = (await client.findTransaction({ clientTransactionId: checkout }))!;
   const id = await place(order(await publish()));
@@ -881,9 +882,7 @@ it("refuses cash once SumUp has shown the cancelled order's payment returned", a
   expect(await ask("GET", refund)).toMatchObject(failed);
   expect(await ask("POST", `${refund}/retry`, { override })).toMatchObject(failed);
 
-  vi.spyOn(SumUpCloudProvider.prototype, "existingRefundRefs").mockRejectedValueOnce(
-    new Error("unreadable"),
-  );
+  vi.spyOn(SumUpCloudProvider.prototype, "existingRefundRefs").mockResolvedValueOnce([]);
   vi.spyOn(SumUpCloudProvider.prototype, "lookupCompletedRefunds").mockResolvedValueOnce({
     kind: "unknown",
   });
@@ -930,6 +929,34 @@ it("refuses cash when SumUp returns the payment while the guest's refund is bein
   expect(await db.select().from(drawerOpens)).toEqual([]);
   expect(await db.select().from(printJobs)).toEqual(jobs);
   expect(await box().corrections()).toEqual([]);
+});
+
+it("keeps a cancelled order's refund waiting while SumUp gives no answer, until staff try again", async () => {
+  const { db } = lunch.venue;
+  const { client, box, ask } = await paidThroughSumUp();
+  const cancelling = box();
+  const look = vi.spyOn(client, "findTransaction").mockRejectedValue(new Error("unreachable"));
+  await cancelling.cancel();
+  await recoverTenderRefunds(cancelling.deps);
+  const [waiting] = await db.select().from(refunds);
+  expect(waiting).toMatchObject({ state: "pending", sentAt: null, sendCount: 0 });
+  expect((await cancelling.says()).guest).toMatchObject({ refunded: null, refundDeclined: null });
+  vi.setSystemTime(Date.now() + 61 * 60_000);
+  await recoverTenderRefunds(cancelling.deps);
+  expect(await db.select({ code: incidents.code }).from(incidents)).toEqual([
+    { code: "payment.tender_refund_unresolved" },
+  ]);
+  expect(client.sendRefundCalls).toEqual([]);
+
+  look.mockRestore();
+  using provider = vi.spyOn(lunch.venue.pool, "get").mockResolvedValue(cancelling.sumup);
+  void provider;
+  const override = { personId: lunch.venue.adminId, pin: "1234" };
+  const press = () => ask("POST", `/api/tender-refunds/${waiting!.id}/retry`, { override });
+  expect(await press()).toMatchObject({ json: { state: "completed" } });
+  expect(await press()).toMatchObject({ json: { state: "completed" } });
+  expect(client.sendRefundCalls).toHaveLength(1);
+  expect((await cancelling.says()).guest).toMatchObject({ refunded: "25.00" });
 });
 
 it("says nothing was returned after only an ordinary failure", async () => {
@@ -1046,7 +1073,7 @@ it("alerts when the order is cancelled after its payment was seen returned", asy
     { state: "failed", providerStatus: "completed" },
   ]);
   expect((await cancelling.says()).alerts).toEqual([]);
-  vi.spyOn(cancelling.sumup, "existingRefundRefs").mockRejectedValueOnce(new Error("unreadable"));
+  vi.spyOn(cancelling.sumup, "existingRefundRefs").mockResolvedValueOnce([]);
   vi.spyOn(cancelling.sumup, "lookupCompletedRefunds").mockResolvedValueOnce({ kind: "unknown" });
   client.scriptNextSendRefund({ httpStatus: 409 });
   await cancelling.cancel();
