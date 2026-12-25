@@ -243,6 +243,17 @@ it("with no printer, closes every bill, finishes the table and says so once", as
   expect(api.printReceipt).not.toHaveBeenCalled();
 });
 
+it("says once, on the floor, that the box refused the receipts of two bills it closed", async () => {
+  const { el, api } = await openBox([first, second], {
+    api: { printReceipt: vi.fn().mockRejectedValue({ code: "storage.disk_full", status: 507 }) },
+  });
+  await finish(el);
+  await expect.poll(() => vi.mocked(api.finishTable).mock.results.at(-1)?.type).toBe("return");
+  await expect.poll(() => floor(el)?.checkVisibility()).toBe(true);
+  await flush(el, 8);
+  expect(appRefusals(el).map((box) => text(box))).toEqual(["Receipts could not print."]);
+});
+
 it("on a till that may not print, lists the receipt to issue and says it could not print", async () => {
   const { el, log } = await openBox([first], { prints: false });
   await expect.poll(() => rowsOf(el)).toEqual([["Bill 1 · €40.50", "Receipt to issue", false]]);

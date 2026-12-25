@@ -476,6 +476,7 @@ export function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     keepOverpaidAsTip: vi.fn(),
     reprint: vi.fn().mockResolvedValue(undefined),
     printReceipt: vi.fn().mockResolvedValue(undefined),
+    getInvoiceDeliveries: vi.fn().mockResolvedValue(null),
     logout: vi.fn().mockResolvedValue(undefined),
     ...adjustmentStubs(),
     listDrafts: drafts.listDrafts,

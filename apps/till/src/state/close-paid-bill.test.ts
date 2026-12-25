@@ -84,6 +84,7 @@ function setUp({
     {
       api: () => api,
       operatorSession: () => session,
+      signedIn: () => true,
       mayPrintReceipt: () => mayPrint,
     } as unknown as ConstructorParameters<typeof TillDocumentDelivery>[1],
   );

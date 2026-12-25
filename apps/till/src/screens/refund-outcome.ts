@@ -53,7 +53,8 @@ export async function deliverAfterRefund(
     const send = async () => documentDelivery.printOwedReceipt(open.billId);
     return (await withinLimit(send, READ_LIMIT_MS)) ? undefined : { way: "listed" };
   }
-  if (settled) void documentDelivery.printOwedReceipt(open.billId);
+  const windowSays = (listed ?? did)?.way === "listed" && tellsUndelivered(open, mayPrintReceipt);
+  if (settled) void documentDelivery.printOwedReceipt(open.billId, true, !windowSays);
   const toPrint = listedToPrint(open);
   if (toPrint && mayPrintReceipt && !printerFault(app.equipment(), toPrint.fullInvoice)) {
     const print = () => api.reprintTransaction(toPrint.saleId).then(() => true);

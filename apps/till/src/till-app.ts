@@ -1743,6 +1743,7 @@ export class TillApp extends TillStartup {
   readonly #documentDelivery = new TillDocumentDelivery(this, {
     api: () => this.api,
     operatorSession: () => this.#operatorSession,
+    signedIn: () => !!this.operatorName,
     result: () => this.result,
     orderId: () => this.ticketWorkingOrderId,
     historicalReceipt: () => this.historicalReceipt,
@@ -5280,6 +5281,7 @@ export class TillApp extends TillStartup {
     this.#endReloadLock();
     this.staffNotices = [];
     this.captureWarning = null;
+    this.#documentDelivery.unprinted.clear();
     this.checkTimeOffered = false;
     this.boxTimeOpen = false;
     this.drawerDialog = null;
@@ -6135,6 +6137,7 @@ export class TillApp extends TillStartup {
     const notices = {
       warning: owner !== undefined && owner === this.#captureOwner ? null : this.captureWarning,
       closeWarning: () => (this.captureWarning = null),
+      unprinted: this.#documentDelivery.unprinted,
       makeNow: this.#makeNow,
       equipmentTaken: this.equipmentTaken,
       openEquipment: () => void this.#equipmentFlow.open(),

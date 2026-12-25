@@ -1,5 +1,6 @@
 import { receiptLabelsFor } from "@waitron/country-packs";
-import { appRefusal } from "../test/order-refusal.js";
+import { drawn } from "../test/drawn.js";
+import { appRefusal, appRefusals } from "../test/order-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OWED_RECEIPT_WAIT_MS, SIGN_OUT_ANSWER_WAIT_MS, TillApp } from "./till-app.js";
 import { cleanupWidgets, mountWidget, segmentedButton } from "./widgets/test-helpers.js";
@@ -17,6 +18,8 @@ import {
   stubApi,
   till,
   shell,
+  floor,
+  tableOrder,
   equipmentItem,
   equipmentWith,
   receiptPrinterEquipment,
@@ -671,6 +674,58 @@ describe.each(surfaces)("closing the documents window after %s", (_surface, pay)
     await flush(el);
     expect(documents(el)).toBeNull();
     expect(api.printReceipt).not.toHaveBeenCalled();
+  });
+});
+
+describe("a receipt the box refuses to print as its window closes", () => {
+  const refusingApi = () =>
+    closingApi({
+      printReceipt: vi.fn().mockRejectedValue({ code: "storage.disk_full", status: 507 }),
+    });
+  const SAID = "Receipt could not print.";
+
+  it.each([
+    ["Back to the table", (el: TillApp) => payAtTable(el)],
+    ["Done at the Counter", payAtCounter],
+  ])("is said after %s, on the screen that leads to", async (_, pay) => {
+    const api = refusingApi();
+    const { el } = await mountWidget<TillApp>("till-app", { api });
+    await pay(el, api);
+    closeBy.Done(el);
+    await expect.poll(() => documents(el)).toBeNull();
+    await flush(el, 8);
+    expect(appRefusals(el).map((line) => line.textContent!.trim())).toEqual([SAID]);
+  });
+
+  it("stays while tables are changed, until its close button ends it", async () => {
+    const { el } = await mountWidget<TillApp>("till-app", { api: refusingApi() });
+    await payAtTable(el);
+    closeBy.Done(el);
+    const toFloor = () => emit(shell(el), "screen-select", { screen: "floor" });
+    const boxes = () =>
+      drawn(el.shadowRoot!, "wt-banner.error").filter((box) => box.checkVisibility());
+    toFloor();
+    await expect.poll(() => boxes().map((box) => box.textContent!.trim())).toEqual([SAID]);
+    emit(floor(el), "open-table", { tableId: "t4", seated: true });
+    await expect.poll(() => tableOrder(el)?.checkVisibility()).toBe(true);
+    await flush(el, 8);
+    toFloor();
+    await expect.poll(() => boxes()).toHaveLength(1);
+    await page.getByRole("button", { name: "Close message" }).click();
+    await expect.poll(() => boxes()).toEqual([]);
+    expect(appRefusals(el)).toEqual([]);
+  });
+
+  it("is gone for the next person to sign in", async () => {
+    const { el } = await mountWidget<TillApp>("till-app", { api: refusingApi() });
+    await payAtTable(el);
+    closeBy.Done(el);
+    await expect.poll(() => appRefusals(el)).toHaveLength(1);
+    emit(shell(el), "logout");
+    await flush(el);
+    emit(lock(el), "logged-in", { personId: "p2", displayName: "Sam", permissions: [] });
+    await flush(el, 8);
+    expect(appRefusals(el)).toEqual([]);
   });
 });
 

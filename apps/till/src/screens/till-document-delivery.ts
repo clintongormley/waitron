@@ -2,7 +2,7 @@ import { PayEmail } from "../state/pay-email.js";
 import { TickingClock } from "@waitron/ui";
 import type { LitElement } from "lit";
 import { diag } from "../diagnostics.js";
-import type { TillApi } from "../api/client.js";
+import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { DeviceEquipment, EquipmentChange, RoleEquipment } from "../api/device-session-api.js";
 import type { InvoiceDeliveryStatus, OriginalReceiptPrint } from "../api/invoice-delivery-api.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
@@ -11,8 +11,10 @@ import type { TenderRefundAcknowledgment } from "../api/tender-refund-types.js";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import type { CounterError } from "../state/counter-error.js";
+import { SUBMIT_RETRY_PAUSE_MS } from "../state/draft-request.js";
 import { counterError } from "../state/refusal-errors.js";
 import { reprintErrorKey } from "../state/sale-refusals.js";
+import { UnprintedReceipts } from "../state/unprinted-receipts.js";
 import type {
   InvoiceEmailRefusal,
   InvoiceEmailSendDetail,
@@ -97,6 +99,7 @@ interface DocumentDeliveryView {
 interface TillDocumentDeliveryCallbacks {
   api(): TillApi;
   operatorSession(): number;
+  signedIn(): boolean;
   result(): TillSaleResult | undefined;
   orderId(): string | undefined;
   historicalReceipt(): HistoricalReceipt | null;
@@ -156,6 +159,7 @@ export class TillDocumentDelivery {
   #invoicePrinterSaved = false;
   readonly #deliveryClock: TickingClock;
   readonly payEmail = new PayEmail();
+  readonly unprinted: UnprintedReceipts;
   #receiptPrintVisit = 0;
   #refundPrint?: object;
 
@@ -163,6 +167,7 @@ export class TillDocumentDelivery {
     private readonly host: LitElement,
     private readonly callbacks: TillDocumentDeliveryCallbacks,
   ) {
+    this.unprinted = new UnprintedReceipts(host);
     this.#deliveryClock = new TickingClock(host, DELIVERY_REREAD_MS, undefined, {
       startOnConnect: false,
     });
@@ -309,12 +314,17 @@ export class TillDocumentDelivery {
 
   retryOwedReceipts(): void {
     const owed = this.#betweenShifts.get(this.callbacks.api());
-    owed?.forEach((id) => void this.printOwedReceipt(id));
+    owed?.forEach((id) => void this.printOwedReceipt(id, true, false));
     owed?.clear();
   }
 
-  /** The receipt of a bill whose invoice was issued with no receipt window to close. */
-  printOwedReceipt(billId: string, signedIn = true): Promise<boolean | void> | undefined {
+  /** The receipt of a bill whose invoice was issued with no receipt window to close. `says` is
+   * false where something else tells staff that it did not print. */
+  printOwedReceipt(
+    billId: string,
+    signedIn = true,
+    says = true,
+  ): Promise<boolean | void> | undefined {
     const email = this.payEmail.send(
       this.callbacks.api(),
       billId,
@@ -327,7 +337,22 @@ export class TillDocumentDelivery {
       const owed = this.#betweenShifts.get(api) ?? new Set<string>();
       this.#betweenShifts.set(api, owed.add(billId));
     }
-    return this.callbacks.api().printReceipt(billId, { ifOwed: true }).catch(recordOwedFailure);
+    return this.#sendOwedPrint(billId, says && signedIn && this.callbacks.signedIn());
+  }
+
+  async #sendOwedPrint(billId: string, says: boolean): Promise<void> {
+    const [api, session] = [this.callbacks.api(), this.callbacks.operatorSession()];
+    for (let resends = 1; ; resends--) {
+      try {
+        return await api.printReceipt(billId, { ifOwed: true });
+      } catch (error) {
+        recordOwedFailure(error);
+        if (resends === 0 || !isNetworkFailure(error)) break;
+        await new Promise((resolve) => setTimeout(resolve, SUBMIT_RETRY_PAUSE_MS));
+      }
+    }
+    if (says)
+      void this.unprinted.add(api, billId, () => session === this.callbacks.operatorSession());
   }
 
   /** A copy of a filed sale's receipt: with several receipt languages the dialog asks which first. */

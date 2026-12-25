@@ -3,6 +3,7 @@ import { formatMoney } from "@waitron/shared";
 import { currentLocale, t } from "../i18n/t.js";
 import type { CaptureWarning } from "../api/payments-api.js";
 import type { MakeNowController } from "../state/make-now-controller.js";
+import type { UnprintedReceipts } from "../state/unprinted-receipts.js";
 import type { PayNotice } from "./pay-equipment.js";
 import { makeNowNotice } from "./page-notices.js";
 import "@waitron/ui/src/components/wt-toast.js";
@@ -23,12 +24,14 @@ export function pagePayRefusals(view: PageToastsView) {
       ? { value: tag, said: tag.message, close: closeNfcNotice }
       : undefined,
     warning ? { value: warning, said: captureText(warning), close: closeWarning } : undefined,
+    view.unprinted.refusal(),
   ];
 }
 
 export interface PageToastsView {
   warning: CaptureWarning | null;
   closeWarning: () => void;
+  unprinted: Pick<UnprintedReceipts, "refusal">;
   makeNow: Pick<MakeNowController, "items" | "dismiss">;
   equipmentTaken: string | null;
   openEquipment: () => void;
