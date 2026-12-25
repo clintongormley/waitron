@@ -400,11 +400,13 @@ files:
 - apps/till/src/state/bill-state.ts
 - apps/till/src/state/close-paid-bill.ts
 - apps/till/src/state/counter-error.ts
+- apps/till/src/till-app-counter-pay-window-back.test.ts
 - apps/till/src/till-app-finish-paid-bills.test.ts
 - apps/till/src/till-app.ts
 - apps/till/src/widgets/basket-styles.ts
 - apps/till/src/widgets/counter-error-message.ts
 - apps/till/src/widgets/finish-overpaid-sheet.ts
+- apps/till/src/widgets/finish-refund-list.ts
 - docs/backlog/fiscal.md
 - docs/superpowers/plans/2026-12-24-n-a2369-close-button.md
 
