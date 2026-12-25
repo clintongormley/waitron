@@ -68,6 +68,8 @@ export interface ProvisionDeps {
   /** Echoed by `provisioning.foreign_taxpayer`, so it must never carry a secret. */
   readonly database: string;
   readonly stateDir: string;
+  /** The node identifier of a venue that makes its own allocation; one is made when absent. */
+  readonly initialNodeId?: string;
   readonly beforeTransaction?: () => Promise<void>;
   readonly beforeCommit?: (tx: Transaction, result: VenueResult) => Promise<void>;
 }
@@ -139,10 +141,12 @@ export async function provisionVenue(
   const throwaway =
     req.initialAllocation === undefined
       ? undefined
-      : throwawayApplyInput(plan, modules, [
-          req.initialAllocation.hostEnvironment,
-          req.environment,
-        ]);
+      : throwawayApplyInput(
+          plan,
+          modules,
+          [req.initialAllocation.hostEnvironment, req.environment],
+          deps.initialNodeId,
+        );
 
   let remaining = modules.filter(
     (module) =>

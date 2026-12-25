@@ -19,6 +19,7 @@ export function throwawayApplyInput(
   plan: readonly VenueAction[],
   modules: readonly WaitronModule[],
   environments: readonly ("production" | "preproduction")[],
+  initialNodeId: string = randomUUID(),
 ): ThrowawayApplyInput | undefined {
   const offering = modules.filter((module) => module.provisioning?.throwawayAllocation);
   if (offering.length === 0) return undefined;
@@ -32,7 +33,6 @@ export function throwawayApplyInput(
   const bases = plan.flatMap((action) =>
     action.kind === "create-series" ? [{ code: action.code, purpose: action.purpose }] : [],
   );
-  const initialNodeId = randomUUID();
   const initialAdministratorId = randomUUID();
   const { eventId, sourceId, input, operations } = seat.provisioning!.throwawayAllocation!.prepare({
     environments,

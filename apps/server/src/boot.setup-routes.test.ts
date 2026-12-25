@@ -19,7 +19,11 @@ import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import type { Hono } from "hono";
 import { createServer } from "node:net";
 import { createServer as createHttpServer } from "node:http";
-import { createServer as createHttpsServer, Server as HttpsServer } from "node:https";
+import {
+  createServer as createHttpsServer,
+  get as httpsGet,
+  Server as HttpsServer,
+} from "node:https";
 import type { AddressInfo } from "node:net";
 import { chmod, cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -50,7 +54,7 @@ import { decodeMasterKeyCode, encodeMasterKeyCode } from "@waitron/shared";
 import { readStagedConfigurationImport } from "./configuration-import.js";
 import { NOT_SET_UP_WORDS } from "./i18n/trust-page.js";
 import { parseEnvFile } from "./env-file.js";
-import { BACKUP_ENV_FILE, SETUP_CLOCK_STEP_FILE } from "@waitron/store";
+import { BACKUP_ENV_FILE, SETUP_BOX_NAME_FILE, SETUP_CLOCK_STEP_FILE } from "@waitron/store";
 import {
   assignMenuToVenue,
   createMenu,
@@ -1405,6 +1409,61 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
       await venue.store.close();
       await rm(venue.directory, { recursive: true, force: true });
       await rm(keptStateDir, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  it("saves a practice venue under the name its setup page showed, on the label too", async () => {
+    beforeServerStarts();
+    const venue = await freshVenue();
+    try {
+      await withSetupBoot(
+        venue.directory,
+        {
+          WAITRON_MANAGEMENT_ORIGIN: "https://waitron.local",
+          WAITRON_CLOUD_ORIGIN: "https://cloud.example.test",
+        },
+        async ({ post, stateDir }) => {
+          const ca = await readFile(join(stateDir, "tls", "ca.crt"));
+          // `fetch` replaces the Host header, which says which page is asking.
+          const reply = await new Promise<string>((resolve, reject) => {
+            httpsGet(
+              {
+                host: "127.0.0.1",
+                port: httpPort(),
+                path: "/setup-api/status",
+                headers: { host: "waitron.local", "sec-fetch-site": "same-origin" },
+                ca,
+              },
+              (response) => {
+                response.setEncoding("utf8");
+                let text = "";
+                response.on("data", (chunk: string) => (text += chunk));
+                response.on("end", () => resolve(text));
+              },
+            ).on("error", reject);
+          });
+          const { boxName } = JSON.parse(reply) as { boxName: string };
+          expect(boxName).toMatch(/^box-[0-9a-f]{4}$/);
+          const file = join(stateDir, SETUP_BOX_NAME_FILE);
+          expect(await readFile(file, "utf8")).toBe(boxName.slice(4));
+
+          const response = await post("/setup-api/provision", {
+            headers: { "content-type": "application/json" },
+            body: JSON.stringify({ mode: "demo", venue: provisionVenueBody("60000012G") }),
+          });
+          expect(response.status, await response.clone().text()).toBe(200);
+          expect(await response.json()).toMatchObject({
+            contactUrl: `https://${boxName}.waitron.local`,
+          });
+          const saved = venue.store.venue.all(sql`select id from nodes`) as { id: string }[];
+          expect(saved).toHaveLength(1);
+          expect(`box-${saved[0]!.id.slice(0, 4)}`).toBe(boxName);
+          await expect(readFile(file)).rejects.toMatchObject({ code: "ENOENT" });
+        },
+      );
+    } finally {
+      await venue.store.close();
+      await rm(venue.directory, { recursive: true, force: true });
     }
   }, 120_000);
 

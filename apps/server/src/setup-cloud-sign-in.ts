@@ -12,6 +12,7 @@ import { isSecure } from "./encrypted-connection.js";
 import { sentFromThisOrigin } from "./own-page.js";
 import { isRemoteStaffRequest } from "./request-from-box.js";
 import type { Logger } from "./logger.js";
+import type { SetupBoxName } from "./setup-box-name.js";
 import { writeTradingEnv, type TradingConfig } from "./trading-config.js";
 import "./errors.js";
 
@@ -59,6 +60,7 @@ export async function setupCloudSignInStatus(
   deps: SetupCloudSignIn,
   log: Logger,
   allowDemo: boolean,
+  boxName?: SetupBoxName,
 ) {
   if (isRemoteStaffRequest(c)) return;
   try {
@@ -69,9 +71,11 @@ export async function setupCloudSignInStatus(
   }
   if (!onSetupOrigin(c, deps)) return { cloudSignInAddress: deps.origin };
   // A cross-site request never carries the Strict cookie, so answering one would replace it.
-  if (!sessionFrom(c) && c.req.header("Sec-Fetch-Site") === "same-origin") issueSession(c);
+  const ownPage = c.req.header("Sec-Fetch-Site") === "same-origin";
+  if (!sessionFrom(c) && ownPage) issueSession(c);
   return {
     cloudSignInAvailable: true,
+    ...(boxName && ownPage && { boxName: await boxName.read() }),
     ...(deps.demo && allowDemo && { demoCloudSignInAvailable: true }),
   };
 }

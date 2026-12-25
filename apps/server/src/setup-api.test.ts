@@ -364,7 +364,7 @@ describe("mountSetup — setup-mode routes for an unprovisioned box", () => {
     const valueOf = (reply: Response) =>
       /^__Host-waitron-setup-cloud=([\w-]+);/.exec(reply.headers.get("set-cookie") ?? "")?.[1];
 
-    async function setupPage() {
+    async function setupPage(boxName?: SetupDeps["boxName"], log: Logger = noopLog) {
       const f = await cloudFixture(undefined, "test", async (values, _saved, _req, res) => {
         answerCloudStart(values, res);
       });
@@ -381,8 +381,8 @@ describe("mountSetup — setup-mode routes for an unprovisioned box", () => {
       const app = new Hono();
       mountSetup(
         app,
-        { environment: "preproduction", cloudSignIn: { origin: own, connection } },
-        noopLog,
+        { environment: "preproduction", cloudSignIn: { origin: own, connection }, boxName },
+        log,
       );
       const socket = new TLSSocket(new Socket());
       return {
@@ -441,6 +441,29 @@ describe("mountSetup — setup-mode routes for an unprovisioned box", () => {
         const elsewhere = await page.status(undefined, "https://192.0.2.4");
         expect(await elsewhere.json()).toHaveProperty("cloudSignInAddress", own);
         expect(elsewhere.headers.get("set-cookie")).toBeNull();
+      } finally {
+        await page.close();
+      }
+    });
+
+    it("comes with the box's short name, chosen only for the box's own page", async () => {
+      const boxName = {
+        read: vi.fn(async () => "box-cfac"),
+        newNodeId: vi.fn(async () => randomUUID()),
+        clear: vi.fn(async () => {}),
+      };
+      const page = await setupPage(boxName);
+      try {
+        for (const [headers, url] of [
+          [{ "sec-fetch-site": "cross-site" }, own],
+          [{ "sec-fetch-site": "none" }, own],
+          [{}, own],
+          [{ "sec-fetch-site": "same-origin" }, "https://192.0.2.4"],
+        ] as const)
+          expect(await (await page.status(headers, url)).json()).not.toHaveProperty("boxName");
+        expect(boxName.read).not.toHaveBeenCalled();
+        expect(await (await page.status()).json()).toHaveProperty("boxName", "box-cfac");
+        expect(boxName.newNodeId).not.toHaveBeenCalled();
       } finally {
         await page.close();
       }

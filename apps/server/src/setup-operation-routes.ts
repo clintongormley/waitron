@@ -397,6 +397,7 @@ export function mountSetupOperationRoutes(
         await operation?.advance("publishing", { ...operation.data, cloudStaffEmailUnavailable });
         await pack.retire();
       }
+      await deps.boxName?.clear();
 
       const publicResult = {
         provisioned: true,
