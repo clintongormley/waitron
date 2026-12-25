@@ -18,8 +18,8 @@ import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import type { CustomerCopyDeps } from "./customer-copy-api.js";
 import { ALL_MODULE_PERMISSIONS } from "./modules.js";
 import { customerCopyReadme } from "./personal-data-readme.js";
-import { askCopy, copyLog, leftOutOf, refused, textsOf } from "./testing/customer-copy.js";
-import { CUSTOMER_SEARCH_VENUE, guestOf } from "./testing/customer-search.js";
+import { askCopy, copyLog, leftOutOf, refused, rowsFor, textsOf } from "./testing/customer-copy.js";
+import { changeGuest, CUSTOMER_SEARCH_VENUE, guestOf } from "./testing/customer-search.js";
 import {
   expectedJordiFile,
   provisionInvoiceCustomerVenue,
@@ -165,6 +165,17 @@ describe("whose invoice it is", () => {
     expect(leftOutOf(response)).toEqual({ details: ["X1234567L"], count: 1 });
     const taxIds = invoicesIn(await textsOf(response)).map(({ taxId }) => taxId);
     expect(taxIds.sort()).toEqual(["12345678Z", "12345678Z", "12345678Z", "es 12.345.678-z"]);
+  });
+
+  it("is not in the file of a guest found by name and the first digits of the invoice's number", async () => {
+    const { id } = await sharedInvoicedAs({ invoiceNumber: 1234 });
+    const [name, detail] = ["Rosa Gil", "rosa@example.org"];
+    await changeGuest(suite.db, id, { name, email: detail });
+    const rows = await rowsFor(fixture.venue, "rosa 12");
+    expect.soft(rows).toEqual([{ id, name, detail }]);
+    const texts = await textsOf(await ask(rows));
+    expect(Object.keys(texts).sort()).toEqual(["README.txt", "customer.json"]);
+    expect(texts["customer.json"]).toContain(name);
   });
 
   it("holds the exact foreign identity and raw address in JSON and a real PDF, and not the same number of another country", async () => {

@@ -50,17 +50,16 @@ function holds(value: string, piece: string): boolean {
   );
 }
 
-/** The one of `known` a visit's row is for, whoever was typed, else the first; and what the row
- * shows: their name over their detail, an address having the name on the document it was sent. A
- * typed number of the visit takes the detail's place, and the row is then for whom that full invoice
- * names, else for whoever has a name. */
+/** The one of `known` a visit's row is for, whoever was typed, else the first; and what it shows:
+ * their name, an address having the one on the document it was sent, over a typed number of the visit
+ * or their detail. A full invoice's number is for whom it names, unless the rest typed is another's;
+ * any other is for whoever has a name. */
 export function chosenCustomer<P extends VisitName>(
   known: readonly P[],
   numbers: readonly string[],
   question: readonly SearchPart[],
   callingCode: string | undefined,
 ): { person: P | undefined; customer: KnownPerson } {
-  const pieces = question.flatMap(({ typed }) => typed);
   const score = ({ name, detail }: P) => {
     const others = pieces.filter((piece) => !holds(name ?? "", piece));
     const digits = searchPhone(detail ?? "", callingCode);
@@ -70,7 +69,6 @@ export function chosenCustomer<P extends VisitName>(
       others.some((piece) => holds(`${detail ?? ""} ${digits}`, piece));
     return pieces.length - others.length + (typed ? 1 : 0);
   };
-  const best = [...known].sort((a, b) => score(b) - score(a))[0];
   const figure = (each: string) => each.split("/").at(-1)!;
   const phones = known.map(({ detail }) => searchPhone(detail ?? "", callingCode));
   // The pieces of a phone somebody here has are no number of the visit.
@@ -83,10 +81,14 @@ export function chosenCustomer<P extends VisitName>(
     numberThat(
       (each, piece) => foldForSearch(each) === foldForSearch(piece) || figure(each) === piece,
     ) ?? numberThat((each, piece) => /^\d{2,}$/.test(piece) && figure(each).startsWith(piece));
-  const named = best?.name ? best : known.find(({ name }) => name);
+  const theirs = known.find(({ invoice }) => invoice && invoice === number);
+  const ofInvoice = (each: string) =>
+    theirs && (foldForSearch(each) === foldForSearch(number!) || figure(number!).startsWith(each));
+  const pieces = question.flatMap(({ typed }) => typed.filter((each) => !ofInvoice(each)));
+  const best = [theirs ?? [], known].flat().sort((a, b) => score(b) - score(a))[0];
   const person =
-    number === undefined ? best : (known.find(({ invoice }) => invoice === number) ?? named);
+    theirs || number === undefined || best?.name ? best : known.find(({ name }) => name);
   const name = person?.name ?? person?.buyer;
-  const detail = number ?? person?.detail ?? null;
+  const detail = (theirs && best !== theirs ? null : number) ?? person?.detail ?? null;
   return { person, customer: name ? { name, detail } : { name: detail, detail: null } };
 }

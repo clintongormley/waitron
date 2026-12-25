@@ -221,6 +221,28 @@ describe("one row for each visit", () => {
     },
   );
 
+  it.each([
+    ["rosa 12", "Rosa Gil", "633 333 333"],
+    ["633333333 F/1234", "Rosa Gil", "633 333 333"],
+    ["633 333 333 F/1234", "Rosa Gil", "633 333 333"],
+    ["F/1234", "Acme SL", "F/1234"],
+    ["12", "Acme SL", "F/1234"],
+    ["acme F/1234", "Acme SL", "F/1234"],
+    ["rosa 77", "Rosa Gil", "77"],
+  ])("for %s, one person's name and their own detail or invoice", (typed, name, detail) => {
+    const rosa = { name: "Rosa Gil", detail: "633 333 333" };
+    // Its tax number holds "12" as well.
+    const acme = { name: "Acme SL", detail: REISSUE_CUSTOMER.taxId, invoice: "F/1234" };
+    for (const known of [
+      [rosa, acme],
+      [acme, rosa],
+    ]) {
+      const found = chosenCustomer(known, ["77", "F/1234"], searchQuestion(typed, "34"), "34");
+      expect(found.customer).toEqual({ name, detail });
+      expect(found.person?.name).toBe(name);
+    }
+  });
+
   it("shows the phone that was typed, not a number that one of its pieces starts", () => {
     const marta = { name: "Marta", detail: "612 34 56 78" };
     const question = searchQuestion("612 34 56 78", "34");
