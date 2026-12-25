@@ -130,6 +130,10 @@ are relative to this file.
   `--wt-duration-move` to `9s` on it; a test of what is left afterwards waits until it has gone.** At
   the normal 150 ms a slow machine reads it already gone. Cost: after #5935, four menu tests and
   one device sheet test raced the slide. Nothing guards it.
+- **A test that presses something inside a menu, sheet or window that slides in first waits for it
+  to stop: `slidIn(...)` from `packages/ui/src/test-helpers.ts`, behind `framesRun()` in a helper
+  that tests with fake timers also use.** Otherwise the button can move between the press and the
+  release, and the press is lost. Cost: #6727 and A2383. Nothing guards it.
 - **Observe navigation with spies on `history.pushState`/`replaceState`, never `history.length`.**
   Guard: `scripts/no-history-length.test.ts`, weaker than its name: reads test files as text.
 - **A test waits for a browser grant, such as a Web Lock, by tracking the request until it is

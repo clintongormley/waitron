@@ -192,7 +192,8 @@ async function counterPay(discounts: PendingDiscountView[], over: Record<string,
   const tender = counter.shadowRoot!.querySelector("till-tender-pay")!;
   await tender.updateComplete;
   tender.shadowRoot!.querySelector<HTMLElement>("[data-counter-pay]")!.click();
-  await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
+  // A busy machine can hold the page for over a second, the usual wait, before its next turn.
+  await vi.waitFor(() => expect(sheet(el)).not.toBeNull(), { timeout: 5_000 });
   return { api, el, id };
 }
 

@@ -1,7 +1,7 @@
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import type { PartyAllergyRead } from "@waitron/module";
 import { navigationGuardFor } from "@waitron/ui";
-import { slidIn } from "@waitron/ui/src/test-helpers.js";
+import { actionSheetPart, slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -117,6 +117,7 @@ async function optionsOnPhone(): Promise<{
   await openDraftLine(shown.order, 0);
   await flush(shown.el);
   expect(openDialogs(document)).toHaveLength(1);
+  await slidIn(slideOf(picker(shown.order)!).sheet);
   return { ...shown, base };
 }
 
@@ -138,6 +139,7 @@ it("picking an empty bill from the title keeps the phone on Order", async () => 
   });
   const billPicker = order.shadowRoot!.querySelector("[data-bill-switcher]")!;
   await userEvent.click(billPicker.shadowRoot!.querySelector("button")!);
+  await slidIn(actionSheetPart(billPicker.shadowRoot));
   await userEvent.click(billPicker.querySelector<HTMLElement>('[data-switch-bill="wo-new"]')!);
   await expect.poll(() => order.orderId).toBe("wo-new");
   await expect.poll(() => order.billLinesState).toBe("ready");
@@ -151,6 +153,7 @@ async function openBillSheet(el: TillApp, order: TillTableOrderScreen): Promise<
   const bill = order.shadowRoot!.querySelector<HTMLElement>("[data-table-menu]")!;
   await userEvent.click(bill.shadowRoot!.querySelector("button")!);
   await flush(el);
+  await slidIn(actionSheetPart(bill.shadowRoot));
 }
 
 async function openSheet(el: TillApp, order: TillTableOrderScreen): Promise<HTMLElement> {
@@ -158,6 +161,7 @@ async function openSheet(el: TillApp, order: TillTableOrderScreen): Promise<HTML
   await openBillSheet(el, order);
   await userEvent.click(sheet.querySelector<HTMLElement>("[data-open-table-menu]")!);
   await flush(el);
+  await slidIn(actionSheetPart(sheet.shadowRoot));
   return sheet;
 }
 
@@ -237,6 +241,7 @@ it("Back from Options stays available while a wide order is busy and checks the 
   await openDraftLine(order, 0);
   await flush(el);
   const editor = picker(order)!;
+  await slidIn(slideOf(editor).sheet);
   await userEvent.fill(lineNoteBox(editor), "No onions");
   order.groupCommandBusy = true;
   await order.updateComplete;
@@ -569,6 +574,7 @@ describe("till-app: Back on a phone's order while a window the app draws is open
     const { el, order } = shown;
     await openFromSheet(shown, "allergy");
     const form = dialog(el)!.shadowRoot!;
+    await slidIn(slideOf(dialog(el)!).sheet);
     await userEvent.click(form.querySelector<HTMLElement>("[data-add]")!);
     await userEvent.fill(
       form.querySelector("wt-input")!.shadowRoot!.querySelector("input")!,
@@ -779,6 +785,7 @@ describe("till-app: Back on a phone's order while a manager's PIN is being check
     await userEvent.click(menuSheet.querySelector<HTMLElement>("[data-finish-table]")!);
     const sheet = () => el.shadowRoot!.querySelector("till-finish-table-dialog");
     await expect.poll(sheet).not.toBeNull();
+    await slidIn(slideOf(sheet()!).sheet);
     const reason = () => sheet()!.shadowRoot!.querySelector<HTMLButtonElement>("[data-row-choice]");
     await expect.poll(reason).not.toBeNull();
     reason()!.click();
