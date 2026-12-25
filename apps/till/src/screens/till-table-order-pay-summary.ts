@@ -16,6 +16,7 @@ import { cancelledRefundAmount, itemsPayLines } from "../state/bill-payment.js";
 import {
   amountToPay,
   canCloseRefundedZeroBill,
+  mayClosePaid,
   overpaidOf,
   owing,
   paidInPart,
@@ -165,9 +166,8 @@ export class TableOrderPaySummary {
     return (
       screen.paidBill !== undefined &&
       (screen.canSettle || screen.takesOrders) &&
-      bill?.status === "open" &&
-      !bill.reopened &&
-      !bill.cancelled &&
+      bill !== undefined &&
+      mayClosePaid(bill, this.balanceShown()) &&
       screen.billLinesState === "ready" &&
       screen.lines.length > 0 &&
       screen.billDraftReady &&
@@ -177,13 +177,7 @@ export class TableOrderPaySummary {
       screen.paymentConfirmation === undefined &&
       this.#overpaidHere() === null &&
       pay !== null &&
-      compareDecimal(decimal(pay), decimal("0")) === 0 &&
-      (!bill.hasPayments ||
-        compareDecimal(decimal(bill.total), decimal("0")) !== 0 ||
-        canCloseRefundedZeroBill(bill, this.balanceShown())) &&
-      !this.balanceShown()?.payments.some(({ refunds }) =>
-        refunds.some(({ state }) => state === "pending"),
-      )
+      compareDecimal(decimal(pay), decimal("0")) === 0
     );
   }
 

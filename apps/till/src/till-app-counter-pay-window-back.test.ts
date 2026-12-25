@@ -237,6 +237,18 @@ const receipt = (el: TillApp) => el.shadowRoot!.querySelector("till-settlement-d
 const report = (el: TillApp) =>
   openDialogs(el.shadowRoot!.querySelector("till-problem-report")!.shadowRoot!);
 
+/** Waits for the closed report to be let go: the browser's `close` event arrives after its window has
+ * closed, and an open asked for before it is ignored. */
+const reportLetGo = (el: TillApp) =>
+  expect
+    .poll(
+      () =>
+        el
+          .shadowRoot!.querySelector("till-problem-report")!
+          .shadowRoot!.querySelector("wt-report-dialog")!.open,
+    )
+    .toBe(false);
+
 /** Back from the receipt of `id` lands on the Counter's entry `before`, with a new order. */
 async function backFromReceipt(el: TillApp, before: Entry): Promise<void> {
   expect(receipt(el)).not.toBeNull();
@@ -367,6 +379,7 @@ describe("till-app: an answer that arrives with a window open at the Counter", (
     await pressBack(el);
     await settledAt(page.index, page.pathname);
     expect([counter(el).stage, counter(el).store.id]).toEqual(["collect", id]);
+    await reportLetGo(el);
     await openReport(el);
     await windowStep(page);
     const { replace } = trackHistory();

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import type { PartyBill } from "../api/floor-api.js";
 import type { BillRefundView } from "../api/payments-api.js";
-import { paymentOf } from "../../test/bill-pay-app.js";
+import { balanceOf, paymentOf } from "../../test/bill-pay-app.js";
 import { setLocale, t } from "../i18n/t.js";
 import { equipmentItem, roleOf } from "../../test/pay-equipment-fixtures.js";
 import {
@@ -11,6 +11,7 @@ import {
   billToShow,
   finishBlocker,
   leftToPay,
+  paidOpenBill,
   paymentsHoldMoney,
   printBillOffered,
   refundNeed,
@@ -505,6 +506,63 @@ describe("finishBlocker", () => {
     const other = bill({ workingOrderId: "wo-other" });
     expect(finishBlocker([owes, other], "wo-owes")).toBe(other);
     expect(finishBlocker([owes, over], "wo-owes")).toBe(owes);
+  });
+
+  it("names a bill that owes before an open one with nothing left to pay", () => {
+    const covered = bill({ workingOrderId: "wo-covered", outstanding: "0.00", hasPayments: true });
+    expect(finishBlocker([covered, owes], "wo-owes")).toBe(owes);
+    expect(finishBlocker([covered, over], undefined)).toBe(over);
+    expect(finishBlocker([covered], undefined)).toBe(covered);
+    const reopened = { ...covered, reopened: true };
+    expect(finishBlocker([reopened, over], undefined)).toBe(reopened);
+    const waiting = { ...covered, reserved: "10.00" };
+    expect(finishBlocker([waiting, over], undefined)).toBe(waiting);
+  });
+});
+
+describe("paidOpenBill", () => {
+  const paid = bill({ outstanding: "0.00", hasPayments: true });
+  const sent = { dishes: true, unsent: false };
+  const refund = (state: BillRefundView["state"]) =>
+    balanceOf({
+      workingOrderId: "wo-1",
+      total: "10.00",
+      outstanding: "0.00",
+      payments: [paymentOf({ refunds: [{ state } as BillRefundView] })],
+    });
+
+  it("is an open bill with sent dishes and nothing left to pay, given away or paid", () => {
+    expect(paidOpenBill(paid, undefined, sent)).toBe(true);
+    expect(paidOpenBill(paid, refund("completed"), sent)).toBe(true);
+    const free = bill({ total: "0.00", outstanding: "0.00" });
+    expect(paidOpenBill(free, undefined, sent)).toBe(true);
+    expect(paidOpenBill(free, undefined, { ...sent, dishes: false })).toBe(false);
+  });
+
+  it.each<[string, Partial<PartyBill>]>([
+    ["owes", { outstanding: "1.00" }],
+    ["waits for a card", { reserved: "10.00" }],
+    ["is overpaid", { overpaid: "1.00" }],
+    ["was reopened", { reopened: true }],
+    ["is closed", { status: "settled" }],
+    ["is printed", { status: "placed" }],
+    ["is cancelled", { cancelled: true }],
+    ["holds money with nothing on it to pay for", { total: "0.00", holdsMoney: true }],
+  ])("is not a bill that %s", (_, over) => {
+    expect(paidOpenBill({ ...paid, ...over }, undefined, sent)).toBe(false);
+  });
+
+  it("is not one whose balance still owes when the bill was listed as paid", () => {
+    const owed = balanceOf({ workingOrderId: "wo-1", total: "10.00", outstanding: "5.00" });
+    expect(paidOpenBill(paid, owed, sent)).toBe(false);
+    expect(paidOpenBill(paid, { ...owed, outstanding: "0.00" }, sent)).toBe(true);
+  });
+
+  it("is not one with dishes to send, a refund under way, or a card the balance shows waiting", () => {
+    expect(paidOpenBill(paid, undefined, { ...sent, unsent: true })).toBe(false);
+    expect(paidOpenBill(paid, refund("pending"), sent)).toBe(false);
+    const card = balanceOf({ workingOrderId: "wo-1", outstanding: "0.00", reserved: "10.00" });
+    expect(paidOpenBill(paid, card, sent)).toBe(false);
   });
 });
 

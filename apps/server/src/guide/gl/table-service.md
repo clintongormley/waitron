@@ -1396,6 +1396,15 @@ Se pagaron, por exemplo, 5,00 € de máis, escolle **Devolve 5,00 €** ou **
 en **Pecha a mesa**. A segunda opción garda todo o que pagaron de máis como propina e rexistra
 quen escolleu esa opción e cando. Cando todas as contas estean saldadas, escolle de novo **Pecha a mesa**.
 
+Se na mesa non queda nada por pagar, pero unha conta con pratos segue aberta e non se reabriu,
+**Pecha a mesa** móstraa con **Tícket por imprimir** ou **Factura por imprimir**, ou con
+**Tícket por emitir** ou **Factura por emitir** se este dispositivo non ten permiso para imprimilo
+ou se envía por correo. Escolle **Pecha a mesa** nesa xanela para pechar esas contas, emitir o tícket ou a factura completa
+de cada unha e pechar a mesa. Se queda algún prato sen servir, o punto de venda pregúntache por el cando as
+contas xa están pechadas. Se este dispositivo non ten impresora de tíckets ou non pode imprimir tíckets, as
+contas péchanse igualmente, o punto de venda avísate e os tíckets aparecen en **Avisos** do panel de
+control.
+
 Se un comensal marcha sen pagar ou o grupo marcha antes de que sirvas nada, escolle a súa conta,
 abre **⋮** e escolle **Pecha sen cobrar**. Verás os pratos en tres grupos cos seus totais. O grupo
 **Servido** queda na conta. **Enviado** e **En espera** saen dela. Se serviches algo, o

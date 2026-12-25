@@ -446,6 +446,10 @@ export const galicianOrderEntry = {
   "table.kept_as_tip": "{amount} de propina",
   "table.finish_overpaid": "En {bill} pagáronse {amount} de máis.",
   "table.finish_title": "Pecha {table}",
+  "table.finish_receipt_to_print": "Tícket por imprimir",
+  "table.finish_invoice_to_print": "Factura por imprimir",
+  "table.finish_receipt_to_issue": "Tícket por emitir",
+  "table.finish_invoice_to_issue": "Factura por emitir",
   "table.fire_group_body": "Envíase agora á estación: {summary}",
   "table.fire_group_title": "Queres enviar este grupo?",
   "table.flag_choices":

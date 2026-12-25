@@ -1199,6 +1199,12 @@ review of #5763):
 too, when the refused one is not on the box's current installation (a restore, a takeover or a change
 of producer since it was issued), or when no name is stored on it.
 
+**Finish table issues a paid bill's receipt before it asks about dishes not served (watcher, 2026-12-25,
+A2369).** The box refuses to finish while a bill with dishes is open, and lists dishes not served only on
+closed bills (`readFinishState`, `apps/server/src/finish-party-service.ts`). So a dish refunded in that
+window gets a receipt and then a corrected one, as on any closed bill. Asking first was considered and
+not built: it is rare, and the corrected receipt is right.
+
 **A wrong VAT rate goes on a report for the accountant (owner, D6 and D12, 2026-11-16, after the
 adviser's answers 1.12 and 1.13, [Parts B6 and B13](../compliance/2026-11-15-adviser-answers.md);
 owner, 2026-11-18).** Moved here from the A1659 backlog entry, deleted once the

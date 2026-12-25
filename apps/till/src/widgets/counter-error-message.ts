@@ -45,6 +45,12 @@ export function errorText(
     const failed = t("paid.receipt_failed") + ".";
     return reason === "paid.receipt_failed" ? failed : failed + " " + t(reason);
   }
+  if ("undelivered" in error) {
+    const said = error.undelivered.map((key) => t(key).replace(/\.?$/, ".")).join(" ");
+    return error.after === undefined
+      ? said
+      : html`${errorText(error.after, menus, tables, billLabel, checkTime, surface)} ${said}`;
+  }
   if ("replacedGroups" in error)
     return t("table.draft_replaced_groups").replace("{groups}", () => error.replacedGroups);
   if ("code" in error) {

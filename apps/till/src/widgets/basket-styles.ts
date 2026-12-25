@@ -211,9 +211,6 @@ export const basketStyles = [
       color: var(--wt-color-badge-success-text);
       font-size: var(--wt-font-size-md);
     }
-    :host([counter-round]) wt-top-bar {
-      padding-inline-end: var(--wt-space-3);
-    }
     :host([counter-round]) wt-top-bar::part(back-label) {
       font-size: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
     }

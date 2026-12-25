@@ -1,0 +1,161 @@
+import { isNetworkFailure, type TillApi } from "../api/client.js";
+import type { PartyBill } from "../api/floor-api.js";
+import type { BillBalance } from "../api/payments-api.js";
+import type { StringKey } from "../i18n/strings.js";
+import { t } from "../i18n/t.js";
+import {
+  billNumberLabel,
+  emptyOpenBill,
+  finishBlocker,
+  overpaidOf,
+  owing,
+  paidOpenBill,
+} from "../state/bill-state.js";
+import { PaidBillClose, documentToPrinter } from "../state/close-paid-bill.js";
+import type { CounterError } from "../state/counter-error.js";
+import type { TillApp } from "../till-app.js";
+import { errorText } from "../widgets/counter-error-message.js";
+import type { FinishTableHost } from "./finish-table.js";
+import { finishWaitsOn } from "./finish-table-pricing.js";
+import { readRefundBalance } from "./till-bill-refund.js";
+import { hasSentDishes } from "./table-order-foot-options.js";
+import { tablePaidBillTill } from "./table-paid-bill.js";
+import { deliversAsFullInvoice } from "./ticket-delivery.js";
+
+type PaidBillsApp = TillApp["viewOptions"];
+type Balances = Map<string, BillBalance | undefined>;
+
+const hasDishes = (app: PaidBillsApp, bill: PartyBill) =>
+  !emptyOpenBill(bill, hasSentDishes(app.currentOrders(), bill.workingOrderId) ? 1 : 0, 0);
+
+/** The bills Finish table closes itself. */
+export function paidOpenBills(
+  app: PaidBillsApp,
+  bills: readonly PartyBill[],
+  balances: Balances = new Map(),
+): PartyBill[] {
+  return bills.filter((bill) => {
+    const id = bill.workingOrderId;
+    const unsent =
+      app.unsentOnScreen(id) ||
+      (id === app.bill.activeTabId && app.draftSync?.candidate != null) ||
+      app.draftSync?.partyDrafts.some((draft) => draft.billId === id && draft.lines.length > 0);
+    return (
+      paidOpenBill(bill, balances.get(id), { dishes: hasDishes(app, bill), unsent: !!unsent }) &&
+      !app.paymentChecks().billPaymentHeld(id) &&
+      app.found.unanswered.get(id) === undefined
+    );
+  });
+}
+
+export async function readBalances(api: TillApi, bills: readonly PartyBill[]): Promise<Balances> {
+  const read = bills.map(
+    async ({ workingOrderId: id }) => [id, await readRefundBalance(api, id)] as const,
+  );
+  return new Map(await Promise.all(read));
+}
+
+/** Whether Finish table opens its window on `bills`: for one paid over its total, or for paid ones
+ * it can close with no other bill left to stop it. */
+export async function finishOpensOn(
+  app: PaidBillsApp,
+  bills: readonly PartyBill[],
+  shownId: string | undefined,
+): Promise<{ opens: boolean; balances: Balances }> {
+  const candidates = paidOpenBills(app, bills);
+  const balances = await readBalances(app.bill.api, candidates);
+  const closing = paidOpenBills(app, candidates, balances);
+  const others = bills.filter((bill) => !closing.includes(bill));
+  const waits = (bill: PartyBill) =>
+    finishWaitsOn(bill) || (owing(bill) && !bill.leftUnpaid && hasDishes(app, bill));
+  const opens =
+    overpaidOf(finishBlocker(others, shownId) ?? null) !== null ||
+    (closing.length > 0 && !others.some(waits));
+  return { opens, balances };
+}
+
+/** A document of a bill Finish closed that did not go, and why when the till knows. */
+export interface Undelivered {
+  session: number;
+  full: boolean;
+  why?: StringKey | undefined;
+}
+
+/** Says which of the documents did not go, beside a refusal already on screen, never instead of it.
+ * Someone who has signed in since is not told. */
+export function sayUndelivered(
+  host: Pick<FinishTableHost, "operatorSession" | "readError" | "errorKey">,
+  documents: readonly Undelivered[],
+): void {
+  const theirs = documents.filter(({ session }) => session === host.operatorSession);
+  const receipts = theirs.filter(({ full }) => !full);
+  const invoice = theirs.find(({ full }) => full);
+  const said: (StringKey | undefined)[] = [];
+  if (receipts.length > 0)
+    said.push(receipts.length > 1 ? "paid.receipts_failed" : "paid.receipt_failed");
+  said.push(receipts[0]?.why);
+  if (invoice) said.push("invoice.not_delivered", receipts.length > 0 ? undefined : invoice.why);
+  const undelivered = [...new Set(said.filter((key) => key !== undefined))];
+  if (undelivered.length > 0) host.errorKey = { undelivered, after: host.readError() };
+}
+
+export function paidBillRows(app: PaidBillsApp, bills: readonly PartyBill[]) {
+  const till = tablePaidBillTill(app);
+  return bills.map((bill) => {
+    const full = till.invoice(bill.workingOrderId) !== null;
+    const words: StringKey = documentToPrinter(till, bill.workingOrderId)
+      ? full
+        ? "table.finish_invoice_to_print"
+        : "table.finish_receipt_to_print"
+      : full
+        ? "table.finish_invoice_to_issue"
+        : "table.finish_receipt_to_issue";
+    return { label: billNumberLabel(bill), total: bill.total, words: t(words) };
+  });
+}
+
+/** Closes `bills` one at a time, each document going as its bill says, until one is refused or
+ * `current` is false. `undelivered` gains each document that went nowhere, and `unanswered` each
+ * bill the box may have closed without the till hearing of it. */
+export async function closePaidBills(
+  app: PaidBillsApp,
+  bills: readonly PartyBill[],
+  current: () => boolean,
+  undelivered: Undelivered[],
+  unanswered: Set<string>,
+): Promise<{ refusal?: ReturnType<typeof errorText>; unanswered?: boolean }> {
+  const session = app.bill.operatorSession;
+  for (const { workingOrderId: id } of bills) {
+    let closed = false;
+    let said: CounterError | undefined;
+    let lost = false;
+    unanswered.delete(id);
+    const close = new PaidBillClose(
+      { requestUpdate: () => {} },
+      {
+        ...tablePaidBillTill(app),
+        shows: () => true,
+        say: (error) => (said = error),
+        refused: async (billId, cause) => {
+          lost = isNetworkFailure(cause);
+          if (app.bill.copiedBills.refused(cause, billId)) said = undefined;
+          const { bills: read } = await app.tableReads().loadPartyBills();
+          return read?.find((bill) => bill.workingOrderId === billId)?.status === "settled";
+        },
+        closed: (_, ticket, failed) => {
+          closed = true;
+          if (failed || said !== undefined)
+            undelivered.push({ session, full: deliversAsFullInvoice(ticket), why: failed?.reason });
+        },
+      },
+    );
+    await close.closeAsSaved(id);
+    if (lost && !closed) unanswered.add(id);
+    if (!current()) return {};
+    if (!closed) {
+      const refusal = said === undefined ? "" : errorText(said, [], app.tables());
+      return { refusal, unanswered: lost };
+    }
+  }
+  return {};
+}

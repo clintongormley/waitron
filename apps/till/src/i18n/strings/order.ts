@@ -470,6 +470,10 @@ export const catalanOrderEntry = {
   "table.kept_as_tip": "{amount} de propina",
   "table.finish_overpaid": "S’han pagat {amount} de més a {bill}.",
   "table.finish_title": "Tanca {table}",
+  "table.finish_receipt_to_print": "Tiquet per imprimir",
+  "table.finish_invoice_to_print": "Factura per imprimir",
+  "table.finish_receipt_to_issue": "Tiquet per emetre",
+  "table.finish_invoice_to_issue": "Factura per emetre",
   "table.fire_group_body": "S’envia ara a l’estació: {summary}",
   "table.fire_group_title": "Vols enviar aquest grup ara?",
   "table.flag_choices":
