@@ -1399,6 +1399,38 @@ it.each<[string, Setup]>([
   expect(accepted.map(({ recipient }) => recipient.address)).toEqual(["Calle 2"]);
 });
 
+it("uses an address another till corrected once this till's own customer is saved and the close refused", async () => {
+  const order: Record<string, unknown> = { ...toPaper };
+  const savedAddresses: string[] = [];
+  const setOrderInvoiceChoice = vi.fn(
+    async (_id: string, { recipient }: { recipient: { address: string } }) => {
+      savedAddresses.push(recipient.address);
+      return { revision: ++box.revision };
+    },
+  );
+  const { el, api, box } = await openCounter({
+    sent: true,
+    order,
+    api: { setOrderInvoiceChoice },
+  });
+  holdOwnChoice(el, false);
+  vi.mocked(api.closeZeroBill).mockImplementationOnce(async () => {
+    box.revision = 8;
+    Object.assign(order, { recipient: { ...acme.recipient, address: "Calle 2" } });
+    throw { code: "working_order.out_of_date", status: 409 };
+  });
+  await ready(el);
+  press(el, "email");
+  await expect.poll(() => emailWindow(el)).not.toBeNull();
+  void emailWindow(el)!.send!(ANA);
+  await expect.poll(() => counter(el).store.revision).toBe(8);
+  await expect.poll(() => emailWindow(el)?.busy).toBe(false);
+  expect(savedAddresses.splice(0)).toEqual(["Calle 1", "Calle 1"]);
+  void emailWindow(el)!.send!(ANA);
+  await expect.poll(() => closes(api).length).toBe(2);
+  expect(savedAddresses).toEqual(["Calle 2"]);
+});
+
 it("keeps a corrected address when the order changed elsewhere before this till saved its dishes", async () => {
   const order: Record<string, unknown> = { ...toPaper };
   const setOrderInvoiceChoice = vi.fn(async () => ({ revision: ++box.revision }));
@@ -1535,3 +1567,41 @@ it.each([
     expect(words(el)).toEqual(expected);
   },
 );
+
+it("closes to the saved address, asking for none, on a till that may not take orders", async () => {
+  const answer = deferred<ReturnType<typeof invoiceOf>>();
+  const setOrderInvoiceChoice = vi.fn();
+  const { el, api } = await openCounter({
+    sent: true,
+    takesOrders: false,
+    order: acme,
+    api: { setOrderInvoiceChoice, closeZeroBill: vi.fn(() => answer.promise) },
+  });
+  await ready(el);
+  press(el, "email");
+  await flush(el, 6);
+  expect(emailWindow(el)).toBeNull();
+  await expect.poll(() => closes(api).length).toBe(1);
+  await expect.poll(() => foot(el).map(({ disabled }) => disabled)).toEqual([true]);
+  answer.resolve({ ...invoiceOf("0.00"), invoiceType: "F1" });
+  await expect.poll(() => counter(el).store.lineCount).toBe(0);
+  expect(setOrderInvoiceChoice).not.toHaveBeenCalled();
+  expect(closes(api)).toHaveLength(1);
+});
+
+it("says a refused close on the order of a till that may not take orders", async () => {
+  const { el } = await openCounter({
+    sent: true,
+    takesOrders: false,
+    order: acme,
+    api: {
+      closeZeroBill: vi.fn().mockRejectedValue({ code: "working_order.out_of_date", status: 409 }),
+    },
+  });
+  await ready(el);
+  press(el, "email");
+  await expect.poll(() => text(appRefusal(el))).toBe("Someone else changed this order.");
+  expect(emailWindow(el)).toBeNull();
+  await ready(el);
+  expect(words(el)).toEqual(["Close and email"]);
+});

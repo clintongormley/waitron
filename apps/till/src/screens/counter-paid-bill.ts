@@ -10,7 +10,7 @@ import {
 } from "../state/close-paid-bill.js";
 import { CounterBillBalanceRead } from "../state/counter-overpaid.js";
 import { receiptSaved, saveReceiptForNothing } from "../state/counter-nothing-to-pay.js";
-import { TABLE_REQUEST_LIMIT_MS, limited } from "../state/draft-request.js";
+import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-request.js";
 import {
   counterHeldInvoice,
   payInvoiceOf,
@@ -81,9 +81,7 @@ export class CounterPaidBill {
           });
           placement.store.markChoiceSaved(saved.revision);
           const choice = placement.invoiceChoice();
-          if (choice?.orderId !== billId) return;
-          choice.invoice = { ...choice.invoice, delivery };
-          choice.saved = true;
+          if (choice?.orderId === billId) choice.invoice = { ...choice.invoice, delivery };
         },
         request: (billId) => ({
           ...counterZeroTender(app.takesCash(), bill.capabilities),
@@ -209,17 +207,10 @@ export class CounterPaidBill {
       await saveReceiptForNothing({ ...order, failed: (cause) => (failure = cause) }, { signal });
       if (failure !== undefined) throw failure;
     };
-    const timedSave = () => {
-      const { signal, done } = limited(TABLE_REQUEST_LIMIT_MS);
-      return save(signal).finally(done);
-    };
     // Reading an order not sent again would lose its dishes not saved yet.
     const failed = order.placed ? this.refused : async () => {};
     if (!order.choice?.saved && !order.storedFullInvoice()) order.dropChoice();
-    else
-      await this.#locked(() =>
-        this.#paid.save(billId, timedSave, (cause) => failed(billId, cause)),
-      );
+    else await this.#locked(() => this.#paid.save(billId, save, (cause) => failed(billId, cause)));
     if (order.hasLeft()) return;
     this.reread(billId, loadGeneration, true);
     app.requestUpdate();
@@ -264,8 +255,12 @@ export class CounterPaidBill {
     return !balance || compareDecimal(decimal(balance.outstanding), decimal("0")) <= 0;
   }
 
+  /** A till that takes no orders cannot save another address, so it closes to the one saved. */
   press(billId: string, way: CloseWay): Promise<void> {
-    return this.#locked(() => this.#paid.press(billId, way));
+    const takesOrders = this.app.bill.capabilities.includes("take-orders");
+    const delivery = counterHeldInvoice(billId, this.app.payInvoiceFacts())?.delivery;
+    const to = !takesOrders && delivery?.medium === "email" ? delivery.recipient : undefined;
+    return this.#locked(() => this.#paid.press(billId, way, to));
   }
 
   emailStep(billId: string) {

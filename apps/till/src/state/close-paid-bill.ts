@@ -272,28 +272,29 @@ export class PaidBillClose {
     };
   }
 
-  /** "email" only opens its window; "close" is the lone Close bill. */
-  async press(billId: string, way: CloseWay): Promise<void> {
+  /** "email" only opens its window, unless it goes `to` an address; "close" is the lone Close bill. */
+  async press(billId: string, way: CloseWay, to?: string): Promise<void> {
     const view = this.#open(billId);
     if (view.busy || view.options === undefined) return;
     this.till.say(undefined);
-    if (way === "email") this.#update(view, { emailing: true, refusal: undefined });
-    else await this.#close(view, way);
+    if (way === "email" && !to) this.#update(view, { emailing: true, refusal: undefined });
+    else await this.#close(view, way, to);
   }
 
-  /** Makes another change to the bill while its buttons are greyed. A change that fails is said, then
-   * `failed` runs. */
+  /** Makes another change to the bill, within the till's request limit, while its buttons are greyed.
+   * A change that fails is said, then `failed` runs. */
   async save(
     billId: string,
-    change: () => Promise<void>,
+    change: (signal: AbortSignal) => Promise<void>,
     failed: (cause: unknown) => Promise<unknown>,
   ): Promise<void> {
     const view = this.#open(billId);
     if (view.busy || view.options === undefined) return;
     this.till.say(undefined);
     this.#update(view, { busy: true });
+    const { signal, done } = limited(TABLE_REQUEST_LIMIT_MS);
     try {
-      await change();
+      await change(signal).finally(done);
     } catch (cause) {
       if (view.session === this.till.operatorSession()) {
         if (this.till.shows(billId)) this.till.say(refusalOf(cause));
