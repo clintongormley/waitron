@@ -2728,28 +2728,39 @@ describe("backup admin routes", () => {
       60_000,
     );
 
-    it("a Save choosing another folder beside an unchanged bucket keeps the restore's mark", async () => {
-      const { post } = await primaryApp();
-      const save = (dir: string, secretAccessKey: string) =>
+    it("a Save choosing another folder keeps the bucket's backups from before the restore, until a limit changes", async () => {
+      const { post, sup } = await primaryApp();
+      const save = (dir: string, secretAccessKey: string, count: number = RETENTION.count) =>
         post("/api/backup/apply", {
           ...archiveSettings,
           destinations: [
             { kind: "local-fs", dir },
             { ...CUSTOM, secretAccessKey },
           ],
+          retention: { ...RETENTION, count },
         });
       expect((await save(makeDestDir(), CUSTOM_SECRET)).status).toBe(200);
       await withTransaction(suite.db, (tx) => markArchiveRestored(tx));
       const before = (await readSealed())!;
-      expect(before.restoredAt).toEqual(expect.any(String));
       const dir = makeDestDir();
       expect((await save(dir, "")).status).toBe(200);
-      const after = (await readSealed())!;
-      expect(after.destinations).toEqual([
+      expect((await readSealed())!.destinations).toEqual([
         expect.objectContaining({ kind: "local-fs", dir }),
         before.destinations[1],
       ]);
-      expect(after.restoredAt).toBe(before.restoredAt);
+      const old = backupArchiveKey(new Date(Date.now() - (RETENTION.days + 10) * 86_400_000), {
+        nodeId: BACKUP_NODE_ID,
+      });
+      bucket.objects.set(old, Buffer.from("old archive"));
+      await (
+        await startManualRun(sup)
+      ).run;
+      expect(bucket.objects.has(old)).toBe(true);
+      expect((await save(dir, "", 8)).status).toBe(200);
+      await (
+        await startManualRun(sup)
+      ).run;
+      expect(bucket.objects.has(old)).toBe(false);
     }, 60_000);
 
     it("a disable queued behind another write is refused if the node stopped being primary while it waited", async () => {
