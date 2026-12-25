@@ -80,13 +80,15 @@ describe("finding a guest", () => {
     for (const text of typed) expect(await list.find(text), text).toEqual([]);
   });
 
-  it("takes number words in a row as one phone only when the list holds them", async () => {
+  it("takes number words in a row as one phone, and without a + one by one as well", async () => {
     const together = await saveGuest(suite.db, "Guest 612345678");
     const apart = await saveGuest(suite.db, "Room 612 at 345");
     const { list } = await readyList();
     expect(await list.find("+34 612 345")).toEqual([together]);
+    expect((await list.find("612 345"))?.sort()).toEqual([together, apart].sort());
     await deleteGuest(together);
     expect(await list.find("612 345")).toEqual([apart]);
+    expect(await list.find("+34 612 345")).toEqual([]);
   });
 
   it("takes typed quotes, stars and search commands as text", async () => {

@@ -8,7 +8,7 @@ const FEWEST_PHONE_DIGITS = 6;
 export interface SearchPart {
   /** As typed, each matched by its words, and as a number, an amount or a card's digits. */
   readonly typed: readonly string[];
-  /** Looked for first; several pieces are matched one by one only when nothing holds it. */
+  /** What to look for as one phone; without a typed +, the pieces count one by one as well. */
   readonly phone: string | undefined;
 }
 

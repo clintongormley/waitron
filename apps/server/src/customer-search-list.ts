@@ -325,29 +325,37 @@ export function createCustomerSearchList(deps: {
     };
   }
 
-  function match(list: Kept, text: string): CustomerSearchHits {
-    const pieces = searchQuestion(text, callingCode).flatMap(({ typed, phone }) => {
-      const held = phone === undefined ? [] : list.holding(phone);
-      if (typed.length > 1 && held.length > 0)
-        return [{ orderNumber: [], invoiceNumber: [], amount: [], withoutAmount: visits(held) }];
-      return typed.map((piece) => matchPiece(list, piece, held));
-    });
+  /** The visits that hold every one of `pieces`. */
+  function allOf(pieces: readonly CustomerSearchHits[]): CustomerSearchHits {
     const found = new Set(
       inAll(pieces.map(({ amount, withoutAmount }) => [...amount, ...withoutAmount])),
     );
     const by = (way: "orderNumber" | "invoiceNumber" | "amount") => [
       ...new Set(pieces.flatMap((piece) => piece[way]).filter((id) => found.has(id))),
     ];
-    // "1 234,50" is one amount, though its pieces are two.
-    const whole = pieces.length > 1 ? amountSearchCents(text) : null;
     return {
       orderNumber: by("orderNumber"),
       invoiceNumber: by("invoiceNumber"),
-      amount: [
-        ...new Set([...by("amount"), ...(whole === null ? [] : visitsAt(list, whole.cents))]),
-      ],
+      amount: by("amount"),
       withoutAmount: inAll(pieces.map(({ withoutAmount }) => withoutAmount)),
     };
+  }
+
+  function match(list: Kept, text: string): CustomerSearchHits {
+    const parts = searchQuestion(text, callingCode).map(({ typed, phone }) => {
+      const held = phone === undefined ? [] : list.holding(phone);
+      if (typed.length === 1) return matchPiece(list, typed[0]!, held);
+      if (phone !== undefined && typed[0]!.includes("+"))
+        return { orderNumber: [], invoiceNumber: [], amount: [], withoutAmount: visits(held) };
+      const apart = allOf(typed.map((piece) => matchPiece(list, piece, [])));
+      return { ...apart, withoutAmount: [...new Set([...apart.withoutAmount, ...visits(held)])] };
+    });
+    const hits = allOf(parts);
+    // "1 234,50" is one amount, though its pieces are two.
+    const whole = /\S\s+\S/.test(text) ? amountSearchCents(text) : null;
+    return whole === null
+      ? hits
+      : { ...hits, amount: [...new Set([...hits.amount, ...visitsAt(list, whole.cents)])] };
   }
 
   return {

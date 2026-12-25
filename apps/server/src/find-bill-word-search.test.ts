@@ -316,6 +316,15 @@ describe("with the list ready", () => {
     expect(after).toEqual([[`sale:${whole.saleId}`], []]);
   });
 
+  it("finds the same whether or not a hidden zone holds the phone typed in pieces", async () => {
+    const seen = await receipt({ label: "Room 612 at 345" });
+    const { search } = await tillWithList();
+    await onlyCounter();
+    expect(idsOf(await search("612 345"))).toEqual([`sale:${seen.saleId}`]);
+    await receipt({ zoneId: venue.zoneId, label: "Marta 612345" });
+    expect(idsOf(await search("612 345"))).toEqual([`sale:${seen.saleId}`]);
+  });
+
   it("still finds a visible bill by the guest of a hidden one merged into it or reopened as it", async () => {
     const hidden = { zoneId: venue.zoneId };
     const [into, merged] = [await receipt(), await receipt(hidden)];
