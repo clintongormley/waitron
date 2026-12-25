@@ -367,17 +367,22 @@ it("a Set password refusal follows a change of language", async () => {
   expect(await result).toBe(false);
 });
 
-it("Escape wins over a Set password request accepted before the window reports its close", async () => {
-  const { el, api, result, onSetPassword, button } = await openSetPassword();
-  let accept!: () => void;
-  api.requestPasswordReset.mockReturnValueOnce(new Promise<void>((done) => (accept = done)));
-  button()!.click();
-  await expect.poll(() => button()!.loading).toBe(true);
-  expect(await el.shadowRoot!.querySelector("wt-dialog")!.requestClose("escape")).toBe(true);
-  accept();
-  expect(await result).toBe(false);
-  expect(onSetPassword).not.toHaveBeenCalled();
-});
+it.each(["cancel", "escape"] as const)(
+  "closing by %s wins over a Set password request accepted just after",
+  async (reason) => {
+    const { el, api, result, onSetPassword, button } = await openSetPassword();
+    let accept!: () => void;
+    api.requestPasswordReset.mockReturnValueOnce(new Promise<void>((done) => (accept = done)));
+    button()!.click();
+    await expect.poll(() => button()!.loading).toBe(true);
+    if (reason === "cancel")
+      el.shadowRoot!.querySelector<HTMLElement>("wt-button[slot=cancel]")!.click();
+    else expect(await el.shadowRoot!.querySelector("wt-dialog")!.requestClose(reason)).toBe(true);
+    accept();
+    expect(await result).toBe(false);
+    expect(onSetPassword).not.toHaveBeenCalled();
+  },
+);
 
 it("two quick presses on Set password ask for one email", async () => {
   const { api, result, onSetPassword, button } = await openSetPassword();
