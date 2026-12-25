@@ -543,6 +543,11 @@ files:
 - packages/country-packs/src/invoice-tax-number.ts
 - scripts/dashboard-client-split.json
 - docs/superpowers/plans/2026-12-24-a-a2374-find-a-customer.md
+- apps/dashboard/src/widgets/title-row.ts
+- docs/compliance/asesor-questions.md
+- docs/superpowers/plans/2026-10-24-a980-data-protection-build.md
+- docs/superpowers/specs/2026-12-24-a2374-find-a-customer-design.md
+- scripts/staff-catalogues.test.ts
 ```
 
 **In all five:** the guide pages (`.md`) are not counted as product. The design's "Design rule change" texts for each part go in its pull request as `Design rule change:`; lane P alone edits DESIGN.md. The design numbers its parts otherwise: its 2 is here 1, its 3 is split over 2 and 3. The backlog entry changes in a docs-only commit after each landing. Each ends with `/finish-branch` and, for its screens, lane P.
