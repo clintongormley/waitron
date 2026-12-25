@@ -1140,8 +1140,7 @@ export class DashboardApp extends LitElement {
   constructor() {
     super();
     this.addEventListener(THEME_SELECTED_EVENT, applyThemePick);
-    // The screen's answer counts as seen: it can arrive before this sign-in's first read, which
-    // would otherwise be taken as old news, and it can be the only sight of a build a restart ends.
+    // The screen's answer counts as a read: it can be the only sight of a build a restart ends.
     this.addEventListener("tax-office-month-requested", (event) => {
       this.#monthNotice.requested((event as CustomEvent<MonthDownloadDto>).detail);
     });

@@ -196,7 +196,8 @@ export class BackupDownloadButton extends LitElement {
       data-test="backup-download"
       ?loading=${making || (ready !== null && this.pending === "save")}
       ?disabled=${!making && file === undefined && !this.#queries.failing("getBackupDownload")}
-      @click=${() => void (ready ? this.#save(ready.id) : this.#start())}
+      @click=${({ detail }: MouseEvent) =>
+        void (ready ? detail < 2 && this.#save(ready.id) : this.#start())}
       >${making || retry ? nothing : html`<wt-icon name="download"></wt-icon>`}${
         making
           ? t("backup.download.preparing")

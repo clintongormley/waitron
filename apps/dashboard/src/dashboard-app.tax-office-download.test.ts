@@ -9,7 +9,8 @@ import type { DashboardApp } from "./dashboard-app.js";
 import type { DashboardApi } from "./api/client.js";
 import type { MonthDownloadDto } from "./api/reporting-api.js";
 import { fill, setLocale } from "./i18n/t.js";
-import { downloadLabel, monthName } from "./tax-office-download.js";
+import { es } from "./i18n/strings.js";
+import { monthName } from "./tax-office-download.js";
 import { SUPPORTED_LOCALES } from "@waitron/shared";
 import { monthPress } from "./widgets/month-download-notice.js";
 
@@ -234,8 +235,12 @@ describe("the shell's notice for the tax office's month file", () => {
     const { api } = shellApi(background, ["invoice.inspect"], undefined, "es-ES");
     const { el } = await mount(api);
     await expect.poll(() => toast(el).open).toBe(true);
-    expect(toast(el).message).toBe(offerWords("2026-03"));
-    expect(saveButton(el)!.textContent!.trim()).toBe(downloadLabel(1024));
+    expect(toast(el).message).toBe(
+      es["tax_office.notice_not_downloaded"].replace("{month}", "marzo de 2026"),
+    );
+    expect(saveButton(el)!.textContent!.trim()).toBe(
+      es["action.download_size"].replace("{size}", "1\u00a0kB"),
+    );
   });
 
   it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
@@ -392,7 +397,7 @@ describe("the shell's notice for the tax office's month file", () => {
         .mockResolvedValueOnce(building("b1"))
         .mockResolvedValueOnce(ready("b1"))
         .mockResolvedValueOnce(ready("b1"))
-        .mockResolvedValue(none);
+        .mockResolvedValue(failed("b9"));
       const { el } = await openReadyNotice(background);
       if (closeFirst) {
         closeButton(el).click();
@@ -468,7 +473,7 @@ describe("the shell's notice for the tax office's month file", () => {
     await expect.poll(() => toast(el).open).toBe(false);
   });
 
-  it("closes the ready notice once the Invoices screen saved that same file", async () => {
+  it("closes the ready notice once the Invoices screen downloaded that same file", async () => {
     const background = vi.fn().mockResolvedValueOnce(building()).mockResolvedValue(ready());
     const { el } = await openReadyNotice(background);
     const saved = (id: string) =>
@@ -762,6 +767,69 @@ describe("the month's file downloading by itself", () => {
     closeButton(el).click();
     await expect.poll(() => toast(el).open).toBe(false);
     expect(monthLine(el)).not.toBeNull();
+  });
+
+  it("closes an open notice as soon as another file takes its file's place, and offers that one after its ten seconds", async () => {
+    const { el, shows } = await open(ready("march"));
+    await expect.poll(() => toast(el).open).toBe(true);
+    await shows(ready("april", "2026-04"));
+    expect(toast(el).open).toBe(false);
+    expect(monthLine(el)).toBeNull();
+    await tenSeconds(el);
+    await expect.poll(() => toast(el).open).toBe(true);
+    expect(toast(el).message).toBe(offerWords("2026-04"));
+  });
+
+  it("without the live stream, looks every ten seconds while the file is sent, and offers it ten seconds after seeing the download broke off", async () => {
+    fakeClock();
+    const background = vi
+      .fn()
+      .mockResolvedValueOnce(requestedAlready("b1"))
+      .mockResolvedValueOnce(requestedAlready("b1"))
+      .mockResolvedValue(ready());
+    const { el } = await mount(shellApi(background).api);
+    await expect.poll(() => background.mock.calls.length).toBe(1);
+    await tenSeconds(el);
+    expect(background).toHaveBeenCalledTimes(2);
+    await tenSeconds(el);
+    expect(background).toHaveBeenCalledTimes(3);
+    vi.advanceTimersByTime(9_999);
+    await flush(el);
+    expect(toast(el).open).toBe(false);
+    vi.advanceTimersByTime(1);
+    await expect.poll(() => toast(el).open).toBe(true);
+    expect(toast(el).message).toBe(READY_EN);
+  });
+
+  it("leaves a file being sent to the live stream while it is connected", async () => {
+    fakeClock();
+    const background = vi.fn().mockResolvedValue(requestedAlready("b1"));
+    const { api, liveData } = shellApi(background);
+    liveData.setConnected(true);
+    const { el } = await mount(api);
+    await expect.poll(() => background.mock.calls.length).toBe(1);
+    await flush(el);
+    vi.advanceTimersByTime(30_000);
+    await flush(el);
+    expect(background).toHaveBeenCalledOnce();
+  });
+
+  it("offers the file, with no unhandled error, in a browser without Web Locks", async () => {
+    const unhandled: unknown[] = [];
+    const caught = (event: PromiseRejectionEvent) => {
+      event.preventDefault();
+      unhandled.push(event.reason);
+    };
+    window.addEventListener("unhandledrejection", caught);
+    onTestFinished(() => window.removeEventListener("unhandledrejection", caught));
+    vi.spyOn(navigator, "locks", "get").mockReturnValue(undefined as unknown as LockManager);
+    monthPress.remember("lockless");
+    const { el, startDownload, shows } = await open(building("lockless"));
+    await shows(ready("lockless"));
+    await tenSeconds(el);
+    await expect.poll(() => toast(el).open).toBe(true);
+    expect(startDownload).not.toHaveBeenCalled();
+    expect(unhandled).toEqual([]);
   });
 
   it("gives another person who signs in on the tab neither the file nor its notice", async () => {

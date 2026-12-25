@@ -483,7 +483,7 @@ export class TaxOfficeScreen extends LitElement {
       this.#tell("tax-office-month-settled", { id });
     } catch (error) {
       this.#refused(error);
-      // Only a file found gone is settled; any other refusal leaves Save to try again.
+      // Only a file found gone is settled; any other refusal leaves Download to try again.
       if (codeOf(error) === "tax_office.download_missing")
         this.#tell("tax-office-month-settled", { id: file.id });
     } finally {

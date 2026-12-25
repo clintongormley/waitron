@@ -63,6 +63,8 @@ export abstract class DownloadNotice<V extends FileView> {
   protected abstract readonly press: ReturnType<typeof pressMemory>;
   protected abstract readonly toast: string;
   protected abstract readonly button: string;
+  /** Whether the box takes `fileRequestedByYou` back when a download breaks off. */
+  protected readonly requestEnds: boolean = false;
   protected abstract url(api: DashboardApi, id: string): string;
   protected abstract save(file: Ready<V>): Promise<unknown>;
   /** Whether the refusal has a step on Backups. */
@@ -116,10 +118,18 @@ export abstract class DownloadNotice<V extends FileView> {
     const pressed = "id" in file && this.press.here(file.id);
     const making = isMaking(file);
     if (!waiting) this.#late.stop();
-    if (making) this.#late.start();
-    const over = { ready: !waiting, refused: !isRefused(file), unsaved: making, restarted: making };
-    if (this.notice !== null && over[this.notice.kind]) this.replace(null);
-    if (waiting && pressed) void this.#take(file.id);
+    const sending = this.requestEnds && file.status === "ready" && file.fileRequestedByYou;
+    if (making || sending) this.#late.start();
+    const { notice } = this;
+    const replaced = notice?.kind === "ready" && waiting && notice.file.id !== file.id;
+    const over = {
+      ready: !waiting || replaced,
+      refused: !isRefused(file),
+      unsaved: making,
+      restarted: making,
+    };
+    if (notice !== null && over[notice.kind]) this.replace(null);
+    if (waiting && pressed) void this.#take(file.id).catch(() => undefined);
     if (JSON.stringify(last) === JSON.stringify(file)) return;
     if (pressed && isRefused(file)) this.press.forget();
     if (waiting && (last !== undefined || pressed)) this.#late.schedule(() => void this.#offer());
@@ -133,19 +143,21 @@ export abstract class DownloadNotice<V extends FileView> {
    * press, and sees the file ready at the same moment. */
   async #take(id: string): Promise<void> {
     const api = this.shell.api.background ?? this.shell.api;
-    await navigator.locks
-      .request(`${this.press.key}-${id}`, { ifAvailable: true }, async (lock) => {
+    await navigator.locks.request(
+      `${this.press.key}-${id}`,
+      { ifAvailable: true },
+      async (lock) => {
         if (lock === null) return;
         const file = await api[this.query]();
         if (!untaken(file) || file.id !== id || !this.press.here(id)) return;
         this.press.forget();
         this.shell.startDownload(this.url(api, id));
         await new Promise(() => undefined);
-      })
-      .catch(() => undefined);
+      },
+    );
   }
 
-  /** Offers the file, should the box still say that no request for it came. */
+  /** Offers the file, unless the box says a request for it came or is being answered. */
   async #offer(): Promise<void> {
     this.press.forget();
     this.reread();

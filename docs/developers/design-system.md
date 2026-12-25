@@ -1141,6 +1141,11 @@ What each element sends, and what its code does not show at a glance:
   `variant="bar"` is the Undo bar, with `duration=0` for caller-controlled expiry. Station, Pass Ready and Pass Fire use `duration=5000` and clear the offer on `wt-close`. Positioning
   belongs to the consumer. `wt-activate` — `{}`; `wt-close` — `{}`.
 - For a dashboard confirmation, render `pageToast(open, message, dismiss)` with `pageToastStyles`. Call `syncPageToast` on the toast in `updated()`. Clear the open flag in `dismiss`, which handles `wt-close`.
+- For a file the box prepares in the background, extend `DownloadNotice`. Give it the live topic, the
+  query, a `pressMemory` key and the `data-test` names of its notice and button. Call `watch(allowed)`
+  after sign-in, `clear()` at sign-out, and draw `view()` in the shell. When the box answers a
+  press on **Download**, call the press memory's `remember(id)` with the file's id. Set `requestEnds`
+  to `true` if the box stops reporting `fileRequestedByYou` when a download breaks off.
 - `wt-notice`: the host takes `role="status"` unless given a role, hides itself (`hidden`) when its
   time is up and paints no colour of its own. `wt-notice-gone` — `{}`, not `wt-close`, which a dialog
   around it sends.

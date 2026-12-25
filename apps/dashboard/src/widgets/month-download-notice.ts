@@ -21,6 +21,7 @@ export class MonthDownloadNotice extends DownloadNotice<MonthDownloadDto> {
   protected readonly press = monthPress;
   protected readonly toast = "tax-office-toast";
   protected readonly button = "tax-office-save";
+  protected override readonly requestEnds = true;
   /** The ready file Invoices offers too, also once the notice is closed. */
   #offered: string | null = null;
 

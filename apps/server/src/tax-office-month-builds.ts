@@ -49,7 +49,7 @@ export interface TaxOfficeMonthBuilds {
   release(personId: string): void;
   /** The person's ready file, only while `id` names the build that made it. */
   file(personId: string, id: string): { path: string; month: string } | null;
-  /** A request for the file is being answered, until the answer is called. */
+  /** Counts one request for the file as being answered, until the returned function is called. */
   sending(personId: string, id: string): () => void;
   /** The file was sent in full: deletes it and the record. A later id leaves the record alone. */
   sent(personId: string, id: string): void;
@@ -139,7 +139,9 @@ export function createTaxOfficeMonthBuilds(deps: TaxOfficeMonthBuildsDeps): TaxO
     if (records.get(personId) !== record) return Promise.resolve();
     records.delete(personId);
     deps.changed();
-    return record.status === "ready" ? remove(pathOf(record.id)) : Promise.resolve();
+    return record.status === "ready" && record.sending === 0
+      ? remove(pathOf(record.id))
+      : Promise.resolve();
   };
 
   /** Passes the archive through, stopping it before its writing could take free space under
@@ -273,7 +275,7 @@ export function createTaxOfficeMonthBuilds(deps: TaxOfficeMonthBuildsDeps): TaxO
         throw new AppError("tax_office.export_running", {});
       }
       const earlier = records.get(personId);
-      if (earlier?.status === "ready") void remove(pathOf(earlier.id));
+      if (earlier?.status === "ready" && earlier.sending === 0) void remove(pathOf(earlier.id));
       const record: BuildRecord = {
         status: "building",
         id: randomUUID(),
@@ -308,7 +310,11 @@ export function createTaxOfficeMonthBuilds(deps: TaxOfficeMonthBuildsDeps): TaxO
         deps.changed();
       };
       count(1);
-      return () => count(-1);
+      return () => {
+        count(-1);
+        // The record went while this request was being answered, and left it the file.
+        if (record.sending === 0 && records.get(personId) !== record) void remove(pathOf(id));
+      };
     },
     sent(personId, id) {
       const record = records.get(personId);

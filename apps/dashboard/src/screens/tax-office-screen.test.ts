@@ -71,7 +71,7 @@ const page = (rows: TaxOfficeInvoiceDto[], next: TaxOfficePageDto["next"] = null
 });
 
 /** The screen with the app shell's part played: the shell holds the month file's view, takes a
- * request's answer into it and marks a saved or missing file settled. */
+ * request's answer into it and marks a downloaded or missing file settled. */
 async function mount(api: Partial<DashboardApi>, props: Partial<TaxOfficeScreen> = {}) {
   const { el } = await mountWidget<TaxOfficeScreen>("dashboard-tax-office-screen", {
     api: {
@@ -1404,7 +1404,7 @@ it("says the file is no longer on the box when Download finds it gone, and downl
   expect(monthLine(el)).toBeNull();
 });
 
-it("tells the app which file was saved from the ready line", async () => {
+it("tells the app which file was downloaded from the ready line", async () => {
   history.replaceState(null, "", "/invoices/from/2026-03-15/to/2026-04-10");
   const told: unknown[] = [];
   const listen = (event: Event) => told.push((event as CustomEvent).detail);

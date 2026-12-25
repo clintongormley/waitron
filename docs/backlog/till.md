@@ -62,8 +62,9 @@ red line above the buttons, restyled bold with the warning sign. The floating re
 with no buttons (lists, an item gone, the floor map, the boards). Replaces A1976's box on the order
 screen and in windows. Parts 1 (the shared red line: forms, the till's windows, the table's and the
 Counter's order screens and the box pages' forms) and 2 (a wrong PIN) of the spec's suggested parts are done.
-Part 4 still needs a decision on where to show a refused Save for a tax-office file.
-The Dashboard still shows it in the file pop-up (`dashboard-app.ts`, `#taxOfficeToastView`).
+Part 4 still needs a decision on where to show a refused Download of a month's invoices or a backup
+file. The Dashboard still shows it in the file's notice
+(`apps/dashboard/src/widgets/download-notice.ts`).
 Spec and full inventory:
 `docs/superpowers/specs/2026-12-13-a2037-one-look-per-error-design.md`.
 
