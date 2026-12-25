@@ -4,6 +4,7 @@ import { page } from "vitest/browser";
 import { TillApi } from "../api/client.js";
 import type { FoundBooking } from "../api/find-bill-types.js";
 import { foundBooking, json, waitingDeposit } from "../../test/find-bill-fixtures.js";
+import { codeMessage } from "../i18n/codes.js";
 import { fill, setLocale, t } from "../i18n/t.js";
 import { pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -156,7 +157,7 @@ it("cancels a booking whose payments were used, kept or refunded", async () => {
   ]);
 });
 
-it("sends only what changed, and offers this device's tables or none", async () => {
+it("sends only what changed, the date with a new time, and offers this device's tables or none", async () => {
   const { el, box, closed } = await opened();
   await changing(el);
   expect(field(el, "wt-count-row", "partySize")).toMatchObject({ value: 4, min: 1, max: 999 });
@@ -174,18 +175,22 @@ it("sends only what changed, and offers this device's tables or none", async () 
     {
       method: "PATCH",
       path: "/api/bookings/booking-1",
-      body: { partySize: 6, bookingTime: "20:30", tableId: null },
+      body: { bookingDate: "2027-01-09", bookingTime: "20:30", partySize: 6, tableId: null },
     },
   ]);
 });
 
-it("holds Save while the date is missing, and says so at the field", async () => {
-  const { el } = await opened();
+it("holds Save while the date is missing, says so at the field, and sends a new date with its time", async () => {
+  const { el, box } = await opened();
   await changing(el);
   send(field(el, "wt-input", "bookingDate"), "wt-change", { value: "" });
   await el.updateComplete;
   expect(button(el, "save").disabled).toBe(true);
   expect(field(el, "wt-input", "bookingDate").error).toBe("Enter a date");
+  send(field(el, "wt-input", "bookingDate"), "wt-change", { value: "2027-01-16" });
+  await press(el, "save");
+  await vi.waitFor(() => expect(box.writes).toHaveLength(1));
+  expect(box.writes[0]!.body).toEqual({ bookingDate: "2027-01-16", bookingTime: "21:00" });
 });
 
 it("goes back from Change booking to the facts, sending nothing", async () => {
@@ -238,10 +243,12 @@ it("a wrong PIN keeps the changes", async () => {
 });
 
 it("says the refusal when nobody can approve", async () => {
-  const { el } = await opened({}, [() => refuse("authorization.not_permitted", 403)], []);
+  const { el, closed } = await opened({}, [() => refuse("authorization.not_permitted", 403)], []);
   await press(el, "cancel");
   await vi.waitFor(() => expect(refusal(el)).not.toBe(""));
   expect(pinWindow(el)).toBeNull();
+  await press(el, "results");
+  expect(closed).toEqual([false]);
 });
 
 it("sends once", async () => {
@@ -269,18 +276,45 @@ it("shows a payment that arrived after the window opened", async () => {
     "This booking's payments changed after they were shown, so that change can't be made.",
   );
   expect(closed).toEqual([]);
+  await press(el, "results");
+  expect(closed).toEqual([true]);
 });
 
+const OVER = "This booking can no longer be changed.";
 it.each([
-  ["booking.invalid_transition", "This booking can no longer be changed."],
-  ["booking.not_found", "That booking could not be found."],
-])("stays open with the refusal, then has the results read again (%s)", async (code, said) => {
-  const { el, closed } = await opened({}, [() => refuse(code)]);
-  await press(el, "cancel");
-  await vi.waitFor(() => expect(refusal(el)).toBe(said));
-  await press(el, "results");
-  await vi.waitFor(() => expect(closed).toEqual([true]));
-});
+  ["booking.invalid_transition", OVER, true],
+  ["booking.not_found", "That booking could not be found.", true],
+  ["service_zone.not_allowed", codeMessage("service_zone.not_allowed"), true],
+  ["server.internal", codeMessage("server.internal"), false],
+])(
+  "stays open with the refusal, and says whether the results changed (%s)",
+  async (code, said, changed) => {
+    const { el, closed } = await opened({}, [() => refuse(code)]);
+    await press(el, "cancel");
+    await vi.waitFor(() => expect(refusal(el)).toBe(said));
+    await press(el, "results");
+    expect(closed).toEqual([changed]);
+  },
+);
+
+it.each(["opened", "read again"])(
+  "shows a booking cancelled before it was %s, with nothing to change",
+  async (when) => {
+    const over = { status: "cancelled" };
+    const { el, box, closed } = await opened(when === "opened" ? over : {}, [
+      () => refuse("booking.payments_changed"),
+    ]);
+    if (when === "read again") {
+      box.booking = foundBooking(over);
+      await press(el, "cancel");
+    }
+    await vi.waitFor(() => expect(refusal(el)).toBe(OVER));
+    expect(words(el.shadowRoot!.querySelector("dl"))).toContain("Marta Ruiz");
+    expect([button(el, "change"), button(el, "cancel")]).toEqual([null, null]);
+    await press(el, "results");
+    expect(closed).toEqual([true]);
+  },
+);
 
 it("reads a booking again on Retry, and says when it is gone", async () => {
   const answers = [() => refuse("server.internal", 500), () => refuse("booking.not_found", 404)];

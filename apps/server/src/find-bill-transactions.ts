@@ -482,9 +482,9 @@ export async function readFindTransactions(
   query: TransactionsQuery,
   inZones?: OrderZoneCondition,
   found?: FoundSales,
+  now: Date = new Date(),
 ): Promise<TransactionsPage> {
   const clock = await readVenueClock(tx);
-  const now = new Date();
   const anyDate = found !== undefined && query.dates.preset === "unchosen";
   const dates = resolveFindBillDates(clock, anyDate ? { preset: "any" } : query.dates, now);
   const amount = amountSearchCents(query.q);

@@ -47,12 +47,21 @@ const draftOf = (booking: FoundBooking): Draft => ({
   tableId: booking.tableId ?? NO_TABLE,
 });
 
-function changeOf(booking: FoundBooking, { tableId, ...draft }: Draft): BookingChange {
+/** What the box answers when the booking is no longer as the results show it. */
+const RESULTS_CHANGED = new Set([
+  "booking.invalid_transition",
+  "booking.not_found",
+  "booking.payments_changed",
+  "service_zone.not_allowed",
+]);
+
+function changeOf(booking: FoundBooking, draft: Draft): BookingChange {
   const saved = draftOf(booking);
+  const { bookingDate, bookingTime, partySize, tableId } = draft;
+  const moved = bookingDate !== saved.bookingDate || bookingTime !== saved.bookingTime;
   return {
-    ...(draft.bookingDate !== saved.bookingDate && { bookingDate: draft.bookingDate }),
-    ...(draft.bookingTime !== saved.bookingTime && { bookingTime: draft.bookingTime }),
-    ...(draft.partySize !== saved.partySize && { partySize: draft.partySize }),
+    ...(moved && { bookingDate, bookingTime }),
+    ...(partySize !== saved.partySize && { partySize }),
     ...(tableId !== saved.tableId && { tableId: tableId === NO_TABLE ? null : tableId }),
   };
 }
@@ -146,6 +155,7 @@ export class TillFoundBookingDialog extends LitElement {
     this.readError = undefined;
     try {
       this.found = await this.api.getBooking(this.bookingId);
+      if (this.found.booking.status !== "booked") this.#changed = true;
     } catch (error) {
       const code = asRefusal(error)?.refused;
       if (this.found) return;
@@ -154,9 +164,8 @@ export class TillFoundBookingDialog extends LitElement {
     }
   }
 
-  /** The results may no longer hold what the box now refuses to act on. */
   #refuse(code: string): void {
-    this.#changed = true;
+    if (RESULTS_CHANGED.has(code)) this.#changed = true;
     this.refusal =
       code === "booking.invalid_transition" ? t("found_booking.closed") : codeMessage(code);
   }
@@ -350,11 +359,12 @@ export class TillFoundBookingDialog extends LitElement {
   }
 
   #factActions(booking: FoundBooking | undefined) {
+    const closed = booking !== undefined && booking.status !== "booked";
     const waiting = booking ? waitingText(booking) : "";
     return html`<wt-form-actions
       slot="footer"
       ?stacked=${this.#phone.matches}
-      .error=${this.refusal}
+      .error=${closed ? t("found_booking.closed") : this.refusal}
     >
       <wt-button
         slot="cancel"
@@ -365,7 +375,7 @@ export class TillFoundBookingDialog extends LitElement {
         >${t("find_bill.back")}</wt-button
       >
       ${
-        booking === undefined
+        booking === undefined || closed
           ? nothing
           : html`<wt-button
                 data-booking-cancel

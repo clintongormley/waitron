@@ -119,8 +119,8 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
       const result = await deps.db.withReadTransaction(async (tx) => {
         const inZones = await orderZoneCondition(tx, session.device.deviceProfileId);
         const found = hits && (await salesFound(tx, hits, query.q, inZones));
-        const page = await readFindTransactions(tx, query, inZones, found);
         const now = deps.clock.now().instant;
+        const page = await readFindTransactions(tx, query, inZones, found, now);
         if (
           !seat ||
           !hits ||

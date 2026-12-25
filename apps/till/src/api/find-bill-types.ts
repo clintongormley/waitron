@@ -166,7 +166,8 @@ export interface FoundBooking extends UpcomingBooking {
   status: string;
   payments: FoundBookingPayment[];
 }
-/** `bookingTime` is `HH:MM`; a field left out stays as it is. */
+/** `bookingTime` is `HH:MM`; a field left out stays as it is. The box refuses a date or a time
+ * without the other. */
 export interface BookingChange {
   bookingDate?: string;
   bookingTime?: string;

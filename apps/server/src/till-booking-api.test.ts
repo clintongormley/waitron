@@ -232,15 +232,19 @@ it.each([
   expect((await stored(id)).status).toBe("booked");
 });
 
-it("changes only what was sent", async () => {
+it("changes only what was sent, a date and its time together", async () => {
   const id = await book();
   const before = await stored(id);
   const later = addDay(day, 7);
   const other = await table("Terrace 4", venue.zoneId);
   for (const [sent, written] of [
     [{ partySize: 6 }, { partySize: 6 }],
-    [{ bookingDate: later }, { bookingDate: later }],
-    [{ bookingTime: "20:30" }, { bookingTime: "20:30:00" }],
+    [{ bookingDate: later, bookingTime: "21:00" }, { bookingDate: later }],
+    // Sent from a screen that still shows the first day.
+    [
+      { bookingDate: day, bookingTime: "19:30" },
+      { bookingDate: day, bookingTime: "19:30:00" },
+    ],
     [{ tableId: other }, { tableId: other }],
     [{ tableId: null }, { tableId: null }],
   ] as const) {
@@ -257,8 +261,10 @@ it("refuses a change that holds nothing, or something no booking can be", async 
     [{ contactName: "Bo Li" }, "patch"],
     [{ partySize: 0 }, "partySize"],
     [{ partySize: 1000 }, "partySize"],
-    [{ bookingDate: "2027-02-30" }, "bookingDate"],
-    [{ bookingTime: "25:00" }, "bookingTime"],
+    [{ bookingDate: "2027-02-30", bookingTime: "19:30" }, "bookingDate"],
+    [{ bookingDate: day, bookingTime: "25:00" }, "bookingTime"],
+    [{ bookingDate: addDay(day, 7), partySize: 6 }, "bookingTime"],
+    [{ bookingTime: "19:30", partySize: 6 }, "bookingDate"],
     [{ tableId: "Terrace" }, "tableId"],
   ] as const)
     expect(await change(id, { ...sent, ...approve() })).toEqual(

@@ -27,7 +27,8 @@ import { checkZones } from "./zone-access.js";
 type Body = Record<string, unknown>;
 type Change = Parameters<CustomerBookings["change"]>[2];
 
-/** A field the body does not hold is not in the change, so it is not written. */
+/** A field the body does not hold is not in the change, so it is not written. A date and its time
+ * are one choice, so neither is taken alone. */
 function parseChange(body: Body): Change {
   const { bookingDate, bookingTime: time, partySize, tableId } = body;
   const change: Change = {
@@ -39,6 +40,8 @@ function parseChange(body: Body): Change {
     }),
   };
   if (Object.keys(change).length === 0) throw invalid("patch");
+  if ((bookingDate === undefined) !== (time === undefined))
+    throw invalid(bookingDate === undefined ? "bookingDate" : "bookingTime");
   return change;
 }
 

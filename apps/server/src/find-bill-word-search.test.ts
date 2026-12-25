@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import type { Hono } from "hono";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { bookings } from "@waitron/bookings";
 import {
   devices,
@@ -741,6 +741,22 @@ describe("the bookings still to come", () => {
       expect(await search("marta", params), JSON.stringify(params)).not.toHaveProperty("upcoming");
     for (const preset of ["any", "today", "business-day", "last-7-days", "this-month"])
       expect(upcoming(await search("marta", { preset })), preset).toEqual([id]);
+  });
+
+  it("are listed when the venue's day ends while the search is read", async () => {
+    const id = await coming();
+    const { held } = await tillWithList();
+    onTestFinished(() => void vi.useRealTimers());
+    vi.setSystemTime(`${today}T22:59:59.000Z`);
+    const now = () => {
+      vi.setSystemTime(`${today}T23:00:00.000Z`);
+      return venue.clock.now();
+    };
+    const app = venue.appWith({
+      clock: { ...venue.clock, now },
+      customerSearch: { find: held.hits },
+    });
+    expect(upcoming(await ask(app, { preset: "today", q: "marta" }))).toEqual([id]);
   });
 
   it("are not listed with nothing typed, nor before the list is ready", async () => {
