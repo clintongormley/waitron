@@ -4,7 +4,7 @@ import { sql, type SQL } from "drizzle-orm";
 import { subscribeToChanges, type Database } from "@waitron/db";
 import type { ModuleSearchSource } from "@waitron/module";
 import { searchPhone, searchQuestion, searchWords } from "@waitron/shared";
-import { numbered } from "./customer-search-numbers.js";
+import { numbered, type Numbered } from "./customer-search-numbers.js";
 import { amountFigure, cardFigure, searchSources } from "./customer-search-sources.js";
 import { visitsOf } from "./customer-search-visits.js";
 import { amountSearchCents, idSet } from "./find-bill-transactions.js";
@@ -12,6 +12,10 @@ import { amountSearchCents, idSet } from "./find-bill-transactions.js";
 const BATCH = 256;
 
 export type CustomerSearchState = "preparing" | "ready" | "failed";
+
+/** What a hit on a module's own row, a booking, gives: the visits it leads to; those and the row's
+ * own id, for a caller that shows bookings; or nothing, for a person who may not see them. */
+export type ModuleHits = "their_visits" | "own_ids_too" | "left_out";
 
 /** Order ids, and the ids of sales that belong to no order, each under every way it was found. A
  * visit found stands in `amount`, in `withoutAmount` or in both. */
@@ -27,13 +31,15 @@ export interface CustomerSearchHits {
 }
 
 export interface CustomerSearchList {
+  /** The venue country's own, as the list reads phones. */
+  readonly callingCode: string | undefined;
   /** The types a change names when it leaves something to write again. */
   readonly tables: readonly string[];
   state(): CustomerSearchState;
   /** Builds the list, or writes again what changed since. A failure throws the list away. */
   refresh(signal: AbortSignal): Promise<void>;
   /** The visits holding everything typed, in no order; undefined when the list cannot answer. */
-  find(text: string): Promise<CustomerSearchHits | undefined>;
+  find(text: string, modules?: ModuleHits): Promise<CustomerSearchHits | undefined>;
   close(): void;
 }
 
@@ -100,6 +106,8 @@ export function createCustomerSearchList(deps: {
 }): CustomerSearchList {
   const { db, callingCode, open = () => new DatabaseSync(":memory:"), pause = nextTurn } = deps;
   const sources = searchSources(deps.moduleSources);
+  const ofModule = ({ key }: Line) =>
+    key % sources.length >= sources.length - deps.moduleSources.length;
   /** Each other table a source's lines copy words from. */
   const touches = sources.flatMap(({ touchedBy = [] }, index) =>
     touchedBy.map((touching) => ({ index, ...touching })),
@@ -304,10 +312,25 @@ export function createCustomerSearchList(deps: {
     return db.all<{ id: string }>(visitsOf(all(ofOrders), all(ofSales))).map(({ id }) => id);
   }
 
+  /** What the lines holding `words` give, by the caller's choice of `modules`. */
+  function linesWith(list: Kept, words: string, modules: ModuleHits): Line[] {
+    const lines = list.holding(words);
+    return modules === "left_out" ? lines.filter((line) => !ofModule(line)) : lines;
+  }
+  const visitsWith = (lines: readonly Line[], modules: ModuleHits, more?: Numbered) => [
+    ...visits(lines, more?.orders, more?.sales),
+    ...(modules === "own_ids_too" ? lines.filter(ofModule).map(({ id }) => id) : []),
+  ];
+
   const visitsAt = (list: Kept, cents: number) => visits(list.withFigure(amountFigure(cents)));
 
   /** What was typed between two spaces, by each way it can be found. */
-  function matchPiece(list: Kept, typed: string, phone: readonly Line[]): CustomerSearchHits {
+  function matchPiece(
+    list: Kept,
+    typed: string,
+    phone: readonly Line[],
+    modules: ModuleHits,
+  ): CustomerSearchHits {
     const { orders, invoices, startingWith } = numbered(db, typed);
     const orderNumber = visits([], orders);
     const invoiceNumber = visits([], [], invoices);
@@ -316,8 +339,10 @@ export function createCustomerSearchList(deps: {
     const words = searchWords(typed);
     // An email is looked for whole: nearly every online guest's line holds its last words.
     const together = typed.includes("@") ? [lineOf(words)] : words;
-    const byWords = inAll(together.map((held) => visits(list.holding(held))));
-    const others = visits([...phone, ...card], startingWith.orders, startingWith.sales);
+    const byWords = inAll(
+      together.map((held) => visitsWith(linesWith(list, held, modules), modules)),
+    );
+    const others = visitsWith([...phone, ...card], modules, startingWith);
     return {
       orderNumber,
       invoiceNumber,
@@ -342,13 +367,16 @@ export function createCustomerSearchList(deps: {
     };
   }
 
-  function match(list: Kept, text: string): CustomerSearchHits {
+  function match(list: Kept, text: string, modules: ModuleHits): CustomerSearchHits {
     const question = searchQuestion(text, callingCode);
     const parts = question.map(({ typed, phone }) => {
-      const held = phone === undefined ? [] : list.holding(phone);
-      if (typed.length === 1) return matchPiece(list, typed[0]!, held);
-      const apart = allOf(typed.map((piece) => matchPiece(list, piece, [])));
-      return { ...apart, withoutAmount: [...new Set([...apart.withoutAmount, ...visits(held)])] };
+      const held = phone === undefined ? [] : linesWith(list, phone, modules);
+      if (typed.length === 1) return matchPiece(list, typed[0]!, held, modules);
+      const apart = allOf(typed.map((piece) => matchPiece(list, piece, [], modules)));
+      return {
+        ...apart,
+        withoutAmount: [...new Set([...apart.withoutAmount, ...visitsWith(held, modules)])],
+      };
     });
     const hits = allOf(parts);
     // "1 234,50" is one amount, though its pieces are two. What holds each piece, "1187 43.21" say,
@@ -364,6 +392,7 @@ export function createCustomerSearchList(deps: {
   }
 
   return {
+    callingCode,
     tables: [...new Set([...sources, ...touches].map(({ table }) => table))],
     state: () => (kept?.ready ? "ready" : kept === undefined && failed ? "failed" : "preparing"),
     async refresh(signal) {
@@ -386,11 +415,11 @@ export function createCustomerSearchList(deps: {
         throw error;
       }
     },
-    async find(text) {
+    async find(text, modules = "their_visits") {
       const list = kept;
       if (!list?.ready) return undefined;
       try {
-        return (await catchUp(list, () => kept === list)) ? match(list, text) : undefined;
+        return (await catchUp(list, () => kept === list)) ? match(list, text, modules) : undefined;
       } catch (error) {
         discard(list);
         failed = true;

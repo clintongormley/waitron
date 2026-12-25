@@ -14,6 +14,7 @@ import {
 } from "@waitron/shared";
 import type { Decimal } from "@waitron/shared";
 import { FILTER_TEXT_MAX } from "./find-bill-query.js";
+import { idSet } from "./find-bill-transactions.js";
 import { outstandingOf } from "./bill-payment-money.js";
 import { readPaymentsByBill } from "./bill-payment-rows.js";
 import { readIssuedSales } from "./sale-due.js";
@@ -23,7 +24,7 @@ import {
   ordersWordRank,
   readOrderListPlaces,
 } from "./orders-list-places.js";
-import { readPendingOff, type PendingOff } from "./bill-discounts-off-sql.js";
+import { NO_PENDING_OFF, readPendingOff, type PendingOff } from "./bill-discounts-off-sql.js";
 import "./errors.js";
 
 export const ORDER_STATUSES = [
@@ -55,6 +56,8 @@ export interface OrderListFilter {
   limit: number;
   after?: OrderCursor;
   only?: string;
+  /** Reads only the bills and the sales without one that these ids name. */
+  ids?: readonly string[];
   collectable?: boolean;
   /** A further condition on a bill's order id; an invoice with no bill never passes it. */
   orderIn?: (orderId: SQL) => SQL;
@@ -180,6 +183,9 @@ export function listedWithoutOrder(sale: SQL): SQL {
       where ri.invoice_sale_id = ${sale}.id)`;
 }
 
+const amongIds = ({ ids }: OrderListFilter, id: SQL): SQL =>
+  ids === undefined ? sql`` : sql` and ${id} in ${idSet(ids)}`;
+
 // Money columns are cast to text: `rawCentsToDecimal` refuses the number an uncast integer arrives as.
 function rowsSql(filter: OrderListFilter, off: PendingOff): SQL {
   return sql`
@@ -200,7 +206,7 @@ function rowsSql(filter: OrderListFilter, off: PendingOff): SQL {
   left join sale_voids sv on sv.sale_id = s.id
   left join unpaid_departures ud on ud.working_order_id = wo.id
   left join deferred_closures tc on tc.working_order_id = wo.id
-  where ${filter.includeEmptyBills === true ? sql`1` : LISTED_BILL}${billScope(filter)}
+  where ${filter.includeEmptyBills === true ? sql`1` : LISTED_BILL}${billScope(filter)}${amongIds(filter, sql`wo.id`)}
   union all
   select 'sale', s.id, s.issued_at, null, null, null, null, null, s.id, sr.code, s.invoice_number,
          s.counterparty_tax_id,
@@ -212,7 +218,7 @@ function rowsSql(filter: OrderListFilter, off: PendingOff): SQL {
   left join sale_settlements ss on ss.sale_id = s.id
   left join sale_voids sv on sv.sale_id = s.id
   left join persons op on op.id = s.operator_id
-  where ${listedWithoutOrder(sql`s`)}`;
+  where ${listedWithoutOrder(sql`s`)}${amongIds(filter, sql`s.id`)}`;
 }
 
 interface RawRow extends Record<string, unknown> {
@@ -410,6 +416,21 @@ export function ordersPageSql(filter: OrderListFilter, off: PendingOff): SQL {
     from ranked r where ${whereOf(rankedClauses)}
     order by r.search_rank, r.at desc, r.id desc
     limit ${filter.limit + 1}`;
+}
+
+/** Every row the filter keeps, in no order, by what decides where it stands on Find a customer. */
+export async function readOrderPlacing(tx: Transaction, filter: OrderListFilter) {
+  const { rows } = await tx.execute<{
+    id: string;
+    at: string;
+    status: OrderStatus;
+    wantedAt: string | null;
+    cancelledAt: string | null;
+  }>(sql`with r as (${rowsSql(filter, NO_PENDING_OFF)})
+    select r.id, r.at, r.status, c.wanted_at as "wantedAt", c.cancelled_at as "cancelledAt"
+    from r left join collection_schedule c on c.order_id = r.id
+    where ${whereOf(filterClauses(filter))}`);
+  return rows;
 }
 
 /** `off` is read for the page unless the caller has read it already for what the page shows. */

@@ -7,9 +7,10 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { withTransaction } from "@waitron/db";
 import { seedDevice } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { hashPin, loginWithPin } from "@waitron/identity";
+import { hashPin, loginWithPin, startManagementSession } from "@waitron/identity";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { seedModuleSettings } from "../test/module-settings.js";
 import type { CustomerSearchList } from "./customer-search-list.js";
 import { copyMigrationsRoot, tradingBootEnv } from "./testing/boot-trading-fixture.js";
@@ -82,6 +83,11 @@ async function startedWhileBuilding() {
   const { token } = await withTransaction(suite.db, (tx) =>
     loginWithPin(tx, { deviceId, personId: person!.id, pin: "5555" }),
   );
+  const [admin] = await seedPersons(suite.db, { displayName: "Sophia", role: "admin" });
+  const session = await withTransaction(suite.db, (tx) =>
+    startManagementSession(tx, { method: "password", personId: admin!.id }),
+  );
+  const dashboard = `${MANAGEMENT_COOKIE}=${session.token}`;
   const cookie = `${SESSION_COOKIE}=${token}; ${await deviceCookieForTest(suite.db, deviceId)}`;
   const [port] = await freePorts(1);
   const migrationsRoot = join(scratch, "migrations");
@@ -93,7 +99,8 @@ async function startedWhileBuilding() {
     WAITRON_MANAGEMENT_ORIGIN: "https://dashboard.example",
     WAITRON_CLOUD_ORIGIN: "https://cloud.example",
   };
-  return { server: await startServer(env, env), cookie, guest, reached: reached.reached, goOn };
+  const server = await startServer(env, env);
+  return { server, cookie, dashboard, guest, reached: reached.reached, goOn };
 }
 
 it("answers the till before the list is ready", async () => {
@@ -116,6 +123,29 @@ it("answers the till before the list is ready", async () => {
     );
     // Every date, as only an answer from the list gives.
     expect(await found.json()).toMatchObject({ dates: null });
+  } finally {
+    goOn.come();
+    await server.close();
+  }
+});
+
+it("Find a customer says the list is being prepared, and answers from it once it is ready", async () => {
+  const { server, dashboard, guest, reached, goOn } = await startedWhileBuilding();
+  const find = async () => {
+    const answer = await fetch(`http://127.0.0.1:${httpPort()}/management-api/customers/find`, {
+      method: "POST",
+      headers: { cookie: dashboard, "content-type": "application/json" },
+      body: JSON.stringify({ text: "marta" }),
+    });
+    expect(answer.status).toBe(200);
+    return answer.json();
+  };
+  try {
+    await reached;
+    expect(await find()).toEqual({ state: "preparing" });
+    goOn.come();
+    await vi.waitFor(() => expect(seen.lists[0]!.state()).toBe("ready"), { timeout: 10_000 });
+    expect(await find()).toMatchObject({ state: "ready", rows: [{ id: guest }] });
   } finally {
     goOn.come();
     await server.close();

@@ -1,5 +1,6 @@
 import type { BillRefundDeps } from "./bill-refunds.js";
 import "./errors.js";
+import { mountCustomerFindApi, type CustomerFindDeps } from "./customer-find-api.js";
 import { mountOrderMoneyApi } from "./order-money-api.js";
 import { visibleOrderPerson } from "./orders-api-visibility.js";
 import type { Hono } from "hono";
@@ -151,10 +152,13 @@ export interface OrdersApiDeps {
   invoiceEmailAvailable: () => Promise<boolean>;
   /** Absent while no enabled module takes bookings. */
   customerBookings?: CustomerBookings;
+  /** What Find a customer needs beside the rest; without it that page has no answer here. */
+  customerFind?: Pick<CustomerFindDeps, "customerSearch" | "bookingAdvances">;
 }
 
 export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): void {
   mountOrderMoneyApi(app, deps, log);
+  if (deps.customerFind) mountCustomerFindApi(app, { ...deps, ...deps.customerFind }, log);
 
   /** For a read: a failed check reads as no mail. */
   const readEmailTransport = (): Promise<boolean> =>

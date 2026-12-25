@@ -2,6 +2,7 @@ import type { Transaction } from "@waitron/db";
 import type { CustomerBooking, CustomerBookings } from "@waitron/module";
 import { sql } from "drizzle-orm";
 import { ordersLeadingTo } from "./customer-search-visits.js";
+import { idSet } from "./find-bill-transactions.js";
 
 /** Who an order is for. A part is missing when there is none or when the caller may not be told,
  * and the answer does not say which. */
@@ -14,28 +15,56 @@ export interface OrderGuest {
   collection?: { name: string; email: string; wantedAt: string; takenOver?: true };
 }
 
-/** The guests of an order the caller may already open: its own, else the earliest of those of the
- * bills merged into it or reopened as it. `bookings` is given only for somebody who holds the
- * bookings permission. */
+/** Everybody `orders` are for, by order: its own guests, then the earliest of those of the bills
+ * merged into it or reopened as it. `bookings` is given only for somebody who holds the bookings
+ * permission. */
+export async function readOrderGuests(
+  tx: Transaction,
+  orderIds: readonly string[],
+  bookings: CustomerBookings | undefined,
+): Promise<Map<string, { bookings: CustomerBooking[]; collection: OrderGuest["collection"] }>> {
+  const orders = await tx.all<{
+    visit: string;
+    id: string;
+    name: string | null;
+    email: string | null;
+    wantedAt: string | null;
+  }>(sql`select o.visit, o.id, c.name, c.email, c.wanted_at as "wantedAt"
+    from (${ordersLeadingTo(idSet(orderIds))}) o left join collection_schedule c on c.order_id = o.id
+    order by o.id = o.visit desc, c.wanted_at, o.id`);
+  const booked = (await bookings?.read(tx, [...new Set(orders.map(({ id }) => id))])) ?? [];
+  return new Map(
+    orderIds.map((orderId) => {
+      const leading = orders.filter(({ visit }) => visit === orderId);
+      const collected = leading.find(({ wantedAt }) => wantedAt !== null);
+      const own = booked.filter(({ tabId }) => tabId === orderId);
+      const others = booked.filter(
+        ({ tabId }) => tabId !== orderId && leading.some(({ id }) => id === tabId),
+      );
+      return [
+        orderId,
+        {
+          bookings: [...own, ...others],
+          collection: collected && {
+            name: collected.name!,
+            email: collected.email!,
+            wantedAt: collected.wantedAt!,
+            ...(collected.id !== orderId && { takenOver: true as const }),
+          },
+        },
+      ];
+    }),
+  );
+}
+
+/** The first of {@link readOrderGuests} for an order the caller may already open. */
 export async function readOrderGuest(
   tx: Transaction,
   orderId: string,
   bookings: CustomerBookings | undefined,
 ): Promise<OrderGuest> {
-  const orders = await tx.all<{
-    id: string;
-    name: string | null;
-    email: string | null;
-    wantedAt: string | null;
-  }>(sql`select o.id, c.name, c.email, c.wanted_at as "wantedAt"
-    from (${ordersLeadingTo(orderId)}) o left join collection_schedule c on c.order_id = o.id
-    order by o.id = ${orderId} desc, c.wanted_at, o.id`);
-  const collected = orders.find(({ wantedAt }) => wantedAt !== null);
-  const booked = await bookings?.read(
-    tx,
-    orders.map(({ id }) => id),
-  );
-  const booking = booked?.find(({ tabId }) => tabId === orderId) ?? booked?.[0];
+  const guests = (await readOrderGuests(tx, [orderId], bookings)).get(orderId)!;
+  const [booking] = guests.bookings;
   return {
     ...(booking && {
       booking: {
@@ -47,13 +76,6 @@ export async function readOrderGuest(
         status: booking.status,
       },
     }),
-    ...(collected && {
-      collection: {
-        name: collected.name!,
-        email: collected.email!,
-        wantedAt: collected.wantedAt!,
-        ...(collected.id !== orderId && { takenOver: true as const }),
-      },
-    }),
+    ...(guests.collection && { collection: guests.collection }),
   };
 }
