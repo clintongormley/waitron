@@ -65,7 +65,7 @@ The branch review found three more, each fixed:
 2. **A bill whose own receipt is corrected to zero** can be reopened, and finished, while a payment on account is still charged (`refuseClosedAtZero`, `bill-reopen.ts`). It used to be refused with `bill.closed_at_zero`.
 3. **Find a bill** no longer offers Keep as tip where the box refuses it.
 
-**After #7098 (A2335) landed.** Finish now shows amounts from the box before the press, for a paid set menu and, since #7117 (A2377), for a bill where a free dish holds a share of the price. _(25 December 2026, A2387: and for a bill corrected at an earlier reopening.)_ That quote and the press use one rule, `readFinishMoney` (`finish-party-service.ts`):
+**After #7098 (A2335) landed.** Finish now shows amounts from the box before the press, for a paid set menu and, since #7117 (A2377), for a bill where a free dish holds a share of the price. _(25 December 2026: since #7151 (A2350), also for a bill whose receipt has been corrected.)_ That quote and the press use one rule, `readFinishMoney` (`finish-party-service.ts`):
 
 - Money on a payment on account is quoted and given back: 19.00 on account + 2.00, 19.00 not served, offers 19.00.
 - A booking's payment is still refused with `advance.exceeds_bill`, but only when the booking alone is more than what is left. #7098's quote counted the guest's payments on account too.
