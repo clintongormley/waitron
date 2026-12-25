@@ -438,7 +438,10 @@ export async function refuseBelowAdvances(
       const booking = sumDecimals(booked.map((row) => advances.payments.get(row.id)!.left));
       const worth = sumDecimals([booking, ...held, centsToDecimal(owed)]);
       if (compareDecimal(worth, booking) < 0)
-        throw new AppError("advance.exceeds_bill", { mealTotal: worth, advances: booking });
+        throw new AppError("advance.exceeds_bill", {
+          mealTotal: compareDecimal(worth, ZERO) < 0 ? ZERO : worth,
+          advances: booking,
+        });
     }
     if (edit === "adjustment") return;
   }

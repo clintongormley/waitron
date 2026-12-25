@@ -9,6 +9,7 @@ import {
   type CancelAmounts,
   type CancelAnswers,
 } from "../state/cancel-answers.js";
+import { overBooking } from "../state/refusal-errors.js";
 import type { SentRow } from "../state/sent-sections.js";
 import type { Picks } from "../state/portion-selection.js";
 import { otherBillRefused } from "../state/table-action-checks.js";
@@ -106,7 +107,7 @@ export function cancelSaid(
     code === "tab.free_item_with_dish" ? (error as { reason?: unknown }).reason : undefined;
   return refusedOnBill(
     otherBillRefused(error, billId, bills),
-    codeMessage(code, undefined, { reason }),
+    codeMessage(code, undefined, overBooking(error) ?? { reason }),
   );
 }
 

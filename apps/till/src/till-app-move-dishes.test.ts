@@ -825,6 +825,15 @@ describe("A803 move dishes app:", () => {
     },
   );
 
+  it("names the booking's payment when a move would leave a reopened bill below it", async () => {
+    const refused = { code: "advance.exceeds_bill", advances: "10.00", mealTotal: "5.00" };
+    const { el, order } = await open({ moveDishes: vi.fn().mockRejectedValue(refused) });
+    emit(order, "move-dishes", { lineIds: ["line-1"], toBillId: null });
+    await expect
+      .poll(() => bannerText(el))
+      .toBe("The booking's payment (€10.00) is more than this bill would come to (€5.00).");
+  });
+
   it("bill.received_exceeds_total shows the approved sentence with Refund {amount}", async () => {
     const { el, order } = await open({
       moveDishes: vi.fn().mockRejectedValue({

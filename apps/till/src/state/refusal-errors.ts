@@ -21,8 +21,17 @@ function setMenuRefusal(error: unknown): CounterError | undefined {
   return { code, dishName };
 }
 
+/** An edit refused because a booking's payment is more than it would leave the bill at, with the
+ * amounts its sentence names. */
+export function overBooking(error: unknown) {
+  const refused = error as { code?: string; advances?: string; mealTotal?: string } | undefined;
+  if (refused?.code !== "advance.exceeds_bill") return undefined;
+  const { code, advances, mealTotal } = refused;
+  return { code, advances, mealTotal, reason: "finish" };
+}
+
 export function tableWriteError(error: unknown): CounterError {
-  const recovery = recoveryRefusalOf(error);
+  const recovery = recoveryRefusalOf(error) ?? overBooking(error);
   if (recovery !== undefined) return recovery;
   const period = periodRefusal(error);
   if (period !== undefined) return period;

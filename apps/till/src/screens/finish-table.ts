@@ -749,7 +749,7 @@ export class FinishTable {
           ...open,
           busy: false,
           allowKeepCharge: blocked !== undefined || booked || open.allowKeepCharge === true,
-          refusalField: field === "reason" || field === "note" ? field : null,
+          refusalField: booked ? "answers" : field === "reason" || field === "note" ? field : null,
           reasons:
             code === "adjustment.note_required"
               ? (open.reasons?.map((reason) =>

@@ -29,6 +29,8 @@ export type CounterError =
        * the bill would come to less. */
       advances?: string;
       excess?: string;
+      /** An `advance.exceeds_bill` refusal's: what the bill would come to. */
+      mealTotal?: string;
       /** The ticket an `advance.correction_open` refusal names, or the invoice a
        * `deferred_close.ineligible` one names, issued on `issuedOn` (`YYYY-MM-DD`). */
       invoiceNumber?: string;

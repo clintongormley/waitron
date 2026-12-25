@@ -171,17 +171,13 @@ describe("bill money notices", () => {
   ])(
     "offers to keep $overpaid of $account on account and $ordinary: $kept",
     ({ account, ordinary, overpaid: excess, kept }) => {
-      overpaid({
-        balance: balance({
-          saleId: "bill-sale",
-          overpaid: excess,
-          outstanding: `-${excess}`,
-          payments: [
-            paymentOf({ id: "account", applied: account, tendered: account, hasTicket: true }),
-            card(ordinary),
-          ],
-        }),
-      });
+      const own = {
+        ...paymentOf({ applied: account }),
+        tendered: account,
+        hasTicket: true as const,
+      };
+      const paid = { saleId: "bill-sale", payments: [own, card(ordinary)] };
+      overpaid({ balance: balance({ ...paid, overpaid: excess, outstanding: `-${excess}` }) });
       expect(text(host.querySelector("[data-give-back]"))).toBe(`Refund ${money(excess)}`);
       expect(host.querySelector("[data-keep-as-tip]") !== null).toBe(kept);
     },

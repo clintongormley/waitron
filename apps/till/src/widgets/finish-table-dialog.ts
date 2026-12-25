@@ -181,7 +181,7 @@ export class TillFinishTableDialog extends LitElement {
   @property({ type: Boolean }) busy = false;
   @property({ type: Boolean }) confirmationLocked = false;
   @property() refusal = "";
-  @property({ attribute: false }) refusalField: "reason" | "note" | null = null;
+  @property({ attribute: false }) refusalField: FinishingTable["refusalField"] = null;
   @state() private refusalCleared = false;
   @state() private draft: Draft = { choices: [], reasonId: "", note: "" };
   @state() private attempted = false;
@@ -421,20 +421,16 @@ export class TillFinishTableDialog extends LitElement {
       requestAnimationFrame(() =>
         this.renderRoot.querySelector("[data-row-choice]")?.scrollIntoView({ block: "nearest" }),
       );
-    if (
-      this.active &&
-      !this.#busy() &&
-      (changed.has("refusal") || changed.has("refusalField")) &&
-      this.refusalField !== null
-    )
+    if (this.active && !this.#busy() && (changed.has("refusal") || changed.has("refusalField")))
       if (this.refusalField === "reason")
         this.renderRoot.querySelector<HTMLButtonElement>("[data-row-choice]")?.focus();
-      else void focusFirstInvalid(this.renderRoot);
+      else if (this.refusalField === "note") void focusFirstInvalid(this.renderRoot);
   }
 
   #set(change: Partial<Draft>): void {
     if (!this.isConnected || !this.active || this.#busy() || this.confirmationLocked) return;
     if (
+      (this.refusalField === "answers" && change.choices !== undefined) ||
       (this.refusalField === "reason" && change.reasonId !== undefined) ||
       (this.refusalField === "note" && (change.note !== undefined || change.reasonId !== undefined))
     )
@@ -607,7 +603,8 @@ export class TillFinishTableDialog extends LitElement {
       );
     };
     const total = this.#refundTotal();
-    const serverField = this.refusalCleared ? null : this.refusalField;
+    const onField = this.refusalField === "reason" || this.refusalField === "note";
+    const serverField = onField && !this.refusalCleared ? this.refusalField : null;
     const invalidReason = this.attempted && this.#reason() === undefined;
     const invalidNote = this.attempted && this.#noteInvalid();
     const disabled = this.#busy() || this.reasonsLoading || !this.#valid();

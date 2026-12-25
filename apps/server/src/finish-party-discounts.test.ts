@@ -612,14 +612,12 @@ it("does not flag a free Daily as paid when Wine is paid", async () => {
 });
 
 it.each([
-  ["3.00", undefined],
-  ["7.00", "advance.exceeds_bill"],
-])("weighs only a booking's own %s against the remaining meal", async (booking, refusal) => {
-  const paid = { "3.00": "6.00", "7.00": "2.00" }[booking]!;
+  ["3.00", "6.00", undefined],
+  ["7.00", "2.00", "advance.exceeds_bill"],
+])("weighs only a booking's own %s against the remaining meal", async (booking, paid, refusal) => {
   const options = { dish: "comp", onlyServed: "Water", booking, advance: "10.00" } as const;
   const order = await quoteFor(await dailyBill(dbOf.db, 0, 0, paid, options));
-  const { main, soup } = order;
-  await checkFinish(order, [main, soup], [main], "13.00", refusal, "open");
+  await checkFinish(order, [order.main, order.soup], [order.main], "13.00", refusal, "open");
 });
 
 it.each([
@@ -641,8 +639,7 @@ it.each([
     expect(given.status, JSON.stringify(given.json)).toBe(200);
     const fresh = await quoteFor(order);
     expect.soft(await fresh.quote()).toMatchObject({ prices: { [main]: null, [soup]: "0.00" } });
-    const missing = [main, soup, water.id];
-    await checkFinish(fresh, missing, [main], "13.00", "bill.dish_holds_goodwill");
+    await checkFinish(fresh, [main, soup, water.id], [main], "13.00", "bill.dish_holds_goodwill");
     expect(await statusOf(at.venue, tabId)).toBe("settled");
   },
 );

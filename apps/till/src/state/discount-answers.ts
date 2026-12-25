@@ -15,6 +15,7 @@ import { money, replacesSentence } from "./discount-check-words.js";
 import { wholePortions } from "../widgets/dish-format.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { AdjustmentChoice, AdjustTarget } from "./adjust-target.js";
+import type { Adjusting } from "./bill-windows.js";
 import type {
   AdjustmentAction,
   AdjustmentApproval,
@@ -404,6 +405,7 @@ export function refusalStep(
     reason: AdjustmentReason | undefined;
     oneTap: boolean;
     bill?: string | undefined;
+    booking?: Adjusting["refusalBooking"];
   },
 ): { step: RefusalStep; message: string } {
   const valueStep = context.oneTap ? "reasons" : "how_much";
@@ -428,6 +430,9 @@ export function refusalStep(
     case "management.request_invalid":
       return { step: null, message: codeMessage("server.internal") };
     default:
-      return { step: null, message: refusedOnBill(context.bill, codeMessage(code)) };
+      return {
+        step: null,
+        message: refusedOnBill(context.bill, codeMessage(code, undefined, context.booking)),
+      };
   }
 }

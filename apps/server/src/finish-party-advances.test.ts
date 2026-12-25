@@ -488,6 +488,7 @@ describe("Finish with a dish never served", () => {
       expect(moved).toMatchObject(refused(worth));
       const cent = await steps.billDiscount(billId, (Number(most) + 0.01).toFixed(2));
       expect(cent).toMatchObject(refused((Number(booked) - 0.01).toFixed(2)));
+      expect(await steps.billDiscount(billId, "35.00")).toMatchObject(refused("0.00"));
       ok(await steps.billDiscount(billId, most));
       await press(billId, pays, `cash: ${back} of ${pays[1]}`);
       expect(await statusOf(venue(), billId)).toBe("settled");
