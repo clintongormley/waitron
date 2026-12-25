@@ -90,13 +90,13 @@ export async function readFound(
   const today = localCalendarDate(now, timeZoneOffsetMinutes(timeZone, now));
 
   /** The rows that `ids` lead to: a payment leads to its booking, and a booking whose guests have
-   * sat down to its order, which `ids` already holds beside a booking of its own. */
+   * sat down to its order, unless `ids` holds that already. */
   async function rowsOf(ids: readonly string[]) {
     if (ids.length === 0) return { waiting: [], ids };
     const { found, saleIds } = (await bookings?.find(tx, ids)) ?? { found: [], saleIds: [] };
     const paid = new Set(saleIds);
     const named = new Set(ids);
-    const seated = found.flatMap(({ id, tabId }) => (named.has(id) ? [] : (tabId ?? [])));
+    const seated = found.flatMap(({ tabId }) => (tabId && !named.has(tabId) ? tabId : []));
     const orders = await tx.all<{ id: string }>(sql`${visitsOf(idSet(seated), idSet([]))}`);
     return {
       waiting: found.filter(({ tabId }) => tabId === null),
