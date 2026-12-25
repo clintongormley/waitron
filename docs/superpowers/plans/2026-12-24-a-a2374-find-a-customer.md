@@ -468,6 +468,12 @@ files:
 - apps/till/test/find-bill-fixtures.ts
 - docs/developers/shared-pieces.md
 - packages/bookings/src/bookings.ts
+- apps/dashboard/src/i18n/strings.ts
+- apps/dashboard/src/i18n/strings/users-and-access-roles*.ts
+- apps/server/src/booking-advance-outcome.ts
+- apps/server/src/testing/order-venue.ts
+- docs/developers/design-system.md
+- packages/bookings/src/errors.ts
 - packages/shared/src/index.ts
 - scripts/staff-catalogues.test.ts
 - docs/backlog/till.md
