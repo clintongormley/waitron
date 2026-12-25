@@ -360,6 +360,25 @@ describe("a close the box refuses or does not answer", () => {
     },
   );
 
+  it.each([
+    ["settled", 1],
+    ["open", 0],
+  ] as const)(
+    "prints the receipt of a bill left before its lost answer only if it is closed: %s",
+    async (status, prints) => {
+      const closeZeroBill = vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockResolvedValue(receipt);
+      const getBillBalance = vi.fn().mockResolvedValue(balanceOf({ status }));
+      const till = setUp({ api: { closeZeroBill, getBillBalance } });
+      till.leave();
+      await press(till);
+      expect(closeZeroBill).toHaveBeenCalledTimes(1 + prints);
+      expect(till.api.printReceipt.mock.calls).toEqual(prints ? [[BILL, { ifOwed: true }]] : []);
+    },
+  );
+
   it("does not send a left bill's close again when it cannot be read, or for the next person", async () => {
     for (const signsOut of [false, true]) {
       const closeZeroBill = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));

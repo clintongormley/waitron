@@ -2349,8 +2349,8 @@ despois abre **Documento para o cliente**. Escolle aí outra impresora, ou
 **Envía por correo electrónico** cando se ofreza.
 
 Estes botóns non aparecen mentres a conta ten pratos sen enviar, agás nun mostrador que cobra antes de
-enviar. Tampouco aparecen mentres hai un pagamento con tarxeta ou unha devolución en curso, nin nunha conta
-reaberta.
+enviar. Tampouco aparecen mentres hai un pagamento con tarxeta ou unha devolución en curso, nunha conta
+reaberta nin nunha conta de 0,00 € que só ten unha propina.
 
 ## Descontar o pagamento dunha reserva {#booking-payment}
 

@@ -2262,8 +2262,8 @@ cuenta y después abre **Documento para el cliente**. Elige ahí otra impresora,
 **Enviar por correo electrónico** cuando se ofrezca.
 
 Estos botones no aparecen mientras la cuenta tiene platos sin enviar, salvo en un mostrador que cobra
-antes de enviar. Tampoco aparecen mientras hay un pago con tarjeta o una devolución en curso, ni en una
-cuenta reabierta.
+antes de enviar. Tampoco aparecen mientras hay un pago con tarjeta o una devolución en curso, en una
+cuenta reabierta ni en una cuenta de 0,00 € que solo tiene una propina.
 
 ## Descontar el pago de una reserva {#booking-payment}
 

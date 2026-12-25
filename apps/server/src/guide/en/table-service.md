@@ -2146,7 +2146,8 @@ If this device has no printer assigned for the document, **Close and print** clo
 **Customer document**. Choose another printer there, or **Send by email** when it is offered.
 
 You do not see these buttons while the bill has unsent dishes, except at a Counter that takes payment
-before sending. Nor do you see them while a card payment or refund is under way, or on a reopened bill.
+before sending. Nor do you see them while a card payment or refund is under way, on a reopened bill, or
+on a €0.00 bill that holds only a tip.
 
 ## Take off a booking's payment {#booking-payment}
 

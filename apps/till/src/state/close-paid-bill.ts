@@ -126,8 +126,9 @@ const emailUnderWay = ({ history }: InvoiceDeliveryStatus, to: string) =>
 
 /**
  * Closes a bill with nothing left to pay, once its full invoice's choice names the way pressed, and
- * sends its document. Undefined once the person who pressed has signed out: a receipt not yet sent
- * is then printed, by a till that may, and never emailed.
+ * sends its document. Undefined once the person who pressed has signed out: a receipt the box
+ * answers with after that is printed, by a till that may, and never emailed; after a lost answer
+ * nothing is sent.
  */
 async function closePaidBill(
   till: PaidBillCloseTill,

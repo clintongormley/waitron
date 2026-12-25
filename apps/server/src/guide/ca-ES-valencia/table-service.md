@@ -2315,8 +2315,8 @@ després obri **Document per al client**. Tria allí una altra impressora, o
 **Envia per correu electrònic** quan s’oferisca.
 
 Estos botons no apareixen mentre el compte té plats sense enviar, excepte en un Taulell que cobra abans
-d’enviar. Tampoc apareixen mentre hi ha un pagament amb targeta o una devolució en curs, ni en un compte
-reobert.
+d’enviar. Tampoc apareixen mentre hi ha un pagament amb targeta o una devolució en curs, en un compte
+reobert ni en un compte de 0,00 € que només té una propina.
 
 ## Descompta el pagament d’una reserva {#booking-payment}
 

@@ -483,8 +483,8 @@ zone setting creates no separate public issuance route. A payment that carries t
 refuses F1 whatever its total. The till offers neither **Full invoice** nor **Full invoice instead** on
 a Counter bill that comes to €0.00. An unsent Counter basket of ordinary dishes taken to €0.00 after a
 full invoice was chosen is closed with a receipt (A1697). A sent order or a set menu at €0.00 is closed
-with the full invoice already saved, and since A2369 (2026-12-25) nothing on the till puts it back to a
-receipt first: its closing buttons took the place of Pay, whose line had **Receipt instead**. A reopened
+with the full invoice already saved, and since A2369 (2026-12-25) the till offers no **Receipt instead**
+while the order shows its closing buttons, which took the place of Pay. A reopened
 order still opens Pay. A saved F1 choice still permits the bill to grow above the simplified ceiling;
 the existing recipient checks and F1 series selection remain in place.
 
