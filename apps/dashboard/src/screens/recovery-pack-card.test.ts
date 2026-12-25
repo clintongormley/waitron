@@ -1517,3 +1517,62 @@ it("names the older key and shows the date only after a successful archive check
     .poll(() => words(root.querySelector("[data-test=row-last-check] dd")))
     .toBe("1 Dec 2026 · 2026-10-02 · RW7M");
 });
+
+describe("one section on its own page", () => {
+  async function show(section: "pack" | "keys", overrides: Partial<RecoveryPackStatus> = {}) {
+    const el = await mount(
+      stubApi(
+        status({
+          latest: { number: 1, madeAt: MADE_AT, madeByName: "Mary Price" },
+          canCheckBackup: true,
+          lastBackupCheck: { at: MADE_AT, keyName: "2026-09-02 · QZJV" },
+          ...overrides,
+        }),
+      ),
+    );
+    el.section = section;
+    await settle(el);
+    const root = el.shadowRoot!;
+    return {
+      root,
+      rows: [...root.querySelectorAll<HTMLElement>("[data-test^=row-]")].map(
+        (row) => row.dataset.test,
+      ),
+      buttons: [...root.querySelectorAll<HTMLElement>(".pack-actions wt-button")].map(
+        (button) => button.dataset.test,
+      ),
+      line: words(root.querySelector("[data-test=pack-status]")),
+    };
+  }
+
+  it("the pack has its rows and Print alone, with no second heading", async () => {
+    const { root, rows, buttons } = await show("pack");
+    expect(rows).toEqual(["row-last"]);
+    expect(buttons).toEqual(["make-recovery-pack"]);
+    expect(root.querySelector("h2")).toBeNull();
+  });
+
+  it("the pack offers only a new master key when there is none", async () => {
+    const { buttons } = await show("pack", { masterKey: null });
+    expect(buttons).toEqual(["make-master-key"]);
+  });
+
+  it("the keys have the backup check and both keys, with no second heading", async () => {
+    const { root, rows, buttons, line } = await show("keys");
+    expect(rows).toEqual(["row-master-key", "row-backup-key", "row-last-check"]);
+    expect(buttons).toEqual(["check-backup", "change-backup-key", "make-master-key"]);
+    expect(root.querySelector("h2")).toBeNull();
+    expect(line).toBe("");
+  });
+
+  it("the keys say which backups still use the older key, and the pack leaves that out", async () => {
+    const older = {
+      backupsUseOlderKey: true,
+      backupKey: { ...BACKUP_KEY, fromCurrentMasterKey: false },
+    };
+    const sentences = [t("recovery_pack.older_key"), t("recovery_pack.backup_key_old_master_key")];
+    expect((await show("keys", older)).line).toBe(sentences.join(""));
+    const { line } = await show("pack", older);
+    for (const sentence of sentences) expect(line).not.toContain(sentence);
+  });
+});

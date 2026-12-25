@@ -20,8 +20,9 @@ import { BackupScreen } from "./backup-screen.js";
 import type { BackupSettingsEvidenceDialog } from "../widgets/backup-settings-evidence.js";
 import { apiAnswering, deferred, evidence } from "../testing/backup-settings-evidence-fixture.js";
 import { en, es, regionalDashboardCatalogues } from "../i18n/strings.js";
+import type { RecoveryPackCard } from "./recovery-pack-card.js";
 import type { StreamSettingsPanel } from "./stream-settings-panel.js";
-import type { WtInput } from "@waitron/ui";
+import type { WtFormActions, WtInput } from "@waitron/ui";
 
 useLocale("es-ES");
 
@@ -3175,4 +3176,198 @@ it("opens the existing pack maker for its linked address", async () => {
   } finally {
     history.replaceState(null, "", before);
   }
+});
+
+describe("the pages behind Backups", () => {
+  function openAt(path: string): void {
+    const before = location.href;
+    history.replaceState(null, "", path);
+    onTestFinished(() => history.replaceState(null, "", before));
+  }
+
+  async function mountAt(path: string, props: Partial<BackupScreen> = {}): Promise<BackupScreen> {
+    setLocale("en-GB");
+    openAt(path);
+    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
+      api: stubApi({ getRecoveryPackStatus: async () => PACK_UP_TO_DATE }, ENABLED),
+      canManage: true,
+      onboardingIntent: "live",
+      ...props,
+    });
+    await flush(el);
+    return el;
+  }
+
+  function goTo(path: string): void {
+    history.pushState(null, "", path);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }
+
+  const CARDS = {
+    scheduled: "#backup-body",
+    continuous: "dashboard-stream-settings",
+    pack: "dashboard-recovery-pack-card",
+    keys: "dashboard-recovery-pack-card",
+    export: "[data-test=configuration-passphrase]",
+  } as const;
+
+  const shownCards = (el: BackupScreen) =>
+    [...new Set(Object.values(CARDS))].filter((selector) => q(el, selector) !== null);
+
+  it.each([
+    ["scheduled", "Scheduled backup"],
+    ["continuous", "Continuous copy"],
+    ["pack", "Recovery pack"],
+    ["keys", "Keys and backup check"],
+    ["export", "Configuration export"],
+  ] as const)("opens the page its address names: %s", async (name, title) => {
+    const el = await mountAt(`/backup/view/${name}`);
+    expect(shownCards(el)).toEqual([CARDS[name]]);
+    await expect.element(page.getByRole("heading", { level: 1 })).toHaveTextContent(title);
+    expect(page.getByRole("heading", { name: title, exact: true }).all()).toHaveLength(1);
+    const back = page.getByRole("link", { name: "Backups ›", exact: true });
+    await expect.element(back).toHaveAttribute("href", "/backup");
+    await userEvent.click(back);
+    await expect.poll(() => location.pathname).toBe("/backup");
+  });
+
+  it.each([
+    ["an unknown page", "/backup/view/elsewhere", {}],
+    ["the continuous copy in Demo", "/backup/view/continuous", { onboardingIntent: "demo" }],
+    ["the export in Demo", "/backup/view/export", { onboardingIntent: "demo" }],
+    ["the recovery pack without its permission", "/backup/view/pack", { canManage: false }],
+    ["the keys without their permission", "/backup/view/keys", { canManage: false }],
+  ] as const)("%s shows the front", async (_what, path, props) => {
+    const el = await mountAt(path, props);
+    await expect.element(page.getByRole("heading", { level: 1 })).toHaveTextContent("Backups");
+    expect(q(el, "#backup-body")).not.toBeNull();
+    expect(q(el, "nav.parent-link")).toBeNull();
+  });
+
+  it("Turn off asks again after leaving the page and coming back, and an old refusal is gone", async () => {
+    const disableBackup = vi.fn().mockRejectedValue({ code: "backup.apply_failed" });
+    const el = await mountAt("/backup/view/scheduled", {
+      api: stubApi({ disableBackup }, ENABLED),
+    });
+    const turnOff = () => q(el, "[data-test=turn-off]")!;
+    turnOff().click();
+    await flush(el);
+    turnOff().click();
+    await flush(el);
+    expect(disableBackup).toHaveBeenCalledOnce();
+    expect(alertText(el)).toBeTruthy();
+    turnOff().click();
+    await flush(el);
+    expect(turnOff().dataset.armed).toBe("true");
+
+    goTo("/backup/view/pack");
+    await flush(el);
+    goTo("/backup/view/scheduled");
+    await flush(el);
+    expect(alertText(el)).toBeUndefined();
+    expect(turnOff().dataset.armed).toBeUndefined();
+    turnOff().click();
+    await flush(el);
+    expect(disableBackup).toHaveBeenCalledOnce();
+  });
+
+  it("forgets typed passphrases when the page changes", async () => {
+    const el = await mountAt("/backup/view/export");
+    const field = () => q(el, "[data-test=configuration-passphrase]") as WtInput;
+    field().dispatchEvent(new CustomEvent("wt-change", { detail: { value: "a long secret" } }));
+    await flush(el);
+    expect(field().value).toBe("a long secret");
+    goTo("/backup");
+    await flush(el);
+    expect(field().value).toBe("");
+  });
+
+  it("forgets a typed storage secret when the page changes", async () => {
+    const el = await mountAt("/backup/view/scheduled", { api: stubApi({}, OFF) });
+    await chooseOption(q(el, "[data-test=archive-destination]")!, "custom-s3");
+    await flush(el);
+    const secret = () => q(el, "wt-input[name=archive-bucket-secret-access-key]") as WtInput;
+    secret().dispatchEvent(new CustomEvent("wt-change", { detail: { value: "s3cret" } }));
+    await flush(el);
+    expect(secret().value).toBe("s3cret");
+    goTo("/backup/view/pack");
+    await flush(el);
+    goTo("/backup/view/scheduled");
+    await flush(el);
+    expect(secret().value).toBe("");
+  });
+
+  it("closes the settings form and forgets its refusals when the page changes", async () => {
+    const el = await mountAt("/backup/view/scheduled", {
+      api: stubApi(
+        { applyBackup: vi.fn().mockRejectedValue({ code: "backup.archive_test_failed" }) },
+        ENABLED,
+      ),
+    });
+    const open = async () => {
+      q(el, "[data-test=edit-settings]")!.click();
+      await vi.waitFor(() => expect(q(el, "[data-test=save-settings]")).not.toBeNull());
+    };
+    await open();
+    await editDestination(el);
+    q(el, "[data-test=save-settings]")!.click();
+    const refusal = () => (q(el, "[data-test=settings-actions]") as WtFormActions).error;
+    await vi.waitFor(() => expect(refusal()).not.toBe(""));
+    goTo("/backup/view/pack");
+    await flush(el);
+    goTo("/backup/view/scheduled");
+    await flush(el);
+    expect(q(el, "[data-test=save-settings]")).toBeNull();
+    await open();
+    expect(refusal()).toBe("");
+  });
+
+  it("a failed read on one page leaves no failure on the front once it has been read", async () => {
+    let fail = true;
+    const getStreamSettings = vi.fn(async () => {
+      if (fail) throw { code: "connection.failed" };
+      return {
+        isPrimary: true,
+        configured: false,
+        bucket: null,
+        status: { state: "off" },
+        recoveryKeySet: false,
+        keyFingerprint: null,
+      };
+    });
+    const el = await mountAt("/backup/view/continuous", {
+      api: stubApi({ getStreamSettings } as unknown as Partial<DashboardApi>, ENABLED),
+    });
+    await expect.poll(() => panelOf(el).querySelector("[data-first-read-failed]")).not.toBeNull();
+    expect(q(el, "[data-test=backup-reads-failed]")).toBeNull();
+    fail = false;
+    goTo("/backup");
+    await flush(el);
+    expect(q(el, "[data-test=backup-reads-failed]")).toBeNull();
+  });
+
+  it("the pack page prints, and the keys page has the backup check and the two keys", async () => {
+    const el = await mountAt("/backup/view/pack");
+    const card = () => q(el, "dashboard-recovery-pack-card") as RecoveryPackCard;
+    const buttons = () =>
+      [...card().shadowRoot!.querySelectorAll<HTMLElement>(".pack-actions wt-button")].map(
+        (button) => button.dataset["test"],
+      );
+    await vi.waitFor(() => expect(buttons()).toEqual(["make-recovery-pack"]));
+    goTo("/backup/view/keys");
+    await vi.waitFor(() => expect(buttons()).toEqual(["change-backup-key", "make-master-key"]));
+  });
+
+  it("the pack page opens its window for the linked Print", async () => {
+    const el = await mountAt("/backup/view/pack?recovery-pack=make");
+    const card = q(el, "dashboard-recovery-pack-card") as RecoveryPackCard;
+    const dialog = card.shadowRoot!.querySelector("dashboard-recovery-pack-dialog")!;
+    await expect
+      .poll(
+        () =>
+          dialog.shadowRoot?.querySelector("wt-dialog")?.shadowRoot?.querySelector("dialog")?.open,
+      )
+      .toBe(true);
+    expect(location.pathname + location.search).toBe("/backup/view/pack");
+  });
 });

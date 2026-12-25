@@ -324,3 +324,19 @@ it("a Recovery Pack status that arrives while Log out's unsaved-changes question
   await choose(app, "keep");
   expect(packMaker(app)()?.open).toBe(false);
 });
+
+it("moving from a page of Backups to the front asks about an unsaved change, and Back keeps the address", async () => {
+  const { app } = await mount("/backup/view/export");
+  await expect.poll(() => location.pathname).toBe("/backup/view/export");
+  await expect.poll(() => field(app, "configuration-passphrase")).not.toBeNull();
+  await enter(app, "configuration-passphrase", "synthetic secret");
+  const back = () => backup(app).shadowRoot!.querySelector<HTMLElement>("nav.parent-link a")!;
+  back().click();
+  await choose(app, "keep");
+  expect(location.pathname).toBe("/backup/view/export");
+  expect(field(app, "configuration-passphrase").value).toBe("synthetic secret");
+  back().click();
+  await choose(app, "discard");
+  await expect.poll(() => location.pathname).toBe("/backup");
+  await expect.poll(() => field(app, "configuration-passphrase").value).toBe("");
+});

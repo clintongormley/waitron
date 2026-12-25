@@ -189,6 +189,9 @@ export class StreamSettingsPanel extends LitElement {
   /** Set while another failed-load panel on the Backups screen stands for this panel's failed read. */
   @property({ type: Boolean }) hideReadFailure = false;
 
+  /** On a page of its own, whose title already names the panel. */
+  @property({ type: Boolean }) ownPage = false;
+
   readonly #queries = new DashboardQueries(
     this,
     () => this.api,
@@ -502,8 +505,8 @@ export class StreamSettingsPanel extends LitElement {
     const denied = codeOf(failure?.error) === "authorization.not_permitted";
     const refusal = this.failure === null ? "" : this.#failureText(this.failure);
     return html`
-      <section aria-labelledby="stream-title">
-        <h2 id="stream-title">${t("stream.title")}</h2>
+      <section aria-labelledby=${this.ownPage ? nothing : "stream-title"}>
+        ${this.ownPage ? nothing : html`<h2 id="stream-title">${t("stream.title")}</h2>`}
         ${
           failure && !denied && !this.hideReadFailure
             ? html`<div data-test=${s ? "read-failure" : nothing}>

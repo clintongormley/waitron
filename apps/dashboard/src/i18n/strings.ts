@@ -3006,6 +3006,8 @@ export const en = {
   "servers.clear_explanation":
     "Clearing frees the place it takes on the list of boxes. If it tries to come back under its old identity, this main box refuses it. To use that box again, reset it and add it as a new spare.",
   "backup.title": "Backups",
+  "backup.page.scheduled": "Scheduled backup",
+  "backup.page.keys": "Keys and backup check",
   "backup.guide": "Backups guide",
   "backup.status_load_error": "The backup status could not be loaded.",
   "backup.configuration.title": "Configuration export",
@@ -8559,6 +8561,8 @@ export const es: Record<StringKey, string> = {
   "servers.clear_explanation":
     "Quitarlo libera el sitio que ocupa en la lista de servidores. Si intenta volver con su identidad anterior, este servidor principal lo rechaza. Para volver a usar ese servidor, restablécelo y añádelo como un nuevo servidor de reserva.",
   "backup.title": "Copias de seguridad",
+  "backup.page.scheduled": "Copia programada",
+  "backup.page.keys": "Claves y comprobación",
   "backup.guide": "Guía de copias de seguridad",
   "backup.status_load_error": "No se ha podido cargar el estado de las copias de seguridad.",
   "backup.configuration.title": "Exportar la configuración",

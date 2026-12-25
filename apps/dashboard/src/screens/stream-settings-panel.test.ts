@@ -1418,3 +1418,9 @@ describe("stream-settings-panel: Start the copy again", () => {
     expect(buttonTop - alert.getBoundingClientRect().bottom).toBeCloseTo(12, 0);
   });
 });
+
+it("on its own page leaves its heading to the page", async () => {
+  const { el } = await mount(stubApi(), { ownPage: true });
+  expect(el.shadowRoot!.querySelector("h2")).toBeNull();
+  expect(el.shadowRoot!.querySelector("[aria-labelledby]")).toBeNull();
+});

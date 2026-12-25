@@ -8,8 +8,9 @@ import {
 } from "./backup-bucket-fields.js";
 import { dashboardQuery } from "../api/live-queries.js";
 import { invalidFieldsMessage, QueryController, hasCodeMessage } from "@waitron/dashboard-kit";
-import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
+import { LitElement, type PropertyValues, type TemplateResult, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { keyed } from "lit/directives/keyed.js";
 import { subscribeLocalDay, formatRecentMinute, isPlainWebAddress } from "@waitron/shared";
 import {
   ChangeObserver,
@@ -27,7 +28,12 @@ import {
   submitOnEnter,
   type DraftScope,
   type LeaveCoordinator,
+  UrlStateController,
 } from "@waitron/ui";
+import { dashboardPath } from "../navigation.js";
+import { parentLinkStyles } from "../widgets/parent-link.js";
+import { backupScreenStyles } from "./backup-screen-styles.js";
+import { backupPage, backupPageHeading, type BackupPage } from "./backup-pages.js";
 import { sameValue } from "../widgets/product-editor-model.js";
 import "@waitron/ui/src/components/wt-button.js";
 import { pageToast, pageToastStyles, syncPageToast } from "../widgets/page-toast.js";
@@ -156,112 +162,8 @@ export class BackupScreen extends LitElement {
     dashboardReadNoticeStyles,
     pageToastStyles,
     pageTitleStyles,
-    css`
-      :host {
-        display: block;
-      }
-      .title {
-        margin: 0 0 var(--wt-space-4);
-        color: var(--wt-color-text);
-      }
-      h2 {
-        margin: var(--wt-space-6) 0 var(--wt-space-2);
-        font-size: var(--wt-font-size-md);
-        color: var(--wt-color-text);
-      }
-      .card,
-      .form {
-        display: flex;
-        flex-direction: column;
-        gap: var(--wt-space-3);
-      }
-      .card {
-        max-width: var(--wt-form-max-width);
-      }
-      .read-failed {
-        margin-block: var(--wt-space-4);
-      }
-      .recovery-pack {
-        /* The desktop row needs room for the full Spanish action labels. */
-        max-width: calc(var(--wt-form-max-width) * 1.6);
-      }
-      .status {
-        padding: var(--wt-space-3);
-        background: var(--wt-color-surface);
-        border: 1px solid var(--wt-color-border);
-        border-radius: var(--wt-radius-md);
-        display: grid;
-        gap: var(--wt-space-1);
-      }
-      .status:has(+ .form-message, + [data-test="reload-failed"]) {
-        margin-block-end: 0;
-      }
-      .card > .form-message,
-      [data-test="reload-failed"] > .form-message {
-        --wt-form-message-margin: var(--wt-space-1) 0 0;
-      }
-      .status dt {
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
-      .status dd {
-        margin: 0 0 var(--wt-space-2);
-        color: var(--wt-color-text);
-      }
-      .on {
-        color: var(--wt-color-primary-text);
-        font-weight: var(--wt-font-weight-bold);
-      }
-      .off,
-      .stale {
-        color: var(--wt-color-danger);
-      }
-      .status > div {
-        display: contents;
-      }
-      .line {
-        display: block;
-      }
-      .evidence-open {
-        display: inline-block;
-        margin-top: var(--wt-space-2);
-      }
-      .field-label {
-        display: block;
-        margin-bottom: var(--wt-space-1);
-        font-size: var(--wt-font-size-sm);
-        color: var(--wt-color-text-muted);
-      }
-      .hint {
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
-      }
-      .location {
-        display: block;
-        color: var(--wt-color-text);
-        overflow-wrap: anywhere;
-      }
-      .weekdays {
-        display: flex;
-        flex-wrap: wrap;
-        gap: var(--wt-space-3);
-      }
-      .checkbox {
-        display: flex;
-        align-items: center;
-        gap: var(--wt-space-2);
-        color: var(--wt-color-text);
-      }
-      .turn-off-actions {
-        display: flex;
-        gap: var(--wt-space-2);
-        align-items: center;
-        flex-wrap: wrap;
-      }
-      .guide {
-        color: var(--wt-color-primary-text);
-      }
-    `,
+    parentLinkStyles,
+    backupScreenStyles,
   ];
 
   @property({ attribute: false }) api!: DashboardApi;
@@ -277,6 +179,10 @@ export class BackupScreen extends LitElement {
   );
   /** Counts write answers taken, so a status read that began before one cannot replace it. */
   #writeAnswers = 0;
+
+  readonly #url = new UrlStateController(this, () => this.#followAddress(), dashboardPath);
+  @state() private view: string | null = null;
+  #page: BackupPage | null = null;
 
   @state() private status?: BackupStatusView;
   @state() private actionFailure: { code: string; action: "run" | "off" } | null = null;
@@ -417,6 +323,20 @@ export class BackupScreen extends LitElement {
     }).scope;
   }
 
+  /** Another screen's address, seen on the way out of Backups, changes no page here. */
+  #followAddress(): void {
+    if (this.#url.read("dashboard") === "backup") this.view = this.#url.read("view");
+  }
+
+  protected override willUpdate(): void {
+    const page = backupPage(this.view, this);
+    if (page === this.#page) return;
+    this.#page = page;
+    if (!this.hasUpdated || !this.isConnected) return;
+    this.#clear();
+    this.#start();
+  }
+
   protected override updated(changed: PropertyValues): void {
     syncPageToast(this.renderRoot.querySelector("wt-toast.page-toast"));
     this.#trackArchive();
@@ -442,6 +362,10 @@ export class BackupScreen extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
+    this.#start();
+  }
+
+  #start(): void {
     this.#leave = leaveCoordinatorFor(this);
     this.#exportScope = this.#leave?.register<ExportDraft>({
       id: this.#exportOwner,
@@ -459,6 +383,12 @@ export class BackupScreen extends LitElement {
   }
 
   override disconnectedCallback(): void {
+    this.#clear();
+    super.disconnectedCallback();
+  }
+
+  /** Forgets what was typed, refused or begun, on leaving Backups or one of its pages. */
+  #clear(): void {
     this.#generation++;
     this.backupRequested = false;
     this.#archiveScope?.dispose();
@@ -469,6 +399,13 @@ export class BackupScreen extends LitElement {
     this.#leave = undefined;
     this.configurationPassphrase = "";
     this.configurationConfirm = "";
+    this.configurationFailure = null;
+    this.#configurationFeedback.reset();
+    this.turnOffArmed = false;
+    this.secretDemanded = false;
+    this.evidenceOpen = false;
+    this.#feedback.reset();
+    this.#clearRefusals();
     this.custom = { ...this.custom, secretAccessKey: "" };
     this.#maskArchiveSecret();
     this.editSettings = false;
@@ -478,7 +415,14 @@ export class BackupScreen extends LitElement {
     this.reloadErrorCode = null;
     this.#savedBucket = null;
     this.streamPermissionRefused = false;
-    super.disconnectedCallback();
+  }
+
+  #clearRefusals(): void {
+    this.retentionRefused = false;
+    this.folderRefused = false;
+    this.cloudRefused = null;
+    this.customRefused = null;
+    this.formRefusal = null;
   }
 
   async #load(): Promise<void> {
@@ -578,11 +522,7 @@ export class BackupScreen extends LitElement {
 
   #checkForm(): boolean {
     this.#feedback.press();
-    this.retentionRefused = false;
-    this.folderRefused = false;
-    this.cloudRefused = null;
-    this.customRefused = null;
-    this.formRefusal = null;
+    this.#clearRefusals();
     if (!this.#retentionInvalid && !this.#timeMissing && !this.#destinationInvalid) return true;
     this.#focusFirstInvalidBox();
     return false;
@@ -828,11 +768,7 @@ export class BackupScreen extends LitElement {
   #openSettings(): void {
     this.actionFailure = null;
     this.#feedback.reset();
-    this.retentionRefused = false;
-    this.folderRefused = false;
-    this.cloudRefused = null;
-    this.customRefused = null;
-    this.formRefusal = null;
+    this.#clearRefusals();
     if (this.status) this.#prefillFromStatus(this.status);
     this.editSettings = true;
   }
@@ -985,7 +921,7 @@ export class BackupScreen extends LitElement {
     const readFailed = refresh !== null && refresh.code !== "authorization.not_permitted";
     const alertKey = this.actionFailure?.code ?? (readFailed ? null : refresh?.code);
     const notice =
-      readFailed && !this.#reads.hides("status")
+      readFailed && !this.#hidesRead("status")
         ? html`<div class="card read-failed">
             ${dashboardReadNotice(refresh.error, () => this.#load(), t("backup.status_load_error"))}
           </div>`
@@ -999,13 +935,7 @@ export class BackupScreen extends LitElement {
             ${denied && !this.streamPermissionRefused && !this.#formNeedsAdmin ? this.#adminAction() : nothing}
           `
         : nothing;
-    return html`
-      <h1 class="title">${t("backup.title")}</h1>
-      <p><a class="guide" href=${guideHref("backups.overview")}>${t("backup.guide")}</a></p>
-      ${pageToast(this.backupRequested, t("backup.requested"), () => (this.backupRequested = false))}
-      ${this.#reads.notice()} ${s ? notice : nothing}
-      ${this.canManage ? html`<div class="card recovery-pack"><dashboard-recovery-pack-card .hideReadFailure=${this.#reads.hides("pack")} @backup-read-failure=${this.#reads.listen.pack} .openRequested=${new URL(location.href).searchParams.get("recovery-pack") === "make"} .api=${this.api} .canManage=${this.canManage} @recovery-pack-make=${() => this.#disarmTurnOff()}></dashboard-recovery-pack-card></div>` : nothing}
-      ${this.onboardingIntent === "prepare" || this.onboardingIntent === "live" ? this.#renderConfigurationExport() : nothing}
+    const scheduled = html`
       ${s ? this.#renderBody(s, feedback) : refresh === null ? this.#statusRead.render() : nothing}
       ${!s ? notice : nothing} ${!s ? feedback : nothing}
       <dashboard-backup-settings-evidence
@@ -1013,24 +943,72 @@ export class BackupScreen extends LitElement {
         .open=${this.evidenceOpen}
         @evidence-close=${() => (this.evidenceOpen = false)}
       ></dashboard-backup-settings-evidence>
-      <div class="card">
-        ${
-          this.onboardingIntent === "demo"
-            ? html`<section aria-labelledby="stream-demo-title">
-                <h2 id="stream-demo-title">${t("stream.title")}</h2>
-                <p class="hint" data-test="stream-demo">${t("stream.demo")}</p>
-              </section>`
-            : html`<dashboard-stream-settings
-                  .api=${this.api}
-                  ?first-section=${!s && !this.canManage && sharedDenial}
-                  .hideReadFailure=${this.#reads.hides("stream")}
-                  @backup-read-failure=${this.#reads.listen.stream}
-                  @stream-permission-refused=${(event: CustomEvent<{ refused: boolean }>) => (this.streamPermissionRefused = event.detail.refused)}
-                ></dashboard-stream-settings>
-                ${this.streamPermissionRefused && !this.#formNeedsAdmin ? this.#adminAction() : nothing}`
-        }
-      </div>
     `;
+    const toast = pageToast(
+      this.backupRequested,
+      t("backup.requested"),
+      () => (this.backupRequested = false),
+    );
+    const page = this.#page;
+    if (page !== null) {
+      const card = {
+        scheduled: () => html`${toast} ${s ? notice : nothing} ${scheduled}`,
+        continuous: () => this.#renderStream(false),
+        pack: () => this.#renderPack("pack"),
+        keys: () => this.#renderPack("keys"),
+        export: () => this.#renderConfigurationExport(),
+      }[page]();
+      return html`${backupPageHeading(page, () => void this.#url.write({ view: null }))}
+      ${keyed(page, card)}`;
+    }
+    return html`
+      <h1 class="title">${t("backup.title")}</h1>
+      <p><a class="guide" href=${guideHref("backups.overview")}>${t("backup.guide")}</a></p>
+      ${toast} ${this.#reads.notice()} ${s ? notice : nothing}
+      ${this.canManage ? this.#renderPack() : nothing}
+      ${this.onboardingIntent === "prepare" || this.onboardingIntent === "live" ? this.#renderConfigurationExport() : nothing}
+      ${scheduled} ${this.#renderStream(!s && !this.canManage && sharedDenial)}
+    `;
+  }
+
+  /** On a page of its own a card draws its own failed read; the front's one panel can stand for it. */
+  #hidesRead(read: "status" | "pack" | "stream"): boolean {
+    return this.#page === null && this.#reads.hides(read);
+  }
+
+  #renderPack(section?: "pack" | "keys"): TemplateResult {
+    return html`<div class="card recovery-pack">
+      <dashboard-recovery-pack-card
+        .section=${section}
+        .hideReadFailure=${this.#hidesRead("pack")}
+        @backup-read-failure=${this.#reads.listen.pack}
+        .openRequested=${section !== "keys" && new URL(location.href).searchParams.get("recovery-pack") === "make"}
+        .api=${this.api}
+        .canManage=${this.canManage}
+        @recovery-pack-make=${() => this.#disarmTurnOff()}
+      ></dashboard-recovery-pack-card>
+    </div>`;
+  }
+
+  #renderStream(firstSection: boolean): TemplateResult {
+    return html`<div class="card">
+      ${
+        this.onboardingIntent === "demo"
+          ? html`<section aria-labelledby="stream-demo-title">
+              <h2 id="stream-demo-title">${t("stream.title")}</h2>
+              <p class="hint" data-test="stream-demo">${t("stream.demo")}</p>
+            </section>`
+          : html`<dashboard-stream-settings
+                .api=${this.api}
+                .ownPage=${this.#page !== null}
+                ?first-section=${firstSection}
+                .hideReadFailure=${this.#hidesRead("stream")}
+                @backup-read-failure=${this.#reads.listen.stream}
+                @stream-permission-refused=${(event: CustomEvent<{ refused: boolean }>) => (this.streamPermissionRefused = event.detail.refused)}
+              ></dashboard-stream-settings>
+              ${this.streamPermissionRefused && !this.#formNeedsAdmin ? this.#adminAction() : nothing}`
+      }
+    </div>`;
   }
 
   get #formNeedsAdmin(): boolean {
@@ -1053,8 +1031,11 @@ export class BackupScreen extends LitElement {
       : null;
     const refusal = this.configurationFailure && exportRefusal(this.configurationFailure.error);
     return html`
-      <section class="card" aria-labelledby="configuration-export-title">
-        <h2 id="configuration-export-title">${t("backup.configuration.title")}</h2>
+      <section
+        class="card"
+        aria-labelledby=${this.#page === null ? "configuration-export-title" : nothing}
+      >
+        ${this.#page === null ? html`<h2 id="configuration-export-title">${t("backup.configuration.title")}</h2>` : nothing}
         <p class="hint">${t("backup.configuration.explanation")}</p>
         <wt-input
           data-test="configuration-passphrase"

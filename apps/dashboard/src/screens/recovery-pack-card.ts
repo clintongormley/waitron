@@ -149,6 +149,9 @@ export class RecoveryPackCard extends LitElement {
   /** Set while another failed-load panel on the Backups screen stands for this card's failed read. */
   @property({ type: Boolean }) hideReadFailure = false;
 
+  /** The part of the card one page of Backups shows; the page's title names it. Unset, the whole. */
+  @property({ attribute: false }) section?: "pack" | "keys";
+
   @property({ type: Boolean }) openRequested = false;
   @state() private status: Status | null = null;
   @state() private readError: { error: unknown } | null = null;
@@ -318,9 +321,13 @@ export class RecoveryPackCard extends LitElement {
 
   override render(): TemplateResult | typeof nothing {
     if (!this.canManage) return nothing;
-    return html`<section aria-labelledby="recovery-pack-title">
-      <h2 id="recovery-pack-title">${t("recovery_pack.title")}</h2>
-      <p>${t("recovery_pack.intro")}</p>
+    const pack = this.section !== "keys";
+    const keys = this.section !== "pack";
+    return html`<section
+      aria-labelledby=${this.section === undefined ? "recovery-pack-title" : nothing}
+    >
+      ${this.section === undefined ? html`<h2 id="recovery-pack-title">${t("recovery_pack.title")}</h2>` : nothing}
+      ${pack ? html`<p>${t("recovery_pack.intro")}</p>` : nothing}
       ${
         this.readError && !this.hideReadFailure
           ? html`<div data-test="pack-load-failed">
@@ -332,7 +339,7 @@ export class RecoveryPackCard extends LitElement {
       ${this.status && !this.readError ? this.#rows(this.status) : nothing}
       <div class="actions pack-actions">
         ${
-          this.status?.canCheckBackup && !this.readError
+          keys && this.status?.canCheckBackup && !this.readError
             ? html`<wt-button
                 data-test="check-backup"
                 variant="secondary"
@@ -357,7 +364,7 @@ export class RecoveryPackCard extends LitElement {
             : nothing
         }
         ${
-          this.status !== null && this.readError === null && !this.#noMasterKey
+          keys && this.status !== null && this.readError === null && !this.#noMasterKey
             ? html`<wt-button
                   data-test="change-backup-key"
                   variant="secondary"
@@ -372,7 +379,7 @@ export class RecoveryPackCard extends LitElement {
             : nothing
         }
         ${
-          this.#noMasterKey
+          this.#noMasterKey || !pack
             ? nothing
             : html`<wt-button
                 data-test="make-recovery-pack"
@@ -408,8 +415,11 @@ export class RecoveryPackCard extends LitElement {
   #line(status: Status): TemplateResult {
     const latest = status.latest;
     const lines: (string | TemplateResult)[] = [];
+    const keys = this.section !== "pack";
     let warn = true;
-    if (latest === null) {
+    if (this.section === "keys") {
+      // The pack's own state is on its page.
+    } else if (latest === null) {
       lines.push(t("recovery_pack.none"));
     } else {
       const pack = { number: String(latest.number), date: this.#date(latest.madeAt) };
@@ -435,16 +445,20 @@ export class RecoveryPackCard extends LitElement {
         );
       }
     }
-    if (status.backupsUseOlderKey) lines.push(t("recovery_pack.older_key"));
-    if (status.masterKey !== null && status.backupKey?.fromCurrentMasterKey === false) {
+    if (keys && status.backupsUseOlderKey) lines.push(t("recovery_pack.older_key"));
+    if (keys && status.masterKey !== null && status.backupKey?.fromCurrentMasterKey === false) {
       warn = true;
       lines.push(t("recovery_pack.backup_key_old_master_key"));
     }
-    const keep = status.keep;
+    const keep = this.section === "keys" ? null : status.keep;
     return html`
-      <div class="line ${warn ? "warn" : ""}" data-test="pack-status">
-        ${lines.map((words) => html`<p>${words}</p>`)}
-      </div>
+      ${
+        lines.length === 0
+          ? nothing
+          : html`<div class="line ${warn ? "warn" : ""}" data-test="pack-status">
+              ${lines.map((words) => html`<p>${words}</p>`)}
+            </div>`
+      }
       ${
         keep === null
           ? nothing
@@ -462,8 +476,10 @@ export class RecoveryPackCard extends LitElement {
         <dt>${t(label)}</dt>
         <dd>${value}</dd>
       </div>`;
+    const last = row("last", "recovery_pack.row.last", this.#last(latest));
+    if (this.section === "pack") return html`<dl>${last}</dl>`;
     return html`<dl>
-      ${row("last", "recovery_pack.row.last", this.#last(latest))}
+      ${this.section === "keys" ? nothing : last}
       ${row("master-key", "recovery_pack.row.master_key", this.#masterKey(status))}
       ${row("backup-key", "recovery_pack.row.backup_key", this.#backupKey(status))}
       ${

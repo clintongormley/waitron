@@ -44,6 +44,8 @@ export const galicianBackups = {
   "recovery_pack.master_key_none": "Aínda ningunha",
   "recovery_pack.make_master_key": "Crea unha chave mestra nova",
   "backup.title": galicianSignInAndShell["nav.backup"],
+  "backup.page.scheduled": "Copia programada",
+  "backup.page.keys": "Chaves e comprobación",
   "backup.guide": "Guía das copias de seguridade",
   "backup.status_load_error": "Non se puido cargar o estado das copias de seguridade.",
   "backup.configuration.title": "Exportación da configuración",

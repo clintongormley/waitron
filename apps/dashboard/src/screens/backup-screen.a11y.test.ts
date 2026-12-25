@@ -261,6 +261,21 @@ describe.each(["light", "dark"] as const)("backup-screen a11y (%s theme)", (them
     await expectNoA11yViolations(host);
   });
 
+  it.each(["scheduled", "continuous", "pack", "keys", "export"])(
+    "renders the %s page accessibly",
+    async (view) => {
+      history.replaceState(null, "", `/backup/view/${view}`);
+      const { el, host } = await mountWidget<BackupScreen>(
+        "dashboard-backup-screen",
+        { onboardingIntent: "live", canManage: true, api: stubApi(OFF) },
+        theme,
+      );
+      await flush(el);
+      expect(q(el, "nav.parent-link")).not.toBeNull();
+      await expectNoA11yViolations(host);
+    },
+  );
+
   it("renders the configure wizard accessibly", async () => {
     const { el, host } = await mountWidget<BackupScreen>(
       "dashboard-backup-screen",

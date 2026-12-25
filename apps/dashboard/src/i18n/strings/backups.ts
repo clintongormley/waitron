@@ -2,6 +2,8 @@ import type { StringKey } from "../strings.js";
 
 export const catalanBackups = {
   "backup.title": "Còpies de seguretat",
+  "backup.page.scheduled": "Còpia programada",
+  "backup.page.keys": "Claus i comprovació",
   "backup.guide": "Guia de còpies de seguretat",
   "backup.status_load_error": "No s’ha pogut carregar l’estat de les còpies de seguretat.",
   "backup.configuration.title": "Exportació de la configuració",
