@@ -110,6 +110,12 @@ it("answers the till before the list is ready", async () => {
     goOn.come();
     await vi.waitFor(() => expect(seen.lists[0]!.state()).toBe("ready"), { timeout: 10_000 });
     expect((await seen.lists[0]!.find("marta"))?.withoutAmount).toEqual([guest]);
+    const found = await fetch(
+      `http://127.0.0.1:${httpPort()}/api/transactions?q=marta&preset=unchosen`,
+      { headers: { cookie } },
+    );
+    // Every date, as only an answer from the list gives.
+    expect(await found.json()).toMatchObject({ dates: null });
   } finally {
     goOn.come();
     await server.close();

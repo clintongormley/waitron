@@ -2348,6 +2348,7 @@ async function bootServer(
       floorAnnotators: enabledFloorAnnotators(enabledAtStart),
       bookingPayments: enabledBookingPayments(enabledAtStart),
       tableRemovals,
+      customerSearch,
       secureCookies,
       cardProvider: cardSimulator,
       collectionOwners,

@@ -49,6 +49,7 @@ import {
   workingOrderId as brandWorkingOrderId,
 } from "@waitron/shared";
 import type { CardProviderPool } from "../card-provider-pool.js";
+import type { CustomerSearchList } from "../customer-search-list.js";
 import type { DiskFullState } from "../disk-full-state.js";
 import { deploymentEnvironment } from "../config.js";
 import { DEVICE_COOKIE } from "../device-session.js";
@@ -129,6 +130,7 @@ export interface BillVenue {
     admission?: TradingAdmission;
     /** In place of the box's own language. */
     locale?: string;
+    customerSearch?: Pick<CustomerSearchList, "find">;
   }): Hono;
   /** The first till's session and device. */
   cookie: string;
@@ -334,6 +336,7 @@ export async function provisionBillVenue(
     pinThrottle,
     admission = testTradingAdmission(),
     locale = cfg.locale,
+    customerSearch,
   }: Parameters<BillVenue["appWith"]>[0] = {}): Hono => {
     const app = new Hono();
     mountTillApi(
@@ -359,6 +362,7 @@ export async function provisionBillVenue(
         ...(clockUnconfirmed === undefined ? {} : { clockUnconfirmed }),
         ...(invoiceEmailAvailable === undefined ? {} : { invoiceEmailAvailable }),
         ...(pinThrottle === undefined ? {} : { pinThrottle }),
+        ...(customerSearch === undefined ? {} : { customerSearch }),
       },
       log,
     );

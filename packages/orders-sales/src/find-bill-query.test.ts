@@ -155,7 +155,7 @@ describe("Find a bill query", () => {
       expect(parseBillsQuery(new URLSearchParams({ sort })).sort.key).toBe(sort);
     },
   );
-  it.each(["today", "yesterday", "business-day", "last-7-days", "this-month", "any"])(
+  it.each(["today", "yesterday", "business-day", "last-7-days", "this-month", "any", "unchosen"])(
     "accepts date preset %s",
     (preset) => {
       expect(parseTransactionsQuery(new URLSearchParams({ preset })).dates).toEqual({ preset });

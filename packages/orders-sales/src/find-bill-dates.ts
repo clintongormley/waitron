@@ -37,6 +37,7 @@ export function resolveFindBillDates(
   let to: string;
   switch (dates.preset) {
     case "today":
+    case "unchosen":
       from = to = today;
       break;
     case "yesterday":

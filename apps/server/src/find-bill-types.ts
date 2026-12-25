@@ -116,7 +116,11 @@ export interface TransactionRow {
   /** How the search's amount matched: the row's own amount, or one payment of a sale. */
   amountMatch: "amount" | "payment" | null;
 }
-export type TransactionsPage = FindBillPage<TransactionRow> & { dates: DateWindow };
+export type TransactionsPage = FindBillPage<TransactionRow> & {
+  dates: DateWindow;
+  /** More rows match than `total` counts: only the newest were kept. */
+  more?: true;
+};
 
 /** Where an invoice's sale was, as Find a bill's list of sales names it. */
 export type SalePlace = Pick<

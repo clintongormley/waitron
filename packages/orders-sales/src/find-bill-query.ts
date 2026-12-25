@@ -75,6 +75,7 @@ export function parseTransactionsQuery(params: URLSearchParams): TransactionsQue
       "this-month",
       "custom",
       "any",
+      "unchosen",
     ]) ?? "today";
   let dates: FindBillDates;
   if (preset === "custom") {
