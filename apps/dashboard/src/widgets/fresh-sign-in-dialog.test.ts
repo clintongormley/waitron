@@ -309,6 +309,50 @@ it("a refused Set password keeps the window, the focus and a second try", async 
   expect(onSetPassword).toHaveBeenCalledExactlyOnceWith("marta@example.test");
 });
 
+it("a refused passkey gives way to the missing password once the account has no way in", async () => {
+  const { el, api, signIn, stop, result } = await open({
+    ...profileWithPasskey,
+    hasPassword: false,
+  });
+  el.onSetPassword = vi.fn();
+  api.freshSignInPasskeyOptions.mockRejectedValueOnce({
+    code: "passkey.not_registered",
+    status: 409,
+  });
+  api.getProfile.mockResolvedValue({ ...profile, hasPassword: false });
+  await userEvent.click(signIn.shadowRoot!.querySelector("[data-test=use-passkey]")!);
+  await expect.poll(() => el.shadowRoot!.querySelector("[data-test=set-password]")).not.toBeNull();
+  const line = await formMessageOf(el.shadowRoot!.querySelector("wt-form-actions")!);
+  expect(line?.textContent?.trim()).toBe("Your account has no password or passkey.");
+  stop.abort();
+  expect(await result).toBe(false);
+});
+
+it("a Set password refusal stays through later profile reads and goes when the window closes", async () => {
+  const { el, api, signIn, stop, result, button, message } = await openSetPassword();
+  const refused = "This box cannot send email. The temporary password was not sent.";
+  api.requestPasswordReset.mockRejectedValueOnce({ code: "account_action.delivery_unavailable" });
+  await userEvent.click(button()!);
+  await expect.poll(message).toBe(refused);
+  api.liveData.invalidate([{ type: "persons" }]);
+  await expect.poll(() => api.getProfile.mock.calls.length).toBe(2);
+  await expect.poll(message).toBe(refused);
+  api.getProfile.mockRejectedValueOnce({ code: "connection.failed" });
+  api.liveData.invalidate([{ type: "persons" }]);
+  await expect.poll(() => signIn.ways).toBeNull();
+  await userEvent.click(signIn.shadowRoot!.querySelector("[data-first-read-retry]")!);
+  await expect.poll(button).not.toBeNull();
+  expect(await message()).toBe(refused);
+  stop.abort();
+  expect(await result).toBe(false);
+  const again = new AbortController();
+  const reopened = el.show(again.signal);
+  await expect.poll(button).not.toBeNull();
+  expect(await message()).toBe("Your account has no password or passkey.");
+  again.abort();
+  expect(await reopened).toBe(false);
+});
+
 it("two quick presses on Set password ask for one email", async () => {
   const { api, result, onSetPassword, button } = await openSetPassword();
   button()!.click();
