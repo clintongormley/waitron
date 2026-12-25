@@ -466,8 +466,7 @@ import { startClockCheck, startClockState } from "./start-clock-check.js";
 import { gateSeatOnStartClock, startClockGateHolds } from "./start-clock-gate.js";
 import { clockSyncAlertSource } from "./clock-sync-alert.js";
 import { createCustomerMenuAlert } from "./customer-menu-alert.js";
-import { mountBackupDownloadApi } from "./backup-download-api.js";
-import { createBackupDownload } from "./backup-download.js";
+import { addBackupDownload } from "./backup-download-boot.js";
 import { createStagingTurn } from "./backup-staging-turn.js";
 import { readDiskUsage, type DiskUsage } from "./disk-usage.js";
 import { createSpaceFreer, surveyLeftovers, type LeftoverDeps } from "./free-space-now.js";
@@ -3235,18 +3234,10 @@ async function bootServer(
   correction.addAnchor({ reanchor: () => backupSupervisor.noteClockStep() });
   await backupSupervisor.reload({ resumeCloudDeadline: true });
   jobRunner.add(backupsJob(backupSupervisor, () => holders.singletonRole.current === "primary"));
-  const backupDownload = await createBackupDownload({
-    supervisor: backupSupervisor,
-    db,
-    nodeId: tradingContext.nodeId,
-    stateDir: config.stateDir,
-    readBoxEnv: () => loadBoxEnv(base, config.stateDir),
-    now,
-    changed: () => publishState(liveEvents, "backup_download", log),
-    wake: () => jobRunner.wake("backups.download"),
-    log,
-  });
-  jobRunner.add(backupDownload.job());
+  const backupDownload = await addBackupDownload(
+    { supervisor: backupSupervisor, db, nodeId: tradingContext.nodeId, config, base, now },
+    { runner: jobRunner, liveEvents, readSingletonRole, log },
+  );
   const sealedStateStatus: SealedStateStatus = { failedSince: null, errorCode: null };
   // After migrations, so the row's manifest names the schema the database holds.
   const sealedState = createSealedStateRefresher({
@@ -3962,17 +3953,7 @@ async function bootServer(
     },
     log,
   );
-  mountBackupDownloadApi(
-    app,
-    {
-      db,
-      nodeId: node.nodeId,
-      download: backupDownload,
-      isPrimary: () => holders.singletonRole.current === "primary",
-      now,
-    },
-    log,
-  );
+  backupDownload.mount(app);
   mountStreamApi(
     app,
     {
