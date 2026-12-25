@@ -712,6 +712,7 @@ export class LoginScreen extends LitElement {
     } catch (error) {
       if (!this.#current(generation)) return;
       this.errorKey = codeOf(error);
+      if (this.errorKey === "account_action.delivery_unavailable") this.recovery = null;
     } finally {
       if (this.#current(generation)) this.busy = false;
     }

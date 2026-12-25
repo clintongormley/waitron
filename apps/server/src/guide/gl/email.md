@@ -120,7 +120,7 @@ Unha mensaxe anterior pode chegar máis tarde.
 Se dependes do correo de Cloud e deixa de estar dispoñible, restablece Cloud.
 Fóra de Demostración tamén podes engadir un servidor de correo en **Sistema → Correo electrónico**.
 Se os axustes gardados non funcionan, as invitacións, os restablecementos de contrasinal
-e os códigos de cambio de enderezo quedan na cola ata que funcionen. Corrixe os axustes
+e os códigos de cambio de enderezo que xa están na cola agardan ata que funcionen. Corrixe os axustes
 e envía outra proba antes de solicitar un novo contrasinal temporal.
 
 ## Comproba os fallos de entrega {#delivery-failures}
