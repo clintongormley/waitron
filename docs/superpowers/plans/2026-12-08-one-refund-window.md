@@ -1803,6 +1803,8 @@ is taken off the first receipt even when the price does not change.
   `sale.correction_amount_invalid` (`reopened-removed-dish.test.ts:308`); an expected correction was not filed
   ("charges back a discount taken off"). The rest were displays and refusals (order detail, Given free sheet,
   `bill.receipt_not_reducible`). So it stays at the move.
+  _23 December 2026 (A2295): Reopen now holds them again as well. The watcher accepted 17.00 in place of
+  19.14; the move keeps its call for Pay for items._
 - **Ask before money moves (C3).** The owner's rule (spec 2026-11-27 §6.6: "we alert the waiter to this just
   before creating the invoice …") refuses before any money moves, for "Pay for items, for the new bill" and any
   payment completing a bill, cash or card (a card when it starts). Paying or printing bill 2 also makes bill 1's
@@ -1853,6 +1855,11 @@ corrections. That was taken out again: some papers did not add up to their total
 main's, which lists a dish that left at 100% off. The next pull request keeps the lines the box has just priced with the
 correction and prints those on every copy (`docs/backlog.md`, "A corrected receipt still lists the dishes
 that left").
+
+_2026-12-23: built. The box keeps the lines in `bill_reopenings.printed_lines` when a reopened bill closes
+with a correction, and the corrected paper prints them (`apps/server/src/restated-receipt-lines.ts`). The
+backlog entry named above is finished and gone. This also replaces "still main's" under "What a person sees"
+and "The corrected receipt's printing is main's" under "As built"._
 
 **The two report-only differences: both fixed by fix 1** (measured). `:654`: the new bill's 10% record names the
 printed one again. `:701`: the report counts 2, as for a bill never printed (it counts only the last record of a
@@ -1921,6 +1928,7 @@ Open point 2 (AEAT refuses case (l) → hold fix 2, ask the owner; fix 1 and 2b.
 - `withReceiptDiscountsHeldOnRefusal` (`split-after-print-discounts.ts`): when a payment is refused
   `adjustment.no_longer_applies`, the receipt's discounts are held again in a transaction of their own and
   the payment runs once more, so the refusal names discounts Remove can take.
+  Removed on 23 December 2026 (A2295): a reopened bill holds its receipt's discounts already.
 - Pay for items keeps the copy route (`reopenIfPrinted`, `pay-for-items.ts`) for a printed bill whose
   move would break one of its discounts or take a dish below the goodwill given back on it, found by a
   trial run that is undone (`breaksInPlace`), and for an earlier day's printed bill paid by someone
@@ -2067,7 +2075,7 @@ the box refuses `bill.reopened`.
 - **Must fix before 3-i-a lands (watcher, 2026-12-20 23:17, approving both deferrals from PR 2b-i-b's
   review). Each starts with its failing test.** On a paid bill, which Finish table's "Cancel and refund"
   reaches from the till (#6496), the first is fixed for a dish outside the set menu (A2293, #6878,
-  2026-12-23); on a printed unpaid bill it is not.
+  2026-12-23).
   - Cancelling a dish on a reopened bill that holds a Daily's 10% and a whole-bill discount answers
     500 `server.internal` on `main` (`433a838108`, finding 8 of PR 2b-i-b's review). Steps: a Soup and
     a Sirloin in a Daily with 10% off, and a Water; a second whole-bill discount added before printing
@@ -2076,6 +2084,7 @@ the box refuses `bill.reopened`.
     off 0.10 for a 2.00 Water (A2294).
     The set menu is priced again without its filed discount (`removeFromLine` calling
     `regroupBills`, `apps/server/src/working-order-removal.ts`).
+    _Fixed on 23 December 2026 (A2295): Reopen holds the receipt's discounts again._
   - Printing one bill of a party closes another reopened bill of the party that a cancel, not a move,
     left short of a product (`nextSource`, `apps/server/src/bill-reopen-close.ts`). Steps: 2 kg of ham
     sold by weight and a Soup; Pay for items pays 1 kg and the Soup (bill B); B reopened and its ham
@@ -2090,6 +2099,7 @@ the box refuses `bill.reopened`.
   - A dish's discount is lost when a bill is reopened a second time (already on `main`; watcher, 2026-12-22
     03:58). Steps: a Soup and a Water printed (8.00); reopened, 10% off the Soup (7.40), closed; reopened,
     the Water given away. The bill is filed at 6.00 instead of 5.40.
+    _Fixed on 23 December 2026 (A2295): Reopen holds the receipt's discounts again._
   - A dish whose price came off while its bill was reopened, but which stayed on the bill, can go onto a new
     receipt first (review of PR 2b-i-b, 2026-12-22). Pay for items corrects the old receipt first; these
     do not:

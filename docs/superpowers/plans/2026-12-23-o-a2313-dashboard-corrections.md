@@ -62,7 +62,7 @@ The watcher settled four more at 18:42: Not settled bills are always listed, und
 - **Reopened bills.** The overpaid list includes a bill reopened and not closed again (`overpaid-bills.ts:10-27`). Settling one can file a correction that prints on a till's printer, so the box refuses it. No screen was found that leaves a bill like this: a search of the till and the dashboard found no call to the box's reopen route, the till's Reopen bill makes a new bill instead (`split-after-print.ts:488`), and Finish table reopens and closes in one transaction (`finish-party-service.ts:271-288`). So the screen has no state or sentence of its own for it; the box's refusal and its test stay (watcher, 2026-12-23 17:50).
 - **Who may see the bill.** Every new route first makes the Orders page's check (`visibleOrderPerson`: `report.view`, or a bill on the person's own list) and otherwise answers `working_order.not_found`, whatever other permission the person holds.
 - **Permission.** Every refund needs what it needs at the till (`refundNeedsOf`, `refund-permission.ts:25-30, 71-80`; read, not run). `payment.take` is enough for a refund through the card provider to the same card, and for a cash payment refunded in cash the same day with no tip in it. A separate terminal, a card payment refunded in cash, a cash payment from an earlier day, or cash with a tip in it needs `sale.refund`. Opening the drawer needs nothing more, as at the till, where `cash.drawer` is only for the Open drawer button. Check card payments keeps its own `sale.refund`. A refund that corrects a receipt also needs `sale.rectify`, as does Change customer. Keep as tip needs `payment.take`. A full invoice needs no more than seeing the bill. No PIN.
-- **Signing in in place (03l).** Without the permission the button stays. Pressing it opens the sign-in and carries the bill, the choices, the drawer and the request's id across (`signInInPlace` with a hand-over, `takeHandOver` after), then sends once. Today the window says the action will not run by itself, and what Stop does (`dashboard-app.ts:2088-2089`). For bill adjustments only, show "Signing in changes the dashboard account." Keep the Bookings sign-in unchanged.
+- **Signing in in place (03l).** Without the permission the button stays. Pressing it opens the sign-in and carries the bill, the choices, the drawer and the request's id across (`signInInPlace` with a hand-over, `takeHandOver` after), then sends once. Today the window says the action will not run by itself, and what Stop does (`dashboard-app.ts:2088-2089`). For bill adjustments only, show "Signing in changes the dashboard account." Keep the Bookings sign-in unchanged. (24 December 2026, A2381: the short sentence is now the usual one, on Bookings too; only the AEAT certificate check asks for the long one.)
 - **Staff attendance.** An office refund does not count: the dashboard passes no attendance recorder.
 - **Paper.** Refunding overpaid money on a settled bill issues no receipt. Dishes, An amount, a full invoice and a new customer do, so each asks Print or Email, starting on the venue's own printer. In Refund method the bar has the heading "Corrected receipt". Whoever may make the correction may email its paper. Emailing any other document from Orders still needs `report.export`. If neither works, the refund still goes through and the bill shows the receipt as not delivered, as bookings do.
 - **Still on the till.** Reopen bill, because it puts an open bill back on a table for staff to finish and nobody is there to finish it from the office. And finishing a refund left half done, so the five alerts that send staff to Find a bill for one, or for a held A4 correction, keep their words (`alert-messages.ts:1135, 1142, 1506, 1517, 1528`).
@@ -291,8 +291,10 @@ Comes after PR 2, but ask the watcher for its place in the order first: it rebui
   - Refund with none chosen sends nothing and puts "Choose where the cash comes from." in red under Cash from (new words). The cursor moves into the field, and Refund greys until one is chosen (DESIGN.md:498-500; 03d).
   - The drawer goes from the list while the window is open: the box refuses with `drawer.assignment_changed` before recording anything. The field empties, the list is read again, and "That drawer is unavailable." shows under it (new words, after "That printer is unavailable.", DESIGN.md:1775).
 - [ ] **The box.** A dashboard refund in cash carries a printer id or "none". A `PrinterLookup` that answers with the named drawer goes through `completeRefundReservation`, so the count's entry and the opening run the till's own code, with the refund's empty device matched as empty. "None" writes no entry, no `drawer_opens` row and no job. The rule on `drawer_opens` lets `bill_refund` and `tender_refund` have no device when they name a printer. `assertTakesCash` and `open-cash-drawer` belong to a device's profile, and the dashboard is not a device; the list keeps only drawers of tills whose profile may open them.
+- [ ] **One press across payments** (watcher, 24 December 03:51, lane F questions.md). The box refunds each payment's share in one transaction and queues one drawer opening for a named drawer. If any share is refused, nothing is given back. Repeating the request returns one answer for the whole amount. The till stays as it is.
 - [ ] **Opened once.** The drawer goes into the repeat check: both `refundFingerprint` (`bill-refunds.ts:132`) and `refundPrint` (`tender-refund-reservation.ts:143`), which is the one a settled bill uses. Only a dashboard request adds it, so a till's stays the same.
   - The window keeps one request id until it has an answer, and Refund is off while it waits. With no answer, "The box did not answer." shows and Check again replaces the choices (DESIGN.md:2593-2594), sending the same request with the same drawer.
+  - For cash, send the overpayment or refundable kept tip shown in the window. After recognising a repeat, compare it once before paying any share (watcher, 24 December 12:53).
   - Tests: two presses at once, a lost answer then Check again, a restart between them, the same id with another drawer or with none (`submission.id_reused`), and two computers at once (one refund, one opening, and the other sees "What this bill was paid over its total has changed."). Each counts one `drawer_opens` row and one `drawer` job.
   - The job is never sent again by hand: `canResendPrintJob` allows only documents (`outbox.ts:144-157`), and no button to open the drawer again is added (watcher, 18:42).
 - [ ] **The drawer did not open (03o).** The refund stands and the count still expects less. The refund's row on the bill says "Drawer didn’t open", the till's words, in the place and colour of "Waiting for the card provider".
@@ -304,7 +306,7 @@ Comes after PR 2, but ask the watcher for its place in the order first: it rebui
   - Tests: each of these states, a switched-off printer, no print agent, and a drawer that opened (nothing shown).
 - [ ] **What starts chosen.** Cash, for every kind of payment, then the till's rule after part is refunded (DESIGN.md:2644-2645). Test a bill paid by card, in cash, by two cards, by cash and card, and on a separate terminal.
 - [ ] **The drawer on the bill (03m).** "Refunded in cash" names its drawer on the line above the date. The box already stores it with the refund (`tender-refund-completion.ts:112-121`); the dashboard's read adds the name. The till's row does not change.
-- [ ] **A waiter's float.** Its count expects all the cash the waiter took and never subtracts a refund (`packages/db/src/waiter-floats.ts`). A named drawer pays the refund, carries the entry and opens, and the float's count is unchanged. Not from a drawer is refused, as the box does today for a till with no drawer (`waiter_float.refund_at_till`). Its dashboard words: "This refund was not made: the cash was taken into a waiter's float." Test both.
+- [ ] **A waiter's float.** Its count expects all the cash the waiter took and never subtracts a refund (`packages/db/src/waiter-floats.ts`). A named drawer pays the refund, carries the entry and opens, and the float's count is unchanged. Not from a drawer is refused, as the box does today for a till with no drawer (`waiter_float.refund_at_till`). Its dashboard words: "This refund was not made: cash taken into a waiter’s float can only be refunded from a drawer." Test both.
 - [ ] **The day and the count**, one test each. The refund counts on the day it is made, not the meal's. During a count, the till's Finish is refused with `drawer.close_changed`. After a count, it belongs to the next one: expected cash can go below zero, and a "needs closing" reminder can appear. Tender by device gains a Dashboard row, which can be negative.
 - [ ] The warning and the alert in the bell lose "Settle them in Find a bill or receipt on a till". Screens 03a, 03b, 03d, 03e, 03l, 03m, 03o. A kept tip on a bill paid in cash gains its Refund button. Guides, with the drawer in `printers.md`. `conventions-ui.md`, "A device opens the drawer…" and "Which drawer opens, and who may open it": add this second path with no device, beside the dashboard's Test open drawer.
 - [ ] `Design rule change:`
@@ -312,10 +314,17 @@ Comes after PR 2, but ask the watcher for its place in the order first: it rebui
   - Line 2748: remove ", the last sentence in bold, naming "Find a bill or receipt"".
   - Line 2620, "first and already chosen", stays as it is: it is now true on the dashboard too.
 
+The tests came to 1,051 added lines, not the 650-950 estimated, because of the case of two people refunding the same bill and the refusals the watcher cleared on 24 December, 12:53.
+
 Land-check:
 product: 450-700
-tests: 650-950
+tests: 1051-1051
 files:
+- apps/server/src/alert-sources.test.ts
+- apps/server/src/overpaid-bill-alert.ts
+- apps/server/src/tender-refund-types.ts
+- scripts/migration-baseline-epoch.json
+- docs/superpowers/plans/2026-12-23-o-a2313-dashboard-corrections.md
 - apps/dashboard/src/api/live-queries*.ts
 - apps/dashboard/src/api/orders-api.ts
 - apps/dashboard/src/document-printer-preference*.ts
@@ -347,6 +356,8 @@ files:
 - apps/server/src/tender-refund-drawer.test.ts
 - apps/server/src/tender-refund-reservation*.ts
 - docs/backlog/payments.md
+- docs/developers/shared-pieces.md
+- docs/developers/design-system.md
 - docs/developers/conventions-ui.md
 - packages/db/drizzle/*
 - packages/db/src/schema/bill-payments.test.ts

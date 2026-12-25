@@ -2,6 +2,8 @@
 
 > 22 December 2026 · The [A2256-BOX plan](../plans/2026-12-22-a2256-box.md) changes the newest-first allocation below for Keep and day close. The watcher chose the newest payment that can cover the whole amount, otherwise the largest payments first.
 
+> 23 December 2026 · Sections 6 and 9 describe the list, the alert and the report for bills the day close closed. They now also include a bill that has its receipt and is still open, from the business day after it was opened, dated by the business day it was opened. A bill is left out while a card payment for one of its dishes, on a bill of its own, has no answer, unless staff counted that card as paid. The row says "Not decided, closed at the end of the day" only while the bill is closed and the day close closed it; any open bill's row, a reopened one's included, and that of a bill staff closed again, says "Not decided". The window says the receipt was "issued when the day closed" whenever the day close issued it, whether the bill is open or closed, and otherwise "receipt" with the number. The Overpaid list's date filter finds an overpaid bill by the business day its row shows; a kept tip is still found by the time it was kept, in calendar days except under the business-day choice. The opened row no longer says "Not decided at the table.": the row already says it (the watcher, 23 December 23:20).
+
 Status: approved by the owner, 2 December 2026 ("Y", after reading it and the list of the writer's
 calls). It replaces parts of [the 24 November design](2026-11-24-overpaid-open-bills-design.md), as
 listed at the end of section 11. Where the two disagree, this one wins.
@@ -253,6 +255,9 @@ the drawer may be handed to the guest or set aside; what happens to it after tha
 
 Settling an entry is recorded on the day it is settled: a refund comes out of that day's takings, and
 a tip goes into that day's tips. The sale and its receipt do not change.
+
+> **2026-12-24 (A2382):** nothing filed changes, but a receipt printed again can show the kept tip and
+> what was refunded of it.
 
 **On the dashboard:**
 
@@ -602,6 +607,8 @@ takings, so where it went must be recorded, as a tip or as a refund.
 - A tip is not part of any receipt or filed record (the filing code in `packages/fiscal-verifactu`
   has no tip), so reversing one changes no receipt and files nothing, except where §7's advance
   correction applies.
+  (2026-12-24, A2382: a receipt printed again can now show the kept tip and what was refunded of it.
+  Nothing filed changes.)
 - **A cash refund of money kept as a tip needs Give cash refunds, or a holder's PIN, whatever day
   the money was paid** (owner, 20 December). Without this, a waiter could mark a cash bill as a tip
   and refund it to themselves the same evening with no PIN. A refund to the card needs only what it
