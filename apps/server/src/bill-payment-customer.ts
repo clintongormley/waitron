@@ -43,28 +43,32 @@ export async function deliverCustomerReceipt(
   saleId: string,
 ) {
   const payment = cfg.customerPayment;
-  if (!payment || payment.receiptEmail === null) {
-    if ((await reserveStagedInvoiceDelivery(tx, saleId)) === true) return;
-    if (
-      (await usedSaleInvoiceDelivery(tx, saleId)) === null &&
-      (await emailDeductedPayer(tx, saleId))
-    )
-      return;
-    return printOnDepartmentReceiptPrinter(
-      tx,
-      deps,
-      { ...cfg, origin: jobOrigin("payment_check") },
-      saleId,
-      null,
-    );
+  const staged = await usedSaleInvoiceDelivery(tx, saleId);
+  if (staged === null && payment?.receiptEmail != null) {
+    await reserveInvoiceDelivery(tx, saleId, {
+      medium: "email",
+      requestKey: payment.id,
+      personId: null,
+      recipient: payment.receiptEmail,
+    });
+  } else {
+    const reserved = staged
+      ? await reserveStagedInvoiceDelivery(tx, saleId)
+      : await emailDeductedPayer(tx, saleId);
+    if (!reserved)
+      await printOnDepartmentReceiptPrinter(
+        tx,
+        deps,
+        { ...cfg, origin: jobOrigin("payment_check") },
+        saleId,
+        null,
+      );
   }
-  await reserveInvoiceDelivery(tx, saleId, {
-    medium: "email",
-    requestKey: payment.id,
-    personId: null,
-    recipient: payment.receiptEmail,
-  });
-  await tx.update(billPayments).set({ receiptEmail: null }).where(eq(billPayments.id, payment.id));
+  if (payment?.receiptEmail != null)
+    await tx
+      .update(billPayments)
+      .set({ receiptEmail: null })
+      .where(eq(billPayments.id, payment.id));
 }
 
 // A customer capture stays pending until the same write can issue a new receipt.

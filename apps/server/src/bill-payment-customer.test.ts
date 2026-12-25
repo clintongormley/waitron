@@ -325,9 +325,14 @@ async function cancelDessert({ db, venue, workingOrderId }: Awaited<ReturnType<t
   expect(removed.status, JSON.stringify(removed.json)).toBe(200);
 }
 
-it.each(["email", "receipt"] as const)(
-  "keeps the firm's %s delivery when the final payer gave no address",
-  async (medium) => {
+it.each([
+  ["email", null],
+  ["receipt", null],
+  ["email", "last@example.org"],
+  ["receipt", "last@example.org"],
+] as const)(
+  "keeps the firm's %s delivery when the final payer's email is %s",
+  async (medium, email) => {
     const table = await checkout({ cash: false, fire: true, extra: ["Tarta"] });
     const { db, venue, workingOrderId, request, tableId, pay } = table;
     const [printer] = await db.select().from(printers);
@@ -365,13 +370,21 @@ it.each(["email", "receipt"] as const)(
     request.visit.pass = (await scanTable(db, tableId)).pass;
     request.submissionId = randomUUID();
     request.applied = decimal("8.00");
-    request.receiptEmail = null;
+    request.receiptEmail = email;
     expect(await pay(() => cancelDessert(table))).toEqual({ state: "paid" });
     const [dish] = await db.select().from(saleLines).where(eq(saleLines.name, "Octopus"));
     const deliveries = await db
       .select()
       .from(invoiceDeliveries)
       .where(eq(invoiceDeliveries.saleId, dish!.saleId));
+    const others = (await db.select().from(invoiceDeliveries)).filter(
+      (delivery) => delivery.saleId !== dish!.saleId,
+    );
+    expect(others).toMatchObject([{ medium: "email", recipient: "payer@example.org" }]);
+    expect(await db.select().from(billPayments)).toMatchObject([
+      { receiptEmail: null },
+      { receiptEmail: null },
+    ]);
     expect(deliveries).toMatchObject([
       { medium, recipient: medium === "email" ? recipient : null },
     ]);
