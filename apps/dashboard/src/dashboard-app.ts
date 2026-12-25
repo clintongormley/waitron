@@ -3580,18 +3580,18 @@ export class DashboardApp extends LitElement {
         return html`<dashboard-orders-screen
           .api=${this.api}
           .canExport=${this.#sessionPermissions.includes("report.export")}
-          .canExportPersonalData=${this.#sessionPermissions.includes("personal_data.export")}
           .permissionContinuation=${this.#permissionContinuation}
           .canInspectInvoices=${this.#canOpenScreen("invoices")}
-          @admin-sign-in=${() => void this.#onLogout()}
         ></dashboard-orders-screen>`;
       case "find":
         return html`<dashboard-find-customer-screen
           .api=${this.api}
           .customerBookings=${customerBookingsFor(this.#moduleContexts, this.#sessionPermissions)}
           .canExport=${this.#sessionPermissions.includes("report.export")}
+          .canExportPersonalData=${this.#sessionPermissions.includes("personal_data.export")}
           .permissionContinuation=${this.#permissionContinuation}
           .canInspectInvoices=${this.#canOpenScreen("invoices")}
+          @admin-sign-in=${() => void this.#onLogout()}
         ></dashboard-find-customer-screen>`;
       case "access-roles":
         return html`<dashboard-access-roles-screen

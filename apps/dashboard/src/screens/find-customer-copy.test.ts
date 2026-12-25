@@ -1,0 +1,248 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { page, userEvent } from "vitest/browser";
+import type { WtDataTable, WtInput } from "@waitron/ui";
+import { slidIn } from "@waitron/ui/src/test-helpers.js";
+import type { DownloadedFile } from "@waitron/dashboard-kit";
+import type { FoundVisitDto } from "../api/orders-api.js";
+import { setLocale, t } from "../i18n/t.js";
+import {
+  found,
+  LEFT,
+  LI,
+  mountFind,
+  NOW,
+  ONLINE,
+  ROWS,
+  TERRACE,
+} from "../testing/find-customer-fixture.js";
+import { cleanupWidgets } from "../widgets/test-helpers.js";
+
+beforeEach(async () => {
+  await page.viewport(1280, 900);
+  setLocale("en-GB");
+  vi.setSystemTime(NOW);
+  history.replaceState(null, "", "/find");
+});
+afterEach(() => {
+  cleanupWidgets();
+  vi.restoreAllMocks();
+  vi.useRealTimers();
+  setLocale("es-ES");
+});
+
+type Root = ShadowRoot;
+const input = (root: Root) => root.querySelector<WtInput>('wt-input[name="q"]')!;
+const type = (root: Root, value: string) =>
+  userEvent.fill(input(root).shadowRoot!.querySelector("input")!, value);
+const menu = (root: Root) => root.querySelector("h1 ~ wt-row-actions");
+const bar = (root: Root) => root.querySelector("wt-selecting-header")!;
+const count = (root: Root) =>
+  bar(root).shadowRoot!.querySelector('[part="count"]')!.textContent!.trim();
+const zip = (root: Root) =>
+  bar(root).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=download]")!;
+const cancel = (root: Root) => bar(root).shadowRoot!.querySelector<HTMLElement>('[part="cancel"]')!;
+const table = (root: Root) => root.querySelector<WtDataTable<unknown>>("wt-data-table")!;
+const ticks = (root: Root) => [
+  ...(table(root)?.shadowRoot!.querySelectorAll<HTMLInputElement>('[part="row-checkbox"]') ?? []),
+];
+const ticked = (root: Root) => ticks(root).map(({ checked }) => checked);
+const all = (root: Root) =>
+  table(root).shadowRoot!.querySelector<HTMLInputElement>("[data-test=select-all]")!;
+const refusal = (root: Root) => root.querySelector<HTMLElement>("wt-selecting-header + .refusal");
+const said = (root: Root) => refusal(root)?.querySelector("[role=alert]")!.textContent!.trim();
+
+async function choose(root: Root): Promise<void> {
+  menu(root)!.shadowRoot!.querySelector<HTMLElement>('[part="trigger"]')!.click();
+  const item = menu(root)!.querySelector("wt-button")!;
+  await slidIn(item);
+  await userEvent.click(item);
+  await expect.poll(() => bar(root).open).toBe(true);
+}
+
+/** The page with its bar open and `answer` found for "bo li". */
+async function copying(answer: FoundVisitDto[] = ROWS, download = vi.fn()) {
+  const find = vi.fn().mockResolvedValue(found(answer));
+  const mounted = await mountFind(find, {
+    canCopy: true,
+    api: { downloadCustomerCopy: download },
+  });
+  await choose(mounted.root);
+  await type(mounted.root, "bo li");
+  await expect.poll(() => ticks(mounted.root).length).toBe(answer.length);
+  return { ...mounted, find, download };
+}
+
+function savedFiles() {
+  const saved: { blob: Blob; name: string }[] = [];
+  let blob!: Blob;
+  vi.spyOn(URL, "createObjectURL").mockImplementation((each) => {
+    blob = each as Blob;
+    return "blob:copy";
+  });
+  vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
+    this: HTMLAnchorElement,
+  ) {
+    saved.push({ blob, name: this.download });
+  });
+  return saved;
+}
+
+it("offers the copy beside the title only to a person who may export personal data", async () => {
+  const other = await mountFind(vi.fn());
+  expect(menu(other.root)).toBeNull();
+  cleanupWidgets();
+  const { root } = await mountFind(vi.fn(), { canCopy: true });
+  const items = [...menu(root)!.querySelectorAll("wt-button, a, button")];
+  expect(items.map((item) => item.textContent!.trim())).toEqual(["Copy a customer's data…"]);
+  expect(bar(root).open).toBe(false);
+});
+
+it("opens the bar before any search, with nothing to download and the cursor in the field", async () => {
+  const { root } = await mountFind(vi.fn(), { canCopy: true });
+  await choose(root);
+  expect(count(root)).toBe("0 selected");
+  expect(zip(root).textContent!.trim()).toBe("Download ZIP");
+  expect(zip(root).disabled).toBe(true);
+  await expect.poll(() => root.activeElement).toBe(input(root));
+});
+
+it("shows ticks on the visits, not on the headings, only while the bar is open", async () => {
+  const { root } = await copying();
+  all(root).click();
+  await expect.poll(() => count(root)).toBe("6 selected");
+  expect(ticked(root)).toEqual(ROWS.map(() => true));
+  expect(ticks(root)[2]!.getAttribute("aria-label")).toBe("Bo Li · Terrace 3 · 13 Dec 15:10");
+  await userEvent.click(cancel(root));
+  await expect.poll(() => bar(root).open).toBe(false);
+  await expect.poll(() => ticks(root)).toEqual([]);
+  await expect.poll(() => root.activeElement).toBe(menu(root));
+  await choose(root);
+  expect(count(root)).toBe("0 selected");
+  expect(ticked(root)).toEqual(ROWS.map(() => false));
+});
+
+it("keeps every tick through a new search and Show more, and sends them all", async () => {
+  const { root, find, download } = await copying(
+    [TERRACE, LEFT],
+    vi.fn().mockRejectedValue({ code: "server.internal" }),
+  );
+  ticks(root)[0]!.click();
+  await expect.poll(() => count(root)).toBe("1 selected");
+  find.mockResolvedValue(found([LI], true));
+  await type(root, "li bo");
+  await expect.poll(() => ticks(root).length).toBe(1);
+  ticks(root)[0]!.click();
+  await expect.poll(() => count(root)).toBe("2 selected");
+  find.mockResolvedValue(found([LI, ONLINE]));
+  root.querySelector<HTMLElement>("[data-test=show-more]")!.click();
+  await expect.poll(() => ticked(root)).toEqual([true, false]);
+  expect(count(root)).toBe("2 selected");
+  zip(root).click();
+  await expect.poll(() => download.mock.calls).toEqual([[[TERRACE, LI]]]);
+  find.mockResolvedValue(found([TERRACE, LEFT]));
+  await type(root, "bo");
+  await expect.poll(() => ticked(root)).toEqual([true, false]);
+});
+
+it("asks for the file once, saves it under the box's name and keeps the ticks", async () => {
+  const saved = savedFiles();
+  let answer!: (file: DownloadedFile) => void;
+  const download = vi.fn(() => new Promise<DownloadedFile>((resolve) => (answer = resolve)));
+  const { root } = await copying([TERRACE], download);
+  ticks(root)[0]!.click();
+  await expect.poll(() => zip(root).disabled).toBe(false);
+  zip(root).click();
+  zip(root).click();
+  await expect.poll(() => zip(root).loading).toBe(true);
+  zip(root).click();
+  const blob = new Blob(["zip"]);
+  answer({ blob, fileName: "bo-li-2026-12-24.zip" });
+  await expect.poll(() => zip(root).loading).toBe(false);
+  expect(download).toHaveBeenCalledOnce();
+  expect(saved).toEqual([{ blob, name: "bo-li-2026-12-24.zip" }]);
+  expect(count(root)).toBe("1 selected");
+  expect(refusal(root)).toBeNull();
+});
+
+it.each(["Cancel", "leaving the page"])("drops a file that comes after %s", async (left) => {
+  const saved = savedFiles();
+  let answer!: (file: DownloadedFile) => void;
+  const download = vi.fn(() => new Promise<DownloadedFile>((resolve) => (answer = resolve)));
+  const { root, el } = await copying([TERRACE], download);
+  ticks(root)[0]!.click();
+  await expect.poll(() => zip(root).disabled).toBe(false);
+  zip(root).click();
+  if (left === "Cancel") cancel(root).click();
+  else el.remove();
+  answer({ blob: new Blob([]), fileName: "bo-li.zip" });
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  expect(saved).toEqual([]);
+});
+
+it.each([
+  ["invoice_customer.person_unclear", "These visits do not name one person."],
+  ["invoice_customer.not_found", "One of these visits can no longer be found."],
+  [
+    "node.read_only",
+    "This is a read-only copy of the box, so a customer's data cannot be downloaded here.",
+  ],
+])("says %s in red under the bar until the ticks change", async (code, words) => {
+  const { root } = await copying([TERRACE, LEFT], vi.fn().mockRejectedValue({ code }));
+  ticks(root)[0]!.click();
+  await expect.poll(() => zip(root).disabled).toBe(false);
+  zip(root).click();
+  await expect.poll(() => said(root)).toBe(words);
+  expect(refusal(root)!.querySelector("wt-button")).toBeNull();
+  expect(ticked(root)).toEqual([true, false]);
+  expect(zip(root).disabled).toBe(false);
+  ticks(root)[1]!.click();
+  await expect.poll(() => refusal(root)).toBeNull();
+});
+
+it("offers to sign in as an administrator, 12px under the line, once the right is lost", async () => {
+  const { root, host } = await copying(
+    [TERRACE],
+    vi.fn().mockRejectedValue({ code: "authorization.not_permitted" }),
+  );
+  const asked = vi.fn();
+  host.addEventListener("admin-sign-in", asked);
+  ticks(root)[0]!.click();
+  await expect.poll(() => zip(root).disabled).toBe(false);
+  zip(root).click();
+  await expect
+    .poll(() => said(root))
+    .toBe(
+      "Only an administrator can download a customer's data, and this account can no longer do it. Signing in as an administrator signs you out here first.",
+    );
+  const line = refusal(root)!.querySelector("[role=alert]")!.getBoundingClientRect();
+  const signIn = refusal(root)!.querySelector("wt-button")!;
+  expect(signIn.textContent!.trim()).toBe("Sign in as an administrator");
+  expect(signIn.getBoundingClientRect().top - line.bottom).toBeCloseTo(12, 0);
+  expect(line.top - bar(root).getBoundingClientRect().bottom).toBeCloseTo(12, 0);
+  signIn.click();
+  expect(asked).toHaveBeenCalledOnce();
+  expect(count(root)).toBe("1 selected");
+});
+
+it("says that more than 500 cannot go in one file, and sends none until some are unticked", async () => {
+  const many = Array.from({ length: 501 }, (_, at) => ({ ...TERRACE, id: `o${at}` }));
+  const { root } = await copying(many);
+  all(root).click();
+  await expect.poll(() => count(root)).toBe("501 selected");
+  expect(said(root)).toBe("At most 500 visits can be copied at once.");
+  expect(zip(root).disabled).toBe(true);
+  ticks(root)[7]!.click();
+  await expect.poll(() => count(root)).toBe("500 selected");
+  expect(refusal(root)).toBeNull();
+  expect(zip(root).disabled).toBe(false);
+});
+
+it.each(["es-ES", "gl-ES"])(
+  "ends the lost right with what signing in does, as Staff does, in %s",
+  (locale) => {
+    const last = (words: string) => words.split(". ").at(-1);
+    expect(last(t("invoice_customer.not_permitted", locale))).toBe(
+      last(t("staff.data_copy_not_permitted", locale)),
+    );
+  },
+);

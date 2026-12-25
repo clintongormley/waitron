@@ -11,6 +11,7 @@ import {
   baseStyles,
   DialogEntryHistory,
   encodePathSegment,
+  formMessageStyles,
   ListRefusalActions,
   navigationGuardFor,
   pageTitleStyles,
@@ -37,6 +38,8 @@ import {
 import "../widgets/order-detail-dialog.js";
 import { mayReprint } from "../widgets/order-print-actions.js";
 import { OrderPrinting } from "../widgets/order-printing.js";
+import { titleRowStyles } from "../widgets/title-row.js";
+import { CustomerCopy } from "./find-customer-copy.js";
 import { CustomerSearch } from "./find-customer-search.js";
 import { PanelRetry } from "./panel-retry.js";
 
@@ -72,8 +75,11 @@ export class FindCustomerScreen extends LitElement {
     OrderPrinting.styles,
     baseStyles,
     pageTitleStyles,
+    titleRowStyles,
     tableTextLinkStyles,
     dashboardReadNoticeStyles,
+    formMessageStyles,
+    CustomerCopy.styles,
     css`
       :host {
         display: block;
@@ -135,6 +141,8 @@ export class FindCustomerScreen extends LitElement {
   @property({ attribute: false }) customerBookings?: BookingsViewFactory;
   /** The session holds `report.export`. */
   @property({ attribute: false }) canExport = false;
+  /** The session holds `personal_data.export`. */
+  @property({ attribute: false }) canExportPersonalData = false;
   @property({ attribute: false }) canInspectInvoices = false;
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
   @state() private orderId: string | null = null;
@@ -144,6 +152,7 @@ export class FindCustomerScreen extends LitElement {
   #started = false;
   #openedFrom?: HTMLElement;
   readonly #search = new CustomerSearch(this, () => this.api);
+  readonly #copy = new CustomerCopy(this, () => this.api);
   readonly #retry = new PanelRetry(this, "wt-data-table, .more", this.#search.retry);
   readonly #refusals = new ListRefusalActions(this, "wt-data-table", () => {
     this.refusal = null;
@@ -279,10 +288,13 @@ export class FindCustomerScreen extends LitElement {
     return this.#bookings?.href(booking!) ?? `/find/booking/${path}`;
   }
 
+  #words(row: FoundVisitDto): string {
+    return [row.customer.name ?? [], this.#visit(row), this.#date(row)].flat().join(" · ");
+  }
+
   #clickLabel(row: FoundVisitDto): string {
     const edits = row.order === null && row.booking!.status === "booked";
-    const words = [row.customer.name ?? [], this.#visit(row), this.#date(row)].flat();
-    return `${t(edits ? "action.edit" : "orders.view")}: ${words.join(" · ")}`;
+    return `${t(edits ? "action.edit" : "orders.view")}: ${this.#words(row)}`;
   }
 
   #phoneRow(row: Row) {
@@ -369,6 +381,12 @@ export class FindCustomerScreen extends LitElement {
         }}
         .rowClickLabel=${(row: FoundVisitDto) => this.#clickLabel(row)}
         .phoneRow=${(row: Row) => this.#phoneRow(row)}
+        .selectable=${this.#copy.selecting}
+        .rowSelectable=${(row: Row) => !isHeading(row)}
+        .selected=${this.#copy.selected}
+        .selectionLabel=${(row: FoundVisitDto) => this.#words(row)}
+        @wt-selection-change=${(event: CustomEvent<{ selected: string[] }>) =>
+          this.#copy.tick(event.detail.selected, found ?? [])}
         .loading=${found === undefined && !failure}
         .loadingMessage=${t("find.loading")}
         .emptyMessage=${t("find.nothing")}
@@ -424,7 +442,10 @@ export class FindCustomerScreen extends LitElement {
     const tooLong = error !== undefined && codeOf(error) === "management.request_invalid";
     const refusal = this.refusal ?? this.#bookings?.refusal() ?? null;
     const results = this.#search.asks && !tooLong;
-    return html`<h1 tabindex="-1">${t("find.title")}</h1>
+    return html`<div class="heading">
+        <h1 tabindex="-1">${t("find.title")}</h1>
+        ${this.canExportPersonalData ? this.#copy.menu() : nothing}
+      </div>
       <wt-input
         class="search"
         name="q"
@@ -440,6 +461,7 @@ export class FindCustomerScreen extends LitElement {
           this.#search.type(event.detail.value);
         }}
       ></wt-input>
+      ${this.#copy.bar()}
       ${results ? this.#results(refusal) : this.#refusals.render(refusal, t("action.close"))}
       ${this.#orderWindows()} ${this.#bookings?.windows() ?? nothing}`;
   }

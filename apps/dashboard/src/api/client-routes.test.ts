@@ -6,6 +6,7 @@ import { venueDetailsFixture } from "../testing/venue-details-fixture.js";
 import { WAITRON_CHOICES, type ThemeChoices } from "@waitron/ui-core/theme";
 import { DashboardApi, type ProductEditorInput } from "./client.js";
 import { type BackupApplyBody } from "./backup-api.js";
+import type { FoundVisitDto } from "./orders-api.js";
 import { type ThemeLogoPrint } from "./email-theme-api.js";
 
 function jsonResponse(body: unknown, ok = true, status = 200): Response {
@@ -2690,58 +2691,24 @@ it("downloads another person's personal data by id with the server's file name",
   expect(new Headers(init.headers).has("x-waitron-live")).toBe(false);
 });
 
-it("finds an invoice customer by the typed tax number, not passively", async () => {
-  const answer = { taxId: "12345678Z", invoices: [] };
-  const fetchImpl = vi.fn().mockResolvedValue(Response.json(answer));
-  const api = new DashboardApi("", fetchImpl);
-
-  expect(await api.findInvoiceCustomer("es 12/345")).toEqual(answer);
-
-  const [[url, init]] = fetchImpl.mock.calls as [string, RequestInit][];
-  expect(url).toBe("/management-api/invoice-customers/personal-data?taxId=es%2012%2F345");
-  expect(init.method).toBe("GET");
-  expect(new Headers(init.headers).has("x-waitron-live")).toBe(false);
-});
-
-it("downloads an invoice customer's data by tax number with the server's file name", async () => {
+it("downloads the ticked visits' copy with the box's file name, and no visit in the address", async () => {
   const fetchImpl = vi.fn().mockResolvedValue(
     new Response(new Uint8Array([0x50, 0x4b, 0x05, 0x06]), {
       status: 200,
       headers: {
         "content-type": "application/zip",
-        "content-disposition": 'attachment; filename="invoice-customer-12345678Z-2026-10-26.zip"',
+        "content-disposition": 'attachment; filename="bo-li-2026-12-24.zip"',
       },
     }),
   );
-  const api = new DashboardApi("", fetchImpl);
+  const visits = [{ id: "o1" }, { id: "b1" }] as FoundVisitDto[];
 
-  const out = await api.downloadInvoiceCustomerData("12345678Z");
+  const out = await new DashboardApi("", fetchImpl).downloadCustomerCopy(visits);
 
-  expect(out.fileName).toBe("invoice-customer-12345678Z-2026-10-26.zip");
+  expect(out.fileName).toBe("bo-li-2026-12-24.zip");
   expect([...new Uint8Array(await out.blob.arrayBuffer())]).toEqual([0x50, 0x4b, 0x05, 0x06]);
-  const [[url, init]] = fetchImpl.mock.calls as [string, RequestInit][];
-  expect(url).toBe("/management-api/invoice-customers/personal-data/export?taxId=12345678Z");
-  expect(init.method).toBe("GET");
-  expect(new Headers(init.headers).has("x-waitron-live")).toBe(false);
-});
-
-it("finds and downloads an invoice customer by an identifier that is not a Spanish tax number", async () => {
-  const fetchImpl = vi
-    .fn()
-    .mockResolvedValueOnce(Response.json({ taxId: "X1", invoices: [] }))
-    .mockResolvedValueOnce(
-      new Response(new Uint8Array([1]), {
-        headers: { "content-disposition": 'attachment; filename="customer.zip"' },
-      }),
-    );
-  const api = new DashboardApi("", fetchImpl);
-
-  await api.findInvoiceCustomer("X 1", {});
-  await api.downloadInvoiceCustomerData("X 1", { identifierType: "vat-number" });
-
-  expect((fetchImpl.mock.calls as [string, RequestInit][]).map(([url]) => url)).toEqual([
-    "/management-api/invoice-customers/personal-data?taxId=X%201&identifierType=&identifierCountryCode=",
-    "/management-api/invoice-customers/personal-data/export?taxId=X%201&identifierType=vat-number&identifierCountryCode=",
+  expect(callsOf(fetchImpl)).toEqual([
+    ["/management-api/customers/copy", "POST", { visitIds: ["o1", "b1"] }],
   ]);
 });
 

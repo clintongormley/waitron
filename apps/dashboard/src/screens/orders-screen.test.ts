@@ -1964,37 +1964,6 @@ describe("dashboard Orders", () => {
     expect(table.shadowRoot!.textContent).toContain("Left without paying (");
   });
 
-  describe("finding a customer by tax number", () => {
-    const findButton = (el: OrdersScreen) =>
-      el.shadowRoot!.querySelector<HTMLElement>("[data-test=find-invoice-customer]");
-    const dialog = (el: OrdersScreen) =>
-      el.shadowRoot!.querySelector("dashboard-invoice-customer-dialog")!;
-
-    it("offers no button without the personal-data export permission", async () => {
-      const { el } = await loaded();
-      expect(findButton(el)).toBeNull();
-      expect(dialog(el).open).toBe(false);
-    });
-
-    it("opens the dialog from the button, and closes it when the dialog closes", async () => {
-      const { el, api } = await loaded();
-      el.canExportPersonalData = true;
-      await el.updateComplete;
-      const button = findButton(el)!;
-      expect(button.textContent).toBe("Find an invoice customer");
-      expect(dialog(el).open).toBe(false);
-
-      button.click();
-      await el.updateComplete;
-      expect(dialog(el).open).toBe(true);
-      expect(dialog(el).api).toBe(api);
-
-      dialog(el).dispatchEvent(new CustomEvent("wt-close", { bubbles: true, composed: true }));
-      await el.updateComplete;
-      expect(dialog(el).open).toBe(false);
-    });
-  });
-
   it("opens an uninvoiced order from its chevron and names the link by its label or time", async () => {
     vi.setSystemTime(new Date("2026-09-30T20:00:00Z"));
     onTestFinished(() => {

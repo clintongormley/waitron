@@ -1,5 +1,5 @@
 import type { BillMoneyBalance, HistoryPayment, RefundOffer } from "@waitron/ui";
-import type { RecipientIdentifierType, RecipientIdentifier } from "@waitron/country-packs";
+import type { RecipientIdentifierType } from "@waitron/country-packs";
 import type {
   DashboardCustomerBooking,
   DashboardRequest,
@@ -30,19 +30,6 @@ export interface OrderMoney extends BillMoneyBalance {
 const orderUrl = (id: string) => `/management-api/orders/${encodeURIComponent(id)}`;
 type OrderRefund = HistoryPayment["refunds"][number];
 
-export interface InvoiceCustomerSearchDto {
-  taxId: string;
-  identifierType?: RecipientIdentifierType;
-  identifierCountryCode?: string;
-  invoices: {
-    invoice: string;
-    saleId: string;
-    issueDay: string;
-    issuedAt: string;
-    name: string;
-    total: string;
-  }[];
-}
 /** `null` = not yet reviewed, which is not the same as allergen-free; `{}` = reviewed, none
  * present. */
 export type AllergenDeclaration = Record<string, AllergenEntry> | null;
@@ -311,26 +298,6 @@ export class OrdersApi extends ReportingApi {
     super(request);
     this.#request = request;
   }
-  findInvoiceCustomer(
-    taxId: string,
-    identity?: Pick<RecipientIdentifier, "identifierType" | "identifierCountryCode">,
-  ): Promise<InvoiceCustomerSearchDto> {
-    return this.#request<InvoiceCustomerSearchDto>(
-      `/management-api/invoice-customers/personal-data?taxId=${encodeURIComponent(taxId)}${identity === undefined ? "" : `&identifierType=${encodeURIComponent(identity.identifierType ?? "")}&identifierCountryCode=${encodeURIComponent(identity.identifierCountryCode ?? "")}`}`,
-      "GET",
-    );
-  }
-  downloadInvoiceCustomerData(
-    taxId: string,
-    identity?: Pick<RecipientIdentifier, "identifierType" | "identifierCountryCode">,
-  ): Promise<DownloadedFile> {
-    return this.#request<DownloadedFile>(
-      `/management-api/invoice-customers/personal-data/export?taxId=${encodeURIComponent(taxId)}${identity === undefined ? "" : `&identifierType=${encodeURIComponent(identity.identifierType ?? "")}&identifierCountryCode=${encodeURIComponent(identity.identifierCountryCode ?? "")}`}`,
-      "GET",
-      undefined,
-      { as: "file" },
-    );
-  }
   listOrdersPage(query: OrdersPageQuery): Promise<OrdersPageDto> {
     const params = new URLSearchParams();
     if (query.status !== "all") params.set("status", query.status);
@@ -351,6 +318,11 @@ export class OrdersApi extends ReportingApi {
   /** Every row of the first `pages` pages. A POST, so that no address holds what was typed. */
   findCustomers(text: string, pages: number): Promise<FoundVisitsDto> {
     return this.#request("/management-api/customers/find", "POST", { text, pages });
+  }
+  /** One ZIP with what `visits` hold about the person they are for. */
+  downloadCustomerCopy(visits: readonly FoundVisitDto[]): Promise<DownloadedFile> {
+    const body = { visitIds: visits.map(({ id }) => id) };
+    return this.#request("/management-api/customers/copy", "POST", body, { as: "file" });
   }
   listOrderStaff(): Promise<{ staff: { id: string; name: string | null }[] }> {
     return this.#request("/management-api/orders/staff", "GET");

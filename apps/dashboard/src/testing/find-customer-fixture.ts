@@ -124,7 +124,12 @@ export const found = (rows: FoundVisitDto[], more = false) => ({
 /** The page with the real Bookings module, answered by `find`. */
 export async function mountFind(
   find: DashboardApi["findCustomers"] | ReturnType<typeof vi.fn>,
-  { bookings = true, theme, api = {} }: { bookings?: boolean; theme?: Theme; api?: object } = {},
+  {
+    bookings = true,
+    canCopy = false,
+    theme,
+    api = {},
+  }: { bookings?: boolean; canCopy?: boolean; theme?: Theme; api?: object } = {},
 ) {
   const request = vi.fn(async (path: string) => {
     if (path === "/management-api/tables")
@@ -150,6 +155,7 @@ export async function mountFind(
         new Map([[module, ctx]]),
         bookings ? ["booking.manage"] : [],
       ),
+      canExportPersonalData: canCopy,
       canInspectInvoices: true,
     },
     theme,

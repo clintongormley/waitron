@@ -57,7 +57,6 @@ import {
   writeOrdersFilter,
   type OrdersFilter,
 } from "./orders-filter.js";
-import "../widgets/invoice-customer-dialog.js";
 import "../widgets/order-detail-dialog.js";
 import { mayPrintInvoice, mayReprint } from "../widgets/order-print-actions.js";
 import { OrderPrinting } from "../widgets/order-printing.js";
@@ -139,8 +138,6 @@ export class OrdersScreen extends LitElement {
   @property({ attribute: false }) api!: DashboardApi;
   /** The session holds `report.export`. */
   @property({ attribute: false }) canExport = false;
-  /** The session holds `personal_data.export`. */
-  @property({ attribute: false }) canExportPersonalData = false;
   @property({ attribute: false })
   permissionContinuation?: import("@waitron/dashboard-kit").DashboardPermissionContinuation;
   @property({ attribute: false }) canInspectInvoices = false;
@@ -160,7 +157,6 @@ export class OrdersScreen extends LitElement {
       this.detailUnavailable = false;
     },
   );
-  @state() private findingCustomer = false;
   #textTimer?: ReturnType<typeof setTimeout>;
   #addressFilters = addressOf(DEFAULT_ORDERS_FILTER);
   #openedFrom?: HTMLElement;
@@ -666,18 +662,6 @@ export class OrdersScreen extends LitElement {
     const rows = orders && this.#shownQuery !== this.#pages.query ? [] : (this.page?.rows ?? []);
     return html`<div class="heading">
         <h1 tabindex="-1">${t("orders.title")}</h1>
-        ${
-          this.canExportPersonalData
-            ? html`<wt-button
-                variant="secondary"
-                data-test="find-invoice-customer"
-                @click=${() => {
-                  this.findingCustomer = true;
-                }}
-                >${t("invoice_customer.heading")}</wt-button
-              >`
-            : nothing
-        }
       </div>
       ${!inWindow && staff && !orders ? html`<div class="staff-failure">${dashboardReadNotice(staff.error, this.#retry.start, t("orders.staff_load_failed"), this.#retry.out)}</div>` : nothing}
       <wt-data-table
@@ -768,14 +752,6 @@ export class OrdersScreen extends LitElement {
         >${detailOrderId === null ? nothing : this.#printing.confirmation()}</dashboard-order-detail-dialog
       >
       ${this.#printing.window(this.api)}
-      <dashboard-invoice-customer-dialog
-        .api=${this.api}
-        .open=${this.findingCustomer}
-        .canInspectInvoices=${this.canInspectInvoices}
-        @wt-close=${() => {
-          this.findingCustomer = false;
-        }}
-      ></dashboard-invoice-customer-dialog>
       ${detailOrderId === null ? this.#printing.confirmation() : nothing}`;
   }
 }
