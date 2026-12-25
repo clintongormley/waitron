@@ -788,7 +788,7 @@ export async function readUndeliveredInvoices(
     const found =
       waitsOnSwitchedOff || blockedEmail
         ? ({
-            // A printer that took the receipt may have printed it before it was switched off.
+            // A printer that took the job may have printed it.
             kind: current.status === "sending" ? "uncertain" : "failed",
             since: current.requestedAt,
           } as const)

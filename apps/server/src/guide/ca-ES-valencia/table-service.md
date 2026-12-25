@@ -2170,7 +2170,7 @@ Quan veges la confirmació de la devolució en un compte reobert de 0,00 €, tr
 costat. Diu **Factura separada** quan el pagament té dades de factura completa i **Tiquet separat** en
 els altres casos. En **Un import**, tria abans de prémer **Cobra**.
 Si el document no es pot imprimir ni enviar per correu, apareix en **Avisos** del tauler: obri’l en **Busca
-un compte o tiquet** per a imprimir-lo o enviar-lo per correu.
+un compte o tiquet** per a imprimir-lo, o per a enviar-lo per correu si la pantalla ho oferix.
 
 Per a enviar un **Tiquet separat**, tria **Envia per correu** si apareix i escriu l’adreça del client abans de cobrar. L’adreça només s’usa per a este cobrament.
 

@@ -1156,6 +1156,8 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
     });
     const mountFound = (props: Record<string, unknown>) =>
       mountF1({ historical: true, historicalDelivery: true, ...props }, { invoiceType: "F2" });
+    const height = (el: TillTicketView) =>
+      button(el, "original-delivery")?.getBoundingClientRect().height ?? 0;
 
     it.each([
       [
@@ -1194,7 +1196,7 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
       ],
     ])("is not drawn for a receipt %s", async (_, props) => {
       const { el } = await mountFound(props);
-      expect(button(el, "original-delivery")).toBeNull();
+      expect(height(el)).toBe(0);
     });
 
     it.each([
@@ -1209,6 +1211,7 @@ describe("till-ticket-view: a full invoice's delivery (A231q B5)", () => {
     ])("still says Not delivered in amber when %s", async (_, props) => {
       const { el } = await mountFound(props);
       expect(line(el)).toBe("Not delivered.");
+      expect(height(el)).toBeGreaterThan(0);
       expect(button(el, "original-delivery")!.hasAttribute("data-warning")).toBe(true);
     });
 
