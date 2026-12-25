@@ -262,7 +262,7 @@ too: choose **Full invoice instead** on **Pay**, or in the window **Find a bill 
 bill, then **Make it a full invoice**. The bill is then paid as usual.
 
 Saved a full invoice by mistake? Open **Full invoice** again and choose **Receipt
-instead**, or choose **Receipt instead** under the customer's name, on **Pay** or, at the Counter, above the [buttons that close the order](table-service.md#close-paid-bill). Once the bill is printed, it stays a full invoice
+instead**, or choose **Receipt instead** under the customer's name, on **Pay** or above the [buttons that close the order](table-service.md#close-paid-bill). Once the bill is printed, it stays a full invoice
 unless it is reopened with **Reopen bill**; a bill holding a payment stays one too, though a part
 payment that got its own receipt or invoice does not count.
 
@@ -2165,9 +2165,9 @@ already been charged.
 When an open bill with dishes comes to €0.00, or the guests have already paid exactly what it comes to,
 **Close and print** and **Close and email** appear in place of **Pay**, at a table and at the Counter.
 Choose how the guest wants the receipt or full invoice: the bill closes and the document is issued.
-**Close and email** asks for the email address first. At the Counter, a till that may not take
-orders shows only the button for the way a full invoice is already set to go, and **Close and
-email** then sends it to the saved address without asking.
+**Close and email** asks for the email address first. A till that may not take orders shows
+only the button for the way a full invoice is already set to go, and **Close and email** then sends it
+to the saved address without asking.
 
 For a receipt, a till that may not print shows only **Close and email**. If the receipt can be neither printed nor
 emailed, the till shows **Close bill** instead, and the receipt is then listed under **Alerts** on the
