@@ -275,7 +275,7 @@ describe("a bill the box closed at the end of the day", () => {
       "Sen marcar como servidos e seguen na conta: Torte.",
       "Sen pagar: 18,00\u00a0€.",
     ],
-  ])("says in %s each part that applies, alone and together", (locale, closed, off, not, owed) => {
+  ])("says in %s each part that applies, and all together", (locale, closed, off, not, owed) => {
     const message = (...parts: object[]) =>
       alertMessage(
         "bill.closed_at_day_end",
@@ -286,7 +286,7 @@ describe("a bill the box closed at the end of the day", () => {
         locale,
       );
     expect(message(OFF)).toBe(`${closed} ${off}`);
-    expect(message(UNSERVED)).toBe(`${closed} ${not}`);
+    expect(message(UNSERVED, OWED)).toBe(`${closed} ${not} ${owed}`);
     expect(message(OWED)).toBe(`${closed} ${owed}`);
     expect(message(OFF, UNSERVED, OWED)).toBe(`${closed} ${off} ${not} ${owed}`);
   });

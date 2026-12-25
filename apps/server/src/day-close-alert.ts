@@ -25,8 +25,8 @@ declare module "@waitron/shared" {
 
 /**
  * Records one alert on the bill `billId` the day close closed, when it took the dishes `takenOff`
- * off it, left `owed` cents unpaid or, at a table, closed it with dishes not marked served. Keyed by
- * the bill's newest receipt or correction, else by the bill. One the database refuses is logged.
+ * off it or left `owed` cents unpaid; a table's alert then also names its dishes not marked served.
+ * Keyed by the bill's newest receipt or correction, else by the bill. One the database refuses is logged.
  */
 export async function raiseClosedAtDayEnd(
   tx: Transaction,
@@ -36,6 +36,7 @@ export async function raiseClosedAtDayEnd(
   takenOff: readonly string[],
   owed?: number,
 ): Promise<void> {
+  if (takenOff.length === 0 && owed === undefined) return;
   const bill = tx.get<{ orderNumber: number; partyId: string | null; sale: string | null }>(sql`
     select order_number as orderNumber, party_id as partyId, (select id from sales
       where working_order_id = ${billId} or corrects_sale_id in
@@ -44,7 +45,6 @@ export async function raiseClosedAtDayEnd(
   const unserved = bill.partyId === null ? [] : await unservedDishes(tx, billId);
   const off = [...new Set(takenOff)].join(", ");
   const notServed = [...new Set(unserved.map(({ dishName }) => dishName))].join(", ");
-  if (off === "" && notServed === "" && owed === undefined) return;
   const error = new AppError("bill.closed_at_day_end", {
     workingOrderId: billId,
     orderNumber: bill.orderNumber,

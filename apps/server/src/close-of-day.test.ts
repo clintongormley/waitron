@@ -1612,7 +1612,7 @@ describe("issueBillAtClose", () => {
       expect(dishAlerts(party.tabId)).toEqual([{ off: "Croquettes", unserved: TORTE, owed: null }]);
     });
 
-    it("names a dish the waiter asked for that the pass has not released", async () => {
+    it("charges a dish the waiter asked for that the pass has not released, raising no alert", async () => {
       const id = await torteAtThePass();
       expect(
         venue.db.all(sql`select t.fired_at as fired, t.requested_at is not null as requested
@@ -1624,7 +1624,7 @@ describe("issueBillAtClose", () => {
       expect(await close(id)).toMatchObject({ kind: "issued" });
 
       expect(filedOf(venue, id)).toMatchObject([{ total: 1800, tendered: 1800 }]);
-      expect(dishAlerts(id)).toEqual([{ off: null, unserved: TORTE, owed: null }]);
+      expect(dishAlerts(id)).toEqual([]);
     });
 
     it("comes off without charging or naming a dish left in the basket", async () => {
@@ -1694,7 +1694,7 @@ describe("issueBillAtClose", () => {
 
     it("names a dish at the pass as its order line saved it when the product has since been renamed", async () => {
       const id = await torteAtThePass();
-      await storeCash(venue, id, "18.00");
+      await storeCash(venue, id, "10.00");
       const rename = (from: string, to: string) =>
         inTx(venue, (tx) =>
           tx.update(products).set({ name: to }).where(eq(products.name, from)).returning(),
@@ -1714,12 +1714,12 @@ describe("issueBillAtClose", () => {
           .where(eq(sales.workingOrderId, id)),
       );
       expect(filed).toEqual([{ name: TORTE }]);
-      expect(dishAlerts(id)).toEqual([{ off: null, unserved: TORTE, owed: null }]);
+      expect(dishAlerts(id)).toEqual([{ off: null, unserved: TORTE, owed: "8.00" }]);
     });
 
     it("keeps the receipt when the database refuses the alert", async () => {
-      const id = await torteAtThePass();
-      await storeCash(venue, id, "18.00");
+      const id = await counterWithAddition();
+      await storeCash(venue, id, "28.00");
       const records = fiscalRecordCount(venue);
       const log = vi.fn<Logger>();
       venue.db.run(sql`create trigger refuse_alert before insert on incidents

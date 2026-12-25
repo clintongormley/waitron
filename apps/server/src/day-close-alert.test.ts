@@ -105,7 +105,6 @@ describe("the alert on a bill the day close closed", () => {
       async () => (await heldCroquettes({ served: true, cash: "28.00" })).tabId,
       OFF,
     ],
-    ["a dish was not marked served", () => sentTorte({ cash: "18.00" }), UNSERVED],
     ["it was left unpaid", () => sentTorte({ served: true }), OWING("18.00")],
     [
       "all three",
@@ -170,6 +169,7 @@ describe("the alert on a bill the day close closed", () => {
 
   it.each<[string, () => Promise<string>]>([
     ["a table paid and served", () => sentTorte({ served: true, cash: "18.00" })],
+    ["a paid table whose dish was not marked served", () => sentTorte({ cash: "18.00" })],
     [
       "a paid Counter order",
       async () => {
@@ -234,25 +234,29 @@ describe("the alert on a bill the day close closed", () => {
     const { tabId } = await heldCroquettes({ cash: "28.00" });
     await closeDay();
     await reopen(tabId);
-    venue().db.run(sql`update working_order_lines set unit_price_gross = 1700, line_total = 1700
+    venue().db.run(sql`update working_order_lines set unit_price_gross = 3000, line_total = 3000
       where working_order_id = ${tabId} and name = 'Torte'`);
 
     await closeDay();
 
-    expect(told(tabId)).toEqual([{ ...OFF, ...UNSERVED }, UNSERVED]);
+    expect(told(tabId)).toEqual([
+      { ...OFF, ...UNSERVED },
+      { ...UNSERVED, ...OWING("2.00") },
+    ]);
     const [first, second] = alertsOn(tabId);
     expect(second!.sale).not.toBe(first!.sale);
   });
 
-  it("is a row for a bill closed only for another one that took a dish of its", async () => {
+  it("is no row for a bill closed only for another one that took a dish of its, when neither a dish came off it nor it owes", async () => {
     const { from, to } = await steps.dishMovedBetweenPaidBills();
 
     await closeDay();
 
-    for (const bill of [from, to]) {
-      expect(steps.billOf(bill).status).toBe("settled");
-      expect(told(bill)).toMatchObject([{ notServed: expect.any(String), dishesNotServed: true }]);
-    }
+    for (const bill of [from, to]) expect(steps.billOf(bill).status).toBe("settled");
+    expect(alertsOn(from)).toEqual([]);
+    expect(told(to)).toEqual([
+      { notServed: "Croquettes", dishesNotServed: true, ...OWING("10.00") },
+    ]);
   });
 
   it("names a dish that came off a bill closed only for another one that took a dish of its", async () => {
