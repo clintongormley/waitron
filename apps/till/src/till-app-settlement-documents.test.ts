@@ -696,7 +696,11 @@ describe("a receipt the box refuses to print as its window closes", () => {
     ["Back to the table", (el: TillApp) => payAtTable(el), SAID],
     ["Done at the Counter", payAtCounter, "No. 7: Receipt could not print."],
   ])("is said after %s, on the screen that leads to", async (_, pay, words) => {
-    const api = refusingApi();
+    const counter = { ...heldSummary, label: null, orderNumber: 7, partyId: null, tableLabel: "4" };
+    const sold = () => vi.mocked(api.recordSale).mock.calls.map((call) => call[2] as string);
+    const api: TillApi = refusingApi({
+      listWorkingOrders: async () => sold().map((id) => ({ ...counter, id })),
+    });
     const { el } = await mountWidget<TillApp>("till-app", { api });
     await pay(el, api);
     closeBy.Done(el);
@@ -724,9 +728,14 @@ describe("a receipt the box refuses to print as its window closes", () => {
     expect(appRefusals(el)).toEqual([]);
   });
 
-  it("names a table's bill settled while another table's bills are still read", async () => {
+  it.each([
+    [null, true, SAID],
+    ["Ana", true, "Ana · Bill 1: Receipt could not print."],
+    ["Ana", false, "4, 6 · Bill 1: Receipt could not print."],
+  ])("names a late-settled bill of party %s, still seated: %s", async (name, stays, words) => {
+    let seated = true;
     const [tip, bills] = [deferred<BillBalance>(), deferred<PartyBill[]>()];
-    const row = { ...heldSummary, id: "wo-4", partyId: "v1", tableLabel: "4", billNumber: 1 };
+    const row = { ...heldSummary, id: "wo-4", partyId: "v1", tableLabel: "4, 6", billNumber: 1 };
     const next = {
       ...heldTable({ id: "v2", tableIds: ["t5"] }),
       id: "t5",
@@ -735,12 +744,13 @@ describe("a receipt the box refuses to print as its window closes", () => {
     };
     const over = {
       listWorkingOrders: async () => [row],
-      getTablesState: async () => [heldTable(), next],
+      getTablesState: async () => (seated ? [heldTable({ name }), next] : [next]),
       getPartyBills: async (id: string) => (id === "v1" ? [billOf()] : bills.promise),
       keepOverpaidAsTip: () => tip.promise,
     };
     const { el } = await mountWidget<TillApp>("till-app", { api: refusingApi(over) });
     emit(await openTable(el), "keep-as-tip", { overpaid: "1.00" });
+    seated = stays;
     emit(shell(el), "screen-select", { screen: "floor" });
     await flush(el, 8);
     emit(floor(el), "open-table", { tableId: "t5", seated: true });
@@ -749,7 +759,7 @@ describe("a receipt the box refuses to print as its window closes", () => {
     await flush(el, 8);
     bills.resolve([billOf({ workingOrderId: "wo-5", partyId: "v2" })]);
     const said = () => appRefusals(el).map((line) => line.textContent!.trim());
-    await expect.poll(said).toEqual([SAID]);
+    await expect.poll(said).toEqual([words]);
   });
 
   it("is gone for the next person to sign in", async () => {

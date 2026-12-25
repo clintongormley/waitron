@@ -256,7 +256,6 @@ import "./widgets/reprint-language-dialog.js";
 import type { ReprintLanguageDetail } from "./widgets/reprint-language-dialog.js";
 import "./widgets/till-shell.js";
 import { modeBadge } from "./widgets/floor-clock-controls.js";
-import type { BillPlace } from "./state/unprinted-receipts.js";
 import { venueModeLabel } from "./state/venue-mode.js";
 import "./screens/till-hours-approval-screen.js";
 import {
@@ -5228,12 +5227,13 @@ export class TillApp extends TillStartup {
     return bill === undefined ? undefined : billName(this.#orderPartyTitle(), bill);
   }
 
-  #billPlace(id: string): BillPlace {
-    const shown = this.partyBills.find((row) => row.workingOrderId === id);
+  #billPlace(id: string) {
     const held = this.heldOrders.find((row) => row.id === id);
-    const here = shown !== undefined && shown.partyId === this.orderParty?.id;
-    const table = here ? this.#orderPartyTitle() : held?.partyId ? held.tableLabel : undefined;
-    if (table) return { table, bill: billName(table, (shown ?? held)!) };
+    const bill = this.partyBills.find((row) => row.workingOrderId === id) ?? held;
+    const parties = [this.orderParty, ...this.tables.map((row) => row.party)];
+    const party = parties.find((each) => each && each.id === bill?.partyId);
+    const table = party ? partyTitle(party, this.tables) : held?.partyId ? held.tableLabel : "";
+    if (table) return { table, bill: billName(table, bill!) };
     const paid = this.ticketWorkingOrderId === id ? this.result : undefined;
     const order = held ?? this.counterWaiting.find((row) => row.id === id);
     const number = order?.orderNumber ?? paid?.orderNumber;

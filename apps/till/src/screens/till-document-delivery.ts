@@ -320,9 +320,8 @@ export class TillDocumentDelivery {
     owed?.clear();
   }
 
-  /** The receipt of a bill whose invoice was issued with no receipt window to close. `says` is
-   * false where something else tells staff that it did not print, or nobody now signed in asked for
-   * it. */
+  /** The receipt of a bill whose invoice was issued with no receipt window to close. `says` is false
+   * where something else tells staff it did not print, or nobody now signed in asked. */
   printOwedReceipt(
     billId: string,
     signedIn = true,
@@ -333,6 +332,7 @@ export class TillDocumentDelivery {
       billId,
       this.callbacks.operatorSession(),
     );
+    void email?.then((went) => went && this.unprinted.remove(billId)).catch(() => {});
     if (email) return email.catch(recordOwedFailure);
     if (!this.callbacks.mayPrintReceipt()) return;
     if (!signedIn) {
@@ -559,7 +559,7 @@ export class TillDocumentDelivery {
         const email = this.payEmail.send(this.callbacks.api(), target.id, session);
         if (email) {
           try {
-            await email;
+            if (await email) this.unprinted.remove(target.id);
           } catch (error) {
             if (this.#ticketIsCurrent(target, session, visit))
               this.#refusedInSection(invoiceDeliveryRefusalOf(error));
@@ -851,8 +851,7 @@ export class TillDocumentDelivery {
     });
     try {
       const sent = (await send(crypto.randomUUID())) as { status?: string } | undefined;
-      const went = sent?.status !== "failed" && sent?.status !== "unknown";
-      if (went) this.unprinted.remove(target.id);
+      if (sent?.status !== "failed" && sent?.status !== "unknown") this.unprinted.remove(target.id);
       if (this.#ticketIsCurrent(target, session, visit)) on.sent?.();
     } catch (error) {
       if (this.#ticketIsCurrent(target, session, visit)) {

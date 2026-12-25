@@ -237,6 +237,27 @@ it.each<[string, Send, () => Promise<unknown>]>([
   expect(said()).toBeUndefined();
 });
 
+it.each<[string, Send]>([
+  ["printOwedReceipt", async (d) => d.printOwedReceipt("bill-1")],
+  ["refreshReceiptPrint", (d) => d.refreshReceiptPrint()],
+])(
+  "drops the bill once %s sends the email asked for at Pay, not when it fails",
+  async (_, send) => {
+    const requestEmailDelivery = vi
+      .fn(async () => ({ status: "queued" }))
+      .mockResolvedValueOnce({ status: "failed" })
+      .mockRejectedValueOnce(refused);
+    const { delivery, said, print } = await till({ printReceipt: vi.fn(no), requestEmailDelivery });
+    await print();
+    for (const words of [RECEIPT, RECEIPT, undefined]) {
+      delivery.payEmail.set("bill-1", "ana@example.org", 1);
+      await send(delivery);
+      expect(said()).toBe(words);
+    }
+    expect(requestEmailDelivery).toHaveBeenCalledTimes(3);
+  },
+);
+
 it("keeps the bill when what prints is an advance's own receipt", async () => {
   const reprintTransaction = vi.fn(async () => {});
   const { delivery, said, print, shift } = await till({

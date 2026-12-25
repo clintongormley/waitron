@@ -4,7 +4,7 @@ import { limited } from "../api/till-request.js";
 import { refusedOnBill, t } from "../i18n/t.js";
 
 type UnprintedDocument = "paid.receipt_failed" | "invoice.not_delivered";
-/** What the till calls a bill, and its table when it has one; empty where the till has no name. */
+/** What the till calls a bill and its party or table; empty where the till has no name. */
 export type BillPlace = { table?: string; bill?: string };
 
 /** Undefined for a full invoice whose original went, or is on its way, some other way. */
@@ -32,7 +32,7 @@ export class UnprintedReceipts {
     private readonly placeOf: (billId: string) => BillPlace,
   ) {}
 
-  /** Call as a print is sent; `add` then speaks only if no later ask or accepted print came. */
+  /** Call as a print is sent; `add` then speaks only if no later ask or `remove` came. */
   asked(billId: string): BillPlace {
     const ask = { ...this.placeOf(billId) };
     this.#newestAsk.set(billId, ask);
