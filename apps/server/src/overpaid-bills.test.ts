@@ -9,6 +9,7 @@ import { payments } from "@waitron/payments";
 import { liftPaymentGuard } from "@waitron/payments/src/testing/lift-payment-guard.js";
 import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
+import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { parseTransactionsQuery } from "./find-bill-query.js";
 import { readFindTransactions } from "./find-bill-transactions.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
@@ -25,6 +26,8 @@ import {
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
+import { newDayCloseJob } from "./testing/day-close-job.js";
+import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import { chooseFullInvoice } from "./testing/full-invoice-give-back.js";
 import { issueOrderInvoice, printOrderForTest } from "./testing/issue-order.js";
 import { closeBillOnNextDay, managementPayments } from "./testing/later-sale-date-fixture.js";
@@ -178,7 +181,7 @@ async function advanceBesideACard(): Promise<PaidBill> {
   return { billId: party.tabId, payments: [payment] };
 }
 
-async function counterOrder(): Promise<PaidBill> {
+async function counterOrder(paid = "28.00"): Promise<PaidBill> {
   const billId = randomUUID();
   const { db, backend, clock, cfg, operatorId } = venue;
   const deps = { db, backend, clock, admission: testTradingAdmission() };
@@ -194,7 +197,7 @@ async function counterOrder(): Promise<PaidBill> {
   await issueOrderInvoice(deps, cfg, billId, operatorId);
   const edit = await inTx(venue, (tx) => readBillEditState(tx, billId));
   await placeOrder(deps, cfg, billId, operatorId, edit);
-  const payment = await takeContribution(venue, billId, "28.00");
+  const payment = await takeContribution(venue, billId, paid);
   expectOk(await fixture.reopenInPlace(venue, billId));
   await cancelDish(billId, 2);
   return { billId, payments: [payment] };
@@ -264,7 +267,7 @@ it.each<[string, () => Promise<PaidBill>, string, "refund" | "keep"]>([
   ["a bill issued when already overpaid", printedOverpaid, "5.00", "refund"],
   ["every dish cancelled after paying", everyDishCancelled, "15.00", "refund"],
   ["a card beside an advance", advanceBesideACard, "10.00", "keep"],
-  ["a Counter order, a dish cancelled", counterOrder, "8.00", "keep"],
+  ["a Counter order, a dish cancelled", () => counterOrder(), "8.00", "keep"],
 ])(
   "lists what an open bill with its receipt was overpaid from the next business day until settled: %s",
   async (_name, make, over, settle) => {
@@ -551,4 +554,122 @@ it("hides a printed bill copied by a restore while it is marked as a copy", asyn
   expect(await shown(billId)).toEqual(everywhere("9.00"));
   venue.db.run(sql`update working_orders set before_restore = 1 where id = ${billId}`);
   expect(await shown(billId)).toEqual(nowhere("9.00"));
+});
+
+const { dishMovedBetweenPaidBills } = dayCloseReopenedSteps(() => ({ venue }) as never);
+
+/** The day close of the 12th, an hour into the 13th; moves the clock there. */
+async function dayCloses() {
+  at("2027-01-13T05:00:00.000Z");
+  expect(await newDayCloseJob(venue, { at: new Date() }).pass()).toBeNull();
+}
+
+/** How each of the bill's reopenings closed, and how many corrections were filed. */
+const closes = (billId: string) => ({
+  how: venue.db
+    .all<{ how: string | null }>(
+      sql`select closed_how as how from bill_reopenings where working_order_id = ${billId}`,
+    )
+    .map(({ how }) => how),
+  filed: venue.db.all(sql`select c.id from sales c join sales s on s.id = c.corrects_sale_id
+    where s.working_order_id = ${billId}`).length,
+});
+
+/** A paid €30.00 card bill, reopened with €9.50 off. */
+async function paidThenCheaper(): Promise<PaidBill> {
+  const { tabId: billId, cardId } = await steps.settledCardBill();
+  await steps.reopenedWithDiscount(billId);
+  return { billId, payments: [cardId] };
+}
+
+async function finishedThenCheaper(): Promise<PaidBill> {
+  const bill = await steps.settledCardBill();
+  expectOk(await fixture.serve(venue, bill, bill.tabId));
+  await fixture.finishTable(venue, bill);
+  await steps.reopenedWithDiscount(bill.tabId);
+  return { billId: bill.tabId, payments: [bill.cardId] };
+}
+
+async function paidThenEmptied(): Promise<PaidBill> {
+  const { tabId: billId, cardId } = await steps.settledCardBill();
+  expectOk(await fixture.reopenInPlace(venue, billId));
+  await cancelDish(billId, 2);
+  await cancelDish(billId, 1);
+  return { billId, payments: [cardId] };
+}
+
+async function dishMovedToAnotherPaidBill(): Promise<PaidBill> {
+  const { from, paymentId } = await dishMovedBetweenPaidBills();
+  return { billId: from, payments: [paymentId] };
+}
+
+it.each<[string, () => Promise<PaidBill>, string, "refund" | "keep", string?]>([
+  ["a dish made cheaper", paidThenCheaper, "9.50", "refund"],
+  ["a dish made cheaper in a finished table", finishedThenCheaper, "9.50", "keep"],
+  ["a paid Counter order", () => counterOrder("30.00"), "10.00", "keep"],
+  ["every dish cancelled", paidThenEmptied, "30.00", "refund"],
+  ["closed on the way to another", dishMovedToAnotherPaidBill, "10.00", "refund", "split"],
+])(
+  "lists what a paid bill the day close closed was overpaid until settled: %s",
+  async (_name, make, over, settle, how = "day_close") => {
+    // Leaves out of the day close what earlier tests left reopened.
+    await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+    const { billId, payments } = await make();
+    await dayCloses();
+    expect(closes(billId)).toEqual({ how: [how], filed: 1 });
+
+    expect(await shown(billId)).toEqual(everywhere(over));
+
+    expectOk(
+      settle === "keep" ? await keepAsTip(billId, over) : await refund(billId, payments[0]!, over),
+    );
+    expect(await shown(billId)).toEqual(nowhere("0.00", settle === "keep" ? [over] : []));
+    expect(closes(billId)).toEqual({ how: [how], filed: 1 });
+  },
+);
+
+it.each(["refund", "keep"])(
+  "lists what a paid bill closed with Print was overpaid from the next business day until a %s settles it",
+  async (settle) => {
+    const { billId, payments } = await paidThenCheaper();
+    await steps.closeReopenedByPrint(billId);
+    expect(await shown(billId)).toEqual(nowhere("9.50"));
+    at("2027-01-13T03:59:00.000Z");
+    expect(await shown(billId)).toEqual(nowhere("9.50"));
+    at("2027-01-13T04:00:00.000Z");
+    expect(await shown(billId)).toEqual(everywhere("9.50"));
+    nextDay();
+    expectOk(await refund(billId, payments[0]!, "4.00"));
+    expect(await shown(billId)).toEqual(everywhere("5.50"));
+    expectOk(
+      settle === "keep"
+        ? await keepAsTip(billId, "5.50")
+        : await refund(billId, payments[0]!, "5.50"),
+    );
+    expect(await shown(billId)).toEqual(nowhere("0.00", settle === "keep" ? ["5.50"] : []));
+  },
+);
+
+it("lists a paid bill reopened and closed on a later day only from the day after that", async () => {
+  const { tabId: billId } = await steps.settledCardBill();
+  nextDay();
+  expectOk(await fixture.reopenInPlace(venue, billId, adminPin()));
+  expectOk(await steps.discountDish(billId, "Octopus", "9.50"));
+  await steps.closeReopenedByPrint(billId);
+  expect(await shown(billId)).toEqual(nowhere("9.50"));
+  at("2027-01-14T04:00:00.000Z");
+  expect(await shown(billId)).toEqual(everywhere("9.50"));
+});
+
+it("never lists a paid bill reopened and closed exactly paid", async () => {
+  await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+  const { tabId: byDayClose } = await steps.settledCardBill();
+  const { tabId: byHand } = await steps.settledCardBill();
+  for (const billId of [byDayClose, byHand]) expectOk(await fixture.reopenInPlace(venue, billId));
+  await steps.closeReopenedByPrint(byHand);
+  await dayCloses();
+  for (const billId of [byDayClose, byHand]) {
+    expect(closes(billId).how).not.toContain(null);
+    expect(await shown(billId)).toEqual(nowhere());
+  }
 });

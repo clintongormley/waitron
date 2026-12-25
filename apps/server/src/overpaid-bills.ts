@@ -12,7 +12,9 @@ import type { Transaction } from "@waitron/db";
 
 /** What each unsettled bill that has its receipt was paid over what it owes, in cents, from the
  * business day after the one it was opened on; money a day close set aside counts at once. Left out
- * while a card pays for its dishes on another open bill: if that fails, they come back to this one. */
+ * while a card pays for its dishes on another open bill: if that fails, they come back to this one.
+ * Also names, with no amount, each settled bill that was reopened before today: its extra may not
+ * have been set aside, and {@link overpaidRelation} works out a settled bill's itself. */
 export async function openExcess(tx: Transaction, clock: BusinessDayClock, now: Date) {
   const dayStartedAt = businessDayBounds(clock, businessDayAt(clock, now)).startAt;
   const { rows } = await tx.execute<{ bill: string }>(sql`
@@ -28,7 +30,15 @@ export async function openExcess(tx: Transaction, clock: BusinessDayClock, now: 
     tx,
     rows.map(({ bill }) => bill),
   );
-  return JSON.stringify([...money].map(([id, { owed }]) => ({ id, cents: -owed })));
+  const { rows: closedAgain } = await tx.execute<{ id: string }>(sql`
+    -- "cross" keeps SQLite from reading every settled bill first.
+    select distinct wo.id from bill_reopenings br
+    cross join working_orders wo on wo.id = br.working_order_id
+    where wo.status = 'settled' and br.reopened_at < ${dayStartedAt}`);
+  return JSON.stringify([
+    ...[...money].map(([id, { owed }]) => ({ id, cents: -owed })),
+    ...closedAgain,
+  ]);
 }
 
 export function overpaidRelation(open: string) {
