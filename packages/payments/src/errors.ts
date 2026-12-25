@@ -13,7 +13,6 @@ export type OrphanRemediation =
   | "claimed"
   | "auditOnly"
   | "workingOrderNotAbandoned"
-  | "stateNotCaptured"
   | "amountDrifted"
   /** An earlier sweep, or a concurrent one that won the race, already owns the reversal. */
   | "alreadyClaimed";

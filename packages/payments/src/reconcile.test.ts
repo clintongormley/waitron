@@ -66,7 +66,12 @@ function deps(report: FakeSettlementReport, reverse = recordingReverse().fn): Re
   };
 }
 
-async function capture(seeded: Seeded, paymentRef: string, externalRef: string, amount = "10.00") {
+async function capture(
+  seeded: Seeded,
+  paymentRef: string,
+  externalRef: string | undefined,
+  amount = "10.00",
+) {
   await withTransaction(suite.db, (tx) =>
     insertCapturedPayment(tx, {
       origin: deviceOrigin(seeded.deviceId),
@@ -373,6 +378,67 @@ describe("reconcilePayments", () => {
     });
   });
 
+  it("saves each charge with no local payment, and the payment its provider names", async () => {
+    const seeded = await seedWorkingOrder(suite.db, freshNif());
+    const result = await reconcilePayments(
+      {
+        ...deps(
+          new FakeSettlementReport([
+            settlement({
+              references: ["ext-named"],
+              hint: { workingOrderId: seeded.workingOrderId, paymentRef: "p-lost" },
+            }),
+            settlement({ references: ["ext-unknown"], amount: decimal("7.00") }),
+          ]),
+        ),
+        collectChargeAudit: true,
+      },
+      PERIOD,
+      NOW,
+    );
+    const settledAt = OLD_SETTLED.toISOString();
+    expect(result.chargeAudit).toEqual({
+      matches: [],
+      missingLocal: [
+        { references: ["ext-named"], amount: "10.00", settledAt, hintedPaymentRef: "p-lost" },
+        { references: ["ext-unknown"], amount: "7.00", settledAt, hintedPaymentRef: null },
+      ],
+    });
+  });
+
+  it("raises no missing-payment alert for a settlement the adapter will retry", async () => {
+    const seeded = await seedWorkingOrder(suite.db, freshNif());
+    const hinted = (paymentRef: string) =>
+      settlement({
+        references: [`ext-${paymentRef}`],
+        hint: { workingOrderId: seeded.workingOrderId, paymentRef },
+      });
+    const [lost, retried] = [hinted("lost"), hinted("retried")];
+    await reconcilePayments(
+      {
+        ...deps(new FakeSettlementReport([lost, retried])),
+        prepareOrphans: async () => ({ claimed: [], deferred: new Set([retried]) }),
+      },
+      PERIOD,
+      NOW,
+    );
+    const { rows } = parseParams<{ settlements: { paymentRef: string }[] }>(
+      await suite.db.execute<{ params: string }>(
+        sql`select params from incidents where code = 'payment.reconcile_missing_local'`,
+      ),
+    );
+    expect(rows.map(({ params }) => params.settlements.map((row) => row.paymentRef))).toEqual([
+      ["lost"],
+    ]);
+  });
+
+  it("reports an old capture that has no processor reference as unsettled", async () => {
+    const seeded = await seedWorkingOrder(suite.db, freshNif());
+    await capture(seeded, "p1", undefined);
+    const result = await reconcilePayments(deps(new FakeSettlementReport([])), PERIOD, NOW);
+    expect(result.unsettled).toMatchObject([{ paymentRef: "p1", references: [] }]);
+  });
+
   it("raises an incident for a missingLocal whose hint names a working order that does not exist", async () => {
     const result = await reconcilePayments(
       deps(
@@ -617,6 +683,24 @@ describe("orphan remediation", () => {
         },
       ],
     });
+  });
+
+  it("reports a reversal the processor has not confirmed as neither done nor failed", async () => {
+    const seeded = await seedWorkingOrder(suite.db, freshNif());
+    await capture(seeded, "p1", "ext-1");
+    await setOrderStatus(seeded, "abandoned");
+    const result = await reconcilePayments(
+      {
+        ...deps(new FakeSettlementReport([settlement()])),
+        reverse: async () => "unconfirmed",
+      },
+      PERIOD,
+      NOW,
+    );
+    expect(result.remediationUnconfirmed).toEqual(["p1"]);
+    expect(result.remediated).toBe(0);
+    expect(result.remediationFailures).toEqual([]);
+    expect(await openIncidentCodes()).toEqual(["payment.reconcile_orphan"]);
   });
 
   it("stamps the marker BEFORE calling reverse, never after", async () => {
