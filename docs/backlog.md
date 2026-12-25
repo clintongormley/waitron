@@ -1023,8 +1023,8 @@ Not in any track until the standalone primary is done.
   When staff or a guest try a card refund and SumUp already shows the whole payment returned, Waitron
   sends nothing and from then on refuses cash for that payment; before that it still pays cash.
   Still open: who corrects the sale if the old box never returns (the owner's choice), a payment
-  SumUp shows partly returned, cash on a bill that has no receipt yet, and Find a bill, which still says
-  the money is left to refund (words in the
+  SumUp shows partly returned, the Dashboard, which refuses that cash without saying why, and Find a
+  bill, which still says the money is left to refund (words in the
   [plan](superpowers/plans/2026-12-25-a1342-refund-already-returned.md#what-stays-open)).
   Sale lines, reprints and real-box qualification remain open, and two
   boxes' corrections of one receipt can still be refused or misnamed when the earlier box's arrives last.

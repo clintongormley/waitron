@@ -3891,6 +3891,27 @@ describe("an open refund SumUp already made", () => {
     );
   });
 
+  it("asks for only the cash payment's money when the other cards hold nothing more", async () => {
+    const open: InvoiceCorrectionView = {
+      ...OPEN,
+      gross: "25.00",
+      moneyBack: "10.00",
+      left: "15.00",
+    };
+    const { el, api } = await mount(
+      open,
+      returnedApi(open, [
+        { ...CASH_ROW, appliedRemaining: "10.00" },
+        GONE,
+        { ...CARD_ROW, tenderId: "card-2", appliedRemaining: "0.00" },
+      ]),
+    );
+    expect(refundLabel(el)).toBe("Refund €10.00");
+    press(el, "cash");
+    await vi.waitFor(() => expect(api.giveInvoiceCorrectionCash).toHaveBeenCalledOnce());
+    expect(api.giveInvoiceCorrectionCash.mock.calls[0]![1]).toMatchObject({ amount: "10.00" });
+  });
+
   it("does not call the returned money left to refund above the main button", async () => {
     const { el } = await mount(
       RETURNED,

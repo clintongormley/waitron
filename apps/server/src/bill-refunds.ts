@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { correctionPaymentSales } from "./correction-payments.js";
 import { type CorrectionRead, refuseWhileCorrectionOpen } from "./invoice-correction-legs.js";
 import { openReopenedAdvanceCorrection } from "./reopened-advance-correction.js";
-import { failedRefundReturned, usedByPayment } from "./closed-bill-money.js";
+import { failedRefundReturned, paymentReturned, usedByPayment } from "./closed-bill-money.js";
 import { remainingKeptTip } from "./kept-tip-shares.js";
 import {
   checkBillActor,
@@ -621,6 +621,9 @@ export async function refundPayment(
         if (connected || cashInstead) {
           if (provided === undefined || (connected && provider?.sendRefund === undefined))
             throw new AppError("bill.refund_unsupported", { paymentId });
+          const { provider: paidBy, paymentRef } = provided;
+          const money = cashInstead && paymentReturned(tx, paidBy, paymentRef);
+          if (money) throw new AppError("tender.refunded_elsewhere", { money });
           await assertReversible(tx, {
             provider: provided.provider,
             paymentRef: provided.paymentRef,

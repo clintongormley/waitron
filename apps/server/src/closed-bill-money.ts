@@ -234,29 +234,34 @@ export function emergencyRefundTenders(tx: Transaction, saleIds: string[]) {
   );
 }
 
-/** What the provider showed returned beyond this box's own card refunds, or null, over the payments
- * whose mark `of` picks. The mark is a card refund not sent because the provider already listed the
- * whole payment as returned. One lasts for good: a later failure does not say whether the provider
- * was read, and allowing cash again by mistake would pay the guest twice. */
-const returnedSql = (of: SQL) => sql`(select nullif(sum(p.amount - coalesce((
-      select sum(r.applied_amount + r.tip_amount) from refunds r where r.state = 'completed'
-        and r.provider = p.provider and r.provider_payment_ref = p.payment_ref), 0)), 0)
-    from payments p where (p.provider, p.payment_ref) in (
-      select seen.provider, seen.provider_payment_ref from refunds seen
-      where seen.state = 'failed' and seen.provider_status = 'completed' and ${of}))`;
+/** The marks `of` picks, each a card refund not sent because the provider already listed the whole
+ * payment as returned. One lasts for good: a later failure does not say whether the provider was
+ * read, and allowing cash again by mistake would pay the guest twice. */
+const marksSql = (of: SQL) => sql`select seen.provider, seen.provider_payment_ref from refunds seen
+    where seen.state = 'failed' and seen.provider_status = 'completed' and ${of}`;
 /** The marks of the tenders `which` picks, and of the bill payments they came from. */
 const onTenders = (which: SQL) => sql`exists (select 1 from tenders paid where (${which})
     and (seen.tender_id = paid.id or seen.bill_payment_id = paid.bill_payment_id))`;
 
+/** What the provider showed returned beyond this box's own card refunds, in cents, or null, over
+ * the marked payments. Without the payments module there is no `payments` table, and no mark. */
+function returnedCents(tx: Transaction, of: SQL) {
+  if (!tx.get(marksSql(of))) return null;
+  return tx.get<{ cents: number | null }>(sql`select nullif(sum(p.amount - coalesce((
+      select sum(r.applied_amount + r.tip_amount) from refunds r where r.state = 'completed'
+        and r.provider = p.provider and r.provider_payment_ref = p.payment_ref), 0)), 0) as cents
+    from payments p where (p.provider, p.payment_ref) in (${marksSql(of)})`)!.cents;
+}
 function returnedOf(tx: Transaction, of: SQL) {
-  const { cents } = tx.get<{ cents: number | null }>(sql`select ${returnedSql(of)} as cents`)!;
+  const cents = returnedCents(tx, of);
   return cents === null ? undefined : centsToDecimal(cents);
 }
 export const returnedElsewhere = (tx: Transaction, which: SQL) => returnedOf(tx, onTenders(which));
+export const paymentReturned = (tx: Transaction, provider: string | null, ref: string | null) =>
+  returnedOf(tx, sql`(seen.provider, seen.provider_payment_ref) = (${provider}, ${ref})`);
 export function failedRefundReturned(tx: Transaction, refund: RefundRow) {
-  const { provider, providerPaymentRef: ref } = refund;
-  const same = sql`(seen.provider, seen.provider_payment_ref) = (${provider}, ${ref})`;
-  const returned = refund.state === "failed" && returnedOf(tx, same);
+  const { state, provider, providerPaymentRef } = refund;
+  const returned = state === "failed" && paymentReturned(tx, provider, providerPaymentRef);
   return returned ? { returned } : {};
 }
 
@@ -367,21 +372,25 @@ export function excessRefunds(tx: Transaction) {
 // A late payment belongs to the bill, not to the tender frozen at settlement.
 // Cancellation and its refund share one reading. The clock may move before the failure arrives.
 export function collectionRefundsOwed(tx: Transaction, orderId?: string) {
-  return tx.all<{
+  const rows = tx.all<{
     orderId: string;
     orderNumber: number;
     since: string;
     owed: number;
-    returned: number | null;
+    tenderId: string;
   }>(sql`
     select o.id as orderId, o.order_number as orderNumber,
       min(r.failed_at) filter (where r.created_at = c.cancelled_at) as since,
       t.amount - sum(case when r.state = 'completed' then r.applied_amount + r.tip_amount else 0 end) as owed,
-      ${returnedSql(onTenders(sql`paid.id = t.id`))} as returned
+      t.id as tenderId
     from collection_schedule c join working_orders o on o.id = c.order_id
     join sales s on s.working_order_id = o.id join tenders t on t.sale_id = s.id
     join refunds r on r.tender_id = t.id
     where c.cancelled_at is not null
       ${orderId === undefined ? sql`` : sql`and c.order_id = ${orderId}`}
     group by t.id having since is not null and owed > 0`);
+  return rows.map(({ tenderId, ...row }) => ({
+    ...row,
+    returned: returnedCents(tx, onTenders(sql`paid.id = ${tenderId}`)),
+  }));
 }

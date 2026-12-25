@@ -246,6 +246,20 @@ it("sends the same choice with every part of a Cash refund", async () => {
   expect(receipts()).toEqual(Array(2).fill(toEva));
 });
 
+it("says what SumUp already refunded when the box refuses Cash for it", async () => {
+  const { el } = await openApp({
+    refundBillPayment: () => {
+      throw { code: "tender.refunded_elsewhere", money: "8.00", status: 409 };
+    },
+  });
+  await openRefund(el);
+  await expect.poll(() => address(el)).not.toBeNull();
+  await pressRefund(el);
+  const said = () =>
+    inSheet<HTMLElementTagNameMap["wt-form-actions"]>(el, "wt-form-actions")?.error;
+  await expect.poll(said).toBe("SumUp shows €8.00 already refunded.");
+});
+
 it("resends the same refund under a corrected address after a lost answer", async () => {
   let offline = true;
   const { el } = await openApp({

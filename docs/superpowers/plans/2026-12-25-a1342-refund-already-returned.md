@@ -4,7 +4,7 @@
 
 **The watcher then approved "Mark handled" in the same pull request, up to 185 added product lines.** It is [Task 3](#task-3-mark-handled-as-built).
 
-**On 25 December at 07:05 the watcher approved the till's words and the amber alert, up to 240 added product lines for the whole branch, raised to 255 at 07:43 for the two-card cash fix and to 280 at 09:33.** They are [Task 4](#task-4-the-till-says-the-same-and-the-alert-is-amber).
+**On 25 December at 07:05 the watcher approved the till's words and the amber alert, up to 240 added product lines for the whole branch, raised to 255 at 07:43 for the two-card cash fix, to 280 at 09:33, and to 300 at 09:43 for the second money read's three fixes.** They are [Task 4](#task-4-the-till-says-the-same-and-the-alert-is-amber).
 
 **Example.** Order 12, €25.00, paid online and cancelled. SumUp has already returned the €25.00, through the old box before an emergency switch or through SumUp's own app. Today this box says "€25.00 left to refund", and staff can pay the guest a second time in cash.
 
@@ -84,13 +84,16 @@ if (request.cashInstead && returnedElsewhere(tx, tenderId))
 
 Task 4 keeps this check in the same place and changes only the code it answers, to `tender.refunded_elsewhere`.
 
-Every way to pay a closed sale's card payment back in cash goes through this function:
+A second refusal, with the same code, is in the bill's own refund (`bill-refunds.ts`), for money that no receipt's payment holds: a bill with no receipt yet, and money paid on top of a closed bill. Before the second money read this plan wrongly said that every way to pay a closed sale's card payment back in cash went through `reserveTenderRefund`.
+
+The callers:
 
 | Caller | Result on a marked payment |
 |---|---|
 | Cash on the guest's open request (`invoice-correction-cash.ts`) | Refused, no drawer opening, no correction (ran) |
 | Refund window (`give-back.ts`) | Refused; its new correction is undone in the same transaction (ran) |
-| Refund on the bill (`bill-refunds.ts`) | Refused (ran). This route answers 400, not 409, for `tender.refund_unavailable`. Main's tests expect that; leave it. Task 4's new code answers 409 here |
+| Refund on the bill (`bill-refunds.ts`), of money on its receipt | Refused through `reserveTenderRefund` (ran). This route answers 400, not 409, for `tender.refund_unavailable`. Main's tests expect that; leave it. Task 4's new code answers 409 here |
+| Refund on the bill, with no receipt yet, or of money paid on top of a closed bill (`insertRefundReservation`) | Refused by the bill's own check, 409, from the till and from the Dashboard; nothing saved, no drawer opening (ran). On an open bill, Card still asks SumUp and cash for another payment is still paid (ran) |
 | Guest cancel, staff cancel | Never cash. Guest cancel only uses the card; staff cancel refuses `cashInstead` |
 
 - **Same request sent twice:** cash paid before the mark is answered again with its first result, and the drawer does not open again (ran). A refused request saved nothing, so its repeat is refused too.
@@ -265,9 +268,9 @@ The till never works it out. The box tells it, every time it answers:
 
 **Files, in `apps/server/src`:** `closed-bill-money.ts`, `tender-refund-reservation.ts`, `errors.ts`, `give-back-press.ts`, `invoice-corrections.ts`, `tender-refund-api.ts`, `tender-refund-sends.ts`, `tender-refunds.ts`, `tender-refund-types.ts`, `bill-refunds.ts`, `bill-balance.ts`, `bill-refund-alerts.ts`, and one status line in `till-api-errors.ts`, whose list the other two routes already include.
 
-One piece of SQL, `returnedSql` in `closed-bill-money.ts`, gives the marked amount to the alert, the guest and the till. It replaces `seenReturnedSql` and the `case` in `collectionRefundsOwed`. It adds up the marked payments, takes off this box's completed card refunds of them, and gives null for nothing.
+One function, `returnedCents` in `closed-bill-money.ts`, gives the marked amount to the alert, the guest and the till. It replaces `seenReturnedSql` and the `case` in `collectionRefundsOwed`. It looks for a mark in `refunds` first and reads `payments` only when there is one: a database without the payments module has no `payments` table. `collectionRefundsOwed` asks it once per order. It adds up the marked payments, takes off this box's completed card refunds of them, and gives null for nothing.
 
-Two exports read it: `returnedElsewhere(tx, tenders)` for Cash and for the open refund (the sale's own payments and those its refunds used), and `failedRefundReturned(tx, refund)` for a failed refund, by its provider and payment. Keep the comment that one mark lasts for good. `readRefundableTenders` asks only on a sale with card payments: a database without the payments module has no `payments` table.
+Three exports read it: `returnedElsewhere(tx, tenders)` for Cash and for the open refund (the sale's own payments and those its refunds used); `paymentReturned(tx, provider, reference)` for Cash on the bill's own refund; and `failedRefundReturned(tx, refund)` for a failed refund, by its provider and payment. Keep the comment that one mark lasts for good. `readRefundableTenders` asks only for a payment with a card record.
 
 **Amber:** `severity: "error"` becomes `"warning"` in `raiseCollectionReturned`.
 
@@ -363,11 +366,19 @@ Design rule change: DESIGN.md line 2961, after "…and the card is chosen.": On 
 
 ### Size
 
-As built, the branch adds 278 product lines (tests, documents and the guide not counted). The watcher allowed 280.
+As built, the branch adds 290 product lines (tests, documents and the guide not counted). The watcher allowed 300.
 
 **Find a bill does not fit** and goes in a second small pull request, as the watcher allowed. See "What stays open".
 
-**Ran on the scratch build:** both product typechecks, lint, the three root checks above; on the server `collection-view`, `tender-refund-reservation`, `tender-refunds`, `bill-payments-loop`, `bill-refunds.card`, `tender-refund-api`, `invoice-correction-api`, `invoice-corrections`, `give-back-api` and `give-back`; the till's five refund files and `src/i18n`. **Not run:** Check again finding the return, Card after a refused Cash, a cancelled order reopened as an open refund, the deletions, and the pictures.
+**Ran on the finished code:** both product typechecks, and lint and formatting on the files of the last change; the root checks for alert codes, error codes, English only and file size; on the server, every bill refund, tender refund, Give money back and correction test file, with the collection, bill payment loop, overpaid bill, alert and returned-record files; the till's bill window, open refund, refund receipt and error-code files; the fiscal write-path and inmutabilidad files, unedited. Each line of the last change was removed or altered in turn, and a test failed each time.
+
+**The three fixes from the second money read:**
+
+- a cash refund and the bill alerts on a box without the payments tables (`invoice-corrections.payments-off.test.ts`);
+- Cash on the bill's own refund, refused for a returned payment (`bill-refunds.card.test.ts`), and the till's words for it (`bill-refund-receipt.test.ts`);
+- an open refund paid by 10.00 in cash and two cards of 10.00, one returned: the till asks for 10.00, not 15.00 (`give-back-under-way.test.ts`).
+
+**Not run:** SumUp itself, whole package suites, and the till against a real box.
 
 ## What stays open
 
@@ -391,7 +402,8 @@ As built, the branch adds 278 product lines (tests, documents and the guide not 
 - **A refund SumUp later says failed:** the mark stays, so Cash is refused for good and the guest's page still says the money went back to the card, though the guest has nothing. Card still asks SumUp afresh (ran). Not known whether SumUp ever does this.
 - **A bill closed €9.50 overpaid whose whole payment was returned in SumUp's app:** Card sends nothing, Cash is refused and Finish table refuses. The way out is **Keep as tip**, which records a €9.50 tip nobody gave (ran).
 - **The same €9.50 on cards of 25.00 and 5.00, the 25.00 returned:** Cash gives back at most the 5.00 of the other card, then refuses, and the bill stays €4.50 overpaid (ran). The box still counts the €9.50 as owed, although the 25.00 may already have covered it.
-- **A bill still open, with no receipt:** Waitron stops the second card refund there too, but Cash is not refused. That refund does not go through `reserveTenderRefund` (`bill-refunds.ts:611`, read).
+- **Money paid on top of a closed bill, spread over several cards, one of them returned:** Cash on the bill's own refund starts with the first payment, so when that one is the returned one the whole press is refused, though another card still holds money. Card still works for the others. From the till, a returned payment that comes second is refused after the first part was paid (both read).
+- **The Dashboard has no words of its own for this refusal.** It shows its general sentence for a failed request, not "SumUp shows €8.00 already refunded." (read). The drawer stays shut.
 - **Only part returned:** SumUp shows 10.00 of 25.00. The alert still says €25.00 left (ran).
 - **The guest's request stays open** on this box after the old box's correction arrives, until staff close it (ran; the same today).
 - **Not tested with the real SumUp:** a second full refund, and a refund made in its app.
@@ -400,7 +412,7 @@ As built, the branch adds 278 product lines (tests, documents and the guide not 
 
 Task 2 already made this edit; Task 4b adds the last point, about Find a bill. In `docs/backlog.md`, entry **A1342**, replace the text from "After an emergency switch, a guest cancellation" to "`provider.ts:765`." with:
 
-> When staff or a guest try a card refund and SumUp already shows the whole payment returned, Waitron sends nothing and from then on refuses cash for that payment; before that it still pays cash. Still open: who corrects the sale if the old box never returns (the owner's choice), a payment SumUp shows partly returned, cash on a bill that has no receipt yet, and Find a bill, which still says the money is left to refund (words in the [plan](superpowers/plans/2026-12-25-a1342-refund-already-returned.md#what-stays-open)).
+> When staff or a guest try a card refund and SumUp already shows the whole payment returned, Waitron sends nothing and from then on refuses cash for that payment; before that it still pays cash. Still open: who corrects the sale if the old box never returns (the owner's choice), a payment SumUp shows partly returned, the Dashboard, which refuses the cash without saying why, and Find a bill, which still says the money is left to refund (words in the [plan](superpowers/plans/2026-12-25-a1342-refund-already-returned.md#what-stays-open)).
 
 Leave the rest of the entry.
 
@@ -410,57 +422,68 @@ One pull request. It changes refund files, so it goes to the owner's desk, not t
 
 ```
 Land-check:
-product: 260-280
-tests: 1320-1370
+product: 290
+tests: 1568
 files:
-- apps/server/src/bill-refund-alerts.ts
-- apps/server/src/bill-refunds*.ts
+- apps/dashboard/src/dashboard-app.test.ts
+- apps/dashboard/src/i18n/alert-messages.ts
+- apps/dashboard/src/i18n/alerts.test.ts
+- apps/dashboard/src/widgets/alert-format.ts
 - apps/server/src/bill-balance.ts
+- apps/server/src/bill-payments-loop.test.ts
+- apps/server/src/bill-refund-alerts.ts
+- apps/server/src/bill-refunds.card.test.ts
+- apps/server/src/bill-refunds.ts
+- apps/server/src/closed-bill-money.ts
+- apps/server/src/collection-cancel-guest.ts
+- apps/server/src/collection-view.test.ts
+- apps/server/src/collection-view.ts
+- apps/server/src/errors.ts
 - apps/server/src/give-back-advances.test.ts
-- apps/server/src/give-back-api.ts
 - apps/server/src/give-back-overpaid-close.test.ts
 - apps/server/src/give-back-press.ts
 - apps/server/src/give-back-read.ts
-- apps/server/src/invoice-correction-api.ts
+- apps/server/src/guide/ca-ES-valencia/table-service.md
+- apps/server/src/guide/ca/table-service.md
+- apps/server/src/guide/en/table-service.md
+- apps/server/src/guide/es/table-service.md
+- apps/server/src/guide/gl/table-service.md
+- apps/server/src/invoice-corrections.payments-off.test.ts
 - apps/server/src/invoice-corrections.ts
-- apps/server/src/till-api-errors.ts
+- apps/server/src/overpaid-bill-alert.ts
 - apps/server/src/tender-refund-api.ts
 - apps/server/src/tender-refund-balance.ts
+- apps/server/src/tender-refund-recovery.ts
+- apps/server/src/tender-refund-reservation.test.ts
+- apps/server/src/tender-refund-reservation.ts
+- apps/server/src/tender-refund-sends.ts
 - apps/server/src/tender-refund-types.ts
+- apps/server/src/tender-refunds.test.ts
 - apps/server/src/tender-refunds.ts
+- apps/server/src/till-api-errors.ts
 - apps/till/src/api/invoice-correction-types.ts
 - apps/till/src/api/payments-api.ts
 - apps/till/src/api/tender-refund-types.ts
-- apps/till/src/i18n/codes*.ts
+- apps/till/src/i18n/codes.test.ts
+- apps/till/src/i18n/codes.ts
 - apps/till/src/i18n/strings.ts
 - apps/till/src/i18n/strings/corrections.ts
 - apps/till/src/i18n/strings/find-bill-gl.ts
 - apps/till/src/i18n/t.ts
+- apps/till/src/screens/bill-refund-receipt.test.ts
 - apps/till/src/screens/refund-outcome.ts
-- apps/till/src/state/give-back*.ts
-- apps/till/src/widgets/give-back-dialog.test.ts
-- apps/till/src/widgets/give-back-result*.ts
-- apps/till/src/widgets/give-back-steps.ts
-- apps/till/src/widgets/give-back-under-way*.ts
-- apps/till/src/widgets/payment-taken.ts
+- apps/till/src/state/give-back.test.ts
+- apps/till/src/state/give-back.ts
 - apps/till/src/widgets/bill-pay-dialog.test.ts
-- apps/server/src/tender-refund-sends.ts
-- apps/server/src/tender-refund-recovery.ts
-- apps/server/src/tender-refund-reservation*.ts
-- apps/server/src/tender-refunds.test.ts
-- apps/server/src/closed-bill-money.ts
-- apps/server/src/collection-cancel-guest.ts
-- apps/server/src/collection-view*.ts
-- apps/server/src/errors.ts
-- apps/server/src/overpaid-bill-alert.ts
-- apps/server/src/bill-payments-loop.test.ts
-- apps/dashboard/src/dashboard-app.test.ts
-- apps/dashboard/src/i18n/alert*.ts
-- apps/dashboard/src/widgets/alert-format.ts
-- packages/db/src/alerts*.ts
-- apps/server/src/guide/*/table-service.md
+- apps/till/src/widgets/give-back-dialog.test.ts
+- apps/till/src/widgets/give-back-result.test.ts
+- apps/till/src/widgets/give-back-result.ts
+- apps/till/src/widgets/give-back-steps.ts
+- apps/till/src/widgets/give-back-under-way.test.ts
+- apps/till/src/widgets/give-back-under-way.ts
+- apps/till/src/widgets/payment-taken.ts
 - docs/backlog.md
-- docs/superpowers/plans/*a1342*
+- docs/superpowers/plans/2026-12-25-a1342-refund-already-returned.md
+- packages/db/src/alerts.test.ts
+- packages/db/src/alerts.ts
 ```
-
-The scratch build of tasks 1 and 2 added 69 server lines, before the alert's words. With it, 748 existing tests passed in 8 refund, payment, alert and return files.

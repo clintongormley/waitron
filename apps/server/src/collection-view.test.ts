@@ -1009,6 +1009,24 @@ it("alerts when the order is cancelled after its payment was seen returned", asy
   expect((await cancelling.says()).alerts).toEqual([returnedAlert(id, "25.00")]);
 });
 
+it("keeps an ordinary failure's alert beside another order's return", async () => {
+  const returned = await paidThroughSumUp();
+  returned.outside("25.00");
+  await returned.box().cancel();
+  const declined = await paidThroughSumUp();
+  declined.client.scriptNextSendRefund({ httpStatus: 409 });
+  await declined.box().cancel();
+  const { alerts } = await declined.box().says();
+  expect(alerts).toHaveLength(2);
+  expect(alerts).toContainEqual(returnedAlert(returned.id, "25.00"));
+  expect(alerts).toContainEqual(
+    expect.objectContaining({
+      code: "bill.collection_refund_owed",
+      params: expect.objectContaining({ orderId: declined.id, amount: "25.00" }),
+    }),
+  );
+});
+
 it("saves neither the return nor its alert when the alert cannot be saved", async () => {
   const { db } = lunch.venue;
   const { key, box, outside } = await paidThroughSumUp();
