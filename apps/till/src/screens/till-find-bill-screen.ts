@@ -462,7 +462,7 @@ export class TillFindBillScreen extends LitElement {
     const last = Math.max(page, through);
     try {
       for (let next = page; next <= last; next++) {
-        const result = await this.#readPage(next, controller.signal);
+        const result = await this.#readPage(next, this.answeredAnyDate, controller.signal);
         if (generation !== this.#generation || !this.active || !this.isConnected) return;
         this.#take(result, next, more || next > page ? this.rows : []);
         if ((next + 1) * result.pageSize >= result.total) break;
@@ -499,7 +499,11 @@ export class TillFindBillScreen extends LitElement {
     const read: { result: TransactionsPage; page: number }[] = [];
     try {
       for (let page = 0; page <= refresh.through; page++) {
-        const result = await this.#readPage(page, controller.signal);
+        const result = await this.#readPage(
+          page,
+          read[0]?.result.dates === null,
+          controller.signal,
+        );
         if (generation !== this.#generation || !this.active || !this.isConnected) return;
         read.push({ result, page });
         if ((page + 1) * result.pageSize >= result.total) break;
@@ -536,13 +540,19 @@ export class TillFindBillScreen extends LitElement {
     button.scrollIntoView({ block: "center" });
     if (document.activeElement === document.body) button.focus({ preventScroll: true });
   }
-  #readPage(page: number, signal: AbortSignal) {
+  /** `anyDate` says what page 0 covered: the box can start or stop answering `unchosen` for every
+   * date between two pages, and a later page must stay on page 0's range. */
+  #readPage(page: number, anyDate: boolean, signal: AbortSignal) {
+    let dates = this.dates;
+    if (dates.preset === "unchosen") {
+      if (!this.#searching) dates = { preset: "today" };
+      else if (page > 0) dates = { preset: anyDate ? "any" : "today" };
+    }
     return this.api.listTransactions(
       {
         q: this.search,
         page,
-        dates:
-          this.dates.preset === "unchosen" && !this.#searching ? { preset: "today" } : this.dates,
+        dates,
         ...(this.staffId === undefined ? {} : { staffId: this.staffId }),
         ...(this.kind === "any" ? {} : { type: this.kind }),
       },

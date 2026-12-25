@@ -146,7 +146,7 @@ export type TransactionsPage = FindBillPage<TransactionRow> & {
   more?: true;
 };
 
-/** Where an invoice's sale was, as Find a bill's list of sales names it. */
+/** Where an invoice's sale was. */
 export type SalePlace = Pick<
   TransactionRow,
   "tableName" | "orderNumber" | "zoneName" | "customerName"

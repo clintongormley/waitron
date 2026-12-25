@@ -42,15 +42,18 @@ function rowTime(issuedAt: string, timeZone: string): string {
   return formatRecentDate(day, currentLocale(), { now, timeZone });
 }
 
-/** Whether the row's date column shows a day instead of a time; a kept tip has no such column. */
+export const isVenueToday = (at: Date, timeZone: string) =>
+  calendarDateKey(at, timeZone) === calendarDateKey(new Date(), timeZone);
+
+/** Whether the row's date column shows a day instead of a time; a kept tip or an
+ * overpaid bill has no such column. */
 export function showsAnotherDay(row: TransactionRow, timeZone: string): boolean {
   if (row.type === "tip" || row.type === "overpaid") return false;
-  return (
-    calendarDateKey(new Date(row.issuedAt), timeZone) !== calendarDateKey(new Date(), timeZone)
-  );
+  return !isVenueToday(new Date(row.issuedAt), timeZone);
 }
 
-/** Where a sale was, as the list of sales names it; null when it names nowhere. */
+/** Where a sale was: its bill's name or tables, else its order number, else its customer;
+ * null when it names nowhere. */
 export function placeName(row: SalePlace): string | null {
   if (row.tableName) return row.tableName;
   if (row.orderNumber !== null)
@@ -111,14 +114,10 @@ function detail(row: TransactionRow, shownPlace: string): string {
     row.type === "full-cancellation" ||
     row.type === "full-replacement";
   const customer = invoice && row.customerName !== shownPlace ? row.customerName : null;
-  const rest = customer || ways(row);
   const guest = row.guestName;
-  return !guest ||
-    guest === rest ||
-    shownPlace.split(" · ").includes(guest) ||
-    (customer && holdsName(customer, guest))
-    ? rest
-    : [guest, rest].filter(Boolean).join(" · ");
+  const said =
+    guest && (shownPlace.split(" · ").includes(guest) || (customer && holdsName(customer, guest)));
+  return [said ? null : guest, customer || ways(row)].filter(Boolean).join(" · ");
 }
 
 function receiptNumber(number: string) {
@@ -198,9 +197,6 @@ export function findBillRow(
 }
 
 export const findBillRowStyles = css`
-  [data-transactions] {
-    --find-bill-date-size: calc(var(--wt-space-6) + var(--wt-space-4));
-  }
   [data-transactions][data-other-days] {
     --find-bill-date-size: minmax(
       calc(var(--wt-space-6) + var(--wt-space-4)),
@@ -210,7 +206,7 @@ export const findBillRowStyles = css`
   .sale {
     display: grid;
     grid-template-columns:
-      var(--find-bill-date-size)
+      var(--find-bill-date-size, calc(var(--wt-space-6) + var(--wt-space-4)))
       minmax(calc(3 * var(--wt-space-6)), 1fr)
       auto;
     column-gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);

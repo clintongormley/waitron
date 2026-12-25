@@ -2,7 +2,6 @@ import { css, html, type TemplateResult } from "lit";
 import { ifDefined } from "lit/directives/if-defined.js";
 import {
   addDecimal,
-  calendarDateKey,
   decimal,
   formatAbsoluteDate,
   formatMoney,
@@ -16,7 +15,7 @@ import type {
 } from "../api/invoice-correction-types.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import { placeName } from "./find-bill-row.js";
+import { isVenueToday, placeName } from "./find-bill-row.js";
 import { menuSheetSectionHeadingStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
@@ -171,9 +170,6 @@ export function findBillPageRow(options: { failed: boolean; loading: boolean; re
     ${t(options.failed ? "find_page.retry" : "find_page.show_more")}
   </button>`;
 }
-
-const isVenueToday = (at: Date, timeZone: string) =>
-  calendarDateKey(at, timeZone) === calendarDateKey(new Date(), timeZone);
 
 /** A bill's strip line puts the amount before the state, so a wrapped line never splits it. */
 export function billLines(
