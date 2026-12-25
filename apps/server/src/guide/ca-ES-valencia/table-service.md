@@ -330,10 +330,20 @@ Si **Local** perd la connexió amb el servidor, tria **Torna-ho a provar** per a
 ## Busca un compte o tiquet {#find-a-bill}
 
 Obri **Busca un compte o tiquet** des de **Més** (☰).
-**Busca un compte o tiquet** mostra les vendes acabades, de la més recent a la més antiga. Usa el camp de busca de dalt per a buscar un
-número, una taula, un nom, les últimes xifres d’una targeta o un import, com ara 80,52. S’obri amb les vendes de hui: per a una d’anterior, tria els dies
-amb el botó de davall de la busca. Tria **Qualsevol data** o tria **Des de / Fins a** i introduïx les dos
-dates. Els botons del costat mostren les vendes d’una
+**Busca un compte o tiquet** mostra les vendes acabades, de la més recent a la més antiga, i s’obri amb les
+de hui. En el camp de busca de dalt pots escriure el nom, el telèfon o el correu d’un client, una taula, un
+número de comanda, de tiquet o de factura, les quatre últimes xifres d’una targeta o un import, com ara
+80,52. També servixen el nom i el telèfon d’una reserva.
+
+Quan escrius, es busca en totes les dates i el botó de davall de la busca indica **Qualsevol data**. Per a
+buscar només en uns dies concrets, tria’ls amb este botó o tria **Des de / Fins a** i introduïx les dos
+dates. La teua tria es manté quan escrius. Just després d’arrencar el servidor, és possible que només es
+busque en les vendes de hui. En eixe cas, el botó indica **Hui**.
+
+Un número troba primer la comanda, el tiquet o la factura amb eixe número exacte. Si escrius dos xifres o
+més, també troba els números més llargs que comencen així: 118 troba la comanda 1187.
+
+Els altres botons de davall de la busca mostren les vendes d’una
 persona o d’un tipus, com ara les devolucions. Damunt de les vendes, una franja compta els comptes de clients que se n’han anat
 sense pagar i les comandes del Taulell encara sense acabar: toca-la i tria’n una per a obrir-la. Les devolucions encara
 sense acabar, i les devolucions amb targeta que encara esperen la companyia de la targeta, estan en una franja pròpia damunt

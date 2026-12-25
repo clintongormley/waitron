@@ -345,12 +345,21 @@ Si **Local** pierde la conexión con el servidor, pulsa **Reintentar** para volv
 ## Buscar cuenta o ticket {#find-a-bill}
 
 Abre **Buscar cuenta o ticket** desde **Más** (☰).
-**Buscar cuenta o ticket** muestra las ventas terminadas, de la más reciente a la más antigua. Usa el campo
-de búsqueda de arriba para buscar por número, mesa, nombre, últimas cifras de una tarjeta o un importe, como 80,52. Se abre con las ventas
-de hoy. Para una anterior, abre el botón debajo de la búsqueda. Elige **Cualquier fecha** o
-**Desde / Hasta** e introduce ambas fechas. Los botones de
-al lado muestran las ventas de una persona o de un tipo, como
-las devoluciones. Encima de las ventas, una franja cuenta las cuentas de clientes que se fueron sin
+**Buscar cuenta o ticket** muestra las ventas terminadas, de la más reciente a la más antigua, y se abre
+con las de hoy. En el campo de búsqueda de arriba puedes escribir el nombre, el teléfono o el correo de
+un cliente, una mesa, un número de pedido, de ticket o de factura, las cuatro últimas cifras de una
+tarjeta o un importe, como 80,52. También sirven el nombre y el teléfono de una reserva.
+
+Al escribir, se busca en todas las fechas y el botón debajo de la búsqueda indica **Cualquier fecha**.
+Para buscar solo en ciertos días, elígelos con ese botón o elige **Desde / Hasta** e introduce ambas
+fechas. Tu elección se mantiene al escribir. Justo después de arrancar el servidor, es posible que solo
+se busque en las ventas de hoy. En ese caso, el botón indica **Hoy**.
+
+Un número encuentra primero el pedido, el ticket o la factura con ese número exacto. Si escribes dos
+cifras o más, también encuentra los números más largos que empiezan por ellas: 118 encuentra el pedido 1187.
+
+Los otros botones debajo de la búsqueda muestran las ventas de una persona o de un tipo, como las
+devoluciones. Encima de las ventas, una franja cuenta las cuentas de clientes que se fueron sin
 pagar y los pedidos de mostrador aún sin terminar: tócala y elige uno para abrirlo. Las devoluciones
 aún sin terminar, y las devoluciones a tarjeta que aún esperan a la compañía de la tarjeta, están en
 una franja propia encima de ella, de la más antigua a la más reciente, sean del día que sean: tócala y elige una para continuar.

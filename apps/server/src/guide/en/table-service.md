@@ -329,11 +329,19 @@ If **Venue** loses the box connection, choose **Try again** to reload the affect
 ## Find a bill or receipt {#find-a-bill}
 
 Open **Find a bill or receipt** from **More** (☰).
-**Find a bill or receipt** lists finished sales, newest first. Use the search field at the top to look up a
-number, table, name, a card's last digits or an amount, such as 80.52. It opens on today's sales: for an older one, choose the days
-from the button under the search. Choose **Any date** or choose **From / To** and enter both
-dates. The buttons beside it show one
-person's sales or one kind, such as refunds. Above the sales, a strip counts the bills guests left
+**Find a bill or receipt** lists finished sales, newest first, and opens on today's. Use the search field
+at the top to look up a guest's name, phone or email, a table, an order, receipt or invoice number, the
+last four digits of a card or an amount, such as 80.52. The name and phone on a booking work too.
+
+When you type, it looks at every date, and the button under the search reads **Any date**. To look at
+certain days only, choose them from that button, or choose **From / To** and enter both dates. Your
+choice stays when you type. Just after the box starts, a search may cover only today's sales. The button
+then reads **Today**.
+
+A number finds the order, receipt or invoice with exactly that number first. If you type two digits or
+more, it also finds longer numbers that start with them: 118 finds order 1187.
+
+The other buttons under the search show one person's sales or one kind, such as refunds. Above the sales, a strip counts the bills guests left
 without paying and the counter orders not yet finished: tap it and choose one to open it. Refunds not
 yet finished, and card refunds still waiting for the card company, sit in a strip of their own above
 it, oldest first, whatever day they were made: tap it and choose one to carry on.

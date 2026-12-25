@@ -118,7 +118,7 @@ I wrote those rows by script, in the order the product writes them. The links of
 | booking (from the Bookings module, when it is on) | name, phone | the booking |
 
 Beside it, a small table of numbers: sale totals, payment and refund amounts, and the card's last four digits. Those columns have no index: before I added this table and the cut below, "12.50" took 559 ms and "1187" 589 ms (run).
-**Order and invoice numbers are not in the list.** A number typed in full is looked up in the restaurant's own indexes, "1187" and "S/1187" alike. **Part of a receipt or order number no longer finds it**; that is none of the five jobs.
+**Order and invoice numbers are not in the list.** A number typed in full is looked up in the restaurant's own indexes, "1187" and "S/1187" alike. **A bare whole number of two digits or more also finds the order and invoice numbers that start with it** (118 finds 1187), after an exact number. Digits from the middle or the end of a number no longer find it; that is none of the five jobs.
 
 **Left out:** staff, notes, invoice details typed on a bill but not issued, print jobs. A booking's notes may hold health details, so they are shown but never searched.
 
@@ -173,7 +173,7 @@ Command: `pnpm --filter <package> exec vitest run <file> --maxWorkers=2 --report
 
 **1.10 Measure.** With the product's own code, on `node:26-slim`, for one year and for five as in section 3: the start (time, memory, longest step); the whole answer for the searches in section 3, with and without a zone limit, and "terrace" with a kind chosen, when the cut does not apply; one bill saved with and without the list, in turn. **Limits,** in 95 of 100 tries: one year, a name, phone or number under 200 ms and any search under 500 ms; five years, under 400 and 900 ms; a saved bill's middle value not more than 0.2 ms over main's. Anything over goes to the watcher with the figures. They go in the pull request.
 
-**1.11 Words, guides, pictures.** The hint in five languages (design, "New words"). "Find a bill or receipt" in `table-service.md`, five languages: what the field finds, that a number must be whole, and Any date. Pictures of the results at 390 and 1180, both themes, beside the drawings.
+**1.11 Words, guides, pictures.** The hint in five languages (design, "New words"). "Find a bill or receipt" in `table-service.md`, five languages: what the field finds, that an exact number comes first and two digits or more also find the numbers that start with them, and Any date. Pictures of the results at 390 and 1180, both themes, beside the drawings.
 Root guards: `english-only`, `product-file-size`, `staff-catalogues`, `classification-complete`, `live-subscriptions`, `ongoing-alert-codes`, `workspace-cycles`.
 
 **Risks:** the zone limit, and memory after several years. No migration, no new permission. **It changes no file on the fiscal paths**; compared with `fiscal-paths.txt`, the block below matches none.
@@ -454,7 +454,7 @@ files:
 ## 11. Questions for the watcher
 
 1. **Tell the owner that Orders and Invoices keep today's search.** He approved a design that said they share the list. One sentence for him: "Searching by a guest's name, phone or email works on Find a customer and on the till, not in the search boxes of Orders and Invoices, which stay as they are." Recommended: yes.
-2. **Part of a number finds nothing any more on the till:** "118" no longer finds order 1187, but "1187" finds it, and first. Today part of a number does match. Recommended: accept it; the guide says so.
+2. **Only the start of a number finds it on the till:** "1187" finds order 1187, and first; "118" finds it too, but "187" no longer does. Today any part of a number matches. Recommended: accept it; the guide says so.
 3. **"1,000+" for very common words.** Without it, "terrace" took 434 ms, and 677 ms with one zone, instead of 116 and 185. Recommended: yes, and lane P looks at it in 1.
 4. **The bold line shows the table and the grey line the guest** (task 1.8), for every named party, not only for a booking. Recommended: yes, and lane P sees it in 1.
 5. **Three old names of the screen stay until 5** (task 4.5), so that 4 does not go to the owner only for a word. Recommended: yes.

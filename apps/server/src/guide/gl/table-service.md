@@ -371,12 +371,21 @@ axustes afectados.
 ## Buscar unha conta ou un tícket {#find-a-bill}
 
 En **Máis** (☰), abre **Busca unha conta ou tícket**. Verás as vendas rematadas, das máis recentes
-ás máis antigas. No campo de busca da parte superior podes introducir un número, unha mesa, un nome,
-os últimos díxitos dunha tarxeta ou un importe, por exemplo 80,52.
+ás máis antigas. Ao abrir a lista ves as de hoxe.
 
-Ao abrir a lista ves as vendas de hoxe. Para buscar unha anterior, preme o botón baixo o campo de
-busca. Escolle **Calquera data** ou escolle **Desde / Ata** e introduce as dúas datas. Cos botóns
-do lado podes ver as vendas dunha persoa ou dun só tipo, por exemplo as devolucións.
+No campo de busca da parte superior podes escribir o nome, o teléfono ou o
+correo dun cliente, unha mesa, un número de pedido, de tícket ou de factura, os catro últimos díxitos dunha
+tarxeta ou un importe, por exemplo 80,52. Tamén serven o nome e o teléfono dunha reserva.
+
+Cando escribes, búscase en todas as datas e no botón baixo o campo de busca aparece **Calquera data**. Para
+buscar só nuns días concretos, escólleos con ese botón ou escolle **Desde / Ata** e introduce as dúas datas.
+A túa escolla mantense cando escribes. Xusto despois de arrincar o servidor, é posible que só se busque nas
+vendas de hoxe. Nese caso, no botón aparece **Hoxe**.
+
+Un número atopa primeiro o pedido, o tícket ou a factura con ese número exacto. Se escribes dous díxitos ou
+máis, tamén atopa os números máis longos que comezan así: 118 atopa o pedido 1187.
+
+Cos outros botóns baixo o campo de busca podes ver as vendas dunha persoa ou dun só tipo, por exemplo as devolucións.
 
 Na franxa sobre as vendas ves cantas contas deixaron os clientes sen pagar e cantos pedidos de
 Mostrador quedan por rematar. Toca a franxa e escolle un para abrilo. Máis arriba, noutra franxa,

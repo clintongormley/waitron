@@ -329,10 +329,20 @@ Si **Local** perd la connexió amb el servidor, tria **Torna-ho a provar** per t
 ## Cerca un compte o tiquet {#find-a-bill}
 
 Obre **Cerca un compte o tiquet** des de **Més** (☰).
-**Cerca un compte o tiquet** mostra les vendes acabades, de més recents a més antigues. Fes servir el camp de cerca de dalt per trobar un
-número, una taula, un nom, els últims dígits d’una targeta o un import, com ara 80,52. La llista s’obre amb les vendes d’avui. Per trobar-ne una d’anterior, tria els dies
-amb el botó de sota de la cerca. Tria **Qualsevol data** o tria **Des de / Fins a** i introdueix totes dues
-dates. Els botons del costat mostren les vendes d’una
+**Cerca un compte o tiquet** mostra les vendes acabades, de més recents a més antigues, i s’obre amb les
+d’avui. Al camp de cerca de dalt pots escriure el nom, el telèfon o el correu d’un client, una taula, un
+número de comanda, de tiquet o de factura, els quatre últims dígits d’una targeta o un import, com ara
+80,52. També serveixen el nom i el telèfon d’una reserva.
+
+Quan escrius, se cerca en totes les dates i el botó de sota de la cerca indica **Qualsevol data**. Per
+cercar només en uns dies concrets, tria’ls amb aquest botó o tria **Des de / Fins a** i introdueix totes
+dues dates. La teva tria es manté quan escrius. Just després d’arrencar el servidor, és possible que només
+se cerqui en les vendes d’avui. En aquest cas, el botó indica **Avui**.
+
+Un número troba primer la comanda, el tiquet o la factura amb aquest número exacte. Si escrius dos dígits
+o més, també troba els números més llargs que comencen així: 118 troba la comanda 1187.
+
+Els altres botons de sota de la cerca mostren les vendes d’una
 persona o d’un tipus, com ara les devolucions. Damunt de les vendes, una franja compta els comptes que els clients han deixat
 sense pagar i les comandes de taulell que encara no has acabat. Toca-la i tria’n un per obrir-lo. Les devolucions encara
 pendents, incloses les de targeta que esperen la companyia de la targeta, tenen una franja pròpia a
