@@ -2537,6 +2537,7 @@ async function refundableCollection({ tip = 0, rice = false, due = new Date() } 
     giveBack,
     cancel: (amount: string, extra = "0.00") => press({ amount, extra, cancelCollectionId: id }),
     pressAgain: () => post(url, last),
+    cancelRefunded: () => post(`/api/orders/${id}/cancel-refunded`, {}),
     sent: () => sumup.refundCalls.map((call) => call.amount),
     corrections: () => salesSince(venue, rowid).flatMap(([, of, total]) => (of ? [total] : [])),
     standsAt: () =>
@@ -2550,6 +2551,8 @@ async function refundableCollection({ tip = 0, rice = false, due = new Date() } 
       inTx(venue, (tx) =>
         collectionOrderView(tx, id, { now: new Date(), payment: null, language: undefined }),
       ),
+    waiting: async () =>
+      (await listCounterWaiting({ db: venue.db })).find((order) => order.id === id),
     refundInSumUp: async (amount: string) => {
       const [charge] = await venue.db
         .select()
@@ -2581,13 +2584,13 @@ async function refundableCollection({ tip = 0, rice = false, due = new Date() } 
 
 type RefundableCollection = Awaited<ReturnType<typeof refundableCollection>>;
 
-function cannotCancel(reason: string) {
+function cannotCancel(reason?: string) {
   const field = "cancelCollectionId";
   return {
     status: 400,
     json: {
       code: "management.request_invalid",
-      params: { field, reason },
+      params: reason === undefined ? { field } : { field, reason },
     },
   };
 }
@@ -2723,6 +2726,82 @@ it("refuses to cancel while an earlier refund is missing from the receipt", asyn
   const unfiled = await refundableCollection();
   await unfiled.withCorrectionsFailing(() => unfiled.giveBack("2.00"));
   expect(await unfiled.cancel("23.00")).toMatchObject(cannotCancel("pending"));
+});
+
+it("cancels a wholly refunded collection once, moving no money and filing nothing", async () => {
+  const order = await refundableCollection();
+  expect(await order.cancelRefunded()).toMatchObject(cannotCancel());
+  await order.giveBack("2.00");
+  expect(await order.cancelRefunded()).toMatchObject(cannotCancel());
+  await order.giveBack("23.00");
+  expect(await order.waiting()).toMatchObject({ total: "0.00" });
+  expect(order.tickets()).toHaveLength(1);
+
+  for (let press = 0; press < 2; press++) {
+    expect(await order.cancelRefunded()).toMatchObject({ status: 200 });
+    expect(order.tickets()).toEqual([]);
+    expect(order.correctionSlips()).toBe(1);
+  }
+
+  expect(await order.waiting()).toBeUndefined();
+  expect(order.sent()).toEqual(["2.00", "23.00"]);
+  expect(order.corrections()).toEqual([-200, -2300]);
+  expect(await order.guest()).toMatchObject({ state: "cancelled", refunded: "25.00" });
+});
+
+it.each<{
+  after: string;
+  tip?: number;
+  then: (order: RefundableCollection) => Promise<unknown>;
+  refused: object;
+}>([
+  {
+    after: "it was handed over",
+    then: async ({ id, giveBack }) => {
+      await giveBack("25.00");
+      await markCollected({ db: venue.db }, venue.cfg, id);
+    },
+    refused: { status: 409, json: { code: "working_order.already_collected" } },
+  },
+  {
+    after: "the money went back on a reopened bill",
+    then: async ({ id, paymentId }) => {
+      expect((await reopenInPlace(venue, id)).status).toBe(200);
+      expect((await refundAsManager(venue, id, paymentId, "25.00")).status).toBe(200);
+    },
+    refused: cannotCancel(),
+  },
+  {
+    after: "a late second payment started going back",
+    then: async ({ id, giveBack }) => {
+      await giveBack("25.00");
+      await claimLatePayment(id, new Date());
+    },
+    refused: cannotCancel("pending"),
+  },
+  {
+    after: "its correction failed to file",
+    then: (order) => order.withCorrectionsFailing(() => order.giveBack("25.00")),
+    refused: cannotCancel("pending"),
+  },
+  {
+    after: "only its tip is left",
+    tip: 300,
+    then: (order) => order.giveBack("25.00"),
+    refused: cannotCancel(),
+  },
+  {
+    after: "the money went back only in SumUp's own app",
+    then: (order) => order.refundInSumUp("25.00"),
+    refused: cannotCancel(),
+  },
+])("refuses to cancel a wholly refunded collection once $after", async ({ tip, then, refused }) => {
+  const order = await refundableCollection({ tip });
+  await then(order);
+  expect(await order.cancelRefunded()).toMatchObject(refused);
+  expect(
+    venue.db.all(sql`select cancelled_at from collection_schedule where order_id=${order.id}`),
+  ).toEqual([{ cancelled_at: null }]);
 });
 
 it("keeps a cancelled collection in the bell from decline until the balance is repaid", async () => {

@@ -6,6 +6,8 @@ import { invalid } from "./bill-allocation.js";
 import { wouldCancel } from "./corrective-to-zero.js";
 import type { GiveBackRequest } from "./give-back-plan.js";
 import { readRefundableTenders } from "./tender-refund-balance.js";
+import type { DeviceRequestConfig } from "./trading-context.js";
+import { stopDepartureKitchen } from "./unpaid-departure.js";
 
 type Blocked = "cancelled" | "collected" | "pending";
 
@@ -41,6 +43,48 @@ export async function checkCollectionCancellation(
     !(await wouldCancel(tx, saleId, applied))
   )
     throw refusal(reason);
+}
+
+/** Cancels a collection whose payment and receipt have both already gone back to zero. */
+export async function cancelRefundedCollection(
+  tx: Transaction,
+  cfg: DeviceRequestConfig,
+  orderId: string,
+  personId: string,
+  now: Date,
+) {
+  const order = tx.get<{ saleId: SaleId; reason: Blocked | null }>(
+    sql`select s.id as saleId, case ${blockedCases} end as reason
+      from collection_schedule c
+      join working_orders o on o.id = c.order_id
+      join sales s on s.working_order_id = o.id
+      where c.order_id = ${orderId} and o.status = 'settled'`,
+  );
+  if (!order) throw invalid("cancelCollectionId");
+  const { saleId, reason } = order;
+  if (reason === "cancelled") return;
+  if (reason === "collected")
+    throw new AppError("working_order.already_collected", { workingOrderId: orderId });
+  if (
+    reason !== null ||
+    (await readRefundableTenders(tx, saleId)).length > 0 ||
+    !(await wouldCancel(tx, saleId, 0))
+  )
+    throw refusal(reason);
+  await stopCollection(tx, cfg, orderId, personId, now);
+}
+
+export async function stopCollection(
+  tx: Transaction,
+  cfg: DeviceRequestConfig,
+  orderId: string,
+  personId: string,
+  now: Date,
+) {
+  tx.run(
+    sql`update collection_schedule set cancelled_at=${now.toISOString()} where order_id=${orderId}`,
+  );
+  await stopDepartureKitchen(tx, cfg, [orderId], personId, true);
 }
 
 export async function guestCancellationCandidate(tx: Transaction, orderId: string, now: Date) {

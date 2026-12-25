@@ -1298,3 +1298,117 @@ it("keeps collection cancellation off ordinary paid counter orders", async () =>
   expect(moveButton(el)).toBeTruthy();
   expect(root.querySelector('[data-action="cancel-collection"]')).toBeNull();
 });
+
+const collectionTime = "2030-07-01T10:30:00.000Z";
+const refundedCollection: CounterWaitingOrder = {
+  ...paid,
+  total: "0.00",
+  collection: {
+    wantedAt: collectionTime,
+    prepareAt: collectionTime,
+    releasedAt: collectionTime,
+  },
+  items: [{ lineId: "soup", name: "Soup", quantity: "2", note: null, extras: [] }],
+};
+
+it("asks once before cancelling a collection whose money has all gone back", async () => {
+  const server = waitingServer([{ ...refundedCollection, total: "0.50" }]);
+  const pending = held<void>();
+  const cancelRefundedCollection = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "management.request_invalid", reason: "pending" })
+    .mockRejectedValueOnce({ code: "working_order.already_collected" })
+    .mockRejectedValueOnce({ code: "management.request_invalid" })
+    .mockReturnValue(pending.promise);
+  const el = await signedIn({
+    ...server,
+    cancelRefundedCollection,
+    getFindBill: vi.fn().mockResolvedValue({ saleId: "sale-1", invoiceType: "F2" }),
+  });
+  const root = counter(el).shadowRoot!;
+  const refund = () => root.querySelector('[data-action="cancel-collection"]');
+  const row = () => root.querySelector<HTMLButtonElement>('[data-action="cancel-refunded"]');
+  expect(refund()).not.toBeNull();
+  expect(row()).toBeNull();
+  server.waiting = [refundedCollection];
+  listNow(el, [refundedCollection]);
+  await flush(el);
+  expect(refund()).toBeNull();
+  expect(row()?.nextElementSibling).toBeNull();
+  expect(row()?.querySelector("wt-menu-row")?.label).toBe("Cancel order");
+  expect(row()?.querySelector("wt-icon")).not.toBeNull();
+
+  const question = () =>
+    root.querySelector<HTMLElementTagNameMap["wt-dialog"]>("wt-dialog[data-cancel-order]");
+  const ask = async () => {
+    row()!.click();
+    await flush(el);
+    return question()!;
+  };
+  const opened = await ask();
+  expect(opened.heading).toBe("Cancel No. 11");
+  expect(getComputedStyle(opened.querySelector("ul")!).paddingInlineStart).toBe("0px");
+  expect(opened.querySelector("[data-preview-dish]")?.textContent).toContain("Soup");
+  opened.querySelector<HTMLElement>("wt-button[slot=cancel]")!.click();
+  await flush(el);
+  expect(question()).toBeNull();
+  expect(cancelRefundedCollection).not.toHaveBeenCalled();
+
+  const confirm = async () => {
+    (await ask()).querySelector<HTMLElement>("wt-button[variant=danger]")!.click();
+    await flush(el);
+    expect(question()).toBeNull();
+  };
+  for (const words of [
+    "A refund on this order is already under way.",
+    "This order has already been handed over",
+    "Request unsuccessful, please try again.",
+  ]) {
+    await confirm();
+    expect(alert(el)?.textContent).toContain(words);
+  }
+  await confirm();
+  expect(cancelRefundedCollection).toHaveBeenLastCalledWith(paid.id, {
+    signal: expect.any(AbortSignal),
+  });
+  expect(cancelRefundedCollection).toHaveBeenCalledTimes(4);
+  expect(row()?.disabled).toBe(true);
+  server.waiting = [];
+  pending.answer();
+  await flush(el);
+  expect(root.querySelector("till-counter-floor")).toBeTruthy();
+});
+
+it("closes the cancel question when the price changes or the box cannot be reached", async () => {
+  const el = await signedIn(waitingServer([refundedCollection]));
+  const screen = counter(el);
+  const root = screen.shadowRoot!;
+  const question = () => root.querySelector("[data-cancel-order]");
+  const ask = async () => {
+    root.querySelector<HTMLElement>('[data-action="cancel-refunded"]')!.click();
+    await flush(el);
+    expect(question()).not.toBeNull();
+  };
+  await ask();
+  for (const total of ["18.00", "0.00"]) {
+    listNow(el, [{ ...refundedCollection, total }]);
+    await flush(el);
+    expect(question()).toBeNull();
+  }
+  await ask();
+  screen.ordersUnreachable = true;
+  await screen.updateComplete;
+  expect(question()).toBeNull();
+});
+
+it("offers no cancel for a wholly refunded collection on a till that takes no orders", async () => {
+  const el = await signedIn({
+    ...waitingServer([refundedCollection]),
+    getFindBill: vi.fn().mockResolvedValue({ saleId: "sale-1", invoiceType: "F2" }),
+  });
+  const screen = counter(el);
+  expect(screen.shadowRoot!.querySelector('[data-action^="cancel-"]')).not.toBeNull();
+  screen.canEditKitchenNote = false;
+  await screen.updateComplete;
+  expect(screen.shadowRoot!.querySelector('[data-action^="cancel-"]')).toBeNull();
+});

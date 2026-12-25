@@ -73,6 +73,8 @@ export const catalanOrderEntry = {
   "counter.unsent_ready_one": "Aquest plat no ha arribat a la cuina. Està a punt?",
   "counter.unsent_ready": "Aquests plats no han arribat a la cuina. Estan a punt?",
   "counter.cancel_collection": "Cancel·la i retorna",
+  "counter.cancel_order": "Cancel·la la comanda",
+  "counter.cancel_order_title": "Cancel·la la comanda {order}",
   "counter.collection_pending": "Ja hi ha una devolució en curs per a aquesta comanda.",
   "counter.collection_refunded": "Ja s’ha retornat part de l’import d’aquesta comanda.",
   "counter.collection_cancelled": "La comanda està cancel·lada.",

@@ -6,7 +6,10 @@ import { limited, TABLE_REQUEST_LIMIT_MS } from "./draft-request.js";
 import { readyToHandOver } from "./counter-ready.js";
 
 interface HandOverActions {
-  api(): Pick<TillApi, "listCounterWaiting" | "markCollected" | "startCollectionNow">;
+  api(): Pick<
+    TillApi,
+    "listCounterWaiting" | "markCollected" | "startCollectionNow" | "cancelRefundedCollection"
+  >;
   session(): number;
   resend(
     send: (signal: AbortSignal) => Promise<void>,
@@ -18,6 +21,12 @@ interface HandOverActions {
 }
 
 export type HandOverRefusal = { code: string } | "waiting.hand_over_error";
+
+function cancelRefusal(error: unknown): CounterError | undefined {
+  const { code, reason } = (error ?? {}) as { code?: string; reason?: unknown };
+  if (code === "working_order.already_collected") return { code };
+  return reason === "pending" ? "counter.collection_pending" : undefined;
+}
 
 export class CounterHandOver {
   readonly #handingOver = new Set<string>();
@@ -66,15 +75,20 @@ export class CounterHandOver {
     }
   }
 
-  async startNow(id: string): Promise<boolean> {
+  async sendCollection(
+    command: "startCollectionNow" | "cancelRefundedCollection",
+    id: string,
+  ): Promise<boolean> {
     const session = this.actions.session();
     this.actions.setError(undefined);
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     try {
-      await this.actions.api().startCollectionNow(id, { signal: limit.signal });
+      await this.actions.api()[command](id, { signal: limit.signal });
     } catch (error) {
       if (session === this.actions.session())
-        this.actions.setError(profileZoneRefusal(error) ?? counterError(error, "sale.error"));
+        this.actions.setError(
+          profileZoneRefusal(error) ?? cancelRefusal(error) ?? counterError(error, "sale.error"),
+        );
       return false;
     } finally {
       limit.done();

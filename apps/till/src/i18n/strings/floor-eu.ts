@@ -18,6 +18,8 @@ export const basqueFloor = {
   "counter.online": "Linean",
   "counter.slip_missing": "Poltsaren tiketa ez da inprimatu",
   "counter.cancel_collection": "Bertan behera utzi eta dirua itzuli",
+  "counter.cancel_order": "Utzi eskaera bertan behera",
+  "counter.cancel_order_title": "Utzi bertan behera eskaera: {order}",
   "counter.collection_pending": "Eskaera honen diru-itzulketa abian da.",
   "counter.collection_refunded": "Eskaera honen zenbatekoaren zati bat itzuli da dagoeneko.",
   "counter.collection_cancelled": "Eskaera bertan behera geratu da.",
