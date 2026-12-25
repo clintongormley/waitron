@@ -1488,7 +1488,7 @@ golden huella and inmutabilidad tests pass unedited; full review wave.
 
 Fiscal: the owner lands each part. Lands as separate pull requests (§5): 2b-i (Tasks 2b.1 and
 2b.5), after 2a-iii; Task 2b.2 in its own pull request (watcher, 20 December 07:07); and 2b-ii
-(Tasks 2b.3, 2b.4, 2b.6), after 2b-i and 4a-i. The owner answered point 14's fallback on
+(Tasks 2b.3 and 2b.6; 2b.4 landed as #6496), after 2b-i and 4a-i. The owner answered point 14's fallback on
 8 December at 20:32: R1 by differences (Task 2b.5).
 
 **A restore mark on a reopened bill** (watcher, 14 December; goes in 2b-i, and PR 2b lands before
@@ -1751,9 +1751,10 @@ the receipt's last row, through the rows earlier corrections added, in order._
 
 **As built (25 December 2026, PR 2b-ii), where it differs from the text above:**
 - The check (`refuseDishOnEarlierReceipt`) is in the draft save route and `placeGroups`, which sends a basket
-  and a direct order, so taking a held dish back into the basket still works. A save that only keeps or takes out
-  dishes already in the basket is accepted.
-- A receipt the day close issued counts on the day the bill was opened.
+  and a direct order, so taking a held dish back into the basket still works. A save with
+  no new line is accepted, even one that raises a quantity; sending is then refused.
+- A receipt the day close issued counts on the day the bill was opened. `reopenNeedsRectify` still goes
+  by the time it was issued, so 3-i-a cannot use it to hide New order.
 - A finished table's bill was already refused `party.not_open`, so nothing was added for it.
 - Tests: `apps/server/src/reopened-earlier-receipt.test.ts`.
 
@@ -1765,7 +1766,7 @@ split with an amount changed, and an R4 to zero by differences followed by new f
 same customer (the run, its commands and record ids in the PR body; the procedure of PR 2a-i); the
 golden huella and inmutabilidad tests pass unedited; full review wave with two Codex run-it seats
 (an eligibility change in core).
-**PR 2b-ii done when:** the tests of Tasks 2b.3, 2b.4 and 2b.6 pass; the golden huella and
+**PR 2b-ii done when:** the tests of Tasks 2b.3 and 2b.6 pass; the golden huella and
 inmutabilidad tests pass unedited; full review wave.
 
 ---
@@ -2270,6 +2271,9 @@ unedited; full review wave.
 
 - [ ] Update `apps/server/src/guide/{en,es}/table-service.md`: reopening a closed bill, closing it,
   the earlier-day PIN; delete the split-after-print and "Cancel and refund on a closed bill" passages.
+  In all five languages, say that the day close closes a bill left reopened and changed, and that its
+  corrected receipt is emailed, printed, or listed under **Alerts** (left out of PR 2b-ii: until this
+  PR, the guide's **Reopen bill** cancels the receipt instead).
   Its `#copied-bill` section lists both answers; on a reopened table bill the till offers only "Not
   paid".
 - [ ] Pictures of the receipt row, an earlier day's bill on its own screen and a reopened Counter

@@ -343,9 +343,8 @@ async function finishPaidBill(
 
 /**
  * The empty bills still open in finished tables, opened before the business day began, or only
- * `billId`. Finish table ends a table's empty bills and will not run on it again, so these are bills
- * whose dishes moved on after one of the table's bills was reopened. Leaves out one that is itself
- * reopened or waits for staff to answer whether it was paid on the old box.
+ * `billId`. Finish table ends a table's empty bills and will not run on it again. Leaves out one that
+ * is itself reopened or waits for staff to answer whether it was paid on the old box.
  */
 async function emptyBillsOfFinishedTables(
   tx: Transaction,

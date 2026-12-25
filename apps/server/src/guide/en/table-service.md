@@ -1311,7 +1311,7 @@ and is paid there like any other.
 
 At day end, Waitron normally issues a receipt for each open table bill and prints it on the
 [department's receipt printer](printers.md#venue-printers). If it does not print, **Alerts** on the dashboard lists it: print it from **Orders** there. Take its
-payment with **Pay**, or record it unpaid with **Close without paying**. At day end, a Counter order that is paid in full also gets its receipt. A bill you reopened and left changed is closed too, and its corrected receipt is emailed or printed.
+payment with **Pay**, or record it unpaid with **Close without paying**. At day end, a Counter order that is paid in full also gets its receipt.
 If the guest wants a receipt when they pay and it has already printed, open it in **Find a bill or receipt** and
 choose **Print again** for a marked copy. A bill with held dishes stays open unless it is paid exactly. Then it gets its receipt, and **Alerts** lists those dishes. Send any dishes you still want before day end.
 When Waitron issues or settles the bill at day end, it cancels any dishes left in its basket.

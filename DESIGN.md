@@ -3030,11 +3030,11 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   03:02; hiding the button while the list cannot be read, 03:27; A2209, #6756.) (One Refund button
   in place of two: owner, 22 Dec 2026 10:10; A2257, built in A2256, #6893.)
   A bill with extra money undecided is a row with a red Overpaid badge, "Mon 30 Nov · Not decided"
-  and the amount still undecided. Only while the bill is closed, and staff have not reopened it
-  since the day close closed it, the row says "Mon 30 Nov · Not decided, closed at the end of the
-  day". A bill that has its receipt or invoice and is still open is listed from the business day
-  after it was opened; money the day close set aside is listed at once. An open bill is left out
-  while a card paying for one of its dishes on another bill has no answer, unless staff counted that
+  and the amount still undecided. Only while the bill is closed, and it has never been reopened, the
+  row says "Mon 30 Nov · Not decided, closed at the end of the day". A bill that has its receipt or
+  invoice and is still open is listed from the business day after it was opened; money the day close
+  set aside is listed at once. A paid bill that was reopened and closed again, by staff or by the day
+  close, is listed from the business day after it was first reopened. An open bill is left out while a card paying for one of its dishes on another bill has no answer, unless staff counted that
   card as paid. The date is the business day of the meal, the day the bill was opened, and the date
   filter finds the row by it. Its window shows the receipt, with "issued when the day closed" only
   when the day close issued it, the bill's totals, its payments (Patterns), "Refund €5.00" and, for
