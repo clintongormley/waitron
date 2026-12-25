@@ -1390,7 +1390,7 @@ quen escolleu esa opción e cando. Cando todas as contas estean saldadas, escoll
 
 Se os comensais pagaron xusto o que suma unha conta con pratos, pero segue aberta, **Pecha a mesa** móstraa con
 **Tícket por imprimir**, ou con **Tícket por emitir** se o tícket non vai a unha impresora. Escolle
-**Pecha a mesa** nesa ventá para pechar esas contas, emitir o tícket ou a factura completa de cada unha e
+**Pecha a mesa** nesa xanela para pechar esas contas, emitir o tícket ou a factura completa de cada unha e
 pechar a mesa. Se queda algún prato sen servir, o punto de venda pregúntache por el cando as contas xa están
 pechadas. Se un tícket non se pode imprimir, a súa conta péchase igualmente, o punto de venda avísate e o
 tícket aparece en **Avisos** do panel de control.

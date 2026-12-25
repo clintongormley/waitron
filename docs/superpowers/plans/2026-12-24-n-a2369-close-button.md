@@ -133,7 +133,7 @@ files:
 
 ## 1b: the till's button, then Finish table (fiscal, two pull requests)
 
-**1b-i** is the button, on tables and the Counter: T1, T2, T4, T6. **1b-ii** is Finish table: T3, T5. Drawings: the owner, 24 December, 15:59.
+**1b-i** is the button, on tables and the Counter: T1, T2, T4, T6. **1b-ii** is Finish table: T5 (T3 was cut). Drawings: the owner, 24 December, 15:59.
 Cleared by the watcher at 16:30 with six edits, all in here. Neither lands before 1a (#7101). Between the two, Finish table refuses an exactly
 paid bill as today, and the button is there to close it.
 
@@ -184,8 +184,14 @@ Line numbers are at `daa695a4fc`; read there, not run. Till paths are under `app
    - Rows: **Receipt to print**, or **Receipt to issue** when it will not go to a printer; "Invoice to..." for a full invoice. An empty
      bill (`emptyOpenBill`) gets no row and is not closed. A reopened bill: as today.
    - **Finish** closes the listed bills one at a time through the button's route, prints each, then calls `finishTable`.
-   - **No printer:** no window. Every bill closes, the table finishes, and the till's red box says once "Receipt could not print." and why
-     (`unprintedReceipt`, `state/counter-error.ts:15`, as after Close without paying). The receipts stay under Alerts. Anyone who wants email presses the
+   - **Dishes not yet served come after the closes** (settled 24 December, while building). The box refuses `party.bill_outstanding`
+     for any open bill with dishes before it lists what is unserved, and lists that only for closed bills (`finish-party-service.ts`), so
+     asking about dishes first would need a box change. Today's dish window then opens unchanged. Back from it leaves the bills closed and
+     the table open.
+   - **No printer:** no "Customer document" window; the Finish window still lists the bills. Every bill closes, the table finishes, and the
+     till's red box says once "Receipt could not print." and why (`unprintedReceipt`, `state/counter-error.ts:15`, as after Close without
+     paying). It waits for the end: the table finished, the dish window left with Back, or `finishTable` refused, when it is said together
+     with that refusal. The receipts stay under Alerts. Anyone who wants email presses the
      bill's own button first.
    - One refused: stop, say why on the red line, read again. Bills already closed stay closed and read Paid. If the person leaves the
      table or signs out part way, stop there too.
@@ -342,15 +348,17 @@ files:
 
 #### 1b-ii
 
-**T3. Move the overpaid part out of `screens/finish-table.ts` (230 moved / 0).** Beside T1 and T2.
-- `#overpaidCurrent` to `#renderOverpaid` go to new `screens/finish-overpaid.ts`; the file drops from 1,000 to about 800 lines. Nothing changes:
-  `till-app-parties-closing.test.ts` and `till-app-order-back.test.ts` pass untouched.
+**T3 was cut.** It was to move the overpaid part out of `screens/finish-table.ts` to make room under the 1,000-line limit. The new steps went
+into their own file instead, so `finish-table.ts` stays under the limit and nothing had to move.
 
-**T5. Finish table closes paid bills (120 / 240).** After T2 and T3.
-- New `screens/finish-paid-bills.ts`; `screens/finish-overpaid.ts`, `widgets/finish-overpaid-sheet.ts`, `state/bill-state.ts`.
+**T5. Finish table closes paid bills (120 / 240).** After T2.
+- New `screens/finish-paid-bills.ts`; `screens/finish-table.ts`, `widgets/finish-overpaid-sheet.ts`, `state/bill-state.ts`.
+- Order: close and print each paid bill, then `finishTable`, then its dish window if a dish is unserved.
 - Tests, new `till-app-finish-paid-bills.test.ts` and `state/bill-state.test.ts`: two bills with a printer; two without: both close, the table
   finishes, one red box, no window; an A4 invoice with no receipt printer prints and is not in that box; the second refused; an empty bill beside
-  a paid one; a paid bill beside one that owes (today's refusal) and beside an overpaid one; may not print; signing out between bills.
+  a paid one; a paid bill beside one that owes (today's refusal) and beside an overpaid one; may not print; signing out between bills;
+  a paid bill with a dish not yet served, with and without a printer.
+- Added by the watcher, its own commit: a sent Counter order's top bar stopped 12 px short of the right edge (`widgets/basket-styles.ts`).
 
 **Pictures for lane P.** 390 light in English and Spanish, one dark of each at 390: a bill to print beside a paid one, also at 1024;
 "Receipt to issue"; the floor after finishing two bills with no printer.
@@ -360,21 +368,33 @@ Design rule change: Finish table with no printer closes every bill, then says on
 opens (the watcher, 24 December, 16:30).
 
 Land-check:
-product: 300-450
-tests: 200-400
+product: 350-550
+tests: 500-700
 files:
-- apps/till/src/screens/finish-overpaid.ts
+- apps/server/src/guide/ca-ES-valencia/table-service.md
+- apps/server/src/guide/ca/table-service.md
+- apps/server/src/guide/en/table-service.md
+- apps/server/src/guide/es/table-service.md
+- apps/server/src/guide/gl/table-service.md
+- apps/till/src/i18n/strings.ts
+- apps/till/src/i18n/strings/order-eu.ts
+- apps/till/src/i18n/strings/order-gl.ts
+- apps/till/src/i18n/strings/order.ts
 - apps/till/src/screens/finish-paid-bills.ts
 - apps/till/src/screens/finish-table.ts
-- apps/till/src/state/bill-state.ts
+- apps/till/src/screens/table-order-foot-options.ts
+- apps/till/src/screens/table-paid-bill.ts
+- apps/till/src/screens/till-counter-screen.phone-edge.test.ts
+- apps/till/src/screens/till-table-order-pay-summary.ts
 - apps/till/src/state/bill-state.test.ts
+- apps/till/src/state/bill-state.ts
 - apps/till/src/state/close-paid-bill.ts
-- apps/till/src/widgets/finish-overpaid-sheet.ts
-- apps/till/src/till-app.ts
+- apps/till/src/state/counter-error.ts
 - apps/till/src/till-app-finish-paid-bills.test.ts
-- apps/till/src/till-app-parties-closing.test.ts
-- apps/till/src/i18n/strings.ts
-- apps/till/src/i18n/strings/floor*
+- apps/till/src/till-app.ts
+- apps/till/src/widgets/basket-styles.ts
+- apps/till/src/widgets/counter-error-message.ts
+- apps/till/src/widgets/finish-overpaid-sheet.ts
 - docs/superpowers/plans/2026-12-24-n-a2369-close-button.md
 
 ## 1c: staff changes stop closing first bills (fiscal, after both parts of 1b)
