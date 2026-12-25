@@ -4030,26 +4030,27 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   under the card and there is no Pay. **Your order** asks for Name and Email under Total, and its
   one button is **Pay** with the total, which checks the order as it sends it; there is no Check
   order. While it is sent, the button shows its spinner, each amount is words after the dish's name
-  ("Roast pepper × 2", one dish its name alone), and the time, the fields and Menu are locked. A lost time shows in red under the card ("13:30 is now full", or
-  "That collection time is no longer available."), the card says "Choose another time", the fields
-  go and the button becomes **Choose a time**; a total that changed with it is the red line under
-  Total. When the box refuses the order itself, the red line above Pay says "Order not accepted."
-  («Pedido no aceptado.») and everything stays; when ordering has closed, the card says so and Pay
-  goes. When no answer comes, the order, its time and the filled-in fields stay, with the red line
-  and **Try again** at the foot. A reload sends the same order again by itself until five minutes
-  after the first press; after that only **Try again** does, and it is still the same order (the
-  watcher, 24 Dec 2026 03:22; not an owner decision). After payment the page shows the venue's name,
-  "Ready at 13:30", the order's number, Received, Preparing and Ready, the address with Map, the
-  number of dishes, the amount paid and, until preparation is due to start, **Cancel order**. Before
-  payment it says "Waiting for payment", or "Order status unavailable" when it cannot read the
-  order, and asks again every ten seconds. **Back to menu** shows, and forgets the order, once the
-  order is cancelled or expired, or its key no longer works (the watcher, 24 Dec 2026 10:27; not an
-  owner decision). A paid order that is cancelled is kept until all its money is returned, as under
-  cancelling below. It also shows after a second failed read in a row, and then the order is kept,
-  as under paying below (#7047; not an owner decision). When orders are closed the card keeps its
-  bag and says when they open: "Open today at 19:00", "Open tomorrow at 09:00" or "Open 28 Dec at
-  09:00". Not drawn, and not owner decisions: waiting for payment, an expired or unavailable order,
-  sending, a refused or unanswered order, an unconfirmed time, "Open today", and the wide layout.
+  ("Roast pepper × 2", one dish its name alone), and the time, the fields and Menu are locked. A
+  lost time shows in red under the card ("13:30 is now full", or "That collection time is no longer
+  available."), the card says "Choose another time", the fields go and the button becomes **Choose a
+  time**; a total that changed with it is the red line under Total. When the box refuses the order
+  itself, the red line above Pay says "Order not accepted." («Pedido no aceptado.») and everything
+  stays; when ordering has closed, the card says so and Pay goes. When no answer comes, the order,
+  its time and the filled-in fields stay, with the red line and **Try again** at the foot. A reload
+  sends the same order again by itself until five minutes after the first press; after that only
+  **Try again** does, and it is still the same order (the watcher, 24 Dec 2026 03:22; not an owner
+  decision). After payment the page shows the venue's name, "Ready at 13:30", the order's number,
+  Received, Preparing and Ready, the address with Map, the number of dishes, the amount paid and,
+  until preparation is due to start, **Cancel order**. Before payment it says "Waiting for payment",
+  or "Order status unavailable" when it cannot read the order, and asks again every ten seconds.
+  **Back to menu** shows, and forgets the order, once the order is cancelled or expired, or its key
+  no longer works (the watcher, 24 Dec 2026 10:27; not an owner decision). A paid order that is
+  cancelled is kept until all its money is returned, as under cancelling below. It also shows after
+  a second failed read in a row, and then the order is kept, as under paying below (#7047; not an
+  owner decision). When orders are closed the card keeps its bag and says when they open: "Open
+  today at 19:00", "Open tomorrow at 09:00" or "Open 28 Dec at 09:00". Not drawn, and not owner
+  decisions: waiting for payment, an expired or unavailable order, sending, a refused or unanswered
+  order, an unconfirmed time, "Open today", and the wide layout.
   **Paying for a collection order, and ordering again:** `b1` 1, `c1` 4, `c2` 3. Spec:
   `2026-12-22-online-ordering-design.md` §§4, 5, 7 and 12. Approved 22 Dec; the built pages 24 Dec
   2026 09:49 (#7047). No guest can use it yet. **Pay** keeps its spinner, with the order in view,
