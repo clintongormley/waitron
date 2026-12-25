@@ -332,7 +332,7 @@ describe("loadBackupSettings", () => {
     });
   });
 
-  it("reads a record through its metadata as through the bare read", async () => {
+  it("reads a record through its metadata as through the bare read, and dates it", async () => {
     const bare = await loadBackupSettings({
       env: KEY,
       readSealed: async () => sealed,
@@ -343,7 +343,7 @@ describe("loadBackupSettings", () => {
         env: KEY,
         readSealedWithMeta: async () => ({ meta, settings: sealed }),
       }),
-    ).toEqual(bare);
+    ).toEqual({ ...bare, writtenAt: meta.writtenAt });
     expect(
       await loadBackupSettings({
         env: KEY,

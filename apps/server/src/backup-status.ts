@@ -7,13 +7,15 @@ import "./errors.js";
 export const STATUS_READ_TIMEOUT_MS = 30_000;
 
 /**
- * A destination holding no artifact yet, or one that could not be read, reads `stale: true` with
- * null times: unhealthy, not absent. A Waitron Cloud this box is no longer connected to keeps
+ * A destination holding no backup of this box's, or one that could not be read, reads `stale: true`
+ * with null times: unhealthy, not absent. A Waitron Cloud this box is no longer connected to keeps
  * `lastBackupAt` while the box holds it. `readErrorCode` is the read's code, never its message.
  * `lastBackupStartedAt` is when that backup's run began, before its copy was taken: a change made
  * before it is in that backup, a later one may not be.
- * `awaitingFirst`: the place was read and is empty, and a backup is running or the first planned one
- * is not due yet. `keyRefused`: the storage refused the access key at the last backup there.
+ * `awaitingFirst`: the place was read and shows no backup of this box's (for Waitron Cloud, this
+ * box's own file records none for the current connection), and a backup is running or the first one
+ * planned since the settings were last saved is not due yet.
+ * `keyRefused`: the storage refused the access key at the last backup there.
  * `cloudElsewhere`: the restaurant went live on another box, so this one cannot connect again.
  */
 export type DestinationStatus = {

@@ -13,8 +13,8 @@ export type DestinationCleanup = "abort_upload" | "delete_object";
 /**
  * This package's codes in the shared registry: the bucket copy's (`backup.stream_*`) and the archive
  * destination's (`backup.destination_*`), in the `backup.*` family with the archive's other codes
- * (apps/server/src/errors.ts). No param ever carries a credential; what `name` may hold is stated at
- * `backup.stream_request_failed`.
+ * (apps/server/src/errors.ts and backup-alert-errors.ts). No param ever carries a credential; what
+ * `name` may hold is stated at `backup.stream_request_failed`.
  */
 declare module "@waitron/shared" {
   interface ErrorParams {

@@ -25,9 +25,11 @@ export type BackupDestinationStatus = {
   lastBackupAt: string | null;
   ageSeconds: number | null;
   stale: boolean;
-  /** Why this destination could not be listed; it then reads stale with null times. */
+  /** Why this destination could not be read; it then reads stale, with null times unless this box
+   * still holds the last time stored in a Waitron Cloud it is no longer connected to. */
   readErrorCode: string | null;
-  /** The place is empty, and a backup is running or the first planned one is not due yet. */
+  /** No backup of this box's is known there (for Waitron Cloud, by this box's own record), and a
+   * backup is running or the first one planned since the settings were last saved is not due yet. */
   awaitingFirst?: true;
   /** The storage refused the access key at the last backup there. */
   keyRefused?: true;

@@ -22,7 +22,7 @@ import type {
   BackupSchedule,
   loadBackupKey,
 } from "./backup-config.js";
-import { recordMetaOf, type LoadFailure } from "./backup-settings-evidence.js";
+import type { LoadFailure } from "./backup-settings-evidence.js";
 import { foldersOnDisk, installationStartOrNull, type DeletableArchive } from "./backup-room.js";
 import {
   deleteBackupRoomNote,
@@ -731,7 +731,7 @@ export class BackupSupervisor {
         last,
         this.#deps.jitterSeed,
       );
-    const writtenAt = recordMetaOf(cfg)?.writtenAt;
+    const { writtenAt } = cfg;
     const firstNotDue = async () =>
       writtenAt !== undefined &&
       (await planned(new Date(writtenAt)).then(

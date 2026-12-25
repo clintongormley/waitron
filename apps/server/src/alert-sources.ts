@@ -250,7 +250,6 @@ export function streamUpToDate(
   );
 }
 
-/** Why a stale destination is reported: overdue, unless one of the three facts says otherwise. */
 function staleDestinationAlert(d: DestinationStatus): OngoingAlert {
   const cloudEnded = d.readErrorCode === "backup.cloud_disconnected";
   const noneYet = d.readErrorCode === null && d.lastBackupAt === null;

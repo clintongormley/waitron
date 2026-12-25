@@ -3,11 +3,12 @@ import "@waitron/shared";
 declare module "@waitron/shared" {
   interface ErrorParams {
     /** A backup destination's newest good backup is overdue (`isOverdue` in `backup-status.ts`; the
-     * Waitron Cloud copy by the two-day limit alone), it holds no archive, or it could not be
-     * listed. `destination` is the backend id (never a secret). At most one of the others is set:
-     * `unchecked` when it could not be listed, `noneYet` when it was and holds no archive,
-     * `cloudEnded` when this box has no Cloud connection left. Built as data by the backups alert
-     * source, never thrown. */
+     * Waitron Cloud copy by the two-day limit alone), none of this box's is known there, it could not
+     * be read, or this box has no Cloud connection left. `destination` is the backend id (never a
+     * secret). At most one of the others is set: `unchecked` when it could not be read, `noneYet`
+     * when it was and no backup of this box's is known there (for Waitron Cloud, by this box's own
+     * record), `cloudEnded` when this box has no Cloud connection left. Built as data by the backups
+     * alert source, never thrown. */
     "backup.destination_overdue": {
       destination: string;
       unchecked?: true;
