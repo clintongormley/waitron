@@ -19,8 +19,9 @@ export interface HeldAmount {
   typed?: { text: string; unit: HardwareUnit | null };
 }
 
-/** Whether an amount of one means the same number of the other. */
+/** Whether an amount of one carries over to the other: the same unit, or both sold by the count. */
 export function sameUnit(a: Sold, b: Sold): boolean {
+  if (soldByTheUnit(a) && soldByTheUnit(b)) return true;
   const [one, other] = [productUnit(a), productUnit(b)];
   return one.id === other.id && one.hardwareUnit === other.hardwareUnit;
 }

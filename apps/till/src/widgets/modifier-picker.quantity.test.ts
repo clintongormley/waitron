@@ -484,6 +484,11 @@ describe("a size sold in another unit than the dish the sheet opened with", () =
   const kilo: TillProduct = { ...product, unitPrice: "10.00", pricingUnit: "weight" };
   const unit = { ...productUnit(kilo), hardwareUnit: "g" as const, precision: 0 };
   const gram: TillProduct = { ...kilo, unitPrice: "0.05", unit };
+  const plate: TillProduct = {
+    ...product,
+    unitPrice: "7.00",
+    unit: { ...productUnit(product), id: "plate" },
+  };
   const size = (id: string, sold: TillProduct, sizeOffer?: TillProduct) => ({
     ...sellingValuesOf(sold),
     id,
@@ -573,6 +578,14 @@ describe("a size sold in another unit than the dish the sheet opened with", () =
     await stepPortionsTo(sheet.el, 3);
     await sheet.confirm();
     expect(sheet.sent[0]?.quantity).toBe("3");
+  });
+
+  it("keeps the count for a size sold by another counted unit", async () => {
+    const sheet = await open(line(product, size("large", plate, plate)), { quantity: "2" });
+    await sheet.pick("large");
+    expect(sheet.save().textContent).toContain(money("14.00"));
+    await sheet.confirm();
+    expect(sheet.sent).toMatchObject([{ quantity: "2", product: { variantId: "large" } }]);
   });
 
   it("shows the line's own amount again on the way back, and keeps it for a size in the same unit", async () => {
@@ -675,12 +688,16 @@ describe("a size sold in another unit than the dish the sheet opened with", () =
     ]);
   });
 
-  it("offers a group of the same dish only its own size and those in the line's unit", async () => {
-    const others = [size("large", kilo, kilo), size("medium", product, product)];
+  it("offers a group of the same dish only its own size and those its count still fits", async () => {
+    const others = [
+      size("large", kilo, kilo),
+      size("medium", product, product),
+      size("plate", plate, plate),
+    ];
     const shown = { ...line(product, ...others), variants: [size("small", gram, gram), ...others] };
     const sheet = await open(shown, { quantity: "1", quantityReadOnly: true });
     const offered = [...sheet.root.querySelectorAll('[id^="variant-"]')].map(({ id }) => id);
-    expect(offered).toEqual(["variant-small", "variant-medium"]);
+    expect(offered).toEqual(["variant-small", "variant-medium", "variant-plate"]);
     lineNoteBox(sheet.el).value = "Hot";
     lineNoteBox(sheet.el).dispatchEvent(new Event("input", { bubbles: true, composed: true }));
     await sheet.el.updateComplete;
