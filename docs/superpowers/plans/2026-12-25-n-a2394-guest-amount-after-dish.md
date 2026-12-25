@@ -30,6 +30,7 @@ Searches run in `apps/customer-menu/src`, `packages/shared/src`, `apps/till/src/
 | Our order, a weighed dish | `0,35 kg`, `Jamón` | `Jamón 350 g`; `Lubina 1,25 kg` |
 | Our order, a venue's own unit | `2 bot`, `Vino` | `Vino 2 bot` |
 | Our order, part of a weighed dish cancelled | `0.1 kg cancelled, charged` | `100 g cancelled, charged` |
+| Our order, two of an extra on each dish | `Bread` | `Bread × 2` |
 | Table order being sent | `2` in a circle, `Soup` | `Soup × 2` |
 | Your order, a dish's own count | the round count before the name; `− n +` in its place, pushing the name along | the round count between the name and the price, in the main colour; `− n +` on a line below, name and price staying put |
 | Basket, while Pay is sending | `2`, `Soup` | `Soup × 2`, the name staying where it was |
@@ -52,7 +53,6 @@ grams. Its spoken names are built from the same text, so they change with it.
 - "2 cancelled, charged", "Cancel 2 dishes", "3 dishes": sentences, not an amount beside a dish.
 - An extra's portion on the menu, `Dressing · 1 kg`: already after the name. Grams there need the
   menu to carry the unit's code, which is A2356.
-- **Our order** names a dish's extras without a count, as now.
 
 ## Tests
 
@@ -71,7 +71,10 @@ files:
 - apps/customer-menu/src/*
 - apps/server/src/guest-table.ts
 - apps/server/src/guest-table-bill.test.ts
+- apps/server/src/guest-table-choices.test.ts
 - apps/dashboard/src/screens/menus-screen.customer-preview.test.ts
 - docs/backlog.md
 - docs/developers/shared-pieces.md
+- docs/developers/design-system.md
+- docs/superpowers/specs/2026-12-24-a2364-units-that-belong-design.md
 - docs/superpowers/plans/2026-12-25-n-a2394-guest-amount-after-dish.md

@@ -2430,17 +2430,18 @@ item name. Use `formatQuantityName("2", "Croquette")` for `2 × Croquette` and
 `formatQuantityName("1,25", "Fish", "kg")` for `1,25 kg Fish`. Pass the quantity with the screen’s
 decimal mark and trailing zeros removed.
 
-For Dashboard Order details, Order and Counter rows, Last added, draft summaries, sent dish sheets and short till lists,
-use `formatNameWithQuantity` from
+For Dashboard Order details, Order and Counter rows, Last added, draft summaries, sent dish sheets, short till
+lists, the guest’s own phone and a set menu’s courses on the printed menu, use `formatNameWithQuantity` from
 `@waitron/shared`. Pass the formatted amount first, then the name and optional unit.
 `formatNameWithQuantity("2", "Croquette")` gives `Croquette × 2` and
 `formatNameWithQuantity("1", "Fish", "kg")` gives `Fish 1 kg`. An empty amount or a count of one
 leaves the name alone; `formatNameWithQuantity("1", "Croquette", "", true)` gives `Croquette × 1`. Non-breaking spaces keep the
 amount with the last word.
 
-On paper and on staff screens, an amount in one of Waitron's own units (a line with a
-`hardwareUnit`) goes first through `readableQuantity` from `@waitron/shared`: `200 g` below one kilogram
-or litre, `1.25 kg` from one up. A venue's own unit has no `hardwareUnit`, and keeps its amount and short
+On paper, on staff screens and for a dish in **Our order** on the guest’s phone, an amount in one of Waitron's own
+units (a line with a `hardwareUnit`) goes first through `readableQuantity` from `@waitron/shared`: `200 g` below one kilogram
+or litre, `1.25 kg` from one up. An extra in **Our order** shows its count per dish, `Cheese × 2`, even when it has a
+portion in grams. A venue's own unit has no `hardwareUnit`, and keeps its amount and short
 name. Convert only when printing or drawing. Until then the amount stays in the unit the line was saved
 in: a kitchen slip can replace it with the amount sent earlier, and the till's `storedExtraLabel` divides
 an extra's amount by its dish's. Only the notice that tells the kitchen screens about a cancelled
