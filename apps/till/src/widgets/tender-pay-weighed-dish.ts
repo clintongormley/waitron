@@ -175,7 +175,7 @@ export function renderWeighedDishOptions(options: WeighedDishOptions): unknown {
             event.stopPropagation();
             const currentDraft = options.getModifierDraft();
             if (!currentDraft) return;
-            const quantity = currentDraft.quantity;
+            const quantity = event.detail.quantity ?? currentDraft.quantity;
             options.setModifierDraft(undefined);
             // The detail IS the selection: it extends `LineSelection`, note included.
             host.store.addProduct(event.detail.product, quantity, event.detail);

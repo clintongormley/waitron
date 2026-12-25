@@ -200,7 +200,7 @@ export const catalanOrderEntry = {
   "late_send.stations_agreed_save": "Estacions d’acord — desa",
   "late_send.stations_agreed_send": "Estacions d’acord — envia",
   "last_orders.counting": "{station}: últimes comandes d’aquí a {n} min",
-  "line.amount": "Import",
+  "line.amount": "Quantitat",
   "line.note.add": "+ Afegeix una nota",
   "line.note.button": "Nota",
   "line.note.kitchen": "Nota per a la cuina",

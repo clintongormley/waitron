@@ -68,12 +68,13 @@ const click = (el: TillTenderPay, selector: string) =>
 async function openPicker(
   store: WorkingOrderStore,
   props: Partial<TillTenderPay> = {},
+  dish = hamWithVariants,
 ): Promise<{
   el: TillTenderPay;
   picker: TillModifierPicker;
 }> {
   const { el } = await mountWidget<TillTenderPay>("till-tender-pay", { store, ...props });
-  store.emit("product-selected", hamWithVariants);
+  store.emit("product-selected", dish);
   await el.updateComplete;
   await type(el, "250");
   click(el, ".add");
@@ -287,4 +288,16 @@ it("adds a weighed dish with choices at its weight, with no portion stepper", as
   expect(store.lines).toHaveLength(1);
   expect(store.lines[0]!.product.variantId).toBe("v-acorn-fed");
   expect(store.lines[0]!.quantity).toBe("0.25");
+});
+
+it("rings one of a weighed dish's size sold by the piece, not the weight", async () => {
+  const store = new WorkingOrderStore();
+  const [acorn, serrano] = hamWithVariants.variants!;
+  const variants = [acorn!, { ...serrano!, unit: undefined, pricingUnit: "each" as const }];
+  const { picker } = await openPicker(store, {}, { ...hamWithVariants, variants });
+  picker.shadowRoot!.querySelector<HTMLElement>("#variant-v-serrano")!.click();
+  await picker.updateComplete;
+  picker.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
+  expect(store.lines).toMatchObject([{ quantity: "1", product: { variantId: "v-serrano" } }]);
+  expect(store.total).toBe("10.00");
 });
