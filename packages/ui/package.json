@@ -25,15 +25,15 @@
     "lit": "^3.2.0"
   },
   "devDependencies": {
-    "@stryker-mutator/core": "^10.1.1",
-    "@stryker-mutator/vitest-runner": "^10.1.1",
+    "@stryker-mutator/core": "^10.2.0",
+    "@stryker-mutator/vitest-runner": "^10.2.0",
     "@vitest/browser-playwright": "^5.1.2",
     "@vitest/coverage-v8": "^5.1.2",
     "@waitron/recovery-pack": "workspace:*",
     "axe-core": "^4.14.1",
-    "playwright": "^1.66.0",
+    "playwright": "^1.66.1",
     "typescript": "^7.0.0",
-    "vite": "^8.4.4",
+    "vite": "^8.4.5",
     "vitest": "^5.1.2"
   }
 }

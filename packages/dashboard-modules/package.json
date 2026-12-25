@@ -30,7 +30,7 @@
     "@waitron/composition": "workspace:*",
     "typescript": "^7.0.0",
     "vitest": "^5.1.2",
-    "vite": "^8.4.4"
+    "vite": "^8.4.5"
   },
   "exports": {
     ".": "./src/index.ts",
