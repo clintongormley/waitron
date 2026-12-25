@@ -70,6 +70,21 @@ async function type(field: Input, value: string) {
 }
 
 describe("askIfPaid", () => {
+  it("draws the explanation just below an online order's few dishes, with every button on the screen", async () => {
+    await page.viewport(390, 844);
+    const dish = { quantity: "0.200", unitName: { en: "kg" }, hardwareUnit: "kg" as const };
+    const items = ["Ham", "Cheese"].map((name) => ({ name, ...dish, note: null, extras: [] }));
+    const collection = { items, payBy: null, timeZone: "Europe/Madrid" };
+    const { sheet, one } = await ask({ label: "Lucy", collection, step: "number" });
+    await slidIn(nativeDialog(sheet));
+    const last = [...sheet.shadowRoot!.querySelectorAll("[data-preview-dish]")].at(-1)!;
+    const gap =
+      one("[data-copied-body]").getBoundingClientRect().top - last.getBoundingClientRect().bottom;
+    expect(gap).toBeGreaterThanOrEqual(0);
+    expect(gap).toBeLessThan(24);
+    expect(one("[data-copied-back]").getBoundingClientRect().bottom).toBeLessThanOrEqual(844);
+  });
+
   it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
     "fits the unpaid choice on one line on a phone in %s",
     async (locale) => {
