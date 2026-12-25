@@ -273,6 +273,7 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
           const { reissue } = detail;
           return {
             ...detail,
+            timeZone: clock.timeZone,
             invoices: detail.invoices.map((invoice) => ({ ...invoice, ...reference(invoice) })),
             reissue:
               reissue === null

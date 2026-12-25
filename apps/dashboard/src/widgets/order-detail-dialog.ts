@@ -839,7 +839,7 @@ export class OrderDetailDialog extends LitElement {
   }
 
   #date = (at: string) =>
-    formatRecentMinute(at, currentLocale(), { timeZone: this.balance?.timeZone });
+    formatRecentMinute(at, currentLocale(), { timeZone: this.detail?.timeZone });
   override render() {
     const detail = this.detail;
     const notice = this.#notice();

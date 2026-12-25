@@ -12864,6 +12864,7 @@ it.each([
           departedAt: null,
         },
         lines: [],
+        timeZone: "UTC",
         guest: {},
         discounts: [],
         invoices: [

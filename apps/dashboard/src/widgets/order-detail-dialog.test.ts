@@ -35,6 +35,7 @@ const detail: OrderDetailDto = {
     staff: [],
     departedAt: "2026-09-30T13:00:00Z",
   },
+  timeZone: "UTC",
   guest: {},
   lines: [
     {
@@ -1404,8 +1405,8 @@ it("starts a paid bill with its balance and one payment history and clears both 
     liveData: new LiveData(),
     getOrder: async (id: string) =>
       id === "bill-1"
-        ? { ...detail, row: { ...detail.row, status: "paid" } }
-        : { ...detail, row: { ...detail.row, id } },
+        ? { ...detail, timeZone: "Europe/Madrid", row: { ...detail.row, status: "paid" } }
+        : { ...detail, timeZone: "Europe/Madrid", row: { ...detail.row, id } },
     getOrderMoney: async (id: string) => {
       const { balance } = paidOrder();
       const card = balance.payments[0]!;
@@ -1690,7 +1691,12 @@ async function shownGuest(shown: Partial<OrderDetailDto>, locale = "en-GB", them
     vi.useRealTimers();
   });
   const api = {
-    getOrder: async () => ({ ...detail, row: { ...detail.row, status: "paid" }, ...shown }),
+    getOrder: async () => ({
+      ...detail,
+      timeZone: "Europe/Madrid",
+      row: { ...detail.row, status: "paid" },
+      ...shown,
+    }),
     getOrderMoney: async () => PAID_MONEY,
     liveData: new LiveData(),
   } as unknown as DashboardApi;
@@ -1726,6 +1732,45 @@ it("an online order names its guest and its number, and no longer says Counter",
   const guest = root.querySelector("dl.details")!;
   const money = root.querySelector(".payments")!;
   expect(guest.compareDocumentPosition(money)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+});
+
+it.each(["open", "cancelled"] as const)(
+  "shows the times of an online order that is %s in the venue's zone",
+  async (status) => {
+    setLocale("en-GB");
+    // Vitest pins this browser to UTC, an hour behind the venue.
+    expect(new Date(COLLECTION.wantedAt).getHours()).toBe(19);
+    const shown: OrderDetailDto = {
+      ...detail,
+      timeZone: "Europe/Madrid",
+      row: { ...ONLINE_ROW, status },
+      guest: { collection: COLLECTION },
+      reprints: [
+        {
+          requestedAt: "2026-12-02T18:32:00Z",
+          personId: "p1",
+          personName: "Anna",
+          printerName: "Receipt printer",
+        },
+      ],
+    };
+    const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+      api: { getOrder: async () => shown, liveData: new LiveData() } as unknown as DashboardApi,
+      orderId: "bill-1",
+    });
+    const root = el.shadowRoot!;
+    await expect.poll(() => guestFacts(root).at(-1)?.[1]).toMatch(/^2 Dec.* 20:15$/);
+    expect(root.textContent).toMatch(/2 Dec[^:]* 19:32/);
+  },
+);
+
+it("keeps Counter for a counter bill that took over an online order", async () => {
+  const { root, dialog } = await shownGuest({
+    row: ONLINE_ROW,
+    guest: { collection: { ...COLLECTION, takenOver: true } },
+  });
+  expect(dialog.description).toBe("Counter · No. 1042 · 2 Dec 19:32");
+  expect(guestHeadings(root)).toEqual(["Collection"]);
 });
 
 it("shows no guest for a plain table", async () => {

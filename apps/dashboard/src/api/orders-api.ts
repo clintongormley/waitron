@@ -133,11 +133,14 @@ export interface OrderGuestDto {
     bookingTime: string;
     status: "booked" | "seated" | "completed" | "no_show" | "cancelled";
   };
-  collection?: { name: string; email: string; wantedAt: string };
+  /** `takenOver` when it came with another bill, so this order's number is not the guest's. */
+  collection?: { name: string; email: string; wantedAt: string; takenOver?: true };
 }
 
 export interface OrderDetailDto {
   row: OrderRowDto;
+  /** The venue's. */
+  timeZone: string;
   guest: OrderGuestDto;
   lines: {
     lineNo: number;

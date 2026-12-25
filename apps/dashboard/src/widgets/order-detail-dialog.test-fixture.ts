@@ -3,6 +3,7 @@ export function paidOrder(entry = "reader") {
 
   const detail = {
     row: { kind: "bill", id: "bill-1", status: "paid", tables: ["Table 5"], at, orderNumber: 12 },
+    timeZone: "UTC",
     guest: {},
     lines: [],
     invoices: [],

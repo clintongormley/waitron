@@ -10,7 +10,8 @@ export interface OrderGuest {
     CustomerBooking,
     "contactName" | "contactPhone" | "partySize" | "bookingDate" | "bookingTime" | "status"
   >;
-  collection?: { name: string; email: string; wantedAt: string };
+  /** `takenOver` when it came with another bill, so this order's number is not the guest's. */
+  collection?: { name: string; email: string; wantedAt: string; takenOver?: true };
 }
 
 /** The guests of an order the caller may already open: its own, else the earliest of those of the
@@ -48,6 +49,7 @@ export async function readOrderGuest(
         name: collected.name!,
         email: collected.email!,
         wantedAt: collected.wantedAt!,
+        ...(collected.id !== orderId && { takenOver: true as const }),
       },
     }),
   };

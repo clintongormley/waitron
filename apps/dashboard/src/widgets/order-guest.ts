@@ -7,7 +7,7 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 /** Where the bill was opened, and its label, for the line under the window's title. */
 export function orderPlace({ row, guest }: OrderDetailDto, bill: string): string[] {
   if (!row.counter) return [row.tables.join(", "), bill];
-  return guest.collection && row.orderNumber !== null
+  return guest.collection && !guest.collection.takenOver && row.orderNumber !== null
     ? [fill("orders.detail.online_order", { number: String(row.orderNumber) })]
     : [t("orders.counter"), bill];
 }

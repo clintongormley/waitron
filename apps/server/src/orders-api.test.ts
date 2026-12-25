@@ -10,6 +10,7 @@ import {
   sales,
   taxpayer,
   withTransaction,
+  workingOrders,
 } from "@waitron/db";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { recordCorrection, recordSale } from "@waitron/core";
@@ -21,7 +22,11 @@ import { seedNode } from "@waitron/db/testing/seed.js";
 import { bookings } from "@waitron/bookings";
 import { guestOf } from "./testing/customer-search.js";
 import { cancelBillOnTill } from "./testing/cancel-bill.js";
-import { seatedWith, send } from "./testing/bill-venue.js";
+import { mergeBills } from "./testing/bill-action-fixture.js";
+import { inTx, partyRevisionOf, seatedWith, send } from "./testing/bill-venue.js";
+import { moveBill } from "./testing/move-bill-fixture.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import { reopenBill } from "./bill-reopen.js";
 import { ALL_MODULES, enabledCustomerBookings } from "./modules.js";
 import { mountOrdersApi } from "./orders-api.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
@@ -405,12 +410,66 @@ describe("Orders routes", () => {
         wantedAt: "2026-12-23T12:30:00.000Z",
       },
     };
-    expect((await get(venue.staffDashboard, `/${open}`)).json.guest).toEqual(guest);
+    const unpaid = await get(venue.staffDashboard, `/${open}`);
+    expect(unpaid.json.guest).toEqual(guest);
+    expect(unpaid.json.timeZone).toBe("Europe/Madrid");
     expect((await get(venue.supervisorDashboard, `/${earlier}`)).json.guest).toEqual(guest);
     expect(await get(venue.staffDashboard, `/${earlier}`)).toEqual({
       status: 404,
       json: { code: "working_order.not_found", params: { workingOrderId: earlier } },
     });
+  });
+
+  it("marks a collection a counter bill took over with another bill, and not a reopened one's own", async () => {
+    const own = await placedIssuedBill(venue, "Small beer");
+    expect((await collect(venue, own, "3.00")).status).toBe(200);
+    const online = await parked(venue, "Small beer");
+    await withTransaction(venue.db, async (tx) => {
+      for (const id of [own, online]) await guestOf(tx, id, "Marta Ruiz", "marta@example.org");
+    });
+    const { tabId, partyId, tableId } = await seatedWith(venue, "Small beer");
+    const operatorId = venue.operatorId;
+    const party = async () => ({
+      operatorId,
+      partyId,
+      expectedPartyRevision: await partyRevisionOf(venue, tabId),
+    });
+    const table = {
+      operatorId,
+      partyId: null,
+      otherPartyId: partyId,
+      expectedOtherPartyRevision: await partyRevisionOf(venue, tabId),
+    };
+    await inTx(venue, (tx) => moveBill(tx, venue.cfg, online, { tableId }, table));
+    const merging = await party();
+    await inTx(venue, (tx) => mergeBills(tx, venue.cfg, tabId, online, merging));
+    const moving = await party();
+    const counter = { zoneId: venue.counterZone };
+    await inTx(venue, (tx) => moveBill(tx, venue.cfg, tabId, { counter }, moving));
+    await inTx(venue, async (tx) => {
+      const [closed] = await tx
+        .select({ revision: workingOrders.revision })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, own));
+      const deps = {
+        admission: testTradingAdmission(),
+        backend: venue.backend,
+        clock: venue.clock,
+      };
+      const operator = { personId: venue.supervisorId, sessionId: "" };
+      await reopenBill(tx, deps, venue.cfg, own, closed!.revision, operator);
+    });
+    const shown = async (id: string) => (await get(venue.supervisorDashboard, `/${id}`)).json;
+    expect(await shown(tabId)).toMatchObject({
+      row: { counter: true },
+      guest: { collection: { name: "Marta Ruiz", takenOver: true } },
+    });
+    const reopened = await shown(own);
+    expect(reopened).toMatchObject({
+      row: { counter: true, status: "open" },
+      guest: { collection: { name: "Marta Ruiz" } },
+    });
+    expect(reopened.guest).not.toHaveProperty("collection.takenOver");
   });
 
   it("names nobody on a sale without an order", async () => {
