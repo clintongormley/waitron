@@ -36,7 +36,12 @@ import {
   statusOf,
   type BillVenue,
 } from "./testing/bill-venue.js";
-import { closeRequest, filedOf } from "./testing/exactly-paid-fixture.js";
+import {
+  closeRequest,
+  expectStillOpen,
+  filedOf,
+  pressClose,
+} from "./testing/exactly-paid-fixture.js";
 
 const fault = vi.hoisted(() => ({ enabled: false, calls: 0, failAt: 1 }));
 vi.mock("@waitron/verifactu", async (importOriginal) => {
@@ -128,7 +133,7 @@ async function joinSecondTable(partyId: string): Promise<string> {
   return tableId;
 }
 
-describe("late issuance rolls back its initiating command", () => {
+describe("a refused invoice rolls back the request that asked for it", () => {
   it.each([
     "held save",
     "line edit",
@@ -141,7 +146,7 @@ describe("late issuance rolls back its initiating command", () => {
     "draft split",
     "draft submit",
     "draft discard",
-  ])("%s retains the command's rows and one refusal incident", async (kind) => {
+  ])("%s goes through; a refused button keeps its rows and one refusal incident", async (kind) => {
     const [first, second] = await suite.db.select().from(products);
     if (first?.unitPrice == null || second?.unitPrice == null)
       throw new Error("fixture needs priced products");
@@ -280,14 +285,12 @@ describe("late issuance rolls back its initiating command", () => {
           expectedBillRevision: bill!.revision,
           expectedContext: await readCancellationContext(suite.db, partyId, lines[1]!.id),
           submissionId: randomUUID(),
-          closeConfirmed: true,
         };
       } else if (several) {
         ({ path, body } = await cancelItemsRequest(
           suite.db,
           billId,
           lines.filter((line) => line.lineNo > 1).map((line) => line.id),
-          { closeConfirmed: true },
         ));
       } else {
         path = `/api/working-orders/${billId}/adjustments`;
@@ -300,9 +303,12 @@ describe("late issuance rolls back its initiating command", () => {
         };
       }
     }
-    const before = snapshot();
     fault.enabled = true;
-    const answer = await send(venue.app, venue.cookie, method, path, body);
+    await expectStillOpen(venue, billId, await send(venue.app, venue.cookie, method, path, body));
+    expect(await suite.db.select().from(incidents)).toEqual([]);
+    const before = snapshot();
+    const answer = await pressClose(venue, venue.cookie, billId);
+    expect(fault.calls).toBe(1);
     expect(answer.json).toEqual({ code: "fiscal.fingerprint_mismatch", params: {} });
     expect(answer.status).toBe(409);
     expect(snapshot()).toEqual(before);
@@ -313,7 +319,7 @@ describe("late issuance rolls back its initiating command", () => {
       })),
     ).toEqual([{ code: "fiscal.fingerprint_mismatch", saleId: null }]);
     fault.enabled = false;
-    const repaired = await send(venue.app, venue.cookie, method, path, body);
+    const repaired = await pressClose(venue, venue.cookie, billId);
     expect(repaired.status, JSON.stringify(repaired.json)).toBe(200);
     expect(suite.db.all(sql`select count(*) as count from verifactu_records`)).toEqual([
       { count: 1 },
@@ -321,7 +327,7 @@ describe("late issuance rolls back its initiating command", () => {
   });
 
   it.each([1, 2])(
-    "a table split refused at invoice %i of two rolls back the split and takes no number",
+    "a table split goes through, and the button refused at invoice %i of two takes no number",
     async (failAt) => {
       const { partyId, tabId: bill1 } = await seatedWith(
         venue,
@@ -371,11 +377,17 @@ describe("late issuance rolls back its initiating command", () => {
         },
         expectedPartyRevision: await partyRevision(partyId),
       });
-      const before = snapshot();
       fault.enabled = true;
       fault.failAt = failAt;
+      const split = await send(venue.app, venue.cookie, "POST", path, body);
+      for (const billId of [bill1, bill2]) await expectStillOpen(venue, billId, split);
+      expect(fault.calls).toBe(0);
+      const press = (billId: string) => pressClose(venue, venue.cookie, billId);
+      const [refusedBill, ...waiting] = [bill1, bill2].slice(failAt - 1);
+      if (failAt === 2) expect((await press(bill1)).status).toBe(200);
+      const before = snapshot();
 
-      const answer = await send(venue.app, venue.cookie, "POST", path, body);
+      const answer = await press(refusedBill!);
 
       expect(fault.calls).toBe(failAt);
       expect(answer).toEqual({
@@ -391,9 +403,10 @@ describe("late issuance rolls back its initiating command", () => {
       ).toEqual([{ code: "fiscal.fingerprint_mismatch", saleId: null }]);
 
       fault.enabled = false;
-      const repaired = await send(venue.app, venue.cookie, "POST", path, body);
-
-      expect(repaired.status, JSON.stringify(repaired.json)).toBe(200);
+      for (const billId of [refusedBill!, ...waiting]) {
+        const repaired = await press(billId);
+        expect(repaired.status, JSON.stringify(repaired.json)).toBe(200);
+      }
       const issued = suite.db.all<{ bill: string; numSerie: string }>(sql`
         select s.working_order_id as bill, r.num_serie_factura as numSerie
         from verifactu_records r join sales s on s.id = r.sale_id

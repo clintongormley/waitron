@@ -1,5 +1,6 @@
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
+import { expectClosedByButton } from "./testing/exactly-paid-fixture.js";
 import { readVenueLocale } from "./venue-locale.js";
 import { seedDeviceProfiles, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -1687,8 +1688,7 @@ describe("a sale files in the receipt language saved on its order", () => {
         },
       );
 
-      expect(discounted.status).toBe(200);
-      expect(await statusOf(venue, billId)).toBe("settled");
+      await expectClosedByButton(venue, venue.cookie, billId, discounted);
       expect(await filed(venue, billId)).toEqual(expected);
     });
 
@@ -1707,15 +1707,9 @@ describe("a sale files in the receipt language saved on its order", () => {
       expect((await line("2")).status).toBe(200);
       expect((await cash(venue, billId, "21.00")).status).toBe(200);
 
-      expect(
-        (
-          await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 2, "1", {
-            closeConfirmed: true,
-          })
-        ).status,
-      ).toBe(200);
+      const cancelled = await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 2, "1");
 
-      expect(await statusOf(venue, billId)).toBe("settled");
+      await expectClosedByButton(venue, venue.cookie, billId, cancelled);
       expect(await filed(venue, billId)).toEqual(expected);
     });
 

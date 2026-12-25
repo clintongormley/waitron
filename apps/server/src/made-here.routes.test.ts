@@ -47,6 +47,7 @@ import {
 } from "./testing/bill-venue.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { createTable } from "./testing/live-table.js";
+import { expectClosedByButton } from "./testing/exactly-paid-fixture.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { DEVICE_COOKIE } from "./device-session.js";
@@ -1675,7 +1676,7 @@ describe("made-here route wiring", () => {
     await check();
   });
 
-  it("replays a made-here line added before a fully paid edit retries with the device till", async () => {
+  it("names a made-here line in the answer to the save that adds it, and not again at the button or a repeated payment", async () => {
     const party = await seatedWith(venue);
     const submitted = await send(
       venue.app,
@@ -1750,10 +1751,11 @@ describe("made-here route wiring", () => {
       },
     );
 
-    expect(edited.status).toBe(200);
     expect(edited.json.madeHere).toEqual([
       expect.objectContaining({ name: "Small beer", quantity: "1.000" }),
     ]);
+    const closed = await expectClosedByButton(venue, venue.cookie, party.tabId, edited);
+    expect(closed.json).not.toHaveProperty("madeHere");
     const replay = await send(
       venue.app,
       venue.cookie,
@@ -1762,7 +1764,7 @@ describe("made-here route wiring", () => {
       payment,
     );
     expect(replay.status).toBe(200);
-    expect(replay.json.madeHere).toEqual(edited.json.madeHere);
+    expect(replay.json).not.toHaveProperty("madeHere");
   });
 
   it("replays a made-here line added by a fully paid unsent edit with the device till", async () => {
@@ -1806,8 +1808,8 @@ describe("made-here route wiring", () => {
       revision: order!.revision,
     });
 
-    expect(edited.status).toBe(200);
-    expect(edited.json.madeHere).toEqual([
+    const closed = await expectClosedByButton(venue, venue.cookie, billId, edited);
+    expect(closed.json.madeHere).toEqual([
       expect.objectContaining({ name: "Small beer", quantity: "1.000" }),
     ]);
     const replay = await send(
@@ -1818,7 +1820,7 @@ describe("made-here route wiring", () => {
       payment,
     );
     expect(replay.status).toBe(200);
-    expect(replay.json.madeHere).toEqual(edited.json.madeHere);
+    expect(replay.json.madeHere).toEqual(closed.json.madeHere);
   });
 
   it("replays a pay-first send when an adjustment completes a partly paid bill", async () => {
@@ -1879,8 +1881,8 @@ describe("made-here route wiring", () => {
       `/api/working-orders/${orderId}/adjustments`,
       body,
     );
-    expect(first.status).toBe(200);
-    expect(first.json.madeHere).toEqual([expect.objectContaining({ name: "Small beer", lineId })]);
+    const closed = await expectClosedByButton(venue, venue.cookie, orderId, first);
+    expect(closed.json.madeHere).toEqual([expect.objectContaining({ name: "Small beer", lineId })]);
     const replay = await send(
       venue.app,
       venue.cookie,
@@ -1888,7 +1890,7 @@ describe("made-here route wiring", () => {
       `/api/working-orders/${orderId}/adjustments`,
       body,
     );
-    expect(replay.json.madeHere).toEqual(first.json.madeHere);
+    expect(replay.json.madeHere).toEqual(closed.json.madeHere);
     const paymentReplay = await send(
       venue.app,
       venue.cookie,
@@ -1897,7 +1899,7 @@ describe("made-here route wiring", () => {
       payment,
     );
     expect(paymentReplay.status).toBe(200);
-    expect(paymentReplay.json.madeHere).toEqual(first.json.madeHere);
+    expect(paymentReplay.json.madeHere).toEqual(closed.json.madeHere);
   });
 
   it("the background payment loop has no device and prints the drink", async () => {
