@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, formMessage, formMessageStyles, TickingClock } from "@waitron/ui";
+import { baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-icon.js";
@@ -19,6 +19,7 @@ import {
   type StartDownload,
 } from "../tax-office-download.js";
 import {
+  forgetPress,
   pressedHere,
   REFUSAL_SHOWN,
   refusedWords,
@@ -103,11 +104,6 @@ export class BackupDownloadButton extends LitElement {
   constructor() {
     super();
     new LocaleChangeController(this);
-    new TickingClock(this, 10_000, undefined, {
-      onTick: () => {
-        if (this.file?.status === "making" && !this.api.liveData.connected) this.#changed();
-      },
-    });
   }
 
   override connectedCallback(): void {
@@ -115,10 +111,6 @@ export class BackupDownloadButton extends LitElement {
     void this.#queries
       .watch("getBackupDownload", [], (file) => void (this.file = file), { passive: true })
       .catch(() => undefined);
-  }
-
-  #changed(): void {
-    this.api.liveData.invalidate([{ type: "backup_download" }]);
   }
 
   /** Answers the refusal, or "". The page then follows a fresh read, never the request's own answer,
@@ -137,7 +129,7 @@ export class BackupDownloadButton extends LitElement {
     } catch (error) {
       code = codeOf(error);
     }
-    this.#changed();
+    this.api.liveData.invalidate([{ type: "backup_download" }]);
     await this.#queries.settled("getBackupDownload");
     this.pending = null;
     return code;
@@ -150,14 +142,23 @@ export class BackupDownloadButton extends LitElement {
     });
   }
 
-  async #save(): Promise<void> {
-    this.refusal = await this.#send("save", () => saveBackupFile(this.api, this.startDownload));
+  async #save(id: string): Promise<void> {
+    this.refusal = await this.#send("save", () => saveBackupFile(this.api, id, this.startDownload));
   }
 
   async #cancel(id: string): Promise<void> {
     // Cancel is about to be switched off, then go.
     this.renderRoot.querySelector<HTMLElement>("[data-test=backup-download]")!.focus();
-    const code = await this.#send("cancel", () => this.api.cancelBackupDownload(id));
+    const code = await this.#send("cancel", async () => {
+      // Forgotten first: a file that is ready by now must not download by itself.
+      forgetPress();
+      try {
+        await this.api.cancelBackupDownload(id);
+      } catch (error) {
+        if (codeOf(error) !== MISSING) rememberPress(id);
+        throw error;
+      }
+    });
     // The file became ready, or ended, just before the press.
     if (code !== MISSING) this.refusal = code;
   }
@@ -193,7 +194,7 @@ export class BackupDownloadButton extends LitElement {
       data-test="backup-download"
       ?loading=${making || (ready !== null && this.pending === "save")}
       ?disabled=${!making && file === undefined && !this.#queries.failing("getBackupDownload")}
-      @click=${() => void (ready ? this.#save() : this.#start())}
+      @click=${() => void (ready ? this.#save(ready.id) : this.#start())}
       >${making || retry ? nothing : html`<wt-icon name="download"></wt-icon>`}${
         making
           ? t("backup.download.preparing")
@@ -242,7 +243,8 @@ export class BackupDownloadButton extends LitElement {
               >`
         }
       </div>`;
-    if (file?.status === "making" && file.askedByYou && pressedHere(file.id))
+    const mine = file?.status === "making" && file.askedByYou;
+    if (mine && (this.pending === "cancel" || pressedHere(file.id)))
       return line(t("backup.download.leave"), t("action.cancel"), () => void this.#cancel(file.id));
     if (file?.status === "ready")
       return line(

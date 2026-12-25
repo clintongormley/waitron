@@ -427,6 +427,9 @@ The box emails everyone who can manage the system and has an email address when:
   old, and again when a backup is stored there. The same two emails come for the continuous copy or
   the copy on the spare box, the second when it is up to date again.
 
+When somebody [downloads a backup](backups.md#download), the box also emails every administrator with
+an email address.
+
 Each person gets one email per problem, in their own language, or the venue's if they have not
 chosen one. If it cannot be sent, because the box has no internet or the mail server refuses it
 (for example, because the mail server settings have a wrong password), the box tries again a

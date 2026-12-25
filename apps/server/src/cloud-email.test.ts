@@ -33,6 +33,8 @@ it.each([
 it("cuts a notice name to 80 characters after cleaning it", () => {
   const name = "E".repeat(79) + "\u{1f37d}";
   expect(cloudNoticeLabel("\u202e\n" + name + "more")).toBe(name);
+  const cook = "E".repeat(78) + "\u{1f469}";
+  expect(cloudNoticeLabel(cook + "\u200d\u{1f373}")).toBe(cook);
 });
 
 it("does not ask Cloud for delivery failures while paid mail is off", async () => {

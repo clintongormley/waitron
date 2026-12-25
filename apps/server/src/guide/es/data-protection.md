@@ -461,16 +461,16 @@ continua en una ubicación de la copia de seguridad tuya, también puede hacer c
 configuración para poner en marcha otro local.
 
 - Finalidad: recuperar el local tras un fallo, y preparar un local nuevo a partir de este.
-- Interesados: todas las personas de las entradas anteriores, en la copia continua y en cada
-  copia programada; el personal, también el que ya no trabaja en el local, en la exportación de la
+- Interesados: todas las personas de las entradas anteriores, en la copia continua, en cada
+  copia programada y en cada copia que descargues; el personal, también el que ya no trabaja en el local, en la exportación de la
   configuración.
-- Datos: la copia continua y cada copia programada contienen toda la base de datos. La exportación
+- Datos: la copia continua, cada copia programada y cada copia que descargues contienen toda la base de datos. La exportación
   de la configuración contiene a cada persona de la lista del personal con su nombre, correo,
   teléfono, rol y estado, y sus datos de contrato con la tarifa de pago y la disponibilidad. También contiene la cuenta bancaria del negocio, si la has indicado. Indica quién publicó cada versión de las cartas que está a la venta, quién programó cada una de las pendientes, y cuándo. Nunca
   contiene un PIN, una contraseña, una llave de acceso, un secreto de verificación en dos pasos, un
   código de recuperación ni un vínculo con Google.
 - Destinatarios: tu proveedor de almacenamiento de copias de seguridad, el proveedor de cualquier
-  otro almacenamiento fuera del servidor al que envíes copias programadas y Waitron Cloud, si guardas copias allí; quien reciba de ti un archivo de exportación de la
+  otro almacenamiento fuera del servidor al que envíes copias programadas y Waitron Cloud, si guardas copias allí; quien reciba de ti una copia descargada o un archivo de exportación de la
   configuración. Las copias programadas guardadas en **Una carpeta de este servidor** quedan donde esté
   esa carpeta.
 - Plazo de conservación: lo que se borra de la base de datos suele seguir en la copia continua como mucho unas cuatro semanas. Cada vez que Waitron
@@ -478,7 +478,7 @@ configuración para poner en marcha otro local.
   recientes y las de más de 30 días, salvo que cambies esos ajustes. Después de una restauración, las copias
   anteriores a ella se conservan 90 días, o hasta que guardes los ajustes de copias si lo haces antes. Si guardas copias en Waitron
   Cloud, las diarias se borran al cabo de unos 30 días y las mensuales al cabo de unos
-  12 meses, pero se conserva la última copia válida. Antes de una copia, cuando
+  12 meses, pero se conserva la última copia válida. El servidor conserva durante una hora la copia preparada para descargar; tú decides cuánto tiempo conservas el archivo descargado. Antes de una copia, cuando
   al disco del servidor le quedan menos de unos 2 GB libres, o al arrancar con el disco lleno, también puede borrar sus copias más antiguas de las carpetas
   de ese disco, nunca la más reciente de cada una. Durante un tiempo después de que el servidor ponga
   su propio reloj en hora, conserva algunas de las copias fechadas con el reloj equivocado o las borra las
@@ -493,7 +493,7 @@ configuración para poner en marcha otro local.
   cifrada con la clave de cifrado de copias, que guarda el servidor. Si guardas copias en Waitron
   Cloud, Cloud crea y guarda la clave de la base de datos que contienen, así que puede leer esos
   datos. En esas copias, el certificado para la Agencia Tributaria y las contraseñas y claves de tus
-  proveedores no se pueden abrir sin tu clave maestra. Mientras hace una copia programada, el
+  proveedores no se pueden abrir sin tu clave maestra. Una copia que descargues solo se abre con tu clave maestra. Mientras hace una copia programada o una copia para descargar, el
   servidor escribe una copia sin cifrar de la
   base de datos en su propio disco y la borra al terminar la copia, o en el siguiente arranque si se
   detuvo durante la copia. La exportación de la configuración va cifrada con una frase de paso de al

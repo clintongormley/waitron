@@ -9,14 +9,11 @@ import { useLocale } from "../testing/locale-setup.js";
 import { setLocale } from "../i18n/t.js";
 import type { BackupDownloadButton } from "./backup-download.js";
 import "./backup-download.js";
-import { rememberPress } from "./backup-download-notice.js";
+import { pressedHere, rememberPress } from "./backup-download-notice.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 
 useLocale("en-GB");
-beforeEach(() => {
-  setLocale("en-GB");
-  rememberPress("f1");
-});
+beforeEach(() => rememberPress("f1"));
 afterEach(() => {
   cleanupWidgets();
   sessionStorage.clear();
@@ -215,14 +212,28 @@ it("keeps one status line on the page, which takes no room until it has words", 
   expect(room()).toBe(0);
 });
 
-it("shows the ready file, and no refusal, when Cancel comes too late", async () => {
+it.each([
+  ["the ready file, and no refusal, when it comes too late", GONE, ready(), READY],
+  [
+    "why it failed, and keeps the press",
+    { code: "backup.failed" },
+    making(),
+    { ...PREPARING, error: "Request unsuccessful, please try again." },
+  ],
+])("keeps the line while Cancel is answered, then shows %s", async (_name, refusal, held, then) => {
   const { el, holds } = await mount(making(), {
-    cancelBackupDownload: vi.fn().mockRejectedValue(GONE),
+    cancelBackupDownload: vi.fn(async () => {
+      expect(pressedHere("f1")).toBe(false);
+      throw refusal;
+    }),
   });
   await vi.waitFor(() => expect(quiet(el)).not.toBeNull());
-  holds(ready());
+  holds(held);
   quiet(el)!.click();
-  await says(el, READY);
+  await el.updateComplete;
+  expect(said(el)).toMatchObject(PREPARING);
+  await says(el, then);
+  expect(pressedHere("f1")).toBe(refusal !== GONE);
 });
 
 it("starts the browser's download of a file the box still holds, and says so when it is gone", async () => {
@@ -231,6 +242,9 @@ it("starts the browser's download of a file the box still holds, and says so whe
   main(el)!.click();
   await expect.poll(() => startDownload.mock.calls).toEqual([["/api/backup/download/f1/file"]]);
   await says(el, READY);
+  holds(ready(true, { id: "f2" }));
+  main(el)!.click();
+  await says(el, { ...READY, error: "This file is no longer on the box." });
   holds(idle);
   main(el)!.click();
   await says(el, { error: "This file is no longer on the box.", button: "Download" });
@@ -272,16 +286,6 @@ it("keeps the question open with the reason when the file could not be deleted",
     .element(page.getByRole("dialog").getByRole("alert"))
     .toHaveTextContent("Request unsuccessful, please try again.");
   expect(question(el).open).toBe(true);
-});
-
-it("reads the box again every ten seconds while the file is made and the live stream is down", async () => {
-  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-  onTestFinished(() => void vi.useRealTimers());
-  const { el, holds } = await mount(making());
-  await says(el, PREPARING);
-  holds(ready());
-  vi.advanceTimersByTime(10_000);
-  await vi.waitFor(() => expect(main(el)!.textContent).toContain(SAVE));
 });
 
 it.each([

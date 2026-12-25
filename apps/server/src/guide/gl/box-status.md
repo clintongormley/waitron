@@ -420,6 +420,9 @@ O servidor envía un correo a quen pode xestionar o sistema e ten enderezo de co
   correo cando se volva gardar alí unha copia. Recibirás os mesmos dous correos pola copia continua
   ou pola copia no servidor de reserva; o segundo, cando volva estar ao día.
 
+Cando alguén [descarga unha copia de seguridade](backups.md#download), o servidor tamén envía un correo
+a todos os administradores que teñan enderezo de correo.
+
 Cada persoa recibe un correo por problema, no seu idioma ou no do local se non escolleu ningún.
 Se non se pode enviar porque non hai internet ou o servidor de correo o rexeita, por exemplo por un
 contrasinal incorrecto, o servidor volve tentalo ao cabo dun minuto e despois a intervalos cada vez

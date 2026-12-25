@@ -436,21 +436,21 @@ altre local.
 
 - Finalitat — recuperar el local després d’una avaria i configurar un local nou a partir de
   l’actual.
-- Persones — totes les de les entrades anteriors a la còpia contínua i a cada còpia programada. A
+- Persones — totes les de les entrades anteriors a la còpia contínua, a cada còpia programada i a cada còpia que descarregues. A
   l’exportació de configuració, el personal actual i anterior.
-- Dades — la còpia contínua i cada còpia programada contenen tota la base de dades. L’exportació
+- Dades — la còpia contínua, cada còpia programada i cada còpia que descarregues contenen tota la base de dades. L’exportació
   inclou cada persona de la llista de personal amb nom, correu, telèfon, rol, estat i dades
   laborals, incloses la retribució i la disponibilitat. També inclou el compte bancari del negoci, si l’has indicat. Indica qui va publicar cada versió de les cartes que està a la venda, qui va programar cadascuna de les pendents, i quan. Mai no conté PIN, contrasenyes, claus
   d’accés personals, secrets del segon factor, codis de recuperació ni vincles amb Google.
 - Destinataris — el proveïdor d’emmagatzematge de còpies, qualsevol altre proveïdor d’emmagatzematge
-  fora del servidor on envies còpies programades, Waitron Cloud, si hi tens còpies, i qui reba el fitxer de configuració. Les còpies
+  fora del servidor on envies còpies programades, Waitron Cloud, si hi tens còpies, i qui reba una còpia descarregada o el fitxer de configuració. Les còpies
   programades guardades a **Una carpeta d’este servidor** es queden on siga la carpeta.
 - Conservació — les dades esborrades de la base de dades solen quedar a la còpia contínua com a
   màxim unes quatre setmanes. Cada vegada que guarda una còpia programada en una carpeta o en emmagatzematge
   fora del servidor, Waitron hi esborra les que no siguen les 7 més recents i les de més de 30 dies,
   tret que canvies estos valors. Després d’una restauració, les còpies anteriors es conserven
   90 dies, o fins que guardes els ajustos de les còpies si ho fas abans. Si tens còpies a Waitron Cloud, les diàries s’esborren al cap d’uns
-  30 dies i les mensuals al cap d’uns 12 mesos, però es conserva l’última còpia vàlida. Abans
+  30 dies i les mensuals al cap d’uns 12 mesos, però es conserva l’última còpia vàlida. El servidor conserva durant una hora la còpia preparada per a descarregar; tu decidixes quant de temps conserves el fitxer descarregat. Abans
   d’una còpia, quan queden menys d’uns 2 GB lliures o en arrencar amb el disc ple, el
   servidor també pot esborrar les còpies més antigues de les carpetes del disc, però mai la més
   recent de cada carpeta. Durant un temps després d’ajustar el rellotge, el servidor conserva
@@ -466,7 +466,7 @@ altre local.
   còpia programada en una carpeta o en emmagatzematge fora del servidor. Si tens còpies a Waitron
   Cloud, Cloud crea i conserva la clau de la base de dades que contenen, i per tant pot llegir estes
   dades. En estes còpies, el certificat per a l’Agència Tributària i les contrasenyes i claus dels
-  proveïdors no es poden obrir sense la teua clau mestra. Mentre fa una còpia programada, el
+  proveïdors no es poden obrir sense la teua clau mestra. Una còpia que descarregues només s’obri amb la teua clau mestra. Mentre fa una còpia programada o una còpia per a descarregar, el
   servidor escriu al disc una còpia sense xifrar de la base de dades.
   L’esborra en acabar o, si s’atura durant la còpia, a l’arrencada següent. L’exportació de
   configuració es xifra amb una frase de pas de 12 caràcters com a mínim. La seguretat depén de la

@@ -88,7 +88,7 @@ Waitron et demana que tornes a iniciar la sessió abans de convidar algú, torna
 invitació, restablir-ne l’accés, desactivar o tornar a activar-ne el compte, o canviar una adreça
 electrònica, un rol o l’estat d’un compte a **Usuaris**. Això inclou canviar la teua pròpia adreça
 a **Usuaris**. Crear, copiar, editar o eliminar un rol d’accés també necessita esta
-confirmació. Els noms, els telèfons i el restabliment del PIN no la necessiten. També confirmes abans de canviar les còpies de seguretat o la clau de les còpies, descarregar fitxers de recuperació, o exportar
+confirmació. Els noms, els telèfons i el restabliment del PIN no la necessiten. També confirmes abans de canviar les còpies de seguretat o la clau de les còpies, descarregar una còpia de seguretat o fitxers de recuperació, o exportar
 la configuració o les dades d’un altre membre del personal. La mateixa finestra
 cobrix connectar o desconnectar proveïdors de pagament, canviar el servidor de correu o la
 connexió amb Cloud, activar l’accés remot, preparar un servidor de substitució, instal·lar un

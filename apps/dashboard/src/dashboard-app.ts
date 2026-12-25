@@ -2478,16 +2478,16 @@ export class DashboardApp extends LitElement {
     >`;
   }
 
-  /** Space is freed on Backups; a session that cannot open it is offered an administrator's sign-in. */
+  /** A refusal's way to Backups, none when already there; a session that cannot open it is offered an administrator's sign-in. */
   #spaceStep(close: () => void): TemplateResult | typeof nothing {
     if (this.screen === "backup") return nothing;
     return this.#canOpenScreen("backup")
-      ? noticeButton("tax-office-go-to-backups", goToLabel("backup"), () => {
+      ? noticeButton("toast-go-to-backups", goToLabel("backup"), () => {
           close();
           this.#selectScreen("backup");
         })
       : noticeButton(
-          "tax-office-admin-sign-in",
+          "toast-admin-sign-in",
           t("staff.sign_in_as_admin"),
           () => void this.#onLogout("backup"),
         );

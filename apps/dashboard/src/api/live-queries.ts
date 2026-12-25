@@ -525,7 +525,7 @@ export const QUERY_DEPENDENCIES = {
   // In-memory build state, published on each change. The shell reads it faster while a file of the
   // person's is being prepared and the stream is down.
   getTaxOfficeMonthDownload: ["tax_office_download"],
-  // In-memory state too, published on each change; the Backups page reads it faster as above.
+  // In-memory state too, published on each change; the shell reads it faster as above, for any file.
   getBackupDownload: ["backup_download"],
 } as const;
 

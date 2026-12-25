@@ -113,17 +113,20 @@ files:
 
 ### PR 1b: the card, the notice and the guide
 
-**25 December 2026, as built:** Download is the second button beside **Back up now**, or alone where that button is not shown, not a card. One press is enough: the button becomes "Preparing the file…", the file downloads by itself, and for the hour the box keeps it the button reads "Download (1.2 GB)". With no backup key the box can use, there is no button until it has one. After lane P's read of the drawings, the refusals for no room, no key and an older key name the file, so they differ from the table under "PR 1"; an administrator who did not press sees no Cancel; and the notice for no room has "Go to Backups". The watcher allowed up to 550 product and 650 test lines (25 December, 15:52), in place of the numbers below.
+**25 December 2026, as built:** Download is the second button beside **Back up now**, or alone where that button is not shown, not a card. One press is enough: the button becomes "Preparing the file…", the file downloads by itself, and for the hour the box keeps it the button reads "Download (1.2 GB)". A press on a box with no backup key it can use shows the reason, and the button goes until the box has one. After lane P's read of the drawings, the refusals for no room, no key and an older key name the file, so they differ from the table under "PR 1"; an administrator who did not press sees no Cancel; and every refusal's notice has "Go to Backups", except on Backups itself. The watcher allowed up to 770 product and 1,000 test lines (25 December, 19:12), in place of the numbers below.
 
 Land-check:
 product: 150-350
 tests: 150-350
 files:
 - apps/dashboard/src/*
-- apps/server/src/guide/*/backups.md
-- apps/server/src/guide/*/going-live.md
-- apps/server/src/guide/*/email.md
+- apps/server/src/guide/*
 - apps/server/src/backup-download*
+- apps/server/src/boot.ts
+- apps/server/src/boot-backup-download.ts
+- apps/server/src/boot.backup-download.test.ts
+- apps/server/src/box-alert-mail*.ts
+- apps/server/src/cloud-email*.ts
 - scripts/*.test.ts
 - docs/*
 

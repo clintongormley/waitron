@@ -348,7 +348,8 @@ export function cloudNoticeLabel(value: string, empty = "?"): string {
     .replace(/(?![\u200c\u200d])\p{Cf}/gu, "")
     .replace(/[\s\p{Cc}]+/gu, " ")
     .replace(/^[ \u200c\u200d]+/u, "");
-  return Array.from(label).slice(0, 80).join("").trimEnd() || empty;
+  const cut = Array.from(label).slice(0, 80).join("");
+  return cut.replace(/[ \u200c\u200d]+$/u, "") || empty;
 }
 
 type EditorFacts = { editorName: string; at: string };

@@ -462,6 +462,9 @@ correo cuando:
   cuando se guarda allí una copia. Los mismos dos correos se envían por la copia continua o
   la copia en el servidor de reserva; el segundo, cuando vuelve a estar al día.
 
+Cuando alguien [descarga una copia de seguridad](backups.md#download), el servidor también envía un
+correo a todos los administradores que tengan dirección de correo.
+
 Cada persona recibe un correo por problema, en su propio idioma, o en el del local si no ha
 elegido ninguno. Si no se puede enviar, porque el servidor no tiene internet o el servidor de
 correo lo rechaza (por ejemplo, porque los ajustes del servidor de correo tienen una contraseña

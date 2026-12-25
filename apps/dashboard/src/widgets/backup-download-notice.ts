@@ -5,6 +5,7 @@ import "@waitron/ui/src/components/wt-toast.js";
 import type { BackupDownloadDto } from "../api/backup-api.js";
 import type { DashboardApi } from "../api/client.js";
 import { DashboardQueries } from "../api/query-controller.js";
+import { diag } from "../diagnostics.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
 import {
@@ -23,10 +24,18 @@ type Notice = Ready | Refused | { status: "unsaved"; code: string };
 /** Sent by the Backups page's red line, with the id of the refused file. */
 export const REFUSAL_SHOWN = "backup-refusal-shown";
 const PRESSED = "waitron-backup-download";
+/** A browser may refuse its storage: no press is then remembered, and the notice offers the file. */
+function inTab<T>(use: (storage: Storage) => T): T | null {
+  try {
+    return use(sessionStorage);
+  } catch {
+    return null;
+  }
+}
 /** Whether Download was pressed in this tab for the file `id`, also before a reload. */
-export const pressedHere = (id: string) => sessionStorage.getItem(PRESSED) === id;
-export const rememberPress = (id: string) => sessionStorage.setItem(PRESSED, id);
-const forgetPress = () => sessionStorage.removeItem(PRESSED);
+export const pressedHere = (id: string) => inTab((tab) => tab.getItem(PRESSED)) === id;
+export const rememberPress = (id: string) => inTab((tab) => tab.setItem(PRESSED, id));
+export const forgetPress = () => inTab((tab) => tab.removeItem(PRESSED));
 
 const untaken = (file: BackupDownloadDto | undefined): file is Ready =>
   file?.status === "ready" && file.askedByYou && !file.fileRequestedByYou;
@@ -49,6 +58,7 @@ export class BackupDownloadNotice {
   #notice: Notice | null = null;
   #shownRefusal = "";
   #signIn = 0;
+  #saving = false;
   readonly #queries: DashboardQueries;
   readonly #late: TickingClock;
 
@@ -62,9 +72,15 @@ export class BackupDownloadNotice {
     this.#queries = new DashboardQueries(
       shell,
       () => shell.api,
-      () => undefined,
+      (error) => diag.record("warn", "backup_download.load_failed", { code: codeOf(error) }),
     );
-    this.#late = new TickingClock(shell, 10_000, undefined, { startOnConnect: false });
+    this.#late = new TickingClock(shell, 10_000, undefined, {
+      startOnConnect: false,
+      onTick: () => {
+        if (!shell.api.liveData.connected)
+          shell.api.liveData.invalidate([{ type: "backup_download" }]);
+      },
+    });
     shell.addEventListener(REFUSAL_SHOWN, (event) => {
       this.#shownRefusal = (event as CustomEvent<string>).detail;
       if (this.#notice?.status === "refused") this.#replace(null);
@@ -92,18 +108,19 @@ export class BackupDownloadNotice {
     this.#file = file;
     const waiting = untaken(file);
     const pressed = "id" in file && pressedHere(file.id);
-    if (file.status === "making") this.#replace(null);
-    if (!waiting) {
-      this.#late.stop();
-      if (this.#notice?.status === "ready") this.#replace(null);
-    }
+    const making = file.status === "making";
+    if (!waiting) this.#late.stop();
+    if (making) this.#late.start();
+    const shown = this.#notice?.status;
+    const over = shown === "ready" ? !waiting : shown === "refused" && file.status !== "refused";
+    if (making || over) this.#replace(null);
     if (waiting && pressed) void this.#take(file.id);
     if (JSON.stringify(last) === JSON.stringify(file)) return;
-    if (!waiting && !(pressed && file.status === "making")) forgetPress();
+    if (pressed && file.status === "refused") forgetPress();
     if (waiting && (last !== undefined || pressed)) this.#late.schedule(() => void this.#offer());
     else if (waiting) this.#replace(file);
-    // The sign-in's first read of a refusal is not news: a reload must not repeat it.
-    else if (file.status === "refused" && file.askedByYou && last !== undefined)
+    // On the sign-in's first read, only a refusal of this tab's press is news.
+    else if (file.status === "refused" && file.askedByYou && (last !== undefined || pressed))
       if (file.id !== this.#shownRefusal) this.#replace(file);
   }
 
@@ -111,8 +128,9 @@ export class BackupDownloadNotice {
    * press, and sees the file ready at the same moment. */
   async #take(id: string): Promise<void> {
     const api = this.shell.api.background ?? this.shell.api;
-    await navigator.locks
-      .request(`waitron-backup-download-${id}`, { ifAvailable: true }, async (lock) => {
+    // Browsers leave `locks` out of a page that is not secure.
+    await (navigator.locks as LockManager | undefined)
+      ?.request(`waitron-backup-download-${id}`, { ifAvailable: true }, async (lock) => {
         if (lock === null) return;
         const file = await api.getBackupDownload();
         if (!untaken(file) || file.id !== id || !pressedHere(id)) return;
@@ -140,14 +158,17 @@ export class BackupDownloadNotice {
     );
   }
 
-  async #save(): Promise<void> {
+  async #save(id: string): Promise<void> {
+    if (this.#saving) return;
+    this.#saving = true;
     const signIn = this.#signIn;
     let next: Notice | null = null;
     try {
-      await saveBackupFile(this.shell.api, this.shell.startDownload);
+      await saveBackupFile(this.shell.api, id, this.shell.startDownload);
     } catch (error) {
       next = { status: "unsaved", code: codeOf(error) };
     }
+    this.#saving = false;
     if (signIn === this.#signIn) this.#replace(next);
   }
 
@@ -165,7 +186,7 @@ export class BackupDownloadNotice {
       return noticeButton(
         "backup-download-save",
         downloadLabel(notice.bytes),
-        () => void this.#save(),
+        () => void this.#save(notice.id),
       );
     return notice?.status === "refused" ? this.spaceStep(() => this.#replace(null)) : nothing;
   }
