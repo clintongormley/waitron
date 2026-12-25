@@ -3440,6 +3440,22 @@ describe("TillApi", () => {
     );
   });
 
+  it("printReceipt and getInvoiceDeliveries end with the caller's signal, which is not sent", async () => {
+    const { signal } = new AbortController();
+    const fetchStub = vi.fn(async () => jsonResponse(null));
+    const api = new TillApi("", fetchStub);
+    const { signal: timed, done } = limited(1_000);
+
+    await api.printReceipt("wo1", { ifOwed: true, signal });
+    await api.getInvoiceDeliveries("wo1", { signal: timed });
+    done();
+
+    const [[, print], [, read]] = fetchStub.mock.calls as unknown as [string, RequestInit][];
+    expect(print).toMatchObject({ body: JSON.stringify({ ifOwed: true }) });
+    expect(print!.signal).toBe(signal);
+    expect(read!.signal).toBe(timed);
+  });
+
   it.each([
     ["printReceipt", "/api/sales/wo1/receipt", (api: TillApi) => api.printReceipt("wo1")],
   ] as const)("%s POSTs an empty object to %s", async (_method, path, call) => {

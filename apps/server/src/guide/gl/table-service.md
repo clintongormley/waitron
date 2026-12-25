@@ -236,7 +236,7 @@ enderezo, xa non podes repetir o envío a ese enderezo.
 Desde **Pagado** podes volver atrás, cobrar a seguinte conta ou comezar outra venda. Se se abre
 **Documento para o cliente**, preme **Feito**. Ao saír, o servidor solicita os tíckets pendentes.
 Se a impresora está apagada ou avariada, o tícket imprímese en canto volve funcionar. Se ao día
-seguinte aínda non se imprimiu, imprímeo desde a venda.
+seguinte aínda non se imprimiu, imprímeo desde a venda. Se ao saír o punto de venda di **Non se puido imprimir o tícket.**, o servidor rexeitou a impresión ou non respondeu; a conta segue pechada e o servidor imprime o tícket por si só uns dez minutos despois do cobro. Non volvas cobrar.
 
 Se o dispositivo non ten impresora de tíckets, escolle unha ou envía o correo antes de pechar.
 Se non o fas, o tícket figura como non entregado no panel de control. Se o dispositivo pasa a ter

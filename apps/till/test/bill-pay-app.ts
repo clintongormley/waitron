@@ -346,6 +346,9 @@ export const wholeCard: AllocationPreview = {
   charged: "120.00",
 };
 
+/** What an owed print is asked with. */
+export const OWED_PRINT = { ifOwed: true, signal: expect.any(AbortSignal) };
+
 export const invoiceOf = (total: string): TillSaleResult => ({
   receiptTrim: {},
   venueAddress: [],
@@ -476,6 +479,7 @@ export function stubApi(overrides: Record<string, unknown> = {}): TillApi {
     keepOverpaidAsTip: vi.fn(),
     reprint: vi.fn().mockResolvedValue(undefined),
     printReceipt: vi.fn().mockResolvedValue(undefined),
+    getInvoiceDeliveries: vi.fn().mockResolvedValue(null),
     logout: vi.fn().mockResolvedValue(undefined),
     ...adjustmentStubs(),
     listDrafts: drafts.listDrafts,

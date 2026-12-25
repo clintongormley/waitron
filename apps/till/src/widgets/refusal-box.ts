@@ -28,7 +28,7 @@ const ASK_EVENT = "refusal-box-ask";
 
 interface Refusal {
   /** What tells this refusal from another raised in its place. */
-  value: CounterError | PayNotice | CaptureWarning;
+  value: CounterError | PayNotice | CaptureWarning | ReadonlyMap<string, unknown>;
   said: string | TemplateResult;
   /** Ends this refusal; without one the box has no ✕ and a press on a screen that draws lines leaves it. */
   close?: (() => void) | undefined;

@@ -1,6 +1,6 @@
 import type { LitElement } from "lit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { balanceOf, invoiceOf } from "../../test/bill-pay-app.js";
+import { balanceOf, invoiceOf, OWED_PRINT } from "../../test/bill-pay-app.js";
 import { deferred } from "../../test/clock-app.js";
 import {
   BAR_PRINTER,
@@ -84,6 +84,8 @@ function setUp({
     {
       api: () => api,
       operatorSession: () => session,
+      signedIn: () => true,
+      billPlace: () => ({}),
       mayPrintReceipt: () => mayPrint,
     } as unknown as ConstructorParameters<typeof TillDocumentDelivery>[1],
   );
@@ -186,7 +188,7 @@ describe("Close and print", () => {
     const till = setUp();
     await press(till);
     expect(till.api.closeZeroBill.mock.calls).toEqual([[BILL, till.request]]);
-    expect(till.api.printReceipt.mock.calls).toEqual([[BILL, { ifOwed: true }]]);
+    expect(till.api.printReceipt.mock.calls).toEqual([[BILL, OWED_PRINT]]);
     expect(till.till.closed.mock.calls).toEqual([[BILL, receipt, undefined]]);
   });
 
@@ -375,7 +377,7 @@ describe("a close the box refuses or does not answer", () => {
       till.leave();
       await press(till);
       expect(closeZeroBill).toHaveBeenCalledTimes(1 + prints);
-      expect(till.api.printReceipt.mock.calls).toEqual(prints ? [[BILL, { ifOwed: true }]] : []);
+      expect(till.api.printReceipt.mock.calls).toEqual(prints ? [[BILL, OWED_PRINT]] : []);
     },
   );
 

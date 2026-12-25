@@ -41,8 +41,10 @@ import {
   stubApi,
   tableOrder,
   text,
+  OWED_PRINT,
 } from "../../test/bill-pay-app.js";
 import { deferred } from "../../test/clock-app.js";
+import { appRefusal } from "../../test/order-refusal.js";
 import { BAR_PRINTER, roleOf } from "../../test/pay-equipment-fixtures.js";
 
 usePressClock();
@@ -1361,7 +1363,31 @@ it("prints from its window a bill's first document the box could not deliver", a
   await expect.poll(() => said(el)).toBe("Printing failed.");
   printOn(el)!.click();
   await expect.poll(() => said(el)).toBe("");
-  expect(printReceipt.mock.calls).toEqual([["wo-4", { ifOwed: true }], ["wo-4"], ["wo-4"]]);
+  expect(printReceipt.mock.calls).toEqual([["wo-4", OWED_PRINT], ["wo-4"], ["wo-4"]]);
+});
+
+it.each([
+  [
+    "once, in its window, when the box lists the document",
+    { way: "listed" },
+    "Receipt could not print",
+    null,
+  ],
+  ["in the red box when no window opens", undefined, "", "4 · Bill 1: Receipt could not print."],
+] as const)("says that a refund's receipt did not print %s", async (_, way, inIt, box) => {
+  const printReceipt = vi.fn().mockRejectedValue({ code: "storage.disk_full", status: 507 });
+  const first = { ...listedReads(), ...firstReceipt, ...given(), printReceipt };
+  const getInvoiceDeliveries = answers(null);
+  const { el } = await openApp({
+    ...first,
+    getInvoiceDeliveries,
+    refundBillPayment: answering(way),
+  });
+  await openRefund(el);
+  await refundAndClose(el);
+  await expect.poll(() => said(el)).toBe(inIt);
+  await flush(el, 8);
+  expect([printReceipt.mock.calls.length, text(appRefusal(el)) || null]).toEqual([1, box]);
 });
 
 it.each([undefined, "R4" as const])("prints a refund's listed correction (%s)", async (type) => {

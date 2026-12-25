@@ -1,5 +1,5 @@
 import { payInvoiceLine } from "../test/invoice-choice-requests-app.js";
-import { handBackGuestBill, invoiceOf } from "../test/bill-pay-app.js";
+import { handBackGuestBill, invoiceOf, OWED_PRINT } from "../test/bill-pay-app.js";
 import { deviceZonesFixture, deviceZonesFor } from "../test/device-zones.js";
 import { clockState, deferred } from "../test/clock-app.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -770,7 +770,7 @@ describe("A768 the till follows the venue's setup revision", () => {
       const { el, billId, askedBy } = await paidThenRestarted();
       await signIn(el, "p2", "Ben");
       expect(paidWindow(el)).toBeNull();
-      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith(billId, { ifOwed: true });
+      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith(billId, OWED_PRINT);
       expect(askedBy).toEqual(["p2"]);
     });
 

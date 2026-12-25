@@ -594,7 +594,10 @@ describe("a table's sent dish cancels in a step sheet", () => {
     expect(el.shadowRoot!.querySelector("till-floor-screen")).not.toBeNull();
     answer({ revision: 2, invoice: saleResult });
     await flush(el);
-    expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", { ifOwed: true });
+    expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", {
+      ifOwed: true,
+      signal: expect.any(AbortSignal),
+    });
     expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBeNull();
   });
 
