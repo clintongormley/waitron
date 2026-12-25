@@ -634,7 +634,7 @@ it.each([
 
 /** SumUp's real client and provider over a server that answers looks as `look` says. The 10.00
  * payment had `returned` given back in SumUp's app, and each refund sent here adds its event. */
-function sumupServer(returned: string | null) {
+function sumupServer(returned: string) {
   const event = (id: number, amount: number) => ({
     id,
     event_type: "REFUND",
@@ -642,7 +642,7 @@ function sumupServer(returned: string | null) {
     amount,
     timestamp: new Date().toISOString(),
   });
-  const events = returned === null ? [] : [event(1, Number(returned))];
+  const events = [event(1, Number(returned))];
   const answered = async (url: string) =>
     Response.json({
       id: new URL(url).searchParams.get("id"),
@@ -700,6 +700,12 @@ it.each([
   ["a 429", async () => Response.json({}, { status: 429 })],
   ["a page that is not JSON", async () => new Response("<html>")],
   ["no list of events", async () => Response.json({ id: "t", status: "SUCCESSFUL", amount: 10 })],
+  ["a 404", async () => new Response("", { status: 404 })],
+  [
+    "a refund it cannot read",
+    async () =>
+      Response.json({ status: "SUCCESSFUL", amount: 10, events: [{ event_type: "REFUND" }] }),
+  ],
 ] as const)(
   "sends nothing when the look at SumUp gets %s, then sends once when two people try again",
   async (_name, noAnswer) => {

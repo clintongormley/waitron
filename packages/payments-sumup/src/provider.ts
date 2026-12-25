@@ -742,11 +742,12 @@ export class SumUpCloudProvider implements PaymentProvider {
   }
 
   /** SumUp's refunds carry none of our ids, so an event can be told from an earlier refund only by
-   * this reading, taken before the send. An answer listing no events cannot say. */
+   * this reading, taken before the send. An unknown payment, no list of events or an event that
+   * cannot be read cannot say. */
   async existingRefundRefs(processorRef: string): Promise<string[]> {
     const t = await this.opts.client.findTransaction({ id: processorRef });
-    if (t === null) return [];
-    if (t.refundEvents === undefined) throw new Error("SumUp listed no events of the transaction");
+    if (t?.refundEvents === undefined || t.refundEvidenceInvalid)
+      throw new Error("SumUp listed no readable events of the transaction");
     return t.refundEvents.map((event) => event.id);
   }
 
