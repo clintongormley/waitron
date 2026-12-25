@@ -92,7 +92,9 @@ Once you choose a unit, the price is for one of that unit, and the field's label
 leave the field, correct the price before saving. Choose **Sold by weight or volume** for a unit of your
 own that you sell by amount. The till asks for the amount when you tap the product. It also asks for amounts in Waitron's
 built-in units, and in units whose **Decimal places** allow a fraction. Type the amount into the product's
-field or use the till keypad. If the unit has no decimal places, type digits without separators.
+field or use the till keypad. Type grams for a price per kilogram, and millilitres for a price per
+litre: 1250 for 1.25 kg. The price stays per kilogram.
+If the unit has no decimal places, type digits without separators.
 The receipt prints the amount and the unit's abbreviation. In Waitron's own units it prints grams or
 millilitres below one kilogram or litre, such as 250 ml, and kilograms or litres from one up, such as
 1.25 kg. Below a dish sold in one of Waitron's own units it prints

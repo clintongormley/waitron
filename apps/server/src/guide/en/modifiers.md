@@ -23,8 +23,9 @@ offer: **Maximum quantity**, how many of it one dish may take (1 means "one or n
 **Preselected**, whether it starts chosen; and **Price**, what one pick costs.
 Press − from 2 to 1 and then to an empty box to remove the item's limit. The ∞ placeholder marks
 that empty value. The list's **Maximum choices** still limits the total picks when you set one.
-For a product sold in any unit except Each, also enter the **Portion** that one pick adds, in the
-product's own unit. A product counted as Each always adds one. Type a price to set it for this
+For a product sold in any unit except Each, also enter the **Portion** that one pick adds. Type
+grams for a product priced per kilogram, and millilitres for one priced per litre: 50 for 50 g.
+The price stays per kilogram. A product counted as Each always adds one. Type a price to set it for this
 portion, or leave it blank to use the amount shown from the product's price. If a number is
 highlighted when you leave it, correct it before you save. In **Number of choices**,
 leave **Minimum choices** blank to make the list optional. Leave **Maximum choices** blank for
@@ -174,8 +175,9 @@ what the receipt prints, and the station's is what the ticket prints.
 
 Each extra picked becomes its own indented line under the dish in the basket, with its own price
 and its own allergens and dietary labels — never folded into the dish's. On a new dish, you see
-**2 × Olives** when each serving has two picks, and **Olives** when it has one. Matching portions can fold into one row. Read their extras, options and note
-under the dish, as in **2 × Olives · Medium · No salt**. A portion with different choices has its
+**Olives × 2** when each serving has two picks, and **Olives** when it has one. A weighed extra
+shows what one serving gets: **Cheese 100 g** for two picks of 50 g. Matching portions can fold into one row. Read their extras, options and note
+under the dish, as in **Olives × 2 · Medium · No salt**. A portion with different choices has its
 own row. An options answer costs nothing and appears as wording on the dish’s line.
 
 An order stores the answers it was given. An extra keeps the product and the list it was picked

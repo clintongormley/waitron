@@ -26,7 +26,9 @@ El camp buit mostra ∞. Si has fixat un **Màxim d’eleccions** per a la llist
 continua limitat.
 **Preseleccionat** indica si l’extra ja està triat d’entrada.
 **Preu per ració** indica el cost de cada elecció. Si el producte té una unitat triada,
-indica també a **Ració** quina quantitat afegeix cada elecció, en aquesta unitat.
+indica també a **Ració** quina quantitat afegeix cada elecció. Escriu grams si el producte
+té el preu per quilogram i mil·lilitres si el té per litre: 50 per a 50 g. El preu continua sent
+per quilogram.
 Si mostra **Sense unitat**, la ració sempre és 1. Escriu el preu de la ració o deixa el camp
 buit per aplicar l’import que es mostra a partir del preu del producte.
 Si un nombre queda ressaltat quan surts del camp, corregeix-lo abans de desar.
@@ -175,10 +177,11 @@ A la caixa sempre veus el nom del personal. Al tiquet s’imprimeix el nom per a
 i al tiquet de l’estació, el nom per a l’estació.
 
 Cada extra apareix en una línia sagnada sota el plat a la cistella, amb preu, al·lèrgens i
-etiquetes alimentàries propis, separats dels del plat. En un plat nou veus **2 × Olives** si
-cada ració porta dues eleccions i **Olives** si en porta una. Les racions iguals es poden
+etiquetes alimentàries propis, separats dels del plat. En un plat nou veus **Olives × 2** si
+cada ració porta dues eleccions i **Olives** si en porta una. Un extra a pes mostra el que porta
+una ració: **Formatge 100 g** si tries dues vegades 50 g. Les racions iguals es poden
 agrupar en una fila. Sota el plat veuràs els extres, les opcions i la nota, com ara
-**2 × Olives · Al punt · Sense sal**. Les racions amb eleccions diferents tenen fila pròpia.
+**Olives × 2 · Al punt · Sense sal**. Les racions amb eleccions diferents tenen fila pròpia.
 Les opcions no costen res i apareixen com a text a la línia del plat.
 
 La comanda conserva les respostes. Cada extra conserva el producte i la llista d’on l’has triat.

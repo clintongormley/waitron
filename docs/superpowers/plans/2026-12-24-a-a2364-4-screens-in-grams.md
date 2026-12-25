@@ -150,6 +150,12 @@ export function typedUnitName(product: TillProduct): string;
 
 English and Spanish are the design's. The others are built from sentences already in the same files; neither word list has these words, so the Basque and Galician go to the usual language read.
 
+**An unsent dish's extras show their weight** (lane P's report on 4a, check 5): `Manchego 200 g · Cabrales 100 g`, the portion times its count for one dish, as the row reads once sent. Before, it read `Manchego · Cabrales × 2`. `orderExtraLabel` (`draft-row.ts`) now passes the portion from the dish's offered lists to `sentExtraText`, which writes a sent row's extras.
+- **The amount is for one dish,** never multiplied by how many dishes the row has or by a weighed dish's own weight. The box divides a sent extra's amount by the dish's the same way (`order-group-reads.ts`).
+- **Reads this way:** the order row, the basket's full row, the heading over matching dishes, the selection box's label, Move, Last added, a saved dish's sheet, the options sheet when it can only be read, a colleague's unsent order, the copy kept when an order moves to another department, and the extras named when a kitchen has closed.
+- **Reads as before:** a counted extra, `Bread × 2`, and an extra no list offers any more, whose portion the till does not know. "The menu has changed" and the set menu's bill name extras without a count.
+- **A sent dish in the Counter's basket** reads the amount it was sent with, not today's portion.
+
 ### 4c, demo names
 
 In `packages/country-es/src/demo/menu.ts`, 15 weighed dishes lose "(per kg)" from their customer-facing name in five languages. The guest's menu already prints `/kg` after the price.
@@ -267,15 +273,23 @@ These gain a case or a field and keep their meaning: `apps/server/src/orders-lis
 | the same file, `:76,163,200` | types `0.250`, stores `"0.250"` | types `250`, stores `"0.25"`. **The €7.50 at 219 stays** |
 | the same file, `:177` | shows `0,250` | on a venue's own unit |
 | `widgets/tender-pay.test.ts:444,456,469,538,1822,1846`, and the ham rows at 1760 and 1778 | types `0.320`, `0.250`, `0.12` | `320`, `250`, `120`; stores `0.32`, `0.25`, `0.12` |
+| the same file, `:513,518` | asks for `kg` | asks for `g` |
+| the same file, `:2577` | types `0.25` | types `250` |
+| the same file, `:2594` | `line.quantity_invalid` | the new sentence |
 | the same file, `:599-608` | `0.1234`, `line.quantity_invalid` | `12.5`, the new sentence |
 | `widgets/basket.line-details.test.ts:968,972,977,1006` | `kg`; `0.300`; `line.quantity_invalid` | `g`; `300`, stored `0.3`; the new sentence |
 | `widgets/menu-browser.test.ts:2460` | `0.5` | `500`, still stored `0.5` |
+| the same file, `:4606,4621,4649,4659` | types `0.25` | types `250` |
+| `widgets/tender-pay.unsaved.test.ts:46` | a unit with the code `kg` | a venue's own unit |
 | `screens/till-counter-screen.menu.test.ts:637`, `screens/till-table-order-screen.wide.test.ts:2457` | `0.250` | `250` |
+| `screens/till-counter-screen.layout.test.ts:578,582`, `screens/till-counter-screen.wide.test.ts:296,300` | types and stores `0.350` | types `350`, stores `0.35` |
+| `screens/till-table-order-screen.line-detail.test.ts:203` | types `0.35` | types `350` |
 | `screens/till-table-order-screen.menu-sheet.test.ts:1142,1159` | `0.25` | `250` |
 | `screens/till-table-order-screen.drafting.test.ts:136,138,144` | `kg`; `0.250` | `g`; `250`, stored `0.25` |
+| the same file, `:186` | `line.quantity_invalid` | the new sentence, on a venue's own millilitres (decision 4) |
 | `screens/till-table-order-screen.last-added-refresh.test.ts:54` | `1.375` | `1375`, still stored `1.375` |
 
-The Dashboard's extras tests use a kilogram without a code, so they do not change.
+The Dashboard's extras tests use a kilogram without a code, so they do not change. No existing check changes for the unsent extras' weight; `widgets/unsent-extras.test.ts` is new.
 
 **4c**
 
@@ -292,6 +306,7 @@ The Dashboard's extras tests use a kilogram without a code, so they do not chang
 5. **The Dashboard's Portion field uses the same sentence:** "fits this product's unit" would puzzle someone typing grams for a product priced per kilogram.
 6. **"The menu has changed" adds the amount to measured dishes only;** a counted dish's row does not change.
 7. **The guest's bill on the till and Finish table's count are fixed here:** both show a bare amount, found by search. The owner put the bill's amounts after the dishes on 25 December 2026, 09:43.
+8. **An unsent extra in a venue's own counted unit still reads as a count.** Once sent it reads with that unit's short name, so a portion of 2 pieces reads `Bread` before sending and `Bread 2 pc` after. The second half is read from `staffDishUnit` (`apps/server/src/staff-unit-names.ts`), not run.
 
 ## 7. Size
 
@@ -455,9 +470,10 @@ files:
 ### Pull request 4b: people type grams
 
 Land-check:
-product: 100-190
-tests: 130-260
+product: 200-250
+tests: 520-590
 files:
+- apps/dashboard/src/api/catalog-api.ts
 - apps/dashboard/src/i18n/strings.ts
 - apps/dashboard/src/i18n/strings/product-dialogs-gl.ts
 - apps/dashboard/src/i18n/strings/product-dialogs.ts
@@ -471,14 +487,28 @@ files:
 - apps/till/src/i18n/strings/order-eu.ts
 - apps/till/src/i18n/strings/order-gl.ts
 - apps/till/src/i18n/strings/order.ts
+- apps/till/src/screens/till-counter-screen.layout.test.ts
 - apps/till/src/screens/till-counter-screen.menu.test.ts
+- apps/till/src/screens/till-counter-screen.wide.test.ts
+- apps/till/src/screens/till-table-order-lines.ts
 - apps/till/src/screens/till-table-order-screen.drafting.test.ts
 - apps/till/src/screens/till-table-order-screen.last-added-refresh.test.ts
+- apps/till/src/screens/till-table-order-screen.line-detail.test.ts
 - apps/till/src/screens/till-table-order-screen.menu-sheet.test.ts
 - apps/till/src/screens/till-table-order-screen.wide.test.ts
 - apps/till/src/state/typed-amount.test.ts
 - apps/till/src/state/typed-amount.ts
+- apps/till/src/widgets/basket-adjustment-actions.ts
+- apps/till/src/widgets/basket-dish-row.ts
+- apps/till/src/widgets/basket-recorded-lines.ts
 - apps/till/src/widgets/basket.line-details.test.ts
+- apps/till/src/widgets/basket.ts
+- apps/till/src/widgets/department-transfers.ts
+- apps/till/src/widgets/dish-options-recorded.ts
+- apps/till/src/widgets/draft-portions.ts
+- apps/till/src/widgets/draft-row.ts
+- apps/till/src/widgets/last-added.ts
+- apps/till/src/widgets/late-send-prompts.ts
 - apps/till/src/widgets/menu-browser.test.ts
 - apps/till/src/widgets/modifier-picker-fields.ts
 - apps/till/src/widgets/modifier-picker.quantity.test.ts
@@ -486,10 +516,13 @@ files:
 - apps/till/src/widgets/tender-pay-weighed-dish.test.ts
 - apps/till/src/widgets/tender-pay-weighed-dish.ts
 - apps/till/src/widgets/tender-pay.test.ts
+- apps/till/src/widgets/tender-pay.unsaved.test.ts
+- apps/till/src/widgets/unsent-extras.test.ts
 - docs/backlog.md
 - docs/superpowers/plans/2026-12-24-a-a2364-4-screens-in-grams.md
 - docs/superpowers/specs/2026-12-24-a2364-units-that-belong-design.md
 - packages/shared/src/index.ts
+- packages/shared/src/menu-document/product-types.ts
 - packages/shared/src/readable-quantity.test.ts
 - packages/shared/src/readable-quantity.ts
 

@@ -200,8 +200,10 @@ Typing in grams comes last, so nobody types grams while a screen still says kilo
      (English, Spanish, Catalan, Valencian, Galician). Also three places this design did not name: the
      bill the till shows a guest, an unpaid online order in Find a bill, and Finish table's heading,
      which counts a weighed dish as one dish.
-   - **Typing:** the till's two amount fields, an extra's Portion on the Dashboard, and the guides'
-     words on typing.
+   - **Typing. Built:** the till's two amount fields, an extra's Portion on the Dashboard, and the guides'
+     words on typing (English, Spanish, Catalan, Valencian, Galician). People type whole grams or
+     millilitres, and the price stays per kilogram or litre. An unsent dish's extras also show their
+     weight, `Cabrales 100 g` for two portions of 50 g, as a sent dish's do.
    - **The demo,** whose weighed dishes lose "(per kg)" from their customer-facing names. It can land
      at any time.
 

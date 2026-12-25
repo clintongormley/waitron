@@ -92,7 +92,9 @@ Quan tries una unitat, el preu és per una d’aquesta unitat, i l’etiqueta de
 surts del camp, corregeix el preu abans de desar. Tria **Es ven per pes o volum** per a una unitat pròpia que vens per
 quantitat. El punt de venda demana la quantitat quan toques el producte. També la demana per a les unitats
 integrades de Waitron i per a les unitats en què **Decimals** permet una fracció. Escriu la quantitat al camp del producte
-o fes servir el teclat del punt de venda. Si la unitat no té decimals, escriu les xifres sense separadors.
+o fes servir el teclat del punt de venda. Escriu grams si el preu és per quilogram i mil·lilitres si
+és per litre: 1250 per a 1,25 kg. El preu continua sent per quilogram.
+Si la unitat no té decimals, escriu les xifres sense separadors.
 El tiquet imprimeix la quantitat i l’abreviatura de la unitat. En les unitats integrades de Waitron
 imprimeix grams o mil·lilitres per sota d’un quilogram o un litre, per exemple 250 ml, i quilograms o
 litres a partir d’un, per exemple 1,25 kg. Sota un plat que es ven

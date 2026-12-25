@@ -928,8 +928,9 @@ juice sold by the ml, tap the dish, type the amount into its field or use the ti
 then choose **Add**. For example, 250 ml goes on one line. Before sending, tap its row and choose
 **Options** to edit the amount on the keypad. At a table, **Serve** in the sent row serves the whole amount.
 If the amount is zero or has too many decimals for the unit, **Add** or **Save** shows the reason
-in red under the amount. The button stays grey until you correct it. For whole millilitres, enter
-**250**, for example, without a decimal point.
+in red under the amount. The button stays grey until you correct it. Type grams for a dish priced
+per kilogram, and millilitres for one priced per litre, without a decimal point: **1250** for
+1.25 kg, or **250** for 250 ml.
 
 At a table or at the counter you can add up to 99 portions of one dish at a time.
 

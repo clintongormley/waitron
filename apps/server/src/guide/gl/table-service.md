@@ -1036,8 +1036,8 @@ punto de venda e escolle **Engade**. Por exemplo, 250 ml ocupan unha liña. Ante
 pedido, toca a fila e escolle **Opcións** para cambiar a cantidade co teclado. Nunha mesa,
 **Sirve** na fila enviada serve toda a cantidade. Se a cantidade é cero ou ten demasiados decimais
 para esa unidade, ao tocar **Engade** ou **Garda** verás o motivo en vermello baixo a cantidade.
-O botón queda gris ata que a corrixas. Para indicar mililitros enteiros, escribe, por exemplo,
-**250**, sen separador decimal.
+O botón queda gris ata que a corrixas. Escribe gramos se o prato ten o prezo por quilogramo e
+mililitros se o ten por litro, sen separador decimal: **1250** para 1,25 kg ou **250** para 250 ml.
 
 Nunha mesa ou no mostrador podes engadir ata 99 racións dun prato á vez.
 

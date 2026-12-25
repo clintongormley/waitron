@@ -967,8 +967,9 @@ y elige **Añadir**. Por ejemplo, 250 ml van en una sola línea. Antes de enviar
 elige **Opciones** para editar la cantidad en el teclado numérico. En una mesa, **Servir** en la fila del plato enviado
 sirve toda la cantidad.
 Si la cantidad es cero o tiene demasiados decimales para la unidad, **Añadir** o **Guardar** muestra
-el motivo en rojo debajo de la cantidad. El botón sigue en gris hasta que la corrijas. Para mililitros
-enteros, escribe **250**, por ejemplo, sin coma decimal.
+el motivo en rojo debajo de la cantidad. El botón sigue en gris hasta que la corrijas. Escribe
+gramos si el plato tiene el precio por kilogramo y mililitros si lo tiene por litro, sin coma
+decimal: **1250** para 1,25 kg o **250** para 250 ml.
 
 En una mesa o en el mostrador puedes añadir hasta 99 porciones de un mismo plato cada vez.
 

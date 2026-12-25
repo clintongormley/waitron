@@ -29,7 +29,8 @@ Verás o símbolo ∞. Se fixaches un **Máximo de seleccións** na lista, ese l
 ao total.
 
 Se o produto ten unha unidade escollida, indica tamén en **Ración** a cantidade que engade cada
-selección, nesa unidade. Se aparece como **Sen unidade**, a ración é sempre 1. Escribe o prezo
+selección. Escribe gramos se o produto ten o prezo por quilogramo e mililitros se o ten por litro:
+50 para 50 g. O prezo segue sendo por quilogramo. Se aparece como **Sen unidade**, a ración é sempre 1. Escribe o prezo
 da ración ou deixa o campo baleiro para usar o importe que ves, calculado a partir do prezo do produto.
 Se unha cifra queda resaltada ao saír do campo, corríxea antes de gardar.
 
@@ -189,9 +190,9 @@ comanda os da estación de preparación.
 
 Cada extra que escollas aparece na cesta nunha liña propia, un pouco máis á dereita debaixo do prato.
 Conserva o seu prezo, os seus alérxenos e as súas etiquetas alimentarias por separado dos do prato.
-Nun prato novo verás **2 × Olivas** se cada ración leva dúas seleccións dese extra e **Olivas** se leva
-unha. As racións iguais poden agruparse nunha soa fila. Debaixo do prato verás os extras, as opcións
-e a nota, por exemplo **2 × Olivas · Ao punto · Sen sal**. Unha ración con seleccións distintas ocupa
+Nun prato novo verás **Olivas × 2** se cada ración leva dúas seleccións dese extra e **Olivas** se leva
+unha. Un extra ao peso amosa o que leva unha ración: **Queixo 100 g** se escolles dúas veces 50 g. As racións iguais poden agruparse nunha soa fila. Debaixo do prato verás os extras, as opcións
+e a nota, por exemplo **Olivas × 2 · Ao punto · Sen sal**. Unha ración con seleccións distintas ocupa
 unha fila propia. A opción escollida non custa nada e figura como texto na liña do prato.
 
 O pedido garda as respostas que deches. Cada extra conserva o produto e a lista da que o escolliches.
