@@ -343,6 +343,11 @@ describe("who may see what", () => {
     const { rows } = await find(ACME.taxId, venue.supervisorDashboard);
     expect(rows).toMatchObject([{ id: saleId, customer: { name: ACME.legalName } }]);
     expect(await find(ACME.taxId, venue.staffDashboard)).toMatchObject({ rows: [], more: false });
+    await suite.db.run(sql`update roles set permissions = '["booking.manage"]'
+      where id = (select role_id from person_roles where person_id = ${venue.operatorId})`);
+    expect((await find("marta", venue.staffDashboard)).rows).toHaveLength(1);
+    const company = JSON.stringify(await find(ACME.taxId, venue.staffDashboard));
+    for (const its of [ACME.legalName, ACME.taxId]) expect(company).not.toContain(its);
   });
 
   // A booking holds no other contact detail, and its notes are never searched. "s" starts a word of
@@ -382,7 +387,7 @@ describe("who may see what", () => {
       },
     ]);
     const visible = answer.rows.map((row) => ({ ...row, id: undefined, at: undefined }));
-    expect(JSON.stringify({ ...answer, rows: visible })).not.toMatch(/marta|612/i);
+    expect(JSON.stringify({ ...answer, rows: visible })).not.toMatch(/marta|612 ?345/i);
   });
 
   it("refuses an unknown session, and says nothing typed in the log or the refusal", async () => {

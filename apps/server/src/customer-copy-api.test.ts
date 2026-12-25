@@ -207,27 +207,19 @@ describe("what the file holds", () => {
     expect(response.headers.get("content-disposition")).toBe(
       `attachment; filename="marta-ruiz-${venueToday()}.zip"`,
     );
-    expect(customer).toMatchObject({
-      bookings: [
-        {
-          name: MARTA.name,
-          phone: MARTA.phone,
-          date: venueToday(),
-          time: "21:00:00",
-          partySize: 4,
-          status: "booked",
-          staffNotes: "Nut allergy",
-          payments: [{ total: "5.00", purpose: "deposit" }],
-        },
-      ],
-      orders: [],
-      onlinePayments: [],
-      receipts: [],
-    });
+    const { name, phone } = MARTA;
+    const booked = { name, phone, date: venueToday(), time: "21:00:00", partySize: 4 };
+    const payments = [{ total: "5.00", purpose: "deposit" }];
+    const booking = { ...booked, status: "booked", staffNotes: "Nut allergy", payments };
+    const nothingElse = { orders: [], onlinePayments: [], receipts: [] };
+    expect(customer).toMatchObject({ bookings: [booking], ...nothingElse });
     expect(names).toEqual(["README.txt", "customer.json"]);
     expect(readme).toContain(`Prepared for ${MARTA.name}`);
     expect(readme).toContain("staffNotes");
     expect(leftOut).toEqual({ details: [MARTA.email], count: 1 });
+    const emailed = await copied(MARTA.email);
+    expect(emailed.customer).toMatchObject({ bookings: [], receipts: [{ total: "5.00" }] });
+    expect(emailed.leftOut).toEqual({ details: [MARTA.phone], count: 1 });
   });
 
   it("holds an emailed receipt, as a PDF only once it was sent", async () => {
@@ -259,6 +251,7 @@ describe("what the file holds", () => {
     const mistyped = { medium: "email", recipient: typo } as const;
     await markDelivered(venue, fullInvoice.saleId, mistyped, "failed");
     await emailTo(fullInvoice.saleId, ana);
+    await emailTo(fullInvoice.saleId, BOB.email);
     await deposit(bookingId, tableId, luis, "full");
 
     const company = await copied(ACME.taxId);
@@ -271,17 +264,20 @@ describe("what the file holds", () => {
       expect(company.texts[pdf]).toContain(ACME.taxId);
     }
     for (const address of [ana, luis, typo]) expect(company.everything).not.toContain(address);
-    expect(company.leftOut).toEqual({ details: [MARTA.phone, luis, ana], count: 4 });
+    expect(company.leftOut).toEqual({ details: [MARTA.phone, luis, ana], count: 5 });
 
     const hers = await copied(ana);
     expect(hers.invoices).toMatchObject([{ invoice: fullInvoice.number, emails: [{ to: ana }] }]);
     for (const address of [luis, typo]) expect(hers.everything).not.toContain(address);
-    expect(hers.leftOut).toEqual({ details: [MARTA.phone, ACME.taxId, luis], count: 4 });
+    expect(hers.leftOut).toEqual({ details: [MARTA.phone, ACME.taxId, luis], count: 5 });
 
-    const stranger = await copied(typo);
-    expect(stranger.names).toEqual(["README.txt", "customer.json"]);
-    expect(stranger.everything).not.toContain("acme sl");
-    expect(stranger.leftOut).toEqual({ details: [MARTA.phone, ACME.taxId, luis], count: 4 });
+    // One it never reached, and one sent only a duplicate.
+    for (const address of [typo, BOB.email]) {
+      const stranger = await copied(address);
+      expect(stranger.names).toEqual(["README.txt", "customer.json"]);
+      expect(stranger.everything).not.toContain("acme sl");
+      expect(stranger.leftOut).toEqual({ details: [MARTA.phone, ACME.taxId, luis], count: 5 });
+    }
     expect(copyLog).not.toHaveBeenCalled();
   });
 });
@@ -355,18 +351,32 @@ describe("what it leaves out, and tells the page", () => {
     const guest = (bookingTime: string, contactName: string, contactPhone: string) =>
       book({ status: "seated", tabId, bookingTime, contactName, contactPhone });
     await guest("20:00:00", MARTA.name, MARTA.phone);
-    await guest("21:00:00", BOB.name, MARTA.phone);
+    await guest("21:00:00", BOB.name, "612345678");
     await guest("22:00:00", MARTA.name, "622 222 222");
+    for (const time of ["23:00:00", "23:30:00"]) await guest(time, "Ana", "-");
     for (const [text, name, phone, details] of [
-      ["marta", MARTA.name, MARTA.phone, [BOB.name, "622 222 222"]],
-      ["4321", MARTA.name, MARTA.phone, [BOB.name, "622 222 222"]],
-      ["bob", BOB.name, MARTA.phone, [MARTA.name, "622 222 222"]],
-      ["4321 622222222", MARTA.name, "622 222 222", [MARTA.name, BOB.name]],
+      ["marta", MARTA.name, MARTA.phone, [BOB.name, "622 222 222", "Ana"]],
+      ["4321", MARTA.name, MARTA.phone, [BOB.name, "622 222 222", "Ana"]],
+      ["bob", BOB.name, "612345678", [MARTA.name, "622 222 222", "Ana"]],
+      ["4321 622222222", MARTA.name, "622 222 222", [MARTA.name, BOB.name, "Ana"]],
+      ["ana", "Ana", "-", [MARTA.name, BOB.name, "622 222 222"]],
     ] as const) {
       const { customer, leftOut } = await copied(text);
       expect(customer.bookings, text).toMatchObject([{ name, phone }]);
-      expect(leftOut, text).toEqual({ details, count: 2 });
+      expect(leftOut, text).toEqual({ details, count: 4 });
     }
+  });
+
+  it("an address two online guests share does not bring the other's name", async () => {
+    const [one, two] = [await newOrder(), await newOrder()];
+    await inTx(venue, (tx) => guestOf(tx, one, MARTA.name, MARTA.email));
+    await inTx(venue, (tx) => guestOf(tx, two, BOB.name, MARTA.email));
+    await book({ status: "seated", tabId: two });
+    const mine = (await rowsFor(venue, `marta ${MARTA.email}`)).filter(({ id }) => id === one);
+    const both = [...mine, ...(await rowsFor(venue, MARTA.phone))];
+    const { everything, leftOut } = await holding(await askCopy(venue, both));
+    expect(everything).not.toContain("bob");
+    expect(leftOut).toEqual({ details: [BOB.name], count: 1 });
   });
 
   it("goes by the name when the row shows a number, and by the name staff gave a table", async () => {

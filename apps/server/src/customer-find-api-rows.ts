@@ -107,11 +107,19 @@ export async function readVisitPeople(
 ): Promise<Map<string, VisitPeople>> {
   const orderIds = visits.flatMap(({ id, waiting }) => (waiting ? [] : id));
   const guests = await readOrderGuests(tx, orderIds, bookings);
-  const documents = groupBy(await documentsOf(tx, orderIds), ({ visit }) => visit);
   const seesEmails = holds(authority, "report.export");
   const booked = visits.flatMap(({ id, waiting }) => waiting ?? guests.get(id)!.bookings);
   const paid = new Map(
     (await bookings?.withPayments(tx, booked, core))?.map((row) => [row.id, row]),
+  );
+  // An invoice with no order is only for whoever may see reports.
+  const paidFor = (seen: readonly FoundBooking[]) =>
+    (holds(authority, "report.view") ? seen : []).flatMap(({ payments }) =>
+      payments.flatMap(({ saleId, documentSaleId }) => [saleId, documentSaleId]),
+    );
+  const documents = groupBy(
+    await documentsOf(tx, [...orderIds, ...paidFor([...paid.values()])]),
+    ({ visit }) => visit,
   );
   return new Map(
     visits.map(({ id, order, waiting }) => {
@@ -120,7 +128,7 @@ export async function readVisitPeople(
         collection: undefined,
       };
       const seen = seated.map((booking) => paid.get(booking.id)!);
-      const own = documents.get(id) ?? [];
+      const own = [id, ...new Set(paidFor(seen))].flatMap((each) => documents.get(each) ?? []);
       const people: VisitPerson[] = [
         ...seen.map((each) => ({
           name: each.contactName,

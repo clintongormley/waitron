@@ -34,10 +34,14 @@ export interface TickedRow extends KnownPerson {
 }
 
 /** A phone alone can be a couple's, or a dash for none, so the name stands with it. */
-const bookingKey = ({ id, contactName, contactPhone }: CustomerBooking) =>
-  `booking:${searchPhone(contactPhone ?? "", undefined) || id}:${foldForSearch(contactName)}`;
+const phoneOf = ({ contactPhone }: CustomerBooking) => searchPhone(contactPhone ?? "", undefined);
+const bookingKey = (booking: CustomerBooking) =>
+  `booking:${phoneOf(booking) || booking.id}:${foldForSearch(booking.contactName)}`;
 const partyKey = (visit: string) => `party:${visit}`;
 const emailKey = (email: string) => `email:${email.trim().toLowerCase()}`;
+/** An online guest: an address alone can be a couple's too. */
+const guestKey = ({ name, email }: { name: string; email: string }) =>
+  `guest:${emailKey(email)}:${foldForSearch(name)}`;
 
 function taxKey({ taxId, identifierType, identifierCountryCode }: InvoiceCustomerSale): string {
   return identifierType === undefined
@@ -141,7 +145,7 @@ export async function readCustomerCopy(
   });
   const sharesPhone = (one: CustomerBooking) =>
     bookings.some(
-      (other) => other.contactPhone === one.contactPhone && bookingKey(other) !== bookingKey(one),
+      (other) => phoneOf(other) === phoneOf(one) && bookingKey(other) !== bookingKey(one),
     );
   const mentions: Mention[] = [
     ...bookings.map((booking) => ({
@@ -151,7 +155,9 @@ export async function readCustomerCopy(
       detail: (sharesPhone(booking) ? null : booking.contactPhone) ?? booking.contactName,
     })),
     ...[...visits.values()].flatMap(({ collection }) =>
-      collection ? { ...emailed(collection), name: collection.name } : [],
+      collection
+        ? [{ key: guestKey(collection), name: collection.name, detail: null }, emailed(collection)]
+        : [],
     ),
     // The latest first, so that its name is the one the file is under. An address is never joined to
     // the buyer, nor a payer to the booking: nothing recorded says they are one person.
@@ -184,7 +190,9 @@ export async function readCustomerCopy(
     if (person === undefined) throw new AppError("invoice_customer.not_found", {});
     if (person.booking) return bookingKey(person.booking);
     if (person.saleId) return taxKey(saleById.get(person.saleId)!);
-    return person.detail === null ? partyKey(row.id) : emailKey(person.detail);
+    if (person.detail === null) return partyKey(row.id);
+    const { name, detail: email } = person;
+    return [emailKey(email), ...(name === null ? [] : [guestKey({ name, email })])];
   });
   if (shown.length === 0) throw new AppError("customer_copy.nobody_named", {});
   const settled = new Set(shown);
@@ -201,6 +209,9 @@ export async function readCustomerCopy(
   for (const { key, detail } of mentions)
     if (detail !== null && !theirs(key) && !others.has(key))
       if (!key.startsWith("tax:") || without.has(key)) others.set(key, detail);
+  for (const { collection } of visits.values())
+    if (collection && isTheirEmail(collection.email) && !theirs(guestKey(collection)))
+      others.set(guestKey(collection), collection.name);
 
   return {
     /** How the file names them: by a name, else by a detail. */
@@ -236,7 +247,7 @@ export async function readCustomerCopy(
           status: order.status,
           total: order.total,
           tables: order.tables,
-          ...(collection && isTheirEmail(collection.email)
+          ...(collection && theirs(guestKey(collection))
             ? {
                 collection: {
                   name: collection.name,

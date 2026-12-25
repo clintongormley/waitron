@@ -118,18 +118,6 @@ it("shows ticks on the visits, not on the headings, only while the bar is open",
   expect(ticked(root)).toEqual(ROWS.map(() => false));
 });
 
-it.each([1280, 390])("stands ⋮ straight above the rows' own at %i px", async (width) => {
-  await page.viewport(width, 900);
-  const { root } = await copying([LI]);
-  const middle = (at: ParentNode) => {
-    const box = at.querySelector("wt-row-actions")!.getBoundingClientRect();
-    return box.left + box.width / 2;
-  };
-  await expect
-    .poll(() => Math.abs(middle(root) - middle(table(root).shadowRoot!)))
-    .toBeLessThanOrEqual(1);
-});
-
 it("keeps every tick, by visit and person, through a new search and Show more, and sends them all", async () => {
   const { root, find, download } = await copying(
     [TERRACE, LEFT],

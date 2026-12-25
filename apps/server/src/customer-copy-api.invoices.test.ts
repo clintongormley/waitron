@@ -108,13 +108,8 @@ describe("a copy of a customer's full invoices", () => {
       `attachment; filename="jordi-puig-electrician-${VENUE_DATE}.zip"`,
     );
     const texts = await textsOf(response);
-    const names = [
-      "customer.json",
-      "invoices.json",
-      "invoices/FF-1.pdf",
-      "invoices/FF-3.pdf",
-      "invoices/FF-6.pdf",
-    ];
+    const pdfs = ["invoices/FF-1.pdf", "invoices/FF-3.pdf", "invoices/FF-6.pdf"];
+    const names = ["customer.json", "invoices.json", ...pdfs];
     expect(Object.keys(texts).sort()).toEqual(["README.txt", ...names]);
     const expected = await expectedJordiFile(fixture);
     expect(texts["invoices.json"]).toBe(jsonFile("invoices.json", expected).content);
@@ -233,13 +228,10 @@ describe("an administrator who may no longer have the file", () => {
       const render = vi.fn(stubPdf);
       const before = await ownAdmin();
       await change(before);
-      for (const visits of [jordi, "no"])
-        await refused(
-          await ask(visits, { render }, before.cookie),
-          status,
-          code,
-          params(before.id),
-        );
+      for (const visits of [jordi, "no"]) {
+        const asked = await ask(visits, { render }, before.cookie);
+        await refused(asked, status, code, params(before.id));
+      }
       expect(render).not.toHaveBeenCalled();
 
       const making = await ownAdmin();
