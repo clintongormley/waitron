@@ -262,7 +262,7 @@ too: choose **Full invoice instead** on **Pay**, or in the window **Find a bill 
 bill, then **Make it a full invoice**. The bill is then paid as usual.
 
 Saved a full invoice by mistake? Open **Full invoice** again and choose **Receipt
-instead**, or choose **Receipt instead** under the customer's name, on **Pay** or above the [buttons that close the order](table-service.md#close-paid-bill). Once the bill is printed, it stays a full invoice
+instead**, or choose **Receipt instead** under the customer's name, on **Pay** or above the [buttons that close the bill](table-service.md#close-paid-bill). Once the bill is printed, it stays a full invoice
 unless it is reopened with **Reopen bill**; a bill holding a payment stays one too, though a part
 payment that got its own receipt or invoice does not count.
 
