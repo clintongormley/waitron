@@ -1,6 +1,6 @@
 import "./errors.js";
 import { mainMenuOffers } from "@waitron/venue-service";
-import { refuseReopenedBills } from "./reopened-party-guard.js";
+import { refuseDishOnEarlierReceipt, refuseReopenedBills } from "./reopened-party-guard.js";
 import { deleteDiscountsHeldOn } from "@waitron/adjustments";
 import { giveAmountSharesBack } from "./bill-discounts-moves.js";
 import { withIssuanceTransaction } from "@waitron/core";
@@ -178,12 +178,14 @@ export async function saveHeldOrderIn(
   const order = await readEditableOrder(tx, id);
   if (req.lines.length === 0) throw new AppError("sale.empty_basket", {});
   if (req.allergy !== undefined && partyId !== null) throw invalid("allergy");
+  const plan = await matchBasketLines(tx, id, order.parents, req);
+  if (plan.addsDish) await refuseDishOnEarlierReceipt(tx, id);
   const { changed, chargesUnchanged, at } = await applyLineEdits(
     tx,
     cfg,
     id,
     order,
-    await matchBasketLines(tx, id, order.parents, req),
+    plan,
     req.operatorId,
     attendance,
     req.lateSend,
@@ -236,7 +238,7 @@ export async function matchBasketLines(
   parents: EditableParent[],
   req: UpdateHeldOrderRequest,
   counter = false,
-): Promise<LineEditPlan> {
+): Promise<LineEditPlan & { addsDish: boolean }> {
   let resolve: Awaited<ReturnType<typeof heldOfferResolver>>;
   const byId = new Map(parents.map((parent) => [parent.id, parent]));
   const claimed = new Set<string>();
@@ -335,10 +337,14 @@ export async function matchBasketLines(
       },
     });
   }
+  // A stored line another basket line then claimed is not removed, so not swapped.
+  const swapsMade = swaps.filter(({ fromId }) => !claimed.has(fromId));
+  const swapIndexes = new Set(swapsMade.map(({ freshIndex }) => freshIndexes[freshIndex]));
   return {
     edits,
     removed: parents.filter((parent) => !claimed.has(parent.id)),
     fresh,
+    addsDish: freshIndexes.some((lineIndex) => !swapIndexes.has(lineIndex)),
     allergy:
       req.allergy === undefined
         ? undefined
@@ -351,8 +357,7 @@ export async function matchBasketLines(
               parents.every((parent) => parent.sentAt === null),
             freshIndexes,
           },
-    // A stored line another basket line then claimed is not removed, so not swapped.
-    swaps: swaps.filter(({ fromId }) => !claimed.has(fromId)),
+    swaps: swapsMade,
     changedDishes: { answers: req.changedDishDiscounts, approverId: req.discountApproverId },
     refuseSentDrop: counter ? undefined : true,
     keepRecordedAnswers: true,

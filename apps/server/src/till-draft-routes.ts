@@ -271,7 +271,7 @@ export function mountTillDraftRoutes(
           );
           // `saveDraft` checked the lines; one with an id was in the basket already.
           if ((body.lines as { id?: string }[]).some(({ id }) => id === undefined))
-            await refuseDishOnEarlierReceipt(tx, result.edit.billId, deps.clock.now().instant);
+            await refuseDishOnEarlierReceipt(tx, result.edit.billId);
           const invoice = await issueIfFullyPaid(
             tx,
             fiscal,
