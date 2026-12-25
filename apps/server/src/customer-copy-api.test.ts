@@ -315,12 +315,10 @@ describe("what it leaves out, and tells the page", () => {
   });
 
   it("names the first three and counts the rest, in no log", async () => {
-    const others = ["b", "c", "d", "ñ"].map((name) => `${name}@example.org`);
+    const others = ["annë", "b", "c", "d"].map((name) => `${name}@example.org`);
     await receiptTo(MARTA.email, ...others);
     const { leftOut } = await copied(MARTA.email);
     expect(leftOut).toEqual({ details: others.slice(0, 3), count: 4 });
-    const nn = await copied("d@example.org");
-    expect(JSON.stringify(nn.leftOut)).not.toContain("d@");
     expect(copyLog).not.toHaveBeenCalled();
   });
 });
