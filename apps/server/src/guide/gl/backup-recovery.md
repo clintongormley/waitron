@@ -8,7 +8,7 @@ Coas copias programadas activadas, escolle **Fai unha copia agora** en **Copias 
 
 Usa un cartafol para a copia continua que non conteña outra copia continua. Cando Waitron indique que o cartafol contén unha copia que non pode usar, escolle **Cambia a localización das copias de seguridade** e introduce outro cartafol.
 
-Podes compartir un cartafol de copias programadas entre servidores. Cada servidor elimina só as súas propias copias. Tras restaurar, escolle un cartafol novo se queres conservar todas as copias anteriores, porque o servidor restaurado pode seguir eliminándoas. Waitron deixa intactas as copias doutros servidores e os ficheiros que non recoñece. Xestiona eses ficheiros cando precises máis espazo.
+Podes compartir un cartafol de copias programadas entre servidores. Cada servidor elimina só as súas propias copias. Tras restaurar, escolle un cartafol novo se queres conservar para sempre todas as copias anteriores, porque o servidor restaurado pode eliminalas pasados 90 días, ou antes se cambias cantas copias conservar ou que antigüidade máxima poden ter. Waitron deixa intactas as copias doutros servidores e os ficheiros que non recoñece. Xestiona eses ficheiros cando precises máis espazo.
 
 ## Desbloquea o teu servidor principal {#disk-unlock}
 

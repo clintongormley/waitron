@@ -8,7 +8,7 @@ Once scheduled backups are on, choose **Back up now** on **Backups** to make a c
 
 Use a continuous-copy folder that holds no other stream's copy. When Waitron says the folder holds a copy it cannot use, choose **Change backup location** and enter a different folder.
 
-You can share an archive folder between boxes: each box removes only its own backups. After a restore, choose a new folder if you want to keep all previous copies, because the restored box can still remove them. Waitron leaves other boxes’ archives and files it does not recognise alone; manage those files yourself when you need more room.
+You can share an archive folder between boxes: each box removes only its own backups. After a restore, choose a new folder if you want to keep all previous copies for good, because the restored box can remove them after 90 days, or sooner if you change how many backups to keep or how old they may be. Waitron leaves other boxes’ archives and files it does not recognise alone; manage those files yourself when you need more room.
 
 ## Unlock your main box {#disk-unlock}
 

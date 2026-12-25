@@ -47,7 +47,8 @@ export interface ArchiveSettings {
   schedule: BackupSchedule;
   retention: { count: number; days: number };
   destinationTimeoutMs: number;
-  /** When a restore brought these settings back; a Save drops it (see `pruneBackend`). */
+  /** When a restore brought these settings back; a Save that changes `retention` drops it (see
+   * `pruneBackend`). */
   restoredAt?: string;
 }
 

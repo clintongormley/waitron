@@ -476,7 +476,7 @@ configuración para poner en marcha otro local.
 - Plazo de conservación: lo que se borra de la base de datos suele seguir en la copia continua como mucho unas cuatro semanas. Cada vez que Waitron
   guarda una copia programada en una carpeta o en almacenamiento fuera del servidor, borra de ese destino las copias que pasen de las 7 más
   recientes y las de más de 30 días, salvo que cambies esos ajustes. Después de una restauración, las copias
-  anteriores a ella se conservan 90 días, o hasta que guardes los ajustes de copias si lo haces antes. Si guardas copias en Waitron
+  anteriores a ella se conservan 90 días, o hasta que cambies cualquiera de esos dos ajustes, si lo haces antes. Si guardas copias en Waitron
   Cloud, las diarias se borran al cabo de unos 30 días y las mensuales al cabo de unos
   12 meses, pero se conserva la última copia válida. El servidor conserva durante una hora la copia preparada para descargar; tú decides cuánto tiempo conservas el archivo descargado. Antes de una copia, cuando
   al disco del servidor le quedan menos de unos 2 GB libres, o al arrancar con el disco lleno, también puede borrar sus copias más antiguas de las carpetas

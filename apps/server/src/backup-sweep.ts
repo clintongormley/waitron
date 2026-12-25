@@ -100,7 +100,7 @@ export interface BackupSweepDeps {
   latestClockStep?: () => Promise<LatestClockStep>;
   /** An artifact older than this many days is deleted even within the count cap. */
   retainDays: number;
-  /** When a restore brought back the limits above, until they are saved again (see
+  /** When a restore brought back the limits above, until a Save changes them (see
    * {@link pruneBackend}). */
   restoredAt?: string;
   /** Node-stable, so a fleet spreads its `auto` backups across a window rather than firing together. */

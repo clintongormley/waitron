@@ -5310,11 +5310,14 @@ restore writes `restoredAt`, the time it ran, into the stored backup settings
 restored box's new installation (`runRestoreHooks`). While it is there and less than 90 days old,
 `pruneBackend` leaves alone every backup of this node stamped before it, or stamped more than a
 minute ahead of the clock, and does not count them towards the limits; newer backups follow the
-limits, and the clock step's hold above, as usual. The hold ends at the first of two things:
-somebody saves the backup settings on the Backups page, which stores them without `restoredAt`, or
-90 days pass. Changing the backup key, switching backups off, and Cloud backups being switched
-on when a box goes live from Cloud preparation, keep `restoredAt`. A stored settings document of the
-wrong version, or whose outer shape is wrong, is left as it is and does not fail the restore; one
+limits, and the clock step's hold above, as usual. The hold ends at the first of three things:
+somebody saves the backup settings on the Backups page with another number of backups or of days to
+keep, somebody saves there while the stored `archive` part or its bucket keys cannot be read (both
+store the settings without `restoredAt`), or 90 days pass. A save that leaves both limits as they were
+keeps `restoredAt`, even when it changes the hour or the folder (A2413); so do changing the backup
+key, switching backups off, and Cloud backups being switched on when a box goes live from Cloud
+preparation. A stored settings document of the wrong version, or whose outer shape is wrong, is left
+as it is and does not fail the restore; one
 whose `archive` part is refused only when the settings are read still gets the mark. **Limits:** "before the restore" is read from the
 stamp in a backup's name, and the 90 days from the box's clock.
 
@@ -5326,7 +5329,7 @@ stamp in a backup's name, and the 90 days from the box's clock.
   backup run in that time deletes by the limits.
 - If the clock was fast at the restore and is put back later, every backup is held, new ones
   included, until the clock passes `restoredAt`; those stamped before it stay held for 90 days more,
-  unless the settings are saved first.
+  unless a save changes the limits first.
 
 **A full disk:** on the box's own disk, making room deletes, oldest first, only backups stamped after
 the current installation began, and a restore opens a new installation, so it never offers one

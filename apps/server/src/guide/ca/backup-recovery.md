@@ -12,10 +12,11 @@ límit és de dues, dues còpies manuals substitueixen les anteriors.
 Reserva una carpeta per a cada còpia contínua. Si Waitron t’avisa que la carpeta conté una còpia que no pot fer
 servir, tria **Canvia la ubicació de la còpia de seguretat** i indica una altra carpeta.
 
-Pots compartir una carpeta de còpies programades entre servidors. Cadascun només esborra les seves còpies. Després
-d’una restauració, tria una carpeta nova si vols conservar totes les còpies anteriors, perquè el servidor restaurat
-encara les pot esborrar. Si et cal més espai, gestiona tu les còpies d’altres servidors i els fitxers que Waitron no
-reconeix. Waitron no els toca.
+Pots compartir una carpeta de còpies programades entre servidors. Cadascun només esborra les seves còpies. Després d’una
+restauració, tria una carpeta nova si vols conservar per sempre totes les còpies anteriors, perquè el servidor restaurat
+les pot esborrar passats 90 dies, o abans si canvies quantes còpies vols conservar o quina antiguitat màxima poden
+tenir. Si et cal més espai, gestiona tu les còpies d’altres servidors i els fitxers que Waitron no reconeix. Waitron no
+els toca.
 
 ## Desbloqueja el servidor principal {#disk-unlock}
 
