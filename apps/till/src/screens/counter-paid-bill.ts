@@ -147,7 +147,7 @@ export class CounterPaidBill {
     const sent = stage === "collect";
     if (
       store.lineCount === 0 ||
-      (sent ? unsent || !screen.paymentWindow : screen.orderFlow !== "prepay") ||
+      (sent ? unsent || !screen.paymentWindow : unsent && screen.orderFlow !== "prepay") ||
       !(bill.permissions.includes("payment.take") || bill.capabilities.includes("take-orders")) ||
       screen.payHeld ||
       screen.paymentUnconfirmed ||
