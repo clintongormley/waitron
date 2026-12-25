@@ -1437,7 +1437,7 @@ e cóbrase coma calquera outro.
 
 Se ao rematar o día de actividade queda aberta unha conta de mesa, emítese o tícket e sae pola
 [impresora de tíckets do departamento](printers.md#venue-printers). Se non se imprime, veralo en **Avisos** do panel de control. Imprímeo desde **Pedidos**.
-Cobra con **Cobra** ou rexistra a conta como impagada con **Pecha sen cobrar**. Ao rematar o día de actividade, un pedido de Mostrador pagado por completo tamén recibe o seu tícket.
+Cobra con **Cobra** ou rexistra a conta como impagada con **Pecha sen cobrar**. Ao rematar o día de actividade, un pedido de Mostrador pagado por completo tamén recibe o seu tícket. A conta que reabriches e deixaches con cambios tamén se pecha, e o tícket rectificativo envíase por correo ou imprímese.
 Se o cliente quere un tícket ao pagar e xa se imprimiu, ábreo en **Busca unha conta ou tícket** e
 escolle **Imprime de novo** para darlle unha copia marcada. Se hai pratos en espera, a conta segue aberta, agás se está pagada xusto polo seu importe. Nese caso recibe o tícket e eses pratos aparecen en **Avisos**. Envía os pratos que aínda queiras servir antes de que remate a xornada.
 Ao emitir o tícket ou liquidar a conta ao peche da xornada, Waitron cancela os pratos que quedan na cesta desa conta.

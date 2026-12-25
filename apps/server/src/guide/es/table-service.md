@@ -1374,7 +1374,7 @@ como pedido de mostrador y se cobra allí como cualquier otro.
 
 Una cuenta de mesa que sigue abierta al terminar el día de trabajo recibe entonces su ticket, que sale por la
 [impresora de tickets del departamento](printers.md#venue-printers). Si no se imprime, aparece en **Avisos** del panel: imprímelo allí desde
-**Pedidos**. Cóbrala con **Cobrar** o regístrala sin pagar con **Cerrar sin cobrar**. Al terminar el día de trabajo, un pedido de mostrador pagado por completo también recibe su ticket.
+**Pedidos**. Cóbrala con **Cobrar** o regístrala sin pagar con **Cerrar sin cobrar**. Al terminar el día de trabajo, un pedido de mostrador pagado por completo también recibe su ticket. La cuenta que hayas reabierto y dejado con cambios también se cierra, y su ticket corregido se envía por correo o se imprime.
 Si el cliente quiere un ticket al pagar y ya se ha impreso, ábrelo en **Buscar cuenta o ticket** y
 elige **Imprimir otra vez** para darle una copia marcada. Si hay platos en espera, la cuenta sigue abierta, salvo si está pagada justo por su importe. En ese caso recibe su ticket y esos platos aparecen en **Avisos**. Envía los platos que aún quieras servir antes de que termine el día.
 Al emitir el ticket o liquidar la cuenta al cierre del día, Waitron cancela los platos que quedan en la cesta de esa cuenta.
