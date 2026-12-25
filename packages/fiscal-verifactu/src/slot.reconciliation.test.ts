@@ -228,13 +228,22 @@ it("reports unknown then observed without calling either a freshness guarantee",
   expect(await states()).toEqual([{ estado: "aceptado" }]);
 });
 
-it("logs a record AEAT returns under another month as not checked", async () => {
+it.each([
+  { returned: 1, named: 1 },
+  { returned: 21, named: 20 },
+])("logs $returned returned under another month as not checked, naming $named", async (counts) => {
   const { authority, deps } = await fixture();
   const log = vi.fn();
   vi.mocked(mtlsFetch).mockReturnValue({
     fetch: async (input, init) => {
       const response = await authority.fetch(input, init);
-      return new Response((await response.text()).replaceAll("-07-2026<", "-08-2026<"), response);
+      const moved = (await response.text()).replaceAll("-07-2026<", "-08-2026<");
+      return new Response(
+        moved.replace(/<(\S*:RegistroRespuestaConsulta\w*)>.*<\/\1>/s, (record) =>
+          record.repeat(counts.returned),
+        ),
+        response,
+      );
     },
     close: async () => {},
   });
@@ -246,8 +255,8 @@ it("logs a record AEAT returns under another month as not checked", async () => 
       month: "07",
       outcome: "unknown",
       errorCode: undefined,
-      notChecked: 1,
-      notCheckedInvoices: ["S1/1"],
+      notChecked: counts.returned,
+      notCheckedInvoices: Array(counts.named).fill("S1/1"),
     }),
   );
   expect(await states()).toEqual([{ estado: "pendiente" }]);

@@ -3,7 +3,7 @@ import { withTransaction } from "@waitron/db";
 import type { Database, DeploymentEnvironment, Transaction } from "@waitron/db";
 import { recordIncident, recordIncidentOnce } from "@waitron/core";
 import type { IncidentSeverity } from "@waitron/core";
-import { AppError, jobOrigin } from "@waitron/shared";
+import { AppError, isCalendarDate, jobOrigin } from "@waitron/shared";
 import type { SaleId } from "@waitron/shared";
 import type { ReconcileMismatch, ReconcileResult, TrustedClock } from "@waitron/fiscal";
 import type {
@@ -213,6 +213,11 @@ export async function reconcile(
       if (!ACEPTADO.has(row.estado)) continue; // rechazado/detenido — neither case, skip.
 
       if (reported === null) {
+        // An unplaced record may be this one, so its absence proves nothing.
+        if (result.notChecked !== undefined) {
+          (result.deferred ??= []).push(row.id);
+          continue;
+        }
         result.noTrace.push(mismatchOf(row, null));
         if (row.reconciled_resubmit_at === null) {
           // First detection — remediate silently: re-submit (reset to pendiente) and drop the stale
@@ -390,11 +395,10 @@ async function fetchAuthority(
       const named = ref === undefined ? undefined : expected.get(ref);
       const operation = r.DatosRegistroFacturacion.FechaOperacion;
       const date = typeof operation === "string" ? operation : r.IDFactura.FechaExpedicionFactura;
+      const isoDate = date.split("-").reverse().join("-");
       if (
         (compareContents &&
-          !(
-            /^\d{2}-\d{2}-\d{4}$/.test(date) && date.endsWith(`-${period.month}-${period.year}`)
-          )) ||
+          !(isCalendarDate(isoDate) && isoDate.startsWith(`${period.year}-${period.month}-`))) ||
         (named !== undefined &&
           (r.IDFactura.IDEmisorFactura !== named.id_emisor_factura ||
             r.IDFactura.NumSerieFactura !== named.num_serie_factura ||
@@ -437,9 +441,6 @@ async function fetchAuthority(
       clave = undefined;
     }
   } while (clave !== undefined);
-  // AEAT did return something for these, so they must not read as missing there.
-  const unplaced = new Set(notChecked);
-  for (const row of rows) if (unplaced.has(row.num_serie_factura)) unknown.add(row.id);
   const conflicts = new Map<string, LookupConflictEvidence>();
   if (compareContents) {
     for (const row of rows) {

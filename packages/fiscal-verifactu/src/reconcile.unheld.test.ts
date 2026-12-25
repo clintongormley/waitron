@@ -18,7 +18,12 @@ import { createHourPreparation } from "./hour-preparation.js";
 import { compareHourClocks } from "./hour-clock.js";
 import { activatePreparedModuleAllocation } from "./allocation-preparation.js";
 import { createReconciliationSweep } from "./reconcile-sweep.js";
-import { appendPendingAlta, seedPendingEnvios, seedPinnedChain } from "../test/drain-fixtures.js";
+import {
+  appendCancellation,
+  appendPendingAlta,
+  seedPendingEnvios,
+  seedPinnedChain,
+} from "../test/drain-fixtures.js";
 import { readFilingOverview } from "./filing-overview.js";
 import { verifactuIdentities } from "./schema/verifactu-identities.js";
 import { staticResolver } from "../test/write-path-fixtures.js";
@@ -284,20 +289,46 @@ it("detects the same number already held on a different date across a month boun
   );
 });
 it.each([
-  ["another month's issue date", "01-08-2026"],
-  ["an unreadable date", "2026-07-19"],
-])("lists a record with %s as not checked, and still checks the rest", async (_, date) => {
+  ["another month's issue date", "01-08-2026", "S1/99"],
+  ["another month's issue date under our own number", "01-08-2026", "S1/1"],
+  ["an unreadable date", "2026-07-19", "S1/99"],
+  ["an impossible date", "00-07-2026", "S1/99"],
+])("lists a record with %s as not checked, and still checks the rest", async (_, date, number) => {
   const f = await fixture();
   f.foreign.IDFactura.FechaExpedicionFactura = date;
+  f.foreign.IDFactura.NumSerieFactura = number;
   await suite.db.execute(sql`update verifactu_submissions set estado = 'pendiente'`);
   const result = await run(f);
-  expect(result.notChecked).toEqual(["S1/99"]);
+  expect(result.notChecked).toEqual([number]);
   expect(result.lostAck.map((row) => row.recordId)).toEqual(f.seeded.registroIds);
   expect((await suite.db.execute(sql`select estado from verifactu_submissions`)).rows).toEqual([
     { estado: "aceptado" },
   ]);
   expect((await suite.db.execute(sql`select * from verifactu_series_conflicts`)).rows).toEqual([]);
 });
+
+it.each(["our cancellation's reference", "no reference"])(
+  "takes none of our records as missing beside an unplaceable record with %s",
+  async (reference) => {
+    const f = await fixture();
+    const held = [...f.seeded.registroIds];
+    if (reference === "no reference") {
+      delete f.foreign.DatosRegistroFacturacion.RefExterna;
+      f.foreign.IDFactura.FechaExpedicionFactura = "01-08-2026";
+    } else {
+      held.push(await appendCancellation(suite.db, held[0]!, 2));
+      await suite.db.execute(sql`update verifactu_submissions set estado = 'aceptado'`);
+      f.foreign.EstadoRegistro = "Anulado";
+      f.foreign.DatosRegistroFacturacion.RefExterna = held[1]!;
+    }
+    f.returned.registros = [f.foreign];
+    const before = await snapshot();
+    const result = await run(f);
+    expect(result).toMatchObject({ noTrace: [], notChecked: ["S1/99"], incidentsRaised: 0 });
+    expect(result.deferred?.sort()).toEqual(held.sort());
+    expect(await snapshot()).toEqual(before);
+  },
+);
 
 it("does not count a month as compared when one record in the reply was not checked", async () => {
   const f = await fixture();
