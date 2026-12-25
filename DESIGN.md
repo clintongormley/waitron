@@ -1495,7 +1495,8 @@ file alone is in `docs/superpowers/specs/`.
   bill by itself. When an open bill with dishes owes nothing and nothing waits to be sent (a
   pay-first counter does not wait: Counter entry), "Close and print" («Cerrar e imprimir») takes
   Pay's place, teal, at the left, and "Close and email" («Cerrar y enviar por correo») stands beside
-  it, outlined. Either one closes the bill. The words are the same with a full invoice. The buttons
+  it, outlined. Either one closes the bill; Finish table closes such a bill too (Overpaid bills
+  entry). The words are the same with a full invoice. The buttons
   do not show while a card payment or a refund is under way, on a reopened bill, or on a €0.00 bill
   that holds only a tip. Until A2369's next steps, a change staff make can still close a bill by
   itself too.
@@ -3306,6 +3307,31 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   after a refund and the shorter sentence are not owner decisions; A2209, #6723. Refund with Keep as
   tip on a closed bill: owner, 22 Dec 2026 17:13; drawing `closed` in the Refunds entry's folder;
   A2256, #6943.)
+  In Finish an open first bill that is exactly paid, with dishes and all of them sent, is a row
+  above the paid ones, with no tick: "Receipt to print" («Ticket por imprimir»), or "Receipt to
+  issue" («Ticket por emitir») when the receipt will not go to a printer; a full invoice says
+  "Invoice to print" («Factura por imprimir») or "Invoice to issue" («Factura por emitir»). A device
+  that may print but has no printer assigned still says "to print". The window opens for such bills
+  only when no other bill still owes money; an overpaid bill beside them keeps its Refund and Keep
+  as tip, and Finish table is grey until that is settled. Finish table closes them one at a time and
+  sends each document as its bill says; meanwhile it keeps its colour, with its spinner, and Back
+  and ✕ are greyed. If the box refuses one, it stops there: the red line above the buttons says why,
+  and the bills already closed read "Paid ✓" («Pagada ✓»), under the ones still to close. Dishes not
+  yet served are asked about only after the bills are closed, on the sheet in the Taking dishes off
+  a bill entry, so a dish refunded there gives a corrected receipt as well. When documents cannot be
+  printed or sent, every bill still closes and no Customer document window opens. Once the table has
+  finished, one floating red box on the floor says "Receipt could not print." («No se pudo imprimir
+  el ticket.»), or "Receipts could not print." («No se pudieron imprimir los tickets.») for more
+  than one, then the reason when the till knows it. For a full invoice it says "Full invoice not
+  delivered." («Factura completa no entregada.»), then its reason; when receipts failed too, they
+  and their reason come first and the invoice's sentence stands alone. If the table stays open, the
+  same words are the red line on its order. (Frame `mockups/2026-12-24-a2369-close-button/`
+  `5-finish-table`, whose "Corrected receipt to print" row is not built yet: owner, 24 Dec 2026
+  15:59, "Yes, as drawn (Recommended)"; with no printer, the same day, "Do as we do elsewhere, allow
+  the user to proceed and add an alert." Closing every bill and saying so afterwards, with no window
+  per bill: the watcher, 24 Dec 2026 16:30. Asking about the dishes last: the watcher, 25 Dec 2026
+  02:19. The "to issue" words, the spinner and the red box's words: lane P's reads; not owner
+  decisions. A2369, #7162.)
   Set aside: `2-refund`, for `4-refund` in the Refunds entry.
   Sales & takings is `7-sales`, redrawn on 2 Dec 2026 after the owner asked for "one alert saying (n)
   overpaid bills" (built from it on the watcher's word, 23 Dec 2026 01:58, #6898), without its two
