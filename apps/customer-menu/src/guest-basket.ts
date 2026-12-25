@@ -527,9 +527,7 @@ export class GuestBasket {
           if (count) {
             const row = (event.currentTarget as HTMLElement).closest(".dish, .order-line");
             this.refresh();
-            requestAnimationFrame(() =>
-              row?.querySelector<HTMLElement>("wt-stepper")?.focus({ preventScroll: true }),
-            );
+            requestAnimationFrame(() => checks.focusStepper(row));
           } else this.#set(id, 1);
         }}
         >${count ?? nothing}</wt-button

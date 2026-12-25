@@ -1530,6 +1530,41 @@ it("says how many after the dish while Pay is sending", async () => {
   await expect.element(page.getByText("Request unsuccessful, please try again.")).toBeVisible();
 });
 
+it.each([
+  ["scrolls the opened count clear of the foot", 4, true, false],
+  ["scrolls the opened count clear of the foot with a message", 4, true, true],
+  ["leaves the page still when the opened count is already clear of the foot", 80, false, false],
+])("%s", async (_, gap, moves, refused) => {
+  await page.viewport(390, 844);
+  const { read, main } = await collectionBasket(null);
+  const root = main.querySelector("customer-menu-page")!.shadowRoot!;
+  const box = (selector: string) => root.querySelector(selector)!.getBoundingClientRect();
+  const foot = ".guest-order + .order-bar";
+  const count = page.getByRole("button", { name: "Roast pepper (1)" });
+  if (refused) {
+    const plain = box(foot).height;
+    const respond = read.getMockImplementation()!;
+    read.mockImplementation((url, init) =>
+      url === "/_order/api/orders"
+        ? Promise.resolve(new Response(null, { status: 400 }))
+        : respond(url, init),
+    );
+    await fillContact();
+    await page.getByRole("button", { name: /Pay.*6/ }).click();
+    await expect.poll(() => box(foot).height).toBeGreaterThan(plain);
+  }
+  await page.viewport(
+    390,
+    Math.ceil(count.element().getBoundingClientRect().bottom + box(foot).height + gap),
+  );
+  scrollTo(0, 0);
+  expect(count.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(box(foot).top);
+  await count.click();
+  await expect.poll(() => root.activeElement?.localName).toBe("wt-stepper");
+  expect(box(".basket-line wt-stepper").bottom).toBeLessThanOrEqual(box(foot).top);
+  expect(scrollY > 0).toBe(moves);
+});
+
 it("keeps contact and the Pay total visible but locked while sending", async () => {
   const { read, main } = await collectionBasket(null);
   await fillContact();
@@ -1546,10 +1581,13 @@ it("keeps contact and the Pay total visible but locked while sending", async () 
   const before = row.clientHeight;
   const name = () => row.querySelectorAll(":scope > span")[0]!;
   const start = name().getBoundingClientRect().left;
+  const priceEnd = () => row.querySelector(".line-price")!.getBoundingClientRect().right;
+  const end = priceEnd();
   await pay.click();
   try {
     expect(row.clientHeight).toBe(before);
     expect(name().getBoundingClientRect().left).toBe(start);
+    expect(priceEnd()).toBe(end);
     expect(pay.query()?.getAttribute("aria-busy")).toBe("true");
     expect.soft(page.getByRole("button", { name: "Roast pepper (1)" }).query()).toBeNull();
     await expect.element(page.getByRole("button", { name: /^Collect / })).toBeDisabled();
