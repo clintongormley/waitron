@@ -35,7 +35,7 @@ Na páxina do certificado do servidor novo pode aparecer o aviso «Se o local xa
 
 Escolle **Comeza un restaurante novo**. Se a configuración atopou o servidor de preparación, ofrece primeiro **Engade como reserva**: non escollas esa opción. **Comeza un restaurante novo** está debaixo, en **Outras opcións**. Activa **Entendo que non se pode desfacer** e confirma. Desde ese momento, este servidor envía todas as vendas á AEAT.
 
-En **Importa unha configuración**, escolle o ficheiro, introduce a súa frase de acceso e escolle **Revisa a configuración**. Escolle **Mismo NIF** se vai emitir as facturas a mesma empresa. Despois enche os datos da túa conta, comproba os datos do local, engade o certificado, introduce o teu servidor de correo e escolle **Envía unha mensaxe de proba**. Revisa o resumo, escolle **Configura este servidor** e mantén a páxina aberta ata que remate. Se che pregunta se a hora é correcta, compróbaa e responde.
+En **Importa unha configuración**, escolle o ficheiro, introduce a súa frase de acceso e escolle **Revisa a configuración**. Escolle **Mismo NIF** se vai emitir as facturas a mesma empresa, ou **NIF novo** se as vai emitir outra. Despois enche os datos da túa conta, comproba os datos do local, engade o certificado, introduce o teu servidor de correo e escolle **Envía unha mensaxe de proba**. Revisa o resumo, escolle **Configura este servidor** e mantén a páxina aberta ata que remate. Se che pregunta se a hora é correcta, compróbaa e responde.
 
 Garda o [paquete de recuperación](backups.md#recovery-pack) novo. O do servidor de preparación non abre as copias do novo.
 
@@ -73,6 +73,6 @@ Repasa esta lista no panel do servidor novo.
 - **Dispositivos:** en cada punto de venda, móbil e tableta, [instala o certificado do servidor novo](table-service.md#certificate-trust) e [vincula o dispositivo](devices.md#add-a-device). Despois comproba en **Dispositivos** que impresora usa cada punto de venda. Se restableciches o mesmo servidor, o seu certificado non cambiou e só tes que vinculalos.
 - **Persoal:** agás a túa, as contas importadas aínda non poden iniciar sesión. En **Usuarios**, escolle **Activa e envía unha invitación** no menú **⋮** de cada persoa. Consulta [Acceso á conta](staff.md#account-access).
 - **Tarxetas:** [configura o teu provedor de tarxetas](modules.md#set-up) e engade os teus lectores.
-- **Conta bancaria:** se escolliches **NIF novo**, [introduce a conta bancaria do negocio](table-service.md#business-details).
+- **Conta bancaria:** se escolliches **NIF novo** e pechas contas con pagamento aprazado, [introduce a conta bancaria do negocio](table-service.md#business-details).
 - **Hora:** se o punto de venda di que os cobramentos agardan pola hora do servidor, [confírmaa](box-status.md#clock-waiting).
 - **Copias de seguridade:** abre **Copias de seguridade** e comproba que [están activadas](backups.md#archives). Unha copia do servidor de preparación restaura un servidor de preparación, non o teu restaurante real.

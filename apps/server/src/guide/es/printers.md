@@ -132,6 +132,7 @@ Las impresoras USB, Bluetooth y de red siguen activadas o desactivadas, como est
 - **Impresoras Bluetooth:** si es otro servidor, pon en modo de emparejamiento cada impresora que estaba emparejada con el anterior, porque el emparejamiento se queda allí. Abre **Añadir impresora**, elige **Emparejar** junto a ella, introduce su PIN y vuelve a elegir **Emparejar**.
 - **Agentes de impresión de otros dispositivos:** si los tienes, [vuelve a emparejarlos](printers.md#print-agents).
 - **Impresoras de oficina (A4):** vuelve a añadirlas con **Añadir impresora**.
+- **Impresoras del local y de los departamentos:** si en alguna habías elegido la impresora de demostración, [elige otra](printers.md#venue-printers).
 
 ## Impresoras del local {#venue-printers}
 
