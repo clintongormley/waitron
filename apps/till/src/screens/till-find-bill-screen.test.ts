@@ -1228,6 +1228,58 @@ it("names a counter sale by its zone and order number, and a cash payment by its
   expect(row(el).querySelector("[data-way] wt-icon")!.getAttribute("name")).toBe("cash");
   expect(words(row(el).querySelector("[data-way]"))).toBe("Cash · Luis");
 });
+const foundRow = async (patch: Partial<TransactionRow>) => {
+  const { el } = await mount(
+    answering([transactionRow({ type: "sale", customerName: null, staff: null, ...patch })]),
+  );
+  await ready(el);
+  return ["place", "way"].map((part) => words(row(el).querySelector(`[data-${part}]`)));
+};
+it("Terrace 3, then Marta Ruiz · Card ··0091", async () => {
+  expect(
+    await foundRow({
+      tableName: "Marta Ruiz · Terrace 3",
+      tables: "Terrace 3",
+      guestName: "Marta Ruiz",
+    }),
+  ).toEqual(["Terrace 3", "Marta Ruiz · Card ··0091"]);
+});
+it("names an online order's guest under its order number", async () => {
+  expect(
+    await foundRow({
+      tableName: null,
+      zoneName: "Online",
+      orderNumber: 1187,
+      guestName: "Marta Ruiz",
+    }),
+  ).toEqual(["Online · No. 1187", "Marta Ruiz · Card ··0091"]);
+});
+it.each([
+  ["Marta Ruiz", "Marta Ruiz"],
+  ["Marta Ruiz · Counter", "Marta Ruiz"],
+])("says a name once when there is no table: %s", async (tableName, guestName) => {
+  expect(await foundRow({ tableName, guestName })).toEqual([tableName, "Card ··0091"]);
+});
+it("keeps a guest whose name is only part of the table's", async () => {
+  expect(await foundRow({ tableName: "Ana's corner", guestName: "Ana" })).toEqual([
+    "Ana's corner",
+    "Ana · Card ··0091",
+  ]);
+});
+it.each([
+  ["Marta Ruiz Gil", "Marta Ruiz · Marta Ruiz Gil"],
+  ["Marta Ruiz", "Marta Ruiz"],
+])("names a full invoice's guest before its customer %s", async (customerName, way) => {
+  expect(
+    await foundRow({
+      type: "full-invoice",
+      tableName: "Terrace 5",
+      tables: "Terrace 5",
+      guestName: "Marta Ruiz",
+      customerName,
+    }),
+  ).toEqual(["Terrace 5", way]);
+});
 it("labels a full invoice and shows its customer", async () => {
   const { el } = await mount(
     answering([transactionRow({ tableName: "Table 2", customerName: "Garcia Lopez SL" })]),

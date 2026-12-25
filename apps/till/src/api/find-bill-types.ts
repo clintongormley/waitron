@@ -125,6 +125,9 @@ export interface TransactionRow {
   /** A receipt or full invoice whose corrections leave nothing owing. */
   cancelled?: true;
   tableName: string | null;
+  /** The tables alone, where `tableName` may hold a guest's name. */
+  tables?: string;
+  guestName?: string;
   customerName: string | null;
   methods: { method: TenderMethod; last4: string | null }[];
   staff: { id: string; name: string | null } | null;

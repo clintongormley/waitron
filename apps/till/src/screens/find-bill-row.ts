@@ -105,9 +105,12 @@ function detail(row: TransactionRow, shownPlace: string): string {
     row.type === "full-correction" ||
     row.type === "full-cancellation" ||
     row.type === "full-replacement";
-  return invoice && row.customerName && row.customerName !== shownPlace
-    ? row.customerName
-    : ways(row);
+  const rest =
+    invoice && row.customerName && row.customerName !== shownPlace ? row.customerName : ways(row);
+  const guest = row.guestName;
+  return !guest || guest === rest || shownPlace.split(" · ").includes(guest)
+    ? rest
+    : [guest, rest].filter(Boolean).join(" · ");
 }
 
 function receiptNumber(number: string) {
@@ -122,7 +125,7 @@ export function findBillRow(
   row: TransactionRow,
   options: { timeZone: string; disabled: boolean; open: () => void },
 ) {
-  const where = placeName(row) ?? "—";
+  const where = row.tables ?? placeName(row) ?? "—";
   const iconName = wayIcon(row);
   const icon = iconName
     ? html`<wt-icon name=${iconName} size="lg" aria-hidden="true"></wt-icon>`
