@@ -670,6 +670,8 @@ that job; its first pass after a reload takes a copy, then waits for the next sc
 The copy still runs on the main thread.
 The sealed-key copy runs as `backups.sealed_state`, woken by node database commits.
 Closing refreshes that copy once more before closing the node database.
+`customer.search` keeps the words by which staff find a customer, in memory only. It builds the
+list after a start and follows each saved change; sales and the till do not wait for it.
 Services appear in the same map with `kind: "service"`. The bucket copy is `stream`:
 `running` means its host has started a copy, `waiting` means it applies but cannot run
 (the reason is in `detail`), and `not_applicable` means it is inactive on this box.
@@ -867,6 +869,8 @@ The ones worth grepping for:
   `mail.send` and `fiscal.certificate_reminders` from other runner jobs.
   The certificate job queues expiry reminders for managers and administrators. The shared mail
   sender sends the messages, with saved SMTP taking priority over opted-in Cloud delivery.
+- **`customer_search.failed`** (`error`) — `{ errorCode }`, never what was typed. A search could not
+  be answered, so the list in memory was thrown away and `customer.search` was woken to build it.
 - **`server.listening`** (`info`) — `{ port, environment }`, logged once the HTTP listener has
   actually bound (not merely been asked to). A spare's store listener logs
   `{ listener: spare_store, port }` instead.

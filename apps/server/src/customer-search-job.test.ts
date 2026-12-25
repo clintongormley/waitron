@@ -1,11 +1,16 @@
-import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { customerSearchJob } from "./customer-search-job.js";
+import { bookings } from "@waitron/bookings";
+import { withTransaction } from "@waitron/db";
+import { seedPerson } from "@waitron/db/testing/seed.js";
+import { customerSearchJob, venueCustomerSearch } from "./customer-search-job.js";
 import { createJobRunner } from "./job-runner.js";
+import { ALL_MODULES, enabledSearchSources } from "./modules.js";
 import {
   changeGuest,
   CUSTOMER_SEARCH_VENUE,
   moment,
+  running,
   saveManyGuests,
   searchListFor,
 } from "./testing/customer-search.js";
@@ -115,4 +120,51 @@ it("builds nothing on a mirror", async () => {
   expect(runner.views()["customer.search"]).toMatchObject({ state: "not_applicable" });
   expect(opened).toEqual([]);
   expect(list.state()).toBe("preparing");
+});
+
+describe("the venue's list", () => {
+  async function venueList() {
+    const log = vi.fn();
+    const wake = vi.fn();
+    const list = await venueCustomerSearch({
+      db: suite.db,
+      moduleSources: enabledSearchSources(ALL_MODULES),
+      runner: { wake },
+      log,
+    });
+    onTestFinished(() => list.close());
+    return { list, log, wake };
+  }
+
+  it("takes a phone with or without the venue country's prefix", async () => {
+    const { list } = await venueList();
+    const createdBy = await seedPerson(suite.db);
+    await withTransaction(suite.db, async (tx) => {
+      await tx.insert(bookings).values({
+        bookingDate: "2026-12-24",
+        bookingTime: "21:00",
+        partySize: 2,
+        contactName: "Anna",
+        contactPhone: "612 345 678",
+        tabId: ids[0]!,
+        createdBy,
+      });
+    });
+    await list.refresh(running());
+    for (const text of ["612345678", "+34 612345678", "0034612345678"])
+      expect((await list.find(text))?.withoutAmount, text).toEqual([ids[0]]);
+  });
+
+  it("a failed search logs none of what was typed and wakes the job", async () => {
+    const { list, log, wake } = await venueList();
+    await list.refresh(running());
+    vi.spyOn(suite.db, "all").mockImplementationOnce(() => {
+      throw new Error('fts5: syntax error near "regular"');
+    });
+    expect(await list.find("regular")).toBeUndefined();
+    vi.restoreAllMocks();
+    expect(log.mock.calls).toEqual([["error", "customer_search.failed", { errorCode: "unknown" }]]);
+    expect(wake.mock.calls).toEqual([["customer.search"]]);
+    expect(list.state()).toBe("failed");
+  });
 });
