@@ -345,6 +345,7 @@ export class TillDocumentDelivery {
   async #sendOwedPrint(billId: string, says: boolean): Promise<void> {
     const [api, session] = [this.callbacks.api(), this.callbacks.operatorSession()];
     const live = () => session === this.callbacks.operatorSession();
+    const ask = says ? this.unprinted.asked(billId) : undefined;
     const send = async (signal: AbortSignal) => {
       try {
         await api.printReceipt(billId, { ifOwed: true, signal });
@@ -358,7 +359,7 @@ export class TillDocumentDelivery {
       await resendUnanswered(send, limit.signal, live);
       this.unprinted.remove(billId);
     } catch {
-      if (says) void this.unprinted.add(api, billId, live);
+      if (ask) void this.unprinted.add(api, billId, ask, live);
     } finally {
       limit.done();
     }
@@ -946,6 +947,7 @@ export class TillDocumentDelivery {
         else await this.callbacks.api().retryReceipt(target.id);
       } else if (target.transaction) await this.callbacks.api().reprintTransaction(target.id);
       else await this.callbacks.api().printReceipt(target.id);
+      if (!target.transaction) this.unprinted.remove(target.id);
       if (!this.#ticketIsCurrent(target, session, visit)) return;
       this.#update({ originalReceiptAvailable: false, originalReceiptPrint: undefined });
       await Promise.all([

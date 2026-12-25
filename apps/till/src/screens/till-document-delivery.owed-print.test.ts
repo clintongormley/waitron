@@ -38,6 +38,11 @@ async function till(over: Partial<Record<keyof TillApi, unknown>>) {
     operatorSession: () => shift.session,
     signedIn: () => shift.signedIn,
     mayPrintReceipt: () => true,
+    orderId: () => "bill-1",
+    historicalReceipt: () => null,
+    result: () => ({ invoiceType: "F2" }),
+    settlementOpen: () => true,
+    reportError: vi.fn(),
   } as unknown as ConstructorParameters<typeof TillDocumentDelivery>[1]);
   const said = () => delivery.unprinted.refusal()?.said;
   const settle = () => vi.advanceTimersByTimeAsync(SUBMIT_RETRY_PAUSE_MS);
@@ -92,13 +97,14 @@ it("says so once the print has been sent three times without an answer, and logs
 
 it("does not send the print again once the operator has changed", async () => {
   const printReceipt = vi.fn().mockRejectedValue(lost());
-  const { delivery, shift, settle } = await till({ printReceipt });
+  const { api, delivery, shift, settle } = await till({ printReceipt });
   const printed = delivery.printOwedReceipt("bill-1");
   shift.session++;
   await settle();
   await settle();
   await printed;
   expect(printReceipt).toHaveBeenCalledTimes(1);
+  expect(api.getInvoiceDeliveries).not.toHaveBeenCalled();
 });
 
 it("says so in one time limit and three seconds when the box answers nothing at all", async () => {
@@ -150,6 +156,27 @@ it("leaves out a bill printed while an earlier failure still asks about its invo
   await print();
   question.resolve(null);
   await settle();
+  expect(said()).toBeUndefined();
+});
+
+const hangs = (_: string, { signal }: { signal: AbortSignal }) =>
+  new Promise<void>((_, reject) => signal.addEventListener("abort", () => reject(lost())));
+
+it.each([
+  ["that got no answer", "the till asks again", "owed", hangs],
+  ["that got no answer", "staff press Print", "pressed", hangs],
+  ["the box refused", "staff press Print", "pressed", () => Promise.reject(refused)],
+])("says nothing of a print %s once %s and it is accepted", async (_, __, then, first) => {
+  const printReceipt = vi.fn().mockImplementationOnce(first).mockResolvedValue(undefined);
+  const { delivery, said, settle } = await till({ printReceipt });
+  const printed = delivery.printOwedReceipt("bill-1");
+  await settle();
+  if (then === "owed") await delivery.printOwedReceipt("bill-1");
+  else await delivery.onPrintReceipt();
+  await vi.advanceTimersByTimeAsync(READ_LIMIT_MS);
+  await printed;
+  await settle();
+  expect(printReceipt).toHaveBeenCalledTimes(2);
   expect(said()).toBeUndefined();
 });
 

@@ -24,24 +24,32 @@ async function whatDidNotGo(api: TillApi, billId: string): Promise<UnprintedDocu
 /** The closed bills whose print the box did not take, and the red box that says so. */
 export class UnprintedReceipts {
   readonly #bills = new Map<string, UnprintedDocument>();
-  readonly #asking = new Map<string, object>();
+  readonly #newestAsk = new Map<string, object>();
   #error?: CounterError | undefined;
 
   constructor(private readonly host: Pick<ReactiveControllerHost, "requestUpdate">) {}
 
-  async add(api: TillApi, billId: string, current: () => boolean): Promise<void> {
-    const question = {};
-    this.#asking.set(billId, question);
+  /** Call as a print is sent; `add` reports it only while no later ask or accepted print has
+   * replaced it. */
+  asked(billId: string): object {
+    const ask = {};
+    this.#newestAsk.set(billId, ask);
+    return ask;
+  }
+
+  async add(api: TillApi, billId: string, ask: object, current: () => boolean): Promise<void> {
+    const wanted = () => current() && this.#newestAsk.get(billId) === ask;
+    if (!wanted()) return;
     const document = await whatDidNotGo(api, billId);
-    if (this.#asking.get(billId) !== question) return;
-    this.#asking.delete(billId);
-    if (document === undefined || !current()) return;
+    if (!wanted()) return;
+    this.#newestAsk.delete(billId);
+    if (document === undefined) return;
     this.#bills.set(billId, document);
     this.#changed();
   }
 
   remove(billId: string): void {
-    this.#asking.delete(billId);
+    this.#newestAsk.delete(billId);
     if (this.#bills.delete(billId)) this.#changed();
   }
 
