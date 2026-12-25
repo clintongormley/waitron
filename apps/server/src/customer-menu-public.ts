@@ -1,3 +1,4 @@
+import type { DishSelection } from "./guest-payment-items.js";
 import { createHash } from "node:crypto";
 import { MONEY } from "./bill-allocation.js";
 import { readdirSync, readFileSync } from "node:fs";
@@ -50,7 +51,7 @@ export type TablePress = {
   submissionId: string;
   table: {
     billId: string;
-    what: { kind: "everything" | "amount" };
+    what: { kind: "everything" | "amount" } | DishSelection;
     toBill: string;
     tip: string;
     receipt: { kind: "none" } | { kind: "email"; email: string; language: string };
@@ -64,6 +65,8 @@ export type PaymentPress =
 export type PaymentStatus = {
   state: "starting" | "waiting" | "paid" | "stopped" | "refunded";
   declined: boolean;
+  /** Present when a table payment queued an email to the address its guest typed. */
+  emailQueued?: true;
 };
 export type PaymentReply =
   | {
@@ -76,7 +79,10 @@ export type PaymentReply =
         stopsAt: string | null;
       };
     }
-  | { status: 401 | 409 | 410; error: { code: string; params: Record<string, string> } };
+  | {
+      status: 400 | 401 | 409 | 410;
+      error: { code: string; params: Record<string, string | string[]> };
+    };
 
 function object(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -88,6 +94,37 @@ function paymentIdField(value: unknown): value is string {
 
 function paymentAmount(value: unknown): value is string {
   return typeof value === "string" && MONEY.test(value) && value.at(-3) === ".";
+}
+
+function paymentChoice(value: unknown): TablePress["table"]["what"] | undefined {
+  if (!object(value)) return;
+  if (value.kind === "everything" || value.kind === "amount")
+    return Object.keys(value).length === 1 ? { kind: value.kind } : undefined;
+  if (
+    value.kind !== "dishes" ||
+    Object.keys(value).length !== 2 ||
+    !Array.isArray(value.lines) ||
+    !value.lines.length
+  )
+    return;
+  const seen = new Set<string>();
+  const lines: DishSelection["lines"] = [];
+  for (const line of value.lines) {
+    if (!object(line) || Object.keys(line).length !== 2) return;
+    const { lineId, quantity } = line;
+    if (
+      !paymentIdField(lineId) ||
+      seen.has(lineId) ||
+      typeof quantity !== "number" ||
+      quantity <= 0 ||
+      !Number.isSafeInteger(Math.round(quantity * 1000)) ||
+      Math.round(quantity * 1000) / 1000 !== quantity
+    )
+      return;
+    seen.add(lineId);
+    lines.push({ lineId, quantity });
+  }
+  return { kind: "dishes", lines };
 }
 
 function paymentPress(
@@ -115,18 +152,17 @@ function paymentPress(
   )
     return { submissionId, expectedTotal: collection.expectedTotal };
   if (!object(table) || Object.keys(table).length !== 5) return;
-  const { billId, what, toBill, tip, receipt } = table;
+  const { billId, toBill, tip, receipt } = table;
+  const what = paymentChoice(table.what);
   if (
     !paymentIdField(billId) ||
     !paymentAmount(toBill) ||
     !paymentAmount(tip) ||
-    !object(what) ||
-    Object.keys(what).length !== 1 ||
-    (what.kind !== "everything" && what.kind !== "amount") ||
+    !what ||
     !object(receipt)
   )
     return;
-  const payment = { billId, what: { kind: what.kind }, toBill, tip } as const;
+  const payment = { billId, what, toBill, tip } as const;
   if (receipt.kind === "none" && Object.keys(receipt).length === 1)
     return { submissionId, table: { ...payment, receipt: { kind: receipt.kind } } };
   if (receipt.kind !== "email" || Object.keys(receipt).length !== 3) return;
@@ -533,7 +569,8 @@ export function createCustomerMenuApp(
         const payment = await view.readPayment(paymentId);
         if (!serving()) return unavailable();
         if (!payment) return c.json({ error: { code: "payment.unknown", params: {} } }, 404);
-        return c.json({ version: 1, state: payment.state, declined: payment.declined });
+        const { state, declined, emailQueued } = payment;
+        return c.json({ version: 1, state, declined, emailQueued });
       }
       if (post && !call) {
         const origin = c.req.header("Origin");

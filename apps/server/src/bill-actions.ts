@@ -39,6 +39,7 @@ import { guardReopenedBillParty, refuseReopenedBills } from "./reopened-party-gu
 import { readGivenDiscountDishIds } from "./set-menu-freeze.js";
 import { holdReceiptDiscountsAgain } from "./split-after-print-discounts.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
+import type { OrderOrigin } from "@waitron/shared";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
 import {
   assertDistinctTransferLines,
@@ -64,6 +65,9 @@ export interface BillCommand {
   partyId?: string;
   operatorId: string;
 }
+
+export type MoveCommand =
+  BillCommand | (Omit<BillCommand, "operatorId"> & { operatorId: null; guest: true });
 
 type Transfers = { lineNo: number }[];
 
@@ -98,7 +102,10 @@ export function refuseClosedBill(billId: string, status: BillStatus): void {
 export async function guardPathParty(
   tx: Transaction,
   billId: string,
-  command: Omit<BillCommand, "partyId"> & { partyId?: string | null },
+  command: Omit<BillCommand, "partyId" | "operatorId"> & {
+    partyId?: string | null;
+    operatorId: string | null;
+  },
   options: PartyGuardOptions = {},
 ): Promise<PathBill> {
   const [bill] = await tx
@@ -114,7 +121,10 @@ export async function guardPathParty(
 export async function guardBillParty(
   tx: Transaction,
   bill: { partyId: string | null },
-  command: Omit<BillCommand, "partyId"> & { partyId?: string | null },
+  command: Omit<BillCommand, "partyId" | "operatorId"> & {
+    partyId?: string | null;
+    operatorId: string | null;
+  },
   { guard = guardParty, ...options }: PartyGuardOptions = {},
 ): Promise<void> {
   if (command.partyId !== undefined && command.partyId !== bill.partyId) {
@@ -358,19 +368,23 @@ export async function refuseMoveLeavingMoney(
     throw new AppError("bill.payments_received", { workingOrderId });
 }
 
+export const moveDishes = moveOrderDishes<OriginConfig, BillCommand>;
+
+export type MoveConfig = TradingContext & { origin: OrderOrigin };
+
 /**
  * Move the chosen dishes, whole and with their extras, from an open bill to another bill of its
  * party, or to a new bill (a new counter order when the bill has none). Both bills must still cover
  * their advances, and a source that holds money must keep a dish.
  * `tellKitchen: false` leaves out the MOVED slips and station notices.
  */
-export async function moveDishes(
+export async function moveOrderDishes<C extends MoveConfig, M extends MoveCommand>(
   tx: Transaction,
-  cfg: OriginConfig,
+  cfg: C,
   fromBillId: string,
   toBillId: string | null,
   lineIds: readonly string[],
-  command: BillCommand & {
+  command: M & {
     expectedEdits: BillEditExpected[];
     admission: TradingAdmission;
     invoiceChoice?: unknown;
@@ -407,6 +421,7 @@ export async function moveDishes(
     toBillId === null ? [fromBillId] : [fromBillId, toBillId],
     command.operatorId,
     command.expectedEdits,
+    "guest" in command && command.guest ? "guest-payment" : undefined,
   );
 
   let destinationId = toBillId;
@@ -455,7 +470,8 @@ export async function moveDishes(
   if (invoices !== null) await carryMergeInvoice(tx, destinationId, invoices);
   const before = options.tellKitchen === false ? null : await readSentWork(tx, fromBillId);
   await moveCheckedDishes(tx, cfg, fromBillId, destinationId, transfers, {
-    actorId: command.operatorId,
+    actorId: command.operatorId ?? undefined,
+    paymentMode: command.operatorId === null ? "fixed-online-allowed" : undefined,
     discounts: toBillId === null ? "into_new" : "into_existing",
     originalDiscounts: command.originalDiscounts,
   });
@@ -466,17 +482,18 @@ export async function moveDishes(
 
 /**
  * {@link moveDishes} after its checks: the dishes cross, and both bills count one more write,
- * refused on a bill being paid or on a copied bill still awaiting staff's answer. The caller checks
+ * refused on a copied bill still awaiting staff's answer. The caller checks
  * what the source is left with and tells the kitchen.
  */
 export async function moveCheckedDishes(
   tx: Transaction,
-  cfg: OriginConfig,
+  cfg: TradingContext,
   fromBillId: string,
   toBillId: string,
   transfers: Transfers,
   options: {
-    actorId: string;
+    actorId: string | undefined;
+    paymentMode?: "fixed-online-allowed" | undefined;
     deferTarget?: boolean;
     discounts?: DiscountMove;
     originalDiscounts?: OriginalDiscounts;
@@ -484,6 +501,6 @@ export async function moveCheckedDishes(
 ): Promise<string[]> {
   await refuseUnansweredCopiedBill(tx, [fromBillId, toBillId]);
   const { movedLineIds } = await carveOffLines(tx, cfg, fromBillId, toBillId, transfers, options);
-  await bumpRevision(tx, [fromBillId, toBillId]);
+  await bumpRevision(tx, [fromBillId, toBillId], options.paymentMode);
   return movedLineIds;
 }

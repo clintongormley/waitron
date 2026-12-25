@@ -107,6 +107,7 @@ type Checkout = {
 export type PaymentStatus = {
   state: "starting" | "waiting" | "paid" | "stopped" | "refunded";
   declined: boolean;
+  emailQueued?: true;
 };
 
 type Payment = PaymentStatus & {

@@ -358,7 +358,7 @@ export class TableCheckout {
                         <h1 class="menu-title" tabindex="-1" ${ref(this.focusTitle)}>
                           ${text.paidAmount!.replace("{price}", money(attempt.amount))}
                         </h1>
-                        ${receipt?.email ? html`<span>${text.receiptSent!.replace("{email}", () => receipt.email!)}</span>` : nothing}
+                        ${receipt?.email && payment?.emailQueued ? html`<span>${text.receiptSent!.replace("{email}", () => receipt.email!)}</span>` : nothing}
                         ${latest?.billId === attempt.billId && latest.owed && Number(latest.owed) > 0 && latest.payments?.some((p) => p.paymentId === payment?.paymentId && p.state === "paid") ? amountRemainder(tableName ? text.remainingAt!.replace("{table}", () => tableName) : text.remaining!, decimal(latest.owed), money) : nothing}
                       </div>
                       <wt-foot-button-bar class="order-bar"

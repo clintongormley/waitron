@@ -1378,6 +1378,15 @@ it("returns only the verified payment state to a different browser", async () =>
   expect((await app.request(url, { method: "HEAD" })).status).toBe(405);
 });
 
+it("tells the phone that its receipt email is queued and never the address", async () => {
+  const { view } = await fixture();
+  const url = "/_order/api/payments/77777777-7777-4777-8777-777777777777";
+  const paid = { state: "paid" as const, declined: false, emailQueued: true as const };
+  const readPayment = async () => ({ ...paid, email: "private@example.org" });
+  const reply = await ask(cloudApp(await guestBuild(), { ...view, readPayment }), url);
+  expect(await reply.json()).toEqual({ version: 1, ...paid });
+});
+
 it("keeps menu capacity during payment reads and withholds their results after stepdown", async () => {
   const { view } = await fixture();
   const url = "/_order/api/payments/77777777-7777-4777-8777-777777777777";
@@ -1494,6 +1503,23 @@ it("accepts collection payment presses only from the public site with the order 
   const part = { ...table, what: { kind: "amount" }, receipt: { kind: "none" } };
   expect((await pay({ table: part })).status).toBe(200);
   expect(writePayment).toHaveBeenLastCalledWith(visit, { submissionId, table: part }, origin);
+  const pick = { lineId: table.billId, quantity: 0.125 };
+  const dishes = (lines: unknown) => ({ ...table, what: { kind: "dishes", lines } });
+  for (const lines of [
+    null,
+    [],
+    [pick, pick],
+    [null],
+    [{ ...pick, quantity: 0 }],
+    [{ ...pick, quantity: 1.0001 }],
+    [{ ...pick, lineId: "wrong" }],
+    [{ ...pick, price: 1 }],
+  ])
+    expect((await pay({ table: dishes(lines) })).status).toBe(400);
+  const selection = dishes([pick]);
+  expect((await pay({ table: { ...selection, receipt: { kind: "printed" } } })).status).toBe(400);
+  expect((await pay({ table: selection })).status).toBe(200);
+  expect(writePayment).toHaveBeenLastCalledWith(visit, { submissionId, table: selection }, origin);
   writePayment.mockResolvedValueOnce(null);
   const busy = await post({ body: "{}" }, stop);
   expect(busy.status).toBe(503);

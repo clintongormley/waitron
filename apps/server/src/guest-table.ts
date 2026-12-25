@@ -7,8 +7,9 @@ import { readPaymentsSettings } from "@waitron/payments";
 import { readHeldBillDiscounts } from "./bill-discounts-read.js";
 import { readBillBalance } from "./bill-balance.js";
 import { memberTables } from "./parties.js";
-import { eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import {
+  billPayments,
   kitchenCourses,
   workingOrders,
   needsMoving,
@@ -161,25 +162,43 @@ export async function guestBillBalance(
       now,
     });
   const { doc } = await readPaymentsSettings(tx);
+  const details = await guestCourses(
+    tx,
+    billId,
+    now,
+    zoneId,
+    Number(outstanding) > 0 ? "owed" : Number(reserved) > 0 ? "being_paid" : "paid",
+    status === "open" &&
+      !payments.some(
+        (p) =>
+          (p.state === "pending" && (p.entry !== "online" || p.kind !== "contribution")) ||
+          p.refunds.some((r) => r.state === "pending"),
+      ),
+    language,
+    phoneId,
+  );
+  if (phoneId) {
+    const pending = await tx
+      .selectDistinct({ id: workingOrders.id })
+      .from(workingOrders)
+      .innerJoin(billPayments, eq(billPayments.workingOrderId, workingOrders.id))
+      .where(and(eq(workingOrders.itemsPaidFrom, billId), eq(billPayments.state, "pending")))
+      .orderBy(workingOrders.id);
+    for (const { id } of pending) {
+      const moved = await guestCourses(tx, id, now, zoneId, "being_paid", false, language, phoneId);
+      details.setMenus = [...details.setMenus, ...moved.setMenus];
+      for (const course of moved.courses) {
+        const existing = details.courses.find((c) => c.courseId === course.courseId);
+        if (existing) existing.dishes.push(...course.dishes);
+        else details.courses = [...details.courses, course];
+      }
+    }
+  }
   return {
     billId,
     number,
     name,
-    ...(await guestCourses(
-      tx,
-      billId,
-      now,
-      zoneId,
-      Number(outstanding) > 0 ? "owed" : Number(reserved) > 0 ? "being_paid" : "paid",
-      status === "open" &&
-        !payments.some(
-          (p) =>
-            (p.state === "pending" && (p.entry !== "online" || p.kind !== "contribution")) ||
-            p.refunds.some((r) => r.state === "pending"),
-        ),
-      language,
-      phoneId,
-    )),
+    ...details,
     total,
     printed:
       status === "placed" ||
@@ -192,10 +211,7 @@ export async function guestBillBalance(
     owed: outstanding,
     tips: doc.tipsEnabled ? { percents: doc.tipRates.map(Number) } : null,
     split: null,
-    payments:
-      db && phoneId && payments.some((row) => row.method === "card")
-        ? await phonePayments(tx, db, billId, phoneId, now)
-        : [],
+    payments: db && phoneId ? await phonePayments(tx, db, billId, phoneId, now) : [],
   };
 }
 
