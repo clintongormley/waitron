@@ -8,7 +8,7 @@ Con las copias programadas activadas, elige **Hacer copia ahora** en **Copias de
 
 Usa una carpeta para la copia continua que no contenga la copia de otro flujo. Cuando Waitron diga que la carpeta contiene una copia que no puede usar, elige **Cambiar la ubicación de la copia de seguridad** e introduce otra carpeta.
 
-Puedes compartir una carpeta de copias entre servidores: cada servidor elimina solo sus propias copias. Tras una restauración, elige una carpeta nueva si quieres conservar todas las copias anteriores, porque el servidor restaurado puede seguir eliminándolas. Waitron deja intactas las copias de otros servidores y los archivos que no reconoce; gestiona esos archivos cuando necesites más espacio.
+Puedes compartir una carpeta de copias entre servidores: cada servidor elimina solo sus propias copias. Tras una restauración, elige una carpeta nueva si quieres conservar para siempre todas las copias anteriores, porque el servidor restaurado puede eliminarlas pasados 90 días, o antes si cambias cuántas copias guardar o qué antigüedad pueden tener. Waitron deja intactas las copias de otros servidores y los archivos que no reconoce; gestiona esos archivos cuando necesites más espacio.
 
 ## Desbloquea tu servidor principal {#disk-unlock}
 

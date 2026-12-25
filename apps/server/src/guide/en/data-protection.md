@@ -437,7 +437,7 @@ own, can also make scheduled backups, and can export your setup to start another
 - How long: something deleted from the database usually stays in the continuous copy no more than about four weeks. Each time Waitron stores a scheduled backup in
   a folder or off-box storage, it deletes from that place any backup beyond the newest 7 and any older than 30 days,
   unless you change those settings. After a restore, the backups made before it stay for 90 days,
-  or until you change these limits, if that is sooner. If you keep copies in Waitron Cloud, daily ones are deleted
+  or until you change either of those two settings, if that is sooner. If you keep copies in Waitron Cloud, daily ones are deleted
   after about 30 days and monthly ones after about 12 months, but the last good copy is kept.
   The box keeps a backup prepared for download for one hour; you decide how long to keep the downloaded file.
   Before a backup, whenever the box's disk falls under about 2 GB free, or as the box starts with
