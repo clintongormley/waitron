@@ -263,7 +263,7 @@ function staleDestinationAlert(d: DestinationStatus): OngoingAlert {
       ...(noneYet ? { noneYet } : {}),
     },
     severity: noneYet && d.awaitingFirst ? "warning" : "error",
-    since: d.lastBackupAt,
+    since: cloudEnded ? null : d.lastBackupAt,
     screen: cloudEnded && !d.cloudElsewhere ? "cloud" : BACKUP_SCREEN,
   };
 }

@@ -496,6 +496,12 @@ describe("backupAlertSource", () => {
         severity: "error",
         screen: "backup",
       });
+      for (const elsewhere of [{}, { cloudElsewhere: true }] as const) {
+        const [alert] = await src(place({ ...ended, ...elsewhere }), { failed: new Map() }).read(
+          ctx,
+        );
+        expect(alert!.since).toBeNull();
+      }
     });
   });
 
