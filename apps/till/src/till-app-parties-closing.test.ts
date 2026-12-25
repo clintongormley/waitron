@@ -1967,8 +1967,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     /** The box, for bills each `extra` over once Finish takes a dish off: it leaves the table open
      * until the bills paid on account are not over, and offers one payment that holds all of it,
      * else ordinary ones first. `after` is how a refund ends: "unfiled", "pending" or, from a card
-     * reader, "failed". Another till
-     * then takes `more` off the first bill. */
+     * reader, "failed". Another till then takes `more` off the first bill. */
     async function finished(
       bills: { id: string; pays: Pay[]; extra: number }[],
       {
@@ -1976,12 +1975,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         more = 0,
         may = ["take-cash", "hand-keyed-card-payment"],
         ...overrides
-      }: {
-        after?: "" | "unfiled" | "pending" | "failed" | "listed";
-        more?: number;
-        may?: string[];
-        [method: string]: unknown;
-      } = {},
+      }: { after?: string; more?: number; may?: string[]; [method: string]: unknown } = {},
     ) {
       const box = { after, finished: false };
       const over = new Map(bills.map(({ id, extra }) => [id, extra]));
@@ -2084,7 +2078,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         getBillBalance: vi.fn(async (id: string) => balance(id)),
         refundBillPayment: vi.fn(
           async (id: string, paymentId: string, ask: { appliedAmount: string }) => {
-            const state = box.after === "pending" || box.after === "failed" ? box.after : undefined;
+            const state = (["pending", "failed"] as const).find((end) => end === box.after);
             const refund = {
               ...refundOf(`${refunds.length}`, paymentId, ask.appliedAmount),
               ...(state && { state, completedAt: null }),
