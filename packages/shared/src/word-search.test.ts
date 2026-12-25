@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { searchPhone, searchQuestion, searchWords } from "./word-search.js";
 
-const text = (typed: string, word: string) => ({ typed: [typed], words: [word], phone: undefined });
+const text = (typed: string) => ({ typed: [typed], phone: undefined });
 
 describe("searchWords", () => {
   it("cuts a text to its letters and digits, without accents or capitals", () => {
@@ -37,9 +37,9 @@ describe("searchPhone", () => {
 describe("searchQuestion", () => {
   it("offers number words in a row as one phone and as words", () => {
     expect(searchQuestion("Marta 612 345 678 Ruiz", "34")).toEqual([
-      text("Marta", "marta"),
-      { typed: ["612", "345", "678"], words: ["612", "345", "678"], phone: "612345678" },
-      text("Ruiz", "ruiz"),
+      text("Marta"),
+      { typed: ["612", "345", "678"], phone: "612345678" },
+      text("Ruiz"),
     ]);
   });
 
@@ -55,34 +55,30 @@ describe("searchQuestion", () => {
   });
 
   it("offers no phone below six digits", () => {
-    expect(searchQuestion("12 345", "34")).toEqual([
-      { typed: ["12", "345"], words: ["12", "345"], phone: undefined },
-    ]);
+    expect(searchQuestion("12 345", "34")).toEqual([{ typed: ["12", "345"], phone: undefined }]);
   });
 
   it("starts a new phone at a plus sign", () => {
     expect(searchQuestion("3 +34 612345678", "34")).toEqual([
-      text("3", "3"),
-      { typed: ["+34", "612345678"], words: ["34", "612345678"], phone: "612345678" },
+      text("3"),
+      { typed: ["+34", "612345678"], phone: "612345678" },
     ]);
   });
 
   it("keeps S/4 together", () => {
     expect(searchQuestion("Marta S/4", "34")).toEqual([
-      text("Marta", "marta"),
-      { typed: ["S/4"], words: ["s", "4"], phone: undefined },
+      text("Marta"),
+      { typed: ["S/4"], phone: undefined },
     ]);
   });
 
   it("keeps an amount as it was typed", () => {
-    expect(searchQuestion("12.50 €", "34")).toEqual([
-      { typed: ["12.50"], words: ["12", "50"], phone: undefined },
-    ]);
+    expect(searchQuestion("12.50 €", "34")).toEqual([{ typed: ["12.50"], phone: undefined }]);
   });
 
   it("a typed quote mark or star is no search command", () => {
-    const words = searchQuestion(`"mar*" OR words:li ^bo NEAR(a) ' ; --`, "34").flatMap(
-      (part) => part.words,
+    const words = searchQuestion(`"mar*" OR words:li ^bo NEAR(a) ' ; --`, "34").flatMap((part) =>
+      part.typed.flatMap(searchWords),
     );
     expect(words).toEqual(["mar", "or", "words", "li", "bo", "near", "a"]);
     expect(searchQuestion(`"*" ( ) ·`, "34")).toEqual([]);

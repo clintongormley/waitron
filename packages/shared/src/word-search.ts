@@ -6,10 +6,9 @@ const FEWEST_PHONE_DIGITS = 6;
 
 /** What was typed between two spaces, or several number words in a row, which may be one phone. */
 export interface SearchPart {
-  /** As typed, for matching a whole order or invoice number or an amount. */
+  /** As typed, each matched by its words, and as a number, an amount or a card's digits. */
   readonly typed: readonly string[];
-  readonly words: readonly string[];
-  /** To be looked for first; when nothing holds it, `words` count instead. */
+  /** Looked for first; several pieces are matched one by one only when nothing holds it. */
   readonly phone: string | undefined;
 }
 
@@ -34,7 +33,7 @@ export function searchQuestion(text: string, callingCode: string | undefined): S
   let run: string[] = [];
   const add = (pieces: readonly string[], phone?: string) => {
     const typed = pieces.filter((piece) => searchWords(piece).length > 0);
-    if (typed.length > 0) parts.push({ typed, words: typed.flatMap(searchWords), phone });
+    if (typed.length > 0) parts.push({ typed, phone });
   };
   const endRun = () => {
     const joined = run.join("");

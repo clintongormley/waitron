@@ -466,6 +466,12 @@ export const CORE_CLASSIFICATION: readonly ClassifiedTable[] = [
  */
 const NOT_CHANGE_SOURCES = new Set(["change_log", "node_sealed_state"]);
 
+const RELATED: Record<string, ChangeSource["related"]> = {
+  print_jobs: [{ type: "printers", column: "printer_id" }],
+  collection_schedule: [{ type: "working_orders", column: "order_id" }],
+  party_tables: [{ type: "parties", column: "party_id" }],
+};
+
 export const CORE_CHANGE_SOURCES: readonly ChangeSource[] = CORE_OWN_CLASSIFICATION.filter(
   ({ table }) => !NOT_CHANGE_SOURCES.has(table),
 ).map(({ table }) => ({
@@ -510,12 +516,5 @@ export const CORE_CHANGE_SOURCES: readonly ChangeSource[] = CORE_OWN_CLASSIFICAT
           },
         }
       : {}),
-  related:
-    table === "print_jobs"
-      ? [{ type: "printers", column: "printer_id" }]
-      : table === "collection_schedule"
-        ? [{ type: "working_orders", column: "order_id" }]
-        : table === "party_tables"
-          ? [{ type: "parties", column: "party_id" }]
-          : [],
+  related: RELATED[table] ?? [],
 }));

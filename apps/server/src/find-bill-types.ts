@@ -112,7 +112,8 @@ export interface TransactionRow {
   /** The bill's tables alone, where `tableName` may hold a guest's name; absent at no table, and on
    * a kept tip or an overpaid bill. */
   tables?: string;
-  /** The party's name, or the one typed on the bill, or the online guest's; absent as `tables` is. */
+  /** The party's name, or the one typed on the bill, or the online guest's; absent when there is
+   * none, and on a kept tip or an overpaid bill. */
   guestName?: string;
   customerName: string | null;
   methods: { method: TenderMethod; last4: string | null }[];
