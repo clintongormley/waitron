@@ -710,6 +710,18 @@ it("lists a paid bill reopened and closed on a later day only from the day after
   expect(await shown(billId)).toEqual(everywhere("9.50"));
 });
 
+it("lists at once a paid bill made cheaper on a later day, when it was already reopened on an earlier one", async () => {
+  const { tabId: billId } = await steps.settledCardBill();
+  expectOk(await fixture.reopenInPlace(venue, billId));
+  await steps.closeReopenedByPrint(billId);
+  nextDay();
+  expect(await shown(billId)).toEqual(nowhere());
+  expectOk(await fixture.reopenInPlace(venue, billId, adminPin()));
+  expectOk(await steps.discountDish(billId, "Octopus", "9.50"));
+  await steps.closeReopenedByPrint(billId);
+  expect(await shown(billId)).toEqual(everywhere("9.50"));
+});
+
 it("lists what a dish made cheaper left over beside goodwill given back earlier", async () => {
   const { billId, payments } = await goodwillThenCheaper();
   await steps.closeReopenedByPrint(billId);
