@@ -39,6 +39,7 @@ import type { Logger } from "./logger.js";
 import type { LayOutSaleReceipt } from "./receipt-print.js";
 import {
   givenUpOriginals,
+  missedReceipts,
   owedReceiptJob,
   owedSales,
   owesOriginal,
@@ -774,6 +775,17 @@ it("finds owed sales through the issued-time index, and scans neither print jobs
   );
 });
 
+it("finds missed receipts through the issued-time index, bounded at both ends, and scans nothing", async () => {
+  const plan = await withTransaction(suite.db, async (tx) => {
+    const rows = await tx.execute<{ detail: string }>(
+      sql`explain query plan ${missedReceipts(tx, new Date(AT)).getSQL()}`,
+    );
+    return rows.rows.map((row) => row.detail);
+  });
+  expect(plan[0]).toBe("SEARCH sales USING INDEX sales_issued_idx (issued_at>? AND issued_at<?)");
+  expect(plan.filter((step) => step.startsWith("SCAN"))).toEqual([]);
+});
+
 it("reads one sale again by its id, and one given-up original by the job's id then its sale's", async () => {
   const plans = await withTransaction(suite.db, async (tx) => {
     const planOf = async (query: { getSQL(): ReturnType<typeof sql> }) =>
@@ -1369,9 +1381,8 @@ describe("printOwedTickets", () => {
     return copy!.id;
   }
 
-  it("prints an advance's own ticket that never printed, with the bytes its payment printed, though its table was renamed since", async () => {
-    const { venue, cfg, ring } = await till();
-    const sale = await ring();
+  /** Pays part of a new bill on a receipt of its own. */
+  async function payOwnReceipt(venue: Awaited<ReturnType<typeof provisionBillVenue>>) {
     const orderId = await tabWith(venue, "Croquettes");
     const paid = await send(
       venue.app,
@@ -1394,12 +1405,19 @@ describe("printOwedTickets", () => {
       .select({ saleId: billAdvances.advanceSaleId })
       .from(billAdvances)
       .where(eq(billAdvances.workingOrderId, orderId));
-    const [printedAtOnce] = await jobsOf(advance!.saleId);
+    return advance!;
+  }
+
+  it("prints an advance's own ticket that never printed, with the bytes its payment printed, though its table was renamed since", async () => {
+    const { venue, cfg, ring } = await till();
+    const sale = await ring();
+    const advance = await payOwnReceipt(venue);
+    const [printedAtOnce] = await jobsOf(advance.saleId);
     await suite.db.delete(printJobs).where(eq(printJobs.id, printedAtOnce!.id));
     await suite.db.update(diningTables).set({ label: sql`${diningTables.label} || ' renamed'` });
 
-    expect((await pass(cfg, after(sale, 11))).queued).toEqual([sale.saleId, advance!.saleId]);
-    const [owed] = await jobsOf(advance!.saleId);
+    expect((await pass(cfg, after(sale, 11))).queued).toEqual([sale.saleId, advance.saleId]);
+    const [owed] = await jobsOf(advance.saleId);
     expect(owed!.id).not.toBe(printedAtOnce!.id);
     expect(owed!.receiptCopy).toBe(false);
     expect(Buffer.from(owed!.payload!)).toEqual(Buffer.from(printedAtOnce!.payload!));
@@ -1515,5 +1533,199 @@ describe("printOwedTickets", () => {
     ]);
     expect(await jobsOf(failing.saleId)).toEqual([]);
     expect(await jobsOf(next.saleId)).toHaveLength(1);
+  });
+
+  describe("through the job, a day after the sale", () => {
+    const HOUR = 60;
+    const DAY = 24 * HOUR;
+    /** One pass of the job at `at`: the sales it logs as listed. */
+    async function look(
+      cfg: TradingContext,
+      at: Date,
+      deps: { db?: typeof suite.db; backend?: FiscalBackend; signal?: AbortSignal } = {},
+    ): Promise<unknown[]> {
+      const listed: unknown[] = [];
+      await owedReceiptJob({
+        db: deps.db ?? suite.db,
+        layOutSaleReceipt: layOut,
+        backend: deps.backend ?? backend,
+        cfg,
+        isPrimary: () => true,
+        log: (_, message, params) => {
+          if (message === "receipt.missed") listed.push((params as { saleId: string }).saleId);
+        },
+      }).pass({ now: at, signal: deps.signal ?? new AbortController().signal });
+      return listed;
+    }
+    const recorded = async () =>
+      (
+        await suite.db
+          .select({
+            saleId: invoiceDeliveries.saleId,
+            medium: invoiceDeliveries.medium,
+            status: invoiceDeliveries.status,
+            requestKey: invoiceDeliveries.requestKey,
+          })
+          .from(invoiceDeliveries)
+      ).map(({ saleId, ...row }) => {
+        expect(row).toEqual({
+          medium: "receipt",
+          status: "failed",
+          requestKey: `undelivered:${saleId}`,
+        });
+        return saleId;
+      });
+    type Till = Awaited<ReturnType<typeof till>>;
+
+    it.each([
+      [
+        "till lost its printer",
+        async ({ deviceId }: Till) => {
+          await suite.db
+            .update(devices)
+            .set({ receiptPrinterId: null })
+            .where(eq(devices.id, deviceId));
+          return backend;
+        },
+      ],
+      [
+        "ticket cannot be laid out",
+        async () =>
+          Object.create(backend, {
+            filedReceiptFor: {
+              value: () => {
+                throw new Error("no record");
+              },
+            },
+          }) as FiscalBackend,
+      ],
+    ] as const)("lists once a receipt whose %s", async (_, lose) => {
+      const made = await till();
+      const sale = await made.ring();
+      const left = await lose(made);
+      for (const minutes of [10, 23 * HOUR + 59, DAY])
+        expect(await look(made.cfg, after(sale, minutes), { backend: left })).toEqual([]);
+      expect(await recorded()).toEqual([]);
+
+      expect(await look(made.cfg, after(sale, DAY + 1), { backend: left })).toEqual([sale.saleId]);
+      const { db, state } = changedBeforeWrite(async () => {});
+      expect(await look(made.cfg, after(sale, DAY + 11), { db, backend: left })).toEqual([]);
+      expect(state.ran).toBe(false);
+      expect(await recorded()).toEqual([sale.saleId]);
+      expect(await jobsOf(sale.saleId)).toEqual([]);
+    });
+
+    it.each([
+      [
+        "of a retired series",
+        async (cfg: TradingContext, seriesId: string) => {
+          await suite.db
+            .update(invoiceSeries)
+            .set({ retiredAt: new Date(AT) })
+            .where(eq(invoiceSeries.id, seriesId));
+          return cfg;
+        },
+      ],
+      [
+        "of another box",
+        async (cfg: TradingContext) => ({ ...cfg, nodeId: brandNodeId(randomUUID()) }),
+      ],
+    ] as const)("lists a receipt %s", async (_, elsewhere) => {
+      const { cfg, ring } = await till();
+      const sale = await ring();
+      const seen = await elsewhere(cfg, sale.sale.seriesId);
+      expect(await look(seen, after(sale, DAY + 1))).toEqual([sale.saleId]);
+      expect(await recorded()).toEqual([sale.saleId]);
+    });
+
+    it("lists one the box was off for, and none older than 31 days", async () => {
+      const { cfg, ring } = await till();
+      const sale = await ring();
+      expect(await look(cfg, after(sale, 31 * DAY + 1))).toEqual([]);
+      expect(await look(cfg, after(sale, 31 * DAY - 1))).toEqual([sale.saleId]);
+    });
+
+    it("prints at 23 hours and lists nothing", async () => {
+      const { cfg, printerId, ring } = await till();
+      const sale = await ring();
+      expect(await look(cfg, after(sale, 23 * HOUR))).toEqual([]);
+      expect(await shape(sale.saleId)).toEqual([
+        { printerId, receiptCopy: false, status: "queued" },
+      ]);
+      expect(await look(cfg, after(sale, 25 * HOUR))).toEqual([]);
+      expect(await recorded()).toEqual([]);
+    });
+
+    it("lists no correction, void, printed copy, print that gave up, day-close or demo sale", async () => {
+      const { cfg, printerId, ring } = await till();
+      const sale = await ring();
+      const newOrder = async () => {
+        const orderId = randomUUID();
+        await withTransaction(suite.db, (tx) =>
+          createOpenOrder(tx, { ...cfg, origin: jobOrigin("operator_script") }, orderId, [], null),
+        );
+        return orderId;
+      };
+      let taken = 0;
+      const copy = async (values: Partial<typeof sales.$inferInsert> = {}) =>
+        copyOf(sale.sale, {
+          workingOrderId: await newOrder(),
+          invoiceNumber: 500 + taken++,
+          ...values,
+        });
+      const plain = await copy();
+      await copy({ correctsSaleId: sale.saleId, correctionReason: "article_80" });
+      const voided = await copy();
+      await seedVoid(suite.db, { saleId: brandSaleId(voided) }, AT);
+      await receiptJob(await copy(), printerId!, { status: "done" }, true);
+      await receiptJob(await copy(), printerId!, { ...GIVEN_UP, claimedAt: sale.sale.issuedAt });
+      await copy({ source: "business_day_close", deviceId: null });
+      await copy({ source: "demo_seed", deviceId: null });
+      await copy({ workingOrderId: null });
+      expect(await look(cfg, after(sale, DAY + 1))).toEqual([sale.saleId, plain]);
+    });
+
+    it("lists a payer's own receipt", async () => {
+      const { venue, cfg, ring } = await till();
+      const at = after(await ring(), DAY + 1);
+      const { saleId } = await payOwnReceipt(venue);
+      await suite.db.delete(printJobs).where(eq(printJobs.saleId, saleId));
+      expect(await look(cfg, at)).toContain(saleId);
+    });
+
+    it("says nothing of a receipt whose record is refused, and lists it once the refusal ends", async () => {
+      const { cfg, ring } = await till();
+      const sale = await ring();
+      await suite.db.execute(
+        sql`create trigger refuse_undelivered before insert on invoice_deliveries begin select raise(abort, 'synthetic refusal'); end`,
+      );
+      try {
+        expect(await look(cfg, after(sale, DAY + 1))).toEqual([]);
+        expect(await recorded()).toEqual([]);
+      } finally {
+        await suite.db.execute(sql`drop trigger refuse_undelivered`);
+      }
+      expect(await look(cfg, after(sale, DAY + 2))).toEqual([sale.saleId]);
+      expect(await recorded()).toEqual([sale.saleId]);
+    });
+
+    it("lists nothing printed while it waited for the write lock", async () => {
+      const { cfg, ring, close } = await till();
+      const sale = await ring();
+      const { db, state } = changedBeforeWrite(() => close(sale.orderId));
+      expect(await look(cfg, after(sale, DAY + 1), { db })).toEqual([]);
+      expect(state.ran).toBe(true);
+      expect(await recorded()).toEqual([]);
+    });
+
+    it("lists nothing once stopped while it waited for the write lock", async () => {
+      const { cfg, ring } = await till();
+      const sale = await ring();
+      const stop = new AbortController();
+      const { db, state } = changedBeforeWrite(async () => stop.abort());
+      expect(await look(cfg, after(sale, DAY + 1), { db, signal: stop.signal })).toEqual([]);
+      expect(state.ran).toBe(true);
+      expect(await recorded()).toEqual([]);
+    });
   });
 });

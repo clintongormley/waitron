@@ -1218,6 +1218,120 @@ describe("A737 Find a bill page", () => {
     );
     expect(requestPrintDelivery.mock.calls[0]![2]).not.toBe(requestEmailDelivery.mock.calls[0]![2]);
   });
+  describe("a receipt with no bill of its own", () => {
+    const corrects = { invoiceNumber: "A/12", issuedAt: "2026-10-14T21:30:00Z" };
+    const wentNoWay = {
+      ...refusedEmail,
+      id: "listed",
+      medium: "receipt",
+      failureCode: null,
+      invoiceRecipientEmail: undefined,
+    };
+    const sent = { ...refusedEmail, status: "sent", failureCode: null };
+    const delivery = (current: object, offered: boolean) => ({
+      current,
+      history: [current],
+      originalCompleted: !offered,
+      originalPrinterId: null,
+      actions: {
+        email: offered ? { designation: "original" } : null,
+        print: null,
+        retryOriginal: null,
+        receiptInstead: null,
+      },
+    });
+    it.each([
+      ["correction", { invoiceType: "R5", corrects }],
+      ["payer's own receipt", { invoiceType: "F2" }],
+    ])("sends a listed %s by email from Find a bill", async (_, document) => {
+      const getTransactionDeliveries = vi
+        .fn()
+        .mockResolvedValueOnce(delivery(wentNoWay, true))
+        .mockResolvedValue(delivery(sent, false));
+      const emailTransactionInvoice = vi.fn().mockResolvedValue({});
+      const { el, view } = await open({
+        getTransactionReceipt: vi
+          .fn()
+          .mockResolvedValue({ ...saleResult, ...document, deliveryTracked: true }),
+        getTransactionReceiptPrint: vi.fn().mockResolvedValue({ status: "not_queued" }),
+        getTransactionDeliveries,
+        emailTransactionInvoice,
+      });
+      emit(view, "find-transaction-open", {
+        row: transactionRow({ saleId: "sale-9", workingOrderId: null }),
+      });
+      await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+      const root = ticket(el)!.shadowRoot!;
+      const button = () => root.querySelector<HTMLElement>('[data-test="email-invoice"]');
+      await vi.waitFor(() => expect(button()?.textContent?.trim()).toBe(t("invoice.email_send")));
+      button()!.click();
+      await vi.waitFor(() => expect(root.querySelector("wt-invoice-email-dialog")).not.toBeNull());
+      emit(root.querySelector("wt-invoice-email-dialog")!, "invoice-email-send", {
+        recipient: "ana@example.com",
+      });
+      await vi.waitFor(() => expect(getTransactionDeliveries).toHaveBeenCalledTimes(2));
+      expect(emailTransactionInvoice).toHaveBeenCalledExactlyOnceWith(
+        "sale-9",
+        "ana@example.com",
+        expect.any(String),
+      );
+      await vi.waitFor(() => expect(button()).toBeNull());
+      expect(root.querySelector('[data-test="delivery-status"]')?.textContent).toBe(
+        t("paid.receipt_emailed"),
+      );
+    });
+    it.each([
+      ["may have arrived", "unknown", true],
+      ["failed", "failed", false],
+    ] as const)(
+      "offers a language for the next print of a correction whose email %s: %s, %s",
+      async (_, status, offered) => {
+        const email = { ...refusedEmail, status };
+        const { el, view } = await open({
+          getTill: vi.fn().mockResolvedValue({ ...till, receiptLanguages: ["es-ES", "ca-ES"] }),
+          getDeviceEquipment: vi.fn().mockResolvedValue({
+            roles: [roleOf("receipt", BAR_PRINTER, [BAR_PRINTER])],
+          }),
+          getTransactionReceipt: vi.fn().mockResolvedValue({
+            ...saleResult,
+            invoiceType: "R5",
+            corrects,
+            locale: "es-ES",
+            deliveryTracked: true,
+          }),
+          getTransactionReceiptPrint: vi.fn().mockResolvedValue({ status: "not_queued" }),
+          getTransactionDeliveries: vi.fn().mockResolvedValue(delivery(email, true)),
+        });
+        emit(view, "find-transaction-open", {
+          row: transactionRow({ saleId: "sale-9", workingOrderId: null }),
+        });
+        await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+        const root = ticket(el)!.shadowRoot!;
+        await vi.waitFor(() =>
+          expect(root.querySelector('[data-test="delivery-status"]')).not.toBeNull(),
+        );
+        root.querySelector<HTMLElement>("[data-test=reprint]")!.click();
+        await vi.waitFor(() =>
+          expect(root.querySelector("wt-combobox[name=printerId]")).not.toBeNull(),
+        );
+        expect(root.querySelector("wt-combobox[name=language]") !== null).toBe(offered);
+      },
+    );
+    it("shows no delivery section for an ordinary correction", async () => {
+      const getTransactionDeliveries = vi.fn().mockResolvedValue(delivery(wentNoWay, true));
+      const { el, view } = await open({
+        getTransactionReceipt: vi
+          .fn()
+          .mockResolvedValue({ ...saleResult, invoiceType: "R5", corrects }),
+        getTransactionDeliveries,
+      });
+      emit(view, "find-transaction-open", { row: transactionRow({ workingOrderId: null }) });
+      await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+      await flush(el);
+      expect(getTransactionDeliveries).not.toHaveBeenCalled();
+      expect(ticket(el)!.shadowRoot!.querySelector('[data-test="original-delivery"]')).toBeNull();
+    });
+  });
   it("opens the refund's original fiscal receipt through its sale identity and leaves its filed totals unchanged", async () => {
     const getTransactionReceipt = vi.fn().mockResolvedValue(saleResult);
     const { el, view } = await open({
@@ -1561,6 +1675,44 @@ describe("A737 Find a bill page", () => {
     expect(currentApi.collectOrder).not.toHaveBeenCalled();
     expect(currentApi.recordSale).not.toHaveBeenCalled();
   });
+  it.each([
+    ["may have arrived", "unknown", true],
+    ["failed", "failed", false],
+  ] as const)(
+    "prints a bill's receipt whose email %s, with nothing printed yet, as a copy: %s, %s",
+    async (_, status, copy) => {
+      const email = { ...refusedEmail, status };
+      const { el, view } = await open({
+        getTransactionReceipt: vi.fn().mockResolvedValue({ ...saleResult, invoiceType: "F2" }),
+        getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
+        getReceiptEmailDeliveries: vi
+          .fn()
+          .mockResolvedValue({ ...emailDeliveryStatus, current: email, history: [email] }),
+        getDeviceEquipment: vi.fn().mockResolvedValue(receiptPrinterEquipment()),
+        reprintTransaction: vi.fn().mockResolvedValue(undefined),
+      });
+      emit(view, "find-transaction-open", {
+        row: transactionRow({ saleId: "sale-9", workingOrderId: "wo-filed" }),
+      });
+      await vi.waitFor(() =>
+        expect(ticket(el)?.deliveries?.current).toMatchObject({ medium: "email", status }),
+      );
+      await vi.waitFor(() =>
+        expect(ticket(el)!.originalReceiptPrint).toEqual({ status: "not_queued" }),
+      );
+      await printAgain(el);
+      if (copy) {
+        await vi.waitFor(() => expect(currentApi.reprintTransaction).toHaveBeenCalledOnce());
+        expect(vi.mocked(currentApi.reprintTransaction).mock.calls[0]![0]).toBe("sale-9");
+        expect(currentApi.printReceipt).not.toHaveBeenCalled();
+      } else {
+        await vi.waitFor(() =>
+          expect(currentApi.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-filed"),
+        );
+        expect(currentApi.reprintTransaction).not.toHaveBeenCalled();
+      }
+    },
+  );
   it("Back returns keyboard focus to More", async () => {
     const { el, view } = await open({}, false);
     await userEvent.click(

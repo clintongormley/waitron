@@ -721,7 +721,7 @@ async function undeliveredCandidates(tx: Transaction, now: Date, emailAvailable:
         isReceiptPrinter(),
         or(
           eq(printJobs.status, "failed"),
-          and(eq(printJobs.status, "queued"), eq(printers.active, false)),
+          and(inArray(printJobs.status, ["queued", "printing"]), eq(printers.active, false)),
         ),
         eq(printJobs.kind, "document"),
         eq(printJobs.receiptCopy, false),
@@ -765,7 +765,10 @@ export async function readUndeliveredInvoices(
   const context = await readUndeliveredContext(tx, ids, testPages);
   const switchedOff = candidates.some((sale) => {
     const current = statuses.get(sale.id)?.current;
-    return sale.immediate || (current?.medium === "receipt" && current.status === "queued");
+    return (
+      sale.immediate ||
+      (current?.medium === "receipt" && ["queued", "sending"].includes(current.status))
+    );
   })
     ? await tx
         .select({ id: printers.id })
@@ -778,13 +781,17 @@ export async function readUndeliveredInvoices(
     // No printer alert covers a switched-off printer.
     const waitsOnSwitchedOff =
       current?.medium === "receipt" &&
-      current.status === "queued" &&
+      ["queued", "sending"].includes(current.status) &&
       switchedOff.some((printer) => printer.id === originalPrinterId);
     const blockedEmail =
       !emailAvailable && current?.medium === "email" && current.status === "queued";
     const found =
       waitsOnSwitchedOff || blockedEmail
-        ? ({ kind: "failed", since: current.requestedAt } as const)
+        ? ({
+            // A printer that took the job may have printed it.
+            kind: current.status === "sending" ? "uncertain" : "failed",
+            since: current.requestedAt,
+          } as const)
         : undeliveredInvoice(status, now, context);
     if (found === null) return [];
     const attemptId = status.current?.id;

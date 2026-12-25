@@ -3,6 +3,7 @@ import {
   a4HoldCodes,
   type InvoiceDeliveryAttempt,
   type InvoiceDeliveryStatus,
+  type OriginalReceiptPrint,
 } from "../api/invoice-delivery-api.js";
 import type { TillSaleResult } from "../api/payments-api.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -48,6 +49,50 @@ export function standsAsFullInvoice(
   );
 }
 
+interface TicketOriginal {
+  result: Pick<TillSaleResult, "invoiceType"> | undefined;
+  originalReceiptPrint?: OriginalReceiptPrint;
+  deliveries?: InvoiceDeliveryStatus | null;
+}
+
+/** Whether an original email of the ticket may have arrived, so that the box prints only a copy. A
+ * full invoice still prints its original after one, so it never counts there. */
+export function receiptEmailUnknown({ result, deliveries }: TicketOriginal): boolean {
+  return (
+    !deliversAsFullInvoice(result) &&
+    deliveries?.history.some(
+      ({ medium, designation, status }) =>
+        medium === "email" && designation === "original" && status === "unknown",
+    ) === true
+  );
+}
+
+/** Whether the original's print failed and the box refuses to resend it, as another delivery took
+ * its place. Only an A4 or email one under way replaces the receipt's own failure line. */
+export function failedPrintSuperseded(ticket: TicketOriginal): boolean {
+  if (ticket.originalReceiptPrint?.status !== "failed") return false;
+  const attempt = ticket.deliveries?.current;
+  return (
+    ticket.deliveries?.originalCompleted === true ||
+    receiptEmailUnknown(ticket) ||
+    (attempt != null &&
+      attempt.medium !== "receipt" &&
+      (attempt.status === "queued" || attempt.status === "sending"))
+  );
+}
+
+/** Whether a receipt's original has gone out since its latest attempt failed or ended unknown, so
+ * that neither is said any more. A full invoice still says so. */
+export function receiptWentOutSince({ result, deliveries }: TicketOriginal): boolean {
+  const current = deliveries?.current;
+  return (
+    !deliversAsFullInvoice(result) &&
+    deliveries?.originalCompleted === true &&
+    current?.designation === "original" &&
+    (current.status === "failed" || current.status === "unknown")
+  );
+}
+
 export type TicketDeliveryTarget = { id: string; transaction: boolean };
 
 export function ticketDeliveryTarget(
@@ -59,7 +104,7 @@ export function ticketDeliveryTarget(
   if (
     historical?.kind === "invoice" &&
     historical.workingOrderId === null &&
-    deliversAsFullInvoice(result)
+    (deliversAsFullInvoice(result) || result?.deliveryTracked)
   )
     return { id: historical.saleId, transaction: true };
   return orderId === undefined ? undefined : { id: orderId, transaction: false };

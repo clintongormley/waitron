@@ -251,6 +251,10 @@ export interface TillSaleResult extends ReceiptPresentation {
    * (`GET /api/transactions/:saleId/receipt`) says. Shown on
    * screen only. */
   cancellation?: true;
+  /** On a bill payment's receipt recorded as not delivered or whose email failed or may have
+   * arrived, or a correction or credit of a receipt with a recorded delivery or a print that gave
+   * up, as the ticket read says: its delivery reads answer. Shown on screen only. */
+  deliveryTracked?: true;
   /** On a corrective invoice (R1, R4, R5), the version it corrects; `inFull` when it replaces it
    * whole, with its change as `rectificationAmount`; `replacement` only on a Q37 replacement. */
   corrects?: {

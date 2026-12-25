@@ -1522,6 +1522,51 @@ describe("invoice receipt printer deletion", () => {
 });
 
 describe("completed receipt original management actions", () => {
+  it.each([
+    ["a receipt", false, "failed", true],
+    ["a receipt", false, "unknown", false],
+    ["a full invoice", true, "failed", true],
+    ["a full invoice", true, "unknown", true],
+  ] as const)(
+    "offers resend of the original of %s (full: %s) that gave up before its email ended %s: %s",
+    async (_, full, status, offered) => {
+      const ctx = await setup();
+      const command = await manager(ctx);
+      const sale = await issue(full);
+      const { jobId } = await withTransaction(suite.db, async (tx) => {
+        const job = await enqueuePrintJob(tx, ctx.printer.id, new Uint8Array([27, 64]), null, {
+          saleId: sale.saleId,
+          receiptCopy: false,
+        });
+        await tx
+          .update(printJobs)
+          .set({ status: "failed", attempts: MAX_DELIVERY_ATTEMPTS })
+          .where(eq(printJobs.id, job.jobId));
+        const email = await reserveInvoiceDelivery(tx, sale.saleId, {
+          medium: "email",
+          requestKey: randomUUID(),
+          personId: "staff",
+          recipient: "customer@example.test",
+        });
+        await tx
+          .update(invoiceDeliveries)
+          .set({ status })
+          .where(eq(invoiceDeliveries.id, email.id));
+        return job;
+      });
+      const listing = await command("/management-api/print-jobs", undefined, "GET");
+      const rows = (await listing.json()) as { id: string; canResend: boolean }[];
+      expect.soft(rows.find((job) => job.id === jobId)).toMatchObject({ canResend: offered });
+      const response = await command(`/management-api/print-jobs/${jobId}/resend`, {});
+      expect(response.status).toBe(offered ? 202 : 409);
+      expect(
+        await suite.db
+          .select({ copy: printJobs.receiptCopy })
+          .from(printJobs)
+          .where(eq(printJobs.resendOf, jobId)),
+      ).toEqual(offered ? [{ copy: false }] : []);
+    },
+  );
   it.each(["failed", "queued", "printing", "retrying"] as const)(
     "hides resend for an original while its delivery is %s",
     async (status) => {

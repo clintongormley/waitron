@@ -115,7 +115,7 @@ El ticket o la factura corregidos se envían por correo a la dirección a la que
 original. Si el original no se envió por correo, se imprimen en la impresora de tickets del local (un ticket)
 o en la de facturas (una factura completa) ([Impresoras del local](printers.md#venue-printers)). Si no se pueden
 enviar por correo ni imprimir así, no se envían: el panel muestra un aviso, y están en **Buscar
-cuenta o ticket** en la caja, donde puedes imprimirlos o enviar por correo una corrección de factura
+cuenta o ticket** en la caja, donde puedes imprimirlos o enviarlos por correo
 ([Buscar cuenta o ticket](table-service.md#find-a-bill)).
 
 En **Descargar para tu gestor (XLSX)** en **Ventas y recaudación**, la fila de la propia corrección,

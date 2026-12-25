@@ -38,7 +38,13 @@ import {
 } from "./invoice-delivery-actions.js";
 import { readInvoiceDeliveryState } from "./invoice-delivery-status.js";
 import { owesFirstPaper } from "./owed-receipts.js";
-import { isUndeliveredAdvance, owesUndeliveredAdvance } from "./receipt-undelivered.js";
+import {
+  deliveryTracked,
+  isUndeliveredAdvance,
+  listedCorrection,
+  owesRecordedAdvance,
+  owesUndeliveredAdvance,
+} from "./receipt-undelivered.js";
 import { canEmailInvoice } from "./invoice-email-contact.js";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
 import { resendInvoicePrintJob } from "./invoice-print.js";
@@ -69,8 +75,8 @@ import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import { withEmailFailure } from "./unsent-email-cause.js";
 import { checkZones } from "./zone-access.js";
 import "./errors.js";
-/** Whether `sale` is a corrective or a full invoice made from a receipt, which Find a bill may
- * email. */
+/** Whether full invoice `sale` is a corrective or was made from a receipt: the full invoices Find a
+ * bill may email. */
 async function emailsFromFindABill(
   tx: Transaction,
   sale: { id: string; correctsSaleId: string | null },
@@ -139,6 +145,7 @@ export function mountTransactionReceiptApi(
   ): Promise<string> {
     const sale = await orderlessSale(tx, session, id);
     if (await owesUndeliveredAdvance(tx, id)) return id;
+    if ((await listedCorrection(tx, id))?.owed) return id;
     if (await deliveryRequested(tx, id, requestKey)) return id;
     if (!deliversAsFullInvoice(sale))
       throw new AppError("invoice_delivery.full_invoice_required", {});
@@ -165,7 +172,8 @@ export function mountTransactionReceiptApi(
     options: { withEmail: boolean; includeInvoiceRecipientEmail?: boolean },
   ) {
     const state = await readInvoiceDeliveryState(tx, id, {
-      includeSimplifiedEmail: await isUndeliveredAdvance(tx, id),
+      includeSimplifiedEmail:
+        (await isUndeliveredAdvance(tx, id)) || (await listedCorrection(tx, id)) !== null,
       emailAvailable: options.withEmail
         ? async (sale) =>
             canEmailInvoice(tx, { kind: "sale", saleId: sale.id }, await readEmailTransport(tx))
@@ -186,19 +194,27 @@ export function mountTransactionReceiptApi(
   async function deliveryStatus(
     tx: Transaction,
     session: { deviceId: string; device: DeviceBinding },
-    sale: { id: string; correctsSaleId: string | null },
+    sale: { id: string; correctsSaleId: string | null; counterpartyTaxId: string | null },
     canDeliverInvoice: boolean,
   ) {
+    const full = deliversAsFullInvoice(sale);
     const state = await readState(tx, session, sale.id, {
       withEmail:
         mayEmailDocument(session.device) &&
-        ((await emailsFromFindABill(tx, sale)) || (await owesUndeliveredAdvance(tx, sale.id))),
+        ((full
+          ? await emailsFromFindABill(tx, sale)
+          : (await listedCorrection(tx, sale.id))?.owed === true) ||
+          (await owesUndeliveredAdvance(tx, sale.id))),
       includeInvoiceRecipientEmail: canDeliverInvoice,
     });
-    const { current } = state.status;
+    // `switchToReceipt` refuses any other document.
+    const status = full
+      ? state.status
+      : { ...state.status, actions: { ...state.status.actions, receiptInstead: null } };
+    const { current } = status;
     // Only a failed attempt gains its cause; one that ended unknown stays unknown here.
-    if (current?.status !== "failed") return state.status;
-    return { ...state.status, current: await withEmailFailure(tx, deps, sale.id, current) };
+    if (current?.status !== "failed") return status;
+    return { ...status, current: await withEmailFailure(tx, deps, sale.id, current) };
   }
 
   app.get("/api/transactions/:saleId/receipt-print", (c) =>
@@ -337,6 +353,7 @@ export function mountTransactionReceiptApi(
           ...(workingOrderId === null ? {} : { workingOrderId }),
           ...(takenOffBy === undefined ? {} : { takenOffBy }),
           ...((await cancelsWhatItCorrects(tx, id)) ? { cancellation: true } : {}),
+          ...((await deliveryTracked(tx, id)) ? { deliveryTracked: true } : {}),
         };
       });
       return c.json(result);
@@ -480,7 +497,7 @@ export function mountTransactionReceiptApi(
           copy = job;
         } else if (
           ticket.corrects?.replacement === true ||
-          (await owesUndeliveredAdvance(tx, id)) ||
+          (await owesRecordedAdvance(tx, id)) ||
           (await owesFirstPaper(tx, id)) ||
           (await owesInvoiceMadeFromReceipt(tx, id))
         ) {

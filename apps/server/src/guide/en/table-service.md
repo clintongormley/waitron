@@ -433,7 +433,7 @@ printer prints once you switch that printer back on. You can also choose **Print
 [Print queue](printers.md#print-queue).
 An alert for a receipt correction, a replacement
 receipt correction, a cancellation receipt or a credit of a receipt has no button: open it in **Find
-a bill or receipt** on a till to print it. Each alert goes once its document
+a bill or receipt** on a till to print or email it. Each alert goes once its document
 is printed or emailed or, if it was waiting for a switched-off printer, once you switch that printer back on or move the
 print in Print queue.
 
@@ -690,7 +690,7 @@ When a payment was taken in a way this device does not take, the window says
 When you finish the table, the dishes you chose to refund come off each paid bill. Its corrected
 receipt is emailed when the bill's latest receipt was emailed and not printed, and the box can send
 email; otherwise it prints. If it can go neither way, **Alerts** on the dashboard lists it until it is
-printed or emailed from the **Refund** or **Customer document** window, or printed from **Find a bill or receipt** on a till with a receipt printer. A **Refund** window lists
+printed or emailed from the **Refund** or **Customer document** window, or from **Find a bill or receipt**. A **Refund** window lists
 each bill now paid over; choose one to refund the difference. When there is only one, it opens
 straight away. If part of the difference is in a payment with its own receipt or invoice, you can
 only refund it. The table stays open until you do; if there are several bills, the list is in
@@ -784,7 +784,7 @@ choose **Check again**, or by itself), or you finish the refund from **Find a bi
 from **Find a bill or receipt**.
 If the till has no receipt printer it can use, a receipt correction or cancellation receipt goes by email to
 the address the receipt was emailed to, when the box can send email. If it can go neither way, **Alerts** on the dashboard lists it until it is
-printed from **Find a bill or receipt** on a till with a receipt printer.
+printed or emailed from **Find a bill or receipt**.
 
 If you close the window before all the money is refunded, tap the refunds strip at the top of
 **Find a bill or receipt** and look for the receipt there. If it is not there, the refund is waiting on this device: open
@@ -2024,8 +2024,9 @@ and **Confirm payment** for €0.00 to close it.
 Pay starts on **Part payment**. If the guest wants their own document, choose the option beside
 it. It reads **Separate invoice** when the payment has full invoice details and **Separate
 receipt** otherwise. In **An amount**, make the choice before pressing **Pay**.
-If the document cannot be printed or emailed, **Alerts** on the dashboard lists it: open it in **Find a
-bill or receipt** to print it.
+If the document cannot be printed or emailed, **Alerts** on the dashboard lists it: print it from
+**Orders** there. You can also open it in **Find a bill or receipt** to print or email it, if the
+screen offers that.
 
 To email a **Separate receipt**, choose **Email receipt** when available and enter the guest’s address before taking payment. The address applies only to that payment.
 

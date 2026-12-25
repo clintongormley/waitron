@@ -1,4 +1,4 @@
-import { and, desc, eq, inArray, isNull, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, exists, inArray, isNull, sql, type SQL } from "drizzle-orm";
 import type { SQLiteSelect } from "drizzle-orm/sqlite-core";
 import { getCountryPack } from "@waitron/country-packs";
 import {
@@ -40,9 +40,7 @@ import {
 import { formatOrderNumberSlip } from "./order-number-slip.js";
 import { readOrderStateCounts } from "./order-state-counts.js";
 import { readReceiptLanguage } from "@waitron/menu";
-import { deviceOrigin, resolveReceiptTrim } from "@waitron/shared";
-import type { Origin } from "@waitron/shared";
-import { AppError } from "@waitron/shared";
+import { AppError, deviceOrigin, resolveReceiptTrim, type Origin } from "@waitron/shared";
 import "./errors.js";
 import { formatReceipt, type FormatReceiptInput } from "./receipt-ticket.js";
 import { readPrintedGuests } from "./receipt-guests.js";
@@ -56,6 +54,7 @@ import {
   reserveInvoiceDelivery,
   type InvoiceDelivery,
 } from "./invoice-delivery.js";
+import { emailBlockingOriginalReceipt } from "./invoice-print.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { readVenueAddressAndLine } from "./venue-address.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
@@ -574,7 +573,6 @@ async function enrollExplicitInvoiceReceipt(
 /**
  * The audited manual drawer open: a `drawer_opens('manual')` row with no sale, and a kick-only job.
  * The caller has already resolved the printer.
- *
  */
 export async function enqueueManualDrawerOpen(
   tx: Transaction,
@@ -656,6 +654,7 @@ export async function readOriginalReceiptPrints(
       recipient: sales.counterpartyTaxId,
       deviceId: sales.deviceId,
       delivery: SALE_DELIVERY,
+      emailBlocks: sql<number>`${exists(emailBlockingOriginalReceipt(tx, printJobs.saleId))}`,
     })
     .from(printJobs)
     .innerJoin(printers, and(isReceiptPrinter(), eq(printers.id, printJobs.printerId)))
@@ -670,12 +669,12 @@ export async function readOriginalReceiptPrints(
       ),
     )
     .orderBy(desc(sql`${printJobs}.rowid`));
-  const rows = read.map(({ recipient, deviceId, delivery, ...job }) => {
+  const rows = read.map(({ recipient, deviceId, delivery, emailBlocks, ...job }) => {
     const chosen =
       recipient !== null && delivery?.medium === "receipt" && delivery.deviceId === deviceId
         ? (delivery.printerId ?? null)
         : null;
-    return { ...job, chosen };
+    return { ...job, chosen, emailed: recipient === null && emailBlocks === 1 };
   });
   const bySale = new Map<string, typeof rows>();
   for (const row of rows) {
@@ -713,6 +712,7 @@ function originalReceiptOf(
     printerId: string;
     printerName: string;
     chosen: string | null;
+    emailed: boolean;
   }[],
   chosenNames: ReadonlyMap<string, string>,
 ): OriginalReceiptPrint {
@@ -725,7 +725,7 @@ function originalReceiptOf(
   return {
     status: job.status,
     jobId: job.id,
-    canRetry: job.status === "failed" && !targetDeleted && canResendPrintJob(job),
+    canRetry: job.status === "failed" && !targetDeleted && !job.emailed && canResendPrintJob(job),
     ...(job.status === "failed" && targetDeleted ? { failureCode: PRINTER_DELETED } : {}),
     ...(chosen !== undefined && job.chosen !== job.printerId
       ? { fallback: { chosen, printer: job.printerName } }
@@ -867,7 +867,8 @@ export async function enqueueOriginalReceipt(
       .where(and(eq(invoiceDeliveries.saleId, saleId), eq(invoiceDeliveries.medium, "email")));
     if (emails.some((email) => email.status === "queued" || email.status === "sending"))
       throw new AppError("invoice_delivery.active", {});
-    duplicate = emails.some((email) => email.designation === "original" && email.status === "sent");
+    const arrived = printsAsFullInvoice(ticket.invoiceType) ? ["sent"] : ["sent", "unknown"];
+    duplicate = emails.some((e) => e.designation === "original" && arrived.includes(e.status));
   }
   const resolved = await resolvePrinterAndReceipt(
     tx,

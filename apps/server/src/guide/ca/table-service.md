@@ -428,7 +428,7 @@ rectificació, que espera una impressora de tiquets desactivada s’imprimeix qu
 pots triar **Imprimeix en una altra impressora** a la [Cua d’impressió](printers.md#print-queue).
 Si l’avís és d’un tiquet rectificatiu, un tiquet
 rectificatiu per substitució, un tiquet d’anul·lació o un abonament d’un tiquet, no hi ha cap botó. Obre el document a **Cerca
-un compte o tiquet** en una caixa per imprimir-lo. Cada avís desapareix quan el document s’imprimeix
+un compte o tiquet** en una caixa per imprimir-lo o enviar-lo per correu. Cada avís desapareix quan el document s’imprimeix
 o s’envia per correu o, si esperava una impressora desactivada, quan la tornes a activar o l’envies a una altra des de la Cua d’impressió.
 
 També reps un avís si un dia després d’emetre un tiquet encara no es pot imprimir o si la
@@ -686,8 +686,7 @@ Si vas cobrar amb un mitjà que aquest dispositiu no admet, la finestra diu
 En tancar la taula, Waitron treu els plats que has triat retornar de cada compte pagat. Si l’últim
 tiquet es va enviar per correu i no es va imprimir, i el servidor pot enviar correus, envia el tiquet
 rectificatiu per correu; si no, l’imprimeix. Si no pot sortir de cap de les dues maneres, surt a
-**Avisos** al tauler fins que s’imprimeix o s’envia des de la finestra **Devolució** o **Document per al client** o s’imprimeix des de **Cerca un compte o tiquet** en una caixa amb
-impressora de tiquets.
+**Avisos** al tauler fins que s’imprimeix o s’envia des de la finestra **Devolució** o **Document per al client**, o des de **Cerca un compte o tiquet**.
 A **Devolució**, tria un compte amb diners de més per tornar la diferència.
 Si només n’hi ha un, la finestra de devolució s’obre directament.
 Si part de la diferència és en un pagament amb el seu propi tiquet o factura, només la pots retornar.
@@ -783,7 +782,7 @@ tries **Comprova-ho de nou** o automàticament), o si acabes la devolució des d
 des de **Cerca un compte o tiquet**.
 Si la caixa no té cap impressora de tiquets que pugui fer servir, un tiquet rectificatiu o d’anul·lació s’envia a
 l’adreça electrònica a què es va enviar el tiquet, sempre que el servidor pugui enviar correu. Si no pot sortir de cap de les dues maneres, surt a **Avisos** al
-tauler fins que s’imprimeix des de **Cerca un compte o tiquet** en una caixa amb impressora de tiquets.
+tauler fins que s’imprimeix o s’envia per correu des de **Cerca un compte o tiquet**.
 
 Si tanques la finestra abans de retornar tots els diners, toca la franja de devolucions a dalt de
 **Cerca un compte o tiquet** i cerca-hi el tiquet. Si no hi és, la devolució està pendent en aquest dispositiu. Torna a obrir
@@ -2030,8 +2029,9 @@ i **Confirma el cobrament** de 0,00 € per tancar-lo.
 Cobra comença a **Pagament parcial**. Si el client vol un document propi, tria l’opció del
 costat. Diu **Factura separada** si el pagament té les dades de la factura completa, i **Tiquet
 separat** si no les té. A **Un import**, tria l’opció abans de prémer **Cobra**.
-Si el document no es pot imprimir ni enviar per correu, surt a **Avisos** al tauler: obre’l a **Cerca un
-compte o tiquet** per imprimir-lo.
+Si el document no es pot imprimir ni enviar per correu, surt a **Avisos** al tauler: imprimeix-lo des de
+**Comandes**. També el pots obrir a **Cerca un compte o tiquet** per imprimir-lo o enviar-lo per
+correu, si la pantalla ho ofereix.
 
 Per enviar un **Tiquet separat**, tria **Envia per correu** si apareix i escriu l’adreça del client abans de cobrar. L’adreça només es fa servir per a aquest cobrament.
 
