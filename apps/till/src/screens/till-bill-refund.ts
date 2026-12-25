@@ -111,8 +111,9 @@ function refundsApplied(payment: BillPaymentView, status: BillBalance["status"])
 
 export function liveRefundPayments(balance: BillBalance, waiting = false): BillPaymentView[] {
   if (!waiting && !isZeroDecimal(decimal(balance.reserved))) return [];
-  const cash = balance.refundDestinations?.overpaid[0];
-  if (cash) return payoutParts(balance.payments, cash).map((part) => part.payment);
+  const offers = balance.refundDestinations?.overpaid ?? [];
+  const parts = offers.flatMap((offer) => payoutParts(balance.payments, offer));
+  if (parts.length) return [...new Set(parts.map((part) => part.payment))];
   return balance.payments
     .filter(
       (payment) =>

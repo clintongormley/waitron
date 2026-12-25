@@ -1,6 +1,4 @@
-/** Core's claim on its own incident codes, for the dashboard alerts seat: chain integrity, clock
- * trust and unfinished invoice corrections, shown with the tax-filing alerts, and every `backup.`
- * incident, shown with the backup alerts under `system.manage`. Written without the `ModuleAlerts`
+/** Core's claim on its own incident codes, for the dashboard. Written without the `ModuleAlerts`
  * type, because `@waitron/module` depends on this package. */
 export const CORE_ALERTS = {
   events: [

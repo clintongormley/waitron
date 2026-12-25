@@ -50,6 +50,7 @@ import {
   type PaymentRefund,
   closedBillMoney,
   paymentMove,
+  paymentReturned,
   refundsOfPayments,
   tenderedPayments,
   undecidedPayments,
@@ -294,13 +295,11 @@ async function refundDestinations(
   }
   function choices(shares: Map<string, number>): RefundDestination[] {
     const result: RefundDestination[] = [];
-    let total = 0;
     const parts: { paymentId: string; amount: Decimal }[] = [];
     for (const { row } of sources) {
       const cents = shares.get(row.id) ?? 0;
       if (cents <= 0) continue;
       parts.push({ paymentId: row.id, amount: centsToDecimal(cents) });
-      total += cents;
       if (row.method === "card")
         result.push({
           method: "card",
@@ -310,11 +309,17 @@ async function refundDestinations(
           reason: null,
         });
     }
+    const held = parts.filter(({ paymentId }) => {
+      const card = cards.get(paymentId);
+      return !card || !paymentReturned(tx, card.provider, card.paymentRef);
+    });
+    // With only returned payments left, the press is refused and says why.
+    const cash = held.length ? held : parts;
     if (parts.length)
       result.unshift({
         method: "cash",
-        ...(parts.length === 1 ? { paymentId: parts[0]!.paymentId } : { shares: parts }),
-        maximum: centsToDecimal(total),
+        ...(cash.length === 1 ? { paymentId: cash[0]!.paymentId } : { shares: cash }),
+        maximum: money(sumDecimals(cash.map((part) => part.amount))),
         available: true,
         reason: null,
       });

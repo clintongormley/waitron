@@ -479,7 +479,7 @@ describe("cash on a bill's payment SumUp already returned, for no receipt or for
     expect(another).toMatchObject(refusal("10.00"));
   });
 
-  it("refuses it on a bill closed the next day, from the till and from the Dashboard", async () => {
+  it("refuses it on a bill closed the next day, from the till and from a Dashboard window opened before", async () => {
     const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
     const a = await pay(billId, "card", "8.00");
     await pay(billId, "card", "6.00");
@@ -516,8 +516,192 @@ describe("cash on a bill's payment SumUp already returned, for no receipt or for
           cashInstead: true,
         },
       ),
-    ).toMatchObject(refusal("8.00"));
+    ).toMatchObject({
+      status: 409,
+      json: { code: "bill.overpaid_changed", params: { overpaid: "9.00" } },
+    });
     expect(await saved()).toEqual(before);
+  });
+});
+
+describe("combined cash on a bill when SumUp already returned one of its cards", () => {
+  /** A bill of 10.00 closed the next day with cards of 8.00, 6.00 and 5.00, 9.00 of it paid over. */
+  async function closedWithThreeCards() {
+    const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
+    const a = await pay(billId, "card", "8.00");
+    const b = await pay(billId, "card", "6.00");
+    await pay(billId, "card", "5.00");
+    expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).status).toBe(200);
+    const { closedAt } = await closeBillOnNextDay(venue, billId);
+    const clock = clockAtIso(new Date(closedAt.getTime() + HOUR).toISOString());
+    return { billId, a: a.id, b: b.id, clock };
+  }
+  const drawers = () => venue.db.$count(printJobs, eq(printJobs.kind, "drawer"));
+  const offer = (
+    method: "cash" | "card",
+    maximum: string,
+    source: { paymentId: string } | { shares: { paymentId: string; amount: string }[] },
+  ) => ({ method, ...source, maximum, available: true, reason: null });
+  const offersOf = (billId: string) =>
+    inTx(
+      venue,
+      async (tx) => (await readBillBalance(tx, billId, { now: null })).refundDestinations,
+    );
+  const seeReturned = async (billId: string, id: string, captured: string, ask: RefundAsk) => {
+    returnedByProvider(captured);
+    expect((await refund(billId, id, ask)).answer).toMatchObject({
+      json: { refund: { state: "failed", returned: captured } },
+    });
+  };
+
+  it("offers and pays the other card's share, then refuses the returned one", async () => {
+    const { billId, a, b, clock } = await closedWithThreeCards();
+    const till = { app: venue.appAt(clock), overpaid: true as const };
+    const cards = [
+      offer("card", "8.00", { paymentId: a }),
+      offer("card", "1.00", { paymentId: b }),
+    ];
+    const shares = [
+      { paymentId: a, amount: "8.00" },
+      { paymentId: b, amount: "1.00" },
+    ];
+    expect(await offersOf(billId)).toEqual({
+      overpaid: [offer("cash", "9.00", { shares }), ...cards],
+      keptTip: [],
+    });
+    await seeReturned(billId, a, "8.00", { ...till, applied: "8.00" });
+    expect(await offersOf(billId)).toEqual({
+      overpaid: [offer("cash", "1.00", { paymentId: b }), ...cards],
+      keptTip: [],
+    });
+
+    const before = await drawers();
+    expect(
+      (await refund(billId, b, { ...till, applied: "1.00", cashInstead: true })).answer,
+    ).toMatchObject({
+      status: 200,
+      json: {
+        refund: { state: "completed", appliedAmount: "1.00" },
+        balance: { overpaid: "8.00" },
+      },
+    });
+    expect(await drawers()).toBe(before + 1);
+
+    expect(await offersOf(billId)).toEqual({
+      overpaid: [offer("cash", "8.00", { paymentId: a }), cards[0]],
+      keptTip: [],
+    });
+    expect(
+      (await refund(billId, a, { ...till, applied: "8.00", cashInstead: true })).answer,
+    ).toMatchObject({
+      status: 409,
+      json: { code: "tender.refunded_elsewhere", params: { money: "8.00" } },
+    });
+    expect(await drawers()).toBe(before + 1);
+  });
+
+  it("offers only the first card's share when the second was returned", async () => {
+    const { billId, a, b, clock } = await closedWithThreeCards();
+    await seeReturned(billId, b, "6.00", {
+      app: venue.appAt(clock),
+      overpaid: true,
+      applied: "1.00",
+    });
+    expect(await offersOf(billId)).toEqual({
+      overpaid: [
+        offer("cash", "8.00", { paymentId: a }),
+        offer("card", "8.00", { paymentId: a }),
+        offer("card", "1.00", { paymentId: b }),
+      ],
+      keptTip: [],
+    });
+  });
+
+  it("offers the Dashboard the other card's share, which it can pay", async () => {
+    const { billId, a, b, clock } = await closedWithThreeCards();
+    await seeReturned(billId, a, "8.00", {
+      app: venue.appAt(clock),
+      overpaid: true,
+      applied: "8.00",
+    });
+    const [device] = await venue.db.select().from(devices).where(eq(devices.id, venue.deviceId));
+    const before = await drawers();
+    const press = (paymentId: string, appliedAmount: string, balanceSeen: string) =>
+      send(
+        dashboardOrders(clock),
+        managerCookie,
+        "POST",
+        `/management-api/orders/${billId}/payments/${paymentId}/refunds`,
+        {
+          submissionId: randomUUID(),
+          overpaid: true,
+          appliedAmount,
+          tipAmount: "0.00",
+          reason: REASON,
+          drawer: device!.cashDrawerPrinterId!,
+          balanceSeen,
+          cashInstead: true,
+        },
+      );
+    expect(await press(b, "1.00", "9.00")).toMatchObject({
+      status: 200,
+      json: { balance: { overpaid: "8.00" } },
+    });
+    expect(await drawers()).toBe(before + 1);
+    expect(await press(a, "8.00", "8.00")).toMatchObject({
+      status: 409,
+      json: { code: "tender.refunded_elsewhere", params: { money: "8.00" } },
+    });
+    expect(await drawers()).toBe(before + 1);
+  });
+
+  it("leaves the returned card out of the cash for a kept tip", async () => {
+    const { billId, a, b, clock } = await closedWithThreeCards();
+    expect(
+      await send(
+        dashboardOrders(clock),
+        managerCookie,
+        "POST",
+        `/management-api/orders/${billId}/overpaid/keep-as-tip`,
+        { submissionId: randomUUID(), overpaid: "9.00" },
+      ),
+    ).toMatchObject({ status: 200 });
+    const cash = async () => (await offersOf(billId))?.keptTip.filter((o) => o.method === "cash");
+    expect(await cash()).toMatchObject([{ maximum: "9.00" }]);
+    returnedByProvider("8.00");
+    const tipOf = (paymentId: string, tipAmount: string, way: object) =>
+      send(
+        venue.appAt(clock),
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${billId}/payments/${paymentId}/refunds`,
+        {
+          submissionId: randomUUID(),
+          appliedAmount: "0.00",
+          tipAmount,
+          keptTip: true,
+          reason: "Tip",
+          override: { personId: venue.adminId, pin: "1234" },
+          ...way,
+        },
+      );
+    expect(await tipOf(a, "8.00", {})).toMatchObject({
+      json: { refund: { state: "failed", returned: "8.00" } },
+    });
+    expect(await offersOf(billId)).toEqual({
+      overpaid: [],
+      keptTip: [
+        offer("cash", "1.00", { paymentId: b }),
+        offer("card", "8.00", { paymentId: a }),
+        offer("card", "1.00", { paymentId: b }),
+      ],
+    });
+    const before = await drawers();
+    expect(await tipOf(b, "1.00", { cashInstead: true })).toMatchObject({
+      status: 200,
+      json: { refund: { state: "completed" } },
+    });
+    expect(await drawers()).toBe(before + 1);
   });
 });
 
