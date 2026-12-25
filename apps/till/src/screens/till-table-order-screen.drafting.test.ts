@@ -142,11 +142,11 @@ describe("till-table-order-screen: the last-added bar", () => {
     await el.updateComplete;
 
     expect(rows(el)).toEqual(["Ham ×0.250"]);
-    expect(barText(el)).toContain("Ham 0.25 kg");
+    expect(barText(el)).toContain("Ham 250 g");
     const weighed = draftRow(el, 0)!;
     expect(weighed.querySelector(".row-name .product-name")!.textContent).toBe("Ham");
     expect(weighed.querySelector(".row-name")!.textContent!.trim().replaceAll("\u00a0", " ")).toBe(
-      "Ham 0.25 kg",
+      "Ham 250 g",
     );
     expect(lastAddedStepper(bar(el)!)).toBeNull();
   });

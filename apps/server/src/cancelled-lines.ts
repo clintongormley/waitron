@@ -218,6 +218,8 @@ const filedLines = (tx: Transaction, saleId: string, includeOptionSnapshots = fa
       lineNo: saleLines.lineNo,
       descriptions: saleLines.descriptions,
       quantity: saleLines.quantity,
+      unitName: saleLines.unitName,
+      hardwareUnit: saleLines.hardwareUnit,
       lineGross: saleLines.lineGross,
       listGross: saleLines.listGross,
       ...(includeOptionSnapshots ? { optionSnapshots: saleLines.optionSnapshots } : {}),

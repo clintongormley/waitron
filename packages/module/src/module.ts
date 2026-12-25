@@ -404,6 +404,7 @@ export type KitchenNoteSnapshot = KitchenNote & { scope: KitchenNoteScope; owner
 export interface StationNoticeDish {
   lineName: string;
   unitName: Record<string, string> | null;
+  hardwareUnit?: HardwareUnit;
   soldInEach: boolean;
   quantity: Decimal;
   note: string | null;
@@ -424,6 +425,7 @@ export interface StationNotice {
     "recalled" | "void" | "changed" | "moved" | "rerouted" | "allergy_changed" | "allergy_removed";
   lineName: string;
   unitName: Record<string, string> | null;
+  hardwareUnit?: HardwareUnit;
   soldInEach: boolean;
   quantity: Decimal;
   note: string | null;

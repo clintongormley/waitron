@@ -23,7 +23,7 @@ afterEach(() => {
 
 const dishes = [
   { quantity: "2.000", name: "Omelette", unitName: null },
-  { quantity: "0.320", name: "Ham", unitName: { en: "kg" }, soldInEach: false },
+  { quantity: "0.320", name: "Ham", unitName: { en: "kg" } },
 ];
 
 describe.each(["light", "dark"] as const)("till-late-send-dialog a11y (%s theme)", (theme) => {

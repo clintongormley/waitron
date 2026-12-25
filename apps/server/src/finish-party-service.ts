@@ -49,18 +49,17 @@ import { partyFamily, partyRevision, requireOpenParty, runServiceCommand } from 
 import { finishTable, readFamilyOwing, requirePartyClosingEdits } from "./party-close.js";
 import { hasBillSetMenuLines, notSetMenuLine } from "./set-menu-bill.js";
 import { holdReceiptDiscountsAgain } from "./split-after-print-discounts.js";
-import { readStaffDishUnits } from "./staff-unit-names.js";
+import { readStaffDishUnits, type StaffUnit } from "./staff-unit-names.js";
 import { dishSubmissionId } from "./several-dishes.js";
 import "./errors.js";
 
-export interface UnservedDish {
+export interface UnservedDish extends Partial<StaffUnit> {
   needsFinishPreview?: boolean;
   billId: string;
   billRevision: number;
   lineId: string;
   name: string;
   quantity: string;
-  unitName?: Record<string, string>;
   context: CancellationContext;
 }
 
@@ -156,7 +155,7 @@ async function finish(
       billRevision,
       lineId: line.id,
       name: staffPresentationName(line),
-      ...(units.has(line.id) && { unitName: units.get(line.id)! }),
+      ...units.get(line.id),
       quantity: thousandthsToDecimal(quantity),
       context: await readCancellationContext(tx, partyId!, line.id),
     });

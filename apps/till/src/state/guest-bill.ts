@@ -59,7 +59,7 @@ export interface GuestBillDiscount {
   takes: string;
 }
 
-export interface GuestBillRow {
+export interface GuestBillRow extends Pick<TabLine, "unitName" | "hardwareUnit"> {
   id: string;
   quantity: string;
   name: string;
@@ -146,6 +146,7 @@ export function guestBillView(source: GuestBillSource): GuestBillView {
   const roleOf = (dish: TabLine) =>
     setMenuIds.has(dish.id) ? "set_menu" : setMenuDishIds.has(dish.id) ? "dish" : null;
   const counted = (line: TabLine) =>
+    line.unitName == null &&
     line.unitPrecision === 0 &&
     /^[1-9]\d*$/.test(trimQuantity(line.quantity)) &&
     line.listUnitPriceGross === undefined;
@@ -187,6 +188,8 @@ export function guestBillView(source: GuestBillSource): GuestBillView {
       {
         id: first.id,
         quantity: trimQuantity(sumDecimals(group.map((dish) => decimal(dish.quantity)))),
+        unitName: first.unitName,
+        hardwareUnit: first.hardwareUnit,
         name: first.customerName,
         price: total,
         surcharge: inSetMenu && above(tabLineGross(first)),

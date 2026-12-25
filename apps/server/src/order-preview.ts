@@ -1,4 +1,4 @@
-import { readStaffDishUnits, staffUnitColumns } from "./staff-unit-names.js";
+import { readStaffDishUnits, staffUnitColumns, type StaffUnit } from "./staff-unit-names.js";
 import { and, eq, inArray } from "drizzle-orm";
 import {
   lineServiceCancellations,
@@ -12,13 +12,12 @@ import { readLineCancellations, serviceQuantities } from "./line-service-state.j
 import { keptCancelledAmong } from "./kept-cancelled-dishes.js";
 import { notSetMenuLine } from "./set-menu-bill.js";
 
-export interface OrderPreviewItem {
+export interface OrderPreviewItem extends Partial<StaffUnit> {
   lineId: string;
   name: string;
   quantity: string;
-  unitName?: Record<string, string>;
   note: string | null;
-  extras: { lineId: string; name: string; quantity: string; unitName?: Record<string, string> }[];
+  extras: ({ lineId: string; name: string; quantity: string } & Partial<StaffUnit>)[];
 }
 
 /** Each order's dishes and their extras. Cancelled quantities come off a settled order, one wholly
@@ -75,7 +74,7 @@ export async function readOrderPreviewItems(
       lineId: row.id,
       name: staffPresentationName(row),
       quantity: thousandthsToDecimal(left(row)),
-      ...(units.has(row.id) && { unitName: units.get(row.id)! }),
+      ...units.get(row.id),
     });
     children.set(row.parentLineId, extras);
   }
@@ -85,7 +84,7 @@ export async function readOrderPreviewItems(
       lineId: row.id,
       name: staffPresentationName(row),
       quantity: thousandthsToDecimal(left(row)),
-      ...(units.has(row.id) && { unitName: units.get(row.id)! }),
+      ...units.get(row.id),
       note: row.note,
       extras: children.get(row.id) ?? [],
     });

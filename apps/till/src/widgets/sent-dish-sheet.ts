@@ -122,6 +122,7 @@ export type SheetDish<E extends SheetExtra> = Pick<
   | "sentAt"
   | "countsWholePortions"
   | "unitName"
+  | "hardwareUnit"
 > & { extras: readonly E[] };
 
 /** A dish sheet's top. With no `group` and no `station`, it has no caption. */

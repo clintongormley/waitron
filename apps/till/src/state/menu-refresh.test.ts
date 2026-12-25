@@ -535,6 +535,7 @@ describe("refreshBasket", () => {
     precision: 3,
     hardwareUnit: "kg" as const,
   };
+  const inKg = "burger\u00a02\u00a0kg";
   const portion = {
     id: "unit-portion",
     staffName: "Staff unit",
@@ -701,7 +702,7 @@ describe("refreshBasket", () => {
     };
     const outcome = refreshBasket([line], [byWeight], live);
     expect(outcome.changed).toEqual([
-      { lineNo: 1, name: "burger", from: "9.00", to: "8.00", units: { from: unit, to: kg } },
+      { lineNo: 1, name: inKg, from: "9.00", to: "8.00", units: { from: unit, to: kg } },
     ]);
     expect(outcome.blocked).toEqual([{ lineNo: 1, name: "cheese", reason: "extra_removed" }]);
     expect(outcome.adopted.get(0)!.extras).toEqual([cheese]);
@@ -711,7 +712,7 @@ describe("refreshBasket", () => {
     const line = lineOf(burger, "v1", { quantity: "2" });
     const outcome = refreshBasket([line], [{ ...burger, unit: kg }], live);
     expect(outcome.changed).toEqual([
-      { lineNo: 1, name: "burger", from: "9.00", to: "9.00", units: { from: unit, to: kg } },
+      { lineNo: 1, name: inKg, from: "9.00", to: "9.00", units: { from: unit, to: kg } },
     ]);
   });
 
@@ -724,7 +725,7 @@ describe("refreshBasket", () => {
     });
     const outcome = refreshBasket([line], [{ ...burger, unit: kg }], live);
     expect(outcome.changed).toEqual([
-      { lineNo: 1, name: "burger", from: "9.00", to: "9.00", units: { from: unit, to: kg } },
+      { lineNo: 1, name: inKg, from: "9.00", to: "9.00", units: { from: unit, to: kg } },
     ]);
   });
 
@@ -732,9 +733,32 @@ describe("refreshBasket", () => {
     const line = lineOf(burger, "v1", { quantity: "2" });
     const outcome = refreshBasket([line], [{ ...burger, unit: kg, unitPrice: "8.00" }], live);
     expect(outcome.changed).toEqual([
-      { lineNo: 1, name: "burger", from: "9.00", to: "8.00", units: { from: unit, to: kg } },
+      { lineNo: 1, name: inKg, from: "9.00", to: "8.00", units: { from: unit, to: kg } },
     ]);
     expect(outcome.adopted.get(0)!.product.unitPrice).toBe("8.00");
+  });
+
+  it("names a weighed dish with its amount in the unit it now has", () => {
+    const ham = offer({ id: "offer-ham", productId: "ham", unitPrice: "20.00", unit: kg });
+    const g = { ...kg, id: "unit-g", abbreviation: { es: "g" }, hardwareUnit: "g" as const };
+    const line = lineOf(ham, "v1", { quantity: "2" });
+    const byGram = refreshBasket([line], [{ ...ham, unit: g, unitPrice: "0.02" }], live);
+    expect(byGram.changed).toEqual([
+      {
+        lineNo: 1,
+        name: "ham\u00a02\u00a0g",
+        from: "20.00",
+        to: "0.02",
+        units: { from: kg, to: g },
+      },
+    ]);
+    const dearer = [{ ...ham, unitPrice: "30.00" }];
+    expect(refreshBasket([{ ...line, quantity: "0.200" }], dearer, live).changed).toEqual([
+      { lineNo: 1, name: "ham\u00a0200\u00a0g", from: "4.00", to: "6.00" },
+    ]);
+    expect(refreshBasket([{ ...line, earlierPriceUnknown: true }], dearer, live).changed).toEqual([
+      { lineNo: 1, name: "ham\u00a02\u00a0kg", to: "60.00" },
+    ]);
   });
 
   it("adopts a line silently when the live version sends the same unit afresh", () => {

@@ -373,10 +373,12 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 ### Menus and the menu
 
 - **A price per kilogram, typed and read in grams (A2364).** Staff and guests will type `200` for ham
-  at €90.00/kg, and amounts will read "200 g", and "1.25 kg" from one kilo up (owner, 2026-12-24). Receipts, invoices,
-  kitchen paper and the bag slip already do. Each sale line and kitchen notice saves the code of
-  the Waitron unit it was sold in (#7087), and nobody can change those five units (#7110). Left, in this
-  order: every staff screen reads the same way; the till types grams; the guest's phone (A2356). [Design](superpowers/specs/2026-12-24-a2364-units-that-belong-design.md).
+  at €90.00/kg, and amounts will read "200 g", and "1.25 kg" from one kilo up (owner, 2026-12-24). Paper and
+  staff screens already do; people still type kilograms. Each sale line and kitchen notice saves the code of
+  the Waitron unit it was sold in (#7087), and nobody can change those five units (#7110). Left:
+  typing grams on the till and in an extra's Portion on the Dashboard; taking "(per kg)" out of 15 demo
+  dishes' customer-facing names; the guest's phone, **Our order** included (lane G, A2356).
+  [Plan](superpowers/plans/2026-12-24-a-a2364-4-screens-in-grams.md). [Design](superpowers/specs/2026-12-24-a2364-units-that-belong-design.md).
 
 - **Loose ends left by A322 (#1372, an included menu can show its sections directly).** Folder photos
   and shortcut placement remain open.

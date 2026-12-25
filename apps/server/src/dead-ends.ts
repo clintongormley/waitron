@@ -3,12 +3,12 @@ import { kitchenStations, products } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import { VENUE_SERVICE } from "./modules.js";
+import { unitCode, type StaffUnit } from "./staff-unit-names.js";
 
-export interface DeadEnd {
+export interface DeadEnd extends Readonly<Partial<StaffUnit>> {
   readonly key: string;
   readonly name: string;
   readonly quantity: string;
-  readonly unitName?: Record<string, string>;
   readonly stationId: string;
   readonly stationName: string;
   readonly why: "closed" | "switched_off";
@@ -53,12 +53,11 @@ export async function availableStations(
   );
 }
 
-export interface DeadEndLine {
+export interface DeadEndLine extends Partial<StaffUnit> {
   key: string;
   /** Absent for a new custom item. */
   productId?: string;
   quantity: string;
-  unitName?: Record<string, string>;
   makeAt: string | null;
   /** A custom item's typed name, in place of its hidden product's. */
   name?: string;
@@ -115,7 +114,7 @@ export async function findDeadEnds(
         key: line.key,
         name: line.name ?? product?.name ?? "",
         quantity: line.quantity,
-        ...(line.unitName && { unitName: line.unitName }),
+        ...(line.unitName && { unitName: line.unitName, ...unitCode(line.hardwareUnit) }),
         stationId: outcome.stationId,
         stationName: station.name,
         why: station.active ? ("closed" as const) : ("switched_off" as const),

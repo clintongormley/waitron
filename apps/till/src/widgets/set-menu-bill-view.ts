@@ -122,7 +122,7 @@ export class TillSetMenuBillView extends LitElement {
       : nothing;
     return html`<div class=${!included ? "row" : "row plate"} data-bill-dish>
         <span class="name"
-          >${dishQuantityText(dish.name, dish.quantity, dish.unitName)}${more.length === 0 ? nothing : html`<span class="more">${more.join(" · ")}</span>`}</span
+          >${dishQuantityText(dish.name, dish.quantity, dish)}${more.length === 0 ? nothing : html`<span class="more">${more.join(" · ")}</span>`}</span
         >
         ${
           !included || Number(dish.amount) !== 0

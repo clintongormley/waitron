@@ -1029,12 +1029,14 @@ it.each([
   setLocale(locale);
   const first = detail.lines[0]!;
   const fish = { ...first, name: "Hake", variantName: null, unitName: { es: "kg" } };
+  const waitronKg = { ...fish, hardwareUnit: "kg" as const };
   const saved = {
     ...detail,
     lines: [
       { ...first, quantity: "2.000" },
       { ...fish, lineNo: 2, quantity: "0.350" },
       { ...fish, lineNo: 3, quantity: "1.000" },
+      { ...waitronKg, lineNo: 4, quantity: "0.350" },
     ],
   };
   const api = { getOrder: async () => saved, liveData: new LiveData() } as unknown as DashboardApi;
@@ -1046,7 +1048,12 @@ it.each([
     const labels = [...el.shadowRoot!.querySelectorAll("section:first-of-type li")].map(
       (line) => line.textContent!.split(" — ")[0],
     );
-    expect(labels).toEqual(["Soup (Large)\u00a0×\u00a02", measured, "Hake\u00a01\u00a0kg"]);
+    expect(labels).toEqual([
+      "Soup (Large)\u00a0×\u00a02",
+      measured,
+      "Hake\u00a01\u00a0kg",
+      "Hake\u00a0350\u00a0g",
+    ]);
   });
 });
 

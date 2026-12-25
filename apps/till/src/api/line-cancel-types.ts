@@ -1,3 +1,4 @@
+import type { HardwareUnit } from "@waitron/shared";
 import type { BillEditExpected } from "./order-types.js";
 
 export interface CancellationContext {
@@ -37,6 +38,7 @@ export interface CancellationRead {
     name: string;
     quantity: string;
     unitName?: Record<string, string>;
+    hardwareUnit?: HardwareUnit;
     refundAmount: string;
     served?: true;
   }[];

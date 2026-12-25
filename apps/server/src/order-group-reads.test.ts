@@ -61,6 +61,28 @@ describe("a group's summary", () => {
       "Steak (Rare), Fish\u00a01.5\u00a0kg, Fish\u00a0×\u00a011",
     );
   });
+
+  it("adds equal weighed dishes together in grams, apart from a venue's own unit of the same name", async () => {
+    const v = await setupVenue();
+    const s = await seated(v);
+    const { groups } = await submit(v, s.partyId, [
+      { release: "hold", lines: [line(v, "fish", "3")] },
+    ]);
+    const weighed = { soldInEach: false, countAsPortions: false, unitName: { es: "kg" } };
+    for (const [index, set] of [
+      { quantity: 250, hardwareUnit: "kg" as const },
+      { quantity: 125, hardwareUnit: "kg" as const },
+      { quantity: 500 },
+    ].entries())
+      await db
+        .update(workingOrderLines)
+        .set({ ...weighed, ...set })
+        .where(eq(workingOrderLines.id, groups[0]!.lineIds[index]!));
+
+    expect((await groupsOf(s.partyId)).groups[0]!.summary).toBe(
+      "Fish\u00a0375\u00a0g, Fish\u00a00.5\u00a0kg",
+    );
+  });
 });
 
 async function commandsOf(partyId: string) {

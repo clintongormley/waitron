@@ -376,6 +376,56 @@ describe("till-station-queue", () => {
     );
   });
 
+  it("says a dish's, its extra's, a notice's and another station's kilograms in grams", async () => {
+    const kg = { unitName: { es: "kg" }, hardwareUnit: "kg" as const, soldInEach: false };
+    const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
+      groups: [
+        {
+          ...groupA,
+          items: [
+            {
+              ...groupA.items[0]!,
+              ...kg,
+              quantity: "0.375",
+              modifiers: [{ name: "Cheese", amount: "0.050", ...kg }],
+              crossRefs: [
+                { kind: "with", name: "Aioli", amount: "0.030", ...kg, stationName: "Bar" },
+              ],
+            },
+          ],
+          elsewhere: [{ ...withElsewhere.elsewhere![2]!, ...kg }],
+        },
+      ],
+      stationId: "st-1",
+      notices: [
+        {
+          id: "kn-1",
+          stationId: "st-1",
+          workingOrderId: "wo-1",
+          orderLabel: "#5",
+          kind: "void",
+          lineName: "Octopus",
+          ...kg,
+          quantity: "0.500",
+          note: null,
+          wasStarted: false,
+          movedTo: null,
+          reroutedTo: null,
+          direction: null,
+          cancelledExtra: null,
+          createdAt: "2026-08-17T10:10:00.000Z",
+        },
+      ],
+    });
+    const text = (selector: string) =>
+      el.shadowRoot!.querySelector(selector)!.textContent!.replace(/\s+/g, " ");
+    expect(text('[data-item="ti-1"]')).toContain("375 g Paella");
+    expect(text('[data-item="ti-1"]')).toContain("+ 50 g Cheese");
+    expect(text("[data-crossref]")).toContain("30 g Aioli");
+    expect(text(".notice-line")).toContain("500 g Octopus");
+    expect(text('[data-elsewhere-item="other-steak"]')).toContain("750 g Steak");
+  });
+
   it("leaves out the unit of a line sold in Each, and keeps every other unit's", async () => {
     const counted: StationQueueGroup = {
       ...groupA,
@@ -5727,6 +5777,84 @@ describe("A803 portion grouping: the station queue", () => {
     el.textScale = 1.15;
     await el.updateComplete;
     expect(getComputedStyle(name).display).toBe("block");
+  });
+
+  describe.each([
+    { size: "normal", scale: 1 },
+    { size: "largest", scale: 1.3 },
+  ])("an amount beside its dish at the $size text size", ({ scale }) => {
+    const KG = { unitName: { "en-GB": "kg" }, hardwareUnit: "kg" as const, soldInEach: false };
+    async function ticketOf(width: number, items: StationQueueItem[]) {
+      await pageAt(1280, 900);
+      await usePhoneFont();
+      const { el } = await mountWidget<TillStationQueue>("till-station-queue", {
+        groups: [order(items)],
+        stationId: "st-1",
+        textScale: scale,
+      });
+      const card = el.shadowRoot!.querySelector<HTMLElement>("[data-card]")!;
+      card.style.width = `${width * scale}px`;
+      const parts = (id: string) => {
+        const row = card.querySelector(`[data-item="${id}"]`)!;
+        return {
+          amount: textRects(row.querySelector(".row-qty")!.firstChild!.nextSibling!),
+          name: textRects(row.querySelector(".dish-name")!.lastChild!),
+        };
+      };
+      return { card, parts };
+    }
+
+    it.each([
+      { ticket: "narrow", width: 260, beside: false },
+      { ticket: "barely medium", width: 308, beside: true },
+      { ticket: "medium", width: 330, beside: true },
+      { ticket: "wide", width: 368, beside: true },
+    ])("keeps grams and kilograms on one line on a $ticket ticket", async ({ width, beside }) => {
+      const { card, parts } = await ticketOf(width, [
+        portion("grams", { name: "IBERIAN HAM", quantity: "0.200", ...KG }),
+        portion("kilos", { name: "SEA BASS", quantity: "11.375", ...KG }),
+        portion("held", { name: "HAKE", quantity: "1.250", ...KG, firedAt: null }),
+        portion("counted", { name: "TOMATO BREAD" }),
+      ]);
+      const edge = card.getBoundingClientRect().right;
+      const starts = ["grams", "kilos", "held", "counted"].map((id) => {
+        const { amount, name } = parts(id);
+        expect.soft(amount, id).toHaveLength(1);
+        expect.soft(Math.max(...name.map(({ right }) => right)), id).toBeLessThanOrEqual(edge);
+        if (beside) expect.soft(amount[0]!.right, id).toBeLessThan(name[0]!.left);
+        return Math.round(name[0]!.left);
+      });
+      if (beside) expect(new Set(starts).size, String(starts)).toBe(1);
+    });
+
+    it("starts a counted dish's name where one litre's does on a medium ticket", async () => {
+      const { parts } = await ticketOf(330, [
+        portion("litre", {
+          name: "CIDER",
+          ...KG,
+          unitName: { "en-GB": "l" },
+          hardwareUnit: "l",
+        }),
+        portion("counted", { name: "TOMATO BREAD" }),
+      ]);
+      expect(parts("litre").name[0]!.left).toBe(parts("counted").name[0]!.left);
+    });
+
+    it("still wraps a venue's own long unit name on a medium ticket", async () => {
+      const { card, parts } = await ticketOf(330, [
+        portion("bottles", {
+          name: "CIDER",
+          quantity: "2.000",
+          unitName: { "en-GB": "large sharing bottles" },
+          soldInEach: false,
+        }),
+      ]);
+      const { amount, name } = parts("bottles");
+      const right = Math.max(...amount.map((rect) => rect.right));
+      expect(new Set(amount.map(({ top }) => top)).size).toBeGreaterThan(1);
+      expect(right).toBeLessThan(name[0]!.left);
+      expect(right - card.getBoundingClientRect().left).toBeLessThan(card.clientWidth * 0.45);
+    });
   });
 
   it("Undo on a mixed card returns only the named row and restores keyboard focus", async () => {

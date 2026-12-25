@@ -537,6 +537,27 @@ it("shows the chosen collection station across the device’s zones until staff 
   await expect.element(heading).not.toBeInTheDocument();
 });
 
+it("lists a dish to collect in Waitron's kilograms in grams", async () => {
+  const bar = ready.byStation[0]!;
+  const ham = {
+    name: "Ham",
+    quantity: "0.200",
+    unitName: { en: "kg" },
+    hardwareUnit: "kg" as const,
+  };
+  const station = { ...bar, collection: { dishes: [ham], items, stationItems: items } };
+  const el = await phone({
+    getDeviceZones: vi.fn(async () => deviceZonesFixture([], [zone.id])),
+    listZones: vi.fn(async () => [zone]),
+    getTablesState: vi.fn(async () => [
+      seated({ signals: [{ kind: "ready", byStation: [station] }] }),
+    ]),
+  });
+  await openAllZones(shell(el));
+  await page.getByRole("button", { name: /Bar.*Collect/ }).click();
+  await expect.element(page.getByText("Ham 200 g")).toBeVisible();
+});
+
 it("keeps the station collection Undo bar one row gap above the remaining dishes", async () => {
   const el = await phone({
     getTablesState: vi.fn(async () => [

@@ -1,5 +1,4 @@
 import {
-  compareDecimal,
   conjunctionList,
   decimal,
   divideDecimal,
@@ -7,13 +6,17 @@ import {
   formatQuantityName,
   perDishOptionQuantity,
   QUANTITY_SCALE,
+  readableQuantity,
   resolveEnabledContentText,
   resolveSnapshotText,
   thousandthsToDecimal,
+  type HardwareUnit,
 } from "@waitron/shared";
 import { currentContentLanguages, formatDecimalInput } from "@waitron/ui";
+import type { TillProduct } from "../api/menu-api.js";
+import { dishThousandths } from "../state/kitchen-overview.js";
 import type { OrderLine } from "../state/working-order.js";
-import { soldByTheUnit, unitName } from "./product-name.js";
+import { productUnit, soldByTheUnit, unitName } from "./product-name.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 
 /** "2.000" → "2", "0.320" → "0.32"; a bare integer is untouched. */
@@ -30,8 +33,28 @@ export function dishUnitPrice(price: string, unit: string): string {
   return unit === "" ? fill(t("basket_refresh.each"), { price }) : `${price} / ${unit}`;
 }
 
-export function quantityText(quantity: string, unitName?: Record<string, string> | null): string {
-  return withUnit(quantity, unitText(unitName));
+/** A dish line's unit. Only Waitron's own units have a code. */
+export interface DishUnit {
+  unitName?: Record<string, string> | null;
+  hardwareUnit?: HardwareUnit | null;
+}
+
+/** Pass the whole line: its words alone also typecheck here, and then show no unit. */
+export function quantityText(quantity: string, dish?: DishUnit): string {
+  const read = readable(quantity, dish);
+  return `${read.amount}${read.unit === "" ? "" : ` ${read.unit}`}`;
+}
+
+/** The unit of a product not yet sent; empty for one counted. */
+export function draftUnit(product: Pick<TillProduct, "unit" | "pricingUnit">): DishUnit {
+  return soldByTheUnit(product) ? {} : productDishUnit(product);
+}
+
+export function productDishUnit(product: Pick<TillProduct, "unit" | "pricingUnit">): DishUnit {
+  return {
+    unitName: { [currentLocale()]: unitName(product) },
+    hardwareUnit: productUnit(product).hardwareUnit,
+  };
 }
 
 export function stationWorkLabel(thousandths: number): string {
@@ -40,26 +63,30 @@ export function stationWorkLabel(thousandths: number): string {
     : fill(t("station.to_make"), { n: quantityText(thousandthsToDecimal(thousandths)) });
 }
 
-const unitText = (unitName?: Record<string, string> | null): string =>
-  unitName == null ? "" : snapshotDescriptionFor(unitName, "");
-
-const withUnit = (quantity: string, unit: string) =>
-  `${formatDecimalInput(trimQuantity(quantity), currentLocale())}${unit === "" ? "" : ` ${unit}`}`;
-
-interface SentUnit {
-  countsWholePortions?: boolean;
-  unitName?: Record<string, string>;
+function readable(stored: string, dish?: DishUnit, locale = currentLocale()) {
+  const { quantity, unit } = readableQuantity(stored, dish?.hardwareUnit);
+  return {
+    amount: formatDecimalInput(trimQuantity(quantity), locale),
+    unit: unit ?? (dish?.unitName ? snapshotDescriptionFor(dish.unitName, "", locale) : ""),
+  };
 }
 
-/** The unit a sent dish's quantity shows: a measured one's, "ml"; "" for a counted one. */
+interface SentUnit extends DishUnit {
+  countsWholePortions?: boolean;
+}
+
+const sentUnit = (dish: SentUnit): DishUnit | undefined =>
+  dish.countsWholePortions === false ? dish : undefined;
+
+/** The unit a sent dish's price is for: a measured one's, "kg"; "" for a counted one. */
 export const sentUnitText = (dish: SentUnit): string =>
-  dish.countsWholePortions === false && dish.unitName !== undefined
+  dish.countsWholePortions === false && dish.unitName
     ? snapshotDescriptionFor(dish.unitName, "")
     : "";
 
 /** A sent dish's quantity: a measured one's with its unit, "250 ml"; a counted one's bare, "2". */
 export const sentQuantityText = (dish: SentUnit, quantity: string): string =>
-  withUnit(quantity, sentUnitText(dish));
+  quantityText(quantity, sentUnit(dish));
 
 /** "{served} of {quantity} served", each with a measured dish's unit. */
 export function servedOfText(
@@ -79,29 +106,30 @@ export function countedNameText(n: string | null, name: string): string {
 export function dishQuantityText(
   name: string,
   quantity: string,
-  unitName?: Record<string, string> | null,
+  dish?: DishUnit,
+  locale?: string,
 ): string {
-  return formatNameWithQuantity(quantityText(quantity), name, unitText(unitName));
+  const { amount, unit } = readable(quantity, dish, locale);
+  return formatNameWithQuantity(amount, name, unit);
 }
 
 export function draftDishText(name: string, line: Pick<OrderLine, "product" | "quantity">): string {
-  return formatNameWithQuantity(
-    quantityText(line.quantity),
-    name,
-    soldByTheUnit(line.product) ? "" : unitName(line.product),
-  );
+  return dishQuantityText(name, line.quantity, draftUnit(line.product));
 }
 
-export function unservedDishText(dish: { dishName: string; quantity: string }): string {
-  return dishQuantityText(dish.dishName, dish.quantity);
+type NamedDish = DishUnit & { dishName: string; quantity: string };
+
+export function unservedDishText(dish: NamedDish): string {
+  return dishQuantityText(dish.dishName, dish.quantity, dish);
 }
 
-export function reopenUnservedText(
-  dishes: readonly { dishName: string; quantity: string }[],
-): string {
+/** How many dishes, in thousandths: a measured one counts as one. */
+export const dishCountThousandths = (dishes: readonly Pick<NamedDish, "quantity" | "unitName">[]) =>
+  dishes.reduce((sum, dish) => sum + dishThousandths(dish.quantity, dish.unitName, false), 0);
+
+export function reopenUnservedText(dishes: readonly NamedDish[]): string {
   if (dishes.length === 0) return t("split.unserved");
-  const single =
-    dishes.length === 1 && compareDecimal(decimal(dishes[0]!.quantity), decimal("1")) === 0;
+  const single = dishCountThousandths(dishes) === 1000;
   return fill(t(single ? "split.payment_unserved_one" : "split.payment_unserved"), {
     dishes: conjunctionList(dishes.map(unservedDishText), currentLocale()),
   });
@@ -124,82 +152,74 @@ export function serveListed(
 }
 
 export function dishLineParts(
-  line: {
+  line: DishUnit & {
     quantity: string;
-    unitName?: Record<string, string> | null;
     soldInEach?: boolean;
   },
   name: string,
 ) {
-  const unit = line.soldInEach ? "" : unitText(line.unitName);
+  const { amount, unit } = readable(line.quantity, line.soldInEach ? undefined : line);
   return {
-    quantity: formatQuantityName(quantityText(line.quantity), "", unit).trimEnd(),
+    quantity: formatQuantityName(amount, "", unit).trimEnd(),
     name,
     unit: unit !== "",
+    ownUnit: unit !== "" && line.hardwareUnit != null,
   };
 }
+
+export type DishLineParts = ReturnType<typeof dishLineParts>;
 
 export function dishLine(line: Parameters<typeof dishLineParts>[0], name: string): string {
   return `${dishLineParts(line, name).quantity} ${name}`;
 }
 
-export function kitchenExtraLabel(extra: {
-  name: string;
-  perDish?: number;
-  amount?: string;
-  unitName?: Record<string, string>;
-}): string {
+export function kitchenExtraLabel(
+  extra: DishUnit & { name: string; perDish?: number; amount?: string },
+): string {
   if (extra.amount !== undefined && extra.unitName !== undefined)
-    return dishLine({ quantity: extra.amount, unitName: extra.unitName }, extra.name);
+    return dishLine({ ...extra, quantity: extra.amount }, extra.name);
   return extra.perDish !== undefined && extra.perDish > 1
     ? formatQuantityName(String(extra.perDish), extra.name)
     : extra.name;
 }
 
 export function sentDishText(dish: SentUnit & { name: string }, quantity: string): string {
-  return dishQuantityText(
-    dish.name,
-    quantity,
-    dish.countsWholePortions === false ? dish.unitName : undefined,
-  );
+  return dishQuantityText(dish.name, quantity, sentUnit(dish));
 }
 
 export function sentExtraText(extra: Parameters<typeof kitchenExtraLabel>[0]): string {
   if (extra.amount !== undefined && extra.unitName !== undefined)
-    return dishQuantityText(extra.name, extra.amount, extra.unitName);
+    return dishQuantityText(extra.name, extra.amount, extra);
   return extra.perDish !== undefined && extra.perDish > 1
     ? dishQuantityText(extra.name, String(extra.perDish))
     : extra.name;
 }
 
-export function extraLine(extra: {
-  name: string;
-  amountPerDish?: string;
-  unitName: Record<string, string> | null;
-  soldInEach: boolean;
-  perDish: number;
-}): string {
+export function extraLine(
+  extra: DishUnit & {
+    name: string;
+    amountPerDish?: string;
+    unitName: Record<string, string> | null;
+    soldInEach: boolean;
+    perDish: number;
+  },
+): string {
   if (extra.unitName === null || extra.soldInEach)
     return kitchenExtraLabel({ name: extra.name, perDish: extra.perDish });
   return extra.amountPerDish === undefined
     ? extra.name
-    : kitchenExtraLabel({
-        name: extra.name,
-        amount: extra.amountPerDish,
-        unitName: extra.unitName,
-      });
+    : kitchenExtraLabel({ ...extra, amount: extra.amountPerDish });
 }
 
 export function storedExtraLabel(
-  extra: { name: string; quantity: string; unitName?: Record<string, string> | null | undefined },
+  extra: DishUnit & { name: string; quantity: string },
   dishQuantity: string,
 ): string {
-  const unitName = extra.unitName ?? undefined;
   const amount =
-    unitName === undefined
+    extra.unitName == null
       ? String(perDishOptionQuantity(extra.quantity, dishQuantity))
       : divideDecimal(decimal(extra.quantity), decimal(dishQuantity), QUANTITY_SCALE);
-  return dishQuantityText(extra.name, amount, unitName);
+  return dishQuantityText(extra.name, amount, extra);
 }
 
 /** Resolve live menu text against enabled languages and the configured content default. */

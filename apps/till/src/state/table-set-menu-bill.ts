@@ -12,8 +12,8 @@ import type { PartyBill } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import type { TillZoneMenu } from "../api/menu-api.js";
 import { optionNames, savedDishChoices } from "../widgets/option-snapshot.js";
-import { currentLocale } from "../i18n/t.js";
-import { lineProductName, soldByTheUnit, unitName } from "../widgets/product-name.js";
+import { draftUnit, type DishUnit } from "../widgets/dish-format.js";
+import { lineProductName } from "../widgets/product-name.js";
 import { tabLineGross } from "./adjust-target.js";
 import { draftLinePrice, panelTotal } from "./draft-layout.js";
 import { draftPlacementId, draftPlacements, menusWithCopies } from "./set-menus.js";
@@ -23,10 +23,9 @@ import type { OrderLine } from "./working-order.js";
 type Place = NonNullable<DraftPreviewLine["setMenu"]>;
 type TermsLine = { count: number; courseIds: readonly string[] };
 
-export interface BillDish {
+export interface BillDish extends DishUnit {
   name: string;
   quantity: Decimal;
-  unitName?: Record<string, string>;
   amount: Decimal;
   options: string[];
   unsent: boolean;
@@ -217,7 +216,8 @@ export function tableSetMenuBill(
     const dish = {
       name: nameOf(line),
       quantity,
-      ...(line.unitName === undefined ? {} : { unitName: line.unitName }),
+      unitName: line.unitName,
+      hardwareUnit: line.hardwareUnit,
       amount,
       place,
       unsent: false,
@@ -263,9 +263,7 @@ export function tableSetMenuBill(
       {
         name: lineProductName(line.product),
         quantity: decimal(quantity),
-        ...(!soldByTheUnit(line.product) && {
-          unitName: { [currentLocale()]: unitName(line.product) },
-        }),
+        ...draftUnit(line.product),
         amount,
         place,
         unsent: true,

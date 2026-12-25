@@ -14,6 +14,7 @@ import { staffUnitPresentation } from "@waitron/menu/src/unit-presentation.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { choiceRule, type ChoiceRuleSource } from "../state/choice-rule.js";
 import { quantityPlaces } from "../state/order-line.js";
+import { quantityText } from "./dish-format.js";
 import { extraNutrition } from "./diet-badges.js";
 import type { OfferedExtraItem, OfferedExtrasList, OfferedOptionsList } from "../api/client.js";
 
@@ -277,6 +278,7 @@ export function renderOptionChoices(props: {
 /** The amount one pick supplies, such as "1 ea", or "" for an extra that names none. */
 function extraPortion(item: OfferedExtraItem): string {
   if (item.portion === undefined || item.unit === undefined) return "";
+  if (item.unit.hardwareUnit) return quantityText(item.portion, item.unit);
   const places = Math.max(item.unit.precision, quantityPlaces(item.portion));
   const amount = formatDecimalInput(toScale(decimal(item.portion), places), currentLocale());
   const unit = staffUnitPresentation(

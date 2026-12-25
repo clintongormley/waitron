@@ -1,3 +1,4 @@
+import type { HardwareUnit } from "@waitron/shared";
 import type { InvoiceCorrectionView } from "./invoice-correction-types.js";
 import type { InvoiceDeliveryAttempt, OriginalReceiptPrint } from "./invoice-delivery-api.js";
 
@@ -20,6 +21,8 @@ export interface GiveBackLine extends GiveBackAvailability {
   descriptions: Record<string, string>;
   optionLabels?: string[];
   quantity: string;
+  unitName?: Record<string, string>;
+  hardwareUnit?: HardwareUnit;
   gross: string;
   /** A cancelled dish's line counts its priced extras' lines too, so it can exceed `gross`. */
   left: string;

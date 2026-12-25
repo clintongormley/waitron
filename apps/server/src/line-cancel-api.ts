@@ -350,7 +350,7 @@ export function mountLineCancelApi(
           free.map(({ line }) => line),
         );
         const withFree = free.map(({ line, value, cancelled }) => ({
-          ...(units.has(line.id) && { unitName: units.get(line.id)! }),
+          ...units.get(line.id),
           lineId: line.id,
           name: staffPresentationName(line),
           quantity: thousandthsToDecimal(line.quantity - cancelled),

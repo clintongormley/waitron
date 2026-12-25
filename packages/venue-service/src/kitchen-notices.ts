@@ -21,6 +21,7 @@ import {
   decimalToThousandths,
   thousandthsToDecimal,
   type Decimal,
+  type HardwareUnit,
 } from "@waitron/shared";
 import { readLinesSoldInEach } from "./operations.js";
 import "./errors.js";
@@ -41,6 +42,7 @@ export interface KitchenNotice {
   kind: KitchenNoticeKind;
   lineName: string;
   unitName: Record<string, string> | null;
+  hardwareUnit?: HardwareUnit;
   soldInEach: boolean;
   quantity: Decimal;
   note: string | null;
@@ -266,6 +268,7 @@ export async function listStationsNotices(
       kind: kitchenNotices.kind,
       lineName: kitchenNotices.lineName,
       unitName: kitchenNotices.unitName,
+      hardwareUnit: kitchenNotices.hardwareUnit,
       soldInEach: kitchenNotices.soldInEach,
       quantity: kitchenNotices.quantity,
       note: kitchenNotices.note,
@@ -329,13 +332,16 @@ export async function listStationsNotices(
     foldKey,
     orderNoteChange,
     allergyBlock,
+    hardwareUnit,
     ...row
   } of rows) {
     /* eslint-enable @typescript-eslint/no-unused-vars */
     const quantity = thousandthsToDecimal(row.quantity);
+    const code = hardwareUnit === null ? {} : { hardwareUnit };
     const dish: StationNoticeDish = {
       lineName: row.lineName,
       unitName: row.unitName,
+      ...code,
       soldInEach: row.soldInEach,
       quantity,
       note: row.note,
@@ -365,6 +371,7 @@ export async function listStationsNotices(
     }
     const created: KitchenNotice = {
       ...row,
+      ...code,
       quantity,
       ...(orderNoteChange === null ? {} : { orderNoteChange, dishes: [dish] }),
       ...(row.kind === "allergy_changed" || row.kind === "allergy_removed" ? { allergyBlock } : {}),

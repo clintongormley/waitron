@@ -1,3 +1,4 @@
+import type { HardwareUnit } from "@waitron/shared";
 import type { ListedCorrection } from "./invoice-delivery-api.js";
 import type { CancelItemRequest, CancellationContext } from "./line-cancel-types.js";
 
@@ -9,6 +10,7 @@ export interface UnservedDish {
   name: string;
   quantity: string;
   unitName?: Record<string, string>;
+  hardwareUnit?: HardwareUnit;
   context: CancellationContext;
 }
 

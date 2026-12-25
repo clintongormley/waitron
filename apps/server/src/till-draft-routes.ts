@@ -553,7 +553,7 @@ export function mountTillDraftRoutes(
             const asLine = {
               key: line.id,
               quantity: thousandthsToDecimal(line.quantity),
-              ...(units.has(line.id) && { unitName: units.get(line.id)! }),
+              ...units.get(line.id),
               makeAt: stored?.makeAt ?? null,
             };
             if (stored?.customItemKey == null) asked.push({ ...asLine, productId: line.productId });

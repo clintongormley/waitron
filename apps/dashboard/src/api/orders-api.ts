@@ -1,7 +1,11 @@
 import type { BillMoneyBalance, HistoryPayment, RefundOffer } from "@waitron/ui";
 import type { RecipientIdentifierType, RecipientIdentifier } from "@waitron/country-packs";
 import type { DashboardRequest, DownloadedFile } from "@waitron/dashboard-kit";
-import type { AllergenDeclaration as AllergenEntry, PendingDiscountView } from "@waitron/shared";
+import type {
+  AllergenDeclaration as AllergenEntry,
+  HardwareUnit,
+  PendingDiscountView,
+} from "@waitron/shared";
 import { ReportingApi } from "./reporting-api.js";
 
 export type OrderOffer = RefundOffer & { shares?: { paymentId: string; amount: string }[] };
@@ -126,6 +130,7 @@ export interface OrderDetailDto {
     variantName: string | null;
     quantity: string;
     unitName?: Record<string, string>;
+    hardwareUnit?: HardwareUnit;
     total: string;
     listUnitPrice: string | null;
     online?: true;

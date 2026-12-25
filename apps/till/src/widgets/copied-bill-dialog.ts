@@ -104,6 +104,7 @@ export class TillCopiedBillDialog extends LitElement {
     orderPreviewStyles,
     css`
       .order-preview {
+        flex: none;
         margin-bottom: var(--wt-space-2);
       }
       .order-info {

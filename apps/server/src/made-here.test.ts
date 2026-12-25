@@ -261,6 +261,7 @@ describe("device made-here stations", () => {
           descriptions: { "es-ES": "Ham" },
           quantity: 500,
           unitName: { en: "kg", es: "kg" },
+          hardwareUnit: "kg",
         },
         {
           ...extra,
@@ -276,12 +277,14 @@ describe("device made-here stations", () => {
     const items = await readMadeHereItems(suite.db, new Set([drinkId]));
     expect(items).toHaveLength(1);
     expect(items[0]!.quantity).toBe("1.000");
+    expect(items[0]).not.toHaveProperty("hardwareUnit");
     expect(items[0]!.extras).toEqual([
       {
         name: "Ham",
         quantity: "0.500",
         amountPerDish: "0.250",
         unitName: { en: "kg", es: "kg" },
+        hardwareUnit: "kg",
         soldInEach: false,
         perDish: 1,
       },

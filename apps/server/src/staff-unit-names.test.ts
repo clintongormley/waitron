@@ -47,6 +47,7 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { routeProductTo } from "./testing/zone-offers.js";
 import { printSaleReceipt } from "./till-sale.js";
 import { listStationQueue } from "./working-order-station-queue.js";
+import { listTablesWithState } from "./working-order-table-state.js";
 
 const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
@@ -127,6 +128,79 @@ async function printedReceipt(v: PartyVenue, tabId: string): Promise<string> {
   return printedLines(new Uint8Array(job!.payload!)).join("\n");
 }
 
+/** A Burger with a measured extra at one station, and a measured Flan at another, sent together. */
+async function sentWithMeasuredExtra() {
+  const v = await setupPartyVenue(suite.db);
+  const { grill, listId } = await inTx(v, async (tx) => {
+    await seedVenueSettings(tx, { defaultContentLanguage: "es", contentLanguages: ["es", "en"] });
+    const grill = (await createStation(tx, { name: "Grill" })).id;
+    const cold = (await createStation(tx, { name: "Cold" })).id;
+    await tx
+      .update(kitchenStations)
+      .set({ showsRestOfOrder: true })
+      .where(eq(kitchenStations.id, grill));
+    await routeProductTo(tx, v.productId("Burger"), grill);
+    await routeProductTo(tx, v.productId("Flan"), cold);
+    const { id } = await createUnit(tx, PORTION, "es");
+    await assignProductUnit(tx, v.productId("Flan"), id);
+    await assignProductUnit(tx, v.productId("Water"), id);
+    const [each] = await tx
+      .insert(units)
+      .values({
+        staffName: "Each",
+        staffAbbreviation: "pcs",
+        seedKey: "each",
+        name: { en: "Each" },
+        abbreviation: { en: "pcs", es: "ud" },
+        precision: 0,
+      })
+      .returning({ id: units.id });
+    await assignProductUnit(tx, v.productId("Tarta"), each!.id);
+    const list = await createExtraList(
+      tx,
+      {
+        name: "Sides",
+        minPicks: 0,
+        maxPicks: null,
+        active: true,
+        items: [
+          {
+            productId: v.productId("Water"),
+            maxQuantity: 1,
+            preselected: false,
+            price: "1.00",
+            portion: "0.5",
+          },
+          {
+            productId: v.productId("Tarta"),
+            maxQuantity: 2,
+            preselected: false,
+            price: "1.00",
+          },
+        ],
+      },
+      "es",
+    );
+    await writeProductModifiers(tx, v.productId("Burger"), [{ kind: "extras", id: list.id }]);
+    await republishMenus(tx);
+    return { grill, listId: list.id };
+  });
+  const seat = await seatWithNoAllergies(v, await v.table("3"));
+  const round = {
+    release: "fire" as const,
+    lines: [
+      {
+        menuItemId: v.item("Burger"),
+        quantity: "2",
+        extras: [{ listId, picks: [{ productId: v.productId("Water"), quantity: 1 }] }],
+      },
+      { menuItemId: v.item("Flan"), quantity: "1.5" },
+    ],
+  };
+  await inTx(v, (tx) => placeGroupedRound(tx, v.cfg, seat, round, OPERATOR));
+  return { v, grill, listId, seat, round };
+}
+
 describe("a sent dish's unit on staff screens", () => {
   it("reads in the till's language after Send, the saved language first and only the menu's languages", async () => {
     const sent = await sentPortion();
@@ -177,74 +251,7 @@ describe("a sent dish's unit on staff screens", () => {
   });
 
   it("reads measured units on staff screens and omits the bill unit for Each extras", async () => {
-    const v = await setupPartyVenue(suite.db);
-    const { grill, listId } = await inTx(v, async (tx) => {
-      await seedVenueSettings(tx, { defaultContentLanguage: "es", contentLanguages: ["es", "en"] });
-      const grill = (await createStation(tx, { name: "Grill" })).id;
-      const cold = (await createStation(tx, { name: "Cold" })).id;
-      await tx
-        .update(kitchenStations)
-        .set({ showsRestOfOrder: true })
-        .where(eq(kitchenStations.id, grill));
-      await routeProductTo(tx, v.productId("Burger"), grill);
-      await routeProductTo(tx, v.productId("Flan"), cold);
-      const { id } = await createUnit(tx, PORTION, "es");
-      await assignProductUnit(tx, v.productId("Flan"), id);
-      await assignProductUnit(tx, v.productId("Water"), id);
-      const [each] = await tx
-        .insert(units)
-        .values({
-          staffName: "Each",
-          staffAbbreviation: "pcs",
-          seedKey: "each",
-          name: { en: "Each" },
-          abbreviation: { en: "pcs", es: "ud" },
-          precision: 0,
-        })
-        .returning({ id: units.id });
-      await assignProductUnit(tx, v.productId("Tarta"), each!.id);
-      const list = await createExtraList(
-        tx,
-        {
-          name: "Sides",
-          minPicks: 0,
-          maxPicks: null,
-          active: true,
-          items: [
-            {
-              productId: v.productId("Water"),
-              maxQuantity: 1,
-              preselected: false,
-              price: "1.00",
-              portion: "0.5",
-            },
-            {
-              productId: v.productId("Tarta"),
-              maxQuantity: 2,
-              preselected: false,
-              price: "1.00",
-            },
-          ],
-        },
-        "es",
-      );
-      await writeProductModifiers(tx, v.productId("Burger"), [{ kind: "extras", id: list.id }]);
-      await republishMenus(tx);
-      return { grill, listId: list.id };
-    });
-    const seat = await seatWithNoAllergies(v, await v.table("3"));
-    const round = {
-      release: "fire" as const,
-      lines: [
-        {
-          menuItemId: v.item("Burger"),
-          quantity: "2",
-          extras: [{ listId, picks: [{ productId: v.productId("Water"), quantity: 1 }] }],
-        },
-        { menuItemId: v.item("Flan"), quantity: "1.5" },
-      ],
-    };
-    await inTx(v, (tx) => placeGroupedRound(tx, v.cfg, seat, round, OPERATOR));
+    const { v, grill, listId, seat, round } = await sentWithMeasuredExtra();
     const words = { es: "rac", en: "srv" };
     const bill = await inTx(v, (tx) => readTabLines(tx, seat.tabId));
     expect(bill.find((line) => line.name === "Water")).toMatchObject({
@@ -290,6 +297,59 @@ describe("a sent dish's unit on staff screens", () => {
     const counted = billWithEach.find((line) => line.name === "Tarta");
     expect(counted).toMatchObject({ quantity: "4.000" });
     expect(counted).not.toHaveProperty("unitName");
+  });
+
+  it.each([
+    { sold: "Waitron's kilograms", hardwareUnit: "kg" as const, code: { hardwareUnit: "kg" } },
+    { sold: "a venue's own unit named kg", hardwareUnit: null, code: {} },
+  ])("sends staff screens the code of $sold", async ({ hardwareUnit, code }) => {
+    const { v, grill, seat } = await sentWithMeasuredExtra();
+    const unitName = { es: "kg" };
+    await inTx(v, async (tx) => {
+      const measured = { unitName, hardwareUnit, soldInEach: false, countAsPortions: false };
+      await tx.update(workingOrderLines).set(measured);
+    });
+    const reads = await inTx(v, async (tx) => {
+      const [item] = (await readOrderPreviewItems(tx, [seat.tabId])).get(seat.tabId)!;
+      const current = await readCurrentOrders(tx, seat.partyId);
+      const sent = current.groups[0]!.rows.find((row) => row.name === "Burger")!;
+      const board = await readScopedPassBoard(tx, { stationIds: null, zoneIds: null });
+      const passed = board.inProgress
+        .flatMap((card) => card.items)
+        .find((row) => row.modifiers.length > 0)!;
+      const [queued] = await listStationQueue(tx, grill);
+      const cooking = queued!.items[0]!;
+      const bill = await readTabLines(tx, seat.tabId);
+      await tx.update(ticketItems).set({ state: "ready" });
+      const tables = await listTablesWithState(tx);
+      const { signals } = tables.find((table) => table.party?.id === seat.partyId)!;
+      const ready = signals.flatMap((signal) => (signal.kind === "ready" ? signal.byStation : []));
+      return {
+        preview: [item!, ...item!.extras],
+        sentRow: [sent, ...sent.extras],
+        pass: [passed, ...passed.modifiers],
+        station: [cooking, ...cooking.modifiers],
+        elsewhere: queued!.elsewhere!,
+        bill,
+        floor: ready.flatMap((at) => at.collection!.dishes),
+      };
+    });
+    const unitOf = (row: object) =>
+      Object.fromEntries(
+        Object.entries(row).filter(([key]) => key === "unitName" || key === "hardwareUnit"),
+      );
+    const unit = { unitName, ...code };
+    expect(
+      Object.fromEntries(Object.entries(reads).map(([read, rows]) => [read, rows.map(unitOf)])),
+    ).toEqual({
+      preview: [unit, unit],
+      sentRow: [unit, unit],
+      pass: [unit, unit],
+      station: [unit, unit],
+      elsewhere: [unit],
+      bill: [unit, unit, unit],
+      floor: [unit, unit],
+    });
   });
 
   it("leaves a line saved with no word for its unit as it was saved", async () => {

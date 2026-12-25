@@ -23,7 +23,7 @@ function summary(slices: SentSlice[]) {
   for (const slice of slices) {
     const { row, quantity } = slice;
     if (hasWholePortions(row)) counts.set(row.name, (counts.get(row.name) ?? 0) + portions(slice));
-    else measured.push(dishQuantityText(row.name, quantity, row.unitName));
+    else measured.push(dishQuantityText(row.name, quantity, row));
   }
   return [...counts]
     .map(([name, n]) => dishQuantityText(name, String(n)))

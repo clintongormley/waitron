@@ -8,7 +8,7 @@ import { portionGroups } from "./portion-groups.js";
 
 export type PaidDishes = Pick<
   PayLine,
-  "name" | "quantity" | "unitName" | "lineNo" | "portionKey"
+  "name" | "quantity" | "unitName" | "hardwareUnit" | "lineNo" | "portionKey"
 >[];
 export type PaidItems = { amount: string; dishes: PaidDishes; tip: string };
 
@@ -58,6 +58,7 @@ export function paidDishes(asked: PayRequest, lines: readonly PayLine[]): PaidDi
             name: line.name,
             quantity: units?.toString() ?? line.quantity,
             unitName: line.unitName,
+            hardwareUnit: line.hardwareUnit,
             lineNo: line.lineNo,
             portionKey: line.portionKey,
           },

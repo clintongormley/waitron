@@ -5,7 +5,7 @@ import {
   addDecimal,
   compareDecimal,
   decimal,
-  formatNameWithQuantity,
+  groupSummaryText,
   subtractDecimal,
   type Decimal,
 } from "@waitron/shared";
@@ -388,7 +388,7 @@ export class TableOrderServiceDialogs {
           decimal(row.cancelledQuantity ?? "0"),
         );
         const unit = Object.values(row.unitName ?? {})[0] ?? "";
-        const key = JSON.stringify([row.name, unit]);
+        const key = JSON.stringify([row.name, unit, row.hardwareUnit]);
         counts.set(key, {
           row,
           unit,
@@ -399,20 +399,14 @@ export class TableOrderServiceDialogs {
     };
     const rowsOf = group.lineIds.map((id) => byId.get(id)!);
     // The two reads can arrive separately; a stale row must not change what Fire confirms.
-    if (
-      tally(rowsOf)
-        .map(({ row, quantity, unit }) =>
-          formatNameWithQuantity(trimQuantity(quantity), row.name, unit),
-        )
-        .join(", ") !== group.summary
-    )
+    if (groupSummaryText(tally(rowsOf).map((dish) => ({ ...dish.row, ...dish }))) !== group.summary)
       return group.summary;
     // The server's summary also names the group's dishes already sent, which Fire does not send
     // again.
     const quantities = tally(rowsOf.filter(waitsForFire));
     if (quantities.length === 0) return group.summary;
     return quantities
-      .map(({ row, quantity }) => dishQuantityText(row.name, quantity, row.unitName))
+      .map(({ row, quantity }) => dishQuantityText(row.name, quantity, row))
       .join(", ");
   }
 

@@ -10,6 +10,7 @@ import type {
   AllergyMoveRead,
 } from "@waitron/module";
 import type {
+  HardwareUnit,
   BillSetMenuState,
   PendingDiscountView,
   ServedSetMenuCopy,
@@ -49,6 +50,8 @@ export interface MealEndUnservedDish {
   lineId: string;
   dishName: string;
   quantity: string;
+  unitName?: Record<string, string>;
+  hardwareUnit?: HardwareUnit;
   released: boolean;
 }
 /** The bill's ticket, for its whole total, and what it still owes. */

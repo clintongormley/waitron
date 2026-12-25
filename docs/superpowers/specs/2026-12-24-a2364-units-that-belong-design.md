@@ -1,8 +1,9 @@
 # Units that belong together: a price per kilogram, an amount in grams
 
 Status: the owner answered the one open question on 24 December 2026 at 13:01 (section 9). Pull
-requests 1 to 3 of section 8 (the saved code, Waitron's own units fixed, and paper) are built; the rest is not. Item A2364; A2356 (guests order by
-weight) waits for it.
+requests 1 to 3 of section 8 (the saved code, Waitron's own units fixed, and paper) and the first part
+of 4 (staff screens read grams) are built; the rest is not. Item A2364; A2356 (guests order by weight)
+waits for it.
 
 Drawings (never committed): `~/waitron-campaign/receipts/a2364/draw/`, named here by file. They are
 the running screens of 24 December with the change drawn on them. Where one differs from a shared
@@ -192,11 +193,19 @@ Typing in grams comes last, so nobody types grams while a screen still says kilo
 3. **Paper and invoices** read by rule 3 of section 3, through one function in `packages/shared` that also
    picks grams or kilograms, with the price per kilogram fault. The owner lands it. Built:
    [plan](../plans/2026-12-24-a-a2364-3-paper-and-invoices.md).
-4. **Every screen reads by the same function, and the till types grams:** till, kitchen screens, Order
-   details, Our order, cancel, move, extras' portions, the amount in "The menu
-   has changed" (section 4), the demo (whose weighed dishes lose
-   "(per kg)" from their customer-facing names), and the guides (English, Spanish, Catalan, Valencian,
-   Galician). If its plan passes 500 lines it splits, staff's reading first.
+4. **Staff screens read by the same function, and people type grams.** Split in three
+   ([plan](../plans/2026-12-24-a-a2364-4-screens-in-grams.md)):
+   - **Reading. Built:** the till, kitchen screens, Order details, cancel, move, extras' portions, the
+     amount in "The menu has changed" (section 4), and the guides' examples of what a screen shows
+     (English, Spanish, Catalan, Valencian, Galician). Also three places this design did not name: the
+     bill the till shows a guest, an unpaid online order in Find a bill, and Finish table's heading,
+     which counts a weighed dish as one dish.
+   - **Typing:** the till's two amount fields, an extra's Portion on the Dashboard, and the guides'
+     words on typing.
+   - **The demo,** whose weighed dishes lose "(per kg)" from their customer-facing names. It can land
+     at any time.
+
+   Our order, a guest's page, is in lane G's A2356.
 5. **Guests:** lane G's A2356 reads the code with the menu and sends kilograms, as it already does.
 
 Each gets its own plan with a `Land-check:` block.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  groupSummaryText,
   readableQuantity,
   storedFromTyped,
   typedFromStored,
@@ -73,4 +74,15 @@ describe("typing an amount", () => {
     expect(typedFromStored("200.000", "g")).toBe("200");
     expect(storedFromTyped("200.0", "g")).toBe("200");
   });
+});
+
+it("words a group's dishes: a known unit in grams, a venue's own as saved, a count bare", () => {
+  expect(
+    groupSummaryText([
+      { name: "Fish", quantity: "0.375", unit: "kg", hardwareUnit: "kg" },
+      { name: "Fish", quantity: "0.500", unit: "kg" },
+      { name: "Hake", quantity: "1.000", unit: "" },
+      { name: "Bread", quantity: "2.000", unit: "" },
+    ]),
+  ).toBe("Fish\u00a0375\u00a0g, Fish\u00a00.5\u00a0kg, Hake, Bread\u00a0×\u00a02");
 });

@@ -1,5 +1,6 @@
 import type { PendingDiscountView } from "@waitron/shared";
 import { describe, expect, it } from "vitest";
+import { line } from "../../test/bill-pay-app.js";
 import type { BillPaymentView } from "../api/payments-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import { NO_BOX_ANSWERING } from "../api/server-router.js";
@@ -805,6 +806,17 @@ describe("payLines", () => {
       },
     ]);
   });
+});
+
+it("keeps the code of Waitron's own unit on a dish to pay for", () => {
+  const ham = {
+    ...line({ name: "Ham", quantity: "0.200", unitPrecision: 3, unitPriceGross: "90.00" }),
+    unitName: { en: "kg" },
+    hardwareUnit: "kg" as const,
+  };
+  const [pay] = payLines([ham], ({ name }) => name!, undefined);
+  expect(pay).toMatchObject({ quantity: "0.2", total: "18.00", hardwareUnit: "kg" });
+  expect(pickLabel(pay!, 1)).toBe("Ham\u00a0200\u00a0g");
 });
 
 describe("A1762 Pay for items: two Croquettes, one made free", () => {

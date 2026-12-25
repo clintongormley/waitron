@@ -11,6 +11,7 @@ import {
   resetPage,
   textRects,
   tokenColour,
+  usePhoneFont,
 } from "./test-helpers.js";
 import { PASS_COLUMNS } from "../state/kitchen-columns.js";
 import type { PassBoard, PassCard, PassCardItem } from "../api/kitchen-api.js";
@@ -813,6 +814,47 @@ describe("A773 pass board widget: dishes", () => {
       passItem({ name: "Bread", qty: "0.375", unitName: { "es-ES": "kg" }, unitPrecision: 3 }),
     ]);
     expect(names(el)).toEqual(["0.375 kg Bread"]);
+  });
+
+  it("draws a dish in Waitron's kilograms in grams", async () => {
+    const el = await inProgress([
+      passItem({
+        name: "Bread",
+        qty: "0.375",
+        unitName: { "es-ES": "kg" },
+        hardwareUnit: "kg",
+        unitPrecision: 3,
+      }),
+    ]);
+    expect(names(el)).toEqual(["375 g Bread"]);
+  });
+
+  it("keeps an amount in Waitron's kilograms on one line on a medium ticket at the largest size", async () => {
+    await usePhoneFont();
+    const el = await inProgress([
+      passItem({
+        id: "ti-kg",
+        name: "SEA BASS",
+        qty: "11.375",
+        unitName: { "es-ES": "kg" },
+        hardwareUnit: "kg",
+        soldInEach: false,
+      }),
+      passItem({ id: "ti-each", name: "TOMATO BREAD" }),
+    ]);
+    el.textScale = 1.3;
+    const card = itemOf(el, "ti-kg").closest<HTMLElement>("[data-card]")!;
+    card.style.width = "400px";
+    await el.updateComplete;
+    const amount = textRects(
+      itemOf(el, "ti-kg").querySelector(".row-qty")!.firstChild!.nextSibling!,
+    );
+    const [name] = textRects(itemOf(el, "ti-kg").querySelector(".dish-name")!);
+    const [counted] = textRects(itemOf(el, "ti-each").querySelector(".dish-name")!);
+    expect(amount).toHaveLength(1);
+    expect(name!.top).toBe(amount[0]!.top);
+    expect(amount[0]!.right).toBeLessThan(name!.left);
+    expect(counted!.left).toBe(name!.left);
   });
 
   it("leaves the unit out for a dish sold in Each, and keeps it for every other unit", async () => {

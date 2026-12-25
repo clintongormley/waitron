@@ -1071,7 +1071,7 @@ dirás en voz alta cando estea listo o pedido. Comproba **Para comer aquí** ou 
 aparecen as dúas opcións. Se ao tocar **Cobra** ou **Envía** se che pregunta polas alerxias, escolle
 **Ningunha** ou **Engadir alerxias**. Indica o nome de cada comensal e os alérxenos que evita e
 selecciona os seus pratos. Se dous pratos se chaman igual, comproba a cantidade antes de marcar
-un. Por exemplo, `Peixe 0,5 kg` é medio quilo. Se a cociña pechou, retira os pratos da lista ou
+un. Por exemplo, `Peixe 500 g` é medio quilo. Se a cociña pechou, retira os pratos da lista ou
 escolle **Envía igualmente** se a cociña está de acordo. Despois toca **Cobra** ou **Envía** para continuar.
 
 Nun pedido enviado de Mostrador, escolle **⋮** → **Pecha sen cobrar**. Comproba que pratos
@@ -2105,7 +2105,7 @@ e escolle efectivo ou tarxeta. Para engadir unha propina con tarxeta a este paga
 **Introduce a propina**.
 
 En **Pratos**, comproba as opcións e os extras debaixo do nome para escoller os pratos correctos.
-As cantidades dos extras corresponden a un só prato. Podes ver `Olivas × 2` ou `Queixo 0,25 kg`
+As cantidades dos extras corresponden a un só prato. Podes ver `Olivas × 2` ou `Queixo 250 g`
 aínda que a fila inclúa varias racións. Toca unha fila para escoller todas as racións e usa **−**
 e **+** debaixo para cambiar a cantidade. Un prato vendido ao peso cóbrase enteiro. Cada menú pechado
 ten unha fila co seu prezo. Os pratos indican os suplementos e os extras de pagamento. Escolle

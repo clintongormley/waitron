@@ -254,12 +254,19 @@ describe("A803 portion grouping: sent rows", () => {
   });
 
   it.each([
-    ["kg", [["b1", "b2"]]],
-    ["lb", [["b1"], ["b2"]]],
+    ["kg", "kg", [["b1", "b2"]]],
+    ["lb", "kg", [["b1"], ["b2"]]],
+    ["kg", undefined, [["b1"], ["b2"]]],
   ] as const)(
-    "folds a kg extra with a %s extra only if their units match",
-    (secondUnit, expected) => {
-      const withExtra = (dish: string, lineNo: number, extra: string, unit: string) =>
+    "folds a kg extra coded kg with a %s extra coded %s only if their units match",
+    (secondUnit, hardwareUnit, expected) => {
+      const withExtra = (
+        dish: string,
+        lineNo: number,
+        extra: string,
+        unit: string,
+        hardwareUnit: "kg" | undefined,
+      ) =>
         slice(
           row(dish, lineNo, {
             extras: [
@@ -269,6 +276,7 @@ describe("A803 portion grouping: sent rows", () => {
                 quantity: "0.250",
                 amount: "0.250",
                 unitName: { en: unit },
+                hardwareUnit,
                 netAmount: "0.25",
                 unitPriceGross: "1.00",
                 priceQuantity: "1.000",
@@ -282,7 +290,13 @@ describe("A803 portion grouping: sent rows", () => {
         cheese("c2", 2, { quantity: "0.250" }),
       ];
       expect(
-        group([withExtra("b1", 1, "c1", "kg"), withExtra("b2", 2, "c2", secondUnit)], bill),
+        group(
+          [
+            withExtra("b1", 1, "c1", "kg", "kg"),
+            withExtra("b2", 2, "c2", secondUnit, hardwareUnit),
+          ],
+          bill,
+        ),
       ).toEqual(expected);
     },
   );

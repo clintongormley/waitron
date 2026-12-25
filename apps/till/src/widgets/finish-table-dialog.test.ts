@@ -775,6 +775,23 @@ it("keeps the unit on one litre of unserved water", async () => {
   expect(root(el).querySelector(".name")!.textContent).toBe("Water\u00a01\u00a0l");
 });
 
+it("counts a weighed unserved dish as one dish in the heading", async () => {
+  const ham = {
+    ...water(),
+    name: "Ham",
+    quantity: "0.200",
+    unitName: { en: "kg" },
+    hardwareUnit: "kg" as const,
+  };
+  const el = await mount({ dishes: [ham, dish("flan")] });
+  const sheet = root(el).querySelector("wt-step-sheet")!;
+  expect(sheet.nameDetail).toBe("2 dishes not served");
+  expect(root(el).querySelector(".name")!.textContent).toBe("Ham\u00a0200\u00a0g");
+  el.dishes = [ham];
+  await el.updateComplete;
+  expect(sheet.nameDetail).toBe("1 dish not served");
+});
+
 it("localises the unserved total and dish quantity in Spanish", async () => {
   setLocale("es-ES");
   const el = await mount({ dishes: [{ ...dish("flan"), quantity: "0.500" }] });

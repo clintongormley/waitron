@@ -472,7 +472,7 @@ it("a weighed dish and a set-menu dish get Options and Note but no stepper", asy
     expect(controls(el, index)!.querySelector("[data-draft-open-remove]")).not.toBeNull();
     expect(stepper(el, index)).toBeNull();
     const facts = controls(el, index)!.querySelector<WtDishFacts>("wt-dish-facts")!;
-    expect(facts.heading).toBe(index === 0 ? `${ham.name}\u00a00.25\u00a0kg` : "Flan");
+    expect(facts.heading).toBe(index === 0 ? `${ham.name}\u00a0250\u00a0g` : "Flan");
     expect(options(el, index)).not.toBeNull();
     expect(note(el, index)).not.toBeNull();
     await closeDishSheet(el, index);
