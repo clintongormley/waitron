@@ -162,7 +162,7 @@ describe("A773 requested lifecycle: cancel", () => {
       expect(printed.map((job) => job.printerId)).toEqual([venue.printerId]);
       const lines = printedLines(printed[0]!.payload);
       expect(lines).toContain(`*** ${kitchenTicketWords("es").holdCancelled} ***`);
-      expect(lines.join("\n")).toContain("2 × PIZZA");
+      expect(lines.join("\n")).toContain("PIZZA × 2");
       const [group] = await inTx(venue, (tx) =>
         tx.select().from(orderGroups).where(eq(orderGroups.id, order.parent.groupId!)),
       );
@@ -241,8 +241,8 @@ describe("A773 requested lifecycle: cancel", () => {
         `*** ${words.holdCancelled} ***`,
         ...header,
         groupLine,
-        "3 × PIZZA",
-        "  + 2 × OLIV",
+        "PIZZA × 3",
+        "  + OLIV × 2",
         "",
       ]);
       await pay(order);
@@ -301,7 +301,7 @@ describe("A773 requested lifecycle: cancel", () => {
     expect(printed.map((job) => job.printerId)).toEqual([venue.printerId]);
     const lines = printedLines(printed[0]!.payload);
     expect(lines).toContain(`*** ${kitchenTicketWords("es").holdCancelled} ***`);
-    expect(lines.join("\n")).toContain("2 × PIZZA");
+    expect(lines.join("\n")).toContain("PIZZA × 2");
     expect(await notices(held)).toMatchObject([{ kind: "void", quantity: "2.000" }]);
   });
 });

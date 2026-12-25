@@ -207,18 +207,18 @@ describe("A773 waiter request: send", () => {
         pass: await jobsAt(tx, venue.printers.pass),
         kitchen: await jobsAt(tx, venue.printers.kitchen),
       }).toEqual({
-        grill: ["Grill\n\nOrder 2\n13:00\n1 × BURG\n"],
-        pass: ["Grill\n\nOrder 2\n13:00\n1 × BURG\n"],
-        kitchen: ["Kitchen\n\nOrder 2\n13:00\n1 × SALAD\n"],
+        grill: ["Grill\n\nOrder 2\n13:00\nBURG × 1\n"],
+        pass: ["Grill\n\nOrder 2\n13:00\nBURG × 1\n"],
+        kitchen: ["Kitchen\n\nOrder 2\n13:00\nSALAD × 1\n"],
       });
       expect({
         grill: await payloadHashes(tx, venue.printers.grill),
         pass: await payloadHashes(tx, venue.printers.pass),
         kitchen: await payloadHashes(tx, venue.printers.kitchen),
       }).toEqual({
-        grill: ["15ca4eb02ef25df412d6863ef05b9d5ee7dce35160ec23a2e3a7eb7160aa6445"],
-        pass: ["15ca4eb02ef25df412d6863ef05b9d5ee7dce35160ec23a2e3a7eb7160aa6445"],
-        kitchen: ["f7ec2e0ff1052954c96bf134a997df451b78203d2db3c0b412895e27dc0d94a3"],
+        grill: ["9d55d0e4fe8402a146a0457766341e9255c7d9570c4fb5f7e74fbebf471f2790"],
+        pass: ["9d55d0e4fe8402a146a0457766341e9255c7d9570c4fb5f7e74fbebf471f2790"],
+        kitchen: ["63befb07b4ab0967bfd6ce9ab8d68e4415232065a1b070d687382a0fda13ad22"],
       });
     });
   });

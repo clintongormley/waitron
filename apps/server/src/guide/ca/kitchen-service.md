@@ -27,7 +27,7 @@ A les pantalles de cuina, inclosa **Prepara ara**, les quantitats dels extres qu
 són per ració. Si sota **2 × Croqueta** veus **2 × Llima** i **0,25 kg Formatge**, en total
 necessites quatre llimes i mig quilo de formatge.
 
-La previsualització del Taulell també mostra els extres per ració. La quantitat va després del nom,
+La previsualització del Taulell i els tiquets impresos de la cuina també mostren els extres per ració. La quantitat va després del nom,
 com a **Llima × 2**.
 
 ## Torna a enviar una comanda del taulell si se’n perd la resposta {#counter-send-retry}

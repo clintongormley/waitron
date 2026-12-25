@@ -47,9 +47,11 @@ export async function clockDayAfter(
   return clockAt(Date.parse(receipt!.issuedAt) + 30 * 3600_000);
 }
 
+/** The day close of the day after the bill's, run a minute into that day, or `at` when given. */
 export function closeBillOnNextDay(
   venue: Pick<BillVenue, "db" | "backend" | "cfg">,
   billId: string,
+  at?: Date,
 ) {
   return withTransaction(venue.db, async (tx) => {
     const [{ openedAt }] = await tx
@@ -59,7 +61,7 @@ export function closeBillOnNextDay(
     const venueClock = await readVenueClock(tx);
     const day = businessDayAt(venueClock, new Date(openedAt!));
     const dayStartedAt = new Date(businessDayBounds(venueClock, day).endAt);
-    const clock = clockAt(dayStartedAt.getTime() + 60_000);
+    const clock = clockAt(at?.getTime() ?? dayStartedAt.getTime() + 60_000);
     const outcome = await issueBillAtClose(
       tx,
       { db: venue.db, backend: venue.backend, clock, admission: testTradingAdmission() },

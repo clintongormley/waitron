@@ -33,6 +33,8 @@ export interface DishSources {
   allergy: PartyAllergyRead["snapshot"] | null;
   setMenus?: BillSetMenuState;
   discounts: readonly PendingDiscountView[];
+  /** Leaves out a dish cancelled at no charge. */
+  freedLeftOut?: boolean;
 }
 
 export function sameSources(a: DishSources, b: DishSources): boolean {
@@ -41,7 +43,8 @@ export function sameSources(a: DishSources, b: DishSources): boolean {
     a.balance === b.balance &&
     a.allergy === b.allergy &&
     a.setMenus === b.setMenus &&
-    a.discounts === b.discounts
+    a.discounts === b.discounts &&
+    a.freedLeftOut === b.freedLeftOut
   );
 }
 

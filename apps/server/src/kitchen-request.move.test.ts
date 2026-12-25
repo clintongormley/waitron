@@ -295,7 +295,7 @@ describe("A773 requested lifecycle: station move", () => {
       const added = (await slips(tx, venue.printers.bar)).slice(counts.bar);
       expect(added).toHaveLength(1);
       expect(added[0]).toContain("From Kitchen");
-      expect(added[0]).toContain("1 × BURG");
+      expect(added[0]).toContain("BURG × 1");
       expect(added[0]).not.toContain("HOLD");
     });
   });
@@ -324,7 +324,7 @@ describe("A773 requested lifecycle: station move", () => {
       const added = (await slips(tx, venue.printers.kitchen)).slice(counts.kitchen);
       expect(added).toHaveLength(1);
       expect(added[0]).toContain("From Grill");
-      expect(added[0]).toContain("1 × BURG");
+      expect(added[0]).toContain("BURG × 1");
     });
   });
 
@@ -363,7 +363,7 @@ describe("A773 requested lifecycle: station move", () => {
       const added = (await slips(tx, venue.printers.kitchen)).slice(counts.kitchen);
       expect(added).toHaveLength(1);
       expect(added[0]).toContain("From Grill");
-      expect(added[0]).toContain("1 × BURG");
+      expect(added[0]).toContain("BURG × 1");
       expect(added[0]).not.toContain("HOLD");
     });
   });

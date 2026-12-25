@@ -148,3 +148,9 @@ it("returns control within thirty seconds but can still recover the same order o
   expect(await orders.sendTableOrder()).toEqual(accepted);
   expect(post.mock.calls.at(-1)![1]!.body).toBe(post.mock.calls[0]![1]!.body);
 });
+
+it("sends nothing on a retry with no order waiting", async () => {
+  const post = vi.spyOn(window, "fetch").mockResolvedValue(Response.json(accepted));
+  expect(await orders.sendTableOrder("retry")).toBeNull();
+  expect(post).not.toHaveBeenCalled();
+});

@@ -118,7 +118,8 @@ export function mountManagementAccountRoutes(
     }),
   );
 
-  // Past the rate limit, the answer is 202 whether or not the address has an account.
+  // The answer never says whether the address has an account. A box that cannot send email refuses
+  // before reading the address's reset attempts.
   app.post("/management-api/password-reset", (c) =>
     run(c, log, async () => {
       await deps.assertAccountMailPrimary?.();
@@ -126,6 +127,8 @@ export function mountManagementAccountRoutes(
       passwordResetRateLimiter.check(
         typeof body.email === "string" ? body.email.trim().toLowerCase() : "invalid-email",
       );
+      if (((await deps.accountMailMode?.(deps.db)) ?? "unconfigured") === "unconfigured")
+        throw new AppError("account_action.delivery_unavailable", {});
       if (typeof body.email === "string") {
         await assertPasswordResetAttemptAvailable(deps.db, body.email);
         if (!acceptPasswordReset(body.email)) return c.body(null, 202);

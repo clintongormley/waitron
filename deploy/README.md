@@ -752,7 +752,7 @@ take it through the trust step, then reopen the dashboard or till. Neither form 
 a branch install pinned an image there, the box comes back on that same image. Only the data in the
 volumes is wiped, and that includes the venue's databases, because they live in the `state` volume.
 
-After a reset during an unfinished first setup, the clock check and setup’s 90–150 second wait still apply (outside the preproduction
+After a reset during an unfinished first setup, the clock check and setup’s 90–150 second wait, counted from when the setup page was last opened, still apply (outside the preproduction
 throwaway, a new name is the current UTC minute, taken only after the box's internet time service says it
 is synchronised, or a clock on another machine agrees with the box's within 30 seconds and the
 person on the setup page confirms both times or sets the box's clock from it with **This device**), unless the box and the machine that confirms its clock are wrong

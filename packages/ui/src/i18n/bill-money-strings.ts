@@ -20,6 +20,8 @@ export function billMoneyWords(locale: string) {
         "give_back.terminal_record": "Registrar la devolución",
         "bill_pay.method_booking": "Pago de la reserva",
         "bill_pay.refund_failed_row": "No se completó",
+        "paid.title": "Pagado",
+        "bill_pay.stop_requested": "Cancelación solicitada. Comprobando el cobro…",
         "bill_pay.online_pending": "Pago en línea en curso",
         "bill_pay.drawer_failed": "El cajón no se abrió",
         "bill_pay.refund_waiting": "Esperando al proveedor de pagos",
@@ -53,6 +55,7 @@ export function billMoneyWords(locale: string) {
         "give_back.how": "Cómo devolver",
         "give_back.method_limit": "hasta {amount}",
       };
+    case "ca":
     case "ca-ES-valencia":
     case "ca-ES":
       return {
@@ -76,6 +79,9 @@ export function billMoneyWords(locale: string) {
         "give_back.terminal_record": "Registra la devolució",
         "bill_pay.method_booking": "Pagament de la reserva",
         "bill_pay.refund_failed_row": "No s’ha completat",
+        "paid.title": "Cobrat",
+        "bill_pay.stop_requested":
+          "S’ha demanat aturar el cobrament. S’està comprovant el pagament…",
         "bill_pay.online_pending": "Pagament en línia en curs",
         "bill_pay.drawer_failed": "El calaix no s’ha obert",
         "bill_pay.refund_waiting": "Pendent de resposta del proveïdor de la targeta",
@@ -121,6 +127,7 @@ export function billMoneyWords(locale: string) {
             }
           : {}),
       };
+    case "gl":
     case "gl-ES":
       return {
         "give_back.terminal_done": "Devolvín {amount} no outro datáfono",
@@ -141,6 +148,8 @@ export function billMoneyWords(locale: string) {
         "give_back.terminal_required": "Confirma que devolviches o importe no outro datáfono.",
         "bill_pay.method_booking": "Pagamento da reserva",
         "bill_pay.refund_failed_row": "Non se completou",
+        "paid.title": "Pagado",
+        "bill_pay.stop_requested": "Solicitouse a cancelación. Comprobando o pagamento…",
         "bill_pay.online_pending": "Pagamento en liña en curso",
         "bill_pay.drawer_failed": "O caixón non abriu",
         "bill_pay.refund_waiting": "Á espera do provedor de tarxetas",
@@ -193,6 +202,8 @@ export function billMoneyWords(locale: string) {
         "give_back.terminal_record": "Record the refund",
         "bill_pay.method_booking": "Booking payment",
         "bill_pay.refund_failed_row": "Did not go through",
+        "paid.title": "Paid",
+        "bill_pay.stop_requested": "Stop requested. Checking the payment…",
         "bill_pay.online_pending": "Being paid online",
         "bill_pay.drawer_failed": "Drawer didn’t open",
         "bill_pay.refund_waiting": "Waiting for the card provider",

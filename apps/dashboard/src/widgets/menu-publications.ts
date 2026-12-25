@@ -352,8 +352,8 @@ export class MenuPublicationsPanel extends LitElement {
     void this.#load();
   }
 
-  retryConnectionRead(): Promise<void> | undefined {
-    if (isUnreachableReadError(this.readError?.error)) return this.#load();
+  retryFailedRead(): Promise<void> | undefined {
+    if (this.readError) return this.#load();
   }
 
   async #load(): Promise<void> {

@@ -274,3 +274,5 @@ export {
 export { MAIL_SETTINGS, saveSmtpSettings, type MailDocument } from "./mail-settings.js";
 
 export { stageBrowserBackupKey } from "./staged-backup-key-file.js";
+
+export { createNameWait, type NameWait } from "./name-wait.js";

@@ -1170,7 +1170,7 @@ it.each([
   f.at(at(box), 0);
   expect(await f.run(setup)).toEqual({ status: "waiting", targetMs: at(target), remainingMs });
 });
-it("every setup wait over a minute of box readings lies in (90 000, 150 000]", async () => {
+it("every setup wait with no page opening known lies in (90 000, 150 000]", async () => {
   for (let index = 0; index < 600; index++) {
     const f = fixture();
     const box = at("2026-10-24T09:00:00Z") + index * 100 + (index % 7);
@@ -1345,4 +1345,306 @@ it("a new pick a minute after a recorded pick writes one wait the spy sees", asy
     binding: other,
     targetMs: at("2026-10-24T09:05:00Z"),
   });
+});
+
+const eachSecond = Array.from({ length: 60 }, (_, second) => instant + second * 1000);
+/** How far one box is ahead of the true time and another behind it; 45 seconds is the furthest a
+ * box can be when the device confirming it is itself 15 seconds out. */
+const skews = [0, 30_000, -30_000, 45_000, -45_000];
+
+/** A box with one page, `off` ahead of the true time. Every time given or answered is a true one. */
+function pagedBox(action: "setup" | "restore" | "conflict-switch", off = 0) {
+  const f = fixture();
+  let t = 0;
+  let opened: number | undefined;
+  let beforeWrite: (() => void) | undefined;
+  const create = () =>
+    createHourSelection({
+      withState: (event, run) =>
+        f.store(event, (state) =>
+          run({
+            ...state,
+            async replace(next, kind) {
+              const act = beforeWrite;
+              beforeWrite = undefined;
+              act?.();
+              await state.replace(next, kind);
+            },
+          }),
+        ),
+      read: async () => f.facts,
+      monotonicNow: () => t,
+      setupWaitedMs: () => (opened === undefined ? undefined : t - opened),
+    });
+  let engine = create();
+  const event = { ...binding, action };
+  /** The box's clock reads `drift` ms further ahead than its steady clock would have it. */
+  const read = (at: number, drift: number) => {
+    t = at;
+    f.at(at + off + drift, at, at + Math.sign(off) * Math.max(0, Math.abs(off) - 30_000));
+  };
+  const ask = async (at: number, drift = 0) => {
+    read(at, drift);
+    return withOperationAuthority(event, "administrator", (authority) =>
+      engine.select({ binding: event, authority, comparisonId: "comparison", confirmed: true }),
+    );
+  };
+  return {
+    ask,
+    open(at: number) {
+      opened = at;
+    },
+    /** The page is opened at `at` while the next write is awaited, which ends 5 ms later. */
+    openDuringNextWrite(at: number) {
+      beforeWrite = () => {
+        opened = at;
+        t = at + 5;
+      };
+    },
+    failNextWrite() {
+      beforeWrite = () => {
+        throw new Error("write failed");
+      };
+    },
+    /** A new server process, which knows of no opening. */
+    restart() {
+      opened = undefined;
+      engine = create();
+    },
+    preview(at: number) {
+      read(at, 0);
+      return withOperationAuthority(event, "administrator", (authority) =>
+        engine.preview({ binding: event, authority }),
+      );
+    },
+    /** Presses, waits as long as each countdown says, and answers the code and when it came. */
+    async press(at: number) {
+      for (let when = at; ;) {
+        const answer = await ask(when);
+        if (answer.status === "selected")
+          return { code: answer.identity, at: when, waited: (when - at) / 1000 };
+        if (answer.status !== "waiting") throw new Error(answer.status);
+        when += answer.remainingMs;
+      }
+    },
+  };
+}
+
+/** Counts the cases, over every starting second, in which `run` answers one code twice. */
+async function repeats<Case>(
+  cases: readonly Case[],
+  run: (at: number, each: Case) => Promise<[string, string]>,
+) {
+  let same = 0;
+  for (const at of eachSecond)
+    for (const each of cases) {
+      const [first, next] = await run(at, each);
+      if (first === next) same++;
+    }
+  return same;
+}
+
+it.each([
+  ["setup", 0, 91, 150],
+  ["setup", 60, 31, 90],
+  ["setup", 90, 1, 60],
+  ["setup", 120, 0, 30],
+  ["setup", 150, 0, 0],
+  ["restore", 600, 91, 150],
+  ["conflict-switch", 600, 91, 150],
+] as const)(
+  "a %s pressed %s seconds after the page opened waits %i to %i seconds",
+  async (action, open, least, most) => {
+    const waits: number[] = [];
+    for (const at of eachSecond) {
+      const box = pagedBox(action);
+      box.open(at - open * 1000);
+      waits.push((await box.press(at)).waited);
+    }
+    expect([Math.min(...waits), Math.max(...waits)]).toEqual([least, most]);
+  },
+);
+
+it.each(skews)(
+  "a countdown taken up after a reload never takes the code another box got since, clocks %i ms wrong",
+  async (off) => {
+    const presses = [0, 15, 30, 45, 60, 75, 90, 120, 150, 180, 210, 240];
+    const cases = presses.flatMap((press) => [1, 5, 20, 40, 59].map((carry) => ({ press, carry })));
+    expect(
+      await repeats(cases, async (at, { press, carry }) => {
+        const a = pagedBox("setup", off);
+        const b = pagedBox("setup", -off);
+        a.open(at - 200_000);
+        b.open(at - 20_000);
+        await b.ask(at);
+        const first = await a.press(at + press * 1000);
+        const again = first.at + carry * 1000;
+        b.open(again);
+        return [first.code, (await b.press(again)).code];
+      }),
+    ).toBe(0);
+  },
+);
+
+/** Box B's page stays open since before box A got its code, `after` seconds before B's press. */
+const notReloaded = (
+  first: "setup" | "restore",
+  off: number,
+  after: readonly number[],
+  countdown = false,
+) =>
+  repeats(after, async (at, seconds) => {
+    const a = pagedBox(first, off);
+    const b = pagedBox("setup", -off);
+    a.open(at - 200_000);
+    b.open(at - (countdown ? 20_000 : 200_000));
+    if (countdown) await b.ask(at);
+    const got = await a.press(at);
+    return [got.code, (await b.press(got.at + seconds * 1000)).code];
+  });
+
+it.each(skews)(
+  "three minutes after another box got its code, a page never reloaded takes another code, clocks %i ms wrong",
+  async (off) => {
+    const after = [180, 200, 240, 300];
+    expect(await notReloaded("setup", off, after)).toBe(0);
+    expect(await notReloaded("setup", off, after, true)).toBe(0);
+    expect(await notReloaded("restore", off, after)).toBe(0);
+  },
+);
+
+it("two minutes are too few for a page never reloaded once clocks are 45 seconds wrong", async () => {
+  expect(await notReloaded("restore", 45_000, [120])).toBeGreaterThan(0);
+});
+
+/** Two attempts on one box, whose clock was corrected between them, the first code forgotten. */
+const secondTry = (
+  first: "setup" | "restore",
+  second: "setup" | "restore",
+  opening: "none" | "at the first code" | "before both",
+  off: number,
+) =>
+  repeats([0, 1, 5, 20, 30, 45, 60, 90, 120, 150, 180], async (at, seconds) => {
+    const a = pagedBox(first, off);
+    a.open(at - 200_000);
+    const got = await a.press(at);
+    const b = pagedBox(second, -off);
+    if (opening !== "none") b.open(opening === "before both" ? at - 200_000 : got.at);
+    return [got.code, (await b.press(got.at + seconds * 1000)).code];
+  });
+
+it.each([
+  ["setup", "setup", "none"],
+  ["setup", "setup", "at the first code"],
+  ["setup", "restore", "before both"],
+  ["restore", "setup", "at the first code"],
+] as const)(
+  "a %s whose code was forgotten, then a %s with the page opened %s, never repeats that code",
+  async (first, second, opening) => {
+    for (const off of skews)
+      expect(await secondTry(first, second, opening, off), `${off} ms`).toBe(0);
+  },
+);
+
+it("a code forgotten without restarting the count can be repeated", async () => {
+  expect(await secondTry("setup", "setup", "before both", 0)).toBeGreaterThan(0);
+});
+
+const MINUTE = 60_000;
+/** A setup whose countdown, saved at `instant`, ends a minute later: an opening 1 ms later would
+ * have ended it two minutes later. */
+async function savedCountdown() {
+  const box = pagedBox("setup");
+  box.open(instant - 30_001);
+  expect(await box.ask(instant)).toMatchObject({ targetMs: instant + MINUTE });
+  return box;
+}
+
+it.each([2, -2])(
+  "a countdown keeps its end while the page is not opened again, the box's clock drifting %i ms",
+  async (drift) => {
+    const box = await savedCountdown();
+    for (const seconds of [1, 30, 59])
+      expect(await box.ask(instant + seconds * 1000, drift)).toMatchObject({
+        status: "waiting",
+        targetMs: instant + MINUTE,
+      });
+    expect(await box.ask(instant + MINUTE + 2, drift)).toMatchObject({ status: "selected" });
+  },
+);
+
+it.each([0, 2, -2])(
+  "an opening after a countdown was saved moves its end once, the box's clock drifting %i ms",
+  async (drift) => {
+    const box = await savedCountdown();
+    await box.ask(instant + 5_000, drift);
+    box.open(instant + 29_999);
+    for (const seconds of [40, 50, 100])
+      expect(await box.ask(instant + seconds * 1000, drift)).toMatchObject({
+        status: "waiting",
+        targetMs: instant + 2 * MINUTE + (drift === 2 ? MINUTE : 0),
+      });
+  },
+);
+
+it.each<[string, (box: Awaited<ReturnType<typeof savedCountdown>>) => Promise<unknown> | void]>([
+  ["at the very reading the countdown was saved at", (box) => box.open(instant)],
+  [
+    "after a restart",
+    (box) => {
+      box.restart();
+      box.open(instant + 10_000);
+    },
+  ],
+  [
+    "after a restart, then a preview",
+    async (box) => {
+      box.restart();
+      box.open(instant + 10_000);
+      expect(await box.preview(instant + 11_000)).toMatchObject({ targetMs: instant + MINUTE });
+    },
+  ],
+  [
+    "then a preview, with no restart",
+    async (box) => {
+      box.open(instant + 10_000);
+      expect(await box.preview(instant + 11_000)).toMatchObject({ targetMs: instant + MINUTE });
+    },
+  ],
+  [
+    "then a press whose write failed",
+    async (box) => {
+      box.open(instant + 10_000);
+      box.failNextWrite();
+      await expect(box.ask(instant + 11_000)).rejects.toThrow("write failed");
+    },
+  ],
+])("an opening %s still moves a saved countdown's end", async (_name, then) => {
+  const box = await savedCountdown();
+  await then(box);
+  expect(await box.ask(instant + 20_000)).toMatchObject({
+    status: "waiting",
+    targetMs: instant + 2 * MINUTE,
+  });
+});
+
+it.each([
+  ["the page was opened again before it", true],
+  ["the page was not opened again", false],
+])("a restart starts a saved countdown again when %s", async (_name, reopened) => {
+  const box = await savedCountdown();
+  if (reopened) box.open(instant + 10_000);
+  box.restart();
+  expect(await box.ask(instant + 20_000)).toMatchObject({
+    status: "waiting",
+    targetMs: instant + 2 * MINUTE,
+  });
+});
+
+it("an opening while a countdown is being saved moves its end at the next press", async () => {
+  const box = pagedBox("setup");
+  box.open(instant - 30_001);
+  box.openDuringNextWrite(instant + 10);
+  expect(await box.ask(instant)).toMatchObject({ targetMs: instant + MINUTE });
+  expect(await box.ask(instant + 20_000)).toMatchObject({ targetMs: instant + 2 * MINUTE });
 });

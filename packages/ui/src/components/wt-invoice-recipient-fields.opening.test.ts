@@ -271,6 +271,10 @@ it.each([
   ["", "legalName", {}, false],
   ["Refused", "unknown", {}, false],
   ["Refused", "legalName", {}, true],
+  ["Refused", "taxId", {}, true],
+  ["Refused", "identifierType", {}, true],
+  ["Refused", "address", {}, true],
+  ["Refused", "countryCode", {}, true],
   ["Refused", "identifierCountryCode", {}, false],
   ["Refused", "identifierCountryCode", { identifierType: "passport" }, true],
   ["Refused", "printer", {}, true],
@@ -292,21 +296,6 @@ it("shows no send refusal when no send choice is offered", async () => {
 });
 
 it.each([
-  [
-    "taxId",
-    { identifierType: "passport", identifierCountryCode: "FR", taxId: "X".repeat(21) },
-    labels.documentNumberInvalid,
-  ],
-  [
-    "identifierType",
-    { identifierType: "vat-number", identifierCountryCode: "ES", taxId: "X1" },
-    labels.documentTypeInvalid,
-  ],
-  [
-    "identifierCountryCode",
-    { identifierType: "passport", taxId: "X1" },
-    labels.documentCountryRequired,
-  ],
   ["identifierCountryCode", { identifierType: "passport" }, labels.documentCountryRequired],
   ["locality", { locality: "Madrid, Centro" }, labels.localityComma],
   ["province", { province: "Balears, Illes" }, labels.provinceComma],
@@ -405,4 +394,176 @@ it.each(["taxId", "legalName", "address", "postalCode", "locality", "province", 
 it("shows the opener's note under the send choice", async () => {
   const el = await mount({ emailNote: "Email needs the box online." });
   expect(el.querySelector("[data-email-note]")?.textContent).toBe("Email needs the box online.");
+});
+
+const PASSPORT: InvoiceRecipient = {
+  ...SAVED,
+  taxId: "B12345674",
+  identifierType: "passport",
+  identifierCountryCode: "FR",
+};
+
+it("treats a document number as typed, so another case is another number", async () => {
+  const el = await mount({ recipient: PASSPORT });
+  await edit(el, "legalName", "  Customer  ");
+  expect(el.changed).toBe(false);
+  await edit(el, "taxId", "b12345674");
+  expect(el.changed).toBe(true);
+  expect(el.check()?.recipient).toEqual({ ...PASSPORT, taxId: "b12345674" });
+});
+
+it("starts a document with no issuing country for a customer saved by tax number", async () => {
+  const el = await mount({ recipient: SAVED });
+  await edit(el, "identifierType", "passport");
+  expect(value(el, "identifierCountryCode")).toBe("");
+});
+
+it("empties the opened email while the document's issuing country is another", async () => {
+  const el = await mount({
+    recipient: PASSPORT,
+    emailOffered: true,
+    send: { by: "email", address: "ana@example.com" },
+  });
+  await edit(el, "identifierCountryCode", "DE");
+  expect(value(el, "email")).toBe("");
+  await edit(el, "identifierCountryCode", "FR");
+  expect(value(el, "email")).toBe("ana@example.com");
+});
+
+it("empties the opened email while a document replaces the tax number, and brings it back after", async () => {
+  const el = await mount({
+    recipient: SAVED,
+    emailOffered: true,
+    send: { by: "email", address: "ana@example.com" },
+  });
+  await edit(el, "identifierType", "passport");
+  expect(value(el, "email")).toBe("");
+  await edit(el, "identifierCountryCode", "FR");
+  await edit(el, "identifierType", "tax-number");
+  expect(value(el, "email")).toBe("ana@example.com");
+});
+
+it("keeps an email the opener gave with no customer when the tax number is typed", async () => {
+  const el = await mount({
+    emailOffered: true,
+    send: { by: "email", address: "ana@example.com" },
+  });
+  await edit(el, "taxId", "B12345674");
+  expect(value(el, "email")).toBe("ana@example.com");
+});
+
+it("keeps a saved choice that is no known email when another recipient is typed", async () => {
+  const el = await mount({
+    recipient: SAVED,
+    unconfirmedLabel: "Saved choice: A4",
+    send: { by: "saved" },
+    startPrinter: "office",
+  });
+  await edit(el, "taxId", "12345678Z");
+  expect(value(el, "printer")).toBe("saved");
+});
+
+it("stays on Email it, chosen over the saved choice, when another recipient is typed", async () => {
+  const el = await mount({
+    recipient: SAVED,
+    emailOffered: true,
+    emailAddress: "ana@example.com",
+    unconfirmedLabel: "Saved choice: email",
+    send: { by: "saved" },
+  });
+  await edit(el, "delivery", "email");
+  await edit(el, "taxId", "12345678Z");
+  expect(value(el, "delivery")).toBe("email");
+  expect(value(el, "email")).toBe("");
+});
+
+it("goes from an opened email to receipt paper, and from an opened printer back to that printer", async () => {
+  const byEmail = await mount({
+    emailOffered: true,
+    send: { by: "email", address: "ana@example.com" },
+  });
+  await edit(byEmail, "delivery", "print");
+  expect(value(byEmail, "printer")).toBe("receipt");
+  cleanup();
+  const byPrinter = await mount({ emailOffered: true, send: { by: "print", printer: "office" } });
+  await edit(byPrinter, "delivery", "email");
+  await edit(byPrinter, "delivery", "print");
+  expect(value(byPrinter, "printer")).toBe("office");
+});
+
+it("keeps the way of sending while the opener hides the choice and shows it again", async () => {
+  const el = await mount({ emailOffered: true });
+  await edit(el, "delivery", "email");
+  await edit(el, "email", "ana@example.com");
+  el.offerSend = false;
+  await el.updateComplete;
+  expect(el.chosenSend).toBeUndefined();
+  el.offerSend = true;
+  await el.updateComplete;
+  expect(el.chosenSend).toEqual({ by: "email", address: "ana@example.com" });
+});
+
+it("tells the opener when a discard puts the opened values back", async () => {
+  const coordinator = createLeaveCoordinator(async () => "discard", window);
+  onTestFinished(() => coordinator.dispose());
+  const el = await mount({ recipient: SAVED }, coordinator);
+  await edit(el, "legalName", "Other");
+  const changes = vi.fn(() => el.changed);
+  el.addEventListener("wt-invoice-recipient-change", changes);
+  await el.beforeLeave!("escape");
+  expect(changes).toHaveReturnedWith(false);
+});
+
+it("keeps what was typed when taken off the page and put back, and tells the opener", async () => {
+  const el = await mount({ recipient: SAVED });
+  await edit(el, "legalName", "Other");
+  const parent = el.parentElement!;
+  el.remove();
+  await el.updateComplete;
+  expect(el.changed).toBe(false);
+  const changes = vi.fn(() => el.changed);
+  el.addEventListener("wt-invoice-recipient-change", changes);
+  parent.appendChild(el);
+  await el.updateComplete;
+  expect(value(el, "legalName")).toBe("Other");
+  expect(changes).toHaveReturnedWith(true);
+});
+
+it("still compares with the saved values after a save when put back on the page", async () => {
+  const el = await mount({ recipient: SAVED });
+  await edit(el, "legalName", "Other");
+  el.check();
+  expect(el.commit()()).toBe(true);
+  const parent = el.parentElement!;
+  el.remove();
+  parent.appendChild(el);
+  await el.updateComplete;
+  expect(el.changed).toBe(false);
+  await edit(el, "legalName", "Customer");
+  expect(el.changed).toBe(true);
+});
+
+it.each([
+  ["closed", (el: WtInvoiceRecipientFields) => el.close()],
+  ["taken off the page", (el: WtInvoiceRecipientFields) => el.remove()],
+])("leaves nothing unsaved behind once %s, even when drawn again", async (_, end) => {
+  const coordinator = createLeaveCoordinator(async () => "keep", window);
+  onTestFinished(() => coordinator.dispose());
+  const el = await mount({ recipient: SAVED }, coordinator);
+  await edit(el, "legalName", "Other");
+  expect(coordinator.isDirty()).toBe(true);
+  end(el);
+  el.refusal = "Refused";
+  await el.updateComplete;
+  expect(coordinator.isDirty()).toBe(false);
+  expect(el.changed).toBe(false);
+});
+
+it("ignores a new printer and a new way of sending once closed", async () => {
+  const el = await mount({ emailOffered: true, send: { by: "print", printer: "office" } });
+  el.close();
+  await edit(el, "printer", "receipt");
+  expect(el.chosenSend).toEqual({ by: "print", printer: "office" });
+  await edit(el, "delivery", "email");
+  expect(el.chosenSend).toEqual({ by: "print", printer: "office" });
 });

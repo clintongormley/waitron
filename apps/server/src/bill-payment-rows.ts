@@ -1,3 +1,4 @@
+import type { SettleSaleTender } from "@waitron/core";
 import { billPayments, refunds as refundRows, type Transaction, billAdvances } from "@waitron/db";
 import { findPaymentsByBillPayments, associatePaymentWithSale } from "@waitron/payments";
 import {
@@ -16,7 +17,7 @@ import {
   readBillAdvances,
   refuseWhileAdvanceCorrectionOpen,
 } from "./bill-advances.js";
-import { type BillFunds, ZERO } from "./bill-allocation.js";
+import { type BillFunds, money, ZERO } from "./bill-allocation.js";
 import {
   type RefundMoney,
   netOfRefunds,
@@ -229,10 +230,38 @@ export async function readBillExcess(tx: Transaction, workingOrderId: string): P
     total,
   };
 }
+export async function refuseUncoveredPayment(tx: Transaction, workingOrderId: string) {
+  const { excess, held } = await readBillExcess(tx, workingOrderId);
+  if (excess !== undefined && held.some(({ row }) => row.state === "pending"))
+    throw new AppError("order.payment_in_flight", { workingOrderId });
+}
 /** The tips the received payments still hold, one for each payment. */
 export function tipsHeld(held: readonly PaymentMoney[]): Decimal[] {
   return held.filter(({ row }) => row.state === "received").map(({ netTip }) => netTip);
 }
+/** The received payments still holding money that a bill's invoice is settled with, the payments
+ * that paid an advance aside: an advance's money is on its own ticket. */
+export function settlingPayments({ held, advances }: HeldMoney): PaymentMoney[] {
+  return held.filter(
+    (payment) => !advances.payments.has(payment.row.id) && receivedHoldsMoney(payment),
+  );
+}
+
+/** The tenders a bill's invoice is settled with from its part payments ({@link settlingPayments}),
+ * oldest first, each with its tip. */
+export function partPaymentTenders(paid: HeldMoney): SettleSaleTender[] {
+  return settlingPayments(paid)
+    .sort((a, b) => a.row.receivedAt!.localeCompare(b.row.receivedAt!))
+    .map(({ row, netApplied, netTip }) => ({
+      method: row.method,
+      amount: money(addDecimal(netApplied, netTip)),
+      tipAmount: money(netTip),
+      cashTendered: row.tendered === null ? null : centsToDecimal(row.tendered),
+      settledAt: new Date(row.receivedAt!),
+      billPaymentId: row.id,
+    }));
+}
+
 export function receivedHoldsMoney({ row, netApplied, netTip }: PaymentMoney): boolean {
   return row.state === "received" && compareDecimal(addDecimal(netApplied, netTip), ZERO) > 0;
 }

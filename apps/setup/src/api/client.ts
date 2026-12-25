@@ -35,6 +35,8 @@ export interface SetupStatus {
   demoCloudSignInAvailable?: boolean;
   /** Where this box can sign in to Cloud, sent only when Setup is open at another address. */
   cloudSignInAddress?: string;
+  /** This box's short name, `box-` and four characters, sent with `cloudSignInAvailable`. */
+  boxName?: string;
   errorReportExample?: string;
   needs: string[];
   operationBlocked?: boolean;

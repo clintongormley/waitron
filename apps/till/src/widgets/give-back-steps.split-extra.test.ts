@@ -87,6 +87,7 @@ describe("Give money back's ending for a tipped card's extra sent as two refunds
       request: { purpose: "extra", amount: "11.50", extra: "0.00", way: CARD.way },
       reasonId: "complaint",
       note: null,
+      refundsSeen: [],
       expected: [{ kind: "extra", amount: "11.50", way: CARD.way }],
     });
     const reopened = savedStep(session.read("sale-1")) as Done;

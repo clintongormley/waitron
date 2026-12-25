@@ -360,8 +360,8 @@ const en = {
   "prep.summary.screen":
     "Late {late} · overdue {overdue} · forgotten {forgotten} · ready warning {ready}",
   "prep.ticket_grouping": "Identical dishes on a station ticket",
-  "prep.ticket_grouping.combined": "One line: 3 × Burger",
-  "prep.ticket_grouping.separate": "A line each: 1 × Burger, three times",
+  "prep.ticket_grouping.combined": "One line: Burger × 3",
+  "prep.ticket_grouping.separate": "A line each: Burger × 1, three times",
   "prep.ticket_grouping_hint":
     "Applies to new station tickets, reprints and Finish table cancellation slips.",
   "prep.changes_after_sending": "Changes after sending",
@@ -1425,8 +1425,8 @@ const es: Record<keyof typeof en, string> = {
   "prep.summary.screen":
     "Demora {late} · con retraso {overdue} · olvidado {forgotten} · listo sin recoger {ready}",
   "prep.ticket_grouping": "Platos iguales en una comanda de estación",
-  "prep.ticket_grouping.combined": "Una línea: 3 × Hamburguesa",
-  "prep.ticket_grouping.separate": "Una por plato: 1 × Hamburguesa, tres veces",
+  "prep.ticket_grouping.combined": "Una línea: Hamburguesa × 3",
+  "prep.ticket_grouping.separate": "Una por plato: Hamburguesa × 1, tres veces",
   "prep.ticket_grouping_hint":
     "Se aplica a las comandas nuevas, las reimpresiones y los tickets de anulación al cerrar mesa.",
   "prep.changes_after_sending": "Cambios tras el envío",
@@ -3036,8 +3036,8 @@ const ca = {
   "prep.summary.screen":
     "Demora {late} · retard {overdue} · oblidat {forgotten} · a punt sense recollir {ready}",
   "prep.ticket_grouping": "Plats iguals en un tiquet d’estació",
-  "prep.ticket_grouping.combined": "Una línia: 3 × hamburguesa",
-  "prep.ticket_grouping.separate": "Una per plat: 1 × hamburguesa, tres vegades",
+  "prep.ticket_grouping.combined": "Una línia: hamburguesa × 3",
+  "prep.ticket_grouping.separate": "Una per plat: hamburguesa × 1, tres vegades",
   "prep.ticket_grouping_hint":
     "S’aplica als tiquets nous, a les reimpressions i als avisos d’anul·lació de «Tanca la taula».",
   "prep.changes_after_sending": "Canvis després de l’enviament",
@@ -3724,8 +3724,8 @@ const gl = {
   "prep.summary.screen":
     "Demora {late} · con atraso {overdue} · esquecido {forgotten} · aviso de prato listo {ready}",
   "prep.ticket_grouping": "Pratos iguais no tícket dunha estación",
-  "prep.ticket_grouping.combined": "Unha liña: 3 × Hamburguesa",
-  "prep.ticket_grouping.separate": "Unha liña por prato: 1 × Hamburguesa, tres veces",
+  "prep.ticket_grouping.combined": "Unha liña: Hamburguesa × 3",
+  "prep.ticket_grouping.separate": "Unha liña por prato: Hamburguesa × 1, tres veces",
   "prep.ticket_grouping_hint":
     "Aplícase aos tíckets novos da estación, ás reimpresións e aos avisos de cancelación ao pechar unha mesa.",
   "prep.changes_after_sending": "Cambios despois do envío",

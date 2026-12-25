@@ -13,10 +13,12 @@ import { billLabel } from "./order-money.js";
 import type { SalesScreen } from "../screens/dashboard-sales-screen.js";
 import { renderMetric } from "./metric-row.js";
 
-export function renderOverpaidWarning(report?: Pick<OverpaidReport, "count" | "allIssued">) {
+export function renderOverpaidWarning(
+  report?: Pick<OverpaidReport, "count" | "allIssued" | "open">,
+) {
   if (!report?.count) return nothing;
-  const { count, allIssued } = report;
-  const message = alertMessage("bill.overpaid", { count, allIssued }, currentLocale());
+  const { count, allIssued, open } = report;
+  const message = alertMessage("bill.overpaid", { count, allIssued, open }, currentLocale());
   return html`<wt-banner tone="warning"><span slot="message">${message}</span></wt-banner>`;
 }
 

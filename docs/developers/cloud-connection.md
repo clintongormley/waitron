@@ -207,6 +207,17 @@ Prepare's email step names that origin as a link, and Cloud services refuses to 
 links to it. To offer it in Demo setup as well,
 set `WAITRON_DEMO_CLOUD_SIGN_IN=enabled`; a box installed from USB never offers it in Demo.
 
+The page names the box by its short name, such as `box-cfac`. The box keeps those four characters in
+its state file `setup-box-name`. Saving a Prepare or Demo venue makes a node identifier that starts
+with them, then removes the file (`apps/server/src/setup-box-name.ts`). A development Live venue and
+a box that joins another get a different name. They, and a box that restores, keep the file until a
+reset. If the file cannot be written, the name lasts until the next restart. The link to Cloud
+carries the short name and the administrator's email after its `#`, as `box` and `email`.
+
+The file never holds a whole identifier. Prepare or Demo boxes set up from a disk copied before its
+venue was saved therefore get different identifiers. If the setup page had already chosen a name
+when the disk was copied, those boxes share the short name, and so the same network name.
+
 The box creates its key after Setup accepts the administrator details and saves the key with the
 first sign-in attempt. A cancelled attempt leaves the key available for a retry. The key file is
 marked `setupOnly` until Setup saves the venue with that sign-in, and an installed box ignores a
@@ -342,14 +353,23 @@ disk. A reply outside the contract's shape is refused as `cloud.unavailable`, an
 whose `asOf` lies more than 60 seconds before the read was sent or after its reply arrived, and one whose
 published prices take effect after the reply's own calendar day.
 When the read fails, the screen clears the values it showed and says the details are not
-available. The signing vector is `apps/server/test/billing-display-vector.json`, a copy of the
+available. A 404 whose body carries Cloud's own code (`{"error":"not_found"}`) means this Cloud does
+not offer the read: the box answers `null` and the screen draws no section. Any other 404 is a
+failure. [Cloud's code at ab8da0f67](https://github.com/waitron-io/waitron-cloud/blob/ab8da0f67/packages/account-http/src/installations.ts)
+answers that way for an installation route it does not have, emergency start among them, and for this
+read when it has no billing display. The section is also absent until the first answer or
+failure, and a failure after a `null` does not bring it back. **Emergency start in Cloud** treats a
+404 and its first read the same way. When Cloud has said it offers neither, **Open Cloud account**
+stands beside **Refresh status** instead. The signing vector is `apps/server/test/billing-display-vector.json`, a copy of the
 contract's.
 
 ## Emergency entrance facts
 
 The box saves the emergency address, whether the entrance is open and the reply's `asOf`
 in `cloud/connection.json`, tied to its registration and management origin. Emergency refresh replaces them
-when the address or open state changes; lifecycle saves retain them. The saved time prevents an older reply replacing those
+when the address or open state changes; lifecycle saves retain them.
+A `null` answer (Cloud does not offer emergency start) removes them, so a till's next setup read no longer
+offers the entrance; an `unavailable` answer or a failed read keeps them. The saved time prevents an older reply replacing those
 facts after restart. Prices are not saved; the dashboard still needs
 Cloud after restart. The minute worker refreshes emergency facts separately from other services.
 
@@ -368,7 +388,9 @@ navigation to an explicit Open here. Cloud's display endpoint and hosting are st
 before a real venue receives an open entrance; this path starts no venue itself.
 
 Unchanged facts take no write turn. Changed facts take the existing shared turn only to recheck
-registration and save; its wait for that turn honours caller cancellation. Those short writes can still cause
+registration and save; its wait for that turn honours caller cancellation.
+Removing them after a `null` answer does not wait: if the turn is busy or the write fails, the saved facts stay until
+the next read that answers `null`. It goes ahead even when every caller has left. Those short writes can still cause
 `cloud.busy` for another Cloud action. An optional file-write failure does not reject the live Cloud facts; the projection continues to follow the stored hints. Emergency read failures use `cloud.emergency_read_failed`
 (`info` for unavailable Cloud), separate from connection-refresh failures; local warm-up and optional-write failures
 use `cloud.emergency_state_failed`.

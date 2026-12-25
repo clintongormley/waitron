@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { decimal } from "@waitron/shared";
-import { CheckoutAmountMismatch, refundLookupOf } from "./provider.js";
+import { CheckoutAmountMismatch, CheckoutCreationRefused, refundLookupOf } from "./provider.js";
 import type { CardDetails, PaymentResult, PaymentResultState } from "./provider.js";
 
 describe("PaymentResult shape", () => {
@@ -105,5 +105,13 @@ it("keeps the charged amount and both provider references for a mismatched check
     externalRef: "charge-2",
     amount: decimal("12.34"),
     currency: "EUR",
+  });
+});
+
+it("keeps the provider's answer to a checkout it refused to create", () => {
+  expect(new CheckoutCreationRefused(403)).toMatchObject({
+    name: "CheckoutCreationRefused",
+    status: 403,
+    message: "checkout creation refused: HTTP 403",
   });
 });

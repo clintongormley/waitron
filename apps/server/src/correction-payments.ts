@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import {
   correctionTargetFor,
   correctionDeductions,
@@ -8,6 +8,7 @@ import {
 } from "@waitron/core";
 import {
   invoiceCorrections,
+  refunds,
   sales,
   saleSettlements,
   type InvoiceCorrectionAllocation,
@@ -78,6 +79,27 @@ export async function correctionPaymentSales(
     if (await movedSinceTakenOff(tx, line))
       return [...own, ...advances.filter((sale) => !sale.advance!.standing)];
   return [...own, ...advances];
+}
+
+/** The refunds on `paying` that gave money back or still may: one the card company declined is left
+ * out. */
+export async function refundIdsOn(
+  tx: Transaction,
+  paying: readonly PaymentSale[],
+): Promise<string[]> {
+  const rows = await tx
+    .select({ id: refunds.id })
+    .from(refunds)
+    .where(
+      and(
+        inArray(
+          refunds.saleId,
+          paying.map((sale) => sale.saleId),
+        ),
+        ne(refunds.state, "failed"),
+      ),
+    );
+  return rows.map((row) => row.id);
 }
 
 /**

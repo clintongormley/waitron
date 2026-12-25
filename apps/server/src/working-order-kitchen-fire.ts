@@ -18,6 +18,7 @@ import type {
   MakerOutcome,
   TicketAllergyCopy,
 } from "@waitron/module";
+import type { NamedDish } from "./dish-not-sent-alert.js";
 import { AppError, staffPresentationName } from "@waitron/shared";
 import {
   inArray,
@@ -443,9 +444,13 @@ export async function unsentDishLines(
   tx: Transaction,
   orderId: string,
   scope?: "ungrouped",
-): Promise<FireableLine[]> {
+): Promise<(FireableLine & NamedDish)[]> {
   const lines = await tx
-    .select(fireableLineColumns)
+    .select({
+      ...fireableLineColumns,
+      name: workingOrderLines.name,
+      variantName: workingOrderLines.variantName,
+    })
     .from(workingOrderLines)
     .leftJoin(ticketItems, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
     .where(
@@ -474,7 +479,7 @@ export async function unsentDishLines(
  * An unroutable outcome refuses the send, unless payment uses `unroutable: "skip"` to leave
  * the dish unfired and unstamped and return it for the paid-order alert.
  */
-export async function fireLines(
+export async function fireLines<Line extends FireableLine>(
   tx: Transaction,
   cfg: TradingContext,
   orderId: string,
@@ -482,7 +487,7 @@ export async function fireLines(
   // `quantity` is the line's stored thousandths, which the kitchen is asked to make.
   // For table work, `hold` defers cooking unless made here, and `release` overrides the course.
   // Counter work always releases. Neither flag is stored.
-  lines: (FireableLine & { hold?: boolean; release?: boolean })[],
+  lines: (Line & { hold?: boolean; release?: boolean })[],
   options: {
     unroutable?: "skip";
     checkOnly?: boolean;
@@ -491,7 +496,7 @@ export async function fireLines(
     keepAllergies?: ReadonlyMap<string, TicketAllergyCopy>;
     routing?: RoutingOnce;
   } & KeptKitchenState = {},
-): Promise<FireableLine[]> {
+): Promise<Line[]> {
   const routing = options.routing ?? routingOnce(tx, new Date());
   const now = routing.at;
   const firedAt = now.toISOString();
@@ -592,7 +597,7 @@ export async function fireLines(
         }),
       );
   }
-  const unrouted: FireableLine[] = [];
+  const unrouted: Line[] = [];
   const nowhere: FireableLine[] = [];
   const noReplacement: { stationId: string; productId: string }[] = [];
   lines = lines.filter((line) => {

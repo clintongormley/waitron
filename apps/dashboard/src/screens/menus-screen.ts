@@ -1148,11 +1148,21 @@ export class MenusScreen extends LitElement {
     );
   }
 
-  #retryTab() {
+  /** Asks for the publications in the same turn as the press: Preview's own retry, which asks for
+   * them too, then finds no failure left and does not send a second read. */
+  #retryMenu(): Promise<unknown> {
+    this.retryingConnection = this.#editorConnection;
+    const read = this.#watchMenu();
+    const generation = this.#menuReadGeneration;
+    this.#structureSave.watchIncludes(this.view === "structure", true);
     return Promise.all([
-      this.#tabStatusOutage && this.statusesError && this.#watchListStatuses(),
-      this.#watchMenu(true),
-    ]);
+      this.loadError && this.#load(),
+      this.statusesError && this.#watchListStatuses(),
+      this.renderRoot.querySelector("dashboard-menu-preview")?.retryPublications(),
+      read.then(() =>
+        generation === this.#menuReadGeneration ? this.#menuReads.retry() : undefined,
+      ),
+    ]).finally(() => (this.retryingConnection = false));
   }
 
   #releaseHome(): void {
@@ -2214,18 +2224,11 @@ export class MenusScreen extends LitElement {
 
   #retryLoad(): Promise<unknown> {
     if (this.editFailure && this.#editOffline) this.editFailure.retry();
-    if (this.menuId === null || !this.#editorConnection) {
+    if (this.menuId === null) {
       void this.#followStatus(true);
       return this.#load();
     }
-    this.retryingConnection = true;
-    return Promise.all([
-      this.#load(),
-      this.statusesError && this.#watchListStatuses(),
-      this.#watchMenu(true),
-      this.view === "preview" &&
-        this.renderRoot.querySelector("dashboard-menu-preview")?.retryPublicationConnection(),
-    ]).finally(() => (this.retryingConnection = false));
+    return this.#retryMenu();
   }
 
   get #editorConnection(): boolean {
@@ -2243,7 +2246,7 @@ export class MenusScreen extends LitElement {
     const edit = this.editFailure;
     const retryEdit = () => {
       if (this.#editOffline && isUnreachableReadError(this.structureError?.error))
-        void this.#watchMenu(true);
+        void this.#retryMenu();
       edit?.retry();
     };
     return html`${edit && !(this.#editorConnection && this.#editOffline) ? dashboardReadNotice(edit.error, retryEdit, t("extras.new_product_load")) : nothing}
@@ -2278,7 +2281,7 @@ export class MenusScreen extends LitElement {
                 !isUnreachableReadError(this.structureError.error)
                 ? this.statusError?.error
                 : this.structureError.error,
-              () => this.#watchMenu(true),
+              () => this.#retryMenu(),
               t("menus.structure_error"),
             )}
           </div>`
@@ -2784,7 +2787,7 @@ export class MenusScreen extends LitElement {
         event.stopPropagation();
         void this.#publish(event.detail.hash);
       }}
-      .retryRead=${() => (this.#tabStatusOutage ? this.#retryTab() : this.#watchPreview(this.menuId!))}
+      .retryRead=${() => this.#retryMenu()}
       @wt-preview-retry=${(event: Event) => {
         event.stopPropagation();
         void this.#watchPreview(this.menuId!);
@@ -2797,7 +2800,7 @@ export class MenusScreen extends LitElement {
       this.homeLoadError &&
       !(this.#editorConnection && isUnreachableReadError(this.homeLoadError.error))
         ? html`<div data-test="home-load-error">
-            ${dashboardReadNotice(this.homeLoadError.error, () => this.#retryTab(), t("home.error"))}
+            ${dashboardReadNotice(this.homeLoadError.error, () => this.#retryMenu(), t("home.error"))}
           </div>`
         : nothing;
     const home = this.#homeSave.home;
@@ -2853,7 +2856,7 @@ export class MenusScreen extends LitElement {
     )
       return nothing;
     return html`<div data-test="home-preview-error">
-      ${dashboardReadNotice(this.previewError.error, () => this.#retryTab(), this.previewResetRequired ? undefined : t("home.preview_error"))}
+      ${dashboardReadNotice(this.previewError.error, () => this.#retryMenu(), this.previewResetRequired ? undefined : t("home.preview_error"))}
     </div>`;
   }
 
@@ -3402,7 +3405,7 @@ export class MenusScreen extends LitElement {
       return nothing;
     return dashboardReadNotice(
       failure.error,
-      () => Promise.all([selected && this.#watchMenu(true), included && this.#watchListStatuses()]),
+      () => (selected ? this.#retryMenu() : this.#watchListStatuses()),
       t(failure === included ? "menus.statuses_error" : "menus.publication_error"),
     );
   }
@@ -3458,7 +3461,7 @@ export class MenusScreen extends LitElement {
                   busy: this.busy,
                   cloud: this.menuCloud,
                   cloudFailure: this.menuCloudError,
-                  retryPublication: () => this.#tabStatusOutage && this.#retryTab(),
+                  retryPublication: () => this.#tabStatusOutage && this.#retryMenu(),
                   retryCloud: () => this.#watchMenuCloud(),
                 })
               : nothing

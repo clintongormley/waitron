@@ -273,7 +273,7 @@ async function resetTokensFor(personId: string): Promise<number> {
   return rows.rows.length;
 }
 
-function requestReset(app: Hono, email: string): Promise<Response> {
+function requestReset(app: Hono, email: string | undefined): Promise<Response> {
   return Promise.resolve(
     app.request("/management-api/password-reset", {
       method: "POST",
@@ -891,6 +891,21 @@ describe("Management API staff + session routes", () => {
     await app.flushMail();
     await vi.waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toMatchObject({ purpose: "password_reset", email: STAFF_EMAIL });
+  });
+
+  it("refuses a reset the box cannot email while another transaction holds the write lock", async () => {
+    await setupVenue();
+    const app = mountApp(undefined, undefined, undefined, noopLog, async () => "unconfigured");
+    const lock = await holdWriteLock();
+    try {
+      const answered = await Promise.race([
+        requestReset(app, STAFF_EMAIL).then((response) => response.status),
+        new Promise((resolve) => setTimeout(() => resolve("still waiting"), 2_000)),
+      ]);
+      expect(answered).toBe(409);
+    } finally {
+      await lock.release();
+    }
   });
 
   it("settles an answered reset only once its mail row is written", async () => {
@@ -3822,31 +3837,65 @@ describe("queued invitation answers", () => {
 });
 
 describe("queued account requests", () => {
-  it.each(["smtp", "unconfigured"] as const)(
-    "answers 202 and queues only a known reset when mode is %s",
-    async (mode) => {
-      const { managerId } = await setupVenue();
-      const app = mountApp(undefined, undefined, undefined, noopLog, async () => mode);
-      for (const email of [MANAGER_EMAIL, "unknown-queued@example.test"]) {
-        const response = await app.request("/management-api/password-reset", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ email }),
-        });
-        expect(response.status).toBe(202);
-        await app.settle();
-      }
-      expect(suite.db.all(sql`select person_id, params from outgoing_mail`)).toEqual(
-        mode === "unconfigured"
-          ? []
-          : [
-              {
-                person_id: managerId,
-                params: JSON.stringify({ purpose: "password_reset", origin: "http://localhost" }),
-              },
-            ],
+  it("answers 202 and queues only a known reset when the box can send email", async () => {
+    const { managerId } = await setupVenue();
+    const app = mountApp(undefined, undefined, undefined, noopLog, async () => "smtp");
+    for (const email of [MANAGER_EMAIL, "unknown-queued@example.test"]) {
+      expect((await requestReset(app, email)).status).toBe(202);
+      await app.settle();
+    }
+    expect(suite.db.all(sql`select person_id, params from outgoing_mail`)).toEqual([
+      {
+        person_id: managerId,
+        params: JSON.stringify({ purpose: "password_reset", origin: "http://localhost" }),
+      },
+    ]);
+    expect(suite.db.all(sql`select id from account_actions`)).toEqual([]);
+  });
+
+  it.each([
+    ["is unconfigured", async () => "unconfigured" as const],
+    ["is not provided", undefined],
+  ])("refuses every reset alike when the mail mode %s", async (_case, mode) => {
+    await setupVenue();
+    const app = mountApp(undefined, undefined, undefined, noopLog, mode);
+    for (const email of [MANAGER_EMAIL, "unknown-queued@example.test", undefined]) {
+      const response = await requestReset(app, email);
+      expect(response.status).toBe(409);
+      expect(await response.text()).toBe(
+        '{"error":{"code":"account_action.delivery_unavailable","params":{}}}',
       );
-      expect(suite.db.all(sql`select id from account_actions`)).toEqual([]);
-    },
-  );
+      await app.settle();
+    }
+    expect(suite.db.all(sql`select id from outgoing_mail`)).toEqual([]);
+    expect(suite.db.all(sql`select id from account_actions`)).toEqual([]);
+  });
+
+  it("fails every reset alike, and queues nothing, when the mail mode cannot be read", async () => {
+    await setupVenue();
+    const app = mountApp(undefined, undefined, undefined, noopLog, async () => {
+      throw new Error("the mail settings could not be read");
+    });
+    for (const email of [MANAGER_EMAIL, "unknown-queued@example.test"]) {
+      const response = await requestReset(app, email);
+      expect(response.status).toBe(500);
+      expect(await response.text()).toBe('{"error":{"code":"server.internal"}}');
+      await app.settle();
+    }
+    expect(suite.db.all(sql`select id from outgoing_mail`)).toEqual([]);
+  });
+
+  it("queues nothing when the box stops being able to send after the reset was accepted", async () => {
+    await setupVenue();
+    const log = vi.fn<Logger>();
+    const mode = vi
+      .fn<NonNullable<ManagementApiDeps["accountMailMode"]>>()
+      .mockResolvedValueOnce("smtp")
+      .mockResolvedValueOnce("unconfigured");
+    const app = mountApp(undefined, undefined, undefined, log, mode);
+    expect((await requestReset(app, MANAGER_EMAIL)).status).toBe(202);
+    await app.settle();
+    expect(suite.db.all(sql`select id from outgoing_mail`)).toEqual([]);
+    expect(log).toHaveBeenCalledWith("warn", "account_mail.unconfigured", {});
+  });
 });

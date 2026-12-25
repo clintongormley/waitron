@@ -257,13 +257,15 @@ export class CloudApi extends OrdersApi {
   getCloudStatus(): Promise<CloudConnectionStatus> {
     return this.#request("/management-api/cloud/status", "GET");
   }
-  getCloudEmergency(): Promise<CloudEmergency> {
+  /** `null` when this Cloud does not offer emergency start. */
+  getCloudEmergency(): Promise<CloudEmergency | null> {
     return this.#request("/management-api/cloud/emergency", "GET");
   }
   getCloudEmergencyPeople(): Promise<CloudEmergencyPerson[]> {
     return this.#request("/management-api/cloud/emergency/people", "GET");
   }
-  getCloudBilling(): Promise<CloudBilling> {
+  /** `null` when this Cloud does not offer the billing display. */
+  getCloudBilling(): Promise<CloudBilling | null> {
     return this.#request("/management-api/cloud/billing", "GET");
   }
   startCloudSignIn(tab: string): Promise<{ authorizationUrl?: string }> {

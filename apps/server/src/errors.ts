@@ -742,7 +742,8 @@ declare module "@waitron/shared" {
      * to print anyway.
      */
     "meal_end.unserved_dishes": { workingOrderId: string; dishes: UnservedBillDish[] };
-    /** What giving money back on the receipt would do now is not what its preview showed. */
+    /** What giving money back on the receipt would do now is not what its preview showed, or the
+     * receipt has a refund the press did not list. */
     "give_back.changed": { saleId: string };
     /** A give-back's card refund was not made, so nothing went back on that part. */
     "give_back.refund_failed": { refundId: string; tenderId: string };
@@ -2209,6 +2210,7 @@ declare module "@waitron/shared" {
       orderNumber: number;
       orderLabel: string | null;
       allergyUnanswered?: true;
+      atDayClose?: true;
     };
     /** Raised by the release alert for held work left at a closed station. */
     "route.released_at_closed_station": {

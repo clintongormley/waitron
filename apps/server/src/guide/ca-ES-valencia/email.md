@@ -111,8 +111,8 @@ pot arribar més tard.
 Si depens del correu de Cloud i deixa d’estar disponible, restablix Cloud. Fora de la demostració,
 també pots afegir un servidor de correu a **Sistema → Correu electrònic**. Si la configuració guardada
 no funciona, les invitacions, els missatges per restablir la contrasenya i els codis de canvi d’adreça
-esperen a la cua fins que hi haja una configuració vàlida. Corregix-la i envia una altra prova abans
-de demanar una contrasenya temporal nova.
+que ja són a la cua hi esperen fins que hi haja una configuració vàlida. Corregix-la i envia una
+altra prova abans de demanar una contrasenya temporal nova.
 
 ## Comprova els errors de lliurament {#delivery-failures}
 

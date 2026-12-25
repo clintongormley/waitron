@@ -16,11 +16,12 @@ import {
   allergyGuestName,
   conjunctionList,
   partyTablesName,
-  quantityLead,
+  formatNameWithQuantity,
+  readableQuantity,
   stringToThousandths,
   thousandthsToDecimal,
 } from "@waitron/shared";
-import type { TicketGrouping } from "@waitron/shared";
+import type { HardwareUnit, TicketGrouping } from "@waitron/shared";
 import type { KitchenAllergyBlock, KitchenNoteChange } from "@waitron/module";
 import { kitchenAllergenLabel, KITCHEN_ALLERGY_WORDS } from "./i18n/kitchen-allergy.js";
 import { KITCHEN_LATE_SEND_WORDS } from "./i18n/kitchen-late-send.js";
@@ -42,6 +43,7 @@ export interface KitchenTicketItem {
   allergy?: KitchenAllergyBlock | null;
   qty: number | string;
   unit?: string;
+  hardwareUnit?: HardwareUnit | null;
   name: string;
   /** The free-text kitchen note, printed as an indented `* <note>` sub-line beneath the dish. */
   note?: string;
@@ -76,6 +78,7 @@ export interface KitchenTicketStation {
 export interface OtherStationItem {
   qty: number | string;
   unit?: string;
+  hardwareUnit?: HardwareUnit | null;
   name: string;
   stationName: string;
   held: boolean;
@@ -110,7 +113,7 @@ export type KitchenTicket = {
     }
 );
 
-/** `combined` prints identical entries as one `N ×`, `separate` prints one entry per unit. */
+/** `combined` prints identical entries as one `× N`, `separate` prints one entry per unit. */
 export type KitchenTicketGrouping = TicketGrouping;
 
 function allergyLabels(
@@ -306,19 +309,39 @@ function emitAllergyHeading(
   emitMarkedHeading(b, KITCHEN_ALLERGY_WORDS[ticketLanguage(locale)].ticketHeading);
 }
 
+/** Only here is an amount turned into the unit it reads in: until then `qty` is in the line's own
+ * unit, and a correction replaces it with another in that unit. */
+export function printedAmount(
+  { qty, unit, hardwareUnit }: Pick<KitchenTicketItem, "qty" | "unit" | "hardwareUnit">,
+  locale: string,
+): { amount: string; unit: string | undefined } {
+  const read = readableQuantity(String(qty), hardwareUnit);
+  return { amount: quantityForDisplay(read.quantity, locale), unit: read.unit ?? unit };
+}
+
+function dishText(
+  item: Pick<KitchenTicketItem, "qty" | "unit" | "hardwareUnit" | "name">,
+  locale: string,
+): string {
+  const { amount, unit } = printedAmount(item, locale);
+  return formatNameWithQuantity(amount, item.name, unit, true);
+}
+
+/** Apart from a new dish at the edge and an extra's `+` two in, so neither is taken for a wrapped name. */
+const DISH_INDENT = 4;
+
 export function emitItem(
   b: KitchenTicketBuilder,
   item: KitchenTicketItem,
   columns: number,
   locale: string,
-  sign: "+" | "-" | "" = "",
+  before = "",
 ): void {
-  // Each line wraps to the paper; a continuation starts under the text after its marker.
+  // Each line wraps to the paper; an extra's or note's continuation starts under its text.
   const text = (s: string, indent: number): void => {
     for (const line of wrapText(prepareText(s), columns, indent)) b.line(line);
   };
-  const prefix = `${sign}${quantityLead(quantityForDisplay(item.qty, locale), item.unit)}`;
-  text(`${prefix}${item.name}`, prepareText(prefix).length);
+  text(before + dishText(item, locale), DISH_INDENT);
   for (const modifier of item.modifiers ?? []) text(`  + ${modifier}`, 4);
   for (const ref of item.crossRefs ?? []) text(`  > ${ref}`, 4);
   if (item.note !== undefined && item.note !== "") {
@@ -557,11 +580,8 @@ export function formatKitchenTicket(
     const { alsoOnOrder: heading, onHold: held } = kitchenTicketWords(alsoOnOrder.locale);
     emitMarkedHeading(b, `-- ${heading} --`);
     for (const item of alsoOnOrder.items) {
-      const prefix = quantityLead(quantityForDisplay(item.qty, alsoOnOrder.locale), item.unit);
-      const line = `${prefix}${item.name} — ${item.stationName}${item.held ? ` ${held}` : ""}`;
-      for (const part of wrapText(prepareText(line), columns, prepareText(prefix).length)) {
-        b.line(part);
-      }
+      const line = `${dishText(item, alsoOnOrder.locale)} — ${item.stationName}${item.held ? ` ${held}` : ""}`;
+      for (const part of wrapText(prepareText(line), columns, DISH_INDENT)) b.line(part);
     }
   }
 
@@ -674,8 +694,8 @@ function slipHeader(slip: CorrectionSlip): string {
 }
 
 /**
- * Prints the item through {@link emitItem}, as a ticket does; a HOLD CHANGED slip prefixes it with
- * + or -.
+ * Prints the item through {@link emitItem}, as a ticket does; a HOLD CHANGED slip says in a
+ * word before the name whether the dish was added or taken off.
  */
 export function formatCorrectionSlip(
   slip: CorrectionSlip,
@@ -698,7 +718,9 @@ export function formatCorrectionSlip(
   emitOrderLine(b, `${order} ${slip.orderNumber}`, slip.party?.name, columns);
   b.line(hhmm(new Date(slip.at), timeZone));
   emitKitchenNote(b, slip.kitchenNote, columns);
-  const sign = slip.kind !== "HOLD CHANGED" ? "" : slip.direction === "added" ? "+" : "-";
+  const { add, cancel } = kitchenTicketWords(slip.locale);
+  const before =
+    slip.kind === "HOLD CHANGED" ? `${slip.direction === "added" ? add : cancel} ` : "";
   const item =
     slip.kind === "ALLERGY CHANGED" || slip.kind === "ALLERGY REMOVED"
       ? { ...slip.item, allergy: slip.allergyBlock }
@@ -706,9 +728,9 @@ export function formatCorrectionSlip(
   const items =
     slip.grouping === undefined ? [item] : arrangeTicketItems([item], slip.grouping, slip.locale);
   if (item.group !== undefined) emitGroup(b, item, items, columns, slip.locale);
-  for (const entry of items) emitItem(b, entry, columns, slip.locale, sign);
+  for (const entry of items) emitItem(b, entry, columns, slip.locale, before);
   if (slip.kind === "EXTRA CANCELLED") {
-    const prefix = `  ${kitchenTicketWords(slip.locale).cancel} `;
+    const prefix = `  ${cancel} `;
     for (const line of wrapText(
       prepareText(`${prefix}${slip.cancelledExtra}`),
       columns,

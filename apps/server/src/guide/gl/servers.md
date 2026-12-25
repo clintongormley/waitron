@@ -243,7 +243,7 @@ Comproba o correo, a conta, a organización e o identificador do local. **Aproba
 
 ## Comproba o arranque de emerxencia en Cloud {#cloud-emergency}
 
-Abre **Sistema → Servizos na nube** no servidor principal e consulta **Arranque de emerxencia en Cloud**. A tarxeta indica se Cloud informa de que o arranque de emerxencia está dispoñible. Tamén amosa o **Enderezo de Cloud** do local e cando se comprobaron os datos por última vez.
+Abre **Sistema → Servizos na nube** no servidor principal e consulta **Arranque de emerxencia en Cloud**. A tarxeta indica se Cloud informa de que o arranque de emerxencia está dispoñible. Tamén amosa o **Enderezo de Cloud** do local e cando se comprobaron os datos por última vez. Se Cloud non ofrece o arranque de emerxencia, a tarxeta non aparece.
 
 Se o arranque está desactivado, o plan Conectado non está activo ou falta un método de pagamento, abre a conta de Cloud para corrixilo. **Cloud aínda non pode arrancar este local.** indica que o aloxamento non está dispoñible para este local. Os datos anteriores indícanse como tales. O prezo diario é aproximado e non inclúe o IVE.
 

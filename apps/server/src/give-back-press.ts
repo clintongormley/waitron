@@ -21,6 +21,7 @@ import {
 } from "@waitron/shared";
 import type { SentCorrective } from "./corrective-delivery.js";
 import { cancelsWhatItCorrects } from "./corrective-to-zero.js";
+import { correctionPaymentSales, refundIdsOn } from "./correction-payments.js";
 import { invalid } from "./bill-allocation.js";
 import {
   parseDishAllocation,
@@ -70,6 +71,8 @@ export interface GiveBackOutcome {
     amount: string;
     state: GiveBackPartState;
     refundId?: string;
+    /** The entry's other refunds, when it stands for more than one. */
+    moreRefundIds?: string[];
     correctionId?: string;
     /** A filed corrective full invoice: what it is and how it is being sent. */
     corrective?: SentCorrective;
@@ -106,9 +109,9 @@ export interface ComparablePart {
   allocation?: InvoiceCorrectionAllocation;
 }
 
-function sortedIds(value: unknown): string[] {
+function sortedIds(value: unknown, field: string): string[] {
   if (!Array.isArray(value) || value.some((id) => typeof id !== "string" || !isUuid(id)))
-    throw invalid("expected");
+    throw invalid(field);
   return value.map((id: string) => id.toLowerCase()).sort();
 }
 
@@ -130,8 +133,9 @@ export function comparablePartsOf(value: unknown): ComparablePart[] {
       kind,
       amount: moneyCents(amount, "expected"),
       way: way.toLowerCase(),
-      cancellationIds: cancellationIds === undefined ? null : sortedIds(cancellationIds),
-      lineIds: lineIds === undefined ? null : sortedIds(lineIds),
+      cancellationIds:
+        cancellationIds === undefined ? null : sortedIds(cancellationIds, "expected"),
+      lineIds: lineIds === undefined ? null : sortedIds(lineIds, "expected"),
       ...(allocation === undefined
         ? {}
         : { allocation: parseDishAllocation(allocation, "expected") }),
@@ -153,6 +157,9 @@ export interface GiveBackWrite {
   note: string | null;
   ids: GiveBackSubmissionIds;
   expected: ComparablePart[];
+  /** The refunds the press knows of: those its window had read (`GiveBackView.refundIds`) and, for a
+   * rest, those its first press made. */
+  refundsSeen: string[];
   /** Staff have already refunded the money on the separate terminal. */
   manualConfirmed: boolean;
 }
@@ -182,6 +189,7 @@ export function parseGiveBackWrite(body: Record<string, unknown>): GiveBackWrite
     note: note === null || note.trim() === "" ? null : note.trim(),
     ids,
     expected: comparablePartsOf(body.expected),
+    refundsSeen: sortedIds(body.refundsSeen, "refundsSeen"),
   };
 }
 
@@ -253,6 +261,17 @@ export async function readStoredGiveBack(
   return { refund: of(ids.refund), extra: of(ids.extra), correction };
 }
 
+/** Refuses `give_back.changed` when the receipt or an advance it can draw on has a refund that is
+ * not in `known`. */
+export async function refuseUnseenRefunds(
+  tx: Transaction,
+  saleId: SaleId,
+  known: readonly string[],
+): Promise<void> {
+  const now = await refundIdsOn(tx, await correctionPaymentSales(tx, saleId));
+  if (now.some((id) => !known.includes(id))) throw new AppError("give_back.changed", { saleId });
+}
+
 function refundsState(rows: readonly RefundRow[]): GiveBackPartState {
   if (rows.some((row) => row.state === "failed")) return "failed";
   return rows.every((row) => row.state === "completed") ? "completed" : "pending";
@@ -274,8 +293,18 @@ function refundEntries(
   if (
     (unsent === 0 && rows.every((row) => row.state === rows[0]!.state)) ||
     rows.every((row) => row.state === "failed")
-  )
-    return [{ kind, amount: centsToDecimal(partCents), state, refundId: rows[0]!.id }];
+  ) {
+    const [first, ...more] = rows.map((row) => row.id);
+    return [
+      {
+        kind,
+        amount: centsToDecimal(partCents),
+        state,
+        refundId: first!,
+        ...(more.length > 0 && { moreRefundIds: more }),
+      },
+    ];
+  }
   return rows.map((row, index) => ({
     kind,
     amount: centsToDecimal(money(row)),

@@ -143,7 +143,7 @@ describe("A964 paper layout", () => {
               layout,
               TEST_TIME_ZONE,
             ),
-            contains: [w.holdChanged, "-2", "Pass roast"],
+            contains: [w.holdChanged, `${w.cancel} Pass roast with long kitchen wording × 2`],
           },
           {
             name: "note-removed",

@@ -95,7 +95,10 @@ antes de gardar. Activa **Véndese por peso ou volume** nunha unidade propia que
 no punto de venda pedirache a cantidade. Tamén cha pide para as unidades integradas de Waitron ou se **Decimais**
 admite fraccións. Escríbea no campo do produto ou usa o teclado do punto de venda. Se a unidade
 non admite decimais, escribe só cifras, sen separadores. No tícket imprímense a cantidade e a
-abreviatura da unidade, por exemplo 250 ml. Un produto que introduces por cantidade non admite extras.
+abreviatura da unidade. Nas unidades integradas de Waitron imprímense gramos ou mililitros por debaixo
+dun quilogramo ou dun litro, por exemplo 250 ml, e quilogramos ou litros a partir de un, por exemplo
+1,25 kg. Debaixo dun prato que se vende nunha das unidades integradas de
+Waitron imprímese o prezo por unidade, por exemplo 90,00 € / kg. Un produto que introduces por cantidade non admite extras.
 
 Se cambias o nome dunha das túas propias unidades que usa un extra, na vista previa da carta verás o nome anterior
 e o novo aínda que non cambie a abreviatura. Se a etiqueta visible e os decimais seguen iguais,

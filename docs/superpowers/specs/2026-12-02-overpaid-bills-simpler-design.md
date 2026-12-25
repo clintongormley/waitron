@@ -226,6 +226,10 @@ When the day close issues or settles a bill, it discards that bill’s basket, e
 paid exactly the amount due. Held dishes and unsent Counter lines already in the total still
 block the close. A separate bill’s basket stays with that bill.
 
+**24 December 2026 amendment (A2369).** They still block the close of an overpaid bill. A bill paid
+exactly now gets its receipt at the day close although a dish was never sent, and the dish is listed
+under Alerts. The owner: “Issue it, add an alert (Recommended)”.
+
 At the day close, a table bill or Counter order still overpaid is **closed like any other**:
 
 1. Its receipt is issued for what it comes to, dated the end of its business day, as today.
@@ -238,7 +242,7 @@ A bill with nothing left on it but money paid (every dish cancelled or moved off
 receipt, as an empty bill is today, and its whole amount becomes an entry.
 
 Bills the close leaves open today for other reasons (a dish the kitchen was never asked to make)
-stay as they are.
+stay as they are. (24 December 2026: except a bill paid exactly; see the amendment above.)
 
 **The list.** On the till, in **Find a bill**, a group headed **Overpaid bills**, with one row per
 entry:
@@ -256,6 +260,9 @@ the drawer may be handed to the guest or set aside; what happens to it after tha
 
 Settling an entry is recorded on the day it is settled: a refund comes out of that day's takings, and
 a tip goes into that day's tips. The sale and its receipt do not change.
+
+> **2026-12-24 (A2382):** nothing filed changes, but a receipt printed again can show the kept tip and
+> what was refunded of it.
 
 **On the dashboard:**
 
@@ -605,6 +612,8 @@ takings, so where it went must be recorded, as a tip or as a refund.
 - A tip is not part of any receipt or filed record (the filing code in `packages/fiscal-verifactu`
   has no tip), so reversing one changes no receipt and files nothing, except where §7's advance
   correction applies.
+  (2026-12-24, A2382: a receipt printed again can now show the kept tip and what was refunded of it.
+  Nothing filed changes.)
 - **A cash refund of money kept as a tip needs Give cash refunds, or a holder's PIN, whatever day
   the money was paid** (owner, 20 December). Without this, a waiter could mark a cash bill as a tip
   and refund it to themselves the same evening with no PIN. A refund to the card needs only what it

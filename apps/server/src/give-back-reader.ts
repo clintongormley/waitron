@@ -14,8 +14,11 @@ import {
   pressRunning,
   readerPresses,
   readGiveBackOutcomeOf,
+  readStoredGiveBack,
+  refuseUnseenRefunds,
   type GiveBackOutcome,
   type GiveBackWrite,
+  type StoredGiveBack,
 } from "./give-back-press.js";
 import { reasonOf, type WaitReason } from "./give-back-read.js";
 import { closeInvoiceCorrection } from "./invoice-corrections.js";
@@ -72,6 +75,8 @@ interface ReaderSequence {
     part: GiveBackPart,
     authorization: Authorization,
   ) => ReturnType<typeof openCorrectionPart>;
+  /** Refuses the press when it is not the one that wrote `stored` under its ids. */
+  checkResend: (tx: Transaction, reading: TrustedReading, stored: StoredGiveBack) => Promise<void>;
 }
 
 /**
@@ -185,6 +190,13 @@ async function readerPart(
     const reserved = await withTransaction(deps.db, async (tx) => {
       await requireEconomicWrite(tx, cfg, deps.admission);
       const reading = deps.clock.now();
+      const stored = await readStoredGiveBack(tx, saleId, ask.ids);
+      // Rows before the first part are another send's of this press. Looked up before every refusal
+      // the till reads as proof that nothing is stored under these ids (`provesNothing`).
+      if (stored !== undefined && step === sequence.parts[0]) {
+        await sequence.checkResend(tx, reading, stored);
+        return null;
+      }
       await refuseUntilRefundable(tx, deps.backend, cfg.nodeId, reading);
       const fresh: PartAuthority = {
         ...(await sequence.authorize(tx, step.part, reading)),
@@ -206,6 +218,8 @@ async function readerPart(
         if (opened.replayed) return null;
         correctionId = opened.correction.id;
       }
+      const own = [...(stored?.refund ?? []), ...(stored?.extra ?? [])].map((row) => row.id);
+      await refuseUnseenRefunds(tx, saleId, [...ask.refundsSeen, ...own]);
       if (step.refund === null) return null;
       const { request, actor, saleId: paymentSaleId } = step.refund(correctionId ?? "", fresh);
       const begun = await reserveTenderRefund(

@@ -303,7 +303,7 @@ export async function readSettledTicket(
       brandSaleId(issued.saleId),
       workingOrderId,
       issued.settlementId !== null,
-      settlement,
+      { ...settlement, printed: { id: issued.saleId, total: issued.total } },
     )),
     ...receiptQr(backend, filed?.verificationUrl),
     ...(await readReceiptIssuer(backend, tx, brandSaleId(issued.saleId))),
@@ -494,7 +494,7 @@ export async function fireDishesAtPayment(
     routing,
   });
   await storePrepayMadeHere(tx, workingOrderId, [...(cfg.madeHereSink ?? [])]);
-  return unrouted.length === 0 ? null : { productIds: unrouted.map((line) => line.productId!) };
+  return unrouted.length === 0 ? null : { dishes: unrouted };
 }
 
 /** Keep an already recorded payment if a kitchen refusal rolls back the release. */
@@ -529,7 +529,7 @@ export async function releasePaidTableRound(
         throw error;
       return {
         notSent: {
-          productIds: lines.flatMap(({ productId }) => (productId === null ? [] : [productId])),
+          dishes: lines.filter((line) => line.productId !== null),
           ...(error.code === "allergy.unanswered" ? { allergyUnanswered: true } : {}),
         },
       };
@@ -538,7 +538,7 @@ export async function releasePaidTableRound(
   if ("notSent" in outcome) return outcome.notSent;
   for (const id of madeHereSink) cfg.madeHereSink?.add(id);
   const { unrouted } = outcome;
-  return unrouted.length === 0 ? null : { productIds: unrouted.map((line) => line.productId!) };
+  return unrouted.length === 0 ? null : { dishes: unrouted };
 }
 
 /** Close a bill whose issued sale owes nothing without taking a tender. */

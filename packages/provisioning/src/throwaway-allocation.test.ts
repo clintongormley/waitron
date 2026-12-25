@@ -83,6 +83,19 @@ describe("throwawayApplyInput", () => {
     expect(fiscal().operations).toBe(operations);
   });
 
+  it("uses the node identifier it is given, and makes one otherwise", () => {
+    const given = "cfac1b2c-0d4e-4f5a-8b6c-7d8e9f0a1b2c";
+    const plan = planVenue(request(real), ALL_MODULES);
+    const result = throwawayApplyInput(plan, ALL_MODULES, ["preproduction"], given)!;
+    expect(result.initialNodeId).toBe(given);
+    expect(result.moduleInputs.get("fiscal-verifactu")!.input).toMatchObject({
+      approval: { targetNodeId: given },
+    });
+    expect(throwawayApplyInput(plan, ALL_MODULES, ["preproduction"])!.initialNodeId).not.toBe(
+      given,
+    );
+  });
+
   it("takes the taxpayer from ensure-taxpayer and the bases from create-series", () => {
     const result = throwawayApplyInput(planVenue(request(real), ALL_MODULES), ALL_MODULES, [
       "preproduction",

@@ -669,6 +669,17 @@ describe("dashboard-sales-screen", () => {
     expect(root.querySelector("[data-test=period-note]")).toBeNull();
   });
 
+  it("says in the venue warning where to settle the bills when one is still open", async () => {
+    setLocale("en-GB");
+    const overpaid = { ...close.overpaid, count: 2, allIssued: false, open: true };
+    const api = stubApi({ getDailyClose: vi.fn().mockResolvedValue({ ...close, overpaid }) });
+    const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("wt-banner[tone=warning]")?.textContent?.trim()).toBe(
+      "2 bills were overpaid and are not settled yet. Settle them in Find a bill or receipt on a till.",
+    );
+  });
+
   it("keeps the venue warning outside the selected days and shows only the cash refund amount", async () => {
     setLocale("en-GB");
     const api = stubApi({

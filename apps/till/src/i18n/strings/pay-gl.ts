@@ -226,7 +226,6 @@ export const galicianPay = {
   "bill_pay.stop_refused": "Non se puido deter o lector.",
   "bill_pay.online_held": "Esta conta estase a pagar en liña.",
   "bill_pay.online_failed": "Non se puido cancelar o pagamento.",
-  "bill_pay.stop_requested": "Solicitouse a cancelación. Comprobando o pagamento…",
   "bill_pay.stop_unavailable": "O lector non está listo para cancelar.",
   "bill_pay.stop_unavailable_at_reader":
     "O lector de tarxetas non está listo para cancelar o pagamento.",
@@ -427,7 +426,6 @@ export const galicianPay = {
   "paid.receipt_printing": "Imprimindo o tícket",
   "paid.receipt_read_failed": "Non se puido comprobar o envío do tícket.",
   "paid.still_to_pay": "Por pagar",
-  "paid.title": "Pagado",
   "pay_equipment.change": "Cambia",
   "pay_equipment.choose_reader_in_use": "Escolle o lector que estás a usar.",
   "pay_equipment.heading": "Lector e impresora",

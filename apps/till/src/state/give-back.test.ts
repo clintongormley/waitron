@@ -29,6 +29,7 @@ const ask: GiveBackAsk = {
     { kind: "refund", amount: "8.00", way: "card-1" },
     { kind: "correction", amount: "12.00", way: "card-1", lineIds: ["line-1"] },
   ],
+  refundsSeen: [],
 };
 const outcome = (over: Partial<GiveBackOutcome> = {}): GiveBackOutcome => ({
   parts: [
@@ -128,6 +129,20 @@ it("sends a lost answer again with the same ids, also after reopening, then forg
     api.giveBack.mock.calls[0]![1].submissionIds,
   );
   expect(reopened.read("sale-1")).toBeNull();
+});
+
+it("sends a lost press again with the refunds it was first pressed with, whatever was read since", async () => {
+  const api = fakeApi();
+  api.giveBack.mockRejectedValueOnce(new TypeError("lost answer"));
+  api.giveBack.mockRejectedValueOnce(new TypeError("lost answer"));
+  const first = { ...ask, refundsSeen: ["refund-0"] };
+  await expect(new GiveBackSession(scope, api).submit("sale-1", first)).rejects.toThrow();
+  const reopened = new GiveBackSession(scope, api);
+  const later = { ...ask, refundsSeen: ["refund-0", "refund-9"] };
+  await expect(reopened.submit("sale-1", later)).rejects.toThrow("lost answer");
+  await reopened.resend("sale-1");
+  expect(api.sent.map((body) => body.refundsSeen)).toEqual([["refund-0"]]);
+  expect(sent(api, 1)).toEqual(sent(api, 0));
 });
 
 it("pressing again with the same request after a lost answer reuses its ids", async () => {
@@ -303,6 +318,7 @@ it("keeps a rest after a pending part, and sends it with fresh ids once the card
     waitFor: "refund-1",
     amount: "8.00",
     way: "card-1",
+    refundsSeen: ["refund-1"],
   });
 
   const checked = await session.checkRest("sale-1");
@@ -356,6 +372,31 @@ it("saves with a rest what the refund already gave back, also what earlier rests
   await session.resend("sale-1");
   expect(sent(api, 2)).toEqual(sent(api, 1));
   expect(saved().rest).toMatchObject({ amount: "0", given: "12.00" });
+});
+
+it("saves with a rest the refunds its press had seen and every one it made, and sends those, or a later list", async () => {
+  const api = fakeApi();
+  const session = new GiveBackSession(scope, api);
+  const parts: GiveBackOutcome["parts"] = [
+    {
+      kind: "extra",
+      amount: "8.00",
+      state: "completed",
+      refundId: "refund-1",
+      moreRefundIds: ["refund-2"],
+    },
+    { kind: "correction", amount: "12.00", state: "not_started" },
+  ];
+  api.giveBack.mockResolvedValueOnce(outcome({ parts, rest }));
+  await session.submit("sale-1", { ...ask, refundsSeen: ["refund-0"] });
+  const own = ["refund-0", "refund-1", "refund-2"];
+  expect(new GiveBackSession(scope, api).read("sale-1")!.rest!.refundsSeen).toEqual(own);
+  api.giveBack.mockRejectedValueOnce({ code: "give_back.changed", status: 409 });
+  await expect(session.sendRest("sale-1", restPreview)).rejects.toMatchObject({
+    code: "give_back.changed",
+  });
+  await session.sendRest("sale-1", restPreview, [...own, "other"]);
+  expect([1, 2].map((call) => sent(api, call).refundsSeen)).toEqual([own, [...own, "other"]]);
 });
 
 it("reads a rest saved without what went back as what it waited for, and never counts it under another press", async () => {
@@ -425,6 +466,7 @@ it("keeps the rest when its send is refused as changed", async () => {
       waitFor: "refund-1",
       amount: "8.00",
       way: "card-1",
+      refundsSeen: ["refund-1"],
     },
   });
 });
@@ -842,6 +884,7 @@ it("sends a press on one receipt while another receipt's press is out, and Send 
     request: { purpose: "goodwill", amount: "5.00", extra: "0.00", way: "cash" },
     reasonId: "reason-1",
     note: null,
+    refundsSeen: [],
     expected: [{ kind: "refund", amount: "5.00", way: "cash" }],
   };
   const given = (id: string) =>
@@ -897,6 +940,54 @@ it("keeps a lost press whose resend is refused before the server looks its ids u
   expect(session.read("sale-1")?.sent?.submissionIds).toEqual(sent(api, 0).submissionIds);
   await session.resend("sale-1");
   expect(sent(api, 2).submissionIds).toEqual(sent(api, 0).submissionIds);
+});
+
+describe("a refusal of what the press asks for", () => {
+  const cancellation = {
+    ...ask,
+    request: {
+      ...request,
+      purpose: "goodwill" as const,
+      lineIds: [],
+      cancelCollectionId: "order-1",
+    },
+  };
+  const code = "management.request_invalid";
+  const cancelled = { code, field: "cancelCollectionId", reason: "refunded" };
+  const amount = { code, field: "amount" };
+  const smaller = { ...ask, request: { ...request, amount: "14.00" } };
+
+  it.each([
+    { what: "a first cancellation", first: cancellation, lost: false, refusal: cancelled },
+    { what: "a lost cancellation sent again", first: cancellation, lost: true, refusal: cancelled },
+    { what: "a first press whose amount does not fit", first: ask, lost: false, refusal: amount },
+  ])("forgets $what, so another refund is sent", async ({ first, lost, refusal }) => {
+    const api = fakeApi();
+    const session = new GiveBackSession(scope, api);
+    if (lost) {
+      api.giveBack.mockRejectedValueOnce(new TypeError("lost answer"));
+      await expect(session.submit("sale-1", first)).rejects.toThrow("lost answer");
+    }
+    api.giveBack.mockRejectedValueOnce({ ...refusal, status: 400 });
+    await expect(
+      lost ? session.resend("sale-1") : session.submit("sale-1", first),
+    ).rejects.toMatchObject(refusal);
+    expect(session.read("sale-1")).toBeNull();
+    await session.submit("sale-1", smaller);
+    const last = api.giveBack.mock.calls.length - 1;
+    expect(sent(api, last).request).toEqual(smaller.request);
+    expect(sent(api, last).submissionIds.refund).not.toBe(sent(api, 0).submissionIds.refund);
+  });
+
+  it("keeps a lost press whose resend is refused for its amount, as its first send may have written", async () => {
+    const api = fakeApi();
+    api.giveBack.mockRejectedValueOnce(new TypeError("lost answer"));
+    api.giveBack.mockRejectedValueOnce({ ...amount, status: 400 });
+    const session = new GiveBackSession(scope, api);
+    await expect(session.submit("sale-1", ask)).rejects.toThrow("lost answer");
+    await expect(session.resend("sale-1")).rejects.toMatchObject(amount);
+    expect(session.read("sale-1")?.sent?.submissionIds).toEqual(sent(api, 0).submissionIds);
+  });
 });
 
 describe("a refusal of the corrective invoice's way", () => {
@@ -969,6 +1060,7 @@ it("keeps a card refund left waiting with nothing to follow, and forgets it once
     waitFor: "refund-1",
     amount: "8.00",
     way: "card-1",
+    refundsSeen: ["refund-1"],
   });
   expect(await session.checkRest("sale-1")).toEqual({ state: "completed", preview: null });
   expect(api.previewGiveBack).not.toHaveBeenCalled();

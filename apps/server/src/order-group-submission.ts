@@ -1,3 +1,4 @@
+import { refuseUncoveredPayment } from "./bill-payment-rows.js";
 import type { ClosedZoneConfirmation } from "@waitron/module";
 import "./errors.js";
 import { type Transaction, workingOrderLines } from "@waitron/db";
@@ -84,7 +85,7 @@ export interface SubmittedGroups {
  * Put each submitted group's lines on the observed bill,
  * released to the kitchen now (`fire`) or held until {@link fireGroup}. Every line is credited to
  * the operator. A new held group prints its HOLD ticket at the stations that print held work in
- * advance ({@link printHoldTickets}); lines joining a group print `+N` at the stations that have its
+ * advance ({@link printHoldTickets}); lines joining a group print `ADD:` at the stations that have its
  * HOLD paper ({@link recordJoiningStations}).
  */
 export async function submitGroups(
@@ -184,7 +185,7 @@ export async function placeGroups(
   if (expectedEdit.billId !== tabId)
     throw new AppError("management.request_invalid", { field: "expectedEdit.billId" });
   await requireBillOfParty(tx, partyId, tabId);
-  await refusePaymentInFlight(tx, [tabId]);
+  await refusePaymentInFlight(tx, [tabId], input.intent ? undefined : "fixed-online-allowed");
   await requireBillEditor(tx, tabId, operatorId, expectedEdit);
   return writeGroups(tx, cfg, partyId, tabId, input, operatorId, routing, attendance, beforeOutput);
 }
@@ -198,7 +199,7 @@ export async function placeGuestGroups(
   groups: SubmitGroupsInput["groups"],
 ) {
   await requireBillOfParty(tx, partyId, tabId);
-  await refusePaymentInFlight(tx, [tabId]);
+  await refusePaymentInFlight(tx, [tabId], "fixed-online-allowed");
   await assertPartyAllergyAnswered(tx, partyId);
   await bumpPartyRevision(tx, partyId);
   let ids: string[] = [];
@@ -348,6 +349,8 @@ async function writeGroups(
   }));
   const inserted = round === null ? [] : await insertTabRound(tx, cfg, round, rows);
   if (round !== null) {
+    // Adding a dish can make a cheaper set menu apply to the whole bill.
+    await refuseUncoveredPayment(tx, tabId);
     await recordOrderedPeriods(tx, tabId, routing, input.draftAddTimes);
   }
   const portionsOfLine: string[][] = lines.map(() => []);
@@ -426,7 +429,7 @@ async function writeGroups(
     } else if (!fire) {
       await printHoldTickets(tx, cfg, [groupId]);
     }
-    await bumpRevision(tx, [tabId]);
+    await bumpRevision(tx, [tabId], "fixed-online-allowed");
     await recordGroupEvent(
       tx,
       {

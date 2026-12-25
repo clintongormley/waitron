@@ -32,8 +32,12 @@ export function buildSentModel(
 ): SentModel {
   const apart = sentPortionsApart(allergy, setMenuDishes, discounts?.discounts ?? []);
   const lines = groupingLines(current, billLines);
-  const sections = sentSections(current, billId, (slice) =>
-    sentRowPortionKey(slice, lines, apart(slice), sentSliceNotPrinted(slice, unprintedLineIds)),
+  const sections = sentSections(
+    current,
+    billId,
+    (slice) =>
+      sentRowPortionKey(slice, lines, apart(slice), sentSliceNotPrinted(slice, unprintedLineIds)),
+    setMenuDishes,
   );
   const courseNames = new Map<string, string>();
   for (const course of current.retainedCourses)

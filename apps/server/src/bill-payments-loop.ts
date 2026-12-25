@@ -19,7 +19,12 @@ import { billPaymentIsLive } from "./bill-reader-payment.js";
 import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
 import { paymentStaffId, storedDeviceOrigin } from "./request-config.js";
 import { sentCounterOrderWithoutReceipt } from "./sent-order-open.js";
-import { completeBillPayment, failBillPayment, issueHeldBill } from "./bill-payment-settlement.js";
+import {
+  completeBillPayment,
+  failBillPayment,
+  issueHeldBill,
+  issueWhenFullyPaid,
+} from "./bill-payment-settlement.js";
 import type { BillPaymentDeps } from "./bill-payment-types.js";
 import type { TradingContext } from "./trading-context.js";
 import type { TillSaleResult } from "./till-sale.js";
@@ -266,6 +271,21 @@ export async function settlePendingBillPayments(
                 .from(workingOrders)
                 .where(eq(workingOrders.id, billId));
               if (order && (await sentCounterOrderWithoutReceipt(tx, billId, order))) {
+                if (payment.source === "customer") {
+                  await issueWhenFullyPaid(
+                    tx,
+                    deps,
+                    {
+                      ...deps.cfg,
+                      origin: { source: "customer", deviceId: null },
+                      customerPayment: null,
+                    },
+                    billId,
+                    undefined,
+                    { datedByLatestAcceptance: true, unattended: true },
+                  );
+                  return;
+                }
                 await issueHeldBill(
                   tx,
                   deps,

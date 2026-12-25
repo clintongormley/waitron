@@ -9,7 +9,7 @@ tria **Torna-ho a provar** en **Historial de tancaments de calaix** per a tornar
 
 **Pagat de més** s’obre a **Pendent de resoldre** i mostra tots els comptes pendents, siguen quines siguen les dates que tries. A **Estat**, tria **Deixat de propina** per vore qui va deixar l’import de més com a propina i quant en queda després de les devolucions als comptes dels dies seleccionats. Tria **Tots** per vore tots dos grups amb totals separats.
 
-Obri un compte tancat de la llista per a conservar tot l’import pagat de més com a propina o retornar-ne una part o tot en efectiu o a una targeta. Fes la devolució a una targeta cada vegada. Si vas usar un datàfon independent, fes la devolució en eixe datàfon abans de confirmar-la ací.
+Obri un compte tancat de la llista per a conservar tot l’import pagat de més com a propina o retornar-ne una part o tot en efectiu o a una targeta. Fes la devolució a una targeta cada vegada. Si vas usar un datàfon independent, fes la devolució en eixe datàfon abans de confirmar-la ací. Un compte obert es resol en **Busca un compte o tiquet** en una caixa.
 
 A **Origen de l’efectiu**, comprova de quin calaix trauràs els diners. El calaix triat s’obri quan Waitron registra la devolució. Este navegador recorda l’últim calaix que vas usar. Si els diners venen d’un altre lloc, tria **No ix d’un calaix**.
 

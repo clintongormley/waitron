@@ -940,7 +940,7 @@ it("keeps a connection Try again loading until both reads settle, even when the 
     previewUnreachable: true,
     retryRead: () => new Promise<void>((_, reject) => (failPreview = reject)),
   });
-  vi.spyOn(el, "retryPublicationConnection").mockReturnValue(
+  vi.spyOn(el, "retryPublications").mockReturnValue(
     new Promise<void>((resolve) => (answerPublications = resolve)),
   );
   const retry = q<HTMLElementTagNameMap["wt-button"]>(el, "[data-first-read-retry]")!;

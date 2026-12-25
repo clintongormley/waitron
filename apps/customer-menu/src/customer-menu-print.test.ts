@@ -74,6 +74,22 @@ it("loads an uploaded face before measuring and paginates with fallback if the f
   expect(doc.querySelectorAll(".dish")).toHaveLength(45);
 });
 
+it("reads an uploaded face from the box's media library by default", async () => {
+  const hash = "cd".repeat(32);
+  const doc = printDocument();
+  await renderPrintMenu(doc, {
+    menu: { name: "Lunch", language: "en", languages: ["en"], members: [pepper] },
+    menuId: "lunch",
+    defaults: WAITRON_DEFAULTS,
+    defaultLanguage: "en",
+    preferences: DEFAULT_CUSTOMER_MENU_PRINT,
+    appearance: { headingFontFile: { hash, name: "Menu Noto.woff2" } },
+  });
+  expect(doc.querySelector("style")!.textContent).toContain(
+    `url("/management-api/media/fonts/${hash}.woff2")`,
+  );
+});
+
 it("places every dish and its price on the same printed sheet, with the heading beside the first dish", async () => {
   const dishes: GuestMember[] = Array.from({ length: 24 }, (_, i) => ({
     kind: "product",

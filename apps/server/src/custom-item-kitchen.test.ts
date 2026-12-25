@@ -174,7 +174,7 @@ describe("a custom item in the kitchen", () => {
     const ticket = (await v.venue.db.select().from(printJobs))
       .filter((job) => job.printerId === v.barPrinterId)
       .flatMap((job) => printedLines(job.payload));
-    expect(ticket, ticket.join("\n")).toContain("1 × Jug of sangria");
+    expect(ticket, ticket.join("\n")).toContain("Jug of sangria × 1");
   });
 
   it("a deleted bar: its unsent custom line fires by normal routing, its menu line as today", async () => {

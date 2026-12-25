@@ -58,9 +58,9 @@ import {
   type GuestTipChoice,
   type GuestTipDone,
 } from "./guest-share.js";
+import { guestTipChoices } from "@waitron/ui/src/bill-money/guest-tip.js";
 import {
   guestCustomEntry,
-  guestTipChoices,
   guestCustomFoot,
   guestCustomHeading,
   guestTipBack,

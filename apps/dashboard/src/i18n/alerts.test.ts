@@ -220,6 +220,32 @@ it("names unanswered allergy information when a paid order could not be sent", (
   );
 });
 
+it.each([
+  [
+    "en",
+    "Paid order 42 was closed at the end of the day, but the kitchen was never told to prepare these dishes: Steak.",
+  ],
+  [
+    "es",
+    "El pedido pagado 42 se cerró al final del día sin que se diera a la cocina la orden de preparar estos platos: Steak.",
+  ],
+  [
+    "ca-ES",
+    "La comanda pagada 42 s’ha tancat al final de la jornada sense que s’hagi donat a la cuina l’ordre de preparar aquests plats: Steak.",
+  ],
+  [
+    "ca-ES-valencia",
+    "La comanda pagada 42 s’ha tancat al final de la jornada sense que s’haja donat a la cuina l’ordre de preparar estos plats: Steak.",
+  ],
+  [
+    "gl-ES",
+    "O pedido pagado 42 pechouse ao final do día sen que se lle dese á cociña a orde de preparar estes pratos: Steak.",
+  ],
+])("says in %s that a paid order was closed with dishes not prepared", (locale, sentence) => {
+  const params = { dishes: "Steak", orderNumber: 42, atDayClose: true };
+  expect(alertMessage("route.dish_not_sent", params, locale)).toBe(sentence);
+});
+
 it.each(["ca-ES", "ca-ES-valencia"])(
   "distinguishes routing and unanswered allergies for a paid order in %s",
   (locale) => {
@@ -306,6 +332,32 @@ it("counts outstanding bills without naming them and only mentions receipts if a
   expect(message(2, false, "en-GB")).toBe("2 bills were overpaid and are not settled yet.");
   expect(message(1, false, "es-ES")).toBe("1 cuenta se pagó de más y aún no se ha resuelto.");
   expect(message(1, false, "gl-ES")).toBe("Pagouse de máis en 1 conta e aínda non se resolveu.");
+});
+
+it("says where to settle overpaid bills when one is open, after any sentence about their receipts", () => {
+  const message = (count: number, allIssued: boolean, locale: string) =>
+    alertMessage("bill.overpaid", { count, allIssued, open: true, billIds: ["private"] }, locale);
+  expect(message(1, false, "en-GB")).toBe(
+    "1 bill was overpaid and is not settled yet. Settle it in Find a bill or receipt on a till.",
+  );
+  expect(message(2, true, "en-GB")).toBe(
+    "2 bills were overpaid and are not settled yet. Their receipts were issued when the day closed. Settle them in Find a bill or receipt on a till.",
+  );
+  expect(message(1, true, "es-ES")).toBe(
+    "1 cuenta se pagó de más y aún no se ha resuelto. Su ticket se emitió al cerrar el día. Resuélvela en Buscar cuenta o ticket en una caja.",
+  );
+  expect(message(2, false, "es-ES")).toBe(
+    "2 cuentas se pagaron de más y aún no se han resuelto. Resuélvelas en Buscar cuenta o ticket en una caja.",
+  );
+  expect(message(1, false, "ca-ES")).toContain(
+    " Resol-lo a «Cerca un compte o tiquet» en una caixa.",
+  );
+  expect(message(2, false, "ca-ES-valencia")).toContain(
+    " Resol-los a «Busca un compte o tiquet» en una caixa.",
+  );
+  expect(message(1, false, "gl-ES")).toContain(
+    " Resólvea en «Busca unha conta ou tícket» nun punto de venda.",
+  );
 });
 
 const LISTED_WORDS = Object.values(ALERT_WORDS).flatMap((list) => [

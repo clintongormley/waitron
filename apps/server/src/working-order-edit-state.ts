@@ -26,7 +26,7 @@ import {
   thousandthsToDecimal,
   centsToDecimal,
 } from "@waitron/shared";
-import { eq, ne, and, type SQLWrapper, exists, inArray, or, sql } from "drizzle-orm";
+import { isNull, eq, ne, and, type SQLWrapper, exists, inArray, or, sql } from "drizzle-orm";
 import type { OrderEditAuthority } from "./bill-editing.js";
 import type {
   CustomItemConfirmation,
@@ -296,19 +296,13 @@ export async function refuseRefundInProgress(
     throw new AppError("bill.refund_in_progress", { workingOrderId: pending.workingOrderId });
   }
 }
-/**
- * Refuse while money on any of these OPEN orders is moving: `bill.refund_in_progress` for a pending
- * card refund, else `order.payment_in_flight` for a pending card payment. Every line write
- * that can change the bill's total stops here,
- * because the capture that completes the bill invoices it from that total; a served mark
- * (`writeServed`) does not.
- */
 export async function refusePaymentInFlight(
   tx: Transaction,
   orderIds: readonly string[],
+  mode?: "fixed-online-allowed",
 ): Promise<void> {
   await refuseRefundInProgress(tx, orderIds);
-  await refusePendingPartPayment(tx, orderIds, "open");
+  await refusePendingPartPayment(tx, orderIds, "open", mode);
 }
 /** Refuse `order.payment_in_flight` while a card part payment of one of these orders is pending;
  * `"open"` looks only at open orders. */
@@ -316,6 +310,7 @@ export async function refusePendingPartPayment(
   tx: Transaction,
   orderIds: readonly string[],
   orders: "open" | "any",
+  mode?: "fixed-online-allowed",
 ): Promise<void> {
   const [pending] = await tx
     .select({ workingOrderId: billPayments.workingOrderId })
@@ -325,6 +320,7 @@ export async function refusePendingPartPayment(
       and(
         inArray(billPayments.workingOrderId, [...orderIds]),
         eq(billPayments.state, "pending"),
+        mode && or(isNull(billPayments.phoneId), ne(billPayments.kind, "contribution")),
         orders === "open" ? eq(workingOrders.status, "open") : undefined,
       ),
     )
@@ -353,13 +349,12 @@ export async function refusePendingItemsPayment(
     throw new AppError("order.payment_in_flight", { workingOrderId: pending.workingOrderId });
   }
 }
-/**
- * Count one more write on each OPEN order named; a settled or placed order's revision stays. It
- * refuses first (`refusePaymentInFlight`), so a write that ends here is refused on an order being
- * paid, rolling back what it did before. A served mark does not end here (`writeServed`).
- */
-export async function bumpRevision(tx: Transaction, orderIds: readonly string[]): Promise<void> {
-  await refusePaymentInFlight(tx, orderIds);
+export async function bumpRevision(
+  tx: Transaction,
+  orderIds: readonly string[],
+  mode?: "fixed-online-allowed",
+): Promise<void> {
+  await refusePaymentInFlight(tx, orderIds, mode);
   await bumpRevisionKeepingPayment(tx, orderIds);
 }
 /** {@link bumpRevision} without the refusal, for a write that changes nothing the bill charges. */

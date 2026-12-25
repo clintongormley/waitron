@@ -2219,10 +2219,10 @@ describe("closing it", () => {
       ]);
       for (const slip of slips) expect(slip).toContain(kitchenTicketWords("es").void);
       // The held Soup was never on paper.
-      expect(slips.flatMap((slip) => slip.match(/^\d.* × .*$/gm))).toEqual([
-        "1 × BURG",
-        "1 × PAELLA",
-        "1 × AGUA",
+      expect(slips.flatMap((slip) => slip.match(/^\S.* × \d+$/gm))).toEqual([
+        "BURG × 1",
+        "PAELLA × 1",
+        "AGUA × 1",
       ]);
       expect(await draftStates(bill)).toEqual(["discarded"]);
       expect(await partyState(bill)).toBe("closed");

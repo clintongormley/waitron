@@ -296,6 +296,12 @@ export const NODE_LOCAL_MANIFEST: readonly NodeLocalManifestRow[] = [
     treatment: "Not carried: the pending notice describes this box's own clock step",
   },
   {
+    item: "setup-box-name",
+    where: "state",
+    class: "destination-owned",
+    treatment: "Not carried: the short name setup chose for this box before its venue was saved",
+  },
+  {
     item: "identity-change.json",
     where: "state",
     class: "destination-owned",

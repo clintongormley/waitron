@@ -383,7 +383,7 @@ it("forgets the plan when access stops, so a later connection never shows the ol
         ? connected({ installation: { ...connected().installation, state: "revoked" } })
         : connected(),
     );
-  const { api } = screenApi(status, async () => {
+  const { api, calls } = screenApi(status, async () => {
     await gate;
     return Response.json(answer());
   });
@@ -396,10 +396,52 @@ it("forgets the plan when access stops, so a later connection never shows the ol
   gate = new Promise<void>((r) => {
     release = r;
   });
+  const before = calls.filter(isBilling).length;
   revoked = false;
   api.liveData.refresh();
-  await expect.poll(() => section(el)).not.toBeNull();
-  expect(rows(el)).toEqual([]);
+  await expect.poll(() => calls.filter(isBilling).length).toBeGreaterThan(before);
+  await el.updateComplete;
+  expect(section(el)).toBeNull();
   release();
   await expect.poll(() => rows(el).length).toBe(6);
+});
+
+it.each([
+  ["plan", () => Response.json(answer())],
+  ["answer that Cloud does not offer it", () => Response.json(null)],
+])("forgets the previous registration's %s when another takes its place", async (_, first) => {
+  let installationId = "first";
+  let release = () => {};
+  const gate = new Promise<void>((r) => {
+    release = r;
+  });
+  const { api, calls } = screenApi(
+    () => Response.json(connected({ registration: { installationId } })),
+    async () => {
+      if (installationId === "first") return first();
+      await gate;
+      return Response.json({ error: { code: "cloud.unavailable", params: {} } }, { status: 503 });
+    },
+  );
+  const { el } = await open(api);
+  const reads = () => calls.filter(isBilling).length;
+  await expect.poll(reads).toBe(1);
+  await new Promise((r) => setTimeout(r, 50));
+  api.liveData.refresh();
+  await expect.poll(reads).toBe(2);
+  await new Promise((r) => setTimeout(r, 50));
+  // An unchanged registration's status answer starts no read of its own.
+  expect(reads()).toBe(2);
+  installationId = "second";
+  try {
+    el.shadowRoot!.querySelector<HTMLElement>("#refresh")!.click();
+    await expect.poll(reads).toBe(3);
+    await el.updateComplete;
+    expect(section(el)).toBeNull();
+  } finally {
+    release();
+  }
+  await expect
+    .poll(() => section(el)?.textContent)
+    .toContain("Your plan's details could not be loaded.");
 });

@@ -123,6 +123,7 @@ export const VIEW: GiveBackView = {
   ways: [CASH, CARD],
   extraPaid: "3.00",
   underWay: null,
+  refundIds: [],
   choices: {
     dishes: { available: true, reason: null },
     goodwill: { available: true, reason: null },

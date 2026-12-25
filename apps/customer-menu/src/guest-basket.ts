@@ -13,6 +13,7 @@ import {
   sendCollection,
 } from "./collection-send.js";
 import {
+  courseChoices,
   editPrice,
   editControls,
   editWarning,
@@ -737,6 +738,7 @@ export class GuestBasket {
       const counter = stepper(line.id, dish.name, draft.count, setCount, 1, remaining, pending);
       return {
         warning: edit && table && editWarning(edit, table, dish.name, text, this.refresh),
+        courses: courseChoices(edit, radio, text.bringWith!),
         editTotal: price && money(price.amount),
         missingVariant,
         missing: line.missing,
@@ -774,7 +776,7 @@ export class GuestBasket {
                         options: line.selection.options,
                         extras: line.selection.extras,
                         expectedPrice: line.amount,
-                        courseId: null,
+                        courseId: edit?.selectedCourse ?? null,
                       });
                     this.#set(line.id, current + draft.count, dish.menuItemId, picks);
                     this.#draft = undefined;

@@ -78,6 +78,7 @@ export async function readGroups(
   tx: Transaction,
   partyId: string,
   only?: readonly string[],
+  courses: "all" | "active" = "all",
 ): Promise<OrderGroup[]> {
   const numberLabels = await readGroupNumberLabels(tx, [partyId]);
   const scope = only === undefined ? [] : [inArray(orderGroups.id, [...only])];
@@ -179,7 +180,11 @@ export async function readGroups(
       ...(isReady ? { ready: true as const } : {}),
       lineIds: active.map((line) => line.id),
       courseIds: [
-        ...new Set(own.flatMap((line) => (line.courseId === null ? [] : [line.courseId]))),
+        ...new Set(
+          (courses === "active" ? active : own).flatMap((line) =>
+            line.courseId === null ? [] : [line.courseId],
+          ),
+        ),
       ],
       summary: [...counts.values()]
         .map(({ label, quantity, unit }) =>
@@ -426,7 +431,7 @@ export type CurrentOrderExtra = {
   netAmount: string;
   unitPriceGross: string;
   priceQuantity: string;
-  /** Present only for food cancelled while its charge remains on the bill. */
+  /** Present only while its dish is cancelled in whole or part and the line stays stored on the bill. */
   cancelledQuantity?: string;
 } & ({ perDish: number } | { amount: string; unitName: Record<string, string> });
 /** A dish line of the party, on whichever of its bills, a paid one included. */
@@ -452,7 +457,7 @@ export interface CurrentOrderRow {
   /** The staff name, the variant's on a variant line. */
   name: string;
   quantity: string;
-  /** Part of the billed quantity cancelled without removing its charge. */
+  /** Part of `quantity` that is cancelled while its line stays stored on the bill, charged or not. */
   cancelledQuantity?: string;
   /** Decimal places the line's unit takes, so a part can be served. */
   unitPrecision: number | null;

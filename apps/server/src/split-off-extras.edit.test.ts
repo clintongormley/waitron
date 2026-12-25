@@ -226,7 +226,7 @@ describe("editing split-off extras", () => {
     });
   });
 
-  it("an extra added to a held dish prints +N only at a station recorded for the group", async () => {
+  it("an extra added to a held dish prints ADD: only at a station recorded for the group", async () => {
     const venue = await setupSplitExtrasVenue();
     await withTransaction(db, async (tx) => {
       await setStationPrinting(tx, { printHeldWork: true });
@@ -350,7 +350,7 @@ describe("editing split-off extras", () => {
         )?.quantity,
       ).toBe(4000);
       expect((await slips(tx, venue.printers.grill)).at(-1)).toContain("HOLD CHANGED");
-      expect((await slips(tx, venue.printers.fryer)).at(-1)).toContain("+2");
+      expect((await slips(tx, venue.printers.fryer)).at(-1)).toContain("ADD: CHIPS × 2");
     });
   });
 
@@ -404,7 +404,7 @@ describe("editing split-off extras", () => {
           .map((item) => item.quantity),
       ).toEqual([2000, 2000]);
       expect((await slips(tx, venue.printers.grill)).at(-1)).toContain("HOLD CHANGED");
-      expect((await slips(tx, venue.printers.fryer)).at(-1)).toContain("+2");
+      expect((await slips(tx, venue.printers.fryer)).at(-1)).toContain("ADD: CHIPS × 2");
     });
   });
 
@@ -459,7 +459,7 @@ describe("editing split-off extras", () => {
       ]);
       const after = await slips(tx, venue.printers.fryer);
       expect(after).toHaveLength(before + 1);
-      expect(after.at(-1)).toContain("+2");
+      expect(after.at(-1)).toContain("ADD: CHIPS × 2");
       expect(await slips(tx, venue.printers.grill)).toEqual([]);
     });
   });
@@ -898,7 +898,7 @@ describe("editing split-off extras", () => {
       const printed = (await slips(tx, venue.printers.fryer)).slice(before.fryer.length);
       expect(printed).toHaveLength(1);
       expect(printed[0]).toContain("*** CANCELLED ***");
-      expect(printed[0]).toContain("1 × CHIPS");
+      expect(printed[0]).toContain("CHIPS × 1");
     });
   });
 
@@ -958,7 +958,7 @@ describe("editing split-off extras", () => {
       expect(items[0]!.quantity).toBe(4000);
       const after = await slips(tx, venue.printers.fryer);
       expect(after).toHaveLength(before + 1);
-      expect(after.at(-1)).toContain("+2");
+      expect(after.at(-1)).toContain("ADD: CHIPS × 2");
       expect(after.at(-1)).toContain("CHIPS");
       expect(await slips(tx, venue.printers.grill)).toEqual([]);
     });
@@ -1025,8 +1025,8 @@ describe("editing split-off extras", () => {
       await edit(tx, venue, 1, { portionLineNos: [], note: "Cold" });
       const after = await slips(tx, venue.printers.fryer);
       expect(after).toHaveLength(before + 2);
-      expect(after.at(-2)).toContain("-2");
-      expect(after.at(-1)).toContain("+2");
+      expect(after.at(-2)).toContain("CANCEL: CHIPS × 2");
+      expect(after.at(-1)).toContain("ADD: CHIPS × 2");
       expect((await state(tx, id)).items[0]!.quantity).toBe(2000);
     });
   });

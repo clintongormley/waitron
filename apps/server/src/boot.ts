@@ -388,6 +388,7 @@ import { refundProvidersOf } from "./bill-refunds.js";
 import { rememberCheckedAddressesIn, type BoxLookup } from "./mirror-bundle-fetch.js";
 import { readPendingAdoption, runFinishAdoption } from "./finish-adoption.js";
 import { mountDiscovery } from "./discovery-api.js";
+import { mountSetupPageOpenings } from "./setup-page-openings.js";
 import { mountGuidePages } from "./guide-pages.js";
 import {
   declarationRoot,
@@ -1125,6 +1126,7 @@ async function bootServer(
   // box's full start, which starts after this mount.
   let readVenueNameState: () => VenueNameState = () => "not-asked";
   const fromBox = seams.requestProvenFromBox ?? requestProvenFromBox;
+  if (config.node === undefined) mountSetupPageOpenings(app, firstSetupHost.nameWait);
   mountDiscovery(
     app,
     {
@@ -4194,6 +4196,7 @@ async function bootServer(
         },
       },
       tradingContext,
+      paymentDeps,
     );
   const paymentRoutes = guestPaymentRoutes(paymentDeps, seams.guestOrder?.collection?.ring);
   const startCustomer = () =>

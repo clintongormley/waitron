@@ -63,6 +63,11 @@ function paymentReturn(
   venue?: CustomerMenuSnapshot,
 ) {
   const id = payment.paymentId;
+  const table = !fresh && sessionStorage.getItem("guest-payment:" + id);
+  if (table && table.startsWith("/_order/t/")) {
+    location.replace(table);
+    return;
+  }
   const key = !fresh && sessionStorage.getItem("collection-payment:" + id);
   if (key) {
     sessionStorage.setItem("collection-order-key", key);

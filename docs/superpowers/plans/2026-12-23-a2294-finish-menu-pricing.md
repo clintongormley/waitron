@@ -108,6 +108,10 @@ files:
 
 ## Part 2 · Discounted menus
 
+_24 December 2026: A2350 builds the server half, so Water alone with €3.33 off gives back €2.00, not
+€1.68 (the watcher, 24 December, 10:23). Only the till's question when a menu's own discount goes is left here;
+the server limits that remain are in the backlog under A2361._
+
 With 7% off, €19.53 less €7.44 is €12.09
 for Sirloin, not the €11.53 returned (Lane H, a2294/discount.log). With 10% off the menu
 the difference is €11.10. Soup alone saves €0 with either discount. Test both together.

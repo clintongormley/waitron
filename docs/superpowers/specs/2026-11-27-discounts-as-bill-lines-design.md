@@ -378,6 +378,11 @@ money has already moved, `issueHeldBill`, `bill-payments.ts:1290`): the discount
 it stands, so kinds 1 and 2 take nothing and kind 3 takes its target to zero, and an activity entry
 says so (**watcher's proposal**).
 
+_24 December 2026 (A2350; the watcher, 17:40, not an owner decision): Finish table's **Cancel and
+refund** asks nobody either. On a bill with a set menu, an earlier correction, or a free dish holding
+part of the price, it puts the discounts back, takes the dishes off, and writes a discount that no
+longer holds as it stands, with the activity entry. Other bills are A2361._
+
 ### 6.7 Set menus
 
 - The grouping runs on undiscounted prices and never looks at discounts, except that a dish with

@@ -89,8 +89,8 @@ it.each(["58mm", "80mm"] as const)(
       "Sam",
       "03:15",
       expect.stringMatching(/^-+$/),
-      "2 × Glass of lager",
-      "1 × Roast chicken",
+      "Glass of lager × 2",
+      "Roast chicken × 1",
       "",
     ]);
     expect(opensDrawer(bytes)).toBe(false);

@@ -20,6 +20,8 @@ changeDish|Change {dish}|Cambiar {dish}|Canvia {dish}|Cambiar {dish}
 save|Save|Guardar|Desa|Gardar
 close|Close|Cerrar|Tanca|Pechar
 cancelDishes|Cancel {n} dishes|Cancelar {n} platos|Cancel·la {n} plats|Cancelar {n} pratos
+bringWith|Bring it with|Traer con|Porta-ho amb|Traer con
+course.sent|That course is no longer waiting.|Ese pase ya no está en espera.|Aquest torn de plats ja no està en espera.|Esa quenda de pratos xa non está en espera.
 dish.changed|This dish has changed.|Este plato ha cambiado.|Aquest plat ha canviat.|Este prato cambiou.
 dish.choice|That choice is no longer available.|Esa opción ya no está disponible.|Aquesta opció ja no està disponible.|Esa opción xa non está dispoñible.
 bill.closed|This bill can no longer be changed.|Esta cuenta ya no se puede cambiar.|Aquest compte ja no es pot canviar.|Esta conta xa non se pode cambiar.
@@ -45,7 +47,50 @@ dish.served|Served|Servido|Servit|Servido
 waiter|Call waiter|Llamar al camarero|Crida el cambrer|Chamar o camareiro
 calling|Calling a waiter|Llamando a un camarero|S’està cridant un cambrer|Chamando un camareiro
 coming|A waiter is on the way|Un camarero va de camino|Un cambrer ve de camí|Un camareiro vai de camiño
+pay.payment.in_progress|Another payment is in progress.|Hay otro pago en curso.|Hi ha un altre pagament en curs.|Hai outro pagamento en curso.
+pay.payment.amount_changed|The amount due has changed.|El importe pendiente ha cambiado.|L’import pendent ha canviat.|O importe pendente cambiou.
+pay.clock.unconfirmed|The restaurant’s clock hasn’t been confirmed.|No se ha confirmado la hora del reloj del restaurante.|No s’ha confirmat l’hora del rellotge del restaurant.|Non se confirmou a hora do reloxo do restaurante.
+pay.clock.unusable|The restaurant’s clock is wrong.|El reloj del restaurante marca una hora incorrecta.|El rellotge del restaurant marca una hora incorrecta.|O reloxo do restaurante marca unha hora incorrecta.
+pay.adjustment.no_longer_applies|A discount on this bill no longer applies.|Un descuento de esta cuenta ya no se aplica.|Un descompte d’aquest compte ja no s’aplica.|Un desconto desta conta xa non se aplica.
+pay.advance.correction_open|A payment on this bill is being corrected.|Se está corrigiendo un pago de esta cuenta.|S’està corregint un pagament d’aquest compte.|Estase corrixindo un pagamento desta conta.
+pay.sale.total_exceeds_simplified_limit|This bill exceeds the limit for a simplified invoice.|Esta cuenta supera el límite para una factura simplificada.|Aquest compte supera el límit per a una factura simplificada.|Esta conta supera o límite para unha factura simplificada.
+pay.bill.closed|This bill is closed.|Esta cuenta está cerrada.|Aquest compte està tancat.|Esta conta está pechada.
+pay.bill.refund_in_progress|A refund is in progress.|Hay un reembolso en curso.|Hi ha un reemborsament en curs.|Hai un reembolso en curso.
+pay.invoice_delivery.email_unavailable|We can’t email the receipt.|No podemos enviar el recibo por correo electrónico.|No podem enviar el rebut per correu electrònic.|Non podemos enviar o recibo por correo electrónico.
+pay.visit.ended|This visit has ended.|Esta visita ha terminado.|Aquesta visita ha acabat.|Esta visita rematou.
+pay.pass.invalid|This link is no longer valid.|Este enlace ya no es válido.|Aquest enllaç ja no és vàlid.|Esta ligazón xa non é válida.
+pay.submission.id_reused|This payment request has already been used.|Esta solicitud de pago ya se ha utilizado.|Aquesta sol·licitud de pagament ja s’ha utilitzat.|Esta solicitude de pagamento xa se utilizou.
+pay.copied_bill.unanswered|The bill could not be confirmed.|No se ha podido confirmar la cuenta.|No s’ha pogut confirmar el compte.|Non se puido confirmar a conta.
+pay|Pay|Pagar|Paga|Pagar
+addTip|Add a tip?|¿Quieres dejar propina?|Vols deixar propina?|Queres deixar propina?
+noTip|No|No|No|Non
+otherTip|Other|Otra|Una altra|Outra
+tip|Tip|Propina|Propina|Propina
+anotherAmount|Another amount|Otro importe|Un altre import|Outro importe
+amount|Amount|Importe|Import|Importe
+remaining|Still to pay|Queda por pagar|Pendent de pagar|Por pagar
+receipt|Your receipt|Tu recibo|El teu rebut|O teu recibo
+afterPayment|Still to pay after this|Quedará por pagar|Pendent després d’aquest pagament|Por pagar despois deste pagamento
+toPay|{price} to pay|{price} por pagar|{price} per pagar|{price} por pagar
+backToPay|Back to Pay|Volver a Pagar|Torna a Paga|Volver a Pagar
+paidAmount|Paid {price}|Pagado {price}|Pagat {price}|Pagado {price}
+receiptSent|Your receipt is on its way to {email}|Tu recibo va de camino a {email}|El teu rebut va de camí a {email}|O teu recibo vai de camiño a {email}
+remainingAt|Still to pay at {table}|Queda por pagar en {table}|Pendent de pagar a {table}|Por pagar en {table}
+backToOrder|Back to our order|Volver a nuestro pedido|Torna a la nostra comanda|Volver ao noso pedido
+none|No receipt|Sin recibo|Sense rebut|Sen recibo
+byEmail|By email|Por correo|Per correu|Por correo
+pay.payment.receipt_needed|The last payment needs a receipt.|El último pago requiere un recibo.|L’últim pagament requereix un rebut.|O último pagamento require un recibo.
+pay.bill.tip_not_allowed|Tips aren’t available.|No se admiten propinas.|No s’admeten propines.|Non se admiten propinas.
+everything|Everything|Todo|Tot|Todo
+cardDeclined|The payment didn't go through|El pago no se ha completado|El pagament no s’ha completat|Non se completou o pagamento
+amountRequired|Amount is required.|Falta el importe.|Falta l’import.|Falta o importe.
+invalidAmount|Invalid amount.|Importe no válido.|Import no vàlid.|Importe non válido.
+aboveBalance|That is more than is still to pay.|Es más de lo que queda por pagar.|És més del que queda per pagar.|É máis do que queda por pagar.
+emailRequired|Email is required.|Falta el correo electrónico.|Falta el correu electrònic.|Falta o correo electrónico.
+invalidEmail|Invalid email address.|Correo electrónico no válido.|Correu electrònic no vàlid.|Correo electrónico non válido.
+receiptEmail|Email, for your receipt|Correo electrónico para el recibo|Correu electrònic per al rebut|Correo electrónico para o recibo
 askBill|Ask for the bill|Pedir la cuenta|Demana el compte|Pedir a conta
+billPrinted|The bill has been printed.|Se ha impreso la cuenta.|S’ha imprès el compte.|Imprimiuse a conta.
 requestedBill|Bill requested|Cuenta pedida|Compte demanat|Conta pedida
 seatingRefused|Order not sent: this table already has a bill.|Pedido no enviado: esta mesa ya tiene una cuenta.|Comanda no enviada: aquesta taula ja té un compte.|Pedido non enviado: esta mesa xa ten unha conta.
 ownBill|Start my own bill|Abrir mi propia cuenta|Obre el meu propi compte|Abrir a miña propia conta
@@ -58,9 +103,7 @@ orderAgain|Order again|Repetir pedido|Repeteix la comanda|Repetir pedido
 dishesMissing|Some dishes are no longer available.|Algunos platos ya no están disponibles.|Alguns plats ja no estan disponibles.|Algúns pratos xa non están dispoñibles.
 collectionName|Name|Nombre|Nom|Nome
 receiptUnavailable|Receipt email is unavailable.|No se puede enviar el recibo por correo electrónico.|No es pot enviar el rebut per correu electrònic.|Non se pode enviar o recibo por correo electrónico.
-receiptEmail|Email, for your receipt|Correo electrónico para el recibo|Correu electrònic per al rebut|Correo electrónico para o recibo
 nameRequired|Name is required.|Falta el nombre.|Falta el nom.|Falta o nome.
-invalidEmail|Invalid email address.|Correo electrónico no válido.|Correu electrònic no vàlid.|Correo electrónico non válido.
 tryAgain|Try again|Reintentar|Torna-ho a provar|Tentar de novo
 orderExpired|Order expired|Pedido caducado|Comanda caducada|Pedido caducado
 cancelOrder|Cancel order|Cancelar pedido|Cancel·la la comanda|Cancelar pedido
@@ -76,7 +119,6 @@ restaurantReturnRest|The restaurant will return the rest of your money.|El resta
 restaurantReturn|The restaurant will return your money.|El restaurante te devolverá el dinero.|El restaurant et tornarà els diners.|O restaurante devolverache os cartos.
 orderCancelled|Order cancelled|Pedido cancelado|Comanda cancel·lada|Pedido cancelado
 statusUnavailable|Order status unavailable|Estado del pedido no disponible|Estat de la comanda no disponible|Estado do pedido non dispoñible
-cardDeclined|The payment didn't go through|El pago no se ha completado|El pagament no s’ha completat|Non se completou o pagamento
 paymentUnconfirmed|Payment unconfirmed|Pago sin confirmar|Pagament sense confirmar|Pagamento sen confirmar
 paymentReceived|Payment received|Pago recibido|Pagament rebut|Pagamento recibido
 paymentStopped|Payment cancelled|Pago cancelado|Pagament cancel·lat|Pagamento cancelado

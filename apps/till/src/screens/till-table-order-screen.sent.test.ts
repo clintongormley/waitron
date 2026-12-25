@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { countButton, countShown, countStepper } from "../widgets/count-row.test-helpers.js";
 import { setLocale } from "../i18n/t.js";
+import { bill as setMenus } from "../../test/set-menu-widgets.js";
 import type { TillSentOrders } from "../widgets/sent-orders.js";
 import {
   cleanupWidgets,
@@ -900,3 +901,62 @@ it.each(["unread", "older"] as const)(
     expect(events.map((event) => event.detail)).toEqual([{ groupId: "g3" }]);
   },
 );
+
+const servedBeer = row("l-beer", "Beer", "1.000", {
+  servedQuantity: "1.000",
+  servedAt: "2026-09-28T20:05:00.000Z",
+});
+const takenOffCake = row("l-cake", "Cake", "1.000", {
+  lineNo: 2,
+  cancelledQuantity: "1.000",
+  netAmount: "0.00",
+  kitchen: null,
+});
+
+it("leaves a dish taken off a printed bill out of the order and out of Done", async () => {
+  const { el } = await sent({
+    currentOrders: current({
+      groups: [currentGroup("g1", 1, "fired", [servedBeer, takenOffCake])],
+      ungrouped: [],
+      reminder: null,
+    }),
+  });
+  await click(el, "[data-done]");
+  const done = inside(el, "[data-done]");
+  expect(
+    [...done.querySelectorAll<HTMLElement>("[data-sent-row]")].map((node) => node.dataset.sentRow),
+  ).toEqual(["l-beer"]);
+  expect(panel(el).shadowRoot!.textContent).not.toContain("Cancelled, charged");
+});
+
+it("lists nothing as sent when every dish was taken off a printed bill", async () => {
+  const { el } = await sent({
+    currentOrders: current({
+      groups: [currentGroup("g1", 1, "fired", [takenOffCake])],
+      ungrouped: [],
+      reminder: null,
+    }),
+  });
+  expect(inside(el, "[data-sent-panel]")).toBeNull();
+  expect(panel(el).hasAttribute("data-empty")).toBe(true);
+});
+
+it("keeps a cancelled dish of a set menu on the order, and opens its window", async () => {
+  const { el } = await sent({
+    party: switcherParty,
+    bills: [
+      partyBill("wo-4", 1, "42.00", {
+        setMenus: { ...setMenus, dishes: [{ ...setMenus.dishes[0]!, lineId: "l-cake" }] },
+      }),
+    ],
+    currentOrders: current({
+      groups: [currentGroup("g1", 1, "fired", [servedBeer, takenOffCake])],
+      ungrouped: [],
+      reminder: null,
+    }),
+  });
+  await openSentDetails(panel(el), "l-cake", "cancelled");
+  await el.updateComplete;
+  await panel(el).updateComplete;
+  expect(sentFacts(panel(el)).subtitle).toContain("Cancelled, charged");
+});

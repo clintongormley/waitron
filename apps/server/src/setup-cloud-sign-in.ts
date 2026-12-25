@@ -12,6 +12,7 @@ import { isSecure } from "./encrypted-connection.js";
 import { sentFromThisOrigin } from "./own-page.js";
 import { isRemoteStaffRequest } from "./request-from-box.js";
 import type { Logger } from "./logger.js";
+import type { SetupBoxName } from "./setup-box-name.js";
 import { writeTradingEnv, type TradingConfig } from "./trading-config.js";
 import "./errors.js";
 
@@ -59,6 +60,7 @@ export async function setupCloudSignInStatus(
   deps: SetupCloudSignIn,
   log: Logger,
   allowDemo: boolean,
+  boxName?: SetupBoxName,
 ) {
   if (isRemoteStaffRequest(c)) return;
   try {
@@ -69,9 +71,11 @@ export async function setupCloudSignInStatus(
   }
   if (!onSetupOrigin(c, deps)) return { cloudSignInAddress: deps.origin };
   // A cross-site request never carries the Strict cookie, so answering one would replace it.
-  if (!sessionFrom(c) && c.req.header("Sec-Fetch-Site") === "same-origin") issueSession(c);
+  const ownPage = c.req.header("Sec-Fetch-Site") === "same-origin";
+  if (!sessionFrom(c) && ownPage) issueSession(c);
   return {
     cloudSignInAvailable: true,
+    ...(boxName && ownPage && { boxName: await boxName.read() }),
     ...(deps.demo && allowDemo && { demoCloudSignInAvailable: true }),
   };
 }
@@ -83,6 +87,7 @@ export function mountSetupCloudSignIn(
   prepareAdmin: (input: unknown, saved?: PreparedSetupAdmin) => PreparedSetupAdmin,
   log: Logger,
   allowDemo = false,
+  boxName?: SetupBoxName,
 ): void {
   const run = createErrorBoundary(
     {
@@ -176,17 +181,24 @@ export function mountSetupCloudSignIn(
           throw new AppError("setup.mode_not_allowed", { installationOrigin: "usb" });
         if (demo && !deps.demo) throw new AppError("cloud.not_configured", {});
         const token = issueSession(c, session);
-        return c.json(
-          await deps.connection.startSignIn(
-            { kind: "setup", tab: input.tab, session: token, ...(demo && { setupIntent: "demo" }) },
-            authorize,
-            (saved) => {
-              if (input.admin !== undefined) return prepareAdmin(input.admin, saved);
-              if (!saved) throw new AppError("cloud.request_unavailable", {});
-              return saved;
-            },
-          ),
+        let email: string | undefined;
+        const { authorizationUrl } = await deps.connection.startSignIn(
+          { kind: "setup", tab: input.tab, session: token, ...(demo && { setupIntent: "demo" }) },
+          authorize,
+          (saved) => {
+            if (input.admin === undefined && !saved)
+              throw new AppError("cloud.request_unavailable", {});
+            const admin = input.admin === undefined ? saved! : prepareAdmin(input.admin, saved);
+            email = admin.email;
+            return admin;
+          },
         );
+        if (authorizationUrl === undefined || !boxName || email === undefined)
+          return c.json({ authorizationUrl });
+        // Browsers do not send a server what follows the #.
+        const link = new URL(authorizationUrl);
+        link.hash = new URLSearchParams({ box: await boxName.read(), email }).toString();
+        return c.json({ authorizationUrl: link.href });
       }),
     );
   }

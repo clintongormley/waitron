@@ -1,5 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
+import { slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { TillProduct } from "../api/menu-api.js";
 import { WorkingOrderStore } from "../state/working-order.js";
 import {
@@ -115,6 +116,7 @@ async function openLastSection(
   browser: TillMenuBrowser,
   scroller: Element,
 ): Promise<{ crumb: DOMRect; view: { top: number; bottom: number } }> {
+  await slidIn((scroller.getRootNode() as ShadowRoot).host);
   const tile = sectionTile(browser, LAST);
   tile.scrollIntoView({ block: "end" });
   expect(scroller.scrollTop).toBeGreaterThan(0);

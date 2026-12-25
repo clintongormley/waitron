@@ -345,3 +345,31 @@ it.each([
   for (const db of [original.db, restored.db]) corrupt(db, `update "${table}" set ${change}`);
   expect(await run()).toMatchObject({ status: "invalid" });
 });
+
+it("checks a reference into a table both copies lack, and passes only when nothing uses it", async () => {
+  const copies = [original.db, restored.db];
+  const definitions = original.db.all<{ type: string; name: string; sql: string }>(
+    sql`select type, name, sql from sqlite_schema
+        where sql is not null and (type = 'trigger' or tbl_name = 'devices')
+        order by type = 'trigger', type = 'index'`,
+  );
+  for (const db of copies) {
+    db.run(sql`pragma foreign_keys=off`);
+    for (const { type, name } of definitions)
+      if (type === "trigger") db.run(sql.raw(`drop trigger "${name}"`));
+    db.run(sql`drop table devices`);
+  }
+  try {
+    expect(await run()).toMatchObject({
+      status: "invalid",
+      checks: expect.arrayContaining([{ code: "data", status: "invalid" }]),
+    });
+    for (const db of copies) db.run(sql`update card_readers set held_by_device_id=null`);
+    expect(await run()).toEqual(passed);
+  } finally {
+    for (const db of copies) {
+      for (const definition of definitions) db.run(sql.raw(definition.sql));
+      db.run(sql`pragma foreign_keys=on`);
+    }
+  }
+});

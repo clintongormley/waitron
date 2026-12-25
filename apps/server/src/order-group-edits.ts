@@ -108,7 +108,7 @@ export async function reorderHeldGroups(
 /**
  * Move dish lines, or part of one, from held groups into another held group or a new one at the end
  * of the sequence. A line stays on its bill; a part moved splits the row. A group the move empties
- * is removed. What moved prints `-N` for a group it left, and `+N` for one it joined, at the
+ * is removed. What moved prints `CANCEL:` for a group it left, and `ADD:` for one it joined, at the
  * stations that have that group's HOLD paper; a new group prints its own HOLD ticket at the stations
  * that print held work in advance ({@link printHoldTickets}).
  */

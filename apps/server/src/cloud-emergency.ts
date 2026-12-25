@@ -109,12 +109,13 @@ export function readEmergencyDisplay(
     prices: readPrices(value.prices, null),
   } as unknown as EmergencyDisplay;
 }
+/** `null` when this Cloud does not offer emergency start. */
 export function fetchEmergencyDisplay(
   state: SavedCloudState,
   staffOrigin: string,
   options: { signal?: AbortSignal; onRefusal?: OnRefusal; timeoutMs?: number } = {},
-): Promise<EmergencyDisplay> {
-  return fetchCloudDisplay(
+): Promise<EmergencyDisplay | null> {
+  return fetchCloudDisplay<EmergencyDisplay | null>(
     state,
     "emergency-hosting-display",
     (value, exchange) =>
@@ -128,7 +129,7 @@ export function fetchEmergencyDisplay(
         },
         exchange,
       ),
-    options,
+    { ...options, notOffered: null },
   );
 }
 

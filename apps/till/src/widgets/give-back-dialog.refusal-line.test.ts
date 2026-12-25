@@ -251,6 +251,7 @@ it.each([
         request: { purpose: "goodwill", amount: "5.00", extra: "0.00", way: "cash" },
         reasonId: "complaint",
         note: null,
+        refundsSeen: [],
         expected: [{ kind: "refund", amount: "5.00", way: "cash" }],
       }),
     ).rejects.toThrow();
@@ -288,6 +289,7 @@ it("says a lost answer once, as the red line above Send again", async () => {
       request: { purpose: "goodwill", amount: "5.00", extra: "0.00", way: "cash" },
       reasonId: "complaint",
       note: null,
+      refundsSeen: [],
       expected: [{ kind: "refund", amount: "5.00", way: "cash" }],
     }),
   ).rejects.toThrow();
