@@ -7,6 +7,7 @@ import { AppError, centsToDecimal, isUuid, saleId as brandSaleId } from "@waitro
 import { invalid } from "./bill-allocation.js";
 import { asObject } from "./bill-payments-api.js";
 import { refundProvidersOf } from "./bill-refunds.js";
+import { failedRefundReturned } from "./closed-bill-money.js";
 import { holdCorrectionFiling } from "./correction-filing-hold.js";
 import { assertDeviceCapability } from "./device-session.js";
 import { fileCorrectionAutomatically } from "./invoice-correction-alerts.js";
@@ -179,7 +180,7 @@ export function mountTenderRefundApi(
       const result = await withTransaction(deps.db, async (tx) => {
         const row = await readRefund(tx, id);
         await checkAccess(tx, session, row.saleId);
-        return toTenderRefundView(row);
+        return { ...toTenderRefundView(row), ...failedRefundReturned(tx, row) };
       });
       return c.json(result);
     }),
@@ -300,7 +301,7 @@ export function mountTenderRefundApi(
                 releaseFiling = holdCorrectionFiling(deps.db, correctionId);
               release = claimTenderRefund(deps.db, id);
             }
-            return toTenderRefundView(current);
+            return { ...toTenderRefundView(current), ...failedRefundReturned(tx, current) };
           },
         );
         if (release === undefined) return c.json(authorized);

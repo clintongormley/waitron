@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import type { KeyRing } from "@waitron/credentials";
 import { authenticateOrderKey } from "./collection-key.js";
 import { collectionContact, collectionOrderView } from "./collection-view.js";
@@ -40,12 +41,13 @@ export async function reserveGuestCancellation(
     reason,
     createdAt,
   );
-  const { refund, replayed } = await reserveTenderRefund(
+  const { refund } = await reserveTenderRefund(
     tx,
     customer,
     original,
     {
-      submissionId,
+      // The old box's refund can arrive with the page's id after a switch.
+      submissionId: randomUUID(),
       tenderId: candidate.tenderId,
       appliedAmount: gross,
       tipAmount: "0.00",
@@ -56,7 +58,6 @@ export async function reserveGuestCancellation(
     createdAt,
     { ...fiscal, collectionCancellation: true },
   );
-  if (replayed) throw new AppError("submission.id_reused", { submissionId });
   await tx
     .update(collectionSchedule)
     .set({ cancelledAt: createdAt })

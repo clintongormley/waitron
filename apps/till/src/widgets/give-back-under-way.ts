@@ -43,7 +43,7 @@ import {
   type RefundEnding,
   type RefundFoot,
 } from "./give-back-result.js";
-import { currentLocale, t } from "../i18n/t.js";
+import { currentLocale, elsewhereText, t } from "../i18n/t.js";
 import { codeMessage, giveBackFilingMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { TillApi } from "../api/client.js";
@@ -107,6 +107,7 @@ const REREAD_AFTER = new Set([
   "invoice_correction.split_changed",
   "invoice_correction.still_correctable",
   "invoice_correction.nothing_back",
+  "tender.refunded_elsewhere",
   ...FILING_REFUSALS,
 ]);
 /** Which of a correction's amounts counts a card refund answered so. */
@@ -568,6 +569,7 @@ export class TillGiveBackUnderWay extends LitElement {
         result.refusalReason === "provider_balance_unavailable"
           ? `${t("tender_refund.failed")} ${t("refund.provider_balance_unavailable")}`
           : t("give_back.uw_card_failed");
+    if (result.returned) this.message = elsewhereText(result.returned);
   }
   async #record(step: Terminal): Promise<void> {
     if (!step.confirmed) {
@@ -588,6 +590,7 @@ export class TillGiveBackUnderWay extends LitElement {
     return this.tenders.filter(
       (row) =>
         row.method === "card" &&
+        !row.returned &&
         positive(row.appliedRemaining) &&
         row.pendingRefundId === null &&
         refundMethodAllowed(row, this.capabilities),
@@ -632,6 +635,7 @@ export class TillGiveBackUnderWay extends LitElement {
     const amounts = [decimal(now)];
     if (this.lostCard === null) {
       for (const row of this.tenders) {
+        if (row.returned) continue;
         if (row.method !== "card" || row.saleId !== undefined || !positive(row.appliedRemaining))
           continue;
         if (row.cashInsteadBlocked) {
@@ -696,7 +700,7 @@ export class TillGiveBackUnderWay extends LitElement {
     const rest = selected && subtractDecimal(decimal(left), decimal(selected.most));
     const refund =
       selected &&
-      html`${rest && positive(rest) ? html`<p slot=${this.lostCard ? "message" : "above"} data-remainder>${t("give_back.uw_left").replace("{amount}", this.#money(rest))}</p>` : nothing}<wt-button
+      html`${rest && positive(rest) && !this.current.returned ? html`<p slot=${this.lostCard ? "message" : "above"} data-remainder>${t("give_back.uw_left").replace("{amount}", this.#money(rest))}</p>` : nothing}<wt-button
           variant=${this.lostCard === null ? "primary" : "secondary"}
           data-choice="refund"
           ${ignoreEarlyPress()}
@@ -782,7 +786,7 @@ export class TillGiveBackUnderWay extends LitElement {
     return this.#money(sumOf([...amounts, ...given.map(({ amount }) => amount)]));
   }
   #nothingEarlier(): boolean {
-    return (this.earlier?.given.length ?? 0) === 0;
+    return !this.current.returned && (this.earlier?.given.length ?? 0) === 0;
   }
   #ending(correction: InvoiceCorrectionView): RefundEnding {
     return correctionEnding(
@@ -874,14 +878,18 @@ export class TillGiveBackUnderWay extends LitElement {
     const { now: correction, answers } = this.#sinceRead();
     const { left, pending } = correction;
     const payout = this.#payout(left);
+    const said = correction.returned && elsewhereText(correction.returned);
+    const told = !!said && [this.#foot().error].flat().includes(said);
+    const none =
+      !positive(correction.moneyBack) && !positive(pending) && !this.earlier?.given.length;
     const outcomes = answers.filter(({ state }) => state !== "pending");
-    return html`<p data-back role="status">
+    return html`<p data-back role="status" ?hidden=${said && none && !payout.refund}>
         ${t("give_back.uw_back")
           .replace("{back}", () => this.#withEarlier(correction.moneyBack))
           .replace("{gross}", () => this.#withEarlier(correction.gross))}
       </p>
-      ${this.earlier?.collectionCancelled ? cancellationLines(left).map((line) => html`<p role="status">${line}</p>`) : nothing}
-      ${this.earlier?.collectionCancelled || !payout.showLeft ? nothing : html`<p data-left>${t("give_back.uw_left").replace("{amount}", () => this.#money(left))}</p>`}
+      ${this.earlier?.collectionCancelled ? cancellationLines(told ? "0.00" : left, told ? "" : correction.returned).map((line) => html`<p role="status">${line}</p>`) : nothing}
+      ${this.earlier?.collectionCancelled || told || !(said || payout.showLeft) ? nothing : html`<p data-left>${said || t("give_back.uw_left").replace("{amount}", () => this.#money(left))}</p>`}
       ${
         this.cashGiven === null
           ? nothing
@@ -894,7 +902,7 @@ export class TillGiveBackUnderWay extends LitElement {
             </p>`
           : nothing
       }
-      ${outcomes.length > 0 && !this.busy ? this.#unread(outcomes) : nothing}
+      ${outcomes.length > 0 && !this.busy ? this.#unread(outcomes.filter((o) => !o.returned || elsewhereText(o.returned) !== this.message)) : nothing}
       ${
         this.unanswered
           ? html`<p data-pending-status role="status">${t("give_back.pending_unanswered")}</p>`

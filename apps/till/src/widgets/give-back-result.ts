@@ -11,7 +11,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { largeSuccessMark, largeSuccessMarkStyles } from "@waitron/ui/src/success-mark.js";
 import type { InvoiceCorrectionView } from "../api/invoice-correction-types.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { currentLocale, elsewhereText, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { positive } from "./give-back-draft.js";
@@ -107,8 +107,9 @@ export function refundedLines(parts: readonly GivenBack[]): string[] {
 }
 
 /** The total of every step, naming how it went back when all went the same way. With none, that
- * nothing was refunded or, once staff `confirmed` a refund the box refused, that it is not recorded. */
-export function refundedHeading(parts: readonly GivenBack[], confirmed = false): string {
+ * nothing was refunded, what SumUp `returned`, or not recorded once staff `confirmed` a refused one. */
+export function refundedHeading(parts: readonly GivenBack[], confirmed = false, returned?: string) {
+  if (parts.length === 0 && returned && !confirmed) return elsewhereText(returned);
   if (parts.length === 0)
     return t(confirmed ? "give_back.not_recorded" : "give_back.nothing_refunded");
   const amount = sumOf(parts.map((part) => part.amount));
@@ -122,9 +123,10 @@ export function refundedHeading(parts: readonly GivenBack[], confirmed = false):
 export const cashToHandOver = (amount: string) =>
   fill(t("give_back.uw_cash_given"), { amount: money(amount) });
 
-export function cancellationLines(left: string) {
+export function cancellationLines(left: string, returned?: string) {
   const lines = [t("counter.collection_cancelled")];
-  if (positive(left)) lines.push(fill(t("counter.collection_owed"), { amount: money(left) }));
+  if (returned) lines.push(elsewhereText(returned));
+  else if (positive(left)) lines.push(fill(t("counter.collection_owed"), { amount: money(left) }));
   return lines;
 }
 
@@ -168,9 +170,9 @@ export function correctionEnding(
       unrecorded,
       cancelled,
     }),
-    heading: refundedHeading(given),
+    heading: refundedHeading(given, false, correction.returned),
     now: [
-      ...(earlier?.collectionCancelled ? cancellationLines(left) : []),
+      ...(earlier?.collectionCancelled ? cancellationLines(left, correction.returned) : []),
       ...(cash.last === null ? [] : [cashToHandOver(cash.last)]),
       ...(unrecorded ? [t("give_back.not_recorded")] : []),
     ],
@@ -189,7 +191,7 @@ export const refundResult = ({ mark, heading, now, details }: RefundEnding) =>
     <wt-amount-block
       >${heading}
       <div slot="breakdown">
-        ${now.map((line) => html`<p class="now">${line}</p>`)}
+        ${now.filter((line) => line !== heading).map((line) => html`<p class="now">${line}</p>`)}
         ${details.map((line) => (typeof line === "string" ? html`<p>${line}</p>` : line))}
       </div>
     </wt-amount-block>

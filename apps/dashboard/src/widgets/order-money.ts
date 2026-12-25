@@ -41,7 +41,7 @@ interface RefundTarget {
 
 export function target(balance: OrderMoney): RefundTarget {
   if (Number(balance.overpaid) > 0) return { kind: "overpaid", amount: balance.overpaid };
-  // The cash offer already includes every card share.
+  // The cash offer counts every share, less those SumUp returned unless only those are left.
   const total = balance.refundDestinations?.keptTip?.find((o) => o.method === "cash");
   return { kind: "keptTip", amount: total?.maximum ?? "0.00" };
 }

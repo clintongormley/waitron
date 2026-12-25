@@ -75,6 +75,7 @@ export function refundNoticeOf(
   return {
     emailedTo: prior?.saleId ? emailedElsewhere(open, receipt) : undefined,
     state: refund.state,
+    returned: refund.returned,
     ...(refund.refusalReason === "provider_balance_unavailable"
       ? { refusalReason: refund.refusalReason }
       : {}),

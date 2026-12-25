@@ -28,6 +28,7 @@ export interface RefundableTender {
   saleId?: string;
   /** Why a refund on that deposit's payment must wait. */
   waiting?: GiveBackWaitReason | null;
+  returned?: true;
 }
 
 export interface TenderRefundView {
@@ -40,6 +41,7 @@ export interface TenderRefundView {
   tipAmount: string;
   createdAt: string;
   completedAt: string | null;
+  returned?: string;
   /** Only on the answer to the request that sent or retried it: that request filed the correction
    * the refund is part of. */
   filedCorrection?: true;

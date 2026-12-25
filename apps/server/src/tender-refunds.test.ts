@@ -17,6 +17,7 @@ import {
   deviceProfiles,
   devices,
   drawerOpens,
+  invoiceCorrections,
   invoiceSeries,
   printers,
   printJobs,
@@ -38,7 +39,7 @@ import {
 } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments } from "@waitron/payments";
-import { AppError, deviceOrigin, type ResourceIdentity } from "@waitron/shared";
+import { AppError, decimal, deviceOrigin, type ResourceIdentity } from "@waitron/shared";
 
 import { paymentRefunds } from "@waitron/payments/src/schema/payment-refunds.js";
 import { FakePaymentProvider } from "@waitron/payments/src/testing/fake-provider.js";
@@ -57,7 +58,7 @@ import {
 } from "./tender-refund-sends.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { runRefundFollowUp } from "./testing/card-follow-up.js";
-import type { RefundAnswer, RefundLookup } from "@waitron/payments";
+import type { CompletedRefunds, RefundAnswer, RefundLookup } from "@waitron/payments";
 import type { DeviceRequestConfig } from "./trading-context.js";
 
 import type { TenderRefundRequest } from "./tender-refund-types.js";
@@ -935,6 +936,209 @@ describe("settled-tender connected refund orchestration", () => {
         excludeRefs: [],
       },
     ]);
+  });
+  /** A card payment of 10.00 and `tip` for which the provider lists refunds of `amounts`. */
+  async function listed(
+    amounts: readonly string[],
+    tip = 0,
+    read: Partial<Extract<CompletedRefunds, { kind: "known" }>> | "unknown" | "throws" = {},
+  ) {
+    const { t, provider } = await connected(tip);
+    await store.db
+      .update(payments)
+      .set({ externalRef: "processor-1" })
+      .where(eq(payments.paymentRef, t.paymentRef));
+    provider.existingRefundRefs = async () => amounts.map((_, i) => `outside-${i}`);
+    const reads = vi.fn(async (processorRef: string): Promise<CompletedRefunds> => {
+      if (read === "throws") throw new Error("provider unavailable");
+      if (read === "unknown") return { kind: "unknown" };
+      return {
+        kind: "known",
+        processorRef,
+        captured: decimal(tip === 0 ? "10.00" : "11.00"),
+        refunds: amounts.map((amount, i) => ({
+          providerRefundRef: `outside-${i}`,
+          amount: decimal(amount),
+        })),
+        ...read,
+      };
+    });
+    Object.assign(provider, { lookupCompletedRefunds: reads });
+    return { t, provider, reads };
+  }
+  it.each([
+    ["one refund", ["10.00"], 0],
+    ["two refunds", ["4.00", "6.00"], 0],
+    ["a refund of the payment and one of its tip", ["10.00", "1.00"], 100],
+  ] as const)(
+    "sends nothing when the provider lists the whole payment returned by %s",
+    async (_name, amounts, tip) => {
+      const { t, provider, reads } = await listed(amounts, tip);
+      const ask = request(t);
+      const result = await refundSettledTender(deps, cfg, t.saleId, ask, operator());
+      expect(result).toMatchObject({
+        state: "failed",
+        returned: tip === 0 ? "10.00" : "11.00",
+      });
+      expect(await refundSettledTender(deps, cfg, t.saleId, ask, operator())).toEqual(result);
+      expect(await resumeTenderRefund(deps, result.id, "retry")).toEqual(result);
+      expect(provider.refundCalls).toEqual([]);
+      expect(reads.mock.calls).toEqual([["processor-1"]]);
+      expect(await row(result.id)).toMatchObject({
+        state: "failed",
+        providerStatus: "completed",
+        providerRefundRef: null,
+        failedAt: AT,
+        completedAt: null,
+        sentAt: null,
+        sendCount: 0,
+      });
+      expect(await store.db.select().from(paymentRefunds)).toEqual([]);
+      expect(await store.db.select().from(drawerOpens)).toEqual([]);
+      expect(await store.db.select().from(printJobs)).toEqual([]);
+      expect(await store.db.select().from(invoiceCorrections)).toEqual([]);
+    },
+  );
+  it.each([
+    ["part of the payment returned", ["4.00"], 0, {}],
+    ["the payment returned without its tip", ["10.00"], 100, {}],
+    ["an unknown answer", ["10.00"], 0, "unknown"],
+    ["a failed read", ["10.00"], 0, "throws"],
+    ["another payment", ["10.00"], 0, { processorRef: "processor-2" }],
+    ["another captured amount", ["12.00"], 0, { captured: decimal("12.00") }],
+    ["our amount returned of a larger capture", ["10.00"], 0, { captured: decimal("12.00") }],
+  ] as const)("sends when the provider answers with %s", async (_name, amounts, tip, read) => {
+    const { t, provider, reads } = await listed(amounts, tip, read);
+    provider.scriptNextRefund({ made: false, answer: LOST });
+    const result = await refundSettledTender(deps, cfg, t.saleId, request(t), operator());
+    expect(reads).toHaveBeenCalledTimes(1);
+    expect(provider.refundCalls).toHaveLength(1);
+    expect(await row(result.id)).toMatchObject({
+      state: "pending",
+      providerStatus: null,
+      refsBeforeSend: ["outside-0"],
+      sendCount: 1,
+    });
+  });
+  it("makes no second read when the provider lists no earlier refund", async () => {
+    const { t, provider, reads } = await listed([]);
+    await refundSettledTender(deps, cfg, t.saleId, request(t), operator());
+    expect(reads).not.toHaveBeenCalled();
+    expect(provider.refundCalls).toHaveLength(1);
+  });
+  const refusal = (balance = false): RefundAnswer => ({
+    kind: "refused",
+    httpStatus: 409,
+    documented: true,
+    ...(balance ? { reason: "provider_balance_unavailable" as const } : {}),
+  });
+  it.each([
+    ["listed nothing", [], false],
+    ["failed", null, false],
+    ["listed nothing and the refusal blames the balance", [], true],
+  ] as const)(
+    "marks the payment returned when a refused send finds it so and the first read %s",
+    async (_name, first, balance) => {
+      const { t, provider, reads } = await listed(["10.00"]);
+      provider.existingRefundRefs = async () => {
+        if (first === null) throw new Error("provider unavailable");
+        return [...first];
+      };
+      provider.scriptNextRefund({ made: false, answer: refusal(balance) });
+      const result = await refundSettledTender(deps, cfg, t.saleId, request(t), operator());
+      expect(result).toMatchObject({ state: "failed", returned: "10.00" });
+      expect(result).not.toHaveProperty("refusalReason");
+      expect(provider.refundCalls).toHaveLength(1);
+      expect(reads.mock.calls).toEqual([["processor-1"]]);
+      expect(await row(result.id)).toMatchObject({
+        state: "failed",
+        providerStatus: "completed",
+        providerRefundRef: null,
+        failedAt: AT,
+        completedAt: null,
+        sentAt: AT,
+        sendCount: 1,
+      });
+      expect(await store.db.select().from(paymentRefunds)).toEqual([]);
+      expect(await store.db.select().from(drawerOpens)).toEqual([]);
+      expect(await store.db.select().from(printJobs)).toEqual([]);
+      expect(await store.db.select().from(invoiceCorrections)).toEqual([]);
+    },
+  );
+  it.each([
+    ["nothing", [], {}],
+    ["part of the payment", ["4.00"], {}],
+    ["an unknown answer", ["10.00"], "unknown"],
+    ["a failed read", ["10.00"], "throws"],
+  ] as const)("keeps a refused send an ordinary failure on %s", async (_name, amounts, read) => {
+    const { t, provider, reads } = await listed(amounts, 0, read);
+    provider.existingRefundRefs = async () => [];
+    provider.scriptNextRefund({ made: false, answer: refusal(true) });
+    const result = await refundSettledTender(deps, cfg, t.saleId, request(t), operator());
+    expect(result).toMatchObject({
+      state: "failed",
+      refusalReason: "provider_balance_unavailable",
+    });
+    expect(result).not.toHaveProperty("returned");
+    expect(reads).toHaveBeenCalledTimes(1);
+    expect(await row(result.id)).toMatchObject({
+      state: "failed",
+      providerStatus: null,
+      sendCount: 1,
+    });
+  });
+  it.each([
+    ["before the send", 1, { state: "pending", sendCount: 0, sentAt: null, failedAt: null }],
+    ["after a refused send", 2, { state: "failed", sendCount: 1, sentAt: AT, failedAt: AT }],
+  ] as const)(
+    "keeps what the provider answered when a stop interrupts the read %s",
+    async (_name, heldRead, saved) => {
+      const { t, provider, reads } = await listed(["4.00"]);
+      const answer = reads.getMockImplementation()!;
+      reads.mockImplementation((ref) =>
+        reads.mock.calls.length === heldRead ? new Promise(() => {}) : answer(ref),
+      );
+      provider.scriptNextRefund({ made: false, answer: refusal() });
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const response = refundSettledTender(deps, cfg, t.saleId, request(t), operator());
+      await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(heldRead));
+      const stopped = stopTenderRefundResolvers(store.db);
+      await vi.advanceTimersByTimeAsync(2_000);
+      const [id] = await stopped;
+      expect((await response).id).toBe(id);
+      expect(provider.refundCalls).toHaveLength(saved.sendCount);
+      expect(await row(id!)).toMatchObject({ ...saved, providerStatus: null });
+    },
+  );
+  it("keeps the provider's reference of a refund it failed on a payment since returned", async () => {
+    const { t, provider } = await listed(["10.00"]);
+    provider.existingRefundRefs = async () => [];
+    provider.scriptNextRefund({ made: "failed", answer: { kind: "accepted" } });
+    const result = await refundSettledTender(deps, cfg, t.saleId, request(t), operator());
+    expect(result).toMatchObject({ state: "failed", returned: "10.00" });
+    expect(await row(result.id)).toMatchObject({
+      providerStatus: "completed",
+      providerRefundRef: expect.any(String),
+    });
+  });
+  it("asks the provider afresh for a later card refund of a payment seen returned", async () => {
+    const { t, provider } = await listed(["10.00"]);
+    const ask = request(t);
+    const seen = await refundSettledTender(deps, cfg, t.saleId, ask, operator());
+    expect(await row(seen.id)).toMatchObject({ state: "failed", providerStatus: "completed" });
+    provider.existingRefundRefs = async () => [];
+    const send = (appliedAmount: string) =>
+      refundSettledTender(deps, cfg, t.saleId, request(t, { appliedAmount }), operator());
+    const repeat = () => refundSettledTender(deps, cfg, t.saleId, ask, operator());
+    const part = await send("2.00");
+    expect(part.state).toBe("completed");
+    expect(part).not.toHaveProperty("returned");
+    expect(await repeat()).toMatchObject({ id: seen.id, state: "failed", returned: "8.00" });
+    const rest = await send("8.00");
+    expect(rest.state).toBe("completed");
+    expect(provider.refundCalls.map((call) => call.refundId)).toEqual([part.id, rest.id]);
+    expect(await repeat()).toMatchObject({ id: seen.id, state: "failed" });
+    expect(await repeat()).not.toHaveProperty("returned");
   });
   it.each(["none", "unreachable", "ambiguous"] as const)(
     "loop lookup %s retains the reservation and never sends",

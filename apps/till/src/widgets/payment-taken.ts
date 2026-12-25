@@ -1,7 +1,7 @@
 import type { BillPaymentView } from "../api/payments-api.js";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { currentLocale, elsewhereText, fill, t } from "../i18n/t.js";
 import { reservedOf } from "../state/bill-state.js";
 import { settledTaken, takenPayment, type PaidItems } from "../state/items-paid.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
@@ -15,6 +15,7 @@ export interface RefundNotice {
   refusalReason?: "provider_balance_unavailable";
   state: "completed" | "pending" | "failed";
   amount: string;
+  returned?: string;
   method: "cash" | "card";
   terminal: boolean;
   /** Where the box emailed the corrected receipt, when staff did not see that address. */
@@ -222,6 +223,7 @@ export const refundOutcomeLine = (said: string | undefined) =>
   said === undefined ? nothing : html`<p role="status" data-refund-outcome>${said}</p>`;
 
 export function refundedText(refunded: RefundNotice): string {
+  if (refunded.returned) return elsewhereText(refunded.returned);
   const key: StringKey =
     refunded.state === "failed"
       ? "bill_refund.failed"

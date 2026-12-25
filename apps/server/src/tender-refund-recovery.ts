@@ -2,7 +2,7 @@ import { and, eq, or, sql } from "drizzle-orm";
 import { requireEconomicWrite } from "./trading-admission.js";
 import { refunds, withTransaction } from "@waitron/db";
 import { codeOf } from "@waitron/server-kit";
-import { raisePendingRefundUnresolved } from "./bill-refund-alerts.js";
+import { closeCollectionReturned, raisePendingRefundUnresolved } from "./bill-refund-alerts.js";
 import { sweepInvoiceCorrections } from "./invoice-correction-alerts.js";
 import { recoverCardRefund, refundsPaused, tenderRefundIsLive } from "./tender-refund-sends.js";
 import type { TenderRefundDeps } from "./tender-refunds.js";
@@ -31,12 +31,11 @@ export async function recoverTenderRefunds(
   // A paused pass still sweeps for alerts, but files nothing: the clock or the seat that paused the
   // refunds would refuse the filing too.
   const sweep = async (fileSettled: boolean): Promise<unknown[]> => {
-    try {
-      await sweepInvoiceCorrections(deps, now, { fileSettled });
-      return [];
-    } catch (error) {
-      return [error];
-    }
+    const failures: unknown[] = [];
+    const failed = (error: unknown) => void failures.push(error);
+    await closeCollectionReturned(deps.db, now).catch(failed);
+    await sweepInvoiceCorrections(deps, now, { fileSettled }).catch(failed);
+    return failures;
   };
   if (await refundsPaused(deps, reading)) {
     const failed = await sweep(false);

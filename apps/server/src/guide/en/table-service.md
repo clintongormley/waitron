@@ -1846,6 +1846,11 @@ If the card refund fails, the order stays cancelled. **Alerts** on the Dashboard
 shows the order number and how much is left to refund. On the till, open
 **Find a bill or receipt** and search for the receipt by order number.
 Check the receipt's date and balance before you refund it.
+If SumUp already shows the whole payment returned when Waitron tries the card, nothing more is
+refunded, the alert says so and Waitron refuses **Cash**. If you refund the payment in SumUp’s app
+after the card refund has failed, the alert keeps showing the amount left until someone tries the
+card again.
+Until then, Waitron still accepts **Cash**.
 If a refund is already under way, open it from the refunds strip at the top of the list to finish it.
 
 To pick up a colleague’s order, look under **Parked** here or in **All zones**.

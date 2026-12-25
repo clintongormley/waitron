@@ -10,6 +10,7 @@ import { en, es } from "../i18n/strings.js";
 import { guideHref } from "../help-guide.js";
 import { decimal, formatMoney, sumDecimals } from "@waitron/shared";
 import type {
+  GiveBackAsk,
   GiveBackOutcome,
   GiveBackPreview,
   GiveBackRequest,
@@ -192,6 +193,39 @@ it.each(["failed", "pending", "completed"] as const)(
     const result = text(root(el).querySelector("[data-outcome]"));
     expect(result).toContain("The order is cancelled.");
     expect(result.includes("You still owe the guest €17.00.")).toBe(state === "failed");
+  },
+);
+
+it.each([
+  ["en", "SumUp shows €17.00 already refunded.", "The order is cancelled."],
+  ["es", "En SumUp ya constan devueltos 17,00 €.", null],
+  ["ca-ES", "A SumUp ja consten 17,00 € retornats.", null],
+  ["ca-ES-valencia", "En SumUp ja consten 17,00 € retornats.", null],
+  ["gl-ES", "En SumUp xa constan devoltos 17,00 €.", null],
+  ["eu-ES", "SumUp shows 17,00 € already refunded.", null],
+])(
+  "says once in %s that SumUp already refunded a cancelled order, and no debt",
+  async (locale, said, cancelled) => {
+    setLocale(locale);
+    const api = withView({ ways: [{ ...CARD, extraLeft: "0.00" }] });
+    api.giveBack.mockResolvedValue({
+      parts: [
+        { kind: "correction", amount: "0.00", state: "failed", correctionId: "c-1", left: "17.00" },
+      ],
+      refusal: { code: "tender.refunded_elsewhere", params: { money: "17.00" } },
+      underWay: null,
+      rest: null,
+    });
+    const { el } = await mount(api, undefined, "collection-7");
+    await reason(el, "complaint");
+    await openRefundMethod(el);
+    submit(el).click();
+    await vi.waitFor(() => expect(root(el).querySelector("[data-outcome]")).not.toBeNull());
+    expect(text(root(el).querySelector("[data-outcome]"))).toBe(
+      `${said} ${cancelled ?? t("counter.collection_cancelled")}`,
+    );
+    expect(bottom(el)).toBe("");
+    expect(heading(el)).toBe(t("give_back.result_failed"));
   },
 );
 
@@ -1113,6 +1147,18 @@ describe("a card refund the box knows is waiting", () => {
       expect(choice(el, "goodwill")!.disabled).toBe(false);
     },
   );
+
+  it("says SumUp already refunded it, and not that the refund failed", async () => {
+    const api = waitingApi();
+    const { el } = await mount(api);
+    api.retryTenderRefund.mockResolvedValueOnce(
+      refundAnswer({ state: "failed", returned: "25.00" }),
+    );
+    api.readGiveBack.mockResolvedValueOnce(PENDING).mockResolvedValueOnce(VIEW);
+    check(el)!.click();
+    await vi.waitFor(() => expect(status(el)).toContain("SumUp shows €25.00 already refunded."));
+    expect(status(el)).not.toContain(t("tender_refund.failed"));
+  });
 
   it("names no card number when the card has none, and keeps the outcome when the receipt cannot be read after it", async () => {
     const api = waitingApi();
@@ -4784,7 +4830,7 @@ describe("sending", () => {
     const again = (el: TillGiveBackDialog) =>
       root(el).querySelector<HTMLElement>("[data-send-again]");
     /** Opens on a press whose answer was lost, and presses Send again, which `error` refuses. */
-    async function sendAgain(api: Api, error: object, ask = goodwillAsk) {
+    async function sendAgain(api: Api, error: object, ask: GiveBackAsk = goodwillAsk) {
       api.giveBack.mockRejectedValueOnce(new TypeError("Failed to fetch"));
       api.giveBack.mockRejectedValueOnce(error);
       await expect(new GiveBackSession(SCOPE, api).submit("sale-1", ask)).rejects.toThrow();
@@ -4870,6 +4916,16 @@ describe("sending", () => {
         expect(text(foot(el, "[data-close]"))).toBe(t("give_back.back_receipt"));
       },
     );
+
+    it("keeps saying a refund confirmed on the terminal is not recorded, and what SumUp returned once", async () => {
+      const { el } = await sendAgain(
+        fakeGiveBackApi(UNDER),
+        { code: "tender.refunded_elsewhere", money: "17.00", status: 409 },
+        { ...goodwillAsk, manualConfirmed: true },
+      );
+      await vi.waitFor(() => expect(bottom(el)).toBe("SumUp shows €17.00 already refunded."));
+      expect(outcomeText(el)).toBe(t("give_back.not_recorded"));
+    });
 
     it("ends a press refused by a fiscal conflict with the recovery link, saying nothing was given back", async () => {
       const { el } = await sendAgain(fakeGiveBackApi(UNDER), {

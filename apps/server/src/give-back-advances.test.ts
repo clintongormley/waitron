@@ -6,8 +6,8 @@ import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.j
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { readPaymentsSettings } from "@waitron/payments";
-import { saleId as brandSaleId } from "@waitron/shared";
+import { readPaymentsSettings, type PaymentProvider } from "@waitron/payments";
+import { decimal, saleId as brandSaleId } from "@waitron/shared";
 import {
   advanceBills,
   printed,
@@ -387,6 +387,44 @@ describe("Give money back on the table's ticket that took a deposit off", () => 
     ).toEqual(["5.50"]);
     expect(await refundsOf(depositId)).toEqual([{ appliedAmount: 550, state: "completed" }]);
     expect(await refundsOf(saleId)).toEqual([{ appliedAmount: 4950, state: "completed" }]);
+  });
+
+  it("says on the open refund that SumUp returned the deposit, once its card was tried", async () => {
+    const { saleId, depositIds } = await tableWith([["reader", "22.00"]], [["cash", "49.50"]]);
+    const advanceId = depositIds[0]!;
+    await giveBack(saleId, "55.00");
+    const { id } = await openCorrectionOf(saleId);
+    const call = (method: "GET" | "POST", url: string, body?: object) =>
+      send(venue().app, venue().cookie, method, url, body);
+    const read = async () => (await call("GET", `/api/invoice-corrections/${id}`)).json;
+    expect(await read()).toMatchObject({ state: "open", left: "5.50" });
+    expect(await read()).not.toHaveProperty("returned");
+    const reads: Partial<PaymentProvider> = Object.assign(venue().card, {
+      existingRefundRefs: async () => ["outside"],
+      lookupCompletedRefunds: async (processorRef: string) => ({
+        kind: "known" as const,
+        processorRef,
+        captured: decimal("22.00"),
+        refunds: [{ providerRefundRef: "outside", amount: decimal("22.00") }],
+      }),
+    });
+    onTestFinished(() => {
+      delete reads.existingRefundRefs;
+      delete reads.lookupCompletedRefunds;
+    });
+
+    const tried = await call("POST", `/api/transactions/${advanceId}/refunds`, {
+      submissionId: randomUUID(),
+      tenderId: await tenderOf(advanceId),
+      appliedAmount: "5.50",
+      tipAmount: "0.00",
+      reason: "Sent back",
+      invoiceCorrectionId: id,
+      override: { personId: venue().adminId, pin: "1234" },
+    });
+
+    expect(tried.json).toMatchObject({ state: "failed", returned: "22.00" });
+    expect(await read()).toMatchObject({ state: "open", left: "5.50", returned: "22.00" });
   });
 });
 

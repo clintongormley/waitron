@@ -18,7 +18,7 @@ import {
 } from "./strings/table-allergies.js";
 import { basqueRecovery, catalanRecovery, galicianRecovery } from "./strings/recovery.js";
 import { en, es } from "./strings.js";
-import { currentLocale, named, pickLocale, t } from "./t.js";
+import { currentLocale, elsewhereText, named, pickLocale, t } from "./t.js";
 
 const JOIN_RETRY = {
   "eu-ES": "Waitron zerbitzariak ezin du parekatze-eskaera hau onartu une honetan.",
@@ -2670,6 +2670,8 @@ export function codeMessage(
           formatMoney(params.money as string, locale),
         )
       : pickLocale(GENERIC, locale);
+  if (code === "tender.refunded_elsewhere" && isMoney(params?.money))
+    return elsewhereText(params.money, locale);
   if (code === "give_back.paid_by_advance") return paidByAdvanceMessage(locale, params);
   if (code === "invoice_correction.advance_money_left")
     return isMoney(params?.money) && typeof params?.invoiceNumber === "string"

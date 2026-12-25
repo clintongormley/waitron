@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { TillApi } from "../api/client.js";
 import type { CorrectionDue } from "../api/invoice-delivery-api.js";
 import type {
@@ -246,6 +246,74 @@ it("sends the same choice with every part of a Cash refund", async () => {
   expect(receipts()).toEqual(Array(2).fill(toEva));
 });
 
+it("says what SumUp already refunded when the box refuses Cash for it", async () => {
+  const { el } = await openApp({
+    refundBillPayment: () => {
+      throw { code: "tender.refunded_elsewhere", money: "8.00", status: 409 };
+    },
+  });
+  await openRefund(el);
+  await expect.poll(() => address(el)).not.toBeNull();
+  await pressRefund(el);
+  const said = () =>
+    inSheet<HTMLElementTagNameMap["wt-form-actions"]>(el, "wt-form-actions")?.error;
+  await expect.poll(said).toBe("SumUp shows €8.00 already refunded.");
+});
+
+describe("a window opened before SumUp showed one of two cards returned", () => {
+  const first = { ...keyed, id: "first", entry: "reader" as const, applied: "65.00" };
+  const second = { ...first, id: "second" };
+  const card = (paymentId: string, maximum: string) => ({ ...cardOffer, paymentId, maximum });
+  const cards = [card(first.id, "8.00"), card(second.id, "1.00")];
+  const shares = [
+    { paymentId: first.id, amount: "8.00" },
+    { paymentId: second.id, amount: "1.00" },
+  ];
+  const both = over([first, second], [cashOffer({ shares, maximum: "9.00" }), ...cards], "9.00");
+  const marked = over(
+    [first, second],
+    [cashOffer({ paymentId: second.id, maximum: "1.00" }), ...cards],
+    "9.00",
+  );
+  const presses = () =>
+    sent.map(({ paymentId, request }) => [paymentId, request.appliedAmount, request.cashInstead]);
+
+  it("pays the other card's share in cash on the next press, without being closed", async () => {
+    const getBillBalance = answers(both);
+    const { el } = await openApp({
+      getBillBalance,
+      refundBillPayment: (request: BillRefundRequest, paymentId: string) => {
+        if (paymentId === first.id) {
+          getBillBalance.mockResolvedValue(marked);
+          throw { code: "tender.refunded_elsewhere", money: "8.00", status: 409 };
+        }
+        return refunded(request, paymentId);
+      },
+    });
+    await openRefund(el);
+    await expect.poll(() => address(el)).not.toBeNull();
+    const button = () => text(inSheet(el, "[data-refund-continue]"));
+    expect(button()).toBe("Refund €9.00");
+    await pressRefund(el);
+    await expect.poll(button).toBe("Refund €1.00");
+    await pressRefund(el);
+    await expect.poll(presses).toEqual([
+      [first.id, "8.00", true],
+      [second.id, "1.00", true],
+    ]);
+  });
+
+  it("still sends the returned card when staff choose it", async () => {
+    const { el } = await openApp({ getBillBalance: answers(marked) });
+    await openRefund(el);
+    await expect.poll(() => inSheet(el, `[data-way="${first.id}"]`)).not.toBeNull();
+    inSheet(el, `[data-way="${first.id}"]`)!.click();
+    await flush(el);
+    await pressRefund(el);
+    await expect.poll(presses).toEqual([[first.id, "8.00", undefined]]);
+  });
+});
+
 it("resends the same refund under a corrected address after a lost answer", async () => {
   let offline = true;
   const { el } = await openApp({
@@ -364,6 +432,29 @@ it.each(lostCases)(
     await expectRefundMade(el, place, says);
     expect(sheet(el)).toBeNull();
     expect([sent.length, numbers(), box.refunds.length]).toEqual([3, 1, 1]);
+  },
+);
+
+it.each(["bill", "payments"] as const)(
+  "says what SumUp already refunded when the answers saying so were lost (%s)",
+  async (place) => {
+    const getBillBalance = answers(paidOver(readerPaid, "sale-1"));
+    const { el } = await openApp({
+      getBillBalance,
+      refundBillPayment: (request: BillRefundRequest, paymentId: string) => {
+        const { refund } = refunded(request, paymentId);
+        const failed = { ...refund, state: "failed" as const, completedAt: null };
+        const refunds = [{ ...failed, returned: "130.00" }];
+        getBillBalance.mockResolvedValue(paidOver({ ...readerPaid, refunds }, "sale-1"));
+        throw new TypeError("Failed to fetch");
+      },
+    });
+    await openFrom(el, place);
+    await pressRefund(el);
+    await expect
+      .poll(() => refundSaid(el, place), { timeout: 5_000 })
+      .toBe("SumUp shows €130.00 already refunded.");
+    expect([sent.length, numbers()]).toEqual([3, 1]);
   },
 );
 

@@ -2857,6 +2857,79 @@ it.each<{
   ).toEqual([{ cancelled_at: null }]);
 });
 
+it("says the whole payment, tip included, is back when SumUp returned it before staff cancelled", async () => {
+  await letTheTillPrintReceipts(venue);
+  await inTx(venue, (tx) => setReceiptContact(tx, "venue@example.test"));
+  onTestFinished(() => inTx(venue, (tx) => setReceiptContact(tx)));
+  const { id } = await scheduledPayment(new Date(), false, 300);
+  await settle();
+  const [sale] = venue.db.all<{ saleId: string; way: string }>(
+    sql`select t.sale_id as saleId, t.id as way from tenders t
+      join sales s on s.id=t.sale_id where s.working_order_id=${id}`,
+  );
+  const sumup = Object.assign(new FakePaymentProvider(venue.db), {
+    provider: "sumup",
+    existingRefundRefs: async () => ["meal", "tip"],
+    lookupCompletedRefunds: async (processorRef: string) => ({
+      kind: "known" as const,
+      processorRef,
+      captured: decimal("28.00"),
+      refunds: [
+        { providerRefundRef: "meal", amount: decimal("25.00") },
+        { providerRefundRef: "tip", amount: decimal("3.00") },
+      ],
+    }),
+  });
+  using provider = vi.spyOn(venue.pool, "get").mockResolvedValue(sumup);
+  void provider;
+  const url = `/api/transactions/${sale!.saleId}/give-back`;
+  const request = {
+    purpose: "goodwill",
+    amount: "25.00",
+    extra: "3.00",
+    way: sale!.way,
+    cancelCollectionId: id,
+  };
+  const preview = await send(venue.app, venue.cookie, "POST", `${url}/preview`, request);
+  const [reason] = venue.db.all<{ id: string }>(sql`select id from adjustment_reasons limit 1`);
+  const app = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+  expect(
+    await send(app, venue.cookie, "POST", url, {
+      ...request,
+      refundsSeen: await refundsSeenOn(venue.app, venue.cookie, sale!.saleId),
+      expected: preview.json.parts,
+      override: { personId: venue.adminId, pin: "1234" },
+      reasonId: reason!.id,
+      note: "Cancelled",
+      submissionIds: {
+        refund: randomUUID(),
+        extra: randomUUID(),
+        correction: randomUUID(),
+        leg: randomUUID(),
+      },
+    }),
+  ).toMatchObject({
+    status: 200,
+    json: {
+      parts: [{ state: "failed" }, { state: "failed" }],
+      refusal: { code: "tender.refunded_elsewhere", params: { money: "28.00" } },
+    },
+  });
+  expect(sumup.refundCalls).toEqual([]);
+  const alerts = await inTx(venue, (tx) => overpaidBillAlertSource().read({ tx, now: new Date() }));
+  expect(alerts.filter((row) => row.params?.orderId === id)).toEqual([]);
+  expect(
+    await venue.db.select().from(incidents).where(eq(incidents.saleId, sale!.saleId)),
+  ).toMatchObject([
+    { code: "bill.collection_refunded_elsewhere", params: { orderId: id, amount: "28.00" } },
+  ]);
+  expect(
+    await inTx(venue, (tx) =>
+      collectionOrderView(tx, id, { now: new Date(), payment: null, language: undefined }),
+    ),
+  ).toMatchObject({ state: "cancelled", refunded: "28.00", refundDeclined: null });
+});
+
 it("keeps a cancelled collection in the bell from decline until the balance is repaid", async () => {
   const { id } = await scheduledPayment(new Date());
   await settle();

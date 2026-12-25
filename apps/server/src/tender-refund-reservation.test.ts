@@ -26,7 +26,7 @@ import { PAYMENTS_MIGRATIONS, payments } from "@waitron/payments";
 import { paymentRefunds } from "@waitron/payments/src/schema/payment-refunds.js";
 import { deviceOrigin } from "@waitron/shared";
 import type { DeviceRequestConfig } from "./trading-context.js";
-import type { TenderRefundRequest } from "./tender-refund-types.js";
+import type { TenderRefundReservationRequest } from "./tender-refund-types.js";
 import { reserveTenderRefund } from "./tender-refund-reservation.js";
 import { noRecordFiscal } from "./testing/no-record-fiscal.js";
 
@@ -167,7 +167,10 @@ async function paid(
         )[0]!;
   return { saleId: sale!.id, tenderId: tender!.id, billPaymentId, capture };
 }
-function request(tenderId: string, patch: Partial<TenderRefundRequest> = {}): TenderRefundRequest {
+function request(
+  tenderId: string,
+  patch: Partial<TenderRefundReservationRequest> = {},
+): TenderRefundReservationRequest {
   return {
     submissionId: randomUUID(),
     tenderId,
@@ -177,7 +180,7 @@ function request(tenderId: string, patch: Partial<TenderRefundRequest> = {}): Te
     ...patch,
   };
 }
-const reserve = (saleId: string, req: TenderRefundRequest, config = cfg) =>
+const reserve = (saleId: string, req: TenderRefundReservationRequest, config = cfg) =>
   withTransaction(store.db, (tx) =>
     reserveTenderRefund(
       tx,
@@ -435,7 +438,7 @@ describe("settled-tender reservation inside the caller's transaction", () => {
       reserve(target.saleId, {
         ...request(target.tenderId),
         [field]: value,
-      } as TenderRefundRequest),
+      } as TenderRefundReservationRequest),
     ).rejects.toMatchObject({ code: "management.request_invalid", params: { field } });
     expect(await rows()).toEqual([]);
   });
@@ -809,3 +812,79 @@ it.each([
     else await expect(result).resolves.toMatchObject({ refund: { state: "pending" } });
   },
 );
+
+describe("cash for a card payment the provider already lists as returned", () => {
+  const FAILED = { state: "failed", failedAt: AT, completedAt: null } as const;
+  const SEEN_RETURNED = { ...FAILED, providerStatus: "completed" } as const;
+
+  it.each([
+    ["at once", []],
+    ["after a later ordinary failure", [FAILED]],
+  ])("refuses cash %s", async (_name, later) => {
+    const target = await paid("card");
+    await prior(target, SEEN_RETURNED);
+    for (const patch of later) await prior(target, patch);
+    const before = await rows();
+    await expect(
+      reserve(target.saleId, request(target.tenderId, { cashInstead: true })),
+    ).rejects.toMatchObject({
+      code: "tender.refunded_elsewhere",
+      params: { money: "11.00" },
+    });
+    expect(await rows()).toEqual(before);
+  });
+
+  it.each([
+    ["a card refund of that payment", SEEN_RETURNED, {}, "card"],
+    ["cash after only an ordinary failure", FAILED, { cashInstead: true }, "cash"],
+  ] as const)("still reserves %s", async (_name, earlier, patch, method) => {
+    const target = await paid("card");
+    await prior(target, earlier);
+    expect((await reserve(target.saleId, request(target.tenderId, patch))).refund).toMatchObject({
+      state: "pending",
+      method,
+    });
+  });
+
+  it("still reserves cash for another payment of the sale", async () => {
+    const returned = await paid("card", { bill: true, settle: false, total: 2000 });
+    const other = await paid("card", { bill: true, saleId: returned.saleId });
+    await store.db.insert(saleSettlements).values({ saleId: returned.saleId, settledAt: AT });
+    await prior(returned, SEEN_RETURNED);
+    expect(
+      (await reserve(other.saleId, request(other.tenderId, { cashInstead: true }))).refund,
+    ).toMatchObject({ state: "pending", method: "cash", tenderId: other.tenderId });
+  });
+
+  it("refuses cash when the return was seen before the bill had its receipt", async () => {
+    const target = await paid("card", { bill: true });
+    await prior(target, {
+      ...SEEN_RETURNED,
+      saleId: null,
+      tenderId: null,
+      billPaymentId: target.billPaymentId,
+    });
+    await expect(
+      reserve(target.saleId, request(target.tenderId, { cashInstead: true })),
+    ).rejects.toMatchObject({
+      code: "tender.refunded_elsewhere",
+      params: { money: "11.00" },
+    });
+    expect(await rows()).toEqual([]);
+  });
+
+  it("answers a repeat of cash paid before the return was seen", async () => {
+    const target = await paid("card");
+    const req = request(target.tenderId, { cashInstead: true });
+    const first = await reserve(target.saleId, req);
+    await store.db
+      .update(refunds)
+      .set({ state: "completed", completedAt: AT })
+      .where(eq(refunds.id, first.refund.id));
+    await prior(target, SEEN_RETURNED);
+    expect(await reserve(target.saleId, req)).toMatchObject({
+      replayed: true,
+      refund: { id: first.refund.id, state: "completed" },
+    });
+  });
+});

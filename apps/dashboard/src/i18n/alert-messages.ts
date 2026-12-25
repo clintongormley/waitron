@@ -1243,6 +1243,16 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES-valencia":
       "S’ha cancel·lat la comanda {orderNumber}. Queden {amount:money} per retornar.",
   },
+  "bill.collection_refunded_elsewhere": {
+    en: "Order {orderNumber} was cancelled. SumUp shows {amount:money} already refunded. This box has no record of that refund.",
+    es: "Se canceló el pedido {orderNumber}. En SumUp ya constan devueltos {amount:money}. Este servidor no tiene registrada esa devolución.",
+    "ca-ES":
+      "S’ha cancel·lat la comanda {orderNumber}. A SumUp ja consten {amount:money} retornats. Aquest servidor no té registrada aquesta devolució.",
+    "ca-ES-valencia":
+      "S’ha cancel·lat la comanda {orderNumber}. En SumUp ja consten {amount:money} retornats. Este servidor no té registrada esta devolució.",
+    "gl-ES":
+      "Cancelouse o pedido {orderNumber}. En SumUp xa constan devoltos {amount:money}. Este servidor non ten rexistrada esa devolución.",
+  },
   "bill.excess_refund": {
     en: "Refunds on a payment for invoice {invoice} exceeded the payment by {amount:money}.",
     es: "Se devolvieron {amount:money} de más en un pago de la factura {invoice}.",

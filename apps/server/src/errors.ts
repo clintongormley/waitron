@@ -926,6 +926,9 @@ declare module "@waitron/shared" {
       workingOrderId: string;
       billTotal: { before: string; after: string };
     };
+    /** An incident: an order for collection was cancelled, and the card provider shows `amount` of
+     * its payment returned by a refund this box has no record of. */
+    "bill.collection_refunded_elsewhere": { orderId: string; orderNumber: number; amount: string };
     /** Moving the last dish off a bill would leave the applied money on an empty bill. */
     "bill.received_exceeds_total": { workingOrderId: string; excess: string };
     /** An answer to "Has this table paid?" for a bill that carries no copy mark, or is no longer open
@@ -1060,6 +1063,8 @@ declare module "@waitron/shared" {
     "tender.refund_of_advance": { tenderId: string; saleId: string; invoiceNumber: string };
     "tender.refund_unavailable": { tenderId: string };
     "tender.refunded_on_another_box": { tenderId: string };
+    /** The provider shows `money` of the payment returned by a refund this box has no record of. */
+    "tender.refunded_elsewhere": { money: string };
     "tender.refund_in_progress": { tenderId: string };
     "tender.refund_not_found": { refundId: string };
     "tender.refund_not_stuck": { refundId: string };

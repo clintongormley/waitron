@@ -23,6 +23,7 @@ import type { SentCorrective } from "./corrective-delivery.js";
 import { cancelsWhatItCorrects } from "./corrective-to-zero.js";
 import { correctionPaymentSales, refundIdsOn } from "./correction-payments.js";
 import { invalid } from "./bill-allocation.js";
+import { failedRefundReturned } from "./closed-bill-money.js";
 import {
   parseDishAllocation,
   parseGiveBackRequest,
@@ -425,7 +426,9 @@ export async function outcomeOf(
             tenderId: failed.tenderId!,
           }),
         );
-  const refused = refusal ?? declined;
+  const money = failed && failedRefundReturned(tx, failed).returned;
+  const elsewhere = money ? reasonOf(new AppError("tender.refunded_elsewhere", { money })) : null;
+  const refused = refusal ?? elsewhere ?? declined;
   return {
     parts: answer,
     refusal: refused === null ? null : { code: refused.code, params: refused.params ?? {} },

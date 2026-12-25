@@ -1,7 +1,7 @@
 import { terminalStep as sharedTerminalStep } from "@waitron/ui";
 import { html, nothing, type TemplateResult } from "lit";
 import { decimal, negateDecimal, subtractDecimal } from "@waitron/shared";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { currentLocale, elsewhereText, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { codeMessage, refusalForDisplay, giveBackReasonMessage } from "../i18n/codes.js";
 import { documentWent } from "../state/document-went.js";
@@ -81,7 +81,6 @@ export const RECEIPT_CHECK = { rights: [], needs: [], way: "", check: true } sat
   Sending,
   "send"
 >;
-/** What the window shows once a send is answered, and a send that follows it. */
 export interface Sent {
   step: Step | null;
   next?: Sending;
@@ -462,7 +461,6 @@ const partsBack = (outcome: GiveBackOutcome) =>
 const unrecorded = ({ parts }: GiveBackOutcome) =>
   parts.some((part) => endedUnfiled(part) && positive(part.amount));
 
-/** What a press and the earlier sends of the same refund gave back together. */
 export const givenSoFar = ({ outcome, before = "0.00" }: Done) =>
   sumOf([before, partsBack(outcome)]);
 
@@ -606,7 +604,8 @@ function correctionLines(step: Done, fullInvoice: boolean) {
   ];
 }
 
-/** How a press ended, for the result layout. */
+const returnedOf = ({ refusal }: GiveBackOutcome) =>
+  refusal?.code === "tender.refunded_elsewhere" ? String(refusal.params.money) : undefined;
 function pressEnding(step: Done, way: GiveBackWay | undefined, fullInvoice: boolean): RefundEnding {
   const { outcome } = step;
   const title = pressTitle(step);
@@ -618,7 +617,7 @@ function pressEnding(step: Done, way: GiveBackWay | undefined, fullInvoice: bool
     ...title,
     heading: waiting
       ? fill(t("give_back.waiting_amount"), { amount: money(sumOf([pending, rest])) })
-      : refundedHeading(given, step.manualConfirmed),
+      : refundedHeading(given, step.manualConfirmed, returnedOf(outcome)),
     now: [
       ...given.filter((part) => part.way === "cash").map((part) => cashToHandOver(part.amount)),
       ...(unrecorded(outcome) ? [t("give_back.not_recorded")] : []),
@@ -695,7 +694,6 @@ const restReady = (outcome: GiveBackOutcome) =>
   outcome.rest !== null &&
   !outcome.parts.some((part) => part.state === "pending" && part.kind !== "correction");
 
-/** Whether a card refund in `outcome` still waits for the card company. */
 export const waitsForCard = (outcome: GiveBackOutcome) =>
   outcome.refusal === null &&
   (outcome.rest !== null ||
@@ -734,13 +732,13 @@ export function doneStep(
         .filter((part) => part.state === "failed")
         .map((part) => part.left ?? part.amount),
     );
-    ending.now.unshift(...cancellationLines(owed));
+    ending.now.unshift(...cancellationLines(owed, returnedOf(outcome)));
   }
   const body = refundResult(ending);
   const refused = pressRefusal(step);
   const said = {
     ...refused,
-    error: refusalLines(refused.error, printerRefusal(step)),
+    error: refusalLines(refused.error, printerRefusal(step)).filter((l) => l !== ending.heading),
   };
   if (!waitsForCard(outcome)) return { body, footer: endedFoot(on, said, sending) };
   return {
@@ -777,6 +775,8 @@ export function afterCheck(asked: Done, check: RestCheck): Done {
       : part,
   );
   if (state === "completed") return { ...step, outcome: { ...outcome, parts } };
+  const refusal = { code: "tender.refunded_elsewhere", params: { money: check.returned } };
+  if (check.returned) return { ...step, outcome: { ...outcome, parts, rest: null, refusal } };
   return {
     ...step,
     notice: [
@@ -800,6 +800,7 @@ export function checkRefusalText(refusal: ReturnType<typeof refusalOf>): string 
 
 /** What the card company answered about a refund asked about again. */
 export function askedAgainText(refund: RefundAskedAgain): string {
+  if (refund.returned) return elsewhereText(refund.returned);
   if (refund.state === "failed")
     return [t("tender_refund.failed"), ...balanceReason(refund.refusalReason)].join(" ");
   const back = money(sumOf([refund.appliedAmount, refund.tipAmount]));
@@ -934,7 +935,6 @@ export const sendRefusalOf = (error: unknown) =>
     ? { code: error.kind === "storage" || error.kind === "busy" ? error.kind : "network" }
     : refusalOf(error);
 
-/** Why the receipt could not be read. */
 export const readRefusalOf = (error: unknown): ReturnType<typeof refusalOf> =>
   failedTillRead(error, "give_back.read_failed") === "box-unreachable"
     ? { code: "network" }

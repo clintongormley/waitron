@@ -29,6 +29,7 @@ export interface InvoiceCorrectionView {
   moneyBack: string;
   pending: string;
   left: string;
+  returned?: string;
   reason: string;
   openedAt: string;
   correctiveSaleId: string | null;

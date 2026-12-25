@@ -13,7 +13,7 @@ import type { InvoiceCorrectionView } from "../api/invoice-correction-types.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
 import { GiveBackSession } from "../state/give-back.js";
 import { InvoiceCorrectionSession } from "../state/invoice-correction.js";
-import { NO_RECEIPT_PRINTER } from "./give-back-steps.js";
+import { NO_RECEIPT_PRINTER, afterCheck } from "./give-back-steps.js";
 import "./give-back-dialog.js";
 import type { TillGiveBackDialog } from "./give-back-dialog.js";
 import {
@@ -1325,6 +1325,38 @@ describe("a card refund sent in two parts", () => {
       expect(await shown(el)).toMatchObject(WHOLE);
     },
   );
+});
+
+describe("a refund SumUp already made", () => {
+  const elsewhere = (money: string) => ({ code: "tender.refunded_elsewhere", params: { money } });
+
+  it("is what the red line says when another part went back", async () => {
+    const el = await pressed(
+      "card-1",
+      answer([refund("10.00"), correction("0.00", "failed")], { refusal: elsewhere("15.00") }),
+    );
+    expect(await shown(el)).toMatchObject({
+      title: "Partly refunded",
+      heading: "€10.00 refunded on card ··4242",
+      details: [],
+      error: "SumUp shows €15.00 already refunded.",
+    });
+  });
+
+  it("is found by Check again, which drops the rest", () => {
+    const asked = {
+      kind: "done" as const,
+      outcome: answer([refund("2.00", "pending"), correction("3.00", "not_started")], {
+        rest: REST,
+      }),
+      way: "card-1",
+      notice: null,
+    };
+    const after = afterCheck(asked, { state: "failed", returned: "25.00" });
+    expect(after.outcome).toMatchObject({ refusal: elsewhere("25.00"), rest: null });
+    expect(after.outcome.parts[0]!.state).toBe("failed");
+    expect(after.notice).toBeNull();
+  });
 });
 
 describe("a refund still waiting", () => {

@@ -45,7 +45,14 @@ import {
 import type { PayLine, PayRequest, TillBillPayDialog } from "./bill-pay-dialog.js";
 import { readTablePayQuote, type TablePayQuoteRequest } from "../state/table-pay-quote.js";
 import { TillApi } from "../api/client.js";
-import type { AllocationPreview, BillBalance, BillPaymentView } from "../api/payments-api.js";
+import type {
+  AllocationPreview,
+  BillBalance,
+  BillPaymentView,
+  BillRefundView,
+} from "../api/payments-api.js";
+import { refundNoticeOf } from "../screens/refund-outcome.js";
+import type { BillRefunding } from "../state/till-app-types.js";
 import { pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
 
 usePressClock();
@@ -2987,6 +2994,26 @@ describe("till-bill-pay-dialog: the bill's payments", () => {
       with20("bill_refund.failed"),
     );
     expect(await said(null)).toBe("");
+  });
+
+  it("says that SumUp already refunded a failed refund's payment, only when the box says so", async () => {
+    const el = await mount({ balance: balanceOf({ payments: [cashPaid] }) });
+    const said = async (returned?: string) => {
+      const refund = {
+        state: "failed",
+        appliedAmount: "4.00",
+        tipAmount: "0.00",
+        returned,
+      } as BillRefundView;
+      const open = { payment: { method: "card" }, asked: {} } as BillRefunding;
+      el.refunded = refundNoticeOf(open, { refund });
+      await el.updateComplete;
+      return text(root(el).querySelector("[data-pay-refunded]"));
+    };
+    expect(await said("20.00")).toBe("SumUp shows €20.00 already refunded.");
+    expect(await said()).toBe(
+      "The card refund of €4.00 did not go through, so nothing was refunded.",
+    );
   });
 });
 

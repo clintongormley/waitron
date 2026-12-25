@@ -4,7 +4,8 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { devices, invoiceCorrections, refunds, sales, tenders, workingOrders } from "@waitron/db";
 import { loginWithPin } from "@waitron/identity";
-import { AppError } from "@waitron/shared";
+import type { PaymentProvider } from "@waitron/payments";
+import { AppError, decimal } from "@waitron/shared";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { GiveBackOutcome } from "./give-back-press.js";
@@ -33,6 +34,7 @@ import {
 } from "./testing/split-after-print-fixture.js";
 import { CANCEL_REASON, cancelItemHttp, reasonIdOf } from "./testing/cancel-line.js";
 import { offerProducts } from "./testing/zone-offers.js";
+import { openedCorrection, previewedSplit } from "./testing/invoice-correction.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { personHolding, sessionHolding } from "./testing/session-holding.js";
@@ -1301,5 +1303,181 @@ it("does not let a dashboard cashier check a till receipt refund through Orders"
   ).toMatchObject({
     status: 404,
     json: { code: "bill.refund_not_found" },
+  });
+});
+
+describe("combined Cash when SumUp already returned one of the receipt's two cards", () => {
+  /** Gives `amount` back on `way` while the provider lists that payment's `captured` as returned. */
+  async function seenReturned(
+    saleId: string,
+    purpose: "extra" | "goodwill",
+    amount: string,
+    way: string,
+    captured: string,
+  ) {
+    const reads: Partial<PaymentProvider> = Object.assign(venue.card, {
+      existingRefundRefs: async () => ["outside"],
+      lookupCompletedRefunds: async (processorRef: string) => ({
+        kind: "known" as const,
+        processorRef,
+        captured: decimal(captured),
+        refunds: [{ providerRefundRef: "outside", amount: decimal(captured) }],
+      }),
+    });
+    const answer = await press(saleId, purpose, amount, way);
+    delete reads.existingRefundRefs;
+    delete reads.lookupCompletedRefunds;
+    ok(answer);
+    expect(answer.json.parts).toMatchObject([{ state: "failed" }]);
+  }
+  const drawerJobs = () =>
+    venue.db.get<{ n: number }>(sql`select count(*) as n from print_jobs where kind = 'drawer'`)!.n;
+  /** Opens a refund of `gross`, paying nothing yet; `payCash` then pays it from combined Cash. */
+  async function openRefund(saleId: string, gross = "10.00") {
+    const [reason] = await inTx(venue, (tx) => listAdjustmentReasons(tx));
+    return openedCorrection(
+      venue,
+      saleId,
+      {
+        submissionId: randomUUID(),
+        gross,
+        reasonId: reason!.id,
+        note: "Cold",
+        expectedSplit: await previewedSplit(venue, saleId, { gross }),
+        override: { personId: venue.adminId, pin: "1234" },
+      },
+      venue.cookie,
+    );
+  }
+  const payCash = (correctionId: string, body: object) =>
+    send(venue.app, venue.cookie, "POST", `/api/invoice-corrections/${correctionId}/cash`, body);
+  const cashBody = (amount: string) => ({
+    submissionId: randomUUID(),
+    amount,
+    cashInstead: true,
+    override: { personId: venue.adminId, pin: "1234" },
+  });
+  const cashOffered = async (saleId: string, purpose: "extra" | "goodwill") =>
+    (await windowOf(saleId)).refundDestinations[purpose].find((row) => row.way === "cash");
+
+  async function twoCards() {
+    const { tabId } = await seatedWith(venue, "Octopus", "Croquettes");
+    const a = await takeContribution(venue, tabId, "15.00", { method: "card" });
+    const b = await takeContribution(venue, tabId, "15.00", { method: "card" });
+    const saleId = await receiptOf(tabId);
+    const [first, second] = (await windowOf(saleId)).ways;
+    expect(await cashOffered(saleId, "goodwill")).toMatchObject({ maximum: "30.00" });
+    await seenReturned(saleId, "goodwill", "10.00", first!.way, "15.00");
+    return { a, b, saleId, second: second!.way };
+  }
+
+  it("pays an open refund from the other card, once", async () => {
+    const { a, b, saleId } = await twoCards();
+    const correctionId = await openRefund(saleId);
+    const jobs = drawerJobs();
+    const body = cashBody("10.00");
+    const paid = await payCash(correctionId, body);
+    ok(paid);
+    expect(paid.json).toMatchObject({ correction: { state: "filed", moneyBack: "10.00" } });
+    expect(paid.json.correction).not.toHaveProperty("returned");
+    expect(await payCash(correctionId, body)).toMatchObject({
+      status: 200,
+      json: { replayed: true },
+    });
+    expect(await refundsOn(b)).toEqual([{ applied: 1000, tip: 0 }]);
+    expect(await refundsOn(a)).toHaveLength(1);
+    expect(drawerJobs()).toBe(jobs + 1);
+  });
+
+  it.each([
+    ["10.00", "15.00"],
+    ["15.00", "15.00"],
+    ["20.00", undefined],
+  ])("says of an open refund of %s that SumUp returned %s", async (gross, returned) => {
+    const { saleId } = await twoCards();
+    const read = await send(
+      venue.app,
+      venue.cookie,
+      "GET",
+      `/api/invoice-corrections/${await openRefund(saleId, gross)}`,
+    );
+    expect(read).toMatchObject({ status: 200, json: { state: "open", left: gross } });
+    expect(read.json.returned).toBe(returned);
+  });
+
+  it("offers and pays only the other card's money in a new refund", async () => {
+    const { a, b, saleId } = await twoCards();
+    expect(await cashOffered(saleId, "goodwill")).toMatchObject({
+      maximum: "15.00",
+      available: true,
+    });
+    const jobs = drawerJobs();
+    ok(
+      await sendPress(
+        saleId,
+        await pressBody(saleId, "goodwill", "10.00", "cash", { cashInstead: true }),
+      ),
+    );
+    expect(await refundsOn(b)).toEqual([{ applied: 1000, tip: 0 }]);
+    expect(await refundsOn(a)).toHaveLength(1);
+    expect(drawerJobs()).toBe(jobs + 1);
+  });
+
+  it("refuses cash with the drawer shut once both cards were returned", async () => {
+    const { saleId, second } = await twoCards();
+    await seenReturned(saleId, "goodwill", "10.00", second, "15.00");
+    const jobs = drawerJobs();
+    const corrections = (await correctionsOf(saleId)).length;
+    expect(
+      await sendPress(
+        saleId,
+        await pressBody(saleId, "goodwill", "10.00", "cash", { cashInstead: true }),
+      ),
+    ).toMatchObject({
+      status: 409,
+      json: { code: "tender.refunded_elsewhere", params: { money: "15.00" } },
+    });
+    expect(await correctionsOf(saleId)).toHaveLength(corrections);
+    expect(await payCash(await openRefund(saleId), cashBody("10.00"))).toMatchObject({
+      status: 409,
+      json: { code: "tender.refunded_elsewhere", params: { money: "15.00" } },
+    });
+    expect(drawerJobs()).toBe(jobs);
+  });
+
+  it("gives back only what the other card holds of €9.50 paid on top", async () => {
+    const { cardId, saleId } = await closedOverpaid({ second: { amount: "5.00" } });
+    const [first] = (await windowOf(saleId)).ways;
+    expect(await cashOffered(saleId, "extra")).toMatchObject({ maximum: "9.50" });
+    await seenReturned(saleId, "extra", "9.50", first!.way, "25.00");
+    expect(await cashOffered(saleId, "extra")).toMatchObject({
+      maximum: "5.00",
+      available: true,
+    });
+    const ask = { purpose: "extra", extra: "0.00", way: "cash", cashInstead: true };
+    expect(refusalOf(await preview(saleId, { ...ask, amount: "9.50" }))).toMatchObject({
+      status: 409,
+      code: "tender.refund_exceeds_payment",
+      params: { applied: "5.00" },
+    });
+    ok(
+      await sendPress(
+        saleId,
+        await pressBody(saleId, "extra", "5.00", "cash", { cashInstead: true }),
+      ),
+    );
+    expect(await refundsOn(cardId)).toHaveLength(1);
+    const jobs = drawerJobs();
+    expect(
+      await sendPress(
+        saleId,
+        await pressBody(saleId, "extra", "4.50", "cash", { cashInstead: true }),
+      ),
+    ).toMatchObject({
+      status: 409,
+      json: { code: "tender.refunded_elsewhere", params: { money: "25.00" } },
+    });
+    expect(drawerJobs()).toBe(jobs);
+    expect((await windowOf(saleId)).extraPaid).toBe("4.50");
   });
 });

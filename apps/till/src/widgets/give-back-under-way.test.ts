@@ -3782,3 +3782,205 @@ describe("a deposit's cash the ticket took off", () => {
     expect(second).toEqual(first);
   });
 });
+
+describe("an open refund SumUp already made", () => {
+  const RETURNED: InvoiceCorrectionView = { ...OPEN, returned: "6.05" };
+  const SAID = "SumUp shows €6.05 already refunded.";
+  const GONE: RefundableTender = { ...CARD_ROW, returned: true };
+  const elsewhere = () => refused("tender.refunded_elsewhere", { money: "6.05" });
+  const left = (el: TillGiveBackUnderWay) => text(root(el).querySelector("[data-left]"));
+  const back = (el: TillGiveBackUnderWay) => {
+    const line = root(el).querySelector("[data-back]")!;
+    return line.checkVisibility() ? text(line) : "";
+  };
+  /** What a person sees, leaving out a line that is there but hidden. */
+  const drawn = (el: TillGiveBackUnderWay) =>
+    marked(el).filter((name) => name !== "back" || back(el) !== "");
+  const unread = (el: TillGiveBackUnderWay) => text(root(el).querySelector("[data-unread]"));
+  const cancelledOrder = async (el: TillGiveBackUnderWay, over: Partial<EarlierPress> = {}) => {
+    el.earlier = { collectionCancelled: true, given: [], cash: "0.00", foot: {}, ...over };
+    // The window is told of its foot again only when something it draws from changes.
+    el.capabilities = [...el.capabilities];
+    await el.updateComplete;
+  };
+  function returnedApi(correction = RETURNED, rows = [GONE]) {
+    const api = fakeApi();
+    api.getInvoiceCorrection.mockResolvedValue(correction);
+    api.getRefundableTenders.mockResolvedValue(rows);
+    api.closeInvoiceCorrection.mockResolvedValue({ ...correction, state: "discarded" });
+    return api;
+  }
+  const failedCard = (api: Api) =>
+    api.refundTransaction.mockImplementationOnce(async (saleId, request) => ({
+      ...refundOf(saleId, request, "failed"),
+      returned: "6.05",
+    }));
+
+  it("says so instead of what is left, and offers no way to refund it", async () => {
+    const { el } = await mount(RETURNED, returnedApi());
+    expect(left(el)).toBe(SAID);
+    expect(drawn(el)).toEqual(["left"]);
+    expect(text(root(el))).not.toContain("left to refund");
+    expect(hint(el, "cancel")).toBe("Keeps what is already refunded; refunds no more.");
+    expect([...foot(el).querySelectorAll("wt-button")].map(text)).toEqual(["Close"]);
+  });
+
+  it("keeps the first line of any other refund this device cannot give back", async () => {
+    const { el } = await mount(OPEN, returnedApi(OPEN, []));
+    expect(drawn(el)).toEqual(["back", "left"]);
+    expect(left(el)).toBe("€6.05 left to refund.");
+  });
+
+  it("asks for no drawer for a card SumUp already refunded", async () => {
+    const rows = [{ ...GONE, cashInsteadBlocked: true as const }];
+    const { el } = await mount(RETURNED, returnedApi(RETURNED, rows));
+    expect(drawn(el)).toEqual(["left"]);
+  });
+
+  it("keeps the first line when an earlier press gave money back, or some still waits", async () => {
+    const { el } = await mount(RETURNED, returnedApi());
+    await cancelledOrder(el, { given: [{ way: "cash", amount: "2.00" }] });
+    expect(back(el)).toBe("€2.00 refunded so far, of €8.05.");
+    const waiting = { ...RETURNED, gross: "7.05", pending: "1.00" };
+    const { el: other } = await mount(waiting, returnedApi(waiting));
+    expect(back(other)).toBe("€0.00 refunded so far, of €7.05.");
+  });
+
+  it("keeps the first line and Stop here when this box already gave some back", async () => {
+    const partly: InvoiceCorrectionView = {
+      ...OPEN,
+      gross: "25.00",
+      moneyBack: "10.00",
+      left: "15.00",
+      returned: "15.00",
+      fileNow: { gross: "10.00", vatBreakdown: SPLIT },
+    };
+    const { el } = await mount(partly, returnedApi(partly));
+    expect(back(el)).toBe("€10.00 refunded so far, of €25.00.");
+    expect(left(el)).toBe("SumUp shows €15.00 already refunded.");
+    expect(shown(el, "stop")).toBe(true);
+    expect(shown(el, "cancel")).toBe(false);
+    expect(foot(el).querySelector("[data-choice=refund]")).toBeNull();
+  });
+
+  describe("on one of two cards of 15.00", () => {
+    const ROWS: RefundableTender[] = [
+      { ...GONE, appliedRemaining: "15.00" },
+      { ...CARD_ROW, tenderId: "card-2", last4: "0077", appliedRemaining: "15.00" },
+    ];
+    it.each([
+      ["10.00", "15.00", "Refund €10.00", "SumUp shows €15.00 already refunded.", ""],
+      ["20.00", undefined, "Refund €15.00", "", "€5.00 left to refund."],
+    ])(
+      "with %s left offers cash and card from the other card only",
+      async (amount, returned, button, said, remainder) => {
+        const open: InvoiceCorrectionView = {
+          ...OPEN,
+          gross: amount,
+          left: amount,
+          ...(returned && { returned }),
+        };
+        const { el } = await mount(open, returnedApi(open, ROWS));
+        const ways = [...root(el).querySelectorAll<HTMLElement>("[data-way]")];
+        expect(ways.map((way) => way.dataset.way)).toEqual(["cash", "card-2"]);
+        expect(refundLabel(el)).toBe(button);
+        expect(left(el)).toBe(said);
+        expect(text(foot(el).querySelector("[data-remainder]"))).toBe(remainder);
+        expect(back(el)).toBe(`€0.00 refunded so far, of €${amount}.`);
+      },
+    );
+  });
+
+  it("asks for only the cash payment's money when the other cards hold nothing more", async () => {
+    const open: InvoiceCorrectionView = {
+      ...OPEN,
+      gross: "25.00",
+      moneyBack: "10.00",
+      left: "15.00",
+    };
+    const { el, api } = await mount(
+      open,
+      returnedApi(open, [
+        { ...CASH_ROW, appliedRemaining: "10.00" },
+        GONE,
+        { ...CARD_ROW, tenderId: "card-2", appliedRemaining: "0.00" },
+      ]),
+    );
+    expect(refundLabel(el)).toBe("Refund €10.00");
+    press(el, "cash");
+    await vi.waitFor(() => expect(api.giveInvoiceCorrectionCash).toHaveBeenCalledOnce());
+    expect(api.giveInvoiceCorrectionCash.mock.calls[0]![1]).toMatchObject({ amount: "10.00" });
+  });
+
+  it("does not call the returned money left to refund above the main button", async () => {
+    const { el } = await mount(
+      RETURNED,
+      returnedApi(RETURNED, [GONE, { ...CASH_ROW, appliedRemaining: "2.00" }]),
+    );
+    expect(refundLabel(el)).toBe("Refund €2.00");
+    expect(left(el)).toBe(SAID);
+    expect(foot(el).querySelector("[data-remainder]")).toBeNull();
+  });
+
+  it("on a window opened before the return was seen, drops the ways once cash is refused", async () => {
+    const api = returnedApi();
+    api.getRefundableTenders.mockResolvedValueOnce([CARD_ROW]);
+    api.giveInvoiceCorrectionCash.mockRejectedValueOnce(elsewhere());
+    const { el } = await mount(OPEN, api);
+    expect(drawn(el)).toEqual(["back", "cash", "card"]);
+    press(el, "cash");
+    await vi.waitFor(() => expect(bottom(el)).toBe(SAID));
+    await vi.waitFor(() => expect(idle(el)).toBe(true));
+    expect(drawn(el)).toEqual([]);
+    expect(foot(el).querySelector("[data-choice=refund]")).toBeNull();
+  });
+
+  it("says so once after the card is refused, and once when cancelled", async () => {
+    const api = returnedApi();
+    api.getRefundableTenders.mockResolvedValueOnce([CARD_ROW]).mockResolvedValueOnce([CARD_ROW]);
+    failedCard(api);
+    const { el } = await mount(OPEN, api);
+    press(el, "card");
+    await vi.waitFor(() => expect(bottom(el)).toBe(SAID));
+    await vi.waitFor(() => expect(idle(el)).toBe(true));
+    expect(drawn(el)).toEqual([]);
+    expect(text(root(el))).not.toContain(SAID);
+    press(el, "cancel");
+    await vi.waitFor(() => expect(outcome(el)).toBe(SAID));
+    expect(bottom(el)).toBe("");
+  });
+
+  it("says so, and not that the refund failed, when nothing can be read after the card", async () => {
+    const api = fakeApi();
+    api.getInvoiceCorrection.mockRejectedValue(lost());
+    failedCard(api);
+    const { el } = await mount(OPEN, api);
+    press(el, "card");
+    await vi.waitFor(() => expect(bottom(el)).toBe(SAID));
+    await vi.waitFor(() => expect(unread(el)).toBe(t("tender_refund.read_failed")));
+    press(el, "check");
+    await vi.waitFor(() => expect(bottom(el)).toBe(t("give_back.read_failed")));
+    await vi.waitFor(() => expect(unread(el)).toBe(`${SAID} ${t("tender_refund.read_failed")}`));
+  });
+
+  it("does not repeat it under the red line of the press that left the refund open", async () => {
+    const { el } = await mount(RETURNED, returnedApi());
+    await cancelledOrder(el, { foot: { error: [SAID] } });
+    expect(bottom(el)).toEqual([SAID]);
+    expect(text(root(el))).toContain("The order is cancelled.");
+    expect(text(root(el))).not.toContain(SAID);
+    expect(text(root(el))).not.toContain("You still owe");
+  });
+
+  it("says so for a cancelled order, and no debt, also once this refund is cancelled", async () => {
+    const { el } = await mount(RETURNED, returnedApi());
+    await cancelledOrder(el);
+    expect(text(root(el))).toContain("The order is cancelled.");
+    expect(text(root(el))).toContain(SAID);
+    expect(text(root(el))).not.toContain("You still owe");
+    expect(drawn(el)).toEqual([]);
+    expect([...foot(el).querySelectorAll("wt-button")].map(text)).toEqual(["Close"]);
+    press(el, "cancel");
+    await vi.waitFor(() => expect(outcome(el)).toBe(`${SAID} The order is cancelled.`));
+  });
+});

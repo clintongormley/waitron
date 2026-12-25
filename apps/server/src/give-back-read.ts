@@ -341,10 +341,16 @@ export function waitsForEarlierPayments(reason: WaitReason | null): boolean {
   );
 }
 
-export function receiptCashSources<T>(payments: readonly T[], method: (row: T) => string) {
+/** Leaves out a payment already returned, unless none is left: the refund then says why. */
+export function receiptCashSources<T extends { method: string; returned?: true }>(
+  payments: readonly T[],
+  method: (row: T) => string,
+) {
+  const held = payments.filter((row) => !row.returned);
+  const rows = held.length ? held : payments;
   return [
-    ...payments.filter((row) => method(row) === "cash"),
-    ...payments.filter((row) => method(row) === "card"),
+    ...rows.filter((row) => method(row) === "cash"),
+    ...rows.filter((row) => method(row) === "card"),
   ];
 }
 

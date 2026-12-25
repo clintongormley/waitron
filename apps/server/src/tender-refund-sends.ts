@@ -21,8 +21,12 @@ import {
   type RefundRefusalReason,
 } from "@waitron/payments";
 import { paymentRefunds } from "@waitron/payments/src/schema/payment-refunds.js";
-import { AppError, centsToDecimal, isAppError, jobOrigin } from "@waitron/shared";
-import { raiseRefundOutcomeConflict, raiseTenderRefundConflict } from "./bill-refund-alerts.js";
+import { AppError, centsToDecimal, decimalToCents, isAppError, jobOrigin } from "@waitron/shared";
+import {
+  raiseCollectionReturned,
+  raiseRefundOutcomeConflict,
+  raiseTenderRefundConflict,
+} from "./bill-refund-alerts.js";
 import {
   alertOrigin,
   paymentStaffId,
@@ -38,6 +42,7 @@ import { billOfAdvance } from "./bill-advances.js";
 import { closeInvoiceCorrection } from "./invoice-corrections.js";
 import { openCorrectionOf, readCorrectionMoney } from "./invoice-correction-legs.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
+import { failedRefundReturned } from "./closed-bill-money.js";
 import { toTenderRefundView, type TenderRefundDeps } from "./tender-refunds.js";
 import "./errors.js";
 
@@ -75,12 +80,14 @@ export async function refundRefused(tx: Transaction, deps: TenderRefundDeps): Pr
   }
 }
 
-/** What is known of a card refund, from which design §6b's table decides its outcome. */
-export type RefundEvidence =
+/** What is known of a card refund, from which design §6b's table decides its outcome. `returned`:
+ * this one made nothing, and the provider lists refunds adding up to the whole payment. */
+export type RefundEvidence = { returned?: true } & (
   | { kind: "never_sent" }
   | { kind: "answer"; answer: RefundAnswer; sendCount: number }
   | { kind: "lookup"; lookup: RefundLookup }
-  | { kind: "attested"; outcome: "completed" | "failed" };
+  | { kind: "attested"; outcome: "completed" | "failed" }
+);
 
 /**
  * Design §6b's evidence table, shared by the send, a retry, the loop and the manager, so none
@@ -317,11 +324,13 @@ async function recordOutcomeIn(
       ...attestationColumns(attestation),
       ...(outcome === "pending" ? {} : { nextRetryAt: null }),
       ...(providerRef === null ? {} : { providerRefundRef: providerRef, providerStatus: outcome }),
+      ...(evidence.returned ? { providerStatus: "completed" } : {}),
       ...(outcome === "completed" ? { completedAt: now } : {}),
       ...(outcome === "failed" ? { failedAt: now } : {}),
     })
     .where(eq(refunds.id, id))
     .returning();
+  if (outcome === "failed") await raiseCollectionReturned(tx, refund, reading.instant);
   if (outcome === "failed" && refund.saleId !== null) {
     const id = await correctionOfLeg(tx, refund.id);
     if (id && id === (await openCorrectionOf(tx, refund.saleId))) {
@@ -542,6 +551,28 @@ async function lookup(
     return { kind: "unreachable" };
   }
 }
+/** Any doubt answers false: the refund is then sent, or one refused stays an ordinary failure. */
+async function returnedInFull(
+  provider: PaymentProvider,
+  payment: typeof payments.$inferSelect,
+  signal: AbortSignal,
+): Promise<boolean> {
+  if (provider.lookupCompletedRefunds === undefined) return false;
+  const processorRef = payment.externalRef ?? payment.paymentRef;
+  try {
+    const found = await providerResult(signal, () =>
+      provider.lookupCompletedRefunds!(processorRef),
+    );
+    return (
+      found.kind === "known" &&
+      found.processorRef === processorRef &&
+      decimalToCents(found.captured) === payment.amount &&
+      found.refunds.reduce((sum, row) => sum + decimalToCents(row.amount), 0) === payment.amount
+    );
+  } catch {
+    return false;
+  }
+}
 async function send(
   deps: TenderRefundDeps,
   provider: PaymentProvider,
@@ -561,6 +592,8 @@ async function send(
         })
       : null;
   signal.throwIfAborted();
+  if (refs?.length && (await returnedInFull(provider, payment, signal)))
+    return recordOutcome(deps, refund.id, { kind: "never_sent", returned: true }, resolution);
   if (expired()) return read(deps.db, refund.id);
   // The reservation and send intent commit separately so no provider wait holds the venue writer.
   const stamped = await withTransaction(deps.db, async (tx) => {
@@ -602,8 +635,12 @@ async function send(
     answer.kind === "accepted"
       ? { kind: "lookup", lookup: await lookup(deps, provider, stamped, signal) }
       : { kind: "answer", answer, sendCount: stamped.sendCount };
-  const recorded = await recordOutcome(deps, refund.id, evidence, resolution);
+  if (refundOutcome(evidence) === "failed" && (await returnedInFull(provider, payment, signal)))
+    evidence.returned = true;
+  const answered = { ...resolution, signal: new AbortController().signal };
+  const recorded = await recordOutcome(deps, refund.id, evidence, answered);
   if (
+    !evidence.returned &&
     stamped.state === "pending" &&
     stamped.sendCount === 1 &&
     recorded.state === "failed" &&
@@ -667,7 +704,8 @@ export async function resumeTenderRefund(
   resolver: RefundResolver,
 ) {
   const { refund, release } = await claimPendingRefund(deps, refundId, readTenderRefund);
-  if (release === null) return toTenderRefundView(refund);
+  if (release === null)
+    return { ...toTenderRefundView(refund), ...failedRefundReturned(deps.db, refund) };
   return resolveClaimedTenderRefund(deps, refundId, resolver, release);
 }
 
@@ -711,6 +749,7 @@ export async function resolveClaimedTenderRefund(
   const { refund, refusalReason } = await resolveClaimedRefund(deps, refundId, resolver, release);
   return {
     ...toTenderRefundView(refund),
+    ...failedRefundReturned(deps.db, refund),
     ...(refusalReason === undefined ? {} : { refusalReason }),
   };
 }

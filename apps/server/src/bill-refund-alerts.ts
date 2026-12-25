@@ -1,8 +1,18 @@
 import { eq } from "drizzle-orm";
-import { billPayments, type refunds, type Transaction } from "@waitron/db";
-import { recordIncidentOnce } from "@waitron/core";
+import {
+  billPayments,
+  incidents,
+  sales,
+  withTransaction,
+  type Database,
+  type refunds,
+  type Transaction,
+} from "@waitron/db";
+import { markIncidentHandled, recordIncidentOnce } from "@waitron/core";
 import { AppError, centsToDecimal, jobOrigin, readOrigin, saleId } from "@waitron/shared";
 import type { Decimal, Origin } from "@waitron/shared";
+import { collectionRefundsOwed } from "./closed-bill-money.js";
+import { openAlert } from "./correction-incidents.js";
 import "./errors.js";
 
 type RefundRow = typeof refunds.$inferSelect;
@@ -99,5 +109,45 @@ export async function raisePendingRefundUnresolved(
     }),
     severity: "warning",
     detectedAt: now,
+  });
+}
+
+/** Checked after every failed refund, not only one that sees the return: the return may have been
+ * seen before the order was cancelled. One fixed origin keeps a guest's and staff's attempts to one alert. */
+export async function raiseCollectionReturned(
+  tx: Transaction,
+  refund: RefundRow,
+  now: Date,
+): Promise<void> {
+  if (refund.saleId === null) return;
+  const [sale] = await tx
+    .select({ orderId: sales.workingOrderId })
+    .from(sales)
+    .where(eq(sales.id, refund.saleId));
+  const [owing] = sale?.orderId ? collectionRefundsOwed(tx, sale.orderId) : [];
+  if (owing?.returned == null) return;
+  await recordIncidentOnce(tx, {
+    origin: jobOrigin("payment_check"),
+    saleId: saleId(refund.saleId),
+    error: new AppError("bill.collection_refunded_elsewhere", {
+      orderId: owing.orderId,
+      orderNumber: owing.orderNumber,
+      amount: centsToDecimal(owing.returned),
+    }),
+    severity: "warning",
+    detectedAt: now,
+  });
+}
+
+/** Closes the alert once completed refunds, an old box's included, reach the whole payment. */
+export async function closeCollectionReturned(db: Database, now: Date): Promise<void> {
+  const settled = async (tx: Transaction) =>
+    (await openAlert(tx, "bill.collection_refunded_elsewhere", incidents.saleId)).filter(
+      ({ params }) => collectionRefundsOwed(tx, params.orderId as string).length === 0,
+    );
+  if ((await settled(db)).length === 0) return;
+  await withTransaction(db, async (tx) => {
+    for (const { id } of await settled(tx))
+      await markIncidentHandled(tx, { id, personId: null, handledAt: now });
   });
 }
