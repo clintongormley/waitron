@@ -37,8 +37,8 @@ function bookingFacts(booking: Booking) {
 
 /** Who booked and who collects the order, each under its own heading. */
 export function guestFacts(guest: OrderGuestDto, date: (at: string) => string) {
-  const { booking, collection } = guest;
-  return html`${booking ? bookingFacts(booking) : nothing}${
+  const { booking, moreBookings = [], collection } = guest;
+  return html`${booking ? [booking, ...moreBookings].map(bookingFacts) : nothing}${
     collection
       ? html`<section>
           <h3>${t("collection.title")}</h3>

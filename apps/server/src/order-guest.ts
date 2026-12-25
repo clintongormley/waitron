@@ -4,13 +4,26 @@ import { sql } from "drizzle-orm";
 import { ordersLeadingTo } from "./customer-search-visits.js";
 import { idSet } from "./find-bill-transactions.js";
 
+type GuestBooking = Pick<
+  CustomerBooking,
+  "contactName" | "contactPhone" | "partySize" | "bookingDate" | "bookingTime" | "status"
+>;
+
+const guestBooking = (booking: CustomerBooking): GuestBooking => ({
+  contactName: booking.contactName,
+  contactPhone: booking.contactPhone,
+  partySize: booking.partySize,
+  bookingDate: booking.bookingDate,
+  bookingTime: booking.bookingTime,
+  status: booking.status,
+});
+
 /** Who an order is for. A part is missing when there is none or when the caller may not be told,
  * and the answer does not say which. */
 export interface OrderGuest {
-  booking?: Pick<
-    CustomerBooking,
-    "contactName" | "contactPhone" | "partySize" | "bookingDate" | "bookingTime" | "status"
-  >;
+  booking?: GuestBooking;
+  /** The other bookings of a bill joined from more than one booked party, the earliest first. */
+  moreBookings?: GuestBooking[];
   /** `takenOver` when it came with another bill, so this order's number is not the guest's. */
   collection?: { name: string; email: string; wantedAt: string; takenOver?: true };
 }
@@ -57,25 +70,17 @@ export async function readOrderGuests(
   );
 }
 
-/** The first of {@link readOrderGuests} for an order the caller may already open. */
+/** {@link readOrderGuests} for one order the caller may already open. */
 export async function readOrderGuest(
   tx: Transaction,
   orderId: string,
   bookings: CustomerBookings | undefined,
 ): Promise<OrderGuest> {
   const guests = (await readOrderGuests(tx, [orderId], bookings)).get(orderId)!;
-  const [booking] = guests.bookings;
+  const [booking, ...more] = guests.bookings.map(guestBooking);
   return {
-    ...(booking && {
-      booking: {
-        contactName: booking.contactName,
-        contactPhone: booking.contactPhone,
-        partySize: booking.partySize,
-        bookingDate: booking.bookingDate,
-        bookingTime: booking.bookingTime,
-        status: booking.status,
-      },
-    }),
+    ...(booking && { booking }),
+    ...(more.length > 0 && { moreBookings: more }),
     ...(guests.collection && { collection: guests.collection }),
   };
 }
