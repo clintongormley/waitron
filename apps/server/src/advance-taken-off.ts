@@ -1,5 +1,5 @@
 import "./errors.js";
-import { and, eq, inArray, isNull, notExists, sql } from "drizzle-orm";
+import { and, eq, inArray, isNull, notExists, sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   invoiceSeries,
@@ -44,11 +44,17 @@ export interface TakenOffBy {
   reissuedAs?: string;
 }
 
+/** The bill's own sale when `saleId` is the correction that closed a reopening of it, else `saleId`. */
+const billSaleOf = (saleId: SQL) => sql`coalesce((select own.id from bill_reopenings reopening
+    join sales own on own.working_order_id = reopening.working_order_id
+    where reopening.corrective_sale_id = ${saleId}), ${saleId})`;
+
 /**
- * The invoice that took each of the advances `advanceSaleIds` off, by advance: prefer an issuer never taken over,
- * then the box taken over last. Within that box take the earliest sale
- * with a line deducting it that is neither a corrective nor the invoice of a bill since reopened,
- * whose money, an advance's payment included, moved to the reopened bill.
+ * The invoice that took each of the advances `advanceSaleIds` off, by advance: prefer an issuer never
+ * taken over, then the box taken over last. Within that box take the earliest sale with a line
+ * deducting it, on itself or on a correction that closed a reopening of its bill, that is neither a
+ * corrective nor the invoice of a bill since reopened, whose money, an advance's payment included,
+ * moved to the reopened bill.
  * A corrective, a replacement, and a receipt's credit and full invoice copy that line, so none is
  * the one named; an advance no invoice took off is absent. One read per
  * {@link SQL_VARIABLE_LIMIT} advances.
@@ -70,7 +76,7 @@ export async function advancesTakenOff(
         fullInvoiceNumber: fullInvoiceSales.invoiceNumber,
       })
       .from(saleLines)
-      .innerJoin(sales, eq(sales.id, saleLines.saleId))
+      .innerJoin(sales, eq(sales.id, billSaleOf(sql`${saleLines.saleId}`)))
       .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
       .leftJoin(
         fullInvoiceSales,

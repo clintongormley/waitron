@@ -35,9 +35,8 @@ import {
   type SaleId,
 } from "@waitron/shared";
 import type { TradingContext } from "./trading-context.js";
-import type { AdvanceCredit } from "./advance-deduction.js";
 import { advancesAtClose, noAdvances } from "./advances-within.js";
-import { reversedLines } from "./cancel-credit.js";
+import { changedDeductions, figuresOf } from "./bill-reopen-change-deductions.js";
 import { givenBackSql } from "./closed-bill-money.js";
 import { lowerAdded, productKey, unusable } from "./added-rows.js";
 import { shareOfPortion, type BillFiling } from "./cancellation-refund-value.js";
@@ -79,7 +78,7 @@ interface Charge {
 }
 
 /** A row of the receipt, or one a correction added, with what corrections since left of it. */
-interface ChargedRow extends Charge {
+export interface ChargedRow extends Charge {
   row: StoredLine;
   dishLineIds: string[];
   /** In cents, what give-backs took off the row ({@link readClosed}); no change line may take it. */
@@ -107,7 +106,7 @@ interface Slot {
 }
 
 /** A change line before it is numbered, its money in cents and signed as filed. */
-interface Draft {
+export interface Draft {
   rate: number;
   gross: number;
   base: number;
@@ -214,7 +213,7 @@ export async function changeSinceLastClose(
   // A cent for each dish row and payment on account, as closed and as priced now.
   const most =
     slots.reduce((n, s) => n + s.receipt.length + s.added.length + s.priced.length, 0) +
-    2 * closed.deductions.length;
+    2 * Math.max(closed.deductions.length, invoice.deductionLines.length);
   let settled = settleBases(drafts, split, most);
   if (settled.tight.length > 0) {
     drafts = draftsOf(slots, new Set([...bare, ...settled.tight]), billId, onBill);
@@ -244,58 +243,6 @@ export async function changeSinceLastClose(
       onBill,
     ),
   };
-}
-
-function changedDeductions(
-  previous: ChargedRow[],
-  invoice: PricedInvoice,
-  credits: readonly AdvanceCredit[],
-) {
-  // A corrected advance keeps the split actually filed, even when rounding the
-  // meal less the advance to zero would move a cent between base and tax.
-  const deductions: Draft[] = [];
-  let priced = invoice.priced;
-  for (const entry of previous) {
-    const { row } = entry;
-    const credit = credits.find((c) => c.saleId === row.deductsSaleId);
-    if (!credit || decimalToCents(credit.gross) === -entry.gross) continue;
-    const rate = row.vatRate;
-    deductions.push({
-      rate,
-      gross: -entry.gross,
-      base: -entry.base,
-      source: row.id,
-      parent: null,
-      dishLineIds: [],
-      line: reversedLines([row])[0]!,
-    });
-    const next = invoice.deductionLines.find((line) => line.deductsSaleId === credit.saleId);
-    if (!next) continue;
-    const base = negateDecimal(
-      credit.groups.find((group) => decimalToBasisPoints(group.rate) === rate)!.base,
-    );
-    deductions.push({
-      rate,
-      gross: decimalToCents(next.lineGross),
-      base: decimalToCents(base),
-      source: credit.saleId,
-      parent: null,
-      dishLineIds: [],
-      line: { ...next, unitPrice: base },
-    });
-    priced = {
-      ...priced,
-      ...restate(
-        priced,
-        figuresOf({
-          ...entry,
-          gross: 0,
-          base: decimalToCents(base) - decimalToCents(decimal(next.lineTotal)),
-        }),
-      ),
-    };
-  }
-  return { priced, deductions };
 }
 
 function onlyMovedOff(
@@ -694,20 +641,6 @@ async function keepEarlierGivenBack(
     }
   }
   return figures;
-}
-
-/** One row's own figures. */
-function figuresOf({ row, gross, base }: Pick<ChargedRow, "row" | "gross" | "base">) {
-  return {
-    total: centsToDecimal(gross),
-    vatBreakdown: [
-      {
-        rate: basisPointsToDecimal(row.vatRate),
-        base: centsToDecimal(base),
-        tax: centsToDecimal(gross - base),
-      },
-    ],
-  };
 }
 
 /** The closed bill's rows and the priced ones, in the slots they share: dish lines charged on one

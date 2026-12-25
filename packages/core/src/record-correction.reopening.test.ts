@@ -2,6 +2,8 @@ import { and, eq, isNull } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   CORE_MIGRATIONS,
+  billAdvances,
+  billPayments,
   billReopenings,
   saleLines,
   sales,
@@ -902,6 +904,156 @@ describe("what closing a reopened bill may file that no other correction may (A1
     it("refuses it from a day close that closes no reopening", async () => {
       const { change } = await cutTo16(MEAL);
       expect(await refusedFromTill(change)).toMatchObject(INVALID);
+    });
+
+    describe("raised after an advance was cut to nothing", () => {
+      /** A bill at 0.00 whose 10.00 advance the day close cut to nothing, its 20.00 one to the
+       * 16.00 meal; and `raised`, a 12.00 salad added and 10.00 taken off for `named`. */
+      async function cutToNothing() {
+        const kept = await paidOnAccount("18.18", "1.82", "20.00");
+        const cut = await paidOnAccount("9.09", "0.91", "10.00");
+        const extra = { base: "17.27", gross: "19.00" };
+        const { bill, change } = await dayClose([kept, cut], extra, [MEAL, null]);
+        await closeWith(bill, bill.saleId, change);
+        const raised = (named: SaleId): Omit<RecordCorrectionInput, "authz"> => ({
+          ...draft(bill, [], ["1.82", "0.18"]),
+          lines: [
+            row(1, "Salad", "10.91", "12.00"),
+            {
+              ...row(2, "Advance", "-9.09", "-10.00"),
+              unitPrice: "-9.09",
+              advanceRole: "deduction",
+              deductsSaleId: named,
+            },
+          ],
+        });
+        return { bill, kept, cut, raised };
+      }
+
+      /** Records that `advance` was paid on `billId`; its row stays on `rowOn`, as after a move. */
+      async function paidOn(billId: string, advance: Advance, rowOn = billId) {
+        const origin = { source: "device" as const, deviceId: seed.deviceId };
+        const cents = Number(advance.gross.replace(".", ""));
+        const [payment] = await suite.db
+          .insert(billPayments)
+          .values({
+            ...origin,
+            workingOrderId: billId,
+            submissionId: crypto.randomUUID(),
+            fingerprint: "payment",
+            kind: "contribution",
+            method: "cash",
+            applied: cents,
+            tendered: cents,
+            state: "received",
+            receivedAt: AT,
+            requestedBy: staffId,
+          })
+          .returning({ id: billPayments.id });
+        await suite.db.insert(billAdvances).values({
+          workingOrderId: rowOn,
+          advanceSaleId: advance.saleId,
+          billPaymentId: payment!.id,
+        });
+      }
+
+      it("takes the bill's own advance off again, whole", async () => {
+        const { bill, cut, raised } = await cutToNothing();
+        await paidOn(bill.billId, cut);
+        expect(await filedAsReopening(bill, raised(cut.saleId))).toMatchObject({ total: 200 });
+      });
+
+      it("reads whose advance it is from its payment, which moves with the bill", async () => {
+        const { bill, cut, raised } = await cutToNothing();
+        const { billId: before } = await closedBill();
+        await paidOn(bill.billId, cut, before);
+        expect(await filedAsReopening(bill, raised(cut.saleId))).toMatchObject({ total: 200 });
+      });
+
+      it("refuses another bill's advance", async () => {
+        const { bill, raised } = await cutToNothing();
+        const { billId: other } = await closedBill();
+        const theirs = await paidOnAccount("9.09", "0.91", "10.00");
+        await paidOn(other, theirs);
+        expect(await refusedAsReopening(bill, raised(theirs.saleId))).toMatchObject(INVALID);
+      });
+
+      it("refuses an advance already given back", async () => {
+        const { bill, cut, raised } = await cutToNothing();
+        await paidOn(bill.billId, cut);
+        await fileFromTill(draft(cut, [[0, "Advance", "-9.09", "-10.00"]], ["-9.09", "-0.91"]));
+        expect(await refusedAsReopening(bill, raised(cut.saleId))).toMatchObject(INVALID);
+      });
+
+      it("refuses it when the advance's payment is on another bill", async () => {
+        const { bill, cut, raised } = await cutToNothing();
+        const { billId: other } = await closedBill();
+        await paidOn(other, cut, bill.billId);
+        expect(await refusedAsReopening(bill, raised(cut.saleId))).toMatchObject(INVALID);
+      });
+
+      it("refuses an advance the bill still takes off", async () => {
+        const { bill, kept, raised } = await cutToNothing();
+        await paidOn(bill.billId, kept);
+        const change = raised(kept.saleId);
+        const whole = { unitPrice: "-18.18", lineTotal: "-18.18", lineGross: "-20.00" };
+        const lines = [row(1, "Salad", "20.00", "22.00"), { ...change.lines[1]!, ...whole }];
+        expect(await refusedAsReopening(bill, { ...change, lines })).toMatchObject(INVALID);
+      });
+
+      it("refuses it twice in one correction", async () => {
+        const { bill, cut, raised } = await cutToNothing();
+        await paidOn(bill.billId, cut);
+        const once = raised(cut.saleId);
+        const twice = {
+          ...once,
+          total: "2.00",
+          lines: [
+            row(1, "Salad", "20.00", "22.00"),
+            once.lines[1]!,
+            { ...once.lines[1]!, lineNo: 3 },
+          ],
+        };
+        expect(await refusedAsReopening(bill, twice)).toMatchObject(INVALID);
+      });
+
+      it("refuses part of it from the day close, though the bill comes to nothing", async () => {
+        const { bill, cut, raised } = await cutToNothing();
+        await paidOn(bill.billId, cut);
+        const change = raised(cut.saleId);
+        const part = { unitPrice: "-5.45", lineTotal: "-5.45", lineGross: "-6.00" };
+        const altered = {
+          ...draft(bill, [], ["0.00", "0.00"]),
+          origin: jobOrigin("business_day_close"),
+          lines: [row(1, "Salad", "5.45", "6.00"), { ...change.lines[1]!, ...part }],
+        };
+        expect(await refusedAsReopening(bill, altered)).toMatchObject(INVALID);
+      });
+
+      it("refuses it from a till that closes no reopening", async () => {
+        const { bill, cut, raised } = await cutToNothing();
+        await paidOn(bill.billId, cut);
+        expect(await refusedFromTill(raised(cut.saleId))).toMatchObject(INVALID);
+      });
+
+      it.each([
+        ["more", "10.00", "11.00", "0.91", "0.09"],
+        ["less", "8.18", "9.00", "2.73", "0.27"],
+        ["a cent more", "9.10", "10.01", "1.81", "0.18"],
+        ["a cent less", "9.08", "9.99", "1.83", "0.18"],
+        ["a base a cent more", "9.10", "10.00", "1.81", "0.19"],
+        ["a base a cent less", "9.08", "10.00", "1.83", "0.17"],
+      ])("refuses %s than the advance stands at", async (_name, less, gross, base, tax) => {
+        const { bill, cut, raised } = await cutToNothing();
+        await paidOn(bill.billId, cut);
+        const change = raised(cut.saleId);
+        const taken = { unitPrice: `-${less}`, lineTotal: `-${less}`, lineGross: `-${gross}` };
+        const altered = {
+          ...draft(bill, [], [base, tax]),
+          lines: [change.lines[0]!, { ...change.lines[1]!, ...taken }],
+        };
+        expect(await refusedAsReopening(bill, altered)).toMatchObject(INVALID);
+      });
     });
   });
 

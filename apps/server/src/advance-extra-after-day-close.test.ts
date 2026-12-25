@@ -1,22 +1,26 @@
+import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { readPendingDiscounts } from "@waitron/adjustments";
 import { readVenueClock } from "@waitron/db";
 import { loginWithPin } from "@waitron/identity";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { saleId as brandSaleId } from "@waitron/shared";
+import { readBillEditState } from "./bill-editing.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { creditToZero } from "./cancel-credit.js";
 import { correctionPaymentSales } from "./correction-payments.js";
 import { outstandingBills } from "./overpaid-bills.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
-import { inTx } from "./testing/bill-venue.js";
+import { inTx, send } from "./testing/bill-venue.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import {
   dayCloseReopenedSteps,
   provisionDayCloseVenue,
 } from "./testing/day-close-reopened-steps.js";
 import { reissue } from "./testing/reissued-receipt.js";
-import { reopenInPlace } from "./testing/split-after-print-fixture.js";
+import { billRevisionOf, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import "./errors.js";
 
 let advanceVenue: AdvanceVenue;
@@ -114,6 +118,20 @@ describe("money given back on a bill the day close left below its advances", () 
       [
         [0, "1.00"],
         [1, "10.00"],
+      ],
+    ],
+    [
+      "the second in part, then the first whole",
+      [
+        [1, "1.00"],
+        [0, "10.00"],
+      ],
+    ],
+    [
+      "the second nearly whole, then the first in part",
+      [
+        [1, "9.00"],
+        [0, "2.00"],
       ],
     ],
   ] as [string, [number, string][]][])("leaves 9.00 filed refunding %s", async (_, parts) => {
@@ -214,5 +232,88 @@ describe("an advance a closed bill no longer takes off, but whose money still pa
     });
 
     expect(await paying(bill)).toEqual([{ saleId: advance, advance: { standing: false } }]);
+  });
+});
+
+describe("a bill raised again after the day close took an advance off for nothing", () => {
+  /** Takes the bill's one discount off. */
+  async function undiscount(bill: string) {
+    const [discount] = await inTx(venue(), (tx) => readPendingDiscounts(tx, [bill]));
+    ok(
+      await send(
+        venue().app,
+        venue().cookie,
+        "DELETE",
+        `/api/working-orders/${bill}/discounts/${discount!.id}`,
+        {
+          submissionId: randomUUID(),
+          expectedRevision: await billRevisionOf(venue(), bill),
+          expectedEdit: await inTx(venue(), (tx) => readBillEditState(tx, bill)),
+        },
+      ),
+    );
+  }
+
+  it.each([
+    ["one advance, the whole bill made free by mistake", ["20.00"], "25.00"],
+    ["the later of two, 16.00 taken off by mistake", ["10.00", "10.00"], "16.00"],
+  ])("%s: closes at its price once the discount goes", async (_, paid, off) => {
+    const bill = await reopenedAfterClose(paid, off);
+    await undiscount(bill);
+
+    expect(await dayClose(14)).toBeNull();
+
+    expect(billOf(bill).status).toBe("settled");
+    expect(onAdvance.filedByRate(bill)).toEqual({ "10.00": 2500 });
+    noon(15);
+    expect(await listed(bill)).toEqual([]);
+  });
+
+  it("stays open, filing nothing, while it needs only part of that advance", async () => {
+    const bill = await reopenedAfterClose(["10.00", "10.00"], "16.00");
+    const [first, second] = await advances.advancesOf(bill);
+    await refund(bill, null, "5.00");
+    await refund(bill, first!, "10.00");
+
+    expect(await dayClose(14)).toBe("sale.correction_breakdown_invalid");
+
+    expect(billOf(bill).status).toBe("open");
+    noon(14);
+    await refund(bill, second!, "1.00");
+    expect(billOf(bill).status).toBe("settled");
+    expect(onAdvance.filedByRate(bill)).toEqual({ "10.00": 900 });
+  });
+
+  it("counts an advance its receipt never took off as the bill's own from then on", async () => {
+    const bill = await advances.seated("Salad bowl", "Small plate");
+    const [first, second] = [
+      await advances.advance(bill, "10.00"),
+      await advances.advance(bill, "10.00"),
+    ];
+    // No till route takes a bill below its advances before its receipt.
+    const price = (salad: number) =>
+      venue().db
+        .run(sql`update working_order_lines set unit_price_gross = ${salad}, line_total = ${salad}
+        where working_order_id = ${bill} and name = 'Salad bowl'`);
+    price(400);
+    expect(await dayClose(13)).toBeNull();
+    noon(13);
+    expect(onAdvance.filedByRate(bill)).toEqual({ "10.00": 2000 });
+    expect(await listed(bill)).toEqual([1100]);
+    await reopen(bill);
+    price(2000);
+    await settled.pay(bill, "cash", "5.00");
+    expect(billOf(bill).status).toBe("settled");
+    expect(onAdvance.filedByRate(bill)).toEqual({ "10.00": 2500 });
+
+    for (const advance of [first, second])
+      expect(
+        await advances.previewGiveBack(advance, { purpose: "goodwill", amount: "1.00" }),
+      ).toMatchObject({ status: 409, json: { code: "advance.taken_off_final_invoice" } });
+    await advances.giveBack(await receipts.ownSale(bill), "12.00");
+
+    expect(advances.keptAndDeclared(bill)).toEqual({ kept: 1300, declared: 1300 });
+    expect(onAdvance.correctionsAgainst(first)).toEqual([{ change: -1000, leaves: null }]);
+    expect(onAdvance.correctionsAgainst(second)).toEqual([{ change: -1000, leaves: null }]);
   });
 });

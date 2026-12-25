@@ -210,7 +210,8 @@ export function checkDeductionReversals(
  * the meal together took more base or VAT than the invoice holds there with its advances added
  * back. The invoice's lines here include those earlier corrections added; unless this one closes a
  * reopened bill, so does its split (`withAdded`), and they are no line of an earlier correction.
- * A replacement deduction must accompany a reversal of the same advance.
+ * A replacement deduction must accompany a reversal of the same advance, or, closing a reopened
+ * bill, take off one of its advances (`billAdvances`) that no deduction line stands for.
  * With `closesReopening`, for a correction closing a reopened bill, a deduction line takes nothing
  * from the meal and the dish rows' base is not compared with `correctionBaseAtRate`'s. A 0.00 dish
  * row names an invoice line charged 0.00, and with the earlier 0.00 rows naming it takes no more
@@ -220,7 +221,10 @@ export function checkPartialCorrectionHistory(
   lines: readonly RecordSaleLine[],
   breakdown: readonly VatBreakdownLine[],
   history: PartialCorrectionHistory,
-  { closesReopening }: { closesReopening: boolean },
+  {
+    closesReopening,
+    billAdvances = new Set(),
+  }: { closesReopening: boolean; billAdvances?: ReadonlySet<string> },
 ): void {
   const isDeduction = (id: string | null) => {
     const line = id === null ? undefined : history.invoiceLines.get(id);
@@ -231,9 +235,13 @@ export function checkPartialCorrectionHistory(
   const replacements = lines.filter(
     (line) => line.correctsLineId == null && line.advanceRole === "deduction",
   );
-  const advances = new Set(reversals.map((line) => line.deductsSaleId));
+  const free = new Set<string | null | undefined>(closesReopening ? billAdvances : []);
+  const reversedIds = new Set([...reversedEarlier, ...reversals].map((row) => row.correctsLineId));
+  for (const [id, line] of history.invoiceLines)
+    if (isDeductionLine(line) && !reversedIds.has(id)) free.delete(line.deductsSaleId);
+  for (const line of reversals) free.add(line.deductsSaleId);
   for (const line of replacements) {
-    if (!line.deductsSaleId || !advances.delete(line.deductsSaleId)) refuse();
+    if (!line.deductsSaleId || !free.delete(line.deductsSaleId)) refuse();
   }
   const adjustments = [...reversals, ...replacements];
   const meal = mealOf(

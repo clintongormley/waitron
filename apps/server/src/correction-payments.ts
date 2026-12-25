@@ -61,18 +61,18 @@ export async function correctionPaymentSales(
     .where(eq(saleSettlements.saleId, saleId));
   if (settled === undefined) return own;
   const deductions = await deductionLinesOf(tx, saleId);
-  if (deductions.length === 0) return own;
-  const standingLines = await standingDeductions(tx, saleId, deductions);
+  const target = await correctionTargetFor(tx, brandSaleId(saleId));
+  const lines = await correctionDeductions(tx, target, target === saleId ? deductions : undefined);
+  // A close of the reopened bill can take off one that its receipt did not.
+  const advanceIds = [...new Set([...deductions, ...lines].map((line) => line.advanceId))];
+  if (advanceIds.length === 0) return own;
+  const standingLines = lines.filter((line) => !line.reversed);
   const standing = new Set(standingLines.map((line) => line.advanceId));
-  const takenOff = await advancesTakenOff(
-    tx,
-    deductions.map((line) => line.advanceId),
-  );
+  const takenOff = await advancesTakenOff(tx, advanceIds);
   const advances: PaymentSale[] = [];
-  for (const { advanceId } of deductions) {
+  for (const advanceId of advanceIds) {
     const by = takenOff.get(advanceId);
     if (by?.saleId !== saleId && by?.reissuedAs !== saleId) continue;
-    if (advances.some((entry) => entry.saleId === advanceId)) continue;
     if (!standing.has(advanceId) && (await stoppedTakingOff(tx, advanceId))) continue;
     advances.push({ saleId: advanceId, advance: { standing: standing.has(advanceId) } });
   }

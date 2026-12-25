@@ -2,7 +2,16 @@ import { saleLineRows } from "./sale-line-rows.js";
 // Side-effect only: registers this package's error codes (./errors.ts).
 import "./errors.js";
 import { eq } from "drizzle-orm";
-import { insertInChunks, allocateInvoiceNumber, saleLines, saleVoids, sales } from "@waitron/db";
+import {
+  allocateInvoiceNumber,
+  billAdvances,
+  billPayments,
+  billReopenings,
+  insertInChunks,
+  saleLines,
+  saleVoids,
+  sales,
+} from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import {
   AppError,
@@ -460,15 +469,21 @@ export async function recordCorrection(
         ],
         earlierLines: earlier.lines.filter((line) => !chargedIds.has(line.id)),
       },
-      { closesReopening },
+      { closesReopening, billAdvances: await advancesOfReopened(tx, input.authz) },
     );
   }
 
   const replaces = (line: RecordSaleLine) =>
     line.advanceRole === "deduction" && line.correctsLineId == null;
   const replaced = new Set(lines.filter(replaces).map((line) => line.deductsSaleId));
+  const reversed = new Set(
+    lines
+      .filter((line) => line.advanceRole === "deduction" && line.correctsLineId != null)
+      .map((line) => line.deductsSaleId),
+  );
   // The day close may take off less of an advance than it stands at, or none, only where the reopened
-  // bill then comes to exactly nothing: the guest's extra stays on the advance's own receipt.
+  // bill then comes to exactly nothing: the guest's extra stays on the advance's own receipt. One the
+  // bill had stopped taking off comes off again whole or not at all.
   const toNothing =
     input.origin.source === "business_day_close" &&
     "reopeningId" in input.authz &&
@@ -504,7 +519,7 @@ export async function recordCorrection(
       compareDecimal(group!.rate, decimal(line.vatRate)) !== 0 ||
       ((decimalToCents(group!.base) !== -stringToCents(line.lineTotal) ||
         decimalToCents(standing.total) !== -stringToCents(line.lineGross!)) &&
-        !(toNothing && takesPartOf(standing.total, line)))
+        !(toNothing && reversed.has(line.deductsSaleId) && takesPartOf(standing.total, line)))
     )
       throw new AppError("sale.correction_breakdown_invalid", {});
   }
@@ -644,6 +659,22 @@ export async function recordCorrection(
   );
 
   return { saleId, fiscal };
+}
+
+/** The advances whose payments are on the bill whose reopening the correction closes: Reopen bill
+ * moves the payment to the new bill, not the advance's row. */
+async function advancesOfReopened(
+  tx: Transaction,
+  authz: RecordCorrectionInput["authz"],
+): Promise<Set<string>> {
+  if (!("reopeningId" in authz)) return new Set();
+  const rows = await tx
+    .select({ id: billAdvances.advanceSaleId })
+    .from(billAdvances)
+    .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
+    .innerJoin(billReopenings, eq(billReopenings.workingOrderId, billPayments.workingOrderId))
+    .where(eq(billReopenings.id, authz.reopeningId));
+  return new Set(rows.map(({ id }) => id));
 }
 
 /** Whether a deduction takes some, but not all, of an advance standing at `standing`, its base the
