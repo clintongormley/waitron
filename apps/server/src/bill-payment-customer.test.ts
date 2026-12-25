@@ -1,3 +1,5 @@
+import { setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
+import { RECIPIENT } from "./testing/deferred-close-fixture.js";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { readRows } from "./adjustment-rows.js";
@@ -8,11 +10,13 @@ import { openedCorrection } from "./testing/invoice-correction.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { readBillUnsent } from "./bill-unsent.js";
 import { saveDraftForTest } from "./testing/draft-command-fixture.js";
-import { seedVenueSettings } from "@waitron/db/testing/seed.js";
+import { departments } from "@waitron/venue-service";
+import { seedDepartmentReceipt, seedVenueSettings } from "@waitron/db/testing/seed.js";
 import { randomUUID } from "node:crypto";
 import { expect, it, onTestFinished } from "vitest";
 import { eq } from "drizzle-orm";
 import {
+  taxpayer,
   floorZones,
   billPayments,
   saveSettings,
@@ -53,11 +57,13 @@ const suite = useVenueDb({
 
 async function checkout({
   cash = true,
+  fire = cash,
   ownReceipt = false,
   extra = [],
   noReceipt = false,
 }: {
   cash?: boolean;
+  fire?: boolean;
   ownReceipt?: boolean;
   extra?: string[];
   noReceipt?: boolean;
@@ -68,7 +74,7 @@ async function checkout({
     tableId,
     partyId,
     tabId: workingOrderId,
-  } = await (cash ? seatedWith : seatedHeldWith)(venue, "Octopus", ...extra);
+  } = await (fire ? seatedWith : seatedHeldWith)(venue, "Octopus", ...extra);
   if (cash) await takeCashContribution(venue, workingOrderId, "3.50", ownReceipt);
   await inTx(venue, (tx) =>
     seedVenueSettings(tx, { defaultContentLanguage: "es", contentLanguages: ["es", "ca", "gl"] }),
@@ -300,6 +306,82 @@ it("requires a receipt when the guest amount covers the balance", async () => {
   await expect(pay()).rejects.toMatchObject({ status: 409, code: "payment.receipt_needed" });
 });
 
+async function cancelDessert({ db, venue, workingOrderId }: Awaited<ReturnType<typeof checkout>>) {
+  const [, dessert] = await inTx(venue, (tx) => readRows(tx, workingOrderId));
+  const removed = await cancelItemHttp(
+    db,
+    venue.app,
+    venue.cookie,
+    workingOrderId,
+    dessert!.lineNo,
+    undefined,
+    {
+      preparationStarted: true,
+      outcome: "remove_charge",
+      reasonId: await inTx(venue, cancelReasonId),
+      approver: { personId: venue.adminId, pin: "1234" },
+    },
+  );
+  expect(removed.status, JSON.stringify(removed.json)).toBe(200);
+}
+
+it.each(["email", "receipt"] as const)(
+  "keeps the firm's %s delivery when the final payer gave no address",
+  async (medium) => {
+    const table = await checkout({ cash: false, fire: true, extra: ["Tarta"] });
+    const { db, venue, workingOrderId, request, tableId, pay } = table;
+    const [printer] = await db.select().from(printers);
+    await inTx(venue, (tx) =>
+      saveSettings(tx, VENUE_PRINTERS, {
+        doc: { receiptPrinterId: printer!.id, invoicePrinterId: null },
+        expectedRevision: 0,
+        personId: null,
+      }),
+    );
+    await db.update(taxpayer).set({ taxpayerDomicile: "8 Fiscal Street, Madrid" });
+    const revision = await inTx(venue, (tx) => readOrderRevision(tx, workingOrderId));
+    for (const { id } of await db.select().from(departments)) {
+      await seedDepartmentReceipt(db, id, {
+        operationDescription: "Restaurant",
+        email: "venue@example.org",
+      });
+    }
+    const recipient = "firm@example.org";
+    await setOrderInvoiceChoice(
+      db,
+      venue.backend,
+      venue.cfg,
+      workingOrderId,
+      {
+        revision,
+        invoiceType: "F1",
+        recipient: RECIPIENT,
+        delivery: medium === "email" ? { medium, recipient } : { medium },
+      },
+      { personId: venue.operatorId, emailAvailable: true },
+    );
+    request.applied = decimal("12.00");
+    expect(await pay()).toEqual({ state: "paid" });
+    request.visit.pass = (await scanTable(db, tableId)).pass;
+    request.submissionId = randomUUID();
+    request.applied = decimal("8.00");
+    request.receiptEmail = null;
+    expect(await pay(() => cancelDessert(table))).toEqual({ state: "paid" });
+    const [dish] = await db.select().from(saleLines).where(eq(saleLines.name, "Octopus"));
+    const deliveries = await db
+      .select()
+      .from(invoiceDeliveries)
+      .where(eq(invoiceDeliveries.saleId, dish!.saleId));
+    expect(deliveries).toMatchObject([
+      { medium, recipient: medium === "email" ? recipient : null },
+    ]);
+    const jobs = await db.select().from(printJobs).where(eq(printJobs.saleId, dish!.saleId));
+    expect(jobs).toMatchObject(
+      medium === "receipt" ? [{ kind: "document", printerId: printer!.id }] : [],
+    );
+  },
+);
+
 it.each(["venue printer", "missing printer", "unsent draft"])(
   "a cancellation leaves no balance during guest checkout with %s",
   async (scenario) => {
@@ -316,22 +398,7 @@ it.each(["venue printer", "missing printer", "unsent draft"])(
         }),
       );
     const result = await pay(async () => {
-      const [, dessert] = await inTx(venue, (tx) => readRows(tx, workingOrderId));
-      const removed = await cancelItemHttp(
-        db,
-        venue.app,
-        venue.cookie,
-        workingOrderId,
-        dessert!.lineNo,
-        undefined,
-        {
-          preparationStarted: true,
-          outcome: "remove_charge",
-          reasonId: await inTx(venue, cancelReasonId),
-          approver: { personId: venue.adminId, pin: "1234" },
-        },
-      );
-      expect(removed.status, JSON.stringify(removed.json)).toBe(200);
+      await cancelDessert(table);
       if (scenario === "unsent draft") await saveDessert(table);
     });
     expect(result).toEqual({ state: "paid" });

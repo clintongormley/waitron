@@ -1,3 +1,4 @@
+import { usedSaleInvoiceDelivery } from "./staged-invoice-printer.js";
 import { reserveStagedInvoiceDelivery } from "./invoice-choice-delivery.js";
 import { billPayments, type Transaction } from "@waitron/db";
 import { eq, sql } from "drizzle-orm";
@@ -15,16 +16,8 @@ export interface CustomerPaymentConfig extends TradingContext {
   customerPayment: PaymentRow | null;
 }
 
-export async function deliverCustomerReceipt(
-  tx: Transaction,
-  deps: Pick<TillSaleDeps, "backend">,
-  cfg: CustomerPaymentConfig,
-  saleId: string,
-) {
-  const payment = cfg.customerPayment;
-  if (!payment && (await reserveStagedInvoiceDelivery(tx, saleId)) === true) return;
-  if (!payment || payment.receiptEmail === null) {
-    const previous = await tx.get<{ id: string; recipient: string | null }>(sql`
+export async function emailDeductedPayer(tx: Transaction, saleId: string) {
+  const previous = await tx.get<{ id: string; recipient: string | null }>(sql`
       SELECT b.id, d.recipient FROM sale_lines l
       JOIN bill_advances a ON a.advance_sale_id = l.deducts_sale_id
       JOIN bill_payments b ON b.id = a.bill_payment_id
@@ -33,13 +26,30 @@ export async function deliverCustomerReceipt(
       WHERE l.sale_id = ${saleId} AND b.source = 'customer'
         AND b.phone_id IS NOT NULL AND b.state = 'received'
       ORDER BY b.received_at DESC, b.rowid DESC LIMIT 1`);
-    if (previous?.recipient)
-      return reserveInvoiceDelivery(tx, saleId, {
-        medium: "email",
-        requestKey: previous.id,
-        personId: null,
-        recipient: previous.recipient,
-      });
+  if (!previous?.recipient) return false;
+  await reserveInvoiceDelivery(tx, saleId, {
+    medium: "email",
+    requestKey: previous.id,
+    personId: null,
+    recipient: previous.recipient,
+  });
+  return true;
+}
+
+export async function deliverCustomerReceipt(
+  tx: Transaction,
+  deps: Pick<TillSaleDeps, "backend">,
+  cfg: CustomerPaymentConfig,
+  saleId: string,
+) {
+  const payment = cfg.customerPayment;
+  if (!payment || payment.receiptEmail === null) {
+    if ((await reserveStagedInvoiceDelivery(tx, saleId)) === true) return;
+    if (
+      (await usedSaleInvoiceDelivery(tx, saleId)) === null &&
+      (await emailDeductedPayer(tx, saleId))
+    )
+      return;
     return printOnDepartmentReceiptPrinter(
       tx,
       deps,
