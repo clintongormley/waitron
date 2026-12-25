@@ -36,6 +36,8 @@ type Attempt = CloudSignInBinding & {
   publishedNodeId?: string;
   emailRelayEnabled?: true;
   provisionalRegistration?: CloudRegistration;
+  /** The Cloud account that signed in, when Cloud names it. */
+  accountEmail?: string;
 };
 export type PreparedSetupAdmin = Omit<VenueRequest["admin"], "locale">;
 type HeldSetupAdmin = CloudSignInBinding & { expiresAt: number; admin: PreparedSetupAdmin };
@@ -71,6 +73,8 @@ const record = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === "object" && !Array.isArray(value);
 const instant = (value: unknown): value is string =>
   typeof value === "string" && Number.isFinite(Date.parse(value));
+const accountAddress = (value: unknown): value is string =>
+  typeof value === "string" && value.length <= 254 && /^[^\s@]+@[^\s@]+$/.test(value);
 
 function validSetupIntent(value: Record<string, unknown>): boolean {
   return (
@@ -155,6 +159,7 @@ export function readCloudSignInAttempt(value: unknown): Attempt | undefined {
       (value.emailRelayEnabled !== true ||
         value.provisionalRegistration === undefined ||
         (value.publishedNodeId === undefined && value.resumeSetup !== true))) ||
+    (value.accountEmail !== undefined && !accountAddress(value.accountEmail)) ||
     (value.resumeSetup !== undefined && (value.resumeSetup !== true || value.kind !== undefined)) ||
     (value.provisionalRegistration !== undefined &&
       value.kind !== "setup" &&
@@ -186,7 +191,12 @@ export function newCloudSignInAttempt(
 
 type Reply =
   | { state: "awaiting_cloud"; expiresAt: string }
-  | { state: "account_bound"; expiresAt: string; provisionalRegistration?: CloudRegistration }
+  | {
+      state: "account_bound";
+      expiresAt: string;
+      provisionalRegistration?: CloudRegistration;
+      accountEmail?: string;
+    }
   | { state: "complete"; expiresAt: string; registration: CloudRegistration };
 
 export function readCloudSignInReply(
@@ -221,13 +231,15 @@ export function readCloudSignInReply(
   }
   if ((action === "redeem" || action === "status") && result.state === "account_bound") {
     if (Object.hasOwn(result, "registration")) throw new Error();
-    const provisionalRegistration = result.provisionalRegistration;
+    const { provisionalRegistration, accountEmail } = result;
+    // An older Cloud names no account, and the sign-in stands without a name.
+    const named = accountAddress(accountEmail) ? { accountEmail } : {};
     if (provisionalRegistration !== undefined) {
       const provisional = readRegistration(provisionalRegistration);
       if ((!attempt.resumeSetup && attempt.kind !== "setup") || !provisional) throw new Error();
-      return { state: "account_bound", expiresAt, provisionalRegistration: provisional };
+      return { state: "account_bound", expiresAt, provisionalRegistration: provisional, ...named };
     }
-    return { state: "account_bound", expiresAt };
+    return { state: "account_bound", expiresAt, ...named };
   }
   if (
     action === "status" &&

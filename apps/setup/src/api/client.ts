@@ -669,12 +669,19 @@ export class SetupApi {
     tab: string,
     admin: Partial<AdminDraft>,
     demo: boolean,
+    otherAccount = false,
   ): Promise<{ authorizationUrl?: string }> {
     return this.#request("/setup-api/cloud/sign-in/start", "POST", {
       tab,
       ...(demo ? { setupIntent: "demo" } : { prepare: true }),
+      ...(otherAccount && { otherAccount }),
       admin,
     });
+  }
+
+  /** The account this tab signed in with; an older Cloud names none. */
+  cloudAccount(tab: string): Promise<{ accountEmail?: string }> {
+    return this.#request("/setup-api/cloud/sign-in/account", "POST", { tab });
   }
 
   cloudStaffEmailStatus(tab: string): Promise<{ status: CloudStaffEmailStatus }> {

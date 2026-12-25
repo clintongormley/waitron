@@ -61,6 +61,8 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "email.testing": "Enviando a proba…",
   "email.test_help": "Axuda co resultado da proba",
   "venue.heading": "A túa tenda",
+  "venue.cloud_account": "Sesión iniciada en Waitron Cloud como {email}.",
+  "venue.other_cloud_account": "Usa outra conta",
   "venue.intro_demo":
     "Waitron aporta unha identidade de negocio inventada e os axustes de factura; podes revisalos antes da configuración.",
   "venue.section.business": "Negocio",

@@ -11,6 +11,7 @@ import { expectNoA11yViolations } from "./widgets/test-helpers.js";
 const route = "/setup-api/cloud/sign-in/address-lookup";
 const staffEmailRoute = "/setup-api/cloud/sign-in/staff-email";
 const startRoute = "/setup-api/cloud/sign-in/start";
+const accountRoute = "/setup-api/cloud/sign-in/account";
 const tab = "bd185bdc-b7dd-4abb-991a-a9c3d613d38e";
 const suggestion = "Calle Mayor 1, Madrid";
 const placeId = "ChIJ_synthetic-1";
@@ -1026,4 +1027,112 @@ it("names the box when the connection check, not the first load, reads its name"
           ?.textContent,
     )
     .toBe("box-cfac");
+});
+
+async function openSignedInVenue({
+  mode = "prepare",
+  account = (): Response | Promise<Response> =>
+    Response.json({ accountEmail: "owner@cloud.example.test" }),
+  start = (): Response | Promise<Response> => Response.json({ authorizationUrl: "#cloud" }),
+} = {}) {
+  sessionStorage.setItem("waitron-setup-cloud-tab", tab);
+  sessionStorage.setItem(
+    "waitron-setup-cloud-return",
+    JSON.stringify({ mode, locale: "en", admin: adminDisplay, venue: { name: "El Olivo" } }),
+  );
+  sessionStorage.setItem("waitron-setup-cloud-result", "signed-in");
+  const { api, requests } = wizardApi({
+    intercept: (path) => {
+      if (path === "/setup-api/status")
+        return Response.json({
+          provisioned: false,
+          environment: "preproduction",
+          needs: ["venue"],
+          cloudSignInAvailable: true,
+          demoCloudSignInAvailable: true,
+        });
+      if (path === route) return Response.json({ available: false });
+      if (path === accountRoute) return account();
+      if (path === startRoute) return start();
+    },
+  });
+  app = new SetupApp();
+  app.api = api;
+  document.body.append(app);
+  const screen = (name: string) => app!.shadowRoot?.querySelector(`[data-test=screen-${name}]`);
+  await expect.poll(() => screen("venue")).not.toBeNull();
+  const part = (name: string) => screen("venue")!.shadowRoot!.querySelector(`[data-test=${name}]`);
+  const starts = () => requests.filter(({ path }) => path === startRoute);
+  return { screen, part, requests, starts };
+}
+
+it.each(["prepare", "demo"])(
+  "names the account Cloud gave on the venue page (%s)",
+  async (mode) => {
+    const { part, requests } = await openSignedInVenue({ mode });
+    await expect
+      .poll(() => part("cloud-account")?.textContent?.trim())
+      .toBe("Signed in to Waitron Cloud as owner@cloud.example.test.");
+    expect(app!.shadowRoot!.textContent).not.toContain(adminDisplay.email);
+    expect(requests.find(({ path }) => path === accountRoute)?.body).toEqual({ tab });
+  await expectNoA11yViolations(app!);
+  },
+);
+
+it.each([
+  ["an older Cloud", () => Response.json({})],
+  ["another browser's sign-in", () => new Response(null, { status: 409 })],
+])("shows no account line with %s", async (_name, account) => {
+  const { part, requests } = await openSignedInVenue({ account });
+  await expect.poll(() => requests.some(({ path }) => path === accountRoute)).toBe(true);
+  await expect.poll(() => part("other-cloud-account")).not.toBeNull();
+  expect(part("cloud-account")).toBeNull();
+});
+
+it("goes back to Cloud for another account with the administrator and venue kept", async () => {
+  const { part, starts } = await openSignedInVenue();
+  await expect.poll(() => part("cloud-account")).not.toBeNull();
+  await userEvent.click(part("other-cloud-account")!);
+  await expect.poll(() => location.hash).toBe("#cloud");
+  expect(starts().map(({ body }) => body)).toEqual([
+    {
+      tab,
+      prepare: true,
+      otherAccount: true,
+      admin: { ...adminDisplay, password: "", pin: "" },
+    },
+  ]);
+  expect(sessionStorage.getItem("waitron-setup-cloud-signed-in")).toBeNull();
+  expect(JSON.parse(sessionStorage.getItem("waitron-setup-cloud-return")!)).toMatchObject({
+    admin: adminDisplay,
+    venue: { name: "El Olivo" },
+  });
+  await expect.poll(() => part("other-cloud-account")).toBeNull();
+  expect(part("cloud-account")).toBeNull();
+});
+
+it("asks before another account drops venue details typed on the page", async () => {
+  const { part, starts } = await openSignedInVenue();
+  await expect.poll(() => part("cloud-account")).not.toBeNull();
+  part("name")!.dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "Bar" }, bubbles: true, composed: true }),
+  );
+  await userEvent.click(part("other-cloud-account")!);
+  await expect
+    .poll(() => app!.shadowRoot!.querySelector("wt-unsaved-changes"))
+    .toHaveProperty("open", true);
+  expect(starts()).toEqual([]);
+  expect(part("name")).toHaveProperty("value", "Bar");
+});
+
+it("shows Cloud's step again when another account could not be asked for", async () => {
+  const { part, screen, starts } = await openSignedInVenue({
+    start: () => new Response(null, { status: 503 }),
+  });
+  await expect.poll(() => part("cloud-account")).not.toBeNull();
+  await userEvent.click(part("other-cloud-account")!);
+  await expect
+    .poll(() => screen("cloud-sign-in")?.shadowRoot?.querySelector("[role=alert]")?.textContent)
+    .toBe("Cloud sign-in didn’t finish.");
+  expect(starts()).toHaveLength(1);
 });

@@ -207,6 +207,7 @@ export function createCloudClientSignIn({
     attempt.expiresAt = reply.expiresAt;
     if (reply.provisionalRegistration)
       attempt.provisionalRegistration = reply.provisionalRegistration;
+    if (reply.accountEmail) attempt.accountEmail = reply.accountEmail;
     await writeState(state);
   }
   async function finishSignIn(
@@ -295,13 +296,16 @@ export function createCloudClientSignIn({
     },
     async setupStaffEmailStatus(
       binding: CloudSignInBinding,
-    ): Promise<{ status: "available" | "unavailable" | "expired" }> {
+    ): Promise<{ status: "available" | "unavailable" | "expired"; accountEmail?: string }> {
       const state = await signInState();
       const attempt = state.attempt;
       if (attempt?.kind !== "setup") return { status: "unavailable" };
       if (!sameBinding(attempt, binding)) throw new AppError("cloud.binding_conflict", {});
       if (Date.parse(attempt.expiresAt) <= Date.now()) return { status: "expired" };
-      return { status: provisionalSetupAttempt(state, binding) ? "available" : "unavailable" };
+      return {
+        status: provisionalSetupAttempt(state, binding) ? "available" : "unavailable",
+        ...(attempt.accountEmail && { accountEmail: attempt.accountEmail }),
+      };
     },
     async setupAddressLookup(
       binding: CloudSignInBinding,
@@ -402,6 +406,7 @@ export function createCloudClientSignIn({
       binding: CloudSignInBinding,
       authorize: () => Promise<void>,
       prepareAdmin?: (saved: PreparedSetupAdmin | undefined) => PreparedSetupAdmin,
+      otherAccount = false,
     ) {
       return run(async () => {
         let state = await findSignInState();
@@ -414,6 +419,11 @@ export function createCloudClientSignIn({
         await authorize();
         if (!setup && options.signIn?.demo && attempt?.setupIntent !== "demo")
           throw new AppError("cloud.request_unavailable", {});
+        if (otherAccount) {
+          if (!attempt || attempt.publishedNodeId || !sameBinding(attempt, binding))
+            throw new AppError("cloud.binding_conflict", {});
+          attempt = undefined;
+        }
         // Any other tab or device starts again; the saved attempt stays until the new one replaces it.
         if (
           setup &&

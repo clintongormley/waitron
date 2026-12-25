@@ -303,6 +303,10 @@ export class SetupVenueScreen extends LitElement {
         display: block;
       }
 
+      .cloud-account {
+        overflow-wrap: anywhere;
+      }
+
       .facts {
         margin: 0 0 var(--wt-space-4);
         color: var(--wt-color-text-muted);
@@ -1030,6 +1034,10 @@ export class SetupVenueScreen extends LitElement {
     dispatchSetupAdvance(this);
   }
 
+  @property({ type: Boolean }) cloudSignedIn = false;
+  /** The account Cloud named, never the administrator's address. */
+  @property() cloudAccountEmail?: string;
+
   @property({ type: Boolean }) certificateBeforeVenue = false;
   @property({ type: Boolean }) certificateTaxId = false;
 
@@ -1186,6 +1194,25 @@ export class SetupVenueScreen extends LitElement {
     </fieldset>`;
   }
 
+  #cloudAccount(): TemplateResult {
+    const [before, after] = t("venue.cloud_account").split("{email}");
+    return html`${
+        this.cloudAccountEmail
+          ? html`<p class="cloud-account" data-test="cloud-account">
+              ${before}<strong>${this.cloudAccountEmail}</strong>${after}
+            </p>`
+          : nothing
+      }<wt-button
+        variant="ghost"
+        data-test="other-cloud-account"
+        @click=${() =>
+          this.dispatchEvent(
+            new CustomEvent("other-cloud-account", { bubbles: true, composed: true }),
+          )}
+        >${t("venue.other_cloud_account")}</wt-button
+      >`;
+  }
+
   override render(): TemplateResult {
     const pack = this.#pack();
     const area = this.#area(pack);
@@ -1219,6 +1246,7 @@ export class SetupVenueScreen extends LitElement {
     return html`
       <h1>${t("venue.heading")}</h1>
       ${this.#demo ? html`<p class="intro">${t("venue.intro_demo")}</p>` : nothing}
+      ${this.cloudSignedIn ? this.#cloudAccount() : nothing}
       ${this.#demo ? nothing : html`<h2>${t("venue.section.business")}</h2>`}
       <wt-combobox
         class="field"

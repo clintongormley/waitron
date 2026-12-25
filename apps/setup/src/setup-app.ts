@@ -743,6 +743,50 @@ export class SetupApp extends LitElement {
     });
   }
 
+  @state() private cloudAccountEmail?: string;
+  #accountLoad?: Promise<string | undefined>;
+
+  #loadCloudAccount(): void {
+    this.cloudAccountEmail = undefined;
+    const tab = this.screen === "venue" ? this.#cloudSignInTab : undefined;
+    const pending = tab
+      ? this.api.cloudAccount(tab).then(
+          ({ accountEmail }) => accountEmail,
+          () => undefined,
+        )
+      : undefined;
+    this.#accountLoad = pending;
+    void pending?.then((email) => {
+      if (this.isConnected && this.#accountLoad === pending) this.cloudAccountEmail = email;
+    });
+  }
+
+  #askForOtherCloudAccount(): void {
+    const owner = this.shadowRoot?.querySelector("setup-venue-screen");
+    if (this.screen !== "venue" || !owner) return;
+    void this.leave.coordinator.request({
+      scopes: [owner],
+      reason: "navigation",
+      proceed: () => void this.#switchCloudAccount(),
+    });
+  }
+
+  async #switchCloudAccount(): Promise<void> {
+    if (!this.#cloudSignInTab) return;
+    // Taken off the page before the press is sent: the box may drop the sign-in and still not answer.
+    sessionStorage.removeItem("waitron-setup-cloud-signed-in");
+    this.#loadCloudAccount();
+    this.requestUpdate();
+    const isCurrent = () => this.isConnected && this.screen === "venue";
+    try {
+      await this.#startCloudSignIn(isCurrent, true);
+    } catch {
+      if (!isCurrent()) return;
+      this.#goto("cloud-sign-in");
+      this.cloudSignInFailure = "error";
+    }
+  }
+
   #offersCloudSignIn(mode: ProvisionBody["mode"] | undefined): boolean {
     if (mode === "demo") return this.installationOrigin !== "usb" && this.#demoCloudSignInAvailable;
     return this.#cloudSignInAvailable;
@@ -785,7 +829,7 @@ export class SetupApp extends LitElement {
     return true;
   }
 
-  async #startCloudSignIn(isCurrent: () => boolean): Promise<void> {
+  async #startCloudSignIn(isCurrent: () => boolean, otherAccount = false): Promise<void> {
     const tab = sessionStorage.getItem("waitron-setup-cloud-tab") ?? crypto.randomUUID();
     sessionStorage.setItem("waitron-setup-cloud-tab", tab);
     const admin = this.draft.venue?.admin;
@@ -796,6 +840,7 @@ export class SetupApp extends LitElement {
         tab,
         admin,
         this.draft.mode === "demo",
+        otherAccount,
       ));
     } catch (error) {
       const refusal = error as ApiError | undefined;
@@ -1301,6 +1346,7 @@ export class SetupApp extends LitElement {
       this.#connectBackScreen = from;
     this.#startVenueNameReads();
     this.#loadCloudAddressProvider();
+    this.#loadCloudAccount();
     this.#loadCloudStaffEmail();
   }
 
@@ -3346,6 +3392,9 @@ export class SetupApp extends LitElement {
         return html`<setup-venue-screen
           data-test="screen-venue"
           .addressProvider=${this.cloudAddressProvider}
+          .cloudSignedIn=${this.#cloudSignInTab !== undefined}
+          .cloudAccountEmail=${this.cloudAccountEmail}
+          @other-cloud-account=${() => this.#askForOtherCloudAccount()}
           .draft=${this.draft}
           .errorMessage=${this.venueError?.()}
           .refusal=${this.venueError}
