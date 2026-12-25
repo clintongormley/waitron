@@ -228,6 +228,12 @@ export class WtChoiceTile extends LitElement {
         inset: 0;
       }
 
+      :host([hint-drops]) [part="hint"] {
+        max-inline-size: 100%;
+        overflow-wrap: break-word;
+        text-align: start;
+      }
+
       .bold-room {
         visibility: hidden;
         font-weight: var(--wt-font-weight-bold);

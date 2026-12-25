@@ -81,12 +81,15 @@ export const dishChoiceGroupStyles = css`
 
   .choice-tiles wt-choice-tile::part(hint) {
     font-size: var(--wt-font-size-sm);
+  }
+
+  .choice-tiles wt-choice-tile:not([hint-drops])::part(hint) {
     white-space: nowrap;
   }
 
   /* A tile takes its row's height, and picking it moves nothing: a tile without a price keeps its
      check's room at its end whether chosen or not, as the frame draws it; a priced tile's check sits
-     in its top end corner, so the price still ends at the tile's end. */
+     in its top end corner, so a price beside the name still ends at the tile's end. */
   .choice-tiles wt-choice-tile::part(button) {
     position: relative;
     block-size: 100%;

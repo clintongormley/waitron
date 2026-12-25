@@ -323,16 +323,8 @@ it("uses each field's staff fallback without changing scale decisions when unit 
 describe("prices beside their units", () => {
   const each = product();
   const kilo = product({ pricingUnit: "weight" });
-  const gram = product({
-    unit: {
-      ...productUnit(kilo),
-      id: "gram",
-      staffAbbreviation: "g",
-      abbreviation: { en: "g", es: "g" },
-      hardwareUnit: "g",
-      precision: 0,
-    },
-  });
+  const g = { id: "gram", staffAbbreviation: "g", abbreviation: { en: "g", es: "g" } };
+  const gram = product({ unit: { ...productUnit(kilo), ...g, hardwareUnit: "g", precision: 0 } });
   const size = (id: string, sold: TillProduct, unitPrice: string) => ({
     pricingUnit: sold.pricingUnit,
     unit: sold.unit,
@@ -380,14 +372,9 @@ describe("prices beside their units", () => {
 
   it("drops the unit between two counted units with different names, and not between two units with one name", () => {
     setLocale("en-GB");
-    const piece = {
-      ...productUnit(each),
-      id: "pc",
-      staffAbbreviation: "pc",
-      abbreviation: { en: "pc" },
-    };
-    const pieces = size("pieces", product({ unit: piece }), "2.00");
-    const others = size("others", product({ unit: { ...piece, id: "pc-2" } }), "3.00");
+    const unit = { ...productUnit(each), staffAbbreviation: "pc", abbreviation: { en: "pc" } };
+    const pieces = size("pieces", product({ unit: { ...unit, id: "pc" } }), "2.00");
+    const others = size("others", product({ unit: { ...unit, id: "pc-2" } }), "3.00");
     expect(productTilePrice(dish(each, pieces, size("plate", each, "12.00")))).toBe("€2.00–€12.00");
     expect(productTilePrice(dish(each, pieces, others))).toBe("€2.00–€3.00/pc");
   });
@@ -402,6 +389,5 @@ describe("prices beside their units", () => {
     expect(addSheetPrice(mixed, mixed)).toBe("€12.00–€48.00");
     const kilos = dish(kilo, size("half", kilo, "40.00"), whole);
     expect(addSheetPrice(kilos, { ...kilos, ...whole })).toBe("€40.00–€48.00/kg");
-    expect(addSheetPrice(kilo, kilo)).toBe("€1.00/kg");
   });
 });

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
+import type { WtChoiceTile } from "@waitron/ui";
 import { cheese, offeredExtra, sauce, sirloin } from "../../test/dish-options.js";
 import type { LineNutrition } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
@@ -404,29 +405,29 @@ describe("the design review's measurements", () => {
       const variants = [plate, { ...size, name, unitPrice, pricingUnit: "weight" as const }];
       const { el, face } = await mountOnPhone({ ...sirloin, variants });
       onTestFinished(() => void document.fonts.delete(face));
-      const tile = el.shadowRoot!.querySelector("#variant-cut")!;
+      const tile = el.shadowRoot!.querySelector<WtChoiceTile>("#variant-cut")!;
       const [label, hint] = [part(tile, "label"), part(tile, "hint")];
       const under = () => box(hint).top >= box(label).bottom && box(hint).left === box(label).left;
       return { el, tile, label, hint, under, end: box(button(tile)).right - 15 };
     }
 
-    it.each(["Tallat a mà al moment, a pes, amb pa amb tomàquet", "Xxxxxxxx xxxxx xxxxxxxx"])(
-      "puts the price under %s, splits no word, and picking moves nothing",
-      async (name) => {
-        const { el, tile, label, hint, under } = await weighed(name, "148.00");
-        const text = textIn(label);
-        for (const word of text.data.matchAll(/\S+/g))
-          expect(linesOf(text, word.index, word.index + word[0].length), word[0]).toBe(1);
-        expect(under()).toBe(true);
-        expect(box(label).top - box(button(tile)).top).toBeGreaterThanOrEqual(4);
-        const before = [button(tile), label, hint].map(rect);
-        button(tile).click();
-        await settle(el);
-        expect([button(tile), label, hint].map(rect)).toEqual(before);
-        const { left, bottom } = box(part(tile, "check").firstElementChild!);
-        expect(textRects(label).every((l) => l.right <= left || l.top >= bottom)).toBe(true);
-      },
-    );
+    it.each([
+      "Carved at the moment, by weight, with bread and tomatoes",
+      "Xxxxxxxx xxxxx xxxxxxxx",
+    ])("puts the price under %s, splits no word, and picking moves nothing", async (name) => {
+      const { el, tile, label, hint, under } = await weighed(name, "148.00");
+      const text = textIn(label);
+      for (const word of text.data.matchAll(/\S+/g))
+        expect(linesOf(text, word.index, word.index + word[0].length), word[0]).toBe(1);
+      expect(under()).toBe(true);
+      expect(box(label).top - box(button(tile)).top).toBeGreaterThanOrEqual(4);
+      const before = [button(tile), label, hint].map(rect);
+      button(tile).click();
+      await settle(el);
+      expect([button(tile), label, hint].map(rect)).toEqual(before);
+      const { left, bottom } = box(part(tile, "check").firstElementChild!);
+      expect(textRects(label).every((l) => l.right <= left || l.top >= bottom)).toBe(true);
+    });
 
     it("keeps the price at the end of a 56-tall box while the longest word has room", async () => {
       const { tile, label, hint, end } = await weighed("Cut to order", "48.00");
@@ -437,9 +438,17 @@ describe("the design review's measurements", () => {
       expect(price.top - name.top).toBeCloseTo(name.bottom - price.bottom, 0);
     });
 
-    it("splits only a word wider than the box, inside it", async () => {
-      const { label, under, end } = await weighed("Worcestershirepeppercornsauce", "48.00");
-      for (const line of textRects(label)) expect(line.right).toBeLessThanOrEqual(end);
+    it("splits only a word wider than the box and wraps only a price wider than it", async () => {
+      const { tile, label, hint, under, end } = await weighed("Worcestershirepeppercorn", "48.00");
+      expect(textRects(hint)).toHaveLength(1);
+      tile.hint = "€48.00/tablespoon of worcestershirepeppercornsauce";
+      await tile.updateComplete;
+      const lines = [...textRects(label), ...textRects(hint)];
+      for (const line of lines) {
+        expect(line.right).toBeLessThanOrEqual(end);
+        expect(line.left).toBe(box(label).left);
+      }
+      expect(linesOf(textIn(hint), 0, "€48.00".length)).toBe(1);
       expect(under()).toBe(true);
     });
   });
