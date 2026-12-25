@@ -36,6 +36,15 @@ type Attempt = {
 };
 type Words = ReturnType<typeof guestMenuWords>;
 
+/** The refusals after which the guest's choices stay, with the sentence each shows. */
+const keepsChoices: Record<string, string> = {
+  "payment.amount_changed": "payment.amount_changed",
+  "payment.dishes_taken": "payment.dishes_taken",
+  "bill.payment_in_progress": "payment.in_progress",
+  "set_menu.moves_with_set_menu": "payment.dishes_taken",
+  "request.invalid": "request.invalid",
+};
+
 export class TableCheckout {
   private bill?: GuestTable["bill"];
   private rate: number | null | "other" = null;
@@ -94,12 +103,12 @@ export class TableCheckout {
           if (!stop && [400, 401, 409, 410].includes(response.status)) {
             this.refusedBill = attempt.billId;
             const { error } = (await response.json()) as { error: { code: string } };
+            const kept = keepsChoices[error.code];
             const code =
-              error.code === "order.payment_in_flight" ? "payment.in_progress" : error.code;
-            if (
-              (code === "payment.amount_changed" || code === "payment.dishes_taken") &&
-              this.bill
-            ) {
+              error.code === "order.payment_in_flight"
+                ? "payment.in_progress"
+                : (kept ?? error.code);
+            if (kept && this.bill) {
               sessionStorage.removeItem(this.key);
               this.attempt = undefined;
               if (this.kind === "mine" || this.kind === "dishes") this.picking = true;

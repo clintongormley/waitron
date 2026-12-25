@@ -6111,6 +6111,8 @@ it.each(returns)("returns from the card page once (%s)", async (state) => {
   let scans = 0;
   const dishes = state === "my dishes";
   let taken = dishes;
+  let refused = "";
+  let reads = 0;
   const part = dishes || state === "part";
   const soup = {
     lineId: "soup",
@@ -6122,7 +6124,7 @@ it.each(returns)("returns from the card page once (%s)", async (state) => {
     mine: true,
     money: "owed",
     choices: [],
-    setMenu: null,
+    setMenu: null as string | null,
   };
   const water = { ...soup, lineId: "water", name: "Water", price: "3.50", mine: false };
   const result = part || state === "last amount" ? "paid" : state;
@@ -6142,6 +6144,12 @@ it.each(returns)("returns from the card page once (%s)", async (state) => {
         ...(state === "last amount" && { emailQueued: true }),
       });
     if (url === "/_order/api/payments") {
+      reads = 0;
+      if (refused) {
+        if (refused.startsWith("set_menu")) soup.setMenu = "lunch";
+        const status = refused === "request.invalid" ? 400 : 409;
+        return Response.json({ error: { code: refused, params: {} } }, { status });
+      }
       if (taken) {
         taken = false;
         soup.money = "being_paid";
@@ -6158,6 +6166,7 @@ it.each(returns)("returns from the card page once (%s)", async (state) => {
       charges.push((JSON.parse(String(init?.body)) as { table: unknown }).table);
       return Response.json({ payment: { paymentId, state: "waiting", payUrl: "#en/card" } });
     }
+    reads++;
     return Response.json({
       table: { name: "Patio", area: "Garden" },
       ordering: { state: "open" },
@@ -6263,6 +6272,25 @@ it.each(returns)("returns from the card page once (%s)", async (state) => {
     await button("Continue €2.50").click();
     expect(page.getByRole("radio", { name: "No receipt" }).query()).toBeNull();
     await page.getByRole("textbox", { name: "Email, for your receipt" }).fill("a@example.org");
+    for (const [code, sentence] of [
+      ["bill.payment_in_progress", "Another payment is in progress."],
+      ["request.invalid", "Request unsuccessful, please try again."],
+      ["set_menu.moves_with_set_menu", "You can no longer pay for a dish you chose."],
+    ]) {
+      refused = code!;
+      await button("Pay €2.50").click();
+      await expect.element(page.getByText(sentence!), { timeout: 1500 }).toBeVisible();
+      await expect.poll(() => reads).toBeGreaterThan(0);
+      await expect.element(page.getByText(sentence!)).toBeVisible();
+      if (soup.setMenu) {
+        await expect.element(button("Continue")).toBeDisabled();
+        soup.setMenu = null;
+        await vi.advanceTimersByTimeAsync(10000);
+        await page.getByRole("checkbox", { name: /Soup/ }).click();
+      }
+      await button("Continue €2.50").click();
+    }
+    refused = "";
     await button("Pay €2.50").click();
     await expect
       .element(page.getByRole("checkbox", { name: /Soup/ }), { timeout: 1500 })
