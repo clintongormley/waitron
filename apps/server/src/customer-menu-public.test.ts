@@ -1378,6 +1378,15 @@ it("returns only the verified payment state to a different browser", async () =>
   expect((await app.request(url, { method: "HEAD" })).status).toBe(405);
 });
 
+it("tells the phone that its receipt email is queued and never the address", async () => {
+  const { view } = await fixture();
+  const url = "/_order/api/payments/77777777-7777-4777-8777-777777777777";
+  const paid = { state: "paid" as const, declined: false, emailQueued: true as const };
+  const readPayment = async () => ({ ...paid, email: "private@example.org" });
+  const reply = await ask(cloudApp(await guestBuild(), { ...view, readPayment }), url);
+  expect(await reply.json()).toEqual({ version: 1, ...paid });
+});
+
 it("keeps menu capacity during payment reads and withholds their results after stepdown", async () => {
   const { view } = await fixture();
   const url = "/_order/api/payments/77777777-7777-4777-8777-777777777777";

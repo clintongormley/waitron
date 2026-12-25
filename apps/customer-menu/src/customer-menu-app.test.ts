@@ -5194,7 +5194,7 @@ it("reload resumes the same payment and Back stops only this table checkout", as
     if (url === "/_order/api/visits") return Response.json({ pass });
     if (url === "/_order/api/live/garden") return new Response(null, { status: 503 });
     if (url === "/_order/api/payments/" + paymentId)
-      return Response.json({ version: 1, state: paid ? "paid" : "waiting" });
+      return Response.json({ version: 1, state: paid ? "paid" : "waiting", emailQueued: paid });
     if (url === "/_order/api/payments/" + paymentId + "/stop") {
       stops.push(new Headers(init?.headers).get("Authorization")!);
       return Response.json({ payment: { paymentId, state: "waiting" } });
@@ -5347,7 +5347,12 @@ it("reload resumes the same payment and Back stops only this table checkout", as
   paid = true;
   await vi.advanceTimersByTimeAsync(10000);
   await expect.element(page.getByRole("heading", { name: "Paid €6.00" })).toBeVisible();
-  await expect.element(page.getByText("Your receipt is on its way to a@example.org")).toBeVisible();
+  const sent = page.getByText("Your receipt is on its way to a@example.org");
+  await expect.element(sent).toBeVisible();
+  document.querySelector("customer-menu-page")!.remove();
+  document.querySelector("#customer-menu-data")!.remove();
+  open();
+  await expect.element(sent).toBeVisible();
   expect(starts).toHaveLength(2);
 });
 
@@ -5384,7 +5389,12 @@ it.each(returns)("returns from the card page once (%s)", async (state) => {
       return Response.json({ pass: ++scans === 1 ? pass : "other" });
     if (url === "/_order/api/live/garden") return new Response(null, { status: 503 });
     if (url === "/_order/api/payments/" + paymentId)
-      return Response.json({ version: 1, state: result, declined: state === "waiting" });
+      return Response.json({
+        version: 1,
+        state: result,
+        declined: state === "waiting",
+        ...(state === "last amount" && { emailQueued: true }),
+      });
     if (url === "/_order/api/payments") {
       if (state === "paid" && owed === "7.00") {
         owed = "8.00";
@@ -5577,6 +5587,7 @@ it.each(returns)("returns from the card page once (%s)", async (state) => {
     await expect
       .element(page.getByText("Your receipt is on its way to a@example.org", { exact: true }))
       .toBeVisible();
+  else expect(page.getByText(/on its way/).query()).toBeNull();
   if (result === "paid") {
     await button("Back to our order").click();
     await expect

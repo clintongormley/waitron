@@ -50,7 +50,8 @@ import {
 import { lineIdOf } from "./testing/adjustment-venue.js";
 import { scanTable } from "./testing/guest-scan.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
-import { startOnlinePayment } from "./online-payment.js";
+import { payments } from "@waitron/payments";
+import { collectionPaymentReader, startOnlinePayment } from "./online-payment.js";
 import { readBillEditState } from "./bill-editing.js";
 import { revisionOf } from "./testing/split-after-print-fixture.js";
 import "./errors.js";
@@ -125,6 +126,17 @@ async function checkout({
   return { db, venue, tableId, workingOrderId, partyId, openings, request, pay };
 }
 
+async function saysEmailQueued(submissionId: string) {
+  const [row] = await suite.db
+    .select({ paymentRef: payments.paymentRef })
+    .from(payments)
+    .innerJoin(billPayments, eq(billPayments.id, payments.billPaymentId))
+    .where(eq(billPayments.submissionId, submissionId));
+  const answer = await collectionPaymentReader(suite.db)(row!.paymentRef);
+  expect(answer).toMatchObject({ state: "paid" });
+  return answer!.emailQueued ?? false;
+}
+
 it.each(["advance", "final"])("emails one %s guest receipt", async (choice) => {
   const final = choice === "final";
   const { db, request, pay } = await checkout({ extra: final ? [] : ["Tarta"] });
@@ -144,6 +156,7 @@ it.each(["advance", "final"])("emails one %s guest receipt", async (choice) => {
   expect(await db.select().from(invoiceDeliveries)).toMatchObject([
     { saleId: sale!.id, medium: "email", recipient: request.receiptEmail, status: "queued" },
   ]);
+  expect(await saysEmailQueued(request.submissionId)).toBe(true);
 });
 
 it.each([true, false])(
@@ -161,7 +174,10 @@ it.each([true, false])(
       expect(await pay()).toEqual({ state: "paid" });
     };
     expect(await pay(first ? undefined : balance)).toEqual({ state: "paid" });
-    if (first) await balance();
+    if (first) {
+      expect(await saysEmailQueued(request.submissionId)).toBe(false);
+      await balance();
+    }
     const [dish] = await db.select().from(saleLines).where(eq(saleLines.name, "Octopus"));
     const emails = await db.select().from(invoiceDeliveries);
     expect(emails.filter((d) => d.saleId === dish!.saleId)).toMatchObject([
@@ -375,11 +391,13 @@ it.each([
     );
     request.applied = decimal("12.00");
     expect(await pay()).toEqual({ state: "paid" });
+    expect(await saysEmailQueued(request.submissionId)).toBe(true);
     request.visit.pass = (await scanTable(db, tableId)).pass;
     request.submissionId = randomUUID();
     request.applied = decimal("8.00");
     request.receiptEmail = email;
     expect(await pay(() => cancelDessert(table))).toEqual({ state: "paid" });
+    expect(await saysEmailQueued(request.submissionId)).toBe(false);
     const [dish] = await db.select().from(saleLines).where(eq(saleLines.name, "Octopus"));
     const deliveries = await db
       .select()

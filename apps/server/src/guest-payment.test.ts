@@ -37,7 +37,12 @@ import {
 } from "./testing/bill-venue.js";
 import { scanTable } from "./testing/guest-scan.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
-import { collectionPaymentWriter, reserveOnlinePayment } from "./online-payment.js";
+import {
+  collectionPaymentReader,
+  collectionPaymentWriter,
+  phonePayments,
+  reserveOnlinePayment,
+} from "./online-payment.js";
 import "./errors.js";
 
 const suite = useVenueDb({
@@ -643,4 +648,22 @@ it.each([599999, 600000])("dish checkout link returned after %i ms", async (elap
     await write(payer.pass, { ...press, table: { ...press.table, what } }, origin),
   ).toMatchObject({ payment: { state: "waiting", payUrl: elapsed < 600000 ? page.url : null } });
   expect(initiate).toHaveBeenCalledOnce();
+});
+
+it("says the receipt email is queued in every answer after a lost reply", async () => {
+  const { db, venue, billId, payer, write, origin, press, initiate } = await checkout();
+  const paid = { state: "paid", checkoutId: randomUUID(), externalRef: randomUUID() };
+  initiate.mockResolvedValue(paid as never);
+  const pay = () => write(payer.pass, press, origin);
+  const answer = { state: "paid", declined: false, emailQueued: true };
+  expect(await pay()).toMatchObject({ payment: answer });
+  const again = await pay();
+  expect(again).toMatchObject({ payment: answer });
+  expect(JSON.stringify(again)).not.toContain("example.org");
+  const [row] = await db.select().from(payments);
+  expect(await collectionPaymentReader(db)(row!.paymentRef)).toEqual(answer);
+  const [{ phoneId } = { phoneId: null }] = await db.select().from(billPayments);
+  expect(
+    await inTx(venue, (tx) => phonePayments(tx, db, billId, phoneId!, new Date())),
+  ).toMatchObject([answer]);
 });

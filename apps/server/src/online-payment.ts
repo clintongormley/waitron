@@ -24,7 +24,7 @@ import {
 } from "./online-payment-result.js";
 import { randomUUID } from "node:crypto";
 import { type BillPaymentsLoopDeps, settleFromProviderRow } from "./bill-payments-loop.js";
-import { and, eq, inArray, or } from "drizzle-orm";
+import { and, eq, inArray, or, sql } from "drizzle-orm";
 import {
   type Database,
   type Transaction,
@@ -627,6 +627,11 @@ const paymentFields = {
   paymentRef: payments.paymentRef,
   ...paymentAmounts,
   createdAt: payments.createdAt,
+  // Only an email to the guest's own address has their payment's id as its key and no staff member.
+  emailQueued: sql<number>`${billPayments.phoneId} is not null and exists (
+    select 1 from tenders t join invoice_deliveries d on d.sale_id = t.sale_id
+    where t.bill_payment_id = ${billPayments.id} and d.request_key = ${billPayments.id}
+      and d.medium = 'email' and d.person_id is null)`,
 };
 
 function publicPayments(tx: Transaction) {
@@ -642,7 +647,8 @@ function paymentStatus(
 ): PaymentStatus {
   if (row.state === "refunded") return { state: "refunded", declined: false };
   if (released(row)) return { state: row.externalRef ? "waiting" : "stopped", declined: false };
-  if (row.bill === "received") return { state: "paid", declined: false };
+  if (row.bill === "received")
+    return { state: "paid", declined: false, ...(row.emailQueued && { emailQueued: true }) };
   if (row.state !== "initiated" || row.externalRef) return { state: "waiting", declined: false };
   return {
     state: row.checkoutId || row.stopping ? "waiting" : "starting",

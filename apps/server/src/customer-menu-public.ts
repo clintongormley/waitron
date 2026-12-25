@@ -65,6 +65,8 @@ export type PaymentPress =
 export type PaymentStatus = {
   state: "starting" | "waiting" | "paid" | "stopped" | "refunded";
   declined: boolean;
+  /** Present when a table payment queued an email to the address its guest typed. */
+  emailQueued?: true;
 };
 export type PaymentReply =
   | {
@@ -564,7 +566,8 @@ export function createCustomerMenuApp(
         const payment = await view.readPayment(paymentId);
         if (!serving()) return unavailable();
         if (!payment) return c.json({ error: { code: "payment.unknown", params: {} } }, 404);
-        return c.json({ version: 1, state: payment.state, declined: payment.declined });
+        const { state, declined, emailQueued } = payment;
+        return c.json({ version: 1, state, declined, emailQueued });
       }
       if (post && !call) {
         const origin = c.req.header("Origin");
