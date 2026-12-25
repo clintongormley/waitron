@@ -912,6 +912,7 @@ describe("Filing a correction of the table's ticket that gave a deposit's money 
       reasonId: reason!.id,
       note: "Money given back",
       expected: [{ kind: "correction", amount: "5.00", way: "cash", lineIds: [] }],
+      refundsSeen: view.refundIds,
       submissionIds: {
         refund: randomUUID(),
         extra: randomUUID(),
@@ -1029,6 +1030,7 @@ describe("a tip on the deposit's payment", () => {
       reasonId: reason!.id,
       note: "Money given back",
       expected: [{ kind: "extra", amount: "2.00", way: card }],
+      refundsSeen: view.refundIds,
       submissionIds: {
         refund: randomUUID(),
         extra: randomUUID(),
@@ -1133,5 +1135,50 @@ describe("a small first give-back on a ticket whose deposit the invoice re-split
       breakdown: [expect.objectContaining({ rate: "10.00", base: "0.45", vat: leftTax })],
       rectifiedAmount: { base: "0.45", vat: "0.05" },
     });
+  });
+});
+
+describe("two refund windows and an advance's payment (A2349)", () => {
+  const drawerJobs = () =>
+    venue().db.all<{ n: number }>(
+      sql`select count(*) as n from print_jobs where kind = 'drawer'`,
+    )[0]!.n;
+
+  /** Presses `amount` of `saleId` on `way` from two windows open together: the second is refused. */
+  async function pressedTwice(saleId: string, amount: string, way: string) {
+    const bodies = [await pressBody(saleId, amount, way), await pressBody(saleId, amount, way)];
+    const before = { asked: venue().card.refundCalls.length, drawers: drawerJobs() };
+    expect((await press(saleId, bodies[0]!)).status).toBe(200);
+    expect(await press(saleId, bodies[1]!)).toEqual({
+      status: 409,
+      json: { code: "give_back.changed", params: { saleId } },
+    });
+    return {
+      asked: venue().card.refundCalls.length - before.asked,
+      drawers: drawerJobs() - before.drawers,
+    };
+  }
+
+  it.each([
+    ["cash", { asked: 0, drawers: 1 }],
+    ["reader", { asked: 1, drawers: 0 }],
+  ] as const)("gives 5.00 of an advance paid by %s back once", async (method, once) => {
+    const billId = await seated("Burger", "Salad");
+    const advanceId =
+      method === "cash"
+        ? await advance(billId, "22.00")
+        : await cardDeposit(billId, "22.00", "reader");
+    const way = method === "cash" ? "cash" : await tenderOf(advanceId);
+    expect(await pressedTwice(advanceId, "5.00", way)).toEqual(once);
+    expect(await refundsOf(advanceId)).toEqual([{ appliedAmount: 500, state: "completed" }]);
+  });
+
+  it("counts a refund the ticket's own window made from its deposit's card", async () => {
+    const { saleId, depositIds } = await tableWith([["reader", "22.00"]], [["cash", "49.50"]]);
+    await giveBack(saleId, "49.50");
+    const card = await tenderOf(depositIds[0]!);
+    expect(await pressedTwice(saleId, "2.00", card)).toEqual({ asked: 1, drawers: 0 });
+    expect(await refundsOf(depositIds[0]!)).toEqual([{ appliedAmount: 200, state: "completed" }]);
+    expect((await viewOf(saleId)).refundIds).toHaveLength(2);
   });
 });

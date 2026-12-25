@@ -704,6 +704,7 @@ describe("money back on an advance made a full invoice", () => {
           leg: randomUUID(),
         },
         expected: [{ kind: "correction", amount: "10.00", way: "cash", lineIds: [] }],
+        refundsSeen: [],
       },
     );
 

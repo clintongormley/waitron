@@ -1,6 +1,6 @@
 import { wayLines } from "@waitron/ui";
 import { html, nothing, type TemplateResult } from "lit";
-import { formatMoney } from "@waitron/shared";
+import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-switch.js";
@@ -12,10 +12,11 @@ import type {
   GiveBackWay,
 } from "../api/give-back-types.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import type { AdjustmentReason } from "../api/payments-api.js";
 import type { StringKey } from "../i18n/strings.js";
-import { moneyPlus, typedMoney } from "../state/bill-payment.js";
-import { refusalLines, refundFoot, type RefundFoot } from "./give-back-result.js";
-import { positive, usable, type Draft, type Field } from "./give-back-draft.js";
+import { REASON_MAX, moneyPlus, typedMoney } from "../state/bill-payment.js";
+import { money, refusalLines, refundFoot, type RefundFoot } from "./give-back-result.js";
+import { positive, usable, type refundLimit, type Draft, type Field } from "./give-back-draft.js";
 import {
   dishLines,
   refundMaximum,
@@ -122,10 +123,36 @@ export function refundChoices(
   };
 }
 
-export function detailErrors(purpose: GiveBackPurpose | null, draft: Draft) {
+type Limit = ReturnType<typeof refundLimit>;
+export const amountLimitError = ({ amount, forDishes }: Limit): string =>
+  fill(t(forDishes ? "give_back.dish_limit" : "bill_refund.amount_invalid"), {
+    amount: money(amount),
+  });
+
+/** What is wrong with the form; no dish ticked is named only among its `details`. */
+export function formErrors(
+  purpose: GiveBackPurpose | null,
+  draft: Draft,
+  limit: Limit,
+  reasons: readonly AdjustmentReason[] | null,
+  details: boolean,
+): Map<Field, string> {
   const errors = new Map<Field, string>();
-  if (purpose === "dishes" && draft.lineIds.length === 0)
+  if (details && purpose === "dishes" && draft.lineIds.length === 0)
     errors.set("dishes", t("bill_pay.items_required"));
+  const amount = typedMoney(draft.amount);
+  if (
+    amount === null ||
+    !positive(amount) ||
+    compareDecimal(decimal(amount), decimal(limit.amount)) > 0
+  )
+    errors.set("amount", amountLimitError(limit));
+  const reason = reasons?.find((row) => row.id === draft.reasonId);
+  if (!reason) errors.set("reason", t("adjust.reason_required"));
+  else if (reason.noteRequired && draft.note.trim() === "")
+    errors.set("note", t("adjust.note_required"));
+  else if (reason.noteRequired && draft.note.trim().length > REASON_MAX)
+    errors.set("note", t("bill_refund.reason_long"));
   return errors;
 }
 

@@ -204,6 +204,24 @@ export function tickDish(
   return { ...change, amount: lineIds.length === 0 ? "" : pickedTotal(lines, change) };
 }
 
+/** `draft` without the dishes and portions of `before` that `now`, read later, does not offer. */
+export function stillOffered(
+  before: readonly GiveBackLine[],
+  now: readonly GiveBackLine[],
+  draft: Draft,
+  amountTyped: boolean,
+): Draft {
+  let kept = copyDraft(draft);
+  for (const line of before.filter(({ id }) => draft.lineIds.includes(id))) {
+    const offered = now.find(({ id, available }) => id === line.id && available);
+    const most = offered?.portionAmounts?.length;
+    if (offered === undefined) kept = { ...kept, ...tickDish(now, kept, line, false, amountTyped) };
+    else if (most !== undefined && kept.portionCounts[line.id]! > most)
+      kept.portionCounts[line.id] = most;
+  }
+  return kept;
+}
+
 export function refundRequest(
   purpose: GiveBackPurpose,
   draft: Draft,

@@ -67,6 +67,7 @@ import {
   type DeviceBinding,
 } from "./device-session.js";
 import { planGiveBack, type GiveBackPlan, type GiveBackRequest } from "./give-back-plan.js";
+import type { GiveBackOutcome } from "./give-back-press.js";
 import { readGiveBack, type GiveBackView } from "./give-back-read.js";
 import { cancelItem, type CancelItemCommand } from "./line-cancel.js";
 import { readCancellationContext } from "./line-cancel-context.js";
@@ -1912,6 +1913,7 @@ async function giveBody(saleId: string, request: GiveBackRequest) {
       leg: randomUUID(),
     },
     expected: (previewed.json as unknown as GiveBackPlan).parts,
+    refundsSeen: (await read(saleId)).refundIds,
   };
 }
 
@@ -2060,6 +2062,7 @@ describe("POST …/give-back in cash", () => {
           leg: randomUUID(),
         },
         expected: (previewed.json as unknown as GiveBackPlan).parts,
+        refundsSeen: [],
       },
       adminCookie,
       app,
@@ -4813,5 +4816,242 @@ describe("POST …/give-back on a bill reopened in place", () => {
       venue.db.all(sql`select reopened_version_id as version from bill_reopenings
         where working_order_id = ${b.billId}`),
     ).toEqual([{ version: correction!.correctiveSaleId }]);
+  });
+});
+
+describe("POST …/give-back from two windows on one receipt (A2349)", () => {
+  const paidWith = async (method: "cash" | "reader") => {
+    const saleId = await pay(await tab(FIVE), [{ [method]: "34.00" } as Part]);
+    return { saleId, way: method === "cash" ? "cash" : await tenderOf(saleId, "card") };
+  };
+  /** The refunds not declined on `saleId`, in cents. */
+  const givenOn = async (saleId: string) =>
+    (await refundRowsOf(saleId))
+      .filter((row) => row.state !== "failed")
+      .map((row) => row.appliedAmount + row.tipAmount);
+  const changed = (saleId: string) => ({
+    status: 409,
+    json: { code: "give_back.changed", params: { saleId } },
+  });
+  const beforeNextReader = (run: () => Promise<void>) => {
+    beforeReader.run = run;
+    onTestFinished(() => {
+      beforeReader.run = undefined;
+    });
+  };
+
+  it.each([
+    ["cash", "in turn"],
+    ["cash", "at once"],
+    ["reader", "in turn"],
+  ] as const)(
+    "gives 5.00 back once by %s, pressed %s, then again from a fresh window",
+    async (method, when) => {
+      const { saleId, way } = await paidWith(method);
+      const request = ask("goodwill", "5.00", { way });
+      const bodies = [await giveBody(saleId, request), await giveBody(saleId, request)];
+      const before = effects();
+      const calls = cardCallsNow();
+      const answers =
+        when === "at once"
+          ? await Promise.all(bodies.map((body) => give(saleId, body)))
+          : [await give(saleId, bodies[0]), await give(saleId, bodies[1])];
+      const won = answers.findIndex((answer) => answer.status === 200);
+      expect(answers[1 - won]).toEqual(changed(saleId));
+      expect(await givenOn(saleId)).toEqual([500]);
+      expect(effects().drawerJobs - before.drawerJobs).toBe(method === "cash" ? 1 : 0);
+      expect(cardCallsSince(calls).refunds).toEqual(method === "cash" ? [] : ["5.00"]);
+
+      expect((await give(saleId, await giveBody(saleId, request))).status).toBe(200);
+      expect(await givenOn(saleId)).toEqual([500, 500]);
+      expect((await give(saleId, bodies[won])).json).toMatchObject({
+        parts: [{ kind: "correction", amount: "5.00", state: "completed" }],
+      });
+      expect(await givenOn(saleId)).toEqual([500, 500]);
+    },
+  );
+
+  it("gives 5.00 of a dish back once", async () => {
+    const { saleId } = await paidWith("cash");
+    const request = ask("dishes", "5.00", {
+      lineIds: [lineOf(await read(saleId), "Paella").id],
+    });
+    const bodies = [await giveBody(saleId, request), await giveBody(saleId, request)];
+    expect((await give(saleId, bodies[0])).status).toBe(200);
+    const before = effects();
+    expect(await give(saleId, bodies[1])).toEqual(changed(saleId));
+    expect(effects()).toEqual(before);
+  });
+
+  it("refuses a window opened before another's refund though its amount was previewed after", async () => {
+    const { saleId } = await paidWith("cash");
+    const refundsSeen = (await read(saleId)).refundIds;
+    await gaveCash(saleId, ask("goodwill", "5.00"));
+    const before = effects();
+    const late = { ...(await giveBody(saleId, ask("goodwill", "5.00"))), refundsSeen };
+    expect(await give(saleId, late)).toEqual(changed(saleId));
+    expect(await give(saleId, { ...late, manualConfirmed: true })).toEqual(changed(saleId));
+    expect(effects()).toEqual(before);
+  });
+
+  it.each(["goodwill", "extra"] as const)(
+    "never asks the card for %s once another press finished after this one was planned",
+    async (purpose) => {
+      const saleId = await pay(await tab(FIVE), [{ reader: "34.00" }], "4.00");
+      const request = ask(purpose, "2.00", { way: await tenderOf(saleId, "card") });
+      const [outer, inner] = [await giveBody(saleId, request), await giveBody(saleId, request)];
+      const calls = cardCallsNow();
+      beforeNextReader(async () => {
+        expect((await give(saleId, inner)).status).toBe(200);
+      });
+      expect(await give(saleId, outer)).toEqual(changed(saleId));
+      expect(await givenOn(saleId)).toEqual([200]);
+      expect(cardCallsSince(calls).refunds).toEqual(["2.00"]);
+    },
+  );
+
+  it("answers the same press when its other send and another person's refund finished after this one was planned", async () => {
+    const saleId = await pay(await tab(FIVE), [{ reader: "34.00" }], "4.00");
+    const request = ask("extra", "2.00", { way: await tenderOf(saleId, "card") });
+    const body = await giveBody(saleId, request);
+    const calls = cardCallsNow();
+    beforeNextReader(async () => {
+      expect((await give(saleId, body)).status).toBe(200);
+      expect((await give(saleId, await giveBody(saleId, request))).status).toBe(200);
+    });
+    expect(await give(saleId, body)).toMatchObject({
+      status: 200,
+      json: { parts: [{ kind: "extra", state: "completed" }], refusal: null },
+    });
+    expect(cardCallsSince(calls).refunds).toEqual(["2.00", "2.00"]);
+  });
+
+  it.each(["its correction is open", "the clock is unconfirmed"])(
+    "answers the same press when its other send finished after this one was planned and %s",
+    async (since) => {
+      const { saleId, way } = await paidWith("reader");
+      const body = await giveBody(saleId, ask("goodwill", "5.00", { way }));
+      const calls = cardCallsNow();
+      let confirmed = true;
+      const backend = gateSeatOnStartClock(venue.backend, () => !confirmed);
+      beforeNextReader(async () => {
+        venue.card.scriptNextRefund({
+          made: false,
+          answer: { kind: "uncertain", reason: "network" },
+        });
+        expect((await give(saleId, body)).status).toBe(200);
+        confirmed = since !== "the clock is unconfirmed";
+      });
+      expect(await give(saleId, body, adminCookie, venue.appWith({ backend }))).toMatchObject({
+        status: 200,
+        json: { parts: [{ kind: "correction", state: "pending" }], refusal: null },
+      });
+      expect(cardCallsSince(calls).refunds).toEqual(["5.00"]);
+    },
+  );
+
+  it.each(["another note", "another card"])(
+    "refuses a press planned before another press finished under the same ids: %s",
+    async (changed) => {
+      const saleId = await pay(await tab(FIVE), [{ reader: "20.00" }, { reader: "14.00" }]);
+      const [way, otherCard] = (await inTx(venue, (tx) => readRefundableTenders(tx, saleId))).map(
+        (row) => row.tenderId,
+      );
+      const body = await giveBody(saleId, ask("goodwill", "5.00", { way: way! }));
+      const other =
+        changed === "another note"
+          ? { note: "Too salty" }
+          : { way: otherCard, expected: [{ ...body.expected[0], way: otherCard }] };
+      const calls = cardCallsNow();
+      beforeNextReader(async () => {
+        expect((await give(saleId, body)).status).toBe(200);
+      });
+      expect(await give(saleId, { ...body, ...other })).toEqual({
+        status: 409,
+        json: { code: "submission.id_reused", params: { submissionId: body.submissionIds.refund } },
+      });
+      expect(cardCallsSince(calls).refunds).toEqual(["5.00"]);
+    },
+  );
+
+  it("gives the rest of a stopped press with fresh ids and a list read after its first part completed", async () => {
+    const saleId = await pay(await tab(FIVE), [{ reader: "34.00" }], "3.00");
+    const way = await tenderOf(saleId, "card");
+    const body = await giveBody(saleId, ask("goodwill", "5.00", { extra: "3.00", way }));
+    venue.card.scriptNextRefund({ made: false, answer: { kind: "uncertain", reason: "network" } });
+    const stopped = (await give(saleId, body)).json as unknown as GiveBackOutcome;
+    expect(stopped.parts).toMatchObject([{ state: "pending" }, { state: "not_started" }]);
+    const retry = `/api/tender-refunds/${stopped.parts[0]!.refundId}/retry`;
+    expect((await send(venue.app, adminCookie, "POST", retry, {})).status).toBe(200);
+    const calls = cardCallsNow();
+
+    const rest = await giveBody(saleId, stopped.rest!);
+    expect(await give(saleId, { ...rest, refundsSeen: body.refundsSeen })).toEqual(changed(saleId));
+    expect(cardCallsSince(calls).refunds).toEqual([]);
+    expect((await give(saleId, rest)).status).toBe(200);
+    expect(cardCallsSince(calls).refunds).toEqual(["5.00"]);
+    expect(await givenOn(saleId)).toEqual([300, 500]);
+  });
+
+  it("starts no later part of a press once another person refunded while its first part was at the card company", async () => {
+    const saleId = await pay(
+      await tab(FIVE),
+      [{ reader: "20.00" }, { cash: "8.00" }, { reader: "6.00", tip: "1.00" }],
+      "3.00",
+    );
+    const [way, otherCard] = (await inTx(venue, (tx) => readRefundableTenders(tx, saleId)))
+      .filter((row) => row.method === "card")
+      .map((row) => row.tenderId);
+    const body = await giveBody(saleId, ask("goodwill", "5.00", { extra: "3.00", way: way! }));
+    const calls = cardCallsNow();
+    const release = venue.card.holdNextRefund();
+    const first = give(saleId, body);
+    await vi.waitFor(() => expect(cardCallsSince(calls).refunds).toEqual(["3.00"]));
+    const other = await giveBody(saleId, ask("extra", "1.00", { way: otherCard! }));
+    expect((await give(saleId, other)).status).toBe(200);
+    release();
+    const stopped = (await first).json as unknown as GiveBackOutcome;
+    expect(stopped).toMatchObject({
+      parts: [
+        { kind: "extra", state: "completed" },
+        { kind: "correction", state: "not_started" },
+      ],
+      refusal: changed(saleId).json,
+    });
+    expect(await givenOn(saleId)).toEqual([300, 100]);
+    expect((await give(saleId, await giveBody(saleId, stopped.rest!))).status).toBe(200);
+    expect(cardCallsSince(calls).refunds).toEqual(["3.00", "1.00", "5.00"]);
+  });
+
+  it("goes through when the other press was declined by the card company", async () => {
+    const { saleId, way } = await paidWith("reader");
+    const request = ask("goodwill", "5.00", { way });
+    const bodies = [await giveBody(saleId, request), await giveBody(saleId, request)];
+    venue.card.scriptNextRefund({ made: "failed", answer: "made" });
+    expect((await give(saleId, bodies[0])).json).toMatchObject({ parts: [{ state: "failed" }] });
+    expect((await read(saleId)).refundIds).toEqual([]);
+    expect((await give(saleId, bodies[1])).status).toBe(200);
+    expect(await givenOn(saleId)).toEqual([500]);
+  });
+
+  it("records both refunds already made on a separate terminal", async () => {
+    const saleId = await pay(await tab(FIVE), [{ card: "34.00" }]);
+    const request = ask("goodwill", "5.00", { way: await tenderOf(saleId, "card") });
+    const bodies = [await giveBody(saleId, request), await giveBody(saleId, request)];
+    for (const body of bodies)
+      expect((await give(saleId, { ...body, manualConfirmed: true })).status).toBe(200);
+    expect(await givenOn(saleId)).toEqual([500, 500]);
+  });
+
+  it("refuses a press whose refundsSeen is missing or not a list of ids", async () => {
+    const { saleId } = await paidWith("cash");
+    const body = await giveBody(saleId, ask("goodwill", "5.00"));
+    const before = effects();
+    for (const refundsSeen of [undefined, null, randomUUID(), [1], ["not an id"]])
+      expect(await give(saleId, { ...body, refundsSeen })).toEqual({
+        status: 400,
+        json: { code: "management.request_invalid", params: { field: "refundsSeen" } },
+      });
+    expect(effects()).toEqual(before);
   });
 });

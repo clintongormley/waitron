@@ -294,6 +294,8 @@ export const en = {
   "give_back.sending": "Refunding…",
   "give_back.approvers_failed":
     "The people who can approve this could not be read. Nothing has been refunded.",
+  "give_back.another_refund": "There is already another refund on this receipt.",
+  "give_back.another_not_made": "Yours was not made.",
   "give_back.nothing_given": "Nothing has been refunded.",
   "give_back.storage":
     "This device could not save the refund before sending it. Nothing has been refunded.",
@@ -3444,6 +3446,8 @@ export const es: Record<StringKey, string> = {
   "give_back.sending": "Devolviendo el dinero…",
   "give_back.approvers_failed":
     "No se pudo cargar la lista de personas que pueden aprobarlo. No se ha devuelto nada.",
+  "give_back.another_refund": "Ya hay otra devolución de este ticket.",
+  "give_back.another_not_made": "La tuya no se ha hecho.",
   "give_back.nothing_given": "No se ha devuelto nada.",
   "give_back.storage":
     "Este dispositivo no pudo guardar la devolución antes de enviarla. No se ha devuelto nada.",

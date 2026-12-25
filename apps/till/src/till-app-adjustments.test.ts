@@ -3517,6 +3517,7 @@ describe("till-app: service cancellation consent", () => {
       ways,
       extraPaid: sumDecimals(ways.map((way) => decimal(way.extraLeft))),
       underWay: null,
+      refundIds: [],
       choices: {
         dishes: { available: true, reason: null },
         goodwill: { available: true, reason: null },

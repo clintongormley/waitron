@@ -43,6 +43,8 @@ export interface GiveBackRest {
   way: string;
   /** What this refund had already given back, to the same payment; absent when nothing. */
   given?: string;
+  /** The refunds its press had seen, and those the press made. */
+  refundsSeen: string[];
 }
 export interface SavedGiveBack {
   saleId: string;
@@ -71,12 +73,13 @@ type GiveBackApi = Pick<TillApi, "giveBack" | "previewGiveBack"> & {
 /**
  * Refusals that prove nothing was given back under the press's ids, so it is forgotten: the server
  * raises them only after it looked the ids up and found nothing (`giveBack` in
- * apps/server/src/give-back.ts plans only then; a resend's checks, `checkResend`, reach
- * `reserveTenderRefund` only for rows it finds, which answers them as replays first).
- * `venue.time_zone_not_ready` is in neither set: a card reader's first part commits its refund
+ * apps/server/src/give-back.ts plans only then, and a card reader's first part, `readerPart`, looks
+ * again; a resend's checks, `checkResend`, reach `reserveTenderRefund` only for rows it finds, which
+ * answers them as replays first).
+ * `venue.time_zone_not_ready` is in no set here: a card reader's first part commits its refund
  * before `requireEconomicWrite` can raise it (apps/server/src/tender-refund-sends.ts).
  */
-export const PROVES_NOTHING = new Set([
+const PROVES_NOTHING = new Set([
   "give_back.changed",
   "sale.correction_not_admitted",
   "fiscal.taxpayer_domicile_missing",
@@ -88,14 +91,16 @@ export const PROVES_NOTHING = new Set([
   "clock.unconfirmed",
   "sif.allocation_invalid",
 ]);
-/** A refusal of the corrective invoice's chosen way proves nothing on a first send, where the
- * server checks the way before it writes. */
-const refusesChosenWay = (refusal: { code: string; params: Record<string, unknown> } | null) =>
-  refusal !== null &&
-  (refusal.code === "invoice_delivery.printer_invalid" ||
-    refusal.code === "invoice_delivery.email_unavailable" ||
-    (refusal.code === "management.request_invalid" &&
-      String(refusal.params.field).startsWith("correctiveDelivery")));
+/** Whether a refusal proves it on any send. One about a cancellation's order is raised only when
+ * nothing is stored under the press's ids. */
+export const provesNothing = (code: string, field: unknown) =>
+  PROVES_NOTHING.has(code) || field === "cancelCollectionId";
+/** These prove it only on a first send, where the server raises them before it writes. */
+const FIRST_SEND_PROVES_NOTHING = new Set([
+  "invoice_delivery.printer_invalid",
+  "invoice_delivery.email_unavailable",
+  "management.request_invalid",
+]);
 /** Refusals a resend can meet too; on a first send they prove nothing, as the PIN and rights are
  * checked before anything is written. */
 const FIRST_SEND_REFUSALS = new Set([
@@ -214,7 +219,7 @@ export class GiveBackSession {
   ): Promise<GiveBackOutcome> {
     const sent = saved.sent!;
     const firstSend = fresh || sent.firstSendRefused;
-    const { request, reasonId, note, expected, manualConfirmed, submissionIds } = sent;
+    const { request, reasonId, note, expected, refundsSeen, manualConfirmed, submissionIds } = sent;
     // Once out, the press may be written, so until its answer it is not one to forget.
     if (sent.firstSendRefused)
       this.#write({ ...saved, sent: { ...sent, firstSendRefused: false, refusal: null } }, saleId);
@@ -225,6 +230,7 @@ export class GiveBackSession {
         reasonId,
         note,
         expected,
+        refundsSeen,
         ...(manualConfirmed === undefined ? {} : { manualConfirmed }),
         submissionIds,
         ...(override === undefined ? {} : { override }),
@@ -232,7 +238,9 @@ export class GiveBackSession {
     } catch (error) {
       const refusal = refusalOf(error);
       const code = refusal?.code ?? "";
-      const proves = PROVES_NOTHING.has(code) || (firstSend && refusesChosenWay(refusal));
+      const proves =
+        provesNothing(code, refusal?.params.field) ||
+        (firstSend && FIRST_SEND_PROVES_NOTHING.has(code));
       const firstSendRefused = firstSend && FIRST_SEND_REFUSALS.has(code);
       const left = { ...saved, sent: proves ? null : { ...sent, firstSendRefused, refusal } };
       this.#settle(saleId, submissionIds.refund, proves && saved.rest === null ? null : left);
@@ -295,6 +303,12 @@ export class GiveBackSession {
                 left: sumDecimals(waiting.map((part) => decimal(part.left ?? "0.00"))),
               }),
               way: sent.request.way,
+              refundsSeen: [
+                ...sent.refundsSeen,
+                ...answer.parts.flatMap(({ refundId, moreRefundIds = [] }) =>
+                  refundId === undefined ? [] : [refundId, ...moreRefundIds],
+                ),
+              ],
               ...(compareDecimal(given, decimal("0")) > 0 && { given }),
             },
           },
@@ -393,10 +407,12 @@ export class GiveBackSession {
     });
   }
 
-  /** Sends the rest as `preview` showed it, under ids of its own. */
+  /** Sends the rest as `preview` showed it, under ids of its own. `reread`: the refunds on the receipt
+   * as read again since a send of this rest was refused as changed. */
   sendRest(
     saleId: string,
     preview: GiveBackPreview,
+    reread?: string[],
     override?: GiveBackWrite["override"],
   ): Promise<GiveBackOutcome> {
     const rest = this.read(saleId)?.rest;
@@ -405,7 +421,14 @@ export class GiveBackSession {
     const { request, reasonId, note } = rest;
     return this.submit(
       saleId,
-      { request, reasonId, note, expected: preview.parts, leftUnderWay: preview.leftUnderWay },
+      {
+        request,
+        reasonId,
+        note,
+        expected: preview.parts,
+        refundsSeen: reread ?? rest.refundsSeen,
+        leftUnderWay: preview.leftUnderWay,
+      },
       override,
       preview.needs,
     );

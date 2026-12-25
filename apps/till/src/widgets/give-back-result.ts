@@ -66,8 +66,11 @@ export function resultTitle(ending: {
   left: boolean;
   unrecorded?: boolean;
   cancelled?: boolean;
+  /** Staff refunded on the separate terminal, and the box did not record it. */
+  confirmed?: boolean;
 }): Pick<RefundEnding, "title" | "mark"> {
-  const { back, waiting, left, unrecorded, cancelled } = ending;
+  const { back, waiting, left, unrecorded, cancelled, confirmed } = ending;
+  if (confirmed) return { title: "give_back.refunded", mark: false };
   if (waiting) return { title: "give_back.result_waiting", mark: false };
   if (!back)
     return {
@@ -103,9 +106,11 @@ export function refundedLines(parts: readonly GivenBack[]): string[] {
   return ways.map(refundedText);
 }
 
-/** The total of every step, naming how it went back when all went the same way. */
-export function refundedHeading(parts: readonly GivenBack[]): string {
-  if (parts.length === 0) return t("give_back.nothing_refunded");
+/** The total of every step, naming how it went back when all went the same way. With none, that
+ * nothing was refunded or, once staff `confirmed` a refund the box refused, that it is not recorded. */
+export function refundedHeading(parts: readonly GivenBack[], confirmed = false): string {
+  if (parts.length === 0)
+    return t(confirmed ? "give_back.not_recorded" : "give_back.nothing_refunded");
   const amount = sumOf(parts.map((part) => part.amount));
   const [first] = parts;
   return refundedText(
@@ -123,7 +128,8 @@ export function cancellationLines(left: string) {
   return lines;
 }
 
-/** What the press that left a correction under way did besides it. */
+/** What the press that left a correction under way did besides it; for a refused press shown beside a
+ * correction under way, nothing given and only its red line in the foot. */
 export interface EarlierPress {
   collectionCancelled?: boolean;
   given: GivenBack[];

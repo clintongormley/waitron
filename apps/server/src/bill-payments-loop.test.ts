@@ -94,6 +94,7 @@ import {
   inTx,
   paymentRows,
   provisionBillVenue,
+  refundsSeenOn,
   seatedWith,
   fiscalRecordCount,
   send,
@@ -2176,7 +2177,17 @@ async function claimLatePayment(id: string, now: Date) {
   ).toMatchObject({ workingOrderId: id });
 }
 
-it.each(["late refund", "now", "lost reply", "declined", "collected", "handover", "refunded"])(
+it.each([
+  "late refund",
+  "now",
+  "lost reply",
+  "declined",
+  "collected",
+  "handover",
+  "refunded",
+  "sent twice",
+  "two tills",
+])(
   "requires the whole card payment including the tip to cancel a collection (%s)",
   async (scenario) => {
     await letTheTillPrintReceipts(venue);
@@ -2253,6 +2264,7 @@ it.each(["late refund", "now", "lost reply", "declined", "collected", "handover"
     const body = {
       ...request,
       expected: first.json.parts,
+      refundsSeen: await refundsSeenOn(venue.app, venue.cookie, sale!.saleId),
       override: { personId: venue.adminId, pin: "1234" },
       reasonId: reason!.id,
       note: "Cancelled",
@@ -2266,6 +2278,16 @@ it.each(["late refund", "now", "lost reply", "declined", "collected", "handover"
     const invoiceEmailAvailable = () => Promise.resolve(true);
     const app = venue.appWith({ invoiceEmailAvailable });
     const submit = () => send(app, venue.cookie, "POST", url, body);
+    const submitElsewhere = () =>
+      send(app, venue.cookie, "POST", url, {
+        ...body,
+        submissionIds: {
+          refund: randomUUID(),
+          extra: randomUUID(),
+          correction: randomUUID(),
+          leg: randomUUID(),
+        },
+      });
     if (scenario === "collected" || scenario === "handover") {
       const collect = () => markCollected({ db: venue.db }, venue.cfg, id);
       const reserve = reader.giveBackOnReader;
@@ -2279,12 +2301,34 @@ it.each(["late refund", "now", "lost reply", "declined", "collected", "handover"
       expect(sumup.refundCalls).toEqual([]);
       return;
     }
+    if (scenario === "sent twice" || scenario === "two tills") {
+      let finished: Awaited<ReturnType<typeof submit>> | undefined;
+      const reserve = reader.giveBackOnReader;
+      using atWrite = vi
+        .spyOn(reader, "giveBackOnReader")
+        .mockImplementationOnce(async (...args) => {
+          finished = await submit();
+          return reserve(...args);
+        });
+      const answer = await (scenario === "sent twice" ? submit() : submitElsewhere());
+      expect(atWrite).toHaveBeenCalledTimes(2);
+      expect(finished).toMatchObject({
+        status: 200,
+        json: { parts: [{ state: "completed" }, { state: "completed" }], refusal: null },
+      });
+      if (scenario === "sent twice") expect(answer).toEqual(finished);
+      else expect(answer).toMatchObject(blocked("cancelled"));
+      expect(sumup.refundCalls).toMatchObject([{ amount: "28.00" }]);
+      return;
+    }
     if (scenario === "refunded") {
       const part = { cancelCollectionId: undefined, amount: "2.00", extra: "0.00" };
       const expected = (await preview(part)).json.parts;
       const paid = await send(app, venue.cookie, "POST", url, { ...body, ...part, expected });
       expect(paid.status).toBe(200);
       expect(await preview({ amount: "23.00" })).toMatchObject(blocked("refunded"));
+      expect(await submitElsewhere()).toMatchObject(blocked("refunded"));
+      expect(sumup.refundCalls).toMatchObject([{ amount: "2.00" }]);
       return;
     }
     if (!late) {
@@ -2376,6 +2420,7 @@ it.each(["late refund", "now", "lost reply", "declined", "collected", "handover"
         ...body,
         cancelCollectionId: undefined,
         expected: retry.json.parts,
+        refundsSeen: await refundsSeenOn(venue.app, venue.cookie, sale!.saleId),
         submissionIds: {
           refund: randomUUID(),
           extra: randomUUID(),
@@ -2395,6 +2440,9 @@ it.each(["late refund", "now", "lost reply", "declined", "collected", "handover"
       expect(slips()).toEqual([...sent, { correction_slip: 1 }]);
       return;
     }
+    expect(await submitElsewhere()).toMatchObject(blocked("cancelled"));
+    expect(await submit()).toMatchObject({ status: 200, json: result.json });
+    expect(sumup.refundCalls).toHaveLength(1);
     expect(correction()).toEqual([{ state: "filed", total: -2500, recipient, mail: "pending" }]);
     expect(
       venue.db.all(
