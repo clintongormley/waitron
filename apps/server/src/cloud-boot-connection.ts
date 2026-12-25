@@ -216,6 +216,7 @@ export function preparationGoLive(
                     : { kind: "wall-clock", days: "daily", at: "auto" },
                 retention: held?.retention ?? { count: 7, days: 30 },
                 destinationTimeoutMs: held?.destinationTimeoutMs ?? DEFAULT_DESTINATION_TIMEOUT_MS,
+                ...(held?.restoredAt === undefined ? {} : { restoredAt: held.restoredAt }),
               },
               personId,
             );

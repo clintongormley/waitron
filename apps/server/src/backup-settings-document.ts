@@ -3,6 +3,7 @@ import { defineSettingsDocument } from "@waitron/db";
 export interface StoredArchive {
   revision: string;
   writtenAt: string;
+  restoredAt?: string;
   enabled: boolean;
   cloud?: boolean;
   destinations: unknown[];

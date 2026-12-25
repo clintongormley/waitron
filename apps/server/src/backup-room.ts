@@ -55,8 +55,8 @@ export async function listDeletableArchives(
   return out.sort(order);
 }
 
-/** Whether a clock step's hold covers an archive stamped at `ms`: before the step, or more than a
- * minute ahead of the clock when the hold was read (see `clockStepHold`). */
+/** Whether a hold covers an archive stamped at `ms`: before the hold's start (a clock step, or in
+ * `pruneBackend` a restore), or more than a minute ahead of the clock when the hold was read. */
 export function heldByStep(held: ClockStepHold | undefined, ms: number): boolean {
   return held !== undefined && (ms < held.fromMs || ms > held.toMs);
 }

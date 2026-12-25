@@ -2244,3 +2244,49 @@ describe("runOnce with the real buildManifest (a migrated venue)", () => {
     expect(manifest.modules.core).toBeGreaterThan(0);
   });
 });
+
+describe("pruneBackend after a restore", () => {
+  const day = 24 * 60 * 60 * 1000;
+  const restoredAt = "2026-12-25T10:00:00.000Z";
+  const restoredMs = Date.parse(restoredAt);
+  async function left(stamps: number[], nowMs: number, mark?: string, step?: string) {
+    const backend = new FakeBackend("restored");
+    for (const ms of stamps)
+      backend.objects.set(backupArchiveKey(new Date(ms), { nodeId: BACKUP_NODE_ID }), Buffer.of(1));
+    const call = { signal: new AbortController().signal };
+    const held = clockStepHold(step ? { confirmedAt: step } : null, nowMs, 30);
+    await pruneBackend(backend, 7, 30, nowMs, call, BACKUP_NODE_ID, undefined, held, mark);
+    return [...backend.objects.keys()]
+      .map((key) => parseBackupArchiveKey(key)!.timestamp.getTime())
+      .sort((a, b) => a - b);
+  }
+  const older = Array.from({ length: 21 }, (_, i) => restoredMs - (21 - i) * day);
+  const newer = Array.from({ length: 10 }, (_, i) => restoredMs + (i + 1) * day);
+  const nowMs = newer.at(-1)!;
+  const kept = newer.slice(-7);
+
+  it("keeps every archive from before the restore and applies the limits to the newer ones", async () => {
+    const all = [...older, ...newer];
+    expect(await left(all, nowMs, restoredAt)).toEqual([...older, ...kept]);
+    expect(await left(all, nowMs)).toEqual(kept);
+  });
+
+  it("keeps archives a wrong clock stamped a year back or ahead", async () => {
+    const back = older.map((ms) => ms - 365 * day);
+    const ahead = older.map((ms) => ms + 365 * day);
+    const after = await left([...back, ...newer, ...ahead], nowMs, restoredAt);
+    expect(after).toEqual([...back, ...kept, ...ahead]);
+  });
+
+  it("holds until 90 days after the restore, and no longer", async () => {
+    const end = restoredMs + 90 * day;
+    expect(await left(older, end - 1, restoredAt)).toEqual(older);
+    expect(await left(older, end, restoredAt)).toEqual([]);
+  });
+
+  it("applies a clock step's hold to the archives made since the restore", async () => {
+    const step = new Date(nowMs + 39 * day).toISOString();
+    const after = await left([...older, ...newer], nowMs + 40 * day, restoredAt, step);
+    expect(after).toEqual([...older, ...kept]);
+  });
+});

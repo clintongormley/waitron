@@ -41,11 +41,11 @@ import { makeMasterKey } from "@waitron/credentials";
 import * as shutdownBackup from "./admin-shutdown-backup.js";
 import * as placement from "./backup-data-placement.js";
 import { holdRecoveryKey } from "./testing/recovery-key.js";
-import { heldBackupKey } from "./testing/backup-key.js";
+import { backupKeyEnv, heldBackupKey } from "./testing/backup-key.js";
 import { mintMasterKey } from "./testing/master-key.js";
 import { unpackArchive } from "./backup-archive.js";
 import { buildBackupBackend } from "./backup-backends.js";
-import type { BackupConfig } from "./backup-config.js";
+import { resolveBackupConfig, type BackupConfig } from "./backup-config.js";
 import type { LatestClockStep } from "./backup-sweep.js";
 import { backupArchiveKey, parseBackupArchiveKey } from "./backup-keys.js";
 import { createStagingTurn } from "./backup-staging-turn.js";
@@ -1913,6 +1913,33 @@ describe("BackupSupervisor hands each run the room hooks", () => {
     }
     expect(latestClockStep).toHaveBeenCalled();
     expect(await listArchives(dest)).toContain(behindKey);
+  }, 60_000);
+
+  it("hands each run the stored restore time, so an archive from before it is kept", async () => {
+    const { dest, oldKey } = await folderWithOldAndNewest();
+    const refs: Refs = {
+      config: resolveBackupConfig({
+        env: backupKeyEnv(KEY_RECORDS[0]!),
+        sealed: {
+          ...localFsConfig([dest], STRONG_KEY_1),
+          revision: "6f1c2a43-8a49-4d0f-9b51-4d4f4c7c2a10",
+          cloud: false,
+          retention: { count: 1, days: 30 },
+          restoredAt: new Date().toISOString(),
+        },
+      }),
+      role: "primary",
+      venueDir: await makeVenueDir(),
+      logs: [],
+    };
+    const sup = supervisorFor(refs, await makeStateDir(), {});
+    try {
+      await sup.reload();
+      await waitForArchiveUnderCurrentKey(sup);
+    } finally {
+      await sup.stop();
+    }
+    expect(await listArchives(dest)).toContain(oldKey);
   }, 60_000);
 
   it("deletes nothing without the two hooks, and the run is refused", async () => {

@@ -96,6 +96,7 @@ import { removeReplacedResetMarker } from "./replaced-reset.js";
 import { type StagedSecrets, stageSecrets, moduleRecordEntries } from "./restore-secrets.js";
 import "./errors.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
+import { markArchiveRestored } from "./archive-settings.js";
 import {
   assertSnapshotRecoveryArchive,
   cloudRecoveryUnavailable,
@@ -812,7 +813,8 @@ function wrapHookError(module: string, err: unknown): unknown {
  * list order → at most one module may return `series` → if one did, retire the node's live series and
  * open the returned ones → on EVERY path require one live standard and one live full series —
  * zero or two of either aborts the transaction → mark every open and placed bill
- * `before_restore`. Returns the standard series id and the hooks' reports.
+ * `before_restore` → mark the stored backup settings restored. Returns the standard series id and
+ * the hooks' reports.
  */
 export async function runRestoreHooks(args: {
   db: Database;
@@ -878,6 +880,7 @@ export async function runRestoreHooks(args: {
     }
     // Bills from before a restore are left for staff (D6).
     await leaveOpenBillsForStaffTx(tx, "restore");
+    await markArchiveRestored(tx);
     for (const m of args.modules) {
       if (m.backup?.restore !== undefined) {
         try {

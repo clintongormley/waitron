@@ -5288,7 +5288,8 @@ backup retention in days (`latestClockStep`: the latest `clock.corrected` with a
 verified or not), an archive stamped before the step's after reading, or more than a minute ahead of
 the clock, is **held** (`clockStepHold`, `apps/server/src/backup-sweep.ts`). `pruneBackend` keeps
 the `retain` newest held archives and deletes the other held ones, and applies both caps to the rest
-as before, so a destination holds at most twice `retain`; making room offers held archives last
+as before, so, leaving aside backups held after a restore (below), a destination holds at most twice
+`retain`; making room offers held archives last
 ([above](#a-backup-run-makes-room-for-itself-or-is-refused-before-it-copies)). A step dated more than
 a minute ahead of the clock holds nothing, and a step that cannot be read deletes nothing. With no
 hold, an archive stamped more than a minute ahead still ranks after every other when pruning by
@@ -5299,6 +5300,37 @@ earlier judges ages by the clock as it read it then. After that, a step the box 
 one, including while its row and alert wait to be written (`unwrittenStep`, `latestClockStepFor` in
 `apps/server/src/clock-correction.ts`). The
 stream's generations need no hold: they are aged by the bucket's own clock (the table below).
+
+**Backups after a restore** (A2408). A restore brings back the backup limits as they were on the day
+of the backup it used, which can be tighter than the limits the older backups were kept under. So a
+restore writes `restoredAt`, the time it ran, into the stored backup settings
+(`markArchiveRestored`, `apps/server/src/archive-settings.ts`), in the transaction that opens the
+restored box's new installation (`runRestoreHooks`). While it is there and less than 90 days old,
+`pruneBackend` leaves alone every backup of this node stamped before it, or stamped more than a
+minute ahead of the clock, and does not count them towards the limits; newer backups follow the
+limits, and the clock step's hold above, as usual. The hold ends at the first of two things:
+somebody saves the backup settings on the Backups page, which stores them without `restoredAt`, or
+90 days pass. Changing the backup key, switching backups off, and Cloud backups being switched
+on when a box goes live from Cloud preparation, keep `restoredAt`. A stored settings document of the
+wrong version, or whose outer shape is wrong, is left as it is and does not fail the restore; one
+whose `archive` part is refused only when the settings are read still gets the mark. **Limits:** "before the restore" is read from the
+stamp in a backup's name, and the 90 days from the box's clock.
+
+- A backup made before the restore can be stamped after `restoredAt`, because the clock ran fast when
+  it was made or slow at the restore. It is held only while its stamp is more than a minute ahead of
+  the clock; after that it is judged by the limits, like a newer one, and can be deleted before the
+  90 days are up.
+- A clock that later reads 90 days or more past `restoredAt` ends the hold for as long as it reads so, and a
+  backup run in that time deletes by the limits.
+- If the clock was fast at the restore and is put back later, every backup is held, new ones
+  included, until the clock passes `restoredAt`; those stamped before it stay held for 90 days more,
+  unless the settings are saved first.
+
+**A full disk:** on the box's own disk, making room deletes, oldest first, only backups stamped after
+the current installation began, and a restore opens a new installation, so it never offers one
+stamped before the restore. If that does not free enough, the backup is refused
+(`backup.staging_space_low`) and shows under Alerts. On another drive or in a bucket nothing is
+deleted to make room: the upload fails (`backup.destination_failed`).
 
 **The working-time record across a step back** (Tasks 15a and 15b). Every clock action is still
 written as before, with the time the clock read; only how a person's state is worked out changed.
@@ -6255,8 +6287,11 @@ Limits of these emails:
 - Archive retention, local space-making and freshness select only names carrying this box's full
   node ID through `ownArchiveStamp` in `apps/server/src/backup-keys.ts`. Other node IDs and
   unrecognised names take no retention slot and are never deleted by these paths. Ordinary
-  restore retains the archived node ID, so it continues that identity's retention; use a new
-  archive folder when every old copy must be kept.
+  restore retains the archived node ID, so it continues that identity's retention: at once for
+  backups made since, and for those made before it once the hold after a restore ends
+  (**Backups after a restore**, under
+  [The box sets its own clock](#the-box-sets-its-own-clock)); use a new archive folder when every
+  old copy must be kept for longer.
 - An archive stamped while a clock read ahead can look newer than the installation start and so be
   deleted, and stays "the newest" in its folder until a later one exists, so the real latest backup
   can be deleted. A step the box made puts it last and stops it counting as the newest, but only

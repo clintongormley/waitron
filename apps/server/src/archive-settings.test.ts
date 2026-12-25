@@ -9,6 +9,7 @@ import { isAppError } from "@waitron/shared";
 import {
   ARCHIVE_PURPOSE,
   archiveNamespace,
+  markArchiveRestored,
   parseArchiveSettings,
   readArchiveSettings,
   readArchiveSettingsWithMeta,
@@ -487,6 +488,7 @@ describe("parseArchiveSettings", () => {
     ["an extra key", (s) => ({ ...s, extra: 1 })],
     ["a missing key", (s) => without(s, "enabled")],
     ["enabled as a string", (s) => ({ ...s, enabled: "true" })],
+    ["a restore time that is not a time", (s) => ({ ...s, restoredAt: "yesterday" })],
     ["a non-UUID revision", (s) => ({ ...s, revision: "1" })],
     ["no destinations", (s) => ({ ...s, destinations: [] })],
     ["destinations as an object", (s) => ({ ...s, destinations: {} })],
@@ -734,6 +736,34 @@ describe("stored archive settings", () => {
     expect(second.revision).not.toBe(first.revision);
     expect(second).toEqual({ ...input, revision: second.revision });
     expect(await readArchiveSettings(suite.db, ring)).toEqual(second);
+  });
+
+  const mark = () => withTransaction(suite.db, (tx) => markArchiveRestored(tx));
+  const stored = () => suite.db.select().from(settings).where(eq(settings.module, "backup"));
+  const document = async () => (await readSettings(suite.db, BACKUP_SETTINGS)).doc;
+
+  it("marks the stored record restored, replacing an older mark and changing nothing else", async () => {
+    const older = "2026-01-02T03:04:05.678Z";
+    await withTransaction(suite.db, (tx) =>
+      writeArchiveSettings(tx, ring, { ...input, restoredAt: older }, null),
+    );
+    const before = await document();
+    const from = new Date().toISOString();
+    await mark();
+    const { restoredAt } = (await readArchiveSettings(suite.db, ring))!;
+    expect(restoredAt! >= from && restoredAt! <= new Date().toISOString()).toBe(true);
+    expect(await document()).toEqual({ ...before, archive: { ...before.archive, restoredAt } });
+  });
+
+  it("marks nothing where none are stored or the document cannot be read, and throws any other failure", async () => {
+    await mark();
+    expect(await stored()).toEqual([]);
+    await withTransaction(suite.db, (tx) => writeArchiveSettings(tx, ring, input, null));
+    await suite.db.update(settings).set({ version: 99 }).where(eq(settings.module, "backup"));
+    const before = await stored();
+    await mark();
+    expect(await stored()).toEqual(before);
+    await expect(markArchiveRestored(null as never)).rejects.toThrow(TypeError);
   });
 
   it("refuses to store settings that do not validate", async () => {

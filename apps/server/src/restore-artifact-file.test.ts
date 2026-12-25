@@ -20,7 +20,7 @@ import { gzipSync } from "node:zlib";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, expect, it, onTestFinished, vi } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { invoiceSeries, nodes, taxpayer, withTransaction, openVenueDatabase } from "@waitron/db";
@@ -50,7 +50,8 @@ import { validateArtifactFile, restoreFromArtifactFile, type RestoreFileDeps } f
 import { captureCloudArchive } from "./testing/cloud-archive.js";
 import { validateArtifact } from "./restore.js";
 import { runOnce } from "./backup-sweep.js";
-import { parseBackupArchiveKey } from "./backup-keys.js";
+import { readArchiveSettings, writeArchiveSettings } from "./archive-settings.js";
+import { backupArchiveKey, parseBackupArchiveKey } from "./backup-keys.js";
 import { LocalFsBackend } from "./local-fs-backend.js";
 import {
   stageRestoreRequest,
@@ -841,3 +842,46 @@ it.each([false, true])(
     expect(holdsKey(kept, held)).toBe(false);
   },
 );
+
+it("a box restored from an older backup keeps every backup made before the restore", async () => {
+  const f = await fixture();
+  const ring = { current: { version: 1, key: Buffer.alloc(32, 17) } };
+  const dir = join(f.root, "store");
+  await mkdir(dir);
+  const limits = {
+    enabled: true,
+    destinations: [{ kind: "local-fs" as const, id: "primary", dir }],
+    schedule: { kind: "wall-clock" as const, days: "daily" as const, at: "auto" as const },
+    retention: { count: 7, days: 30 },
+    destinationTimeoutMs: 60_000,
+  };
+  await withTransaction(suite.db, (tx) => writeArchiveSettings(tx, ring, limits, null));
+  await artifact(f);
+  for (let days = 21; days > 0; days--) {
+    const stamp = new Date(Date.now() - days * 86_400_000);
+    await writeFile(join(dir, backupArchiveKey(stamp, { nodeId: ids.node })), "archive");
+  }
+  const before = await readdir(dir);
+  await restoreFromArtifactFile(f);
+  const { venue, node, close } = await openVenueDatabase(f.venueDir);
+  onTestFinished(close);
+  const { retention, restoredAt } = (await readArchiveSettings(venue, ring))!;
+  await runOnce({
+    ...f,
+    nodeId: ids.node,
+    db: venue,
+    node,
+    backends: [new LocalFsBackend("primary", dir)],
+    resolvers: {},
+    retain: retention.count,
+    retainDays: retention.days,
+    restoredAt,
+    destinationTimeoutMs: 60_000,
+    signal: new AbortController().signal,
+    archive: (path) => venue.archiveTo(path),
+    backupKey: HELD_BACKUP_FRAME,
+  });
+  const after = await readdir(dir);
+  expect(after).toHaveLength(22);
+  expect(after).toEqual(expect.arrayContaining(before));
+});
