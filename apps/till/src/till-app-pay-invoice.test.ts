@@ -8,6 +8,7 @@ import type { CloseWithoutPayingView } from "./api/client.js";
 import {
   BAR_PRINTER,
   balanceOf,
+  bill120,
   cashCollection,
   receivedCash,
   billOf,
@@ -1303,6 +1304,34 @@ describe("Pay reads the bill again after an invoice save, busy until the read en
     await vi.waitFor(() => expect(api.takeBillPayment).toHaveBeenCalledOnce());
     expect(shownIn(vi.mocked(api.takeBillPayment).mock.calls[0]!)).toBeNull();
   });
+
+  it.each(["a full invoice", "a receipt instead"])(
+    "keeps a discounted bill's amount on the order's Pay button after %s is saved from Pay",
+    async (saved) => {
+      const half = { total: "60.00", outstanding: "60.00" };
+      const makeFull = saved === "a full invoice";
+      const [before, after] = makeFull ? [billOf, fullBill] : [fullBill, billOf];
+      const bills = billsAfterSave(before({ ...half, revision: 0 }), [
+        [after({ ...half, revision: 9 })],
+      ]);
+      const getTabLines = vi.fn(async () => ({
+        lines: bill120,
+        revision: bills.setOrderInvoiceChoice.mock.calls.length === 0 ? 0 : 9,
+      }));
+      const box = { ...equipment, ...options, ...cardTill(), ...bills, getTabLines };
+      const { el } = await openTablePay(box);
+      const pay = () => text(tableOrder(el).shadowRoot!.querySelector("[data-foot=pay]"));
+      await expect.poll(pay).toBe("Pay €60.00");
+      if (makeFull) {
+        const screen = await openPayInvoice(el);
+        await fill(screen, SPANISH_CUSTOMER);
+        await useFullInvoice(el, screen);
+      } else await payReceiptInstead(el);
+      await expect.poll(() => tableOrder(el).bills[0]!.revision).toBe(9);
+      await flush(el);
+      expect(pay()).toBe("Pay €60.00");
+    },
+  );
 
   it("keeps the bill's name in Pay's title when the bills cannot be read after the save", async () => {
     const bills = billsAfterSave(billOf(), [lostReply()]);

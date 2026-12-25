@@ -2296,12 +2296,13 @@ export class TillApp extends TillStartup {
     partyBills: () => this.partyBills,
     orderParty: () => this.orderParty,
     partyBillsRead: () => this.#tableReads.partyBillsRead,
-    loadPartyBills: () => this.#tableReads.loadPartyBills(),
-    billMoved: (id, from, to) => {
+    // The bills as saved are kept if this read fails.
+    loadPartyBills: () => this.#tableReads.loadPartyBills(undefined, true, false, false, true),
+    billSaved: (id, from, saved) => {
       this.partyBills = this.partyBills.map((bill) =>
-        bill.workingOrderId === id && bill.revision === from ? { ...bill, revision: to } : bill,
+        bill.workingOrderId === id && bill.revision === from ? { ...bill, ...saved } : bill,
       );
-      if (this.activeTabId === id && this.tabRevision === from) this.tabRevision = to;
+      if (this.activeTabId === id && this.tabRevision === from) this.tabRevision = saved.revision;
     },
     billChoiceEdit: (id) => this.#tableChecks.billChoiceEdit(id),
     billChoiceCurrent: (expected) => this.#tableChecks.billChoiceCurrent(expected),
@@ -3580,7 +3581,7 @@ export class TillApp extends TillStartup {
       await this.#opening.refreshCollection(open.billId, { afterSave: open.id });
     else if (open.surface === "counter")
       await this.#loading.reloadCounterOrder(open.billId, open.visit);
-    else await this.#rereadPartyBills();
+    else if (await this.#rereadPartyBills()) void this.#tableReads.refreshTableLines();
   }
 
   async #rereadPartyBills(): Promise<boolean> {

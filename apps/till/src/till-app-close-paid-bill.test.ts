@@ -9,7 +9,7 @@ import { switchToBill } from "./screens/till-table-order-screen.bill-switcher.te
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { codeMessage } from "./i18n/codes.js";
-import { currentLocale, setLocale } from "./i18n/t.js";
+import { currentLocale, setLocale, t } from "./i18n/t.js";
 import {
   balanceOf,
   bill120,
@@ -739,7 +739,9 @@ it.each<[string, () => Promise<never>]>([
     const pay = () => words(el).find((each) => each.startsWith("Pay"));
     expect(pay()).toBe("Pay €60.00");
     await openPage(el, "menu");
-    const bills = holdBack(api, "getPartyBills");
+    const readAgain = billOf({ ...half, recipient: beta, revision: 1 });
+    const bills = deferred<PartyBill[]>();
+    vi.mocked(api.getPartyBills).mockReturnValueOnce(bills.promise);
     vi.mocked(api.getTabLines).mockImplementation(dishes);
     const drawn = new Set<string>();
     const watch = new MutationObserver(() => drawn.add(words(el).join()));
@@ -750,11 +752,38 @@ it.each<[string, () => Promise<never>]>([
     await expect.poll(() => page(el)).toBeNull();
     await flush(el, 6);
     expect(pay()).toBe("Pay €60.00");
-    bills.resolve();
-    await expect.poll(() => tableOrder(el).bills[0]!.recipient?.legalName).toBe("Beta SL");
+    bills.resolve([readAgain]);
+    await expect.poll(() => tableOrder(el).bills[0]).toBe(readAgain);
     await flush(el, 6);
     watch.disconnect();
     expect(pay()).toBe("Pay €60.00");
     expect([...drawn].filter((each) => each.includes("120.00"))).toEqual([]);
   },
 );
+
+it.each<[string, Partial<InvoiceChoice>, Partial<PartyBill>]>([
+  [
+    "another customer",
+    { invoiceType: "F1", recipient: beta, delivery: { medium: "receipt" } },
+    { invoiceType: "F1", recipient: beta, invoiceDelivery: { medium: "receipt" } },
+  ],
+  [
+    "another customer with no delivery named",
+    { invoiceType: "F1", recipient: beta },
+    { invoiceType: "F1", recipient: beta, invoiceDelivery: undefined },
+  ],
+  [
+    "a receipt",
+    { invoiceType: "F2", recipient: null },
+    { invoiceType: "F2", recipient: null, invoiceDelivery: undefined },
+  ],
+])("holds %s as saved, at €0.00, when the bills cannot be read again", async (_, choice, row) => {
+  const { el, api } = await openPaid({ bill: { ...free, invoiceDelivery: toEmail } });
+  await openPage(el);
+  vi.mocked(api.getPartyBills).mockRejectedValue(lostAnswer);
+  if (choice.invoiceType === "F1") emit(page(el)!, "invoice-recipient-confirm", choice);
+  else receiptOnPage(el)!.click();
+  await expect.poll(() => footBar(el)).toContain(t("table.reread_failed"));
+  expect(tableOrder(el).bills[0]).toMatchObject({ ...row, revision: 1, total: "0.00" });
+  expect([words(el), off(el)]).toEqual([PAIR, [false, false]]);
+});

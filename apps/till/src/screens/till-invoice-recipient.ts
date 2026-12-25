@@ -41,7 +41,8 @@ type InvoiceBill = (
   screen?: TillTableOrderScreen | undefined;
 };
 
-type BillChoice = InvoiceRecipientDetail | { invoiceType: "F2"; recipient: null };
+type BillChoice =
+  InvoiceRecipientDetail | { invoiceType: "F2"; recipient: null; delivery?: undefined };
 
 interface InvoiceRecipientOptions {
   api(): TillApi;
@@ -69,7 +70,7 @@ interface InvoiceRecipientOptions {
   orderParty(): TableParty | null;
   partyBillsRead(): number;
   loadPartyBills(): Promise<ReadBills>;
-  billMoved(orderId: string, from: number, to: number): void;
+  billSaved(orderId: string, from: number, saved: Partial<PartyBill> & { revision: number }): void;
   billChoiceEdit(orderId: string): BillEditExpected | null;
   billChoiceCurrent(expected: BillEditExpected): boolean;
   billChoiceMatches(expected: BillEditExpected): boolean;
@@ -357,13 +358,11 @@ export class TillInvoiceRecipient {
   ): Promise<void> {
     const bill = this.#bill;
     if (bill === undefined || this.#saving || bill.api !== this.options.api()) return;
-    const paidBill = this.#fromPay() ? undefined : bill.screen?.paidBill;
     const save = () => this.#saveBillChoice(bill, choice, complete, address);
-    await (paidBill ? paidBill.hold(bill.orderId, save) : save());
+    await (bill.screen?.paidBill?.hold(bill.orderId, save) ?? save());
   }
 
-  /** Away from Pay, resolves true when the save may have reached the box and the bill has yet to be
-   * read again. */
+  /** Away from Pay, true when the save may have reached the box and the bill must be read again. */
   async #saveBillChoice(
     bill: InvoiceBill,
     choice: BillChoice,
@@ -402,7 +401,10 @@ export class TillInvoiceRecipient {
       this.#rememberAddress(bill.orderId, address);
       const close = complete();
       // The choice changes no dish or amount, so what was read before it still adds up to the total.
-      this.options.billMoved(bill.orderId, bill.revision, saved.revision);
+      // Pay reads the bill again itself, and stays on what it last read when that fails.
+      const { delivery: invoiceDelivery, ...kept } = choice;
+      const now = { ...kept, invoiceDelivery, revision: saved.revision };
+      if (pay === undefined) this.options.billSaved(bill.orderId, bill.revision, now);
       bill.revision = saved.revision;
       bill.full = choice.invoiceType === "F1";
       this.#setOpen(!close);
