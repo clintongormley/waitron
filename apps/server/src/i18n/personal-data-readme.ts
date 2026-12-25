@@ -762,105 +762,61 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
   },
 };
 
-/** The invoice-customer download's own lines; the shared ones come from `PERSONAL_DATA_README_WORDS`. */
+/** The lines about full invoices in the copy made for the visits ticked in Find a customer. */
 export interface InvoiceCustomerReadmeWords {
-  readonly holds: string;
   readonly use: string;
   readonly pdfs: string;
-  readonly notFound: string;
   readonly origin: string;
   readonly taxRecord: string;
-  readonly email: string;
-  readonly kept: readonly string[];
+  readonly kept: string;
 }
 
 const catalanInvoiceCustomer: InvoiceCustomerReadmeWords = {
-  holds:
-    "les factures completes que el local va emetre al teu NIF: de cadascuna, el número, quan es va emetre, el nom, el NIF, el país i l’adreça que hi consten, el total, la còpia en PDF d’aquesta descàrrega, si el servidor Waitron del local en guarda un registre fiscal, i totes les adreces de correu a les quals es va enviar o es va intentar enviar, amb quan es va demanar l’enviament, si va sortir i quan, i el resultat registrat de cada intent i quan.",
   use: "Es guarda perquè una factura ha d’identificar el destinatari i el local ha de conservar una còpia de cada factura que emet.",
   pdfs: "una còpia en PDF de cadascuna d’aquestes factures, marcada com a còpia.",
-  notFound:
-    "Aquesta còpia conté les teves factures completes i un registre de cada intent d’enviar-les per correu. El servidor Waitron del local també guarda les dades que el personal va escriure per a una factura en el mateix compte i en els registres d’impressió; demana-les al local. Qualsevol altra dada teva que tingui el local, com una reserva o una factura que vas enviar al local, no és en aquesta còpia; demana-la al local.",
   origin:
     "El personal del local va introduir el teu nom, el teu NIF i la teva adreça quan vas demanar una factura completa; la resta es va registrar en emetre i enviar cada factura.",
   taxRecord:
     'De cada factura marcada amb "taxRecord": true a invoices.json, el servidor Waitron del local guarda un registre fiscal que envia a l’administració tributària (a Espanya, l’Agencia Tributaria); aquest registre conté el teu nom i el teu NIF, no la teva adreça.',
-  email:
-    "Les factures que se’t van enviar per correu surten a través del servei de correu que va configurar el local.",
-  kept: [
-    "Res del servidor Waitron del local no esborra ni canvia una factura emesa: el servidor no ho permet.",
-    "Res del servidor Waitron del local no esborra el registre de l’enviament d’una factura per correu.",
-  ],
+  kept: "Res del servidor Waitron del local no esborra ni canvia una factura emesa: el servidor no ho permet.",
 };
 
 export const INVOICE_CUSTOMER_README_WORDS: Record<OutputLanguage, InvoiceCustomerReadmeWords> = {
   en: {
-    holds:
-      "the full invoices the venue issued to your tax number: for each one, its number, when it was issued, the name, tax number, country and address on it, its total, the PDF copy in this download, whether the box keeps a tax record of it, and every address the box emailed it to or tried to, with when the email was asked for, whether it went and when, and the result recorded for each attempt and when.",
     use: "Kept because an invoice must name its customer and the venue must keep a copy of each invoice it issues.",
     pdfs: "a copy of each of those invoices as a PDF, marked as a copy.",
-    notFound:
-      "This copy holds your full invoices and a record of every attempt to email them. The box also keeps the details staff typed for an invoice on the bill itself and in printer records; ask the venue for those. Anything else the venue holds about you, such as a booking or an invoice you sent the venue, is not in this copy; ask the venue for it.",
     origin:
       "Staff at the venue entered your name, tax number and address when you asked for a full invoice; the rest was recorded as each invoice was issued and sent.",
     taxRecord:
       'For each invoice marked "taxRecord": true in invoices.json, the box keeps a tax record that it sends to the tax authority (in Spain, the Agencia Tributaria); that record holds your name and tax number, not your address.',
-    email: "Invoices emailed to you are sent through the email service the venue set up.",
-    kept: [
-      "Nothing in the box deletes or changes an issued invoice: the box refuses to.",
-      "Nothing in the box deletes the record of an invoice email.",
-    ],
+    kept: "Nothing in the box deletes or changes an issued invoice: the box refuses to.",
   },
   "gl-ES": {
-    holds:
-      "as facturas completas que o local emitiu co teu NIF. Para cada unha figuran o número, cando se emitiu, o nome, o NIF, o país e o enderezo que constan nela, o total, a copia en PDF desta descarga, se o servidor garda un rexistro fiscal dela e todos os enderezos de correo aos que a enviou ou tentou enviala. Indica cando se pediu o envío, se se enviou e cando, e o resultado e a hora de cada intento.",
     use: "O local conserva estes datos porque a factura debe identificar o cliente e o local debe gardar unha copia de cada factura que emite.",
     pdfs: "unha copia en PDF de cada unha desas facturas, marcada como copia.",
-    notFound:
-      "Esta copia contén as túas facturas completas e o rexistro de cada intento de envialas por correo. O servidor tamén garda os datos que o persoal introduciu para a factura na propia conta e nos rexistros de impresión. Pídellos ao local. Esta copia non inclúe outros datos que o local teña sobre ti, como unha reserva ou unha factura que lle enviaches. Pídellos ao local.",
     origin:
       "O persoal do local introduciu o teu nome, NIF e enderezo cando pediches unha factura completa. O resto rexistrouse ao emitir e enviar cada factura.",
     taxRecord:
       'Por cada factura marcada con "taxRecord": true en invoices.json, o servidor garda un rexistro fiscal que envía á autoridade tributaria (en España, a Axencia Tributaria). O rexistro inclúe o teu nome e NIF, pero non o teu enderezo.',
-    email:
-      "As facturas que recibes por correo envíanse a través do servizo de correo que configurou o local.",
-    kept: [
-      "O servidor rexeita eliminar ou modificar unha factura emitida.",
-      "O servidor non elimina o rexistro do envío dunha factura por correo.",
-    ],
+    kept: "O servidor rexeita eliminar ou modificar unha factura emitida.",
   },
   es: {
-    holds:
-      "las facturas completas que el local emitió a tu NIF: de cada una, su número, cuándo se emitió, el nombre, el NIF, el país y la dirección que lleva, su total, la copia en PDF de esta descarga, si el servidor Waitron del local guarda un registro fiscal de ella, y todas las direcciones de correo a las que se envió o se intentó enviar, con cuándo se pidió el envío, si salió y cuándo, y el resultado registrado de cada intento y cuándo.",
     use: "Se guarda porque una factura debe identificar a su destinatario y el local debe conservar una copia de cada factura que emite.",
     pdfs: "una copia en PDF de cada una de esas facturas, marcada como copia.",
-    notFound:
-      "Esta copia contiene tus facturas completas y un registro de cada intento de enviarlas por correo. El servidor Waitron del local también guarda los datos que el personal escribió para una factura en la propia cuenta y en los registros de impresión; pídeselos al local. Cualquier otro dato tuyo que tenga el local, como una reserva o una factura que enviaste al local, no está en esta copia; pídeselo al local.",
     origin:
       "El personal del local introdujo tu nombre, tu NIF y tu dirección cuando pediste una factura completa; el resto se registró al emitir y enviar cada factura.",
     taxRecord:
       'De cada factura marcada con "taxRecord": true en invoices.json, el servidor Waitron del local guarda un registro fiscal que envía a la administración tributaria (en España, la Agencia Tributaria); ese registro contiene tu nombre y tu NIF, no tu dirección.',
-    email:
-      "Las facturas que se te enviaron por correo salen a través del servicio de correo que configuró el local.",
-    kept: [
-      "Nada en el servidor Waitron del local borra ni cambia una factura emitida: el servidor no lo permite.",
-      "Nada en el servidor Waitron del local borra el registro del envío de una factura por correo.",
-    ],
+    kept: "Nada en el servidor Waitron del local borra ni cambia una factura emitida: el servidor no lo permite.",
   },
   "ca-ES": catalanInvoiceCustomer,
   "ca-ES-valencia": {
     ...catalanInvoiceCustomer,
-    holds:
-      "les factures completes que el local va emetre al teu NIF: de cada una, el número, quan es va emetre, el nom, el NIF, el país i l’adreça que hi consten, el total, la còpia en PDF d’esta descàrrega, si el servidor Waitron del local en guarda un registre fiscal, i totes les adreces de correu a les quals es va enviar o es va intentar enviar, amb quan es va demanar l’enviament, si va eixir i quan, i el resultat registrat de cada intent i quan.",
     pdfs: "una còpia en PDF de cada una d’estes factures, marcada com a còpia.",
-    notFound:
-      "Esta còpia conté les teues factures completes i un registre de cada intent d’enviar-les per correu. El servidor Waitron del local també guarda les dades que el personal va escriure per a una factura en el mateix compte i en els registres d’impressió; demana-les al local. Qualsevol altra dada teua que tinga el local, com una reserva o una factura que vas enviar al local, no és en esta còpia; demana-la al local.",
     origin:
       "El personal del local va introduir el teu nom, el teu NIF i la teua adreça quan vas demanar una factura completa; la resta es va registrar en emetre i enviar cada factura.",
     taxRecord:
       'De cada factura marcada amb "taxRecord": true en invoices.json, el servidor Waitron del local guarda un registre fiscal que envia a l’administració tributària (a Espanya, l’Agencia Tributaria); este registre conté el teu nom i el teu NIF, no la teua adreça.',
-    email:
-      "Les factures que se’t van enviar per correu ixen a través del servici de correu que va configurar el local.",
   },
 };
 

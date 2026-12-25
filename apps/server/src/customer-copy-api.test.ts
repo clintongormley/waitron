@@ -13,11 +13,7 @@ import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/perso
 import { payments } from "@waitron/payments";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { bookingAdvanceServices } from "./booking-advance.js";
-import { MOST_COPIED } from "./customer-copy-api.js";
-import {
-  mountInvoiceCustomerDataApi,
-  type InvoiceCustomerDataDeps,
-} from "./invoice-customer-data-api.js";
+import { MOST_COPIED, mountCustomerCopyApi, type CustomerCopyDeps } from "./customer-copy-api.js";
 import { ALL_MODULE_PERMISSIONS, ALL_MODULES } from "./modules.js";
 import { ACME, issueBookingPayment, venueToday } from "./testing/booked-party.js";
 import { inTx, seatedWith } from "./testing/bill-venue.js";
@@ -40,9 +36,9 @@ beforeEach(async () => {
   venue = await provisionOrderVenue(suite.db, { printReceipts: true });
 });
 
-function ask(body: unknown, cookie?: string, patch: Partial<InvoiceCustomerDataDeps> = {}) {
+function ask(body: unknown, cookie?: string, patch: Partial<CustomerCopyDeps> = {}) {
   const app = new Hono();
-  mountInvoiceCustomerDataApi(
+  mountCustomerCopyApi(
     app,
     {
       db: suite.db,

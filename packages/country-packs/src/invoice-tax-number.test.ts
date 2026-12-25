@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { invoiceTaxIdForSearch, normaliseInvoiceTaxId } from "./invoice-tax-number.js";
+import { normaliseInvoiceTaxId } from "./invoice-tax-number.js";
 
 const SPELLINGS: [string, string][] = [
   ["es 12345678z", "12345678Z"],
@@ -23,32 +23,6 @@ const SPELLINGS: [string, string][] = [
   ["es 1234567l", "01234567L"],
   ["12345678Z" + " ".repeat(55), "12345678Z"],
 ];
-
-const REFUSE: [string, string][] = [
-  ["empty", ""],
-  ["only spaces", "   "],
-  ["only the prefix", "ES"],
-  ["65 characters", "12345678Z" + " ".repeat(56)],
-  ["a letter outside A-Z", "12345678\u00d1"],
-  ["a slash", "1234/5678Z"],
-  ["21 letters", "A".repeat(21)],
-  ["a long s", "e\u017f12345678z"],
-  ["a dotless i", "\u0131234"],
-  ["two ES prefixes", "ESES12345678Z"],
-  ["a missing check letter", "12345678"],
-  ["20 letters", "A".repeat(20)],
-  ["a wrong check digit", "B12345678"],
-];
-
-describe("invoiceTaxIdForSearch", () => {
-  it.each(SPELLINGS)("looks up %j as %j", (typed, expected) => {
-    expect(invoiceTaxIdForSearch(typed)).toBe(expected);
-  });
-
-  it.each(REFUSE)("refuses %s", (_label, typed) => {
-    expect(invoiceTaxIdForSearch(typed)).toBeUndefined();
-  });
-});
 
 describe("normaliseInvoiceTaxId", () => {
   it.each([

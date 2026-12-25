@@ -1,6 +1,7 @@
 import { setImmediate as nextTurn } from "node:timers/promises";
 import type { Hono } from "hono";
-import { readTaxpayer } from "@waitron/db";
+import { readTaxpayer, type Database } from "@waitron/db";
+import type { FiscalBackend } from "@waitron/fiscal";
 import { authorizeManager } from "@waitron/identity";
 import { jsonFile, type BookingAdvanceServices, type WaitronModule } from "@waitron/module";
 import { readPrivacyContact } from "@waitron/provisioning";
@@ -10,16 +11,27 @@ import { AppError, isUuid, resolveActiveLocale } from "@waitron/shared";
 import { readCustomerCopy } from "./customer-copy.js";
 import { archiveFileName, zipArchiveInTurns } from "./download-archive.js";
 import { outputLanguage } from "./i18n/output-language.js";
-import type { InvoiceCustomerDataDeps } from "./invoice-customer-data-api.js";
-import { buildInvoiceCustomerFiles } from "./invoice-customer-data.js";
-import { readReceiptEmailDocument } from "./invoice-document.js";
+import {
+  buildInvoiceCustomerFiles,
+  type InvoiceCustomerFilesDeps,
+} from "./invoice-customer-data.js";
 import type { Logger } from "./logger.js";
 import { enabledCustomerBookings } from "./modules.js";
 import { withPersonalDataErrors } from "./personal-data-export-api.js";
 import { customerCopyReadme } from "./personal-data-readme.js";
+import type { TradingContext } from "./trading-context.js";
 import { knownZone } from "./venue-time-zone.js";
 
-export interface CustomerCopyDeps extends Omit<InvoiceCustomerDataDeps, "visits"> {
+export interface CustomerCopyDeps {
+  db: Database;
+  backend: FiscalBackend;
+  tradingContext: TradingContext;
+  venueLocale: string;
+  now?: () => Date;
+  render?: InvoiceCustomerFilesDeps["render"];
+  readDocument?: InvoiceCustomerFilesDeps["readDocument"];
+  /** Read per request; true refuses the copy. */
+  onMirror: () => boolean;
   /** What Find a customer reads bookings with. */
   visits: {
     modules: readonly WaitronModule[];
@@ -76,8 +88,7 @@ export function mountCustomerCopyApi(app: Hono, deps: CustomerCopyDeps, log: Log
       const { copy, timeZone } = read;
       await nextTurn();
       const built = await buildInvoiceCustomerFiles(
-        { ...deps, log, readDocument: deps.readDocument ?? readReceiptEmailDocument },
-        undefined,
+        { ...deps, log },
         copy.sales,
         copy.isTheirEmail,
       );

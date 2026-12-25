@@ -293,7 +293,7 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.replace.send": "Envía a substitución",
   "fiscal_filing.put_right.replace.send_full": "Envía a substitución",
   "fiscal_filing.put_right.replace.issued":
-    "Emitiuse a substitución. Para imprimir o orixinal, ábrea en «Busca unha conta ou tícket» nun punto de venda. As impresións posteriores son copias.",
+    "Emitiuse a substitución. Para imprimir o orixinal, ábrea en «Busca unha conta» nun punto de venda. As impresións posteriores son copias.",
   "fiscal_filing.put_right.replace.issued_emailed":
     "Emitiuse a substitución. Estase a enviar ao cliente por correo electrónico.",
   "fiscal_filing.put_right.replace.issued_emailed_full":
@@ -303,7 +303,7 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.replace.issued_printed_full":
     "Emitiuse a factura rectificativa e enviouse á impresora.",
   "fiscal_filing.put_right.replace.issued_not_emailed":
-    "Emitiuse a substitución, pero non se enviou por correo electrónico. Podes imprimila ou enviala desde «Busca unha conta ou tícket» nun punto de venda.",
+    "Emitiuse a substitución, pero non se enviou por correo electrónico. Podes imprimila ou enviala desde «Busca unha conta» nun punto de venda.",
   "fiscal_filing.put_right.none.not-yet":
     "Waitron aínda non pode corrixir este caso. O caso segue aberto.",
   "fiscal_filing.put_right.none.full-invoice":

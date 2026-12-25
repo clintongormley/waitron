@@ -9,7 +9,6 @@ import { eq } from "drizzle-orm";
 import {
   INVOICE_CUSTOMER_FILE,
   buildInvoiceCustomerFiles,
-  findInvoiceCustomerSales,
   type InvoiceCustomerFilesDeps,
 } from "./invoice-customer-data.js";
 import {
@@ -21,6 +20,7 @@ import {
 import type { Logger } from "./logger.js";
 import {
   expectedJordiFile,
+  invoicesOf,
   provisionInvoiceCustomerVenue,
   type InvoiceCustomerVenue,
 } from "./testing/invoice-customer-fixture.js";
@@ -37,10 +37,7 @@ const suite = useVenueDb({
 
 const STUB_PDF = new TextEncoder().encode("%PDF-stub");
 const quiet: Logger = () => {};
-
-function jordi() {
-  return suite.db.withWriteLock(() => findInvoiceCustomerSales(suite.db, "12345678Z"));
-}
+const everyEmail = () => true;
 
 function deps(overrides: Partial<InvoiceCustomerFilesDeps> = {}): InvoiceCustomerFilesDeps {
   return {
@@ -54,7 +51,11 @@ function deps(overrides: Partial<InvoiceCustomerFilesDeps> = {}): InvoiceCustome
 }
 
 async function build(overrides: Partial<InvoiceCustomerFilesDeps> = {}) {
-  return buildInvoiceCustomerFiles(deps(overrides), "12345678Z", await jordi());
+  return buildInvoiceCustomerFiles(
+    deps(overrides),
+    await invoicesOf(suite.db, "12345678Z"),
+    everyEmail,
+  );
 }
 
 function invoicesText(files: readonly { name: string; content: string | Uint8Array }[]): string {
@@ -107,11 +108,6 @@ describe("buildInvoiceCustomerFiles", () => {
     expect(built.anyTaxRecord).toBe(expected.invoices.some((invoice) => invoice.taxRecord));
   });
 
-  it("writes the tax number it is given as invoices.json's own, without normalising it again", async () => {
-    const built = await buildInvoiceCustomerFiles(deps(), "ES12345678Z", await jordi());
-    expect((JSON.parse(invoicesText(built.files)) as { taxId: string }).taxId).toBe("ES12345678Z");
-  });
-
   it("keeps a late report that an email went, beside the attempt's own state", async () => {
     // The company's invoice, so Jordi's exact file in the other cases is untouched.
     const { p1 } = fixture.sales;
@@ -145,10 +141,8 @@ describe("buildInvoiceCustomerFiles", () => {
       .from(invoiceDeliveries)
       .where(eq(invoiceDeliveries.id, late.id));
 
-    const sales = await suite.db.withWriteLock(() =>
-      findInvoiceCustomerSales(suite.db, "B76543214"),
-    );
-    const built = await buildInvoiceCustomerFiles(deps(), "B76543214", sales);
+    const sales = await invoicesOf(suite.db, "B76543214");
+    const built = await buildInvoiceCustomerFiles(deps(), sales, everyEmail);
     const file = JSON.parse(invoicesText(built.files)) as {
       invoices: { emails: { to: string }[] }[];
     };

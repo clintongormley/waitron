@@ -201,22 +201,32 @@ keeps no list of these requests, so note the request and your answer in the venu
 For the one-month answer time and the venue's other duties, see
 [Data protection](data-protection.md#who-does-what).
 
-## Download an invoice customer's data {#invoice-customer-data}
+## Copy a customer's data {#invoice-customer-data}
 
-When a customer asks what the venue holds about them, an admin can find their full invoices by
-identifier and download them. On **Orders**, press **Find an invoice customer**. Enter the customer's
-NIF, NIE or CIF in the first field, keep **Spanish tax ID**, and press **Find**. Letter case, spaces,
-dots, hyphens and an ES at the start make no difference for that search. For another document, choose
-its type and issuing country, and enter the number in the first field exactly as recorded, including
-spaces and letter case. The window lists the full invoices that match your search. If you have
-access to **Invoices**, open a result in a new tab to keep the search open. Press **Download their
-data** to get a ZIP with a PDF copy of each invoice, an `invoices.json` file with the name, tax
-number, document type and issuing country when present, address on each and every address the box emailed it to or tried to, and a
-`README.txt` in the venue's language. Managers do not see this action. A booking holds no
-tax number, so this search does not find bookings; it does find the full invoice for a payment
-recorded against a booking, as it finds any other full invoice. Waitron keeps no list of these requests, so
-note the request and your answer in the venue's own records. For the one-month answer time and the
-venue's other duties, see [Data protection](data-protection.md#who-does-what).
+When a customer asks what the venue holds about them, an admin can download a copy. Open
+[Find a customer](sales.md#find-a-customer) and choose **Copy a customer's data…** from the **⋮** menu
+beside the title. Search for the person and tick their visits. You can search again, for example by
+another phone number or by their company's name: the visits you ticked stay ticked, and the bar counts
+them all, up to 500. Tick only visits of the person who asked, then press **Download ZIP**.
+
+The ZIP holds:
+
+- `customer.json`: their bookings with the staff notes and payments, their orders, their online
+  payments, and the receipts the box emailed them or tried to.
+- `invoices.json`: the name, tax number and address on each of their full invoices, and each email to
+  their own addresses. A document other than a Spanish tax ID also has its type and issuing country.
+- A PDF copy of each full invoice, and of each receipt that was emailed to them.
+- `README.txt`, in the venue's language, which explains the files to the customer.
+
+A file with nothing to hold is left out. When a visit also names somebody else, such as another
+person who paid part of the bill, the copy leaves out that person's details, payments, receipts and
+invoices. If no ticked visit names one person alone, Waitron cannot tell whose copy it is and makes
+none. The copy also leaves out visits you did not tick, details typed for an invoice on the bill itself, and
+printer records.
+
+Managers do not see this action. Waitron keeps no list of these requests, so note the request and
+your answer in the venue's own records. For the one-month answer time and the venue's other duties,
+see [Data protection](data-protection.md#who-does-what).
 
 ## Choose a staff role’s colour {#staff-role-colour}
 

@@ -17,6 +17,16 @@ const mostCopied = 500;
  * for, as one person can be there under a phone number and under a company's name. */
 export class CustomerCopy implements ReactiveController {
   static readonly styles = css`
+    .heading {
+      container-type: inline-size;
+    }
+    /* Straight above the rows' own ⋮, which has its cell's padding and border at its end. The
+       table changes to phone rows at the same width of its own. */
+    @container (width > 48rem) {
+      .heading > wt-row-actions {
+        margin-inline-end: calc(var(--wt-space-3) + var(--wt-field-line-width));
+      }
+    }
     .refusal {
       display: grid;
       justify-items: start;

@@ -13,6 +13,7 @@ import {
   seriesId as brandSeriesId,
   workingOrderId as brandWorkingOrderId,
 } from "@waitron/shared";
+import { readInvoiceCustomerSales } from "../invoice-customer-data.js";
 import { inTx } from "./bill-venue.js";
 import { parked, provisionOrderVenue, type OrderVenue } from "./order-venue.js";
 
@@ -237,6 +238,20 @@ export async function provisionInvoiceCustomerVenue(
   return { venue, fullSeriesId, sales: { j1, p1, j2, a1, c1, j3, s1 }, people };
 }
 
+/** The full invoices stored under exactly `taxId`. */
+export async function invoicesOf(db: Database, taxId: string) {
+  return db.withWriteLock(async () => {
+    const rows = await db
+      .select({ id: sales.id })
+      .from(sales)
+      .where(eq(sales.counterpartyTaxId, taxId));
+    return readInvoiceCustomerSales(
+      db,
+      rows.map(({ id }) => id),
+    );
+  });
+}
+
 /**
  * Plan decision 8's `invoices.json` for Jordi (12345678Z): j1, j2, j3 with what this fixture
  * wrote, the times and the tax-record flag read back from the database.
@@ -267,7 +282,6 @@ export async function expectedJordiFile(fixture: InvoiceCustomerVenue) {
   const { j1, j2, j3 } = fixture.sales;
   const [one, two, three] = [await stored(j1), await stored(j2), await stored(j3)];
   return {
-    taxId: "12345678Z",
     invoices: [
       {
         invoice: "FF/1",

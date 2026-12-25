@@ -140,7 +140,7 @@ by the answers):
   [curated list](../compliance/2026-11-06-adviser-questions.md#for-the-privacy-specialist).
 - **A swap in the download carries no shift** (S2b decision 8), kept by the watcher 2026-11-24, not asked: approving a
   swap moves no shift, so the shift stays its giver's and the taker's copy shows the swap with no time.
-- **Measure the working-time, actions and adjustments parts, and the invoice customer's download,
+- **Measure the working-time, actions and adjustments parts, and the copy of a customer's data,
   on a box.** The PDF renders on the thread that serves sales, which is why the box's figure
   matters. Measure the working-time read and PDF on a box.
   The actions part (S2c) reads in write-lock turns of its own while the files are built, after the
@@ -151,17 +151,17 @@ by the answers):
   against a venue with a long history.
   The adjustments part (S2d) reads in the first turn. Measure that read and the whole first turn
   on a box.
-  The invoice customer's search and download (S3) read in a search turn, a first turn and one turn
-  per invoice. Repeat the S3 plan's decision 7 measurements on a box, against its stop rules, with
-  the ZIP's size and the whole download's time.
+  The copy of a customer's data (A2374) reads what the ticked visits hold in one read transaction, then
+  takes one write-lock turn per invoice or receipt. Repeat the S3 plan's decision 7 measurements on
+  a box, against its stop rules, with the ZIP's size and the whole download's time.
 - **Reduce the first snapshot turn's cost for a person heavy in two histories.** The
   [S2d plan](https://github.com/clintongormley/waitron/blob/eca67e9dcd4b89ccc3aecb0bdb946eda5f8a4aba/docs/superpowers/plans/2026-10-25-a980-s2d-line-voids.md#decisions-this-plan-makes-that-the-spec-does-not),
   decision 13, sets a 250 ms median stop rule for its Mac fixture with heavy working-time and
   adjustments histories.
   Options: give a module's part write-lock turns of its own, as the actions part has, or narrow the
   working-time read further.
-- **What the box keeps with a tax number outside issued sales is not in the invoice customer's
-  download** (S3 decision 19): the customer typed for a full invoice on a bill
+- **What the box keeps with a tax number outside issued sales is not in the copy of a customer's
+  data** (S3 decision 19): the customer typed for a full invoice on a bill
   (`working_orders.recipient_tax_id`, `recipient_legal_name`, `recipient_address` and
   `recipient_country_code`), with the email address staged for it (`working_orders.invoice_delivery`),
   kept while the bill's choice is a full invoice, whether or not one was issued from it; and the
@@ -181,12 +181,11 @@ by the answers):
   receipt, and a give-back keeps the address its corrective full invoice was to go to in
   `invoice_corrections.delivery`, never cleared, even when nothing was sent; the tax-identifier-only customer lookup cannot find that address. Include it when
   deciding how this existing download gap is handled, without adding an email search or retention policy in A739.
-- **A supplier found by tax number is not in the invoice customer's download.** A purchase invoice
+- **A supplier found by tax number is not in the copy of a customer's data.** A purchase invoice
   from a supplier who is a sole trader carries that person's name and tax number
   (`purchase_invoices.supplier_tax_id`, `packages/db/src/schema/purchase-invoices.ts`; design
-  §2.2), and the S3 search reads only issued sales. The README tells the customer that anything
-  else the venue holds, such as an invoice they sent the venue, is not in the copy and to ask the
-  venue for it. Ask the owner whether a supplier's request gets a download of its own when that work
+  §2.2), and the copy reads only the visits ticked in Find a customer. Its README says that it covers
+  only those visits, and does not name supplier invoices. Ask the owner whether a supplier's request gets a download of its own when that work
   starts.
 - **S3's defaults are kept as built** (by the watcher 2026-11-24, not asked: the best guess now, and a
   specialist confirms). The README is in the venue's language, not the newest invoice's (decision 10); nothing

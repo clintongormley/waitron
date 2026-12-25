@@ -3,13 +3,14 @@ import { ALL_MODULES } from "@waitron/composition";
 import type { Database } from "@waitron/db";
 import { personalDataParts } from "@waitron/module";
 import {
+  CUSTOMER_COPY_README_WORDS,
   INVOICE_CUSTOMER_README_WORDS,
   PERSONAL_DATA_README_WORDS,
 } from "./i18n/personal-data-readme.js";
 import {
-  invoiceCustomerReadme,
+  customerCopyReadme,
   personalDataReadme,
-  type InvoiceCustomerReadmeInput,
+  type CustomerCopyReadmeInput,
   type PersonalDataReadmeInput,
 } from "./personal-data-readme.js";
 import { personalDataServerParts } from "./personal-data-export-api.js";
@@ -515,43 +516,52 @@ ${ASK}
   });
 });
 
-const jordi: InvoiceCustomerReadmeInput = {
+const jordi: CustomerCopyReadmeInput = {
   language: "en",
   venue: "Example Bar S.L.",
   customer: "Jordi Puig",
   date: "2026-10-26",
   privacyNoticeUrl: "https://examplebar.example/privacy",
+  files: ["customer.json", "invoices.json", "invoices/FF-1.pdf", "receipts/S-1.pdf"],
+  anyStaffNotes: true,
   anyTaxRecord: true,
   anyEmail: true,
+  leftOut: true,
 };
 
 const INVOICE_TAX_RECORD =
   '- For each invoice marked "taxRecord": true in invoices.json, the box keeps a tax record that it sends to the tax authority (in Spain, the Agencia Tributaria); that record holds your name and tax number, not your address.';
-const INVOICE_EMAIL =
-  "- Invoices emailed to you are sent through the email service the venue set up.";
+const COPY_EMAIL =
+  "- Receipts and invoices emailed to you are sent through the email service the venue set up.";
+const NEVER_CHANGED =
+  "- Nothing in the box deletes or changes an issued invoice: the box refuses to.";
 
-describe("invoiceCustomerReadme", () => {
+describe("customerCopyReadme", () => {
   it("writes every section in English", () => {
-    expect(invoiceCustomerReadme(jordi)).toBe(`Your data held by Example Bar S.L.
+    expect(customerCopyReadme(jordi)).toBe(`Your data held by Example Bar S.L.
 Prepared for Jordi Puig on 2026-10-26.
 
 What each file holds
-- invoices.json: the full invoices the venue issued to your tax number: for each one, its number, when it was issued, the name, tax number, country and address on it, its total, the PDF copy in this download, whether the box keeps a tax record of it, and every address the box emailed it to or tried to, with when the email was asked for, whether it went and when, and the result recorded for each attempt and when. Kept because an invoice must name its customer and the venue must keep a copy of each invoice it issues.
+- customer.json: your bookings with their payments, your orders, your online payments, and the receipts the box emailed you or tried to, with the name, phone and email held on each. The staffNotes field holds the notes staff wrote on the booking.
+- receipts/: a copy of each receipt that was emailed to you, as a PDF marked as a copy.
+- invoices.json: your full invoices: for each one, its number, when it was issued, the name, tax number, country and address on it, its total, the name of its PDF, whether the box keeps a tax record of it, and each time the box emailed it to an address of yours or tried to. Kept because an invoice must name its customer and the venue must keep a copy of each invoice it issues.
 - invoices/: a copy of each of those invoices as a PDF, marked as a copy.
 ${MACHINE}
-This copy holds your full invoices and a record of every attempt to email them. The box also keeps the details staff typed for an invoice on the bill itself and in printer records; ask the venue for those. Anything else the venue holds about you, such as a booking or an invoice you sent the venue, is not in this copy; ask the venue for it.
+This copy covers only the visits the venue selected. It leaves out details staff typed for an invoice on the bill itself, and printer records; ask the venue for those.
+Some of these visits also name somebody else. This copy leaves out the details, payments, receipts and invoices that are not recorded as yours.
 
 Where it came from
+The venue recorded these details when it took the booking or order, took the payment or sent the receipt.
 Staff at the venue entered your name, tax number and address when you asked for a full invoice; the rest was recorded as each invoice was issued and sent.
 
 Who else receives it
 ${BACKUP}
 ${INVOICE_TAX_RECORD}
-${INVOICE_EMAIL}
+${COPY_EMAIL}
 
 How long it is kept
-- Nothing in the box deletes or changes an issued invoice: the box refuses to.
-- Nothing in the box deletes the record of an invoice email.
+${NEVER_CHANGED}
+- Nothing in the box deletes the record of a receipt or invoice email.
 ${DECIDES}
 
 ${RIGHTS}
@@ -559,72 +569,36 @@ ${ASK}
 `);
   });
 
-  it("writes every section in Spanish from the Spanish words", () => {
-    const w = PERSONAL_DATA_README_WORDS.es;
-    const own = INVOICE_CUSTOMER_README_WORDS.es;
-    const venue = "Example Bar S.L.";
-    const lines = [
-      w.title.replace("{venue}", () => venue),
-      w.prepared.replace("{name}", () => "Jordi Puig").replace("{date}", () => "2026-10-26"),
-      "",
-      w.filesHeading,
-      `- invoices.json: ${own.holds} ${own.use}`,
-      `- invoices/: ${own.pdfs}`,
-      w.machineReadable,
-      own.notFound,
-      "",
-      w.originHeading,
-      own.origin,
-      "",
-      w.sentToHeading,
-      `- ${w.backup}`,
-      `- ${own.taxRecord}`,
-      `- ${own.email}`,
-      "",
-      w.keptHeading,
-      ...own.kept.map((s) => `- ${s}`),
-      `- ${w.decides}`,
-      "",
-      w.rightsHeading,
-      w.rights,
-      `${w.ask.replace("{venue}", () => venue)} ${w.notice.replace("{url}", () => "https://examplebar.example/privacy")}`,
-    ];
-    expect(own.kept).toHaveLength(2);
-    expect(invoiceCustomerReadme({ ...jordi, language: "es" })).toBe(`${lines.join("\n")}\n`);
-  });
-
   it("leaves out the tax-record and email lines when no invoice has either", () => {
     for (const language of ["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"] as const) {
-      const own = INVOICE_CUSTOMER_README_WORDS[language];
-      const lines = invoiceCustomerReadme({
+      const w = PERSONAL_DATA_README_WORDS[language];
+      const lines = customerCopyReadme({
         ...jordi,
         language,
         anyTaxRecord: false,
         anyEmail: false,
       }).split("\n");
-      const sentTo = lines.indexOf(PERSONAL_DATA_README_WORDS[language].sentToHeading);
-      expect(lines.slice(sentTo, sentTo + 3)).toEqual([
-        PERSONAL_DATA_README_WORDS[language].sentToHeading,
-        `- ${PERSONAL_DATA_README_WORDS[language].backup}`,
-        "",
-      ]);
-      expect(lines).not.toContain(`- ${own.taxRecord}`);
-      expect(lines).not.toContain(`- ${own.email}`);
+      const sentTo = lines.indexOf(w.sentToHeading);
+      expect(lines.slice(sentTo, sentTo + 3)).toEqual([w.sentToHeading, `- ${w.backup}`, ""]);
+      expect(lines).not.toContain(`- ${INVOICE_CUSTOMER_README_WORDS[language].taxRecord}`);
+      expect(lines).not.toContain(`- ${CUSTOMER_COPY_README_WORDS[language].email}`);
     }
   });
 
-  it("prints only the tax-record line when no invoice was emailed", () => {
-    const text = invoiceCustomerReadme({ ...jordi, anyEmail: false });
-    expect(text).toContain(`${BACKUP}\n${INVOICE_TAX_RECORD}\n\nHow long it is kept`);
+  it("prints only the tax-record line when nothing was emailed", () => {
+    const text = customerCopyReadme({ ...jordi, anyEmail: false });
+    expect(text).toContain(
+      `${BACKUP}\n${INVOICE_TAX_RECORD}\n\nHow long it is kept\n${NEVER_CHANGED}\n${DECIDES}`,
+    );
   });
 
   it("prints only the email line when no invoice has a tax record", () => {
-    const text = invoiceCustomerReadme({ ...jordi, anyTaxRecord: false });
-    expect(text).toContain(`${BACKUP}\n${INVOICE_EMAIL}\n\nHow long it is kept`);
+    const text = customerCopyReadme({ ...jordi, anyTaxRecord: false });
+    expect(text).toContain(`${BACKUP}\n${COPY_EMAIL}\n\nHow long it is kept`);
   });
 
   it("puts the venue and customer in literally, replacement patterns included", () => {
-    const lines = invoiceCustomerReadme({
+    const lines = customerCopyReadme({
       ...jordi,
       venue: "Bar $& $1 S.L.",
       customer: "Jordi $& Puig",
@@ -637,22 +611,13 @@ ${ASK}
   });
 
   it("names the venue generically and ends at the ask line with no name and no notice", () => {
-    const lines = invoiceCustomerReadme({
+    const lines = customerCopyReadme({
       ...jordi,
       privacyNoticeUrl: undefined,
       venue: null,
     }).split("\n");
     expect(lines[0]).toBe("Your data held by the venue");
     expect(lines.at(-2)).toBe("Contact the venue to ask.");
-  });
-
-  it("has the same words in both languages", () => {
-    expect(Object.keys(INVOICE_CUSTOMER_README_WORDS.es).sort()).toEqual(
-      Object.keys(INVOICE_CUSTOMER_README_WORDS.en).sort(),
-    );
-    expect(INVOICE_CUSTOMER_README_WORDS.es.kept).toHaveLength(
-      INVOICE_CUSTOMER_README_WORDS.en.kept.length,
-    );
   });
 });
 
@@ -669,9 +634,6 @@ describe("Regional READMEs", () => {
       );
       expect(words[name]?.kept?.length ?? 0, `${name} kept`).toBe(en[name]?.kept?.length ?? 0);
     }
-    expect(INVOICE_CUSTOMER_README_WORDS[language].kept).toHaveLength(
-      INVOICE_CUSTOMER_README_WORDS.en.kept.length,
-    );
   });
 
   it.each(regional)("writes the personal-data README in %s from its own words", (language) => {
@@ -685,16 +647,48 @@ describe("Regional READMEs", () => {
     expect(w.title).not.toBe(PERSONAL_DATA_README_WORDS.es.title);
   });
 
-  it.each(regional)("writes the invoice customer's README in %s from its own words", (language) => {
-    const w = PERSONAL_DATA_README_WORDS[language];
-    const own = INVOICE_CUSTOMER_README_WORDS[language];
-    const lines = invoiceCustomerReadme({ ...jordi, language }).split("\n");
-    expect(lines[0]).toBe(w.title.replace("{venue}", () => jordi.venue!));
-    expect(lines).toContain(`- invoices.json: ${own.holds} ${own.use}`);
-    expect(lines).toContain(`- ${own.taxRecord}`);
-    expect(lines).toContain(`- ${own.email}`);
-    expect(own.holds).not.toBe(INVOICE_CUSTOMER_README_WORDS.es.holds);
-  });
+  it.each(["es", ...regional] as const)(
+    "writes a customer's copy README in %s from its own words, in the English order",
+    (language) => {
+      const w = PERSONAL_DATA_README_WORDS[language];
+      const invoice = INVOICE_CUSTOMER_README_WORDS[language];
+      const own = CUSTOMER_COPY_README_WORDS[language];
+      const venue = jordi.venue!;
+      expect(customerCopyReadme({ ...jordi, language }).split("\n")).toEqual([
+        w.title.replace("{venue}", () => venue),
+        w.prepared.replace("{name}", () => "Jordi Puig").replace("{date}", () => "2026-10-26"),
+        "",
+        w.filesHeading,
+        `- customer.json: ${own.details} ${own.staffNotes}`,
+        `- receipts/: ${own.receipts}`,
+        `- invoices.json: ${own.invoices} ${invoice.use}`,
+        `- invoices/: ${invoice.pdfs}`,
+        w.machineReadable,
+        own.covers,
+        own.leftOut,
+        "",
+        w.originHeading,
+        own.origin,
+        invoice.origin,
+        "",
+        w.sentToHeading,
+        `- ${w.backup}`,
+        `- ${invoice.taxRecord}`,
+        `- ${own.email}`,
+        "",
+        w.keptHeading,
+        `- ${invoice.kept}`,
+        `- ${own.keptEmail}`,
+        `- ${w.decides}`,
+        "",
+        w.rightsHeading,
+        w.rights,
+        `${w.ask.replace("{venue}", () => venue)} ${w.notice.replace("{url}", () => "https://examplebar.example/privacy")}`,
+        "",
+      ]);
+      if (language !== "es") expect(own.invoices).not.toBe(CUSTOMER_COPY_README_WORDS.es.invoices);
+    },
+  );
 
   it("keeps the Valencian words apart from the Catalan where they differ", () => {
     const ca = PERSONAL_DATA_README_WORDS["ca-ES"];

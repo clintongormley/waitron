@@ -56,50 +56,19 @@ function askLine(w: ReadmeWords, venue: string, privacyNoticeUrl: string | undef
     : `${ask} ${fillTemplate(w.notice, { url: privacyNoticeUrl })}`;
 }
 
-export interface InvoiceCustomerReadmeInput {
+export interface CustomerCopyReadmeInput {
   readonly language: OutputLanguage;
   /** `taxpayer.legal_name`, or null when there is no taxpayer row. */
   readonly venue: string | null;
-  /** The name on the customer's newest invoice. */
+  /** How the copy names the customer. */
   readonly customer: string;
   /** YYYY-MM-DD, the venue's date. */
   readonly date: string;
   readonly privacyNoticeUrl?: string;
   /** Whether any invoice in the download has `taxRecord: true`. */
   readonly anyTaxRecord: boolean;
-  /** Whether any invoice in the download has an email. */
+  /** Whether any invoice or receipt in the download has an email. */
   readonly anyEmail: boolean;
-}
-
-export function invoiceCustomerReadme(input: InvoiceCustomerReadmeInput): string {
-  const w = PERSONAL_DATA_README_WORDS[input.language];
-  const own = INVOICE_CUSTOMER_README_WORDS[input.language];
-  const venue = input.venue ?? w.unnamedVenue;
-  const lines: string[] = [
-    fillTemplate(w.title, { venue }),
-    fillTemplate(w.prepared, { name: input.customer, date: input.date }),
-    "",
-    w.filesHeading,
-    `- invoices.json: ${own.holds} ${own.use}`,
-    `- invoices/: ${own.pdfs}`,
-    w.machineReadable,
-    own.notFound,
-    "",
-    w.originHeading,
-    own.origin,
-    "",
-    w.sentToHeading,
-    `- ${w.backup}`,
-  ];
-  if (input.anyTaxRecord) lines.push(`- ${own.taxRecord}`);
-  if (input.anyEmail) lines.push(`- ${own.email}`);
-  lines.push("", w.keptHeading, ...own.kept.map((s) => `- ${s}`));
-  lines.push(`- ${w.decides}`, "", w.rightsHeading, w.rights);
-  lines.push(askLine(w, venue, input.privacyNoticeUrl));
-  return `${lines.join("\n")}\n`;
-}
-
-export interface CustomerCopyReadmeInput extends InvoiceCustomerReadmeInput {
   /** The names in the ZIP, README excluded. */
   readonly files: readonly string[];
   readonly anyStaffNotes: boolean;
@@ -138,7 +107,7 @@ export function customerCopyReadme(input: CustomerCopyReadmeInput): string {
     ...(input.anyEmail ? [`- ${own.email}`] : []),
     "",
     w.keptHeading,
-    ...(invoices ? [`- ${invoice.kept[0]!}`] : []),
+    ...(invoices ? [`- ${invoice.kept}`] : []),
     ...(input.anyEmail ? [`- ${own.keptEmail}`] : []),
     `- ${w.decides}`,
     "",

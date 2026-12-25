@@ -6,7 +6,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
 import { correctCustomer, replaceRefused } from "./testing/customer-fix.js";
 import { CUSTOMER_TAX_ID, fullInvoice } from "./testing/full-invoice-give-back.js";
-import { findInvoiceCustomerSales } from "./invoice-customer-data.js";
+import { readInvoiceCustomerSales } from "./invoice-customer-data.js";
 import { readOrderDetail } from "./orders-detail.js";
 import "./errors.js";
 
@@ -163,7 +163,7 @@ describe("a customer's invoice data after their details are corrected on a full 
       "4 Quay Street, 28013 Madrid, Madrid",
     );
 
-    const found = await inTx(venue, (tx) => findInvoiceCustomerSales(tx, CUSTOMER_TAX_ID));
+    const found = await inTx(venue, (tx) => readInvoiceCustomerSales(tx, [saleId, fixId]));
 
     expect(found.find((row) => row.saleId === saleId)).toMatchObject({
       name: "Harbour Foods",

@@ -11,7 +11,6 @@ const HELPERS = {
   Gestures: "gestures",
   guidePageHref: "guide-page-href",
   HorizontalSwipe: "gestures",
-  invoiceIdentifierFields: "invoice-identifier-fields",
   linkAddress: "passkey-sign-in",
   MediaQueryController: "media-query-controller",
   periodStepper: "period-stepper",
@@ -284,15 +283,11 @@ test("invoice email adapters use the shared window and field", () => {
   }
 });
 
-test("invoice entry and customer lookup use the shared identifier fields", () => {
-  for (const file of [
-    "apps/dashboard/src/widgets/invoice-customer-dialog.ts",
-    "packages/ui/src/components/wt-invoice-recipient-fields.ts",
-  ]) {
-    const source = readFileSync(join(ROOT, file), "utf8");
-    expect(source, file).toMatch(/\binvoiceIdentifierFields\(/);
-    expect(source, file).not.toMatch(/\bname="(?:taxId|identifierType|identifierCountryCode)"/);
-  }
+test("invoice entry uses the shared identifier fields", () => {
+  const file = "packages/ui/src/components/wt-invoice-recipient-fields.ts";
+  const source = readFileSync(join(ROOT, file), "utf8");
+  expect(source, file).toMatch(/\binvoiceIdentifierFields\(/);
+  expect(source, file).not.toMatch(/\bname="(?:taxId|identifierType|identifierCountryCode)"/);
   const dashboardWidgets = sourceFilesIn(join(ROOT, "apps/dashboard/src/widgets"));
   expect(dashboardWidgets.some((file) => file.endsWith("/invoice-tax-id.ts"))).toBe(false);
 });

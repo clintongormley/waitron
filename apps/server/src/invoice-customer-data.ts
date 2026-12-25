@@ -1,13 +1,13 @@
 import { setImmediate as nextTurn } from "node:timers/promises";
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { formatInvoiceNumber } from "@waitron/core";
-import { normaliseInvoiceTaxId, type RecipientIdentifierType } from "@waitron/country-packs";
+import type { RecipientIdentifierType } from "@waitron/country-packs";
 import { invoiceDeliveries, invoiceSeries, sales } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { jsonFile, type PersonalDataFile } from "@waitron/module";
 import { centsToDecimal, saleId as brandSaleId } from "@waitron/shared";
-import { readInvoiceDocument } from "./invoice-document.js";
+import { readReceiptEmailDocument } from "./invoice-document.js";
 import { renderInvoicePdf } from "./invoice-pdf.js";
 import { storedRecipientIdentifier } from "./invoice-selection.js";
 import { invoicePdfFileName } from "./orders-invoice-pdf.js";
@@ -31,40 +31,6 @@ export interface InvoiceCustomerSale {
   countryCode: string;
   address: string;
   total: string;
-}
-
-export async function findInvoiceCustomerSales(
-  tx: Transaction,
-  taxId: string,
-  options?: {
-    chunk?: number;
-    identifierType?: RecipientIdentifierType;
-    identifierCountryCode?: string;
-  },
-): Promise<InvoiceCustomerSale[]> {
-  const chunk = options?.chunk ?? SALE_LOOKUP_CHUNK;
-  // No ORDER BY: ordering by issued_at walks the issue-time index and fetches every row by
-  // position, slower than the plain scan (plan decision 6).
-  const named = tx.all<{
-    id: string;
-    counterparty_tax_id: string;
-    counterparty_identifier_type: string | null;
-    counterparty_identifier_country_code: string | null;
-  }>(
-    sql`select id, counterparty_tax_id, counterparty_identifier_type, counterparty_identifier_country_code from sales where counterparty_tax_id is not null`,
-  );
-  const matched = named
-    .filter((row) =>
-      options?.identifierType === undefined
-        ? row.counterparty_identifier_type === null &&
-          row.counterparty_identifier_country_code === null &&
-          normaliseInvoiceTaxId(row.counterparty_tax_id) === taxId
-        : row.counterparty_identifier_type === options.identifierType &&
-          row.counterparty_identifier_country_code === options.identifierCountryCode &&
-          row.counterparty_tax_id === taxId,
-    )
-    .map((row) => row.id);
-  return readInvoiceCustomerSales(tx, matched, chunk);
 }
 
 /** The sales `ids` name, the earliest first; one without a customer has empty customer fields. */
@@ -120,8 +86,8 @@ export interface InvoiceCustomerFilesDeps {
   log: Logger;
   /** Default `renderInvoicePdf`; a test passes a stub. */
   render?: (document: ReceiptDocumentInput) => Promise<Uint8Array>;
-  /** Default `readInvoiceDocument`; a test passes one that throws. */
-  readDocument?: typeof readInvoiceDocument;
+  /** Default `readReceiptEmailDocument`; a test passes one that throws. */
+  readDocument?: typeof readReceiptEmailDocument;
 }
 
 /** Decision 8: an invoice whose file name an earlier one holds takes the first free `-2`, `-3`, …
@@ -159,15 +125,14 @@ interface InvoiceRead {
   }[];
 }
 
-/** With `keepsEmail`, for the visits a person ticked: only the addresses it admits are named, and a
- * sale without a customer is one of `receipts`, with a PDF only if it was sent to one of them. */
+/** Only the addresses `keepsEmail` admits are named, and a sale without a customer is one of
+ * `receipts`, with a PDF only if it was sent to one of them. */
 export async function buildInvoiceCustomerFiles(
   deps: InvoiceCustomerFilesDeps,
-  taxId: string | undefined,
   sales: readonly InvoiceCustomerSale[],
-  keepsEmail?: (email: string) => boolean,
+  keepsEmail: (email: string) => boolean,
 ) {
-  const readDocument = deps.readDocument ?? readInvoiceDocument;
+  const readDocument = deps.readDocument ?? readReceiptEmailDocument;
   const render = deps.render ?? renderInvoicePdf;
   // A plain Error, so the boundary answers an opaque 500 rather than the reader's own AppError;
   // a full disk stays findable in the cause chain.
@@ -208,8 +173,8 @@ export async function buildInvoiceCustomerFiles(
               and(eq(invoiceDeliveries.saleId, sale.saleId), eq(invoiceDeliveries.medium, "email")),
             )
             .orderBy(asc(invoiceDeliveries.createdAt), asc(invoiceDeliveries.id));
-          const kept = deliveries.filter(({ recipient }) => keepsEmail?.(recipient!) ?? true);
-          const isReceipt = keepsEmail !== undefined && sale.taxId === "";
+          const kept = deliveries.filter(({ recipient }) => keepsEmail(recipient!));
+          const isReceipt = sale.taxId === "";
           const wasSent = kept.some(
             (row) => row.status === "sent" || row.reportedOutcome === "sent",
           );
@@ -248,7 +213,6 @@ export async function buildInvoiceCustomerFiles(
   }
   const invoices = read.filter(({ isReceipt }) => !isReceipt);
   const file = {
-    taxId,
     invoices: invoices.map(({ sale, pdf, taxRecord, emails }) => ({
       invoice: sale.invoice,
       issuedAt: sale.issuedAt,
@@ -269,12 +233,7 @@ export async function buildInvoiceCustomerFiles(
     })),
   };
   return {
-    files: [
-      ...(keepsEmail === undefined || invoices.length > 0
-        ? [jsonFile(INVOICE_CUSTOMER_FILE, file)]
-        : []),
-      ...pdfs,
-    ],
+    files: [...(invoices.length > 0 ? [jsonFile(INVOICE_CUSTOMER_FILE, file)] : []), ...pdfs],
     receipts: read
       .filter(({ isReceipt }) => isReceipt)
       .map(({ sale, pdf, emails }) => ({

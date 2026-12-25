@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { seedModuleSettings } from "../test/module-settings.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { mkdirSync } from "node:fs";
@@ -457,16 +458,13 @@ describe("mirror-mode boot (box.mode = 'mirror')", () => {
         expect(await read.json()).toMatchObject({ error: { code: "node.spare", params: {} } });
       }
       const cookie = `${MANAGEMENT_COOKIE}=forged`;
-      for (const path of ["", "/export"]) {
-        const invoiceCustomer = await fetch(
-          `${base}/management-api/invoice-customers/personal-data${path}?taxId=12345678Z`,
-          { headers: { cookie } },
-        );
-        expect(invoiceCustomer.status).toBe(403);
-        expect(await invoiceCustomer.json()).toMatchObject({
-          error: { code: "node.spare", params: {} },
-        });
-      }
+      const copy = await fetch(`${base}/management-api/customers/copy`, {
+        method: "POST",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify({ visitIds: [randomUUID()] }),
+      });
+      expect(copy.status).toBe(403);
+      expect(await copy.json()).toEqual({ error: { code: "node.read_only", params: {} } });
 
       const write = await fetch(`${base}/management-api/menus`, {
         method: "POST",

@@ -14,16 +14,16 @@ import {
   workingOrderId as brandWorkingOrderId,
 } from "@waitron/shared";
 import { zipArchive } from "./download-archive.js";
-import { readInvoiceDocument } from "./invoice-document.js";
+import { readReceiptEmailDocument } from "./invoice-document.js";
 import {
   INVOICE_CUSTOMER_FILE,
   buildInvoiceCustomerFiles,
-  findInvoiceCustomerSales,
   type InvoiceCustomerFilesDeps,
 } from "./invoice-customer-data.js";
 import type { Logger } from "./logger.js";
 import { inTx } from "./testing/bill-venue.js";
 import {
+  invoicesOf,
   provisionInvoiceCustomerVenue,
   type InvoiceCustomerVenue,
 } from "./testing/invoice-customer-fixture.js";
@@ -41,9 +41,10 @@ const suite = useVenueDb({
 });
 
 const quiet: Logger = () => {};
+const everyEmail = () => true;
 
 function search(taxId: string) {
-  return suite.db.withWriteLock(() => findInvoiceCustomerSales(suite.db, taxId));
+  return invoicesOf(suite.db, taxId);
 }
 
 function deps(overrides: Partial<InvoiceCustomerFilesDeps> = {}): InvoiceCustomerFilesDeps {
@@ -127,7 +128,7 @@ async function jordiInvoiceIn(seriesId: string, taxId = "01234567L"): Promise<st
 
 describe("buildInvoiceCustomerFiles' PDFs", () => {
   it("renders each invoice at the path invoices.json names, as the duplicate", async () => {
-    const built = await buildInvoiceCustomerFiles(deps(), "12345678Z", await search("12345678Z"));
+    const built = await buildInvoiceCustomerFiles(deps(), await search("12345678Z"), everyEmail);
     const paths = invoicesFile(built.files).invoices.map((invoice) => invoice.pdf);
     expect(paths).toEqual(["invoices/FF-1.pdf", "invoices/FF-3.pdf", "invoices/FF-6.pdf"]);
     const pdfs = pdfsOf(built.files);
@@ -140,7 +141,7 @@ describe("buildInvoiceCustomerFiles' PDFs", () => {
   });
 
   it("holds nothing of another customer in any PDF's text", async () => {
-    const built = await buildInvoiceCustomerFiles(deps(), "12345678Z", await search("12345678Z"));
+    const built = await buildInvoiceCustomerFiles(deps(), await search("12345678Z"), everyEmail);
     const forbidden = [
       "Puig Electrical",
       "B76543214",
@@ -189,7 +190,7 @@ describe("buildInvoiceCustomerFiles' PDFs", () => {
 
     const found = await search("01234567L");
     expect(found.map((sale) => sale.invoice)).toEqual(["F/A/1", "F_A/1", "F_A-1/2", "F/A-1/2"]);
-    const built = await buildInvoiceCustomerFiles(deps(), "01234567L", found);
+    const built = await buildInvoiceCustomerFiles(deps(), found, everyEmail);
     // The fourth's own name and its -2 are both held, so it takes -3.
     const names = [
       "invoices/F_A-1.pdf",
@@ -227,7 +228,7 @@ describe("buildInvoiceCustomerFiles' PDFs", () => {
     }
     const found = await search("87654321X");
     expect(found.map((sale) => sale.invoice)).toEqual(["fa/1", "FA/1"]);
-    const built = await buildInvoiceCustomerFiles(deps(), "87654321X", found);
+    const built = await buildInvoiceCustomerFiles(deps(), found, everyEmail);
     const names = ["invoices/fa-1.pdf", "invoices/FA-1-2.pdf"];
     expect(invoicesFile(built.files).invoices.map((invoice) => invoice.pdf)).toEqual(names);
     expect([...pdfsOf(built.files).keys()]).toEqual(names);
@@ -239,7 +240,7 @@ describe("buildInvoiceCustomerFiles' PDFs", () => {
     await inTx(fixture.venue, (tx) => insertCorrective(tx, original, { replaces: true }));
     const found = await search(taxId);
     expect(found).toHaveLength(2);
-    const built = await buildInvoiceCustomerFiles(deps(), taxId, found);
+    const built = await buildInvoiceCustomerFiles(deps(), found, everyEmail);
     const pdfs = [...pdfsOf(built.files).values()];
     expect(pdfs).toHaveLength(2);
     const texts = await Promise.all(pdfs.map(pdfText));
@@ -258,7 +259,7 @@ describe("buildInvoiceCustomerFiles' PDFs", () => {
 
     async function failure(overrides: Partial<InvoiceCustomerFilesDeps>): Promise<unknown> {
       const sales = await search("12345678Z");
-      return buildInvoiceCustomerFiles(deps(overrides), "12345678Z", sales).then(
+      return buildInvoiceCustomerFiles(deps(overrides), sales, everyEmail).then(
         () => expect.fail("the build should have failed"),
         (error: unknown) => error,
       );
@@ -273,7 +274,7 @@ describe("buildInvoiceCustomerFiles' PDFs", () => {
         readDocument: (backend, tx, tradingContext, saleId) =>
           saleId === j2
             ? Promise.reject(original)
-            : readInvoiceDocument(backend, tx, tradingContext, saleId),
+            : readReceiptEmailDocument(backend, tx, tradingContext, saleId),
       });
       expect(error).toBeInstanceOf(Error);
       expect(error).not.toBeInstanceOf(AppError);
@@ -307,7 +308,7 @@ describe("buildInvoiceCustomerFiles' PDFs", () => {
         readDocument: (backend, tx, tradingContext, saleId) =>
           saleId === j2
             ? Promise.reject(new AppError("storage.disk_full", {}))
-            : readInvoiceDocument(backend, tx, tradingContext, saleId),
+            : readReceiptEmailDocument(backend, tx, tradingContext, saleId),
       });
       expect(error).not.toBeInstanceOf(AppError);
       expect(diskFullIn(error)).toBe(true);

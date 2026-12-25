@@ -362,7 +362,7 @@ import { mountReportApi, resolveVenueClock } from "./report-api.js";
 import { mountTaxOfficeApi, taxOfficeMonthSource } from "./tax-office-api.js";
 import { createTaxOfficeMonthBuilds } from "./tax-office-month-builds.js";
 import { lowestFreeBytes } from "./start-space.js";
-import { mountInvoiceCustomerDataApi } from "./invoice-customer-data-api.js";
+import { mountCustomerCopyApi } from "./customer-copy-api.js";
 import { mountOrdersApi } from "./orders-api.js";
 import { mountWorkforceApi, WORK_TIME_RULES_NOT_FOUND } from "./workforce-api.js";
 import { mountManagementAttendanceApi } from "./management-attendance-api.js";
@@ -3088,7 +3088,7 @@ async function bootServer(
     },
     log,
   );
-  mountInvoiceCustomerDataApi(
+  mountCustomerCopyApi(
     app,
     {
       db,

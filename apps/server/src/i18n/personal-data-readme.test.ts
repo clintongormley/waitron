@@ -1,9 +1,5 @@
 import { expect, it } from "vitest";
-import {
-  customerCopyReadme,
-  invoiceCustomerReadme,
-  personalDataReadme,
-} from "../personal-data-readme.js";
+import { customerCopyReadme, personalDataReadme } from "../personal-data-readme.js";
 import { ATTENDANCE_PDF_WORDS } from "./attendance-export-pdf.js";
 import { PERSONAL_DATA_README_WORDS } from "./personal-data-readme.js";
 
@@ -191,20 +187,6 @@ it("writes the Valencian README in Valencian forms throughout", () => {
   ])
     expect(readme).toContain(phrase);
   expectNoCatalanOnlyForms(readme);
-});
-
-it("writes the invoice customer's Valencian README in Valencian forms throughout", () => {
-  expectNoCatalanOnlyForms(
-    invoiceCustomerReadme({
-      language: "ca-ES-valencia",
-      venue: "Example Bar",
-      customer: "Ana",
-      date: "2026-12-20",
-      privacyNoticeUrl: "https://example.test/privacy",
-      anyTaxRecord: true,
-      anyEmail: true,
-    }),
-  );
 });
 
 const copyInput = {
