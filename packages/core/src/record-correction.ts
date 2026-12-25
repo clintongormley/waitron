@@ -478,14 +478,8 @@ export async function recordCorrection(
   const replaces = (line: RecordSaleLine) =>
     line.advanceRole === "deduction" && line.correctsLineId == null;
   const replaced = new Set(lines.filter(replaces).map((line) => line.deductsSaleId));
-  const reversed = new Set(
-    lines
-      .filter((line) => line.advanceRole === "deduction" && line.correctsLineId != null)
-      .map((line) => line.deductsSaleId),
-  );
   // The day close may take off less of an advance than it stands at, or none, only where the reopened
-  // bill then comes to exactly nothing: the guest's extra stays on the advance's own receipt. One the
-  // bill had stopped taking off comes off again whole or not at all.
+  // bill then comes to exactly nothing: the guest's extra stays on the advance's own receipt.
   const toNothing =
     input.origin.source === "business_day_close" &&
     "reopeningId" in input.authz &&
@@ -525,8 +519,7 @@ export async function recordCorrection(
       standing.vatBreakdown.length !== 1 ||
       compareDecimal(group!.rate, decimal(line.vatRate)) !== 0 ||
       decimalToCents(base) !== -stringToCents(line.lineTotal) ||
-      (gross !== holds &&
-        !(toNothing && reversed.has(line.deductsSaleId) && gross > 0 && gross < holds))
+      (gross !== holds && !(toNothing && gross > 0 && gross < holds))
     )
       throw new AppError("sale.correction_breakdown_invalid", {});
   }

@@ -270,19 +270,57 @@ describe("a bill raised again after the day close took an advance off for nothin
     expect(await listed(bill)).toEqual([]);
   });
 
-  it("stays open, filing nothing, while it needs only part of that advance", async () => {
+  it("takes off only the part of that advance the bill needs", async () => {
     const bill = await reopenedAfterClose(["10.00", "10.00"], "16.00");
     const [first, second] = await advances.advancesOf(bill);
     await refund(bill, null, "5.00");
     await refund(bill, first!, "10.00");
 
-    expect(await dayClose(14)).toBe("sale.correction_breakdown_invalid");
+    for (const night of [14, 15]) expect(await dayClose(night)).toBeNull();
 
-    expect(billOf(bill).status).toBe("open");
-    noon(14);
+    expect(billOf(bill).status).toBe("settled");
+    expect(onAdvance.filedByRate(bill)).toEqual({ "10.00": 1000 });
+    expect(await listed(bill)).toEqual([100]);
+    noon(15);
+    await reopen(bill);
     await refund(bill, second!, "1.00");
     expect(billOf(bill).status).toBe("settled");
     expect(onAdvance.filedByRate(bill)).toEqual({ "10.00": 900 });
+    expect(await listed(bill)).toEqual([]);
+  });
+
+  it("takes off 16.00 of a 20.00 advance at the day close, and not when a person prints", async () => {
+    const bill = await reopenedAfterClose(["20.00"], "25.00");
+    const [advance] = await advances.advancesOf(bill);
+    await refund(bill, null, "5.00");
+    await undiscount(bill);
+    ok(await settled.billDiscount(bill, "9.00"));
+
+    expect(await onAdvance.close(bill)).toMatchObject({ json: { code: "bill.overpaid" } });
+    for (const night of [14, 15]) expect(await dayClose(night)).toBeNull();
+
+    expect(billOf(bill).status).toBe("settled");
+    expect(onAdvance.filedByRate(bill)).toEqual({ "10.00": 2000 });
+    expect(await listed(bill)).toEqual([400]);
+    noon(15);
+    await reopen(bill);
+    await refund(bill, advance!, "4.00");
+    expect(onAdvance.filedByRate(bill)).toEqual({ "10.00": 1600 });
+    expect(await listed(bill)).toEqual([]);
+  });
+
+  it("takes off part of the second once goodwill came out of the first", async () => {
+    const bill = await closedBelow(["10.00", "10.00"], "15.00");
+    await refund(bill, null, "5.00");
+    await advances.giveBack(await receipts.ownSale(bill), "4.00");
+    await reopen(bill);
+
+    for (const night of [14, 15]) expect(await dayClose(night)).toBeNull();
+
+    // The meal comes to 6.00; the 16.00 the guest has left on the bill is 10.00 too much.
+    expect(billOf(bill).status).toBe("settled");
+    expect(onAdvance.filedByRate(bill)).toEqual({ "10.00": 1000 });
+    expect(await listed(bill)).toEqual([1000]);
   });
 
   it("counts an advance its receipt never took off as the bill's own from then on", async () => {

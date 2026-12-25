@@ -1025,17 +1025,98 @@ describe("what closing a reopened bill may file that no other correction may (A1
         expect(await refusedAsReopening(bill, twice)).toMatchObject(INVALID);
       });
 
-      it("refuses part of it from the day close, though the bill comes to nothing", async () => {
-        const { bill, cut, raised } = await cutToNothing();
-        await paidOn(bill.billId, cut);
-        const change = raised(cut.saleId);
-        const part = { unitPrice: "-5.45", lineTotal: "-5.45", lineGross: "-6.00" };
-        const altered = {
-          ...draft(bill, [], ["0.00", "0.00"]),
-          origin: jobOrigin("business_day_close"),
-          lines: [row(1, "Salad", "5.45", "6.00"), { ...change.lines[1]!, ...part }],
-        };
-        expect(await refusedAsReopening(bill, altered)).toMatchObject(INVALID);
+      describe("part of it, at the day close, on a bill that comes to nothing", () => {
+        type Part = [base: string, gross: string];
+        interface Asked {
+          takes?: Part[];
+          salad?: Part;
+          /** Which advance: the one cut to nothing, unless this says otherwise. */
+          of?: "the other bill's" | "one it still takes off";
+          givenBack?: Part;
+          /** What the payment put on the bill, in cents, when a booking's. */
+          booked?: number;
+          person?: true;
+        }
+
+        /** The bill, and a correction adding a salad worth what is taken off unless `salad` says so. */
+        async function asked({ takes = [["5.45", "6.00"]], ...by }: Asked) {
+          const { bill, kept, cut } = await cutToNothing();
+          const theirs = await paidOnAccount("9.09", "0.91", "10.00");
+          await paidOn((await closedBill()).billId, theirs);
+          await paidOn(bill.billId, kept);
+          if (by.booked === undefined) await paidOn(bill.billId, cut);
+          else await payment(bill.billId, cut, by.booked, "booking_advance");
+          if (by.givenBack) {
+            const [base, gross] = by.givenBack;
+            const tax = addDecimal(decimal(base), negateDecimal(decimal(gross)));
+            const back = draft(cut, [[0, "Advance", `-${base}`, `-${gross}`]], [`-${base}`, tax]);
+            await fileFromTill(back);
+          }
+          const sum = (values: string[]) => sumDecimals(values.map((value) => decimal(value)));
+          const salad = by.salad ?? [sum(takes.map(([base]) => base)), sum(takes.map((t) => t[1]))];
+          const { saleId } =
+            by.of === undefined ? cut : by.of === "the other bill's" ? theirs : kept;
+          const lines = [
+            row(1, "Salad", ...salad),
+            ...takes.map(([base, gross], at) => ({
+              ...row(at + 2, "Advance", `-${base}`, `-${gross}`),
+              unitPrice: `-${base}`,
+              advanceRole: "deduction" as const,
+              deductsSaleId: saleId,
+            })),
+          ];
+          const base = sum(lines.map((line) => line.lineTotal));
+          const total = sum(lines.map((line) => line.lineGross!));
+          const change = {
+            ...draft(bill, [], [base, addDecimal(total, negateDecimal(base))]),
+            lines,
+            ...(!by.person && { origin: jobOrigin("business_day_close") }),
+          };
+          return { bill, change };
+        }
+
+        it.each<[string, Asked]>([
+          ["6.00 of 10.00", {}],
+          ["9.99 of 10.00", { takes: [["9.08", "9.99"]] }],
+          ["5.00 of the 6.00 left", { givenBack: ["3.64", "4.00"], takes: [["4.55", "5.00"]] }],
+          ["2.00 of a booking's 3.00", { booked: 300, takes: [["1.82", "2.00"]] }],
+          ["all of a booking's 3.00", { booked: 300, takes: [["2.73", "3.00"]] }],
+        ])("is accepted: %s", async (_name, by) => {
+          const { bill, change } = await asked(by);
+          expect(await filedAsReopening(bill, change)).toMatchObject({ total: 0 });
+        });
+
+        it.each<[string, Asked]>([
+          ["asked by a person", { person: true }],
+          ["on a bill of 0.01", { salad: ["5.46", "6.01"] }],
+          ["on a bill of 1.00", { salad: ["6.36", "7.00"] }],
+          ["its base a cent more", { takes: [["5.46", "6.00"]] }],
+          ["its base a cent less", { takes: [["5.44", "6.00"]] }],
+          [
+            "in two parts",
+            {
+              takes: [
+                ["2.73", "3.00"],
+                ["2.73", "3.00"],
+              ],
+            },
+          ],
+          ["of another bill's advance", { of: "the other bill's" }],
+          ["of an advance it still takes off", { of: "one it still takes off" }],
+          ["11.00 of 10.00", { takes: [["10.00", "11.00"]] }],
+          ["7.00 of the 6.00 left", { givenBack: ["3.64", "4.00"], takes: [["6.36", "7.00"]] }],
+          ["once it went back whole", { givenBack: ["9.09", "10.00"] }],
+          ["3.01 of a booking's 3.00", { booked: 300, takes: [["2.74", "3.01"]] }],
+          ["6.00 of a booking's 3.00", { booked: 300 }],
+        ])("is refused %s", async (_name, by) => {
+          const { bill, change } = await asked(by);
+          expect(await refusedAsReopening(bill, change)).toMatchObject(INVALID);
+        });
+
+        it("is refused closing no reopening", async () => {
+          const { change } = await asked({});
+          expect(await refusedFromTill(change)).toMatchObject(INVALID);
+        });
       });
 
       describe("the 10.00 a booking paid, of which the bill took 3.00", () => {

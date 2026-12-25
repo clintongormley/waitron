@@ -81,7 +81,7 @@ The riskiest lines here, taken exactly as the reader wrote them. Taking off less
 
 Otherwise today's exact check stays. *Ran:* 11 new cases, and the 279 correction checks in core pass.
 
-**An advance cut to nothing, needed again.** A correction closing a reopened bill may take off one of that bill's own advances that no line takes off now, whole and once, at what the advance's own receipt stands at. Another bill's advance, part of one, the same one twice, one already given back and any other amount stay refused, at the day close too. *Ran:* a core test for each.
+**An advance cut to nothing, needed again.** A correction closing a reopened bill may take off one of that bill's own advances that no line takes off now, whole and once, at what the advance's own receipt stands at. **Part of it** may be taken off only by the day close, only where the bill then comes to exactly 0.00, and never more than the advance still holds (the watcher, 25 December, 19:07). A person's press for part, another bill's advance, the same one twice, one already given back and any other amount stay refused. *Ran:* a core test for each.
 
 **A booking's payment kept under Keep the difference** put only part of its receipt on the bill, and counts here for no more than that part. **Goodwill** given on the bill's receipt stays given: the day close takes off no more than the meal less the goodwill. *Ran* (the second fiscal review's examples): bills with either, cut and then needed again, close every night.
 
@@ -221,8 +221,8 @@ Searched `apps/server/src`, `packages/core`, `packages/db`, `packages/adjustment
 
 ```
 Land-check:
-product: 360-410
-tests: 1250-1350
+product: 390-440
+tests: 1520-1660
 files:
 - apps/server/src/advance-extra-after-day-close.test.ts
 - apps/server/src/advance-final.test.ts
