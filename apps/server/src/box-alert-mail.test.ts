@@ -133,6 +133,11 @@ it("shows the masked account on its own line in the bank warning", async () => {
   );
 });
 
+const downloaded = {
+  editorName: "Bea",
+  downloadedAt: "2026-11-09T11:30:00.000Z",
+  downloadedAtOffset: 60,
+};
 const paidCases = [
   {
     code: "start.unplanned_stop",
@@ -164,16 +169,8 @@ const paidCases = [
   },
   {
     code: "backup.downloaded",
-    params: {
-      editorName: "Bea",
-      downloadedAt: "2026-11-09T11:30:00.000Z",
-      downloadedAtOffset: 60,
-    },
-    facts: {
-      editorName: "Bea",
-      downloadedAt: "2026-11-09T11:30:00.000Z",
-      downloadedAtOffset: 60,
-    },
+    params: downloaded,
+    facts: downloaded,
   },
 ] as const;
 const overdue = {

@@ -1,7 +1,10 @@
+import { dashboardSessions } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { openFreshManagementSession } from "@waitron/identity/test/fixtures.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import * as store from "@waitron/store";
 import type { Hono } from "hono";
+import { once } from "node:events";
 import { mkdir, writeFile } from "node:fs/promises";
 import { Socket } from "node:net";
 import { dirname, join } from "node:path";
@@ -26,10 +29,12 @@ vi.mock("@hono/node-server", async () => {
 const { startServer, httpPort } = ephemeralServerFixture();
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 
-it("a started box prepares the backup file, announces it, and deletes it once it takes a new master key", async () => {
+it("a started box prepares the backup file, announces it, deletes it once it takes a new master key, and stops making one to shut down", async () => {
   const { cfg } = await setupVenue(suite.db);
   await mintMasterKey(suite.db, { bytes: HELD_MASTER_KEY });
   const { token } = await openFreshManagementSession(suite.db, "admin");
+  // Shut down this box asks for a sign-in by password.
+  await suite.db.update(dashboardSessions).set({ proofMethod: "password" });
   const socket = new TLSSocket(new Socket());
   onTestFinished(() => void socket.destroy());
   let app!: Hono;
@@ -40,9 +45,9 @@ it("a started box prepares the backup file, announces it, and deletes it once it
         method,
         headers: {
           cookie: `waitron_management_session=${token}`,
-          ...(body === undefined ? {} : { "content-type": "application/json" }),
+          "content-type": "application/json",
         },
-        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+        body: JSON.stringify(body),
       },
       { incoming: { socket } },
     );
@@ -74,19 +79,15 @@ it("a started box prepares the backup file, announces it, and deletes it once it
       const resources = encodeURIComponent(JSON.stringify([{ type: "backup_download" }]));
       const events = await send(`/management-api/events?resources=${resources}`);
       expect(events.status).toBe(200);
-      const reader = events.body!.pipeThrough(new TextDecoderStream()).getReader();
-      let heard = "";
-      const listening = (async () => {
-        for (let part = await reader.read(); !part.done; part = await reader.read())
-          heard += part.value;
-      })();
-
-      const prepared = await send("/api/backup/download", "POST");
-      expect(prepared.status).toBe(202);
+      expect((await send("/api/backup/download", "POST")).status).toBe(202);
       await untilBoxAnswers(async () => expect(await view()).toMatchObject({ status: "ready" }));
-      await vi.waitFor(() => expect(heard).toContain('"type":"backup_download"'));
-      await reader.cancel();
-      await listening;
+      const announced = '"type":"backup_download"';
+      let heard = "";
+      for await (const part of events.body!) {
+        heard += Buffer.from(part).toString();
+        if (heard.includes(announced)) break;
+      }
+      expect(heard).toContain(announced);
 
       const made = await send("/api/backup/recovery-pack", "POST", {
         locale: "en",
@@ -102,6 +103,20 @@ it("a started box prepares the backup file, announces it, and deletes it once it
       });
       expect(taken.ok).toBe(true);
       expect(await view()).toEqual({ status: "idle" });
+
+      let copying!: () => void;
+      const started = new Promise<void>((resolve) => (copying = resolve));
+      vi.spyOn(store, "archiveInWorker").mockImplementationOnce(async (_from, _to, signal) => {
+        copying();
+        await once(signal!, "abort");
+        throw signal!.reason;
+      });
+      await send("/api/backup/download", "POST");
+      await started;
+      expect((await send("/api/box/shutdown", "POST")).status).toBe(202);
+      await untilBoxAnswers(async () =>
+        expect(await view()).toMatchObject({ status: "refused", cause: "unknown" }),
+      );
     },
   );
 }, 60_000);
