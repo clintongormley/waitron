@@ -16,7 +16,6 @@ import {
   formatMoney,
   thousandthsToDecimal,
 } from "@waitron/shared";
-import { dishThousandths } from "../state/kitchen-overview.js";
 import {
   baseStyles,
   draftScopeFor,
@@ -39,7 +38,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
 import type { FinishCancellation, UnservedDish } from "../api/finish-table-types.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { dishQuantityText, quantityText } from "./dish-format.js";
+import { dishCountThousandths, dishQuantityText, quantityText } from "./dish-format.js";
 import { asksPreparation, dishAnswers } from "../state/cancel-answers.js";
 import { billLabel, billLabelInText } from "../state/bill-state.js";
 import type { PartyBill } from "../api/floor-api.js";
@@ -599,10 +598,7 @@ export class TillFinishTableDialog extends LitElement {
   }
   override render() {
     const heading = (rows: UnservedDish[]) => {
-      const count = rows.reduce(
-        (sum, row) => sum + dishThousandths(row.quantity, row.unitName, false),
-        0,
-      );
+      const count = dishCountThousandths(rows);
       return fill(t(count === 1000 ? "finish_table.unserved_one" : "finish_table.unserved"), {
         n: quantityText(thousandthsToDecimal(count)),
       });

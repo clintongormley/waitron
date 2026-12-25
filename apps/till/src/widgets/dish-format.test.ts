@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { es } from "../i18n/strings.js";
-import { currentLocale, setLocale } from "../i18n/t.js";
+import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { setContentLanguages } from "@waitron/ui";
 import { seaBass } from "../../test/set-menu-widgets.js";
 import {
@@ -59,7 +59,12 @@ it("names an unserved weighed dish with its amount in grams", () => {
     hardwareUnit: "kg" as const,
   };
   expect(unservedDishText(ham)).toBe("Ham\u00a0200\u00a0g");
-  expect(reopenUnservedText([ham])).toContain("Ham\u00a0200\u00a0g");
+  expect(reopenUnservedText([ham])).toBe(
+    t("split.payment_unserved_one").replace("{dishes}", "Ham\u00a0200\u00a0g"),
+  );
+  expect(reopenUnservedText([ham, ham])).toBe(
+    t("split.payment_unserved").replace("{dishes}", "Ham\u00a0200\u00a0g and Ham\u00a0200\u00a0g"),
+  );
 });
 
 it("keeps a stored receipt name in a language the venue has since disabled", () => {

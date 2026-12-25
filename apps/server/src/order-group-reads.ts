@@ -22,8 +22,9 @@ import {
   MONEY_SCALE,
   QUANTITY_SCALE,
   divideDecimal,
-  formatNameWithQuantity,
+  groupSummaryText,
   perDishOptionQuantity,
+  type HardwareUnit,
 } from "@waitron/shared";
 import { inArray, and, eq, ne, asc, isNull, sql, or, type SQL, notInArray } from "drizzle-orm";
 import { initiatedItem, type KitchenPhase, initiatedAt, kitchenPhase } from "./kitchen-phase.js";
@@ -42,7 +43,6 @@ import {
   nextGroupNumber,
 } from "./order-group-records.js";
 import { partyFamily } from "./parties.js";
-import { trimQuantityForDisplay } from "./receipt-lines.js";
 import { notSetMenuLine } from "./set-menu-bill.js";
 import { stillMovable } from "./station-move.js";
 import { earliestTime, latestTime } from "./time-order.js";
@@ -170,12 +170,17 @@ export async function readGroups(
       (group.state === "fired" &&
         !kitchenWaiting.has(group.id) &&
         quantities.some(({ remaining }) => remaining > 0));
-    const counts = new Map<string, { label: string; unit: string; quantity: number }>();
+    const counts = new Map<
+      string,
+      { name: string; unit: string; hardwareUnit?: HardwareUnit; quantity: number }
+    >();
     for (const line of active) {
-      const label = staffPresentationName(line);
-      const unit = Object.values(staffDishUnit(line)?.unitName ?? {})[0] ?? "";
-      const key = JSON.stringify([label, unit]);
-      counts.set(key, { label, unit, quantity: (counts.get(key)?.quantity ?? 0) + line.quantity });
+      const name = staffPresentationName(line);
+      const { unitName, hardwareUnit } = staffDishUnit(line) ?? {};
+      const unit = Object.values(unitName ?? {})[0] ?? "";
+      const key = JSON.stringify([name, unit, hardwareUnit]);
+      const quantity = (counts.get(key)?.quantity ?? 0) + line.quantity;
+      counts.set(key, { name, unit, hardwareUnit, quantity });
     }
     return {
       ...group,
@@ -191,15 +196,12 @@ export async function readGroups(
           ),
         ),
       ],
-      summary: [...counts.values()]
-        .map(({ label, quantity, unit }) =>
-          formatNameWithQuantity(
-            trimQuantityForDisplay(thousandthsToDecimal(quantity)),
-            label,
-            unit,
-          ),
-        )
-        .join(", "),
+      summary: groupSummaryText(
+        [...counts.values()].map((row) => ({
+          ...row,
+          quantity: thousandthsToDecimal(row.quantity),
+        })),
+      ),
     };
   });
 }

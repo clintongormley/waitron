@@ -321,7 +321,7 @@ async function openPicker(product: TillProduct, tile: string, store: WorkingOrde
 }
 
 describe("till-modifier-picker", () => {
-  it("labels a portioned extra with its staff abbreviation when customer maps are empty", async () => {
+  it("labels a weighed portion in grams when customer maps are empty", async () => {
     const portioned = {
       ...extrasList,
       maxPicks: null,
@@ -349,7 +349,7 @@ describe("till-modifier-picker", () => {
     expect(picker.shadowRoot!.querySelector(".counted-choice-name")!.textContent!.trim()).toBe(
       "Ham",
     );
-    expect(portionShown(picker)).toBe("0.050 staff-kg");
+    expect(portionShown(picker)).toBe("50 g");
     expect(picker.shadowRoot!.querySelector(".counted-choice-hint")!.textContent!.trim()).toBe(
       `+${formatMoney("5.00", currentLocale())}`,
     );
@@ -384,7 +384,7 @@ describe("till-modifier-picker", () => {
     expect(picker.shadowRoot!.querySelector(".counted-choice-name")!.textContent!.trim()).toBe(
       "Ham",
     );
-    expect(portionShown(picker)).toBe("0.050 kg");
+    expect(portionShown(picker)).toBe("50 g");
     expect(picker.shadowRoot!.querySelector(".counted-choice-hint")!.textContent!.trim()).toBe(
       `+${formatMoney("5.00", currentLocale())}`,
     );

@@ -1,5 +1,6 @@
 import type { HardwareUnit } from "./hardware-unit.js";
 import { compareDecimal, decimal, multiplyDecimal, type Decimal } from "./money.js";
+import { formatNameWithQuantity } from "./quantity.js";
 
 export interface ReadableQuantity {
   quantity: string;
@@ -37,6 +38,27 @@ export function readableQuantity(
     return { quantity: amount, unit: small };
   }
   return { quantity: storedFromTyped(amount, large), unit: large };
+}
+
+/** The dishes of a group, for Fire. The till compares its own reading with the box's, so both call this. */
+export function groupSummaryText(
+  rows: readonly {
+    name: string;
+    quantity: string;
+    unit: string;
+    hardwareUnit?: HardwareUnit | null;
+  }[],
+): string {
+  return rows
+    .map((row) => {
+      const read = readableQuantity(row.quantity, row.hardwareUnit);
+      return formatNameWithQuantity(
+        trimQuantityForDisplay(read.quantity),
+        row.name,
+        read.unit ?? row.unit,
+      );
+    })
+    .join(", ");
 }
 
 /** The unit a person types an amount in: always grams or millilitres, never kilograms or litres. */

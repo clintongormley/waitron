@@ -250,6 +250,7 @@ Found by reading, so the list may be short of a few. After tasks 1 and 2, run th
 | `screens/till-table-order-screen.open-row.test.ts:475` | `0.25 kg` | `250 g` |
 | `screens/till-table-order-screen.move-dishes.test.ts:347` | `Cheese 0.25 kg` | `Cheese 250 g` |
 | `state/menu-refresh.test.ts:704,714,727,735` | `burger` | `burger 2 kg` |
+| `till-app-menu-refresh.test.ts:700` | `Lemonade €3.00 each → €3.00/kg` | `Lemonade 1 kg €3.00 each → €3.00/kg` |
 
 Where a language case would lose its decimal sign, keep one with 1.375 kg.
 
@@ -383,6 +384,7 @@ files:
 - apps/till/src/state/table-set-menu-bill.ts
 - apps/till/src/till-app-boot-and-counter.test.ts
 - apps/till/src/till-app-floor-job-list.test.ts
+- apps/till/src/till-app-menu-refresh.test.ts
 - apps/till/src/widgets/also-on-this-order.ts
 - apps/till/src/widgets/basket-adjustment-actions.ts
 - apps/till/src/widgets/basket.test.ts

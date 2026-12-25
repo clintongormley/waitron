@@ -1,5 +1,4 @@
 import {
-  compareDecimal,
   conjunctionList,
   decimal,
   divideDecimal,
@@ -15,6 +14,7 @@ import {
 } from "@waitron/shared";
 import { currentContentLanguages, formatDecimalInput } from "@waitron/ui";
 import type { TillProduct } from "../api/menu-api.js";
+import { dishThousandths } from "../state/kitchen-overview.js";
 import type { OrderLine } from "../state/working-order.js";
 import { productUnit, soldByTheUnit, unitName } from "./product-name.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -118,10 +118,13 @@ export function unservedDishText(dish: NamedDish): string {
   return dishQuantityText(dish.dishName, dish.quantity, dish);
 }
 
+/** How many dishes, in thousandths: a measured one counts as one. */
+export const dishCountThousandths = (dishes: readonly Pick<NamedDish, "quantity" | "unitName">[]) =>
+  dishes.reduce((sum, dish) => sum + dishThousandths(dish.quantity, dish.unitName, false), 0);
+
 export function reopenUnservedText(dishes: readonly NamedDish[]): string {
   if (dishes.length === 0) return t("split.unserved");
-  const single =
-    dishes.length === 1 && compareDecimal(decimal(dishes[0]!.quantity), decimal("1")) === 0;
+  const single = dishCountThousandths(dishes) === 1000;
   return fill(t(single ? "split.payment_unserved_one" : "split.payment_unserved"), {
     dishes: conjunctionList(dishes.map(unservedDishText), currentLocale()),
   });
