@@ -959,7 +959,7 @@ screen, **Menu** opens the dishes and **Order** brings you back to the ticket.
 If **Pay** or **Send** asks for a **Name for collection**, enter the name you’ll call when the
 order is ready. Check **Eat here** or **Take away** if both are offered. If **Pay** or **Send** asks
 about allergies, choose **None** or **Add allergies**. Enter each guest’s name and the allergens
-they avoid, then select their dishes. If two dishes have the same name, check the amount before you tick one. For example, `Fish 0.5 kg` is half a kilo. If the kitchen has closed, remove the listed dishes or choose **Send anyway** if the kitchen agrees. Then tap
+they avoid, then select their dishes. If two dishes have the same name, check the amount before you tick one. For example, `Fish 500 g` is half a kilo. If the kitchen has closed, remove the listed dishes or choose **Send anyway** if the kitchen agrees. Then tap
 **Pay** or **Send** to continue.
 
 On a sent Counter order, choose **⋮** → **Close without paying**. Check which dishes
@@ -1927,7 +1927,7 @@ and **Separate receipt** otherwise. Press **Pay** with the amount shown, then ch
 For a card tip on this payment, choose **Enter tip**.
 
 In **Items**, check the options and extras under the dish name so you can pick the right
-dishes. Extra amounts are for one dish. You might see `Olives × 2` or `Cheese 0.25 kg` even when
+dishes. Extra amounts are for one dish. You might see `Olives × 2` or `Cheese 250 g` even when
 the row holds several portions. Tap a row to choose all its portions. Use **−** and **+** below it to change the
 count. A dish sold by weight is paid whole. Each set menu has its own price row. Its dishes show
 any supplements and paid extras. Choose every dish in a set menu to pay for it together.

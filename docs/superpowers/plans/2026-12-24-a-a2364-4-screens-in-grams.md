@@ -105,7 +105,7 @@ export const unitCode: (code: HardwareUnit | null | undefined) => { hardwareUnit
 - **Finish table's heading** adds amounts up, so 0.2 kg is "0.2 dishes". A measured dish counts as one. *Not in the design.*
 - **"The menu has changed"** (`menu-refresh.ts`, `refreshBasket` and `partsRepriced`): a measured dish's name carries its amount in the unit it now has, "Ham 2 g". Counted dishes, extras and dishes that cannot stay keep their name alone.
 - **Extras' portions** on the options sheet (`extraPortion`): a portion with a code reads `50 g`; others keep today's decimals.
-- **Dashboard:** Order details (`order-detail-dialog.ts`), and the menu preview's portion change and warning (`menu-preview-changes.ts`, `menu-publish-warnings.ts`), whose facts come from `menu-document.ts` and `menu-content-warnings.ts`.
+- **Dashboard:** Order details (`order-detail-dialog.ts`), and the menu preview's portion change (`menu-preview-changes.ts`), whose facts come from `menu-document.ts`. The preview's warning about a portion's decimals stays as it is: it cannot appear for Waitron's kilogram or litre, which take three decimals (`packages/menu/src/provisioning.ts:39,56`) that nobody can edit (`updateUnit`, `packages/menu/src/units.ts`), because a portion holds at most three (`packages/menu/src/extra-contract.ts:59`) and the warning needs more than the unit takes (`packages/menu/src/menu-content-warnings.ts:36`).
 
 **Saved orders and offline.**
 - A table's unsent dishes are on the box as bare numbers in the price's unit, and a Counter order is in memory. Neither changes, so neither is misread.
@@ -190,7 +190,7 @@ Run `pnpm --filter <package> exec vitest run <files> --maxWorkers=2 --reporter=d
 **Task 6. Dashboard.**
 - `@waitron/dashboard`: `src/widgets/order-detail-dialog.test.ts` and `src/widgets/menu-preview.test.ts`: `350 g`; portion changed "from 50 g to 100 g". `@waitron/menu`, `src/menu-document.test.ts`: the change carries the code.
 
-**Task 7. Words for reading.** Guides in `en`, `es`, `ca`, `ca-ES-valencia`, `gl`: `kitchen-service.md` (English line 23: `250 g Cheese`, still half a kilogram in all) and `table-service.md` (967: `Fish 500 g`; 1934: `Cheese 250 g`; `Fish 1 kg` stays). `design-system.md` (1468, and the examples from 2405 to 2444), `shared-pieces.md` (214, 261, 262), the design's section 8, and the A2364 entry in `docs/backlog.md`.
+**Task 7. Words for reading.** Guides in `en`, `es`, `ca`, `ca-ES-valencia`, `gl`: `kitchen-service.md` (English line 23: `250 g Cheese`, still half a kilogram in all) and `table-service.md` (967: `Fish 500 g`; 1934: `Cheese 250 g`; `Fish 1 kg` stays). `design-system.md` (1468, the examples from 2405 to 2453, and 3572), `shared-pieces.md` (261 to 263), `products.md` in `docs/developers` (350), the design's section 8, and the A2364 entry in `docs/backlog.md`.
 
 **Finish.** `scripts/product-file-size.test.ts` at the root (`station-queue.ts` has 991 lines, `item-cancellation.ts` 994, `order-detail-dialog.ts` 980, `close-without-paying.ts` 976). Then `/finish-branch`. **DESIGN.md is lane P's:** the pull request has `Design rule change:` lines for its kilogram examples below one (lines 791-945, 2111, 2816, 3829) and for each place that had no unit. The landing request says: "The owner sees the built pictures before landing."
 
@@ -297,14 +297,12 @@ The files are named one by one from reading. If a run shows another test that mu
 ### Pull request 4a: staff screens read grams
 
 Land-check:
-product: 270-400
-tests: 260-470
+product: 450-560
+tests: 650-850
 files:
 - apps/dashboard/src/api/orders-api.ts
 - apps/dashboard/src/widgets/menu-preview-changes.ts
 - apps/dashboard/src/widgets/menu-preview.test.ts
-- apps/dashboard/src/widgets/menu-preview.unit-changes.test.ts
-- apps/dashboard/src/widgets/menu-publish-warnings.ts
 - apps/dashboard/src/widgets/order-detail-dialog.test.ts
 - apps/dashboard/src/widgets/order-detail-dialog.ts
 - apps/server/src/cancelled-lines.ts
@@ -328,7 +326,6 @@ files:
 - apps/server/src/meal-end.ts
 - apps/server/src/order-group-reads.test.ts
 - apps/server/src/order-group-reads.ts
-- apps/server/src/order-preview.test.ts
 - apps/server/src/order-preview.ts
 - apps/server/src/orders-detail.ts
 - apps/server/src/orders-list.test.ts
@@ -336,12 +333,10 @@ files:
 - apps/server/src/staff-unit-names.test.ts
 - apps/server/src/staff-unit-names.ts
 - apps/server/src/stored-order-lines.ts
-- apps/server/src/table-signals.test.ts
 - apps/server/src/table-signals.ts
 - apps/server/src/testing/order-venue.ts
 - apps/server/src/till-api.allergy-move.test.ts
 - apps/server/src/till-draft-routes.ts
-- apps/server/src/till-menu-routes.ts
 - apps/server/src/working-order-pass.ts
 - apps/server/src/working-order-station-queue.ts
 - apps/till/src/api/close-without-paying-types.ts
@@ -360,7 +355,6 @@ files:
 - apps/till/src/screens/floor-job-list.ts
 - apps/till/src/screens/item-cancellation.ts
 - apps/till/src/screens/sent-selecting.ts
-- apps/till/src/screens/table-bill-print-panel.ts
 - apps/till/src/screens/till-table-order-screen.drafting.test.ts
 - apps/till/src/screens/till-table-order-screen.last-added-refresh.test.ts
 - apps/till/src/screens/till-table-order-screen.move-dishes.test.ts
@@ -379,17 +373,14 @@ files:
 - apps/till/src/state/menu-refresh.ts
 - apps/till/src/state/order-line.test.ts
 - apps/till/src/state/order-line.ts
-- apps/till/src/state/portion-groups.ts
 - apps/till/src/state/table-set-menu-bill.test.ts
 - apps/till/src/state/table-set-menu-bill.ts
 - apps/till/src/till-app-boot-and-counter.test.ts
 - apps/till/src/till-app-floor-job-list.test.ts
 - apps/till/src/till-app-menu-refresh.test.ts
-- apps/till/src/widgets/also-on-this-order.ts
 - apps/till/src/widgets/basket-adjustment-actions.ts
 - apps/till/src/widgets/basket.test.ts
 - apps/till/src/widgets/basket.unsent-more-sheet.test.ts
-- apps/till/src/widgets/cancel-credit-dialog.ts
 - apps/till/src/widgets/cancel-sheet-view.ts
 - apps/till/src/widgets/cancel-sheet.test.ts
 - apps/till/src/widgets/cancel-sheet.ts
@@ -411,12 +402,10 @@ files:
 - apps/till/src/widgets/items-paid.test.ts
 - apps/till/src/widgets/items-paid.ts
 - apps/till/src/widgets/items-pay.ts
-- apps/till/src/widgets/kitchen-board-parts.ts
 - apps/till/src/widgets/last-added.test.ts
 - apps/till/src/widgets/late-send-dialog.test.ts
 - apps/till/src/widgets/late-send-dialog.ts
 - apps/till/src/widgets/late-send-prompts.ts
-- apps/till/src/widgets/make-now.ts
 - apps/till/src/widgets/modifier-picker.panel.test.ts
 - apps/till/src/widgets/modifier-picker.quantity.test.ts
 - apps/till/src/widgets/modifier-picker.test.ts
@@ -426,19 +415,17 @@ files:
 - apps/till/src/widgets/pass-board.ts
 - apps/till/src/widgets/portion-picker.test.ts
 - apps/till/src/widgets/portion-picker.ts
-- apps/till/src/widgets/queue-crossrefs.ts
 - apps/till/src/widgets/row-text.test.ts
 - apps/till/src/widgets/sent-dish-sheet.ts
 - apps/till/src/widgets/set-menu-bill-view.test.ts
 - apps/till/src/widgets/set-menu-bill-view.ts
 - apps/till/src/widgets/station-queue.test.ts
-- apps/till/src/widgets/station-queue.ts
 - docs/backlog.md
 - docs/developers/design-system.md
+- docs/developers/products.md
 - docs/developers/shared-pieces.md
 - docs/superpowers/plans/2026-12-24-a-a2364-4-screens-in-grams.md
 - docs/superpowers/specs/2026-12-24-a2364-units-that-belong-design.md
-- packages/menu/src/menu-content-warnings.ts
 - packages/menu/src/menu-document.test.ts
 - packages/menu/src/menu-document.ts
 - packages/module/src/module.ts

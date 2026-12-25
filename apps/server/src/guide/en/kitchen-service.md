@@ -20,7 +20,7 @@ screens. Choose **No** to send dishes to the kitchen as usual. Set this for each
 even when they share a profile.
 
 On kitchen screens, including **Make now**, read the extras under a dish per portion.
-If **2 × Lime** and **0.25 kg Cheese** appear under **2 × Croquette**, you need four limes and
+If **2 × Lime** and **250 g Cheese** appear under **2 × Croquette**, you need four limes and
 half a kilogram of cheese in all.
 
 The Counter preview and printed kitchen tickets also show extras per portion. The amount follows the name, as in **Lime × 2**.

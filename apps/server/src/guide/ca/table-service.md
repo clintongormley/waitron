@@ -955,7 +955,7 @@ estreta, **Carta** obre els plats i **Comanda** et torna al tiquet.
 Si **Cobra** o **Envia** et demana un **Nom per a la recollida**, introdueix el nom que diràs quan la
 comanda estigui a punt. Comprova **Per menjar aquí** o **Per emportar** si apareixen totes dues opcions. Si **Cobra** o **Envia** et demana
 les al·lèrgies, tria **Cap** o **Afegeix al·lèrgies**. Introdueix el nom de cada comensal i els al·lèrgens
-que ha d’evitar, i selecciona els seus plats. Si dos plats tenen el mateix nom, comprova’n la quantitat abans de marcar-ne un. Per exemple, `Peix 0,5 kg` és mig quilo. Si la cuina ha tancat, treu els plats indicats o tria **Envia igualment** si la cuina hi està d’acord. Després toca
+que ha d’evitar, i selecciona els seus plats. Si dos plats tenen el mateix nom, comprova’n la quantitat abans de marcar-ne un. Per exemple, `Peix 500 g` és mig quilo. Si la cuina ha tancat, treu els plats indicats o tria **Envia igualment** si la cuina hi està d’acord. Després toca
 **Cobra** o **Envia** per continuar.
 
 En una comanda de taulell ja enviada, tria **⋮** → **Tanca sense cobrar**. Revisa quins plats
@@ -1929,7 +1929,7 @@ tria l’opció del costat. Diu **Factura separada** quan el pagament té dades 
 Per afegir una propina amb targeta a aquest pagament, tria **Indica la propina**.
 
 A **Plats**, comprova les opcions i els extres sota el nom del plat per triar els plats
-correctes. Les quantitats dels extres són per a un plat. Pots veure-hi `Olives × 2` o `Formatge 0,25 kg` encara que
+correctes. Les quantitats dels extres són per a un plat. Pots veure-hi `Olives × 2` o `Formatge 250 g` encara que
 la fila contingui diverses racions. Toca una fila per triar-ne totes les racions. Fes servir **−** i **+** a sota per canviar-ne el
 nombre. Un plat venut a pes es paga sencer. Cada menú té una fila amb el seu preu. Els plats mostren
 els suplements i extres de pagament. Tria tots els plats del menú per cobrar-los junts.

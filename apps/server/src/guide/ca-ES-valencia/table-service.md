@@ -1002,7 +1002,7 @@ comanda estiga a punt. Marca **Per a menjar ací** o **Per a emportar** si s’o
 opcions. Si **Cobra** o **Envia** pregunta per les al·lèrgies, tria **Cap** o **Afegeix
 al·lèrgies**. Escriu el nom de cada comensal i els al·lèrgens que evita, i després selecciona els
 seus plats. Si dos plats tenen el mateix nom, comprova la quantitat abans de marcar-ne un. Per
-exemple, `Peix 0,5 kg` és mig quilo. Si la cuina ha tancat, lleva els plats de la llista o tria
+exemple, `Peix 500 g` és mig quilo. Si la cuina ha tancat, lleva els plats de la llista o tria
 **Envia igualment** si la cuina hi està d’acord. Després toca
 **Cobra** o **Envia** per a continuar.
 
@@ -2079,7 +2079,7 @@ amb l’import que es mostra i després tria efectiu o targeta.
 Per a una propina amb targeta en este pagament, tria **Indica la propina**.
 
 En **Plats**, revisa les opcions i els extres davall del nom del plat per a poder triar els plats
-correctes. Els imports dels extres són per a un plat. Pots vore `Olives × 2` o `Formatge 0,25 kg` encara
+correctes. Els imports dels extres són per a un plat. Pots vore `Olives × 2` o `Formatge 250 g` encara
 que la fila tinga diverses racions. Toca una fila per a triar totes les seues racions. Fes servir
 **−** i **+** davall de la fila per a canviar-ne la quantitat. Un plat venut a pes es cobra sencer.
 Cada menú tancat té la seua pròpia fila de preu. Els seus plats mostren els suplements i els extres de

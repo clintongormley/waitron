@@ -24,7 +24,7 @@ ni es mostren a les pantalles de cuina. Tria **No** per enviar els plats a la cu
 Configura cada caixa per separat, encara que comparteixin perfil.
 
 A les pantalles de cuina, inclosa **Prepara ara**, les quantitats dels extres que hi ha sota un plat
-són per ració. Si sota **2 × Croqueta** veus **2 × Llima** i **0,25 kg Formatge**, en total
+són per ració. Si sota **2 × Croqueta** veus **2 × Llima** i **250 g Formatge**, en total
 necessites quatre llimes i mig quilo de formatge.
 
 La previsualització del Taulell i els tiquets impresos de la cuina també mostren els extres per ració. La quantitat va després del nom,
