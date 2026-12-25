@@ -1473,7 +1473,10 @@ function turnsOff(
 }
 
 async function press(el: BackupScreen, test: string) {
-  q(el, `[data-test=${test}]`)!.click();
+  const inside = q(el, "dashboard-backup-configuration-export")!.shadowRoot!;
+  const button =
+    q(el, `[data-test=${test}]`) ?? inside.querySelector<HTMLElement>(`[data-test=${test}]`);
+  button!.click();
   await el.updateComplete;
 }
 

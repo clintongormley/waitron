@@ -7,7 +7,6 @@ import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { alertMessage } from "../i18n/alerts.js";
-import { formatMoney } from "@waitron/shared";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import type { DashboardApi } from "../api/client.js";
 import type {
@@ -225,12 +224,15 @@ it.each([
   "draws the configuration export card for setup choice %s: %s",
   async (onboardingIntent, shown) => {
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
-      api: stubApi({}, OFF),
+      api: stubApi({}, { ...OFF, venueName: "Deli / East" }),
       canManage: true,
       onboardingIntent,
     });
+    await flush(el);
     expect(el.shadowRoot!.querySelector("#configuration-export-title") !== null).toBe(shown);
-    expect(el.shadowRoot!.querySelector("[data-test=configuration-export]") !== null).toBe(shown);
+    const card = el.shadowRoot!.querySelector("dashboard-backup-configuration-export");
+    expect(card !== null).toBe(shown);
+    expect(card?.venueName).toBe(shown ? "Deli / East" : undefined);
   },
 );
 
@@ -378,19 +380,6 @@ const archiveAlertText = (el: BackupScreen) =>
     .shadowRoot!.querySelector("[data-test=apply-actions], [data-test=settings-actions]")
     ?.shadowRoot?.querySelector("[role=alert]")?.textContent;
 
-async function configurationBottom(el: BackupScreen): Promise<string | null> {
-  const actions = q(el, "[data-test=configuration-actions]") as HTMLElement & {
-    updateComplete: Promise<unknown>;
-  };
-  await actions.updateComplete;
-  return actions.shadowRoot!.querySelector("[role=alert]")?.textContent ?? null;
-}
-
-const configurationErrors = (el: BackupScreen): (string | null)[] =>
-  ["configuration-passphrase", "configuration-confirm"].map((id) =>
-    q(el, `[data-test=${id}]`)!.getAttribute("error"),
-  );
-
 function setInput(el: BackupScreen, sel: string, value: string): void {
   q(el, sel)!.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
@@ -525,140 +514,6 @@ describe("backup-screen", () => {
     const panel = q(el, "dashboard-stream-settings") as HTMLElement & { api: DashboardApi };
     expect(panel.api).toBe(api);
     expect(api.getStreamSettings).toHaveBeenCalled();
-  });
-
-  it("exports prepared configuration under a confirmed passphrase", async () => {
-    const api = stubApi(
-      {
-        exportConfiguration: vi
-          .fn()
-          .mockResolvedValue(new Blob(["artifact"], { type: "application/octet-stream" })),
-      },
-      { ...OFF, venueName: "Deli / East" },
-    );
-    const createObjectURL = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:configuration");
-    const names: string[] = [];
-    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (
-      this: HTMLAnchorElement,
-    ) {
-      names.push(this.download);
-    });
-    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
-      api,
-      onboardingIntent: "live",
-    });
-    await flush(el);
-    onTestFinished(() => {
-      vi.useRealTimers();
-    });
-    for (const minute of ["04", "05"]) {
-      vi.setSystemTime(new Date(`2026-12-23T12:${minute}:00Z`));
-      setInput(el, "[data-test=configuration-passphrase]", "a strong passphrase");
-      setInput(el, "[data-test=configuration-confirm]", "a strong passphrase");
-      (q(el, "[data-test=configuration-export]") as HTMLElement).click();
-      await flush(el);
-    }
-    expect(names).toEqual([
-      "waitron-configuration-Deli-East-2026-12-23T12-04-00-000Z.enc",
-      "waitron-configuration-Deli-East-2026-12-23T12-05-00-000Z.enc",
-    ]);
-    expect(api.exportConfiguration).toHaveBeenCalledWith("a strong passphrase");
-    expect(createObjectURL).toHaveBeenCalled();
-    expect(click).toHaveBeenCalled();
-    createObjectURL.mockRestore();
-    click.mockRestore();
-  });
-
-  it("explains a configuration export passphrase mismatch beside both fields", async () => {
-    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
-      api: stubApi(),
-      onboardingIntent: "live",
-    });
-    await flush(el);
-    setInput(el, "[data-test=configuration-passphrase]", "a strong passphrase");
-    setInput(el, "[data-test=configuration-confirm]", "a different passphrase");
-    (q(el, "[data-test=configuration-export]") as HTMLElement).click();
-    await el.updateComplete;
-    expect(await configurationBottom(el)).toBeNull();
-    expect(q(el, "[data-test=configuration-error]")).toBeNull();
-    const fields = configurationErrors(el);
-    expect(fields).toEqual([
-      t("backup.configuration.match_error"),
-      t("backup.configuration.match_error"),
-    ]);
-  });
-
-  it("says nothing about the configuration export before it is first pressed, and it works", async () => {
-    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
-      api: stubApi(),
-      onboardingIntent: "live",
-    });
-    await flush(el);
-    setInput(el, "[data-test=configuration-passphrase]", "short");
-    await el.updateComplete;
-    expect(configurationErrors(el)).toEqual(["", ""]);
-    expect(await configurationBottom(el)).toBeNull();
-    expect(q(el, "[data-test=configuration-export]")!.hasAttribute("disabled")).toBe(false);
-  });
-
-  it("focuses the passphrase after a refused configuration export and holds the export until both fields are fixed", async () => {
-    const api = stubApi({
-      exportConfiguration: vi
-        .fn()
-        .mockResolvedValue(new Blob(["artifact"], { type: "application/octet-stream" })),
-    });
-    const createObjectURL = vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:configuration");
-    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
-    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
-      api,
-      onboardingIntent: "live",
-    });
-    await flush(el);
-    q(el, "[data-test=configuration-export]")!.click();
-    await el.updateComplete;
-    await new Promise((resolve) => setTimeout(resolve));
-    const passphrase = q(el, "[data-test=configuration-passphrase]")!;
-    expect(passphrase.shadowRoot!.activeElement).toBe(
-      passphrase.shadowRoot!.querySelector("input"),
-    );
-    const exportButton = q(el, "[data-test=configuration-export]")!;
-    expect(exportButton.hasAttribute("disabled")).toBe(true);
-
-    setInput(el, "[data-test=configuration-passphrase]", "a strong passphrase");
-    await el.updateComplete;
-    expect(configurationErrors(el)).toEqual([
-      t("backup.configuration.match_error"),
-      t("backup.configuration.match_error"),
-    ]);
-    expect(exportButton.hasAttribute("disabled")).toBe(true);
-
-    setInput(el, "[data-test=configuration-confirm]", "a strong passphrase");
-    await el.updateComplete;
-    expect(configurationErrors(el)).toEqual(["", ""]);
-    expect(await configurationBottom(el)).toBeNull();
-    expect(exportButton.hasAttribute("disabled")).toBe(false);
-
-    exportButton.click();
-    await flush(el);
-    expect(api.exportConfiguration).toHaveBeenCalledWith("a strong passphrase");
-    expect(configurationErrors(el)).toEqual(["", ""]);
-    expect(exportButton.hasAttribute("disabled")).toBe(false);
-    createObjectURL.mockRestore();
-    click.mockRestore();
-  });
-
-  it("lets the operator reveal both configuration export passphrases", async () => {
-    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
-      api: stubApi(),
-      onboardingIntent: "live",
-    });
-    await flush(el);
-    const passphrase = q(el, "[data-test=configuration-passphrase]")!;
-    const confirmation = q(el, "[data-test=configuration-confirm]")!;
-    for (const field of [passphrase, confirmation]) {
-      field.shadowRoot!.querySelector<HTMLElement>("wt-button")!.click();
-      await vi.waitFor(() => expect(field.shadowRoot!.querySelector("input")!.type).toBe("text"));
-    }
   });
 
   it("loads and renders the status view (off, then on)", async () => {
@@ -1974,115 +1829,6 @@ describe("backup-screen failures and edit-mode prefill", () => {
 
     expect(el.shadowRoot!.textContent).toContain(t("backup.status.never"));
   });
-
-  it("refuses a configuration export passphrase below the minimum length", async () => {
-    const api = stubApi({ exportConfiguration: vi.fn() });
-    const el = await mountLoaded(api);
-    setInput(el, "[data-test=configuration-passphrase]", "short");
-    setInput(el, "[data-test=configuration-confirm]", "short");
-
-    q(el, "[data-test=configuration-export]")!.click();
-    await el.updateComplete;
-
-    expect(api.exportConfiguration).not.toHaveBeenCalled();
-    expect(await configurationBottom(el)).toBeNull();
-    const fieldErrors = configurationErrors(el);
-    expect(fieldErrors).toHaveLength(2);
-    expect(fieldErrors[0]).toBe(t("backup.configuration.passphrase_error"));
-  });
-
-  it("shows both soup prices and opens the changed menu for review only with menu access", async () => {
-    const api = stubApi({
-      exportConfiguration: vi.fn().mockRejectedValue({
-        code: "configuration_export.menu_changed",
-        params: { menuId: "lunch", menu: "Lunch", dish: "Soup", draft: "7.25", live: "5.00" },
-      }),
-    });
-    const el = await mountLoaded(api);
-    setInput(el, "[data-test=configuration-passphrase]", "a strong passphrase");
-    setInput(el, "[data-test=configuration-confirm]", "a strong passphrase");
-    q(el, "[data-test=configuration-export]")!.click();
-    await vi.waitFor(async () => expect(await configurationBottom(el)).toContain("Soup"));
-    for (const price of ["7.25", "5.00"])
-      expect(await configurationBottom(el)).toContain(formatMoney(price, currentLocale()));
-    const actions = q(el, "[data-test=configuration-actions]")!;
-    expect(actions.querySelector("[data-test=backup-admin-sign-in]")).not.toBeNull();
-    expect(actions.querySelector("wt-button[href]")).toBeNull();
-    el.canManageMenus = true;
-    await el.updateComplete;
-    const reviewLink = () =>
-      actions
-        .querySelector("wt-button[href]")
-        ?.shadowRoot?.querySelector("a")
-        ?.getAttribute("href");
-    expect(reviewLink()).toBe("/menus/menu/lunch/view/preview");
-    vi.mocked(api.exportConfiguration).mockRejectedValueOnce({
-      code: "configuration_export.menu_changed",
-      params: { menuId: "dinner", menu: "Dinner" },
-    });
-    q(el, "[data-test=configuration-export]")!.click();
-    await vi.waitFor(async () =>
-      expect(await configurationBottom(el)).toBe(
-        t("backup.configuration.menu_changed").replace("{menu}", "Dinner"),
-      ),
-    );
-    expect(reviewLink()).toBe("/menus/menu/dinner/view/preview");
-  });
-
-  it("explains a failed configuration export without blaming the fields, and keeps the passphrase", async () => {
-    const api = stubApi({ exportConfiguration: vi.fn().mockRejectedValue(new Error("offline")) });
-    const el = await mountLoaded(api);
-    setInput(el, "[data-test=configuration-passphrase]", "a strong passphrase");
-    setInput(el, "[data-test=configuration-confirm]", "a strong passphrase");
-
-    q(el, "[data-test=configuration-export]")!.click();
-
-    await vi.waitFor(async () =>
-      expect(await configurationBottom(el)).toBe(t("backup.configuration.request_error")),
-    );
-    expect(configurationErrors(el)).toEqual(["", ""]);
-    expect(
-      (q(el, "[data-test=configuration-passphrase]") as HTMLElement & { value: string }).value,
-    ).toBe("a strong passphrase");
-    expect(q(el, "[data-test=configuration-export]")!.hasAttribute("disabled")).toBe(false);
-  });
-
-  it("says that a configuration export is too large, without blaming the fields", async () => {
-    const api = stubApi({
-      exportConfiguration: vi
-        .fn()
-        .mockRejectedValue({ code: "configuration_export.too_large", params: {}, status: 413 }),
-    });
-    const el = await mountLoaded(api);
-    setInput(el, "[data-test=configuration-passphrase]", "a strong passphrase");
-    setInput(el, "[data-test=configuration-confirm]", "a strong passphrase");
-    q(el, "[data-test=configuration-export]")!.click();
-    await vi.waitFor(async () =>
-      expect(await configurationBottom(el)).toBe(t("backup.configuration.too_large")),
-    );
-    expect(configurationErrors(el)).toEqual(["", ""]);
-  });
-
-  it("drops a failed configuration export's message when the export is pressed again", async () => {
-    const api = stubApi({
-      exportConfiguration: vi
-        .fn()
-        .mockRejectedValueOnce(new Error("offline"))
-        .mockReturnValueOnce(new Promise(() => {})),
-    });
-    const el = await mountLoaded(api);
-    setInput(el, "[data-test=configuration-passphrase]", "a strong passphrase");
-    setInput(el, "[data-test=configuration-confirm]", "a strong passphrase");
-    q(el, "[data-test=configuration-export]")!.click();
-    await vi.waitFor(async () =>
-      expect(await configurationBottom(el)).toBe(t("backup.configuration.request_error")),
-    );
-
-    q(el, "[data-test=configuration-export]")!.click();
-    await el.updateComplete;
-    expect(await configurationBottom(el)).toBeNull();
-    expect(api.exportConfiguration).toHaveBeenCalledTimes(2);
-  });
 });
 
 describe("backup-screen retention boxes", () => {
@@ -2924,53 +2670,6 @@ it.each(["at-time", "retain-count", "retain-days"])(
   },
 );
 
-describe("configuration export at phone width", () => {
-  const viewport = { width: window.innerWidth, height: window.innerHeight };
-  afterEach(async () => {
-    await page.viewport(viewport.width, viewport.height);
-  });
-
-  it("fits both Galician export passphrase labels at 390 px", async () => {
-    setLocale("gl-ES");
-    await page.viewport(390, 844);
-    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
-      api: stubApi(),
-      onboardingIntent: "prepare",
-    });
-    await flush(el);
-    await document.fonts.ready;
-
-    for (const id of ["configuration-passphrase", "configuration-confirm"]) {
-      const field = q(el, `[data-test=${id}]`) as WtInput;
-      await field.updateComplete;
-      const label = field.shadowRoot!.querySelector<HTMLElement>(".field-label-text")!;
-      expect(label.clientWidth, id).toBeGreaterThan(0);
-      expect(label.scrollWidth, id).toBeLessThanOrEqual(label.clientWidth);
-    }
-  });
-
-  it.each(["en-GB", "es-ES"])(
-    "keeps each passphrase label clear of its show button at 390 px (%s)",
-    async (locale) => {
-      setLocale(locale);
-      await page.viewport(390, 850);
-      const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
-        api: stubApi(),
-        onboardingIntent: "live",
-      });
-      await flush(el);
-      for (const id of ["configuration-passphrase", "configuration-confirm"]) {
-        const field = q(el, `[data-test=${id}]`) as WtInput;
-        await field.updateComplete;
-        const label = field.shadowRoot!.querySelector(".field-label")!.getBoundingClientRect();
-        const button = field.shadowRoot!.querySelector("wt-button")!.getBoundingClientRect();
-        expect(label.width).toBeGreaterThan(0);
-        expect(label.right).toBeLessThanOrEqual(button.left);
-      }
-    },
-  );
-});
-
 describe("an archive form's action row in a short scroller", () => {
   it.each([
     {
@@ -3208,7 +2907,7 @@ describe("the pages behind Backups", () => {
     continuous: "dashboard-stream-settings",
     pack: "dashboard-recovery-pack-card",
     keys: "dashboard-recovery-pack-card",
-    export: "[data-test=configuration-passphrase]",
+    export: "dashboard-backup-configuration-export",
   } as const;
 
   const shownCards = (el: BackupScreen) =>
@@ -3273,7 +2972,10 @@ describe("the pages behind Backups", () => {
 
   it("forgets typed passphrases when the page changes", async () => {
     const el = await mountAt("/backup/view/export");
-    const field = () => q(el, "[data-test=configuration-passphrase]") as WtInput;
+    const field = () =>
+      q(el, "dashboard-backup-configuration-export")!.shadowRoot!.querySelector<WtInput>(
+        "[data-test=configuration-passphrase]",
+      )!;
     field().dispatchEvent(new CustomEvent("wt-change", { detail: { value: "a long secret" } }));
     await flush(el);
     expect(field().value).toBe("a long secret");

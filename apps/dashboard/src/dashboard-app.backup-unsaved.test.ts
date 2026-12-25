@@ -119,9 +119,12 @@ it.each([false, true])(
   },
 );
 function field(app: DashboardApp, name: string) {
-  return backup(app).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
-    `[data-test=${name}]`,
-  )!;
+  const screen = backup(app).shadowRoot!;
+  const inside = screen.querySelector("dashboard-backup-configuration-export")?.shadowRoot;
+  const selector = `[data-test=${name}]`;
+  return (screen.querySelector(selector) ??
+    inside?.querySelector(selector) ??
+    null) as HTMLElementTagNameMap["wt-input"];
 }
 async function enter(app: DashboardApp, name: string, value: string) {
   const input = field(app, name);
@@ -142,23 +145,32 @@ async function choose(app: DashboardApp, decision: "keep" | "discard") {
   await expect.poll(() => warning.open).toBe(false);
 }
 
-it("the actual dashboard sidebar keeps archive and export inputs until Discard", async () => {
-  const { app } = await mount();
-  const screen = backup(app);
-  const destination = await enter(app, "destination", "/mnt/edited");
-  const secret = await enter(app, "configuration-passphrase", "synthetic secret");
-  app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-overview]")!.click();
-  await choose(app, "keep");
-  expect(location.pathname).toBe("/backup");
-  expect(destination.value).toBe("/mnt/edited");
-  expect(secret.value).toBe("synthetic secret");
-  app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-overview]")!.click();
-  await choose(app, "discard");
-  await expect.poll(() => location.pathname).toBe("/overview");
-  expect(screen.isConnected).toBe(false);
-  await screen.updateComplete;
-  expect(secret.value).toBe("");
-});
+it.each([
+  ["scheduled", "destination", "/mnt/edited"],
+  ["export", "configuration-passphrase", "synthetic secret"],
+])(
+  "the actual dashboard sidebar and the link to Backups keep what was typed on %s until Discard",
+  async (view, name, typed) => {
+    const { app } = await mount(`/backup/view/${view}`);
+    await expect.poll(() => field(app, name)).not.toBeNull();
+    const screen = backup(app);
+    const input = await enter(app, name, typed);
+    app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-overview]")!.click();
+    await choose(app, "keep");
+    expect(location.pathname).toBe(`/backup/view/${view}`);
+    expect(input.value).toBe(typed);
+    screen.shadowRoot!.querySelector<HTMLElement>("nav.parent-link a")!.click();
+    await choose(app, "keep");
+    expect(location.pathname).toBe(`/backup/view/${view}`);
+    expect(input.value).toBe(typed);
+    app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-overview]")!.click();
+    await choose(app, "discard");
+    await expect.poll(() => location.pathname).toBe("/overview");
+    expect(screen.isConnected).toBe(false);
+    await screen.updateComplete;
+    expect(input.value).not.toBe(typed);
+  },
+);
 it("real Back keeps an export draft and accepted Back/Forward returns with empty credentials", async () => {
   const { app } = await mount("/overview");
   app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-backup]")!.click();
@@ -177,7 +189,8 @@ it("real Back keeps an export draft and accepted Back/Forward returns with empty
   expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
 });
 it("export drafts protect voluntary sign-out and language replacement before their requests", async () => {
-  const { app, logouts, locales } = await mount();
+  const { app, logouts, locales } = await mount("/backup/view/export");
+  await expect.poll(() => field(app, "configuration-passphrase")).not.toBeNull();
   const secret = await enter(app, "configuration-passphrase", "synthetic secret");
   app.shadowRoot!.querySelector<HTMLElement>("[data-test=logout]")!.click();
   await choose(app, "keep");
@@ -198,7 +211,8 @@ it("export drafts protect voluntary sign-out and language replacement before the
   await expect.poll(() => location.pathname).toBe("/");
 });
 it("forced expiry clears export credentials and cancels an unanswered leave decision", async () => {
-  const { app, logouts } = await mount();
+  const { app, logouts } = await mount("/backup/view/export");
+  await expect.poll(() => field(app, "configuration-passphrase")).not.toBeNull();
   const screen = backup(app);
   const secret = await enter(app, "configuration-passphrase", "synthetic secret");
   app.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-overview]")!.click();

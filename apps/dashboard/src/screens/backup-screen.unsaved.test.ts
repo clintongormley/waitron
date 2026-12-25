@@ -71,7 +71,6 @@ async function mount(
     getBackupStatus: async () => status,
     applyBackup: async () => on,
     rotateBackupKey: async () => on,
-    exportConfiguration: async () => new Blob(["synthetic encrypted export"]),
     getStreamSettings: async () => ({
       isPrimary: true,
       configured: false,
@@ -127,11 +126,6 @@ async function edit(screen: Screen) {
     .poll(() => screen.shadowRoot!.querySelector("[data-test=destination]"))
     .not.toBeNull();
 }
-async function credentials(screen: Screen) {
-  await change(screen, "configuration-passphrase", "synthetic passphrase");
-  await change(screen, "configuration-confirm", "synthetic passphrase");
-}
-
 it("default configuration leaves without warning", async () => {
   const { app, screen } = await mount({ ...off, recoveryKeySet: false });
   await expect.poll(() => screen.shadowRoot!.querySelector("[data-test=apply]")).not.toBeNull();
@@ -321,60 +315,6 @@ it("accepted settings commit only the submitted values and retain newer input", 
   expect(field(screen, "destination").value).toBe("/mnt/submitted");
   expect(unload()).toBe(false);
 });
-it("accepted archive settings do not commit independent export credentials", async () => {
-  const { app, screen } = await mount(on);
-  await edit(screen);
-  await credentials(screen);
-  await change(screen, "destination", "/mnt/changed");
-  await click(screen, "save-settings");
-  await expect.poll(() => screen.shadowRoot!.querySelector("[data-test=save-settings]")).toBeNull();
-  expect(unload()).toBe(true);
-  const pending = leave(app);
-  await choose(app, "keep");
-  expect(await pending).toBe("kept");
-  expect(field(screen, "configuration-passphrase").value).toBe("synthetic passphrase");
-});
-it("export credentials stay protected after a refused export", async () => {
-  const write = deferred<Blob>();
-  const { app, screen } = await mount(off, { exportConfiguration: () => write.promise });
-  await credentials(screen);
-  expect(unload()).toBe(true);
-  await click(screen, "configuration-export");
-  write.reject(new Error("refused"));
-  await expect
-    .poll(() => field(screen, "configuration-export").hasAttribute("disabled"))
-    .toBe(false);
-  expect(unload()).toBe(true);
-  const pending = leave(app);
-  await choose(app, "keep");
-  expect(await pending).toBe("kept");
-});
-it("export credentials revert cleanly and successful export leaves no warning", async () => {
-  const { app, screen } = await mount();
-  await credentials(screen);
-  await change(screen, "configuration-passphrase", "");
-  await change(screen, "configuration-confirm", "");
-  expect(unload()).toBe(false);
-  expect(await leave(app)).toBe("proceeded");
-  await credentials(screen);
-  await click(screen, "configuration-export");
-  await expect.poll(() => field(screen, "configuration-confirm").value).toBe("");
-  expect(unload()).toBe(false);
-  expect(await leave(app)).toBe("proceeded");
-});
-it("Discard on settings Cancel restores only the archive draft, preserving export credentials", async () => {
-  const { app, screen } = await mount(on);
-  await edit(screen);
-  await credentials(screen);
-  await change(screen, "destination", "/mnt/changed");
-  await click(screen, "cancel-edit");
-  expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
-  await expect.poll(() => screen.shadowRoot!.querySelector("[data-test=save-settings]")).toBeNull();
-  expect(field(screen, "configuration-passphrase").value).toBe("synthetic passphrase");
-  expect(unload()).toBe(true);
-  await edit(screen);
-  expect(field(screen, "destination").value).toBe("/mnt/usb/waitron");
-});
 it("a live backup read cannot reset an edited opening baseline", async () => {
   let status = on;
   const { app, screen, api } = await mount(on, { getBackupStatus: async () => status });
@@ -469,58 +409,6 @@ it("a departed setup write cannot replace a reconnected draft or release its unl
   expect(field(screen, "destination")?.value).toBe("/mnt/new");
   expect(unload()).toBe(true);
 });
-it("successful export leaves a simultaneous archive draft protected", async () => {
-  const { app, screen } = await mount();
-  await change(screen, "destination", "/mnt/unsaved");
-  await credentials(screen);
-  await click(screen, "configuration-export");
-  await expect.poll(() => field(screen, "configuration-passphrase").value).toBe("");
-  expect(unload()).toBe(true);
-  const pending = leave(app);
-  await choose(app, "keep");
-  expect(await pending).toBe("kept");
-  expect(field(screen, "destination").value).toBe("/mnt/unsaved");
-});
-it("successful export keeps credentials entered during the download protected", async () => {
-  const write = deferred<Blob>();
-  const { app, screen } = await mount(off, { exportConfiguration: () => write.promise });
-  await credentials(screen);
-  await click(screen, "configuration-export");
-  await change(screen, "configuration-passphrase", "newer synthetic passphrase");
-  await change(screen, "configuration-confirm", "newer synthetic passphrase");
-  write.resolve(new Blob(["encrypted"]));
-  await expect
-    .poll(() => field(screen, "configuration-export").hasAttribute("disabled"))
-    .toBe(false);
-  expect(field(screen, "configuration-passphrase").value).toBe("newer synthetic passphrase");
-  expect(unload()).toBe(true);
-  const pending = leave(app);
-  await choose(app, "keep");
-  expect(await pending).toBe("kept");
-});
-it("a departed export cannot clear a reconnected form or its busy gate", async () => {
-  const old = deferred<Blob>();
-  const next = deferred<Blob>();
-  let calls = 0;
-  const { app, screen } = await mount(off, {
-    exportConfiguration: () => (++calls === 1 ? old.promise : next.promise),
-  });
-  await credentials(screen);
-  await click(screen, "configuration-export");
-  screen.remove();
-  app.shadowRoot!.prepend(screen);
-  await screen.updateComplete;
-  await credentials(screen);
-  await click(screen, "configuration-export");
-  old.resolve(new Blob(["old"]));
-  await new Promise((resolve) => setTimeout(resolve, 0));
-  await screen.updateComplete;
-  expect(field(screen, "configuration-passphrase").value).toBe("synthetic passphrase");
-  expect(field(screen, "configuration-export").hasAttribute("disabled")).toBe(true);
-  next.resolve(new Blob(["new"]));
-  await expect.poll(() => field(screen, "configuration-passphrase").value).toBe("");
-  expect(unload()).toBe(false);
-});
 for (const locale of ["en-GB", "es-ES"] as const)
   for (const theme of ["light", "dark"] as const)
     for (const width of [390, 1280]) {
@@ -582,7 +470,7 @@ for (const locale of ["en-GB", "es-ES"] as const)
 
 it("a detached update cannot consume the next opening's archive registration", async () => {
   const { app, screen } = await mount(off);
-  await credentials(screen);
+  await change(screen, "destination", "/mnt/first");
   screen.remove();
   await screen.updateComplete;
   app.shadowRoot!.prepend(screen);
@@ -608,14 +496,6 @@ it("another caller enabling archives cannot hide or rebaseline this page's setup
   await screen.updateComplete;
   expect(field(screen, "destination").value).toBe("");
   expect(unload()).toBe(false);
-});
-it("opening settings does not consume or ask about independent export credentials", async () => {
-  const { app, screen } = await mount(on);
-  await credentials(screen);
-  await edit(screen);
-  expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
-  expect(field(screen, "configuration-passphrase").value).toBe("synthetic passphrase");
-  expect(unload()).toBe(true);
 });
 
 const STREAM_BUCKET = {

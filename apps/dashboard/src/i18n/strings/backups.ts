@@ -7,10 +7,9 @@ export const catalanBackups = {
   "backup.guide": "Guia de còpies de seguretat",
   "backup.status_load_error": "No s’ha pogut carregar l’estat de les còpies de seguretat.",
   "backup.configuration.title": "Exportació de la configuració",
-  "backup.configuration.explanation":
-    "Descarrega una còpia xifrada de les cartes, els plànols, els perfils del personal i els ajustos per configurar un local nou. Les vendes, els registres de facturació i les credencials no es copien.",
-  "backup.configuration.passphrase": "Contrasenya d’exportació (obligatòria)",
-  "backup.configuration.confirm": "Confirma la contrasenya d’exportació (obligatòria)",
+  "backup.configuration.explanation": "Les vendes no s’inclouen.",
+  "backup.configuration.passphrase": "Contrasenya d’exportació",
+  "backup.configuration.confirm": "Confirma la contrasenya",
   "backup.configuration.download": "Descarrega la configuració",
   "backup.configuration.passphrase_error": "Fes servir almenys 12 caràcters.",
   "backup.configuration.match_error": "Les contrasenyes han de coincidir.",
@@ -277,8 +276,6 @@ export const valencianBackups = {
     "El servidor no té prou espai lliure per a preparar el fitxer de la còpia: necessita {needed} i en té {free} lliures.",
   "backup.download.refused.box_restarted":
     "El servidor s’ha reiniciat abans que el fitxer de la còpia de seguretat estiguera a punt.",
-  "backup.configuration.explanation":
-    "Descarrega una còpia xifrada de les cartes, els plànols, els perfils del personal i els ajustos per a configurar un local nou. Les vendes, els registres de facturació i les credencials no es copien.",
   "backup.status.stopped_space_low":
     "L’última còpia s’ha parat perquè queda poc d’espai en el disc del servidor.",
   "backup.status.not_primary":

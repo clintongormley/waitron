@@ -8,6 +8,9 @@ export const backupScreenStyles = css`
     margin: 0 0 var(--wt-space-4);
     color: var(--wt-color-text);
   }
+  .parent-link + .title {
+    margin-block-end: var(--wt-space-5);
+  }
   h2 {
     margin: var(--wt-space-6) 0 var(--wt-space-2);
     font-size: var(--wt-font-size-md);

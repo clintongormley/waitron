@@ -1,4 +1,3 @@
-import { exportFileName, exportFieldError, exportRefusal } from "./configuration-export.js";
 import { guideHref } from "../help-guide.js";
 import {
   BUCKET_FIELDS,
@@ -14,7 +13,6 @@ import { keyed } from "lit/directives/keyed.js";
 import { subscribeLocalDay, formatRecentMinute, isPlainWebAddress } from "@waitron/shared";
 import {
   ChangeObserver,
-  saveFile,
   baseStyles,
   fieldFeedbackStyles,
   pageTitleStyles,
@@ -42,12 +40,13 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-number-stepper.js";
-import { passwordVisibility, currentLocale, fill, t } from "../i18n/t.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { alertMessage } from "../i18n/alerts.js";
 import { BackupReadGroup } from "./backup-read-group.js";
 import "./stream-settings-panel.js";
 import "./recovery-pack-card.js";
+import "./backup-configuration-export.js";
 import "../widgets/backup-settings-evidence.js";
 import "../widgets/backup-download.js";
 import type { DashboardApi } from "../api/client.js";
@@ -92,10 +91,6 @@ interface ArchiveDraft {
   retainDays: string;
 }
 type FormFields = Omit<ArchiveDraft, "mode">;
-interface ExportDraft {
-  passphrase: string;
-  confirm: string;
-}
 
 function archivePayload(value: ArchiveDraft): unknown {
   return {
@@ -233,12 +228,7 @@ export class BackupScreen extends LitElement {
 
   @state() private backupRequested = false;
   @state() private submitting = false;
-  @state() private configurationPassphrase = "";
-  @state() private configurationConfirm = "";
-  readonly #configurationFeedback = new FormFeedback(this);
   @property({ type: Boolean }) canManageMenus = false;
-  @state() private configurationFailure: { error: unknown } | null = null;
-  @state() private exportingConfiguration = false;
 
   @state() private streamPermissionRefused = false;
   @state() private turnOffArmed = false;
@@ -253,8 +243,6 @@ export class BackupScreen extends LitElement {
   #leave?: LeaveCoordinator;
   #archiveScope?: DraftScope<ArchiveDraft>;
   #archiveMode?: ArchiveDraft["mode"];
-  #exportScope?: DraftScope<ExportDraft>;
-  readonly #exportOwner = {};
   #generation = 0;
 
   #archiveValue(): ArchiveDraft {
@@ -279,10 +267,6 @@ export class BackupScreen extends LitElement {
       retainCount: this.retainCount,
       retainDays: this.retainDays,
     };
-  }
-
-  #exportValue(): ExportDraft {
-    return { passphrase: this.configurationPassphrase, confirm: this.configurationConfirm };
   }
 
   #trackArchive(): void {
@@ -356,8 +340,6 @@ export class BackupScreen extends LitElement {
       ].some((name) => changed.has(name))
     )
       this.#archiveScope?.changed();
-    if (changed.has("configurationPassphrase") || changed.has("configurationConfirm"))
-      this.#exportScope?.changed();
   }
 
   override connectedCallback(): void {
@@ -367,16 +349,6 @@ export class BackupScreen extends LitElement {
 
   #start(): void {
     this.#leave = leaveCoordinatorFor(this);
-    this.#exportScope = this.#leave?.register<ExportDraft>({
-      id: this.#exportOwner,
-      current: () => this.#exportValue(),
-      snapshot: (value) => ({ ...value }),
-      equal: sameValue,
-      restore: (value) => {
-        this.configurationPassphrase = value.passphrase;
-        this.configurationConfirm = value.confirm;
-      },
-    });
     this.#trackArchive();
     this.actionFailure = null;
     void this.#load();
@@ -394,13 +366,7 @@ export class BackupScreen extends LitElement {
     this.#archiveScope?.dispose();
     this.#archiveScope = undefined;
     this.#archiveMode = undefined;
-    this.#exportScope?.dispose();
-    this.#exportScope = undefined;
     this.#leave = undefined;
-    this.configurationPassphrase = "";
-    this.configurationConfirm = "";
-    this.configurationFailure = null;
-    this.#configurationFeedback.reset();
     this.turnOffArmed = false;
     this.secretDemanded = false;
     this.evidenceOpen = false;
@@ -410,7 +376,6 @@ export class BackupScreen extends LitElement {
     this.#maskArchiveSecret();
     this.editSettings = false;
     this.submitting = false;
-    this.exportingConfiguration = false;
     this.configureAfterApply = false;
     this.reloadErrorCode = null;
     this.#savedBucket = null;
@@ -871,38 +836,6 @@ export class BackupScreen extends LitElement {
     this.folderRefused = false;
   }
 
-  #configurationFieldError(): string | null {
-    return exportFieldError(this.configurationPassphrase, this.configurationConfirm);
-  }
-
-  async #exportConfiguration(): Promise<void> {
-    if (this.exportingConfiguration) return;
-    this.#disarmTurnOff();
-    this.configurationFailure = null;
-    this.#configurationFeedback.press();
-    if (this.#configurationFieldError() !== null) {
-      void this.#configurationFeedback.focus(this.shadowRoot!);
-      return;
-    }
-    this.exportingConfiguration = true;
-    const submitted = this.#exportValue();
-    const generation = this.#generation;
-    const scope = this.#exportScope;
-    try {
-      const artifact = await this.api.exportConfiguration(submitted.passphrase);
-      if (generation !== this.#generation) return;
-      saveFile(artifact, exportFileName(this.status?.venueName ?? ""));
-      if (this.configurationPassphrase === submitted.passphrase) this.configurationPassphrase = "";
-      if (this.configurationConfirm === submitted.confirm) this.configurationConfirm = "";
-      scope?.commit({ passphrase: "", confirm: "" });
-      this.#configurationFeedback.reset();
-    } catch (error) {
-      if (generation === this.#generation) this.configurationFailure = { error };
-    } finally {
-      if (generation === this.#generation) this.exportingConfiguration = false;
-    }
-  }
-
   #setDaysMode(mode: "daily" | "weekdays"): void {
     this.daysMode = mode;
     if (this.cloudRefused === "schedule") this.cloudRefused = null;
@@ -966,7 +899,12 @@ export class BackupScreen extends LitElement {
       <p><a class="guide" href=${guideHref("backups.overview")}>${t("backup.guide")}</a></p>
       ${toast} ${this.#reads.notice()} ${s ? notice : nothing}
       ${this.canManage ? this.#renderPack() : nothing}
-      ${this.onboardingIntent === "prepare" || this.onboardingIntent === "live" ? this.#renderConfigurationExport() : nothing}
+      ${
+        this.onboardingIntent === "prepare" || this.onboardingIntent === "live"
+          ? html`<h2 id="configuration-export-title">${t("backup.configuration.title")}</h2>
+              ${this.#renderConfigurationExport()}`
+          : nothing
+      }
       ${scheduled} ${this.#renderStream(!s && !this.canManage && sharedDenial)}
     `;
   }
@@ -1026,61 +964,12 @@ export class BackupScreen extends LitElement {
   }
 
   #renderConfigurationExport(): TemplateResult {
-    const fieldMessage = this.#configurationFeedback.attempted
-      ? this.#configurationFieldError()
-      : null;
-    const refusal = this.configurationFailure && exportRefusal(this.configurationFailure.error);
-    return html`
-      <section
-        class="card"
-        aria-labelledby=${this.#page === null ? "configuration-export-title" : nothing}
-      >
-        ${this.#page === null ? html`<h2 id="configuration-export-title">${t("backup.configuration.title")}</h2>` : nothing}
-        <p class="hint">${t("backup.configuration.explanation")}</p>
-        <wt-input
-          data-test="configuration-passphrase"
-          name="configuration-passphrase"
-          type="password"
-          .passwordVisibility=${passwordVisibility()}
-          autocomplete="new-password"
-          required
-          error=${fieldMessage ?? ""}
-          label=${t("backup.configuration.passphrase")}
-          .value=${this.configurationPassphrase}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => {
-            event.stopPropagation();
-            this.configurationPassphrase = event.detail.value;
-          }}
-        >
-        </wt-input>
-        <wt-input
-          data-test="configuration-confirm"
-          name="configuration-passphrase-confirmation"
-          type="password"
-          .passwordVisibility=${{ ...passwordVisibility(), show: t("account.show_password_confirmation"), hide: t("account.hide_password_confirmation") }}
-          autocomplete="new-password"
-          required
-          error=${fieldMessage ?? ""}
-          label=${t("backup.configuration.confirm")}
-          .value=${this.configurationConfirm}
-          @wt-change=${(event: CustomEvent<{ value: string }>) => {
-            event.stopPropagation();
-            this.configurationConfirm = event.detail.value;
-          }}
-        >
-        </wt-input>
-        <wt-form-actions data-test="configuration-actions" .error=${refusal?.message ?? ""}>
-          ${refusal?.review ? (this.canManageMenus ? html`<wt-button variant="secondary" slot="secondary" href=${refusal.review}>${t("menus.review_publish")}</wt-button>` : this.#adminAction()) : nothing}
-          <wt-button
-            variant="primary"
-            data-test="configuration-export"
-            ?disabled=${this.exportingConfiguration || fieldMessage !== null}
-            @click=${() => void this.#exportConfiguration()}
-            >${t("backup.configuration.download")}</wt-button
-          >
-        </wt-form-actions>
-      </section>
-    `;
+    return html`<dashboard-backup-configuration-export
+      .api=${this.api}
+      .venueName=${this.status?.venueName ?? ""}
+      .canManageMenus=${this.canManageMenus}
+      @configuration-export-press=${() => this.#disarmTurnOff()}
+    ></dashboard-backup-configuration-export>`;
   }
 
   #renderBody(s: BackupStatusView, feedback: TemplateResult | typeof nothing): TemplateResult {

@@ -49,10 +49,9 @@ export const galicianBackups = {
   "backup.guide": "Guía das copias de seguridade",
   "backup.status_load_error": "Non se puido cargar o estado das copias de seguridade.",
   "backup.configuration.title": "Exportación da configuración",
-  "backup.configuration.explanation":
-    "Descarga unha copia cifrada das cartas, dos planos, dos perfís do persoal e da configuración para configurar un local novo. As vendas, os rexistros fiscais e as credenciais quedan no local actual.",
-  "backup.configuration.passphrase": "Frase de acceso (obrigatoria)",
-  "backup.configuration.confirm": "Confirma a frase (obrigatoria)",
+  "backup.configuration.explanation": "As vendas non se inclúen.",
+  "backup.configuration.passphrase": "Frase de acceso da exportación",
+  "backup.configuration.confirm": "Confirma a frase de acceso",
   "backup.configuration.download": "Descarga a configuración",
   "backup.configuration.passphrase_error": "Usa polo menos 12 caracteres.",
   "backup.configuration.match_error": "As frases de acceso deben coincidir.",
