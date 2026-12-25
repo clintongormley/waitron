@@ -209,7 +209,8 @@ Typing in grams comes last, so nobody types grams while a screen still says kilo
    - **The demo,** whose weighed dishes lose "(per kg)" from their customer-facing names. It can land
      at any time.
 
-   Our order, a guest's page, is in lane G's A2356.
+   Our order, a guest's page, is in lane G's A2356. (2026-12-25: **Our order** reads grams since A2394;
+   the rest of the guest's phone stays in A2356.)
 5. **Guests:** lane G's A2356 reads the code with the menu and sends kilograms, as it already does.
 
 Each gets its own plan with a `Land-check:` block.

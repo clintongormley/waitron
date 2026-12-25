@@ -91,13 +91,13 @@ it("returns the chosen label and extra count per dish with customer wording and 
     guestBillBalance(tx, bill, new Date(), zoneId, "en"),
   );
   expect(english.courses[0]!.dishes[0]!.options).toEqual(options);
-  expect(english.courses[0]!.dishes[0]!.choices).toEqual(["Soy milk", "Maple syrup"]);
+  expect(english.courses[0]!.dishes[0]!.choices).toEqual(["Soy milk", "Maple syrup\u00a0×\u00a02"]);
   const result = await db.withReadTransaction((tx) =>
     guestBillBalance(tx, bill, new Date(), zoneId),
   );
   expect(result.courses[0]!.dishes).toMatchObject([
     {
-      choices: ["Soy customer", "Syrup customer"],
+      choices: ["Soy customer", "Syrup customer\u00a0×\u00a02"],
       quantity: 2,
       price: "5.00",
       options,

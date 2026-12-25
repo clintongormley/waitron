@@ -27,6 +27,7 @@ import {
   decimalToCents,
   stringToThousandths,
   centsToDecimal,
+  formatNameWithQuantity,
   perDishExtraPicks,
   grossOf,
   sumDecimals,
@@ -36,6 +37,7 @@ import {
 } from "@waitron/shared";
 import { readBillLines, type TabLine } from "./stored-order-lines.js";
 import { guestLineNames, readGuestLanguage } from "./guest-line-names.js";
+import { unitCode } from "./staff-unit-names.js";
 import { readBillsSetMenus } from "./set-menu-bill.js";
 import { SCREEN_DARK_MS, stationScreenSightings } from "./station-outputs-down.js";
 import { asksNoNewAnswer } from "./modifier-selection.js";
@@ -359,6 +361,11 @@ async function guestCourses(
         children.map((child) => ({ ...child, name: child.customerName })),
         guest,
       );
+      const picks = children.map((child) => ({
+        listId: child.listId,
+        productId: child.productId!,
+        quantity: perDishExtraPicks(child.quantity, line.quantity, child.priceQuantity),
+      }));
       const options = offer ? lists.get(offer.id)! : [];
       const parts = [line, ...children];
       const screensLive = parts.every(
@@ -399,9 +406,15 @@ async function guestCourses(
       return {
         lineId: line.id,
         name: names.name,
-        choices: [...names.options, ...names.extras],
+        choices: [
+          ...names.options,
+          ...names.extras.map((name, i) =>
+            formatNameWithQuantity(String(picks[i]!.quantity), name),
+          ),
+        ],
         quantity: shownQuantity,
         ...(line.unitName && { unit: resolveSnapshotText(line.unitName, locale, fallback) }),
+        ...unitCode(line.hardwareUnit),
         cancelledQuantity,
         price: amount,
         state,
@@ -423,15 +436,12 @@ async function guestCourses(
           );
           return label ? [{ listId: list.id, labelId: label.id }] : [];
         }),
-        extras: [...groupBy(children, (child) => child.listId)].flatMap(([listId, rows]) =>
+        extras: [...groupBy(picks, (pick) => pick.listId)].flatMap(([listId, rows]) =>
           listId
             ? [
                 {
                   listId,
-                  picks: rows.map((child) => ({
-                    productId: child.productId!,
-                    quantity: perDishExtraPicks(child.quantity, line.quantity, child.priceQuantity),
-                  })),
+                  picks: rows.map(({ productId, quantity }) => ({ productId, quantity })),
                 },
               ]
             : [],

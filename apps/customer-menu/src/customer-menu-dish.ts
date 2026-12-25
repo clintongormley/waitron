@@ -5,6 +5,7 @@ import {
   ALLERGEN_CODES,
   disjunctionList,
   formatMoney,
+  formatNameWithQuantity,
   type guestMenuWords,
   type GuestDeclarations,
   type GuestChoice,
@@ -33,12 +34,18 @@ export function dishPrice(
   const minimum = formatMoney(min, language);
   return `${min === max ? minimum : `${minimum}–${formatMoney(max, language)}`}${unitRate(unit)}`;
 }
+export function countedName(count: number, { name }: { name: string }) {
+  return formatNameWithQuantity(String(count), name);
+}
+
 export function courseLabel(
   { count, courses }: Extract<GuestMember, { kind: "set_menu" }>["lines"][number],
   language: string,
 ) {
   const text = disjunctionList(courses, language);
-  return count === 1 ? text : `${new Intl.NumberFormat(language).format(count)} × ${text}`;
+  if (count === 1) return text;
+  const amount = new Intl.NumberFormat(language).format(count);
+  return formatNameWithQuantity(amount, courses.length > 1 ? `(${text})` : text);
 }
 
 export function declarationLabels({ allergens, dietary }: GuestDeclarations, words: Words) {

@@ -54,6 +54,16 @@ export function basketRefresh(
   };
 }
 
+export function focusStepper(row: Element | null) {
+  const stepper = row?.querySelector<HTMLElement>("wt-stepper");
+  stepper?.focus({ preventScroll: true });
+  const foot = row?.closest(".guest-order")?.nextElementSibling;
+  if (!stepper || !foot) return;
+  // The sticky foot covers the page's end, and its message changes its height.
+  stepper.style.scrollMarginBlockEnd = `calc(${foot.getBoundingClientRect().height}px + var(--wt-space-2))`;
+  stepper.scrollIntoView({ block: "nearest" });
+}
+
 export type Quote = {
   warnings?: { key: string; allergens: string[] }[];
   differences: { what: string; key: string | null }[];
