@@ -42,6 +42,14 @@ function rowTime(issuedAt: string, timeZone: string): string {
   return formatRecentDate(day, currentLocale(), { now, timeZone });
 }
 
+/** Whether the row's date column shows a day instead of a time; a kept tip has no such column. */
+export function showsAnotherDay(row: TransactionRow, timeZone: string): boolean {
+  if (row.type === "tip" || row.type === "overpaid") return false;
+  return (
+    calendarDateKey(new Date(row.issuedAt), timeZone) !== calendarDateKey(new Date(), timeZone)
+  );
+}
+
 /** Where a sale was, as the list of sales names it; null when it names nowhere. */
 export function placeName(row: SalePlace): string | null {
   if (row.tableName) return row.tableName;
@@ -179,10 +187,19 @@ export function findBillRow(
 }
 
 export const findBillRowStyles = css`
+  [data-transactions] {
+    --find-bill-date-size: calc(var(--wt-space-6) + var(--wt-space-4));
+  }
+  [data-transactions][data-other-days] {
+    --find-bill-date-size: minmax(
+      calc(var(--wt-space-6) + var(--wt-space-4)),
+      calc(2 * var(--wt-space-6) + var(--wt-space-5))
+    );
+  }
   .sale {
     display: grid;
     grid-template-columns:
-      calc(var(--wt-space-6) + var(--wt-space-4))
+      var(--find-bill-date-size)
       minmax(calc(3 * var(--wt-space-6)), 1fr)
       auto;
     column-gap: calc(var(--wt-space-2) + var(--wt-space-1) / 2);

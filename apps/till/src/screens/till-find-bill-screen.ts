@@ -8,7 +8,7 @@ import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formMessageStyles, baseStyles, visuallyHiddenStyles } from "@waitron/ui";
-import { formatDateRange } from "@waitron/shared";
+import { formatDateRange, formatDecimalNumber } from "@waitron/shared";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { choiceChip, choiceChipStyles } from "@waitron/ui/src/components/choice-chip.js";
 import type { RefundSubmission } from "../state/bill-payment.js";
@@ -32,7 +32,7 @@ import { failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { firstReadNoticeStyles, firstReadNotice } from "../widgets/first-read-notice.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
-import { findBillRow, findBillRowStyles, foundLine } from "./find-bill-row.js";
+import { findBillRow, findBillRowStyles, foundLine, showsAnotherDay } from "./find-bill-row.js";
 import { FindBillOwed } from "./find-bill-owed.js";
 import {
   findBillSheetRow,
@@ -189,7 +189,8 @@ export class TillFindBillScreen extends LitElement {
   @property({ type: Boolean }) busy = false;
   @state() private options?: FindBillOptions;
   @state() private optionsError?: FailedReadView;
-  @state() private dates: FindBillDates = { preset: "today" };
+  @state() private dates: FindBillDates = { preset: "unchosen" };
+  @state() private answeredAnyDate = false;
   @state() private dateFrom = "";
   @state() private dateTo = "";
   @state() private search = "";
@@ -198,6 +199,7 @@ export class TillFindBillScreen extends LitElement {
   @state() private rows: TransactionRow[] = [];
   @state() private found: number | null = null;
   @state() private more = false;
+  @state() private uncounted = false;
   @state() private listLoading: "list" | "more" | null = null;
   /** `through` is the last page the failed read was to show. */
   @state() private listError: {
@@ -539,7 +541,8 @@ export class TillFindBillScreen extends LitElement {
       {
         q: this.search,
         page,
-        dates: this.dates,
+        dates:
+          this.dates.preset === "unchosen" && !this.#searching ? { preset: "today" } : this.dates,
         ...(this.staffId === undefined ? {} : { staffId: this.staffId }),
         ...(this.kind === "any" ? {} : { type: this.kind }),
       },
@@ -551,6 +554,8 @@ export class TillFindBillScreen extends LitElement {
     const held = new Set(shown.map((row) => row.transactionId));
     this.rows = [...shown, ...result.rows.filter((row) => !held.has(row.transactionId))];
     this.found = result.total;
+    this.uncounted = result.more === true;
+    this.answeredAnyDate = result.dates === null;
     this.#page = page;
     this.more = (page + 1) * result.pageSize < result.total;
   }
@@ -569,7 +574,11 @@ export class TillFindBillScreen extends LitElement {
     this.search = event.detail.value;
     this.#schedule(true);
   }
-  #setDates(preset: FindBillDates["preset"]): void {
+  get #shownPreset(): (typeof presets)[number] {
+    if (this.dates.preset !== "unchosen") return this.dates.preset;
+    return this.#searching && this.answeredAnyDate ? "any" : "today";
+  }
+  #setDates(preset: (typeof presets)[number]): void {
     if (preset === this.dates.preset) return;
     this.dates =
       preset === "custom" ? { preset, from: this.dateFrom, to: this.dateTo } : { preset };
@@ -636,9 +645,16 @@ export class TillFindBillScreen extends LitElement {
     return this.search.trim() !== "";
   }
   #subtitle(): string {
-    if ((this.#searching || this.kind === "overpaid") && this.found !== null)
+    if ((this.#searching || this.kind === "overpaid") && this.found !== null) {
+      if (this.uncounted) {
+        const thousands = Math.floor(this.found / 1000) * 1000;
+        return fill(label("found"), {
+          n: `${formatDecimalNumber(thousands, currentLocale(), 0)}+`,
+        });
+      }
       return countText(this.found, "find_page.found", "find_page.found_one");
-    if (this.dates.preset === "today") return "";
+    }
+    if (this.dates.preset === "today" || this.dates.preset === "unchosen") return "";
     const period =
       this.kind === "corrective" ? "issued" : this.kind === "refund" ? "refunded" : "paid";
     if (this.dates.preset !== "custom") return label(`${period}_${this.dates.preset}`);
@@ -653,7 +669,7 @@ export class TillFindBillScreen extends LitElement {
     return html`<wt-date-range-filter
         heading=${label("dates")}
         locale=${currentLocale()}
-        chosen=${this.dates.preset}
+        chosen=${this.#shownPreset}
         bottom-sheet
         .choices=${presets.map((key) => ({ key, label: label(key) }))}
         .from=${{
@@ -670,7 +686,7 @@ export class TillFindBillScreen extends LitElement {
           required: true,
           error: errorField === "to" ? error : "",
         }}
-        @wt-date-preset=${(event: CustomEvent<{ key: FindBillDates["preset"] }>) =>
+        @wt-date-preset=${(event: CustomEvent<{ key: (typeof presets)[number] }>) =>
           this.#setDates(event.detail.key)}
         @wt-date-edit=${(event: CustomEvent<{ field: "from" | "to"; value: string }>) => {
           const { field, value } = event.detail;
@@ -714,7 +730,7 @@ export class TillFindBillScreen extends LitElement {
   }
   #orderLabel(): string {
     if (this.rows[0]?.amountMatch === "amount") return label("amount_match");
-    return this.#searching ? label("best_match") : label("newest_first");
+    return label("newest_first");
   }
   #list(timeZone: string) {
     const error = this.listError;
@@ -738,7 +754,10 @@ export class TillFindBillScreen extends LitElement {
     return html`<p class="order" data-order-label>${this.#orderLabel()}</p>
       <div class="retained-transactions">
         ${failure ?? nothing}
-        <div data-transactions>
+        <div
+          data-transactions
+          ?data-other-days=${this.rows.some((row) => showsAnotherDay(row, timeZone))}
+        >
           ${this.rows.map((row) =>
             findBillRow(row, {
               timeZone,

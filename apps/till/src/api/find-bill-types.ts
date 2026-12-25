@@ -2,7 +2,9 @@ import type { RecipientIdentifierType } from "@waitron/country";
 export type FindBillDates =
   | { preset: "today" | "yesterday" | "business-day" | "last-7-days" | "this-month" }
   | { preset: "custom"; from: string; to: string }
-  | { preset: "any" };
+  | { preset: "any" }
+  /** Every date when the box can search them all, otherwise today. */
+  | { preset: "unchosen" };
 export type FindBillSort = { key: string; direction: "ascending" | "descending" };
 export type FindBillQuery = { q: string; page: number; staffId?: string };
 export type BillState = "unpaid" | "held" | "part-paid" | "paid-not-handed-over";
@@ -134,7 +136,12 @@ export interface TransactionOpen {
   row: TransactionRow;
   found?: string;
 }
-export type TransactionsPage = FindBillPage<TransactionRow> & { dates: DateWindow };
+export type TransactionsPage = FindBillPage<TransactionRow> & {
+  /** What the list covers; null is every date. */
+  dates: DateWindow;
+  /** More rows match than `total` counts. */
+  more?: true;
+};
 
 /** Where an invoice's sale was, as Find a bill's list of sales names it. */
 export type SalePlace = Pick<
