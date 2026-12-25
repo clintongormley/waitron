@@ -21,14 +21,15 @@ import { printOnDepartmentReceiptPrinter } from "./venue-print.js";
 /**
  * Records that `saleId` went to its customer no way, so the dashboard lists it as
  * not delivered until it is printed or emailed; nothing when a delivery of it is already recorded.
+ * Answers whether it wrote the record: a refused write is reported and never thrown.
  */
 export async function recordReceiptUndelivered(
   tx: Transaction,
   saleId: string,
   personId: string | null,
-): Promise<void> {
-  await optionalDocument(tx, "recordReceiptUndelivered", saleId, async () => {
-    if ((await deliveryStatuses(tx, saleId)).length > 0) return;
+): Promise<boolean> {
+  const wrote = await optionalDocument(tx, "recordReceiptUndelivered", saleId, async () => {
+    if ((await deliveryStatuses(tx, saleId)).length > 0) return false;
     // A key of its own: `issuance:<saleId>` would stop the bill's settlement reserving a staged
     // delivery its issuance could not.
     await recordUnsentInvoiceDelivery(tx, saleId, {
@@ -37,7 +38,9 @@ export async function recordReceiptUndelivered(
       medium: "receipt",
       failureCode: null,
     });
+    return true;
   });
+  return wrote === true;
 }
 
 /**
@@ -239,7 +242,7 @@ async function printGaveUp(tx: Transaction, saleId: string): Promise<boolean> {
   return job !== undefined;
 }
 
-/** Whether Find a bill shows how the receipt or correction `id` went out. */
+/** Whether Find a bill shows how `id`, a document that is not a full invoice, went out. */
 export async function deliveryTracked(tx: Transaction, id: string): Promise<boolean> {
   return (await standsUndelivered(tx, id)) || (await listedCorrection(tx, id)) !== null;
 }

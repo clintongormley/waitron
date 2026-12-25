@@ -357,6 +357,52 @@ it("keeps failed F2 original recovery in the document choice", async () => {
   expect(heard).toHaveBeenCalledOnce();
 });
 
+it.each([
+  ["may have arrived", "F2", "unknown", false, ["reprint"]],
+  ["failed", "F2", "failed", true, ["retry-receipt"]],
+  ["may have arrived", "F1", "unknown", true, ["retry-receipt"]],
+] as const)(
+  "after a print that gave up and an email that %s, an %s offers its next paper",
+  async (_, invoiceType, status, canRetry, offered) => {
+    const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
+    const email = {
+      id: "email-original",
+      medium: "email" as const,
+      designation: "original" as const,
+      status,
+      failureCode: null,
+      requestedAt: "2026-11-11T12:00:00.000Z",
+      at: "2026-11-11T12:01:00.000Z",
+      personId: "p1",
+      printerHold: null,
+      lateSuccess: false,
+    };
+    const { el } = await mountWidget<TillSettlementDocumentDialog>(
+      "till-settlement-document-dialog",
+      {
+        result: { ...invoiceOf("30.00"), invoiceType },
+        invoicePrintersEnabled: true,
+        originalReceiptPrint: { status: "failed", jobId: "original", canRetry },
+        receiptEquipment: roleOf("receipt", bar, [bar]),
+        deliveries: {
+          current: email,
+          history: [email],
+          originalCompleted: false,
+          originalPrinterId: null,
+          actions: { print: null, receiptInstead: null, retryOriginal: null, email: null },
+        },
+      },
+    );
+    const root = el.shadowRoot!;
+    expect(
+      [...root.querySelectorAll<HTMLElement>("[data-test]")]
+        .map((control) => control.dataset.test!)
+        .filter((name) => ["print-receipt", "reprint", "retry-receipt"].includes(name)),
+    ).toEqual(offered);
+    expect(root.textContent).not.toContain("Automatic retry is pending");
+  },
+);
+
 it("waits for an F2 email original before offering a paper copy", async () => {
   const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
   const attempt = {

@@ -1280,6 +1280,43 @@ describe("A737 Find a bill page", () => {
         t("paid.receipt_emailed"),
       );
     });
+    it.each([
+      ["may have arrived", "unknown", true],
+      ["failed", "failed", false],
+    ] as const)(
+      "offers a language for the next print of a correction whose email %s: %s, %s",
+      async (_, status, offered) => {
+        const email = { ...refusedEmail, status };
+        const { el, view } = await open({
+          getTill: vi.fn().mockResolvedValue({ ...till, receiptLanguages: ["es-ES", "ca-ES"] }),
+          getDeviceEquipment: vi.fn().mockResolvedValue({
+            roles: [roleOf("receipt", BAR_PRINTER, [BAR_PRINTER])],
+          }),
+          getTransactionReceipt: vi.fn().mockResolvedValue({
+            ...saleResult,
+            invoiceType: "R5",
+            corrects,
+            locale: "es-ES",
+            deliveryTracked: true,
+          }),
+          getTransactionReceiptPrint: vi.fn().mockResolvedValue({ status: "not_queued" }),
+          getTransactionDeliveries: vi.fn().mockResolvedValue(delivery(email, true)),
+        });
+        emit(view, "find-transaction-open", {
+          row: transactionRow({ saleId: "sale-9", workingOrderId: null }),
+        });
+        await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+        const root = ticket(el)!.shadowRoot!;
+        await vi.waitFor(() =>
+          expect(root.querySelector('[data-test="delivery-status"]')).not.toBeNull(),
+        );
+        root.querySelector<HTMLElement>("[data-test=reprint]")!.click();
+        await vi.waitFor(() =>
+          expect(root.querySelector("wt-combobox[name=printerId]")).not.toBeNull(),
+        );
+        expect(root.querySelector("wt-combobox[name=language]") !== null).toBe(offered);
+      },
+    );
     it("shows no delivery section for an ordinary correction", async () => {
       const getTransactionDeliveries = vi.fn().mockResolvedValue(delivery(wentNoWay, true));
       const { el, view } = await open({

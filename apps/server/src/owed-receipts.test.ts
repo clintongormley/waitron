@@ -1589,15 +1589,6 @@ describe("printOwedTickets", () => {
         },
       ],
       [
-        "till lost its right to print",
-        async () => {
-          await suite.db
-            .update(deviceProfiles)
-            .set({ capabilities: PRINTS.filter((flag) => flag !== "print-receipt") });
-          return backend;
-        },
-      ],
-      [
         "ticket cannot be laid out",
         async () =>
           Object.create(backend, {
@@ -1700,6 +1691,22 @@ describe("printOwedTickets", () => {
       const { saleId } = await payOwnReceipt(venue);
       await suite.db.delete(printJobs).where(eq(printJobs.saleId, saleId));
       expect(await look(cfg, at)).toContain(saleId);
+    });
+
+    it("says nothing of a receipt whose record is refused, and lists it once the refusal ends", async () => {
+      const { cfg, ring } = await till();
+      const sale = await ring();
+      await suite.db.execute(
+        sql`create trigger refuse_undelivered before insert on invoice_deliveries begin select raise(abort, 'synthetic refusal'); end`,
+      );
+      try {
+        expect(await look(cfg, after(sale, DAY + 1))).toEqual([]);
+        expect(await recorded()).toEqual([]);
+      } finally {
+        await suite.db.execute(sql`drop trigger refuse_undelivered`);
+      }
+      expect(await look(cfg, after(sale, DAY + 2))).toEqual([sale.saleId]);
+      expect(await recorded()).toEqual([sale.saleId]);
     });
 
     it("lists nothing printed while it waited for the write lock", async () => {

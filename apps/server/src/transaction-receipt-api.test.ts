@@ -1950,10 +1950,13 @@ it.each([
   );
   expect(await venue.db.select().from(invoiceDeliveries)).toEqual(before);
 });
-it("marks only a correction that went astray as tracked on the receipt read", async () => {
+it("marks a correction with a recorded delivery or a print that gave up as tracked on the receipt read, and no other", async () => {
   const tracked = async (id: string) => (await get(id)).json.deliveryTracked;
   for (const how of ["listed", "email failed", "print gave up"] as const)
     expect(await tracked(await refundCorrection(how)), how).toBe(true);
+  const emailed = await refundCorrection(null);
+  await automaticEmail(emailed, "sent");
+  expect(await tracked(emailed)).toBe(true);
   const ordinary = await refundCorrection(null);
   expect((await get(ordinary)).json).not.toHaveProperty("deliveryTracked");
   await originalPrint(ordinary, "done");
@@ -2023,6 +2026,82 @@ it.each([
     expect(reprints).toHaveLength(copy ? 1 : 0);
   },
 );
+/** The original of `id` gave up on the printer before its email ended as `outcome`; what the reads
+ * offer then, and Retry's answer. */
+async function retryAfterEmail(id: string, outcome: "failed" | "sent" | "unknown") {
+  const jobId = await originalPrint(id, "gave up");
+  await automaticEmail(id, outcome);
+  const path = `/api/transactions/${id}/receipt-print`;
+  const print = await send(venue.app, venue.cookie, "GET", path);
+  const deliveries = await send(venue.app, venue.cookie, "GET", deliveriesPath(id));
+  const retry = await send(venue.app, venue.cookie, "POST", `${path}/retry`, {});
+  const queued = (await jobs()).prints.filter((job) => job.resendOf === jobId);
+  return { print, deliveries, retry, queued };
+}
+it.each(["unknown", "sent"] as const)(
+  "neither offers nor allows Retry of a correction's original once its email ended %s, and Print again's copy ends its alert",
+  async (outcome) => {
+    const id = await refundCorrection(null);
+    const { print, deliveries, retry, queued } = await retryAfterEmail(id, outcome);
+    expect.soft(print).toMatchObject({ status: 200, json: { status: "failed", canRetry: false } });
+    expect
+      .soft(deliveries)
+      .toMatchObject({ status: 200, json: { actions: { retryOriginal: null } } });
+    expect.soft(retry).toMatchObject({ status: 409, json: { code: "print_job.not_resendable" } });
+    expect(queued).toEqual([]);
+    expect(await alertsOf(venue, id)).toEqual(outcome === "unknown" ? ["uncertain"] : []);
+
+    expect((await reprint(id)).status).toBe(200);
+    const copy = (await jobs()).prints.at(-1)!;
+    expect(copy).toMatchObject({ saleId: id, receiptCopy: true, status: "queued" });
+    expect(decodeTicket(copy.payload).includes("DUPLICADO")).toBe(true);
+    await inTx(venue, (tx) =>
+      tx.update(printJobs).set({ status: "done" }).where(eq(printJobs.id, copy.id)),
+    );
+    expect(await alertsOf(venue, id)).toEqual([]);
+  },
+);
+it.each([
+  ["a correction whose email failed", () => refundCorrection(null), "failed"],
+  [
+    "a full invoice whose email ended unknown",
+    async () => (await unprintedFullCorrective()).id,
+    "unknown",
+  ],
+] as const)("offers Retry of %s, and it prints the original", async (_, made, outcome) => {
+  const id = await made();
+  const { print, deliveries, retry, queued } = await retryAfterEmail(id, outcome);
+  expect(print).toMatchObject({ status: 200, json: { status: "failed", canRetry: true } });
+  expect(deliveries.json.actions).toMatchObject({ retryOriginal: { medium: "receipt" } });
+  expect(retry.status, JSON.stringify(retry.json)).toBe(200);
+  expect(queued).toEqual([expect.objectContaining({ saleId: id, receiptCopy: false })]);
+  expect(decodeTicket(queued[0]!.payload).includes("DUPLICADO")).toBe(false);
+});
+it("refuses Reprint of an unlisted full invoice whose email failed, as its delivery print sends the original", async () => {
+  const { id } = await projectionInvoice({
+    counterpartyTaxId: "B00000000",
+    counterpartyLegalName: "Stored recipient",
+    counterpartyCountryCode: "ES",
+    counterpartyAddress: "Stored address",
+  });
+  await automaticEmail(id, "failed");
+  expect((await get(id)).json).toMatchObject({ invoiceType: "F1" });
+  expect(await reprint(id)).toMatchObject({
+    status: 409,
+    json: { code: "invoice_delivery.receipt_invalid" },
+  });
+  expect((await jobs()).prints).toEqual([]);
+
+  const profileId = await profile();
+  await inTx(venue, (tx) =>
+    listInvoicePrinter(tx, { profileId, printerId: venue.printerId, isDefault: true }),
+  );
+  const request = { medium: "print", requestKey: randomUUID(), printerId: venue.printerId };
+  expect(await send(venue.app, venue.cookie, "POST", deliveriesPath(id), request)).toMatchObject({
+    status: 200,
+    json: { designation: "original" },
+  });
+});
 it("prints a full invoice's original after an email of it ended unknown", async () => {
   const { fullInvoice } = await seedReissuedReceipt(venue, await parked(venue, "Small beer"));
   await automaticEmail(fullInvoice.saleId, "unknown");

@@ -659,6 +659,12 @@ describe("a payer's own receipt", () => {
       requestKey,
     });
 
+  const emailUnknown = (deliveryId: string) =>
+    inTx(venue, async (tx) => {
+      await startInvoiceEmail(tx, deliveryId);
+      await abandonInvoiceEmail(tx, deliveryId, new Date());
+    });
+
   /** €12.00 of a €30.00 bill paid with a receipt of its own, and that receipt's sale. */
   async function ownReceipt(part: Part = { cash: "12.00" }, extra: Record<string, unknown> = {}) {
     const { tabId } = await seatedWith(venue, SALAD, "Tarta");
@@ -865,11 +871,7 @@ describe("a payer's own receipt", () => {
       await withPrinter(false);
       const { saleId } = await ownReceipt();
       const { json } = ok(await email(saleId));
-      if (outcome === "unknown")
-        await inTx(venue, async (tx) => {
-          await startInvoiceEmail(tx, json.id as string);
-          await abandonInvoiceEmail(tx, json.id as string, new Date());
-        });
+      if (outcome === "unknown") await emailUnknown(json.id as string);
       else await mailEnds(venue, outcome, saleId);
       await withPrinter(true);
 
@@ -881,14 +883,46 @@ describe("a payer's own receipt", () => {
     },
   );
 
+  it.each([
+    ["failed", true],
+    ["unknown", false],
+  ] as const)(
+    "whose print gave up before its email ended %s offers Retry of the original: %s",
+    async (outcome, offered) => {
+      await withPrinter(false);
+      const { saleId } = await ownReceipt();
+      await withPrinter(true);
+      ok(await post(`/api/transactions/${saleId}/reprint`, {}));
+      await jobGaveUp((await receiptsOf(saleId))[0]!.id);
+      const { json } = ok(await email(saleId));
+      if (outcome === "unknown") await emailUnknown(json.id as string);
+      else await mailEnds(venue, outcome, saleId);
+
+      const path = `/api/transactions/${saleId}/receipt-print`;
+      const print = await send(venue.app, venue.cookie, "GET", path);
+      expect.soft(ok(print).json).toMatchObject({ status: "failed", canRetry: offered });
+      const retry = await post(`${path}/retry`, {});
+      expect(retry.status).toBe(offered ? 200 : 409);
+      expect((await receiptsOf(saleId)).map(({ copy }) => copy)).toEqual(
+        offered ? [false, false] : [false],
+      );
+      if (offered) return;
+
+      ok(await post(`/api/transactions/${saleId}/reprint`, {}));
+      const copy = (await receiptsOf(saleId)).at(-1)!;
+      expect(copy.copy).toBe(true);
+      expect(decodeTicket(copy.payload!)).toContain("DUPLICADO");
+      expect(await alertsOf(venue, saleId)).toEqual(["uncertain"]);
+      await jobPrinted(copy.id);
+      expect(await alertsOf(venue, saleId)).toEqual([]);
+    },
+  );
+
   it("refuses a print while a second email is on its way, though the first ended unknown", async () => {
     await withPrinter(false);
     const { saleId } = await ownReceipt();
     const { json } = ok(await email(saleId));
-    await inTx(venue, async (tx) => {
-      await startInvoiceEmail(tx, json.id as string);
-      await abandonInvoiceEmail(tx, json.id as string, new Date());
-    });
+    await emailUnknown(json.id as string);
     ok(await email(saleId));
     await withPrinter(true);
 

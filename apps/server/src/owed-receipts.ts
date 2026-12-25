@@ -294,6 +294,7 @@ function thisInstallation(nodeId: string): SQL {
 
 const ROUND_AFTER_MS = 10 * 60_000;
 const OWED_FOR_MS = 24 * 60 * 60_000;
+const MISSED_LOOK_BACK_MS = 31 * 24 * 60 * 60_000;
 const ROUND_EVERY_MS = 60_000;
 const LOOK_AGAIN_MS = 60 * 60_000;
 // Delete can end a job that already reached the printer. A fresh round for a deleted or moved job
@@ -551,8 +552,6 @@ export function owedSales(q: Transaction, nodeId: string, now: Date, saleId?: st
   );
 }
 
-const LISTED_FOR_MS = 31 * 24 * 60 * 60_000;
-
 /** Of any installation: a restored box lists the receipts its old one left. */
 export function missedReceipts(q: Transaction, now: Date) {
   const before = (ms: number) => new Date(now.getTime() - ms).toISOString();
@@ -562,7 +561,7 @@ export function missedReceipts(q: Transaction, now: Date) {
     .leftJoin(billAdvances, eq(billAdvances.advanceSaleId, sales.id))
     .where(
       and(
-        gte(sales.issuedAt, before(LISTED_FOR_MS)),
+        gte(sales.issuedAt, before(MISSED_LOOK_BACK_MS)),
         lt(sales.issuedAt, before(OWED_FOR_MS)),
         eq(sales.source, "device"),
         or(isNotNull(sales.workingOrderId), isNotNull(billAdvances.advanceSaleId)),
@@ -583,9 +582,10 @@ async function listMissedReceipts(db: Database, now: Date, signal: AbortSignal):
   if ((await missedReceipts(db, now)).length === 0) return [];
   return withTransaction(db, async (tx) => {
     if (signal.aborted) return [];
-    const missed = await missedReceipts(tx, now);
-    for (const { id } of missed) await recordReceiptUndelivered(tx, id, null);
-    return missed.map(({ id }) => id);
+    const listed: string[] = [];
+    for (const { id } of await missedReceipts(tx, now))
+      if (await recordReceiptUndelivered(tx, id, null)) listed.push(id);
+    return listed;
   });
 }
 
@@ -610,7 +610,8 @@ async function originalsPrinter(
  * advance's own receipt or invoice as `issueAdvance` does) issued at least 10 minutes ago on its
  * device's receipt printer, or, for a full invoice another device saved, on the device's
  * receipt-style invoice printer, or, for one the device saved on a receipt printer, there while it
- * can take it, and says when the next sale will be due. A sale its device cannot print is left until the device changes.
+ * can take it, and says when the next sale will be due. A sale its device cannot print is left until
+ * the device changes or {@link listMissedReceipts} lists it.
  */
 export async function printOwedTickets(
   deps: { db: Database; backend: FiscalBackend; cfg: TradingContext; log: Logger },

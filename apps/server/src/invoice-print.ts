@@ -1,7 +1,7 @@
 import { withCollectionNumber } from "./joined-receipt.js";
 import "./errors.js";
 import { randomUUID } from "node:crypto";
-import { and, eq, exists, inArray, isNull, or, sql, type SQLWrapper } from "drizzle-orm";
+import { and, eq, exists, inArray, isNull, not, or, sql, type SQLWrapper } from "drizzle-orm";
 import {
   invoiceDeliveries,
   isReceiptPrinter,
@@ -21,7 +21,7 @@ import {
   type JobOutcome,
 } from "@waitron/printing";
 import { isPrintSendFailureCode, type InvoicePrintClaim } from "@waitron/print-agent";
-import { deliversAsFullInvoice } from "./invoice-selection.js";
+import { deliversAsFullInvoice, deliversAsFullInvoiceSql } from "./invoice-selection.js";
 import type { LayOutSaleReceipt } from "./receipt-print.js";
 import {
   invoicePrintDue,
@@ -73,17 +73,26 @@ async function laidOutAgain(
   };
 }
 
+/** An email of the sale that leaves no receipt original to print: one on its way, or an original
+ * sent or, unless the sale is a full invoice, that may have arrived. */
 export function emailBlockingOriginalReceipt(tx: Transaction, saleId: string | SQLWrapper) {
   return tx
     .select({ id: invoiceDeliveries.id })
     .from(invoiceDeliveries)
+    .innerJoin(sales, eq(sales.id, invoiceDeliveries.saleId))
     .where(
       and(
         eq(invoiceDeliveries.saleId, saleId),
         eq(invoiceDeliveries.medium, "email"),
         or(
           inArray(invoiceDeliveries.status, ["queued", "sending"]),
-          and(eq(invoiceDeliveries.designation, "original"), eq(invoiceDeliveries.status, "sent")),
+          and(
+            eq(invoiceDeliveries.designation, "original"),
+            or(
+              eq(invoiceDeliveries.status, "sent"),
+              and(eq(invoiceDeliveries.status, "unknown"), not(deliversAsFullInvoiceSql())),
+            ),
+          ),
         ),
       ),
     )

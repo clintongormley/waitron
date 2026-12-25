@@ -16,7 +16,9 @@ import {
 import { resolveSnapshotText } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import {
+  copyAfterEmail,
   deliversAsFullInvoice,
+  failedPrintSuperseded,
   isCorrectiveFullInvoice,
   deliveryWords,
   invoicePrintDestination,
@@ -175,7 +177,7 @@ export class TillTicketView extends LitElement {
     if (!deliversAsFullInvoice(this.result)) {
       const attempt = this.deliveries?.current?.status;
       if (attempt === "queued" || attempt === "sending") return null;
-      if (this.deliveries?.originalCompleted) return "duplicate";
+      if (this.deliveries?.originalCompleted || copyAfterEmail(this)) return "duplicate";
       if (this.historical && !this.historicalDelivery) return "duplicate";
       if (this.originalReceiptReadFailed) return null;
       const status = this.originalReceiptPrint?.status;
@@ -756,7 +758,7 @@ export class TillTicketView extends LitElement {
     const notQueued = this.originalReceiptPrint?.status === "not_queued";
     const failedReceipt = this.originalReceiptPrint?.status === "failed";
     const failedButDelivered = failedReceipt && this.deliveries?.originalCompleted === true;
-    const failedButSuperseded = this.#failedButSuperseded();
+    const failedButSuperseded = failedPrintSuperseded(this);
     const retry = includeRetry
       ? this.renderReceiptRetry(failedButSuperseded, retryFirst ? "primary" : "secondary")
       : nothing;
@@ -913,20 +915,6 @@ export class TillTicketView extends LitElement {
     ${this.renderOriginalDelivery({ showPrintReprint })} ${renderOpenInvoiceEmailDialog(this)}`;
   }
 
-  #failedButSuperseded(): boolean {
-    const attempt = this.deliveries?.current;
-    const failedReceipt = this.originalReceiptPrint?.status === "failed";
-    // The server refuses to resend the receipt original beside any active delivery or once an original
-    // completed; only an A4 or email one replaces the receipt's own failure line.
-    return (
-      (failedReceipt && this.deliveries?.originalCompleted === true) ||
-      (failedReceipt &&
-        attempt != null &&
-        attempt.medium !== "receipt" &&
-        (attempt.status === "queued" || attempt.status === "sending"))
-    );
-  }
-
   #renderFound() {
     const r = this.result;
     const choosesPrinter = this.invoicePrintersEnabled && this.canPrintReceipt;
@@ -948,7 +936,7 @@ export class TillTicketView extends LitElement {
       foot: ticketActions({
         result: r,
         printActions: this.#receiptPrintActions(
-          this.#failedButSuperseded(),
+          failedPrintSuperseded(this),
           choosesPrinter ? nothing : printAgain,
         ),
         printAgain: choosesPrinter ? printAgain : nothing,
@@ -973,7 +961,7 @@ export class TillTicketView extends LitElement {
       ${this.#receiptNotes(documentPrinter !== nothing)} ${documentPrinter} ${takenOffByNote(r)}
       <div class="receipt-actions" ?data-beside-print=${documentPrinter !== nothing}>
         ${this.#receiptPrintActions(
-          this.#failedButSuperseded(),
+          failedPrintSuperseded(this),
           html`<wt-button
             class="reprint"
             variant="secondary"
