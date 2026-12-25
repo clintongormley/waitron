@@ -1,4 +1,12 @@
-import { html, nothing } from "lit";
+import { css, html, nothing } from "lit";
+
+/** For every surface that draws {@link removeX}: its focus ring is drawn inside it, since its tap
+ * area can end at the screen's edge. */
+export const removeXStyles = css`
+  .remove::part(button):focus-visible {
+    outline-offset: calc(-1 * var(--wt-focus-offset));
+  }
+`;
 
 /** The × at the right edge of an order's row: a dish's, an extra's and a discount's. `name` is what a
  * screen reader says. */
@@ -9,6 +17,7 @@ export function removeX(
     disabled?: boolean;
     loading?: boolean;
     discount?: string;
+    removeExtra?: string;
     cancelLine?: string;
     cancelExtra?: string;
     cancelDish?: string;
@@ -21,6 +30,7 @@ export function removeX(
     variant="ghost"
     size="md"
     data-discount-remove=${given.discount ?? nothing}
+    data-remove-extra=${given.removeExtra ?? nothing}
     data-cancel-line=${given.cancelLine ?? nothing}
     data-cancel-extra=${given.cancelExtra ?? nothing}
     data-cancel-dish=${given.cancelDish ?? nothing}

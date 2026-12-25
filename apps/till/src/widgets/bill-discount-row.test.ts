@@ -12,7 +12,7 @@ import {
   dishAndExtraLineIds,
   setMenuDiscountsUnder,
 } from "./bill-discount-row.js";
-import { cleanupWidgets, tokenColour } from "./test-helpers.js";
+import { cleanupWidgets, expectRingInside, tokenColour } from "./test-helpers.js";
 
 const tenPercent: PendingDiscountView = {
   id: "d-10",
@@ -254,6 +254,13 @@ describe("the × and the amounts", () => {
       }
     },
   );
+
+  it("show the ×'s whole keyboard focus ring, inside its tap area", async () => {
+    const bill = view([tenPercent, burgerShare]);
+    const rows = await drawn(html`${discountsUnder(bill, ["burger"], true)}${discountFoot(bill)}`);
+    expect(rows).toHaveLength(2);
+    for (const row of rows) await expectRingInside(remove(row));
+  });
 
   it("keeps the amounts' column while a discount is being removed, and on a surface that offers no ×", async () => {
     const [idle] = amountEnds(await drawn(discountFoot(view([tenPercent]))));

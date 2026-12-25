@@ -221,13 +221,11 @@ export function renderBasketDishRow(row: DishRow) {
                 ${extraTotal(line, extra, listedExtra)}
                 ${
                   lineDetails && allowPickRemoval && !lineReadOnly
-                    ? html`<wt-button
-                        data-remove-extra=${`${extra.listId}/${extra.productId}`}
-                        variant="ghost"
-                        aria-label=${`${t("action.remove")} ${extra.name}`}
-                        @click=${() => onStageRemoval({ listId: extra.listId, productId: extra.productId })}
-                        >×</wt-button
-                      >`
+                    ? removeX(
+                        `${t("action.remove")} ${extra.name}`,
+                        () => onStageRemoval({ listId: extra.listId, productId: extra.productId }),
+                        { removeExtra: `${extra.listId}/${extra.productId}` },
+                      )
                     : nothing
                 }
                 ${

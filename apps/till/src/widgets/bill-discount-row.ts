@@ -8,7 +8,7 @@ import type { QuotedDiscount } from "../api/drafts-api.js";
 import { fill, t } from "../i18n/t.js";
 import { discountNames, discountValueText, money } from "../state/discount-check-words.js";
 import { lineDiscountShare } from "../state/discounted-whole.js";
-import { removeX } from "./remove-x.js";
+import { removeX, removeXStyles } from "./remove-x.js";
 
 export interface RemoveDiscountDetail {
   discountId: string;
@@ -224,6 +224,7 @@ export function setMenuDiscountsUnder(
 export class TillBillDiscountRow extends LitElement {
   static override styles = [
     baseStyles,
+    removeXStyles,
     css`
       /* The last column is the dishes' own, kept without a × too, so amounts end where the dishes'
          prices do. A surface whose prices end elsewhere sets --till-discount-end, and one with

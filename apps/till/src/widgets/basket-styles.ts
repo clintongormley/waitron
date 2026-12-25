@@ -10,6 +10,7 @@ import { draftRowStyles, notOfferedBadgeStyles } from "./draft-row.js";
 import { lineExtrasEditorStyles } from "./line-extras-editor.js";
 import { nutritionIconStyles } from "./nutrition-icons.js";
 import { priceWasStyles } from "./price-was.js";
+import { removeXStyles } from "./remove-x.js";
 import { dishSheetStyles } from "./sent-dish-sheet.js";
 import { GRIP_WIDTH, OPEN_BORDER, OPEN_INSET, openRowBox } from "./row-text.js";
 import { setMenuTagStyles } from "./set-menu-presentation.js";
@@ -30,6 +31,7 @@ export const basketStyles = [
   orderBillSheetStyles,
   tablePartyActionStyles,
   draftTitleStyles,
+  removeXStyles,
   css`
     :host {
       display: block;
@@ -259,8 +261,7 @@ export const basketStyles = [
       grid-column: 4;
     }
     :host([line-details]) .remove,
-    :host([line-details]) .remove-gap,
-    :host([line-details]) [data-remove-extra] {
+    :host([line-details]) .remove-gap {
       grid-column: 5;
     }
     :host([line-details]) .order-lines > [data-bill-discounts] {
@@ -331,8 +332,7 @@ export const basketStyles = [
         --till-discount-x-column: 3;
       }
       :host([line-details]) .remove,
-      :host([line-details]) .remove-gap,
-      :host([line-details]) [data-remove-extra] {
+      :host([line-details]) .remove-gap {
         grid-column: 3;
       }
     }

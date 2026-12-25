@@ -1740,6 +1740,18 @@ export function expectButtonsNamed(row: Element, names: readonly string[]): void
     );
 }
 
+/** Reaches a button by keyboard and checks its focus ring is drawn, no part of it past the button. */
+export async function expectRingInside(button: HTMLElement): Promise<void> {
+  await userEvent.tab();
+  button.focus();
+  const inner = button.shadowRoot!.querySelector("button")!;
+  expect(inner.matches(":focus-visible")).toBe(true);
+  const { outlineStyle, outlineWidth, outlineOffset } = getComputedStyle(inner);
+  expect(outlineStyle).toBe("solid");
+  expect(parseFloat(outlineWidth)).toBeGreaterThan(0);
+  expect(parseFloat(outlineWidth) + parseFloat(outlineOffset)).toBeLessThanOrEqual(0);
+}
+
 /** Ticks a new row's selection box as a keyboard does, focus then Space: at rest the box is hidden
  * until it has keyboard focus, so a pointer cannot reach it. */
 export async function pressTick(tick: HTMLElement): Promise<void> {

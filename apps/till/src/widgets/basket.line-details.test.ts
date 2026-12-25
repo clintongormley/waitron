@@ -21,6 +21,7 @@ import {
   choiceSelected,
   cleanupWidgets,
   expectButtonsNamed,
+  expectRingInside,
   extraCount,
   extraStepButton,
   mountWidget,
@@ -192,6 +193,23 @@ it("A738 extra and note removal stage the same panel without changing the line",
   await userEvent.click(notePicker.shadowRoot!.querySelector<HTMLElement>(".confirm")!);
   expect(store.lines[0]!.note).toBeUndefined();
   expect(store.lines[0]!.extras?.[0]?.name).toBe("Staff cheese");
+});
+
+it("shows the whole keyboard focus ring on a dish's and an extra's ×, inside its tap area", async () => {
+  const store = new WorkingOrderStore();
+  const extra = { listId: "sides", productId: "cheese", name: "Staff cheese", price: "0.50" };
+  store.addProduct(dish, "1", { extras: [{ ...extra, quantity: 1 }] });
+  const { el } = await mountWidget<TillBasket>("till-basket", {
+    store,
+    lineDetails: true,
+    allowPickRemoval: true,
+  });
+  const crosses = [...el.shadowRoot!.querySelectorAll<HTMLElement>("wt-button.remove")];
+  expect(crosses.map((cross) => cross.getAttribute("aria-label"))).toEqual([
+    `${t("action.remove")} Staff soup`,
+    `${t("action.remove")} Staff cheese`,
+  ]);
+  for (const cross of crosses) await expectRingInside(cross);
 });
 
 it.each(["info", "hold", "double click", "note"])(
