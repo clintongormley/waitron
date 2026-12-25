@@ -383,7 +383,7 @@ export class FindCustomerScreen extends LitElement {
         .phoneRow=${(row: Row) => this.#phoneRow(row)}
         .selectable=${this.#copy.selecting}
         .rowSelectable=${(row: Row) => !isHeading(row)}
-        .selected=${this.#copy.selected}
+        .selected=${this.#copy.selected(found ?? [])}
         .selectionLabel=${(row: FoundVisitDto) => this.#words(row)}
         @wt-selection-change=${(event: CustomEvent<{ selected: string[] }>) =>
           this.#copy.tick(event.detail.selected, found ?? [])}

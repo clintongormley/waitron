@@ -49,8 +49,8 @@ const ticked = (root: Root) => ticks(root).map(({ checked }) => checked);
 const all = (root: Root) =>
   table(root).shadowRoot!.querySelector<HTMLInputElement>("[data-test=select-all]")!;
 const refusal = (root: Root) => root.querySelector<HTMLElement>("wt-selecting-header + .refusal");
-const leftOut = (root: Root) =>
-  root.querySelector<HTMLElement>("wt-selecting-header + p > wt-notice") ?? undefined;
+const leftOut = (root: Root) => root.querySelector("wt-notice");
+const told = (root: Root) => leftOut(root)?.textContent!.trim();
 const said = (root: Root) => refusal(root)?.querySelector("[role=alert]")!.textContent!.trim();
 
 async function choose(root: Root): Promise<void> {
@@ -130,7 +130,7 @@ it.each([1280, 390])("stands ⋮ straight above the rows' own at %i px", async (
     .toBeLessThanOrEqual(1);
 });
 
-it("keeps every tick through a new search and Show more, and sends them all", async () => {
+it("keeps every tick, by visit and person, through a new search and Show more, and sends them all", async () => {
   const { root, find, download } = await copying(
     [TERRACE, LEFT],
     vi.fn().mockRejectedValue({ code: "server.internal" }),
@@ -148,10 +148,23 @@ it("keeps every tick through a new search and Show more, and sends them all", as
   expect(count(root)).toBe("2 selected");
   zip(root).click();
   await expect.poll(() => download.mock.calls).toEqual([[[TERRACE, LI]]]);
-  find.mockResolvedValue(found([TERRACE, LEFT]));
-  await type(root, "bo");
-  await expect.poll(() => ticked(root)).toEqual([true, false]);
+
+  const ana = { name: "Ana", detail: "ana@example.com" };
+  const HERS = { ...TERRACE, customer: ana, person: ana };
+  find.mockResolvedValue(found([HERS, LEFT]));
+  await type(root, "ana");
+  await expect.poll(() => ticked(root)).toEqual([false, false]);
+  ticks(root)[0]!.click();
+  await expect.poll(() => count(root)).toBe("3 selected");
+  zip(root).click();
+  await expect.poll(() => download.mock.calls[1]).toEqual([[TERRACE, LI, HERS]]);
 });
+
+async function copyFirst(root: Root): Promise<void> {
+  ticks(root)[0]!.click();
+  await expect.poll(() => zip(root).disabled).toBe(false);
+  zip(root).click();
+}
 
 /** The page with one visit ticked, whose file the test answers with. */
 async function waiting() {
@@ -159,9 +172,7 @@ async function waiting() {
   let answer!: (file: Awaited<ReturnType<DashboardApi["downloadCustomerCopy"]>>) => void;
   const download = vi.fn(() => new Promise((resolve) => (answer = resolve)));
   const page = await copying([TERRACE, LEFT], download);
-  ticks(page.root)[0]!.click();
-  await expect.poll(() => zip(page.root).disabled).toBe(false);
-  zip(page.root).click();
+  await copyFirst(page.root);
   await expect.poll(() => zip(page.root).loading).toBe(true);
   return { ...page, saved, answer: (file: Parameters<typeof answer>[0]) => answer(file) };
 }
@@ -176,54 +187,65 @@ it("asks for the file once, saves it under the box's name and keeps the ticks", 
   expect(saved).toEqual([{ blob, name: "bo-li-2026-12-24.zip" }]);
   expect(count(root)).toBe("1 selected");
   expect(refusal(root)).toBeNull();
-  expect(leftOut(root)).toBeUndefined();
+  expect(told(root)).toBe("");
 });
 
-it.each(["Cancel", "leaving the page"])("drops a file that comes after %s", async (left) => {
-  const { root, el, saved, answer } = await waiting();
-  if (left === "Cancel") cancel(root).click();
-  else el.remove();
-  answer({ blob: new Blob([]), fileName: "bo-li.zip", leftOut: null });
-  await new Promise((resolve) => setTimeout(resolve, 50));
-  expect(saved).toEqual([]);
-});
+it.each(["Cancel", "leaving the page", "another tick"])(
+  "drops a file that comes after %s",
+  async (then) => {
+    const { root, el, saved, answer } = await waiting();
+    if (then === "Cancel") cancel(root).click();
+    else if (then === "leaving the page") el.remove();
+    else {
+      ticks(root)[1]!.click();
+      await expect.poll(() => zip(root).loading).toBe(false);
+      expect(count(root)).toBe("2 selected");
+    }
+    answer({ blob: new Blob([]), fileName: "bo-li.zip", leftOut: null });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(saved).toEqual([]);
+  },
+);
 
-it.each(["a tick changes", "another copy starts", "Cancel"])(
+it.each(["another copy starts", "Cancel"])(
   "names what was left out, as information, until %s",
   async (then) => {
     const { root, answer } = await waiting();
+    const line = leftOut(root)!;
+    expect(line.getAttribute("role")).toBe("status");
+    expect(line.getBoundingClientRect().height).toBe(0);
+    expect(getComputedStyle(line).marginBlockEnd).toBe("0px");
     const details = ["marta@example.com", "612 345 678"];
     answer({ blob: new Blob([]), fileName: "bo-li.zip", leftOut: { details, count: 2 } });
-    await expect
-      .poll(() => leftOut(root)?.textContent!.trim())
-      .toBe("Left out: marta@example.com, 612 345 678.");
-    expect(leftOut(root)!.getAttribute("role")).toBe("status");
+    const words = "Left out of the ZIP: marta@example.com, 612 345 678";
+    await expect.poll(() => told(root)).toBe(`${words}.`);
+    expect(leftOut(root)).toBe(line);
     expect(refusal(root)).toBeNull();
-    if (then === "a tick changes") ticks(root)[1]!.click();
-    else if (then === "Cancel") cancel(root).click();
-    else zip(root).click();
-    await expect.poll(() => leftOut(root)).toBeUndefined();
-    if (then !== "another copy starts") return;
+    ticks(root)[1]!.click();
+    await expect.poll(() => count(root)).toBe("2 selected");
+    expect(told(root)).toBe(`${words}.`);
+    if (then === "Cancel") {
+      cancel(root).click();
+      return expect.poll(() => leftOut(root)).toBeNull();
+    }
+    zip(root).click();
+    await expect.poll(() => told(root)).toBe("");
     const more = [...details, "Ana"];
     answer({ blob: new Blob([]), fileName: "bo-li.zip", leftOut: { details: more, count: 7 } });
-    await expect
-      .poll(() => leftOut(root)?.textContent!.trim())
-      .toBe("Left out: marta@example.com, 612 345 678, Ana and 4 more.");
+    await expect.poll(() => told(root)).toBe(`${words}, Ana and 4 more.`);
   },
 );
 
 it.each([
-  ["invoice_customer.person_unclear", "These visits name nobody."],
-  ["invoice_customer.not_found", "One of these visits can no longer be found."],
+  ["customer_copy.nobody_named", "No selected row shows a customer."],
+  ["invoice_customer.not_found", "A selected visit has changed or can no longer be found."],
   [
     "node.read_only",
     "This is a read-only copy of the box, so a customer's data cannot be downloaded here.",
   ],
 ])("says %s in red under the bar until the ticks change", async (code, words) => {
   const { root } = await copying([TERRACE, LEFT], vi.fn().mockRejectedValue({ code }));
-  ticks(root)[0]!.click();
-  await expect.poll(() => zip(root).disabled).toBe(false);
-  zip(root).click();
+  await copyFirst(root);
   await expect.poll(() => said(root)).toBe(words);
   expect(refusal(root)!.querySelector("wt-button")).toBeNull();
   expect(ticked(root)).toEqual([true, false]);
@@ -239,9 +261,7 @@ it("offers to sign in as an administrator, under the line, once the right is los
   );
   const asked = vi.fn();
   host.addEventListener("admin-sign-in", asked);
-  ticks(root)[0]!.click();
-  await expect.poll(() => zip(root).disabled).toBe(false);
-  zip(root).click();
+  await copyFirst(root);
   await expect
     .poll(() => said(root))
     .toBe(

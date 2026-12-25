@@ -14,6 +14,9 @@ import { countOf } from "../widgets/count-text.js";
 /** What the box takes in one request. */
 const mostCopied = 500;
 
+/** A visit's row can be for another person after another search. */
+const keyOf = ({ id, person }: FoundVisitDto) => JSON.stringify([id, person?.name, person?.detail]);
+
 /** The visits ticked for one ZIP of a person's data. They stay ticked while other visits are looked
  * for, as one person can be there under a phone number and under a company's name. */
 export class CustomerCopy implements ReactiveController {
@@ -36,12 +39,16 @@ export class CustomerCopy implements ReactiveController {
       --wt-form-message-margin: 0;
     }
     .left-out {
-      margin-block: 0 var(--wt-space-3);
+      display: block;
       overflow-wrap: anywhere;
+    }
+    .left-out:not(:empty) {
+      margin-block-end: var(--wt-space-3);
     }
   `;
 
   selecting = false;
+  /** By visit and person. */
   #ticked = new Map<string, FoundVisitDto>();
   #downloading = false;
   #refused?: string;
@@ -56,31 +63,34 @@ export class CustomerCopy implements ReactiveController {
     host.addController(this);
   }
 
-  get selected(): string[] {
-    return [...this.#ticked.keys()];
+  /** The visits of `found` ticked for the person their row is for now. */
+  selected(found: readonly FoundVisitDto[]): string[] {
+    return found.flatMap((row) => (this.#ticked.has(keyOf(row)) ? row.id : []));
   }
 
   hostDisconnected(): void {
     this.#stop();
   }
 
-  /** `found` holds every visit ticked just now. */
+  /** Of the visits in `found`, `selected` are ticked. */
   tick(selected: readonly string[], found: readonly FoundVisitDto[]): void {
-    const rows = new Map([...found.map((row) => [row.id, row] as const), ...this.#ticked]);
-    this.#ticked = new Map(selected.map((id) => [id, rows.get(id)!]));
-    this.#clear();
+    const chosen = new Set(selected);
+    for (const row of found)
+      if (chosen.has(row.id)) this.#ticked.set(keyOf(row), row);
+      else this.#ticked.delete(keyOf(row));
+    this.#drop();
     this.host.requestUpdate();
   }
 
-  #clear(): void {
+  #drop(): void {
+    this.#run += 1;
+    this.#downloading = false;
     this.#refused = undefined;
-    this.#leftOut = null;
   }
 
   #stop(): void {
-    this.#run += 1;
-    this.#downloading = false;
-    this.#clear();
+    this.#drop();
+    this.#leftOut = null;
     this.#ticked = new Map();
     this.selecting = false;
     this.host.requestUpdate();
@@ -103,7 +113,8 @@ export class CustomerCopy implements ReactiveController {
     if (this.#downloading) return;
     const run = ++this.#run;
     this.#downloading = true;
-    this.#clear();
+    this.#refused = undefined;
+    this.#leftOut = null;
     this.host.requestUpdate();
     try {
       const file = await this.api().downloadCustomerCopy([...this.#ticked.values()]);
@@ -131,9 +142,9 @@ export class CustomerCopy implements ReactiveController {
     return html`<wt-selecting-header
         layout="dashboard"
         .open=${this.selecting}
-        .label=${countOf("folders.selected", count)}
+        .label=${countOf("find.selected", count)}
         .emptySelection=${count === 0}
-        .countWidthLabel=${countOf("folders.selected", Math.max(2, count))}
+        .countWidthLabel=${countOf("find.selected", Math.max(2, count))}
         .cancelLabel=${t("action.cancel")}
         .actions=${[
           {
@@ -149,17 +160,22 @@ export class CustomerCopy implements ReactiveController {
       >${this.#refusal()}${this.#leftOutNotice()}`;
   }
 
+  /** Empty while the bar is open and nothing was left out: a screen reader often does not read words
+   * that come together with their status line. */
   #leftOutNotice() {
-    if (this.#leftOut === null) return nothing;
-    const { details, count } = this.#leftOut;
+    if (!this.selecting) return nothing;
+    return html`<wt-notice class="left-out" duration="0"
+      >${this.#leftOut === null ? nothing : this.#leftOutWords(this.#leftOut)}</wt-notice
+    >`;
+  }
+
+  #leftOutWords({ details, count }: LeftOutDto): string {
     const more = count - details.length;
     const words = [
       details.join(", "),
       ...(more > 0 ? [fill("business_day.conflicts_more", { count: String(more) })] : []),
-    ].join(" ");
-    return html`<p class="left-out">
-      <wt-notice duration="0">${fill("find.copy_left_out", { details: words })}</wt-notice>
-    </p>`;
+    ];
+    return fill("find.copy_left_out", { details: words.join(" ") });
   }
 
   #refusal() {

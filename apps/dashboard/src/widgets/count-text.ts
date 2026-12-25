@@ -9,6 +9,7 @@ export function countOf(
     | "folders.contents_product_count"
     | "folders.move_heading"
     | "folders.selected"
+    | "find.selected"
     | "menus.section_count"
     | "menus.delete_sections_heading"
     | "menus.delete_sections_note"

@@ -2649,7 +2649,7 @@ const topics: {
     overrides: dashboardProductDialogs(regionalDashboardCatalogues["ca-ES-valencia"]),
   },
   {
-    name: "Catalan and Valencian Dashboard Orders and invoice customer search",
+    name: "Catalan and Valencian Dashboard Orders and Find a customer",
     english: dashboardOrders(dashboardEnglish),
     base: dashboardOrders(regionalDashboardCatalogues["ca-ES"]),
     overrides: dashboardOrders(regionalDashboardCatalogues["ca-ES-valencia"]),
@@ -2800,7 +2800,7 @@ const topics: {
     overrides: dashboardSalesCodeText("ca-ES-valencia"),
   },
   {
-    name: "Catalan and Valencian Dashboard Orders and invoice customer refusals",
+    name: "Catalan and Valencian Dashboard Orders and Find a customer refusals",
     english: dashboardOrderCodeText("en"),
     base: dashboardOrderCodeText("ca-ES"),
     overrides: dashboardOrderCodeText("ca-ES-valencia"),
@@ -3145,7 +3145,7 @@ function dashboardCataloguePages(strings: Strings): Strings {
 }
 
 function dashboardOrders(strings: Strings): Strings {
-  const sections = /^(orders|invoice_customer)\./;
+  const sections = /^(orders|invoice_customer|find)\./;
   const sharedKeys = new Set([
     "hours.back",
     "receipts.invalid_email",
@@ -3265,7 +3265,7 @@ function dashboardTaxCodeText(locale: "en" | "gl-ES"): Strings {
   return localizedCodeText(
     Object.fromEntries(
       Object.entries(dashboardCodes).filter(([key]) =>
-        /^(tax_office|invoice_customer|invoice_delivery|purchase|alert)\./.test(key),
+        /^(tax_office|invoice_customer|customer_copy|invoice_delivery|purchase|alert)\./.test(key),
       ),
     ),
     locale,
@@ -3485,6 +3485,7 @@ function dashboardOrderCodeText(locale: "en" | "ca-ES" | "ca-ES-valencia"): Stri
       "invoice_delivery.not_found": dashboardCodes["invoice_delivery.not_found"],
       "submission.id_reused": dashboardCodes["submission.id_reused"],
       "invoice_customer.not_found": dashboardCodes["invoice_customer.not_found"],
+      "customer_copy.nobody_named": dashboardCodes["customer_copy.nobody_named"],
     },
     locale,
   );
