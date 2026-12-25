@@ -153,7 +153,7 @@ async function configurationArtifact(
   return encodeConfigurationBundle(bundle, "synthetic import passphrase");
 }
 
-it("leaves a saved bank account out of the configuration export", async () => {
+it("carries a saved bank account in the configuration export, in its own field only", async () => {
   const iban = "ES9121000418450200051332";
   const artifact = await configurationArtifact((tx, personId) =>
     saveBankAccount(tx, {
@@ -167,9 +167,12 @@ it("leaves a saved bank account out of the configuration export", async () => {
     iban,
     bankName: "Openbank",
   });
-  const exported = JSON.stringify(
-    decodeConfigurationBundle(artifact, "synthetic import passphrase"),
+  const { bankAccount, ...rest } = decodeConfigurationBundle(
+    artifact,
+    "synthetic import passphrase",
   );
+  expect(bankAccount).toEqual({ iban, bankName: "Openbank" });
+  const exported = JSON.stringify(rest);
   expect(exported).toContain("privacy@example.com");
   expect(exported).not.toContain(iban);
   expect(exported).not.toContain("Openbank");
