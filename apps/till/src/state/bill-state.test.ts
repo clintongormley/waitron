@@ -552,6 +552,12 @@ describe("paidOpenBill", () => {
     expect(paidOpenBill({ ...paid, ...over }, undefined, sent)).toBe(false);
   });
 
+  it("is not one whose balance still owes when the bill was listed as paid", () => {
+    const owed = balanceOf({ workingOrderId: "wo-1", total: "10.00", outstanding: "5.00" });
+    expect(paidOpenBill(paid, owed, sent)).toBe(false);
+    expect(paidOpenBill(paid, { ...owed, outstanding: "0.00" }, sent)).toBe(true);
+  });
+
   it("is not one with dishes to send, a refund under way, or a card the balance shows waiting", () => {
     expect(paidOpenBill(paid, undefined, { ...sent, unsent: true })).toBe(false);
     expect(paidOpenBill(paid, refund("pending"), sent)).toBe(false);

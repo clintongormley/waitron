@@ -124,8 +124,8 @@ function overpaidFinish(context: OverpaidFinish["context"]): OverpaidFinish {
 export class FinishTable {
   #overpaid?: OverpaidFinish;
   readonly #undelivered: Undelivered[] = [];
-  /** A bill whose close got no answer, until it is read as closed or closed again. */
-  #unanswered?: string | undefined;
+  /** Bills whose close got no answer, each until it is read as closed or closed again. */
+  readonly #unanswered = new Set<string>();
   #finishOpening?: { composition: BillComposition; controller: AbortController; reading?: boolean };
 
   constructor(private readonly host: FinishTableHost) {}
@@ -146,11 +146,9 @@ export class FinishTable {
     )
       this.closeFinishTable();
     const { partyBills, viewOptions } = this.host;
-    const unanswered = partyBills.find((bill) => bill.workingOrderId === this.#unanswered);
-    if (unanswered?.status === "settled") {
-      this.#unanswered = undefined;
-      void viewOptions.documentDelivery().printOwedReceipt(unanswered.workingOrderId);
-    }
+    for (const { workingOrderId: id, status } of partyBills)
+      if (status === "settled" && this.#unanswered.delete(id))
+        void viewOptions.documentDelivery().printOwedReceipt(id);
     if (
       this.#undelivered.length > 0 &&
       this.#overpaid === undefined &&
@@ -482,20 +480,19 @@ export class FinishTable {
     if (bills.length > 0) {
       open.activity = "closing";
       open.error = "";
-      this.#unanswered = undefined;
       this.host.update();
       const { refusal, unanswered } = await closePaidBills(
         this.host.viewOptions,
         bills,
         () => this.#overpaid === open && this.#overpaidCurrent(open),
         this.#undelivered,
+        this.#unanswered,
       );
-      this.#unanswered = unanswered;
       this.host.update();
       if (this.#overpaid !== open || !this.#overpaidCurrent(open)) return;
       if (refusal !== undefined) {
         open.error = refusal;
-        if (unanswered === undefined) await this.host.refreshBillDraft();
+        if (!unanswered) await this.host.refreshBillDraft();
         return this.#refreshOverpaid(open);
       }
       await this.host.rereadAmounts(this.host.activeTabId!, visit);

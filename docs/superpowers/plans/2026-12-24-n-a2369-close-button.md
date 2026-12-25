@@ -197,7 +197,7 @@ Line numbers are at `daa695a4fc`; read there, not run. Till paths are under `app
      bill's own button first.
    - One refused: stop, say why on the red line, read the edits and the bills again. Bills already closed stay closed and read Paid. If the person leaves the
      table or signs out part way, stop there too.
-   - No answer: the bill is read again. Once it is read as closed, now or after Try again, the till asks for its receipt with
+   - No answer: the bill is read again. Once it is read as closed, now, after Try again or on opening the table again, the till asks for its receipt with
      `printOwedReceipt`, which prints it only if it is still owed.
 8. **The box refuses a stale Counter order** with `working_order.out_of_date`. Today it checks only a table's order (`requireOrderBillEditor`,
    `apps/server/src/bill-editing.ts:209`). **The settled answer comes first**, so a stale screen on a closed bill gets its receipt, not a refusal.

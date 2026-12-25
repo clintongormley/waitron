@@ -280,10 +280,12 @@ export function paidOpenBill(
     dishes &&
     !unsent &&
     mayClosePaid(bill, balance ?? null) &&
-    [bill, balance ?? null].every(
-      (read) => overpaidOf(read) === null && reservedOf(read) === null,
-    ) &&
-    isZeroDecimal(decimal(leftToPay(bill)))
+    [bill, balance ?? bill].every(
+      (read) =>
+        overpaidOf(read) === null &&
+        reservedOf(read) === null &&
+        isZeroDecimal(decimal(leftToPay(read))),
+    )
   );
 }
 

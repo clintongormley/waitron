@@ -115,19 +115,21 @@ export function paidBillRows(app: PaidBillsApp, bills: readonly PartyBill[]) {
 }
 
 /** Closes `bills` one at a time, each document going as its bill says, until one is refused or
- * `current` is false. `undelivered` gains each document that went nowhere. `unanswered` is a
+ * `current` is false. `undelivered` gains each document that went nowhere, and `unanswered` each
  * bill the box may have closed without the till hearing of it. */
 export async function closePaidBills(
   app: PaidBillsApp,
   bills: readonly PartyBill[],
   current: () => boolean,
   undelivered: Undelivered[],
-): Promise<{ refusal?: ReturnType<typeof errorText>; unanswered?: string | undefined }> {
+  unanswered: Set<string>,
+): Promise<{ refusal?: ReturnType<typeof errorText>; unanswered?: boolean }> {
   const session = app.bill.operatorSession;
   for (const { workingOrderId: id } of bills) {
     let closed = false;
     let said: CounterError | undefined;
-    let unanswered: string | undefined;
+    let lost = false;
+    unanswered.delete(id);
     const close = new PaidBillClose(
       { requestUpdate: () => {} },
       {
@@ -135,7 +137,7 @@ export async function closePaidBills(
         shows: () => true,
         say: (error) => (said = error),
         refused: async (billId, cause) => {
-          if (isNetworkFailure(cause)) unanswered = billId;
+          lost = isNetworkFailure(cause);
           if (app.bill.copiedBills.refused(cause, billId)) said = undefined;
           const { bills: read } = await app.tableReads().loadPartyBills();
           return read?.find((bill) => bill.workingOrderId === billId)?.status === "settled";
@@ -148,9 +150,12 @@ export async function closePaidBills(
       },
     );
     await close.closeAsSaved(id);
+    if (lost && !closed) unanswered.add(id);
     if (!current()) return {};
-    if (!closed)
-      return { refusal: said === undefined ? "" : errorText(said, [], app.tables()), unanswered };
+    if (!closed) {
+      const refusal = said === undefined ? "" : errorText(said, [], app.tables());
+      return { refusal, unanswered: lost };
+    }
   }
   return {};
 }
