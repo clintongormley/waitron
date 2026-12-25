@@ -661,7 +661,7 @@ const RESTORE_HOLD_DAYS = 90;
  * the archive this run put, ranks first among archives sharing its stamp and is never deleted. An
  * archive stamped more than a minute ahead of `nowMs` ranks after every other. One stamped outside
  * `held` (see {@link clockStepHold}) takes no kept slot; the `retain` newest of those by stamp are
- * kept and the rest deleted, so this node keeps at most twice `retain`. `"everything"` deletes
+ * kept and the rest deleted, so these rules keep at most twice `retain`. `"everything"` deletes
  * nothing. For {@link RESTORE_HOLD_DAYS} after `restoredAt`, archives stamped before it or more
  * than a minute ahead of `nowMs` are all left and take no kept slot: a restore brings back the
  * limits of its backup's day, which may be tighter than those the archives were kept under. */
