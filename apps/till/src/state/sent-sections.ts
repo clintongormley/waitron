@@ -2,7 +2,14 @@ import { MONEY_SCALE, decimal, sumDecimals, toScale } from "@waitron/shared";
 import type { CurrentOrderGroup, CurrentOrderRow, CurrentOrders } from "../api/kitchen-api.js";
 import { trimQuantity } from "../widgets/dish-format.js";
 import { type SentRowPortionKey, portionGroups, sentRowId } from "./portion-groups.js";
-import { type SentSlice, byFiringOrder, sentPanel, time, waitsForFire } from "./sent-panel.js";
+import {
+  type InSetMenu,
+  type SentSlice,
+  byFiringOrder,
+  sentPanel,
+  time,
+  waitsForFire,
+} from "./sent-panel.js";
 
 export type SentRowState =
   "held" | "ready" | "at_the_pass" | "fired" | "served" | "cancelled_charged";
@@ -226,8 +233,9 @@ export function sentSections(
   current: CurrentOrders,
   billId: string,
   portionKey: (slice: SentSlice) => SentRowPortionKey | null = () => null,
+  inSetMenu?: InSetMenu,
 ): SentSection[] {
-  const panel = sentPanel(current, billId);
+  const panel = sentPanel(current, billId, inSetMenu);
   const groupOf = new Map<CurrentOrderRow, CurrentOrderGroup>();
   const readOrder = new Map<CurrentOrderRow, number>();
   for (const group of current.groups)

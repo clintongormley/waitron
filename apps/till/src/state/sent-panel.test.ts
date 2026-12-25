@@ -63,6 +63,60 @@ const slices = (rows: ReturnType<typeof sentPanel>["served"]) =>
   rows.map(({ row, kind, quantity, amount }) => ({ id: row.lineId, kind, quantity, amount }));
 
 describe("sentPanel (A773)", () => {
+  const freed = (over: Partial<CurrentOrderRow> = {}) =>
+    row("gone", { cancelledQuantity: "1.000", netAmount: "0.00", ...over });
+
+  it("leaves out a fully cancelled dish that charges nothing", () => {
+    const panel = sentPanel(
+      current([group("g", "fired", [freed()])], [freed(), row("beer")]),
+      "bill-1",
+    );
+    expect(slices([...panel.served, ...panel.fired])).toEqual([
+      { id: "beer", kind: "fired", quantity: "1", amount: "3.00" },
+    ]);
+  });
+
+  it("keeps a cancelled dish of no price while one of its extras is still charged", () => {
+    const cheese = {
+      lineId: "cheese",
+      name: "Cheese",
+      quantity: "1.000",
+      perDish: 1,
+      netAmount: "1.50",
+      unitPriceGross: "1.50",
+      priceQuantity: "1.000",
+    };
+    expect(
+      slices(
+        sentPanel(current([], [freed({ netAmount: "1.50", extras: [cheese] })]), "bill-1").served,
+      ),
+    ).toEqual([{ id: "gone", kind: "cancelled_charged", quantity: "1", amount: "1.50" }]);
+  });
+
+  it("lists only the portions left of a free dish cancelled in part", () => {
+    const panel = sentPanel(
+      current([], [freed({ quantity: "4.000", servedQuantity: "1.000" })]),
+      "bill-1",
+    );
+    expect(slices([...panel.served, ...panel.fired])).toEqual([
+      { id: "gone", kind: "served", quantity: "1", amount: "0.00" },
+      { id: "gone", kind: "fired", quantity: "2", amount: "0.00" },
+    ]);
+  });
+
+  it("keeps a free dish that is not cancelled", () => {
+    expect(
+      slices(sentPanel(current([], [row("water", { netAmount: "0.00" })]), "bill-1").fired),
+    ).toEqual([{ id: "water", kind: "fired", quantity: "1", amount: "0.00" }]);
+  });
+
+  it("keeps a cancelled dish of a set menu, whose menu charges for it", () => {
+    const panel = sentPanel(current([], [freed()]), "bill-1", new Set(["gone"]));
+    expect(slices(panel.served)).toEqual([
+      { id: "gone", kind: "cancelled_charged", quantity: "1", amount: "0.00" },
+    ]);
+  });
+
   it("puts a fully cancelled fractional dish in Served at its original quantity", () => {
     const panel = sentPanel(
       current(

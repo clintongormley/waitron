@@ -36,10 +36,24 @@ export const time = (value: string | null) =>
   value === null ? Number.POSITIVE_INFINITY : Date.parse(value);
 const zero = decimal("0");
 const positive = (value: Decimal) => compareDecimal(value, zero) > 0;
+/** The dishes, by line id, that sit in one of the bill's set menus. */
+export type InSetMenu = Pick<ReadonlySet<string>, "has">;
+const NO_SET_MENU: InSetMenu = new Set<string>();
+
+/** Whether a dish's cancelled part is left off the order: the dish and its extras charge nothing,
+ * as `keptCancelled` (`apps/server/src/kept-cancelled-dishes.ts`) judges an unpaid Counter order's.
+ * A set menu's dish is not: its menu's row charges for it. */
+export const cancelledFree = (lineId: string, charge: Decimal, inSetMenu: InSetMenu): boolean =>
+  !positive(charge) && !inSetMenu.has(lineId);
+
 const bounded = (value: Decimal, max: Decimal): Decimal =>
   compareDecimal(value, zero) < 0 ? zero : compareDecimal(value, max) > 0 ? max : value;
 
-function splitRow(row: CurrentOrderRow, held: boolean): SentSlice[] {
+function splitRow(
+  row: CurrentOrderRow,
+  held: boolean,
+  inSetMenu: InSetMenu = NO_SET_MENU,
+): SentSlice[] {
   const quantity = decimal(row.quantity);
   if (!positive(quantity)) return [];
   const cancelled = bounded(decimal(row.cancelledQuantity ?? "0"), quantity);
@@ -50,8 +64,12 @@ function splitRow(row: CurrentOrderRow, held: boolean): SentSlice[] {
     { kind: "served", quantity: served },
     { kind: held ? "held" : "fired", quantity: subtractDecimal(active, served) },
   ];
-  const parts = candidates.filter((part) => positive(part.quantity));
   const total = decimal(row.netAmount);
+  const parts = candidates.filter(
+    ({ kind, quantity }) =>
+      positive(quantity) &&
+      !(kind === "cancelled_charged" && cancelledFree(row.lineId, total, inSetMenu)),
+  );
   let remaining = total;
   return parts.map((part, index) => {
     // The last nonempty slice owns the rounding remainder of the stored family amount.
@@ -91,13 +109,17 @@ export function kitchenFoodToCome(
   );
 }
 
-export function sentPanel(current: CurrentOrders, billId: string): SentPanel {
+export function sentPanel(
+  current: CurrentOrders,
+  billId: string,
+  inSetMenu: InSetMenu = NO_SET_MENU,
+): SentPanel {
   const served: SentSlice[] = [];
   const fired: SentSlice[] = [];
   const held: SentPanel["held"] = [];
   const take = (row: CurrentOrderRow, isHeld: boolean, heldRows: SentSlice[]) => {
     if (row.workingOrderId !== billId) return;
-    for (const slice of splitRow(row, isHeld)) {
+    for (const slice of splitRow(row, isHeld, inSetMenu)) {
       if (slice.kind === "fired") fired.push(slice);
       else if (slice.kind === "held") heldRows.push(slice);
       else served.push(slice);
