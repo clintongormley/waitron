@@ -510,5 +510,10 @@ export const CORE_CHANGE_SOURCES: readonly ChangeSource[] = CORE_OWN_CLASSIFICAT
           },
         }
       : {}),
-  related: table === "print_jobs" ? [{ type: "printers", column: "printer_id" }] : [],
+  related:
+    table === "print_jobs"
+      ? [{ type: "printers", column: "printer_id" }]
+      : table === "collection_schedule"
+        ? [{ type: "working_orders", column: "order_id" }]
+        : [],
 }));
