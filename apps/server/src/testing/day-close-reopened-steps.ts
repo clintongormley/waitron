@@ -151,12 +151,13 @@ export function dayCloseReopenedSteps(current: () => AdvanceVenue) {
     return { from, to, paymentId };
   }
 
-  /** Takes every dish off the bill, onto another table's open bill. */
+  /** Takes every dish off the bill, onto another table's open bill; that bill's id. */
   async function emptied(billId: string) {
     const other = await seatedWith(venue(), "Small beer");
     for (const { id } of await dishesOf(venue(), billId))
       venue().db.run(sql`update working_order_lines
         set working_order_id = ${other.tabId}, line_no = line_no + 100 where id = ${id}`);
+    return other.tabId;
   }
 
   return {

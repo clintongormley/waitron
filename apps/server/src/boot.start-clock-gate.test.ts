@@ -106,6 +106,7 @@ const mounted = vi.hoisted(() => ({
   tillContext: undefined as (() => boolean) | undefined,
   /** The invoice email check boot handed each path that can close a reopened bill. */
   email: {} as { till?: unknown; payments?: unknown; cardPass?: unknown },
+  closeOfDayEmail: undefined as unknown,
   receiptChecks: [] as (boolean | undefined)[],
   cardFollowUp: undefined as Parameters<typeof cardFollowUpJob>[0] | undefined,
 }));
@@ -127,6 +128,16 @@ vi.mock("./card-follow-up.js", async (original) => {
     cardFollowUpJob: (...args: Parameters<typeof actual.cardFollowUpJob>) => {
       mounted.cardFollowUp = args[0];
       return actual.cardFollowUpJob(...args);
+    },
+  };
+});
+vi.mock("./close-of-day.js", async (original) => {
+  const actual = await original<typeof import("./close-of-day.js")>();
+  return {
+    ...actual,
+    closeOfDayJob: (...args: Parameters<typeof actual.closeOfDayJob>) => {
+      mounted.closeOfDayEmail = args[0].invoiceEmailAvailable;
+      return actual.closeOfDayJob(...args);
     },
   };
 });
@@ -391,6 +402,15 @@ describe("the start clock gate as boot wires it", () => {
     const { till } = mounted.email;
     expect(till).toBeTypeOf("function");
     expect(mounted.email).toEqual({ till, payments: till, cardPass: till });
+  });
+
+  it("hands the day close the till's invoice email check, so it can email a reopened bill's corrected receipt", async () => {
+    mounted.email = {};
+    mounted.closeOfDayEmail = undefined;
+    await serving(unsynchronisedHost().host, () => Promise.resolve());
+
+    expect(mounted.email.till).toBeTypeOf("function");
+    expect(mounted.closeOfDayEmail).toBe(mounted.email.till);
   });
 
   it("hands the menu API the till's clock and the start's clock hold, which a takeaway-rate edit is dated and refused by", async () => {
