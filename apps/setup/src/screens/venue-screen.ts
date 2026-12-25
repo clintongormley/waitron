@@ -308,6 +308,10 @@ export class SetupVenueScreen extends LitElement {
         overflow-wrap: anywhere;
       }
 
+      [data-test="other-cloud-account"] + .field {
+        margin-top: var(--wt-space-4);
+      }
+
       .facts {
         margin: 0 0 var(--wt-space-4);
         color: var(--wt-color-text-muted);

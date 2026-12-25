@@ -39,7 +39,7 @@ export const finishEn = {
   "done.cloud_staff_email_unavailable": "Waitron Cloud staff email could not be confirmed.",
   "done.cloud_staff_email_link": "Open System → Email",
   "done.cloud_connected.yes": "Connected to Waitron Cloud.",
-  "done.cloud_connected.no": "Couldn’t connect to Waitron Cloud.",
+  "done.cloud_connected.no": "Could not connect to Waitron Cloud.",
   "done.heading_rebuilt": "Rebuilt from your backup",
   "done.heading_restored": "Restored from your backup",
   "done.restored_open":

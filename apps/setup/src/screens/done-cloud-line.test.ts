@@ -45,7 +45,7 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
   async (locale) => {
     setLocale(locale);
     const english = {
-      no: "Couldn’t connect to Waitron Cloud.",
+      no: "Could not connect to Waitron Cloud.",
       yes: "Connected to Waitron Cloud.",
     };
     const { line, next, cloudResult } = await mount(says("not_yet"));
@@ -72,10 +72,10 @@ it("keeps what it knew while the box does not answer, and goes on asking", async
   await asked(cloudResult);
   expect(line()).toBe("");
   next(says("no"));
-  await expect.poll(line).toBe("Couldn’t connect to Waitron Cloud.");
+  await expect.poll(line).toBe("Could not connect to Waitron Cloud.");
   next(() => Promise.reject({ code: "server.internal", status: 404 }));
   await asked(cloudResult);
-  expect(line()).toBe("Couldn’t connect to Waitron Cloud.");
+  expect(line()).toBe("Could not connect to Waitron Cloud.");
 });
 
 it("stops asking when the page goes", async () => {

@@ -300,6 +300,15 @@ describe("the Cloud account", () => {
     },
   );
 
+  it("keeps a gap above the first Demo field, which has no heading over it", async () => {
+    const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
+      draft: { mode: "demo" },
+      cloudSignedIn: true,
+    });
+    const button = q(el, "[data-test=other-cloud-account]")!.getBoundingClientRect();
+    expect(q(el, "[data-test=country]")!.getBoundingClientRect().top - button.bottom).toBe(16);
+  });
+
   it("leaves out the sentence when Cloud named no account, and both when nobody signed in", async () => {
     const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
       draft: { mode: "prepare", venue: { admin: { email: "admin@bar.example" } } },
