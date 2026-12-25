@@ -2830,6 +2830,7 @@ export class DashboardApp extends LitElement {
 
   #mayOpen(item: AccessRule): boolean {
     if (item === ways) return !!(this.#online.collection ?? this.#online.tableCodes);
+    if (item.everyone) return !this.#confinedToInvoices();
     return mayOpenRule(this.#sessionPermissions, item);
   }
 

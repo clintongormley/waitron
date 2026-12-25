@@ -55,7 +55,6 @@ export interface OrderListFilter {
   search?: string;
   limit: number;
   after?: OrderCursor;
-  only?: string;
   /** Reads only the bills and the sales without one that these ids name. */
   ids?: readonly string[];
   collectable?: boolean;
@@ -325,7 +324,6 @@ function tableClause(table: string): SQL {
 
 function filterClauses(filter: OrderListFilter): SQL[] {
   const clauses: SQL[] = [];
-  if (filter.only !== undefined) clauses.push(sql`r.id = ${filter.only}`);
   // An invoice with no bill can be waiting for payment, but is outside a staff session's scope.
   if (filter.scope !== "all") {
     const { from, to, timeZone, dayCutover, cutoverChanges } = filter.scope.today;
@@ -444,9 +442,7 @@ export async function listOrders(
   filter: OrderListFilter,
   off?: PendingOff,
 ): Promise<OrderPage> {
-  const pending =
-    off ??
-    (await readPendingOff(tx, filter.only === undefined ? undefined : { bills: [filter.only] }));
+  const pending = off ?? (await readPendingOff(tx, filter.ids && { bills: filter.ids }));
   const { rows: read } = await tx.execute<RawRow>(ordersPageSql(filter, pending));
   const raw = read.slice(0, filter.limit);
   const last = raw[filter.limit - 1];

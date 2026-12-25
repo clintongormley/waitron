@@ -113,7 +113,7 @@ describe("a closing party keeps its table names", () => {
         credited: false,
         limit: 1,
         scope: "all",
-        only: tabId,
+        ids: [tabId],
       }),
     );
     expect(page.rows[0]!.tables).toEqual(["Porch 4"]);
