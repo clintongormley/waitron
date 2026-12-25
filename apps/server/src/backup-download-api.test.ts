@@ -134,9 +134,9 @@ async function expectSavesBy(...savers: Person[]) {
   );
 }
 const signedInMinutesAgo = (minutes: number) =>
-  suite.db.execute(
-    sql`update dashboard_sessions set proved_at = ${new Date(Date.now() - minutes * 60_000).toISOString()}`,
-  );
+  suite.db
+    .update(dashboardSessions)
+    .set({ provedAt: new Date(Date.now() - minutes * 60_000).toISOString() });
 
 it.each([
   ["on the venue's network", false],
