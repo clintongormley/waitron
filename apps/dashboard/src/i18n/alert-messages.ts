@@ -2285,3 +2285,19 @@ export const OVERPAID_RECEIPTS = {
     "gl-ES": "O tícket emitiuse ao pechar a xornada.",
   },
 };
+
+export const SETTLE_OVERPAID = {
+  en: "Settle them in Find a bill or receipt on a till.",
+  es: "Resuélvelas en Buscar cuenta o ticket en una caja.",
+  "ca-ES": "Resol-los a «Cerca un compte o tiquet» en una caixa.",
+  "ca-ES-valencia": "Resol-los a «Busca un compte o tiquet» en una caixa.",
+  "gl-ES": "Resólveas en «Busca unha conta ou tícket» nun punto de venda.",
+  one: {
+    param: "count",
+    en: "Settle it in Find a bill or receipt on a till.",
+    es: "Resuélvela en Buscar cuenta o ticket en una caja.",
+    "ca-ES": "Resol-lo a «Cerca un compte o tiquet» en una caixa.",
+    "ca-ES-valencia": "Resol-lo a «Busca un compte o tiquet» en una caixa.",
+    "gl-ES": "Resólvea en «Busca unha conta ou tícket» nun punto de venda.",
+  },
+};

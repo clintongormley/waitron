@@ -4,7 +4,12 @@ import {
   registerAlertMessages,
   registerAlertWords,
 } from "@waitron/dashboard-kit";
-import { ALERT_MESSAGES, ALERT_WORDS, OVERPAID_RECEIPTS } from "./alert-messages.js";
+import {
+  ALERT_MESSAGES,
+  ALERT_WORDS,
+  OVERPAID_RECEIPTS,
+  SETTLE_OVERPAID,
+} from "./alert-messages.js";
 
 export { hasAlertMessage } from "@waitron/dashboard-kit";
 
@@ -17,7 +22,10 @@ export function alertMessage(
   locale?: string,
 ) {
   const message = registeredMessage(code, params, locale);
-  return code === "bill.overpaid" && params.allIssued
-    ? message + " " + alertWords(OVERPAID_RECEIPTS, params, locale)
-    : message;
+  if (code !== "bill.overpaid") return message;
+  return [
+    message,
+    ...(params.allIssued ? [alertWords(OVERPAID_RECEIPTS, params, locale)] : []),
+    ...(params.open ? [alertWords(SETTLE_OVERPAID, params, locale)] : []),
+  ].join(" ");
 }

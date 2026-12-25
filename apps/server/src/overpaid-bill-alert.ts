@@ -3,7 +3,7 @@ import { readVenueClock } from "@waitron/db";
 import type { AlertSource, OngoingAlert } from "@waitron/module";
 import { businessDayAt, businessDayBounds, centsToDecimal } from "@waitron/shared";
 import { collectionRefundsOwed, excessRefunds } from "./closed-bill-money.js";
-import { allIssuedAtDayClose, outstandingBills } from "./overpaid-bills.js";
+import { outstandingBills, overpaidWarning } from "./overpaid-bills.js";
 
 export function overpaidBillAlertSource(): AlertSource {
   return {
@@ -22,9 +22,8 @@ export function overpaidBillAlertSource(): AlertSource {
           severity: "warning",
           since: businessDayBounds(clock, first).endAt,
           params: {
-            count: bills.length,
+            ...overpaidWarning(bills),
             billIds: bills.map((row) => row.bill),
-            allIssued: allIssuedAtDayClose(bills),
           },
         });
       }

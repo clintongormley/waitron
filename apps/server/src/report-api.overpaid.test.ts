@@ -400,7 +400,7 @@ it("reports a bill left open and overpaid on its opening day, from the next busi
   vi.setSystemTime(new Date("2026-11-23T12:00:00Z"));
   const report = await dailyReport(venue);
   const rows = [{ day: "2026-11-22", amount: "10.00" }];
-  const overpaid = { count: 1, allIssued: false, rows, total: "10.00" };
+  const overpaid = { count: 1, allIssued: false, open: true, rows, total: "10.00" };
   expect(await report("2026-11-22")).toMatchObject({ overpaid });
   expect(await report("2026-11-22", "2026-11-23")).toMatchObject({ overpaid });
 });
