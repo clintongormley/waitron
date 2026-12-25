@@ -4,7 +4,7 @@ import { payments } from "@waitron/payments";
 import { eq } from "drizzle-orm";
 import { resolveVisit } from "./guest-visit.js";
 
-export type PaymentVisit = { ring: KeyRing; pass: string; language: string };
+export type PaymentVisit = { ring: KeyRing; pass: string; language: string | undefined };
 
 export class GuestPaymentRefusal extends Error {
   constructor(

@@ -4196,6 +4196,7 @@ async function bootServer(
         },
       },
       tradingContext,
+      paymentDeps,
     );
   const paymentRoutes = guestPaymentRoutes(paymentDeps, seams.guestOrder?.collection?.ring);
   const startCustomer = () =>

@@ -2,6 +2,7 @@ export { DishProgress } from "./guest-dish.js";
 export type { DishRequest, DishEdit, DishResult } from "./guest-dish.js";
 import { sendDish, type DishRequest, type DishResult, type SavedDish } from "./guest-dish.js";
 import { awaitingChoice, clearChoice, ownName, chooseOwn, billKey } from "./guest-first-order.js";
+import { billPayBalance } from "@waitron/ui/src/bill-money/balance.js";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
 import { formatDecimalInput } from "@waitron/ui-core/decimal-input";
 import "@waitron/ui/src/components/wt-choice-tile.js";
@@ -28,7 +29,13 @@ export interface GuestTable {
   sending?: string;
   ordering: { state: string; bookedFor?: string | null };
   bill?: BillLabel & {
+    payments?: import("./table-checkout.js").PhonePayment[];
+    tips?: { percents: number[] } | null;
+    printed?: boolean;
+    readerPending?: boolean;
     owed?: string;
+    paid?: string;
+    waiting?: string;
     total: string;
     discount: string;
     setMenus: { id: string; name: string; price: string }[];
@@ -221,7 +228,9 @@ export function callStatus(
   if (!table) return nothing;
   const reply = table.call === "calling" || table.call === "coming" ? text[table.call] : "";
   const bill =
-    table.billRequested && table.bill && Number(table.bill.owed) > 0 ? text.requestedBill : "";
+    table.billRequested && table.bill && !table.bill.printed && Number(table.bill.owed) > 0
+      ? text.requestedBill
+      : "";
   return html`<span class="order-announcement" role="status" lang=${language}
     >${[reply, bill].filter(Boolean).join(". ")}</span
   >`;
@@ -230,14 +239,29 @@ export function callStatus(
 export function callBar(
   table: GuestTable | undefined,
   { text, language }: ReturnType<typeof guestMenuWords>,
+  checkout?: import("./table-checkout.js").TableCheckout,
 ) {
-  if (!table?.call || table.call === "not_offered") return nothing;
+  const due = Number(table?.bill?.owed);
+  const printed = table?.bill?.printed && due > 0;
+  if (
+    printed ||
+    (checkout && table?.bill?.readerPending) ||
+    (due === 0 && Number(table?.bill?.waiting) > 0)
+  )
+    return html`<wt-foot-button-bar class="order-bar" data-bill-bar lang=${language}>
+      <span role="status">${printed ? text.billPrinted : text["pay.payment.in_progress"]}</span>
+    </wt-foot-button-bar>`;
+  if (!table) return nothing;
   const bill = table.bill;
+  const pay = checkout?.button(bill, text, language);
+  const refusal = checkout?.refusal(bill, text) ?? "";
+  const canAsk = !(bill && checkout) && table.call && table.call !== "not_offered";
+  if (!pay && !refusal && !canAsk) return nothing;
   if (bill ? !(Number(bill.owed) > 0) : !waiting(table) || table.call !== "none") return nothing;
   const what = bill ? "bill" : "waiter";
   return html`<wt-foot-button-bar class="order-bar" ?data-bill-bar=${!!bill} lang=${language}>
-    ${formMessage(table.callFailed === what ? text.checkFailed! : "", "message")}
-    ${bill && table.billRequested ? html`<span>${text.requestedBill}</span>` : callButton(table, what, bill ? text.askBill! : text.waiter!, true)}
+    ${formMessage(table.callFailed === what ? text.checkFailed! : refusal, "message")}
+    ${!canAsk ? nothing : bill && table.billRequested ? html`<span>${text.requestedBill}</span>` : callButton(table, what, bill ? text.askBill! : text.waiter!, true)}${pay}
   </wt-foot-button-bar>`;
 }
 
@@ -385,10 +409,28 @@ export function tableTabs(
       ${
         empty
           ? html`<span lang=${language}>${text.emptyBill}</span>`
-          : html`<strong class="order-summary"
-              ><span lang=${language}>${text.orderTotal}</span
-              ><span>${money(bill.total)}</span></strong
-            >`
+          : bill.paid &&
+              bill.waiting &&
+              bill.owed &&
+              (Number(bill.paid) > 0 || Number(bill.waiting) > 0)
+            ? html`<section class="payments" lang=${language}>
+                ${billPayBalance(
+                  {
+                    total: bill.total,
+                    received: bill.paid,
+                    reserved: bill.waiting,
+                    outstanding: bill.owed,
+                    tips: "0.00",
+                    // This phone's rows cannot account for the whole table.
+                    payments: [],
+                  },
+                  language,
+                )}
+              </section>`
+            : html`<strong class="order-summary"
+                ><span lang=${language}>${text.orderTotal}</span
+                ><span>${money(bill.total)}</span></strong
+              >`
       }
     </div>
   </wt-tabs>`;

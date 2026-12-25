@@ -1,15 +1,15 @@
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
-import { repeat } from "lit/directives/repeat.js";
+
 import type { GuestBillLabels } from "@waitron/country";
-import { formatMoney, formatPercent } from "@waitron/shared";
+import { formatMoney } from "@waitron/shared";
 import { submitOnEnter } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
-import "@waitron/ui/src/components/wt-choice-tile.js";
+
 import { fill } from "../i18n/t.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
 import { mainLast } from "./sideways-foot.js";
 import { cashTyped } from "../state/cash-amounts.js";
-import { guestTipOptions, type GuestTipOption } from "../state/guest-tip.js";
+
 import {
   amountEntry,
   keypadAmountEntryStyles,
@@ -149,52 +149,6 @@ export function guestCustomHeading(
             ${fill(labels.customOnBill, { amount: formatMoney(total, language) })}
           </p>`
     }`;
-}
-
-/** A chosen Other amount stays selected while its tip is unknown. Its amount appears at the end of
- * the tile once the total is known. */
-export function guestTipChoices(
-  labels: GuestBillLabels,
-  total: string | null,
-  rates: readonly string[],
-  agreed: number | null,
-  language: string,
-  choose: (percent: number) => void,
-  custom: () => void,
-  typedTip: { amount: string | null } | null = null,
-): TemplateResult {
-  const money = (amount: string | null) => (amount === null ? "" : formatMoney(amount, language));
-  const tile = ({ percent, amount }: GuestTipOption) =>
-    html`<wt-choice-tile
-      size="large"
-      check-position=${percent === agreed ? "hidden" : "none"}
-      data-guest-tip=${percent}
-      .label=${formatPercent(percent, language)}
-      .hint=${money(amount)}
-      .selected=${percent === agreed}
-      ?disabled=${total === null}
-      @click=${() => choose(percent)}
-    ></wt-choice-tile>`;
-  const options = guestTipOptions(total, rates, agreed);
-  return html`${
-      options.length === 0
-        ? nothing
-        : html`<div class="tips" lang=${language}>
-            ${repeat(options, ({ percent }) => percent, tile)}
-          </div>`
-    }
-    <div class="tips" lang=${language}>
-      <wt-choice-tile
-        size="large"
-        check-position=${typedTip === null ? "none" : "hidden"}
-        data-guest-custom
-        .label=${labels.customAmount}
-        .hint=${money(typedTip?.amount ?? null)}
-        .selected=${typedTip !== null}
-        ?disabled=${total === null}
-        @click=${custom}
-      ></wt-choice-tile>
-    </div>`;
 }
 
 export interface GuestCustomEntry {

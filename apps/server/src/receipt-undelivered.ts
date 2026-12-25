@@ -1,3 +1,4 @@
+import { emailDeductedPayer } from "./bill-payment-customer.js";
 import { and, eq, inArray } from "drizzle-orm";
 import { billAdvances, invoiceDeliveries, sales, type Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
@@ -58,12 +59,8 @@ export async function recordUndeliveredUnlessPrintable(
   if (printable !== true) await recordReceiptUndelivered(tx, sale.id, personId);
 }
 
-/**
- * Prints the original of a bill the day's close issued on its department's receipt printer
- * ({@link printOnDepartmentReceiptPrinter}), or records it as not delivered. Nothing when a delivery
- * of it is already recorded, even a failed one; one staged for email or A4 with none recorded is
- * recorded as not delivered, never printed.
- */
+// A staged delivery keeps its destination. Only a simplified receipt without one
+// can use the address from the last deducted phone payment at day close.
 export async function deliverDayCloseReceipt(
   tx: Transaction,
   backend: FiscalBackend,
@@ -74,7 +71,12 @@ export async function deliverDayCloseReceipt(
   const goesElsewhere = await optionalDocument(tx, "recordReceiptUndelivered", saleId, async () => {
     if ((await deliveryStatuses(tx, saleId)).length > 0) return true;
     const staged = await usedSaleInvoiceDelivery(tx, saleId);
-    return staged !== null && staged.used.medium !== "receipt";
+    if (staged !== null) return staged.used.medium !== "receipt";
+    const [sale] = await tx
+      .select({ taxId: sales.counterpartyTaxId })
+      .from(sales)
+      .where(eq(sales.id, saleId));
+    return sale?.taxId === null && emailDeductedPayer(tx, saleId);
   });
   if (goesElsewhere === false)
     await printOnDepartmentReceiptPrinter(tx, { backend }, cfg, saleId, personId);

@@ -9,6 +9,7 @@ import {
   dishWarning,
   choiceRow,
 } from "./customer-menu-page-declarations.js";
+import type { TableCheckout } from "./table-checkout.js";
 import * as guest from "./guest-table.js";
 import * as placeCard from "./customer-menu-place.js";
 import "@waitron/ui/src/components/wt-notice.js";
@@ -283,6 +284,7 @@ export class CustomerMenuPage extends LitElement {
   @state() choosingTime = false;
   chooseTime?: (at: string | null) => void;
   @property({ attribute: false }) place?: string;
+  checkout?: TableCheckout;
   @property({ attribute: false }) table?: guest.GuestTable;
   @state() billDraft?: string;
   @state() billInvalid = false;
@@ -861,6 +863,9 @@ export class CustomerMenuPage extends LitElement {
       logoImage && MEDIA_FILENAME.test(logoImage)
         ? this.photoSource?.(logoImage, "logo")
         : undefined;
+    const venue = logo
+      ? html`<img class="menu-logo" src=${logo} alt=${menu.name} fetchpriority="high" />`
+      : menu.name;
     const bill = this.table?.bill;
     const change =
       bill && basket && this.sendDish
@@ -956,24 +961,23 @@ export class CustomerMenuPage extends LitElement {
             </div>`
           : nothing
       }
-      <div ?hidden=${detail !== undefined}>
+      <div ?hidden=${detail !== undefined || this.checkout?.active}>
         <header>
           <div class="title-row">
             ${staticHtml`<${titleTag} class="menu-title" tabindex=${this.publicMenuPath ? "-1" : nothing}>${
-              logo
-                ? html`<img class="menu-logo" src=${logo} alt=${menu.name} fetchpriority="high" />`
-                : menu.name
+              venue
             }</${titleTag}>`}
-            ${detail ? nothing : html`<slot name="header-actions"></slot>`}
+            ${detail || this.checkout?.paid ? nothing : html`<slot name="header-actions"></slot>`}
           </div>
           ${place}${detail ? nothing : notice} ${bill ? nothing : search}
         </header>
         ${bill ? guest.tableTabs(this.table!, bill, menu.language, words, money, html`${search}${list}`, this, change) : list}
         <div class="table-foot">
-          ${order?.bar}${guest.callBar(this.table, words)}
+          ${order?.bar}${guest.callBar(this.table, words, this.checkout)}
           ${detail ? nothing : this.progress?.notice(words.text, () => (this.progress = undefined), money)}
         </div>
       </div>
+      ${this.checkout?.view(words, venue, this.table?.table.name)}
       ${guest.callStatus(this.table, words)} ${placeCard.collectionSheet(this, words)}
       ${billSheet(this, words)}
     </article>`;

@@ -12,6 +12,11 @@ it.each([
     const result = guestMenuWords(requested, fallback);
     expect(result.language).toBe(language);
     expect(result.text.wheat).toBe(wheat);
+    expect(result.text["pay.clock.unconfirmed"]).toContain(
+      { en: "clock", es: "reloj", ca: "rellotge", gl: "reloxo" }[language]!,
+    );
+    expect(result.text["pay.clock.unusable"]).toBeTruthy();
+    expect(result.text["pay.adjustment.no_longer_applies"]).toBeTruthy();
     expect(result.text.nuts).toBeTruthy();
     expect(result.text.keyLanguage).toContain(
       language === "en"

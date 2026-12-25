@@ -2,10 +2,10 @@ import { settleEmptyBill } from "./settle-empty-bill.js";
 import {
   completeCustomerPayment,
   requireTillSettlement,
-  emailCustomerReceipt,
+  deliverCustomerReceipt,
   type CustomerPaymentConfig,
 } from "./bill-payment-customer.js";
-import { type SettleSaleTender, recordSale, settleSale } from "@waitron/core";
+import { recordSale, settleSale } from "@waitron/core";
 import {
   receivedBeforeTip,
   type Transaction,
@@ -32,11 +32,12 @@ import {
 import { eq, and, sql } from "drizzle-orm";
 import type { AdvanceCredit } from "./advance-deduction.js";
 import { issueAdvance, advanceWithOpenCorrection } from "./bill-advances.js";
-import { ZERO, money } from "./bill-allocation.js";
+import { ZERO } from "./bill-allocation.js";
 import { type Attestation, attestationColumns } from "./payment-attestation.js";
 import { crystalliseBillDiscounts } from "./bill-discounts-crystallise.js";
 import {
-  type HeldMoney,
+  settlingPayments,
+  partPaymentTenders,
   type PaymentMoney,
   type PaymentRow,
   type BillFigures,
@@ -146,7 +147,7 @@ export async function issueAdvanceIfOwed(
   if (compareDecimal(left, ZERO) <= 0) return;
   // Not a refusal: money already charged is still stored, and given back later.
   if (await isCancelled(tx, workingOrderId)) return;
-  await issueAdvance(tx, deps, cfg, payment, printers);
+  await issueAdvance(tx, deps, { ...cfg, printers }, payment);
 }
 /**
  * A test of whether a received payment of `payment`'s bill was received before `payment`'s row was
@@ -207,7 +208,7 @@ interface IssueOutcome {
 export async function issueWhenFullyPaid(
   tx: Transaction,
   deps: TillSaleDeps,
-  cfg: DeviceRequestConfig,
+  cfg: DeviceRequestConfig | CustomerPaymentConfig,
   workingOrderId: string,
   operatorId: string | undefined,
   options: IssueOptions,
@@ -235,6 +236,8 @@ async function readyToIssue(
   tx: Transaction,
   workingOrderId: string,
   options: IssueOptions,
+  phone: boolean,
+  guestWithoutNewPayment: boolean,
 ): Promise<{ ready: ReadyBill } | { outcome: IssueOutcome; settled?: true; reopened?: true }> {
   const notYet = { outcome: { invoice: null, figures: options.figures } };
   const [order] = await tx
@@ -265,11 +268,13 @@ async function readyToIssue(
   // An advance given back in full through Correct invoice pays nothing of the bill.
   const crediting = credits.some((credit) => compareDecimal(credit.gross, ZERO) > 0);
   const ownReceived = received.filter((row) => !advancePayments.has(row.id));
-  if (
-    (ownReceived.length === 0 && !crediting && options.closeZero !== true) ||
-    rows.some((row) => row.state === "pending" && row.readerChoice !== "replace")
-  )
-    return notYet;
+  if (ownReceived.length === 0 && !crediting && options.closeZero !== true) return notYet;
+  if (rows.some((row) => row.state === "pending" && row.readerChoice !== "replace")) {
+    if (!phone) return notYet;
+    return {
+      outcome: { invoice: null, figures: await readBillFigures(tx, workingOrderId, advances) },
+    };
+  }
   // A card refund still pending leaves the bill's received money unknown.
   if (refunds.some((refund) => refund.state === "pending")) return notYet;
   // An issued receipt already fixes the dishes and total covered by a completed refund.
@@ -301,7 +306,7 @@ async function readyToIssue(
   const correcting =
     credits.length === 0 ? undefined : await advanceWithOpenCorrection(tx, workingOrderId);
   if (correcting !== undefined) {
-    if (options.moneyMoved === true) return unpaid;
+    if (options.moneyMoved === true || guestWithoutNewPayment) return unpaid;
     throw new AppError("advance.correction_open", { workingOrderId, ...correcting });
   }
   return {
@@ -319,29 +324,7 @@ async function readyToIssue(
   };
 }
 
-/** The received payments still holding money that a bill's invoice is settled with, the payments
- * that paid an advance aside: an advance's money is on its own ticket. */
-export function settlingPayments({ held, advances }: HeldMoney): PaymentMoney[] {
-  return held.filter(
-    (payment) => !advances.payments.has(payment.row.id) && receivedHoldsMoney(payment),
-  );
-}
-
-/** The tenders a bill's invoice is settled with from its part payments ({@link settlingPayments}),
- * oldest first, each with its tip. */
-export function partPaymentTenders(paid: HeldMoney): SettleSaleTender[] {
-  return settlingPayments(paid)
-    .sort((a, b) => a.row.receivedAt!.localeCompare(b.row.receivedAt!))
-    .map(({ row, netApplied, netTip }) => ({
-      method: row.method,
-      amount: money(addDecimal(netApplied, netTip)),
-      tipAmount: money(netTip),
-      cashTendered: row.tendered === null ? null : centsToDecimal(row.tendered),
-      settledAt: new Date(row.receivedAt!),
-      billPaymentId: row.id,
-    }));
-}
-
+export { partPaymentTenders, settlingPayments };
 export { settleEmptyBill } from "./settle-empty-bill.js";
 
 /** {@link issueIfFullyPaid}, answering also the bill's figures when it knows them.
@@ -356,9 +339,26 @@ async function issueOrSettleWhenFullyPaid(
   options: IssueOptions,
 ): Promise<IssueOutcome> {
   await requireEconomicWrite(tx, cfg, deps.admission);
-  const found = await readyToIssue(tx, workingOrderId, options);
+  const phone =
+    "customerPayment" in cfg &&
+    cfg.customerPayment !== null &&
+    cfg.customerPayment.phoneId !== null;
+  const guestWithoutNewPayment = "customerPayment" in cfg && cfg.customerPayment === null;
+  const found = await readyToIssue(tx, workingOrderId, options, phone, guestWithoutNewPayment);
+  if (phone) {
+    const bill = "ready" in found ? found.ready : found.outcome;
+    if (
+      bill.figures !== undefined &&
+      bill.figures.issued === undefined &&
+      (!("ready" in found) || (await billHasUnsent(tx, workingOrderId, found.ready.order)))
+    ) {
+      if (cfg.customerPayment?.ownReceipt) await issueAdvance(tx, deps, cfg, cfg.customerPayment);
+      return { invoice: null, figures: bill.figures };
+    }
+  }
   if (!("ready" in found)) {
-    requireTillSettlement(cfg);
+    if (guestWithoutNewPayment) return found.outcome;
+    requireTillSettlement(workingOrderId, cfg);
     if ("reopened" in found)
       return settleReopenedBill(tx, deps, cfg, workingOrderId, operatorId, options);
     if (found.settled && options.received !== undefined)
@@ -384,7 +384,7 @@ async function issueOrSettleWhenFullyPaid(
       undefined,
     );
   if (found.ready.cancelled) {
-    requireTillSettlement(cfg);
+    requireTillSettlement(workingOrderId, cfg);
     if (issued !== undefined) {
       await settleSale(tx, { saleId: issued.saleId, tenders: [] });
       await linkCardBillPayments(tx, received, issued.saleId, advancePayments);
@@ -393,7 +393,7 @@ async function issueOrSettleWhenFullyPaid(
     return { invoice: null, figures };
   }
   if (issued !== undefined) {
-    requireTillSettlement(cfg);
+    requireTillSettlement(workingOrderId, cfg);
     const context = await VENUE_SERVICE.findOrderContext(tx, workingOrderId);
     if (context?.tablePayFirst === true) {
       const notSent = await releasePaidTableRound(tx, cfg, workingOrderId);
@@ -502,7 +502,7 @@ async function issueOrSettleWhenFullyPaid(
     options.guestCount,
   );
   // A refusal rolls back with the issue: a captured card stays pending, as when the issue is refused.
-  if (!("customerPayment" in cfg))
+  if (!("customerPayment" in cfg) || cfg.customerPayment === null)
     await closeReopenedSourcesFirst(tx, { ...deps, clock }, cfg, workingOrderId, {
       personId: operatorId ?? null,
       asked,
@@ -555,7 +555,7 @@ async function issueOrSettleWhenFullyPaid(
   }
 
   const deliverIssued = async (ticket: TillSaleResult) => {
-    if ("customerPayment" in cfg) return emailCustomerReceipt(tx, saleId, cfg.customerPayment);
+    if ("customerPayment" in cfg) return deliverCustomerReceipt(tx, deps, cfg, saleId);
     const reserved = await enqueueSaleReceipt(
       tx,
       cfg,
@@ -645,7 +645,7 @@ export async function issueIfFullyPaid(
  * {@link issueIfFullyPaid} for a bill whose money has already moved but whose invoice was held
  * back, issued as recovery's completion would have issued it for the bill's latest received
  * payment that paid no advance: under that payment's device and person, dated by the latest
- * acceptance. Under `cfg` and `operatorId` when every received payment paid an advance. An order
+ * acceptance. Use the caller when a guest made that payment or all payments paid advances. An order
  * left unsent on the bill makes it wait: issuing would settle the bill under it, and its send would
  * then be refused.
  */
@@ -668,12 +668,13 @@ export async function issueHeldBill(
         latest === undefined || row.receivedAt! >= latest.receivedAt! ? row : latest,
       undefined,
     );
+  const useCaller = completing === undefined || completing.source === "customer";
   return issueIfFullyPaid(
     tx,
     deps,
-    completing === undefined ? cfg : { ...cfg, origin: storedDeviceOrigin(completing) },
+    useCaller ? cfg : { ...cfg, origin: storedDeviceOrigin(completing) },
     workingOrderId,
-    completing === undefined ? operatorId : paymentStaffId(completing),
+    useCaller ? operatorId : paymentStaffId(completing),
     { moneyMoved: true, datedByLatestAcceptance: true, ...options },
   );
 }
@@ -888,7 +889,7 @@ async function putItemsBack(
 }
 /**
  * Issues the bill Pay for items held back for `payment` if its own payments now cover it, as
- * {@link issueHeldBill}: under the source's own latest payment, whose money its invoice settles,
+ * {@link issueHeldBill}: under the source's latest non-advance payment if taken by staff,
  * else `payment`'s device and person. With money moved, so an advance's correction opened while the
  * card was collected makes the invoice wait (closing it issues the bill) rather than undo a card
  * already captured. A copied source still awaiting staff's answer is issued only when `payment` was

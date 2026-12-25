@@ -780,6 +780,14 @@ Use [`paymentHistory(balance, locale, timeZone)`](../../packages/ui/src/bill-mon
 for a read-only list in the venue’s time zone. To show a reason under a refund, pass a fourth argument with the row renderers and a `refundNote(refund, keptTipOnly)` function. The second argument is true when the entire refund comes from a kept tip. Return an empty string to omit the note. On the dashboard, include the drawer name in the note. When a completed refund has `drawer.opening` set to `failed`, the row shows “Drawer didn’t open” above the note and keeps the refunded amount. Put the list and totals inside `<section class="payments">` and include `billHistoryStyles` in the component’s styles.
 The amount column shows money received and subtracts completed refunds.
 Keeping a tip moves money already received, so its amount appears only in the label.
+Use [`amountRemainder()`](../../packages/ui/src/bill-money/balance.ts) with a label, the amount left and your money formatter. It shows a dash for an unknown balance and zero for a negative one.
+
+Use [`guestTipChoices()`](../../packages/ui/src/bill-money/guest-tip.ts) with the guest’s wording for Other, the amount before tip, the venue’s rates, the selected percentage, the language and callbacks for a rate and Other. Pass a tip amount object when Other is selected. Supply a No label and callback for phone pills without amounts. No starts selected when neither a percentage nor Other is selected.
+
+Use [`typedMoney()`](../../packages/ui/src/bill-money/amount-field.ts) for amounts entered on the till or phone. It accepts up to nine whole digits and two decimal places and returns the amount with two decimal places or `null` for invalid input.
+
+Use [`paymentStatusText(locale, paid, stopRequested)`](../../packages/ui/src/bill-money/part-paid.ts) for the status text. Pass `true` for the last argument once the server accepts a stop request. A confirmed payment takes precedence.
+
 Use [`billPayBalance(balance, locale)`](../../packages/ui/src/bill-money/balance.ts) for the totals in Find a bill, View payments and the closed receipt.
 On the table, use [`paidOnBill(balance)`](../../apps/till/src/state/bill-payment.ts), `tipRow(balance)` and `alreadyRefundedRow(balance)` for the same figures.
 On the till, import the two rows, `billPayBalance` and `paymentHistory` from [`bill-payments-list.ts`](../../apps/till/src/widgets/bill-payments-list.ts). These functions supply the till’s language.

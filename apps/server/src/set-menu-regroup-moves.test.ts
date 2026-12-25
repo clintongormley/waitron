@@ -1,11 +1,13 @@
+import { scanTable } from "./testing/guest-scan.js";
+import { reserveOnlinePayment } from "./online-payment.js";
 import { randomUUID } from "node:crypto";
 import { eq, inArray } from "drizzle-orm";
 import { expect, it, vi } from "vitest";
-import { workingOrders } from "@waitron/db";
+import { floorZones, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { SimulatorPaymentProvider } from "@waitron/payments";
-import type { SetMenuGroupingInput } from "@waitron/shared";
+import { decimal, type SetMenuGroupingInput } from "@waitron/shared";
 import { applyAdjustment } from "./adjustments-apply.js";
 import { readBillBalance } from "./bill-balance.js";
 import { takeBillPayment } from "./bill-payments.js";
@@ -815,5 +817,35 @@ it("refuses sending Water to a bill whose regrouping would fall below its advanc
     params: { workingOrderId: bill.tabId, advances: "18.00", excess: "2.00" },
   });
 
+  expect(await grouping(bill.tabId)).toEqual(before);
+});
+
+it("rolls back Water when regrouping would leave a phone reservation uncovered", async () => {
+  const bill = await seated();
+  await send(bill, ["Soup", "Hake"]);
+  await seedSpecial(bill.tabId);
+  const { db, backend, clock } = venue;
+  await db.update(floorZones).set({ tableOrdering: "once_seated" });
+  const { ring, pass } = await scanTable(db, bill.tableId);
+  await reserveOnlinePayment(
+    {
+      db,
+      backend,
+      clock,
+      admission: testTradingAdmission(),
+      invoiceEmailAvailable: async () => true,
+    },
+    venue.cfg,
+    {
+      workingOrderId: bill.tabId,
+      submissionId: randomUUID(),
+      applied: decimal("20.00"),
+      tip: decimal("0.00"),
+      receiptEmail: "guest@example.org",
+      visit: { ring, pass, language: "en" },
+    },
+  );
+  const before = await grouping(bill.tabId);
+  await expect(sendWater(bill)).rejects.toMatchObject({ code: "order.payment_in_flight" });
   expect(await grouping(bill.tabId)).toEqual(before);
 });
