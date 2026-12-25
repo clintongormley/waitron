@@ -126,6 +126,7 @@ export async function openBillSwitcher(el: TillTableOrderScreen): Promise<void> 
   await leaveMenuSheet(el);
   await userEvent.click(billSwitcher(el).shadowRoot!.querySelector<HTMLElement>("button")!);
   await expect.poll(() => billSwitcherIsOpen(el)).toBe(true);
+  if (framesRun()) await slidIn(actionSheetPart(billSwitcher(el).shadowRoot));
 }
 
 /**
