@@ -3017,8 +3017,8 @@ export const en = {
   "backup.run_now": "Back up now",
   "backup.download.preparing": "Preparing the file…",
   "backup.download.leave":
-    "The file downloads by itself when ready. You can open other Dashboard pages.",
-  "backup.download.notice_ready": "The backup file is ready until {time}.",
+    "The file downloads by itself when ready, if the Dashboard is still open.",
+  "backup.download.notice_ready": "The backup file has not been downloaded yet.",
   "backup.download.notice_failed": "The backup file could not be prepared.",
   "backup.download.ready": "The box keeps the file until {time}.",
   "backup.download.delete": "Delete the file",
@@ -8573,9 +8573,8 @@ export const es: Record<StringKey, string> = {
   "backup.run_now": "Hacer copia ahora",
   "backup.download.preparing": "Preparando el archivo…",
   "backup.download.leave":
-    "El archivo se descargará automáticamente cuando esté listo. Puedes abrir otras páginas del panel.",
-  "backup.download.notice_ready":
-    "El archivo de la copia de seguridad se puede descargar hasta las {time}.",
+    "El archivo se descargará automáticamente cuando esté listo si el panel sigue abierto.",
+  "backup.download.notice_ready": "El archivo de la copia de seguridad aún no se ha descargado.",
   "backup.download.notice_failed": "No se pudo preparar el archivo de la copia de seguridad.",
   "backup.download.ready": "El servidor conserva el archivo hasta las {time}.",
   "backup.download.delete": "Eliminar el archivo",

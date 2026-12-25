@@ -50,11 +50,13 @@ Se Cloud deixa de estar dispoñible, abre **Cambia o destino ou o horario** e es
 
 ## Descarga unha copia de seguridade {#download}
 
-Un administrador pode gardar unha copia completa do restaurante nun só ficheiro de ata 4 GB, aínda que as copias programadas estean desactivadas. Pode facelo no panel do servidor principal, tamén desde fóra do local se o [acceso remoto do persoal](servers.md#remote-access) está activado.
+Un administrador pode descargar unha copia completa do restaurante nun só ficheiro de ata 4 GB, aínda que as copias programadas estean desactivadas. Pode facelo no panel do servidor principal, tamén desde fóra do local se o [acceso remoto do persoal](servers.md#remote-access) está activado.
 
-En **Copias de seguridade**, escolle **Descarga** e volve iniciar sesión se se che pide. Podes saír da páxina mentres o servidor prepara o ficheiro: aparecerá un aviso cando estea listo. Escolle entón **Garda o ficheiro**. O servidor elimina a súa copia do ficheiro ao cabo dunha hora.
+En **Copias de seguridade**, escolle **Descarga** e volve iniciar sesión se se che pide. O ficheiro descargarase automaticamente cando estea listo. Mentres tanto podes usar outras páxinas do panel, pero déixao aberto. Se a descarga non comeza, un aviso ofrécecha.
 
-O ficheiro contén os datos de vendas e persoal e só se abre coa túa chave mestra, así que conserva o [paquete de recuperación](backups.md#recovery-pack) que a contén. Cando alguén garda un ficheiro, o servidor envía un correo co nome desa persoa a todos os administradores que teñan enderezo electrónico, se pode enviar correos.
+O servidor conserva o ficheiro durante unha hora. Nesa hora, o botón amosa o tamaño do ficheiro e, se o premes, descarga outra vez o mesmo. Para crear un novo, escolle antes **Elimina o ficheiro**.
+
+O ficheiro contén os datos de vendas e persoal e só se abre coa túa chave mestra, así que conserva o [paquete de recuperación](backups.md#recovery-pack) que a contén. Cando alguén descarga un ficheiro, o servidor envía un correo co nome desa persoa a todos os administradores que teñan enderezo electrónico, se pode enviar correos.
 
 ## Garda as túas chaves {#keys}
 

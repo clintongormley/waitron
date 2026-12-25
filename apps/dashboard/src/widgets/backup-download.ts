@@ -18,11 +18,16 @@ import {
   startBrowserDownload,
   type StartDownload,
 } from "../tax-office-download.js";
-import { pressedHere, refusedWords, rememberPress } from "./backup-download-notice.js";
+import {
+  pressedHere,
+  REFUSAL_SHOWN,
+  refusedWords,
+  rememberPress,
+} from "./backup-download-notice.js";
 
 const MISSING = "backup.download_missing";
-/** Refusals another try can end. */
-const AGAIN = ["no_room", "settings_changed", "box_restarted", "unknown"];
+/** Refusals another press cannot end, which leave no button. */
+const FINAL: readonly string[] = ["over_limit", "no_key", "older_key"];
 
 /** Download, for an administrator on the main box, sharing its row with the button it holds. The
  * box keeps one file for everybody. */
@@ -94,29 +99,22 @@ export class BackupDownloadButton extends LitElement {
     () => this.api,
     () => this.requestUpdate(),
   );
-  readonly #poll = new TickingClock(this, 10_000, undefined, {
-    startOnConnect: false,
-    onTick: () => {
-      if (!this.api.liveData.connected) this.#changed();
-    },
-  });
 
   constructor() {
     super();
     new LocaleChangeController(this);
+    new TickingClock(this, 10_000, undefined, {
+      onTick: () => {
+        if (this.file?.status === "making" && !this.api.liveData.connected) this.#changed();
+      },
+    });
   }
 
   override connectedCallback(): void {
     super.connectedCallback();
     void this.#queries
-      .watch("getBackupDownload", [], (file) => this.#show(file), { passive: true })
+      .watch("getBackupDownload", [], (file) => void (this.file = file), { passive: true })
       .catch(() => undefined);
-  }
-
-  #show(file: BackupDownloadDto): void {
-    this.file = file;
-    if (file.status === "making") this.#poll.start();
-    else this.#poll.stop();
   }
 
   #changed(): void {
@@ -170,17 +168,16 @@ export class BackupDownloadButton extends LitElement {
     else this.deleteRefusal = code;
   }
 
-  #error(): string {
-    if (this.refusal !== "") return codeMessage(this.refusal);
-    const file = this.file;
-    if (this.pending === "start" || file?.status !== "refused" || !file.askedByYou) return "";
-    return refusedWords(file);
+  /** The refusal of the file this person asked for. */
+  #refused() {
+    const file = this.pending === "start" ? undefined : this.file;
+    return file?.status === "refused" && file.askedByYou ? file : null;
   }
 
-  #retry(): boolean {
-    if (this.refusal !== "") return codeMessage(this.refusal) === codeMessage("server.internal");
-    const file = this.file;
-    return file?.status === "refused" && file.askedByYou && AGAIN.includes(file.cause);
+  #error(): string {
+    if (this.refusal !== "") return codeMessage(this.refusal);
+    const refused = this.#refused();
+    return refused === null ? "" : refusedWords(refused);
   }
 
   /** One button for every step but one, so the keyboard stays on it. */
@@ -188,9 +185,9 @@ export class BackupDownloadButton extends LitElement {
     const file = this.file;
     const making = file?.status === "making" || this.pending === "start";
     const ready = !making && file?.status === "ready" ? file : null;
-    if (!making && file?.status === "refused" && file.askedByYou && file.cause === "over_limit")
-      return nothing;
-    const retry = !making && !ready && this.#retry();
+    if (FINAL.includes(this.#refused()?.cause ?? "")) return nothing;
+    const unknown = codeMessage(this.refusal) === codeMessage("server.internal");
+    const retry = !making && !ready && (this.refusal === "" ? this.#refused() !== null : unknown);
     return html`<wt-button
       variant="secondary"
       data-test="backup-download"
@@ -219,6 +216,12 @@ export class BackupDownloadButton extends LitElement {
       message.tabIndex = -1;
       message.focus();
     });
+  }
+
+  /** Tells the shell the red line shows this refusal, so its notice need not. */
+  override updated(): void {
+    const shown = { detail: this.#refused()?.id, bubbles: true, composed: true };
+    if (shown.detail !== undefined) this.dispatchEvent(new CustomEvent(REFUSAL_SHOWN, shown));
   }
 
   /** Its status line is always on the page: a screen reader can miss one added with its words. */

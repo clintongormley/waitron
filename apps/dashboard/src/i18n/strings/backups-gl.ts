@@ -63,9 +63,8 @@ export const galicianBackups = {
   "backup.run_now": "Fai unha copia agora",
   "backup.download.preparing": "Preparando o ficheiro…",
   "backup.download.leave":
-    "O ficheiro descargarase automaticamente cando estea listo. Podes abrir outras páxinas do panel.",
-  "backup.download.notice_ready":
-    "Podes descargar o ficheiro da copia de seguridade ata as {time}.",
+    "O ficheiro descargarase automaticamente cando estea listo se o panel segue aberto.",
+  "backup.download.notice_ready": "O ficheiro da copia de seguridade aínda non se descargou.",
   "backup.download.notice_failed": "Non se puido preparar o ficheiro da copia de seguridade.",
   "backup.download.ready": "O servidor conserva o ficheiro ata as {time}.",
   "backup.download.delete": "Elimina o ficheiro",

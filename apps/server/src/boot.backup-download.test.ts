@@ -37,6 +37,7 @@ it("a started box prepares the backup file, announces it, deletes it once it tak
   const socket = new TLSSocket(new Socket());
   onTestFinished(() => void socket.destroy());
   let app!: Hono;
+  let stateDir!: string;
   const send = (path: string, method = "GET", body?: unknown) =>
     app.request(
       `https://box.example${path}`,
@@ -59,7 +60,7 @@ it("a started box prepares the backup file, announces it, deletes it once it tak
       scratchPrefix: "boot-backup-download-",
       httpPort,
       start: async (env) => {
-        const stateDir = env.WAITRON_STATE_DIR!;
+        stateDir = env.WAITRON_STATE_DIR!;
         await holdRecoveryKey(stateDir);
         const server = await startServer(env, env, {
           boxHost: synchronisedBoxHost(),
@@ -103,20 +104,30 @@ it("a started box prepares the backup file, announces it, deletes it once it tak
       await saved.body!.cancel();
       expect(await view()).toMatchObject({ status: "ready", fileRequestedByYou: true });
 
-      const made = await send("/api/backup/recovery-pack", "POST", {
-        locale: "en",
-        newMasterKey: true,
-      });
-      expect(made.status).toBe(200);
-      const number = made.headers.get("x-waitron-recovery-pack")!;
-      const masterKey = made.headers.get("x-waitron-master-key");
-      await made.arrayBuffer();
+      const makePack = async () => {
+        const made = await send("/api/backup/recovery-pack", "POST", {
+          locale: "en",
+          newMasterKey: true,
+        });
+        expect(made.status).toBe(200);
+        await made.arrayBuffer();
+        return made.headers;
+      };
+      const takeKey = async (pack: Headers) => {
+        const path = `/api/backup/recovery-pack/${pack.get("x-waitron-recovery-pack")}/received`;
+        const masterKey = pack.get("x-waitron-master-key");
+        expect((await send(path, "POST", { masterKey })).ok).toBe(true);
+      };
+      const pack = await makePack();
       expect(await view()).toMatchObject({ status: "ready" });
-      const taken = await send(`/api/backup/recovery-pack/${number}/received`, "POST", {
-        masterKey,
-      });
-      expect(taken.ok).toBe(true);
+      await takeKey(pack);
       expect(await view()).toEqual({ status: "idle" });
+
+      await holdRecoveryKey(stateDir);
+      await send("/api/backup/download", "POST");
+      await untilBoxAnswers(async () => expect(await view()).toMatchObject({ cause: "older_key" }));
+      await takeKey(await makePack());
+      await untilBoxAnswers(async () => expect(await view()).toEqual({ status: "idle" }));
 
       let copying!: () => void;
       const started = new Promise<void>((resolve) => (copying = resolve));

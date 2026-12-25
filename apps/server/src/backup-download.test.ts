@@ -60,7 +60,7 @@ async function box(options: { capture?: Capture; maxBytes?: number } = {}) {
   const [log, wake] = [vi.fn(), vi.fn()];
   const make = (over: Partial<BackupDownloadDeps> = {}) =>
     createBackupDownload({
-      supervisor: { captureDownload: (input) => uses.capture(input) },
+      supervisor: { captureDownload: (input) => uses.capture(input), current: () => ({}) },
       db: suite.db,
       nodeId: BACKUP_NODE_ID,
       stateDir,
@@ -204,7 +204,7 @@ describe("the one prepared file", () => {
       capture: async (input) => {
         await writes("the backup")(input);
         await chmod(dirname(input.downloadPath), 0o500);
-        return how === "a refused file" ? "older_key" : "made";
+        return how === "a refused file" ? "settings_changed" : "made";
       },
     });
     const { id } = (await prepare(download)) as { id: string };
@@ -267,6 +267,25 @@ describe("the one prepared file", () => {
     expect(await files()).toEqual([]);
     expect((await again()).view()).toEqual({ status: "idle" });
   });
+
+  it.each([
+    ["no_key", {}],
+    ["older_key", backupKeyEnv(heldBackupKey(makeMasterKey()))],
+  ])(
+    "keeps the refusal %s past its hour, until the box holds a key it can use",
+    async (cause, env) => {
+      const { download, uses, at } = await box();
+      const held = uses.env;
+      uses.env = env as typeof uses.env;
+      await prepare(download);
+      at.now = new Date(at.now.getTime() + BACKUP_DOWNLOAD_KEEP_MS);
+      expect((await pass(download)).nextDueAt).toBeNull();
+      expect(download.view()).toMatchObject({ status: "refused", cause });
+      uses.env = held;
+      await pass(download);
+      expect(download.view()).toEqual({ status: "idle" });
+    },
+  );
 });
 
 describe("through the backup supervisor", () => {

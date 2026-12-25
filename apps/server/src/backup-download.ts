@@ -21,6 +21,9 @@ import { MAX_ARCHIVE_UPLOAD_BYTES } from "./setup-archive-upload.js";
 
 export const BACKUP_DOWNLOAD_KEEP_MS = 3_600_000;
 const DELETE_AGAIN_MS = 60_000;
+/** Refusals that last until the box holds a backup key it can use; a reload of the backups wakes the
+ * job to look again. */
+const KEY_REFUSALS: readonly string[] = ["no_key", "older_key"];
 
 export type BackupDownloadRefusal =
   | "over_limit"
@@ -58,7 +61,7 @@ export interface BackupDownload {
 }
 
 export interface BackupDownloadDeps {
-  supervisor: Pick<BackupSupervisor, "captureDownload">;
+  supervisor: Pick<BackupSupervisor, "captureDownload"> & { current(): { recoveryKey?: string } };
   db: Database;
   nodeId: string;
   stateDir: string;
@@ -96,7 +99,7 @@ export async function createBackupDownload(deps: BackupDownloadDeps): Promise<Ba
     id,
     askedBy,
     cause,
-    until: untilNextHour(),
+    until: KEY_REFUSALS.includes(cause) ? Infinity : untilNextHour(),
   });
   let current: Making | Ready | Refused | undefined;
   let stopped = false;
@@ -178,7 +181,8 @@ export async function createBackupDownload(deps: BackupDownloadDeps): Promise<Ba
     const facts = backupKeyFacts(env, masterKey?.publicKey ?? null);
     const key = facts === null ? undefined : loadBackupKey(env);
     if (key === undefined || masterKey === null) return "no_key";
-    return facts!.fromCurrentMasterKey ? key : "older_key";
+    const running = deps.supervisor.current().recoveryKey ?? key.key;
+    return facts!.fromCurrentMasterKey && running === key.key ? key : "older_key";
   }
 
   async function capture(
@@ -257,6 +261,9 @@ export async function createBackupDownload(deps: BackupDownloadDeps): Promise<Ba
         await sweep();
         await make(next, signal);
       }
+      const held = current;
+      if (held?.status === "refused" && KEY_REFUSALS.includes(held.cause))
+        if (typeof (await currentKey()) !== "string" && current === held) become(undefined);
       if (current !== undefined && live() === undefined) {
         become(undefined);
         await removeMark();

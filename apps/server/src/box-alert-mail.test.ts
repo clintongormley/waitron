@@ -138,6 +138,12 @@ const downloaded = {
   downloadedAt: "2026-11-09T11:30:00.000Z",
   downloadedAtOffset: 60,
 };
+const accountRemoved = {
+  changedAt: "2026-11-09T11:30:00.000Z",
+  changedAtOffset: 60,
+  previousAccount: null,
+  newAccount: null,
+};
 const paidCases = [
   {
     code: "start.unplanned_stop",
@@ -169,20 +175,8 @@ const paidCases = [
   },
   {
     code: "venue.bank_account_changed",
-    params: {
-      changedAt: "2026-11-09T11:30:00.000Z",
-      changedAtOffset: 60,
-      previousAccount: null,
-      newAccount: null,
-      editorName: "\u202e\n",
-    },
-    facts: {
-      changedAt: "2026-11-09T11:30:00.000Z",
-      changedAtOffset: 60,
-      previousAccount: null,
-      newAccount: null,
-      editorName: null,
-    },
+    params: { ...accountRemoved, editorName: "\u202e\n" },
+    facts: { ...accountRemoved, editorName: null },
   },
 ] as const;
 const overdue = {

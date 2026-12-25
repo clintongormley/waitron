@@ -26,7 +26,7 @@ const GONE = { code: "backup.download_missing" };
 const PREPARING = {
   button: "Preparing the file…",
   busy: true,
-  line: "The file downloads by itself when ready. You can open other Dashboard pages.",
+  line: "The file downloads by itself when ready, if the Dashboard is still open.",
   end: "Cancel",
 };
 const SAVE = "Download (1.2\u00a0GB)";
@@ -84,36 +84,44 @@ const says = (el: HTMLElement, expected: Partial<ReturnType<typeof said>>) =>
     }),
   );
 
-it("offers Download beside the button it holds, prepares the file and then offers it with its size", async () => {
+it("keeps the keyboard on its one button from Download to the file's own Download with its size", async () => {
   sessionStorage.clear();
   const { el, api, shows } = await mount(idle);
+  const icon = () => main(el)!.querySelector("wt-icon")?.getAttribute("name");
   await says(el, { button: "Download" });
-  expect(main(el)!.querySelector("wt-icon")!.getAttribute("name")).toBe("download");
-  main(el)!.click();
+  expect(icon()).toBe("download");
+  main(el)!.focus();
+  await userEvent.keyboard("{Enter}");
   await says(el, PREPARING);
   expect(api.startBackupDownload).toHaveBeenCalledOnce();
+  expect(focused(el)).toBe("backup-download");
   shows(ready());
   await says(el, READY);
-  expect(main(el)!.querySelector("wt-icon")!.getAttribute("name")).toBe("download");
+  expect(icon()).toBe("download");
   expect(main(el)!.variant).toBe("secondary");
+  expect(focused(el)).toBe("backup-download");
   shows(idle);
   await says(el, { button: "Download" });
 });
 
-it("shows another administrator only the spinner while the file is made, then lets them download or delete it", async () => {
-  const { el, shows } = await mount(making(false));
+it.each([
+  ["another administrator", false],
+  ["the person who pressed, in another tab,", true],
+])("shows %s only the spinner, then lets them download or delete the file", async (_who, mine) => {
+  if (mine) sessionStorage.clear();
+  const { el, shows } = await mount(making(mine));
   await says(el, { button: "Preparing the file…", busy: true });
-  shows(ready(false));
+  shows(ready(mine));
   await says(el, READY);
 });
 
 it.each([
   ["no_room", "The box does not have enough free space to prepare the backup file.", "Try again"],
-  ["no_key", "The file was not prepared because this box holds no backup key.", "Download"],
+  ["no_key", "The file was not prepared because this box holds no backup key.", undefined],
   [
     "older_key",
     "The file was not prepared because the box's backups still use the previous backup key.",
-    "Download",
+    undefined,
   ],
   [
     "settings_changed",
@@ -122,12 +130,13 @@ it.each([
   ],
   ["box_restarted", "The box restarted before the backup file was ready.", "Try again"],
   ["unknown", "Request unsuccessful, please try again.", "Try again"],
+  ["over_limit", "The backup is over 4\u00a0GB, the most you can download.", undefined],
 ] as const)(
   "tells only the person who pressed why the file was refused: %s",
   async (cause, error, button) => {
     const { el, shows } = await mount(refused(cause));
     await says(el, { error, button });
-    expect(main(el)!.querySelector("wt-icon") !== null).toBe(button === "Download");
+    expect(el.shadowRoot!.querySelector("wt-icon")).toBeNull();
     shows(refused(cause, false));
     await says(el, { button: "Download" });
   },
@@ -146,91 +155,47 @@ it("says how much room the file needs and how much is free, unless both read the
   await says(el, { error: `${short}.`, button: "Try again" });
 });
 
-it("shows the person who pressed only the spinner in a tab that did not press", async () => {
-  sessionStorage.clear();
-  const { el } = await mount(making());
-  await says(el, { button: "Preparing the file…", busy: true });
-});
-
 it.each([
-  ["on the button, to the message", "backup-download", undefined],
-  ["elsewhere, nowhere", null, null],
-])("moves the keyboard, when the button goes over the limit: %s", async (_name, from, to) => {
+  ["over_limit", "to the message from the button", true],
+  ["no_key", "to the message from the button", true],
+  ["older_key", "nowhere from elsewhere", false],
+] as const)("moves the keyboard, when %s takes the button away, %s", async (cause, _name, on) => {
   const { el, shows } = await mount(making());
   await says(el, PREPARING);
   const other = el.querySelector<HTMLElement>("wt-button")!;
-  (from === null ? other : main(el)!).focus();
-  shows(refused("over_limit"));
+  (on ? main(el)! : other).focus();
+  shows(refused(cause));
   await vi.waitFor(() => expect(main(el)).toBeNull());
   const message = el.shadowRoot!.querySelector("[role=alert]");
-  await expect.poll(() => el.shadowRoot!.activeElement).toBe(to === null ? null : message);
-  if (to === null) expect(document.activeElement).toBe(other);
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(on ? message : null);
+  if (!on) expect(document.activeElement).toBe(other);
   else expect(getComputedStyle(message!).outlineStyle).toBe("none");
 });
 
-it("offers no Download to the person whose file was over the limit, and a plain one to others", async () => {
-  const { el, shows } = await mount(refused("over_limit"));
-  await says(el, { error: "The backup is over 4\u00a0GB, the most you can download." });
-  shows(refused("over_limit", false));
-  await says(el, { button: "Download" });
-});
+it.each([
+  ["backup.not_primary", "Only the venue’s main box can manage backups.", "Download"],
+  ["backup.failed", "Request unsuccessful, please try again.", "Try again"],
+])(
+  "drops the last refusal on a new press, then shows the request's own: %s",
+  async (code, error, button) => {
+    const { el } = await mount(refused("no_room"), {
+      startBackupDownload: vi.fn().mockRejectedValue({ code }),
+    });
+    main(el)!.click();
+    await el.updateComplete;
+    expect(said(el)).toMatchObject({ error: undefined, busy: true });
+    await says(el, { error, button });
+  },
+);
 
-it("drops the last refusal when Download is pressed again, and shows a refused request in its place", async () => {
-  const { el } = await mount(refused("no_room"), {
-    startBackupDownload: vi.fn().mockRejectedValue({ code: "backup.not_primary" }),
-  });
-  main(el)!.click();
-  await el.updateComplete;
-  expect(said(el)).toMatchObject({ error: undefined, busy: true });
-  await says(el, {
-    error: "Only the venue’s main box can manage backups.",
-    button: "Download",
-  });
-});
-
-it("offers Try again when the request itself failed for no known cause", async () => {
-  const { el } = await mount(idle, {
-    startBackupDownload: vi.fn().mockRejectedValue({ code: "backup.failed" }),
-  });
-  main(el)!.click();
-  await says(el, { error: "Request unsuccessful, please try again.", button: "Try again" });
-});
-
-it("cancels the file being made", async () => {
+it("cancels the file being made, and puts the keyboard on Download", async () => {
   const { el, api } = await mount(making());
   await says(el, PREPARING);
-  quiet(el)!.click();
+  quiet(el)!.focus();
+  await userEvent.keyboard("{Enter}");
   await says(el, { button: "Download" });
   expect(api.cancelBackupDownload).toHaveBeenCalledWith("f1");
-});
-
-it("keeps the keyboard on its button from Download to the file's own Download, and after Cancel", async () => {
-  const { el, shows } = await mount(idle);
-  main(el)!.focus();
-  await userEvent.keyboard("{Enter}");
-  await says(el, PREPARING);
   expect(focused(el)).toBe("backup-download");
-  shows(ready());
-  await says(el, READY);
-  expect(focused(el)).toBe("backup-download");
-  shows(making());
-  await says(el, PREPARING);
-  quiet(el)!.focus();
-  await userEvent.keyboard("{Enter}");
-  await says(el, { button: "Download" });
-  expect(focused(el)).toBe("backup-download");
-});
-
-it("puts the keyboard on Download after Delete the file", async () => {
-  const { el } = await mount(ready());
-  await says(el, READY);
-  quiet(el)!.focus();
-  await userEvent.keyboard("{Enter}");
-  await expect.element(page.getByRole("dialog", { name: "Delete the file?" })).toBeVisible();
-  await page.getByRole("button", { name: "Delete", exact: true }).click();
-  await says(el, { button: "Download" });
-  await expect.poll(() => question(el).shadowRoot!.querySelector(":modal")).toBeNull();
-  await expect.poll(() => focused(el)).toBe("backup-download");
 });
 
 it("keeps one status line on the page, which takes no room until it has words", async () => {
@@ -260,46 +225,41 @@ it("shows the ready file, and no refusal, when Cancel comes too late", async () 
   await says(el, READY);
 });
 
-it("asks the box again before the browser starts downloading the file", async () => {
-  const { el, api, startDownload } = await mount(ready());
-  await vi.waitFor(() => expect(main(el)!.textContent).toContain(SAVE));
-  vi.mocked(api.getBackupDownload).mockClear();
-  startDownload.mockImplementation(() => expect(api.getBackupDownload).toHaveBeenCalled());
-  main(el)!.click();
-  await vi.waitFor(() =>
-    expect(startDownload.mock.calls).toEqual([["/api/backup/download/f1/file"]]),
-  );
-  expect(startDownload.mock.results[0]!.type).toBe("return");
-});
-
-it("says so when the file is gone, and offers Download again", async () => {
+it("starts the browser's download of a file the box still holds, and says so when it is gone", async () => {
   const { el, startDownload, holds } = await mount(ready());
-  await vi.waitFor(() => expect(main(el)!.textContent).toContain(SAVE));
+  await says(el, READY);
+  main(el)!.click();
+  await expect.poll(() => startDownload.mock.calls).toEqual([["/api/backup/download/f1/file"]]);
+  await says(el, READY);
   holds(idle);
   main(el)!.click();
   await says(el, { error: "This file is no longer on the box.", button: "Download" });
-  expect(startDownload).not.toHaveBeenCalled();
+  expect(startDownload).toHaveBeenCalledOnce();
 });
 
 it.each([
   ["deletes the file", undefined],
   ["shows no refusal for a file already gone", GONE],
-])("asks before Delete the file, then %s", async (_name, refusal) => {
-  const { el, api, holds } = await mount(ready());
-  await vi.waitFor(() => expect(quiet(el)).not.toBeNull());
-  quiet(el)!.click();
-  await vi.waitFor(() => expect(question(el).open).toBe(true));
-  await expect.element(page.getByRole("dialog", { name: "Delete the file?" })).toBeVisible();
-  expect(api.deleteBackupDownload).not.toHaveBeenCalled();
-  if (refusal) {
-    holds(idle);
-    vi.mocked(api.deleteBackupDownload).mockRejectedValue(refusal);
-  }
-  await page.getByRole("button", { name: "Delete", exact: true }).click();
-  await says(el, { button: "Download" });
-  expect(api.deleteBackupDownload).toHaveBeenCalledWith("f1");
-  expect(question(el).open).toBe(false);
-});
+])(
+  "asks before Delete the file, then %s and puts the keyboard on Download",
+  async (_name, refusal) => {
+    const { el, api, holds } = await mount(ready());
+    await says(el, READY);
+    quiet(el)!.focus();
+    await userEvent.keyboard("{Enter}");
+    await expect.element(page.getByRole("dialog", { name: "Delete the file?" })).toBeVisible();
+    expect(api.deleteBackupDownload).not.toHaveBeenCalled();
+    if (refusal) {
+      holds(idle);
+      vi.mocked(api.deleteBackupDownload).mockRejectedValue(refusal);
+    }
+    await page.getByRole("button", { name: "Delete", exact: true }).click();
+    await says(el, { button: "Download" });
+    expect(api.deleteBackupDownload).toHaveBeenCalledWith("f1");
+    await expect.poll(() => question(el).shadowRoot!.querySelector(":modal")).toBeNull();
+    await expect.poll(() => focused(el)).toBe("backup-download");
+  },
+);
 
 it("keeps the question open with the reason when the file could not be deleted", async () => {
   const { el } = await mount(ready(), {

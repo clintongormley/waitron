@@ -293,9 +293,7 @@ export type BackupDownloadRefusal =
   | "box_restarted"
   | "unknown";
 type AskedDownload = { id: string; askedByYou: boolean };
-/** LOCAL copy of `BackupDownloadAnswer` (`apps/server/src/backup-download-api.ts`): the box's one
- * file, whoever asked for it. `fileRequestedByYou` says the reader's request for the file reached
- * the box, not that the file arrived. */
+/** LOCAL copy of `BackupDownloadAnswer` (`apps/server/src/backup-download-api.ts`). */
 export type BackupDownloadDto =
   | { status: "idle" }
   | ({ status: "making" } & AskedDownload)

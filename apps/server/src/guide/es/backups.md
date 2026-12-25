@@ -50,11 +50,13 @@ Si Cloud deja de estar disponible, abre **Cambiar el destino o la programación*
 
 ## Descargar una copia de seguridad {#download}
 
-Un administrador puede guardar una copia completa del restaurante en un solo archivo de hasta 4 GB, aunque las copias programadas estén desactivadas. Puede hacerlo en el panel del servidor principal, también desde fuera del local si el [acceso remoto del personal](servers.md#remote-access) está activado.
+Un administrador puede descargar una copia completa del restaurante en un solo archivo de hasta 4 GB, aunque las copias programadas estén desactivadas. Puede hacerlo en el panel del servidor principal, también desde fuera del local si el [acceso remoto del personal](servers.md#remote-access) está activado.
 
-En **Copias de seguridad**, elige **Descargar** e inicia sesión de nuevo si se te pide. Puedes salir de la página mientras el servidor prepara el archivo: aparecerá un aviso cuando esté listo. Elige entonces **Guardar el archivo**. El servidor elimina su copia del archivo al cabo de una hora.
+En **Copias de seguridad**, elige **Descargar** e inicia sesión de nuevo si se te pide. El archivo se descargará automáticamente cuando esté listo. Mientras tanto puedes usar otras páginas del panel, pero déjalo abierto. Si la descarga no empieza, un aviso te la ofrece.
 
-El archivo contiene los datos de ventas y personal y solo se abre con tu clave maestra, así que conserva el [paquete de recuperación](backups.md#recovery-pack) que la contiene. Cuando alguien guarda un archivo, el servidor envía un correo con el nombre de esa persona a todos los administradores que tengan dirección de correo, si puede enviar correos.
+El servidor conserva el archivo durante una hora. En esa hora, el botón muestra el tamaño del archivo y, si lo pulsas, descarga otra vez el mismo. Para crear uno nuevo, elige antes **Eliminar el archivo**.
+
+El archivo contiene los datos de ventas y personal y solo se abre con tu clave maestra, así que conserva el [paquete de recuperación](backups.md#recovery-pack) que la contiene. Cuando alguien descarga un archivo, el servidor envía un correo con el nombre de esa persona a todos los administradores que tengan dirección de correo, si puede enviar correos.
 
 ## Guarda tus claves {#keys}
 

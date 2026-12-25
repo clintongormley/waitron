@@ -3192,7 +3192,8 @@ async function bootServer(
   });
   const backupSupervisor = new BackupSupervisor({
     bus: liveEvents,
-    onReloaded: () => jobRunner.wake("backups.scheduled"),
+    onReloaded: () =>
+      (["backups.scheduled", "backups.download"] as const).forEach((job) => jobRunner.wake(job)),
     buildConfig: async () =>
       loadBackupSettings({
         env: await loadBoxEnv(base, config.stateDir),

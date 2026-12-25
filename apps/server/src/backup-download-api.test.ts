@@ -59,6 +59,7 @@ async function box(options: { remote?: boolean } = {}) {
         await truncate(downloadPath, BYTES);
         return "made";
       },
+      current: () => ({}),
     },
     ...venue,
     stateDir,

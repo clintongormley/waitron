@@ -50,11 +50,13 @@ Si Cloud deixa d’estar disponible, obre **Canvia la destinació o la programac
 
 ## Descarrega una còpia de seguretat {#download}
 
-Un administrador pot desar una còpia completa del restaurant en un sol fitxer de fins a 4 GB, encara que les còpies programades estiguin desactivades. Ho pot fer al tauler del servidor principal, també des de fora del local si l’[accés remot del personal](servers.md#remote-access) està activat.
+Un administrador pot descarregar una còpia completa del restaurant en un sol fitxer de fins a 4 GB, encara que les còpies programades estiguin desactivades. Ho pot fer al tauler del servidor principal, també des de fora del local si l’[accés remot del personal](servers.md#remote-access) està activat.
 
-A **Còpies de seguretat**, tria **Descarrega** i torna a iniciar la sessió si se’t demana. Pots sortir de la pàgina mentre el servidor prepara el fitxer: apareixerà un avís quan estigui a punt. Aleshores, tria **Desa el fitxer**. El servidor elimina la seva còpia del fitxer al cap d’una hora.
+A **Còpies de seguretat**, tria **Descarrega** i torna a iniciar la sessió si se’t demana. El fitxer es descarregarà automàticament quan estigui a punt. Mentrestant pots fer servir altres pàgines del tauler, però deixa’l obert. Si la descàrrega no comença, un avís te l’ofereix.
 
-El fitxer conté les dades de vendes i personal i només s’obre amb la teva clau mestra. Per això, conserva el [paquet de recuperació](backups.md#recovery-pack) que la conté. Quan algú desa un fitxer, el servidor envia un correu amb el nom d’aquesta persona a tots els administradors que tinguin adreça electrònica, si pot enviar correus.
+El servidor conserva el fitxer durant una hora. En aquesta hora, el botó mostra la mida del fitxer i, si el prems, torna a descarregar el mateix. Per crear-ne un de nou, tria abans **Elimina el fitxer**.
+
+El fitxer conté les dades de vendes i personal i només s’obre amb la teva clau mestra. Per això, conserva el [paquet de recuperació](backups.md#recovery-pack) que la conté. Quan algú descarrega un fitxer, el servidor envia un correu amb el nom d’aquesta persona a tots els administradors que tinguin adreça electrònica, si pot enviar correus.
 
 ## Conserva les claus {#keys}
 

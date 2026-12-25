@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { nothing } from "lit";
-import { SUPPORTED_LOCALES } from "@waitron/shared";
 import type { WtToast } from "@waitron/ui";
 import type { BackupDownloadDto } from "./api/backup-api.js";
 import type { DashboardApi } from "./api/client.js";
@@ -9,6 +8,7 @@ import type { DashboardApp } from "./dashboard-app.js";
 import { es, regionalDashboardCatalogues } from "./i18n/strings.js";
 import { setLocale } from "./i18n/t.js";
 import { backupBox, idle, making, ready, refused } from "./testing/backup-download-fixture.js";
+import { stubShellApi } from "./testing/venue-logo-fixture.js";
 import {
   BackupDownloadNotice,
   pressedHere,
@@ -16,62 +16,33 @@ import {
 } from "./widgets/backup-download-notice.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 
-const READY = "The backup file is ready until 14:26.";
+const READY = "The backup file has not been downloaded yet.";
 const GONE = "This file is no longer on the box.";
 const ADMINISTRATOR = ["venue.view", "system.manage", "node.manage"];
 
-const backupsOff = {
-  enabled: false,
-  isPrimary: true,
-  loadErrorCode: null,
-  destinations: [],
-  backupStatus: { configured: false },
-  archiveUnderCurrentKey: false,
-  recoveryKeySet: true,
-  recoveryKeyTooShort: false,
-};
-const streamOff = {
-  isPrimary: true,
-  configured: false,
-  bucket: null,
-  status: { state: "off" },
-  recoveryKeySet: true,
-  keyFingerprint: null,
-};
+const backupsOff = { enabled: false, destinations: [], backupStatus: { configured: false } };
 
 /** The shell on `path`, signed in, over a box whose answer `shows` changes and announces. */
-async function mount(first: BackupDownloadDto, permissions = ADMINISTRATOR, path = "/alerts") {
+async function mount(
+  first: BackupDownloadDto,
+  permissions = ADMINISTRATOR,
+  path = "/alerts",
+  isPrimary = true,
+) {
   history.replaceState(null, "", path);
   const box = backupBox(first);
   const { getBackupDownload } = box.answers;
-  const names = { venueDefault: "es-ES", loginDefault: "es-ES", venueName: "Deli Test SL" };
-  const me = {
-    personId: "p1",
-    roleIds: ["administrator"],
-    email: "marta@example.com",
-    locale: "en-GB",
-    venueLocale: "es-ES",
-    sessionDefault: "es-ES",
-    venueName: "Deli Test SL",
-    onboardingIntent: "prepare",
-    permissions,
-    modules: [],
-  };
+  const shell = stubShellApi(true, "en-GB");
+  const me = (await shell.getMe()) as { personId: string; permissions: string[] };
+  me.permissions = permissions;
   const answers: Record<string, unknown> = {
+    ...shell,
     ...box.answers,
-    forgetLocales: () => {},
     startBackupDownload: vi.fn(async () => box.holds(making(true, "pressed"))),
     logout: async () => undefined,
-    getMe: async () => me,
-    getLocales: async () => ({ locales: [...SUPPORTED_LOCALES], ...names }),
-    getGoogleConfig: async () => ({ configured: false }),
-    getVenueTheme: async () => ({ hash: "waitron", css: "", logo: null }),
-    getLegalAbout: async () => ({ release: null, build: "test" }),
-    getContentLanguages: async () => ({ defaultLanguage: "es", languages: ["es"] }),
-    listAlerts: async () => ({ visible: false, alerts: [] }),
     getDiskStop: vi.fn(async () => ({ stopped: false, deleted: null })),
-    getBackupStatus: async () => backupsOff,
-    getStreamSettings: async () => streamOff,
+    getBackupStatus: async () => ({ ...backupsOff, isPrimary }),
+    getStreamSettings: vi.fn().mockRejectedValue({ code: "server.internal" }),
   };
   const startDownload = vi.fn();
   const { el } = await mountWidget<DashboardApp>("dashboard-app", {
@@ -135,23 +106,26 @@ const goTo = async (el: DashboardApp, path: string) => {
   dispatchEvent(new PopStateEvent("popstate"));
   await settle(el);
 };
-/** A download that started by itself still holds the file's lock. */
+/** False while a download that started by itself holds the file's lock. */
 const untouched = (id: string) =>
-  navigator.locks.request(`waitron-backup-download-${id}`, { ifAvailable: true }, (lock) =>
-    expect(lock).not.toBeNull(),
+  navigator.locks.request(
+    `waitron-backup-download-${id}`,
+    { ifAvailable: true },
+    (lock) => lock !== null,
   );
+/** The Backups page's button, once its first read is in. */
+const downloadButton = (el: DashboardApp) =>
+  el
+    .shadowRoot!.querySelector("dashboard-backup-screen")
+    ?.shadowRoot!.querySelector("dashboard-backup-download")
+    ?.shadowRoot!.querySelector<HTMLElement>("[data-test=backup-download]:not([disabled])");
 const urlOf = (id: string) => [`/api/backup/download/${id}/file`];
 
 it("downloads the file by itself, once, on whatever page the person who pressed has gone to", async () => {
   const pass = clocks();
   const { el, shows, startDownload } = await mount(idle, ADMINISTRATOR, "/backup");
-  const card = el.shadowRoot!.querySelector("dashboard-backup-screen")!.shadowRoot!;
-  const button = () =>
-    card
-      .querySelector("dashboard-backup-download")
-      ?.shadowRoot!.querySelector<HTMLElement>("[data-test=backup-download]:not([disabled])");
-  await expect.poll(button).toBeTruthy();
-  button()!.click();
+  await expect.poll(() => downloadButton(el)).toBeTruthy();
+  downloadButton(el)!.click();
   await expect.poll(() => pressedHere("pressed")).toBe(true);
   await goTo(el, "/alerts");
   startDownload.mockImplementation(() => expect(pressedHere("pressed")).toBe(false));
@@ -177,13 +151,8 @@ it("starts one download when a copy of the tab, with its memory, sees the file a
   // One page holds both, so each start puts back what the other tab would still remember.
   startDownload.mockImplementation(() => rememberPress("copied"));
   const { api } = el;
-  const other = {
-    api,
-    startDownload,
-    addController() {},
-    requestUpdate() {},
-    renderRoot: document,
-  };
+  const controls = { addController() {}, requestUpdate() {}, renderRoot: document };
+  const other = Object.assign(new EventTarget(), { api, startDownload, ...controls });
   const copy = new BackupDownloadNotice(
     other as unknown as DashboardApp,
     (_toast, close) => close(),
@@ -206,7 +175,7 @@ it.each([
   const { el, shows, startDownload } = await mount(making(true, "making"));
   if (pressed !== null) rememberPress(pressed);
   await shows(file);
-  await untouched((file as { id: string }).id);
+  expect(await untouched((file as { id: string }).id)).toBe(true);
   expect(startDownload).not.toHaveBeenCalled();
   expect(notice(el)).toBeNull();
 });
@@ -228,27 +197,8 @@ it.each([
     await expect.poll(() => pressedHere(id)).toBe(false);
   }
   answer(ready(true, { id, fileRequestedByYou }));
-  await expect
-    .poll(() =>
-      untouched(id).then(
-        () => true,
-        () => false,
-      ),
-    )
-    .toBe(true);
+  await expect.poll(() => untouched(id)).toBe(true);
   expect(startDownload).not.toHaveBeenCalled();
-});
-
-it.each([
-  ["cancelled or deleted", idle],
-  ["refused", refused("no_room")],
-  ["requested", ready(true, { fileRequestedByYou: true })],
-])("forgets the press once the file is %s", async (_name, file) => {
-  rememberPress("f1");
-  const { shows } = await mount(making());
-  expect(pressedHere("f1")).toBe(true);
-  await shows(file);
-  expect(pressedHere("f1")).toBe(false);
 });
 
 it("forgets the press, and takes back the notice, when somebody else signs in", async () => {
@@ -260,7 +210,7 @@ it("forgets the press, and takes back the notice, when somebody else signs in", 
   document.dispatchEvent(new Event("visibilitychange"));
   await expect.poll(() => notice(el)).toBeNull();
   expect(pressedHere("theirs")).toBe(false);
-  await untouched("theirs");
+  expect(await untouched("theirs")).toBe(true);
   expect(startDownload).not.toHaveBeenCalled();
 });
 
@@ -304,40 +254,51 @@ it.each([
   ["unknown", "The backup file could not be prepared."],
 ] as const)("says why the file was refused, and offers Backups: %s", async (cause, says) => {
   const figures = { neededBytes: 4_400_000_000, availableBytes: 1_300_000_000 };
+  rememberPress("f1");
   const { el, shows } = await mount(making());
+  expect(pressedHere("f1")).toBe(true);
   await shows(refused(cause, true, cause === "no_room" ? figures : {}));
   expect(notice(el)).toEqual({ says, tone: "error", button: "Go to Backups" });
+  expect(pressedHere("f1")).toBe(false);
   action(el)!.click();
   await expect.poll(() => location.pathname).toBe("/backup");
   await settle(el);
   expect(notice(el)).toBeNull();
 });
 
-it("leaves a refusal to the red line on Backups itself, also after leaving the page", async () => {
-  const { el, shows } = await mount(making(), ADMINISTRATOR, "/backup");
-  await shows(refused("no_room"));
-  expect(notice(el)).toBeNull();
-  await goTo(el, "/alerts");
+it.each(["/backup", "/alerts"])(
+  "leaves a refusal to the red line on Backups, also after leaving: refused on %s",
+  async (path) => {
+    const { el, shows } = await mount(making(), ADMINISTRATOR, path);
+    if (path === "/backup") await expect.poll(() => downloadButton(el)).toBeTruthy();
+    await shows(refused("no_room"));
+    expect(notice(el) === null).toBe(path === "/backup");
+    await goTo(el, "/backup");
+    await expect.poll(() => notice(el)).toBeNull();
+    await goTo(el, "/alerts");
+    expect(notice(el)).toBeNull();
+  },
+);
+
+it("shows a refusal's notice, with no way to Backups, on Backups without its red line, until a new file is made", async () => {
+  const { el, shows } = await mount(making(), ADMINISTRATOR, "/backup", false);
+  await shows(refused("unknown"));
+  const says = "The backup file could not be prepared.";
+  expect(notice(el)).toEqual({ says, tone: "error", button: undefined });
+  await shows(making(true, "f2"));
   expect(notice(el)).toBeNull();
 });
 
+const requested = ready(true, { fileRequestedByYou: true });
 it.each([
-  ["requested", ready(true, { fileRequestedByYou: true })],
-  ["refused", refused("no_key")],
-])("says nothing of a file the sign-in's first read already finds %s", async (_name, view) => {
-  const { el, getBackupDownload, shows } = await mount(view);
-  expect(getBackupDownload).toHaveBeenCalled();
-  await shows(view);
-  expect(notice(el)).toBeNull();
-});
-
-it.each([
-  ["ready", ready(false)],
-  ["refused", refused("no_key", false)],
-])("says nothing to another administrator when the file is %s", async (_name, view) => {
+  ["a file the sign-in's first read finds requested", requested, requested],
+  ["a refusal the sign-in's first read finds", refused("no_key"), refused("no_key")],
+  ["another administrator's file", making(false), ready(false)],
+  ["another administrator's refusal", making(false), refused("no_key", false)],
+])("says nothing of %s", async (_name, first, then) => {
   const pass = clocks();
-  const { el, shows } = await mount(making(false));
-  await shows(view);
+  const { el, shows } = await mount(first);
+  await shows(then);
   await pass(el, 10_000);
   expect(notice(el)).toBeNull();
 });
@@ -352,22 +313,19 @@ it("offers a manager no Download on Backups, and asks the box nothing about one"
 });
 
 it.each([
-  ["is deleted or out of time", idle],
-  ["was requested, here or elsewhere", ready(true, { fileRequestedByYou: true })],
-])("closes the ready notice once the box says the file %s", async (_name, view) => {
-  const { el, shows } = await mount(ready());
-  expect(notice(el)).toEqual(READY_NOTICE);
-  await shows(view);
-  expect(notice(el)).toBeNull();
-});
-
-it("drops the last refusal once a new file is being made", async () => {
-  const { el, shows } = await mount(making());
-  await shows(refused("no_key"));
-  expect(notice(el)).not.toBeNull();
-  await shows(making(true, "f2"));
-  expect(notice(el)).toBeNull();
-});
+  ["is cancelled, deleted or out of time", idle],
+  ["was requested, here or elsewhere", requested],
+])(
+  "closes the ready notice, and forgets a press, once the box says the file %s",
+  async (_name, view) => {
+    const { el, shows } = await mount(ready());
+    expect(notice(el)).toEqual(READY_NOTICE);
+    rememberPress("f1");
+    await shows(view);
+    expect(notice(el)).toBeNull();
+    expect(pressedHere("f1")).toBe(false);
+  },
+);
 
 it.each([
   ["the download starts", ready(), null, [["/api/backup/download/f1/file"]]],
@@ -422,7 +380,7 @@ it.each([
   const { el, shows } = await mount(ready());
   setLocale(locale);
   await settle(el);
-  expect(notice(el)!.says).toBe(words["backup.download.notice_ready"].replace("{time}", "14:26"));
+  expect(notice(el)!.says).toBe(words["backup.download.notice_ready"]);
   await shows(refused("unknown"));
   expect(notice(el)!.says).toBe(words["backup.download.notice_failed"]);
 });

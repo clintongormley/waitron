@@ -21,9 +21,8 @@ export const catalanBackups = {
   "backup.run_now": "Fes una còpia ara",
   "backup.download.preparing": "Preparant el fitxer…",
   "backup.download.leave":
-    "El fitxer es descarregarà automàticament quan estigui a punt. Pots obrir altres pàgines del tauler.",
-  "backup.download.notice_ready":
-    "Pots descarregar el fitxer de la còpia de seguretat fins a les {time}.",
+    "El fitxer es descarregarà automàticament quan estigui a punt si el tauler continua obert.",
+  "backup.download.notice_ready": "Encara no s’ha descarregat el fitxer de la còpia de seguretat.",
   "backup.download.notice_failed": "No s’ha pogut preparar el fitxer de la còpia de seguretat.",
   "backup.download.ready": "El servidor conserva el fitxer fins a les {time}.",
   "backup.download.delete": "Elimina el fitxer",
@@ -269,7 +268,7 @@ export const catalanBackups = {
 
 export const valencianBackups = {
   "backup.download.leave":
-    "El fitxer es descarregarà automàticament quan estiga a punt. Pots obrir altres pàgines del tauler.",
+    "El fitxer es descarregarà automàticament quan estiga a punt si el tauler continua obert.",
   "backup.download.refused.no_room":
     "El servidor no té prou espai lliure per a preparar el fitxer de la còpia.",
   "backup.download.refused.no_room_figures":

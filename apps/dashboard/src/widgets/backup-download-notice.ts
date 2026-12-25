@@ -8,7 +8,6 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
 import {
-  clockTime,
   downloadLabel,
   fileSize,
   saveBackupFile,
@@ -21,6 +20,8 @@ type Ready = Extract<BackupDownloadDto, { status: "ready" }>;
 type Refused = Extract<BackupDownloadDto, { status: "refused" }>;
 type Notice = Ready | Refused | { status: "unsaved"; code: string };
 
+/** Sent by the Backups page's red line, with the id of the refused file. */
+export const REFUSAL_SHOWN = "backup-refusal-shown";
 const PRESSED = "waitron-backup-download";
 /** Whether Download was pressed in this tab for the file `id`, also before a reload. */
 export const pressedHere = (id: string) => sessionStorage.getItem(PRESSED) === id;
@@ -46,6 +47,7 @@ export class BackupDownloadNotice {
   /** The last answer this sign-in. */
   #file?: BackupDownloadDto;
   #notice: Notice | null = null;
+  #shownRefusal = "";
   #signIn = 0;
   readonly #queries: DashboardQueries;
   readonly #late: TickingClock;
@@ -63,6 +65,10 @@ export class BackupDownloadNotice {
       () => undefined,
     );
     this.#late = new TickingClock(shell, 10_000, undefined, { startOnConnect: false });
+    shell.addEventListener(REFUSAL_SHOWN, (event) => {
+      this.#shownRefusal = (event as CustomEvent<string>).detail;
+      if (this.#notice?.status === "refused") this.#replace(null);
+    });
   }
 
   watch(allowed: boolean): void {
@@ -89,7 +95,7 @@ export class BackupDownloadNotice {
     if (file.status === "making") this.#replace(null);
     if (!waiting) {
       this.#late.stop();
-      this.#closeReady();
+      if (this.#notice?.status === "ready") this.#replace(null);
     }
     if (waiting && pressed) void this.#take(file.id);
     if (JSON.stringify(last) === JSON.stringify(file)) return;
@@ -98,7 +104,7 @@ export class BackupDownloadNotice {
     else if (waiting) this.#replace(file);
     // The sign-in's first read of a refusal is not news: a reload must not repeat it.
     else if (file.status === "refused" && file.askedByYou && last !== undefined)
-      this.#replace(file);
+      if (file.id !== this.#shownRefusal) this.#replace(file);
   }
 
   /** The lock is kept for the life of the page: a copy of this tab has the same memory of the
@@ -122,10 +128,6 @@ export class BackupDownloadNotice {
     this.shell.api.liveData.invalidate([{ type: "backup_download" }]);
     await this.#queries.settled("getBackupDownload");
     if (untaken(this.#file)) this.#replace(this.#file);
-  }
-
-  #closeReady(): void {
-    if (this.#notice?.status === "ready") this.#replace(null);
   }
 
   #replace(next: Notice | null): void {
@@ -153,8 +155,7 @@ export class BackupDownloadNotice {
     const notice = this.#notice;
     if (notice === null) return "";
     if (notice.status === "unsaved") return codeMessage(notice.code);
-    if (notice.status === "ready")
-      return fill("backup.download.notice_ready", { time: clockTime(notice.until) });
+    if (notice.status === "ready") return t("backup.download.notice_ready");
     return notice.cause === "unknown" ? t("backup.download.notice_failed") : refusedWords(notice);
   }
 
@@ -170,8 +171,6 @@ export class BackupDownloadNotice {
   }
 
   view(): TemplateResult {
-    // On Backups the red line says it.
-    if (this.#notice?.status === "refused" && this.#action() === nothing) this.#notice = null;
     const notice = this.#notice;
     return html`<wt-toast
       data-test="backup-download-toast"

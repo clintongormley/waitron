@@ -12,7 +12,7 @@ Ten a mano:
 
 Antes de seguir, guarda en otro sitio una copia de seguridad completa del servidor de preparación y su [paquete de recuperación](backups.md#recovery-pack). Con los dos puedes [restaurar la copia](backup-recovery.md#source) en un servidor vacío y volver a empezar.
 
-Para hacer esa copia, [descárgala](backups.md#download) desde el panel del servidor de preparación y guarda el archivo en otro dispositivo.
+Para hacer esa copia, [descárgala](backups.md#download) desde el panel del servidor de preparación y conserva el archivo en otro dispositivo.
 
 Cloud puede negarse a conectar el servidor nuevo, por ejemplo con **Esta solicitud no está disponible.** Puede ocurrir si el servidor de preparación tiene una ubicación de copias guardada en Waitron Cloud, aunque hayas desactivado esas copias. En ese caso, el local todavía no se puede conectar y sus cartas en línea siguen en el servidor de preparación. Si ese servidor está conectado a Cloud, usa un segundo servidor en lugar de restablecerlo: después de restablecerlo, sus cartas quedan cerradas hasta que conectes la configuración nueva.
 
