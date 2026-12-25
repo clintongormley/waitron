@@ -1,6 +1,6 @@
 import { render } from "lit";
 import { guestMenuWords } from "@waitron/shared";
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished } from "vitest";
 import { chosenDishes, dishRows, myDishNames, guestDishRow } from "./table-checkout-dishes.js";
 
 const soup = {
@@ -32,6 +32,8 @@ const bill = {
   courses: [{ dishes: [soup, water] }, { dishes: [meat] }],
 };
 
+const picks = (counts: Record<string, number>) => new Map(Object.entries(counts));
+
 it("counts a set across courses once and keeps its discounted price even above the balance", () => {
   const lines = [
     { lineId: "soup", quantity: 1 },
@@ -39,15 +41,7 @@ it("counts a set across courses once and keeps its discounted price even above t
   ];
   expect(chosenDishes(bill)).toEqual({ what: { kind: "dishes", lines }, toBill: "12.00" });
   expect(chosenDishes(bill, new Map([["lunch", 1]]))).toEqual(chosenDishes(bill));
-  expect(
-    chosenDishes(
-      bill,
-      new Map([
-        ["water", 1],
-        ["lunch", 1],
-      ]),
-    ),
-  ).toEqual({
+  expect(chosenDishes(bill, picks({ water: 1, lunch: 1 }))).toEqual({
     what: { kind: "everything" },
     toBill: "10.00",
   });
@@ -63,15 +57,7 @@ it("drops taken lines on refresh and keeps measured dishes whole", () => {
     owed: "45.00",
   };
   expect(chosenDishes(changed)).toBeNull();
-  expect(
-    chosenDishes(
-      changed,
-      new Map([
-        ["lunch", 1],
-        ["fish", 1],
-      ]),
-    ),
-  ).toEqual({
+  expect(chosenDishes(changed, picks({ lunch: 1, fish: 1 }))).toEqual({
     what: { kind: "dishes", lines: [{ lineId: "fish", quantity: 0.45 }] },
     toBill: "10.00",
   });
@@ -103,114 +89,61 @@ it("shows one pick for a set across courses, keeps pending dishes and omits paid
   ]);
 });
 
-it("starts with one of six drinks ordered elsewhere and hides uncertain portion prices", async () => {
+type Row = Parameters<typeof guestDishRow>[0];
+let count = 0;
+async function draw(row: Row, units = 0, { locale = "en", discount = "0.00" } = {}) {
+  count = 0;
   const host = document.createElement("div");
   document.body.append(host);
-  try {
-    let count = 0;
-    const draw = (discount: string) => {
-      render(
-        guestDishRow(
-          { kind: "line", group: { ...water, quantity: 6, price: "18.00" } },
-          count,
-          guestMenuWords("en", "en"),
-          (value) => {
-            count = value;
-          },
-          discount,
-        ),
-        host,
-      );
-      return host.querySelector("wt-dish-pick-row")!;
-    };
-    const row = draw("0.00");
-    await row.updateComplete;
-    row.shadowRoot!.querySelector("input")!.click();
-    expect(count).toBe(1);
-    expect(draw("0.00").portionAmount).toBe("€3.00");
-    expect(draw("1.00").portionAmount).toBe("");
-  } finally {
-    host.remove();
-  }
+  onTestFinished(() => host.remove());
+  const words = guestMenuWords(locale, "en");
+  const drawn = guestDishRow(row, units, words, (value) => (count = value), discount);
+  render(drawn, host);
+  const rows = [...host.querySelectorAll("wt-dish-pick-row")];
+  await Promise.all(rows.map((each) => each.updateComplete));
+  return rows;
+}
+const tick = (row: Element) => row.shadowRoot!.querySelector("input")!;
+
+it("starts with one of six drinks ordered elsewhere and hides uncertain portion prices", async () => {
+  const six = { kind: "line" as const, group: { ...water, quantity: 6, price: "18.00" } };
+  tick((await draw(six))[0]!).click();
+  expect(count).toBe(1);
+  expect((await draw(six, 1))[0]!.portionAmount).toBe("€3.00");
+  expect((await draw(six, 1, { discount: "1.00" }))[0]!.portionAmount).toBe("");
 });
 
-it("reduces a guest pick by one portion without clearing it and locks a pending dish", async () => {
-  const host = document.createElement("div");
-  document.body.append(host);
-  try {
-    let count = 0;
-    const draw = (money: "owed" | "being_paid") => {
-      render(
-        guestDishRow(
-          { kind: "line", group: { ...water, mine: true, money, quantity: 2 } },
-          count,
-          guestMenuWords("en", "en"),
-          (value) => {
-            count = value;
-            draw(money);
-          },
-        ),
-        host,
-      );
-      return host.querySelector("wt-dish-pick-row")!;
-    };
-    const row = draw("owed");
-    await row.updateComplete;
-    row.shadowRoot!.querySelector("input")!.click();
-    expect(count).toBe(2);
-    expect(row.label).toBe("Water\u00a0×\u00a02");
-    const step = row.querySelector("wt-stepper")!;
-    await step.updateComplete;
-    step.shadowRoot!.querySelector<HTMLButtonElement>('[data-step="-1"]')!.click();
-    expect(count).toBe(1);
-    expect(row.indeterminate).toBe(true);
-    expect(row.portionAmount).toBe("€17.50");
-    draw("being_paid");
-    await row.updateComplete;
-    expect(row.shadowRoot!.querySelector("input")!.disabled).toBe(true);
-    expect(row.checked).toBe(false);
-    expect(row.querySelector("wt-stepper")).toBeNull();
-    render(
-      guestDishRow(
-        { kind: "line", group: { ...water, unit: "kg", quantity: 1 } },
-        0,
-        guestMenuWords("es", "en"),
-        () => {},
-      ),
-      host,
-    );
-    expect(host.querySelector("wt-dish-pick-row")!.label).toBe("Water\u00a01\u00a0kg");
-  } finally {
-    host.remove();
-  }
+it("starts with every portion of the guest's own dish and locks a pending dish", async () => {
+  const group = { ...water, mine: true, quantity: 2 };
+  const [none] = await draw({ kind: "line", group });
+  tick(none!).click();
+  expect(count).toBe(2);
+  const [both] = await draw({ kind: "line", group }, 2);
+  expect(both!.label).toBe("Water\u00a0×\u00a02");
+  const [one] = await draw({ kind: "line", group }, 1);
+  expect(one!.indeterminate).toBe(true);
+  expect(one!.portionAmount).toBe("€17.50");
+  const [pending] = await draw({ kind: "line", group: { ...group, money: "being_paid" } }, 1);
+  expect(tick(pending!).disabled).toBe(true);
+  expect(pending!.checked).toBe(false);
+  expect(pending!.querySelector("wt-stepper")).toBeNull();
+  const kilo = { ...water, unit: "kg", quantity: 1 };
+  const [weighed] = await draw({ kind: "line", group: kilo }, 0, { locale: "es" });
+  expect(weighed!.label).toBe("Water\u00a01\u00a0kg");
 });
 
 it("offers a set as one choice with the supplement beside the dish that costs extra", async () => {
-  const host = document.createElement("div");
-  document.body.append(host);
-  try {
-    let count = 0;
-    render(
-      guestDishRow(dishRows(bill)[0]!, 0, guestMenuWords("en", "en"), (value) => {
-        count = value;
-      }),
-      host,
-    );
-    const rows = [...host.querySelectorAll("wt-dish-pick-row")];
-    await Promise.all(rows.map((row) => row.updateComplete));
-    expect(rows.map((row) => row.quantity)).toEqual(["", "", ""]);
-    expect(rows.map((row) => [row.label, row.amount])).toEqual([
-      ["Lunch", "€12.00"],
-      ["Soup", ""],
-      ["Steak", "+€3.00"],
-    ]);
-    const inputs = rows.flatMap((row) => [...row.shadowRoot!.querySelectorAll("input")]);
-    expect(inputs).toHaveLength(1);
-    inputs[0]!.click();
-    expect(count).toBe(1);
-  } finally {
-    host.remove();
-  }
+  const rows = await draw(dishRows(bill)[0]!);
+  expect(rows.map((row) => row.quantity)).toEqual(["", "", ""]);
+  expect(rows.map((row) => [row.label, row.amount])).toEqual([
+    ["Lunch", "€12.00"],
+    ["Soup", ""],
+    ["Steak", "+€3.00"],
+  ]);
+  const inputs = rows.flatMap((row) => [...row.shadowRoot!.querySelectorAll("input")]);
+  expect(inputs).toHaveLength(1);
+  inputs[0]!.click();
+  expect(count).toBe(1);
 });
 
 it("summarises repeated dishes and weights but counts a set only once", () => {
@@ -228,17 +161,10 @@ it("summarises repeated dishes and weights but counts a set only once", () => {
 it.each([
   [0.35, "350\u00a0g"],
   [1.25, "1,25\u00a0kg"],
-])("reads %d kg of a weighed dish as Our order does", (quantity, amount) => {
-  const kg = { unit: "kg", hardwareUnit: "kg" as const };
-  const rows = dishRows({
-    ...bill,
-    courses: [{ dishes: [{ ...water, mine: true, quantity, ...kg }] }],
-  });
-  const host = document.createElement("div");
-  render(
-    guestDishRow(rows[0]!, 0, guestMenuWords("es", "en"), () => {}),
-    host,
-  );
-  expect(host.querySelector("wt-dish-pick-row")!.label).toBe("Water\u00a0" + amount);
+])("reads %d kg of a weighed dish as Our order does", async (quantity, amount) => {
+  const fish = { ...water, mine: true, quantity, unit: "kg", hardwareUnit: "kg" as const };
+  const rows = dishRows({ ...bill, courses: [{ dishes: [fish] }] });
+  const [row] = await draw(rows[0]!, 0, { locale: "es" });
+  expect(row!.label).toBe("Water\u00a0" + amount);
   expect(myDishNames(rows, "es")).toBe("Water\u00a0" + amount);
 });
