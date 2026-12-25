@@ -42,7 +42,7 @@ import { sameFinishContext, type ReadBills } from "../till-app-helpers.js";
 import { refusalField } from "../state/adjustment-refusal-field.js";
 import type { FinishTableChoice } from "../widgets/finish-table-dialog.js";
 import { afterApproverRefused } from "../widgets/supervisor-override-dialog.js";
-import { refundOutcomeLine } from "../widgets/payment-taken.js";
+import { refundedText, refundOutcomeLine, type RefundNotice } from "../widgets/payment-taken.js";
 import { trackDialog } from "../widgets/track-dialog.js";
 import type { ItemCancellation } from "./item-cancellation.js";
 import { finishOverpaidBlocks, finishOverpaidSheet } from "../widgets/finish-overpaid-sheet.js";
@@ -107,6 +107,8 @@ interface OverpaidFinish {
   refunding: boolean;
   /** Finish waits only for these bills, so settling the last one finishes the table. */
   thenFinish?: true;
+  /** What the refund just made says, until the next one is asked for. */
+  refunded?: string;
   error: string;
   retry: boolean;
 }
@@ -280,11 +282,13 @@ export class FinishTable {
       );
   }
 
-  async refundClosed(billId: string): Promise<boolean> {
+  async refundClosed(billId: string, made?: RefundNotice | null): Promise<boolean> {
     const open = this.#overpaid;
     if (!open?.refunding || !open.balances.has(billId) || !this.#overpaidCurrent(open))
       return false;
     open.refunding = false;
+    // The sheet says itself that a refund waits for its card.
+    open.refunded = made?.state === "completed" ? refundedText(made) : undefined;
     await this.#refreshOverpaid(open);
     return this.#finishOnceSettled(open);
   }
@@ -337,6 +341,7 @@ export class FinishTable {
     )
       return;
     open.error = "";
+    open.refunded = undefined;
     this.host.errorKey = undefined;
     open.activity = "settling";
     this.host.update();
@@ -401,6 +406,7 @@ export class FinishTable {
     };
     return finishOverpaidSheet({
       table: this.host.tableTitle(),
+      refunded: open.refunded,
       paid: bills
         .filter(
           (bill) =>

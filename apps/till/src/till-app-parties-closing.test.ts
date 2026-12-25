@@ -2257,6 +2257,8 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       done()!.click();
       await expect.poll(() => said(el)).toEqual(["Bill 1 is overpaid by €14.45."]);
       expect(sent()).toEqual([["wo-4", "account", "4.45"]]);
+      const first = sheet(el)!.querySelector(".finish-overpaid-bills")!.firstElementChild!;
+      expect(first.textContent).toBe("The refund of €4.45 on the card terminal is recorded.");
       await press(el, "[data-keep-as-tip]");
       await expectClosed(el);
     });
