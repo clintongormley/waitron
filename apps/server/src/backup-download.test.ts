@@ -244,6 +244,15 @@ describe("the one prepared file", () => {
     expect((await again()).view()).toMatchObject({ status: "refused", cause: "box_restarted" });
   });
 
+  it("never shows a file as being made once its job has stopped", async () => {
+    const { download, again } = await box();
+    download.start(PERSON);
+    await download.job().onStop!();
+    expect(download.view()).toMatchObject({ status: "refused", cause: "box_restarted" });
+    expect((await again()).view()).toMatchObject({ cause: "box_restarted", askedBy: PERSON });
+    expect(download.start(OTHER)).toMatchObject({ status: "refused", cause: "unknown" });
+  });
+
   it.each([
     ["no_key", {}, undefined],
     ["older_key", backupKeyEnv(heldBackupKey(makeMasterKey())), undefined],
