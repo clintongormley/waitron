@@ -578,7 +578,7 @@ describe("Finish on a bill an earlier reopening closed again", () => {
     },
   );
 
-  it("leaves a bill to the till that was closed again unchanged, or only had money given back", async () => {
+  it("leaves a bill closed again unchanged to the till, and prices one that had money given back", async () => {
     const same = await closedAgain([CROQUETTES, PAELLA], "26.70");
     expect(await listed(same.partyId, same.billId)).toEqual({
       [CROQUETTES]: false,
@@ -587,8 +587,8 @@ describe("Finish on a bill an earlier reopening closed again", () => {
     const back = await paidTable(["cash 28.90"], [CROQUETTES, PAELLA]);
     await bills.giveBack(await bills.restId(back.billId), "5.00");
     expect(await listed(back.partyId, back.billId)).toEqual({
-      [CROQUETTES]: false,
-      [PAELLA]: false,
+      [CROQUETTES]: true,
+      [PAELLA]: true,
     });
   });
 });
