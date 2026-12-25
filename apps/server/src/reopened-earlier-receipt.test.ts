@@ -2,7 +2,12 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { createProduct, setProductVariants } from "@waitron/menu";
+import {
+  createExtraList,
+  createProduct,
+  setProductVariants,
+  writeProductModifiers,
+} from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { thousandthsToDecimal } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
@@ -41,6 +46,9 @@ let advanceVenue: AdvanceVenue;
 let counterZone: string;
 /** A dish sold as a large or a small one, as the Counter offers it. */
 let pasta: { menuItemId: string; large: string; small: string };
+/** A dish sold by the kilo, and one with an extra, each as the Counter offers it. */
+let ham: string;
+let burger: { menuItemId: string; listId: string; bacon: string };
 
 useVenueDb({
   resetPerTest: false,
@@ -73,7 +81,44 @@ useVenueDb({
         })),
         advanceVenue.venue.cfg.locale,
       );
+      const sold = (name: string) => ({
+        categoryId: categoryId!,
+        name,
+        customerName: { es: `${name} (customer)` },
+        kitchenName: name.toUpperCase(),
+      });
+      const { id: hamId } = await createProduct(tx, {
+        ...sold("Cured ham"),
+        pricingUnit: "weight",
+        unitPrice: "10.00",
+      });
+      const { id: burgerId } = await createProduct(tx, {
+        ...sold("Veggie burger"),
+        pricingUnit: "each",
+        unitPrice: "9.00",
+      });
+      const { id: bacon } = await createProduct(tx, {
+        ...sold("Smoked bacon"),
+        pricingUnit: "each",
+        unitPrice: "1.50",
+      });
+      const { id: listId } = await createExtraList(
+        tx,
+        {
+          name: "Toppings",
+          customerName: null,
+          kitchenName: null,
+          minPicks: 0,
+          maxPicks: 1,
+          active: true,
+          items: [{ productId: bacon, maxQuantity: 1, preselected: false, price: "1.50" }],
+        },
+        advanceVenue.venue.cfg.locale,
+      );
+      await writeProductModifiers(tx, burgerId, [{ kind: "extras", id: listId }]);
       const offers = await offerProducts(tx, { zone: "counter", orderStart: "counter" });
+      ham = offers.offerFor(hamId);
+      burger = { menuItemId: offers.offerFor(burgerId), listId, bacon };
       counterZone = offers.zoneId;
       pasta = { menuItemId: offers.offerFor(id), large: large!.id, small: small!.id };
     });
@@ -457,28 +502,66 @@ describe("the Counter's basket saved on a reopened order", () => {
     await expectBasketRefused(id, [...(await basketOf(id)), largePasta()]);
   });
 
-  it("may still raise a dish, change its note and take it off when the receipt is from an earlier day", async () => {
+  it("is refused more of a dish, sent or not, when the receipt is from an earlier day", async () => {
+    const sent = await yesterday(reopenedCounter);
+    const [octopus, croquettes] = await basketOf(sent);
+    await expectBasketRefused(sent, [{ ...octopus!, quantity: "3" }, croquettes!]);
+
+    const unsent = await yesterday(reopenedUnsent);
+    const [held] = await basketOf(unsent);
+    await expectBasketRefused(unsent, [{ ...held!, quantity: "5" }]);
+  });
+
+  it("is accepted more of a dish when the receipt is from today", async () => {
+    const id = await reopenedCounter();
+    const [octopus, croquettes] = await basketOf(id);
+
+    ok(await saveBasket(id, [{ ...octopus!, quantity: "3" }, croquettes!]));
+
+    expect((await namesOf(id)).filter((name) => name === "Octopus")).toHaveLength(3);
+  });
+
+  it("may still change a dish's note and extras, lower it and take it off when the receipt is from an earlier day", async () => {
     const id = await yesterday(async () => {
       const id = await reopenedUnsent();
-      ok(await saveBasket(id, [...(await basketOf(id)), largePasta()]));
+      ok(
+        await saveBasket(id, [
+          ...(await basketOf(id)),
+          { menuItemId: burger.menuItemId, quantity: "1" },
+          { menuItemId: ham, quantity: "0.500" },
+        ]),
+      );
       return id;
     });
-    const [octopus, large] = await basketOf(id);
+    const [octopus, plain, half] = await basketOf(id);
+    const extras = [{ listId: burger.listId, picks: [{ productId: burger.bacon, quantity: 1 }] }];
 
-    ok(await saveBasket(id, [octopus!, { ...large!, quantity: "2", note: "No cheese" }]));
-    const raised = (await dishesOf(venue(), id)).slice(1);
-    expect(raised.map(({ note }) => note)).toEqual(["No cheese", "No cheese"]);
+    await expectBasketRefused(id, [octopus!, plain!, { ...half!, quantity: "0.501" }]);
+    ok(
+      await saveBasket(id, [
+        octopus!,
+        { ...plain!, note: "No cheese", extras },
+        { ...half!, quantity: "0.250" },
+      ]),
+    );
+    const changed = await dishesOf(venue(), id);
+    expect(changed.map(({ name, note, quantity }) => [name, note, quantity])).toEqual([
+      ["Octopus", null, 1000],
+      ["Cured ham", null, 250],
+      ["Veggie burger", "No cheese", 1000],
+      ["Smoked bacon", null, 1000],
+    ]);
 
     ok(await saveBasket(id, [octopus!]));
     expect(await namesOf(id)).toEqual(["Octopus"]);
   });
 
   it.each([
-    ["", undefined, "1"],
-    [", and more of a discounted one", "2.00", "2"],
+    ["", undefined],
+    [", a discounted one too", "2.00"],
   ])(
-    "may still swap a dish for another variant when the receipt is from an earlier day%s",
-    async (_, off, quantity) => {
+    "may still swap a dish for another variant, but not for more of it, when the receipt is from an earlier day%s",
+    async (_, off) => {
       const id = await yesterday(async () => {
         const id = await reopenedUnsent();
         ok(await saveBasket(id, [...(await basketOf(id)), largePasta()]));
@@ -486,14 +569,48 @@ describe("the Counter's basket saved on a reopened order", () => {
         return id;
       });
       const [octopus, large] = await basketOf(id);
-      const swapped = { ...large!, variantId: pasta.small, quantity };
+      const swapped = { ...large!, variantId: pasta.small };
 
       await expectBasketRefused(id, [octopus!, swapped, largePasta()]);
+      await expectBasketRefused(id, [octopus!, swapped, large!]);
+      await expectBasketRefused(id, [octopus!, { ...swapped, quantity: "2" }]);
       ok(await saveBasket(id, [octopus!, swapped], { changedDishDiscounts: keptOn(id) }));
 
       const dishes = (await dishesOf(venue(), id)).slice(1);
-      expect(new Set(dishes.map(({ productId }) => productId))).toEqual(new Set([pasta.small]));
-      expect(dishes).toHaveLength(Number(quantity));
+      expect(dishes.map(({ productId }) => productId)).toEqual([pasta.small]);
     },
   );
+});
+
+describe("a dish's own change on a reopened table bill", () => {
+  const change = async (billId: string, patch: object) =>
+    send(venue().app, venue().cookie, "PUT", `/api/working-orders/${billId}/lines/1`, {
+      portionLineNos: [],
+      revision: await billRevisionOf(venue(), billId),
+      expectedEdit: await editOf(billId),
+      ...patch,
+    });
+
+  it("is refused more of the dish when the receipt is from an earlier day, and accepted without", async () => {
+    const bill = await reopenedToday();
+    const before = [written(bill), orderWritten(bill.tabId)];
+
+    expect(await change(bill.tabId, { quantity: "3" })).toMatchObject({
+      status: 409,
+      json: { code: "bill.reopened_away", params: { workingOrderId: bill.tabId } },
+    });
+    expect([written(bill), orderWritten(bill.tabId)]).toEqual(before);
+
+    ok(await change(bill.tabId, { quantity: "1" }));
+    expect(await namesOf(bill.tabId)).toEqual(["Octopus", "Croquettes"]);
+  });
+
+  it("is accepted more of the dish when the receipt is from today", async () => {
+    const { tabId } = await printedUnpaid();
+    await reopen(tabId);
+
+    ok(await change(tabId, { quantity: "3" }));
+
+    expect((await namesOf(tabId)).filter((name) => name === "Octopus")).toHaveLength(3);
+  });
 });

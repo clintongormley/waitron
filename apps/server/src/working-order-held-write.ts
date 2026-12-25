@@ -248,6 +248,11 @@ export async function matchBasketLines(
   const swapped = new Set<string>();
   const freshIndexes: number[] = [];
   const named = new Set<string>();
+  let raised = false;
+  const claim = (parent: EditableParent, quantity: string) => {
+    claimed.add(parent.id);
+    raised ||= compareDecimal(decimal(quantity), parent.quantity) > 0;
+  };
   for (const [lineIndex, line] of req.lines.entries()) {
     if (counter && "workingOrderLineId" in line) {
       const id = line.workingOrderLineId;
@@ -259,7 +264,7 @@ export async function matchBasketLines(
       assertStoredCustomShape(line);
       const parent = byId.get(line.workingOrderLineId);
       if (parent === undefined || !parent.custom || claimed.has(parent.id)) throw invalid("lines");
-      claimed.add(parent.id);
+      claim(parent, line.quantity);
       edits.push({
         parent,
         intent: {
@@ -288,7 +293,7 @@ export async function matchBasketLines(
       fresh.push(line);
       continue;
     }
-    claimed.add(parent.id);
+    claim(parent, line.quantity);
     // An offer line sells the variant it names, else the offer's own product. A line naming a
     // product or carrying a settled answer goes to the new-line path, which refuses it.
     // An unversioned retry can still name the staff entry after the box saved the main entry.
@@ -344,7 +349,7 @@ export async function matchBasketLines(
     edits,
     removed: parents.filter((parent) => !claimed.has(parent.id)),
     fresh,
-    addsDish: freshIndexes.some((lineIndex) => !swapIndexes.has(lineIndex)),
+    addsDish: raised || freshIndexes.some((lineIndex) => !swapIndexes.has(lineIndex)),
     allergy:
       req.allergy === undefined
         ? undefined
@@ -409,6 +414,8 @@ export async function updateOrderLine(
   const portions = rowPortions(order, parent, patch.portionLineNos);
   const row = [parent, ...portions];
   const rise = patch.quantity === undefined ? null : rowRise(patch.quantity, row);
+  if (rise !== null && compareDecimal(rise, decimal("0")) > 0)
+    await refuseDishOnEarlierReceipt(tx, orderId);
   const { changed, chargesUnchanged, at } = await applyLineEdits(
     tx,
     cfg,
