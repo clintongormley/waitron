@@ -207,7 +207,7 @@ export class WtDishPickRow extends LitElement {
       </span>
       <span id="dish-amount">${this.amount}</span>`;
     if (this.displayOnly) return html`<div class="row" part="row">${content}</div>`;
-    return html` <label class="row">
+    return html` <label class="row" part="pick">
         <input
           type="checkbox"
           name=${this.name}

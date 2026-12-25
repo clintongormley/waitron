@@ -6087,7 +6087,7 @@ it("reload resumes the same payment and Back stops only this table checkout", as
   expect(starts).toHaveLength(2);
 });
 
-const returns = ["paid", "waiting", "part", "last amount", "refunded", "stopped"];
+const returns = ["paid", "waiting", "part", "last amount", "refunded", "stopped", "my dishes"];
 it.each(returns)("returns from the card page once (%s)", async (state) => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   onTestFinished(() => {
@@ -6109,7 +6109,22 @@ it.each(returns)("returns from the card page once (%s)", async (state) => {
       sessionStorage.removeItem(key);
   });
   let scans = 0;
-  const part = state === "part";
+  const dishes = state === "my dishes";
+  let taken = dishes;
+  const part = dishes || state === "part";
+  const soup = {
+    lineId: "soup",
+    name: "Soup",
+    price: "2.50",
+    quantity: 1,
+    cancelledQuantity: 0,
+    state: "served",
+    mine: true,
+    money: "owed",
+    choices: [],
+    setMenu: null,
+  };
+  const water = { ...soup, lineId: "water", name: "Water", price: "3.50", mine: false };
   const result = part || state === "last amount" ? "paid" : state;
   let tips = true;
   let owed = "6.00";
@@ -6127,6 +6142,15 @@ it.each(returns)("returns from the card page once (%s)", async (state) => {
         ...(state === "last amount" && { emailQueued: true }),
       });
     if (url === "/_order/api/payments") {
+      if (taken) {
+        taken = false;
+        soup.money = "being_paid";
+        owed = "3.50";
+        return Response.json(
+          { error: { code: "payment.dishes_taken", params: { lineIds: ["soup"] } } },
+          { status: 409 },
+        );
+      }
       if (state === "paid" && owed === "7.00") {
         owed = "8.00";
         return Response.json({ error: { code: "payment.amount_changed" } }, { status: 409 });
@@ -6143,6 +6167,9 @@ it.each(returns)("returns from the card page once (%s)", async (state) => {
       bill: {
         ...label,
         ...emptyBill,
+        courses: dishes
+          ? [{ name: "Lunch", after: null, dishes: charges.length ? [water] : [soup, water] }]
+          : [],
         tips: tips ? { percents: [10] } : null,
         payments: charges.length ? [{ paymentId, state: result }] : [],
         paid: "0.00",
@@ -6167,7 +6194,99 @@ it.each(returns)("returns from the card page once (%s)", async (state) => {
   await page.getByRole("tab", { name: "Our order" }).click();
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await button("Pay €6.00").click();
-  if (part || state === "last amount") {
+  if (dishes) {
+    await button("Choose dishes").click({ timeout: 1200 });
+    await expect
+      .element(page.getByRole("group", { name: "Choose dishes" }), { timeout: 1000 })
+      .toBeVisible();
+    owed = "2.00";
+    await vi.advanceTimersByTimeAsync(10000);
+    await page.getByRole("checkbox", { name: /Water/ }).click();
+    await expect.element(button("Continue €3.50")).toBeDisabled();
+    await expect.element(page.getByText("€2.00 to pay")).toBeVisible();
+    await expect
+      .element(page.getByText("That is more than is still to pay."), { timeout: 1200 })
+      .toBeVisible();
+    await page.getByRole("checkbox", { name: /Soup/ }).click();
+    await expect.element(button("Continue €2.00")).toBeEnabled();
+    const root = document.querySelector("customer-menu-page")!.shadowRoot!;
+    const row = root.querySelector("wt-dish-pick-row")!.shadowRoot!.querySelector("label")!;
+    expect.soft(getComputedStyle(row).paddingInlineEnd).toBe("0px");
+    expect.soft(getComputedStyle(row).backgroundColor).toBe("rgba(0, 0, 0, 0)");
+    expect.soft(root.querySelector(".order-bar .order-summary")?.textContent).toContain("€2.00");
+    await button("Back to Pay").click();
+    await expect.element(button("Everything €2.00")).toBeVisible();
+    owed = "6.00";
+    await vi.advanceTimersByTimeAsync(10000);
+    await button("Choose dishes").click();
+    await expect.element(button("Continue")).toBeDisabled();
+    await button("Back to Pay").click();
+    await page.getByRole("button", { name: /What I ordered.*Soup.*2.50/ }).click();
+    await expect.element(page.getByRole("checkbox", { name: /Soup/ })).toBeChecked();
+    await expect.element(page.getByRole("checkbox", { name: /Water/ })).not.toBeChecked();
+    await button("Continue €2.50").click();
+    await button("Choose dishes").click({ timeout: 1000 });
+    await expect.element(page.getByRole("checkbox", { name: /Soup/ })).toBeChecked();
+    await page.getByRole("checkbox", { name: /Water/ }).click();
+    await expect.element(page.getByRole("checkbox", { name: /Water/ })).toBeChecked();
+    await page.getByRole("checkbox", { name: /Water/ }).click();
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(page.getByText("You can no longer pay for a dish you chose.").query()).toBeNull();
+    await button("Continue €2.50").click();
+    water.money = "being_paid";
+    owed = "2.50";
+    await vi.advanceTimersByTimeAsync(10000);
+    const guest = document.querySelector("customer-menu-page")!;
+    await expect.poll(() => guest.table?.bill?.owed).toBe("2.50");
+    await guest.updateComplete;
+    expect(page.getByText("You can no longer pay for a dish you chose.").query()).toBeNull();
+    await expect.element(button("Pay €2.50"), { timeout: 1200 }).toBeVisible();
+    water.money = "owed";
+    soup.money = "being_paid";
+    owed = "3.50";
+    await vi.advanceTimersByTimeAsync(10000);
+    await expect.element(button("Continue"), { timeout: 1200 }).toBeDisabled();
+    await expect.element(page.getByRole("checkbox", { name: /Soup/ })).toBeDisabled();
+    await expect
+      .element(page.getByText("You can no longer pay for a dish you chose."))
+      .toBeVisible();
+    soup.money = "owed";
+    owed = "6.00";
+    soup.price = "3.00";
+    await vi.advanceTimersByTimeAsync(10000);
+    await expect.element(page.getByRole("checkbox", { name: /Soup/ })).not.toBeChecked();
+    await page.getByRole("checkbox", { name: /Soup/ }).click();
+    await button("Continue €3.00").click();
+    soup.price = "2.50";
+    await vi.advanceTimersByTimeAsync(10000);
+    await expect.element(page.getByText("The amount due has changed.")).toBeVisible();
+    await button("Continue €2.50").click();
+    expect(page.getByRole("radio", { name: "No receipt" }).query()).toBeNull();
+    await page.getByRole("textbox", { name: "Email, for your receipt" }).fill("a@example.org");
+    await button("Pay €2.50").click();
+    await expect
+      .element(page.getByRole("checkbox", { name: /Soup/ }), { timeout: 1500 })
+      .toBeDisabled();
+    await expect.element(button("Continue")).toBeDisabled();
+    await expect
+      .element(page.getByText("You can no longer pay for a dish you chose."))
+      .toBeVisible();
+    soup.money = "owed";
+    owed = "6.00";
+    await vi.advanceTimersByTimeAsync(10000);
+    await page.getByRole("checkbox", { name: /Soup/ }).click();
+    await button("Continue €2.50").click();
+    await button("Pay €2.50").click();
+    await expect
+      .poll(() => charges)
+      .toMatchObject([
+        {
+          what: { kind: "dishes", lines: [{ lineId: "soup", quantity: 1 }] },
+          toBill: "2.50",
+          receipt: { kind: "email", email: "a@example.org" },
+        },
+      ]);
+  } else if (part || state === "last amount") {
     const pay = button("Pay");
     await button("Another amount").click();
     expect(page.getByRole("radio", { name: "Printed" }).query()).toBeNull();
@@ -6314,7 +6433,11 @@ it.each(returns)("returns from the card page once (%s)", async (state) => {
     if (part) await expect.element(page.getByText("Still to pay at Patio")).toBeVisible();
     else expect(page.getByText(/Still to pay at/).query()).toBeNull();
   }
-  if (part) await expect.element(page.getByText("€3.50", { exact: true })).toBeVisible();
+  if (dishes)
+    await expect
+      .element(page.getByRole("status").getByText("€3.50", { exact: true }))
+      .toBeVisible();
+  else if (part) await expect.element(page.getByText("€3.50", { exact: true })).toBeVisible();
   if (state === "last amount")
     await expect
       .element(page.getByText("Your receipt is on its way to a@example.org", { exact: true }))

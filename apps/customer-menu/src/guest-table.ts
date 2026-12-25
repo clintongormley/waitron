@@ -51,6 +51,9 @@ export interface GuestTable {
       name: string;
       after: string | null;
       dishes: ({
+        lineId: string;
+        mine: boolean;
+        money: "owed" | "being_paid" | "paid";
         quantity: number;
         unit?: string;
         hardwareUnit?: HardwareUnit;

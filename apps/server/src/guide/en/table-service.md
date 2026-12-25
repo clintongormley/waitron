@@ -2189,6 +2189,11 @@ the dashboard and follow
 [A card-payment check failed](table-service.md#card-check-failed). Do not charge a card you know has
 already been charged.
 
+If a guest wants to pay for their own dishes, they press **Pay** on their phone.
+**What I ordered** ticks the dishes ordered on that phone and only appears if it ordered
+something still to pay. **Choose dishes** starts with nothing ticked. Check the amount on
+**Continue** together.
+
 ## Close a bill with nothing left to pay {#close-paid-bill}
 
 When an open bill with dishes comes to €0.00, or the guests have already paid exactly what it comes to,

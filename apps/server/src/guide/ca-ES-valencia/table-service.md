@@ -2358,6 +2358,10 @@ registrat, obri **Comprova els pagaments amb targeta**, dins de **Vendes i impos
 seguix [Ha fallat la comprovació d’un cobrament amb targeta](table-service.md#card-check-failed). No
 cobres una targeta que saps que ja s’ha cobrat.
 
+Si un client vol pagar els seus plats, prem **Paga** al mòbil. **El que he demanat**
+marca els plats demanats des d’eixe mòbil i només apareix si en queda algun per pagar.
+Amb **Tria plats** comença sense cap plat marcat. Comproveu junts l’import de **Continua**.
+
 ## Tanca un compte sense res per pagar {#close-paid-bill}
 
 Quan un compte obert amb plats suma 0,00 €, o els clients ja han pagat exactament el que suma,

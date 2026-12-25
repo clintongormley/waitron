@@ -1503,7 +1503,12 @@ This keeps the count or measure with the last word of the dish name.
 A row with a blank `quantity` drops its quantity column.
 Set `--wt-dish-pick-row-surface` on the row to change its background, except on a row ticked in full or a
 `display-only` row marked `highlighted`, which keep their lifted colour.
-Set `--wt-dish-pick-row-indent` on the row to move its content in from the start by that length.
+Set `--wt-dish-pick-row-indent` on the row to move its content in from the start by that length. The guest menu uses the `pick` part for selectable rows, `row` for display-only rows and `portion` for the stepper strip to align all three without a coloured background.
+For payments, [`portionRow()`](../../packages/ui/src/bill-money/portion-row.ts) supplies the row and stepper. Give it the selected count in `units` and the maximum in `remaining`. With `wholeFirst`, the first tick selects the maximum. Clearing the tick calls `setCount(0)`.
+Pass your rows, a function that returns each row’s menu or `undefined`, and a function that returns the menu ID to [`underSetMenus()`](../../packages/ui/src/bill-money/set-menu-rows.ts). The first dish sets the position of the whole menu.
+
+For one selectable set, pass `menuHeading: true` to `portionRow()` for the heading. Pass `inMenu: true` and `displayOnly: true` for each dish. Use `supplementAmount(price, language)` for the extra charge and include `setMenuPayRowStyles` from the same file as `underSetMenus()`.
+
 A till list that groups set-menu dishes under their menu uses `apps/till/src/widgets/set-menu-pay-rows.ts`:
 `underSetMenus` gathers each menu's dish rows under one entry, `setMenuHeadingRow` draws the menu's
 bold row with its price and no count of one, and `setMenuDishAmount` gives a dish no amount when the
