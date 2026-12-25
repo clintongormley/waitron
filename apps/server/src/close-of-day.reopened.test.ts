@@ -5,7 +5,8 @@ import { outgoingMail, persons, saveSettings, settings } from "@waitron/db";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { isAppError } from "@waitron/shared";
+import { computeDailyClose, computeTopSellers } from "@waitron/reporting";
+import { businessDayAt, isAppError } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { closeOfDayJob } from "./close-of-day.js";
@@ -25,7 +26,7 @@ import {
   strandedPending,
 } from "./testing/bill-venue.js";
 import { bookedParty } from "./testing/booked-party.js";
-import { reasonIdOf } from "./testing/cancel-line.js";
+import { cancelItemHttp, cancelReasonId, reasonIdOf } from "./testing/cancel-line.js";
 import {
   dayCloseReopenedSteps,
   provisionDayCloseVenue,
@@ -195,6 +196,20 @@ async function moveDish(billId: string, toBillId: string, lineNo: number) {
       }),
     ),
   );
+}
+
+/** A table's €30.00 bill and its €10.00 bill, both paid, the smaller reopened first, and the other's
+ * €10.00 Croquettes then moved to it: the day close takes the smaller first, and closes the other
+ * on the way. */
+async function dishMovedBetweenPaidBills() {
+  const { tabId: from } = await seatedWith(venue(), "Octopus", "Croquettes", "Croquettes");
+  const to = await moveToNewBill(from, 3);
+  const paymentId = await settled.pay(from, "cash", "30.00");
+  await settled.pay(to, "cash", "10.00");
+  await reopen(to);
+  await reopen(from);
+  await moveDish(from, to, 2);
+  return { from, to, paymentId };
 }
 
 /** A card refund of €9.50 of `paymentId` whose answer has not come back. */
@@ -687,5 +702,155 @@ describe("the paper of a bill the day close closes", () => {
 
     expect(billOf(tabId).status).toBe("settled");
     expect(original()).not.toContain(owed);
+  });
+});
+
+describe("the reports of a bill the day close closes", () => {
+  /** What today's and the next day's reports say, and the best sellers of each and of both. */
+  async function reported(): Promise<Record<string, number>> {
+    const { rule, at } = await nextDayClose();
+    const clock = rule.venueClock;
+    const [today, next] = [new Date(), at].map((instant) => businessDayAt(clock, instant));
+    const figures: Record<string, number> = {};
+    await inTx(venue(), async (tx) => {
+      for (const [day, businessDay] of [
+        ["today", today!],
+        ["next day", next!],
+      ] as const) {
+        const { counts, vat } = await computeDailyClose(tx, { ...clock, businessDay });
+        figures[`${day}: sales`] = counts.sales;
+        figures[`${day}: corrections`] = counts.corrections;
+        figures[`${day}: gross`] = Number(vat.grossTotal);
+      }
+      for (const [days, fromBusinessDay, toBusinessDay] of [
+        ["today", today!, today!],
+        ["next day", next!, next!],
+        ["both", today!, next!],
+      ] as const)
+        for (const { name, quantity, total } of await computeTopSellers(tx, {
+          ...clock,
+          fromBusinessDay,
+          toBusinessDay,
+          limit: 100,
+        })) {
+          figures[`${days}: ${name} sold`] = Number(quantity);
+          figures[`${days}: ${name} net`] = Number(total);
+        }
+    });
+    return figures;
+  }
+
+  /** The figures {@link reported} that `work` changes, and by how much. */
+  async function changeOf(work: () => Promise<unknown>): Promise<Record<string, number>> {
+    const before = await reported();
+    await work();
+    const after = await reported();
+    return Object.fromEntries(
+      Object.keys({ ...before, ...after })
+        .map((key) => [key, Number(((after[key] ?? 0) - (before[key] ?? 0)).toFixed(2))] as const)
+        .filter(([, change]) => change !== 0),
+    );
+  }
+
+  async function cancelCroquettes(billId: string) {
+    ok(
+      await cancelItemHttp(venue().db, venue().app, venue().cookie, billId, 2, undefined, {
+        closeConfirmed: true,
+        reasonId: await inTx(venue(), cancelReasonId),
+        approver: settled.ADMIN_PIN(),
+      }),
+    );
+  }
+
+  /** Reopens the bill and takes the Croquettes' whole price off, which leaves the dish sold. */
+  async function croquettesGivenFree(billId: string) {
+    await reopen(billId);
+    ok(await settled.discountDish(billId, "Croquettes", "10.00"));
+  }
+
+  it.each<[string, (billId: string) => Promise<unknown>, number, Record<string, number>]>([
+    [
+      "with a dish made cheaper",
+      (billId) => settled.reopenedWithDiscount(billId),
+      1,
+      { "today: gross": 20.5, "today: Octopus sold": 1, "today: Croquettes sold": 1 },
+    ],
+    [
+      "with a dish cancelled",
+      async (billId) => {
+        await reopen(billId);
+        await cancelCroquettes(billId);
+      },
+      1,
+      { "today: gross": 20, "today: Octopus sold": 1 },
+    ],
+    [
+      "with a dish given free",
+      croquettesGivenFree,
+      1,
+      { "today: gross": 20, "today: Octopus sold": 1, "today: Croquettes sold": 1 },
+    ],
+    [
+      "unchanged, after a dish given free was closed with Print",
+      async (billId) => {
+        await croquettesGivenFree(billId);
+        await settled.closeReopenedByPrint(billId);
+        await reopen(billId);
+      },
+      1,
+      { "today: gross": 20, "today: Octopus sold": 1, "today: Croquettes sold": 1 },
+    ],
+    [
+      "with a dish made cheaper, after a dish given free was closed with Print",
+      async (billId) => {
+        await croquettesGivenFree(billId);
+        await settled.closeReopenedByPrint(billId);
+        await settled.reopenedWithDiscount(billId);
+      },
+      2,
+      { "today: gross": 10.5, "today: Octopus sold": 1, "today: Croquettes sold": 1 },
+    ],
+  ])(
+    "say the same of one left reopened %s as if it had been closed with Print",
+    async (_, setUp, corrections, expected) => {
+      const reopened = async () => {
+        const { tabId } = await settled.settledCardBill();
+        await setUp(tabId);
+        return tabId;
+      };
+
+      const printed = await changeOf(async () => settled.closeReopenedByPrint(await reopened()));
+      const left = await changeOf(async () => {
+        await reopened();
+        await dayClose();
+      });
+
+      expect(left).toMatchObject({ ...expected, "today: corrections": corrections });
+      expect(left["today: Croquettes sold"]).toBe(expected["today: Croquettes sold"]);
+      expect(Object.keys(left).filter((key) => key.startsWith("next day"))).toEqual([]);
+      expect(left).toEqual(printed);
+    },
+  );
+
+  it("count the corrections of two paid bills a dish moved between on the day they were reopened", async () => {
+    const changed = await changeOf(async () => {
+      const { from, to } = await dishMovedBetweenPaidBills();
+      ok(await settled.discountDish(from, "Octopus", "20.00"));
+      await dayClose();
+      expect(reopeningOf(from).how).toBe("split");
+      expect(reopeningOf(to).how).toBe("day_close");
+      expect(await correctionsOf(from)).toMatchObject([{ total: -3000 }]);
+      expect(await correctionsOf(to)).toMatchObject([{ total: 1000 }]);
+    });
+
+    expect(changed).toMatchObject({
+      "today: sales": 2,
+      "today: corrections": 2,
+      "today: gross": 20,
+      "today: Octopus sold": 1,
+      "today: Croquettes sold": 2,
+      "both: Croquettes sold": 2,
+    });
+    expect(Object.keys(changed).filter((key) => key.startsWith("next day"))).toEqual([]);
   });
 });

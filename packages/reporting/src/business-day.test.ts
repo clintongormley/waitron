@@ -1,17 +1,25 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { eq, sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
-import { CORE_MIGRATIONS, nodes, withTransaction, workingOrders } from "@waitron/db";
+import {
+  billReopenings,
+  CORE_MIGRATIONS,
+  nodes,
+  withTransaction,
+  workingOrders,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { seedVenue } from "@waitron/db/testing/seed.js";
+import { seedPerson, seedVenue } from "@waitron/db/testing/seed.js";
 import {
   seedOpenOrder,
   seedSale,
   seedVenueWithSeries,
   seedVoid,
+  settleOrder,
   type SeededVenue,
 } from "../test/fixtures.js";
 import { computeDailyClose } from "./daily-close.js";
+import { computeVatSummaryForPeriod } from "./vat-summary.js";
 import {
   businessDayOf,
   businessDayRangeWindow,
@@ -476,5 +484,98 @@ describe("the trading day of a reported sale", () => {
 
     expect(await figures(tuesday)).toEqual({ sales: 0, voids: 1, gross: "-22.00" });
     expect(await figures(monday)).toEqual({ sales: 1, voids: 0, gross: "22.00" });
+  });
+
+  describe("of a correction filed when a reopened bill closed", () => {
+    const wednesday = "2026-11-18";
+    const paidAt = "2026-11-16T21:30:00.000Z";
+    const clock = { cutoverChanges: [], timeZone: "Europe/Madrid", dayCutover: "03:00" };
+    let billId: string;
+    let receiptId: Awaited<ReturnType<typeof sale>>;
+    let person: string;
+
+    /** A 22.00 bill, issued and paid on Monday evening. */
+    beforeEach(async () => {
+      ({ orderId: billId } = await seedOpenOrder(suite.db, venue, 1));
+      receiptId = await seedSale(suite.db, venue, {
+        invoiceNumber: 1,
+        issuedAt: paidAt,
+        total: "22.00",
+        lines: [{ vatRate: "10.00", lineTotal: "20.00" }],
+        workingOrderId: billId,
+      });
+      await settleOrder(suite.db, billId, paidAt);
+      person = await seedPerson(suite.db);
+    });
+
+    /** Reopens the bill and closes it with a correction of -1.10; a person closes it with Print, the
+     * day close with the others. */
+    async function reopenAndClose(
+      reopenedAt: string,
+      closedAt: string,
+      closedHow: "day_close" | "printed" | "split",
+    ) {
+      await suite.db.insert(billReopenings).values({
+        workingOrderId: billId,
+        reopenedBy: person,
+        reopenedAt,
+        reopenedVersionId: receiptId,
+        statusBefore: "settled",
+        settledAtBefore: paidAt,
+      });
+      const byPerson = closedHow === "printed";
+      const correctiveSaleId = await seedSale(suite.db, venue, {
+        invoiceNumber: 2,
+        source: byPerson ? undefined : "business_day_close",
+        issuedAt: closedAt,
+        total: "-1.10",
+        lines: [{ vatRate: "10.00", lineTotal: "-1.00" }],
+        correctsSaleId: receiptId,
+      });
+      await suite.db
+        .update(billReopenings)
+        .set({ closedAt, closedBy: byPerson ? person : null, closedHow, correctiveSaleId })
+        .where(eq(billReopenings.workingOrderId, billId));
+    }
+
+    const correctionsOn = async (businessDay: string) => {
+      const close = await withTransaction(suite.db, (tx) =>
+        computeDailyClose(tx, { ...clock, nodeIds: [venue.nodeId], businessDay }),
+      );
+      return {
+        sales: close.counts.sales,
+        corrections: close.counts.corrections,
+        gross: close.vat.grossTotal,
+      };
+    };
+
+    const none = { sales: 0, corrections: 0, gross: "0.00" };
+
+    it.each(["day_close", "split"] as const)(
+      "counts one the day close filed (%s) on the day the bill was reopened, and once in the week",
+      async (how) => {
+        await reopenAndClose("2026-11-17T21:00:00.000Z", "2026-11-18T04:01:00.000Z", how);
+
+        expect(await correctionsOn(monday)).toEqual({ sales: 1, corrections: 0, gross: "22.00" });
+        expect(await correctionsOn(tuesday)).toEqual({ sales: 0, corrections: 1, gross: "-1.10" });
+        expect(await correctionsOn(wednesday)).toEqual(none);
+        const week = await withTransaction(suite.db, (tx) =>
+          computeVatSummaryForPeriod(tx, {
+            ...clock,
+            nodeIds: [venue.nodeId],
+            fromBusinessDay: monday,
+            toBusinessDay: "2026-11-22",
+          }),
+        );
+        expect(week.grossTotal).toBe("20.90");
+      },
+    );
+
+    it("counts one a person filed on the day it was filed", async () => {
+      await reopenAndClose("2026-11-17T01:30:00.000Z", "2026-11-17T03:00:00.000Z", "printed");
+
+      expect(await correctionsOn(monday)).toEqual({ sales: 1, corrections: 0, gross: "22.00" });
+      expect(await correctionsOn(tuesday)).toEqual({ sales: 0, corrections: 1, gross: "-1.10" });
+    });
   });
 });
