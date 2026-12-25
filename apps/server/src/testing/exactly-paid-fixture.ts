@@ -92,7 +92,7 @@ export function openedAt(venue: BillVenue, billId: string, at: string): void {
 
 /** Cash the first till took on the bill at `at`, stored without the closing a payment does. */
 export async function storeCash(
-  venue: BillVenue,
+  venue: Pick<BillVenue, "db" | "operatorId" | "deviceId">,
   billId: string,
   amount: string,
   at = new Date().toISOString(),

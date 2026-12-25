@@ -35,6 +35,7 @@ import { LIGHTHOUSE } from "./testing/moved-deferred-invoice.js";
 import { repeatRefused } from "./testing/customer-fix.js";
 import { reissue } from "./testing/reissued-receipt.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
+import { storeCash } from "./testing/exactly-paid-fixture.js";
 import { clockDayAfter, closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
 import { reopenBills, setupReopenVenue, type ReopenVenue } from "./testing/reopened-bill-venue.js";
 import "./errors.js";
@@ -359,18 +360,28 @@ it.each([
   },
 );
 
-it("keeps the cancel of a bill the day's close issued, on the day after the sale", async () => {
+it("keeps the dishes taken off a paid bill the day's close issued, on the day after the sale", async () => {
   const { venue } = current.spec;
-  const { billId } = await taken("Rice pot", "Toast");
+  const { billId } = await taken("Rice pot", "Toast", "House wine");
   await chargeNothing(billId, "Toast");
+  await storeCash(
+    {
+      db: venue.db,
+      operatorId: venue.operator.personId,
+      deviceId: venue.cfg.origin.deviceId,
+    },
+    billId,
+    "16.50",
+  );
   const { outcome, closedAt } = await closeBillOnNextDay(venue, billId);
   expect(outcome.kind).toBe("issued");
   using clock = vi.spyOn(venue.clock, "now");
   clock.mockImplementation(() => clockAt(closedAt.getTime() + 60_000).now());
-  await reopen(billId);
-  await takeOffNamed(billId, "Toast");
-  await close(billId);
-  await cancelBillDirectly(specDeps(current.spec), venue.cfg, billId, await manager());
+  for (const dish of ["Toast", "Rice pot"]) {
+    await reopen(billId);
+    await takeOffNamed(billId, dish);
+    await close(billId);
+  }
 
   expect(await report(closedAt)).toEqual({ "Rice pot": "-1.000", Toast: "-1.000" });
 });
