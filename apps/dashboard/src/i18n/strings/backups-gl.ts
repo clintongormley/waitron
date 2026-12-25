@@ -84,13 +84,6 @@ export const galicianBackups = {
     "O ficheiro non se preparou porque cambiaron os axustes das copias.",
   "backup.download.refused.box_restarted":
     "O servidor reiniciouse antes de que o ficheiro da copia de seguridade estivese listo.",
-  "backup.requested": "Copia de seguridade solicitada",
-  "backup.status.manual_running": "Copia manual en curso (inicio: {time})",
-  "backup.status.scheduled_running": "Copia programada en curso (inicio: {time})",
-  "backup.status.stopped_space_low":
-    "A última copia de seguridade detívose por falta de espazo no disco do servidor.",
-  "backup.status.stopped_settings_changed":
-    "A última copia de seguridade detívose porque a configuración cambiou mentres se facía.",
   "backup.status.on": "Activadas",
   "backup.status.off": "Desactivadas",
   "backup.status.last": "Última copia de seguridade",
@@ -145,6 +138,27 @@ export const galicianBackups = {
   "backup.archive_test.read_mismatch": "O ficheiro de proba lido non coincide co que se escribiu.",
   "backup.archive_test.not_listed":
     "Escribiuse o ficheiro de proba, pero o almacenamento non o mostrou na lista.",
+  "backup.front.copy_on_spare": "Copia no servidor de reserva",
+  "backup.front.not_configured": "Sen configurar",
+  "backup.front.not_yet": "Aínda non",
+  "backup.front.off": "Desactivada",
+  "backup.front.failed": "Fallou",
+  "backup.front.overdue": "Con atraso",
+  "backup.front.stopped": "Detida",
+  "backup.front.paused": "En pausa",
+  "backup.front.behind": "Con atraso",
+  "backup.front.unchecked": "Sen comprobar",
+  "backup.front.not_connected": "Sen conexión",
+  "backup.front.change_destination": "Cambia o destino",
+  "backup.front.change_location": "Cambia a localización",
+  "backup.front.running": "Facendo a copia…",
+  "backup.front.started": "Inicio: {time}",
+  "backup.front.print": "Imprime",
+  "backup.front.pack_made": "Creado o {date}",
+  "backup.front.pack_not_made": "Aínda non hai",
+  "backup.front.pack_out_of_date": "Non está ao día",
+  "backup.front.pack_keep": "As copias máis antigas só se abren cos paquetes anteriores ao {date}.",
+  "backup.front.more": "Máis",
   "backup.fault.up_to_date.first": "Copias ao día",
   "backup.fault.only_on_box.first": "Copias só neste servidor",
   "backup.fault.none_yet.first": "Aínda non hai copias",
@@ -242,15 +256,12 @@ export const galicianBackups = {
   "backup.weekday.fri": "Ven",
   "backup.weekday.sat": "Sáb",
   "backup.weekday.sun": "Dom",
-  "stream.title": "Copia continua na túa localización das copias de seguridade",
   "stream.settings_load_error":
     "Non se puido cargar a configuración da localización das copias de seguridade.",
   "stream.explanation":
     "O servidor envía cada cambio en poucos segundos á túa localización das copias de seguridade, un almacenamento compatible con S3 que che pertence. Se perdes o servidor, podes reconstruílo noutro co paquete de recuperación.",
   "stream.not_primary":
     "Só o servidor principal envía a copia á túa localización das copias de seguridade.",
-  "stream.demo":
-    "Os locais de Demostración non ofrecen a copia na túa localización das copias de seguridade.",
   "stream.settings_incomplete":
     "A configuración gardada da localización das copias de seguridade está incompleta.",
   "stream.status.state": "Copia continua",

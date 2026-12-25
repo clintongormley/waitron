@@ -17,8 +17,6 @@ import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
-import { isUnreachableReadError } from "@waitron/dashboard-kit";
-import { BackupReadReport } from "./backup-read-group.js";
 
 type Status = RecoveryPackStatus;
 type MadePack = {
@@ -146,9 +144,6 @@ export class RecoveryPackCard extends LitElement {
 
   @property({ attribute: false }) api!: DashboardApi;
   @property({ type: Boolean }) canManage = false;
-  /** Set while another failed-load panel on the Backups screen stands for this card's failed read. */
-  @property({ type: Boolean }) hideReadFailure = false;
-
   /** The part of the card one page of Backups shows; the page's title names it. Unset, the whole. */
   @property({ attribute: false }) section?: "pack" | "keys";
 
@@ -166,7 +161,6 @@ export class RecoveryPackCard extends LitElement {
       this.readError = { error };
     },
   );
-  readonly #readReport = new BackupReadReport(this);
   /** How many statuses the dialog has handed over; a read started before the latest is dropped. */
   #taken = 0;
   /** Held here once the link's query is gone: Backups then binds `openRequested` false from the address. */
@@ -206,10 +200,6 @@ export class RecoveryPackCard extends LitElement {
       )
         this.#make();
     }
-  }
-
-  protected override updated(): void {
-    this.#readReport.send(isUnreachableReadError(this.readError?.error));
   }
 
   override disconnectedCallback(): void {
@@ -294,7 +284,6 @@ export class RecoveryPackCard extends LitElement {
       this.#makeMasterKey();
       return;
     }
-    this.dispatchEvent(new CustomEvent("recovery-pack-make", { bubbles: true, composed: true }));
     this.dialog?.show(this.readError === null ? this.status : null, "pack");
   }
 
@@ -305,13 +294,11 @@ export class RecoveryPackCard extends LitElement {
 
   #makeMasterKey(): void {
     if (this.status === null || this.readError !== null) return;
-    this.dispatchEvent(new CustomEvent("recovery-pack-make", { bubbles: true, composed: true }));
     this.dialog?.show(this.status, "master-key");
   }
 
   #changeBackupKey(): void {
     if (this.status === null || this.readError !== null) return;
-    this.dispatchEvent(new CustomEvent("recovery-pack-make", { bubbles: true, composed: true }));
     this.keyDialog?.show(this.status);
   }
 
@@ -329,7 +316,7 @@ export class RecoveryPackCard extends LitElement {
       ${this.section === undefined ? html`<h2 id="recovery-pack-title">${t("recovery_pack.title")}</h2>` : nothing}
       ${pack ? html`<p>${t("recovery_pack.intro")}</p>` : nothing}
       ${
-        this.readError && !this.hideReadFailure
+        this.readError
           ? html`<div data-test="pack-load-failed">
               ${dashboardReadNotice(this.readError.error, () => this.retryRead(), t("recovery_pack.load_failed"))}
             </div>`
@@ -344,9 +331,6 @@ export class RecoveryPackCard extends LitElement {
                 data-test="check-backup"
                 variant="secondary"
                 @click=${() => {
-                  this.dispatchEvent(
-                    new CustomEvent("recovery-pack-make", { bubbles: true, composed: true }),
-                  );
                   this.dialog?.show(this.status!, "check");
                 }}
                 >${t("backup_check.heading")}</wt-button

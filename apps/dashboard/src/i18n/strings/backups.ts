@@ -42,13 +42,6 @@ export const catalanBackups = {
     "El fitxer no s’ha preparat perquè han canviat els ajustos de les còpies.",
   "backup.download.refused.box_restarted":
     "El servidor s’ha reiniciat abans que el fitxer de la còpia de seguretat estigués a punt.",
-  "backup.requested": "Còpia de seguretat sol·licitada",
-  "backup.status.manual_running": "Còpia manual en curs (inici: {time})",
-  "backup.status.scheduled_running": "Còpia programada en curs (inici: {time})",
-  "backup.status.stopped_space_low":
-    "L’última còpia s’ha aturat perquè queda poc espai al disc del servidor.",
-  "backup.status.stopped_settings_changed":
-    "L’última còpia s’ha aturat perquè els ajustos han canviat mentre es feia.",
   "backup.status.on": "Activades",
   "backup.status.off": "Desactivades",
   "backup.status.last": "Última còpia",
@@ -108,6 +101,28 @@ export const catalanBackups = {
     "El fitxer de prova que s’ha llegit no és el que s’ha escrit.",
   "backup.archive_test.not_listed":
     "S’ha escrit el fitxer de prova, però l’emmagatzematge no l’ha inclòs a la llista.",
+  "backup.front.copy_on_spare": "Còpia al servidor de reserva",
+  "backup.front.not_configured": "Sense configurar",
+  "backup.front.not_yet": "Encara no",
+  "backup.front.off": "Desactivada",
+  "backup.front.failed": "Ha fallat",
+  "backup.front.overdue": "Amb retard",
+  "backup.front.stopped": "Aturada",
+  "backup.front.paused": "En pausa",
+  "backup.front.behind": "Amb retard",
+  "backup.front.unchecked": "Sense comprovar",
+  "backup.front.not_connected": "Sense connexió",
+  "backup.front.change_destination": "Canvia la destinació",
+  "backup.front.change_location": "Canvia la ubicació",
+  "backup.front.running": "S’està fent la còpia…",
+  "backup.front.started": "Inici: {time}",
+  "backup.front.print": "Imprimeix",
+  "backup.front.pack_made": "Fet el {date}",
+  "backup.front.pack_not_made": "Encara no n’hi ha",
+  "backup.front.pack_out_of_date": "No està al dia",
+  "backup.front.pack_keep":
+    "Les còpies més antigues només s’obren amb els paquets anteriors al {date}.",
+  "backup.front.more": "Més",
   "backup.fault.up_to_date.first": "Còpies al dia",
   "backup.fault.only_on_box.first": "Còpies només en aquest servidor",
   "backup.fault.none_yet.first": "Encara no hi ha còpies",
@@ -203,15 +218,12 @@ export const catalanBackups = {
   "backup.weekday.fri": "dv.",
   "backup.weekday.sat": "ds.",
   "backup.weekday.sun": "dg.",
-  "stream.title": "Còpia contínua a la teva ubicació de la còpia de seguretat",
   "stream.settings_load_error":
     "No s’ha pogut carregar la configuració de la ubicació de la còpia de seguretat.",
   "stream.explanation":
     "En qüestió de segons, el servidor envia cada canvi a la teva ubicació de la còpia de seguretat, un emmagatzematge teu compatible amb S3. Si perds el servidor, pots fer servir aquesta còpia i el paquet de recuperació per reconstruir-ne un de nou.",
   "stream.not_primary":
     "Només el servidor principal envia la còpia a la teva ubicació de la còpia de seguretat.",
-  "stream.demo":
-    "Un local en mode Demostració no ofereix la còpia a la teva ubicació de la còpia de seguretat.",
   "stream.settings_incomplete":
     "Els ajustos desats de la ubicació de la còpia de seguretat són incomplets.",
   "stream.status.state": "Còpia contínua",
@@ -340,8 +352,6 @@ export const valencianBackups = {
     "El servidor no té prou espai lliure per a preparar el fitxer de la còpia: necessita {needed} i en té {free} lliures.",
   "backup.download.refused.box_restarted":
     "El servidor s’ha reiniciat abans que el fitxer de la còpia de seguretat estiguera a punt.",
-  "backup.status.stopped_space_low":
-    "L’última còpia s’ha parat perquè queda poc d’espai en el disc del servidor.",
   "backup.status.not_primary":
     "Els ajustos de les còpies de seguretat només es poden canviar des del servidor principal.",
   "backup.status.stored_off": "Desactivades. Es conserva la destinació guardada.",
@@ -374,6 +384,9 @@ export const valencianBackups = {
   "backup.destination.folder_refused":
     "La ruta de la carpeta no pot contindre tabuladors, salts de línia ni altres caràcters de control.",
   "backup.archive_test.timed_out": "L’emmagatzematge ha tardat massa a respondre.",
+  "backup.front.copy_on_spare": "Còpia en el servidor de reserva",
+  "backup.front.stopped": "Parada",
+  "backup.front.print": "Imprimix",
   "backup.fault.only_on_box.first": "Còpies només en este servidor",
   "backup.fault.cloud_disconnected.first": "Este servidor ja no està connectat a Waitron Cloud",
   "backup.fault.settings_unusable.first":
@@ -406,13 +419,10 @@ export const valencianBackups = {
   "backup.edit.save": "Guarda els canvis",
   "backup.turn_off.explain":
     "Les còpies programades es paren. Es conserven la destinació guardada i la clau de xifratge de les còpies, i no s’esborra res del que ja s’havia guardat.",
-  "stream.title": "Còpia contínua a la teua ubicació de la còpia de seguretat",
   "stream.explanation":
     "En qüestió de segons, el servidor envia cada canvi a la teua ubicació de la còpia de seguretat, un emmagatzematge teu compatible amb S3. Si perds el servidor, pots fer servir esta còpia i el paquet de recuperació per a reconstruir-ne un de nou.",
   "stream.not_primary":
     "Només el servidor principal envia la còpia a la teua ubicació de la còpia de seguretat.",
-  "stream.demo":
-    "Un local en mode Demostració no oferix la còpia a la teua ubicació de la còpia de seguretat.",
   "stream.settings_incomplete":
     "Els ajustos guardats de la ubicació de la còpia de seguretat són incomplets.",
   "stream.status.lag": "Canvis que encara no estan en la ubicació de la còpia de seguretat",

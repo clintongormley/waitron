@@ -12,7 +12,6 @@ import type {
 } from "../api/backup-api.js";
 import "./backup-screen.js";
 import type { BackupScreen } from "./backup-screen.js";
-import type { RecoveryPackCard } from "./recovery-pack-card.js";
 
 afterEach(cleanupWidgets);
 
@@ -1531,16 +1530,13 @@ describe("switching off", () => {
   });
 
   it("keeps its own colour while its own request is sent, whatever else is pressed", async () => {
-    history.replaceState(null, "", "/backup");
     const { el } = await mount(TWO, {
       disableBackup: vi.fn().mockReturnValue(new Promise(() => undefined)),
     });
     await press(el, "turn-off");
     await press(el, "turn-off");
-    for (const other of ["edit-settings", "configuration-export"]) {
-      await press(el, other);
-      expect(await buttonState(el, "turn-off"), other).toEqual(["danger", true]);
-    }
+    await press(el, "edit-settings");
+    expect(await buttonState(el, "turn-off")).toEqual(["danger", true]);
   });
 
   it("an Edit pressed while the turn-off is out does not open the settings editor once backups are back on", async () => {
@@ -1560,36 +1556,6 @@ describe("switching off", () => {
     await vi.waitFor(() => expect(api.applyBackup).toHaveBeenCalledOnce());
     await vi.waitFor(() => expect(q(el, "[data-test=edit-settings]")).not.toBeNull());
     expect(q(el, "[data-test=edit-title]")).toBeNull();
-  });
-
-  for (const [other, overrides] of [["configuration-export", {}]] as const) {
-    it(`pressing ${other} disarms it`, async () => {
-      history.replaceState(null, "", "/backup");
-      const { el, api } = await mount(TWO, { disableBackup: vi.fn(), ...overrides });
-      await press(el, "turn-off");
-      await press(el, other);
-      expect(await buttonState(el, "turn-off")).toEqual(["ghost", false]);
-      expect(q(el, "[data-test=turn-off-explain]")).toBeNull();
-      expect(api.disableBackup).not.toHaveBeenCalled();
-    });
-  }
-
-  it("pressing make-recovery-pack disarms it", async () => {
-    history.replaceState(null, "", "/backup");
-    const { el, api } = await mount(TWO, {
-      disableBackup: vi.fn(),
-      getRecoveryPackStatus: vi.fn(() => new Promise<never>(() => undefined)),
-      getProfile: vi.fn(() => new Promise<never>(() => undefined)),
-    });
-    el.canManage = true;
-    await el.updateComplete;
-    await press(el, "turn-off");
-    const card = q(el, "dashboard-recovery-pack-card") as RecoveryPackCard;
-    await card.updateComplete;
-    card.shadowRoot!.querySelector<HTMLElement>("[data-test=make-recovery-pack]")!.click();
-    expect(await buttonState(el, "turn-off")).toEqual(["ghost", false]);
-    expect(q(el, "[data-test=turn-off-explain]")).toBeNull();
-    expect(api.disableBackup).not.toHaveBeenCalled();
   });
 
   it("an answer whose reload failed says the box could not load the settings", async () => {

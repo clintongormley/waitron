@@ -9,6 +9,7 @@ import type {
 import type { AlertsResponse, AlertView } from "../api/servers-api.js";
 import { alertMessage } from "../i18n/alerts.js";
 import "../i18n/codes.js";
+import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { canRetryStream } from "./stream-status-guidance.js";
 
@@ -80,6 +81,8 @@ export interface BackupFront {
   continuous?: ContinuousRow;
   scheduled?: ScheduledRow;
   pack: PackRow;
+  /** Whether the box holds the keys a Download needs; without them it refuses every one. */
+  canDownload: boolean;
 }
 
 interface Fault {
@@ -109,6 +112,8 @@ const TOLD_BY_STATUS: ReadonlySet<string> = new Set([
 ]);
 
 const spareOf = ({ params }: AlertView) => (params["toSpare"] === true ? "_spare" : "");
+/** The one value where `on`, else none, to spread into a list. */
+const when = <T>(on: unknown, value: T): T[] => (on ? [value] : []);
 const withoutStop = (words: string) => words.replace(/[.:]$/, "");
 
 /** The bell's words for one value of a word list. */
@@ -163,26 +168,20 @@ const STREAM_FAULTS: Readonly<Record<string, SaysStream>> = {
         : listed(spare ? "standby_copy_refusal" : "bucket_copy_refusal", reason),
     action: null,
   }),
-  "backup.stream_settings_unusable": ({ reason }, spare) => ({
-    badge: "stopped",
-    line: spare
-      ? t("backup.fault.stream_settings_spare.first")
-      : withoutStop(listed("bucket_copy_settings", reason)),
-    reason: spare ? t("backup.fault.stream_settings_spare.reason") : null,
-    action: spare ? null : "change_location",
-  }),
+  "backup.stream_settings_unusable": ({ reason }, spare) =>
+    spare
+      ? bothHalves("stopped", "stream_settings_spare")
+      : {
+          badge: "stopped",
+          line: withoutStop(listed("bucket_copy_settings", reason)),
+          reason: null,
+          action: "change_location",
+        },
   "backup.stream_bucket_unusable": (_params, spare) => ({
-    badge: "failed",
-    line: t(`backup.fault.location_refused${spare}.first`),
-    reason: t(`backup.fault.location_refused${spare}.reason`),
+    ...bothHalves("failed", `location_refused${spare}`),
     action: spare ? null : "change_location",
   }),
-  "backup.stream_paused": (_params, spare) => ({
-    badge: "paused",
-    line: t(`backup.fault.stream_paused${spare}.first`),
-    reason: t(`backup.fault.stream_paused${spare}.reason`),
-    action: null,
-  }),
+  "backup.stream_paused": (_params, spare) => bothHalves("paused", `stream_paused${spare}`),
   "backup.stream_behind": ({ minutes, seconds, phase }, spare) => ({
     badge: "behind",
     line: fill(`backup.fault.stream_behind${spare}.first`, {
@@ -194,6 +193,19 @@ const STREAM_FAULTS: Readonly<Record<string, SaysStream>> = {
     action: null,
   }),
 };
+
+function bothHalves(
+  badge: BackupBadge,
+  name:
+    "stream_settings_spare" | `location_refused${"" | "_spare"}` | `stream_paused${"" | "_spare"}`,
+): StreamFault {
+  return {
+    badge,
+    line: t(`backup.fault.${name}.first`),
+    reason: t(`backup.fault.${name}.reason`),
+    action: null,
+  };
+}
 
 /** Where a language says both halves in one sentence, the first line already holds the reason. */
 function withoutRepeat(fault: StreamFault): StreamFault {
@@ -315,34 +327,36 @@ const NO_OFF_BOX: PlaceRow = {
   oldBackups: null,
 };
 
-function packRow({ latest, copiesChanged, cloudMissing, keep }: RecoveryPackStatus): PackRow {
+export function packRow({
+  latest,
+  copiesChanged,
+  cloudMissing,
+  keep,
+}: RecoveryPackStatus): PackRow {
   const reasons = [
-    ...(copiesChanged === true ? [t("backup.fault.pack_copies.reason")] : []),
-    ...(cloudMissing ? [t("backup.fault.pack_cloud.reason")] : []),
+    ...when(copiesChanged, t("backup.fault.pack_copies.reason")),
+    ...when(cloudMissing, t("backup.fault.pack_cloud.reason")),
   ];
   const unreadable = copiesChanged === null ? t("backup.fault.pack_unreadable.reason") : null;
   return {
     madeAt: latest?.madeAt ?? null,
     badge: reasons.length > 0 ? "out_of_date" : null,
-    reason: reasons.length > 0 ? reasons.join(" ") : unreadable,
+    reason: reasons.join(" ") || unreadable,
     keepBefore: keep?.replacedAt ?? null,
   };
 }
 
+const onOldMasterKey = ({ masterKey, backupKey }: RecoveryPackStatus) =>
+  masterKey !== null && backupKey?.fromCurrentMasterKey === false;
+
 function packFaults(pack: RecoveryPackStatus, row: PackRow): Fault[] {
-  const oldMasterKey = pack.masterKey !== null && pack.backupKey?.fromCurrentMasterKey === false;
+  const says = (key: StringKey, action: BackupAction) => amber(withoutStop(t(key)), action);
   return [
-    ...(pack.masterKey === null
-      ? [amber(t("backup.fault.no_master_key.first"), "make_master_key")]
-      : []),
-    ...(pack.backupsUseOlderKey
-      ? [amber(withoutStop(t("recovery_pack.older_key")), "open_keys")]
-      : []),
-    ...(oldMasterKey
-      ? [amber(withoutStop(t("recovery_pack.backup_key_old_master_key")), "open_keys")]
-      : []),
-    ...(pack.latest === null ? [amber(t("backup.fault.pack_none.first"), "print_pack")] : []),
-    ...(row.badge === null ? [] : [amber(t("backup.fault.pack_old.first"), "print_pack")]),
+    ...when(pack.masterKey === null, says("backup.fault.no_master_key.first", "make_master_key")),
+    ...when(pack.backupsUseOlderKey, says("recovery_pack.older_key", "open_keys")),
+    ...when(onOldMasterKey(pack), says("recovery_pack.backup_key_old_master_key", "open_keys")),
+    ...when(pack.latest === null, says("backup.fault.pack_none.first", "print_pack")),
+    ...when(row.badge, says("backup.fault.pack_old.first", "print_pack")),
   ];
 }
 
@@ -376,6 +390,7 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
       button: null,
       runningSince: null,
       pack: packed,
+      canDownload: false,
     };
 
   const ongoing = alerts.alerts.filter(
@@ -400,8 +415,6 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
     : [];
   const waiting = waitsForFirstStart(stream);
   const noContinuous = noContinuousCopy(stream) || waiting;
-  const onlyOnBox =
-    !demo && noContinuous && places.length > 0 && places.every(({ id }) => id === "primary");
   const running = status.activeRun !== undefined;
 
   /** The first place with a fault, named in its words, and the button that mends it. */
@@ -418,6 +431,12 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
     return [{ tone, line, action: refused ? "change_destination" : "run_now" }];
   };
   const nothingYet = noContinuous && places.length > 0 && places.every(noneYet);
+  const onlyOnBox =
+    !demo &&
+    noContinuous &&
+    !nothingYet &&
+    places.length > 0 &&
+    places.every(({ id }) => id === "primary");
   const none = (tone: Fault["tone"], has: (place: BackupDestinationStatus) => boolean): Fault[] =>
     atPlace(has, tone, "backup.fault.none_yet_place.first").map((fault) =>
       nothingYet
@@ -438,17 +457,17 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
   // Red comes before amber; within each, this order is the page's.
   const faults: Fault[] = [
     ...fromStream("stopped", "failed"),
-    ...(cloud
-      ? [
-          red(
-            t("backup.fault.cloud_disconnected.first"),
-            demo || cloud.cloudElsewhere ? "change_destination" : "connect_cloud",
-          ),
-        ]
-      : []),
-    ...(status.loadErrorCode === null
-      ? []
-      : [red(t("backup.fault.settings_unusable.first"), "turn_on")]),
+    ...when(
+      cloud,
+      red(
+        t("backup.fault.cloud_disconnected.first"),
+        demo || cloud?.cloudElsewhere ? "change_destination" : "connect_cloud",
+      ),
+    ),
+    ...when(
+      status.loadErrorCode !== null,
+      red(t("backup.fault.settings_unusable.first"), "turn_on"),
+    ),
     ...(stopped ? [stopped.fault] : []),
     ...atPlace(overdue, "danger", "backup.fault.overdue.first"),
     ...none("danger", (place) => noneYet(place) && !awaitingFirst(place)),
@@ -463,7 +482,7 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
     ...noCopies(status, stream, places, noContinuous, waiting),
     ...none("warning", awaitingFirst),
     ...atPlace(failed, "warning", "backup.fault.failed.first"),
-    ...(onlyOnBox ? [amber(t("backup.fault.only_on_box.first"), null)] : []),
+    ...when(onlyOnBox, amber(t("backup.fault.only_on_box.first"), null)),
     ...packFaults(pack, packed),
     ...others.filter(({ tone }) => tone === "warning"),
   ];
@@ -477,6 +496,11 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
     ...(demo ? {} : { continuous: continuousRow(stream, streamFaults[0]) }),
     scheduled: scheduledRow(status, places, onlyOnBox, stopped?.reason ?? null),
     pack: packed,
+    canDownload:
+      pack.masterKey !== null &&
+      !pack.backupsUseOlderKey &&
+      !onOldMasterKey(pack) &&
+      !ongoing.some(({ params }) => params["numberedKeyRequired"] === true),
   };
 }
 

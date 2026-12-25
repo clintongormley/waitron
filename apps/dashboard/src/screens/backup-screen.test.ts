@@ -18,9 +18,9 @@ import type {
 import { BackupScreen } from "./backup-screen.js";
 import type { BackupSettingsEvidenceDialog } from "../widgets/backup-settings-evidence.js";
 import { apiAnswering, deferred, evidence } from "../testing/backup-settings-evidence-fixture.js";
+import { STATES, answers } from "../testing/backup-answers-fixture.js";
 import { en, es, regionalDashboardCatalogues } from "../i18n/strings.js";
 import type { RecoveryPackCard } from "./recovery-pack-card.js";
-import type { StreamSettingsPanel } from "./stream-settings-panel.js";
 import type { WtFormActions, WtInput } from "@waitron/ui";
 
 useLocale("es-ES");
@@ -45,36 +45,23 @@ const OFF: BackupStatusView = {
   recoveryKeyTooShort: false,
 };
 
-it("shows the Galician Backups heading from navigation", async () => {
-  history.replaceState(null, "", "/backup");
-  setLocale("gl-ES");
-  const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
-    api: stubApi({}, OFF),
-    canManage: true,
-  });
-  await flush(el);
-  expect(el.shadowRoot?.querySelector("h1")?.textContent?.trim()).toBe(
-    regionalDashboardCatalogues["gl-ES"]["nav.backup"],
-  );
-});
-
-it.each([
-  ["ca-ES", "Còpia contínua a la teva ubicació de la còpia de seguretat"],
-  ["ca-ES-valencia", "Còpia contínua a la teua ubicació de la còpia de seguretat"],
-] as const)("shows Backups and its continuous copy in %s", async (locale, continuousCopy) => {
-  history.replaceState(null, "", "/backup");
-  setLocale(locale);
-  const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
-    api: stubApi({}, OFF),
-    canManage: true,
-    onboardingIntent: "demo",
-  });
-  await flush(el);
-  expect(el.shadowRoot?.querySelector("h1")?.textContent?.trim()).toBe("Còpies de seguretat");
-  expect(el.shadowRoot?.querySelector("#stream-demo-title")?.textContent?.trim()).toBe(
-    continuousCopy,
-  );
-});
+it.each(["gl-ES", "ca-ES", "ca-ES-valencia"] as const)(
+  "shows the Backups heading from navigation in %s",
+  async (locale) => {
+    history.replaceState(null, "", "/backup");
+    setLocale(locale);
+    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
+      api: stubApi({}, OFF),
+      canManage: true,
+    });
+    await flush(el);
+    expect(front(el, "h1")?.textContent?.trim()).toBe(
+      locale === "gl-ES"
+        ? regionalDashboardCatalogues[locale]["nav.backup"]
+        : "Còpies de seguretat",
+    );
+  },
+);
 
 it.each(["ca-ES", "ca-ES-valencia"])(
   "offers to check a backup from the recovery pack card in %s",
@@ -107,29 +94,18 @@ it.each([
   async (locale, label, href, canManage) => {
     history.replaceState(null, "", "/backup");
     setLocale(locale);
-    await mountWidget<BackupScreen>("dashboard-backup-screen", {
+    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
       api: stubApi({}, OFF),
       canManage,
     });
+    await expect.poll(() => front(el, "wt-disclosure")).not.toBeNull();
+    front(el, "wt-disclosure")!.shadowRoot!.querySelector("button")!.click();
     const links = page.getByRole("link", { name: label, exact: true });
     await expect.poll(() => links.all().length).toBe(1);
     await expect.element(links).toBeVisible();
     await expect.element(links).toHaveAttribute("href", href);
   },
 );
-
-it("offers the manager the recovery pack card first, even with archives and bucket streaming off", async () => {
-  history.replaceState(null, "", "/backup");
-  const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
-    api: stubApi({}, OFF),
-    canManage: true,
-  });
-  const panel = el.shadowRoot!.querySelector("dashboard-recovery-pack-card");
-  expect(panel).not.toBeNull();
-  expect(panel!.api).toBe(el.api);
-  expect(panel!.canManage).toBe(true);
-  expect(el.shadowRoot!.querySelector(".card")!.contains(panel)).toBe(true);
-});
 
 it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"])(
   "names what could not be loaded on Backups in %s",
@@ -155,37 +131,6 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"])(
       expect(sentence).not.toBe(codeMessage("server.internal"));
       if (locale !== "en-GB") expect(sentence).not.toBe(english[index]);
     });
-  },
-);
-
-it.each([390, 1280])(
-  "spaces the status's failed-load panel from the card above and the section below, at the content's width, at %i pixels",
-  async (viewport) => {
-    history.replaceState(null, "", "/backup");
-    const [width, height] = [innerWidth, innerHeight];
-    onTestFinished(() => page.viewport(width, height));
-    await page.viewport(viewport, 800);
-    await expect.poll(() => innerWidth).toBe(viewport);
-    const before = currentLocale();
-    onTestFinished(() => setLocale(before));
-    setLocale("en-GB");
-    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
-      api: stubApi({
-        getBackupStatus: vi.fn().mockRejectedValue({ code: "server.internal" }),
-        getRecoveryPackStatus: async () => PACK_UP_TO_DATE,
-      }),
-      canManage: true,
-    });
-    await vi.waitFor(() => expect(q(el, "[data-first-read-failed]")).not.toBeNull());
-    expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
-      "The backup status could not be loaded.",
-    );
-    const panel = q(el, "[data-first-read-failed]")!.getBoundingClientRect();
-    const above = q(el, ".card.recovery-pack")!.getBoundingClientRect();
-    const below = q(el, "dashboard-stream-settings")!.closest(".card")!.getBoundingClientRect();
-    expect(panel.top - above.bottom).toBeGreaterThanOrEqual(16);
-    expect(below.top - panel.bottom).toBeGreaterThanOrEqual(16);
-    expect(panel.width).toBe(below.width);
   },
 );
 
@@ -238,7 +183,7 @@ it.each([
   ["demo", false],
   [undefined, false],
 ] as const)(
-  "draws the configuration export card for setup choice %s: %s",
+  "offers the configuration export for setup choice %s: %s",
   async (onboardingIntent, shown) => {
     history.replaceState(null, "", "/backup");
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
@@ -247,7 +192,10 @@ it.each([
       onboardingIntent,
     });
     await flush(el);
-    expect(el.shadowRoot!.querySelector("#configuration-export-title") !== null).toBe(shown);
+    expect(front(el, "[data-test=row-export]") !== null).toBe(shown);
+    history.pushState(null, "", "/backup/view/export");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    await flush(el);
     const card = el.shadowRoot!.querySelector("dashboard-backup-configuration-export");
     expect(card !== null).toBe(shown);
     expect(card?.venueName).toBe(shown ? "Deli / East" : undefined);
@@ -259,33 +207,15 @@ it.each([
   ["live", true],
   [undefined, true],
   ["demo", false],
-] as const)(
-  "offers the bucket copy for setup choice %s: %s, and otherwise says a Demo venue offers none",
-  async (onboardingIntent, offered) => {
-    history.replaceState(null, "", "/backup");
-    const api = stubApi({}, OFF);
-    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
-      api,
-      canManage: true,
-      onboardingIntent,
-    });
-    await flush(el);
-    expect(el.shadowRoot!.querySelector("dashboard-stream-settings") !== null).toBe(offered);
-    const line = el.shadowRoot!.querySelector<HTMLElement>("[data-test=stream-demo]");
-    expect(line !== null).toBe(!offered);
-    if (!offered) {
-      await expect.element(line!).toBeVisible();
-      expect(line!.textContent?.trim()).toBe(t("stream.demo"));
-      expect(api.getStreamSettings).not.toHaveBeenCalled();
-    }
-  },
-);
-
-it("words the Demo venue's bucket-copy line in English and Spanish", () => {
-  expect(en["stream.demo"]).toBe("A Demo venue does not offer a copy to your backup location.");
-  expect(es["stream.demo"]).toBe(
-    "Un local en Demostración no ofrece copia en tu ubicación de la copia de seguridad.",
-  );
+] as const)("offers the bucket copy for setup choice %s: %s", async (onboardingIntent, offered) => {
+  history.replaceState(null, "", "/backup");
+  const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
+    api: stubApi({}, ENABLED),
+    canManage: true,
+    onboardingIntent,
+  });
+  await expect.poll(() => front(el, "[data-test=row-scheduled]")).not.toBeNull();
+  expect(front(el, "[data-test=row-continuous]") !== null).toBe(offered);
 });
 
 const ENABLED: BackupStatusView = {
@@ -352,6 +282,8 @@ function stubApi(
       keyFingerprint: null,
     }),
     getRecoveryPackStatus: vi.fn().mockResolvedValue(NO_PACK),
+    listAlerts: vi.fn().mockResolvedValue({ visible: true, alerts: [] }),
+    getBackupDownload: vi.fn().mockResolvedValue({ status: "idle" }),
     liveData: new LiveData(),
     ...overrides,
   } as unknown as DashboardApi;
@@ -376,10 +308,6 @@ const PACK_UP_TO_DATE: RecoveryPackStatus = {
   },
   masterKey: { name: "2026-10-12 · QZJV", pack: 1 },
 };
-const PACK_OUT_OF_DATE: RecoveryPackStatus = {
-  ...PACK_UP_TO_DATE,
-  cloudMissing: true,
-};
 
 const panelOf = (el: BackupScreen) =>
   el.shadowRoot!.querySelector("dashboard-stream-settings")!.shadowRoot!;
@@ -391,6 +319,10 @@ async function flush(el: BackupScreen): Promise<void> {
   await el.updateComplete;
 }
 
+const front = (el: BackupScreen, sel: string) =>
+  el
+    .shadowRoot!.querySelector("dashboard-backup-front")!
+    .shadowRoot!.querySelector<HTMLElement>(sel);
 const q = (el: BackupScreen, sel: string) => el.shadowRoot!.querySelector<HTMLElement>(sel);
 const alertText = (el: BackupScreen) =>
   q(el, "[role=alert]:not([data-test=reload-failed] *)")?.textContent;
@@ -499,35 +431,6 @@ describe("backup-screen", () => {
     expect(el.shadowRoot!.textContent).toContain("/mnt/usb/waitron");
   });
 
-  it("puts the recovery pack card above the continuous copy panel when the backup key is too short", async () => {
-    history.replaceState(null, "", "/backup");
-    const api = stubApi({}, { ...OFF, recoveryKeySet: true, recoveryKeyTooShort: true });
-    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
-      api,
-      canManage: true,
-    });
-    await flush(el);
-    const card = q(el, "dashboard-recovery-pack-card")!;
-    const panel = q(el, "dashboard-stream-settings") as StreamSettingsPanel;
-    expect(card.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it("still shows the bucket-copy panel when the status read fails", async () => {
-    history.replaceState(null, "", "/backup");
-    const api = stubApi({
-      getBackupStatus: vi.fn().mockRejectedValue({ code: "connection.failed" }),
-    });
-    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
-    await flush(el);
-    expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
-      readStateCopy(currentLocale()).unreachable,
-    );
-    expect(q(el, "[data-error]")).toBeNull();
-    expect(q(el, "[data-test=apply]")).toBeNull();
-    const panel = q(el, "dashboard-stream-settings") as StreamSettingsPanel;
-    expect(panel).not.toBeNull();
-  });
-
   it("shows the bucket copy panel, handing it the screen's api", async () => {
     history.replaceState(null, "", "/backup/view/continuous");
     const api = stubApi({}, ENABLED);
@@ -554,91 +457,6 @@ describe("backup-screen", () => {
     expect(on.shadowRoot!.textContent).toContain("/mnt/usb/waitron");
   });
 
-  it("acknowledges an accepted manual backup even when the status stays the same", async () => {
-    history.replaceState(null, "", "/backup");
-    const { innerWidth: width, innerHeight: height } = window;
-    onTestFinished(() => page.viewport(width, height));
-    await page.viewport(390, 820);
-    const request = deferred<void>();
-    const api = stubApi({ runBackupNow: () => request.promise }, ENABLED);
-    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
-      api,
-      canManage: true,
-    });
-    await flush(el);
-    const button = q(el, "[data-test=run-now]")!;
-    const toast = el.shadowRoot!.querySelector("wt-toast")!;
-    const held: boolean[] = [];
-    toast.addEventListener("beforetoggle", (event) => {
-      if ((event as ToggleEvent).newState === "open") held.push(toast.held);
-    });
-    button.scrollIntoView({ block: "end" });
-    button.click();
-    const notice = page.getByText("Copia de seguridad solicitada");
-    expect(notice.query()).toBeNull();
-    request.resolve();
-    await expect.element(notice).toBeVisible();
-    expect(notice.element().getBoundingClientRect().bottom).toBeLessThanOrEqual(window.innerHeight);
-    toast.dispatchEvent(new CustomEvent("wt-close"));
-    await el.updateComplete;
-    button.click();
-    await expect.element(notice).toBeVisible();
-    expect(held).toEqual([true, true]);
-  });
-
-  it("starts one manual backup and follows live status to the destination result", async () => {
-    history.replaceState(null, "", "/backup");
-    vi.setSystemTime(new Date("2026-11-20T20:01:00Z"));
-    onTestFinished(() => {
-      vi.useRealTimers();
-    });
-    const request = deferred<void>();
-    const runBackupNow = vi.fn(() => request.promise);
-    const api = stubApi({ runBackupNow }, ENABLED);
-    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
-      api,
-      canManage: true,
-    });
-    const button = page.getByRole("button", { name: "Hacer copia ahora", exact: true });
-    await expect.element(button).toBeEnabled();
-    await button.click();
-    await expect.element(button).toBeDisabled();
-    expect(runBackupNow).toHaveBeenCalledOnce();
-
-    vi.mocked(api.getBackupStatus).mockResolvedValue({
-      ...ENABLED,
-      activeRun: { kind: "manual", startedAt: "2026-11-20T20:00:00Z" },
-    });
-    request.resolve();
-    await vi.waitFor(() => {
-      expect(q(el, "[data-test=backup-run-status]")).toMatchTextContent(
-        "Copia manual en curso (inicio: Hoy 20:00)",
-      );
-    });
-    await expect.element(button).toBeDisabled();
-
-    if (!ENABLED.backupStatus.configured) throw new Error("expected configured backups");
-    const [stored] = ENABLED.backupStatus.destinations;
-    vi.mocked(api.getBackupStatus).mockResolvedValue({
-      ...ENABLED,
-      destinations: [
-        ...ENABLED.destinations,
-        { id: "second", kind: "local-fs", dir: "/mnt/second" },
-      ],
-      backupStatus: {
-        configured: true,
-        destinations: [
-          stored!,
-          { ...stored!, id: "second", uploadErrorCode: "backup.cloud_unavailable" },
-        ],
-      },
-    });
-    api.liveData.invalidate([{ type: "backup_status" }]);
-    await expect.element(button).toBeEnabled();
-    expect(q(el, "[data-destination=primary]")).toMatchTextContent(t("backup.destination.stored"));
-    expect(q(el, "[data-destination=second]")).toMatchTextContent(t("backup.destination.failed"));
-  });
-
   it.each([
     { status: OFF, canManage: true },
     { status: ENABLED, canManage: false },
@@ -652,117 +470,8 @@ describe("backup-screen", () => {
         canManage,
       });
       await flush(el);
-      expect(q(el, "[data-test=status]")).not.toBeNull();
-      expect(q(el, "[data-test=run-now]")).toBeNull();
-    },
-  );
-
-  it.each([
-    ["beside Back up now to an administrator", ENABLED, true, true],
-    ["to an administrator where backups are off", OFF, true, true],
-    ["to no manager", ENABLED, false, false],
-    ["to nobody on a spare", { ...ENABLED, isPrimary: false }, true, false],
-  ] as const)("offers Download %s", async (_name, status, canDownload, offered) => {
-    history.replaceState(null, "", "/backup");
-    const getBackupDownload = vi.fn().mockResolvedValue({ status: "idle" });
-    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
-      api: stubApi({ getBackupDownload }, status),
-      canManage: true,
-      canDownload,
-    });
-    await flush(el);
-    const download = q(el, "dashboard-backup-download");
-    const runNow = q(el, "[data-test=run-now]");
-    expect(download !== null).toBe(offered);
-    expect(getBackupDownload.mock.calls.length > 0).toBe(offered);
-    expect(runNow !== null).toBe(status.enabled && status.isPrimary);
-    if (runNow) expect(download?.contains(runNow) ?? false).toBe(offered);
-  });
-
-  it("explains a busy refusal and refreshes the running backup's status", async () => {
-    history.replaceState(null, "", "/backup");
-    const api = stubApi(
-      {
-        runBackupNow: vi.fn().mockRejectedValue({ code: "backup.run_in_progress" }),
-      },
-      ENABLED,
-    );
-    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
-      api,
-      canManage: true,
-    });
-    const button = page.getByRole("button", { name: "Hacer copia ahora", exact: true });
-    vi.mocked(api.getBackupStatus).mockResolvedValue({
-      ...ENABLED,
-      activeRun: { kind: "scheduled", startedAt: "2026-11-20T20:00:00Z" },
-    });
-    await button.click();
-    await vi.waitFor(() =>
-      expect(alertText(el)).toContain("Ya había una copia de seguridad en curso"),
-    );
-    await expect.element(button).toBeDisabled();
-    expect(q(el, "[data-test=backup-run-status]")).toMatchTextContent("Copia programada en curso");
-  });
-
-  it("starting a backup cancels an armed Turn off confirmation", async () => {
-    history.replaceState(null, "", "/backup");
-    const disableBackup = vi.fn().mockResolvedValue(OFF);
-    const api = stubApi(
-      { disableBackup, runBackupNow: vi.fn().mockResolvedValue(undefined) },
-      ENABLED,
-    );
-    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
-      api,
-      canManage: true,
-    });
-    await flush(el);
-    q(el, "[data-test=turn-off]")!.click();
-    await el.updateComplete;
-    expect(q(el, "[data-test=turn-off-cancel]")).not.toBeNull();
-
-    await page.getByRole("button", { name: "Hacer copia ahora", exact: true }).click();
-    await flush(el);
-    q(el, "[data-test=turn-off]")!.click();
-    await el.updateComplete;
-    expect(disableBackup).not.toHaveBeenCalled();
-    expect(q(el, "[data-test=turn-off-cancel]")).not.toBeNull();
-  });
-
-  it("shows that the last backup stopped because the disk is low on space", async () => {
-    history.replaceState(null, "", "/backup");
-    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
-      api: stubApi({}, { ...ENABLED, runStoppedCode: "backup.staging_space_low" }),
-      canManage: true,
-    });
-    await flush(el);
-    expect(q(el, "[data-test=backup-run-status]")?.textContent?.trim()).toBe(
-      "La última copia se detuvo porque queda poco espacio en el disco.",
-    );
-  });
-
-  it.each([
-    [
-      "en-GB",
-      "The last backup stopped because its settings changed while it was running.",
-      "Back up now",
-    ],
-    [
-      "es-ES",
-      "La última copia se detuvo porque sus ajustes cambiaron mientras se hacía.",
-      "Hacer copia ahora",
-    ],
-  ] as const)(
-    "shows that changed settings stopped the backup and leaves Back up now enabled (%s)",
-    async (locale, message, action) => {
-      history.replaceState(null, "", "/backup");
-      setLocale(locale);
-      const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
-        api: stubApi({}, { ...ENABLED, runStoppedCode: "backup.settings_changed" }),
-        canManage: true,
-      });
-      await flush(el);
-      expect(q(el, "[data-test=backup-run-status]")?.textContent?.trim()).toBe(message);
-      await expect.element(page.getByRole("button", { name: action, exact: true })).toBeEnabled();
+      expect(front(el, "[data-test=row-pack], .form-message")).not.toBeNull();
+      expect(front(el, "[data-test=run-now]")).toBeNull();
     },
   );
 
@@ -1106,377 +815,49 @@ describe("the status watcher's read alerts", () => {
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "h1")));
   });
 
-  it("shows one failed-load panel when the status, bucket copy and recovery pack reads all fail because the box cannot be reached, and Try again reads all three", async () => {
-    history.replaceState(null, "", "/backup");
-    const down = { code: "connection.failed" };
-    const api = stubApi({
-      getBackupStatus: vi.fn().mockRejectedValueOnce(down).mockResolvedValue(OFF),
-      getStreamSettings: vi
-        .fn()
-        .mockRejectedValueOnce(down)
-        .mockResolvedValue({
-          isPrimary: true,
-          configured: false,
-          bucket: null,
-          status: { state: "off" },
-          recoveryKeySet: false,
-          keyFingerprint: null,
-        }),
-      getRecoveryPackStatus: vi.fn().mockRejectedValueOnce(down).mockResolvedValue(NO_PACK),
-    });
-    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
-      api,
-      canManage: true,
-    });
+  it("keeps the settings under a failed refresh's notice", async () => {
+    const api = stubApi({}, ENABLED);
+    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
     await flush(el);
-    const card = () => q(el, "dashboard-recovery-pack-card")!.shadowRoot!;
-    const panels = () =>
-      [el.shadowRoot!, panelOf(el), card()].flatMap((root) => [
-        ...root.querySelectorAll("[data-first-read-failed]"),
-      ]);
-    await vi.waitFor(() => expect(api.getRecoveryPackStatus).toHaveBeenCalledTimes(1));
-    await flush(el);
-    expect(panels()).toEqual([q(el, "[data-first-read-failed]")]);
-    expect(panelOf(el).querySelector("[role=alert]")).toBeNull();
-    expect(card().querySelector("[role=alert]")).toBeNull();
+    vi.mocked(api.getBackupStatus).mockRejectedValueOnce({ code: "server.internal" });
+    api.liveData.invalidate([{ type: "backup_status" }]);
+    await vi.waitFor(() =>
+      expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+        t("backup.status_load_error"),
+      ),
+    );
+    expect(q(el, "[data-test=edit-settings]")).not.toBeNull();
     q(el, "[data-first-read-retry]")!.click();
-    await vi.waitFor(() => expect(q(el, "[data-test=status]")).not.toBeNull());
-    await flush(el);
-    expect(api.getBackupStatus).toHaveBeenCalledTimes(2);
-    expect(api.getStreamSettings).toHaveBeenCalledTimes(2);
-    expect(api.getRecoveryPackStatus).toHaveBeenCalledTimes(2);
-    expect(panels()).toEqual([]);
-    expect(panelOf(el).querySelector("wt-input")).not.toBeNull();
-    expect(card().querySelector("[data-test=pack-status]")).not.toBeNull();
+    await vi.waitFor(() => expect(q(el, "[data-first-read-failed]")).toBeNull());
   });
 
-  describe("one failed-load panel for the reads that cannot reach the box", () => {
-    beforeEach(() => history.replaceState(null, "", "/backup"));
-    const down = { code: "connection.failed" };
-    const SETTINGS_OFF: StreamSettingsView = {
-      revision: null,
-      isPrimary: true,
-      configured: false,
-      bucket: null,
-      status: { state: "off" },
-      recoveryKeySet: false,
-      keyFingerprint: null,
-    };
-    const unreachable = () => readStateCopy(currentLocale()).unreachable;
-    const cardRoot = (el: BackupScreen) => q(el, "dashboard-recovery-pack-card")!.shadowRoot!;
-
-    /** Every failed-load panel on the page, as "<place>: <words>"; "page" is the one at the top. */
-    function failedPanels(el: BackupScreen): string[] {
-      const places = [
-        ["screen", el.shadowRoot!],
-        ["pack", cardRoot(el)],
-        ["stream", q(el, "dashboard-stream-settings")?.shadowRoot],
-      ] as const;
-      return places.flatMap(([place, root]) =>
-        [...(root?.querySelectorAll("[data-first-read-failed]") ?? [])].map(
-          (panel) =>
-            `${place === "screen" ? (panel.closest("[data-test=backup-reads-failed]") ? "page" : "status") : place}: ${panel.querySelector("[role=alert]")!.textContent!.trim()}`,
-        ),
-      );
-    }
-
-    const groupRetry = (el: BackupScreen) =>
-      q(el, "[data-test=backup-reads-failed] [data-first-read-retry]");
-
-    async function mountReads(reads: Partial<DashboardApi>, status?: BackupStatusView) {
-      const api = stubApi(reads, status);
-      const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
-        api,
-        canManage: true,
-      });
-      await vi.waitFor(() => expect(api.getRecoveryPackStatus).toHaveBeenCalledTimes(1));
-      await flush(el);
-      return { api, el };
-    }
-
-    it("retries failed refreshes together without repeating or losing the refused action", async () => {
-      const { el, api } = await mountReads(
-        {
-          getStreamSettings: vi.fn().mockResolvedValue(SETTINGS_OFF),
-          runBackupNow: vi.fn().mockRejectedValue({ code: "backup.run_in_progress" }),
-        },
-        ENABLED,
-      );
-      vi.mocked(api.getBackupStatus).mockRejectedValue(down);
-      vi.mocked(api.getStreamSettings).mockRejectedValue(down);
-      q(el, "[data-test=run-now]")!.click();
-      await vi.waitFor(() => expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]));
-      await vi.waitFor(() => expect(api.getStreamSettings).toHaveBeenCalledTimes(2));
-      await flush(el);
-      expect(q(el, "[data-test=run-now]")!.previousElementSibling!.textContent).toBe(
-        codeMessage("backup.run_in_progress"),
-      );
-      vi.mocked(api.getBackupStatus).mockResolvedValue(ENABLED);
-      vi.mocked(api.getStreamSettings).mockResolvedValue(SETTINGS_OFF);
-      groupRetry(el)!.click();
-      await vi.waitFor(() => expect(failedPanels(el)).toEqual([]));
-      expect(api.getStreamSettings).toHaveBeenCalledTimes(3);
-      expect(api.runBackupNow).toHaveBeenCalledOnce();
-      expect(alertText(el)).toBe(codeMessage("backup.run_in_progress"));
-    });
-
-    it("keeps the settings under their own failed refresh notices when the box answers", async () => {
-      const { el, api } = await mountReads({}, ENABLED);
-      const rejected = { code: "server.internal" };
-      vi.mocked(api.getBackupStatus).mockRejectedValueOnce(rejected);
-      vi.mocked(api.getStreamSettings).mockRejectedValueOnce(rejected);
-      api.liveData.invalidate([{ type: "backup_status" }]);
-      await vi.waitFor(() =>
-        expect(failedPanels(el)).toEqual([
-          `status: ${t("backup.status_load_error")}`,
-          `stream: ${t("stream.settings_load_error")}`,
-        ]),
-      );
-      expect(q(el, ".read-failed")!.nextElementSibling).toBe(q(el, ".recovery-pack"));
-      expect(q(el, "[data-test=edit-settings]")).not.toBeNull();
-      expect(
-        panelOf(el)
-          .querySelector("h2")!
-          .nextElementSibling!.querySelector("[data-first-read-failed]"),
-      ).not.toBeNull();
-      expect(panelOf(el).querySelector("wt-input")).not.toBeNull();
-      q(el, "[data-first-read-retry]")!.click();
-      await vi.waitFor(() =>
-        expect(failedPanels(el)).toEqual([`stream: ${t("stream.settings_load_error")}`]),
-      );
-      panelOf(el).querySelector<HTMLElement>("[data-first-read-retry]")!.click();
-      await vi.waitFor(() => expect(failedPanels(el)).toEqual([]));
-    });
-
-    it("puts the status's lone unreachable read in the panel at the top, keeps the bucket copy's own failure apart, and Try again reads only the status", async () => {
-      const { api, el } = await mountReads({
-        getBackupStatus: vi.fn().mockRejectedValueOnce(down).mockResolvedValue(OFF),
-        getStreamSettings: vi.fn().mockRejectedValue({ code: "server.internal", status: 500 }),
-      });
-      expect(failedPanels(el)).toEqual([
-        `page: ${unreachable()}`,
-        `stream: ${t("stream.settings_load_error")}`,
-      ]);
-      groupRetry(el)!.click();
-      await vi.waitFor(() => expect(q(el, "[data-test=status]")).not.toBeNull());
-      await flush(el);
-      expect(api.getBackupStatus).toHaveBeenCalledTimes(2);
-      expect(api.getStreamSettings).toHaveBeenCalledTimes(1);
-      expect(api.getRecoveryPackStatus).toHaveBeenCalledTimes(1);
-      expect(failedPanels(el)).toEqual([`stream: ${t("stream.settings_load_error")}`]);
-    });
-
-    it("keeps the status's own failure apart, and groups the two cards that cannot reach the box at the top of the page", async () => {
-      const { api, el } = await mountReads({
-        getBackupStatus: vi.fn().mockRejectedValue({ code: "server.internal", status: 500 }),
-        getStreamSettings: vi.fn().mockRejectedValueOnce(down).mockResolvedValue(SETTINGS_OFF),
-        getRecoveryPackStatus: vi.fn().mockRejectedValueOnce(down).mockResolvedValue(NO_PACK),
-      });
-      expect(failedPanels(el)).toEqual([
-        `page: ${unreachable()}`,
-        `status: ${t("backup.status_load_error")}`,
-      ]);
-      groupRetry(el)!.click();
-      await vi.waitFor(() => expect(panelOf(el).querySelector("wt-input")).not.toBeNull());
-      await flush(el);
-      expect(api.getBackupStatus).toHaveBeenCalledTimes(1);
-      expect(api.getStreamSettings).toHaveBeenCalledTimes(2);
-      expect(api.getRecoveryPackStatus).toHaveBeenCalledTimes(2);
-      expect(failedPanels(el)).toEqual([`status: ${t("backup.status_load_error")}`]);
-    });
-
-    it("draws one panel when the status loads and both cards cannot reach the box, and its Try again keeps Run backup now's refusal", async () => {
-      const getStreamSettings = vi.fn().mockRejectedValue(down);
-      const getRecoveryPackStatus = vi.fn().mockRejectedValue(down);
-      const { api, el } = await mountReads(
-        {
-          getStreamSettings,
-          getRecoveryPackStatus,
-          runBackupNow: vi.fn().mockRejectedValue({ code: "backup.run_in_progress" }),
-        },
-        ENABLED,
-      );
-      expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
-      q(el, "[data-test=run-now]")!.click();
-      await vi.waitFor(() =>
-        expect(
-          q(el, "[data-test=run-now]")?.previousElementSibling?.closest("[data-error]")
-            ?.textContent,
-        ).toBe(codeMessage("backup.run_in_progress")),
-      );
-      await flush(el);
-      expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
-      const run = q(el, "[data-test=run-now]")!;
-      const line = run.previousElementSibling!.getBoundingClientRect();
-      expect(line.top - q(el, "[data-test=status]")!.getBoundingClientRect().bottom).toBeCloseTo(
-        16,
-      );
-      expect(run.getBoundingClientRect().top - line.bottom).toBeCloseTo(12);
-      const reads = () =>
-        [api.getBackupStatus, getStreamSettings, getRecoveryPackStatus].map(
-          (read) => vi.mocked(read).mock.calls.length,
-        );
-      const [status, settings, pack] = reads();
-      getStreamSettings.mockResolvedValue(SETTINGS_OFF);
-      getRecoveryPackStatus.mockResolvedValue(NO_PACK);
-      groupRetry(el)!.click();
-      await vi.waitFor(() => expect(panelOf(el).querySelector("wt-input")).not.toBeNull());
-      await flush(el);
-      expect(reads()).toEqual([status, settings + 1, pack + 1]);
-      expect(failedPanels(el)).toEqual([]);
-      expect(
-        q(el, "[data-test=run-now]")?.previousElementSibling?.closest("[data-error]")?.textContent,
-      ).toBe(codeMessage("backup.run_in_progress"));
-    });
-
-    it("names the status as not loaded, never as the box out of reach, when the box answered its read with a failure", async () => {
-      const { el } = await mountReads({
+  it("names the status as not loaded, never as the box out of reach, when the box answered its read with a failure", async () => {
+    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
+      api: stubApi({
         getBackupStatus: vi.fn().mockRejectedValue({ code: "connection.failed", status: 502 }),
-        getStreamSettings: vi.fn().mockRejectedValue(down),
-      });
-      expect(failedPanels(el)).toEqual([
-        `page: ${unreachable()}`,
-        `status: ${t("backup.status_load_error")} ${codeMessage("connection.failed")}`,
-      ]);
+      }),
     });
+    await flush(el);
+    expect(q(el, "[data-first-read-failed] [role=alert]")?.textContent?.trim()).toBe(
+      `${t("backup.status_load_error")} ${codeMessage("connection.failed")}`,
+    );
+  });
 
-    function heldReads() {
-      const status = deferred<BackupStatusView>();
-      const settings = deferred<unknown>();
-      const pack = deferred<RecoveryPackStatus>();
-      const reads = {
-        getBackupStatus: vi.fn().mockRejectedValueOnce(down).mockReturnValueOnce(status.promise),
-        getStreamSettings: vi
-          .fn()
-          .mockRejectedValueOnce(down)
-          .mockReturnValueOnce(settings.promise),
-        getRecoveryPackStatus: vi
-          .fn()
-          .mockRejectedValueOnce(down)
-          .mockReturnValueOnce(pack.promise),
-      };
-      return { reads, status, settings, pack };
-    }
-
-    it("keeps one panel while Try again's reads are pending, and puts focus back on its Try again when they fail again", async () => {
-      const held = heldReads();
-      const { api, el } = await mountReads(held.reads);
-      expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
-      const retry = q(el, "[data-first-read-retry]")!;
-      retry.focus();
-      await userEvent.keyboard("{Enter}");
-      for (let turn = 0; turn < 3; turn++) {
-        await flush(el);
-        expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
-      }
-      await new Promise((resolve) => setTimeout(resolve, 400));
-      await flush(el);
-      expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
-      expect(api.getBackupStatus).toHaveBeenCalledTimes(2);
-      expect(api.getStreamSettings).toHaveBeenCalledTimes(2);
-      expect(api.getRecoveryPackStatus).toHaveBeenCalledTimes(2);
-      held.status.reject(down);
-      held.settings.reject(down);
-      held.pack.reject(down);
-      await vi.waitFor(() =>
-        expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-first-read-retry]")),
-      );
-      expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
+  it("puts focus back on Try again when the read fails again", async () => {
+    const again = deferred<BackupStatusView>();
+    const down = { code: "connection.failed" };
+    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
+      api: stubApi({
+        getBackupStatus: vi.fn().mockRejectedValueOnce(down).mockReturnValueOnce(again.promise),
+      }),
     });
-
-    it("draws the one panel above the recovery pack card when the status and recovery pack reads cannot reach the box", async () => {
-      const { el } = await mountReads({
-        getBackupStatus: vi.fn().mockRejectedValue(down),
-        getRecoveryPackStatus: vi.fn().mockRejectedValue(down),
-      });
-      expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
-      const card = q(el, "dashboard-recovery-pack-card")!;
-      expect(
-        groupRetry(el)!.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING,
-      ).toBeTruthy();
-    });
-
-    it.each([
-      ["the status loads and both cards fail again", true],
-      ["the status and the bucket copy load and the recovery pack fails again", false],
-    ])("keeps focus on the one panel's Try again when %s", async (_, settingsFail) => {
-      const held = heldReads();
-      const { el } = await mountReads(held.reads);
-      q(el, "[data-first-read-retry]")!.focus();
-      await userEvent.keyboard("{Enter}");
-      await flush(el);
-      held.status.resolve(OFF);
-      if (settingsFail) held.settings.reject(down);
-      else held.settings.resolve(SETTINGS_OFF);
-      held.pack.reject(down);
-      await vi.waitFor(() => expect(q(el, "[data-test=status]")).not.toBeNull());
-      await vi.waitFor(() =>
-        expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-first-read-retry]")),
-      );
-      expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
-    });
-
-    it("lets the one panel's Try again read the recovery pack once the demo has taken the bucket copy panel away", async () => {
-      const getRecoveryPackStatus = vi
-        .fn()
-        .mockRejectedValueOnce(down)
-        .mockRejectedValueOnce(down)
-        .mockResolvedValue(NO_PACK);
-      const { el } = await mountReads({
-        getStreamSettings: vi.fn().mockRejectedValue(down),
-        getRecoveryPackStatus,
-      });
-      expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
-      el.onboardingIntent = "demo";
-      await flush(el);
-      expect(q(el, "dashboard-stream-settings")).toBeNull();
-      groupRetry(el)!.click();
-      await vi.waitFor(() => expect(getRecoveryPackStatus).toHaveBeenCalledTimes(2));
-      await flush(el);
-      expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
-      groupRetry(el)!.click();
-      await vi.waitFor(() =>
-        expect(cardRoot(el).querySelector("[data-test=pack-status]")).not.toBeNull(),
-      );
-      await flush(el);
-      expect(getRecoveryPackStatus).toHaveBeenCalledTimes(3);
-      expect(failedPanels(el)).toEqual([]);
-    });
-
-    it("leaves the screen undrawn while the cards' reads fail again the same way when retried", async () => {
-      const fails = () => Promise.reject({ code: "connection.failed" });
-      const getStreamSettings = vi.fn(fails);
-      const getRecoveryPackStatus = vi.fn(fails);
-      const { el } = await mountReads({ getStreamSettings, getRecoveryPackStatus }, ENABLED);
-      expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
-      const render = vi.spyOn(el, "render");
-      for (let poll = 0; poll < 2; poll++) {
-        await el.shadowRoot!.querySelector("dashboard-recovery-pack-card")!.retryRead();
-        await (q(el, "dashboard-stream-settings") as StreamSettingsPanel).retryRead();
-        await flush(el);
-      }
-      expect(getRecoveryPackStatus).toHaveBeenCalledTimes(3);
-      expect(getStreamSettings).toHaveBeenCalledTimes(3);
-      expect(render).not.toHaveBeenCalled();
-      expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
-    });
-
-    it("moves focus to the heading once Try again's pending reads all load", async () => {
-      const held = heldReads();
-      const { el } = await mountReads(held.reads);
-      q(el, "[data-first-read-retry]")!.focus();
-      await userEvent.keyboard("{Enter}");
-      await flush(el);
-      held.pack.resolve(NO_PACK);
-      await flush(el);
-      expect(failedPanels(el)).toEqual([`page: ${unreachable()}`]);
-      held.settings.resolve(SETTINGS_OFF);
-      held.status.resolve(OFF);
-      await vi.waitFor(() => expect(q(el, "[data-test=status]")).not.toBeNull());
-      await flush(el);
-      expect(failedPanels(el)).toEqual([]);
-      await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "h1")));
-    });
+    await flush(el);
+    q(el, "[data-first-read-retry]")!.focus();
+    await userEvent.keyboard("{Enter}");
+    again.reject(down);
+    await vi.waitFor(() =>
+      expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-first-read-retry]")),
+    );
   });
 
   it("keeps a refused Apply's alert through a later refresh", async () => {
@@ -1952,6 +1333,7 @@ describe("backup-screen retention boxes", () => {
 
   it("zero, a negative and a fraction are refused by the form as a blank is", async () => {
     for (const value of ["0", "-3", "2.5"]) {
+      history.replaceState(null, "", "/backup/view/scheduled");
       const api = stubApi();
       const el = await readyToApply(api);
       setInput(el, "[data-test=retain-days]", value);
@@ -2594,94 +1976,6 @@ describe("A1089 what the box recorded", () => {
   });
 });
 
-describe("the recovery pack card after the screen's own writes", () => {
-  beforeEach(() => history.replaceState(null, "", "/backup"));
-  const packLine = (el: BackupScreen) =>
-    (
-      el
-        .shadowRoot!.querySelector("dashboard-recovery-pack-card")!
-        .shadowRoot!.querySelector("[data-test=pack-status]")?.textContent ?? ""
-    )
-      .replace(/\s+/g, " ")
-      .trim();
-  const reads = (api: DashboardApi) => vi.mocked(api.getRecoveryPackStatus).mock.calls.length;
-
-  it("reads the card again after the bucket copy's Save, where the kit used to appear", async () => {
-    const api = stubApi({ saveStreamSettings: vi.fn().mockResolvedValue(STREAM_ON) });
-    vi.mocked(api.getRecoveryPackStatus).mockResolvedValue(PACK_UP_TO_DATE);
-    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
-      api,
-      canManage: true,
-    });
-    await flush(el);
-    await vi.waitFor(() => expect(packLine(el)).not.toBe(""));
-    expect(packLine(el)).not.toContain(t("recovery_pack.make_new"));
-    vi.mocked(api.getRecoveryPackStatus).mockResolvedValue(PACK_OUT_OF_DATE);
-    const panel = panelOf(el);
-    for (const [name, value] of [
-      ["bucket-region", "eu-west-1"],
-      ["bucket-name", "venue-copy"],
-      ["bucket-access-key-id", "AKIAEXAMPLE"],
-      ["bucket-secret-access-key", "not-a-real-secret-0123456789"],
-    ]) {
-      panel
-        .querySelector(`wt-input[name=${name}]`)!
-        .dispatchEvent(
-          new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
-        );
-    }
-    await el.updateComplete;
-    panel.querySelector<HTMLElement>("[data-test=save]")!.click();
-    await vi.waitFor(() => expect(packLine(el)).toContain(t("recovery_pack.make_new")), {
-      timeout: 2_000,
-    });
-  });
-
-  it.each([
-    [
-      "Apply",
-      OFF,
-      {},
-      async (el: BackupScreen) => {
-        setInput(el, "[data-test=destination]", "/mnt/usb/waitron");
-        await el.updateComplete;
-        q(el, "[data-test=apply]")!.click();
-      },
-    ],
-    [
-      "Save settings",
-      ENABLED,
-      {},
-      async (el: BackupScreen) => {
-        q(el, "[data-test=edit-settings]")!.click();
-        await vi.waitFor(() => expect(q(el, "[data-test=save-settings]")).not.toBeNull());
-        await editDestination(el);
-        q(el, "[data-test=save-settings]")!.click();
-      },
-    ],
-    [
-      "Turn off",
-      ENABLED,
-      { disableBackup: vi.fn().mockResolvedValue({ ...OFF, storedDisabled: true }) },
-      async (el: BackupScreen) => {
-        q(el, "[data-test=turn-off]")!.click();
-        await flush(el);
-        q(el, "[data-test=turn-off]")!.click();
-      },
-    ],
-  ] as const)("reads the card's status again after %s", async (_name, status, overrides, act) => {
-    const api = stubApi(overrides as Partial<DashboardApi>, status);
-    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
-      api,
-      canManage: true,
-    });
-    await flush(el);
-    await vi.waitFor(() => expect(reads(api)).toBe(1));
-    await act(el);
-    await vi.waitFor(() => expect(reads(api)).toBeGreaterThan(1), { timeout: 2_000 });
-  });
-});
-
 it.each(["at-time", "retain-count", "retain-days"])(
   "submits backup choices with Enter from %s",
   async (id) => {
@@ -2785,16 +2079,9 @@ it.each(["scheduled", "continuous"])(
   },
 );
 
-it("keeps a refused Turn off beside its button when continuous copy also refuses permission", async () => {
-  history.replaceState(null, "", "/backup");
+it("keeps a refused Turn off beside its button, an administrator sign-in between the two", async () => {
   const denied = { code: "authorization.not_permitted", params: { permission: "system.manage" } };
-  const api = stubApi(
-    {
-      getStreamSettings: vi.fn().mockRejectedValue(denied),
-      disableBackup: vi.fn().mockRejectedValue(denied),
-    },
-    ENABLED,
-  );
+  const api = stubApi({ disableBackup: vi.fn().mockRejectedValue(denied) }, ENABLED);
   const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", { api });
   await flush(el);
   q(el, "[data-test=turn-off]")!.click();
@@ -2802,9 +2089,11 @@ it("keeps a refused Turn off beside its button when continuous copy also refuses
   q(el, "[data-test=turn-off]")!.click();
   await flush(el);
   expect(api.disableBackup).toHaveBeenCalledOnce();
-  expect(
-    q(el, ".turn-off-actions")!.previousElementSibling?.closest("[data-error]")?.textContent,
-  ).toBe(codeMessage(denied.code));
+  const signIn = q(el, ".turn-off-actions")!.previousElementSibling as HTMLElement;
+  expect(signIn.dataset["test"]).toBe("backup-admin-sign-in");
+  expect(signIn.previousElementSibling?.closest("[data-error]")?.textContent).toBe(
+    codeMessage(denied.code),
+  );
   expect(el.shadowRoot!.querySelectorAll("[data-test=backup-admin-sign-in]")).toHaveLength(1);
 });
 
@@ -2891,29 +2180,6 @@ it.each(["settings", "turn-on"])(
   },
 );
 
-it("opens the existing pack maker for its linked address", async () => {
-  const before = location.href;
-  history.replaceState(null, "", "/backup?recovery-pack=make");
-  try {
-    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
-      api: stubApi({}, OFF),
-      canManage: true,
-    });
-    const card = el.shadowRoot!.querySelector("dashboard-recovery-pack-card")!;
-    await card.updateComplete;
-    const dialog = card.shadowRoot!.querySelector("dashboard-recovery-pack-dialog")!;
-    await expect
-      .poll(
-        () =>
-          dialog.shadowRoot?.querySelector("wt-dialog")?.shadowRoot?.querySelector("dialog")?.open,
-      )
-      .toBe(true);
-    expect(new URL(location.href).searchParams.has("recovery-pack")).toBe(false);
-  } finally {
-    history.replaceState(null, "", before);
-  }
-});
-
 describe("the pages behind Backups", () => {
   function openAt(path: string): void {
     const before = location.href;
@@ -2976,7 +2242,7 @@ describe("the pages behind Backups", () => {
   ] as const)("%s shows the front", async (_what, path, props) => {
     const el = await mountAt(path, props);
     await expect.element(page.getByRole("heading", { level: 1 })).toHaveTextContent("Backups");
-    expect(q(el, "#backup-body")).not.toBeNull();
+    expect(q(el, "dashboard-backup-front")).not.toBeNull();
     expect(q(el, "nav.parent-link")).toBeNull();
   });
 
@@ -3017,6 +2283,9 @@ describe("the pages behind Backups", () => {
     await flush(el);
     expect(field().value).toBe("a long secret");
     goTo("/backup");
+    await flush(el);
+    expect(q(el, "dashboard-backup-front")).not.toBeNull();
+    goTo("/backup/view/export");
     await flush(el);
     expect(field().value).toBe("");
   });
@@ -3061,28 +2330,21 @@ describe("the pages behind Backups", () => {
     expect(refusal()).toBe("");
   });
 
-  it("a failed read on one page leaves no failure on the front once it has been read", async () => {
+  it("the front reads again what one page could not", async () => {
     let fail = true;
+    const answer = await stubApi().getStreamSettings();
     const getStreamSettings = vi.fn(async () => {
       if (fail) throw { code: "connection.failed" };
-      return {
-        isPrimary: true,
-        configured: false,
-        bucket: null,
-        status: { state: "off" },
-        recoveryKeySet: false,
-        keyFingerprint: null,
-      };
+      return answer;
     });
     const el = await mountAt("/backup/view/continuous", {
-      api: stubApi({ getStreamSettings } as unknown as Partial<DashboardApi>, ENABLED),
+      api: stubApi({ getStreamSettings }, ENABLED),
     });
     await expect.poll(() => panelOf(el).querySelector("[data-first-read-failed]")).not.toBeNull();
-    expect(q(el, "[data-test=backup-reads-failed]")).toBeNull();
     fail = false;
     goTo("/backup");
-    await flush(el);
-    expect(q(el, "[data-test=backup-reads-failed]")).toBeNull();
+    await expect.poll(() => front(el, "[data-test=row-continuous]")).not.toBeNull();
+    expect(front(el, "[data-first-read-failed]")).toBeNull();
   });
 
   it("the pack page prints, and the keys page has the backup check and the two keys", async () => {
@@ -3097,16 +2359,67 @@ describe("the pages behind Backups", () => {
     await vi.waitFor(() => expect(buttons()).toEqual(["change-backup-key", "make-master-key"]));
   });
 
-  it("the pack page opens its window for the linked Print", async () => {
-    const el = await mountAt("/backup/view/pack?recovery-pack=make");
-    const card = q(el, "dashboard-recovery-pack-card") as RecoveryPackCard;
-    const dialog = card.shadowRoot!.querySelector("dashboard-recovery-pack-dialog")!;
-    await expect
-      .poll(
-        () =>
-          dialog.shadowRoot?.querySelector("wt-dialog")?.shadowRoot?.querySelector("dialog")?.open,
-      )
-      .toBe(true);
-    expect(location.pathname + location.search).toBe("/backup/view/pack");
+  it.each(["/backup?recovery-pack=make", "/backup/view/pack?recovery-pack=make"])(
+    "the linked Print opens the window on the pack page, and it is still open after the address has been cleaned: %s",
+    async (path) => {
+      const el = await mountAt(path);
+      const card = q(el, "dashboard-recovery-pack-card") as RecoveryPackCard;
+      const isOpen = () =>
+        card
+          .shadowRoot!.querySelector("dashboard-recovery-pack-dialog")
+          ?.shadowRoot?.querySelector("wt-dialog")
+          ?.shadowRoot?.querySelector("dialog")?.open;
+      await expect.poll(isOpen).toBe(true);
+      await expect.poll(() => location.pathname + location.search).toBe("/backup/view/pack");
+      await flush(el);
+      expect(q(el, "dashboard-recovery-pack-card")).toBe(card);
+      expect(isOpen()).toBe(true);
+    },
+  );
+
+  it("Change location opens the form", async () => {
+    const listAlerts = vi.fn().mockResolvedValue(answers(STATES["location-refused"]).alerts);
+    const el = await mountAt("/backup", {
+      api: stubApi(
+        { getStreamSettings: vi.fn().mockResolvedValue(STREAM_ON), listAlerts },
+        ENABLED,
+      ),
+    });
+    await expect.poll(() => front(el, "[data-test=mend]")).not.toBeNull();
+    await page.getByRole("link", { name: "Change location", exact: true }).click();
+    await expect.poll(() => location.pathname).toBe("/backup/view/continuous");
+    // The app's navigation guard tells the screen of its own move; there is none here.
+    goTo("/backup/view/continuous");
+    await expect.poll(() => panelOf(el).querySelector("wt-input[name=bucket-name]")).not.toBeNull();
+    goTo("/backup");
+    await flush(el);
+    goTo("/backup/view/continuous");
+    await expect.poll(() => panelOf(el).querySelector("[data-test=stream-status]")).not.toBeNull();
+    expect(panelOf(el).querySelector("wt-input[name=bucket-name]")).toBeNull();
+  });
+
+  it("the front asks for a new pack after a save changed where the copies go", async () => {
+    const api = stubApi({}, ENABLED);
+    vi.mocked(api.getRecoveryPackStatus).mockResolvedValue(PACK_UP_TO_DATE);
+    vi.mocked(api.applyBackup).mockImplementation(async () => {
+      vi.mocked(api.getRecoveryPackStatus).mockResolvedValue({
+        ...PACK_UP_TO_DATE,
+        copiesChanged: true,
+      });
+      return ENABLED;
+    });
+    const el = await mountAt("/backup", { api });
+    const packRow = () => front(el, "[data-test=row-pack]")?.textContent ?? "";
+    await expect.poll(() => front(el, "[data-test=row-pack]")).not.toBeNull();
+    expect(packRow()).not.toContain(t("backup.front.pack_out_of_date"));
+    goTo("/backup/view/scheduled");
+    await expect.poll(() => q(el, "[data-test=edit-settings]")).not.toBeNull();
+    q(el, "[data-test=edit-settings]")!.click();
+    await expect.poll(() => q(el, "[data-test=save-settings]")).not.toBeNull();
+    await editDestination(el);
+    q(el, "[data-test=save-settings]")!.click();
+    await expect.poll(() => q(el, "[data-test=save-settings]")).toBeNull();
+    goTo("/backup");
+    await expect.poll(packRow).toContain(t("backup.front.pack_out_of_date"));
   });
 });

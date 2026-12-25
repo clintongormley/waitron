@@ -99,7 +99,6 @@ export class BackupConfigurationExport extends LitElement {
 
   async #export(): Promise<void> {
     if (this.exporting) return;
-    this.dispatchEvent(new CustomEvent("configuration-export-press"));
     this.failure = null;
     this.#feedback.press();
     if (this.#fieldError() !== null) {

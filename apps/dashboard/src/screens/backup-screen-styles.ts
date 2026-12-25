@@ -105,7 +105,4 @@ export const backupScreenStyles = css`
     align-items: center;
     flex-wrap: wrap;
   }
-  .guide {
-    color: var(--wt-color-primary-text);
-  }
 `;

@@ -281,6 +281,7 @@ export class BackupDownloadButton extends LitElement {
   override render(): TemplateResult {
     return html`${formMessage(this.#error())}
       <div class="buttons"><slot></slot>${this.#button()}</div>
+      <slot name="below"></slot>
       ${this.#now()} ${this.#question()}`;
   }
 }

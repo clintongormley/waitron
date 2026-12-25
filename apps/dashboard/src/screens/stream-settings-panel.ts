@@ -25,8 +25,6 @@ import { codeMessage, codeOf } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { canRetryStream, streamFailureAlert } from "./stream-status-guidance.js";
-import { BackupReadReport } from "./backup-read-group.js";
-import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { goToLabel, streamAlertSuggestsDiagnostics } from "../widgets/alert-format.js";
 import {
   dashboardReadNotice,
@@ -125,14 +123,6 @@ export class StreamSettingsPanel extends LitElement {
         flex-direction: column;
         gap: var(--wt-space-3);
       }
-      :host([first-section]) h2 {
-        margin-top: 0;
-      }
-      h2 {
-        margin: var(--wt-space-6) 0 0;
-        font-size: var(--wt-font-size-md);
-        color: var(--wt-color-text);
-      }
       section {
         container: stream-panel / inline-size;
       }
@@ -186,11 +176,8 @@ export class StreamSettingsPanel extends LitElement {
   ];
 
   @property({ attribute: false }) api!: DashboardApi;
-  /** Set while another failed-load panel on the Backups screen stands for this panel's failed read. */
-  @property({ type: Boolean }) hideReadFailure = false;
-
-  /** On a page of its own, whose title already names the panel. */
-  @property({ type: Boolean }) ownPage = false;
+  /** Opens the form that changes the location, once the settings have loaded. */
+  @property({ type: Boolean }) openRequested = false;
 
   readonly #queries = new DashboardQueries(
     this,
@@ -199,7 +186,6 @@ export class StreamSettingsPanel extends LitElement {
       this.readFailure = { error };
     },
   );
-  readonly #readReport = new BackupReadReport(this);
 
   @state() private settings?: StreamSettingsView;
   @state() private draft: StreamBucketBody = { ...EMPTY };
@@ -272,7 +258,6 @@ export class StreamSettingsPanel extends LitElement {
         }),
       );
     }
-    this.#readReport.send(isUnreachableReadError(this.readFailure?.error));
   }
 
   override connectedCallback(): void {
@@ -315,6 +300,10 @@ export class StreamSettingsPanel extends LitElement {
   #arrived(value: StreamSettingsView): void {
     this.settings = value;
     this.#trackShownForm(value);
+    if (this.openRequested) {
+      this.openRequested = false;
+      if (value.isPrimary && value.configured) this.#startEdit();
+    }
     if (!value.configured) this.turnOffArmed = false;
     this.readFailure = null;
   }
@@ -505,10 +494,9 @@ export class StreamSettingsPanel extends LitElement {
     const denied = codeOf(failure?.error) === "authorization.not_permitted";
     const refusal = this.failure === null ? "" : this.#failureText(this.failure);
     return html`
-      <section aria-labelledby=${this.ownPage ? nothing : "stream-title"}>
-        ${this.ownPage ? nothing : html`<h2 id="stream-title">${t("stream.title")}</h2>`}
+      <section>
         ${
-          failure && !denied && !this.hideReadFailure
+          failure && !denied
             ? html`<div data-test=${s ? "read-failure" : nothing}>
                 ${dashboardReadNotice(failure.error, () => this.retryRead(), t("stream.settings_load_error"))}
               </div>`

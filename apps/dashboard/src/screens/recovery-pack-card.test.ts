@@ -509,61 +509,6 @@ describe("reading the status", () => {
     expect(action.top - panel.bottom).toBeGreaterThanOrEqual(16);
   });
 
-  it("draws no failed-load panel while another panel on the Backups screen stands for its read", async () => {
-    const api = stubApi(STATES["up to date"]);
-    api.getRecoveryPackStatus.mockRejectedValueOnce({ code: "server.internal" });
-    const { el } = await mountWidget<RecoveryPackCard>("dashboard-recovery-pack-card", {
-      api: api as unknown as DashboardApi,
-      canManage: true,
-      hideReadFailure: true,
-    });
-    await settle(el);
-    expect(el.shadowRoot!.querySelector("[data-test=pack-load-failed]")).toBeNull();
-    await el.retryRead();
-    await settle(el);
-    expect(api.getRecoveryPackStatus).toHaveBeenCalledTimes(2);
-    expect(line(el)).toContain(
-      fill("recovery_pack.up_to_date", { number: "3", date: "12 Oct", name: "Marta Puig" }),
-    );
-  });
-
-  it("tells the Backups screen, once each, when its read fails because the box cannot be reached and when it loads again", async () => {
-    const api = stubApi(STATES["up to date"]);
-    const first = deferred<RecoveryPackStatus>();
-    api.getRecoveryPackStatus
-      .mockReturnValueOnce(first.promise)
-      .mockRejectedValueOnce({ code: "connection.failed" });
-    const el = await mount(api);
-    const reports: unknown[] = [];
-    el.parentElement!.addEventListener("backup-read-failure", (event) =>
-      reports.push((event as CustomEvent).detail),
-    );
-    first.reject({ code: "connection.failed" });
-    await settle(el);
-    expect(reports).toEqual([{ unreachable: true }]);
-    await el.retryRead();
-    await settle(el);
-    expect(reports).toEqual([{ unreachable: true }]);
-    await el.retryRead();
-    await settle(el);
-    expect(reports).toEqual([{ unreachable: true }, { unreachable: false }]);
-  });
-
-  it("tells the Backups screen its read no longer fails once the card is taken away", async () => {
-    const api = stubApi(STATES["up to date"]);
-    api.getRecoveryPackStatus.mockRejectedValueOnce({ code: "connection.failed" });
-    const el = await mount(api);
-    const reports: unknown[] = [];
-    el.addEventListener("backup-read-failure", (event) =>
-      reports.push((event as CustomEvent).detail),
-    );
-    el.hideReadFailure = true;
-    await settle(el);
-    el.remove();
-    await el.updateComplete;
-    expect(reports).toEqual([{ unreachable: false }]);
-  });
-
   it("hides the last answer's rows after a read fails, and Make then hands the dialog no status", async () => {
     const api = stubApi(STATES["up to date"]);
     const el = await mount(api);
@@ -1105,14 +1050,6 @@ describe("making a pack", () => {
     expect(api.markRecoveryPackReceived).not.toHaveBeenCalled();
   });
 
-  it("tells the screen when Make is pressed", async () => {
-    const el = await mount(stubApi(STATES.none));
-    const pressed = vi.fn();
-    el.addEventListener("recovery-pack-make", pressed);
-    el.shadowRoot!.querySelector<HTMLElement>("wt-button[data-test=make-recovery-pack]")!.click();
-    expect(pressed).toHaveBeenCalledOnce();
-  });
-
   it("keeps the made pack's links when the status cannot be read afterwards, saying so as a read failure", async () => {
     const api = stubApi(STATES.none);
     const el = await mount(api);
@@ -1208,8 +1145,6 @@ it.each([
 it("Change the backup key opens the dialog on the next key, and a change reads the card again", async () => {
   const api = stubApi(status());
   const el = await mount(api);
-  const disarm = vi.fn();
-  el.addEventListener("recovery-pack-make", disarm);
   el.shadowRoot!.querySelector<HTMLElement>("wt-button[data-test=change-backup-key]")!.click();
   await settle(el);
   const dialog = el.shadowRoot!.querySelector("dashboard-backup-key-dialog")!;
@@ -1217,7 +1152,6 @@ it("Change the backup key opens the dialog on the next key, and a change reads t
   expect(words(dialog.shadowRoot!.querySelector("[data-test=intro]"))).toBe(
     fill("backup_key_dialog.text", { number: "4" }),
   );
-  expect(disarm).toHaveBeenCalledTimes(1);
   const reads = api.getRecoveryPackStatus.mock.calls.length;
   dialog.dispatchEvent(new CustomEvent("backup-key-changed", { bubbles: true, composed: true }));
   await expect.poll(() => api.getRecoveryPackStatus.mock.calls.length).toBe(reads + 1);

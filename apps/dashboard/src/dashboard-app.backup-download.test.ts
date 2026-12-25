@@ -8,6 +8,7 @@ import type { DashboardApp } from "./dashboard-app.js";
 import { diag } from "./diagnostics.js";
 import { es, regionalDashboardCatalogues } from "./i18n/strings.js";
 import { setLocale } from "./i18n/t.js";
+import { noStream, pack } from "./testing/backup-answers-fixture.js";
 import { backupBox, idle, making, ready, refused } from "./testing/backup-download-fixture.js";
 import { stubShellApi } from "./testing/venue-logo-fixture.js";
 import {
@@ -43,7 +44,9 @@ async function mount(
     logout: async () => undefined,
     getDiskStop: vi.fn(async () => ({ stopped: false, deleted: null })),
     getBackupStatus: async () => ({ ...backupsOff, isPrimary }),
-    getStreamSettings: vi.fn().mockRejectedValue({ code: "server.internal" }),
+    getStreamSettings: async () => noStream(),
+    getRecoveryPackStatus: async () => pack(),
+    listAlerts: async () => ({ visible: true, alerts: [] }),
   };
   const startDownload = vi.fn();
   const { el } = await mountWidget<DashboardApp>("dashboard-app", {
@@ -115,11 +118,14 @@ const untouched = (id: string) =>
     { ifAvailable: true },
     (lock) => lock !== null,
   );
-/** The Backups page's button, once its first read is in. */
-const downloadButton = (el: DashboardApp) =>
+const backupFront = (el: DashboardApp) =>
   el
     .shadowRoot!.querySelector("dashboard-backup-screen")
-    ?.shadowRoot!.querySelector("dashboard-backup-download")
+    ?.shadowRoot!.querySelector("dashboard-backup-front")?.shadowRoot;
+/** The Backups page's button, once its first reads are in. */
+const downloadButton = (el: DashboardApp) =>
+  backupFront(el)
+    ?.querySelector("dashboard-backup-download")
     ?.shadowRoot!.querySelector<HTMLElement>("[data-test=backup-download]:not([disabled])");
 const urlOf = (id: string) => [`/api/backup/download/${id}/file`];
 
@@ -365,9 +371,8 @@ it.each([
 it("offers a manager no Download on Backups, and asks the box nothing about one", async () => {
   const manager = ["venue.view", "system.manage"];
   const { el, getBackupDownload } = await mount(ready(), manager, "/backup");
-  const backups = el.shadowRoot!.querySelector("dashboard-backup-screen")!.shadowRoot!;
-  await expect.poll(() => backups.querySelector("[data-test=status]")).not.toBeNull();
-  expect(backups.querySelector("dashboard-backup-download")).toBeNull();
+  await expect.poll(() => backupFront(el)?.querySelector("[data-test=mend]")).toBeTruthy();
+  expect(backupFront(el)!.querySelector("dashboard-backup-download")).toBeNull();
   expect(getBackupDownload).not.toHaveBeenCalled();
 });
 
