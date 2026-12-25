@@ -180,7 +180,8 @@ export class CounterPaidOrder {
       order.collection &&
       order.collectedAt === null &&
       compareDecimal(decimal(order.total), decimal("0.00")) === 0;
-    if (!refunded || host.ordersUnreachable) this.#cancelling = false;
+    const cancellable = refunded && host.canEditKitchenNote;
+    if (!cancellable || host.ordersUnreachable) this.#cancelling = false;
     const askCancel = (asking: boolean) => {
       this.#cancelling = asking;
       host.requestUpdate();
@@ -208,7 +209,7 @@ export class CounterPaidOrder {
             action: "move-station",
           })
         : nothing,
-      refunded && host.canEditKitchenNote
+      cancellable
         ? billActionRow("counter.cancel_order", () => askCancel(true), {
             action: "cancel-refunded",
             disabled: this.#starting !== undefined || host.ordersUnreachable,
@@ -222,6 +223,7 @@ export class CounterPaidOrder {
         : nothing,
     ] as const;
     const name = orderLabel(order);
+    const title = [orderLabelFor(order.orderNumber), name].filter(Boolean).join(" · ");
     const ids = order.unsentLineIds;
     const unsent = order.items.filter((item) => ids?.includes(item.lineId));
     const manual =
@@ -257,13 +259,7 @@ export class CounterPaidOrder {
         >`,
         actions: items.some((item) => item !== nothing)
           ? orderBillSheet({
-              heading: [
-                orderLabelFor(order.orderNumber),
-                name,
-                formatMoney(order.total, currentLocale()),
-              ]
-                .filter(Boolean)
-                .join(" · "),
+              heading: `${title} · ${formatMoney(order.total, currentLocale())}`,
               items,
               place: () => placeColumnPanels(host.renderRoot, host.wide),
             })
@@ -322,7 +318,7 @@ export class CounterPaidOrder {
               ${trackDialog()}
               data-cancel-order
               .open=${true}
-              .heading=${fill(t("counter.cancel_order_title"), { order: orderLabelFor(order.orderNumber) })}
+              .heading=${fill(t("counter.cancel_order_title"), { order: title })}
               @wt-close=${() => askCancel(false)}
             >
               <div class="order-preview">${orderPreview(order.items)}</div>

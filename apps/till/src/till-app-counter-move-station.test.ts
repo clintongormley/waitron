@@ -1346,7 +1346,10 @@ it("asks once before cancelling a collection whose money has all gone back", asy
     return question()!;
   };
   const opened = await ask();
-  expect(opened.heading).toBe("Cancel No. 11");
+  expect(opened.heading).toBe("Cancel No. 11 · Ana");
+  listNow(el, [{ ...refundedCollection, label: null }]);
+  await flush(el);
+  expect(question()?.heading).toBe("Cancel No. 11");
   expect(getComputedStyle(opened.querySelector("ul")!).paddingInlineStart).toBe("0px");
   expect(opened.querySelector("[data-preview-dish]")?.textContent).toContain("Soup");
   opened.querySelector<HTMLElement>("wt-button[slot=cancel]")!.click();
@@ -1379,7 +1382,7 @@ it("asks once before cancelling a collection whose money has all gone back", asy
   expect(root.querySelector("till-counter-floor")).toBeTruthy();
 });
 
-it("closes the cancel question when the price changes or the box cannot be reached", async () => {
+it("closes the cancel question when the price changes, the till stops taking orders or the box cannot be reached", async () => {
   const el = await signedIn(waitingServer([refundedCollection]));
   const screen = counter(el);
   const root = screen.shadowRoot!;
@@ -1393,6 +1396,12 @@ it("closes the cancel question when the price changes or the box cannot be reach
   for (const total of ["18.00", "0.00"]) {
     listNow(el, [{ ...refundedCollection, total }]);
     await flush(el);
+    expect(question()).toBeNull();
+  }
+  await ask();
+  for (const takesOrders of [false, true]) {
+    screen.canEditKitchenNote = takesOrders;
+    await screen.updateComplete;
     expect(question()).toBeNull();
   }
   await ask();
