@@ -793,33 +793,45 @@ forms before release.
 
 ### Quantities and weights
 
-- **Rule:** the language's decimal mark, no trailing zeros, the unit after the number: `0.35 kg` /
-  `0,35 kg`, `0.5`, `2`. Produced by `formatDecimalInput` in `packages/ui-core/src/decimal-input.ts`,
+- **Rule:** the language's decimal mark, no trailing zeros, the unit after the number: `1.25 kg` /
+  `1,25 kg`, `0.5`, `2`. Produced by `formatDecimalInput` in `packages/ui-core/src/decimal-input.ts`,
   through `quantityText` (till and receipts).
 - **Owner decision:** 2 Dec 2026, "a portion reads 0.5 or 1, never 0.500 or 1.000", a round 8 call
   the owner left unchanged.
-- **Rule, the amount before the name:** the kitchen boards (Station, Pass, Make now), kitchen
-  paper, invoices and A4 pages give the amount first. A counted quantity is the number, a space,
-  the `×` sign, a space, then the name: `2 × Croqueta`. When a unit shows, for a weighed dish or a
-  weighed extra, the amount and its unit come before the name with no `×`: `0,5 kg Pulpo`. On the
-  kitchen card the amount has a column of its own, but the words and their order stay the same.
-  Drawn by `formatQuantityName` (`packages/shared/src/quantity.ts`) through `dishLine` and
+- **Rule, the unit an amount reads in, on paper:** an amount in grams, kilograms, millilitres or
+  litres, Waitron's own units, reads in grams or millilitres below one kilogram or litre, and in
+  kilograms or litres from exactly one up: `200 g`, `999 g`, `1 kg`, `1,25 kg`, `950 ml`. Milligrams
+  stay milligrams, and a venue's own unit keeps its amount and short name. Chosen by
+  `readableQuantity` (`packages/shared/src/readable-quantity.ts`) when the paper is made. Until
+  A2364's next pull requests, screens still show `0,2 kg`, except the till's copy of a receipt and
+  the kitchen's notice of a cancelled extra.
+- **Owner decision:** kilograms from one kilogram up and grams below, 24 Dec 2026 13:01, "1.25 kg
+  (Recommended)" (`~/waitron-campaign-shared/desk/done/20261224-1126-a-a2364-units.md`). Litres the
+  same way: the watcher, 24 Dec 2026 13:01. Milligrams and a venue's own units: not owner decisions
+  (#7135).
+- **Rule, the amount before the name:** the kitchen boards (Station, Pass, Make now), invoices and
+  A4 pages give the amount first. A counted quantity is the number, a space, the `×` sign, a space,
+  then the name: `2 × Croqueta`. When a unit shows, for a weighed dish or a weighed extra, the
+  amount and its unit come before the name with no `×`: `1,25 kg Lubina`. On the kitchen card the
+  amount has a column of its own, but the words and their order stay the same. Drawn by
+  `formatQuantityName` (`packages/shared/src/quantity.ts`) through `dishLine` and
   `kitchenExtraLabel` (`apps/till/src/widgets/dish-format.ts`) on the boards.
-  - Kitchen paper, station tickets and kitchen slips: `2 × Paella`, `0,5 kg Pulpo`, each extra on
-    its own line under its dish as `+ 2 × Queso`, `+ 0,25 kg Queso`, or the name alone for one. A
-    single dish keeps its count there (`1 × Tortilla`), as the kitchen card keeps its amount column.
   - A full invoice's table and every A4 page keep the amount in a column of its own, without `×`
-    (`4`, `0,15 kg`). A full invoice's rows outside its table, on the roll, read `2 × Gravy`.
+    (`4`, `150 g`, `1,25 kg`). For a dish sold in one of Waitron's own units, a full invoice's price
+    before VAT says what it is per: `81,82 € / kg` on A4, and `81,82/kg` in the roll's narrower
+    column, whose other prices have no € either. An A4 receipt also puts
+    a space on each side of the `/`. The two forms: the watcher's plan clearance, 24 Dec 2026 19:47, not an owner decision. A
+    full invoice's rows outside its table, on the roll, read `2 × Gravy`.
 
-  On kitchen paper and those invoice rows, `quantityLead` (`packages/shared/src/quantity.ts`) writes
-  what goes before a name.
+  On those invoice rows, `quantityLead` (`packages/shared/src/quantity.ts`) writes what goes before a
+  name.
 
 - **Rule, the amount after the name:** on these lists a dish's amount follows its name on the same
   line, held to the name's last word so it never starts a line of its own: `Croqueta × 2`, the name
-  alone for one counted dish, and `Pulpo 0,5 kg`, with no `×`, where the list has the dish's unit.
-  The amount takes the name's own colour and weight. Drawn by `formatNameWithQuantity`
-  (`packages/shared/src/quantity.ts`); on the till through `dishQuantityText`
-  (`apps/till/src/widgets/dish-format.ts`). The lists:
+  alone for one counted dish (kitchen paper and the bag slip print its count, `Tortilla × 1`), and
+  `Lubina 1,25 kg`, with no `×`, where the list has the dish's unit. The amount takes the name's own
+  colour and weight. Drawn by `formatNameWithQuantity` (`packages/shared/src/quantity.ts`); on the
+  till through `dishQuantityText` (`apps/till/src/widgets/dish-format.ts`). The lists:
   - the Dashboard's Order details: `Burger × 2 — €10.00 · Served by Ana`, `Fish 0.35 kg`, and one
     of a measured dish keeps its amount, `Hake 1 kg`. A dish a guest sent says
     `Fish — €10.00 · Online`, and nothing follows the price when nobody is recorded. A set menu's
@@ -872,10 +884,35 @@ at the day close` / `por El servidor, al cierre del día` only when the box issu
     bill's count on its grey line (`4 on the bill` / `4 en la cuenta`) and the count to move in its
     stepper
   - the unserved dishes in bill printing and Cancel credit, and Give back's dishes
-  - simplified receipts and printed bills, on the roll: `Gravy × 2`, `Pescado 0,35 kg`, `Tortilla`.
-    A credit keeps its sign after the name, for one dish too: `Tarta × -2`, `Solomillo × -1`,
-    `Jamón -0,35 kg`. An advance deduction is its name alone. The price sits beside the last line
-    of a long name
+  - simplified receipts and printed bills, on the roll: `Gravy × 2`, `Pescado 350 g`,
+    `Lubina 1,25 kg`, `Tortilla`. A credit keeps its sign after the name, for one dish too:
+    `Tarta × -2`, `Solomillo × -1`, `Jamón -350 g`. An advance deduction is its name alone. The
+    price sits beside the last line of a long name. Under a dish sold in one of Waitron's own units,
+    on a line of its own, two characters in and at the name's size, comes its price per unit,
+    `90,00 € / kg`, at exactly one kilogram too. A dish with its own discount prints it above the
+    discount's line. It is left out on a corrected receipt, and when that price times the amount,
+    rounded to the cent, is not the amount printed. The price per kilogram: owner, 24 Dec 2026
+    13:01; when it is left out: not an owner decision
+  - kitchen paper, every station ticket and kitchen slip, and the bag slip: `Paella × 2`,
+    `Jamón ibérico 200 g`, `Lubina 1,25 kg`, and `Tortilla × 1`, so that a cook never wonders. Each
+    extra is on its own line under its dish, with its amount for one dish: `+ Queso × 2`,
+    `+ Queso 250 g`, or the name alone for one. "Also on this order", and a dish or extra made at
+    another station, follow the same order. A long name continues four characters in, where no dish
+    or `+` starts. A HOLD CHANGED slip says in a word, before the name, what happened to the dish:
+    `ADD: Paella × 2`, `CANCEL: Tortilla × 1`, `CANCEL: Iberian ham 200 g` («AÑADIR: Paella × 2»,
+    «QUITAR: Tortilla × 1», «QUITAR: Jamón ibérico 200 g»). An extra taken off reads
+    `CANCEL: Cheese × 2` («QUITAR: Queso × 2»), two characters in, under its dish. The kitchen
+    screens keep the amount first, a cancelled extra's notice included, and a changed held dish's
+    notice keeps its sign, `+2 × Paella`. Drawn by `dishText` and `emitItem`
+    (`apps/server/src/kitchen-ticket.ts`) and `extraLabel`
+    (`apps/server/src/kitchen-ticket-items.ts`)
+
+  **Owner decision, kitchen paper and the bag slip:** 24 Dec 2026 21:25, "i think the quantity
+  should be after the dish", and, asked how far, "Paper only"
+  (`~/waitron-campaign-shared/desk/done/20261224-2103-a-a2364-3-paper.md`); the paper as built, with
+  the words on a HOLD CHANGED slip, 25 Dec 2026 09:41, "Yes, land it (Recommended)"
+  (`20261225-0011-a-7135-kitchen-paper.md`, same folder; #7135). A single dish keeping its count:
+  the watcher, 24 Dec 2026 21:25. The four characters: lane A's plan, not an owner decision.
 
   In the Counter's order preview and on the allergy checks a saved extra follows the same order,
   with its amount for one dish: `+ Queso 0,25 kg`, `+ Lima × 2`, `+ Salsa`. When a unit has no
@@ -2845,13 +2882,14 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
     collect on it"). Then come the number, the customer's name and the pickup time, the last two also
     bold, double size and centred, a solid line, and the dishes from the left edge. A number slip for
     any other order keeps "Order" («Pedido») at normal size. The bag slip's words are in the first
-    receipt language, and dishes, extras and answers use their customer-facing names; a unit prints
-    the word saved with the order. Dishes print as on kitchen paper: `2 × Paella`, a wrapped name
-    continuing under the name, then each chosen answer (`+ Preparation: Medium`) and each extra on
-    its own line. An extra's amount is for one dish, counted or measured alike: `+ 2 × Queso`, the
-    name alone for one, `+ 50 g Queso` or `+ 0,25 kg Queso` for a measured one. A set menu prints its
-    dishes, not its own name. The time has no label and no date: orders are for the same business
-    day. Guests cannot place these orders yet. Not owner decisions: the answers and extras (the
+    receipt language, and dishes, extras and answers use their customer-facing names; an amount in
+    one of Waitron's own units reads as on kitchen paper, and a venue's own unit prints the word
+    saved with the order. Dishes print as on kitchen paper, the amount after the name: `Paella × 2`,
+    `Jamón 200 g`, `Lubina 1,25 kg`, a wrapped name continuing four characters in, then each chosen
+    answer (`+ Preparation: Medium`) and each extra on its own line. An extra's amount is for one
+    dish, counted or measured alike: `+ Queso × 2`, the name alone for one, `+ Queso 50 g` or
+    `+ Queso 1,25 kg` for a measured one. A set menu prints its dishes, not its own
+    name. The time has no label and no date: orders are for the same business day. Guests cannot place these orders yet. Not owner decisions: the answers and extras (the
     watcher, 23 Dec 2026 20:10), the heading's size and its place instead of "Order" (the watcher,
     24 Dec 2026 09:34), and the centring, the solid line and the `×`, which are not in the frame.
   - **Set aside:** the till redesign's Counter screen (§9.8: New order in the middle of the page, "Open
