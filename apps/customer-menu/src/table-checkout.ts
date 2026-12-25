@@ -44,15 +44,15 @@ type Bill = NonNullable<GuestTable["bill"]>;
  * `was` is the sum the guest last saw for the choice, at the bill's earlier prices. */
 type BoxSum = { for: string; toBill?: string; waiting?: boolean; was?: string };
 
-/** The choice and the bill's prices. What was paid by amount and kitchen states change neither. */
-const priced = (bill: Bill, chosen: ReturnType<typeof chosenDishes>) =>
-  JSON.stringify(
-    [chosen, bill],
-    ["what", "kind", "lines", "lineId", "quantity", "toBill"].concat(
-      ["total", "discount", "setMenus", "id", "price"],
-      ["courses", "dishes", "discounted", "money"],
-    ),
-  );
+/** The choice, the bill's total and discount, and the prices of the dishes still owed. */
+const priced = (bill: Bill, chosen: ReturnType<typeof chosenDishes>) => {
+  const owed = bill.courses.flatMap(({ dishes }) => dishes.filter((d) => d.money === "owed"));
+  return JSON.stringify([
+    [chosen, bill.total, bill.discount],
+    owed.map(({ lineId, quantity, price, discounted }) => [lineId, quantity, price, discounted]),
+    bill.setMenus.filter(({ id }) => owed.some((d) => d.setMenu === id)).map((m) => m.price),
+  ]);
+};
 
 /** The refusals after which the guest's choices stay, with the sentence each shows. */
 const keepsChoices: Record<string, string> = {
@@ -298,11 +298,11 @@ export class TableCheckout {
           this.picks = retained;
           const after = chosenDishes(bill, retained);
           this.ask(shown);
-          // While the box is asked, two sums of the phone's own tell a change.
-          const same = (!this.box?.waiting && shown) || before?.toBill;
           const due = this.toBill(bill, after);
+          // While the box is asked, its answer tells a change of a sum the guest saw.
+          const differs = !(this.box?.waiting && shown) && due !== (shown || before?.toBill);
           if (lost) this.failure = "pay.payment.dishes_taken";
-          if (lost || due !== same || Number(due) > Number(bill.owed)) this.amountChanged();
+          if (lost || differs || Number(due) > Number(bill.owed)) this.amountChanged();
         }
       }
     }

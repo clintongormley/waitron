@@ -6088,8 +6088,8 @@ it("reload resumes the same payment and Back stops only this table checkout", as
 });
 
 const returns = ["paid", "waiting", "part", "last amount", "refunded", "stopped", "my dishes"];
-const limit = { timeout: 60_000 };
-it.each([...returns, "box figure"])("returns from the card page (%s)", limit, async (state) => {
+const long = { timeout: 60_000 };
+it.each([...returns, "box figure"])("returns from the card page once (%s)", long, async (state) => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   onTestFinished(() => {
     vi.useRealTimers();
@@ -6296,9 +6296,28 @@ it.each([...returns, "box figure"])("returns from the card page (%s)", limit, as
     answer = quoted("2.99");
     await reprice("0.00");
     await button("Continue €2.99").click();
+    await due("13.50", "3.00", "being_paid");
+    await guest.updateComplete;
+    await expect.element(button("Pay €2.99")).toBeEnabled();
+    const settled = questions.length;
+    water.money = "paid";
+    await reprice("0.00");
+    await new Promise(requestAnimationFrame);
+    expect(button("Pay €2.99").element()).toBeEnabled();
+    // Longer than the half second before a question goes out.
+    await new Promise((done) => setTimeout(done, 700));
+    expect(questions).toHaveLength(settled);
+    expect(changed.query()).toBeNull();
+    await reprice("1.00");
+    expect(changed.query()).toBeNull();
+    await expect.element(button("Pay €2.99")).toBeEnabled();
+    expect(questions).toHaveLength(settled + 1);
+    expect(changed.query()).toBeNull();
+    discount = "0.00";
     await due("2.99", "3.00", "being_paid");
     await expect.element(button("Pay €2.99")).toBeEnabled();
     expect(changed.query()).toBeNull();
+    answer = quoted("3.09");
     await due("6.50", "3.10");
     await expect.element(changed).toBeVisible();
     await due("6.50", "3.00");

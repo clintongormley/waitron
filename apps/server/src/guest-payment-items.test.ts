@@ -827,7 +827,10 @@ it("a question leaves nothing behind, however it ends, and holds up nobody's pay
   expect(log).not.toHaveBeenCalled();
   const paying = press(full.pass, full.billId, full.one, full.each);
   expect(await Promise.all([ask(), paying])).toEqual([sum, { payment: expect.anything() }]);
+  const asked = ask();
   disk.noteRefused();
+  await asked;
+  expect(disk.since()).not.toBeNull();
   expect(await ask()).toEqual({ busy: true });
   expect(disk.since()).not.toBeNull();
   expect(log.mock.calls).toEqual([["warn", "storage.disk_full_noted", {}]]);
