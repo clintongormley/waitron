@@ -16,12 +16,13 @@ import { readBillAdvances } from "./bill-advances.js";
 import { changeSinceLastClose } from "./bill-reopen-change.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { previewReopenedBill } from "./bill-reopen.js";
+import { refuseGoodwillGivenAway } from "./bill-reopen-goodwill.js";
 import {
   checkFreeItemPairing,
-  needsFinishPreview,
+  pricedByFinishPreview,
   readFinishState,
 } from "./finish-party-service.js";
-import { hasBillSetMenuLines } from "./set-menu-bill.js";
+import { holdReceiptDiscountsAgain } from "./split-after-print-discounts.js";
 import type { TradingContext } from "./trading-context.js";
 import { withWriteUndone } from "./undone-write.js";
 import { removeFromLine } from "./working-order-removal.js";
@@ -40,7 +41,7 @@ export async function previewFinish(
   if (
     revision === undefined ||
     revision !== body.expectedBillRevision ||
-    (!(await hasBillSetMenuLines(tx, billId)) && !(await needsFinishPreview(tx, billId)))
+    !(await pricedByFinishPreview(tx, billId))
   )
     throw new AppError("party.out_of_date", {
       partyId: args.partyId,
@@ -68,10 +69,11 @@ export async function previewFinish(
     );
   const instant = deps.clock.now().instant;
   return previewReopenedBill(tx, billId, revision, args.operatorId, instant, async () => {
+    await holdReceiptDiscountsAgain(tx, billId);
     const prices: Record<string, string | null> = {};
     const advances = await readBillAdvances(tx, [billId]);
     let total = 0;
-    const remove = async ({ line, quantity }: (typeof dishes)[number]) => {
+    const takeOff = async ({ line, quantity }: (typeof dishes)[number]) => {
       const row = (await readRows(tx, billId)).find((r) => r.id === line.id)!;
       await removeFromLine(
         tx,
@@ -85,17 +87,24 @@ export async function previewFinish(
         "VOID",
         { kitchenTold: true },
       );
+    };
+    const moneyBack = async () => {
       const { due } = await readBillFigures(tx, billId, advances);
-      if (decimalToCents(due) < 0) await changeSinceLastClose(tx, deps, cfg, billId);
       // A previous refund through a tender is missing from the original payments.
-      const balance = -(await reopenedMoneyAt(tx, billId, due))!.owed;
-      if (balance < total) throw new AppError("party.bill_outstanding", { partyId: args.partyId });
-      return balance;
+      return { due, back: -(await reopenedMoneyAt(tx, billId, due))!.owed };
+    };
+    const remove = async (dish: (typeof dishes)[number]) => {
+      await takeOff(dish);
+      const { due, back } = await moneyBack();
+      if (decimalToCents(due) < 0)
+        await changeSinceLastClose(tx, deps, cfg, billId, { asked: false });
+      await refuseGoodwillGivenAway(tx, deps, cfg, billId);
+      return back;
     };
     const trial = async (dish: (typeof dishes)[number]) => {
       try {
         const next = await withWriteUndone(tx, () => remove(dish));
-        prices[dish.line.id] = centsToDecimal(next - total);
+        prices[dish.line.id] = next < total ? null : centsToDecimal(next - total);
       } catch (error) {
         if (
           !pending.has(dish.line.id) &&
@@ -106,14 +115,39 @@ export async function previewFinish(
         prices[dish.line.id] = null;
       }
     };
-    const apply = async (dish: (typeof dishes)[number]) => {
-      const next = await remove(dish);
-      prices[dish.line.id] = centsToDecimal(next - total);
-      total = next;
-    };
-    if (selected.length) for (const dish of dishes) await trial(dish);
-    for (const dish of selected) if (prices[dish.line.id] !== null) await apply(dish);
-    for (const dish of pending.values()) if (prices[dish.line.id] !== null) await trial(dish);
+    /** Prices every dish, answering the chosen ones that came off, in the order they did. */
+    const price = (retry: boolean) =>
+      withWriteUndone(tx, async () => {
+        total = 0;
+        const taken: typeof selected = [];
+        for (let left = selected, tried = Infinity; left.length < tried;) {
+          tried = left.length;
+          for (const dish of left) {
+            await trial(dish);
+            if (prices[dish.line.id] === null) continue;
+            total = await remove(dish);
+            taken.push(dish);
+          }
+          // A dish with no amount at its turn can gain one once the dishes chosen after it are off.
+          left = retry ? left.filter((dish) => !taken.includes(dish)) : [];
+        }
+        for (const dish of pending.values()) await trial(dish);
+        return taken;
+      });
+    const taken = await price(true);
+    const asked = selected.filter((dish) => taken.includes(dish));
+    if (asked.some((dish, i) => dish !== taken[i])) {
+      // Finish takes the dishes off in the order asked, which can come to another total or be refused.
+      const agrees = await withWriteUndone(tx, async () => {
+        for (const dish of asked) await takeOff(dish);
+        await refuseGoodwillGivenAway(tx, deps, cfg, billId);
+        return (await moneyBack()).back === total;
+      }).catch((error: unknown) => {
+        if (isAppError(error) && error.code === "bill.dish_holds_goodwill") return false;
+        throw error;
+      });
+      if (!agrees) await price(false);
+    }
     return { overpaid: centsToDecimal(total), prices };
   });
 }

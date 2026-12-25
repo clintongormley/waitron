@@ -42,7 +42,9 @@ import { saveDraft } from "./order-drafts.js";
 import { finishTable } from "./party-close.js";
 import { closedBillMoney } from "./closed-bill-money.js";
 import { fiscalRecordCount, refundAsManager, send } from "./testing/bill-venue.js";
+import { discountRowsHeldOn } from "./testing/bill-discounts.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
+import { readOrderRevision } from "./working-order-context.js";
 import { listStationQueue } from "./working-order-station-queue.js";
 import { advanceTicketItem } from "./working-order-kitchen-service.js";
 import { markServed } from "./working-order-serving.js";
@@ -1507,6 +1509,85 @@ describe("a free item holding a share at Finish (plan 2026-11-19 §4.3.1)", () =
       }
     },
   );
+
+  it("shows the Soup's price of 6.00 once the free Water was charged on reopening", async () => {
+    const p = await freeWaterTable(1, "fire", ["Salad", "Soup"]);
+    const cookie = venue.cookie.manager;
+    const reopening = `/api/working-orders/${p.billId}`;
+    const revision = () => inTx(venue, (tx) => readOrderRevision(tx, p.billId));
+    const edit = () => inTx(venue, (tx) => readBillEditState(tx, p.billId));
+    const opened = await send(venue.app, cookie, "POST", `${reopening}/reopen`, {
+      expectedRevision: await revision(),
+    });
+    expect(opened.status, JSON.stringify(opened.json)).toBe(200);
+    const [free] = await inTx(venue, (tx) => discountRowsHeldOn(tx, p.billId));
+    const charged = await send(venue.app, cookie, "DELETE", `${reopening}/discounts/${free!.id}`, {
+      submissionId: randomUUID(),
+      expectedRevision: await revision(),
+      expectedEdit: await edit(),
+    });
+    expect(charged.status, JSON.stringify(charged.json)).toBe(200);
+    const paid = await send(venue.app, cookie, "POST", `${reopening}/payments`, {
+      expectedEdit: await edit(),
+      submissionId: randomUUID(),
+      kind: "share",
+      shareOf: 1,
+      method: "cash",
+      tendered: "2.00",
+      applied: "2.00",
+      tip: "0.00",
+    });
+    expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+    const partyRevisionNow = async () =>
+      (await venue.db.select().from(parties).where(eq(parties.id, p.partyId)))[0]!.revision;
+    const [salad, soup, water] = p.lines;
+    await inTx(venue, async (tx) =>
+      markServed(
+        tx,
+        venue.cfg,
+        p.partyId,
+        [salad!, water!].map(({ id }) => ({ lineId: id, quantity: "1" })),
+        {
+          expectedPartyRevision: await partyRevisionNow(),
+          operatorId: venue.staffId,
+          submissionId: randomUUID(),
+        },
+      ),
+    );
+    p.body.expectedPartyRevision = await partyRevisionNow();
+    p.body.expectedEdits = [await edit()];
+    expect.soft((await post(p, p.body, cookie)).body).toMatchObject({
+      error: { params: { dishes: [{ lineId: soup!.id, needsFinishPreview: true }] } },
+    });
+    const quote = await send(
+      venue.app,
+      cookie,
+      "POST",
+      `/api/parties/${p.partyId}/finish/preview`,
+      {
+        ...p.body,
+        billId: p.billId,
+        expectedBillRevision: await revision(),
+        selected: [{ lineId: soup!.id, quantity: soup!.quantity }],
+      },
+    );
+    expect.soft(quote.json).toEqual({ overpaid: "6.00", prices: { [soup!.id]: "6.00" } });
+    const confirmed = await confirm(p);
+    const cancellations = confirmed.cancellations
+      .filter((item) => item.lineId === soup!.id)
+      .map((item) => ({ ...item, preparationStarted: false, refundHandoff: true }));
+    const expectedRefunds = [{ billId: p.billId, overpaid: "6.00" }];
+    expect(
+      (await post(p, { ...confirmed, cancellations, expectedRefunds }, cookie)).body,
+    ).toMatchObject({
+      state: "closed",
+      refunds: expectedRefunds,
+    });
+    const filed = (await snapshot(p)).sales;
+    const receipt = filed.find((row) => row.workingOrderId === p.billId)!;
+    const corrections = filed.filter((row) => row.correctsSaleId === receipt.id);
+    expect(corrections.reduce((sum, row) => sum + row.total, receipt.total)).toBe(1200);
+  });
 
   it.each([
     ["fully served", 1],

@@ -150,6 +150,18 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   left open by A2371): in the minute after that box is set up, restored, promoted, switched or given a
   new producer's installation, over two with clocks wrong. The tax agency then refuses one restaurant's invoices. Only the guide warns.
   Asked of the owner, 2026-12-25: may new restaurants' codes get their own first letter? It would not cover two setups.
+- **A2361. Finish table gives back too little on a bill with a fixed amount off and no set menu** (left
+  open by A2350; fiscal, the owner lands it). With €3.33 off an €8.00 bill, a Water that never came
+  gives back €1.17. **Reopen bill** then **Cancel** gives back €2.00, as cancelling it before paying does.
+  A bill already corrected after a reopening, or with a free dish at another VAT rate, gives the right amount.
+  Also left: with 75% off a menu of a €6.00 Soup and a €10.00 main, neither can be refunded at Finish
+  table, though both together are worth €3.50, which **Reopen bill** gives back. A refund
+  that leaves a bill just covering an earlier receipted payment (€26.00 back from €41.80, €15.80
+  receipted) is also refused there when taking only some of its dishes off would leave less.
+  With two discounted set menus, the window can open with some dishes grey, and unticking and ticking
+  in another order can free them and change the refund (€5.50 or €10.00 on one €22.00 bill). It could
+  ask for the amounts once more after leaving out the grey dishes.
+
 - **A2011: every receipt or invoice Waitron issues is printed or emailed** (fiscal, the owner lands
   it). In **Find a bill**, you can choose a full invoice for a sent Counter order before taking payment on a till that can take orders and payments. **A2298** remains open for parked, unsent Counter orders on phones. For those orders, an issued receipt or a till without order rights, make the receipt a full invoice after payment. Keep the delivery choice in the table menu until **Print the bill** offers it. Check the remaining final payments and delayed card answers. Left open by A2011
   parts 1, 2, 3a, 3b, 3f, 3l and 3m. Check delivery after **Back** during a card payment at a table,
@@ -1002,9 +1014,15 @@ Not in any track until the standalone primary is done.
   expects Slice 5 to reach these venues. Left open by A1018 Slice 5 (Ruling P9).
 
 - **A1342: remaining returned-record facts and qualification.**
-  After an emergency switch, a guest cancellation can show a failed refund even if SumUp already
-  returned the money. Before opening online ordering to restaurants, check the original payment
-  after a refusal and recognise a confirmed full refund without paying or correcting twice.
+  After an emergency switch, a guest cancellation can show a failed refund, and say the restaurant
+  still owes the money, even if the old box already returned it through SumUp. This lasts until the
+  old box returns its records. Before opening online ordering to restaurants, check the original
+  payment after a refusal and recognise a confirmed full refund without paying or correcting twice.
+  A trial that counted the old box's refund on the new box (24 December 2026, not landed;
+  `~/waitron-campaign-j/receipts/a1342-readback/report2`) showed two problems. Both boxes filed a correction for the one refund, and the old box could then not return
+  its records, because the database allows a SumUp refund reference once per payment
+  (`refunds_provider_event_key`). And a refusal must be saved before SumUp is asked again: if the box
+  shuts down during that second request, the refusal is lost and the refund stays pending.
   See `apps/server/src/tender-refund-sends.ts:103,602` and `packages/payments-sumup/src/provider.ts:765`.
   Sale lines, reprints and real-box qualification remain open, and two
   boxes' corrections of one receipt can still be refused or misnamed when the earlier box's arrives last.
