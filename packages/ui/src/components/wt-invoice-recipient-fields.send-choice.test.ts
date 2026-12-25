@@ -205,3 +205,10 @@ describe("the send choice under the company fields", () => {
     expect(printer(el).error).toBe("");
   });
 });
+
+it("reports no send choice while no printer is chosen", async () => {
+  const el = await mount();
+  expect(el.chosenSend).toBeUndefined();
+  await edit(el, "printer", "bar");
+  expect(el.chosenSend).toEqual({ by: "print", printer: "bar" });
+});
