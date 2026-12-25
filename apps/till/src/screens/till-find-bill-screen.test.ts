@@ -4474,14 +4474,18 @@ it.each(tipActionCases)(
   },
 );
 
-it("says what SumUp had already returned when a tip's card refund fails for that", async () => {
+/** Opens a €5.00 kept tip held by `shares` and presses its refund, by `method`, to the end. */
+async function refundKeptTip(
+  method: "card" | "cash",
+  shares: { paymentId: string; amount: string }[],
+  answer: (paymentId: string) => Response,
+) {
   const keptAt = "2026-12-01T21:41:00Z";
-  const { el } = await mount(
+  const { el, fetcher } = await mount(
     findBillApi(async ({ pathname }) => {
       if (pathname.endsWith("options")) return json(billOptions);
       if (pathname === "/api/bills") return json(listPage([]));
-      if (pathname.endsWith("/refunds"))
-        return json({ refund: { state: "failed", returned: "130.00" } });
+      if (pathname.endsWith("/refunds")) return answer(pathname.split("/").at(-2)!);
       if (pathname.endsWith("/payments"))
         return json({
           total: "125.00",
@@ -4492,44 +4496,47 @@ it("says what SumUp had already returned when a tip's card refund fails for that
           refundDestinations: {
             overpaid: [],
             keptTip: [
-              { method: "card", paymentId: "card", maximum: "5.00", available: true, reason: null },
+              {
+                method,
+                ...(shares.length === 1 ? { paymentId: shares[0]!.paymentId } : { shares }),
+                maximum: "5.00",
+                available: true,
+                reason: null,
+              },
             ],
           },
-          payments: [
-            {
-              id: "card",
-              method: "card",
-              entry: "reader",
-              state: "received",
-              receivedAt: keptAt,
-              applied: "125.00",
-              tip: "5.00",
-              keptTip: "5.00",
-              refunds: [],
-            },
-          ],
+          payments: shares.map(({ paymentId, amount }, i) => ({
+            id: paymentId,
+            method: "card",
+            entry: "reader",
+            state: "received",
+            receivedAt: keptAt,
+            applied: i === 0 ? "125.00" : "0.00",
+            tip: amount,
+            keptTip: amount,
+            refunds: [],
+          })),
         });
-      const kept = {
-        paymentId: "card",
-        keptAt,
-        keptBy: "Ana",
-        amount: "5.00",
-        refunds: [],
-        pending: "0.00",
-        remaining: "5.00",
-        refundable: "5.00",
-      };
       const tip = transactionRow({
         type: "tip",
         transactionId: "tip:order",
         workingOrderId: "order",
         amount: "5.00",
-        keptTips: [kept],
+        keptTips: shares.map(({ paymentId, amount }) => ({
+          paymentId,
+          keptAt,
+          keptBy: "Ana",
+          amount,
+          refunds: [],
+          pending: "0.00",
+          remaining: amount,
+          refundable: amount,
+        })),
       });
       return json({ ...listPage([tip]), dates: resolvedDates });
     }),
   );
-  el.capabilities = ["integrated-card-payment"];
+  el.capabilities = ["take-cash", "integrated-card-payment"];
   await ready(el);
   await userEvent.click(row(el, "tip:order"));
   const sheet = () => el.shadowRoot!.querySelector("wt-step-sheet[data-tip]")!;
@@ -4542,9 +4549,55 @@ it("says what SumUp had already returned when a tip's card refund fails for that
   await userEvent.click(
     [...sheet().querySelectorAll("wt-button")].find((b) => words(b) === "Refund €5.00")!,
   );
+  return { sheet, fetcher };
+}
+
+it("says what SumUp had already returned when a tip's card refund fails for that", async () => {
+  const { sheet } = await refundKeptTip("card", [{ paymentId: "card", amount: "5.00" }], () =>
+    json({ refund: { state: "failed", returned: "130.00" } }),
+  );
   await vi.waitFor(() => expect(words(sheet())).toContain("SumUp shows €130.00 already refunded."));
   expect(words(sheet())).not.toContain("Nothing was refunded");
   expect(words(sheet())).not.toContain("No money was refunded");
+});
+
+const refusedElsewhere = () =>
+  json({ error: { code: "tender.refunded_elsewhere", params: { money: "130.00" } } }, 409);
+
+it("says only what SumUp had already returned when a tip's cash refund is refused for that", async () => {
+  const { sheet } = await refundKeptTip(
+    "cash",
+    [{ paymentId: "card", amount: "5.00" }],
+    refusedElsewhere,
+  );
+  await vi.waitFor(() => expect(words(sheet())).toContain("SumUp shows €130.00 already refunded."));
+  expect(words(sheet())).not.toContain("Nothing was refunded");
+  expect(sheet().querySelector(".form-message")).toBeNull();
+});
+
+it("says why a tip's cash refund was refused for anything else", async () => {
+  const { sheet } = await refundKeptTip("cash", [{ paymentId: "card", amount: "5.00" }], () =>
+    json({ error: { code: "server.waiting_sales" } }, 503),
+  );
+  await vi.waitFor(() => expect(words(sheet())).toContain("Nothing was refunded"));
+  expect(words(sheet().querySelector(".form-message"))).toBe("No box is taking sales right now.");
+});
+
+it("keeps SumUp's refusal beside the cash to hand over when only part of a tip went back", async () => {
+  const { sheet, fetcher } = await refundKeptTip(
+    "cash",
+    [
+      { paymentId: "first", amount: "3.00" },
+      { paymentId: "second", amount: "2.00" },
+    ],
+    (paymentId) =>
+      paymentId === "first" ? json({ refund: { state: "completed" } }) : refusedElsewhere(),
+  );
+  await vi.waitFor(() => expect(words(sheet())).toContain("Give the customer €3.00 in cash."));
+  expect(fetcher.mock.calls.filter(([url]) => String(url).endsWith("/refunds"))).toHaveLength(2);
+  expect(words(sheet().querySelector(".form-message"))).toBe(
+    "SumUp shows €130.00 already refunded.",
+  );
 });
 
 const tipRefundScenarios = [

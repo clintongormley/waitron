@@ -301,8 +301,10 @@ export class TillFinishTableDialog extends LitElement {
               this.quote = { ...this.quote!, prices };
               this.#unavailable = new Set(Object.keys(prices).filter((id) => prices[id] === null));
             },
-            (e) =>
-              tableChanged(e) && this.#order === off && !this.#busy() && this.changedTable?.(e),
+            (e) => {
+              if (this.#order !== off || this.#busy() || this.confirmationLocked) return;
+              if (tableChanged(e)) return this.changedTable?.(e);
+            },
           );
         }
       },

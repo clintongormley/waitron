@@ -381,6 +381,8 @@ export class TipRefund {
           this.approval.error = approverRefusal(error, override.personId);
           return;
         }
+        if (refusal.code === "tender.refunded_elsewhere" && !this.#given.length)
+          return this.#finish(undefined, refusal.money);
         if (!this.signal.aborted) await this.#finish(refusalWords(refusal, false, null));
         return;
       } finally {

@@ -1340,7 +1340,8 @@ it.each([
     0,
   ],
   ["stays quiet once Finish was pressed", "party.out_of_date", "[data-confirm]", 0],
-])("when the second answer is refused, %s", async (_what, code, tap, times) => {
+  ["stays quiet once Finish's answer was lost", "party.not_open", "[data-confirm]", 0, true],
+])("when the second answer is refused, %s", async (_what, code, tap, times, lost = false) => {
   let refuse!: (error: unknown) => void;
   const changed = vi.fn<NonNullable<Dialog["changedTable"]>>(async () => {});
   const { el, asked } = await mountLeftOut(
@@ -1357,6 +1358,13 @@ it.each([
   if (tap) await click(el, tap);
   expect(calls).toHaveLength(tap === "[data-confirm]" ? 1 : 0);
   expect(asked).toHaveLength(tap?.includes("flan") ? 3 : 2);
+  if (lost) {
+    el.busy = true;
+    await el.updateComplete;
+    Object.assign(el, { busy: false, confirmationLocked: true });
+    await el.updateComplete;
+    expect(button(el).disabled).toBe(false);
+  }
   const error = { code, partyId: "v1" };
   refuse(error);
   await settled(el);
