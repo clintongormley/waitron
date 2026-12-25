@@ -303,7 +303,7 @@ export async function readSettledTicket(
       brandSaleId(issued.saleId),
       workingOrderId,
       issued.settlementId !== null,
-      settlement,
+      { ...settlement, printed: { id: issued.saleId, total: issued.total } },
     )),
     ...receiptQr(backend, filed?.verificationUrl),
     ...(await readReceiptIssuer(backend, tx, brandSaleId(issued.saleId))),

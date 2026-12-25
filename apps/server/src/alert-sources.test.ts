@@ -161,9 +161,38 @@ describe("overpaid table bills after closing time", () => {
         code: "bill.overpaid",
         screen: "sales",
         since: dayEnds,
-        params: { count: 1, billIds: [tabId], allIssued: false },
+        params: { count: 1, billIds: [tabId], allIssued: false, open: true },
       },
     ]);
+  });
+
+  it("says a bill is open once one the day close closed is reopened, still saying it issued every receipt", async () => {
+    const venue = await provisionBillVenue(suite.db);
+    const closeOverpaid = async () => {
+      const { tabId } = await seatedWith(venue, "Croquettes", "Croquettes");
+      await takeCashContribution(venue, tabId, "15.00");
+      expect((await cancelItemHttp(suite.db, venue.app, venue.cookie, tabId, 2)).status).toBe(200);
+      const { closedAt, outcome } = await closeBillOnNextDay(venue, tabId);
+      expect(outcome).toMatchObject({ kind: "issued" });
+      return { tabId, closedAt };
+    };
+    const closed = await closeOverpaid();
+    const reopened = await closeOverpaid();
+    const read = async () => {
+      const [alert] = await withTransaction(suite.db, (tx) =>
+        overpaidBillAlertSource().read({ tx, now: reopened.closedAt }),
+      );
+      return alert?.params;
+    };
+    const both = {
+      count: 2,
+      billIds: expect.arrayContaining([closed.tabId, reopened.tabId]),
+      allIssued: true,
+    };
+    expect(await read()).toEqual(both);
+    const approver = { personId: venue.adminId, pin: "1234" };
+    expect((await reopenInPlace(venue, reopened.tabId, { approver })).status).toBe(200);
+    expect(await read()).toEqual({ ...both, open: true });
   });
 });
 

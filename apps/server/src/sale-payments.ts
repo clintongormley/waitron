@@ -17,6 +17,7 @@ import type { TillSaleResult } from "@waitron/orders-sales/receipt-sale-types.js
 import { saleId as brandSaleId, type SaleId } from "@waitron/shared";
 import {
   listed,
+  mealOf,
   readBillTenderLines,
   refundsListedAgain,
   readReceiptPayments,
@@ -26,7 +27,7 @@ import { readTenderBlock } from "./till-sale.js";
 
 type PaidSale = Pick<
   typeof sales.$inferSelect,
-  "id" | "workingOrderId" | "counterpartyTaxId" | "correctsSaleId"
+  "id" | "workingOrderId" | "counterpartyTaxId" | "correctsSaleId" | "total" | "restatedTotal"
 >;
 
 /** For a full invoice a link made (`sale_reissues`: a receipt made a full invoice, or Change
@@ -73,6 +74,7 @@ async function refundsListedOnReissue(
       method: refunds.method,
       appliedAmount: refunds.appliedAmount,
       tipAmount: refunds.tipAmount,
+      keptTipAmount: refunds.keptTipAmount,
     })
     .from(invoiceCorrections)
     .innerJoin(
@@ -149,12 +151,13 @@ export async function readSalePayments(
   { justSettled = false }: { justSettled?: boolean } = {},
 ): Promise<Pick<TillSaleResult, "tender" | "payments" | "owed">> {
   const saleId = brandSaleId(sale.id);
+  const printed = { id: sale.id, total: sale.restatedTotal ?? sale.total };
   const bill = sale.correctsSaleId === null ? undefined : await reopenedBillFiling(tx, saleId);
   if (bill !== undefined) {
     const { workingOrderId } = bill;
     return {
       tender: await readTenderBlock(tx, bill.saleId, workingOrderId),
-      ...(await readReceiptPayments(tx, bill.saleId, workingOrderId, bill.settled)),
+      ...(await readReceiptPayments(tx, bill.saleId, workingOrderId, bill.settled, { printed })),
     };
   }
   const receiptId =
@@ -164,7 +167,10 @@ export async function readSalePayments(
   if (receiptId === saleId) {
     return {
       tender: await readTenderBlock(tx, saleId, sale.workingOrderId),
-      ...(await readReceiptPayments(tx, saleId, sale.workingOrderId, settled, { justSettled })),
+      ...(await readReceiptPayments(tx, saleId, sale.workingOrderId, settled, {
+        justSettled,
+        printed,
+      })),
     };
   }
   const [receipt] = await tx
@@ -174,17 +180,20 @@ export async function readSalePayments(
     .where(eq(sales.id, receiptId));
   const backedOut = await advancesBackedOut(tx, receiptId);
   const given = await refundsListedOnReissue(tx, receiptId, backedOut);
+  const advanceLines =
+    backedOut.length === 0
+      ? []
+      : await readBillTenderLines(tx, backedOut, await refundsListedAgain(tx, backedOut, given));
   const own = await readReceiptPayments(
     tx,
     receiptId,
     receipt!.workingOrderId,
     receipt!.settlementId !== null,
-    { settledRefunds: given },
+    {
+      settledRefunds: given,
+      printed: { ...printed, total: printed.total - mealOf(advanceLines) },
+    },
   );
-  const advanceLines =
-    backedOut.length === 0
-      ? []
-      : await readBillTenderLines(tx, backedOut, await refundsListedAgain(tx, backedOut, given));
   return {
     tender: await readTenderBlock(tx, receiptId, receipt!.workingOrderId),
     ...own,

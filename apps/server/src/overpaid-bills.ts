@@ -70,10 +70,11 @@ async function reportBills(tx: Transaction, relation: ReturnType<typeof overpaid
     billNumber: number | null;
     orderNumber: number;
     source: string | null;
+    open: number;
     cents: number;
     keptBy: string | null;
   }>(sql`
-    select b.bill, wo.trusted_opened_at as opened, b.source, b.cents, b.keptBy,
+    select b.bill, wo.trusted_opened_at as opened, wo.status <> 'settled' as open, b.source, b.cents, b.keptBy,
       coalesce(p.name, ${tableNames}) as tableName,
       coalesce(wo.bill_name, case when wo.party_id is null then nullif(wo.label,'') end) as billName,
       wo.bill_number as billNumber, wo.order_number as orderNumber
@@ -83,9 +84,12 @@ async function reportBills(tx: Transaction, relation: ReturnType<typeof overpaid
   return rows;
 }
 
-/** Whether the day close issued every one of these bills' receipts. */
-export const allIssuedAtDayClose = (bills: { source: string | null }[]) =>
-  bills.every(({ source }) => source === "business_day_close");
+/** Whether the day close issued every one of these bills' receipts, and whether any is open. */
+export const overpaidWarning = (bills: { source: string | null; open: number }[]) => ({
+  count: bills.length,
+  allIssued: bills.every(({ source }) => source === "business_day_close"),
+  ...(bills.some(({ open }) => open) ? { open: true } : {}),
+});
 
 export async function overpaidReport(
   tx: Transaction,
@@ -141,8 +145,7 @@ export async function overpaidReport(
     });
   }
   return {
-    count: bills.length,
-    allIssued: allIssuedAtDayClose(bills),
+    ...overpaidWarning(bills),
     rows,
     total: centsToDecimal(total),
   };

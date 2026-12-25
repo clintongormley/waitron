@@ -281,6 +281,7 @@ export interface OutsidePaymentDto {
 export interface OverpaidReport {
   count: number;
   allIssued: boolean;
+  open?: true;
   total: string;
   rows: {
     keptBy?: string;

@@ -256,6 +256,9 @@ the drawer may be handed to the guest or set aside; what happens to it after tha
 Settling an entry is recorded on the day it is settled: a refund comes out of that day's takings, and
 a tip goes into that day's tips. The sale and its receipt do not change.
 
+> **2026-12-24 (A2382):** nothing filed changes, but a receipt printed again can show the kept tip and
+> what was refunded of it.
+
 **On the dashboard:**
 
 - **One alert, however many entries are waiting** (owner, 2 December, late: "one alert saying (n)
@@ -604,6 +607,8 @@ takings, so where it went must be recorded, as a tip or as a refund.
 - A tip is not part of any receipt or filed record (the filing code in `packages/fiscal-verifactu`
   has no tip), so reversing one changes no receipt and files nothing, except where §7's advance
   correction applies.
+  (2026-12-24, A2382: a receipt printed again can now show the kept tip and what was refunded of it.
+  Nothing filed changes.)
 - **A cash refund of money kept as a tip needs Give cash refunds, or a holder's PIN, whatever day
   the money was paid** (owner, 20 December). Without this, a waiter could mark a cash bill as a tip
   and refund it to themselves the same evening with no PIN. A refund to the card needs only what it
