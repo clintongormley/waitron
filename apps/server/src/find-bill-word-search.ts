@@ -5,14 +5,13 @@ import { salesOfVisits } from "./customer-search-visits.js";
 import { amountSearchCents, idSet, savedIdSet, type FoundSales } from "./find-bill-transactions.js";
 import type { OrderZoneCondition } from "./zone-access.js";
 
-/** Those of `visits` that may lead to a sale the device may see: a sale's own id always, and an
- * order of a hidden zone only when the other box returned a sale for it, since `scopeRelation` does
- * not count that order as the sale's. Only a shortcut: `readFindTransactions` checks the zones. */
+/** Those of `visits` the device may see: a sale's own id always, and an order unless its zone is
+ * hidden. `readFindTransactions` checks the zones of each sale, but it does not count the bill of a
+ * sale the other box returned, so here is where that bill's words are kept from finding the sale. */
 async function inView(tx: Transaction, visits: readonly string[], inZones: OrderZoneCondition) {
   const { rows } = await tx.execute<{ ids: string }>(
     sql`select json_group_array(v.value) as ids from ${idSet(visits)} v
-      where ${inZones(sql`v.value`)}
-        or exists(select 1 from returned_sale_bills b where b.working_order_id = v.value)`,
+      where ${inZones(sql`v.value`)}`,
   );
   return new Set(JSON.parse(rows[0]!.ids) as string[]);
 }
@@ -34,18 +33,17 @@ export async function salesFound(
     );
     return rows[0]!.ids;
   };
-  const salesOf = async (visits: readonly string[]) => savedIdSet(await idsOf(visits));
-  const all = await salesOf(found);
-  const byOrder = await salesOf(orderNumber);
-  const byInvoice = await salesOf(invoiceNumber);
-  const first =
-    amount.length === 0
-      ? all
-      : await salesOf(amountSearchCents(q)?.strong ? amount : withoutAmount);
+  const all = savedIdSet(await idsOf(found));
+  const byOrder = await idsOf(orderNumber);
+  const byInvoice = await idsOf(invoiceNumber);
+  const unlessAmount = amount.length === 0 ? all : savedIdSet(await idsOf(withoutAmount));
+  const typedAmount = amountSearchCents(q);
+  const first = typedAmount?.strong ? savedIdSet(await idsOf(amount)) : unlessAmount;
   return {
     all,
-    exact: JSON.parse(await idsOf([...orderNumber, ...invoiceNumber])) as string[],
-    rank: sql`case when r.sale_id in ${byOrder} then 0 when r.sale_id in ${byInvoice} then 1
-      when r.sale_id in ${first} then 2 else 3 end`,
+    ...(typedAmount === null ? {} : { unlessAmount }),
+    exact: [byOrder, byInvoice].flatMap((ids) => JSON.parse(ids) as string[]),
+    rank: sql`case when r.sale_id in ${savedIdSet(byOrder)} then 0
+      when r.sale_id in ${savedIdSet(byInvoice)} then 1 when r.sale_id in ${first} then 2 else 3 end`,
   };
 }

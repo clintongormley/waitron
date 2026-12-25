@@ -322,6 +322,9 @@ export const idSet = (ids: readonly unknown[]) => savedIdSet(JSON.stringify(ids)
 /** What the list of customers found for the words typed, each set one of sale ids. */
 export interface FoundSales {
   readonly all: SQL;
+  /** Given when the whole text typed is an amount: those found by something else too. Of the rest
+   * of `all`, only the rows of that amount are listed. */
+  readonly unlessAmount?: SQL;
   /** The ids of those of an order or invoice number typed in full, which the cut to the newest
    * never drops. */
   readonly exact: readonly string[];
@@ -333,13 +336,35 @@ const MOST_FOUND = 1_000;
 /** A little over `MOST_FOUND`, so that one read is usually enough to see that there are more. */
 const FOUND_BATCH = 1_100;
 
+/** How a row `r` of `transactions` has the amount typed: `amount`, `payment` or null. */
+const amountMatchOf = (cents: number, overpaid: boolean) =>
+  sql`case when abs(r.amount_cents) = ${cents} then 'amount'
+    ${overpaid ? sql`when r.type = 'tip' and r.amount_cents - coalesce((select amount from reversed where working_order_id=r.working_order_id),0) = ${cents} then 'amount'` : sql``}
+    when ${
+      overpaid
+        ? sql`exists(select 1 from bill_payments bp
+      where bp.working_order_id = r.working_order_id and bp.state = 'received'
+        and ${receivedBeforeTip(sql`bp`)} + bp.tip = ${cents})`
+        : sql`r.refund_id is null and exists(select 1 from tenders t
+      where t.sale_id = r.sale_id and t.amount = ${cents})`
+    } then 'payment' end`;
+
+/** False of a row `r` that only shares its sale with what the amount typed found. */
+const listedFor = (found: FoundSales | undefined, amountMatch: SQL) =>
+  found?.unlessAmount === undefined
+    ? sql`1`
+    : sql`(r.sale_id in ${found.unlessAmount} or ${amountMatch} is not null)`;
+
 /** The newest `MOST_FOUND` rows of what was found, or undefined when there are no more than that.
- * The zones are checked before the cut, so a hidden row neither takes a place nor counts. */
+ * What is not listed, such as a row of a hidden zone, is left out before the cut, so it neither
+ * takes a place nor counts. */
 async function newestFound(
   tx: Transaction,
-  { all, exact }: FoundSales,
+  found: FoundSales,
+  amountMatch: SQL,
   inZones?: OrderZoneCondition,
 ) {
+  const { all, exact } = found;
   const kept: { id: string; sale_id: string }[] = [];
   for (let read = 0; kept.length <= MOST_FOUND; read += FOUND_BATCH) {
     const { rows } = await tx.execute<{ id: string; sale_id: string }>(sql`
@@ -352,8 +377,8 @@ async function newestFound(
       sql`${findTransactionsRelation(inZones, {
         saleIds: idSet(rows.map((row) => row.sale_id)),
         refunds: sql`r.id in ${idSet(rows.map((row) => row.id))}`,
-        columns: ["id"],
-      })} select id from transactions`,
+        columns: ["id", "sale_id", "refund_id", "amount_cents"],
+      })} select r.id from transactions r where ${listedFor(found, amountMatch)}`,
     );
     const listed = new Set(shown.map((row) => row.id));
     kept.push(...rows.filter((row) => listed.has(row.id)));
@@ -461,25 +486,13 @@ export async function readFindTransactions(
   const now = new Date();
   const anyDate = found !== undefined && query.dates.preset === "unchosen";
   const dates = resolveFindBillDates(clock, anyDate ? { preset: "any" } : query.dates, now);
+  const amount = amountSearchCents(query.q);
+  const overpaid = query.type === "overpaid";
+  const amountMatch = amount === null ? sql`null` : amountMatchOf(amount.cents, overpaid);
   const newest =
     found === undefined || dates !== null || query.type !== undefined || query.staffId !== undefined
       ? undefined
-      : await newestFound(tx, found, inZones);
-  const amount = amountSearchCents(query.q);
-  const overpaid = query.type === "overpaid";
-  const amountMatch =
-    amount === null
-      ? sql`null`
-      : sql`case when abs(r.amount_cents) = ${amount.cents} then 'amount'
-          ${overpaid ? sql`when r.type = 'tip' and r.amount_cents - coalesce((select amount from reversed where working_order_id=r.working_order_id),0) = ${amount.cents} then 'amount'` : sql``}
-          when ${
-            overpaid
-              ? sql`exists(select 1 from bill_payments bp
-            where bp.working_order_id = r.working_order_id and bp.state = 'received'
-              and ${receivedBeforeTip(sql`bp`)} + bp.tip = ${amount.cents})`
-              : sql`r.refund_id is null and exists(select 1 from tenders t
-            where t.sale_id = r.sale_id and t.amount = ${amount.cents})`
-          } then 'payment' end`;
+      : await newestFound(tx, found, amountMatch, inZones);
   const words =
     found !== undefined
       ? found.rank
@@ -528,7 +541,7 @@ export async function readFindTransactions(
   }>(sql`${relation}${reversed},
     matched as (
       select r.id, r.kind, r.sale_id, r.issued_at, ${words} as word_rank, ${amountMatch} as amount_match
-      from transactions r where ${filtered(query, dates, clock)} and ${newest?.kept ?? sql`1`}),
+      from transactions r where ${filtered(query, dates, clock)} and ${newest?.kept ?? listedFor(found, amountMatch)}),
     found as materialized (
       select m.id, m.kind, m.sale_id, m.issued_at, m.amount_match, ${rank} as search_rank
       from matched m where ${rank} is not null)

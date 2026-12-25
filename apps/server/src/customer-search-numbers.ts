@@ -1,7 +1,9 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { Database } from "@waitron/db";
 import { foldForSearch } from "@waitron/shared";
+import { idSet } from "./find-bill-transactions.js";
 
+/** The most digits a number starting with what was typed may have. */
 const MOST_DIGITS = 15;
 
 /** The orders and the sales a typed number names. */
@@ -39,7 +41,7 @@ export function numbered(
 ): { orders: SQL[]; invoices: SQL[]; startingWith: Numbered } {
   const none = { orders: [], invoices: [], startingWith: { orders: [], sales: [] } };
   const parts = /^(?:(.+)\/)?([1-9]\d*)$/.exec(typed);
-  if (parts === null || parts[2]!.length > MOST_DIGITS) return none;
+  if (parts === null || Number(parts[2]) > Number.MAX_SAFE_INTEGER) return none;
   const [, code, digits] = parts as unknown as [string, string | undefined, string];
   const exact: [number, number][] = [[Number(digits), Number(digits)]];
   if (code !== undefined) {
@@ -47,7 +49,7 @@ export function numbered(
       .all<{ id: string; code: string }>(sql`select id, code from invoice_series`)
       .filter((row) => foldForSearch(row.code) === foldForSearch(code))
       .map(({ id }) => id);
-    const ofSeries = sql`i.id in (select value from json_each(${JSON.stringify(series)}))`;
+    const ofSeries = sql`i.id in ${idSet(series)}`;
     return { ...none, invoices: [salesWithin(exact, ofSeries)] };
   }
   const longer = digits.length < 2 ? [] : longerThan(digits);

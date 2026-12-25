@@ -14,6 +14,7 @@ import {
 } from "@waitron/db";
 import { correctionReasonFor, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { payments } from "@waitron/payments";
 import { setProfileServiceAccess } from "@waitron/venue-service";
 import { salesFound } from "./find-bill-word-search.js";
 import type { TransactionRow, TransactionsPage } from "./find-bill-types.js";
@@ -27,13 +28,14 @@ import {
   openList,
   readyList,
 } from "./testing/customer-search.js";
+import { markDelivered } from "./testing/full-invoice-give-back.js";
 import {
   collect,
   placedIssuedBill,
   provisionOrderVenue,
   type OrderVenue,
 } from "./testing/order-venue.js";
-import { seedReturnedSale } from "./testing/returned-sale.js";
+import { seedReturnedCardSale } from "./testing/returned-sale.js";
 import { orderZoneCondition } from "./zone-access.js";
 
 const suite = useVenueDb({ ...CUSTOMER_SEARCH_VENUE, timeoutMs: 60_000 });
@@ -216,7 +218,8 @@ describe("with the list ready", () => {
     await refundOf(hidden.saleId, "2026-10-16T12:00:00.000Z");
     const { search } = await tillWithList();
     const typed = ["marta", "612345678", "1187", "2299", "43.21", "43.21 marta"];
-    for (const q of typed) expect((await search(q)).total, q).toBe(3);
+    // The refund is of another amount.
+    for (const q of typed) expect((await search(q)).total, q).toBe(q === "43.21" ? 2 : 3);
     await onlyCounter();
     for (const q of typed) {
       const page = await search(q);
@@ -255,19 +258,62 @@ describe("with the list ready", () => {
     expect(idsOf(await search("2299"))).toEqual([`sale:${id}`]);
   });
 
-  it("still finds the sale the other box returned for a bill in a zone the device may not see", async () => {
-    const hidden = await receipt({ zoneId: venue.zoneId, label: "Marta" });
-    const returned = await inTx(venue, (tx) =>
-      seedReturnedSale(tx, {
+  it("finds a returned receipt of a hidden zone's bill by its own fields, never by the bill's", async () => {
+    const customer = { counterpartyLegalName: "Harbour Foods", counterpartyTaxId: "B12345674" };
+    const hidden = await receipt(
+      { zoneId: venue.zoneId, label: "Marta", orderNumber: 1187 },
+      { ...customer, total: 4321 },
+    );
+    await guest(hidden.orderId, "Rosa Gil");
+    const returned = await inTx(venue, async (tx) => {
+      const id = await seedReturnedCardSale(tx, {
         billId: hidden.orderId,
         nodeId: venue.cfg.nodeId,
         templateSaleId: hidden.saleId,
-      }),
-    );
+        deviceId: venue.deviceId,
+        personId: venue.supervisorId,
+      });
+      await tx.update(payments).set({ cardLast4: "0091" }).where(eq(payments.saleId, id));
+      return id;
+    });
+    await markDelivered(venue, returned, { medium: "email", recipient: "pepper@example.org" });
     const { search } = await tillWithList();
-    expect((await search("marta")).total).toBe(2);
+    const own = [
+      "harbour",
+      "B12345674",
+      "pepper@example.org",
+      "0091",
+      "43.21",
+      `old-${hidden.orderId}/1`,
+      "foods 0091",
+    ];
+    const ofBill = ["marta", "rosa", "1187", "marta harbour", "rosa 0091"];
+    for (const q of [...own, ...ofBill])
+      expect(idsOf(await search(q)), q).toContain(`sale:${returned}`);
     await onlyCounter();
-    expect(idsOf(await search("marta"))).toEqual([`sale:${returned}`]);
+    for (const q of own)
+      expect(await search(q), q).toMatchObject({
+        total: 1,
+        rows: [{ transactionId: `sale:${returned}` }],
+      });
+    for (const q of ofBill) expect(await search(q), q).toMatchObject({ total: 0, rows: [] });
+  });
+
+  it("finds the same whether or not a hidden zone holds the email typed", async () => {
+    await receipt({ label: "Marta Ruiz, UK, at example org" });
+    const whole = await receipt();
+    await guest(whole.orderId, "Ana", "marta.ruiz@example.org.es");
+    const { search } = await tillWithList();
+    await onlyCounter();
+    const typed = ["marta.ruiz@example.org", "marta.ruiz@example.org.uk"];
+    const before = [];
+    for (const q of typed) before.push(idsOf(await search(q)));
+    const hidden = await receipt({ zoneId: venue.zoneId });
+    await guest(hidden.orderId, "Bruno", "marta.ruiz@example.org.uk");
+    const after = [];
+    for (const q of typed) after.push(idsOf(await search(q)));
+    expect(after).toEqual(before);
+    expect(after).toEqual([[`sale:${whole.saleId}`], []]);
   });
 
   it("still finds a visible bill by the guest of a hidden one merged into it or reopened as it", async () => {
@@ -314,6 +360,42 @@ describe("with the list ready", () => {
     const ids = (...found: { saleId: string }[]) => found.map(({ saleId }) => `sale:${saleId}`);
     expect(idsOf(await search("12.50"))).toEqual(ids(amount, words));
     expect(idsOf(await search("12"))).toEqual(ids(words, twelve));
+  });
+
+  it("lists by an amount only what is of that amount, or was paid by a part of it", async () => {
+    const { saleId } = await receipt({ label: "Terrace" });
+    const refund = await refundOf(saleId, "2026-10-17T12:00:00.000Z");
+    const correction = await sale({ correctsSaleId: saleId, total: -300 });
+    const named = await receipt({ label: "Party 2.00" }, { total: 5000 });
+    const { search } = await tillWithList();
+    const [receiptRow, refundRow, correctionRow] = [
+      `sale:${saleId}`,
+      `refund:${refund}`,
+      `sale:${correction}`,
+    ];
+    for (const [q, rows] of [
+      ["12.10", [receiptRow]],
+      ["-3,00", [correctionRow]],
+      ["2.00", [refundRow, `sale:${named.saleId}`]],
+    ] as const) {
+      for (const params of [{}, { preset: "any" }, OLD_DAY] as object[]) {
+        const page = await search(q, params as Record<string, string>);
+        const listed = params === OLD_DAY ? rows.filter((row) => row !== refundRow) : [...rows];
+        expect(idsOf(page), q).toEqual(listed);
+        expect(page.total, q).toBe(listed.length);
+      }
+    }
+    expect((await search("terrace 12.10")).total).toBe(3);
+  });
+
+  it("finds an invoice number of 16 digits typed in full", async () => {
+    const id = await sale({ invoiceNumber: 1_000_000_000_000_001 });
+    const longest = await sale({ invoiceNumber: Number.MAX_SAFE_INTEGER });
+    const { search } = await tillWithList();
+    expect(idsOf(await search("1000000000000001"))).toEqual([`sale:${id}`]);
+    expect(idsOf(await search("9007199254740991"))).toEqual([`sale:${longest}`]);
+    for (const q of ["9007199254740992", "9".repeat(60)])
+      expect(await search(q), q).toMatchObject({ total: 0 });
   });
 
   it("lists the refund and the correction of the order it found", async () => {
@@ -450,6 +532,20 @@ describe("with more than a thousand matches", () => {
     expect(await everyPage((page) => search("terrace", { page }), 1_000)).not.toContain(
       `sale:${made[0]}`,
     );
+  });
+
+  it("counts no row of another amount towards the thousand", async () => {
+    const made = await terrace(1_000);
+    const refund = await refundOf(made.at(-1)!, "2026-10-16T12:00:00.000Z");
+    const { search } = await tillWithList();
+    const page = await search("12.10");
+    expect(page.total).toBe(1_000);
+    expect(page).not.toHaveProperty("more");
+    expect(await search("2.00")).toMatchObject({
+      total: 1,
+      rows: [{ transactionId: `refund:${refund}` }],
+    });
+    expect(await search("terrace")).toMatchObject({ total: 1_000, more: true });
   });
 
   it("says nothing of more at a thousand exactly", async () => {

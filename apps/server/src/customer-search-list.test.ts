@@ -58,9 +58,9 @@ describe("finding a guest", () => {
       expect(await list.find(typed)).toEqual([guest]);
   });
 
-  it("looks for a typed email whole, and word by word only when no line holds it whole", async () => {
+  it("looks for a typed email whole, never for its words apart", async () => {
     const whole = await saveGuest(suite.db, "Ana", "marta.ruiz12@mail.example.com");
-    // Every word typed, over two lines; then in one line, but not in a row.
+    // Every word typed, but not in a row.
     const spread = await withTransaction(suite.db, async (tx) => {
       const { id } = await seedWorkingOrder(tx, { label: "Marta Ruiz12" });
       await guestOf(tx, id, "Bruno", "bruno@mail.example.com");
@@ -68,15 +68,15 @@ describe("finding a guest", () => {
     });
     const mixed = await saveGuest(suite.db, "Ruiz12 Marta", "hello@mail.example.com");
     const { list } = await readyList();
-    const typed = ["marta.ruiz12@mail.example.com", "Marta.Ruiz12@mail.exa"];
+    const typed = ["marta.ruiz12@mail.example.com", "Marta.Ruiz12@mail.exa", "ruiz12@mail"];
     for (const text of typed) expect(await list.find(text), text).toEqual([whole]);
     expect(await list.find("marta.ruiz12@mail.example.com ana")).toEqual([whole]);
+    expect(await list.find("uiz12@mail.example.com")).toEqual([]);
     const all = [whole, spread, mixed].sort();
-    for (const text of ["marta.ruiz12", "marta ruiz12 mail example com"])
+    for (const text of ["marta.ruiz12", "marta ruiz12 mail example com", "@mail.example.com"])
       expect((await list.find(text))?.sort(), text).toEqual(all);
     await deleteGuest(whole);
-    for (const text of typed)
-      expect((await list.find(text))?.sort(), text).toEqual([spread, mixed].sort());
+    for (const text of typed) expect(await list.find(text), text).toEqual([]);
   });
 
   it("takes number words in a row as one phone only when the list holds them", async () => {

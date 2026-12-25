@@ -293,10 +293,9 @@ export function createCustomerSearchList(deps: {
     const cents = amountSearchCents(typed)?.cents;
     const card = /^\d{4}$/.test(typed) ? list.withFigure(cardFigure(typed)) : [];
     const words = searchWords(typed);
-    // Nearly every online guest's line holds an email's last words, so it is looked for whole first.
-    const email = typed.includes("@") ? list.holding(lineOf(words)) : [];
-    const byWords =
-      email.length > 0 ? visits(email) : inAll(words.map((word) => visits(list.holding(word))));
+    // An email is looked for whole: nearly every online guest's line holds its last words.
+    const together = typed.includes("@") ? [lineOf(words)] : words;
+    const byWords = inAll(together.map((held) => visits(list.holding(held))));
     const others = visits([...phone, ...card], startingWith.orders, startingWith.sales);
     return {
       orderNumber,
