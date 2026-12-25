@@ -2208,6 +2208,14 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       expect(finishDialog(el)!.refunds).toEqual({ "line-1": "7.80" });
     });
 
+    it.each<[string, string[], Record<string, string>]>([
+      ["without", ["take-cash"], {}],
+      ["with", ["take-cash", "hand-keyed-card-payment"], { "line-1": "7.80" }],
+    ])("%s the card right, counts a card payment on account by it", async (_, may, offered) => {
+      const { el } = await finished(oneBill([byCard[0]!, { ...rest, cents: 0 }]), { may });
+      expect(finishDialog(el)!.refunds).toEqual(offered);
+    });
+
     it.each([
       ["its window is closed", 0, "7.80"],
       ["another till took 1.20 more off, opening no window", 120, "9.00"],
