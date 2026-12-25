@@ -10,6 +10,7 @@ import { START_FREE_SPACE_FLOOR } from "./start-space.js";
 import "./errors.js";
 /** The most a backup file downloaded through a browser may hold: 4 GB as the screens show it. */
 export const MAX_ARCHIVE_UPLOAD_BYTES = 4_000_000_000;
+export const MAX_CONFIGURATION_UPLOAD_BYTES = 64 * 1024 * 1024;
 export interface ArchiveUpload {
   artifactPath: string;
   byteLength: number;

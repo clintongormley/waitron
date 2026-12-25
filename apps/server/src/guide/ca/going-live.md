@@ -43,7 +43,7 @@ Desa el [paquet de recuperació](backups.md#recovery-pack) nou. El del servidor 
 
 Salta’t aquest apartat si no t’has connectat mai a Cloud. Serveix si vas triar **Mateix NIF** i vas descarregar l’exportació amb el servidor de preparació connectat. Si no, els codis QR impresos no es conserven i el servidor nou es connecta a Cloud com un local nou.
 
-No canviïs les cartes importades fins que el servidor nou estigui connectat. En connectar-lo es publiquen les que estaven publicades al de preparació, i les que estaven en línia conserven els codis QR impresos.
+Les cartes importades que estaven en línia conserven els codis QR impresos, tret que les eliminis o en canviïs l’adreça.
 
 L’últim pas, **Connecta aquest local**, no es pot desfer. Quan el triïs:
 
@@ -67,7 +67,7 @@ Les caixes vinculades al servidor de preparació continuen cobrant vendes de pr�
 
 Repassa aquesta llista al tauler del servidor nou.
 
-- **Cartes:** les cartes importades arriben sense publicar, tret de les que s’hagin publicat en connectar amb Cloud. Obre cadascuna de les que continuïn sense publicar, tria **Revisa i publica** i després **Publica ara**.
+- **Cartes:** les cartes que vas publicar durant la preparació arriben publicades, amb els mateixos preus, i les versions programades conserven la data. A **Cartes**, busca les que estiguin marcades com a **Sense publicar**: les caixes no les ofereixen. Obre cadascuna de les que vulguis fer servir, tria **Revisa i publica** i després **Publica ara**.
 - **Horari:** obre **Calendari** i comprova l’horari de les quatre [temporades](opening-hours.md#seasons). Si no el vas canviar durant la preparació, és de 10:00 a mitjanit, cada dia.
 - **Impressores:** les impressores USB, Bluetooth i de xarxa continuen activades o desactivades, tal com estaven. Si el servidor nou és una altra màquina, connecta-hi les impressores USB i torna a aparellar les Bluetooth. Segueix [Després d’importar una configuració](printers.md#after-import), que també explica què cal fer amb els agents d’impressió d’altres dispositius i les impressores d’oficina (A4). Després comprova a **Estacions de preparació** que cada estació té una impressora o una pantalla. Un plat enviat a una estació sense cap de les dues no arriba a la cuina. Finalment, obre **Impressores** i tria **Imprimeix una pàgina de prova** al menú de la fila de cada impressora que facis servir.
 - **Dispositius:** a cada caixa, mòbil i tauleta, [instal·la el certificat del servidor nou](table-service.md#certificate-trust) i [vincula el dispositiu](devices.md#add-a-device). Després comprova a **Dispositius** quina impressora fa servir cada caixa. Si has restablert el mateix servidor, el certificat no ha canviat i només cal que els vinculis.

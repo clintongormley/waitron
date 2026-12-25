@@ -225,6 +225,34 @@ it("leaves dependent rows behind across a reverse-ordered composite key and stri
   });
 });
 
+it("exports only the rows a condition picks, and leaves behind those whose JSON names a row that stays", async () => {
+  await scratch(async (tx) => {
+    await tx.execute(sql`create table zz_parents (id text primary key, active integer)`);
+    await tx.execute(
+      sql`create table zz_children (id text primary key, state text, document text,
+        parent_id text references zz_children (id))`,
+    );
+    await tx.execute(sql`insert into zz_parents values ('kept', 1), ('gone', 0)`);
+    const document = (value: unknown) => JSON.stringify(value);
+    for (const [id, state, json, parent] of [
+      ["fine", "live", document({ dish: "kept", text: "gone away" }), null],
+      ["old", "superseded", document({ dish: "kept" }), null],
+      ["value", "live", document({ text: 'a "b\\ c', dish: "gone" }), null],
+      ["key", "live", document({ gone: 1 }), null],
+      ["child", "live", document({}), "value"],
+      ["names a child", "live", document(["child"]), null],
+    ] as const)
+      await tx.execute(sql`insert into zz_children values (${id}, ${state}, ${json}, ${parent})`);
+    const module = moduleWith([
+      { name: "zz_children", onlyWhere: "state = 'live'", leaveBehindWhenNaming: "document" },
+      { name: "zz_parents", leaveBehindWhenFalse: "active" },
+    ]);
+    const { tables } = await exportConfigurationTables(tx, [module]);
+    expect(tables.zz_children!.map((row) => row.id)).toEqual(["fine"]);
+    expect(tables.zz_parents!.map((row) => row.id)).toEqual(["kept"]);
+  });
+});
+
 it.each([
   {
     create: "create table zz_parents (id text primary key, gone text) without rowid",
@@ -235,6 +263,11 @@ it.each([
     create: "create table zz_parents (id text primary key)",
     declaration: { name: "zz_parents", leaveBehindWhenSet: "gone" },
     field: "zz_parents.gone",
+  },
+  {
+    create: "create table zz_parents (id text primary key)",
+    declaration: { name: "zz_parents", leaveBehindWhenNaming: "document" },
+    field: "zz_parents.document",
   },
   {
     create: "create table zz_parents (id text primary key, rowid text, gone text)",

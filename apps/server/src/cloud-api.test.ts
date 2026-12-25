@@ -2479,7 +2479,8 @@ it("the production boot connection refuses an import from a different Cloud befo
 });
 
 /** A box holding these imported menus, one Connect away from live sales. A menu was live and online
- * in preparation, at its lower-case name, unless its entry says otherwise. */
+ * in preparation, at its lower-case name, unless its entry says otherwise. They arrive unpublished
+ * here, as when the export left their editions behind. */
 async function importedVenue(
   imported: Record<string, { address?: null; published?: boolean; online?: boolean }>,
 ) {
@@ -2644,6 +2645,17 @@ it("connects with a changed menu once it is published here, and guests get that 
   expect(connected.status).toBe(200);
   expect(connected.body.skippedMenus).toBeUndefined();
   expect(await venue.guests()).toEqual({ lunch: "7.25" });
+});
+
+it("opens a menu that arrived published at its old address, and publishes nothing", async () => {
+  const venue = await importedVenue({ Lunch: {} });
+  await venue.publish("Lunch");
+  expect(await venue.guests()).toEqual({});
+  const connected = await venue.connect();
+  expect(connected.status).toBe(200);
+  expect(connected.body.skippedMenus).toBeUndefined();
+  expect(await venue.guests()).toEqual({ lunch: "5.00" });
+  expect(await venue.published()).toEqual([venue.id("Lunch")]);
 });
 
 it.each([

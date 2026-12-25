@@ -282,10 +282,6 @@ describe("ALL_MODULES configuration transfer contribution", () => {
       "till_sessions",
       "bookings",
       "time_entries",
-      // A published version is the exporting venue's history; the menu is published again.
-      "menu_versions",
-      "menu_releases",
-      "menu_version_images",
     ]) {
       expect(names).not.toContain(forbidden);
     }

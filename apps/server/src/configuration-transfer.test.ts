@@ -56,6 +56,7 @@ import {
   menuStatus,
   menuVersions,
   menuReleases,
+  MENU_DOCUMENT_FORMAT,
   menuDocumentHash,
   previewMenu,
   publishMenu,
@@ -481,7 +482,7 @@ function venue(taxId: string): VenueRequest {
 }
 
 const bundle: ConfigurationBundle = {
-  version: 73,
+  version: 74,
   contentLanguages: null,
   holidayArea: null,
   bankAccount: null,
@@ -2407,8 +2408,8 @@ it("refuses a bundle whose photo still carries alt text and labels, as it refuse
   });
 });
 
-it.each([3, 2])(
-  "leaves format-%s publication behind, so an imported venue's menus arrive unpublished",
+it.each([MENU_DOCUMENT_FORMAT, 2])(
+  "brings a format-%s publication published if it is the current format, and leaves an older one behind",
   async (format) => {
     const photo = await samplePreparedImage({ width: 9 });
     const source = await applyVenue(planVenue(venue("B11223344"), ALL_MODULES), {
@@ -2464,7 +2465,7 @@ it.each([3, 2])(
       versions,
     );
     for (const table of ["menu_versions", "menu_releases", "menu_version_images"])
-      expect(Object.keys(transferred.tables)).not.toContain(table);
+      expect(transferred.tables[table], table).toHaveLength(format === 2 ? 0 : 1);
     await applyVenue(planVenue(venue("B44332211"), ALL_MODULES), {
       db: targetSuite.db,
       modules: ALL_MODULES,
@@ -2475,11 +2476,12 @@ it.each([3, 2])(
         .select({ id: menus.id })
         .from(menus)
         .where(eq(menus.name, "Published menu"));
-      expect((await menuStatus(tx, [menu!.id])).get(menu!.id)).toEqual({
-        state: "unpublished",
-        clashes: 0,
-      });
-      expect(await tx.select().from(menuVersions)).toEqual([]);
+      expect((await menuStatus(tx, [menu!.id])).get(menu!.id)).toEqual(
+        format === 2
+          ? { state: "unpublished", clashes: 0 }
+          : expect.objectContaining({ state: "current", clashes: 0, version: 1 }),
+      );
+      expect(await tx.select().from(menuVersions)).toHaveLength(format === 2 ? 0 : 1);
       // The working menu came across whole, so publishing it on the new venue has something to show.
       expect((await readMenuStructure(tx, menu!.id)).nodes).toHaveLength(1);
     });
@@ -6543,7 +6545,7 @@ it("A725 transfers station and department choices", async () => {
     new Date("2026-10-06T10:00:00Z"),
     versions,
   );
-  expect(exported.version).toBe(73);
+  expect(exported.version).toBe(74);
   expect(exported.tables).not.toHaveProperty("table_service_statuses");
   expect(exported.tables.kitchen_stations!.length).toBeGreaterThan(0);
   for (const station of exported.tables.kitchen_stations!)

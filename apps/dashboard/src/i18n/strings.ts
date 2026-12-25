@@ -3011,6 +3011,7 @@ export const en = {
   "backup.configuration.price_changed":
     "On {menu}, {dish} costs {draft} in the draft and {live} on the live menu.",
   "backup.configuration.request_error": "The configuration export could not be created.",
+  "backup.configuration.too_large": "The configuration export is larger than 64 MB.",
   "backup.status.state": "Backups",
   "backup.run_now": "Back up now",
   "backup.requested": "Backup requested",
@@ -8545,6 +8546,7 @@ export const es: Record<StringKey, string> = {
   "backup.configuration.price_changed":
     "En {menu}, {dish} cuesta {draft} en el borrador y {live} en la carta publicada.",
   "backup.configuration.request_error": "No se pudo crear la exportación de configuración.",
+  "backup.configuration.too_large": "La exportación de la configuración ocupa más de 64 MB.",
   "backup.status.state": "Copias de seguridad",
   "backup.run_now": "Hacer copia ahora",
   "backup.requested": "Copia de seguridad solicitada",

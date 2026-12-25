@@ -30,6 +30,7 @@ import { mountConfigurationExportApi } from "./configuration-export-api.js";
 import { decodeConfigurationBundle, encodeConfigurationBundle } from "./configuration-transfer.js";
 import type { Logger } from "./logger.js";
 import { ALL_MODULES } from "./modules.js";
+import { MAX_CONFIGURATION_UPLOAD_BYTES } from "./setup-archive-upload.js";
 import { writeStreamSettings } from "./stream-host.js";
 
 const encoding = vi.hoisted(() => ({
@@ -38,6 +39,7 @@ const encoding = vi.hoisted(() => ({
   before: undefined as undefined | (() => Promise<void>),
   after: undefined as undefined | (() => void),
   built: undefined as undefined | (() => void),
+  length: undefined as undefined | number,
 }));
 vi.mock("./configuration-transfer.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("./configuration-transfer.js")>();
@@ -58,7 +60,7 @@ vi.mock("./configuration-transfer.js", async (importOriginal) => {
       try {
         const bytes = await actual.encodeConfigurationBundleAsync(...args);
         if (encoding.observe) encoding.order.push("encoded");
-        return bytes;
+        return encoding.length === undefined ? bytes : Buffer.alloc(encoding.length);
       } finally {
         if (turn !== undefined) clearImmediate(turn);
         encoding.after?.();
@@ -326,6 +328,31 @@ describe("configuration export API", () => {
       encoding.before = undefined;
       encoding.after = undefined;
       encoding.built = undefined;
+    }
+  });
+
+  it.each([
+    { size: "exactly at", over: 0, status: 200 },
+    { size: "one byte over", over: 1, status: 413 },
+  ])("answers $status to a file $size setup's upload limit", async ({ over, status }) => {
+    encoding.length = MAX_CONFIGURATION_UPLOAD_BYTES + over;
+    try {
+      const response = await app().request("/management-api/configuration-export", {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie },
+        body: JSON.stringify({ passphrase: "a strong passphrase" }),
+      });
+      expect(response.status).toBe(status);
+      if (over === 0)
+        expect((await response.arrayBuffer()).byteLength).toBe(MAX_CONFIGURATION_UPLOAD_BYTES);
+      else {
+        expect(response.headers.get("content-disposition")).toBeNull();
+        expect(await response.json()).toEqual({
+          error: { code: "configuration_export.too_large", params: {} },
+        });
+      }
+    } finally {
+      encoding.length = undefined;
     }
   });
 

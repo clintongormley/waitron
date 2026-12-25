@@ -179,6 +179,9 @@ const catalanReadme: ReadmeWords = {
       holds:
         "les edicions que vas publicar o programar i les cancel·lacions que consten al teu nom, amb l’identificador i el nom actual de la carta, el número d’edició, l’acció (created inclou la publicació, la programació i els canvis en una carta publicada) i l’hora de creació original o la de cancel·lació. Un canvi en la carta publicada pot deixar una edició programada cancel·lada a nom de qui va fer el canvi. L’edició que la substitueix té un número nou i conserva l’autoria i l’hora originals.",
       use: "Serveix per saber qui va publicar, programar o cancel·lar una edició de la carta.",
+      sentTo: [
+        `${CONFIG_EXPORT}, al teu nom, les edicions que vas publicar i continuen a la venda i les que vas programar i continuen pendents, també després que te’n vagis.`,
+      ],
     },
     "bookings-created.json": {
       holds: "l’identificador de cada reserva que vas crear i quan la vas crear.",
@@ -364,6 +367,9 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
         holds:
           "the editions you published or scheduled and the cancellations recorded under your name, with the menu ID, today’s menu name, the edition number, the action (created covers publishing, scheduling and edits to a live menu) and the time of the original creation or the cancellation. A live edit can cancel a scheduled edition under the editor’s name. Its replacement has a new edition number and keeps the original author and time.",
         use: "Used to track who published, scheduled or cancelled a menu edition.",
+        sentTo: [
+          "A manager or admin can download a configuration export that holds, under your name, the editions you published that are on sale and those you scheduled that are still waiting, including after you leave.",
+        ],
       },
       "bookings-created.json": {
         holds: "the ID of each booking you created and when you created it.",
@@ -550,6 +556,9 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
         holds:
           "las ediciones que publicaste o programaste y las cancelaciones que constan a tu nombre, con el identificador y el nombre actual de la carta, el número de edición, la acción (created abarca la publicación, la programación y los cambios en una carta publicada) y la hora de creación original o la de cancelación. Un cambio en la carta publicada puede dejar una edición programada cancelada a nombre de quien hizo el cambio. La edición que la sustituye tiene un número nuevo y conserva la autoría y la hora originales.",
         use: "Se usa para saber quién publicó, programó o canceló una edición de la carta.",
+        sentTo: [
+          "Un encargado o un administrador puede descargar una exportación de la configuración que contiene, a tu nombre, las ediciones que publicaste y siguen a la venta y las que programaste y siguen pendientes, también después de que te vayas.",
+        ],
       },
       "bookings-created.json": {
         holds: "el identificador de cada reserva que creaste y cuándo la creaste.",
@@ -719,6 +728,9 @@ export const PERSONAL_DATA_README_WORDS: Record<OutputLanguage, ReadmeWords> = {
         holds:
           "les edicions que vas publicar o programar i les cancel·lacions que consten al teu nom, amb l’identificador i el nom actual de la carta, el número d’edició, l’acció (created inclou la publicació, la programació i els canvis en una carta publicada) i l’hora de creació original o la de cancel·lació. Un canvi en la carta publicada pot deixar una edició programada cancel·lada a nom de qui va fer el canvi. L’edició que la substituïx té un número nou i conserva l’autoria i l’hora originals.",
         use: "Servix per a saber qui va publicar, programar o cancel·lar una edició de la carta.",
+        sentTo: [
+          `${CONFIG_EXPORT}, al teu nom, les edicions que vas publicar i continuen a la venda i les que vas programar i continuen pendents, també després que te’n vages.`,
+        ],
       },
       "bookings-created.json": {
         ...ca["bookings-created.json"]!,

@@ -130,6 +130,41 @@ it.each(["ca-ES", "ca-ES-valencia", "gl-ES"] as const)(
   },
 );
 
+it.each([
+  [
+    "en",
+    "A manager or admin can download a configuration export that holds, under your name, the editions you published that are on sale and those you scheduled that are still waiting, including after you leave.",
+  ],
+  [
+    "es",
+    "Un encargado o un administrador puede descargar una exportación de la configuración que contiene, a tu nombre, las ediciones que publicaste y siguen a la venta y las que programaste y siguen pendientes, también después de que te vayas.",
+  ],
+  [
+    "ca-ES",
+    "Un encarregat o un administrador pot descarregar una exportació de la configuració que conté, al teu nom, les edicions que vas publicar i continuen a la venda i les que vas programar i continuen pendents, també després que te’n vagis.",
+  ],
+  [
+    "ca-ES-valencia",
+    "Un encarregat o un administrador pot descarregar una exportació de la configuració que conté, al teu nom, les edicions que vas publicar i continuen a la venda i les que vas programar i continuen pendents, també després que te’n vages.",
+  ],
+  [
+    "gl-ES",
+    "Un responsable ou administrador pode descargar unha exportación da configuración coas edicións ao teu nome que seguen á venda ou programadas, mesmo despois de que deixes de traballar no local.",
+  ],
+] as const)(
+  "says in %s that a configuration export holds the person's editions",
+  (language, line) => {
+    const readme = personalDataReadme({
+      language,
+      venue: "Example Bar",
+      person: "Ana",
+      date: "2026-12-25",
+      files: ["menu-publications.json"],
+    });
+    expect(readme.split("\n")).toContain(`- ${line}`);
+  },
+);
+
 it("writes the Valencian README in Valencian forms throughout", () => {
   const files = Object.keys(PERSONAL_DATA_README_WORDS["ca-ES-valencia"].files);
   const readme = personalDataReadme({

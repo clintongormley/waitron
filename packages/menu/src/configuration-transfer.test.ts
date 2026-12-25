@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { menuFontBytes, menuFontHash, menuFontName } from "../test/customer-menu-font.js";
+import type { MenuDocument } from "@waitron/shared";
 import { validateMenuConfiguration } from "./configuration-transfer.js";
+import { MENU_DOCUMENT_FORMAT, menuDocumentHash } from "./menu-document.js";
 
 /** The root and Home section a save gives every menu (`createMenuShell`). */
 function menuShells(menuIds: readonly string[]): Record<string, unknown>[] {
@@ -901,3 +903,81 @@ it.each(["{", JSON.stringify({ paper: "letter" })])(
     );
   },
 );
+
+describe("validateMenuConfiguration: published editions", () => {
+  const photo = `${"a".repeat(64)}.jpg`;
+  const other = `${"b".repeat(64)}.jpg`;
+  const section = (image: string): MenuDocument["root"]["members"][number] => ({
+    kind: "section",
+    sectionId: image,
+    internalName: "Desserts",
+    names: {},
+    image,
+    color: null,
+    members: [],
+  });
+  const document: MenuDocument = {
+    format: MENU_DOCUMENT_FORMAT,
+    menuNames: {},
+    menuId: "lunch",
+    menuName: "Lunch",
+    root: { members: [section(other), section(photo)] },
+    offers: {},
+    home: { shortcuts: [], order: "menu_first" },
+  };
+  const edition = (of: MenuDocument) => ({
+    id: "first",
+    menu_id: "lunch",
+    document: JSON.stringify(of),
+    content_hash: menuDocumentHash(of),
+  });
+  const photoRows = (...filenames: string[]) =>
+    filenames.map((filename) => ({ version_id: "first", filename }));
+  const withoutOffers = { ...document, offers: undefined } as unknown as MenuDocument;
+  const refusedFor = (field: string) =>
+    expect.objectContaining({ code: "setup.request_invalid", params: { field } });
+
+  it("accepts an unchanged edition of its own menu holding the photos its document names", () => {
+    expect(() =>
+      validateMenuConfiguration({
+        menu_versions: [
+          edition(document),
+          { ...edition({ ...document, root: { members: [] } }), id: "second" },
+        ],
+        menu_version_images: photoRows(other, photo),
+      }),
+    ).not.toThrow();
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ["with no document", {}],
+    ["whose document is not JSON", { ...edition(document), document: "{" }],
+    ["whose document is null", { ...edition(document), document: "null" }],
+    ["whose document has no offers", edition(withoutOffers)],
+    ["in another format", edition({ ...document, format: 8 as never })],
+    ["naming another menu", edition({ ...document, menuId: "dinner" })],
+    [
+      "changed since",
+      { ...edition(document), document: edition({ ...document, menuName: "Brunch" }).document },
+    ],
+  ])("refuses an edition %s", (_what, row) => {
+    expect(() =>
+      validateMenuConfiguration({
+        menu_versions: [row],
+        menu_version_images: photoRows(photo, other),
+      }),
+    ).toThrowError(refusedFor("menu_versions.document"));
+  });
+
+  it.each<[string, Record<string, unknown>[] | undefined]>([
+    ["no photo rows", undefined],
+    ["a photo row missing", photoRows(photo)],
+    ["an extra photo row", photoRows(photo, other, `${"c".repeat(64)}.jpg`)],
+    ["another photo's row", photoRows(photo, `${"c".repeat(64)}.jpg`)],
+    ["its row under another edition", [...photoRows(photo), { version_id: "x", filename: other }]],
+  ])("refuses an edition with %s", (_what, rows) => {
+    expect(() =>
+      validateMenuConfiguration({ menu_versions: [edition(document)], menu_version_images: rows! }),
+    ).toThrowError(refusedFor("menu_version_images.filename"));
+  });
+});

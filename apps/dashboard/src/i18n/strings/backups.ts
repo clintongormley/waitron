@@ -16,6 +16,7 @@ export const catalanBackups = {
   "backup.configuration.price_changed":
     "A {menu}, {dish} costa {draft} a l’esborrany i {live} a la carta publicada.",
   "backup.configuration.request_error": "No s’ha pogut crear l’exportació de la configuració.",
+  "backup.configuration.too_large": "L’exportació de la configuració ocupa més de 64 MB.",
   "backup.status.state": "Còpies de seguretat",
   "backup.run_now": "Fes una còpia ara",
   "backup.requested": "Còpia de seguretat sol·licitada",

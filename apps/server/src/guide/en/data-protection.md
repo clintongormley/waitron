@@ -428,7 +428,7 @@ own, can also make scheduled backups, and can export your setup to start another
   including former staff, in the configuration export.
 - What data: the continuous copy and each scheduled backup hold the whole database. The configuration
   export holds every person on the staff list with their name, email, telephone, role and status,
-  and their employment records with pay rate and availability. It also holds the business’s bank account, if you have entered one. It never holds a PIN, password,
+  and their employment records with pay rate and availability. It also holds the business’s bank account, if you have entered one. It says who published each menu version on sale, who scheduled each one still waiting, and when. It never holds a PIN, password,
   passkey, two-factor secret, recovery code or Google link.
 - Who receives it: your backup storage provider, the provider of any other off-box storage you send
   scheduled backups to, and Waitron Cloud if you keep copies there; whoever you give a configuration export file to. Scheduled backups saved to
@@ -590,7 +590,7 @@ To replace the master key, choose **Make a new master key**; restoring an older 
 
 **A leaked configuration export.** The file holds every person on your staff list, former staff
 included, with their name, email, telephone, role and status, and their employment records with
-pay rate and availability. It also holds the business’s bank account, if you have entered one. It never holds a PIN, password, passkey, two-factor secret, recovery
+pay rate and availability. It also holds the business’s bank account, if you have entered one. It says who published each menu version on sale, who scheduled each one still waiting, and when. It never holds a PIN, password, passkey, two-factor secret, recovery
 code or Google link. It is
 encrypted under the passphrase chosen when it was downloaded, which has at least 12 characters, so
 how exposed the data is depends on how strong that passphrase was and whether it leaked too. No

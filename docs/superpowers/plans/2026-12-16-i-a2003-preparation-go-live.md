@@ -32,6 +32,9 @@ Claude reviewed the plan. On 16 Dec at 15:19 the watcher cleared it with single-
   **2026-12-23 (A2271):** a menu already published on the Live box keeps that version. Waitron
   publishes only a menu unchanged since import with nothing scheduled. A menu that was online and was
   deleted, or whose address was changed, on the Live box is named after the switch, not reopened.
+
+  **2026-12-25 (A2370):** a menu published in Prepare normally arrives published, so connecting no
+  longer publishes it. If it was online, connecting reopens its address.
 - [ ] In `cloud-client.test.ts` with `apps/server/test/cloud-fixture.ts`, check missing keys or mismatched origin/node send nothing. Preserve attempts without fallback on placement or binding 409 (`cloud.binding_conflict`) and 503 (`cloud.unavailable`). Recover lost completion through status after restart. Retry completion only while awaiting local confirmation. Only **Start again** after checking status rotates keys for fresh approval.
 
 ## Paired local check after both PRs · Estimate 100–150 rehearsal lines

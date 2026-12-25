@@ -114,9 +114,9 @@ the 2026-09-30 folders design; what remains:
   `withTransaction`, the venue's write lock. Measured about 21 ms median for 4 menus and 300
   dishes on a dev laptop. The figure for the box is unknown. At phone width the list keeps a
   fixed room for the row menu. The configuration import
-  (`apps/server/src/configuration-transfer.ts`, inside provisioning's `beforeCommit`) deletes every
-  `menus` row, so a provisioning or demo-seed path that publishes a menu BEFORE the import runs
-  fails the import's commit on the append-only `menu_versions` → `menus` key.
+  (`apps/server/src/configuration-transfer.ts`, inside provisioning's `beforeCommit`) empties
+  `menu_versions` and `menus`, so a provisioning or demo-seed path that publishes a menu BEFORE the
+  import runs fails the import: `menu_versions` is append-only.
   `apps/dashboard/src/widgets/variant-form.test.ts` failed once in a local dashboard coverage run.
   The failed case was not recorded. The Escape case's intermittent failure was fixed (A220f,
   #1075). Whether it was this one is unknown.
