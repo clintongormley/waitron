@@ -581,33 +581,33 @@ BEGIN
     JOIN tenders t ON t.id = r.tender_id AND t.sale_id = s.id
     JOIN bill_payments b ON b.id = t.bill_payment_id AND b.working_order_id = c.order_id
     WHERE new.authorized_by IS NULL AND s.id = new.corrects_sale_id AND s.source = 'customer'
-      AND s.corrects_sale_id IS NULL AND s.counterparty_tax_id IS NULL AND s.total = -new.total
+      AND s.corrects_sale_id IS NULL AND s.counterparty_tax_id IS NULL
       AND new.correction_reason = 'article_80'
       AND new.fiscal_state = 'recorded'
       AND EXISTS (SELECT 1 FROM invoice_series WHERE id = new.series_id AND node_id = new.node_id AND purpose = 'corrective')
       AND NOT EXISTS (SELECT 1 FROM sale_voids WHERE sale_id = s.id)
-      AND (SELECT count(*) FROM json_each(new.vat_breakdown) x
-           WHERE round((x.value ->> 'base') * 100) <> 0 OR round((x.value ->> 'tax') * 100) <> 0)
-        = (SELECT count(*) FROM json_each(s.vat_breakdown) x
-           WHERE round((x.value ->> 'base') * 100) <> 0 OR round((x.value ->> 'tax') * 100) <> 0)
-      AND NOT EXISTS (SELECT 1 FROM json_each(s.vat_breakdown) o
-        WHERE (round((o.value ->> 'base') * 100) <> 0 OR round((o.value ->> 'tax') * 100) <> 0)
-        AND NOT EXISTS (
-        SELECT 1 FROM json_each(new.vat_breakdown) n
-        WHERE n.value ->> 'rate' = o.value ->> 'rate'
-          AND round((n.value ->> 'base') * 100) = -round((o.value ->> 'base') * 100)
-          AND round((n.value ->> 'tax') * 100) = -round((o.value ->> 'tax') * 100)))
+      -- With every earlier correction, the receipt ends at zero in total and at each rate.
+      AND new.total + (SELECT sum(total) FROM sales WHERE id = s.id OR corrects_sale_id = s.id) = 0
+      AND NOT EXISTS (
+        SELECT 1 FROM (
+          SELECT vat_breakdown AS vat FROM sales WHERE id = s.id OR corrects_sale_id = s.id
+          UNION ALL SELECT new.vat_breakdown) v, json_each(v.vat) x
+        GROUP BY x.value ->> 'rate'
+        HAVING sum(round((x.value ->> 'base') * 100)) <> 0 OR sum(round((x.value ->> 'tax') * 100)) <> 0)
+      AND (SELECT count(*) = count(DISTINCT x.value ->> 'rate') FROM json_each(new.vat_breakdown) x)
       AND c.cancelled_at IS NOT NULL AND c.released_at IS NULL
-      AND i.source = 'customer' AND i.state = 'open' AND i.gross = s.total
+      AND i.source = 'customer' AND i.state = 'open' AND i.gross = -new.total
       AND r.sale_id = s.id AND r.source = 'customer' AND r.state = 'completed'
-      AND r.created_at = c.cancelled_at AND r.applied_amount = s.total
+      AND r.created_at = c.cancelled_at AND r.applied_amount = -new.total
       AND t.method = 'card' AND t.amount = s.total AND t.tip_amount = 0
       AND b.source = 'customer' AND b.method = 'card' AND b.state = 'received'
       AND NOT EXISTS (SELECT 1 FROM invoice_correction_refunds
                       WHERE invoice_correction_id = i.id AND tender_refund_id <> r.id)
       AND NOT EXISTS (SELECT 1 FROM tenders WHERE sale_id = s.id AND id <> t.id)
-      AND NOT EXISTS (SELECT 1 FROM refunds WHERE sale_id = s.id AND id <> r.id AND state <> 'failed')
-      AND NOT EXISTS (SELECT 1 FROM sales WHERE corrects_sale_id = s.id OR credits_sale_id = s.id)
+      AND NOT EXISTS (SELECT 1 FROM refunds WHERE sale_id = s.id AND state = 'pending')
+      AND (SELECT sum(applied_amount) FROM refunds WHERE sale_id = s.id AND state = 'completed') = s.total
+      AND NOT EXISTS (SELECT 1 FROM sales WHERE credits_sale_id = s.id
+                      OR (corrects_sale_id = s.id AND replaces_original = 1))
   );
 END;
 --> statement-breakpoint

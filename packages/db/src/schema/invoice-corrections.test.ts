@@ -32,6 +32,48 @@ const GHOST = "bbbbbbbb-0000-4000-8000-0000000000ff";
 const CUSTOMER_GUARD = "customer correction requires a matching cancelled collection and refund";
 const GUARD = "invoice correction cannot make that change";
 
+const vat = (...rows: [rate: string, base: string, tax: string][]) =>
+  rows.map(([rate, base, tax]) => ({ rate, base, tax }));
+const WHOLE_VAT = vat(["10.00", "-5.45", "-0.55"], ["21.00", "-3.31", "-0.69"]);
+
+// A 10.00 receipt at two rates. 2.00 went back earlier, and the guest's cancellation returns 8.00.
+const AFTER_PART_REFUND = {
+  returned: 200,
+  corrected: 200,
+  correctedVat: vat(["10.00", "-1.82", "-0.18"]),
+  replaced: false,
+  failed: 0,
+  pending: 0,
+  refund: 800,
+  gross: 800,
+  total: 800,
+  vat: vat(["10.00", "-3.63", "-0.37"], ["21.00", "-3.31", "-0.69"]),
+};
+const WHOLE = { refund: 1000, gross: 1000, total: 1000, vat: WHOLE_VAT };
+const EARLIER: Record<string, Partial<typeof AFTER_PART_REFUND>> = {
+  "earlier part correction": {},
+  "earlier part correction and a failed refund": { failed: 300 },
+  "earlier correction without its refund": { returned: 0 },
+  "earlier refund without its correction": { corrected: 0 },
+  "earlier refund larger than its correction": { returned: 300, refund: 700 },
+  "more than is left": WHOLE,
+  "VAT left at one rate": {
+    vat: vat(["10.00", "-5.45", "-0.55"], ["21.00", "-1.65", "-0.35"]),
+  },
+  "total unlike its VAT": { returned: 300, refund: 700, gross: 700, total: 700 },
+  "a rate in two rows": {
+    vat: vat(["10.00", "-3.00", "-0.30"], ["10.00", "-0.63", "-0.07"], ["21.00", "-3.31", "-0.69"]),
+  },
+  "another refund pending": { pending: 100 },
+  "earlier replacement": {
+    ...WHOLE,
+    returned: 0,
+    corrected: 1000,
+    correctedVat: WHOLE_VAT,
+    replaced: true,
+  },
+};
+
 describe("invoice_corrections and invoice_correction_refunds", () => {
   const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
   let db: Database;
@@ -171,12 +213,14 @@ describe("invoice_corrections and invoice_correction_refunds", () => {
     "other tender",
     "extra linked refund",
     "different cancellation time",
+    ...Object.keys(EARLIER),
   ])(
     "checks a customer corrective against its cancellation and card refund: %s",
     async (scenario) => {
       const handover = ["handed over", "took filing back", "another box handed over"].includes(
         scenario,
       );
+      const part = EARLIER[scenario] && { ...AFTER_PART_REFUND, ...EARLIER[scenario] };
       const order = await seedWorkingOrder(db);
       await db.insert(collectionSchedule).values({
         orderId: order.id,
@@ -194,10 +238,12 @@ describe("invoice_corrections and invoice_correction_refunds", () => {
         ...base!,
         source: scenario === "staff sale" ? ("device" as const) : ("customer" as const),
         deviceId: scenario === "staff sale" ? deviceId : null,
-        vatBreakdown: [
-          { rate: "10.00", base: "9.09", tax: "0.91" },
-          ...(scenario === "free side" ? [{ rate: "4.00", base: "0.00", tax: "0.00" }] : []),
-        ],
+        vatBreakdown: part
+          ? vat(["10.00", "5.45", "0.55"], ["21.00", "3.31", "0.69"])
+          : [
+              { rate: "10.00", base: "9.09", tax: "0.91" },
+              ...(scenario === "free side" ? [{ rate: "4.00", base: "0.00", tax: "0.00" }] : []),
+            ],
         id: randomUUID(),
         invoiceNumber: 3,
         workingOrderId: order.id,
@@ -233,7 +279,7 @@ describe("invoice_corrections and invoice_correction_refunds", () => {
       const [request] = await open({
         ...(scenario === "staff request" ? {} : guest),
         originalSaleId: sale.id,
-        gross: scenario === "wrong gross" ? 999 : 1000,
+        gross: part?.gross ?? (scenario === "wrong gross" ? 999 : 1000),
       });
       const [other] = await db.select().from(tenders).where(eq(tenders.saleId, originalSaleId));
       const pending = scenario === "pending";
@@ -246,7 +292,7 @@ describe("invoice_corrections and invoice_correction_refunds", () => {
           tenderId: scenario === "other tender" ? other!.id : card!.id,
           submissionId: randomUUID(),
           fingerprint: "full",
-          appliedAmount: scenario === "short" ? 999 : 1000,
+          appliedAmount: part?.refund ?? (scenario === "short" ? 999 : 1000),
           reason: "Cancelled",
           method: "card",
           provider: "stripe",
@@ -281,6 +327,45 @@ describe("invoice_corrections and invoice_correction_refunds", () => {
         await db
           .insert(refunds)
           .values({ ...refund!, id: randomUUID(), submissionId: randomUUID() });
+      if (part) {
+        for (const state of ["completed", "failed", "pending"] as const) {
+          const appliedAmount = state === "completed" ? part.returned : part[state];
+          if (appliedAmount === 0) continue;
+          await db.insert(refunds).values({
+            ...refund!,
+            id: randomUUID(),
+            submissionId: randomUUID(),
+            source: "device",
+            deviceId,
+            requestedBy: refunder,
+            authorizedBy: refunder,
+            appliedAmount,
+            state,
+            completedAt: state === "completed" ? AT : null,
+            failedAt: state === "failed" ? AT : null,
+          });
+        }
+        const correction = {
+          ...base!,
+          id: randomUUID(),
+          invoiceNumber: 4,
+          correctsSaleId: sale.id,
+          correctionReason: "article_80" as const,
+          total: -part.corrected,
+          vatBreakdown: part.correctedVat,
+        };
+        if (part.corrected > 0) await db.insert(sales).values(correction);
+        if (part.replaced)
+          await db.insert(sales).values({
+            ...correction,
+            id: randomUUID(),
+            invoiceNumber: 5,
+            correctionReason: "other",
+            replacesOriginal: true,
+            total: sale.total,
+            vatBreakdown: sale.vatBreakdown,
+          });
+      }
       const [series] = await db
         .insert(invoiceSeries)
         .values({ nodeId, code: "CR", purpose: "corrective" })
@@ -301,7 +386,8 @@ describe("invoice_corrections and invoice_correction_refunds", () => {
             authorizedBy: scenario === "staff approver" ? refunder : null,
             correctionReason: scenario === "wrong reason" ? "other" : "article_80",
             vatBreakdown:
-              scenario === "wrong VAT"
+              part?.vat ??
+              (scenario === "wrong VAT"
                 ? [{ rate: "4.00", base: "-9.62", tax: "-0.38" }]
                 : scenario === "empty VAT"
                   ? []
@@ -314,8 +400,8 @@ describe("invoice_corrections and invoice_correction_refunds", () => {
                       ...(scenario === "duplicate rate"
                         ? [{ rate: "10.00", base: "-9.09", tax: "-0.91" }]
                         : []),
-                    ],
-            total: scenario === "wrong total" ? -999 : -1000,
+                    ]),
+            total: part ? -part.total : scenario === "wrong total" ? -999 : -1000,
           })
           .returning();
       if (handover) {
@@ -342,6 +428,8 @@ describe("invoice_corrections and invoice_correction_refunds", () => {
           return;
         }
       }
+      if (scenario.startsWith("earlier part correction"))
+        expect(await issue(4)).toMatchObject([{ correctsSaleId: sale.id, total: -800 }]);
       if (scenario === "matched" || scenario === "free side") {
         await db.insert(saleSettlements).values({ saleId: sale.id, settledAt: AT });
         const [corrective] = await issue(4);
