@@ -11,6 +11,9 @@ export const STATUS_READ_TIMEOUT_MS = 30_000;
  * null times: unhealthy, not absent. `readErrorCode` is the read's code, never its message.
  * `lastBackupStartedAt` is when that backup's run began, before its copy was taken: a change made
  * before it is in that backup, a later one may not be.
+ * `awaitingFirst`: the place was read and is empty, and a backup is running or the first planned one
+ * is not due yet. `keyRefused`: the storage refused the access key at the last backup there.
+ * `cloudElsewhere`: the restaurant went live on another box, so this one cannot connect again.
  */
 export type DestinationStatus = {
   id: string;
@@ -19,6 +22,9 @@ export type DestinationStatus = {
   ageSeconds: number | null;
   stale: boolean;
   readErrorCode: string | null;
+  awaitingFirst?: true;
+  keyRefused?: true;
+  cloudElsewhere?: true;
 };
 
 /** `loadErrorCode`: the stored settings could not be used, so nothing is configured. */

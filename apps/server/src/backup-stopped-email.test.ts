@@ -52,6 +52,7 @@ let stream: HostStreamView;
 let running: boolean;
 let statusReads: number;
 let duringStatusRead: () => void;
+let awaitingFirst: boolean;
 let readSpare: NonNullable<BackupReads["readSpare"]>;
 let isOverdue: (stored: number) => boolean | Promise<boolean>;
 let outcomes: BackupOutcomeHolder;
@@ -162,6 +163,7 @@ async function start(): Promise<void> {
                 ageSeconds: null,
                 stale: !at || (await isOverdue(Date.parse(at))),
                 readErrorCode: null,
+                ...(awaitingFirst ? { awaitingFirst } : {}),
               };
             }),
           ),
@@ -223,6 +225,7 @@ beforeEach(async () => {
   stream = OFF;
   statusReads = 0;
   duringStatusRead = () => {};
+  awaitingFirst = false;
   readSpare = async () => null;
   isOverdue = (stored) => now.getTime() - stored > BACKUP_STALE_AFTER_MS;
   primary = true;
@@ -414,6 +417,15 @@ describe("when a backup has stopped", () => {
     expect(sent[0]!.text).toBe(
       `Not working:\n\nOff-box storage: failing since at least 21 Dec 2026.${LINK}`,
     );
+  });
+
+  it("a place waiting for its first backup is still counted as before", async () => {
+    awaitingFirst = true;
+    await run({ bucket: "fails" });
+    await on(2 * DAY - 2 * 60_000);
+    expect(sent).toEqual([]);
+    await on(HOUR);
+    expect(subjects()).toEqual([STOPPED]);
   });
 
   it("does not count a run stopped by a change of settings", async () => {

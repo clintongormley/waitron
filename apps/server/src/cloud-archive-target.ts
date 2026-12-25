@@ -50,6 +50,8 @@ type CloudArchiveOutcome = { stored: boolean; errorCode: string | null };
 export interface CloudArchiveTarget {
   readonly id: "cloud";
   readCaptureState?(): Promise<{ storedAt: number | null; pending: boolean } | undefined>;
+  /** The last stored time this box's file holds, whether or not Cloud is still connected. */
+  readLastStoredAt?(): Promise<number | null>;
   roomNeeded(plaintextBytes: number): Promise<number>;
   store(input: CloudArchiveInput): Promise<CloudArchiveOutcome>;
 }
@@ -159,6 +161,11 @@ export function cloudArchiveAvailable(status: CloudConnectionStatus | undefined)
   );
 }
 
+/** Whether this box has no Cloud connection left, as opposed to a Cloud it cannot reach. */
+export function cloudDisconnected(status: CloudConnectionStatus | undefined): boolean {
+  return status?.state === "not_connected" || status?.installation?.state === "revoked";
+}
+
 export function createCloudArchiveTarget(deps: CloudArchiveDeps): CloudArchiveTarget {
   const dir = join(deps.stateDir, CLOUD_SNAPSHOTS_DIR);
   const file = join(dir, "archive.enc");
@@ -179,6 +186,9 @@ export function createCloudArchiveTarget(deps: CloudArchiveDeps): CloudArchiveTa
       )
         return;
       return { storedAt: saved.storedAt ?? null, pending: saved.pending !== undefined };
+    },
+    async readLastStoredAt() {
+      return (await readState(dir))?.storedAt ?? null;
     },
     async roomNeeded(plaintextBytes) {
       if (plaintextBytes > MAX_CLOUD_EXPANDED_BYTES) return 0;

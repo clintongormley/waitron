@@ -27,6 +27,12 @@ export type BackupDestinationStatus = {
   stale: boolean;
   /** Why this destination could not be listed; it then reads stale with null times. */
   readErrorCode: string | null;
+  /** The place is empty, and a backup is running or the first planned one is not due yet. */
+  awaitingFirst?: true;
+  /** The storage refused the access key at the last backup there. */
+  keyRefused?: true;
+  /** The restaurant went live on another box, so this one cannot connect to Cloud again. */
+  cloudElsewhere?: true;
   /** This destination stored an archive since the running backup config was applied. */
   storedUnderCurrentKey: boolean;
   uploadErrorCode: string | null;

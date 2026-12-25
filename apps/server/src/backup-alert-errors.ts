@@ -10,6 +10,9 @@ declare module "@waitron/shared" {
     /** A backup destination's most recent attempt failed. `destination` is the backend id (never a
      * secret). Built as data by the backups alert source, never thrown. */
     "backup.destination_failed": { destination: string };
+    /** The settings store backups in Waitron Cloud and this box has no Cloud connection left. Shown as
+     * the place's `readErrorCode` (`backup-status.ts`), never thrown. */
+    "backup.cloud_disconnected": Record<string, never>;
     /** The most recent backup run stopped before reaching any destination; `errorCode` is the code
      * it threw, `unknown` for an error that is not an AppError. `spaceLow` is set only when
      * `errorCode` is `backup.staging_space_low`; `neededBytes` and `availableBytes` only then too,

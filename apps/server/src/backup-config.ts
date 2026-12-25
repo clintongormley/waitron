@@ -3,6 +3,7 @@ import { codeOf } from "@waitron/server-kit";
 import { AppError, isAppError, isCalendarDate, readVariable } from "@waitron/shared";
 import { type ArchiveSettings } from "./archive-settings.js";
 import {
+  attachRecordMeta,
   recordMetaOf,
   safeLoadDetail,
   type ArchiveRecordMeta,
@@ -226,7 +227,9 @@ export async function loadBackupSettings(
     } else {
       ({ meta, settings: sealed } = await input.readSealedWithMeta());
     }
-    return resolveBackupConfig({ env, sealed });
+    const config = resolveBackupConfig({ env, sealed });
+    attachRecordMeta(config, meta);
+    return config;
   } catch (error) {
     // A failure after a clean read names the record that read; a failing read carries its own.
     meta ??= recordMetaOf(error);
