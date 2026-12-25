@@ -418,6 +418,25 @@ describe("Finish with a dish never served", () => {
     expect(await bills.integrityIssues()).toEqual([]);
   });
 
+  it("reopens a bill until its last payment on account is refunded too", async () => {
+    const pays = ["own cash 7.80", "own cash 18.90", "cash 2.20"];
+    const { billId } = await paidTable(pays, []);
+    for (const [name, amount, from] of [
+      [BREAD, "2.20", pays[2]],
+      [PAELLA, "18.90", pays[1]],
+      [CROQUETTES, "7.80", pays[0]],
+    ] as const) {
+      ok(await reopenInPlace(venue(), billId));
+      ok(await steps.discountDish(billId, name, amount));
+      await press(billId, pays, `cash: ${amount} of ${from}`);
+      expect(await statusOf(venue(), billId)).toBe("settled");
+    }
+    expect(await reopenInPlace(venue(), billId)).toMatchObject({
+      status: 409,
+      json: { code: "bill.closed_at_zero" },
+    });
+  });
+
   it("never offers a booking's payment", async () => {
     const pays = ["booking", "own cash 30.00", "cash 20.00"];
     const { billId, partyId } = await bookedTable("Salad bowl", "5", "50.00", pays, 3);
