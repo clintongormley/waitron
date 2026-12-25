@@ -67,7 +67,7 @@ export async function cancelPermission(
   return (await hasCorrective(tx, invoice)) ? "sale.rectify" : "sale.void";
 }
 
-export async function hasCorrective(tx: Transaction, invoice: { id: string }) {
+async function hasCorrective(tx: Transaction, invoice: { id: string }) {
   const [corrective] = await tx
     .select({ id: sales.id })
     .from(sales)

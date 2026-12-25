@@ -3901,7 +3901,9 @@ BEGIN
           UNION ALL SELECT new.vat_breakdown) v, json_each(v.vat) x
         GROUP BY x.value ->> 'rate'
         HAVING sum(round((x.value ->> 'base') * 100)) <> 0 OR sum(round((x.value ->> 'tax') * 100)) <> 0)
-      AND (SELECT count(*) = count(DISTINCT x.value ->> 'rate') FROM json_each(new.vat_breakdown) x)
+      AND (SELECT count(*) = count(DISTINCT x.value ->> 'rate')
+             AND count(*) = count(x.value ->> 'base') AND count(*) = count(x.value ->> 'tax')
+           FROM json_each(new.vat_breakdown) x)
       AND c.cancelled_at IS NOT NULL AND c.released_at IS NULL
       AND i.source = 'customer' AND i.state = 'open' AND i.gross = -new.total
       AND r.sale_id = s.id AND r.source = 'customer' AND r.state = 'completed'

@@ -35,6 +35,7 @@ const GUARD = "invoice correction cannot make that change";
 const vat = (...rows: [rate: string, base: string, tax: string][]) =>
   rows.map(([rate, base, tax]) => ({ rate, base, tax }));
 const WHOLE_VAT = vat(["10.00", "-5.45", "-0.55"], ["21.00", "-3.31", "-0.69"]);
+const REST_VAT = vat(["10.00", "-3.63", "-0.37"], ["21.00", "-3.31", "-0.69"]);
 
 // A 10.00 receipt at two rates. 2.00 went back earlier, and the guest's cancellation returns 8.00.
 const AFTER_PART_REFUND = {
@@ -47,7 +48,7 @@ const AFTER_PART_REFUND = {
   refund: 800,
   gross: 800,
   total: 800,
-  vat: vat(["10.00", "-3.63", "-0.37"], ["21.00", "-3.31", "-0.69"]),
+  vat: REST_VAT as Partial<(typeof REST_VAT)[number]>[],
 };
 const WHOLE = { refund: 1000, gross: 1000, total: 1000, vat: WHOLE_VAT };
 const EARLIER: Record<string, Partial<typeof AFTER_PART_REFUND>> = {
@@ -64,6 +65,8 @@ const EARLIER: Record<string, Partial<typeof AFTER_PART_REFUND>> = {
   "a rate in two rows": {
     vat: vat(["10.00", "-3.00", "-0.30"], ["10.00", "-0.63", "-0.07"], ["21.00", "-3.31", "-0.69"]),
   },
+  "a zero rate without its tax": { vat: [...REST_VAT, { rate: "0.00", base: "0.00" }] },
+  "a zero rate without its base": { vat: [...REST_VAT, { rate: "0.00", tax: "0.00" }] },
   "another refund pending": { pending: 100 },
   "earlier replacement": {
     ...WHOLE,
@@ -386,7 +389,7 @@ describe("invoice_corrections and invoice_correction_refunds", () => {
             authorizedBy: scenario === "staff approver" ? refunder : null,
             correctionReason: scenario === "wrong reason" ? "other" : "article_80",
             vatBreakdown:
-              part?.vat ??
+              (part?.vat as typeof REST_VAT | undefined) ??
               (scenario === "wrong VAT"
                 ? [{ rate: "4.00", base: "-9.62", tax: "-0.38" }]
                 : scenario === "empty VAT"

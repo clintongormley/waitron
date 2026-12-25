@@ -893,6 +893,15 @@ it("refuses cash once SumUp has shown the cancelled order's payment returned", a
   expect(await db.select().from(refunds).where(eq(refunds.sendCount, 1))).toMatchObject([
     { state: "failed", providerStatus: null },
   ]);
+
+  vi.spyOn(SumUpCloudProvider.prototype, "existingRefundRefs").mockRejectedValueOnce(
+    new Error("unreadable"),
+  );
+  client.scriptNextSendRefund({ made: "REFUNDED", throws: true });
+  expect(await give("card", "25.00")).toMatchObject({ json: { state: "pending" } });
+  expect(await box().says()).toMatchObject({
+    guest: { refunded: "25.00", refundedCash: null, refundDeclined: null },
+  });
 });
 
 it("refuses cash when SumUp returns the payment while the guest's refund is being sent", async () => {

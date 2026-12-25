@@ -2618,6 +2618,16 @@ function cannotCancel(reason?: string) {
   };
 }
 
+const takeDishOff = async ({ id, paymentId }: RefundableCollection) => {
+  expect((await reopenInPlace(venue, id)).status).toBe(200);
+  expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, id, 1)).toMatchObject({
+    status: 200,
+  });
+  expect(await refundAsManager(venue, id, paymentId, "25.00", { overpaid: true })).toMatchObject({
+    status: 200,
+  });
+};
+
 it.each<{
   before: string;
   paid?: { tip?: number; rice?: boolean };
@@ -2663,15 +2673,7 @@ it.each<{
   {
     before: "the bill was reopened to take a dish off",
     paid: { rice: true },
-    first: async ({ id, paymentId }) => {
-      expect((await reopenInPlace(venue, id)).status).toBe(200);
-      expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, id, 1)).toMatchObject({
-        status: 200,
-      });
-      expect(
-        await refundAsManager(venue, id, paymentId, "25.00", { overpaid: true }),
-      ).toMatchObject({ status: 200 });
-    },
+    first: takeDishOff,
     left: ["35.00"],
     short: "34.99",
     sent: ["25.00", "35.00"],
@@ -2791,16 +2793,6 @@ function receiptSums(saleId: string) {
     where s.id=${saleId} or s.corrects_sale_id=${saleId} group by rate order by rate`);
   return { total, rates };
 }
-
-const takeDishOff = async ({ id, paymentId }: RefundableCollection) => {
-  expect((await reopenInPlace(venue, id)).status).toBe(200);
-  expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, id, 1)).toMatchObject({
-    status: 200,
-  });
-  expect(await refundAsManager(venue, id, paymentId, "25.00", { overpaid: true })).toMatchObject({
-    status: 200,
-  });
-};
 
 it.each<{
   before: string;
@@ -3092,12 +3084,12 @@ it("sends the rest once when a guest cancels while staff are cancelling after a 
   await order.giveBack("2.00");
   let guest: unknown;
   const write = reader.giveBackOnReader;
-  const atWrite = vi.spyOn(reader, "giveBackOnReader").mockImplementationOnce(async (...args) => {
+  using atWrite = vi.spyOn(reader, "giveBackOnReader").mockImplementationOnce(async (...args) => {
     guest = await press();
     return write(...args);
   });
-  onTestFinished(() => atWrite.mockRestore());
   expect(await order.cancel("23.00")).toMatchObject(cannotCancel("cancelled"));
+  expect(atWrite).toHaveBeenCalled();
   expect(guest).toMatchObject({ order: { state: "cancelled" } });
   await recoverRefunds(order.sumup);
   expect(order.sent()).toEqual(["2.00", "23.00"]);
