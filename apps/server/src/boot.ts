@@ -195,7 +195,7 @@ import { requireManagementChangeFromOwnPage } from "./own-page.js";
 import { corsForVenue } from "./cors.js";
 import { mountDiagnosticsApi } from "./diagnostics-api.js";
 import { mountAlertsApi } from "./alerts-api.js";
-import { venueAlertRegistry } from "./boot-alerts.js";
+import { jobAlertSources, venueAlertRegistry } from "./boot-alerts.js";
 import {
   appendOnlyRestoredAlertSource,
   awaitingCertAlertSource,
@@ -212,7 +212,6 @@ import {
   drawerCloseAlertSource,
   overpaidBillAlertSource,
   contentSuggestionsAlertSource,
-  jobFailingAlertSource,
   stationOutputAlertSource,
   storageAlertSource,
   staffNoticeAlertSource,
@@ -466,7 +465,6 @@ import { deleteIdentityChangeNote, readIdentityChangeNote } from "./identity-cha
 import { startClockCheck, startClockState } from "./start-clock-check.js";
 import { gateSeatOnStartClock, startClockGateHolds } from "./start-clock-gate.js";
 import { clockSyncAlertSource } from "./clock-sync-alert.js";
-import { emailsWaitingAlertSource } from "./emails-waiting-alert.js";
 import { createCustomerMenuAlert } from "./customer-menu-alert.js";
 import { addBackupDownload } from "./boot-backup-download.js";
 import { createStagingTurn } from "./backup-staging-turn.js";
@@ -3574,8 +3572,7 @@ async function bootServer(
   });
   const menuAlert = createCustomerMenuAlert(config, db, cloudConnection, cloudPrimary, now);
   const serverAlertSources: AlertSource[] = [
-    jobFailingAlertSource({ views: () => jobRunner.views(), now }),
-    emailsWaitingAlertSource(() => jobRunner.views(), now),
+    ...jobAlertSources(() => jobRunner.views(), now),
     clockSyncAlertSource({
       status: readClockService,
       production: config.environment === "production",
