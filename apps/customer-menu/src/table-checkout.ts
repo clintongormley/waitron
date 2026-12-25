@@ -300,9 +300,9 @@ export class TableCheckout {
           this.ask(shown);
           const due = this.toBill(bill, after);
           // While the box is asked, its answer tells a change of a sum the guest saw.
-          const differs = !(this.box?.waiting && shown) && due !== (shown || before?.toBill);
+          const differs = !this.box?.waiting && due !== shown;
           if (lost) this.failure = "pay.payment.dishes_taken";
-          if (lost || differs || Number(due) > Number(bill.owed)) this.amountChanged();
+          if (lost || (shown && (differs || Number(due) > Number(bill.owed)))) this.amountChanged();
         }
       }
     }

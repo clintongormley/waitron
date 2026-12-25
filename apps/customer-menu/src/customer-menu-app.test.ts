@@ -6256,6 +6256,15 @@ it.each([...returns, "box figure"])("returns from the card page once (%s)", long
     await expect.element(button("Continue")).toBeDisabled();
     expect(questions).toEqual([]);
     await expect.poll(() => questions).toEqual([{ billId: label.billId, lines: what.lines }]);
+    await due("2.99", "3.00", "being_paid");
+    await expect.element(button("Continue €2.99")).toBeEnabled();
+    expect.soft(changed.query()).toBeNull();
+    await due("6.50");
+    await soupTick.dblClick();
+    await due("2.50");
+    await guest.updateComplete;
+    expect.soft(changed.query()).toBeNull();
+    await due("6.50");
     answer = quoted("2.99");
     await soupTick.dblClick();
     await expect.element(button("Continue €2.99")).toBeEnabled();

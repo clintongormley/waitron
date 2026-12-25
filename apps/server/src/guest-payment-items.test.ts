@@ -716,7 +716,7 @@ async function discountVenue() {
         const weighed = i === 3 && { ...byWeight, unitName: { "es-ES": "kg" } };
         const [row] = await tx
           .update(workingOrderLines)
-          .set({ unitPriceGross, lineTotal, ...weighed })
+          .set({ unitPriceGross, aLaCarteUnitPrice: unitPriceGross, lineTotal, ...weighed })
           .where(sql`working_order_id = ${billId} and line_no = ${i + 1}`)
           .returning({ lineId: workingOrderLines.id });
         if (round % 3 === 2 && !i)
