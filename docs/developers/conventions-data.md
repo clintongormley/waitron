@@ -3288,11 +3288,13 @@ one `withTransaction` per route.
 
 Since A2374, an admin's copy of a customer's data (`POST /management-api/customers/copy`, in
 `apps/server/src/customer-copy-api.ts`) checks the caller in a `withWriteLock` turn with no drain,
-reads what the ticked visits hold and the README's names in one `withReadTransaction`, reads each invoice or receipt in a write-lock turn of its own with a turn of the event loop after it, and checks the
-caller again in a last turn. It resolves the session with `touch: false`, so it answers on a full
-disk with a change waiting. The case is "an admin's copy of a customer's data answers on a full disk
-with a change waiting, and writes nothing" in `apps/server/src/start-full-disk.e2e.test.ts`. This is
-a stated exception to one `withTransaction` per route.
+reads what the ticked visits hold and the README's names in one `withReadTransaction`, reads each
+invoice or receipt in a write-lock turn of its own with a turn of the event loop after it, and
+checks the caller again in a last turn. It resolves the session with `touch: false`, so it answers
+on a full disk with a change waiting. The case is "an admin's copy of a customer's data answers on a
+full disk with a change waiting, and writes nothing" in
+`apps/server/src/start-full-disk.e2e.test.ts`. This is a stated exception to one `withTransaction`
+per route.
 
 Since A980 S1b, `GET /management-api/google/config` reads the venue's privacy page through
 `withTransaction`, so on a full disk with a change waiting it should answer 507, through the

@@ -487,7 +487,7 @@ files:
 **5.1 The file.** Lane F's building and README, for the visits a person ticked: `POST /management-api/customers/copy` with their ids. `personal_data.export` is checked before anything else and again before the file leaves. Bookings with their notes, orders, online payments, full invoices, and the receipts that were emailed, as PDFs (owner, 14:03: "yes, with receipts"). Another guest's email on the same order stays out. The old search and download routes go.
 - `invoice-customer-data-api.export.test.ts`, `-data.files.test.ts`, `-data.pdfs.test.ts`: "a manager without the right gets nothing"; "a right lost while the file is made stops it"; "leaves out the other payer of a shared bill"; "holds an emailed receipt as a PDF".
 
-**Changed while building (the watcher, 25 December 2026, up to 21:47).** The page sends the name and detail each ticked row shows; the file holds what belongs to that person and leaves everybody else out. The README says only that something was left out; the page names the details left out to the administrator. Limits 1,050 product and 1,300 test lines.
+**Changed while building (the watcher, 25 December 2026, up to 21:47).** The page sends whom each ticked row is for, as Find a customer said, or nobody when the row shows only a number; the file holds what belongs to that person and leaves everybody else out. The README says only that something was left out; the page names the details left out to the administrator. Limits 1,050 product and 1,300 test lines.
 
 **5.2 Ticks on the page.** ⋮ beside the title, the dark bar, ticks that survive a new search, the red line, Sign in as an administrator. `find-customer-copy.test.ts`.
 

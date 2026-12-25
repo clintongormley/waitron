@@ -529,11 +529,11 @@ const jordi: CustomerCopyReadmeInput = {
 };
 
 const INVOICE_TAX_RECORD =
-  '- For each invoice marked "taxRecord": true in invoices.json, the box keeps a tax record that it sends to the tax authority (in Spain, the Agencia Tributaria); that record holds your name and tax number, not your address.';
+  '- For each invoice marked "taxRecord": true in invoices.json, the venue\'s Waitron box keeps a tax record that it sends to the tax authority (in Spain, the Agencia Tributaria); that record holds the name and tax number on the invoice, not the address.';
 const COPY_EMAIL =
   "- Receipts and invoices emailed to you are sent through the email service the venue set up.";
 const NEVER_CHANGED =
-  "- Nothing in the box deletes or changes an issued invoice: the box refuses to.";
+  "- Nothing in the venue's Waitron box deletes or changes an issued invoice: the box refuses to.";
 
 describe("customerCopyReadme", () => {
   it("writes every section in English", () => {
@@ -551,7 +551,7 @@ Some of these visits also hold details, payments, receipts or invoices that are 
 
 Where it came from
 The venue recorded these details when it took the booking or order, took the payment or sent the receipt.
-Staff at the venue entered your name, tax number and address when you asked for a full invoice; the rest was recorded as each invoice was issued and sent.
+Staff at the venue entered the name, tax number and address on each full invoice when it was asked for; the rest was recorded as each invoice was issued and sent.
 
 Who else receives it
 ${BACKUP}

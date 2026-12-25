@@ -797,9 +797,9 @@ const catalanInvoiceCustomer: InvoiceCustomerReadmeWords = {
   origin:
     "El local va registrar aquestes dades en rebre la reserva o la comanda, cobrar o enviar el tiquet.",
   invoiceOrigin:
-    "El personal del local va introduir el teu nom, el teu NIF i la teva adreça quan vas demanar una factura completa; la resta es va registrar en emetre i enviar cada factura.",
+    "El personal del local va introduir el nom, el NIF i l’adreça que consten en cada factura completa quan es va demanar; la resta es va registrar en emetre i enviar cada factura.",
   taxRecord:
-    'De cada factura marcada amb "taxRecord": true a invoices.json, el servidor Waitron del local guarda un registre fiscal que envia a l’administració tributària (a Espanya, l’Agencia Tributaria); aquest registre conté el teu nom i el teu NIF, no la teva adreça.',
+    'De cada factura marcada amb "taxRecord": true a invoices.json, el servidor Waitron del local guarda un registre fiscal que envia a l’administració tributària (a Espanya, l’Agencia Tributaria); aquest registre conté el nom i el NIF que consten a la factura, no l’adreça.',
   email:
     "Els tiquets i les factures que se t’envien per correu surten a través del servei de correu que va configurar el local.",
   kept: "Res del servidor Waitron del local no esborra ni canvia una factura emesa: el servidor no ho permet.",
@@ -824,12 +824,12 @@ export const INVOICE_CUSTOMER_README_WORDS: Record<OutputLanguage, InvoiceCustom
     origin:
       "The venue recorded these details when it took the booking or order, took the payment or sent the receipt.",
     invoiceOrigin:
-      "Staff at the venue entered your name, tax number and address when you asked for a full invoice; the rest was recorded as each invoice was issued and sent.",
+      "Staff at the venue entered the name, tax number and address on each full invoice when it was asked for; the rest was recorded as each invoice was issued and sent.",
     taxRecord:
-      'For each invoice marked "taxRecord": true in invoices.json, the box keeps a tax record that it sends to the tax authority (in Spain, the Agencia Tributaria); that record holds your name and tax number, not your address.',
+      'For each invoice marked "taxRecord": true in invoices.json, the venue\'s Waitron box keeps a tax record that it sends to the tax authority (in Spain, the Agencia Tributaria); that record holds the name and tax number on the invoice, not the address.',
     email:
       "Receipts and invoices emailed to you are sent through the email service the venue set up.",
-    kept: "Nothing in the box deletes or changes an issued invoice: the box refuses to.",
+    kept: "Nothing in the venue's Waitron box deletes or changes an issued invoice: the box refuses to.",
     keptEmail:
       "Nothing in the venue's Waitron box deletes the record of a receipt or invoice email.",
   },
@@ -850,12 +850,12 @@ export const INVOICE_CUSTOMER_README_WORDS: Record<OutputLanguage, InvoiceCustom
     origin:
       "O local rexistrou estes datos ao recibir a reserva ou o pedido, cobrar ou enviar o tícket.",
     invoiceOrigin:
-      "O persoal do local introduciu o teu nome, NIF e enderezo cando pediches unha factura completa. O resto rexistrouse ao emitir e enviar cada factura.",
+      "O persoal do local introduciu o nome, o NIF e o enderezo que constan en cada factura completa cando se pediu. O resto rexistrouse ao emitir e enviar cada factura.",
     taxRecord:
-      'Por cada factura marcada con "taxRecord": true en invoices.json, o servidor garda un rexistro fiscal que envía á autoridade tributaria (en España, a Axencia Tributaria). O rexistro inclúe o teu nome e NIF, pero non o teu enderezo.',
+      'Por cada factura marcada con "taxRecord": true en invoices.json, o servidor Waitron do local garda un rexistro fiscal que envía á autoridade tributaria (en España, a Axencia Tributaria). O rexistro inclúe o nome e o NIF que constan na factura, pero non o enderezo.',
     email:
       "Os tíckets e as facturas que recibes por correo envíanse a través do servizo de correo que configurou o local.",
-    kept: "O servidor rexeita eliminar ou modificar unha factura emitida.",
+    kept: "O servidor Waitron do local rexeita eliminar ou modificar unha factura emitida.",
     keptEmail:
       "O servidor Waitron do local non elimina o rexistro do envío dun tícket ou dunha factura por correo.",
   },
@@ -876,9 +876,9 @@ export const INVOICE_CUSTOMER_README_WORDS: Record<OutputLanguage, InvoiceCustom
     origin:
       "El local registró estos datos al recibir la reserva o el pedido, cobrar o enviar el recibo.",
     invoiceOrigin:
-      "El personal del local introdujo tu nombre, tu NIF y tu dirección cuando pediste una factura completa; el resto se registró al emitir y enviar cada factura.",
+      "El personal del local introdujo el nombre, el NIF y la dirección que figuran en cada factura completa cuando se pidió; el resto se registró al emitir y enviar cada factura.",
     taxRecord:
-      'De cada factura marcada con "taxRecord": true en invoices.json, el servidor Waitron del local guarda un registro fiscal que envía a la administración tributaria (en España, la Agencia Tributaria); ese registro contiene tu nombre y tu NIF, no tu dirección.',
+      'De cada factura marcada con "taxRecord": true en invoices.json, el servidor Waitron del local guarda un registro fiscal que envía a la administración tributaria (en España, la Agencia Tributaria); ese registro contiene el nombre y el NIF que figuran en la factura, no la dirección.',
     email:
       "Los recibos y las facturas que se te envían por correo salen a través del servicio de correo que configuró el local.",
     kept: "Nada en el servidor Waitron del local borra ni cambia una factura emitida: el servidor no lo permite.",
@@ -901,10 +901,8 @@ export const INVOICE_CUSTOMER_README_WORDS: Record<OutputLanguage, InvoiceCustom
       "En alguna d’estes visites també hi ha dades, pagaments, tiquets o factures que no consten com a teus. Esta còpia no els inclou.",
     origin:
       "El local va registrar estes dades en rebre la reserva o la comanda, cobrar o enviar el tiquet.",
-    invoiceOrigin:
-      "El personal del local va introduir el teu nom, el teu NIF i la teua adreça quan vas demanar una factura completa; la resta es va registrar en emetre i enviar cada factura.",
     taxRecord:
-      'De cada factura marcada amb "taxRecord": true en invoices.json, el servidor Waitron del local guarda un registre fiscal que envia a l’administració tributària (a Espanya, l’Agencia Tributaria); este registre conté el teu nom i el teu NIF, no la teua adreça.',
+      'De cada factura marcada amb "taxRecord": true en invoices.json, el servidor Waitron del local guarda un registre fiscal que envia a l’administració tributària (a Espanya, l’Agencia Tributaria); este registre conté el nom i el NIF que consten en la factura, no l’adreça.',
     email:
       "Els tiquets i les factures que se t’envien per correu ixen a través del servici de correu que va configurar el local.",
   },
