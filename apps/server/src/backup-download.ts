@@ -24,6 +24,7 @@ const DELETE_AGAIN_MS = 60_000;
 /** Refusals that last until the box holds a backup key it can use; a reload of the backups wakes the
  * job to look again. */
 const KEY_REFUSALS: readonly string[] = ["no_key", "older_key"];
+type KeyRefusal = "no_key" | "older_key";
 
 export type BackupDownloadRefusal =
   | "over_limit"
@@ -40,6 +41,7 @@ type Asked = { id: string; askedBy: string };
 type RoomFigures = { neededBytes: number; availableBytes: number };
 export type BackupDownloadView =
   | { status: "idle" }
+  | { status: "idle"; cause: KeyRefusal }
   | ({ status: "making" } & Asked)
   | ({ status: "ready"; name: string; bytes: number; until: string } & Asked)
   | ({ status: "refused"; cause: BackupDownloadRefusal } & Partial<RoomFigures> & Asked);
@@ -102,6 +104,8 @@ export async function createBackupDownload(deps: BackupDownloadDeps): Promise<Ba
     until: KEY_REFUSALS.includes(cause) ? Infinity : untilNextHour(),
   });
   let current: Making | Ready | Refused | undefined;
+  /** Why the last pass found no backup key the box can use. */
+  let keyRefusal: KeyRefusal | undefined;
   let stopped = false;
 
   /** False, and logged, when something is left: a file for a later pass, the mark for the next start. */
@@ -146,7 +150,8 @@ export async function createBackupDownload(deps: BackupDownloadDeps): Promise<Ba
 
   function view(): BackupDownloadView {
     const record = live();
-    if (record === undefined) return { status: "idle" };
+    if (record === undefined)
+      return keyRefusal === undefined ? { status: "idle" } : { status: "idle", cause: keyRefusal };
     const { id, askedBy } = record;
     if (record.status === "making") return { status: "making", id, askedBy };
     if (record.status === "refused")
@@ -175,7 +180,7 @@ export async function createBackupDownload(deps: BackupDownloadDeps): Promise<Ba
     if (!(await sweep())) deps.wake();
   }
 
-  async function currentKey(): Promise<BackupKeyRecord | "no_key" | "older_key"> {
+  async function currentKey(): Promise<BackupKeyRecord | KeyRefusal> {
     const env = await deps.readBoxEnv();
     const masterKey = await readCurrentMasterKey(deps.db);
     const facts = backupKeyFacts(env, masterKey?.publicKey ?? null);
@@ -261,14 +266,19 @@ export async function createBackupDownload(deps: BackupDownloadDeps): Promise<Ba
         await sweep();
         await make(next, signal);
       }
-      const held = current;
-      if (held?.status === "refused" && KEY_REFUSALS.includes(held.cause))
-        if (typeof (await currentKey()) !== "string" && current === held) become(undefined);
+      // A key that cannot be read says nothing, and is read again in a minute.
+      const key = await currentKey().catch(() => undefined);
+      const last = keyRefusal;
+      keyRefusal = typeof key === "string" ? key : undefined;
+      const held = current?.status === "refused" && KEY_REFUSALS.includes(current.cause);
+      if (held && typeof key === "object") become(undefined);
+      else if (keyRefusal !== last) deps.changed();
       if (current !== undefined && live() === undefined) {
         become(undefined);
         await removeMark();
       }
-      const again = (await sweep()) ? Infinity : deps.now().getTime() + DELETE_AGAIN_MS;
+      const again =
+        (await sweep()) && key !== undefined ? Infinity : deps.now().getTime() + DELETE_AGAIN_MS;
       const ends = current === undefined || current.status === "making" ? Infinity : current.until;
       const next = Math.min(again, ends);
       return { nextDueAt: next === Infinity ? null : new Date(next) };

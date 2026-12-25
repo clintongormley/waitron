@@ -61,7 +61,6 @@ it("a started box prepares the backup file, announces it, deletes it once it tak
       httpPort,
       start: async (env) => {
         stateDir = env.WAITRON_STATE_DIR!;
-        await holdRecoveryKey(stateDir);
         const server = await startServer(env, env, {
           boxHost: synchronisedBoxHost(),
           observeApp: (observed) => void (app = observed),
@@ -72,6 +71,8 @@ it("a started box prepares the backup file, announces it, deletes it once it tak
       },
     },
     async () => {
+      await untilBoxAnswers(async () => expect(await view()).toMatchObject({ cause: "no_key" }));
+      await holdRecoveryKey(stateDir);
       const resources = encodeURIComponent(JSON.stringify([{ type: "backup_download" }]));
       const listen = async () => {
         const events = await send(`/management-api/events?resources=${resources}`);

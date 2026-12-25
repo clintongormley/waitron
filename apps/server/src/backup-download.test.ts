@@ -57,7 +57,7 @@ async function box(options: { capture?: Capture; maxBytes?: number } = {}) {
   onTestFinished(() => rm(stateDir, { recursive: true, force: true }));
   const at = { now: new Date("2026-12-20T10:00:00.000Z") };
   const uses = { capture: options.capture ?? writes("the backup"), env: backupKeyEnv(HELD) };
-  const [log, wake] = [vi.fn(), vi.fn()];
+  const [log, wake, changed] = [vi.fn(), vi.fn(), vi.fn()];
   const make = (over: Partial<BackupDownloadDeps> = {}) =>
     createBackupDownload({
       supervisor: { captureDownload: (input) => uses.capture(input), current: () => ({}) },
@@ -66,7 +66,7 @@ async function box(options: { capture?: Capture; maxBytes?: number } = {}) {
       stateDir,
       readBoxEnv: async () => uses.env,
       now: () => at.now,
-      changed: () => {},
+      changed,
       wake,
       log,
       maxBytes: options.maxBytes,
@@ -87,7 +87,7 @@ async function box(options: { capture?: Capture; maxBytes?: number } = {}) {
     await Promise.race([started.opened, passing]);
     return { id, passing };
   };
-  return { download, again: make, copying, at, uses, files, stateDir, log, wake };
+  return { download, again: make, copying, at, uses, files, stateDir, log, wake, changed };
 }
 
 const pass = (download: BackupDownload, signal = new AbortController().signal) =>
@@ -160,6 +160,15 @@ describe("the one prepared file", () => {
     await pass(download);
     expect(download.view()).toMatchObject({ status: "ready", id: next.id });
     expect(await files()).toEqual([next.id]);
+  });
+
+  it("deletes a file past its hour when the key cannot be read, and looks again in a minute", async () => {
+    const { download, uses, at, files } = await box();
+    await ready(download);
+    Object.defineProperty(uses, "env", { get: () => expect.unreachable() });
+    at.now = new Date(at.now.getTime() + BACKUP_DOWNLOAD_KEEP_MS);
+    expect((await pass(download)).nextDueAt).toEqual(new Date(at.now.getTime() + 60_000));
+    expect(await files()).toEqual([]);
   });
 
   it("cancels only the file named, leaves nothing and makes the next one", async () => {
@@ -272,10 +281,17 @@ describe("the one prepared file", () => {
     ["no_key", {}],
     ["older_key", backupKeyEnv(heldBackupKey(makeMasterKey()))],
   ])(
-    "keeps the refusal %s past its hour, until the box holds a key it can use",
+    "says %s before a press, and keeps the refusal past its hour, until the box holds a key it can use",
     async (cause, env) => {
-      const { download, uses, at } = await box();
+      const { download, uses, at, changed } = await box();
       const held = uses.env;
+      uses.env = env as typeof uses.env;
+      await pass(download);
+      await pass(download);
+      expect([download.view(), changed.mock.calls.length]).toEqual([{ status: "idle", cause }, 1]);
+      uses.env = held;
+      await pass(download);
+      expect([download.view(), changed.mock.calls.length]).toEqual([{ status: "idle" }, 2]);
       uses.env = env as typeof uses.env;
       await prepare(download);
       at.now = new Date(at.now.getTime() + BACKUP_DOWNLOAD_KEEP_MS);

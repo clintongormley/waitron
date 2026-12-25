@@ -41,7 +41,7 @@ const untaken = (file: BackupDownloadDto | undefined): file is Ready =>
   file?.status === "ready" && file.askedByYou && !file.fileRequestedByYou;
 
 /** Why the file was refused, with the room it needs and has where those read differently. */
-export function refusedWords(file: Refused): string {
+export function refusedWords(file: Omit<Refused, "status" | "id" | "askedByYou">): string {
   if (file.cause === "unknown") return codeMessage("server.internal");
   if (file.neededBytes !== undefined && file.availableBytes !== undefined) {
     const [needed, free] = [fileSize(file.neededBytes), fileSize(file.availableBytes)];

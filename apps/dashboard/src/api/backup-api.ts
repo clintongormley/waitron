@@ -296,6 +296,7 @@ type AskedDownload = { id: string; askedByYou: boolean };
 /** LOCAL copy of `BackupDownloadAnswer` (`apps/server/src/backup-download-api.ts`). */
 export type BackupDownloadDto =
   | { status: "idle" }
+  | { status: "idle"; cause: "no_key" | "older_key" }
   | ({ status: "making" } & AskedDownload)
   | ({
       status: "ready";

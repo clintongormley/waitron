@@ -27,8 +27,10 @@ import {
 } from "./backup-download-notice.js";
 
 const MISSING = "backup.download_missing";
+/** Reasons that are the box's own, shown to everybody. */
+const KEY: readonly string[] = ["no_key", "older_key"];
 /** Refusals another press cannot end, which leave no button. */
-const FINAL: readonly string[] = ["over_limit", "no_key", "older_key"];
+const FINAL: readonly string[] = ["over_limit", ...KEY];
 
 /** Download, for an administrator on the main box, sharing its row with the button it holds. The
  * box keeps one file for everybody. */
@@ -167,15 +169,17 @@ export class BackupDownloadButton extends LitElement {
     else this.deleteRefusal = code;
   }
 
-  /** The refusal of the file this person asked for. */
+  /** Why this person's file was refused, or why the box can prepare none for anybody. */
   #refused() {
     const file = this.pending === "start" ? undefined : this.file;
-    return file?.status === "refused" && file.askedByYou ? file : null;
+    if (file === undefined || !("cause" in file)) return null;
+    return KEY.includes(file.cause) || ("id" in file && file.askedByYou) ? file : null;
   }
 
   #error(): string {
-    if (this.refusal !== "") return codeMessage(this.refusal);
     const refused = this.#refused();
+    if (this.refusal !== "" && !KEY.includes(refused?.cause ?? ""))
+      return codeMessage(this.refusal);
     return refused === null ? "" : refusedWords(refused);
   }
 
@@ -219,8 +223,10 @@ export class BackupDownloadButton extends LitElement {
 
   /** Tells the shell the red line shows this refusal, so its notice need not. */
   override updated(): void {
-    const shown = { detail: this.#refused()?.id, bubbles: true, composed: true };
-    if (shown.detail !== undefined) this.dispatchEvent(new CustomEvent(REFUSAL_SHOWN, shown));
+    const refused = this.#refused();
+    const id = refused !== null && "id" in refused ? refused.id : undefined;
+    const shown = { detail: id, bubbles: true, composed: true };
+    if (id !== undefined) this.dispatchEvent(new CustomEvent(REFUSAL_SHOWN, shown));
   }
 
   /** Its status line is always on the page: a screen reader can miss one added with its words. */

@@ -129,13 +129,19 @@ it.each([
   ["unknown", "Request unsuccessful, please try again.", "Try again"],
   ["over_limit", "The backup is over 4\u00a0GB, the most you can download.", undefined],
 ] as const)(
-  "tells only the person who pressed why the file was refused: %s",
+  "tells only the person who pressed why the file was refused, but everybody of a key: %s",
   async (cause, error, button) => {
     const { el, shows } = await mount(refused(cause));
     await says(el, { error, button });
     expect(el.shadowRoot!.querySelector("wt-icon")).toBeNull();
+    const key = cause === "no_key" || cause === "older_key";
     shows(refused(cause, false));
+    await says(el, key ? { error } : { button: "Download" });
+    shows(idle);
     await says(el, { button: "Download" });
+    if (!key) return;
+    shows({ status: "idle", cause });
+    await says(el, { error });
   },
 );
 
@@ -175,13 +181,15 @@ it.each([
 ])(
   "drops the last refusal on a new press, then shows the request's own: %s",
   async (code, error, button) => {
-    const { el } = await mount(refused("no_room"), {
+    const { el, shows } = await mount(refused("no_room"), {
       startBackupDownload: vi.fn().mockRejectedValue({ code }),
     });
     main(el)!.click();
     await el.updateComplete;
     expect(said(el)).toMatchObject({ error: undefined, busy: true });
     await says(el, { error, button });
+    shows({ status: "idle", cause: "no_key" });
+    await says(el, { error: "The file was not prepared because this box holds no backup key." });
   },
 );
 
