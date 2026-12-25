@@ -390,7 +390,7 @@ describe("mountSetup — setup-mode routes for an unprovisioned box", () => {
           headers: Record<string, string> = { "sec-fetch-site": "same-origin" },
           url = own,
         ) => app.request(url + "/setup-api/status", { headers }, { incoming: { socket } }),
-        start: async (cookie: string) =>
+        start: async (cookie: string, email = "admin@waitron.dev") =>
           app.request(
             `${own}/setup-api/cloud/sign-in/start`,
             {
@@ -403,7 +403,7 @@ describe("mountSetup — setup-mode routes for an unprovisioned box", () => {
               body: JSON.stringify({
                 tab: randomUUID(),
                 prepare: true,
-                admin: asRec(prepareBody().venue).admin,
+                admin: { ...asRec(asRec(prepareBody().venue).admin), email },
               }),
             },
             { incoming: { socket } },
@@ -464,6 +464,41 @@ describe("mountSetup — setup-mode routes for an unprovisioned box", () => {
         expect(boxName.read).not.toHaveBeenCalled();
         expect(await (await page.status()).json()).toHaveProperty("boxName", "box-cfac");
         expect(boxName.newNodeId).not.toHaveBeenCalled();
+      } finally {
+        await page.close();
+      }
+    });
+
+    it("sends the box's name and the administrator's email after the # of Cloud's link", async () => {
+      const email = "sam+till&box=box-0000#x@example.test";
+      const lines: unknown[] = [];
+      const page = await setupPage(
+        {
+          read: async () => "box-cfac",
+          newNodeId: async () => randomUUID(),
+          clear: async () => {},
+        },
+        (...line) => lines.push(line),
+      );
+      try {
+        const reply = await page.start(valueOf(await page.status())!, email);
+        expect(reply.status).toBe(200);
+        const { authorizationUrl } = (await reply.json()) as { authorizationUrl: string };
+        const [link, fragment, ...more] = authorizationUrl.split("#");
+        expect(more).toEqual([]);
+        expect(fragment).toBe("box=box-cfac&email=sam%2Btill%26box%3Dbox-0000%23x%40example.test");
+        expect([...new URLSearchParams(fragment)]).toEqual([
+          ["box", "box-cfac"],
+          ["email", email],
+        ]);
+        expect(link).not.toContain("box-cfac");
+        expect([...new URL(link!).searchParams.keys()]).toEqual([
+          "request_id",
+          "state",
+          "code_challenge",
+          "code_challenge_method",
+        ]);
+        expect(JSON.stringify(lines)).not.toContain("example.test");
       } finally {
         await page.close();
       }

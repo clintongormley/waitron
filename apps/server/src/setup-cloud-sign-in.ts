@@ -87,6 +87,7 @@ export function mountSetupCloudSignIn(
   prepareAdmin: (input: unknown, saved?: PreparedSetupAdmin) => PreparedSetupAdmin,
   log: Logger,
   allowDemo = false,
+  boxName?: SetupBoxName,
 ): void {
   const run = createErrorBoundary(
     {
@@ -180,17 +181,24 @@ export function mountSetupCloudSignIn(
           throw new AppError("setup.mode_not_allowed", { installationOrigin: "usb" });
         if (demo && !deps.demo) throw new AppError("cloud.not_configured", {});
         const token = issueSession(c, session);
-        return c.json(
-          await deps.connection.startSignIn(
-            { kind: "setup", tab: input.tab, session: token, ...(demo && { setupIntent: "demo" }) },
-            authorize,
-            (saved) => {
-              if (input.admin !== undefined) return prepareAdmin(input.admin, saved);
-              if (!saved) throw new AppError("cloud.request_unavailable", {});
-              return saved;
-            },
-          ),
+        let email: string | undefined;
+        const { authorizationUrl } = await deps.connection.startSignIn(
+          { kind: "setup", tab: input.tab, session: token, ...(demo && { setupIntent: "demo" }) },
+          authorize,
+          (saved) => {
+            if (input.admin === undefined && !saved)
+              throw new AppError("cloud.request_unavailable", {});
+            const admin = input.admin === undefined ? saved! : prepareAdmin(input.admin, saved);
+            email = admin.email;
+            return admin;
+          },
         );
+        if (authorizationUrl === undefined || !boxName || email === undefined)
+          return c.json({ authorizationUrl });
+        // Browsers send no server what follows the #, so Cloud learns the email only on Continue.
+        const link = new URL(authorizationUrl);
+        link.hash = new URLSearchParams({ box: await boxName.read(), email }).toString();
+        return c.json({ authorizationUrl: link.href });
       }),
     );
   }

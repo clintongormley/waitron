@@ -1,4 +1,4 @@
-import { LitElement, html } from "lit";
+import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, formMessage, formMessageStyles, pageTitleStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
@@ -13,6 +13,7 @@ export class SetupCloudSignInScreen extends LitElement {
 
   @property({ attribute: false }) start!: (isCurrent: () => boolean) => Promise<void>;
   @property({ attribute: false }) failure?: "error" | "expired";
+  @property({ attribute: false }) boxName?: string;
   @state() private busy = false;
 
   constructor() {
@@ -36,6 +37,7 @@ export class SetupCloudSignInScreen extends LitElement {
     return html`
       <h1>${t("cloud_sign_in.heading")}</h1>
       <p>${t("cloud_sign_in.copy")}</p>
+      ${this.boxName ? html`<p data-test="box-name">${t("cloud_sign_in.box")} <strong>${this.boxName}</strong></p>` : nothing}
       ${formMessage(this.failure ? t(`cloud_sign_in.${this.failure}`) : "")}
       <wt-form-actions>
         <wt-button

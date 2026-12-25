@@ -683,6 +683,7 @@ export class SetupApp extends LitElement {
   #cloudSignInAvailable = false;
   #demoCloudSignInAvailable = false;
   #cloudSignInAddress?: string;
+  #boxName?: string;
   @state() private cloudAddressProvider?: AddressLookupProvider;
   #addressLoad?: Promise<AddressLookupProvider | undefined>;
   @state() private cloudStaffEmailCheck?: CloudStaffEmailCheck;
@@ -1141,6 +1142,7 @@ export class SetupApp extends LitElement {
       this.#cloudSignInAvailable = status.cloudSignInAvailable === true;
       this.#demoCloudSignInAvailable = status.demoCloudSignInAvailable === true;
       this.#cloudSignInAddress = status.cloudSignInAddress;
+      this.#boxName = status.boxName;
       this.installationOrigin = status.installationOrigin;
       this.environment = status.environment;
       this.developmentMode = status.developmentMode === true;
@@ -1197,6 +1199,7 @@ export class SetupApp extends LitElement {
       this.#cloudSignInAvailable = status.cloudSignInAvailable === true;
       this.#demoCloudSignInAvailable = status.demoCloudSignInAvailable === true;
       this.#cloudSignInAddress = status.cloudSignInAddress;
+      this.#boxName = status.boxName;
       this.installationOrigin = status.installationOrigin;
       this.environment = status.environment;
       this.developmentMode = status.developmentMode === true;
@@ -3246,6 +3249,7 @@ export class SetupApp extends LitElement {
         return html`<setup-cloud-sign-in-screen
           data-test="screen-cloud-sign-in"
           .failure=${this.cloudSignInFailure}
+          .boxName=${this.#boxName}
           .start=${(isCurrent: () => boolean) => this.#startCloudSignIn(isCurrent)}
         ></setup-cloud-sign-in-screen>`;
       case "live-source":

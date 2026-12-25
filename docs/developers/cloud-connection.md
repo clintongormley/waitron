@@ -207,6 +207,12 @@ Prepare's email step names that origin as a link, and Cloud services refuses to 
 links to it. To offer it in Demo setup as well,
 set `WAITRON_DEMO_CLOUD_SIGN_IN=enabled`; a box installed from USB never offers it in Demo.
 
+The page names the box by its short name, such as `box-cfac`. The box keeps those four characters in
+its state file `setup-box-name` until the venue is saved, then makes a node identifier that starts
+with them (`apps/server/src/setup-box-name.ts`). The file never holds a whole identifier, so a disk
+copied before saving does not give two boxes the same one. The link to Cloud carries the short name
+and the administrator's email after its `#`, as `box` and `email`.
+
 The box creates its key after Setup accepts the administrator details and saves the key with the
 first sign-in attempt. A cancelled attempt leaves the key available for a retry. The key file is
 marked `setupOnly` until Setup saves the venue with that sign-in, and an installed box ignores a
