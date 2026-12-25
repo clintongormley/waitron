@@ -456,7 +456,12 @@ seva adreça IP. Tria
 **Prepara el teu restaurant** i introdueix les dades de l’administrador. Si apareix **Inicia sessió
 a Waitron Cloud**, tria aquesta opció i entra al compte o crea’n un. La configuració continua al
 formulari del local a la mateixa pestanya. El servidor connecta el local a Cloud després que el
-desis i es reiniciï. Comprova la connexió a **Sistema → Serveis al núvol**.
+desis i es reiniciï. L’última pàgina de la configuració diu si el servidor
+s’ha connectat; també ho pots comprovar a **Sistema → Serveis al núvol**.
+
+El formulari del local mostra el compte de Waitron Cloud amb què has iniciat sessió. Si no és el
+correcte, tria **Utilitza un altre compte** i torna a iniciar sessió. La configuració conserva les
+dades de l’administrador.
 
 Fins que desis el local, pots tornar a començar l’inici de sessió si caduca o si canvies de
 dispositiu. En un altre dispositiu, obre la configuració a la mateixa adreça i torna a introduir les

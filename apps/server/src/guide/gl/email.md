@@ -70,9 +70,8 @@ informes, escolle **Descarga para a asesoría (XLSX)**.
 
 En **Prepara o teu restaurante**, inicia sesión en Waitron Cloud. Se o paso do correo ofrece
 **Envía o correo do persoal a través de Waitron Cloud**, marca esa opción, deixa en branco
-o servidor de correo e continúa. Cando o servidor se reinicie e conecte,
-Cloud poderá enviar invitacións ao persoal, mensaxes para restablecer contrasinais
-e códigos para cambiar o enderezo de correo.
+o servidor de correo e continúa. Cando o servidor se reinicie e conecte, Cloud poderá enviar invitacións ao persoal, mensaxes para restablecer contrasinais e códigos para cambiar o enderezo de correo.
+A última páxina da configuración di cando se conectou o servidor.
 
 Se o servidor non puido comprobar o correo do persoal en Cloud, escolle **Téntao de novo**.
 Se che pide volver iniciar sesión, escolle **Inicia sesión en Waitron Cloud** e continúa

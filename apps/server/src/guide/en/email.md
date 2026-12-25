@@ -59,6 +59,7 @@ To see an earlier day, open **Sales & takings** and select the day. Choose a pri
 
 In Prepare, sign in to Waitron Cloud. If the email step offers **Send staff email through Waitron
 Cloud**, tick it, leave the mail server blank and continue. Once the box restarts and connects, Cloud can send staff invitations, password reset emails and email-change codes.
+Setup’s last page says when the box is connected.
 
 If the box could not check Cloud staff email, choose **Try again**. If it asks you to sign in again,
 choose **Sign in to Waitron Cloud** and continue from the venue details. You can also enter and
