@@ -47,15 +47,10 @@ import {
   refusalWords,
   terminalStep,
 } from "../widgets/give-back-steps.js";
-import {
-  refusedBeforeRoute,
-  refusalOf,
-  unansweredAfter,
-  type RefundSubmission,
-} from "../state/bill-payment.js";
+import { refusalOf, unansweredAfter, type RefundSubmission } from "../state/bill-payment.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { refundNeed, refusedRight, type RefundRight } from "../state/bill-state.js";
-import { readRefundAuthorizers } from "./till-bill-refund.js";
+import { readRefundAuthorizers } from "./refund-outcome.js";
 import {
   approverRefusal,
   type OverrideConfirmDetail,
@@ -358,13 +353,7 @@ export class TipRefund {
         });
       } catch (error) {
         this.retry.submission = unansweredAfter(submission, error, this.#lost);
-        const { status, code } = (error ?? {}) as { status?: unknown; code?: unknown };
-        const uncertain =
-          !refusedBeforeRoute(error) &&
-          (typeof code !== "string" ||
-            code === "server.internal" ||
-            (typeof status === "number" && status >= 500));
-        if (this.retry.submission?.unconfirmed || (this.retry.submission && uncertain)) {
+        if (this.retry.submission?.unconfirmed) {
           this.ending = undefined;
           this.#lost = true;
           this.approval = undefined;

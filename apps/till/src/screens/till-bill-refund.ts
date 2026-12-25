@@ -24,6 +24,7 @@ import type {
 } from "../api/payments-api.js";
 import { fill, t } from "../i18n/t.js";
 import {
+  mayHaveSaved,
   refusalOf,
   unansweredAfter,
   type RefundPress,
@@ -42,6 +43,7 @@ import {
   type RefundRight,
 } from "../state/bill-state.js";
 import type { CounterError } from "../state/counter-error.js";
+import { READ_LIMIT_MS } from "../api/till-request.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { otherBillRefused } from "../state/table-action-checks.js";
 import type { BillPaying, PayingOrder } from "../state/table-pay-quote.js";
@@ -51,9 +53,13 @@ import { readInvoiceDeliveryOptions } from "./invoice-details-view.js";
 import { refundedText, type RefundNotice } from "../widgets/payment-taken.js";
 import {
   deliverAfterRefund,
+  readRefundAuthorizers,
+  refundIn,
   refundMessage,
   refundNoticeOf,
+  refundParts,
   refundReceiptRequest,
+  rereadAfterRefusal,
   undeliveredDocument,
   type BillRefundOutcome,
 } from "./refund-outcome.js";
@@ -161,30 +167,14 @@ export function refundSuggested(
 export async function readRefundBalance(
   api: TillApi,
   billId: string,
+  limitMs = TABLE_REQUEST_LIMIT_MS,
 ): Promise<BillBalance | undefined> {
-  const limit = limited(TABLE_REQUEST_LIMIT_MS);
+  const limit = limited(limitMs);
   const balance = await api
     .getBillBalance(billId, { signal: limit.signal })
     .catch(() => undefined)
     .finally(limit.done);
   return balance?.workingOrderId === billId ? balance : undefined;
-}
-
-/** The holders of `permission`, the right the refund needs; unnamed, of `sale.refund`. */
-export async function readRefundAuthorizers(
-  api: TillApi,
-  permission: RefundRight | undefined,
-): Promise<StaffMember[] | undefined> {
-  const limit = limited(TABLE_REQUEST_LIMIT_MS);
-  try {
-    return await (permission === undefined
-      ? api.listRefundAuthorizers({ signal: limit.signal })
-      : api.listApprovers(permission, { signal: limit.signal }));
-  } catch {
-    return undefined;
-  } finally {
-    limit.done();
-  }
 }
 
 export function billRefunding(
@@ -226,22 +216,6 @@ export function refundReceiptOf(open: BillPaying, payment: BillPaymentView): str
       (payment.takenOffBy !== undefined && open.printed === true))
   )
     return payment.fullInvoiceSaleId ?? payment.saleId;
-}
-
-function refundParts(open: BillRefunding) {
-  const request = open.asked!;
-  const offers = open.live?.balance.refundDestinations?.overpaid;
-  if (!offers?.length || !(request.cashInstead || open.payment.method === "cash"))
-    return [{ paymentId: open.payment.id, payment: open.payment, request }];
-  return payoutParts(open.live!.balance.payments, offers[0]!, request.appliedAmount).map(
-    ({ payment, amount }) => {
-      // The retry key includes the field order of the dialog's request.
-      const share = { ...request, appliedAmount: amount };
-      if (payment.method === "card") share.cashInstead = true;
-      else delete share.cashInstead;
-      return { paymentId: payment.id, payment, request: share };
-    },
-  );
 }
 
 export function directBillRefund(
@@ -447,6 +421,15 @@ export class BillRefunds {
   /** Each refund send. Only the one started last writes {@link #unansweredRefund}, so an earlier
    * operator's send answered late neither replaces nor clears a later one's. */
   #refundSends = 0;
+  /** What a window over the payments list was sent from. It stays shown while the refund's outcome
+   * is unknown: under a newer balance the next press would be another refund, with its own id. */
+  #sentFrom: { id: number; balance: BillBalance | null } | null = null;
+
+  #balanceOf(open: BillRefunding): BillBalance | null {
+    return !open.live && this.#sentFrom?.id === open.id
+      ? this.#sentFrom.balance
+      : refundBalance(open, this.app.billPaying);
+  }
 
   get unanswered() {
     return this.#unansweredRefund;
@@ -480,7 +463,7 @@ export class BillRefunds {
     return leavingSheet(
       renderBillRefunding({
         open,
-        balance: refundBalance(open, this.app.billPaying),
+        balance: this.#balanceOf(open),
         previous:
           open.live?.cashReturned && !open.busy
             ? {
@@ -844,13 +827,14 @@ export class BillRefunds {
     override?: { personId: string; pin: string },
   ) {
     const previous = this.#unansweredRefund;
-    // Some refusals come before the server looks the submission id up, so only an answer ends the
-    // doubt over a send of this refund that got none.
+    // Some refusals come before the server looks the submission id up, so a refusal does not end the
+    // doubt over an earlier send of this refund that may have been saved.
     const submission: RefundSubmission =
       previous?.unconfirmed === true && previous.key === keyed.key
         ? { ...keyed, unconfirmed: true }
         : keyed;
     const turn = ++this.#refundSends;
+    this.#sentFrom = { id: open.id, balance: this.#balanceOf(open) };
     const session = this.actions.operatorSession;
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     let noAnswer = false;
@@ -882,6 +866,15 @@ export class BillRefunds {
       return result;
     } catch (error) {
       const unconfirmed = settle(error);
+      let lost: { read: BillBalance | undefined } | undefined;
+      if ((noAnswer || unconfirmed) && this.#billRefundingNow(open.id))
+        lost = { read: await readRefundBalance(this.actions.api, open.billId, READ_LIMIT_MS) };
+      else this.#sentFrom = null;
+      const made = refundIn(lost?.read, submission.request.submissionId);
+      if (made) {
+        settle();
+        return made;
+      }
       if (
         override === undefined &&
         (error as { code?: string }).code === "authorization.not_permitted" &&
@@ -892,8 +885,9 @@ export class BillRefunds {
         await this.#onRefundRefused(
           open,
           error,
-          unknownAfterRefusalBeforeRoute(error, unconfirmed),
+          (lost?.read ? unknownAfterRefusalBeforeRoute : mayHaveSaved)(error, unconfirmed),
           override?.personId,
+          lost,
         );
     } finally {
       limit.done();
@@ -920,7 +914,7 @@ export class BillRefunds {
     this.app.navigation.retirePayChild("refund");
     if (this.actions.activeTabId === open.billId) this.app.billBalance = result.balance;
     const paying = open.payId === undefined ? null : this.app.billPayingNow(open.payId);
-    const prior = paying?.balance ?? open.live?.balance;
+    const prior = this.#balanceOf(open);
     const delivered = deliverAfterRefund(open, prior, result, this.app, this.actions);
     const refunded = refundNoticeOf(open, result, prior);
     if (refunded.method === "cash" && returned !== "0.00" && refunded.state === "completed")
@@ -971,11 +965,15 @@ export class BillRefunds {
     error: unknown,
     outcomeUnknown = false,
     approverId?: string,
+    lost?: { read: BillBalance | undefined },
   ): Promise<void> {
     const now = this.#billRefundingNow(open.id);
     if (now === null) return;
     const refusal = outcomeUnknown ? { code: "network" } : refusalOf(error);
-    if (approverId !== undefined && APPROVER_REFUSALS.has(refusal.code)) {
+    const wrongApprover = approverId !== undefined && APPROVER_REFUSALS.has(refusal.code);
+    const unknown = lost && (!lost.read || wrongApprover || refusal.code === "network");
+    if (!unknown) this.#sentFrom = null;
+    if (wrongApprover) {
       this.app.refundApproverError = approverRefusal(error, approverId);
       this.app.billRefunding = { ...now, busy: false };
     } else {
@@ -985,12 +983,10 @@ export class BillRefunds {
       const billLabel = otherBillRefused(error, open.billId, this.actions.partyBills);
       this.app.billRefunding = { ...now, refusal: { ...refusal, code, billLabel }, busy: false };
     }
-    const balance =
-      open.payId === undefined
-        ? await readRefundBalance(this.actions.api, open.billId)
-        : await this.app.rereadBillPaying(open.payId, open.billId);
+    const read = () => readRefundBalance(this.actions.api, open.billId);
+    const balance = await rereadAfterRefusal(open, lost, read, this.app);
     const latest = this.#billRefundingNow(open.id);
-    if (latest?.live && balance?.workingOrderId === open.billId)
+    if (!unknown && latest?.live && balance?.workingOrderId === open.billId)
       this.app.billRefunding = { ...latest, live: { ...latest.live, balance } };
     if (latest?.live && open.surface === "counter") return this.app.refreshCounter();
     await this.app.rereadPayingOrder(open, balance);

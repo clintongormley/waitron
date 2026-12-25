@@ -237,7 +237,7 @@ describe("the submission id of a confirmation", () => {
     expect(unanswered?.unconfirmed).toBe(true);
   });
 
-  it("keeps an ordinary coded refusal editable without treating a refund's server error as a bill hold", () => {
+  it("keeps an ordinary coded refusal editable, and holds a refund after a server error", () => {
     const sent = submissionFor("wo-1", tenEuros, null, ids("sub-1"));
     expect(unansweredAfter(sent, { code: "bill.tip_not_allowed", status: 409 })).toEqual(sent);
     expect(unansweredAfter(sent, { code: "bill.tip_not_allowed", status: "502" })).toEqual(sent);
@@ -250,7 +250,10 @@ describe("the submission id of a confirmation", () => {
       null,
       () => "refund-1",
     );
-    expect(unansweredAfter(refund, { code: "server.internal", status: 502 })).toEqual(refund);
+    expect(unansweredAfter(refund, { code: "server.internal", status: 502 })).toEqual({
+      ...refund,
+      unconfirmed: true,
+    });
   });
 
   it("is fresh for a first confirmation, and travels with it", () => {
