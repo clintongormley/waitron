@@ -28,6 +28,8 @@ import {
   ALLERGEN_CODES,
   AppError,
   canonicalAllergens,
+  hasCode,
+  isAppError,
   normalisePartyName,
   PARTY_NAME_MAX,
   isValidGuestCount,
@@ -45,6 +47,7 @@ import {
   visitPass,
   type TableOptions,
 } from "./guest-visit.js";
+import { refuseDishOnEarlierReceipt } from "./reopened-party-guard.js";
 import { refuseRefundInProgress, refusePendingPartPayment } from "./working-order-edit-state.js";
 import { guestBasket, only, quoteGuestBasket, refused } from "./guest-order.js";
 import { VENUE_SERVICE } from "./modules.js";
@@ -258,6 +261,7 @@ export async function quoteTableOrder(
     knownSeated,
     billName !== null,
   );
+  if (send && target.billId) await refuseDishOnEarlierReceipt(tx, target.billId);
   const party = partyAnswer(row.party);
   if (send && target.header.askGuests && party?.guests == null)
     refuse(409, "table.guests_needed", {});
@@ -318,6 +322,8 @@ function tableAnswer<T>(work: () => Promise<T>) {
     } catch (error) {
       if (error instanceof AppError && error.code === "order.payment_in_flight")
         refuse(409, "bill.payment_in_progress", {});
+      if (isAppError(error) && hasCode(error, "bill.reopened_away"))
+        refuse(409, "bill.closed", { billId: error.params.workingOrderId, reason: error.code });
       if (error instanceof AppError && error.code === "sale.total_exceeds_simplified_limit")
         refuse(409, "bill.limit_reached", {});
       throw error;
