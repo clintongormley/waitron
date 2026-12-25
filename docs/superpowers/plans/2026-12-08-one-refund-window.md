@@ -1750,21 +1750,27 @@ the receipt's last row, through the rows earlier corrections added, in order._
   reopened bill whose party Finish closed; a discount is accepted on both) → run → implement → pass → commit `-s`.
 
 **As built (25 December 2026, PR 2b-ii), where it differs from the text above:**
-- The check (`refuseDishOnEarlierReceipt`) reads the box's clock itself and is called in four places:
+- The check (`refuseDishOnEarlierReceipt`) reads the box's clock itself and is called in five places:
   - the draft save route (`till-draft-routes.ts`). Taking a held dish back into the basket still works, and a
     save with no new line is accepted, even one that raises a quantity; sending is then refused.
   - `placeGroups` (`order-group-submission.ts`), which sends a basket and a direct order.
   - `saveHeldOrderIn` (`working-order-held-write.ts`), the Counter's save and a payment that sends its basket.
-    It refuses a line that matches no stored one; changing a stored dish, its variant too, and removing one
-    are accepted.
+    It refuses a line that matches no stored one, and a higher quantity on one that does. Changing a stored
+    dish's note, extras or variant, lowering it and removing it are accepted.
+  - `updateOrderLine` (same file), the change of one dish already on the bill. It refuses a higher quantity.
   - `quoteTableOrder` (`guest-send.ts`), a guest's order from their phone, answered `bill.closed` with this code
     as its `reason`. It is not in `tableOrderTarget`, which a guest cancelling a dish on hold also goes through.
 - The till shows the refusal's sentence at a table (`TABLE_REFUSALS`) and at the Counter (`ACTIONABLE_REFUSALS`).
 - A receipt the day close issued counts on the day the bill was opened. `reopenNeedsRectify` still goes
   by the time it was issued, so 3-i-a cannot use it to hide New order.
 - A finished table's bill was already refused `party.not_open`, so nothing was added for it.
+- Found on the way, and already so before this pull request: sending a reopened Counter order whose dishes
+  were never sent (`POST /api/working-orders/:id/place`) answered 500. It is now refused `bill.reopened`,
+  whatever the day of its receipt.
 - Tests: `apps/server/src/reopened-earlier-receipt.test.ts`; the guest's in `guest-send.test.ts` and
-  `guest-dish.test.ts`; the till's in `till-app-drafts-bills.test.ts` and `till-app-bill-payments.test.ts`.
+  `guest-dish.test.ts`; the till's in `till-app-drafts-bills.test.ts`, `till-app-bill-payments.test.ts` and
+  `till-app-discounts-refusals.test.ts`; sending a reopened Counter order in
+  `bill-editing.add-abandon.test.ts`.
 
 **PR 2b-i done when:** the tests of Tasks 2b.1 and 2b.5, and the restore-mark test ("A restore
 mark on a reopened bill", above), pass; AEAT's test service accepts

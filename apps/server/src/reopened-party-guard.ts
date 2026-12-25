@@ -132,8 +132,9 @@ export async function refuseReopenedBills(
       throw new AppError("bill.reopened", { workingOrderId: billId });
 }
 
-/** Refuses, as `bill.reopened_away`, a new dish on a reopened bill whose own receipt is from before
- * the current trading day; one the day close issued counts on the day the bill was opened. */
+/** Refuses, as `bill.reopened_away`, a new dish, or more of one, on a reopened bill whose own receipt
+ * is from before the current trading day; one the day close issued counts on the day the bill was
+ * opened. */
 export async function refuseDishOnEarlierReceipt(tx: Transaction, billId: string): Promise<void> {
   const [bill] = await tx
     .select({

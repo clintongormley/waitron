@@ -204,6 +204,22 @@ describe("a sent dish's change refused because a discount no longer applies", ()
     expect(sheet(el)).toBeNull();
     expect(banner(el)?.textContent ?? "").toContain(codeMessage("adjustment.no_longer_applies"));
   });
+
+  it("more of a dish refused because the reopened bill's receipt is from an earlier day says so", async () => {
+    const stub = api({
+      updateOrderLine: vi
+        .fn()
+        .mockRejectedValue({ code: "bill.reopened_away", status: 409, workingOrderId: "wo-4" }),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api: stub });
+    await openTable(el);
+
+    changeLine(el);
+    await flush(el, 6);
+
+    expect(stub.updateOrderLine).toHaveBeenCalledOnce();
+    expect(banner(el)?.textContent ?? "").toContain(codeMessage("bill.reopened_away"));
+  });
 });
 
 function consent(): CancellationRead {
