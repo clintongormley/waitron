@@ -49,6 +49,28 @@ it("groups matching paid and remaining portions, with the combined price of thos
   ]);
 });
 
+it("leaves out a remaining dish cancelled at no charge, but not one whose extra still charges", () => {
+  const host = document.createElement("div");
+  onTestFinished(() => {
+    render(nothing, host);
+  });
+  const cancelled = { quantity: "1.000", cancelledQuantity: "1.000", unitPriceGross: "0.00" };
+  const lines = [
+    line({ id: "beer", lineNo: 1, name: "Beer", unitPriceGross: "3.00" }),
+    line({ id: "water", lineNo: 2, name: "Water", ...cancelled }),
+    line({ id: "burger", lineNo: 3, name: "Burger", ...cancelled }),
+    line({ id: "bacon", lineNo: 4, parentLineNo: 3, name: "Bacon", unitPriceGross: "1.50" }),
+  ];
+  const paid = { amount: "5.00", dishes: [], tip: "0.00", source: billOf() };
+  const result = itemsPaid({ ...paid, remaining: { due: "4.50", lines } }, "Bill 2");
+  render(html`${result.content}`, host);
+  const rows = [...host.querySelectorAll("wt-dish-pick-row")];
+  expect(rows.map(({ label, amount }) => [label, amount])).toEqual([
+    ["Beer", money("3.00")],
+    ["Burger", money("1.50")],
+  ]);
+});
+
 it("keeps the measure of the paid dish from the selected bill line", () => {
   const host = document.createElement("div");
   onTestFinished(() => {

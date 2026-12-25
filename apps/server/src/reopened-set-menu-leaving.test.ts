@@ -30,11 +30,17 @@ import { readTransactionReceipt } from "./transaction-receipt.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { splitLinesWithinOrder } from "./working-order-transfer.js";
 import { moveDishes } from "./testing/bill-action-fixture.js";
-import { takeBillPayment } from "./testing/bill-payment-fixture.js";
+import { billShare, takeBillPayment } from "./testing/bill-payment-fixture.js";
 import { cancelItemForTest } from "./testing/cancel-line.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
-import { commandFor, inTx, seatWithNoAllergies, type PartyVenue } from "./testing/party-venue.js";
+import {
+  commandFor,
+  inTx,
+  seatWithNoAllergies,
+  statusOf,
+  type PartyVenue,
+} from "./testing/party-venue.js";
 import { reopenBillAsTill } from "./testing/reopen-bill.js";
 import {
   addSpecDish,
@@ -1174,29 +1180,12 @@ describe("a dish taken off a reopened bill at 0.00 beside a Daily", () => {
   }
 
   const payWhole = (billId: string, amount: string) =>
-    takeBillPayment(
-      specDeps(spec),
-      venue.cfg,
-      billId,
-      {
-        submissionId: randomUUID(),
-        kind: "share",
-        shareOf: 1,
-        method: "cash",
-        tendered: amount,
-        applied: amount,
-        tip: "0.00",
-      },
-      venue.operator,
-    );
-
-  const statusOf = async (billId: string) =>
-    (await venue.db.select().from(workingOrders).where(eq(workingOrders.id, billId)))[0]!.status;
+    takeBillPayment(specDeps(spec), venue.cfg, billId, billShare("cash", amount), venue.operator);
 
   it("the whole bill is the Daily and the Flan, paid once", async () => {
     const bill = await withoutWater();
     await payWhole(bill.tabId, "19.00");
-    expect(await statusOf(bill.tabId)).toBe("settled");
+    expect(await statusOf(venue, bill.tabId)).toBe("settled");
     await expect(payWhole(bill.tabId, "19.00")).rejects.toMatchObject({
       code: "working_order.not_open",
     });
@@ -1208,6 +1197,6 @@ describe("a dish taken off a reopened bill at 0.00 beside a Daily", () => {
     expect(await inTx(venue, (tx) => storedOrderTotal(tx, newBill))).toBe("14.00");
     expect(await inTx(venue, (tx) => storedOrderTotal(tx, bill.tabId))).toBe("5.00");
     await payWhole(bill.tabId, "5.00");
-    expect(await statusOf(bill.tabId)).toBe("settled");
+    expect(await statusOf(venue, bill.tabId)).toBe("settled");
   });
 });

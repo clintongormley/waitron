@@ -496,8 +496,8 @@ export function payWindowRows(
     : itemsPayLines(lines, name, setMenus, discounts);
 }
 
-/** Every row of the bill, covered set-menu dishes too, each set-menu dish tagged with its menu's
- * row and kept apart from its look-alikes. */
+/** The bill's rows that {@link isListed} keeps, covered set-menu dishes too. Each set-menu dish is
+ * tagged with its menu's row and kept apart from its look-alikes. */
 export function setMenuPayLines(
   lines: readonly TabLine[],
   name: (line: TabLine) => string,
@@ -511,10 +511,14 @@ export function setMenuPayLines(
     const menu = rowOf.get(setMenuLineId);
     if (menu !== undefined) menuOf.set(lineId, setMenuOfRow(menu));
   }
-  return rows.map((row) => {
-    const setMenu = menuOf.get(row.lineId);
-    return setMenu === undefined ? row : { ...row, setMenu };
-  });
+  const inSetMenu = new Set(setMenus?.dishes.map(({ lineId }) => lineId));
+  const lineOf = new Map(lines.map((line) => [line.id, line]));
+  return rows
+    .filter(({ lineId, total }) => isListed(lineOf.get(lineId)!, decimal(total), inSetMenu))
+    .map((row) => {
+      const setMenu = menuOf.get(row.lineId);
+      return setMenu === undefined ? row : { ...row, setMenu };
+    });
 }
 
 export const setMenuOfRow = ({
@@ -524,8 +528,8 @@ export const setMenuOfRow = ({
   quantity,
 }: PayLine): NonNullable<PayLine["setMenu"]> => ({ lineId, name, total, quantity });
 
-/** The rows of Pay, Items. A dish taken off at no charge is not one ({@link isListed}), or picking
- * every other dish would not count as the whole bill. */
+/** The rows of Pay, Items. A dish that is not {@link isListed} is not one, or picking every other
+ * dish would not count as the whole bill. */
 export function itemsPayLines(
   lines: readonly TabLine[],
   name: (line: TabLine) => string,
@@ -544,13 +548,8 @@ export function itemsPayLines(
       compareDecimal(owedOn.get(line.id)!, decimal("0")) === 0,
     ]);
   const menus = new Set(setMenus?.setMenus.map(({ lineId }) => lineId));
-  const inSetMenu = new Set(setMenus?.dishes.map(({ lineId }) => lineId));
-  const lineOf = new Map(lines.map((line) => [line.id, line]));
   return withOwed(
-    setMenuPayLines(lines, name, setMenus, heldKey).filter(
-      ({ lineId, total }) =>
-        !menus.has(lineId) && isListed(lineOf.get(lineId)!, decimal(total), inSetMenu),
-    ),
+    setMenuPayLines(lines, name, setMenus, heldKey).filter(({ lineId }) => !menus.has(lineId)),
   );
 
   function withOwed(rows: PayLine[]): PayLine[] {

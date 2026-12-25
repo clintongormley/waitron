@@ -452,8 +452,9 @@ export class TableOrderMoveDishes {
     return () => open(() => this.exactPicks(seen));
   }
 
-  /** A bill with no receipt still lists a dish cancelled at no charge: the box moves it with the
-   * rest, and left behind it would stop Finish table. A receipt's own it refuses to move. */
+  /** On a bill with a receipt, leaves out a dish cancelled at no charge, unless it is in a set menu:
+   * the box refuses to move one a receipt lists. On a bill without one it stays, as left behind it
+   * could stop Finish table. */
   #sources(): DishSources {
     const { bills, orderId } = this.options.host;
     const sources = this.options.dishSources();

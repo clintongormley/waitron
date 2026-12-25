@@ -13,7 +13,6 @@ import { billGross } from "./adjust-target.js";
 import { moneyPlus } from "./bill-payment.js";
 import { heldLinesFree } from "./discounted-whole.js";
 import { portionGroups } from "./portion-groups.js";
-import { type InSetMenu, isListed } from "./sent-panel.js";
 
 /** Identical whole portions share a row with a count. Other portions get their own row. */
 export interface PickRow {
@@ -71,14 +70,12 @@ export interface PickGroups {
   readonly floor: { total: Decimal; received: Decimal; kept: Decimal } | null;
 }
 
-/** `freedLeftOut`, the dishes in a set menu, leaves out each dish the till does not list
- * (`isListed`). */
 export function pickGroups(
   lines: readonly TabLine[],
   keyOf: (dish: TabLine) => string | null,
   balance: BillBalance | null,
-  freedLeftOut?: InSetMenu,
 ): PickGroups {
+  const dishes = lines.filter((row) => (row.parentLineNo ?? null) === null);
   const extras = new Map<number, TabLine[]>();
   for (const row of lines) {
     const parent = row.parentLineNo ?? null;
@@ -88,16 +85,10 @@ export function pickGroups(
     else siblings.push(row);
   }
   const extrasOf = (members: readonly TabLine[]) => extras.get(members[0]!.lineNo) ?? [];
-  const grossOf = (dish: TabLine) => billGross([dish, ...extrasOf([dish])]);
-  const dishes = lines.filter(
-    (row) =>
-      (row.parentLineNo ?? null) === null &&
-      (freedLeftOut === undefined || isListed(row, grossOf(row), freedLeftOut)),
-  );
   const groups = portionGroups(dishes, keyOf, (row) => row.lineNo).map((members): PickGroup => ({
     members,
     extras: extrasOf(members),
-    each: grossOf(members[0]!),
+    each: billGross([members[0]!, ...extrasOf(members)]),
   }));
   return {
     groups,

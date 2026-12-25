@@ -39,13 +39,13 @@ const positive = (value: Decimal) => compareDecimal(value, zero) > 0;
 /** The dishes, by line id, that sit in one of the bill's set menus. */
 export type InSetMenu = Pick<ReadonlySet<string>, "has">;
 
-/** Whether a dish's cancelled part is left out of the till's lists: neither the dish nor an extra charges
+/** Whether a list may leave out a dish's cancelled part: neither the dish nor an extra charges
  * anything, and it is in no set menu, whose own row would charge for it. */
 export const cancelledFree = (lineId: string, charge: Decimal, inSetMenu?: InSetMenu): boolean =>
   !positive(charge) && !inSetMenu?.has(lineId);
 
-/** How much of a dish the till lists, without its cancelled part when that is
- * {@link cancelledFree}; `charge` is what the dish charges with its extras. */
+/** How much of a dish is left to list once its cancelled part is left out where
+ * {@link cancelledFree} allows; `charge` is what the dish charges with its extras. */
 export const listedQuantity = (
   { id, quantity, cancelledQuantity = "0" }: TabLine,
   charge: Decimal,
@@ -55,6 +55,8 @@ export const listedQuantity = (
     ? subtractDecimal(decimal(quantity), decimal(cancelledQuantity))
     : decimal(quantity);
 
+/** Whether any of a dish is left to list. One wholly cancelled at no charge is not listed, unless it
+ * is in a set menu. */
 export const isListed = (...dish: Parameters<typeof listedQuantity>): boolean =>
   positive(listedQuantity(...dish));
 
