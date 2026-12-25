@@ -1,39 +1,83 @@
-import { and, eq, not } from "drizzle-orm";
-import { readVenueClock, sales, type Transaction } from "@waitron/db";
+import { and, eq, isNull, lt, not } from "drizzle-orm";
+import { billReopenings, readVenueClock, sales, type Transaction } from "@waitron/db";
 import { AppError, businessDayAt, businessDayBounds, compareDecimal } from "@waitron/shared";
 import { ZERO } from "./bill-allocation.js";
 import { linkCardBillPayments, receivedHoldsMoney } from "./bill-payment-rows.js";
 import { partPaymentTenders, readyToIssue } from "./bill-payment-settlement.js";
 import { discardDayCloseDraft } from "./day-close-draft.js";
+import { isForLaterDay } from "./day-close-finish.js";
+import { cancelHeldDishes } from "./day-close-held.js";
 import { thisInstallation } from "./owed-receipts.js";
 import { refreshWaitingOriginals } from "./receipt-print.js";
+import { refuseSplitMoney } from "./split-after-print-money.js";
 import { settleIssuedOrder } from "./till-sale.js";
-import type { TradingContext } from "./trading-context.js";
+import type { SaleOriginConfig, TradingContext } from "./trading-context.js";
 import type { TillSaleDeps } from "./working-order-context.js";
-import { refusePaymentInFlight } from "./working-order-edit-state.js";
+import { refusePendingItemsPayment } from "./working-order-edit-state.js";
 import { ordersWithUnfiredDish } from "./working-order-serving.js";
 import "./errors.js";
 
+/** Refuses `bill.refund_in_progress` or `order.payment_in_flight` while money of the bill's is moving,
+ * or a card pays for its dishes from another bill. */
+export async function refuseMoneyMoving(tx: Transaction, billId: string): Promise<void> {
+  await refuseSplitMoney(tx, billId);
+  await refusePendingItemsPayment(tx, [billId]);
+}
+
 /**
- * Makes the reopened bill `billId` ready for the day close of the box `nodeId` to close. Refuses
- * `bill.reopened` when another installation issued its receipt ({@link thisInstallation}): after an
- * emergency switch the old box may have filed the same correction. A planned handover, a restore and
- * a change of producer are refused too, though not all of them carry that risk. Refuses
- * `bill.refund_in_progress` or `order.payment_in_flight` while its money is moving, and
- * `bill.dish_not_made` while it holds a dish the kitchen was not asked to make; then discards its
- * unsent basket.
+ * Makes the reopened bill `billId` ready for the day close to close: refuses `bill.reopened` when
+ * another installation issued its receipt ({@link thisInstallation}), and what
+ * {@link refuseMoneyMoving} does; then takes its dishes never sent off ({@link cancelHeldDishes}) and
+ * discards its unsent basket. After an emergency switch the old box may have filed the same
+ * correction. A planned handover, a restore and a change of producer are refused too, though not all
+ * of them carry that risk.
  */
 export async function readyForDayClose(
   tx: Transaction,
+  cfg: SaleOriginConfig,
   billId: string,
-  nodeId: string,
 ): Promise<void> {
-  if (await tx.$count(sales, and(eq(sales.workingOrderId, billId), not(thisInstallation(nodeId)))))
+  if (
+    await tx.$count(sales, and(eq(sales.workingOrderId, billId), not(thisInstallation(cfg.nodeId))))
+  )
     throw new AppError("bill.reopened", { workingOrderId: billId });
-  await refusePaymentInFlight(tx, [billId]);
-  if ((await ordersWithUnfiredDish(tx, [billId])).has(billId))
-    throw new AppError("bill.dish_not_made", { workingOrderId: billId });
+  await refuseMoneyMoving(tx, billId);
+  await cancelHeldDishes(tx, cfg, billId);
   await discardDayCloseDraft(tx, billId);
+}
+
+/**
+ * {@link readyForDayClose} for a reopened bill closed only because a bill the day close is issuing
+ * holds one of its dishes. One the day close would leave open by itself, reopened since the business
+ * day began or an online order for a later day, is refused `bill.dish_not_made` while it holds a dish
+ * the kitchen is not making.
+ */
+export async function readySourceForDayClose(
+  tx: Transaction,
+  deps: Pick<TillSaleDeps, "clock">,
+  cfg: SaleOriginConfig,
+  billId: string,
+): Promise<void> {
+  const venueClock = await readVenueClock(tx);
+  const day = businessDayAt(venueClock, deps.clock.now().instant);
+  const { startAt } = businessDayBounds(venueClock, day);
+  const [due] = await tx
+    .select({ id: billReopenings.id })
+    .from(billReopenings)
+    .where(
+      and(
+        eq(billReopenings.workingOrderId, billId),
+        isNull(billReopenings.closedAt),
+        lt(billReopenings.reopenedAt, startAt),
+      ),
+    );
+  const rule = { dayStartedAt: new Date(startAt), venueClock };
+  if (
+    (due === undefined || (await isForLaterDay(tx, billId, rule))) &&
+    (await ordersWithUnfiredDish(tx, [billId])).has(billId)
+  )
+    throw new AppError("bill.dish_not_made", { workingOrderId: billId });
+  await readyForDayClose(tx, cfg, billId);
 }
 
 /**

@@ -1075,9 +1075,24 @@ for (const locale of ["en", "es"] as const) {
       });
       for (const name of ["sale_id", "tender_id"])
         refundRows.columns.find((column) => column.name === name)!.notnull = 0;
-      expected[phase].tables.unpaid_departures!.columns.find(
-        (column) => column.name === "party_id",
-      )!.notnull = 0;
+      for (const name of ["party_id", "recorded_by", "authorized_by"])
+        expected[phase].tables.unpaid_departures!.columns.find(
+          (column) => column.name === name,
+        )!.notnull = 0;
+      const incidentRows = expected[phase].tables.incidents!;
+      expect(incidentRows.rows).toEqual({});
+      incidentRows.columns.splice(
+        incidentRows.columns.findIndex((column) => column.name === "code"),
+        0,
+        { name: "working_order_id", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 },
+      );
+      const alertSale = incidentRows.foreignKeys.find((key) => key.from === "sale_id")!;
+      incidentRows.foreignKeys = [
+        ...incidentRows.foreignKeys.map((key) =>
+          key.id >= alertSale.id ? { ...key, id: key.id + 1 } : key,
+        ),
+        { ...alertSale, from: "working_order_id", table: "working_orders" },
+      ].sort((a, b) => a.id - b.id);
       const tipIndex = refundRows.columns.findIndex((column) => column.name === "tip_amount");
       refundRows.columns.splice(tipIndex + 1, 0, {
         name: "kept_tip_amount",
@@ -4117,6 +4132,16 @@ for (const locale of ["en", "es"] as const) {
           ...table.foreignKeys.map((key) => ({ ...key, id: key.id + columns.length })),
         ];
       }
+      const cancellations = expected[phase].tables.line_service_cancellations!;
+      expect(cancellations.rows).toEqual({});
+      cancellations.columns.find((column) => column.name === "actor_id")!.notnull = 0;
+      cancellations.columns.push({
+        name: "by_close",
+        type: "INTEGER",
+        notnull: 1,
+        dflt_value: "false",
+        pk: 0,
+      });
       const billPayments = expected[phase].tables.bill_payments!;
       billPayments.columns.find((column) => column.name === "requested_by")!.notnull = 0;
       billPayments.columns.splice(

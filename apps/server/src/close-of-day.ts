@@ -35,19 +35,15 @@ import {
   compareDecimal,
   decimal,
   decimalToCents,
+  AppError,
   hasCode,
   isAppError,
   jobOrigin,
   type BusinessDayClock,
-  type Decimal,
 } from "@waitron/shared";
 import { advancesWithin } from "./advances-within.js";
 import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
-import {
-  readBillAdvances,
-  refuseWhileAdvanceCorrectionOpen,
-  type BillAdvances,
-} from "./bill-advances.js";
+import { readBillAdvances, refuseWhileAdvanceCorrectionOpen } from "./bill-advances.js";
 import { billHasUnsent } from "./bill-unsent.js";
 import { readBillEditState } from "./bill-editing.js";
 import { excessPayments } from "./bill-overpaid.js";
@@ -87,17 +83,14 @@ import { refuseBillPaymentInFlight, settleIssuedOrder } from "./till-sale.js";
 import type { TradingAdmission } from "./trading-admission.js";
 import type { SaleOriginConfig, TradingContext } from "./trading-context.js";
 import { handOverOrder, markOrderPlaced } from "./working-order-counter.js";
-import {
-  issueUnpaidInvoice,
-  priceForIssuance,
-  type PricedInvoice,
-} from "./working-order-invoice.js";
+import { issueUnpaidInvoice, priceForIssuance } from "./working-order-invoice.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { refusePendingItemsPayment } from "./working-order-edit-state.js";
 import { unfiredDishes } from "./working-order-serving.js";
 import { discardDayCloseDraft } from "./day-close-draft.js";
 import { isForLaterDay } from "./day-close-finish.js";
-import { readyForDayClose } from "./day-close-reopened.js";
+import { cancelHeldDishes } from "./day-close-held.js";
+import { readyForDayClose, refuseMoneyMoving } from "./day-close-reopened.js";
 import "./errors.js";
 
 /** What "due" means for one call: bills counted as opened before `dayStartedAt` are due, and
@@ -139,10 +132,7 @@ export type CloseOfDayOutcome =
   | { kind: "reopened_closed" }
   | { kind: "empty_ended" }
   | { kind: "not_due" }
-  /** A payment, a refund or a correction of one of its advances is still under way: try again
-   * later. */
-  | { kind: "money_moving" }
-  | { kind: "left_open"; reason: "dish_not_made" | "unsent_dishes" };
+  | { kind: "left_open"; reason: "unsent_dishes" };
 
 export interface CloseOfDayDeps {
   admission: TradingAdmission;
@@ -159,11 +149,14 @@ export function closeOfDayConfig(base: TradingContext): SaleOriginConfig {
 }
 
 /**
- * Issue one bill's ticket at the end of the business day, for its whole total, paid or not,
- * as Print the bill does, but sending nothing to the kitchen, its receipt going by
- * {@link deliverDayCloseReceipt}. A Counter order that still owes is left alone, as is one never
- * sent that has neither a payment still holding money nor an advance to take off, and one wanted on
- * a later day. A bill below its advances is issued at 0.00, they taking off no more than it comes to.
+ * Takes a bill's dishes never sent to the kitchen off it at the end of the business day, then issues
+ * its ticket for the rest, paid or not, as Print the bill does, but sending nothing to the kitchen,
+ * its receipt going by {@link deliverDayCloseReceipt}. A bill left with no dish ends, filing nothing.
+ * A Counter order that still owes, or that was never sent and has neither a payment still holding
+ * money nor an advance to take off, is left alone, refusing `bill.dish_not_made` if a dish had to
+ * come off to find that out; so is one wanted on a later day. A bill below its advances is issued at 0.00, they taking off
+ * no more than it comes to. Refuses while its money is moving. The caller undoes what a refusal
+ * leaves written.
  */
 export async function issueBillAtClose(
   tx: Transaction,
@@ -177,80 +170,65 @@ export async function issueBillAtClose(
   const reading = deps.clock.now();
   await deps.backend.refuseUntilRecordable(tx, reading);
   const settledAt = new Date(Date.parse(dayEndedAt(rule.venueClock, bill.openedAt)) - 1);
-  let invoice: PricedInvoice;
-  let standing: ReturnType<typeof issuedBillStanding>;
-  let mealEndedAt: string | undefined;
-  const unmade = await unfiredDishes(tx, [billId]);
-  try {
-    await refuseBillPaymentInFlight(tx, billId, bill.status);
-    const paidOnAccount = await readBillAdvances(tx, [billId]);
-    const figures = await readBillFigures(tx, billId, paidOnAccount);
-    const below = compareDecimal(figures.due, ZERO) < 0;
-    const due = below ? ZERO : figures.due;
-    const advances = below ? advancesWithin(paidOnAccount, billId, figures.meal) : paidOnAccount;
-    const paid = await readHeld(tx, [billId], paidOnAccount);
-    const owed = stillOwedOf(paid, billId, due);
-    standing = issuedBillStanding(due, owed);
-    // A walkout refuses such a bill until staff cancel the dish (D4); once issued it would not.
-    if (unmade.length > 0 && (below || !paidWhole(advances, billId, due, owed)))
-      return { kind: "left_open", reason: "dish_not_made" };
-    // The close commits after this refusal, so it comes before `priceForIssuance` writes anything.
-    if (advances.credits.has(billId)) await refuseWhileAdvanceCorrectionOpen(tx, billId);
-    const counterOwes = bill.partyId === null && compareDecimal(owed, ZERO) !== 0;
-    const unsentHoldsNothing =
-      bill.partyId === null &&
-      bill.status !== "placed" &&
-      !bill.kitchenTicketed &&
-      bill.sentLines === 0 &&
-      settlingPayments(paid).length === 0 &&
-      compareDecimal(advancesTakenOff(paidOnAccount, billId), ZERO) === 0;
-    const nothingToIssue = bill.lines === 0 && !below;
-    if ((counterOwes || unsentHoldsNothing || nothingToIssue) && standing !== "overpaid")
-      return { kind: "not_due" };
-    if (standing === "overpaid") {
-      if (bill.partyId === null && (await billHasUnsent(tx, billId)))
-        return { kind: "left_open", reason: "unsent_dishes" };
-      for (const { row, cents } of await excessPayments(tx, billId, paid, overpaidBy(owed)!)) {
-        await tx
-          .update(billPayments)
-          .set({ applied: row.applied - cents, held: cents })
-          .where(eq(billPayments.id, row.id));
-      }
+  await refuseBillPaymentInFlight(tx, billId, bill.status);
+  await refuseMoneyMoving(tx, billId);
+  const paidOnAccount = await readBillAdvances(tx, [billId]);
+  if (paidOnAccount.credits.has(billId)) await refuseWhileAdvanceCorrectionOpen(tx, billId);
+  const paid = await readHeld(tx, [billId], paidOnAccount);
+  const takenOff = await cancelHeldDishes(tx, cfg, billId);
+  const lines = await tx.$count(workingOrderLines, eq(workingOrderLines.workingOrderId, billId));
+  const figures = await readBillFigures(tx, billId, paidOnAccount);
+  const below = compareDecimal(figures.due, ZERO) < 0;
+  const due = below ? ZERO : figures.due;
+  const advances = below ? advancesWithin(paidOnAccount, billId, figures.meal) : paidOnAccount;
+  const owed = stillOwedOf(paid, billId, due);
+  const standing = issuedBillStanding(due, owed);
+  const holdsNothing =
+    settlingPayments(paid).length === 0 &&
+    compareDecimal(advancesTakenOff(paidOnAccount, billId), ZERO) === 0;
+  const sent = bill.status === "placed" || bill.kitchenTicketed || bill.sentLines > 0;
+  if (standing === "overpaid") {
+    for (const { row, cents } of await excessPayments(tx, billId, paid, overpaidBy(owed)!)) {
+      await tx
+        .update(billPayments)
+        .set({ applied: row.applied - cents, held: cents })
+        .where(eq(billPayments.id, row.id));
     }
-    if (bill.lines === 0) {
-      await settleEmptyBill(tx, billId, settledAt.toISOString(), false, deps.log);
-      await discardDayCloseDraft(tx, billId);
-      await finishPaidBill(tx, cfg, billId, bill);
-      return { kind: "closed_empty" };
-    }
-
-    // `closeOfDayEnd` dates a table bill and an overpaid Counter order.
-    mealEndedAt =
-      bill.partyId === null && standing !== "overpaid"
-        ? ((await latestAcceptance(
-            tx,
-            settlingPayments(paid).map(({ row }) => row),
-          )) ?? dayEndedAt(rule.venueClock, bill.openedAt))
-        : undefined;
-    invoice = await priceForIssuance(
-      tx,
-      pinnedAt(deps.clock, reading),
-      deps.backend,
-      cfg,
-      billId,
-      {
-        asked: false,
-        advances,
-        discounts: figures.discounts,
-        mealEndedAt,
-        ...(unmade.length > 0 ? { offSaleToo: true as const } : {}),
-      },
-      deps.log,
-    );
-  } catch (error) {
-    if (moneyMovingOn(error) !== undefined) return { kind: "money_moving" };
-    throw error;
+  } else if (lines === 0) {
+    if (holdsNothing && !takenOff) return { kind: "not_due" };
+  } else if (
+    bill.partyId === null &&
+    (compareDecimal(owed, ZERO) !== 0 || (holdsNothing && !sent))
+  ) {
+    if (takenOff) throw new AppError("bill.dish_not_made", { workingOrderId: billId });
+    return { kind: "not_due" };
   }
+  if (lines === 0) {
+    await discardDayCloseDraft(tx, billId);
+    if (holdsNothing) await abandonBill(tx, billId);
+    else await settleEmptyBill(tx, billId, settledAt.toISOString(), false, deps.log);
+    await finishPaidBill(tx, cfg, billId, bill);
+    return { kind: holdsNothing ? "empty_ended" : "closed_empty" };
+  }
+
+  // `closeOfDayEnd` dates a table bill and an overpaid Counter order.
+  const mealEndedAt =
+    bill.partyId === null && standing !== "overpaid"
+      ? ((await latestAcceptance(
+          tx,
+          settlingPayments(paid).map(({ row }) => row),
+        )) ?? dayEndedAt(rule.venueClock, bill.openedAt))
+      : undefined;
+  const atThePass = await unfiredDishes(tx, [billId]);
+  const invoice = await priceForIssuance(
+    tx,
+    pinnedAt(deps.clock, reading),
+    deps.backend,
+    cfg,
+    billId,
+    { asked: false, advances, discounts: figures.discounts, mealEndedAt },
+    deps.log,
+  );
   const paidInFull = standing !== "owes";
   const total = invoice.priced.total;
   // Unlike Print the bill, a staged delivery that fails or cannot be reserved does not stop the
@@ -273,13 +251,13 @@ export async function issueBillAtClose(
     await settleIssuedOrder(tx, { workingOrderId: billId, saleId }, [], settledAt, deps.log);
     if (bill.partyId === null) await finishPaidBill(tx, cfg, billId, bill);
   }
-  if (unmade.length > 0)
+  if (paidInFull && atThePass.length > 0)
     await raiseDishesNotSent(
       tx,
       cfg,
       saleId,
       billId,
-      { dishes: unmade, atDayClose: true },
+      { dishes: atThePass, atDayClose: true },
       reading.instant,
       deps.log,
     );
@@ -288,15 +266,6 @@ export async function issueBillAtClose(
   if (!paidInFull && bill.partyId !== null) await bumpPartyRevision(tx, bill.partyId);
   deps.log?.("info", "close_of_day.issued", { workingOrderId: billId, saleId });
   return { kind: "issued", saleId };
-}
-
-/** Whether the guest has paid all of a bill with `owed` left of `due`: exactly, or by what its
- * advances still take off alone. A bill that came to nothing was not paid. */
-function paidWhole(advances: BillAdvances, billId: string, due: Decimal, owed: Decimal): boolean {
-  return (
-    decimalToCents(owed) === 0 &&
-    (decimalToCents(due) !== 0 || decimalToCents(advancesTakenOff(advances, billId)) !== 0)
-  );
 }
 
 /**
@@ -314,7 +283,7 @@ async function closeReopenedAtClose(
 ): Promise<CloseOfDayOutcome> {
   if ((await dueReopenings(tx, rule, billId)).length === 0) return { kind: "not_due" };
   if (await isForLaterDay(tx, billId, rule)) return { kind: "not_due" };
-  await readyForDayClose(tx, billId, cfg.nodeId);
+  await readyForDayClose(tx, cfg, billId);
   await closeAndDeliverReopenedBill(tx, deps, cfg, billId, null, () => "day_close", undefined, {
     asked: false,
   });
@@ -404,13 +373,17 @@ async function endEmptyBillAtClose(
     await refuseSplitMoney(tx, billId);
     await refusePendingItemsPayment(tx, [billId]);
   } catch (error) {
-    // Not `money_moving`, which holds back the daily report: an empty bill has nothing to report.
+    // Not thrown, which holds back the daily report: an empty bill has nothing to report.
     if (moneyMovingOn(error) !== undefined) return { kind: "not_due" };
     throw error;
   }
+  await abandonBill(tx, billId);
+  return { kind: "empty_ended" };
+}
+
+async function abandonBill(tx: Transaction, billId: string): Promise<void> {
   await tx.update(workingOrders).set({ status: "abandoned" }).where(eq(workingOrders.id, billId));
   await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [billId]);
-  return { kind: "empty_ended" };
 }
 
 function closeCandidate(tx: Transaction) {
@@ -805,7 +778,7 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
         if (stop === undefined) {
           // Checked again under the write lock: a hold or a stepdown may have begun while this
           // waited for it.
-          const outcome = await withIssuanceTransaction(
+          await withIssuanceTransaction(
             deps.db,
             async (tx) => {
               stop = stopBeforeBill(holds, signal);
@@ -814,7 +787,6 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
             },
             deps.log,
           );
-          if (outcome?.kind === "money_moving") waitForMoney(billId);
         }
       } catch (error) {
         if (clockUnconfirmedRefusal(error)) {

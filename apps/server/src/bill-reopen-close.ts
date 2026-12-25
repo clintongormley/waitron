@@ -49,7 +49,7 @@ import {
 import { readOrderInvoice, wholeCreditOf } from "./cancel-credit.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { readEmailNow, readShownCorrectiveDelivery } from "./corrective-delivery.js";
-import { readyForDayClose, settleClosedWithNoTill } from "./day-close-reopened.js";
+import { readySourceForDayClose, settleClosedWithNoTill } from "./day-close-reopened.js";
 import { groupBy } from "./group-by.js";
 import { productKey } from "./added-rows.js";
 import { requestEmailDelivery } from "./invoice-delivery-actions.js";
@@ -721,7 +721,7 @@ async function fileCorrection(
  * Closes, as `split`, every still-reopened bill {@link nextSource} finds for `billId`, oldest first,
  * so no dish is charged on two live receipts once `billId` issues, delivering each correction as {@link closeAndDeliverReopenedBill} does. Bills in
  * `closing` are being closed further up the same call and are left to it. The day close first makes
- * each ready ({@link readyForDayClose}), closes it naming nobody, and writes a discount that no
+ * each ready ({@link readySourceForDayClose}), closes it naming nobody, and writes a discount that no
  * longer holds as it stands. Refuses `bill.reopened` for such a bill when `cfg` is neither a
  * device's nor the day close's, or when the day close may not close it.
  */
@@ -741,8 +741,8 @@ export async function closeReopenedSourcesFirst(
   for await (const source of reopenedSources(tx, billId, excluded)) {
     if (origin.source !== "device" && origin.source !== "business_day_close")
       throw new AppError("bill.reopened", { workingOrderId: source });
-    if (dayClose) await readyForDayClose(tx, source, cfg.nodeId);
     const closer = { ...cfg, origin };
+    if (dayClose) await readySourceForDayClose(tx, deps, closer, source);
     // Either closes `source`'s own sources first, through this function.
     if (how.unsent)
       await closeReopenedBill(tx, deps, closer, source, "split", { personId }, excluded, how);

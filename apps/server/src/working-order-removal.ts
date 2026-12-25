@@ -30,6 +30,7 @@ import {
 import { and, eq, or, inArray, isNull, isNotNull, sql } from "drizzle-orm";
 import type { AttendanceRecorder } from "./attendance-capture.js";
 import { refuseBelowAdvances } from "./bill-advances.js";
+import { cancelledBy, type ByDayClose } from "./by-day-close.js";
 import { type DishKitchenItem, dishKitchenItems } from "./dish-kitchen.js";
 import { hasUngroupedHoldPaper } from "./kitchen-ticket-paper.js";
 import {
@@ -269,7 +270,7 @@ export async function deleteDishes(
   tx: Transaction,
   tabId: string,
   dishes: readonly { id: string; started: boolean }[],
-  operatorId: string | undefined,
+  operatorId: string | ByDayClose | undefined,
 ): Promise<void> {
   const filed = new Set(
     (
@@ -333,7 +334,8 @@ export async function deleteDishes(
   const cancelledAt = nowIso();
   for (const { id, parentLineId, quantity } of kept) {
     if (parentLineId !== null) continue;
-    const values = { quantity, cancelledAt, wasStarted: started.get(id)!, actorId: operatorId };
+    const by = cancelledBy(operatorId);
+    const values = { quantity, cancelledAt, wasStarted: started.get(id)!, ...by };
     await tx
       .insert(lineServiceCancellations)
       .values({ lineId: id, ...values })
@@ -361,7 +363,7 @@ export async function removePortions(
   cfg: TradingContext,
   tabId: string,
   targets: readonly VoidTarget[],
-  operatorId: string | undefined,
+  operatorId: string | ByDayClose | undefined,
   attendance?: { recorder: AttendanceRecorder; at: string },
   preparationStarted = false,
   slipKind: CorrectionSlipKind = "VOID",
@@ -405,7 +407,7 @@ export async function removePortions(
     tx,
     tabId,
     ids,
-    operatorId ?? null,
+    typeof operatorId === "string" ? operatorId : null,
     new Map(targets.map(({ id, quantity }) => [id, { voidedQuantity: quantity, ...recalled }])),
   );
   const keepPrices = await preservesPaidMenus(tx, tabId, ids);
@@ -533,7 +535,7 @@ export async function partyAfterEdit(
   tx: Transaction,
   orderId: string,
   leftGroups: readonly string[],
-  sender: GroupSender | undefined,
+  sender: GroupSender | ByDayClose | undefined,
   attendance?: { recorder: AttendanceRecorder; at: string },
 ): Promise<void> {
   const partyId = await partyOfOrder(tx, orderId);

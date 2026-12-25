@@ -391,7 +391,9 @@ describe("A1515 a bill left owing less than it was paid", () => {
         venue.db.all(
           sql`select sum(held) as cents from bill_payments where working_order_id = ${billId}`,
         );
-      expect(await close()).toBe("money_moving");
+      await expect(close()).rejects.toMatchObject({
+        code: kind === "charge" ? "order.payment_in_flight" : "bill.refund_in_progress",
+      });
       expect(await invoicesOf(billId)).toEqual([]);
       expect(held()).toEqual([{ cents: 0 }]);
       if (pending) {

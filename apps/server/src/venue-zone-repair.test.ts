@@ -124,6 +124,7 @@ describe("atomic unusable-zone confirmation", () => {
         source: "dashboard",
         deviceId: null,
         saleId: null,
+        workingOrderId: null,
         code: "venue.time_zone_repaired",
         severity: "warning",
         detectedAt: AT.toISOString(),

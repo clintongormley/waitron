@@ -180,6 +180,7 @@ describe("splitting charged cancellation service state", () => {
         cancelledAt: AT,
         wasStarted: true,
         actorId: venue.staffId,
+        byClose: false,
       },
     });
   });
@@ -225,6 +226,7 @@ describe("splitting charged cancellation service state", () => {
       cancelledAt: AT,
       wasStarted: false,
       actorId: venue.staffId,
+      byClose: false,
     });
     expect(moved!.cancellation).toEqual({
       lineId: targetId,
@@ -232,6 +234,7 @@ describe("splitting charged cancellation service state", () => {
       cancelledAt: AT,
       wasStarted: false,
       actorId: venue.staffId,
+      byClose: false,
     });
   });
 

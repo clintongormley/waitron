@@ -979,7 +979,7 @@ describe("a bill whose advance has a correction still open", () => {
         ),
       );
 
-    expect(await closeTheDay()).toEqual({ kind: "money_moving" });
+    await expect(closeTheDay()).rejects.toMatchObject({ code: "advance.correction_open" });
     expect(await restOf(bill.billId)).toBeUndefined();
     expect((await corrections("close", {})).status).toBe(200);
 
@@ -1016,7 +1016,7 @@ describe("a bill whose advance has a correction still open", () => {
       }),
     );
 
-    const outcome = await withTransaction(venue.db, async (tx) =>
+    const closed = withTransaction(venue.db, async (tx) =>
       issueBillAtClose(
         tx,
         {
@@ -1031,7 +1031,7 @@ describe("a bill whose advance has a correction still open", () => {
       ),
     );
 
-    expect(outcome).toEqual({ kind: "money_moving" });
+    await expect(closed).rejects.toMatchObject({ code: "advance.correction_open" });
     expect(await restOf(bill.billId)).toBeUndefined();
   });
 
@@ -1087,7 +1087,7 @@ describe("a bill whose advance has a correction still open", () => {
       );
     const lines = linesOf();
 
-    expect(await closeTheDay()).toEqual({ kind: "money_moving" });
+    await expect(closeTheDay()).rejects.toMatchObject({ code: "advance.correction_open" });
 
     expect(heldOf()).toEqual([{ id: heldId }]);
     expect(await adjustmentsOf()).toEqual([]);
