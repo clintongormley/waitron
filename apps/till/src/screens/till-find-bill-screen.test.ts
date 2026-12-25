@@ -1227,7 +1227,7 @@ it.each([390, 320])(
             ...paid,
             transactionId: "long",
             guestName: "Marta Vidal",
-            staff: { id: "staff-1", name: "Lucía Fernández" },
+            staff: { id: "staff-1", name: "Lucia Fernandez" },
           }),
           transactionRow({
             ...paid,
@@ -1251,7 +1251,7 @@ it.each([390, 320])(
         };
       };
       const long = drawn("long");
-      expect(words(long.detail)).toBe("Marta Vidal · Card ··0091 · Lucía Fernández");
+      expect(words(long.detail)).toBe("Marta Vidal · Card ··0091 · Lucia Fernandez");
       expect(linesOf(long.detail).length).toBeGreaterThan(1);
       expect(brokenWords(long.detail)).toEqual([]);
       const short = drawn("short");
@@ -1330,7 +1330,7 @@ it.each([
   ["MARTA RUIZ GIL", "MARTA RUIZ GIL"],
   ["Marta Ruiz", "Marta Ruiz"],
   ["Talleres Vega SL", "Marta Ruiz · Talleres Vega SL"],
-  ["Marta Ruizgómez", "Marta Ruiz · Marta Ruizgómez"],
+  ["Marta Ruizgomez", "Marta Ruiz · Marta Ruizgomez"],
 ])("names a full invoice's guest only when its customer %s does not", async (customerName, way) => {
   expect(
     await foundRow({
