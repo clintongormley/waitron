@@ -1,3 +1,4 @@
+import type { AccessRule } from "./access-rule.js";
 import type { StringKey } from "./i18n/strings.js";
 import {
   encodePathSegment,
@@ -154,6 +155,20 @@ export const translationsNav = {
   requiresPermission: "menu.manage",
 } as const;
 
+/** The sidebar's rows with no heading. */
+export const overviewNav: {
+  id: "overview";
+  icon: string;
+  items: (AccessRule & { screen: string; labelKey: StringKey; order: number; icon: string })[];
+} = {
+  id: "overview",
+  icon: "section-overview",
+  items: [
+    { screen: "overview", labelKey: "nav.overview", order: 10, icon: "section-overview" },
+    { screen: "find", labelKey: "find.title", order: 30, icon: "search", everyone: true },
+  ],
+};
+
 export const venueLanguagesAddress = {
   dashboard: "venue-settings",
   view: "languages",
@@ -263,6 +278,7 @@ export const dashboardPath: UrlPathConfig = {
       table: "table",
       q: "q",
     },
+    find: { order: "order", booking: "booking" },
     invoices: {
       from: "from",
       to: "to",

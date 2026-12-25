@@ -1190,7 +1190,7 @@ describe("dashboard-app", () => {
   });
 
   it.each([
-    ["payment.take", ["payment.take"], ["orders"]],
+    ["payment.take", ["payment.take"], ["orders", "find"]],
     [
       "venue.view",
       ["venue.view"],
@@ -1210,13 +1210,14 @@ describe("dashboard-app", () => {
         "printers",
         "device-profiles",
         "orders",
+        "find",
       ],
     ],
-    ["nothing", [], ["orders"]],
+    ["nothing", [], ["orders", "find"]],
     [
       "menu.manage",
       ["menu.manage"],
-      ["menus", "set-menus", "extras", "options", "translations", "orders"],
+      ["menus", "set-menus", "extras", "options", "translations", "orders", "find"],
     ],
   ])(
     "a person holding only %s signs in and sees permitted pages",
@@ -3006,7 +3007,11 @@ describe("dashboard-app", () => {
       root.querySelector("#nav-group-panel-operations [data-test=nav-adjustment-reasons]"),
     ).not.toBeNull();
     const pinned = [...root.querySelectorAll<HTMLElement>("#nav-group-panel-overview .nav-item")];
-    expect(pinned.map((item) => item.dataset.test)).toEqual(["nav-overview", "nav-bookings"]);
+    expect(pinned.map((item) => item.dataset.test)).toEqual([
+      "nav-overview",
+      "nav-bookings",
+      "nav-find",
+    ]);
   });
 
   describe("saved adjustment reason links", () => {
@@ -6261,7 +6266,7 @@ describe("dashboard-app", () => {
     expect(el.shadowRoot!.querySelector("[data-test=nav-toggle]")).not.toBeNull();
   });
 
-  it("a staff session’s navigation landmark holds only Orders", async () => {
+  it("a staff session’s navigation landmark holds only Find a customer and Orders", async () => {
     const api = stubApi({
       getMe: vi.fn().mockResolvedValue({
         personId: "p9",
@@ -6280,7 +6285,7 @@ describe("dashboard-app", () => {
       [...sidebarNav(el)!.querySelectorAll("[data-test^=nav-]")].map((item) =>
         item.getAttribute("data-test"),
       ),
-    ).toEqual(["nav-orders"]);
+    ).toEqual(["nav-find", "nav-orders"]);
   });
 
   const inspectorMe = {
@@ -10855,7 +10860,7 @@ describe("dashboard-app: remaining faces and shell controls", () => {
       "nav-group-purchasing",
       "nav-group-configuration",
     ]);
-    expect(items("overview")).toEqual(["nav-overview", "nav-bookings"]);
+    expect(items("overview")).toEqual(["nav-overview", "nav-bookings", "nav-find"]);
     expect(items("operations")).toEqual([
       "nav-venue-operations",
       "nav-opening-hours",
@@ -10867,6 +10872,31 @@ describe("dashboard-app: remaining faces and shell controls", () => {
     ]);
     expect(navItem(el, "venue-operations")!.textContent!.trim()).toBe("Departamentos y zonas");
     expect(items("configuration")).not.toContain("nav-venue-settings");
+  });
+
+  it.each([
+    ["shows bookings", ["booking.manage", "venue.view"], ["bookings"], true],
+    ["shows no bookings without their permission", ["venue.view"], ["bookings"], false],
+    ["shows no bookings while they are switched off", ["booking.manage", "venue.view"], [], false],
+  ] as const)("Find a customer %s", async (_label, permissions, modules, shown) => {
+    history.replaceState(null, "", "/find");
+    const api = stubApi({
+      getMe: vi.fn().mockResolvedValue({ ...meResponse, permissions, modules }),
+    });
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", { api, request: stubRequest });
+    await flush(el);
+    expect(navItem(el, "find")!.getAttribute("aria-current")).toBe("page");
+    const screen = el.shadowRoot!.querySelector("dashboard-find-customer-screen")!;
+    expect(screen.shadowRoot!.querySelector("dashboard-booking-facts") !== null).toBe(shown);
+  });
+
+  it("does not open Find a customer to a tax inspector", async () => {
+    history.replaceState(null, "", "/find");
+    const getMe = vi.fn().mockResolvedValue({ ...meResponse, permissions: ["invoice.inspect"] });
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", { api: stubApi({ getMe }) });
+    await flush(el);
+    expect(navItem(el, "find")).toBeNull();
+    expect(el.shadowRoot!.querySelector("dashboard-find-customer-screen")).toBeNull();
   });
 
   it.each([
@@ -11178,7 +11208,7 @@ describe("the nav search", () => {
       "nav-group-purchasing",
       "nav-group-configuration",
     ]);
-    expect(shownItems(el)).toEqual(["nav-overview", "nav-bookings"]);
+    expect(shownItems(el)).toEqual(["nav-overview", "nav-bookings", "nav-find"]);
   });
 
   it("never offers a page the person may not open, typed with its exact label", async () => {

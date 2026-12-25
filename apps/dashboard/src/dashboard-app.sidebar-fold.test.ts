@@ -512,7 +512,7 @@ it("the strip lists each section with a page the person may open, in order, name
   await atSize(1280, 800, async () => {
     localStorage.setItem(FOLDED_KEY, "true");
     const { el } = await mountApp();
-    const sections = ["overview", "bookings", ...Object.keys(SECTION_ICONS)];
+    const sections = ["overview", "bookings", "find", ...Object.keys(SECTION_ICONS)];
     expect(strip(el).map((button) => button.dataset.test)).toEqual([
       "strip-search",
       ...sections.map((id) => `strip-${id}`),

@@ -1,6 +1,10 @@
 import type { BillMoneyBalance, HistoryPayment, RefundOffer } from "@waitron/ui";
 import type { RecipientIdentifierType, RecipientIdentifier } from "@waitron/country-packs";
-import type { DashboardRequest, DownloadedFile } from "@waitron/dashboard-kit";
+import type {
+  DashboardCustomerBooking,
+  DashboardRequest,
+  DownloadedFile,
+} from "@waitron/dashboard-kit";
 import type {
   AllergenDeclaration as AllergenEntry,
   HardwareUnit,
@@ -121,6 +125,39 @@ export interface OrderInvoiceReferenceDto {
   saleId: string;
   issueDay: string;
 }
+
+/** One visit the search for a customer found. */
+export interface FoundVisitDto {
+  /** `sale` is a receipt or invoice without an order. */
+  kind: "order" | "sale" | "booking";
+  id: string;
+  /** `exact` by an order or invoice number typed in full. */
+  part: "exact" | "coming" | "past";
+  /** When the order was opened, or when an online order is collected; null for a booking. */
+  at: string | null;
+  customer: { name: string | null; detail: { kind: string; value: string } | null };
+  /** Null for a booking. */
+  order:
+    | (Pick<
+        OrderRowDto,
+        "orderNumber" | "label" | "tables" | "counter" | "status" | "credited" | "total"
+      > & { online: boolean })
+    | null;
+  /** The row itself, or the booking its order's guests were seated on. */
+  booking: DashboardCustomerBooking | null;
+}
+
+export type FoundVisitsDto =
+  | { state: "preparing" | "failed" }
+  | {
+      state: "ready";
+      rows: FoundVisitDto[];
+      total: number;
+      page: number;
+      pageSize: number;
+      /** The venue's. */
+      timeZone: string;
+    };
 
 interface OrderGuestBookingDto {
   contactName: string;
@@ -314,6 +351,10 @@ export class OrdersApi extends ReportingApi {
     params.set("sortKey", query.sortKey);
     params.set("sortDirection", query.sortDirection);
     return this.#request<OrdersPageDto>(`/management-api/orders?${params}`, "GET");
+  }
+  /** A POST only so that what was typed, a person's name or phone, is in no address. */
+  findCustomers(text: string, page: number): Promise<FoundVisitsDto> {
+    return this.#request("/management-api/customers/find", "POST", { text, page });
   }
   listOrderStaff(): Promise<{ staff: { id: string; name: string | null }[] }> {
     return this.#request("/management-api/orders/staff", "GET");

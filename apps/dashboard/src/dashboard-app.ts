@@ -16,6 +16,7 @@ import {
   dashboardPath,
   invoicePreviewHref,
   movedDashboardPage,
+  overviewNav,
   pathScreen,
   removeOldInvitationDetails,
   translationsNav,
@@ -133,6 +134,7 @@ import "./screens/handover-intervals-screen.js";
 import "./screens/vat-return-screen.js";
 import "./screens/tax-office-screen.js";
 import "./screens/orders-screen.js";
+import { customerBookingsFor } from "./screens/find-customer-screen.js";
 import type { AlertDestination } from "./widgets/alert-format.js";
 import { emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import { FirstListRead } from "./widgets/first-list-read.js";
@@ -224,6 +226,7 @@ const CORE_SCREENS = [
   "handover-intervals",
   "invoices",
   "orders",
+  "find",
   "staff",
   "access-roles",
   "products",
@@ -294,18 +297,14 @@ const navKey = (screen: ScreenId, calendarView?: string): string =>
 
 const ways: NavItem = { screen: "ways-to-order", labelKey: "nav.ways", order: 10 };
 const NAV_GROUPS: NavGroup[] = [
-  {
-    id: "overview",
-    icon: "section-overview",
-    items: [{ screen: "overview", labelKey: "nav.overview", order: 10, icon: "section-overview" }],
-  },
+  overviewNav,
   {
     id: "reports",
     headerKey: "nav.group.reports",
     icon: "section-reports",
     items: [
       { screen: "sales", labelKey: "nav.sales", order: 10 },
-      { screen: "orders", labelKey: "nav.orders", order: 20 },
+      { screen: "orders", labelKey: "nav.orders", order: 20, everyone: true },
       {
         screen: "invoices",
         labelKey: "nav.invoices",
@@ -2848,7 +2847,7 @@ export class DashboardApp extends LitElement {
   #ownPagesOnly(): boolean {
     if (this.#confinedToInvoices()) return false;
     return (
-      !CORE_NAV_ITEMS.some((item) => item.screen !== "orders" && this.#mayOpen(item)) &&
+      !CORE_NAV_ITEMS.some((item) => !item.everyone && this.#mayOpen(item)) &&
       ![...this.#activeScreens.values()].some(({ screen }) => this.#mayRead(screen))
     );
   }
@@ -2881,7 +2880,7 @@ export class DashboardApp extends LitElement {
 
   #permittedScreen(requested: string | null): ScreenId {
     if (this.#confinedToInvoices()) return "invoices";
-    if (requested === "my-schedule" || requested === "orders") return requested;
+    if (requested === "my-schedule") return requested;
     if (requested === "my-hours" && this.#enabledModules.includes("workforce")) return requested;
     const item = [...CORE_NAV_ITEMS, ...UNLISTED_SCREENS].find(
       (entry) => entry.screen === requested,
@@ -3094,25 +3093,20 @@ export class DashboardApp extends LitElement {
   /** The pages this person may open, group by group in nav order, each labelled in the current
    * language. */
   #permittedNav(): { group: NavGroup; pages: NavPage[] }[] {
-    if (this.#ownPagesOnly())
-      return [
-        {
-          group: NAV_GROUPS.find((group) => group.id === "overview")!,
-          pages: [{ screen: "orders", label: t("nav.orders") }],
-        },
-      ];
     const shown = (items: NavItem[]): (NavPage & { order: number })[] =>
       items
         .filter((item) => item.screen !== "email" || this.onboardingIntent !== "demo")
-        .filter((item) =>
-          item.screen === "orders" ? !this.#confinedToInvoices() : this.#mayOpen(item),
-        )
+        .filter((item) => this.#mayOpen(item))
         .map((item) => ({
           screen: item.screen,
           label: t(item.labelKey),
           order: item.order,
           icon: item.icon,
         }));
+    if (this.#ownPagesOnly()) {
+      const pages = shown(CORE_NAV_ITEMS).map((page) => ({ ...page, icon: undefined }));
+      return [{ group: overviewNav, pages }];
+    }
     return NAV_GROUPS.map((group) => {
       const modules = (this.#navGroups.get(group.id) ?? []).map((screen) => ({
         screen: screen.id,
@@ -3755,6 +3749,14 @@ export class DashboardApp extends LitElement {
           .canInspectInvoices=${this.#canOpenScreen("invoices")}
           @admin-sign-in=${() => void this.#onLogout()}
         ></dashboard-orders-screen>`;
+      case "find":
+        return html`<dashboard-find-customer-screen
+          .api=${this.api}
+          .customerBookings=${customerBookingsFor(this.#moduleContexts, this.#sessionPermissions)}
+          .canExport=${this.#sessionPermissions.includes("report.export")}
+          .permissionContinuation=${this.#permissionContinuation}
+          .canInspectInvoices=${this.#canOpenScreen("invoices")}
+        ></dashboard-find-customer-screen>`;
       case "access-roles":
         return html`<dashboard-access-roles-screen
           .address=${this.#accessRoleAddress}
