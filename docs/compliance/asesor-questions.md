@@ -2389,7 +2389,7 @@ gone or may still arrive, and so does a correction printed after a refund (`owes
 
 **Source update, 2026-12-25 (A2392).** For (d), a receipt or correction whose email failed also prints
 as the original the first time staff print it from **Find a bill**, though it was never recorded as
-not delivered. When the box never learned whether the email arrived, it prints **DUPLICADO**.
+not delivered. When the box never learned whether the email arrived, it prints **DUPLICADO**, except for a full invoice.
 
 > **(a)** En un establecimiento de hostelería que expide **facturas simplificadas**, cuando varios
 > clientes comparten mesa y desean cada uno su propio justificante, ¿es conforme a derecho expedir una

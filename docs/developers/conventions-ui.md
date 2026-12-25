@@ -2667,10 +2667,12 @@ retains that original's history; an explicit reprint can send a marked copy to i
 `POST /api/transactions/:saleId/reprint` also prints the original of a receipt recorded as not
 delivered, or whose original's email failed, while `owesFirstPaper`
 (`apps/server/src/owed-receipts.ts`) holds for it. When an email of the original ended unknown, it
-prints a marked copy instead, except for a full invoice.
+prints a marked copy instead, except for a full invoice, and so does the till's own first print.
 The printer-job action makes a marked copy of a completed original on an active receipt printer.
 An original that printed or has an active retry blocks another original retry. Exhausted attempts
-without one of those reservations may retry on their retained printer or another active printer.
+without one of those reservations may retry on their retained printer or another active printer,
+unless an email of the sale is on its way, or its original was sent by email or, except for a full
+invoice, may have arrived.
 The retry is laid out again from the sale and still unmarked (`reprintJobOn`,
 `apps/server/src/print-job-reprint.ts`). An original still waiting on a disabled printer, or on a
 USB or Bluetooth printer no agent sees, may be moved to another printer the same way; the move ends it on its own printer
