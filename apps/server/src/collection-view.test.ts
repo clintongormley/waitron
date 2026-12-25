@@ -87,7 +87,7 @@ import { collectionOrderView, collectionPreview } from "./collection-view.js";
 import { collectionLive, createPublicMenuView } from "./customer-menu-public-view.js";
 import { readReceiptEmailDocument } from "./invoice-document.js";
 import { startOnlinePayment } from "./online-payment.js";
-import { customerNameOf, send as staffRequest } from "./testing/bill-venue.js";
+import { customerNameOf, refundsSeenOn, send as staffRequest } from "./testing/bill-venue.js";
 import { at, collectionLunch } from "./testing/collection-lunch.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { setMenuOnFullMenu } from "./testing/set-menu-bill-fixture.js";
@@ -563,6 +563,7 @@ it.each(["close", "card", "cash"])("lets staff finish a declined guest refund: %
     await post(url, {
       ...ask,
       expected: retry.json.parts,
+      refundsSeen: await refundsSeenOn(app, cookie, guest!.originalSaleId),
       override,
       reasonId: reason!.id,
       note: "Cancelled",

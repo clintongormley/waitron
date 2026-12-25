@@ -50,6 +50,9 @@ import {
   tendersOfBill,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { advanceBills } from "./testing/advance-bills.js";
+import { saleOf } from "./testing/full-invoice-give-back.js";
+import { reissue } from "./testing/reissued-receipt.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import "./errors.js";
@@ -105,6 +108,7 @@ async function take(
   amount: string,
   tip = "0.00",
   app = venue.app,
+  tendered = amount,
 ) {
   if (method === "cash" && tip !== "0.00") throw new Error("Only a card part takes a tip here");
   const answer = await send(app, venue.cookie, "POST", `/api/working-orders/${billId}/payments`, {
@@ -113,7 +117,7 @@ async function take(
     amount,
     method: method === "cash" ? "cash" : "card",
     ...(method === "cash"
-      ? { tendered: amount }
+      ? { tendered }
       : method === "card"
         ? { entry: "reader" }
         : { entry: "manual" }),
@@ -2375,6 +2379,359 @@ it("records the returned kept tip on the reopened bill's original card tender", 
       sql`select t.tip_amount, r.kept_tip_amount from refunds r join tenders t on r.tender_id=t.id where t.bill_payment_id=${payment}`,
     ),
   ).toEqual([{ tip_amount: 0, kept_tip_amount: 1000 }]);
+});
+
+const RECEIPT = receiptLabelsFor("es-ES");
+
+/** The payment rows of the bill's newest receipt, or the one at `index`, printed again from the
+ * till. */
+async function paymentsPrintedAgain(billId: string, total = "10,00", index = -1) {
+  const issued = venue.db.all<{ id: string }>(sql`select s.id from sales s
+    left join sales o on o.id = s.corrects_sale_id
+    where coalesce(o.working_order_id, s.working_order_id) = ${billId} order by s.rowid`);
+  return paymentsOnPaper(issued.at(index)!.id, total);
+}
+
+async function paymentsOnPaper(saleId: string, total: string) {
+  await printingReceipts(true, async () => {
+    const path = `/api/transactions/${saleId}/reprint`;
+    const answer = await send(venue.app, venue.cookie, "POST", path, {});
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  });
+  const [job] = venue.db.all<{ payload: Uint8Array }>(
+    sql`select payload from print_jobs where sale_id = ${saleId} order by rowid desc`,
+  );
+  const lines = printedLines(job!.payload).map((line) => line.trim().replace(/\s+/g, " "));
+  expect(lines).toContain(`TOTAL ${total} €`);
+  const words = [RECEIPT.cash, RECEIPT.card, RECEIPT.change, RECEIPT.tip, RECEIPT.refund];
+  return lines.filter((line) => words.some((word) => line.startsWith(`${word} `)));
+}
+
+/** The printed payments less their change, tips and refunds, in cents. */
+const paidFor = (rows: string[]) =>
+  rows.reduce((sum, row) => {
+    const cents = Number(row.replace(/[^\d-]/g, ""));
+    return sum + (row.startsWith(RECEIPT.tip) || row.startsWith(RECEIPT.change) ? -cents : cents);
+  }, 0);
+
+it.each([
+  { kind: "reopened", method: "cash", amounts: ["20.00"], left: ["10,00", "8,00", null] },
+  { kind: "reopened", method: "cash", amounts: ["14.00", "6.00"], left: ["10,00", "8,00", null] },
+  { kind: "reopened", method: "card", amounts: ["20.00"], left: ["13,00", "11,00", "3,00"] },
+  { kind: "left open", method: "cash", amounts: ["15.00"], left: ["5,00", "3,00", null] },
+  { kind: "left open", method: "card", amounts: ["15.00"], left: ["8,00", "6,00", "3,00"] },
+  { kind: "day-closed", method: "cash", amounts: ["15.00"], left: ["5,00", "3,00", null] },
+  { kind: "day-closed", method: "card", amounts: ["15.00"], left: ["8,00", "6,00", "3,00"] },
+] as const)(
+  "prints a kept tip and what went back of it once, adding up to the total ($kind, $method $amounts)",
+  async ({ kind, method, amounts, left }) => {
+    const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
+    const [payment, second] = [
+      await take(
+        billId,
+        method,
+        amounts[0],
+        method === "card" ? "3.00" : "0.00",
+        venue.app,
+        "50.00",
+      ),
+      amounts[1] === undefined ? undefined : await take(billId, method, amounts[1]),
+    ];
+    if (kind === "reopened") expect((await reopenInPlace(venue, billId)).status).toBe(200);
+    const cancelled = await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 2);
+    expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
+    if (kind === "day-closed") await closeBillOnNextDay(venue, billId);
+    const kept = kind === "reopened" ? 10 : 5;
+    expect((await keepAsTip(billId, `${kept}.00`)).status).toBe(200);
+    const charged = {
+      cash: [`${RECEIPT.cash} 50,00 €`, `${RECEIPT.change} ${50 - Number(amounts[0])},00 €`],
+      card: [`${RECEIPT.card} ${Number(amounts[0]) + 3},00 €`],
+    }[method];
+    const refunds: string[] = [];
+    for (const [index, back] of [0, 2, kept - 2].entries()) {
+      if (back > 0) {
+        const more = { keptTip: true, tip: `${back}.00`, asManager: true } as const;
+        const given = await giveBack(billId, payment, "0.00", randomUUID(), more);
+        expect(given.json).toMatchObject({ refund: { state: "completed" } });
+        refunds.push(`${RECEIPT.refund} -${back},00 €`);
+      }
+      const rows = await paymentsPrintedAgain(billId);
+      expect(rows).toEqual([
+        ...charged,
+        ...(left[index] === null ? [] : [`${RECEIPT.tip} ${left[index]} €`]),
+        ...refunds,
+        ...(second === undefined ? [] : [`${RECEIPT.cash} 6,00 €`]),
+      ]);
+      expect(paidFor(rows)).toBe(1000);
+      if (kind === "reopened") {
+        const replaced = await paymentsPrintedAgain(billId, "20,00", 0);
+        expect(replaced).toEqual([
+          ...charged,
+          ...(method === "card" ? [`${RECEIPT.tip} 3,00 €`] : []),
+          ...(second === undefined ? [] : [`${RECEIPT.cash} 6,00 €`]),
+        ]);
+        expect(paidFor(replaced)).toBe(2000);
+      }
+    }
+  },
+);
+
+/** A bill of two 10.00 dishes, and any `extra` first, paid with one card and a 3.00 guest tip. */
+async function cardPaidWithTip(amount = "20.00", ...extra: string[]) {
+  const party = await seatedWith(venue, ...extra, "Croquettes", "Croquettes");
+  const billId = party.tabId;
+  return { ...party, billId, card: await take(billId, "card", amount, "3.00") };
+}
+
+/** That bill holding 15.00, one dish cancelled, issued by the day close at 10.00. */
+async function dayClosedOverpaid() {
+  const paid = await cardPaidWithTip("15.00");
+  const cancelled = await cancelItemHttp(venue.db, venue.app, venue.cookie, paid.billId, 2);
+  expect(cancelled.status).toBe(200);
+  await closeBillOnNextDay(venue, paid.billId);
+  return paid;
+}
+
+const receiptTimeOf = (billId: string) =>
+  venue.db.all<{ at: string }>(
+    sql`select issued_at as at from sales where working_order_id = ${billId}`,
+  )[0]!.at;
+
+const keepAt = (billId: string, amount: string, at: number) =>
+  keepAsTip(billId, amount, randomUUID(), venue.appAt(clockAtIso(new Date(at).toISOString())));
+
+async function reopenWithout(billId: string, lineNo: number) {
+  expect((await reopenInPlace(venue, billId)).status).toBe(200);
+  expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, lineNo)).status).toBe(
+    200,
+  );
+}
+
+async function returnTip(billId: string, card: string, tip: string, keptTip?: true) {
+  const more = { keptTip, tip, asManager: true } as const;
+  const given = await giveBack(billId, card, "0.00", randomUUID(), more);
+  expect(given.json).toMatchObject({ refund: { state: "completed" } });
+}
+
+const closeByPrint = (billId: string) =>
+  printingReceipts(true, () => settledBillSteps(() => venue).closeReopenedByPrint(billId));
+
+/** Expects each of the bill's receipts, oldest first from the one at `from`, to print the first
+ * card's `charge`, then `rows`. */
+async function expectReceipts(
+  billId: string,
+  charge: string,
+  receipts: [string, ...string[]][],
+  from = 0,
+) {
+  for (const [index, [total, ...rows]] of receipts.entries()) {
+    const printed = await paymentsPrintedAgain(billId, total, from + index);
+    expect(printed).toEqual([`${RECEIPT.card} ${charge} €`, ...rows.map((row) => `${row} €`)]);
+    expect(paidFor(printed)).toBe(Number(total.replace(",", "")));
+  }
+}
+
+it.each([0, -1000])(
+  "leaves a later kept tip off the first receipt when the clock reads %i ms from its time",
+  async (offset) => {
+    const { billId } = await cardPaidWithTip();
+    await reopenWithout(billId, 2);
+    const at = Date.parse(receiptTimeOf(billId)) + offset;
+    expect((await keepAt(billId, "10.00", at)).status).toBe(200);
+    await expectReceipts(billId, "23,00", [
+      ["20,00", `${RECEIPT.tip} 3,00`],
+      ["10,00", `${RECEIPT.tip} 13,00`],
+    ]);
+    const first = await send(venue.app, venue.cookie, "GET", `/api/sales/${billId}`);
+    expect(first.json).toMatchObject({ total: "20.00", payments: [{ tip: "3.00" }] });
+  },
+);
+
+it("prints on each receipt the tips kept by then, and what went back of them", async () => {
+  const { billId, card } = await cardPaidWithTip("40.00", "Octopus");
+  const at = Date.parse(receiptTimeOf(billId));
+  const { tip, refund } = RECEIPT;
+  for (const [lineNo, amount, offset] of [
+    [1, "20.00", 0],
+    [3, "10.00", -1000],
+  ] as const) {
+    await reopenWithout(billId, lineNo);
+    expect((await keepAt(billId, amount, at + offset)).status).toBe(200);
+  }
+  const original: [string, string] = ["40,00", `${tip} 3,00`];
+  await expectReceipts(billId, "43,00", [
+    original,
+    ["20,00", `${tip} 23,00`],
+    ["10,00", `${tip} 33,00`],
+  ]);
+  await returnTip(billId, card, "15.00", true);
+  await expectReceipts(billId, "43,00", [
+    original,
+    ["20,00", `${tip} 8,00`, `${refund} -15,00`],
+    ["10,00", `${tip} 18,00`, `${refund} -15,00`],
+  ]);
+  await returnTip(billId, card, "15.00", true);
+  await expectReceipts(billId, "43,00", [
+    original,
+    ["20,00", `${tip} 3,00`, `${refund} -15,00`, `${refund} -5,00`],
+    ["10,00", `${tip} 3,00`, `${refund} -15,00`, `${refund} -15,00`],
+  ]);
+});
+
+it("still prints a kept tip while the bill owes for dishes added since, is paid, then is overpaid", async () => {
+  const { billId, partyId } = await cardPaidWithTip();
+  await reopenWithout(billId, 2);
+  expect((await keepAsTip(billId, "10.00")).status).toBe(200);
+  expect((await reopenInPlace(venue, billId)).status).toBe(200);
+  for (const dish of [coffee, coffee, coffee, coffee])
+    expect((await sendDish(partyId, billId, dish)).status).toBe(200);
+  await closeByPrint(billId);
+  const first = [`${RECEIPT.card} 23,00 €`, `${RECEIPT.tip} 13,00 €`];
+  expect(await paymentsPrintedAgain(billId, "22,00")).toEqual(first);
+  await take(billId, "card", "12.00");
+  const both = await paymentsPrintedAgain(billId, "22,00");
+  expect(both).toEqual([...first, `${RECEIPT.card} 12,00 €`]);
+  expect(paidFor(both)).toBe(2200);
+  await reopenWithout(billId, 1);
+  await closeByPrint(billId);
+  expect(await paymentsPrintedAgain(billId, "22,00", 2)).toEqual(both);
+});
+
+it("prints the guest's part of a refund that also returns a tip kept later", async () => {
+  const { billId, card } = await cardPaidWithTip();
+  await reopenWithout(billId, 2);
+  expect((await keepAsTip(billId, "10.00")).status).toBe(200);
+  await returnTip(billId, card, "13.00");
+  await expectReceipts(billId, "23,00", [
+    ["20,00", `${RECEIPT.refund} -3,00`],
+    ["10,00", `${RECEIPT.refund} -13,00`],
+  ]);
+});
+
+it("prints a tip kept after the bill closed again on the newest receipt only", async () => {
+  const { billId, card } = await cardPaidWithTip();
+  await reopenWithout(billId, 2);
+  await closeByPrint(billId);
+  expect((await keepAsTip(billId, "10.00")).status).toBe(200);
+  const original: [string, string] = ["20,00", `${RECEIPT.tip} 3,00`];
+  await expectReceipts(billId, "23,00", [original, ["10,00", `${RECEIPT.tip} 13,00`]]);
+  await returnTip(billId, card, "4.00", true);
+  await expectReceipts(billId, "23,00", [
+    original,
+    ["10,00", `${RECEIPT.tip} 9,00`, `${RECEIPT.refund} -4,00`],
+  ]);
+});
+
+async function reopenAndDiscount(billId: string, amount: string) {
+  expect((await reopenInPlace(venue, billId)).status).toBe(200);
+  const { discountDish } = settledBillSteps(() => venue);
+  expect((await discountDish(billId, "Croquettes", amount)).status).toBe(200);
+}
+
+it("prints on a day-close receipt the part of a later kept tip its card already overpaid", async () => {
+  const { billId } = await dayClosedOverpaid();
+  await reopenAndDiscount(billId, "2.00");
+  expect((await keepAsTip(billId, "7.00")).status).toBe(200);
+  await expectReceipts(billId, "18,00", [
+    ["10,00", `${RECEIPT.tip} 8,00`],
+    ["8,00", `${RECEIPT.tip} 10,00`],
+  ]);
+});
+
+it("adds up on the receipt a tip was kept on after a later refund for the meal", async () => {
+  const { billId, card } = await cardPaidWithTip("30.00", "Croquettes");
+  await reopenWithout(billId, 3);
+  expect((await keepAsTip(billId, "10.00")).status).toBe(200);
+  await reopenAndDiscount(billId, "5.00");
+  const given = await giveBack(billId, card, "5.00", randomUUID(), { asManager: true });
+  expect(given.json).toMatchObject({ refund: { state: "completed" } });
+  const back = `${RECEIPT.refund} -5,00`;
+  const receipts: [string, ...string[]][] = [
+    ["20,00", `${RECEIPT.tip} 8,00`, back],
+    ["15,00", `${RECEIPT.tip} 13,00`, back],
+  ];
+  await expectReceipts(billId, "33,00", receipts, 1);
+});
+
+it("moves the last tip kept back to its own card's meal money on the receipt before it", async () => {
+  const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes", "Croquettes");
+  for (const amount of ["20.00", "10.00"]) await take(billId, "card", amount);
+  for (const lineNo of [3, 2]) {
+    await reopenWithout(billId, lineNo);
+    expect((await keepAsTip(billId, "10.00")).status).toBe(200);
+  }
+  const [newer, tip] = [`${RECEIPT.card} 10,00`, `${RECEIPT.tip} 10,00`];
+  await expectReceipts(billId, "20,00", [
+    ["30,00", newer],
+    ["20,00", newer, tip],
+    ["10,00", tip, newer, tip],
+  ]);
+});
+
+it.each([
+  { kind: "day-closed", kept: "5.00", charge: "18,00", tip: "4,00" },
+  { kind: "reopened", kept: "10.00", charge: "23,00", tip: "9,00" },
+])(
+  "adds up to its total on a full invoice of a $kind receipt whose later kept tip partly went back",
+  async ({ kind, kept, charge, tip }) => {
+    const { billId, card } = await (kind === "reopened" ? cardPaidWithTip() : dayClosedOverpaid());
+    if (kind === "reopened") await reopenWithout(billId, 2);
+    expect((await keepAsTip(billId, kept)).status).toBe(200);
+    await returnTip(billId, card, "4.00", true);
+    const receiptId = brandSaleId(await saleOf(venue, billId));
+    const rows = await paymentsOnPaper((await reissue(venue, receiptId)).invoiceSaleId, "10,00");
+    expect(rows).toEqual([
+      `${RECEIPT.card} ${charge} €`,
+      `${RECEIPT.tip} ${tip} €`,
+      `${RECEIPT.refund} -4,00 €`,
+    ]);
+    expect(paidFor(rows)).toBe(1000);
+  },
+);
+
+/** A 43.00 bill paid with a 28.00 advance and a card, 10.00 of the card kept as tip for a cancelled
+ * dish, whose advance Give money back then took off its receipt. */
+async function advanceBackedOutAfterKeptTip() {
+  const party = await seatedWith(venue, "Octopus", "Croquettes", "Croquettes");
+  const billId = party.tabId;
+  expect((await sendDish(party.partyId, billId, coffee)).status).toBe(200);
+  const {
+    advance,
+    tenderOf,
+    giveBack: giveMoneyBack,
+  } = advanceBills(() => ({
+    venue,
+    offerFor: venue.offerFor,
+  }));
+  await advance(billId, "28.00");
+  await take(billId, "hand-keyed", "15.00");
+  await reopenWithout(billId, 2);
+  expect((await keepAsTip(billId, "10.00")).status).toBe(200);
+  const receipt = await saleOf(venue, billId);
+  await giveMoneyBack(receipt, "5.00", await tenderOf(receipt));
+  await giveMoneyBack(receipt, "3.00");
+  return { ...party, billId };
+}
+
+async function closeWithCoffee(partyId: string, billId: string) {
+  expect((await reopenInPlace(venue, billId)).status).toBe(200);
+  expect((await sendDish(partyId, billId, coffee)).status).toBe(200);
+  await take(billId, "cash", "3.00");
+}
+
+it("prints a kept tip on the newest full invoice, and the one before, once an advance went back", async () => {
+  const { partyId, billId } = await advanceBackedOutAfterKeptTip();
+  const receiptId = brandSaleId(await saleOf(venue, billId));
+  const { invoiceSaleId } = await reissue(venue, receiptId);
+  await closeWithCoffee(partyId, billId);
+  const [newest] = venue.db.all<{ id: string }>(
+    sql`select id from sales where restates_sale_id = ${invoiceSaleId}`,
+  );
+  const card = [`${RECEIPT.card} 15,00 €`, `${RECEIPT.tip} 10,00 €`];
+  const coffeePaid = `${RECEIPT.cash} 3,00 €`;
+  expect(await paymentsOnPaper(newest!.id, "28,00")).toEqual([...card, coffeePaid]);
+  const invoice = await paymentsOnPaper(invoiceSaleId, "25,00");
+  expect(invoice.slice(0, 2)).toEqual(card);
 });
 
 async function emergencyRefund(payment: string, kept: boolean) {

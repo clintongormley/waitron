@@ -484,7 +484,7 @@ describe("splitting a line the kitchen has", () => {
     const numbers = `${await orderNumberOf(from)} -> ${await orderNumberOf(checkId)}`;
     expect(await printedBy(printerId)).toEqual([
       ...printed,
-      movedSlip("T1", "T1", numbers, "4 × Water"),
+      movedSlip("T1", "T1", numbers, "Water × 4"),
     ]);
     expect(await noticesOn(from, checkId)).toEqual([
       { orderId: checkId, kind: "moved", quantity: 4000 },
@@ -511,7 +511,7 @@ describe("splitting a line the kitchen has", () => {
     ]);
     const slip = (await printedBy(printerId)).at(-1)!;
     expect(slip).toContain("*** CANCELLED ***");
-    expect(slip).toContain("1 × Water");
+    expect(slip).toContain("Water × 1");
     expect(await queueAt(stationId)).toEqual({ [from]: [thousandthsToDecimal(1000)] });
   });
 
@@ -557,7 +557,7 @@ describe("splitting a line the kitchen has", () => {
     expect(kept!.sentAt).toBeNull();
     expect((await ticketOf(kept!.id))!.firedAt).toBeNull();
     expect(await printedBy(printerId)).toHaveLength(1);
-    expect((await printedBy(printerId))[0]).toContain("1 × Water");
+    expect((await printedBy(printerId))[0]).toContain("Water × 1");
 
     await asApp((tx) => sendLines(tx, cfg, from, []));
 
@@ -566,8 +566,8 @@ describe("splitting a line the kitchen has", () => {
     expect((await ticketOf(kept!.id))!.firedAt).not.toBeNull();
     const printed = await printedBy(printerId);
     expect(printed).toHaveLength(2);
-    expect(printed[1]).toContain("1 × Water");
-    expect(printed[1]).not.toContain("2 × Water");
+    expect(printed[1]).toContain("Water × 1");
+    expect(printed[1]).not.toContain("Water × 2");
   });
 
   it("names the origin's table on the slip voiding part of a dish moved to a check", async () => {
@@ -592,7 +592,7 @@ describe("splitting a line the kitchen has", () => {
     const slip = (await printedBy(printerId)).at(-1)!;
     expect(slip).toContain("*** CANCELLED ***");
     expect(slip).toContain("T1");
-    expect(slip).toContain("1 × Water");
+    expect(slip).toContain("Water × 1");
     expect(await noticesOn(checkId)).toEqual([
       { orderId: checkId, kind: "moved", quantity: 2000 },
       { orderId: checkId, kind: "void", quantity: 1000 },
@@ -727,7 +727,7 @@ describe("moving sent work to another table tells the kitchen", () => {
     ]);
     expect(await printedBy(printerId)).toEqual([
       ...printed,
-      movedSlip("T1", "T1", `${checkNumber} -> ${tabNumber}`, "1 × Water"),
+      movedSlip("T1", "T1", `${checkNumber} -> ${tabNumber}`, "Water × 1"),
     ]);
     expect(await queueAt(stationId)).toEqual({
       [tabId]: [thousandthsToDecimal(1000), thousandthsToDecimal(1000)],
@@ -771,6 +771,6 @@ describe("moving sent work to another table tells the kitchen", () => {
     ]);
     const printed = await printedBy(printerId);
     expect(printed).toHaveLength(2);
-    expect(printed[1]).toEqual(movedSlip("T1", "T2", `${number}`, "2 × Water"));
+    expect(printed[1]).toEqual(movedSlip("T1", "T2", `${number}`, "Water × 2"));
   });
 });

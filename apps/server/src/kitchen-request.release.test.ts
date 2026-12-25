@@ -168,11 +168,11 @@ describe("A773 waiter request: release", () => {
       });
       const grill = (await jobsAt(tx, venue.printers.grill)).slice(before.grill);
       expect(grill).toHaveLength(1);
-      expect(grill[0]).toContain("× BURG");
-      expect(grill[0]).not.toContain("× CHIPS");
+      expect(grill[0]).toContain("BURG × ");
+      expect(grill[0]).not.toContain("CHIPS × ");
       expect((await jobsAt(tx, venue.printers.fryer)).length).toBe(before.fryer);
       for (const ticket of (await jobsAt(tx, venue.printers.pass)).slice(before.pass))
-        expect(ticket).not.toContain("× CHIPS");
+        expect(ticket).not.toContain("CHIPS × ");
     });
   });
 

@@ -294,6 +294,8 @@ export const en = {
   "give_back.sending": "Refunding…",
   "give_back.approvers_failed":
     "The people who can approve this could not be read. Nothing has been refunded.",
+  "give_back.another_refund": "There is already another refund on this receipt.",
+  "give_back.another_not_made": "Yours was not made.",
   "give_back.nothing_given": "Nothing has been refunded.",
   "give_back.storage":
     "This device could not save the refund before sending it. Nothing has been refunded.",
@@ -2727,7 +2729,6 @@ export const en = {
   "split_equally.change_count": "Change the number of guests",
   "split_equally.guest_paid": "{guest} paid",
   "split_equally.guest_at_reader": "{guest}: No answer yet",
-  "paid.title": "Paid",
   "paid.items_left": "{bill} · {amount} left",
   "paid.items_paid_bill": "{bill} · paid",
   "paid.items_still_on": "Still on {bill} · {amount}",
@@ -2788,7 +2789,6 @@ export const en = {
   "bill_pay.cancel_reader": "Cancel payment",
   "bill_pay.online_held": "This bill is being paid online.",
   "bill_pay.online_failed": "The payment could not be cancelled.",
-  "bill_pay.stop_requested": "Stop requested. Checking the payment…",
   "bill_pay.stop_unavailable": "The reader is not ready to cancel.",
   "bill_pay.stop_unavailable_at_reader": "The card reader is not ready to cancel the payment.",
   "bill_pay.stop_refused": "Could not stop the reader.",
@@ -3446,6 +3446,8 @@ export const es: Record<StringKey, string> = {
   "give_back.sending": "Devolviendo el dinero…",
   "give_back.approvers_failed":
     "No se pudo cargar la lista de personas que pueden aprobarlo. No se ha devuelto nada.",
+  "give_back.another_refund": "Ya hay otra devolución de este ticket.",
+  "give_back.another_not_made": "La tuya no se ha hecho.",
   "give_back.nothing_given": "No se ha devuelto nada.",
   "give_back.storage":
     "Este dispositivo no pudo guardar la devolución antes de enviarla. No se ha devuelto nada.",
@@ -5873,7 +5875,6 @@ export const es: Record<StringKey, string> = {
   "split_equally.change_count": "Cambiar el número de comensales",
   "split_equally.guest_paid": "{guest} ha pagado",
   "split_equally.guest_at_reader": "{guest}: Sin respuesta aún",
-  "paid.title": "Pagado",
   "paid.items_left": "{bill} · quedan {amount}",
   "paid.items_paid_bill": "{bill} · pagada",
   "paid.items_still_on": "Queda en {bill} · {amount}",
@@ -5936,7 +5937,6 @@ export const es: Record<StringKey, string> = {
   "bill_pay.cancel_reader": "Cancelar cobro",
   "bill_pay.online_held": "Esta cuenta se está pagando en línea.",
   "bill_pay.online_failed": "No se pudo cancelar el cobro.",
-  "bill_pay.stop_requested": "Cancelación solicitada. Comprobando el cobro…",
   "bill_pay.stop_unavailable": "El lector aún no permite cancelar.",
   "bill_pay.stop_unavailable_at_reader": "El lector de tarjetas aún no permite cancelar este pago.",
   "bill_pay.stop_refused": "No se pudo detener el lector.",

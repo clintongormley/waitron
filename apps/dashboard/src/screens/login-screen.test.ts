@@ -2281,17 +2281,46 @@ describe("login-screen: password reset by email", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
-  it("explains a refused reset and stays on the password step", async () => {
+  it.each(["account_action.rate_limited", "account_action.delivery_unavailable"])(
+    "explains a reset refused with %s and stays on the password step",
+    async (code) => {
+      const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", {
+        api: stubApi({ requestPasswordReset: vi.fn().mockRejectedValue({ code }) }),
+      });
+      await openPassword(el);
+      click(el, "reset-by-email");
+      await flush(el);
+      expect(await bottomOf(el)).toBe(codeMessage(code));
+      expect(el.shadowRoot!.querySelector("[data-test=reset-sent]")).toBeNull();
+      expect(el.shadowRoot!.querySelector("[data-test=resend-reset]")).toBeNull();
+      expect(field(el, "password")).not.toBeNull();
+    },
+  );
+
+  it("takes back the sent line when the box cannot email a second temporary password", async () => {
+    setLocale("en-GB");
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
     const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", {
       api: stubApi({
-        requestPasswordReset: vi.fn().mockRejectedValue({ code: "account_action.rate_limited" }),
+        requestPasswordReset: vi
+          .fn()
+          .mockResolvedValueOnce(undefined)
+          .mockRejectedValueOnce({ code: "account_action.delivery_unavailable" }),
       }),
     });
     await openPassword(el);
     click(el, "reset-by-email");
     await flush(el);
-    expect(await bottomOf(el)).toBe(codeMessage("account_action.rate_limited"));
+    expect(el.shadowRoot!.querySelector("[data-test=reset-sent]")).not.toBeNull();
+    vi.advanceTimersByTime(60_000);
+    await flush(el);
+    click(el, "resend-reset");
+    await flush(el);
+    expect(await bottomOf(el)).toBe(
+      "This box cannot send email. The temporary password was not sent.",
+    );
     expect(el.shadowRoot!.querySelector("[data-test=reset-sent]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-test=resend-reset]")).toBeNull();
     expect(field(el, "password")).not.toBeNull();
   });
 });

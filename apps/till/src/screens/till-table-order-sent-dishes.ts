@@ -316,15 +316,15 @@ export class TableOrderSentDishes {
     return this.#sentLineMembers()?.[0];
   }
 
-  #sentSlicesRead?: { orders: CurrentOrders; billId: string; slices: SentSlice[] };
+  #sentSlicesRead?: { from: readonly unknown[]; slices: SentSlice[] };
 
   sentSlices(orders: CurrentOrders): SentSlice[] {
-    const billId = this.#host.orderId ?? "";
+    const from = [orders, this.#host.orderId ?? "", this.#menuDishes()] as const;
     const read = this.#sentSlicesRead;
-    if (read?.orders === orders && read.billId === billId) return read.slices;
-    const model = sentPanel(orders, billId);
+    if (read?.from.every((part, index) => part === from[index])) return read.slices;
+    const model = sentPanel(...from);
     const slices = [...model.served, ...model.fired, ...model.held.flatMap((group) => group.rows)];
-    this.#sentSlicesRead = { orders, billId, slices };
+    this.#sentSlicesRead = { from, slices };
     return slices;
   }
 

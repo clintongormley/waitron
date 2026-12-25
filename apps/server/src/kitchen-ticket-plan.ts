@@ -254,6 +254,7 @@ export async function planKitchenTickets(
           item.unitName === null || eachByIdentity.has(item.workingOrderLineId)
             ? undefined
             : ticketName(item.unitName, cfg.locale),
+        hardwareUnit: item.hardwareUnit,
         name: item.name,
         stationName: item.stationName,
         held: item.held,

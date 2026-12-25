@@ -138,6 +138,12 @@ export class MenuReadController implements ReactiveController {
     return done;
   }
 
+  /** Reads this menu again at once, leaving the other queries over the same tables alone. */
+  retry(): Promise<void> {
+    const query = this.#query;
+    return query ? this.#watch(query).catch(() => undefined) : Promise.resolve();
+  }
+
   release(): void {
     this.#queries.release("menu");
     this.#query = undefined;

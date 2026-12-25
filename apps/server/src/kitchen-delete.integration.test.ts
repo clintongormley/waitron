@@ -260,6 +260,7 @@ it("keeps retained draft, group, course and ready station history through manage
     name: "FLAN",
     quantity: "1.000",
     unitName: before.rest.get(submitted.tabId)![0]!.unitName,
+    hardwareUnit: null,
     unitPrecision: 0,
     state: "ready",
     held: false,

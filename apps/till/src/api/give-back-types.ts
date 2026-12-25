@@ -63,6 +63,8 @@ export interface GiveBackView {
     destinations: import("./payments-api.js").RefundDestination[];
   };
   underWay: InvoiceCorrectionView | null;
+  /** The refunds this read counts; a press sends them back as `refundsSeen`. */
+  refundIds: string[];
   choices: Record<GiveBackPurpose, GiveBackAvailability>;
   /** For cash deposits use ordinary cash from ways, even when this list is empty. */
   refundDestinations?: Record<
@@ -157,6 +159,10 @@ export interface GiveBackAsk {
   note: string | null;
   /** The parts the preview answered; the write refuses `give_back.changed` when they differ. */
   expected: GiveBackPart[];
+  /** The refunds the window had read at the press or, for a rest, those its first press had seen and
+   * made, until a refusal has the receipt read again; the write refuses `give_back.changed` on
+   * another, except when recording a hand-keyed card's refund. */
+  refundsSeen: string[];
   /** What the preview left under way, which the press does not send now. */
   leftUnderWay?: string;
   /** Staff have already given the money back on the separate terminal. */
@@ -202,6 +208,8 @@ export interface GiveBackOutcome {
     amount: string;
     state: "completed" | "pending" | "failed" | "not_started";
     refundId?: string;
+    /** The entry's other refunds, when it stands for more than one. */
+    moreRefundIds?: string[];
     correctionId?: string;
     corrective?: SentCorrective;
     /** The corrective this correction filed took its receipt or invoice to zero: Find a bill lists

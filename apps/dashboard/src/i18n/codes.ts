@@ -1362,6 +1362,14 @@ export const CODE_MESSAGES: Readonly<
     "ca-ES-valencia": "Este idioma no està disponible.",
     "gl-ES": "Ese idioma non está dispoñible.",
   },
+  "account_action.delivery_unavailable": {
+    en: "This box cannot send email. The temporary password was not sent.",
+    es: "Este servidor no puede enviar correos. No se ha enviado la contraseña temporal.",
+    "ca-ES": "Aquest servidor no pot enviar correus. No s’ha enviat la contrasenya temporal.",
+    "ca-ES-valencia":
+      "Este servidor no pot enviar correus. No s’ha enviat la contrasenya temporal.",
+    "gl-ES": "Este servidor non pode enviar correos. Non se enviou o contrasinal temporal.",
+  },
   "account_action.invalid": {
     en: "This link is invalid or has expired.",
     es: "Este enlace no es válido o ha caducado.",

@@ -5,7 +5,7 @@ import type { FinishTableResolution } from "./api/finish-table-types.js";
 import { switchToBill } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { endSlideOf } from "@waitron/ui/src/test-helpers.js";
+import { endSlideOf, slideOf, slidIn } from "@waitron/ui/src/test-helpers.js";
 
 import {
   cancelReason,
@@ -758,12 +758,15 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
   async function openFinish(el: TillApp) {
     emit(await openPartyTable(el), "finish-table");
     await flush(el, 8);
-    return finishDialog(el);
+    const dialog = finishDialog(el);
+    if (dialog) await slidIn(slideOf(dialog).sheet);
+    return dialog;
   }
   async function choose(el: TillApp, refund = false) {
     const dialog = finishDialog(el)!;
     expect(dialog).not.toBeNull();
     await dialog.updateComplete;
+    await slidIn(slideOf(dialog).sheet);
     dialog.shadowRoot!.querySelector<HTMLButtonElement>("[data-row-choice]")!.click();
     await dialog.updateComplete;
     dialog.shadowRoot!.querySelector<HTMLElement>('[data-reason="r-cancel"]')!.click();

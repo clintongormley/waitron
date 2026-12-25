@@ -19,7 +19,7 @@ import type {
 } from "../api/give-back-types.js";
 import type { TenderRefundView } from "../api/tender-refund-types.js";
 import {
-  PROVES_NOTHING,
+  provesNothing,
   sameIds,
   givenBefore,
   type GiveBackSent,
@@ -33,6 +33,7 @@ import { filingReceiptNote } from "../screens/receipt-printer-note.js";
 import type { HoldReloadDetail } from "../screens/till-station-screen.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { refusalOf } from "../state/bill-payment.js";
+import { failedTillRead } from "../state/first-read.js";
 import {
   SIGN_IN_ENDED,
   TenderRefundAttemptError,
@@ -75,6 +76,11 @@ export interface Sending {
    * rest. */
   before?: string;
 }
+/** A `check` of the receipt: an approver is asked for only once the box refuses it without one. */
+export const RECEIPT_CHECK = { rights: [], needs: [], way: "", check: true } satisfies Omit<
+  Sending,
+  "send"
+>;
 /** What the window shows once a send is answered, and a send that follows it. */
 export interface Sent {
   step: Step | null;
@@ -93,6 +99,16 @@ export async function readApprovers(
     limit.done();
   }
 }
+/** Whether the receipt now has a refund that is not in `seen`; not when it cannot be read. */
+export const refundedSince = (
+  api: Pick<TillApi, "readGiveBack">,
+  saleId: string,
+  seen: readonly string[],
+): Promise<boolean> =>
+  api.readGiveBack(saleId, {}).then(
+    ({ refundIds }) => refundIds.some((id) => !seen.includes(id)),
+    () => false,
+  );
 /** Why a choice, a dish or a payment must wait, on a full invoice when `fullInvoice`. */
 export const waitReasonText = (
   reason: GiveBackWaitReason,
@@ -137,6 +153,75 @@ export const refusalWords = (
       : codeMessage(refusal.code, currentLocale(), refusal))
   );
 };
+/** What the form says of a preview refused or never answered. */
+export const refusalText = (
+  refusal: ReturnType<typeof refusalOf>,
+  fullInvoice: boolean,
+  view: GiveBackView | null,
+): string =>
+  refusal.code === "network"
+    ? t("give_back.preview_failed")
+    : refusalWords(refusal, fullInvoice, view);
+/** The red lines under Refund method: `message`, or the amount's own error in its place, or under it
+ * once the receipt `changed`; `amount` is whether the amount is what is wrong. */
+export const methodRefusal = (
+  message: string,
+  ownAmountError: string | undefined,
+  changed: boolean,
+  amount: boolean,
+): string[] =>
+  refusalLines(
+    changed ? [message, ownAmountError ?? ""] : (ownAmountError ?? message),
+    amount && !(changed && ownAmountError) ? t("give_back.change_amount") : "",
+  );
+/** The receipt read again, or undefined when it cannot be. */
+export type Reread = Promise<GiveBackView | undefined>;
+/** What a refused press had seen, and whether staff had already refunded it on the separate
+ * terminal. */
+export type PressSent = Pick<GiveBackAsk, "refundsSeen" | "manualConfirmed">;
+/** The press refused while the window was at `step`, on the receipt as `view` read it. */
+export function pressOf(step: Step | null, view: GiveBackView | null): PressSent | undefined {
+  if (step?.kind === "lost") return step.press;
+  const manualConfirmed = step?.kind === "terminal" ? true : undefined;
+  return view === null ? undefined : { refundsSeen: view.refundIds, manualConfirmed };
+}
+/** A press's refusal, with that press's `PressSent`. A `give_back.changed` says nothing while the
+ * receipt is `reading` again; then `another` is whether that read lists a refund not yet seen. */
+export type SendRefusal = ReturnType<typeof refusalOf> &
+  Partial<PressSent> & { reading?: boolean; another?: boolean };
+export const changedRefusal = (
+  refusal: SendRefusal,
+  now: GiveBackView | undefined,
+): SendRefusal => ({
+  ...refusal,
+  another: now?.refundIds.some((id) => refusal.refundsSeen?.includes(id) === false),
+});
+/** What a press's refusal says. A fiscal conflict or a change thrown at a press proves nothing went
+ * back under it (the server checks before writing, and a reader's later part answers it instead),
+ * which is not said after an earlier part went back, `moved`, nor of a `manualConfirmed` one. */
+export function sendRefusalText(
+  refusal: SendRefusal,
+  fullInvoice: boolean,
+  view: GiveBackView | null,
+  moved: boolean,
+): string {
+  const { code, manualConfirmed } = refusal;
+  if (manualConfirmed && (code === "approvers" || code === "storage"))
+    return t("give_back.not_recorded");
+  if (code === "approvers") return t("give_back.approvers_failed");
+  if (code === "storage" || code === "busy") return t(`give_back.${code}`);
+  if (refusal.reading) return "";
+  const text = refusal.another
+    ? t("give_back.another_refund")
+    : refusalText(refusal, fullInvoice, view);
+  if (manualConfirmed && !["server.internal", "clock.unconfirmed"].includes(code))
+    return `${text} ${t("give_back.not_recorded")}`;
+  if (refusal.another) return `${text} ${t("give_back.another_not_made")}`;
+  const conflict = code === "sif.allocation_invalid" && recoveryText(refusal) !== null;
+  return !moved && (conflict || code === "give_back.changed")
+    ? `${text} ${t("give_back.nothing_given")}`
+    : text;
+}
 /** Runs `work`, keeping the till from reloading for a box update until it ends, also when the
  * device locks meanwhile and the window goes. */
 export function holdingReload<T>(host: HTMLElement, work: () => Promise<T>): Promise<T> {
@@ -188,15 +273,20 @@ export type Step =
       before?: string;
       /** What the press sends now, when this device saved it. */
       amount?: string;
+      press?: PressSent;
     }
   | {
       kind: "done";
       outcome: GiveBackOutcome;
       withApprover?: boolean;
       way: string;
+      /** Staff refunded on the separate terminal a press that then ended refused. */
+      manualConfirmed?: boolean;
       /** Why the last Check again, or the rest it sent, failed, with the refusal when it was one. */
       notice: string | null;
       refused?: { code: string };
+      /** The refunds on the receipt, read since the rest was refused as changed. */
+      reread?: string[];
       /** The last Check again found no answer from the card company. */
       unanswered?: true;
       before?: string;
@@ -437,6 +527,7 @@ function pressTitle(step: Done) {
     waiting: waitsForCard(outcome) || positive(atCard(outcome)),
     left: !fullyRefunded(outcome),
     unrecorded: unrecorded(outcome),
+    confirmed: step.manualConfirmed,
   });
 }
 
@@ -527,7 +618,7 @@ function pressEnding(step: Done, way: GiveBackWay | undefined, fullInvoice: bool
     ...title,
     heading: waiting
       ? fill(t("give_back.waiting_amount"), { amount: money(sumOf([pending, rest])) })
-      : refundedHeading(given),
+      : refundedHeading(given, step.manualConfirmed),
     now: [
       ...given.filter((part) => part.way === "cash").map((part) => cashToHandOver(part.amount)),
       ...(unrecorded(outcome) ? [t("give_back.not_recorded")] : []),
@@ -762,6 +853,7 @@ const lostFor = (sent: GiveBackSent): Extract<Step, { kind: "lost" }> => ({
   refusal: sent.refusal,
   ids: sent.submissionIds,
   amount: sentNow(sent),
+  press: { refundsSeen: sent.refundsSeen, manualConfirmed: sent.manualConfirmed },
 });
 
 /** `saved`, unless it is another press than the one `ids` name. */
@@ -787,17 +879,28 @@ export const lostAfter = (
           refusal: null,
           ids,
           ...(lost?.amount !== undefined && { amount: lost.amount }),
+          press: lost?.press,
         }
       : lostFor(own)),
     before: sending.before,
   };
 };
 
-/** A Send again refused where neither the form nor the choice is drawn to say so, or after an
- * earlier part went back. While the press may be written (it is still saved, or the refusal does not
- * prove that nothing went back) it stays the only thing to send, under its ids. Otherwise nothing
- * went back under it: the rest it sent waits to be sent again while this device keeps it, with
- * `notice` saying why, and any other press ends. */
+/** Whether a refused Send again is answered by `resendRefused`, not back on the form. A confirmed
+ * refund's change goes back, to say if there is another, unless the receipt is unread. */
+export const resendEnds = (
+  step: Extract<Step, { kind: "lost" }>,
+  refusal: { code: string; field?: unknown },
+  view: GiveBackView | null,
+): boolean =>
+  view === null ||
+  (!!step.press?.manualConfirmed && !provesNothing(refusal.code, refusal.field)) ||
+  (!(refusal.code === "give_back.changed" && step.press?.manualConfirmed) &&
+    (view.underWay !== null || step.before !== undefined));
+
+/** While the refused press may be written (it is still saved, or the refusal does not prove that
+ * nothing went back) it stays the only thing to send, under its ids. Otherwise the rest it sent
+ * waits to be sent again while this device keeps it, `notice` saying why, and any other press ends. */
 export function resendRefused(
   step: Extract<Step, { kind: "lost" }>,
   refusal: ReturnType<typeof refusalOf>,
@@ -805,7 +908,7 @@ export function resendRefused(
   notice: string,
 ): Step {
   const { code } = refusal;
-  if (ownPress(saved?.sent, step.ids) !== null || !PROVES_NOTHING.has(code))
+  if (ownPress(saved?.sent, step.ids) !== null || !provesNothing(code, refusal.field))
     return { ...lostAfter(step, saved?.sent, step), said: checkRefusalText(refusal) };
   const { way, before } = step;
   const rest = (before !== undefined && saved?.rest?.request) || null;
@@ -813,6 +916,7 @@ export function resendRefused(
     kind: "done",
     way,
     before,
+    manualConfirmed: step.press?.manualConfirmed,
     ...(rest === null ? { notice: null } : { notice, refused: refusal }),
     outcome: {
       parts: [],
@@ -829,6 +933,12 @@ export const sendRefusalOf = (error: unknown) =>
   error instanceof TenderRefundAttemptError
     ? { code: error.kind === "storage" || error.kind === "busy" ? error.kind : "network" }
     : refusalOf(error);
+
+/** Why the receipt could not be read. */
+export const readRefusalOf = (error: unknown): ReturnType<typeof refusalOf> =>
+  failedTillRead(error, "give_back.read_failed") === "box-unreachable"
+    ? { code: "network" }
+    : refusalOf(error, false);
 
 /** What the window opens on for what this device saved: the press whose answer is not known, or the
  * card refund a rest waits for, if any, and the rest; null when nothing is saved. */

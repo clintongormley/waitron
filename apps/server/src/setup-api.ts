@@ -74,6 +74,7 @@ export function mountSetup(app: Hono, deps: SetupDeps, log: Logger): void {
       (input, held) => parseSetupAdmin(input, held, true),
       log,
       deps.installationOrigin !== "usb",
+      deps.boxName,
     );
   }
   if (deps.firstSetup !== undefined) {
@@ -184,7 +185,13 @@ export function mountSetup(app: Hono, deps: SetupDeps, log: Logger): void {
         ...errorReportExampleField(),
         ...(cloudSignIn &&
           deps.environment === "preproduction" &&
-          (await setupCloudSignInStatus(c, cloudSignIn, log, deps.installationOrigin !== "usb"))),
+          (await setupCloudSignInStatus(
+            c,
+            cloudSignIn,
+            log,
+            deps.installationOrigin !== "usb",
+            deps.boxName,
+          ))),
         ...(operation &&
           isUnfinishedAdopt(operation) &&
           !setupBusy() &&

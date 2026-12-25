@@ -4,8 +4,10 @@ import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
 import { devices, invoiceCorrections, refunds, sales, tenders, workingOrders } from "@waitron/db";
 import { loginWithPin } from "@waitron/identity";
+import { AppError } from "@waitron/shared";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import type { GiveBackOutcome } from "./give-back-press.js";
 import type { GiveBackView } from "./give-back-read.js";
 import {
   fiscalRecordCount,
@@ -140,6 +142,7 @@ async function pressBody(
     reasonId: reason!.id,
     note: "Money given back",
     expected: shown.json.parts,
+    refundsSeen: (await windowOf(saleId)).refundIds,
     submissionIds: {
       refund: randomUUID(),
       extra: randomUUID(),
@@ -522,6 +525,49 @@ describe("Give money back on a bill closed €9.50 overpaid by a card that carri
     });
   });
 
+  it("names both card refunds of an extra answered as one entry, so the goodwill left can still be sent", async () => {
+    const { cardId, saleId } = await closedOverpaid({ tip: "2.00" });
+    const [card] = (await windowOf(saleId)).ways;
+    const body = await pressBody(saleId, "goodwill", "5.00", card!.way, { extra: "11.50" });
+    const later = vi.spyOn(venue.backend, "refuseUntilRecordable");
+    const made = venue.card.sendRefund.bind(venue.card);
+    const cardSends = vi
+      .spyOn(venue.card, "sendRefund")
+      .mockImplementationOnce(made)
+      .mockImplementationOnce(async (refund) => {
+        const answer = await made(refund);
+        later.mockRejectedValue(new AppError("clock.unconfirmed", {}));
+        return answer;
+      });
+    onTestFinished(() => {
+      later.mockRestore();
+      cardSends.mockRestore();
+    });
+    expect((await sendPress(saleId, body)).json.refusal).toMatchObject({
+      code: "clock.unconfirmed",
+    });
+    later.mockRestore();
+    const stopped = (await sendPress(saleId, body)).json as unknown as GiveBackOutcome;
+    expect(stopped).toMatchObject({
+      parts: [
+        { kind: "extra", amount: "11.50", state: "completed" },
+        { kind: "correction", state: "not_started" },
+      ],
+      refusal: null,
+    });
+
+    const own = stopped.parts.flatMap((part) => [part.refundId ?? [], part.moreRefundIds ?? []]);
+    const { purpose, amount, extra, way } = stopped.rest!;
+    const rest = await pressBody(saleId, purpose as "goodwill", amount, way, { extra });
+    ok(
+      await sendPress(saleId, {
+        ...rest,
+        refundsSeen: [...(body.refundsSeen as string[]), ...own.flat()],
+      }),
+    );
+    expect(await refundsOn(cardId)).toHaveLength(3);
+  });
+
   it("refuses a resend under the same ids naming another amount, after the reader stopped at the tip", async () => {
     const { cardId, saleId } = await closedOverpaid({ tip: "2.00" });
     const [card] = (await windowOf(saleId)).ways;
@@ -612,6 +658,7 @@ describe("Paid on top given back from cash taken on an earlier trading day", () 
       reasonId: reason!.id,
       note: "Money given back",
       expected: shown.json.parts,
+      refundsSeen: (await windowOf(saleId)).refundIds,
       submissionIds: {
         refund: randomUUID(),
         extra: randomUUID(),

@@ -1171,6 +1171,17 @@ export const ALERT_MESSAGES: Readonly<
         "ca-ES":
           "Els plats de la comanda pagada {orderNumber} han quedat en espera perquè faltava respondre a la pregunta sobre al·lèrgies de la taula: {dishes}.",
       },
+      atDayClose: {
+        mode: "replace",
+        en: "Paid order {orderNumber} was closed at the end of the day, but the kitchen was never told to prepare these dishes: {dishes}.",
+        es: "El pedido pagado {orderNumber} se cerró al final del día sin que se diera a la cocina la orden de preparar estos platos: {dishes}.",
+        "gl-ES":
+          "O pedido pagado {orderNumber} pechouse ao final do día sen que se lle dese á cociña a orde de preparar estes pratos: {dishes}.",
+        "ca-ES":
+          "La comanda pagada {orderNumber} s’ha tancat al final de la jornada sense que s’hagi donat a la cuina l’ordre de preparar aquests plats: {dishes}.",
+        "ca-ES-valencia":
+          "La comanda pagada {orderNumber} s’ha tancat al final de la jornada sense que s’haja donat a la cuina l’ordre de preparar estos plats: {dishes}.",
+      },
     },
   },
   "route.released_at_closed_station": {
@@ -2283,5 +2294,21 @@ export const OVERPAID_RECEIPTS = {
     "ca-ES": "El tiquet es va emetre en tancar la jornada.",
     "ca-ES-valencia": "El tiquet es va emetre en tancar la jornada.",
     "gl-ES": "O tícket emitiuse ao pechar a xornada.",
+  },
+};
+
+export const SETTLE_OVERPAID = {
+  en: "Settle them in Find a bill or receipt on a till.",
+  es: "Resuélvelas en Buscar cuenta o ticket en una caja.",
+  "ca-ES": "Resol-los a «Cerca un compte o tiquet» en una caixa.",
+  "ca-ES-valencia": "Resol-los a «Busca un compte o tiquet» en una caixa.",
+  "gl-ES": "Resólveas en «Busca unha conta ou tícket» nun punto de venda.",
+  one: {
+    param: "count",
+    en: "Settle it in Find a bill or receipt on a till.",
+    es: "Resuélvela en Buscar cuenta o ticket en una caja.",
+    "ca-ES": "Resol-lo a «Cerca un compte o tiquet» en una caixa.",
+    "ca-ES-valencia": "Resol-lo a «Busca un compte o tiquet» en una caixa.",
+    "gl-ES": "Resólvea en «Busca unha conta ou tícket» nun punto de venda.",
   },
 };

@@ -20,7 +20,7 @@ import { reserveInvoiceDelivery } from "../invoice-delivery.js";
 import { cancelItem } from "../line-cancel.js";
 import { readCancellationContext } from "../line-cancel-context.js";
 import { SESSION_COOKIE } from "../till-session.js";
-import { inTx, send, tabWith, type BillVenue } from "./bill-venue.js";
+import { inTx, refundsSeenOn, send, tabWith, type BillVenue } from "./bill-venue.js";
 import { testTradingAdmission } from "./trading-admission.js";
 
 /** The customer every full invoice here names. */
@@ -214,6 +214,7 @@ export async function giveBackBody(
       leg: randomUUID(),
     },
     expected: (previewed.json as unknown as GiveBackPlan).parts,
+    refundsSeen: await refundsSeenOn(app, cookie, saleId),
   };
 }
 

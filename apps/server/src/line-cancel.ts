@@ -1,3 +1,4 @@
+import { refuseUncoveredPayment } from "./bill-payment-rows.js";
 import { withSentOrderOpen } from "./sent-order-open.js";
 import { refuseBillPaymentInFlight, type TillSaleResult } from "./till-sale.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
@@ -303,7 +304,7 @@ export async function cancelItem(
         if (!started && ask.atFinish !== true) {
           await whileOpen(async () => {
             await assertTabOpen(tx, bill!.id);
-            await refusePaymentInFlight(tx, [bill!.id]);
+            await refusePaymentInFlight(tx, [bill!.id], "fixed-online-allowed");
             const tickets = await tx
               .select()
               .from(ticketItems)
@@ -337,6 +338,7 @@ export async function cancelItem(
                 at,
                 false,
                 "VOID",
+                { paymentMode: "fixed-online-allowed" },
               );
             else
               await removePortions(
@@ -348,7 +350,9 @@ export async function cancelItem(
                 at,
                 false,
                 "VOID",
+                { paymentMode: "fixed-online-allowed" },
               );
+            await refuseUncoveredPayment(tx, bill!.id);
             if (attendance !== undefined)
               await captureOrderEdit(
                 tx,
@@ -421,12 +425,14 @@ export async function cancelItem(
               approver: ask.approver,
               preparationStarted: ask.preparationStarted,
               recordedPreparationStarted: started,
+              paymentMode: "fixed-online-allowed",
               ...(ask.atFinish === true && { atFinish: true as const }),
             },
             policy.fallbackLocale,
             attendance,
           ),
         );
+        await refuseUncoveredPayment(tx, bill!.id);
         invoice = await policy.completeAdjustment?.(bill!.id);
       } else {
         let reason = null;
@@ -603,7 +609,7 @@ export async function cancelItem(
         await writeServiceCancellations(tx, families, operatorId, started);
         for (const [i, family] of freeFamilies.entries())
           await writeServiceCancellations(tx, [family], operatorId, freeStarted[i]!);
-        await whileOpen(() => bumpRevision(tx, [bill!.id]));
+        await whileOpen(() => bumpRevision(tx, [bill!.id], "fixed-online-allowed"));
         if (partyId !== null) await bumpPartyRevision(tx, partyId);
         await captureKitchenActivity(
           tx,

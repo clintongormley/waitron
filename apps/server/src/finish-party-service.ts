@@ -2,6 +2,7 @@ import { requireEconomicWrite, type TradingAdmission } from "./trading-admission
 import { and, eq, inArray, isNull, sql } from "drizzle-orm";
 import { isDeepStrictEqual } from "node:util";
 import {
+  correctivesOf,
   lineServiceCancellations,
   orderGroups,
   saleLines,
@@ -51,7 +52,8 @@ import type { OrderAttendance } from "./working-order-context.js";
 import { partyFamily, partyRevision, requireOpenParty, runServiceCommand } from "./parties.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import { finishTable, readFamilyOwing, requirePartyClosingEdits } from "./party-close.js";
-import { notSetMenuLine } from "./set-menu-bill.js";
+import { hasBillSetMenuLines, notSetMenuLine } from "./set-menu-bill.js";
+import { holdReceiptDiscountsAgain } from "./split-after-print-discounts.js";
 import { readStaffDishUnits } from "./staff-unit-names.js";
 import { dishSubmissionId } from "./several-dishes.js";
 import "./errors.js";
@@ -280,6 +282,7 @@ async function finish(
         { personId: args.operatorId, sessionId, sameDay, attempts: args.approver?.attempts },
         args.approver,
       );
+      if (await pricedByFinishPreview(tx, billId)) await holdReceiptDiscountsAgain(tx, billId);
       if (args.expectedRefunds?.some((q) => q.billId === billId)) {
         const rank = new Map(requested.map(({ lineId }, i) => [lineId, i]));
         ticked.sort((a, b) => rank.get(a.lineId)! - rank.get(b.lineId)!);
@@ -288,7 +291,9 @@ async function finish(
       await refuseBelowAdvances(tx, billId, () => storedOrderTotal(tx, billId), "adjustment");
       const { overpaid, waits } = await readFinishMoney(tx, deps, deviceCfg, billId);
       if (waits) waiting.set(billId, centsToDecimal(overpaid));
-      else await closeSettledReopenedBill(tx, deps, deviceCfg, billId, args.operatorId, true);
+      // A discount that no longer holds is written as the preview priced it, not refused: a
+      // broken-up menu's own goes, and an amount is cut down to what is left.
+      else await closeSettledReopenedBill(tx, deps, deviceCfg, billId, args.operatorId, false);
     }
     const money = await closedBillMoney(tx, [...reopened.keys()]);
     for (const billId of reopened.keys()) {
@@ -298,6 +303,7 @@ async function finish(
         continue;
       }
       const owed = money.get(billId)?.owed ?? 0;
+      if (owed > 0) throw new AppError("party.bill_outstanding", { partyId: args.partyId });
       if (owed >= 0) continue;
       const receiptListed = await readListedCorrection(tx, billId);
       refunds.push({
@@ -361,9 +367,21 @@ export async function needsFinishPreview(tx: Transaction, billId: string): Promi
     .from(sales)
     .where(eq(sales.workingOrderId, billId));
   if (!sale) return false;
+  // The till's own figure is the dish's share of the first receipt, which a correction has changed.
+  const [corrected] = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .where(correctivesOf(sql`${sales}`, sql`${sale.id}`))
+    .limit(1);
+  if (corrected) return true;
   // A free dish's filed share reduces the paid dish's share, not its price on reopening.
   const { free } = await readShareHolders(tx, billId, sale.id);
   return free.length > 0;
+}
+
+/** The bills `previewFinish` prices, and so those Finish takes dishes off with the discounts held. */
+export async function pricedByFinishPreview(tx: Transaction, billId: string): Promise<boolean> {
+  return (await hasBillSetMenuLines(tx, billId)) || (await needsFinishPreview(tx, billId));
 }
 
 // Waiting free portions share the price and must come back with the last paid dishes.

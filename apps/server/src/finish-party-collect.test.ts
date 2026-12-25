@@ -311,7 +311,7 @@ describe("moving a paid bill with food still to come to the counter", () => {
       (lines) => lines[0] === `*** ${kitchenTicketWords("es").fire} ***`,
     );
     expect(fired).toHaveLength(1);
-    expect(fired[0]!.join("\n")).toContain("2 × BURG");
+    expect(fired[0]!.join("\n")).toContain("BURG × 2");
     const after = await snapshot(t);
     expect(after.bills[0]!.partyId).toBeNull();
     expect(after.tickets.length).toBeGreaterThan(0);

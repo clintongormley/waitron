@@ -1181,6 +1181,29 @@ describe("till-app: Pay for items on a bill of their own", () => {
     expect(api.payForItems).not.toHaveBeenCalled();
   });
 
+  it("choosing every dish of a reopened bill pays it whole, without a dish taken off at 0.00", async () => {
+    const gone = line({
+      lineNo: 6,
+      name: "Croquettes",
+      unitPriceGross: "0.00",
+      cancelledQuantity: "1.000",
+    });
+    const { el } = await mountApp({
+      getPartyBills: vi.fn(async () => [billOf({ receiptAvailable: true, reopened: true })]),
+      getTabLines: vi.fn(async () => ({ lines: [...bill120, gone] })),
+      previewBillPayment: vi.fn().mockResolvedValue(cash("120.00", "0.00")),
+    });
+    await chooseItems(el, [1, 2, 3, 4, 5]);
+    expect(dialog(el)!.lines.map(({ name }) => name)).not.toContain("Croquettes");
+    await type(el, "tendered", "120");
+    await press(el, "[data-pay-continue]");
+    expect(vi.mocked(api.previewBillPayment).mock.calls.at(-1)![1]).toMatchObject({
+      kind: "share",
+      shareOf: 1,
+    });
+    expect(api.payForItems).not.toHaveBeenCalled();
+  });
+
   it("a printed bill's items go to the new route and the table shows the reopened bill", async () => {
     const owing = billOf({ workingOrderId: "bill-1", billNumber: 1, outstanding: "20.00" });
     // The draft fixture serves wo-5, so it stands for the reopened bill.

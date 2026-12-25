@@ -10,19 +10,23 @@ import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import {
   cashPayment,
   provisionBillVenue,
+  refundCashAsManager,
   seatedHeldWith,
   seatedWith,
   send,
   statusOf,
+  takeContribution,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { cancelItemHttp } from "./testing/cancel-line.js";
 import {
   capturedPending,
   clockAtIso as clockAt,
+  closeBillOnNextDay,
   filedFor,
 } from "./testing/later-sale-date-fixture.js";
 import { paySavedBillInCash } from "./testing/bill-payment-fixture.js";
-import { openedAt } from "./testing/exactly-paid-fixture.js";
+import { closeRequest, filedOf, openedAt, storeCash } from "./testing/exactly-paid-fixture.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { closingEditsForTest } from "./testing/party-close-fixture.js";
 import { openTillSession } from "./testing/session-device.js";
@@ -239,7 +243,7 @@ describe("a table bill issued after the business day it was opened in ended", ()
     await expectCloseOfDay(venue, party.tabId, "2026-03-19");
   });
 
-  it("keeps one date when the bill holds a dish the kitchen was never asked for, which the close leaves open", async () => {
+  it("files the end of that day when cash pays on Thursday a bill holding a dish the kitchen was never asked for", async () => {
     const venue = await provisionBillVenue(suite.db);
     const party = await seatedHeldWith(venue, "Croquettes");
     openedAt(venue, party.tabId, MON_2200);
@@ -247,7 +251,7 @@ describe("a table bill issued after the business day it was opened in ended", ()
     const paid = await cashSale(venue, THU_1200, party.tabId);
 
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
-    await expectOneDate(venue, party.tabId, "2026-03-19", 1000);
+    await expectCloseOfDay(venue, party.tabId, "2026-03-19");
   });
 
   it("keeps one date for a takeaway opened on Monday and paid on Thursday", async () => {
@@ -309,4 +313,129 @@ describe("a table bill issued after the business day it was opened in ended", ()
     ).toEqual([{ settled_at: WED_235959 }]);
     expect(now).toHaveBeenCalledTimes(1);
   });
+});
+
+interface LateClose {
+  way: string;
+  /** What the receipt comes to, in cents. */
+  total: number;
+  /** What its payments come to with a tip kept, when that is more. */
+  tendered?: number;
+  /** `venue`'s clock stands at the late close; money already on the bill was taken at `taken`. */
+  close: (venue: BillVenue, billId: string, taken: string) => Promise<unknown>;
+}
+
+async function answered(answer: ReturnType<typeof send>): Promise<void> {
+  const { status, json } = await answer;
+  expect(status, JSON.stringify(json)).toBe(200);
+}
+
+const LATE_CLOSES: LateClose[] = [
+  {
+    way: "a card payment",
+    total: 2000,
+    close: (venue, id) => takeContribution(venue, id, "20.00", { method: "card" }),
+  },
+  {
+    way: "a cash payment",
+    total: 2000,
+    close: (venue, id) => takeContribution(venue, id, "20.00"),
+  },
+  {
+    way: "paying 0.00",
+    total: 2000,
+    close: async (venue, id, taken) => {
+      await storeCash(venue, id, "20.00", taken);
+      const path = `/api/working-orders/${id}/payments`;
+      await answered(send(venue.app, venue.cookie, "POST", path, closeRequest()));
+    },
+  },
+  {
+    way: "Keep as tip",
+    total: 2000,
+    tendered: 2300,
+    close: async (venue, id, taken) => {
+      await storeCash(venue, id, "23.00", taken);
+      const path = `/api/working-orders/${id}/overpaid/keep-as-tip`;
+      const body = { submissionId: randomUUID(), overpaid: "3.00" };
+      await answered(send(venue.app, venue.cookie, "POST", path, body));
+    },
+  },
+  {
+    way: "a refund of the overpaid part",
+    total: 2000,
+    close: async (venue, id, taken) => {
+      const payment = await storeCash(venue, id, "23.00", taken);
+      await refundCashAsManager(venue, id, payment, "3.00");
+    },
+  },
+  {
+    way: "a cancellation that leaves nothing owed",
+    total: 1000,
+    close: async (venue, id, taken) => {
+      await storeCash(venue, id, "10.00", taken);
+      const cancelled = await cancelItemHttp(venue.db, venue.app, venue.cookie, id, 1, undefined, {
+        closeConfirmed: true,
+      });
+      expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
+    },
+  },
+  {
+    way: "the day close",
+    total: 2000,
+    close: async (venue, id, taken) => {
+      await storeCash(venue, id, "20.00", taken);
+      const late = venue.clock.now().instant;
+      expect((await closeBillOnNextDay(venue, id, late)).outcome.kind).toBe("issued");
+    },
+  },
+];
+
+describe.each([
+  {
+    across: "a change of VAT rate",
+    opened: MON_2200,
+    taken: WED_1100,
+    late: THU_1200,
+    day: "2026-03-17",
+    issueDay: "2026-03-19",
+    rate: 2100,
+  },
+  {
+    // Madrid is UTC+2 from 29 March.
+    across: "a quarter end",
+    opened: "2026-03-30T20:00:00.000Z",
+    taken: "2026-04-01T09:00:00.000Z",
+    late: "2026-04-02T10:00:00.000Z",
+    day: "2026-03-31",
+    issueDay: "2026-04-02",
+    rate: 1000,
+  },
+])("a table bill paid and closed late across $across", (when) => {
+  it.each(LATE_CLOSES)(
+    "files the end of its day, its dishes sent or not, when closed by $way",
+    async ({ close, total, tendered = total }) => {
+      const provisioned = await provisionBillVenue(suite.db);
+      const clock = clockAt(when.late);
+      const venue = { ...provisioned, clock, app: provisioned.appAt(clock) };
+
+      for (const [dishes, seat] of Object.entries({ sent: seatedWith, unsent: seatedHeldWith })) {
+        const { tabId } = await seat(provisioned, "Croquettes", "Croquettes");
+        openedAt(venue, tabId, when.opened);
+
+        await close(venue, tabId, when.taken);
+
+        expect(await statusOf(venue, tabId), dishes).toBe("settled");
+        expect(filedOf(venue, tabId), dishes).toMatchObject([{ total, tendered }]);
+        const { supplyDay, ticket, record, rates } = await filedFor(venue, tabId);
+        expect({ supplyDay, saleDay: ticket.saleDay, ...record }, dishes).toEqual({
+          supplyDay: when.day,
+          saleDay: when.day,
+          operationDate: when.day,
+          issueDate: when.issueDay,
+        });
+        expect(new Set(rates), dishes).toEqual(new Set([when.rate]));
+      }
+    },
+  );
 });

@@ -41,8 +41,8 @@ describe("A1378 station FIRE and party identity", () => {
     expect(lines[0]).toBe("Cold · Grill");
     expect(lines.slice(4)).toEqual(
       last
-        ? ["Cold", "1 × Salad", "Grill", "*** FIRE ***", "1 × Steak", ""]
-        : ["Cold", "*** FIRE ***", "1 × Salad", "Grill", "1 × Steak", ""],
+        ? ["Cold", "Salad × 1", "Grill", "*** FIRE ***", "Steak × 1", ""]
+        : ["Cold", "*** FIRE ***", "Salad × 1", "Grill", "Steak × 1", ""],
     );
   });
 
@@ -139,7 +139,7 @@ describe("kitchen paper in the venue's time zone", () => {
 });
 
 describe("whole quantities on kitchen paper", () => {
-  it("wraps a dish's continuation under its shortened quantity prefix", () => {
+  it("continues a wrapped dish four characters in, its count beside the last word", () => {
     expect(
       printedLines(
         formatKitchenTicket(
@@ -148,7 +148,31 @@ describe("whole quantities on kitchen paper", () => {
           "UTC",
         ),
       ).slice(4),
-    ).toEqual(["2 × Roast beef with peppercorn", "    sauce", ""]);
+    ).toEqual(["Roast beef with peppercorn", "    sauce × 2", ""]);
+  });
+  it.each([
+    ["58mm", ["Dry-cured acorn-fed ham sliced", "    by hand 200 g", ""]],
+    ["80mm", ["Dry-cured acorn-fed ham sliced by", "    hand 200 g", ""]],
+  ] as const)("keeps a wrapped weight with the dish's last word on %s", (paperWidth, expected) => {
+    expect(
+      printedLines(
+        formatKitchenTicket(
+          {
+            ...ticket,
+            items: [
+              {
+                qty: "0.200",
+                unit: "kg",
+                hardwareUnit: "kg",
+                name: "Dry-cured acorn-fed ham sliced by hand",
+              },
+            ],
+          },
+          { ...layout, paperWidth },
+          "UTC",
+        ),
+      ).slice(4),
+    ).toEqual(expected);
   });
   it("shortens whole quantities and keeps fractional amounts and units", () => {
     const lines = printedLines(
@@ -173,12 +197,12 @@ describe("whole quantities on kitchen paper", () => {
       ),
     );
     expect(lines.slice(4)).toEqual([
-      "2 × Steak",
-      "0.35 kg Fish",
-      "350 g Chips",
+      "Steak × 2",
+      "Fish 0.35 kg",
+      "Chips 350 g",
       "-- Also on this order --",
-      "3 × Water — Bar",
-      "1.25 l Juice — Bar (on hold)",
+      "Water × 3 — Bar",
+      "Juice 1.25 l — Bar (on hold)",
       "",
     ]);
   });
@@ -217,9 +241,9 @@ describe("whole quantities on kitchen paper", () => {
       layout,
       "UTC",
     );
-    expect(printedLines(correction)).toContain("-2 × Steak");
-    expect(printedLines(note)).toContain("2 × Steak");
-    expect(printedLines(moved).filter((line) => line === "2 × Steak")).toHaveLength(2);
+    expect(printedLines(correction)).toContain("CANCEL: Steak × 2");
+    expect(printedLines(note)).toContain("Steak × 2");
+    expect(printedLines(moved).filter((line) => line === "Steak × 2")).toHaveLength(2);
   });
 });
 
@@ -264,7 +288,7 @@ it.each(["en", "es", "ca", "ca-ES-valencia", "gl", "eu"] as const)(
         "UTC",
       ),
     );
-    const heading = lines.slice(4, lines.indexOf("2 × Steak"));
+    const heading = lines.slice(4, lines.indexOf("Steak × 2"));
     if (locale === "en") expect(heading[0]).toBe("** AFTER LAST ORDERS **");
     expect(heading[0]).toMatch(/^\*\* \S/);
     expect(heading.at(-1)).toMatch(/\S \*\*$/);
@@ -323,8 +347,8 @@ describe("the end of a late-send run", () => {
       layout,
       "UTC",
     );
-    expect(printedLines(moved).slice(-3)).toEqual(["1 × Steak", "1 × Water", ""]);
-    expect(printedLines(note).slice(-3)).toEqual(["1 × Steak", "1 × Water", ""]);
+    expect(printedLines(moved).slice(-3)).toEqual(["Steak × 1", "Water × 1", ""]);
+    expect(printedLines(note).slice(-3)).toEqual(["Steak × 1", "Water × 1", ""]);
   });
   it.each(["58mm", "80mm"] as const)(
     "separates an unmarked dish from the marked run on %s",
@@ -347,12 +371,12 @@ describe("the end of a late-send run", () => {
         ...(paperWidth === "58mm"
           ? ["** AFTER LAST ORDERS —", "AGREED **"]
           : ["** AFTER LAST ORDERS — AGREED **"]),
-        "2 × Steak",
-        "1 × Fish",
+        "Steak × 2",
+        "Fish × 1",
         paperWidth === "58mm"
           ? "------------------------------"
           : "------------------------------------------",
-        "1 × Water",
+        "Water × 1",
         "",
       ]);
     },
@@ -375,9 +399,9 @@ describe("the end of a late-send run", () => {
     expect(groups.slice(4)).toEqual([
       "GROUP 1",
       "** AFTER LAST ORDERS — AGREED **",
-      "1 × Steak",
+      "Steak × 1",
       "GROUP 2",
-      "1 × Water",
+      "Water × 1",
       "",
     ]);
     const stations = printedLines(
@@ -397,9 +421,9 @@ describe("the end of a late-send run", () => {
     expect(stations.slice(4)).toEqual([
       "Grill",
       "** AFTER LAST ORDERS — AGREED **",
-      "2 × Steak",
+      "Steak × 2",
       "Bar",
-      "1 × Water",
+      "Water × 1",
       "",
     ]);
   });

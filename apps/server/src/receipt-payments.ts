@@ -2,15 +2,25 @@ import { and, eq, inArray, isNotNull, notExists, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   receivedBeforeTip,
+  billKeptTips,
   billPayments,
+  billReopenings,
   invoiceCorrectionRefunds,
   refunds as refundRows,
+  sales,
   tenders,
   type Transaction,
 } from "@waitron/db";
 import type { BillTenderLine } from "@waitron/orders-sales/receipt-sale-types.js";
 import { payments } from "@waitron/payments";
-import { centsToDecimal, compareDecimal, type Decimal, type SaleId } from "@waitron/shared";
+import {
+  centsToDecimal,
+  compareDecimal,
+  decimal,
+  decimalToCents,
+  type Decimal,
+  type SaleId,
+} from "@waitron/shared";
 import { cashChange, money, ZERO } from "./bill-allocation.js";
 import { completedRefundsOf, netOfRefunds, owedOf } from "./bill-payment-money.js";
 import { cardOf, type StoredCard } from "./card-details.js";
@@ -65,7 +75,7 @@ interface BillTenderRow extends StoredCard {
 
 type GivenRefund = Pick<
   Awaited<ReturnType<typeof completedRefundsOf>>[number],
-  "method" | "appliedAmount" | "tipAmount"
+  "method" | "appliedAmount" | "tipAmount" | "keptTipAmount"
 >;
 
 /** A completed refund given back from a sale's tender after the sale settled, in cents. */
@@ -115,6 +125,7 @@ async function uncorrectedTenderRefunds(
       method: refundRows.method,
       appliedAmount: refundRows.appliedAmount,
       tipAmount: refundRows.tipAmount,
+      keptTipAmount: refundRows.keptTipAmount,
     })
     .from(refundRows)
     .where(
@@ -134,8 +145,8 @@ async function uncorrectedTenderRefunds(
     .orderBy(refundRows.completedAt, sql`${refundRows}.rowid`);
 }
 
-/** The refunds a receipt of the sales `ids` printed again lists under their tenders: each completed
- * refund of a tender that no correction names, then each `settledRefunds` refund. */
+/** The refunds {@link readBillTenderLines} takes for a receipt of the sales `ids` printed again:
+ * each completed refund of a tender that no correction names, then each `settledRefunds` refund. */
 export async function refundsListedAgain(
   tx: Transaction,
   ids: readonly SaleId[],
@@ -145,13 +156,18 @@ export async function refundsListedAgain(
 }
 
 /** The payments of the sales `saleIds`, whose tenders were taken as bill payments, in the order
- * they were taken. Each `givenBack` refund is listed on its tender's payment, and taken off its
- * amount; a payment they give back whole is left off, as settling leaves off a bill payment given
- * back whole (`receivedHoldsMoney`). */
+ * they were taken. The tip is the payment's: one kept after the sale settled is not on its tender.
+ * Each `givenBack` refund is listed on its tender's payment, and taken off its amount; a payment
+ * they give back whole is left off, as settling leaves off a bill payment given back whole
+ * (`receivedHoldsMoney`). On a receipt the bill has closed again since, `due` is the meal money, in
+ * cents, the receipt needs from these payments: where they hold less, their kept tips make it up as
+ * meal money, last kept first. A returned kept tip comes off the part still printed as tip first,
+ * and only that part is listed. */
 export async function readBillTenderLines(
   tx: Transaction,
   saleIds: SaleId | readonly SaleId[],
   givenBack: readonly TenderRefund[] = [],
+  printed?: { id: string; due: number },
 ): Promise<BillTenderLine[]> {
   const ids = typeof saleIds === "string" ? [saleIds] : saleIds;
   const rows = await tx
@@ -175,22 +191,53 @@ export async function readBillTenderLines(
     tx,
     rows.map((row) => ({ id: row.billPaymentId })),
   );
-  return rows.flatMap((row) => {
+  const held = rows.map((row) => {
+    const net = netOfRefunds(
+      { id: row.billPaymentId, applied: receivedBeforeTip(row), tip: row.paymentTip },
+      refunds,
+    );
     const later = givenBack.filter((refund) => refund.tenderId === row.tenderId);
-    const sum = (pick: (refund: GivenRefund) => number) =>
-      later.reduce((total, refund) => total + pick(refund), 0);
-    const amount =
-      row.amount +
-      (used.get(row.billPaymentId) ?? 0) -
-      sum((refund) => refund.appliedAmount + refund.tipAmount);
-    return amount > 0
-      ? [
-          billTenderLineOf({ ...row, amount, tip: row.tip - sum((refund) => refund.tipAmount) }, [
-            ...refunds.filter((refund) => refund.billPaymentId === row.billPaymentId),
-            ...later,
-          ]),
-        ]
-      : [];
+    const meal = later.reduce(
+      (left, refund) => left - refund.appliedAmount,
+      Math.min(row.amount - row.tip, net.applied) + (used.get(row.billPaymentId) ?? 0),
+    );
+    return { row, meal, given: [...net.own, ...later], hidden: 0, shown: 0 };
+  });
+  let short = held.reduce((left, { meal }) => left - meal, printed?.due ?? 0);
+  if (short > 0) {
+    const paymentIds = rows.map((row) => row.billPaymentId);
+    const keeps = await tx
+      .select()
+      .from(billKeptTips)
+      .where(
+        and(
+          inArray(billKeptTips.billPaymentId, paymentIds),
+          sql`exists (select 1 from ${billPayments} b
+            join ${billReopenings} r on r.working_order_id = b.working_order_id
+            join ${sales} s on s.id = r.corrective_sale_id
+            where b.id = ${billKeptTips.billPaymentId}
+              and s.rowid > (select p.rowid from ${sales} p where p.id = ${printed!.id}))`,
+        ),
+      )
+      .orderBy(sql`${billKeptTips}.rowid desc`);
+    for (const keep of keeps) {
+      const payment = held.find(({ row }) => row.billPaymentId === keep.billPaymentId)!;
+      const hidden = Math.min(keep.amount, short);
+      short -= hidden;
+      payment.hidden += hidden;
+      payment.shown += keep.amount - hidden;
+    }
+  }
+  return held.flatMap(({ row, meal, given, hidden, shown }) => {
+    const left = given.flatMap((refund) => {
+      const off = hidden && Math.max(0, refund.keptTipAmount - shown);
+      shown = Math.max(0, shown - refund.keptTipAmount);
+      const tipAmount = refund.tipAmount - off;
+      return refund.appliedAmount + tipAmount > 0 ? [{ ...refund, tipAmount }] : [];
+    });
+    const tip = left.reduce((sum, refund) => sum - refund.tipAmount, row.paymentTip - hidden);
+    const amount = meal + hidden + tip;
+    return amount > 0 ? [billTenderLineOf({ ...row, amount, tip }, left)] : [];
   });
 }
 
@@ -245,6 +292,13 @@ async function readReceivedPayments(
   };
 }
 
+/** What these payments hold besides their tips, in cents. */
+export const mealOf = (lines: readonly BillTenderLine[]) =>
+  lines.reduce(
+    (sum, { amount, tip }) => sum + decimalToCents(decimal(amount)) - decimalToCents(decimal(tip)),
+    0,
+  );
+
 export function listed(lines: BillTenderLine[]): { payments?: BillTenderLine[] } {
   return lines.length === 0 ? {} : { payments: lines };
 }
@@ -256,13 +310,16 @@ export function owing(owed: Decimal): { owed?: string } {
 
 /**
  * The payments a receipt lists, and what is still owed. A settled sale lists its tenders taken as
- * bill payments, with the refunds {@link refundsListedAgain} names, then its bill's
+ * bill payments, with the refunds {@link readBillTenderLines} leaves of those
+ * {@link refundsListedAgain} answers, then its bill's
  * received payments no tender names that still hold money, net of completed refunds, and owes
  * what its bill's {@link closedBillMoney} says; an issued, unsettled sale of an order lists its
  * bill's received payments that still hold money, net of completed refunds, and owes its amount
  * due less their applied money. `justSettled` is for a sale settled in this transaction, paid in
  * full: its tenders are new and hold every payment still holding money, so it lists them with
- * `settledRefunds` alone and owes nothing.
+ * `settledRefunds` alone and owes nothing. `printed` is the receipt printed: its `total`, in cents,
+ * is what it comes to, less what the payments of advances listed beside these cover; without it
+ * every kept tip shows.
  */
 export async function readReceiptPayments(
   tx: Transaction,
@@ -272,20 +329,27 @@ export async function readReceiptPayments(
   {
     settledRefunds = [],
     justSettled = false,
-  }: { settledRefunds?: readonly TenderRefund[]; justSettled?: boolean } = {},
+    printed = { id: saleId, total: 0 },
+  }: {
+    settledRefunds?: readonly TenderRefund[];
+    justSettled?: boolean;
+    printed?: { id: string; total: number };
+  } = {},
 ): Promise<{ payments?: BillTenderLine[]; owed?: string }> {
   if (justSettled) return listed(await readBillTenderLines(tx, saleId, settledRefunds));
-  const tenderLines = async () =>
-    readBillTenderLines(tx, saleId, await refundsListedAgain(tx, [saleId], settledRefunds));
+  const tenderLines = async (due = 0) =>
+    readBillTenderLines(tx, saleId, await refundsListedAgain(tx, [saleId], settledRefunds), {
+      id: printed.id,
+      due,
+    });
   if (workingOrderId === null) return listed(await tenderLines());
   if (settled) {
-    const closed = (await closedBillMoney(tx, [workingOrderId])).get(workingOrderId);
+    const owed = (await closedBillMoney(tx, [workingOrderId])).get(workingOrderId)?.owed ?? 0;
+    const { lines } = await readReceivedPayments(tx, workingOrderId, true);
+    const due = printed.total - mealOf(lines) - Math.max(0, owed);
     return {
-      ...listed([
-        ...(await tenderLines()),
-        ...(await readReceivedPayments(tx, workingOrderId, true)).lines,
-      ]),
-      ...(closed === undefined ? {} : owing(centsToDecimal(closed.owed))),
+      ...listed([...(await tenderLines(due)), ...lines]),
+      ...owing(centsToDecimal(owed)),
     };
   }
   const { amountDue } = (await readIssuedSales(tx, [workingOrderId])).get(workingOrderId)!;

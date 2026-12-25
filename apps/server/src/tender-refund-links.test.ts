@@ -385,6 +385,7 @@ describe("a refund names the cancels it pays back", () => {
       reasonId: reason!.id,
       note: "Dish never served",
       expected: previewed.json.parts,
+      refundsSeen: view.refundIds,
       submissionIds: {
         refund: randomUUID(),
         extra: randomUUID(),

@@ -244,7 +244,7 @@ describe("A773 waiter request: tab send", () => {
       const kitchen = (await jobsAt(tx, venue.printers.kitchen)).slice(before.kitchen);
       expect(kitchen).toHaveLength(1);
       expect(kitchen[0]).toContain("From Grill");
-      expect(kitchen[0]).toContain("× BURG");
+      expect(kitchen[0]).toContain("BURG × ");
     });
   });
 

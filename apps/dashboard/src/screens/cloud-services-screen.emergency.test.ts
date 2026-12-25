@@ -301,7 +301,7 @@ it("clears old registration details while the replacement's read is pending", as
     el.shadowRoot!.querySelector<HTMLElement>("#refresh")!.click();
     await expect.poll(() => entered).toBe(true);
     await el.updateComplete;
-    expect(section(el)!.querySelector('a[href="https://emergency.example.test/"]')).toBeNull();
+    expect(section(el)).toBeNull();
     release();
     await expect
       .poll(() => section(el)?.querySelector('a[href="https://replacement.example.test/"]'))
@@ -385,4 +385,134 @@ it("names each failed Cloud read separately when the box answers", async () => {
   } finally {
     release();
   }
+});
+
+const cards = (el: CloudServicesScreen) =>
+  ["billing", "emergency"].filter((name) =>
+    el.shadowRoot!.querySelector(`[data-test=cloud-${name}]`),
+  );
+const plan = { billing: { status: "unavailable" }, prices: { status: "unavailable" } };
+const down = () =>
+  Response.json({ error: { code: "cloud.unavailable", params: {} } }, { status: 503 });
+/** Each service answers what `answers` holds when it is asked; `read` changes one and asks again. */
+async function openWith(
+  answers: Record<string, () => Response | Promise<Response>>,
+  canManageEmergency = true,
+) {
+  const reads: string[] = [];
+  const api = new DashboardApi("", async (url) => {
+    const part = String(url).split("/").pop()!;
+    reads.push(part);
+    return answers[part]?.() ?? Response.json(part === "people" ? [] : status);
+  });
+  const { el, host } = await mountWidget<CloudServicesScreen>("dashboard-cloud-services-screen", {
+    api,
+    canManageEmergency,
+  });
+  const read = async (service: string, answer: () => Response) => {
+    answers[service] = answer;
+    const count = () => reads.filter((part) => part === service).length;
+    const before = count();
+    api.liveData.refresh();
+    await expect.poll(count).toBeGreaterThan(before);
+    await new Promise((r) => setTimeout(r, 50));
+    await el.updateComplete;
+  };
+  return { el, host, read, reads };
+}
+
+it.each(["billing", "emergency"])(
+  "draws the %s card only once Cloud offers it, and leaves the other card alone",
+  async (service) => {
+    const offered = () => Response.json(service === "billing" ? plan : facts());
+    let release!: (response: Response) => void;
+    const { el, host, read } = await openWith({
+      billing: () => Response.json(plan),
+      emergency: () => Response.json(facts()),
+      [service]: () => new Promise<Response>((resolve) => (release = resolve)),
+    });
+    const other = ["billing", "emergency"].filter((name) => name !== service);
+    await expect.poll(() => cards(el)).toEqual(other);
+    // Longer than the shared loading line waits before it shows.
+    await new Promise((r) => setTimeout(r, 600));
+    expect(cards(el)).toEqual(other);
+    release(Response.json(null));
+    await read(service, () => Response.json(null));
+    expect(cards(el)).toEqual(other);
+    await expectNoA11yViolations(host);
+    await read(service, down);
+    expect(cards(el)).toEqual(other);
+    await read(service, offered);
+    await expect.poll(() => cards(el)).toEqual(["billing", "emergency"]);
+    await read(service, () => Response.json(null));
+    await expect.poll(() => cards(el)).toEqual(other);
+  },
+);
+
+it("keeps one Open Cloud account link beside the connection's actions while neither card is drawn", async () => {
+  let release!: (response: Response) => void;
+  const { el, host, read } = await openWith({
+    billing: () => Response.json(null),
+    emergency: () => new Promise<Response>((resolve) => (release = resolve)),
+  });
+  const links = () =>
+    [...el.shadowRoot!.querySelectorAll(`a[href="${status.accountUrl}"]`)].map(
+      (link) => link.closest("section, .actions")!.id || link.closest("section")!.dataset.test,
+    );
+  await expect.poll(() => el.shadowRoot!.querySelector("#connection-actions")).not.toBeNull();
+  await new Promise((r) => setTimeout(r, 100));
+  expect(links()).toEqual([]);
+  release(Response.json(null));
+  await expect.poll(links).toEqual(["connection-actions"]);
+  await expectNoA11yViolations(host);
+  await read("emergency", down);
+  expect(links()).toEqual(["connection-actions"]);
+  await read("billing", () => Response.json(plan));
+  await expect.poll(links).toEqual(["cloud-billing"]);
+});
+
+const failures = (el: CloudServicesScreen) =>
+  el.shadowRoot!.querySelectorAll("[data-first-read-failed]").length;
+const unreachable = () => Promise.reject(new TypeError("offline"));
+
+it("stops reading who can start while emergency start is not offered, and reads it again once it is", async () => {
+  let release!: (response: Response) => void;
+  const answers: Record<string, () => Response | Promise<Response>> = {
+    billing: () => Response.json(plan),
+    emergency: () => new Promise<Response>((resolve) => (release = resolve)),
+    people: unreachable,
+  };
+  const { el, read, reads } = await openWith(answers);
+  const people = () => reads.filter((part) => part === "people").length;
+  // Both first reads leave together, and the people read's failure shows until Cloud answers.
+  await expect.poll(() => failures(el)).toBe(1);
+  expect(people()).toBe(1);
+  release(Response.json(null));
+  await expect.poll(() => failures(el)).toBe(0);
+  await read("emergency", () => Response.json(null));
+  await read("emergency", down);
+  expect([people(), failures(el)]).toEqual([1, 0]);
+  answers.people = () =>
+    Response.json([{ personId: "a", displayName: "Alex", hasAuthenticator: true }]);
+  await read("emergency", () => Response.json(facts()));
+  await expect.poll(() => section(el)?.textContent).toContain("Alex");
+  expect(people()).toBe(2);
+  // One refresh reads the people once; the emergency answer must not add another read.
+  await read("emergency", () => Response.json(facts()));
+  expect(people()).toBe(3);
+  await read("emergency", () => Response.json(null));
+  const before = people();
+  await read("emergency", () => Response.json(null));
+  expect(people()).toBe(before);
+});
+
+it("does not read who can start for someone who may not manage it, once emergency start is offered", async () => {
+  const { el, read, reads } = await openWith(
+    { billing: () => Response.json(plan), emergency: () => Response.json(null) },
+    false,
+  );
+  await expect.poll(() => cards(el)).toEqual(["billing"]);
+  await read("emergency", () => Response.json(facts()));
+  await expect.poll(() => cards(el)).toEqual(["billing", "emergency"]);
+  expect(reads).not.toContain("people");
 });

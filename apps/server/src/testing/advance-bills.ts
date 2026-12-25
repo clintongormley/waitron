@@ -334,6 +334,7 @@ export function advanceBills(current: () => AdvanceVenue) {
       reasonId: reason!.id,
       note: "Money given back",
       expected: shown.json.parts,
+      refundsSeen: (await viewOf(saleId)).refundIds,
       submissionIds: {
         refund: randomUUID(),
         extra: randomUUID(),

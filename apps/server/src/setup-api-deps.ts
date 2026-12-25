@@ -22,6 +22,7 @@ import type { RecoveryOperationInput } from "./recovery-module-operation.js";
 import type { ArchiveRequest } from "./restore-request.js";
 import type { RestoreTarget } from "./restore-gate.js";
 import type { ReceiveArchive } from "./setup-archive-upload.js";
+import type { SetupBoxName } from "./setup-box-name.js";
 import type { SetupCloudSignIn } from "./setup-cloud-sign-in.js";
 import type { FirstFiscalHost } from "./setup-first-fiscal-api.js";
 import type {
@@ -59,6 +60,7 @@ export interface SetupDeps {
   installationOrigin?: "usb";
   writeDiskMasterKey?: WriteDiskMasterKey;
   cloudSignIn?: SetupCloudSignIn;
+  boxName?: SetupBoxName;
   environment: DeploymentEnvironment;
   sendEmailTest?: typeof sendSmtpTestMessage;
   /** Keeps a developer Live walkthrough on preproduction transports after restart. */

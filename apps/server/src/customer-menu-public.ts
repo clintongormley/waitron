@@ -50,10 +50,10 @@ export type TablePress = {
   submissionId: string;
   table: {
     billId: string;
-    what: { kind: "everything" };
+    what: { kind: "everything" | "amount" };
     toBill: string;
-    tip: "0.00";
-    receipt: { kind: "email"; email: string; language: string };
+    tip: string;
+    receipt: { kind: "none" } | { kind: "email"; email: string; language: string };
   };
 };
 
@@ -119,15 +119,17 @@ function paymentPress(
   if (
     !paymentIdField(billId) ||
     !paymentAmount(toBill) ||
-    tip !== "0.00" ||
+    !paymentAmount(tip) ||
     !object(what) ||
     Object.keys(what).length !== 1 ||
-    what.kind !== "everything" ||
-    !object(receipt) ||
-    Object.keys(receipt).length !== 3 ||
-    receipt.kind !== "email"
+    (what.kind !== "everything" && what.kind !== "amount") ||
+    !object(receipt)
   )
     return;
+  const payment = { billId, what: { kind: what.kind }, toBill, tip } as const;
+  if (receipt.kind === "none" && Object.keys(receipt).length === 1)
+    return { submissionId, table: { ...payment, receipt: { kind: receipt.kind } } };
+  if (receipt.kind !== "email" || Object.keys(receipt).length !== 3) return;
   const { email, language } = receipt;
   if (
     typeof email !== "string" ||
@@ -140,10 +142,7 @@ function paymentPress(
   return {
     submissionId,
     table: {
-      billId,
-      what: { kind: "everything" },
-      toBill,
-      tip,
+      ...payment,
       receipt: { kind: "email", email, language },
     },
   };
@@ -676,6 +675,7 @@ export function createCustomerMenuApp(
                 label: table.visitor!.label,
                 pass,
                 visit: table.visit && true,
+                tablePay: table.visit && view.writePayment && view.readPayment && true,
               };
           return reply(
             renderMenu(snapshot.menu.language, snapshot.menu.name, "", { ...snapshot, order }),

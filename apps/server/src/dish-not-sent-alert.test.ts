@@ -18,7 +18,7 @@ it("records the customer's missing kitchen send against the sale without a till"
       { origin },
       saleId,
       order.id,
-      { productIds: ["dish"] },
+      { dishes: [{ productId: "dish", name: "Dish", variantName: null }] },
       new Date(),
       undefined,
     ),

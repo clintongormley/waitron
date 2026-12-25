@@ -156,11 +156,11 @@ describe("reprintOrderTickets (re-enqueue the WHOLE current ticket for an order)
     });
 
     expect(released).toHaveLength(1);
-    expect(decodeTicket(released[0]!.payload)).toContain(`2 × Ribeye`);
+    expect(decodeTicket(released[0]!.payload)).toContain(`Ribeye × 2`);
     expect(reprinted).toHaveLength(1);
     const reprint = decodeTicket(reprinted[0]!.payload);
-    expect(reprint).toContain(`3 × Soup`);
-    expect(reprint).toContain(`2 × Ribeye`);
+    expect(reprint).toContain(`Soup × 3`);
+    expect(reprint).toContain(`Ribeye × 2`);
   });
 
   it("a reprint prints the HOLD part only for a station recorded for the group", async () => {
@@ -204,7 +204,7 @@ describe("reprintOrderTickets (re-enqueue the WHOLE current ticket for an order)
       ),
     );
     expect(reprinted[0]![1]).toBe(`*** ${kitchenTicketWords("es").hold} ***`);
-    expect(reprinted[0]).toContain("1 × BURG");
+    expect(reprinted[0]).toContain("BURG × 1");
     expect(await jobsAt(bar.printerId!)).toEqual([]);
     expect(
       await db

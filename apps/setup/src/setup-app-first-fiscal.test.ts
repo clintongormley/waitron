@@ -465,6 +465,17 @@ it("claims development Live and activates from Review with no certificate or ema
   expect(body.email).toBeUndefined();
   expect(requests.filter((r) => r.path.endsWith("/fiscal-test"))).toEqual([]);
 });
+
+it("with no venue name pending, asks the box for discovery once, when it loads, and not at Provision", async () => {
+  const { app, requests } = await mountLive({ developmentMode: true });
+  const openings = () => requests.filter((r) => r.path === "/setup-api/discovery").length;
+  await liveVenue(app);
+  await screen(app, "review");
+  expect(openings()).toBe(1);
+  emit(app, "provision-requested");
+  await screen(app, "done");
+  expect(openings()).toBe(1);
+});
 type Intercept = NonNullable<Parameters<typeof wizardApi>[0]>["intercept"];
 /** Claims in one tab, closes it, and opens a second tab holding the first one's saved key. */
 async function reloadHoldingKey(intercept?: Intercept, retained?: typeof initial) {

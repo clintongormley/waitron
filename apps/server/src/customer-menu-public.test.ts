@@ -1304,6 +1304,15 @@ it("reports only the area's live menu and availability without taking the write 
   const sharedPage = await scanPage.text();
   expect(sharedPage).toEqual(await (await ask(scans, table)).text());
   expect(sharedPage).toContain('"visit":true');
+  expect(sharedPage).not.toContain('"tablePay":true');
+  const handle = async () => null;
+  const payments = cloudApp(await guestBuild(), {
+    ...view,
+    ordering: { ...view.ordering!, visit },
+    writePayment: handle,
+    readPayment: handle,
+  });
+  expect(await (await ask(payments, table)).text()).toContain('"tablePay":true');
   expect((await scans.request(other, { method: "HEAD" })).status).toBe(200);
   expect((await ask(scans, other + "/staff")).status).toBe(404);
   expect(visit).not.toHaveBeenCalled();
@@ -1461,7 +1470,7 @@ it("accepts collection payment presses only from the public site with the order 
     billId: "99999999-9999-4999-8999-999999999999",
     what: { kind: "everything" },
     toBill: "12.30",
-    tip: "0.00",
+    tip: "1.00",
     receipt: { kind: "email", email: "guest@example.org", language: "es" },
   };
   const visit = "visit-123456789012";
@@ -1472,8 +1481,9 @@ it("accepts collection payment presses only from the public site with the order 
     });
   for (const fields of [
     { table, collection: { expectedTotal: "12.30" } },
-    { table: { ...table, what: { kind: "amount" } } },
-    { table: { ...table, tip: "1.00" } },
+    { table: { ...table, what: { kind: "unknown" } } },
+    { table: { ...table, receipt: { kind: "printed" } } },
+    { table: { ...table, tip: "1.0" } },
     { table: { ...table, toBill: "12.3" } },
     { table: { ...table, receipt: { ...table.receipt, email: "guest" } } },
     { table: { ...table, receipt: { ...table.receipt, language: null } } },
@@ -1481,6 +1491,9 @@ it("accepts collection payment presses only from the public site with the order 
     expect((await pay(fields)).status).toBe(400);
   expect(await (await pay({ table })).json()).toEqual({ payment });
   expect(writePayment).toHaveBeenLastCalledWith(visit, { submissionId, table }, origin);
+  const part = { ...table, what: { kind: "amount" }, receipt: { kind: "none" } };
+  expect((await pay({ table: part })).status).toBe(200);
+  expect(writePayment).toHaveBeenLastCalledWith(visit, { submissionId, table: part }, origin);
   writePayment.mockResolvedValueOnce(null);
   const busy = await post({ body: "{}" }, stop);
   expect(busy.status).toBe(503);
@@ -1779,6 +1792,7 @@ it("exchanges a code and refreshes only the current party summary without taking
     discount: "0.00",
     setMenus: [],
     tips: null,
+    printed: false,
     split: null,
     payments: [],
   });

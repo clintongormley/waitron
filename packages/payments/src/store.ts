@@ -774,7 +774,7 @@ export interface ReconcilableRow {
 /**
  * Auditable: money we believe we hold (`captured`, by `settled_at`) or believe is pending
  * (`initiated`, by `created_at`).
- * `failed`/`voided`/`refunded`/`partially_refunded` are absent too, and `existingReferences` still
+ * `failed`/`voided`/`refunded`/`partially_refunded` are absent, and `existingReferences` still
  * sees them, so a settlement for one never reads as missingLocal.
  */
 export async function listReconcilable(
@@ -805,7 +805,7 @@ export async function listReconcilable(
       .from(payments)
       .innerJoin(workingOrders, eq(workingOrders.id, payments.workingOrderId));
 
-  const capturedOrSettled = (
+  const captured = (
     await auditable().where(
       and(
         eq(payments.provider, provider),
@@ -830,7 +830,7 @@ export async function listReconcilable(
   // Code-unit comparison of `${created_at}|${payment_ref}` — no locale collation, no branch on the
   // three-way result. `payment_ref` is unique per provider, so the key is total.
   const orderKey = (row: ReconcilableRow): string => `${row.createdAt}|${row.paymentRef}`;
-  return [...capturedOrSettled, ...pending].sort((a, b) => {
+  return [...captured, ...pending].sort((a, b) => {
     const left = orderKey(a);
     const right = orderKey(b);
     return Number(left > right) - Number(left < right);

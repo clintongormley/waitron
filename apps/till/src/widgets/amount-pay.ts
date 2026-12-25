@@ -1,3 +1,4 @@
+import { amountRemainder } from "@waitron/ui/src/bill-money/balance.js";
 import { css, html, nothing, unsafeCSS, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import { formMessage, formMessageStyles, submitOnEnter } from "@waitron/ui";
@@ -202,12 +203,7 @@ export function amountPay(
             style=${reserved ? `min-block-size:${reserved}` : nothing}
           >
             ${screen.notices} ${formMessage(screen.decline)} ${entry.label} ${entry.field}
-            <div class="amount-pay-remainder" data-amount-remainder>
-              <span>${t("bill_pay.amount_remainder")}</span>
-              <strong
-                >${remainder === null ? "–" : money(compareDecimal(remainder, decimal("0")) > 0 ? remainder : "0")}</strong
-              >
-            </div>
+            ${amountRemainder(t("bill_pay.amount_remainder"), remainder, money)}
             <div class="amount-pay-receipt" data-amount-receipt>
               ${
                 receipt

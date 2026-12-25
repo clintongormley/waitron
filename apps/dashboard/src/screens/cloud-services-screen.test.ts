@@ -2033,7 +2033,7 @@ it("offers sign-in to someone without Manage menus", async () => {
   expect(requested).toBe("menu.manage");
 });
 
-it("shows slow Cloud details and retries a shared outage without rereading successful sections", async () => {
+it("keeps slow Cloud cards away and retries a shared outage without rereading successful sections", async () => {
   const calls: string[] = [];
   let release!: () => void;
   const wait = new Promise<void>((resolve) => {
@@ -2070,7 +2070,11 @@ it("shows slow Cloud details and retries a shared outage without rereading succe
   });
   const root = el.shadowRoot!;
   try {
-    await expect.poll(() => root.querySelectorAll("section .first-content-read").length).toBe(3);
+    await expect
+      .poll(() => [...calls].sort())
+      .toEqual(["billing", "emergency", "people", "status"]);
+    await el.updateComplete;
+    expect(root.querySelector("[data-test=cloud-billing], [data-test=cloud-emergency]")).toBeNull();
   } finally {
     release();
   }

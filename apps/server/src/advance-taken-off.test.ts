@@ -159,6 +159,7 @@ describe("a deposit the table's ticket took off, once that ticket is settled and
       reasonId: reason!.id,
       note: "Money given back",
       expected: [{ kind: "correction", amount: "5.50", way: "cash", lineIds: [] }],
+      refundsSeen: view.json.refundIds,
       submissionIds: {
         refund: randomUUID(),
         extra: randomUUID(),

@@ -1,6 +1,12 @@
 import { isDeepStrictEqual } from "node:util";
-import { eq } from "drizzle-orm";
-import { saleLineDishes, withTransaction } from "@waitron/db";
+import { withIssuanceTransaction } from "@waitron/core";
+import type { TillSaleDeps } from "./working-order-context.js";
+import { issueWhenFullyPaid } from "./bill-payment-settlement.js";
+import { dishKitchenItems } from "./dish-kitchen.js";
+import { enqueueCorrectionSlips } from "./kitchen-ticket-corrections.js";
+import { correctHoldTickets } from "./order-group-hold-paper.js";
+import { eq, or, inArray } from "drizzle-orm";
+import { ticketItems, workingOrderLines, saleLineDishes } from "@waitron/db";
 import { readExtraSelections, readOptionSelections } from "@waitron/menu";
 import { readEditableOrder, bumpRevision } from "./working-order-edit-state.js";
 import { applyLineEdits } from "./working-order-line-edits.js";
@@ -17,10 +23,10 @@ import {
   tableOrderTarget,
   type TableDeps,
 } from "./guest-send.js";
-import { guestBillBalance } from "./guest-table.js";
+import { heldCourseGroups, guestBillBalance } from "./guest-table.js";
 import { tableSummary } from "./guest-visit.js";
 import { bodyId, invalid, object } from "./menu-request-fields.js";
-import { removeFromLine } from "./working-order-removal.js";
+import { holdCancellations, partyAfterEdit, removeFromLine } from "./working-order-removal.js";
 
 function choices(
   options: ReturnType<typeof readOptionSelections>,
@@ -33,14 +39,15 @@ function choices(
 }
 
 export function changeGuestDish(
-  deps: TableDeps & { serving: () => boolean },
+  deps: TableDeps & { serving: () => boolean; sale?: TillSaleDeps },
   pass: string,
   lineId: string,
   value: unknown,
   language?: string,
 ) {
+  let issuing = false;
   return answer(() =>
-    withTransaction(deps.db, async (tx) => {
+    withIssuanceTransaction(deps.db, async (tx) => {
       if (!deps.serving()) refuse(503, "venue.unavailable", {});
       return runTableSubmission(
         tx,
@@ -110,7 +117,65 @@ export function changeGuestDish(
               invalid("quantity");
             if (typeof expectedPrice !== "string" || !/^\d+\.\d{2}$/.test(expectedPrice))
               invalid("expectedPrice");
-            if (change.courseId !== null) invalid("courseId");
+            const courseId = change.courseId === null ? null : bodyId(change.courseId, "courseId");
+            const moving =
+              courseId !== null &&
+              !before.courses.some((c) => c.courseId === courseId && c.dishes.includes(dish));
+            if (moving) {
+              const groupId = (await heldCourseGroups(tx, partyId!)).get(courseId);
+              if (!groupId) refuse(409, "course.sent", {});
+              const row = (await readRows(tx, billId)).find((r) => r.id === lineId);
+              if (!row) refuse(409, "dish.gone", {});
+              const target = voidTargetOf(row);
+              const work = await dishKitchenItems(tx, [lineId]);
+              const items = work.get(lineId) ?? [];
+              await enqueueCorrectionSlips(
+                tx,
+                deps.cfg,
+                billId,
+                items
+                  .filter((i) => i.firedAt !== null)
+                  .map((i) => ({
+                    workingOrderLineId: i.workingOrderLineId,
+                    stationId: i.stationId,
+                    quantity: i.firedQuantity,
+                    wasStarted: false,
+                  })),
+                "RECALLED",
+              );
+              await correctHoldTickets(
+                tx,
+                deps.cfg,
+                await holdCancellations(tx, billId, [target], work),
+                { kind: "HOLD CHANGED", direction: "removed" },
+              );
+              await tx
+                .update(workingOrderLines)
+                .set({ courseId, groupId, sentAt: null, sentNutrition: null })
+                .where(
+                  or(eq(workingOrderLines.id, lineId), eq(workingOrderLines.parentLineId, lineId)),
+                );
+              if (items.length)
+                await tx
+                  .update(ticketItems)
+                  .set({
+                    courseId,
+                    firedAt: null,
+                    requestedAt: null,
+                    passControlled: false,
+                    holdPaperQueued: false,
+                  })
+                  .where(
+                    inArray(
+                      ticketItems.id,
+                      items.map((i) => i.ticketItemId),
+                    ),
+                  );
+              await partyAfterEdit(tx, billId, target.groupId ? [target.groupId] : [], {
+                source: "customer",
+                deviceId: null,
+              });
+            }
             const order = await readEditableOrder(tx, billId);
             const parent = order.parents.find((p) => p.id === lineId);
             if (!parent) refuse(409, "dish.gone", {});
@@ -132,6 +197,7 @@ export function changeGuestDish(
               order,
               {
                 keepRecordedAnswers: true,
+                ...(moving ? { joiningHeldLine: lineId } : {}),
                 edits: [
                   {
                     parent,
@@ -164,7 +230,7 @@ export function changeGuestDish(
                 differences: [],
                 warnings,
               });
-            if (changed) await bumpRevision(tx, [billId]);
+            if (changed || moving) await bumpRevision(tx, [billId], "fixed-online-allowed");
           } else {
             const row = (await readRows(tx, billId)).find((r) => r.id === lineId);
             if (!row) refuse(409, "dish.gone", {});
@@ -178,7 +244,7 @@ export function changeGuestDish(
               undefined,
               false,
               "VOID",
-              { allowBelowAdvances: true },
+              { allowBelowAdvances: true, paymentMode: "fixed-online-allowed" },
             );
           }
           const result = await tableSummary(deps.ring)(tx, pass, at, billId, language);
@@ -197,12 +263,41 @@ export function changeGuestDish(
                 warnings: [],
               });
           }
-          if (decimalToCents(result.table.bill.total) < decimalToCents(before.paid))
+          if (
+            decimalToCents(result.table.bill.total) <
+            decimalToCents(before.paid) + decimalToCents(before.waiting)
+          )
             refuse(409, "bill.covered", {});
+          if (decimalToCents(before.paid) > 0 && result.table.bill.total === before.paid) {
+            if (!deps.sale) refuse(503, "venue.unavailable", {});
+            issuing = true;
+            const { invoice } = await issueWhenFullyPaid(
+              tx,
+              deps.sale,
+              {
+                ...deps.cfg,
+                origin: { source: "customer", deviceId: null },
+                customerPayment: null,
+              },
+              billId,
+              undefined,
+              {},
+            );
+            issuing = false;
+            if (invoice) {
+              const refreshed = await tableSummary(deps.ring)(tx, pass, at, billId, language);
+              if ("error" in refreshed) refuse(409, "bill.closed", { billId });
+              return { table: refreshed.table };
+            }
+          }
           return { table: result.table };
         },
         "/_order/api/dishes/" + lineId,
       );
+    }).catch((error: unknown) => {
+      if (issuing && error instanceof AppError)
+        refuse(409, error.code === "bill.reopened" ? "dish.started" : "dish.change_failed", {});
+      throw error;
     }),
   );
 }

@@ -418,6 +418,7 @@ describe("money and cards around an advance", () => {
         reasonId: reason!.id,
         note: "Paid too much",
         expected: previewed.json.parts,
+        refundsSeen: [],
         submissionIds: {
           refund: randomUUID(),
           extra: randomUUID(),

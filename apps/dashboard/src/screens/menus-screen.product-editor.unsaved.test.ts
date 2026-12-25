@@ -251,10 +251,12 @@ it("keeps a copied photo link while retrying the editor read", async () => {
 it("retries the tree and product together after one outage", async () => {
   const liveData = new LiveData();
   const getMenuRead = vi.fn(menuProductApi().getMenuRead!);
+  const listMenus = vi.fn(menuProductApi().listMenus!);
   const offline = { code: "connection.failed" };
   const menu = await openMenu({
     liveData,
     getMenuRead,
+    listMenus,
     listExtraLists: vi.fn().mockRejectedValueOnce(offline).mockResolvedValue([]),
   });
   await menu.rowAction('[data-test="edit-product-m-burger"]');
@@ -265,9 +267,14 @@ it("retries the tree and product together after one outage", async () => {
   await expect.poll(() => getMenuRead.mock.calls.length).toBe(2);
   await new Promise((resolve) => requestAnimationFrame(resolve));
   expect(retry.elements()).toHaveLength(1);
+  const listed = listMenus.mock.calls.length;
   await userEvent.click(retry);
   await expect.poll(() => menu.editor()?.open).toBe(true);
   await expect.poll(() => getMenuRead).toHaveBeenCalledTimes(3);
+  // `MenuReadController.refresh` would send its reads 100 ms after the press.
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  expect(getMenuRead).toHaveBeenCalledTimes(3);
+  expect(listMenus).toHaveBeenCalledTimes(listed);
 });
 
 it("pushes the product address only after a successful read", async () => {

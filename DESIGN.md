@@ -793,33 +793,45 @@ forms before release.
 
 ### Quantities and weights
 
-- **Rule:** the language's decimal mark, no trailing zeros, the unit after the number: `0.35 kg` /
-  `0,35 kg`, `0.5`, `2`. Produced by `formatDecimalInput` in `packages/ui-core/src/decimal-input.ts`,
+- **Rule:** the language's decimal mark, no trailing zeros, the unit after the number: `1.25 kg` /
+  `1,25 kg`, `0.5`, `2`. Produced by `formatDecimalInput` in `packages/ui-core/src/decimal-input.ts`,
   through `quantityText` (till and receipts).
 - **Owner decision:** 2 Dec 2026, "a portion reads 0.5 or 1, never 0.500 or 1.000", a round 8 call
   the owner left unchanged.
-- **Rule, the amount before the name:** the kitchen boards (Station, Pass, Make now), kitchen
-  paper, invoices and A4 pages give the amount first. A counted quantity is the number, a space,
-  the `×` sign, a space, then the name: `2 × Croqueta`. When a unit shows, for a weighed dish or a
-  weighed extra, the amount and its unit come before the name with no `×`: `0,5 kg Pulpo`. On the
-  kitchen card the amount has a column of its own, but the words and their order stay the same.
-  Drawn by `formatQuantityName` (`packages/shared/src/quantity.ts`) through `dishLine` and
+- **Rule, the unit an amount reads in, on paper:** an amount in grams, kilograms, millilitres or
+  litres, Waitron's own units, reads in grams or millilitres below one kilogram or litre, and in
+  kilograms or litres from exactly one up: `200 g`, `999 g`, `1 kg`, `1,25 kg`, `950 ml`. Milligrams
+  stay milligrams, and a venue's own unit keeps its amount and short name. Chosen by
+  `readableQuantity` (`packages/shared/src/readable-quantity.ts`) when the paper is made. Until
+  A2364's next pull requests, screens still show `0,2 kg`, except the till's copy of a receipt and
+  the kitchen's notice of a cancelled extra.
+- **Owner decision:** kilograms from one kilogram up and grams below, 24 Dec 2026 13:01, "1.25 kg
+  (Recommended)" (`~/waitron-campaign-shared/desk/done/20261224-1126-a-a2364-units.md`). Litres the
+  same way: the watcher, 24 Dec 2026 13:01. Milligrams and a venue's own units: not owner decisions
+  (#7135).
+- **Rule, the amount before the name:** the kitchen boards (Station, Pass, Make now), invoices and
+  A4 pages give the amount first. A counted quantity is the number, a space, the `×` sign, a space,
+  then the name: `2 × Croqueta`. When a unit shows, for a weighed dish or a weighed extra, the
+  amount and its unit come before the name with no `×`: `1,25 kg Lubina`. On the kitchen card the
+  amount has a column of its own, but the words and their order stay the same. Drawn by
+  `formatQuantityName` (`packages/shared/src/quantity.ts`) through `dishLine` and
   `kitchenExtraLabel` (`apps/till/src/widgets/dish-format.ts`) on the boards.
-  - Kitchen paper, station tickets and kitchen slips: `2 × Paella`, `0,5 kg Pulpo`, each extra on
-    its own line under its dish as `+ 2 × Queso`, `+ 0,25 kg Queso`, or the name alone for one. A
-    single dish keeps its count there (`1 × Tortilla`), as the kitchen card keeps its amount column.
   - A full invoice's table and every A4 page keep the amount in a column of its own, without `×`
-    (`4`, `0,15 kg`). A full invoice's rows outside its table, on the roll, read `2 × Gravy`.
+    (`4`, `150 g`, `1,25 kg`). For a dish sold in one of Waitron's own units, a full invoice's price
+    before VAT says what it is per: `81,82 € / kg` on A4, and `81,82/kg` in the roll's narrower
+    column, whose other prices have no € either. An A4 receipt also puts
+    a space on each side of the `/`. The two forms: the watcher's plan clearance, 24 Dec 2026 19:47, not an owner decision. A
+    full invoice's rows outside its table, on the roll, read `2 × Gravy`.
 
-  On kitchen paper and those invoice rows, `quantityLead` (`packages/shared/src/quantity.ts`) writes
-  what goes before a name.
+  On those invoice rows, `quantityLead` (`packages/shared/src/quantity.ts`) writes what goes before a
+  name.
 
 - **Rule, the amount after the name:** on these lists a dish's amount follows its name on the same
   line, held to the name's last word so it never starts a line of its own: `Croqueta × 2`, the name
-  alone for one counted dish, and `Pulpo 0,5 kg`, with no `×`, where the list has the dish's unit.
-  The amount takes the name's own colour and weight. Drawn by `formatNameWithQuantity`
-  (`packages/shared/src/quantity.ts`); on the till through `dishQuantityText`
-  (`apps/till/src/widgets/dish-format.ts`). The lists:
+  alone for one counted dish (kitchen paper and the bag slip print its count, `Tortilla × 1`), and
+  `Lubina 1,25 kg`, with no `×`, where the list has the dish's unit. The amount takes the name's own
+  colour and weight. Drawn by `formatNameWithQuantity` (`packages/shared/src/quantity.ts`); on the
+  till through `dishQuantityText` (`apps/till/src/widgets/dish-format.ts`). The lists:
   - the Dashboard's Order details: `Burger × 2 — €10.00 · Served by Ana`, `Fish 0.35 kg`, and one
     of a measured dish keeps its amount, `Hake 1 kg`. A dish a guest sent says
     `Fish — €10.00 · Online`, and nothing follows the price when nobody is recorded. A set menu's
@@ -872,10 +884,35 @@ at the day close` / `por El servidor, al cierre del día` only when the box issu
     bill's count on its grey line (`4 on the bill` / `4 en la cuenta`) and the count to move in its
     stepper
   - the unserved dishes in bill printing and Cancel credit, and Give back's dishes
-  - simplified receipts and printed bills, on the roll: `Gravy × 2`, `Pescado 0,35 kg`, `Tortilla`.
-    A credit keeps its sign after the name, for one dish too: `Tarta × -2`, `Solomillo × -1`,
-    `Jamón -0,35 kg`. An advance deduction is its name alone. The price sits beside the last line
-    of a long name
+  - simplified receipts and printed bills, on the roll: `Gravy × 2`, `Pescado 350 g`,
+    `Lubina 1,25 kg`, `Tortilla`. A credit keeps its sign after the name, for one dish too:
+    `Tarta × -2`, `Solomillo × -1`, `Jamón -350 g`. An advance deduction is its name alone. The
+    price sits beside the last line of a long name. Under a dish sold in one of Waitron's own units,
+    on a line of its own, two characters in and at the name's size, comes its price per unit,
+    `90,00 € / kg`, at exactly one kilogram too. A dish with its own discount prints it above the
+    discount's line. It is left out on a corrected receipt, and when that price times the amount,
+    rounded to the cent, is not the amount printed. The price per kilogram: owner, 24 Dec 2026
+    13:01; when it is left out: not an owner decision
+  - kitchen paper, every station ticket and kitchen slip, and the bag slip: `Paella × 2`,
+    `Jamón ibérico 200 g`, `Lubina 1,25 kg`, and `Tortilla × 1`, so that a cook never wonders. Each
+    extra is on its own line under its dish, with its amount for one dish: `+ Queso × 2`,
+    `+ Queso 250 g`, or the name alone for one. "Also on this order", and a dish or extra made at
+    another station, follow the same order. A long name continues four characters in, where no dish
+    or `+` starts. A HOLD CHANGED slip says in a word, before the name, what happened to the dish:
+    `ADD: Paella × 2`, `CANCEL: Tortilla × 1`, `CANCEL: Iberian ham 200 g` («AÑADIR: Paella × 2»,
+    «QUITAR: Tortilla × 1», «QUITAR: Jamón ibérico 200 g»). An extra taken off reads
+    `CANCEL: Cheese × 2` («QUITAR: Queso × 2»), two characters in, under its dish. The kitchen
+    screens keep the amount first, a cancelled extra's notice included, and a changed held dish's
+    notice keeps its sign, `+2 × Paella`. Drawn by `dishText` and `emitItem`
+    (`apps/server/src/kitchen-ticket.ts`) and `extraLabel`
+    (`apps/server/src/kitchen-ticket-items.ts`)
+
+  **Owner decision, kitchen paper and the bag slip:** 24 Dec 2026 21:25, "i think the quantity
+  should be after the dish", and, asked how far, "Paper only"
+  (`~/waitron-campaign-shared/desk/done/20261224-2103-a-a2364-3-paper.md`); the paper as built, with
+  the words on a HOLD CHANGED slip, 25 Dec 2026 09:41, "Yes, land it (Recommended)"
+  (`20261225-0011-a-7135-kitchen-paper.md`, same folder; #7135). A single dish keeping its count:
+  the watcher, 24 Dec 2026 21:25. The four characters: lane A's plan, not an owner decision.
 
   In the Counter's order preview and on the allergy checks a saved extra follows the same order,
   with its amount for one dish: `+ Queso 0,25 kg`, `+ Lima × 2`, `+ Salsa`. When a unit has no
@@ -1121,7 +1158,7 @@ file alone is in `docs/superpowers/specs/`.
 
 ### Loading
 
-- **Use:** `watchFirstRead` and `firstReadNotice` (`packages/ui/src/first-read*.ts`) with `wt-placeholder`; `wt-data-table`'s `loading`. Nothing for 0.3 s, then still grey shapes where the content will be, then after 5 s "Still waiting for the box…". Never a lone "Loading…". Shapes stand only where content will arrive. When a read only decides whether a button may be pressed (Clock in and End break on the till, and Hand over on Servers), the button stays in place, not pressable, with a spoken label and, after 5 s, the shared slow notice; no shapes. On Hand over the slow notice sits 12 px under the guide link, in a strip that keeps its height after the read succeeds, so the button does not move; a failed read's panel takes its own height there and the centred window grows (the wait, the watcher, 22 Dec 2026 07:05; the kept strip and the 12 px, lane P's read 1; the failed panel's height, as built; A2225, #6783; not an owner decision). In Check your times, questions already loaded stay where they are during a refresh, their answers not pressable, with the slow notice under them (the watcher, 22 Dec 2026 03:08, A2222, #6760; not an owner decision). A check that normally shows nothing (the handover check on Sales & takings and VAT) draws no shapes and no waiting notice while it is pending, and moves nothing. A table cell still waiting shows one plain grey shape (the watcher, 21 Dec 2026 23:35 and 22 Dec 2026 01:22, A2225, #6749; not an owner decision). A single field still waiting for its list (Sales' Printer, the till's invoice printer, Finish table's Reason) shows one grey shape and keeps one field's height, so nothing below it moves when the field arrives (the watcher, 22 Dec 2026 02:32, A2225, #6749, as built on the till in #6745; not an owner decision). Finish table's Reason joined on the watcher's word, 22 Dec 2026 05:36, after lane P's read 1 (A2240, #6771; not an owner decision). Edit person's Language, Access roles and Staff roles, and the sign-in confirmation, follow this too (lane P's read 1, 22 Dec 2026, A2225, #6764; not an owner decision). Their shapes stay when "Still waiting for the box…" appears, until the list arrives or fails. In Edit person one notice, under the first field still waiting, speaks for all three, and the fields below it move down by its height and the form's own gap (lane P's read 2 and the watcher, 22 Dec 2026 04:56, A2225, #6764; not an owner decision). Wi-Fi's Network field, a device's printer fields and a new printer's purpose fields each wait as one grey shape of the field's own size. One slow notice speaks for them: under the Network field in Wi-Fi, and above the fields in the other two (lane I, as built, A2225, #6783; not an owner decision). The receipt logo preview's shapes are the same light grey on the white paper in both themes (lane P's read 1, #6783; not an owner decision).
+- **Use:** `watchFirstRead` and `firstReadNotice` (`packages/ui/src/first-read*.ts`) with `wt-placeholder`; `wt-data-table`'s `loading`. Nothing for 0.3 s, then still grey shapes where the content will be, then after 5 s "Still waiting for the box…". Never a lone "Loading…". Shapes stand only where content will arrive. When a read only decides whether a button may be pressed (Clock in and End break on the till, and Hand over on Servers), the button stays in place, not pressable, with a spoken label and, after 5 s, the shared slow notice; no shapes. On Hand over the slow notice sits 12 px under the guide link, in a strip that keeps its height after the read succeeds, so the button does not move; a failed read's panel takes its own height there and the centred window grows (the wait, the watcher, 22 Dec 2026 07:05; the kept strip and the 12 px, lane P's read 1; the failed panel's height, as built; A2225, #6783; not an owner decision). In Check your times, questions already loaded stay where they are during a refresh, their answers not pressable, with the slow notice under them (the watcher, 22 Dec 2026 03:08, A2222, #6760; not an owner decision). A check that normally shows nothing (the handover check on Sales & takings and VAT) draws no shapes and no waiting notice while it is pending, and moves nothing. A table cell still waiting shows one plain grey shape (the watcher, 21 Dec 2026 23:35 and 22 Dec 2026 01:22, A2225, #6749; not an owner decision). A single field still waiting for its list (Sales' Printer, the till's invoice printer, Finish table's Reason) shows one grey shape and keeps one field's height, so nothing below it moves when the field arrives (the watcher, 22 Dec 2026 02:32, A2225, #6749, as built on the till in #6745; not an owner decision). Finish table's Reason joined on the watcher's word, 22 Dec 2026 05:36, after lane P's read 1 (A2240, #6771; not an owner decision). Edit person's Language, Access roles and Staff roles, and the sign-in confirmation, follow this too (lane P's read 1, 22 Dec 2026, A2225, #6764; not an owner decision). Their shapes stay when "Still waiting for the box…" appears, until the list arrives or fails. In Edit person one notice, under the first field still waiting, speaks for all three, and the fields below it move down by its height and the form's own gap (lane P's read 2 and the watcher, 22 Dec 2026 04:56, A2225, #6764; not an owner decision). Wi-Fi's Network field, a device's printer fields and a new printer's purpose fields each wait as one grey shape of the field's own size. One slow notice speaks for them: under the Network field in Wi-Fi, and above the fields in the other two (lane I, as built, A2225, #6783; not an owner decision). The receipt logo preview's shapes are the same light grey on the white paper in both themes (lane P's read 1, #6783; not an owner decision). On Cloud services, Plan and prices and Emergency start in Cloud are not drawn, heading and all, until their first read answers or fails, with no shapes and no waiting notice, because Cloud may not offer them. A card Cloud says it does not offer stays away, with no sentence in its place, also when a later read fails, until a read finds it offered. When both are known not to be offered, Open Cloud account is the last item in the connection's button row, after Stop Cloud access, as an ordinary link (the absent cards and the silent wait, the watcher, 25 Dec 2026 00:40; the link's place, as built; D773, #7158; not an owner decision).
 - **Owner decision:** 27 Nov 2026, the till spec §7.16; 2 Dec 2026, one-of-each spec, Round 2 decision 1 (every app).
 
 ### Couldn't load
@@ -1152,7 +1189,8 @@ file alone is in `docs/superpowers/specs/`.
   services, every read that cannot reach the box (the status, the recovery requests, the plan, the
   emergency-start details and who can start) shares one "Can't reach the box." panel under the page
   heading, as wide as the card and 12 px above it, and its Try again repeats only those reads. The
-  section headings, links and buttons stay. Any other failure is a panel in its own section, 12 px
+  section headings, links and buttons stay, except those of a card Cloud has said it does not offer,
+  which stays away (Loading). Any other failure is a panel in its own section, 12 px
   under its heading or button; the status's is at the top of the card. When the status has never
   loaded, its panel stands alone under the heading. The sentence that Cloud may not provide
   emergency hosting shows only when Cloud answers that the details are unavailable (the place and
@@ -1463,7 +1501,7 @@ file alone is in `docs/superpowers/specs/`.
 
 - **Use:** `wt-tabs` for parts of a page holding different things; `wt-segmented-control` for the same things another way or one of a few, the chosen option filled with the text colour in every app; `togglePill` (`packages/ui/src/toggle-pill.ts`) for several at once: round pills, black with ✓ when on, pale grey with ✓ when on through another.
 - **Device profiles on a phone:** up to 48 rem wide its editor draws the parts as `wt-disclosure` sections on one page, each opening and closing on its own, General open on entry, lines only between them and one Save row. Every other tabbed page keeps its tabs at every width.
-- **Exception:** `wt-choice-tile variant="pill"` is black with no ✓ when chosen. It is used for Move dishes' destinations, for the guest's How many are you?, and for Fix my hours' Rota pills, which fill in times rather than switch something on (frame `h2d` of `mockups/2026-12-09-check-your-times/`, approved 11 Dec 2026).
+- **Exception:** `wt-choice-tile variant="pill"` is black with no ✓ when chosen. It is used for Move dishes' destinations, for the guest's How many are you?, for the tip on the guest's phone (`mockups/2026-12-22-online-ordering/` `s3` 3), and for Fix my hours' Rota pills, which fill in times rather than switch something on (frame `h2d` of `mockups/2026-12-09-check-your-times/`, approved 11 Dec 2026).
 - **Exception:** a till sheet's question with two full-width answers (Eat here or take away?, Allergies?, Kitchen closed, This device's Starts on), and the guest's Any allergies?, uses side-by-side `wt-choice-tile`s, as `b3` frame 11 and `c3` frame 6 draw, not the pick-one bar (owner, 13 Dec 2026, #5909).
 - **Exception:** the till's guest allergy group ("Allergic to" / «Alergia a») draws the 14 allergens with `allergenChoices` and `allergenGridStyles`, the buttons' edges lined up with the Who field and the note, and the window's contents 25 px from its edge at every width. Each button is at least 44 px tall, with the allergen's 22 px mark first and its name starting just after it. Names wrap only between whole words, pressed or not. Off is pale grey with no outline. On is filled in the text colour, with bold text and the ✓ at the end, about 16 px in, centred top to bottom. The mark and the ✓ stay at least 8 px from the button's rounded edge. The group draws two equal columns when they hold the longest word of every allergen name in bold beside its mark and ✓ at the current text size, and one column otherwise; at 390 px with standard text that means two columns, at the table and at the Counter, as frames 3 and 10 draw. Turning on Cereals containing gluten or Nuts opens its kinds directly under that allergen's row, indented, as pills with the ✓ at the start and the same pale-grey off look. At least one kind is required, and a missing one is refused as "No kind is chosen for <allergen>." The Dashboard product picker and the till's menu filter keep the outlined pill with the ✓ at the start. (Board a1 frames 3–4 of `mockups/2026-12-14-allergy-window/`, owner, 14 Dec 2026; the one-column rule and the restored margins, the watcher, 22:19 and 22:55 on 14 Dec 2026; built in #6072, the table's sheet in #6105, the Counter's in #6170.)
 - **Exception:** Theme in the dashboard's account menu is three separate, equal, rounded buttons under its label, each with its icon (sun, moon, screen) before its word, drawn by `themeChoices` with `layout: "buttons"`. The chosen one has a pale fill, a 2 px teal outline and words in the text colour. The till's menu and the kitchen header keep the joined bar with the black choice. (Frame `d1` of `mockups/2026-12-11-a2010-account-section/`, owner, 11 Dec 2026; as a layout of the shared piece, the watcher, 16 Dec 2026; built in #6169.)
@@ -1539,7 +1577,7 @@ file alone is in `docs/superpowers/specs/`.
 
 ### A code or temporary password from an email
 
-- **Dashboard:** the emailed temporary password (six digits) goes in the sign-in card's ordinary Password field; there is no code field. After "I've forgotten my password" the card keeps the email with Change, shows under the title, in muted text, "If there's a Waitron account for {email}, we'll send a temporary password. Enter it in the Password field." for every address, and under Log in a centred link "Send a new temporary password" («Enviar otra contraseña temporal»), pale and counting down ("… in 60s") until it can be pressed. A wrong or expired temporary password, including one that runs out before Save, gets the ordinary wrong-password refusal on the sign-in card. A sign-in with it opens the required change on the same card, with the email shown and no Change: an existing account gets **New password** (New password, Type it again, Save password); a new account gets **Set up your account** (New password and New PIN, each once, Set password); under the button, a centred Back returns to sign-in. Account settings' code for a new email address is one ordinary filled field (`wt-input`), never separate boxes; a wrong or out-of-date code says "This code is incorrect or no longer valid." under it, and never which of the two. A Dashboard invitation link from before temporary passwords opens the ordinary sign-in card, with nothing said about the link; new invitations send a temporary password.
+- **Dashboard:** the emailed temporary password (six digits) goes in the sign-in card's ordinary Password field; there is no code field. After "I've forgotten my password" the card keeps the email with Change, shows under the title, in muted text, "If there's a Waitron account for {email}, we'll send a temporary password. Enter it in the Password field." for every address. A box that cannot send email shows the red line instead, the same for every address: "This box cannot send email. The temporary password was not sent." («Este servidor no puede enviar correos. No se ha enviado la contraseña temporal.»); the card stays on the password step, with the email and every way to sign in (A2388, #7172; the watcher, 25 Dec 2026 06:02, not an owner decision). When the email can be sent, under Log in is a centred link "Send a new temporary password" («Enviar otra contraseña temporal»), pale and counting down ("… in 60s") until it can be pressed. A wrong or expired temporary password, including one that runs out before Save, gets the ordinary wrong-password refusal on the sign-in card. A sign-in with it opens the required change on the same card, with the email shown and no Change: an existing account gets **New password** (New password, Type it again, Save password); a new account gets **Set up your account** (New password and New PIN, each once, Set password); under the button, a centred Back returns to sign-in. Account settings' code for a new email address is one ordinary filled field (`wt-input`), never separate boxes; a wrong or out-of-date code says "This code is incorrect or no longer valid." under it, and never which of the two. A Dashboard invitation link from before temporary passwords opens the ordinary sign-in card, with nothing said about the link; new invitations send a temporary password.
 - **Till:** six boxes over the till's one keypad (frame `s4-till-code` for the boxes; the keys are the square ones with Clear, as in PIN and approval steps). It says "This code is incorrect or no longer valid." in the muted line's place; "Send a new code" counts down as the Dashboard's resend link does (PIN and approval steps, "Forgot PIN?"). The same step takes the six digits of an invitation (PIN and approval steps, "First PIN from an invitation").
 - **The email that carries it** follows "Emails": the person is greeted, the six digits are the main figure, when they run out is directly below, then where to type them.
 - **Owner decision:** 11 Dec 2026, frames `d4` and `s4` (`2026-12-11-a2010-account-section-design.md` §6); the Dashboard's temporary password in place of a code, 14 Dec 2026 15:58 (spec §6), with `d4`'s card, fields and action, and old invitation links retired to ordinary sign-in (built in #6094); where the line about the email and the resend link sit, and the muted text, the watcher, 14 Dec 2026 17:09 and 19:54, inside that decision; built in #6040 ([receipts](docs/developers/design-decisions.md#a-code-or-temporary-password-from-an-email)).
@@ -2150,7 +2188,17 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     watcher, 24 Dec 2026 09:21; not an owner decision; A2276, #7149).
     A fact that fits the column moves to the next line
     whole (`dotParts`, `packages/ui/src/dot-parts.ts`). The order list does not show who took a dish
-    (owner, 16 Dec 2026).
+    (owner, 16 Dec 2026). A cancelled dish that charges nothing, its extras included, is left out of
+    a table's order and out of Done, so "Cancelled, charged" never stands beside €0.00. It is left
+    out of Pay's Items too, so choosing every dish listed there pays the whole bill. The Paid
+    screen's dishes left to pay, and a paid Counter order, leave the same dish out (A2385). Move
+    dishes leaves it out on a bill that has a receipt; on a bill without one it stays listed, so
+    that it can move with the rest. When only some of a free dish is cancelled, the order lists what
+    is left. The plain list shown while the current orders cannot be read follows the order's rule.
+    A cancelled dish in a set menu stays in all of these, because the menu charges for it, and on
+    the order its price column names the menu (the watcher, 25 Dec 2026 03:01 and 03:45, for leaving
+    the row out; the set menu's dish, the bill without a receipt, the Paid screen and the paid
+    Counter order: A2385, #7165; not owner decisions).
   - **Serve buttons:** a sent dish still to serve has Serve 1 and Serve n under the header. The
     sheet closes once the last of that dish is served, on this till or another, so Undo, Pay and
     Tables can be pressed at once. With some left, or when the serve is refused, it stays. A dish
@@ -2834,13 +2882,14 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
     collect on it"). Then come the number, the customer's name and the pickup time, the last two also
     bold, double size and centred, a solid line, and the dishes from the left edge. A number slip for
     any other order keeps "Order" («Pedido») at normal size. The bag slip's words are in the first
-    receipt language, and dishes, extras and answers use their customer-facing names; a unit prints
-    the word saved with the order. Dishes print as on kitchen paper: `2 × Paella`, a wrapped name
-    continuing under the name, then each chosen answer (`+ Preparation: Medium`) and each extra on
-    its own line. An extra's amount is for one dish, counted or measured alike: `+ 2 × Queso`, the
-    name alone for one, `+ 50 g Queso` or `+ 0,25 kg Queso` for a measured one. A set menu prints its
-    dishes, not its own name. The time has no label and no date: orders are for the same business
-    day. Guests cannot place these orders yet. Not owner decisions: the answers and extras (the
+    receipt language, and dishes, extras and answers use their customer-facing names; an amount in
+    one of Waitron's own units reads as on kitchen paper, and a venue's own unit prints the word
+    saved with the order. Dishes print as on kitchen paper, the amount after the name: `Paella × 2`,
+    `Jamón 200 g`, `Lubina 1,25 kg`, a wrapped name continuing four characters in, then each chosen
+    answer (`+ Preparation: Medium`) and each extra on its own line. An extra's amount is for one
+    dish, counted or measured alike: `+ Queso × 2`, the name alone for one, `+ Queso 50 g` or
+    `+ Queso 1,25 kg` for a measured one. A set menu prints its dishes, not its own
+    name. The time has no label and no date: orders are for the same business day. Guests cannot place these orders yet. Not owner decisions: the answers and extras (the
     watcher, 23 Dec 2026 20:10), the heading's size and its place instead of "Order" (the watcher,
     24 Dec 2026 09:34), and the centring, the solid line and the `×`, which are not in the frame.
   - **Set aside:** the till redesign's Counter screen (§9.8: New order in the middle of the page, "Open
@@ -3119,11 +3168,17 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   notes: the owner deleted the sentences under Cash refunds for card payments and under the Overpaid
   table (23 Dec 2026 11:40, "Delete all"). The warning is `wt-banner tone="warning"` with medium
   corners, above the date chip: the shared triangle and amber words in place of the frame's round
-  mark and dark words, with nothing in bold and no sentence about where to settle them, though
-  `7-sales` draws one. The same alert in the bell has Go to Sales & takings. It counts every
-  unsettled bill in the venue whatever dates are chosen, the open bills Find a bill lists under
-  Overpaid included, and leaves out the receipt sentence unless the day close issued the receipt of
-  every one of them. The Overpaid table sits directly under the warning, above the date
+  mark and dark words, with nothing in bold. While any of the bills is still open, the warning ends
+  "Settle it in Find a bill or receipt on a till." («Resuélvela en Buscar cuenta o ticket en una
+  caja.»), or "Settle them in Find a bill or receipt on a till." («Resuélvelas en…») for several, as
+  `7-sales` draws, because an open bill cannot be settled on the Dashboard. When every bill is
+  closed it has no such sentence. (Alerts keep their instructions: owner, 15 Dec 2026. The sentence
+  for an open bill: the watcher, 24 Dec 2026 19:05; in the banner as well as the bell: lane P's
+  read; not owner decisions. A2313, #7157.) The same alert in the bell has the same words and Go to
+  Sales & takings. It counts every unsettled bill in the venue whatever dates are chosen, the open
+  bills Find a bill lists under Overpaid included, and leaves out the receipt sentence unless the
+  day close issued the receipt of every one of them. The Overpaid table sits directly under the
+  warning, above the date
   chip, and is the same on a day and on a range; it stays in place, with the dates it was read for,
   while new dates load, when they cannot be read, and while From is after To. Its drawings are
   `~/waitron-campaign-o/receipts/a2313/` `01` to `01e`, which replace `7-sales` for this table. Each
@@ -3875,11 +3930,13 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   word; when only part of a row is cancelled, "1 cancelled, charged" («Cancelaciones con cargo: 1»)
   shows above the kitchen's word. A cancelled dish that is not charged is not shown. Then
   **Discount**, when there is one off the whole bill, and **Total**; the rows always add up to Total
-  (the watcher, 23 Dec 2026 22:07; not an owner decision). A bill with nothing on it says "Nothing
-  ordered yet". When the table cannot take orders, the reason shows under the card, the page returns
-  to its top and the bill stays. On a wide screen the bill is as wide as **Your order**. Not drawn
-  or shown to the owner, and not owner decisions: the list opening under the card, a weighed dish,
-  the empty bill and the wide layout.
+  (the watcher, 23 Dec 2026 22:07; not an owner decision). Once money has been paid or is being paid
+  by card, Total, Paid, Card payment in progress and Still to pay take the place of Total alone (not
+  shown to the owner; not an owner decision). A bill with nothing on it says "Nothing ordered yet".
+  When the table cannot take orders, the reason shows under the card, the page returns to its top
+  and the bill stays. On a wide screen the bill is as wide as **Your order**. Not drawn or shown to
+  the owner, and not owner decisions: the list opening under the card, a weighed dish, the empty
+  bill and the wide layout.
   **Starting your own bill, for a phone that scanned a table:**
   `mockups/2026-12-22-online-ordering/` `s4` 1–3. Spec: `2026-12-22-online-ordering-design.md` §6.
   Approved 22 Dec; the built pages 24 Dec 2026 10:00 (#7141), as the watcher records. No guest can
@@ -3918,12 +3975,12 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   the button returns. The reply is read out without moving the focus (the watcher, 24 Dec 2026
   01:18). It is offered where the area is open, and after menu hours to a seated party in an open
   area (the watcher, 23 Dec 2026 23:52). **Ask for the bill** («Pedir la cuenta») is the main button
-  in the bar at the foot of **Our order**, while something is owed; then "Bill requested" («Cuenta
-  pedida») takes its place. It is the button for a restaurant with phone payment off (owner, 24 Dec
-  2026 10:00, "Ask for the bill (Recommended)"); paying from this page is not built yet. A failure
-  is the red line: under the table card or above Call waiter for a call, above the button in the
-  foot bar. Not shown to the owner, and not owner decisions: the calling state, the failures and the
-  wide layout.
+  in the bar at the foot of **Our order**, where guests cannot pay by phone, while something is
+  owed; then "Bill requested" («Cuenta pedida») takes its place. It is the button for a restaurant
+  with phone payment off (owner, 24 Dec 2026 10:00, "Ask for the bill (Recommended)"); elsewhere
+  **Pay** takes its place, as in "Paying a table's bill by phone" below. A failure is the red line:
+  under the table card or above Call waiter for a call, above the button in the foot bar. Not shown
+  to the owner, and not owner decisions: the calling state, the failures and the wide layout.
   **Sending an order from a table:** `mockups/2026-12-22-online-ordering/` `s1` 2–4 and `s6` 1–2.
   Spec: `2026-12-22-online-ordering-design.md` §6. Approved 22 Dec; the built pages 24 Dec 2026
   10:00 (#7099, #7130, #7141), as the watcher records. No guest can use it yet. **Send to the
@@ -3997,16 +4054,36 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   ordered it: an outlined `wt-button`, 44 px tall, 8 px under the words. It stays when the dish, its
   choice or one of its extras has since sold out. There is none on a dish that is being prepared,
   ready, served, partly cancelled, discounted, free or paid for, on a custom item, on a dish the
-  table is no longer offered, on a set menu's dish, on a printed bill, while a payment or refund is
-  in progress on the bill, or where the station's **Changes after sending** refuses it, as it does
-  for staff (owner, 24 Dec 2026 22:09). Once a dish is sent to a station with no working screen it
-  says **Sent** and has no Change; a waiting dish needs no screen. **Call waiter** stays on the
-  table page only (the watcher, 24 Dec 2026 01:05), except in the allergy sheet below. Change opens
-  the dish's own page with its saved choices and quantity and the price it was ordered at; a choice
-  or extra that has since sold out stays picked and says **Sold out**, and the box accepts it
-  unchanged. The price changes only when a choice the guest changes costs something else, or with
-  the quantity (the watcher, 24 Dec 2026 17:39). "‹ Our order" («‹ Nuestro pedido») goes back, and
-  so does the phone's own Back. The foot holds − n + at the left with the row's total at the right,
+  table is no longer offered, on a set menu's dish, on a printed bill, while a card reader payment
+  or a refund is in progress on the bill (a payment from a guest's phone does not take Change away),
+  or where the station's **Changes after sending** refuses it, as it does for staff (owner, 24 Dec
+  2026 22:09). Once a dish is sent to a station with no working screen it says **Sent** and has no
+  Change; a waiting dish needs no screen. **Call waiter** stays on the table page only (the watcher,
+  24 Dec 2026 01:05), except in the allergy sheet below. Change opens the dish's own page with its
+  saved choices and quantity and the price it was ordered at; a choice or extra that has since sold
+  out stays picked and says **Sold out**, and the box accepts it unchanged. The price changes only
+  when a choice the guest changes costs something else, or with the quantity (the watcher, 24 Dec
+  2026 17:39). **Bring it with** («Traer con») is under the dish's own questions, on a dish with
+  Change, only while another course at the table is still waiting to be sent, on any of its bills:
+  `s2` 3, drawn there as a joined bar. It is one radio row for each course, because the venue names
+  its courses (Patterns, "Choosing one"), in the venue's course order, with no words for how many to
+  choose. The list holds the dish's own course, already picked, even when that course has been sent,
+  and every other course with dishes still waiting; a cancelled dish does not count. A dish with no
+  course starts with nothing picked. A course already served is offered again when later dishes of
+  it are waiting. Save moves the dish with its extras and all its quantity. It then waits with that
+  course, in the first waiting group of it, until the waiter sends it, even if it had already been
+  sent to a kitchen that had not started it. A course left with no waiting dish is no longer
+  offered, so a guest who moves a dish out of a course already sent cannot move it back unless more
+  of that course is waiting. If the guest picks no course, the dish stays where the waiter has it.
+  If the guest picks one, it goes there while that course is still waiting, even if a waiter moved
+  the dish meanwhile. When the course is no longer waiting, nothing is saved and the red line says
+  "That course is no longer waiting." («Ese pase ya no está en espera.»). That course then leaves
+  the list, the dish's own course is picked again, or nothing when it has none, the guest's other
+  changes stay, and Save can be used. With no other course left, the heading and rows go too. The
+  red line goes when the guest picks another course. (The rows in place of the bar, a guest's choice
+  coming before a waiter's move, a served course offered again, and the refusal: owner, 25 Dec 2026
+  09:33, "Yes, land it (Recommended)"; #7146.) "‹ Our order" («‹ Nuestro pedido») goes back, and so
+  does the phone's own Back. The foot holds − n + at the left with the row's total at the right,
   then **Cancel dish** («Cancelar plato»), outlined in the main colour, and **Save** («Guardar»),
   the same height. The quantity can only go down, and a row of one has no − n + (the watcher, 24 Dec
   2026 17:39). When the row holds more than one, the button gives the number on the bill, whatever
@@ -4022,19 +4099,75 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   dish's Change shows the spinner and the others are greyed. With no answer in ten seconds, the dish
   page's foot holds only the red line "Request unsuccessful, please try again." above **Try again**,
   which repeats the same request; the choices stay greyed. On **Our order** and **Menu** the two
-  stand in the same foot, under a thin line below Ask for the bill or View order, always in view,
-  and Call waiter stays. A refusal is the red line in the foot, above the buttons: "The total has
-  changed to €20.00.", "That choice is no longer available.", "This dish has changed.", "This dish
-  can no longer be changed.", "This dish is no longer on the bill.", "This dish has already been
-  paid for.", "This change would take the bill below what has been paid.", "This bill can no longer
-  be changed." or "Online orders are closed". "This dish has changed." («Este plato ha cambiado.»)
-  is for Save and Cancel alike, when the quantity, choices or extras on the bill are no longer what
-  the guest saw (the watcher, 24 Dec 2026 20:50). When nothing more can be done from this page, Save
-  and Cancel are greyed. If the guest has already gone back, the same sentence, or "Contains a
-  selected allergen" when the change was not saved for that reason, is the floating red box at the
-  top of the page, 16 px from its edges. After the last dish goes, the bill says "Nothing ordered
-  yet". Not shown to the owner, and not owner decisions: the waiting state, a request with no
-  answer, the refusals other than "This dish can no longer be changed.", and the wide layout.
+  stand in the same foot, under a thin line below Pay, Ask for the bill or View order, always in
+  view, and Call waiter stays. A refusal is the red line in the foot, above the buttons: "The total
+  has changed to €20.00.", "That choice is no longer available.", "This dish has changed.", "This
+  dish can no longer be changed.", "This dish is no longer on the bill.", "This dish has already
+  been paid for.", "This change would take the bill below what has been paid.", "This bill can no
+  longer be changed.", "That course is no longer waiting." or "Online orders are closed". "This dish
+  has changed." («Este plato ha cambiado.») is for Save and Cancel alike, when the quantity, choices
+  or extras on the bill are no longer what the guest saw (the watcher, 24 Dec 2026 20:50). When
+  nothing more can be done from this page, Save and Cancel are greyed. If the guest has already gone
+  back, the same sentence, or "Contains a selected allergen" when the change was not saved for that
+  reason, is the floating red box at the top of the page, 16 px from its edges. After the last dish
+  goes, the bill says "Nothing ordered yet". Not shown to the owner, and not owner decisions: the
+  waiting state, a request with no answer, the refusals other than "This dish can no longer be
+  changed." and "That course is no longer waiting.", and the wide layout.
+  **Paying a table's bill by phone:** `mockups/2026-12-22-online-ordering/` `s3` 1, 3 and 4. Spec:
+  `2026-12-22-online-ordering-design.md` §§6 and 7. Design approved 22 Dec 2026; the built pages
+  approved by the owner 24 Dec 2026 12:55, "Yes, land it (Recommended)" (#7155). No guest can use it
+  yet. A guest who pays online at a table enters their email address to receive the receipt, and it
+  is not printed (owner, 24 Dec 2026, about 10:07); this replaces the frame's Printed. When the day
+  closes a bill with money still owed, its final receipt goes to the email of the guest who made the
+  last phone payment, and is not printed (owner, 25 Dec 2026 09:36, "Guest's email (Recommended)");
+  a delivery staff chose comes first, and a full invoice, or a last phone payment with no email,
+  prints as before. Where guests can pay by phone, **Pay** («Pagar») takes the place of **Ask for
+  the bill** (owner, 24 Dec 2026 10:00). On **Our order**, under the table card with its bill
+  chooser, **Pay** is the one filled button, in the bar at the foot, with what is owed on the open
+  bill at its right; picking another bill changes the dishes and the amount together. **Call
+  waiter** stays under the table card. **Pay** opens a page with "‹ Our order" at the top left, the
+  title in the menu's heading face with "€53.30 to pay" beside it, and a row each for
+  **Everything**, with its price, and **Another amount**. The venue's name, the table card and the
+  bill chooser are not on the paying pages. The next page has "‹ Pay", the sum as its title (for an
+  amount, "Another amount", then the field and "Still to pay after this"), **Add a tip?** and **Your
+  receipt**, and one button at the foot, **Pay** with the total. The fields take the menu's own
+  field colour, sand on a cream menu. The tip is one wrapping row of pills, No, the venue's
+  percentages and Other, the chosen one filled in the text colour, with no sums; it is left out when
+  the venue takes no tips. For Everything, and for an amount that is all that is owed, **Your
+  receipt** is one required field, "Email, for your receipt" («Correo electrónico para el recibo»),
+  with its star and no choice above it. For a smaller amount it is the full-width bar "No receipt |
+  By email" («Sin recibo | Por correo»), starting on No receipt; By email opens the same required
+  field (the question the owner answered 24 Dec 2026 12:55). When a typed amount becomes all that is
+  owed, the bar gives way to the field, and the amount, tip and any email already typed stay. A
+  missing amount says "Amount is required.", a missing email "Email is required."; these, and one
+  that is not valid or an amount above what is owed, are said under the field after a press, and Pay
+  is greyed until it is put right. An amount that becomes too much because the bill fell says so at
+  once. When the bill changes, an amount, tip, way of receipt and email already chosen stay, also
+  when the box refuses the press for that reason. "The amount due has changed." then shows above
+  Pay, for Everything with the new sum, and for an amount only after such a refusal. If the bill is
+  closed, moved, printed or has nothing left to pay, or a waiter starts a card reader payment on it,
+  **Our order** shows again. While one guest pays, the others are offered what is still owed after
+  that. When nothing is left, "Another payment is in progress." takes Pay's place in the bar at the
+  foot of **Our order**; once staff have printed the bill, "The bill has been printed." does.
+  Neither shows on the Menu tab. While a waiter's card reader payment is in progress on the bill,
+  Pay is not offered (the watcher, 25 Dec 2026 00:20; not an owner decision); the totals show Card
+  payment in progress, and "Another payment is in progress." takes Pay's place. After a refused card
+  the waiting page's title is "The payment didn't go through", with Pay below. When the box refuses
+  the press for another reason it knows, **Our order** shows again with that reason as the red line
+  above Pay, and the amount, tip and email are emptied: "The restaurant’s clock hasn’t been
+  confirmed.", "The restaurant’s clock is wrong.", "A payment on this bill is being corrected.",
+  "This bill exceeds the limit for a simplified invoice." or "A discount on this bill no longer
+  applies." Any other reason it knows, such as a full disk or a reopened bill, says "Request
+  unsuccessful, please try again." A payment that was cancelled or ran out of time says "Payment
+  cancelled" there, and one that was returned says "Payment refunded", collection's words. When the
+  box cannot tell what became of a payment, the waiting page stays (the watcher, 25 Dec 2026 00:20;
+  not an owner decision). **Paid** shows the menu's own name or logo in the heading face, "Paid
+  €25.50", where an emailed receipt went, nothing about a receipt when none was asked for, "Still to
+  pay at Table 7" while money is owed, and **Back to our order** in the bar at the foot, outlined
+  and worded in the main colour. Not shown to the owner, and not owner decisions: the errors, the
+  refusals, the cancelled and refunded lines, the greyed Pay, the changed sum, the two lines in
+  place of Pay, Pay left out during a card reader payment, the waiting page and its refused card,
+  the rows on **Our order** after a part payment, and the wide layout.
 - **The box's plain pages (waiting, recovery, trust, connection, print agent setup):**
   `mockups/2026-12-02-built-twice/pB-recovery-1280.png`, `pB-recovery-390.png`. Spec: one-of-each
   round 13. Approved 2 Dec. The restore waiting page's clock check and first setup's comparison of
@@ -4187,7 +4320,7 @@ change to how it looks gets a drawing approved by the owner first. Owner, 7 Dec 
 
 **The till's Hardware window** (no frame; owner, 13 Dec 2026, 14:55, 15:55 and 17:36; the "or", watcher, 13 Dec 2026, 16:52; one refusal for QR and NFC, watcher, 13 Dec 2026, 17:07; recorded in lane I's questions for #5956): each list has Scan beside it where scanning is offered. A list's pick waits for **Save** at the right of the bottom row; Save is greyed until a pick changes, and the window closes once every pick is stored. **Cancel** at the left closes the window and throws away picks not yet saved. Scan replaces the lists with the hardware's name, a full-width teal **Scan QR code** as tall as the bottom row's buttons, then, while the phone is listening for NFC, the shared "or" (`alternativeDividerStyles`, `packages/ui/src/alternative-divider.ts`: a small grey word between thin lines, as on Dashboard sign-in) and the NFC instruction, and Cancel alone at the left, which returns to the list. The window keeps one width on every step. A scanned or tapped sticker is used at once, without Save. Every sentence calls the hardware's label a "sticker" («pegatina»; Catalan and Valencian «adhesiu»). A Waitron sticker this device cannot use reads "That hardware is not available on this device." («Ese hardware no está disponible en este dispositivo.») for QR and NFC alike: in the window, on the red line above the buttons; on the Counter's list, in the floating red box, which opening Hardware clears; in Pay, in Pay's notice, the sentence alone, with no Show the list (owner, 9 Dec 2026 19:59, refusal-look question c, "Drop it (Recommended)", recorded in `mockups/2026-12-09-refusal-look/NOTES.md`; built in #6346) (Patterns, "Refusal line").
 
-**The Dashboard's "Confirm it is you" window** (no frame; owner, 13 Dec 2026, 22:40; Set password, watcher, 13 Dec 2026, 23:47; recorded in lane K's questions for #5965): it opens with its title and the sign-in fields, with no introductory sentence. When the account has no password or passkey, the red line "Your account has no password or passkey." («Tu cuenta no tiene contraseña ni llave de acceso.») sits 16 px under the title, above **Cancel** and **Set password**, in a window of the compact width (`--wt-modal-compact-width`). Set password closes the window, signs the person out after the unsaved-work check, and opens the login screen's reset by email. When the person's sign-in details cannot be read, the body says "Your sign-in details could not be loaded." with a **Try again** button, and Continue is greyed; this is not yet the failed-load panel (Couldn't load). Drawn by `apps/dashboard/src/widgets/fresh-sign-in-dialog.ts` and `fresh-sign-in.ts`.
+**The Dashboard's "Confirm it is you" window** (no frame; owner, 13 Dec 2026, 22:40; Set password, watcher, 13 Dec 2026, 23:47; recorded in lane K's questions for #5965): it opens with its title and the sign-in fields, with no introductory sentence. When the account has no password or passkey, the red line "Your account has no password or passkey." («Tu cuenta no tiene contraseña ni llave de acceso.») sits 16 px under the title, above **Cancel** and **Set password**, in a window of the compact width (`--wt-modal-compact-width`). Set password asks the box for the emailed temporary password while the person is still signed in; its button shows it is busy, and Cancel still works. When the box refuses or cannot be reached, the window and the session stay, and the refusal takes the place of the line about the account, never beside it: "This box cannot send email. The temporary password was not sent." («Este servidor no puede enviar correos. No se ha enviado la contraseña temporal.»), with the same two buttons. At the next press the line about the account comes back until the box answers. When the box accepts, the window closes and, after the unsaved-work check, the person is signed out to the sign-in card's password step, with the same muted line and counting-down link as after "I've forgotten my password" (A code or temporary password from an email); the minute counts from the box's answer, not from when the card appears. Keep editing at that check leaves them signed in with their work, the email already requested (A2390, #7174; not an owner decision). When the person's sign-in details cannot be read, the body says "Your sign-in details could not be loaded." with a **Try again** button, and Continue is greyed; this is not yet the failed-load panel (Couldn't load). Drawn by `apps/dashboard/src/widgets/fresh-sign-in-dialog.ts` and `fresh-sign-in.ts`.
 
 **The Dashboard's recovery pack offer** (no frame; the offer, owner, 22 Dec 2026 09:25; its one sentence without the warning, owner, 22 Dec 2026 20:55; the main button in teal, owner, 22 Dec 2026 22:29, "Land it when green (Recommended)", recorded in lane D's questions; the rest, lane P's read, not an owner decision; A2260, #6860): on a live venue whose recovery pack from setup nobody has downloaded, printed or copied, it opens over the Dashboard when an administrator signs in, except at the sign-in that activates their account, and not while the venue's time zone needs repair. It is Backups' new master key window with the heading "Recovery pack", the one sentence "The box has no record of anyone saving the recovery pack during setup.", **Stop** at the left and **Make a new master key**, the teal main button, at the right. Backups' own window keeps its warning and its red button. Stop leaves the person signed in, and the offer returns at the next administrator sign-in. The pack then shows with setup's sentence, "Download, print or copy the master key, then keep it somewhere safe, away from this box.", and any of the three brings up **Continue**; in Backups, Continue waits for Download or Print. If somebody has already taken a pack, the red line says "Someone has already downloaded, printed or copied a recovery pack." («Alguien ya ha descargado, impreso o copiado un paquete de recuperación.»), with Stop alone at the left, in a window of the compact width (`--wt-modal-compact-width`). Drawn by `apps/dashboard/src/widgets/recovery-pack-dialog.ts`.
 

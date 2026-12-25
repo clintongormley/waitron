@@ -42,7 +42,13 @@ import { parkOrder } from "./working-order-open.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { billlessSale, credit } from "./testing/order-venue.js";
-import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
+import {
+  inTx,
+  provisionBillVenue,
+  refundsSeenOn,
+  send,
+  type BillVenue,
+} from "./testing/bill-venue.js";
 import { takeOver } from "./testing/taken-over.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import {
@@ -387,6 +393,7 @@ describe("POST /api/transactions/:saleId/give-back", () => {
         leg: randomUUID(),
       },
       expected: [{ kind: "correction", amount: "5.00", way: "cash", lineIds: [] }],
+      refundsSeen: [],
       override: supervisor(),
       ...patch,
     });
@@ -467,8 +474,9 @@ describe("POST /api/transactions/:saleId/give-back", () => {
     ],
   ])("answers %s with 409, writing nothing", async (code, arrange) => {
     const saleId = await arrange();
+    const refundsSeen = await refundsSeenOn(venue.app, venue.cookie, saleId);
     const before = counts();
-    expect(await press(saleId)).toMatchObject({ status: 409, json: { code } });
+    expect(await press(saleId, { refundsSeen })).toMatchObject({ status: 409, json: { code } });
     expect(counts()).toEqual(before);
   });
 });

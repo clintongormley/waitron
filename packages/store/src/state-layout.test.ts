@@ -50,6 +50,12 @@ it("derives the existing archive paths while databases and module history keep t
   ).toHaveProperty("evidence");
 });
 
+it("a reset deletes the name chosen in setup, and no backup carries it", () => {
+  expect(
+    layout.STATE_LAYOUT.find((entry) => entry.name === layout.SETUP_BOX_NAME_FILE),
+  ).toMatchObject({ kind: "file", reset: "deleted", backup: { exclude: expect.any(String) } });
+});
+
 it("every constant is in the table", () => {
   const names = layout.STATE_LAYOUT.map((entry) => entry.name);
   const suffixes = new Set([

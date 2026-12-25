@@ -406,6 +406,7 @@ it("keeps the bill picker on the title and switches to the chosen order", async 
   const trigger = picker.shadowRoot!.querySelector("button")!;
   expect(trigger.getAttribute("aria-label")).toBe("t4 · Clint");
   await userEvent.click(trigger);
+  await slidIn(actionSheetPart(picker.shadowRoot!));
   await userEvent.click(picker.querySelector<HTMLElement>('[data-switch-bill="wo-1"]')!);
 
   expect(picked).toEqual([{ workingOrderId: "wo-1", keepOrder: true }]);

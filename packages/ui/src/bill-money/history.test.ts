@@ -1,6 +1,7 @@
-import { expect, it } from "vitest";
-import { html, render } from "lit";
+import { afterEach, expect, it } from "vitest";
+import { adoptStyles, html, render } from "lit";
 import * as ui from "../index.js";
+import { cleanup, mount } from "../test-helpers.js";
 import type { WtMenuRow } from "../components/wt-menu-row.js";
 
 const start = "2025-01-02T10:00:00Z";
@@ -27,6 +28,8 @@ const card = {
   refunds: [refund],
 } as const;
 const keeps = [{ at: "2025-01-02T11:00:00Z", by: "Sam", amount: "2.00" }];
+
+afterEach(cleanup);
 
 function rows(result: unknown) {
   const root = document.createElement("section");
@@ -214,4 +217,108 @@ it("leaves a pending card’s status to Pay when staff can count it or already h
     expect(row.querySelector("[slot=state]")).toBeNull();
     expect(row.description).not.toContain("Includes");
   }
+});
+
+const plainHost = {
+  payment: (_p: unknown, _n: number, row: unknown) => html`${row}`,
+  refund: (_p: unknown, _r: unknown, row: unknown) => html`${row}`,
+};
+
+/** The words of a row's description as drawn, with the state a slot puts among them left out. */
+function descriptionText(row: WtMenuRow) {
+  const root = document.createElement("div");
+  render(row.description, root);
+  return root.textContent;
+}
+
+it("lists nothing for a bill with no payments", () => {
+  expect(ui.paymentHistory({ payments: [] }, "en-GB", "UTC")).toEqual([]);
+});
+
+it("says only when and by whom on a row with no tip and no note", () => {
+  const list = rows(
+    ui.paymentHistory(
+      { payments: [{ ...card, tip: "0.00", keptTip: undefined }], keeps },
+      "en-GB",
+      "UTC",
+    ),
+  );
+  for (const [row, words] of [
+    [list[0]!, /^[^\n]*10:00 · by Lee$/],
+    [list[1]!, /^[^\n]*11:00 · by Sam$/],
+    [list[2]!, /^[^\n]*12:00 · by Pat$/],
+  ] as const) {
+    expect(descriptionText(row)).toMatch(words);
+  }
+});
+
+it("puts the screen's note on its own line above when a refund that failed was made", () => {
+  const failed = { ...refund, state: "failed", completedAt: null } as const;
+  const draw = (refundNote?: () => string) =>
+    descriptionText(
+      rows(
+        ui.paymentHistory({ payments: [{ ...card, refunds: [failed] }] }, "en-GB", "UTC", {
+          ...plainHost,
+          refundNote,
+        }),
+      )[1]!,
+    );
+  expect(draw(() => "Wrong dish")).toMatch(/^Wrong dish\n[^\n]*10:00 · by Pat$/);
+  expect(draw(() => "Wrong dish")).toBe(`Wrong dish\n${draw()}`);
+});
+
+it("words a pending online payment apart from a pending card, in the screen's words when it has them", () => {
+  const pending = { ...card, state: "pending", refunds: [] } as const;
+  const payments = [
+    { ...pending, entry: "online" },
+    { ...pending, entry: "manual" },
+    { ...pending, entry: "online", state: "declined" as const },
+  ];
+  const states = (onlineStatus?: () => string) =>
+    rows(ui.paymentHistory({ payments }, "en-GB", "UTC", { ...plainHost, onlineStatus })).map(
+      (row) => row.querySelector("[slot=state]")?.textContent,
+    );
+  expect(states()).toEqual(["Being paid online", "Waiting for the card provider", "Declined"]);
+  expect(states(() => "Paying on their phone")).toEqual([
+    "Paying on their phone",
+    "Waiting for the card provider",
+    "Declined",
+  ]);
+});
+
+it("says a cash refund's drawer did not open, and says nothing of one that did", () => {
+  const paid = (opening: "failed" | "done") => ({
+    ...refund,
+    method: "cash" as const,
+    drawer: { name: "Bar", opening },
+  });
+  const list = rows(
+    ui.paymentHistory(
+      { payments: [{ ...card, refunds: [paid("failed"), paid("done")] }] },
+      "en-GB",
+      "UTC",
+    ),
+  );
+  expect(list.slice(1).map((row) => row.querySelector("[slot=state]")?.textContent)).toEqual([
+    "Drawer didn’t open",
+    undefined,
+  ]);
+});
+
+it("colours a refund that failed as an error, and one waiting or with a shut drawer as a warning", async () => {
+  const el = await mount("<section></section>");
+  el.style.setProperty("--wt-color-danger", "rgb(120, 10, 20)");
+  el.style.setProperty("--wt-color-warning", "rgb(90, 80, 10)");
+  const root = el.attachShadow({ mode: "open" });
+  adoptStyles(root, [ui.billHistoryStyles]);
+  const refunds = [
+    { ...refund, state: "failed" as const },
+    { ...refund, state: "pending" as const },
+    { ...refund, drawer: { name: "Bar", opening: "failed" as const } },
+  ];
+  render(ui.paymentHistory({ payments: [{ ...card, refunds }] }, "en-GB", "UTC"), root);
+  await Promise.all([...root.querySelectorAll("wt-menu-row")].map((row) => row.updateComplete));
+  expect(
+    [...root.querySelectorAll("[data-refund-state]")].map((state) => getComputedStyle(state).color),
+  ).toEqual(["rgb(120, 10, 20)", "rgb(90, 80, 10)", "rgb(90, 80, 10)"]);
 });

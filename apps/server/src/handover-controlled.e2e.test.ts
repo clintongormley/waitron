@@ -1822,6 +1822,7 @@ async function inheritedWork(
               leg: randomUUID(),
             },
             expected: (giveBackPreview.body as { parts: unknown[] }).parts,
+            refundsSeen: [],
             override: { personId: venue.adminId, pin: "1234" },
           },
         });

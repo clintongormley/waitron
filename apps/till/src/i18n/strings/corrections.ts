@@ -129,6 +129,8 @@ export const catalanCorrections = {
   "give_back.sending": "S’està fent la devolució…",
   "give_back.approvers_failed":
     "No s’ha pogut carregar la llista de persones que ho poden aprovar. No s’ha retornat res.",
+  "give_back.another_refund": "Ja hi ha una altra devolució d’aquest tiquet.",
+  "give_back.another_not_made": "La teva no s’ha fet.",
   "give_back.nothing_given": "No s’ha retornat res.",
   "give_back.storage":
     "Aquest dispositiu no ha pogut desar la devolució abans d’enviar-la. No s’ha retornat res.",
@@ -524,6 +526,8 @@ export const valencianCorrections = {
   "give_back.use_cancel": "Si el plat encara no s’ha servit, cancel·la’l en la comanda si pots.",
   "give_back.dish_limit": "Es pot retornar un màxim de {amount} per a estos plats.",
   "give_back.way_terminal": billMoneyWords("ca-ES-valencia")["give_back.way_terminal"],
+  "give_back.another_refund": "Ja hi ha una altra devolució d’este tiquet.",
+  "give_back.another_not_made": "La teua no s’ha fet.",
   "give_back.change_amount": billMoneyWords("ca-ES-valencia")["give_back.change_amount"],
   "give_back.corrective_printed_a4": "Correcció de factura: s’imprimix en A4 · {printer}",
   "give_back.corrective_printed_receipt":

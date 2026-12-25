@@ -21,6 +21,7 @@ import {
   seedWorkingOrder as seedOrder,
 } from "@waitron/db/testing/seed.js";
 import { cardReaders } from "../src/schema/card-readers.js";
+import { payments } from "../src/schema/payments.js";
 import type { CollectionOwners } from "../src/provider.js";
 import type { FakeFiscalBackend } from "@waitron/fiscal/src/testing/fake-backend.js";
 
@@ -162,6 +163,29 @@ export async function billPaymentOfRow(db: Database, paymentRef: string): Promis
     sql`select bill_payment_id from payments where payment_ref = ${paymentRef}`,
   );
   return rows.rows[0]!.bill_payment_id;
+}
+
+/** A guest's online payment released after its checkout was cancelled at the provider. */
+export async function seedReleasedGuestPayment(
+  db: Database,
+  seeded: Seeded,
+  change: Partial<typeof payments.$inferInsert> = {},
+): Promise<void> {
+  const at = "2026-07-01T08:00:00.000Z";
+  await db.insert(payments).values({
+    workingOrderId: seeded.workingOrderId,
+    source: "customer",
+    provider: "sumup",
+    paymentRef: "guest",
+    amount: 1000,
+    state: "failed",
+    checkoutId: "page",
+    resolutionOutcome: "failed",
+    resolvedAt: at,
+    resolutionCancelledAtProvider: true,
+    createdAt: at,
+    ...change,
+  });
 }
 
 /** Pairs a card reader and makes `deviceId` its holder, as a device that selected it would be. */

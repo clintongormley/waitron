@@ -135,7 +135,7 @@ export class TableOrderSentView {
     return html`<section class="sent-fallback" data-sent-fallback>
       <h2>${t(waiting ? "table.saved_dishes" : "table.sent_title")}</h2>
       <ul>
-        ${groups.map(({ members, extras, price }) => {
+        ${groups.map(({ members, extras, left, price }) => {
           const { 0: dish, length: count } = members;
           const lineNos = new Set(members.map((member) => member.lineNo));
           const ids = dishAndExtraLineIds(
@@ -144,7 +144,7 @@ export class TableOrderSentView {
             extras,
           );
           return html`<li data-sent-fallback-line=${dish!.id}>
-            ${this.#sentFallbackLine(dish!, count, price)}
+            ${this.#sentFallbackLine(left === dish!.quantity ? dish! : { ...dish!, quantity: left }, count, price)}
             ${discountsUnder(this.options.discounts(), ids.dish, true, ids.unclaimed)}
             <ul>
               ${extras.map((extra, at) => html`<li data-sent-fallback-extra=${extra.id}>${this.#sentFallbackLine(extra, count, price && nothing, dish!.quantity)}${discountsUnder(this.options.discounts(), ids.extras[at]!, true)}</li>`)}

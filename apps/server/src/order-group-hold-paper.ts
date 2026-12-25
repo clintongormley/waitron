@@ -222,7 +222,7 @@ export async function correctHoldTickets(
 }
 /**
  * Records the stations that get the group's HOLD paper for this arriving unfired work on HOLD paper under
- * {@link heldPaperReach} and have a printer to print it. Runs before the `+N` is printed, which
+ * {@link heldPaperReach} and have a printer to print it. Runs before the `ADD:` slip is printed, which
  * reaches only recorded stations.
  */
 export async function recordJoiningStations(
@@ -260,7 +260,7 @@ export async function heldItemsOf(
   );
 }
 /**
- * `+N` for dish lines that just joined each group, at the stations that have its HOLD paper
+ * An `ADD:` slip for dish lines that just joined each group, at the stations that have its HOLD paper
  * ({@link recordJoiningStations}), for each item {@link holdPaperFor} corrects there. The paper is
  * read once for every join: recording a joining station never changes its answers, since a held
  * group's do not depend on stations and a fired group's take only items at stations already

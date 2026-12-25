@@ -124,7 +124,7 @@ describe("A803 portion grouping", () => {
 
   const count = (lines: string[], text: string) => lines.filter((line) => line === text).length;
 
-  it("A803 portion grouping: two identical portions print 2 × Burger combined and two 1 × Burger separate, as one grouped line does", async () => {
+  it("A803 portion grouping: two identical portions print Burger × 2 combined and two Burger × 1 separate, as one grouped line does", async () => {
     const { cfg } = await setupVenue();
     const printed = await asApp(async (tx) => {
       const k = await portionKitchen(tx, cfg);
@@ -146,8 +146,8 @@ describe("A803 portion grouping", () => {
       expect(jobs).toHaveLength(1);
       return printedLines(jobs[0]!.payload);
     };
-    const two = `2 × Burger`;
-    const one = `1 × Burger`;
+    const two = `Burger × 2`;
+    const one = `Burger × 1`;
     expect(count(linesOf(printed.portions), two)).toBe(1);
     expect(count(linesOf(printed.portions), one)).toBe(0);
     expect(count(linesOf(printed.grouped), two)).toBe(1);
@@ -178,11 +178,11 @@ describe("A803 portion grouping", () => {
 
     expect(jobs).toHaveLength(1);
     const lines = printedLines(jobs[0]!.payload);
-    const two = `2 × Burger`;
-    const one = `1 × Burger`;
+    const two = `Burger × 2`;
+    const one = `Burger × 1`;
     expect(count(lines, two)).toBe(1);
     expect(count(lines, one)).toBe(3);
-    expect(lines[lines.indexOf(two) + 1]).toMatch(/^\s*\+ 2 × CHED$/u);
+    expect(lines[lines.indexOf(two) + 1]).toMatch(/^\s*\+ CHED × 2$/u);
     expect(lines.filter((line) => /\+ CHED$/u.test(line))).toHaveLength(1);
     expect(lines.filter((line) => /\* No onion$/u.test(line))).toHaveLength(1);
   });
@@ -237,7 +237,7 @@ describe("A803 portion grouping", () => {
       };
     });
 
-    const octopus = `1 kg Octopus`;
+    const octopus = `Octopus 1 kg`;
     expect(printed.ticket).toHaveLength(1);
     expect(count(printedLines(printed.ticket[0]!.payload), octopus)).toBe(2);
     expect(printed.rest).toHaveLength(1);
@@ -267,8 +267,8 @@ describe("A803 portion grouping", () => {
 
     expect(kitchenTicket).toHaveLength(1);
     const lines = printedLines(kitchenTicket[0]!.payload);
-    expect(count(lines, `2 × Chips — Fryer`)).toBe(1);
-    expect(count(lines, `1 × Chips — Fryer`)).toBe(0);
+    expect(count(lines, `Chips × 2 — Fryer`)).toBe(1);
+    expect(count(lines, `Chips × 1 — Fryer`)).toBe(0);
   });
 
   it("A803 portion grouping: Also on order keeps identical unbound lines apart, as today", async () => {
@@ -288,7 +288,7 @@ describe("A803 portion grouping", () => {
 
     expect(kitchenTicket).toHaveLength(1);
     const lines = printedLines(kitchenTicket[0]!.payload);
-    expect(count(lines, `1 × Chips — Fryer`)).toBe(2);
+    expect(count(lines, `Chips × 1 — Fryer`)).toBe(2);
   });
 
   it("A803 portion grouping: Also on order keeps a held portion apart from a fired one, and a portion with a printed unit on its own row", async () => {
@@ -339,11 +339,11 @@ describe("A803 portion grouping", () => {
 
     expect(kitchenTicket).toHaveLength(1);
     const lines = printedLines(kitchenTicket[0]!.payload);
-    const oneChips = `1 × Chips — Fryer`;
+    const oneChips = `Chips × 1 — Fryer`;
     expect(count(lines, oneChips)).toBe(1);
     expect(lines.filter((line) => line.startsWith(oneChips) && line !== oneChips)).toHaveLength(1);
-    expect(lines.filter((line) => line.includes(" × Chips"))).toHaveLength(2);
-    expect(count(lines, `1 pc Bread — Fryer`)).toBe(2);
+    expect(lines.filter((line) => line.includes("Chips × "))).toHaveLength(2);
+    expect(count(lines, `Bread 1 pc — Fryer`)).toBe(2);
   });
 
   it("A803 portion grouping: identical portions corrected at two stations print a slip at each", async () => {
@@ -371,7 +371,7 @@ describe("A803 portion grouping", () => {
     });
 
     expect(slips.map((slip) => slip.printerId).sort()).toEqual([...printers].sort());
-    for (const slip of slips) expect(count(printedLines(slip.payload), `1 × Burger`)).toBe(1);
+    for (const slip of slips) expect(count(printedLines(slip.payload), `Burger × 1`)).toBe(1);
   });
 
   it.each(["VOID", "RECALLED"] as const)(
@@ -570,10 +570,13 @@ describe("A803 portion grouping", () => {
         ]),
       );
       expect(printed.notices).toHaveLength(2);
-      for (const slips of [printed.changed, printed.cancelled]) {
+      for (const [slips, row] of [
+        [printed.changed, "CANCEL: Oysters × 12"],
+        [printed.cancelled, "Oysters × 12"],
+      ] as const) {
         expect(slips).toHaveLength(1);
         const lines = printedLines(slips[0]!.payload);
-        expect(lines.filter((line) => line.endsWith(`12 × Oysters`))).toHaveLength(1);
+        expect(lines.filter((line) => line.includes("Oysters"))).toEqual([row]);
       }
     },
   );
@@ -617,7 +620,7 @@ describe("A803 portion grouping", () => {
     });
 
     expect(printed.same).toHaveLength(1);
-    expect(count(printedLines(printed.same[0]!.payload), `2 × Burger`)).toBe(1);
+    expect(count(printedLines(printed.same[0]!.payload), `Burger × 2`)).toBe(1);
     expect(printed.different).toHaveLength(2);
   });
 });

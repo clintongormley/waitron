@@ -139,7 +139,7 @@ describe.each(["light", "dark"] as const)("login-screen a11y (%s theme)", (theme
     await el.updateComplete;
     await expectNoA11yViolations(host);
 
-    await el.startPasswordReset("owner@example.com");
+    el.showResetSent("owner@example.com");
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-test=reset-sent]")).not.toBeNull();
     await expectNoA11yViolations(host);

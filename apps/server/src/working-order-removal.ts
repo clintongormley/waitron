@@ -109,6 +109,7 @@ function heldChangeOf(
   ];
 }
 interface RemovalOptions {
+  paymentMode?: "fixed-online-allowed";
   /** Lets the bill fall below its payments on account, for a caller with its own refusal. */
   allowBelowAdvances?: boolean;
   /** The caller already queued the kitchen's slips and notices for this removal. */
@@ -129,7 +130,7 @@ export async function removeFromLine(
   attendance?: { recorder: AttendanceRecorder; at: string },
   preparationStarted = false,
   slipKind: CorrectionSlipKind = "VOID",
-  { allowBelowAdvances = false, kitchenTold = false }: RemovalOptions = {},
+  { allowBelowAdvances = false, kitchenTold = false, paymentMode }: RemovalOptions = {},
 ): Promise<number> {
   const operatorId = typeof sender === "object" ? undefined : sender;
   const recalled = slipKind === "RECALLED" ? { recalled: true as const } : {};
@@ -193,7 +194,7 @@ export async function removeFromLine(
       { kind: "HOLD CANCELLED" },
     );
   }
-  await bumpRevision(tx, [tabId]);
+  await bumpRevision(tx, [tabId], paymentMode);
   const keepPrices = await preservesPaidMenus(tx, tabId, [target.id]);
   if (removed === null) {
     if (target.parentLineId === null) {
@@ -364,7 +365,7 @@ export async function removePortions(
   attendance?: { recorder: AttendanceRecorder; at: string },
   preparationStarted = false,
   slipKind: CorrectionSlipKind = "VOID",
-  { allowBelowAdvances = false, kitchenTold = false }: RemovalOptions = {},
+  { allowBelowAdvances = false, kitchenTold = false, paymentMode }: RemovalOptions = {},
 ): Promise<number> {
   const recalled = slipKind === "RECALLED" ? { recalled: true as const } : {};
   const ids = targets.map(({ id }) => id);
@@ -399,7 +400,7 @@ export async function removePortions(
       kind: "HOLD CANCELLED",
     });
   }
-  await bumpRevision(tx, [tabId]);
+  await bumpRevision(tx, [tabId], paymentMode);
   await cancelPortions(
     tx,
     tabId,
@@ -505,18 +506,12 @@ async function tellKitchenOfCancelledExtra(
     wasStarted: isStarted(item.state),
   };
   if (item.firedAt !== null) {
-    await enqueueExtraCancelled(tx, cfg, tabId, correction, extra.label);
+    await enqueueExtraCancelled(tx, cfg, tabId, correction, extra);
     return;
   }
   if (extra.dishGroupId === null) {
     if (hasUngroupedHoldPaper(item))
-      await enqueueExtraCancelled(
-        tx,
-        cfg,
-        tabId,
-        { ...correction, ungroupedHold: true },
-        extra.label,
-      );
+      await enqueueExtraCancelled(tx, cfg, tabId, { ...correction, ungroupedHold: true }, extra);
     return;
   }
   const group = (await holdPaperFor(tx, [extra.dishGroupId]))(extra.dishGroupId, item);
@@ -526,7 +521,7 @@ async function tellKitchenOfCancelledExtra(
     cfg,
     tabId,
     { ...correction, group, holdGroupId: extra.dishGroupId },
-    extra.label,
+    extra,
   );
 }
 /**

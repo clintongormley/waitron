@@ -432,8 +432,8 @@ export class MenuPreviewPanel extends LitElement {
     </div>`;
   }
 
-  retryPublicationConnection(): Promise<void> | undefined {
-    return this.renderRoot.querySelector("dashboard-menu-publications")?.retryConnectionRead();
+  retryPublications(): Promise<void> | undefined {
+    return this.renderRoot.querySelector("dashboard-menu-publications")?.retryFailedRead();
   }
 
   #retryPreview(): Promise<void> | undefined {
@@ -448,7 +448,7 @@ export class MenuPreviewPanel extends LitElement {
       return this.connectionShown
         ? nothing
         : dashboardReadNotice({ code: "connection.failed" }, () =>
-            Promise.allSettled([this.#retryPreview(), this.retryPublicationConnection()]),
+            Promise.allSettled([this.#retryPreview(), this.retryPublications()]),
           );
     if (this.failed)
       return dashboardReadNotice(

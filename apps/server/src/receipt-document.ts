@@ -255,11 +255,13 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
       const amount = off(figure.amountExVat!, (value) => formatAmount(value, locale));
       return { units: "", item: figure.item, ...indent, price: "", amount, ...rate };
     }
+    const per = figure.priceUnit === undefined ? "" : `/${figure.priceUnit}`;
     return {
       units: figure.units,
       item: figure.item,
       ...indent,
-      price: figure.unitPrice === undefined ? "" : formatAmount(figure.unitPrice, locale),
+      price:
+        figure.unitPrice === undefined ? "" : `${formatAmount(figure.unitPrice, locale)}${per}`,
       amount: figure.amountExVat === undefined ? "" : formatAmount(figure.amountExVat, locale),
       ...rate,
       ...(oneLine && figure.kind === "line" ? { wholeWords: true } : {}),

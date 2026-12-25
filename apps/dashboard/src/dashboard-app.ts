@@ -2026,6 +2026,7 @@ export class DashboardApp extends LitElement {
   }
 
   async #onLogout(next?: ScreenId, recoveryEmail?: string): Promise<void> {
+    const startedAt = Date.now();
     const generation = this.sessionGeneration;
     await this.leave.coordinator.request({
       scopes: "all",
@@ -2043,9 +2044,9 @@ export class DashboardApp extends LitElement {
         this.#returnToLogin(null, next);
         if (recoveryEmail) {
           await this.updateComplete;
-          void this.renderRoot
+          this.renderRoot
             .querySelector("dashboard-login-screen")
-            ?.startPasswordReset(recoveryEmail);
+            ?.showResetSent(recoveryEmail, startedAt);
         }
       },
     });

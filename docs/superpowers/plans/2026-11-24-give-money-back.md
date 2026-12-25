@@ -15,6 +15,8 @@ describes receipts.)
 (2026-12-16, A1950: earlier corrections that cannot be read (`sale.correction_history_unusable`) are
 no longer "never a wait"; what happens instead is in the backlog's "Goodwill money back goes through
 Correct invoice".)
+(2026-12-24, A2349: a press also sends the refunds its window had read, `refundsSeen`, and is refused
+`give_back.changed` when the receipt has another; an answer's entry may carry `moreRefundIds`.)
 Every `file:line` below was read on this branch; every result marked "run" came from the command
 named beside it. Nobody has approved this plan as a whole; section 0 says who decided each part. Cleared by the
 watcher 2026-11-24 12:28 with every default; the owner said yes to O2's words (12:36, "yes to 1

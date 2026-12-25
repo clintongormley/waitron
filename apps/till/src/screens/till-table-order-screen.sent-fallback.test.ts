@@ -369,3 +369,45 @@ it("prices dishes as Courses does on a bill whose set menus are known, and leave
     ]);
   }
 });
+
+it("leaves the cancelled part of a dish that charges nothing out of the stored rows, bar one its set menu or an extra charges for", async () => {
+  const takenOff = { unitPriceGross: "0.00", cancelledQuantity: "1.000", state: null };
+  const { el } = await mount({
+    party: switcherParty,
+    bills: [
+      partyBill("wo-4", 1, "15.00", {
+        setMenus: {
+          ...setMenus,
+          setMenus: [setMenus.setMenus[0]!],
+          dishes: [{ ...setMenus.dishes[0]!, lineId: "soup", priceCents: 0 }],
+        },
+      }),
+    ],
+    lines: [
+      portion("daily-1", 1, { name: "Menu", productId: "menu", unitPriceGross: "14.00" }),
+      portion("cake", 2, { name: "Cake", ...takenOff }),
+      portion("toast", 3, { name: "Toast", ...takenOff }),
+      portionCheese("toast-cheese", 3),
+      portion("soup", 4, { name: "Soup", ...takenOff }),
+      portion("water", 5, { name: "Water", unitPriceGross: "0.00" }),
+      portion("soup-off-menu", 6, { name: "Soup", ...takenOff }),
+      portion("tea", 7, { name: "Tea", ...takenOff, quantity: "4.000" }),
+      { ...portionCheese("lemon", 7), name: "Lemon", quantity: "8.000", unitPriceGross: "0.00" },
+      portion("wine", 8, { name: "Wine", quantity: "4.000", cancelledQuantity: "1.000" }),
+      portion("ham", 9, {
+        ...{ name: "Ham", ...takenOff, quantity: "0.375", cancelledQuantity: "0.125" },
+        ...{ unitName: { en: "kg" }, unitPrecision: 3, portion: false },
+      }),
+    ],
+    linesRead: { billId: "wo-4" },
+    currentOrders: null,
+  });
+  expect(fallbackRows(el)).toEqual([
+    ["toast", "Toast €1.00 Cheese"],
+    ["soup", "Soup in Daily menu"],
+    ["water", "Water €0.00"],
+    ["tea", "Tea × 3 €0.00 Lemon × 2"],
+    ["wine", "Wine × 4 €38.00"],
+    ["ham", "Ham 0.25 kg €0.00"],
+  ]);
+});

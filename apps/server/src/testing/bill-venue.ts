@@ -439,6 +439,10 @@ export interface Answer {
   json: Record<string, unknown>;
 }
 
+/** The refunds already on the receipt `saleId`, as a refund window reads them before a press. */
+export const refundsSeenOn = async (app: Hono, cookie: string, saleId: string) =>
+  (await send(app, cookie, "GET", `/api/transactions/${saleId}/give-back`)).json.refundIds;
+
 export async function send(
   app: Hono,
   cookie: string,

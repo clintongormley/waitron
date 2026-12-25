@@ -1,3 +1,7 @@
+import { markOrderPlaced } from "./working-order-counter.js";
+import { createAdjustmentReason } from "@waitron/adjustments";
+import { REASONS } from "./testing/adjustment-venue.js";
+import { cutDownOn, writtenAsItStood } from "./testing/bill-discounts.js";
 import { setRoutingCell } from "@waitron/venue-service";
 import { attachedPrinter } from "./testing/working-order.test-support.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
@@ -421,8 +425,9 @@ describe("unsent dishes block new payments on their own bill", () => {
   );
 });
 
-const clocks = ["unconfirmed", "unusable", "ready"];
+const clocks = ["unconfirmed", "unusable", "ready", "unconfirmed with guest payment"];
 it.each(clocks)("issues once after Counter Send (clock: %s)", async (state) => {
+  const guest = state === "unconfirmed with guest payment";
   const held = state !== "ready";
   const id = randomUUID();
   const { zoneId } = await inTx(venue, (tx) =>
@@ -468,15 +473,15 @@ it.each(clocks)("issues once after Counter Send (clock: %s)", async (state) => {
       submissionId: randomUUID(),
       fingerprint: "paid",
       kind: "contribution",
-      method: "cash",
+      method: guest ? "card" : "cash",
       applied: 3600,
-      tendered: 3600,
+      tendered: guest ? null : 3600,
       tip: 0,
       state: "received",
       receivedAt: new Date().toISOString(),
-      requestedBy: venue.operatorId,
-      source: "device",
-      deviceId: venue.deviceId,
+      requestedBy: guest ? null : venue.operatorId,
+      source: guest ? "customer" : "device",
+      deviceId: guest ? null : venue.deviceId,
     }),
   );
   const issue = () =>
@@ -504,7 +509,7 @@ it.each(clocks)("issues once after Counter Send (clock: %s)", async (state) => {
     send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/rounds`, body);
   if (held) {
     let waiting = true;
-    const holds = () => waiting && state === "unconfirmed";
+    const holds = () => waiting && (state === "unconfirmed" || guest);
     const clock = {
       ...venue.clock,
       now: () => {
@@ -590,4 +595,61 @@ it("allows payment for a table course already sent on hold", async () => {
     billShare("cash", "18.00"),
   );
   expect(pay.json).toMatchObject({ outcome: "received" });
+});
+
+it("recovers a guest-funded counter receipt with a discount cut down to the dish price", async () => {
+  const id = randomUUID();
+  const fiscal = { ...deps(), admission: testTradingAdmission() };
+  const { zoneId } = await inTx(venue, (tx) =>
+    offerProducts(tx, { zone: "counter", paidWhen: "ticket_then_pay" }),
+  );
+  await inTx(venue, (tx) =>
+    createOpenOrder(
+      tx,
+      { ...venue.cfg, origin: { source: "customer", deviceId: null } },
+      id,
+      ["Tarta", "Steak"].map((name) => ({ menuItemId: venue.offerFor(name), quantity: "1" })),
+      null,
+      { zoneId },
+    ),
+  );
+  await inTx(venue, async (tx) => {
+    await tx
+      .update(workingOrderLines)
+      .set({ sentAt: new Date().toISOString() })
+      .where(eq(workingOrderLines.workingOrderId, id));
+    await markOrderPlaced(tx, venue.clock, venue.cfg, id, venue.operatorId);
+  });
+  const reason = await inTx(venue, (tx) => createAdjustmentReason(tx, REASONS.complaint));
+  const discountId = await cutDownOn(
+    venue,
+    { staffId: venue.operatorId, reasonId: { complaint: reason.id } },
+    id,
+  );
+  await inTx(venue, (tx) =>
+    tx.insert(billPayments).values({
+      workingOrderId: id,
+      submissionId: randomUUID(),
+      fingerprint: "paid",
+      kind: "contribution",
+      method: "card",
+      applied: 2500,
+      tip: 0,
+      state: "received",
+      receivedAt: new Date().toISOString(),
+      requestedBy: null,
+      source: "customer",
+      deviceId: null,
+    }),
+  );
+  const recovery = await settlePendingBillPayments({
+    ...fiscal,
+    cfg: venue.cfg,
+    counterReceipts: { due: true },
+  });
+  expect(recovery.errors).toEqual([]);
+  expect(fiscalRecordCount(venue, id)).toBe(1);
+  expect(await writtenAsItStood(venue, id)).toMatchObject([
+    { data: { discountId, why: "cut_down", takes: "18.00" } },
+  ]);
 });

@@ -780,6 +780,14 @@ Use [`paymentHistory(balance, locale, timeZone)`](../../packages/ui/src/bill-mon
 for a read-only list in the venue’s time zone. To show a reason under a refund, pass a fourth argument with the row renderers and a `refundNote(refund, keptTipOnly)` function. The second argument is true when the entire refund comes from a kept tip. Return an empty string to omit the note. On the dashboard, include the drawer name in the note. When a completed refund has `drawer.opening` set to `failed`, the row shows “Drawer didn’t open” above the note and keeps the refunded amount. Put the list and totals inside `<section class="payments">` and include `billHistoryStyles` in the component’s styles.
 The amount column shows money received and subtracts completed refunds.
 Keeping a tip moves money already received, so its amount appears only in the label.
+Use [`amountRemainder()`](../../packages/ui/src/bill-money/balance.ts) with a label, the amount left and your money formatter. It shows a dash for an unknown balance and zero for a negative one.
+
+Use [`guestTipChoices()`](../../packages/ui/src/bill-money/guest-tip.ts) with the guest’s wording for Other, the amount before tip, the venue’s rates, the selected percentage, the language and callbacks for a rate and Other. Pass a tip amount object when Other is selected. Supply a No label and callback for phone pills without amounts. No starts selected when neither a percentage nor Other is selected.
+
+Use [`typedMoney()`](../../packages/ui/src/bill-money/amount-field.ts) for amounts entered on the till or phone. It accepts up to nine whole digits and two decimal places and returns the amount with two decimal places or `null` for invalid input.
+
+Use [`paymentStatusText(locale, paid, stopRequested)`](../../packages/ui/src/bill-money/part-paid.ts) for the status text. Pass `true` for the last argument once the server accepts a stop request. A confirmed payment takes precedence.
+
 Use [`billPayBalance(balance, locale)`](../../packages/ui/src/bill-money/balance.ts) for the totals in Find a bill, View payments and the closed receipt.
 On the table, use [`paidOnBill(balance)`](../../apps/till/src/state/bill-payment.ts), `tipRow(balance)` and `alreadyRefundedRow(balance)` for the same figures.
 On the till, import the two rows, `billPayBalance` and `paymentHistory` from [`bill-payments-list.ts`](../../apps/till/src/widgets/bill-payments-list.ts). These functions supply the till’s language.
@@ -2411,17 +2419,35 @@ use `formatNameWithQuantity` from
 `@waitron/shared`. Pass the formatted amount first, then the name and optional unit.
 `formatNameWithQuantity("2", "Croquette")` gives `Croquette × 2` and
 `formatNameWithQuantity("1", "Fish", "kg")` gives `Fish 1 kg`. An empty amount or a count of one
-leaves the name alone. Non-breaking spaces keep the amount with the last word.
+leaves the name alone; `formatNameWithQuantity("1", "Croquette", "", true)` gives `Croquette × 1`. Non-breaking spaces keep the
+amount with the last word.
 
-On kitchen paper, receipts, the printed bill and invoices, `quantityForDisplay` from
+On paper, and on the till's picture of a receipt, an amount in one of Waitron's own units (a line with a
+`hardwareUnit`) goes first through `readableQuantity` from `@waitron/shared`: `200 g` below one kilogram
+or litre, `1.25 kg` from one up. A venue's own unit keeps its amount and short name. Convert only when
+printing. Until then the amount stays in the unit the line was saved in, because a kitchen slip can
+replace it with the amount sent earlier. Only the notice that tells the kitchen screens about a cancelled
+extra, "150 g HAM", is saved already converted. A price keeps the saved unit too: 200 g is priced per kg.
+On kitchen paper and the bag slip `printedAmount` in `apps/server/src/kitchen-ticket.ts` does this, and on
+receipts and invoices `quantityText` does. For a
+field that takes grams or millilitres, `typedUnit`, `storedFromTyped` and `typedFromStored` convert what
+is typed and what is saved.
+
+On kitchen paper, the bag slip, receipts, the printed bill and invoices, `quantityForDisplay` from
 `@waitron/orders-sales/receipt-lines.js` removes trailing zeros and uses the paper language’s decimal
-mark. On kitchen paper, and on receipts and the printed bill on the roll, `quantityLead` from
-`@waitron/shared` then writes what goes before the name: `quantityLead("2")` gives `2 × `,
+mark. On kitchen paper, the bag slip, and simplified receipts and the printed bill on the roll,
+`formatNameWithQuantity` then puts the amount after the name.
+On kitchen paper and the bag slip a dish always shows its count, `Tortilla × 1`, and an extra taken once
+is its name alone, `+ Cheese`. A long dish name continues four characters in. A HOLD CHANGED slip says in
+a word before the name whether the dish was added or taken off: `ADD: Paella × 2`, `CANCEL: Ham 200 g`.
+When only an extra came off, the dish has no word and the extra's own line does: `CANCEL: Cheese × 2`. `emitItem` in `apps/server/src/kitchen-ticket.ts`
+prints the dish and the lines under it, and `extraLabel` in `apps/server/src/kitchen-ticket-items.ts`
+words an extra.
+A full invoice’s table and an A4 page keep the amount in a column of their own. On the roll, a full
+invoice’s dish with no filed net figures prints outside that table, and `quantityLead` from
+`@waitron/shared` writes what goes before its name: `quantityLead("2")` gives `2 × `,
 `quantityLead("0,35", "kg")` gives `0,35 kg `, and an empty amount gives nothing. Use its length to
 indent a long name’s next lines.
-A full invoice’s table and an A4 page keep the amount in a column of their own, without `quantityLead`.
-On the roll, a full invoice’s dish with no filed net figures prints outside that table, with
-`quantityLead`.
 On receipts and invoices, take the quantity and its unit from `quantityText` in
 `packages/orders-sales/src/receipt-figures.ts`, which can turn a weight into a count of priced
 portions. It calls `quantityForDisplay` for every other quantity.
@@ -2769,7 +2795,9 @@ that write succeeds, before refreshing. Saving a child form commits its child sc
 Bind the dialog's `beforeClose` property to a scoped coordinator request and return whether its
 outcome is `"proceeded"`. Keep the callback reference stable while that editor is open:
 `WtDialog.requestClose` rejects a pending close if its `beforeClose` callback changes. Route Cancel through
-`requestClose("cancel")`: it restores the selected drafts and leaves without asking. Close, Back,
+`requestClose("cancel")`: it restores the selected drafts and leaves without asking. `requestClose`
+is refused while another leave is in progress, so a window whose Cancel must always stop a pending
+action closes itself directly, as "Confirm it is you" does. Close, Back,
 Skip and switching actions use `"navigation"` and still ask about unsaved work. Route an existing
 backdrop action through `requestClose("backdrop")`. Native Escape uses the same gate,
 even after Chromium dropped focus to the page body, unless a non-manual popover or a modal

@@ -239,23 +239,23 @@ seat.
   For these payments a change is allowed when the new total, checked in the same step, is still at least the money received plus
   the money waiting. So dishes can be added, and a dish can be cancelled if enough is left owing. Merging the bill away, moving it to
   another party and reopening it stay refused until the payment ends.
-- **Receipts** follow the till's rule of 19 November: a dish list for a bill paid off, and for a share or an amount a receipt only if the
-  payer asks, as a payment on account that the final receipt takes off.
+- **Pay** replaces **Ask for the bill** wherever you can pay by phone. **Call waiter** stays available (owner, 24 December 2026).
+- **Receipts** (owner, 24 December 2026, replacing the print option in s3). Enter your email address to receive a receipt.
+  When the address is required, the page shows just the email field.
 
-  | The guest pays                 | What they get                                                                     |
-  | ------------------------------ | --------------------------------------------------------------------------------- |
-  | Everything, or the last part   | The bill's receipt, listing its dishes                                            |
-  | Everything, but more was added | As a share: a payment-on-account receipt, if they chose to have one               |
-  | Chosen dishes                  | A receipt listing those dishes                                                    |
-  | A share or an amount           | **No receipt**, **By email** or **Printed**; the page shows the payment either way |
+  | You pay                        | What you get |
+  | ------------------------------ | ------------ |
+  | Everything or the last part    | An emailed receipt listing the dishes |
+  | Everything, but more was added | An emailed receipt for a payment on account, deducted on the final receipt |
+  | Chosen dishes                  | An emailed receipt listing those dishes |
+  | A share or amount with more due | Choose **No receipt** or **By email**. The page shows your payment either way. |
 
-  The bill's own receipt goes to whoever pays the last part, by email or printed. If nothing is left to pay when it is issued, it
-  goes to the last payer, or prints at the venue.
+  If a cancellation clears the balance, the venue prints the receipt when nobody gave an address.
 - The till shows **Being paid online** on that bill, with **Cancel payment**, so a waiter can take cash instead. It works only
   while SumUp still allows the cancellation.
-- Tip choices come from Venue settings. With tips off there, nothing here asks for one. The receipt goes by email or prints at the venue.
+- Tip choices come from Venue settings. With tips off there, nothing here asks for one.
 - When every bill is paid the till shows the table as paid. A waiter still finishes the table.
-- A guest who asks for the bill instead sets **Bill requested**, as staff can today.
+- Where phone payment is off, a guest who asks for the bill sets **Bill requested**, as staff can today.
 
 ### Splitting equally
 
@@ -284,7 +284,7 @@ by 30€, so the next person doesn't take the 20€ of tip and use it to pay the
   till's Split equally opens with it, and a share a waiter takes there counts as one person paid (**my call**). The till's
   own steps do not change otherwise.
 - If money is still owed when nobody is left to pay, the split ends and **Pay** offers the ordinary choices.
-- **None** is offered as a receipt except to whoever pays the last part, who gets the bill's own.
+- **No receipt** is available until the last share, when the payer enters an email address for the bill’s receipt.
 
 ## 7. Paying online
 

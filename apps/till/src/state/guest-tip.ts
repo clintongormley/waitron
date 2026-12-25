@@ -1,41 +1,14 @@
 import {
-  DEFAULT_TIP_RATES,
+  guestTipAmount,
   compareDecimal,
   decimal,
   isZeroDecimal,
-  percentOf,
   subtractDecimal,
 } from "@waitron/shared";
 import { typedMoney } from "./bill-payment.js";
 import type { GuestBillView } from "./guest-bill.js";
 
-export interface GuestTipOption {
-  percent: number;
-  /** Null while the bill's total is unknown. */
-  amount: string | null;
-}
-
-/** The tip a percentage of `total` comes to, rounded half away from zero to the cent. */
-export function guestTipAmount(total: string | null, percent: number | null): string | null {
-  if (total === null || percent === null) return null;
-  return percentOf(decimal(total), decimal(String(percent)));
-}
-
-export function guestTipOptions(
-  total: string | null,
-  rates: readonly string[] = DEFAULT_TIP_RATES,
-  agreed: number | null = null,
-): GuestTipOption[] {
-  const percents = rates.map(Number);
-  if (agreed !== null && !percents.includes(agreed)) {
-    percents.push(agreed);
-    percents.sort((a, b) => a - b);
-  }
-  return percents
-    .map((percent) => ({ percent, amount: guestTipAmount(total, percent) }))
-    .filter(({ amount }) => amount === null || !isZeroDecimal(decimal(amount)));
-}
-
+export { guestTipAmount, guestTipOptions } from "@waitron/shared";
 /** A guest can type a tip even when no suggested rate rounds to a cent. */
 export function guestTipLeavable(total: string | null): boolean {
   return total === null || compareDecimal(decimal(total), decimal("0")) > 0;

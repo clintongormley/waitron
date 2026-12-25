@@ -146,6 +146,22 @@ that bundle's heading in the area's file: take a bundle as one pull request.
 - **Check corrected totals, card tips and guest counts on invoice copies** (C50, C67 and A1033).
   [Detail](backlog/fiscal.md#checks-after-a-correction-or-a-move-to-the-counter)
 
+- **A setup page left open can take the invoice code another box of the company just took** (fiscal,
+  left open by A2371): in the minute after that box is set up, restored, promoted, switched or given a
+  new producer's installation, over two with clocks wrong. The tax agency then refuses one restaurant's invoices. Only the guide warns.
+  Asked of the owner, 2026-12-25: may new restaurants' codes get their own first letter? It would not cover two setups.
+- **A2361. Finish table gives back too little on a bill with a fixed amount off and no set menu** (left
+  open by A2350; fiscal, the owner lands it). With €3.33 off an €8.00 bill, a Water that never came
+  gives back €1.17. **Reopen bill** then **Cancel** gives back €2.00, as cancelling it before paying does.
+  A bill already corrected after a reopening, or with a free dish at another VAT rate, gives the right amount.
+  Also left: with 75% off a menu of a €6.00 Soup and a €10.00 main, neither can be refunded at Finish
+  table, though both together are worth €3.50, which **Reopen bill** gives back. A refund
+  that leaves a bill just covering an earlier receipted payment (€26.00 back from €41.80, €15.80
+  receipted) is also refused there when taking only some of its dishes off would leave less.
+  With two discounted set menus, the window can open with some dishes grey, and unticking and ticking
+  in another order can free them and change the refund (€5.50 or €10.00 on one €22.00 bill). It could
+  ask for the amounts once more after leaving out the grey dishes.
+
 - **A2011: every receipt or invoice Waitron issues is printed or emailed** (fiscal, the owner lands
   it). In **Find a bill**, you can choose a full invoice for a sent Counter order before taking payment on a till that can take orders and payments. **A2298** remains open for parked, unsent Counter orders on phones. For those orders, an issued receipt or a till without order rights, make the receipt a full invoice after payment. Keep the delivery choice in the table menu until **Print the bill** offers it. Check the remaining final payments and delayed card answers. Left open by A2011
   parts 1, 2, 3a, 3b, 3f, 3l and 3m. Check delivery after **Back** during a card payment at a table,
@@ -357,10 +373,10 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 ### Menus and the menu
 
 - **A price per kilogram, typed and read in grams (A2364).** Staff and guests will type `200` for ham
-  at €90.00/kg, and amounts will read "200 g", and "1.25 kg" from one kilo up (owner, 2026-12-24). Each sale
-  line and kitchen notice already saves the code of the Waitron unit it was sold in, and
-  nobody can change those five units. Left, in this order: receipts and invoices; every staff screen,
-  with the till typing grams; the guest's phone (A2356). [Design](superpowers/specs/2026-12-24-a2364-units-that-belong-design.md).
+  at €90.00/kg, and amounts will read "200 g", and "1.25 kg" from one kilo up (owner, 2026-12-24). Receipts, invoices,
+  kitchen paper and the bag slip already do. Each sale line and kitchen notice saves the code of
+  the Waitron unit it was sold in (#7087), and nobody can change those five units (#7110). Left, in this
+  order: every staff screen reads the same way; the till types grams; the guest's phone (A2356). [Design](superpowers/specs/2026-12-24-a2364-units-that-belong-design.md).
 
 - **Loose ends left by A322 (#1372, an included menu can show its sections directly).** Folder photos
   and shortcut placement remain open.
@@ -672,9 +688,12 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   [SumUp plan](superpowers/plans/2026-12-12-i-a2002-prepare-reader-check.md) records the server
   operation. Stripe is a separate cut.
 
-- **Two tills can each give the same refund (A2349).** Both open Refund on one receipt, see €5.00 to give
-  back, and press: both presses go through and €10.00 leaves, each filed correctly. The second press
-  is not told that the receipt has changed since its preview (left open by A2327).
+- **Two people can still each give the same refund on one receipt, in two cases (left open by
+  A2349).** One is already at the step that asks them to refund on the separate card terminal when the
+  other refunds: both go out, and the box may refuse the terminal's record after the money has left. Or
+  one gives back, with the bill's own Refund, overpaid money the day close kept: that refund is not on
+  the receipt's list, so it does not stop the other's.
+  [Limits](superpowers/plans/2026-12-24-c-a2349-refund-two-tills.md#limits)
 
 - **Card reader paired step's ticks.** On the paired step of pairing a card reader, decide whether
   the shared ticks gain an option for frame r12's 20 px boxes and rows without dividing lines (left
@@ -998,9 +1017,15 @@ Not in any track until the standalone primary is done.
   expects Slice 5 to reach these venues. Left open by A1018 Slice 5 (Ruling P9).
 
 - **A1342: remaining returned-record facts and qualification.**
-  After an emergency switch, a guest cancellation can show a failed refund even if SumUp already
-  returned the money. Before opening online ordering to restaurants, check the original payment
-  after a refusal and recognise a confirmed full refund without paying or correcting twice.
+  After an emergency switch, a guest cancellation can show a failed refund, and say the restaurant
+  still owes the money, even if the old box already returned it through SumUp. This lasts until the
+  old box returns its records. Before opening online ordering to restaurants, check the original
+  payment after a refusal and recognise a confirmed full refund without paying or correcting twice.
+  A trial that counted the old box's refund on the new box (24 December 2026, not landed;
+  `~/waitron-campaign-j/receipts/a1342-readback/report2`) showed two problems. Both boxes filed a correction for the one refund, and the old box could then not return
+  its records, because the database allows a SumUp refund reference once per payment
+  (`refunds_provider_event_key`). And a refusal must be saved before SumUp is asked again: if the box
+  shuts down during that second request, the refusal is lost and the refund stays pending.
   See `apps/server/src/tender-refund-sends.ts:103,602` and `packages/payments-sumup/src/provider.ts:765`.
   Sale lines, reprints and real-box qualification remain open, and two
   boxes' corrections of one receipt can still be refused or misnamed when the earlier box's arrives last.
@@ -1139,7 +1164,7 @@ For Shared, see the [mutation shard layout](developers/ci-and-gates.md#shared-mu
 For db, Shared, ui-core and ui mutation packing, use their
 [cost-table refresh instructions](developers/ci-and-gates.md#dbs-mutation-shards-are-packed-by-estimated-cost).
 For the nightly start and when to undo the change, see [nightly mutation](developers/ci-and-gates.md#mutation-testing-runs-nightly-at-0023-utc).
-If the UI mutation score falls below 90%, check missed changes in `packages/ui/src/floor-map-caption.ts` and `packages/ui/src/components/wt-report-dialog.ts` first ([#6971](https://github.com/clintongormley/waitron/pull/6971)).
+If the UI mutation score falls below 90%, count the missed changes by file in the run's shard reports and start with the files that have most ([#6971](https://github.com/clintongormley/waitron/pull/6971) names two smaller ones).
 
 For browser storage checks, inspect the operation's own entry and every write, comparing complete
 values rather than PIN substrings inside random IDs. See the

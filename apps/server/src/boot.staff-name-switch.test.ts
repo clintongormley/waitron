@@ -1,3 +1,4 @@
+import * as menuView from "./customer-menu-public-view.js";
 import { guestOrderHost } from "../scripts/a1751/guest-order-host.js";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
 import { seedModuleSettings } from "../test/module-settings.js";
@@ -173,6 +174,7 @@ async function expectGuestBoot(
   const control = await mkdtemp("/tmp/wt-menu-");
   const guest = join(control, "customer-menu.sock");
   const staff = join(control, "staff.sock");
+  const view = vi.spyOn(menuView, "createPublicMenuView");
   const origin = vi.spyOn(cloudClient, "loadCloudOrigin").mockReturnValue(f.options.origin);
   let worker: Parameters<typeof jobs.cloudConnectionJob>[0] | undefined;
   const realJob = jobs.cloudConnectionJob;
@@ -328,7 +330,14 @@ async function expectGuestBoot(
     expect(published.body).not.toContain('"ordering":');
     const table = await read("/_order/t/" + visitor.code);
     expect(table.status).toBe(ordering ? 200 : 404);
-    if (ordering) expect(table.body).toContain('"label":"Garden"');
+    if (ordering) {
+      expect(table.body).toContain('"label":"Garden"');
+      expect(view.mock.calls[0]?.[4]).toMatchObject({
+        backend: expect.anything(),
+        clock: expect.anything(),
+        admission: expect.anything(),
+      });
+    }
     const availability = await read("/_order/api/live/" + zone.id);
     if (ordering) {
       expect(availability.status).toBe(200);
@@ -434,6 +443,7 @@ async function expectGuestBoot(
   } finally {
     await running?.close();
     job.mockRestore();
+    view.mockRestore();
     origin.mockRestore();
     await f.close();
     await rm(control, { recursive: true, force: true });

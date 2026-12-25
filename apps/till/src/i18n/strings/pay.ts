@@ -181,7 +181,6 @@ export const catalanPay = {
   "bill_pay.stop_refused": "No s’ha pogut aturar el lector.",
   "bill_pay.online_held": "Aquest compte s’està pagant en línia.",
   "bill_pay.online_failed": "No s’ha pogut cancel·lar el pagament.",
-  "bill_pay.stop_requested": "S’ha demanat aturar el cobrament. S’està comprovant el pagament…",
   "bill_pay.stop_unavailable": "El lector no està preparat per cancel·lar el pagament.",
   "bill_pay.stop_unavailable_at_reader":
     "El lector de targetes no està preparat per cancel·lar el pagament.",
@@ -404,7 +403,6 @@ export const catalanPay = {
   "paid.receipt_printing": "S’està imprimint el tiquet",
   "paid.receipt_read_failed": "No s’ha pogut comprovar el lliurament del tiquet.",
   "paid.still_to_pay": "Queda per pagar",
-  "paid.title": "Cobrat",
   "pay_equipment.change": "Canvia",
   "pay_equipment.choose_reader_in_use": "Tria el lector que fas servir.",
   "pay_equipment.heading": "Lector i impressora",

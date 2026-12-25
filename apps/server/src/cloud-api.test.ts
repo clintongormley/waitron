@@ -2080,6 +2080,33 @@ it("identifies the actual staff entrance in Cloud status and action replies", as
   }
 });
 
+it.each(["billing", "emergency"])(
+  "answers null for %s when Cloud does not offer it",
+  async (service) => {
+    const f = await installationFixture();
+    try {
+      const manager = await person("manager");
+      const app = new Hono();
+      mountCloudApi(
+        app,
+        {
+          db: suite.db,
+          connection: { ...f.client, [service]: async () => null },
+          managementOrigin: "https://venue.test",
+          isPrimary: () => true,
+        },
+        () => {},
+      );
+      const answer = await app.request(`/management-api/cloud/${service}`, {
+        headers: { cookie: manager.cookie },
+      });
+      expect([answer.status, await answer.json()]).toEqual([200, null]);
+    } finally {
+      await f.close();
+    }
+  },
+);
+
 it("returns only emergency display facts and rechecks permission and primary after Cloud waits", async () => {
   const f = await installationFixture();
   try {

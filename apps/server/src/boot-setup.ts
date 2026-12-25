@@ -35,6 +35,7 @@ import { configurationImport, validateConfigurationBundle } from "./configuratio
 import { createFiscalReadinessStore } from "./fiscal-readiness.js";
 import { fiscalReadinessInput, submitFiscalReadiness } from "./fiscal-readiness-runner.js";
 import { mountSetup } from "./setup-api.js";
+import { createSetupBoxName } from "./setup-box-name.js";
 import { saveSetupTrading } from "./setup-cloud-sign-in.js";
 import { createBoxJoinAttempt } from "./box-join-attempt.js";
 import { createSetupClockSet, type SetupClockSet } from "./setup-clock-set.js";
@@ -140,6 +141,7 @@ export function mountSetupRoutes({
           }),
         }
       : undefined;
+  const boxName = createSetupBoxName(config.stateDir, log);
   const persistTrading = (cfg: TradingConfig) =>
     saveSetupTrading(cloudSignIn, config.stateDir, cfg, log);
   const firstSetupCoordinator = firstSetupHost.coordinator;
@@ -225,6 +227,7 @@ export function mountSetupRoutes({
       },
       cloudRecovery,
       cloudSignIn,
+      boxName,
       requestFromBox: seams.requestFromBox,
       joinAttempt,
       prepareRecovery: recoveryPreparation,
@@ -406,6 +409,7 @@ export function mountSetupRoutes({
             moduleConfig: resolvedConfig,
             database: ownerDatabaseName,
             stateDir: config.stateDir,
+            ...(req.initialAllocation && { initialNodeId: await boxName.newNodeId() }),
             ...(await configurationImport(staged, store, modules, req)),
           },
           req,

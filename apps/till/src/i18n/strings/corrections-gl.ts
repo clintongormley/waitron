@@ -265,6 +265,8 @@ export const galicianCorrections = {
   "give_back.next": "Seguinte",
   "give_back.next_amount": "Seguinte · {amount}",
   "give_back.not_recorded": "Non se puido rexistrar a devolución.",
+  "give_back.another_refund": "Xa hai outra devolución deste tícket.",
+  "give_back.another_not_made": "A túa non se fixo.",
   "give_back.nothing_given": "Non se devolveu nada.",
   "give_back.nothing_refunded": "Non se devolveu nada",
   "give_back.pending": "A devolución de {amount} está pendente de resposta do provedor da tarxeta.",

@@ -49,3 +49,27 @@ for (const theme of ["light", "dark"] as const)
           await page.viewport(previous.width, previous.height);
         }
       });
+
+it.each([
+  ["en-GB", "Box box-cfac"],
+  ["es-ES", "Servidor box-cfac"],
+  ["ca-ES", "Servidor box-cfac"],
+  ["ca-ES-valencia", "Servidor box-cfac"],
+  ["gl-ES", "Servidor box-cfac"],
+])("%s: names the box, and draws no line without a name", async (locale, line) => {
+  const previous = currentLocale();
+  try {
+    setLocale(locale);
+    const { el } = await mountWidget<SetupCloudSignInScreen>("setup-cloud-sign-in-screen", {
+      boxName: "box-cfac",
+    });
+    const shown = () => el.shadowRoot!.querySelector("[data-test=box-name]");
+    expect(shown()?.textContent).toBe(line);
+    expect(shown()?.querySelector("strong")?.textContent).toBe("box-cfac");
+    el.boxName = undefined;
+    await el.updateComplete;
+    expect(shown()).toBeNull();
+  } finally {
+    setLocale(previous);
+  }
+});

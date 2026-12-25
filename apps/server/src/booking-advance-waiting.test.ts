@@ -252,6 +252,7 @@ describe("Booking payments waiting on the bill balance", () => {
       reasonId: reason!.id,
       note: "Money given back",
       expected: [{ kind: "refund", amount: "1000.00", way: tender!.id }],
+      refundsSeen: offered.json.refundIds,
       submissionIds: {
         refund: randomUUID(),
         extra: randomUUID(),

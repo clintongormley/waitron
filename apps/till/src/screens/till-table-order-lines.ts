@@ -6,6 +6,7 @@ import type { OrderLine } from "../state/working-order.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { tabLineGross } from "../state/adjust-target.js";
 import { pickGroups, type PickGroups } from "../state/portion-selection.js";
+import { isListed } from "../state/sent-panel.js";
 import { stationAllowsChange } from "./till-table-order-sent-dishes.js";
 import { unsentNutrition } from "../widgets/unsent-nutrition.js";
 import { nutritionIcons } from "../widgets/nutrition-icons.js";
@@ -180,7 +181,18 @@ export class TableOrderLines {
     const grouped = this.#dishGroups;
     if (grouped !== undefined && sameSources(grouped.sources, sources)) return grouped.groups;
     const keyOf = apartInSetMenus(sources.setMenus, fallbackPortionKeys(sources));
-    const groups = pickGroups(sources.lines, keyOf, sources.balance);
+    const picked = pickGroups(sources.lines, keyOf, sources.balance);
+    const inSetMenu = new Set(sources.setMenus?.dishes.map(({ lineId }) => lineId));
+    // One member stands for all: the key holds price, cancelled quantity and extras, and each
+    // set-menu dish stands alone.
+    const groups = sources.freedLeftOut
+      ? {
+          ...picked,
+          groups: picked.groups.filter(({ members, each }) =>
+            isListed(members[0]!, each, inSetMenu),
+          ),
+        }
+      : picked;
     this.#dishGroups = { sources, groups };
     return groups;
   }
