@@ -334,6 +334,7 @@ import { mountEmailSettingsApi } from "./email-settings-api.js";
 import { mountFiscalCertificateApi } from "./fiscal-certificate-api.js";
 import { createCertificateDiagnosisRunner } from "./fiscal-certificate-diagnosis-runner.js";
 import { createMailpitClient } from "./mailpit-client.js";
+import { mountSetupCloudResult } from "./setup-cloud-result.js";
 import { createSetupOperationStore } from "./setup-operation.js";
 import { canResetRemovedSpare, stageRemovedSpareReset } from "./reset-request.js";
 import { mountRemovedSparePage } from "./removed-spare-page.js";
@@ -3866,6 +3867,10 @@ async function bootServer(
     },
     log,
   );
+  mountSetupCloudResult(app, {
+    practice: tradingContext.practiceMode === true,
+    connection: cloudConnection,
+  });
   const suggestionRunner = mountContentSuggestionsApi(
     app,
     {

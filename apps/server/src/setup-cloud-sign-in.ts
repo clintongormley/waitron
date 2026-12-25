@@ -116,7 +116,7 @@ export function mountSetupCloudSignIn(
     }),
   );
   mountCloudSignInCallback(app, (c) => onSetupOrigin(c, deps), true);
-  for (const action of ["start", "return", "address-lookup", "staff-email"] as const) {
+  for (const action of ["start", "return", "address-lookup", "staff-email", "account"] as const) {
     app.post(`${ROOT}/${action}`, (c) =>
       run(c, log, async () => {
         c.header("Cache-Control", "no-store");
@@ -140,13 +140,16 @@ export function mountSetupCloudSignIn(
         )
           throw new AppError("cloud.request_invalid", {});
         const session = sessionFrom(c);
-        if (action === "staff-email") {
+        if (action === "staff-email" || action === "account") {
           if (!session) throw new AppError("setup.owner_required", {});
           if (Object.keys(input).some((key) => key !== "tab"))
             throw new AppError("cloud.request_invalid", {});
-          return c.json(
-            await deps.connection.setupStaffEmailStatus({ kind: "setup", tab: input.tab, session }),
-          );
+          const { status, accountEmail } = await deps.connection.setupStaffEmailStatus({
+            kind: "setup",
+            tab: input.tab,
+            session,
+          });
+          return c.json(action === "account" ? { accountEmail } : { status });
         }
         if (action === "address-lookup") {
           if (!session) throw new AppError("setup.owner_required", {});
@@ -172,8 +175,9 @@ export function mountSetupCloudSignIn(
         const prepare = input.prepare === true && input.setupIntent === undefined;
         if (
           (!demo && !prepare) ||
+          (input.otherAccount !== undefined && input.otherAccount !== true) ||
           Object.keys(input).some(
-            (key) => !["tab", "prepare", "setupIntent", "admin"].includes(key),
+            (key) => !["tab", "prepare", "setupIntent", "admin", "otherAccount"].includes(key),
           )
         )
           throw new AppError("cloud.request_invalid", {});
@@ -192,6 +196,7 @@ export function mountSetupCloudSignIn(
             email = admin.email;
             return admin;
           },
+          input.otherAccount === true,
         );
         if (authorizationUrl === undefined || !boxName || email === undefined)
           return c.json({ authorizationUrl });

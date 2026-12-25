@@ -743,6 +743,51 @@ export class SetupApp extends LitElement {
     });
   }
 
+  @state() private cloudAccountEmail?: string;
+  @state() private otherCloudAccount = false;
+  #accountLoad?: Promise<string | undefined>;
+
+  #loadCloudAccount(): void {
+    this.cloudAccountEmail = undefined;
+    const tab = this.screen === "venue" ? this.#cloudSignInTab : undefined;
+    const pending = tab
+      ? this.api.cloudAccount(tab).then(
+          ({ accountEmail }) => accountEmail,
+          () => undefined,
+        )
+      : undefined;
+    this.#accountLoad = pending;
+    void pending?.then((email) => {
+      if (this.isConnected && this.#accountLoad === pending) this.cloudAccountEmail = email;
+    });
+  }
+
+  #askForOtherCloudAccount(): void {
+    const owner = this.shadowRoot?.querySelector("setup-venue-screen");
+    if (this.screen !== "venue" || !owner) return;
+    void this.leave.coordinator.request({
+      scopes: [owner],
+      reason: "navigation",
+      proceed: () => void this.#switchCloudAccount(owner),
+    });
+  }
+
+  async #switchCloudAccount(owner: Element): Promise<void> {
+    if (!this.#cloudSignInTab) return;
+    // Taken off the page before the press is sent: the box may drop the sign-in and still not answer.
+    sessionStorage.removeItem("waitron-setup-cloud-signed-in");
+    this.#loadCloudAccount();
+    this.otherCloudAccount = true;
+    this.#cloudOfferedAfterAdmin = false;
+    try {
+      await this.#startCloudSignIn(() => owner.isConnected);
+    } catch {
+      if (!owner.isConnected) return;
+      this.#goto("cloud-sign-in");
+      this.cloudSignInFailure = "error";
+    }
+  }
+
   #offersCloudSignIn(mode: ProvisionBody["mode"] | undefined): boolean {
     if (mode === "demo") return this.installationOrigin !== "usb" && this.#demoCloudSignInAvailable;
     return this.#cloudSignInAvailable;
@@ -796,9 +841,11 @@ export class SetupApp extends LitElement {
         tab,
         admin,
         this.draft.mode === "demo",
+        this.otherCloudAccount,
       ));
     } catch (error) {
       const refusal = error as ApiError | undefined;
+      if (refusal?.code === "cloud.binding_conflict") this.otherCloudAccount = false;
       if (
         isCurrent() &&
         this.#cloudAdminTab &&
@@ -1107,6 +1154,7 @@ export class SetupApp extends LitElement {
   @state() private emailError?: Message;
 
   @state() private cloudStaffEmailUnavailable = false;
+  @state() private cloudSignedIn = false;
   @state() private contactUrl?: string;
 
   @state() private mirrorJoin = false;
@@ -1301,6 +1349,7 @@ export class SetupApp extends LitElement {
       this.#connectBackScreen = from;
     this.#startVenueNameReads();
     this.#loadCloudAddressProvider();
+    this.#loadCloudAccount();
     this.#loadCloudStaffEmail();
   }
 
@@ -2131,6 +2180,7 @@ export class SetupApp extends LitElement {
       const request = assembleBody(submitted);
       if (this.cloudStaffEmailCheck !== "available") delete request.cloudStaffEmail;
       if (request.mode === "demo" && this.#cloudSignInTab) request.demoCloudSignIn = true;
+      if (request.mode === "prepare" && this.#cloudSignInTab) request.prepareCloudSignIn = true;
       const locale = currentLocale();
       const cloudSignInTab =
         request.mode === "prepare" || request.mode === "demo"
@@ -2159,6 +2209,7 @@ export class SetupApp extends LitElement {
       if (!this.isConnected || generation !== this.#rootGeneration) return;
       this.#rootBaseline = submitted;
       this.#rootScope?.commit(submitted);
+      this.cloudSignedIn = submitted.mode !== "live" && this.#cloudSignInTab !== undefined;
       if (cloudSignInTab) sessionStorage.removeItem("waitron-setup-cloud-signed-in");
       sessionStorage.removeItem("waitron-setup-cloud-return");
       this.recoveryPackPdf = result.recoveryPackPdf;
@@ -2844,6 +2895,7 @@ export class SetupApp extends LitElement {
     this.masterKey = undefined;
     this.masterKeyName = undefined;
     this.cloudStaffEmailUnavailable = false;
+    this.cloudSignedIn = false;
     this.contactUrl = undefined;
     this.provisionMessage = undefined;
     this.provisionCanRetry = false;
@@ -3346,6 +3398,9 @@ export class SetupApp extends LitElement {
         return html`<setup-venue-screen
           data-test="screen-venue"
           .addressProvider=${this.cloudAddressProvider}
+          .cloudSignedIn=${this.#cloudSignInTab !== undefined}
+          .cloudAccountEmail=${this.cloudAccountEmail}
+          @other-cloud-account=${() => this.#askForOtherCloudAccount()}
           .draft=${this.draft}
           .errorMessage=${this.venueError?.()}
           .refusal=${this.venueError}
@@ -3415,6 +3470,7 @@ export class SetupApp extends LitElement {
           data-test="screen-done"
           .api=${this.api}
           .cloudStaffEmailUnavailable=${this.cloudStaffEmailUnavailable}
+          .cloudSignedIn=${this.cloudSignedIn}
           .mirrorJoin=${this.mirrorJoin}
           .serversUrl=${this.primaryServersUrl}
           .contactUrl=${this.contactUrl}

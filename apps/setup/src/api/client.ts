@@ -130,10 +130,13 @@ export interface RegisteredAddressDraft extends RegisteredAddressParts {
   sameAsVenue: boolean;
 }
 
+export type CloudResult = "yes" | "no" | "not_yet";
 export type CloudStaffEmailStatus = "available" | "unavailable" | "expired";
 
 export interface ProvisionBody {
   demoCloudSignIn?: true;
+  /** Without it, saving a Prepare venue does not connect the account that signed in. */
+  prepareCloudSignIn?: true;
   demoVenueNameSource?: "automatic" | "custom";
   registeredAddress?: RegisteredAddressDraft;
   mode: "demo" | "prepare" | "live";
@@ -669,12 +672,24 @@ export class SetupApi {
     tab: string,
     admin: Partial<AdminDraft>,
     demo: boolean,
+    otherAccount = false,
   ): Promise<{ authorizationUrl?: string }> {
     return this.#request("/setup-api/cloud/sign-in/start", "POST", {
       tab,
       ...(demo ? { setupIntent: "demo" } : { prepare: true }),
+      ...(otherAccount && { otherAccount }),
       admin,
     });
+  }
+
+  /** The account this tab signed in with; an older Cloud names none. */
+  cloudAccount(tab: string): Promise<{ accountEmail?: string }> {
+    return this.#request("/setup-api/cloud/sign-in/account", "POST", { tab });
+  }
+
+  /** Answered by the box once it restarts with its venue, not by setup. */
+  cloudResult(signal?: AbortSignal): Promise<{ connected: CloudResult }> {
+    return this.#request("/setup-api/cloud/result", "GET", undefined, {}, signal);
   }
 
   cloudStaffEmailStatus(tab: string): Promise<{ status: CloudStaffEmailStatus }> {

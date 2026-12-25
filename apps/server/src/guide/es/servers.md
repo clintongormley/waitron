@@ -467,7 +467,12 @@ su dirección IP. Elige
 **Prepara tu restaurante** e introduce los datos del administrador. Si aparece **Iniciar sesión en
 Waitron Cloud**, elige esa opción e inicia sesión o crea una cuenta. La configuración se reanuda en
 el formulario del local, en la misma pestaña. El servidor conecta el local con Cloud después de que
-lo guardes y se reinicie. Comprueba la conexión en **Sistema → Servicios Cloud**.
+lo guardes y se reinicie. La última página de la configuración dice si el
+servidor se ha conectado; también puedes comprobarlo en **Sistema → Servicios Cloud**.
+
+El formulario del local muestra la cuenta de Waitron Cloud con la que has iniciado sesión. Si no es
+la correcta, elige **Usar otra cuenta** y vuelve a iniciar sesión. La configuración conserva los
+datos del administrador.
 
 Hasta que guardes el local, puedes volver a empezar el inicio de sesión si caduca o si cambias de
 dispositivo. En otro dispositivo, abre la configuración en la misma dirección e introduce de nuevo

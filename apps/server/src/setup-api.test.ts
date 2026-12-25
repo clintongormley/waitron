@@ -1165,6 +1165,111 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
     }
   });
 
+  it.each([
+    ["signed in", true],
+    ["came back from Cloud with an error after the box had the account, then Skip", false],
+  ])(
+    "connects a Prepare box to the Cloud account only for a person who %s",
+    async (_name, signedIn) => {
+      const f = await cloudFixture(undefined, "test", async (values, _saved, _req, res) => {
+        const [, , action, requestId] = values;
+        if (action === "start") return answerCloudStart(values, res);
+        res.end(
+          JSON.stringify({
+            requestId,
+            expiresAt: new Date(Date.now() + 600_000).toISOString(),
+            state: action === "complete" ? "complete" : "account_bound",
+            ...(action === "complete" && {
+              registration: {
+                venueId: f.venueId,
+                installationId: f.installationId,
+                organisationId: f.organisationId,
+                legalBusinessId: f.legalBusinessId,
+              },
+            }),
+          }),
+        );
+      });
+      const socket = new TLSSocket(new Socket());
+      try {
+        await f.options.forgetVenueId();
+        const signIn = {
+          callback: "https://box.test/cloud/pairing/callback",
+          readProfile: async () =>
+            ["ES", "Bar Pepe", ["First", "", "28001", "Madrid", "Madrid"], "B1", "Pepe SL"] as [
+              string,
+              string,
+              [string, string, string, string, string],
+              string,
+              string,
+            ],
+        };
+        const connection = createCloudConnection({
+          ...f.options,
+          signIn: { ...signIn, setup: true },
+        });
+        const app = new Hono();
+        const { deps, provisionRequests } = makeDeps();
+        mountSetup(
+          app,
+          { ...deps, cloudSignIn: { origin: "https://box.test", connection } },
+          noopLog,
+        );
+        const tab = randomUUID();
+        const headers = {
+          origin: "https://box.test",
+          cookie: `__Host-waitron-setup-cloud=${randomBytes(32).toString("base64url")}`,
+        };
+        const post = (action: string, body: object) =>
+          app.request(
+            `https://box.test/setup-api/cloud/sign-in/${action}`,
+            {
+              method: "POST",
+              headers: { "content-type": "application/json", ...headers },
+              body: JSON.stringify({ tab, ...body }),
+            },
+            { incoming: { socket } },
+          );
+        const venue = asRec(prepareBody().venue);
+        const admin = asRec(venue.admin);
+        const heldAdmin = { ...admin, password: "", pin: "" };
+        const start = await post("start", { prepare: true, admin });
+        const query = new URL((await start.json()).authorizationUrl).searchParams;
+        const returned = await post("return", {
+          requestId: query.get("request_id"),
+          state: query.get("state"),
+          code: randomBytes(32).toString("base64url"),
+        });
+        expect(returned.status).toBe(204);
+        const saved = await postProvision(
+          app,
+          {
+            ...prepareBody(),
+            ...(signedIn && { prepareCloudSignIn: true }),
+            venue: { ...venue, admin: heldAdmin },
+          },
+          { ...headers, "x-waitron-setup-cloud-tab": tab },
+        );
+        expect(saved.status).toBe(200);
+        expect(
+          await verifyPassword(
+            "correct-horse-battery",
+            provisionRequests[0]!.venue.admin.passwordHash,
+          ),
+        ).toBe(true);
+        await createCloudConnection({
+          ...f.options,
+          signIn: { ...signIn, setup: false, prepare: true, currentNodeId: () => NODE_ID },
+        }).refresh();
+        expect(f.requests.some(([, , action]) => action === "complete")).toBe(signedIn);
+        await tick();
+      } finally {
+        socket.destroy();
+        await f.close();
+      }
+    },
+  );
+
   it("saves the disk root for the master key shown after installed setup", async () => {
     const app = new Hono();
     const slots: boolean[] = [];
@@ -1473,7 +1578,7 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
   it.each([
     {
       name: "Prepare even when the Cloud marker fails",
-      body: prepareBody(),
+      body: { ...prepareBody(), prepareCloudSignIn: true },
       devMode: false,
       fileWithCloud: true,
     },
@@ -1568,7 +1673,7 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
     );
     const result = await postProvision(
       app,
-      { ...prepareBody(), cloudStaffEmail: true },
+      { ...prepareBody(), cloudStaffEmail: true, prepareCloudSignIn: true },
       {
         origin: "https://box.test",
         cookie: "__Host-waitron-setup-cloud=" + session,
