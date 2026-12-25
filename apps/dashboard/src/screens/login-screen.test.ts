@@ -2294,6 +2294,33 @@ describe("login-screen: password reset by email", () => {
     expect(el.shadowRoot!.querySelector("[data-test=reset-sent]")).toBeNull();
     expect(field(el, "password")).not.toBeNull();
   });
+
+  it("takes back the sent line when the box cannot email a second temporary password", async () => {
+    setLocale("en-GB");
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", {
+      api: stubApi({
+        requestPasswordReset: vi
+          .fn()
+          .mockResolvedValueOnce(undefined)
+          .mockRejectedValueOnce({ code: "account_action.delivery_unavailable" }),
+      }),
+    });
+    await openPassword(el);
+    click(el, "reset-by-email");
+    await flush(el);
+    expect(el.shadowRoot!.querySelector("[data-test=reset-sent]")).not.toBeNull();
+    vi.advanceTimersByTime(60_000);
+    await flush(el);
+    click(el, "resend-reset");
+    await flush(el);
+    expect(await bottomOf(el)).toBe(
+      "This box cannot send email. The temporary password was not sent.",
+    );
+    expect(el.shadowRoot!.querySelector("[data-test=reset-sent]")).toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-test=resend-reset]")).toBeNull();
+    expect(field(el, "password")).not.toBeNull();
+  });
 });
 
 describe("login-screen: the passkey offer after sign-in", () => {

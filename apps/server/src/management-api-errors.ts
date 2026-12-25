@@ -16,6 +16,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "google.invalid": 401,
   "google.already_linked": 409,
   "google.second_factor_required": 401,
+  "account_action.delivery_unavailable": 409,
   "account_action.invalid": 400,
   "account_action.rate_limited": 429,
   "node.read_only": 403,
