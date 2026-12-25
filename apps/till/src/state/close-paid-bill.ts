@@ -49,8 +49,8 @@ export interface PaidBillCloseTill {
   /** Refused, or not answered: the bill is read again, and the buttons wait for it. Resolves true
    * when that finds it closed. */
   refused(billId: string, cause: unknown): Promise<boolean>;
-  /** `undelivered` is set when a till that may print could not send the document. The buttons wait
-   * for the bill to be read again. */
+  /** `undelivered` is set when a till that may print could not send the document of a bill still on
+   * screen. The buttons wait for the bill to be read again. */
   closed(billId: string, ticket: TillSaleResult, undelivered?: Undelivered): void | Promise<void>;
 }
 

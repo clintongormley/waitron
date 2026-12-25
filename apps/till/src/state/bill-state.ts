@@ -57,10 +57,10 @@ export function owing(bill: Pick<PartyBill, "status">): boolean {
 }
 
 /** The bill Finish table's refusal names: an open or placed one owing money, waiting for a card, or
- * reopened with payments on it first, then one paid over its total, closed or not, then an open bill with nothing left to pay, which may hold no
- * dish, and Finish does not wait for a bill with no dish (`billOwes`,
- * apps/server/src/party-close.ts); within each, a bill other than `shownId` first, as the bill on
- * screen is charged below. */
+ * reopened with payments on it first, then one paid over its total, closed or not, then an open bill
+ * with nothing left to pay, which may hold no dish, and Finish does not wait for a bill with no dish
+ * (`billOwes`, apps/server/src/party-close.ts); within each, a bill other than `shownId` first, as
+ * the bill on screen is charged below. */
 export function finishBlocker(
   bills: readonly PartyBill[],
   shownId: string | undefined,
@@ -270,7 +270,7 @@ export function mayClosePaid(bill: PartyBill, balance: BillBalance | null): bool
 }
 
 /** {@link mayClosePaid}, with dishes, all sent, and nothing to pay, give back or wait for: Finish
- * table closes it. `balance` is undefined when it could not be read. */
+ * table closes it. `balance` is undefined until read, or when that failed. */
 export function paidOpenBill(
   bill: PartyBill,
   balance: BillBalance | undefined,

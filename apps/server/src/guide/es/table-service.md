@@ -1328,8 +1328,8 @@ Cuando hayas resuelto todas las cuentas, elige **Cerrar mesa** de nuevo.
 
 Si en la mesa no queda nada por pagar, pero una cuenta con platos sigue abierta y no se ha reabierto,
 **Cerrar mesa** la muestra con **Ticket por imprimir** o **Factura por imprimir**, o con
-**Ticket por emitir** o **Factura por emitir** si este dispositivo no puede imprimirlo o se envía por
-correo. Elige **Cerrar mesa** en esa ventana para cerrar esas cuentas, emitir el ticket o la factura
+**Ticket por emitir** o **Factura por emitir** si este dispositivo no tiene permiso para imprimirlo
+o se envía por correo. Elige **Cerrar mesa** en esa ventana para cerrar esas cuentas, emitir el ticket o la factura
 completa de cada una y cerrar la mesa. Si queda algún plato sin servir, la caja te pregunta por él cuando
 las cuentas ya están cerradas. Si este dispositivo no tiene impresora de tickets o no puede imprimir
 tickets, las cuentas se cierran igualmente, la caja te avisa y los tickets aparecen en **Avisos** del panel.

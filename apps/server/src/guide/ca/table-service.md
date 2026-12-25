@@ -1266,7 +1266,8 @@ Quan hagis liquidat tots els comptes, torna a triar **Tanca la taula**.
 
 Si a la taula no queda res per pagar, però un compte amb plats encara és obert i no s’ha reobert,
 **Tanca la taula** el mostra amb **Tiquet per imprimir** o **Factura per imprimir**, o amb
-**Tiquet per emetre** o **Factura per emetre** si aquest dispositiu no ho pot imprimir o s’envia per correu.
+**Tiquet per emetre** o **Factura per emetre** si aquest dispositiu no té permís per imprimir-lo
+o s’envia per correu.
 Tria **Tanca la taula** en aquesta finestra per tancar aquests comptes, emetre el tiquet o la factura
 completa de cadascun i tancar la taula. Si queda algun plat per servir, la caixa t’ho pregunta quan els
 comptes ja són tancats. Si aquest dispositiu no té impressora de tiquets o no pot imprimir tiquets, els
