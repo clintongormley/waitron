@@ -2367,7 +2367,13 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   every dish has its answer and the table its reason, with a note where that reason needs one; this
   is an exception to Required. Until every dish has its answer it reads "Cancel and refund" with no
   amount, as `c7` draws, or "Cancel" where no dish can give money back. It then gives the total, or
-  reads "Cancel" when nothing comes back. On a paid bill with a set menu, also after an earlier
+  reads "Cancel" when nothing comes back. The total is always the sum of the amounts on the dishes
+  that come off, so the button and the refund that follows agree (owner, 25 Dec 2026, 10:38, "Yes,
+  land it (Recommended)", A2387, #7179). No amount is lowered to what this device can give back; the
+  refund window then says what is left to refund. On a paid bill not named in the next sentence,
+  once the dishes listed before it use up what this device can give back, a dish is offered no
+  refund and stays charged (the watcher, 25 Dec 2026 06:43; not an owner decision). On a paid bill
+  with a set menu, also after an earlier
   refund has broken the menu up, on a paid bill that already has a correction, goodwill included
   (A2350), on a paid bill with a discount on a dish that still costs something (A2361), and on a
   paid bill where a dish given free holds a share of the price paid, as a drink with its own VAT
@@ -2572,7 +2578,12 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   reads "Sent", as a whole served dish does. Back returns to the portion's sheet. When the move
   would leave the bill with less than its payments, Move is greyed and the line under the dish says
   "This bill must keep €7.00 for payments received or reserved." (watcher, 15 Dec 2026 04:52 and
-  05:32, A1984, #6111; no frame). On a reopened bill the box also refuses a move, a cancelled dish
+  05:32, A1984, #6111; no frame). On a reopened bill that has already had money given back, that
+  money counts towards the limit and the line says so: with €11.70 paid and €8.00 given back, "This
+  bill must keep €19.70 for payments received, reserved or refunded." Split the table says the same
+  under a dish (these words: lane P's read, not an owner decision), and its "€11.70 paid" leaves out
+  what was given back (owner, 25 Dec 2026, 10:38, "Yes, land it (Recommended)", A2387, #7179). On a
+  reopened bill the box also refuses a move, a cancelled dish
   or extra, or a discount that would leave the bill below a booking's payment (owner, 25 Dec 2026,
   10:37). The red line then gives Finish table's sentence, "The booking's payment (€10.00) is more
   than this bill would come to (€3.90).": after a move, above Pay and Send; in the Cancel and
