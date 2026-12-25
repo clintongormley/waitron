@@ -34,12 +34,11 @@ import {
   packRow,
   type BackupAction,
   type BackupAnswers,
-  type BackupBadge,
   type BackupFront,
-  type BackupWord,
+  type CopyRow,
 } from "./backup-faults.js";
 import { backupFrontStyles } from "./backup-front-styles.js";
-import type { BackupPage } from "./backup-pages.js";
+import { backupPage, type BackupPage } from "./backup-pages.js";
 
 /** Sent as `backup-open`. `ask` opens the page's window or form as well. */
 export interface BackupOpen {
@@ -50,12 +49,12 @@ export interface BackupOpen {
 interface Opens {
   /** Null names the screen, as in "Go to Box status". */
   label: StringKey | null;
-  /** A page of Backups, or another screen. */
+  /** A page of Backups, or another screen; neither for a request made here. */
   page?: BackupPage;
   ask?: boolean;
   screen?: string;
 }
-const OPENS: Record<Exclude<BackupAction, "run_now" | "restart_copy">, Opens> = {
+const OPENS: Record<Exclude<BackupAction, "run_now">, Opens> = {
   turn_on: { label: "backup.apply", page: "scheduled" },
   change_destination: { label: "backup.front.change_destination", page: "scheduled" },
   change_location: { label: "backup.front.change_location", page: "continuous", ask: true },
@@ -63,6 +62,7 @@ const OPENS: Record<Exclude<BackupAction, "run_now" | "restart_copy">, Opens> = 
   make_master_key: { label: "recovery_pack.make_master_key", page: "pack", ask: true },
   open_keys: { label: "backup.page.keys", page: "keys" },
   connect_cloud: { label: "cloud.connect_again", screen: "cloud" },
+  restart_copy: { label: "stream.restart" },
   open_box_status: { label: null, screen: "box-status" },
   open_alerts: { label: null, screen: "alerts" },
 };
@@ -82,13 +82,6 @@ const PLACES: Record<string, StringKey> = {
 };
 const DENIED = "authorization.not_permitted";
 
-interface Line {
-  time: string | null;
-  word: BackupWord | null;
-  badge: BackupBadge | null;
-  reason: string | null;
-}
-
 /** The front of the Backups page: whether backups are all right, the one button that mends the worst
  * fault, and a row for each page behind it. */
 @customElement("dashboard-backup-front")
@@ -106,12 +99,7 @@ export class BackupFrontPage extends LitElement {
   @property({ type: Boolean }) canManage = false;
   @property({ type: Boolean }) canDownload = false;
   @property({ attribute: false }) onboardingIntent?: "demo" | "prepare" | "live";
-  @state() private answers: Omit<BackupAnswers, "demo"> = {
-    status: undefined,
-    stream: undefined,
-    pack: undefined,
-    alerts: undefined,
-  };
+  @state() private answers: Omit<BackupAnswers, "demo"> = {};
   @state() private pressed: "run" | "restart" | null = null;
   /** Why the last press was refused. */
   @state() private refusal = "";
@@ -188,7 +176,7 @@ export class BackupFrontPage extends LitElement {
     this.dispatchEvent(new CustomEvent(name, { bubbles: true, composed: true, detail }));
   }
 
-  #value({ time, word }: Pick<Line, "time" | "word">): string {
+  #value({ time, word }: Pick<CopyRow, "time" | "word">): string {
     if (time !== null) return formatRecentMinute(time, currentLocale());
     if (word === "starting") return t("stream.state.opening");
     return word === null ? "" : t(`backup.front.${word}`);
@@ -202,7 +190,7 @@ export class BackupFrontPage extends LitElement {
         >`;
   }
 
-  #lineFault({ badge, reason }: Line): TemplateResult | typeof nothing {
+  #lineFault({ badge, reason }: CopyRow): TemplateResult | typeof nothing {
     return this.#fault(
       badge && html`<wt-lozenge tone="danger">${t(`backup.front.${badge}`)}</wt-lozenge>`,
       reason,
@@ -230,7 +218,7 @@ export class BackupFrontPage extends LitElement {
     </div>`;
   }
 
-  #copyRow(page: "continuous" | "scheduled", label: string, line: Line, more = {}) {
+  #copyRow(page: "continuous" | "scheduled", label: string, line: CopyRow, more = {}) {
     const fault = this.#lineFault(line);
     return this.#row(page, label, this.#value(line), {
       look: line.time === null ? "quiet" : "",
@@ -279,36 +267,30 @@ export class BackupFrontPage extends LitElement {
   #mend(front: BackupFront, alone: boolean): TemplateResult | typeof nothing {
     const { button } = front;
     if (button === null || button.action === "run_now") return nothing;
-    const variant = button.filled ? "primary" : "secondary";
-    const look = alone ? "" : "own-line";
-    if (button.action === "restart_copy")
-      return html`<wt-button
-        class=${look}
-        data-test="mend"
-        variant=${variant}
-        ?loading=${this.pressed === "restart"}
-        @click=${() => void this.#press("restart", () => this.api.restartStream())}
-        >${t("stream.restart")}</wt-button
-      >`;
-    const { label, page, ask = false, screen = "" } = OPENS[button.action];
+    const { label, page, ask = false, screen } = OPENS[button.action];
     const query = page === "pack" && ask ? "?recovery-pack=make" : "";
+    const address = page ? `/backup/view/${page}${query}` : screen && `/${screen}`;
+    const go = openHere(() =>
+      page ? this.#open(page, ask) : this.#send("wt-alert-go-to", { screen }),
+    );
+    const restart = () => void this.#press("restart", () => this.api.restartStream());
     return html`<wt-button
-      class=${look}
+      class=${alone ? "" : "own-line"}
       data-test="mend"
-      variant=${variant}
-      href=${page ? `/backup/view/${page}${query}` : `/${screen}`}
+      variant=${button.filled ? "primary" : "secondary"}
+      href=${address ?? nothing}
       data-own-click
-      @click=${openHere(() =>
-        page ? this.#open(page, ask) : this.#send("wt-alert-go-to", { screen }),
-      )}
-      >${label ? t(label) : screen === "alerts" ? fill("alerts.go_to", { screen: t("alerts.title") }) : goToLabel(screen)}</wt-button
+      ?loading=${this.pressed === "restart"}
+      @click=${address ? go : restart}
+      >${label ? t(label) : screen === "alerts" ? fill("alerts.go_to", { screen: t("alerts.title") }) : goToLabel(screen!)}</wt-button
     >`;
   }
 
   #buttons(front: BackupFront): TemplateResult | typeof nothing {
     const { status } = this.answers;
     if (!status?.isPrimary) return nothing;
-    const running = front.runningSince !== null || this.pressed === "run";
+    const since = status.activeRun?.startedAt;
+    const running = since !== undefined || this.pressed === "run";
     const buttons = html`${this.#mend(front, !status.enabled)}${
       status.enabled
         ? html`<wt-button
@@ -321,13 +303,12 @@ export class BackupFrontPage extends LitElement {
         : nothing
     }`;
     const started =
-      front.runningSince === null
+      since === undefined
         ? nothing
         : html`<p class="started" slot="below" data-test="backup-started">
             ${fill("backup.front.started", {
-              time: formatRecentMinute(front.runningSince, currentLocale()).replace(
-                /^./u,
-                (first) => first.toLocaleLowerCase(currentLocale()),
+              time: formatRecentMinute(since, currentLocale()).replace(/^./u, (first) =>
+                first.toLocaleLowerCase(currentLocale()),
               ),
             })}
           </p>`;
@@ -391,7 +372,7 @@ export class BackupFrontPage extends LitElement {
 
   #more(): TemplateResult {
     const { status } = this.answers;
-    const exported = this.onboardingIntent === "prepare" || this.onboardingIntent === "live";
+    const exported = backupPage("export", this) !== null;
     return html`<section class="card more">
       <wt-disclosure heading=${t("backup.front.more")}>
         <nav class="rows" aria-label=${t("backup.front.more")}>

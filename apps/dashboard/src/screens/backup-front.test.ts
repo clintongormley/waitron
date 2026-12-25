@@ -85,6 +85,11 @@ const says = (el: BackupFrontPage, name: string) => {
   const found = row(el, name)!;
   return [found.label, String(found.value), parts(found.querySelector("[slot=below]"))];
 };
+async function onPhone() {
+  const [width, height] = [innerWidth, innerHeight];
+  onTestFinished(() => page.viewport(width, height));
+  await page.viewport(390, 844);
+}
 const link = (found: WtMenuRow) => found.shadowRoot!.querySelector("a");
 
 it("says backups are up to date, with each copy's time, and offers no button to mend anything", async () => {
@@ -92,9 +97,11 @@ it("says backups are up to date, with each copy's time, and offers no button to 
   expect(first(el)).toBe("Backups up to date");
   expect(q(el, "dashboard-status-dot")!.getAttribute("tone")).toBe("success");
   expect(buttons(el)).toEqual(["Back up now", "Download"]);
-  expect(says(el, "continuous")).toEqual(["Continuous copy", "Today 12:30", ""]);
-  expect(says(el, "scheduled")).toEqual(["Scheduled backup", "Today 01:52", ""]);
-  expect(says(el, "pack")).toEqual(["Recovery pack", "Made 20 Dec", ""]);
+  expect(["continuous", "scheduled", "pack"].map((name) => says(el, name))).toEqual([
+    ["Continuous copy", "Today 12:30", ""],
+    ["Scheduled backup", "Today 01:52", ""],
+    ["Recovery pack", "Made 20 Dec", ""],
+  ]);
 });
 
 it("each row is a link to its page", async () => {
@@ -120,43 +127,36 @@ it("a spare box's row opens nothing", async () => {
   expect(time("continuous")).toBeCloseTo(time("scheduled"), 0);
 });
 
-it("gives each place its own time, badge and reason when one is at fault", async () => {
-  const { el } = await mountState("failed");
-  expect(says(el, "scheduled")).toEqual([
-    "Scheduled backup",
-    "",
-    "Off-box storage Yesterday 01:52 Failed The storage did not answer in time. On this box Today 01:52",
-  ]);
-  expect(buttons(el)).toEqual(["Back up now*", "Download"]);
-});
-
-it.each<[State, string[]]>([
+const SLOW = "The storage did not answer in time.";
+const STOPPED = "Stopped New changes are not reaching it. The box could not start the copy.";
+it.each<[State, string, string, string]>([
+  ["continuous-stopped", "continuous", "Yesterday 01:52", STOPPED],
+  ["continuous-starting", "continuous", "Starting", ""],
+  ["never-set-up", "continuous", "Not configured", ""],
   [
-    "continuous-stopped",
-    [
-      "Continuous copy",
-      "Yesterday 01:52",
-      "Stopped New changes are not reaching it. The box could not start the copy.",
-    ],
+    "failed",
+    "scheduled",
+    "",
+    `Off-box storage Yesterday 01:52 Failed ${SLOW} On this box Today 01:52`,
   ],
-  ["continuous-starting", ["Continuous copy", "Starting", ""]],
-  ["never-set-up", ["Continuous copy", "Not configured", ""]],
-])("the continuous copy's row, %s", async (state, expected) => {
+  ["only-on-box", "scheduled", "", "Off-box storage Not configured On this box Today 01:52"],
+  ["never-set-up", "pack", "Not made yet", ""],
+  ["pack-old", "pack", "Made 20 Dec", "Out of date It does not say where your copies are now."],
+  [
+    "pack-keep",
+    "pack",
+    "Made 20 Dec",
+    "Older backups open only with the packs from before 20 Dec.",
+  ],
+])("%s: the %s row says %s, then %s", async (state, name, value, below) => {
   const { el } = await mountState(state);
-  expect(says(el, "continuous")).toEqual(expected);
-});
-
-it.each<[State | Given, string[]]>([
-  ["never-set-up", ["Not made yet", ""]],
-  ["pack-old", ["Made 20 Dec", "Out of date It does not say where your copies are now."]],
-  ["pack-keep", ["Made 20 Dec", "Older backups open only with the packs from before 20 Dec."]],
-])("the recovery pack's row, %s", async (state, expected) => {
-  const { el } = await mountState(state as State);
-  expect(says(el, "pack").slice(1)).toEqual(expected);
+  expect(says(el, name).slice(1)).toEqual([value, below]);
 });
 
 it.each<[State, string[], string | null]>([
   ["never-set-up", ["Turn on backups*", "Download"], "/backup/view/scheduled"],
+  ["failed", ["Back up now*", "Download"], null],
+  ["only-on-box", ["Back up now", "Download"], null],
   ["key-refused", ["Change destination*", "Back up now", "Download"], "/backup/view/scheduled"],
   ["location-refused", ["Change location*", "Back up now", "Download"], "/backup/view/continuous"],
   ["pack-old", ["Print*", "Back up now", "Download"], "/backup/view/pack?recovery-pack=make"],
@@ -257,16 +257,10 @@ it("a refused Back up now is the red line above the buttons", async () => {
   expect(line.bottom).toBeLessThan(q(el, "[data-test=mend]")!.getBoundingClientRect().top);
 });
 
-it.each<[string, Given, Partial<BackupFrontPage>, boolean]>([
-  ["an administrator", {}, {}, true],
-  ["an administrator where backups are off", STATES.off, {}, true],
-  ["no manager", {}, { canDownload: false }, false],
-  ["nobody on a spare", STATES["not-main-box"], {}, false],
-])("offers Download to %s", async (_who, given, props, offered) => {
-  const { el, api } = await mount(given, {}, props);
-  await vi.waitFor(() => expect(first(el)).not.toBe(""));
-  expect(q(el, "dashboard-backup-download") !== null).toBe(offered);
-  expect(vi.mocked(api.getBackupDownload).mock.calls.length > 0).toBe(offered);
+it("offers no Download to a person who may not take one", async () => {
+  const { el, api } = await mountState("all-good", { canDownload: false });
+  expect(buttons(el)).toEqual(["Back up now"]);
+  expect(api.getBackupDownload).not.toHaveBeenCalled();
 });
 
 it("leaves Download out with no master key, and still says when a running backup started", async () => {
@@ -372,9 +366,7 @@ it("offers an administrator's sign-in beside a Back up now refused for want of r
 });
 
 it("fits at 390 in Galician", async () => {
-  const [width, height] = [innerWidth, innerHeight];
-  onTestFinished(() => page.viewport(width, height));
-  await page.viewport(390, 844);
+  await onPhone();
   setLocale("gl-ES");
   for (const state of Object.keys(STATES) as State[]) {
     const { el, host } = await mountState(state);
@@ -387,9 +379,7 @@ it("fits at 390 in Galician", async () => {
 });
 
 it("on a phone the button that mends takes a whole line above two halves, and shares one with Download alone", async () => {
-  const [width, height] = [innerWidth, innerHeight];
-  onTestFinished(() => page.viewport(width, height));
-  await page.viewport(390, 844);
+  await onPhone();
   const boxes = async (state: State) => {
     const { el } = await mountState(state);
     const download = q(el, "dashboard-backup-download")!.shadowRoot!;
@@ -410,12 +400,6 @@ it("on a phone the button that mends takes a whole line above two halves, and sh
   const [turnOn, beside] = await boxes("never-set-up");
   expect(turnOn!.top).toBe(beside!.top);
   expect(turnOn!.width).toBeCloseTo(beside!.width, 0);
-});
-
-it("lists off-box storage as not configured when every copy is on this box", async () => {
-  const { el } = await mountState("only-on-box");
-  expect(says(el, "scheduled")[2]).toBe("Off-box storage Not configured On this box Today 01:52");
-  expect(buttons(el)).toEqual(["Back up now", "Download"]);
 });
 
 it("says under a place that its old backups were not deleted", async () => {

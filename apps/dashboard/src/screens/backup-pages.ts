@@ -19,19 +19,14 @@ export function backupPage(
   view: string | null,
   has: { canManage: boolean; onboardingIntent?: "demo" | "prepare" | "live" },
 ): BackupPage | null {
-  switch (view) {
-    case "scheduled":
-      return view;
-    case "continuous":
-      return has.onboardingIntent === "demo" ? null : view;
-    case "export":
-      return has.onboardingIntent === "prepare" || has.onboardingIntent === "live" ? view : null;
-    case "pack":
-    case "keys":
-      return has.canManage ? view : null;
-    default:
-      return null;
-  }
+  const pages: Record<BackupPage, boolean> = {
+    scheduled: true,
+    continuous: has.onboardingIntent !== "demo",
+    export: has.onboardingIntent === "prepare" || has.onboardingIntent === "live",
+    pack: has.canManage,
+    keys: has.canManage,
+  };
+  return (Object.keys(pages) as BackupPage[]).find((page) => page === view && pages[page]) ?? null;
 }
 
 export function backupPageHeading(page: BackupPage, back: () => void) {

@@ -7,7 +7,6 @@ export const backupFrontStyles = css`
     color: var(--wt-color-text);
     --heading: calc((var(--wt-font-size-md) + var(--wt-font-size-lg)) / 2);
     --lone-row: calc(var(--wt-space-6) * 2 - 2px);
-    --number: tabular-nums;
   }
   .page {
     display: grid;
@@ -73,7 +72,6 @@ export const backupFrontStyles = css`
   }
   .started {
     margin-block-start: var(--wt-space-3);
-    font-variant-numeric: var(--number);
   }
 
   /* The shared row, from edge to edge of the card, with its line inside the card's edge. */
@@ -98,15 +96,21 @@ export const backupFrontStyles = css`
     --wt-menu-row-gap: var(--wt-space-3);
     --wt-menu-row-value-gap: var(--wt-space-3);
   }
+  .value,
   wt-menu-row::part(trailing) {
     color: var(--wt-color-text);
     font-weight: var(--wt-font-weight-bold);
-    font-variant-numeric: var(--number);
     white-space: nowrap;
+  }
+  .started,
+  .value,
+  wt-menu-row::part(trailing) {
+    font-variant-numeric: tabular-nums;
   }
   wt-menu-row::part(chevron) {
     color: var(--wt-color-text-muted);
   }
+  .value.quiet,
   wt-menu-row.quiet::part(trailing),
   .lone wt-menu-row::part(trailing) {
     font-weight: var(--wt-font-weight-normal);
@@ -120,6 +124,9 @@ export const backupFrontStyles = css`
   wt-menu-row.still {
     --wt-menu-row-padding-end: calc(var(--wt-space-3) * 2 + var(--wt-font-size-lg));
   }
+  .value {
+    text-align: end;
+  }
   .under {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
@@ -129,15 +136,6 @@ export const backupFrontStyles = css`
   }
   wt-menu-row:has(> .under) {
     --wt-menu-row-height: calc(var(--wt-tap-min) + var(--wt-space-1));
-  }
-  .value {
-    font-variant-numeric: var(--number);
-    font-weight: var(--wt-font-weight-bold);
-    text-align: end;
-    white-space: nowrap;
-  }
-  .value.quiet {
-    font-weight: var(--wt-font-weight-normal);
   }
   .fault {
     grid-column: 1 / -1;
@@ -174,9 +172,6 @@ export const backupFrontStyles = css`
   }
   .lone .under {
     margin-block-start: 0;
-  }
-  .lone wt-menu-row::part(trailing) {
-    font-size: var(--wt-font-size-md);
   }
   .more {
     padding-block: 0;

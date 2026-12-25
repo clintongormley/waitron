@@ -114,7 +114,9 @@ export const alert = (
   area: "backup",
   ...over,
 });
-const warning = (code: string, params = {}) => alert(code, params, { severity: "warning" });
+const told = (code: string, params = {}, severity: AlertView["severity"] = "error") => ({
+  alerts: [alert(code, params, { severity })],
+});
 
 export type Given = Partial<Omit<BackupAnswers, "alerts">> & { alerts?: AlertView[] };
 export const answers = ({ alerts = [], ...given }: Given = {}): BackupAnswers => ({
@@ -132,7 +134,7 @@ export const bad = (over: Partial<BackupDestinationStatus>) => ({
 });
 export const stopped = (reason = "start_failed", params = {}) => ({
   stream: stoppedStream(reason),
-  alerts: [alert("backup.stream_stopped", { reason, ...params })],
+  ...told("backup.stream_stopped", { reason, ...params }),
 });
 
 /** Every state of the front, by the name of its drawing where it has one. */
@@ -165,41 +167,35 @@ export const STATES = {
       place("bucket", { lastBackupAt: BEFORE }),
       place("primary", { lastBackupAt: BEFORE }),
     ]),
-    alerts: [
-      alert("backup.run_stopped", {
-        errorCode: "backup.staging_space_low",
-        spaceLow: true,
-        neededBytes: 3_400_000_000,
-        availableBytes: 1_200_000_000,
-      }),
-    ],
+    ...told("backup.run_stopped", {
+      errorCode: "backup.staging_space_low",
+      spaceLow: true,
+      neededBytes: 3_400_000_000,
+      availableBytes: 1_200_000_000,
+    }),
   },
-  "a backup stopped for another reason": {
-    alerts: [alert("backup.run_stopped", { errorCode: "unknown" })],
-  },
-  "a backup stopped with the box's own files missing": {
-    alerts: [alert("backup.run_stopped", { errorCode: "recovery.state_incomplete" })],
-  },
+  "a backup stopped for another reason": told("backup.run_stopped", { errorCode: "unknown" }),
+  "a backup stopped with the box's own files missing": told("backup.run_stopped", {
+    errorCode: "recovery.state_incomplete",
+  }),
   "continuous-stopped": stopped(),
   "a stopped copy that cannot be started again": stopped("no_membership"),
-  "continuous-paused": { alerts: [alert("backup.stream_paused")] },
-  "continuous-behind": { alerts: [alert("backup.stream_behind", { minutes: 22 })] },
-  "location-refused": { alerts: [alert("backup.stream_bucket_unusable")] },
-  "copy settings unusable": {
-    alerts: [alert("backup.stream_settings_unusable", { reason: "folder_in_use" })],
-  },
-  "copy refused": { alerts: [alert("backup.stream_refused", { reason: "pointer_changed" })] },
+  "continuous-paused": told("backup.stream_paused"),
+  "continuous-behind": told("backup.stream_behind", { minutes: 22 }),
+  "location-refused": told("backup.stream_bucket_unusable"),
+  "copy settings unusable": told("backup.stream_settings_unusable", { reason: "folder_in_use" }),
+  "copy refused": told("backup.stream_refused", { reason: "pointer_changed" }),
   "copy needs a new backup key": stopped("numbered_key_required", { numberedKeyRequired: true }),
   "settings-unusable": { status: unusable() },
-  "alert-no-row": {
-    alerts: [alert("backup.sealed_state_failed", { errorCode: "storage.disk_full" })],
-  },
-  "an alert this page has no words for": { alerts: [alert("alert.source_unavailable")] },
-  "old copies kept": { alerts: [warning("backup.stream_retention_blocked")] },
-  "old copies kept on the spare": {
-    alerts: [warning("backup.stream_retention_blocked", { toSpare: true })],
-  },
-  "a failed first start": { alerts: [warning("restore.first_start_failed")] },
+  "alert-no-row": told("backup.sealed_state_failed", { errorCode: "storage.disk_full" }),
+  "an alert this page has no words for": told("alert.source_unavailable"),
+  "old copies kept": told("backup.stream_retention_blocked", {}, "warning"),
+  "old copies kept on the spare": told(
+    "backup.stream_retention_blocked",
+    { toSpare: true },
+    "warning",
+  ),
+  "a failed first start": told("restore.first_start_failed", {}, "warning"),
   "pack-never": { pack: pack({ latest: null }) },
   "pack-old": { pack: pack({ copiesChanged: true }) },
   "no-master-key": { pack: pack({ masterKey: null, backupKey: null }) },

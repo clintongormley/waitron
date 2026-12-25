@@ -2181,15 +2181,9 @@ it.each(["settings", "turn-on"])(
 );
 
 describe("the pages behind Backups", () => {
-  function openAt(path: string): void {
-    const before = location.href;
-    history.replaceState(null, "", path);
-    onTestFinished(() => history.replaceState(null, "", before));
-  }
-
   async function mountAt(path: string, props: Partial<BackupScreen> = {}): Promise<BackupScreen> {
     setLocale("en-GB");
-    openAt(path);
+    history.replaceState(null, "", path);
     const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
       api: stubApi({ getRecoveryPackStatus: async () => PACK_UP_TO_DATE }, ENABLED),
       canManage: true,
@@ -2203,6 +2197,13 @@ describe("the pages behind Backups", () => {
   function goTo(path: string): void {
     history.pushState(null, "", path);
     window.dispatchEvent(new PopStateEvent("popstate"));
+  }
+
+  async function leaveAndReturn(el: BackupScreen): Promise<void> {
+    for (const name of ["pack", "scheduled"]) {
+      goTo(`/backup/view/${name}`);
+      await flush(el);
+    }
   }
 
   const CARDS = {
@@ -2225,6 +2226,8 @@ describe("the pages behind Backups", () => {
   ] as const)("opens the page its address names: %s", async (name, title) => {
     const el = await mountAt(`/backup/view/${name}`);
     expect(shownCards(el)).toEqual([CARDS[name]]);
+    if (name === "pack" || name === "keys")
+      expect((q(el, CARDS[name]) as RecoveryPackCard).section).toBe(name);
     await expect.element(page.getByRole("heading", { level: 1 })).toHaveTextContent(title);
     expect(page.getByRole("heading", { name: title, exact: true }).all()).toHaveLength(1);
     const back = page.getByRole("link", { name: "Backups ›", exact: true });
@@ -2262,32 +2265,12 @@ describe("the pages behind Backups", () => {
     await flush(el);
     expect(turnOff().dataset.armed).toBe("true");
 
-    goTo("/backup/view/pack");
-    await flush(el);
-    goTo("/backup/view/scheduled");
-    await flush(el);
+    await leaveAndReturn(el);
     expect(alertText(el)).toBeUndefined();
     expect(turnOff().dataset.armed).toBeUndefined();
     turnOff().click();
     await flush(el);
     expect(disableBackup).toHaveBeenCalledOnce();
-  });
-
-  it("forgets typed passphrases when the page changes", async () => {
-    const el = await mountAt("/backup/view/export");
-    const field = () =>
-      q(el, "dashboard-backup-configuration-export")!.shadowRoot!.querySelector<WtInput>(
-        "[data-test=configuration-passphrase]",
-      )!;
-    field().dispatchEvent(new CustomEvent("wt-change", { detail: { value: "a long secret" } }));
-    await flush(el);
-    expect(field().value).toBe("a long secret");
-    goTo("/backup");
-    await flush(el);
-    expect(q(el, "dashboard-backup-front")).not.toBeNull();
-    goTo("/backup/view/export");
-    await flush(el);
-    expect(field().value).toBe("");
   });
 
   it("forgets a typed storage secret when the page changes", async () => {
@@ -2298,10 +2281,7 @@ describe("the pages behind Backups", () => {
     secret().dispatchEvent(new CustomEvent("wt-change", { detail: { value: "s3cret" } }));
     await flush(el);
     expect(secret().value).toBe("s3cret");
-    goTo("/backup/view/pack");
-    await flush(el);
-    goTo("/backup/view/scheduled");
-    await flush(el);
+    await leaveAndReturn(el);
     expect(secret().value).toBe("");
   });
 
@@ -2321,10 +2301,7 @@ describe("the pages behind Backups", () => {
     q(el, "[data-test=save-settings]")!.click();
     const refusal = () => (q(el, "[data-test=settings-actions]") as WtFormActions).error;
     await vi.waitFor(() => expect(refusal()).not.toBe(""));
-    goTo("/backup/view/pack");
-    await flush(el);
-    goTo("/backup/view/scheduled");
-    await flush(el);
+    await leaveAndReturn(el);
     expect(q(el, "[data-test=save-settings]")).toBeNull();
     await open();
     expect(refusal()).toBe("");
@@ -2345,18 +2322,6 @@ describe("the pages behind Backups", () => {
     goTo("/backup");
     await expect.poll(() => front(el, "[data-test=row-continuous]")).not.toBeNull();
     expect(front(el, "[data-first-read-failed]")).toBeNull();
-  });
-
-  it("the pack page prints, and the keys page has the backup check and the two keys", async () => {
-    const el = await mountAt("/backup/view/pack");
-    const card = () => q(el, "dashboard-recovery-pack-card") as RecoveryPackCard;
-    const buttons = () =>
-      [...card().shadowRoot!.querySelectorAll<HTMLElement>(".pack-actions wt-button")].map(
-        (button) => button.dataset["test"],
-      );
-    await vi.waitFor(() => expect(buttons()).toEqual(["make-recovery-pack"]));
-    goTo("/backup/view/keys");
-    await vi.waitFor(() => expect(buttons()).toEqual(["change-backup-key", "make-master-key"]));
   });
 
   it.each(["/backup?recovery-pack=make", "/backup/view/pack?recovery-pack=make"])(

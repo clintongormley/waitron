@@ -1479,24 +1479,17 @@ describe("one section on its own page", () => {
     };
   }
 
-  it("the pack has its rows and Print alone, with no second heading", async () => {
-    const { root, rows, buttons } = await show("pack");
-    expect(rows).toEqual(["row-last"]);
-    expect(buttons).toEqual(["make-recovery-pack"]);
-    expect(root.querySelector("h2")).toBeNull();
-  });
-
-  it("the pack offers only a new master key when there is none", async () => {
-    const { buttons } = await show("pack", { masterKey: null });
-    expect(buttons).toEqual(["make-master-key"]);
-  });
-
-  it("the keys have the backup check and both keys, with no second heading", async () => {
-    const { root, rows, buttons, line } = await show("keys");
-    expect(rows).toEqual(["row-master-key", "row-backup-key", "row-last-check"]);
-    expect(buttons).toEqual(["check-backup", "change-backup-key", "make-master-key"]);
-    expect(root.querySelector("h2")).toBeNull();
-    expect(line).toBe("");
+  const KEY_ROWS = ["row-master-key", "row-backup-key", "row-last-check"];
+  const KEY_BUTTONS = ["check-backup", "change-backup-key", "make-master-key"];
+  it.each([
+    ["the pack has its row and Print alone", "pack", {}, ["row-last"], ["make-recovery-pack"]],
+    ["the pack with no master key", "pack", { masterKey: null }, ["row-last"], ["make-master-key"]],
+    ["the keys have the check and both keys", "keys", {}, KEY_ROWS, KEY_BUTTONS],
+  ] as const)("%s, with no second heading", async (_name, section, overrides, rows, buttons) => {
+    const shown = await show(section, overrides);
+    expect(shown).toMatchObject({ rows, buttons });
+    expect(shown.root.querySelector("h2")).toBeNull();
+    if (section === "keys") expect(shown.line).toBe("");
   });
 
   it("the keys say which backups still use the older key, and the pack leaves that out", async () => {

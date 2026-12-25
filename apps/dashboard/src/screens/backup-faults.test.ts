@@ -3,7 +3,6 @@ import type { BackupDestinationStatus, RecoveryPackStatus } from "../api/backup-
 import { alertMessage } from "../i18n/alerts.js";
 import { setLocale } from "../i18n/t.js";
 import {
-  ACTIVE,
   BEFORE,
   CLOUD_ENDED,
   EMPTY,
@@ -193,101 +192,57 @@ describe("the first line and its button", () => {
 });
 
 describe("which fault the first line names", () => {
-  // README's order, each fault raised with the one after it.
   const status = (...over: [string, Partial<BackupDestinationStatus>][]) => ({
     status: scheduled(over.map(([id, changes]) => place(id, changes))),
   });
   const both = (one: Given, two: Given): Given => ({
-    ...one,
     ...two,
+    ...one,
     alerts: [...(two.alerts ?? []), ...(one.alerts ?? [])],
   });
-  const PAUSED = STATES["continuous-paused"];
-  const BEHIND = STATES["continuous-behind"];
-  const LOCATION = STATES["location-refused"];
-  const LOW_DISK = { alerts: STATES["disk-low"].alerts };
-  const SEALED = STATES["alert-no-row"];
-  const NO_KEY = { pack: pack({ masterKey: null, backupsUseOlderKey: true }) };
-  const OLDER_KEY = { pack: pack({ backupsUseOlderKey: true, copiesChanged: true }) };
+  const CLOUD = status(["cloud", CLOUD_ENDED]);
+  const NOT_MADE = { alerts: STATES["disk-low"].alerts };
 
-  it.each<[string, Given, string]>([
-    ["stopped before its location", both(stopped(), LOCATION), "The continuous copy is stopped"],
-    [
-      "location before Cloud",
-      both(LOCATION, status(["cloud", CLOUD_ENDED])),
-      "Your backup location is refusing this box",
-    ],
-    [
-      "copy stopped before unusable settings",
-      both(stopped(), { status: unusable() }),
-      "The continuous copy is stopped",
-    ],
-    [
-      "Cloud before a backup not made",
-      both(status(["cloud", CLOUD_ENDED]), LOW_DISK),
-      "This box is no longer connected to Waitron Cloud",
-    ],
-    [
-      "unusable settings before paused",
-      both({ status: unusable() }, PAUSED),
-      "Scheduled backups are off because their saved settings could not be used",
-    ],
-    ["not made before overdue", both(LOW_DISK, bad(LATE)), "Backup not made"],
-    ["overdue before paused", both(bad(LATE), PAUSED), `Backups to ${OFF_BOX} are overdue`],
-    ["paused before behind", both(PAUSED, BEHIND), "The continuous copy is paused"],
-    [
-      "behind before not checked",
-      both(BEHIND, bad(UNREAD)),
-      "The continuous copy is 22 minutes behind",
-    ],
-    [
-      "not checked before any other alert",
-      both(bad(UNREAD), SEALED),
-      `Backups to ${OFF_BOX} could not be checked`,
-    ],
-    [
-      "any red before the first amber",
-      both(SEALED, { status: switchedOff(), stream: noStream() }),
-      "The box could not update the locked copy of its own keys and settings that it keeps with your data",
-    ],
-    [
-      "none yet before failed",
-      status(["bucket", FIRST], ["primary", FAILED]),
-      `No backup to ${OFF_BOX} yet`,
-    ],
-    [
-      "failed before only on this box",
-      { ...STATES["only-on-box"], status: scheduled([place("primary", FAILED)]) },
-      "The last backup to the folder on this box failed",
-    ],
-    [
-      "only on this box before no master key",
-      both(STATES["only-on-box"], NO_KEY),
-      "Backups only on this box",
-    ],
-    ["no master key before the older key", NO_KEY, "No master key"],
-    [
-      "the older key before the pack",
-      OLDER_KEY,
-      "The box's backups still use the backup key from before the last change",
-    ],
-    [
-      "the pack before kept copies",
-      both(STATES["pack-never"], STATES["old copies kept"]),
-      "Recovery pack not made yet",
-    ],
-  ])("%s", (_name, given, words) => {
-    expect(front(given).line).toBe(words);
+  // README's order, each fault raised with the one after it.
+  it.each<[string, Given, Given]>([
+    ["stopped before its location", stopped(), STATES["location-refused"]],
+    ["location before Cloud", STATES["location-refused"], CLOUD],
+    ["copy stopped before unusable settings", stopped(), STATES["settings-unusable"]],
+    ["Cloud before a backup not made", CLOUD, NOT_MADE],
+    ["unusable settings before paused", { status: unusable() }, STATES["continuous-paused"]],
+    ["unusable settings before a backup not made", { status: unusable() }, NOT_MADE],
+    ["not made before overdue", NOT_MADE, bad(LATE)],
+    ["overdue before paused", bad(LATE), STATES["continuous-paused"]],
+    ["none after the first planned one before paused", bad(EMPTY), STATES["continuous-paused"]],
+    ["paused before behind", STATES["continuous-paused"], STATES["continuous-behind"]],
+    ["behind before not checked", STATES["continuous-behind"], bad(UNREAD)],
+    ["not checked before any other alert", bad(UNREAD), STATES["alert-no-row"]],
+    ["any red before the first amber", STATES["alert-no-row"], STATES.off],
+    ["failed before only on this box", status(["primary", FAILED]), STATES["only-on-box"]],
+    ["only on this box before no master key", STATES["only-on-box"], STATES["no-master-key"]],
+    ["the pack before kept copies", STATES["pack-never"], STATES["old copies kept"]],
+  ])("%s", (_name, one, two) => {
+    expect(front(two).line).not.toBe(front(one).line);
+    expect(front(both(one, two)).line).toBe(front(one).line);
   });
 
-  it("names the red fault when an amber one is there too", () => {
-    const found = front(status(["bucket", FAILED], ["primary", LATE]));
-    expect(line(found)).toEqual([
+  it("no master key before the older key, and that before the pack", () => {
+    const older = { backupsUseOlderKey: true, copiesChanged: true };
+    expect(front({ pack: pack({ ...older, masterKey: null }) }).line).toBe("No master key");
+    expect(front({ pack: pack(older) }).line).toBe(front(STATES["new key not loaded"]).line);
+  });
+
+  it("of two places, names a late one before one with none yet, that before one that failed, and red before amber", () => {
+    const empty = front(status(["bucket", EMPTY], ["primary", LATE]));
+    expect(empty.line).toBe("Backups to the folder on this box are overdue");
+    const none = front(status(["bucket", FIRST], ["primary", FAILED]));
+    expect(none.line).toBe(`No backup to ${OFF_BOX} yet`);
+    const late = front(status(["bucket", FAILED], ["primary", LATE]));
+    expect(line(late)).toEqual([
       "danger",
       "Backups to the folder on this box are overdue",
       "run_now",
     ]);
-    expect(placeOf(found, "bucket")?.badge).toBe("failed");
   });
 
   it("every faulty row keeps its badge, whatever the first line says", () => {
@@ -411,13 +366,6 @@ describe("the scheduled backup's row", () => {
     expect(time).toBeNull();
   });
 
-  it("names the missing off-box storage when every copy is on this box", () => {
-    expect(front(STATES["only-on-box"]).scheduled?.places).toMatchObject([
-      { id: "bucket", word: "not_configured", time: null, badge: null },
-      { id: "primary", time: NIGHT },
-    ]);
-  });
-
   it("a backup not made keeps the last good time, under Failed with the sizes", () => {
     expect(front(STATES["disk-low"]).scheduled).toMatchObject({
       time: BEFORE,
@@ -435,11 +383,6 @@ describe("the scheduled backup's row", () => {
       "not_configured",
     ]);
     expect(word(STATES["running-first"])).toBe("not_yet");
-  });
-
-  it("says when the backup running now began", () => {
-    expect(front(STATES.running).runningSince).toBe(ACTIVE.activeRun.startedAt);
-    expect(front().runningSince).toBeNull();
   });
 });
 
