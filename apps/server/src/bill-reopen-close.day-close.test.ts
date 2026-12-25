@@ -9,7 +9,7 @@ import { closeAndDeliverReopenedBill, closeReopenedSourcesFirst } from "./bill-r
 import { closeOfDayConfig, issueBillAtClose } from "./close-of-day.js";
 import { lineIdOf, REASONS } from "./testing/adjustment-venue.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
-import { cutDownOn } from "./testing/bill-discounts.js";
+import { cutDownOn, writtenAsItStood } from "./testing/bill-discounts.js";
 import { inTx, seatedHeldWith, statusOf, strandedPending } from "./testing/bill-venue.js";
 import { reasonIdOf } from "./testing/cancel-line.js";
 import {
@@ -18,7 +18,7 @@ import {
 } from "./testing/day-close-reopened-steps.js";
 import { storeCash } from "./testing/exactly-paid-fixture.js";
 import { fullInvoice } from "./testing/full-invoice-give-back.js";
-import { payInCash, printBill } from "./testing/split-after-print-fixture.js";
+import { payInCash, printBill, serve } from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { alertsOf } from "./testing/undelivered-alerts.js";
 import { drawerJobs, useDepartmentPrinters } from "./testing/venue-printing.js";
@@ -216,6 +216,25 @@ describe("a printed, unpaid bill reopened and left", () => {
     ).toEqual([{ saleId }]);
   });
 
+  it("keeps an advance's card tied to the advance's own receipt when the bill settles", async () => {
+    const billId = await advances.seated("Salad bowl", "Small plate");
+    const advance = await advances.cardDeposit(billId, "20.00", "reader");
+    const table = { partyId: partyOf(billId) };
+    ok(await serve(venue(), table, billId));
+    ok(await printBill(venue(), table, billId));
+    await reopen(billId);
+    await onAdvance.discount(billId, "Small plate", "3.00");
+    await storeCash(venue(), billId, "2.00");
+
+    await dayClose(billId);
+
+    expect(billOf(billId).status).toBe("settled");
+    expect(
+      venue().db.all(sql`select p.sale_id as saleId from payments p
+        join bill_payments bp on bp.id = p.bill_payment_id where bp.working_order_id = ${billId}`),
+    ).toEqual([{ saleId: advance }]);
+  });
+
   it("settles with nothing left to pay once every dish has gone, on the day it was reopened", async () => {
     const { tabId } = await printedUnpaid();
     await reopen(tabId);
@@ -278,6 +297,25 @@ describe("the corrected receipt of a bill the day close closes", () => {
     expect(await drawerJobs(venue())).toBe(drawers);
   });
 
+  it("emails an advance's correction where its receipt was emailed, as nobody waits at a till for paper", async () => {
+    const billId = await advances.seated("Salad bowl", "Small plate");
+    const advance = await advances.advance(billId, "20.00");
+    venue().db.run(sql`update print_jobs set status = 'done' where sale_id = ${advance}`);
+    await receipts.email(advance, "guest@example.test");
+    await settled.pay(billId, "cash", "5.00");
+    await reopen(billId);
+    await onAdvance.discount(billId, "Salad bowl", "3.00");
+    ok(await onAdvance.refundAdvance(billId, advance, "1.00"));
+
+    await dayClose(billId, { emailing: true });
+
+    const [{ id }] = venue().db.all<{ id: string }>(
+      sql`select id from sales where corrects_sale_id = ${advance}`,
+    ) as [{ id: string }];
+    expect(await receipts.emailedTo(id)).toEqual([{ recipient: "guest@example.test" }]);
+    expect(receipts.printersOf(id)).toEqual([]);
+  });
+
   it("prints once on the department's receipt printer, opening no drawer", async () => {
     const { printsOn } = await useDepartmentPrinters(venue());
     const { tabId } = await settled.settledCardBill();
@@ -337,7 +375,11 @@ describe("a bill issued at the day close with dishes of a reopened one", () => {
 
     expect(await issueAtDayClose(second)).toMatchObject({ kind: "issued" });
 
+    // €10.00 for the dish moved off, €20.00 for the discount.
     expect(await correctionsOf(tabId)).toMatchObject([{ total: -3000 }]);
+    expect(await writtenAsItStood(venue(), tabId)).toEqual([
+      { data: expect.objectContaining({ takes: "20.00" }) },
+    ]);
   });
 
   it.each([

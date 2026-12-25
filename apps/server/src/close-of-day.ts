@@ -9,6 +9,7 @@ import {
   isNull,
   lt,
   not,
+  notExists,
   or,
   sql,
 } from "drizzle-orm";
@@ -33,6 +34,7 @@ import {
   compareDecimal,
   decimal,
   decimalToCents,
+  hasCode,
   isAppError,
   jobOrigin,
   type BusinessDayClock,
@@ -70,6 +72,7 @@ import { raiseDishesNotSent } from "./dish-not-sent-alert.js";
 import { pinnedAt } from "./issue-moment.js";
 import type { JobDefinition } from "./job-runner.js";
 import type { Logger } from "./logger.js";
+import { VENUE_SERVICE } from "./modules.js";
 import { closeParty, handOverFinishedBills, readFamilyOwing } from "./party-close.js";
 import { bumpPartyRevision, partyFamily } from "./parties.js";
 import { deliverDayCloseReceipt } from "./receipt-undelivered.js";
@@ -109,13 +112,16 @@ const MONEY_MOVING: ReadonlySet<string> = new Set([
   "order.payment_in_flight",
 ]);
 
-/** Refusals that leave a bill open until the next day close, with the reason logged. */
-const LEFT_OPEN: ReadonlyMap<string, string> = new Map([
-  ["advance.exceeds_bill", "overpaid"],
-  ["bill.dish_not_made", "dish_not_made"],
-  ["bill.overpaid", "overpaid"],
-  ["copied_bill.unanswered", "copied_bill_unanswered"],
-]);
+/** The reopened bill `error` leaves open until the next day close, and why; undefined for any other
+ * failure. It may not be the bill being closed, but one that bill's dishes came from. */
+function leftOpenBy(error: unknown): { workingOrderId: string; reason: string } | undefined {
+  if (!isAppError(error)) return undefined;
+  if (hasCode(error, "bill.dish_not_made")) return { ...error.params, reason: "dish_not_made" };
+  if (hasCode(error, "bill.overpaid")) return { ...error.params, reason: "overpaid" };
+  if (hasCode(error, "copied_bill.unanswered"))
+    return { ...error.params, reason: "copied_bill_unanswered" };
+  return undefined;
+}
 
 export type CloseOfDayOutcome =
   | { kind: "issued"; saleId: string }
@@ -277,8 +283,8 @@ function paidWhole(advances: BillAdvances, billId: string, due: Decimal, owed: D
 /**
  * Closes the bill `billId`, reopened before the business day began, naming nobody: files what
  * changed as one correction and delivers it ({@link closeAndDeliverReopenedBill}). Its table is left
- * as it was. Refuses what {@link readyForDayClose} does, and `bill.overpaid`, or
- * `advance.exceeds_bill` with a booking's payment, for a bill that comes to less than its advances.
+ * as it was. Refuses what {@link readyForDayClose} does, and `bill.overpaid` for a bill that comes to
+ * less than its advances.
  */
 async function closeReopenedAtClose(
   tx: Transaction,
@@ -330,6 +336,52 @@ async function finishPaidBill(
     await handOverFinishedBills(tx, bill.partyId);
   }
   await bumpPartyRevision(tx, bill.partyId);
+}
+
+/**
+ * Ends the empty bills still open in the table of `billId`, just closed, when that table is already
+ * finished: Finish table ends a table's empty bills, and will not run on it again. Leaves one that is
+ * reopened, holds money or waits for staff to answer whether it was paid on the old box.
+ */
+async function endEmptyBillsOfFinishedTable(tx: Transaction, billId: string): Promise<void> {
+  const rows = await tx
+    .select({ id: workingOrders.id })
+    .from(workingOrders)
+    .innerJoin(parties, eq(parties.id, workingOrders.partyId))
+    .where(
+      and(
+        sql`${parties.id} = (select closed.party_id from working_orders closed where closed.id = ${billId})`,
+        eq(parties.state, "closed"),
+        eq(workingOrders.status, "open"),
+        eq(workingOrders.beforeRestore, false),
+        notExists(
+          tx
+            .select({ id: workingOrderLines.id })
+            .from(workingOrderLines)
+            .where(eq(workingOrderLines.workingOrderId, workingOrders.id)),
+        ),
+        notExists(
+          tx
+            .select({ id: billReopenings.id })
+            .from(billReopenings)
+            .where(
+              and(
+                eq(billReopenings.workingOrderId, workingOrders.id),
+                isNull(billReopenings.closedAt),
+              ),
+            ),
+        ),
+      ),
+    );
+  const ids = rows.map(({ id }) => id);
+  const holding = await billsHoldingMoney(tx, ids);
+  const empty = ids.filter((id) => !holding.has(id));
+  if (empty.length === 0) return;
+  await tx
+    .update(workingOrders)
+    .set({ status: "abandoned" })
+    .where(inArray(workingOrders.id, empty));
+  await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, empty);
 }
 
 function closeCandidate(tx: Transaction) {
@@ -564,6 +616,12 @@ export interface CloseOfDayJobDeps extends CloseOfDayDeps {
 
 const LOOK_MS = 60_000;
 
+const ENDED: ReadonlySet<CloseOfDayOutcome["kind"]> = new Set([
+  "issued",
+  "closed_empty",
+  "reopened_closed",
+]);
+
 /**
  * Each minute, closes through `closeReopenedAtClose` the bills still reopened after the business day
  * they were reopened in ended, then issues through `issueBillAtClose` the eligible bills still open
@@ -581,6 +639,9 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
   let scannedUpTo = 0;
   let queryAgain = true;
   let queriedDayStart = 0;
+  // What was logged as left open since `leftOpenDay` began: a look may repeat each minute.
+  let leftOpenDay = 0;
+  const leftOpenLogged = new Set<string>();
 
   function applies(): boolean {
     return (
@@ -623,7 +684,10 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
             deps.db,
             async (tx) => {
               stop = stopBeforeBill(holds, signal);
-              return stop === undefined ? await finish(tx, deps, cfg, billId, rule) : null;
+              if (stop !== undefined) return null;
+              const done = await finish(tx, deps, cfg, billId, rule);
+              if (ENDED.has(done.kind)) await endEmptyBillsOfFinishedTable(tx, billId);
+              return done;
             },
             deps.log,
           );
@@ -643,9 +707,9 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
           queryAgain = true;
           continue;
         }
-        const reason = LEFT_OPEN.get(code);
-        if (reason !== undefined) {
-          deps.log("info", "close_of_day.left_open", { workingOrderId: billId, reason });
+        const left = leftOpenBy(error);
+        if (left !== undefined) {
+          logLeftOpen(left, rule);
           continue;
         }
         deps.log("warn", "close_of_day.issue_failed", { workingOrderId: billId, errorCode: code });
@@ -664,6 +728,17 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
       queryAgain = true;
       throw failures[0];
     }
+  }
+
+  function logLeftOpen(left: { workingOrderId: string; reason: string }, rule: CloseOfDayRule) {
+    if (rule.dayStartedAt.getTime() !== leftOpenDay) {
+      leftOpenDay = rule.dayStartedAt.getTime();
+      leftOpenLogged.clear();
+    }
+    const key = `${left.workingOrderId} ${left.reason}`;
+    if (leftOpenLogged.has(key)) return;
+    leftOpenLogged.add(key);
+    deps.log("info", "close_of_day.left_open", left);
   }
 
   function endUntilRelease(): void {

@@ -12,7 +12,7 @@ import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
 import { lineIdOf, REASONS } from "./testing/adjustment-venue.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
-import { cutDownOn } from "./testing/bill-discounts.js";
+import { cutDownOn, writtenAsItStood } from "./testing/bill-discounts.js";
 import {
   inTx,
   partyRevisionOf,
@@ -144,6 +144,24 @@ async function holdDish(billId: string) {
   );
 }
 
+/** Reopens the bill at the time the day close runs, so after the business day began. */
+async function reopenNextDay(billId: string) {
+  const { clock, appAt } = venue();
+  const { at } = await nextDayClose();
+  const app = appAt({ ...clock, now: () => ({ ...clock.now(), instant: at }) });
+  ok(await reopenInPlace(venue(), billId, { app, approver: settled.ADMIN_PIN() }));
+}
+
+async function cancelDish(billId: string, lineNo: number) {
+  ok(
+    await cancelItemHttp(venue().db, venue().app, venue().cookie, billId, lineNo, undefined, {
+      closeConfirmed: true,
+      reasonId: await inTx(venue(), cancelReasonId),
+      approver: settled.ADMIN_PIN(),
+    }),
+  );
+}
+
 /** A card refund of €9.50 of `paymentId` whose answer has not come back. */
 function pendingRefund(paymentId: string) {
   const { db, deviceId, cfg, operatorId, adminId } = venue();
@@ -228,14 +246,17 @@ describe("the day close on a bill left reopened", () => {
   it("closes with a discount that no longer holds as it stands", async () => {
     const { tabId } = await printedUnpaid();
     await reopen(tabId);
-    await moveToNewBill(tabId);
     const complaint = await inTx(venue(), (tx) => reasonIdOf(tx, REASONS.house));
     await cutDownOn(venue(), { reasonId: { complaint }, staffId: venue().operatorId }, tabId);
 
     await dayClose();
 
     expect(reopeningOf(tabId).how).toBe("day_close");
-    expect(await correctionsOf(tabId)).toMatchObject([{ total: -3000 }]);
+    // €50.00 off a €20.00 dish takes the whole dish and no more.
+    expect(await correctionsOf(tabId)).toMatchObject([{ total: -2000, leaves: 1000 }]);
+    expect(await writtenAsItStood(venue(), tabId)).toEqual([
+      { data: expect.objectContaining({ takes: "20.00", requestedBy: venue().operatorId }) },
+    ]);
   });
 
   it("leaves a finished table as it was", async () => {
@@ -451,6 +472,49 @@ describe("a reopened bill the day close leaves reopened", () => {
     expect(await queued()).toBe(1);
   });
 
+  it("is logged once in each business day, however often the day close looks", async () => {
+    const { tabId } = await settled.settledCardBill();
+    await reopen(tabId);
+    await holdDish(tabId);
+    // A card under way makes the day close look again each minute.
+    const other = await printedUnpaid();
+    await reopen(other.tabId);
+    await strandedPending(venue(), other.tabId, 100);
+    const { at } = await nextDayClose();
+    const job = newJob({ at });
+
+    for (let look = 0; look < 3; look++) expect(await job.pass()).toBeNull();
+    expect(job.logged).toEqual([leftOpen(tabId, "dish_not_made")]);
+
+    const nextDay = new Date(at.getTime() + 86_400_000);
+    for (let look = 0; look < 2; look++) expect(await job.pass(nextDay)).toBeNull();
+    expect(job.logged).toEqual([
+      leftOpen(tabId, "dish_not_made"),
+      leftOpen(tabId, "dish_not_made"),
+    ]);
+  });
+
+  it("is never an ordinary bill that comes to less than its advance, which fails the pass and holds the daily report", async () => {
+    const queued = await dailyReportEmails();
+    const billId = await advances.seated("Salad bowl", "Small plate");
+    await advances.advance(billId, "20.00");
+    // The till refuses to take a bill below its advance.
+    venue().db.run(sql`update working_order_lines set unit_price_gross = 1100, line_total = 1100
+      where working_order_id = ${billId} and name = 'Salad bowl'`);
+    const job = await nextDaysJob();
+
+    expect(await job.pass()).toBe("advance.exceeds_bill");
+
+    expect(job.logged).toEqual([
+      {
+        event: "close_of_day.issue_failed",
+        fields: { workingOrderId: billId, errorCode: "advance.exceeds_bill" },
+      },
+    ]);
+    expect(ownReceipts(billId)).toEqual([]);
+    expect(await queued()).toBe(0);
+  });
+
   it.each([
     [
       "added after it was paid",
@@ -536,10 +600,7 @@ describe("the day close on dishes moved off a reopened bill", () => {
 
   it("closes a bill reopened after the day began when an older bill holds its dish", async () => {
     const { tabId } = await printedUnpaid();
-    const { clock, appAt } = venue();
-    const { at } = await nextDayClose();
-    const app = appAt({ ...clock, now: () => ({ ...clock.now(), instant: at }) });
-    ok(await reopenInPlace(venue(), tabId, { app, approver: settled.ADMIN_PIN() }));
+    await reopenNextDay(tabId);
     const second = await moveToNewBill(tabId);
 
     await dayClose();
@@ -566,6 +627,124 @@ describe("the day close on dishes moved off a reopened bill", () => {
     expect(collectedAt(second)).toBe(before.closedAt);
   });
 
+  it("names the reopened bill below its advance, not the one holding its dish, as the one left open", async () => {
+    const first = await advances.seated("Salad bowl", "Small plate", "Snack");
+    await advances.advance(first, "20.00");
+    await settled.pay(first, "cash", "9.00");
+    await reopen(first);
+    const second = await moveToNewBill(first, 3);
+    await onAdvance.discount(first, "Salad bowl", "9.00");
+
+    expect(await dayClose()).toEqual([leftOpen(first, "overpaid")]);
+
+    expect(isReopened(first)).toBe(true);
+    expect(ownReceipts(second)).toEqual([]);
+  });
+
+  /** A finished table's paid €30.00 bill, reopened, its Croquettes moved to a new bill, `emptied`,
+   * and on from there with `moveOn`. */
+  async function emptiedInFinishedTable(
+    moveOn: (first: string, emptied: string) => Promise<unknown>,
+  ) {
+    const bill = await settled.settledCardBill();
+    ok(await serve(venue(), bill, bill.tabId));
+    await finishTable(venue(), bill);
+    await reopen(bill.tabId);
+    const empty = await moveToNewBill(bill.tabId);
+    await moveOn(bill.tabId, empty);
+    expect(await statusOf(venue(), empty)).toBe("open");
+    return { tabId: bill.tabId, empty };
+  }
+
+  it.each([
+    ["to a third bill", (_: string, empty: string) => moveToNewBill(empty, 1)],
+    [
+      "back",
+      async (first: string, empty: string) => {
+        // Otherwise the first bill closes by itself, unchanged, when the dish returns.
+        ok(await settled.discountDish(first, "Octopus", "9.50"));
+        await moveDish(empty, first, 1);
+      },
+    ],
+  ])(
+    "ends a bill left empty in a table already finished, its dish moved %s, leaving the table's details",
+    async (_, moveOn) => {
+      const { tabId, empty } = await emptiedInFinishedTable(moveOn);
+      const before = partyRow(tabId);
+
+      await dayClose();
+
+      expect(await statusOf(venue(), empty)).toBe("abandoned");
+      expect(ownReceipts(empty)).toEqual([]);
+      expect(partyRow(tabId)).toEqual(before);
+    },
+  );
+
+  it.each([
+    [
+      "holds money, which it settles with",
+      (empty: string) => storeCash(venue(), empty, "5.00"),
+      "settled",
+    ],
+    [
+      "waits for staff to answer a restore's question",
+      (empty: string) =>
+        venue().db.run(sql`update working_orders set before_restore = 1 where id = ${empty}`),
+      "open",
+    ],
+  ])("does not end an empty bill in a finished table that %s", async (_, setUp, status) => {
+    const { empty } = await emptiedInFinishedTable((__, from) => moveToNewBill(from, 1));
+    await setUp(empty);
+
+    await dayClose();
+
+    expect(await statusOf(venue(), empty)).toBe(status);
+  });
+
+  it("does not end an emptied bill in a finished table that was reopened after the day began", async () => {
+    const party = await seatedWith(venue(), "Octopus", "Croquettes");
+    const other = await moveToNewBill(party.tabId);
+    ok(await serve(venue(), party, party.tabId));
+    ok(await serve(venue(), party, other));
+    // Free, so once emptied it holds no money either.
+    ok(await settled.discountDish(party.tabId, "Octopus", "20.00"));
+    expect(billOf(party.tabId).status).toBe("settled");
+    await settled.pay(other, "cash", "10.00");
+    await finishTable(venue(), party);
+    await reopen(other);
+    await reopenNextDay(party.tabId);
+    // The bill its dish went to is not issued, which would close this one first.
+    const elsewhere = await emptied(party.tabId);
+    venue().db.run(sql`update working_orders set before_restore = 1 where id = ${elsewhere}`);
+
+    await dayClose();
+
+    expect(reopeningOf(other).how).toBe("day_close");
+    expect(isReopened(party.tabId)).toBe(true);
+    expect(await statusOf(venue(), party.tabId)).toBe("open");
+  });
+
+  it("issues an unpaid bill in a finished table that still holds a dish", async () => {
+    const { tabId, empty: second } = await emptiedInFinishedTable(() => Promise.resolve());
+
+    await dayClose();
+
+    expect(reopeningOf(tabId).how).toBe("day_close");
+    expect(ownReceipts(second)).toEqual([{ total: 1000, source: "business_day_close" }]);
+  });
+
+  it("leaves an empty bill of a table still open", async () => {
+    const { tabId } = await printedUnpaid();
+    await reopen(tabId);
+    const empty = await moveToNewBill(tabId);
+    await moveDish(empty, tabId, 1);
+
+    await dayClose();
+
+    expect(reopeningOf(tabId).how).toBe("day_close");
+    expect(await statusOf(venue(), empty)).toBe("open");
+  });
+
   it.each([
     [
       "a card payment on the reopened bill is under way",
@@ -576,15 +755,12 @@ describe("the day close on dishes moved off a reopened bill", () => {
       "a restore marked the reopened bill",
       (tabId: string) =>
         venue().db.run(sql`update working_orders set before_restore = 1 where id = ${tabId}`),
-      (_: string, second: string) => [leftOpen(second, "copied_bill_unanswered")],
+      (tabId: string) => [leftOpen(tabId, "copied_bill_unanswered")],
     ],
     [
       "the reopened bill holds a dish the kitchen was never asked to make",
       (tabId: string) => holdDish(tabId),
-      (tabId: string, second: string) => [
-        leftOpen(tabId, "dish_not_made"),
-        leftOpen(second, "dish_not_made"),
-      ],
+      (tabId: string) => [leftOpen(tabId, "dish_not_made")],
     ],
   ])("closes neither while %s", async (_, stop, expected) => {
     const { tabId } = await printedUnpaid();
@@ -593,7 +769,7 @@ describe("the day close on dishes moved off a reopened bill", () => {
     await stop(tabId);
     const before = everythingFiled();
 
-    expect(await dayClose()).toEqual(expected(tabId, second));
+    expect(await dayClose()).toEqual(expected(tabId));
 
     expect(everythingFiled()).toEqual(before);
     expect(await statusOf(venue(), tabId)).toBe("open");
@@ -684,16 +860,6 @@ describe("the reports of a bill the day close closes", () => {
     );
   }
 
-  async function cancelCroquettes(billId: string) {
-    ok(
-      await cancelItemHttp(venue().db, venue().app, venue().cookie, billId, 2, undefined, {
-        closeConfirmed: true,
-        reasonId: await inTx(venue(), cancelReasonId),
-        approver: settled.ADMIN_PIN(),
-      }),
-    );
-  }
-
   /** Reopens the bill and takes the Croquettes' whole price off, which leaves the dish sold. */
   async function croquettesGivenFree(billId: string) {
     await reopen(billId);
@@ -711,7 +877,7 @@ describe("the reports of a bill the day close closes", () => {
       "with a dish cancelled",
       async (billId) => {
         await reopen(billId);
-        await cancelCroquettes(billId);
+        await cancelDish(billId, 2);
       },
       1,
       { "today: gross": 20, "today: Octopus sold": 1 },

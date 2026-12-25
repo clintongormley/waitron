@@ -20,11 +20,12 @@ export function newDayCloseJob(
   }: { at: Date; emailing?: boolean; holding?: () => boolean },
 ) {
   const logged: Logged[] = [];
+  let instant = at;
   const job = closeOfDayJob({
     admission: testTradingAdmission(),
     db,
     backend: gateSeatOnStartClock(backend, holding),
-    clock: { ...clock, now: () => ({ ...clock.now(), instant: at }) },
+    clock: { ...clock, now: () => ({ ...clock.now(), instant }) },
     cfg,
     log: (_level, event, fields) => void logged.push({ event, fields: fields ?? {} }),
     selling: { mode: () => "primary", role: () => "primary", fenced: () => false },
@@ -35,10 +36,11 @@ export function newDayCloseJob(
   });
   return {
     logged,
-    /** One pass; the code of the failure it ends with, or null. */
-    pass: async (): Promise<string | null> => {
+    /** One pass, from now on at `when`; the code of the failure it ends with, or null. */
+    pass: async (when: Date = instant): Promise<string | null> => {
+      instant = when;
       try {
-        await job.pass({ now: at, signal: new AbortController().signal });
+        await job.pass({ now: instant, signal: new AbortController().signal });
         return null;
       } catch (error) {
         if (!isAppError(error)) throw error;
