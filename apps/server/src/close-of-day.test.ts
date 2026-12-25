@@ -14,6 +14,7 @@ import {
   billPayments,
   invoiceDeliveries,
   invoiceSeries,
+  menuItems,
   parties,
   printers,
   printJobs,
@@ -35,7 +36,7 @@ import { insertA4Printer } from "@waitron/db/testing/printers.js";
 import { seedNode } from "@waitron/db/testing/seed.js";
 import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import { AppError, businessDayAt, businessDayBounds } from "@waitron/shared";
-import { createDepartment, createServiceZone } from "@waitron/venue-service";
+import { createDepartment, createServiceZone, setRoutingCell } from "@waitron/venue-service";
 // Imported before anything that reaches till-sale.js: entered first, close-of-day.js binds to the
 // mocked till-sale.js below rather than to the original still loading inside the mock factory.
 import { closeOfDayConfig, issueBillAtClose, type CloseOfDayRule } from "./close-of-day.js";
@@ -1209,8 +1210,8 @@ describe("issueBillAtClose", () => {
       expect(await statusOf(venue, id)).toBe("settled");
     });
 
-    it("is issued once at 0.00 when it is a free table bill moved to the Counter", async () => {
-      const { tabId, partyId } = await seatedWith(venue, "Tarta");
+    async function freeTableBillMovedToCounter(name: string): Promise<string> {
+      const { tabId, partyId } = await seatedWith(venue, name);
       await seedGivenAwayLine(venue, tabId, 1);
       const path = `/api/bills/${tabId}/move`;
       const body = await observedBillActionBody(venue.db, path, {
@@ -1222,6 +1223,11 @@ describe("issueBillAtClose", () => {
       const moved = await send(venue.app, venue.cookie, "POST", path, body);
       expect(moved.status, JSON.stringify(moved.json)).toBe(200);
       expect(await statusOf(venue, tabId)).toBe("open");
+      return tabId;
+    }
+
+    it("is issued once at 0.00 when it is a free table bill moved to the Counter", async () => {
+      const tabId = await freeTableBillMovedToCounter("Tarta");
 
       expect(await close(tabId)).toMatchObject({ kind: "issued" });
       expect(await close(tabId)).toEqual({ kind: "not_due" });
@@ -1229,6 +1235,26 @@ describe("issueBillAtClose", () => {
       expect(filedOf(venue, tabId)).toMatchObject([{ total: 0, tendered: 0 }]);
       expect(await statusOf(venue, tabId)).toBe("settled");
       expect(collectedAt(venue, tabId)).not.toBeNull();
+    });
+
+    it("is issued once at 0.00 when its only dish was sent at a table and no station makes it", async () => {
+      await inTx(venue, async (tx) => {
+        const [item] = await tx
+          .select({ productId: menuItems.productId })
+          .from(menuItems)
+          .where(eq(menuItems.id, venue.offerFor("Small beer")));
+        const row = { kind: "product", productId: item!.productId! } as const;
+        await setRoutingCell(tx, { row, zoneId: null }, { kind: "no_preparation" });
+      });
+      const items = countOf(ticketItems);
+      const tabId = await freeTableBillMovedToCounter("Small beer");
+      expect(countOf(ticketItems)).toBe(items);
+
+      expect(await close(tabId)).toMatchObject({ kind: "issued" });
+      expect(await close(tabId)).toEqual({ kind: "not_due" });
+
+      expect(filedOf(venue, tabId)).toMatchObject([{ total: 0, tendered: 0 }]);
+      expect(await statusOf(venue, tabId)).toBe("settled");
     });
 
     it("leaves the Counter's waiting list at 0.00 when it is issued", async () => {

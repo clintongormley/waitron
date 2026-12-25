@@ -152,6 +152,7 @@ export async function issueBillAtClose(
       bill.partyId === null &&
       bill.status !== "placed" &&
       !bill.kitchenTicketed &&
+      bill.sentLines === 0 &&
       settlingPayments(paid).length === 0 &&
       compareDecimal(advancesTakenOff(advances, billId), ZERO) === 0;
     if ((counterOwes || unsentHoldsNothing || bill.lines === 0) && standing !== "overpaid")
@@ -307,7 +308,21 @@ function closeCandidate(tx: Transaction) {
       // A Counter order sent from the Counter, or sent at a table and then moved there.
       and(
         isNull(workingOrders.partyId),
-        or(eq(workingOrders.status, "placed"), eq(workingOrders.kitchenTicketed, true)),
+        or(
+          eq(workingOrders.status, "placed"),
+          eq(workingOrders.kitchenTicketed, true),
+          exists(
+            tx
+              .select({ id: workingOrderLines.id })
+              .from(workingOrderLines)
+              .where(
+                and(
+                  eq(workingOrderLines.workingOrderId, workingOrders.id),
+                  isNotNull(workingOrderLines.sentAt),
+                ),
+              ),
+          ),
+        ),
       ),
     ),
   );
@@ -327,6 +342,7 @@ async function readCloseableBill(tx: Transaction, billId: string) {
         and ${billPayments.requestedBy} is not null
         order by ${billPayments.receivedAt} desc, rowid desc limit 1))`,
       lines: count(workingOrderLines.id),
+      sentLines: count(workingOrderLines.sentAt),
     })
     .from(workingOrders)
     .leftJoin(parties, eq(parties.id, workingOrders.partyId))
@@ -338,6 +354,7 @@ async function readCloseableBill(tx: Transaction, billId: string) {
     status: bill.status,
     partyId: bill.partyId,
     lines: bill.lines,
+    sentLines: bill.sentLines,
     kitchenTicketed: bill.kitchenTicketed,
     openedBy: bill.openedBy,
     openedAt: bill.openedAt,
