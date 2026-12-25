@@ -111,14 +111,11 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
         query.q === "" || query.type === "overpaid"
           ? undefined
           : await deps.customerSearch?.find(query.q);
-      const result = await deps.db.withReadTransaction(async (tx) =>
-        readFindTransactions(
-          tx,
-          query,
-          await orderZoneCondition(tx, session.device.deviceProfileId),
-          hits && (await salesFound(tx, hits, query.q)),
-        ),
-      );
+      const result = await deps.db.withReadTransaction(async (tx) => {
+        const inZones = await orderZoneCondition(tx, session.device.deviceProfileId);
+        const found = hits && (await salesFound(tx, hits, query.q, inZones));
+        return readFindTransactions(tx, query, inZones, found);
+      });
       return c.json(result);
     }),
   );

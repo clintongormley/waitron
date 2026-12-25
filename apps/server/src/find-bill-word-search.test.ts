@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { bookings } from "@waitron/bookings";
@@ -15,6 +15,7 @@ import {
 import { correctionReasonFor, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { setProfileServiceAccess } from "@waitron/venue-service";
+import { salesFound } from "./find-bill-word-search.js";
 import type { TransactionRow, TransactionsPage } from "./find-bill-types.js";
 import type { Logger } from "./logger.js";
 import { VENUE_SERVICE } from "./modules.js";
@@ -32,6 +33,8 @@ import {
   provisionOrderVenue,
   type OrderVenue,
 } from "./testing/order-venue.js";
+import { seedReturnedSale } from "./testing/returned-sale.js";
+import { orderZoneCondition } from "./zone-access.js";
 
 const suite = useVenueDb({ ...CUSTOMER_SEARCH_VENUE, timeoutMs: 60_000 });
 let venue: OrderVenue;
@@ -220,6 +223,70 @@ describe("with the list ready", () => {
       expect(idsOf(page), q).toEqual([`sale:${seen.saleId}`]);
       expect(page.total, q).toBe(1);
     }
+  });
+
+  it("reads no sale of an order the device may not see", async () => {
+    const hidden = await receipt({ zoneId: venue.zoneId, orderNumber: 1187, label: "Marta" });
+    const seen = await receipt({ label: "Marta 1187" });
+    const { held } = await tillWithList();
+    const read = async () => {
+      const hits = (await held.hits("1187"))!;
+      expect(hits.orderNumber).toEqual([hidden.orderId]);
+      return inTx(venue, async (tx) => {
+        const [device] = await tx.select().from(devices).where(eq(devices.id, venue.deviceId));
+        const inZones = await orderZoneCondition(tx, device!.deviceProfileId);
+        const { all, exact } = await salesFound(tx, hits, "1187", inZones);
+        const { rows } = await tx.execute<{ value: string }>(sql`select value from ${all}`);
+        return { all: rows.map(({ value }) => value).sort(), exact };
+      });
+    };
+    expect(await read()).toEqual({
+      all: [hidden.saleId, seen.saleId].sort(),
+      exact: [hidden.saleId],
+    });
+    await onlyCounter();
+    expect(await read()).toEqual({ all: [seen.saleId], exact: [] });
+  });
+
+  it("still finds, on a device limited to some zones, a sale that belongs to no order", async () => {
+    const id = await sale({ invoiceNumber: 2299 });
+    const { search } = await tillWithList();
+    await onlyCounter();
+    expect(idsOf(await search("2299"))).toEqual([`sale:${id}`]);
+  });
+
+  it("still finds the sale the other box returned for a bill in a zone the device may not see", async () => {
+    const hidden = await receipt({ zoneId: venue.zoneId, label: "Marta" });
+    const returned = await inTx(venue, (tx) =>
+      seedReturnedSale(tx, {
+        billId: hidden.orderId,
+        nodeId: venue.cfg.nodeId,
+        templateSaleId: hidden.saleId,
+      }),
+    );
+    const { search } = await tillWithList();
+    expect((await search("marta")).total).toBe(2);
+    await onlyCounter();
+    expect(idsOf(await search("marta"))).toEqual([`sale:${returned}`]);
+  });
+
+  it("still finds a visible bill by the guest of a hidden one merged into it or reopened as it", async () => {
+    const hidden = { zoneId: venue.zoneId };
+    const [into, merged] = [await receipt(), await receipt(hidden)];
+    const [old, reopened] = [await receipt(hidden), await receipt()];
+    await guest(merged.orderId, "Marta Ruiz");
+    await guest(old.orderId, "Marta Vega");
+    await inTx(venue, async (tx) => {
+      const change = (id: string, values: Partial<typeof workingOrders.$inferInsert>) =>
+        tx.update(workingOrders).set(values).where(eq(workingOrders.id, id));
+      await change(merged.orderId, { status: "abandoned", mergedIntoBillId: into.orderId });
+      await change(old.orderId, { status: "placed" });
+      await change(reopened.orderId, { reopenedFrom: old.orderId });
+    });
+    const { search } = await tillWithList();
+    await onlyCounter();
+    expect(idsOf(await search("ruiz"))).toEqual([`sale:${into.saleId}`]);
+    expect(idsOf(await search("vega"))).toEqual([`sale:${reopened.saleId}`]);
   });
 
   it("1187 lists order 1187 first, though newer phones and invoices contain it", async () => {
