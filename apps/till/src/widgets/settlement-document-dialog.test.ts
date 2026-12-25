@@ -403,6 +403,54 @@ it.each([
   },
 );
 
+it.each([
+  ["may have arrived", "F2", "unknown", "reprint"],
+  ["failed", "F2", "failed", "print-receipt"],
+] as const)(
+  "with nothing printed and an email that %s, an %s offers its next paper",
+  async (_, invoiceType, status, offered) => {
+    const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
+    const email = {
+      id: "email-original",
+      medium: "email" as const,
+      designation: "original" as const,
+      status,
+      failureCode: null,
+      requestedAt: "2026-11-11T12:00:00.000Z",
+      at: "2026-11-11T12:01:00.000Z",
+      personId: "p1",
+      printerHold: null,
+      lateSuccess: false,
+    };
+    const { el } = await mountWidget<TillSettlementDocumentDialog>(
+      "till-settlement-document-dialog",
+      {
+        result: { ...invoiceOf("30.00"), invoiceType },
+        invoicePrintersEnabled: true,
+        originalReceiptAvailable: true,
+        originalReceiptPrint: { status: "not_queued" },
+        receiptEquipment: roleOf("receipt", bar, [bar]),
+        deliveries: {
+          current: email,
+          history: [email],
+          originalCompleted: false,
+          originalPrinterId: null,
+          actions: { print: null, receiptInstead: null, retryOriginal: null, email: null },
+        },
+      },
+    );
+    const root = el.shadowRoot!;
+    const controls = [
+      ...root.querySelectorAll<HTMLElement>("[data-test=print-receipt], [data-test=reprint]"),
+    ];
+    expect(controls.map((control) => control.dataset.test)).toEqual([offered]);
+    const heard = vi.fn();
+    el.addEventListener(offered, heard);
+    controls[0]!.click();
+    expect(heard).toHaveBeenCalledOnce();
+  },
+);
+
 it("waits for an F2 email original before offering a paper copy", async () => {
   const bar = equipmentItem("bar", "Bar", { kind: "receipt" });
   const attempt = {

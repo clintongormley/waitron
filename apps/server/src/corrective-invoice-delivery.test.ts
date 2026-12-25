@@ -336,6 +336,35 @@ describe("a corrective full invoice (R1) and a replacement (R4) are delivered as
     );
   });
 
+  it.each([
+    ["R1", filedR1],
+    ["R4", filedR4],
+  ] as const)("prints the original of an %s whose email ended unknown", async (_, filed) => {
+    const saleId = await filed();
+    const email = await inTx(venue, (tx) =>
+      reserveInvoiceDelivery(tx, saleId, {
+        requestKey: randomUUID(),
+        personId: venue.adminId,
+        medium: "email",
+        recipient: "accounts@harbour.example",
+      }),
+    );
+    await venue.db
+      .update(invoiceDeliveries)
+      .set({ status: "unknown" })
+      .where(eq(invoiceDeliveries.id, email.id));
+    const made = await inTx(venue, async (tx) =>
+      enqueueOriginalReceipt(
+        tx,
+        venue.cfg,
+        await readTransactionReceipt(venue.backend, tx, venue.cfg, saleId),
+        saleId,
+        { personId: venue.adminId },
+      ),
+    );
+    expect(made).toMatchObject({ receiptCopy: false });
+  });
+
   it("files the R1 with no department of its own, so its email contact comes from the invoice it corrects", async () => {
     const r1 = await filedR1();
     const [row] = await venue.db

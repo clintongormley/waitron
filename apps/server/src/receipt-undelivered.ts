@@ -1,11 +1,11 @@
 import { emailDeductedPayer } from "./bill-payment-customer.js";
-import { and, eq, gte, inArray, isNotNull, or } from "drizzle-orm";
+import { and, eq, gte, inArray, isNotNull, not, or, type SQL } from "drizzle-orm";
 import { billAdvances, invoiceDeliveries, printJobs, sales, type Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { MAX_DELIVERY_ATTEMPTS } from "@waitron/printing";
 import { recordUnsentInvoiceDelivery } from "./invoice-delivery.js";
 import { readReceiptEmailDeliveries } from "./invoice-delivery-status.js";
-import { deliversAsFullInvoice } from "./invoice-selection.js";
+import { deliversAsFullInvoice, deliversAsFullInvoiceSql } from "./invoice-selection.js";
 import { optionalDocument } from "./optional-document.js";
 import { neitherVoidedNorReissued, UNDELIVERED_KEY } from "./owed-receipts.js";
 import { deviceMayPrintReceipts, printerLookup, type PrinterLookup } from "./receipt-print.js";
@@ -116,24 +116,6 @@ export async function deliverDepartureReceipt(
   else if (delivered === undefined) await recordReceiptUndelivered(tx, saleId, personId);
 }
 
-/** Whether an original email of the sale ended unknown, with no other under way. */
-export async function receiptEmailUnknown(tx: Transaction, saleId: string): Promise<boolean> {
-  const rows = await tx
-    .select({ status: invoiceDeliveries.status })
-    .from(invoiceDeliveries)
-    .where(
-      and(
-        eq(invoiceDeliveries.saleId, saleId),
-        eq(invoiceDeliveries.medium, "email"),
-        eq(invoiceDeliveries.designation, "original"),
-      ),
-    );
-  const statuses = rows.map(({ status }) => status);
-  return (
-    statuses.includes("unknown") && !statuses.includes("queued") && !statuses.includes("sending")
-  );
-}
-
 async function deliveryStatuses(tx: Transaction, saleId: string) {
   const rows = await tx
     .select({ status: invoiceDeliveries.status })
@@ -154,7 +136,7 @@ export async function recordRestoredAdvance(tx: Transaction, paymentId: string, 
     .from(billAdvances)
     .where(eq(billAdvances.billPaymentId, paymentId));
   if (!advance) return;
-  if (await owesUndeliveredAdvance(tx, advance.id)) return advance.id;
+  if (await owesRecordedAdvance(tx, advance.id)) return advance.id;
   const delivery = await readReceiptEmailDeliveries(tx, advance.id, { emailAvailable: false });
   if (delivery.current) return;
   await recordUnsentInvoiceDelivery(tx, advance.id, {
@@ -166,37 +148,62 @@ export async function recordRestoredAdvance(tx: Transaction, paymentId: string, 
   return advance.id;
 }
 
-/** Whether sale `id` is the receipt or invoice of a bill payment, or of a booking payment a bill has
- * taken off, that was recorded as not delivered, whatever became of it since. */
-export async function isUndeliveredAdvance(tx: Transaction, id: string): Promise<boolean> {
-  const [marked] = await tx
+async function advanceHasDelivery(tx: Transaction, id: string, matching: SQL): Promise<boolean> {
+  const [delivery] = await tx
     .select({ id: invoiceDeliveries.id })
     .from(invoiceDeliveries)
     .innerJoin(billAdvances, eq(billAdvances.advanceSaleId, invoiceDeliveries.saleId))
-    .where(
+    .innerJoin(sales, eq(sales.id, invoiceDeliveries.saleId))
+    .where(and(eq(invoiceDeliveries.saleId, id), matching))
+    .limit(1);
+  return delivery !== undefined;
+}
+
+const recordedUndelivered = (id: string) =>
+  inArray(invoiceDeliveries.requestKey, [restoredAdvanceKey(id), `${UNDELIVERED_KEY}${id}`]);
+
+/** Whether sale `id` is the receipt or invoice of a bill payment, or of a booking payment a bill has
+ * taken off, that was recorded as not delivered, or such a receipt, not a full invoice, whose
+ * original's email failed or ended unknown, whatever became of it since. */
+export async function isUndeliveredAdvance(tx: Transaction, id: string): Promise<boolean> {
+  return advanceHasDelivery(
+    tx,
+    id,
+    or(
+      recordedUndelivered(id),
       and(
-        eq(invoiceDeliveries.saleId, id),
-        inArray(invoiceDeliveries.requestKey, [restoredAdvanceKey(id), `${UNDELIVERED_KEY}${id}`]),
+        not(deliversAsFullInvoiceSql()),
+        eq(invoiceDeliveries.medium, "email"),
+        eq(invoiceDeliveries.designation, "original"),
+        inArray(invoiceDeliveries.status, ["failed", "unknown"]),
       ),
-    );
-  return !!marked;
+    )!,
+  );
 }
 
 /** {@link isUndeliveredAdvance}, while its original has not gone out and
  * {@link neitherVoidedNorReissued} keeps it. */
 export async function owesUndeliveredAdvance(tx: Transaction, id: string): Promise<boolean> {
-  if (!(await standsUndelivered(tx, id))) return false;
-  const delivery = await readReceiptEmailDeliveries(tx, id, { emailAvailable: false });
-  return !delivery.originalCompleted;
+  return (await isUndeliveredAdvance(tx, id)) && (await originalOwed(tx, id));
 }
 
-async function standsUndelivered(tx: Transaction, id: string): Promise<boolean> {
-  if (!(await isUndeliveredAdvance(tx, id))) return false;
-  const [stands] = await tx
+/** {@link owesUndeliveredAdvance}, only for one recorded as not delivered: a failed or unknown email
+ * alone does not count. */
+export async function owesRecordedAdvance(tx: Transaction, id: string): Promise<boolean> {
+  return (await advanceHasDelivery(tx, id, recordedUndelivered(id))) && originalOwed(tx, id);
+}
+
+async function originalOwed(tx: Transaction, id: string): Promise<boolean> {
+  if (!(await stands(tx, id))) return false;
+  return !(await readReceiptEmailDeliveries(tx, id, { emailAvailable: false })).originalCompleted;
+}
+
+async function stands(tx: Transaction, id: string): Promise<boolean> {
+  const [sale] = await tx
     .select({ id: sales.id })
     .from(sales)
     .where(and(eq(sales.id, id), neitherVoidedNorReissued(tx, sales.id)));
-  return stands !== undefined;
+  return sale !== undefined;
 }
 
 /**
@@ -244,5 +251,6 @@ async function printGaveUp(tx: Transaction, saleId: string): Promise<boolean> {
 
 /** Whether Find a bill shows how `id`, a document that is not a full invoice, went out. */
 export async function deliveryTracked(tx: Transaction, id: string): Promise<boolean> {
-  return (await standsUndelivered(tx, id)) || (await listedCorrection(tx, id)) !== null;
+  if ((await isUndeliveredAdvance(tx, id)) && (await stands(tx, id))) return true;
+  return (await listedCorrection(tx, id)) !== null;
 }

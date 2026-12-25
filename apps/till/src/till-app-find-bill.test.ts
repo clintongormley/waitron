@@ -1675,6 +1675,44 @@ describe("A737 Find a bill page", () => {
     expect(currentApi.collectOrder).not.toHaveBeenCalled();
     expect(currentApi.recordSale).not.toHaveBeenCalled();
   });
+  it.each([
+    ["may have arrived", "unknown", true],
+    ["failed", "failed", false],
+  ] as const)(
+    "prints a bill's receipt whose email %s, with nothing printed yet, as a copy: %s, %s",
+    async (_, status, copy) => {
+      const email = { ...refusedEmail, status };
+      const { el, view } = await open({
+        getTransactionReceipt: vi.fn().mockResolvedValue({ ...saleResult, invoiceType: "F2" }),
+        getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "not_queued" }),
+        getReceiptEmailDeliveries: vi
+          .fn()
+          .mockResolvedValue({ ...emailDeliveryStatus, current: email, history: [email] }),
+        getDeviceEquipment: vi.fn().mockResolvedValue(receiptPrinterEquipment()),
+        reprintTransaction: vi.fn().mockResolvedValue(undefined),
+      });
+      emit(view, "find-transaction-open", {
+        row: transactionRow({ saleId: "sale-9", workingOrderId: "wo-filed" }),
+      });
+      await vi.waitFor(() =>
+        expect(ticket(el)?.deliveries?.current).toMatchObject({ medium: "email", status }),
+      );
+      await vi.waitFor(() =>
+        expect(ticket(el)!.originalReceiptPrint).toEqual({ status: "not_queued" }),
+      );
+      await printAgain(el);
+      if (copy) {
+        await vi.waitFor(() => expect(currentApi.reprintTransaction).toHaveBeenCalledOnce());
+        expect(vi.mocked(currentApi.reprintTransaction).mock.calls[0]![0]).toBe("sale-9");
+        expect(currentApi.printReceipt).not.toHaveBeenCalled();
+      } else {
+        await vi.waitFor(() =>
+          expect(currentApi.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-filed"),
+        );
+        expect(currentApi.reprintTransaction).not.toHaveBeenCalled();
+      }
+    },
+  );
   it("Back returns keyboard focus to More", async () => {
     const { el, view } = await open({}, false);
     await userEvent.click(

@@ -16,13 +16,13 @@ import {
 import { resolveSnapshotText } from "@waitron/shared";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import {
-  copyAfterEmail,
   deliversAsFullInvoice,
   failedPrintSuperseded,
   isCorrectiveFullInvoice,
   deliveryWords,
   invoicePrintDestination,
   originalEmailEnded,
+  receiptEmailUnknown,
 } from "./ticket-delivery.js";
 import { billBalanceStyles } from "../widgets/bill-pay-dialog-styles.js";
 import { tillTicketViewStyles } from "./till-ticket-view-styles.js";
@@ -177,7 +177,7 @@ export class TillTicketView extends LitElement {
     if (!deliversAsFullInvoice(this.result)) {
       const attempt = this.deliveries?.current?.status;
       if (attempt === "queued" || attempt === "sending") return null;
-      if (this.deliveries?.originalCompleted || copyAfterEmail(this)) return "duplicate";
+      if (this.deliveries?.originalCompleted || receiptEmailUnknown(this)) return "duplicate";
       if (this.historical && !this.historicalDelivery) return "duplicate";
       if (this.originalReceiptReadFailed) return null;
       const status = this.originalReceiptPrint?.status;

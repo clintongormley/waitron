@@ -573,7 +573,6 @@ async function enrollExplicitInvoiceReceipt(
 /**
  * The audited manual drawer open: a `drawer_opens('manual')` row with no sale, and a kick-only job.
  * The caller has already resolved the printer.
- *
  */
 export async function enqueueManualDrawerOpen(
   tx: Transaction,
@@ -868,7 +867,8 @@ export async function enqueueOriginalReceipt(
       .where(and(eq(invoiceDeliveries.saleId, saleId), eq(invoiceDeliveries.medium, "email")));
     if (emails.some((email) => email.status === "queued" || email.status === "sending"))
       throw new AppError("invoice_delivery.active", {});
-    duplicate = emails.some((email) => email.designation === "original" && email.status === "sent");
+    const arrived = printsAsFullInvoice(ticket.invoiceType) ? ["sent"] : ["sent", "unknown"];
+    duplicate = emails.some((e) => e.designation === "original" && arrived.includes(e.status));
   }
   const resolved = await resolvePrinterAndReceipt(
     tx,

@@ -42,8 +42,8 @@ import {
   deliveryTracked,
   isUndeliveredAdvance,
   listedCorrection,
+  owesRecordedAdvance,
   owesUndeliveredAdvance,
-  receiptEmailUnknown,
 } from "./receipt-undelivered.js";
 import { canEmailInvoice } from "./invoice-email-contact.js";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
@@ -496,11 +496,10 @@ export function mountTransactionReceiptApi(
           if (!duplicate) return;
           copy = job;
         } else if (
-          (ticket.invoiceType === "F1" || !(await receiptEmailUnknown(tx, id))) &&
-          (ticket.corrects?.replacement === true ||
-            (await owesUndeliveredAdvance(tx, id)) ||
-            (await owesFirstPaper(tx, id)) ||
-            (await owesInvoiceMadeFromReceipt(tx, id)))
+          ticket.corrects?.replacement === true ||
+          (await owesRecordedAdvance(tx, id)) ||
+          (await owesFirstPaper(tx, id)) ||
+          (await owesInvoiceMadeFromReceipt(tx, id))
         ) {
           const original = await enqueueOriginalReceipt(tx, cfg, ticket, id, {
             printers: async () => printer,

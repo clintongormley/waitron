@@ -55,24 +55,15 @@ interface TicketOriginal {
   deliveries?: InvoiceDeliveryStatus | null;
 }
 
-/** Whether an original email of the ticket ended unknown. A full invoice still prints its original
- * after one, so it never counts there. */
-function receiptEmailUnknown({ result, deliveries }: TicketOriginal): boolean {
+/** Whether an original email of the ticket may have arrived, so that the box prints only a copy. A
+ * full invoice still prints its original after one, so it never counts there. */
+export function receiptEmailUnknown({ result, deliveries }: TicketOriginal): boolean {
   return (
     !deliversAsFullInvoice(result) &&
     deliveries?.history.some(
       ({ medium, designation, status }) =>
         medium === "email" && designation === "original" && status === "unknown",
     ) === true
-  );
-}
-
-/** Whether the box prints only a copy because the original's email may have arrived: from Find a
- * bill's own delivery, or once the original's print failed. */
-export function copyAfterEmail(ticket: TicketOriginal & { receiptCopiesOnly: boolean }): boolean {
-  return (
-    (ticket.receiptCopiesOnly || ticket.originalReceiptPrint?.status === "failed") &&
-    receiptEmailUnknown(ticket)
   );
 }
 
