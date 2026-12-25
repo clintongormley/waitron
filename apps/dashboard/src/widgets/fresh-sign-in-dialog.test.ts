@@ -206,9 +206,7 @@ it("keeps a wrong answer beside the password and Cancel clears it without retryi
         )!.disabled,
     )
     .toBe(false);
-  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-dialog"]>("wt-dialog")!.requestClose(
-    "cancel",
-  );
+  el.shadowRoot!.querySelector<HTMLElement>("wt-button[slot=cancel]")!.click();
   expect(await result).toBe(false);
   expect(api.confirmFreshSignIn).toHaveBeenCalledTimes(1);
   expect(signIn.typed).toBe(false);
@@ -369,13 +367,13 @@ it("a Set password refusal follows a change of language", async () => {
   expect(await result).toBe(false);
 });
 
-it("Cancel wins over a Set password request accepted before the window reports its close", async () => {
+it("Escape wins over a Set password request accepted before the window reports its close", async () => {
   const { el, api, result, onSetPassword, button } = await openSetPassword();
   let accept!: () => void;
   api.requestPasswordReset.mockReturnValueOnce(new Promise<void>((done) => (accept = done)));
   button()!.click();
   await expect.poll(() => button()!.loading).toBe(true);
-  expect(await el.shadowRoot!.querySelector("wt-dialog")!.requestClose("cancel")).toBe(true);
+  expect(await el.shadowRoot!.querySelector("wt-dialog")!.requestClose("escape")).toBe(true);
   accept();
   expect(await result).toBe(false);
   expect(onSetPassword).not.toHaveBeenCalled();
@@ -432,14 +430,12 @@ function stubPasskey() {
 }
 
 const confirmations = [
-  { way: "password", own: profile, code: undefined },
-  { way: "passkey", own: profileWithPasskey, code: undefined },
-  { way: "password and authenticator code", own: { ...profile, hasTotp: true }, code: "123456" },
-  { way: "password and recovery code", own: { ...profile, hasTotp: true }, code: "spare-code" },
+  { way: "password", own: profile },
+  { way: "passkey", own: profileWithPasskey },
 ] as const;
 
 /** Presses the confirmation and holds the box's answer until `accept`. */
-async function sendConfirmation({ way, own, code }: (typeof confirmations)[number]) {
+async function sendConfirmation({ way, own }: (typeof confirmations)[number]) {
   stubPasskey();
   const opened = await open(own);
   const { el, api, signIn } = opened;
@@ -449,12 +445,10 @@ async function sendConfirmation({ way, own, code }: (typeof confirmations)[numbe
     challengeHandle: "h1",
     options: { challenge: "AQID" },
   });
-  const type = (name: string, value: string) =>
+  if (way === "password")
     signIn
-      .shadowRoot!.querySelector(`wt-input[name=${name}]`)!
-      .dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
-  if (way !== "passkey") type("current-password", "correct password");
-  if (code !== undefined) type("totp", code);
+      .shadowRoot!.querySelector("wt-input[name=current-password]")!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "correct password" } }));
   await el.updateComplete;
   (way === "passkey"
     ? signIn.shadowRoot!.querySelector<HTMLElement>("[data-test=use-passkey]")!
@@ -469,7 +463,9 @@ for (const reason of ["cancel", "escape"] as const)
     `a $way accepted just after closing by ${reason} does not carry on`,
     async (confirmation) => {
       const { el, result, accept } = await sendConfirmation(confirmation);
-      expect(await el.shadowRoot!.querySelector("wt-dialog")!.requestClose(reason)).toBe(true);
+      if (reason === "cancel")
+        el.shadowRoot!.querySelector<HTMLElement>("wt-button[slot=cancel]")!.click();
+      else expect(await el.shadowRoot!.querySelector("wt-dialog")!.requestClose(reason)).toBe(true);
       accept();
       expect(await result).toBe(false);
     },

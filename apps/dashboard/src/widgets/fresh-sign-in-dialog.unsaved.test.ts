@@ -102,3 +102,28 @@ it.each([
     expect(await result).toBe(carriesOn);
   },
 );
+
+it("Cancel closes the window while another leave is in progress", async () => {
+  let accept!: () => void;
+  const confirmFreshSignIn = vi.fn(() => new Promise<void>((done) => (accept = done)));
+  const { app, host, result, dialog, signIn } = await typeProof(confirmFreshSignIn);
+  let release!: () => void;
+  const held = new Promise<void>((done) => (release = done));
+  const otherLeave = app.leave.coordinator.request({
+    scopes: [],
+    reason: "navigation",
+    proceed: () => held,
+  });
+  try {
+    await userEvent.keyboard("{Enter}");
+    await expect.poll(() => confirmFreshSignIn.mock.calls.length).toBe(1);
+    await userEvent.click(host.shadowRoot!.querySelector("wt-button[slot=cancel]")!);
+    accept();
+    expect(await result).toBe(false);
+    expect(dialog.open).toBe(false);
+    expect(signIn.typed).toBe(false);
+  } finally {
+    release();
+    await otherLeave;
+  }
+});

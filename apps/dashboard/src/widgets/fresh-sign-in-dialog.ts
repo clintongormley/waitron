@@ -126,6 +126,7 @@ export class FreshSignInDialog extends LitElement {
     this.#close(false);
     super.disconnectedCallback();
   }
+  // Not async: the dialog must see the answer before #confirm does.
   readonly #beforeClose = (reason: LeaveReason): Promise<boolean> =>
     (this.#leaving = this.#mayLeave(reason));
   async #mayLeave(reason: LeaveReason): Promise<boolean> {
@@ -152,7 +153,7 @@ export class FreshSignInDialog extends LitElement {
         return;
       }
       await this.api.confirmFreshSignIn(body);
-      // While the unsaved-changes question is open, its answer decides.
+      // While this window's own close is asking about the typed password, that answer decides.
       await this.#leaving;
       if (generation === this.#generation && this.#dialog()?.open) this.#close(true);
     } catch (error) {
@@ -231,7 +232,10 @@ export class FreshSignInDialog extends LitElement {
                 <wt-button
                   slot="cancel"
                   variant="secondary"
-                  @click=${() => void this.#dialog()?.requestClose("cancel")}
+                  @click=${
+                    // Not requestClose: that is refused while another leave is in progress.
+                    () => this.#close(false)
+                  }
                   >${t("action.cancel")}</wt-button
                 >
                 ${
