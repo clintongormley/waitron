@@ -237,7 +237,7 @@ la cuenta, introduce su identificador, su razón social y su dirección completa
 factura completa** antes de imprimir la cuenta o de su último pago. La elección guardada permite superar el límite de factura simplificada. Al cobrar toda
 la cuenta o al imprimirla con **Imprimir la cuenta** se emite la factura; al registrarla sin pagar con
 **Cerrar sin cobrar** también se emite y queda pendiente de pago. Si la cuenta sigue abierta,
-al terminar el día de trabajo, Waitron espera a que se resuelvan los pagos pendientes antes de emitir la factura. También espera a que se envíen los platos en espera, salvo si la cuenta está pagada justo por su importe.
+al terminar el día de trabajo, Waitron espera a que se resuelvan los pagos pendientes, quita los platos que no se enviaron a la cocina y emite la factura.
 
 Si ya has enviado un pedido del mostrador, ábrelo en **Buscar cuenta**. Si puedes tomar pedidos
 y aún no se ha emitido el ticket, elige **Cobrar** → **Toda la cuenta** → **Factura completa en su lugar**.
@@ -1425,15 +1425,31 @@ cerrado, abre la cuenta en **Buscar cuenta**, elige **Reabrir cuenta** y despué
 una mesa libre u ocupada en **Reabrir en**: la cuenta reabierta pasa allí. En el mostrador se abre
 como pedido de mostrador y se cobra allí como cualquier otro.
 
-Una cuenta de mesa que sigue abierta al terminar el día de trabajo recibe entonces su ticket, que sale por la
-[impresora de tickets del departamento](printers.md#venue-printers). Si no se imprime, aparece en **Avisos** del panel: imprímelo allí desde
-**Pedidos**. Cóbrala con **Cobrar** o regístrala sin pagar con **Cerrar sin cobrar**. Al terminar el día de trabajo, un pedido de mostrador pagado por completo también recibe su ticket.
-También lo recibe un pedido enviado a cocina que suma 0,00 €.
-Si el cliente quiere un ticket al pagar y ya se ha impreso, ábrelo en **Buscar cuenta** y
-elige **Imprimir otra vez** para darle una copia marcada. Si hay platos en espera, la cuenta sigue abierta, salvo si está pagada justo por su importe. En ese caso recibe su ticket y esos platos aparecen en **Avisos**. Envía los platos que aún quieras servir antes de que termine el día.
-Al emitir el ticket o liquidar la cuenta al cierre del día, Waitron cancela los platos que quedan en la cesta de esa cuenta.
-Una cuenta con una devolución en curso de un pago que tiene su propio
-ticket o factura sigue abierta hasta que esa devolución se termine o se anule. Más o menos una hora después de terminar el día, **Avisos** indica la cuenta
+Al terminar el día de trabajo, Waitron cierra las cuentas abiertas ese día y deja libres sus mesas. Hace lo mismo
+con los pedidos de mostrador. Un plato que sigue en espera no se envió a la cocina, así que se quita de la cuenta, aunque
+los clientes ya lo hayan pagado. Envía antes los platos que aún quieras servir, porque a una cuenta de un día anterior
+no se le pueden añadir más.
+
+Lo que pasa después depende de la cuenta:
+
+- **Quedan platos:** recibe su ticket o factura, que sale por la
+  [impresora de tickets del departamento](printers.md#venue-printers). Si no se imprime, aparece en
+  **Avisos** del panel: imprímelo allí desde **Pedidos**.
+- **Queda dinero por cobrar:** Waitron registra el resto sin pagar. Cuando el cliente vuelva, abre la cuenta en
+  [**Buscar cuenta**](table-service.md#find-a-bill) y cobra con **Cobrar**. Si quiere un ticket y ya se ha
+  impreso, elige **Imprimir otra vez** para darle una copia marcada. Solo puedes reabrir la cuenta de
+  una mesa para cambiarla si al menos uno de sus platos se marcó como servido. Un pedido de mostrador que
+  quedó así sin pagar no se puede reabrir.
+- **Los clientes han pagado más de lo que ahora suma:** el importe extra está en **Buscar cuenta**, en
+  **Pagado de más**.
+- **No queda ningún plato:** se cierra sin ticket.
+
+**Avisos** muestra una fila por cada cuenta que perdió algún plato así o quedó sin pagar. La fila indica los
+platos quitados, el importe que falta y, en una mesa, los platos sin marcar como servidos.
+
+Waitron también cancela los platos que quedan en la cesta de una cuenta. Un pedido en línea para otro día sigue
+abierto. También sigue abierta una cuenta con un cobro o una devolución en curso, hasta que termine.
+Más o menos una hora después de terminar el día, **Avisos** indica la cuenta
 que no se puede cerrar por un error, o por un cobro o una devolución aún en curso.
 Una cuenta que este servidor
 encontró abierta tras un traspaso de emergencia o una restauración sigue abierta hasta que

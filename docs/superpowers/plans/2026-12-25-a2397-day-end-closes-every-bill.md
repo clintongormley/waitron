@@ -117,6 +117,7 @@ They are in `close-of-day.test.ts`, "a dish the kitchen was never given".
 | not marked served | Not marked served, and still on the bill: {notServed}. | Sin marcar como servidos y siguen en la cuenta: {notServed}. | Sense marcar com a servits i continuen al compte: {notServed}. | Sen marcar como servidos e seguen na conta: {notServed}. |
 | left unpaid | Left unpaid: {owed}. | Sin pagar: {owed}. | Sense pagar: {owed}. | Sen pagar: {owed}. |
 
+- _(2026-12-26: replaced by the watcher's answer of 25 December, 23:32: "not marked served" raises no row by itself. A bill, at a table or the Counter, has a row only when a dish came off or it was left unpaid.)_
 - **Listed:** a table bill with any of the three parts; a Counter order only when a dish came off or it was left unpaid.
 - **Trap, solved in the prototype:** Alerts keeps one open row per receipt, and an emptied bill has none, so two of them would share a row. The bill's id joins that rule in the database.
 

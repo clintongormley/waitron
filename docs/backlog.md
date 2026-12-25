@@ -414,7 +414,6 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 - **The picker collapses on `focusout` alone** (`#finishEditing`). If the editor is reported
   snapping shut mid-selection, make the collapse depend on `relatedTarget`.
 
-
 ### Service periods, opening hours and departments
 
 - **A1512. Send the venue's opening hours to Google (owner, 2026-11-11; was SP19).** The hours and
@@ -427,7 +426,6 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
 - **Try the Calendar's long press on real Android and iOS phones (A720).**
   [Detail](backlog/service-periods.md#loose-ends-left-by-a720)
-
 
 - **`isLocalDate` reads years 0 to 99 as 1900 to 1999**
   [Detail](backlog/service-periods.md#islocaldate-reads-years-0-to-99-as-1900-to-1999)
@@ -587,7 +585,6 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   the foreseeable future (owner, 2026-11-17).
   [Detail](backlog/till.md#a803-bills-and-tables-one-portion-per-order-line-one-bill-switcher-one-picker)
 
-
 - **A937. Measure the owner's real floor plan once it is drawn (left open by A757 slice 5).** Slice
   5's size check ran on Santet's invented grid, where Terrace's tables show names but no cue; re-run
   it on the owner's floor. [Detail](backlog/till.md#a937-measure-the-owners-real-floor-plan-once-it-is-drawn)
@@ -650,7 +647,6 @@ _Formerly A4; part of A9._ Detail: [backlog/till.md](backlog/till.md).
 
 ### Printers, the print agent and receipts
 
-
 _Formerly A3, A8 and B6; part of A9._ Detail: [backlog/printers.md](backlog/printers.md).
 
 - **A print agent somewhere other than the box** (bundle of 3, size L, waits for another entry). Holds A1203, A1204, A1175. [Detail](backlog/printers.md#bundle-a-print-agent-somewhere-other-than-the-box)
@@ -658,8 +654,6 @@ _Formerly A3, A8 and B6; part of A9._ Detail: [backlog/printers.md](backlog/prin
 - **One session at the real box: printers, paper, tax QR, the drawer** (size S, needs the real hardware). Holds the remaining A739, A773 and A552 checks. [Detail](backlog/printers.md#bundle-one-session-at-the-real-box-printers-paper-tax-qr-the-drawer)
 
 - **Measure one-job print pulls on the box.** Physical throughput, authentication and large retained queues remain unmeasured. [Detail](backlog/printers.md#measure-one-job-print-pulls-on-the-box)
-
-
 
 - **The virtual PDF printer.** Print-payload retention is handled by daily housekeeping; virtual PDF output remains.
   [Detail](backlog/printers.md#the-virtual-pdf-printer)
@@ -671,7 +665,6 @@ _Formerly A3, A8 and B6; part of A9._ Detail: [backlog/printers.md](backlog/prin
   receipt-page job. Test that it accepts a receipt page and refuses an A4 invoice page.
 
 ### Payments and card readers
-
 
 _Formerly A6, and the old Track C's payments items; part of A9._ Detail: [backlog/payments.md](backlog/payments.md).
 See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1332-owner-kept-every-default-2026-10-07) for how a default reader reaches a till.
@@ -693,7 +686,6 @@ See [device equipment defaults](backlog/till.md#device-equipment-defaults-w100-1
   suggested card tip or enter a total that includes their tip. This works on the whole bill, on
   each share of Split equally and on the dishes a guest pays for on Items, where a tip agreed on
   the whole bill is shared out.
-
 
 - **Stripe adapter upkeep** (bundle of 6, size S). [Detail](backlog/payments.md#bundle-stripe-adapter-upkeep)
 
@@ -737,7 +729,6 @@ Detail: [backlog/dashboard.md](backlog/dashboard.md).
 
 - **Form implementation leftovers:** Eventual summary retirement. [Detail](backlog/dashboard.md#bundle-form-implementation-leftovers)
 
-
 - **Wt dialog lifecycle** (covered-dialog reinsertion and the department and zone wrappers). [Detail](backlog/dashboard.md#bundle-wt-dialog-lifecycle)
 
 - **One session with real phones and password managers** (mostly run 2026-11-25; left: an iPhone, a security key, an account with no password, and what the Oppo session did not reach; size S, needs the real hardware). [Detail](backlog/dashboard.md#bundle-one-session-with-real-phones-and-password-managers)
@@ -771,7 +762,6 @@ _Formerly entries spread across the old sections, C125 among them; part of A9._ 
   Check Galician grouping on real printers with an amount of at least 1 000 €.
   Keep Spanish suggested in Galicia. Basque sign-in and Tables remain in preview.
   [Detail](backlog/languages.md#bundle-regional-languages)
-
 
 ### Alerts, logging and diagnostics
 
@@ -829,7 +819,6 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
   The physical-box release checks include chip enrolment after startup. The installer slot stays pending a separate decision.
   [Detail](backlog/box.md#a1323-one-master-key-for-the-venue)
 
-
 - **A1089: authenticated server-certificate recovery is missing from the public connection page.**
   [Detail](backlog/box.md#authenticated-server-certificate-recovery)
 
@@ -863,7 +852,6 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
   but a damaged linked folder or managed file cannot be repaired through the public guide. The
   public page offers retry, Check again and Stop; repairing a damaged linked layout remains open.
   [Detail](backlog/box.md#public-tls-repair-refuses-linked-layouts)
-
 
 - **The Amazon S3 delete and archive rehearsal's open edges (A538-9).** Left open by #1668, in
   `apps/server/src/testing/` (`aws-request-recorder.ts`, `s3-delete-scenario.ts`,
@@ -988,7 +976,6 @@ Not in any track until the standalone primary is done.
   stepdown to the full start's own handling once that is mounted (`apps/server/src/boot.ts`).
   Left open by WAITING-START-ENDS.
 
-
 - **A venue with no module that can prepare a promotion cannot hand over.** A venue without
   Veri\*Factu is refused `handover.venue_not_supported` before anything is recorded, because no
   plan yet builds its path, including whose invoice series the new main box takes. A947 3b's table
@@ -1041,12 +1028,10 @@ Not in any track until the standalone primary is done.
   prepared revisions had room for two more wait-and-select attempts after promotion.
   [Detail](backlog/replication-cloud.md#the-preparation-budget-still-limits-later-operations)
 
-
 - **Two safe handover states stay open for good.** A box handed a fencing chart between the role and
   its record, then killed, stays restricted at `filing_assumed`; one handed it between the venue save
   and the role, then killed, stays a mirror holding an activation row and its own SIF. Neither sold
   or filed in the runs, and no route clears them. Left open by A1018 Slice 5.
-
 
 - **A1185: a venue not yet connected sees no prices.** Left open by A1185.
   [Detail](backlog/replication-cloud.md#a1185-a-venue-not-yet-connected-sees-no-prices)
@@ -1119,7 +1104,6 @@ The membership, promotion and rejoin arc remains in the tree. What remains, larg
   spare joins (D685).
   [Detail](backlog/replication-cloud.md#loose-ends-left-by-the-cloud-connection-integration)
 
-
 - **A951-S provider trials.** Public staff-name changes and certificate renewal still need joint
   qualification. Translate all returned one editable menu suggestion on the test box;
   the live Google address trial remains open. Keep the approved consent and request limits.
@@ -1135,7 +1119,6 @@ The membership, promotion and rejoin arc remains in the tree. What remains, larg
 
 ### CI, tests and developer tooling
 
-
 - **CI incidents to watch.** Use the table to check earlier failures and see what to capture if they recur. Before you retry, save the log and anything listed under “Retain next time”. [Detail](backlog/ci.md#ci-incidents-to-watch)
 
 - **Finish qualifying CI's server routing and action setup** (bundle of 2, size M). A1424/A1440 still need an image guest, remaining-workflow evidence and the full-day queue measurement. The bundle remains open. [Detail](backlog/ci.md#bundle-qualify-cis-server-routing-and-action-setup)
@@ -1147,7 +1130,6 @@ The membership, promotion and rejoin arc remains in the tree. What remains, larg
   Review each remaining squash against its parent and check findings against current main before
   opening a repair.
   [Detail](backlog/ci.md#a1251-finish-qualifying-and-reviewing-historical-prs-that-skipped-the-claude-run-it-review).
-
 
 For package distribution and the four-minute target, use the
 [CI job layout](developers/ci-and-gates.md#ci-job-layout-and-scheduling) and the
@@ -1233,7 +1215,6 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
 - **Go-live day steps.**
   [Detail](backlog/architecture.md#go-live-day-steps).
 
-
 - **Regional demo screen qualification.** Inspect the seeded till, kitchen and dashboard in both
   screen languages, themes and phone/desktop widths when the stack is available. The regional cuts'
   local Mailpit start refused the absent Docker socket. [Detail](backlog/architecture.md#a913s-fix-items-general-code-english-only)
@@ -1247,12 +1228,10 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
   Review remaining server samples, including dish selectors, shared station names, filing samples and private record bindings. Low priority.
   [Detail](backlog/architecture.md#a976-finish-the-servers-english-test-venue-defaults).
 
-
 - **Country-pack follow-ons:** the authenticated address relay and its first provider adapter; phone
   normalisation in bookings; a supplier country/identifier scheme before validating purchasing tax
   IDs; the pack's module preset; the refused foral, Canary, Ceuta and Melilla jurisdictions; a
   territory picker in the setup wizard (it offers `ES-common` only).
-
 
 - **Loose ends left by A483 (#1544).** Unselected fiscal protection, changed-trigger repair and
   the recursive-trigger check remain open.
@@ -1269,9 +1248,7 @@ The spec assigns the [monthly shared UI sweep](superpowers/specs/2026-12-02-one-
 
 _Formerly entries spread across the old sections._
 
-
 - **A1405. Erasing a person's data blocks it first, inside the database (owner, 2026-11-06).** The AEPD says erasure means blocking, then destroying (Informe 0148/2019; LOPDGDD art. 32). It adds a table, so it waits for the A1308 table hold to lift. [Detail](backlog/data-protection.md#a1405-erasing-a-persons-data-blocks-it-first-inside-the-database-owner-2026-11-06)
-
 
 - **A1077. The core table `order_group_hold_stations` has no retention row** (added by A756 PR 6;
   `docs/superpowers/specs/2026-10-16-a664-retention-table-inventory.md`, its 2026-10-23 line); its
@@ -1287,7 +1264,6 @@ _Formerly entries spread across the old sections._
   512 MiB compressed (about 6 months at 250 bills a day). The box now allows 5 GiB encrypted
   and 20 GiB before compression. Cloud emails Waitron at 256 MB, where an operator account is set (waitron-cloud #1729).
   [Detail](backlog/data-protection.md#a2330--a-restaurants-cloud-backups-stop-at-two-sizes-it-never-chose)
-
 
 - **Send the lawyer's page for the Waitron Cloud pilot (the owner's own task; "i'll deal with the lawyer later", 2026-12-22).**
   Santet is the first venue. Before its customers can order through Cloud, a lawyer has to settle the data agreement and the terms of
@@ -1375,11 +1351,9 @@ rebuilds Claude's own copy.
 - **Dashboard live reads follow the document lifecycle (A1229, 2026-10-30).**
   [Decision and limits](backlog/dashboard.md#decisions-and-deliberate-limits).
 
-
 - **Joining tables suggests their combined seats, still editable (A747, owner, 2026-10-16).**
   Implemented for the till's joining and split windows and the dashboard's Add joined table.
   [Decision and limits](backlog/till.md#joined-table-seat-suggestions-owner-2026-10-16-a747).
-
 
 From the 2026-09-05 whole-project design review and since. They supersede older spec text where they
 conflict.
