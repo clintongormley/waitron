@@ -368,16 +368,16 @@ export async function refuseMoveLeavingMoney(
     throw new AppError("bill.payments_received", { workingOrderId });
 }
 
+export const moveDishes = moveOrderDishes<OriginConfig, BillCommand>;
+
+export type MoveConfig = TradingContext & { origin: OrderOrigin };
+
 /**
  * Move the chosen dishes, whole and with their extras, from an open bill to another bill of its
  * party, or to a new bill (a new counter order when the bill has none). Both bills must still cover
  * their advances, and a source that holds money must keep a dish.
  * `tellKitchen: false` leaves out the MOVED slips and station notices.
  */
-export const moveDishes = moveOrderDishes<OriginConfig, BillCommand>;
-
-export type MoveConfig = TradingContext & { origin: OrderOrigin };
-
 export async function moveOrderDishes<C extends MoveConfig, M extends MoveCommand>(
   tx: Transaction,
   cfg: C,
@@ -482,7 +482,7 @@ export async function moveOrderDishes<C extends MoveConfig, M extends MoveComman
 
 /**
  * {@link moveDishes} after its checks: the dishes cross, and both bills count one more write,
- * refused on a bill being paid or on a copied bill still awaiting staff's answer. The caller checks
+ * refused on a copied bill still awaiting staff's answer. The caller checks
  * what the source is left with and tells the kitchen.
  */
 export async function moveCheckedDishes(

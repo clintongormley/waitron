@@ -85,7 +85,6 @@ import { pinnedAt } from "./issue-moment.js";
 import type { BillPaymentDeps } from "./bill-payment-types.js";
 import type { TradingContext } from "./trading-context.js";
 import type { Decimal } from "@waitron/shared";
-
 import { moveGuestDishes, type DishSelection } from "./guest-payment-items.js";
 
 type OnlinePayment = {
