@@ -40,6 +40,7 @@ async function fixture(
     runForShutdown?: BackupSupervisor["runForShutdown"];
     checkShutdownUpload?: StreamHost["checkShutdownUpload"];
     status?: BackupRuntimeStatus;
+    stopDownload?: () => void;
     workforceEnabled?: boolean;
   } = {},
 ) {
@@ -63,6 +64,7 @@ async function fixture(
       runForShutdown,
       runForShutdownDownload: vi.fn(),
     } as unknown as BackupSupervisor,
+    download: { stopForShutdown: options.stopDownload ?? (() => {}) },
     host: synchronisedBoxHost(),
     streamHost: {
       checkShutdownUpload,
@@ -82,6 +84,7 @@ async function fixture(
     nodeId: cfg.nodeId,
     stateDir,
     log,
+    runner,
     wake,
     runForShutdown,
     checkShutdownUpload,
@@ -170,6 +173,35 @@ it("shows shutdown as unavailable when the box's settings file cannot be read", 
   });
   await expect(duties.available()).rejects.toBe(unreadable);
   expect(await duties.view()).toEqual({ available: false, phase: "idle" });
+});
+
+it("stops a backup file being made for download, then runs the shutdown's own backup", async () => {
+  let stopDownload!: () => void;
+  let ended = false;
+  const stopped = new Promise<void>((resolve) => (stopDownload = resolve));
+  const runForShutdown = vi.fn(async () => expect(ended).toBe(true));
+  const { duties, runner } = await fixture({ stopDownload, runForShutdown });
+  onTestFinished(() => {
+    stopDownload();
+    return runner.stopJobs();
+  });
+  const pass = vi.fn(async () => {
+    await stopped;
+    ended = true;
+    return { nextDueAt: null };
+  });
+  runner.add({
+    name: "backups.download",
+    applies: () => true,
+    pass,
+    minSleepMs: 1_000,
+    maxSleepMs: 60_000,
+    backoff: { firstMs: 1_000, maxMs: 1_000 },
+  });
+  await vi.waitFor(() => expect(pass).toHaveBeenCalled());
+  await duties.start(actor);
+  await vi.waitFor(async () => expect((await duties.view()).phase).toBe("ready"));
+  expect(runForShutdown).toHaveBeenCalledTimes(1);
 });
 
 async function seedWorkingStaff(nodeId: string) {

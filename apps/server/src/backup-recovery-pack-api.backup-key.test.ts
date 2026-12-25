@@ -98,6 +98,7 @@ function fixture(
   stateDir: string,
   options: {
     reloadBackups?: () => Promise<void>;
+    masterKeyTaken?: () => Promise<void>;
     loadFonts?: typeof loadRecoveryPackFonts;
     /** The stream refuses to start again after the key file is written. */
     streamStartFails?: boolean;
@@ -145,6 +146,7 @@ function fixture(
         steps.push("backups reloaded");
         await options.reloadBackups?.();
       },
+      masterKeyTaken: options.masterKeyTaken,
     },
     (...values) => logs.push(values),
   );
@@ -210,6 +212,23 @@ describe("Make a new master key moves the backup key to N+1 of the new master ke
       );
     },
   );
+
+  it("tells the prepared download once the venue holds the new key, before the key file changes", async () => {
+    const stateDir = await stateFolder(3);
+    const seen: unknown[] = [];
+    const f = fixture(stateDir, {
+      masterKeyTaken: async () => {
+        const current = (await readCurrentMasterKey(suite.db))!.publicKey;
+        const held = (await keyFile(stateDir)).WAITRON_BACKUP_KEY_NUMBER;
+        seen.push([masterKeyId(current).toString("hex"), held]);
+      },
+    });
+    const made = await f.make(true);
+    expect(seen).toEqual([]);
+    expect((await f.confirm(made)).status).toBe(204);
+    const taken = masterKeyId(sealingPublicKey(shownBytes(made))).toString("hex");
+    expect(seen).toEqual([[taken, "3"]]);
+  });
 
   it("rotates during venue writes and installs backup key N+1 even if old-slot cleanup fails", async () => {
     const stateDir = await stateFolder(3);

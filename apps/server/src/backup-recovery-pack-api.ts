@@ -83,6 +83,8 @@ export interface BackupRecoveryPackMakeDeps extends BackupKeyChangeDeps {
   loadFonts: () => Promise<{ regular: Uint8Array; mono: Uint8Array }>;
   now: () => Date;
   reloadBackups: () => Promise<void>;
+  /** Told as soon as the venue holds a new master key; must not reject. */
+  masterKeyTaken?: () => Promise<void>;
 }
 
 const makeRun = createErrorBoundary(
@@ -632,6 +634,7 @@ export function mountBackupRecoveryPackMakeApi(
       });
     });
     holder.forget();
+    await deps.masterKeyTaken?.();
     const backupsUseNewKey = await takeBackupKey(waiting, bytes);
     await retireDiskSlot(bytes, waiting.publicKey).catch((error: unknown) => {
       log("warn", "backup.disk_slot_retire_failed", { errorCode: failure(error) });

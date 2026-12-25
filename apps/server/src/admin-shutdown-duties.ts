@@ -9,6 +9,7 @@ import { AppError } from "@waitron/shared";
 import { createAdminShutdown } from "./admin-shutdown.js";
 import { clearShutdownMark, writeShutdownMark } from "./admin-shutdown-hold.js";
 import { readArchiveSettingsWithMeta } from "./archive-settings.js";
+import type { BackupDownload } from "./backup-download.js";
 import { loadBackupKey } from "./backup-config.js";
 import type { BoxHostClient, PersonActor } from "./box-host-client.js";
 import type { BackupSupervisor } from "./backup-supervisor.js";
@@ -52,6 +53,7 @@ export function adminShutdownDuties(deps: {
   config: ServerConfig;
   runner: JobRunner;
   backup: BackupSupervisor;
+  download: Pick<BackupDownload, "stopForShutdown">;
   host: BoxHostClient;
   streamHost: StreamHost;
   readSpare(): Promise<SpareFollowView | null>;
@@ -171,6 +173,8 @@ export function adminShutdownDuties(deps: {
     save: () => writeShutdownMark(config.stateDir),
     clear: () => clearShutdownMark(config.stateDir),
     pauseDuties() {
+      // Pausing waits for a pass to end and stops none, so a file being made would hold it.
+      deps.download.stopForShutdown();
       // Alert delivery may continue while the backup holds the rest of the venue's writers.
       const pause = runner.pauseJobs(["box.alert_mail", "mail.send"]);
       return {
