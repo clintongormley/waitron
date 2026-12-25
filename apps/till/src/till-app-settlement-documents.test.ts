@@ -19,16 +19,22 @@ import {
   till,
   shell,
   floor,
+  billOf,
+  heldTable,
   tableOrder,
   equipmentItem,
   equipmentWith,
   receiptPrinterEquipment,
   roleOf,
+  OWED_PRINT,
 } from "../test/bill-pay-app.js";
 
 import { deferred } from "../test/clock-app.js";
 import { transactionRow } from "../test/find-bill-fixtures.js";
+import { heldSummary } from "../test/till-app-shared.js";
 import type { TillApi } from "./api/client.js";
+import type { PartyBill } from "./api/floor-api.js";
+import type { BillBalance } from "./api/payments-api.js";
 import type { InvoiceDeliveryStatus } from "./api/invoice-delivery-api.js";
 import type { DeviceEquipmentRead } from "./api/device-session-api.js";
 import type { TillProduct } from "./api/menu-api.js";
@@ -620,10 +626,7 @@ it.each(["Back to 4", "Escape"])(
     else await page.getByRole("button", { name: way }).click({ timeout: 2000 });
     await closed;
     await flush(el);
-    expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith(id, {
-      ifOwed: true,
-      signal: expect.any(AbortSignal),
-    });
+    expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith(id, OWED_PRINT);
     expect(documents(el)).toBeNull();
   },
 );
@@ -642,10 +645,7 @@ describe.each(surfaces)("closing the documents window after %s", (_surface, pay)
       const id = await pay(el, api);
       closeBy[way](el);
       await flush(el);
-      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith(id, {
-        ifOwed: true,
-        signal: expect.any(AbortSignal),
-      });
+      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith(id, OWED_PRINT);
       expect(documents(el)).toBeNull();
     },
   );
@@ -663,10 +663,7 @@ describe.each(surfaces)("closing the documents window after %s", (_surface, pay)
       const record = vi.spyOn(diag, "record");
       closeBy.Done(el);
       await flush(el);
-      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith(id, {
-        ifOwed: true,
-        signal: expect.any(AbortSignal),
-      });
+      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith(id, OWED_PRINT);
       expect(documents(el)).toBeNull();
       expect(record).toHaveBeenCalledWith("warn", "receipt.owed_request_failed", fields);
       record.mockRestore();
@@ -687,23 +684,25 @@ describe.each(surfaces)("closing the documents window after %s", (_surface, pay)
 });
 
 describe("a receipt the box refuses to print as its window closes", () => {
-  const refusingApi = () =>
+  const refusingApi = (over = {}) =>
     closingApi({
+      recordSale: vi.fn().mockResolvedValue({ ...invoiceOf("1.50"), orderLabel: null }),
       printReceipt: vi.fn().mockRejectedValue({ code: "storage.disk_full", status: 507 }),
+      ...over,
     });
-  const SAID = "Receipt could not print.";
+  const SAID = "4 · Bill 1: Receipt could not print.";
 
   it.each([
-    ["Back to the table", (el: TillApp) => payAtTable(el)],
-    ["Done at the Counter", payAtCounter],
-  ])("is said after %s, on the screen that leads to", async (_, pay) => {
+    ["Back to the table", (el: TillApp) => payAtTable(el), SAID],
+    ["Done at the Counter", payAtCounter, "No. 7: Receipt could not print."],
+  ])("is said after %s, on the screen that leads to", async (_, pay, words) => {
     const api = refusingApi();
     const { el } = await mountWidget<TillApp>("till-app", { api });
     await pay(el, api);
     closeBy.Done(el);
     await expect.poll(() => documents(el)).toBeNull();
     await flush(el, 8);
-    expect(appRefusals(el).map((line) => line.textContent!.trim())).toEqual([SAID]);
+    expect(appRefusals(el).map((line) => line.textContent!.trim())).toEqual([words]);
   });
 
   it("stays while tables are changed, until its close button ends it", async () => {
@@ -723,6 +722,34 @@ describe("a receipt the box refuses to print as its window closes", () => {
     await page.getByRole("button", { name: "Close message" }).click();
     await expect.poll(() => boxes()).toEqual([]);
     expect(appRefusals(el)).toEqual([]);
+  });
+
+  it("names a table's bill settled while another table's bills are still read", async () => {
+    const [tip, bills] = [deferred<BillBalance>(), deferred<PartyBill[]>()];
+    const row = { ...heldSummary, id: "wo-4", partyId: "v1", tableLabel: "4", billNumber: 1 };
+    const next = {
+      ...heldTable({ id: "v2", tableIds: ["t5"] }),
+      id: "t5",
+      label: "5",
+      shortName: "5",
+    };
+    const over = {
+      listWorkingOrders: async () => [row],
+      getTablesState: async () => [heldTable(), next],
+      getPartyBills: async (id: string) => (id === "v1" ? [billOf()] : bills.promise),
+      keepOverpaidAsTip: () => tip.promise,
+    };
+    const { el } = await mountWidget<TillApp>("till-app", { api: refusingApi(over) });
+    emit(await openTable(el), "keep-as-tip", { overpaid: "1.00" });
+    emit(shell(el), "screen-select", { screen: "floor" });
+    await flush(el, 8);
+    emit(floor(el), "open-table", { tableId: "t5", seated: true });
+    await flush(el, 8);
+    tip.resolve(balanceOf({ status: "settled" }));
+    await flush(el, 8);
+    bills.resolve([billOf({ workingOrderId: "wo-5", partyId: "v2" })]);
+    const said = () => appRefusals(el).map((line) => line.textContent!.trim());
+    await expect.poll(said).toEqual([SAID]);
   });
 
   it("is gone for the next person to sign in", async () => {
@@ -762,10 +789,7 @@ it("sends nothing and keeps the window when staff keep the basket, and sends onc
   question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
   await flush(el);
   expect(documents(el)).toBeNull();
-  expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith(id, {
-    ifOwed: true,
-    signal: expect.any(AbortSignal),
-  });
+  expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith(id, OWED_PRINT);
 });
 
 const signOutBy = {
@@ -874,10 +898,7 @@ describe.each(Object.keys(signOutBy) as (keyof typeof signOutBy)[])(
       await payAtTable(el);
       await signOutBy[way](el);
       expect(lock(el)).not.toBeNull();
-      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", {
-        ifOwed: true,
-        signal: expect.any(AbortSignal),
-      });
+      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", OWED_PRINT);
       expect(vi.mocked(api.printReceipt).mock.invocationCallOrder[0]).toBeLessThan(
         vi.mocked(api.logout).mock.invocationCallOrder[0]!,
       );

@@ -20,6 +20,7 @@ import {
   stubApi,
   text,
   till,
+  OWED_PRINT,
 } from "../test/bill-pay-app.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { deferred } from "../test/clock-app.js";
@@ -579,7 +580,7 @@ it.each([
     await flush(el);
     expectNewOrder(el);
     expect(vi.mocked(api.printReceipt).mock.calls).toEqual(
-      way === "print" ? [[ID, { ifOwed: true, signal: expect.any(AbortSignal) }]] : [],
+      way === "print" ? [[ID, OWED_PRINT]] : [],
     );
     expect(requestEmailDelivery).toHaveBeenCalledTimes(way === "email" ? 1 : 0);
   },

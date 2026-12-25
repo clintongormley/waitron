@@ -62,6 +62,7 @@ import {
   takenOf,
   till,
   type,
+  OWED_PRINT,
 } from "../test/bill-pay-app.js";
 import {
   billOptions,
@@ -1631,10 +1632,7 @@ it("Back closes a bill settled by the reader without opening Pay again", async (
   end("received", settled);
   await closeBillPay(el);
   await expect.poll(() => windowOf(el)).toBeNull();
-  expect(api.printReceipt).toHaveBeenCalledWith("wo-52", {
-    ifOwed: true,
-    signal: expect.any(AbortSignal),
-  });
+  expect(api.printReceipt).toHaveBeenCalledWith("wo-52", OWED_PRINT);
   expect(posts).toHaveLength(2);
 });
 
@@ -1645,10 +1643,7 @@ it("Check again on a placed Counter order on a phone, then Back and Pay after se
   end("received", settled);
   emit(windowOf(el)!, "find-bill-open-pay", { workingOrderId: "wo-52" });
   await expect.poll(() => windowOf(el)).toBeNull();
-  expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-52", {
-    ifOwed: true,
-    signal: expect.any(AbortSignal),
-  });
+  expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-52", OWED_PRINT);
   expect(posts).toHaveLength(2);
 });
 
@@ -3598,10 +3593,7 @@ it.each(["paid", "ticket unread", "Counter ticket unread", "part paid", "decline
       await expect.poll(() => openBills(el)).toEqual([]);
       expect(ticket(el)).toBeNull();
       expect(dialog(el)).toBeNull();
-      expect(printReceipt).toHaveBeenCalledExactlyOnceWith("wo-52", {
-        ifOwed: true,
-        signal: expect.any(AbortSignal),
-      });
+      expect(printReceipt).toHaveBeenCalledExactlyOnceWith("wo-52", OWED_PRINT);
     } else {
       await expect
         .poll(() => ticket(el)?.shadowRoot?.querySelector("till-paid-screen"))
@@ -4803,9 +4795,7 @@ it.each([
     vi.mocked(api.listBills).mockResolvedValue({ rows: [], total: 0, page: 0, pageSize: 50 });
     end(state, settled);
     open();
-    await expect
-      .poll(() => api.printReceipt)
-      .toHaveBeenCalledExactlyOnceWith("wo-52", { ifOwed: true, signal: expect.any(AbortSignal) });
+    await expect.poll(() => api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-52", OWED_PRINT);
     await expect.poll(() => openBills(el)).toEqual([]);
     if (state !== "received") await expectLateDecline(el);
   },
@@ -4987,9 +4977,7 @@ it("A2229 a placed Counter cash settlement after staff change requests the owed 
   answer.resolve(receivedCash());
   await expect.poll(() => windowOf(el)).toBeNull();
   expect(ticket(el)).toBeNull();
-  await expect
-    .poll(() => printReceipt)
-    .toHaveBeenCalledExactlyOnceWith("wo-52", { ifOwed: true, signal: expect.any(AbortSignal) });
+  await expect.poll(() => printReceipt).toHaveBeenCalledExactlyOnceWith("wo-52", OWED_PRINT);
 });
 
 it("a placed Counter cash settlement between staff asks again at the next sign-in", async () => {
@@ -5009,15 +4997,10 @@ it("a placed Counter cash settlement between staff asks again at the next sign-i
   emit(shell(el), "logout");
   await discardUnsavedLeave(el);
   answer.resolve(receivedCash());
-  await expect
-    .poll(() => printReceipt)
-    .toHaveBeenCalledExactlyOnceWith("wo-52", { ifOwed: true, signal: expect.any(AbortSignal) });
+  await expect.poll(() => printReceipt).toHaveBeenCalledExactlyOnceWith("wo-52", OWED_PRINT);
   await signInLuis(el);
   await expect.poll(() => printReceipt).toHaveBeenCalledTimes(2);
-  expect(printReceipt).toHaveBeenLastCalledWith("wo-52", {
-    ifOwed: true,
-    signal: expect.any(AbortSignal),
-  });
+  expect(printReceipt).toHaveBeenLastCalledWith("wo-52", OWED_PRINT);
   expect(ticket(el)).toBeNull();
 });
 
@@ -5029,10 +5012,7 @@ it.each(["declined", "failed"] as const)(
     end(state, settled);
     emit(windowOf(el)!, "find-bill-open-pay", { workingOrderId: "wo-52", check: true });
     await expect.poll(() => windowOf(el)).toBeNull();
-    expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-52", {
-      ifOwed: true,
-      signal: expect.any(AbortSignal),
-    });
+    expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-52", OWED_PRINT);
     await expectLateDecline(el);
   },
 );
@@ -5065,9 +5045,7 @@ it("Back during Check again still asks for the receipt and reports the payment",
     payment: received,
     balance: { ...settled, payments: [received] },
   });
-  await expect
-    .poll(() => printReceipt)
-    .toHaveBeenCalledExactlyOnceWith("wo-52", { ifOwed: true, signal: expect.any(AbortSignal) });
+  await expect.poll(() => printReceipt).toHaveBeenCalledExactlyOnceWith("wo-52", OWED_PRINT);
   await expect
     .poll(
       () =>
@@ -5167,9 +5145,7 @@ it("a late table payment requests the receipt after a change of staff", async ()
       invoiceOf("120.00"),
     ),
   );
-  await expect
-    .poll(() => printReceipt)
-    .toHaveBeenCalledExactlyOnceWith("wo-4", { ifOwed: true, signal: expect.any(AbortSignal) });
+  await expect.poll(() => printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", OWED_PRINT);
   expect(ticket(el)).toBeNull();
 });
 
@@ -5287,9 +5263,7 @@ it("Check again answered after Back still requests the receipt after sign-out", 
   reply.resolve(
     json({ outcome: "received", payment, balance: { ...settled, payments: [payment] } }),
   );
-  await expect
-    .poll(() => api.printReceipt)
-    .toHaveBeenCalledExactlyOnceWith("wo-52", { ifOwed: true, signal: expect.any(AbortSignal) });
+  await expect.poll(() => api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-52", OWED_PRINT);
   expect(ticket(el)).toBeNull();
 });
 
@@ -5345,9 +5319,7 @@ it("a missing second charge keeps the first card warning, decline and receipt", 
   const message = t("bill_pay.late_not_charged").replace("{amount}", money("20.00"));
   await expect.poll(() => pageOf(el)?.textContent).toContain(message);
   expect(appText(el)).toContain(t("bill_pay.not_received"));
-  await expect
-    .poll(() => api.printReceipt)
-    .toHaveBeenCalledExactlyOnceWith("wo-52", { ifOwed: true, signal: expect.any(AbortSignal) });
+  await expect.poll(() => api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-52", OWED_PRINT);
 });
 
 it("a missing charge is explained on the list after another till settles", async () => {

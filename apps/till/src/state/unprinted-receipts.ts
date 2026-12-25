@@ -1,10 +1,11 @@
 import type { ReactiveControllerHost } from "lit";
 import type { TillApi } from "../api/client.js";
 import { limited } from "../api/till-request.js";
-import { errorText } from "../widgets/counter-error-message.js";
-import type { CounterError } from "./counter-error.js";
+import { refusedOnBill, t } from "../i18n/t.js";
 
 type UnprintedDocument = "paid.receipt_failed" | "invoice.not_delivered";
+/** What the till calls a bill, and its table when it has one; empty where the till has no name. */
+export type BillPlace = { table?: string; bill?: string };
 
 /** Undefined for a full invoice whose original went, or is on its way, some other way. */
 async function whatDidNotGo(api: TillApi, billId: string): Promise<UnprintedDocument | undefined> {
@@ -23,59 +24,52 @@ async function whatDidNotGo(api: TillApi, billId: string): Promise<UnprintedDocu
 
 /** The closed bills whose print the box did not take, and the red box that says so. */
 export class UnprintedReceipts {
-  readonly #bills = new Map<string, UnprintedDocument>();
-  readonly #newestAsk = new Map<string, object>();
-  #error?: CounterError | undefined;
+  #bills: ReadonlyMap<string, BillPlace & { document: UnprintedDocument }> = new Map();
+  readonly #newestAsk = new Map<string, BillPlace>();
 
-  constructor(private readonly host: Pick<ReactiveControllerHost, "requestUpdate">) {}
+  constructor(
+    private readonly host: Pick<ReactiveControllerHost, "requestUpdate">,
+    private readonly placeOf: (billId: string) => BillPlace,
+  ) {}
 
-  /** Call as a print is sent; `add` reports it only while no later ask or accepted print has
-   * replaced it. */
-  asked(billId: string): object {
-    const ask = {};
+  /** Call as a print is sent; `add` then speaks only if no later ask or accepted print came. */
+  asked(billId: string): BillPlace {
+    const ask = { ...this.placeOf(billId) };
     this.#newestAsk.set(billId, ask);
     return ask;
   }
 
-  async add(api: TillApi, billId: string, ask: object, current: () => boolean): Promise<void> {
+  async add(api: TillApi, billId: string, ask: BillPlace, current: () => boolean): Promise<void> {
     const wanted = () => current() && this.#newestAsk.get(billId) === ask;
-    if (!wanted()) return;
-    const document = await whatDidNotGo(api, billId);
-    if (!wanted()) return;
-    this.#newestAsk.delete(billId);
-    if (document === undefined) return;
-    this.#bills.set(billId, document);
-    this.#changed();
+    const document = wanted() ? await whatDidNotGo(api, billId) : undefined;
+    if (document && wanted()) this.#show([...this.#bills, [billId, { ...ask, document }]]);
   }
 
   remove(billId: string): void {
     this.#newestAsk.delete(billId);
-    if (this.#bills.delete(billId)) this.#changed();
+    if (this.#bills.has(billId)) this.#show([...this.#bills].filter(([id]) => id !== billId));
   }
 
-  readonly clear = (): void => {
-    this.#bills.clear();
-    this.#changed();
-  };
+  readonly clear = (): void => this.#show([]);
 
-  #changed(): void {
-    const all = [...this.#bills.values()];
-    const receipts = all.filter((each) => each === "paid.receipt_failed").length;
-    this.#error = all.length
-      ? {
-          undelivered: [
-            ...(receipts > 1 ? (["paid.receipts_failed"] as const) : []),
-            ...(receipts === 1 ? (["paid.receipt_failed"] as const) : []),
-            ...(receipts < all.length ? (["invoice.not_delivered"] as const) : []),
-          ],
-          after: undefined,
-        }
-      : undefined;
+  #show(bills: [string, BillPlace & { document: UnprintedDocument }][]): void {
+    this.#bills = new Map(bills);
     this.host.requestUpdate();
   }
 
   refusal() {
-    const value = this.#error;
-    return value && { value, said: errorText(value, [], []), close: this.clear };
+    const all = [...this.#bills.values()];
+    const places = new Set(all.map(({ table, bill }) => table ?? bill));
+    const said = [...places].map((place) => {
+      const bills = all.filter(({ table, bill }) => (table ?? bill) === place);
+      const receipts = bills.filter((each) => each.document === "paid.receipt_failed").length;
+      const words = [
+        receipts > 0 && t(receipts > 1 ? "paid.receipts_failed" : "paid.receipt_failed") + ".",
+        receipts < bills.length && t("invoice.not_delivered") + ".",
+      ];
+      const name = bills.length > 1 ? place : bills[0]!.bill;
+      return refusedOnBill(name, words.filter(Boolean).join(" "));
+    });
+    if (all.length > 0) return { value: this.#bills, said: said.join(" "), close: this.clear };
   }
 }

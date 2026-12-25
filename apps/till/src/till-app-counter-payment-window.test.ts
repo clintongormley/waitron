@@ -70,6 +70,7 @@ import {
   till,
   type,
   pressPayDish,
+  OWED_PRINT,
 } from "../test/bill-pay-app.js";
 
 const product = {
@@ -2852,10 +2853,7 @@ it.each(counterItemsPaidScenarios)(
           : balanceOf({ ...left, status: "placed" }),
       );
       await vi.advanceTimersByTimeAsync(5_000);
-      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-paid", {
-        ifOwed: true,
-        signal: expect.any(AbortSignal),
-      });
+      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-paid", OWED_PRINT);
     } else {
       await enterCash(el, "50");
       await press(el, "[data-pay-continue]");
@@ -3170,10 +3168,7 @@ it.each(counterItemsPaidScenarios)(
       ).toEqual(
         phone ? ["2026-09-30T19:14:00Z"] : ["2026-09-30T19:00:00.000Z", "2026-09-30T19:14:00Z"],
       );
-      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-paid", {
-        ifOwed: true,
-        signal: expect.any(AbortSignal),
-      });
+      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-paid", OWED_PRINT);
       return;
     }
     if (method === "set menu") {
@@ -3228,10 +3223,7 @@ it.each(counterItemsPaidScenarios)(
       [7, "placed", "5.00"],
       [8, "settled", "30.00"],
     ]);
-    expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-paid", {
-      ifOwed: true,
-      signal: expect.any(AbortSignal),
-    });
+    expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-paid", OWED_PRINT);
     if (destination !== undefined) {
       if (destination === "floor") emit(shell(el), "screen-select", { screen: "floor" });
       else emit(shell(el), destination === "find-bill" ? "find-bill" : "show-schedule");
@@ -3241,10 +3233,7 @@ it.each(counterItemsPaidScenarios)(
       await expect.poll(() => location.pathname).not.toContain(destination);
       expect(location.pathname).not.toContain("/receipt");
       expect(paidScreen()).toBeUndefined();
-      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-paid", {
-        ifOwed: true,
-        signal: expect.any(AbortSignal),
-      });
+      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-paid", OWED_PRINT);
       return;
     }
     if (!late && method !== "set menu") {
@@ -3278,10 +3267,7 @@ it.each(counterItemsPaidScenarios)(
     await userEvent.click(paidScreen()!.shadowRoot!.querySelector<HTMLElement>(next)!);
     await expect.poll(() => dialog(el)?.way).toBe(late ? "items" : "whole");
     expect(paidScreen()).toBeUndefined();
-    expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-paid", {
-      ifOwed: true,
-      signal: expect.any(AbortSignal),
-    });
+    expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-paid", OWED_PRINT);
     if (!late) {
       await enterCash(el, "5");
       await press(el, "[data-pay-continue]");
@@ -3296,10 +3282,7 @@ it.each(counterItemsPaidScenarios)(
       await expect.poll(() => paidScreen()).toBeUndefined();
       expect(location.pathname).not.toContain("/collect/");
       expect(api.printReceipt).toHaveBeenCalledTimes(2);
-      expect(api.printReceipt).toHaveBeenNthCalledWith(2, "placed-order", {
-        ifOwed: true,
-        signal: expect.any(AbortSignal),
-      });
+      expect(api.printReceipt).toHaveBeenNthCalledWith(2, "placed-order", OWED_PRINT);
     }
   },
 );
@@ -4462,10 +4445,7 @@ it.each([
       emit(lock(el), "logged-in", { personId: "p1", displayName: "Alex", permissions: [] });
       await flush(el);
       expect(lock(el)).toBeNull();
-      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith(paidId, {
-        ifOwed: true,
-        signal: expect.any(AbortSignal),
-      });
+      expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith(paidId, OWED_PRINT);
       expect(store.lineCount).toBe(0);
       history.back();
       await expect.poll(() => location.pathname).toContain("/counter/");

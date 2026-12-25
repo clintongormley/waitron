@@ -27,6 +27,7 @@ import {
   tableOrder,
   text,
   till,
+  OWED_PRINT,
 } from "../test/bill-pay-app.js";
 import { appRefusal, appRefusals } from "../test/order-refusal.js";
 import { noPrinter, receiptPrinterEquipment } from "../test/pay-equipment-fixtures.js";
@@ -251,7 +252,7 @@ it("says once, on the floor, that the box refused the receipts of two bills it c
   await expect.poll(() => vi.mocked(api.finishTable).mock.results.at(-1)?.type).toBe("return");
   await expect.poll(() => floor(el)?.checkVisibility()).toBe(true);
   await flush(el, 8);
-  expect(appRefusals(el).map((box) => text(box))).toEqual(["Receipts could not print."]);
+  expect(appRefusals(el).map((box) => text(box))).toEqual(["4: Receipts could not print."]);
 });
 
 it("on a till that may not print, lists the receipt to issue and says it could not print", async () => {
@@ -387,10 +388,7 @@ it.each(["Try again", "Back"])(
       emit(tableOrder(el), "finish-table");
     }
     await expect.poll(() => log).toEqual(["print wo-4"]);
-    expect(api.printReceipt).toHaveBeenCalledWith("wo-4", {
-      ifOwed: true,
-      signal: expect.any(AbortSignal),
-    });
+    expect(api.printReceipt).toHaveBeenCalledWith("wo-4", OWED_PRINT);
     await finish(el);
     await expect.poll(() => log).toEqual(["print wo-4", "close wo-5", "print wo-5", "finish"]);
   },
@@ -470,9 +468,7 @@ it("asks for the receipt of an unanswered close, later read as closed, after ano
   await toTable(el, "t4");
   await expect.poll(() => receiptsAsked(api, "wo-4")).toHaveLength(1);
   await flush(el, 8);
-  expect(receiptsAsked(api, "wo-4")).toEqual([
-    ["wo-4", { ifOwed: true, signal: expect.any(AbortSignal) }],
-  ]);
+  expect(receiptsAsked(api, "wo-4")).toEqual([["wo-4", OWED_PRINT]]);
 });
 
 it("asks for the receipt once when an unanswered close never reached the box and Finish closes it", async () => {
@@ -484,9 +480,7 @@ it("asks for the receipt once when an unanswered close never reached the box and
   await finish(el);
   await expect.poll(() => log).toEqual(["close wo-4", "print wo-4", "finish"]);
   await flush(el, 8);
-  expect(receiptsAsked(api, "wo-4")).toEqual([
-    ["wo-4", { ifOwed: true, signal: expect.any(AbortSignal) }],
-  ]);
+  expect(receiptsAsked(api, "wo-4")).toEqual([["wo-4", OWED_PRINT]]);
 });
 
 it.each(["opened again", "left for the floor", "left for another table"])(
@@ -511,9 +505,7 @@ it.each(["opened again", "left for the floor", "left for another table"])(
     if (where !== "opened again") await toTable(el, "t4");
     await expect.poll(() => receiptsAsked(api, "wo-4")).toHaveLength(1);
     await flush(el, 8);
-    expect(receiptsAsked(api, "wo-4")).toEqual([
-      ["wo-4", { ifOwed: true, signal: expect.any(AbortSignal) }],
-    ]);
+    expect(receiptsAsked(api, "wo-4")).toEqual([["wo-4", OWED_PRINT]]);
     expect(log).not.toContain("close wo-5");
   },
 );

@@ -40,6 +40,7 @@ import {
   stubApi,
   tableOrder,
   text,
+  OWED_PRINT,
 } from "../../test/bill-pay-app.js";
 import { deferred } from "../../test/clock-app.js";
 import { appRefusal } from "../../test/order-refusal.js";
@@ -972,11 +973,7 @@ it("prints from its window a bill's first document the box could not deliver", a
   await expect.poll(() => said(el)).toBe("Printing failed.");
   printOn(el)!.click();
   await expect.poll(() => said(el)).toBe("");
-  expect(printReceipt.mock.calls).toEqual([
-    ["wo-4", { ifOwed: true, signal: expect.any(AbortSignal) }],
-    ["wo-4"],
-    ["wo-4"],
-  ]);
+  expect(printReceipt.mock.calls).toEqual([["wo-4", OWED_PRINT], ["wo-4"], ["wo-4"]]);
 });
 
 it.each([
@@ -986,7 +983,7 @@ it.each([
     "Receipt could not print",
     null,
   ],
-  ["in the red box when no window opens", undefined, "", "Receipt could not print."],
+  ["in the red box when no window opens", undefined, "", "4 · Bill 1: Receipt could not print."],
 ] as const)("says that a refund's receipt did not print %s", async (_, way, inIt, box) => {
   const printReceipt = vi.fn().mockRejectedValue({ code: "storage.disk_full", status: 507 });
   const first = { ...listedReads(), ...firstReceipt, ...given(), printReceipt };

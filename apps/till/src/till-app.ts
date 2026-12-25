@@ -178,7 +178,7 @@ import type { SignInClockAction } from "./state/clock-sign-in.js";
 import "./screens/till-counter-screen.js";
 import "./screens/till-ticket-view.js";
 import { CounterHandOver } from "./state/counter-hand-over.js";
-import { CounterPaidSettlement } from "./state/counter-paid-settlement.js";
+import { CounterPaidSettlement, orderLabelFor } from "./state/counter-paid-settlement.js";
 import { CounterRound, hasCounterAdditions, saveCounterAdditions } from "./state/counter-round.js";
 import "./widgets/settlement-document-dialog.js";
 import { readItemsSource } from "./state/items-paid.js";
@@ -256,6 +256,7 @@ import "./widgets/reprint-language-dialog.js";
 import type { ReprintLanguageDetail } from "./widgets/reprint-language-dialog.js";
 import "./widgets/till-shell.js";
 import { modeBadge } from "./widgets/floor-clock-controls.js";
+import type { BillPlace } from "./state/unprinted-receipts.js";
 import { venueModeLabel } from "./state/venue-mode.js";
 import "./screens/till-hours-approval-screen.js";
 import {
@@ -1744,6 +1745,7 @@ export class TillApp extends TillStartup {
     api: () => this.api,
     operatorSession: () => this.#operatorSession,
     signedIn: () => !!this.operatorName,
+    billPlace: (id) => this.#billPlace(id),
     result: () => this.result,
     orderId: () => this.ticketWorkingOrderId,
     historicalReceipt: () => this.historicalReceipt,
@@ -5226,6 +5228,19 @@ export class TillApp extends TillStartup {
     return bill === undefined ? undefined : billName(this.#orderPartyTitle(), bill);
   }
 
+  #billPlace(id: string): BillPlace {
+    const shown = this.partyBills.find((row) => row.workingOrderId === id);
+    const held = this.heldOrders.find((row) => row.id === id);
+    const here = shown !== undefined && shown.partyId === this.orderParty?.id;
+    const table = here ? this.#orderPartyTitle() : held?.partyId ? held.tableLabel : undefined;
+    if (table) return { table, bill: billName(table, (shown ?? held)!) };
+    const paid = this.ticketWorkingOrderId === id ? this.result : undefined;
+    const order = held ?? this.counterWaiting.find((row) => row.id === id);
+    const number = order?.orderNumber ?? paid?.orderNumber;
+    const name = order?.label || paid?.orderLabel;
+    return name || number ? { bill: name || orderLabelFor(number!) } : {};
+  }
+
   #orderPartyTitle(): string {
     return this.orderParty === null ? "" : partyTitle(this.orderParty, this.tables);
   }
@@ -6137,7 +6152,6 @@ export class TillApp extends TillStartup {
     const notices = {
       warning: owner !== undefined && owner === this.#captureOwner ? null : this.captureWarning,
       closeWarning: () => (this.captureWarning = null),
-      unprinted: this.#documentDelivery.unprinted,
       makeNow: this.#makeNow,
       equipmentTaken: this.equipmentTaken,
       openEquipment: () => void this.#equipmentFlow.open(),
@@ -6150,7 +6164,8 @@ export class TillApp extends TillStartup {
     const bootShown = retryBoot || this.#noBoxSpeaks();
     const pageError = pageRefusal(this.errorKey, bootShown, !!tag?.scanUnavailable);
     const covered = this.drill !== undefined && this.drill.kind !== "table-order";
-    const extra = [this.#ownTime.accessRefusal(), ...pagePayRefusals(notices)];
+    const unprinted = this.#documentDelivery.unprinted.refusal();
+    const extra = [this.#ownTime.accessRefusal(), ...pagePayRefusals(notices), unprinted];
     const messages = this.#refusals.render(refusal, this.#printBill, pageError, covered, ...extra);
     const onReceipt = this.drill?.kind === "ticket" && this.historicalReceipt !== null;
     const conflicts = this.billEditConflicts;

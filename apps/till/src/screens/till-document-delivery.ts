@@ -15,7 +15,7 @@ import type { CounterError } from "../state/counter-error.js";
 import { resendUnanswered } from "../state/draft-request.js";
 import { counterError } from "../state/refusal-errors.js";
 import { reprintErrorKey } from "../state/sale-refusals.js";
-import { UnprintedReceipts } from "../state/unprinted-receipts.js";
+import { UnprintedReceipts, type BillPlace } from "../state/unprinted-receipts.js";
 import type {
   InvoiceEmailRefusal,
   InvoiceEmailSendDetail,
@@ -101,6 +101,7 @@ interface TillDocumentDeliveryCallbacks {
   api(): TillApi;
   operatorSession(): number;
   signedIn(): boolean;
+  billPlace(billId: string): BillPlace;
   result(): TillSaleResult | undefined;
   orderId(): string | undefined;
   historicalReceipt(): HistoricalReceipt | null;
@@ -168,7 +169,7 @@ export class TillDocumentDelivery {
     private readonly host: LitElement,
     private readonly callbacks: TillDocumentDeliveryCallbacks,
   ) {
-    this.unprinted = new UnprintedReceipts(host);
+    this.unprinted = new UnprintedReceipts(host, (id) => callbacks.billPlace(id));
     this.#deliveryClock = new TickingClock(host, DELIVERY_REREAD_MS, undefined, {
       startOnConnect: false,
     });
@@ -389,6 +390,7 @@ export class TillDocumentDelivery {
     }
     try {
       await send();
+      if (!target?.transaction) this.unprinted.remove(workingOrderId);
     } catch (error) {
       this.callbacks.reportError(reprintErrorKey(error));
     }
@@ -848,7 +850,9 @@ export class TillDocumentDelivery {
       invoiceEmailRefusal: undefined,
     });
     try {
-      await send(crypto.randomUUID());
+      const sent = (await send(crypto.randomUUID())) as { status?: string } | undefined;
+      const went = sent?.status !== "failed" && sent?.status !== "unknown";
+      if (went) this.unprinted.remove(target.id);
       if (this.#ticketIsCurrent(target, session, visit)) on.sent?.();
     } catch (error) {
       if (this.#ticketIsCurrent(target, session, visit)) {

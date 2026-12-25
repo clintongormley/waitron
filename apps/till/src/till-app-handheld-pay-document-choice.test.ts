@@ -44,6 +44,7 @@ import {
   text,
   type,
   splitAmong,
+  OWED_PRINT,
 } from "../test/bill-pay-app.js";
 import { payFoundTableBill, takeCash } from "../test/cash-pay.js";
 import { openPartyMenu } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
@@ -715,10 +716,7 @@ describe("the document choice on a handheld", () => {
       expect(tableOrder(el)).not.toBeNull();
       expect(ticketView(el)).toBeNull();
       expect(vi.mocked(api.collectOrder)).toHaveBeenCalledOnce();
-      expect(vi.mocked(api.printReceipt)).toHaveBeenCalledExactlyOnceWith("wo-4", {
-        ifOwed: true,
-        signal: expect.any(AbortSignal),
-      });
+      expect(vi.mocked(api.printReceipt)).toHaveBeenCalledExactlyOnceWith("wo-4", OWED_PRINT);
     });
     it("a simplified invoice opens the document choice with its total", async () => {
       const { el } = await payPresented(simplified());

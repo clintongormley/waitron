@@ -17,6 +17,7 @@ import {
   shell,
   stubApi,
   till,
+  OWED_PRINT,
 } from "../test/bill-pay-app.js";
 import { takeCash, typeCash } from "../test/cash-pay.js";
 import {
@@ -405,9 +406,6 @@ it("Back requests the owed receipt when the box settled cash but the reply was l
   await userEvent.click(back);
   await expect.poll(() => windowOf(el)).toBeNull();
   await expect.poll(() => pay(el)).toBeNull();
-  expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-52", {
-    ifOwed: true,
-    signal: expect.any(AbortSignal),
-  });
+  expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-52", OWED_PRINT);
   expect(sent).toHaveBeenCalledTimes(3);
 });

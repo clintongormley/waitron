@@ -18,6 +18,7 @@ import {
   tableOrder,
   text,
   till,
+  OWED_PRINT,
 } from "../test/bill-pay-app.js";
 import { BAR_PRINTER, noPrinter, receiptPrinterEquipment } from "../test/pay-equipment-fixtures.js";
 
@@ -265,9 +266,7 @@ it.each(["print", "email"])(
     await expect
       .poll(() => [vi.mocked(api.printReceipt).mock.calls, requestEmailDelivery.mock.calls])
       .toEqual(
-        way === "print"
-          ? [[["wo-4", { ifOwed: true, signal: expect.any(AbortSignal) }]], []]
-          : [[], [["wo-4", ANA, expect.any(String)]]],
+        way === "print" ? [[["wo-4", OWED_PRINT]], []] : [[], [["wo-4", ANA, expect.any(String)]]],
       );
     await expect.poll(() => emailWindow(el)).toBeNull();
     expect(footBar(el)).not.toContain("did not answer");

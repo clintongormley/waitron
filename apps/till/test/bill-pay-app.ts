@@ -346,6 +346,9 @@ export const wholeCard: AllocationPreview = {
   charged: "120.00",
 };
 
+/** What an owed print is asked with. */
+export const OWED_PRINT = { ifOwed: true, signal: expect.any(AbortSignal) };
+
 export const invoiceOf = (total: string): TillSaleResult => ({
   receiptTrim: {},
   venueAddress: [],

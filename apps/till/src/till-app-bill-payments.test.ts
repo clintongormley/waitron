@@ -95,6 +95,7 @@ import {
   typeCash,
   expectReaderChecks,
   readerReplies,
+  OWED_PRINT,
 } from "../test/bill-pay-app.js";
 import { openSharedFoundPay, openHeldPayment, takeCash } from "../test/cash-pay.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -5152,10 +5153,7 @@ describe("till-app: a bill that already holds money", () => {
       await flush(el);
       await skipGuestBill(el);
 
-      expect(printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", {
-        ifOwed: true,
-        signal: expect.any(AbortSignal),
-      });
+      expect(printReceipt).toHaveBeenCalledExactlyOnceWith("wo-4", OWED_PRINT);
       if (state === "already paid") {
         expect(tableOrder(el).orderId).toBe("wo-4");
         expect(dialog(el)).toBeNull();

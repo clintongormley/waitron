@@ -23,6 +23,7 @@ afterEach(() => {
 });
 
 const refused = { code: "storage.disk_full", status: 507 };
+const no = (): Promise<void> => Promise.reject(refused);
 const lost = () => new TypeError("Failed to fetch");
 const RECEIPT = "Receipt could not print.";
 const INVOICE = "Full invoice not delivered.";
@@ -32,16 +33,20 @@ async function till(over: Partial<Record<keyof TillApi, unknown>>) {
   const api = (
     over instanceof TillApi ? over : { getInvoiceDeliveries: vi.fn(async () => null), ...over }
   ) as TillApi;
-  const shift = { session: 1, signedIn: true };
+  const shift = { session: 1, signedIn: true, ticket: { invoiceType: "F2" } as object };
+  const billPlace = vi.fn((): { table?: string; bill?: string } => ({}));
   const delivery = new TillDocumentDelivery(host, {
     api: () => api,
     operatorSession: () => shift.session,
     signedIn: () => shift.signedIn,
     mayPrintReceipt: () => true,
     orderId: () => "bill-1",
-    historicalReceipt: () => null,
-    result: () => ({ invoiceType: "F2" }),
+    historicalReceipt: () => ({ kind: "invoice", saleId: "sale-1", workingOrderId: "bill-1" }),
+    result: () => shift.ticket,
+    receiptLanguages: () => ["en"],
+    live: () => undefined,
     settlementOpen: () => true,
+    billPlace,
     reportError: vi.fn(),
   } as unknown as ConstructorParameters<typeof TillDocumentDelivery>[1]);
   const said = () => delivery.unprinted.refusal()?.said;
@@ -51,7 +56,7 @@ async function till(over: Partial<Record<keyof TillApi, unknown>>) {
     await settle();
     return printed;
   };
-  return { api, delivery, host, shift, said, settle, print };
+  return { api, billPlace, delivery, host, shift, said, settle, print };
 }
 
 const attempt = (over: object) => ({ medium: "email", designation: "original", ...over });
@@ -61,16 +66,16 @@ const invoice = (...history: object[]) => ({
 
 it("says a refused receipt could not print, asks once, and settles with nothing", async () => {
   const record = vi.spyOn(diag, "record");
-  const printReceipt = vi.fn().mockRejectedValue(refused);
+  const printReceipt = vi.fn(no);
   const { said, print } = await till({ printReceipt });
   expect(await print()).toBeUndefined();
   expect(said()).toBe(RECEIPT);
   expect(printReceipt.mock.calls).toEqual([
     ["bill-1", { ifOwed: true, signal: expect.any(AbortSignal) }],
   ]);
-  expect(record).toHaveBeenCalledExactlyOnceWith("warn", "receipt.owed_request_failed", {
-    code: refused.code,
-  });
+  expect(record.mock.calls).toEqual([
+    ["warn", "receipt.owed_request_failed", { code: refused.code }],
+  ]);
 });
 
 it("sends the print once more after a lost answer, and says nothing once it is accepted", async () => {
@@ -127,7 +132,7 @@ it("says so in one time limit and three seconds when the box answers nothing at 
 });
 
 it("drops a bill whose later print the box accepts, and closes with the last", async () => {
-  const printReceipt = vi.fn().mockRejectedValue(refused);
+  const printReceipt = vi.fn(no);
   const { delivery, host, said, print } = await till({ printReceipt });
   for (const id of ["bill-1", "bill-2"]) await print(id);
   expect(said()).toBe("Receipts could not print.");
@@ -180,45 +185,76 @@ it.each([
   expect(said()).toBeUndefined();
 });
 
+const printed = { getInvoiceDeliveries: async () => ({ originalCompleted: true, history: [] }) };
 it.each([
-  ["emailed", invoice(attempt({ status: "sent" }))],
-  ["queued to an office printer", invoice(attempt({ medium: "a4", status: "queued" }))],
-  [
-    "already printed",
-    { getInvoiceDeliveries: async () => ({ originalCompleted: true, history: [] }) },
-  ],
-])("says nothing of a full invoice whose original is %s", async (_, read) => {
-  const { said, print } = await till({
-    printReceipt: vi.fn().mockRejectedValue(refused),
-    ...read,
-  });
-  await print();
-  expect(said()).toBeUndefined();
-});
-
-it.each([
+  ["an emailed original", invoice(attempt({ status: "sent" })), undefined],
+  ["one queued to an A4 printer", invoice(attempt({ medium: "a4", status: "queued" })), undefined],
+  ["a printed one", printed, undefined],
   ["no attempt", invoice(), INVOICE],
   ["a failed original", invoice(attempt({ status: "failed" })), INVOICE],
   ["an original nobody knows went", invoice(attempt({ status: "unknown" })), INVOICE],
   ["only a copy", invoice(attempt({ designation: "duplicate", status: "sent" })), INVOICE],
   ["no readable history", { getInvoiceDeliveries: vi.fn().mockRejectedValue(lost()) }, RECEIPT],
 ])("says what did not go for a bill with %s", async (_, read, words) => {
-  const { said, print } = await till({
-    printReceipt: vi.fn().mockRejectedValue(refused),
-    ...read,
-  });
+  const { said, print } = await till({ printReceipt: vi.fn(no), ...read });
   await print();
   expect(said()).toBe(words);
+});
+
+const at = (table: string, n: number) => ({ table, bill: `${table} · Bill ${n}` });
+
+it.each([
+  [[at("4", 2)], `4 · Bill 2: ${RECEIPT}`],
+  [[at("4", 1), at("4", 2)], "4: Receipts could not print."],
+  [[at("4", 1), at("7", 1)], `4 · Bill 1: ${RECEIPT} 7 · Bill 1: ${RECEIPT}`],
+  [[{ bill: "Ana" }, {}], `Ana: ${RECEIPT} ${RECEIPT}`],
+])("names the bills %j as they were when each print was asked for", async (places, words) => {
+  const { billPlace, said, print } = await till({ printReceipt: vi.fn(no) });
+  for (const [id, place] of places.entries()) {
+    billPlace.mockReturnValueOnce(place);
+    await print(`${id}`);
+  }
+  expect(said()).toBe(words);
+});
+
+type Send = (delivery: TillDocumentDelivery) => Promise<unknown>;
+const again = (whole: boolean) => (d: TillDocumentDelivery) =>
+  d.printAgain({ printerId: "bar", whole }, false);
+const email = new CustomEvent("send", { detail: { recipient: "ana@example.org" } });
+
+it.each<[string, Send, () => Promise<unknown>]>([
+  ["reprintTransaction", again(false), no],
+  ["requestPrintDelivery", again(true), no],
+  ["reprint", (d) => d.reprint("bill-1", "en"), no],
+  ["requestEmailDelivery", (d) => d.onSendEmail(email), async () => ({ status: "failed" })],
+])("drops the bill once %s delivers its document, not when it fails", async (call, send, fails) => {
+  const answer = vi.fn(async () => ({ status: "queued" }) as unknown).mockImplementationOnce(fails);
+  const { delivery, said, print } = await till({ printReceipt: vi.fn(no), [call]: answer });
+  await print();
+  await send(delivery);
+  expect([answer.mock.calls.length, said()]).toEqual([1, RECEIPT]);
+  await send(delivery);
+  expect(said()).toBeUndefined();
+});
+
+it("keeps the bill when what prints is an advance's own receipt", async () => {
+  const reprintTransaction = vi.fn(async () => {});
+  const { delivery, said, print, shift } = await till({
+    printReceipt: vi.fn(no),
+    reprintTransaction,
+  });
+  await print();
+  shift.ticket = { invoiceType: "F2", restoredCard: { advanceSaleId: "sale-9" } };
+  await delivery.reprint("bill-1", "en");
+  expect(reprintTransaction).toHaveBeenCalledExactlyOnceWith("sale-9", undefined);
+  expect(said()).toBe(RECEIPT);
 });
 
 it("counts each bill once, and names receipts before an invoice", async () => {
   const getInvoiceDeliveries = vi.fn(async (id: string) =>
     id === "invoice" ? { originalCompleted: false, history: [] } : null,
   );
-  const { said, print } = await till({
-    printReceipt: vi.fn().mockRejectedValue(refused),
-    getInvoiceDeliveries,
-  });
+  const { said, print } = await till({ printReceipt: vi.fn(no), getInvoiceDeliveries });
   for (const id of ["invoice", "bill-1", "bill-1"]) await print(id);
   expect(said()).toBe(`${RECEIPT} ${INVOICE}`);
   await print("bill-2");
@@ -226,9 +262,7 @@ it("counts each bill once, and names receipts before an invoice", async () => {
 });
 
 it("tells nobody who has signed in since the print was asked for", async () => {
-  const { delivery, said, settle, shift } = await till({
-    printReceipt: vi.fn().mockRejectedValue(refused),
-  });
+  const { delivery, said, settle, shift } = await till({ printReceipt: vi.fn(no) });
   const printed = delivery.printOwedReceipt("bill-1");
   shift.session++;
   await settle();
@@ -240,7 +274,7 @@ it.each([
   ["by a caller that knows nobody is signed in", false, true],
   ["with nobody signed in", true, false],
 ])("says nothing of a print asked for %s, nor of its retry", async (_, caller, signedIn) => {
-  const printReceipt = vi.fn().mockRejectedValue(refused);
+  const printReceipt = vi.fn(no);
   const { delivery, said, settle, print, shift } = await till({ printReceipt });
   shift.signedIn = signedIn;
   await print("bill-1", caller);
