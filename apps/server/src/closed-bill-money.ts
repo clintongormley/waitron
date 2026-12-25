@@ -228,10 +228,18 @@ export function givenBackCentsSql(sale: SQL): SQL {
 }
 
 /** What the sale `sale`'s give-backs handed back, tips aside, in cents: what each took off the sale's
- * total and off the advances whose deduction it reversed. For showing, never for what the bill owes
+ * total and off the advances whose deduction it reversed. Never for what the bill owes
  * ({@link givenBackCentsSql}). */
 export function handedBackCentsSql(sale: SQL): SQL {
   return giveBacksSql(sale, sql`gc.total + ${deductedBySql(sql`gc.id`)}`);
+}
+
+/** {@link handedBackCentsSql} of the bill `billId`'s sale. */
+export function goodwillCents(tx: Transaction, billId: string): number {
+  const row = tx.get<{ goodwill: number }>(sql`
+    select ${handedBackCentsSql(sql`s.id`)} as goodwill
+    from sales s where s.working_order_id = ${billId}`);
+  return row?.goodwill ?? 0;
 }
 
 function giveBacksSql(sale: SQL, each: SQL): SQL {

@@ -83,6 +83,8 @@ Otherwise today's exact check stays. *Ran:* 11 new cases, and the 279 correction
 
 **An advance cut to nothing, needed again.** A correction closing a reopened bill may take off one of that bill's own advances that no line takes off now, whole and once, at what the advance's own receipt stands at. Another bill's advance, part of one, the same one twice, one already given back and any other amount stay refused, at the day close too. *Ran:* a core test for each.
 
+**A booking's payment kept under Keep the difference** put only part of its receipt on the bill, and counts here for no more than that part. **Goodwill** given on the bill's receipt stays given: the day close takes off no more than the meal less the goodwill. *Ran* (the second fiscal review's examples): bills with either, cut and then needed again, close every night.
+
 **Rounding.** The bill's receipt and corrections come to exactly 0.00, but their net and VAT can be a few cents apart, one up and the other down. Each dish is rounded alone, so it grows with the number of dishes. *Ran* (the fiscal review): ten 5.00 plates and a 20.00 bowl, advance 60.00, cash 10.00, the bowl cancelled: net +0.05 and VAT −0.05. The local copy of the tax agency's rules reports no error.
 
 ## 4. What #7143's checks become

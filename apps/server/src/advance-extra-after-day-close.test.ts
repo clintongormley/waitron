@@ -14,6 +14,7 @@ import { correctionPaymentSales } from "./correction-payments.js";
 import { outstandingBills } from "./overpaid-bills.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
+import { bookedParty, issueBookingPayment } from "./testing/booked-party.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import {
   dayCloseReopenedSteps,
@@ -81,6 +82,24 @@ async function reopenedAfterClose(...made: Parameters<typeof closedBelow>) {
   const bill = await closedBelow(...made);
   await reopen(bill);
   return bill;
+}
+
+/** Takes the bill's one discount off. */
+async function undiscount(bill: string) {
+  const [discount] = await inTx(venue(), (tx) => readPendingDiscounts(tx, [bill]));
+  ok(
+    await send(
+      venue().app,
+      venue().cookie,
+      "DELETE",
+      `/api/working-orders/${bill}/discounts/${discount!.id}`,
+      {
+        submissionId: randomUUID(),
+        expectedRevision: await billRevisionOf(venue(), bill),
+        expectedEdit: await inTx(venue(), (tx) => readBillEditState(tx, bill)),
+      },
+    ),
+  );
 }
 
 async function askRefund(bill: string, sale: string | null, amount: string) {
@@ -236,24 +255,6 @@ describe("an advance a closed bill no longer takes off, but whose money still pa
 });
 
 describe("a bill raised again after the day close took an advance off for nothing", () => {
-  /** Takes the bill's one discount off. */
-  async function undiscount(bill: string) {
-    const [discount] = await inTx(venue(), (tx) => readPendingDiscounts(tx, [bill]));
-    ok(
-      await send(
-        venue().app,
-        venue().cookie,
-        "DELETE",
-        `/api/working-orders/${bill}/discounts/${discount!.id}`,
-        {
-          submissionId: randomUUID(),
-          expectedRevision: await billRevisionOf(venue(), bill),
-          expectedEdit: await inTx(venue(), (tx) => readBillEditState(tx, bill)),
-        },
-      ),
-    );
-  }
-
   it.each([
     ["one advance, the whole bill made free by mistake", ["20.00"], "25.00"],
     ["the later of two, 16.00 taken off by mistake", ["10.00", "10.00"], "16.00"],
@@ -315,5 +316,102 @@ describe("a bill raised again after the day close took an advance off for nothin
     expect(advances.keptAndDeclared(bill)).toEqual({ kept: 1300, declared: 1300 });
     expect(onAdvance.correctionsAgainst(first)).toEqual([{ change: -1000, leaves: null }]);
     expect(onAdvance.correctionsAgainst(second)).toEqual([{ change: -1000, leaves: null }]);
+  });
+});
+
+describe("a bill given goodwill, then cut below its advance", () => {
+  // 25.00 paid 20.00 in advance and 5.00 in cash.
+  it.each([
+    ["1.00", "10.00", 1000],
+    ["1.00", "5.00", 500],
+    ["5.00", "10.00", 1000],
+  ])("closes with %s given and %s off", async (goodwill, off, extra) => {
+    const bill = await advances.seated("Salad bowl", "Small plate");
+    await advances.advance(bill, "20.00");
+    await settled.pay(bill, "cash", "5.00");
+    await advances.giveBack(await receipts.ownSale(bill), goodwill);
+    await reopen(bill);
+    ok(await settled.billDiscount(bill, off));
+
+    for (const night of [13, 14, 15]) expect(await dayClose(night)).toBeNull();
+
+    expect(billOf(bill).status).toBe("settled");
+    expect(onAdvance.filedByRate(bill)).toEqual({ "10.00": 2000 });
+    expect(await listed(bill)).toEqual([extra]);
+  });
+
+  it("counts only the goodwill, not the advance it was given back from", async () => {
+    // The first advance and the 5.00 of cash pay the 10.00 left; the second is cut to nothing.
+    const bill = await closedBelow(["10.00", "10.00"], "15.00");
+    await refund(bill, null, "5.00");
+    await advances.giveBack(await receipts.ownSale(bill), "4.00");
+    await reopen(bill);
+    await undiscount(bill);
+    // At 19.00 less the 4.00, all of the second goes on the bill again.
+    ok(await settled.billDiscount(bill, "6.00"));
+
+    expect(await dayClose(14)).toBeNull();
+
+    expect(billOf(bill).status).toBe("settled");
+    expect(onAdvance.filedByRate(bill)).toEqual({ "10.00": 1500 });
+    expect(await listed(bill)).toEqual([100]);
+  });
+});
+
+describe("a booking's payment the bill took only part of, cut and then needed again", () => {
+  /** A 120.00 bill paid 70.00 in advance, `cash`, and by `kept` less than a booking's 1,000.00,
+   * issued last, so cut first. */
+  async function keptDifference(cash: string | null, kept: string) {
+    const { billId, ...booking } = await bookedParty(
+      { ...advanceVenue, offerFor: () => advanceVenue.offerFor("Tasting menu") },
+      "Set dinner",
+      { quantity: "1", amount: "50.00" },
+    );
+    await advances.advance(billId, "70.00");
+    if (cash !== null) await settled.pay(billId, "cash", cash);
+    vi.setSystemTime(new Date("2027-01-12T12:10:00.000Z"));
+    const advanceSaleId = await issueBookingPayment(
+      advanceVenue,
+      { ...booking, day: "2027-01-12" },
+      { amount: "1000.00" },
+    );
+    ok(
+      await send(
+        venue().app,
+        venue().cookie,
+        "POST",
+        `/api/working-orders/${billId}/booking-payments`,
+        {
+          submissionId: randomUUID(),
+          advanceSaleId,
+          keepDifference: true,
+          expectedKept: kept,
+          override: settled.ADMIN_PIN(),
+        },
+      ),
+    );
+    expect(billOf(billId).status).toBe("settled");
+    return billId;
+  }
+
+  it.each([
+    ["20.00", "970.00", { "10.00": 109000 }],
+    [null, "950.00", { "10.00": 107000 }],
+  ])("closes at its price with %s in cash", async (cash, kept, filed) => {
+    const billId = await keptDifference(cash, kept);
+    expect(onAdvance.filedByRate(billId)).toEqual(filed);
+    await reopen(billId);
+    ok(await settled.billDiscount(billId, "50.00"));
+    expect(await dayClose(13)).toBeNull();
+    expect(onAdvance.filedByRate(billId)).toEqual({ "10.00": 107000 });
+    noon(13);
+    await reopen(billId);
+    await undiscount(billId);
+
+    for (const night of [14, 15]) expect(await dayClose(night)).toBeNull();
+
+    expect(billOf(billId).status).toBe("settled");
+    expect(onAdvance.filedByRate(billId)).toEqual(filed);
+    expect(await listed(billId)).toEqual([]);
   });
 });

@@ -227,7 +227,8 @@ export interface RecordCorrectionInput {
  * `partialVatBreakdown` is refused with `sale.correction_breakdown_invalid` first when it disagrees
  * with the correction's own total or lines, and after `sale.correction_line_not_on_invoice`, before
  * the number, with the same code when it disagrees with the invoice or the corrections already
- * recorded against it (including a replacement deduction differing from its advance, and, closing a
+ * recorded against it (including a replacement deduction differing from its advance, or, for a
+ * booking's payment, from the part of it the reopened bill took, and, closing a
  * reopened bill, a deduction reversed and not replaced while its advance stands above zero; the day
  * close may take off less, or none, where that brings the reopened bill to exactly 0.00),
  * or with `sale.correction_history_unusable` when what is stored about them
@@ -443,6 +444,7 @@ export async function recordCorrection(
       checkDeductionReversals(lines, onInvoice, earlier.lines);
     }
   }
+  const ownAdvances = await advancesOfReopened(tx, input.authz);
   if (partial !== undefined) {
     const closesReopening = "reopeningId" in input.authz;
     // As the preview reads them, the rows corrections added are the invoice's, not those corrections'.
@@ -469,7 +471,7 @@ export async function recordCorrection(
         ],
         earlierLines: earlier.lines.filter((line) => !chargedIds.has(line.id)),
       },
-      { closesReopening, billAdvances: await advancesOfReopened(tx, input.authz) },
+      { closesReopening, billAdvances: new Set(ownAdvances.keys()) },
     );
   }
 
@@ -514,12 +516,17 @@ export async function recordCorrection(
       throw new AppError("sale.correction_breakdown_invalid", {});
     }
     const [group] = standing.vatBreakdown;
+    const gross = -stringToCents(line.lineGross!);
+    const stands = decimalToCents(standing.total);
+    const holds = Math.min(stands, ownAdvances.get(line.deductsSaleId) ?? stands);
+    // Part of a receipt has no filed split of its own.
+    const base = gross === stands ? group!.base : baseOf(gross, line.vatRate);
     if (
       standing.vatBreakdown.length !== 1 ||
       compareDecimal(group!.rate, decimal(line.vatRate)) !== 0 ||
-      ((decimalToCents(group!.base) !== -stringToCents(line.lineTotal) ||
-        decimalToCents(standing.total) !== -stringToCents(line.lineGross!)) &&
-        !(toNothing && reversed.has(line.deductsSaleId) && takesPartOf(standing.total, line)))
+      decimalToCents(base) !== -stringToCents(line.lineTotal) ||
+      (gross !== holds &&
+        !(toNothing && reversed.has(line.deductsSaleId) && gross > 0 && gross < holds))
     )
       throw new AppError("sale.correction_breakdown_invalid", {});
   }
@@ -662,35 +669,37 @@ export async function recordCorrection(
 }
 
 /** The advances whose payments are on the bill whose reopening the correction closes: Reopen bill
- * moves the payment to the new bill, not the advance's row. */
+ * moves the payment to the new bill, not the advance's row. Each with the most, in cents, the bill
+ * may take off for it, null for all its receipt stands at: a booking's payment kept under Keep the
+ * difference put only its `applied` on the bill. */
 async function advancesOfReopened(
   tx: Transaction,
   authz: RecordCorrectionInput["authz"],
-): Promise<Set<string>> {
-  if (!("reopeningId" in authz)) return new Set();
+): Promise<Map<string, number | null>> {
+  if (!("reopeningId" in authz)) return new Map();
   const rows = await tx
-    .select({ id: billAdvances.advanceSaleId })
+    .select({
+      id: billAdvances.advanceSaleId,
+      method: billPayments.method,
+      applied: billPayments.applied,
+    })
     .from(billAdvances)
     .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
     .innerJoin(billReopenings, eq(billReopenings.workingOrderId, billPayments.workingOrderId))
     .where(eq(billReopenings.id, authz.reopeningId));
-  return new Set(rows.map(({ id }) => id));
+  return new Map(
+    rows.map(({ id, method, applied }) => [id, method === "booking_advance" ? applied : null]),
+  );
 }
 
-/** Whether a deduction takes some, but not all, of an advance standing at `standing`, its base the
- * split of its gross that `splitGross` in `@waitron/menu`, which this package cannot import, gives. */
-function takesPartOf(standing: Decimal, line: RecordSaleLine): boolean {
-  const gross = negateDecimal(decimal(line.lineGross!));
+/** The base of `gross` cents at `rate`, as `splitGross` in `@waitron/menu`, which this package
+ * cannot import, gives it. */
+function baseOf(gross: number, rate: string): Decimal {
   const hundred = decimal("100");
-  const base = divideDecimal(
-    multiplyDecimal(gross, hundred),
-    addDecimal(hundred, decimal(line.vatRate)),
+  return divideDecimal(
+    multiplyDecimal(centsToDecimal(gross), hundred),
+    addDecimal(hundred, decimal(rate)),
     2,
-  );
-  return (
-    compareDecimal(gross, ZERO) > 0 &&
-    compareDecimal(gross, standing) < 0 &&
-    decimalToCents(base) === -stringToCents(line.lineTotal)
   );
 }
 

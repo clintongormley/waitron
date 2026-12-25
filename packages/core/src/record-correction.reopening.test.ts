@@ -931,10 +931,18 @@ describe("what closing a reopened bill may file that no other correction may (A1
       }
 
       /** Records that `advance` was paid on `billId`; its row stays on `rowOn`, as after a move. */
-      async function paidOn(billId: string, advance: Advance, rowOn = billId) {
+      const paidOn = (billId: string, advance: Advance, rowOn = billId) =>
+        payment(billId, advance, Number(advance.gross.replace(".", "")), "cash", rowOn);
+
+      async function payment(
+        billId: string,
+        advance: Advance,
+        cents: number,
+        method: "cash" | "booking_advance",
+        rowOn = billId,
+      ) {
         const origin = { source: "device" as const, deviceId: seed.deviceId };
-        const cents = Number(advance.gross.replace(".", ""));
-        const [payment] = await suite.db
+        const [paid] = await suite.db
           .insert(billPayments)
           .values({
             ...origin,
@@ -942,9 +950,9 @@ describe("what closing a reopened bill may file that no other correction may (A1
             submissionId: crypto.randomUUID(),
             fingerprint: "payment",
             kind: "contribution",
-            method: "cash",
+            method,
             applied: cents,
-            tendered: cents,
+            tendered: method === "cash" ? cents : null,
             state: "received",
             receivedAt: AT,
             requestedBy: staffId,
@@ -953,7 +961,7 @@ describe("what closing a reopened bill may file that no other correction may (A1
         await suite.db.insert(billAdvances).values({
           workingOrderId: rowOn,
           advanceSaleId: advance.saleId,
-          billPaymentId: payment!.id,
+          billPaymentId: paid!.id,
         });
       }
 
@@ -1028,6 +1036,59 @@ describe("what closing a reopened bill may file that no other correction may (A1
           lines: [row(1, "Salad", "5.45", "6.00"), { ...change.lines[1]!, ...part }],
         };
         expect(await refusedAsReopening(bill, altered)).toMatchObject(INVALID);
+      });
+
+      describe("the 10.00 a booking paid, of which the bill took 3.00", () => {
+        /** The salad raised by what is taken off again, and a further 2.00. */
+        async function takingOff(base: string, gross: string, method: "booking_advance" | "cash") {
+          const { bill, cut, raised } = await cutToNothing();
+          await payment(bill.billId, cut, 300, method);
+          const change = raised(cut.saleId);
+          const taken = { unitPrice: `-${base}`, lineTotal: `-${base}`, lineGross: `-${gross}` };
+          const salad = [decimal(base), decimal(gross)].map((value, at) =>
+            addDecimal(value, decimal(at === 0 ? "1.82" : "2.00")),
+          );
+          const altered = {
+            ...draft(bill, [], ["1.82", "0.18"]),
+            lines: [row(1, "Salad", salad[0]!, salad[1]!), { ...change.lines[1]!, ...taken }],
+          };
+          return { bill, altered };
+        }
+
+        it("is taken off again at 3.00", async () => {
+          const { bill, altered } = await takingOff("2.73", "3.00", "booking_advance");
+          expect(await filedAsReopening(bill, altered)).toMatchObject({ total: 200 });
+        });
+
+        it.each([
+          ["6.00", "5.45"],
+          ["3.01", "2.74"],
+          ["2.99", "2.72"],
+          ["10.00", "9.09"],
+          ["3.00", "2.72"],
+          ["3.00", "2.74"],
+        ])("is refused at %s, its base %s", async (gross, base) => {
+          const { bill, altered } = await takingOff(base, gross, "booking_advance");
+          expect(await refusedAsReopening(bill, altered)).toMatchObject(INVALID);
+        });
+
+        it("is no measure for another kind of payment, which counts whole", async () => {
+          const { bill, altered } = await takingOff("2.73", "3.00", "cash");
+          expect(await refusedAsReopening(bill, altered)).toMatchObject(INVALID);
+        });
+
+        it("is taken off at the 2.00 its receipt still stands at once the rest went back", async () => {
+          const { bill, cut, raised } = await cutToNothing();
+          await payment(bill.billId, cut, 300, "booking_advance");
+          await fileFromTill(draft(cut, [[0, "Advance", "-7.27", "-8.00"]], ["-7.27", "-0.73"]));
+          const change = raised(cut.saleId);
+          const taken = { unitPrice: "-1.82", lineTotal: "-1.82", lineGross: "-2.00" };
+          const altered = {
+            ...draft(bill, [], ["1.82", "0.18"]),
+            lines: [row(1, "Salad", "3.64", "4.00"), { ...change.lines[1]!, ...taken }],
+          };
+          expect(await filedAsReopening(bill, altered)).toMatchObject({ total: 200 });
+        });
       });
 
       it("refuses it from a till that closes no reopening", async () => {
