@@ -807,6 +807,7 @@ export class TillTenderPay extends LitElement {
     return renderCounterFoot(this, foot, {
       pay: (close) => this.#openPaymentWindow(close),
       send: () => this.#place(),
+      checking: () => this.#checkingTender,
     });
   }
 

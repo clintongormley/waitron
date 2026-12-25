@@ -76,7 +76,7 @@ export async function saveInvoiceDelivery(
   }
 }
 
-function refusalOf(cause: unknown): CounterError {
+export function refusalOf(cause: unknown): CounterError {
   if (isNetworkFailure(cause)) return "deferred_close.unanswered";
   const { code, field } = invoiceDeliveryRefusalOf(cause);
   if (code === "invoice_delivery.printer_invalid") return "invoice.delivery_printer_changed";
@@ -279,6 +279,28 @@ export class PaidBillClose {
     this.till.say(undefined);
     if (way === "email") this.#update(view, { emailing: true, refusal: undefined });
     else await this.#close(view, way);
+  }
+
+  /** Makes another change to the bill while its buttons are greyed. A change that fails is said, then
+   * `failed` runs. */
+  async save(
+    billId: string,
+    change: () => Promise<void>,
+    failed: (cause: unknown) => Promise<unknown>,
+  ): Promise<void> {
+    const view = this.#open(billId);
+    if (view.busy || view.options === undefined) return;
+    this.till.say(undefined);
+    this.#update(view, { busy: true });
+    try {
+      await change();
+    } catch (cause) {
+      if (view.session === this.till.operatorSession()) {
+        if (this.till.shows(billId)) this.till.say(refusalOf(cause));
+        await failed(cause);
+      }
+    }
+    this.#update(view, { busy: false });
   }
 
   /** Closes a bill whose own buttons were not pressed: its document goes as the bill says. */

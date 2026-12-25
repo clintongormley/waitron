@@ -5,6 +5,7 @@ import { decimal, formatMoney } from "@waitron/shared";
 import type { BillBalance } from "../api/payments-api.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { CloseWay, PaidBillClose } from "../state/close-paid-bill.js";
+import type { PayInvoice } from "./pay-invoice-line.js";
 import { refusalPartStyles } from "./refusal-box.js";
 
 export interface OrderFoot {
@@ -49,6 +50,14 @@ export const CLOSE_WORDS = {
   close: "deferred_close.close",
 } as const;
 
+/** The full invoice an order closes as, and what its line's choices do. */
+interface ClosingInvoice {
+  readonly shown: PayInvoice;
+  readonly readOnly: boolean;
+  onChange(line: HTMLElement | undefined): void;
+  onReceipt(): void;
+}
+
 /** What the Counter's order draws in its foot bar. */
 export interface CounterFoot {
   readonly payOpen?: boolean;
@@ -62,7 +71,12 @@ export interface CounterFoot {
   /** As {@link OrderFoot.closes}; `saves` when Pay's checks and its save of the basket come first,
    * and `balance` as read, whose payments the screen lists while Pay is gone. */
   readonly closes?:
-    (ClosingFoot & { readonly saves: boolean; readonly balance?: BillBalance | null }) | undefined;
+    | (ClosingFoot & {
+        readonly saves: boolean;
+        readonly balance?: BillBalance | null;
+        readonly invoice?: ClosingInvoice | null;
+      })
+    | undefined;
   /** The app's refusals: in the foot bar above its buttons, or above whatever else is drawn. */
   readonly message?: TemplateResult | typeof nothing;
 }

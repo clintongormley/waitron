@@ -5865,6 +5865,7 @@ export class TillApp extends TillStartup {
       opening: () => this.#opening,
       payInvoiceChoice: this.#payInvoiceChoice.bind(this),
       payInvoiceFacts: this.#payInvoiceFacts.bind(this),
+      nothingToPay: () => this.#counterTender.nothingToPay(),
       payItems: () => this.#payItems,
       payOrderPanePlacement: () => this.#payOrderPanePlacement,
       payOwn: () => this.#payOwn,

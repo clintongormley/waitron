@@ -79,9 +79,11 @@ export function payInvoiceDeliveryOf(
   return receipt == null ? null : { by: "print", printer: receipt.name, printerId: receipt.id };
 }
 
+type PaidSoFar = Pick<BillBalance, "payments" | "total">;
+
 /** The server refuses Receipt instead once a payment other than an advance is received
  * (`working-order-invoice.ts`), and the payment refuses a simplified invoice over the limit. */
-function receiptAllowed(balance: BillBalance | null, limit: string | null): boolean {
+function receiptAllowed(balance: PaidSoFar | null, limit: string | null): boolean {
   if (balance === null) return false;
   if (balance.payments.some((payment) => payment.state === "received" && !payment.hasTicket))
     return false;
@@ -91,7 +93,7 @@ function receiptAllowed(balance: BillBalance | null, limit: string | null): bool
 export function payInvoiceOf(
   invoice: SavedFullInvoice | null,
   equipment: DeviceEquipment | null,
-  balance: BillBalance | null,
+  balance: PaidSoFar | null,
   limit: string | null,
   printsReceipts = true,
 ): PayInvoice | null {
@@ -201,13 +203,13 @@ export function saveReceiptInstead(
   orderId: string,
   revision: number,
   expectedEdit: BillEditExpected | null,
+  ...options: { signal: AbortSignal }[]
 ): Promise<{ revision: number }> {
-  return api.setOrderInvoiceChoice(orderId, {
-    revision,
-    invoiceType: "F2",
-    recipient: null,
-    expectedEdit,
-  });
+  return api.setOrderInvoiceChoice(
+    orderId,
+    { revision, invoiceType: "F2", recipient: null, expectedEdit },
+    ...options,
+  );
 }
 
 /** Focus back on Pay's link, or on Change once a full invoice is saved; `"language"` focuses the
