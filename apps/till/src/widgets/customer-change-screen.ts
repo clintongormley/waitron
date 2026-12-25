@@ -344,6 +344,7 @@ export class TillCustomerChangeScreen extends LitElement {
           : html`<till-supervisor-override-dialog
               .authorizers=${this.approvers}
               .error=${this.pinError}
+              .reason=${heading}
               @override-cancel=${(event: Event) => {
                 event.stopPropagation();
                 if (this.sending) return;

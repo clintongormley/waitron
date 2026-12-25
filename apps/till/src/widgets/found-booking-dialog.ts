@@ -24,7 +24,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import type { TillApi } from "../api/client.js";
+import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { BookingChange, FoundBooking } from "../api/find-bill-types.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
@@ -142,7 +142,7 @@ export class TillFoundBookingDialog extends LitElement {
   @state() private refusal = "";
   /** The box has said, by a read or a refusal, that this booking can no longer be changed. */
   @state() private closed = false;
-  @state() private approval?: { write: Write; error: ApproverRefusal | null };
+  @state() private approval?: { write: Write; reason: string; error: ApproverRefusal | null };
   #changed = false;
   #scope?: DraftScope<Draft>;
   #leave?: LeaveCoordinator;
@@ -249,7 +249,7 @@ export class TillFoundBookingDialog extends LitElement {
     this.#endDraft();
   }
 
-  async #send(write: Write, override?: OverrideConfirmDetail): Promise<void> {
+  async #send(reason: string, write: Write, override?: OverrideConfirmDetail): Promise<void> {
     if (this.busy) return;
     this.busy = true;
     this.refusal = "";
@@ -264,11 +264,11 @@ export class TillFoundBookingDialog extends LitElement {
       const code = asRefusal(error)?.refused ?? "server.internal";
       const unapproved = code === "authorization.not_permitted";
       if (override && (unapproved || APPROVER_REFUSALS.has(code))) {
-        this.approval = { write, error: approverRefusal(error, override.personId) };
+        this.approval = { write, reason, error: approverRefusal(error, override.personId) };
         return;
       }
       if (unapproved && this.found!.authorizers.length > 0) {
-        this.approval = { write, error: null };
+        this.approval = { write, reason, error: null };
         return;
       }
       this.approval = undefined;
@@ -277,6 +277,7 @@ export class TillFoundBookingDialog extends LitElement {
       if (over) this.closed = true;
       if (this.closed) this.#endDraft();
       this.#refuse(code);
+      if (isNetworkFailure(error)) this.refusal = t("deferred_close.unanswered");
     } finally {
       this.busy = false;
     }
@@ -364,7 +365,9 @@ export class TillFoundBookingDialog extends LitElement {
         ${ignoreEarlyPress()}
         @click=${() => {
           const change = changeOf(booking, draft);
-          void this.#send((override) => this.api.changeBooking(booking.id, change, override));
+          void this.#send(t("found_booking.change"), (override) =>
+            this.api.changeBooking(booking.id, change, override),
+          );
         }}
         >${t("table.guests_save")}</wt-button
       >
@@ -397,7 +400,10 @@ export class TillFoundBookingDialog extends LitElement {
                 ${ignoreEarlyPress()}
                 @click=${() => {
                   if (waiting !== "") this.refusal = waiting;
-                  else void this.#send((override) => this.api.cancelBooking(booking.id, override));
+                  else
+                    void this.#send(t("found_booking.cancel"), (override) =>
+                      this.api.cancelBooking(booking.id, override),
+                    );
                 }}
                 >${t("found_booking.cancel")}</wt-button
               ><wt-button
@@ -449,13 +455,14 @@ export class TillFoundBookingDialog extends LitElement {
           : html`<till-supervisor-override-dialog
               .authorizers=${this.found!.authorizers}
               .error=${approval.error}
+              .reason=${approval.reason}
               @override-cancel=${(event: Event) => {
                 event.stopPropagation();
                 if (!this.busy) this.approval = undefined;
               }}
               @override-confirm=${(event: CustomEvent<OverrideConfirmDetail>) => {
                 event.stopPropagation();
-                void this.#send(approval.write, event.detail);
+                void this.#send(approval.reason, approval.write, event.detail);
               }}
             ></till-supervisor-override-dialog>`
       }`;

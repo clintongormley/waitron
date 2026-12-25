@@ -224,6 +224,7 @@ export class FloorBookingMove {
           ? html`<till-supervisor-override-dialog
               .authorizers=${details.authorizers}
               .error=${move.pinError ?? null}
+              .reason=${label}
               @override-cancel=${(event: Event) => {
                 event.stopPropagation();
                 if (!busy) this.#set({ ...move, approval: false, pinError: undefined });

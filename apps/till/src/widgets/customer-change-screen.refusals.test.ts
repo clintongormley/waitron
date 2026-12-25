@@ -243,6 +243,7 @@ describe("Change customer's PIN step", () => {
     await vi.waitFor(() => expect(pinDialog(screen)).not.toBeNull());
     expect(api.listApprovers).toHaveBeenCalledWith("sale.rectify", expect.anything());
     expect(pinDialog(screen)!.authorizers).toEqual(approvers);
+    expect(pinDialog(screen)!.reason).toBe("Change customer");
     expect(invoiceMessage(screen)).toBe("");
     pinDialog(screen)!.dispatchEvent(
       new CustomEvent("override-confirm", { detail: { personId: "boss", pin: "1234" } }),

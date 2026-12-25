@@ -213,6 +213,7 @@ it("opens the PIN window only after the box refused", async () => {
   await press(el, "cancel");
   await vi.waitFor(() => expect(pinWindow(el)).not.toBeNull());
   expect(pinWindow(el)!.authorizers).toEqual([manager]);
+  expect(pinWindow(el)!.reason).toBe("Cancel booking");
   expect(refusal(el)).toBe("");
   const override = { personId: "m1", pin: "1234" };
   send(pinWindow(el)!, "override-confirm", override);
@@ -229,10 +230,12 @@ it("a wrong PIN keeps the changes", async () => {
   await guests(el, 6);
   await press(el, "save");
   await vi.waitFor(() => expect(pinWindow(el)).not.toBeNull());
+  expect(pinWindow(el)!.reason).toBe("Change booking");
   send(pinWindow(el)!, "override-confirm", { personId: "m1", pin: "0000" });
   await vi.waitFor(() =>
     expect(pinWindow(el)!.error).toEqual({ code: "pin.invalid", personId: "m1" }),
   );
+  expect(pinWindow(el)!.reason).toBe("Change booking");
   send(pinWindow(el)!, "override-cancel");
   await el.updateComplete;
   expect(pinWindow(el)).toBeNull();
@@ -287,7 +290,7 @@ it.each([
   ["booking.not_found", "That booking could not be found.", true],
   ["service_zone.not_allowed", codeMessage("service_zone.not_allowed"), true],
   ["server.internal", codeMessage("server.internal"), true],
-  ["no answer", codeMessage("server.internal"), true],
+  ["no answer", "The box did not answer.", true],
   ["management.request_invalid", codeMessage("management.request_invalid"), false],
 ])(
   "stays open with the refusal while nothing can be read, and says whether the results may have changed (%s)",
