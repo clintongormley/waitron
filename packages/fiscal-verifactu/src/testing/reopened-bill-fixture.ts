@@ -14,15 +14,17 @@ export async function placedBill(db: Database, node: SeededNode): Promise<string
   return bill.id;
 }
 
-/** Reopens the bill as Reopen writes it: an open reopening from `versionId`, the bill open. */
+/** Reopens the bill as Reopen writes it, or with no `staffId` as the day close does: an open
+ * reopening from `versionId`, the bill open. */
 export async function reopenBill(
   db: Database,
-  args: { billId: string; versionId: string; staffId: string },
+  args: { billId: string; versionId: string; staffId: string | null },
 ): Promise<void> {
   await db.insert(billReopenings).values({
     workingOrderId: args.billId,
     reopenedAt: "2026-03-01T12:00:00.000Z",
     reopenedBy: args.staffId,
+    reopenedByClose: args.staffId === null,
     statusBefore: "placed",
     reopenedVersionId: args.versionId,
   });

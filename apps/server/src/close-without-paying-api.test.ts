@@ -194,6 +194,11 @@ async function sendDaily(bill: CloseBill, served: "Soup" | "Sirloin") {
 const ask = (billId: string, as = cookie) =>
   sendAsTill({ app, cookie: as }, "GET", `/api/bills/${billId}/close-without-paying`);
 
+const NOTHING_OUTSTANDING = {
+  status: 409,
+  body: { error: { code: "bill.nothing_outstanding" } },
+};
+
 async function read(bill: CloseBill, as = cookie) {
   const { status, body } = await ask(bill.tabId, as);
   expect(status, JSON.stringify(body)).toBe(200);
@@ -302,7 +307,7 @@ describe("whether the receipt printed", () => {
     expect((await read(bill)).receipt).toMatchObject({ issuedAt, printedAt: deliveredAt });
   });
 
-  it("says not printed for a receipt the close of day issued", async () => {
+  it("is not read for a bill the close of day issued and left unpaid", async () => {
     const bill = await soupServed();
     const venueClock = await inTx(venue, (tx) => resolveVenueClock(tx, venue.cfg.nodeId));
     expect(
@@ -313,11 +318,7 @@ describe("whether the receipt printed", () => {
         }),
       ),
     ).toMatchObject({ kind: "issued" });
-    expect((await read(bill)).receipt).toEqual({
-      number: expect.stringMatching(/^A/),
-      issuedAt: expect.any(String),
-      printedAt: null,
-    });
+    expect(await ask(bill.tabId, cookie)).toMatchObject(NOTHING_OUTSTANDING);
   });
 });
 
@@ -2574,15 +2575,7 @@ describe("closing it", () => {
       await leaveUnsent(bill, "Hake", waiter);
       await issuedByCloseOfDay(bill);
       expect(await draftStates(bill)).toEqual(["discarded"]);
-      const as = await signedIn(waiter);
-      expect((await read(bill, as)).held).toMatchObject({
-        total: "0.00",
-        dishes: [],
-      });
-      const { body, filed } = await closed(bill, { as });
-      expect(filed).toMatchObject([{ kind: "R5", total: "6.00" }]);
-      expect(await draftStates(bill)).toEqual(["discarded"]);
-      expect(body).toMatchObject({ state: "closed" });
+      expect(await ask(bill.tabId, await signedIn(waiter))).toMatchObject(NOTHING_OUTSTANDING);
     });
 
     describe("its receipt", () => {
@@ -2643,14 +2636,23 @@ describe("closing it", () => {
         expect(deliveries).toMatchObject([{ medium: "receipt", status: "failed" }]);
       });
 
-      it("issued before by the close of day: stays listed, not printed", async () => {
+      it("issued before by the close of day: is listed, not printed", async () => {
         const bill = await soupServed();
+        const before = (await jobs()).length;
         await issuedByCloseOfDay(bill);
-        const { receiptPrint, printed, deliveries } = await delivered(bill, 1800);
-        // The receipt this close filed is the corrective, which printed.
-        expect(receiptPrint).toBeUndefined();
-        expect(printed).toEqual([]);
-        expect(deliveries).toMatchObject([{ medium: "receipt", status: "failed" }]);
+        expect(await ask(bill.tabId, cookie)).toMatchObject(NOTHING_OUTSTANDING);
+        expect(await jobs()).toHaveLength(before);
+        const [sale] = await venue.db
+          .select()
+          .from(sales)
+          .where(eq(sales.workingOrderId, bill.tabId));
+        expect(sale!.total).toBe(1800);
+        expect(
+          await venue.db
+            .select()
+            .from(invoiceDeliveries)
+            .where(eq(invoiceDeliveries.saleId, sale!.id)),
+        ).toMatchObject([{ medium: "receipt", status: "failed" }]);
       });
     });
 

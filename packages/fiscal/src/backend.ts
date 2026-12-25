@@ -346,11 +346,12 @@ export interface RefusedCorrectionInput {
   requireWritable(): void;
 }
 
-/** The new correction, the refused one it issues again, and whoever authorised that one. */
+/** The new correction, the refused one it issues again, and whoever authorised that one: nobody for
+ * one the day close filed so. */
 export interface ReissuedCorrection {
   saleId: string;
   replacedSaleId: string;
-  personId: string;
+  personId: string | null;
 }
 
 /** The release and producer an upgrade named for opening a new installation, and the producer

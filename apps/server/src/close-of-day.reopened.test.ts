@@ -291,7 +291,7 @@ describe("the day close on a bill left reopened", () => {
     expect(billOf(tabId)).toEqual({ status: "placed", settledAt: null });
   });
 
-  it("corrects a printed bill holding more than it now comes to, keeping what was paid", async () => {
+  it("settles a printed bill holding more than it now comes to, the extra set aside", async () => {
     const { tabId } = await printedUnpaid();
     await payInCash(venue(), tabId, "25.00");
     await settled.reopenedWithDiscount(tabId);
@@ -299,7 +299,7 @@ describe("the day close on a bill left reopened", () => {
     await dayClose();
 
     expect(await correctionsOf(tabId)).toMatchObject([{ total: -950, leaves: 2050 }]);
-    expect(billOf(tabId)).toEqual({ status: "placed", settledAt: null });
+    expect(billOf(tabId).status).toBe("settled");
     expect((await onAdvance.balance(tabId)).overpaid).toBe("4.50");
   });
 

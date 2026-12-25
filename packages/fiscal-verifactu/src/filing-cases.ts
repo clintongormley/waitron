@@ -37,10 +37,14 @@ export interface FilingCase {
   openedAt: Date;
 }
 
+/** Begins the key of a case the box resolved by itself. */
+export const AUTOMATIC_KEY_PREFIX = "automatic:";
+
 interface FilingCaseAction {
   registroId: string;
   actionKey: string;
-  personId: string;
+  /** Null only for a resolution keyed {@link AUTOMATIC_KEY_PREFIX}, naming nobody. */
+  personId: string | null;
   action: string;
   recordedAt: Date;
 }
@@ -219,12 +223,10 @@ export async function recordCaseEvent(
   input: {
     caseRegistroId: string;
     actionKey: string;
-    kind: FilingCaseEvent["kind"];
-    personId: string;
     action: string;
     remedyRegistroId?: string | null;
     now: Date;
-  },
+  } & ({ kind: "note"; personId: string } | { kind: "resolved"; personId: string | null }),
 ): Promise<FilingCaseEvent> {
   const { caseRegistroId, actionKey, kind, personId, action, now } = input;
   const remedyRegistroId = input.remedyRegistroId ?? null;

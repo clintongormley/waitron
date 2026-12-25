@@ -7,21 +7,24 @@ import type { SaleOriginConfig } from "./trading-context.js";
 import { removePortions } from "./working-order-removal.js";
 import { unfiredDishes } from "./working-order-serving.js";
 
+/** The bill's dishes nobody sent to the kitchen. One waiting at the pass was sent. */
+export async function heldDishes(tx: Transaction, billId: string): Promise<Set<string>> {
+  const unfired = await unfiredDishes(tx, [billId]);
+  return new Set(
+    unfired.flatMap(({ id, ticketRequestedAt }) => (ticketRequestedAt === null ? [id] : [])),
+  );
+}
+
 /**
- * Takes the bill's dishes nobody sent to the kitchen off it, naming nobody and telling the kitchen
- * nothing, and answers whether there were any. One waiting at the pass was sent, and stays. The bill
- * may be left below its advances.
+ * Takes the bill's {@link heldDishes} off it, naming nobody and telling the kitchen nothing, and
+ * answers whether there were any. The bill may be left below its advances.
  */
 export async function cancelHeldDishes(
   tx: Transaction,
   cfg: SaleOriginConfig,
   billId: string,
 ): Promise<boolean> {
-  const held = new Set(
-    (await unfiredDishes(tx, [billId])).flatMap(({ id, ticketRequestedAt }) =>
-      ticketRequestedAt === null ? [id] : [],
-    ),
-  );
+  const held = await heldDishes(tx, billId);
   if (held.size === 0) return false;
   const targets = (await readRows(tx, billId)).filter(({ id }) => held.has(id)).map(voidTargetOf);
   const options = { allowBelowAdvances: true, kitchenTold: true };

@@ -1,8 +1,17 @@
-import { and, eq, isNull, lt, not } from "drizzle-orm";
-import { billReopenings, readVenueClock, sales, type Transaction } from "@waitron/db";
+import { and, eq, isNull, lt, not, sql } from "drizzle-orm";
+import {
+  billPayments,
+  billReopenings,
+  parties,
+  readVenueClock,
+  sales,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
 import { AppError, businessDayAt, businessDayBounds, compareDecimal } from "@waitron/shared";
 import { ZERO } from "./bill-allocation.js";
-import { linkCardBillPayments, receivedHoldsMoney } from "./bill-payment-rows.js";
+import { excessOnIssuedSale, excessPayments } from "./bill-overpaid.js";
+import { linkCardBillPayments, readHeld, receivedHoldsMoney } from "./bill-payment-rows.js";
 import { partPaymentTenders, readyToIssue } from "./bill-payment-settlement.js";
 import { discardDayCloseDraft } from "./day-close-draft.js";
 import { isForLaterDay } from "./day-close-finish.js";
@@ -80,10 +89,39 @@ export async function readySourceForDayClose(
   await readyForDayClose(tx, cfg, billId);
 }
 
+/** Whoever opened the bill's table, else took its last payment, of a query joining `parties`. */
+export const openedOrPaidSql = sql<string | null>`coalesce(${parties.openedBy},
+  (select ${billPayments.requestedBy} from ${billPayments}
+    where ${billPayments.workingOrderId} = ${workingOrders.id} and ${billPayments.state} = 'received'
+      and ${billPayments.requestedBy} is not null
+    order by ${billPayments.receivedAt} desc, rowid desc limit 1))`;
+
+/** {@link openedOrPaidSql} of the bill `billId`. */
+export async function openedOrPaidBy(tx: Transaction, billId: string): Promise<string | null> {
+  const [bill] = await tx
+    .select({ by: openedOrPaidSql })
+    .from(workingOrders)
+    .leftJoin(parties, eq(parties.id, workingOrders.partyId))
+    .where(eq(workingOrders.id, billId));
+  return bill!.by;
+}
+
+/** Sets aside `extra`, what the bill was overpaid by, for staff to give back or keep. */
+export async function setAside(
+  tx: Transaction,
+  extra: Awaited<ReturnType<typeof excessPayments>>,
+): Promise<void> {
+  for (const { row, cents } of extra)
+    await tx
+      .update(billPayments)
+      .set({ applied: row.applied - cents, held: cents })
+      .where(eq(billPayments.id, row.id));
+}
+
 /**
- * Settles the issued, unpaid bill `billId`, just closed again with no till, when its payments come
- * to exactly what it owes, nothing included: with those payments, at the end of the business day it
- * was reopened in, or now if that is earlier. Prints nothing and sends nothing to the kitchen; an
+ * Settles the issued, unpaid bill `billId`, closed with no till, when its payments come to what it
+ * owes, nothing included, or more, which is set aside ({@link setAside}): with those payments, at
+ * the end of the business day it was reopened in, or now if that is earlier. Prints nothing and sends nothing to the kitchen; an
  * original receipt still waiting at a printer is laid out again, so it asks for no money.
  */
 export async function settleClosedWithNoTill(
@@ -93,6 +131,9 @@ export async function settleClosedWithNoTill(
   billId: string,
   reopenedAt: string,
 ): Promise<void> {
+  const over = await excessOnIssuedSale(tx, billId);
+  if (over !== undefined)
+    await setAside(tx, await excessPayments(tx, billId, await readHeld(tx, [billId]), over));
   const found = await readyToIssue(tx, billId, { closeZero: true }, false, false);
   if (!("ready" in found)) return;
   const { received, advancePayments, crediting, held, figures } = found.ready;

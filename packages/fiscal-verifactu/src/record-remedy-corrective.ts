@@ -43,7 +43,7 @@ export interface InvoiceRemedy {
    * decision. */
   afterIssue?: (
     tx: Transaction,
-    facts: { saleId: string; personId: string; target: typeof verifactuRecords.$inferSelect },
+    facts: { saleId: string; personId: string | null; target: typeof verifactuRecords.$inferSelect },
   ) => Promise<void>;
 }
 
@@ -73,8 +73,11 @@ export function correctiveRemedy(
 export async function applyCorrectiveInvoice(
   tx: Transaction,
   /** `managementSessionId`: a signed-in holder of `fiscal.remedy`. `personId`: nobody is signed in,
-   * and the remedy only repeats what this person authorised (`reissueRefusedCorrection`). */
-  input: ({ managementSessionId: string; enabledRemedies: RemedyPolicy } | { personId: string }) & {
+   * and the remedy only repeats what this person, or nobody at the day close, authorised
+   * (`reissueRefusedCorrection`). */
+  input: (
+    { managementSessionId: string; enabledRemedies: RemedyPolicy } | { personId: string | null }
+  ) & {
     generation: Omit<NonNullable<ModuleRouteContext["recordGeneration"]>, "requireClockConfirmed">;
     request: InvoiceRemedyRequest;
     remedy: InvoiceRemedy;

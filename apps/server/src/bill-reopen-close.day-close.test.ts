@@ -262,7 +262,7 @@ describe("a printed, unpaid bill reopened and left", () => {
     expect(billOf(tabId)).toEqual({ status: "settled", settledAt: at.toISOString() });
   });
 
-  it("stays unpaid, with more paid than it comes to", async () => {
+  it("is settled when it was paid more than it comes to, the extra set aside", async () => {
     const { tabId } = await printedUnpaid();
     await payInCash(venue(), tabId, "25.00");
     await settled.reopenedWithDiscount(tabId);
@@ -270,7 +270,8 @@ describe("a printed, unpaid bill reopened and left", () => {
     await dayClose(tabId);
 
     expect(await correctionsOf(tabId)).toMatchObject([{ total: -950, leaves: 2050 }]);
-    expect(billOf(tabId)).toEqual({ status: "placed", settledAt: null });
+    expect(billOf(tabId).status).toBe("settled");
+    expect((await onAdvance.balance(tabId)).overpaid).toBe("4.50");
   });
 });
 

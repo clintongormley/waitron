@@ -80,3 +80,26 @@ it("ties a resolution to a case, a person and a distinct remedy record", async (
     }),
   ).toBe(true);
 });
+
+it("lets only the box's own resolution name nobody", async () => {
+  const {
+    registroIds: [id],
+  } = await seedPendingEnvios(suite.db, { count: 1 });
+  const personId = await withTransaction(suite.db, (tx) => seedPerson(tx));
+  await update(id!, openCase);
+  const byNobody = (key: string | null) => sql`case_resolved_at = ${at},
+    case_resolution_action = 'corrected', case_resolution_key = ${key}`;
+  for (const values of [
+    byNobody("key"),
+    byNobody("automatic"),
+    byNobody(null),
+    sql`case_resolved_by = ${personId}`,
+  ])
+    expect(
+      checkFailed(
+        await captureError(() => update(id!, values)),
+        "verifactu_submissions_resolution_ck",
+      ),
+    ).toBe(true);
+  await update(id!, byNobody(`automatic:${id!}`));
+});

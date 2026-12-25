@@ -36,6 +36,7 @@ import { chooseFullInvoice } from "./testing/full-invoice-give-back.js";
 import { issueOrderInvoice, printOrderForTest } from "./testing/issue-order.js";
 import { closeBillOnNextDay, managementPayments } from "./testing/later-sale-date-fixture.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
+import { storeCash } from "./testing/exactly-paid-fixture.js";
 import * as fixture from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
@@ -456,11 +457,12 @@ it.each(["refunded", "kept as a tip"])(
 
 it("says the day close issued the receipt, and not that it closed the bill, for a bill overpaid only on the next day", async () => {
   const { tabId: billId } = await seatedWith(venue, "Soup", "Hake");
-  await takeContribution(venue, billId, "15.00");
+  await storeCash(venue, billId, "21.00");
   expect((await closeBillOnNextDay(venue, billId)).outcome.kind).toBe("issued");
   nextDay();
   expect(await shown(billId)).toEqual(nowhere());
-  await paySecondDishApart(billId, "15.00");
+  expectOk(await fixture.reopenInPlace(venue, billId, adminPin()));
+  expectOk(await steps.discountDish(billId, "Hake", "9.00"));
   expect(await shown(billId)).toEqual(everywhere("9.00", { issuedAtDayClose: true }));
 });
 

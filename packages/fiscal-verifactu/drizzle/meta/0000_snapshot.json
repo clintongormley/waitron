@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "d92cd699-db11-4b8e-aab7-5ab9cea7959d",
+  "id": "70eb9eb5-7450-4bbb-b917-e3dd42faa451",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "declaraciones_responsables": {
@@ -1379,7 +1379,7 @@
         },
         "verifactu_submissions_resolution_ck": {
           "name": "verifactu_submissions_resolution_ck",
-          "value": "(\"verifactu_submissions\".\"case_resolved_at\" is null) = (\"verifactu_submissions\".\"case_resolved_by\" is null)\n        and (\"verifactu_submissions\".\"case_resolved_at\" is null) = (\"verifactu_submissions\".\"case_resolution_action\" is null)\n        and (\"verifactu_submissions\".\"case_resolved_at\" is null) = (\"verifactu_submissions\".\"case_resolution_key\" is null)\n        and (\"verifactu_submissions\".\"case_resolved_at\" is null or \"verifactu_submissions\".\"case_opened_at\" is not null)\n        and (\"verifactu_submissions\".\"case_remedy_registro_id\" is null or\n          (\"verifactu_submissions\".\"case_resolved_at\" is not null and \"verifactu_submissions\".\"case_remedy_registro_id\" <> \"verifactu_submissions\".\"registro_id\"))"
+          "value": "(\"verifactu_submissions\".\"case_resolved_by\" is null or \"verifactu_submissions\".\"case_resolved_at\" is not null)\n        and (\"verifactu_submissions\".\"case_resolved_at\" is null or \"verifactu_submissions\".\"case_resolved_by\" is not null\n          or coalesce(substr(\"verifactu_submissions\".\"case_resolution_key\", 1, 10) = 'automatic:', 0))\n        and (\"verifactu_submissions\".\"case_resolved_at\" is null) = (\"verifactu_submissions\".\"case_resolution_action\" is null)\n        and (\"verifactu_submissions\".\"case_resolved_at\" is null) = (\"verifactu_submissions\".\"case_resolution_key\" is null)\n        and (\"verifactu_submissions\".\"case_resolved_at\" is null or \"verifactu_submissions\".\"case_opened_at\" is not null)\n        and (\"verifactu_submissions\".\"case_remedy_registro_id\" is null or\n          (\"verifactu_submissions\".\"case_resolved_at\" is not null and \"verifactu_submissions\".\"case_remedy_registro_id\" <> \"verifactu_submissions\".\"registro_id\"))"
         }
       }
     }

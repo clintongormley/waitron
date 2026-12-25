@@ -263,7 +263,9 @@ CREATE TABLE `verifactu_submissions` (
         and ("verifactu_submissions"."case_cause" is null) = ("verifactu_submissions"."case_opened_at" is null)
         and ("verifactu_submissions"."case_cause" is null) = ("verifactu_submissions"."case_open_seq" is null)
         and ("verifactu_submissions"."case_cause" is null or "verifactu_submissions"."case_cause" <> '')),
-	CONSTRAINT "verifactu_submissions_resolution_ck" CHECK(("verifactu_submissions"."case_resolved_at" is null) = ("verifactu_submissions"."case_resolved_by" is null)
+	CONSTRAINT "verifactu_submissions_resolution_ck" CHECK(("verifactu_submissions"."case_resolved_by" is null or "verifactu_submissions"."case_resolved_at" is not null)
+        and ("verifactu_submissions"."case_resolved_at" is null or "verifactu_submissions"."case_resolved_by" is not null
+          or coalesce(substr("verifactu_submissions"."case_resolution_key", 1, 10) = 'automatic:', 0))
         and ("verifactu_submissions"."case_resolved_at" is null) = ("verifactu_submissions"."case_resolution_action" is null)
         and ("verifactu_submissions"."case_resolved_at" is null) = ("verifactu_submissions"."case_resolution_key" is null)
         and ("verifactu_submissions"."case_resolved_at" is null or "verifactu_submissions"."case_opened_at" is not null)

@@ -18,6 +18,7 @@ import { registerModulePermissions } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal, saleId as brandSaleId, seriesId } from "@waitron/shared";
 import { createFakeAeat } from "@waitron/verifactu/testing";
+import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { createJobRunner } from "./job-runner.js";
 import { refusedCorrectionJob } from "./refused-correction-job.js";
 import { replacementDelivery } from "./replacement-delivery.js";
@@ -25,6 +26,8 @@ import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { inTx, seatedWith, send, tabWith } from "./testing/bill-venue.js";
 import { correctCustomer } from "./testing/customer-fix.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
+import { addDish } from "./testing/added-dish.js";
+import { newDayCloseJob } from "./testing/day-close-job.js";
 import * as gb from "./testing/full-invoice-give-back.js";
 import { adminSessionOf, fileCorrectiveOf } from "./testing/invoice-correction.js";
 import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
@@ -495,6 +498,61 @@ it.each(PAPERS)(
   },
 );
 
+it.each([
+  ["emailed", true, true],
+  ["listed as undelivered with no printer", false, true],
+  ["the same, with nobody's name on the bill", false, false],
+])(
+  "issues again, once and naming nobody, what the day close corrected on a printed bill: %s",
+  async (_, emailed, opener) => {
+    await standIn().file();
+    await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+    const aeat = standIn();
+    const party = await seatedWith(venue, "Steak");
+    await addDish(venue, party, venue.offerFor("House salad"), "hold");
+    expect((await fixture.printBill(venue, party, party.tabId, true)).status).toBe(200);
+    const billed = brandSaleId(await gb.saleOf(venue, party.tabId));
+    const mail = { medium: "email", recipient: "ana@example.com" } as const;
+    if (emailed) {
+      // Emailed, never printed: a bill also printed has its correction printed.
+      venue.db.run(sql`delete from invoice_deliveries where sale_id = ${billed}`);
+      venue.db.run(sql`delete from print_jobs where sale_id = ${billed}`);
+      await gb.markDelivered(venue, billed, mail);
+    }
+    if (!opener)
+      venue.db.run(
+        sql`update parties set opened_by = null, opened_by_customer = 1 where id = ${party.partyId}`,
+      );
+    const nextDay = new Date(Date.now() + 36 * 3_600_000);
+    expect(await newDayCloseJob(venue, { at: nextDay, emailing: emailed }).pass()).toBeNull();
+    const first = newestCorrection();
+    await aeat.file(first);
+    expect(await aeat.holds()).toBe("37.00");
+    const before = written();
+
+    const { pass } = issuing({ emails: emailed });
+    await pass();
+    await pass();
+
+    const again = await venue.db.select().from(sales).where(eq(sales.repeatsSaleId, first));
+    expect(again).toMatchObject([{ authorizedBy: null, restatedTotal: 2500 }]);
+    expect(written().sales).toBe(before.sales + 1);
+    await aeat.file();
+    expect(await aeat.holds()).toBe("25.00");
+    expect(
+      venue.db.all(sql`select medium, status, recipient, person_id as by from invoice_deliveries
+        where sale_id = ${again[0]!.id}`),
+    ).toEqual([
+      {
+        ...(emailed
+          ? { ...mail, status: "queued" }
+          : { medium: "receipt", status: "failed", recipient: null }),
+        by: opener ? venue.operatorId : null,
+      },
+    ]);
+  },
+);
+
 /** Pays for one dish of a printed bill; AEAT refuses for its date the correction taking it off. */
 async function refusedOne(full = false) {
   await standIn().file();
@@ -512,15 +570,18 @@ function issuing({
   waiting = () => false,
   settled = () => (waiting() ? 0 : Number.MAX_SAFE_INTEGER),
   clock = venue.clock,
+  emails = false,
   ...delivery
 }: {
+  emails?: boolean;
   applies?: () => boolean;
   waiting?: () => boolean;
   settled?: () => number;
   clock?: OrderVenue["clock"];
   sendReplacement?: ReturnType<typeof replacementDelivery>["sendReplacement"];
 } = {}) {
-  const real = replacementDelivery({ backend: venue.backend }, venue.cfg);
+  const invoiceEmailAvailable = () => Promise.resolve(emails);
+  const real = replacementDelivery({ backend: venue.backend, invoiceEmailAvailable }, venue.cfg);
   const log = vi.fn();
   const seat = gateSeatOnStartClock(venue.backend, waiting);
   const due = vi.fn(seat.refusedCorrectionsDue!.bind(seat));

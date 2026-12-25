@@ -35,7 +35,6 @@ import {
   compareDecimal,
   decimal,
   decimalToCents,
-  AppError,
   hasCode,
   isAppError,
   jobOrigin,
@@ -88,9 +87,14 @@ import type { TillSaleDeps } from "./working-order-context.js";
 import { refusePendingItemsPayment } from "./working-order-edit-state.js";
 import { unfiredDishes } from "./working-order-serving.js";
 import { discardDayCloseDraft } from "./day-close-draft.js";
-import { isForLaterDay } from "./day-close-finish.js";
+import { closePrintedAtClose, dueUnpaid, isForLaterDay, leaveOwing } from "./day-close-finish.js";
 import { cancelHeldDishes } from "./day-close-held.js";
-import { readyForDayClose, refuseMoneyMoving } from "./day-close-reopened.js";
+import {
+  openedOrPaidSql,
+  readyForDayClose,
+  refuseMoneyMoving,
+  setAside,
+} from "./day-close-reopened.js";
 import "./errors.js";
 
 /** What "due" means for one call: bills counted as opened before `dayStartedAt` are due, and
@@ -130,6 +134,7 @@ export type CloseOfDayOutcome =
   | { kind: "issued"; saleId: string }
   | { kind: "closed_empty" }
   | { kind: "reopened_closed" }
+  | { kind: "printed_closed" }
   | { kind: "empty_ended" }
   | { kind: "not_due" }
   | { kind: "left_open"; reason: "unsent_dishes" };
@@ -151,10 +156,9 @@ export function closeOfDayConfig(base: TradingContext): SaleOriginConfig {
 /**
  * Takes a bill's dishes never sent to the kitchen off it at the end of the business day, then issues
  * its ticket for the rest, paid or not, as Print the bill does, but sending nothing to the kitchen,
- * its receipt going by {@link deliverDayCloseReceipt}. A bill left with no dish ends, filing nothing.
- * A Counter order that still owes, or that was never sent and has neither a payment still holding
- * money nor an advance to take off, is left alone, refusing `bill.dish_not_made` if a dish had to
- * come off to find that out; so is one wanted on a later day. A bill below its advances is issued at 0.00, they taking off
+ * its receipt going by {@link deliverDayCloseReceipt}, and marks one that still owes left unpaid
+ * ({@link leaveOwing}). A bill left with no dish ends, filing nothing. An online order wanted on a
+ * later day is left alone. A bill below its advances is issued at 0.00, they taking off
  * no more than it comes to. Refuses while its money is moving. The caller undoes what a refusal
  * leaves written.
  */
@@ -186,21 +190,9 @@ export async function issueBillAtClose(
   const holdsNothing =
     settlingPayments(paid).length === 0 &&
     compareDecimal(advancesTakenOff(paidOnAccount, billId), ZERO) === 0;
-  const sent = bill.status === "placed" || bill.kitchenTicketed || bill.sentLines > 0;
   if (standing === "overpaid") {
-    for (const { row, cents } of await excessPayments(tx, billId, paid, overpaidBy(owed)!)) {
-      await tx
-        .update(billPayments)
-        .set({ applied: row.applied - cents, held: cents })
-        .where(eq(billPayments.id, row.id));
-    }
-  } else if (lines === 0) {
-    if (holdsNothing && !takenOff) return { kind: "not_due" };
-  } else if (
-    bill.partyId === null &&
-    (compareDecimal(owed, ZERO) !== 0 || (holdsNothing && !sent))
-  ) {
-    if (takenOff) throw new AppError("bill.dish_not_made", { workingOrderId: billId });
+    await setAside(tx, await excessPayments(tx, billId, paid, overpaidBy(owed)!));
+  } else if (lines === 0 && holdsNothing && !takenOff && bill.partyId !== null) {
     return { kind: "not_due" };
   }
   if (lines === 0) {
@@ -250,7 +242,7 @@ export async function issueBillAtClose(
   } else if (decimalToCents(total) === 0) {
     await settleIssuedOrder(tx, { workingOrderId: billId, saleId }, [], settledAt, deps.log);
     if (bill.partyId === null) await finishPaidBill(tx, cfg, billId, bill);
-  }
+  } else await leaveOwing(tx, cfg, billId, deps.log);
   if (paidInFull && atThePass.length > 0)
     await raiseDishesNotSent(
       tx,
@@ -270,9 +262,9 @@ export async function issueBillAtClose(
 
 /**
  * Closes the bill `billId`, reopened before the business day began, naming nobody: files what
- * changed as one correction and delivers it ({@link closeAndDeliverReopenedBill}). Its table is left
- * as it was. An online order wanted on a later day is left alone. Refuses what
- * {@link readyForDayClose} does.
+ * changed as one correction and delivers it ({@link closeAndDeliverReopenedBill}), then marks it left
+ * unpaid if it owes ({@link leaveOwing}). Its table is left as it was. An online order wanted on a
+ * later day is left alone. Refuses what {@link readyForDayClose} does.
  */
 async function closeReopenedAtClose(
   tx: Transaction,
@@ -287,6 +279,7 @@ async function closeReopenedAtClose(
   await closeAndDeliverReopenedBill(tx, deps, cfg, billId, null, () => "day_close", undefined, {
     asked: false,
   });
+  await leaveOwing(tx, cfg, billId, deps.log);
   deps.log?.("info", "close_of_day.reopened_closed", { workingOrderId: billId });
   return { kind: "reopened_closed" };
 }
@@ -386,11 +379,22 @@ async function abandonBill(tx: Transaction, billId: string): Promise<void> {
   await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [billId]);
 }
 
-function closeCandidate(tx: Transaction) {
-  return and(
+/** A function: imports run in a loop here, and `CANCELLED` may not be set yet as this file loads. */
+const unfinished = () =>
+  and(
     inArray(workingOrders.status, ["open", "placed"]),
     eq(workingOrders.beforeRestore, false),
     not(CANCELLED),
+  );
+
+/** What the day close may take: {@link closeCandidate}'s and every unfinished Counter order. */
+function dueCandidate(tx: Transaction) {
+  return or(closeCandidate(tx), and(unfinished(), isNull(workingOrders.partyId)));
+}
+
+function closeCandidate(tx: Transaction) {
+  return and(
+    unfinished(),
     or(
       and(
         isNotNull(workingOrders.partyId),
@@ -436,33 +440,26 @@ function closeCandidate(tx: Transaction) {
   );
 }
 
-async function readCloseableBill(tx: Transaction, billId: string) {
+async function readCloseableBill(tx: Transaction, billId: string, candidate = closeCandidate(tx)) {
   const [bill] = await tx
     .select({
       status: workingOrders.status,
       partyId: workingOrders.partyId,
       openedAt: workingOrders.trustedOpenedAt,
       kitchenTicketed: workingOrders.kitchenTicketed,
-      openedBy: sql<
-        string | null
-      >`coalesce(${parties.openedBy}, (select ${billPayments.requestedBy} from ${billPayments}
-        where ${billPayments.workingOrderId} = ${workingOrders.id} and ${billPayments.state} = 'received'
-        and ${billPayments.requestedBy} is not null
-        order by ${billPayments.receivedAt} desc, rowid desc limit 1))`,
+      openedBy: openedOrPaidSql,
       lines: count(workingOrderLines.id),
-      sentLines: count(workingOrderLines.sentAt),
     })
     .from(workingOrders)
     .leftJoin(parties, eq(parties.id, workingOrders.partyId))
     .leftJoin(workingOrderLines, eq(workingOrderLines.workingOrderId, workingOrders.id))
-    .where(and(eq(workingOrders.id, billId), closeCandidate(tx)))
+    .where(and(eq(workingOrders.id, billId), candidate))
     .groupBy(workingOrders.id);
   if (bill === undefined || bill.openedAt === null) return undefined;
   return {
     status: bill.status,
     partyId: bill.partyId,
     lines: bill.lines,
-    sentLines: bill.sentLines,
     kitchenTicketed: bill.kitchenTicketed,
     openedBy: bill.openedBy,
     openedAt: bill.openedAt,
@@ -471,7 +468,7 @@ async function readCloseableBill(tx: Transaction, billId: string) {
 
 /** {@link readCloseableBill}'s bill when it is due under `rule`. */
 async function readDueBill(tx: Transaction, billId: string, rule: CloseOfDayRule) {
-  const bill = await readCloseableBill(tx, billId);
+  const bill = await readCloseableBill(tx, billId, dueCandidate(tx));
   return bill !== undefined && (await isDue(tx, billId, bill.openedAt, rule)) ? bill : undefined;
 }
 
@@ -560,7 +557,7 @@ async function dueBills(tx: Transaction, rule: CloseOfDayRule): Promise<string[]
   const rows = await tx
     .select({ id: workingOrders.id, openedAt: workingOrders.trustedOpenedAt })
     .from(workingOrders)
-    .where(closeCandidate(tx))
+    .where(dueCandidate(tx))
     .orderBy(sql`${workingOrders}.rowid`);
   const issuedSales = await readIssuedSales(
     tx,
@@ -665,7 +662,8 @@ const LOOK_MS = 60_000;
  * Each minute, closes through `closeReopenedAtClose` the bills still reopened after the business day
  * they were reopened in ended, then issues through `issueBillAtClose` the eligible bills still open
  * after the one they were opened in ended, then ends through `endEmptyBillAtClose` the empty bills
- * left in finished tables. The bill query runs on the first look, once a day's end
+ * left in finished tables, then closes through `closePrintedAtClose` the printed bills nobody
+ * finished paying. The bill query runs on the first look, once a day's end
  * has passed since the last, when the clock gate lets go, and after a look that left work for later.
  */
 export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
@@ -702,6 +700,35 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
     return undefined;
   }
 
+  /** Each bill to close, and how. The printed ones are read last when a reopened bill is due: closing
+   * it can leave another it closed first printed and owing. */
+  async function* dueWork(rule: CloseOfDayRule) {
+    const printed = async (tx: Transaction) =>
+      (await dueUnpaid(tx, rule)).map((billId) => ({ billId, finish: closePrintedAtClose }));
+    try {
+      const { reopened, work } = await withTransaction(deps.db, async (tx) => {
+        const reopened = await dueReopenings(tx, rule);
+        return {
+          reopened,
+          work: [
+            ...reopened.map((billId) => ({ billId, finish: closeReopenedAtClose })),
+            ...(await dueBills(tx, rule)).map((billId) => ({ billId, finish: issueBillAtClose })),
+            ...(await emptyBillsOfFinishedTables(tx, rule)).map((billId) => ({
+              billId,
+              finish: endEmptyBillAtClose,
+            })),
+            ...(reopened.length === 0 ? await printed(tx) : []),
+          ],
+        };
+      });
+      yield* work;
+      if (reopened.length > 0) yield* await withTransaction(deps.db, printed);
+    } catch (error) {
+      queryAgain = true;
+      throw error;
+    }
+  }
+
   /** What failed, and whether the look ended before trying every bill. */
   async function issueDue(
     rule: CloseOfDayRule,
@@ -710,7 +737,6 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
     at: number,
     cardsOnly: boolean,
   ) {
-    let due: { billId: string; finish: typeof issueBillAtClose }[];
     let copied: { billId: string; id: string }[];
     try {
       copied = deps.db.all<{ billId: string; id: string }>(sql`
@@ -726,18 +752,6 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
           and exists (select 1 from handover_activations a
             where a.scenario = 'emergency' and a.source_node_id = p.node_id)
         order by w.rowid`);
-      const readDue = async (tx: Transaction) => [
-        ...(await dueReopenings(tx, rule)).map((billId) => ({
-          billId,
-          finish: closeReopenedAtClose,
-        })),
-        ...(await dueBills(tx, rule)).map((billId) => ({ billId, finish: issueBillAtClose })),
-        ...(await emptyBillsOfFinishedTables(tx, rule)).map((billId) => ({
-          billId,
-          finish: endEmptyBillAtClose,
-        })),
-      ];
-      due = cardsOnly ? [] : await withTransaction(deps.db, readDue);
     } catch (error) {
       if (!cardsOnly) queryAgain = true;
       throw error;
@@ -772,7 +786,7 @@ export function closeOfDayJob(deps: CloseOfDayJobDeps): JobDefinition {
       unfinished.push(billId);
       for (const id of underWay) observe(billId, id);
     };
-    for (const { billId, finish } of due) {
+    for await (const { billId, finish } of cardsOnly ? [] : dueWork(rule)) {
       let stop = stopBeforeBill(holds, signal);
       try {
         if (stop === undefined) {

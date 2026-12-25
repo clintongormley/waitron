@@ -209,6 +209,41 @@ it("names nobody when the day close reopened the bill", async () => {
   expect(filed).toMatchObject({ authorizedBy: null, total: -605, restatedTotal: 605 });
 });
 
+it("issues again, once and naming nobody, what the day close corrected naming nobody", async () => {
+  const { billId, saleId } = await closedBill();
+  const reopeningId = await reopen(billId, saleId, null, {
+    reopenedBy: null,
+    reopenedByClose: true,
+  });
+  const input = { ...(await oneCoffeeOff(saleId)), origin: jobOrigin("business_day_close") };
+  const { saleId: refused } = await withTransaction(suite.db, (tx) =>
+    recordCorrection(tx, backend, { ...input, authz: { reopeningId } }),
+  );
+  await close(reopeningId);
+  const again = () =>
+    withTransaction(suite.db, (tx) =>
+      recordCorrection(tx, backend, {
+        ...input,
+        origin: jobOrigin("operator_script"),
+        repeats: refused,
+        total: "0.00",
+        lines: [],
+        authz: { asFirstAuthorised: true },
+      }),
+    );
+
+  const issued = await again();
+
+  const [row] = await suite.db.select().from(sales).where(eq(sales.id, issued.saleId));
+  expect(row).toMatchObject({
+    repeatsSaleId: refused,
+    authorizedBy: null,
+    total: 0,
+    restatedTotal: 605,
+  });
+  await expect(again()).rejects.toMatchObject({ code: "sale.replacement_not_first" });
+});
+
 it("files a second reopening's correction, which started from the first one's", async () => {
   const { billId, saleId } = await closedBill();
   const firstReopening = await reopen(billId, saleId);

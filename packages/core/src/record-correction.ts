@@ -174,7 +174,7 @@ export interface RecordCorrectionInput {
    * approval of the open correction's completed refunds of the named advance payment, whose sum is
    * exactly what it files; their authorizer needs no separate `sale.rectify` permission
    * (`authorizeAdvanceRefund`). `asFirstAuthorised`, only beside `repeats`, files for whoever
-   * authorised the refused correction, with nobody signed in. */
+   * authorised the refused correction, or for nobody when the day close filed it so. */
   authz:
     | AuthzInput
     | { managementSessionId: string }
@@ -696,8 +696,9 @@ function baseOf(gross: number, rate: string): Decimal {
   );
 }
 
-function authorizedAtFirst(first: { authorizedBy: string | null } | undefined) {
-  if (first?.authorizedBy == null)
+/** Nobody, only for a correction the day close filed. */
+function authorizedAtFirst(first: { authorizedBy: string | null; source: string } | undefined) {
+  if (first === undefined || (first.authorizedBy === null && first.source !== "business_day_close"))
     throw new AppError("authorization.not_permitted", { permission: "sale.rectify" });
   return { authorizedBy: first.authorizedBy };
 }

@@ -1,6 +1,7 @@
 import "./errors.js";
 import { and, desc, eq, exists, ne, not, or, sql } from "drizzle-orm";
 import {
+  billReopenings,
   invoiceDeliveries,
   isReceiptPrinter,
   printers,
@@ -13,6 +14,7 @@ import type { ReplacementDelivery } from "@waitron/module";
 import { originalPrintDoneOrTrying } from "@waitron/printing";
 import { deviceOrigin, jobOrigin, saleId as brandSaleId } from "@waitron/shared";
 import { readWayOf, sendFiledInvoice } from "./corrective-delivery.js";
+import { openedOrPaidBy } from "./day-close-reopened.js";
 import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
 import { readSaleDepartmentPrinter } from "./department-printers.js";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
@@ -21,6 +23,7 @@ import { noCompletedPrint } from "./owed-receipts.js";
 import { emailCorrectiveReceipt } from "./partial-corrective.js";
 import { resolveReceiptPrinter } from "./receipt-print.js";
 import type { TradingContext } from "./trading-context.js";
+import { printOnDepartmentReceiptPrinter } from "./venue-print.js";
 
 const replacementRequestKey = (saleId: string) => `replacement:${saleId}`;
 
@@ -70,6 +73,15 @@ async function replacementPrinter(tx: Transaction, saleId: string) {
   return printer && { printerId: printer.id, paperOnly };
 }
 
+/** {@link openedOrPaidBy} of the bill whose reopening filed the correction `saleId`. */
+async function openedOrPaidReopened(tx: Transaction, saleId: string): Promise<string | null> {
+  const [reopening] = await tx
+    .select({ billId: billReopenings.workingOrderId })
+    .from(billReopenings)
+    .where(eq(billReopenings.correctiveSaleId, saleId));
+  return reopening === undefined ? null : openedOrPaidBy(tx, reopening.billId);
+}
+
 /** The way the replacement of full invoice `saleId` goes: the one {@link readWayOf} reads. */
 async function fullInvoiceWay(
   tx: Transaction,
@@ -87,7 +99,9 @@ async function fullInvoiceWay(
  * full invoice's goes by {@link fullInvoiceWay}. A receipt's is emailed where
  * {@link emailCorrectiveReceipt} finds an address, unless the receipt went on paper only and the
  * replacement can print; otherwise it prints ({@link replacementPrinter}). One sent no way is
- * recorded as undelivered, as {@link sendFiledInvoice} records it.
+ * recorded as undelivered, as {@link sendFiledInvoice} records it. With no `personId`, whoever
+ * {@link openedOrPaidBy} answers for the bill sends it; with nobody there either, it goes as the day
+ * close sends such a correction, by {@link printOnDepartmentReceiptPrinter}.
  */
 export async function sendFiledReplacement(
   tx: Transaction,
@@ -96,9 +110,18 @@ export async function sendFiledReplacement(
   {
     saleId,
     replacedSaleId,
-    personId,
-  }: { saleId: string; replacedSaleId: string; personId: string },
+    personId: named,
+  }: { saleId: string; replacedSaleId: string; personId: string | null },
 ): Promise<void> {
+  const personId = named ?? (await openedOrPaidReopened(tx, replacedSaleId));
+  if (personId === null)
+    return printOnDepartmentReceiptPrinter(
+      tx,
+      deps,
+      { ...cfg, origin: jobOrigin("operator_script") },
+      saleId,
+      null,
+    );
   const operation = "sendFiledReplacement" as const;
   const request = { requestKey: replacementRequestKey(saleId), personId };
   let waitsOn: string | undefined;

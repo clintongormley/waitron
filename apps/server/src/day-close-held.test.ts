@@ -128,14 +128,19 @@ describe("the day close on a bill with a dish never sent to the kitchen", () => 
     return tabId;
   }
 
-  /** The same dishes printed at 30.00, the Croquettes never sent, then reopened. */
-  async function printedThenReopened(...sent: string[]): Promise<string> {
+  /** The same dishes printed at 30.00, only those in `sent` sent. */
+  async function printed(...sent: string[]): Promise<string> {
     const held = ["Octopus", "Croquettes"].filter((name) => !sent.includes(name));
     const { partyId, tabId } = await (sent.length > 0
       ? seatedWith(venue(), ...sent)
       : seatedHeldWith(venue(), ...held));
     if (sent.length > 0) for (const name of held) await add(tabId, name);
     ok(await printBill(venue(), { partyId }, tabId, true));
+    return tabId;
+  }
+
+  async function printedThenReopened(...sent: string[]): Promise<string> {
+    const tabId = await printed(...sent);
     await reopen(tabId);
     return tabId;
   }
@@ -633,6 +638,7 @@ describe("the day close on a bill with a dish never sent to the kitchen", () => 
   describe.each<[string, () => Promise<string>, number]>([
     ["an ordinary bill", () => heldCroquettes(), 2000],
     ["a reopened bill", () => printedThenReopened("Octopus"), -1000],
+    ["a printed bill", () => printed("Octopus"), -1000],
   ])("on %s", (_, setUp, total) => {
     it.each(WAITS)("every wait writes nothing: %s", async (_wait, start) => {
       const billId = await setUp();
@@ -722,20 +728,18 @@ describe("the day close on a bill with a dish never sent to the kitchen", () => 
     expect(await standing(billId)).toMatchObject({ dishes: ["Octopus 2000"], filed: [OCTOPUS] });
   });
 
-  it("keeps it on a Counter order that would still owe without it", async () => {
+  it("takes it off a Counter order that still owes without it", async () => {
     const billId = await counterWithAddition("5.00");
-    const before = everything();
-    const closing = await job();
 
-    expect(await closing.pass()).toBeNull();
+    expect(await (await job()).pass()).toBeNull();
 
-    expect(everything()).toEqual(before);
-    expect(closing.logged).toEqual([
-      {
-        event: "close_of_day.left_open",
-        fields: { workingOrderId: billId, reason: "dish_not_made" },
-      },
-    ]);
+    expect(await standing(billId)).toEqual({
+      status: "placed",
+      party: null,
+      dishes: ["Torte 1800"],
+      filed: [TARTA],
+      overpaid: 0,
+    });
   });
 
   async function reopenedNextDay(tabId: string) {

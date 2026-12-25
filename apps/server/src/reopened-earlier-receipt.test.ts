@@ -441,10 +441,12 @@ describe("a new dish on a reopened bill whose receipt is from an earlier day", (
     expect(
       venue().db.get(sql`select source from sales where working_order_id = ${bill.tabId}`),
     ).toEqual({ source: "business_day_close" });
-    await reopen(bill.tabId);
+    const before = written(bill);
 
-    await expectRefused(bill, () => save(bill, [newDish()]));
-    await expectRefused(bill, () => order(bill, "fire"));
+    expect(
+      await reopenInPlace(venue(), bill.tabId, { approver: settled.ADMIN_PIN() }),
+    ).toMatchObject({ status: 409, json: { code: "bill.left_unpaid" } });
+    expect(written(bill)).toEqual(before);
   });
 
   it("is accepted on a bill opened yesterday whose receipt was printed today", async () => {

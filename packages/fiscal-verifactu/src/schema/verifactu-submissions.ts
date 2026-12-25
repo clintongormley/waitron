@@ -69,7 +69,10 @@ export const verifactuSubmissions = table(
     ),
     check(
       "verifactu_submissions_resolution_ck",
-      sql`(${t.caseResolvedAt} is null) = (${t.caseResolvedBy} is null)
+      // Nobody is named only on what the box resolved by itself: the prefix is AUTOMATIC_KEY_PREFIX.
+      sql`(${t.caseResolvedBy} is null or ${t.caseResolvedAt} is not null)
+        and (${t.caseResolvedAt} is null or ${t.caseResolvedBy} is not null
+          or coalesce(substr(${t.caseResolutionKey}, 1, 10) = 'automatic:', 0))
         and (${t.caseResolvedAt} is null) = (${t.caseResolutionAction} is null)
         and (${t.caseResolvedAt} is null) = (${t.caseResolutionKey} is null)
         and (${t.caseResolvedAt} is null or ${t.caseOpenedAt} is not null)

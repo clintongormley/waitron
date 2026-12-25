@@ -1267,7 +1267,7 @@ describe("a receipt's credit refused 1112", () => {
 });
 
 describe("the host's replacement email", () => {
-  let sendCalls: { saleId: string; replacedSaleId: string; personId: string }[];
+  let sendCalls: { saleId: string; replacedSaleId: string; personId: string | null }[];
   let sentCalls: string[];
   let seenInTransaction: unknown[];
   /** Sales the fake send finished handing over, which the fake read answers from. */
@@ -1387,7 +1387,7 @@ describe("the host's replacement email", () => {
         caseRegistroId: original.caseRegistroId,
         actionKey: "written-by-the-send",
         kind: "note",
-        personId: input.personId,
+        personId: input.personId!,
         action: "written before the send failed",
         now: TODAY,
       });
