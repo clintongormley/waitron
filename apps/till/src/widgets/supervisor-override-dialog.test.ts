@@ -838,7 +838,7 @@ describe("drawn as a step inside a sheet", () => {
 
   it("drawn afresh with a refusal, chooses the refused approver and says Wrong PIN.", async () => {
     const { el } = await stepFor({ error: { code: "pin.invalid", personId: "adm-1" } });
-    await expect.element(alert()).toHaveTextContent("Wrong PIN.");
+    await expect.element(alert()).toMatchTextContent("Wrong PIN.");
     // How many digits were sent is unknown here, so it shows the shortest PIN's four.
     expect(dots(el)).toBe(4);
     expect(root(el).querySelector(".pin-dots[data-wrong]")).not.toBeNull();
@@ -889,7 +889,7 @@ describe("drawn as a step inside a sheet", () => {
     await sent(el, "1111");
     el.error = { code: "pin.invalid", personId: "sup-1" };
     await el.updateComplete;
-    await expect.element(alert()).toHaveTextContent("Wrong PIN.");
+    await expect.element(alert()).toMatchTextContent("Wrong PIN.");
     expect(t("override.pin_invalid")).toBe("Wrong PIN.");
     expect(root(el).querySelector(".pin-line")!.textContent!.trim()).toBe("Wrong PIN.");
     expect(root(el).querySelector("wt-foot-button-bar [role='alert']")).toBeNull();
@@ -898,7 +898,7 @@ describe("drawn as a step inside a sheet", () => {
 
     el.error = { code: "pin.throttled", personId: "sup-1" };
     await el.updateComplete;
-    await expect.element(alert()).toHaveTextContent(/^Too many wrong PINs\.$/);
+    await expect.element(alert()).toMatchTextContent(/^Too many wrong PINs\.$/);
   });
 
   it("says Wrong PIN. in the window too", async () => {
@@ -918,7 +918,7 @@ describe("drawn as a step inside a sheet", () => {
     await userEvent.click(page.getByRole("option", { name: "Responsable", exact: true }));
     el.error = { code: "pin.invalid", personId: "sup-1" };
     await el.updateComplete;
-    await expect.element(alert()).toHaveTextContent("PIN incorrecto.");
+    await expect.element(alert()).toMatchTextContent("PIN incorrecto.");
   });
 
   it("locks the pad for the throttled approver only, and ignores a late refusal for another", async () => {
@@ -927,7 +927,7 @@ describe("drawn as a step inside a sheet", () => {
     el.error = { code: "pin.throttled", personId: "sup-1", retryAfterSeconds: 5 };
     await el.updateComplete;
     expect(padWrap(el).hasAttribute("inert")).toBe(true);
-    await expect.element(alert()).toHaveTextContent(/^Too many wrong PINs\.$/);
+    await expect.element(alert()).toMatchTextContent(/^Too many wrong PINs\.$/);
     expect(await shownLine(el)).toBe("Too many wrong PINs. 5 s");
 
     await choose("Administradora");

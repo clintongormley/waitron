@@ -10,6 +10,7 @@ export default defineConfig({
   test: {
     browser: {
       enabled: true,
+      locators: { exact: false },
       commands: { ...parkPointerCommands, printMenuPdf },
       provider: playwright(),
       headless: true,

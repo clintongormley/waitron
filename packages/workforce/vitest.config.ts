@@ -27,6 +27,7 @@ export default defineConfig({
           fileParallelism: false,
           browser: {
             enabled: true,
+            locators: { exact: false },
             provider: playwright({}),
             headless: true,
             instances: [{ browser: "chromium" }],

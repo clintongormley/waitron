@@ -24,11 +24,10 @@ export default defineConfig({
           globals: true,
           clearMocks: false,
           include: ["src/dashboard/**/*.test.ts"],
-          // The project's own `fileParallelism` is where Vitest 4 reads this: it fills
-          // `browser.fileParallelism` from this key when the browser block does not set it.
           fileParallelism: false,
           browser: {
             enabled: true,
+            locators: { exact: false },
             provider: playwright({}),
             headless: true,
             instances: [{ browser: "chromium" }],

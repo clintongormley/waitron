@@ -490,7 +490,7 @@ it("says the drawer is opening while the count starts, and offers Retry when it 
       .mockResolvedValueOnce({ count: null, printerId: "bar" }),
   });
   await mountFloat(api, "settle");
-  await expect.element(page.getByRole("status")).toHaveTextContent("Opening the drawer…");
+  await expect.element(page.getByRole("status")).toMatchTextContent("Opening the drawer…");
   fail({ code: "drawer.assignment_changed", status: 409 });
   await expect.element(page.getByText("The drawer changed.", { exact: true })).toBeVisible();
   await expect.element(page.getByRole("status")).not.toBeInTheDocument();

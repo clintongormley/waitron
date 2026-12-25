@@ -16,27 +16,12 @@ version **7.1** as the target. When a release supports it, the root entry goes b
 or the alias kept for them, before that move. The arrangement is in
 [ci-and-gates.md](../developers/ci-and-gates.md) → _Two TypeScript compilers are installed, and that is deliberate_.
 
-## A Vitest 5 retry has to re-measure mutation — nothing about Stryker 10 settles it
+## Dependabot's stored ignore from #766
 
-Left open by #447.
-
-Vitest 5 was
-abandoned because Stryker 9.6.1 kills almost nothing under it in `packages/fiscal` and
-`packages/shared` (stryker-js#6210). Stryker 10.0.0's release notes mention neither issue,
-and nothing here was run under Vitest 5, so the question is untouched rather than resolved. A
-retry removes the Vitest-major ignore in `.github/dependabot.yml` (A779, added when the Vitest 5
-PR #1179 was closed), and must also check whether #766's stored Dependabot ignore of
-`@vitest/browser-playwright` 5.x holds that package back, and clear it if so
-(`docs/developers/workflow-guide.md` → Dependabot pull requests). It must also redo or drop every
-patch in the root `package.json`'s `pnpm.patchedDependencies` (today the `@vitest/browser`
-screenshot-name patch (guard `scripts/browser-screenshot-path.test.mjs`) and the
-`@vitest/browser-playwright` frame patch,
-[ci-and-gates.md](../developers/ci-and-gates.md#a-browser-command-left-by-a-run-stryker-stopped-fails-instead-of-acting-in-the-next-run)).
-Stryker 10.1.0's [release notes](https://github.com/stryker-mutator/stryker-js/releases/tag/v10.1.0)
-list “support vitest v5”; 10.1.1 republishes that release. A1302's qualification uses the installed
-Vitest 4.1.12. It does not test Vitest 5, so this entry remains open.
-
-See the owner's ignore-qualification decision below.
+After #6625 lands, clear the
+[`@vitest/browser-playwright` ignore](https://github.com/clintongormley/waitron/pull/6577#issuecomment-7890251853)
+and check the replacement pull request for remaining ignores. See the
+[Dependabot instructions](../developers/workflow-guide.md).
 
 ## The default browser floor rose, and no BROWSER floor is stated anywhere in the repo
 
@@ -164,11 +149,6 @@ one reproduced here.
 | [Older language advisory](https://github.com/advisories/GHSA-xh87-mx6m-69f3) | “>= 4.12.0, < 4.12.2” | The normalized range supplies the missing upper bound. |
 | [Older CORS advisory](https://github.com/advisories/GHSA-m732-5p4w-x69g) | “>= 1.1.0, < 4.10.2” | The normalized range supplies the missing upper bound. |
 | [4.13.16 release](https://github.com/honojs/hono/releases/tag/v4.13.16) | “This release includes fixes” | The release lists all five security fixes and the JWT signature/header tightening. |
-
-**Vitest-family ignore qualification (owner, 2026-10-17).** Keep this open until Dependabot's next
-Vitest-family pull request shows whether A779's ignore holds, then close it
-(`docs/developers/workflow-guide.md` → Dependabot pull requests). #1179, opened before A779's ignore,
-moved only `vitest`, so it answers neither.
 
 **Left behind by the esbuild upgrade (#439, 2026-09-19).**
 

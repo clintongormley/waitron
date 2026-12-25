@@ -133,7 +133,7 @@ processes.
 
 ## Measuring a box in Chromium tests
 
-In the Chromium Vitest frame, `patches/@vitest__browser-playwright@4.1.12.patch` rounds each
+In the Chromium Vitest frame, `patches/@vitest__browser-playwright@5.1.2.patch` rounds each
 `x`, `y`, `width` and `height` from `Element.getBoundingClientRect()` to the nearest 1/64 px
 only when the difference is less than 1/4096 px. This includes reads by the app during a test.
 A height of 43.99994 becomes 44. A height of 43.5 stays 43.5.
@@ -835,7 +835,7 @@ copies in `packages/provisioning/src/`, `packages/store/src/backup-query.ts`,
 lock files, the inline Node script in `deploy/waitron.sh`, and script and bench fixtures such as
 `apps/server/scripts/cloud-backup-fixture.ts`) keep their runtime's own limit.
 
-## On Vitest 4 a project's own `maxWorkers` wins; the outer config's is the fallback.
+## A project's own `maxWorkers` wins; the outer config's is the fallback.
 
 Read in vitest 4.1.11: `resolveMaxWorkers(project)` returns `project.config.maxWorkers` when that is
 set and only then falls back to the outer config's (`dist/chunks/cli-api.CnMVyzaz.js`). Run
@@ -856,7 +856,8 @@ project limit passed all four with peak concurrency 4. Each run recorded four di
 worker processes. Reversing the limits (outer 1, project 4) also passed four tests with peak
 concurrency 4; removing that project limit passed four with peak 1. The reversed pair distinguishes
 project precedence from choosing the smaller limit. These checks cover these arrangements, not
-every pool or project shape.
+every pool or project shape. The same four runs on Vitest 5.1.2 (Node v26.13.1, 25 December 2026)
+gave the same four peaks.
 
 This section came from Vitest 3, where moving `maxForks: 4`
 inside fiscal-verifactu's project in #286 started 17 workers on the local host, observed during a
@@ -891,7 +892,7 @@ module state between test files, which the upgrade deliberately did not do.
 
 ### A package that pins one worker inside one of several projects numbers its `groupOrder`s from 1, never 0
 
-Vitest 4 lifts a `groupOrder: 0` project that runs one isolated worker out of its group and appends
+Vitest lifts a `groupOrder: 0` project that runs one isolated worker out of its group and appends
 it after every other group, so a database project numbered 0 runs AFTER the browser project it was
 ordered before. Two of the lift's three conditions are DEFAULTS — `groupOrder` is 0 when unset and
 isolation is on — so stating no `groupOrder` at all does not avoid it. The condition a package can
@@ -928,13 +929,28 @@ the longer one's source is actually exposed. Under `apps/` there is no such pair
 `print-agent`, `server`, `setup` and `till`, none of them a prefix of another.
 
 **A package config must name its own source tree in `coverage.include`, or an untested file stops
-being counted.** Without one, Vitest 4 counts only the files a test loaded, so a file nobody imports
+being counted.** Without one, Vitest counts only the files a test loaded, so a file nobody imports
 is invisible rather than a zero in the denominator: it can never pull the ratio down, and moving
 code into one RAISES the percentage. Guard: `scripts/coverage-thresholds.test.ts`, which reads the
 configs as TEXT and looks for one exact string, so a config that spells the same include
 differently fails it.
 
-## Vitest reads a browser's `connectTimeout` from the outer config only
+## Clicks and fake time
+
+On 21 December 2026 the A2160 reviewer logged timer steps in
+`apps/till/src/widgets/till-shell.about.test.ts`. On Vitest 5.1.2 the fake clock advanced
+during `userEvent.click` in 27 of 30 runs. One run failed the check a millisecond before
+the two-minute deadline. With the button's own `.click()`, 60 of 60 runs passed.
+
+## Browser connection timeouts
+
+On Vitest 5.1.2 (21 December 2026), `pnpm exec vitest run src/dashboard/hours-view.test.ts`
+in `packages/venue-service` passed 18 tests. Setting a 1 ms connection limit in each of three
+separate runs stopped Chromium before any test ran with “Failed to connect to the browser
+session”. The three settings were `--browser.connectTimeout=1`, the outer
+`test.browser.connectTimeout` and the browser project's own `test.browser.connectTimeout`.
+
+### Vitest 4
 
 Measured locally on Vitest 4.1.11 (A527, 2026-10-12) with `packages/venue-service`'s
 `src/dashboard/hours-view.test.ts`: `--browser.connectTimeout=1` on the command line, and
@@ -1235,8 +1251,13 @@ workers reparent to launchd (ppid 1) and spin at ~100% CPU indefinitely — SIGT
 the shape vitest leaves in the `ps` command column, NOT a bare `vitest` word anywhere in the line —
 that broader match killed a real orphan whose argv only held a `vitest` log path (run-it review).
 
-There are TWO such shapes, because the two vitest majors this repository has run look different, and
-`scripts/reap-testcontainers.mjs` recognises both. Vitest 3 set a process TITLE — `node (vitest)` for
+Vitest 5.1.2 also starts a `vitest-watchdog` process, which kills the workers when the main process
+dies. On 25 December 2026, in a plain Node project, stopping a run with a spinning worker by TERM,
+INT and KILL, once each, left no child after three seconds. With the watchdog killed first, the
+worker was orphaned at 96% CPU. Browser mode was not tried.
+
+There are TWO such shapes: Vitest 3 set a process title, and Vitest 4 and 5 workers do not.
+`scripts/reap-testcontainers.mjs` recognises both, and not the watchdog. Vitest 3 set a process TITLE — `node (vitest)` for
 the orchestrator, `node (vitest N)` for a tinypool worker — and the parens are the marker, because a
 parenthesised `(vitest` is vanishingly unlikely in an ordinary path or flag (`process.title = ` at `vitest@3.2.7`'s
 `dist/chunks/utils.XdZDrNZV.js:31` and `cac.BfaZ95xE.js:1410`). Vitest 4 sets no title at all and
@@ -3052,11 +3073,11 @@ worktree: run `pnpm install` in it before running tests, and `git worktree remov
 the before state without touching your edits; a copy set aside that cannot be avoided goes in
 `mktemp -d`.
 
-## Vitest 4 ships no default coverage excludes, and `include`/`exclude` replace rather than merge.
+## Vitest's default coverage exclude list is empty, and `include`/`exclude` replace rather than merge.
 
 `coverageConfigDefaults.exclude` is `[]` in 4.1.11 and the object has no `all` key; in 3.2.7 it was a
-17-entry list — `**/[.]**` among them — with `all: true`. No default exclude GLOBS are applied for you
-now: what scopes a package's report is its own `coverage.include`. The provider still drops four
+17-entry list — `**/[.]**` among them — with `all: true`. Besides that
+list, Vitest 5.1.2 always leaves out setup files, test files, config files and `node_modules`. What else scopes a package's report is its own `coverage.include`. The provider still drops four
 things in code rather than as globs (`@vitest/coverage-v8@4.1.11`'s `dist/index.js`): anything whose
 URL is not `file://`, anything under `node_modules`, and vitest's and vite's own client chunks.
 
@@ -4463,7 +4484,7 @@ A skipped run prints `1 skipped` and nothing else, so a local green run of `apps
 
 ### On Vitest 4.1.12 a browser configured inside a project reads `connectTimeout` only from the OUTER config's `test.browser` block
 
-Cost: A527's first forced-failure control passed.
+Cost: A527's first forced-failure control passed. For Vitest 5 see [Browser connection timeouts](#browser-connection-timeouts).
 
 ### A test that starts the server in its own process writes to the venue database only before `startServer` or after `close()`
 
@@ -4865,7 +4886,7 @@ These excerpts retain the root instruction receipts from `CLAUDE.md` at
 - **On Vitest 4.1.12 a browser configured inside a project reads `connectTimeout` only from the
   OUTER config's `test.browser` block**; the command-line flag and that project's own `browser`
   block are ignored without a word. Nothing guards it. Receipt:
-  [testing-guide.md](testing-guide.md#vitest-reads-a-browsers-connecttimeout-from-the-outer-config-only).
+  [testing-guide.md](testing-guide.md#browser-connection-timeouts).
 
 ### The browser diagnostic pause and its page.viewport hang
 
@@ -4900,7 +4921,8 @@ These excerpts retain the root instruction receipts from `CLAUDE.md` at
 
 ### Vitest 4's missing default coverage excludes
 
-- **Vitest 4 ships no default coverage excludes at all.** What scopes a package's report now is its
+- **Vitest's default `coverage.exclude` list is empty; it always leaves out only setup files, test
+  files, config files, virtual modules and `node_modules`.** What else scopes a package's report now is its
   own `coverage.include`. `include`/`exclude` still replace rather than merge, and a config
   measuring nothing still exits 0 with the thresholds intact, so read the per-file table rather than
   the exit code.

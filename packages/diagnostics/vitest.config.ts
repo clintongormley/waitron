@@ -18,7 +18,7 @@ export default defineConfig({
       provider: "v8",
       include: ["src/**/*.ts"],
       reporter: ["text", "html", "json-summary"],
-      // `exclude` replaces rather than merges, but Vitest 4's own default list is empty, so the
+      // `exclude` replaces rather than merges, but Vitest's own default list is empty, so the
       // spread adds nothing today; keep it so a later non-empty default is not dropped.
       // src/index.ts is a pure re-export barrel with no logic of its own.
       exclude: [...coverageConfigDefaults.exclude, "src/index.ts"],

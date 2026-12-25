@@ -12,11 +12,15 @@ function coverageMap(...entries) {
 
 const FILE = "/src/screen.ts";
 
-/** One function at line 1; the ending column is what the two transforms disagree on. */
 function fileData({ hits, endColumn, path = FILE }) {
   return {
     path,
-    statementMap: { 0: { start: { line: 1, column: 0 }, end: { line: 1, column: 10 } } },
+    statementMap: {
+      0: {
+        start: { line: 120, column: 4 },
+        end: { line: endColumn === null ? 134 : 135, column: null },
+      },
+    },
     fnMap: {
       0: {
         name: "render",
@@ -55,17 +59,40 @@ const typeOnly = (path) => ({
 const merged = (maps) => coverageMap(...keepLoadedEntries(maps));
 
 describe("keepLoadedEntries", () => {
-  it("drops a shard's untested copy of a file another shard loaded, so its function is counted once", () => {
-    const untested = { [FILE]: fileData({ hits: 0, endColumn: null }) };
-    const loaded = { [FILE]: fileData({ hits: 3, endColumn: 91 }) };
-
-    const summary = merged([untested, loaded]).fileCoverageFor(FILE).toSummary();
-
-    expect(summary.functions.total).toBe(1);
-    expect(summary.functions.covered).toBe(1);
-    // The plain merge keeps both copies of the function and reads one of two covered.
-    const plain = coverageMap(untested, loaded);
-    expect(plain.fileCoverageFor(FILE).toSummary().functions.pct).toBe(50);
+  it("counts a loaded statement and its conditional once across different shard positions", async () => {
+    const untested = fileData({ hits: 0, endColumn: null });
+    const loaded = fileData({ hits: 3, endColumn: 91 });
+    for (const file of [untested, loaded]) {
+      const end = file === loaded ? 75 : null;
+      const span = (start, column) => ({
+        start: { line: 121, column: start },
+        end: { line: 121, column },
+      });
+      file.branchMap[0] = {
+        type: "cond-expr",
+        line: 121,
+        loc: span(8, end),
+        locations: [span(21, file === loaded ? 28 : 31), span(31, end)],
+      };
+    }
+    const shards = [{ [FILE]: untested }, { [FILE]: loaded }];
+    const provider = await coverageModule.getProvider();
+    provider.generateReports = vi.fn();
+    await provider.mergeReports(shards);
+    const [map] = provider.generateReports.mock.calls[0];
+    expect(map.fileCoverageFor(FILE).toSummary()).toMatchObject({
+      functions: { total: 1, covered: 1 },
+      statements: { total: 1, covered: 1 },
+      branches: { total: 2, covered: 1 },
+    });
+    expect(
+      coverageMap(...shards)
+        .fileCoverageFor(FILE)
+        .toSummary(),
+    ).toMatchObject({
+      statements: { total: 2 },
+      branches: { total: 4 },
+    });
   });
 
   it("keeps and sums every shard that loaded a file", () => {
@@ -112,7 +139,9 @@ describe("keepLoadedEntries", () => {
     const map = merged([first, second]);
 
     expect(map.fileCoverageFor(FILE).toSummary().functions.total).toBe(1);
+    expect(map.fileCoverageFor(FILE).toSummary().statements.total).toBe(1);
     expect(map.fileCoverageFor(other).toSummary().functions.total).toBe(1);
+    expect(map.fileCoverageFor(other).toSummary().statements.total).toBe(1);
     expect(map.fileCoverageFor(other).f[0]).toBe(2);
   });
 });
@@ -132,6 +161,10 @@ describe("the provider module", () => {
     const [map, allTestsRun] = generateReports.mock.calls[0];
     expect(allTestsRun).toBe(true);
     expect(map.fileCoverageFor(FILE).toSummary().functions).toMatchObject({ total: 1, covered: 1 });
+    expect(map.fileCoverageFor(FILE).toSummary().statements).toMatchObject({
+      total: 1,
+      covered: 1,
+    });
   });
 
   it("passes the runtime hooks through to v8's own module", async () => {

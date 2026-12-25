@@ -391,8 +391,8 @@ describe("dashboard Orders", () => {
     await loaded(stubApi({ listOrdersPage: vi.fn().mockResolvedValue({ ...PAGE, rows: [row] }) }));
     const order = page.getByRole("row").filter({ hasText: "A/12" });
     const cells = order.getByRole("cell");
-    await expect.element(cells.nth(1)).toHaveTextContent(/^\s*$/);
-    await expect.element(cells.nth(2)).toHaveTextContent(/^\s*$/);
+    await expect.element(cells.nth(1)).toMatchTextContent(/^\s*$/);
+    await expect.element(cells.nth(2)).toMatchTextContent(/^\s*$/);
   });
 
   it("keeps the status and staff choices readable in the Filters panel", async () => {
@@ -1280,7 +1280,7 @@ describe("dashboard Orders", () => {
     const field = root.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=table]")!;
     await vi.waitFor(() => expect(field.error).toContain("100"));
     const refusal = page.elementLocator(table.shadowRoot!.querySelector(".message[role=alert]")!);
-    await expect.element(refusal).toHaveTextContent(/^The table name is longer than 100/);
+    await expect.element(refusal).toMatchTextContent(/^The table name is longer than 100/);
     await page.getByRole("button", { name: "Filters", exact: true }).click({ timeout: 2000 });
     await expect.element(page.elementLocator(field), { timeout: 2000 }).toBeVisible();
     await page.getByRole("button", { name: "Close filters" }).click({ timeout: 2000 });

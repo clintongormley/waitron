@@ -731,7 +731,7 @@ describe("backup-screen", () => {
     });
     request.resolve();
     await vi.waitFor(() => {
-      expect(q(el, "[data-test=backup-run-status]")).toHaveTextContent(
+      expect(q(el, "[data-test=backup-run-status]")).toMatchTextContent(
         "Copia manual en curso (inicio: Hoy 20:00)",
       );
     });
@@ -755,8 +755,8 @@ describe("backup-screen", () => {
     });
     api.liveData.invalidate([{ type: "backup_status" }]);
     await expect.element(button).toBeEnabled();
-    expect(q(el, "[data-destination=primary]")).toHaveTextContent(t("backup.destination.stored"));
-    expect(q(el, "[data-destination=second]")).toHaveTextContent(t("backup.destination.failed"));
+    expect(q(el, "[data-destination=primary]")).toMatchTextContent(t("backup.destination.stored"));
+    expect(q(el, "[data-destination=second]")).toMatchTextContent(t("backup.destination.failed"));
   });
 
   it.each([
@@ -797,7 +797,7 @@ describe("backup-screen", () => {
       expect(alertText(el)).toContain("Ya había una copia de seguridad en curso"),
     );
     await expect.element(button).toBeDisabled();
-    expect(q(el, "[data-test=backup-run-status]")).toHaveTextContent("Copia programada en curso");
+    expect(q(el, "[data-test=backup-run-status]")).toMatchTextContent("Copia programada en curso");
   });
 
   it("starting a backup cancels an armed Turn off confirmation", async () => {

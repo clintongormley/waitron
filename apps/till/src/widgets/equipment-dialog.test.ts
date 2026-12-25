@@ -136,7 +136,7 @@ describe("till-equipment-dialog", () => {
     await mountDialog();
     const heading = page.getByRole("heading", { name: title, exact: true });
     await expect.element(heading).toBeVisible();
-    await expect.element(heading).toHaveTextContent(title);
+    await expect.element(heading).toMatchTextContent(title);
   });
 
   it("shows the equipment roles in the order staff use them", async () => {

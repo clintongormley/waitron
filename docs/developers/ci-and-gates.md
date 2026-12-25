@@ -1255,6 +1255,12 @@ instrumented copies the same way — `packages/fiscal/src/no-hardcoded-margin.te
 `src/theme/sources.test.ts` the same way, and `src/theme/*.sweep.test.ts` so a theme mutant does
 not rerun the sweeps. Only `packages/shared` was checked.
 
+Keep a mutation-tested package's setup file from importing source it does not need. Vitest 5 follows
+a setup file's imports when it picks the tests related to a mutated file; Vitest 4 did not. Measured
+on 25 December 2026 on lines 226 to 242 of ui-core's `contrast-rules.ts` with two workers, Vitest 5
+took 113 s and ran 67 test files, and 13 s and 15 files once the setup file stopped importing the
+theme code. Vitest 4 took 27 s.
+
 ### A browser command left by a run Stryker stopped fails instead of acting in the next run
 
 Stryker stops a mutant's test run at its first failing test: `packages/ui/stryker.config.json`
@@ -1265,7 +1271,7 @@ retried, a marker every run's page carries. The leftover click could then land i
 mutant's run and fail a test that mutant had nothing to do with. Some ui mutants were killed on one
 night and survived the next (nightlies 44241780388, 44462750256, 44678716690 and 44869195665, 18 to
 21 November); the reproduction below shows this mechanism, and those runs were not checked for it.
-`patches/@vitest__browser-playwright@4.1.12.patch` binds each command to the named test frame
+`patches/@vitest__browser-playwright@5.1.2.patch` binds each command to the named test frame
 (`page.frame("vitest-iframe")`) present when it starts, and fails every command that starts while
 there is none (`@vitest/browser` copies the context for each command, which reads it), so a
 leftover command acting through the test frame fails rather than acting in the next run. A command
@@ -1275,9 +1281,9 @@ failing, the second drawing that button and counting clicks: unpatched, the seco
 click in 2 of 4 runs; with the committed patch, in none of 6. The command, from `packages/ui`,
 with the two files copied in from a scratch reproduction (not committed), was
 `pnpm exec vitest run src/zz-stale --project chromium --no-file-parallelism`.
-`@vitest/browser-playwright` 5.1.1 (read with `npm pack` on 2026-11-21) still has
-`page.frameLocator('[data-vitest="true"]')` at its `dist/index.js:1454`, so a move to Vitest 5
-re-checks this. Guard: `scripts/browser-playwright-frame.test.mjs`, weaker than its name: a fake
+On 2026-12-20 with 5.1.2, an unpatched run reproduced the stray click, and ten patched runs in
+which the clicking file ran first had none.
+Guard: `scripts/browser-playwright-frame.test.mjs`, weaker than its name: a fake
 page, not Chromium, and it reads the getter directly rather than through `@vitest/browser`'s
 per-command copy (`Object.assign` in `triggerCommand`), which is what reads it as each command
 starts.
@@ -2129,6 +2135,13 @@ exited 0 at 98.38 / 95.16 / 99.32 / 99.2, every count equal to an unsharded `pnp
 appeared in the wrapper's json report with every count zero. On `apps/till`'s two blobs (2026-10-09,
 before A929 made them seven) the plain merge and the wrapper printed the same counts. On a Vitest upgrade, run a plain merge over a
 browser package's blobs: if it gives the unsharded totals, delete the wrapper.
+
+On Vitest 5.1.2 (2026-12-20), the second four-shard comparison on `packages/venue-service`
+matched the unsharded JSON summary for every file with the wrapper. A plain merge of those same
+blobs counted 16,995 statements instead of 16,994 and 13,596 branches instead of 13,594.
+The extra counts came from `venue-operations-loader.ts`. The untested copy ended a statement
+one line earlier and gave different end columns for a conditional. The first wrapped comparison
+differed from the unsharded report in three files for reasons we did not establish.
 
 ### A file-only Vitest list does not apply shard selection
 
@@ -6216,9 +6229,9 @@ times tell the two readings apart.
   every attempt), the message appears in the log of one failed test job: the one above. Those runs
   hold 868 venue-service shard jobs.
 
-The first forced-failure probe set the limit on the command line and passed: Vitest reads
+The first forced-failure probe set the limit on the command line and passed: Vitest 4.1.11 reads
 `connectTimeout` from the outer config's `test.browser` block only
-([testing-guide.md](testing-guide.md#vitest-reads-a-browsers-connecttimeout-from-the-outer-config-only)).
+([testing-guide.md](testing-guide.md#browser-connection-timeouts)).
 
 Guard: the cases under "the venue-service shards' browser start-up record" in
 `scripts/ci-workflow.test.mjs`, weaker than their name: they read `ci.yml` as TEXT and never run a

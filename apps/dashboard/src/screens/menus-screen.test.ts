@@ -732,7 +732,7 @@ it("shows the public address only on eligible menu rows in both layouts", async 
       await expect.element(links).toHaveAccessibleName("/lunch (opens in a new tab)");
       await expect.element(links).toHaveAttribute("href", "https://cafe.example.test/lunch");
       await expect.element(links).toHaveAttribute("target", "_blank");
-      await expect.element(links).toHaveTextContent("/lunch");
+      await expect.element(links).toMatchTextContent("/lunch");
       await vi.waitFor(() =>
         expect(table(el).shadowRoot.querySelector(".columns-trigger") !== null).toBe(
           width === 1280,

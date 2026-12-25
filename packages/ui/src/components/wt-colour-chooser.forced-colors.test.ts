@@ -32,11 +32,11 @@ test("the checked tile has an inner ring distinct from its outer focus ring", as
   expect(a.height).toBe(b.height);
   checked!.blur();
   const at = await elementPixels(panel);
-  expect(at(a.left + a.width / 2, a.top + 2)).not.toEqual(at(b.left + b.width / 2, b.top + 2));
+  expect(at(a.left + a.width / 2, a.top + 1)).not.toEqual(at(b.left + b.width / 2, b.top + 1));
   checked!.focus();
   expect(checked!.matches(":focus-visible")).toBe(true);
   const focused = await elementPixels(panel);
-  expect(focused(a.left + a.width / 2, a.top + 2)).not.toEqual(
+  expect(focused(a.left + a.width / 2, a.top + 1)).not.toEqual(
     focused(b.left + b.width / 2, b.top + b.height / 2),
   );
   expect(focused(a.left + a.width / 2, a.top - 3)).not.toEqual(

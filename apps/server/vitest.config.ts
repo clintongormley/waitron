@@ -30,9 +30,8 @@ export default defineConfig({
     // it: nothing depends on it, so `pnpm -r` runs it last, and ci.yml's `--no-sort` light shards
     // filter it out.
     //
-    // It is not a lever against a shard exiting 1 with every test passing: Vitest 4.1.11 passes
-    // `timeout: -1` to birpc for the worker-to-main reporting call
-    // (dist/chunks/rpc.MzXet3jl.js:117), so that call has no timeout. See
+    // It is not a lever against a shard exiting 1 with every test passing: Vitest passes
+    // `timeout: -1` to birpc for the worker-to-main reporting call, so that call has no timeout. See
     // docs/developers/ci-and-gates.md → "A shard can exit 1 with every one of its tests passing".
     maxWorkers: 4,
     sequence: {

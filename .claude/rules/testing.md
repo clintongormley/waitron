@@ -57,9 +57,8 @@ are relative to this file.
   needs `WAITRON_FULL_DISK_ROOT`, holding one small filesystem per test file, otherwise skips locally and fails CI. Guard:
   `scripts/ci-workflow.test.mjs`, weaker than its name: reads workflow text.
   [Separate filesystems and variables](../../docs/developers/testing-guide.md#root-receipts-moved-on-2026-10-31).
-- **On Vitest 4.1.12 a browser configured inside a project reads `connectTimeout` only from the
-  OUTER config's `test.browser` block**. Nothing guards it. Receipt:
-  [testing-guide.md](../../docs/developers/testing-guide.md#vitest-reads-a-browsers-connecttimeout-from-the-outer-config-only).
+- **A browser Vitest config sets `locators: { exact: false }`**, because Vitest 5 matches a
+  locator's whole text by default. Nothing guards it.
 - **A container port-binding timeout needs Docker state as well as the container's own logs.** Save
   `docker inspect`'s `HostConfig.PortBindings` and `NetworkSettings.Ports` before removing the
   container.
@@ -90,7 +89,7 @@ are relative to this file.
   waiting**: a `page.viewport` call hung (A1307). Guard: `scripts/vitest-file-progress.test.mjs`,
   weaker than its name: this reporter only, fake pages, not Chromium. Receipt:
   [ci-and-gates.md](../../docs/developers/ci-and-gates.md#a-browser-file-silent-past-its-time-limits-gets-a-stack-sample).
-- **On Vitest 4.1.12 a project's own `maxWorkers` wins, and the outer config's is only the fallback**.
+- **On Vitest 5.1.2 a project's own `maxWorkers` wins, and the outer config's is only the fallback**.
   **A cap that must apply to every project still belongs on the outer config.** Guard:
   `scripts/fiscal-test-budget.test.ts`, weaker than its name — it pins one arrangement, not how
   Vitest resolves the limit.
@@ -124,6 +123,10 @@ are relative to this file.
   instant on by its interval (50 ms by default) after each failed attempt, and `vi.waitFor` at every
   check, the first included.** Cost: a CI shard read a backup deadline 50 ms late. Nothing guards it.
   [Receipt](../../docs/developers/testing-guide.md#poll-real-io-without-advancing-a-frozen-date).
+- **When a click starts a timer and you test its exact cutoff with fake time, use the button's
+  own `.click()` if you only need the click.** On Vitest 5.1.2 `userEvent.click` advanced the fake
+  clock in the About test. Nothing guards it.
+  [Receipt](../../docs/developers/testing-guide.md#clicks-and-fake-time).
 - **For a dialog's `wt-close` effects, wait for that event or the screen's resulting close event.**
   Neither `vi.waitFor`'s second nor `open=false` proves it. Nothing guards it.
 - **A test that reads a menu, sheet or window while it slides away first sets
@@ -166,7 +169,8 @@ are relative to this file.
   `toBeInstanceOf(Error)`.
 - **`errors.ts` reachability is guarded once, in `scripts/errors-reachable.test.ts`**, weaker than
   its name — it reads text.
-- **Vitest 4 ships no default coverage excludes at all.** `include`/`exclude` replace rather than
+- **Vitest's default `coverage.exclude` list is empty; it always leaves out only setup files, test
+  files, config files, virtual modules and `node_modules`.** `include`/`exclude` replace rather than
   merge, and a config measuring nothing still exits 0 with the thresholds intact, so read the
   per-file table rather than the exit code.
 - **A package config names its own source tree in `coverage.include`.** Guard:
@@ -176,6 +180,8 @@ are relative to this file.
   [Receipt](../../docs/developers/ci-and-gates.md#dbs-mutation-shards-are-packed-by-estimated-cost).
 - **In `packages/db`, import inside a case only to assert what a source module builds on load;
   otherwise import at the top.** Its Stryker config uses `ignoreStatic`; nothing guards this.
+- **In Vitest 5 `toHaveTextContent("x")` is the whole text, so `.not.toHaveTextContent("x")` passes
+  when `x` is only part of it; use `toMatchTextContent` for part of the text.** Nothing guards it.
 - **`toMatchObject` checks only the keys you list**; a key you never list is never checked at all.
 - **A default you did not state is not a value you tested.** State it at every call site that
   shares it; a library can derive its default from the running runtime. Guard: the pinned-algorithm cases in `packages/identity/src/passkey.test.ts`.

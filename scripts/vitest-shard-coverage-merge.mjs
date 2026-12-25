@@ -1,13 +1,7 @@
 /**
- * The coverage provider a browser package's `test:merge` names: v8's own, with one change to how
- * the shards' coverage maps are merged.
- *
- * A shard reports every `coverage.include` file it never loaded as an untested copy built by a
- * different transform from the one its browser tests loaded the file through, and some function
- * positions differ between the two. Merged as they come, both copies of such a function are kept
- * and the untested one is never hit, so the merged total reads LOWER than an unsharded run's. So a
- * file's untested copies are dropped wherever any shard loaded it; a file no shard loaded keeps
- * one, and reports at zero. Measured and explained in docs/developers/ci-and-gates.md.
+ * An untested copy can give a statement or branch different positions from the loaded
+ * copy. Merging both can count an extra miss. Keep one untested copy only if no shard
+ * recorded a hit for the file. See docs/developers/ci-and-gates.md.
  */
 import v8 from "@vitest/coverage-v8";
 

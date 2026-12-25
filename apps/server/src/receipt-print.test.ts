@@ -1590,7 +1590,7 @@ describe("receipt commands and cash drawer jobs after filing", () => {
     const listed = decodeTicket(receipts[0]!.payload);
     expect(listed).toMatch(/Efectivo\s+2,00/u);
     expect(listed).not.toContain("DUPLICADO");
-    expect(jobs.map((job) => job.payload)).toContainEqual(Buffer.from(DRAWER_KICK));
+    expect(jobs.map((job) => [...job.payload])).toContainEqual([...DRAWER_KICK]);
     const opens = await drawerOpensFor();
     expect(opens).toHaveLength(1);
     expect(opens[0]).toMatchObject({ reason: "bill_payment", personId: OPERATOR });

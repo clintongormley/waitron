@@ -1564,7 +1564,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     await page.elementLocator(sheet).getByRole("searchbox").fill("zzz");
     await expect
       .element(page.elementLocator(sheet).getByRole("status"))
-      .toHaveTextContent("No results");
+      .toMatchTextContent("No results");
     await page.elementLocator(sheet).getByRole("button", { name: "Back" }).click();
     await vi.waitFor(() => expect(page.getByText("A table", { exact: true }).query()).toBeTruthy());
     expect(screen.store.unplaced).toBe(true);

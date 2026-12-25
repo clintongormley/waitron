@@ -52,9 +52,9 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "@vitest/coverage-v8": "^4.1.12",
+    "@vitest/coverage-v8": "^5.1.2",
     "@waitron/migrations": "workspace:*",
     "typescript": "^7.0.0",
-    "vitest": "^4.1.12"
+    "vitest": "^5.1.2"
   }
 }

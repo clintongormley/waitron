@@ -55,12 +55,12 @@ export default defineConfig({
           clearMocks: false,
           include: ["src/dashboard/**/*.test.ts", "src/**/*.browser.test.ts"],
           exclude: [...configDefaults.exclude, "**/.stryker-tmp/**"],
-          // Vitest 4 fills `browser.fileParallelism` from this project-level key.
           fileParallelism: false,
           browser: {
             enabled: true,
+            locators: { exact: false },
             // West of UTC and of Madrid, so a date or time drawn in the browser's zone instead of
-            // the venue's reads differently. On the provider: Vitest 4 ignores an instance's `context`.
+            // the venue's reads differently. On the provider: Vitest ignores an instance's `context`.
             provider: playwright({ contextOptions: { timezoneId: "America/New_York" } }),
             headless: true,
             instances: [{ browser: "chromium" }],

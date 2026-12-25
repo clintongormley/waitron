@@ -73,6 +73,7 @@ export default defineConfig({
     },
     browser: {
       enabled: true,
+      locators: { exact: false },
       provider: playwright({}),
       headless: true,
       instances: [

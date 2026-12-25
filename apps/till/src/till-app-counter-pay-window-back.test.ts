@@ -191,7 +191,7 @@ async function press(el: TillApp, selector: string): Promise<void> {
 
 async function typeCash(el: TillApp): Promise<void> {
   await press(el, ".pay");
-  await expect.poll(openDialogs).toHaveLength(1);
+  await expect.poll(() => openDialogs()).toHaveLength(1);
   await pressCashKeys(tenderPay(el), ["5", "0"]);
 }
 
@@ -202,7 +202,7 @@ async function openReport(el: TillApp): Promise<void> {
 
 /** Waits for the one window open to have its step over `page`. */
 async function windowStep(page: Entry): Promise<void> {
-  await expect.poll(openDialogs).toHaveLength(1);
+  await expect.poll(() => openDialogs()).toHaveLength(1);
   await settledAt(page.index + 1, `${page.pathname}/window/1`);
 }
 
@@ -292,7 +292,7 @@ describe("till-app: Back with a window of the Counter's own payment open", () =>
 
     await pressBack(el);
 
-    await expect.poll(openDialogs).toEqual([]);
+    await expect.poll(() => openDialogs()).toEqual([]);
     await settledAt(menu.index, menu.pathname);
     expect(inCounter(el, "till-menu-browser").map((menu) => menu.checkVisibility())).toEqual([
       true,
@@ -332,7 +332,7 @@ describe("till-app: Back with a window of the Counter's own payment open", () =>
 
       await pressBack(el);
 
-      await expect.poll(openDialogs).toEqual([]);
+      await expect.poll(() => openDialogs()).toEqual([]);
       await settledAt(page.index, page.pathname);
       expect([counter(el).stage, counter(el).store.id]).toEqual(["collect", id]);
       await expect.poll(() => inCounter(el, ".pay")).toHaveLength(1);
@@ -361,7 +361,7 @@ describe("till-app: an answer that arrives with a window open at the Counter", (
     const page = { index: before.index + 1, pathname: `${before.pathname}/collect/${id}` };
     await windowStep(page);
     await pressBack(el);
-    await expect.poll(openDialogs).toEqual([]);
+    await expect.poll(() => openDialogs()).toEqual([]);
     await settledAt(page.index, page.pathname);
     expect(counter(el).stage).toBe("collect");
     await pressBack(el);
@@ -374,7 +374,7 @@ describe("till-app: an answer that arrives with a window open at the Counter", (
     await openReport(el);
     await windowStep(page);
     await pressBack(el);
-    await expect.poll(openDialogs).toEqual([]);
+    await expect.poll(() => openDialogs()).toEqual([]);
     await settledAt(page.index, page.pathname);
     await pressBack(el);
     await settledAt(page.index, page.pathname);
@@ -398,7 +398,7 @@ describe("till-app: an answer that arrives with a window open at the Counter", (
     expect(report(el)).toHaveLength(1);
     expect(counter(el).stage).toBe("order");
     await pressBack(el);
-    await expect.poll(openDialogs).toEqual([]);
+    await expect.poll(() => openDialogs()).toEqual([]);
     await settledAt(before.index, before.pathname);
   });
 

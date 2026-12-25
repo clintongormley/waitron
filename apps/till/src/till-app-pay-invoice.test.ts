@@ -1514,6 +1514,7 @@ describe("Pay reads the bill again after an invoice save, busy until the read en
     expect(api.setOrderInvoiceChoice).toHaveBeenCalledTimes(2);
     second.resolve({ revision: 5 });
     await expect.poll(() => invoiceScreen(el)).toBeNull();
+    await expect.poll(() => location.pathname).toMatch(/\/payment\/pay$/);
     emit(dialog(el)!, "bill-pay-close");
     await expect.poll(() => dialog(el)).toBeNull();
     expect(location.pathname).not.toContain("/payment/");

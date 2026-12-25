@@ -214,8 +214,7 @@ async function screenshotPixel(x: number, y: number): Promise<string> {
   canvas.height = image.height;
   const context = canvas.getContext("2d")!;
   context.drawImage(image, 0, 0);
-  const scale = Number(window.frameElement?.parentElement?.getAttribute("data-scale"));
-  if (!Number.isFinite(scale) || scale <= 0) throw new Error("Missing Vitest frame scale");
+  const scale = image.width / window.innerWidth;
   const [r, g, b] = context.getImageData(Math.floor(x * scale), Math.floor(y * scale), 1, 1).data;
   image.close();
   return `rgb(${r}, ${g}, ${b})`;

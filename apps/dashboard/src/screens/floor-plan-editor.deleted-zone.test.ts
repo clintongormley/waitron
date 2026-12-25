@@ -215,7 +215,7 @@ it.each([false, true])(
     expect(editor.shadowRoot!.activeElement).toBe(retry());
     expect(message()).toBe("");
     if (action) {
-      app.save.mockRejectedValueOnce({ code: "permission.denied" });
+      app.save.mockRejectedValueOnce({ code: "authorization.not_permitted" });
       editor.shadowRoot!.querySelector<HTMLElement>("[data-action=save]")!.click();
       await expect.poll(message).not.toBe("");
     }

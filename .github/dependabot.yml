@@ -7,12 +7,7 @@ updates:
     directory: /
     schedule:
       interval: weekly
-    # Vitest majors wait for the Stryker retry: docs/backlog/dependencies.md → A Vitest 5 retry.
     ignore:
-      - dependency-name: vitest
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "@vitest/*"
-        update-types: ["version-update:semver-major"]
       # pdfkit 0.21 needs fontkit 3: docs/backlog/dependencies.md → fontkit stays on 2.0.4.
       - dependency-name: pdfkit
         versions: [">=0.21.0"]
@@ -20,8 +15,7 @@ updates:
       - dependency-name: fflate
         versions: ["0.8.4"]
     groups:
-      # No update-types, so once the Vitest ignore above goes a major moves vitest and @vitest/*
-      # together: @vitest/browser-playwright 5 fails at startup beside vitest 4 (#766).
+      # Keep vitest and @vitest/* together. browser-playwright 5 failed beside vitest 4 (#766).
       # Must precede npm-minor-and-patch, since a dependency joins the first group it matches.
       vitest:
         applies-to: version-updates

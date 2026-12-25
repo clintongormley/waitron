@@ -972,7 +972,7 @@ async function mountOwn(
 type Own = Awaited<ReturnType<typeof mountOwn>>;
 
 async function openOwnDay({ row, day }: Pick<Own, "row" | "day">) {
-  await expect.poll(row).toBeTruthy();
+  await expect.poll(() => row()).toBeTruthy();
   await expect.poll(() => row()!.getAttribute("aria-disabled")).toBeNull();
   await userEvent.click(row()!);
   await expect.poll(() => day()?.view?.date).toBe("2026-01-05");
@@ -1080,7 +1080,7 @@ it("opens a new tab's My hours day over its week, reading hours once", async () 
 
 it("closes a My hours day to its month, and Forward reopens it on its week", async () => {
   const own = await mountOwn();
-  await expect.poll(own.row).toBeTruthy();
+  await expect.poll(() => own.row()).toBeTruthy();
   await page.elementLocator(own.hours()).getByRole("radio", { name: "Month" }).click();
   await expect.poll(() => own.hours().view?.selection.kind).toBe("month");
   await openOwnDay(own);
@@ -1569,7 +1569,7 @@ it.each([
   ["Close", "the heading, having no row,", "2026-01-07"],
 ])("%s on a My hours day returns focus to %s", async (how, target, date) => {
   const own = await mountOwn();
-  await expect.poll(own.row).toBeTruthy();
+  await expect.poll(() => own.row()).toBeTruthy();
   await navigationGuardFor(window)!.write(new URL(`/my-hours/day/${date}`, location.origin));
   await expect.poll(() => own.day()?.view?.date).toBe(date);
   await leaveOwnWindow(own.day()!, how);
@@ -1596,7 +1596,7 @@ it.each([
     await openOwnDay(own);
     await openOwnFix(own);
   } else {
-    await expect.poll(own.row).toBeTruthy();
+    await expect.poll(() => own.row()).toBeTruthy();
     await navigationGuardFor(window)!.write(new URL("/my-hours/question/second", location.origin));
   }
   await expect.poll(() => own.editor().open).toBe(true);
@@ -1635,7 +1635,7 @@ it("opening My hours from an Hours day opens no day", async () => {
   await openMyHours(el);
   await expect.poll(() => el.shadowRoot!.querySelector("dashboard-my-hours-panel")).toBeTruthy();
   const own = ownPanel(el);
-  await expect.poll(own.row).toBeTruthy();
+  await expect.poll(() => own.row()).toBeTruthy();
   expect(location.pathname).toBe("/my-hours");
   expect(own.day()).toBeNull();
 });

@@ -115,8 +115,7 @@ describe("Opening hours week", () => {
     expect(text(section(el, date).querySelector(".name.holiday"))).toBe("Christmas Day");
     check(section(el, date));
     await page.viewport(390, 800);
-    await frames();
-    await el.updateComplete;
+    await vi.waitFor(() => expect(testId(el, "day-card")).not.toBeNull());
     check(testId(el, "day-card")!);
   });
   it("draws the week holding its date, a day per section", async () => {

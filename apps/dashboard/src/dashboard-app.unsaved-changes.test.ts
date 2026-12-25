@@ -2168,7 +2168,7 @@ describe("Set menu variants browser history", () => {
         write.reject({ code: "set_menu.not_found" });
         await expect
           .element(m.choices().getByRole("alert"))
-          .toHaveTextContent("That set menu could not be found.");
+          .toMatchTextContent("That set menu could not be found.");
         expect(location.pathname).toBe(address);
       }
       expect(m.question.open).toBe(false);

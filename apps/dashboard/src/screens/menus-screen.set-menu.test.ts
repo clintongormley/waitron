@@ -137,7 +137,7 @@ it("shows only set menus, their prices and their offering menus on the new list"
   await mount("/set-menus", client);
   await expect.element(page.getByRole("heading", { name: "Set menus", exact: true })).toBeVisible();
   const row = page.getByRole("row").filter({ hasText: "Daily menu" });
-  await expect.element(row).toHaveTextContent("€14.00");
+  await expect.element(row).toMatchTextContent("€14.00");
   const holder = row.getByRole("link", { name: "Lunch" });
   await expect.element(holder).toHaveAttribute("href", "/menus/menu/lunch/view/structure");
   await expect.element(page.getByText("Not on any menu")).toBeVisible();
@@ -1030,7 +1030,7 @@ it("shows the saved name in the heading after the set menu's terms are saved", a
   const client = api();
   const screen = await mount(dailyPath, client);
   const heading = page.getByRole("heading", { level: 1 });
-  await expect.element(heading).toHaveTextContent("Daily menu");
+  await expect.element(heading).toMatchTextContent("Daily menu");
   await page.getByRole("textbox", { name: "Name", exact: false }).first().fill("Weekday menu");
   client.listMenus.mockResolvedValue([menu, { ...daily, name: "Weekday menu" }]);
   const form = screen
@@ -1039,6 +1039,6 @@ it("shows the saved name in the heading after the set menu's terms are saved", a
   await form.updateComplete;
   form.shadowRoot!.querySelector<HTMLElement>('[data-test="save"]')!.click();
   await vi.waitFor(() => expect(client.updateMenuDetails).toHaveBeenCalledOnce());
-  await expect.element(heading).toHaveTextContent("Weekday menu");
+  await expect.element(heading).toMatchTextContent("Weekday menu");
   expect(heading.element().textContent).not.toContain("Daily menu");
 });

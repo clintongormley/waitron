@@ -293,9 +293,8 @@ describe("About Waitron in the kiosk and kitchen corner", () => {
 async function openFromCorner(props: Partial<TillShell>): Promise<[TillShell, TillGuideSheet]> {
   const el = await mountShell(props, 1280);
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-  await userEvent.click(
-    inner(el.shadowRoot!.querySelector<Lit>(".language-corner wt-button.about")!),
-  );
+  // A browser click advances fake time while pending, including after the idle timer starts.
+  inner(el.shadowRoot!.querySelector<Lit>(".language-corner wt-button.about")!).click();
   await el.updateComplete;
   const sheet = sheetOf(el);
   await sheet.updateComplete;

@@ -22,10 +22,10 @@
     "@types/fontkit": "^2.0.9",
     "@types/node": "^26.6.12",
     "@types/pdfkit": "^0.17.7",
-    "@vitest/coverage-v8": "^4.1.12",
+    "@vitest/coverage-v8": "^5.1.2",
     "jsqr": "^1.4.0",
     "pdfjs-dist": "6.5.438",
     "typescript": "^7.0.0",
-    "vitest": "^4.1.12"
+    "vitest": "^5.1.2"
   }
 }

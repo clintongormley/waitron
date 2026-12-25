@@ -1064,7 +1064,7 @@ describe("leaving a painter with edits", () => {
             }
           : { ...withBar(), departments: withBar().departments.filter(({ id }) => id !== "d1") };
       el.api.rereadWatches();
-      await expect.poll(() => painter.model).toBe(painterOf(el)!.model);
+      await expect.poll(() => painter.model).toBe(model);
       await expect.poll(() => location.pathname).toBe(address);
       await settle(painter);
       expect(painterOf(el)).toBe(painter);

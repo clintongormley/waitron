@@ -30,7 +30,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
-    "@vitest/coverage-v8": "^4.1.12",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "eslint-import-resolver-typescript": "^4.4.6",
@@ -41,7 +41,7 @@
     "prettier": "^3.10.3",
     "typescript": "npm:@typescript/typescript6@^6.0.2",
     "typescript-eslint": "^8.76.0",
-    "vitest": "^4.1.12",
+    "vitest": "^5.1.2",
     "yaml": "^2.9.1"
   },
   "pnpm": {
@@ -56,8 +56,8 @@
       "ssh2"
     ],
     "patchedDependencies": {
-      "@vitest/browser@4.1.12": "patches/@vitest__browser@4.1.12.patch",
-      "@vitest/browser-playwright@4.1.12": "patches/@vitest__browser-playwright@4.1.12.patch"
+      "@vitest/browser@5.1.2": "patches/@vitest__browser@5.1.2.patch",
+      "@vitest/browser-playwright@5.1.2": "patches/@vitest__browser-playwright@5.1.2.patch"
     }
   }
 }

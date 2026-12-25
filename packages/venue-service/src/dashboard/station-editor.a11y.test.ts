@@ -192,7 +192,7 @@ describe.each(["light", "dark"] as const)("Station editor (%s)", (theme) => {
       '[data-test="station-screen"]',
     )!;
     if (section.open)
-      expect(page.getByRole("group", { name: "Late flags" }).element()).toBe(
+      expect(page.getByRole("group", { name: "Late flags (minutes)" }).element()).toBe(
         timing("warmAfterMinutes").closest("fieldset"),
       );
     await expectNoA11yViolations(host);

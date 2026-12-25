@@ -355,15 +355,11 @@ test("without a hint or a format it draws as before", async () => {
 
 /** The page as drawn: the colour at a viewport point, read from one screenshot. */
 async function screenshot(): Promise<(x: number, y: number) => string> {
-  const scale = window.frameElement?.parentElement?.getAttribute("data-scale");
-  if (Number(scale) !== 1) {
-    throw new Error(
-      `screenshot needs the test frame at one screenshot pixel per CSS pixel, and Vitest has it scaled by ${scale}; make the viewport fit the page.`,
-    );
-  }
   const image = new Image();
   image.src = `data:image/png;base64,${await page.screenshot({ save: false })}`;
   await image.decode();
+  expect(image.naturalWidth).toBe(window.innerWidth);
+  expect(image.naturalHeight).toBe(window.innerHeight);
   const canvas = document.createElement("canvas");
   canvas.width = image.naturalWidth;
   canvas.height = image.naturalHeight;

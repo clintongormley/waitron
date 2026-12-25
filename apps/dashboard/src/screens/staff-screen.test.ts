@@ -105,7 +105,7 @@ it("shows Galician Users actions and the inactive status", async () => {
     canAdminister: true,
   });
   await expect.element(page.getByRole("button", { name: "Engade un usuario" })).toBeVisible();
-  await expect.element(page.getByRole("row", { name: /Bea/ })).toHaveTextContent("Desactivado");
+  await expect.element(page.getByRole("row", { name: /Bea/ })).toMatchTextContent("Desactivado");
 });
 
 it.each([

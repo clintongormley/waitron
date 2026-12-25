@@ -236,7 +236,7 @@ it("keeps another worker's day hidden and shows the right record on retry", asyn
   const detail = page.elementLocator(el.shadowRoot!.querySelector("workforce-hours-day-dialog")!);
   await expect
     .element(detail.getByRole("alert"))
-    .toHaveTextContent("The day's hours could not be loaded.");
+    .toMatchTextContent("The day's hours could not be loaded.");
   await expect.element(detail.getByText("Worked", { exact: true })).not.toBeInTheDocument();
   await expect.element(detail.getByText(/20:30/)).not.toBeInTheDocument();
 

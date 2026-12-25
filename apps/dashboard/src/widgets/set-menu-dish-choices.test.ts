@@ -55,7 +55,7 @@ it.each([
     const { api } = await mountDishes();
     api.listLibraryProducts.mockRejectedValueOnce(failure);
     await openAdd();
-    await expect.element(choices().getByRole("alert")).toHaveTextContent(message);
+    await expect.element(choices().getByRole("alert")).toMatchTextContent(message);
     expect(page.getByRole("checkbox", { name: "Wine" }).elements()).toHaveLength(0);
 
     await choices().getByRole("button", { name: "Try again" }).click();

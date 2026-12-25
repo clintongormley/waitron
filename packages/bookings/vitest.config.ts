@@ -9,7 +9,7 @@ export default defineConfig({
       {
         test: {
           name: "node",
-          // Numbered from 1, not 0: Vitest 4 lifts a groupOrder-0 project that runs one isolated
+          // Numbered from 1, not 0: Vitest lifts a groupOrder-0 project that runs one isolated
           // worker out of its group and appends it after every other group, so a node project
           // numbered 0 would run after Chromium.
           sequence: { groupOrder: 1 },
@@ -35,10 +35,10 @@ export default defineConfig({
           clearMocks: false,
           include: ["src/dashboard/**/*.test.ts"],
           exclude: [...configDefaults.exclude, "**/.stryker-tmp/**"],
-          // Vitest 4 fills `browser.fileParallelism` from this project-level key.
           fileParallelism: false,
           browser: {
             enabled: true,
+            locators: { exact: false },
             provider: playwright({}),
             headless: true,
             instances: [{ browser: "chromium" }],

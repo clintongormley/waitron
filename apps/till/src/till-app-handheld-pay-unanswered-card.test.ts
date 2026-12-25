@@ -598,7 +598,8 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     await tick(el);
     expect(reads()).toBe(2);
 
-    await expect.poll(() => stream.reads.at(-1)).not.toBe(lost);
+    // The first reconnect itself waits one second, the default poll deadline.
+    await expect.poll(() => stream.reads.at(-1), { timeout: 2000 }).not.toBe(lost);
     stream.event("ready");
     await flush(el);
     expect(reads()).toBe(3);
@@ -635,14 +636,17 @@ describe("till-app: a card the reader has not answered, on a handheld", () => {
     await at(TABLE_REQUEST_LIMIT_MS - 1);
     expect(reads()).toBe(1);
     await at(1);
-    expect(inDialog(el, "[data-pay-uncertain]")).not.toBeNull();
+    expect(reads()).toBe(2);
+    expect(inDialog(el, "[data-no-answer]")!.textContent!.trim()).toBe(
+      "Waiting for the card provider",
+    );
     expect(dialog(el)!.refusal).toBeNull();
     getBillBalance.mockResolvedValue(ownIs("received"));
     await at(PENDING_REREAD_MS);
 
-    expect(reads()).toBe(2);
+    expect(reads()).toBe(3);
     expect(dialog(el)!.balance!.payments[0]!.state).toBe("received");
-    expect(inDialog(el, "[data-pay-uncertain]")).toBeNull();
+    expect(inDialog(el, "[data-no-answer]")).toBeNull();
   });
 
   it("a failed read changes nothing shown, and the next tick reads again", async () => {
