@@ -65,7 +65,6 @@ import { queueDailyReportMail } from "./daily-report-mail.js";
 import { tipOpenings } from "@waitron/workforce";
 import { saveTipOpenings } from "./tip-shares.js";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
-import { raiseDishesNotSent } from "./dish-not-sent-alert.js";
 import { pinnedAt } from "./issue-moment.js";
 import type { JobDefinition } from "./job-runner.js";
 import type { Logger } from "./logger.js";
@@ -83,7 +82,6 @@ import { handOverOrder, markOrderPlaced } from "./working-order-counter.js";
 import { issueUnpaidInvoice, priceForIssuance } from "./working-order-invoice.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { refusePendingItemsPayment } from "./working-order-edit-state.js";
-import { unfiredDishes } from "./working-order-serving.js";
 import { discardDayCloseDraft } from "./day-close-draft.js";
 import {
   closePrintedAtClose,
@@ -198,7 +196,7 @@ export async function issueBillAtClose(
     compareDecimal(advancesTakenOff(paidOnAccount, billId), ZERO) === 0;
   if (standing === "overpaid") {
     await setAside(tx, await excessPayments(tx, billId, paid, overpaidBy(owed)!));
-  } else if (lines === 0 && holdsNothing && !takenOff && bill.partyId !== null) {
+  } else if (lines === 0 && holdsNothing && takenOff.length === 0 && bill.partyId !== null) {
     return { kind: "not_due" };
   }
   if (lines === 0) {
@@ -206,6 +204,7 @@ export async function issueBillAtClose(
     if (holdsNothing) await abandonBill(tx, billId);
     else await settleEmptyBill(tx, billId, settledAt.toISOString(), false, deps.log);
     await finishPaidBill(tx, cfg, billId, bill);
+    await leaveOwing(tx, deps, cfg, billId, takenOff);
     return { kind: holdsNothing ? "empty_ended" : "closed_empty" };
   }
 
@@ -217,7 +216,6 @@ export async function issueBillAtClose(
           settlingPayments(paid).map(({ row }) => row),
         )) ?? dayEndedAt(rule.venueClock, bill.openedAt))
       : undefined;
-  const atThePass = await unfiredDishes(tx, [billId]);
   const invoice = await priceForIssuance(
     tx,
     pinnedAt(deps.clock, reading),
@@ -248,17 +246,8 @@ export async function issueBillAtClose(
   } else if (decimalToCents(total) === 0) {
     await settleIssuedOrder(tx, { workingOrderId: billId, saleId }, [], settledAt, deps.log);
     if (bill.partyId === null) await finishPaidBill(tx, cfg, billId, bill);
-  } else await leaveOwing(tx, cfg, billId, deps.log);
-  if (paidInFull && atThePass.length > 0)
-    await raiseDishesNotSent(
-      tx,
-      cfg,
-      saleId,
-      billId,
-      { dishes: atThePass, atDayClose: true },
-      reading.instant,
-      deps.log,
-    );
+  }
+  await leaveOwing(tx, deps, cfg, billId, takenOff);
   // After the settlement: laid out before it, an overpaid bill's receipt leaves out the payment.
   await deliverDayCloseReceipt(tx, deps.backend, cfg, saleId, bill.openedBy);
   if (!paidInFull && bill.partyId !== null) await bumpPartyRevision(tx, bill.partyId);
@@ -281,11 +270,11 @@ async function closeReopenedAtClose(
 ): Promise<CloseOfDayOutcome> {
   if ((await dueReopenings(tx, rule, billId)).length === 0) return { kind: "not_due" };
   if (await isForLaterDay(tx, billId, rule)) return { kind: "not_due" };
-  await readyForDayClose(tx, cfg, billId);
+  const takenOff = await readyForDayClose(tx, cfg, billId);
   await closeAndDeliverReopenedBill(tx, deps, cfg, billId, null, () => "day_close", undefined, {
     asked: false,
   });
-  await leaveOwing(tx, cfg, billId, deps.log);
+  await leaveOwing(tx, deps, cfg, billId, takenOff);
   deps.log?.("info", "close_of_day.reopened_closed", { workingOrderId: billId });
   return { kind: "reopened_closed" };
 }

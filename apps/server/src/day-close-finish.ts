@@ -17,6 +17,7 @@ import { reopenForAdvance } from "./bill-reopen.js";
 import { clearBillRequestIfPaid } from "./bill-request.js";
 import { BY_DAY_CLOSE } from "./by-day-close.js";
 import type { CloseOfDayDeps, CloseOfDayOutcome, CloseOfDayRule } from "./close-of-day.js";
+import { raiseClosedAtDayEnd } from "./day-close-alert.js";
 import { discardDayCloseDraft } from "./day-close-draft.js";
 import { heldDishes } from "./day-close-held.js";
 import {
@@ -24,7 +25,6 @@ import {
   refuseMoneyMoving,
   settleClosedWithNoTill,
 } from "./day-close-reopened.js";
-import type { Logger } from "./logger.js";
 import { partyFamily, partyRevision } from "./parties.js";
 import { finishTable, readFamilyBills } from "./party-close.js";
 import { settledBillOwing } from "./settled-bill-payable.js";
@@ -56,15 +56,19 @@ const LEFT_UNPAID = (tx: Transaction) =>
 /**
  * Marks the bill `billId`, which has its receipt, left unpaid for what it owes, naming nobody, and
  * takes its dishes off the kitchen's screens. Does nothing for one that owes nothing. Its kitchen
- * work is not cancelled, or those dishes could not come off the bill afterwards.
+ * work is not cancelled, or those dishes could not come off the bill afterwards. Raises the alert
+ * on it, and on one that owes nothing when given `takenOff`, the names of dishes just taken off.
  */
 export async function leaveOwing(
   tx: Transaction,
+  deps: CloseOfDayDeps,
   cfg: SaleOriginConfig,
   billId: string,
-  log: Logger | undefined,
+  takenOff?: readonly string[],
 ): Promise<void> {
   const owed = await settledBillOwing(tx, billId);
+  if (owed !== undefined || takenOff !== undefined)
+    await raiseClosedAtDayEnd(tx, deps, cfg, billId, takenOff ?? [], owed);
   if (owed === undefined) return;
   const [bill] = await tx
     .select({ partyId: workingOrders.partyId, saleId: sales.id })
@@ -81,7 +85,7 @@ export async function leaveOwing(
     deviceId: cfg.origin.deviceId,
   });
   await leaveKitchen(tx, billId);
-  await clearBillRequestIfPaid(tx, billId, log);
+  await clearBillRequestIfPaid(tx, billId, deps.log);
 }
 
 /** Takes the bill's dishes off the kitchen's screens, and a Counter order off the waiting list. */
@@ -136,14 +140,15 @@ export async function closePrintedAtClose(
   await deps.backend.refuseUntilRecordable(tx, reading);
   await refuseMoneyMoving(tx, billId);
   await refuseWhileAdvanceCorrectionOpen(tx, billId);
+  let takenOff: string[] = [];
   if ((await heldDishes(tx, billId)).size > 0) {
     await reopenForAdvance(tx, deps, billId, BY_DAY_CLOSE);
-    await readyForDayClose(tx, cfg, billId);
+    takenOff = await readyForDayClose(tx, cfg, billId);
     await closeAndDeliverReopenedBill(tx, deps, cfg, billId, null, () => "day_close", undefined, {
       asked: false,
     });
   } else await settleClosedWithNoTill(tx, deps, cfg, billId, reading.instant.toISOString());
-  await leaveOwing(tx, cfg, billId, deps.log);
+  await leaveOwing(tx, deps, cfg, billId, takenOff);
   await leaveKitchen(tx, billId);
   deps.log?.("info", "close_of_day.printed_closed", { workingOrderId: billId });
   return { kind: "printed_closed" };
@@ -184,7 +189,7 @@ export async function freeTableAtClose(
   )) {
     if (status !== "abandoned" && !leftUnpaid) {
       await refuseMoneyMoving(tx, id);
-      await leaveOwing(tx, cfg, id, deps.log);
+      await leaveOwing(tx, deps, cfg, id);
     }
     await discardDayCloseDraft(tx, id);
     expectedEdits.push(await readBillEditState(tx, id));

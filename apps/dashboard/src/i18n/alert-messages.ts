@@ -1556,19 +1556,6 @@ export const ALERT_MESSAGES: Readonly<
         "ca-ES":
           "Els plats de la comanda pagada {orderNumber} han quedat en espera perquè faltava respondre a la pregunta sobre al·lèrgies de la taula: {dishes}.",
       },
-      atDayClose: {
-        mode: "replace",
-        en: "Paid order {orderNumber} was closed at the end of the day, but the kitchen was never told to prepare these dishes: {dishes}.",
-        es: "El pedido pagado {orderNumber} se cerró al final del día sin que se diera a la cocina la orden de preparar estos platos: {dishes}.",
-        "eu-ES":
-          "Ordaindutako {orderNumber}. eskaera eguna amaitzean itxi da, baina sukaldeari ez zaio inoiz esan plater hauek prestatzeko: {dishes}.",
-        "gl-ES":
-          "O pedido pagado {orderNumber} pechouse ao final do día sen que se lle dese á cociña a orde de preparar estes pratos: {dishes}.",
-        "ca-ES":
-          "La comanda pagada {orderNumber} s’ha tancat al final de la jornada sense que s’hagi donat a la cuina l’ordre de preparar aquests plats: {dishes}.",
-        "ca-ES-valencia":
-          "La comanda pagada {orderNumber} s’ha tancat al final de la jornada sense que s’haja donat a la cuina l’ordre de preparar estos plats: {dishes}.",
-      },
     },
   },
   "route.released_at_closed_station": {
@@ -1628,6 +1615,35 @@ export const ALERT_MESSAGES: Readonly<
     es: "El servidor no pudo cerrar el pedido {orderNumber} al final del día.",
     "ca-ES": "El servidor no ha pogut tancar la comanda {orderNumber} al final de la jornada.",
     "gl-ES": "O servidor non puido pechar o pedido {orderNumber} ao final do día.",
+  },
+  "bill.closed_at_day_end": {
+    en: "Order {orderNumber} was closed at the end of the day.",
+    es: "El pedido {orderNumber} se cerró al final del día.",
+    "ca-ES": "La comanda {orderNumber} s’ha tancat al final de la jornada.",
+    "gl-ES": "O pedido {orderNumber} pechouse ao final do día.",
+    variants: {
+      dishesTakenOff: {
+        mode: "append",
+        en: "Taken off because never sent to the kitchen: {takenOff}.",
+        es: "Quitados porque no se enviaron a la cocina: {takenOff}.",
+        "ca-ES": "S’han tret perquè no s’havien enviat a la cuina: {takenOff}.",
+        "gl-ES": "Retirados porque non se enviaran á cociña: {takenOff}.",
+      },
+      dishesNotServed: {
+        mode: "append",
+        en: "Not marked served, and still on the bill: {notServed}.",
+        es: "Sin marcar como servidos y siguen en la cuenta: {notServed}.",
+        "ca-ES": "Sense marcar com a servits i continuen al compte: {notServed}.",
+        "gl-ES": "Sen marcar como servidos e seguen na conta: {notServed}.",
+      },
+      leftUnpaid: {
+        mode: "append",
+        en: "Left unpaid: {owed:money}.",
+        es: "Sin pagar: {owed:money}.",
+        "ca-ES": "Sense pagar: {owed:money}.",
+        "gl-ES": "Sen pagar: {owed:money}.",
+      },
+    },
   },
   "bill.collection_refund_owed": {
     en: "Order {orderNumber} was cancelled. {amount:money} left to refund.",
