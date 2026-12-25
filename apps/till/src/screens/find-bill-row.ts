@@ -35,11 +35,10 @@ export function remainingTip(row: TransactionRow) {
 const label = (key: string) => t(`find_page.${key}` as StringKey);
 
 function rowTime(issuedAt: string, timeZone: string): string {
-  const now = new Date();
   const at = new Date(issuedAt);
+  if (isVenueToday(at, timeZone)) return clockTime(at, timeZone);
   const day = calendarDateKey(at, timeZone);
-  if (day === calendarDateKey(now, timeZone)) return clockTime(at, timeZone);
-  return formatRecentDate(day, currentLocale(), { now, timeZone });
+  return formatRecentDate(day, currentLocale(), { now: new Date(), timeZone });
 }
 
 export const isVenueToday = (at: Date, timeZone: string) =>
