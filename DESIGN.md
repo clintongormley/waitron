@@ -807,9 +807,10 @@ forms before release.
   kilogram or litre, and in kilograms or litres from exactly one up: `200 g`, `999 g`, `1 kg`,
   `1,25 kg`, `950 ml`. Milligrams stay milligrams, and a venue's own unit keeps its amount and short
   name. Chosen by `readableQuantity` (`packages/shared/src/readable-quantity.ts`) when the paper is
-  made or the screen is drawn. The price beside it keeps its own unit, `€90.00 / kg`. Best sellers,
-  the adjustments report and the daily report show bare numbers, with no unit. An unsent dish's
-  weighed extra reads as it will once sent, its portion times its count for one dish:
+  made or the screen is drawn. The price beside it keeps its own unit, `€90.00 / kg`; on a menu
+  tile, in a size's box and under the dish options heading it is written closed up, `€90.00/kg`.
+  Best sellers, the adjustments report and the daily report show bare numbers, with no unit. An
+  unsent dish's weighed extra reads as it will once sent, its portion times its count for one dish:
   `Manchego 200 g · Cabrales 100 g`. One in a venue's own unit, counted or measured, does too:
   `Rolls 6 pk`, `Oil 1.5 sp`. An extra sold as Each keeps its count, `Bread × 2`, and so does one
   the menu no longer offers. On a guest's phone a weighed dish in **Our order** reads `350 g`; until
@@ -2212,6 +2213,17 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
     #6408).
     Each group's name, "Note" and "Contains" are group labels: small, bold, capitals, muted. Menu
     Add and a sent dish's Options draw their group names the same way.
+  - **Size prices:** each size's box shows its full price with its own unit, `€48.00/kg` /
+    `48,00 €/kg`, and a size sold as Each shows the price alone, `€12.00`. The price is small and grey at
+    the box's right. When the longest word of the name has no room beside it, the price goes on its
+    own line under the name, at the name's left edge; each box does this on its own, so the price
+    beside it in the row can stay at the right. A word is split only when it is wider than the
+    name's line, which keeps room for the ✓ at its end; a price wider than the whole box, as with a
+    venue's own long unit, wraps inside it. When a dish's sizes are sold in different units, its
+    menu tile's price range names no unit, `€12.00–€48.00`, and Menu Add shows the chosen size's
+    price under the heading. When they share one, the range names it, `€40.00–€48.00/kg`. Lane P's
+    read, cleared by the watcher, 25 Dec 2026 14:48; the price under a long name: lane P; not an
+    owner decision (A2389, #7217).
   - **Foot:** Remove and Done at equal widths. Remove has red text and the ordinary border, and the
     order's Undo brings the dish back. Done returns to the order, saving any change. Done, and Menu
     Add's Add, follow Required (Inputs): each works until its first press. A press with a required
