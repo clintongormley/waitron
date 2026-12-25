@@ -9,7 +9,7 @@ import {
 import type { Transaction } from "@waitron/db";
 import { recordIncidentOnce } from "@waitron/core";
 import { AppError } from "@waitron/shared";
-import type { OriginConfig } from "./trading-context.js";
+import type { CustomerRequestConfig, OriginConfig } from "./trading-context.js";
 import "./errors.js";
 
 export interface Stranded {
@@ -25,7 +25,7 @@ export interface Stranded {
  * releases. */
 export async function raiseReleasedAtClosedStation(
   tx: Transaction,
-  cfg: Pick<OriginConfig, "origin">,
+  cfg: Pick<OriginConfig | CustomerRequestConfig, "origin">,
   orderId: string,
   at: Date,
   released: readonly Stranded[],

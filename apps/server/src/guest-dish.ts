@@ -5,6 +5,8 @@ import { issueWhenFullyPaid } from "./bill-payment-settlement.js";
 import { dishKitchenItems } from "./dish-kitchen.js";
 import { enqueueCorrectionSlips } from "./kitchen-ticket-corrections.js";
 import { correctHoldTickets } from "./order-group-hold-paper.js";
+import { releaseLinesOf, takeOffHoldPaper } from "./order-group-release.js";
+import { routingOnce } from "./working-order-kitchen-fire.js";
 import { eq, or, inArray } from "drizzle-orm";
 import { ticketItems, workingOrderLines, saleLineDishes } from "@waitron/db";
 import { readExtraSelections, readOptionSelections } from "@waitron/menu";
@@ -27,6 +29,8 @@ import { heldCourseGroups, guestBillBalance } from "./guest-table.js";
 import { tableSummary } from "./guest-visit.js";
 import { bodyId, invalid, object } from "./menu-request-fields.js";
 import { holdCancellations, partyAfterEdit, removeFromLine } from "./working-order-removal.js";
+
+const GUEST = { source: "customer", deviceId: null } as const;
 
 function choices(
   options: ReturnType<typeof readOptionSelections>,
@@ -117,10 +121,12 @@ export function changeGuestDish(
               invalid("quantity");
             if (typeof expectedPrice !== "string" || !/^\d+\.\d{2}$/.test(expectedPrice))
               invalid("expectedPrice");
-            const courseId = change.courseId === null ? null : bodyId(change.courseId, "courseId");
-            const moving =
-              courseId !== null &&
-              !before.courses.some((c) => c.courseId === courseId && c.dishes.includes(dish));
+            const now = change.courseId === "now";
+            const courseId =
+              now || change.courseId === null ? null : bodyId(change.courseId, "courseId");
+            const waiting = dish.state === "held";
+            const from = before.courses.find((c) => c.dishes.includes(dish))!.courseId;
+            const moving = courseId !== null && !(waiting && courseId === from);
             if (moving) {
               const groupId = (await heldCourseGroups(tx, partyId!)).get(courseId);
               if (!groupId) refuse(409, "course.sent", {});
@@ -179,6 +185,24 @@ export function changeGuestDish(
             const order = await readEditableOrder(tx, billId);
             const parent = order.parents.find((p) => p.id === lineId);
             if (!parent) refuse(409, "dish.gone", {});
+            const sending = now &&
+              waiting && {
+                groupId: parent.groupId!,
+                workingOrderId: billId,
+                lineIds: [lineId],
+                offPaper: true,
+              };
+            // Once, before the choices change: the ticket that sends the dish carries the final ones.
+            if (sending) await takeOffHoldPaper(tx, deps.cfg, partyId!, sending);
+            const refuseChoice = (error: unknown): never => {
+              if (error instanceof AppError) {
+                if (error.code === "bill.below_advances") refuse(409, "bill.covered", {});
+                if (error.code === "allergy.unanswered") refuse(409, "dish.change_failed", {});
+                const difference = guestChoiceDifference(error, lineId);
+                if (difference) refuse(409, "order.changed", difference);
+              }
+              throw error;
+            };
             // Only a first order without a bill can have no party.
             const { guests } = await VENUE_SERVICE.readPartyAllergy(tx, partyId!);
             const avoids = canonicalAllergens(guests.map((g) => g.allergens));
@@ -198,6 +222,7 @@ export function changeGuestDish(
               {
                 keepRecordedAnswers: true,
                 ...(moving ? { joiningHeldLine: lineId } : {}),
+                ...(sending ? { leavingHeldLine: lineId } : {}),
                 edits: [
                   {
                     parent,
@@ -213,14 +238,7 @@ export function changeGuestDish(
                 fresh: [],
               },
               undefined,
-            ).catch((error: unknown) => {
-              if (error instanceof AppError) {
-                if (error.code === "bill.below_advances") refuse(409, "bill.covered", {});
-                const difference = guestChoiceDifference(error, lineId);
-                if (difference) refuse(409, "order.changed", difference);
-              }
-              throw error;
-            });
+            ).catch(refuseChoice);
             const allergens = (await clashes()).filter((code) => !previous.includes(code));
             const warnings = allergens.length ? [{ key: lineId, allergens }] : [];
             if (missedWarning(change.warnings, warnings))
@@ -230,6 +248,18 @@ export function changeGuestDish(
                 differences: [],
                 warnings,
               });
+            if (sending) {
+              await releaseLinesOf(
+                tx,
+                { ...deps.cfg, origin: GUEST },
+                partyId!,
+                sending,
+                GUEST,
+                { lineId },
+                routingOnce(tx, at),
+              ).catch(refuseChoice);
+              if (!changed) await partyAfterEdit(tx, billId, [], GUEST);
+            }
             if (changed || moving) await bumpRevision(tx, [billId], "fixed-online-allowed");
           } else {
             const row = (await readRows(tx, billId)).find((r) => r.id === lineId);
