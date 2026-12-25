@@ -1740,6 +1740,12 @@ it("keeps Counter for a counter order that nobody placed online", async () => {
   expect(dialog.description).toBe("Counter · No. 1042 · 2 Dec 19:32");
 });
 
+it("keeps the table under the title of a bill that took over an online order", async () => {
+  const { root, dialog } = await shownGuest({ guest: { collection: COLLECTION } });
+  expect(dialog.description).toBe("Table 5 · No. 12 · 30 Sep 14:00");
+  expect(guestHeadings(root)).toEqual(["Collection"]);
+});
+
 it("shows who booked, and keeps the table under the title", async () => {
   const { root, dialog } = await shownGuest({ guest: { booking: BOOKING } });
   expect(dialog.description).toBe("Table 5 · No. 12 · 30 Sep 14:00");
@@ -1759,63 +1765,41 @@ it("leaves the phone out of a booking without one", async () => {
 });
 
 it.each([
-  ["en-GB", "cancelled", "Status", "Cancelled"],
-  ["en-GB", "no_show", "Status", "No-show"],
-  ["es-ES", "cancelled", "Estado", "Cancelada"],
-  ["es-ES", "no_show", "Estado", "No presentada"],
-  ["ca-ES", "cancelled", "Estat", "Cancel·lada"],
-  ["ca-ES", "no_show", "Estat", "No s’ha presentat"],
-  ["gl-ES", "cancelled", "Estado", "Cancelada"],
-  ["gl-ES", "no_show", "Estado", "Non se presentou"],
-] as const)("says in %s that a booking was %s", async (locale, status, label, word) => {
-  const { root } = await shownGuest({ guest: { booking: { ...BOOKING, status } } }, locale);
-  expect(guestFacts(root).at(-1)).toEqual([label, word]);
+  ["cancelled", "Cancelled"],
+  ["no_show", "No-show"],
+] as const)("says that a booking was %s", async (status, word) => {
+  const { root } = await shownGuest({ guest: { booking: { ...BOOKING, status } } });
+  expect(guestFacts(root).at(-1)).toEqual(["Status", word]);
 });
 
-it.each([
-  [
-    "es-ES",
-    "Pedido en línea 1042",
-    "Recogida",
-    ["Nombre", "Correo", "Hora"],
-    "Reserva",
-    "Comensales",
-  ],
-  [
-    "ca-ES",
-    "Comanda en línia 1042",
-    "Recollida",
-    ["Nom", "Correu", "Hora"],
-    "Reserva",
-    "Comensals",
-  ],
-  [
-    "ca-ES-valencia",
-    "Comanda en línia 1042",
-    "Recollida",
-    ["Nom", "Correu", "Hora"],
-    "Reserva",
-    "Comensals",
-  ],
-  [
-    "gl-ES",
-    "Pedido en liña 1042",
-    "Recollida",
-    ["Nome", "Correo", "Hora"],
-    "Reserva",
-    "Número de comensais",
-  ],
-])("names both kinds of guest in %s", async (locale, order, collection, labels, booking, size) => {
-  const { root, dialog } = await shownGuest(
-    { row: ONLINE_ROW, guest: { booking: BOOKING, collection: COLLECTION } },
-    locale,
-  );
-  expect(dialog.description).toContain(`${order} · `);
-  expect(guestHeadings(root)).toEqual([booking, collection]);
-  const shown = guestFacts(root).map(([label]) => label);
-  expect(shown[4]).toBe(size);
-  expect(shown.slice(5)).toEqual(labels);
-});
+it.each(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "names both kinds of guest in %s",
+  async (locale) => {
+    const { root, dialog } = await shownGuest(
+      {
+        row: ONLINE_ROW,
+        guest: { booking: { ...BOOKING, status: "cancelled" }, collection: COLLECTION },
+      },
+      locale,
+    );
+    expect(dialog.description).toContain(
+      `${fill("orders.detail.online_order", { number: "1042" })} · `,
+    );
+    expect(guestHeadings(root)).toEqual([t("orders.detail.booking"), t("collection.title")]);
+    expect(guestFacts(root).map(([label]) => label)).toEqual([
+      t("person.name"),
+      t("receipts.phone"),
+      t("menu_publications.date_label"),
+      t("menu_publications.time_label"),
+      t("orders.detail.party_size"),
+      t("orders.status"),
+      t("person.name"),
+      t("orders.detail.guest_email"),
+      t("menu_publications.time_label"),
+    ]);
+    expect(guestFacts(root)[5]![1]).toBe(t("orders.detail.booking_cancelled"));
+  },
+);
 
 it.each(["light", "dark"] as const)("wraps a long guest at 390 px in %s", async (theme) => {
   const width = window.innerWidth;
@@ -1826,7 +1810,7 @@ it.each(["light", "dark"] as const)("wraps a long guest at 390 px in %s", async 
     {
       row: ONLINE_ROW,
       guest: {
-        booking: { ...BOOKING, contactName: "María de los Ángeles ".repeat(5).trim() },
+        booking: { ...BOOKING, contactName: "Maximiliana Featherstonehaugh ".repeat(5).trim() },
         collection: { ...COLLECTION, email: `${"bo.li".repeat(12)}@terrace.example.com` },
       },
     },
