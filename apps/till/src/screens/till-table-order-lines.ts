@@ -180,7 +180,13 @@ export class TableOrderLines {
     const grouped = this.#dishGroups;
     if (grouped !== undefined && sameSources(grouped.sources, sources)) return grouped.groups;
     const keyOf = apartInSetMenus(sources.setMenus, fallbackPortionKeys(sources));
-    const groups = pickGroups(sources.lines, keyOf, sources.balance);
+    const inSetMenu = new Set(sources.setMenus?.dishes.map(({ lineId }) => lineId));
+    const groups = pickGroups(
+      sources.lines,
+      keyOf,
+      sources.balance,
+      sources.freedLeftOut ? inSetMenu : undefined,
+    );
     this.#dishGroups = { sources, groups };
     return groups;
   }

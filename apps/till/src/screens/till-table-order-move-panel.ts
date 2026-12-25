@@ -437,11 +437,11 @@ export class TableOrderMoveDishes {
         state: slice!.kind === "served" ? "served" : "unserved",
       };
       const selection = { part, seen: slice!, sheet: null };
-      if (this.#portionRows(selection, this.options.dishSources()).length === 0) return;
+      if (this.#portionRows(selection, this.#sources()).length === 0) return;
       return (event) => {
         const sheet = (event.currentTarget as HTMLElement).closest<WtRowActions>("wt-row-actions");
         open(() => {
-          if (this.#portionRows(selection, this.options.dishSources()).length === 0) return;
+          if (this.#portionRows(selection, this.#sources()).length === 0) return;
           this.#portion = { ...selection, sheet };
           return new Set([part.lineId]);
         });
@@ -450,6 +450,16 @@ export class TableOrderMoveDishes {
     const seen = new Map(members.map(({ row, quantity }) => [row.lineId, quantity]));
     if (seen.size !== members.length || this.exactPicks(seen) === undefined) return;
     return () => open(() => this.exactPicks(seen));
+  }
+
+  /** A bill with no receipt still lists a dish cancelled at no charge: the box moves it with the
+   * rest, and left behind it would stop Finish table. A receipt's own it refuses to move. */
+  #sources(): DishSources {
+    const { bills, orderId } = this.options.host;
+    const sources = this.options.dishSources();
+    return bills.find((bill) => bill.workingOrderId === orderId)?.receiptAvailable
+      ? { ...sources, freedLeftOut: true }
+      : sources;
   }
 
   #portionRows(selection: SelectedPortion, sources: DishSources): PickRow[] {
@@ -511,7 +521,7 @@ export class TableOrderMoveDishes {
 
   #moveDishesRows(
     picks: Picks = this.options.moveDishesPicks,
-    sources: DishSources = this.options.dishSources(),
+    sources: DishSources = this.#sources(),
   ): PickRow[] {
     return this.#portion === undefined
       ? pickRows(this.options.dishGroupsFor(sources), picks)
@@ -521,7 +531,7 @@ export class TableOrderMoveDishes {
   exactPicks(seen: ReadonlyMap<string, string>): Picks | undefined {
     const picks = new Set(seen.keys());
     if (picks.size === 0) return;
-    const rows = pickRows(this.options.dishGroupsFor(this.options.dishSources()), picks);
+    const rows = pickRows(this.options.dishGroupsFor(this.#sources()), picks);
     if (pickedLineIds(rows, picks).length !== picks.size) return;
     for (const row of rows) {
       if (pickedCount(row, picks) > row.limit) return;
@@ -547,7 +557,7 @@ export class TableOrderMoveDishes {
       options.moveDishesPicks.size === 0
     )
       return;
-    const sources = options.dishSources();
+    const sources = this.#sources();
     if (this.#portion !== undefined) {
       if (this.#portionRows(this.#portion, sources).length === 0) {
         options.moveDishesPicks = new Set();
@@ -586,7 +596,7 @@ export class TableOrderMoveDishes {
 
   step(): TemplateResult {
     const options = this.options;
-    const sources = options.dishSources();
+    const sources = this.#sources();
     const draft = this.#draft;
     const rows = draft ? [] : this.#moveDishesRows(options.moveDishesPicks, sources);
     this.#moveDishesDrawn = { ...sources, rows };
@@ -716,7 +726,7 @@ export class TableOrderMoveDishes {
     options.closeActions();
     const review = () => {
       if (!options.host.isConnected || options.actionStep !== "closed") return;
-      const sources = options.dishSources();
+      const sources = this.#sources();
       if (portion !== undefined && this.#portionRows(portion, sources).length === 0) return;
       this.#portion = portion;
       options.actionVerb = "move-dishes";
