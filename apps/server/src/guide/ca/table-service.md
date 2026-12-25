@@ -1834,9 +1834,9 @@ torna a enviar només aquests plats. Si ja els han preparat, revisa la llista de
 abans de confirmar el lliurament.
 
 Per cancel·lar una comanda de recollida ja pagada abans de lliurar-la, obre-la i tria
-**⋮** → **Cancel·la i retorna**. Revisa l’import total abans de confirmar.
-Si ja has retornat part dels diners, així es retorna la resta. Quan ja s’ha retornat tot, el menú
-mostra **Cancel·la la comanda** al seu lloc.
+**⋮** → **Cancel·la i retorna**. Revisa l’import abans de confirmar.
+Si ja has retornat part dels diners des de la caixa, així es retorna la resta. Quan ja s’ha
+retornat tot, el menú mostra **Cancel·la la comanda** en el seu lloc.
 
 Si falla la devolució a la targeta, la comanda continua cancel·lada. A **Avisos** del tauler
 veuràs el número de comanda i quant queda per retornar. A la caixa, obre

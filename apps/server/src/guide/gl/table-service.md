@@ -1984,9 +1984,9 @@ volve enviar só eses pratos. Se xa os prepararon, revisa a lista de pratos ante
 confirmar a entrega.
 
 Para cancelar un pedido de recollida xa pagado antes de entregalo, ábreo e escolle
-**⋮** → **Cancela e devolve**. Revisa o importe total antes de confirmar.
-Se xa devolviches parte do diñeiro, así devólvese o resto. Cando xa se devolveu todo, o menú
-amosa **Cancelar o pedido** no seu lugar.
+**⋮** → **Cancela e devolve**. Revisa o importe antes de confirmar.
+Se xa devolviches parte do diñeiro desde a caixa, así se devolve o resto. Cando xa se devolveu
+todo, o menú amosa **Cancela o pedido** no seu lugar.
 
 Se falla a devolución á tarxeta, o pedido segue cancelado. En **Avisos** do panel
 verás o número de pedido e canto queda por devolver. Na caixa, abre

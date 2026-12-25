@@ -1828,9 +1828,9 @@ retries just those dishes. If the kitchen made them anyway, check the dishes lis
 before you confirm handover.
 
 To cancel a paid collection before handover, open the order and choose **⋮** →
-**Cancel and refund**. Check the full amount before you confirm.
-If you have already given some of the money back, this refunds the rest. Once all of it has gone
-back, the menu shows **Cancel order** instead.
+**Cancel and refund**. Check the amount before you confirm.
+If you have already refunded some of the money on the till, this refunds the rest. Once all of it
+has gone back, the menu shows **Cancel order** instead.
 
 If the card refund fails, the order stays cancelled. **Alerts** on the Dashboard
 shows the order number and how much is left to refund. On the till, open

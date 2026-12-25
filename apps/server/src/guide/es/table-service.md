@@ -1925,9 +1925,9 @@ vuelve a enviar solo esos platos. Si ya los han preparado, revisa la lista de pl
 antes de confirmar la entrega.
 
 Para cancelar un pedido de recogida ya pagado antes de entregarlo, ábrelo y elige
-**⋮** → **Cancelar y devolver**. Revisa el importe total antes de confirmar.
-Si ya has devuelto parte del dinero, así se devuelve el resto. Cuando ya se ha devuelto todo, el
-menú muestra **Cancelar el pedido** en su lugar.
+**⋮** → **Cancelar y devolver**. Revisa el importe antes de confirmar.
+Si ya has devuelto parte del dinero desde la caja, así se devuelve el resto. Cuando ya se ha
+devuelto todo, el menú muestra **Cancelar el pedido** en su lugar.
 
 Si falla la devolución a la tarjeta, el pedido sigue cancelado. En **Avisos** del panel
 verás el número de pedido y cuánto queda por devolver. En la caja, abre
