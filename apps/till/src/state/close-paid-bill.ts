@@ -238,6 +238,8 @@ interface PaidBillView {
 /** The buttons that close a bill with nothing left to pay, and the email window one of them opens. */
 export class PaidBillClose {
   #view?: PaidBillView;
+  /** Every bill's view with a close or a save out, kept while staff look at another bill. */
+  readonly #busy = new Set<PaidBillView>();
 
   constructor(
     private readonly host: Pick<ReactiveControllerHost, "requestUpdate">,
@@ -245,10 +247,9 @@ export class PaidBillClose {
   ) {}
 
   #current(billId: string): PaidBillView | undefined {
-    const view = this.#view;
-    return view?.billId === billId && view.session === this.till.operatorSession()
-      ? view
-      : undefined;
+    return [this.#view, ...this.#busy].find(
+      (view) => view?.billId === billId && view.session === this.till.operatorSession(),
+    );
   }
 
   #open(billId: string): PaidBillView {
@@ -265,6 +266,7 @@ export class PaidBillClose {
 
   #update(view: PaidBillView, changes: Partial<PaidBillView>): void {
     Object.assign(view, changes);
+    this.#busy[view.busy ? "add" : "delete"](view);
     this.host.requestUpdate();
   }
 
@@ -327,24 +329,22 @@ export class PaidBillClose {
     const view = this.#open(billId);
     if (view.busy || view.options === undefined) return;
     this.till.say(undefined);
-    await this.hold(billId, async () => {
-      const { signal, done } = limited(TABLE_REQUEST_LIMIT_MS);
-      try {
-        await change(signal).finally(done);
-      } catch (cause) {
-        if (view.session === this.till.operatorSession()) {
-          if (this.till.shows(billId)) this.till.say(refusalOf(cause));
-          if (rereads) await this.till.refused(billId, cause);
-        }
+    const { signal, done } = limited(TABLE_REQUEST_LIMIT_MS);
+    const failed = async (cause: unknown) => {
+      if (view.session === this.till.operatorSession()) {
+        if (this.till.shows(billId)) this.till.say(refusalOf(cause));
+        if (rereads) await this.till.refused(billId, cause);
       }
-    });
+    };
+    await this.hold(billId, () => change(signal).finally(done).catch(failed));
   }
 
   /** Greys the bill's buttons, if they have been drawn, while `run` changes the bill and reads it
-   * again. */
+   * again; runs nothing while a close or another change is out. */
   async hold(billId: string, run: () => Promise<void>): Promise<void> {
     const view = this.#current(billId);
     if (!view) return run();
+    if (view.busy) return;
     this.#update(view, { busy: true, changing: true });
     try {
       await run();

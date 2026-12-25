@@ -408,6 +408,23 @@ describe("a close the box refuses or does not answer", () => {
     expect(till.api.closeZeroBill).toHaveBeenCalledOnce();
   });
 
+  it("gives the next person buttons that an earlier person's close neither greys nor frees", async () => {
+    const answers = [deferred<typeof receipt>(), deferred<typeof receipt>()];
+    let sent = 0;
+    const till = setUp({ api: { closeZeroBill: vi.fn(() => answers[sent++]!.promise) } });
+    await till.ready();
+    const first = till.flow.press(BILL, "print");
+    till.signOut();
+    await till.ready();
+    const second = till.flow.press(BILL, "print");
+    answers[0]!.resolve(receipt);
+    await first;
+    expect(till.flow.buttons(BILL).waiting).toBe(true);
+    answers[1]!.resolve(receipt);
+    await second;
+    expect(till.flow.buttons(BILL).waiting).toBe(false);
+  });
+
   it("says nothing over another order once the person has left the bill", async () => {
     const answer = deferred<never>();
     const till = setUp({ api: { closeZeroBill: vi.fn(() => answer.promise) } });

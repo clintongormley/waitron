@@ -72,7 +72,7 @@ export class TableOrderPaySummary {
   #payStore?: TabPayStore;
   /** This person's New order, and whether it was being sent, when a quiet Pay was tapped. */
   #payQuietFor = "";
-  /** The bill whose closing buttons were last drawn. */
+  /** The bill on screen, while its closing buttons are drawn. */
   #closing?: string | undefined;
 
   constructor(
@@ -163,7 +163,7 @@ export class TableOrderPaySummary {
   closesBill(draft: WorkingOrderStore | null): boolean {
     const id = this.options.shownBill?.workingOrderId;
     // Receipt instead, or a save with no answer, can show the bill's new revision before its dishes'.
-    if (id === undefined || !this.screen.paidBill?.changing(id))
+    if (id === undefined || this.#closing !== id || !this.screen.paidBill?.changing(id))
       this.#closing = this.#nothingLeft(draft) ? id : undefined;
     return id !== undefined && this.#closing === id;
   }

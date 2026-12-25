@@ -5,6 +5,7 @@ import type { PartyBill } from "./api/floor-api.js";
 import type { BillBalance } from "./api/payments-api.js";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
+import { switchToBill } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { codeMessage } from "./i18n/codes.js";
@@ -564,7 +565,10 @@ const onChange = (el: TillApp) =>
     .poll(() => invoiceLine(el)?.shadowRoot!.activeElement?.hasAttribute("data-change-invoice"))
     .toBe(true);
 /** Holds back the next answer to `method`, which is worked out once it is let go. */
-function holdBack(api: TillApi, method: "setOrderInvoiceChoice" | "getPartyBills") {
+function holdBack(
+  api: TillApi,
+  method: "setOrderInvoiceChoice" | "getPartyBills" | "closeZeroBill",
+) {
   const gate = deferred<void>();
   const answer = vi.mocked(api[method] as (...args: unknown[]) => Promise<unknown>);
   const now = answer.getMockImplementation()!;
@@ -634,17 +638,68 @@ it("closes nothing between a changed customer's save and the bill being read aga
   ]);
 });
 
+/** Goes back from the customer page, dropping what was typed. */
+async function leavePage(el: TillApp) {
+  history.back();
+  await flush(el, 6);
+  const question = el.shadowRoot!.querySelector("wt-unsaved-changes");
+  question?.shadowRoot?.querySelector<HTMLElement>("[data-choice=discard]")?.click();
+  await expect.poll(() => page(el)).toBeNull();
+}
+
+it.each([
+  ["Receipt instead", "setOrderInvoiceChoice"],
+  ["Close and print", "closeZeroBill"],
+] as const)("keeps a bill's buttons grey over a visit to another bill: %s", async (_, method) => {
+  const second = { ...paid, ...free, recipient: beta, workingOrderId: "wo-5", billNumber: 2 };
+  const { el, api } = await openPaid({ ...FREE, others: [billOf(second)] });
+  const answer = holdBack(api, method);
+  if (method === "closeZeroBill") press(el, "print");
+  else choose(el, "receipt-instead");
+  await expect.poll(() => api[method]).toHaveBeenCalledOnce();
+  await switchToBill(tableOrder(el), "wo-5");
+  await expect.poll(() => invoiceShown(el)?.[0]).toBe("Full invoice · Beta SL");
+  await expect.poll(() => off(el)).toEqual([false, false]);
+  await switchToBill(tableOrder(el), "wo-4");
+  await expect.poll(() => invoiceShown(el)?.[0]).toBe(ACME);
+  await flush(el, 6);
+  expect(off(el)).toEqual([true, true]);
+  await pressAll(el);
+  const calls = [api.setOrderInvoiceChoice, api.closeZeroBill].map(
+    (each) => vi.mocked(each).mock.calls.length,
+  );
+  expect(calls).toEqual(method === "closeZeroBill" ? [0, 1] : [1, 0]);
+  answer.resolve();
+  if (method === "closeZeroBill") return expect.poll(() => words(el)).toEqual(["Finish table"]);
+  await expect.poll(() => [off(el), invoiceShown(el)]).toEqual([[false, false], null]);
+});
+
+it("ignores a second receipt on the customer page until the first is known", async () => {
+  const { el, api } = await openPaid(FREE);
+  await openPage(el);
+  const read = holdBack(api, "getPartyBills");
+  const save = vi.mocked(api.setOrderInvoiceChoice).mockRejectedValueOnce(lostAnswer);
+  const reads = vi.mocked(api.getPartyBills).mock.calls.length;
+  receiptOnPage(el)!.click();
+  await expect.poll(() => vi.mocked(api.getPartyBills).mock.calls.length).toBeGreaterThan(reads);
+  receiptOnPage(el)!.click();
+  await flush(el, 6);
+  expect(save).toHaveBeenCalledOnce();
+  await leavePage(el);
+  expect(off(el)).toEqual([true, true]);
+  read.resolve();
+  await expect.poll(() => off(el)).toEqual([false, false]);
+  expect(invoiceShown(el)?.[0]).toBe(ACME);
+  expect(api.closeZeroBill).not.toHaveBeenCalled();
+});
+
 it("reads the bill again when staff go back while a changed customer is being saved", async () => {
   const { el, api } = await openPaid(FREE);
   await openPage(el);
   const save = holdBack(api, "setOrderInvoiceChoice");
   saveBeta(el);
   await flush(el);
-  history.back();
-  const question = () => el.shadowRoot!.querySelector("wt-unsaved-changes");
-  await flush(el, 6);
-  question()?.shadowRoot?.querySelector<HTMLElement>("[data-choice=discard]")?.click();
-  await expect.poll(() => page(el)).toBeNull();
+  await leavePage(el);
   await expect.poll(() => off(el)).toEqual([true, true]);
   save.resolve();
   await expect.poll(() => off(el)).toEqual([false, false]);
