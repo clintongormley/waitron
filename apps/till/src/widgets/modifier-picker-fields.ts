@@ -43,6 +43,7 @@ export function renderPickerQuantity({
       unit: typedUnitName(product),
       value,
       padValue,
+      placeholder: " ",
       required: true,
       compact: true,
       reserveError: amountRefusal(product),

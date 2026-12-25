@@ -600,6 +600,8 @@ describe("a size sold in another unit than the dish the sheet opened with", () =
       { lineDetails: false, withNote: false, initialSelections: undefined },
     );
     expect(sheet.field()?.value).toBe("");
+    const unitShown = sheet.field()!.shadowRoot!.querySelector("span.unit")!;
+    expect(getComputedStyle(unitShown).visibility).toBe("visible");
     expect(sheet.save().textContent!.trim()).toBe(t("action.add"));
     await sheet.confirm();
     expect(sheet.sent).toEqual([]);

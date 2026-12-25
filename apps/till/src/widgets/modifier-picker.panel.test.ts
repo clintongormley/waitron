@@ -483,11 +483,14 @@ describe("the dish options panel while adding", () => {
     ).toEqual(["*", "*", undefined, undefined]);
   });
 
-  it("shows a measured size's amount even when the parent is counted", async () => {
+  it.each([
+    ["alone when its dish is counted", "each", "Sirloin"],
+    ["with the weight when its dish is weighed too", "weight", "Sirloin\u00a0350\u00a0g"],
+  ] as const)("names a dish with a weighed size %s", async (_name, pricingUnit, heading) => {
     const { el } = await mountWidget<TillModifierPicker>("till-modifier-picker", {
       product: {
         ...sirloin,
-        pricingUnit: "each",
+        pricingUnit,
         variants: [
           {
             id: "weighed",
@@ -504,7 +507,7 @@ describe("the dish options panel while adding", () => {
       },
       quantity: "0.350",
     });
-    expect(el.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe("Sirloin\u00a0350\u00a0g");
+    expect(el.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe(heading);
   });
 
   it("heads a sized dish being added with its own name and its sizes' price range", async () => {

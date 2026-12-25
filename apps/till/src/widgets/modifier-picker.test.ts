@@ -1081,6 +1081,7 @@ describe("till-modifier-picker", () => {
       const { el, picker } = await openPicker(wineProduct, "House wine", store);
       expect(radios(picker).map((radio) => choiceSelected(radio))).toEqual([false, true, false]);
       expect(addButton(picker).disabled).toBe(false);
+      await enterAmount(picker);
       addButton(picker).click();
       await el.updateComplete;
       expect(store.lines[0]!.product).toMatchObject({
