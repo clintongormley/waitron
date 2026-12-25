@@ -48,6 +48,14 @@ Un cop activades les còpies, tria **Canvia la destinació o la programació** p
 
 Si Cloud deixa d’estar disponible, obre **Canvia la destinació o la programació** i tria **Treu Waitron Cloud**. Mantén seleccionada una carpeta o l’opció d’emmagatzematge fora del servidor i desa els canvis.
 
+## Descarrega una còpia de seguretat {#download}
+
+Un administrador pot desar una còpia completa del restaurant en un sol fitxer de fins a 4 GB, encara que les còpies programades estiguin desactivades. Ho pot fer al tauler del servidor principal, també des de fora del local si l’[accés remot del personal](servers.md#remote-access) està activat.
+
+A **Còpies de seguretat**, tria **Descarrega** i torna a iniciar la sessió si se’t demana. Pots sortir de la pàgina mentre el servidor prepara el fitxer: apareixerà un avís quan estigui a punt. Aleshores, tria **Desa el fitxer**. El servidor elimina la seva còpia del fitxer al cap d’una hora.
+
+El fitxer conté les dades de vendes i personal i només s’obre amb la teva clau mestra. Per això, conserva el [paquet de recuperació](backups.md#recovery-pack) que la conté. Quan algú desa un fitxer, el servidor envia un correu amb el nom d’aquesta persona a tots els administradors que tinguin adreça electrònica, si pot enviar correus.
+
 ## Conserva les claus {#keys}
 
 La clau mestra de la primera pàgina del paquet de recuperació obre els fitxers de còpia de seguretat i les còpies contínues i n’autoritza la restauració. També la necessites per restaurar una còpia de Waitron Cloud. Per a cada còpia, conserva el paquet que conté la clau mestra que necessita.

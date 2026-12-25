@@ -113,6 +113,8 @@ files:
 
 ### PR 1b: the card, the notice and the guide
 
+**25 December 2026, as built:** Download is the second button beside **Back up now**, or alone where that button is not shown, not a card. The same button becomes "Preparing the file…" and then "Save the file (1.0 GB)". After lane P's read of the drawings, the refusals for no room, no key and an older key name the file, so they differ from the table under "PR 1"; an administrator who did not press sees no Cancel; and the notice for no room has "Go to Backups". The watcher allowed up to 550 product and 650 test lines (25 December, 15:52), in place of the numbers below.
+
 Land-check:
 product: 150-350
 tests: 150-350

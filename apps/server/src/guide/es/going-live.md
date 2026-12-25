@@ -12,8 +12,7 @@ Ten a mano:
 
 Antes de seguir, guarda en otro sitio una copia de seguridad completa del servidor de preparación y su [paquete de recuperación](backups.md#recovery-pack). Con los dos puedes [restaurar la copia](backup-recovery.md#source) en un servidor vacío y volver a empezar.
 
-- **Si nunca has configurado las copias de seguridad:** abre **Sistema → Estado del servidor**, elige **Apagar este servidor** y confirma con tu contraseña. Elige **Descargar la copia comprobada** y después **Cancelar y reanudar el trabajo**. Hasta entonces, el servidor no vende.
-- **En los demás casos, o si no aparece el botón Apagar este servidor:** comprueba que las [copias programadas](backups.md#archives) están activadas y van a un almacenamiento fuera del servidor. En **Copias de seguridad**, elige **Hacer copia ahora** y espera a que la página muestre la copia nueva fuera del servidor.
+Para hacer esa copia, [descárgala](backups.md#download) desde el panel del servidor de preparación y guarda el archivo en otro dispositivo.
 
 Cloud puede negarse a conectar el servidor nuevo, por ejemplo con **Esta solicitud no está disponible.** Puede ocurrir si el servidor de preparación tiene una ubicación de copias guardada en Waitron Cloud, aunque hayas desactivado esas copias. En ese caso, el local todavía no se puede conectar y sus cartas en línea siguen en el servidor de preparación. Si ese servidor está conectado a Cloud, usa un segundo servidor en lugar de restablecerlo: después de restablecerlo, sus cartas quedan cerradas hasta que conectes la configuración nueva.
 

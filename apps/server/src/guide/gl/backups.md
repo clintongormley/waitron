@@ -48,6 +48,14 @@ Coas copias activadas, usa **Cambia o destino ou o horario** e **Garda os cambio
 
 Se Cloud deixa de estar dispoñible, abre **Cambia o destino ou o horario** e escolle **Retira Waitron Cloud**. Mantén seleccionado un cartafol ou o almacenamento fóra do servidor e garda os cambios.
 
+## Descarga unha copia de seguridade {#download}
+
+Un administrador pode gardar unha copia completa do restaurante nun só ficheiro de ata 4 GB, aínda que as copias programadas estean desactivadas. Pode facelo no panel do servidor principal, tamén desde fóra do local se o [acceso remoto do persoal](servers.md#remote-access) está activado.
+
+En **Copias de seguridade**, escolle **Descarga** e volve iniciar sesión se se che pide. Podes saír da páxina mentres o servidor prepara o ficheiro: aparecerá un aviso cando estea listo. Escolle entón **Garda o ficheiro**. O servidor elimina a súa copia do ficheiro ao cabo dunha hora.
+
+O ficheiro contén os datos de vendas e persoal e só se abre coa túa chave mestra, así que conserva o [paquete de recuperación](backups.md#recovery-pack) que a contén. Cando alguén garda un ficheiro, o servidor envía un correo co nome desa persoa a todos os administradores que teñan enderezo electrónico, se pode enviar correos.
+
 ## Garda as túas chaves {#keys}
 
 A chave mestra, na primeira páxina do paquete de recuperación, abre os ficheiros de copia de seguridade e as copias continuas e autoriza a súa restauración. Tamén a precisas para restaurar unha copia de Waitron Cloud. Conserva o paquete coa chave mestra que precisa cada copia.

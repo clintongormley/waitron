@@ -48,6 +48,14 @@ Con las copias activadas, usa **Cambiar el destino o la programación** y **Guar
 
 Si Cloud deja de estar disponible, abre **Cambiar el destino o la programación** y elige **Quitar Waitron Cloud**. Mantén una carpeta o almacenamiento fuera del servidor seleccionado y guarda los cambios.
 
+## Descargar una copia de seguridad {#download}
+
+Un administrador puede guardar una copia completa del restaurante en un solo archivo de hasta 4 GB, aunque las copias programadas estén desactivadas. Puede hacerlo en el panel del servidor principal, también desde fuera del local si el [acceso remoto del personal](servers.md#remote-access) está activado.
+
+En **Copias de seguridad**, elige **Descargar** e inicia sesión de nuevo si se te pide. Puedes salir de la página mientras el servidor prepara el archivo: aparecerá un aviso cuando esté listo. Elige entonces **Guardar el archivo**. El servidor elimina su copia del archivo al cabo de una hora.
+
+El archivo contiene los datos de ventas y personal y solo se abre con tu clave maestra, así que conserva el [paquete de recuperación](backups.md#recovery-pack) que la contiene. Cuando alguien guarda un archivo, el servidor envía un correo con el nombre de esa persona a todos los administradores que tengan dirección de correo, si puede enviar correos.
+
 ## Guarda tus claves {#keys}
 
 La clave maestra, en la primera página de tu paquete de recuperación, abre los archivos de copia y las copias continuas y autoriza su restauración. También la necesitas para restaurar una copia de Waitron Cloud. Conserva el paquete con la clave maestra que necesita cada copia.

@@ -48,6 +48,14 @@ Once backups are on, use **Change destination or schedule** and **Save changes**
 
 If Cloud becomes unavailable, open **Change destination or schedule** and choose **Remove Waitron Cloud**. Keep a folder or off-box storage selected and save your changes.
 
+## Download a backup {#download}
+
+An administrator can save a full copy of the restaurant as one file of up to 4 GB, even if scheduled backups are off. Use the main box’s Dashboard, also from outside the venue if [remote staff access](servers.md#remote-access) is on.
+
+In **Backups**, choose **Download** and sign in again if asked. You can leave the page while the box prepares the file: a notice appears when it is ready. Then choose **Save the file**. The box deletes its own copy after one hour.
+
+The file holds your sales and staff data and opens only with your master key, so keep the [recovery pack](backups.md#recovery-pack) that holds that key. When somebody saves a file, the box emails that person's name to every administrator with an email address, if it can send email.
+
 ## Keep your keys {#keys}
 
 The master key, on the first page of your recovery pack, opens backup files and continuous copies and authorises their restore. You also need it to restore a copy from Waitron Cloud. Keep the pack that holds the master key each backup needs.
