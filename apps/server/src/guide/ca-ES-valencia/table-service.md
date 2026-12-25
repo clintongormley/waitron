@@ -1989,6 +1989,7 @@ Si SumUp ja mostra tot el pagament retornat quan Waitron intenta la devolució a
 retorna res més, l’avís ho indica i Waitron rebutja **Efectiu**. Si retornes el pagament en
 l’aplicació de SumUp després que falle la devolució a la targeta, l’avís continua mostrant l’import
 pendent fins que algú torne a provar-ho amb la targeta.
+Fins llavors, Waitron continua acceptant **Efectiu**.
 Si ja hi ha una devolució en curs, obri-la en la franja de devolucions de dalt per a acabar-la.
 
 Per a reprendre la comanda d’un company, busca-la en **Aparcades**, ací o en **Totes les zones**.

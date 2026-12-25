@@ -73,7 +73,7 @@ Anything else sends as today: part returned, an unreadable answer, another payme
 - **Rounding:** both sides are exact cents. There is no tolerance.
 - **If the box stops during the new read,** the refund ends as failed with today's sentence (ran).
 
-**2. The mark stays.** One marked attempt marks the payment for good, even if a later Card attempt fails in the ordinary way. An ordinary failure can only mean SumUp could not be read that time; forgetting the mark would open Cash again. Card always asks SumUp afresh. If SumUp ever stops listing the return, Card sends the money, completes, and the alert clears (ran).
+**2. The mark stays.** One marked attempt marks the payment for good, even if a later Card attempt fails in the ordinary way. This is a choice. Such a failure can follow a good read (ran: SumUp first listed the refund as made, later as failed; the card refund was then sent and declined), but the box cannot always tell that from a read that failed. Opening Cash again by mistake is the costlier error. Card always asks SumUp afresh. If SumUp ever stops listing the return, Card sends the money, completes, and the alert clears (ran).
 
 **3. Refuse Cash.** In `reserveTenderRefund`, straight after the repeat check and the `refunded_on_another_box` check:
 
@@ -94,6 +94,7 @@ Every way to pay a closed sale's card payment back in cash goes through this fun
 | Guest cancel, staff cancel | Never cash. Guest cancel only uses the card; staff cancel refuses `cashInstead` |
 
 - **Same request sent twice:** cash paid before the mark is answered again with its first result, and the drawer does not open again (ran). A refused request saved nothing, so its repeat is refused too.
+- **A receipt paid with two cards, one returned:** combined Cash leaves the returned payment out, in the refund window and in an open refund, so the other guest's money can still be paid (ran). If only returned payments are left, they stay in, so that the press gives the refusal. The rule is in `receiptCashSources` (`give-back-read.ts`), which both use; `readRefundableTenders` sets `returned`.
 - **This also covers ordinary receipts,** not only cancelled orders, because the check is on the payment.
 
 **4. One amount for the alert and the guest.** Marked amount = the whole payment less this box's completed **card** refunds. The saved alert shows the marked amount. The guest sees this box's card refunds plus the marked amount. Cash has its own line and does not reduce it.
@@ -116,11 +117,11 @@ The alert still disappears when this box's own completed refunds, cash included,
 
 In `table-service.md`, in the paragraph that starts "If the card refund fails, the order stays cancelled", after "Check the balance before you refund it." and its translations:
 
-- **en:** If SumUp already shows the whole payment returned when Waitron tries the card, nothing more is refunded, the alert says so and Waitron refuses **Cash**. If you refund the payment in SumUp’s app after the card refund has failed, the alert keeps showing the amount left until someone tries the card again.
-- **es:** Si SumUp ya muestra devuelto todo el pago cuando Waitron intenta la devolución a la tarjeta, no se devuelve nada más, el aviso lo indica y Waitron rechaza **Efectivo**. Si devuelves el pago en la aplicación de SumUp después de que falle la devolución a la tarjeta, el aviso sigue mostrando el importe pendiente hasta que alguien vuelva a intentarlo con la tarjeta.
-- **ca:** Si SumUp ja mostra tot el pagament retornat quan Waitron intenta la devolució a la targeta, no es retorna res més, l’avís ho indica i Waitron rebutja **Efectiu**. Si retornes el pagament a l’aplicació de SumUp després que falli la devolució a la targeta, l’avís continua mostrant l’import pendent fins que algú torni a provar-ho amb la targeta.
-- **ca-ES-valencia:** Si SumUp ja mostra tot el pagament retornat quan Waitron intenta la devolució a la targeta, no es retorna res més, l’avís ho indica i Waitron rebutja **Efectiu**. Si retornes el pagament en l’aplicació de SumUp després que falle la devolució a la targeta, l’avís continua mostrant l’import pendent fins que algú torne a provar-ho amb la targeta.
-- **gl:** Se SumUp xa mostra devolto todo o pagamento cando Waitron intenta a devolución á tarxeta, non se devolve nada máis, o aviso indícao e Waitron rexeita **Efectivo**. Se devolves o pagamento na aplicación de SumUp despois de que falle a devolución á tarxeta, o aviso segue mostrando o importe pendente ata que alguén volva intentalo coa tarxeta.
+- **en:** If SumUp already shows the whole payment returned when Waitron tries the card, nothing more is refunded, the alert says so and Waitron refuses **Cash**. If you refund the payment in SumUp’s app after the card refund has failed, the alert keeps showing the amount left until someone tries the card again. Until then, Waitron still accepts **Cash**.
+- **es:** Si SumUp ya muestra devuelto todo el pago cuando Waitron intenta la devolución a la tarjeta, no se devuelve nada más, el aviso lo indica y Waitron rechaza **Efectivo**. Si devuelves el pago en la aplicación de SumUp después de que falle la devolución a la tarjeta, el aviso sigue mostrando el importe pendiente hasta que alguien vuelva a intentarlo con la tarjeta. Hasta entonces, Waitron sigue aceptando **Efectivo**.
+- **ca:** Si SumUp ja mostra tot el pagament retornat quan Waitron intenta la devolució a la targeta, no es retorna res més, l’avís ho indica i Waitron rebutja **Efectiu**. Si retornes el pagament a l’aplicació de SumUp després que falli la devolució a la targeta, l’avís continua mostrant l’import pendent fins que algú torni a provar-ho amb la targeta. Fins llavors, Waitron continua acceptant **Efectiu**.
+- **ca-ES-valencia:** Si SumUp ja mostra tot el pagament retornat quan Waitron intenta la devolució a la targeta, no es retorna res més, l’avís ho indica i Waitron rebutja **Efectiu**. Si retornes el pagament en l’aplicació de SumUp després que falle la devolució a la targeta, l’avís continua mostrant l’import pendent fins que algú torne a provar-ho amb la targeta. Fins llavors, Waitron continua acceptant **Efectiu**.
+- **gl:** Se SumUp xa mostra devolto todo o pagamento cando Waitron intenta a devolución á tarxeta, non se devolve nada máis, o aviso indícao e Waitron rexeita **Efectivo**. Se devolves o pagamento na aplicación de SumUp despois de que falle a devolución á tarxeta, o aviso segue mostrando o importe pendente ata que alguén volva intentalo coa tarxeta. Ata entón, Waitron segue aceptando **Efectivo**.
 
 ## Build tasks
 
@@ -387,7 +388,10 @@ The scratch build brought the branch from 165 to **exactly 240** added product l
 - **The window for a kept tip** can still say "Nothing was refunded" (`find-tip-sheet.ts`, read). It goes in that second pull request.
 - **A receipt paid with two cards, one of them returned:** the open refund shows the sentence instead of the amount left, so staff no longer see what is left on the other card (read).
 - **The bill's own list of refunds** still says that attempt "Did not go through", which is true of the attempt.
-- **The screens still offer Cash.** Pressing it gives the refusal.
+- **The screens still offer Cash when only returned payments are left.** Pressing it gives the refusal.
+- **A refund SumUp later says failed:** the mark stays, so Cash is refused for good and the guest's page still says the money went back to the card, though the guest has nothing. Card still asks SumUp afresh (ran). Not known whether SumUp ever does this.
+- **A bill closed €9.50 overpaid whose whole payment was returned in SumUp's app:** Card sends nothing, Cash is refused and Finish table refuses. The way out is **Keep as tip**, which records a €9.50 tip nobody gave (ran).
+- **The same €9.50 on cards of 25.00 and 5.00, the 25.00 returned:** Cash gives back at most the 5.00 of the other card, then refuses, and the bill stays €4.50 overpaid (ran). The box still counts the €9.50 as owed, although the 25.00 may already have covered it.
 - **A bill still open, with no receipt:** Waitron stops the second card refund there too, but Cash is not refused. That refund does not go through `reserveTenderRefund` (`bill-refunds.ts:611`, read).
 - **Only part returned:** SumUp shows 10.00 of 25.00. The alert still says €25.00 left (ran).
 - **The guest's request stays open** on this box after the old box's correction arrives, until staff close it (ran; the same today).
@@ -397,7 +401,7 @@ The scratch build brought the branch from 165 to **exactly 240** added product l
 
 Task 2 already made this edit; Task 4b adds the last point, about Find a bill. In `docs/backlog.md`, entry **A1342**, replace the text from "After an emergency switch, a guest cancellation" to "`provider.ts:765`." with:
 
-> When SumUp already shows a whole payment returned, Waitron sends nothing and refuses cash. Still open: who corrects the sale if the old box never returns (the owner's choice), a payment SumUp shows partly returned, cash on a bill that has no receipt yet, and Find a bill, which still says the money is left to refund (words in the [plan](superpowers/plans/2026-12-25-a1342-refund-already-returned.md#what-stays-open)).
+> When staff or a guest try a card refund and SumUp already shows the whole payment returned, Waitron sends nothing and from then on refuses cash for that payment; before that it still pays cash. Still open: who corrects the sale if the old box never returns (the owner's choice), a payment SumUp shows partly returned, cash on a bill that has no receipt yet, and Find a bill, which still says the money is left to refund (words in the [plan](superpowers/plans/2026-12-25-a1342-refund-already-returned.md#what-stays-open)).
 
 Leave the rest of the entry.
 
@@ -414,11 +418,14 @@ files:
 - apps/server/src/bill-refunds*.ts
 - apps/server/src/bill-balance.ts
 - apps/server/src/give-back-api.ts
+- apps/server/src/give-back-overpaid-close.test.ts
 - apps/server/src/give-back-press.ts
+- apps/server/src/give-back-read.ts
 - apps/server/src/invoice-correction-api.ts
 - apps/server/src/invoice-corrections.ts
 - apps/server/src/till-api-errors.ts
 - apps/server/src/tender-refund-api.ts
+- apps/server/src/tender-refund-balance.ts
 - apps/server/src/tender-refund-types.ts
 - apps/server/src/tender-refunds.ts
 - apps/till/src/api/invoice-correction-types.ts

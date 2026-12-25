@@ -139,7 +139,8 @@ export async function raiseCollectionReturned(
   });
 }
 
-/** Closes the alert once this box's own completed refunds reach the whole payment. */
+/** Closes the alert once the completed refunds this box holds, an old box's included, reach the
+ * whole payment. */
 export async function closeCollectionReturned(db: Database, now: Date): Promise<void> {
   const settled = async (tx: Transaction) =>
     (await openAlert(tx, "bill.collection_refunded_elsewhere", incidents.saleId)).filter(

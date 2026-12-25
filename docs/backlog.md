@@ -1020,7 +1020,8 @@ Not in any track until the standalone primary is done.
   expects Slice 5 to reach these venues. Left open by A1018 Slice 5 (Ruling P9).
 
 - **A1342: remaining returned-record facts and qualification.**
-  When SumUp already shows a whole payment returned, Waitron sends nothing and refuses cash.
+  When staff or a guest try a card refund and SumUp already shows the whole payment returned, Waitron
+  sends nothing and from then on refuses cash for that payment; before that it still pays cash.
   Still open: who corrects the sale if the old box never returns (the owner's choice), a payment
   SumUp shows partly returned, and cash on a bill that has no receipt yet.
   Sale lines, reprints and real-box qualification remain open, and two

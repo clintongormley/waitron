@@ -1946,6 +1946,7 @@ Si SumUp ya muestra devuelto todo el pago cuando Waitron intenta la devolución 
 devuelve nada más, el aviso lo indica y Waitron rechaza **Efectivo**. Si devuelves el pago en la
 aplicación de SumUp después de que falle la devolución a la tarjeta, el aviso sigue mostrando el
 importe pendiente hasta que alguien vuelva a intentarlo con la tarjeta.
+Hasta entonces, Waitron sigue aceptando **Efectivo**.
 Si ya hay una devolución en curso, ábrela en la franja de devoluciones de arriba para terminarla.
 
 Para retomar el pedido de un compañero, busca en **Aparcados** aquí o en **Todas las zonas**.

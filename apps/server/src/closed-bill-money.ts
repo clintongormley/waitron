@@ -235,7 +235,8 @@ export function emergencyRefundTenders(tx: Transaction, saleIds: string[]) {
 
 /** Whether a card refund of this tender, or of its bill payment before the receipt, was not sent
  * because the provider already listed the whole payment as returned. One such refund marks the
- * payment for good: a later failed attempt does not show the money is still there. */
+ * payment for good: a later failure does not say whether the provider was read, and allowing cash
+ * again by mistake would pay the guest twice. */
 const seenReturnedSql = (tender: SQL) =>
   sql`exists (select 1 from refunds seen
     where ((seen.sale_id = ${tender}.sale_id and seen.tender_id = ${tender}.id)

@@ -2005,6 +2005,7 @@ Se SumUp xa mostra devolto todo o pagamento cando Waitron intenta a devolución 
 devolve nada máis, o aviso indícao e Waitron rexeita **Efectivo**. Se devolves o pagamento na
 aplicación de SumUp despois de que falle a devolución á tarxeta, o aviso segue mostrando o importe
 pendente ata que alguén volva intentalo coa tarxeta.
+Ata entón, Waitron segue aceptando **Efectivo**.
 Se xa hai unha devolución en curso, ábrea na franxa de devolucións da parte superior para rematala.
 
 Para retomar o pedido dun compañeiro, búscao en **Aparcados** aquí ou en **Todas as zonas**.

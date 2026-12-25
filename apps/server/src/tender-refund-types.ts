@@ -34,6 +34,8 @@ export interface RefundableTender {
   tipRemaining: string;
   pendingRefundId: string | null;
   manual: boolean;
+  /** The provider was seen to have returned the whole payment (`returnedElsewhere`). */
+  returned?: true;
 }
 
 export interface TenderRefundView {
