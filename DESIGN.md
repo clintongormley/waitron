@@ -1017,9 +1017,11 @@ forms before release.
   English `1,310`; Spanish `1310`, `12.345`; Catalan and Valencian `1.310`; Galician `1 310`, with a
   no-break space. An alert that groups a number does so from four digits in Spanish too (`1.310`).
   Order numbers and other identifiers are never grouped. A count badge shows up to `99`, then `99+`.
-  Produced by `wt-count-badge`, and in text by `numberFormat(locale, {})` in
-  `packages/shared/src/number-format.ts`; a few small counts, such as a booking's guests, still call
-  `Intl.NumberFormat` themselves.
+  Find a bill lists the newest 1,000 it found and then says `1,000+ found`, `1000+ encontradas`,
+  `1.000+ resultats` or, in Galician, `1 000+ resultados` (plan cleared by the watcher, 24 Dec 2026
+  18:58; not an owner decision; #7185). Produced by `wt-count-badge`, and in text by
+  `numberFormat(locale, {})` in `packages/shared/src/number-format.ts`; a few small counts, such as
+  a booking's guests, still call `Intl.NumberFormat` themselves.
 - **Owner decision:** none recorded (the code's current form). Galician counts: the watcher, 22 Dec
   2026 (A2252, #6846), not an owner decision.
 
@@ -1029,33 +1031,36 @@ forms before release.
   first surname (`Alba Ruiz`) and can be changed (`deriveDisplayName`); initials are the first
   letters of the first two words, in capitals (`personInitials`, drawn by `wt-initials`). A guest
   party shows its name, otherwise each of its tables' saved names in full, joined by a comma:
-  `Table 4, Table 5` (`partyDisplayName`); paper adds both, `Ana · Table 4, Table 5`. A bill
-  advance's line names nothing: "Advance payment" / «Pago a cuenta», the same Spanish words
-  being its filing description, and its receipt's header names no table or order, on paper and on
-  its A4 copy; a booking payment keeps its date and guests. Everywhere else a single table is
-  its long name exactly as the venue saved it, with no word for table added in any language: the
-  Bookings row ("13:30 · 4 guests · Table 2"), the Bookings form ("Patio isn't on Dinner's floor
-  plan."), the zone, department and payment refusals ("Table 12 has open work: Anna."), the floor
-  plan editor's booking warnings and its Made of column, the till's late-change lines ("Your change
-  to Burger on Table 2 was not saved.") and the guest's bill (owner, 19 Dec 2026 21:05, relayed by
-  the watcher in lane E's questions; A2109, #6486). The Floor map draws a room in one name
-  form: if any table's full name would not fit its tile beside the job line, cue or waiting ring it
-  can show, every table in the room shows its short name (`T4`); otherwise every one shows its full
-  name (`Terrace 4`). On the map a name still too wide shrinks to no less than 0.6 of its size (10 px
-  on the till). Drawn alone, it may then run over its ring, centred, with an outline in the table's
-  colour where it crosses the ring, but never past the table's own box; a longer name, or one
-  beside a cue or job, is cut with "…". The floor plan editor names its tables the same way, one
-  form per room and down to 0.6, where the text is 7 px. A party at tables pushed together is named in the room's form, each table's name
-  in full, joined by a spaced `+`: `T4 + T5 + T7`, `Terrace 4 + Terrace 5 + Terrace 7`, the same on
-  the table's details heading, the name-for-today placeholder, Station and the Pass; at tables
-  linked but not pushed together, each table shows its own name (`wt-floor-map`). The order
-  screen's title, with one bill, is the full form (`Terrace 4`, `Terrace 4 + Terrace 5 + Terrace 7`); with two or
-  more, the short form, `·`, then the bill's name or number (`T4 · Ana`, `T4 + T5 + T7 · Bill 2`).
-  Too long, it is cut with "…", the bill's part first; the short table name and the ⌄ never are.
-  A Counter order is its number, then `·` and its name if it has one: `No. 43`, `No. 43 · Lucía`,
-  on its list's row and as its order screen's title (`New order` until it has a number); a long
-  name is cut with "…", the number never is. While the order is parked, its list row leaves out the
-  typed name and keeps only the table its bill came from, if any.
+  `Table 4, Table 5` (`partyDisplayName`); paper adds both, `Ana · Table 4, Table 5`. A sale's row
+  in the till's Find a bill has the tables in bold and the guest in the grey line under them (plan
+  cleared by the watcher, 24 Dec 2026 18:58; not an owner decision; #7185). A bill advance's line
+  names nothing: "Advance payment" / «Pago a cuenta», the same Spanish words being its filing
+  description, and its receipt's header names no table or order, on paper and on its A4 copy; a
+  booking payment keeps its date and guests. Everywhere else a single table is its long name exactly
+  as the venue saved it, with no word for table added in any language: the Bookings row ("13:30 · 4
+  guests · Table 2"), the Bookings form ("Patio isn't on Dinner's floor plan."), the zone,
+  department and payment refusals ("Table 12 has open work: Anna."), the floor plan editor's booking
+  warnings and its Made of column, the till's late-change lines ("Your change to Burger on Table 2
+  was not saved.") and the guest's bill (owner, 19 Dec 2026 21:05, relayed by the watcher in lane
+  E's questions; A2109, #6486). The Floor map draws a room in one name form: if any table's full
+  name would not fit its tile beside the job line, cue or waiting ring it can show, every table in
+  the room shows its short name (`T4`); otherwise every one shows its full name (`Terrace 4`). On
+  the map a name still too wide shrinks to no less than 0.6 of its size (10 px on the till). Drawn
+  alone, it may then run over its ring, centred, with an outline in the table's colour where it
+  crosses the ring, but never past the table's own box; a longer name, or one beside a cue or job,
+  is cut with "…". The floor plan editor names its tables the same way, one form per room and down
+  to 0.6, where the text is 7 px. A party at tables pushed together is named in the room's form,
+  each table's name in full, joined by a spaced `+`: `T4 + T5 + T7`,
+  `Terrace 4 + Terrace 5 + Terrace 7`, the same on the table's details heading, the name-for-today
+  placeholder, Station and the Pass; at tables linked but not pushed together, each table shows its
+  own name (`wt-floor-map`). The order screen's title, with one bill, is the full form (`Terrace 4`,
+  `Terrace 4 + Terrace 5 + Terrace 7`); with two or more, the short form, `·`, then the bill's name
+  or number (`T4 · Ana`, `T4 + T5 + T7 · Bill 2`). Too long, it is cut with "…", the bill's part
+  first; the short table name and the ⌄ never are. A Counter order is its number, then `·` and its
+  name if it has one: `No. 43`, `No. 43 · Lucía`, on its list's row and as its order screen's title
+  (`New order` until it has a number); a long name is cut with "…", the number never is. While the
+  order is parked, its list row leaves out the typed name and keeps only the table its bill came
+  from, if any.
 - **Owner decision:** a name kept inside its table's box, and shrinking to 0.6, 11 Dec 2026; the outline, lane P's; one form per room, 9 Dec 2026 (A1969, the handheld redesign spec §9.2); a joined party following the room's form and each linked table keeping its own name, the watcher on the owner's words, 9 Dec 2026 (same place); the order screen's title, 9 Dec 2026, board `b5` (`docs/superpowers/specs/2026-12-09-phone-order-screen-quieter-design.md` §1); a Counter order, 9 Dec 2026, A1944 and A1988 boards `c1`, `c3`; no typed name on a parked row, 13 Dec 2026, A2043; its table kept, the watcher, 15 Dec 2026; each saved name in full, owner, 19 Dec 2026 21:05, relayed by the watcher in lane E's questions (A2109, built in #6514, landed by the owner 20 Dec 2026); the advance line naming nothing, owner, 20 Dec 2026 ("So we should name nothing"), and its header naming no table or order, owner, 20 Dec 2026 16:31, both in #6514; booking payments left alone, the watcher, 20 Dec 2026 12:23; the rest, none recorded ([receipts](docs/developers/design-decisions.md#peoples-names)).
 
 ### Device, box and printer names
@@ -3046,6 +3051,19 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   `mockups/2026-12-09-calmer-phone-till/` `f2` wins for the heading: no line under the title while
   Today is chosen (owner, 10 Dec; #6238). Other dates, a search's count and Overpaid's count keep theirs (watcher, 16 Dec 2026;
   Overpaid's, #6756, not an owner decision).
+  The field finds a guest's name, phone and email too. With words typed and no date chosen, the date
+  chip reads Any date; a date somebody chose stays, and in the first seconds after the box starts
+  the chip stays on Today. An order, receipt or invoice number typed in full comes first. The line
+  over the rows says "Newest first" while they are in that order, "Best match first" when a number
+  typed puts an older sale above a newer one, and "Matching the amount" when the first row has the
+  amount typed. The bold line is the table, or "Online · No. 1187"; the grey line names the guest,
+  then the way of paying, then who served, with the payment icon beside its first line. A full
+  invoice names its customer, and the guest too only when that name does not hold theirs. The date
+  column is 48 px, and 88 px while a row of another day is listed. (Drawings
+  `~/waitron-campaign/receipts/a2374/draw/till-*-results.png`, shown to the owner with the till
+  question they answered "Yes, everybody (Recommended)", 24 Dec 2026 17:37. Who served: decided with
+  the owner, 26 Nov 2026, till redesign §7.12. "Best match first", the icon and the invoice's names:
+  lane P's read, not owner decisions; #7185.)
   The on-screen receipt's tables (no frame): a price, amount, unit or figure heading never breaks
   while its row can fit on one line; a dish's name wraps between words in the width left. Where the
   card is too narrow for its text (a 320 px phone, or larger text), each dish on a full invoice keeps
