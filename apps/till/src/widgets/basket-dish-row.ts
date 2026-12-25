@@ -17,6 +17,7 @@ import { lineMarks, notOfferedMarker } from "./draft-row.js";
 import { renderLineExtrasEditor } from "./line-extras-editor.js";
 import type { StagedRemoval } from "./modifier-picker.js";
 import { soldByTheUnit } from "./product-name.js";
+import { removeX } from "./remove-x.js";
 import type { CoursePrice } from "../state/table-set-menu-bill.js";
 import { coursePriceText, setMenuTag } from "./set-menu-presentation.js";
 
@@ -75,19 +76,16 @@ export function removeDish(
   disabled = false,
   cancel?: { line?: string; extra?: string; ids: string[] },
 ) {
-  return html`<wt-button
-    class="remove"
-    ?disabled=${disabled}
-    variant="ghost"
-    size="md"
-    data-cancel-line=${cancel?.line ?? nothing}
-    data-cancel-extra=${cancel?.extra ?? nothing}
-    data-cancel-dish=${cancel?.ids.join(" ") ?? nothing}
-    aria-label=${cancel ? `${t("table.cancel_line")} · ${name}` : `${t("action.remove")} ${name}`}
-    @click=${onRemove}
-  >
-    <span aria-hidden="true">×</span>
-  </wt-button>`;
+  return removeX(
+    cancel ? `${t("table.cancel_line")} · ${name}` : `${t("action.remove")} ${name}`,
+    onRemove,
+    {
+      disabled,
+      cancelLine: cancel?.line,
+      cancelExtra: cancel?.extra,
+      cancelDish: cancel?.ids.join(" "),
+    },
+  );
 }
 
 function menuDishTotal(line: OrderLine, price: CoursePrice) {
@@ -223,13 +221,11 @@ export function renderBasketDishRow(row: DishRow) {
                 ${extraTotal(line, extra, listedExtra)}
                 ${
                   lineDetails && allowPickRemoval && !lineReadOnly
-                    ? html`<wt-button
-                        data-remove-extra=${`${extra.listId}/${extra.productId}`}
-                        variant="ghost"
-                        aria-label=${`${t("action.remove")} ${extra.name}`}
-                        @click=${() => onStageRemoval({ listId: extra.listId, productId: extra.productId })}
-                        >×</wt-button
-                      >`
+                    ? removeX(
+                        `${t("action.remove")} ${extra.name}`,
+                        () => onStageRemoval({ listId: extra.listId, productId: extra.productId }),
+                        { removeExtra: `${extra.listId}/${extra.productId}` },
+                      )
                     : nothing
                 }
                 ${

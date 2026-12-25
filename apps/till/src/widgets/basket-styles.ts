@@ -10,6 +10,7 @@ import { draftRowStyles, notOfferedBadgeStyles } from "./draft-row.js";
 import { lineExtrasEditorStyles } from "./line-extras-editor.js";
 import { nutritionIconStyles } from "./nutrition-icons.js";
 import { priceWasStyles } from "./price-was.js";
+import { removeXStyles } from "./remove-x.js";
 import { dishSheetStyles } from "./sent-dish-sheet.js";
 import { GRIP_WIDTH, OPEN_BORDER, OPEN_INSET, openRowBox } from "./row-text.js";
 import { setMenuTagStyles } from "./set-menu-presentation.js";
@@ -30,6 +31,7 @@ export const basketStyles = [
   orderBillSheetStyles,
   tablePartyActionStyles,
   draftTitleStyles,
+  removeXStyles,
   css`
     :host {
       display: block;
@@ -259,9 +261,28 @@ export const basketStyles = [
       grid-column: 4;
     }
     :host([line-details]) .remove,
-    :host([line-details]) .remove-gap,
-    :host([line-details]) [data-remove-extra] {
+    :host([line-details]) .remove-gap {
       grid-column: 5;
+    }
+    :host([line-details]) .order-lines > [data-bill-discounts] {
+      display: grid;
+      grid-column: 1 / -1;
+      grid-template-columns: subgrid;
+    }
+    :host([line-details]) [data-bill-discounts] > * {
+      grid-column: 1 / -1;
+    }
+    /* A full row's price and × have columns of their own. The foot follows them where every row is
+       full, else the compact rows. */
+    :host([line-details])
+      :is(
+        .entry-body,
+        .order-lines:has(.entry-body):not(:has(> .draft-row)) > [data-bill-discounts]
+      )
+      > till-bill-discount-row {
+      grid-template-columns: subgrid;
+      --till-discount-amount-column: 3;
+      --till-discount-x-column: 5;
     }
     :host([line-details]) .option .name,
     :host([line-details]) .line:not(:has(.qty)) .name {
@@ -302,9 +323,16 @@ export const basketStyles = [
       :host([line-details]) [data-line-detail] {
         grid-column: 2;
       }
+      :host([line-details])
+        :is(
+          .entry-body,
+          .order-lines:has(.entry-body):not(:has(> .draft-row)) > [data-bill-discounts]
+        )
+        > till-bill-discount-row {
+        --till-discount-x-column: 3;
+      }
       :host([line-details]) .remove,
-      :host([line-details]) .remove-gap,
-      :host([line-details]) [data-remove-extra] {
+      :host([line-details]) .remove-gap {
         grid-column: 3;
       }
     }

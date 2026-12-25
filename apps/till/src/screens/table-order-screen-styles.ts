@@ -269,6 +269,18 @@ export const tableOrderScreenStyles = css`
     padding-block: var(--wt-space-2);
   }
 
+  /* With a discount on the bill, prices keep the ×'s column clear, which runs over this box's own
+     inset to where the foot's does. */
+  .sent-fallback {
+    --fallback-inset: calc(var(--wt-space-3) + var(--wt-field-line-width));
+  }
+  .screen:has(till-bill-discount-row) .sent-fallback-row {
+    padding-inline-end: calc(var(--wt-tap-min) - var(--fallback-inset));
+  }
+  .sent-fallback till-bill-discount-row {
+    margin-inline-end: calc(-1 * var(--fallback-inset));
+  }
+
   .sent-fallback-name {
     min-width: 0;
     overflow-wrap: anywhere;

@@ -335,8 +335,8 @@ it("draws a set menu's discount once and marks the one that no longer applies", 
 
   expect(rows.map((row) => row.discount.id)).toEqual(["d-menu", "d-gone"]);
   expect(rows.every((row) => row.closest("[data-bill-discounts]") !== null)).toBe(true);
-  expect(labelOf(rows[0]!)).toBe("10% · Daily menu 2");
-  expect(labelOf(rows[1]!)).toBe("10% · Set menu");
+  expect(labelOf(rows[0]!)).toBe("Discount · Daily menu 2");
+  expect(labelOf(rows[1]!)).toBe("Discount · Set menu");
   expect(rows[1]!.shadowRoot!.querySelector("[data-discount-mark]")!.textContent!.trim()).toBe(
     "No longer applies",
   );

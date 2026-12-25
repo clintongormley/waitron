@@ -64,7 +64,7 @@ it("Remove on the table's foot sends the discount's id with the bill's revision,
   const order = await openTable(el);
   const [row] = footRows(order.shadowRoot!);
   await row!.updateComplete;
-  expect(row!.label).toBe("10%");
+  expect(row!.label).toBe("Discount");
   const readsBefore = getPartyBills.mock.calls.length;
 
   removeOf(row!).click();
@@ -85,7 +85,7 @@ it("Remove on the table's foot sends the discount's id with the bill's revision,
   expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
 });
 
-it("Remove under a table's dish sends that dish's own discount, drawn by its value", async () => {
+it("Remove under a table's dish sends that dish's own discount, drawn as Discount", async () => {
   const onPaella: PendingDiscountView = {
     ...tenPercent,
     id: "d-paella",
@@ -107,7 +107,7 @@ it("Remove under a table's dish sends that dish's own discount, drawn by its val
     '[data-sent-fallback-line="line-1"] > till-bill-discount-row',
   )!;
   await row.updateComplete;
-  expect(row.label).toBe("10%");
+  expect(row.label).toBe("Discount");
   expect(footRows(order.shadowRoot!)).toEqual([]);
 
   removeOf(row).click();
@@ -137,7 +137,7 @@ it.each(refusals)("Remove keeps the discount on %s", async (code) => {
   await flush(el, 6);
 
   expect(appRefusal(el)!.textContent).toContain(codeMessage(code));
-  expect(footRows(order.shadowRoot!).map((row) => row.label)).toEqual(["10%"]);
+  expect(footRows(order.shadowRoot!).map((row) => row.label)).toEqual(["Discount"]);
   expect(el.shadowRoot!.querySelector("wt-toast[open]")).toBeNull();
 });
 
@@ -254,7 +254,7 @@ async function placedDiscount(invoice?: ReturnType<typeof invoiceOf>) {
   const [row] = footRows(basket.shadowRoot!);
   expect(row, "the placed order's foot").toBeDefined();
   await row!.updateComplete;
-  expect(row!.label).toBe("10%");
+  expect(row!.label).toBe("Discount");
   expect(row!.shadowRoot!.querySelector("[data-discount-amount]")!.textContent!.trim()).toBe(
     "−\u2060€1.20",
   );
@@ -325,7 +325,7 @@ it.each([true, false])("Remove past a limit, approved: %s", async (allowed) => {
 
   const [ten] = footRows(order.shadowRoot!);
   await ten!.updateComplete;
-  expect(ten!.label).toBe("10%");
+  expect([ten!.discount.id, ten!.label]).toEqual(["d-10", "Discount"]);
   removeOf(ten!).click();
   await flush(el, 6);
 

@@ -8,6 +8,7 @@ import type { QuotedDiscount } from "../api/drafts-api.js";
 import { fill, t } from "../i18n/t.js";
 import { discountNames, discountValueText, money } from "../state/discount-check-words.js";
 import { lineDiscountShare } from "../state/discounted-whole.js";
+import { removeX, removeXStyles } from "./remove-x.js";
 
 export interface RemoveDiscountDetail {
   discountId: string;
@@ -60,16 +61,23 @@ export function billDiscountsViews(): (
   };
 }
 
-/** The row's label: "10%", "Discount €10.00", "Free", or that and " · <set menu>" or
- * " · <dish>"; a whole-bill discount's share on a dish is "Discount", as under the dish. */
-function discountLabel(discount: PendingDiscountView, nameOf: BillDiscountsView["nameOf"]): string {
+/** The word a discount's row shows, never its percentage or its amount: "Free" for a dish, extra or
+ * set menu given with Free, "Discount" for any other. Free on the whole bill is held as 100% off, so
+ * it reads "Discount". */
+function discountWord(discount: PendingDiscountView): string {
+  return t(discount.action === "comp" ? "comp.free" : "bill_discount.on_dish");
+}
+
+/** `value`, or that and " · <set menu>" or " · <dish>" for a discount not on the whole bill. */
+function atFoot(
+  value: string,
+  discount: PendingDiscountView,
+  nameOf: BillDiscountsView["nameOf"],
+): string {
   if (discount.target.kind === "line") {
-    const value =
-      discount.origin === "bill_share" ? t("bill_discount.on_dish") : discountValueText(discount);
     const dish = nameOf(discount.target.lineId);
     return dish === undefined ? value : `${value} · ${dish}`;
   }
-  const value = discountValueText(discount);
   if (discount.target.kind !== "set_menu") return value;
   const lineId = discount.target.lineId;
   const menu = (lineId === null ? undefined : nameOf(lineId)) ?? t("bill_discount.set_menu");
@@ -103,7 +111,12 @@ export function discountFoot(
       (discount) =>
         html`<till-bill-discount-row
           .discount=${discount}
-          .label=${discountLabel(discount, view.nameOf)}
+          .label=${atFoot(discountWord(discount), discount, view.nameOf)}
+          .footName=${atFoot(
+            discount.origin === "bill_share" ? discountWord(discount) : discountValueText(discount),
+            discount,
+            view.nameOf,
+          )}
           .removing=${view.removing}
           .counter=${view.counter}
           .readOnly=${view.readOnly === true}
@@ -166,8 +179,7 @@ export function discountsUnder(
   if (shown.length === 0) return nothing;
   return html`${shown.map(({ discount, lineId, wholeTakes, on }) => {
     const name = view.nameOf(lineId);
-    const label =
-      discount.origin === "bill_share" ? t("bill_discount.on_dish") : discountValueText(discount);
+    const label = discountWord(discount);
     return html`<till-bill-discount-row
       form="dish"
       ?quiet=${quiet}
@@ -182,7 +194,7 @@ export function discountsUnder(
   })}`;
 }
 
-/** The discounts on the set menu `lineId`, drawn under it by their value. */
+/** The discounts on the set menu `lineId`, drawn under it. */
 export function setMenuDiscountsUnder(
   view: BillDiscountsView | null,
   lineId: string,
@@ -199,7 +211,7 @@ export function setMenuDiscountsUnder(
         form="dish"
         data-set-menu-discount
         .discount=${discount}
-        .label=${discountValueText(discount)}
+        .label=${discountWord(discount)}
         .dishName=${menuName}
         .removing=${view.removing}
         .counter=${view.counter}
@@ -212,13 +224,17 @@ export function setMenuDiscountsUnder(
 export class TillBillDiscountRow extends LitElement {
   static override styles = [
     baseStyles,
+    removeXStyles,
     css`
+      /* The last column is the dishes' own, kept without a × too, so amounts end where the dishes'
+         prices do. A surface whose prices end elsewhere sets --till-discount-end, and one with
+         more columns places the cells itself. */
       :host {
-        display: flex;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) auto var(--till-discount-end, var(--wt-tap-min));
         align-items: center;
-        gap: var(--wt-space-3);
         min-height: calc(var(--wt-tap-min) + var(--wt-space-4));
-        padding: var(--wt-space-2) var(--wt-space-3) var(--wt-space-2) var(--wt-space-4);
+        padding: var(--wt-space-2) 0 var(--wt-space-2) var(--wt-space-4);
         border-bottom: 1px solid var(--wt-color-border);
         background: var(--wt-color-surface);
         color: var(--wt-color-text);
@@ -247,7 +263,7 @@ export class TillBillDiscountRow extends LitElement {
         padding-inline-start: calc(var(--till-discount-start) - var(--wt-space-2) + 2px);
       }
       .label {
-        flex: 1 1 auto;
+        grid-column: 1 / var(--till-discount-amount-column, 2);
         min-width: 0;
         display: flex;
         flex-direction: column;
@@ -265,7 +281,9 @@ export class TillBillDiscountRow extends LitElement {
         font-weight: var(--wt-font-weight-bold);
       }
       .amount {
-        flex: none;
+        grid-column: var(--till-discount-amount-column, 2);
+        justify-self: end;
+        margin-inline-start: var(--wt-space-3);
         font-size: var(--wt-font-size-md);
         font-variant-numeric: tabular-nums;
       }
@@ -274,14 +292,17 @@ export class TillBillDiscountRow extends LitElement {
       :host([quiet]) .amount {
         color: var(--wt-color-text-muted);
       }
-      wt-button {
-        flex: none;
+      .remove {
+        grid-column: var(--till-discount-x-column, 3);
       }
     `,
   ];
 
   @property({ attribute: false }) discount!: PendingDiscountView;
   @property() label = "";
+  /** At the foot: what Remove's name says, the discount by its value, or only "Discount" for a share
+   * of an old bill's discount. */
+  @property() footName = "";
   @property({ reflect: true }) form: "foot" | "dish" = "foot";
   /** Under a sent dish, whose words are muted. */
   @property({ type: Boolean, reflect: true }) quiet = false;
@@ -300,7 +321,7 @@ export class TillBillDiscountRow extends LitElement {
   }
 
   #name(): string {
-    if (this.form !== "dish") return this.label;
+    if (this.form !== "dish") return this.footName;
     const kind = this.discount.target.kind === "set_menu" ? "set_menu" : "dish";
     const { what } = discountNames(
       { ...this.discount, discountId: this.discount.id, on: { kind, targetName: this.dishName } },
@@ -342,15 +363,15 @@ export class TillBillDiscountRow extends LitElement {
       ${
         this.readOnly
           ? nothing
-          : html`<wt-button
-              variant="secondary"
-              data-discount-remove=${this.discount.id}
-              aria-label=${fill(t("bill_discount.remove_named"), { name: this.#name() })}
-              ?loading=${this.removing === this.discount.id}
-              ?disabled=${this.removing !== null}
-              @click=${() => this.#remove()}
-              >${t("action.remove")}</wt-button
-            >`
+          : removeX(
+              fill(t("bill_discount.remove_named"), { name: this.#name() }),
+              () => this.#remove(),
+              {
+                discount: this.discount.id,
+                loading: this.removing === this.discount.id,
+                disabled: this.removing !== null,
+              },
+            )
       }`;
   }
 }

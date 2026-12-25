@@ -39,7 +39,7 @@ export function discountsOf(error: unknown): ListedDiscount[] | null {
 }
 
 export interface CheckWords {
-  /** The bill row's label, which heads its block when the sheet holds several. */
+  /** The discount by its value, which heads its block when the sheet holds several. */
   label: string;
   sentence: string;
   removeName: string;
@@ -77,7 +77,7 @@ function amountOff(discount: DiscountValue): string {
       : "";
 }
 
-/** A discount as its row on the bill labels it: "10%", "Discount €10.00" or "Free". */
+/** A discount by its value: "10%", "Discount €10.00" or "Free". */
 export function discountValueText(discount: DiscountValue): string {
   return discount.action === "comp"
     ? t("comp.free")

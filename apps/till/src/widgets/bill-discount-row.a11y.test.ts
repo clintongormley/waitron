@@ -32,13 +32,16 @@ const onBurger: PendingDiscountView = {
 };
 
 const states: [string, Partial<TillBillDiscountRow>][] = [
-  ["at the foot", { discount: tenPercent, label: "10%" }],
+  ["at the foot", { discount: tenPercent, label: "Discount", footName: "10%" }],
   [
     "under a sent dish",
     { discount: onBurger, label: "Discount", form: "dish", quiet: true, dishName: "Burger" },
   ],
   ["under a new dish", { discount: onBurger, label: "Discount", form: "dish", dishName: "Burger" }],
-  ["more than the bill", { discount: { ...tenPercent, holds: "cut_down" }, label: "10%" }],
+  [
+    "more than the bill",
+    { discount: { ...tenPercent, holds: "cut_down" }, label: "Discount", footName: "10%" },
+  ],
   [
     "more than the dish's price",
     {
@@ -50,10 +53,10 @@ const states: [string, Partial<TillBillDiscountRow>][] = [
     },
   ],
   [
-    "a dish's own discount, labelled by its value, under a sent dish",
+    "a dish's own discount under a sent dish",
     {
       discount: { ...onBurger, origin: "given" },
-      label: "Discount €1.20",
+      label: "Discount",
       form: "dish",
       quiet: true,
       dishName: "Burger",
@@ -63,16 +66,16 @@ const states: [string, Partial<TillBillDiscountRow>][] = [
     "a dish's own discount more than the dish's price, under a new dish",
     {
       discount: { ...onBurger, origin: "given", holds: "cut_down" },
-      label: "Discount €1.20",
+      label: "Discount",
       form: "dish",
       dishName: "Burger",
     },
   ],
   [
-    "under a set menu, by its value",
+    "under a set menu",
     {
       discount: { ...tenPercent, id: "d-menu", target: { kind: "set_menu", lineId: "menu-1" } },
-      label: "10%",
+      label: "Discount",
       form: "dish",
       dishName: "Lunch menu",
     },
@@ -81,11 +84,18 @@ const states: [string, Partial<TillBillDiscountRow>][] = [
     "no longer applies",
     {
       discount: { ...tenPercent, holds: "set_menu_gone", takes: "0.00" },
-      label: "50% · Lunch menu",
+      label: "Discount · Lunch menu",
+      footName: "50% · Lunch menu",
     },
   ],
-  ["while its Remove is out", { discount: tenPercent, label: "10%", removing: "d-10" }],
-  ["while another Remove is out", { discount: tenPercent, label: "10%", removing: "d-other" }],
+  [
+    "while its Remove is out",
+    { discount: tenPercent, label: "Discount", footName: "10%", removing: "d-10" },
+  ],
+  [
+    "while another Remove is out",
+    { discount: tenPercent, label: "Discount", footName: "10%", removing: "d-other" },
+  ],
 ];
 
 describe.each(["light", "dark"] as const)("a bill's discount row a11y (%s)", (theme) => {

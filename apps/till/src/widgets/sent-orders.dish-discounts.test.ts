@@ -75,14 +75,14 @@ const burger = sentDish("burger", {
   ],
 });
 
-it("draws a sent dish's own discount under it by its value, and its Remove sends the discount's id", async () => {
+it("draws a sent dish's own discount under it as Discount, and its Remove sends the discount's id", async () => {
   const el = await mount(sentCurrent([burger]), [onLine("d-burger", "burger")]);
   const removed: unknown[] = [];
   el.addEventListener("remove-discount", (event) => removed.push((event as CustomEvent).detail));
 
   const li = el.shadowRoot!.querySelector('li:has([data-sent-row="burger"])')!;
   const [row] = await rowsIn(li);
-  expect(label(row!)).toBe("10%");
+  expect(label(row!)).toBe("Discount");
   removeOf(row!).click();
   expect(removed).toEqual([expect.objectContaining({ discountId: "d-burger" })]);
 });
@@ -94,7 +94,7 @@ it("draws a discount on a sent dish's extra under the dish, naming the extra, wh
 
   const li = el.shadowRoot!.querySelector('li:has([data-sent-row="burger"])')!;
   const rows = await rowsIn(li);
-  expect(rows.map(label)).toEqual(["Discount €0.50 · Bacon"]);
+  expect(rows.map(label)).toEqual(["Discount · Bacon"]);
   expect(removeOf(rows[0]!).getAttribute("aria-label")).toBe("Remove €0.50 off the Bacon");
 });
 
@@ -135,7 +135,7 @@ it("draws a partly served and cancelled dish's discounts only under the portions
 
   const active = el.shadowRoot!.querySelector('li[data-fired-line="burger"]')!;
   expect(el.shadowRoot!.querySelectorAll('li[data-served-line="burger"]')).toHaveLength(2);
-  expect((await rowsIn(active)).map(label)).toEqual(["10%", "Discount €0.50 · Bacon"]);
+  expect((await rowsIn(active)).map(label)).toEqual(["Discount", "Discount · Bacon"]);
   expect((await rowsIn(el.shadowRoot!)).map((row) => row.discount.id)).toEqual([
     "d-burger",
     "d-bacon",
@@ -150,5 +150,29 @@ it("draws a wholly cancelled but charged dish's discounts once, under its one ro
   ]);
 
   expect(el.shadowRoot!.querySelectorAll('[data-sent-row="burger"]')).toHaveLength(1);
-  expect((await rowsIn(el.shadowRoot!)).map(label)).toEqual(["10%", "Discount €0.50 · Bacon"]);
+  expect((await rowsIn(el.shadowRoot!)).map(label)).toEqual(["Discount", "Discount · Bacon"]);
 });
+
+it.each([360, 390, 900])(
+  "at %d px, ends a discount's amount where the dishes' prices end, with its × to the row's edge",
+  async (width) => {
+    const flan = sentDish("flan", { name: "Flan", netAmount: "4.00" });
+    const pair = sentDish("pair", { name: "Beer", netAmount: "4.00", quantity: "2.000" });
+    const el = await mount(sentCurrent([burger, flan, pair]), [
+      onLine("d-burger", "burger"),
+      onLine("d-pair", "pair"),
+    ]);
+    el.parentElement!.style.width = `${width}px`;
+    const ends = (node: Element) => Math.round(node.getBoundingClientRect().right);
+
+    const rows = await rowsIn(el.shadowRoot!);
+    const prices = [...el.shadowRoot!.querySelectorAll(".row-price")].map(ends);
+    expect(prices).toHaveLength(3);
+    expect(new Set(prices).size).toBe(1);
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(ends(row.shadowRoot!.querySelector("[data-discount-amount]")!)).toBe(prices[0]);
+      expect(ends(removeOf(row))).toBe(ends(row.closest("li")!));
+    }
+  },
+);

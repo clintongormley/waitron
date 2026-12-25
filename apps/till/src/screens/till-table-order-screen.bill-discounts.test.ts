@@ -113,13 +113,13 @@ const payAmount = (el: HTMLElement) =>
   el.shadowRoot!.querySelector("[data-pay-sheet] .foot-amount")!.textContent!.trim();
 const cents = (money: string) => Math.round(Number(money.replace(/[^\d.]/g, "")) * 100);
 
-it("dt-a 1: the order draws the 10% with what it takes, then Pay with the bill's amount", async () => {
+it("dt-a 1: the order draws the 10% as Discount with what it takes, then Pay with the bill's amount", async () => {
   const { el } = await screenWith([tenPercent], "40.50");
 
   const foot = el.shadowRoot!.querySelector("[data-bill-discounts]")!;
   expect(foot.querySelector("wt-course-heading")!.textContent!.trim()).toBe("Discounts");
   const [ten] = foot.querySelectorAll("till-bill-discount-row");
-  expect(inRow(ten!, "[data-discount-label]")).toBe("10%");
+  expect(inRow(ten!, "[data-discount-label]")).toBe("Discount");
   expect(inRow(ten!, "[data-discount-amount]")).toBe("−\u2060€4.50");
   const pay = el.shadowRoot!.querySelector("[data-pay-sheet]")!;
   expect(foot.compareDocumentPosition(pay) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -130,7 +130,8 @@ it("dt-a 2: a moved dish's share sits under the Burger, the bill's own discount 
   const { el, sentOrders } = await screenWith([burgerShare, tenEuros], "33.80");
 
   const foot = [...el.shadowRoot!.querySelectorAll("[data-bill-discounts] till-bill-discount-row")];
-  expect(foot.map((each) => inRow(each, "[data-discount-label]"))).toEqual(["Discount €10.00"]);
+  expect(foot.map((each) => inRow(each, "[data-discount-label]"))).toEqual(["Discount"]);
+  expect(foot.map((each) => inRow(each, "[data-discount-amount]"))).toEqual(["−\u2060€10.00"]);
   const burger = sentOrders.shadowRoot!.querySelector('[data-fired-line="l-burger"]')!;
   const under = burger.querySelector("till-bill-discount-row")!;
   expect(inRow(under, "[data-discount-label]")).toBe("Discount");

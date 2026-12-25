@@ -35,6 +35,7 @@ export class TillSetMenuBillView extends LitElement {
       :host {
         display: block;
         min-width: 0;
+        --till-discount-end: var(--wt-space-4);
       }
       .row {
         display: grid;

@@ -19,11 +19,11 @@ En un pedido aparcado del **Mostrador**, toca un plato sin enviar y elige **Desc
 La hoja muestra la cantidad de cada extra por plato.
 
 Los descuentos en toda la cuenta y en un menú aparecen en **Descuentos**, al pie del pedido.
-El Gratis, el 10 % o los 2,00 de descuento de un plato aparecen bajo el plato.
+El **Gratis** o el **Descuento** de un plato aparece bajo el plato, con lo que se ha descontado.
 Gratis o un porcentaje en un plato cubren también los extras que se
 le añadan después. El Gratis o el descuento de un extra aparece bajo el extra, o bajo su plato,
 seguido del nombre del extra.
-Para quitar un descuento, pulsa **Quitar** junto a él antes de cobrar o imprimir la cuenta. Un plato
+Para quitar un descuento, toca la **×** que tiene al lado antes de cobrar o imprimir la cuenta. Un plato
 gratis o con descuento propio sale de su menú y el descuento se resta de su propio precio; vuelve
 al menú cuando quitas el descuento.
 En un pedido del mostrador enviado antes de cobrar, puedes quitarlo hasta que el cliente pague. Si al

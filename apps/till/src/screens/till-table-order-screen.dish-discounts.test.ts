@@ -96,7 +96,7 @@ it("draws a discount on either portion of a row of identical dishes under the di
   const dish = fallback.querySelector('[data-sent-fallback-line="burger-1"]')!;
   expect(fallback.querySelectorAll("[data-sent-fallback-line]")).toHaveLength(1);
   const extra = dish.querySelector('[data-sent-fallback-extra="bacon-1"]')!;
-  expect(under(dish)).toEqual(["10%"]);
+  expect(under(dish)).toEqual(["Discount"]);
   expect(under(extra)).toEqual(["Free"]);
 
   const heard: RemoveDiscountDetail[] = [];
@@ -126,7 +126,7 @@ it("draws two identical dishes as separate rows once only one holds discounts, e
   expect(under(plain.querySelector('[data-sent-fallback-extra="bacon-1"]')!)).toEqual([]);
   const dish = fallback.querySelector('[data-sent-fallback-line="burger-2"]')!;
   const extra = dish.querySelector('[data-sent-fallback-extra="bacon-2"]')!;
-  expect(under(dish)).toEqual(["10%"]);
+  expect(under(dish)).toEqual(["Discount"]);
   expect(under(extra)).toEqual(["Free"]);
 
   const heard: RemoveDiscountDetail[] = [];
@@ -169,4 +169,23 @@ it("draws a partly cancelled dish's and extra's discounts once each", async () =
       (row) => row.discount.id,
     ),
   ).toEqual(["d-burger", "d-bacon"]);
+});
+
+it("ends every price and every discount's amount in one column, the foot's too, each × beside it", async () => {
+  const { el, fallback } = await fallbackWith([
+    onLine("d-bill", "", { target: { kind: "bill" }, lines: [] }),
+    onLine("d-burger", "burger-2"),
+    onLine("d-bacon", "bacon-2", { action: "comp", percentBp: null, takes: "1.50" }),
+  ]);
+  const ends = (node: Element) => Math.round(node.getBoundingClientRect().right);
+
+  const prices = [...fallback.querySelectorAll("[data-sent-fallback-price]")].map(ends);
+  expect(prices).toHaveLength(4);
+  expect(new Set(prices).size).toBe(1);
+  const rows = [...el.shadowRoot!.querySelectorAll("till-bill-discount-row")];
+  expect(rows).toHaveLength(3);
+  for (const row of rows) {
+    expect(ends(row.shadowRoot!.querySelector("[data-discount-amount]")!)).toBe(prices[0]);
+    expect(ends(row.shadowRoot!.querySelector("[data-discount-remove]")!)).toBe(prices[0]! + 44);
+  }
 });
