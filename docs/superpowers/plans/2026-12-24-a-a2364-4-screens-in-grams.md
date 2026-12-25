@@ -60,7 +60,7 @@
 | An extra under a dish | `Cheese 200 g`; kitchen `+ 200 g CHEESE` | `Cheese 1.25 kg` | `Cheese 1 kg` |
 | Refund; unserved dishes named when a bill is printed or a credit cancelled | `Iberian ham 200 g` (today `× 0.2`) | `Sea bass 1.25 kg` | `Hake 1 kg` (today `Hake`) |
 | "The menu has changed" | `Iberian ham 200 g` (today no amount) | `Sea bass 1.25 kg` | `Hake 1 kg` |
-| The bill the till shows a guest | `200 g` (today `0.2`) | `1.25 kg` | `1 kg` (today `1`) |
+| The bill the till shows a guest, the amount after the dish | `Iberian ham 200 g` (today `0.2 Iberian ham`) | `Sea bass 1.25 kg` | `Hake 1 kg` (today `1 Hake`) |
 | Find a bill's window for an unpaid online order | `Ham 200 g`, extra `Cheese 50 g` (today `Ham × 0.2`, `Cheese × 0.05`) | `Sea bass 1.25 kg` | `Hake 1 kg` (today `Hake`) |
 | Order details | `Iberian ham 200 g` | `Sea bass 1.25 kg` | `Hake 1 kg` |
 | Amount field, typed or opened again (4b) | `200` with `g` | `1250` with `g` | `1000` with `g` |
@@ -101,7 +101,7 @@ export const unitCode: (code: HardwareUnit | null | undefined) => { hardwareUnit
 - **Closing without payment** (`close-without-paying.ts:405-425`) compares two readings of the bill with the unit left out. The code must be left out too, or a till is told that the bill changed.
 - **Fire's window.** The till rebuilds the box's sentence and compares the two (`till-table-order-service-dialogs.ts:380`, `order-group-reads.ts:165`). If only one side changes, Fire also names dishes already sent. Both will call one new function in `readable-quantity.ts`: `groupSummaryText(rows: { name: string; quantity: string; unit: string; hardwareUnit?: HardwareUnit }[]): string`.
 - **Unserved dishes** (`meal-end.ts`) and **refund rows** (`cancelled-lines.ts`, `give-back-read.ts`) send no unit today. They send it, hidden for Each.
-- **The guest's bill on the till** (`state/guest-bill.ts`, `widgets/guest-bill.ts`) prints a bare `0.35`, always with a point. It gets the unit, in the bill's language. *Not in the design.*
+- **The guest's bill on the till** (`state/guest-bill.ts`, `widgets/guest-bill.ts`) prints a bare `0.35`, always with a point. It gets the unit, in the bill's language. *Not in the design.* The amount goes after the dish, as on the order screen: `Iberian ham 200 g`, `Croquettes × 2`, and one counted dish or set menu by its name alone. The owner, 25 December 2026, 09:43: "Looks good. But on Aquí tiene su cuenta, i see the quantities are before the dish, unlike everywhere else". There is no amount column; names and discounts start at the row's left edge. `dishQuantityText` takes the bill's language for this.
 - **Finish table's heading** adds amounts up, so 0.2 kg is "0.2 dishes". A measured dish counts as one. *Not in the design.*
 - **"The menu has changed"** (`menu-refresh.ts`, `refreshBasket` and `partsRepriced`): a measured dish's name carries its amount in the unit it now has, "Ham 2 g". Counted dishes, extras and dishes that cannot stay keep their name alone.
 - **Extras' portions** on the options sheet (`extraPortion`): a portion with a code reads `50 g`; others keep today's decimals.
@@ -180,7 +180,7 @@ Run `pnpm --filter <package> exec vitest run <files> --maxWorkers=2 --reporter=d
 
 **Task 4. Lists with no unit today.** Files: `meal-end.ts`, `cancelled-lines.ts`, `give-back-read.ts`, `give-back-lines.ts`, `finish-table-dialog.ts`, the two `guest-bill.ts`, and their types.
 - `@waitron/server`: `src/meal-end.test.ts` (a weighed unserved dish answers its unit and code); `src/give-back.test.ts` (a weighed line does; one sold in Each has neither).
-- `@waitron/till`: `src/widgets/give-back-dialog.test.ts`: `Ham 200 g`. `src/widgets/finish-table-dialog.test.ts`: 0.2 kg and one soup make two dishes. `src/widgets/guest-bill.test.ts`: a Spanish bill on an English till says `1,25 kg`.
+- `@waitron/till`: `src/widgets/give-back-dialog.test.ts`: `Ham 200 g`. `src/widgets/finish-table-dialog.test.ts`: 0.2 kg and one soup make two dishes. `src/widgets/guest-bill.test.ts`: a Spanish bill on an English till says `Sea bass 1,25 kg`.
 
 **Task 5. Fire, the changed menu and portions.** Files: `readable-quantity.ts`, `order-group-reads.ts`, `till-table-order-service-dialogs.ts`, `menu-refresh.ts`, `dish-choice-groups.ts`.
 - `@waitron/server`, `src/order-group-reads.test.ts`: the summary says `Fish 375 g`.
@@ -222,7 +222,7 @@ At 390 and 1280, light and dark, in English and Spanish, plus one Galician pictu
 - **4a:** one table with 200 g ham, **1.25 kg sea bass**, exactly 1 kg hake and a dish with a 200 g extra: rows, a sent dish's sheet, Pay, move, cancel, refund, Fire, Finish table, the guest's bill. An unpaid online order in Find a bill. The same order on a station, on the pass and in Order details. "The menu has changed" with "Ham 2 g". An extra's `50 g` portion.
 - **4b:** weighing with `1250` typed, and the row it makes (**1.25 kg**); the options sheet opened on it; the refusal; the extras form with `50`.
 
-Check that `1.25 kg` fits in front of the name on the guest's bill at 390.
+Check that `1.25 kg` stays whole after the name on the guest's bill at 390 and 320.
 
 ## 5. Checks that change on purpose
 
@@ -250,6 +250,9 @@ Found by reading, so the list may be short of a few. After tasks 1 and 2, run th
 | `screens/till-table-order-screen.open-row.test.ts:475` | `0.25 kg` | `250 g` |
 | `screens/till-table-order-screen.move-dishes.test.ts:347` | `Cheese 0.25 kg` | `Cheese 250 g` |
 | `state/menu-refresh.test.ts:704,714,727,735` | `burger` | `burger 2 kg` |
+| `widgets/guest-bill.test.ts:158,288,303` | `3 Beef burger` | `Beef burger × 3` (the owner, 25 December 2026, 09:43); same prices |
+| the same file, `:279` | `1 Daily menu €14.00`, `1 Beef burger +€2.00` | `Daily menu €14.00`, `Beef burger +€2.00` |
+| the same file, the case on a long name's room | the name starts where the amount column ends | every name and discount starts at the row's left edge, at 390 and 320; the price stays clear |
 | `till-app-menu-refresh.test.ts:700` | `Lemonade €3.00 each → €3.00/kg` | `Lemonade 1 kg €3.00 each → €3.00/kg` |
 
 Where a language case would lose its decimal sign, keep one with 1.375 kg.
@@ -288,7 +291,7 @@ The Dashboard's extras tests use a kilogram without a code, so they do not chang
 4. **The new sentence is used for every typed unit without decimals,** a venue's own included.
 5. **The Dashboard's Portion field uses the same sentence:** "fits this product's unit" would puzzle someone typing grams for a product priced per kilogram.
 6. **"The menu has changed" adds the amount to measured dishes only;** a counted dish's row does not change.
-7. **The guest's bill on the till and Finish table's count are fixed here:** both show a bare amount, found by search.
+7. **The guest's bill on the till and Finish table's count are fixed here:** both show a bare amount, found by search. The owner put the bill's amounts after the dishes on 25 December 2026, 09:43.
 
 ## 7. Size
 

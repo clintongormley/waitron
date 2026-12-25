@@ -2434,7 +2434,8 @@ receipts and invoices `quantityText` in `packages/orders-sales/src/receipt-figur
 
 On the till, the helpers in `apps/till/src/widgets/dish-format.ts` do it. Pass `quantityText` or
 `dishQuantityText` the whole line, not its `unitName`: the unit's words alone also typecheck, and the
-amount then shows no unit. For a dish not yet sent, `draftUnit` gives the product's unit. The server's
+amount then shows no unit. `dishQuantityText` uses the till's language; the guest's bill passes its own as
+the fourth input. For a dish not yet sent, `draftUnit` gives the product's unit. The server's
 Fire summary, and the till's check of it, use `groupSummaryText` from `@waitron/shared`. On the server,
 `readStaffDishUnits` in `apps/server/src/staff-unit-names.ts` gives a saved line's `unitName` and
 `hardwareUnit` together, to spread into what a staff screen receives.
