@@ -41,8 +41,13 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readRows } from "./adjustment-rows.js";
+import { readBillEditState } from "./bill-editing.js";
+import { printed, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import {
   fiscalRecordCount,
+  inTx,
+  partyRevisionOf,
+  send,
   takeCashContribution,
   seatedWith,
   provisionBillVenue,
@@ -124,6 +129,48 @@ it("returns the saved bill after cancellation only for the same dish path", asyn
     status: 409,
     error: { code: "dish.gone" },
   });
+});
+
+it("cancels a dish on hold on a reopened bill whose receipt is from an earlier day", async () => {
+  const { db } = suite;
+  const venue = await provisionBillVenue(db, { printReceipts: true });
+  const { app, cookie } = venue;
+  onTestFinished(() => void vi.useRealTimers());
+  vi.setSystemTime(new Date(Date.now() - 86_400_000));
+  const { partyId, tableId, tabId } = await printed(venue, await seatedWith(venue, "Octopus"));
+  expect(await reopenInPlace(venue, tabId)).toMatchObject({ status: 200 });
+  const ordered = await send(app, cookie, "POST", `/api/parties/${partyId}/groups`, {
+    billId: tabId,
+    expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, tabId)),
+    submissionId: randomUUID(),
+    expectedPartyRevision: await partyRevisionOf(venue, tabId),
+    groups: [
+      { lines: [{ menuItemId: venue.offerFor("Octopus"), quantity: "1" }], release: "hold" },
+    ],
+  });
+  expect(ordered).toMatchObject({ status: 200 });
+  vi.useRealTimers();
+  await db.update(floorZones).set({ tableOrdering: "once_seated" });
+  const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
+  const now = () => new Date();
+  const code = (await inTx(venue, (tx) => tableCodes(tx, ring, false))).get(tableId)!;
+  const visit = await openVisit(db, ring, code, now().getTime());
+  if ("error" in visit) throw new Error(visit.error);
+  const held = (await inTx(venue, (tx) => readRows(tx, tabId))).at(-1)!;
+
+  const answer = await changeGuestDish(
+    { db, ring, now, cfg: venue.cfg, serving: () => true },
+    visit.pass,
+    held.id,
+    {
+      submissionId: randomUUID(),
+      billId: tabId,
+      change: { kind: "cancel", saved: { quantity: 1, options: [], extras: [] } },
+    },
+  );
+
+  expect(answer).toMatchObject({ table: { bill: { billId: tabId } } });
+  expect(await inTx(venue, (tx) => readRows(tx, tabId))).toHaveLength(1);
 });
 
 it("rechecks dispatch without a kitchen screen", async () => {

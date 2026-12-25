@@ -25,7 +25,7 @@ import {
   workingOrderLines,
   workingOrders,
 } from "@waitron/db";
-import { eq, inArray } from "drizzle-orm";
+import { eq, inArray, sql } from "drizzle-orm";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { readCurrentOrders } from "./order-group-reads.js";
 import { placeGuestGroups } from "./order-group-submission.js";
@@ -52,6 +52,8 @@ import {
   seedCashWithTip,
   seedPendingCardPayment,
 } from "./testing/bill-payment-fixture.js";
+import { provisionBillVenue, seatedWith } from "./testing/bill-venue.js";
+import { printed as printedBill, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { ALL_MODULES, enabledFloorAnnotators, VENUE_SERVICE } from "./modules.js";
 import { setNeedsClearingInEveryDepartment } from "./testing/needs-clearing.js";
 import { createTable } from "./testing/live-table.js";
@@ -172,6 +174,66 @@ it("allows a price check but stops a send during card payment even on a presente
     reply: { status: 409, error: { code: "bill.payment_in_progress", params: {} } },
   });
 });
+
+it.each([
+  ["yesterday", 409, 2],
+  ["today", undefined, 3],
+])(
+  "answers an order on a reopened bill whose receipt is from %s",
+  async (printedOn, status, dishes) => {
+    const venue = await provisionBillVenue(db, { printReceipts: true });
+    onTestFinished(() => void vi.useRealTimers());
+    if (printedOn === "yesterday") vi.setSystemTime(new Date(Date.now() - 86_400_000));
+    const { tableId, tabId } = await printedBill(
+      venue,
+      await seatedWith(venue, "Octopus", "Croquettes"),
+    );
+    vi.useRealTimers();
+    const approver = { personId: venue.adminId, pin: "1234" };
+    expect(await reopenInPlace(venue, tabId, { approver })).toMatchObject({ status: 200 });
+    await db.update(floorZones).set({ tableOrdering: "once_seated" });
+    const { pass } = await scan(tableId, new Date());
+    const { menus } = await inTx((tx) => VENUE_SERVICE.listZoneOffers(tx, venue.zoneId));
+    const written = () =>
+      db.all(sql`select revision, (select count(*) from working_order_lines) as dishes,
+        (select count(*) from print_jobs) as jobs, (select count(*) from order_groups) as groups
+        from working_orders where id = ${tabId}`);
+    const before = written();
+
+    const answer = await placeTableOrder(
+      { db, cfg: venue.cfg, ring, now: () => new Date(), serving: () => true },
+      pass,
+      {
+        submissionId: randomUUID(),
+        table: { bill: { billId: tabId }, party: { guests: 2, allergies: [] } },
+        menuVersionId: menus[0]!.versionId,
+        expectedTotal: "20.00",
+        dishes: [
+          {
+            key: "a",
+            kind: "dish",
+            menuItemId: venue.offerFor("Octopus"),
+            quantity: 1,
+            variantId: null,
+            options: [],
+            extras: [],
+          },
+        ],
+      },
+    );
+
+    if (status !== undefined) {
+      expect(answer).toEqual({
+        status,
+        error: { code: "bill.closed", params: { billId: tabId, reason: "bill.reopened_away" } },
+      });
+      expect(written()).toEqual(before);
+    } else expect(answer).toMatchObject({ lineIds: [expect.any(String)] });
+    expect(
+      await db.select().from(workingOrderLines).where(eq(workingOrderLines.workingOrderId, tabId)),
+    ).toHaveLength(dishes);
+  },
+);
 
 const unanswered = { allergyAnswer: null, allergyAnsweredAt: null, allergyAnsweredBy: null };
 const firstBill = { newBill: { name: null, knownSeated: false } };
