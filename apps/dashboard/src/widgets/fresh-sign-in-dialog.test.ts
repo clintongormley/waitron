@@ -206,9 +206,7 @@ it("keeps a wrong answer beside the password and Cancel clears it without retryi
         )!.disabled,
     )
     .toBe(false);
-  el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-dialog"]>("wt-dialog")!.requestClose(
-    "cancel",
-  );
+  el.shadowRoot!.querySelector<HTMLElement>("wt-button[slot=cancel]")!.click();
   expect(await result).toBe(false);
   expect(api.confirmFreshSignIn).toHaveBeenCalledTimes(1);
   expect(signIn.typed).toBe(false);
@@ -369,17 +367,22 @@ it("a Set password refusal follows a change of language", async () => {
   expect(await result).toBe(false);
 });
 
-it("Cancel wins over a Set password request accepted before the window reports its close", async () => {
-  const { el, api, result, onSetPassword, button } = await openSetPassword();
-  let accept!: () => void;
-  api.requestPasswordReset.mockReturnValueOnce(new Promise<void>((done) => (accept = done)));
-  button()!.click();
-  await expect.poll(() => button()!.loading).toBe(true);
-  expect(await el.shadowRoot!.querySelector("wt-dialog")!.requestClose("cancel")).toBe(true);
-  accept();
-  expect(await result).toBe(false);
-  expect(onSetPassword).not.toHaveBeenCalled();
-});
+it.each(["cancel", "escape"] as const)(
+  "closing by %s wins over a Set password request accepted just after",
+  async (reason) => {
+    const { el, api, result, onSetPassword, button } = await openSetPassword();
+    let accept!: () => void;
+    api.requestPasswordReset.mockReturnValueOnce(new Promise<void>((done) => (accept = done)));
+    button()!.click();
+    await expect.poll(() => button()!.loading).toBe(true);
+    if (reason === "cancel")
+      el.shadowRoot!.querySelector<HTMLElement>("wt-button[slot=cancel]")!.click();
+    else expect(await el.shadowRoot!.querySelector("wt-dialog")!.requestClose(reason)).toBe(true);
+    accept();
+    expect(await result).toBe(false);
+    expect(onSetPassword).not.toHaveBeenCalled();
+  },
+);
 
 it("two quick presses on Set password ask for one email", async () => {
   const { api, result, onSetPassword, button } = await openSetPassword();
@@ -415,7 +418,7 @@ it.each(["accepted", "refused"])(
   },
 );
 
-it("Enter on the passkey button confirms through the shared endpoint using the real browser library", async () => {
+function stubPasskey() {
   vi.spyOn(navigator.credentials, "get").mockResolvedValue({
     id: "cred-mine",
     rawId: new Uint8Array([1]).buffer,
@@ -429,6 +432,76 @@ it("Enter on the passkey button confirms through the shared endpoint using the r
     },
     getClientExtensionResults: () => ({}),
   } as unknown as PublicKeyCredential);
+}
+
+const confirmations = [
+  { way: "password", own: profile },
+  { way: "passkey", own: profileWithPasskey },
+] as const;
+
+/** Presses the confirmation and holds the box's answer until `accept`. */
+async function sendConfirmation({ way, own }: (typeof confirmations)[number]) {
+  stubPasskey();
+  const opened = await open(own);
+  const { el, api, signIn } = opened;
+  let accept!: () => void;
+  api.confirmFreshSignIn.mockReturnValueOnce(new Promise<void>((done) => (accept = done)));
+  api.freshSignInPasskeyOptions.mockResolvedValue({
+    challengeHandle: "h1",
+    options: { challenge: "AQID" },
+  });
+  if (way === "password")
+    signIn
+      .shadowRoot!.querySelector("wt-input[name=current-password]")!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "correct password" } }));
+  await el.updateComplete;
+  (way === "passkey"
+    ? signIn.shadowRoot!.querySelector<HTMLElement>("[data-test=use-passkey]")!
+    : el.shadowRoot!.querySelector<HTMLElement>("[data-test=confirm-proof]")!
+  ).click();
+  await expect.poll(() => api.confirmFreshSignIn.mock.calls.length).toBe(1);
+  return { ...opened, accept };
+}
+
+for (const reason of ["cancel", "escape"] as const)
+  it.each(confirmations)(
+    `a $way accepted just after closing by ${reason} does not carry on`,
+    async (confirmation) => {
+      const { el, result, accept } = await sendConfirmation(confirmation);
+      if (reason === "cancel")
+        el.shadowRoot!.querySelector<HTMLElement>("wt-button[slot=cancel]")!.click();
+      else expect(await el.shadowRoot!.querySelector("wt-dialog")!.requestClose(reason)).toBe(true);
+      accept();
+      expect(await result).toBe(false);
+    },
+  );
+
+it.each(confirmations)("a $way accepted without Cancel carries on", async (confirmation) => {
+  const { result, accept } = await sendConfirmation(confirmation);
+  accept();
+  expect(await result).toBe(true);
+});
+
+it.each(confirmations)(
+  "a window opened again ignores the earlier $way being accepted",
+  async (confirmation) => {
+    const { el, stop, result, accept } = await sendConfirmation(confirmation);
+    stop.abort();
+    expect(await result).toBe(false);
+    const again = new AbortController();
+    const answered = vi.fn();
+    const reopened = el.show(again.signal);
+    void reopened.then(answered);
+    accept();
+    await new Promise((done) => setTimeout(done, 0));
+    expect(answered).not.toHaveBeenCalled();
+    again.abort();
+    expect(await reopened).toBe(false);
+  },
+);
+
+it("Enter on the passkey button confirms through the shared endpoint using the real browser library", async () => {
+  stubPasskey();
   const { api, result, signIn } = await open({
     ...profile,
     passkeys: [{ id: "cred-mine", createdAt: "", lastUsedAt: null, provider: null }],

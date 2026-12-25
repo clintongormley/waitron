@@ -2769,7 +2769,9 @@ that write succeeds, before refreshing. Saving a child form commits its child sc
 Bind the dialog's `beforeClose` property to a scoped coordinator request and return whether its
 outcome is `"proceeded"`. Keep the callback reference stable while that editor is open:
 `WtDialog.requestClose` rejects a pending close if its `beforeClose` callback changes. Route Cancel through
-`requestClose("cancel")`: it restores the selected drafts and leaves without asking. Close, Back,
+`requestClose("cancel")`: it restores the selected drafts and leaves without asking. `requestClose`
+is refused while another leave is in progress, so a window whose Cancel must always stop a pending
+action closes itself directly, as "Confirm it is you" does. Close, Back,
 Skip and switching actions use `"navigation"` and still ask about unsaved work. Route an existing
 backdrop action through `requestClose("backdrop")`. Native Escape uses the same gate,
 even after Chromium dropped focus to the page body, unless a non-manual popover or a modal
