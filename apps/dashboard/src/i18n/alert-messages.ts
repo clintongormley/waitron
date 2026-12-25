@@ -141,7 +141,7 @@ export const ALERT_MESSAGES: Readonly<
       "Segue fallando unha tarefa do servidor: {job:job_name}. O servidor téntao de novo automaticamente.",
   },
   "email.not_sending": {
-    en: "Some emails have not been sent. The oldest has waited over an hour.",
+    en: "Some emails have not been sent. The oldest has been waiting for over an hour.",
     es: "Hay correos sin enviar. El más antiguo lleva más de una hora esperando.",
     "ca-ES": "Hi ha correus sense enviar. El més antic fa més d’una hora que espera.",
     "ca-ES-valencia": "Hi ha correus sense enviar. El més antic fa més d’una hora que espera.",

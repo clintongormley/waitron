@@ -1886,7 +1886,7 @@ export const en = {
   "email.title": "Email",
   "email.local_capture":
     "Messages are captured on this box. No email is sent to the public internet.",
-  "email.smtp": "Account email is sent to real inboxes through your configured mail server.",
+  "email.smtp": "Your mail server is configured to send account email.",
   "email.cloud": "Waitron Cloud sends invitations and password reset emails.",
   "email.unconfigured":
     "Email is not configured. Invitations and password reset emails cannot be delivered.",
@@ -7385,8 +7385,7 @@ export const es: Record<StringKey, string> = {
   "email.title": "Correo",
   "email.local_capture":
     "Los mensajes se guardan en este servidor. No se envía ningún correo a Internet.",
-  "email.smtp":
-    "El correo de cuentas llega a buzones reales mediante el servidor de correo configurado.",
+  "email.smtp": "Tu servidor de correo está configurado para enviar el correo de cuentas.",
   "email.cloud": "Waitron Cloud envía invitaciones y correos para restablecer contraseñas.",
   "email.unconfigured":
     "El correo no está configurado. No se pueden enviar invitaciones ni correos para restablecer contraseñas.",

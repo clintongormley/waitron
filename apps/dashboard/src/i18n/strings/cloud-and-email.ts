@@ -179,8 +179,7 @@ export const catalanCloudAndEmail = {
   "email.title": catalanSignInAndShell["nav.email"],
   "email.local_capture":
     "Els missatges es desen en aquest servidor. No s’envia cap correu per Internet.",
-  "email.smtp":
-    "El servidor de correu configurat envia els missatges dels comptes a les bústies reals dels destinataris.",
+  "email.smtp": "El servidor de correu està configurat per enviar els missatges dels comptes.",
   "email.cloud": "Waitron Cloud envia les invitacions i els correus per restablir la contrasenya.",
   "email.unconfigured":
     "El correu no està configurat. No es poden enviar invitacions ni correus per restablir la contrasenya.",
@@ -373,6 +372,7 @@ export const valencianCloudAndEmail = {
   "cloud.emergency_unavailable":
     "No es poden consultar els detalls de l’inici d’emergència. És possible que Cloud encara no oferisca allotjament d’emergència per a este local.",
   "cloud.emergency_stale": "Estes dades poden haver canviat.",
+  "email.smtp": "El servidor de correu està configurat per a enviar els missatges dels comptes.",
   "email.local_capture":
     "Els missatges es guarden en este servidor. No s’envia cap correu per Internet.",
   "email.empty": "Encara no s’ha guardat cap missatge.",

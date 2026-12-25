@@ -4,8 +4,7 @@ export const galicianEmail = {
   "email.title": galicianSignInAndShell["nav.email"],
   "email.local_capture":
     "As mensaxes quedan gardadas neste servidor. Non se envía correo a través da internet pública.",
-  "email.smtp":
-    "Os correos das contas envíanse ás caixas de entrada dos destinatarios a través do servidor de correo configurado.",
+  "email.smtp": "O servidor de correo está configurado para enviar os correos das contas.",
   "email.cloud": "Waitron Cloud envía as invitacións e os correos para restablecer contrasinais.",
   "email.unconfigured":
     "O correo electrónico non está configurado. Non se poden entregar as invitacións nin os correos para restablecer contrasinais.",
