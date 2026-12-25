@@ -246,21 +246,33 @@ async function refundDestinations(
   advanced: Set<string>,
   mealExtra: number,
   undecided: Awaited<ReturnType<typeof undecidedPayments>>,
+  reopened: boolean,
 ): Promise<BillBalance["refundDestinations"]> {
   if (refunds.some((r) => r.state === "pending")) return undefined;
-  const sources = held.filter(
-    ({ row }) =>
-      row.state === "received" &&
-      !advanced.has(row.id) &&
-      (row.method === "card" || row.method === "cash"),
+  const payable = held.filter(
+    ({ row }) => row.state === "received" && (row.method === "card" || row.method === "cash"),
   );
+  let sources = payable.filter(({ row }) => !advanced.has(row.id));
   const kept = new Map<string, number>();
   if (sources.some(({ row }) => row.tip > 0)) {
     for (const { paymentId, remaining } of await keptTipShares(tx, [workingOrderId]))
       kept.set(paymentId, (kept.get(paymentId) ?? 0) + remaining);
   }
   if (!kept.size && !undecided.length && !mealExtra) return undefined;
-  const applied = overpaidShares(sources, refunds, mealExtra, undecided);
+  let applied = overpaidShares(sources, refunds, mealExtra, undecided);
+  const short =
+    undecided.reduce((sum, { cents }) => sum + cents, mealExtra) -
+    [...applied.values()].reduce((sum, cents) => sum + cents, 0);
+  if (reopened && short > 0) {
+    const advances = payable.filter(({ row }) => advanced.has(row.id));
+    let back = excessShares(advances, refunds, centsToDecimal(mealExtra));
+    // One payment holds the whole excess; the day close's extra stays with its own payment.
+    if (back.length === 1 && back[0]!.cents === mealExtra)
+      applied = new Map(undecided.map(({ row, cents }) => [row.id, cents]));
+    else back = excessShares(advances, refunds, centsToDecimal(short));
+    for (const { row, cents } of back) applied.set(row.id, cents);
+    sources = [...sources, ...advances];
+  }
   for (const { row } of sources) {
     const card = cards.get(row.id);
     if (!card || (!applied.get(row.id) && !kept.get(row.id))) continue;
@@ -616,6 +628,7 @@ export async function readBillBalance(
     advanced,
     order.status === "abandoned" ? 0 : mealExtra,
     undecided,
+    reopened !== undefined,
   );
   return {
     ...(destinations ? { refundDestinations: destinations } : {}),

@@ -4612,6 +4612,7 @@ const decisionCases = [
   "already refunded",
   "lost",
   "no permission",
+  "on account",
   "partial",
   "no cash",
 ];
@@ -4630,6 +4631,7 @@ it.each(decisionCases)(
         if (pathname.endsWith("/payments"))
           return json({
             status: "settled",
+            saleId: "sale-1",
             total: "10.00",
             overpaid: partial ? "3.00" : "5.00",
             refundDestinations: {
@@ -4671,6 +4673,7 @@ it.each(decisionCases)(
               state: "received",
               receivedAt: "2026-12-01T21:41:00Z",
               applied: "5.00",
+              hasTicket: label === "on account",
               held: method === "cash" ? "3.00" : "2.00",
               tip: method === "cash" ? "0.00" : "1.00",
               entry: method === "card" ? "reader" : null,
@@ -4751,7 +4754,7 @@ it.each(decisionCases)(
     expect(words(sheet())).toContain("Mon 30 Nov");
     const keepButton = () =>
       sheet()?.querySelector<HTMLElement & { loading: boolean }>("[data-keep-as-tip]");
-    if (label === "no permission") {
+    if (label === "no permission" || label === "on account") {
       expect(keepButton()).toBeNull();
       expect(words(sheet())).toContain("Refund €5.00");
       return;

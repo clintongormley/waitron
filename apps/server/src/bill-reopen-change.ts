@@ -204,9 +204,7 @@ export async function changeSinceLastClose(
   const represented = new Set([...drafts, ...deductions].map((draft) => draft.rate));
   const bare = new Set([...rates].filter((rate) => !represented.has(rate)));
   if (bare.size > 0) drafts = draftsOf(slots, bare, billId, onBill);
-  // `settleBases` moves cents within a line, so each try takes the deductions as filed.
-  const withDeductions = (dishes: Draft[]) => [...dishes, ...deductions.map((d) => ({ ...d }))];
-  drafts = withDeductions(drafts);
+  drafts.push(...deductions);
   const split = [
     ...vatBreakdown,
     // Core wants a group at every rate a line holds, though its lines there come to nothing.
@@ -214,10 +212,15 @@ export async function changeSinceLastClose(
       .filter((rate) => !rates.has(rate))
       .map((rate) => ({ rate: basisPointsToDecimal(rate), base: ZERO, tax: ZERO })),
   ];
-  const tight = settleBases(drafts, split);
-  if (tight.length > 0) {
-    drafts = withDeductions(draftsOf(slots, new Set([...bare, ...tight]), billId, onBill));
-    settleBases(drafts, split);
+  // A cent for each dish row and payment on account, as closed and as priced now.
+  const most =
+    slots.reduce((n, s) => n + s.receipt.length + s.added.length + s.priced.length, 0) +
+    2 * closed.deductions.length;
+  let settled = settleBases(drafts, split, most);
+  if (settled.tight.length > 0) {
+    drafts = draftsOf(slots, new Set([...bare, ...settled.tight]), billId, onBill);
+    drafts.push(...deductions);
+    settled = settleBases(drafts, split, most);
   }
   const lineNoOf = new Map(drafts.map((draft, index) => [draft.source, index + 1]));
   const lines = drafts.map((draft, index) => ({
@@ -233,9 +236,9 @@ export async function changeSinceLastClose(
     correctsSaleId,
     total,
     lines,
-    split,
+    split: settled.split,
     identities: drafts.map(({ dishLineIds }) => ({ dishLineIds })),
-    changed: split.length > 0,
+    changed: settled.split.length > 0,
     onlyMovedOff: onlyMovedOff(
       lines.map((line) => line.correctsLineId ?? null),
       closed.dishLines,
@@ -948,25 +951,33 @@ function raiseDraft(slot: Slot, gross: number, base: number): Draft {
   };
 }
 
-/** Makes each rate's lines come to its base in `split`, moving cents between a line's base and its
- * VAT: a row's base is rounded on the whole row, so the changes to rows need not come to it.
- * Answers the rates whose lines cannot hold it, as a line's base stays between nothing and its
- * gross. */
-function settleBases(drafts: readonly Draft[], split: readonly VatBreakdownLine[]): number[] {
+/** Makes each rate's lines come to its base in `split`, moving cents between a dish line's base and
+ * its VAT: a row's base is rounded on the whole row, so the changes to rows need not come to it. An
+ * advance's line never moves: core refuses it at any base but the advance's own. Answers the rates
+ * whose dish lines cannot hold it, as a line's base stays between nothing and its gross, and the
+ * split with those cents taken into it, without a rate that then has no line and nothing to file.
+ * More than `most` cents at a rate is no rounding: left as it is, for core to refuse. */
+function settleBases(drafts: readonly Draft[], split: readonly VatBreakdownLine[], most: number) {
   const tight: number[] = [];
-  for (const group of split) {
+  const settled = split.flatMap((group) => {
     const rate = decimalToBasisPoints(group.rate);
     const atRate = drafts.filter((draft) => draft.rate === rate);
     let over = atRate.reduce((total, draft) => total + draft.base, 0) - decimalToCents(group.base);
+    if (Math.abs(over) > most) return [group];
     for (const draft of atRate) {
-      const [least, most] = [Math.min(draft.gross, 0), Math.max(draft.gross, 0)];
-      const base = Math.min(Math.max(draft.base - over, least), most);
+      if (draft.line.advanceRole === "deduction") continue;
+      const [low, high] = [Math.min(draft.gross, 0), Math.max(draft.gross, 0)];
+      const base = Math.min(Math.max(draft.base - over, low), high);
       over -= draft.base - base;
       draft.base = base;
     }
     if (over !== 0) tight.push(rate);
-  }
-  return tight;
+    const base = decimalToCents(group.base) + over;
+    const tax = decimalToCents(group.tax) - over;
+    if (atRate.length === 0 && base === 0 && tax === 0) return [];
+    return [{ rate: group.rate, base: centsToDecimal(base), tax: centsToDecimal(tax) }];
+  });
+  return { split: settled, tight };
 }
 
 function sum(charges: readonly Charge[]): Charge {

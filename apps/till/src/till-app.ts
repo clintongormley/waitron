@@ -4336,8 +4336,9 @@ export class TillApp extends TillStartup {
       openReceipt: (open, saleId) =>
         app.#requestLeave(() => app.#opening.openReceiptFromPay(open, saleId)),
       refundClosed: (id, payId, balance) => {
-        app.#finishTable.refundClosed(id);
+        const closes = app.#finishTable.refundClosed(id, balance && app.refundedOn?.notice);
         app.#closeWithoutPaying.refundClosed(payId, balance);
+        return closes;
       },
       refreshCounter: () => app.#counterBillBalance.refresh(),
       rereadBillPaying: (id, billId) => app.#payResults.rereadBillPaying(id, billId),

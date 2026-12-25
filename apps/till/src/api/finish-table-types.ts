@@ -33,7 +33,8 @@ export interface FinishTableResolution {
 }
 
 export interface FinishTableAnswer {
-  state: "closed";
+  /** `open`: the table stays open. Refund the bills over their total, then ask Finish again. */
+  state: "closed" | "open";
   /** Each bill reopened to remove dishes, its overpayment, and its correction if only listed. */
   refunds?: { billId: string; overpaid: string; receiptListed?: ListedCorrection }[];
 }

@@ -9,8 +9,13 @@ import { codeMessage } from "../i18n/codes.js";
 import { billNumberLabel, overpaidOf, reservedOf } from "../state/bill-state.js";
 import { liveRefundPayments } from "../screens/till-bill-refund.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
-import { overpaidActions, overpaidChoiceReason } from "../screens/bill-money-notice.js";
+import {
+  excessCanBeTip,
+  overpaidActions,
+  overpaidChoiceReason,
+} from "../screens/bill-money-notice.js";
 import { billRefundSheetTitleStyles } from "./bill-refund-dialog.js";
+import { refundOutcomeLine } from "./payment-taken.js";
 import { trackDialog } from "./track-dialog.js";
 
 export const finishOverpaidStyles = css`
@@ -31,6 +36,7 @@ export const finishOverpaidStyles = css`
     gap: calc(var(--wt-space-4) + var(--wt-space-1));
   }
 
+  .finish-overpaid-bills > p,
   .finish-overpaid-block p {
     margin: 0;
   }
@@ -126,7 +132,10 @@ export function finishOverpaidBlocks(
         waiting: waiting !== "",
         busy: options.disabled || waiting !== "",
         refund: refund ? options.ask(id, excess, "refund") : undefined,
-        keep: refund && options.takesPayment ? options.ask(id, excess, "keep") : undefined,
+        keep:
+          refund && options.takesPayment && excessCanBeTip(balance!, excess)
+            ? options.ask(id, excess, "keep")
+            : undefined,
       },
     ];
   });
@@ -134,7 +143,8 @@ export function finishOverpaidBlocks(
 }
 
 type FinishOverpaidSheet = (
-  { table: string; canFinish: boolean; finish: () => void } | { handOverTitle: string }
+  | { table: string; refunded?: string; canFinish: boolean; finish: () => void }
+  | { handOverTitle: string }
 ) & {
   paid: { label: string; total: string; kept?: string }[];
   blocks: OverpaidBlock[];
@@ -175,6 +185,7 @@ export function finishOverpaidSheet(view: FinishOverpaidSheet): TemplateResult {
   >
     <h2 class="sheet-title" slot="heading">${title}</h2>
     <div class="finish-overpaid-bills">
+      ${"handOverTitle" in view ? nothing : refundOutcomeLine(view.refunded)}
       ${view.paid.map(
         ({ label, total, kept }) =>
           html`<wt-menu-row

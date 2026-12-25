@@ -33,6 +33,7 @@ import {
   type DiscountState,
 } from "../state/discount-answers.js";
 import type { AdjustTarget, AdjustmentChoice } from "../state/adjust-target.js";
+import type { Adjusting } from "../state/bill-windows.js";
 import {
   approvalStep,
   approvalStepStyles,
@@ -140,6 +141,7 @@ export class TillDiscountSheet extends LitElement {
   @property() refusal: string | null = null;
   /** The label of the bill the refusal names, when that is not the one being adjusted. */
   @property({ attribute: false }) refusalBill: string | undefined = undefined;
+  @property({ attribute: false }) refusalBooking: Adjusting["refusalBooking"];
   /** While a preview or the apply is out. */
   @property({ type: Boolean }) busy = false;
   /** What Back on the reasons is named for, on a sent dish; no Back there without it. */
@@ -244,6 +246,7 @@ export class TillDiscountSheet extends LitElement {
         reason: this.reason ?? undefined,
         oneTap: this.#asked?.oneTap === true,
         bill: this.refusalBill,
+        booking: this.refusalBooking,
       });
       this.shownRefusal = message;
       this.shownRefusalStep = step;

@@ -944,8 +944,8 @@ declare module "@waitron/shared" {
     "bill.all_items_chosen": { workingOrderId: string };
     /** Keep as tip on a bill that holds nothing paid over its total. */
     "bill.not_overpaid": { workingOrderId: string };
-    /** Keep as tip naming another amount than what the bill is paid over its total now,
-     * `overpaid`: another payment or a change of its dishes moved it after the till showed it. */
+    /** Keep as tip or a refund asking for an amount that no longer matches what the bill is paid over
+     * its total now, `overpaid`. */
     "bill.overpaid_changed": { workingOrderId: string; overpaid: string };
     /** Printing a bill, recording it as an unpaid departure, or taking a booking's advance off it,
      * when it holds, or would then hold, more than it comes to; or closing a reopened bill that comes
@@ -990,7 +990,7 @@ declare module "@waitron/shared" {
     /** The bill was closed, has been reopened and has not closed again. */
     "bill.reopened": { workingOrderId: string };
     "bill.collection_cancelled": { workingOrderId: string };
-    /** Corrections took the bill's receipt or full invoice to zero. */
+    /** Corrections took the bill's receipt or full invoice, and its payments on account, to zero. */
     "bill.closed_at_zero": { workingOrderId: string };
     /** Close, no changes: the bill differs from the bill as last closed. */
     "bill.changed_since_last_close": { workingOrderId: string };

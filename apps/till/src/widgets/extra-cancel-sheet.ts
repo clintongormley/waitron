@@ -8,6 +8,7 @@ import type { WtStepSheetDismissReason } from "@waitron/ui";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import { fill, t } from "../i18n/t.js";
 import type { AdjustTarget, AdjustmentChoice } from "../state/adjust-target.js";
+import type { Adjusting } from "../state/bill-windows.js";
 import {
   approvalStep,
   approvalStepStyles,
@@ -58,6 +59,7 @@ export class TillExtraCancelSheet extends LitElement {
   @property() refusal: string | null = null;
   /** The label of the bill the refusal names, when that is not the one being adjusted. */
   @property({ attribute: false }) refusalBill: string | undefined = undefined;
+  @property({ attribute: false }) refusalBooking: Adjusting["refusalBooking"];
   /** While a preview, the apply or a PIN is out. */
   @property({ type: Boolean }) busy = false;
   /** Someone else's PIN, asked in place of the step, which stays as it was for when it goes. */
@@ -99,6 +101,7 @@ export class TillExtraCancelSheet extends LitElement {
         reason: this.reason ?? undefined,
         oneTap: true,
         bill: this.refusalBill,
+        booking: this.refusalBooking,
       });
       this.shownRefusal = message;
       this.shownRefusalStep = step;

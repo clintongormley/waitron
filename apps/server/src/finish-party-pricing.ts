@@ -1,25 +1,15 @@
 import type { Transaction } from "@waitron/db";
 import { requireBodyUuid } from "@waitron/server-kit";
-import {
-  AppError,
-  isAppError,
-  centsToDecimal,
-  decimalToCents,
-  thousandthsToDecimal,
-} from "@waitron/shared";
+import { AppError, isAppError, centsToDecimal, thousandthsToDecimal } from "@waitron/shared";
 import { readRows } from "./adjustment-rows.js";
 import { voidTargetOf } from "./adjustments-apply.js";
 import { invalid } from "./bill-allocation.js";
-import { readBillFigures } from "./bill-payment-rows.js";
-import { reopenedMoneyAt } from "./reopened-bill-money.js";
-import { readBillAdvances } from "./bill-advances.js";
-import { changeSinceLastClose } from "./bill-reopen-change.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { previewReopenedBill } from "./bill-reopen.js";
-import { refuseGoodwillGivenAway } from "./bill-reopen-goodwill.js";
 import {
   checkFreeItemPairing,
   pricedByFinishPreview,
+  readFinishMoney,
   readFinishState,
 } from "./finish-party-service.js";
 import { holdReceiptDiscountsAgain } from "./split-after-print-discounts.js";
@@ -71,7 +61,6 @@ export async function previewFinish(
   return previewReopenedBill(tx, billId, revision, args.operatorId, instant, async () => {
     await holdReceiptDiscountsAgain(tx, billId);
     const prices: Record<string, string | null> = {};
-    const advances = await readBillAdvances(tx, [billId]);
     let total = 0;
     const takeOff = async ({ line, quantity }: (typeof dishes)[number]) => {
       const row = (await readRows(tx, billId)).find((r) => r.id === line.id)!;
@@ -88,18 +77,9 @@ export async function previewFinish(
         { kitchenTold: true },
       );
     };
-    const moneyBack = async () => {
-      const { due } = await readBillFigures(tx, billId, advances);
-      // A previous refund through a tender is missing from the original payments.
-      return { due, back: -(await reopenedMoneyAt(tx, billId, due))!.owed };
-    };
     const remove = async (dish: (typeof dishes)[number]) => {
       await takeOff(dish);
-      const { due, back } = await moneyBack();
-      if (decimalToCents(due) < 0)
-        await changeSinceLastClose(tx, deps, cfg, billId, { asked: false });
-      await refuseGoodwillGivenAway(tx, deps, cfg, billId);
-      return back;
+      return (await readFinishMoney(tx, deps, cfg, billId)).overpaid;
     };
     const trial = async (dish: (typeof dishes)[number]) => {
       try {
@@ -109,7 +89,7 @@ export async function previewFinish(
         if (
           !pending.has(dish.line.id) &&
           isAppError(error) &&
-          (error.code === "bill.overpaid" || error.code === "advance.exceeds_bill")
+          (error.code === "bill.dish_holds_goodwill" || error.code === "advance.exceeds_bill")
         )
           throw error;
         prices[dish.line.id] = null;
@@ -140,8 +120,7 @@ export async function previewFinish(
       // Finish takes the dishes off in the order asked, which can come to another total or be refused.
       const agrees = await withWriteUndone(tx, async () => {
         for (const dish of asked) await takeOff(dish);
-        await refuseGoodwillGivenAway(tx, deps, cfg, billId);
-        return (await moneyBack()).back === total;
+        return (await readFinishMoney(tx, deps, cfg, billId)).overpaid === total;
       }).catch((error: unknown) => {
         if (isAppError(error) && error.code === "bill.dish_holds_goodwill") return false;
         throw error;

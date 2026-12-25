@@ -104,7 +104,8 @@ export interface FinishingTable {
   reasonsFailure?: FailedReadView;
   busy: boolean;
   refusal: string;
-  refusalField?: "reason" | "note" | null;
+  /** `answers`: the refusal, shown above the button, goes when an answer changes. */
+  refusalField?: "reason" | "note" | "answers" | null;
   command?: Omit<FinishTableResolution, "approver">;
   unconfirmed?: boolean;
   retryApproverId?: string;
@@ -141,6 +142,8 @@ export interface Adjusting {
   refusal: string | null;
   /** The label of the bill `refusal` names, when that is not the one being adjusted. */
   refusalBill?: string | undefined;
+  /** The amounts `refusal` names, when a booking's payment is more than the bill would come to. */
+  refusalBooking?: ReturnType<typeof import("./refusal-errors.js").overBooking>;
   busy: boolean;
   replacesDiscountId?: string;
   /** What the box said the bill had taken when last asked while the sheet was open. */
