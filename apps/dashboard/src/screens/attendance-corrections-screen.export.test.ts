@@ -134,7 +134,7 @@ it("retries a failed availability read through Hours Refresh without losing the 
     .poll(() => m.root.querySelector("[data-read-error]")?.textContent)
     .toContain("Export options could not be loaded.");
   expect(m.root.querySelectorAll("[data-first-read-retry]")).toHaveLength(1);
-  expect(m.root.querySelector("dashboard-hours-record")?.view).toBeTruthy();
+  await expect.poll(() => m.root.querySelector("dashboard-hours-record")?.view).toBeTruthy();
   await click(m.root, "[data-hours-refresh]");
   await expect.poll(() => m.root.querySelector("[data-export]")).toBeTruthy();
   expect(m.root.querySelector("[data-read-error]")).toBeNull();

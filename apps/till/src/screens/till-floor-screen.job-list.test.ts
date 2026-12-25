@@ -389,7 +389,7 @@ it.each([true, false])("Bar collects across rooms (All zones: %s)", async (allZo
   shell.openingZones = true;
   await expect.element(bar).toBeDisabled();
   shell.openingZones = false;
-  if (!allZones) await expect.element(bar).toHaveTextContent("2 cooking");
+  if (!allZones) await expect.element(bar).toMatchTextContent("2 cooking");
   const next = el.shadowRoot!.querySelectorAll("[data-floor-kitchen-row]")[1]!;
   const before = next.getBoundingClientRect();
   await bar.click();

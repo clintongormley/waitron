@@ -3168,7 +3168,7 @@ describe("sending", () => {
     expect(getComputedStyle(approvalDialog, "::backdrop").backdropFilter).toBe("blur(4px)");
     await expect
       .element(page.getByRole("heading", { name: "Supervisor approval required" }))
-      .toHaveTextContent("Supervisor approval required");
+      .toMatchTextContent("Supervisor approval required");
     await expect
       .element(page.getByText("Refunds need a supervisor or manager. Hand them the phone."))
       .toBeVisible();

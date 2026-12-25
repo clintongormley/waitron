@@ -304,7 +304,8 @@ passed while proving nothing.
 - **A Vitest run that shows no `Tests` count is no evidence that anything passed, whatever its exit
   status.** Read the count, never a blank output or the exit status of a pipe; under a reporter
   that prints none, read the reporter's own result.
-- **An interrupted run also ORPHANS its vitest workers**, which spin at ~100% CPU until `kill -9`.
+- **An interrupted run can ORPHAN its vitest workers**, which spin at ~100% CPU until `kill -9`;
+  Vitest 5's watchdog process normally kills them.
   `pnpm reap` sweeps these, scoped by ppid 1 AND the shapes vitest leaves in `ps`, never a bare `vitest` match.
 - **Concurrent coverage runs must not share a package's report directory, and an intentional second
   one belongs OUTSIDE the package.**

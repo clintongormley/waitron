@@ -115,7 +115,7 @@ async function onPhone(
 
 async function openReport(el: TillApp): Promise<void> {
   emit(shell(el), "open-problem-report", { opener: shell(el) });
-  await expect.poll(openDialogs).toHaveLength(1);
+  await expect.poll(() => openDialogs()).toHaveLength(1);
   await flush(el, 6);
 }
 
@@ -185,7 +185,7 @@ describe.each(["floor", "counter"] as const)(
 
       await pressBack(el);
 
-      await expect.poll(openDialogs).toEqual([]);
+      await expect.poll(() => openDialogs()).toEqual([]);
       await settledAt(shown.index, shown.pathname);
       expect(tab === "floor" ? floor(el) : counter(el)).not.toBeNull();
 
@@ -202,7 +202,7 @@ describe.each(["floor", "counter"] as const)(
       await userEvent.keyboard("{Escape}");
       await flush(el, 6);
 
-      await expect.poll(openDialogs).toEqual([]);
+      await expect.poll(() => openDialogs()).toEqual([]);
       await settledAt(shown.index, shown.pathname);
     });
   },
@@ -217,7 +217,7 @@ describe("till-app: Back on a wide till's floor with a window open", () => {
 
     await pressBack(el);
 
-    await expect.poll(openDialogs).toEqual([]);
+    await expect.poll(() => openDialogs()).toEqual([]);
     await settledAt(shown.index, shown.pathname);
     expect(floor(el)).not.toBeNull();
     expect(tableOrder(el)).toBeNull();
@@ -276,7 +276,7 @@ describe("till-app: a phone's floor window step reached without its window", () 
       await userEvent.keyboard("{Escape}");
       await flush(el, 6);
     }
-    await expect.poll(openDialogs).toEqual([]);
+    await expect.poll(() => openDialogs()).toEqual([]);
 
     await pressBack(el);
 
@@ -300,7 +300,7 @@ describe("till-app: a phone's floor window step reached without its window", () 
     await show(el, "floor");
     await userEvent.keyboard("{Escape}");
     await flush(el, 6);
-    await expect.poll(openDialogs).toEqual([]);
+    await expect.poll(() => openDialogs()).toEqual([]);
     const floorEntry = await settled();
     expect(floorEntry).toEqual({ index: first.index + 2, pathname: "/app/tabs/floor" });
     emit(shell(el), "counter-zone-selected", { zoneId: "zone-bar", counterFloor: true });

@@ -99,10 +99,10 @@ describe.each(["light", "dark"] as const)(
       await slidIn(el.shadowRoot!.querySelector("wt-full-screen-panel")!);
       await chooseApprover(el, "sup-1");
       el.error = { code: "pin.invalid", personId: "sup-1" };
-      await expect.element(page.getByRole("alert")).toHaveTextContent("Wrong PIN.");
+      await expect.element(page.getByRole("alert")).toMatchTextContent("Wrong PIN.");
       await expectNoA11yViolations(host);
       el.error = { code: "pin.throttled", retryAfterSeconds: 30, personId: "sup-1" };
-      await expect.element(page.getByRole("alert")).toHaveTextContent("Too many wrong PINs.");
+      await expect.element(page.getByRole("alert")).toMatchTextContent("Too many wrong PINs.");
       await expectNoA11yViolations(host);
     });
 

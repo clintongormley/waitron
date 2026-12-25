@@ -531,7 +531,7 @@ describe("A669 allergy dialog", () => {
     expect((el.shadowRoot!.querySelector("[data-primary]") as HTMLButtonElement).disabled).toBe(
       true,
     );
-    expect(allergenError()).toHaveTextContent("No allergen is chosen.");
+    expect(allergenError()).toMatchTextContent("No allergen is chosen.");
     await fill(el, "guest-0-who", "  Seat 4  ");
     const gluten = guest.querySelector('[data-code="gluten"]')!;
     expect(gluten.tagName).toBe("BUTTON");
@@ -545,7 +545,7 @@ describe("A669 allergy dialog", () => {
     const kindWidth = kinds.getBoundingClientRect().width;
     expect(kindWidth).toBeGreaterThan(0);
     expect(kindWidth).toBe(kinds.parentElement!.getBoundingClientRect().width);
-    expect(allergenError()).toHaveTextContent("No kind is chosen for Cereals containing gluten.");
+    expect(allergenError()).toMatchTextContent("No kind is chosen for Cereals containing gluten.");
     expect((el.shadowRoot!.querySelector("[data-primary]") as HTMLButtonElement).disabled).toBe(
       true,
     );

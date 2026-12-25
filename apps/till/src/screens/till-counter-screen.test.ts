@@ -1180,7 +1180,7 @@ describe("till-counter-screen", () => {
       for (const portion of portions) {
         expect(starts(portion)).toEqual(closedPosition.map((start) => start + 24));
       }
-      expect(portions[0]!.querySelector(".row-note")).toHaveTextContent("No sugar");
+      expect(portions[0]!.querySelector(".row-note")).toMatchTextContent("No sugar");
     },
   );
 

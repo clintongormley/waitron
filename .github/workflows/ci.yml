@@ -2344,7 +2344,7 @@ jobs:
           name: till-failures-${{ matrix.shard }}
           path: |
             apps/till/src/**/__screenshots__/**
-            apps/till/.vitest-attachments/*.png
+            apps/till/.vitest/attachments/**/*.png
             apps/till/.vitest-reports/blob-${{ matrix.shard }}.json
           include-hidden-files: true
           retention-days: 7
@@ -2357,7 +2357,7 @@ jobs:
           name: till-failures-${{ matrix.shard }}
           path: |
             apps/till/src/**/__screenshots__/**
-            apps/till/.vitest-attachments/*.png
+            apps/till/.vitest/attachments/**/*.png
             apps/till/.vitest-reports/blob-${{ matrix.shard }}.json
           include-hidden-files: true
           retention-days: 7

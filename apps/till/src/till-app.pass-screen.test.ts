@@ -333,7 +333,7 @@ describe("A773 pass screen: app", () => {
           kind === "pass"
             ? es["floor.kitchen_send_one"]
             : es["floor.kitchen_send"].replace("{n}", "2,5");
-        await expect.element(row).toHaveTextContent(count);
+        await expect.element(row).toMatchTextContent(count);
         await row.click();
         await vi.waitFor(() =>
           expect(boardOf(el)).toHaveProperty("mode", kind === "pass" ? "pass" : "monitor"),
@@ -444,9 +444,9 @@ describe("A773 pass screen: app", () => {
     finishInitial({ grill: 1000 });
     await vi.waitFor(() => expect(counts).toHaveBeenCalledTimes(2));
     const one = es["floor.kitchen_cooking_one"];
-    await expect.element(grill()).toHaveTextContent(one);
+    await expect.element(grill()).toMatchTextContent(one);
     finishRefresh({});
-    await expect.element(grill()).not.toHaveTextContent(one);
+    await expect.element(grill()).not.toMatchTextContent(one);
 
     change("change", '[{"type":"ticket_items"}]');
     await vi.waitFor(() => expect(counts).toHaveBeenCalledTimes(3));
@@ -456,10 +456,10 @@ describe("A773 pass screen: app", () => {
     await vi.waitFor(() => expect(counts.mock.calls[2]![0].signal?.aborted).toBe(true));
     await openAllZones(shell()!);
     const fractional = es["floor.kitchen_cooking"].replace("{n}", "1,5");
-    await expect.element(grill()).toHaveTextContent(fractional);
+    await expect.element(grill()).toMatchTextContent(fractional);
     finishClosed({ grill: 9000 });
     await flush(el);
-    await expect.element(grill()).toHaveTextContent(fractional);
+    await expect.element(grill()).toMatchTextContent(fractional);
 
     await page.viewport(1280, 844);
     const wideShell = el.shadowRoot!.querySelector<TillShell>("till-shell")!;

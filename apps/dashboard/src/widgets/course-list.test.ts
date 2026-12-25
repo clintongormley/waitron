@@ -164,7 +164,7 @@ it.each([
       },
       { once: true },
     );
-    await userEvent.dragAndDrop(page.elementLocator(grip), page.elementLocator(grip));
+    await userEvent.dragAndDrop(page.elementLocator(grip), page.elementLocator(rowLink(el, "c1")!));
     expect(trusted).toBe(true);
     expect(readWhileHeld).toBe(true);
     expect(seen.length).toBeGreaterThan(0);
@@ -901,7 +901,7 @@ describe("adding", () => {
     await typeName(el, "Digestives");
     await expect
       .element(page.getByRole("combobox", { name: /when ordered at a table.*digestives/i }))
-      .toHaveTextContent("Fire now, any time");
+      .toMatchTextContent("Fire now, any time");
     await press(el, "Enter");
     await settle(el);
 
@@ -927,7 +927,7 @@ describe("adding", () => {
     const { el } = await mount(api);
     el.showCourseSettings = true;
     const trigger = page.getByRole("combobox", { name: /when ordered at a table.*mains/i });
-    await expect.element(trigger).toHaveTextContent("17 min");
+    await expect.element(trigger).toMatchTextContent("17 min");
     expect(
       q(el, 'tr[data-course="c2"] [data-test="course-product-count"]')?.textContent?.trim(),
     ).toBe("3");
@@ -2334,8 +2334,8 @@ it("shows saved Hold without warning and Fire now any time, and saves Hold with 
     page.getByRole("combobox", {
       name: new RegExp(`when ordered at a table.*${name.source}`, "i"),
     });
-  await expect.element(timing(/starters/)).toHaveTextContent(/no warning/i);
-  await expect.element(timing(/desserts/)).toHaveTextContent("Fire now, any time");
+  await expect.element(timing(/starters/)).toMatchTextContent(/no warning/i);
+  await expect.element(timing(/desserts/)).toMatchTextContent("Fire now, any time");
   await timing(/mains/).click();
   await page.getByRole("option", { name: /hold.*no warning/i }).click();
   await settle(el);

@@ -3746,6 +3746,7 @@ it.each(["collection", "table", "Counter", "failed quote", "amount"] as const)(
     if (route === "failed quote") {
       const next = () => panel()?.shadowRoot?.querySelector<HTMLElement>("[data-amount-continue]");
       await expect.poll(next).toBeTruthy();
+      await expect.poll(() => inDialog(el, "[data-amount-continue]")?.disabled).toBe(false);
       next()!.click();
     }
     await expect

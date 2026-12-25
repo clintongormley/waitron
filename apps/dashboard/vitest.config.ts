@@ -105,7 +105,8 @@ const browserProject = {
     },
     browser: {
       enabled: true,
-      // On the provider: Vitest 4 silently ignores a `context` key on the instance.
+      locators: { exact: false },
+      // On the provider: Vitest silently ignores a `context` key on the instance.
       provider: playwright({ contextOptions: { timezoneId: "UTC" } }),
       headless: true,
       instances: [

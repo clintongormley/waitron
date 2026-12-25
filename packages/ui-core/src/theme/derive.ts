@@ -14,6 +14,7 @@ import {
   passes,
 } from "./contrast-rules.js";
 import type { Mode, WaitronDefaults } from "./defaults.js";
+import { memos } from "./memos.js";
 import type { ThemeChoices } from "./theme.js";
 import { type ThemeColour, THEME_COLOUR_TOKENS, colourToken, cornerRadii } from "./tokens.js";
 
@@ -58,9 +59,6 @@ const newMemo = (): Memo => ({
 const KEPT_DEFAULTS = 1;
 const KEPT_ENTRIES = 500;
 
-/** Keyed by the defaults' content rather than the object, so a caller changing it in place gets a new memo. */
-const memos = new Map<string, Memo>();
-
 /**
  * Runs `work` with the memo for `defaults`. When a call ends, the memos of the calls that started
  * last are kept, each cut to its newest entries.
@@ -78,11 +76,6 @@ export function withMemo<T>(defaults: WaitronDefaults, work: (memo: Memo) => T):
       for (const old of [...map.keys()].slice(0, -KEPT_ENTRIES)) map.delete(old);
     }
   }
-}
-
-/** Not part of the package: lets each test work its answers out afresh. */
-export function forgetRemembered(): void {
-  memos.clear();
 }
 
 export function remember<T>(cache: Map<string, T>, key: string, make: () => T): T {

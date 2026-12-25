@@ -590,7 +590,7 @@ it("starts from the till defaults, bounds picks and keeps distinct choices on th
   await button("Decrease Soup, Large, Cold, Bread\u00a0×\u00a02, Salt").click();
   await expect
     .element(customer.shadowRoot!.querySelector<HTMLElement>(".guest-order strong")!)
-    .toHaveTextContent("€12.00");
+    .toMatchTextContent("€12.00");
 });
 
 it("requires an unanswered option and rounds each extra before adding", async () => {

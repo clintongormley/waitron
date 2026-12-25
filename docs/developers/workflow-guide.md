@@ -132,9 +132,8 @@ sign-off and fails DCO (#160).
 version updates for npm (the pnpm workspace at the root), GitHub Actions, the base images in
 `deploy/Dockerfile`, and the images in `docker-compose.yml` and `deploy/compose.yml`. Version
 updates arrive like this: minor and patch bumps grouped, one PR per ecosystem, except that `vitest`
-and `@vitest/*` minor and patch bumps get their own `vitest` group PR, and their majors are ignored
-until the Vitest 5 retry below; any other major bump comes alone. pdfkit 0.21.0 and later is ignored
-until fontkit 3 is taken, fflate 0.8.4 alone is ignored, and `@napi-rs/canvas` is left out of the npm
+and `@vitest/*` share a separate `vitest` group for all versions. Other major bumps come alone.
+pdfkit 0.21.0 and later is ignored until fontkit 3 is taken, fflate 0.8.4 alone is ignored, and `@napi-rs/canvas` is left out of the npm
 group, so it comes alone
 ([decisions](../backlog/dependencies.md#decisions-and-deliberate-limits)). The compose
 entry lists two directories, and its first run still opened ONE pull request for both (#764, _"Bump the
@@ -180,22 +179,19 @@ What still needs a person:
   licence file and that its manifest's licence is unchanged, then rename the fallback to the new
   version; [deploy/third-party/README.md](../../deploy/third-party/README.md) asks for a new pinned
   fallback whenever the new tarball still has none.
-- **A major bump is a migration, not an update.** #766 moved `@vitest/browser-playwright` alone to
-  5.0.1 while every `vitest` stayed on 4, and failed CI; an earlier Vitest 5 move was abandoned on
-  2026-09-19 because Stryker killed almost no mutants under it, and a retry has to re-measure
-  mutation: [backlog/dependencies.md](../backlog/dependencies.md#a-vitest-5-retry-has-to-re-measure-mutation--nothing-about-stryker-10-settles-it),
-  left behind by the Stryker upgrade (#447, 2026-09-19). Until that retry,
-  `.github/dependabot.yml` ignores `vitest` and `@vitest/*` majors (A779: the Vitest 5 PR #1179's
-  latest 30 CI runs, each on a new head, all failed or were cancelled, and #1179 was closed on
-  2026-10-17); the retry removes that ignore. The `vitest` group has no `update-types`, so without
-  the ignore it moves `vitest` and `@vitest/*` together, majors included, but #766 was closed with
+- **Upgrade Vitest and its plugins together.** #766 moved `@vitest/browser-playwright` alone to
+  5.0.1 while every `vitest` stayed on 4, and failed CI. Check both browser patches and compare
+  mutation results on the same files with the same Stryker version before and after the upgrade.
+  The `vitest` group has no `update-types` limit, so it includes majors. Check stored ignores
+  separately. #766 was closed with
   `@dependabot ignore this major version`, which Dependabot answered _"OK, I won't notify you about
   version 5.x.x again, unless you re-open this PR"_. GitHub's docs describe such ignores as stored
   per dependency
   (`content/code-security/reference/supply-chain-security/dependabot-pull-request-comment-commands.md`
   in github/docs, lines 29 and 42, read 2026-09-27) but do not say whether a grouped PR obeys one
-  set on a single-dependency PR, so whether a Vitest 5 PR from the group leaves
-  `@vitest/browser-playwright` behind is untested. Check with
+  set on a single-dependency PR, so whether a grouped Vitest 5.x update leaves
+  `@vitest/browser-playwright` behind is untested. On 20 December 2026 Dependabot still listed the
+  ignore as `>= 5.a, < 6`. Check with
   `@dependabot show @vitest/browser-playwright ignore conditions`. To clear it, the same file (line
   42) gives `@dependabot unignore @vitest/browser-playwright` on a grouped PR, which closes that PR
   and opens a new one, and

@@ -82,13 +82,14 @@ export function reap({ exec, now = () => Date.now() }) {
 // SAFETY — two guards:
 //  1. PPID. Only processes whose parent is 1 (launchd, on macOS). A LIVE run's workers are parented to
 //     the orchestrator and the orchestrator to the shell — never 1 — so a running suite is untouched.
-//  2. COMMAND. Two shapes, because the two vitest majors this repository has run look different in
-//     `ps`, and NEITHER is a bare `vitest` match: a bare-word match killed a real orphan whose argv
-//     merely held a `vitest` log path.
+//  2. COMMAND. Two shapes: Vitest 3 set a process title, and Vitest 4 and 5 workers do not. Vitest 5's
+//     third process, `vitest-watchdog`, is not matched: it kills the workers and exits when the main
+//     process dies. NEITHER shape is a bare `vitest` match: a bare-word match killed a real orphan
+//     whose argv merely held a `vitest` log path.
 //     - Vitest 3 set a process TITLE: `node (vitest N)` for a tinypool worker, `node (vitest)` for the
 //       orchestrator. Matched on the parenthesised `(vitest` marker, a sequence an ordinary path or
 //       flag is vanishingly unlikely to contain.
-//     - Vitest 4 sets no title, so a worker appears as its entrypoint path
+//     - Vitest 4 and 5 workers set no title, so a worker appears as its entrypoint path
 //       `…/node_modules/vitest/dist/workers/<pool>.js` and the orchestrator as `…/vitest/vitest.mjs`,
 //       which can be reached through `.bin/../vitest/` — hence only the trailing `/vitest/vitest.mjs`.
 //       Each pattern matches that path ANYWHERE in the row, not only as its final token.

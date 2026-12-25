@@ -107,7 +107,7 @@ describe("every vitest config holds the high coverage bar", () => {
   it(
     "and every member measures its whole src tree, not only the files a test happened to load",
     () => {
-      // Vitest 4 counts a file only when a test loaded it, so without `coverage.include` naming the
+      // Vitest counts a file only when a test loaded it, so without `coverage.include` naming the
       // tree an untested file is invisible and cannot pull the percentage down. The root project is
       // not here: it has no `src` tree.
       const members = testedMembers();

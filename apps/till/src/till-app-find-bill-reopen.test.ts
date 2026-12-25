@@ -321,7 +321,7 @@ describe("Reopen bill from Find a bill", () => {
     expect(appRefusal(el)).toBeNull();
     const receipt = await pageEntry(/\/view\/find-bill\/document\/open$/);
     emit(shell(el), "open-problem-report", { opener: shell(el) });
-    await expect.poll(openDialogs).toHaveLength(1);
+    await expect.poll(() => openDialogs()).toHaveLength(1);
     await settledAt(receipt.index + 1, receipt.pathname + "/window/1");
     await pressBack(el);
     await settledAt(receipt.index, receipt.pathname);

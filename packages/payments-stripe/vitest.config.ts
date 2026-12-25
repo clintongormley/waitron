@@ -7,7 +7,7 @@ export default defineConfig({
       {
         test: {
           name: "node",
-          // From 1, not 0: Vitest 4 moves a groupOrder-0 project that pins one worker after every
+          // From 1, not 0: Vitest moves a groupOrder-0 project that pins one worker after every
           // other group (CLAUDE.md §4).
           sequence: { groupOrder: 1 },
           globals: true,
@@ -33,10 +33,10 @@ export default defineConfig({
           clearMocks: false,
           include: ["src/dashboard/**/*.test.ts"],
           exclude: [...configDefaults.exclude, "**/.stryker-tmp/**"],
-          // Vitest 4 fills `browser.fileParallelism` from this key when the browser block does not.
           fileParallelism: false,
           browser: {
             enabled: true,
+            locators: { exact: false },
             provider: playwright({}),
             headless: true,
             instances: [{ browser: "chromium" }],

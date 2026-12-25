@@ -114,7 +114,7 @@ describe("equipment dialog NFC", () => {
     const el = await mount();
     (await reader()).read(code("printer", "c45f83b1-3333-4333-8333-333333333333"));
     const refusal = page.getByRole("alert");
-    await expect.element(refusal).toHaveTextContent(t("equipment.scan_not_available"));
+    await expect.element(refusal).toMatchTextContent(t("equipment.scan_not_available"));
     await chooseOption(
       el.shadowRoot!.querySelector<WtCombobox>('wt-combobox[name="receiptPrinterId"]')!,
       PRINTER_ID,
@@ -143,7 +143,7 @@ describe("equipment dialog NFC", () => {
     expect(seen).toEqual([]);
     await expect
       .element(page.getByRole("alert"))
-      .toHaveTextContent(t("equipment.scan_not_available"));
+      .toMatchTextContent(t("equipment.scan_not_available"));
     nfc.read(code("printer", OTHER));
     expect(seen).toEqual([
       { role: "payment_slip", selection: { id: OTHER }, via: "scan", takeOver: false },
@@ -168,7 +168,7 @@ describe("equipment dialog NFC", () => {
     expect(seen).toEqual([]);
     await expect
       .element(page.getByRole("alert"))
-      .toHaveTextContent("That hardware is not available on this device.");
+      .toMatchTextContent("That hardware is not available on this device.");
   });
 
   it("a scanned printer label never chooses the invoice printer", async () => {
@@ -194,7 +194,7 @@ describe("equipment dialog NFC", () => {
     expect(seen).toEqual([]);
     await expect
       .element(page.getByRole("alert"))
-      .toHaveTextContent(t("equipment.scan_not_available"));
+      .toMatchTextContent(t("equipment.scan_not_available"));
   });
   it("invalid UTF-8 bytes in a text label make no selection", async () => {
     installNfc();
@@ -332,7 +332,9 @@ describe("equipment dialog NFC", () => {
     nfc.read(code("printer", PRINTER_ID));
     await el.updateComplete;
     expect(seen).toEqual([]);
-    await expect.element(page.getByRole("alert")).toHaveTextContent(t("equipment.scan_not_reader"));
+    await expect
+      .element(page.getByRole("alert"))
+      .toMatchTextContent(t("equipment.scan_not_reader"));
   });
   it("the native close aborts scanning", async () => {
     installNfc();
@@ -429,7 +431,7 @@ describe("equipment dialog NFC", () => {
     nfc.dispatchEvent(new Event("readingerror"));
     await el.updateComplete;
     expect(seen).toEqual([]);
-    await expect.element(page.getByRole("alert")).toHaveTextContent(t("equipment.nfc_read_error"));
+    await expect.element(page.getByRole("alert")).toMatchTextContent(t("equipment.nfc_read_error"));
     nfc.read(code("reader", READER_ID));
     expect(seen).toHaveLength(1);
   });
@@ -588,7 +590,7 @@ describe("equipment dialog NFC", () => {
     await el.updateComplete;
     expect(seen).toEqual([]);
     expect(el.equipment).toBe(NFC_EQUIPMENT);
-    await expect.element(page.getByRole("alert")).toHaveTextContent(t(key));
+    await expect.element(page.getByRole("alert")).toMatchTextContent(t(key));
   });
   it.each(["en", "es"] as const)("says it did not recognise a sticker (%s)", async (locale) => {
     installNfc();
@@ -596,7 +598,7 @@ describe("equipment dialog NFC", () => {
     const el = await mount();
     (await reader()).read("garbage");
     await el.updateComplete;
-    await expect.element(page.getByRole("alert")).toHaveTextContent(t("equipment.nfc_not_ours"));
+    await expect.element(page.getByRole("alert")).toMatchTextContent(t("equipment.nfc_not_ours"));
   });
   it("a wrong-kind tap leaves the armed row waiting for its own kind", async () => {
     installNfc();
@@ -610,7 +612,7 @@ describe("equipment dialog NFC", () => {
     expect(seen).toEqual([]);
     await expect
       .element(page.getByRole("alert"))
-      .toHaveTextContent(t("equipment.scan_not_printer"));
+      .toMatchTextContent(t("equipment.scan_not_printer"));
     nfc.read(code("printer", PRINTER_ID));
     expect(seen).toHaveLength(1);
   });
@@ -946,10 +948,10 @@ describe("equipment dialog NFC", () => {
     nfc.read(code("reader", READER_ID));
     nfc.dispatchEvent(new Event("readingerror"));
     await el.updateComplete;
-    await expect.element(page.getByRole("alert")).toHaveTextContent(t("equipment.nfc_read_error"));
+    await expect.element(page.getByRole("alert")).toMatchTextContent(t("equipment.nfc_read_error"));
     el.answered(seen[0]!, NFC_EQUIPMENT);
     await el.updateComplete;
-    await expect.element(page.getByRole("alert")).toHaveTextContent(t("equipment.nfc_read_error"));
+    await expect.element(page.getByRole("alert")).toMatchTextContent(t("equipment.nfc_read_error"));
   });
   it.each(["a later tap", "a later choice", "reopening"])(
     "an answer that comes back after %s confirms nothing",
@@ -980,7 +982,7 @@ describe("equipment dialog NFC", () => {
       if (later === "a later tap")
         await expect
           .element(page.getByRole("alert"))
-          .toHaveTextContent(t("equipment.nfc_not_ours"));
+          .toMatchTextContent(t("equipment.nfc_not_ours"));
     },
   );
 });

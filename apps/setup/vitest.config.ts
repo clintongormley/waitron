@@ -38,6 +38,7 @@ export default defineConfig({
     clearMocks: false,
     browser: {
       enabled: true,
+      locators: { exact: false },
       // The wizard follows navigator.languages, which is otherwise the machine's locale.
       provider: playwright({ contextOptions: { locale: "en-GB" } }),
       headless: true,

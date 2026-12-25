@@ -158,7 +158,7 @@ describe("Customer menu page", () => {
     const salad = page.getByText("Salad", { exact: true }).element();
     const item = salad.closest("li");
     expect(item?.parentElement?.tagName).toBe("UL");
-    expect(item).toHaveTextContent("In Lunch special");
+    expect(item).toMatchTextContent("In Lunch special");
     expect(salad.closest("[lang]")).toHaveAttribute("lang", "en-GB");
     expect(item?.querySelector("wt-lozenge")?.closest("[lang]")).toHaveAttribute("lang", "en");
     for (const [name, state] of [
@@ -168,7 +168,7 @@ describe("Customer menu page", () => {
     ] as const) {
       const row = page.getByText(name, { exact: true }).element().closest(".order-line");
       expect(row?.querySelector("wt-lozenge")).toBeVisible();
-      expect(row).toHaveTextContent(state);
+      expect(row).toMatchTextContent(state);
     }
     for (const word of [
       "Being prepared",
@@ -338,7 +338,7 @@ describe("Customer menu page", () => {
       .element(page.getByRole("heading", { name: /House vegetarian main course/ }), {
         timeout: 2000,
       })
-      .toHaveTextContent("(House vegetarian main course ou Classic garden salad) × 2");
+      .toMatchTextContent("(House vegetarian main course ou Classic garden salad) × 2");
   });
 
   it("leaves the browser history alone when the preview opens and closes a set menu", async () => {
@@ -513,7 +513,7 @@ describe("Customer menu page", () => {
     customer.appearance = prepared({});
     await customer.updateComplete;
     expect(customer.shadowRoot!.querySelector("header img")).toBeNull();
-    await expect.element(heading).toHaveTextContent("Lunch for guests");
+    await expect.element(heading).toMatchTextContent("Lunch for guests");
   });
 
   it("uses the supplied heading and text fonts independently and clears them with the style", async () => {
@@ -857,7 +857,7 @@ describe("Customer menu page", () => {
       await expect.element(dish).toBeVisible();
       await expect.element(set).toBeVisible();
       await expect.element(page.getByRole("link", { name: "Bakery" })).not.toBeInTheDocument();
-      await expect.element(page.getByRole("status")).toHaveTextContent(/^$/);
+      await expect.element(page.getByRole("status")).toMatchTextContent(/^$/);
       const caution = page.getByText("Check the choices for allergens.");
       await expect.element(caution).toBeVisible();
       const price = dish.element().closest(".dish")!.querySelector(".price")!;
@@ -868,11 +868,11 @@ describe("Customer menu page", () => {
 
       await dish.click();
       for (const name of ["Large", "Almond dressing · 0.2 kg"]) {
-        expect(page.getByText(name, { exact: true }).element().closest("li")).toHaveTextContent(
+        expect(page.getByText(name, { exact: true }).element().closest("li")).toMatchTextContent(
           "Contains a selected allergen",
         );
       }
-      expect(page.getByText("Large", { exact: true }).element().closest("li")).toHaveTextContent(
+      expect(page.getByText("Large", { exact: true }).element().closest("li")).toMatchTextContent(
         "Cereals containing gluten (Wheat)",
       );
       await expectNoA11yViolations(host);
@@ -881,17 +881,17 @@ describe("Customer menu page", () => {
       expect((dishControl.getRootNode() as ShadowRoot).activeElement).toBe(dishControl);
 
       const setNote = "Ask staff about the choices in this set menu.";
-      expect(set.element().closest(".set-menu")).toHaveTextContent(setNote);
+      expect(set.element().closest(".set-menu")).toMatchTextContent(setNote);
       await set.click();
       const setTitle = page.getByRole("heading", { name: "Two courses", exact: true });
       await expect.element(setTitle, { timeout: 1500 }).toBeVisible();
-      expect(setTitle.element().parentElement).toHaveTextContent(setNote);
+      expect(setTitle.element().parentElement).toMatchTextContent(setNote);
       expect(
         page.getByText("Noodles (Large)", { exact: true }).element().closest("li"),
-      ).toHaveTextContent("Contains a selected allergen");
+      ).toMatchTextContent("Contains a selected allergen");
       expect(
         page.getByText("Side salad", { exact: true }).element().closest("li"),
-      ).toHaveTextContent("Allergens not reviewed");
+      ).toMatchTextContent("Allergens not reviewed");
       await expectNoA11yViolations(host);
       await back.click();
 
@@ -901,7 +901,7 @@ describe("Customer menu page", () => {
       await close.click();
       const empty = page.getByRole("status").filter({ hasText: "No dishes match these filters." });
       await expect.element(empty).toBeVisible();
-      await expect.element(empty).toHaveTextContent(/^No dishes match these filters\.$/);
+      await expect.element(empty).toMatchTextContent(/^No dishes match these filters\.$/);
       expect(parseFloat(getComputedStyle(empty.element()).marginBlockStart)).toBeGreaterThan(0);
       await expect.element(set).toBeVisible();
 
@@ -915,7 +915,7 @@ describe("Customer menu page", () => {
       });
       await expect
         .element(filterStatus)
-        .toHaveTextContent(/^No dishes match your search and filters\.$/);
+        .toMatchTextContent(/^No dishes match your search and filters\.$/);
       await expectNoA11yViolations(host);
 
       await filters.click();

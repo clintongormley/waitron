@@ -1,5 +1,5 @@
 diff --git a/dist/index.d.ts b/dist/index.d.ts
-index 01da2c3bd3d0c5d356c421737afbd5f08a1bc05b..9e8f17846587d3b23d09b6e687f20cc98a9cf781 100644
+index 46a46b870b6116bb55de3d79d6f84bdc5adf5d58..d17106b8eec44c6101e0dc04eb9a490ee8036f4b 100644
 --- a/dist/index.d.ts
 +++ b/dist/index.d.ts
 @@ -1,6 +1,6 @@
@@ -8,9 +8,9 @@ index 01da2c3bd3d0c5d356c421737afbd5f08a1bc05b..9e8f17846587d3b23d09b6e687f20cc9
 -import { Page, Frame, FrameLocator, BrowserContext, CDPSession, Browser, LaunchOptions, ConnectOptions, BrowserContextOptions } from 'playwright';
 +import { Page, Frame, BrowserContext, CDPSession, Browser, LaunchOptions, ConnectOptions, BrowserContextOptions } from 'playwright';
  import { ScreenshotMatcherOptions, ScreenshotComparatorRegistry, Locator } from 'vitest/browser';
- import { BrowserProvider, BrowserModuleMocker, TestProject, CDPSession as CDPSession$1, BrowserProviderOption } from 'vitest/node';
+ import { BrowserProvider, BrowserModuleMocker, TestProject, CDPSession as CDPSession$1, BrowserProviderCloseOptions, BrowserProviderOption } from 'vitest/node';
  
-@@ -72,7 +72,7 @@ declare class PlaywrightBrowserProvider implements BrowserProvider {
+@@ -76,7 +76,7 @@ declare class PlaywrightBrowserProvider implements BrowserProvider {
  		page: Page;
  		context: BrowserContext;
  		frame: () => Promise<Frame>;
@@ -19,7 +19,7 @@ index 01da2c3bd3d0c5d356c421737afbd5f08a1bc05b..9e8f17846587d3b23d09b6e687f20cc9
  	};
  	private openBrowserPage;
  	openPage(sessionId: string, url: string, options: {
-@@ -86,7 +86,7 @@ declare module "vitest/node" {
+@@ -91,7 +91,7 @@ declare module "vitest/node" {
  	interface BrowserCommandContext {
  		page: Page;
  		frame(): Promise<Frame>;
@@ -29,15 +29,15 @@ index 01da2c3bd3d0c5d356c421737afbd5f08a1bc05b..9e8f17846587d3b23d09b6e687f20cc9
  	}
  	interface _BrowserNames {
 diff --git a/dist/index.js b/dist/index.js
-index f690b4d092a93d8a5fc5da4450eb24135a73c929..b1b0ef6c709878f7f88c27ee612c1e6217890571 100644
+index 08671d52813ae3435b09a60ac5bdac3c6867d117..624ff2cccf00590b22c50d944f995027e2063a33 100644
 --- a/dist/index.js
 +++ b/dist/index.js
-@@ -1132,7 +1132,12 @@ class PlaywrightBrowserProvider {
+@@ -1451,7 +1451,12 @@ class PlaywrightBrowserProvider {
  				});
  			},
  			get iframe() {
 -				return page.frameLocator("[data-vitest=\"true\"]");
-+				// Bound to the frame present when the command starts, so a command left by a stopped run fails instead of acting in the next run's frame. @vitest/browser-playwright 5.1.1 still uses the frame locator: re-check on a move to Vitest 5.
++				// A command left by a stopped run must not act in the next test frame.
 +				const frame = page.frame("vitest-iframe");
 +				if (!frame) {
 +					throw new Error(`Cannot find "vitest-iframe" on the page, so this command has no test frame to act in.`);
@@ -46,7 +46,8 @@ index f690b4d092a93d8a5fc5da4450eb24135a73c929..b1b0ef6c709878f7f88c27ee612c1e62
  			}
  		};
  	}
-@@ -1147,6 +1152,21 @@ class PlaywrightBrowserProvider {
+@@ -1465,6 +1470,21 @@ class PlaywrightBrowserProvider {
+ 		}
  		const context = await this.createContext(sessionId, options);
  		const page = await context.newPage();
 +		if (this.browserName === "chromium") {
@@ -67,4 +68,3 @@ index f690b4d092a93d8a5fc5da4450eb24135a73c929..b1b0ef6c709878f7f88c27ee612c1e62
  		debug?.("[%s][%s] the page is ready", sessionId, this.browserName);
  		await this._throwIfClosing(page);
  		this.pages.set(sessionId, page);
- 		if (process.env.VITEST_PW_DEBUG) {

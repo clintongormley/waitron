@@ -28,7 +28,7 @@ function limit(ms) {
   return typeof ms === "number" ? ms : undefined;
 }
 
-// Vitest's timer sets no limit for these (withTimeout in @vitest/runner).
+// Vitest's timer sets no limit for these (withTimeout in vitest).
 function unbounded(ms) {
   return ms !== undefined && (ms <= 0 || ms === Infinity);
 }

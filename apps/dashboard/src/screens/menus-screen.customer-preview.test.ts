@@ -695,7 +695,7 @@ describe("the customer menu Online preview", () => {
       nameText.selectNodeContents(name);
       expect(nameText.getClientRects().length).toBeGreaterThan(1);
       const priceLabel = card.querySelector(".price")!;
-      expect(priceLabel).toHaveTextContent("€1,234.50–€2,345.00/kg");
+      expect(priceLabel).toMatchTextContent("€1,234.50–€2,345.00/kg");
       const price = document.createRange();
       price.selectNodeContents(priceLabel);
       expect(price.getBoundingClientRect().width).toBeLessThanOrEqual(
@@ -791,7 +791,7 @@ describe("the customer menu Online preview", () => {
     const { el } = await open(readPreview, "light", () => edition);
     const publishLink = page.getByRole("link", { name: "Go to Preview", exact: true });
     await expect.element(publishLink).toBeVisible();
-    expect(publishLink.element().closest(".online-card")).toHaveTextContent(
+    expect(publishLink.element().closest(".online-card")).toMatchTextContent(
       "This menu has never been published.",
     );
     await expect.element(page.getByText("Unpublished", { exact: true })).toBeVisible();

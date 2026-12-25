@@ -1827,11 +1827,10 @@ test("a panel whose rows are narrower than its trigger is as wide as the trigger
 test("a panel whose trigger overhangs the right edge stops at the viewport's 8px gutter", async () => {
   const { el, trigger, popup } = await mountCombobox();
   el.options = [{ value: "a", label: "A" }];
-  // Far enough over the edge to need the clamp, with the trigger's midpoint still on screen
-  // for the click to land on.
   el.style.cssText = `position: fixed; left: ${innerWidth - 160}px; top: 40px; width: 240px`;
   await el.updateComplete;
-  await userEvent.click(trigger);
+  const { height } = trigger.getBoundingClientRect();
+  await userEvent.click(trigger, { position: { x: 120, y: height - 8 } });
   await new Promise(requestAnimationFrame);
   const box = popup.getBoundingClientRect();
   // The exact margin, plus the width: a panel that merely wrapped narrower at the edge would

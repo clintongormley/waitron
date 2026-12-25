@@ -3133,7 +3133,7 @@ it.each([
     await wheat().click();
     await expect
       .element(page.elementLocator(info).getByRole("listitem"))
-      .toHaveTextContent("Cereals containing gluten (Wheat)");
+      .toMatchTextContent("Cereals containing gluten (Wheat)");
   } else {
     dish.click();
     await browser.updateComplete;

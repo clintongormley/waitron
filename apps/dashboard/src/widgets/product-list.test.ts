@@ -2652,7 +2652,7 @@ describe("the product list at phone width", () => {
         const { el, root } = await mountTree();
         await openWithRefusal(el, { kind: "rename", categoryId: "f" });
         await page.viewport(390, 844);
-        expectInView(await nameBoxEdges(root));
+        await vi.waitFor(async () => expectInView(await nameBoxEdges(root)));
       }),
   );
 
@@ -2698,7 +2698,7 @@ describe("the product list at phone width", () => {
         host.append(el);
         await el.updateComplete;
         await page.viewport(390, 844);
-        expectInView(await nameBoxEdges(root));
+        await vi.waitFor(async () => expectInView(await nameBoxEdges(root)));
       }),
   );
 

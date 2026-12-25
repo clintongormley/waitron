@@ -2122,13 +2122,15 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
           return open ? { state: "open", refunds } : { state: "closed" };
         }),
         getPartyBills: vi.fn(async (partyId: string) =>
-          bills.map(({ id }) => ({
-            ...(id === "wo-4" ? tabBill : checkBill),
-            ...balance(id),
-            partyId,
-            hasPayments: true,
-            invoiceNumber: "A/45",
-          })),
+          partyId === "v7"
+            ? [{ ...tabBill, workingOrderId: "wo-7", partyId }]
+            : bills.map(({ id }) => ({
+                ...(id === "wo-4" ? tabBill : checkBill),
+                ...balance(id),
+                partyId,
+                hasPayments: true,
+                invoiceNumber: "A/45",
+              })),
         ),
         getBillBalance: vi.fn(async (id: string) => balance(id)),
         refundBillPayment: vi.fn(
@@ -2203,7 +2205,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       await expectClosed(el);
       if (another) {
         emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
-        await expect.poll(() => tableOrder(el)).not.toBeNull();
+        await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-7");
+        await expect.poll(() => vi.mocked(api.getPartyBills).mock.calls.at(-1)?.[0]).toBe("v7");
+        await flush(el);
       }
       read();
       const said = () =>

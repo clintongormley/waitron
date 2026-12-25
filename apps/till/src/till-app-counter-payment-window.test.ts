@@ -4779,11 +4779,11 @@ it.each([false, true])(
     const parent = await pageEntry(/\/payment\/receipt$/);
     expect(counterPaidScreen(el)!.hasAttribute("data-counter-docked")).toBe(!phone);
     emit(shell(el), "open-problem-report", { opener: shell(el) });
-    await expect.poll(openDialogs).toHaveLength(phone ? 2 : 1);
+    await expect.poll(() => openDialogs()).toHaveLength(phone ? 2 : 1);
     await settledAt(parent.index + 1, parent.pathname + "/window/1");
     await pressBack(el);
     await settledAt(parent.index, parent.pathname);
-    await expect.poll(openDialogs).toHaveLength(phone ? 1 : 0);
+    await expect.poll(() => openDialogs()).toHaveLength(phone ? 1 : 0);
     expect(counterPaidScreen(el)).toBeTruthy();
     await pressBack(el);
     await expect.poll(() => location.pathname).toMatch(/\/collect\/placed-order$/);

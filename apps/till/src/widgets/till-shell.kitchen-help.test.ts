@@ -56,8 +56,8 @@ async function mounted(props: Partial<TillShell>): Promise<TillShell> {
 }
 
 /** Turns help on from the corner's switch, the clock already faked. */
-async function helpOn(el: TillShell): Promise<void> {
-  await userEvent.click(buttonOf(el));
+function helpOn(el: TillShell): void {
+  buttonOf(el).click();
   expect(currentHelpMode()).toBe(true);
 }
 
@@ -118,7 +118,7 @@ describe("till-shell's Help switch in the kitchen corner", () => {
     await page.viewport(1280, 844);
     const el = await mounted(kitchen);
     fakeClock();
-    await helpOn(el);
+    helpOn(el);
     vi.advanceTimersByTime(KITCHEN_HELP_IDLE_MS - 1);
     expect(currentHelpMode()).toBe(true);
     vi.advanceTimersByTime(1);
@@ -133,7 +133,7 @@ describe("till-shell's Help switch in the kitchen corner", () => {
     el.appendChild(board);
     await settle(el);
     fakeClock();
-    await helpOn(el);
+    helpOn(el);
     vi.advanceTimersByTime(100_000);
     board.dispatchEvent(new Event("pointerdown", { bubbles: true, composed: true }));
     vi.advanceTimersByTime(KITCHEN_HELP_IDLE_MS - 1);
@@ -146,7 +146,7 @@ describe("till-shell's Help switch in the kitchen corner", () => {
     await page.viewport(1280, 844);
     const el = await mounted(kitchen);
     fakeClock();
-    await helpOn(el);
+    helpOn(el);
     vi.advanceTimersByTime(100_000);
     el.shadowRoot!.querySelector("till-guide-sheet")!.dispatchEvent(
       new Event("pointerdown", { bubbles: true, composed: true }),
@@ -164,7 +164,7 @@ describe("till-shell's Help switch in the kitchen corner", () => {
     el.appendChild(board);
     await settle(el);
     fakeClock();
-    await helpOn(el);
+    helpOn(el);
     const href = "/help/en/kitchen-service#kitchen-screen";
     board.dispatchEvent(
       new CustomEvent("wt-guide-open", {
@@ -210,7 +210,7 @@ describe("till-shell's Help switch in the kitchen corner", () => {
     const more = await openTillMore(el);
     expect(more.contains(switchOf(el))).toBe(true);
     fakeClock();
-    await helpOn(el);
+    helpOn(el);
     vi.advanceTimersByTime(600_000);
     expect(currentHelpMode()).toBe(true);
   });
@@ -234,7 +234,7 @@ describe("till-shell's Help switch in the kitchen corner", () => {
       await settle(first);
       await switchOf(first)!.updateComplete;
       fakeClock();
-      await helpOn(first);
+      helpOn(first);
       vi.advanceTimersByTime(100_000);
       setLocale("es-ES");
       draw();

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import type { WaitronDefaults } from "./defaults.js";
-import { forgetRemembered, type Memo, withMemo } from "./derive.js";
+import { type Memo, withMemo } from "./derive.js";
+import { forgetRemembered } from "./memos.js";
 import { canFixAll, deriveThemeFrom, fixAll, WAITRON_CHOICES, type ThemeChoices } from "./theme.js";
 import { colourToken, THEME_COLOURS } from "./tokens.js";
 import { WAITRON_DEFAULTS } from "./waitron.js";

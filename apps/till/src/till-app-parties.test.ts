@@ -12229,7 +12229,7 @@ describe("till-app: table relocation editing observations", () => {
     const panel = order.shadowRoot!.querySelector("[data-action-panel]")!;
     await expect
       .element(page.elementLocator(panel).getByRole("alert"))
-      .toHaveTextContent("Could not read the destination's bills.");
+      .toMatchTextContent("Could not read the destination's bills.");
     const message = panel.querySelector('[role="alert"]')!;
     const frame = message.closest("wt-full-screen-panel")!;
     expect(frame.getBoundingClientRect().bottom - message.getBoundingClientRect().bottom).toBe(16);

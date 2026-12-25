@@ -356,7 +356,7 @@ it.each([
     const el = await mount([panel("r", "venue"), panel("v", "business")]);
     await expect
       .element(page.elementLocator(el.shadowRoot!.querySelector("h1")!))
-      .toHaveTextContent(title);
+      .toMatchTextContent(title);
     expect(tabKeys(el)).toEqual(["business", "venue"]);
     expect(selected(el)).toBe("business");
     expect(location.pathname).toBe("/venue-settings/view/business");

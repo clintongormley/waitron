@@ -540,7 +540,7 @@ it("shows a surcharge refusal that names no surcharge field as an alert, not on 
   await userEvent.keyboard("{Enter}");
   await expect
     .element(page.getByRole("alert"))
-    .toHaveTextContent("That set menu could not be found.");
+    .toMatchTextContent("That set menu could not be found.");
   await expect.element(field).not.toHaveAttribute("aria-invalid", "true");
 });
 
@@ -598,7 +598,7 @@ it("offers Try again when the set menu cannot be read after a removal", async ()
   await page.getByRole("button", { name: "Remove", exact: true }).click();
   await expect
     .element(page.getByRole("alert"))
-    .toHaveTextContent("The set menu could not be loaded.");
+    .toMatchTextContent("The set menu could not be loaded.");
   await expect.element(page.getByRole("region", { name: "No course" })).toBeVisible();
 
   api.readSetMenu.mockResolvedValueOnce({ ...details, dishes: [bravas, soup] });

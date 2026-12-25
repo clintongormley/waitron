@@ -1,5 +1,5 @@
 diff --git a/dist/index.js b/dist/index.js
-index 97fc56bd3caebbed6b1a244d7a4b31b4663a800c..9cd2863c97fc19ca3f05ce4a1a4aa538f937d872 100644
+index 9bf09b868df8b466a0aa941b936c421a2d5ac760..43972edf23e84aa68b67a12162c202772fe96a63 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -646,6 +646,9 @@ function resolveScreenshotPath(testPath, name, config, customPath) {

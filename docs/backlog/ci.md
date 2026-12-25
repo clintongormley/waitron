@@ -17,8 +17,8 @@ resource samples and a runner snapshot, 14 days). How to read one, and the measu
 
 Next: when the message appears again, download that shard's artifact and find the first start-up
 step missing from `shard.log`; fix that step. Do not raise `connectTimeout`, add a retry or lower
-concurrency first. A raised limit goes in the outer config's `test.browser` block, the only place
-Vitest 4.1.11 reads it.
+concurrency first. On Vitest 5.1.2 a raised limit works in the outer config or the browser
+project's own block: see [Browser connection timeouts](../developers/testing-guide.md#browser-connection-timeouts).
 
 ## What the landing-port fix (A80, PR #740) left open
 

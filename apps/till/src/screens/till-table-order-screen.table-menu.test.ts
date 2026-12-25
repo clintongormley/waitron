@@ -898,7 +898,7 @@ describe("Table and bill actions", () => {
             el.shadowRoot!.querySelector("[data-draft-pane]")!.getBoundingClientRect().left,
           );
         await expect.poll(paneLeft).toBeGreaterThan(0);
-        await expect.poll(edges).toEqual([paneLeft(), 844, 0, 390]);
+        await vi.waitFor(() => expect(edges()).toEqual([paneLeft(), 844, 0, 390]));
         const bar = el
           .shadowRoot!.querySelector(editor)!
           .shadowRoot!.querySelector("wt-top-bar")!.shadowRoot!;
@@ -993,7 +993,7 @@ describe("Table and bill actions", () => {
       ] as const) {
         await page.viewport(width, height);
         await expect.poll(() => edges(order())[0]).toBeGreaterThan(0);
-        await expect.poll(() => edges(popup)).toEqual(edges(order()));
+        await vi.waitFor(() => expect(edges(popup)).toEqual(edges(order())));
         expect(edges(backdrop)).toEqual([0, width]);
         const [start, end] = edges(order());
         expect(frost(), "past the line the column opens with").toEqual([start! + 1, end]);

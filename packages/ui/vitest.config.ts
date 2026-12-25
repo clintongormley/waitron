@@ -166,6 +166,7 @@ export default defineConfig({
     setupFiles: ["test/stryker-dry-run-settle.ts"],
     browser: {
       enabled: true,
+      locators: { exact: false },
       provider: playwright({}),
       headless: true,
       instances: [
