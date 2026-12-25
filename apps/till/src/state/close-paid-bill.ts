@@ -404,4 +404,7 @@ export class PaidBillClose {
   }
 }
 
-export type PaidBillButtons = Pick<PaidBillClose, "buttons" | "press" | "emailStep" | "leave">;
+/** What a table's order screen draws and presses. */
+export interface PaidBillButtons extends Pick<PaidBillClose, "press" | "emailStep" | "leave"> {
+  closes(billId: string, paid: PaidSoFar | null): ReturnType<PaidBillClose["closes"]>;
+}

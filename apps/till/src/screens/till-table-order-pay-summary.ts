@@ -181,6 +181,14 @@ export class TableOrderPaySummary {
     );
   }
 
+  /** What the bill on screen has been paid; null until its payments are read, or once that failed. */
+  paidSoFar(): Pick<BillBalance, "payments" | "total"> | null {
+    const bill = this.options.shownBill;
+    if (bill === undefined || bill.hasPayments || bill.bookingPaymentWaiting)
+      return this.balanceShown();
+    return { payments: [], total: bill.total };
+  }
+
   billDraftLines(draft: WorkingOrderStore | null): readonly OrderLine[] {
     return unsentLines(draft?.lines ?? null, this.screen.otherDrafts);
   }

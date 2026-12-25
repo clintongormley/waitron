@@ -180,7 +180,7 @@ export class TillInvoiceRecipient {
         { delivery: placed.invoiceDelivery, recipient: placed.recipient ?? null },
       );
     } else if (open.surface === "counter") this.chooseCounter();
-    else if (bill !== undefined) this.#chooseBillInvoice(bill.workingOrderId, bill.revision);
+    else if (bill !== undefined) this.chooseBillInvoice(bill.workingOrderId, bill.revision);
   }
 
   chooseTable(event: Event): void {
@@ -196,10 +196,10 @@ export class TillInvoiceRecipient {
         (node): node is HTMLElement =>
           node instanceof HTMLElement && node.localName === "till-table-order-screen",
       );
-    this.#chooseBillInvoice(workingOrderId, revision, screen);
+    this.chooseBillInvoice(workingOrderId, revision, screen);
   }
 
-  #chooseBillInvoice(workingOrderId: string, revision: number, screen?: HTMLElement): void {
+  chooseBillInvoice(workingOrderId: string, revision: number, screen?: HTMLElement): void {
     if (!this.options.fullInvoices()) return;
     const bill = this.options.partyBills().find((row) => row.workingOrderId === workingOrderId);
     const partyId = this.options.orderParty()?.id;

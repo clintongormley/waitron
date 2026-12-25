@@ -1243,7 +1243,7 @@ const OPEN_SERVICE = {
 
 describe("the foot of an open bill with nothing left to pay", () => {
   const paidBill = () => ({
-    buttons: vi.fn(() => ({ print: true, email: true, waiting: false })),
+    closes: vi.fn(() => ({ print: true, email: true, waiting: false, invoice: null })),
     press: vi.fn(async () => {}),
     emailStep: vi.fn(() => null),
     leave: vi.fn(),

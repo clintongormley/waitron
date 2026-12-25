@@ -1,6 +1,7 @@
 import {
   PaidBillClose,
   saveInvoiceDelivery,
+  type PaidBillButtons,
   type PaidBillCloseTill,
 } from "../state/close-paid-bill.js";
 import { payHeldInvoice, shownInvoiceFor } from "../state/pay-invoice-choice.js";
@@ -9,12 +10,22 @@ import { counterZeroTender } from "../state/table-pay-quote.js";
 import type { TillApp } from "../till-app.js";
 
 /** Closes the bill on the table order screen once nothing is left to pay on it. */
-export function tablePaidBill(app: TillApp["viewOptions"]): PaidBillClose {
+export function tablePaidBill(app: TillApp["viewOptions"]): PaidBillButtons {
   const order = () => app.bill.renderRoot.querySelector("till-table-order-screen");
-  return new PaidBillClose(
-    { requestUpdate: () => order()?.requestUpdate() },
-    tablePaidBillTill(app),
-  );
+  const till = tablePaidBillTill(app);
+  const close = new PaidBillClose({ requestUpdate: () => order()?.requestUpdate() }, till);
+  const change = (billId: string) => {
+    const bill = app.bill.partyBills.find((row) => row.workingOrderId === billId);
+    const screen = order();
+    if (bill && screen) app.invoiceRecipient().chooseBillInvoice(billId, bill.revision, screen);
+  };
+  return {
+    closes: (billId, paid) =>
+      close.closes(billId, paid, { onChange: () => change(billId), onReceipt: () => {} }),
+    press: (billId, way) => close.press(billId, way),
+    emailStep: (billId) => close.emailStep(billId),
+    leave: () => close.leave(),
+  };
 }
 
 /** What closing one of the table's bills reads and changes in the till. */

@@ -146,7 +146,7 @@ export class TableOrderDock {
       finish: paid !== undefined,
       closes: closes
         ? {
-            ...paidBill!.buttons(orderId!),
+            ...paidBill!.closes(orderId!, this.options.pay().paidSoFar()),
             onPress: (way) => void paidBill!.press(orderId!, way),
           }
         : undefined,

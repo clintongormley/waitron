@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { InvoiceDeliveryStatus } from "./api/invoice-delivery-api.js";
 import type { PartyBill } from "./api/floor-api.js";
+import type { BillBalance } from "./api/payments-api.js";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
@@ -8,11 +9,14 @@ import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
 import {
   balanceOf,
+  bill120,
   billOf,
   drafts,
+  emit,
   flush,
   invoiceOf,
   openTable,
+  paymentOf,
   resetBillPayDrafts,
   stubApi,
   tableOrder,
@@ -60,25 +64,47 @@ async function openPaid({
   email = true,
   equipment = receiptPrinterEquipment(),
   api: over = {},
+  balance = {},
+  orders = true,
+  limit,
+  others = [],
 }: {
   bill?: Partial<PartyBill>;
   prints?: boolean;
   email?: boolean;
   equipment?: object;
   api?: Record<string, unknown>;
+  balance?: Partial<BillBalance>;
+  /** Whether the till may take orders. */
+  orders?: boolean;
+  /** The highest total a receipt may have. */
+  limit?: string;
+  others?: PartyBill[];
 } = {}) {
-  const box = { status: "open" as PartyBill["status"] };
+  const box: Partial<PartyBill> & { revision: number } = {
+    ...paid,
+    revision: 0,
+    ...bill,
+    status: "open",
+  };
   const ticket = { ...invoiceOf("120.00"), invoiceType: bill.invoiceType ?? ("F2" as const) };
   const api = stubApi({
     getTill: vi.fn().mockResolvedValue({
       ...till,
       deviceId: "dev-1",
-      capabilities: ["take-cash", "take-orders", ...(prints ? ["print-receipt"] : [])],
+      fullInvoices: true,
+      ...(limit && { simplifiedInvoiceLimit: limit }),
+      capabilities: [
+        "take-cash",
+        ...(orders ? ["take-orders"] : []),
+        ...(prints ? ["print-receipt"] : []),
+      ],
     }),
     getDeviceEquipment: vi.fn(async () => equipment),
-    getPartyBills: vi.fn(async () => [billOf({ ...paid, ...bill, status: box.status })]),
+    getPartyBills: vi.fn(async () => [billOf(box), ...others]),
+    getTabLines: vi.fn(async () => ({ lines: bill120, revision: box.revision })),
     getBillBalance: vi.fn(async () =>
-      balanceOf({ received: "120.00", outstanding: "0.00", status: box.status }),
+      balanceOf({ received: "120.00", outstanding: "0.00", status: box.status!, ...balance }),
     ),
     getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({
       printers: [],
@@ -110,6 +136,19 @@ const foot = (el: TillApp) => [
     "[data-order-foot-bar] [data-foot]",
   ),
 ];
+/** The invoice box: its words, then its choices; null when the foot draws none. */
+const invoiceShown = (el: TillApp) => {
+  const root = invoiceLine(el)?.shadowRoot;
+  return root
+    ? [root.querySelector("[data-pay-invoice-text]"), ...root.querySelectorAll("wt-button")].map(
+        text,
+      )
+    : null;
+};
+const invoiceLine = (el: TillApp) =>
+  tableOrder(el).shadowRoot!.querySelector<HTMLElementTagNameMap["till-pay-invoice-line"]>(
+    "[data-order-foot-bar] till-pay-invoice-line",
+  );
 const words = (el: TillApp) => foot(el).map(text);
 const press = (el: TillApp, way: string) =>
   foot(el)
@@ -295,4 +334,79 @@ it("closes nothing while the bill's edit is unknown", async () => {
   press(el, "print");
   await expect.poll(() => footBar(el)).toContain("changed");
   expect(api.closeZeroBill).not.toHaveBeenCalled();
+});
+
+const ACME = "Full invoice · Acme SL";
+const WITH_RECEIPT = [ACME, "Change", "Receipt instead"];
+const NO_RECEIPT = [ACME, "Change"];
+const PAIR = ["Close and print", "Close and email"];
+type Setup = NonNullable<Parameters<typeof openPaid>[0]>;
+const toPaper = { ...acme, invoiceDelivery: { medium: "receipt" as const } };
+/** The €120.00 bill brought to €0.00 by a discount. */
+const free = { ...toPaper, total: "0.00", hasPayments: false };
+const advance = { payments: [{ ...paymentOf({ applied: "120.00" }), hasTicket: true as const }] };
+const ordinary = { payments: [paymentOf({ applied: "120.00" })] };
+const givenBack = {
+  total: "0.00",
+  received: "0.00",
+  payments: [
+    paymentOf({
+      applied: "120.00",
+      refunds: [{ state: "completed", appliedAmount: "120.00", tipAmount: "0.00" }] as never,
+    }),
+  ],
+};
+const FREE: Setup = { bill: free };
+const ADVANCE: Setup = { bill: toPaper, balance: advance, limit: "120.00" };
+const ORDINARY: Setup = { bill: toPaper, balance: ordinary };
+const UNREAD: Setup = {
+  bill: toPaper,
+  api: { getBillBalance: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")) },
+};
+const OVER_LIMIT: Setup = { bill: toPaper, balance: advance, limit: "119.99" };
+const GIVEN_BACK: Setup = { bill: { ...toPaper, total: "0.00" }, balance: givenBack };
+
+it.each<[string, Setup, string[] | null]>([
+  ["at 0.00 with no payment", FREE, WITH_RECEIPT],
+  ["an advance covers, at the most a receipt may be", ADVANCE, WITH_RECEIPT],
+  ["an advance covers, too large for a receipt", OVER_LIMIT, NO_RECEIPT],
+  ["at 0.00 whose payment was given back in full", GIVEN_BACK, NO_RECEIPT],
+  ["ordinary money covers", ORDINARY, NO_RECEIPT],
+  ["whose payments could not be read", UNREAD, NO_RECEIPT],
+  ["set up as a receipt", {}, null],
+])("shows the full invoice above the closing buttons of a bill %s", async (_, setup, expected) => {
+  const { el } = await openPaid(setup);
+  expect(invoiceShown(el)).toEqual(expected);
+  expect(words(el)).toEqual(PAIR);
+  if (expected === null) return;
+  const { bottom } = invoiceLine(el)!.getBoundingClientRect();
+  expect(bottom).toBeLessThanOrEqual(foot(el)[0]!.getBoundingClientRect().top);
+});
+
+it("draws no invoice box while a dish is not sent", async () => {
+  const { el } = await openPaid(FREE);
+  expect(invoiceShown(el)).toEqual(WITH_RECEIPT);
+  const tea = {
+    id: "tea",
+    menuItemId: "offer-tea",
+    menuId: "cat-default",
+    name: "Tea",
+    pricingUnit: "each" as const,
+    unitPrice: "2.00",
+    category: null,
+    allergens: null,
+  };
+  tableOrder(el).draftStore!.addProduct(tea, "1");
+  await expect.poll(() => words(el)).not.toEqual(PAIR);
+  expect(invoiceShown(el)).toBeNull();
+});
+
+it("shows each bill's own invoice once that bill is open", async () => {
+  const recipient = { ...acme.recipient, legalName: "Beta SL" };
+  const second = { ...paid, ...free, recipient, workingOrderId: "wo-5", billNumber: 2 };
+  const { el } = await openPaid({ ...FREE, others: [billOf(second)] });
+  expect(invoiceShown(el)![0]).toBe(ACME);
+  emit(tableOrder(el), "switch-bill", { workingOrderId: "wo-5" });
+  await expect.poll(() => invoiceShown(el)?.[0]).toBe("Full invoice · Beta SL");
+  expect(words(el)).toEqual(PAIR);
 });
