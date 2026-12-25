@@ -12,7 +12,7 @@ Searched `apps/server/src`, `apps/till/src`, `packages/adjustments/src` and `DES
 | Found | Used? |
 |---|---|
 | `previewFinish`: the box takes the dishes off, reads the amount and undoes it | Extended: prices the chosen dishes together first |
-| `needsFinishPreview`: the mark that makes the till ask the box, and Finish put discounts back | Extended to any bill with a discount |
+| `needsFinishPreview`: the mark that makes the till ask the box, and Finish put discounts back | Extended to any bill with a discount on a dish that still costs something |
 | `readFinishMoney` (#7142): what the bill is overpaid, and whether it waits for the refund | Extended: also makes the booking check, which Finish made just before it |
 | `reopenedBillMoney`: a reopened bill's money | As it is, for the amount after each dish |
 | `holdReceiptDiscountsAgain`: puts the discounts back, as Reopen does | As it is |
@@ -41,13 +41,14 @@ amounts (owner, 23 Dec, 11:36 and 14:03). **Pieces used:** the same window and c
 
 - **`finish-party-service.ts` (+17 −3):** `needsFinishPreview` also says yes when a line still charged above 0.00 keeps
   its price from before a discount. The amounts shown and Finish then both put the discounts back.
-- **`finish-party-pricing.ts` (+43 −26):** the chosen dishes come off together, in the order chosen, and the cards add up
-  to that total. If together they would leave money owing, they come off one by one, and a dish that would leave
-  money owing is left out. This replaces A2350's second try and its order check.
+- **`finish-party-pricing.ts` (+44 −26):** the chosen dishes come off together, in the order chosen, and the cards add up
+  to that total. If together they would leave money owing, they come off one by one, and a dish that would lower
+  the total is left out. This replaces A2350's second try and its order check.
 - **One by one, a dish left out is tried again** once others are off, until a round takes nothing more off. The dishes that fit
   are then priced together in the order chosen, because Finish takes them off in that order. If that order would
   leave money owing, only the dishes that fitted in the first round come off. That happened on 9 of 655 random steep menu bills.
-- **A booking's payment is weighed once every chosen dish is off,** in the window as in Finish.
+- **A booking's payment is weighed once every chosen dish is off,** in the window as in Finish. When together they would leave
+  money owing, the window still weighs it after each dish, so it can refuse and name a halfway amount.
 - **A dish not yet chosen that only lowers the total** shows 0.00 and can be tapped, unless it would leave money owing. So
   the total can fall as staff tap: a menu at 75% off, a Tarta and a Soup missing, shows 15.00, then 1.00. The watcher said
   yes (07:18). Without that yes, only the `least` line and the one-tap test would go.
@@ -65,7 +66,9 @@ amounts (owner, 23 Dec, 11:36 and 14:03). **Pieces used:** the same window and c
   agree in all, and the cards add up. Trying again changed 3 of them: 10.00 to 16.00, 4.00 to 10.00 and 2.00 to 8.00.
 - After the move onto `main` (`e1806067b8`): the 40 named bills and 34 tap orders give exactly the same results. Three discounted
   bills that were paid but still open, closed first as Finish table now does (A2369, #7162), then gave back 2.00, 12.00 and 6.25.
-- **Not run:** the till in a browser, a card reader, a full invoice, a printer, a box's own hardware.
+- Branch review: 160 more random bills with a discount (`weighed-full.random.txt`), many with weighed Ham or a full invoice. 158 give
+  back what cancelling before paying gives. The other 2 would leave the guests owing, and that dish stays charged.
+- **Not run:** the till in a browser, a card reader, a printer, a box's own hardware.
 - **Two tills at once** (the money read): one Finish closes the table, the other gets `party.not_open`, and one correction is filed.
 - **Speed** (the money read, at 416ff56e5a, on this Mac, not a box): a discounted bill with no menu now asks the box at opening and
   after each tap. With 30 dishes and 5, 10 and 30 missing: about 50, 80 and 200 to 360 ms. With menus and all 30 ticked,
@@ -73,6 +76,11 @@ amounts (owner, 23 Dec, 11:36 and 14:03). **Pieces used:** the same window and c
 
 ## Does not cover
 
+- **A dish the box leaves out stays grey until staff charge another dish or take one off,** though it could now be added. A Special with 12.00 off, a
+  Daily with 15.00 off and Water, paid 14.00; both Soups and the Sirloin never sent: 1.00 back, and 7.00 once the Sirloin is taken back
+  and chosen again, then a Soup. The same today. The till could ask for the amounts once more after leaving dishes out. In the backlog.
+- **Part of a weighed dish served.** The window shows an amount and Finish refuses (`adjustment.quantity_invalid`), as today, and nothing
+  is filed. The till serves a weighed dish whole, so only a request made another way meets it.
 - **A discounted menu whose sent dishes are each grey alone** (last row). Reopen bill then Cancel gives 3.50.
 - **The order of the answers, for sent dishes.** A dish that opens grey can become choosable after another answer. Staff who do not
   go back to it give back too little: 5.50 for 6.25, 0.00 for 4.75. Both are the same today; the guide and the backlog say so.
@@ -148,10 +156,10 @@ From the root: `pnpm exec vitest run scripts/product-file-size.test.ts scripts/e
   > ; with any discount: the watcher, 24 Dec 2026, 10:23, and 25 Dec 2026, 06:58, A2361
 
   **C. Replace "Amounts follow the order staff choose." with:**
-  > The dishes chosen are priced together, and their cards add up to the button. The amounts are shared out in the order staff choose, so the amount on a dish already chosen can fall when another is added. If together they would leave the guests owing money, they come off one at a time in that order, and a dish that would do so goes back to being charged (A2361; not an owner decision).
+  > The dishes chosen are priced together, and their cards add up to the button. The amounts are shared out in the order staff choose, so the amount on a dish already chosen can fall when another is added. If together they would leave the guests owing money, they come off one at a time in that order. A dish that would then lower the refund is tried again once others are off. It goes back to being charged if it still would, or if taking the dishes off in the order chosen would still leave the guests owing money (A2361; not an owner decision).
 
   **D. Replace #7151's text from "One limit remains." to "narrowed by A2350; not an owner decision)." with:**
-  > Taking a dish off can break up a set menu, and the menu's own discount goes with it, so the refund can fall. A dish that only lowers the refund reads €0.00 and can be chosen. The fall shows on the other chosen cards and on the button, with no warning on the dish itself. With a menu at 75% off, and a €15.00 tart and the menu's soup both missing, the button reads €15.00, then €1.00 once the soup is chosen too (the watcher, 25 Dec 2026, 07:18, A2361, in place of the watcher's rule of 23 Dec 2026, 14:45; no warning: lane P's read 1; not an owner decision). One limit remains. While taking a dish off would leave the guests owing money, its "don't charge" cards are grey with no amount and "Cancel, still charge" shows, until other chosen dishes cover the difference. Staff who answer that soup first can only keep it charged, and the button reads €15.00 unless they go back to it after the tart. Dishes that are each grey alone stay grey: a menu at 75% off of a €6.00 and a €10.00 dish, both sent to the kitchen, gives nothing back, though together they are worth €3.50 (A2350, A2361; not an owner decision).
+  > Taking a dish off can break up a set menu, and the menu's own discount goes with it, so the refund can fall. A dish that only lowers the refund reads €0.00 and can be chosen. The fall shows on the other chosen cards and on the button, with no warning on the dish itself. With a menu at 75% off, and a €15.00 tart and the menu's soup both missing, the button reads €15.00, then €1.00 once the soup is chosen too (the watcher, 25 Dec 2026, 07:18, A2361, in place of the watcher's rule of 23 Dec 2026, 14:45; no warning: lane P's read 1; not an owner decision). One limit remains. While taking a dish off would leave the guests owing money, its "don't charge" cards are grey with no amount and "Cancel, still charge" shows, until other chosen dishes cover the difference. A dish that went back to being charged is grey too, until staff charge another dish or take one off. Staff who answer that soup first can only keep it charged, and the button reads €15.00 unless they go back to it after the tart. Dishes that are each grey alone stay grey: a menu at 75% off of a €6.00 and a €10.00 dish, both sent to the kitchen, gives nothing back, though together they are worth €3.50 (A2350, A2361; not an owner decision).
 
 - **For the owner:**
   1. The 23 December answer, "Same as before paying", was about a set menu. Here it covers every discount, percentages too.
@@ -174,6 +182,8 @@ files:
 - apps/server/src/guide/*/table-service.md
 - docs/backlog.md
 - docs/superpowers/plans/2026-12-25-a2361-discounted-bill-never-came.md
+- docs/superpowers/plans/2026-12-23-a2293-finish-discounts.md
 - docs/superpowers/plans/2026-12-23-a2294-finish-menu-pricing.md
+- docs/superpowers/plans/2026-12-24-c-a2353-finish-unserved-dish.md
 - docs/superpowers/specs/2026-11-27-discounts-as-bill-lines-design.md
 ```

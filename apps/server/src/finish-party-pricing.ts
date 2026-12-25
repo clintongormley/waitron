@@ -119,8 +119,9 @@ export async function previewFinish(
         for (const dish of pending.values()) await trial(dish);
         return true;
       });
-    /** Takes the chosen dishes off one at a time, trying again those that would leave money owing
-     * once others are off. Answers what came off in the first round, and in all of them. */
+    /** Takes the chosen dishes off one at a time, leaving out any that would lower the total and
+     * trying those again once others are off. Answers what came off in the first round, and in all
+     * of them. */
     const takeOffInTurn = () =>
       withWriteUndone(tx, async () => {
         const rounds: (typeof dishes)[] = [];

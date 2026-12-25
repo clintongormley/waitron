@@ -1103,7 +1103,8 @@ it.each([
       overpaid: "6.25",
       prices: { [soup!]: "0.00", [first!]: "0.75", [bass!]: "5.50" },
     });
-    await checkFinish(order, [soup!, first!, bass!], [bass!, first!, soup!], "6.25");
+    const tapped = [bass!, first!, soup!];
+    await checkFinish(order, tapped, tapped, "6.25");
     expect(await filedByRate(order)).toEqual({ "10.00": 1575 });
   },
 );

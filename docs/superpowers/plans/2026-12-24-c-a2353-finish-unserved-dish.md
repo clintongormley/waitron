@@ -79,6 +79,8 @@ One check from #7098 changed, as "Outcome" and "Route" step 1 require: an advanc
 **The second fiscal read and lane P's reading of the pictures** (`receipts/a2353/fiscal-read-2.md`, `impeccable-1.md`) led to these:
 
 - **A booking's payment and goodwill together.** Finish compared the booking's payment with what the dishes left come to, and did not take off what had already been given back, so it could take the dishes off and offer to refund money the booking holds. It now takes that off first, and refuses with `advance.exceeds_bill`. Finish makes this check once, after all the ticked dishes are off, so the amount named is the final one (`refuseBelowAdvances` in `bill-advances.ts`, called from `finish-party-service.ts`). The quote for a paid set menu or a free dish still checks dish by dish, so the amount it names can be a halfway one.
+  _25 December 2026 (A2361): the quote now covers any bill with a discount on a dish that still costs something, and checks once, after all the chosen dishes are off. It
+  still checks dish by dish when together they would leave money owing._
 - **The refusal names the amounts on an ordinary bill too:** "The booking's payment (€10.00) is more than this bill would come to (€2.00).", and each dish offers "Cancel, still charge".
 - **A declined card refund opened by Finish** keeps the refund window open, with the red line in it.
 - **After the first of two refunds** the Finish sheet opens with the sentence that says the first is recorded.

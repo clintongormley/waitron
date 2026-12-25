@@ -54,7 +54,7 @@ export interface DailyOptions {
     thirdSoup?: boolean;
     sirloin?: boolean;
   };
-  /** Takes the bill away, the Water at 21% VAT and the rest at 10%. */
+  /** Takes the bill away, the Water and any `wine` at 21% VAT and the rest at 10%. */
   waterAt21?: boolean;
   /** Adds a Red wine bottle, at the Water's rate. */
   wine?: boolean;
