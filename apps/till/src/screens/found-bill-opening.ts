@@ -435,8 +435,10 @@ export class FoundBillOpening {
     const receipt = this.host.historicalReceipt;
     if (receipt?.kind !== "invoice" || this.#tenderRefundScope === undefined) return false;
     try {
+      const [scope, api] = [this.#tenderRefundScope, this.host.api()];
       return (
-        new GiveBackSession(this.#tenderRefundScope, this.host.api()).read(receipt.saleId) !== null
+        new GiveBackSession(scope, api).read(receipt.saleId) !== null ||
+        new InvoiceCorrectionSession(scope, api).savedCashOn(receipt.saleId) !== undefined
       );
     } catch {
       return true;

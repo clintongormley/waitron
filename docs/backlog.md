@@ -168,12 +168,10 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   Cover a late receipt request that fails again on the next sign-in.
   [Detail](backlog/fiscal.md#a2011-every-receipt-or-invoice-waitron-issues-is-printed-or-emailed)
 
-- **A cash refund whose answer was lost says nothing once the till's Refund window is reopened.** The
-  box pays out the cash, the till never hears, and staff close the window before Check again. If the
-  refund has ended by then, reopening it shows the ordinary choices, with less left to refund and no
-  "Give the customer" line, so the customer may not get the cash. The till still holds the saved press
-  (`apps/till/src/state/invoice-correction.ts`); Check again in the same window already says it
-  (`give-back-under-way.ts`, `#refresh`). Left open by A2011 part 1.
+- **An ordinary refund sent again after a lost answer still says "Give the customer €4.00 in cash."**
+  The box may already have paid it, so the customer may already have the cash. The box's answer
+  to the repeat does not say so (`pressEnding`, `apps/till/src/widgets/give-back-steps.ts`); a refund
+  under way already asks staff to check. Left open by A2392.
 
 - **Make `packages/provisioning`'s tests regime-agnostic** (fiscal; the owner lands it): point the
   ones that do not test a fiscal regime at `fiscal-none` rather than `fiscal-verifactu`. Left open

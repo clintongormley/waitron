@@ -47,6 +47,7 @@ import {
   backToReceipt,
   cashToHandOver,
   endedFoot,
+  lostParts,
   money,
   refundResult,
   refundedHeading,
@@ -665,13 +666,7 @@ export function lostStep(
         codeMessage(step.refusal.code, currentLocale(), step.refusal.params)));
   const named = step.cashInstead ? t("give_back.method_cash") : way && wayName(way);
   return {
-    body:
-      step.amount === undefined
-        ? html``
-        : html`<div class="body-step" data-lost>
-            <p class="total">${money(step.amount)}</p>
-            ${named === undefined ? nothing : html`<p>${named}</p>`}
-          </div>`,
+    body: step.amount === undefined ? html`` : lostParts([{ amount: step.amount, name: named }]),
     footer: {
       error: said,
       recovery: recoveryLinkOf(step.refusal),

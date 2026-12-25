@@ -105,6 +105,15 @@ it("cash: a refused first send or a correction refusal on a retry lets a new att
   expect(h.sent[3]!.submissionId).not.toBe(h.sent[2]!.submissionId);
 });
 
+it("cash: forgets the press when its repeat is refused because SumUp already returned the money", async () => {
+  const h = harness([lost(), refusal("tender.refunded_elsewhere")]);
+  await expect(send(h.session)).rejects.toThrow("Failed to fetch");
+  expect(saved(h.session)).not.toBeNull();
+  await expect(send(h.session)).rejects.toMatchObject({ code: "tender.refunded_elsewhere" });
+  expect(h.sent[1]!.submissionId).toBe(h.sent[0]!.submissionId);
+  expect(saved(h.session)).toBeNull();
+});
+
 it("refuses a different amount of cash on the same correction while one waits for its answer", async () => {
   const h = harness([lost()]);
   await expect(send(h.session)).rejects.toThrow("Failed to fetch");
@@ -306,4 +315,40 @@ it("answers a served cash leg even when its saved entry turned unreadable meanwh
   });
   await expect(send(h.session)).resolves.toEqual(cashGiven);
   expect(localStorage.getItem(key)).toBe(unreadable);
+});
+
+it("finds a saved cash press by its receipt, for this person only", async () => {
+  const h = harness([lost()]);
+  await expect(h.session.giveCash("correction-1", cashAsk, undefined, "sale-1")).rejects.toThrow();
+  const reopened = h.reopen();
+  expect(reopened.savedCashOn("sale-1")).toBe("correction-1");
+  expect(reopened.savedCashOn("sale-2")).toBeUndefined();
+  const another = new InvoiceCorrectionSession({ ...scope, personId: "person-2" }, h.api);
+  expect(another.savedCashOn("sale-1")).toBeUndefined();
+});
+
+it("passes over saved cash presses it cannot read when finding one by its receipt", async () => {
+  const h = harness([lost()]);
+  await expect(h.session.giveCash("correction-1", cashAsk, undefined, "sale-1")).rejects.toThrow();
+  const key = Object.keys(localStorage)[0]!;
+  const entry = localStorage.getItem(key)!;
+  // Storage promises no order, so one damaged entry sorts and is written on each side.
+  localStorage.clear();
+  localStorage.setItem(key.replace("correction-1", "correction-0"), "{");
+  localStorage.setItem(key, entry);
+  localStorage.setItem(key.replace("correction-1", "correction-2"), "{");
+  expect(h.reopen().savedCashOn("sale-1")).toBe("correction-1");
+
+  localStorage.setItem(key, JSON.stringify({ ...JSON.parse(entry), version: 2 }));
+  expect(h.reopen().savedCashOn("sale-1")).toBeUndefined();
+});
+
+it("sends the box no receipt id", async () => {
+  const h = harness([lost(), ok]);
+  const give = () => h.session.giveCash("correction-1", cashAsk, undefined, "sale-1");
+  await expect(give()).rejects.toThrow();
+  await give();
+  const request = { amount: "5.00", submissionId: h.sent[0]!.submissionId };
+  expect(h.sent).toEqual([request, request]);
+  expect(h.session.savedCashOn("sale-1")).toBeUndefined();
 });

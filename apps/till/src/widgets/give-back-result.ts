@@ -45,6 +45,16 @@ export function refusalLines(...said: (string | readonly string[] | undefined)[]
   return [...new Set(said.flat())].filter((line): line is string => !!line);
 }
 
+/** What a refund whose answer was lost was sending: each amount and how it was going back. */
+export const lostParts = (parts: readonly { amount: string; name?: string }[]) =>
+  html`<div class="body-step" data-lost>
+    ${parts.map(
+      ({ amount, name }) =>
+        html`<p class="total">${money(amount)}</p>
+          ${name === undefined ? nothing : html`<p>${name}</p>`}`,
+    )}
+  </div>`;
+
 /** How a refund ended: the window's title and mark, and what the result says. */
 export interface RefundEnding {
   title: StringKey;
@@ -119,9 +129,12 @@ export function refundedHeading(parts: readonly GivenBack[], confirmed = false, 
   );
 }
 
-/** Tells staff to hand over the cash a payout just gave back. */
-export const cashToHandOver = (amount: string) =>
-  fill(t("give_back.uw_cash_given"), { amount: money(amount) });
+/** Tells staff to hand over the cash a payout just gave back or, when the box answered that it had
+ * already paid it, to check the customer has it. */
+export const cashToHandOver = (amount: string, replayed = false) =>
+  fill(t(replayed ? "give_back.uw_cash_check" : "give_back.uw_cash_given"), {
+    amount: money(amount),
+  });
 
 export function cancellationLines(left: string, returned?: string) {
   const lines = [t("counter.collection_cancelled")];
@@ -141,11 +154,11 @@ export interface EarlierPress {
 }
 
 /** How a correction under way ended. `cash` is what this window's cash presses gave of it: all of
- * them together, and the last when it is what ended it. */
+ * them together, and the last when it is what ended it, `replayed` when the box had already paid it. */
 export function correctionEnding(
   correction: InvoiceCorrectionView,
   earlier: EarlierPress | null,
-  cash: { all: string; last: string | null },
+  cash: { all: string; last: string | null; replayed: boolean },
   details: RefundEnding["details"],
 ): RefundEnding {
   const { moneyBack, left, state } = correction;
@@ -173,11 +186,14 @@ export function correctionEnding(
     heading: refundedHeading(given, false, correction.returned),
     now: [
       ...(earlier?.collectionCancelled ? cancellationLines(left, correction.returned) : []),
-      ...(cash.last === null ? [] : [cashToHandOver(cash.last)]),
+      ...(cash.last === null ? [] : [cashToHandOver(cash.last, cash.replayed)]),
+      ...(correction.returned && !earlier?.collectionCancelled
+        ? [elsewhereText(correction.returned)]
+        : []),
       ...(unrecorded ? [t("give_back.not_recorded")] : []),
     ],
     details: [
-      ...refundedLines(given.slice(0, -1)),
+      ...refundedLines(given.slice(0, -1).filter(({ way }) => way !== null)),
       ...(cancelled && given.length > 0 ? [t("give_back.uw_rest_cancelled")] : []),
       ...details,
     ],

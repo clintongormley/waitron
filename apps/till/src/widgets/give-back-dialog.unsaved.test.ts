@@ -10,6 +10,7 @@ import {
   UNDER_WAY,
   VIEW,
   fakeGiveBackApi,
+  refundsOn,
   openRefundMethod,
   refundBackButton,
   previewFor,
@@ -41,12 +42,14 @@ class GiveBackLeaveApp extends LitElement {
   }
   readonly session = new GiveBackSession(SCOPE, this.api);
   readonly corrections = new InvoiceCorrectionSession(SCOPE, this.api);
+  readonly refunds = refundsOn(this.api);
   closes = 0;
   override render() {
     return html`<till-give-back-dialog
         .api=${this.api}
         .session=${this.session}
         .corrections=${this.corrections}
+        .refunds=${this.refunds}
         .capabilities=${["take-cash"]}
         .saleId=${"s1"}
         .invoiceNumber=${"A/1042"}

@@ -279,6 +279,7 @@ export class TenderRefundSession {
     sent: SavedTenderRefund,
     override?: TenderRefundRequest["override"],
     fresh = false,
+    ended = false,
   ): Promise<TenderRefundView> {
     const id = sent.request.submissionId;
     const knownRefused = fresh || this.#refused.has(id);
@@ -296,6 +297,7 @@ export class TenderRefundSession {
       if (
         typeof code === "string" &&
         (code.startsWith("invoice_correction.") ||
+          (ended && code.startsWith("tender.refund")) ||
           code === "tender.refund_needs_correction" ||
           code === "tender.refund_of_advance" ||
           code === "advance.taken_off_final_invoice" ||
@@ -378,11 +380,17 @@ export class TenderRefundSession {
     });
   }
 
-  retry(saleId: string, override?: TenderRefundRequest["override"]): Promise<TenderRefundView> {
+  /** `ended`: the saved request names a correction that has ended, so a refusal of the
+   * payment settles it too: nothing more can be refunded under it. */
+  retry(
+    saleId: string,
+    override?: TenderRefundRequest["override"],
+    ended = false,
+  ): Promise<TenderRefundView> {
     return this.#run(async () => {
       const sent = this.read(saleId);
       if (sent === null) return this.#settled.get(saleId) ?? fail("missing");
-      if (sent.refundId === null) return this.#send(sent, override);
+      if (sent.refundId === null) return this.#send(sent, override, false, ended);
       const result = await this.api.retryTenderRefund(sent.refundId, override);
       this.#answer(sent, result);
       return result;

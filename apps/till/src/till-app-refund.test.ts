@@ -19,6 +19,7 @@ import type { TillCounterScreen } from "./screens/till-counter-screen.js";
 import type { TillGiveBackDialog } from "./widgets/give-back-dialog.js";
 import { GiveBackSession } from "./state/give-back.js";
 import { NO_RECEIPT_PRINTER } from "./widgets/give-back-steps.js";
+import { cashToHandOver } from "./widgets/give-back-result.js";
 import { InvoiceCorrectionSession } from "./state/invoice-correction.js";
 import { TenderRefundSession } from "./state/tender-refund.js";
 import {
@@ -409,6 +410,67 @@ describe("A737 post-invoice refund integration", () => {
       await vi.waitFor(() =>
         expect(giveBack(el)!.shadowRoot!.querySelector("till-give-back-under-way")).not.toBeNull(),
       );
+    });
+
+    it("offers Refund for a lost last cash part once nothing is left, says to check that the customer has the cash, and then offers it no more", async () => {
+      const ended = {
+        ...UNDER_WAY,
+        state: "filed",
+        moneyBack: "6.00",
+        left: "0.00",
+        fileNow: null,
+      };
+      const giveInvoiceCorrectionCash = vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockResolvedValue({ correction: ended, refunds: [], replayed: true });
+      const { el, view } = await open({
+        readGiveBack: vi.fn().mockResolvedValue({ ...VIEW, underWay: UNDER_WAY }),
+        getInvoiceCorrection: vi.fn().mockResolvedValue(UNDER_WAY),
+        getRefundableTenders: vi.fn().mockResolvedValue([{ ...cash, appliedRemaining: "4.00" }]),
+        giveInvoiceCorrectionCash,
+      });
+      const first = await openGiveBack(el);
+      const refund = () => first.shadowRoot!.querySelector<HTMLElement>("[data-choice=refund]");
+      await vi.waitFor(() => expect(refund()).not.toBeNull());
+      pastEarlyPress();
+      refund()!.click();
+      await vi.waitFor(() => expect(giveInvoiceCorrectionCash).toHaveBeenCalledOnce());
+      await vi.waitFor(() =>
+        expect(first.shadowRoot!.querySelector("wt-dialog")!.dismissible).toBe(true),
+      );
+      vi.mocked(currentApi.readGiveBack).mockResolvedValue(VIEW);
+      vi.mocked(currentApi.getInvoiceCorrection).mockResolvedValue(ended as never);
+      vi.mocked(currentApi.getRefundableTenders).mockResolvedValue([]);
+      emit(first, "give-back-close");
+      await flush(el);
+      const reopenReceipt = async () => {
+        emit(ticket(el)!, "back-to-find-bill");
+        await expect.poll(() => ticket(el)).toBeNull();
+        emit(view, "find-transaction-open", { row: transactionRow() });
+        await vi.waitFor(() => expect(ticket(el)).not.toBeNull());
+        await flush(el);
+      };
+      await reopenReceipt();
+
+      const window = await openGiveBack(el);
+      const spaced = (words: string) => words.replace(/\s+/g, " ");
+      const outcome = () =>
+        spaced(
+          window
+            .shadowRoot!.querySelector("till-give-back-under-way")
+            ?.shadowRoot!.querySelector("[data-outcome]")?.textContent ?? "",
+        );
+      await vi.waitFor(() => expect(outcome()).toContain(spaced(cashToHandOver("4.00", true))));
+      expect(giveInvoiceCorrectionCash.mock.calls[1]).toEqual(
+        giveInvoiceCorrectionCash.mock.calls[0],
+      );
+
+      emit(window, "give-back-close");
+      await flush(el);
+      expect(giveBackButton(el)).toBeNull();
+      await reopenReceipt();
+      expect(giveBackButton(el)).toBeNull();
     });
 
     it("Money back under way opens the billed F1", async () => {

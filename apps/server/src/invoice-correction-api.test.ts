@@ -1469,6 +1469,99 @@ describe("POST /api/invoice-corrections/:id/file and /close", () => {
   });
 });
 
+describe("a refund's last part sent again once its correction is filed", () => {
+  /** Refunds a €10.00 receipt paid €5.00 in cash and €5.00 on a hand-keyed card, first through the
+   * till's Refund window and then by `last`, and sends both requests again. */
+  async function sentAgain(last: "cash" | "card") {
+    const saleId = await sold(["5.00", { card: "5.00" }]);
+    const rows = await inTx(venue, (tx) => readRefundableTenders(tx, saleId));
+    const card = rows.find((row) => row.method === "card")!.tenderId;
+    const post = (path: string, payload: object) =>
+      send(venue.app, venue.cookie, "POST", path, payload);
+    const window = `/api/transactions/${saleId}/give-back`;
+    const request = {
+      purpose: "goodwill",
+      amount: "10.00",
+      extra: "0.00",
+      way: last === "card" ? "cash" : card,
+    };
+    const { parts } = (await post(`${window}/preview`, request)).json as { parts: object[] };
+    const press = {
+      ...request,
+      reasonId,
+      note: "Cold",
+      submissionIds: {
+        refund: randomUUID(),
+        extra: randomUUID(),
+        correction: randomUUID(),
+        leg: randomUUID(),
+      },
+      expected: parts,
+      refundsSeen: await refundsSeenOn(venue.app, venue.cookie, saleId),
+      ...(last === "cash" && { manualConfirmed: true }),
+      override: supervisor(),
+    };
+    const begun = await post(window, press);
+    expect(begun).toMatchObject({ status: 200, json: { underWay: { left: "5.00" } } });
+    const { id } = (begun.json as { underWay: { id: string } }).underWay;
+    const [route, part] =
+      last === "cash"
+        ? [`/api/invoice-corrections/${id}/cash`, cashBody()]
+        : [
+            `/api/transactions/${saleId}/refunds`,
+            {
+              submissionId: randomUUID(),
+              tenderId: card,
+              appliedAmount: "5.00",
+              tipAmount: "0.00",
+              reason: "Cold",
+              manualConfirmed: true,
+              invoiceCorrectionId: id,
+              override: supervisor(),
+            },
+          ];
+    const first = await post(route, part);
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    expect(await read(id)).toMatchObject({ json: { state: "filed", moneyBack: "10.00" } });
+    const drawer = () =>
+      venue.db.all(sql`select count(*) as entries, sum(amount) as cents from drawer_entries`);
+    const before = [counts(), drawer()];
+
+    const again = await post(route, part);
+    // The receipt now has two refunds that this press, sent with none seen, does not name.
+    expect(press.refundsSeen).toEqual([]);
+    expect(await refundsSeenOn(venue.app, venue.cookie, saleId)).toHaveLength(2);
+    expect((await post(window, press)).status).toBe(200);
+    expect(await post(route, { ...part, submissionId: randomUUID() })).toEqual({
+      status: 409,
+      json:
+        last === "cash"
+          ? { code: "invoice_correction.not_open", params: { correctionId: id, state: "filed" } }
+          : { code: "tender.refund_unavailable", params: { tenderId: card } },
+    });
+    expect([counts(), drawer()]).toEqual(before);
+    return { first, again };
+  }
+
+  it("answers a card part sent again once its correction is filed, writing nothing", async () => {
+    const { first, again } = await sentAgain("card");
+    const { filedCorrection, ...refund } = first.json as { filedCorrection: unknown };
+    expect(filedCorrection).toBe(true);
+    expect(refund).toMatchObject({ state: "completed", appliedAmount: "5.00" });
+    expect(again).toEqual({ status: 200, json: refund });
+  });
+
+  it("answers a cash part sent again once its correction is filed, writing nothing", async () => {
+    const { first, again } = await sentAgain("cash");
+    const { refunds } = first.json as { refunds: unknown[] };
+    expect(refunds).toHaveLength(1);
+    expect(again).toMatchObject({
+      status: 200,
+      json: { replayed: true, refunds, correction: { state: "filed", moneyBack: "10.00" } },
+    });
+  });
+});
+
 describe("the corrective invoice's paper", () => {
   /** The print jobs of the sale `saleId`, oldest first. */
   const papers = (saleId: string) =>

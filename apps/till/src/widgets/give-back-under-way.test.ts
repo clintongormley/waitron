@@ -1367,6 +1367,26 @@ describe("a card", () => {
     await vi.waitFor(() => expect(foot(el).querySelector("[data-send-again]")).toBeNull());
   });
 
+  it("Check again settles a card part of a refund that has ended", async () => {
+    const api = fakeApi();
+    api.refundTransaction.mockRejectedValueOnce(lost());
+    const { el } = await mount(OPEN, api);
+    press(el, "card");
+    await vi.waitFor(() => expect(foot(el).querySelector("[data-send-again]")).not.toBeNull());
+    api.getInvoiceCorrection.mockResolvedValue({
+      ...OPEN,
+      state: "filed",
+      moneyBack: "6.05",
+      left: "0.00",
+    });
+
+    press(el, "check");
+    await vi.waitFor(() => expect(outcome(el)).toBe("€6.05 refunded"));
+    expect(api.refundTransaction.mock.calls[1]).toEqual(api.refundTransaction.mock.calls[0]);
+    expect(api.refundTransaction).toHaveBeenCalledTimes(2);
+    expect(new TenderRefundSession(SCOPE, api).read("sale-1")).toBeNull();
+  });
+
   describe("once Send again is answered", () => {
     /** Opens on a card refund whose answer was lost, and presses Send again. */
     async function sentAgain(api: Api) {
@@ -3910,6 +3930,32 @@ describe("an open refund SumUp already made", () => {
     press(el, "cash");
     await vi.waitFor(() => expect(api.giveInvoiceCorrectionCash).toHaveBeenCalledOnce());
     expect(api.giveInvoiceCorrectionCash.mock.calls[0]![1]).toMatchObject({ amount: "10.00" });
+  });
+
+  it.each([
+    ["", {}, "€10.00 refunded", ["SumUp shows €15.00 already refunded."]],
+    [
+      " and cash from the press before, for a cancelled order",
+      { collectionCancelled: true, given: [{ way: "cash" as const, amount: "2.00" }] },
+      "€12.00 refunded",
+      ["The order is cancelled.", "SumUp shows €15.00 already refunded.", "€2.00 refunded in cash"],
+    ],
+  ])("says it once beside what this box gave back%s", async (_name, earlier, heading, lines) => {
+    const partly: InvoiceCorrectionView = {
+      ...OPEN,
+      gross: "25.00",
+      moneyBack: "10.00",
+      left: "15.00",
+      returned: "15.00",
+      fileNow: { gross: "10.00", vatBreakdown: SPLIT },
+    };
+    const api = returnedApi(partly);
+    api.fileInvoiceCorrection.mockResolvedValue({ ...partly, state: "filed", fileNow: null });
+    const { el } = await mount(partly, api);
+    if ("given" in earlier) await cancelledOrder(el, earlier);
+    press(el, "stop");
+    await vi.waitFor(() => expect(outcome(el)).toMatch(new RegExp(`^${heading} `)));
+    expect([...root(el).querySelectorAll("[data-outcome] p")].map(text)).toEqual(lines);
   });
 
   it("does not call the returned money left to refund above the main button", async () => {
