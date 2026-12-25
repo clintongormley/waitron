@@ -43,6 +43,7 @@ const outcome = (over: Partial<GiveBackOutcome> = {}): GiveBackOutcome => ({
   refusal: null,
   underWay: null,
   rest: null,
+  replayed: false,
   ...over,
 });
 const rest: GiveBackRequest = {

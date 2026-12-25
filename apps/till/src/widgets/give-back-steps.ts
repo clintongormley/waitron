@@ -620,7 +620,9 @@ function pressEnding(step: Done, way: GiveBackWay | undefined, fullInvoice: bool
       ? fill(t("give_back.waiting_amount"), { amount: money(sumOf([pending, rest])) })
       : refundedHeading(given, step.manualConfirmed, returnedOf(outcome)),
     now: [
-      ...given.filter((part) => part.way === "cash").map((part) => cashToHandOver(part.amount)),
+      ...given
+        .filter((part) => part.way === "cash")
+        .map((part) => cashToHandOver(part.amount, outcome.replayed)),
       ...(unrecorded(outcome) ? [t("give_back.not_recorded")] : []),
     ],
     details: [
@@ -716,6 +718,7 @@ export function doneStep(
         collectionCancelled: !!cancelled,
         given: givenBack(step, way),
         cash: correctionCash(outcome),
+        replayed: outcome.replayed,
         foot: pressRefusal(step),
       }),
     };
@@ -919,6 +922,7 @@ export function resendRefused(
       refusal: rest === null ? { code, params: { ...refusal } } : null,
       underWay: null,
       rest,
+      replayed: false,
     },
   };
 }
@@ -962,6 +966,7 @@ export function savedStep(saved: SavedGiveBack | null): Step | null {
       refusal: null,
       underWay: null,
       rest: request,
+      replayed: false,
     },
   };
 }

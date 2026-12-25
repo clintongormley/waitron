@@ -237,4 +237,6 @@ export interface GiveBackOutcome {
   underWay: InvoiceCorrectionView | null;
   /** What was not sent yet: it goes once the card company answers, under fresh ids. */
   rest: GiveBackRequest | null;
+  /** This send repeated an earlier one of the same press, and moved no money. */
+  replayed: boolean;
 }

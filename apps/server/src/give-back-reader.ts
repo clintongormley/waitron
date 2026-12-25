@@ -100,7 +100,7 @@ export async function giveBackOnReader(
   const running = readerPresses(deps.db);
   if (pressRunning(deps.db, ask))
     return withTransaction(deps.db, (tx) =>
-      readGiveBackOutcomeOf(tx, deps, cfg, saleId, ask, null, true),
+      readGiveBackOutcomeOf(tx, deps, cfg, saleId, ask, true, null, true),
     );
   for (const id of pressIds(ask)) running.add(id);
   const holds: (() => void)[] = [];
@@ -122,13 +122,18 @@ async function runReaderParts(
 ): Promise<GiveBackOutcome> {
   let refusal: WaitReason | null = null;
   let refusalReason: RefundRefusalReason | undefined;
+  let replayed = false;
   for (const [index, step] of sequence.parts.entries()) {
-    let settled: SettledPart | null;
+    let settled: SettledPart | "repeated" | null;
     try {
       settled = await readerPart(deps, cfg, saleId, ask, sequence, step, holds);
     } catch (error) {
       if (index === 0 || !(error instanceof AppError)) throw error;
       refusal = reasonOf(error);
+      break;
+    }
+    if (settled === "repeated") {
+      replayed = index === 0;
       break;
     }
     if (settled === null) break;
@@ -165,15 +170,15 @@ async function runReaderParts(
     if (settled.state !== "completed") break;
   }
   const outcome = await withTransaction(deps.db, (tx) =>
-    readGiveBackOutcomeOf(tx, deps, cfg, saleId, ask, refusal),
+    readGiveBackOutcomeOf(tx, deps, cfg, saleId, ask, replayed, refusal),
   );
   return refusalReason === undefined ? outcome : { ...outcome, refusalReason };
 }
 
 /** Writes one reader part in its own transaction, then waits for the card company's answer as
- * Refund a payment does; null when nothing was sent: another send of these ids wrote the part, or
- * the correction's leg holds nothing on this card. A correction's leg holds that correction from
- * the background pass (`holdCorrectionFiling`), its release added to `holds`. */
+ * Refund a payment does. "repeated" when another send of these ids wrote the part; null when the
+ * correction it opened has no leg on this card, so nothing was sent. A correction's leg holds that
+ * correction from the background pass (`holdCorrectionFiling`), its release added to `holds`. */
 async function readerPart(
   deps: TenderRefundDeps,
   cfg: DeviceRequestConfig,
@@ -182,7 +187,7 @@ async function readerPart(
   sequence: ReaderSequence,
   step: ReaderSequence["parts"][number],
   holds: (() => void)[],
-): Promise<SettledPart | null> {
+): Promise<SettledPart | "repeated" | null> {
   let release: (() => void) | undefined;
   try {
     const reserved = await withTransaction(deps.db, async (tx) => {
@@ -193,7 +198,7 @@ async function readerPart(
       // the till reads as proof that nothing is stored under these ids (`provesNothing`).
       if (stored !== undefined && step === sequence.parts[0]) {
         await sequence.checkResend(tx, reading, stored);
-        return null;
+        return "repeated";
       }
       await refuseUntilRefundable(tx, deps.backend, cfg.nodeId, reading);
       const fresh: PartAuthority = {
@@ -213,7 +218,7 @@ async function readerPart(
       let correctionId: string | undefined;
       if (step.part.kind === "correction") {
         const opened = await sequence.open(tx, reading, step.part, fresh.rectify ?? fresh.refund!);
-        if (opened.replayed) return null;
+        if (opened.replayed) return "repeated";
         correctionId = opened.correction.id;
       }
       const own = [...(stored?.refund ?? []), ...(stored?.extra ?? [])].map((row) => row.id);
@@ -229,7 +234,7 @@ async function readerPart(
         reading.instant.toISOString(),
         { backend: deps.backend, reading, collectionCancellation: orderId !== undefined },
       );
-      if (begun.replayed) return null;
+      if (begun.replayed) return "repeated";
       if (orderId !== undefined) {
         await stopCollection(tx, cfg, orderId, sequence.personId, reading.instant);
       }
@@ -240,7 +245,7 @@ async function readerPart(
       release = claimTenderRefund(deps.db, carried.id);
       return { id: carried.id, correctionId };
     });
-    if (reserved === null) return null;
+    if (reserved === null || reserved === "repeated") return reserved;
     const held = release!;
     release = undefined;
     const settled = await resolveClaimedTenderRefund(deps, reserved.id, "retry", held);

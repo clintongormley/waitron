@@ -193,12 +193,13 @@ export class TillGiveBackUnderWay extends LitElement {
         this.current = { ...this.correction, state: "open" };
     }
     if (this.hasUpdated || this.earlier === null) return;
-    const { cash, given } = this.earlier;
+    const { cash, given, replayed = false } = this.earlier;
     const told = sumOf([
       cash,
       ...given.filter(({ way }) => way === "cash").map(({ amount }) => amount),
     ]);
     this.#cashTotal = cash;
+    this.#cashReplayed = replayed;
     if (positive(told)) this.cashGiven = told;
   }
   override firstUpdated(): void {

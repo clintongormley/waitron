@@ -15,6 +15,7 @@ import {
   spanish,
   type AdvanceVenue,
 } from "./testing/advance-bills.js";
+import { expectRepeated } from "./testing/give-back-repeat.js";
 import { inTx, send } from "./testing/bill-venue.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
 import { setTipsForTest } from "./testing/payment-settings.js";
@@ -271,7 +272,7 @@ describe("Give money back on the table's ticket that took a deposit off", () => 
 
     const again = await press(saleId, body);
 
-    expect(again).toEqual(first);
+    expectRepeated(again, first);
     expect(await refundsOf(saleId)).toEqual([{ appliedAmount: 4950, state: "completed" }]);
     expect(await refundsOf(depositIds[0]!)).toEqual([{ appliedAmount: 300, state: "completed" }]);
 
@@ -296,7 +297,7 @@ describe("Give money back on the table's ticket that took a deposit off", () => 
 
     expect(first.status, JSON.stringify(first.json)).toBe(200);
     expect(first.json).toMatchObject({ underWay: null });
-    expect(await press(saleId, body)).toEqual(first);
+    expectRepeated(await press(saleId, body), first);
     expect(
       await inTx(venue(), (tx) =>
         tx

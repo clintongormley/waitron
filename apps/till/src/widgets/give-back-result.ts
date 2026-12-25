@@ -150,11 +150,14 @@ export interface EarlierPress {
   given: GivenBack[];
   /** The cash it put in that correction. */
   cash: string;
+  /** The box answered that an earlier send had already paid its cash. */
+  replayed?: boolean;
   foot: Pick<RefundFoot, "error" | "recovery">;
 }
 
 /** How a correction under way ended. `cash` is what this window's cash presses gave of it: all of
- * them together, and the last when it is what ended it, `replayed` when the box had already paid it. */
+ * them together, and the last when it is what ended it, `replayed` when the box answered that an
+ * earlier send had paid it. */
 export function correctionEnding(
   correction: InvoiceCorrectionView,
   earlier: EarlierPress | null,

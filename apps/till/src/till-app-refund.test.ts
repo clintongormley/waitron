@@ -584,6 +584,7 @@ describe("A737 post-invoice refund integration", () => {
         refusal: null,
         underWay: correction,
         rest: null,
+        replayed: false,
       });
       const { el } = await open(giving(api));
       await goodwillMethod(el, "20");

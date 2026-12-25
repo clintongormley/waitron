@@ -421,8 +421,8 @@ async function resendRights(
  * the first press wrote, its refund's permission judged as of that press; the person who wrote every
  * one of those rows is let through without them while they hold that permission or `payment.take`,
  * unless the resend drops a cancel's approval the first press could have used. A resend writes
- * nothing here and answers the first result; on a separate terminal a correction still open is
- * handed back for the caller to file again after commit.
+ * nothing here and answers what those rows say now, marked `replayed`; on a separate terminal a
+ * correction still open is handed back for the caller to file again after commit.
  */
 export async function giveBack(
   tx: Transaction,
@@ -478,6 +478,7 @@ export async function giveBack(
         earlier,
         ask,
         pressLegs,
+        true,
         null,
         pressRunning(deps.db, ask),
       ),
@@ -761,7 +762,7 @@ export async function giveBack(
     }
   }
   return {
-    outcome: await readGiveBackOutcomeOf(tx, deps, cfg, saleId, ask),
+    outcome: await readGiveBackOutcomeOf(tx, deps, cfg, saleId, ask, false),
     fileAfter,
   };
 }

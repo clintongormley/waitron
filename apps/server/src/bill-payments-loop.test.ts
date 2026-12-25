@@ -1,6 +1,7 @@
 import * as media from "@waitron/media";
 import { samplePreparedImage } from "@waitron/media/testing/sample-image.js";
 import { putThemeInUse } from "./testing/theme-logo.js";
+import { expectRepeated } from "./testing/give-back-repeat.js";
 import * as reader from "./give-back-reader.js";
 import { FakePaymentProvider } from "@waitron/payments/src/testing/fake-provider.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
@@ -2344,7 +2345,7 @@ it.each([
         status: 200,
         json: { parts: [{ state: "completed" }, { state: "completed" }], refusal: null },
       });
-      if (scenario === "sent twice") expect(answer).toEqual(finished);
+      if (scenario === "sent twice") expectRepeated(answer, finished!);
       else expect(answer).toMatchObject(blocked("cancelled"));
       expect(sumup.refundCalls).toMatchObject([{ amount: "28.00" }]);
       return;
@@ -2417,7 +2418,7 @@ it.each([
       await recoverRefunds(sumup);
       result = await submit();
     }
-    expect(await submit()).toMatchObject({ status: 200, json: result.json });
+    expectRepeated(await submit(), result);
     expect(sumup.refundCalls).toMatchObject([{ amount: "28.00" }]);
     if (scenario !== "declined")
       expect(await guestView()).toMatchObject({ state: "cancelled", refunded: "28.00" });
@@ -2461,7 +2462,7 @@ it.each([
       return;
     }
     expect(await submitElsewhere()).toMatchObject(blocked("cancelled"));
-    expect(await submit()).toMatchObject({ status: 200, json: result.json });
+    expectRepeated(await submit(), result);
     expect(sumup.refundCalls).toHaveLength(1);
     expect(correction()).toEqual([{ state: "filed", total: -2500, recipient, mail: "pending" }]);
     expect(
@@ -2679,7 +2680,7 @@ it.each<{
         expect.objectContaining({ kind: "correction", state: "completed", cancellation: true }),
       ]),
     });
-    expect(await order.pressAgain()).toMatchObject({ status: 200, json: cancelled.json });
+    expectRepeated(await order.pressAgain(), cancelled);
 
     expect(order.sent()).toEqual(sent);
     expect(order.corrections()).toEqual(corrections);

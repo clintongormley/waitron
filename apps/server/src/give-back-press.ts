@@ -98,6 +98,8 @@ export interface GiveBackOutcome {
   underWay: InvoiceCorrectionView | null;
   /** What was not sent yet; needs fresh ids. */
   rest: null | GiveBackRequest;
+  /** This send repeated an earlier one of the same press, and moved no money. */
+  replayed: boolean;
 }
 
 /** A part as the preview showed it, in a form two spellings of the same part compare equal in. */
@@ -343,8 +345,8 @@ function restOf(ask: GiveBackWrite, notStarted: readonly boolean[]): GiveBackReq
 }
 
 /** The answer for the press `ask` whose rows are `stored` and whose correction's refunds are `legs`,
- * the same on its first send and any resend; `refusal` is what refused a part after an earlier one
- * moved money, which only the first send knows. A card refund that was not made refuses by itself.
+ * as they stand now; `refusal` is what refused a part after an earlier one moved money, which only
+ * the first send knows. A card refund that was not made refuses by itself.
  * `running`: the press's first send is still giving parts back in this process. */
 export async function outcomeOf(
   tx: Transaction,
@@ -353,6 +355,7 @@ export async function outcomeOf(
   stored: StoredGiveBack,
   ask: GiveBackWrite,
   legs: PressLegs,
+  replayed: boolean,
   refusal: WaitReason | null = null,
   running = false,
 ): Promise<GiveBackOutcome> {
@@ -438,6 +441,7 @@ export async function outcomeOf(
         : null,
     // While the press still runs, the parts not started are about to be sent by it.
     rest: running ? null : restOf(ask, notStarted),
+    replayed,
   };
 }
 
@@ -518,6 +522,7 @@ export async function readGiveBackOutcomeOf(
   cfg: DeviceRequestConfig,
   saleId: SaleId,
   ask: GiveBackWrite,
+  replayed: boolean,
   refusal: WaitReason | null = null,
   running = false,
 ): Promise<GiveBackOutcome> {
@@ -526,16 +531,19 @@ export async function readGiveBackOutcomeOf(
     extra: [],
     correction: undefined,
   };
-  return outcomeOf(tx, deps, cfg, stored, ask, await legsOf(tx, stored, ask), refusal, running);
+  const legs = await legsOf(tx, stored, ask);
+  return outcomeOf(tx, deps, cfg, stored, ask, legs, replayed, refusal, running);
 }
 
-/** What the press `body` wrote on `saleId` answers now, as its write answered it. Writes nothing. */
+/** The answer for what the press `body` wrote on `saleId`, as it stands now; `replayed` is what its
+ * write answered. Writes nothing. */
 export function readGiveBackOutcome(
   tx: Transaction,
   deps: GiveBackWriteDeps,
   cfg: DeviceRequestConfig,
   saleId: SaleId,
   body: object,
+  replayed: boolean,
 ): Promise<GiveBackOutcome> {
   return readGiveBackOutcomeOf(
     tx,
@@ -543,5 +551,6 @@ export function readGiveBackOutcome(
     cfg,
     saleId,
     parseGiveBackWrite(body as Record<string, unknown>),
+    replayed,
   );
 }
