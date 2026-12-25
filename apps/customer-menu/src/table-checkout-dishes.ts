@@ -26,7 +26,9 @@ const pickKey = (dish: Dish) => dish.setMenu ?? dish.lineId;
 const portionsOf = (dish: Dish) => (dish.setMenu || dish.unit ? 1 : dish.quantity);
 
 export const hasDiscount = (bill: PayBill) =>
-  bill.courses.some(({ dishes }) => dishes.some((dish) => dish.discounted));
+  bill.courses.some(({ dishes }) =>
+    dishes.some((dish) => dish.money === "owed" && dish.discounted),
+  );
 
 export function dishRows(bill: PayBill) {
   const menus = new Map(bill.setMenus.map((menu) => [menu.id, menu]));

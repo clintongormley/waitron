@@ -5,6 +5,7 @@ import { guestBillBalance } from "./guest-table.js";
 import { placeGroupedRound, placeGroups } from "./testing/group-submit-fixture.js";
 import { tableSnapshot } from "./testing/table-snapshot.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
+import { createDiskFullState } from "./disk-full-state.js";
 import { readFindBills } from "./find-bill-bills.js";
 import { parseBillsQuery } from "./find-bill-query.js";
 import { updateOrderLine } from "./testing/order-writer-fixture.js";
@@ -47,7 +48,7 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { updateProduct, writeContentLanguages } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { decimal } from "@waitron/shared";
+import { AppError, decimal } from "@waitron/shared";
 import {
   inTx,
   provisionBillVenue,
@@ -742,8 +743,10 @@ async function discountVenue() {
   const log = vi.fn();
   const page = { state: "pending", declined: false } as const;
   const initiate = async () => ({ ...page, checkoutId: randomUUID() });
+  const statfs = async () => ({ bavail: 1e9, frsize: 4096 });
+  const disk = createDiskFullState({ dir: "/venue", now: () => new Date(), log, statfs });
   const write = collectionPaymentWriter(
-    { ...specDeps(spec), cfg: venue.cfg, log, invoiceEmailAvailable: async () => true },
+    { ...specDeps(spec), cfg: venue.cfg, log, disk, invoiceEmailAvailable: async () => true },
     { current: { version: 1, key: Buffer.alloc(32, 7) } },
     { provider: "sumup", lookup: vi.fn(), cancel: vi.fn(), initiate },
   );
@@ -755,7 +758,7 @@ async function discountVenue() {
     const asking = toBill === undefined && { asking: true as const };
     return write(pass, { submissionId: randomUUID(), ...asking, table }, "https://example.org");
   };
-  return { seat, press, log, next };
+  return { seat, press, log, disk, next, backend: venue.backend };
 }
 
 it("a payment takes exactly the sum the box answered, on made-up bills of every kind", async () => {
@@ -787,7 +790,7 @@ it("a payment takes exactly the sum the box answered, on made-up bills of every 
 });
 
 it("a question leaves nothing behind, however it ends, and holds up nobody's payment", async () => {
-  const { seat, press, log } = await discountVenue();
+  const { seat, press, log, disk, backend } = await discountVenue();
   const { pass, billId, one, discounted } = await seat(percent(1000));
   const full = await seat(null);
   expect([discounted, full.discounted]).toEqual([true, undefined]);
@@ -806,9 +809,26 @@ it("a question leaves nothing behind, however it ends, and holds up nobody's pay
     begin select raise(abort, 'late'); end`);
   await expect(ask()).rejects.toThrow("late");
   await suite.db.execute(sql`drop trigger late`);
+  const unexpected = new AppError("sale.empty_basket", {});
+  vi.spyOn(backend, "refuseNewIssuance").mockRejectedValueOnce(unexpected);
+  await expect(ask()).rejects.toBe(unexpected);
+  for (const [waited, reply] of [
+    [3000, sum],
+    [3001, { busy: true }],
+  ] as const) {
+    const now = vi.spyOn(performance, "now").mockReturnValue(1000);
+    const asked = ask();
+    now.mockReturnValue(1000 + waited);
+    expect(await asked).toEqual(reply);
+    now.mockRestore();
+  }
   expect(await tableSnapshot(suite.db)).toEqual(before);
   expect(change).not.toHaveBeenCalled();
   expect(log).not.toHaveBeenCalled();
   const paying = press(full.pass, full.billId, full.one, full.each);
   expect(await Promise.all([ask(), paying])).toEqual([sum, { payment: expect.anything() }]);
+  disk.noteRefused();
+  expect(await ask()).toEqual({ busy: true });
+  expect(disk.since()).not.toBeNull();
+  expect(log.mock.calls).toEqual([["warn", "storage.disk_full_noted", {}]]);
 });

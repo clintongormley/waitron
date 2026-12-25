@@ -109,7 +109,8 @@ describe("Customer menu page", () => {
     await search.fill("pepper");
     const label = { billId: "a", number: 1, name: null };
     const one = { quantity: 1, cancelledQuantity: 0, price: "0.00", choices: [], setMenu: "set" };
-    const dish = { ...one, lineId: "dish", mine: false, money: "owed" as const };
+    const owed = { ...one, mine: false, money: "owed" as const };
+    const dish = (name: string) => ({ ...owed, name, lineId: name });
     customer.table = {
       table: { name: "Patio", area: "Garden" },
       bills: [label],
@@ -126,13 +127,12 @@ describe("Customer menu page", () => {
             name: "Starters",
             after: null,
             dishes: [
-              { ...dish, name: "Salad", state: "preparing" },
-              { ...dish, name: "Soup", state: "not_started" },
-              { ...dish, name: "Bread", state: "sent" },
-              { ...dish, name: "Olives", state: "ready" },
+              { ...dish("Salad"), state: "preparing" },
+              { ...dish("Soup"), state: "not_started" },
+              { ...dish("Bread"), state: "sent" },
+              { ...dish("Olives"), state: "ready" },
               {
-                ...dish,
-                name: "Water",
+                ...dish("Water"),
                 state: "served",
                 quantity: 2,
                 price: "5.00",
@@ -143,7 +143,7 @@ describe("Customer menu page", () => {
           {
             name: "Mains",
             after: "Starters",
-            dishes: [{ ...dish, name: "Steak", choices: ["Medium"], state: "held" }],
+            dishes: [{ ...dish("Steak"), choices: ["Medium"], state: "held" }],
           },
         ],
       },
@@ -190,10 +190,9 @@ describe("Customer menu page", () => {
     expect(page.getByText("Discount", { exact: true }).query()).toBeNull();
     const bill = customer.table.bill!;
     const dishes = [
-      { ...dish, name: "Steak", price: "2.00", state: "ready" as const, cancelledQuantity: 1 },
+      { ...dish("Steak"), price: "2.00", state: "ready" as const, cancelledQuantity: 1 },
       {
-        ...dish,
-        name: "Soup",
+        ...dish("Soup"),
         setMenu: null,
         price: "6.00",
         quantity: 2,

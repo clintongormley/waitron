@@ -1,7 +1,13 @@
 import { render } from "lit";
 import { guestMenuWords } from "@waitron/shared";
 import { expect, it, onTestFinished } from "vitest";
-import { chosenDishes, dishRows, myDishNames, guestDishRow } from "./table-checkout-dishes.js";
+import {
+  chosenDishes,
+  dishRows,
+  hasDiscount,
+  myDishNames,
+  guestDishRow,
+} from "./table-checkout-dishes.js";
 
 const soup = {
   lineId: "soup",
@@ -48,6 +54,14 @@ it("drops taken lines on refresh and keeps measured dishes whole", () => {
     what: { kind: "dishes", lines: [{ lineId: "fish", quantity: 0.45 }] },
     toBill: "10.00",
   });
+});
+
+it("counts a discount only on a dish still owed", () => {
+  const having = (money: "owed" | "being_paid") => {
+    const cheaper = { ...water, money, discounted: true as const };
+    return hasDiscount({ ...bill, courses: [{ dishes: [soup, cheaper] }] });
+  };
+  expect([having("owed"), having("being_paid")]).toEqual([true, false]);
 });
 
 it("rounds a half cent up on a charged portion and the bill discount down", () => {

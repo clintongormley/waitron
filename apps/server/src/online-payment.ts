@@ -99,10 +99,13 @@ type OnlinePayment = {
   what?: "amount" | "everything" | DishSelection;
 };
 
-/** Carries a question's sum out of the payment's own steps. */
-class DishSum extends Error {
-  constructor(readonly toBill: string) {
-    super("quoted");
+/** The customer's page stops waiting for an answer after this long. */
+const QUESTION_MS = 3000;
+
+/** Carries a question's answer out of the payment's own steps. */
+class Answered extends Error {
+  constructor(readonly reply: { toBill: string } | { busy: true }) {
+    super("answered");
   }
 }
 
@@ -112,9 +115,8 @@ async function quoteDishes(...args: Parameters<typeof reserveOnlinePayment>) {
   try {
     await reserveOnlinePayment(deps, cfg, request, true);
   } catch (error) {
-    if (error instanceof DishSum) return { toBill: error.toBill };
-    if (error instanceof AppError) throw new GuestPaymentRefusal(409, error.code);
-    throw error;
+    if (error instanceof Answered) return error.reply;
+    refuseGuest(request, error);
   }
   throw new Error("A question about dishes reached the payment");
 }
@@ -138,6 +140,7 @@ export async function reserveOnlinePayment(
   request: OnlinePayment,
   asking = false,
 ) {
+  const began = performance.now();
   const prior = await findSubmission(deps.db, request.workingOrderId, request.submissionId);
   const emailAvailable =
     !prior.payment &&
@@ -145,10 +148,11 @@ export async function reserveOnlinePayment(
     (request.visit
       ? await tableReceiptEmailAvailable(deps.db, deps)
       : request.receiptEmail !== null && (await deps.invoiceEmailAvailable?.(deps.db)) === true);
-  const full = await diskFullBeforePayment(deps);
+  const full = !asking && (await diskFullBeforePayment(deps));
   return (asking ? withTransactionUndone : withIssuanceTransaction)(
     deps.db,
     async (tx) => {
+      if (asking && performance.now() - began > QUESTION_MS) throw new Answered({ busy: true });
       const { nodeId } = cfg;
       let { workingOrderId } = request;
       const { submissionId, applied, tip, receiptEmail } = request;
@@ -275,7 +279,7 @@ export async function reserveOnlinePayment(
             funds = fundsOf(workingOrderId, amount, []);
           }
         }
-        if (asking) throw new DishSum(amount);
+        if (asking) throw new Answered({ toBill: amount });
         if (
           request.what === "amount" &&
           compareDecimal(applied, ZERO) > 0 &&
@@ -379,6 +383,19 @@ const tablePaymentRefusals = new Set<ErrorCode>([
   "sale.total_exceeds_simplified_limit",
 ]);
 
+// Only a refusal before checkout can free the phone to submit a new payment.
+function refuseGuest(request: OnlinePayment, error: unknown): never {
+  if (
+    typeof request.what === "object" &&
+    error instanceof AppError &&
+    error.code === "bill.reopened"
+  )
+    throw new GuestPaymentRefusal(409, "bill.closed", { billId: request.workingOrderId });
+  if (request.visit && error instanceof AppError && tablePaymentRefusals.has(error.code))
+    throw new GuestPaymentRefusal(409, error.code);
+  throw error;
+}
+
 // A timed-out write may still commit. Only a saved request can answer "waiting".
 const SAVE_MS = 4000;
 
@@ -397,18 +414,7 @@ async function startCheckout(
     reserveOnlinePayment(deps, cfg, request),
     SAVE_MS,
     null,
-  ).catch((error: unknown) => {
-    // Only a refusal before checkout can free the phone to submit a new payment.
-    if (
-      typeof request.what === "object" &&
-      error instanceof AppError &&
-      error.code === "bill.reopened"
-    )
-      throw new GuestPaymentRefusal(409, "bill.closed", { billId: request.workingOrderId });
-    if (request.visit && error instanceof AppError && tablePaymentRefusals.has(error.code))
-      throw new GuestPaymentRefusal(409, error.code);
-    throw error;
-  });
+  ).catch((error: unknown) => refuseGuest(request, error));
   if (!reservation) return null;
   const { paymentRef, created } = reservation;
   const redirectUrl = publicOrigin && new URL("/_order/back/" + paymentRef, publicOrigin).href;
@@ -851,7 +857,7 @@ export function collectionPaymentWriter(
           tip: decimal(table?.tip ?? "0"),
         };
         if ("asking" in press) {
-          if (questionOpen) return { busy: true };
+          if (questionOpen || deps.disk?.noted()) return { busy: true };
           questionOpen = true;
           return await quoteDishes(deps, deps.cfg, request).finally(() => (questionOpen = false));
         }

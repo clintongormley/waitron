@@ -6088,7 +6088,8 @@ it("reload resumes the same payment and Back stops only this table checkout", as
 });
 
 const returns = ["paid", "waiting", "part", "last amount", "refunded", "stopped", "my dishes"];
-it.each([...returns, "box figure"])("returns from the card page once (%s)", async (state) => {
+const limit = { timeout: 60_000 };
+it.each([...returns, "box figure"])("returns from the card page (%s)", limit, async (state) => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   onTestFinished(() => {
     vi.useRealTimers();
@@ -6115,6 +6116,7 @@ it.each([...returns, "box figure"])("returns from the card page once (%s)", asyn
   let refused = "";
   const questions: unknown[] = [];
   let answer: (signal: AbortSignal) => Promise<Response>;
+  let discount = "0.00";
   let reads = 0;
   const part = dishes || state === "part";
   const single = { quantity: 1, cancelledQuantity: 0, choices: [], setMenu: null as string | null };
@@ -6186,6 +6188,7 @@ it.each([...returns, "box figure"])("returns from the card page once (%s)", asyn
       bill: {
         ...label,
         ...emptyBill,
+        discount,
         courses: dishes
           ? [{ name: "Lunch", after: null, dishes: charges.length ? [water] : all }]
           : [],
@@ -6241,7 +6244,10 @@ it.each([...returns, "box figure"])("returns from the card page once (%s)", asyn
     soup.money = "owed";
     await due("6.50", "3.00");
     let late = () => {};
-    answer = () => new Promise((done) => (late = () => done(Response.json({ toBill: "9" }))));
+    const slow = () =>
+      new Promise<Response>((done) => (late = () => done(Response.json({ toBill: "2.98" }))));
+    const quoted = (toBill: unknown) => async () => Response.json({ toBill });
+    answer = slow;
     questions.length = 0;
     await soupTick.click();
     await waterTick.click();
@@ -6250,11 +6256,45 @@ it.each([...returns, "box figure"])("returns from the card page once (%s)", asyn
     await expect.element(button("Continue")).toBeDisabled();
     expect(questions).toEqual([]);
     await expect.poll(() => questions).toEqual([{ billId: label.billId, lines: what.lines }]);
-    answer = async () => Response.json({ toBill: "2.99" });
+    answer = quoted("2.99");
     await soupTick.dblClick();
     await expect.element(button("Continue €2.99")).toBeEnabled();
     late();
     await new Promise(requestAnimationFrame);
+    await button("Continue €2.99").click();
+    const reprice = async (off: string, discounted = true) => {
+      discount = off;
+      Object.assign(soup, { discounted });
+      const before = guest.table;
+      await vi.advanceTimersByTimeAsync(10000);
+      await expect.poll(() => guest.table).not.toBe(before);
+      await guest.updateComplete;
+    };
+    const asked = questions.length;
+    soup.state = "ready";
+    await reprice("0.00");
+    await expect.element(button("Pay €2.99")).toBeEnabled();
+    answer = slow;
+    await reprice("0.01");
+    await expect.poll(() => questions.length).toBe(asked + 1);
+    answer = quoted("2.99");
+    await reprice("0.02");
+    await expect.element(button("Pay €2.99")).toBeDisabled();
+    await expect.element(button("Pay €2.99")).toBeEnabled();
+    late();
+    await new Promise(requestAnimationFrame);
+    await expect.element(button("Pay €2.99")).toBeEnabled();
+    expect(changed.query()).toBeNull();
+    answer = quoted("2.98");
+    await reprice("0.01");
+    await expect.element(changed).toBeVisible();
+    await button("Continue €2.98").click();
+    expect(questions).toHaveLength(asked + 3);
+    await reprice("0.00", false);
+    await expect.element(changed).toBeVisible();
+    await expect.element(button("Continue €3.00")).toBeEnabled();
+    answer = quoted("2.99");
+    await reprice("0.00");
     await button("Continue €2.99").click();
     await due("2.99", "3.00", "being_paid");
     await expect.element(button("Pay €2.99")).toBeEnabled();
@@ -6262,9 +6302,10 @@ it.each([...returns, "box figure"])("returns from the card page once (%s)", asyn
     await due("6.50", "3.10");
     await expect.element(changed).toBeVisible();
     await due("6.50", "3.00");
-    const limit = AbortSignal.timeout.bind(AbortSignal);
-    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => limit(ms / 10));
+    const abortIn = AbortSignal.timeout.bind(AbortSignal);
+    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => abortIn(ms / 10));
     for (const reply of [
+      ...["bad", 2.99, "0.00", "6.51"].map(quoted),
       (signal: AbortSignal) => new Promise<never>((_, no) => (signal.onabort = () => no(signal))),
       async () => Response.error(),
       async () => new Response(null, { status: 429 }),
