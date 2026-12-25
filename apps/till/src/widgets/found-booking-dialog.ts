@@ -54,11 +54,13 @@ const draftOf = (booking: FoundBooking): Draft => ({
   tableId: booking.tableId ?? NO_TABLE,
 });
 
-/** What the box answers when the booking is no longer as the results show it. */
+/** The refusals after which the results may be out of date. `server.internal` also stands for no
+ * answer, when the box may have saved the change. */
 const RESULTS_CHANGED = new Set([
   "booking.invalid_transition",
   "booking.not_found",
   "booking.payments_changed",
+  "server.internal",
   "service_zone.not_allowed",
 ]);
 
@@ -269,7 +271,9 @@ export class TillFoundBookingDialog extends LitElement {
         return;
       }
       this.approval = undefined;
-      if (code === "booking.payments_changed") await this.#read();
+      const closed = code === "booking.invalid_transition";
+      if (closed || code === "booking.payments_changed") await this.#read();
+      if (closed || this.found!.booking.status !== "booked") this.#endDraft();
       this.#refuse(code);
     } finally {
       this.busy = false;

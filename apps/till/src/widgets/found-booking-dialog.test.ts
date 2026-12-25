@@ -28,7 +28,7 @@ async function opened(
   answers: (() => Response | Promise<Response>)[] = [],
   authorizers = [manager],
 ) {
-  const box = { booking: foundBooking(booking), reads: 0, writes: [] as Write[] };
+  const box = { booking: foundBooking(booking), reads: 0, down: false, writes: [] as Write[] };
   const fetcher = vi.fn<typeof fetch>(async (url, init) => {
     const path = new URL(String(url), location.origin).pathname;
     if (path === "/api/tables/state")
@@ -38,6 +38,7 @@ async function opened(
       ]);
     if (init?.method === "GET") {
       box.reads++;
+      if (box.down) return refuse("server.internal", 500);
       return json({ booking: box.booking, authorizers });
     }
     box.writes.push({ method: init!.method!, path, body: JSON.parse(String(init!.body)) });
@@ -285,11 +286,17 @@ it.each([
   ["booking.invalid_transition", OVER, true],
   ["booking.not_found", "That booking could not be found.", true],
   ["service_zone.not_allowed", codeMessage("service_zone.not_allowed"), true],
-  ["server.internal", codeMessage("server.internal"), false],
+  ["server.internal", codeMessage("server.internal"), true],
+  ["no answer", codeMessage("server.internal"), true],
+  ["management.request_invalid", codeMessage("management.request_invalid"), false],
 ])(
-  "stays open with the refusal, and says whether the results changed (%s)",
+  "stays open with the refusal while nothing can be read, and says whether the results may have changed (%s)",
   async (code, said, changed) => {
-    const { el, closed } = await opened({}, [() => refuse(code)]);
+    const { el, box, closed } = await opened({}, [
+      () =>
+        code === "no answer" ? Promise.reject(new TypeError("Failed to fetch")) : refuse(code),
+    ]);
+    box.down = true;
     await press(el, "cancel");
     await vi.waitFor(() => expect(refusal(el)).toBe(said));
     await press(el, "results");
@@ -297,18 +304,27 @@ it.each([
   },
 );
 
-it.each(["opened", "read again"])(
-  "shows a booking cancelled before it was %s, with nothing to change",
-  async (when) => {
+it.each([
+  ["", "opened"],
+  ["cancel", "booking.payments_changed"],
+  ["cancel", "booking.invalid_transition"],
+  ["save", "booking.payments_changed"],
+  ["save", "booking.invalid_transition"],
+])(
+  "shows a booking somebody else cancelled, with nothing to change (%s %s)",
+  async (pressed, code) => {
     const over = { status: "cancelled" };
-    const { el, box, closed } = await opened(when === "opened" ? over : {}, [
-      () => refuse("booking.payments_changed"),
-    ]);
-    if (when === "read again") {
+    const { el, box, closed } = await opened(pressed ? {} : over, [() => refuse(code)]);
+    if (pressed) {
+      if (pressed === "save") {
+        await changing(el);
+        await guests(el, 6);
+      }
       box.booking = foundBooking(over);
-      await press(el, "cancel");
+      await press(el, pressed);
     }
     await vi.waitFor(() => expect(refusal(el)).toBe(OVER));
+    await vi.waitFor(() => expect(heading(el)).toBe("Booking"));
     expect(words(el.shadowRoot!.querySelector("dl"))).toContain("Marta Ruiz");
     expect([button(el, "change"), button(el, "cancel")]).toEqual([null, null]);
     await press(el, "results");
