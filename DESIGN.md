@@ -1501,7 +1501,7 @@ file alone is in `docs/superpowers/specs/`.
 
 - **Use:** `wt-tabs` for parts of a page holding different things; `wt-segmented-control` for the same things another way or one of a few, the chosen option filled with the text colour in every app; `togglePill` (`packages/ui/src/toggle-pill.ts`) for several at once: round pills, black with ✓ when on, pale grey with ✓ when on through another.
 - **Device profiles on a phone:** up to 48 rem wide its editor draws the parts as `wt-disclosure` sections on one page, each opening and closing on its own, General open on entry, lines only between them and one Save row. Every other tabbed page keeps its tabs at every width.
-- **Exception:** `wt-choice-tile variant="pill"` is black with no ✓ when chosen. It is used for Move dishes' destinations, for the guest's How many are you?, and for Fix my hours' Rota pills, which fill in times rather than switch something on (frame `h2d` of `mockups/2026-12-09-check-your-times/`, approved 11 Dec 2026).
+- **Exception:** `wt-choice-tile variant="pill"` is black with no ✓ when chosen. It is used for Move dishes' destinations, for the guest's How many are you?, for the tip on the guest's phone (`mockups/2026-12-22-online-ordering/` `s3` 3), and for Fix my hours' Rota pills, which fill in times rather than switch something on (frame `h2d` of `mockups/2026-12-09-check-your-times/`, approved 11 Dec 2026).
 - **Exception:** a till sheet's question with two full-width answers (Eat here or take away?, Allergies?, Kitchen closed, This device's Starts on), and the guest's Any allergies?, uses side-by-side `wt-choice-tile`s, as `b3` frame 11 and `c3` frame 6 draw, not the pick-one bar (owner, 13 Dec 2026, #5909).
 - **Exception:** the till's guest allergy group ("Allergic to" / «Alergia a») draws the 14 allergens with `allergenChoices` and `allergenGridStyles`, the buttons' edges lined up with the Who field and the note, and the window's contents 25 px from its edge at every width. Each button is at least 44 px tall, with the allergen's 22 px mark first and its name starting just after it. Names wrap only between whole words, pressed or not. Off is pale grey with no outline. On is filled in the text colour, with bold text and the ✓ at the end, about 16 px in, centred top to bottom. The mark and the ✓ stay at least 8 px from the button's rounded edge. The group draws two equal columns when they hold the longest word of every allergen name in bold beside its mark and ✓ at the current text size, and one column otherwise; at 390 px with standard text that means two columns, at the table and at the Counter, as frames 3 and 10 draw. Turning on Cereals containing gluten or Nuts opens its kinds directly under that allergen's row, indented, as pills with the ✓ at the start and the same pale-grey off look. At least one kind is required, and a missing one is refused as "No kind is chosen for <allergen>." The Dashboard product picker and the till's menu filter keep the outlined pill with the ✓ at the start. (Board a1 frames 3–4 of `mockups/2026-12-14-allergy-window/`, owner, 14 Dec 2026; the one-column rule and the restored margins, the watcher, 22:19 and 22:55 on 14 Dec 2026; built in #6072, the table's sheet in #6105, the Counter's in #6170.)
 - **Exception:** Theme in the dashboard's account menu is three separate, equal, rounded buttons under its label, each with its icon (sun, moon, screen) before its word, drawn by `themeChoices` with `layout: "buttons"`. The chosen one has a pale fill, a 2 px teal outline and words in the text colour. The till's menu and the kitchen header keep the joined bar with the black choice. (Frame `d1` of `mockups/2026-12-11-a2010-account-section/`, owner, 11 Dec 2026; as a layout of the shared piece, the watcher, 16 Dec 2026; built in #6169.)
@@ -3930,11 +3930,13 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   word; when only part of a row is cancelled, "1 cancelled, charged" («Cancelaciones con cargo: 1»)
   shows above the kitchen's word. A cancelled dish that is not charged is not shown. Then
   **Discount**, when there is one off the whole bill, and **Total**; the rows always add up to Total
-  (the watcher, 23 Dec 2026 22:07; not an owner decision). A bill with nothing on it says "Nothing
-  ordered yet". When the table cannot take orders, the reason shows under the card, the page returns
-  to its top and the bill stays. On a wide screen the bill is as wide as **Your order**. Not drawn
-  or shown to the owner, and not owner decisions: the list opening under the card, a weighed dish,
-  the empty bill and the wide layout.
+  (the watcher, 23 Dec 2026 22:07; not an owner decision). Once money has been paid or is being paid
+  by card, Total, Paid, Card payment in progress and Still to pay take the place of Total alone (not
+  shown to the owner; not an owner decision). A bill with nothing on it says "Nothing ordered yet".
+  When the table cannot take orders, the reason shows under the card, the page returns to its top
+  and the bill stays. On a wide screen the bill is as wide as **Your order**. Not drawn or shown to
+  the owner, and not owner decisions: the list opening under the card, a weighed dish, the empty
+  bill and the wide layout.
   **Starting your own bill, for a phone that scanned a table:**
   `mockups/2026-12-22-online-ordering/` `s4` 1–3. Spec: `2026-12-22-online-ordering-design.md` §6.
   Approved 22 Dec; the built pages 24 Dec 2026 10:00 (#7141), as the watcher records. No guest can
@@ -3973,12 +3975,12 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   the button returns. The reply is read out without moving the focus (the watcher, 24 Dec 2026
   01:18). It is offered where the area is open, and after menu hours to a seated party in an open
   area (the watcher, 23 Dec 2026 23:52). **Ask for the bill** («Pedir la cuenta») is the main button
-  in the bar at the foot of **Our order**, while something is owed; then "Bill requested" («Cuenta
-  pedida») takes its place. It is the button for a restaurant with phone payment off (owner, 24 Dec
-  2026 10:00, "Ask for the bill (Recommended)"); paying from this page is not built yet. A failure
-  is the red line: under the table card or above Call waiter for a call, above the button in the
-  foot bar. Not shown to the owner, and not owner decisions: the calling state, the failures and the
-  wide layout.
+  in the bar at the foot of **Our order**, where guests cannot pay by phone, while something is
+  owed; then "Bill requested" («Cuenta pedida») takes its place. It is the button for a restaurant
+  with phone payment off (owner, 24 Dec 2026 10:00, "Ask for the bill (Recommended)"); elsewhere
+  **Pay** takes its place, as in "Paying a table's bill by phone" below. A failure is the red line:
+  under the table card or above Call waiter for a call, above the button in the foot bar. Not shown
+  to the owner, and not owner decisions: the calling state, the failures and the wide layout.
   **Sending an order from a table:** `mockups/2026-12-22-online-ordering/` `s1` 2–4 and `s6` 1–2.
   Spec: `2026-12-22-online-ordering-design.md` §6. Approved 22 Dec; the built pages 24 Dec 2026
   10:00 (#7099, #7130, #7141), as the watcher records. No guest can use it yet. **Send to the
@@ -4052,16 +4054,36 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   ordered it: an outlined `wt-button`, 44 px tall, 8 px under the words. It stays when the dish, its
   choice or one of its extras has since sold out. There is none on a dish that is being prepared,
   ready, served, partly cancelled, discounted, free or paid for, on a custom item, on a dish the
-  table is no longer offered, on a set menu's dish, on a printed bill, while a payment or refund is
-  in progress on the bill, or where the station's **Changes after sending** refuses it, as it does
-  for staff (owner, 24 Dec 2026 22:09). Once a dish is sent to a station with no working screen it
-  says **Sent** and has no Change; a waiting dish needs no screen. **Call waiter** stays on the
-  table page only (the watcher, 24 Dec 2026 01:05), except in the allergy sheet below. Change opens
-  the dish's own page with its saved choices and quantity and the price it was ordered at; a choice
-  or extra that has since sold out stays picked and says **Sold out**, and the box accepts it
-  unchanged. The price changes only when a choice the guest changes costs something else, or with
-  the quantity (the watcher, 24 Dec 2026 17:39). "‹ Our order" («‹ Nuestro pedido») goes back, and
-  so does the phone's own Back. The foot holds − n + at the left with the row's total at the right,
+  table is no longer offered, on a set menu's dish, on a printed bill, while a card reader payment
+  or a refund is in progress on the bill (a payment from a guest's phone does not take Change away),
+  or where the station's **Changes after sending** refuses it, as it does for staff (owner, 24 Dec
+  2026 22:09). Once a dish is sent to a station with no working screen it says **Sent** and has no
+  Change; a waiting dish needs no screen. **Call waiter** stays on the table page only (the watcher,
+  24 Dec 2026 01:05), except in the allergy sheet below. Change opens the dish's own page with its
+  saved choices and quantity and the price it was ordered at; a choice or extra that has since sold
+  out stays picked and says **Sold out**, and the box accepts it unchanged. The price changes only
+  when a choice the guest changes costs something else, or with the quantity (the watcher, 24 Dec
+  2026 17:39). **Bring it with** («Traer con») is under the dish's own questions, on a dish with
+  Change, only while another course at the table is still waiting to be sent, on any of its bills:
+  `s2` 3, drawn there as a joined bar. It is one radio row for each course, because the venue names
+  its courses (Patterns, "Choosing one"), in the venue's course order, with no words for how many to
+  choose. The list holds the dish's own course, already picked, even when that course has been sent,
+  and every other course with dishes still waiting; a cancelled dish does not count. A dish with no
+  course starts with nothing picked. A course already served is offered again when later dishes of
+  it are waiting. Save moves the dish with its extras and all its quantity. It then waits with that
+  course, in the first waiting group of it, until the waiter sends it, even if it had already been
+  sent to a kitchen that had not started it. A course left with no waiting dish is no longer
+  offered, so a guest who moves a dish out of a course already sent cannot move it back unless more
+  of that course is waiting. If the guest picks no course, the dish stays where the waiter has it.
+  If the guest picks one, it goes there while that course is still waiting, even if a waiter moved
+  the dish meanwhile. When the course is no longer waiting, nothing is saved and the red line says
+  "That course is no longer waiting." («Ese pase ya no está en espera.»). That course then leaves
+  the list, the dish's own course is picked again, or nothing when it has none, the guest's other
+  changes stay, and Save can be used. With no other course left, the heading and rows go too. The
+  red line goes when the guest picks another course. (The rows in place of the bar, a guest's choice
+  coming before a waiter's move, a served course offered again, and the refusal: owner, 25 Dec 2026
+  09:33, "Yes, land it (Recommended)"; #7146.) "‹ Our order" («‹ Nuestro pedido») goes back, and so
+  does the phone's own Back. The foot holds − n + at the left with the row's total at the right,
   then **Cancel dish** («Cancelar plato»), outlined in the main colour, and **Save** («Guardar»),
   the same height. The quantity can only go down, and a row of one has no − n + (the watcher, 24 Dec
   2026 17:39). When the row holds more than one, the button gives the number on the bill, whatever
@@ -4077,19 +4099,75 @@ size="row"`), each with only its name and its amount (owner, 23 Dec 2026, 14:03,
   dish's Change shows the spinner and the others are greyed. With no answer in ten seconds, the dish
   page's foot holds only the red line "Request unsuccessful, please try again." above **Try again**,
   which repeats the same request; the choices stay greyed. On **Our order** and **Menu** the two
-  stand in the same foot, under a thin line below Ask for the bill or View order, always in view,
-  and Call waiter stays. A refusal is the red line in the foot, above the buttons: "The total has
-  changed to €20.00.", "That choice is no longer available.", "This dish has changed.", "This dish
-  can no longer be changed.", "This dish is no longer on the bill.", "This dish has already been
-  paid for.", "This change would take the bill below what has been paid.", "This bill can no longer
-  be changed." or "Online orders are closed". "This dish has changed." («Este plato ha cambiado.»)
-  is for Save and Cancel alike, when the quantity, choices or extras on the bill are no longer what
-  the guest saw (the watcher, 24 Dec 2026 20:50). When nothing more can be done from this page, Save
-  and Cancel are greyed. If the guest has already gone back, the same sentence, or "Contains a
-  selected allergen" when the change was not saved for that reason, is the floating red box at the
-  top of the page, 16 px from its edges. After the last dish goes, the bill says "Nothing ordered
-  yet". Not shown to the owner, and not owner decisions: the waiting state, a request with no
-  answer, the refusals other than "This dish can no longer be changed.", and the wide layout.
+  stand in the same foot, under a thin line below Pay, Ask for the bill or View order, always in
+  view, and Call waiter stays. A refusal is the red line in the foot, above the buttons: "The total
+  has changed to €20.00.", "That choice is no longer available.", "This dish has changed.", "This
+  dish can no longer be changed.", "This dish is no longer on the bill.", "This dish has already
+  been paid for.", "This change would take the bill below what has been paid.", "This bill can no
+  longer be changed.", "That course is no longer waiting." or "Online orders are closed". "This dish
+  has changed." («Este plato ha cambiado.») is for Save and Cancel alike, when the quantity, choices
+  or extras on the bill are no longer what the guest saw (the watcher, 24 Dec 2026 20:50). When
+  nothing more can be done from this page, Save and Cancel are greyed. If the guest has already gone
+  back, the same sentence, or "Contains a selected allergen" when the change was not saved for that
+  reason, is the floating red box at the top of the page, 16 px from its edges. After the last dish
+  goes, the bill says "Nothing ordered yet". Not shown to the owner, and not owner decisions: the
+  waiting state, a request with no answer, the refusals other than "This dish can no longer be
+  changed." and "That course is no longer waiting.", and the wide layout.
+  **Paying a table's bill by phone:** `mockups/2026-12-22-online-ordering/` `s3` 1, 3 and 4. Spec:
+  `2026-12-22-online-ordering-design.md` §§6 and 7. Design approved 22 Dec 2026; the built pages
+  approved by the owner 24 Dec 2026 12:55, "Yes, land it (Recommended)" (#7155). No guest can use it
+  yet. A guest who pays online at a table enters their email address to receive the receipt, and it
+  is not printed (owner, 24 Dec 2026, about 10:07); this replaces the frame's Printed. When the day
+  closes a bill with money still owed, its final receipt goes to the email of the guest who made the
+  last phone payment, and is not printed (owner, 25 Dec 2026 09:36, "Guest's email (Recommended)");
+  a delivery staff chose comes first, and a full invoice, or a last phone payment with no email,
+  prints as before. Where guests can pay by phone, **Pay** («Pagar») takes the place of **Ask for
+  the bill** (owner, 24 Dec 2026 10:00). On **Our order**, under the table card with its bill
+  chooser, **Pay** is the one filled button, in the bar at the foot, with what is owed on the open
+  bill at its right; picking another bill changes the dishes and the amount together. **Call
+  waiter** stays under the table card. **Pay** opens a page with "‹ Our order" at the top left, the
+  title in the menu's heading face with "€53.30 to pay" beside it, and a row each for
+  **Everything**, with its price, and **Another amount**. The venue's name, the table card and the
+  bill chooser are not on the paying pages. The next page has "‹ Pay", the sum as its title (for an
+  amount, "Another amount", then the field and "Still to pay after this"), **Add a tip?** and **Your
+  receipt**, and one button at the foot, **Pay** with the total. The fields take the menu's own
+  field colour, sand on a cream menu. The tip is one wrapping row of pills, No, the venue's
+  percentages and Other, the chosen one filled in the text colour, with no sums; it is left out when
+  the venue takes no tips. For Everything, and for an amount that is all that is owed, **Your
+  receipt** is one required field, "Email, for your receipt" («Correo electrónico para el recibo»),
+  with its star and no choice above it. For a smaller amount it is the full-width bar "No receipt |
+  By email" («Sin recibo | Por correo»), starting on No receipt; By email opens the same required
+  field (the question the owner answered 24 Dec 2026 12:55). When a typed amount becomes all that is
+  owed, the bar gives way to the field, and the amount, tip and any email already typed stay. A
+  missing amount says "Amount is required.", a missing email "Email is required."; these, and one
+  that is not valid or an amount above what is owed, are said under the field after a press, and Pay
+  is greyed until it is put right. An amount that becomes too much because the bill fell says so at
+  once. When the bill changes, an amount, tip, way of receipt and email already chosen stay, also
+  when the box refuses the press for that reason. "The amount due has changed." then shows above
+  Pay, for Everything with the new sum, and for an amount only after such a refusal. If the bill is
+  closed, moved, printed or has nothing left to pay, or a waiter starts a card reader payment on it,
+  **Our order** shows again. While one guest pays, the others are offered what is still owed after
+  that. When nothing is left, "Another payment is in progress." takes Pay's place in the bar at the
+  foot of **Our order**; once staff have printed the bill, "The bill has been printed." does.
+  Neither shows on the Menu tab. While a waiter's card reader payment is in progress on the bill,
+  Pay is not offered (the watcher, 25 Dec 2026 00:20; not an owner decision); the totals show Card
+  payment in progress, and "Another payment is in progress." takes Pay's place. After a refused card
+  the waiting page's title is "The payment didn't go through", with Pay below. When the box refuses
+  the press for another reason it knows, **Our order** shows again with that reason as the red line
+  above Pay, and the amount, tip and email are emptied: "The restaurant’s clock hasn’t been
+  confirmed.", "The restaurant’s clock is wrong.", "A payment on this bill is being corrected.",
+  "This bill exceeds the limit for a simplified invoice." or "A discount on this bill no longer
+  applies." Any other reason it knows, such as a full disk or a reopened bill, says "Request
+  unsuccessful, please try again." A payment that was cancelled or ran out of time says "Payment
+  cancelled" there, and one that was returned says "Payment refunded", collection's words. When the
+  box cannot tell what became of a payment, the waiting page stays (the watcher, 25 Dec 2026 00:20;
+  not an owner decision). **Paid** shows the menu's own name or logo in the heading face, "Paid
+  €25.50", where an emailed receipt went, nothing about a receipt when none was asked for, "Still to
+  pay at Table 7" while money is owed, and **Back to our order** in the bar at the foot, outlined
+  and worded in the main colour. Not shown to the owner, and not owner decisions: the errors, the
+  refusals, the cancelled and refunded lines, the greyed Pay, the changed sum, the two lines in
+  place of Pay, Pay left out during a card reader payment, the waiting page and its refused card,
+  the rows on **Our order** after a part payment, and the wide layout.
 - **The box's plain pages (waiting, recovery, trust, connection, print agent setup):**
   `mockups/2026-12-02-built-twice/pB-recovery-1280.png`, `pB-recovery-390.png`. Spec: one-of-each
   round 13. Approved 2 Dec. The restore waiting page's clock check and first setup's comparison of
