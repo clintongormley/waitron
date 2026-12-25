@@ -450,7 +450,12 @@ export function mountBackupApi(app: Hono, deps: BackupApiDeps, log: Logger): voi
               scratchRoot: join(deps.stateDir, SCRATCH_DIR),
             });
         }
+        const sameLimits =
+          heldSettings?.retention.count === body.retention.count &&
+          heldSettings.retention.days === body.retention.days;
+        const restoredAt = sameLimits ? heldSettings.restoredAt : undefined;
         const settings: Omit<ArchiveSettings, "revision"> = {
+          ...(restoredAt === undefined ? {} : { restoredAt }),
           enabled: true,
           cloud,
           destinations,

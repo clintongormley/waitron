@@ -2682,10 +2682,13 @@ describe("backup admin routes", () => {
       expect(sup.current().enabled).toBe(false);
     }, 60_000);
 
-    it("a key change and Switch off keep the restore's mark, and a Save drops it", async () => {
+    it("a key change, Switch off and a Save with the same limits keep the restore's mark, and other limits drop it", async () => {
       const { post } = await primaryApp();
-      const save = () =>
-        post("/api/backup/apply", applyBody({ kind: "local-fs", dir: makeDestDir() }));
+      const save = (retention: { count: number; days: number } = RETENTION) =>
+        post("/api/backup/apply", {
+          ...applyBody({ kind: "local-fs", dir: makeDestDir() }),
+          retention,
+        });
       expect((await save()).status).toBe(200);
       await withTransaction(suite.db, (tx) => markArchiveRestored(tx));
       const { restoredAt } = (await readSealed())!;
@@ -2695,8 +2698,35 @@ describe("backup admin routes", () => {
       expect((await post("/api/backup/disable")).status).toBe(200);
       expect((await readSealed())!.restoredAt).toBe(restoredAt);
       expect((await save()).status).toBe(200);
+      expect((await readSealed())!.restoredAt).toBe(restoredAt);
+      expect((await save({ ...RETENTION, count: 8 })).status).toBe(200);
       expect(await readSealed()).not.toHaveProperty("restoredAt");
     }, 60_000);
+
+    it.each([
+      [
+        "only the hour keeps",
+        { schedule: { ...DAILY_AT_0330, at: { hour: 4, minute: 30 } } },
+        true,
+      ],
+      ["the number kept drops", { retention: { ...RETENTION, count: 8 } }, false],
+      ["the days kept drops", { retention: { ...RETENTION, days: 31 } }, false],
+    ])(
+      "a Save changing %s the restore's mark",
+      async (_name, change, kept) => {
+        const { post } = await primaryApp();
+        const body = applyBody({ kind: "local-fs", dir: makeDestDir() });
+        expect((await post("/api/backup/apply", body)).status).toBe(200);
+        await withTransaction(suite.db, (tx) => markArchiveRestored(tx));
+        const { restoredAt } = (await readSealed())!;
+        expect(restoredAt).toEqual(expect.any(String));
+        expect((await post("/api/backup/apply", { ...body, ...change })).status).toBe(200);
+        const after = (await readSealed())!;
+        expect(after).toMatchObject(change);
+        expect(after.restoredAt).toBe(kept ? restoredAt : undefined);
+      },
+      60_000,
+    );
 
     it("a disable queued behind another write is refused if the node stopped being primary while it waited", async () => {
       const inner = createTurns();
