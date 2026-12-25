@@ -4659,7 +4659,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   the card mentions a second pack. That the box suggests one: owner, 24 Dec 2026 18:01, "No spare
   (Recommended)"; where and in which words: lane P's read, not an owner decision (A2380).
 - **Backups: Download:** `~/waitron-campaign-c/receipts/a2323/drawings-3/`, without the `month-*`
-  pictures. Download is the outlined second button beside Back up now, for administrators on the
+  pictures, which are the next entry's.
+  Download is the outlined second button beside Back up now, for administrators on the
   main box. It opens "Confirm it is you" when the sign-in is more than 15 minutes old. One press is
   enough: the button reads "Preparing the file…" with its spinner, then the browser downloads the
   file by itself, once, in the tab where Download was pressed, on whichever Dashboard page it shows.
@@ -4689,6 +4690,25 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   key it can use: the owner, 25 Dec 2026 19:24, "Yes, land it when ready (Recommended)". Showing
   that reason as soon as the page loads: the watcher, 25 Dec 2026 19:55. The exact words, and no
   button over 4 GB: lane C's drawings and lane P's reads, not an owner decision (A2323, #7224).
+- **Invoices: the month's file:** `~/waitron-campaign-c/receipts/a2323/drawings-3/`, `month-*`. It
+  works as Download on Backups does: one press on Download November 2026, "Preparing November 2026…"
+  with its spinner, then the browser downloads the file by itself, once, in the tab where it was
+  pressed, on whichever Dashboard page it shows. While it is prepared, the line under the guide link
+  says "The file downloads by itself when ready, if the Dashboard is still open.", with no Cancel;
+  the same person in another tab or on another device sees only the spinner button. Once the
+  download starts, the page looks as at rest, and the box deletes the file when it has been sent in
+  full. If no browser is taking the file ten seconds after it is ready, or after a download breaks
+  off, the page says "The invoices for November 2026 are ready until 14:26." with an outlined
+  "Download (346 MB)", and a notice on any Dashboard page says "The invoices for November 2026 have
+  not been downloaded yet." with the same button. Closing the notice leaves the page's line. The
+  file, its line and its notice are only for the person who asked for it, in any of their tabs. When
+  the file could not be prepared, the reason shows under the guide link and in a notice, with Go to
+  Backups, or an administrator's sign-in, when the disk ran short. The button still names the month,
+  never Try again. "The box restarted before the invoices for November 2026 were ready." shows only
+  as a notice, in the tab that pressed. The drawings: the owner, 25 Dec 2026 19:24, "Yes, land it
+  when ready (Recommended)". The same way of working as Backups: the watcher, 25 Dec 2026 17:01. The
+  exact words, and the restart notice only in the tab that pressed: lane C's drawings and build and
+  lane P's reads, not an owner decision (A2323, #7233).
 - **Form fields:** `mockups/2026-11-29-field-look/1-underlines.png` column b,
   `2-fill-variants.png` variant 3. Spec: `2026-11-29-field-look-design.md`. Approved 29 Nov.
 - **Report a problem, saved on the box, and Problem reports on Diagnostics:**
