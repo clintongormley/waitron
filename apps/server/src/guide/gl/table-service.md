@@ -757,6 +757,7 @@ opcións. Pecha a mesa e devolve o importe restante desde o tícket.
 Se devolves parte do total da conta, cada prato de pago amosa a súa parte.
 
 Nun menú pechado ou nunha conta con desconto, o importe de cada opción indica canto baixa a conta segundo o que xa escolliches.
+O importe que se devolve pode baixar ao retirar outro prato, porque un menú pechado pode perder o seu desconto. Se unha opción aparece en gris, escolle antes para os demais pratos e volve mirala.
 Comproba o total antes de escoller **Cancela e devolve**. Se non hai nada que devolver, escolle **Cancela**.
 Con ✕ (**Pecha**) deixas a mesa aberta. Se o tícket é da xornada de hoxe, para **Cancela e devolve**
 precisas **Cobra pagamentos**. O PIN doutra persoa non serve para este permiso.
