@@ -32,6 +32,7 @@ import {
 } from "./give-back-steps.js";
 import { cashNow } from "./give-back-cash-now.js";
 import { positive } from "./give-back-draft.js";
+import { FILING_REFUSALS, REREAD_AFTER } from "./give-back-refusals.js";
 import { filingReceiptNote } from "../screens/receipt-printer-note.js";
 import {
   cashToHandOver,
@@ -98,20 +99,6 @@ interface Terminal {
   confirmed: boolean;
   attempted: boolean;
 }
-/** Refusals of recording on this receipt, worded as the view words its own filing refusal. */
-const FILING_REFUSALS = new Set([
-  "sale.correction_not_admitted",
-  "sale.correction_history_unusable",
-  "invoice_correction.chain_unsound",
-]);
-/** Refusals saying the shown correction is out of date: it is read again, so the right step shows. */
-const REREAD_AFTER = new Set([
-  "invoice_correction.split_changed",
-  "invoice_correction.still_correctable",
-  "invoice_correction.nothing_back",
-  "tender.refunded_elsewhere",
-  ...FILING_REFUSALS,
-]);
 /** Which of a correction's amounts counts a card refund answered so. */
 const COUNTED_IN = { completed: "moneyBack", pending: "pending", failed: "left" } as const;
 const least = (a: string, b: string) => (compareDecimal(decimal(a), decimal(b)) < 0 ? a : b);

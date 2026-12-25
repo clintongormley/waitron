@@ -168,6 +168,11 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   Cover a late receipt request that fails again on the next sign-in.
   [Detail](backlog/fiscal.md#a2011-every-receipt-or-invoice-waitron-issues-is-printed-or-emailed)
 
+- **An ordinary refund sent again after a lost answer still says "Give the customer €4.00 in cash."**
+  The box may already have paid it, so the customer may already have the cash. Its answer to the
+  first press does not say so (`pressEnding`, `apps/till/src/widgets/give-back-steps.ts`); a refund
+  under way already asks staff to check. Left open by A2392.
+
 - **Make `packages/provisioning`'s tests regime-agnostic** (fiscal; the owner lands it): point the
   ones that do not test a fiscal regime at `fiscal-none` rather than `fiscal-verifactu`. Left open
   by #3461, which removed the Verifactu backend's unused `resolveClient` and `skipRetryMs`.
