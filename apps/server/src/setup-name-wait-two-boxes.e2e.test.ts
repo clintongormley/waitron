@@ -196,7 +196,7 @@ it.each<[string, number, (b: Box) => Promise<unknown>]>([
 it.each<[string, number, (b: Box) => Promise<unknown>]>([
   ["opening the page again moves its end a minute later", 60, (b) => b.open()],
   ["asking again without opening the page keeps its end", 0, async () => {}],
-  ["a server restart keeps its end", 0, (b) => b.restart()],
+  ["a server restart starts it again", 60, (b) => b.restart()],
 ])(
   "a minute into a countdown, %s",
   async (_name, moved, then) => {
@@ -269,6 +269,22 @@ it.each([
   },
   120_000,
 );
+
+it("a countdown left behind, reloaded after another box got its code, then restarted, takes another code", async () => {
+  expect(
+    await matches([0, 0], async (a, b, move) => {
+      await a.open();
+      await b.open();
+      await b.ask();
+      move(155_000);
+      const first = await a.press(move);
+      await b.open();
+      await b.restart();
+      move(5_000);
+      return [first.code, (await b.press(move)).code];
+    }),
+  ).toBe(0);
+}, 120_000);
 
 it.each([0, 20, 50])(
   "a countdown left behind and taken up after a reload takes another code than a box that pressed %i seconds after its end",

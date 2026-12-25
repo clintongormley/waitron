@@ -545,11 +545,14 @@ export function createHourSelection(options: {
       const counted =
         currentWait === undefined ? undefined : timers.get(timerKey(currentWait))?.counted;
       const openingCounted =
-        waitedMs === undefined ||
-        (counted !== undefined && waitedMs > options.monotonicNow() - counted);
+        request.binding.action !== "setup" ||
+        options.setupWaitedMs === undefined ||
+        (counted !== undefined &&
+          (waitedMs === undefined || waitedMs > options.monotonicNow() - counted));
       const settled = (Math.floor((now + SETTLE_MS - (waitedMs ?? 0)) / MINUTE_MS) + 1) * MINUTE_MS;
       // Only an opening not yet counted moves a recorded end: the box's clock drifts against the
-      // steady one, so working it out again for the same opening can land a minute later.
+      // steady one, so working it out again for the same opening can land a minute later. A setup
+      // countdown this process has not counted moves too: a restart forgets the openings since.
       const settleTarget = !settles
         ? -Infinity
         : currentWait !== undefined

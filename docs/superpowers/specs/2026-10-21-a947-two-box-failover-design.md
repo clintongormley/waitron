@@ -9,7 +9,8 @@
 > **A1466, 10 November 2026:** neither page has Make the series or Check again. After the details tick (setup), or the key, both statements and the "These details are correct." tick (restore), the person presses **Proceed** (the handover start takes the details tick alone); the page then compares the clocks and makes the invoice series by itself, through any wait. Items 4, 8 and 10 below describe the earlier behaviour ([A1466 plan](https://github.com/clintongormley/waitron/blob/465e5915389b464a5d6f34937b02f777a0305ec0/docs/superpowers/plans/2026-11-09-a1466-series-made-by-themselves.md)).
 
 > **A2371, 24 December 2026:** a first setup's wait now counts from when its setup page was last
-> opened, so nothing may be left of it, and a later opening can move a recorded wait's end. The wait
+> opened, so nothing may be left of it, and a later opening or a server restart can move a recorded
+> wait's end. The wait
 > of a restore and a conflict switch is unchanged. For a first setup only, this replaces items 7 and
 > 11 of the slice 4a list below and §6.7's rule 2.
 

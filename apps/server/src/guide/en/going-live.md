@@ -27,11 +27,11 @@ The export leaves out sales, paired devices and the printer each one uses, card 
 
 ## Set up the new box {#set-up}
 
+**One restaurant at a time.** If several restaurants share a tax ID, do not set up a box while another of their boxes is being set up or restored, is taking over from its main box or is [recovering from an invoice identity conflict](box-status.md#invoice-conflict). Open the setup page only when that box has finished. If the page was already open by then, reload it and fill it in again, or wait three minutes after the other box finishes before you choose **Provision this box**. Otherwise two boxes can use the same invoice numbers, and the tax agency refuses one restaurant’s invoices.
+
 Connect the new box to the venue’s network and switch it on. While the Preparation box is on, `waitron.local` may open that one, so use the address with numbers that the new box’s screen shows, such as `http://192.168.1.21/setup/trust`. A box you have reset still opens at `waitron.local`.
 
 The new box’s certificate page may say “If this venue already uses Waitron for real sales, do not install this certificate.” Sales on your Preparation box are for practice. Check that the address belongs to the new box, install its certificate and continue.
-
-**One restaurant at a time.** If several restaurants share a tax ID, open the next box’s setup page only when the one before has finished its setup or restore. Do the same if another restaurant’s spare has just taken over, or its box has just recovered its invoice identity. If the page was already open, wait three more minutes before you choose **Provision this box**, or reload the page and fill it in again. Otherwise two boxes can use the same invoice numbers, and the tax agency refuses one restaurant’s invoices.
 
 Choose **Start a new restaurant**. If setup has found the Preparation box, it offers **Join it as a spare** first: do not choose that. **Start a new restaurant** is below it, under **Other choices**. Switch on **I understand this cannot be undone** and confirm. From then on, this box sends every sale to the tax agency.
 

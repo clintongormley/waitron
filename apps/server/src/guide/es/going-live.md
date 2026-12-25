@@ -27,11 +27,11 @@ La exportación no incluye las ventas, los dispositivos vinculados y la impresor
 
 ## Configurar el servidor nuevo {#set-up}
 
+**Un restaurante cada vez.** Si varios restaurantes comparten NIF, no configures un servidor mientras otro de los suyos se esté configurando o restaurando, esté sustituyendo al principal o esté [recuperando una identidad de facturación en conflicto](box-status.md#invoice-conflict). Abre la página de configuración solo cuando ese servidor haya terminado. Si para entonces ya la tenías abierta, vuelve a cargarla y rellénala otra vez, o espera tres minutos desde que termine el otro servidor antes de elegir **Configurar este servidor**. Si no, dos servidores pueden usar los mismos números de factura, y la AEAT rechaza las facturas de uno de los restaurantes.
+
 Conecta el servidor nuevo a la red del local y enciéndelo. Mientras el de preparación esté encendido, `waitron.local` puede abrir ese, así que usa la dirección con números que muestra la pantalla del nuevo, como `http://192.168.1.21/setup/trust`. Un servidor que has restablecido se sigue abriendo en `waitron.local`.
 
 En la página del certificado del servidor nuevo puede aparecer el aviso «Si el local ya usa Waitron para ventas reales, no instales este certificado.» Las ventas del servidor de preparación son de prueba. Comprueba que la dirección es la del servidor nuevo, instala su certificado y continúa.
-
-**Un restaurante cada vez.** Si varios restaurantes comparten NIF, abre la página de configuración del siguiente servidor solo cuando el anterior haya terminado de configurarse o restaurarse. Haz lo mismo si, en otro restaurante, el servidor de reserva acaba de sustituir al principal o un servidor acaba de recuperar su identidad de facturación. Si ya la tenías abierta, espera tres minutos más antes de elegir **Configurar este servidor**, o vuelve a cargarla y rellénala otra vez. Si no, dos servidores pueden usar los mismos números de factura, y la AEAT rechaza las facturas de uno de los restaurantes.
 
 Elige **Empezar un restaurante nuevo**. Si la configuración ha encontrado el servidor de preparación, ofrece primero **Unirse como reserva**: no elijas esa opción. **Empezar un restaurante nuevo** está debajo, en **Otras opciones**. Activa **Entiendo que no se puede deshacer** y confirma. Desde ese momento, este servidor envía todas las ventas a la AEAT.
 

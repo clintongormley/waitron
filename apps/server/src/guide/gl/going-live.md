@@ -27,11 +27,11 @@ A exportación non inclúe as vendas, os dispositivos vinculados e a impresora q
 
 ## Configura o servidor novo {#set-up}
 
+**Un restaurante de cada vez.** Se varios restaurantes comparten NIF, non configures un servidor mentres outro dos seus se estea configurando ou restaurando, estea substituíndo o principal ou estea [recuperando unha identidade de facturación en conflito](box-status.md#invoice-conflict). Abre a páxina de configuración só cando ese servidor remate. Se daquela xa a tiñas aberta, volve cargala e énchea outra vez, ou agarda tres minutos desde que remate o outro servidor antes de escoller **Configura este servidor**. Se non, dous servidores poden usar os mesmos números de factura, e a AEAT rexeita as facturas dun dos restaurantes.
+
 Conecta o servidor novo á rede do local e acéndeo. Mentres o de preparación estea aceso, `waitron.local` pode abrir ese, así que usa o enderezo con números que amosa a pantalla do novo, como `http://192.168.1.21/setup/trust`. Un servidor que restableciches séguese abrindo en `waitron.local`.
 
 Na páxina do certificado do servidor novo pode aparecer o aviso «Se o local xa usa Waitron para vendas reais, non instales este certificado.» As vendas do servidor de preparación son de proba. Comproba que o enderezo é o do servidor novo, instala o seu certificado e continúa.
-
-**Un restaurante de cada vez.** Se varios restaurantes comparten NIF, abre a páxina de configuración do servidor seguinte só cando o anterior remate de configurarse ou restaurarse. Fai o mesmo se, noutro restaurante, o servidor de reserva acaba de substituír o principal ou un servidor acaba de recuperar a súa identidade de facturación. Se xa a tiñas aberta, agarda tres minutos máis antes de escoller **Configura este servidor**, ou volve cargala e énchea outra vez. Se non, dous servidores poden usar os mesmos números de factura, e a AEAT rexeita as facturas dun dos restaurantes.
 
 Escolle **Comeza un restaurante novo**. Se a configuración atopou o servidor de preparación, ofrece primeiro **Engade como reserva**: non escollas esa opción. **Comeza un restaurante novo** está debaixo, en **Outras opcións**. Activa **Entendo que non se pode desfacer** e confirma. Desde ese momento, este servidor envía todas as vendas á AEAT.
 

@@ -1,10 +1,10 @@
 # Set up your first Live fiscal identity
 
-Set up boxes for the same taxpayer one at a time, including boxes at other venues. Open the next
-box’s setup page only when the box before has finished its setup or restore. Do the same if
-another venue’s spare has just taken over, or its box has just recovered its invoice identity. If the
-page was already open, wait three more minutes before you choose **Provision this box**, or reload
-the page and fill it in again. Otherwise two boxes can choose the same names, even when both clocks are correct.
+Set up boxes for the same taxpayer one at a time, including boxes at other venues. Do not set up a
+box while another of them is being set up or restored, is taking over from its main box or is
+recovering from an invoice identity conflict. Open the setup page only when that box has finished. If
+the page was already open by then, reload it and fill it in again, or wait three minutes after the
+other box finishes before you choose **Provision this box**. Otherwise two boxes can choose the same names, even when both clocks are correct.
 
 ## Review the business and clock
 

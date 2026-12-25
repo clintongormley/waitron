@@ -1628,6 +1628,19 @@ it.each<[string, (box: Awaited<ReturnType<typeof savedCountdown>>) => Promise<un
   });
 });
 
+it.each([
+  ["the page was opened again before it", true],
+  ["the page was not opened again", false],
+])("a restart starts a saved countdown again when %s", async (_name, reopened) => {
+  const box = await savedCountdown();
+  if (reopened) box.open(instant + 10_000);
+  box.restart();
+  expect(await box.ask(instant + 20_000)).toMatchObject({
+    status: "waiting",
+    targetMs: instant + 2 * MINUTE,
+  });
+});
+
 it("an opening while a countdown is being saved moves its end at the next press", async () => {
   const box = pagedBox("setup");
   box.open(instant - 30_001);
