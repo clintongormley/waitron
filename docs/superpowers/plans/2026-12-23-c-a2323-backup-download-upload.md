@@ -80,7 +80,7 @@ Ran once: a throwaway 3.04 GB database, the box's own copy and packing code, one
 
 Land-check:
 product: 450-700
-tests: 600-980
+tests: 600-1000
 files:
 - apps/dashboard/src/i18n/alert-messages.ts
 - apps/server/src/admin-shutdown-d*.ts
@@ -94,7 +94,7 @@ files:
 - apps/server/src/boot.backup-download.test.ts
 - apps/server/src/boot.ts
 - apps/server/src/box-alert-*.ts
-- apps/server/src/cloud-email.ts
+- apps/server/src/cloud-email*.ts
 - apps/server/src/errors.ts
 - apps/server/src/i18n/box-emails.ts
 - apps/server/src/job-catalogue*.ts
