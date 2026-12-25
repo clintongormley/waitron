@@ -245,7 +245,8 @@ export class TillFinishTableDialog extends LitElement {
   }
   #offerKeepCharge = false;
   #unavailable = new Set<string>();
-  /** Unsent or held dishes whose card staff tapped: they keep both, so the choice can be undone. */
+  /** Dishes that keep their "Cancel, still charge" card, so a choice can be undone: an unsent or held
+   * dish once either card is tapped, a sent one once staff tap a card while that one is ticked. */
   #tapped = new Set<string>();
   #reprice(reset = false, retry = false) {
     if (reset) {
@@ -472,6 +473,7 @@ export class TillFinishTableDialog extends LitElement {
       this.#priced(dish) && price === undefined && this.#priceRead.view !== "quiet"
         ? html`<wt-placeholder style="width: 6ch; height: 1em"></wt-placeholder>`
         : undefined;
+    const stillCharged = choice.preparationStarted === false && !choice.refund;
     const tile = (key: string, preparationStarted: boolean, refund: boolean, hint = "") =>
       html`<wt-choice-tile
         size="row"
@@ -482,7 +484,7 @@ export class TillFinishTableDialog extends LitElement {
         .disabled=${this.#busy() || this.confirmationLocked || (refund && this.#unavailable.has(dish.lineId))}
         .selected=${choice.preparationStarted === preparationStarted && choice.refund === refund}
         @click=${() => {
-          if (!asks) this.#tapped.add(dish.lineId);
+          if (!asks || stillCharged) this.#tapped.add(dish.lineId);
           this.#set({
             choices: this.draft.choices.map((row) =>
               row === choice ? { ...row, preparationStarted, refund } : row,
@@ -496,7 +498,7 @@ export class TillFinishTableDialog extends LitElement {
         (this.#offerKeepCharge ||
           this.#unavailable.has(dish.lineId) ||
           this.#tapped.has(dish.lineId) ||
-          (choice.preparationStarted === false && !choice.refund)));
+          stillCharged));
     const plain = canRefund && !asks && !started && !keep;
     return html`<section class="dish" data-dish=${dish.lineId} aria-label=${dish.name}>
       <p class="name">${dishQuantityText(dish.name, dish.quantity, dish)}</p>

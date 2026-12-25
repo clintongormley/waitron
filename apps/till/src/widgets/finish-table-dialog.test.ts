@@ -1259,7 +1259,7 @@ it("shows a taken-off Soup as a plain line again once the dishes are read again"
   for (const { lineId } of el.dishes) expect(cardsOf(el, lineId)).toEqual([]);
 });
 
-it("drops the extra still-charge card of a sent dish once another answer is chosen", async () => {
+it("keeps the extra still-charge card of a sent dish once another answer is chosen", async () => {
   let leaveOut = true;
   const { el } = await mountLeftOut(
     {
@@ -1282,7 +1282,66 @@ it("drops the extra still-charge card of a sent dish once another answer is chos
   await click(el, '[data-dish="flan"] [data-answer="table.sent_not_started"]');
   await settled(el);
   expect(answerOf(el, "flan", "table.sent_not_started").selected).toBe(true);
-  expect(cardsOf(el, "flan")).toEqual(own);
+  expect(cardsOf(el, "flan")).toEqual([...own, stillCharge]);
+});
+
+const sentCards = ["table.sent_not_started", "cancel.started_charge", "cancel.started_no_charge"];
+
+it("lets staff go back to still charging a sent dish after tapping Not started yet", async () => {
+  let leaveOut = true;
+  const { el } = await mountLeftOut(
+    {
+      "steak,flan": async () =>
+        leaveOut
+          ? quoteOf("1.00", { soup: null, "soup-2": null, steak: "1.00", flan: null })
+          : quoteOf("4.00", { soup: null, "soup-2": null, steak: "1.00", flan: "3.00" }),
+    },
+    [dish("flan", "fired"), dish("croquetas", "fired")],
+  );
+  const tap = async (answer: string, total: string) => {
+    const card = answerOf(el, "flan", answer);
+    pastEarlyPress();
+    await userEvent.click(page.elementLocator(card));
+    await settled(el);
+    expect(answerOf(el, "flan", answer)).toBe(card);
+    expect(root(el).activeElement).toBe(card);
+    expect(card.selected).toBe(true);
+    expect(cardsOf(el, "flan")).toEqual([...sentCards, stillCharge]);
+    expect(cardsOf(el, "croquetas")).toEqual(sentCards);
+    expect(button(el).textContent!.trim()).toBe(`Cancel and refund ${total}`);
+  };
+  await click(el, '[data-dish="croquetas"] [data-answer="cancel.started_charge"]');
+  await click(el, '[data-dish="flan"] [data-answer="table.sent_not_started"]');
+  await settled(el);
+  leaveOut = false;
+  await tap(stillCharge, "€1.00");
+  await tap("table.sent_not_started", "€4.00");
+  expect(answerOf(el, "flan", "table.sent_not_started").hint).toContain("€3.00");
+  expect(answerOf(el, "flan", stillCharge)).toMatchObject({ selected: false, hint: "€0.00" });
+  await tap(stillCharge, "€1.00");
+  await tap("cancel.started_charge", "€1.00");
+  el.dishes = el.dishes.map((row) => ({ ...row, billRevision: 8 }));
+  await settled(el);
+  await settled(el);
+  expect(cardsOf(el, "flan")).toEqual(sentCards);
+});
+
+it("does not keep a sent dish's still-charge card that was shown but never chosen", async () => {
+  const { el } = await mountLeftOut(
+    {
+      steak: async () =>
+        quoteOf("1.00", { soup: "6.00", "soup-2": "6.00", steak: "1.00", flan: null }),
+      "steak,soup": async () =>
+        quoteOf("7.00", { soup: "6.00", "soup-2": null, steak: "1.00", flan: "3.00" }),
+    },
+    [dish("flan", "fired")],
+  );
+  expect(cardsOf(el, "flan")).toEqual([...sentCards, stillCharge]);
+  await click(el, '[data-dish="flan"] [data-answer="cancel.started_charge"]');
+  await click(el, '[data-dish="soup"] [data-answer="cancel.off_bill"]');
+  await settled(el);
+  expect(button(el).textContent!.trim()).toBe("Cancel and refund €7.00");
+  expect(cardsOf(el, "flan")).toEqual(sentCards);
 });
 
 it.each([
