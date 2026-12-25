@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { cdp, page, userEvent } from "vitest/browser";
 import { menuAppearances, published, publishedSections } from "../test/published-menu.js";
 import { prepareMenuAppearance } from "./customer-menu-appearance.js";
+import { courseLabel } from "./customer-menu-dish.js";
 import "./customer-menu-page.js";
 
 const prepared = prepareMenuAppearance.bind(null, WAITRON_DEFAULTS);
@@ -216,7 +217,9 @@ describe("Customer menu page", () => {
     customer.menu = { ...customer.menu!, language: "es-ES" };
     await customer.updateComplete;
     await expect.element(page.getByText("Soup\u00a0350\u00a0g", { exact: true })).toBeVisible();
-    await expect.element(page.getByText(/100 g/)).toBeVisible();
+    const part = page.getByText(/100\sg/);
+    await expect.element(part).toBeVisible();
+    expect(part.element().textContent).toContain("100\u00a0g");
     customer.menu = { ...customer.menu!, language: "en-GB" };
     customer.table = {
       ...customer.table,
@@ -312,6 +315,20 @@ describe("Customer menu page", () => {
       "Soup",
       "Water\u00a0×\u00a02",
     ]);
+    for (const line of rows) expect(line.querySelector(".description")).toBeNull();
+  });
+
+  it.each([
+    ["en-GB", "(Dessert or Coffee)"],
+    ["es-ES", "(Dessert o Coffee)"],
+    ["ca-ES", "(Dessert o Coffee)"],
+    ["gl-ES", "(Dessert ou Coffee)"],
+  ])("brackets either of two courses taken twice in %s", (language, either) => {
+    const label = (count: number, courses: string[]) =>
+      courseLabel({ count, courses } as Parameters<typeof courseLabel>[0], language);
+    expect(label(2, ["Dessert", "Coffee"])).toBe(`${either}\u00a0×\u00a02`);
+    expect(label(1, ["Dessert", "Coffee"])).toBe(either.slice(1, -1));
+    expect(label(2, ["Dessert"])).toBe("Dessert\u00a0×\u00a02");
   });
 
   it("joins the choices for a set-menu course in Galician", async () => {
@@ -321,7 +338,7 @@ describe("Customer menu page", () => {
       .element(page.getByRole("heading", { name: /House vegetarian main course/ }), {
         timeout: 2000,
       })
-      .toHaveTextContent("House vegetarian main course ou Classic garden salad × 2");
+      .toHaveTextContent("(House vegetarian main course ou Classic garden salad) × 2");
   });
 
   it("leaves the browser history alone when the preview opens and closes a set menu", async () => {
@@ -1310,7 +1327,7 @@ describe("Customer menu page", () => {
       await expect
         .element(
           page.getByRole("heading", {
-            name: "House vegetarian main course or Classic garden salad\u00a0×\u00a02",
+            name: "(House vegetarian main course or Classic garden salad)\u00a0×\u00a02",
           }),
         )
         .toBeVisible();

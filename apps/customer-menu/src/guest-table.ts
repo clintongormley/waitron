@@ -411,7 +411,7 @@ export function tableTabs(
                   </div>
                   <div class="dish-state">
                     ${dish.setMenu === null || dish.price !== "0.00" ? html`<span>${dish.setMenu === null ? "" : "+"}${money(dish.price)}</span>` : nothing}
-                    ${dish.cancelledQuantity > 0 ? html`<wt-lozenge lang=${language} wrap tone="neutral">${dish.cancelledQuantity === dish.quantity ? text.cancelled : text.cancelledCount!.replace("{n}", amountOf(dish.cancelledQuantity, dish).filter(Boolean).join(" "))}</wt-lozenge>` : nothing}
+                    ${dish.cancelledQuantity > 0 ? html`<wt-lozenge lang=${language} wrap tone="neutral">${dish.cancelledQuantity === dish.quantity ? text.cancelled : text.cancelledCount!.replace("{n}", amountOf(dish.cancelledQuantity, dish).filter(Boolean).join("\u00a0"))}</wt-lozenge>` : nothing}
                     ${dish.cancelledQuantity === dish.quantity || (dish.state === "held" && course.after) ? nothing : html`<wt-lozenge lang=${language} wrap tone=${dish.state === "ready" ? "success" : dish.state === "preparing" ? "current" : "neutral"}>${text["dish." + dish.state]}</wt-lozenge>`}
                   </div>
                 </li>`,

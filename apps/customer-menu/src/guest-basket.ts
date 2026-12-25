@@ -956,11 +956,11 @@ export class GuestBasket {
           ${lines.map((line, i) => {
             const { id, dish, description } = line;
             const missing = unavailableLines.get(id);
-            return html`<div class="order-line" ?data-sold-out=${!!missing}>
-              ${this.sending ? html`<div></div>` : control(dish, id, description)}<span
+            return html`<div class="order-line basket-line" ?data-sold-out=${!!missing}>
+              <span
                 >${this.sending ? countedName(line.count, dish) : dish.name}${description ? html`<span class="description">${description}</span>` : nothing}
                 ${missing?.length ? html`<span class="description">${[...new Set(missing)].join(", ")}: ${text.soldOut}</span>` : nothing}</span
-              >${missing ? html`<strong lang=${language}>${text.soldOut}</strong>` : html`<span>${money(price(line))}</span>`}
+              >${this.sending ? nothing : control(dish, id, description)}${missing ? html`<strong class="line-price" lang=${language}>${text.soldOut}</strong>` : html`<span class="line-price">${money(price(line))}</span>`}
               ${missing && result?.key === String(i) ? html`<span class="order-announcement" role="status">${dish.name}: ${text.soldOut}</span>` : nothing}
             </div>`;
           })}

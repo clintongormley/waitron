@@ -41,10 +41,11 @@ export function countedName(count: number, { name }: { name: string }) {
 export function courseLabel(
   { count, courses }: Extract<GuestMember, { kind: "set_menu" }>["lines"][number],
   language: string,
-  join: (amount: string, name: string) => string = formatNameWithQuantity,
 ) {
   const text = disjunctionList(courses, language);
-  return count === 1 ? text : join(new Intl.NumberFormat(language).format(count), text);
+  if (count === 1) return text;
+  const amount = new Intl.NumberFormat(language).format(count);
+  return formatNameWithQuantity(amount, courses.length > 1 ? `(${text})` : text);
 }
 
 export function declarationLabels({ allergens, dietary }: GuestDeclarations, words: Words) {

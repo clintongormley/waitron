@@ -38,7 +38,7 @@ const pepper: Extract<GuestMember, { kind: "product" }> = {
   dietary: ["vegetarian"],
 };
 
-it("keeps the amount before a set-menu course on paper", async () => {
+it("puts the amount after a set-menu course on paper", async () => {
   const doc = printDocument();
   const choice = { name: "Soup", price: "0.00", unit: "", allergens: null, dietary: [] };
   const lunch = {
@@ -54,7 +54,7 @@ it("keeps the amount before a set-menu course on paper", async () => {
     defaultLanguage: "en",
     preferences: DEFAULT_CUSTOMER_MENU_PRINT,
   });
-  expect(doc.querySelector(".set-course")?.textContent).toBe("2 × Starters");
+  expect(doc.querySelector(".set-course")?.textContent).toBe("Starters\u00a0×\u00a02");
 });
 
 it("loads an uploaded face before measuring and paginates with fallback if the face fails", async () => {

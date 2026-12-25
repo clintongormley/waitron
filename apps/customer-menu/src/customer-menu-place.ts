@@ -196,9 +196,7 @@ export function statusPage(page: CustomerMenuPage) {
                 (row) =>
                   html`<div class="order-line">
                     <span
-                      >${countedName(row.count, row)}<span class="description"
-                        >${row.description}</span
-                      ></span
+                      >${countedName(row.count, row)}${row.description ? html`<span class="description">${row.description}</span>` : nothing}</span
                     ><span>${row.price}</span>
                   </div>`,
               )}

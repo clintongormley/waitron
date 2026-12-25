@@ -1,7 +1,7 @@
 import { excludeFish } from "../test/exclude-fish.js";
 import { expectNoA11yViolations } from "@waitron/ui/src/a11y-helpers.js";
 import { guestMenuWords, type PublicGuestMenu } from "@waitron/shared";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import { published } from "../test/published-menu.js";
 import "./customer-menu-page.js";
@@ -75,6 +75,58 @@ it("keeps a flat order on the phone and lets the guest remove the last dish", as
   expect(traffic).not.toHaveBeenCalled();
   expect(page.getByRole("button", { name: /View order/ }).query()).toBeNull();
 });
+
+it.each([370, 320])(
+  "puts the count between the name and the price, and opens it below them, at %s px",
+  async (width) => {
+    const size = [innerWidth, innerHeight] as const;
+    await page.viewport(width, 800);
+    onTestFinished(() => page.viewport(...size));
+    const long = "Slow-roasted lamb shoulder with rosemary potatoes";
+    customer.standalone = true;
+    customer.menu = {
+      ...menu,
+      ordering: { edition: "lunch", maxQuantity: 50 },
+      members: [
+        { ...soup, name: long, price: { min: "6.50", max: "6.50" } },
+        { ...soup, name: "Bread", menuItemId: "b", price: { min: "124.00", max: "124.00" } },
+      ],
+    };
+    customer.place = "Table 7";
+    document.body.append(customer);
+    await customer.updateComplete;
+    await button("Add " + long).click();
+    await button("Add Bread").click();
+    await button("View order (2) €130.50").click();
+    const rows = [...customer.shadowRoot!.querySelectorAll(".order-line")];
+    const box = (element: Element) => element.getBoundingClientRect();
+    const words = (element: Element) => {
+      const range = document.createRange();
+      range.selectNodeContents(element);
+      return range.getClientRects()[0]!;
+    };
+    const middle = ({ top, height }: DOMRect) => top + height / 2;
+    const [name, count, price] = [...rows[0]!.children];
+    expect(count!.getAttribute("aria-label")).toBe(long + " (1)");
+    expect(box(name!).right + 8).toBeCloseTo(box(count!).left, 0);
+    expect(box(count!).right + 8).toBeCloseTo(box(price!).left, 0);
+    expect(box(count!).left).toBe(box(rows[1]!.children[1]!).left);
+    expect(words(price!).right).toBeCloseTo(box(rows[0]!).right, 0);
+    expect(middle(words(name!))).toBeCloseTo(middle(box(count!)), 0);
+    expect(middle(words(price!))).toBeCloseTo(middle(box(count!)), 0);
+    const face = count!.shadowRoot!.querySelector("[part~=button]")!;
+    expect(getComputedStyle(face).outlineColor).toBe(getComputedStyle(face).color);
+    expect(getComputedStyle(face).color).not.toBe(getComputedStyle(name!).color);
+    const closed = [name!, price!].map((cell) => JSON.stringify(box(cell)));
+    const next = box(rows[1]!).top;
+    await button(long + " (1)").click();
+    expect([name!, price!].map((cell) => JSON.stringify(box(cell)))).toEqual(closed);
+    const stepper = rows[0]!.querySelector("wt-stepper")!;
+    expect(box(stepper).top).toBeGreaterThanOrEqual(box(name!).bottom);
+    expect(box(stepper).right).toBeCloseTo(box(rows[0]!).right, 0);
+    expect(box(rows[1]!).top - next).toBeCloseTo(52, 0);
+  },
+);
 
 it("retains quantities by offer across an in-place language change", async () => {
   const ordering = { edition: "dinner", maxQuantity: 2 };

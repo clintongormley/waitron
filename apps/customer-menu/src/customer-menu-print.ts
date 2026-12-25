@@ -1,6 +1,5 @@
 import {
   formatMoney,
-  formatQuantityName,
   guestMenuWords,
   printSectionsFor,
   type CustomerMenuPrintPreferences,
@@ -323,7 +322,7 @@ function dishContent(
     const titleTag = headingsByDepth[level]!;
     const courseTag = headingsByDepth[options.standaloneSet ? 0 : level + 1]!;
     const courses = dish.lines.flatMap((line) => {
-      const course = staticHtml`<${courseTag} class="set-course">${courseLabel(line, language, formatQuantityName)}</${courseTag}>`;
+      const course = staticHtml`<${courseTag} class="set-course">${courseLabel(line, language)}</${courseTag}>`;
       if (line.choices.length === 0) return [course];
       return line.choices.map(
         (choice, index) => html`
