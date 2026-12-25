@@ -3,6 +3,7 @@ import {
   expectStillOpen,
   pressClose,
 } from "./testing/exactly-paid-fixture.js";
+import { payments } from "@waitron/payments";
 import { markOrderPlaced } from "./working-order-counter.js";
 import { createAdjustmentReason } from "@waitron/adjustments";
 import { REASONS } from "./testing/adjustment-venue.js";
@@ -13,7 +14,8 @@ import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { IssuanceRefusal } from "@waitron/core";
 import { AppError } from "@waitron/shared";
-import { billPayments, incidents, printJobs } from "@waitron/db";
+import { billPayments, incidents, invoiceDeliveries, printJobs, sales } from "@waitron/db";
+import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { parkOrder } from "./working-order-open.js";
 import { saveCounterAddition } from "./testing/counter-addition.js";
@@ -522,7 +524,6 @@ it.each(clocks)("issues once, not at Counter Send but after it (clock: %s)", asy
           : reading;
       },
     };
-    const counterReceipts = { due: true };
     const backend = gateSeatOnStartClock(venue.backend, holds);
     const app = venue.appWith({ backend, clock, clockUnconfirmed: holds });
     const recover = () =>
@@ -532,35 +533,27 @@ it.each(clocks)("issues once, not at Counter Send but after it (clock: %s)", asy
         backend,
         clockUnconfirmed: holds,
         clock,
-        counterReceipts,
       });
     const jobs = () => venue.db.select({ id: printJobs.id }).from(printJobs);
     const before = await jobs();
     const sent = await send(app, venue.cookie, "POST", `/api/working-orders/${id}/rounds`, body);
-    expect(sent).toMatchObject({
-      status: 200,
-      json: { status: "placed", revision: revision + 1 },
-    });
+    await expectStillOpen(venue, id, sent, "placed");
+    expect(sent.json).toMatchObject({ status: "placed", revision: revision + 1 });
     expect(await jobs()).toHaveLength(before.length + 1);
     expect(await recover()).toMatchObject({ errors: [] });
-    expect(fiscalRecordCount(venue, id)).toBe(0);
-    expect(counterReceipts.due).toBe(true);
+    expect(await pressClose({ db: venue.db, app }, venue.cookie, id)).toMatchObject({
+      status: 409,
+      json: { code: state === "unusable" ? "clock.unusable" : "clock.unconfirmed" },
+    });
     waiting = false;
-    counterReceipts.due = false;
     expect(await recover()).toMatchObject({ errors: [] });
-    expect(fiscalRecordCount(venue, id)).toBe(0);
-    counterReceipts.due = true;
+    await expectStillOpen(venue, id, sent, "placed");
     const failure = vi
       .spyOn(venue.backend, "recordSale")
       .mockRejectedValueOnce(new Error("write failed"));
-    const failed = await recover().finally(() => failure.mockRestore());
-    expect(failed.errors).toHaveLength(1);
-    expect(counterReceipts.due).toBe(true);
-    expect(await recover()).toMatchObject({ errors: [] });
-    expect(fiscalRecordCount(venue, id)).toBe(1);
-    expect(counterReceipts.due).toBe(false);
-    counterReceipts.due = true;
-    expect(await statusOf(venue, id)).toBe("settled");
+    const failed = await pressClose(venue, venue.cookie, id).finally(() => failure.mockRestore());
+    expect(failed.status).toBe(500);
+    await expectClosedByButton(venue, venue.cookie, id, sent, "placed");
     expect(await jobs()).toHaveLength(before.length + 1);
     expect(await recover()).toMatchObject({ errors: [] });
     expect(await submit()).toEqual(sent);
@@ -602,7 +595,7 @@ it("allows payment for a table course already sent on hold", async () => {
   expect(pay.json).toMatchObject({ outcome: "received" });
 });
 
-it("recovers a guest-funded counter receipt with a discount cut down to the dish price", async () => {
+it("emails a guest who paid by phone at the day close, for a discount cut down to the dish price", async () => {
   const id = randomUUID();
   const fiscal = { ...deps(), admission: testTradingAdmission() };
   const { zoneId } = await inTx(venue, (tx) =>
@@ -625,34 +618,61 @@ it("recovers a guest-funded counter receipt with a discount cut down to the dish
       .where(eq(workingOrderLines.workingOrderId, id));
     await markOrderPlaced(tx, venue.clock, venue.cfg, id, venue.operatorId);
   });
+  const origin = { source: "customer", deviceId: null } as const;
+  await inTx(venue, async (tx) => {
+    const [payment] = await tx
+      .insert(billPayments)
+      .values({
+        ...origin,
+        workingOrderId: id,
+        submissionId: randomUUID(),
+        fingerprint: "paid",
+        kind: "contribution",
+        method: "card",
+        applied: 2500,
+        tip: 0,
+        state: "pending",
+        ownReceipt: true,
+        invoiceType: "F2",
+        phoneId: randomUUID(),
+        receiptEmail: "guest@example.org",
+      })
+      .returning({ id: billPayments.id });
+    await tx.insert(payments).values({
+      ...origin,
+      workingOrderId: id,
+      nodeId: venue.cfg.nodeId,
+      billPaymentId: payment!.id,
+      provider: "sumup",
+      paymentRef: randomUUID(),
+      checkoutId: randomUUID(),
+      externalRef: randomUUID(),
+      amount: 2500,
+      state: "captured",
+      settledAt: new Date().toISOString(),
+    });
+  });
+  const cardPass = () => settlePendingBillPayments({ ...fiscal, cfg: venue.cfg });
+  expect(await cardPass()).toMatchObject({ received: 1, errors: [] });
   const reason = await inTx(venue, (tx) => createAdjustmentReason(tx, REASONS.complaint));
   const discountId = await cutDownOn(
     venue,
     { staffId: venue.operatorId, reasonId: { complaint: reason.id } },
     id,
   );
-  await inTx(venue, (tx) =>
-    tx.insert(billPayments).values({
-      workingOrderId: id,
-      submissionId: randomUUID(),
-      fingerprint: "paid",
-      kind: "contribution",
-      method: "card",
-      applied: 2500,
-      tip: 0,
-      state: "received",
-      receivedAt: new Date().toISOString(),
-      requestedBy: null,
-      source: "customer",
-      deviceId: null,
-    }),
-  );
-  const recovery = await settlePendingBillPayments({
-    ...fiscal,
-    cfg: venue.cfg,
-    counterReceipts: { due: true },
-  });
-  expect(recovery.errors).toEqual([]);
+  expect(await cardPass()).toMatchObject({ received: 0, errors: [] });
+  expect(await statusOf(venue, id)).toBe("placed");
+  expect(fiscalRecordCount(venue, id)).toBe(0);
+
+  expect((await closeBillOnNextDay(venue, id)).outcome).toMatchObject({ kind: "issued" });
+  expect(await statusOf(venue, id)).toBe("settled");
+  expect(
+    await venue.db
+      .select({ medium: invoiceDeliveries.medium, recipient: invoiceDeliveries.recipient })
+      .from(invoiceDeliveries)
+      .innerJoin(sales, eq(sales.id, invoiceDeliveries.saleId))
+      .where(eq(sales.workingOrderId, id)),
+  ).toEqual([{ medium: "email", recipient: "guest@example.org" }]);
   expect(fiscalRecordCount(venue, id)).toBe(1);
   expect(await writtenAsItStood(venue, id)).toMatchObject([
     { data: { discountId, why: "cut_down", takes: "18.00" } },

@@ -61,7 +61,7 @@ import {
 } from "./testing/exactly-paid-fixture.js";
 import { chooseFullInvoice, setReceiptContact } from "./testing/full-invoice-give-back.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
-import { clockAtIso as clockAt } from "./testing/later-sale-date-fixture.js";
+import { clockAtIso as clockAt, closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
 import {
   billRevisionOf,
   dishesOf,
@@ -1231,7 +1231,7 @@ describe("the dates of a receipt closed after its payment", () => {
     ]);
   });
 
-  it("are the same as the payment recovery job gives a sent Counter order", async () => {
+  it("are the same as the day close gives a sent Counter order the card check left open", async () => {
     const id = await sentCounterOrder(venue, sendFirst, ["Tarta"], { opened: MON_2200 });
     await storeCash(venue, id, "18.00", MON_2230);
     const pass = await settlePendingBillPayments({
@@ -1240,9 +1240,12 @@ describe("the dates of a receipt closed after its payment", () => {
       backend: venue.backend,
       clock: clockAt(TUE_1200),
       cfg: venue.cfg,
-      counterReceipts: { due: true },
     });
     expect(pass.errors).toEqual([]);
+    expect(await statusOf(venue, id)).toBe("placed");
+    expect(filedOf(venue, id)).toEqual([]);
+
+    await closeBillOnNextDay(venue, id, new Date(TUE_1200));
     expect(filedOf(venue, id)).toMatchObject([
       { total: 1800, tendered: 1800, operationDate: "2026-03-16", issueDate: "2026-03-17" },
     ]);

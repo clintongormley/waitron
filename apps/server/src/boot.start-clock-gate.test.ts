@@ -31,11 +31,26 @@ import {
   TRADING_BOOT_KEY_ENV,
   tradingBootEnv,
 } from "./testing/boot-trading-fixture.js";
-import { provisionBillVenue, fiscalRecordCount, type BillVenue } from "./testing/bill-venue.js";
+import {
+  capturedPendingPayment,
+  fiscalRecordCount,
+  paymentRows,
+  provisionBillVenue,
+  statusOf,
+  type BillVenue,
+} from "./testing/bill-venue.js";
 import { ephemeralServerFixture } from "./testing/ephemeral-server-fixture.js";
+import {
+  closeRequest,
+  closeRevision,
+  filedOf,
+  sentCounterOrder,
+  storeCash,
+} from "./testing/exactly-paid-fixture.js";
 import { freePorts } from "./testing/free-ports.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import { fullInvoice, markDelivered, setReceiptContact } from "./testing/full-invoice-give-back.js";
+import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
 import { saveSmtpForTest } from "./testing/saved-smtp.js";
 import { listener } from "./testing/ephemeral-listener.js";
 import { clockServiceAnswer, synchronisedBoxHost } from "./testing/synchronised-box-host.js";
@@ -105,7 +120,6 @@ const mounted = vi.hoisted(() => ({
   tillContext: undefined as (() => boolean) | undefined,
   /** The invoice email check boot handed each path that can close a reopened bill. */
   email: {} as { till?: unknown; payments?: unknown; cardPass?: unknown },
-  receiptChecks: [] as (boolean | undefined)[],
   cardFollowUp: undefined as Parameters<typeof cardFollowUpJob>[0] | undefined,
 }));
 vi.mock("./bill-payments-loop.js", async (original) => {
@@ -113,7 +127,6 @@ vi.mock("./bill-payments-loop.js", async (original) => {
   return {
     ...actual,
     settlePendingBillPayments: (...args: Parameters<typeof actual.settlePendingBillPayments>) => {
-      mounted.receiptChecks.push(args[0].counterReceipts?.due);
       mounted.email.cardPass = args[0].invoiceEmailAvailable;
       return actual.settlePendingBillPayments(...args);
     },
@@ -364,22 +377,52 @@ describe("the start clock gate as boot wires it", () => {
     expect(seen).toEqual({ waiting: [true, true], confirmed: [false, false] });
   });
 
-  it("checks Counter receipts on startup and wakes a fresh check when the clock clears", async () => {
-    mounted.receiptChecks = [];
-    await serving(unsynchronisedHost().host, async (server) => {
-      const job = () => server.health.readJobs?.()["card.follow_up"];
-      await vi.waitFor(() => expect(job()?.lastOkAt).toEqual(expect.any(String)));
-      expect(mounted.receiptChecks[0]).toBe(true);
-      built.start!.confirm("by_devices", {});
-      const signal = new AbortController().signal;
-      await mounted.cardFollowUp!.settle(signal);
-      await mounted.cardFollowUp!.settle(signal);
-      expect(mounted.receiptChecks.at(-1)).toBe(false);
-      built.start!.backToWaiting("clock_jumped");
-      built.start!.confirm("by_devices", {});
-      await vi.waitFor(() => expect(mounted.receiptChecks.at(-1)).toBe(true), { timeout: 12_000 });
-    });
-  }, 20_000);
+  it.each(["the button", "the day close"])(
+    "leaves a sent Counter order with nothing to pay open through the start and the confirmed time, for %s to close, and fetches a late card answer",
+    async (closer) => {
+      const paid = await sentCounterOrder(venue, counter.zoneId, ["Tarta"]);
+      await storeCash(venue, paid, "18.00");
+      const late = await sentCounterOrder(venue, counter.zoneId, ["Tarta"]);
+      await capturedPendingPayment(venue, late, 1800);
+      const records = fiscalRecordCount(venue);
+      const pressed = async () => {
+        const answer = await post(
+          `/api/working-orders/${paid}/payments`,
+          closeRequest({ ...closeRevision(venue, paid), expectedEdit: null }),
+        );
+        expect(answer.status, await answer.text()).toBe(200);
+      };
+
+      await serving(unsynchronisedHost().host, async (server) => {
+        const job = () => server.health.readJobs?.()["card.follow_up"];
+        await vi.waitFor(() => expect(job()?.lastOkAt).toEqual(expect.any(String)));
+        expect(await paymentRows(venue, late)).toMatchObject([{ state: "pending" }]);
+        expect(fiscalRecordCount(venue)).toBe(records);
+
+        built.start!.confirm("by_devices", {});
+        await vi.waitFor(async () => expect(await statusOf(venue, late)).toBe("settled"), {
+          timeout: 12_000,
+        });
+        expect(await paymentRows(venue, late)).toMatchObject([{ state: "received" }]);
+        expect(fiscalRecordCount(venue, late)).toBe(1);
+
+        const settledAt = job()!.lastOkAt;
+        built.start!.backToWaiting("clock_jumped");
+        built.start!.confirm("by_devices", {});
+        await vi.waitFor(() => expect(job()!.lastOkAt).not.toBe(settledAt), { timeout: 12_000 });
+        expect(await statusOf(venue, paid)).toBe("placed");
+        expect(fiscalRecordCount(venue, paid)).toBe(0);
+        if (closer === "the button") await pressed();
+      });
+
+      if (closer === "the day close")
+        expect((await closeBillOnNextDay(venue, paid)).outcome).toMatchObject({ kind: "issued" });
+      expect(await statusOf(venue, paid)).toBe("settled");
+      expect(filedOf(venue, paid)).toMatchObject([{ total: 1800, tendered: 1800 }]);
+      expect(fiscalRecordCount(venue)).toBe(records + 2);
+    },
+    40_000,
+  );
 
   it("hands the card-payment pass and the dashboard's payments the till's invoice email check, so either emails a reopened bill's corrected receipt", async () => {
     mounted.email = {};
