@@ -832,12 +832,12 @@ it("says invoice email is unavailable and names no paper choice, which the email
   );
 });
 
-it("says Find a bill or receipt cannot email this invoice, in both languages", () => {
+it("says Find a bill cannot email this invoice, in both languages", () => {
   expect(codeMessage("invoice_delivery.corrective_only", "en")).toBe(
-    "Find a bill or receipt cannot email this invoice.",
+    "Find a bill cannot email this invoice.",
   );
   expect(codeMessage("invoice_delivery.corrective_only", "es")).toBe(
-    "Buscar cuenta o ticket no puede enviar esta factura por correo.",
+    "Buscar cuenta no puede enviar esta factura por correo.",
   );
 });
 

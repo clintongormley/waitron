@@ -349,25 +349,23 @@ it("says where to settle overpaid bills when one is open, after any sentence abo
   const message = (count: number, allIssued: boolean, locale: string) =>
     alertMessage("bill.overpaid", { count, allIssued, open: true, billIds: ["private"] }, locale);
   expect(message(1, false, "en-GB")).toBe(
-    "1 bill was overpaid and is not settled yet. Settle it in Find a bill or receipt on a till.",
+    "1 bill was overpaid and is not settled yet. Settle it in Find a bill on a till.",
   );
   expect(message(2, true, "en-GB")).toBe(
-    "2 bills were overpaid and are not settled yet. Their receipts were issued when the day closed. Settle them in Find a bill or receipt on a till.",
+    "2 bills were overpaid and are not settled yet. Their receipts were issued when the day closed. Settle them in Find a bill on a till.",
   );
   expect(message(1, true, "es-ES")).toBe(
-    "1 cuenta se pagó de más y aún no se ha resuelto. Su ticket se emitió al cerrar el día. Resuélvela en Buscar cuenta o ticket en una caja.",
+    "1 cuenta se pagó de más y aún no se ha resuelto. Su ticket se emitió al cerrar el día. Resuélvela en Buscar cuenta en una caja.",
   );
   expect(message(2, false, "es-ES")).toBe(
-    "2 cuentas se pagaron de más y aún no se han resuelto. Resuélvelas en Buscar cuenta o ticket en una caja.",
+    "2 cuentas se pagaron de más y aún no se han resuelto. Resuélvelas en Buscar cuenta en una caja.",
   );
-  expect(message(1, false, "ca-ES")).toContain(
-    " Resol-lo a «Cerca un compte o tiquet» en una caixa.",
-  );
+  expect(message(1, false, "ca-ES")).toContain(" Resol-lo a «Cerca un compte» en una caixa.");
   expect(message(2, false, "ca-ES-valencia")).toContain(
-    " Resol-los a «Busca un compte o tiquet» en una caixa.",
+    " Resol-los a «Busca un compte» en una caixa.",
   );
   expect(message(1, false, "gl-ES")).toContain(
-    " Resólvea en «Busca unha conta ou tícket» nun punto de venda.",
+    " Resólvea en «Busca unha conta» nun punto de venda.",
   );
 });
 
@@ -436,10 +434,10 @@ it("names an invoice correction and distinguishes a possible print from the next
       expect(es, code).toContain("aún se imprima en la impresora de oficina «Back office»");
     } else {
       expect(en, code).toContain(
-        " To give the customer the invoice on the receipt printer instead, open it in Find a bill or receipt on a till.",
+        " To give the customer the invoice on the receipt printer instead, open it in Find a bill on a till.",
       );
       expect(es, code).toContain(
-        " Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta o ticket en un TPV.",
+        " Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta en un TPV.",
       );
     }
     expect(en, code).not.toMatch(/order|Orders/);
@@ -479,8 +477,8 @@ describe("an invoice correction's, a replacement's and a cancellation invoice's 
     ],
     [
       "invoice_delivery.queued_behind_hold",
-      "Invoice correction R1A/3 is waiting for office printer “Back office”, which is holding an earlier job. It is out of paper: load paper. The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Find a bill or receipt on a till.",
-      "La corrección de factura R1A/3 está esperando a la impresora de oficina «Back office», que tiene retenido un trabajo anterior. No tiene papel: carga papel. Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta o ticket en un TPV.",
+      "Invoice correction R1A/3 is waiting for office printer “Back office”, which is holding an earlier job. It is out of paper: load paper. The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Find a bill on a till.",
+      "La corrección de factura R1A/3 está esperando a la impresora de oficina «Back office», que tiene retenido un trabajo anterior. No tiene papel: carga papel. Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta en un TPV.",
     ],
   ] as const;
   const cancellations = [
@@ -511,8 +509,8 @@ describe("an invoice correction's, a replacement's and a cancellation invoice's 
     ],
     [
       "invoice_delivery.queued_behind_hold",
-      "Cancellation invoice R1A/3 is waiting for office printer “Back office”, which is holding an earlier job. It is out of paper: load paper. The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Find a bill or receipt on a till.",
-      "La factura de anulación R1A/3 está esperando a la impresora de oficina «Back office», que tiene retenido un trabajo anterior. No tiene papel: carga papel. Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta o ticket en un TPV.",
+      "Cancellation invoice R1A/3 is waiting for office printer “Back office”, which is holding an earlier job. It is out of paper: load paper. The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Find a bill on a till.",
+      "La factura de anulación R1A/3 está esperando a la impresora de oficina «Back office», que tiene retenido un trabajo anterior. No tiene papel: carga papel. Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta en un TPV.",
     ],
   ] as const;
   const replacements = [
@@ -543,8 +541,8 @@ describe("an invoice correction's, a replacement's and a cancellation invoice's 
     ],
     [
       "invoice_delivery.queued_behind_hold",
-      "Replacement invoice correction R1A/3 is waiting for office printer “Back office”, which is holding an earlier job. It is out of paper: load paper. The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Find a bill or receipt on a till.",
-      "La corrección de factura por sustitución R1A/3 está esperando a la impresora de oficina «Back office», que tiene retenido un trabajo anterior. No tiene papel: carga papel. Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta o ticket en un TPV.",
+      "Replacement invoice correction R1A/3 is waiting for office printer “Back office”, which is holding an earlier job. It is out of paper: load paper. The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Find a bill on a till.",
+      "La corrección de factura por sustitución R1A/3 está esperando a la impresora de oficina «Back office», que tiene retenido un trabajo anterior. No tiene papel: carga papel. Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta en un TPV.",
     ],
   ] as const;
 
@@ -2053,10 +2051,10 @@ describe("a money back left unfinished", () => {
   it("says how much went back and how to finish it on a till", () => {
     const params = { correctionId: "c1", saleId: "s1", moneyBack: "24.20" };
     expect(alertMessage("invoice_correction.unfinished", params, "en")).toBe(
-      "€24.20 was refunded to a customer over an hour ago, but that refund is not finished, so nothing has been issued for it. On a till, open Find a bill or receipt, tap the refunds strip at the top and choose it: refund the rest, or press Stop here or Finish. If none of these can be pressed, follow what it says, then press Check again there. Later checks do not add to this alert while it is open, so there may be more.",
+      "€24.20 was refunded to a customer over an hour ago, but that refund is not finished, so nothing has been issued for it. On a till, open Find a bill, tap the refunds strip at the top and choose it: refund the rest, or press Stop here or Finish. If none of these can be pressed, follow what it says, then press Check again there. Later checks do not add to this alert while it is open, so there may be more.",
     );
     expect(alertMessage("invoice_correction.unfinished", params, "es")).toBe(
-      "Hace más de una hora se devolvieron 24,20 € a un cliente, pero esa devolución no está terminada, así que no se ha emitido el documento de esa devolución. En una caja, abre Buscar cuenta o ticket, toca la franja de devoluciones de arriba y elígela: devuelve el resto, o pulsa Parar aquí o Terminar. Si no se puede pulsar ninguna de estas opciones, sigue lo que indica y pulsa allí Comprobar de nuevo. Mientras esta alerta esté abierta, las comprobaciones posteriores no la amplían, así que puede haber más.",
+      "Hace más de una hora se devolvieron 24,20 € a un cliente, pero esa devolución no está terminada, así que no se ha emitido el documento de esa devolución. En una caja, abre Buscar cuenta, toca la franja de devoluciones de arriba y elígela: devuelve el resto, o pulsa Parar aquí o Terminar. Si no se puede pulsar ninguna de estas opciones, sigue lo que indica y pulsa allí Comprobar de nuevo. Mientras esta alerta esté abierta, las comprobaciones posteriores no la amplían, así que puede haber más.",
     );
   });
 });
@@ -2070,10 +2068,10 @@ describe("a correction whose automatic filing was refused", () => {
       refusal: "authorization.not_permitted",
     };
     expect(alertMessage("invoice_correction.filing_refused", params, "en")).toBe(
-      "€24.20 was refunded to a customer, but the document for it could not be issued. Do not refund it again. On a till, open Find a bill or receipt, tap the refunds strip at the top and choose it. If it offers Finish, press it. If not, follow what it says, then press Check again there. Later checks do not add to this alert while it is open, so there may be more.",
+      "€24.20 was refunded to a customer, but the document for it could not be issued. Do not refund it again. On a till, open Find a bill, tap the refunds strip at the top and choose it. If it offers Finish, press it. If not, follow what it says, then press Check again there. Later checks do not add to this alert while it is open, so there may be more.",
     );
     expect(alertMessage("invoice_correction.filing_refused", params, "es")).toBe(
-      "Se devolvieron 24,20 € a un cliente, pero no se ha podido emitir el documento de esa devolución. No vuelvas a devolver el dinero. En una caja, abre Buscar cuenta o ticket, toca la franja de devoluciones de arriba y elígela. Si ofrece Terminar, púlsalo. Si no, sigue lo que indica y pulsa allí Comprobar de nuevo. Mientras esta alerta esté abierta, las comprobaciones posteriores no la amplían, así que puede haber más.",
+      "Se devolvieron 24,20 € a un cliente, pero no se ha podido emitir el documento de esa devolución. No vuelvas a devolver el dinero. En una caja, abre Buscar cuenta, toca la franja de devoluciones de arriba y elígela. Si ofrece Terminar, púlsalo. Si no, sigue lo que indica y pulsa allí Comprobar de nuevo. Mientras esta alerta esté abierta, las comprobaciones posteriores no la amplían, así que puede haber más.",
     );
   });
 });
@@ -2321,9 +2319,7 @@ describe.each(["ca-ES", "ca-ES-valencia"] as const)("filing and handover in %s",
     for (const code of ["invoice_correction.unfinished", "invoice_correction.filing_refused"]) {
       const text = alertMessage(code, { moneyBack: "24.20" }, lang);
       expect(text).toContain("24,20 €");
-      expect(text).toContain(
-        valencia ? "«Busca un compte o tiquet»" : "«Cerca un compte o tiquet»",
-      );
+      expect(text).toContain(valencia ? "«Busca un compte»" : "«Cerca un compte»");
       expect(text).toContain("«Comprova-ho de nou»");
       expect(text).toContain("Pot haver-n’hi més.");
       if (code.endsWith("unfinished"))
@@ -2333,19 +2329,21 @@ describe.each(["ca-ES", "ca-ES-valencia"] as const)("filing and handover in %s",
           valencia ? "No tornes a retornar els diners" : "No tornis a retornar els diners",
         );
     }
+    const held = { invoice: "R1A/3", printer: "Office", hold: "paper_out", corrective: true };
+    expect(alertMessage("invoice_delivery.queued_behind_hold", held, lang)).toContain(
+      valencia ? "«Busca un compte»" : "«Cerca un compte»",
+    );
   });
 });
 
 it("names the till search in Galician refund and print alerts", () => {
   for (const code of ["invoice_correction.unfinished", "invoice_correction.filing_refused"]) {
-    expect(alertMessage(code, { moneyBack: "24.20" }, "gl-ES")).toContain(
-      "«Busca unha conta ou tícket»",
-    );
+    expect(alertMessage(code, { moneyBack: "24.20" }, "gl-ES")).toContain("«Busca unha conta»");
   }
   for (const kind of ["corrective", "replacement", "cancellation"]) {
     const params = { invoice: "R1A/3", printer: "Office", hold: "paper_out", [kind]: true };
     expect(alertMessage("invoice_delivery.queued_behind_hold", params, "gl-ES")).toContain(
-      "«Busca unha conta ou tícket»",
+      "«Busca unha conta»",
     );
   }
 });

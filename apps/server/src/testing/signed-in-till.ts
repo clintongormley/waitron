@@ -71,6 +71,7 @@ export async function provisionSignedInTill<S extends TillSeed>(
     seed: (tx: Transaction, cfg: TradingContext) => Promise<S>;
     simulatorCard?: boolean;
     cloudEmergency?: TillApiDeps["cloudEmergency"];
+    customerBookings?: TillApiDeps["customerBookings"];
   },
 ): Promise<SignedInTill & S> {
   const venue = await applyVenue(
@@ -172,6 +173,7 @@ export async function provisionSignedInTill<S extends TillSeed>(
       secureCookies: false,
       venueLocale: SIGNED_IN_TILL_LOCALE,
       cloudEmergency: options.cloudEmergency,
+      customerBookings: options.customerBookings,
       ...(options.simulatorCard === true ? { cardProvider: new SimulatorPaymentProvider(db) } : {}),
     },
     () => {},

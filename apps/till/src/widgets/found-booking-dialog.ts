@@ -217,15 +217,15 @@ export class TillFoundBookingDialog extends LitElement {
     this.draft = undefined;
   }
 
-  async #mayLeave(reason: LeaveReason): Promise<boolean> {
+  readonly #mayLeave = async (reason: LeaveReason): Promise<boolean> => {
     if (this.busy) return false;
     if (!this.#leave) return true;
     const answer = await this.#leave.request({ scopes: [this], reason, proceed() {} });
     return answer === "proceeded";
-  }
+  };
 
   async #back(): Promise<void> {
-    if (!(await this.#mayLeave("cancel"))) return;
+    if (!(await this.#mayLeave("navigation"))) return;
     this.refusal = "";
     this.#endDraft();
   }
@@ -398,7 +398,7 @@ export class TillFoundBookingDialog extends LitElement {
         ${trackDialog()}
         open
         .heading=${t(changing ? "found_booking.change" : "found_booking.title")}
-        .beforeClose=${(reason: LeaveReason) => this.#mayLeave(reason)}
+        .beforeClose=${this.#mayLeave}
         @wt-close=${(event: Event) => {
           event.stopPropagation();
           if (event.target === event.currentTarget && this.isConnected) this.#close();

@@ -197,9 +197,9 @@ Si no cambias esas opciones, Waitron solicita la impresión al salir de **Pagado
 Si el estado de la entrega es un enlace, púlsalo para comprobarla, reintentar el envío, elegir otra impresora
 o enviar el documento por correo si está disponible.
 Para obtener una copia de un ticket impreso, ábrelo en
-**Buscar cuenta o ticket** y elige **Imprimir otra vez**. Si queda otra cuenta pendiente, pulsa **Pagar** con su
+**Buscar cuenta** y elige **Imprimir otra vez**. Si queda otra cuenta pendiente, pulsa **Pagar** con su
 nombre o vuelve a la mesa. Elige **Factura completa** antes de cobrar. Si te la piden después,
-abre el ticket desde **⋮** → **Factura completa** en la cuenta pagada o desde **Buscar cuenta o ticket**. Si un cambio deja la cuenta pagada, se abre **Documento
+abre el ticket desde **⋮** → **Factura completa** en la cuenta pagada o desde **Buscar cuenta**. Si un cambio deja la cuenta pagada, se abre **Documento
 para el cliente**. Arriba, elige **Ticket** o **Factura completa**.
 
 Si no hay impresora asignada, **Pagado** lo indica. Abre el enlace de entrega para enviar el ticket por correo si está disponible. Si no se imprime ni se envía, aparece en **Alertas** del panel.
@@ -223,7 +223,7 @@ imprime por sí solo cuando vuelva a funcionar; si al día siguiente no se ha im
 venta. Si al salir la caja dice **No se pudo imprimir el ticket.**, el servidor rechazó la impresión o no respondió; la cuenta sigue cerrada y el servidor imprime el ticket por sí solo unos diez minutos después del cobro. No vuelvas a cobrar. Si el dispositivo no tiene impresora de tickets, elige una o envía el
 correo antes de cerrar; si no, el panel indica que el ticket no ha llegado al cliente, y se imprime si el dispositivo pasa a tener una en el plazo de un día, salvo que ya lo hayas impreso desde **Pedidos**. Cierras la mesa por separado.
 Si el cliente ya tiene el ticket, imprime una copia solo si te la pide.
-Si necesitas un documento más tarde, abre la venta en **Buscar cuenta o ticket** y elige **Imprimir otra vez**.
+Si necesitas un documento más tarde, abre la venta en **Buscar cuenta** y elige **Imprimir otra vez**.
 
 ## Comprobar un pago con tarjeta antes de cancelar {#cancel-pending-card}
 
@@ -240,7 +240,7 @@ la cuenta o al imprimirla con **Imprimir la cuenta** se emite la factura; al reg
 **Cerrar sin cobrar** también se emite y queda pendiente de pago. Si la cuenta sigue abierta,
 al terminar el día de trabajo, Waitron espera a que se resuelvan los pagos pendientes antes de emitir la factura. También espera a que se envíen los platos en espera, salvo si la cuenta está pagada justo por su importe.
 
-Si ya has enviado un pedido del mostrador, ábrelo en **Buscar cuenta o ticket**. Si puedes tomar pedidos
+Si ya has enviado un pedido del mostrador, ábrelo en **Buscar cuenta**. Si puedes tomar pedidos
 y aún no se ha emitido el ticket, elige **Cobrar** → **Toda la cuenta** → **Factura completa en su lugar**.
 
 En una mesa, abre **Factura completa** desde **⋮** en la parte superior del pedido. También puedes
@@ -249,16 +249,16 @@ su nombre con **Cambiar**. Al juntar cuentas o mover todos los platos a otra cue
 pregunta antes de cambiar el cliente de una factura completa.
 
 Si la mesa sigue abierta, selecciona la cuenta pagada y elige **⋮** → **Factura completa** para abrir el ticket.
-También puedes abrirlo en **Buscar cuenta o ticket**. En el ticket, elige **Pasar a factura completa**.
+También puedes abrirlo en **Buscar cuenta**. En el ticket, elige **Pasar a factura completa**.
 Introduce los datos del cliente, elige cómo
 enviarla en **Enviar la factura** y vuelve a elegir **Pasar a factura completa**. Waitron emite un
 abono del ticket y, después, la factura completa en su lugar, y abre la factura completa. Si alguno de
 los dos no se puede imprimir ni enviar por correo, aparece en **Avisos** del panel. Si Waitron no
-mandó ninguno a una impresora ni por correo, imprime o envía por correo la factura completa más tarde desde **Buscar cuenta o ticket**, y el
+mandó ninguno a una impresora ni por correo, imprime o envía por correo la factura completa más tarde desde **Buscar cuenta**, y el
 abono sale con ella. Una
 devolución posterior va en la factura completa.
 
-Para cambiar el cliente de una factura completa, ábrela en **Buscar cuenta o ticket** y elige
+Para cambiar el cliente de una factura completa, ábrela en **Buscar cuenta** y elige
 **Cambiar cliente**. La pantalla se abre con los datos del cliente. Corrígelos y elige **Emitir
 factura actualizada**: Waitron emite una corrección de factura con estos datos y los importes no
 cambian. Con otro número fiscal, tipo de documento o país de expedición, el botón dice **Emitir factura nueva**: Waitron anula la factura,
@@ -271,7 +271,7 @@ también puede pasar a otro cliente.
 
 Una cuenta impresa aún sin cobrar, o una cuyos clientes se fueron sin pagar, también se puede pasar
 a factura completa: elige **Factura completa en su lugar** en **Cobrar**, o en la ventana que
-**Buscar cuenta o ticket** abre para esa cuenta, y después **Pasar a factura completa**. La cuenta se cobra
+**Buscar cuenta** abre para esa cuenta, y después **Pasar a factura completa**. La cuenta se cobra
 después como siempre.
 
 ¿Has guardado una factura completa por error? Vuelve a abrir **Factura completa** y elige
@@ -342,10 +342,12 @@ la configuración.
 
 Si **Local** pierde la conexión con el servidor, pulsa **Reintentar** para volver a cargar los ajustes afectados.
 
-## Buscar cuenta o ticket {#find-a-bill}
+## Buscar cuenta {#find-a-bill}
 
-Abre **Buscar cuenta o ticket** desde **Más** (☰).
-**Buscar cuenta o ticket** muestra las ventas terminadas, de la más reciente a la más antigua, y se abre
+Abre **Buscar cuenta** desde **Más** (☰). Con [Reservas activado](modules.md#bookings-state), la caja lo
+llama **Buscar cuenta o reserva** y, con Reservas desactivado, **Buscar cuenta o ticket**.
+
+**Buscar cuenta** muestra las ventas terminadas, de la más reciente a la más antigua, y se abre
 con las de hoy. En el campo de búsqueda de arriba puedes escribir el nombre, el teléfono o el correo de
 un cliente, una mesa, un número de pedido, de ticket o de factura, las cuatro últimas cifras de una
 tarjeta o un importe, como 80,52. También sirven el nombre y el teléfono de una reserva.
@@ -390,9 +392,23 @@ reserva con un pago, o devuelve el pago, también aparece aquí
 ([Registrar el pago de una reserva](modules.md#booking-payment-record)). Abre una corrección de
 factura que no se haya enviado por correo y elige **Enviar por correo electrónico**.
 
+## Buscar, cambiar o cancelar una reserva {#find-booking}
+
+Cuando un cliente llame por una reserva, abre **Buscar cuenta** y escribe su nombre o su teléfono. Las
+reservas de hoy en adelante salen las primeras, bajo **Próximas** si la búsqueda encuentra también
+visitas anteriores. Pulsa la reserva para ver sus datos.
+
+Elige **Cambiar reserva** para cambiar los comensales, la fecha, la hora o la mesa y después
+**Guardar**. Elige **Cancelar reserva** para cancelarla al momento. Si no tienes **Gestionar
+reservas**, la caja pide el PIN de alguien que lo tenga.
+
+Si **Cancelar reserva** está en gris, la reserva tiene un pago pendiente de usar. Cancélala en el panel,
+en **Reservas**, donde un encargado también puede decidir qué hacer con el dinero
+([Registrar el pago de una reserva](modules.md#booking-payment-record)).
+
 ## Elegir un documento y una impresora {#invoice-printer}
 
-Abre una venta en **Buscar cuenta o ticket** para revisar su ticket con el formato de papel de 80 mm.
+Abre una venta en **Buscar cuenta** para revisar su ticket con el formato de papel de 80 mm.
 El ticket se muestra en el idioma en que se emitió. Para una copia en papel, elige **Imprimir otra vez**. En la hoja que se abre, elige una
 **Impresora**: primero las impresoras A4 y después las de tickets, con la de este dispositivo primero, si está encendida,
 y las demás que puede usar por nombre. Las impresoras A4, y las de tickets que imprimen entera una factura completa, solo
@@ -404,7 +420,7 @@ imprime; si no, se imprime una copia. En una cuenta, el ticket original solo se 
 de tickets de este dispositivo. Ambas versiones de una factura
 completa conservan los datos del cliente registrados.
 
-Si una factura completa ligada a una cuenta puede haberse impreso, ábrela en **Buscar cuenta o ticket** y
+Si una factura completa ligada a una cuenta puede haberse impreso, ábrela en **Buscar cuenta** y
 revisa primero la impresora de oficina indicada. Si no se ha impreso, pulsa
 **Volver a imprimir**. La ventana te muestra el resultado. Para enviarla a otra impresora, elige **Impresora de facturas**.
 
@@ -415,14 +431,14 @@ En la lista **Impresora de facturas**, elige **Heredar** para seguir el perfil. 
 elección se guarda en **Hardware de este dispositivo** en el punto de venta. Si la elección no se ha
 guardado o no se pudieron cargar las impresoras, pulsa **Reintentar**.
 
-En el ticket de una venta que no se abrió desde **Buscar cuenta o ticket**, elige **Imprimir/Reimprimir**.
+En el ticket de una venta que no se abrió desde **Buscar cuenta**, elige **Imprimir/Reimprimir**.
 Para una factura completa, elige **Ticket** o **Factura**. Elige una impresora de la lista de tu
 dispositivo: **Heredar** sigue el perfil y cualquier otra elección se guarda para este dispositivo; si otro dispositivo lleva la impresora de tickets, Waitron pregunta antes de que te la
 quedes. Después pulsa **Imprimir en {printer}** o **Imprimir una copia en {printer}**. La copia
 pregunta el idioma cuando hay más de uno; cancelar, cambiar el documento o la impresora y **Atrás**
 no imprimen nada.
 
-Para una factura completa antigua sin cuenta, una corrección de factura o una factura de anulación, ábrela en **Buscar cuenta o ticket** y
+Para una factura completa antigua sin cuenta, una corrección de factura o una factura de anulación, ábrela en **Buscar cuenta** y
 elige **Imprimir otra vez**, y luego una impresora A4 para el formato de factura o, cuando se haya
 completado un original, una impresora de tickets para una copia compacta. Una corrección de factura, una factura de anulación o una factura completa hecha a partir de
 un ticket también puede salir por correo desde ahí: elige **Enviar por correo electrónico**, o
@@ -442,7 +458,7 @@ la factura se haya impreso, revisa la impresora antes de volver a enviarla.
 En el aviso de entrega de una factura completa, elige **Ir a Pedidos** para abrir esa factura. Los
 demás avisos de factura no tienen botón, y tampoco el de una factura completa hecha a partir de un
 ticket o emitida con **Emitir factura nueva**: cuando uno dice que la factura no ha llegado a su cliente,
-ábrela en **Buscar cuenta o ticket** en una caja para imprimirla o enviarla por correo. También aparece un
+ábrela en **Buscar cuenta** en una caja para imprimirla o enviarla por correo. También aparece un
 aviso si el correo de un ticket falla o puede que no haya llegado, si no había
 impresora para él, si la impresora no pudo imprimir el ticket de una cuenta que quedó sin
 pagar, o si no se ha impreso el de una cuenta que seguía abierta al terminar el día de trabajo: **Ir a Pedidos** abre su pedido, donde puedes imprimirlo.
@@ -453,7 +469,7 @@ que sea una factura completa que aún espera a su impresora. Una factura complet
 espera a una impresora de tickets desactivada se imprime cuando vuelves a activarla. También puedes elegir
 **Imprimir en otra impresora** en la [Cola de impresión](printers.md#print-queue).
 El aviso de una corrección de ticket, una corrección de ticket por sustitución, un ticket de anulación o
-un abono de un ticket no tiene botón: abre el documento en **Buscar cuenta o ticket** en una caja para
+un abono de un ticket no tiene botón: abre el documento en **Buscar cuenta** en una caja para
 imprimirlo o enviarlo por correo. Cada aviso desaparece cuando su documento se imprime o se envía por correo o, si esperaba a una impresora
 desactivada, cuando vuelves a activarla o lo envías a otra desde la Cola de impresión.
 
@@ -601,9 +617,9 @@ Cuando termine la devolución, elige **Ver justificante** junto a ella en los pa
 Si lo abriste desde **Cobrar**, la parte de un comensal, la revisión de platos, **¿Cobrar otro?**,
 una confirmación de **Efectivo**, la pantalla **Pagado** de un comensal o
 **Cobrar al siguiente**, usa **Atrás**, el botón Atrás del navegador o Esc para volver a esa pantalla
-con tus elecciones intactas. En **Buscar cuenta o ticket**, los mismos controles te devuelven a la confirmación
+con tus elecciones intactas. En **Buscar cuenta**, los mismos controles te devuelven a la confirmación
 del pago de una cuenta del mostrador si abriste el justificante allí.
-Después de facturar, puedes abrir la devolución en **Buscar cuenta o ticket**.
+Después de facturar, puedes abrir la devolución en **Buscar cuenta**.
 Elige **Imprimir** para la primera copia. Puedes reimprimirla desde la **Cola de impresión** del panel durante siete días.
 
 ## Cancela un plato de una cuenta guardada del mostrador {#counter-cancel-item}
@@ -716,7 +732,7 @@ acepta, la ventana dice **Este dispositivo no puede devolver este pago.**
 Cuando la mesa se cierra, a cada cuenta pagada se le quitan los platos que has elegido devolver, y su
 ticket corregido se envía por correo si el último ticket de la cuenta se envió así y no se imprimió, y
 el servidor puede enviar correo; si no, se imprime. Si no puede salir de ninguna de las dos formas,
-aparece en **Avisos** del panel hasta que se imprime o se envía desde la ventana **Devolución** o **Documento para el cliente**, o desde **Buscar cuenta o ticket**. Una ventana **Devolución** muestra cada una de esas cuentas que ahora está
+aparece en **Avisos** del panel hasta que se imprime o se envía desde la ventana **Devolución** o **Documento para el cliente**, o desde **Buscar cuenta**. Una ventana **Devolución** muestra cada una de esas cuentas que ahora está
 pagada de más; elige una para devolver la diferencia. Si solo hay una, se abre directamente. Si parte
 de la diferencia está en un pago con su propio ticket o factura, solo puedes devolverla. La mesa sigue
 abierta hasta que lo haces; si hay varias cuentas, la lista aparece en **Cerrar mesa**. Si
@@ -730,7 +746,7 @@ pasan ahora a la estación y, si era la última cuenta de la mesa, la mesa se ci
 Busca **Mostrador** en el pase. En **Mostrador**, encontrarás el pedido en **En preparación**
 mientras la cocina lo prepara. Cuando esté listo, pasará a **Listos para entregar**. Elige
 **Entregado** cuando lo recojan. Desde la caja de la mesa, puedes encontrar su ticket en
-**Buscar cuenta o ticket**. Si el departamento no tiene mostrador activo, elige **Entregar** en
+**Buscar cuenta**. Si el departamento no tiene mostrador activo, elige **Entregar** en
 el pedido en **Estaciones**.
 
 Una vez enviados los platos, abre el mostrador al que moviste la cuenta de mesa impresa. Toca
@@ -738,7 +754,7 @@ Una vez enviados los platos, abre el mostrador al que moviste la cuenta de mesa 
 mostrador que cobra primero y usa números de recogida, la caja imprime un resguardo con el número
 si el cliente paga todo lo que queda mientras se prepara la comida. Si paga desde **Listos para
 entregar**, conserva la factura que ya tiene. Si en una mesa de pago por adelantado quedan platos
-pendientes de enviar en la cuenta impresa, ábrela en **Buscar cuenta o ticket** en una caja que pueda cobrar
+pendientes de enviar en la cuenta impresa, ábrela en **Buscar cuenta** en una caja que pueda cobrar
 en la zona de esa mesa. Al cobrarla se envían los platos pendientes.
 
 ## Devolución desde un ticket {#give-money-back}
@@ -810,16 +826,16 @@ que el servidor no respondió, elige **Enviar de nuevo**. **Comprobar de nuevo**
 nunca devuelven el mismo dinero dos veces. Una corrección de factura o factura de anulación sale sola cuando se emite. La
 ventana dice adónde va: para enviarla a otra impresora o a otra
 dirección de correo, elige **Cambiar** antes de devolver el dinero. Si la compañía de la tarjeta responde más tarde (al
-elegir **Comprobar de nuevo**, o por sí sola), o terminas la devolución desde **Buscar cuenta o ticket**, sale igualmente como quedó fijado al devolver el dinero. Si para entonces esa impresora o el correo ya no están disponibles, no se envía nada y el panel muestra la factura como no entregada: ábrela en **Buscar cuenta o ticket** para imprimirla o enviarla por correo. Cuando la compañía de la tarjeta responde por sí sola, una corrección de ticket o un ticket de anulación se envía por correo a la dirección a la que se envió el ticket, si el servidor puede enviar correo, en lugar de imprimirse. Entrega al cliente lo que se
+elegir **Comprobar de nuevo**, o por sí sola), o terminas la devolución desde **Buscar cuenta**, sale igualmente como quedó fijado al devolver el dinero. Si para entonces esa impresora o el correo ya no están disponibles, no se envía nada y el panel muestra la factura como no entregada: ábrela en **Buscar cuenta** para imprimirla o enviarla por correo. Cuando la compañía de la tarjeta responde por sí sola, una corrección de ticket o un ticket de anulación se envía por correo a la dirección a la que se envió el ticket, si el servidor puede enviar correo, en lugar de imprimirse. Entrega al cliente lo que se
 imprima. Una corrección de ticket, corrección de factura, ticket de anulación o factura de
-anulación que no se imprime sola se puede imprimir desde **Buscar cuenta o ticket**.
+anulación que no se imprime sola se puede imprimir desde **Buscar cuenta**.
 Si la caja no tiene una impresora de tickets que pueda usar, una corrección de ticket o un ticket de
 anulación se envía por correo a la dirección a la que se envió el ticket, si el servidor puede enviar correo. Si no puede salir de ninguna de las dos
-formas, aparece en **Avisos** del panel hasta que se imprime o se envía por correo desde **Buscar cuenta o ticket**.
+formas, aparece en **Avisos** del panel hasta que se imprime o se envía por correo desde **Buscar cuenta**.
 
 Si cierras la ventana antes de que se devuelva todo el dinero, toca la franja de devoluciones de arriba
-en **Buscar cuenta o ticket** y busca allí el ticket. Si no está, la devolución espera en este dispositivo: vuelve a abrir
-**Devolución** en el ticket para continuar. Si está, elígelo en **Buscar cuenta o ticket** para continuar:
+en **Buscar cuenta** y busca allí el ticket. Si no está, la devolución espera en este dispositivo: vuelve a abrir
+**Devolución** en el ticket para continuar. Si está, elígelo en **Buscar cuenta** para continuar:
 
 - Elige **Efectivo** o una tarjeta y pulsa **Devolver** por el importe indicado. Si queda dinero por devolver, elige cómo devolver el resto.
 - **Terminar** registra lo devuelto. Si está disponible cuando no se puede registrar la
@@ -1361,20 +1377,20 @@ pagado. Si se registran sin pagar platos servidos de una cuenta que aún no ten�
 imprime en este dispositivo. Si el dispositivo no puede imprimir tickets, sale por la
 [impresora de tickets del departamento](printers.md#venue-printers). La factura completa sale por la vía elegida. Si no se puede imprimir ni enviar, aparece en **Avisos** del panel:
 imprímelo allí desde **Pedidos**. Cuando
-el cliente vuelva a pagar, abre la cuenta desde la franja de cuentas, arriba en **Buscar cuenta o ticket**, y cobra allí lo que falta. La
+el cliente vuelva a pagar, abre la cuenta desde la franja de cuentas, arriba en **Buscar cuenta**, y cobra allí lo que falta. La
 mesa sigue abierta mientras quede otra cuenta por cerrar o comida pagada por servir. Sirve lo que
 queda y elige **Cerrar mesa** cuando todos hayan terminado.
 
 Si los clientes vuelven para dividir la cuenta, o se registró sin pagar por error, reábrela. Mientras
 la mesa siga abierta, abre **⋮** y elige **Reabrir cuenta** bajo esa cuenta. Cuando la mesa ya se ha
-cerrado, abre la cuenta en **Buscar cuenta o ticket**, elige **Reabrir cuenta** y después **El mostrador** o
+cerrado, abre la cuenta en **Buscar cuenta**, elige **Reabrir cuenta** y después **El mostrador** o
 una mesa libre u ocupada en **Reabrir en**: la cuenta reabierta pasa allí. En el mostrador se abre
 como pedido de mostrador y se cobra allí como cualquier otro.
 
 Una cuenta de mesa que sigue abierta al terminar el día de trabajo recibe entonces su ticket, que sale por la
 [impresora de tickets del departamento](printers.md#venue-printers). Si no se imprime, aparece en **Avisos** del panel: imprímelo allí desde
 **Pedidos**. Cóbrala con **Cobrar** o regístrala sin pagar con **Cerrar sin cobrar**. Al terminar el día de trabajo, un pedido de mostrador pagado por completo también recibe su ticket.
-Si el cliente quiere un ticket al pagar y ya se ha impreso, ábrelo en **Buscar cuenta o ticket** y
+Si el cliente quiere un ticket al pagar y ya se ha impreso, ábrelo en **Buscar cuenta** y
 elige **Imprimir otra vez** para darle una copia marcada. Si hay platos en espera, la cuenta sigue abierta, salvo si está pagada justo por su importe. En ese caso recibe su ticket y esos platos aparecen en **Avisos**. Envía los platos que aún quieras servir antes de que termine el día.
 Al emitir el ticket o liquidar la cuenta al cierre del día, Waitron cancela los platos que quedan en la cesta de esa cuenta.
 Una cuenta con una devolución en curso de un pago que tiene su propio
@@ -1482,7 +1498,7 @@ pagaron en el servidor anterior. No lo cobres otra vez: pagarían dos veces.
 
 ## Pedidos en línea para recoger {#copied-collection}
 
-Tras un traspaso de emergencia o una restauración, abre **Más → Buscar cuenta o ticket**.
+Tras un traspaso de emergencia o una restauración, abre **Más → Buscar cuenta**.
 Toca la franja de cuentas abiertas y elige el pedido en **Pedidos de mostrador**. Comprueba el pago en SumUp.
 
 - **No ha pagado**. El cliente tiene diez minutos desde que pulsa **Pagar**. Si ya han pasado, el pedido caduca. Vuelve a consultar SumUp al cabo de diez minutos porque el cliente aún puede pagar en una página abierta en el servidor anterior.
@@ -1758,7 +1774,7 @@ cuenta para abrirla o **Buscar cuenta** para buscar un ticket. Toca **Mesas** pa
 Cuando el mapa muestre
 **Arrastra para ver más**, arrástralo para ver las demás.
 Abre **Más** (☰) para fichar.
-Elige **Buscar cuenta o ticket** para buscar ventas o **Traspasos entre departamentos** para revisar los traspasos. Elige
+Elige **Buscar cuenta** para buscar ventas o **Traspasos entre departamentos** para revisar los traspasos. Elige
 **Iniciar descanso** debajo de tu nombre. Pulsa **Terminar descanso** encima de la barra inferior cuando
 vuelvas. Elige **Fichar salida**, revisa tu jornada y confirma para fichar la salida y cerrar sesión.
 Abre **Más** y luego **Este dispositivo** para encontrar **Hardware** y **Tema**. Para elegir
@@ -1939,7 +1955,7 @@ devuelto todo, el menú muestra **Cancelar el pedido** en su lugar.
 
 Si falla la devolución a la tarjeta, el pedido sigue cancelado. En **Avisos** del panel
 verás el número de pedido y cuánto queda por devolver. En la caja, abre
-**Buscar cuenta o ticket** y busca el ticket por número de pedido.
+**Buscar cuenta** y busca el ticket por número de pedido.
 Comprueba la fecha del ticket y el saldo antes de devolverlo.
 Si SumUp ya muestra devuelto todo el pago cuando Waitron intenta la devolución a la tarjeta, no se
 devuelve nada más, el aviso lo indica y Waitron rechaza **Efectivo**. Si devuelves el pago en la
@@ -2051,7 +2067,7 @@ confirmes la reapertura de la cuenta antes de pasar al cobro. Si seleccionas sol
 en **Artículos**, la revisión avisa de que el cobro corrige el ticket o la factura completa impresa.
 
 En **Cobrar**, elige **Una cantidad** e introduce lo que paga el comensal. Usa el mismo teclado si
-el lector del mostrador cobra menos de lo debido. En **Buscar cuenta o ticket**, también verás este
+el lector del mostrador cobra menos de lo debido. En **Buscar cuenta**, también verás este
 teclado si vuelves a abrir una cuenta de mesa impresa y pagada en parte o si pasas directamente a
 **Cobrar** en un pedido aparcado de mostrador sin pagar y eliges **Una cantidad**. Comprueba **Quedará por pagar**. Si el comensal quiere un documento por separado y ves
 **Pago parcial**, elige la opción que tiene al lado. Dice **Factura propia** si el cobro tiene datos
@@ -2131,7 +2147,7 @@ factura, **Cobrar** muestra **Pago parcial** seleccionado. Si el cliente quiere 
 o factura, elige la opción de al lado. Dice **Factura propia** si el cobro tiene datos de factura
 completa y **Ticket propio** si no los tiene. En **Una cantidad**, haz la elección antes de pulsar
 **Cobrar**. Si el documento no se puede imprimir ni enviar por correo, aparece en **Avisos** del panel:
-imprímelo allí desde **Pedidos**. También puedes abrirlo en **Buscar cuenta o ticket** para imprimirlo o
+imprímelo allí desde **Pedidos**. También puedes abrirlo en **Buscar cuenta** para imprimirlo o
 enviarlo por correo, si la pantalla lo ofrece.
 
 Para enviar un **Ticket propio**, elige **Enviar por correo** si aparece y escribe la dirección del cliente antes de cobrar. La dirección solo se usa para ese cobro.
@@ -2148,7 +2164,7 @@ a decir **Ticket propio**. La elección vale solo para ese pago; la
 cuenta conserva la suya. Con **Pago parcial**, el pago va en el ticket
 o la factura final de la cuenta.
 Para ver dónde se descontó un pago parcial, abre el ticket o la factura de ese pago en
-**Buscar cuenta o ticket**.
+**Buscar cuenta**.
 
 **Efectivo y cambio.** Elige **Efectivo** y toca lo que te ha entregado el cliente, **Exacto** o un
 importe redondo, o escríbelo en el teclado. Revisa **Cambio a devolver** y pulsa el botón que dice
@@ -2165,7 +2181,7 @@ conservar la selección anterior. En una cuenta ya presentada, **Efectivo** abre
 para toda la cuenta, y esa sola pulsación cobra el pago. **Atrás**, el botón Atrás del navegador o
 Esc te devuelven a **Cobrar** al momento y no cobran nada.
 
-En **Buscar cuenta o ticket**, abre la cuenta pendiente. Si ves **Cobrar**, púlsalo.
+En **Buscar cuenta**, abre la cuenta pendiente. Si ves **Cobrar**, púlsalo.
 Algunas cuentas se abren directamente en **Cobrar** o **Una cantidad**. Aquí no está disponible **Artículos**.
 Para repartir lo que queda, elige **Dividir a partes iguales** e indica cuántos comensales faltan
 por pagar, incluido este. Para cobrar otra cantidad, elige **Una cantidad**.
@@ -2200,7 +2216,7 @@ mensaje indica que se puede cobrar.
 Después de pulsar **Cobrar**, comprueba el importe en la pantalla de espera e indica al cliente en
 qué lector debe acercar o insertar la tarjeta. Si el lector rechaza la tarjeta, pulsa **Reintentar**.
 Si el lector o el servidor no responde, pulsa **Comprobar de nuevo** en el pago o en
-**Buscar cuenta o ticket**. La caja consulta el pago original sin volver a cobrar la tarjeta.
+**Buscar cuenta**. La caja consulta el pago original sin volver a cobrar la tarjeta.
 Si la tarjeta cubre todo lo que queda por pagar, **Efectivo** y **Otro datáfono** siguen en
 gris mientras esperas. Si un pago de 40 € aparece **Sin respuesta aún** en una cuenta de 120 €, puedes cobrar
 los otros 80 € con tarjeta, en efectivo o con otro datáfono. Si elegiste platos para una cuenta
@@ -2215,7 +2231,7 @@ por pagar, **Comprobar de nuevo** sustituye al botón **Tarjeta** del lector.
 en **Cobrar** o en **Mostrador**, puedes dejar el cobro pendiente y descontarlo de la cuenta.
 Si así cubres el total, **Pagado** muestra el cobro pendiente sin la marca de confirmación.
 **Comprobar de nuevo** sigue consultando el cobro original. Si después se rechaza la tarjeta,
-vuelve a abrir la cuenta en **Buscar cuenta o ticket**. El importe de la tarjeta incluye la
+vuelve a abrir la cuenta en **Buscar cuenta**. El importe de la tarjeta incluye la
 propina. Cobra solo lo que quede por pagar de la cuenta.
 
 También puedes aceptar otro pago en su lugar. Si el cliente paga en efectivo y la tarjeta sigue
@@ -2343,7 +2359,7 @@ cuando el dinero que la cuenta ya ha recibido cubre la comida.
 
 Úsalo cuando el cliente vaya a pagar la cuenta más tarde, fuera de Waitron. En un pedido de mostrador, abre **⋮** en la parte superior y elige **Aplazar el pago**.
 Si aún hay un pago sin confirmar en el pedido, el menú indica por qué no puedes aplazar el pago.
-Si **Buscar cuenta o ticket** abre **Cobrar** directamente para un pedido aparcado de mostrador en el móvil, elige **Aplazar el pago** allí.
+Si **Buscar cuenta** abre **Cobrar** directamente para un pedido aparcado de mostrador en el móvil, elige **Aplazar el pago** allí.
 En una cuenta de mesa, abre **Cobrar** y elige **Aplazar el pago** (donde se ofrezca **Toda la cuenta**, elígela
 antes). Comprueba la cuenta y el total, y confirma. Waitron emite la factura si aún no se ha emitido y cierra la cuenta
 definitivamente. No registra ningún otro pago de la cuenta, ni ahora ni después, y la cuenta muestra
@@ -2352,7 +2368,7 @@ Si la factura no se puede imprimir ni enviar por correo, aparece en **Avisos** d
 allí desde **Pedidos**.
 Si la cuenta ya tiene un pago, Waitron lo conserva, y el total que se muestra es lo que aún se debe.
 Una cuenta pendiente de pago, o una cuyos clientes se fueron sin pagar, también puedes abrirla en
-**Buscar cuenta o ticket** y elegir **Aplazar el pago** allí.
+**Buscar cuenta** y elegir **Aplazar el pago** allí.
 
 Para elegir una impresora de tickets antes de confirmar, pulsa el botón junto a **Aplazar el pago**.
 Si elegiste el correo en **Cobrar** o **Aplazar el pago**, Waitron envía el ticket al confirmar el aplazamiento.

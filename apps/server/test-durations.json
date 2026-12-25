@@ -1507,6 +1507,7 @@
   "src/till-api.zones-layout.test.ts": 4.1,
   "src/till-attendance-api.test.ts": 10.7,
   "src/till-backend.test.ts": 2,
+  "src/till-booking-api.test.ts": 6.3,
   "src/till-box-clock-api.test.ts": 6.1,
   "src/till-clock-api.test.ts": 5.4,
   "src/till-clock-attendance.test.ts": 4.2,

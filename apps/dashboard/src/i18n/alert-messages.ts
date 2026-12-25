@@ -1154,18 +1154,18 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES": `Han fallat les devolucions automàtiques de {count} pagaments amb targeta. Waitron no les tornarà a intentar. Fes les devolucions al tauler del proveïdor.${MORE_CA}`,
   },
   "invoice_correction.unfinished": {
-    en: `{moneyBack:money} was refunded to a customer over an hour ago, but that refund is not finished, so nothing has been issued for it. On a till, open Find a bill or receipt, tap the refunds strip at the top and choose it: refund the rest, or press Stop here or Finish. If none of these can be pressed, follow what it says, then press Check again there.${MORE_EN}`,
-    es: `Hace más de una hora se devolvieron {moneyBack:money} a un cliente, pero esa devolución no está terminada, así que no se ha emitido el documento de esa devolución. En una caja, abre Buscar cuenta o ticket, toca la franja de devoluciones de arriba y elígela: devuelve el resto, o pulsa Parar aquí o Terminar. Si no se puede pulsar ninguna de estas opciones, sigue lo que indica y pulsa allí Comprobar de nuevo.${MORE_ES}`,
-    "ca-ES": `Fa més d’una hora que s’han retornat {moneyBack:money} a un client, però la devolució encara no s’ha acabat i no se n’ha emès cap document. En una caixa, obre «Cerca un compte o tiquet», toca la franja de devolucions en curs de la part superior i tria la devolució. Retorna la resta o prem «Atura’t aquí» o «Acaba». Si no pots prémer cap d’aquestes opcions, segueix les indicacions i prem «Comprova-ho de nou» allà.${MORE_CA}`,
-    "ca-ES-valencia": `Fa més d’una hora que s’han retornat {moneyBack:money} a un client, però la devolució encara no s’ha acabat i no se n’ha emés cap document. En una caixa, obri «Busca un compte o tiquet», toca la franja de devolucions en curs de la part superior i tria la devolució. Retorna la resta o prem «Para ací» o «Acaba». Si no pots prémer cap d’estes opcions, seguix les indicacions i prem «Comprova-ho de nou» allí.${MORE_CA}`,
-    "gl-ES": `Hai máis dunha hora que se lle devolveron {moneyBack:money} a un cliente, pero a devolución segue sen rematar e aínda non se emitiu o seu documento. Nun punto de venda, abre «Busca unha conta ou tícket», toca a franxa de devolucións e escolle a devolución. Devolve o resto, ou preme «Para aquí» ou «Remata». Se ningunha destas opcións está dispoñible, segue o que se indica e preme alí «Comproba de novo».${MORE_GL}`,
+    en: `{moneyBack:money} was refunded to a customer over an hour ago, but that refund is not finished, so nothing has been issued for it. On a till, open Find a bill, tap the refunds strip at the top and choose it: refund the rest, or press Stop here or Finish. If none of these can be pressed, follow what it says, then press Check again there.${MORE_EN}`,
+    es: `Hace más de una hora se devolvieron {moneyBack:money} a un cliente, pero esa devolución no está terminada, así que no se ha emitido el documento de esa devolución. En una caja, abre Buscar cuenta, toca la franja de devoluciones de arriba y elígela: devuelve el resto, o pulsa Parar aquí o Terminar. Si no se puede pulsar ninguna de estas opciones, sigue lo que indica y pulsa allí Comprobar de nuevo.${MORE_ES}`,
+    "ca-ES": `Fa més d’una hora que s’han retornat {moneyBack:money} a un client, però la devolució encara no s’ha acabat i no se n’ha emès cap document. En una caixa, obre «Cerca un compte», toca la franja de devolucions en curs de la part superior i tria la devolució. Retorna la resta o prem «Atura’t aquí» o «Acaba». Si no pots prémer cap d’aquestes opcions, segueix les indicacions i prem «Comprova-ho de nou» allà.${MORE_CA}`,
+    "ca-ES-valencia": `Fa més d’una hora que s’han retornat {moneyBack:money} a un client, però la devolució encara no s’ha acabat i no se n’ha emés cap document. En una caixa, obri «Busca un compte», toca la franja de devolucions en curs de la part superior i tria la devolució. Retorna la resta o prem «Para ací» o «Acaba». Si no pots prémer cap d’estes opcions, seguix les indicacions i prem «Comprova-ho de nou» allí.${MORE_CA}`,
+    "gl-ES": `Hai máis dunha hora que se lle devolveron {moneyBack:money} a un cliente, pero a devolución segue sen rematar e aínda non se emitiu o seu documento. Nun punto de venda, abre «Busca unha conta», toca a franxa de devolucións e escolle a devolución. Devolve o resto, ou preme «Para aquí» ou «Remata». Se ningunha destas opcións está dispoñible, segue o que se indica e preme alí «Comproba de novo».${MORE_GL}`,
   },
   "invoice_correction.filing_refused": {
-    en: `{moneyBack:money} was refunded to a customer, but the document for it could not be issued. Do not refund it again. On a till, open Find a bill or receipt, tap the refunds strip at the top and choose it. If it offers Finish, press it. If not, follow what it says, then press Check again there.${MORE_EN}`,
-    es: `Se devolvieron {moneyBack:money} a un cliente, pero no se ha podido emitir el documento de esa devolución. No vuelvas a devolver el dinero. En una caja, abre Buscar cuenta o ticket, toca la franja de devoluciones de arriba y elígela. Si ofrece Terminar, púlsalo. Si no, sigue lo que indica y pulsa allí Comprobar de nuevo.${MORE_ES}`,
-    "ca-ES": `S’han retornat {moneyBack:money} a un client, però no se n’ha pogut emetre el document. No tornis a retornar els diners. En una caixa, obre «Cerca un compte o tiquet», toca la franja de devolucions en curs de la part superior i tria la devolució. Si apareix «Acaba», prem-lo. Si no, segueix les indicacions i prem «Comprova-ho de nou» allà.${MORE_CA}`,
-    "ca-ES-valencia": `S’han retornat {moneyBack:money} a un client, però no se n’ha pogut emetre el document. No tornes a retornar els diners. En una caixa, obri «Busca un compte o tiquet», toca la franja de devolucions en curs de la part superior i tria la devolució. Si apareix «Acaba», prem-lo. Si no, seguix les indicacions i prem «Comprova-ho de nou» allí.${MORE_CA}`,
-    "gl-ES": `Devolvéronse {moneyBack:money} a un cliente, pero non se puido emitir o documento. Non volvas devolver os cartos. Nun punto de venda, abre «Busca unha conta ou tícket», toca a franxa de devolucións e escolle a devolución. Se aparece «Remata», prémeo. Se non, segue o que se indica e preme alí «Comproba de novo».${MORE_GL}`,
+    en: `{moneyBack:money} was refunded to a customer, but the document for it could not be issued. Do not refund it again. On a till, open Find a bill, tap the refunds strip at the top and choose it. If it offers Finish, press it. If not, follow what it says, then press Check again there.${MORE_EN}`,
+    es: `Se devolvieron {moneyBack:money} a un cliente, pero no se ha podido emitir el documento de esa devolución. No vuelvas a devolver el dinero. En una caja, abre Buscar cuenta, toca la franja de devoluciones de arriba y elígela. Si ofrece Terminar, púlsalo. Si no, sigue lo que indica y pulsa allí Comprobar de nuevo.${MORE_ES}`,
+    "ca-ES": `S’han retornat {moneyBack:money} a un client, però no se n’ha pogut emetre el document. No tornis a retornar els diners. En una caixa, obre «Cerca un compte», toca la franja de devolucions en curs de la part superior i tria la devolució. Si apareix «Acaba», prem-lo. Si no, segueix les indicacions i prem «Comprova-ho de nou» allà.${MORE_CA}`,
+    "ca-ES-valencia": `S’han retornat {moneyBack:money} a un client, però no se n’ha pogut emetre el document. No tornes a retornar els diners. En una caixa, obri «Busca un compte», toca la franja de devolucions en curs de la part superior i tria la devolució. Si apareix «Acaba», prem-lo. Si no, seguix les indicacions i prem «Comprova-ho de nou» allí.${MORE_CA}`,
+    "gl-ES": `Devolvéronse {moneyBack:money} a un cliente, pero non se puido emitir o documento. Non volvas devolver os cartos. Nun punto de venda, abre «Busca unha conta», toca a franxa de devolucións e escolle a devolución. Se aparece «Remata», prémeo. Se non, segue o que se indica e preme alí «Comproba de novo».${MORE_GL}`,
   },
   "route.dish_not_sent": {
     en: "Dishes from paid order {orderNumber} could not be sent to a prep station: {dishes}. Dishes can be left without a destination if a station is closed without a replacement or no default station is active.",
@@ -1554,36 +1554,36 @@ export const ALERT_MESSAGES: Readonly<
     variants: {
       corrective: {
         mode: "replace",
-        en: "Invoice correction {invoice} is waiting for office printer “{printer}”, which is holding an earlier job. {hold:printer_hold} The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Find a bill or receipt on a till.",
-        es: "La corrección de factura {invoice} está esperando a la impresora de oficina «{printer}», que tiene retenido un trabajo anterior. {hold:printer_hold} Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta o ticket en un TPV.",
+        en: "Invoice correction {invoice} is waiting for office printer “{printer}”, which is holding an earlier job. {hold:printer_hold} The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Find a bill on a till.",
+        es: "La corrección de factura {invoice} está esperando a la impresora de oficina «{printer}», que tiene retenido un trabajo anterior. {hold:printer_hold} Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta en un TPV.",
         "ca-ES":
-          "La correcció de factura {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per donar al client la factura impresa a la impressora de tiquets, obre-la a «Busca un compte o tiquet» en una caixa.",
+          "La correcció de factura {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per donar al client la factura impresa a la impressora de tiquets, obre-la a «Cerca un compte» en una caixa.",
         "ca-ES-valencia":
-          "La correcció de factura {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per a donar al client la factura impresa a la impressora de tiquets, obri-la en «Busca un compte o tiquet» en una caixa.",
+          "La correcció de factura {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per a donar al client la factura impresa a la impressora de tiquets, obri-la en «Busca un compte» en una caixa.",
         "gl-ES":
-          "A factura rectificativa {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, ábrea en «Busca unha conta ou tícket» nun punto de venda.",
+          "A factura rectificativa {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, ábrea en «Busca unha conta» nun punto de venda.",
       },
       replacement: {
         mode: "replace",
-        en: "Replacement invoice correction {invoice} is waiting for office printer “{printer}”, which is holding an earlier job. {hold:printer_hold} The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Find a bill or receipt on a till.",
-        es: "La corrección de factura por sustitución {invoice} está esperando a la impresora de oficina «{printer}», que tiene retenido un trabajo anterior. {hold:printer_hold} Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta o ticket en un TPV.",
+        en: "Replacement invoice correction {invoice} is waiting for office printer “{printer}”, which is holding an earlier job. {hold:printer_hold} The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Find a bill on a till.",
+        es: "La corrección de factura por sustitución {invoice} está esperando a la impresora de oficina «{printer}», que tiene retenido un trabajo anterior. {hold:printer_hold} Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta en un TPV.",
         "ca-ES":
-          "La correcció de factura per substitució {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per donar al client la factura impresa a la impressora de tiquets, obre-la a «Busca un compte o tiquet» en una caixa.",
+          "La correcció de factura per substitució {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per donar al client la factura impresa a la impressora de tiquets, obre-la a «Cerca un compte» en una caixa.",
         "ca-ES-valencia":
-          "La correcció de factura per substitució {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per a donar al client la factura impresa a la impressora de tiquets, obri-la en «Busca un compte o tiquet» en una caixa.",
+          "La correcció de factura per substitució {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per a donar al client la factura impresa a la impressora de tiquets, obri-la en «Busca un compte» en una caixa.",
         "gl-ES":
-          "A factura rectificativa por substitución {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, ábrea en «Busca unha conta ou tícket» nun punto de venda.",
+          "A factura rectificativa por substitución {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, ábrea en «Busca unha conta» nun punto de venda.",
       },
       cancellation: {
         mode: "replace",
-        en: "Cancellation invoice {invoice} is waiting for office printer “{printer}”, which is holding an earlier job. {hold:printer_hold} The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Find a bill or receipt on a till.",
-        es: "La factura de anulación {invoice} está esperando a la impresora de oficina «{printer}», que tiene retenido un trabajo anterior. {hold:printer_hold} Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta o ticket en un TPV.",
+        en: "Cancellation invoice {invoice} is waiting for office printer “{printer}”, which is holding an earlier job. {hold:printer_hold} The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Find a bill on a till.",
+        es: "La factura de anulación {invoice} está esperando a la impresora de oficina «{printer}», que tiene retenido un trabajo anterior. {hold:printer_hold} Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta en un TPV.",
         "ca-ES":
-          "La factura d’anul·lació {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per donar al client la factura impresa a la impressora de tiquets, obre-la a «Busca un compte o tiquet» en una caixa.",
+          "La factura d’anul·lació {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per donar al client la factura impresa a la impressora de tiquets, obre-la a «Cerca un compte» en una caixa.",
         "ca-ES-valencia":
-          "La factura d’anul·lació {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per a donar al client la factura impresa a la impressora de tiquets, obri-la en «Busca un compte o tiquet» en una caixa.",
+          "La factura d’anul·lació {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per a donar al client la factura impresa a la impressora de tiquets, obri-la en «Busca un compte» en una caixa.",
         "gl-ES":
-          "A factura de anulación {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, ábrea en «Busca unha conta ou tícket» nun punto de venda.",
+          "A factura de anulación {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, ábrea en «Busca unha conta» nun punto de venda.",
       },
     },
   },
@@ -2343,17 +2343,17 @@ export const OVERPAID_RECEIPTS = {
 };
 
 export const SETTLE_OVERPAID = {
-  en: "Settle them in Find a bill or receipt on a till.",
-  es: "Resuélvelas en Buscar cuenta o ticket en una caja.",
-  "ca-ES": "Resol-los a «Cerca un compte o tiquet» en una caixa.",
-  "ca-ES-valencia": "Resol-los a «Busca un compte o tiquet» en una caixa.",
-  "gl-ES": "Resólveas en «Busca unha conta ou tícket» nun punto de venda.",
+  en: "Settle them in Find a bill on a till.",
+  es: "Resuélvelas en Buscar cuenta en una caja.",
+  "ca-ES": "Resol-los a «Cerca un compte» en una caixa.",
+  "ca-ES-valencia": "Resol-los a «Busca un compte» en una caixa.",
+  "gl-ES": "Resólveas en «Busca unha conta» nun punto de venda.",
   one: {
     param: "count",
-    en: "Settle it in Find a bill or receipt on a till.",
-    es: "Resuélvela en Buscar cuenta o ticket en una caja.",
-    "ca-ES": "Resol-lo a «Cerca un compte o tiquet» en una caixa.",
-    "ca-ES-valencia": "Resol-lo a «Busca un compte o tiquet» en una caixa.",
-    "gl-ES": "Resólvea en «Busca unha conta ou tícket» nun punto de venda.",
+    en: "Settle it in Find a bill on a till.",
+    es: "Resuélvela en Buscar cuenta en una caja.",
+    "ca-ES": "Resol-lo a «Cerca un compte» en una caixa.",
+    "ca-ES-valencia": "Resol-lo a «Busca un compte» en una caixa.",
+    "gl-ES": "Resólvea en «Busca unha conta» nun punto de venda.",
   },
 };

@@ -26,6 +26,8 @@ export interface TillInfo {
   cloudEmergency?: TillCloudEmergency;
   locale: string;
   clockingAvailable: boolean;
+  /** Absent while no enabled module takes bookings. */
+  takesBookings?: true;
   onboardingIntent?: "demo" | "prepare" | "live";
   /** The receipt locale is independent of the UI {@link locale}. */
   invoiceLocale: string;

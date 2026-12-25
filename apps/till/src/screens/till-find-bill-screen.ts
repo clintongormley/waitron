@@ -30,6 +30,7 @@ import type {
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { failedTillRead, type FailedReadView } from "../state/first-read.js";
+import { findBillName } from "../state/find-bill-name.js";
 import { firstReadNoticeStyles, firstReadNotice } from "../widgets/first-read-notice.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
@@ -725,7 +726,7 @@ export class TillFindBillScreen extends LitElement {
   #header() {
     return html`<div slot="header">
       <wt-top-bar
-        .heading=${t("find_bill.open")}
+        .heading=${findBillName()}
         .subtitle=${this.#subtitle()}
         .backLabel=${t("action.back")}
         @wt-back=${() => {
@@ -846,7 +847,7 @@ export class TillFindBillScreen extends LitElement {
     ${this.#list(options.timeZone)}`;
   }
   override render() {
-    return html`<wt-full-screen-panel .bodyLabel=${t("find_bill.open")}>
+    return html`<wt-full-screen-panel .bodyLabel=${findBillName()}>
         ${this.#header()} ${this.#body()}
       </wt-full-screen-panel>
       ${localRefusals(

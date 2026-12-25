@@ -138,7 +138,7 @@ no crea cap lloc web de comandes.
 
 Si tornes a demanar el tiquet original, es manté la mateixa feina d’impressió. Per imprimir un
 altre full quan haja acabat, obri **Imprimix o reimprimix**, tria una impressora per a **Tiquet**
-i prem **Imprimix una còpia a {printer}**. Si obres el tiquet a **Busca un compte o tiquet**,
+i prem **Imprimix una còpia a {printer}**. Si obres el tiquet a **Busca un compte**,
 tria **Torna a imprimir**, tria la impressora i prem **Imprimix a {printer}**. La còpia conserva
 el número de factura i porta la marca de duplicat.
 

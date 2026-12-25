@@ -913,7 +913,7 @@ it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
       "help.deferred_close": deferred,
       "help.give_money_back": refund,
     });
-    expect(refund).toContain(`«${tillText("find_bill.open", locale)}»`);
+    expect(refund).toContain(`«${tillText("find_bill.title", locale)}»`);
     expect(refund).toContain(`«${tillText("find_page.refund", locale)}»`);
   },
 );

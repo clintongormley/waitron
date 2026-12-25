@@ -1,8 +1,9 @@
 import { chooseRoom, navigate } from "../test/floor-navigation.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { applyTokens, type WtFloorMap } from "@waitron/ui";
+import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import {
   api as apiStub,
@@ -836,6 +837,46 @@ it("opens Find a bill from Bills on All zones", async () => {
     expect(el.shadowRoot!.querySelector("till-find-bill-screen")).not.toBeNull(),
   );
 });
+
+it.each([
+  [true, "Find a bill or booking", "Find a bill or booking"],
+  [undefined, "Find a bill or receipt", "Find a bill"],
+])(
+  "names the search in Bills, in More and over its page (Bookings on: %s)",
+  async (on, name, field) => {
+    const el = await venue(390, 844, free, {
+      api: {
+        getTill: vi.fn(async () => ({ ...till, formFactor: "pos", takesBookings: on })),
+      },
+    });
+    await toFloor(el);
+    await navigate(el, "Bills");
+    const search = await vi.waitFor(() => {
+      const found = floor(el)!.shadowRoot!.querySelector("[data-find-bill]");
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    const input = search.querySelector("wt-input")!;
+    expect([search.getAttribute("aria-label"), input.label, input.placeholder]).toEqual(
+      Array(3).fill(field),
+    );
+    const more =
+      shell(el).shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
+        '[data-test="more-menu"]',
+      )!;
+    await userEvent.click(more.shadowRoot!.querySelector("button")!);
+    await slidIn(actionSheetPart(more.shadowRoot!));
+    await userEvent.click(page.elementLocator(more).getByRole("button", { name, exact: true }));
+    const screen = await vi.waitFor(() => {
+      const found = el.shadowRoot!.querySelector("till-find-bill-screen");
+      expect(found).not.toBeNull();
+      return found!;
+    });
+    await screen.updateComplete;
+    expect(screen.shadowRoot!.querySelector("wt-top-bar")!.heading).toBe(name);
+    expect(screen.shadowRoot!.querySelector("wt-full-screen-panel")!.bodyLabel).toBe(name);
+  },
+);
 
 it("opens a placed order from Bills through Counter's sent order read", async () => {
   const sent = {

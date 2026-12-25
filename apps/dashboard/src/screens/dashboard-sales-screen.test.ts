@@ -676,7 +676,7 @@ describe("dashboard-sales-screen", () => {
     const { el } = await mountWidget<SalesScreen>("dashboard-sales-screen", { api });
     await flush(el);
     expect(el.shadowRoot!.querySelector("wt-banner[tone=warning]")?.textContent?.trim()).toBe(
-      "2 bills were overpaid and are not settled yet. Settle them in Find a bill or receipt on a till.",
+      "2 bills were overpaid and are not settled yet. Settle them in Find a bill on a till.",
     );
   });
 

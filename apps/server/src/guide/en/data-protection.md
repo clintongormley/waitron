@@ -352,7 +352,7 @@ details, and Waitron can email them the invoice.
   keeps every receipt and ticket it sends to a receipt or station printer and deletes none of them,
   so the customer's details on an invoice printed at the till stay in the database too. An A4
   invoice is made again each time it is printed, and that printed copy is not kept.
-- Security: as for every entry. In **Find a bill or receipt**, the address is visible on tills with permission
+- Security: as for every entry. In **Find a bill**, the address is visible on tills with permission
   to print receipts. In **Orders**, it is visible to staff with permission to email invoices. Look
   after printed copies.
 
@@ -413,7 +413,7 @@ to the station. They record the details so the station can prepare food safely.
   code and the payment provider's references. When the provider reports them, the card type, last
   four digits, how it was presented and the authorisation code print on the sale's receipts and
   invoices, the emailed PDF included, and on the card slip. The till shows them too when staff open
-  the sale in **Find a bill or receipt**.
+  the sale in **Find a bill**.
 - Who receives it: the card payment provider you chose. Its reader reads the card itself; Waitron
   sends the provider the amount and its own references for the order, and no customer details.
   Your email provider, for each invoice you email.
@@ -515,7 +515,7 @@ what the dashboard can show you.
   `sign-in.json` file lists the person's sign-ins on each device, from when to when, and their
   dashboard sign-ins. See [Download another person's data](staff.md#person-data).
 - On **Orders**, **View details** lists the receipt copies printed from **Orders** or from the
-  till's **Find a bill or receipt**, with who printed each. For a full invoice it also lists each time the
+  till's **Find a bill**, with who printed each. For a full invoice it also lists each time the
   invoice was printed or emailed, with who asked for it when someone did, and who downloaded its
   PDF. If you have permission to email invoices, you can see the address for each email attempt.
 - No screen shows who opened the cash drawer. Recent openings are among the jobs in **Print queue**,

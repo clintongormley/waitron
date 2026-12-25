@@ -354,7 +354,7 @@ dades i Waitron li pot enviar la factura per correu electrònic.
   Conserva tots els tiquets que envia a impressores de tiquets o d’estació i no n’esborra cap. Les
   dades del client d’una factura impresa a la caixa també queden a la base de dades. La factura A4
   es torna a generar cada vegada que s’imprimeix i no se’n conserva la còpia impresa.
-- Seguretat — les mesures comunes a totes les entrades. A **Cerca un compte o tiquet**, l’adreça es
+- Seguretat — les mesures comunes a totes les entrades. A **Cerca un compte**, l’adreça es
   veu a les caixes amb permís per imprimir tiquets. A **Comandes**, la veu el personal amb permís
   per enviar factures per correu. Protegeix les còpies en paper.
 
@@ -422,7 +422,7 @@ pagament.
   referències del proveïdor de pagaments. Si el proveïdor els comunica, el tipus, els quatre últims
   dígits, la forma de presentació i el codi s’imprimeixen als tiquets i factures de la venda, inclòs
   el PDF enviat per correu, i al comprovant de targeta. La caixa també els mostra en obrir la venda
-  a **Cerca un compte o tiquet**.
+  a **Cerca un compte**.
 - Destinataris — el proveïdor de pagaments que has triat. El seu lector llegeix la targeta. Waitron
   li envia l’import i les referències pròpies de la comanda, sense dades del client. El proveïdor de
   correu intervé en cada factura que envies per correu.
@@ -534,7 +534,7 @@ Al tauler pots consultar la informació següent.
   inicis de sessió al tauler. Consulta [Descarrega les dades d’una altra
   persona](staff.md#person-data).
 - A **Comandes**, **Mostra els detalls** enumera les còpies de tiquets impreses des de **Comandes**
-  o des de **Cerca un compte o tiquet** a la caixa i qui les ha imprès. Per a una factura completa
+  o des de **Cerca un compte** a la caixa i qui les ha imprès. Per a una factura completa
   també hi consta cada impressió o enviament per correu, qui ho ha demanat si ho ha fet algú i qui
   n’ha descarregat el PDF. Amb permís per enviar factures per correu pots veure l’adreça de cada
   intent.

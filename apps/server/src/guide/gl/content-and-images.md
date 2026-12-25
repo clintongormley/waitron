@@ -142,7 +142,7 @@ Por si sós non crean unha web de pedidos.
 Se volves pedir o tícket orixinal, mantense o mesmo traballo de impresión. Para imprimir outra
 folla cando ese traballo remate, abre **Imprime ou reimprime**, escolle unha impresora para
 **Tícket** e preme **Imprime unha copia en {printer}**. Se abriches o tícket en
-**Busca unha conta ou tícket**, escolle **Imprime de novo**, escolle unha impresora e preme
+**Busca unha conta**, escolle **Imprime de novo**, escolle unha impresora e preme
 **Imprime en {printer}**. A copia leva o mesmo número de factura e unha marca de duplicado.
 
 O idioma principal tamén determina os encabezamentos e os avisos dos tíckets novos das estacións

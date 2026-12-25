@@ -209,13 +209,13 @@ Se non cambias esas opcións, Waitron solicita a impresión ao saír de **Pagado
 Se o estado da entrega é unha ligazón, tócaa para comprobar a entrega, tentalo de novo,
 escoller outra impresora ou enviar o documento por correo electrónico se tes esa opción.
 Para obter unha copia dun tícket impreso,
-ábreo en **Busca unha conta ou tícket** e escolle **Imprime de novo**. Se queda outra conta por
+ábreo en **Busca unha conta** e escolle **Imprime de novo**. Se queda outra conta por
 cobrar, preme **Cobra** co nome desa conta ou volve á mesa.
 
 Se non hai impresora asignada, **Pagado** indícao. Abre a ligazón da entrega para enviar o tícket por correo se está dispoñible. Se non se imprime nin se envía, aparece en **Avisos** do panel de control.
 
 Antes de cobrar, podes escoller **Usa unha factura completa**. Despois de cobrar, abre o tícket
-desde **⋮** → **Factura completa** na conta pagada ou desde **Busca unha conta ou tícket**.
+desde **⋮** → **Factura completa** na conta pagada ou desde **Busca unha conta**.
 Se ao modificar a conta queda todo pagado, ábrese **Documento para o cliente**. Escolle
 **Tícket** ou **Factura completa** na parte superior da xanela.
 
@@ -242,7 +242,7 @@ Se o dispositivo non ten impresora de tíckets, escolle unha ou envía o correo 
 Se non o fas, o tícket figura como non entregado no panel de control. Se o dispositivo pasa a ter
 impresora nun prazo dun día, o tícket imprímese salvo que xa o imprimises desde **Pedidos**.
 Pecha a mesa á parte. Se o cliente xa ten o tícket, imprime unha copia só se cha pide.
-Para obter o documento máis tarde, abre a venda en **Busca unha conta ou tícket** e escolle
+Para obter o documento máis tarde, abre a venda en **Busca unha conta** e escolle
 **Imprime de novo**.
 
 ## Comprobar un pagamento con tarxeta antes de cancelar {#cancel-pending-card}
@@ -262,7 +262,7 @@ Emites a factura ao cobrar toda a conta da mesa ou ao imprimila con **Imprime a 
 Se escolles **Pecha sen cobrar**, tamén se emite a factura e o importe queda pendente de pagamento.
 Se a conta segue aberta, ao rematar a xornada Waitron agarda a que se resolvan os pagamentos pendentes antes de emitir a factura. Tamén agarda a que se envíen os pratos en espera, agás se a conta está pagada xusto polo seu importe.
 
-Se xa enviaches un pedido do Mostrador, ábreo en **Busca unha conta ou tícket**. Se podes tomar pedidos
+Se xa enviaches un pedido do Mostrador, ábreo en **Busca unha conta**. Se podes tomar pedidos
 e aínda non se emitiu o tícket, escolle **Cobra** → **Conta enteira** → **Usa unha factura completa**.
 
 Na mesa, abre **Factura completa** desde **⋮** na parte superior do pedido. Tamén podes escoller
@@ -271,15 +271,15 @@ Na mesa, abre **Factura completa** desde **⋮** na parte superior do pedido. Ta
 pregúntache antes de cambiar o cliente dunha factura completa.
 
 Se a mesa segue aberta, escolle a conta pagada e preme **⋮** → **Factura completa** para abrir
-o tícket. Tamén podes abrilo en **Busca unha conta ou tícket**. No tícket, escolle **Convérteo en
+o tícket. Tamén podes abrilo en **Busca unha conta**. No tícket, escolle **Convérteo en
 factura completa**. Introduce os datos do cliente, escolle como enviar a factura en **Envía a
 factura** e preme de novo **Convérteo en factura completa**. Waitron emite un abono polo
 tícket, emite no seu lugar a factura completa e ábrea. Se algún dos dous non se pode imprimir nin
 enviar por correo, aparece en **Avisos** do panel de control. Se Waitron non enviou ningún nin a unha
-impresora nin por correo, imprime ou envía por correo a factura completa máis tarde desde **Busca unha conta ou tícket** e o abono envíase con ela. Se despois fas unha devolución, aplícase
+impresora nin por correo, imprime ou envía por correo a factura completa máis tarde desde **Busca unha conta** e o abono envíase con ela. Se despois fas unha devolución, aplícase
 á factura completa.
 
-Para cambiar o cliente dunha factura completa, ábrea en **Busca unha conta ou tícket** e escolle
+Para cambiar o cliente dunha factura completa, ábrea en **Busca unha conta** e escolle
 **Cambia o cliente**. Verás os datos do cliente. Corríxeos e escolle **Emite a factura actualizada**.
 Waitron emite unha corrección da factura cos novos datos e mantén os importes.
 
@@ -295,7 +295,7 @@ e cobras a conta como de costume. Tamén podes cambiar o cliente dunha factura c
 
 Tamén podes converter en factura completa unha conta impresa aínda sen pagar ou unha conta da que
 marcharon os clientes sen pagar. Escolle **Usa unha factura completa** en **Cobra** ou na xanela
-que se abre para esa conta en **Busca unha conta ou tícket**. Logo escolle **Convérteo en factura
+que se abre para esa conta en **Busca unha conta**. Logo escolle **Convérteo en factura
 completa**. Cobra a conta como de costume.
 
 Gardaches unha factura completa por erro? Volve abrir **Factura completa** e escolle **Usa un
@@ -368,10 +368,12 @@ durante a configuración.
 Se **Local** perde a conexión co servidor, escolle **Téntao de novo** para volver cargar os
 axustes afectados.
 
-## Buscar unha conta ou un tícket {#find-a-bill}
+## Buscar unha conta {#find-a-bill}
 
-En **Máis** (☰), abre **Busca unha conta ou tícket**. Verás as vendas rematadas, das máis recentes
-ás máis antigas. Ao abrir a lista ves as de hoxe.
+En **Máis** (☰), abre **Busca unha conta**. Con [Reservas activado](modules.md#bookings-state), o punto de
+venda chámalle **Busca unha conta ou reserva** e, con Reservas desactivado, **Busca unha conta ou tícket**.
+
+Verás as vendas rematadas, das máis recentes ás máis antigas. Ao abrir a lista ves as de hoxe.
 
 No campo de busca da parte superior podes escribir o nome, o teléfono ou o
 correo dun cliente, unha mesa, un número de pedido, de tícket ou de factura, os catro últimos díxitos dunha
@@ -420,9 +422,23 @@ cun pagamento, marca que o cliente non se presentou ou devolve o pagamento
 ([Rexistrar o pagamento dunha reserva](modules.md#booking-payment-record)). Se unha corrección de
 factura non se enviou por correo, ábrea e escolle **Envía por correo electrónico**.
 
+## Buscar, cambiar ou cancelar unha reserva {#find-booking}
+
+Cando un cliente chame por unha reserva, abre **Busca unha conta** e escribe o seu nome ou o teléfono.
+As reservas de hoxe en diante saen as primeiras, baixo **Próximas** se a busca atopa tamén visitas
+anteriores. Preme a reserva para ver os seus datos.
+
+Escolle **Cambia a reserva** para cambiar os comensais, a data, a hora ou a mesa e despois **Garda**.
+Escolle **Cancela a reserva** para cancelala no momento. Se non tes **Xestiona reservas**, o punto de
+venda pide o PIN de alguén que teña ese permiso.
+
+Se **Cancela a reserva** está en gris, a reserva ten un pagamento pendente de usar. Cancélaa no panel de
+control, en **Reservas**, onde un responsable tamén pode decidir que facer cos cartos
+([Rexistra o pagamento dunha reserva](modules.md#booking-payment-record)).
+
 ## Escoller un documento e unha impresora {#invoice-printer}
 
-Abre unha venda en **Busca unha conta ou tícket** para ver o tícket tal e como sae en papel de
+Abre unha venda en **Busca unha conta** para ver o tícket tal e como sae en papel de
 80 mm. Veralo no idioma en que se emitiu. Para obtelo en papel, escolle **Imprime de novo**.
 Na ficha que se abre, escolle unha **Impresora**. Primeiro aparecen as impresoras A4 e logo as
 de tíckets. Entre estas, a primeira é a deste dispositivo se está acesa. As demais que podes
@@ -436,8 +452,7 @@ segue a ser a mesma. Se aínda non se imprimiu o orixinal, imprímese agora. Se 
 sae unha copia. O tícket orixinal dunha conta só se imprime na impresora de tíckets deste
 dispositivo. As dúas versións da factura completa conservan os datos rexistrados do cliente.
 
-Se hai dúbidas de se xa se imprimiu unha factura completa vinculada a unha conta, ábrea en **Busca unha conta
-ou tícket** e comproba primeiro a impresora de oficina que se indica. Se a factura non saíu,
+Se hai dúbidas de se xa se imprimiu unha factura completa vinculada a unha conta, ábrea en **Busca unha conta** e comproba primeiro a impresora de oficina que se indica. Se a factura non saíu,
 escolle **Volve imprimir**. Na xanela verás o que sucede a continuación. Para enviala a outra
 impresora, escolle **Impresora de facturas**.
 
@@ -457,7 +472,7 @@ idiomas para a copia, tes que escoller un. Se cancelas, cambias de documento ou 
 premes **Atrás**, non se imprime nada.
 
 Para imprimir unha factura completa antiga sen conta, unha corrección de factura ou unha factura
-de anulación, ábrea en **Busca unha conta ou tícket** e escolle **Imprime de novo**. Escolle unha
+de anulación, ábrea en **Busca unha conta** e escolle **Imprime de novo**. Escolle unha
 impresora A4 para o formato de factura ou, unha vez rematada a impresión do orixinal, unha de
 tíckets para unha copia compacta.
 
@@ -479,7 +494,7 @@ dúbidas sobre se saíu a factura, comproba a impresora antes de volver enviala.
 No aviso de entrega dunha factura completa, escolle **Vai a Pedidos** para abrila. Os demais
 avisos de facturas non teñen botón, nin tampouco o dunha factura completa feita a partir dun
 tícket ou emitida con **Emite a factura nova**. Se un indica que a factura non chegou ao cliente, ábrea
-en **Busca unha conta ou tícket** nun punto de venda para imprimila ou enviala por correo electrónico.
+en **Busca unha conta** nun punto de venda para imprimila ou enviala por correo electrónico.
 
 Tamén recibes un aviso se fallou o envío dun tícket por correo ou pode que non chegase, se non
 había impresora para el, se a impresora non puido imprimir o
@@ -495,7 +510,7 @@ volves activala. Tamén podes escoller **Imprime noutra impresora** na
 [Cola de impresión](printers.md#print-queue).
 
 Os avisos de corrección dun tícket, de corrección dun tícket substitutivo, de tícket de anulación
-ou de abono dun tícket non teñen botón. Abre o documento en **Busca unha conta ou tícket**
+ou de abono dun tícket non teñen botón. Abre o documento en **Busca unha conta**
 nun punto de venda para imprimilo ou envialo por correo. Cada aviso desaparece cando o documento se imprime
 ou se envía por correo ou, se agardaba por unha impresora desactivada, cando volves activala ou o envías a outra desde a
 Cola de impresión.
@@ -650,9 +665,9 @@ conta. Se abriches o xustificante desde **Cobra**, a parte dun comensal, a revis
 **Queres cobrar outro?**, unha confirmación de **Efectivo**, a pantalla **Pagado** dun comensal ou
 **Cobra o seguinte**, usa **Atrás**, o botón de retroceso do navegador ou Escape para volver a
 esa pantalla coas túas eleccións. Se o abriches desde unha confirmación de pagamento de Mostrador
-en **Busca unha conta ou tícket**, eses mesmos controis devólvente á confirmación.
+en **Busca unha conta**, eses mesmos controis devólvente á confirmación.
 
-Unha vez facturada a conta, podes abrir a devolución en **Busca unha conta ou tícket**. Escolle
+Unha vez facturada a conta, podes abrir a devolución en **Busca unha conta**. Escolle
 **Imprime** para obter a primeira copia. Durante sete días podes volver imprimila desde a
 **Cola de impresión** do panel de control.
 
@@ -770,7 +785,7 @@ este dispositivo non admite, a xanela indica **Este dispositivo non pode devolve
 Ao pechar a mesa, Waitron retira os pratos que escolliches devolver de cada conta pagada. Se o último
 tícket se enviou por correo e non se imprimiu, e o servidor pode enviar correos, envía o tícket
 rectificativo por correo; se non, imprímeo. Se non pode saír de ningunha das dúas formas, aparece en
-**Avisos** do panel de control ata que se imprime ou se envía desde a xanela **Devolución** ou **Documento para o cliente**, ou desde **Busca unha conta ou tícket**.
+**Avisos** do panel de control ata que se imprime ou se envía desde a xanela **Devolución** ou **Documento para o cliente**, ou desde **Busca unha conta**.
 En **Devolución**, escolle unha conta cun importe pagado de máis para devolver a diferenza.
 Se só hai unha, a xanela de devolución ábrese directamente.
 Se parte da diferenza está nun pagamento co seu propio tícket ou factura, só a podes devolver.
@@ -785,7 +800,7 @@ estación e, se era a última conta da mesa, a mesa péchase soa. Abre o primeir
 mostrador activo do departamento da venda. Busca **Mostrador** no pase. En **Mostrador**, atoparás
 o pedido en **En preparación** mentres a cociña o prepara. Cando estea listo, pasa a **Listos para
 entregar**. Escolle **Entregado** cando o recollan os clientes. Desde o punto de venda da mesa segues tendo
-o tícket en **Busca unha conta ou tícket**. Se o departamento non ten ningún mostrador activo,
+o tícket en **Busca unha conta**. Se o departamento non ten ningún mostrador activo,
 usa **Entrega** no pedido en **Estacións**.
 
 Unha vez enviados os pratos, abre o mostrador ao que moviches a conta impresa da mesa. Toca
@@ -793,7 +808,7 @@ Unha vez enviados os pratos, abre o mostrador ao que moviches a conta impresa da
 onde se paga antes e se usan números de recollida, o punto de venda imprime un resgardo co número se o
 cliente paga todo o que queda mentres se prepara a comida. Se paga desde **Listos para entregar**,
 queda coa factura que xa ten. Se na conta impresa quedan pratos á espera do pagamento nunha mesa
-onde se paga antes, ábrea en **Busca unha conta ou tícket** nun punto de venda que poida cobrar na zona
+onde se paga antes, ábrea en **Busca unha conta** nun punto de venda que poida cobrar na zona
 desa mesa. Ao cobrar, envíanse os pratos en espera.
 
 ## Devolver diñeiro desde un tícket {#give-money-back}
@@ -867,25 +882,23 @@ nin **Envía de novo** devolven dúas veces o mesmo diñeiro.
 Unha corrección de factura ou unha factura de anulación envíase automaticamente ao presentala.
 A xanela indica o destino. Para enviala a outra impresora ou a outro enderezo de correo, escolle
 **Cambia** antes de devolver o diñeiro. Se a compañía da tarxeta responde máis tarde, por si soa
-ou cando escolles **Comproba de novo**, ou se rematas a devolución en **Busca unha conta ou
-tícket**, mantense o destino que escolliches ao devolver o diñeiro. Se para entón a impresora ou
+ou cando escolles **Comproba de novo**, ou se rematas a devolución en **Busca unha conta**, mantense o destino que escolliches ao devolver o diñeiro. Se para entón a impresora ou
 o correo xa non están dispoñibles, non se envía nada e a factura figura como non entregada no panel
-de control. Ábrea en **Busca unha conta ou tícket** para imprimila ou enviala por correo.
+de control. Ábrea en **Busca unha conta** para imprimila ou enviala por correo.
 
 Cando a compañía da tarxeta responde por si soa, se o servidor pode enviar correo, a corrección
 do tícket ou o tícket de anulación envíase ao enderezo ao que se enviou o tícket en lugar de
 imprimirse. Entrégalle ao cliente o que se imprima. Se unha corrección de tícket, unha corrección
 de factura, un tícket de anulación ou unha factura de anulación non se imprime automaticamente,
-podes imprimilo desde **Busca unha conta ou tícket**.
+podes imprimilo desde **Busca unha conta**.
 Se o punto de venda non ten ningunha impresora de tíckets que poida usar, unha corrección de tícket ou un
 tícket de anulación envíase ao enderezo de correo ao que se enviou o tícket, se o servidor pode enviar correo. Se non pode saír de ningunha das
-dúas formas, aparece en **Avisos** do panel de control ata que se imprime ou se envía por correo desde **Busca unha conta ou
-tícket**.
+dúas formas, aparece en **Avisos** do panel de control ata que se imprime ou se envía por correo desde **Busca unha conta**.
 
 Se pechas a xanela antes de devolver todo o diñeiro, toca a franxa de devolucións na parte superior
-de **Busca unha conta ou tícket** e busca aí o tícket. Se non está, a devolución queda pendente
+de **Busca unha conta** e busca aí o tícket. Se non está, a devolución queda pendente
 neste dispositivo. Volve abrir **Devolución** no tícket para continuar. Se está na lista, escólleo
-en **Busca unha conta ou tícket** para continuar.
+en **Busca unha conta** para continuar.
 
 - Escolle **Efectivo** ou unha tarxeta e preme **Devolve** polo importe indicado. Se quedan cartos por devolver, escolle como devolver o resto.
 - **Remata** rexistra o que se devolveu. Se tes esta opción cando non se pode rexistrar a
@@ -1425,20 +1438,19 @@ Se rexistras pratos servidos como impagados nunha conta que aínda non tiña tí
 imprímese neste dispositivo. Se o dispositivo non pode imprimir tíckets, sae pola
 [impresora de tíckets do departamento](printers.md#venue-printers). Se é unha factura completa, envíase polo medio escollido. Se non se
 pode imprimir ou enviar, verala en **Avisos** do panel de control. Imprímea desde **Pedidos**.
-Cando volvan pagar, abre a conta na franxa de contas da parte superior de **Busca unha conta ou
-tícket** e cobra alí o resto. A mesa segue aberta mentres quede outra conta por pechar ou comida
+Cando volvan pagar, abre a conta na franxa de contas da parte superior de **Busca unha conta** e cobra alí o resto. A mesa segue aberta mentres quede outra conta por pechar ou comida
 pagada por servir. Serve o que falte e escolle **Pecha a mesa** cando rematen todos.
 
 Se volven para repartir a conta ou a rexistraches por erro, reábrea. Se a mesa segue aberta,
 abre **⋮** e escolle **Reabre a conta** nesa conta. Se xa pechaches a mesa, abre a conta en
-**Busca unha conta ou tícket**, escolle **Reabre a conta** e en **Reabre en** escolle **O mostrador**
+**Busca unha conta**, escolle **Reabre a conta** e en **Reabre en** escolle **O mostrador**
 ou unha mesa libre ou ocupada. A conta reábrese alí. No Mostrador ábrese como pedido de Mostrador
 e cóbrase coma calquera outro.
 
 Se ao rematar o día de actividade queda aberta unha conta de mesa, emítese o tícket e sae pola
 [impresora de tíckets do departamento](printers.md#venue-printers). Se non se imprime, veralo en **Avisos** do panel de control. Imprímeo desde **Pedidos**.
 Cobra con **Cobra** ou rexistra a conta como impagada con **Pecha sen cobrar**. Ao rematar o día de actividade, un pedido de Mostrador pagado por completo tamén recibe o seu tícket.
-Se o cliente quere un tícket ao pagar e xa se imprimiu, ábreo en **Busca unha conta ou tícket** e
+Se o cliente quere un tícket ao pagar e xa se imprimiu, ábreo en **Busca unha conta** e
 escolle **Imprime de novo** para darlle unha copia marcada. Se hai pratos en espera, a conta segue aberta, agás se está pagada xusto polo seu importe. Nese caso recibe o tícket e eses pratos aparecen en **Avisos**. Envía os pratos que aínda queiras servir antes de que remate a xornada.
 Ao emitir o tícket ou liquidar a conta ao peche da xornada, Waitron cancela os pratos que quedan na cesta desa conta.
 Se estás a devolver un pagamento con tícket ou factura
@@ -1550,7 +1562,7 @@ xeito o que pagaron no servidor anterior. Non volvas cobralo porque pagarían d�
 
 ## Pedidos en liña para recoller {#copied-collection}
 
-Tras un cambio de emerxencia ou unha restauración, abre **Máis → Busca unha conta ou tícket**.
+Tras un cambio de emerxencia ou unha restauración, abre **Máis → Busca unha conta**.
 Toca a franxa de contas abertas e escolle o pedido en **Pedidos de mostrador**. Comproba o pagamento en SumUp.
 
 - **Sen pagar**. O cliente ten dez minutos desde que preme **Pagar**. Se xa pasaron, o pedido caduca. Volve consultar SumUp aos dez minutos porque o cliente aínda pode pagar nunha páxina aberta no servidor anterior.
@@ -1816,7 +1828,7 @@ e aínda non cobraches. Toca unha conta para abrila ou **Busca unha conta** para
 tícket. Toca **Mesas** para volver á lista de zonas.
 
 Cando vexas **Arrastra para ver máis mesas**, arrastra o plano para ver as demais.
-Toca **Máis** (☰) para fichar. Escolle **Busca unha conta ou tícket** para buscar vendas ou
+Toca **Máis** (☰) para fichar. Escolle **Busca unha conta** para buscar vendas ou
 **Traspasos entre departamentos** para revisar os traspasos. Baixo o teu nome, escolle
 **Comeza o descanso**. Para volver ao traballo, escolle **Remata o descanso** sobre a barra
 inferior. Escolle **Ficha a saída**, revisa a xornada e confirma para rexistrar a saída
@@ -1999,7 +2011,7 @@ devolveu todo, o menú amosa **Cancela o pedido** no seu lugar.
 
 Se falla a devolución á tarxeta, o pedido segue cancelado. En **Avisos** do panel
 verás o número de pedido e canto queda por devolver. No punto de venda, abre
-**Busca unha conta ou tícket** e busca o tícket polo número de pedido.
+**Busca unha conta** e busca o tícket polo número de pedido.
 Comproba a data do tícket e o saldo antes de devolvelo.
 Se SumUp xa mostra devolto todo o pagamento cando Waitron intenta a devolución á tarxeta, non se
 devolve nada máis, o aviso indícao e Waitron rexeita **Efectivo**. Se devolves o pagamento na
@@ -2122,7 +2134,7 @@ que queres reabrir a conta antes de pasar ao pagamento. Se só escolles algúns 
 ao revisar verás un aviso de que o pagamento corrixe o tícket ou a factura completa que se imprimiu.
 
 En **Cobra**, escolle **Un importe** e introduce o que paga o cliente. Usa o mesmo teclado cando
-cobres co lector do mostrador menos do que suma a conta. En **Busca unha conta ou tícket**
+cobres co lector do mostrador menos do que suma a conta. En **Busca unha conta**
 tamén aparece este teclado cando reabres unha conta de mesa impresa e pagada en parte ou cando
 vas directamente a **Cobra** nun pedido de mostrador aparcado e sen pagar e escolles **Un importe**.
 Comproba **Por pagar despois deste pagamento**. Se o cliente quere un documento propio e ves
@@ -2210,7 +2222,7 @@ ten factura, Cobra comeza en **Pagamento parcial**. Se quere un documento propio
 opción do lado. Di **Factura propia** se o pagamento ten datos de factura completa e **Tícket
 propio** nos demais casos. En **Un importe**, escolle antes de premer **Cobra**.
 Se o documento non se pode imprimir nin enviar por correo, aparece en **Avisos** do panel de control.
-Imprímeo desde **Pedidos**. Tamén podes abrilo en **Busca unha conta ou tícket** para imprimilo ou
+Imprímeo desde **Pedidos**. Tamén podes abrilo en **Busca unha conta** para imprimilo ou
 envialo por correo, se a pantalla o ofrece.
 
 Para enviar un **Tícket propio**, escolle **Envía por correo** se aparece e escribe o enderezo do cliente antes de cobrar. O enderezo só se usa para ese cobramento.
@@ -2247,7 +2259,7 @@ Nunha conta xa presentada, **Efectivo** abre a mesma pantalla para a conta entei
 cobras cun só toque. **Atrás**, o retroceso do navegador ou Esc devólvente decontado a **Cobra**
 sen cobrar nada.
 
-En **Busca unha conta ou tícket**, abre a conta pendente. Se ves **Cobra**, escolle esa opción.
+En **Busca unha conta**, abre a conta pendente. Se ves **Cobra**, escolle esa opción.
 Algunhas contas abren directamente en **Cobra** ou **Un importe**. Aquí non tes a opción **Pratos**.
 Para repartir o que queda, escolle **Divide en partes iguais** e indica cantos comensais
 quedan por pagar, incluído este. Para cobrar outra cantidade, escolle **Un importe**.
@@ -2285,7 +2297,7 @@ importe que a mensaxe de rexeitamento indica que podes cobrar.
 Despois de premer **Cobra**, comproba o importe e o lector na pantalla de espera e pídelle ao
 cliente que achegue ou introduza a tarxeta nese lector. Se o lector rexeita a tarxeta, escolle
 **Téntao de novo**. Se o lector ou o servidor non responde, escolle **Comproba de novo** no
-pagamento ou en **Busca unha conta ou tícket**. Así comprobas o pagamento orixinal sen volver
+pagamento ou en **Busca unha conta**. Así comprobas o pagamento orixinal sen volver
 cobrar na tarxeta.
 
 Se a tarxeta cobre todo o que queda por pagar, **Efectivo** e **Outro datáfono** seguen en gris
@@ -2302,7 +2314,7 @@ substitúe o botón **Tarxeta** do lector.
 **Dar por pagado** en **Cobra** ou en **Mostrador**, podes deixar o pagamento con tarxeta pendente
 e contalo como pagado na conta. Se así queda cuberta toda a conta, en **Pagado** verás a tarxeta
 pendente sen marca de verificación. **Comproba de novo** segue consultando o pagamento orixinal.
-Se máis tarde se rexeita a tarxeta, volve abrir a conta en **Busca unha conta ou tícket**.
+Se máis tarde se rexeita a tarxeta, volve abrir a conta en **Busca unha conta**.
 O importe da tarxeta inclúe a propina, se a hai. Cobra só o que queda por pagar da conta.
 
 Tamén podes cobrar outro pagamento en substitución do primeiro. Se o cliente paga en efectivo
@@ -2434,7 +2446,7 @@ mesmo grupo ou se o que xa se cobrou na conta cobre a comida.
 Usa esta opción cando o cliente vaia pagar a conta máis tarde, fóra de Waitron. Nun pedido de
 mostrador, abre **⋮** na parte superior e escolle **Adía o pagamento**. Se hai un pagamento
 sen confirmar no pedido, o menú indica por que non podes adialo. Nun dispositivo de man, se
-**Busca unha conta ou tícket** abre directamente **Cobra** para un pedido de mostrador aparcado,
+**Busca unha conta** abre directamente **Cobra** para un pedido de mostrador aparcado,
 escolle aí **Adía o pagamento**.
 
 Para escoller unha impresora de tíckets antes de confirmar, preme o botón ao lado de **Adía o pagamento**.
@@ -2448,7 +2460,7 @@ Se a factura non se pode imprimir nin enviar por correo, aparece en **Avisos** d
 Imprímea desde **Pedidos**.
 Se a conta xa ten un pagamento, Waitron consérvao e o total que ves é o que queda por pagar.
 Se a conta está pendente de pagamento ou os clientes marcharon sen pagar, tamén podes abrila
-en **Busca unha conta ou tícket** e escoller aí **Adía o pagamento**.
+en **Busca unha conta** e escoller aí **Adía o pagamento**.
 
 O perfil **Mostrador** co que comeza un local novo permite **Adía o pagamento**, igual que un
 perfil que engadas como **Punto de venda do mostrador**. Se o perfil do dispositivo non o
@@ -2459,7 +2471,7 @@ O tícket e a factura pídenlle ao cliente que pague por transferencia bancaria 
 número de factura e levan impresa a túa conta bancaria. Se non hai unha conta bancaria en
 **Axustes do local → Negocio** ([como configurala](table-service.md#business-details)), non
 piden unha transferencia e indican **Pagamento aprazado**. Se o cliente pide máis tarde unha
-factura completa, converte o tícket en factura completa desde **Busca unha conta ou tícket**.
+factura completa, converte o tícket en factura completa desde **Busca unha conta**.
 
 En **Vendas e cobramentos** no panel de control, selecciona os días de actividade que che
 interesan e escolle **Descarga para a asesoría (XLSX)**. A folla de pagamentos aprazados

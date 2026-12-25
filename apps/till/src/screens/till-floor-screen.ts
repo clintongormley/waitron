@@ -71,6 +71,7 @@ import type { FloorZone, TableState } from "../api/floor-api.js";
 import { delayUntil, nextCountdownChange, reminderDueAt } from "../state/release-reminder.js";
 import { nextMapJobMinute } from "../state/floor-look.js";
 import { warningAnswerDetail, type WarningReply } from "../state/warning-replies.js";
+import { findBillFieldName } from "../state/find-bill-name.js";
 
 import { helpAnchorStyles, helpBadge } from "../widgets/help-badge.js";
 import {
@@ -702,7 +703,7 @@ export class TillFloorScreen extends LitElement {
                 <button
                   type="button"
                   data-find-bill
-                  aria-label=${t("find_bill.title")}
+                  aria-label=${findBillFieldName()}
                   @click=${() => this.#emit("find-bill", undefined)}
                 >
                   <wt-input
@@ -710,8 +711,8 @@ export class TillFloorScreen extends LitElement {
                     type="search"
                     variant="outlined"
                     clear-label=${t("menu.clear_search")}
-                    label=${t("find_bill.title")}
-                    placeholder=${t("find_bill.title")}
+                    label=${findBillFieldName()}
+                    placeholder=${findBillFieldName()}
                   ></wt-input>
                 </button>`
             : nothing

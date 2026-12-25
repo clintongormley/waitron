@@ -368,7 +368,7 @@ it. If this box also took a payment, the guests paid twice: refund this box's pa
 ([how](table-service.md#give-money-back)). If you can export reports, **Download spreadsheet**
 saves the same list for your accountant.
 
-Answer for [online orders for collection](table-service.md#copied-collection) in **Find a bill or receipt**.
+Answer for [online orders for collection](table-service.md#copied-collection) in **Find a bill**.
 
 The report notice also tells you when returned invoices are recorded, independently of the dates
 you select. Follow the notice’s **Check handover intervals** link; **Returned invoices** is below

@@ -122,8 +122,7 @@ export const galicianCorrections = {
   "customer_change.invoice_emailed": "Factura nova: envíase por correo a {address}",
   "customer_change.invoice_emailed_customer": "Factura nova: envíase por correo ao cliente",
   "customer_change.invoice_heading": "Factura nova",
-  "customer_change.invoice_not_sent":
-    "Factura nova sen enviar, dispoñible en «Busca unha conta ou tícket»",
+  "customer_change.invoice_not_sent": "Factura nova sen enviar, dispoñible en «Busca unha conta»",
   "customer_change.invoice_printed_a4": "Factura nova: imprímese en A4\u00a0·\u00a0{printer}",
   "customer_change.invoice_printed_receipt": "Factura nova: imprímese na impresora de tíckets",
   "customer_change.invoice_printed_receipt_on":
@@ -199,7 +198,7 @@ export const galicianCorrections = {
   "give_back.cancellation_emailed_customer": "Factura de anulación: envíase por correo ao cliente",
   "give_back.cancellation_heading": "Factura de anulación",
   "give_back.cancellation_not_sent":
-    "Factura de anulación: sen enviar, dispoñible en «Busca unha conta ou tícket»",
+    "Factura de anulación: sen enviar, dispoñible en «Busca unha conta»",
   "give_back.cancellation_number": "Factura de anulación {number}",
   "give_back.cancellation_printed_a4":
     "Factura de anulación: imprímese en A4\u00a0·\u00a0{printer}",
@@ -235,7 +234,7 @@ export const galicianCorrections = {
   "give_back.corrective_heading": "Corrección de factura",
   "give_back.corrective_invalid": "Non se pode enviar deste xeito.",
   "give_back.corrective_not_sent":
-    "Corrección de factura: sen enviar, dispoñible en «Busca unha conta ou tícket»",
+    "Corrección de factura: sen enviar, dispoñible en «Busca unha conta»",
   "give_back.corrective_number": "Corrección de factura {number}",
   "give_back.corrective_printed_a4": "Corrección de factura: imprímese en A4\u00a0·\u00a0{printer}",
   "give_back.corrective_printed_receipt":
@@ -274,9 +273,8 @@ export const galicianCorrections = {
   "give_back.preview_failed":
     "Non se puido contactar co servidor para comprobar a devolución. Non se devolveu nada.",
   "give_back.print_later_cancellation_invoice":
-    "Factura de anulación dispoñible en «Busca unha conta ou tícket».",
-  "give_back.print_later_invoice":
-    "Corrección da factura dispoñible en «Busca unha conta ou tícket».",
+    "Factura de anulación dispoñible en «Busca unha conta».",
+  "give_back.print_later_invoice": "Corrección da factura dispoñible en «Busca unha conta».",
   "give_back.printed_on_receipt_not_a4":
     "A corrección da factura imprimiuse en papel de tícket en lugar de papel A4.",
   "give_back.printing_on_receipt_not_a4":

@@ -1,4 +1,6 @@
 import { VENUE_SERVICE } from "./modules.js";
+import { BOOKINGS_CUSTOMERS } from "@waitron/bookings";
+import type { TillApiDeps } from "./till-api-deps.js";
 import { deleteCredential, loadKeyRing, putCredential } from "@waitron/credentials";
 import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import { randomUUID } from "node:crypto";
@@ -132,11 +134,15 @@ async function reframe(filename: string, zoom: number): Promise<void> {
 let nifCounter = 0;
 const nextNif = () => nifWithControlLetter(72_000_000 + ++nifCounter);
 
-async function setupTill(cloudEmergency?: () => { address: string } | null) {
+async function setupTill(
+  cloudEmergency?: () => { address: string } | null,
+  customerBookings?: TillApiDeps["customerBookings"],
+) {
   return provisionSignedInTill(suite.db, {
     taxId: nextNif(),
     dayCutover: "05:00",
     cloudEmergency,
+    customerBookings,
     seed: async (tx) => {
       const departmentId = await createBareDepartment(tx, "Restaurant", new Date());
       const zone = await createServiceZone(tx, { name: "Barra", departmentId });
@@ -229,6 +235,14 @@ it("refreshes whether the venue is connected to SumUp without a reader", async (
   const disconnected = await sendAsTill(till, "GET", "/api/till");
   expect(disconnected.body).toMatchObject({ sumUpConnected: false, activeReaders: [] });
   expect(await menuStateRevision(till)).toBe(before.body.setupRevision);
+});
+
+it.each([
+  [true, BOOKINGS_CUSTOMERS],
+  [undefined, undefined],
+])("tells the till whether an enabled module takes bookings (%s)", async (takes, seat) => {
+  const { body } = await sendAsTill(await setupTill(undefined, seat), "GET", "/api/till");
+  expect(body.takesBookings).toBe(takes);
 });
 
 describe("the till's setup revision", () => {

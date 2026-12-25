@@ -13,6 +13,7 @@ import { paymentRowStyles } from "./bill-pay-dialog-styles.js";
 import { restoredPayments } from "./bill-payments-list.js";
 import { billUnsentText } from "../state/bill-unsent.js";
 import type { FoundBillError } from "../state/found-bill-pay.js";
+import { findBillName } from "../state/find-bill-name.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
@@ -408,7 +409,7 @@ export class TillFindBillDialog extends LitElement {
       ${trackDialog()}
       ?data-behind-pay=${this.behindPay}
       .open=${this.active}
-      .heading=${t(this.choosingPlace ? "find_bill.reopen_at" : "find_bill.open")}
+      .heading=${this.choosingPlace ? t("find_bill.reopen_at") : findBillName()}
       .dismissible=${!this.busy && !this.unconfirmed}
       @wt-close=${this.#closed}
     >
