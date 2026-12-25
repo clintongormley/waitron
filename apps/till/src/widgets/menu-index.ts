@@ -109,7 +109,7 @@ export function editableSizes(line: OrderLine, zone?: SizeZone): TillProduct {
 }
 
 /** What an open options sheet shows after a menu update. Its line can have moved to another unit,
- * and the amount typed there is saved in the line's unit. */
+ * and an amount typed for the line's own size is saved in the line's unit. */
 export function refreshedSizes(
   shown: TillProduct,
   line: OrderLine,

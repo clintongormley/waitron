@@ -132,11 +132,11 @@ export function typedAmount(stored: string, product: TillProduct): string;
 export function typedUnitName(product: TillProduct): string;
 ```
 
-**The typed text is checked first, then converted.** So `1.250` is refused rather than read as 1.25 or 1250, and pull request 3's functions need no change.
+**The typed text is checked first, then converted.** So `1.250` is refused rather than read as 1.25 or 1250, and pull request 3's functions change in two ways: `storedFromTyped` drops leading zeros, and `typedFromStored` returns text that is no amount as it is.
 
 - **Weighing** (`tender-pay-weighed-dish.ts`): the field shows `g`; Add stores the converted amount.
 - **Options sheet** (`modifier-picker.ts`, `modifier-picker-fields.ts`): `editedQuantity` stays in the price's unit, and the typed text is kept beside it. While the text is refused, the price shows as refused does today, and nothing sends the text as kilograms: 12.5 must never become 12.5 kg. The confirm event and its change event stay in the price's unit. **A sent dish priced per kilogram or litre keeps its amount read-only** (`till-table-order-sent-dishes.ts:939`), so the lowest amount allowed never meets a converted amount and is not touched. `modifier-picker.ts` has 957 lines of 1,000, so the logic goes in the new file.
-- **Extras form** (`extra-list-form.ts`), with `isTypedAmount` and the typing functions: the Portion field shows `50` with `g`; the price keeps `kg`. The draft keeps the stored portion. If the typed amount equals the saved one, keep the saved text: `0.05` against `0.050` would otherwise ask about unsaved changes.
+- **Extras form** (`extra-list-form.ts`), with `editedFromTyped`, which the options sheet also uses, and the typing functions: the Portion field shows `50` with `g`; the price keeps `kg`. The draft keeps the stored portion. If the typed amount equals the saved one, keep the saved text: `0.05` against `0.050` would otherwise ask about unsaved changes.
 
 **One new sentence** (`line.amount_whole` on the till, `extras.portion_whole` on the Dashboard), for a dish or portion whose typed unit has no decimals. `line.quantity_invalid` stays for a venue's own unit with decimals.
 
@@ -150,7 +150,7 @@ export function typedUnitName(product: TillProduct): string;
 
 English and Spanish are the design's. The others are built from sentences already in the same files; neither word list has these words, so the Basque and Galician go to the usual language read.
 
-**An unsent dish's extras show their weight** (lane P's report on 4a, check 5): `Manchego 200 g · Cabrales 100 g`, the portion times its count for one dish, as the row reads once sent. Before, it read `Manchego · Cabrales × 2`. `orderExtraLabel` (`draft-row.ts`) now passes the portion from the dish's offered lists to `sentExtraText`, which writes a sent row's extras.
+**An unsent dish's extras show their weight** (lane P's report on 4a, check 5): `Manchego 200 g · Cabrales 100 g`, the portion times its count for one dish, as the row reads once sent. Before, it read `Manchego · Cabrales × 2`. `orderExtraLabel` (`dish-format.ts`) now passes the portion from the dish's offered lists to `sentExtraText`, which writes a sent row's extras.
 - **The amount is for one dish,** never multiplied by how many dishes the row has or by a weighed dish's own weight. The box divides a sent extra's amount by the dish's the same way (`order-group-reads.ts`).
 - **Reads this way:** the order row, the basket's full row, the heading over matching dishes, the selection box's label, Move, Last added, a saved dish's sheet, the options sheet when it can only be read, a colleague's unsent order, the copy kept when an order moves to another department, and the extras named when a kitchen has closed.
 - **Reads as before:** an extra sold as Each, `Bread × 2`, and an extra no list offers any more, whose portion the till does not know. "The menu has changed" and the set menu's bill name extras without a count.
@@ -551,6 +551,7 @@ files:
 - docs/superpowers/specs/2026-12-24-a2364-units-that-belong-design.md
 - packages/shared/src/index.ts
 - packages/shared/src/menu-document/product-types.ts
+- packages/shared/src/money.ts
 - packages/shared/src/readable-quantity.test.ts
 - packages/shared/src/readable-quantity.ts
 

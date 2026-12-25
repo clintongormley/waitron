@@ -1,5 +1,11 @@
 import type { HardwareUnit } from "./hardware-unit.js";
-import { compareDecimal, decimal, multiplyDecimal, type Decimal } from "./money.js";
+import {
+  compareDecimal,
+  decimal,
+  DECIMAL_PATTERN,
+  multiplyDecimal,
+  type Decimal,
+} from "./money.js";
 import { formatNameWithQuantity } from "./quantity.js";
 
 export interface ReadableQuantity {
@@ -9,8 +15,6 @@ export interface ReadableQuantity {
 
 const THOUSAND = decimal("1000");
 const THOUSANDTH = decimal("0.001");
-
-const AMOUNT = /^-?(?:0|[1-9]\d*)(?:\.\d+)?$/;
 
 const SMALL = { kg: "g", g: "g", mg: "mg", l: "ml", ml: "ml" } as const;
 const LARGE: Partial<Record<HardwareUnit, HardwareUnit>> = { g: "kg", ml: "l" };
@@ -96,7 +100,7 @@ export function editedFromTyped(typed: string, unit: HardwareUnit | null, saved?
  * amount, left from a unit that has since changed, is returned as it is.
  */
 export function typedFromStored(stored: string, unit: HardwareUnit): string {
-  if (!AMOUNT.test(stored)) return stored;
+  if (!DECIMAL_PATTERN.test(stored)) return stored;
   return rescaled(stored, typedUnit(unit) === unit ? null : THOUSAND);
 }
 
