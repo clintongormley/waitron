@@ -203,9 +203,10 @@ seat.
 - New dishes fall into the venue's courses, by the same rule the till uses for what goes now and what
   waits. That rule runs on the till today and must also run on the box.
 - **Only the waiter sends a held course** ("this needs to be done ahead of time, so this should remain with the
-  waiter", **owner**).
+  waiter", **owner**). A guest can send one waiting dish and its extras with **Now**; the rest of its course
+  stays waiting ("Also need a Now option, beside held courses", **owner**, 25 December).
 - Anyone on the bill can change or cancel a dish the kitchen has not started, including one the waiter ordered.
-  **Bring it with** moves a dish to another course not yet sent. A dish already paid for is changed only by a
+  **Bring it with** moves a dish to another course not yet sent, or sends it **Now**. A dish already paid for is changed only by a
   waiter.
 - **Kitchens with a screen, and kitchens that only print, are both supported** (**owner**: "we need to build for both"). In a kitchen
   that only prints, nothing tells the box that cooking has started. So a dish sent to a station
