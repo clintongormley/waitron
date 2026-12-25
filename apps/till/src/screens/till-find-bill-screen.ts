@@ -21,10 +21,8 @@ import type { BillBalance } from "../api/payments-api.js";
 import type { TillApi } from "../api/client.js";
 import type { RefundsUnderWay } from "../api/invoice-correction-types.js";
 import type {
-  BillRow,
   FindBillDates,
   FindBillOptions,
-  FindBillPage,
   TransactionRow,
   TransactionsPage,
 } from "../api/find-bill-types.js";
@@ -35,9 +33,8 @@ import { firstReadNoticeStyles, firstReadNotice } from "../widgets/first-read-no
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { findBillRow, findBillRowStyles, foundLine } from "./find-bill-row.js";
+import { FindBillOwed } from "./find-bill-owed.js";
 import {
-  billLines,
-  findBillPageRow,
   findBillSheetRow,
   findBillSheetStyles,
   findBillStrip,
@@ -290,21 +287,7 @@ export class TillFindBillScreen extends LitElement {
   @state() private underWay: RefundsUnderWay = { corrections: [], waitingRefunds: [] };
   @state() private correctionsError?: FailedReadView;
   #correctionsController?: AbortController;
-  @state() private owed: BillRow[] = [];
-  @state() private owedMore = false;
-  @state() private owedTotal = 0;
-  /** A page past those shown is being read, so Show more is busy. */
-  @state() private owedLoading = false;
-  /** `through` is the last page the failed read was to show. */
-  @state() private owedError: {
-    page: "list" | "more";
-    view: FailedReadView;
-    through: number;
-  } | null = null;
-  #owedPage = 0;
-  /** The last page of bills the read under way shows. */
-  #owedAsking: number | null = null;
-  #owedController?: AbortController;
+  readonly #owed = new FindBillOwed(this, (detail) => this.#emit("find-bill-open", detail));
   #controller?: AbortController;
   #optionsController?: AbortController;
   #generation = 0;
@@ -325,8 +308,7 @@ export class TillFindBillScreen extends LitElement {
         this.more = false;
         this.listError = null;
         this.optionsError = undefined;
-        this.owed = [];
-        this.owedMore = false;
+        this.#owed.clear();
         this.underWay = { corrections: [], waitingRefunds: [] };
       }
       if (this.active && this.api) {
@@ -334,16 +316,13 @@ export class TillFindBillScreen extends LitElement {
         else void this.#loadOptions();
       }
       void this.#loadCorrections();
-      void this.#loadOwed();
+      void this.#owed.load();
     }
   }
   override disconnectedCallback(): void {
     this.#closeTip();
     this.#correctionsController?.abort();
-    this.#owedController?.abort();
-    this.#owedController = undefined;
-    this.#owedAsking = null;
-    this.owedLoading = false;
+    this.#owed.cancel();
     this.#cancel();
     this.#optionsController?.abort();
     this.#optionsGeneration++;
@@ -355,166 +334,12 @@ export class TillFindBillScreen extends LitElement {
       if (this.options) void this.#reread();
       else void this.#loadOptions();
       void this.#loadCorrections();
-      void this.#loadOwed();
+      void this.#owed.load();
     }
   }
   readAgain(): void {
     void this.#reread(true);
-    void this.#loadOwed(false, this.#owedAsking ?? this.owedError?.through ?? this.#owedPage);
-  }
-  /** Reads from the next page of bills with `more`, otherwise from the first, through to `through`
-   * (with `more`, at least the next page), shown together once the last answers. */
-  async #loadOwed(more = false, through = 0): Promise<void> {
-    this.#owedController?.abort();
-    this.#owedController = undefined;
-    this.#owedAsking = null;
-    this.owedError = null;
-    this.owedLoading = false;
-    if (!this.active || !this.api) return;
-    const first = more ? this.#owedPage + 1 : 0;
-    const controller = (this.#owedController = new AbortController());
-    this.#owedAsking = more ? Math.max(first, through) : through;
-    this.owedLoading = this.#owedAsking > this.#owedPage;
-    const read: FindBillPage<BillRow>[] = [];
-    try {
-      for (let page = first; page <= this.#owedAsking!; page++) {
-        const result = await this.api.listBills(
-          {
-            q: "",
-            page,
-            sort: { key: "openedAt", direction: "descending" },
-            owed: true,
-            counter: true,
-          },
-          { signal: controller.signal },
-        );
-        if (controller !== this.#owedController) return;
-        read.push(result);
-        if ((page + 1) * result.pageSize >= result.total) break;
-      }
-    } catch (error) {
-      if (controller !== this.#owedController) return;
-      const nothingShown = !more && read.length === 0;
-      this.owedError = {
-        page: nothingShown ? "list" : "more",
-        view: failedTillRead(error, "find_page.load_failed"),
-        through: this.#owedAsking!,
-      };
-      if (nothingShown) {
-        this.owed = [];
-        this.owedMore = false;
-      }
-    } finally {
-      if (controller === this.#owedController) {
-        this.owedLoading = false;
-        this.#owedAsking = null;
-      }
-    }
-    const answered = read.at(-1);
-    if (answered === undefined) return;
-    const pageRowFocused = this.shadowRoot?.activeElement?.hasAttribute("data-page-row") === true;
-    const shown = new Set(more ? this.owed.map((row) => row.workingOrderId) : []);
-    const added: BillRow[] = [];
-    /** Bills on pages past those shown before, which the focus moves to. */
-    const further = new Set<string>();
-    for (const [index, result] of read.entries())
-      for (const row of result.rows) {
-        if (shown.has(row.workingOrderId)) continue;
-        shown.add(row.workingOrderId);
-        added.push(row);
-        if (first + index > this.#owedPage) further.add(row.workingOrderId);
-      }
-    this.owed = [...(more ? this.owed : []), ...added];
-    this.#owedPage = first + read.length - 1;
-    this.owedTotal = answered.total;
-    this.owedMore = (this.#owedPage + 1) * answered.pageSize < answered.total;
-    if (pageRowFocused) void this.#focusAfterPage(further);
-  }
-  /** Show more pressed while the bills shown are read again adds its page to that read. */
-  #owedShowMore(): void {
-    if (this.#owedAsking === null) {
-      void this.#loadOwed(true);
-      return;
-    }
-    this.#owedAsking++;
-    this.owedLoading = true;
-  }
-  async #focusAfterPage(added: Set<string>): Promise<void> {
-    await this.updateComplete;
-    const menu = this.renderRoot.querySelector<HTMLElement>(
-      '[data-sheet="owed-strip"] [role="menu"]',
-    );
-    if (!menu) return;
-    const bills = [...menu.querySelectorAll<HTMLButtonElement>("[data-bill]")];
-    const target =
-      bills.find((bill) => added.has(bill.dataset.bill!)) ??
-      (menu.querySelector("[data-page-row]") ? undefined : bills.at(-1));
-    if (!target) return;
-    // A busy till disables every bill, and a disabled one cannot take focus.
-    (target.disabled ? menu : target).focus();
-  }
-  #billSections(timeZone: string) {
-    const error = this.owedError;
-    if (error?.page === "list")
-      return html`<section class="strip-error" data-owed-error>
-        <h2>${label("unpaid_and_counter_orders")}</h2>
-        ${firstReadNotice(error.view, () => this.#loadOwed(), true)}
-      </section>`;
-    if (this.owed.length === 0) return nothing;
-    const owed = this.owed.filter((row) => row.partyId !== null);
-    const counter = this.owed.filter((row) => row.partyId === null);
-    const failed = error?.page === "more";
-    const pageRow = failed || this.owedMore;
-    const group = (rows: BillRow[], counterOrders: boolean, heading: string) =>
-      rows.length === 0
-        ? nothing
-        : html`<div
-            role="group"
-            aria-label=${heading}
-            ?data-owed=${!counterOrders}
-            ?data-counter-orders=${counterOrders}
-          >
-            <div data-section-heading aria-hidden="true">${heading}</div>
-            <div>
-              ${rows.map((row) =>
-                findBillSheetRow(
-                  billLines(row, timeZone),
-                  this.busy,
-                  () =>
-                    this.#emit(
-                      "find-bill-open",
-                      row.copiedCollection ? { row, timeZone } : { row },
-                    ),
-                  { bill: row.workingOrderId },
-                ),
-              )}
-            </div>
-          </div>`;
-    return findBillStrip({
-      name: "owed-strip",
-      opensBelow: true,
-      title: countText(this.owedTotal, "find_page.bills_open", "find_page.bills_open_one"),
-      detail: billLines(this.owed[0]!, timeZone).strip,
-      sheetLabel: label("unpaid_and_counter_orders"),
-      rows: html`<div role="menu" tabindex="-1" aria-label=${label("unpaid_and_counter_orders")}>
-          ${group(owed, false, t("find_bill.unpaid"))}${group(counter, true, label("counter_orders"))}
-          ${
-            pageRow
-              ? findBillPageRow({
-                  failed,
-                  loading: this.owedLoading,
-                  read: () =>
-                    failed ? void this.#loadOwed(true, error.through) : this.#owedShowMore(),
-                })
-              : nothing
-          }
-        </div>
-        ${
-          failed
-            ? html`<div class="sheet-more">${firstReadNotice(error.view, undefined, true)}</div>`
-            : nothing
-        }`,
-    });
+    this.#owed.readAgain();
   }
   async #loadCorrections(): Promise<void> {
     this.#correctionsController?.abort();
@@ -958,7 +783,7 @@ export class TillFindBillScreen extends LitElement {
       this.#searching
         ? nothing
         : html`<div class="sections">
-            ${this.#correctionsList(options.timeZone)}${this.#billSections(options.timeZone)}
+            ${this.#correctionsList(options.timeZone)}${this.#owed.render(options.timeZone)}
           </div>`
     }
     ${this.#list(options.timeZone)}`;
