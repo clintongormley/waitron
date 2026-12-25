@@ -286,6 +286,18 @@ export class TillFinishTableDialog extends LitElement {
               this.dishes.some((d) => d.billId === billId && this.#order.includes(d.lineId)),
             ),
           };
+          const kept = this.#order;
+          if (!kept.length) return;
+          // Asked once more: a dish left out may be able to come off now the others are.
+          this.preview!(kept).then(
+            ({ prices }) => {
+              if (this.#order !== kept || kept.some((id) => prices[id] !== quote.prices[id]))
+                return;
+              this.quote = { ...this.quote!, prices };
+              this.#unavailable = new Set(Object.keys(prices).filter((id) => prices[id] === null));
+            },
+            () => {},
+          );
         }
       },
       (error: unknown) => {

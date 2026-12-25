@@ -458,6 +458,28 @@ it.each(["bill", "payments"] as const)(
   },
 );
 
+it("says what SumUp already refunded once a refund listed as waiting is found returned", async () => {
+  const getBillBalance = answers(paidOver(readerPaid, "sale-1"));
+  const lists = (request: BillRefundRequest, change: Partial<BillRefundView>) => {
+    const refund = { ...refunded(request, readerPaid.id).refund, completedAt: null, ...change };
+    getBillBalance.mockResolvedValue(paidOver({ ...readerPaid, refunds: [refund] }, "sale-1"));
+  };
+  const { el } = await openApp({
+    getBillBalance,
+    refundBillPayment: (request: BillRefundRequest) => {
+      lists(request, { state: "pending" });
+      throw new TypeError("Failed to fetch");
+    },
+  });
+  await openRefund(el);
+  await pressRefund(el);
+  await expectRefundMade(el, "bill", t("bill_refund.pending").replace("{amount}", "€10.00"));
+  lists(sent[0]!.request, { state: "failed", returned: "130.00" });
+  emit(tableOrder(el), "bill-balance-retry");
+  await expect.poll(() => refundSaid(el, "bill")).not.toContain("waiting");
+  expect(refundSaid(el, "bill")).toBe("SumUp shows €130.00 already refunded.");
+});
+
 it.each(lostCases)(
   "keeps a lost refund's amount and number when the bill cannot be read, and pays once ($place, $payment.method)",
   async ({ place, payment, says }) => {

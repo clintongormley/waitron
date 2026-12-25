@@ -181,9 +181,8 @@ export function shownRefundOutcome(
   const saved = balance?.payments
     .flatMap(({ refunds }) => refunds)
     .find(({ id }) => id === outcome.id);
-  return refundedText(
-    saved ? { ...notice, state: saved.state, refusalReason: saved.refusalReason } : notice,
-  );
+  const { state, refusalReason, returned } = saved ?? notice;
+  return refundedText({ ...notice, state, refusalReason, returned });
 }
 
 /** The refund `balance` lists under `submissionId`. Unlike the box's own answer, it does not say

@@ -1126,3 +1126,127 @@ it("keeps both unstarted dishes editable after an advance refusal", async () => 
   expect(root(el).querySelectorAll(keep)).toHaveLength(2);
   expect(button(el).disabled).toBe(false);
 });
+
+type Quote = Awaited<ReturnType<Dialog["preview"]>>;
+/** One bill paid €14.00 with two discounted set menus: both Soups and the Sirloin were never sent.
+ * `quotes` holds the box's amounts by the dishes it was asked to take off; `asked` lists each ask. */
+async function mountLeftOut(
+  quotes: Record<string, () => Promise<Quote>> = {},
+  more: UnservedDish[] = [],
+) {
+  const asked: string[] = [];
+  const unsent = (lineId: string, name: string) => ({
+    ...unsentDessert(),
+    lineId,
+    name,
+    billId: "bill",
+  });
+  const box: typeof quotes = {
+    "soup,soup-2,steak": async () => quoteOf("1.00", { soup: null, "soup-2": null, steak: "1.00" }),
+    steak: async () => quoteOf("1.00", { soup: "6.00", "soup-2": "6.00", steak: "1.00" }),
+    "steak,soup": async () => quoteOf("7.00", { soup: "6.00", "soup-2": null, steak: "1.00" }),
+    ...quotes,
+  };
+  const rows = [
+    unsent("soup", "Soup"),
+    unsent("soup-2", "Soup"),
+    unsent("steak", "Sirloin"),
+    ...more.map((row) => ({ ...row, billId: "bill" })),
+  ];
+  const el = await mount({
+    dishes: rows,
+    refunds: Object.fromEntries(rows.map(({ lineId }) => [lineId, "0.00"])),
+    menuBills: ["bill"],
+    defaultReasonId: "house",
+    preview: (order) => {
+      asked.push(order.join());
+      return box[order.join()]!();
+    },
+  });
+  await settled(el);
+  return { el, asked };
+}
+const quoteOf = (overpaid: string, prices: Quote["prices"]): Quote => ({
+  prices,
+  expectedRefunds: [{ billId: "bill", overpaid }],
+});
+async function settled(el: Dialog) {
+  await new Promise((resolve) => setTimeout(resolve));
+  await el.updateComplete;
+}
+const answerOf = (el: Dialog, id: string, answer = "cancel.off_bill") =>
+  root(el).querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
+    `[data-dish="${id}"] [data-answer="${answer}"]`,
+  )!;
+
+it("lets staff take off a Soup the box left out as the window opened", async () => {
+  const { el, asked } = await mountLeftOut();
+  const calls = collect(el);
+  expect(asked).toEqual(["soup,soup-2,steak", "steak"]);
+  expect(button(el).textContent!.trim()).toBe("Cancel and refund €1.00");
+  for (const id of ["soup", "soup-2"]) {
+    expect(answerOf(el, id)).toMatchObject({ disabled: false, selected: false });
+    expect(answerOf(el, id).hint).toContain("€6.00");
+  }
+  await click(el, '[data-dish="soup"] [data-answer="cancel.off_bill"]');
+  await settled(el);
+  expect(button(el).textContent!.trim()).toBe("Cancel and refund €7.00");
+  expect(answerOf(el, "soup-2").disabled).toBe(true);
+  expect(asked).toEqual(["soup,soup-2,steak", "steak", "steak,soup"]);
+  await click(el, "[data-confirm]");
+  expect(calls).toMatchObject([
+    {
+      expectedRefunds: [{ billId: "bill", overpaid: "7.00" }],
+      cancellations: [
+        { lineId: "soup-2" },
+        { lineId: "steak", refundHandoff: true },
+        { lineId: "soup", refundHandoff: true },
+      ],
+    },
+  ]);
+  expect(calls[0]).not.toHaveProperty("cancellations.0.refundHandoff");
+});
+
+it.each([
+  ["leaves out the Sirloin too", async () => quoteOf("0.00", { soup: "6.00", steak: null })],
+  ["cannot answer", () => Promise.reject(new Error())],
+])("asks once more and keeps the first amounts when the box %s", async (_what, second) => {
+  const { el, asked } = await mountLeftOut({ steak: second });
+  expect(asked).toEqual(["soup,soup-2,steak", "steak"]);
+  expect(button(el).textContent!.trim()).toBe("Cancel and refund €1.00");
+  expect(button(el).disabled).toBe(false);
+  expect(answerOf(el, "soup").disabled).toBe(true);
+  expect(root(el).querySelector("[data-first-read-failed]")).toBeNull();
+});
+
+it("asks only once when the box leaves every chosen dish out", async () => {
+  const { el, asked } = await mountLeftOut({
+    "soup,soup-2,steak": async () => quoteOf("0.00", { soup: null, "soup-2": null, steak: null }),
+    "": async () => quoteOf("0.00", { soup: null, "soup-2": null, steak: null }),
+  });
+  expect(asked).toEqual(["soup,soup-2,steak"]);
+  expect(button(el).textContent!.trim()).toBe("Cancel");
+});
+
+it.each([
+  ["cancel.started_no_charge", "€6.00", true],
+  ["cancel.started_charge", "€1.00", false],
+])("keeps what staff tapped when the second answer arrives late (%s)", async (tap, total, off) => {
+  let arrive!: (quote: Quote) => void;
+  const { el, asked } = await mountLeftOut(
+    {
+      steak: () => new Promise((resolve) => (arrive = resolve)),
+      "steak,flan": async () =>
+        quoteOf("6.00", { soup: "4.00", "soup-2": "4.00", steak: "1.00", flan: "5.00" }),
+    },
+    [dish("flan", "started")],
+  );
+  await click(el, `[data-dish="flan"] [data-answer="${tap}"]`);
+  await settled(el);
+  arrive(quoteOf("1.00", { soup: "6.00", "soup-2": "6.00", steak: "1.00", flan: "3.00" }));
+  await settled(el);
+  expect(answerOf(el, "flan", tap).selected).toBe(true);
+  expect(button(el).textContent!.trim()).toBe(`Cancel and refund ${total}`);
+  expect(answerOf(el, "soup").hint).toContain(off ? "€4.00" : "€6.00");
+  expect(asked).toEqual(["soup,soup-2,steak", "steak", ...(off ? ["steak,flan"] : [])]);
+});
