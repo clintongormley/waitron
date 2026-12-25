@@ -193,7 +193,7 @@ export class ExtraListForm extends LitElement {
       td:nth-child(4) {
         width: 1%;
       }
-      td wt-input[name$="-portion"] {
+      td wt-price-input[name$="-portion"] {
         display: block;
       }
       th:nth-child(4) {
@@ -910,13 +910,15 @@ export class ExtraListForm extends LitElement {
         ${
           this.#asksPortion(item)
             ? html`<span class="card-label" aria-hidden="true">${t("extras.portion")}</span
-                ><wt-input
+                ><wt-price-input
                   name=${`item-${index}-portion`}
                   decimal-locale=${currentLocale()}
                   label=${t("extras.portion")}
                   hide-label
                   required
-                  hint=${this.#portionUnitLabel(item.productId)}
+                  fixed-unit
+                  unit=${this.#portionUnitLabel(item.productId)}
+                  align-amount-end
                   .disabled=${this.busy}
                   .value=${this.#portionValue(item)}
                   .error=${errors[`item-${index}-portion`] ?? ""}
@@ -935,7 +937,7 @@ export class ExtraListForm extends LitElement {
                       "portion",
                     );
                   }}
-                ></wt-input>`
+                ></wt-price-input>`
             : this.#portionKind(item.productId) === "each"
               ? html`<span class="fixed-portion" data-test=${`item-${index}-portion-fixed`}
                   >1</span

@@ -45,7 +45,7 @@
 | Extras and their portions | `dish-choice-groups.ts`, `wt-choice-tile`, `wt-count-row` |
 | Kitchen cards and the pass | `station-queue.ts`, `pass-board.ts`, `kitchen-board-parts.ts` |
 | "The menu has changed" | `basket-refresh-dialog.ts` |
-| Order details; extras form | `order-detail-dialog.ts`; `extra-list-form.ts` with `wt-input` |
+| Order details; extras form | `order-detail-dialog.ts`; `extra-list-form.ts` with `wt-price-input` showing an amount and its unit, no currency |
 
 **New shared pieces:** none drawn.
 
@@ -289,7 +289,16 @@ These gain a case or a field and keep their meaning: `apps/server/src/orders-lis
 | the same file, `:186` | `line.quantity_invalid` | the new sentence, on a venue's own millilitres (decision 4) |
 | `screens/till-table-order-screen.last-added-refresh.test.ts:54` | `1.375` | `1375`, still stored `1.375` |
 
-The Dashboard's extras tests use a kilogram without a code, so they do not change. No existing check changes for the unsent extras' weight; `widgets/unsent-extras.test.ts` is new.
+The Dashboard's Portion field becomes a `wt-price-input`, so its unit is drawn inside it. In `apps/dashboard/src/widgets`, these checks change only the element they name:
+
+| Where | Before | After |
+| --- | --- | --- |
+| `extra-list-form.test.ts`, "keeps the quantity, portion and price fields clear of one another" | finds the portion as `wt-input`, the price as the row's only `wt-price-input` | finds each as `wt-price-input`, by its name |
+| the same file, "shows a saved unit-sold item's portion as a plain 1" | no `wt-input` in the Portion cell | no `wt-price-input` there |
+| the same file, "types a portion of a product priced per kilogram in grams" (new in 4b) | `g` is the field's `hint` | `g` is the field's `unit` |
+| the same file and `extra-list-form.a11y.test.ts` | the Portion field's type is `wt-input` | `wt-price-input` |
+
+The Dashboard's extras tests use a kilogram without a code, so their amounts do not change. No existing check changes for the unsent extras' weight; `widgets/unsent-extras.test.ts` is new.
 
 **4c**
 
@@ -477,6 +486,8 @@ files:
 - apps/dashboard/src/i18n/strings.ts
 - apps/dashboard/src/i18n/strings/product-dialogs-gl.ts
 - apps/dashboard/src/i18n/strings/product-dialogs.ts
+- apps/dashboard/src/widgets/extra-list-form-phone.styles.ts
+- apps/dashboard/src/widgets/extra-list-form.a11y.test.ts
 - apps/dashboard/src/widgets/extra-list-form.save-state.test.ts
 - apps/dashboard/src/widgets/extra-list-form.test.ts
 - apps/dashboard/src/widgets/extra-list-form.ts
