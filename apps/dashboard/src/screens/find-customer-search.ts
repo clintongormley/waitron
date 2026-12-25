@@ -77,20 +77,19 @@ export class CustomerSearch implements ReactiveController {
     this.#asked = { from, to };
     const rows = new Map((from === 0 ? [] : this.rows!).map((row) => [row.id, row]));
     try {
-      for (let page = from; page < to; page += 1) {
+      for (let page = from; page < to;) {
         const answer = await this.api().findCustomers(text, page);
         if (run !== this.#run) return;
-        if (answer.state !== "ready") {
-          if (answer.state === "failed")
-            throw new Error("The box could not build its search list.");
+        if (answer.state === "failed") throw new Error("The box could not build its search list.");
+        if (answer.state === "preparing") {
           await new Promise((resolve) => setTimeout(resolve, preparingPauseMs));
           if (run !== this.#run) return;
-          page -= 1;
           continue;
         }
+        page += 1;
         for (const row of answer.rows) rows.set(row.id, row);
         this.timeZone = answer.timeZone;
-        this.hasMore = (page + 1) * answer.pageSize < answer.total;
+        this.hasMore = page * answer.pageSize < answer.total;
       }
       this.rows = [...rows.values()];
       this.#pages = to;

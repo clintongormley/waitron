@@ -4,26 +4,15 @@ import { sql } from "drizzle-orm";
 import { ordersLeadingTo } from "./customer-search-visits.js";
 import { idSet } from "./find-bill-transactions.js";
 
-type GuestBooking = Pick<
-  CustomerBooking,
-  "contactName" | "contactPhone" | "partySize" | "bookingDate" | "bookingTime" | "status"
->;
-
-const guestBooking = (booking: CustomerBooking): GuestBooking => ({
-  contactName: booking.contactName,
-  contactPhone: booking.contactPhone,
-  partySize: booking.partySize,
-  bookingDate: booking.bookingDate,
-  bookingTime: booking.bookingTime,
-  status: booking.status,
-});
-
 /** Who an order is for. A part is missing when there is none or when the caller may not be told,
  * and the answer does not say which. */
 export interface OrderGuest {
-  booking?: GuestBooking;
+  booking?: Pick<
+    CustomerBooking,
+    "contactName" | "contactPhone" | "partySize" | "bookingDate" | "bookingTime" | "status"
+  >;
   /** The other bookings of a bill joined from more than one booked party, the earliest first. */
-  moreBookings?: GuestBooking[];
+  moreBookings?: NonNullable<OrderGuest["booking"]>[];
   /** `takenOver` when it came with another bill, so this order's number is not the guest's. */
   collection?: { name: string; email: string; wantedAt: string; takenOver?: true };
 }
@@ -50,14 +39,12 @@ export async function readOrderGuests(
     orderIds.map((orderId) => {
       const leading = orders.filter(({ visit }) => visit === orderId);
       const collected = leading.find(({ wantedAt }) => wantedAt !== null);
-      const own = booked.filter(({ tabId }) => tabId === orderId);
-      const others = booked.filter(
-        ({ tabId }) => tabId !== orderId && leading.some(({ id }) => id === tabId),
-      );
+      const others = leading.map(({ id }) => id).filter((id) => id !== orderId);
+      const on = (ids: string[]) => booked.filter(({ tabId }) => ids.includes(tabId!));
       return [
         orderId,
         {
-          bookings: [...own, ...others],
+          bookings: [...on([orderId]), ...on(others)],
           collection: collected && {
             name: collected.name!,
             email: collected.email!,
@@ -77,7 +64,14 @@ export async function readOrderGuest(
   bookings: CustomerBookings | undefined,
 ): Promise<OrderGuest> {
   const guests = (await readOrderGuests(tx, [orderId], bookings)).get(orderId)!;
-  const [booking, ...more] = guests.bookings.map(guestBooking);
+  const [booking, ...more] = guests.bookings.map((each) => ({
+    contactName: each.contactName,
+    contactPhone: each.contactPhone,
+    partySize: each.partySize,
+    bookingDate: each.bookingDate,
+    bookingTime: each.bookingTime,
+    status: each.status,
+  }));
   return {
     ...(booking && { booking }),
     ...(more.length > 0 && { moreBookings: more }),

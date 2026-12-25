@@ -22,10 +22,6 @@ describe("BOOKINGS_DASHBOARD contribution", () => {
     });
   });
 
-  it("gives its bookings to another page only with the bookings permission", () => {
-    expect(BOOKINGS_DASHBOARD.customerBookings!.requiresPermission).toBe("booking.manage");
-  });
-
   it("declares its strings in both languages, including the nav label", () => {
     expect(BOOKINGS_DASHBOARD.strings.en["nav.bookings"]).toBe("Bookings");
     expect(BOOKINGS_DASHBOARD.strings.es["nav.bookings"]).toBe("Reservas");

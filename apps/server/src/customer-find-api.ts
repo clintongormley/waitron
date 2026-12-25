@@ -8,7 +8,7 @@ import { AppError } from "@waitron/shared";
 import { readFoundPage } from "./customer-find-api-rows.js";
 import type { CustomerSearchList } from "./customer-search-list.js";
 import type { Logger } from "./logger.js";
-import { DEFAULT_ORDER_PAGE_SIZE, optionalSearch } from "./orders-list.js";
+import { optionalSearch } from "./orders-list.js";
 import { resolveVenueClock } from "./report-api.js";
 import "./errors.js";
 
@@ -34,12 +34,7 @@ function parsed(body: Record<string, unknown>): { text: string; page: number } {
   const { text, page = 0 } = body;
   const search = typeof text === "string" ? optionalSearch(text, "text") : undefined;
   if (search === undefined) throw new AppError("management.request_invalid", { field: "text" });
-  if (
-    typeof page !== "number" ||
-    page < 0 ||
-    !Number.isSafeInteger(page * DEFAULT_ORDER_PAGE_SIZE) ||
-    !Number.isInteger(page)
-  )
+  if (typeof page !== "number" || page < 0 || !Number.isSafeInteger(page))
     throw new AppError("management.request_invalid", { field: "page" });
   return { text: search, page };
 }

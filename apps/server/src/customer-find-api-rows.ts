@@ -1,3 +1,4 @@
+import { formatInvoiceNumber } from "@waitron/core";
 import type { Transaction } from "@waitron/db";
 import { holds, type PersonAuthority } from "@waitron/identity";
 import type {
@@ -13,13 +14,7 @@ import {
   type BusinessDayClock,
 } from "@waitron/shared";
 import { sql } from "drizzle-orm";
-import {
-  documentEmailsOf,
-  documentsOf,
-  foundCustomer,
-  type FoundCustomer,
-  type KnownPerson,
-} from "./customer-find-api-names.js";
+import { chosenCustomer, documentsOf, type KnownPerson } from "./customer-find-api-names.js";
 import type { CustomerSearchHits } from "./customer-search-list.js";
 import { visitsOf } from "./customer-search-visits.js";
 import { idSet } from "./find-bill-transactions.js";
@@ -36,21 +31,19 @@ import {
 type FoundBooking = CustomerBooking & { payments: CustomerBookingPayment[] };
 
 export interface FoundRow {
-  /** `sale` is a receipt or invoice without an order. */
-  kind: "order" | "sale" | "booking";
   id: string;
   /** `exact` by an order or invoice number typed in full. */
   part: "exact" | "coming" | "past";
   /** When the order was opened, or when an online order is collected; null for a booking, whose
    * `bookingDate` and `bookingTime` are the venue's own. */
   at: string | null;
-  customer: FoundCustomer;
+  customer: KnownPerson;
   /** Null for a booking. `online` when the order itself, not one merged into it, was made online. */
   order:
     | (Pick<
         OrderRow,
         "orderNumber" | "label" | "tables" | "counter" | "status" | "credited" | "total"
-      > & { stillOwed: OrderRow["stillOwed"]; online: boolean })
+      > & { online: boolean })
     | null;
   /** The row itself, or the booking its order's guests were seated on. */
   booking: FoundBooking | null;
@@ -59,7 +52,6 @@ export interface FoundRow {
 export interface FoundPage {
   rows: FoundRow[];
   total: number;
-  page: number;
   pageSize: number;
   timeZone: string;
 }
@@ -96,16 +88,13 @@ export async function readFoundPage(
   /** The rows that `ids` lead to: a payment leads to its booking, and a booking whose guests have
    * sat down to its order. */
   async function rowsOf(ids: readonly string[]) {
-    const found = (await bookings?.find(tx, ids)) ?? [];
-    const paid = new Set(found.flatMap(({ paymentSaleIds }) => paymentSaleIds));
+    const { found, saleIds } = (await bookings?.find(tx, ids)) ?? { found: [], saleIds: [] };
+    const paid = new Set(saleIds);
     const seated = found.flatMap(({ tabId }) => tabId ?? []);
-    const orders =
-      seated.length === 0
-        ? []
-        : await tx.all<{ id: string }>(sql`${visitsOf(idSet(seated), idSet([]))}`);
+    const orders = await tx.all<{ id: string }>(sql`${visitsOf(idSet(seated), idSet([]))}`);
     return {
       waiting: found.filter(({ tabId }) => tabId === null),
-      ids: new Set([...ids.filter((id) => !paid.has(id)), ...orders.map(({ id }) => id)]),
+      ids: [...ids.filter((id) => !paid.has(id)), ...orders.map(({ id }) => id)],
     };
   }
 
@@ -127,7 +116,7 @@ export async function readFoundPage(
     scope: orderScope(authority, clock),
   };
   const placed = [
-    ...(await readOrderPlacing(tx, { ...filter, ids: [...found.ids] })).map((order) => {
+    ...(await readOrderPlacing(tx, { ...filter, ids: found.ids })).map((order) => {
       const at = order.wantedAt ?? order.at;
       const coming =
         order.wantedAt !== null &&
@@ -156,68 +145,48 @@ export async function readFoundPage(
   const orders = new Map(listed.map((row) => [row.id, row]));
   const guests = await readOrderGuests(tx, orderIds, bookings);
   const documents = await documentsOf(tx, orderIds);
-  const emails = holds(authority, "report.export") ? await documentEmailsOf(tx, orderIds) : [];
-  const booked = [
-    ...shown.flatMap(({ id }) => waiting.get(id) ?? []),
-    ...[...guests.values()].flatMap((guest) => guest.bookings),
-  ];
-  const paid = new Map(
-    ((await bookings?.withPayments(tx, booked, deps.core)) ?? []).map((row) => [row.id, row]),
-  );
+  const seesEmails = holds(authority, "report.export");
+  const bookingsOf = (id: string) => guests.get(id)?.bookings ?? [waiting.get(id)!];
+  const booked = shown.flatMap(({ id }) => bookingsOf(id));
+  const paid = (await bookings?.withPayments(tx, booked, deps.core)) ?? [];
 
   const question = searchQuestion(text, deps.callingCode);
   const rows = shown.map(({ id, at, place }): FoundRow => {
     const order = orders.get(id);
-    const guest = guests.get(id);
+    const collection = guests.get(id)?.collection;
     const own = documents.filter(({ visit }) => visit === id);
-    const seen = (order ? (guest?.bookings ?? []) : [waiting.get(id)!]).map((booking) =>
-      paid.get(booking.id)!,
-    );
-    const ofBookings = seen.map((booking) => ({
-      name: booking.contactName,
-      phone: booking.contactPhone,
-      booking,
-    }));
+    const seen = bookingsOf(id).map((booking) => paid.find((row) => row.id === booking.id)!);
     const known: (KnownPerson & { booking?: FoundBooking })[] = [
-      ...ofBookings,
-      ...(guest?.collection ? [guest.collection] : []),
-      ...own.filter(({ tax }) => tax !== null).map(({ name, tax }) => ({ name, tax })),
-      ...emails.filter(({ visit }) => visit === id).map(({ email }) => ({ name: null, email })),
-      ...(bookings && order?.partyName ? [{ name: order.partyName }] : []),
+      ...seen.map((each) => ({ name: each.contactName, detail: each.contactPhone, booking: each })),
+      ...(collection ? [{ name: collection.name, detail: collection.email }] : []),
+      ...own.flatMap(({ name, tax }) => (tax === null ? [] : { name, detail: tax })),
+      ...own.flatMap(({ email }) => (email && seesEmails ? { name: null, detail: email } : [])),
+      ...(bookings && order?.partyName ? [{ name: order.partyName, detail: null }] : []),
     ];
-    const { customer, person } = foundCustomer(
-      known,
-      {
-        order: order?.orderNumber ?? null,
-        invoices: order
-          ? own.map(({ number }) => number)
-          : seen.flatMap(({ payments }) => payments.map(({ invoiceNumber }) => invoiceNumber)),
-      },
-      question,
-      deps.callingCode,
-    );
+    const numbers = order
+      ? own.flatMap(({ code, number }) => (code === null ? [] : formatInvoiceNumber(code, number)))
+      : seen.flatMap(({ payments }) => payments.map(({ invoiceNumber }) => invoiceNumber));
+    if (order?.orderNumber) numbers.unshift(String(order.orderNumber));
+    const { customer, person } = chosenCustomer(known, numbers, question, deps.callingCode);
     return {
-      kind: order === undefined ? "booking" : order.kind === "bill" ? "order" : "sale",
       id,
       part: PARTS[place]!,
       at,
       customer,
-      order:
-        order === undefined
-          ? null
-          : {
-              orderNumber: order.orderNumber,
-              label: order.label,
-              tables: order.tables,
-              counter: order.counter,
-              status: order.status,
-              credited: order.credited,
-              total: order.total,
-              stillOwed: order.stillOwed,
-              online: guest?.collection !== undefined && !guest.collection.takenOver,
-            },
-      booking: ofBookings.find((one) => one === person)?.booking ?? seen[0] ?? null,
+      order: order
+        ? {
+            orderNumber: order.orderNumber,
+            label: order.label,
+            tables: order.tables,
+            counter: order.counter,
+            status: order.status,
+            credited: order.credited,
+            total: order.total,
+            online: collection !== undefined && !collection.takenOver,
+          }
+        : null,
+      booking: person?.booking ?? seen[0] ?? null,
     };
   });
-  return { rows, total: placed.length, page, pageSize: DEFAULT_ORDER_PAGE_SIZE, timeZone };
+  return { rows, total: placed.length, pageSize: DEFAULT_ORDER_PAGE_SIZE, timeZone };
 }

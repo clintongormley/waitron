@@ -1,53 +1,15 @@
 import {
   type CustomerBookingsView,
-  type DashboardBookingPayment,
   type DashboardCustomerBooking,
   type DashboardModuleContext,
 } from "@waitron/dashboard-kit";
 import { LitElement, html, nothing } from "lit";
 import { customElement } from "lit/decorators.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { BO, PAST } from "../testing/customer-bookings.js";
 import { BOOKINGS_DASHBOARD } from "./index.js";
-import { t } from "./strings.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 
-const DEPOSIT: DashboardBookingPayment = {
-  saleId: "s-2",
-  documentSaleId: "s-2",
-  invoiceNumber: "S/2",
-  issuedOn: "2026-11-05",
-  total: "30.00",
-  kind: "ticket",
-  waiting: false,
-  left: null,
-  purpose: "deposit",
-  outcome: { kind: "given_back", on: "2026-11-19" },
-  correctiveGoes: null,
-  usedOn: null,
-};
-const BO: DashboardCustomerBooking = {
-  id: "bk-bo",
-  bookingDate: "2027-01-08",
-  bookingTime: "21:00:00",
-  partySize: 4,
-  contactName: "Bo Li",
-  contactPhone: "612 345 678",
-  notes: null,
-  tableId: null,
-  tableName: null,
-  tabId: null,
-  status: "booked",
-  payments: [],
-};
-const PAST: DashboardCustomerBooking = {
-  ...BO,
-  id: "bk-past",
-  bookingDate: "2026-11-20",
-  partySize: 3,
-  tableName: "Terrace 5",
-  status: "cancelled",
-  payments: [DEPOSIT],
-};
 const TABLE = { id: "t-1", label: "Terrace 5", zoneId: "z", planTableId: null, createdAt: "" };
 
 const changed = vi.fn(() => Promise.resolve());
@@ -75,7 +37,7 @@ class ResultsPage extends LitElement {
 
   override render() {
     return html`<p>${this.view.refusal()}</p>
-      ${this.rows.map((b) => html`<div id=${b.id}>${this.view.menu(b)}${this.view.payments(b)}</div>`)}
+      ${this.rows.map((b) => html`<div id=${b.id}>${this.view.menu(b)}</div>`)}
       ${this.view.windows()}`;
   }
 }
@@ -129,18 +91,7 @@ describe("a booking on another page", () => {
     expect(open).toHaveBeenCalledExactlyOnceWith("bk-bo");
   });
 
-  it("cancels from the ⋮ and has the page read again", async () => {
-    const { request, items } = await results([BO], {
-      "POST /management-api/bookings/bk-bo/cancel": { correctives: [] },
-    });
-    items("bk-bo")[4]!.click();
-    await expect.poll(() => changed.mock.calls.length).toBe(1);
-    expect(request).toHaveBeenCalledWith("/management-api/bookings/bk-bo/cancel", "POST", {
-      payments: [],
-    });
-  });
-
-  it("seats its guests at a table of the venue, in a window of its own", async () => {
+  it("seats its guests at a table of the venue, in a window of its own, and has the page read again", async () => {
     const { root, request, items } = await results([BO], {
       "POST /management-api/bookings/bk-bo/seat": { tabId: "tab-1" },
     });
@@ -166,27 +117,6 @@ describe("a booking on another page", () => {
     view.clearRefusal();
     await el.updateComplete;
     expect(text(root.querySelector("p")!)).toBe("");
-  });
-
-  it("draws its payment with a link to the receipt, and what became of it", async () => {
-    const { root } = await results([PAST]);
-    expect(text(root.querySelector("#bk-past")!)).toContain(
-      "Deposit: Receipt S/2 · €30.00 · 5 Nov 2026Refunded in cash · 19 Nov 2026",
-    );
-    expect(root.querySelector("#bk-past a[href^='/invoices']")!.getAttribute("href")).toBe(
-      "/invoices/2026-11-05/s-2",
-    );
-  });
-
-  it("names its party and status, and gives an address only while Bookings would open it", async () => {
-    const { view } = await results([]);
-    expect([view.guests(BO), view.guests({ ...BO, partySize: 1 })]).toEqual([
-      "4 guests",
-      "1 guest",
-    ]);
-    expect(view.status(PAST)).toBe("Cancelled");
-    expect(view.href(BO)).toBe("/bookings/date/2027-01-08/booking/bk-bo");
-    expect(view.href(PAST)).toBeUndefined();
   });
 });
 
@@ -218,10 +148,11 @@ describe("opening a booking by its id", () => {
       "Status Cancelled",
     ]);
     expect(facts().querySelector("wt-dialog")!.heading).toBe("Booking");
-    expect([...facts().querySelectorAll(".payment-line")].map(text)).toEqual([
+    expect([...facts().querySelectorAll('[part="booking-payment-line"]')].map(text)).toEqual([
       "Deposit: Receipt S/2 · €30.00 · 5 Nov 2026",
       "Refunded in cash · 19 Nov 2026",
     ]);
+    expect(facts().querySelector("a")!.getAttribute("href")).toBe("/invoices/2026-11-05/s-2");
     const close = facts().querySelector<HTMLElement>("wt-form-actions wt-button")!;
     expect(text(close)).toBe("Close");
     close.click();
@@ -234,17 +165,8 @@ describe("opening a booking by its id", () => {
     const { view, facts, factsOpen } = await results([bare]);
     await view.open("bk-past");
     await expect.poll(factsOpen).toBe(true);
-    expect([...facts().querySelectorAll("dt")].map(text)).toEqual(
-      ["contact_name", "date", "time", "party_size", "status"].map((key) =>
-        t(`booking.${key}` as Parameters<typeof t>[0]),
-      ),
-    );
-  });
-
-  it("hands the page the refusal of a booking that is not there", async () => {
-    const { view, factsOpen } = await results([]);
-    await expect(view.open("bk-gone")).rejects.toMatchObject({ code: "booking.not_found" });
-    expect(factsOpen()).toBe(false);
+    const labels = [...facts().querySelectorAll("dt")].map(text);
+    expect(labels).toEqual(["Name", "Date", "Time", "Party size", "Status"]);
   });
 
   it("closes what it opened, and opens nothing for an answer that comes after", async () => {

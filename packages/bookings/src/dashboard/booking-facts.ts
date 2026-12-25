@@ -6,7 +6,7 @@ import { customElement, property } from "lit/decorators.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import { paymentLine, paymentStateLine } from "./booking-payment-row.js";
+import { paymentLines } from "./booking-payment-row.js";
 import { bookingStatusName, t } from "./strings.js";
 import type { Booking } from "./client.js";
 
@@ -23,15 +23,15 @@ export class BookingFacts extends LitElement {
       dl.details {
         margin-block-end: var(--wt-space-4);
       }
-      .payment-line {
+      [part="booking-payment-line"] {
         display: block;
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
-      .payment-line a {
+      a {
         color: var(--wt-color-primary-text);
       }
-      .whole {
+      [part="booking-payment-word"] {
         white-space: nowrap;
       }
     `,
@@ -56,11 +56,7 @@ export class BookingFacts extends LitElement {
         ${b.tableName ? detailRow(t("booking.table"), b.tableName) : nothing}
         ${detailRow(t("booking.status"), bookingStatusName(b.status))}
       </dl>
-      ${b.payments.map(
-        (payment) =>
-          html`<span class="payment-line">${paymentLine(payment, this.invoicePreviewHref)}</span
-            >${paymentStateLine(payment, "panel")}`,
-      )}`;
+      ${paymentLines(b, this.invoicePreviewHref)}`;
   }
 
   override render(): TemplateResult {

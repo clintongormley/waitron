@@ -140,21 +140,6 @@ export function bookingsOnDay(tx: Transaction, date: string) {
   return bookingsWhere(tx, eq(bookings.bookingDate, date));
 }
 
-/** The payments of `bookingIds`, each booking's in the order they were recorded. */
-export function paymentLinks(tx: Transaction, bookingIds: readonly string[]) {
-  return tx
-    .select({
-      bookingId: bookingAdvances.bookingId,
-      saleId: bookingAdvances.advanceSaleId,
-      purpose: bookingAdvances.purpose,
-    })
-    .from(bookingAdvances)
-    .where(
-      sql`${bookingAdvances.bookingId} in (select value from json_each(${JSON.stringify(bookingIds)}))`,
-    )
-    .orderBy(asc(bookingAdvances.createdAt), asc(bookingAdvances.id));
-}
-
 /** `rows` in their order, each with its payments. */
 export async function withPayments<T extends { id: string }>(
   tx: Transaction,
@@ -164,10 +149,20 @@ export async function withPayments<T extends { id: string }>(
   const links =
     rows.length === 0
       ? []
-      : await paymentLinks(
-          tx,
-          rows.map((row) => row.id),
-        );
+      : await tx
+          .select({
+            bookingId: bookingAdvances.bookingId,
+            saleId: bookingAdvances.advanceSaleId,
+            purpose: bookingAdvances.purpose,
+          })
+          .from(bookingAdvances)
+          .where(
+            inArray(
+              bookingAdvances.bookingId,
+              rows.map((row) => row.id),
+            ),
+          )
+          .orderBy(asc(bookingAdvances.createdAt), asc(bookingAdvances.id));
   const described =
     links.length === 0
       ? []
@@ -199,9 +194,9 @@ export async function readListedBooking(
   id: string,
   core: Pick<BookingAdvanceServices, "describeAdvances">,
 ): Promise<ListedBooking> {
-  const rows = await bookingsWhere(tx, eq(bookings.id, id));
-  if (rows.length === 0) throw new AppError("booking.not_found", { bookingId: id });
-  return (await withPayments(tx, rows, core))[0]!;
+  const [row] = await withPayments(tx, await bookingsWhere(tx, eq(bookings.id, id)), core);
+  if (!row) throw new AppError("booking.not_found", { bookingId: id });
+  return row;
 }
 
 export interface RecordBookingAdvanceInput {

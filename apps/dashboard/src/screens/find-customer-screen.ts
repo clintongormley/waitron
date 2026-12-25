@@ -30,16 +30,15 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-data-table.js";
 import "@waitron/ui/src/components/wt-input.js";
-import "@waitron/ui/src/components/wt-toast.js";
 import type { DashboardApi } from "../api/client.js";
-import type { FoundVisitDto, OrderRowDto } from "../api/orders-api.js";
+import type { FoundVisitDto } from "../api/orders-api.js";
 import { codeMessage, codeOf, paramsOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { dashboardPath } from "../navigation.js";
 import { dashboardReadError } from "../widgets/dashboard-read-notice.js";
 import "../widgets/order-detail-dialog.js";
 import { mayReprint } from "../widgets/order-print-actions.js";
-import "../widgets/order-reprint-dialog.js";
+import { OrderPrinting } from "../widgets/order-printing.js";
 import { CustomerSearch } from "./find-customer-search.js";
 import { PanelRetry } from "./panel-retry.js";
 
@@ -72,6 +71,7 @@ export function customerBookingsFor(
 export class FindCustomerScreen extends LitElement {
   static override styles = [
     ListRefusalActions.styles,
+    OrderPrinting.styles,
     baseStyles,
     pageTitleStyles,
     tableTextLinkStyles,
@@ -92,11 +92,11 @@ export class FindCustomerScreen extends LitElement {
       }
       wt-data-table::part(what),
       wt-data-table:not([phone-rows])::part(booking-payment-line) {
-        color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
       }
-      wt-data-table::part(mark) {
-        display: block;
+      wt-data-table::part(what),
+      wt-data-table::part(mark),
+      wt-data-table:not([phone-rows])::part(booking-payment-line) {
         color: var(--wt-color-text-muted);
       }
       wt-data-table::part(heading-cell) {
@@ -109,7 +109,9 @@ export class FindCustomerScreen extends LitElement {
       wt-data-table::part(tree-cell) {
         padding-inline-start: 0;
       }
-      wt-data-table::part(booking-payment-line) {
+      wt-data-table::part(mark),
+      wt-data-table::part(booking-payment-line),
+      wt-data-table::part(row-menu) {
         display: block;
       }
       wt-data-table::part(booking-payment-word) {
@@ -117,7 +119,6 @@ export class FindCustomerScreen extends LitElement {
       }
       /* The button is taller than two lines of text: it gives the cell's padding back. */
       wt-data-table::part(row-menu) {
-        display: block;
         margin-block: calc(-1 * var(--wt-space-3));
       }
       wt-data-table[phone-rows]::part(row-menu) {
@@ -126,14 +127,6 @@ export class FindCustomerScreen extends LitElement {
       wt-data-table[phone-rows]::part(row-link-chevron) {
         position: relative;
         inset-block-start: var(--wt-space-1);
-      }
-      wt-toast {
-        position: fixed;
-        inset-block-end: calc(var(--wt-space-3) + env(safe-area-inset-bottom));
-        inset-inline-end: var(--wt-space-3);
-        max-inline-size: min(calc(100% - 2 * var(--wt-space-3)), calc(var(--wt-tap-min) * 11));
-        z-index: 40;
-        overflow-wrap: anywhere;
       }
     `,
   ];
@@ -147,8 +140,6 @@ export class FindCustomerScreen extends LitElement {
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
   @state() private orderId: string | null = null;
   @state() private refusal: string | null = null;
-  @state() private reprintRow: OrderRowDto | null = null;
-  @state() private printNotice: string | null = null;
   #bookingId: string | null = null;
   #bookings?: CustomerBookingsView;
   #started = false;
@@ -166,6 +157,7 @@ export class FindCustomerScreen extends LitElement {
   };
   readonly #opener = () =>
     this.#openedFrom?.isConnected ? this.#openedFrom : this.renderRoot.querySelector("h1");
+  readonly #printing = new OrderPrinting(this, this.#opener);
 
   override connectedCallback(): void {
     super.connectedCallback();
@@ -196,9 +188,11 @@ export class FindCustomerScreen extends LitElement {
   #restoreAddress(): void {
     if (!this.#started || this.#url.read("dashboard") !== "find") return;
     const order = this.#url.read("order");
-    if (order !== null && order !== this.orderId) this.refusal = this.printNotice = null;
-    if (order !== this.orderId) this.reprintRow = null;
-    this.orderId = order;
+    if (order !== this.orderId) {
+      if (order !== null) this.refusal = null;
+      this.#printing.detailChanged(order);
+      this.orderId = order;
+    }
     const booking = this.#url.read("booking");
     if (booking === this.#bookingId) return;
     this.#bookingId = booking;
@@ -297,69 +291,71 @@ export class FindCustomerScreen extends LitElement {
     return menu === nothing ? rowLinkChevron() : html`<span part="row-menu">${menu}</span>`;
   }
 
-  #href({ kind, id, booking }: FoundVisitDto): string {
+  #href({ order, id, booking }: FoundVisitDto): string {
     const path = encodePathSegment(id);
-    if (kind !== "booking") return `/orders/order/${path}`;
+    if (order) return `/orders/order/${path}`;
     return this.#bookings?.href(booking!) ?? `/find/booking/${path}`;
   }
 
   #phoneRow(row: Row) {
     if (isHeading(row)) return { title: headingText(row) };
-    const { customer, order, booking } = row;
+    const { order, booking } = row;
+    const { name, detail } = row.customer;
     const usual = order ? order.status === "paid" && !order.credited : this.#toCome(booking!);
     const line = [...this.#visit(row), this.#date(row), ...(usual ? [] : this.#status(row))];
     return {
-      title: customer.name ?? customer.detail?.value ?? none,
+      title: name ?? none,
       end: order ? formatMoney(order.total, currentLocale()) : nothing,
-      detail: html`${customer.name && customer.detail ? html`<div>${customer.detail.value}</div>` : nothing}
+      detail: html`${detail === null ? nothing : html`<div>${detail}</div>`}
         <div>${phoneRowJoined(line, " · ")}</div>
         ${this.#payments(row)}`,
     };
   }
 
   #columns(): DataTableColumn<Row>[] {
-    const column = (
-      key: string,
-      label: string,
-      cell: (row: FoundVisitDto) => unknown,
-      more: Partial<DataTableColumn<Row>> = {},
-    ): DataTableColumn<Row> => ({
-      key,
-      label,
-      cell: (row) => (isHeading(row) ? nothing : cell(row)) as TemplateResult,
-      ...more,
-    });
+    const of = (cell: (row: FoundVisitDto) => TemplateResult | string) => (row: Row) =>
+      isHeading(row) ? "" : cell(row);
     return [
-      column("customer", t("orders.detail.customer"), () => nothing, {
-        cell: (row) =>
-          isHeading(row)
-            ? headingText(row)
-            : html`<div>
-                <div part="who">${row.customer.name ?? row.customer.detail?.value ?? none}</div>
-                ${row.customer.name && row.customer.detail ? html`<div part="what">${row.customer.detail.value}</div>` : nothing}
-              </div>`,
-      }),
-      column(
-        "visit",
-        t("find.visit"),
-        (row) => html`${this.#visit(row).join(" · ")}${this.#payments(row)}`,
-      ),
-      column("date", t("find.date"), (row) => this.#date(row)),
-      column("status", t("orders.col.status"), (row) => {
-        const [status, mark] = this.#status(row);
-        return html`${status}${mark ? html`<span part="mark">${mark}</span>` : nothing}`;
-      }),
-      column(
-        "total",
-        t("orders.col.total"),
-        ({ order }) => (order ? formatMoney(order.total, currentLocale()) : none),
-        { numeric: true },
-      ),
-      column("actions", t("orders.col.actions"), (row) => this.#action(row), {
+      {
+        key: "customer",
+        label: t("orders.detail.customer"),
+        cell: (row) => {
+          if (isHeading(row)) return headingText(row);
+          const { name, detail } = row.customer;
+          return html`<div>
+            <div part="who">${name ?? none}</div>
+            ${detail === null ? nothing : html`<div part="what">${detail}</div>`}
+          </div>`;
+        },
+      },
+      {
+        key: "visit",
+        label: t("find.visit"),
+        cell: of((row) => html`${this.#visit(row).join(" · ")}${this.#payments(row)}`),
+      },
+      { key: "date", label: t("find.date"), cell: of((row) => this.#date(row)) },
+      {
+        key: "status",
+        label: t("orders.col.status"),
+        cell: of((row) => {
+          const [status, mark] = this.#status(row);
+          return html`${status}${mark ? html`<span part="mark">${mark}</span>` : nothing}`;
+        }),
+      },
+      {
+        key: "total",
+        label: t("orders.col.total"),
+        cell: of(({ order }) => (order ? formatMoney(order.total, currentLocale()) : none)),
+        numeric: true,
+      },
+      {
+        key: "actions",
+        label: t("orders.col.actions"),
+        cell: of((row) => this.#action(row)),
         hideHeadingLabel: true,
         pinned: "end",
         align: "end",
-      }),
+      },
     ];
   }
 
@@ -381,10 +377,10 @@ export class FindCustomerScreen extends LitElement {
         .rowHref=${(row: Row) => (isHeading(row) ? null : this.#href(row))}
         .rowClick=${(row: FoundVisitDto, opener: HTMLElement) => {
           this.#openedFrom = opener;
-          this.#open(row.kind === "booking" ? "booking" : "order", row.id);
+          this.#open(row.order ? "order" : "booking", row.id);
         }}
         .rowClickLabel=${(row: FoundVisitDto) =>
-          `${t(row.order === null && row.booking!.status === "booked" ? "action.edit" : "orders.view")}: ${row.customer.name ?? row.customer.detail?.value ?? this.#visit(row).join(" · ")}`}
+          `${t(row.order === null && row.booking!.status === "booked" ? "action.edit" : "orders.view")}: ${row.customer.name ?? this.#visit(row).join(" · ")}`}
         .phoneRow=${(row: Row) => this.#phoneRow(row)}
         .loading=${found === undefined && !failure}
         .loadingMessage=${t("find.loading")}
@@ -407,23 +403,8 @@ export class FindCustomerScreen extends LitElement {
       }`;
   }
 
-  #printConfirmation() {
-    return html`<wt-toast
-      .open=${this.printNotice !== null}
-      .message=${this.printNotice ?? ""}
-      close-label=${t("action.close")}
-      @wt-close=${(event: Event) => {
-        event.stopPropagation();
-        this.printNotice = null;
-      }}
-    ></wt-toast>`;
-  }
-
   #orderWindows() {
     const id = this.orderId;
-    const print = (event: CustomEvent<{ row: OrderRowDto }>) => {
-      this.reprintRow = event.detail.row;
-    };
     return html`<dashboard-order-detail-dialog
         .api=${this.api}
         .orderId=${id}
@@ -432,8 +413,8 @@ export class FindCustomerScreen extends LitElement {
         .permissionContinuation=${this.permissionContinuation}
         .mayExport=${this.canExport}
         .canInspectInvoices=${this.canInspectInvoices}
-        @order-reprint=${print}
-        @order-invoice-print=${print}
+        @order-reprint=${this.#printing.openFromDetail}
+        @order-invoice-print=${this.#printing.openFromDetail}
         @order-unavailable=${(event: CustomEvent<string>) => {
           if (this.#url.read("order") !== event.detail) return;
           event.preventDefault();
@@ -445,22 +426,9 @@ export class FindCustomerScreen extends LitElement {
           if (id && event.composedPath()[0] === detail.shadowRoot?.querySelector("wt-dialog"))
             this.#close("order", id);
         }}
-        >${id === null ? nothing : this.#printConfirmation()}</dashboard-order-detail-dialog
+        >${id === null ? nothing : this.#printing.confirmation()}</dashboard-order-detail-dialog
       >
-      <dashboard-order-reprint-dialog
-        .api=${this.api}
-        .row=${this.reprintRow}
-        .mode=${this.reprintRow?.invoiceType === "F1" ? "choose" : "receipt"}
-        .opener=${this.#opener()}
-        @wt-close=${() => {
-          this.reprintRow = null;
-        }}
-        @order-print-queued=${(event: CustomEvent<string>) => {
-          this.reprintRow = null;
-          this.printNotice = event.detail;
-        }}
-      ></dashboard-order-reprint-dialog>
-      ${id === null ? this.#printConfirmation() : nothing}`;
+      ${this.#printing.window(this.api)} ${id === null ? this.#printing.confirmation() : nothing}`;
   }
 
   override render() {

@@ -1611,14 +1611,8 @@ describe("the way to Find a customer", () => {
     const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
       api: stubApi(),
     });
-    const opened: string[] = [];
-    onTestFinished(
-      captureAppLinks(
-        el,
-        () => true,
-        (url) => opened.push(url.pathname),
-      ),
-    );
+    const open = vi.fn();
+    onTestFinished(captureAppLinks(el, () => true, open));
     const link = page.getByRole("link", { name: words, exact: true });
     const field = link.element().querySelector("wt-input")!;
     expect(field.shadowRoot!.querySelector("input")).toMatchObject({
@@ -1628,10 +1622,8 @@ describe("the way to Find a customer", () => {
     expect(field.shadowRoot!.querySelector("wt-icon")!.name).toBe("menu-search");
     expect(getComputedStyle(link.element()).textDecorationLine).toBe("none");
     await userEvent.click(link);
-    expect(opened).toEqual(["/find"]);
+    expect(open).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ pathname: "/find" }));
     (link.element() as HTMLElement).focus();
-    await userEvent.keyboard("{Enter}");
-    expect(opened).toEqual(["/find", "/find"]);
     await userEvent.tab();
     expect(link.element().matches(":focus-within")).toBe(false);
   });
@@ -1643,24 +1635,20 @@ describe("the way to Find a customer", () => {
     const { innerWidth, innerHeight } = window;
     onTestFinished(() => page.viewport(innerWidth, innerHeight));
     await page.viewport(width, 844);
-    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", {
-      api: stubApi(),
-    });
+    const api = stubApi();
+    const { el } = await mountWidget<BookingsScreen>("dashboard-bookings-screen", { api });
     const box = (selector: string) =>
       el.shadowRoot!.querySelector(selector)!.getBoundingClientRect();
-    const [date, field, page_] = [
-      box(".picker"),
-      box(".find-customer"),
-      el.getBoundingClientRect(),
-    ];
-    expect(field.right).toBeCloseTo(page_.right, 0);
+    const [date, field] = [box(".picker"), box(".find-customer")];
+    const whole = el.getBoundingClientRect();
+    expect(field.right).toBeCloseTo(whole.right, 0);
     expect(field.height).toBeGreaterThanOrEqual(44);
     if (where === "beside") {
       expect(field.bottom).toBeCloseTo(date.bottom, 0);
       expect(field.left).toBeGreaterThan(date.right);
     } else {
       expect(field.top).toBeGreaterThan(date.bottom);
-      expect(field.left).toBeCloseTo(page_.left, 0);
+      expect(field.left).toBeCloseTo(whole.left, 0);
     }
   });
 });

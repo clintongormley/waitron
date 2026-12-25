@@ -115,32 +115,28 @@ async function pay(bookingId: string, purpose: "deposit" | "advance", second = 0
   return saleId;
 }
 
-it("finds a booking by its own id or by a payment's sale, once, with all its payments' sales", async () => {
+it("finds a booking by its own id or by a payment's sale, once, and gives it its payments as Bookings lists them", async () => {
   const [paid, unpaid] = [await book(), await book({ bookingTime: "22:00:00" })];
   const sales = [await pay(paid, "deposit"), await pay(paid, "advance", 1)];
   await pay(await book(), "deposit");
-  const find = (...ids: string[]) => inTx((tx) => BOOKINGS_CUSTOMERS.find(tx, ids));
-
-  expect(await find(paid, sales[1]!, unpaid, randomUUID())).toMatchObject([
-    { id: paid, contactName: "Marta Ruiz", paymentSaleIds: sales },
-    { id: unpaid, paymentSaleIds: [] },
-  ]);
-  expect(await find(sales[1]!)).toMatchObject([{ id: paid, paymentSaleIds: sales }]);
-  expect(await find()).toEqual([]);
-});
-
-it("gives bookings their payments as Bookings lists them", async () => {
-  const [paid, unpaid] = [await book(), await book({ bookingTime: "22:00:00" })];
-  await pay(paid, "deposit");
   const { bookingAdvances: core } = fakeCore({ nodeId: randomUUID() });
   await inTx(async (tx) => {
-    const found = await BOOKINGS_CUSTOMERS.find(tx, [unpaid, paid]);
+    const ids = [unpaid, paid, sales[1]!, randomUUID()];
+    const { found, saleIds } = await BOOKINGS_CUSTOMERS.find(tx, ids);
+    expect(found.map(({ id }) => id)).toEqual([paid, unpaid]);
+    expect(saleIds).toEqual([sales[1]]);
     const given = await BOOKINGS_CUSTOMERS.withPayments(tx, found, core);
-    const listed = await listBookings(tx, { date: "2026-12-14" }, core);
-    expect(given.map(({ payments }) => payments)).toEqual(listed.map(({ payments }) => payments));
-    expect(given).toMatchObject([
-      { id: paid, payments: [{ purpose: "deposit" }] },
-      { id: unpaid, payments: [] },
+    expect(given.map(({ payments }) => payments.map(({ purpose }) => purpose))).toEqual([
+      ["deposit", "advance"],
+      [],
     ]);
+    expect(await listBookings(tx, { date: "2026-12-14" }, core)).toEqual(
+      expect.arrayContaining(given),
+    );
+    expect(await BOOKINGS_CUSTOMERS.find(tx, [sales[0]!])).toMatchObject({
+      found: [{ id: paid }],
+      saleIds: [sales[0]],
+    });
+    expect(await BOOKINGS_CUSTOMERS.find(tx, [])).toEqual({ found: [], saleIds: [] });
   });
 });

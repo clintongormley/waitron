@@ -13,19 +13,18 @@ import { customerBookingsFor, type FindCustomerScreen } from "../screens/find-cu
 
 export const NOW = new Date("2026-12-24T12:00:00Z");
 
+/** A booking for two at `when`, the venue's own day and time. */
 const booking = (
   id: string,
   contactName: string,
   contactPhone: string,
-  bookingDate: string,
-  bookingTime: string,
-  partySize: number,
+  when: string,
   more: Partial<DashboardCustomerBooking> = {},
 ): DashboardCustomerBooking => ({
   id,
-  bookingDate,
-  bookingTime: `${bookingTime}:00`,
-  partySize,
+  bookingDate: when.slice(0, 10),
+  bookingTime: `${when.slice(11)}:00`,
+  partySize: 2,
   contactName,
   contactPhone,
   notes: null,
@@ -36,34 +35,25 @@ const booking = (
   payments: [],
   ...more,
 });
-const deposit = (
-  id: string,
-  invoiceNumber: string,
-  issuedOn: string,
-  total: string,
-): DashboardBookingPayment => ({
-  saleId: id,
-  documentSaleId: id,
-  invoiceNumber,
-  issuedOn,
-  total,
+const DEPOSIT: DashboardBookingPayment = {
+  saleId: "s4",
+  documentSaleId: "s4",
+  invoiceNumber: "S/4",
+  issuedOn: "2026-12-07",
+  total: "40.00",
   kind: "ticket",
   waiting: true,
-  left: total,
+  left: "40.00",
   purpose: "deposit",
   outcome: null,
   correctiveGoes: "email",
   usedOn: null,
-});
-const visit = (
-  of: DashboardCustomerBooking,
-  part: FoundVisitDto["part"] = "coming",
-): FoundVisitDto => ({
-  kind: "booking",
+};
+const visit = (of: DashboardCustomerBooking, part: FoundVisitDto["part"]): FoundVisitDto => ({
   id: of.id,
   part,
   at: null,
-  customer: { name: of.contactName, detail: { kind: "phone", value: of.contactPhone! } },
+  customer: { name: of.contactName, detail: of.contactPhone },
   order: null,
   booking: of,
 });
@@ -74,17 +64,15 @@ const order = (
   at: string,
   total: string,
   of: Partial<NonNullable<FoundVisitDto["order"]>>,
-  more: Partial<FoundVisitDto> = {},
 ): FoundVisitDto => ({
-  kind: "order",
   id,
   part: "past",
   at,
-  customer: { name, detail: { kind: "phone", value: detail } },
+  customer: { name, detail },
   order: {
     orderNumber: 7,
     label: null,
-    tables: [],
+    tables: ["Terrace 5"],
     counter: false,
     status: "paid",
     credited: null,
@@ -93,106 +81,43 @@ const order = (
     ...of,
   },
   booking: null,
-  ...more,
 });
 
-export const LI = visit(booking("b2", "Li Bo", "655 010 204", "2027-01-02", "14:00", 2));
-export const BO = visit(
-  booking("b1", "Bo Li", "612 345 678", "2027-01-08", "21:00", 4, {
-    payments: [deposit("s4", "S/4", "2026-12-07", "40.00")],
-  }),
-);
+export const LI = visit(booking("b2", "Li Bo", "655 010 204", "2027-01-02 14:00"), "coming");
+const FOR_FOUR = { partySize: 4, payments: [DEPOSIT] };
+const TO_COME = booking("b1", "Bo Li", "612 345 678", "2027-01-08 21:00", FOR_FOUR);
+export const BO = visit(TO_COME, "coming");
 export const TERRACE = order("o1", "Bo Li", "X1234567L", "2026-12-13T14:10:00Z", "84.00", {
   tables: ["Terrace 3"],
 });
-export const ONLINE = order(
-  "o2",
-  "Bo Li",
-  "bo.li@terrace.example.com",
-  "2026-12-02T19:15:00Z",
-  "25.00",
-  { orderNumber: 1042, counter: true, online: true },
-);
-export const GONE = visit(
-  booking("b3", "Bo Li", "612 345 678", "2026-11-20", "21:00", 3, {
-    status: "cancelled",
-    tableName: "Terrace 5",
-  }),
-  "past",
-);
+const EMAIL = "bo.li@terrace.example.com";
+export const ONLINE = order("o2", "Bo Li", EMAIL, "2026-12-02T19:15:00Z", "25.00", {
+  orderNumber: 1042,
+  online: true,
+});
+const CANCELLED = { status: "cancelled" } as const;
+const GONE = visit(booking("b3", "Bo Li", "612 345 678", "2026-11-20 21:00", CANCELLED), "past");
 export const LEFT = order("o3", "Li Bo", "655 010 204", "2026-11-07T13:20:00Z", "46.20", {
-  tables: ["Terrace 5"],
   status: "left_without_paying",
 });
-export const LINDQVIST = order(
-  "o4",
-  "Bo Lindqvist",
-  "bo.lindqvist@example.com",
-  "2026-10-18T11:40:00Z",
-  "31.40",
-  { orderNumber: 871, counter: true, online: true },
-);
 /** The design's answer to "bo li". */
-export const ROWS = [LI, BO, TERRACE, ONLINE, GONE, LEFT, LINDQVIST];
+export const ROWS = [LI, BO, TERRACE, ONLINE, GONE, LEFT];
 /** A guest who has sat down: the row is the order, and says who booked. */
-export const SEATED = order(
-  "o5",
-  "Eva",
-  "600 000 005",
-  "2026-12-24T11:30:00Z",
-  "12.00",
-  {
-    tables: ["Terrace 1"],
-    status: "open",
-  },
-  {
-    booking: booking("b5", "Eva", "600 000 005", "2026-12-24", "12:30", 2, {
-      status: "seated",
-      tabId: "o5",
-    }),
-  },
-);
+export const SEATED = {
+  ...order("o5", "Eva", "600 000 005", "2026-12-24T11:30:00Z", "12.00", { status: "open" }),
+  booking: booking("b5", "Eva", "600 000 005", "2026-12-24 12:30", {
+    status: "seated",
+    tabId: "o5",
+  }),
+};
 
-export const found = (rows: FoundVisitDto[], more = {}) => ({
+export const found = (rows: FoundVisitDto[], total = rows.length) => ({
   state: "ready",
   rows,
-  total: rows.length,
-  page: 0,
+  total,
   pageSize: 50,
   timeZone: "Europe/Madrid",
-  ...more,
 });
-
-const ORDER_DETAIL = {
-  row: {
-    ...ONLINE.order,
-    kind: "bill",
-    id: "o2",
-    at: ONLINE.at,
-    partyId: null,
-    partyName: null,
-    saleId: "s2",
-    invoiceNumber: "A/2318",
-    invoiceType: "F2",
-    correctives: [],
-    stillOwed: null,
-    staff: [],
-    departedAt: null,
-  },
-  timeZone: "Europe/Madrid",
-  guest: { collection: { name: "Bo Li", email: "bo.li@terrace.example.com", wantedAt: ONLINE.at } },
-  lines: [],
-  discounts: [],
-  invoices: [],
-  tenders: [],
-  payments: [],
-  party: null,
-  departure: null,
-  reprints: [],
-  invoicePdfDownloads: [],
-  deliveries: null,
-  reissue: null,
-};
 
 /** The page with the real Bookings module, answered by `find`. */
 export async function mountFind(
@@ -215,8 +140,7 @@ export async function mountFind(
     {
       api: {
         findCustomers: find,
-        getOrder: vi.fn().mockResolvedValue(ORDER_DETAIL),
-        getOrderMoney: vi.fn(() => new Promise(() => undefined)),
+        getOrder: vi.fn(() => new Promise(() => undefined)),
         liveData: new LiveData(),
         ...api,
       } as unknown as DashboardApi,

@@ -31,7 +31,6 @@ import "@waitron/ui/src/components/wt-date-range-filter.js";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-switch.js";
-import "@waitron/ui/src/components/wt-toast.js";
 import { PanelRetry } from "./panel-retry.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { type DashboardApi } from "../api/client.js";
@@ -61,7 +60,7 @@ import {
 import "../widgets/invoice-customer-dialog.js";
 import "../widgets/order-detail-dialog.js";
 import { mayPrintInvoice, mayReprint } from "../widgets/order-print-actions.js";
-import "../widgets/order-reprint-dialog.js";
+import { OrderPrinting } from "../widgets/order-printing.js";
 import { titleRowStyles } from "../widgets/title-row.js";
 
 const money = (value: string) => formatMoney(value, currentLocale());
@@ -96,6 +95,7 @@ export class OrdersScreen extends LitElement {
 
   static override styles = [
     ListRefusalActions.styles,
+    OrderPrinting.styles,
     dashboardReadNoticeStyles,
     baseStyles,
     pageTitleStyles,
@@ -133,14 +133,6 @@ export class OrdersScreen extends LitElement {
         min-inline-size: var(--wt-tap-min);
         vertical-align: text-top;
       }
-      wt-toast {
-        position: fixed;
-        inset-block-end: calc(var(--wt-space-3) + env(safe-area-inset-bottom));
-        inset-inline-end: var(--wt-space-3);
-        max-inline-size: min(calc(100% - 2 * var(--wt-space-3)), calc(var(--wt-tap-min) * 11));
-        z-index: 40;
-        overflow-wrap: anywhere;
-      }
     `,
   ];
 
@@ -168,16 +160,13 @@ export class OrdersScreen extends LitElement {
       this.detailUnavailable = false;
     },
   );
-  @state() private reprintRow: OrderRowDto | null = null;
-  @state() private reprintMode: "receipt" | "choose" = "receipt";
-  @state() private printNotice: string | null = null;
   @state() private findingCustomer = false;
   #textTimer?: ReturnType<typeof setTimeout>;
   #addressFilters = addressOf(DEFAULT_ORDERS_FILTER);
-  #printingFromDetail = false;
   #openedFrom?: HTMLElement;
   readonly #detailOpener = () =>
     this.#openedFrom?.isConnected ? this.#openedFrom : this.renderRoot.querySelector("h1");
+  readonly #printing = new OrderPrinting(this, this.#detailOpener);
   #sort?: Pick<OrdersPageQuery, "sortKey" | "sortDirection">;
   #rangeReleased = false;
   #shownQuery?: Omit<OrdersPageQuery, "q" | "page"> & { search: string };
@@ -223,11 +212,8 @@ export class OrdersScreen extends LitElement {
     const detailChanged = id !== this.linkedOrder;
     if (detailChanged) {
       this.linkedOrder = id;
-      if (id !== null) {
-        this.printNotice = null;
-        this.detailUnavailable = false;
-      }
-      if (this.#printingFromDetail) this.reprintRow = null;
+      if (id !== null) this.detailUnavailable = false;
+      this.#printing.detailChanged(id);
     }
     const address = readOrdersFilter((key) => this.#url.read(key));
     const filters = addressOf(address);
@@ -376,12 +362,6 @@ export class OrdersScreen extends LitElement {
     this.#watch();
   }
 
-  #openPrint(row: OrderRowDto, fromDetail = false): void {
-    this.#printingFromDetail = fromDetail;
-    this.reprintMode = row.invoiceType === "F1" ? "choose" : "receipt";
-    this.reprintRow = row;
-  }
-
   #orderPath(id: string | null): string {
     return orderDetailPath(this.#url, "orders", id);
   }
@@ -418,18 +398,6 @@ export class OrdersScreen extends LitElement {
     const detail = event.currentTarget as HTMLElementTagNameMap["dashboard-order-detail-dialog"];
     if (event.composedPath()[0] !== detail.shadowRoot?.querySelector("wt-dialog")) return;
     this.#closeOrder(id);
-  }
-
-  #printConfirmation() {
-    return html`<wt-toast
-      .open=${this.printNotice !== null}
-      .message=${this.printNotice ?? ""}
-      close-label=${t("action.close")}
-      @wt-close=${(event: Event) => {
-        event.stopPropagation();
-        this.printNotice = null;
-      }}
-    ></wt-toast>`;
   }
 
   #columns(rows: readonly OrderRowDto[]): DataTableColumn<OrderRowDto>[] {
@@ -514,7 +482,7 @@ export class OrdersScreen extends LitElement {
                       icon="menu-print"
                       @click=${(event: Event) => {
                         event.stopPropagation();
-                        this.#openPrint(row);
+                        this.#printing.open(row);
                       }}
                       >${t("orders.print_document.title_dialog")}</wt-button
                     ></wt-row-actions
@@ -788,12 +756,8 @@ export class OrdersScreen extends LitElement {
         .permissionContinuation=${this.permissionContinuation}
         .mayExport=${this.canExport}
         .canInspectInvoices=${this.canInspectInvoices}
-        @order-reprint=${(event: CustomEvent<{ row: OrderRowDto }>) => {
-          this.#openPrint(event.detail.row, true);
-        }}
-        @order-invoice-print=${(event: CustomEvent<{ row: OrderRowDto }>) => {
-          this.#openPrint(event.detail.row, true);
-        }}
+        @order-reprint=${this.#printing.openFromDetail}
+        @order-invoice-print=${this.#printing.openFromDetail}
         @order-unavailable=${(event: CustomEvent<string>) => {
           if (this.#url.read("order") !== event.detail) return;
           event.preventDefault();
@@ -801,21 +765,9 @@ export class OrdersScreen extends LitElement {
           this.#closeOrder(event.detail);
         }}
         @wt-close=${this.#closeDetails}
-        >${detailOrderId === null ? nothing : this.#printConfirmation()}</dashboard-order-detail-dialog
+        >${detailOrderId === null ? nothing : this.#printing.confirmation()}</dashboard-order-detail-dialog
       >
-      <dashboard-order-reprint-dialog
-        .api=${this.api}
-        .row=${this.reprintRow}
-        .mode=${this.reprintMode}
-        .opener=${this.#printingFromDetail ? this.#detailOpener() : null}
-        @wt-close=${() => {
-          this.reprintRow = null;
-        }}
-        @order-print-queued=${(event: CustomEvent<string>) => {
-          this.reprintRow = null;
-          this.printNotice = event.detail;
-        }}
-      ></dashboard-order-reprint-dialog>
+      ${this.#printing.window(this.api)}
       <dashboard-invoice-customer-dialog
         .api=${this.api}
         .open=${this.findingCustomer}
@@ -824,7 +776,7 @@ export class OrdersScreen extends LitElement {
           this.findingCustomer = false;
         }}
       ></dashboard-invoice-customer-dialog>
-      ${detailOrderId === null ? this.#printConfirmation() : nothing}`;
+      ${detailOrderId === null ? this.#printing.confirmation() : nothing}`;
   }
 }
 

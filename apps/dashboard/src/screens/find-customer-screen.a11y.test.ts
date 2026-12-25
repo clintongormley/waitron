@@ -16,7 +16,7 @@ afterEach(() => {
 for (const theme of ["light", "dark"] as const)
   it.each([390, 1280])(`is accessible in ${theme} at %i px`, async (width) => {
     await page.viewport(width, 900);
-    const find = vi.fn().mockResolvedValue(found(ROWS, { total: 51 }));
+    const find = vi.fn().mockResolvedValue(found(ROWS, 51));
     const { host, root } = await mountFind(find, { theme });
     await expectNoA11yViolations(host);
     const field = root.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;

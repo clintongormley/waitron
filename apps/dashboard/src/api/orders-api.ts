@@ -128,14 +128,13 @@ export interface OrderInvoiceReferenceDto {
 
 /** One visit the search for a customer found. */
 export interface FoundVisitDto {
-  /** `sale` is a receipt or invoice without an order. */
-  kind: "order" | "sale" | "booking";
   id: string;
   /** `exact` by an order or invoice number typed in full. */
   part: "exact" | "coming" | "past";
   /** When the order was opened, or when an online order is collected; null for a booking. */
   at: string | null;
-  customer: { name: string | null; detail: { kind: string; value: string } | null };
+  /** As the row shows them: `detail` under the name, or in its place. */
+  customer: { name: string | null; detail: string | null };
   /** Null for a booking. */
   order:
     | (Pick<
@@ -148,32 +147,30 @@ export interface FoundVisitDto {
 }
 
 export type FoundVisitsDto =
-  | { state: "preparing" | "failed" }
+  | { state: "preparing" }
+  | { state: "failed" }
   | {
       state: "ready";
       rows: FoundVisitDto[];
       total: number;
-      page: number;
       pageSize: number;
       /** The venue's. */
       timeZone: string;
     };
 
-interface OrderGuestBookingDto {
-  contactName: string;
-  contactPhone: string | null;
-  partySize: number;
-  /** The venue's own calendar day and wall-clock time. */
-  bookingDate: string;
-  bookingTime: string;
-  status: "booked" | "seated" | "completed" | "no_show" | "cancelled";
-}
-
 /** Who the order is for. A part is missing when there is none or this person may not see it. */
 export interface OrderGuestDto {
-  booking?: OrderGuestBookingDto;
+  booking?: {
+    contactName: string;
+    contactPhone: string | null;
+    partySize: number;
+    /** The venue's own calendar day and wall-clock time. */
+    bookingDate: string;
+    bookingTime: string;
+    status: "booked" | "seated" | "completed" | "no_show" | "cancelled";
+  };
   /** The other bookings of a bill joined from more than one booked party. */
-  moreBookings?: OrderGuestBookingDto[];
+  moreBookings?: NonNullable<OrderGuestDto["booking"]>[];
   /** `takenOver` when it came with another bill, so this order's number is not the guest's. */
   collection?: { name: string; email: string; wantedAt: string; takenOver?: true };
 }

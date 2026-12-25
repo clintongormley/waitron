@@ -204,16 +204,14 @@ it("keeps the current top-level page bolder than idle pages in forced colours", 
   });
 });
 
-it("leaves 12px between Bookings and the visible divider", async () => {
+it("leaves 12px between Find a customer and the visible divider", async () => {
   await atSize(1280, 800, async () => {
     const { el } = await mountApp();
     const pinned = el.shadowRoot!.querySelector("#nav-group-panel-overview")!;
-    const bookings = pinned.querySelector("[data-test=nav-bookings]")!;
+    const last = pinned.querySelector("[data-test=nav-find]")!;
     const divider = getComputedStyle(pinned);
     expect(divider.borderBlockEndWidth).toBe("1px");
-    expect(pinned.getBoundingClientRect().bottom - bookings.getBoundingClientRect().bottom).toBe(
-      13,
-    );
+    expect(pinned.getBoundingClientRect().bottom - last.getBoundingClientRect().bottom).toBe(13);
   });
 });
 
@@ -335,6 +333,17 @@ it("a window too short for the strip, such as a phone held sideways, scrolls it 
     expect(button.bottom).toBeLessThanOrEqual(box.bottom + 1);
     expect(button.top).toBeGreaterThanOrEqual(box.top);
     expect(el.shadowRoot!.elementFromPoint(button.left + 2, button.top + 2)).toBe(last);
+  });
+});
+
+it("a wide window just too short for the strip scrolls it too", async () => {
+  await atSize(1280, 650, async () => {
+    localStorage.setItem(FOLDED_KEY, "true");
+    const { el } = await mountApp();
+    const aside = sidebar(el);
+    aside.scrollTop = aside.scrollHeight;
+    const bottom = stripButton(el, "configuration").getBoundingClientRect().bottom;
+    expect(bottom).toBeLessThanOrEqual(aside.getBoundingClientRect().bottom + 1);
   });
 });
 
@@ -774,7 +783,8 @@ describe("a section with several pages opens a panel beside its icon", () => {
   });
 
   it("kept within the layout when its icon is low in the window", async () => {
-    await atSize(1280, 650, async () => {
+    // The strip's last icon ends at 662 px; a lower window scrolls the strip instead.
+    await atSize(1280, 670, async () => {
       const { el } = await mountFoldedReading("configuration");
       const settings = stripButton(el, "configuration");
       const bottom = layout(el).getBoundingClientRect().bottom;
@@ -1016,7 +1026,7 @@ describe("a section with several pages opens a panel beside its icon", () => {
     });
   });
 
-  it("for staff, the Overview icon opens their only sidebar page directly", async () => {
+  it("for staff, the Overview icon opens the panel of their two pages", async () => {
     await atSize(1280, 800, async () => {
       localStorage.setItem(FOLDED_KEY, "true");
       const { el } = await mountApp({
@@ -1026,7 +1036,20 @@ describe("a section with several pages opens a panel beside its icon", () => {
       });
       await userEvent.click(stripButton(el, "overview"));
       await el.updateComplete;
-      await expect.poll(() => location.pathname).toBe("/orders");
+      expect(panelPages(el).map((page) => page.dataset.test)).toEqual([
+        "strip-panel-find",
+        "strip-panel-orders",
+      ]);
+    });
+  });
+
+  it("not when the section holds only one page, which its icon opens directly", async () => {
+    await atSize(1280, 800, async () => {
+      const { el, pages } = await mountFoldedReading("purchasing");
+      expect(pages.map(({ test }) => test)).toEqual(["purchases"]);
+      await userEvent.click(stripButton(el, "purchasing"));
+      await el.updateComplete;
+      await expect.poll(() => location.pathname).toBe("/purchases");
       expect(panel(el)).toBeNull();
     });
   });

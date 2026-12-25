@@ -45,7 +45,7 @@ export const dashboardAppStyles = css`
 
   /* A phone held sideways is wider than the drawer's breakpoint and too short for every icon,
      so there the strip scrolls, and clips its tooltips; each button keeps its name. */
-  @media (max-height: 40rem) {
+  @media (max-height: 42rem) {
     .sidebar.folded {
       overflow-y: auto;
     }

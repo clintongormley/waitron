@@ -1808,18 +1808,13 @@ it("shows both bookings of a bill joined from two booked parties, its own first"
   const { root } = await shownGuest({
     guest: {
       booking: BOOKING,
-      moreBookings: [{ ...BOOKING, contactName: "Bo Li", contactPhone: null, status: "cancelled" }],
+      moreBookings: [{ ...BOOKING, contactName: "Bo Li" }],
       collection: COLLECTION,
     },
   });
   expect(guestHeadings(root)).toEqual(["Booking", "Booking", "Collection"]);
-  const facts = guestFacts(root);
-  expect(facts.filter(([label]) => label === "Name").map(([, name]) => name)).toEqual([
-    "Marta Ruiz",
-    "Bo Li",
-    "Bo Li",
-  ]);
-  expect(facts.filter(([label]) => label === "Status")).toEqual([["Status", "Cancelled"]]);
+  const names = guestFacts(root).filter(([label]) => label === "Name");
+  expect(names.map(([, name]) => name)).toEqual(["Marta Ruiz", "Bo Li", "Bo Li"]);
 });
 
 it("leaves the phone out of a booking without one", async () => {

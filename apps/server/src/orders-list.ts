@@ -24,7 +24,7 @@ import {
   ordersWordRank,
   readOrderListPlaces,
 } from "./orders-list-places.js";
-import { NO_PENDING_OFF, readPendingOff, type PendingOff } from "./bill-discounts-off-sql.js";
+import { readPendingOff, type PendingOff } from "./bill-discounts-off-sql.js";
 import "./errors.js";
 
 export const ORDER_STATUSES = [
@@ -187,15 +187,20 @@ const amongIds = ({ ids }: OrderListFilter, id: SQL): SQL =>
   ids === undefined ? sql`` : sql` and ${id} in ${idSet(ids)}`;
 
 // Money columns are cast to text: `rawCentsToDecimal` refuses the number an uncast integer arrives as.
-function rowsSql(filter: OrderListFilter, off: PendingOff): SQL {
+/** Without `off` no row has the sum of its dishes or of its corrections. */
+function rowsSql(filter: OrderListFilter, off?: PendingOff): SQL {
+  const corrections = off ? CORRECTIONS : sql`null`;
+  const dishes = off
+    ? sql`cast((select coalesce(sum(l.line_total), 0) from working_order_lines l where l.working_order_id = wo.id) - ${off.of(sql`wo.id`)} as text)`
+    : sql`null`;
   return sql`
   select 'bill' as kind, wo.id as id, wo.opened_at as at, wo.order_number as order_number, wo.label as label,
          wo.party_id as party_id, p.name as party_name, coalesce(dd.label, wo.delivery_table_label) as delivery_label,
          s.id as sale_id, sr.code as series_code, s.invoice_number as invoice_number,
          s.counterparty_tax_id as counterparty_tax_id,
          cast(s.total as text) as sale_total,
-         cast((select coalesce(sum(l.line_total), 0) from working_order_lines l where l.working_order_id = wo.id) - ${off.of(sql`wo.id`)} as text) as lines_total,
-         ${CORRECTIONS} as corrections, null as operator_id, null as operator_name,
+         ${dishes} as lines_total,
+         ${corrections} as corrections, null as operator_id, null as operator_name,
          ${BILL_STATUS} as status, ud.recorded_at as departed_at, p.table_names as party_table_names, wo.bill_name, wo.delivery_table_id
   from working_orders wo
   left join parties p on p.id = wo.party_id
@@ -210,7 +215,7 @@ function rowsSql(filter: OrderListFilter, off: PendingOff): SQL {
   union all
   select 'sale', s.id, s.issued_at, null, null, null, null, null, s.id, sr.code, s.invoice_number,
          s.counterparty_tax_id,
-         cast(s.total as text), '0', ${CORRECTIONS}, s.operator_id, op.display_name,
+         cast(s.total as text), '0', ${corrections}, s.operator_id, op.display_name,
          case when sv.id is not null then 'voided' when ss.id is not null then 'paid' else 'waiting_for_payment' end,
          null, null, null, null
   from sales s indexed by sales_working_order_id_key
@@ -426,7 +431,7 @@ export async function readOrderPlacing(tx: Transaction, filter: OrderListFilter)
     status: OrderStatus;
     wantedAt: string | null;
     cancelledAt: string | null;
-  }>(sql`with r as (${rowsSql(filter, NO_PENDING_OFF)})
+  }>(sql`with r as (${rowsSql(filter)})
     select r.id, r.at, r.status, c.wanted_at as "wantedAt", c.cancelled_at as "cancelledAt"
     from r left join collection_schedule c on c.order_id = r.id
     where ${whereOf(filterClauses(filter))}`);

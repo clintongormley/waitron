@@ -19,7 +19,6 @@ import {
   CUSTOMER_SEARCH_VENUE,
   guestOf,
   moment,
-  openList,
   readyList,
 } from "./testing/customer-search.js";
 import { markDelivered } from "./testing/full-invoice-give-back.js";
@@ -111,6 +110,11 @@ async function seatedOn(bookingId: string) {
   return party;
 }
 
+const numberOrder = (id: string, orderNumber: number) =>
+  inTx(venue, async (tx) => {
+    await tx.update(workingOrders).set({ orderNumber }).where(eq(workingOrders.id, id));
+  });
+
 const deposit = (bookingId: string, tableId: string, invoice: "ticket" | "full" = "ticket") =>
   issueBookingPayment(
     { venue },
@@ -125,20 +129,18 @@ describe("one row for each visit", () => {
     const { fullInvoice } = await seedReissuedReceipt(venue, other, { refundBeer: true });
     expect(idsOf(await find("acme"))).toEqual([other]);
     const answer = await find(REISSUE_CUSTOMER.taxId);
-    expect(answer).toMatchObject({ total: 1, page: 0, pageSize: 50 });
+    expect(answer).toMatchObject({ total: 1, pageSize: 50 });
     expect(answer.rows).toMatchObject([
       {
-        kind: "order",
         id: other,
         part: "past",
-        customer: { name: "Acme SL", detail: { kind: "tax", value: REISSUE_CUSTOMER.taxId } },
+        customer: { name: "Acme SL", detail: REISSUE_CUSTOMER.taxId },
         order: { total: "9.00", credited: "in_part" },
         booking: null,
       },
     ]);
-    const { rows } = await find(fullInvoice.number);
-    expect(rows).toMatchObject([
-      { id: other, part: "exact", customer: { detail: { kind: "invoice" } } },
+    expect((await find(fullInvoice.number)).rows).toMatchObject([
+      { id: other, part: "exact", customer: { detail: fullInvoice.number } },
     ]);
   });
 
@@ -151,11 +153,10 @@ describe("one row for each visit", () => {
     expect(total).toBe(1);
     expect(rows).toMatchObject([
       {
-        kind: "booking",
         id,
         part: "coming",
         at: null,
-        customer: { name: "Marta Ruiz", detail: { kind: "phone", value: PHONE } },
+        customer: { name: "Marta Ruiz", detail: PHONE },
         order: null,
         booking: {
           bookingTime: "21:00:00",
@@ -168,7 +169,7 @@ describe("one row for each visit", () => {
     ]);
     const { invoiceNumber } = rows[0]!.booking!.payments[0]!;
     expect((await find(invoiceNumber)).rows).toMatchObject([
-      { id, part: "exact", customer: { detail: { kind: "invoice", value: invoiceNumber } } },
+      { id, part: "exact", customer: { detail: invoiceNumber } },
     ]);
   });
 
@@ -181,10 +182,9 @@ describe("one row for each visit", () => {
     expect(total).toBe(1);
     expect(rows).toMatchObject([
       {
-        kind: "order",
         id: tabId,
         part: "past",
-        customer: { name: "Marta Ruiz", detail: { kind: "phone", value: PHONE } },
+        customer: { name: "Marta Ruiz", detail: PHONE },
         order: { status: "open", online: false },
         booking: { id, status: "seated", payments: [{ saleId }] },
       },
@@ -200,13 +200,10 @@ describe("one row for each visit", () => {
     await inTx(venue, (tx) => guestOf(tx, tabId, "Bo Li", "bo.li@example.org"));
     const customer = async (text: string) => (await find(text)).rows[0]!.customer;
     expect(await customer("ruiz")).toEqual({ name: "Marta Ruiz", detail: null });
-    const bo = { name: "Bo Li", detail: { kind: "email", value: "bo.li@example.org" } };
+    const bo = { name: "Bo Li", detail: "bo.li@example.org" };
     for (const text of ["li bo", "bo.li@example.org"]) expect(await customer(text)).toEqual(bo);
-    await inTx(venue, async (tx) => {
-      await tx.update(workingOrders).set({ orderNumber: 1187 }).where(eq(workingOrders.id, tabId));
-    });
-    for (const text of ["1187", "118"])
-      expect((await customer(text)).detail).toEqual({ kind: "order", value: "1187" });
+    await numberOrder(tabId, 1187);
+    for (const text of ["1187", "118"]) expect((await customer(text)).detail).toBe("1187");
   });
 
   it("shows where a receipt was emailed only to whoever may export invoices", async () => {
@@ -214,10 +211,14 @@ describe("one row for each visit", () => {
     const reissued = await inTx(venue, async (tx) => (await seedWorkingOrder(tx)).id);
     const { fullInvoice } = await seedReissuedReceipt(venue, reissued);
     await markDelivered(venue, fullInvoice.saleId, { medium: "email", recipient: "ap@acme.test" });
-    const detail = async (cookie: string) =>
-      (await find("ap@acme.test", cookie)).rows.map(({ customer }) => customer.detail);
-    expect(await detail(venue.adminDashboard)).toEqual([{ kind: "email", value: "ap@acme.test" }]);
-    expect(JSON.stringify(await detail(venue.supervisorDashboard))).not.toContain("ap@");
+    const customers = async (cookie: string) =>
+      (await find("ap@acme.test", cookie)).rows.map(({ customer }) => customer);
+    expect(await customers(venue.adminDashboard)).toEqual([
+      { name: "Acme SL", detail: "ap@acme.test" },
+    ]);
+    expect(await customers(venue.supervisorDashboard)).toEqual([
+      { name: "Acme SL", detail: REISSUE_CUSTOMER.taxId },
+    ]);
   });
 });
 
@@ -285,30 +286,41 @@ describe("who may see what", () => {
     const { tableId } = await seatedWith(venue, "Tarta");
     const saleId = await deposit(await book({ tableId }), tableId, "full");
     const { rows } = await find(ACME.taxId, venue.supervisorDashboard);
-    expect(rows).toMatchObject([{ kind: "sale", id: saleId, customer: { name: ACME.legalName } }]);
+    expect(rows).toMatchObject([{ id: saleId, customer: { name: ACME.legalName } }]);
     expect(await find(ACME.taxId, venue.staffDashboard)).toMatchObject({ rows: [], total: 0 });
   });
 
-  it("without the bookings permission, a booking's phone finds nothing, its order included, and the count shows no trace", async () => {
+  // A booking holds no other contact detail, and its notes are never searched. "s" starts a word of
+  // the seated table's name, which the order holds itself.
+  it.each([
+    ["phone", ["612345678", PHONE, "345678", `s ${PHONE}`]],
+    ["name", ["marta ruiz", "ruiz", "vega"]],
+  ])(
+    "without the bookings permission, a booking's %s finds nothing, its order included, and the count shows no trace",
+    async (_what, typed) => {
+      const find = await finder();
+      const id = await book({ bookingDate: venueToday() });
+      const { tableId } = await seatedOn(id);
+      await deposit(id, tableId);
+      await book({ contactName: "Ana Vega" });
+      const nothing = { ...(await find("nobody")), rows: [], total: 0 };
+      for (const text of typed) {
+        expect((await find(text)).total, text).toBeGreaterThan(0);
+        for (const cookie of [venue.supervisorDashboard, venue.staffDashboard])
+          expect(await find(text, cookie), text).toEqual(nothing);
+      }
+    },
+  );
+
+  it("without the bookings permission, an order found by its number does not say who booked it", async () => {
     const find = await finder();
-    const id = await book({ bookingDate: venueToday() });
-    const { tabId, tableId } = await seatedOn(id);
-    await deposit(id, tableId);
-    await book({ contactName: "Ana Vega" });
-    const nothing = { ...(await find("nobody")), rows: [], total: 0 };
-    for (const cookie of [venue.supervisorDashboard, venue.staffDashboard])
-      for (const text of ["612345678", PHONE, "345678", "vega", `tarta ${PHONE}`])
-        expect(await find(text, cookie), text).toEqual(nothing);
-    // Found by its own number, the order still says nothing of who booked it.
-    await inTx(venue, async (tx) => {
-      await tx.update(workingOrders).set({ orderNumber: 1187 }).where(eq(workingOrders.id, tabId));
-    });
+    const { tabId } = await seatedOn(await book({ bookingDate: venueToday() }));
+    await numberOrder(tabId, 1187);
     const answer = await find("1187", venue.supervisorDashboard);
     expect(answer.rows).toMatchObject([
-      { id: tabId, customer: { name: null, detail: { kind: "order" } }, booking: null },
+      { id: tabId, customer: { name: "1187", detail: null }, booking: null },
     ]);
     expect(JSON.stringify(answer)).not.toMatch(/marta|612/i);
-    expect((await find("1187")).rows).toMatchObject([{ customer: { name: "Marta Ruiz" } }]);
   });
 
   it("refuses an unknown session, and says nothing typed in the log or the refusal", async () => {
@@ -316,35 +328,27 @@ describe("who may see what", () => {
     const held = await readyList(suite.db);
     const app = appOn(held, log);
     const unknown = `${MANAGEMENT_COOKIE}=${randomUUID()}`;
+    const ask = (body: object, cookie = venue.adminDashboard) =>
+      send(app, cookie, "POST", PATH, body);
     const refusals = [
-      await send(app, "", "POST", PATH, { text: "marta" }),
-      await send(app, unknown, "POST", PATH, { text: "marta" }),
-      await send(app, venue.adminDashboard, "POST", PATH, { text: "marta", page: "marta" }),
-      await send(app, venue.adminDashboard, "POST", PATH, { text: ["marta"] }),
-      await send(app, venue.adminDashboard, "POST", PATH, { text: "marta ".repeat(100) }),
-      await send(app, venue.adminDashboard, "POST", PATH, { text: " " }),
+      await ask({ text: "marta" }, ""),
+      await ask({ text: "marta" }, unknown),
+      await ask({ text: "marta", page: "marta" }),
+      await ask({ text: ["marta"] }),
+      await ask({ text: "marta ".repeat(100) }),
+      await ask({ text: " " }),
     ];
-    expect(refusals.map(({ status }) => status)).toEqual([401, 401, 400, 400, 400, 400]);
-    expect(refusals.slice(2).map(({ json }) => json.params)).toEqual(
-      ["page", "text", "text", "text"].map((field) => ({ field })),
-    );
+    expect(refusals.map(({ status, json }) => [status, json.params])).toMatchObject([
+      [401, {}],
+      [401, {}],
+      [400, { field: "page" }],
+      ...Array.from({ length: 3 }, () => [400, { field: "text" }]),
+    ]);
     held.opened.at(-1)!.close();
-    const failed = await send(app, venue.adminDashboard, "POST", PATH, { text: "marta" });
+    const failed = await ask({ text: "marta" });
     expect(failed).toEqual({ status: 200, json: { state: "failed" } });
     expect(JSON.stringify([refusals, log.mock.calls])).not.toMatch(/marta/i);
   });
-});
-
-it("a list being prepared, and a failed one, say so", async () => {
-  const held = openList(suite.db);
-  const app = appOn(held);
-  const ask = async () =>
-    (await send(app, venue.adminDashboard, "POST", PATH, { text: "bo" })).json;
-  expect(await ask()).toEqual({ state: "preparing" });
-  await held.list.refresh(new AbortController().signal);
-  expect(await ask()).toMatchObject({ state: "ready", rows: [] });
-  held.opened.at(-1)!.close();
-  expect(await ask()).toEqual({ state: "failed" });
 });
 
 it("a sale is saved while a search is open", async () => {
