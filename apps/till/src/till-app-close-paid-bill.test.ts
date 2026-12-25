@@ -508,6 +508,30 @@ it("saves a receipt instead, waits for the bill and its dishes, then closes it a
   ]);
 });
 
+it("refuses Finish table while a receipt instead is being saved, then closes as a receipt", async () => {
+  const stillOpen = { code: "party.bill_outstanding", status: 409 };
+  const finishTable = vi.fn().mockRejectedValue(stillOpen);
+  const { el, api } = await openPaid({ ...ADVANCE, api: { finishTable } });
+  const finish = async () => {
+    emit(tableOrder(el), "finish-table");
+    await flush(el, 10);
+    el.shadowRoot!.querySelector<HTMLElement>("[data-finish-settled]")?.click();
+    await flush(el, 10);
+  };
+  const save = holdBack(api, "setOrderInvoiceChoice");
+  choose(el, "receipt-instead");
+  await finish();
+  expect(api.closeZeroBill).not.toHaveBeenCalled();
+  const said = tableOrder(el).shadowRoot!.querySelector("[data-finish-refusal]");
+  expect(text(said)).toContain("A bill for this table is still unpaid.");
+  save.resolve();
+  await expect.poll(() => off(el)).toEqual([false, false]);
+  await finish();
+  await expect
+    .poll(() => vi.mocked(api.closeZeroBill).mock.calls)
+    .toEqual([["wo-4", expect.objectContaining({ shownInvoice: null })]]);
+});
+
 const beta = { ...acme.recipient, legalName: "Beta SL", taxId: "B87654321" };
 it.each<[string, unknown, Partial<PartyBill>, string, string | undefined]>([
   ["no answer, though it was saved", lostAnswer, {}, "The box did not answer.", undefined],

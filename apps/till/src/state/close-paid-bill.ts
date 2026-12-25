@@ -423,7 +423,6 @@ export class PaidBillClose {
   }
 }
 
-/** What a table's order screen draws and presses. */
 export interface PaidBillButtons extends Pick<
   PaidBillClose,
   "press" | "emailStep" | "leave" | "changing"
@@ -432,7 +431,7 @@ export interface PaidBillButtons extends Pick<
   /** Whether the customer page may offer a receipt: with nothing left to pay, only where the invoice
    * line above the closing buttons does. */
   receiptAllowed(billId: string): boolean;
-  /** Runs a save made elsewhere, which resolves true when it may have reached the box; closing
-   * buttons already drawn wait until the bill has then been read again. */
+  /** Runs a save, true if it may have reached the box, and greys drawn closing buttons until the bill
+   * is then read again; runs nothing while a close or another change to the bill is out. */
   hold(billId: string, run: () => Promise<boolean>): Promise<void>;
 }
