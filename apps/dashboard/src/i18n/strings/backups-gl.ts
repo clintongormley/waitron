@@ -145,6 +145,73 @@ export const galicianBackups = {
   "backup.archive_test.read_mismatch": "O ficheiro de proba lido non coincide co que se escribiu.",
   "backup.archive_test.not_listed":
     "Escribiuse o ficheiro de proba, pero o almacenamento non o mostrou na lista.",
+  "backup.fault.up_to_date.first": "Copias ao día",
+  "backup.fault.only_on_box.first": "Copias só neste servidor",
+  "backup.fault.none_yet.first": "Aínda non hai copias",
+  "backup.fault.off.first": "Copias desactivadas",
+  "backup.fault.not_main_box.first": "As copias fainas o servidor principal",
+  "backup.fault.failed.first": "Fallou a última copia de seguridade {place}",
+  "backup.fault.overdue.first": "As copias de seguridade {place} van con atraso",
+  "backup.fault.not_checked.first": "Non se puideron comprobar as copias de seguridade {place}",
+  "backup.fault.none_yet_place.first": "Aínda non hai copias de seguridade {place}",
+  "backup.fault.cloud_disconnected.first": "Este servidor xa non está conectado a Waitron Cloud",
+  "backup.fault.settings_unusable.first":
+    "As copias de seguridade programadas están desactivadas porque non se puideron usar os axustes gardados",
+  "backup.fault.timed_out.reason": "O almacenamento non respondeu a tempo.",
+  "backup.fault.key_refused.reason": "O almacenamento rexeitou a chave de acceso.",
+  "backup.fault.disk_low.first": "Non se fixo a copia de seguridade",
+  "backup.fault.disk_low.reason": "Precisa {needed} de espazo libre e no disco quedan {available}.",
+  "backup.fault.run_stopped.first":
+    "A última copia de seguridade detívose antes de chegar a ningún destino",
+  "backup.fault.run_stopped.reason": "Non se gardou ningunha copia nova. {cause}",
+  "backup.fault.stream_stopped.first": "A copia continua está detida",
+  "backup.fault.stream_stopped.reason":
+    "Os cambios novos non chegan á localización das copias de seguridade.{cause}",
+  "backup.fault.stream_stopped_spare.first":
+    "A copia no servidor de reserva non funciona e non lle chegan cambios novos",
+  "backup.fault.stream_new_key.first":
+    "A copia continua precisa unha nova chave de copia de seguridade",
+  "backup.fault.stream_refused.first": "Rexeitouse a copia continua",
+  "backup.fault.stream_refused.reason":
+    "Pode que outro servidor estea a gardar a copia deste local na mesma localización das copias de seguridade.",
+  "backup.fault.stream_refused_spare.first": "Rexeitouse a copia no servidor de reserva",
+  "backup.fault.stream_settings_spare.first":
+    "A copia no servidor de reserva non se iniciou porque non se puido usar con seguridade a configuración deste servidor",
+  "backup.fault.stream_settings_spare.reason":
+    "É un fallo de Waitron ou da instalación deste servidor. Reinicialo non resolve o fallo.",
+  "backup.fault.location_refused.first":
+    "A localización das copias de seguridade está a rexeitar este servidor",
+  "backup.fault.location_refused.reason":
+    "Pode que a súa chave de acceso xa non funcione ou que a localización xa non admita a comprobación coa que Waitron impide que dous servidores sobrescriban as súas copias.",
+  "backup.fault.location_refused_spare.first":
+    "O servidor de reserva non recibe os datos do local porque este servidor non pode contactar con el ou porque o de reserva o rexeita",
+  "backup.fault.location_refused_spare.reason":
+    "Este servidor non pode contactar con el ou porque o de reserva o rexeita.",
+  "backup.fault.stream_paused.first": "A copia continua está en pausa",
+  "backup.fault.stream_paused.reason":
+    "O servidor leva tanto tempo sen poder acceder á localización das copias de seguridade que deixou de copiar para protexer o seu disco.",
+  "backup.fault.stream_paused_spare.first": "A copia no servidor de reserva está en pausa",
+  "backup.fault.stream_paused_spare.reason":
+    "Este servidor leva tanto tempo sen poder contactar co de reserva que deixou de copiar para protexer o seu disco.",
+  "backup.fault.stream_behind.first":
+    "A copia continua leva {minutes} minutos de atraso e aínda non inclúe as vendas máis recentes",
+  "backup.fault.stream_behind.reason": "Aínda non inclúe as vendas máis recentes.",
+  "backup.fault.stream_behind_spare.first":
+    "A copia no servidor de reserva leva {seconds} segundos de atraso mentres {phase}",
+  "backup.fault.no_master_key.first": "Non hai chave mestra",
+  "backup.fault.pack_none.first": "Falta o paquete de recuperación",
+  "backup.fault.pack_old.first": "O paquete de recuperación non está ao día",
+  "backup.fault.pack_copies.reason": "Non di onde están agora as túas copias.",
+  "backup.fault.pack_cloud.reason": "Fáltalle o código QR de Waitron Cloud.",
+  "backup.fault.pack_unreadable.reason": "O servidor non pode ler onde están agora as túas copias.",
+  "backup.fault.sealed_state.first":
+    "O servidor non puido actualizar a copia cifrada das súas chaves e dos seus axustes que garda cos teus datos",
+  "backup.fault.old_copies_kept.first":
+    "Consérvanse as copias antigas na localización das copias de seguridade porque non se atopou o marcador",
+  "backup.fault.old_copies_kept_spare.first":
+    "Consérvanse as copias antigas no servidor de reserva porque non se atopou o seu marcador",
+  "backup.fault.first_start_failed.first":
+    "Este servidor non puido acabar de se configurar despois da restauración",
   "backup.schedule.title": "Cando facer as copias de seguridade",
   "backup.schedule.days": "Días",
   "backup.schedule.days_daily": "Todos os días",
