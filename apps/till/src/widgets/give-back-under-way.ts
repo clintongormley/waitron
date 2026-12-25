@@ -230,7 +230,7 @@ export class TillGiveBackUnderWay extends LitElement {
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("correction")) {
       this.current = this.correction;
-      // Shown as under way until the box answers the saved press.
+      // Opens as under way when a saved press still has to be sent again.
       if (this.correction.state !== "open" && (this.#savedCash() ?? this.#savedCard()) !== null)
         this.current = { ...this.correction, state: "open" };
     }
@@ -351,8 +351,10 @@ export class TillGiveBackUnderWay extends LitElement {
     if (correction.state !== this.current.state || correction.moneyBack !== this.current.moneyBack)
       this.cashGiven = null;
     // An ended correction never opens again, so the box pays nothing for these: it answers what the
-    // lost press paid, or refuses. While that is still unknown, the refund stays shown as under way.
+    // lost press paid, or refuses.
     if (correction.state !== "open") {
+      const cash = this.#savedCash();
+      if (cash !== null) await this.#settleLost(this.#giveCash(cash), () => this.#savedCash());
       if (this.#savedCard() !== null)
         await this.#settleLost(
           async () =>
@@ -362,8 +364,6 @@ export class TillGiveBackUnderWay extends LitElement {
             ),
           () => this.#savedCard(),
         );
-      const cash = this.#savedCash();
-      if (cash !== null) await this.#settleLost(this.#giveCash(cash), () => this.#savedCash());
     }
     this.current = correction;
   }
@@ -623,6 +623,7 @@ export class TillGiveBackUnderWay extends LitElement {
   #cards(): RefundableTender[] {
     return this.tenders.filter(
       (row) =>
+        this.correction.state === "open" &&
         row.method === "card" &&
         !row.returned &&
         positive(row.appliedRemaining) &&

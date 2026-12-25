@@ -121,18 +121,25 @@ export class InvoiceCorrectionSession {
     return this.#read(this.#key(correctionId));
   }
 
-  /** The correction a saved cash press was made on from the receipt `saleId`. */
+  /** The correction a saved cash press was made on from the receipt `saleId`. An entry that cannot
+   * be read is passed over. */
   savedCashOn(saleId: string): string | undefined {
     const prefix = scopePrefix(this.scope);
-    return withJournalStorage(this.storage, (storage) => {
-      for (const key of Object.keys(storage)) {
-        if (!key.startsWith(`${prefix}["${CASH_ENTRY}",`)) continue;
-        const saved = JSON.parse(storage.getItem(key)!) as { saleId?: unknown };
-        if (saved.saleId === saleId)
+    const entries = withJournalStorage(this.storage, (storage) =>
+      Array.from({ length: storage.length }, (_, index) => storage.key(index))
+        .filter((key): key is string => key?.startsWith(`${prefix}["${CASH_ENTRY}",`) === true)
+        .map((key) => [key, storage.getItem(key)!] as const),
+    );
+    for (const [key, raw] of entries) {
+      try {
+        this.#read(key);
+        if ((JSON.parse(raw) as { saleId?: unknown }).saleId === saleId)
           return (JSON.parse(key.slice(prefix.length)) as [string, string])[1];
+      } catch {
+        continue;
       }
-      return undefined;
-    });
+    }
+    return undefined;
   }
 
   /** `saleId`: the receipt staff opened, saved beside the request and never sent. */
@@ -157,7 +164,8 @@ export class InvoiceCorrectionSession {
 }
 
 /** The receipt as the Refund window opens on it. When nothing is under way but this person's press
- * on a refund that has since ended is still saved, that refund is the one under way. */
+ * on a refund that has since ended is still saved under `saleId`, that refund is the one under
+ * way. */
 export async function readRefundWithLost(window: {
   api: Pick<TillApi, "readGiveBack" | "getInvoiceCorrection">;
   saleId: string;

@@ -318,6 +318,22 @@ it("finds a saved cash press by its receipt, for this person only", async () => 
   expect(another.savedCashOn("sale-1")).toBeUndefined();
 });
 
+it("passes over saved cash presses it cannot read when finding one by its receipt", async () => {
+  const h = harness([lost()]);
+  await expect(h.session.giveCash("correction-1", cashAsk, undefined, "sale-1")).rejects.toThrow();
+  const key = Object.keys(localStorage)[0]!;
+  const entry = localStorage.getItem(key)!;
+  // Storage promises no order, so one damaged entry sorts and is written on each side.
+  localStorage.clear();
+  localStorage.setItem(key.replace("correction-1", "correction-0"), "{");
+  localStorage.setItem(key, entry);
+  localStorage.setItem(key.replace("correction-1", "correction-2"), "{");
+  expect(h.reopen().savedCashOn("sale-1")).toBe("correction-1");
+
+  localStorage.setItem(key, JSON.stringify({ ...JSON.parse(entry), version: 2 }));
+  expect(h.reopen().savedCashOn("sale-1")).toBeUndefined();
+});
+
 it("sends the box no receipt id", async () => {
   const h = harness([lost(), ok]);
   const give = () => h.session.giveCash("correction-1", cashAsk, undefined, "sale-1");

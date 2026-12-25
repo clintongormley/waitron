@@ -6203,6 +6203,92 @@ describe("reopened after the answer to a refund's last part was lost", () => {
     expect(cashSaved()).not.toBeNull();
   });
 
+  it("neither reads nor sends by itself a card part the card company had not answered while the refund is still open", async () => {
+    const api = await lostLast("card");
+    api.refundTransaction.mockResolvedValueOnce(refundAnswer({ appliedAmount: "4.00" }));
+    await refundsOn(api).retry("sale-1");
+    api.readGiveBack.mockResolvedValue({ ...VIEW, underWay: UNDER_WAY });
+    api.getInvoiceCorrection.mockResolvedValue(UNDER_WAY);
+    const reads = api.getInvoiceCorrection.mock.calls.length;
+    const { el } = await mount(api);
+    await vi.waitFor(() => expect(inUnderWay(el, "[data-choice=check]")).not.toBeNull());
+    expect(api.getTenderRefund).not.toHaveBeenCalled();
+    expect(api.retryTenderRefund).not.toHaveBeenCalled();
+    expect(api.refundTransaction).toHaveBeenCalledTimes(2);
+    expect(api.getInvoiceCorrection).toHaveBeenCalledTimes(reads);
+    expect(refundsOn(api).read("sale-1")?.refundId).toBe("refund-1");
+  });
+
+  /** A lost card part of €1.00 saved beside the lost cash part. */
+  async function lostBoth() {
+    const api = await lostLast("cash");
+    api.refundTransaction.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    await expect(
+      refundsOn(api).submit("sale-1", {
+        tenderId: "card-1",
+        appliedAmount: "1.00",
+        tipAmount: "0.00",
+        reason: "Complaint",
+        invoiceCorrectionId: "correction-1",
+      }),
+    ).rejects.toThrow();
+    api.refundTransaction.mockResolvedValue(
+      refundAnswer({ state: "completed", appliedAmount: "1.00" }),
+    );
+    return api;
+  }
+
+  it("says to give the customer the cash though a lost card part gets no answer again, and keeps the card part", async () => {
+    const api = await lostBoth();
+    api.refundTransaction.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    const { el } = await mount(api);
+    await vi.waitFor(() => expect(outcome(el)).toContain("Give the customer €4.00 in cash."));
+    await vi.waitFor(() => expect(api.refundTransaction).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(root(el).querySelector("wt-dialog")!.dismissible).toBe(true));
+    expect(outcome(el)).toContain("Give the customer €4.00 in cash.");
+    expect(cashSaved()).toBeNull();
+    expect(refundsOn(api).read("sale-1")).not.toBeNull();
+  });
+
+  it("says to give the customer the cash when a lost card part is answered too", async () => {
+    const api = await lostBoth();
+    const { el } = await mount(api);
+    await vi.waitFor(() => expect(refundsOn(api).read("sale-1")).toBeNull());
+    await vi.waitFor(() => expect(outcome(el)).toContain("Give the customer €4.00 in cash."));
+    expect(cashSaved()).toBeNull();
+  });
+
+  it.each(["no answer", "a cancelled PIN prompt"])(
+    "offers no card payment for an ended refund still shown as under way after %s",
+    async (after) => {
+      const api = await lostLast("cash");
+      // Ended on another till with €4.00 not refunded.
+      api.getInvoiceCorrection.mockResolvedValue({ ...UNDER_WAY, state: "filed", fileNow: null });
+      api.getRefundableTenders.mockResolvedValue([
+        { ...WAITING_TENDER, pendingRefundId: null, manual: true },
+      ]);
+      api.giveInvoiceCorrectionCash.mockRejectedValueOnce(
+        after === "no answer"
+          ? new TypeError("Failed to fetch")
+          : { code: "authorization.not_permitted", permission: "sale.refund", status: 403 },
+      );
+      const { el } = await mount(api);
+      el.capabilities = ["take-cash", "hand-keyed-card-payment"];
+      if (after === "no answer")
+        await vi.waitFor(() => expect(bottom(el)).toBe(t("give_back.uw_unknown")));
+      else {
+        const prompt = () => inUnderWay(el, "till-supervisor-override-dialog");
+        await vi.waitFor(() => expect(prompt()).not.toBeNull());
+        prompt()!.dispatchEvent(new CustomEvent("override-cancel"));
+      }
+      await el.updateComplete;
+      await underWay(el)!.updateComplete;
+      expect(heading(el)).toBe("Refund under way");
+      expect(text(foot(el, "[data-choice=refund]"))).toBe("Refund €4.00");
+      expect(inUnderWay(el, "[data-way=card-1]")).toBeNull();
+    },
+  );
+
   it("shows a later refund still under way, not the ended one, and sends nothing", async () => {
     const api = await lostLast("cash");
     api.readGiveBack.mockResolvedValue({

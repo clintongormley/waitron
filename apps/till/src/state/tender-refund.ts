@@ -380,8 +380,8 @@ export class TenderRefundSession {
     });
   }
 
-  /** `ended`: the saved request names a correction that has ended, so whatever it refunded is
-   * complete, and a refusal of the payment proves it refunded nothing. */
+  /** `ended`: the saved request names a correction that has ended, so a refusal of the
+   * payment settles it too: nothing more can be refunded under it. */
   retry(
     saleId: string,
     override?: TenderRefundRequest["override"],
