@@ -1,5 +1,9 @@
 import { expect, it } from "vitest";
-import { invoiceCustomerReadme, personalDataReadme } from "../personal-data-readme.js";
+import {
+  customerCopyReadme,
+  invoiceCustomerReadme,
+  personalDataReadme,
+} from "../personal-data-readme.js";
 import { ATTENDANCE_PDF_WORDS } from "./attendance-export-pdf.js";
 import { PERSONAL_DATA_README_WORDS } from "./personal-data-readme.js";
 
@@ -201,6 +205,44 @@ it("writes the invoice customer's Valencian README in Valencian forms throughout
       anyEmail: true,
     }),
   );
+});
+
+const copyInput = {
+  venue: "Example Bar",
+  customer: "Ana",
+  date: "2026-12-25",
+  files: ["customer.json", "invoices.json", "invoices/F-1.pdf", "receipts/S-1.pdf"],
+  anyStaffNotes: true,
+  anyTaxRecord: true,
+  anyEmail: true,
+  leftOut: true,
+};
+
+it("writes the Valencian README of a customer's copy in Valencian forms throughout", () => {
+  expectNoCatalanOnlyForms(customerCopyReadme({ ...copyInput, language: "ca-ES-valencia" }));
+});
+
+it.each([
+  ["en", "somebody else"],
+  ["es", "otra persona"],
+  ["ca-ES", "una altra persona"],
+  ["ca-ES-valencia", "una altra persona"],
+  ["gl-ES", "outra persoa"],
+] as const)("describes in %s only what a customer's copy holds", (language, somebodyElse) => {
+  const whole = customerCopyReadme({ ...copyInput, language });
+  const parts = ["- receipts/: ", "- invoices.json: ", "- invoices/: ", "taxRecord", "staffNotes"];
+  for (const part of ["- customer.json: ", ...parts, somebodyElse]) expect(whole).toContain(part);
+  const least = customerCopyReadme({
+    ...copyInput,
+    language,
+    files: ["customer.json"],
+    anyStaffNotes: false,
+    anyTaxRecord: false,
+    anyEmail: false,
+    leftOut: false,
+  });
+  expect(least).toContain("- customer.json: ");
+  for (const part of [...parts, somebodyElse]) expect(least).not.toContain(part);
 });
 
 it("writes the working-time PDF's Valencian words in Valencian forms throughout", () => {

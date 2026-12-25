@@ -64,8 +64,17 @@ export async function findInvoiceCustomerSales(
           row.counterparty_tax_id === taxId,
     )
     .map((row) => row.id);
+  return readInvoiceCustomerSales(tx, matched, chunk);
+}
+
+/** The sales `ids` name, the earliest first; one without a customer has empty customer fields. */
+export async function readInvoiceCustomerSales(
+  tx: Transaction,
+  ids: readonly string[],
+  chunk = SALE_LOOKUP_CHUNK,
+): Promise<InvoiceCustomerSale[]> {
   const found: InvoiceCustomerSale[] = [];
-  for (let start = 0; start < matched.length; start += chunk) {
+  for (let start = 0; start < ids.length; start += chunk) {
     const rows = await tx
       .select({
         id: sales.id,
@@ -82,7 +91,7 @@ export async function findInvoiceCustomerSales(
       })
       .from(sales)
       .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
-      .where(inArray(sales.id, matched.slice(start, start + chunk)));
+      .where(inArray(sales.id, ids.slice(start, start + chunk)));
     for (const row of rows)
       found.push({
         saleId: row.id,
@@ -119,11 +128,16 @@ export interface InvoiceCustomerFilesDeps {
  * before `.pdf`; a suffixed name can be another invoice's own, so each is checked. Names are
  * compared ignoring letter case, because a case-insensitive disk unpacks `fa-1.pdf` and
  * `FA-1.pdf` as one file. */
-export function uniquePdfPath(taken: Set<string>, code: string, number: number): string {
+export function uniquePdfPath(
+  taken: Set<string>,
+  code: string,
+  number: number,
+  folder: "invoices" | "receipts" = "invoices",
+): string {
   const stem = invoicePdfFileName(code, number).slice(0, -".pdf".length);
-  let path = `invoices/${stem}.pdf`;
+  let path = `${folder}/${stem}.pdf`;
   for (let suffix = 2; taken.has(path.toLowerCase()); suffix++) {
-    path = `invoices/${stem}-${suffix}.pdf`;
+    path = `${folder}/${stem}-${suffix}.pdf`;
   }
   taken.add(path.toLowerCase());
   return path;
@@ -131,7 +145,8 @@ export function uniquePdfPath(taken: Set<string>, code: string, number: number):
 
 interface InvoiceRead {
   sale: InvoiceCustomerSale;
-  pdf: string;
+  isReceipt: boolean;
+  pdf: string | undefined;
   document: ReceiptDocumentInput;
   taxRecord: boolean;
   emails: {
@@ -144,11 +159,14 @@ interface InvoiceRead {
   }[];
 }
 
+/** With `keepsEmail`, for the visits a person ticked: only the addresses it admits are named, and a
+ * sale without a customer is one of `receipts`, with a PDF only if it was sent to one of them. */
 export async function buildInvoiceCustomerFiles(
   deps: InvoiceCustomerFilesDeps,
-  taxId: string,
+  taxId: string | undefined,
   sales: readonly InvoiceCustomerSale[],
-): Promise<{ files: PersonalDataFile[]; anyTaxRecord: boolean; anyEmail: boolean }> {
+  keepsEmail?: (email: string) => boolean,
+) {
   const readDocument = deps.readDocument ?? readInvoiceDocument;
   const render = deps.render ?? renderInvoicePdf;
   // A plain Error, so the boundary answers an opaque 500 rather than the reader's own AppError;
@@ -190,12 +208,21 @@ export async function buildInvoiceCustomerFiles(
               and(eq(invoiceDeliveries.saleId, sale.saleId), eq(invoiceDeliveries.medium, "email")),
             )
             .orderBy(asc(invoiceDeliveries.createdAt), asc(invoiceDeliveries.id));
+          const kept = deliveries.filter(({ recipient }) => keepsEmail?.(recipient!) ?? true);
+          const isReceipt = keepsEmail !== undefined && sale.taxId === "";
+          const wasSent = kept.some(
+            (row) => row.status === "sent" || row.reportedOutcome === "sent",
+          );
           return {
             sale,
-            pdf: uniquePdfPath(taken, sale.code, sale.number),
+            isReceipt,
+            pdf:
+              isReceipt && !wasSent
+                ? undefined
+                : uniquePdfPath(taken, sale.code, sale.number, isReceipt ? "receipts" : "invoices"),
             document: { ...document, duplicate: true },
             taxRecord,
-            emails: deliveries.map((row) => ({
+            emails: kept.map((row) => ({
               to: row.recipient!,
               requestedAt: row.createdAt,
               status: row.status,
@@ -212,15 +239,17 @@ export async function buildInvoiceCustomerFiles(
   }
   const pdfs: PersonalDataFile[] = [];
   for (const invoice of read) {
+    if (invoice.pdf === undefined) continue;
     pdfs.push({
       name: invoice.pdf,
       content: await made(invoice.sale.saleId, () => render(invoice.document)),
     });
     await nextTurn();
   }
+  const invoices = read.filter(({ isReceipt }) => !isReceipt);
   const file = {
     taxId,
-    invoices: read.map(({ sale, pdf, taxRecord, emails }) => ({
+    invoices: invoices.map(({ sale, pdf, taxRecord, emails }) => ({
       invoice: sale.invoice,
       issuedAt: sale.issuedAt,
       name: sale.name,
@@ -240,8 +269,22 @@ export async function buildInvoiceCustomerFiles(
     })),
   };
   return {
-    files: [jsonFile(INVOICE_CUSTOMER_FILE, file), ...pdfs],
-    anyTaxRecord: read.some((invoice) => invoice.taxRecord),
+    files: [
+      ...(keepsEmail === undefined || invoices.length > 0
+        ? [jsonFile(INVOICE_CUSTOMER_FILE, file)]
+        : []),
+      ...pdfs,
+    ],
+    receipts: read
+      .filter(({ isReceipt }) => isReceipt)
+      .map(({ sale, pdf, emails }) => ({
+        receipt: sale.invoice,
+        issuedAt: sale.issuedAt,
+        total: sale.total,
+        pdf,
+        emails,
+      })),
+    anyTaxRecord: invoices.some((invoice) => invoice.taxRecord),
     anyEmail: read.some((invoice) => invoice.emails.length > 0),
   };
 }

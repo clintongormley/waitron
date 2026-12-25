@@ -71,8 +71,8 @@ declare module "@waitron/shared" {
     "invoice_delivery.receipt_invalid": Record<string, never>;
     "invoice_delivery.active": Record<string, never>;
     "invoice_delivery.not_found": Record<string, never>;
-    /** The invoice customer download's tax number is on no issued invoice. */
     "invoice_customer.not_found": Record<string, never>;
+    "invoice_customer.person_unclear": Record<string, never>;
     /** A tax-office month file is still being built, for this person or another; one builds at a time. */
     "tax_office.export_running": Record<string, never>;
     /** Building the month's file would take the disk below the low-space line, room included. */

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { seedModuleSettings } from "../test/module-settings.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
@@ -241,6 +242,18 @@ describe("the personal-data downloads in a real start", () => {
           },
         });
       }
+      const copy = (cookie: Record<string, string>) =>
+        fetch(`http://127.0.0.1:${httpPort()}/management-api/customers/copy`, {
+          method: "POST",
+          headers: { ...cookie, "content-type": "application/json" },
+          body: JSON.stringify({ visitIds: [randomUUID()] }),
+        });
+      expect((await copy(managerCookie)).status).toBe(403);
+      const noVisit = await copy(adminCookie);
+      expect(noVisit.status).toBe(404);
+      expect(await noVisit.json()).toEqual({
+        error: { code: "invoice_customer.not_found", params: {} },
+      });
     } finally {
       await server?.close();
       await rm(scratch, { recursive: true, force: true });

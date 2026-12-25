@@ -3096,6 +3096,7 @@ async function bootServer(
       tradingContext,
       venueLocale,
       onMirror: () => holders.mode.current === "mirror",
+      visits: { modules: enabledAtStart, core: routeCtx.core.bookingAdvances },
       now,
     },
     log,

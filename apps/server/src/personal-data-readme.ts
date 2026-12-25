@@ -1,5 +1,6 @@
 import type { OutputLanguage } from "./i18n/output-language.js";
 import {
+  CUSTOMER_COPY_README_WORDS,
   INVOICE_CUSTOMER_README_WORDS,
   PERSONAL_DATA_README_WORDS,
   type ReadmeWords,
@@ -95,5 +96,55 @@ export function invoiceCustomerReadme(input: InvoiceCustomerReadmeInput): string
   lines.push("", w.keptHeading, ...own.kept.map((s) => `- ${s}`));
   lines.push(`- ${w.decides}`, "", w.rightsHeading, w.rights);
   lines.push(askLine(w, venue, input.privacyNoticeUrl));
+  return `${lines.join("\n")}\n`;
+}
+
+export interface CustomerCopyReadmeInput extends InvoiceCustomerReadmeInput {
+  /** The names in the ZIP, README excluded. */
+  readonly files: readonly string[];
+  readonly anyStaffNotes: boolean;
+  /** Whether a ticked visit also names somebody the copy is not for. */
+  readonly leftOut: boolean;
+}
+
+export function customerCopyReadme(input: CustomerCopyReadmeInput): string {
+  const w = PERSONAL_DATA_README_WORDS[input.language];
+  const invoice = INVOICE_CUSTOMER_README_WORDS[input.language];
+  const own = CUSTOMER_COPY_README_WORDS[input.language];
+  const venue = input.venue ?? w.unnamedVenue;
+  const invoices = input.files.includes("invoices.json");
+  const receipts = input.files.some((name) => name.startsWith("receipts/"));
+  const lines = [
+    fillTemplate(w.title, { venue }),
+    fillTemplate(w.prepared, { name: input.customer, date: input.date }),
+    "",
+    w.filesHeading,
+    `- customer.json: ${own.details}${input.anyStaffNotes ? ` ${own.staffNotes}` : ""}`,
+    ...(receipts ? [`- receipts/: ${own.receipts}`] : []),
+    ...(invoices
+      ? [`- invoices.json: ${own.invoices} ${invoice.use}`, `- invoices/: ${invoice.pdfs}`]
+      : []),
+    w.machineReadable,
+    own.covers,
+    ...(input.leftOut ? [own.leftOut] : []),
+    "",
+    w.originHeading,
+    own.origin,
+    ...(invoices ? [invoice.origin] : []),
+    "",
+    w.sentToHeading,
+    `- ${w.backup}`,
+    ...(input.anyTaxRecord ? [`- ${invoice.taxRecord}`] : []),
+    ...(input.anyEmail ? [`- ${own.email}`] : []),
+    "",
+    w.keptHeading,
+    ...(invoices ? [`- ${invoice.kept[0]!}`] : []),
+    ...(input.anyEmail ? [`- ${own.keptEmail}`] : []),
+    `- ${w.decides}`,
+    "",
+    w.rightsHeading,
+    w.rights,
+    askLine(w, venue, input.privacyNoticeUrl),
+  ];
   return `${lines.join("\n")}\n`;
 }

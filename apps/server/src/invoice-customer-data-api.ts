@@ -10,6 +10,7 @@ import { readPrivacyContact } from "@waitron/provisioning";
 import { civilDateOf, resolveVenueClock } from "@waitron/reporting";
 import { AppError, calendarDateKey, resolveActiveLocale } from "@waitron/shared";
 import { requireManagementSession } from "@waitron/server-kit";
+import { mountCustomerCopyApi, type CustomerCopyDeps } from "./customer-copy-api.js";
 import { archiveFileName, zipArchiveInTurns } from "./download-archive.js";
 import {
   buildInvoiceCustomerFiles,
@@ -33,6 +34,8 @@ export interface InvoiceCustomerDataDeps {
   readDocument?: InvoiceCustomerFilesDeps["readDocument"];
   /** Read per request; true refuses both routes (decision 14). */
   onMirror: () => boolean;
+  /** Absent, no copy of the visits ticked in Find a customer is offered. */
+  visits?: CustomerCopyDeps["visits"];
 }
 
 const SEARCH_PATH = "/management-api/invoice-customers/personal-data";
@@ -67,6 +70,7 @@ export function mountInvoiceCustomerDataApi(
   deps: InvoiceCustomerDataDeps,
   log: Logger,
 ): void {
+  if (deps.visits) mountCustomerCopyApi(app, { ...deps, visits: deps.visits }, log);
   // Lock turns read through the database itself, not `withTransaction`: nothing is written, and
   // its closing change-log drain is a write a full disk refuses.
   const tx = deps.db;

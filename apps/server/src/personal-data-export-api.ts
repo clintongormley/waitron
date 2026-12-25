@@ -66,6 +66,7 @@ export const withPersonalDataErrors = createErrorBoundary(
     "authorization.not_permitted": 403,
     "person.not_found": 404,
     "invoice_customer.not_found": 404,
+    "invoice_customer.person_unclear": 409,
     "node.read_only": 403,
     "module.config_invalid": 500,
   },

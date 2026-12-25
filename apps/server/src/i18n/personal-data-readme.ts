@@ -863,3 +863,113 @@ export const INVOICE_CUSTOMER_README_WORDS: Record<OutputLanguage, InvoiceCustom
       "Les factures que se’t van enviar per correu ixen a través del servici de correu que va configurar el local.",
   },
 };
+
+/** The own lines of the copy made for the visits ticked in Find a customer. */
+export interface CustomerCopyReadmeWords {
+  readonly details: string;
+  readonly staffNotes: string;
+  readonly receipts: string;
+  readonly invoices: string;
+  readonly covers: string;
+  readonly leftOut: string;
+  readonly origin: string;
+  readonly email: string;
+  readonly keptEmail: string;
+}
+
+const catalanCustomerCopy: CustomerCopyReadmeWords = {
+  details:
+    "les teves reserves amb els seus pagaments, les comandes, els pagaments en línia i els tiquets que se’t van enviar o es van intentar enviar per correu, amb el nom, el telèfon i el correu que consten en cadascun.",
+  staffNotes: "El camp staffNotes conté les notes que el personal ha escrit sobre la reserva.",
+  receipts:
+    "una còpia en PDF de cadascun dels tiquets que se’t van enviar per correu, marcada com a còpia.",
+  invoices:
+    "les teves factures completes: de cadascuna, el número, quan es va emetre, el nom, el NIF, el país i l’adreça que hi consten, el total, el nom del PDF, si el servidor Waitron del local en guarda un registre fiscal i cada enviament o intent d’enviament per correu a les teves adreces.",
+  covers:
+    "Aquesta còpia només inclou les visites que el local ha seleccionat. No inclou les dades que el personal va escriure per a una factura en el mateix compte ni els registres d’impressió; demana-les al local.",
+  leftOut:
+    "En alguna d’aquestes visites també consta una altra persona. Aquesta còpia no inclou les dades, els pagaments, els tiquets ni les factures que no consten com a teus.",
+  origin:
+    "El local va registrar aquestes dades en rebre la reserva o la comanda, cobrar o enviar el tiquet.",
+  email:
+    "Els tiquets i les factures que se t’envien per correu surten a través del servei de correu que va configurar el local.",
+  keptEmail:
+    "Res del servidor Waitron del local no esborra el registre de l’enviament d’un tiquet o d’una factura per correu.",
+};
+
+export const CUSTOMER_COPY_README_WORDS: Record<OutputLanguage, CustomerCopyReadmeWords> = {
+  en: {
+    details:
+      "your bookings with their payments, your orders, your online payments, and the receipts the box emailed you or tried to, with the name, phone and email held on each.",
+    staffNotes: "The staffNotes field holds the notes staff wrote on the booking.",
+    receipts: "a copy of each receipt that was emailed to you, as a PDF marked as a copy.",
+    invoices:
+      "your full invoices: for each one, its number, when it was issued, the name, tax number, country and address on it, its total, the name of its PDF, whether the box keeps a tax record of it, and each time the box emailed it to an address of yours or tried to.",
+    covers:
+      "This copy covers only the visits the venue selected. It leaves out details staff typed for an invoice on the bill itself, and printer records; ask the venue for those.",
+    leftOut:
+      "Some of these visits also name somebody else. This copy leaves out the details, payments, receipts and invoices that are not recorded as yours.",
+    origin:
+      "The venue recorded these details when it took the booking or order, took the payment or sent the receipt.",
+    email:
+      "Receipts and invoices emailed to you are sent through the email service the venue set up.",
+    keptEmail: "Nothing in the box deletes the record of a receipt or invoice email.",
+  },
+  "gl-ES": {
+    details:
+      "as túas reservas cos seus pagamentos, os pedidos, os pagamentos en liña e os tíckets que se che enviaron ou se intentaron enviar por correo, co nome, o teléfono e o correo que constan en cada un.",
+    staffNotes: "O campo staffNotes contén as notas que o persoal escribiu sobre a reserva.",
+    receipts:
+      "unha copia en PDF de cada un dos tíckets que se che enviaron por correo, marcada como copia.",
+    invoices:
+      "as túas facturas completas. Para cada unha figuran o número, cando se emitiu, o nome, o NIF, o país e o enderezo que constan nela, o total, o nome do PDF, se o servidor garda un rexistro fiscal dela e cada envío ou intento de envío por correo aos teus enderezos.",
+    covers:
+      "Esta copia só inclúe as visitas que seleccionou o local. Non inclúe os datos que o persoal introduciu para unha factura na propia conta nin os rexistros de impresión. Pídellos ao local.",
+    leftOut:
+      "Nalgunha destas visitas tamén consta outra persoa. Esta copia non inclúe os datos, os pagamentos, os tíckets nin as facturas que non constan como teus.",
+    origin:
+      "O local rexistrou estes datos ao recibir a reserva ou o pedido, cobrar ou enviar o tícket.",
+    email:
+      "Os tíckets e as facturas que recibes por correo envíanse a través do servizo de correo que configurou o local.",
+    keptEmail: "O servidor non elimina o rexistro do envío dun tícket ou dunha factura por correo.",
+  },
+  es: {
+    details:
+      "tus reservas con sus pagos, tus pedidos, tus pagos en línea y los recibos que se te enviaron o se intentaron enviar por correo, con el nombre, el teléfono y el correo que constan en cada uno.",
+    staffNotes: "El campo staffNotes contiene las notas que el personal escribió sobre la reserva.",
+    receipts:
+      "una copia en PDF de cada uno de los recibos que se te enviaron por correo, marcada como copia.",
+    invoices:
+      "tus facturas completas: de cada una, su número, cuándo se emitió, el nombre, el NIF, el país y la dirección que lleva, su total, el nombre de su PDF, si el servidor Waitron del local guarda un registro fiscal de ella y cada envío o intento de envío por correo a tus direcciones.",
+    covers:
+      "Esta copia solo incluye las visitas que ha seleccionado el local. No incluye los datos que el personal escribió para una factura en la propia cuenta ni los registros de impresión; pídeselos al local.",
+    leftOut:
+      "En alguna de estas visitas también consta otra persona. Esta copia no incluye los datos, los pagos, los recibos ni las facturas que no constan como tuyos.",
+    origin:
+      "El local registró estos datos al recibir la reserva o el pedido, cobrar o enviar el recibo.",
+    email:
+      "Los recibos y las facturas que se te envían por correo salen a través del servicio de correo que configuró el local.",
+    keptEmail:
+      "Nada en el servidor Waitron del local borra el registro del envío de un recibo o una factura por correo.",
+  },
+  "ca-ES": catalanCustomerCopy,
+  "ca-ES-valencia": {
+    details:
+      "les teues reserves amb els seus pagaments, les comandes, els pagaments en línia i els tiquets que se’t van enviar o es van intentar enviar per correu, amb el nom, el telèfon i el correu que consten en cada un.",
+    staffNotes: "El camp staffNotes conté les notes que el personal ha escrit sobre la reserva.",
+    receipts:
+      "una còpia en PDF de cada un dels tiquets que se’t van enviar per correu, marcada com a còpia.",
+    invoices:
+      "les teues factures completes: de cada una, el número, quan es va emetre, el nom, el NIF, el país i l’adreça que hi consten, el total, el nom del PDF, si el servidor Waitron del local en guarda un registre fiscal i cada enviament o intent d’enviament per correu a les teues adreces.",
+    covers:
+      "Esta còpia només inclou les visites que el local ha seleccionat. No inclou les dades que el personal va escriure per a una factura en el mateix compte ni els registres d’impressió; demana-les al local.",
+    leftOut:
+      "En alguna d’estes visites també consta una altra persona. Esta còpia no inclou les dades, els pagaments, els tiquets ni les factures que no consten com a teus.",
+    origin:
+      "El local va registrar estes dades en rebre la reserva o la comanda, cobrar o enviar el tiquet.",
+    email:
+      "Els tiquets i les factures que se t’envien per correu ixen a través del servici de correu que va configurar el local.",
+    keptEmail:
+      "Res del servidor Waitron del local no esborra el registre de l’enviament d’un tiquet o d’una factura per correu.",
+  },
+};

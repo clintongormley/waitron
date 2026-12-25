@@ -615,6 +615,7 @@ describe("the Box status read and free-space deletion on a real full disk", () =
         },
         venueLocale: "en-GB",
         onMirror: () => false,
+        visits: { modules: ALL_MODULES, core: { describeAdvances: async () => [] } },
       },
       () => {},
     );
@@ -934,6 +935,18 @@ describe("the Box status read and free-space deletion on a real full disk", () =
       "invoices/FD-318.pdf",
     ]);
     expect(new TextDecoder().decode(files["invoices/FD-318.pdf"]!.subarray(0, 5))).toBe("%PDF-");
+    const copy = await app.request("/management-api/customers/copy", {
+      method: "POST",
+      headers: { cookie: admin.cookie, "content-type": "application/json" },
+      body: JSON.stringify({ visitIds: [customerInvoiceId] }),
+    });
+    expect(copy.status).toBe(200);
+    expect(Object.keys(unzipSync(new Uint8Array(await copy.arrayBuffer()))).sort()).toEqual([
+      "README.txt",
+      "customer.json",
+      "invoices.json",
+      "invoices/FD-318.pdf",
+    ]);
     expect(lastSeenOf(admin.token)).toBe(at);
     expect(db.all<{ id: string }>(sql`select id from change_log where id = 'bs6'`)).toEqual([
       { id: "bs6" },
