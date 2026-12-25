@@ -139,21 +139,29 @@ export async function collectionOrderView<Payment>(
         : null,
     refundDeclined,
     ...(order.cancelledAt
-      ? await confirmedRefunds(tx, orderId, owing?.returned ?? null)
+      ? await confirmedRefunds(tx, orderId, owing?.returned ?? null, refundDeclined !== null)
       : { refunded: null, refundedCash: null }),
     payment,
     venue: { name: doc.name, address: addressLines(doc).join(", ") || null },
   };
 }
 
-async function confirmedRefunds(tx: Transaction, orderId: string, returned: number | null) {
-  const row = await tx.get<{ card: number | null; cash: number | null }>(sql`
-    select sum(r.applied_amount + r.tip_amount) filter (where r.provider = 'sumup') as card,
-      sum(r.applied_amount + r.tip_amount) filter (where r.method = 'cash') as cash
+/** What went back. While a refund is on its way it says nothing, or the guest would take an earlier
+ * amount for all of it; beside a decline that amount stays. */
+async function confirmedRefunds(
+  tx: Transaction,
+  orderId: string,
+  returned: number | null,
+  declined: boolean,
+) {
+  const row = await tx.get<{ card: number | null; cash: number | null; pending: number }>(sql`
+    select sum(r.applied_amount + r.tip_amount) filter (where r.provider = 'sumup' and r.state = 'completed') as card,
+      sum(r.applied_amount + r.tip_amount) filter (where r.method = 'cash' and r.state = 'completed') as cash,
+      count(*) filter (where r.state = 'pending') as pending
     from sales s join tenders t on t.sale_id = s.id
     join refunds r on r.tender_id = t.id
-    where s.working_order_id = ${orderId} and s.corrects_sale_id is null
-      and r.state = 'completed'`);
+    where s.working_order_id = ${orderId} and s.corrects_sale_id is null`);
+  if (row?.pending && !declined) return { refunded: null, refundedCash: null };
   const card = returned === null ? row?.card : (row?.card ?? 0) + returned;
   return {
     refunded: card == null ? null : centsToDecimal(card),

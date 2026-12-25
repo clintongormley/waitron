@@ -1,5 +1,5 @@
-import { hasCorrective } from "./cancel-credit.js";
-import { AppError, decimal, decimalToCents, type SaleId } from "@waitron/shared";
+import { correctionTargetFor } from "@waitron/core";
+import { AppError, decimal, decimalToCents, saleId, type SaleId } from "@waitron/shared";
 import type { Transaction } from "@waitron/db";
 import { sql, type SQL } from "drizzle-orm";
 import { invalid } from "./bill-allocation.js";
@@ -87,6 +87,9 @@ export async function stopCollection(
   await stopDepartureKitchen(tx, cfg, [orderId], personId, true);
 }
 
+/** The order a guest may still cancel, with what is `left` to give back in cents, or null. As strict
+ * as the trigger `sales_customer_correction_insert`: a cancellation it allowed and the trigger
+ * refused would send the money back and leave the receipt uncorrected. */
 export async function guestCancellationCandidate(tx: Transaction, orderId: string, now: Date) {
   const candidate = cancellationCandidate(
     tx,
@@ -104,9 +107,17 @@ export async function guestCancellationCandidate(tx: Transaction, orderId: strin
     and not exists (select 1 from sales other where other.credits_sale_id = s.id)
   `,
   );
-  if (candidate?.reason !== null || (await hasCorrective(tx, { id: candidate.saleId })))
+  if (!candidate || (candidate.reason !== null && candidate.reason !== "refunded")) return null;
+  const receipt = saleId(candidate.saleId);
+  if ((await correctionTargetFor(tx, receipt)) !== receipt) return null;
+  const tender = (await readRefundableTenders(tx, receipt)).find(
+    (row) => row.tenderId === candidate.tenderId,
+  );
+  if (tender && decimalToCents(decimal(tender.tipRemaining)) !== 0) return null;
+  const left = tender ? decimalToCents(decimal(tender.appliedRemaining)) : 0;
+  if (candidate.refunded + left !== candidate.total || !(await wouldCancel(tx, receipt, left)))
     return null;
-  return candidate;
+  return { ...candidate, left };
 }
 
 /** What stops any cancellation, for a query naming the schedule `c`, its order `o` and its sale `s`. */
@@ -126,10 +137,14 @@ function cancellationCandidate(tx: Transaction, orderId: string, conditions: SQL
     saleId: string;
     tenderId: string;
     total: number;
+    refunded: number;
     prepareAt: string;
     reason: Blocked | "refunded" | "invalid" | null;
   }>(sql`
-    select s.id as saleId, t.id as tenderId, s.total, c.prepare_at as prepareAt, case ${blockedCases}
+    select s.id as saleId, t.id as tenderId, s.total, c.prepare_at as prepareAt,
+      (select coalesce(sum(applied_amount), 0) from refunds
+        where sale_id = s.id and state = 'completed') as refunded,
+      case ${blockedCases}
       when p.state in ('partially_refunded', 'refunded')
         or exists (select 1 from refunds r where r.tender_id = t.id and r.state = 'completed') then 'refunded'
       when p.state <> 'captured' then 'invalid'

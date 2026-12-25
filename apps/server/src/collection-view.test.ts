@@ -1111,7 +1111,7 @@ it("reserves the original card in full with a linked customer correction before 
     }),
   ).rejects.toThrow("interrupted before commit");
   expect((await view(id)).cancelUntil).toBe(at("12:49").toISOString());
-  const reserved = await reserve();
+  const { refund: reserved } = (await reserve())!;
   expect(reserved).toMatchObject({ provider: "sumup", state: "pending", appliedAmount: 2500 });
   expect(await reserve()).toBeNull();
   for (const mode of ["manual", "automatic"] as const)
