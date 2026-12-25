@@ -167,6 +167,7 @@ export class FakeSumUp implements SumUpClient {
       status: SumUpTransaction["status"];
       amount: Decimal;
       timestamp?: string;
+      refundEvents?: SumUpRefundEvent[];
     } & CardFacts,
   ): string {
     const clientTransactionId = nextId("ctx");

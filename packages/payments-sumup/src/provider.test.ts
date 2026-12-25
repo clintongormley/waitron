@@ -1054,13 +1054,19 @@ describe("SumUpCloudProvider.sendRefund and lookupRefund", () => {
     });
 
     expect(await provider.existingRefundRefs(transactionId)).toEqual(["701", "702"]);
-    expect(await provider.existingRefundRefs("no-such-transaction")).toEqual([]);
   });
 
-  it("cannot say which refunds exist when SumUp's answer lists no events, or SumUp cannot be read", async () => {
+  it("cannot say which refunds exist when SumUp's answer lists no events, one it cannot read or a refunded payment without its refund, does not know the payment, or SumUp cannot be read", async () => {
     const { fake, provider, transactionId } = await refundable();
     const unlisted = provider.existingRefundRefs(transactionId);
     await expect(unlisted).rejects.toThrow();
+    await expect(provider.existingRefundRefs("no-such-transaction")).rejects.toThrow();
+    const found = (await fake.findTransaction({ id: transactionId }))!;
+    for (const patch of [{ refundEvidenceInvalid: true }, { status: "REFUNDED" }] as const) {
+      const answer = { ...found, refundEvents: [], ...patch };
+      vi.spyOn(fake, "findTransaction").mockResolvedValueOnce(answer);
+      await expect(provider.existingRefundRefs(transactionId)).rejects.toThrow();
+    }
     fake.throwOnFindNext();
     await expect(provider.existingRefundRefs(transactionId)).rejects.toThrow("sumup unreachable");
   });
