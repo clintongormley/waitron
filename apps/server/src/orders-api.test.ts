@@ -10,6 +10,7 @@ import {
   sales,
   taxpayer,
   withTransaction,
+  workingOrders,
 } from "@waitron/db";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { recordCorrection, recordSale } from "@waitron/core";
@@ -18,8 +19,14 @@ import { seriesId as brandSeriesId } from "@waitron/shared";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedNode } from "@waitron/db/testing/seed.js";
+import { bookings } from "@waitron/bookings";
+import { guestOf } from "./testing/customer-search.js";
 import { cancelBillOnTill } from "./testing/cancel-bill.js";
-import { seatedWith, send } from "./testing/bill-venue.js";
+import { mergeBills } from "./testing/bill-action-fixture.js";
+import { inTx, partyRevisionOf, seatedWith, send } from "./testing/bill-venue.js";
+import { moveBill } from "./testing/move-bill-fixture.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
+import { reopenBill } from "./bill-reopen.js";
 import { mountOrdersApi } from "./orders-api.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
 import { seedReissuedReceipt } from "./testing/reissued-receipt.js";
@@ -306,6 +313,128 @@ describe("Orders routes", () => {
       status: 200,
       json: { staff: expect.arrayContaining([{ id: person!.id, name: "Paul" }]) },
     });
+  });
+
+  it("names who booked, only with the bookings permission", async () => {
+    const billId = await parked(venue, "Small beer");
+    const guestAt = async (cookie: string) => {
+      const answer = await get(cookie, `/${billId}`);
+      expect(answer.status).toBe(200);
+      return answer.json.guest;
+    };
+    expect(await guestAt(venue.adminDashboard)).toEqual({});
+    await withTransaction(venue.db, (tx) =>
+      tx.insert(bookings).values({
+        bookingDate: "2027-01-08",
+        bookingTime: "21:00:00",
+        partySize: 4,
+        contactName: "Bo Li",
+        contactPhone: "612 345 678",
+        notes: "Allergic to nuts",
+        tabId: billId,
+        status: "seated",
+        createdBy: venue.adminId,
+      }),
+    );
+    const booking = {
+      contactName: "Bo Li",
+      contactPhone: "612 345 678",
+      partySize: 4,
+      bookingDate: "2027-01-08",
+      bookingTime: "21:00:00",
+    };
+    // A booking cancelled after its guests sat down keeps its order, and still says who booked.
+    for (const status of ["seated", "completed", "cancelled", "no_show"] as const) {
+      await withTransaction(venue.db, (tx) =>
+        tx.update(bookings).set({ status }).where(eq(bookings.tabId, billId)),
+      );
+      expect(await guestAt(venue.adminDashboard)).toEqual({ booking: { ...booking, status } });
+    }
+    expect(await guestAt(venue.supervisorDashboard)).toEqual({});
+    expect(await guestAt(venue.staffDashboard)).toEqual({});
+  });
+
+  it("names who collects an online order, to whoever may open it", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-01-01T12:00:00.000Z"));
+    let earlier: string;
+    try {
+      earlier = await placedIssuedBill(venue, "Small beer");
+      expect((await collect(venue, earlier, "3.00")).status).toBe(200);
+    } finally {
+      vi.useRealTimers();
+    }
+    const open = await parked(venue, "Small beer");
+    await withTransaction(venue.db, async (tx) => {
+      for (const id of [earlier, open]) await guestOf(tx, id, "Marta Ruiz", "marta@example.org");
+    });
+    const guest = {
+      collection: {
+        name: "Marta Ruiz",
+        email: "marta@example.org",
+        wantedAt: "2026-12-23T12:30:00.000Z",
+      },
+    };
+    const unpaid = await get(venue.staffDashboard, `/${open}`);
+    expect(unpaid.json.guest).toEqual(guest);
+    expect(unpaid.json.timeZone).toBe("Europe/Madrid");
+    expect((await get(venue.supervisorDashboard, `/${earlier}`)).json.guest).toEqual(guest);
+    expect(await get(venue.staffDashboard, `/${earlier}`)).toEqual({
+      status: 404,
+      json: { code: "working_order.not_found", params: { workingOrderId: earlier } },
+    });
+  });
+
+  it("marks a collection a counter bill took over with another bill, and not a reopened one's own", async () => {
+    const own = await placedIssuedBill(venue, "Small beer");
+    expect((await collect(venue, own, "3.00")).status).toBe(200);
+    const online = await parked(venue, "Small beer");
+    await withTransaction(venue.db, async (tx) => {
+      for (const id of [own, online]) await guestOf(tx, id, "Marta Ruiz", "marta@example.org");
+    });
+    const { tabId, partyId, tableId } = await seatedWith(venue, "Small beer");
+    const operatorId = venue.operatorId;
+    const party = async () => ({
+      operatorId,
+      partyId,
+      expectedPartyRevision: await partyRevisionOf(venue, tabId),
+    });
+    const table = {
+      operatorId,
+      partyId: null,
+      otherPartyId: partyId,
+      expectedOtherPartyRevision: await partyRevisionOf(venue, tabId),
+    };
+    await inTx(venue, (tx) => moveBill(tx, venue.cfg, online, { tableId }, table));
+    const merging = await party();
+    await inTx(venue, (tx) => mergeBills(tx, venue.cfg, tabId, online, merging));
+    const moving = await party();
+    const counter = { zoneId: venue.counterZone };
+    await inTx(venue, (tx) => moveBill(tx, venue.cfg, tabId, { counter }, moving));
+    await inTx(venue, async (tx) => {
+      const [closed] = await tx
+        .select({ revision: workingOrders.revision })
+        .from(workingOrders)
+        .where(eq(workingOrders.id, own));
+      const deps = {
+        admission: testTradingAdmission(),
+        backend: venue.backend,
+        clock: venue.clock,
+      };
+      const operator = { personId: venue.supervisorId, sessionId: "" };
+      await reopenBill(tx, deps, venue.cfg, own, closed!.revision, operator);
+    });
+    const shown = async (id: string) => (await get(venue.supervisorDashboard, `/${id}`)).json;
+    expect(await shown(tabId)).toMatchObject({
+      row: { counter: true },
+      guest: { collection: { name: "Marta Ruiz", takenOver: true } },
+    });
+    const reopened = await shown(own);
+    expect(reopened).toMatchObject({
+      row: { counter: true, status: "open" },
+      guest: { collection: { name: "Marta Ruiz" } },
+    });
+    expect(reopened.guest).not.toHaveProperty("collection.takenOver");
   });
 
   it("reads a departed, part credited, collected bill's parts", async () => {

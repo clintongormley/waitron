@@ -58,6 +58,8 @@ function stubApi(overrides: Record<string, unknown> = {}): DashboardApi {
     getOrder: vi.fn().mockResolvedValue({
       row: ROW,
       lines: [],
+      timeZone: "UTC",
+      guest: {},
       discounts: [],
       invoices: [],
       tenders: [],
@@ -81,6 +83,8 @@ function stubApi(overrides: Record<string, unknown> = {}): DashboardApi {
       getOrder: vi.fn().mockResolvedValue({
         row: ROW,
         lines: [],
+        timeZone: "UTC",
+        guest: {},
         discounts: [],
         invoices: [],
         tenders: [],
@@ -98,6 +102,8 @@ function fullDetail(row: OrderRowDto) {
   return {
     row,
     lines: [],
+    timeZone: "UTC",
+    guest: {},
     discounts: [],
     invoices: [],
     tenders: [],
@@ -1423,6 +1429,8 @@ describe("dashboard Orders", () => {
     const detail = {
       row: full,
       lines: [],
+      timeZone: "UTC",
+      guest: {},
       discounts: [],
       invoices: [],
       tenders: [],
@@ -1633,6 +1641,8 @@ describe("dashboard Orders", () => {
           : {
               row: shown,
               lines: [],
+              timeZone: "UTC",
+              guest: {},
               discounts: [],
               invoices: [],
               tenders: [],

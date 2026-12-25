@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { SQLiteSyncDialect } from "drizzle-orm/sqlite-core";
-import { BOOKINGS_FLOOR_ANNOTATIONS, bookings } from "@waitron/bookings";
+import { BOOKINGS_CUSTOMERS, BOOKINGS_FLOOR_ANNOTATIONS, bookings } from "@waitron/bookings";
 import { billPayments, diningTables, refunds, sales, tenders } from "@waitron/db";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -655,6 +655,54 @@ describe("bookings", () => {
     expect(await held.list.find("612345678")).toEqual([party.tabId]);
     expect(await salesOf(held, "612345678")).toEqual([deposit]);
     await expectSameWhenBuiltAgain(suite.db, held);
+  });
+
+  /** What Order details says of the order's guest, to somebody with the bookings permission. */
+  async function guestIn(orderId: string) {
+    const path = `/management-api/orders/${orderId}`;
+    return (await ok(send(venue.orders, venue.adminDashboard, "GET", path))).guest;
+  }
+  const MARTA = { booking: expect.objectContaining({ contactName: "Marta Ruiz" }) };
+
+  it("Order details gives the booking of the bill that lives on, in one read", async () => {
+    const read = vi.spyOn(BOOKINGS_CUSTOMERS, "read");
+    onTestFinished(() => read.mockRestore());
+    const party = await seatedOnBooking("Tarta", "Small beer", "Octopus");
+    const second = await splitOff(party, party.tabId);
+    const third = await splitOff(party, party.tabId);
+    await inTx(venue, (tx) => guestOf(tx, second, "Rosa Gil", "rosa@example.org"));
+    expect(await guestIn(third)).toEqual({});
+    await onBill(party, second, "merge", { fromBillId: party.tabId });
+    await onBill(party, third, "merge", { fromBillId: second });
+    read.mockClear();
+    expect(await guestIn(third)).toEqual({
+      ...MARTA,
+      collection: expect.objectContaining({ name: "Rosa Gil", email: "rosa@example.org" }),
+    });
+    expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  it("Order details gives an order's own guests before those of a bill merged into it", async () => {
+    const party = await seatedOnBooking("Tarta", "Small beer");
+    const other = await splitOff(party, party.tabId);
+    await book({ contactName: "Bo Li", bookingTime: "22:00", tabId: other, status: "seated" });
+    await inTx(venue, async (tx) => {
+      await guestOf(tx, party.tabId, "Rosa Gil");
+      await guestOf(tx, other, "Anna Vega");
+    });
+    await onBill(party, other, "merge", { fromBillId: party.tabId });
+    expect(await guestIn(other)).toEqual({
+      booking: expect.objectContaining({ contactName: "Bo Li" }),
+      collection: expect.objectContaining({ name: "Anna Vega" }),
+    });
+  });
+
+  it("Order details gives the booking for a bill reopened and split", async () => {
+    const party = await printed(venue, await seatedOnBooking("Tarta", "Small beer", "Octopus"));
+    const reopened = (await ok(split(venue, party.tabId, venue.cookie))).billId as string;
+    await splitOff(party, reopened);
+    expect(await guestIn(reopened)).toEqual(MARTA);
+    expect(await guestIn(party.tabId)).toEqual(MARTA);
   });
 
   it("a booking that became no order is copied and gives no visit, and a changed or deleted one is forgotten", async () => {

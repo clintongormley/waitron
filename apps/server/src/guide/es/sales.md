@@ -16,6 +16,8 @@ Si dejaste el importe pagado de más como propina por error, abre la cuenta en *
 
 Al contar el cajón, ten en cuenta que **Efectivo** ya descuenta las **Devoluciones en efectivo de pagos con tarjeta**. Si las restas otra vez, contarás de menos.
 
+Para saber de quién era un pedido, ábrelo en **Pedidos**: el detalle indica quién recoge un pedido en línea y, si tienes el permiso **Gestionar reservas**, quién reservó la mesa.
+
 ## Abre los ajustes de una persona {#open-adjustment-entries}
 
 En **Informe de ajustes**, usa **Por persona** para abrir los ajustes de alguien. Para comparar a dos personas, abre una fila en una pestaña nueva desde el menú del enlace del navegador. Si has elegido **Desde / Hasta**, el enlace abre esas fechas. Pulsa **Cerrar la lista** para cerrar los ajustes y mantener las fechas. Si abres la fila en la misma pestaña, también puedes volver atrás en el navegador.

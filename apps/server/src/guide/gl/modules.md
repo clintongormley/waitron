@@ -103,7 +103,8 @@ Se aínda non se descontou o pagamento de ningunha conta, tanto **Non se present
 como **Cancela** abren unha xanela co importe que pagou o cliente. Escolle **Quedar con**
 o importe para conservar os cartos ou **Devolver** o importe **en efectivo** para rexistrar a devolución en efectivo.
 Nos dous casos, Waitron rectifica decontado o tícket ou a factura do pagamento para deixar
-o importe a cero. **Atrás** pecha a xanela e deixa a reserva como estaba.
+o importe a cero. **Atrás** pecha a xanela e deixa a reserva como estaba. Nun móbil,
+**Cancela** é **Cancela a reserva**, no menú da fila da reserva.
 
 Nese caso, **Non se presentou** e **Cancela** requiren **Emite tíckets e facturas rectificativas**
 ademais de **Xestiona reservas**. Se che faltan permisos, a xanela indícao e conserva as opcións.

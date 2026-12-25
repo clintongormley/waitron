@@ -15,6 +15,8 @@ Se deixaches o importe pagado de máis como propina por erro, abre a conta en **
 
 Ao contar o caixón, lembra que **Efectivo** xa desconta as **Devolucións en efectivo de pagamentos con tarxeta**. Se as restas outra vez, contarás de menos.
 
+Para saber de quen era un pedido, ábreo en **Pedidos**: os detalles indican quen recolle un pedido en liña e, se tes o permiso **Xestiona reservas**, quen reservou a mesa.
+
 ## Consulta os axustes dunha persoa {#open-adjustment-entries}
 
 No **Informe de axustes**, abre os axustes de cada persoa en **Por persoa**. Para comparar dúas persoas en paralelo, abre unha fila nunha lapela nova desde o menú da ligazón do navegador. Se usas **Desde / Ata**, a ligazón conserva as datas. Escolle **Pecha a lista** para pechar os axustes e conservar as datas. Se abres a fila na mesma lapela, tamén podes pechar os axustes co botón Atrás do navegador.

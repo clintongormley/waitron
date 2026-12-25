@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOOKINGS_TABLE_REMOVAL } from "@waitron/bookings";
+import { BOOKINGS_CUSTOMERS, BOOKINGS_TABLE_REMOVAL } from "@waitron/bookings";
 import { PERMISSIONS } from "@waitron/identity";
 import type { AlertSource, StaffNoticeSource, WaitronModule } from "@waitron/module";
 import {
@@ -9,6 +9,7 @@ import {
   ALL_MODULES,
   VENUE_SERVICE,
   enabledAlertSources,
+  enabledCustomerBookings,
   enabledStaffNoticeSources,
   enabledTableRemovals,
 } from "./modules.js";
@@ -38,6 +39,15 @@ describe("table-removal assembly", () => {
     const bookings = ALL_MODULES.find((m) => m.name === "bookings")!;
     expect(enabledTableRemovals([bookings])).toEqual([BOOKINGS_TABLE_REMOVAL]);
     expect(enabledTableRemovals([{ ...bookings, tableRemoval: undefined }])).toEqual([]);
+  });
+});
+
+describe("customer-bookings assembly", () => {
+  it("finds the bookings module's reader, and none while Bookings is switched off", () => {
+    expect(enabledCustomerBookings(ALL_MODULES)).toBe(BOOKINGS_CUSTOMERS);
+    expect(
+      enabledCustomerBookings(ALL_MODULES.filter(({ name }) => name !== "bookings")),
+    ).toBeUndefined();
   });
 });
 

@@ -49,6 +49,8 @@ export type {
   ConfirmedAdvance,
   CreditBookingAdvancesRequest,
   CreditedAdvance,
+  CustomerBooking,
+  CustomerBookings,
   GiveBackBookingAdvanceRequest,
   BookingPayments,
   WaitingBookingPayment,

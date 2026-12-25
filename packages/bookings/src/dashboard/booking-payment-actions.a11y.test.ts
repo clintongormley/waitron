@@ -44,7 +44,7 @@ describe.each(["light", "dark"] as const)("Booking payment confirmations (%s)", 
   it.each([
     [390, "No-show", "Cash refund €40.00"],
     [1280, "No-show", "Cash refund €40.00"],
-    [390, "Cancel", "Cash refund €40.00"],
+    [390, "Cancel booking", "Cash refund €40.00"],
     [1280, "Cancel", "Cash refund €40.00"],
     [390, "Refund €40.00 deposit…", "Cash refund €40.00"],
     [1280, "Refund…", "Cash refund €40.00"],

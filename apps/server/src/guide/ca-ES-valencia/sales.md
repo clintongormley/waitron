@@ -17,6 +17,8 @@ Si has deixat l’import pagat de més com a propina per error, obri el compte e
 
 Quan comptes el calaix, recorda que **Efectiu** ja descompta les **Devolucions en efectiu de pagaments amb targeta**. Si les tornes a restar, comptaràs de menys.
 
+Per a saber de qui era una comanda, obri-la en **Comandes**: els detalls indiquen qui arreplega una comanda en línia i, si tens el permís **Gestiona les reserves**, qui va reservar la taula.
+
 ## Obri els ajustos d’una persona {#open-adjustment-entries}
 
 En **Informe d’ajustos**, tria **Per persona** per a obrir els ajustos d’algú. Per a comparar dos

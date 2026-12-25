@@ -122,8 +122,26 @@ export interface OrderInvoiceReferenceDto {
   issueDay: string;
 }
 
+/** Who the order is for. A part is missing when there is none or this person may not see it. */
+export interface OrderGuestDto {
+  booking?: {
+    contactName: string;
+    contactPhone: string | null;
+    partySize: number;
+    /** The venue's own calendar day and wall-clock time. */
+    bookingDate: string;
+    bookingTime: string;
+    status: "booked" | "seated" | "completed" | "no_show" | "cancelled";
+  };
+  /** `takenOver` when it came with another bill, so this order's number is not the guest's. */
+  collection?: { name: string; email: string; wantedAt: string; takenOver?: true };
+}
+
 export interface OrderDetailDto {
   row: OrderRowDto;
+  /** The venue's. */
+  timeZone: string;
+  guest: OrderGuestDto;
   lines: {
     lineNo: number;
     name: string;

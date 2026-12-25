@@ -15,6 +15,8 @@ If you kept the extra as a tip by mistake, open the bill in **Orders** and choos
 
 When you count the drawer, **Cash** already includes the deduction for **Cash refunds for card payments**. Subtracting it again would leave you short.
 
+To see who an order was for, open it in **Orders**: the details name who collects an online order and, if you have the **Manage bookings** permission, who booked the table.
+
 ## Open someone’s adjustments {#open-adjustment-entries}
 
 In **Adjustment report**, use **By person** to open someone’s entries. To compare two people side by side, open a row in a new tab from the browser’s link menu. A link from **From / To** opens on those dates. Choose **Close the list** to close the entries and keep the dates. When you open a row in place, browser Back closes the entries too.

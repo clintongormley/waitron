@@ -1707,7 +1707,9 @@ describe("the money answers stacked over Back", () => {
     const words = BOOKINGS_STRINGS[language];
     if (width < 640) {
       await page.getByRole("button", { name: `${words["booking.actions"]}: Acme SL` }).click();
-      const name = opener.startsWith("cancel") ? words["booking.cancel"] : words["booking.no_show"];
+      const name = opener.startsWith("cancel")
+        ? words["booking.cancel_booking"]
+        : words["booking.no_show"];
       await page.getByRole("button", { name, exact: true }).click();
     } else el.shadowRoot!.querySelector<HTMLElement>(`[data-test="${opener}"]`)!.click();
     await flush(el);
