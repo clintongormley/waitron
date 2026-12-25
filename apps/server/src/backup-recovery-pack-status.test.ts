@@ -16,7 +16,12 @@ const base: PackStatusInput = {
   cloudOpen: false,
   places: { copies: {} },
   backupsUseOlderKey: false,
-  masterKey: { number: 1, name: "2026-10-01 · AAAA", madeBy: null },
+  masterKey: {
+    number: 1,
+    name: "2026-10-01 · AAAA",
+    madeAt: new Date("2026-10-01T09:00:00.000Z"),
+    madeBy: null,
+  },
   readKeyName: async () => null,
 };
 
@@ -99,15 +104,23 @@ describe("where the copies are", () => {
 });
 
 describe("keeping the pack with the earlier master key", () => {
-  const second = { number: 2, name: "2026-10-20 · BBBB", madeBy: RECORD.madeBy };
+  const second = {
+    number: 2,
+    name: "2026-10-20 · BBBB",
+    madeAt: new Date("2026-10-20T08:30:00.000Z"),
+    madeBy: RECORD.madeBy,
+  };
   const names = new Map([[1, "2026-10-01 · AAAA"]]);
   const readKeyName = vi.fn(async (number: number) => names.get(number) ?? null);
   const keepWith = async (over: Partial<PackStatusInput> = {}) =>
     (await status({ masterKey: second, readKeyName, ...over })).keep;
 
-  it("names the key just before the current one, and no date", async () => {
+  it("dates the earlier key by when the current one was made", async () => {
     readKeyName.mockClear();
-    expect(await keepWith()).toStrictEqual({ keyName: "2026-10-01 · AAAA" });
+    expect(await keepWith()).toStrictEqual({
+      keyName: "2026-10-01 · AAAA",
+      replacedAt: "2026-10-20T08:30:00.000Z",
+    });
     expect(readKeyName.mock.calls).toEqual([[1]]);
   });
 
@@ -116,9 +129,14 @@ describe("keeping the pack with the earlier master key", () => {
     names.set(2, "2026-10-20 · BBBB");
     expect(
       await keepWith({
-        masterKey: { number: 3, name: "2026-11-02 · CCCC", madeBy: RECORD.madeBy },
+        masterKey: {
+          number: 3,
+          name: "2026-11-02 · CCCC",
+          madeAt: new Date("2026-11-02T10:15:00.000Z"),
+          madeBy: RECORD.madeBy,
+        },
       }),
-    ).toStrictEqual({ keyName: "2026-10-20 · BBBB" });
+    ).toStrictEqual({ keyName: "2026-10-20 · BBBB", replacedAt: "2026-11-02T10:15:00.000Z" });
     expect(readKeyName.mock.calls).toEqual([[2]]);
   });
 

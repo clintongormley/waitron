@@ -29,8 +29,8 @@ export interface RecoveryPackStatus {
   /** The last pack does not say where the copies are now, or names a place no longer used; null when
    * the box cannot read where they are. False with no pack, and when no copies are set up now. */
   copiesChanged: boolean | null;
-  /** The pack with the master key before the current one. */
-  keep: null | { keyName: string };
+  /** The pack with the master key before the current one, and when the current one was made. */
+  keep: null | { keyName: string; replacedAt: string };
   backupsUseOlderKey: boolean;
   /** The venue's current master key, and the pack that showed it, if one did. */
   masterKey: { name: string; pack: number | null } | null;

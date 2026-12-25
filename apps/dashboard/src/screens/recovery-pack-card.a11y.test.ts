@@ -49,7 +49,7 @@ const STATES: Record<string, RecoveryPackStatus> = {
     ...BASE,
     latest: { ...LATEST, number: 4 },
     masterKey: { name: "2026-11-23 · QZJV", pack: 4 },
-    keep: { keyName: "2026-10-02 · RW7M" },
+    keep: { keyName: "2026-10-02 · RW7M", replacedAt: "2026-10-12T09:00:00.000Z" },
   },
   "backup key from the old master key": {
     ...BASE,
