@@ -20,6 +20,7 @@ import {
   isBookingAdvance,
   listBookings,
   markNoShow,
+  readListedBooking,
   recordBookingAdvance,
   refundBookingPayment,
   seatBooking,
@@ -301,6 +302,16 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
           listBookings(tx, { date }, core.bookingAdvances),
         );
         return c.json(rows);
+      }),
+    );
+
+    app.get("/management-api/bookings/:id", (c) =>
+      run(c, log, async () => {
+        const sessionId = requireManagementSession(c);
+        const id = requireUuidParam(c.req.param("id"), "BookingId");
+        return c.json(
+          await gated(sessionId, (tx) => readListedBooking(tx, id, core.bookingAdvances)),
+        );
       }),
     );
 

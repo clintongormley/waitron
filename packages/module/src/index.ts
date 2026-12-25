@@ -50,6 +50,7 @@ export type {
   CreditBookingAdvancesRequest,
   CreditedAdvance,
   CustomerBooking,
+  CustomerBookingPayment,
   CustomerBookings,
   GiveBackBookingAdvanceRequest,
   BookingPayments,

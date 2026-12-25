@@ -997,6 +997,46 @@ describe("Bookings API: a booking's payments", () => {
     expect(core.waysAsked).toEqual([]);
   });
 
+  describe("one booking by its id", () => {
+    it("answers it as the day's list does", async () => {
+      const { ctx, managerCookie } = await setupVenue();
+      const app = mountApp(ctx);
+      const id = await acmeBooking(app, managerCookie);
+      await acmeBooking(app, managerCookie);
+      await send(app, "POST", `/management-api/bookings/${id}/payments`, managerCookie, e1());
+      const res = await send(app, "GET", `/management-api/bookings/${id}`, managerCookie);
+      expect(res.status).toBe(200);
+      const booking = (await res.json()) as BookingRow & { bookingDate: string };
+      expect(booking).toMatchObject({ id, payments: [{ total: "1000.00" }] });
+      const listed = await listOn(app, managerCookie, booking.bookingDate);
+      expect(listed.find((row) => row.id === id)).toEqual(booking);
+    });
+
+    it("needs the bookings permission", async () => {
+      const { ctx, managerCookie, staffCookie } = await setupVenue();
+      const app = mountApp(ctx);
+      for (const id of [await acmeBooking(app, managerCookie), randomUUID()]) {
+        const res = await send(app, "GET", `/management-api/bookings/${id}`, staffCookie);
+        expect(res.status).toBe(403);
+        expect(await res.json()).toMatchObject({ error: { code: "authorization.not_permitted" } });
+      }
+    });
+
+    it("answers not found for another id", async () => {
+      const { ctx, managerCookie } = await setupVenue();
+      const app = mountApp(ctx);
+      await acmeBooking(app, managerCookie);
+      const absent = randomUUID();
+      const res = await send(app, "GET", `/management-api/bookings/${absent}`, managerCookie);
+      expect(res.status).toBe(404);
+      expect(await res.json()).toEqual({
+        error: { code: "booking.not_found", params: { bookingId: absent } },
+      });
+      const bad = await send(app, "GET", "/management-api/bookings/nobody", managerCookie);
+      expect(bad.status).toBe(400);
+    });
+  });
+
   it("refuses an email request with no valid address and sends nothing", async () => {
     const { ctx, core, managerCookie } = await setupVenue();
     const app = mountApp(ctx);
