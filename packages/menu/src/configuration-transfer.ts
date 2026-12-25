@@ -12,6 +12,7 @@ import {
   MAX_SET_MENU_AMOUNT_CENTS,
   MEDIA_FILENAME,
   isCalendarDate,
+  type MenuDocument,
 } from "@waitron/shared";
 import { resolveInstalledContentLanguageRules } from "@waitron/country-packs";
 import { menus, readSettings, readTaxpayer, readVenue, type Transaction } from "@waitron/db";
@@ -19,6 +20,7 @@ import { checkedContentLanguages } from "./content-languages.js";
 import { checkSectionMemberRows } from "./include-folder.js";
 import { dropMenuPricesOfProductsWithVariants } from "./menu-removal.js";
 import { syncMenuOffers } from "./menu-structure.js";
+import { MENU_DOCUMENT_FORMAT, menuDocumentHash } from "./menu-document.js";
 import { MENU_SETTINGS } from "./settings.js";
 import { readVenueVatRates, vatRatesOfArea } from "./takeaway-vat-rates.js";
 import { customerMenuFontHash, isCustomerMenuFontName } from "./customer-menu-fonts.js";
@@ -292,6 +294,25 @@ function checkCustomerMenuStyles(rows: Rows, images: Rows, fonts: Set<string>): 
   }
 }
 
+/** The till sells from an edition's document as it stands, so each must be this format's document of
+ * its own menu, unchanged since it was published. */
+function checkMenuVersions(rows: Rows): void {
+  for (const row of rows) {
+    let document: MenuDocument | null = null;
+    try {
+      document = JSON.parse(String(row.document)) as MenuDocument | null;
+    } catch {
+      // Refused below.
+    }
+    if (
+      document?.format !== MENU_DOCUMENT_FORMAT ||
+      document.menuId !== row.menu_id ||
+      menuDocumentHash(document) !== row.content_hash
+    )
+      throw new AppError("setup.request_invalid", { field: "menu_versions.document" });
+  }
+}
+
 export function validateMenuConfiguration(
   tables: Readonly<Record<string, Rows>>,
   bundle?: {
@@ -359,6 +380,7 @@ export function validateMenuConfiguration(
   checkColors(tables.sections, "sections");
   checkSectionMemberRows(tables.section_members, tables.sections, tables.menus);
   checkMenuShells(tables);
+  checkMenuVersions(tables.menu_versions ?? []);
   const parentOf = new Map((tables.categories ?? []).map((row) => [row.id, row.parent_id ?? null]));
   const byParent = new Map<unknown, string[]>();
   for (const category of tables.categories ?? []) {
@@ -399,6 +421,12 @@ export function validateMenuConfiguration(
   }
 }
 
+/** The editions on sale or planned, in the format the import accepts. The rest are the exporting
+ * venue's history. */
+const CURRENT_VERSIONS = `(select version_id from menu_releases r
+  join menu_versions v on v.id = r.version_id
+  where state in ('live', 'queued') and json_extract(document, '$.format') = ${MENU_DOCUMENT_FORMAT})`;
+
 export const MENU_CONFIGURATION_TRANSFER = {
   kind: "tables",
   tables: [
@@ -417,6 +445,14 @@ export const MENU_CONFIGURATION_TRANSFER = {
     { name: "product_modifiers" },
     { name: "sections" },
     { name: "section_members" },
+    {
+      name: "menu_versions",
+      onlyWhere: `id in ${CURRENT_VERSIONS}`,
+      // The till would offer a dish the import brings no row for.
+      leaveBehindWhenNaming: "document",
+    },
+    { name: "menu_version_images", onlyWhere: `version_id in ${CURRENT_VERSIONS}` },
+    { name: "menu_releases", onlyWhere: `version_id in ${CURRENT_VERSIONS}` },
   ],
   validate: validateMenuConfiguration,
   async beforeImport(

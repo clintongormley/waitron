@@ -65,6 +65,9 @@ export const MOVING_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   menu_periods: columns(`
     id department_id name colour menu_id floor_plan_set_id online_menu zone_menus
     staff_menu_ids last_orders`),
+  menu_releases: columns(`version_id menu_id state activates_at cancelled_at cancelled_by`),
+  menu_version_images: columns(`version_id filename`),
+  menu_versions: columns(`id menu_id number document content_hash created_at created_by`),
   menus: columns(`
     id name active is_default created_at updated_at home_order online_photos
     customer_menu_style_id customer_print_preferences kind set_price`),
@@ -126,8 +129,6 @@ export const TABLES_THAT_STAY: Readonly<Record<string, readonly string[]>> = {
     order_draft_lines order_drafts order_events order_group_hold_stations order_groups
     order_kitchen_notes parties party_allergy_guests party_tables service_commands table_merges
     ticket_item_moves working_order_lines working_orders`),
-  "a published menu's saved copy; the menu is published again": columns(`
-    menu_releases menu_version_images menu_versions`),
   "working time, leave and rotas": columns(`
     absences attendance_days attendance_questions roster_versions shift_swaps shifts
     staff_activity`),

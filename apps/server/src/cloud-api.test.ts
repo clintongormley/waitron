@@ -2646,6 +2646,17 @@ it("connects with a changed menu once it is published here, and guests get that 
   expect(await venue.guests()).toEqual({ lunch: "7.25" });
 });
 
+it("opens a menu that arrived published at its old address, and publishes nothing", async () => {
+  const venue = await importedVenue({ Lunch: {} });
+  await venue.publish("Lunch");
+  expect(await venue.guests()).toEqual({});
+  const connected = await venue.connect();
+  expect(connected.status).toBe(200);
+  expect(connected.body.skippedMenus).toBeUndefined();
+  expect(await venue.guests()).toEqual({ lunch: "5.00" });
+  expect(await venue.published()).toEqual([venue.id("Lunch")]);
+});
+
 it.each([
   ["differs", "9.99"],
   ["matches the import", null],

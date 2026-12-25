@@ -2,7 +2,7 @@ import type { ConfigurationBundle } from "../src/configuration-transfer.js";
 
 export function configurationBundle(): ConfigurationBundle {
   return {
-    version: 73,
+    version: 74,
     contentLanguages: null,
     holidayArea: null,
     bankAccount: null,

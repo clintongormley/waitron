@@ -1,7 +1,9 @@
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { menuFontBytes, menuFontHash, menuFontName } from "../test/customer-menu-font.js";
+import type { MenuDocument } from "@waitron/shared";
 import { validateMenuConfiguration } from "./configuration-transfer.js";
+import { MENU_DOCUMENT_FORMAT, menuDocumentHash } from "./menu-document.js";
 
 /** The root and Home section a save gives every menu (`createMenuShell`). */
 function menuShells(menuIds: readonly string[]): Record<string, unknown>[] {
@@ -901,3 +903,43 @@ it.each(["{", JSON.stringify({ paper: "letter" })])(
     );
   },
 );
+
+describe("validateMenuConfiguration: published editions", () => {
+  const document: MenuDocument = {
+    format: MENU_DOCUMENT_FORMAT,
+    menuNames: {},
+    menuId: "lunch",
+    menuName: "Lunch",
+    root: { members: [] },
+    offers: {},
+    home: { shortcuts: [], order: "menu_first" },
+  };
+  const edition = (of: MenuDocument) => ({
+    menu_id: "lunch",
+    document: JSON.stringify(of),
+    content_hash: menuDocumentHash(of),
+  });
+
+  it("accepts an edition whose document is its own menu's, unchanged", () => {
+    expect(() => validateMenuConfiguration({ menu_versions: [edition(document)] })).not.toThrow();
+  });
+
+  it.each<[string, Record<string, unknown>]>([
+    ["with no document", {}],
+    ["whose document is not JSON", { ...edition(document), document: "{" }],
+    ["whose document is null", { ...edition(document), document: "null" }],
+    ["in another format", edition({ ...document, format: 8 as never })],
+    ["naming another menu", edition({ ...document, menuId: "dinner" })],
+    [
+      "changed since",
+      { ...edition(document), document: edition({ ...document, menuName: "Brunch" }).document },
+    ],
+  ])("refuses an edition %s", (_what, row) => {
+    expect(() => validateMenuConfiguration({ menu_versions: [row] })).toThrowError(
+      expect.objectContaining({
+        code: "setup.request_invalid",
+        params: { field: "menu_versions.document" },
+      }),
+    );
+  });
+});

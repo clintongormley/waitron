@@ -7666,6 +7666,18 @@ classifies `ledger` or `local` stays without being listed. Its guard,
 - it refuses a list that says `streamId` or `cloudVenueId` moves, not code that writes one into the file;
 - it does not see what an import changes afterwards, such as a person's status.
 
+### Menus arrive published, and configuration format 74 (2026-12-25, A2370)
+
+A configuration file carries each menu's live and queued editions, so a menu published in practice
+is published after an import, at the prices it had. Superseded and cancelled editions stay behind,
+and so does an edition in another document format, or one whose stored document names a row the
+export left out: with no such row the till could not sell the dish. The import checks each edition's format, menu and content hash. A
+change to `MENU_DOCUMENT_FORMAT` therefore needs a new configuration format, or an older file is
+refused as altered (`setup.request_invalid`) instead of outdated.
+
+The export looks only for rows it read and left out. It does not notice a document naming a row
+deleted before the export, which the practice box's own till has to live with too.
+
 ## Archive keys and certificate opening
 
 Runtime artifact decryption uses `decryptArtifactAsync`; synchronous cipher and configuration

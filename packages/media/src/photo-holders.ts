@@ -18,6 +18,7 @@ export const PHOTO_HOLDERS = [
     table: "menu_version_images",
     column: "filename",
     refersTo: "filename",
+    transferredAfterPhotos: true,
     alsoReads: ["menu_releases"],
   },
   { table: "departments", column: "receipt_logo_image_id", refersTo: "id" },

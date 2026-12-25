@@ -204,7 +204,7 @@ export async function buildConfigurationBundle(
   };
 }
 
-const CONFIGURATION_FORMAT = 73;
+const CONFIGURATION_FORMAT = 74;
 
 export interface ConfigurationBundle {
   preparation?: PreparationSource;
@@ -312,6 +312,7 @@ export async function exportConfigurationTables(
     const selectorColumns = [
       declaration.leaveBehindWhenSet,
       declaration.leaveBehindWhenFalse,
+      declaration.leaveBehindWhenNaming,
     ].filter((column): column is string => column !== undefined);
     if (isTracked) {
       // `table_info` leaves out generated columns, which `select *` returns and which can be named
@@ -332,10 +333,9 @@ export async function exportConfigurationTables(
         throw new AppError("setup.request_invalid", { field: `${declaration.name}.${shadowed}` });
       }
     }
+    const from = sql`from ${sql.identifier(declaration.name)} where ${sql.raw(declaration.onlyWhere ?? "true")}`;
     const result = await db.execute<Record<string, unknown>>(
-      isTracked
-        ? sql`select rowid as ${sql.identifier(ROWID)}, * from ${sql.identifier(declaration.name)}`
-        : sql`select * from ${sql.identifier(declaration.name)}`,
+      isTracked ? sql`select rowid as ${sql.identifier(ROWID)}, * ${from}` : sql`select * ${from}`,
     );
     if (result.rows.length > MAX_ROWS_PER_TABLE) {
       throw new AppError("setup.request_invalid", { field: `table:${declaration.name}` });
@@ -358,6 +358,8 @@ export async function exportConfigurationTables(
     );
   }
   await leaveBehindReferences(db, keys, leftBehind);
+  while (leaveBehindNaming(declared, read, leftBehind))
+    await leaveBehindReferences(db, keys, leftBehind);
 
   const tables: ConfigurationBundle["tables"] = {};
   const reconnect: string[] = [];
@@ -406,7 +408,8 @@ async function reachedForeignKeys(
       .filter(
         (declaration) =>
           declaration.leaveBehindWhenSet !== undefined ||
-          declaration.leaveBehindWhenFalse !== undefined,
+          declaration.leaveBehindWhenFalse !== undefined ||
+          declaration.leaveBehindWhenNaming !== undefined,
       )
       .map((declaration) => declaration.name),
   );
@@ -516,6 +519,31 @@ async function leaveBehindReferences(
       }
     }
   }
+}
+
+/** Adds to `leftBehind` every row whose `leaveBehindWhenNaming` column holds the id of a row left
+ * behind, and answers whether it added any. */
+function leaveBehindNaming(
+  declared: readonly ConfigurationTransferTable[],
+  read: ReadonlyMap<string, readonly Record<string, unknown>[]>,
+  leftBehind: ReadonlyMap<string, Set<unknown>>,
+): boolean {
+  const gone = new Set<unknown>();
+  for (const [table, rows] of read)
+    for (const row of rows) if (leftBehind.get(table)!.has(row[ROWID])) gone.add(row.id);
+  let added = false;
+  for (const { name, leaveBehindWhenNaming: column } of declared) {
+    if (column === undefined) continue;
+    const leaving = leftBehind.get(name)!;
+    for (const row of read.get(name)!) {
+      if (leaving.has(row[ROWID])) continue;
+      const strings = String(row[column]).matchAll(/"((?:[^"\\]|\\.)*)"/g);
+      if (!strings.some(([, text]) => gone.has(text))) continue;
+      leaving.add(row[ROWID]);
+      added = true;
+    }
+  }
+  return added;
 }
 
 export function encodeConfigurationBundle(bundle: ConfigurationBundle, passphrase: string): Buffer {

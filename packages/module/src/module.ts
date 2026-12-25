@@ -1239,6 +1239,12 @@ export interface ConfigurationTransferTable {
   readonly leaveBehindWhenSet?: string;
   /** As above, but only rows holding false (stored as 0) in the declared column. */
   readonly leaveBehindWhenFalse?: string;
+  /** As above, but each row whose JSON in this column holds, as a key or a value, the id of a row
+   * left behind. */
+  readonly leaveBehindWhenNaming?: string;
+  /** A fixed SQL condition: an export reads only the rows that meet it. No other table's rows follow
+   * the ones it passes over, so a table with a foreign key to this one states its own. */
+  readonly onlyWhere?: string;
   readonly reconnect?: boolean;
 }
 

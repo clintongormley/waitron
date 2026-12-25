@@ -48,7 +48,7 @@ afterEach(async () => {
 });
 
 const bundle: ConfigurationBundle = {
-  version: 73,
+  version: 74,
   contentLanguages: null,
   holidayArea: null,
   bankAccount: null,
