@@ -2349,30 +2349,45 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   amount, as `c7` draws, or "Cancel" where no dish can give money back. It then gives the total, or
   reads "Cancel" when nothing comes back. On a paid bill with a set menu, also after an earlier
   refund has broken the menu up, on a paid bill that already has a correction, goodwill included
-  (A2350), and on a paid bill where a dish given free holds a share of the price paid, as a drink
-  with its own VAT rate can on a takeaway bill, whether that dish is waiting, served or cancelled,
-  each "don't charge" card shows what taking that dish off gives back after the dishes already
-  chosen, so the guest ends up paying what they would have paid without it (owner, 23 Dec 2026,
-  11:36, "Same as before paying (Recommended)"; after a menu breaks up: the watcher, 24 Dec 2026,
-  15:55; with a free dish: the watcher, 24 Dec 2026, 18:45, A2377). On these bills a missing dish
-  comes back at its discounted price, and an amount off covers what is left first: with €10.00 off a
-  Soup, a Hake and a Water and €6.00 paid, a Hake that never came gives back all €6.00 (owner, 25
-  Dec 2026, 09:53, "Yes, land it (Recommended)", A2350). Amounts follow the order staff choose.
-  Taking a choice back prices the remaining choices again in that order, and a dish chosen again
-  goes last (the watcher, 23 Dec 2026, 12:16 and 16:08; not an owner decision). A dish that gives
-  nothing back can still be chosen and reads €0.00 (drawing approved by the owner, 23 Dec 2026,
-  14:03, "Yes, build it (Recommended)"). A dish given free stays free after it is served, so the
-  amounts keep to that rule. The paid dishes can all come back although a dish given free was
-  served, also when only some of its portions were: a €19.00 menu of which only the free water
-  arrived gives back €19.00 (owner, 24 Dec 2026, 17:45, "Yes, give back €19.00 (Recommended)",
-  A2335), and a €30.00 wine that never came gives back €30.00 although the soup of a menu given free
-  was served (owner, 24 Dec 2026, 21:15, "Yes, land it (Recommended)", A2377). One limit remains.
-  Where taking a dish off breaks up a set menu and the menu's own discount goes with it, the bill
-  can go up. That dish's "don't charge" card is then grey with no amount until the other dishes of
-  that menu are chosen too. With two set menus on the bill it can stay grey even then. If every dish
-  of the menu is like that, their cards stay grey (the watcher, 23 Dec 2026, 14:45, narrowed by
-  A2350; not an owner decision). The same goes for any dish on one of these bills whose removal
-  would leave the bill below a booking's payment, or a dish below its part of a refund already made,
+  (A2350), on a paid bill with a discount on a dish that still costs something (A2361), and on a
+  paid bill where a dish given free holds a share of the price paid, as a drink with its own VAT
+  rate can on a takeaway bill, whether that dish is waiting, served or cancelled, each "don't
+  charge" card shows what taking that dish off gives back after the dishes already chosen, so the
+  guest ends up paying what they would have paid without it (owner, 23 Dec 2026, 11:36, "Same as
+  before paying (Recommended)"; after a menu breaks up: the watcher, 24 Dec 2026, 15:55; with a free
+  dish: the watcher, 24 Dec 2026, 18:45, A2377; with any discount: owner, 25 Dec 2026, 14:36, "yes
+  land it", A2361). On these bills a missing dish comes back at its discounted price, and an amount
+  off covers what is left first: with €10.00 off a Soup, a Hake and a Water and €6.00 paid, a Hake
+  that never came gives back all €6.00 (owner, 25 Dec 2026, 09:53, "Yes, land it (Recommended)",
+  A2350). The dishes chosen are priced together, and their cards add up to the button. The amounts
+  are shared out in the order staff choose, so the amount on a dish already chosen can fall when
+  another is added. If together they would leave the guests owing money, they come off one at a time
+  in that order. A dish that would then lower the refund is tried again once others are off. It goes
+  back to being charged if it still would, or if taking the dishes off in the order chosen would
+  still leave the guests owing money (A2361; not an owner decision). Taking a choice back prices the
+  remaining choices again in that order, and a dish chosen again goes last (the watcher, 23 Dec
+  2026, 12:16 and 16:08; not an owner decision). A dish that gives nothing back can still be chosen
+  and reads €0.00 (drawing approved by the owner, 23 Dec 2026, 14:03, "Yes, build it
+  (Recommended)"). A dish given free stays free after it is served, so the amounts keep to that
+  rule. The paid dishes can all come back although a dish given free was served, also when only some
+  of its portions were: a €19.00 menu of which only the free water arrived gives back €19.00 (owner,
+  24 Dec 2026, 17:45, "Yes, give back €19.00 (Recommended)", A2335), and a €30.00 wine that never
+  came gives back €30.00 although the soup of a menu given free was served (owner, 24 Dec 2026,
+  21:15, "Yes, land it (Recommended)", A2377). Taking a dish off can break up a set menu, and the
+  menu's own discount goes with it, so the refund can fall. A dish that only lowers the refund reads
+  €0.00 and can be chosen. The fall shows on the other chosen cards and on the button, with no
+  warning on the dish itself. With a menu at 75% off, and a €15.00 tart and the menu's soup both
+  missing, the button reads €15.00, then €1.00 once the soup is chosen too (owner, 25 Dec 2026,
+  14:36, the same answer; no warning: lane P's read 1, not an owner decision; A2361). One limit
+  remains. While taking a dish off would leave the guests owing money, its "don't charge" cards are
+  grey with no amount and "Cancel, still charge" shows, until other chosen dishes cover the
+  difference. A dish that went back to being charged is grey too, until staff charge another dish or
+  take one off. Staff who answer that soup first can only keep it charged, and the button reads
+  €15.00 unless they go back to it after the tart. Dishes that are each grey alone stay grey: a menu
+  at 75% off of a €6.00 and a €10.00 dish, both sent to the kitchen, gives nothing back, though
+  together they are worth €3.50 (A2350, A2361; not an owner decision). The same goes for any dish on
+  one of these bills whose removal would leave the bill below a booking's payment, or a dish below
+  its part of a refund already made,
   goodwill included (A2335, A2377, A2350, A2353; not an owner decision). On such a bill, where the
   dishes chosen would do that, as dishes never sent or still held can from the start, the red line
   above the button says so: "The booking's payment (€10.00) is more than this bill would come to
