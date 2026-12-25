@@ -7,7 +7,6 @@ import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
 import { clockTime, saveBackupFile, type StartDownload } from "../tax-office-download.js";
-import { goToLabel } from "./alert-format.js";
 
 type Shell = ReactiveControllerHost &
   HTMLElement & { api: DashboardApi; startDownload: StartDownload; renderRoot: ParentNode };
@@ -102,16 +101,11 @@ export class BackupDownloadNotice {
   #action(): TemplateResult | typeof nothing {
     const notice = this.#notice;
     if (notice?.status === "ready")
-      return html`<wt-button
-        slot="action"
-        variant="secondary"
-        data-test="backup-download-save"
-        @click=${(event: Event) => {
-          event.stopPropagation();
-          void this.#save();
-        }}
-        >${t("tax_office.save_file")}</wt-button
-      >`;
+      return noticeButton(
+        "backup-download-save",
+        t("tax_office.save_file"),
+        () => void this.#save(),
+      );
     return notice?.status === "refused" && notice.cause === "no_room"
       ? this.spaceStep(() => this.#replace(null))
       : nothing;
@@ -134,21 +128,16 @@ export class BackupDownloadNotice {
   }
 }
 
-/** Space is freed on Backups; a session that cannot open it is offered an administrator's sign-in. */
-export function freeSpaceStep(step: {
-  canOpen: boolean;
-  open: () => void;
-  signIn: () => void;
-}): TemplateResult {
+/** A download notice's one button; its press stays inside the notice. */
+export function noticeButton(name: string, label: string, press: () => void): TemplateResult {
   return html`<wt-button
     slot="action"
     variant="secondary"
-    data-test=${step.canOpen ? "tax-office-go-to-backups" : "tax-office-admin-sign-in"}
+    data-test=${name}
     @click=${(event: Event) => {
       event.stopPropagation();
-      if (step.canOpen) step.open();
-      else step.signIn();
+      press();
     }}
-    >${step.canOpen ? goToLabel("backup") : t("staff.sign_in_as_admin")}</wt-button
+    >${label}</wt-button
   >`;
 }

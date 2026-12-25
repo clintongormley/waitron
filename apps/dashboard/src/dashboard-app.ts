@@ -187,8 +187,8 @@ import "./screens/alerts-screen.js";
 import "./widgets/alerts-bell.js";
 import type { AlertsBell } from "./widgets/alerts-bell.js";
 import { AlertArrivals } from "./state/alert-arrivals.js";
-import { markAlertHandled } from "./widgets/alert-format.js";
-import { BackupDownloadNotice, freeSpaceStep } from "./widgets/backup-download-notice.js";
+import { goToLabel, markAlertHandled } from "./widgets/alert-format.js";
+import { BackupDownloadNotice, noticeButton } from "./widgets/backup-download-notice.js";
 import {
   alertToastStyles,
   alertToastView,
@@ -2466,16 +2466,11 @@ export class DashboardApp extends LitElement {
       }}
       >${
         notice?.kind === "ready"
-          ? html`<wt-button
-              slot="action"
-              variant="secondary"
-              data-test="tax-office-save"
-              @click=${(event: Event) => {
-                event.stopPropagation();
-                void this.#saveTaxOfficeFile(notice);
-              }}
-              >${t("tax_office.save_file")}</wt-button
-            >`
+          ? noticeButton(
+              "tax-office-save",
+              t("tax_office.save_file"),
+              () => void this.#saveTaxOfficeFile(notice),
+            )
           : notice?.kind === "failed" && notice.refusal !== null
             ? this.#spaceStep(() => this.#replaceTaxOfficeToast(null))
             : nothing
@@ -2483,15 +2478,18 @@ export class DashboardApp extends LitElement {
     >`;
   }
 
+  /** Space is freed on Backups; a session that cannot open it is offered an administrator's sign-in. */
   #spaceStep(close: () => void): TemplateResult {
-    return freeSpaceStep({
-      canOpen: this.#canOpenScreen("backup"),
-      open: () => {
-        close();
-        this.#selectScreen("backup");
-      },
-      signIn: () => void this.#onLogout("backup"),
-    });
+    return this.#canOpenScreen("backup")
+      ? noticeButton("tax-office-go-to-backups", goToLabel("backup"), () => {
+          close();
+          this.#selectScreen("backup");
+        })
+      : noticeButton(
+          "tax-office-admin-sign-in",
+          t("staff.sign_in_as_admin"),
+          () => void this.#onLogout("backup"),
+        );
   }
 
   async #signInForDiskStop(): Promise<void> {

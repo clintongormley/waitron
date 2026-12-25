@@ -776,46 +776,25 @@ describe("backup-screen", () => {
     },
   );
 
-  describe("Download", () => {
-    const mountDownload = async (status: BackupStatusView, canDownload: boolean) => {
-      const getBackupDownload = vi.fn().mockResolvedValue({ status: "idle" });
-      const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
-        api: stubApi({ getBackupDownload }, status),
-        canManage: true,
-        canDownload,
-      });
-      await flush(el);
-      expect(q(el, "[data-test=status]")).not.toBeNull();
-      return { el, getBackupDownload, download: q(el, "dashboard-backup-download") };
-    };
-
-    it("stands beside Back up now for an administrator", async () => {
-      const { el, getBackupDownload, download } = await mountDownload(ENABLED, true);
-      expect(download!.contains(q(el, "[data-test=run-now]"))).toBe(true);
-      expect(getBackupDownload).toHaveBeenCalled();
+  it.each([
+    ["beside Back up now to an administrator", ENABLED, true, true],
+    ["to an administrator where backups are off", OFF, true, true],
+    ["to no manager", ENABLED, false, false],
+    ["to nobody on a spare", { ...ENABLED, isPrimary: false }, true, false],
+  ] as const)("offers Download %s", async (_name, status, canDownload, offered) => {
+    const getBackupDownload = vi.fn().mockResolvedValue({ status: "idle" });
+    const { el } = await mountWidget<BackupScreen>("dashboard-backup-screen", {
+      api: stubApi({ getBackupDownload }, status),
+      canManage: true,
+      canDownload,
     });
-
-    it("is offered where backups are off, with no Back up now", async () => {
-      const { el, download } = await mountDownload(OFF, true);
-      expect(download).not.toBeNull();
-      expect(q(el, "[data-test=run-now]")).toBeNull();
-    });
-
-    it("leaves a manager Back up now alone, and asks the box nothing about a download", async () => {
-      const { el, getBackupDownload, download } = await mountDownload(ENABLED, false);
-      expect(q(el, "[data-test=run-now]")).not.toBeNull();
-      expect(download).toBeNull();
-      expect(getBackupDownload).not.toHaveBeenCalled();
-    });
-
-    it("is not offered on a spare, which is asked nothing about a download", async () => {
-      const { getBackupDownload, download } = await mountDownload(
-        { ...ENABLED, isPrimary: false },
-        true,
-      );
-      expect(download).toBeNull();
-      expect(getBackupDownload).not.toHaveBeenCalled();
-    });
+    await flush(el);
+    const download = q(el, "dashboard-backup-download");
+    const runNow = q(el, "[data-test=run-now]");
+    expect(download !== null).toBe(offered);
+    expect(getBackupDownload.mock.calls.length > 0).toBe(offered);
+    expect(runNow !== null).toBe(status.enabled && status.isPrimary);
+    if (runNow) expect(download?.contains(runNow) ?? false).toBe(offered);
   });
 
   it("explains a busy refusal and refreshes the running backup's status", async () => {

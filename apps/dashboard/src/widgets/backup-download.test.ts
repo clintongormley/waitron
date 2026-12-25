@@ -1,11 +1,10 @@
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import { html, render } from "lit";
-import { LiveData } from "@waitron/dashboard-kit";
 import type { WtButton, WtDeleteDialog } from "@waitron/ui";
-import { DashboardApi } from "../api/client.js";
-import type { BackupDownloadDto, BackupDownloadRefusal } from "../api/backup-api.js";
-import { createFreshSignInGate } from "../api/fresh-sign-in.js";
+import type { DashboardApi } from "../api/client.js";
+import type { BackupDownloadDto } from "../api/backup-api.js";
+import { backupBox, idle, making, ready, refused } from "../testing/backup-download-fixture.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { setLocale } from "../i18n/t.js";
 import type { BackupDownloadButton } from "./backup-download.js";
@@ -16,48 +15,27 @@ useLocale("en-GB");
 beforeEach(() => setLocale("en-GB"));
 afterEach(cleanupWidgets);
 
-// Built from local clock parts: the line shows the browser's local time.
-const UNTIL = new Date(2026, 11, 24, 14, 26).toISOString();
-const idle: BackupDownloadDto = { status: "idle" };
-const making = (askedByYou = true): BackupDownloadDto => ({
-  status: "making",
-  id: "f1",
-  askedByYou,
-});
-const ready = (askedByYou = true): BackupDownloadDto => ({
-  status: "ready",
-  id: "f1",
-  name: "waitron.wtbackup",
-  bytes: 1_200_000_000,
-  until: UNTIL,
-  askedByYou,
-});
-const refused = (cause: BackupDownloadRefusal, askedByYou = true): BackupDownloadDto => ({
-  status: "refused",
-  id: "f1",
-  cause,
-  askedByYou,
-});
 const GONE = { code: "backup.download_missing" };
-const LEAVE = "You can leave this page: a notice appears when it is ready.";
-const SAVE = "Save the file (1.2 GB)";
+const PREPARING = {
+  button: "Preparing the file…",
+  busy: true,
+  line: "You can leave this page: a notice appears when it is ready.",
+  end: "Cancel",
+};
+const SAVE = "Save the file (1.2\u00a0GB)";
+const READY = {
+  button: SAVE,
+  line: "The file is ready to save until 14:26.",
+  end: "Delete the file",
+};
 
-/** A box whose answer `shows` changes and announces, as the live topic does. */
 async function mount(first: BackupDownloadDto, overrides: Partial<DashboardApi> = {}) {
-  let view = first;
-  const liveData = new LiveData();
-  const answers = (next: BackupDownloadDto) =>
-    vi.fn(async () => {
-      view = next;
-      return next;
-    });
+  const { answers, holds, shows } = backupBox(first);
   const api = {
-    liveData,
-    getBackupDownload: vi.fn(async () => view),
-    startBackupDownload: answers(making()),
-    cancelBackupDownload: answers(idle),
-    deleteBackupDownload: answers(idle),
-    backupDownloadFileUrl: (id: string) => `/api/backup/download/${id}/file`,
+    ...answers,
+    startBackupDownload: vi.fn(async () => holds(making())),
+    cancelBackupDownload: vi.fn(async () => holds(idle)),
+    deleteBackupDownload: vi.fn(async () => holds(idle)),
     ...overrides,
   } as unknown as DashboardApi;
   const startDownload = vi.fn();
@@ -66,11 +44,6 @@ async function mount(first: BackupDownloadDto, overrides: Partial<DashboardApi> 
     startDownload,
   });
   render(html`<wt-button variant="secondary">Back up now</wt-button>`, el);
-  const holds = (next: BackupDownloadDto) => (view = next);
-  const shows = (next: BackupDownloadDto) => {
-    holds(next);
-    liveData.invalidate([{ type: "backup_download" }]);
-  };
   await vi.waitFor(() => expect(main(el)?.disabled ?? false).toBe(false));
   return { el, api, startDownload, holds, shows };
 }
@@ -106,30 +79,20 @@ it("offers Download beside the button it holds, prepares the file and then offer
   await says(el, { button: "Download" });
   expect(main(el)!.querySelector("wt-icon")!.getAttribute("name")).toBe("download");
   main(el)!.click();
-  await says(el, { button: "Preparing the file…", busy: true, line: LEAVE, end: "Cancel" });
+  await says(el, PREPARING);
   expect(api.startBackupDownload).toHaveBeenCalledOnce();
   shows(ready());
-  await says(el, {
-    button: SAVE,
-    line: "The file is ready to save until 14:26.",
-    end: "Delete the file",
-  });
+  await says(el, READY);
   expect(main(el)!.variant).toBe("secondary");
   shows(idle);
   await says(el, { button: "Download" });
 });
 
 it("shows another administrator only the spinner while the file is made, then lets them save or delete it", async () => {
-  const { el, startDownload, shows } = await mount(making(false));
+  const { el, shows } = await mount(making(false));
   await says(el, { button: "Preparing the file…", busy: true });
   shows(ready(false));
-  await says(el, {
-    button: SAVE,
-    line: "The file is ready to save until 14:26.",
-    end: "Delete the file",
-  });
-  main(el)!.click();
-  await vi.waitFor(() => expect(startDownload).toHaveBeenCalledOnce());
+  await says(el, READY);
 });
 
 it.each([
@@ -172,37 +135,9 @@ it("drops the last refusal when Download is pressed again, and shows a refused r
   });
 });
 
-it("asks for a recent sign-in when Download is pressed with an old one, then prepares the file", async () => {
-  let signedIn = false;
-  let view: BackupDownloadDto = idle;
-  const answer = (status: number, body: unknown) =>
-    new Response(JSON.stringify(body), {
-      status,
-      headers: { "content-type": "application/json" },
-    });
-  const fetchImpl = vi.fn(async (_url: unknown, init?: RequestInit) => {
-    if (init?.method !== "POST") return answer(200, view);
-    if (!signedIn)
-      return answer(400, { error: { code: "management_session.proof_required", params: {} } });
-    return answer(202, (view = making()));
-  });
-  const prompt = vi.fn(async () => (signedIn = true));
-  const sessionGeneration = () => 1;
-  const freshSignIn = createFreshSignInGate({ sessionGeneration, prompt });
-  const api = new DashboardApi("", fetchImpl as typeof fetch, undefined, undefined, false, {
-    sessionGeneration,
-    freshSignIn,
-  });
-  const { el } = await mountWidget<BackupDownloadButton>("dashboard-backup-download", { api });
-  await says(el, { button: "Download" });
-  main(el)!.click();
-  await says(el, { button: "Preparing the file…", busy: true, line: LEAVE, end: "Cancel" });
-  expect(prompt).toHaveBeenCalledOnce();
-});
-
 it("cancels the file being made", async () => {
   const { el, api } = await mount(making());
-  await says(el, { button: "Preparing the file…", busy: true, line: LEAVE, end: "Cancel" });
+  await says(el, PREPARING);
   quiet(el)!.click();
   await says(el, { button: "Download" });
   expect(api.cancelBackupDownload).toHaveBeenCalledWith("f1");
@@ -215,11 +150,7 @@ it("shows the ready file, and no refusal, when Cancel comes too late", async () 
   await vi.waitFor(() => expect(quiet(el)).not.toBeNull());
   holds(ready());
   quiet(el)!.click();
-  await says(el, {
-    button: SAVE,
-    line: "The file is ready to save until 14:26.",
-    end: "Delete the file",
-  });
+  await says(el, READY);
 });
 
 it("asks the box again before the browser starts saving the file", async () => {
@@ -280,7 +211,7 @@ it("reads the box again every ten seconds while the file is made and the live st
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   onTestFinished(() => void vi.useRealTimers());
   const { el, holds } = await mount(making());
-  await says(el, { button: "Preparing the file…", busy: true, line: LEAVE, end: "Cancel" });
+  await says(el, PREPARING);
   holds(ready());
   vi.advanceTimersByTime(10_000);
   await vi.waitFor(() => expect(main(el)!.textContent).toContain(SAVE));

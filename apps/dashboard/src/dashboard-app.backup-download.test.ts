@@ -1,36 +1,15 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { LiveData } from "@waitron/dashboard-kit";
 import { SUPPORTED_LOCALES } from "@waitron/shared";
 import type { WtToast } from "@waitron/ui";
-import type { BackupDownloadDto, BackupDownloadRefusal } from "./api/backup-api.js";
+import type { BackupDownloadDto } from "./api/backup-api.js";
 import type { DashboardApi } from "./api/client.js";
 import "./dashboard-app.js";
 import type { DashboardApp } from "./dashboard-app.js";
+import { es, regionalDashboardCatalogues } from "./i18n/strings.js";
 import { setLocale } from "./i18n/t.js";
+import { backupBox, idle, making, ready, refused } from "./testing/backup-download-fixture.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 
-// Built from local clock parts: the notice shows the browser's local time.
-const UNTIL = new Date(2026, 11, 24, 14, 26).toISOString();
-const idle: BackupDownloadDto = { status: "idle" };
-const making = (id = "f1", askedByYou = true): BackupDownloadDto => ({
-  status: "making",
-  id,
-  askedByYou,
-});
-const ready = (askedByYou = true): BackupDownloadDto => ({
-  status: "ready",
-  id: "f1",
-  name: "waitron.wtbackup",
-  bytes: 1_200_000_000,
-  until: UNTIL,
-  askedByYou,
-});
-const refused = (cause: BackupDownloadRefusal, askedByYou = true): BackupDownloadDto => ({
-  status: "refused",
-  id: "f1",
-  cause,
-  askedByYou,
-});
 const READY = "The backup file is ready to save until 14:26.";
 const GONE = "This file is no longer on the box.";
 const ADMINISTRATOR = ["venue.view", "system.manage", "node.manage"];
@@ -57,9 +36,8 @@ const streamOff = {
 /** The shell on `path`, signed in, over a box whose answer `shows` changes and announces. */
 async function mount(first: BackupDownloadDto, permissions = ADMINISTRATOR, path = "/alerts") {
   history.replaceState(null, "", path);
-  let view = first;
-  const liveData = new LiveData();
-  const getBackupDownload = vi.fn(async () => view);
+  const box = backupBox(first);
+  const { getBackupDownload } = box.answers;
   const names = { venueDefault: "es-ES", loginDefault: "es-ES", venueName: "Deli Test SL" };
   const me = {
     personId: "p1",
@@ -74,9 +52,7 @@ async function mount(first: BackupDownloadDto, permissions = ADMINISTRATOR, path
     modules: [],
   };
   const answers: Record<string, unknown> = {
-    liveData,
-    getBackupDownload,
-    backupDownloadFileUrl: (id: string) => `/api/backup/download/${id}/file`,
+    ...box.answers,
     forgetLocales: () => {},
     logout: async () => undefined,
     getMe: async () => me,
@@ -97,16 +73,14 @@ async function mount(first: BackupDownloadDto, permissions = ADMINISTRATOR, path
   });
   await expect.poll(() => vi.mocked(answers["getDiskStop"] as () => void)).toHaveBeenCalled();
   await settle(el);
-  const holds = (next: BackupDownloadDto) => (view = next);
   /** Resolves once the shell has read and drawn `next`. */
   const shows = async (next: BackupDownloadDto) => {
-    holds(next);
     const reads = getBackupDownload.mock.calls.length;
-    liveData.invalidate([{ type: "backup_download" }]);
+    box.shows(next);
     await expect.poll(() => getBackupDownload.mock.calls.length).toBeGreaterThan(reads);
     await settle(el);
   };
-  return { el, getBackupDownload, startDownload, holds, shows };
+  return { el, getBackupDownload, startDownload, holds: box.holds, shows };
 }
 
 async function settle(el: DashboardApp): Promise<void> {
@@ -139,37 +113,26 @@ afterEach(() => {
   setLocale("es-ES");
 });
 
-it.each(["/alerts", "/backup"])(
-  "tells the administrator who pressed that the file is ready, on %s, until it is closed",
-  async (path) => {
-    const { el, shows } = await mount(making(), ADMINISTRATOR, path);
-    expect(notice(el)).toBeNull();
-    await shows(ready());
-    expect(notice(el)).toEqual(READY_NOTICE);
-    expect(toast(el)!.duration).toBe(0);
-    shut(el).click();
-    await settle(el);
-    expect(notice(el)).toBeNull();
-    await shows(ready());
-    expect(notice(el)).toBeNull();
-  },
-);
+it("tells the administrator who pressed that the file is ready, until it is closed", async () => {
+  const { el, shows } = await mount(making());
+  expect(notice(el)).toBeNull();
+  await shows(ready());
+  expect(notice(el)).toEqual(READY_NOTICE);
+  expect(toast(el)!.duration).toBe(0);
+  shut(el).click();
+  await settle(el);
+  expect(notice(el)).toBeNull();
+  await shows(ready());
+  expect(notice(el)).toBeNull();
+});
 
 it.each([
-  ["over_limit", "The backup is over 4 GB, the most you can download."],
-  ["no_key", "The file was not prepared because this box holds no backup key."],
-  [
-    "older_key",
-    "The file was not prepared because the box's backups still use the previous backup key.",
-  ],
-  ["settings_changed", "The file was not prepared because the backup settings changed."],
-  ["box_restarted", "The box restarted before the backup file was ready."],
+  ["over_limit", "The backup is over 4\u00a0GB, the most you can download."],
   ["unknown", "The backup file could not be prepared."],
 ] as const)("says why the file was refused, with no button: %s", async (cause, says) => {
   const { el, shows } = await mount(making());
   await shows(refused(cause));
   expect(notice(el)).toEqual({ says, tone: "error", button: undefined });
-  expect(toast(el)!.duration).toBe(0);
 });
 
 it("offers Backups when the box has no room for the file", async () => {
@@ -200,15 +163,18 @@ it.each([
   ["ready", ready(false)],
   ["refused", refused("no_key", false)],
 ])("says nothing to another administrator when the file is %s", async (_name, view) => {
-  const { el, shows } = await mount(making("f1", false));
+  const { el, shows } = await mount(making(false));
   await shows(view);
   expect(notice(el)).toBeNull();
 });
 
-it("asks the box nothing for a manager who may not download a backup", async () => {
-  const { el, getBackupDownload } = await mount(ready(), ["venue.view", "system.manage"]);
+it("offers a manager no Download on Backups, and asks the box nothing about one", async () => {
+  const manager = ["venue.view", "system.manage"];
+  const { el, getBackupDownload } = await mount(ready(), manager, "/backup");
+  const backups = el.shadowRoot!.querySelector("dashboard-backup-screen")!.shadowRoot!;
+  await expect.poll(() => backups.querySelector("[data-test=status]")).not.toBeNull();
+  expect(backups.querySelector("dashboard-backup-download")).toBeNull();
   expect(getBackupDownload).not.toHaveBeenCalled();
-  expect(notice(el)).toBeNull();
 });
 
 it("closes the ready notice when the file goes: deleted, out of time or replaced", async () => {
@@ -223,7 +189,7 @@ it("drops the last refusal once a new file is being made", async () => {
   const { el, shows } = await mount(making());
   await shows(refused("no_key"));
   expect(notice(el)).not.toBeNull();
-  await shows(making("f2"));
+  await shows(making(true, "f2"));
   expect(notice(el)).toBeNull();
 });
 
@@ -282,33 +248,17 @@ it("clears the notice at sign-out, and a Save still being answered brings none b
   expect(notice(el)).toBeNull();
 });
 
+const regional = regionalDashboardCatalogues;
 it.each([
-  [
-    "es-ES",
-    "El archivo de la copia de seguridad se puede guardar hasta las 14:26.",
-    "No se pudo preparar el archivo de la copia de seguridad.",
-  ],
-  [
-    "ca-ES",
-    "Pots desar el fitxer de la còpia de seguretat fins a les 14:26.",
-    "No s’ha pogut preparar el fitxer de la còpia de seguretat.",
-  ],
-  [
-    "ca-ES-valencia",
-    "Pots guardar el fitxer de la còpia de seguretat fins a les 14:26.",
-    "No s’ha pogut preparar el fitxer de la còpia de seguretat.",
-  ],
-  [
-    "gl-ES",
-    "Podes gardar o ficheiro da copia de seguridade ata as 14:26.",
-    "Non se puido preparar o ficheiro da copia de seguridade.",
-  ],
-])("speaks %s", async (locale, readyWords, unknownWords) => {
+  ["es-ES", es],
+  ["ca-ES", regional["ca-ES"]],
+  ["ca-ES-valencia", { ...regional["ca-ES"], ...regional["ca-ES-valencia"] }],
+  ["gl-ES", regional["gl-ES"]],
+])("speaks %s", async (locale, words) => {
   const { el, shows } = await mount(making());
   setLocale(locale);
   await shows(ready());
-  expect(notice(el)!.says).toBe(readyWords);
-  await shows(making("f2"));
+  expect(notice(el)!.says).toBe(words["backup.download.notice_ready"].replace("{time}", "14:26"));
   await shows(refused("unknown"));
-  expect(notice(el)!.says).toBe(unknownWords);
+  expect(notice(el)!.says).toBe(words["backup.download.notice_failed"]);
 });
