@@ -101,7 +101,7 @@ const catalan = {
     voidedAt: "Anul·lada el (UTC)",
   } satisfies Record<InvoiceLineKey, string>,
   invoiceNotesColumn:
-    "Notes: les anul·lacions figuren a més com a files en negatiu, al dia que indica aquesta columna; els rectificatius que repeteixen l’original s’indiquen, no se sumen; una factura emesa després del dia de l’operació figura en aquest dia, excepte un rectificatiu per substitució amb imports que són la diferència, que figura al seu dia d’emissió",
+    "Notes: les anul·lacions figuren a més com a files en negatiu, al dia que indica aquesta columna; els rectificatius que repeteixen l’original s’indiquen, no se sumen; una factura emesa després del dia de l’operació figura en aquest dia, excepte un rectificatiu amb imports que són la diferència, que figura al seu dia d’emissió",
   purchaseColumns: [
     "Número de factura",
     "Id. de compra",
@@ -224,7 +224,7 @@ export const ACCOUNTANT_EXPORT_WORDS = {
       voidedAt: "Voided at (UTC)",
     } satisfies Record<InvoiceLineKey, string>,
     invoiceNotesColumn:
-      "Notes: voids listed again as minus rows under the day this column gives; replacement correctives flagged, not added; an invoice issued after its sale day is listed under that day, except a corrective by substitution whose amounts are the change, listed under its own issue day",
+      "Notes: voids listed again as minus rows under the day this column gives; replacement correctives flagged, not added; an invoice issued after its sale day is listed under that day, except a corrective whose amounts are the change, listed under its own issue day",
     purchaseColumns: [
       "Invoice number",
       "Purchase id",
@@ -348,7 +348,7 @@ export const ACCOUNTANT_EXPORT_WORDS = {
       voidedAt: "Anulada o (UTC)",
     } satisfies Record<InvoiceLineKey, string>,
     invoiceNotesColumn:
-      "Notas: as anulacións figuran tamén como filas en negativo no día que indica esta columna. Os rectificativos que repiten o orixinal indícanse pero non se suman. Unha factura emitida despois do día da operación figura no día da operación, salvo un rectificativo por substitución cuxos importes son a diferenza, que figura no seu día de emisión",
+      "Notas: as anulacións figuran tamén como filas en negativo no día que indica esta columna. Os rectificativos que repiten o orixinal indícanse pero non se suman. Unha factura emitida despois do día da operación figura no día da operación, salvo un rectificativo cuxos importes son a diferenza, que figura no seu día de emisión",
     purchaseColumns: [
       "Número de factura",
       "Id. de compra",
@@ -472,7 +472,7 @@ export const ACCOUNTANT_EXPORT_WORDS = {
       voidedAt: "Anulada el (UTC)",
     } satisfies Record<InvoiceLineKey, string>,
     invoiceNotesColumn:
-      "Notas: las anulaciones figuran además como filas en negativo, en el día que indica esta columna; los rectificativos que repiten el original se indican, no se suman; una factura expedida después del día de la operación figura en ese día, salvo un rectificativo por sustitución cuyos importes son la diferencia, que figura en su día de expedición",
+      "Notas: las anulaciones figuran además como filas en negativo, en el día que indica esta columna; los rectificativos que repiten el original se indican, no se suman; una factura expedida después del día de la operación figura en ese día, salvo un rectificativo cuyos importes son la diferencia, que figura en su día de expedición",
     purchaseColumns: [
       "Número de factura",
       "Id. de compra",
@@ -510,7 +510,7 @@ export const ACCOUNTANT_EXPORT_WORDS = {
     takenOffBy: "descomptat en {number}",
     listedUnder: "Figura en el dia {day}",
     invoiceNotesColumn:
-      "Notes: les anul·lacions figuren a més com a files en negatiu, en el dia que indica esta columna; els rectificatius que repetixen l’original s’indiquen, no se sumen; una factura emesa després del dia de l’operació figura en este dia, excepte un rectificatiu per substitució amb imports que són la diferència, que figura en el seu dia d’emissió",
+      "Notes: les anul·lacions figuren a més com a files en negatiu, en el dia que indica esta columna; els rectificatius que repetixen l’original s’indiquen, no se sumen; una factura emesa després del dia de l’operació figura en este dia, excepte un rectificatiu amb imports que són la diferència, que figura en el seu dia d’emissió",
     purchaseColumns: [
       ...catalan.purchaseColumns.slice(0, 13),
       "Avisos: les compres registrades es poden editar o eliminar; els totals negatius o desquadrats requerixen revisió comptable",
