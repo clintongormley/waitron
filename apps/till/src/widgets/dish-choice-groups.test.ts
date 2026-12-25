@@ -163,9 +163,9 @@ describe("an options group", () => {
 
 describe("a size group", () => {
   const variants = [
-    { id: "half", name: "Half", unitPrice: "6.00", available: true },
-    { id: "whole", name: "Whole", unitPrice: "11.50", available: false },
-  ];
+    { id: "half", name: "Half", unitPrice: "6.00", pricingUnit: "each", available: true },
+    { id: "whole", name: "Whole", unitPrice: "11.50", pricingUnit: "each", available: false },
+  ] as const;
 
   it("hints each size with its full price, never an added amount", async () => {
     const host = await drawn(
@@ -178,6 +178,30 @@ describe("a size group", () => {
     expect(tile(host, "variant-whole").hint).toBe(formatMoney("11.50", currentLocale()));
     expect(tile(host, "variant-half").hint.startsWith("+")).toBe(false);
   });
+
+  it.each([
+    ["en-GB", "€48.00/kg", "€12.00"],
+    ["es-ES", "48,00\u00a0€/kg", "12,00\u00a0€"],
+  ])(
+    "hints a weighed size with its unit beside a counted one in %s",
+    async (locale, kilo, piece) => {
+      const before = currentLocale();
+      setLocale(locale);
+      try {
+        const sizes = [
+          { id: "cut", name: "Cut", unitPrice: "48.00", pricingUnit: "weight", available: true },
+          { id: "plate", name: "Plate", unitPrice: "12.00", pricingUnit: "each", available: true },
+        ] as const;
+        const host = await drawn(
+          renderVariantChoices({ variants: sizes, selectedId: "cut", onPick: () => {} }),
+        );
+        expect(tile(host, "variant-cut").hint).toBe(kilo);
+        expect(tile(host, "variant-plate").hint).toBe(piece);
+      } finally {
+        setLocale(before);
+      }
+    },
+  );
 
   it("selects the chosen size and disables one not available", async () => {
     const onPick = vi.fn();

@@ -72,15 +72,38 @@ export function productUnit(
   );
 }
 
-export function productTilePrice(product: TillProduct, locale: string = currentLocale()): string {
-  const unit = productUnit(product);
-  const suffix = unit.id === EACH_UNIT_ID ? "" : unitName({ unit }, locale);
+type Priced = Pick<TillProduct, "unitPrice" | "unit" | "pricingUnit">;
+
+/** The short names a dish's prices are written with, "" for Each: its sizes', or its own without any. */
+function printedUnits(product: Priced & Pick<TillProduct, "variants">, locale: string): string[] {
+  const sold = product.variants?.length ? product.variants : [product];
+  const names = sold.map((one) => {
+    const unit = productUnit(one);
+    return unit.id === EACH_UNIT_ID ? "" : unitName({ unit }, locale);
+  });
+  return [...new Set(names)];
+}
+
+/** The range across a dish's sizes, with their unit only when they share one. */
+export function productTilePrice(
+  product: Priced & Pick<TillProduct, "variants">,
+  locale: string = currentLocale(),
+): string {
+  const [unit = "", ...others] = printedUnits(product, locale);
+  const suffix = others.length === 0 ? unit : "";
   return tilePrice(product.unitPrice, product.variants ?? [], suffix, locale);
 }
 
-/** An order row's own price: its chosen size's, never the range across the dish's sizes. */
-export function rowUnitPrice(product: TillProduct, locale: string = currentLocale()): string {
+/** One price with its own unit: an order row's, or a size's, never a range. */
+export function rowUnitPrice(product: Priced, locale: string = currentLocale()): string {
   return productTilePrice({ ...product, variants: [] }, locale);
+}
+
+/** The price a dish being added shows: the tile's, or the chosen size's when the sizes' units differ. */
+export function addSheetPrice(product: TillProduct, selected: TillProduct): string {
+  return selected !== product && printedUnits(product, currentLocale()).length > 1
+    ? rowUnitPrice(selected)
+    : productTilePrice(product);
 }
 
 export function soldByTheUnit(product: Pick<TillProduct, "unit" | "pricingUnit">): boolean {

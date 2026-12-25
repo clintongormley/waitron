@@ -16,6 +16,8 @@ import { choiceRule, type ChoiceRuleSource } from "../state/choice-rule.js";
 import { quantityPlaces } from "../state/order-line.js";
 import { quantityText } from "./dish-format.js";
 import { extraNutrition } from "./diet-badges.js";
+import { rowUnitPrice } from "./product-name.js";
+import type { TillProduct } from "../api/menu-api.js";
 import type { OfferedExtraItem, OfferedExtrasList, OfferedOptionsList } from "../api/client.js";
 
 /**
@@ -66,21 +68,28 @@ export const dishChoiceGroupStyles = css`
   }
 
   /* A name wraps only at its spaces: a word is cut only when it is wider than the whole line, and
-     then at the line's end rather than past the tile's edge. The containment lets the name's column
-     narrow below its longest word, so a too-wide word cannot push the price out of the tile. */
+     then at the line's end rather than past the tile's edge. Except where the price may drop under
+     the name, the containment lets the name's column narrow below its longest word, so a too-wide
+     word cannot push the price out of the tile. */
   .choice-tiles wt-choice-tile::part(label) {
     overflow-wrap: break-word;
+  }
+
+  .choice-tiles wt-choice-tile:not([hint-drops])::part(label) {
     contain: inline-size;
   }
 
   .choice-tiles wt-choice-tile::part(hint) {
     font-size: var(--wt-font-size-sm);
+  }
+
+  .choice-tiles wt-choice-tile:not([hint-drops])::part(hint) {
     white-space: nowrap;
   }
 
   /* A tile takes its row's height, and picking it moves nothing: a tile without a price keeps its
      check's room at its end whether chosen or not, as the frame draws it; a priced tile's check sits
-     in its top end corner, so the price still ends at the tile's end. */
+     in its top end corner, so a price beside the name still ends at the tile's end. */
   .choice-tiles wt-choice-tile::part(button) {
     position: relative;
     block-size: 100%;
@@ -210,14 +219,15 @@ function renderGroup(
   </div>`;
 }
 
-export interface VariantChoice {
+export interface VariantChoice extends Pick<TillProduct, "unit" | "pricingUnit"> {
   id: string;
   name: string;
   unitPrice: string;
   available: boolean;
 }
 
-/** A size shows its full price, never "+€…": it replaces the dish's price rather than adding to it. */
+/** A size shows its full price with its own unit, never "+€…": it replaces the dish's price rather
+ * than adding to it. */
 export function renderVariantChoices(props: {
   variants: readonly VariantChoice[];
   selectedId: string;
@@ -231,8 +241,9 @@ export function renderVariantChoices(props: {
         html`<wt-choice-tile
           id="variant-${variant.id}"
           .label=${variant.name}
-          .hint=${formatMoney(variant.unitPrice, currentLocale())}
+          .hint=${rowUnitPrice(variant)}
           class=${tileClass(props.selectedId === variant.id, true)}
+          hint-drops
           label-weight="medium"
           .selected=${props.selectedId === variant.id}
           .disabled=${!variant.available}

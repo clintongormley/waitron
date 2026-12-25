@@ -1043,4 +1043,17 @@ describe("in the phone font, a tile that grows with its words", () => {
     expect(button().height).toBeCloseTo(bottom - top + 2 * (8 + 2), 0);
     expect(top - button().top).toBeCloseTo(8 + 2, 0);
   });
+
+  test.each([
+    ["S", "hint-drops", false],
+    ["Compartir", "hint-drops", true],
+    ["Compartir", "", false],
+  ])("the hint of %s with option '%s' goes under the label: %s", async (name, option, under) => {
+    const { tile, label } = await phoneMount(
+      `<wt-choice-tile ${option} label-weight="medium" style="width: 179px" label="${name}" hint="€48.00/kg"></wt-choice-tile>`,
+    );
+    const hint = tile.shadowRoot!.querySelector('[part="hint"]')!.getBoundingClientRect();
+    expect(hint.top >= label.getBoundingClientRect().bottom).toBe(under);
+    expect(hint.right < tile.getBoundingClientRect().right - 60).toBe(under);
+  });
 });

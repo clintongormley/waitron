@@ -1105,9 +1105,9 @@ describe("till-modifier-picker", () => {
         `${tile.label} ${tile.hint} ${tile.textContent}`.replace(/\s+/g, " ").trim(),
       );
       expect(rows).toEqual([
-        `Wine 100 staff ${formatMoney("3.50", currentLocale())}`,
-        `125 ml staff ${formatMoney("5.50", currentLocale())}`,
-        `Wine 150 staff ${formatMoney("4.00", currentLocale())}`,
+        `Wine 100 staff ${formatMoney("3.50", currentLocale())}/l`,
+        `125 ml staff ${formatMoney("5.50", currentLocale())}/l`,
+        `Wine 150 staff ${formatMoney("4.00", currentLocale())}/l`,
       ]);
     });
 

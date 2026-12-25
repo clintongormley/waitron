@@ -229,6 +229,33 @@ describe("menu tiles", () => {
     expect(paintedPrice.opacity).toBe("1");
   });
 
+  it("prices sizes in two units with no unit, and sizes in one with it", async () => {
+    const size = (id: string, pricingUnit: "each" | "weight", unitPrice: string) => ({
+      id,
+      name: id,
+      pricingUnit,
+      unitPrice,
+      available: true,
+      category: null,
+      allergens: null,
+    });
+    const kilo = size("cut", "weight", "48.00");
+    const { el } = await mount(390, {
+      products: [
+        {
+          ...bravas,
+          unit: undefined,
+          pricingUnit: "weight",
+          variants: [size("plate", "each", "12.00"), kilo],
+        },
+        { ...croquettes, variants: [size("piece", "weight", "40.00"), kilo] },
+      ],
+    });
+    const price = (name: string) => tile(el, name).querySelector(".price")!.textContent;
+    expect(price("Bravas")).toBe("€12.00–€48.00");
+    expect(price(croquettes.name)).toBe("€40.00–€48.00/kg");
+  });
+
   it("writes a wide menu tile name at 16 px", async () => {
     const { el } = await mount(1280);
     expect(getComputedStyle(tile(el, "Bravas").querySelector(".name")!).fontSize).toBe("16px");
