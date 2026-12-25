@@ -8,7 +8,7 @@ export type PaymentVisit = { ring: KeyRing; pass: string; language: string | und
 
 export class GuestPaymentRefusal extends Error {
   constructor(
-    readonly status: 401 | 409 | 410,
+    readonly status: 400 | 401 | 409 | 410,
     readonly code: string,
     readonly params: Record<string, string | string[]> = {},
   ) {

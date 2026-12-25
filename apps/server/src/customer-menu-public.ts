@@ -79,7 +79,10 @@ export type PaymentReply =
         stopsAt: string | null;
       };
     }
-  | { status: 401 | 409 | 410; error: { code: string; params: Record<string, string | string[]> } };
+  | {
+      status: 400 | 401 | 409 | 410;
+      error: { code: string; params: Record<string, string | string[]> };
+    };
 
 function object(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

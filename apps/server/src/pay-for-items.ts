@@ -180,6 +180,7 @@ async function readPicks(
     } catch (error) {
       if (!guest || !isAppError(error) || error.code !== "tab.transfer_quantity_invalid")
         throw error;
+      if (pickedThousandths(quantity!)! <= row.quantity) throw error;
       lineIds.push(row.id);
       return [];
     }
@@ -315,19 +316,13 @@ export async function moveItemsToNewBill(
     options.sentOrder,
   );
   const ofSource = (
-    column:
-      | typeof workingOrders.receiptLocale
-      | typeof workingOrders.collectedAt
-      | typeof workingOrders.source
-      | typeof workingOrders.deviceId,
+    column: typeof workingOrders.receiptLocale | typeof workingOrders.collectedAt,
   ) =>
     sql`(${tx.select({ value: column }).from(workingOrders).where(eq(workingOrders.id, fromBillId))})`;
   await tx
     .update(workingOrders)
     .set({
       itemsPaidFrom: fromBillId,
-      source: ofSource(workingOrders.source),
-      deviceId: ofSource(workingOrders.deviceId),
       receiptLocale: ofSource(workingOrders.receiptLocale),
       collectedAt: ofSource(workingOrders.collectedAt),
     })

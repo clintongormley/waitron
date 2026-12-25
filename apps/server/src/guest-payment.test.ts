@@ -1,5 +1,7 @@
 import { requirePartyClosingEdits } from "./party-close.js";
 import { listAdjustmentReasons } from "@waitron/adjustments";
+import { republishMenus } from "./testing/publish-menu.js";
+import { addExtras } from "./testing/split-extras-venue.js";
 import { advanceBills } from "./testing/advance-bills.js";
 import { openedCorrection } from "./testing/invoice-correction.js";
 import { holdDiscount } from "./testing/bill-discounts.js";
@@ -19,7 +21,7 @@ import { randomUUID } from "node:crypto";
 import { expect, it, vi } from "vitest";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { eq } from "drizzle-orm";
-import { billPayments, deviceProfiles, floorZones, workingOrderLines } from "@waitron/db";
+import { billPayments, deviceProfiles, floorZones, products, workingOrderLines } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments } from "@waitron/payments";
@@ -667,3 +669,55 @@ it("says the receipt email is queued in every answer after a lost reply", async 
     await inTx(venue, (tx) => phonePayments(tx, db, billId, phoneId!, new Date())),
   ).toMatchObject([answer]);
 });
+
+it.each(["an extra on its own", "half of a single piece"])(
+  "refuses %s as an invalid choice, not as taken",
+  async (choice) => {
+    const { db, venue, billId, partyId, payer, write, origin, press, initiate } = await checkout();
+    const [octopus] = await db.select().from(products).where(eq(products.name, "Octopus"));
+    const { listId, productIds } = await inTx(venue, async (tx) => {
+      const list = await addExtras(tx, venue.cfg, octopus!.id, [
+        { name: "Aioli", customerName: "Garlic sauce", kitchenName: "AIOLI" },
+      ]);
+      await republishMenus(tx);
+      return list;
+    });
+    const added = await send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/groups`, {
+      expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, billId)),
+      submissionId: randomUUID(),
+      expectedPartyRevision: revisionOf(venue, partyId),
+      groups: [
+        {
+          release: "fire",
+          lines: [
+            {
+              menuItemId: venue.offerFor("Octopus"),
+              quantity: "1",
+              extras: [{ listId, picks: [{ productId: productIds[0]!, quantity: 1 }] }],
+            },
+          ],
+        },
+      ],
+    });
+    expect(added.status, JSON.stringify(added.json)).toBe(200);
+    const rows = await db
+      .select()
+      .from(workingOrderLines)
+      .where(eq(workingOrderLines.workingOrderId, billId));
+    const extra = rows.find((row) => row.parentLineId !== null)!;
+    const half = choice.startsWith("half");
+    const line = half
+      ? { lineId: rows.find((row) => row.parentLineId === null)!.id, quantity: 0.5 }
+      : { lineId: extra.id, quantity: 1 };
+    const table = {
+      ...press.table,
+      what: { kind: "dishes" as const, lines: [line] },
+      toBill: half ? "10.00" : "0.50",
+    };
+    expect(await write(payer.pass, { ...press, table }, origin)).toEqual({
+      status: 400,
+      error: { code: "request.invalid", params: { field: "table.what" } },
+    });
+    expect(initiate).not.toHaveBeenCalled();
+  },
+);

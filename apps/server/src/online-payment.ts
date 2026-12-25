@@ -214,7 +214,15 @@ export async function reserveOnlinePayment(
             deps.admission,
             workingOrderId,
             request.what,
-          );
+          ).catch((error: unknown) => {
+            if (!(error instanceof AppError) || !hasCode(error, "bill.below_advances")) throw error;
+            const { advances: credited, excess } = error.params;
+            const remaining = subtractDecimal(decimal(credited), decimal(excess));
+            throw new GuestPaymentRefusal(409, "payment.amount_changed", {
+              owed,
+              toBill: money(subtractDecimal(figures.meal, remaining)),
+            });
+          });
           if (workingOrderId !== request.workingOrderId) {
             order = await readOrder(workingOrderId);
             const remaining = await billPaymentTotal(tx, request.workingOrderId, advances);

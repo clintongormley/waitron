@@ -39,6 +39,8 @@ export async function moveGuestDishes(
   } catch (error) {
     if (!(error instanceof AppError)) throw error;
     if (error.code === "bill.all_items_chosen") return billId;
+    if (["tab.transfer_modifier_line", "tab.transfer_quantity_invalid"].includes(error.code))
+      throw new GuestPaymentRefusal(400, "request.invalid", { field: "table.what" });
     throw error;
   }
 }

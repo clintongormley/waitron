@@ -20,20 +20,25 @@ import {
   specRows,
 } from "./testing/set-menu-spec-fixture.js";
 
+import { observedMoveBillBody } from "./testing/move-bill-fixture.js";
+import { lineIdOf } from "./testing/adjustment-venue.js";
+import { readBillEditState } from "./bill-editing.js";
 import { tableSummary } from "./guest-visit.js";
 import { randomUUID } from "node:crypto";
-import { expect, it } from "vitest";
+import { expect, it, vi } from "vitest";
 import { eq } from "drizzle-orm";
 import { saveCheckoutResult } from "./online-payment-result.js";
 import { claimAbandonedCapture, recordRefund } from "@waitron/payments";
-import { floorZones, billPayments, workingOrderLines, workingOrders } from "@waitron/db";
+import { floorZones, billPayments, sales, workingOrderLines, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { decimal } from "@waitron/shared";
 import {
   inTx,
   provisionBillVenue,
+  partyRevisionOf,
   seatedWith,
+  send,
   takeCashContribution,
   takeContribution,
   statusOf,
@@ -46,6 +51,7 @@ import {
   reserveOnlinePayment,
   startOnlinePayment,
 } from "./online-payment.js";
+import type { TablePress } from "./customer-menu-public.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import "./errors.js";
 
@@ -447,3 +453,144 @@ it("a waiter can take the whole bill in cash after cancelling a phone's dish", a
     await db.select().from(billPayments).where(eq(billPayments.workingOrderId, tabId)),
   ).toMatchObject([{ id: cash, applied: 5000, state: "received" }]);
 });
+
+type Venue = Awaited<ReturnType<typeof provisionBillVenue>>;
+
+async function moveToCounter(venue: Venue, billId: string) {
+  const path = `/api/bills/${billId}/move`;
+  const [bill] = await venue.db.select().from(workingOrders).where(eq(workingOrders.id, billId));
+  const moved = await send(
+    venue.app,
+    venue.cookie,
+    "POST",
+    path,
+    await observedMoveBillBody(venue.db, path, {
+      to: { counter: { zoneId: null } },
+      partyId: bill!.partyId,
+      expectedPartyRevision: await partyRevisionOf(venue, billId),
+    }),
+  );
+  expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+}
+
+it.each(["cash", "reader", "preview"])(
+  "staff use Items on a phone-opened bill moved to the Counter (%s)",
+  async (method) => {
+    const db = suite.db;
+    const venue = await provisionBillVenue(db);
+    const { tabId } = await seatedWith(venue, "Octopus", "Tarta");
+    await db
+      .update(workingOrders)
+      .set({ source: "customer", deviceId: null })
+      .where(eq(workingOrders.id, tabId));
+    await moveToCounter(venue, tabId);
+    const picks = [{ lineId: await lineIdOf(venue, tabId, 2) }];
+    const path = `/api/working-orders/${tabId}/item-payments`;
+    const cash = { method: "cash", tendered: "18.00" };
+    const answer = await (method === "preview"
+      ? send(venue.app, venue.cookie, "POST", `${path}/preview`, { picks, ...cash })
+      : send(venue.app, venue.cookie, "POST", path, {
+          submissionId: randomUUID(),
+          picks,
+          expectedEdits: [await inTx(venue, (tx) => readBillEditState(tx, tabId))],
+          ...(method === "cash" ? cash : { method: "card", entry: "reader" }),
+          applied: "18.00",
+          tip: "0.00",
+        }));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toMatchObject(
+      method === "preview"
+        ? { total: "18.00" }
+        : { payment: { outcome: "received", balance: { status: "settled", total: "18.00" } } },
+    );
+    expect(await statusOf(venue, tabId)).toBe("open");
+  },
+);
+
+it.each(["table", "Counter"])("staff settle an expired dish bill at the %s", async (place) => {
+  const { db, venue, tabId, lineId, right, pay } = await table();
+  await pay(right);
+  await takeCashContribution(venue, tabId, "30.00");
+  const pass = await settlePendingBillPayments({
+    db,
+    cfg: venue.cfg,
+    backend: venue.backend,
+    clock: venue.clock,
+    admission: testTradingAdmission(),
+    onlineProvider: async () => ({
+      provider: "sumup",
+      initiate: async () => {
+        throw new Error("Unexpected new checkout");
+      },
+      lookup: async () => ({ state: "expired", checkoutId: randomUUID() }),
+      cancel: async () => "unresolved",
+    }),
+  });
+  expect(pass).toMatchObject({ failed: 1, errors: [] });
+  const [dish] = await db.select().from(workingOrderLines).where(eq(workingOrderLines.id, lineId));
+  const billId = dish!.workingOrderId;
+  expect(billId).not.toBe(tabId);
+  if (place === "Counter") await moveToCounter(venue, billId);
+  await takeCashContribution(venue, billId, "20.00");
+  expect(await statusOf(venue, billId)).toBe("settled");
+  expect(await db.select().from(sales).where(eq(sales.workingOrderId, billId))).toMatchObject([
+    { total: 2000, source: "device", deviceId: venue.deviceId, operatorId: venue.operatorId },
+  ]);
+});
+
+it.each(["phone", "cash"])(
+  "€40 paid by %s with its own receipt leaves €10 of €50 available",
+  async (method) => {
+    const { db, venue, tabId, lineId, left, right } = await table();
+    const page = { state: "pending", checkoutId: randomUUID(), declined: false } as const;
+    const initiate = vi.fn(async () => ({ ...page, url: "https://example.org/pay" }));
+    const paid = { state: "paid", checkoutId: randomUUID(), externalRef: randomUUID() } as const;
+    const write = collectionPaymentWriter(
+      {
+        db,
+        cfg: venue.cfg,
+        backend: venue.backend,
+        clock: venue.clock,
+        admission: testTradingAdmission(),
+        invoiceEmailAvailable: async () => true,
+      },
+      left.ring,
+      { provider: "sumup", initiate, lookup: async () => page, cancel: async () => "cancelled" },
+    );
+    const pay = (phone: typeof left, toBill: string, what: TablePress["table"]["what"]) =>
+      write(
+        phone.pass,
+        {
+          submissionId: randomUUID(),
+          table: {
+            billId: tabId,
+            what,
+            toBill,
+            tip: "0.00",
+            receipt: { kind: "email", email: "guest@example.org", language: "en" },
+          },
+        },
+        "https://example.org",
+      );
+    if (method === "cash") await takeCashContribution(venue, tabId, "40.00", true);
+    else {
+      initiate.mockResolvedValueOnce(paid as never);
+      expect(await pay(left, "40.00", { kind: "amount" })).toMatchObject({
+        payment: { state: "paid" },
+      });
+    }
+    expect(await db.select().from(sales)).toMatchObject([{ total: 4000 }]);
+    initiate.mockClear();
+    expect(await pay(right, "20.00", { kind: "dishes", lines: [{ lineId, quantity: 1 }] })).toEqual(
+      {
+        status: 409,
+        error: { code: "payment.amount_changed", params: { owed: "10.00", toBill: "20.00" } },
+      },
+    );
+    expect(initiate).not.toHaveBeenCalled();
+    expect(
+      await db.select().from(workingOrders).where(eq(workingOrders.itemsPaidFrom, tabId)),
+    ).toEqual([]);
+    expect(await db.select().from(billPayments)).toHaveLength(1);
+  },
+);
