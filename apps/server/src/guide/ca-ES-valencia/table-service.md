@@ -693,7 +693,8 @@ impressora de tiquets.
 A **Devolució**, tria un compte amb diners de més per a tornar la diferència.
 Si només n’hi ha un, la finestra de devolució s’obri directament.
 Si part de la diferència està en un pagament amb el seu propi tiquet o factura, només la pots tornar.
-La taula continua oberta fins que ho fas. Si no es tanca sola després de la devolució, torna a triar
+La taula continua oberta fins que ho fas; si hi ha diversos comptes, la llista apareix en **Tanca la
+taula**. Si no es tanca sola després de la devolució, torna a triar
 **Tanca la taula**.
 
 Quan els clients esperaran i arreplegaran el menjar en el taulell, tria **⋮ → Mou este compte → El
