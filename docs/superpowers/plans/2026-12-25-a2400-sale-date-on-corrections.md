@@ -1,6 +1,8 @@
 # A2400: a correction by differences carries the sale's day
 
-Status: plan with a tried prototype (`prototype.diff.txt`, made on 5bee650af3). Nothing pushed. Fiscal: the owner lands it.
+Status: built 2026-12-25; cleared by the watcher, with the venue reset, the same day at 19:25. Fiscal: the owner lands it. The prototype (made on 5bee650af3) and output files named below are in lane L's campaign folder, not in this repository.
+
+**As built (2026-12-25):** the workbook's note also changed, in all five languages: it no longer says "by substitution". At the watcher's request, a record the monthly check against AEAT cannot place is now listed as not checked instead of stopping that month, and none of our records is taken for missing in a month that has one (`reconcile.ts`, `reconcile-sweep.ts`, `reconcile-runtime.ts`). Questions 1 and 2 were answered yes: runs 51833037698 and 51851507755.
 
 A correction "by differences" (AEAT's type "I") states only the change, for example minus 25.95. One "by substitution" ("S") states the new figures. Today only "S" tells AEAT the day the sale happened (`FechaOperacion`). After this change "I" does too, when it is issued on a later day than the sale.
 

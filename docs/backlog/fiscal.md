@@ -551,7 +551,10 @@ public fiscal-enablement gates. W41s-10a's remaining qualification work follows.
 ### Qualify reconciliation against live AEAT
 
 Exercise the startup/daily lookup through the real AEAT service. Retain the taxpayer, node and
-environment scope; incomplete or failed lookup remains unknown. Do not treat a lookup result as
+environment scope; an incomplete or failed lookup, or one holding a record Waitron could not check,
+remains unknown. Still open from A2400: one record the `@waitron/verifactu` parser refuses, for example
+with a state it does not know, fails the whole month's lookup. The package must return such a record
+beside the readable ones. Do not treat a lookup result as
 freshness, allocation authority or evidence that an old writer stopped. Signed witnesses and
 fencing belong to A1342 (landed) and A1418.
 
@@ -1711,7 +1714,8 @@ files and prints the sale's day too, as one by substitution does
 sale's month: its test service found a refund issued in December for a November sale under month 11
 and not under 12 (test run 51833037698), and its reply states the sale's day (lookup run
 51851507755). A record the monthly check cannot place no longer stops that month: it is listed as
-not checked. One the `@waitron/verifactu` parser refuses still does. The VAT return, modelo 303 and the corrections report do
+not checked, the records AEAT did return are compared, and none is taken for missing in that month
+meanwhile. The VAT return, modelo 303 and the corrections report do
 not change, and the accountant export still lists it under its own issue day._
 _2026-11-20 (LATER-SALE-DATE): an invoice an order issues on a later calendar day than the moment
 its meal ended files that day as `FechaOperacion`, uses its VAT rates, prints it as the date of the

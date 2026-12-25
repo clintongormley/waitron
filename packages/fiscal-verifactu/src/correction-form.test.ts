@@ -214,7 +214,7 @@ describe("a by-differences corrective's filed form", () => {
     );
   });
 
-  it("is looked up at AEAT under its sale's month when issued in a later one", async () => {
+  it("is counted in its sale's month, not the month it was issued in, by the check against AEAT", async () => {
     await correctedSale(clockAt("2026-04-02T10:00:00+02:00", 120));
     const lookedUp = async (month: string) => {
       const aeat = createFakeAeat({ serverNow: new Date("2027-02-01T00:00:00Z") });
