@@ -100,7 +100,7 @@ async function correctKitchenBeforeLineEdits(
   keepsStarted: (ticket: NonNullable<EditableLine["ticket"]>) => boolean,
 ) {
   // Before any line changes: a notice and a slip copy the line as it stands.
-  // The dish that is off its paper prints once, with its final choices.
+  // A dish already off its paper is left out, so that only its final choices can print.
   const held = await planHeldCorrections(
     tx,
     orderId,

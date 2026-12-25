@@ -203,8 +203,8 @@ export async function takeOffHoldPaper(
   { groupId: source, workingOrderId, lineIds }: HeldLines,
 ): Promise<void> {
   const printed = (await printedHeldGroups(tx, [source])).get(source);
-  const labels = await readGroupNumberLabels(tx, [partyId]);
   if (printed !== undefined) {
+    const labels = await readGroupNumberLabels(tx, [partyId]);
     const items = [...(await heldItemsOf(tx, lineIds)).values()].flat();
     await correctHoldTickets(
       tx,

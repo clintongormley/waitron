@@ -19,10 +19,10 @@ export interface Stranded {
   lineIds: readonly string[];
 }
 
-/** Record one release that leaves work at closed stations, naming the device that released it:
- * `route.released_at_closed_station` for `released`, `route.waiting_at_closed_station` for work at
- * stations that wait for the pass. An open alert of the same code from the same device absorbs later
- * releases. */
+/** Record one release that leaves work at closed stations, with the device that released it, or
+ * "customer" for any guest: `route.released_at_closed_station` for `released`,
+ * `route.waiting_at_closed_station` for work at stations that wait for the pass. An open alert
+ * absorbs later releases of the same code from the same device, or, if a guest's, from any guest. */
 export async function raiseReleasedAtClosedStation(
   tx: Transaction,
   cfg: Pick<OriginConfig | CustomerRequestConfig, "origin">,

@@ -17,6 +17,9 @@ import { seedDeviceProfiles, seedVenueSettings } from "@waitron/db/testing/seed.
 import { VENUE_SERVICE } from "./modules.js";
 import { optionLabels, updateProduct } from "@waitron/menu";
 import { eq, sql } from "drizzle-orm";
+import { enrolDeviceForTest } from "./testing/enrol.js";
+import { passScopeOf, readScopedPassBoard } from "./pass-board.js";
+import { releasePassItems } from "./pass-release.js";
 import { republishMenus } from "./testing/publish-menu.js";
 import { routeProductTo } from "./testing/zone-offers.js";
 import { createStation } from "./kitchen.js";
@@ -588,6 +591,7 @@ async function heldMains(opts: { alone?: boolean; pass?: boolean } = {}) {
       ),
     );
     return {
+      cfg,
       billId,
       partyId,
       kitchen,
@@ -739,9 +743,18 @@ it("removes the held group its last dish leaves, and moves the party on", async 
   });
 });
 
-it("asks a station that waits for the pass for the dish without printing it there", async () => {
+it.each([
+  ["guest's Now", soy],
+  ["waiter's Fire now", oat],
+])("prints a %s as FIRE at a station that waits only once the pass fires it", async (_by, milk) => {
   const table = await heldMains({ pass: true });
-  expect(await table.send()).toHaveProperty("table");
+  const { cfg, partyId, lineId, kitchen } = table;
+  if (milk === soy) await table.send({ options: table.soy });
+  else {
+    const { party: expectedPartyRevision } = await table.revisions();
+    const args = { submissionId: randomUUID(), expectedPartyRevision, operatorId: OPERATOR };
+    await withTransaction(db, (tx) => fireHeldLine(tx, cfg, partyId, lineId, args));
+  }
   expect(
     await db.select().from(ticketItems).where(eq(ticketItems.workingOrderLineId, table.lineId)),
   ).toMatchObject([{ passControlled: true, requestedAt: expect.any(String), firedAt: null }]);
@@ -750,6 +763,29 @@ it("asks a station that waits for the pass for the dish without printing it ther
     ["Bar", HOLD_CHANGED, "CANCEL: Syrup kitchen × 1"],
     ["Kitchen", HOLD_CHANGED, "CANCEL: Espresso × 1", oat],
   ]);
+  const capabilities = ["prepare-orders", "run-the-pass"];
+  const profiles = await seedDeviceProfiles(db, { name: "Pass", formFactor: "kds", capabilities });
+  const { deviceId } = await enrolDeviceForTest(db, cfg, {
+    name: "Pass",
+    profileId: profiles[0]!.id,
+    kitchenScreen: { kind: "pass", stationIds: [kitchen.station.id], zoneIds: null },
+  });
+  await withTransaction(db, async (tx) => {
+    const [screen] = await VENUE_SERVICE.readDeviceKitchenScreens(tx, deviceId);
+    const card = (await readScopedPassBoard(tx, passScopeOf(screen!))).toFire[0]!;
+    const { target, releaseTicketItemIds: ticketItemIds, releaseContext: expectedContext } = card;
+    const ask = { submissionId: randomUUID(), target, ticketItemIds, expectedContext };
+    await releasePassItems(tx, cfg, { deviceId, personId: null }, ask);
+  });
+  expect(await table.paper()).toEqual([["Kitchen", FIRE, "Espresso × 1", milk]]);
+});
+
+it("prints nothing more at the kitchen when a dish sent now changes before the pass fires it", async () => {
+  const table = await heldMains({ pass: true });
+  await table.send();
+  await table.paper();
+  expect(await table.send({ options: table.soy })).toHaveProperty("table");
+  expect((await table.paper()).filter(([station]) => station === "Kitchen")).toEqual([]);
 });
 
 it("warns staff about an extra it sends to a closed station", async () => {

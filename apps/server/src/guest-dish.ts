@@ -177,21 +177,13 @@ export function changeGuestDish(
                       items.map((i) => i.ticketItemId),
                     ),
                   );
-              await partyAfterEdit(tx, billId, target.groupId ? [target.groupId] : [], {
-                source: "customer",
-                deviceId: null,
-              });
+              await partyAfterEdit(tx, billId, target.groupId ? [target.groupId] : [], GUEST);
             }
             const order = await readEditableOrder(tx, billId);
             const parent = order.parents.find((p) => p.id === lineId);
             if (!parent) refuse(409, "dish.gone", {});
             const sending = now &&
-              waiting && {
-                groupId: parent.groupId!,
-                workingOrderId: billId,
-                lineIds: [lineId],
-                offPaper: true,
-              };
+              waiting && { groupId: parent.groupId!, workingOrderId: billId, lineIds: [lineId] };
             // Once, before the choices change: the ticket that sends the dish carries the final ones.
             if (sending) await takeOffHoldPaper(tx, deps.cfg, partyId!, sending);
             const refuseChoice = (error: unknown): never => {
@@ -253,7 +245,7 @@ export function changeGuestDish(
                 tx,
                 { ...deps.cfg, origin: GUEST },
                 partyId!,
-                sending,
+                { ...sending, offPaper: true },
                 GUEST,
                 { lineId },
                 routingOnce(tx, at),
@@ -270,7 +262,7 @@ export function changeGuestDish(
               billId,
               voidTargetOf(row),
               null,
-              { source: "customer", deviceId: null },
+              GUEST,
               undefined,
               false,
               "VOID",
@@ -306,7 +298,7 @@ export function changeGuestDish(
               deps.sale,
               {
                 ...deps.cfg,
-                origin: { source: "customer", deviceId: null },
+                origin: GUEST,
                 customerPayment: null,
               },
               billId,
