@@ -1816,6 +1816,9 @@ declare module "@waitron/shared" {
      * A backup admin route (`apply`/`disable`/`rotate`) or the bucket copy's Test, Save or switch-off was refused
      * because this node is not the primary; only the primary runs the backup duty. */
     "backup.not_primary": Record<string, never>;
+    /** No backup file under the id asked for: none ready to save or delete, or none being made to
+     * cancel. */
+    "backup.download_missing": Record<string, never>;
     "backup.not_enabled": Record<string, never>;
     "backup.run_in_progress": Record<string, never>;
     /**

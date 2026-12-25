@@ -32,6 +32,7 @@ import { fillTemplate } from "./fill-template.js";
 import type { FreeSpaceState } from "./free-space-watch.js";
 import {
   BACKUP_DELETED_EMAIL_WORDS,
+  BACKUP_DOWNLOADED_EMAIL_WORDS,
   BANK_ACCOUNT_CHANGED_EMAIL_WORDS,
   BACKUP_REFUSED_EMAIL_WORDS,
   BOX_EMAIL_WORDS,
@@ -91,13 +92,17 @@ const UPGRADE_ROLLBACK_EMAIL_CODE = "upgrade.rolled_back";
 /** Queued by `queueBankAccountChangedMail`, outside the duty's episodes. */
 export const BANK_ACCOUNT_CHANGED_EMAIL_CODE = "venue.bank_account_changed";
 
+/** Queued by `queueBackupDownloadedMail`, for holders of `node.manage` only. */
+export const BACKUP_DOWNLOADED_EMAIL_CODE = "backup.downloaded";
+
 export type BoxAlertCode =
   | BoxEmailCode
   | IncidentEmailCode
   | typeof BACKUP_REFUSED_EMAIL_CODE
   | BackupEmailFacts["code"]
   | typeof UPGRADE_ROLLBACK_EMAIL_CODE
-  | typeof BANK_ACCOUNT_CHANGED_EMAIL_CODE;
+  | typeof BANK_ACCOUNT_CHANGED_EMAIL_CODE
+  | typeof BACKUP_DOWNLOADED_EMAIL_CODE;
 type EmailCode = BoxAlertCode;
 export const boxAlertMailKey = (episodeId: string, personId: string) =>
   `alert:${episodeId}:${personId}`;
@@ -108,7 +113,7 @@ export function transientBoxAlertMail() {
     isNull(outgoingMail.subjectId),
     inArray(outgoingMail.status, ["pending", "rejected"]),
     isNull(outgoingMail.finishedAt),
-    sql`coalesce(json_extract(${outgoingMail.params}, '$.code'), '') not in (${UPGRADE_ROLLBACK_EMAIL_CODE}, ${BANK_ACCOUNT_CHANGED_EMAIL_CODE}, ${"backup.overdue"}, ${"backup.resumed"})`,
+    sql`coalesce(json_extract(${outgoingMail.params}, '$.code'), '') not in (${UPGRADE_ROLLBACK_EMAIL_CODE}, ${BANK_ACCOUNT_CHANGED_EMAIL_CODE}, ${BACKUP_DOWNLOADED_EMAIL_CODE}, ${"backup.overdue"}, ${"backup.resumed"})`,
   );
 }
 
@@ -118,6 +123,7 @@ const TIME_PLACEHOLDERS = {
   before: "beforeOffsetMinutes",
   after: "afterOffsetMinutes",
   changedAt: "changedAtOffset",
+  downloadedAt: "downloadedAtOffset",
   lastRunningAt: "lastRunningOffsetMinutes",
 } as const;
 
@@ -172,6 +178,11 @@ function wordsFor(
       },
     };
   }
+  if (code === BACKUP_DOWNLOADED_EMAIL_CODE)
+    return {
+      ...mailWords(BACKUP_DOWNLOADED_EMAIL_WORDS, language),
+      values: { editorName: String(params?.["editorName"] ?? "") },
+    };
   if (code === BANK_ACCOUNT_CHANGED_EMAIL_CODE) {
     const words = mailWords(BANK_ACCOUNT_CHANGED_EMAIL_WORDS, language);
     const account = (name: string) => {

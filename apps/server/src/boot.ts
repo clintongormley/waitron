@@ -466,6 +466,7 @@ import { startClockCheck, startClockState } from "./start-clock-check.js";
 import { gateSeatOnStartClock, startClockGateHolds } from "./start-clock-gate.js";
 import { clockSyncAlertSource } from "./clock-sync-alert.js";
 import { createCustomerMenuAlert } from "./customer-menu-alert.js";
+import { addBackupDownload } from "./boot-backup-download.js";
 import { createStagingTurn } from "./backup-staging-turn.js";
 import { readDiskUsage, type DiskUsage } from "./disk-usage.js";
 import { createSpaceFreer, surveyLeftovers, type LeftoverDeps } from "./free-space-now.js";
@@ -3233,6 +3234,10 @@ async function bootServer(
   correction.addAnchor({ reanchor: () => backupSupervisor.noteClockStep() });
   await backupSupervisor.reload({ resumeCloudDeadline: true });
   jobRunner.add(backupsJob(backupSupervisor, () => holders.singletonRole.current === "primary"));
+  const backupDownload = await addBackupDownload(
+    { supervisor: backupSupervisor, db, nodeId: tradingContext.nodeId, config, base, now },
+    { runner: jobRunner, liveEvents, readSingletonRole, log },
+  );
   const sealedStateStatus: SealedStateStatus = { failedSince: null, errorCode: null };
   // After migrations, so the row's manifest names the schema the database holds.
   const sealedState = createSealedStateRefresher({
@@ -3635,6 +3640,7 @@ async function bootServer(
     config,
     runner: jobRunner,
     backup: backupSupervisor,
+    download: backupDownload,
     host: hostClient,
     streamHost,
     readSpare: () => spareFollow?.status() ?? Promise.resolve(null),
@@ -3943,9 +3949,11 @@ async function bootServer(
       stream: streamHost,
       sealedState,
       reloadBackups: () => backupSupervisor.reload(),
+      masterKeyTaken: () => backupDownload.masterKeyTaken(),
     },
     log,
   );
+  backupDownload.mount(app);
   mountStreamApi(
     app,
     {

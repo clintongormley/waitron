@@ -133,6 +133,11 @@ it("shows the masked account on its own line in the bank warning", async () => {
   );
 });
 
+const downloaded = {
+  editorName: "Bea",
+  downloadedAt: "2026-11-09T11:30:00.000Z",
+  downloadedAtOffset: 60,
+};
 const paidCases = [
   {
     code: "start.unplanned_stop",
@@ -179,6 +184,7 @@ const resumed = {
 };
 const backupsUrl = "https://waitron.local/backup";
 const cloudCases = [
+  { code: "backup.downloaded", params: downloaded, facts: downloaded },
   { code: "storage.space_low", params: {}, facts: {} },
   {
     code: "backup.archives_deleted",
@@ -221,6 +227,7 @@ it.each([...cloudCases, ...paidCases])(
     const paid = paidCases.some((entry) => entry.code === code);
     const incident =
       code === "clock.corrected" || code === "backup.archives_deleted" || code.startsWith("start.");
+    if (code === "backup.downloaded") await setBuiltInRoleForTest(suite.db, personId, "admin");
     await queue(code, { incident, params });
     const grant = {
       id: "grant",

@@ -39,6 +39,7 @@ export const JOB_CATALOGUE = {
       keepRunning: "keeps running at stepdown; the close stops it with the other runner jobs",
     },
   },
+  "backups.download": stop,
   "backups.sealed_state": {
     kind: "job",
     stepdown: {

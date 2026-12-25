@@ -2470,6 +2470,13 @@ export const CODE_MESSAGES: Readonly<
       "Només el servidor principal del local pot gestionar les còpies de seguretat.",
     "gl-ES": "Só o servidor principal do local pode xestionar as copias de seguridade.",
   },
+  "backup.download_missing": {
+    en: "This file is no longer on the box.",
+    es: "Este archivo ya no está en el servidor.",
+    "ca-ES": "Aquest fitxer ja no és al servidor.",
+    "ca-ES-valencia": "Este fitxer ja no està en el servidor.",
+    "gl-ES": "Este ficheiro xa non está no servidor.",
+  },
   "backup.recovery_key_too_short": {
     en: "The backup key this box holds is too short.",
     es: "La clave de las copias que tiene este servidor es demasiado corta.",
