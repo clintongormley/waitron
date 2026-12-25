@@ -1184,6 +1184,33 @@ describe("accountant period selection", () => {
     }
   });
 
+  it("lists a correction by differences under its own issue day, with the earlier sale day it files beside it", async () => {
+    const receipt = await seedSale(suite.db, venue, {
+      invoiceNumber: 1,
+      issuedAt: "2026-09-30T20:00:00.000Z",
+      total: "25.95",
+      lines: [{ vatRate: "10.00", lineTotal: "23.59" }],
+    });
+    const [series] = await suite.db
+      .insert(invoiceSeries)
+      .values({ nodeId: venue.nodeId, code: "R", purpose: "corrective" })
+      .returning({ id: invoiceSeries.id });
+    const correctives = { ...venue, seriesId: series!.id as SeededVenue["seriesId"] };
+    const refund = await seedSale(suite.db, correctives, {
+      invoiceNumber: 1,
+      issuedAt: "2026-10-01T10:00:00.000Z",
+      total: "-25.95",
+      correctsSaleId: receipt,
+      supplyDay: "2026-09-30",
+      lines: [{ vatRate: "10.00", lineTotal: "-23.59" }],
+    });
+
+    const listed = async (from: string, to: string) =>
+      (await list(from, to)).invoices.map((row) => [row.id, row.saleDate]);
+    expect(await listed("2026-07-01", "2026-09-30")).toEqual([[receipt, undefined]]);
+    expect(await listed("2026-10-01", "2026-12-31")).toEqual([[refund, "2026-09-30"]]);
+  });
+
   it("exports a replaced full invoice's replacement under the replacement type, naming the original's customer", async () => {
     await FakeFiscalBackend.install(suite.db);
     const backend = new FakeFiscalBackend(suite.db);

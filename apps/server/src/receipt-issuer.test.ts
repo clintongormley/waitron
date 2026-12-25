@@ -533,7 +533,7 @@ describe("the version a correction filed through recordCorrection names", () => 
       issuedAt: secondTicket!.issuedAt,
       issuedOffsetMinutes: secondTicket!.issuedOffsetMinutes,
     });
-    expect(thirdTicket).not.toHaveProperty("saleDay");
+    expect(thirdTicket.saleDay).toBe("2026-10-14");
   });
 });
 
@@ -608,35 +608,24 @@ describe("the paper of a correction of the customer's details", () => {
 });
 
 describe("the day of the sale on an invoice issued on a later day", () => {
-  it("prints an F2's earlier sale day, not one equal to its issue day, nor on its corrective", async () => {
+  it("prints an F2's earlier sale day, not one equal to its issue day", async () => {
     const at = "2026-03-15T12:00:00.000Z";
     const later = await issue(false, false, { at, operationDate: "2026-03-14" });
     const sameDay = await issue(false, false, { at, operationDate: "2026-03-15" });
-    const [stored, laterTicket, sameDayTicket, corrective] = await withTransaction(
-      v.db,
-      async (tx) => [
-        (
-          await tx
-            .select({ supplyDay: sales.supplyDay })
-            .from(sales)
-            .where(eq(sales.id, later.saleId))
-        )[0]!,
-        await readTransactionReceipt(v.backend, tx, v.cfg, later.saleId),
-        await readTransactionReceipt(v.backend, tx, v.cfg, sameDay.saleId),
-        await readTransactionReceipt(
-          v.backend,
-          tx,
-          v.cfg,
-          await insertCorrective(tx, later.saleId, { total: "-2.00" }),
-        ),
-      ],
-    );
+    const [stored, laterTicket, sameDayTicket] = await withTransaction(v.db, async (tx) => [
+      (
+        await tx
+          .select({ supplyDay: sales.supplyDay })
+          .from(sales)
+          .where(eq(sales.id, later.saleId))
+      )[0]!,
+      await readTransactionReceipt(v.backend, tx, v.cfg, later.saleId),
+      await readTransactionReceipt(v.backend, tx, v.cfg, sameDay.saleId),
+    ]);
     expect(stored.supplyDay).toBe("2026-03-14");
     expect(laterTicket.invoiceType).toBe("F2");
     expect(laterTicket.saleDay).toBe("2026-03-14");
     expect(sameDayTicket).not.toHaveProperty("saleDay");
-    expect(corrective.invoiceType).toBe("R5");
-    expect(corrective).not.toHaveProperty("saleDay");
   });
 });
 
