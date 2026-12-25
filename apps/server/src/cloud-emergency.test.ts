@@ -202,7 +202,7 @@ it("sends the signed display read, validates its reply and never requests a code
       JSON.parse(await readFile(join(f.options.stateDir, "cloud/connection.json"), "utf8")),
       "https://staff.test",
     );
-    expect(result.emergency).toMatchObject({
+    expect(result!.emergency).toMatchObject({
       open: true,
       address: "https://emergency.example.test/",
     });
@@ -217,6 +217,7 @@ it.each([
   [400, '{"error":"unsupported_emergency_hosting_version"}', "cloud.request_invalid"],
   [403, '{"error":"emergency_hosting_installation_ineligible"}', "cloud.unavailable"],
   [403, '{"error":"emergency_hosting_closed","reason":"setting_off"}', "cloud.unavailable"],
+  [404, "<h1>Not Found</h1>", "cloud.unavailable"],
   [503, '{"error":"temporarily_unavailable"}', "cloud.unavailable"],
   [200, "x".repeat(16385), "cloud.unavailable"],
 ])("refuses HTTP %i without withdrawing the connection", async (status, body, code) => {

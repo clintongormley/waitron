@@ -257,16 +257,17 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
       });
     }),
   );
-  // Display only: nothing on the box reads these values to switch a service on or off.
+  // Display only: nothing on the box reads these values to switch a service on or off. Both answer
+  // `null` when this Cloud does not offer the service.
   app.get("/management-api/cloud/billing", (c) =>
     run(c, log, async () => {
       await authorize(c, true);
       primary();
-      const { asOf, calendarTimeZone, billing, prices, accountUrl } = await connection().billing(
-        c.req.raw.signal,
-      );
+      const display = await connection().billing(c.req.raw.signal);
       await authorize(c, true);
       primary();
+      if (!display) return c.json(null);
+      const { asOf, calendarTimeZone, billing, prices, accountUrl } = display;
       return c.json({ asOf, calendarTimeZone, billing, prices, accountUrl });
     }),
   );
@@ -274,13 +275,12 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
     run(c, log, async () => {
       await authorize(c, true);
       primary();
-      const { asOf, emergency, prices, stale } = await connection().emergency(
-        deps.managementOrigin,
-        c.req.raw.signal,
-      );
+      const display = await connection().emergency(deps.managementOrigin, c.req.raw.signal);
       await authorize(c, true);
       primary();
       c.header("Cache-Control", "no-store");
+      if (!display) return c.json(null);
+      const { asOf, emergency, prices, stale } = display;
       return c.json({ asOf, emergency, prices, stale });
     }),
   );

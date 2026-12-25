@@ -572,7 +572,7 @@ de recuperació de Cloud per acabar.
 
 Al principal, obri **Sistema → Serveis al núvol** i busca la targeta d’inici d’emergència a Cloud.
 Indica si Cloud confirma que està disponible, l’adreça del local a Cloud i quan es van comprovar
-les dades per última vegada.
+les dades per última vegada. Si Cloud no oferix l’inici d’emergència, la targeta no apareix.
 
 Si l’inici d’emergència està desactivat, el pla Connected està inactiu o falta un mètode de
 pagament, obri el compte de Cloud per resoldre-ho. Si Cloud encara no pot obrir el local,

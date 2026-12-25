@@ -169,8 +169,8 @@ function makeRequest(body: unknown): MakeRequest {
 }
 
 /**
- * The venue's Cloud start address, from a fresh read that says emergency start is open; `null` for
- * a closed, stale or unreadable one, of which the pack and its status say nothing.
+ * The venue's Cloud start address, from a fresh read that says emergency start is open; `null` when
+ * it is closed, stale, unreadable or not offered, of which the pack and its status say nothing.
  */
 async function readCloudAddress(
   deps: BackupRecoveryPackMakeDeps,
@@ -184,6 +184,7 @@ async function readCloudAddress(
       cloud.managementOrigin,
       AbortSignal.any([signal, AbortSignal.timeout(8000)]),
     );
+    if (!read) return null;
     const facts = read.emergency;
     return !read.stale && facts.status === "ready" && facts.open ? facts.address : null;
   } catch {

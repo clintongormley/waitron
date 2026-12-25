@@ -447,7 +447,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         registration: string;
         staffOrigin: string;
         notBefore: number;
-        outcome: Promise<EmergencyDisplay>;
+        outcome: Promise<EmergencyDisplay | null>;
       }
     | undefined;
   let emergencyFacts: { registration: string; display: EmergencyDisplay } | undefined;
@@ -520,7 +520,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
     async emergency(
       staffOrigin: string,
       signal?: AbortSignal,
-    ): Promise<EmergencyDisplay & { stale: boolean }> {
+    ): Promise<(EmergencyDisplay & { stale: boolean }) | null> {
       const registration = registrationOf(await read());
       if (emergencyFacts?.registration !== registration) emergencyFacts = undefined;
       if (!registration) throw new AppError("cloud.not_configured", {});
@@ -532,13 +532,35 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         startedAt >= emergencyRead.notBefore
       ) {
         let sentAt: number | undefined;
-        const outcome = (async () => {
+        const ask = async () => {
           const state = await leaseState();
           if (registrationOf(state) !== registration) throw new AppError("cloud.unavailable", {});
           sentAt = Date.now();
-          return fetchEmergencyDisplay(state, staffOrigin, { onRefusal: recordRefusal });
-        })();
-        const entry = { registration, staffOrigin, notBefore: Infinity, outcome };
+          const display = await fetchEmergencyDisplay(state, staffOrigin, {
+            onRefusal: recordRefusal,
+          });
+          // Here, not in a caller, because every caller may have left before Cloud answers.
+          if (display === null && emergencyRead === entry) {
+            emergencyFacts = undefined;
+            // A busy turn or a failed write leaves the saved entrance for the next read to remove.
+            if (heldEmergencyHints)
+              await run(async () => {
+                const saved = await read();
+                if (!saved?.emergencyHints || registrationOf(saved) !== registration) return;
+                if (emergencyRead !== entry) return;
+                delete saved.emergencyHints;
+                await save(saved, true);
+              }).catch(() => undefined);
+          }
+          return display;
+        };
+        const outcome = ask();
+        const entry: NonNullable<typeof emergencyRead> = {
+          registration,
+          staffOrigin,
+          notBefore: Infinity,
+          outcome,
+        };
         emergencyRead = entry;
         const settle = (error?: BillingRefusal) => {
           entry.notBefore = Math.max(
@@ -549,7 +571,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         outcome.then(() => settle(), settle);
       }
       const entry = emergencyRead;
-      let display: EmergencyDisplay | undefined;
+      let display: EmergencyDisplay | null | undefined;
       let remove = () => {};
       try {
         display = await (signal
@@ -574,6 +596,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         emergencyFacts = undefined;
         throw new AppError(current ? "cloud.unavailable" : "cloud.not_configured", {});
       }
+      if (display === null) return null;
       if (
         display &&
         heldEmergencyHints?.staffOrigin === staffOrigin &&

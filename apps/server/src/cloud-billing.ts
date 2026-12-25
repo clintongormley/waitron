@@ -267,6 +267,8 @@ export async function fetchCloudDisplay<T>(
     timeoutMs?: number;
     signedBody?: string;
     refusal?: (status: number, value: unknown, retryAfter: string | null) => AppError;
+    /** Returned when Cloud itself answers 404 `not_found`; without it, that is a failure too. */
+    notOffered?: T;
   } = {},
 ): Promise<T> {
   const registration = state.view?.registration;
@@ -300,6 +302,8 @@ export async function fetchCloudDisplay<T>(
         await options.onRefusal?.("revoked", used, state.publicKey);
       if (response.status === 401 && code === "invalid_proof")
         await options.onRefusal?.("invalid_proof", used, state.publicKey);
+      if (response.status === 404 && code === "not_found" && options.notOffered !== undefined)
+        return options.notOffered;
       throw (
         options.refusal?.(response.status, value, response.headers.get("retry-after")) ??
         refusal(response.status, response.headers.get("retry-after"))
@@ -312,11 +316,12 @@ export async function fetchCloudDisplay<T>(
   }
 }
 
+/** `null` when this Cloud does not offer the billing display. */
 export async function fetchBillingDisplay(
   state: SavedCloudState,
   options: { signal?: AbortSignal; onRefusal?: OnRefusal; timeoutMs?: number } = {},
-): Promise<BillingDisplay> {
-  return fetchCloudDisplay(
+): Promise<BillingDisplay | null> {
+  return fetchCloudDisplay<BillingDisplay | null>(
     state,
     "billing-display",
     (value, exchange) =>
@@ -329,6 +334,6 @@ export async function fetchBillingDisplay(
         },
         exchange,
       ),
-    options,
+    { ...options, notOffered: null },
   );
 }

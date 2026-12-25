@@ -209,7 +209,7 @@ back").
 ## 2. The dashboard: see, save and print the code (mock-up 5)
 
 The Cloud services screen gains one card, **Emergency start in the cloud**, shown when the venue is
-connected to Cloud:
+connected to Cloud (2026-12-25, D773: not shown when Cloud answers that it does not offer it):
 
 - what it is, in two sentences, with the daily price;
 - the emergency address, and the code hidden behind **Show code** (fetched from Cloud on press),

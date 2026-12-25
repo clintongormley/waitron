@@ -513,7 +513,8 @@ recovery page in Cloud and set up sign-in again. **Refuse recovery** ends that r
 
 Open **System → Cloud services** on the main box to check **Emergency start in Cloud**.
 The card says whether Cloud reports that emergency start is available, shows the venue's
-**Cloud address** and when the details were last checked.
+**Cloud address** and when the details were last checked. If Cloud does not offer emergency start,
+the card is not shown.
 
 If emergency start is switched off, your Connected plan is inactive or a payment method is
 missing, open the Cloud account to put it right. **Cloud cannot start this venue yet** means the

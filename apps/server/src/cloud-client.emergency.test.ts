@@ -161,19 +161,19 @@ it("respects display Retry-After, retains dated hints for unknown state and drop
     mode = "ready";
     vi.setSystemTime(Date.now() + 1000);
     const open = await f.client.emergency("https://staff.test");
-    expect(open.stale).toBe(false);
+    expect(open!.stale).toBe(false);
     expect(reads).toBe(2);
     mode = "older";
     vi.setSystemTime(Date.now() + 60000);
     expect(await f.client.emergency("https://staff.test")).toMatchObject({
       stale: true,
-      asOf: open.asOf,
+      asOf: open!.asOf,
     });
     mode = "unknown";
     vi.setSystemTime(Date.now() + 60000);
     expect(await f.client.emergency("https://staff.test")).toMatchObject({
       stale: true,
-      asOf: open.asOf,
+      asOf: open!.asOf,
       emergency: { open: true },
     });
     mode = "revoked";
@@ -466,5 +466,209 @@ it.each(["unchanged", "cancel", "revoke", "newer"] as const)(
     }
     next.release();
     await Promise.allSettled(tasks);
+  },
+);
+
+type Reply = 200 | 404 | 503 | "unavailable";
+/** Cloud answers `next`'s reply a minute after the last read; `during` holds the reply it is asked for. */
+async function switchable() {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  let reply: Reply = 200;
+  const cloud: { during: (reply: Reply) => Promise<void> } = { during: async () => {} };
+  const f = await installationFixture(undefined, {
+    emergency: async (_v, saved, _q, res) => {
+      const r = (saved.view as { registration: { installationId: string; venueId: string } })
+        .registration;
+      const answered = reply;
+      const value = emergencyReply(r.installationId, r.venueId, new Date().toISOString());
+      await cloud.during(answered);
+      if (typeof answered === "number") res.writeHead(answered);
+      res.end(
+        JSON.stringify(
+          answered === 200
+            ? value
+            : answered === "unavailable"
+              ? { ...value, emergency: { status: "unavailable", reason: "state_not_ready" } }
+              : { error: answered === 404 ? "not_found" : "temporarily_unavailable" },
+        ),
+      );
+    },
+  });
+  onTestFinished(() => f.close());
+  const file = join(f.options.stateDir, "cloud/connection.json");
+  const next = (
+    status: Reply,
+    signal?: AbortSignal,
+    staffOrigin = "https://staff.test",
+    client: Pick<typeof f.client, "emergency"> = f.client,
+  ) => {
+    reply = status;
+    vi.setSystemTime(Date.now() + 60_000);
+    return client.emergency(staffOrigin, signal);
+  };
+  const saved = async () => JSON.parse(await readFile(file, "utf8"));
+  const hints = async () => [
+    f.client.emergencyHints("https://staff.test"),
+    (await saved()).emergencyHints?.address,
+  ];
+  await f.client.refresh();
+  return { f, file, cloud, next, saved, hints };
+}
+/** Holds Cloud's 404 until `release`, so a test can act while it is on its way. */
+function holdNotOffered(cloud: { during: (reply: Reply) => Promise<void> }) {
+  let entered = () => {},
+    release = () => {};
+  const asked = new Promise<void>((r) => (entered = r)),
+    held = new Promise<void>((r) => (release = r));
+  cloud.during = async (reply) => {
+    if (reply !== 404) return;
+    entered();
+    await held;
+  };
+  onTestFinished(() => release());
+  return { asked, release: () => release() };
+}
+const ADDRESS = "https://emergency.example.test/";
+const OFFERED = [{ address: ADDRESS }, ADDRESS];
+const NOT_OFFERED = [null, undefined];
+
+it("forgets the remembered facts once Cloud says it does not offer emergency start", async () => {
+  const { next } = await switchable();
+  expect(await next(200)).toMatchObject({ stale: false });
+  expect(await next(503)).toMatchObject({ stale: true });
+  expect(await next(404)).toBeNull();
+  await expect(next(503)).rejects.toMatchObject({ code: "cloud.unavailable" });
+  expect(await next(200)).toMatchObject({ stale: false });
+});
+
+it("stops giving tills the saved entrance once Cloud does not offer it, and after a restart", async () => {
+  const { f, next, saved, hints } = await switchable();
+  await next(200);
+  await next(503);
+  expect(await hints()).toEqual(OFFERED);
+  await next("unavailable");
+  expect(await hints()).toEqual(OFFERED);
+  const connection = await saved();
+  delete connection.emergencyHints;
+  expect(await next(404)).toBeNull();
+  expect(await hints()).toEqual(NOT_OFFERED);
+  expect(await saved()).toEqual(connection);
+  const restarted = createCloudConnection(f.options);
+  await restarted.status();
+  expect(restarted.emergencyHints("https://staff.test")).toBeNull();
+  await next(200);
+  expect(await hints()).toEqual(OFFERED);
+});
+
+it("forgets the entrance when the only caller left before Cloud said it does not offer it", async () => {
+  const { cloud, next, hints } = await switchable();
+  await next(200);
+  const { asked, release } = holdNotOffered(cloud);
+  const controller = new AbortController();
+  const left = expect(next(404, controller.signal)).rejects.toMatchObject({
+    code: "cloud.unavailable",
+  });
+  await asked;
+  controller.abort();
+  await left;
+  release();
+  await expect.poll(hints).toEqual(NOT_OFFERED);
+  await expect(next(503)).rejects.toMatchObject({ code: "cloud.unavailable" });
+});
+
+it("a superseded answer that Cloud does not offer it clears nothing", async () => {
+  const { f, cloud, next, saved } = await switchable();
+  const { asked, release } = holdNotOffered(cloud);
+  const superseded = next(404, undefined, "https://old.test");
+  await asked;
+  await next(200);
+  release();
+  expect(await superseded).toBeNull();
+  expect(f.client.emergencyHints("https://staff.test")).toEqual({ address: ADDRESS });
+  expect((await saved()).emergencyHints).toMatchObject({ address: ADDRESS });
+  expect(await next(503)).toMatchObject({ stale: true });
+});
+
+it("clears nothing when a newer read starts while the saved entrance is about to be removed", async () => {
+  const { f, cloud, next, saved } = await switchable();
+  await next(200);
+  let hold = false,
+    entered = () => {},
+    release = () => {};
+  const removing = new Promise<void>((r) => (entered = r)),
+    held = new Promise<void>((r) => (release = r));
+  onTestFinished(() => release());
+  cloud.during = async (reply) => {
+    hold = reply === 404;
+  };
+  const client = createCloudConnection({
+    ...f.options,
+    readVenueId: async () => {
+      const id = await f.options.readVenueId();
+      if (hold) {
+        hold = false;
+        entered();
+        await held;
+      }
+      return id;
+    },
+  });
+  const older = next(404, undefined, "https://staff.test", client);
+  await removing;
+  await expect(next(503, undefined, "https://new.test", client)).rejects.toMatchObject({
+    code: "cloud.unavailable",
+  });
+  release();
+  expect(await older).toBeNull();
+  expect((await saved()).emergencyHints).toMatchObject({ address: ADDRESS });
+});
+
+it("an answer for the previous registration leaves the new one's saved entrance alone", async () => {
+  const { file, cloud, next, saved } = await switchable();
+  await next(200);
+  const { asked, release } = holdNotOffered(cloud);
+  const previous = expect(next(404)).rejects.toMatchObject({ code: "cloud.unavailable" });
+  await asked;
+  const state = await saved();
+  state.view.registration.installationId = "44444444-4444-4444-8444-444444444444";
+  delete state.lifecycle;
+  state.emergencyHints.registration = `${state.publicKey} ${state.view.registration.installationId}`;
+  await writeFile(file, JSON.stringify(state));
+  release();
+  await previous;
+  expect((await saved()).emergencyHints).toEqual(state.emergencyHints);
+});
+
+it.each(["another Cloud turn is running", "the write fails"])(
+  "still answers that Cloud does not offer it while %s, and clears the entrance on the next read",
+  async (reason) => {
+    const { f, next, hints } = await switchable();
+    const onEmergencyHintsError = vi.fn();
+    Object.assign(f.options, { onEmergencyHintsError });
+    await next(200);
+    let turn: Promise<unknown> | undefined,
+      release = () => {};
+    if (reason === "the write fails") {
+      const write = vi
+        .spyOn(provisioning, "writeFileDurable")
+        .mockRejectedValueOnce(Object.assign(new Error("write refused"), { code: "EACCES" }));
+      onTestFinished(() => write.mockRestore());
+    } else {
+      const held = new Promise<void>((r) => (release = r));
+      onTestFinished(() => release());
+      await new Promise<void>((locked) => {
+        turn = f.client.setRemoteAccess(false, () => {
+          locked();
+          return held;
+        });
+      });
+    }
+    expect(await next(404)).toBeNull();
+    expect(await hints()).toEqual(OFFERED);
+    expect(onEmergencyHintsError).toHaveBeenCalledTimes(reason === "the write fails" ? 1 : 0);
+    release();
+    await turn;
+    expect(await next(404)).toBeNull();
+    expect(await hints()).toEqual(NOT_OFFERED);
   },
 );

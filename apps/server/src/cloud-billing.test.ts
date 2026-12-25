@@ -423,7 +423,7 @@ describe("the exchange with Cloud", () => {
     const c = await cloud((_req, res) => json(res, 200, good(origin)));
     origin = c.origin;
     const result = await fetchBillingDisplay(c.state);
-    expect(result.billing).toEqual(TRIAL);
+    expect(result!.billing).toEqual(TRIAL);
     expect(c.seen).toHaveLength(1);
     const sent = c.seen[0]!;
     expect([sent.method, sent.url, sent.type]).toEqual([
@@ -495,6 +495,22 @@ describe("the exchange with Cloud", () => {
       const c = await cloud((_req, res) => json(res, status, { error }));
       expect(await codeOfAsync(fetchBillingDisplay(c.state))).toBe(code);
     });
+
+  it('takes only Cloud\'s own 404 not_found for "not offered", and every look-alike for a failure', async () => {
+    for (const [status, body] of [
+      [404, "<h1>Not Found</h1>"],
+      [404, "not_found"],
+      [404, ""],
+      [404, "{}"],
+      [404, "null"],
+      [404, '{"error":{"code":"not_found"}}'],
+      [404, '{"error":"translation_job_not_found"}'],
+      [503, '{"error":"not_found"}'],
+    ] as const) {
+      const c = await cloud((_req, res) => json(res, status, body));
+      expect(await codeOfAsync(fetchBillingDisplay(c.state)), body).toBe("cloud.unavailable");
+    }
+  });
 
   it("tells the connection about a revocation and a refused proof, naming the lease and key used", async () => {
     for (const [status, error] of [

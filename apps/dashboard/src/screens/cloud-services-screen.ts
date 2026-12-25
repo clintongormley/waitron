@@ -418,21 +418,22 @@ export class CloudServicesScreen extends LitElement {
       this.readError = { error };
     },
   );
-  /** Undefined until the first answer, and again after a failure, so no old value stays shown. */
-  @state() private billing: CloudBilling | undefined;
+  /** Undefined until the first answer, and again after a failure, so no old value stays shown; null
+   * once Cloud says it does not offer this, which a failure leaves alone. */
+  @state() private billing: CloudBilling | null | undefined;
   get #billingFailure() {
     return this.#billingQueries.failure("getCloudBilling");
   }
-  #billingWatched = false;
+  #billingKey: string | undefined;
   // Its own controller, so a billing failure never becomes the status read's `readError`.
   readonly #billingQueries = new QueryController(
     this,
     () => this.api.liveData,
     () => {
-      this.billing = undefined;
+      if (this.billing !== null) this.billing = undefined;
     },
   );
-  @state() private emergency: CloudEmergency | undefined;
+  @state() private emergency: CloudEmergency | null | undefined;
   get #emergencyFailure() {
     return this.#emergencyQueries.failure("getCloudEmergency");
   }
@@ -441,24 +442,21 @@ export class CloudServicesScreen extends LitElement {
     this,
     () => this.api.liveData,
     () => {
-      this.emergency = undefined;
+      if (this.emergency !== null) this.emergency = undefined;
     },
-  );
-  readonly #billingRead = new FirstListRead(
-    this,
-    () => readsBilling(this.status) && !this.billing && !this.#billingFailure,
-  );
-  readonly #emergencyRead = new FirstListRead(
-    this,
-    () => !!this.#emergencyKey && !this.emergency && !this.#emergencyFailure,
   );
   readonly #peopleRead = new FirstListRead(
     this,
     () =>
-      !!this.#emergencyKey && this.canManageEmergency && !this.emergencyPeople && !this.peopleError,
+      !!this.#emergencyKey &&
+      this.emergency !== null &&
+      this.canManageEmergency &&
+      !this.emergencyPeople &&
+      !this.peopleError,
   );
   #detailNotice(name?: "status" | "recovery" | "billing" | "emergency" | "people") {
-    const key = this.#emergencyKey;
+    const key = this.#emergencyKey,
+      billingKey = this.#billingKey;
     const reads = {
       status: [this.readError, t("cloud.status_load_error"), () => this.#watchStatus()],
       recovery: [
@@ -466,7 +464,11 @@ export class CloudServicesScreen extends LitElement {
         t("cloud.recovery_load_error"),
         () => this.#loadRecovery(),
       ],
-      billing: [this.#billingFailure, t("cloud.billing_load_error"), () => this.#loadBilling()],
+      billing: [
+        this.#billingFailure,
+        t("cloud.billing_load_error"),
+        () => billingKey && this.#loadBilling(billingKey),
+      ],
       emergency: [
         this.#emergencyFailure,
         t("cloud.emergency_load_error"),
@@ -492,10 +494,13 @@ export class CloudServicesScreen extends LitElement {
       name === "recovery" && this.recoveryBusy,
     );
   }
-  #stopEmergency() {
+  #stopPeople() {
     this.emergencyPeople = undefined;
     this.peopleError = undefined;
     this.#peopleQueries.release("getCloudEmergencyPeople");
+  }
+  #stopEmergency() {
+    this.#stopPeople();
     this.#emergencyQueries.release("getCloudEmergency");
     this.#emergencyKey = undefined;
     this.emergency = undefined;
@@ -532,6 +537,8 @@ export class CloudServicesScreen extends LitElement {
     return this.#emergencyQueries
       .watch("getCloudEmergency", { ...query, key: `${query.key}:${key}` }, (value) => {
         if (key !== this.#emergencyKey) return;
+        if (value === null) this.#stopPeople();
+        else if (this.emergency === null && this.canManageEmergency) void this.#loadPeople(key);
         this.emergency = value;
       })
       .catch(() => undefined);
@@ -600,26 +607,32 @@ export class CloudServicesScreen extends LitElement {
       this.#recoveryKey = key;
     }
     this.#watchEmergency();
-    // Watched once while billing applies: `watch` would replace the slot and read again. A
-    // detached screen's last update must not start a watch nobody releases.
-    if (!this.isConnected || readsBilling(this.status) === this.#billingWatched) return;
-    if (this.#billingWatched) {
-      this.#stopBilling();
-      return;
-    }
-    this.#billingWatched = true;
-    void this.#loadBilling();
+    this.#watchBilling();
   }
-  #loadBilling() {
+  #watchBilling() {
+    // A detached screen's last update must not start a watch nobody releases.
+    if (!this.isConnected) return;
+    // An unchanged key returns early: `watch` would replace the slot and read again.
+    const key = readsBilling(this.status)
+      ? JSON.stringify(this.status?.registration ?? null)
+      : undefined;
+    if (key === this.#billingKey) return;
+    this.#stopBilling();
+    if (key === undefined) return;
+    this.#billingKey = key;
+    void this.#loadBilling(key);
+  }
+  #loadBilling(key: string) {
+    const query = dashboardQuery(this.api, "getCloudBilling", []);
     return this.#billingQueries
-      .watch("getCloudBilling", dashboardQuery(this.api, "getCloudBilling", []), (billing) => {
-        this.billing = billing;
+      .watch("getCloudBilling", { ...query, key: `${query.key}:${key}` }, (billing) => {
+        if (key === this.#billingKey) this.billing = billing;
       })
       .catch(() => undefined);
   }
   #stopBilling() {
     this.#billingQueries.release("getCloudBilling");
-    this.#billingWatched = false;
+    this.#billingKey = undefined;
     this.billing = undefined;
   }
   protected override updated() {
@@ -712,8 +725,9 @@ export class CloudServicesScreen extends LitElement {
     );
   }
   #emergency(s: CloudConnectionStatus) {
-    const answer = this.emergency,
-      facts = answer?.emergency,
+    const answer = this.emergency;
+    if (answer === null || (!answer && !this.#emergencyFailure)) return nothing;
+    const facts = answer?.emergency,
       prices = answer?.prices;
     const { money, vat } = priceDisplay(prices);
     const address = facts?.status === "ready" ? facts.address : null;
@@ -728,7 +742,7 @@ export class CloudServicesScreen extends LitElement {
         .join(", ") || t("cloud.emergency_nobody");
     return html`<section data-test="cloud-emergency" aria-labelledby="cloud-emergency-heading">
       <h2 id="cloud-emergency-heading">${t("cloud.emergency")}</h2>
-      ${this.#emergencyFailure ? this.#detailNotice("emergency") : this.#emergencyRead.render("emergency-loading")}
+      ${this.#emergencyFailure ? this.#detailNotice("emergency") : nothing}
       ${facts?.status === "unavailable" ? html`<p>${t("cloud.emergency_unavailable")}</p>` : nothing}
       ${answer?.stale ? html`<p>${t("cloud.emergency_stale")}</p>` : nothing}
       ${
@@ -793,6 +807,7 @@ export class CloudServicesScreen extends LitElement {
   }
   #billing(s: CloudConnectionStatus) {
     const answer = this.billing;
+    if (answer === null || (!answer && !this.#billingFailure)) return nothing;
     const locale = currentLocale();
     const level = (value: string) =>
       t(`cloud.billing_level_${value}` as "cloud.billing_level_hosted");
@@ -801,7 +816,7 @@ export class CloudServicesScreen extends LitElement {
     const { money, vat } = priceDisplay(prices);
     return html`<section data-test="cloud-billing" aria-labelledby="cloud-billing-heading">
       <h2 id="cloud-billing-heading">${t("cloud.billing")}</h2>
-      ${this.#billingFailure ? this.#detailNotice("billing") : this.#billingRead.render("billing-loading")}
+      ${this.#billingFailure ? this.#detailNotice("billing") : nothing}
       ${
         facts?.status === "unavailable"
           ? html`<p>${t("cloud.billing_unavailable")}</p>`
@@ -989,6 +1004,17 @@ export class CloudServicesScreen extends LitElement {
           (asking) => (this.confirmingStop = asking),
           () => void this.#run(() => this.api.revokeCloudConnection()),
         )}
+        ${
+          // Only once both cards are known to be absent, so no first answer moves the link into a card.
+          s.accountUrl &&
+          readsBilling(s) &&
+          this.billing === null &&
+          (this.emergency === null || !this.#emergencyKey)
+            ? html`<a href=${s.accountUrl} target="_blank" rel="noopener noreferrer"
+                >${t("cloud.account")}</a
+              >`
+            : nothing
+        }
       </div>`;
   }
   #errorLine(code: string | null | undefined) {
