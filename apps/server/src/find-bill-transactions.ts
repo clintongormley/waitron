@@ -190,6 +190,8 @@ const columnsOf = {
   zone_name: [sql`i.zone_name`, sql`i.zone_name`],
   scope_order_ids: [sql`i.scope_order_ids`, sql`i.scope_order_ids`],
   table_name: [sql`i.table_name`, sql`i.table_name`],
+  tables: [sql`i.tables`, sql`i.tables`],
+  guest_name: [sql`i.guest_name`, sql`i.guest_name`],
   methods: [sql`i.methods`, sql`json_array(json_object('method',r.method,'last4',r.last4))`],
   invoice_number: [sql`i.invoice_number`, sql`i.invoice_number`],
   customer_name: [sql`i.customer_name`, sql`i.customer_name`],
@@ -214,6 +216,8 @@ export function findTransactionsRelation(
       where so.sale_id = s.id))`;
   const paidFor = sql`coalesce(
     (select original_sale_id from sale_reissues where invoice_sale_id = s.id), s.id)`;
+  const distinctLabels = (label: SQL) => sql`(select group_concat(o.name, ', ') from
+    (select distinct ${label} as name from order_labels where sale_id = s.id order by name) o)`;
   const pick = (row: 0 | 1) =>
     sql.join(
       columns.map((name) => sql`${columnsOf[name][row]} as ${sql.identifier(name)}`),
@@ -221,7 +225,8 @@ export function findTransactionsRelation(
     );
   return sql`${scopeRelation(saleIds)}, order_labels as (
     select so.sale_id, wo.id as order_id, wo.order_number, wo.label, p.name as party_name,
-      ${tableNames} as table_names
+      ${tableNames} as table_names, coalesce(p.name, wo.bill_name,
+        (select c.name from collection_schedule c where c.order_id = wo.id)) as guest_name
     from scope_orders so join working_orders wo on wo.id = so.order_id
     left join parties p on p.id = wo.party_id left join dining_tables dt on dt.id = wo.delivery_table_id
   ), invoices as (
@@ -242,9 +247,8 @@ export function findTransactionsRelation(
       (select name from floor_zones where id = ${VENUE_SERVICE.orderZoneIdSql(own)}) as zone_name,
       (select json_group_array(so.order_id) from
         (select order_id from scope_orders where sale_id = s.id order by order_id) so) as scope_order_ids,
-      (select group_concat(o.name, ', ') from
-        (select distinct coalesce(nullif(label,''),party_name,table_names) as name
-          from order_labels where sale_id = s.id order by name) o) as table_name,
+      ${distinctLabels(sql`coalesce(nullif(label,''),party_name,table_names)`)} as table_name,
+      ${distinctLabels(sql`table_names`)} as tables, ${distinctLabels(sql`guest_name`)} as guest_name,
       (select group_concat(o.order_number || ' ' || coalesce(o.label,'') || ' ' || coalesce(o.party_name,'') || ' ' || coalesce(o.table_names,''), ' ')
         from order_labels o where o.sale_id = s.id) as order_search,
       (select json_group_array(json_object('method',m.method,'last4',m.last4)) from
@@ -388,6 +392,8 @@ type RawTransaction = {
   invoice_number: string | null;
   type: TransactionRow["type"];
   table_name: string | null;
+  tables: string | null;
+  guest_name: string | null;
   customer_name: string | null;
   operator_id: string | null;
   staff_name: string | null;
@@ -540,7 +546,8 @@ export async function readFindTransactions(
           refunds: sql`r.id in ${listed}`,
         })
   }
-    select r.id,r.kind,r.sale_id,r.refund_id,r.working_order_id,r.issued_at,r.invoice_number,r.type,r.table_name,r.customer_name,
+    select r.id,r.kind,r.sale_id,r.refund_id,r.working_order_id,r.issued_at,r.invoice_number,r.type,r.table_name,
+      ${overpaid ? sql`null as tables,null as guest_name` : sql`r.tables,r.guest_name`},r.customer_name,
       r.operator_id,r.staff_name,cast(r.amount_cents as text) as amount_cents,r.order_number,r.zone_name,
       ${overpaid ? sql`r.bill_number,r.source,r.closed_at_day_close` : sql`null as bill_number,null as source,null as closed_at_day_close`},
       r.scope_order_ids,r.methods
@@ -581,6 +588,8 @@ export async function readFindTransactions(
       invoiceNumber: row.invoice_number,
       type: row.type,
       tableName: row.table_name,
+      ...(row.tables === null ? {} : { tables: row.tables }),
+      ...(row.guest_name === null ? {} : { guestName: row.guest_name }),
       customerName: row.customer_name,
       methods: JSON.parse(row.methods) as TransactionRow["methods"],
       staff: row.operator_id === null ? null : { id: row.operator_id, name: row.staff_name },

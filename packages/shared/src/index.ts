@@ -123,6 +123,7 @@ export {
 } from "./floor-join.js";
 export { OLD_INVOICE_NUMBER_MAX } from "./copied-bill.js";
 export {
+  bookingPartyName,
   normalisePartyName,
   PARTY_NAME_MAX,
   partyDisplayName,

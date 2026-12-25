@@ -3,7 +3,7 @@ import "./errors.js";
 import { createHash } from "node:crypto";
 import { and, asc, eq, getTableColumns, inArray, sql, type InferSelectModel } from "drizzle-orm";
 import { tableInService, diningTables, type Transaction } from "@waitron/db";
-import { AppError, isValidGuestCount, type Decimal } from "@waitron/shared";
+import { AppError, bookingPartyName, isValidGuestCount, type Decimal } from "@waitron/shared";
 import type {
   BookingAdvanceServices,
   BookingDocumentDelivery,
@@ -523,6 +523,7 @@ export async function seatBooking(
     tableId,
     guestCount: booking.partySize,
     operatorId: req.seatedBy,
+    name: bookingPartyName(booking.contactName),
   });
   await linkSeatedBooking(tx, id, tableId, tabId);
   return { tabId };

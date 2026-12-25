@@ -101,7 +101,7 @@ export interface CoreServices {
   /** Seats a party at a free table: opens its party record, its first table and its tab. */
   seatTable(
     tx: Transaction,
-    req: { tableId: string; guestCount: number | null; operatorId: string },
+    req: { tableId: string; guestCount: number | null; operatorId: string; name?: string | null },
   ): Promise<{ tabId: string; partyId: string }>;
   bookingTableOffLayout: BookingTableOffLayout;
   floorDeletion: FloorDeletion;

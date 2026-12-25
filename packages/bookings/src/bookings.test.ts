@@ -12,6 +12,8 @@ import {
   withTransaction,
   diningTables,
   floorZones,
+  parties,
+  workingOrders,
 } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import type {
@@ -725,8 +727,38 @@ describe("seatBooking", () => {
       },
     };
     await scoped((tx) => seatBooking(tx, id, { seatedBy }, recording));
-    expect(asked).toEqual([{ tableId, guestCount: 5, operatorId: seatedBy }]);
+    expect(asked).toEqual([{ tableId, guestCount: 5, operatorId: seatedBy, name: "Reed" }]);
   });
+
+  it.each([
+    [" Marta Ruiz ", "Marta Ruiz"],
+    ["A".repeat(45), "A".repeat(40)],
+  ])(
+    "a booking seated from the Dashboard names its table's party: %j",
+    async (contactName, name) => {
+      const { core, createdBy, seatedBy } = await setupTillVenue();
+      const tableId = await seedTable("9");
+      const { id } = await scoped((tx) =>
+        createBooking(tx, {
+          bookingDate: "2026-08-20",
+          bookingTime: "20:00",
+          partySize: 2,
+          contactName,
+          tableId,
+          createdBy,
+        }),
+      );
+      const { tabId } = await scoped((tx) => seatBooking(tx, id, { seatedBy }, core));
+      const [party] = await scoped((tx) =>
+        tx
+          .select({ name: parties.name })
+          .from(parties)
+          .innerJoin(workingOrders, eq(workingOrders.partyId, parties.id))
+          .where(eq(workingOrders.id, tabId)),
+      );
+      expect(party).toEqual({ name });
+    },
+  );
 
   it("uses req.tableId when the booking has no table, and stores it", async () => {
     const { core, createdBy, seatedBy } = await setupTillVenue();

@@ -109,6 +109,11 @@ export interface TransactionRow {
   /** A receipt or full invoice whose corrections leave nothing owing. */
   cancelled?: true;
   tableName: string | null;
+  /** The bill's tables alone, where `tableName` may hold a guest's name; absent at no table, and on
+   * a kept tip or an overpaid bill. */
+  tables?: string;
+  /** The party's name, or the one typed on the bill, or the online guest's; absent as `tables` is. */
+  guestName?: string;
   customerName: string | null;
   methods: { method: TenderMethod; last4: string | null }[];
   staff: { id: string; name: string | null } | null;

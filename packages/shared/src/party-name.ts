@@ -27,3 +27,12 @@ export function normalisePartyName(value: unknown): string | null {
   }
   return trimmed === "" ? null : trimmed;
 }
+
+/** A booking's name as the party's seated on it, cut to the length a party's may have. */
+export function bookingPartyName(contactName: string): string | null {
+  const name = contactName.trim();
+  if (name.length <= PARTY_NAME_MAX) return normalisePartyName(name);
+  const overflow = new Intl.Segmenter().segment(name).containing(PARTY_NAME_MAX - 1)!;
+  const end = overflow.index + overflow.segment.length;
+  return normalisePartyName(name.slice(0, end <= PARTY_NAME_MAX ? end : overflow.index));
+}

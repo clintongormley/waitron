@@ -501,6 +501,22 @@ describe("seating from the dashboard at a table taken off", () => {
     expect(await heldRows(a)).toBe(1);
   });
 
+  it("gives the party the name it is seated under", async () => {
+    const { a } = await threeTables();
+    const { partyId } = await inTx(v, (tx) =>
+      moduleCoreServices(v.cfg, REMOVALS, () => NOW).seatTable(tx, {
+        tableId: a,
+        guestCount: 2,
+        operatorId: OPERATOR,
+        name: "Marta Ruiz",
+      }),
+    );
+    const [party] = await inTx(v, (tx) =>
+      tx.select({ name: parties.name }).from(parties).where(eq(parties.id, partyId)),
+    );
+    expect(party).toEqual({ name: "Marta Ruiz" });
+  });
+
   it("seats a table taken off on an earlier business day", async () => {
     const { a } = await threeTables();
     await takeOff(a);

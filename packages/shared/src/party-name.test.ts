@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { AppError } from "./errors.js";
 import {
   PARTY_NAME_MAX,
+  bookingPartyName,
   normalisePartyName,
   partyDisplayName,
   partyReceiptLabel,
@@ -62,5 +63,23 @@ describe("normalisePartyName", () => {
       expect((caught as AppError).params).toEqual({ field: "name" });
     }
     expect(normalisePartyName("x".repeat(PARTY_NAME_MAX))).toHaveLength(PARTY_NAME_MAX);
+  });
+});
+
+describe("bookingPartyName", () => {
+  it("trims, and cuts a long name to the limit", () => {
+    expect(bookingPartyName(" Ana ")).toBe("Ana");
+    expect(bookingPartyName("  ")).toBeNull();
+    expect(bookingPartyName("x".repeat(PARTY_NAME_MAX))).toBe("x".repeat(PARTY_NAME_MAX));
+    expect(bookingPartyName("x".repeat(PARTY_NAME_MAX + 5))).toBe("x".repeat(PARTY_NAME_MAX));
+  });
+
+  it("never cuts a letter from its accent", () => {
+    const accented = "e\u0301";
+    const before = "x".repeat(PARTY_NAME_MAX - 1);
+    expect(bookingPartyName(`${before}${accented}`)).toBe(before);
+    expect(bookingPartyName(`${before.slice(1)}${accented}yy`)).toBe(
+      `${before.slice(1)}${accented}`,
+    );
   });
 });

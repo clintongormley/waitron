@@ -8,6 +8,7 @@ import {
   billAdvances,
   billKeptTips,
   billPayments,
+  diningTables,
   invoiceCorrectionRefunds,
   invoiceCorrections,
   invoiceSeries,
@@ -40,7 +41,14 @@ import {
 } from "./find-bill-transactions.js";
 import { VENUE_SERVICE } from "./modules.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
-import { inTx, seatedWith, send, takeContribution } from "./testing/bill-venue.js";
+import {
+  inTx,
+  seatedWith,
+  send,
+  takeCashContribution,
+  takeContribution,
+} from "./testing/bill-venue.js";
+import { guestOf } from "./testing/customer-search.js";
 import { saveDraftForTest } from "./testing/draft-command-fixture.js";
 import { issueOrderInvoice } from "./testing/issue-order.js";
 import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
@@ -607,6 +615,55 @@ describe("Find Transactions SQL paging", () => {
     });
   });
 
+  it("a receipt issued through the till's route gives its tables and its guest apart", async () => {
+    const party = await seatedWith(venue, "Tarta");
+    await inTx(venue, (tx) =>
+      tx.update(diningTables).set({ label: "Terrace 3" }).where(eq(diningTables.id, party.tableId)),
+    );
+    const { partyRevision } = await inTx(venue, async (tx) => ({
+      partyRevision: tx.get<{ revision: number }>(
+        sql`select revision from parties where id = ${party.partyId}`,
+      )!.revision,
+    }));
+    expect(
+      await send(venue.app, venue.cookie, "PUT", `/api/parties/${party.partyId}/name`, {
+        name: "Marta Ruiz",
+        expectedPartyRevision: partyRevision,
+      }),
+    ).toMatchObject({ status: 200 });
+    await takeCashContribution(venue, party.tabId, "18.00");
+    const saleId = await saleOf(party.tabId);
+    const refund = await returned(saleId);
+    const facts = {
+      tableName: "Marta Ruiz · Terrace 3",
+      tables: "Terrace 3",
+      guestName: "Marta Ruiz",
+    };
+    expect((await list()).rows).toMatchObject([
+      { transactionId: `sale:${saleId}`, ...facts },
+      { transactionId: `refund:${refund.id}`, ...facts },
+    ]);
+  });
+  it("names the guest typed on a counter bill, and an online order's", async () => {
+    const [typed, online, plain] = [
+      await parked(venue, "Tarta"),
+      await parked(venue, "Tarta"),
+      await parked(venue, "Tarta"),
+    ];
+    await inTx(venue, async (tx) => {
+      await tx.update(workingOrders).set({ billName: "Bruno" }).where(eq(workingOrders.id, typed));
+      await guestOf(tx, online, "Rosa Gil");
+    });
+    const receipts = [];
+    for (const workingOrderId of [typed, online, plain])
+      receipts.push(await invoice({ workingOrderId }));
+    const { rows } = await list();
+    const [first, second, third] = receipts.map((id) => rows.find(({ saleId }) => saleId === id)!);
+    expect(first).toMatchObject({ guestName: "Bruno" });
+    expect(second).toMatchObject({ guestName: "Rosa Gil" });
+    expect(third).not.toHaveProperty("guestName");
+    for (const row of [first, second, third]) expect(row).not.toHaveProperty("tables");
+  });
   it("lists newest first, breaking a tie by id", async () => {
     const older = await invoice({ issuedAt: "2026-10-14T12:00:00.000Z" });
     const tied = [await invoice(), await invoice(), await invoice()];
