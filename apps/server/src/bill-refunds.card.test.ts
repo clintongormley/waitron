@@ -9,6 +9,7 @@ import { personHolding, sessionHolding } from "./testing/session-holding.js";
 import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { readBillBalance } from "./bill-balance.js";
 import { cancelItemHttp } from "./testing/cancel-line.js";
+import { expectRepeated } from "./testing/give-back-repeat.js";
 import { captureAlerts } from "@waitron/payments/test/capture-alerts.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { TradingAdmission } from "./trading-admission.js";
@@ -1053,7 +1054,7 @@ it("answers a repeat of cash back for a card to the sale.refund holder who gave 
   });
   const opened = await drawers();
 
-  expect((await first.again()).answer).toEqual(first.answer);
+  expectRepeated((await first.again()).answer, first.answer);
   expect(await drawers()).toBe(opened);
   const denied = {
     status: 403,
@@ -1663,7 +1664,7 @@ it("replays one cash payout of an invoiced kept tip across two payments", async 
   for (let i = 0; i < 2; i++)
     expect(await submit("9.00")).toMatchObject({
       status: 200,
-      json: { balance: { tips: "0.00", saleId: expect.any(String) } },
+      json: { replayed: i === 1, balance: { tips: "0.00", saleId: expect.any(String) } },
     });
   expect(await venue.db.$count(refunds)).toBe(count + 2);
 });
@@ -2574,7 +2575,10 @@ describe("design §8 test 17: the provider refunded and the answer was lost", ()
     const retried = await asked.again();
 
     expect(retried.answer.status).toBe(200);
-    expect(retried.answer.json).toMatchObject({ refund: { id: refundId, state: "completed" } });
+    expect(retried.answer.json).toMatchObject({
+      replayed: false,
+      refund: { id: refundId, state: "completed" },
+    });
     expect(callsFor(refundId)).toHaveLength(1);
     const done = await onlyRefundOf(paymentId);
     expect(done).toMatchObject({ state: "completed", sendCount: 1 });

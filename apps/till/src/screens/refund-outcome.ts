@@ -194,7 +194,7 @@ export function refundIn(
   const refund = balance?.payments
     .flatMap(({ refunds }) => refunds)
     .find((each) => each.submissionId === submissionId);
-  return balance && refund && { refund, balance };
+  return balance && refund && { refund, balance, replayed: true };
 }
 
 /** The bill after a refused refund. One that may have been made (`lost`) is never read again

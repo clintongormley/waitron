@@ -9584,6 +9584,7 @@ describe("till-app: giving back a bill payment", () => {
   const holding = (payment: BillPaymentView) =>
     balanceOf({ received: "50.00", outstanding: "70.00", payments: [payment] });
   const givenBack = (payment: BillPaymentView, refund: BillRefundView): BillRefundResult => ({
+    replayed: false,
     refund,
     balance: balanceOf({ payments: [{ ...payment, refunds: [refund] }] }),
   });

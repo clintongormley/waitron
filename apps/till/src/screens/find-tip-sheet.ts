@@ -88,7 +88,7 @@ export class TipRefund {
   approval?: { people: StaffMember[]; error?: ApproverRefusal };
   terminal?: { confirmed: boolean; attempted: boolean };
   #parts: TipPayout[] = [];
-  #given: GivenBack[] = [];
+  #given: (GivenBack & { replayed: boolean })[] = [];
   choice?: RefundDestination;
   choose(offer?: RefundDestination) {
     this.choice = offer;
@@ -104,7 +104,12 @@ export class TipRefund {
       waiting,
       left: this.#parts.length > 0,
     });
-    const cash = this.#given.filter((part) => part.way === "cash");
+    const cash = (replayed: boolean) => {
+      const parts = this.#given.filter((p) => p.way === "cash" && p.replayed === replayed);
+      return parts.length
+        ? [cashToHandOver(sumOf(parts.map((part) => part.amount)), replayed)]
+        : [];
+    };
     return {
       ...title,
       heading: waiting
@@ -112,7 +117,7 @@ export class TipRefund {
             amount: formatMoney(this.#parts[0]!.amount, currentLocale()),
           })
         : refundedHeading(this.#given, false, returned),
-      now: cash.length ? [cashToHandOver(sumOf(cash.map((part) => part.amount)))] : [],
+      now: [...cash(false), ...cash(true)],
       details: waiting
         ? [
             ...refundedLines(this.#given),
@@ -352,6 +357,7 @@ export class TipRefund {
         this.#given.push({
           amount: part.amount,
           way: part.cash ? "cash" : part.manual ? "terminal" : "card",
+          replayed: result.replayed === true,
         });
       } catch (error) {
         this.retry.submission = unansweredAfter(submission, error, this.#lost);

@@ -107,6 +107,9 @@ export interface BillRefundResult {
   balance: BillBalance;
   /** How the document this refund issued went; absent while the till is still to print it. */
   receipt?: RefundReceipt;
+  /** This refund had already ended, completed or failed, before this send of the same press; false
+   * when this send carried on a pending one. */
+  replayed: boolean;
 }
 
 /** The card provider a bill payment was charged through, by its `payments.provider`; undefined when
@@ -176,6 +179,7 @@ async function resultOf(
   refund: RefundRow,
   { workingOrderId, paymentId }: { workingOrderId: string; paymentId: string },
   now: Date,
+  replayed: boolean,
   originalMethod?: "cash" | "card",
 ): Promise<BillRefundResult> {
   const receipt = await readRefundReceipt(tx, workingOrderId, refund.completedAt);
@@ -186,6 +190,7 @@ async function resultOf(
     },
     balance: await readBillBalance(tx, workingOrderId, { now }),
     ...(receipt === undefined ? {} : { receipt }),
+    replayed,
   };
 }
 
@@ -305,8 +310,9 @@ async function readRefundSubject(
  * answer; it may leave the bill owing (O14). The sale covers its tender, while the day close's extra stays on the payment. When a refund leaves an unsettled bill exactly paid, issue it or settle its receipt, or
  * close it if it was reopened.
  *
- * Keyed by `submissionId` across the whole bill (design §5.1): the same refund again answers the
- * first and writes nothing, except that a card refund still pending is resumed; the id with another
+ * Keyed by `submissionId` across the whole bill (design §5.1): the same refund again answers that
+ * refund as it stands now, marked `replayed`, and writes nothing, except that a card refund still
+ * pending is resumed, and its answer is not marked; the id with another
  * request, of another payment, or naming one of the bill's payments is `submission.id_reused`.
  *
  * Cash and staff-confirmed standalone-terminal refunds are completed in this transaction. A
@@ -431,6 +437,7 @@ export async function refundPayment(
               earlier.refund,
               { workingOrderId, paymentId },
               reading.instant,
+              true,
               payment.method,
             ),
           };
@@ -543,7 +550,7 @@ export async function refundPayment(
                   { personId: operator.personId, authorization: approver! },
                 )
               : undefined;
-          const refund = await refundThroughTender(
+          const { refund, replayed } = await refundThroughTender(
             tx,
             deps,
             cfg,
@@ -572,6 +579,7 @@ export async function refundPayment(
                 refund,
                 { workingOrderId, paymentId },
                 reading.instant,
+                replayed,
                 payment.method,
               ),
             };
@@ -677,6 +685,7 @@ export async function refundPayment(
               refund,
               { workingOrderId, paymentId },
               reading.instant,
+              false,
               payment.method,
             ),
           };
@@ -738,7 +747,11 @@ export async function refundPayment(
           if (!left)
             return {
               kind: "done" as const,
-              result: { refund: first.refund, balance: part.result.balance },
+              result: {
+                refund: first.refund,
+                balance: part.result.balance,
+                replayed: first.replayed,
+              },
             };
         }
         throw invalid("split");
@@ -782,6 +795,7 @@ export async function refundPayment(
         refund!,
         { workingOrderId, paymentId },
         deps.clock.now().instant,
+        false,
       );
       if (result.refund.state === "failed" && refusalReason !== undefined) {
         result.refund.refusalReason = refusalReason;
@@ -801,7 +815,7 @@ function overpaidOf(balance: BillBalance) {
 /**
  * Reserves a refund of a settled bill's payment against the tender it became, as the receipt's
  * refund does, except that it may leave the bill owing (O14); a cash or hand-keyed one is completed
- * here. Answers the reservation, pending for a connected card.
+ * here. Answers the reservation, pending for a connected card, and whether an earlier send made it.
  */
 async function refundThroughTender(
   tx: Transaction,
@@ -818,7 +832,7 @@ async function refundThroughTender(
   },
   backedOutExcess: boolean,
   correction?: CorrectionRead,
-): Promise<RefundRow> {
+): Promise<{ refund: RefundRow; replayed: boolean }> {
   const cashInstead = req.cashInstead === true;
   const begun = await reserveTenderRefund(
     tx,
@@ -852,8 +866,8 @@ async function refundThroughTender(
   ).catch((error: unknown) => {
     throw asBillRefundRefusal(error, bill);
   });
-  if (begun.replayed) return begun.refund;
-  return carryNewTenderRefund(tx, deps, cfg.nodeId, by.reading, begun.refund, {
+  if (begun.replayed) return { refund: begun.refund, replayed: true };
+  const refund = await carryNewTenderRefund(tx, deps, cfg.nodeId, by.reading, begun.refund, {
     ...(req.drawer === undefined ? {} : { drawer: req.drawer }),
     manualPaymentRef: async (reserved) => (await captureFor(tx, reserved))!.paymentRef,
     beforeCompletion: (reserved) => refuseUnlessProviderRefunds(tx, deps, reserved),
@@ -870,4 +884,5 @@ async function refundThroughTender(
             cashInstead,
           ),
   });
+  return { refund, replayed: false };
 }

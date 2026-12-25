@@ -10,6 +10,7 @@ import {
   statusOf,
   type BillVenue,
 } from "./testing/bill-venue.js";
+import { expectRepeated } from "./testing/give-back-repeat.js";
 import "./errors.js";
 
 // Without the bill's own lookup of earlier tender refunds, a resend reaches the tender's
@@ -62,8 +63,11 @@ it("answers a cash refund of a settled bill sent twice with the first, though th
   const first = await send(venue.app, venue.cookie, "POST", path, body);
   const second = await send(venue.app, venue.cookie, "POST", path, body);
 
-  expect(first).toMatchObject({ status: 200, json: { refund: { state: "completed" } } });
-  expect(second).toEqual(first);
+  expect(first).toMatchObject({
+    status: 200,
+    json: { replayed: false, refund: { state: "completed" } },
+  });
+  expectRepeated(second, first);
   expect(
     venue.db.all(sql`select r.applied_amount as applied from refunds r
       join sales s on s.id = r.sale_id where s.working_order_id = ${tabId}`),

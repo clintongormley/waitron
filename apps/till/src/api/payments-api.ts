@@ -580,6 +580,9 @@ export interface BillRefundResult {
    * sale of a correction. */
   receipt?:
     { way: "emailed"; recipient: string } | { way: "printed" } | { way: "listed"; saleId?: string };
+  /** This refund had already ended, completed or failed, before this send of the same press; false
+   * when this send carried on a pending one. Always true from `refundIn`, even for a pending one. */
+  replayed: boolean;
 }
 /** The till's Pay result, mapped from the bill payment response. */
 export type PayOutcome = (

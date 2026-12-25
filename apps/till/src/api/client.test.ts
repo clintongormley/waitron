@@ -7664,6 +7664,7 @@ describe("TillApi: a bill's payments", () => {
       override: { personId: "m-1", pin: "7777" },
     };
     const answer: BillRefundResult = {
+      replayed: false,
       refund: {
         id: "ref-1",
         paymentId: "pay-1",
