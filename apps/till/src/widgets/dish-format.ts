@@ -40,8 +40,8 @@ export interface DishUnit {
 }
 
 /** Pass the whole line: its words alone also typecheck here, and then show no unit. */
-export function quantityText(quantity: string, dish?: DishUnit, locale?: string): string {
-  const read = readable(quantity, dish, locale);
+export function quantityText(quantity: string, dish?: DishUnit): string {
+  const read = readable(quantity, dish);
   return `${read.amount}${read.unit === "" ? "" : ` ${read.unit}`}`;
 }
 
@@ -103,8 +103,13 @@ export function countedNameText(n: string | null, name: string): string {
   return n === null ? name : `${quantityText(n)} ${name}`;
 }
 
-export function dishQuantityText(name: string, quantity: string, dish?: DishUnit): string {
-  const { amount, unit } = readable(quantity, dish);
+export function dishQuantityText(
+  name: string,
+  quantity: string,
+  dish?: DishUnit,
+  locale?: string,
+): string {
+  const { amount, unit } = readable(quantity, dish, locale);
   return formatNameWithQuantity(amount, name, unit);
 }
 

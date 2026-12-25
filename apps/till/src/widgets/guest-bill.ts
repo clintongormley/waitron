@@ -35,7 +35,12 @@ import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
 import { fill, t } from "../i18n/t.js";
-import { guestLanguage, type GuestBillDiscount, type GuestBillView } from "../state/guest-bill.js";
+import {
+  guestLanguage,
+  type GuestBillDiscount,
+  type GuestBillRow,
+  type GuestBillView,
+} from "../state/guest-bill.js";
 import {
   chosenGuestTip,
   customGuestTip,
@@ -43,7 +48,7 @@ import {
   guestTipShown,
   type CustomGuestTip,
 } from "../state/guest-tip.js";
-import { quantityText } from "./dish-format.js";
+import { dishQuantityText } from "./dish-format.js";
 import { AmountFeedback } from "./till-amount-entry.js";
 import { PanelKeysFit, compactKeys } from "./compact-keys.js";
 import { LANDSCAPE_PHONE } from "./chooser-styles.js";
@@ -128,48 +133,31 @@ export class TillGuestBill extends LitElement {
         color: var(--wt-color-text-muted);
         text-wrap: pretty;
       }
-      .rows {
-        container-type: inline-size;
-        display: grid;
-        grid-template-columns:
-          minmax(calc(var(--wt-space-4) + var(--wt-space-6) - var(--wt-space-1)), max-content)
-          minmax(0, 1fr) auto;
-      }
-      .rows > * {
-        grid-column: 1 / -1;
-      }
       .row,
       .discount {
         display: grid;
-        grid-template-columns: subgrid;
+        grid-template-columns: minmax(0, 1fr) auto;
         padding: calc(var(--wt-space-2) + 1px) var(--wt-space-4);
         border-bottom: 1px solid var(--wt-color-border);
         background: var(--wt-color-surface);
         font-variant-numeric: tabular-nums;
       }
-      .row > :first-child {
-        padding-inline-end: var(--wt-space-2);
-        white-space: nowrap;
-      }
-      .row > [data-venue-unit] {
-        max-inline-size: calc(0.4 * (100cqi - 2 * var(--wt-space-4)));
-        white-space: normal;
-        overflow-wrap: anywhere;
-      }
       .row > :last-child,
       .discount > :last-child {
         padding-inline-start: var(--wt-space-2);
-        text-align: end;
       }
-      .row > :nth-child(2),
-      .discount .label {
+      .row > :first-child,
+      .discount > :first-child {
         overflow-wrap: anywhere;
+      }
+      .amount {
+        white-space: nowrap;
+      }
+      .amount[data-venue-unit] {
+        white-space: normal;
       }
       .discount {
         color: var(--wt-color-text-muted);
-      }
-      .discount .label {
-        grid-column: 2;
       }
       .total:not([hidden]) {
         display: flex;
@@ -425,21 +413,19 @@ export class TillGuestBill extends LitElement {
     const namesLanguage = view.languages[0] ?? view.language;
     const labels = guestBillLabelsFor(language);
     return html`<div lang=${language}>
-      <div class="rows">
-        ${repeat(
-          view.rows,
-          (row) => row.id,
-          (row) =>
-            html`<div class="row" data-guest-row>
-                <span ?data-venue-unit=${row.unitName != null && row.hardwareUnit == null}
-                  >${quantityText(row.quantity, row, language)}</span
+      ${repeat(
+        view.rows,
+        (row) => row.id,
+        (row) =>
+          html`<div class="row" data-guest-row>
+              <span
                 ><span lang=${namesLanguage} data-guest-name>${row.name}</span
-                ><span>${row.surcharge ? "+" : ""}${formatMoney(row.price, language)}</span>
-              </div>
-              ${row.discounts.map((discount) => this.#discount(discount, language))}`,
-        )}
-        ${view.billDiscounts.map((discount) => this.#discount(discount, language))}
-      </div>
+                >${this.#amount(row, language)}</span
+              ><span>${row.surcharge ? "+" : ""}${formatMoney(row.price, language)}</span>
+            </div>
+            ${row.discounts.map((discount) => this.#discount(discount, language))}`,
+      )}
+      ${view.billDiscounts.map((discount) => this.#discount(discount, language))}
       ${this.#failed(language)}
       <div class="total" data-guest-total ?hidden=${view.failed}>
         <span>${labels.total}</span>
@@ -450,6 +436,19 @@ export class TillGuestBill extends LitElement {
         }
       </div>
     </div>`;
+  }
+
+  /** What follows the dish's name, apart from it because the two can be in different languages. */
+  #amount(row: GuestBillRow, language: string) {
+    const amount = dishQuantityText("", row.quantity, row, language);
+    return amount === ""
+      ? nothing
+      : html`<span
+          class="amount"
+          data-guest-amount
+          ?data-venue-unit=${row.unitName != null && row.hardwareUnit == null}
+          >${amount}</span
+        >`;
   }
 
   #failed(language: string) {
@@ -489,7 +488,7 @@ export class TillGuestBill extends LitElement {
   #discount(discount: GuestBillDiscount, language: string) {
     const label = adjustmentLabel(discount.adjustment, language, receiptLabelsFor(language));
     return html`<div class="discount" data-guest-discount>
-      <span class="label">${label}</span
+      <span>${label}</span
       ><span>${formatMoney(negateDecimal(decimal(discount.takes)), language)}</span>
     </div>`;
   }

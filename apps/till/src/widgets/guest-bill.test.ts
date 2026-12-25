@@ -155,7 +155,7 @@ async function pick(el: TillGuestBill, code: string) {
 describe("till-guest-bill", () => {
   it("draws each dish under its customer-facing name, never the staff name", async () => {
     const el = await mount();
-    expect(cells(el, "[data-guest-row]")).toBe("3 Beef burger €43.50");
+    expect(cells(el, "[data-guest-row]")).toBe("Beef burger\u00a0×\u00a03 €43.50");
     expect(root(el).textContent).not.toContain("Burg. beef");
   });
 
@@ -276,7 +276,7 @@ describe("till-guest-bill", () => {
     const rows = [...root(el).querySelectorAll("[data-guest-row]")].map((row) =>
       [...row.children].map((cell) => cell.textContent!.trim()).join(" "),
     );
-    expect(rows).toEqual(["1 Daily menu €14.00", "1 Beef burger +€2.00"]);
+    expect(rows).toEqual(["Daily menu €14.00", "Beef burger +€2.00"]);
   });
 
   it("shows a Basque guest yesterday, the amount and the rate in the selected language", async () => {
@@ -285,7 +285,7 @@ describe("till-guest-bill", () => {
     const el = await mount(view({ languages: ["en-GB", "eu-ES"] }));
     await pick(el, "eu-ES");
     expect.soft(text(el, "[data-guest-when]")).toBe("4 · Atzo 20:58");
-    expect.soft(cells(el, "[data-guest-row]")).toBe("3 Beef burger 43,50 €");
+    expect.soft(cells(el, "[data-guest-row]")).toBe("Beef burger\u00a0×\u00a03 43,50 €");
     expect(text(el, "[data-guest-discount]")).toContain("% 10");
   });
 
@@ -300,7 +300,9 @@ describe("till-guest-bill", () => {
     expect(chipText(el)).toBe(ownName("ca-ES"));
     expect(text(el, "h2")).toBe(labels.heading);
     expect(text(el, "[data-guest-when]")).toBe("4 · Ahir 20:58");
-    expect(cells(el, "[data-guest-row]")).toBe(`3 Beef burger ${formatMoney("43.50", "ca-ES")}`);
+    expect(cells(el, "[data-guest-row]")).toBe(
+      `Beef burger\u00a0×\u00a03 ${formatMoney("43.50", "ca-ES")}`,
+    );
     const discount = adjustmentLabel(
       { kind: "discount", percentBp: 1000 },
       "ca-ES",
@@ -423,98 +425,119 @@ describe("till-guest-bill", () => {
     expect(getComputedStyle(pill).backgroundColor).toBe("rgba(0, 0, 0, 0)");
   });
 
-  it("shows a weighed dish's amount and unit in the bill's language, with every name lined up", async () => {
-    await page.viewport(390, 844);
-    try {
-      const kg = { unitPrecision: 3, unitName: { es: "kg" }, hardwareUnit: "kg" as const };
-      const lines = [
-        burger,
-        { ...burger, ...kg, id: "bass", lineNo: 2, customerName: "Sea bass", quantity: "1.250" },
-        { ...burger, ...kg, id: "ham", lineNo: 3, customerName: "Ham", quantity: "0.200" },
-        { ...burger, id: "half", lineNo: 4, unitPrecision: 1, quantity: "0.500" },
-      ];
-      const el = await mount(view({ lines, discounts: [], language: "es-ES" }));
-      const rows = [...root(el).querySelectorAll("[data-guest-row]")].map((row) => [
-        ...row.children,
-      ]);
-      expect(rows.map(([amount]) => amount!.textContent)).toEqual(["1", "1,25 kg", "200 g", "0,5"]);
-      const starts = rows.map(([, name]) => name!.getBoundingClientRect().left);
-      expect(new Set(starts).size).toBe(1);
-      const ends = rows.map(([, , price]) => {
-        const words = document.createRange();
-        words.selectNodeContents(price!);
-        return Math.round(words.getBoundingClientRect().right);
-      });
-      expect(new Set(ends).size).toBe(1);
-      for (const [amount] of rows) {
-        const words = document.createRange();
-        words.selectNodeContents(amount!);
-        expect(words.getBoundingClientRect().right).toBeLessThan(starts[0]!);
-        expect(words.getClientRects()).toHaveLength(1);
-      }
-    } finally {
-      await page.viewport(1280, 900);
-    }
+  const kg = { unitPrecision: 3, unitName: { es: "kg" }, hardwareUnit: "kg" as const };
+  const space = (el: TillGuestBill, name: string) =>
+    parseFloat(getComputedStyle(el).getPropertyValue(name));
+  const wordsOf = (part: Node) => {
+    const words = document.createRange();
+    words.selectNodeContents(part);
+    return words;
+  };
+  const box = (part: Node) => wordsOf(part).getBoundingClientRect();
+
+  it("writes each amount after its dish's name, in the bill's language, and one counted dish by its name alone", async () => {
+    const lines = [
+      burger,
+      { ...burger, ...kg, id: "bass", lineNo: 2, customerName: "Sea bass", quantity: "1.250" },
+      { ...burger, ...kg, id: "ham", lineNo: 3, customerName: "Ham", quantity: "0.200" },
+      { ...burger, ...kg, id: "hake", lineNo: 4, customerName: "Hake", quantity: "1.000" },
+      { ...burger, id: "half", lineNo: 5, unitPrecision: 1, quantity: "0.500" },
+      { ...burger, id: "tea", lineNo: 6, customerName: "Tea", quantity: "2.000" },
+    ];
+    const el = await mount(view({ lines, discounts: [], language: "es-ES" }));
+    const dishes = [...root(el).querySelectorAll("[data-guest-row]")].map(
+      (row) => row.firstElementChild!.textContent,
+    );
+    expect(dishes).toEqual([
+      "Beef burger",
+      "Sea bass\u00a01,25\u00a0kg",
+      "Ham\u00a0200\u00a0g",
+      "Hake\u00a01\u00a0kg",
+      "Beef burger\u00a0×\u00a00,5",
+      "Tea\u00a0×\u00a02",
+    ]);
   });
 
-  it("wraps a venue's long unit on a phone at the largest text, leaving the names their room", async () => {
+  it.each([390, 320])(
+    "starts every name and discount at the row's left edge, and keeps each amount whole beside its name's last word, on a %i px phone",
+    async (width) => {
+      await pageAt(width, 844);
+      onTestFinished(resetPage);
+      const amounts = [
+        { ...kg, quantity: "0.200" },
+        { ...kg, quantity: "1.250" },
+        { quantity: "2.000" },
+      ];
+      // One letter longer each time, so some name's last word ends just where its line does.
+      const names = Array.from(
+        { length: 10 },
+        (_, i) => `Grilled hake with lemon ${"m".repeat(i + 1)}`,
+      );
+      const lines = names.flatMap((customerName, at) =>
+        amounts.map((amount, kind) => ({
+          ...burger,
+          ...amount,
+          customerName,
+          id: `${at}-${kind}`,
+          lineNo: at * amounts.length + kind + 1,
+        })),
+      );
+      const el = await mount(view({ lines, language: "es-ES" }));
+      const rows = [...root(el).querySelectorAll("[data-guest-row]")];
+      expect(rows).toHaveLength(lines.length);
+      const heights = new Set<number>();
+      for (const row of rows) {
+        const [dish, price] = [...row.children];
+        const edge = row.getBoundingClientRect().left + space(el, "--wt-space-4");
+        expect(box(dish!).left).toBe(edge);
+        const amount = dish!.querySelector("[data-guest-amount]")!;
+        const tops = new Set([...wordsOf(amount).getClientRects()].map(({ top }) => top));
+        expect.soft(tops.size, row.textContent!).toBe(1);
+        const lastWord = [...dish!.querySelector("[data-guest-name]")!.getClientRects()].at(-1)!;
+        expect.soft([...tops][0], row.textContent!).toBe(lastWord.top);
+        expect(box(price!).left - box(dish!).right).toBeGreaterThanOrEqual(
+          space(el, "--wt-space-2"),
+        );
+        expect(box(price!).right).toBeLessThanOrEqual(width);
+        heights.add(row.getBoundingClientRect().height);
+      }
+      expect(heights.size).toBeGreaterThan(1);
+      const discount = root(el).querySelector("[data-guest-discount]")!;
+      expect(box(discount.firstElementChild!).left).toBe(box(rows[0]!.firstElementChild!).left);
+    },
+  );
+
+  it("keeps an amount whole when its name is one word longer than a line", async () => {
+    await pageAt(320, 844);
+    onTestFinished(resetPage);
+    const lines = Array.from({ length: 40 }, (_, at) => ({
+      ...burger,
+      ...kg,
+      id: `${at}`,
+      lineNo: at + 1,
+      customerName: "m".repeat(at + 10),
+      quantity: "0.200",
+    }));
+    const el = await mount(view({ lines, discounts: [], language: "es-ES" }));
+    const amounts = [...root(el).querySelectorAll("[data-guest-amount]")];
+    expect(amounts).toHaveLength(lines.length);
+    for (const amount of amounts)
+      expect
+        .soft(new Set([...wordsOf(amount).getClientRects()].map(({ top }) => top)).size)
+        .toBe(1);
+  });
+
+  it("wraps a venue's long unit on a phone at the largest text, clear of a price still on the screen", async () => {
     await pageAt(390, 844, 130);
     onTestFinished(resetPage);
     const unit = { unitPrecision: 3, unitName: { es: "large portion for sharing" } };
-    const kg = { unitPrecision: 3, unitName: { es: "kg" }, hardwareUnit: "kg" as const };
-    const lines = [
-      burger,
-      { ...burger, ...kg, id: "bass", lineNo: 2, quantity: "1.250" },
-      { ...burger, ...unit, id: "rice", lineNo: 3, customerName: "Rice with lobster" },
-    ];
-    const el = await mount(view({ lines, language: "es-ES" }));
-    const inner = root(el).querySelector(".rows")!.clientWidth - 32;
-    const lineCounts = [...root(el).querySelectorAll("[data-guest-row]")].map((row) => {
-      const [amount, name, price] = [...row.children].map((cell) => cell.getBoundingClientRect());
-      expect(name!.width).toBeGreaterThanOrEqual(inner / 2 - price!.width);
-      const words = document.createRange();
-      words.selectNodeContents(row.firstElementChild!);
-      expect(words.getBoundingClientRect().right).toBeLessThan(name!.left);
-      expect(amount!.right).toBeLessThanOrEqual(name!.left);
-      return new Set([...words.getClientRects()].map(({ top }) => top)).size;
-    });
-    expect(lineCounts.slice(0, 2)).toEqual([1, 1]);
-    expect(lineCounts[2]).toBeGreaterThan(1);
+    const lines = [{ ...burger, ...unit, customerName: "Rice with lobster" }];
+    const el = await mount(view({ lines, discounts: [], language: "es-ES" }));
+    const [dish, price] = [...root(el).querySelector("[data-guest-row]")!.children];
+    expect(dish!.textContent).toBe("Rice with lobster\u00a01\u00a0large portion for sharing");
+    expect(box(price!).left - box(dish!).right).toBeGreaterThanOrEqual(space(el, "--wt-space-2"));
+    expect(box(price!).right).toBeLessThanOrEqual(390);
   });
-
-  it("starts each dish's name where the quantity column ends, with the price kept clear of a long name", async () => {
-    await page.viewport(390, 844);
-    try {
-      const long = {
-        ...burger,
-        customerName: "Slow roasted mountain beef burger with blue cheese and caramelised onions",
-      };
-      const el = await mount(view({ lines: [long], discounts: [] }));
-      const [quantity, name, price] = [...root(el).querySelector("[data-guest-row]")!.children];
-      expect(name!.getBoundingClientRect().left).toBe(quantity!.getBoundingClientRect().right);
-      const priceText = document.createRange();
-      priceText.selectNodeContents(price!);
-      const space2 = parseFloat(getComputedStyle(el).getPropertyValue("--wt-space-2"));
-      expect(
-        priceText.getBoundingClientRect().left - name!.getBoundingClientRect().right,
-      ).toBeGreaterThanOrEqual(space2);
-    } finally {
-      await page.viewport(1280, 900);
-    }
-  });
-
-  it.each(["1", "10"])(
-    "keeps the quantity column at its least width, inside the row's padding, for %s of a counted dish",
-    async (quantity) => {
-      const el = await mount(view({ lines: [{ ...burger, quantity }], discounts: [] }));
-      const token = (name: string) => parseFloat(getComputedStyle(el).getPropertyValue(name));
-      const row = root(el).querySelector("[data-guest-row]")!;
-      const name = row.querySelector("[data-guest-name]")!;
-      expect(name.getBoundingClientRect().left - row.getBoundingClientRect().left).toBe(
-        token("--wt-space-4") + token("--wt-space-6") - token("--wt-space-1"),
-      );
-    },
-  );
 
   it.each(["[data-guest-skip]", "[data-guest-done]"])(
     "%s hands the bill back once",
