@@ -294,12 +294,24 @@ export type BackupDownloadRefusal =
   | "unknown";
 type AskedDownload = { id: string; askedByYou: boolean };
 /** LOCAL copy of `BackupDownloadAnswer` (`apps/server/src/backup-download-api.ts`): the box's one
- * file, whoever asked for it. */
+ * file, whoever asked for it. `fileRequestedByYou` says the reader's request for the file reached
+ * the box, not that the file arrived. */
 export type BackupDownloadDto =
   | { status: "idle" }
   | ({ status: "making" } & AskedDownload)
-  | ({ status: "ready"; name: string; bytes: number; until: string } & AskedDownload)
-  | ({ status: "refused"; cause: BackupDownloadRefusal } & AskedDownload);
+  | ({
+      status: "ready";
+      name: string;
+      bytes: number;
+      until: string;
+      fileRequestedByYou: boolean;
+    } & AskedDownload)
+  | ({
+      status: "refused";
+      cause: BackupDownloadRefusal;
+      neededBytes?: number;
+      availableBytes?: number;
+    } & AskedDownload);
 
 export class BackupApi extends CloudApi {
   readonly #request: DashboardRequest;

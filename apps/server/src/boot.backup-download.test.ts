@@ -6,6 +6,7 @@ import * as store from "@waitron/store";
 import type { Hono } from "hono";
 import { once } from "node:events";
 import { Socket } from "node:net";
+import { PassThrough } from "node:stream";
 import { TLSSocket } from "node:tls";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { RECOVERY_FILES, unpackStateFiles } from "./state-secrets.js";
@@ -71,17 +72,36 @@ it("a started box prepares the backup file, announces it, deletes it once it tak
     },
     async () => {
       const resources = encodeURIComponent(JSON.stringify([{ type: "backup_download" }]));
-      const events = await send(`/management-api/events?resources=${resources}`);
-      expect(events.status).toBe(200);
+      const listen = async () => {
+        const events = await send(`/management-api/events?resources=${resources}`);
+        expect(events.status).toBe(200);
+        return events;
+      };
+      const events = await listen();
       expect((await send("/api/backup/download", "POST")).status).toBe(202);
       await untilBoxAnswers(async () => expect(await view()).toMatchObject({ status: "ready" }));
       const announced = '"type":"backup_download"';
-      let heard = "";
-      for await (const part of events.body!) {
-        heard += Buffer.from(part).toString();
-        if (heard.includes(announced)) break;
-      }
-      expect(heard).toContain(announced);
+      const hears = async (events: Response) => {
+        let heard = "";
+        for await (const part of events.body!) {
+          heard += Buffer.from(part).toString();
+          if (heard.includes(announced)) break;
+        }
+        expect(heard).toContain(announced);
+      };
+      await hears(events);
+
+      const { id } = (await view()) as { id: string };
+      const open = await listen();
+      const saved = await app.request(
+        `https://box.example/api/backup/download/${id}/file`,
+        { headers: { cookie: `waitron_management_session=${token}` } },
+        { incoming: { socket }, outgoing: new PassThrough() },
+      );
+      expect(saved.status).toBe(200);
+      await hears(open);
+      await saved.body!.cancel();
+      expect(await view()).toMatchObject({ status: "ready", fileRequestedByYou: true });
 
       const made = await send("/api/backup/recovery-pack", "POST", {
         locale: "en",

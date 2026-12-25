@@ -343,7 +343,12 @@ describe("through the backup supervisor", () => {
           : (readings++ === 0 ? copied : 0) + SPACE_LOW_BYTES;
     });
     if (when === "to copy") disk.free = () => 2 * databaseBytes + SPACE_LOW_BYTES - 1;
-    expect(await prepare(download)).toMatchObject({ status: "refused", cause: "no_room" });
+    const view = await prepare(download);
+    expect(view).toMatchObject({ status: "refused", cause: "no_room" });
+    const neededBytes = 2 * databaseBytes + SPACE_LOW_BYTES;
+    if (when === "to copy")
+      expect(view).toMatchObject({ neededBytes, availableBytes: neededBytes - 1 });
+    else expect(Object.keys(view).sort()).toEqual(["askedBy", "cause", "id", "status"]);
     expect(copy).toHaveBeenCalledTimes(when === "to copy" ? 0 : 1);
     expect(await files()).toEqual([]);
     expect(await readFile(join(saved, OLD_BACKUP), "utf8")).toBe("an old backup");

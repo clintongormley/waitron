@@ -29,6 +29,7 @@ export async function addBackupDownload(
   const { supervisor, db, nodeId, base, now } = box;
   const { stateDir } = box.config;
   const { runner, liveEvents, readSingletonRole, log } = duties;
+  const changed = () => publishState(liveEvents, "backup_download", log);
   const download = await createBackupDownload({
     supervisor,
     db,
@@ -36,7 +37,7 @@ export async function addBackupDownload(
     stateDir,
     now,
     readBoxEnv: () => loadBoxEnv(base, stateDir),
-    changed: () => publishState(liveEvents, "backup_download", log),
+    changed,
     wake: () => runner.wake("backups.download"),
     log,
   });
@@ -44,6 +45,7 @@ export async function addBackupDownload(
   const isPrimary = () => readSingletonRole() === "primary";
   return {
     ...download,
-    mount: (app) => mountBackupDownloadApi(app, { db, nodeId, download, isPrimary, now }, log),
+    mount: (app) =>
+      mountBackupDownloadApi(app, { db, nodeId, download, isPrimary, now, changed }, log),
   };
 }

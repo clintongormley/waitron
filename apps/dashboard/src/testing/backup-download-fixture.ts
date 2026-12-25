@@ -16,6 +16,7 @@ export const ready = (askedByYou = true): BackupDownloadDto => ({
   // Built from local clock parts: the screens show the browser's local time.
   until: new Date(2026, 11, 24, 14, 26).toISOString(),
   askedByYou,
+  fileRequestedByYou: false,
 });
 export const refused = (cause: BackupDownloadRefusal, askedByYou = true): BackupDownloadDto => ({
   status: "refused",

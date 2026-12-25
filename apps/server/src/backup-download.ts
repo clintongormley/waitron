@@ -33,11 +33,13 @@ export type BackupDownloadRefusal =
 
 /** `askedBy` is the person whose press started the file. */
 type Asked = { id: string; askedBy: string };
+/** `neededBytes` counts the space the box keeps free, so it is always more than `availableBytes`. */
+type RoomFigures = { neededBytes: number; availableBytes: number };
 export type BackupDownloadView =
   | { status: "idle" }
   | ({ status: "making" } & Asked)
   | ({ status: "ready"; name: string; bytes: number; until: string } & Asked)
-  | ({ status: "refused"; cause: BackupDownloadRefusal } & Asked);
+  | ({ status: "refused"; cause: BackupDownloadRefusal } & Partial<RoomFigures> & Asked);
 
 export interface BackupDownload {
   view(): BackupDownloadView;
@@ -76,7 +78,12 @@ type Making = Asked & {
   keepMark?: true;
 };
 type Ready = Asked & { status: "ready"; name: string; bytes: number; until: number };
-type Refused = Asked & { status: "refused"; cause: BackupDownloadRefusal; until: number };
+type Refused = Asked & {
+  status: "refused";
+  cause: BackupDownloadRefusal;
+  until: number;
+  figures?: RoomFigures;
+};
 
 export async function createBackupDownload(deps: BackupDownloadDeps): Promise<BackupDownload> {
   const { log, stateDir } = deps;
@@ -139,7 +146,8 @@ export async function createBackupDownload(deps: BackupDownloadDeps): Promise<Ba
     if (record === undefined) return { status: "idle" };
     const { id, askedBy } = record;
     if (record.status === "making") return { status: "making", id, askedBy };
-    if (record.status === "refused") return { status: "refused", id, askedBy, cause: record.cause };
+    if (record.status === "refused")
+      return { status: "refused", id, askedBy, cause: record.cause, ...record.figures };
     const { name, bytes } = record;
     const until = new Date(record.until).toISOString();
     return { status: "ready", id, askedBy, name, bytes, until };
@@ -195,8 +203,13 @@ export async function createBackupDownload(deps: BackupDownloadDeps): Promise<Ba
     return { status: "ready", id, askedBy, name, bytes, until: untilNextHour() };
   }
 
-  async function failureCause(error: unknown): Promise<BackupDownloadRefusal> {
-    if (isAppError(error) && hasCode(error, "backup.staging_space_low")) return "no_room";
+  async function failed(record: Making, error: unknown): Promise<Refused | BackupDownloadRefusal> {
+    if (isAppError(error) && hasCode(error, "backup.staging_space_low")) {
+      const { neededBytes, availableBytes, afterDeleting } = error.params;
+      // Only a room step sets it, and a download's one room step is before the copy.
+      if (afterDeleting === undefined) return "no_room";
+      return { ...refusal(record, "no_room"), figures: { neededBytes, availableBytes } };
+    }
     if (["ENOSPC", "EDQUOT"].includes(errnoOf(error) ?? "")) return "no_room";
     if (fullDiskFailure(error, await freeBytes(stateDir))) return "no_room";
     log("error", "backup.download_failed", {
@@ -208,14 +221,14 @@ export async function createBackupDownload(deps: BackupDownloadDeps): Promise<Ba
 
   async function make(record: Making, stopping: AbortSignal): Promise<void> {
     const attempt = AbortSignal.any([record.controller.signal, stopping]);
-    let result: Ready | BackupDownloadRefusal;
+    let result: Ready | Refused | BackupDownloadRefusal;
     try {
       const { id, askedBy } = record;
       await writeFileDurable(mark, JSON.stringify({ id, askedBy }), 0o600);
       attempt.throwIfAborted();
       result = await capture(record, attempt);
     } catch (error) {
-      result = attempt.aborted ? "unknown" : await failureCause(error);
+      result = attempt.aborted ? "unknown" : await failed(record, error);
     }
     if (stopping.aborted && current === record) record.keepMark = true;
     // Before the file is shown as ready, so a restart never says a finished file was not.
