@@ -23,6 +23,7 @@ import {
   formatRecentMinute,
   multiplyDecimal,
   negateDecimal,
+  readableQuantity,
   resolveSnapshotText,
   toScale,
   type DietaryLabel,
@@ -84,13 +85,15 @@ const senderLabel = (line: OrderDetailDto["lines"][number]) => {
 
 const itemLabel = (line: OrderDetailDto["lines"][number]) => {
   const name = staffPresentationName(line);
-  const amount = quantity(line.quantity);
-  const unit = resolveSnapshotText(
-    line.unitName ?? {},
-    currentLocale(),
-    currentContentLanguages().defaultLanguage,
-  );
-  return formatNameWithQuantity(amount, name, unit);
+  const read = readableQuantity(line.quantity, line.hardwareUnit);
+  const unit =
+    read.unit ??
+    resolveSnapshotText(
+      line.unitName ?? {},
+      currentLocale(),
+      currentContentLanguages().defaultLanguage,
+    );
+  return formatNameWithQuantity(quantity(read.quantity), name, unit);
 };
 const differsFromListPrice = (line: OrderDetailDto["lines"][number]) =>
   line.listUnitPrice !== null &&

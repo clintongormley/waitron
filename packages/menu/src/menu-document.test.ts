@@ -77,7 +77,13 @@ import { saveMenuStructure } from "./menu-structure-save.js";
 import { readMenuStructure, type MenuStructureNode } from "./menu-structure.js";
 import { setMenuVariants, setProductVariants } from "./variants.js";
 import { writeProductModifiers } from "./product-modifiers.js";
-import { createUnit, EACH_UNIT, updateUnit, reassignProductsToUnit } from "./units.js";
+import {
+  createUnit,
+  EACH_UNIT,
+  getSeededUnit,
+  updateUnit,
+  reassignProductsToUnit,
+} from "./units.js";
 import { deleteOptionList } from "./options.js";
 import { createExtraList, deleteExtraList } from "./extras.js";
 import { libraryImageName, seedLibraryImages } from "../test/library-images.js";
@@ -1570,6 +1576,31 @@ describe("diffMenuDocuments", () => {
         to: { portion: "3.000", abbreviation: EACH_UNIT.abbreviation },
         source: "shared_product",
       },
+    ]);
+  });
+
+  it("sends the code of Waitron's own unit with each side of a portion change", async () => {
+    const f = await menusFixture(fx.db);
+    const portionOf = (portion: number) =>
+      fx.db
+        .update(extraListItems)
+        .set({ portion })
+        .where(
+          and(eq(extraListItems.listId, f.extrasList), eq(extraListItems.productId, f.extraLemon)),
+        );
+    await app(async (tx) => {
+      const kg = await getSeededUnit(tx, "kg");
+      await updateProduct(tx, f.extraLemon, { unitId: kg!.id });
+    });
+    await portionOf(50);
+    const live = await build(f.lunch);
+    await portionOf(100);
+    expect(diffMenuDocuments(live, await build(f.lunch))).toEqual([
+      expect.objectContaining({
+        kind: "extra_portion_changed",
+        from: expect.objectContaining({ portion: "0.050", hardwareUnit: "kg" }),
+        to: expect.objectContaining({ portion: "0.100", hardwareUnit: "kg" }),
+      }),
     ]);
   });
 

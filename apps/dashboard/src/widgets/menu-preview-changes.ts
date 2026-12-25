@@ -1,10 +1,11 @@
-import { formatMoney } from "@waitron/shared";
+import { formatMoney, readableQuantity } from "@waitron/shared";
 import { currentContentLanguages } from "@waitron/ui";
 import { unitPresentation } from "@waitron/menu/src/unit-presentation.js";
 import type { MenuChange } from "../api/client.js";
 import { conjunctionList } from "../i18n/list.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
+import { quantity } from "../quantity.js";
 import { PATH_SEPARATOR } from "./category-form.js";
 import { PRODUCT_FIELDS, SECTION_FIELDS, SET_MENU_FIELDS } from "./menu-preview-labels.js";
 
@@ -97,13 +98,18 @@ export function changeWords(change: MenuChange, subject: (name: string) => unkno
     }
     case "extra_portion_changed": {
       const locale = currentLocale().slice(0, 2);
-      const unit = (abbreviations: Record<string, string>) =>
-        abbreviations[locale] ?? abbreviations.en ?? Object.values(abbreviations)[0] ?? "";
+      const amount = ({ portion, abbreviation, hardwareUnit }: typeof change.from) => {
+        const read = readableQuantity(portion, hardwareUnit);
+        if (read.unit !== null) return `${quantity(read.quantity)} ${read.unit}`;
+        const unit =
+          abbreviation[locale] ?? abbreviation.en ?? Object.values(abbreviation)[0] ?? "";
+        return `${portion} ${unit}`.trim();
+      };
       return words("menu_preview.extra_portion_changed", {
         list: change.listName,
         name: change.name,
-        from: `${change.from.portion} ${unit(change.from.abbreviation)}`.trim(),
-        to: `${change.to.portion} ${unit(change.to.abbreviation)}`.trim(),
+        from: amount(change.from),
+        to: amount(change.to),
       });
     }
     case "extra_max_quantity_changed":
