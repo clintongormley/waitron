@@ -35,15 +35,15 @@ The owner lands this fiscal change. Not yet true on every path. A receipt's corr
 receipt or credit that a till cannot print (it may not print receipts, has no receipt printer, or the
 print could not be queued) is emailed to the address its receipt was emailed to, else listed as not delivered
 (`deliverPartialCorrective`, `apps/server/src/partial-corrective.ts`; "where the correction a person's card leg
-files goes", `apps/server/src/invoice-correction-alerts.test.ts`). In a venue with no receipt printer that alert never
-clears: a reprint refuses `receipt.no_printer`, an email `invoice_delivery.full_invoice_required`, and the alert has no
-"handled" button. Once there is one, a reprint from Find a bill clears it when that print is done. On a till with no receipt printer, the Refund sheet offers
+files goes", `apps/server/src/invoice-correction-alerts.test.ts`). In a venue with neither a receipt printer
+nor email set up that alert never clears, as it has no "handled" button. On a till with no receipt printer, the Refund sheet offers
 print or email for the correction of a reopened bill and fills in the known address (#6981), and for a bill's first receipt that
 the refund issues (#7012); staff can also pick a receipt printer there (#7077). Left for part 3e: the same choice on
-Close without paying; an email choice for a receipt
-(`apps/server/src/give-back-plan.ts` refuses it); and emailing a listed corrected receipt from Find a bill. The
-first print of a receipt or correction listed as not delivered is its original (#7077; owner, 2026-12-24 10:26); a receipt that
-never printed and is not listed still prints as a copy from Find a bill, and a listed document as a copy from the bill's own Reprint and
+Close without paying; and an email choice for a receipt
+(`apps/server/src/give-back-plan.ts` refuses it). The
+first print of a receipt or correction listed as not delivered is its original (#7077; owner, 2026-12-24 10:26), but **Print again** gives a copy
+of a correction whose first print gave up; a receipt that
+never printed, is not listed and has no failed email still prints as a copy from Find a bill, and a listed document as a copy from the bill's own Reprint and
 the dashboard's Orders. A full invoice's correction whose email has an unknown outcome prints as an original, so a guest whose email did
 arrive can hold two. The end-of-day close, and an unpaid departure or a Close without paying recorded on a
 device that cannot print, list their bill as not delivered when neither its department nor the venue has a receipt
@@ -51,10 +51,18 @@ printer (`printOnDepartmentReceiptPrinter`, `apps/server/src/venue-print.ts`).
 A full invoice made by **Change customer** cannot be printed on a till with no printer for full invoices
 (`invoicePrinterOffer`, `apps/server/src/reissue-credit-delivery.ts`). A guest's own receipt listed because its
 print failed or waits at a switched-off printer cannot be emailed from Find a bill (`isUndeliveredAdvance`,
-`apps/server/src/receipt-undelivered.ts`).
+`apps/server/src/receipt-undelivered.ts`), nor can a guest's own full invoice whose print or email failed.
+A receipt nobody printed or emailed is listed only after a day, and never once it is 31 days old (`missedReceipts`,
+`apps/server/src/owed-receipts.ts`). After a restore, a receipt printed since the backup is listed too, and printing it
+gives a second original. A receipt emailed to a wrong address that accepted it can only be printed, as a copy.
+
+**Refund opened again after a lost answer** (left open by #7206). Another person, or the same one after signing out, is
+not told how the refund ended. On a receipt that also has a full invoice, lost cash is found only from the one staff
+had open, and a lost card part only from the receipt. If a refund made on a separate card terminal never reached the
+box, nothing says it is unrecorded.
 
 **A printer took a job and never answered.** List a receipt or invoice still marked as printing
-after a day, including at a switched-off printer. Let staff check the paper and choose **Print
+after a day at a switched-on printer. Let staff check the paper and choose **Print
 again** or **Mark handled**. Delivery alerts are ongoing. Only recorded incidents offer **Mark
 handled** (`apps/dashboard/src/widgets/alert-format.ts`, `incidentIdOf`).
 
