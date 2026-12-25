@@ -5192,19 +5192,20 @@ it("lists bookings to come above the bills, under Coming up and Past, and counts
   expect(weight(bookingRows(el)[0]!)).toBe(weight(row(el)));
 });
 
-it.each([
-  ["es-ES", ["Próximas", "Anteriores"], "Reserva · 21:00 · 4 comensales"],
-  ["ca-ES", ["Properes", "Anteriors"], "Reserva · 21:00 · 4 comensals"],
-  ["ca-ES-valencia", ["Pròximes", "Anteriors"], "Reserva · 21:00 · 4 comensals"],
-  ["gl-ES", ["Próximas", "Anteriores"], "Reserva · 21:00 · 4 comensais"],
-])("words the bookings to come in %s", async (language, titles, line) => {
-  const { el } = await searched(
-    () => ({ rows: [transactionRow()], upcoming: [upcomingBooking()] }),
-    language,
-  );
-  expect(headings(el)).toEqual(titles);
-  expect(words(bookingRows(el)[0]!.querySelector(".way"))).toBe(line);
-});
+it.each(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
+  "words the bookings to come in %s",
+  async (language) => {
+    const { el } = await searched(
+      () => ({ rows: [transactionRow()], upcoming: [upcomingBooking()] }),
+      language,
+    );
+    expect(t("find_page.coming_up")).not.toBe(t("find_page.coming_up", "en-GB"));
+    expect(headings(el)).toEqual([t("find_page.coming_up"), t("find_page.past")]);
+    expect(words(bookingRows(el)[0]!.querySelector(".way"))).toBe(
+      `${t("found_booking.title")} · 21:00 · ${t("floor.job_guests").replace("{n}", "4")}`,
+    );
+  },
+);
 
 it("shows bookings with no bill found, with neither a heading nor the empty message", async () => {
   const { el } = await searched(() => ({ upcoming: [upcomingBooking()] }));

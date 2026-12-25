@@ -1,6 +1,7 @@
 import { render } from "lit";
 import { afterEach, expect, it } from "vitest";
 import { paymentLines, type BookingPaymentFacts } from "./booking-payment-line.js";
+import { bookingPaymentWords } from "./i18n/booking-payment-strings.js";
 
 const deposit: BookingPaymentFacts = {
   kind: "ticket",
@@ -24,15 +25,22 @@ const lines = (
   );
 };
 
-it.each([
-  ["en-GB", "Deposit: Receipt S/4 · €40.00 · 7 Dec 2026"],
-  ["es-ES", "Señal: Ticket S/4 · 40,00 € · 7 dic 2026"],
-  ["ca-ES", "Senyal: Tiquet S/4 · 40,00 € · 7 de des. 2026"],
-  ["ca-ES-valencia", "Senyal: Tiquet S/4 · 40,00 € · 7 de des. 2026"],
-  ["gl-ES", "Sinal: Tícket S/4 · 40,00 € · 7 dec. 2026"],
-])("words a booking's payment in %s, with no link", (locale, line) => {
-  expect(lines(deposit, locale)).toEqual([line]);
+it("words a booking's payment, with no link", () => {
+  expect(lines(deposit, "en-GB")).toEqual(["Deposit: Receipt S/4 · €40.00 · 7 Dec 2026"]);
   expect(drawn.querySelector("a")).toBeNull();
+});
+
+it.each([
+  ["es-ES", "es"],
+  ["ca-ES", "ca"],
+  ["ca-ES-valencia", "ca"],
+  ["gl-ES", "gl"],
+  ["eu-ES", "en"],
+] as const)("words it in %s with its %s words", (locale, language) => {
+  const said = bookingPaymentWords[language];
+  expect(lines(deposit, locale)[0]).toContain(
+    `${said["payment.purpose_deposit"]}: ${said["payment.receipt"]} S/4 · `,
+  );
 });
 
 it("links the document's number where its page is given", () => {

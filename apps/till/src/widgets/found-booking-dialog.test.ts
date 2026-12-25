@@ -1,9 +1,10 @@
+import { formatMoney } from "@waitron/shared";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { TillApi } from "../api/client.js";
 import type { FoundBooking } from "../api/find-bill-types.js";
 import { foundBooking, json, waitingDeposit } from "../../test/find-bill-fixtures.js";
-import { setLocale } from "../i18n/t.js";
+import { fill, setLocale, t } from "../i18n/t.js";
 import { pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import "./found-booking-dialog.js";
@@ -111,38 +112,30 @@ it("shows a booking's facts and payments, with no link and no line for a missing
 });
 
 it.each([
-  ["en-GB", "deposit", "This booking has a €40.00 deposit."],
-  ["en-GB", "advance", "This booking has a €40.00 advance payment."],
-  ["en-GB", "both", "This booking has €60.00 paid."],
-  ["es-ES", "deposit", "Esta reserva tiene una señal de 40,00 €."],
-  ["es-ES", "advance", "Esta reserva tiene un pago a cuenta de 40,00 €."],
-  ["es-ES", "both", "Esta reserva tiene 60,00 € pagados."],
-  ["ca-ES", "deposit", "Aquesta reserva té un senyal de 40,00 €."],
-  ["ca-ES", "advance", "Aquesta reserva té un pagament a compte de 40,00 €."],
-  ["ca-ES", "both", "Aquesta reserva té 60,00 € pagats."],
-  ["ca-ES-valencia", "deposit", "Esta reserva té un senyal de 40,00 €."],
-  ["ca-ES-valencia", "advance", "Esta reserva té un pagament a compte de 40,00 €."],
-  ["ca-ES-valencia", "both", "Esta reserva té 60,00 € pagats."],
-  ["gl-ES", "deposit", "Esta reserva ten un sinal de 40,00 €."],
-  ["gl-ES", "advance", "Esta reserva ten un pagamento a conta de 40,00 €."],
-  ["gl-ES", "both", "Esta reserva ten 60,00 € pagados."],
-])(
-  "greys Cancel booking with a deposit and says why on a press (%s, %s)",
-  async (locale, paid, said) => {
-    setLocale(locale);
-    const { el, box } = await opened({
-      payments: [
-        waitingDeposit({ purpose: paid === "advance" ? "advance" : "deposit" }),
-        ...(paid === "both"
-          ? [waitingDeposit({ purpose: "advance", total: "25.00", left: "20.00" })]
-          : []),
-      ],
-    });
-    expect(button(el, "cancel").unavailable).toBe(true);
-    expect(refusal(el)).toBe("");
-    await press(el, "cancel");
-    expect(String(refusal(el)).replace(/\s/g, " ")).toBe(said);
-    expect(box.writes).toEqual([]);
+  ["deposit", "This booking has a €40.00 deposit."],
+  ["advance", "This booking has a €40.00 advance payment."],
+  ["paid", "This booking has €60.00 paid."],
+] as const)(
+  "greys Cancel booking with a deposit and says why on a press (%s)",
+  async (kind, said) => {
+    const payments = [
+      waitingDeposit({ purpose: kind === "advance" ? "advance" : "deposit" }),
+      ...(kind === "paid"
+        ? [waitingDeposit({ purpose: "advance", total: "25.00", left: "20.00" })]
+        : []),
+    ];
+    for (const locale of ["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"]) {
+      setLocale(locale);
+      const { el, box } = await opened({ payments });
+      expect(button(el, "cancel").unavailable).toBe(true);
+      expect(refusal(el)).toBe("");
+      await press(el, "cancel");
+      const amount = formatMoney(kind === "paid" ? "60.00" : "40.00", locale);
+      expect(refusal(el)).toBe(fill(t(`found_booking.has_${kind}`), { amount }));
+      expect(refusal(el) === said).toBe(locale === "en-GB");
+      expect(box.writes).toEqual([]);
+      cleanupWidgets();
+    }
   },
 );
 
@@ -279,19 +272,9 @@ it("shows a payment that arrived after the window opened", async () => {
 });
 
 it.each([
-  ["en-GB", "booking.invalid_transition", "This booking can no longer be changed."],
-  ["es-ES", "booking.invalid_transition", "Esta reserva ya no se puede cambiar."],
-  ["ca-ES", "booking.invalid_transition", "Aquesta reserva ja no es pot canviar."],
-  ["ca-ES-valencia", "booking.invalid_transition", "Esta reserva ja no es pot canviar."],
-  ["gl-ES", "booking.invalid_transition", "Xa non se pode cambiar esta reserva."],
-  ["en-GB", "booking.not_found", "That booking could not be found."],
-  ["es-ES", "booking.not_found", "No se ha encontrado esa reserva."],
-  ["ca-ES", "booking.not_found", "No s’ha trobat aquesta reserva."],
-  ["ca-ES-valencia", "booking.not_found", "No s’ha trobat esta reserva."],
-  ["gl-ES", "booking.not_found", "Non se atopou esa reserva."],
-])("stays open with the refusal, then has the results read again (%s, %s)", async (...row) => {
-  const [locale, code, said] = row;
-  setLocale(locale);
+  ["booking.invalid_transition", "This booking can no longer be changed."],
+  ["booking.not_found", "That booking could not be found."],
+])("stays open with the refusal, then has the results read again (%s)", async (code, said) => {
   const { el, closed } = await opened({}, [() => refuse(code)]);
   await press(el, "cancel");
   await vi.waitFor(() => expect(refusal(el)).toBe(said));

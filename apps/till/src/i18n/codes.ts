@@ -476,6 +476,7 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Esta reserva xa non está dispoñible nesta mesa.",
   },
   "booking.not_found": {
+    "eu-ES": "Ez da erreserba hori aurkitu.",
     en: "That booking could not be found.",
     es: "No se ha encontrado esa reserva.",
     "ca-ES": "No s’ha trobat aquesta reserva.",
@@ -483,6 +484,8 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Non se atopou esa reserva.",
   },
   "booking.payments_changed": {
+    "eu-ES":
+      "Erreserba honen ordainketak aldatu egin dira erakutsi ondoren. Ezin izan da aldaketa egin.",
     en: "This booking's payments changed after they were shown, so that change can't be made.",
     es: "Los pagos de esta reserva han cambiado desde que se mostraron, así que no se puede hacer ese cambio.",
     "ca-ES":
