@@ -232,8 +232,9 @@ telèfon, el correu o el NIF sota el nom diu qui és, o el nom si no n’hi ha c
 en una visita, com ara un altre correu o el pagament d’algú que va compartir el compte, no s’inclou,
 encara que el nom sigui el mateix. Waitron no uneix dues dades pel seu compte, com ara un telèfon i un
 correu d’una mateixa visita, així que cerca cadascuna i marca també la seva fila. Un correu inclou a més
-les factures completes l’original de les quals s’hi va enviar. Si cap fila marcada no identifica ningú,
-Waitron no crea la còpia.
+les factures completes l’original de les quals s’hi va enviar. Si dues persones fan servir la mateixa
+adreça de correu, el fitxer d’una també pot contenir pagaments en línia i tiquets de l’altra, perquè
+només hi consta l’adreça. Si cap fila marcada no identifica ningú, Waitron no crea la còpia.
 
 Després de la descàrrega, una línia sota la barra indica el que ha quedat fora, per exemple «No inclòs
 al ZIP: marta@example.com, 612 345 678.». Indica els tres primers i compta la resta. `README.txt` només

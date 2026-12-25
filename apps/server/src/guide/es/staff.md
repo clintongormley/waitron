@@ -238,8 +238,9 @@ el teléfono, el correo o el NIF bajo el nombre dice quién es, o el nombre si n
 que conste en una visita, como otro correo o el pago de alguien que compartió la cuenta, no se incluye,
 aunque el nombre sea el mismo. Waitron no une dos datos por su cuenta, como un teléfono y un correo de
 una misma visita, así que busca cada uno y marca también su fila. Un correo incluye además las facturas
-completas cuyo original se le envió. Si ninguna fila marcada identifica a nadie, Waitron no crea la
-copia.
+completas cuyo original se le envió. Si dos personas usan la misma dirección de correo, el archivo de
+una también puede contener pagos en línea y tickets de la otra, porque en ellos solo consta la
+dirección. Si ninguna fila marcada identifica a nadie, Waitron no crea la copia.
 
 Tras la descarga, una línea bajo la barra indica lo que ha quedado fuera, por ejemplo «No incluido en el
 ZIP: marta@example.com, 612 345 678.». Indica los tres primeros y cuenta el resto. `README.txt` solo le

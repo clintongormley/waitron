@@ -223,7 +223,9 @@ email or tax number under the name says who that is, or the name when there is n
 visit holds, such as another email or the payment of somebody who shared the bill, is left out, even
 under the same name. Waitron does not join two details by itself, such as a phone and an email on one
 visit, so search for each and tick its row too. An email also brings the full invoices whose original
-was sent to it. If no ticked row names anybody, Waitron makes no copy.
+was sent to it. If two people use the same email address, the file for one can also hold online
+payments and receipts of the other, because those record only the address. If no ticked row names
+anybody, Waitron makes no copy.
 
 After the download, a line under the bar names what was left out, for example "Left out of the ZIP:
 marta@example.com, 612 345 678." It names the first three and counts the rest. `README.txt` tells the
