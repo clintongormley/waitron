@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, onTestFinished } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import type { AdjustmentReason } from "../api/payments-api.js";
@@ -56,6 +56,7 @@ type Dialog = LitElement & {
   dishes: FinishingTable["dishes"];
   refunds: Record<string, string>;
   menuBills: string[];
+  changedTable?: (error: unknown) => Promise<void>;
   preview: NonNullable<ReturnType<typeof import("../screens/finish-table-pricing.js").menuPricing>>;
   freeItems: Record<string, string[]>;
   refundAtTill: boolean;
@@ -1133,6 +1134,7 @@ type Quote = Awaited<ReturnType<Dialog["preview"]>>;
 async function mountLeftOut(
   quotes: Record<string, () => Promise<Quote>> = {},
   more: UnservedDish[] = [],
+  changedTable?: Dialog["changedTable"],
 ) {
   const asked: string[] = [];
   const unsent = (lineId: string, name: string) => ({
@@ -1158,6 +1160,7 @@ async function mountLeftOut(
     refunds: Object.fromEntries(rows.map(({ lineId }) => [lineId, "0.00"])),
     menuBills: ["bill"],
     defaultReasonId: "house",
+    changedTable,
     preview: (order) => {
       asked.push(order.join());
       return box[order.join()]!();
@@ -1249,4 +1252,37 @@ it.each([
   expect(button(el).textContent!.trim()).toBe(`Cancel and refund ${total}`);
   expect(answerOf(el, "soup").hint).toContain(off ? "€4.00" : "€6.00");
   expect(asked).toEqual(["soup,soup-2,steak", "steak", ...(off ? ["steak,flan"] : [])]);
+});
+
+it.each([
+  ["passes on that the table changed", "party.out_of_date", undefined, 1],
+  ["keeps any other refusal quiet", "tab.free_item_with_dish", undefined, 0],
+  [
+    "stays quiet once staff changed what comes off",
+    "party.out_of_date",
+    '[data-dish="flan"] [data-answer="cancel.started_no_charge"]',
+    0,
+  ],
+  ["stays quiet once Finish was pressed", "party.out_of_date", "[data-confirm]", 0],
+])("when the second answer is refused, %s", async (_what, code, tap, times) => {
+  let refuse!: (error: unknown) => void;
+  const changed = vi.fn<NonNullable<Dialog["changedTable"]>>(async () => {});
+  const { el, asked } = await mountLeftOut(
+    {
+      steak: () => new Promise((_resolve, reject) => (refuse = reject)),
+      "steak,flan": async () =>
+        quoteOf("6.00", { soup: "4.00", "soup-2": "4.00", steak: "1.00", flan: "5.00" }),
+    },
+    tap?.includes("flan") ? [dish("flan", "started")] : [],
+    changed,
+  );
+  const calls = collect(el);
+  expect(asked).toEqual(["soup,soup-2,steak", "steak"]);
+  if (tap) await click(el, tap);
+  expect(calls).toHaveLength(tap === "[data-confirm]" ? 1 : 0);
+  expect(asked).toHaveLength(tap?.includes("flan") ? 3 : 2);
+  const error = { code, partyId: "v1" };
+  refuse(error);
+  await settled(el);
+  expect(changed.mock.calls).toEqual(Array.from({ length: times }, () => [error]));
 });

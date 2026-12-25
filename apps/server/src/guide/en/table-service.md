@@ -664,6 +664,7 @@ for all of them. The kitchen's cancellation slip follows the
 For each dish sent to the kitchen, choose **Not started yet**, **Started, still charge** or
 **Started, don't charge**. If the kitchen has marked it started, only the last two apply.
 Held dishes and dishes you haven’t sent come off the bill automatically when you can refund them.
+If one stays on **Cancel, still charge** and **Take it off the bill** isn’t grey, you can still take it off. Check the total afterwards.
 If the charge must stay, answer the kitchen question where it appears.
 
 One **Reason** covers every dish. It starts on **Not served** if your venue keeps that reason.

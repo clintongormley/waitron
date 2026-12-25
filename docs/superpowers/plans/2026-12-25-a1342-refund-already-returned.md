@@ -262,6 +262,9 @@ The till never works it out. The box tells it, every time it answers:
 | Card pressed in an open refund, **Check again**, or a repeat after a lost answer | `returned` on a failed `TenderRefundView` |
 | Refund on the bill | `returned` on the failed refund in the answer |
 
+_25 December 2026 (#7187, A2404): the bill's own list of refunds carries `returned` too. The till reads it there when the
+answer was lost, or when a refund first listed as waiting is found returned._
+
 `returned` is absent when there is no mark, or when this box's own card refunds have reached the whole payment. On the open refund it is also absent when nothing is left, and when more is left than the marked amount: a receipt paid with two cards of 15.00, one returned, with 20.00 left, still says "€20.00 left to refund".
 
 **After a refused Cash, Card must work.** The refund window forgets a refused press only for the codes in `PROVES_NOTHING` (`state/give-back.ts`). `tender.refund_unavailable` is not one of them, so today the window offers only the refused Cash again (read). Add the new code there. It is safe: the refusal comes after the check for a repeat, and a cash press is one transaction, so nothing was saved.
