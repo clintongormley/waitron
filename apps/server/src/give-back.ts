@@ -478,6 +478,7 @@ export async function giveBack(
         earlier,
         ask,
         pressLegs,
+        true,
         null,
         pressRunning(deps.db, ask),
       ),
@@ -761,7 +762,7 @@ export async function giveBack(
     }
   }
   return {
-    outcome: await readGiveBackOutcomeOf(tx, deps, cfg, saleId, ask),
+    outcome: await readGiveBackOutcomeOf(tx, deps, cfg, saleId, ask, false),
     fileAfter,
   };
 }

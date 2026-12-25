@@ -33,6 +33,7 @@ import { invoiceMail } from "./invoice-mail.js";
 import { runMailPass } from "./mail-sender.js";
 import { requireReceiptBytes } from "./receipt-print.js";
 import { printedLines } from "./testing/decode-ticket.js";
+import { expectRepeated } from "./testing/give-back-repeat.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
@@ -743,7 +744,7 @@ describe("a corrective full invoice is sent once, when it is filed, the way the 
     const r1 = (await correctionOf(first)).correctiveSaleId!;
     const again = await give(saleId, body);
     expect(again.status, JSON.stringify(again.json)).toBe(200);
-    expect(again.json).toEqual(first.json);
+    expectRepeated(again, first);
     expect(await jobsOf(r1)).toHaveLength(1);
     expect(await deliveriesOf(r1)).toHaveLength(1);
     expect(

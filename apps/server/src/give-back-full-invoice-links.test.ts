@@ -19,6 +19,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { GiveBackRequest } from "./give-back-plan.js";
 import type { GiveBackLine, GiveBackView } from "./give-back-read.js";
 import { createTable } from "./testing/live-table.js";
+import { expectRepeated } from "./testing/give-back-repeat.js";
 import { openPartyTab } from "./testing/serve-line.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
@@ -297,7 +298,7 @@ describe("a full invoice's corrective pays its dishes' cancels (section 5)", () 
     const retry = { ...body, allocation: approved.allocation };
     const answer = await send(venue.app, adminCookie, "POST", path, body);
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(await send(venue.app, adminCookie, "POST", path, retry)).toEqual(answer);
+    expectRepeated(await send(venue.app, adminCookie, "POST", path, retry), answer);
     expect(
       await send(venue.app, adminCookie, "POST", path, { ...body, lineIds: lineIds.slice(0, 1) }),
     ).toMatchObject({ status: 409, json: { code: "submission.id_reused" } });

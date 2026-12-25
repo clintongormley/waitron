@@ -150,6 +150,8 @@ export interface EarlierPress {
   given: GivenBack[];
   /** The cash it put in that correction. */
   cash: string;
+  /** The box had already paid its cash when it answered. */
+  replayed?: boolean;
   foot: Pick<RefundFoot, "error" | "recovery">;
 }
 

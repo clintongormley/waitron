@@ -3610,6 +3610,59 @@ describe("sending", () => {
     });
   });
 
+  it.each([
+    [
+      "says to check the customer has cash the box had already paid",
+      true,
+      "Check that the customer has their €5.00 in cash.",
+    ],
+    [
+      "says to give cash the box paid only when the press was sent again",
+      false,
+      "Give the customer €5.00 in cash.",
+    ],
+  ])("Send again after a lost answer %s", async (_label, replayed, line) => {
+    const api = fakeGiveBackApi();
+    api.giveBack
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockImplementationOnce(async (_saleId: string, body: GiveBackWrite) => ({
+        ...completedFor(body),
+        replayed,
+      }));
+    const el = await press(api);
+    await vi.waitFor(() => expect(root(el).querySelector("[data-send-again]")).not.toBeNull());
+    root(el).querySelector<HTMLElement>("[data-send-again]")!.click();
+    await vi.waitFor(() => expect(outcomeText(el)).toBe(`€5.00 refunded in cash ${line}`));
+    expect(sent(api, 1).submissionIds).toEqual(sent(api, 0).submissionIds);
+  });
+
+  it("Send again says to check the customer has cash already paid that leaves the refund under way", async () => {
+    const api = fakeGiveBackApi();
+    api.giveBack.mockRejectedValueOnce(new TypeError("Failed to fetch")).mockResolvedValueOnce({
+      parts: [
+        {
+          kind: "correction",
+          amount: "11.00",
+          state: "pending",
+          correctionId: "c-1",
+          cashGiven: "7.00",
+        },
+      ],
+      refusal: null,
+      underWay: UNDER_WAY,
+      rest: null,
+      replayed: true,
+    });
+    const el = await press(api);
+    await vi.waitFor(() => expect(root(el).querySelector("[data-send-again]")).not.toBeNull());
+    root(el).querySelector<HTMLElement>("[data-send-again]")!.click();
+    await vi.waitFor(() =>
+      expect(text(inUnderWay(el, "[data-cash-given]"))).toBe(
+        "Check that the customer has their €7.00 in cash.",
+      ),
+    );
+  });
+
   const restRequest: GiveBackRequest = {
     purpose: "goodwill",
     amount: "3.00",

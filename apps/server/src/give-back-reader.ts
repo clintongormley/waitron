@@ -100,7 +100,7 @@ export async function giveBackOnReader(
   const running = readerPresses(deps.db);
   if (pressRunning(deps.db, ask))
     return withTransaction(deps.db, (tx) =>
-      readGiveBackOutcomeOf(tx, deps, cfg, saleId, ask, null, true),
+      readGiveBackOutcomeOf(tx, deps, cfg, saleId, ask, true, null, true),
     );
   for (const id of pressIds(ask)) running.add(id);
   const holds: (() => void)[] = [];
@@ -122,6 +122,7 @@ async function runReaderParts(
 ): Promise<GiveBackOutcome> {
   let refusal: WaitReason | null = null;
   let refusalReason: RefundRefusalReason | undefined;
+  let replayed = false;
   for (const [index, step] of sequence.parts.entries()) {
     let settled: SettledPart | null;
     try {
@@ -131,7 +132,10 @@ async function runReaderParts(
       refusal = reasonOf(error);
       break;
     }
-    if (settled === null) break;
+    if (settled === null) {
+      replayed = index === 0;
+      break;
+    }
     refusalReason = settled.refusalReason;
     if (settled.correctionId !== undefined && settled.state === "completed")
       await fileCorrectionAutomatically(deps, settled.correctionId, cfg.origin).catch(
@@ -165,7 +169,7 @@ async function runReaderParts(
     if (settled.state !== "completed") break;
   }
   const outcome = await withTransaction(deps.db, (tx) =>
-    readGiveBackOutcomeOf(tx, deps, cfg, saleId, ask, refusal),
+    readGiveBackOutcomeOf(tx, deps, cfg, saleId, ask, replayed, refusal),
   );
   return refusalReason === undefined ? outcome : { ...outcome, refusalReason };
 }

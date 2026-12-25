@@ -20,6 +20,7 @@ import type { GiveBackView } from "./give-back-read.js";
 import { receiptFigures } from "./receipt-facts.js";
 import { readReceiptEmailDocument } from "./invoice-document.js";
 import { REASONS } from "./testing/adjustment-venue.js";
+import { expectRepeated } from "./testing/give-back-repeat.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
 import { ask, r1, restatedR1, type Part } from "./testing/full-invoice-give-back.js";
 import {
@@ -393,7 +394,7 @@ describe("Give money back on a full invoice", () => {
       money: moneyOf(saleId),
       drawer: drawerCents(),
     };
-    expect(await give(saleId, body)).toEqual(first);
+    expectRepeated(await give(saleId, body), first);
     expect({
       correctives: correctivesOf(saleId),
       money: moneyOf(saleId),

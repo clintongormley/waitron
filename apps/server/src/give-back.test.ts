@@ -1,4 +1,5 @@
 import { seedCashWithTip } from "./testing/bill-payment-fixture.js";
+import { expectRepeated } from "./testing/give-back-repeat.js";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -1273,13 +1274,14 @@ describe("planGiveBack: counted dishes", () => {
       available: true,
     });
     const before = effects();
-    expect(
+    expectRepeated(
       await give(saleId, {
         ...body,
         lineIds: [snack, burger],
         portionCounts: { [snack]: 1, [burger]: 1 },
       }),
-    ).toEqual(filed);
+      filed,
+    );
     expectRefusedUnwritten(
       await give(saleId, { ...body, portionCounts: { [burger]: 2, [snack]: 1 } }),
       "submission.id_reused",
@@ -2264,7 +2266,7 @@ describe("POST …/give-back in cash", () => {
       underWay: null,
       parts: [{ kind: "correction", amount: "45.00", state: "completed" }],
     });
-    expect(await give(saleId, body)).toEqual(answer);
+    expectRepeated(await give(saleId, body), answer);
     expect(await refundRowsOf(saleId)).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -2308,7 +2310,7 @@ describe("POST …/give-back in cash", () => {
     const approved = { ...body, override: supervisor() };
     const result = await give(saleId, approved, venue.cookie);
     expect(result.status, JSON.stringify(result.json)).toBe(200);
-    expect(await give(saleId, approved, venue.cookie)).toEqual(result);
+    expectRepeated(await give(saleId, approved, venue.cookie), result);
     expect(effects()).toEqual({
       ...before,
       refunds: before.refunds + 2,
@@ -2443,7 +2445,7 @@ describe("POST …/give-back in cash", () => {
       ],
     });
     const after = effects();
-    expect(await give(saleId, body)).toEqual(first);
+    expectRepeated(await give(saleId, body), first);
     expect(effects()).toEqual(after);
     expectRefusedUnwritten(
       await give(saleId, { ...body, amount: "20.00" }),
@@ -2462,6 +2464,46 @@ describe("POST …/give-back in cash", () => {
       after,
     );
   });
+
+  it.each([
+    ["cash", { cash: "34.00" }],
+    ["terminal", { card: "34.00" }],
+    ["reader", { reader: "34.00" }],
+  ] as const)(
+    "says it paid on the first press and only repeated it on the second, by %s, writing nothing more",
+    async (by, paidBy) => {
+      const b = await tab(FIVE);
+      const saleId = await pay(b, [paidBy]);
+      const way = by === "cash" ? "cash" : await tenderOf(saleId, "card");
+      const body = {
+        ...(await giveBody(saleId, ask("goodwill", "4.00", { way }))),
+        ...(by === "terminal" ? { manualConfirmed: true } : {}),
+      };
+      const before = effects();
+      const calls = cardCallsNow();
+      expect((await give(saleId, body)).json).toMatchObject({
+        parts: [{ amount: "4.00", state: "completed" }],
+        replayed: false,
+      });
+      const after = effects();
+      const drawer = by === "cash" ? 1 : 0;
+      expect(after).toEqual({
+        ...before,
+        refunds: before.refunds + 1,
+        corrections: before.corrections + 1,
+        sales: before.sales + 1,
+        drawerJobs: before.drawerJobs + drawer,
+        drawerOpens: before.drawerOpens + drawer,
+        drawerCents: before.drawerCents - 400 * drawer,
+      });
+      expect((await give(saleId, body)).json).toMatchObject({
+        parts: [{ amount: "4.00", state: "completed" }],
+        replayed: true,
+      });
+      expect(effects()).toEqual(after);
+      expect(cardCallsSince(calls).refunds).toEqual(by === "reader" ? ["4.00"] : []);
+    },
+  );
 
   it("refuses clock.unconfirmed on a give-back of a cancelled dish alone, writing nothing", async () => {
     const b = await tab(FIVE);
@@ -2559,7 +2601,7 @@ describe("POST …/give-back in cash", () => {
       drawerOpens: before.drawerOpens + 1,
       drawerCents: before.drawerCents - 1850,
     });
-    expect(await give(saleId, body)).toEqual(first);
+    expectRepeated(await give(saleId, body), first);
     expect(effects()).toEqual(after);
   });
 });
@@ -2705,7 +2747,7 @@ describe("POST …/give-back on a separate terminal", () => {
     expect(answer.json).toMatchObject({
       parts: [{ kind: "correction", receiptPrint: { status: "queued", thisDevice: true } }],
     });
-    expect(await give(saleId, sent)).toEqual(answer);
+    expectRepeated(await give(saleId, sent), answer);
     expect(jobsOfCorrective()).toHaveLength(1);
     expect(effects().drawerJobs).toBe(before.drawerJobs);
     expect(effects().drawerOpens).toBe(before.drawerOpens);
@@ -3151,7 +3193,7 @@ describe("POST …/give-back: who may give money back (one refund rule)", () => 
     expect(first.json).toMatchObject({ parts: [{ kind: "extra", state: "completed" }] });
     const other = await signedInHolding(["payment.take"], "8642");
     const after = effects();
-    expect(await give(saleId, body, venue.cookie)).toEqual(first);
+    expectRepeated(await give(saleId, body, venue.cookie), first);
     expectRefusedUnwritten(
       await give(saleId, body, other.cookie),
       "authorization.not_permitted",
@@ -3211,7 +3253,7 @@ describe("POST …/give-back: who may give money back (one refund rule)", () => 
     expect(first.status, JSON.stringify(first.json)).toBe(200);
     const after = effects();
 
-    expect(await give(saleId, body, venue.cookie)).toEqual(first);
+    expectRepeated(await give(saleId, body, venue.cookie), first);
     const other = await signedInHolding(["payment.take"], "9753");
     expect(await give(saleId, body, other.cookie)).toEqual({
       status: 403,
@@ -3231,7 +3273,7 @@ describe("POST …/give-back: who may give money back (one refund rule)", () => 
       status: 403,
       json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
     });
-    expect(await give(saleId, { ...body, override: supervisor() }, nobody.cookie)).toEqual(first);
+    expectRepeated(await give(saleId, { ...body, override: supervisor() }, nobody.cookie), first);
     expect(effects()).toEqual(after);
   });
 
@@ -3283,7 +3325,7 @@ describe("POST …/give-back: who may give money back (one refund rule)", () => 
     const after = effects();
 
     const later = venue.appWith({ clock: clockAt(Date.now() + 3 * 86_400_000) });
-    expect(await give(saleId, body, venue.cookie, later)).toEqual(first);
+    expectRepeated(await give(saleId, body, venue.cookie, later), first);
     const neither = await signedInHolding([], "9753");
     expect(await give(saleId, body, neither.cookie, later)).toEqual({
       status: 403,
@@ -3312,7 +3354,7 @@ describe("POST …/give-back: a cancel's approval covers its money only from the
     const later = nextDays();
     const answer = await give(saleId, body, venue.cookie, later);
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(await give(saleId, body, venue.cookie, later)).toEqual(answer);
+    expectRepeated(await give(saleId, body, venue.cookie, later), answer);
   });
 
   it("gives the cancelled paella back from an earlier day's cash for a person holding neither right, with no PIN, recording the cancel's approver; a resend without fromCancel is refused", async () => {
@@ -3341,7 +3383,7 @@ describe("POST …/give-back: a cancel's approval covers its money only from the
       requestedBy: venue.operatorId,
     });
     const after = effects();
-    expect(await give(saleId, body, venue.cookie, later)).toEqual(answer);
+    expectRepeated(await give(saleId, body, venue.cookie, later), answer);
     const withoutCancel = { ...body } as Record<string, unknown>;
     delete withoutCancel.fromCancel;
     const resent = await give(saleId, withoutCancel, venue.cookie, later);
@@ -3414,7 +3456,7 @@ describe("POST …/give-back: a cancel's approval covers its money only from the
       status: 403,
       json: { code: "authorization.not_permitted", params: { permission: "sale.refund" } },
     });
-    expect(await give(saleId, body, holder.cookie, later)).toEqual(answer);
+    expectRepeated(await give(saleId, body, holder.cookie, later), answer);
     expect(effects()).toEqual(after);
   });
 
@@ -3498,7 +3540,7 @@ describe("POST …/give-back: a cancel's approval covers its money only from the
       refunds: before.refunds + 1,
       corrections: before.corrections + 1,
     });
-    expect(await give(saleId, body, corrector.cookie)).toEqual(answer);
+    expectRepeated(await give(saleId, body, corrector.cookie), answer);
   });
 });
 
@@ -3754,7 +3796,7 @@ describe("Give money back in cash for a card", () => {
         drawerCents: before.drawerCents - 1300,
       });
       const after = effects();
-      expect(await give(saleId, approved, venue.cookie)).toEqual(answer);
+      expectRepeated(await give(saleId, approved, venue.cookie), answer);
       expectRefusedUnwritten(
         await give(saleId, { ...approved, cashInstead: false }, venue.cookie),
         "submission.id_reused",
@@ -4083,7 +4125,7 @@ describe("POST …/give-back on a card reader", () => {
     expect(answer.json).toMatchObject({
       parts: [{ kind: "correction", receiptPrint: { status: "queued", thisDevice: true } }],
     });
-    expect(await give(saleId, body)).toEqual(answer);
+    expectRepeated(await give(saleId, body), answer);
     expect(jobsOfCorrective()).toHaveLength(1);
     expect(effects().drawerJobs).toBe(before.drawerJobs);
     expect(effects().drawerOpens).toBe(before.drawerOpens);
@@ -4338,7 +4380,7 @@ describe("POST …/give-back on a card reader", () => {
     expect(first.json).toMatchObject({ parts: [{ state: "pending" }, { state: "not_started" }] });
     const calls = cardCallsNow();
     const after = effects();
-    expect(await give(saleId, body)).toEqual(first);
+    expectRepeated(await give(saleId, body), first);
     expect(cardCallsSince(calls)).toEqual({ refunds: [], lookups: 0 });
     expect(effects()).toEqual(after);
     expect(await correctionsOn(saleId)).toEqual([]);
@@ -4628,7 +4670,7 @@ describe("POST …/give-back: resends checked against the press's own fields", (
     const first = await give(saleId, body);
     expect(first.json).toMatchObject({ parts: [{ kind: "extra", state: "completed" }] });
     const after = effects();
-    expect(await give(saleId, body)).toEqual(first);
+    expectRepeated(await give(saleId, body), first);
     expect(effects()).toEqual(after);
     expectRefusedUnwritten(
       await give(saleId, {
@@ -4686,7 +4728,7 @@ describe("POST …/give-back: resends checked against the press's own fields", (
     const first = await give(saleId, body);
     expect(first.json).toMatchObject({ parts: [{ kind: "extra", state: "completed" }] });
     const after = effects();
-    expect(await give(saleId, body)).toEqual(first);
+    expectRepeated(await give(saleId, body), first);
     expect(effects()).toEqual(after);
   });
 });
@@ -4725,7 +4767,7 @@ describe("POST …/give-back: a resend after the reason is renamed", () => {
       };
       const first = await give(saleId, body);
       expect(first.status, JSON.stringify(first.json)).toBe(200);
-      expect(await give(saleId, body)).toEqual(first);
+      expectRepeated(await give(saleId, body), first);
       const after = effects();
       expectRefusedUnwritten(
         await give(saleId, { ...body, reasonId: other.id }),
@@ -4733,7 +4775,7 @@ describe("POST …/give-back: a resend after the reason is renamed", () => {
         after,
       );
       await rename(reason.id, `${reason.name} renamed`);
-      expect(await give(saleId, body)).toEqual(first);
+      expectRepeated(await give(saleId, body), first);
       expect(effects()).toEqual(after);
       expectRefusedUnwritten(
         await give(saleId, { ...body, note: "Too salty" }),

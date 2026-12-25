@@ -10,6 +10,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { Hono } from "hono";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
+import { expectRepeated } from "./testing/give-back-repeat.js";
 import { inTx, send } from "./testing/bill-venue.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { replaceRefused } from "./testing/customer-fix.js";
@@ -245,7 +246,7 @@ describe("the deposit's card refund failing, then File now", () => {
         sql`select kind, printer_id as printerId, receipt_copy as copy from print_jobs where sale_id = ${credit!.id}`,
       );
     expect(creditJobs()).toEqual([{ kind: "document", printerId: printer.id, copy: 0 }]);
-    expect(await press(saleId, body)).toEqual(given);
+    expectRepeated(await press(saleId, body), given);
     expect(creditJobs()).toHaveLength(1);
     expect(drawerJobs()).toBe(drawersBefore);
   });

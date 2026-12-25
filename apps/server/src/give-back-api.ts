@@ -180,7 +180,14 @@ export function mountGiveBackApi(
         );
         return c.json(
           await withTransaction(deps.db, async (tx) =>
-            readGiveBackOutcome(tx, giveBackDeps, cfg, await correctionSaleOf(tx, opened), body),
+            readGiveBackOutcome(
+              tx,
+              giveBackDeps,
+              cfg,
+              await correctionSaleOf(tx, opened),
+              body,
+              outcome.replayed,
+            ),
           ),
         );
       } finally {
