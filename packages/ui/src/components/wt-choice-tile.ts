@@ -200,6 +200,34 @@ export class WtChoiceTile extends LitElement {
         grid-area: 1 / 1;
       }
 
+      /* The label asks for its longest word's width, so a hint with no room beside that wraps under
+         it. The space at the label's end also keeps a check in the tile's corner clear of it. No
+         grid here: its column cannot both ask for that width and break a word wider than the tile. */
+      :host([hint-drops]) .words {
+        display: flex;
+        flex: 1;
+        flex-wrap: wrap;
+        align-items: center;
+        min-inline-size: 0;
+        padding-block: calc(var(--wt-space-1) / 2);
+      }
+
+      :host([hint-drops]) .text {
+        max-inline-size: 100%;
+        padding-inline-end: var(--wt-choice-gap);
+      }
+
+      :host([hint-drops]) [part="label"] {
+        display: block;
+        position: relative;
+        overflow-wrap: break-word;
+      }
+
+      :host([hint-drops]) [part="label"] > :not(.bold-room) {
+        position: absolute;
+        inset: 0;
+      }
+
       .bold-room {
         visibility: hidden;
         font-weight: var(--wt-font-weight-bold);
@@ -289,6 +317,9 @@ export class WtChoiceTile extends LitElement {
   @property({ attribute: "accessible-name" }) accessibleName = "";
   @property() hint = "";
   @property({ attribute: false }) hintSuffix = "";
+  /** Lets the hint start its own line under the label when the label's longest word has no room
+   * beside it, on a default-size tile that shows whether it is picked. */
+  @property({ type: Boolean, attribute: "hint-drops", reflect: true }) hintDrops = false;
   @property({ type: Boolean }) selected = false;
   @property({ type: Boolean }) disabled = false;
   /** Waiting on its own press: it keeps its focus but ignores taps, Enter and Space. */

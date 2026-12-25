@@ -68,10 +68,14 @@ export const dishChoiceGroupStyles = css`
   }
 
   /* A name wraps only at its spaces: a word is cut only when it is wider than the whole line, and
-     then at the line's end rather than past the tile's edge. The containment lets the name's column
-     narrow below its longest word, so a too-wide word cannot push the price out of the tile. */
+     then at the line's end rather than past the tile's edge. Except where the price may drop under
+     the name, the containment lets the name's column narrow below its longest word, so a too-wide
+     word cannot push the price out of the tile. */
   .choice-tiles wt-choice-tile::part(label) {
     overflow-wrap: break-word;
+  }
+
+  .choice-tiles wt-choice-tile:not([hint-drops])::part(label) {
     contain: inline-size;
   }
 
@@ -236,6 +240,7 @@ export function renderVariantChoices(props: {
           .label=${variant.name}
           .hint=${rowUnitPrice(variant)}
           class=${tileClass(props.selectedId === variant.id, true)}
+          hint-drops
           label-weight="medium"
           .selected=${props.selectedId === variant.id}
           .disabled=${!variant.available}

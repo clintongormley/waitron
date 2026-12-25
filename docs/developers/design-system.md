@@ -937,7 +937,9 @@ column. The screen limits the label, its padding and the tick to a share of that
 that is not a pill, drops the pressed state too; `check-position="hidden"` draws no tick but keeps
 it. An enabled immediate tile in the default or large size starts with room for its label and the widest
 unbroken part of its hint, then gives the hint the remaining width. Both can wrap in a narrow
-tile. Set `.hintSuffix` to append text to a nonempty hint. Style that text with `::part(hint-suffix)`. Mark a swatch in the `leading` slot `aria-hidden="true"`. A row that opens more choices
+tile. On a default-size tile that shows whether it is picked, `hint-drops` puts the hint on its own
+line under the label when the label's longest word has no room beside it, as on a dish's sizes.
+Set `.hintSuffix` to append text to a nonempty hint. Style that text with `::part(hint-suffix)`. Mark a swatch in the `leading` slot `aria-hidden="true"`. A row that opens more choices
 carries `aria-expanded`, and the tile passes it to its button. On a row that opens a further
 step, `chevron` draws a › at the row's end, after the hint and hidden from screen readers, as Find
 a bill's actions, the found receipt's rows and Fix my hours' choices do. A tile whose label is a sign, such
