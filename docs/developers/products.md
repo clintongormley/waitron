@@ -419,8 +419,10 @@ the same preparation for previews. Changing a unit requires publication before n
 it. Retained lines and reprints keep their recorded maps. For a sent
 dish, `readStaffUnitNames` (`apps/server/src/staff-unit-names.ts`) adds the unit's words in the menu's
 other languages to what the box sends the table's and bill's rows, Counter previews, floor collection jobs, incoming transfers, the pass, the station queue and Make now,
-while the unit's word in the recorded language is unchanged; nothing it adds is stored or printed. When you reopen a parked order, the
-till uses the saved abbreviation and whether the line was counted in portions. The parent, added-extra, retained-pick
+while the unit's word in the recorded language is unchanged; nothing it adds is stored or printed. For one
+of Waitron's own units the box also sends its code, `hardwareUnit`, and a staff screen writes an amount's `g`, `kg`,
+`mg`, `ml` or `l` from that code. When you reopen a parked order, the till uses the saved code, or the saved
+abbreviation for a venue's own unit, and whether the line was counted in portions. The parent, added-extra, retained-pick
 cases in `apps/server/src/working-order.test.ts` and `working-order-held-write.test.ts`,
 and the complete stored-row
 comparison in `apps/server/src/till-api.receipt.test.ts`, exercise these boundaries.

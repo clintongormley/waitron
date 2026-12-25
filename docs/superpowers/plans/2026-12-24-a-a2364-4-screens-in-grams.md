@@ -243,16 +243,18 @@ Found by reading, so the list may be short of a few. After tasks 1 and 2, run th
 | `widgets/last-added.test.ts:97,172,186,187` | `0.375 kg`, `0.5 kg`, `0,5 kg` | `375 g`, `500 g` |
 | `widgets/modifier-picker.panel.test.ts:264,265,505` | `0.35 kg`, `0,35 kg` | `350 g` |
 | `widgets/modifier-picker.quantity.test.ts:49,50` | `0.35 kg`, `0,35 kg` | `350 g` |
-| `widgets/modifier-picker.test.ts`, the two portion checks (the second is 387) | `0.050 staff-kg`, `0.050 kg` | `50 g` |
+| `widgets/modifier-picker.test.ts`, the second portion check | `0.050 kg` | `50 g`. The first keeps `0.050 staff-kg`, on a unit without a code |
 | `screens/till-table-order-screen.drafting.test.ts:145,149` | `Ham 0.25 kg` | `Ham 250 g` |
-| `screens/till-table-order-screen.last-added-refresh.test.ts:75` | `0.375 kg`, `0,375 kg` | `375 g` |
-| `screens/till-table-order-screen.new-order-quantities.test.ts:53,54` | `0.375 kg`, `0,375 kg` | `375 g` |
+| `screens/till-table-order-screen.last-added-refresh.test.ts:75` | types `0.375`; `0.375 kg`, `0,375 kg` | types `1.375`; `1.375 kg`, `1,375 kg` |
+| `screens/till-table-order-screen.new-order-quantities.test.ts:53,54` | 0.375 sold; `0.375 kg`, `0,375 kg` | 1.375 sold; `1.375 kg`, `1,375 kg` |
 | `screens/till-table-order-screen.open-row.test.ts:475` | `0.25 kg` | `250 g` |
 | `screens/till-table-order-screen.move-dishes.test.ts:347` | `Cheese 0.25 kg` | `Cheese 250 g` |
 | `state/menu-refresh.test.ts:704,714,727,735` | `burger` | `burger 2 kg` |
 | `till-app-menu-refresh.test.ts:700` | `Lemonade €3.00 each → €3.00/kg` | `Lemonade 1 kg €3.00 each → €3.00/kg` |
 
 Where a language case would lose its decimal sign, keep one with 1.375 kg.
+
+These gain a case or a field and keep their meaning: `apps/server/src/orders-list.test.ts:160` (the measured bill line now has a code; the filed invoice's test keeps a line without one), `made-here.test.ts`, `dead-ends.test.ts` and `close-without-paying-api.test.ts` beside it, `packages/venue-service/src/kitchen-notices.test.ts`, and `apps/dashboard/src/widgets/order-detail-dialog.test.ts` (three labels become four).
 
 **4b**
 
@@ -268,7 +270,7 @@ Where a language case would lose its decimal sign, keep one with 1.375 kg.
 | `screens/till-counter-screen.menu.test.ts:637`, `screens/till-table-order-screen.wide.test.ts:2457` | `0.250` | `250` |
 | `screens/till-table-order-screen.menu-sheet.test.ts:1142,1159` | `0.25` | `250` |
 | `screens/till-table-order-screen.drafting.test.ts:136,138,144` | `kg`; `0.250` | `g`; `250`, stored `0.25` |
-| `screens/till-table-order-screen.last-added-refresh.test.ts:54` | `0.375` | `375`, still stored `0.375` |
+| `screens/till-table-order-screen.last-added-refresh.test.ts:54` | `1.375` | `1375`, still stored `1.375` |
 
 The Dashboard's extras tests use a kilogram without a code, so they do not change.
 
@@ -297,8 +299,8 @@ The files are named one by one from reading. If a run shows another test that mu
 ### Pull request 4a: staff screens read grams
 
 Land-check:
-product: 450-560
-tests: 650-850
+product: 450-690
+tests: 650-1150
 files:
 - apps/dashboard/src/api/orders-api.ts
 - apps/dashboard/src/widgets/menu-preview-changes.ts
@@ -366,6 +368,7 @@ files:
 - apps/till/src/state/bill-payment.test.ts
 - apps/till/src/state/bill-payment.ts
 - apps/till/src/state/bill-windows.ts
+- apps/till/src/state/guest-bill.test.ts
 - apps/till/src/state/guest-bill.ts
 - apps/till/src/state/items-paid.ts
 - apps/till/src/state/make-now-controller.ts
@@ -373,6 +376,8 @@ files:
 - apps/till/src/state/menu-refresh.ts
 - apps/till/src/state/order-line.test.ts
 - apps/till/src/state/order-line.ts
+- apps/till/src/state/portion-groups.test.ts
+- apps/till/src/state/portion-groups.ts
 - apps/till/src/state/table-set-menu-bill.test.ts
 - apps/till/src/state/table-set-menu-bill.ts
 - apps/till/src/till-app-boot-and-counter.test.ts
@@ -385,6 +390,8 @@ files:
 - apps/till/src/widgets/cancel-sheet.test.ts
 - apps/till/src/widgets/cancel-sheet.ts
 - apps/till/src/widgets/close-without-paying-screen.ts
+- apps/till/src/widgets/copied-bill-dialog.test.ts
+- apps/till/src/widgets/copied-bill-dialog.ts
 - apps/till/src/widgets/counter-floor-row.ts
 - apps/till/src/widgets/dead-ends-section.ts
 - apps/till/src/widgets/department-transfers.ts
@@ -404,6 +411,7 @@ files:
 - apps/till/src/widgets/items-pay.ts
 - apps/till/src/widgets/kitchen-board-parts.ts
 - apps/till/src/widgets/last-added.test.ts
+- apps/till/src/widgets/late-send-dialog.a11y.test.ts
 - apps/till/src/widgets/late-send-dialog.test.ts
 - apps/till/src/widgets/late-send-dialog.ts
 - apps/till/src/widgets/late-send-prompts.ts

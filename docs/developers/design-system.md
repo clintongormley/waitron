@@ -2414,7 +2414,7 @@ item name. Use `formatQuantityName("2", "Croquette")` for `2 × Croquette` and
 `formatQuantityName("1,25", "Fish", "kg")` for `1,25 kg Fish`. Pass the quantity with the screen’s
 decimal mark and trailing zeros removed.
 
-For Dashboard Order details, Order and Counter rows, Fire, Last added, draft summaries, sent dish sheets and short till lists,
+For Dashboard Order details, Order and Counter rows, Last added, draft summaries, sent dish sheets and short till lists,
 use `formatNameWithQuantity` from
 `@waitron/shared`. Pass the formatted amount first, then the name and optional unit.
 `formatNameWithQuantity("2", "Croquette")` gives `Croquette × 2` and
@@ -2462,10 +2462,10 @@ On receipts and invoices, take the quantity and its unit from `quantityText` in
 portions. It calls `quantityForDisplay` for every other quantity.
 
 For kitchen dishes, `dishLine` writes a counted dish as `2 × Croquette` and a measured one as
-`500 g Pulpo` or `1.25 kg Pulpo`. A venue's own unit shows its word in the screen language. Pass `kitchenDishParts` to `kitchenDishName` on
+`500 g Pulpo` or `1.25 kg Pulpo`. A venue's own unit shows its word in the screen language. Pass `dishLineParts` to `kitchenDishName` on
 Station, Pass and Pass display. It puts the quantity in its own column and starts the wrapping name
-beside it. On narrow cards, the quantity and name share a line. Give `kitchenCard` the displayed
-quantities to align the rows within the card.
+beside it. On narrow cards, the quantity and name share a line. Give `kitchenCard` the result of
+`cardQuantities` for all the card's rows, so that the rows line up.
 
 For extras under a dish, use `kitchenExtraLabel` from `apps/till/src/widgets/dish-format.ts`.
 Pass `amount`, `unitName` and `hardwareUnit` for an extra measured per dish, as in `250 g Cheese`, or
@@ -2529,7 +2529,7 @@ before the note, other-station references, Contains and the warning. Align these
 and indent the extras beneath them.
 
 Use `kitchenDishName` to align the quantities and names within each card, and pass every row's
-`kitchenDishParts` through `cardQuantities` to the card's `quantities`. An amount in one of Waitron's
+`dishLineParts` through `cardQuantities` to the card's `quantities`. An amount in one of Waitron's
 own units, `200 g`, stays on one line; a venue's own long unit name wraps. A name can use the side
 margin up to 4 px from the card's edge and breaks a word only when it cannot fit on its own line.
 Station passes the details with a finished name so Undo can move below the row when the available
