@@ -144,7 +144,7 @@ export class TableOrderSentView {
             extras,
           );
           return html`<li data-sent-fallback-line=${dish!.id}>
-            ${this.#sentFallbackLine({ ...dish!, quantity: left }, count, price)}
+            ${this.#sentFallbackLine(left === dish!.quantity ? dish! : { ...dish!, quantity: left }, count, price)}
             ${discountsUnder(this.options.discounts(), ids.dish, true, ids.unclaimed)}
             <ul>
               ${extras.map((extra, at) => html`<li data-sent-fallback-extra=${extra.id}>${this.#sentFallbackLine(extra, count, price && nothing, dish!.quantity)}${discountsUnder(this.options.discounts(), ids.extras[at]!, true)}</li>`)}
