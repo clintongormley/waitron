@@ -357,12 +357,10 @@ export class TillInvoiceRecipient {
     const bill = this.#bill;
     if (bill === undefined || this.#saving || bill.api !== this.options.api()) return;
     const paidBill = this.#fromPay() ? undefined : bill.screen?.paidBill;
-    if (paidBill === undefined) return void (await this.#saveBillChoice(bill, ...choice));
-    await paidBill.hold(bill.orderId, async () => {
-      const reached = await this.#saveBillChoice(bill, ...choice);
-      if (reached && this.options.operatorSession() === bill.session)
-        await paidBill.reread(bill.orderId);
-    });
+    const save = async () =>
+      (await this.#saveBillChoice(bill, ...choice)) &&
+      this.options.operatorSession() === bill.session;
+    await (paidBill ? paidBill.save(bill.orderId, save) : save());
   }
 
   /** Resolves true when the save may have reached the box and the bill has not been read since. */
@@ -415,7 +413,10 @@ export class TillInvoiceRecipient {
         reached = false;
         await this.#readPayInvoiceAfterSave(pay, bill.orderId);
         if (close) this.options.focusPay();
-      } else if (!bill.screen?.paidBill && this.options.orderParty()?.id === bill.partyId) {
+      } else if (
+        !bill.screen?.paidBill?.changing(bill.orderId) &&
+        this.options.orderParty()?.id === bill.partyId
+      ) {
         const refreshed = await this.options.loadPartyBills();
         if (
           refreshed.bills === null &&

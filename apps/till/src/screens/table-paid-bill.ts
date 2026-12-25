@@ -43,12 +43,9 @@ export function tablePaidBill(app: TillApp["viewOptions"]): PaidBillButtons {
     const screen = order();
     if (screen) await focusIn(screen, "[data-table-menu]", { preventScroll: true });
   };
-  const change = (billId: string, line?: HTMLElement) => {
-    const bill = row(billId);
-    const screen = order();
-    if (bill && screen)
-      app.invoiceRecipient().chooseBillInvoice(billId, bill.revision, screen, line);
-  };
+  // The box pressed is drawn from the bill's row, on the order screen.
+  const change = (billId: string, line?: HTMLElement) =>
+    app.invoiceRecipient().chooseBillInvoice(billId, row(billId)!.revision, order()!, line);
   return {
     closes: (billId) =>
       close.closes(billId, paidSoFar(billId), {
@@ -59,8 +56,10 @@ export function tablePaidBill(app: TillApp["viewOptions"]): PaidBillButtons {
     emailStep: (billId) => close.emailStep(billId),
     leave: () => close.leave(),
     changing: (billId) => close.changing(billId),
-    hold: (billId, run) => close.hold(billId, run),
-    reread,
+    save: (billId, run) =>
+      close.hold(billId, async () => {
+        if ((await run()) && close.changing(billId)) await reread(billId);
+      }),
     receiptAllowed: (billId) => {
       const bill = row(billId);
       const owes = bill && compareDecimal(decimal(bill.outstanding), decimal("0")) > 0;
