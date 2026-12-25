@@ -27,7 +27,7 @@ export interface CustomerSearchHits {
 }
 
 export interface CustomerSearchList {
-  /** The tables whose changes leave something to write again. */
+  /** The types a change names when it leaves something to write again. */
   readonly tables: readonly string[];
   state(): CustomerSearchState;
   /** Builds the list, or writes again what changed since. A failure throws the list away. */
@@ -210,7 +210,8 @@ export function createCustomerSearchList(deps: {
     const own = sql`${sql.identifier(row)}.${sql.identifier(id)}`;
     const texts = (columns: readonly SQL[]) => sql`json_array(${sql.join([...columns], sql`, `)})`;
     const rows = db.all<CopiedRow & { place: number; words: string; phones: string }>(
-      sql`select ${place} as place, ${own} as id, ${figure ?? sql`null`} as figure, ${texts(words)} as words, ${texts(phones)} as phones
+      sql`select ${place} as place, ${own} as id, ${figure ?? sql`null`} as figure,
+          ${texts(words)} as words, ${texts(phones)} as phones
         from ${from} where ${where(place, own)}`,
     );
     for (const row of rows) {
@@ -342,20 +343,24 @@ export function createCustomerSearchList(deps: {
   }
 
   function match(list: Kept, text: string): CustomerSearchHits {
-    const parts = searchQuestion(text, callingCode).map(({ typed, phone }) => {
+    const question = searchQuestion(text, callingCode);
+    const parts = question.map(({ typed, phone }) => {
       const held = phone === undefined ? [] : list.holding(phone);
       if (typed.length === 1) return matchPiece(list, typed[0]!, held);
-      if (phone !== undefined && typed[0]!.includes("+"))
-        return { orderNumber: [], invoiceNumber: [], amount: [], withoutAmount: visits(held) };
       const apart = allOf(typed.map((piece) => matchPiece(list, piece, [])));
       return { ...apart, withoutAmount: [...new Set([...apart.withoutAmount, ...visits(held)])] };
     });
     const hits = allOf(parts);
-    // "1 234,50" is one amount, though its pieces are two.
-    const whole = /\S\s+\S/.test(text) ? amountSearchCents(text) : null;
-    return whole === null
-      ? hits
-      : { ...hits, amount: [...new Set([...hits.amount, ...visitsAt(list, whole.cents)])] };
+    // "1 234,50" is one amount, though its pieces are two. What holds each piece, "1187 43.21" say,
+    // was found by more than that amount.
+    const whole =
+      question.flatMap(({ typed }) => typed).length > 1 ? amountSearchCents(text) : null;
+    if (whole === null) return hits;
+    return {
+      ...hits,
+      amount: visitsAt(list, whole.cents),
+      withoutAmount: [...new Set([...hits.amount, ...hits.withoutAmount])],
+    };
   }
 
   return {

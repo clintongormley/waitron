@@ -328,7 +328,8 @@ export interface FoundSales {
   /** The ids of those of an order or invoice number typed in full, which the cut to the newest
    * never drops. */
   readonly exact: readonly string[];
-  /** Where a row `r` of `all` stands: the lowest first, then the newest. */
+  /** Where a row `r` of `all` stands: the lowest first, then the newest. An order or invoice number
+   * typed in full gives less than 2. */
   readonly rank: SQL;
 }
 
@@ -349,7 +350,7 @@ const amountMatchOf = (cents: number, overpaid: boolean) =>
       where t.sale_id = r.sale_id and t.amount = ${cents})`
     } then 'payment' end`;
 
-/** False of a row `r` that only shares its sale with what the amount typed found. */
+/** False of a row `r` that only belongs to the same visit as what the amount typed found. */
 const listedFor = (found: FoundSales | undefined, amountMatch: SQL) =>
   found?.unlessAmount === undefined
     ? sql`1`
@@ -501,11 +502,13 @@ export async function readFindTransactions(
         : sql`waitron_search_rank(${query.q},r.invoice_number,r.customer_name,r.order_search,r.card_search)`;
   // Rank keys are never negative, so -1 puts amount matches first; 1e18 puts them after every word.
   const rank =
-    amount === null || found !== undefined
+    amount === null || (found !== undefined && !amount.strong)
       ? sql`m.word_rank`
-      : amount.strong
-        ? sql`case when m.amount_match is not null then -1 else m.word_rank end`
-        : sql`coalesce(m.word_rank, case when m.amount_match is not null then 1e18 end)`;
+      : found !== undefined
+        ? sql`case when m.word_rank < 2 then m.word_rank when m.amount_match is not null then 2 else 3 end`
+        : amount.strong
+          ? sql`case when m.amount_match is not null then -1 else m.word_rank end`
+          : sql`coalesce(m.word_rank, case when m.amount_match is not null then 1e18 end)`;
   const relation = overpaid
     ? keptTipRelation(inZones, await openExcess(tx, clock, now))
     : findTransactionsRelation(inZones, {

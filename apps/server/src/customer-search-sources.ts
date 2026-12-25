@@ -59,10 +59,11 @@ const ORDERS: SearchSource = {
     {
       table: "dining_tables",
       column: "label",
-      // No index leads from a table to the orders delivered to it, so this reads every order.
+      // No index leads from a table to the orders delivered to it, so this reads every order: once,
+      // as `union all` leaves the first half its index.
       lines: (ids) => sql`select wo.id from party_tables pt
           join working_orders wo on wo.party_id = pt.party_id where pt.table_id in ${ids}
-        union select id from working_orders where delivery_table_id in ${ids}`,
+        union all select id from working_orders where delivery_table_id in ${ids}`,
     },
   ],
   orders: same,

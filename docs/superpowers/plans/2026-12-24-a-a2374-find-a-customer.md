@@ -123,7 +123,7 @@ Beside it, a small table of numbers: sale totals, payment and refund amounts, an
 **Left out:** staff, notes, invoice details typed on a bill but not issued, print jobs. A booking's notes may hold health details, so they are shown but never searched.
 
 **Matching.** Every typed word must be found on the visit, in any order. The words are cut in JavaScript, folded, and stored after two spaces each in SQLite's full-text table of three-letter pieces. So one or two letters match only the start of a word, and three or more match anywhere. Typed words never reach SQL as text: they are cut to letters and digits, quoted and bound.
-**Phones.** Digits only, without the venue country's prefix after + or 00; the typed text is treated alike. Several number words in a row are looked for as one phone when together they have six digits or more, and, unless they start with +, as words of their own too: what a device may see never depends on a phone in a zone it may not see. For the same reason an email is looked for whole only. The saved phone does not change.
+**Phones.** Digits only, without the venue country's prefix after + or 00; the typed text is treated alike. Several number words in a row are looked for as one phone when together they have six digits or more, and as words of their own too, so a phone held in a zone the device may not see hides nothing else. For the same reason an email is looked for whole only. The saved phone does not change.
 **Links followed:** `merged_into_bill_id`, `reopened_from`, `bookings.tab_id`, `corrects_sale_id`, `credits_sale_id`, `sale_reissues`, `returned_sale_bills`, and for a deposit `bill_advances` and `booking_advances`. The last one comes from the Bookings module.
 
 **Order of the results.** An order number typed in full first, then an invoice number typed in full, then newest first. An amount written as money ("12.50", "12 €") comes first as today; for a plain "12" the amounts come after the words. An amount alone lists only the rows of that amount, or with a payment of it, as today.
@@ -140,7 +140,7 @@ No new permission. The till's search keeps its session check and its limit to th
 
 ### Tasks
 
-Command: `pnpm --filter <package> exec vitest run <file> --maxWorkers=2 --reporter=default`, one at a time. See each test fail on its own check, then write the code. A new file first gets an empty function, so that a test does not fail only because the file is missing. **Tasks 1.2 to 1.5 each end with "gives the same list when built again"**, run after their own cases.
+Command: `pnpm --filter <package> exec vitest run <file> --maxWorkers=2 --reporter=default`, one at a time. See each test fail on its own check, then write the code. A new file first gets an empty function, so that a test does not fail only because the file is missing. **Most cases of tasks 1.2 to 1.5 end by comparing the list with one built again.**
 
 **1.1 Words and phones (`@waitron/shared`), about 90 lines.** `searchWords`, `searchPhone` and `searchQuestion` in a new `packages/shared/src/word-search.ts`.
 - `word-search.test.ts`: "drops only the venue country's prefix"; "keeps +44"; "offers number words in a row as one phone and as words"; "keeps S/4 together"; "a typed quote mark or star is no search command".

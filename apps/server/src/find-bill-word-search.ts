@@ -37,13 +37,11 @@ export async function salesFound(
   const byOrder = await idsOf(orderNumber);
   const byInvoice = await idsOf(invoiceNumber);
   const unlessAmount = amount.length === 0 ? all : savedIdSet(await idsOf(withoutAmount));
-  const typedAmount = amountSearchCents(q);
-  const first = typedAmount?.strong ? savedIdSet(await idsOf(amount)) : unlessAmount;
   return {
     all,
-    ...(typedAmount === null ? {} : { unlessAmount }),
+    ...(amountSearchCents(q) === null ? {} : { unlessAmount }),
     exact: [byOrder, byInvoice].flatMap((ids) => JSON.parse(ids) as string[]),
     rank: sql`case when r.sale_id in ${savedIdSet(byOrder)} then 0
-      when r.sale_id in ${savedIdSet(byInvoice)} then 1 when r.sale_id in ${first} then 2 else 3 end`,
+      when r.sale_id in ${savedIdSet(byInvoice)} then 1 when r.sale_id in ${unlessAmount} then 2 else 3 end`,
   };
 }

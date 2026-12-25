@@ -52,7 +52,7 @@ let [orders, invoices] = [0, 0];
 type Sale = Partial<typeof sales.$inferInsert>;
 
 /** A settled sale; its number is far from every number typed here unless given. */
-async function sale(values: Sale = {}) {
+async function sale(values: Sale = {}, paid: readonly number[] = [values.total ?? 1210]) {
   const id = randomUUID();
   await inTx(venue, async (tx) => {
     await tx.insert(sales).values({
@@ -75,8 +75,8 @@ async function sale(values: Sale = {}) {
       ...values,
     });
     if (values.correctsSaleId != null) return;
-    const amount = values.total ?? 1210;
-    await tx.insert(tenders).values({ saleId: id, method: "cash", amount, settledAt: OLD });
+    for (const amount of paid)
+      await tx.insert(tenders).values({ saleId: id, method: "cash", amount, settledAt: OLD });
     await tx.insert(saleSettlements).values({ saleId: id, settledAt: OLD });
   });
   return id;
@@ -395,6 +395,32 @@ describe("with the list ready", () => {
       }
     }
     expect((await search("terrace 12.10")).total).toBe(3);
+  });
+
+  it("lists by an amount a receipt paid in two parts, one of them that amount", async () => {
+    const saleId = await sale({}, [700, 510]);
+    const { search } = await tillWithList();
+    for (const q of ["7.00", "5.10"])
+      expect(await search(q), q).toMatchObject({
+        total: 1,
+        rows: [{ transactionId: `sale:${saleId}`, amountMatch: "payment" }],
+      });
+  });
+
+  it("finds a bill by two numbers typed together, though they also read as one amount", async () => {
+    const { saleId } = await receipt({ orderNumber: 1187 }, { total: 4321 });
+    const one = await receipt({}, { total: 123_450 });
+    const { search } = await tillWithList();
+    for (const q of ["1187 43.21", "43.21 1187"])
+      expect(idsOf(await search(q)), q).toEqual([`sale:${saleId}`]);
+    expect(idsOf(await search("1 234,50"))).toEqual([`sale:${one.saleId}`]);
+  });
+
+  it("lists a refund of another amount after the receipt of the amount typed", async () => {
+    const { saleId } = await receipt({ label: "Party 12 10" });
+    const refund = await refundOf(saleId, "2026-10-17T12:00:00.000Z");
+    const { search } = await tillWithList();
+    expect(idsOf(await search("12.10"))).toEqual([`sale:${saleId}`, `refund:${refund}`]);
   });
 
   it("finds an invoice number of 16 digits typed in full", async () => {

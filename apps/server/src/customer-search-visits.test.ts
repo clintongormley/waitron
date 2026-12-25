@@ -193,6 +193,10 @@ describe("orders, their guests and their tables", () => {
     expect(await held.list.find("terrace")).toEqual([]);
     expect(await held.list.find("beach")).toEqual([delivery]);
     expect(await held.list.find("pool")).toEqual([]);
+
+    await nameTable(table, "Pool 1");
+    expect(await held.list.find("beach")).toEqual([]);
+    expect(await held.list.find("pool")).toEqual([delivery]);
     await expectSameWhenBuiltAgain(suite.db, held);
   });
 

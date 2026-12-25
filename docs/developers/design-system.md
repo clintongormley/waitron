@@ -1843,10 +1843,12 @@ owns it and emits `wt-sort-change`.
 
 **One search rule.** The table, `wt-combobox`, the screens with their own search and the server's
 searches all use the matcher in `@waitron/shared` (`textSearch`, `packages/shared/src/text-search.ts`;
-the venue store registers it with SQLite as `waitron_search_rank`). The till's Find a bill is the
-exception: while the box's list of customers is ready it searches that list
-(`apps/server/src/customer-search-list.ts`), where one or two letters match only the start of a
-word, and lists the newest first; until then, and for Overpaid, it uses the shared matcher. A table row matches when its
+the venue store registers it with SQLite as `waitron_search_rank`). The till's search of
+receipts, corrections and refunds in Find a bill is the exception: while the box's list of
+customers is ready it searches that list (`apps/server/src/customer-search-list.ts`), where one or
+two letters match only the start of a word. A number typed in full comes first, then an amount
+written as money, then the newest. Until the list is ready, after it fails, and for Overpaid, it
+uses the shared matcher. A table row matches when its
 `searchValue` columns hold every word typed, in any order, ignoring accents, capitals and
 punctuation; a `wt-combobox` option, when its text and its `trailing` text together do. Matches
 are listed closest first (`compareSearchRanks`), ahead of the table's own sort, which then orders
