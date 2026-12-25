@@ -175,6 +175,9 @@ export const STATES = {
     ],
   },
   "a backup stopped for another reason": {
+    alerts: [alert("backup.run_stopped", { errorCode: "unknown" })],
+  },
+  "a backup stopped with the box's own files missing": {
     alerts: [alert("backup.run_stopped", { errorCode: "recovery.state_incomplete" })],
   },
   "continuous-stopped": stopped(),

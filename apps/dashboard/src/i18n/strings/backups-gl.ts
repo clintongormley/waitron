@@ -178,40 +178,46 @@ export const galicianBackups = {
   "backup.fault.run_stopped.first":
     "A última copia de seguridade detívose antes de chegar a ningún destino",
   "backup.fault.run_stopped.reason": "Non se gardou ningunha copia nova. {cause}",
+  "backup.fault.stream_starting.first": "Estase a iniciar a copia continua",
+  "backup.fault.stream_starting_spare.first": "Estase a iniciar a copia no servidor de reserva",
   "backup.fault.stream_stopped.first": "A copia continua está detida",
   "backup.fault.stream_stopped.reason":
     "Os cambios novos non chegan á localización das copias de seguridade.{cause}",
-  "backup.fault.stream_stopped_spare.first":
-    "A copia no servidor de reserva non funciona e non lle chegan cambios novos",
+  "backup.fault.stream_stopped_spare.first": "A copia no servidor de reserva non funciona",
+  "backup.fault.stream_stopped_spare.reason":
+    "Os cambios novos non chegan ao servidor de reserva.{cause}",
   "backup.fault.stream_new_key.first":
     "A copia continua precisa unha nova chave de copia de seguridade",
   "backup.fault.stream_refused.first": "Rexeitouse a copia continua",
   "backup.fault.stream_refused.reason":
     "Pode que outro servidor estea a gardar a copia deste local na mesma localización das copias de seguridade.",
   "backup.fault.stream_refused_spare.first": "Rexeitouse a copia no servidor de reserva",
-  "backup.fault.stream_settings_spare.first":
-    "A copia no servidor de reserva non se iniciou porque non se puido usar con seguridade a configuración deste servidor",
+  "backup.fault.stream_settings.first": "A copia continua non se iniciou",
+  "backup.fault.stream_settings.reason": "Non se puideron usar con seguridade os seus axustes.",
+  "backup.fault.stream_settings_folder.reason":
+    "O cartafol da localización das copias de seguridade contén unha copia que Waitron non pode usar.",
+  "backup.fault.stream_settings_spare.first": "A copia no servidor de reserva non se iniciou",
   "backup.fault.stream_settings_spare.reason":
-    "É un fallo de Waitron ou da instalación deste servidor. Reinicialo non resolve o fallo.",
+    "Non se puido usar con seguridade a configuración deste servidor. É un fallo de Waitron ou da instalación deste servidor. Reinicialo non resolve o fallo.",
   "backup.fault.location_refused.first":
     "A localización das copias de seguridade está a rexeitar este servidor",
   "backup.fault.location_refused.reason":
     "Pode que a súa chave de acceso xa non funcione ou que a localización xa non admita a comprobación coa que Waitron impide que dous servidores sobrescriban as súas copias.",
-  "backup.fault.location_refused_spare.first":
-    "O servidor de reserva non recibe os datos do local porque este servidor non pode contactar con el ou porque o de reserva o rexeita",
+  "backup.fault.location_refused_spare.first": "O servidor de reserva non recibe os datos do local",
   "backup.fault.location_refused_spare.reason":
-    "Este servidor non pode contactar con el ou porque o de reserva o rexeita.",
+    "Este servidor non pode contactar con el, ou o servidor de reserva rexeita este servidor.",
   "backup.fault.stream_paused.first": "A copia continua está en pausa",
   "backup.fault.stream_paused.reason":
     "O servidor leva tanto tempo sen poder acceder á localización das copias de seguridade que deixou de copiar para protexer o seu disco.",
   "backup.fault.stream_paused_spare.first": "A copia no servidor de reserva está en pausa",
   "backup.fault.stream_paused_spare.reason":
     "Este servidor leva tanto tempo sen poder contactar co de reserva que deixou de copiar para protexer o seu disco.",
-  "backup.fault.stream_behind.first":
-    "A copia continua leva {minutes} minutos de atraso e aínda non inclúe as vendas máis recentes",
+  "backup.fault.stream_behind.first": "A copia continua leva {minutes} minutos de atraso",
   "backup.fault.stream_behind.reason": "Aínda non inclúe as vendas máis recentes.",
   "backup.fault.stream_behind_spare.first":
-    "A copia no servidor de reserva leva {seconds} segundos de atraso mentres {phase}",
+    "A copia no servidor de reserva leva {seconds} segundos de atraso",
+  "backup.fault.older_key.first":
+    "As copias de seguridade seguen usando a chave anterior ao último cambio",
   "backup.fault.no_master_key.first": "Non hai chave mestra",
   "backup.fault.pack_none.first": "Falta o paquete de recuperación",
   "backup.fault.pack_old.first": "O paquete de recuperación non está ao día",
@@ -221,9 +227,9 @@ export const galicianBackups = {
   "backup.fault.sealed_state.first":
     "O servidor non puido actualizar a copia cifrada das súas chaves e dos seus axustes que garda cos teus datos",
   "backup.fault.old_copies_kept.first":
-    "Consérvanse as copias antigas na localización das copias de seguridade porque non se atopou o marcador",
+    "Non se eliminan as copias antigas da localización das copias de seguridade",
   "backup.fault.old_copies_kept_spare.first":
-    "Consérvanse as copias antigas no servidor de reserva porque non se atopou o seu marcador",
+    "Non se eliminan as copias antigas do servidor de reserva",
   "backup.fault.first_start_failed.first":
     "Este servidor non puido acabar de se configurar despois da restauración",
   "backup.schedule.title": "Cando facer as copias de seguridade",

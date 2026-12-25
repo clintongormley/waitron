@@ -142,19 +142,25 @@ export const catalanBackups = {
   "backup.fault.run_stopped.first":
     "L’última còpia de seguretat es va aturar abans d’arribar a cap destinació",
   "backup.fault.run_stopped.reason": "No s’ha desat cap còpia nova. {cause}",
+  "backup.fault.stream_starting.first": "La còpia contínua s’està iniciant",
+  "backup.fault.stream_starting_spare.first": "La còpia al servidor de reserva s’està iniciant",
   "backup.fault.stream_stopped.first": "La còpia contínua està aturada",
   "backup.fault.stream_stopped.reason": "Els canvis nous no hi arriben.{cause}",
-  "backup.fault.stream_stopped_spare.first":
-    "La còpia al servidor de reserva no funciona i els canvis nous no hi arriben",
+  "backup.fault.stream_stopped_spare.first": "La còpia al servidor de reserva no funciona",
+  "backup.fault.stream_stopped_spare.reason": "Els canvis nous no hi arriben.{cause}",
   "backup.fault.stream_new_key.first": "La còpia contínua necessita una clau nova de les còpies",
   "backup.fault.stream_refused.first": "S’ha rebutjat la còpia contínua",
   "backup.fault.stream_refused.reason":
     "Un altre servidor pot estar desant la còpia d’aquest local a la mateixa ubicació de la còpia de seguretat.",
   "backup.fault.stream_refused_spare.first": "S’ha rebutjat la còpia al servidor de reserva",
-  "backup.fault.stream_settings_spare.first":
-    "La còpia al servidor de reserva no s’ha iniciat perquè no s’ha pogut fer servir amb seguretat la configuració del servidor mateix",
+  "backup.fault.stream_settings.first": "La còpia contínua no s’ha iniciat",
+  "backup.fault.stream_settings.reason":
+    "No s’han pogut fer servir els seus ajustos amb seguretat.",
+  "backup.fault.stream_settings_folder.reason":
+    "La carpeta de la ubicació de la còpia de seguretat conté una còpia que Waitron no pot fer servir.",
+  "backup.fault.stream_settings_spare.first": "La còpia al servidor de reserva no s’ha iniciat",
   "backup.fault.stream_settings_spare.reason":
-    "És una fallada de Waitron o de la instal·lació d’aquest servidor. Reiniciar-lo no ho resol.",
+    "No s’ha pogut fer servir amb seguretat la configuració d’aquest servidor. És una fallada de Waitron o de la instal·lació d’aquest servidor. Reiniciar-lo no ho resol.",
   "backup.fault.location_refused.first":
     "La ubicació de la còpia de seguretat rebutja aquest servidor",
   "backup.fault.location_refused.reason":
@@ -172,7 +178,9 @@ export const catalanBackups = {
   "backup.fault.stream_behind.first": "La còpia contínua porta {minutes} minuts de retard",
   "backup.fault.stream_behind.reason": "Encara no inclou les vendes més recents.",
   "backup.fault.stream_behind_spare.first":
-    "La còpia al servidor de reserva porta {seconds} segons de retard mentre {phase}",
+    "La còpia al servidor de reserva porta {seconds} segons de retard",
+  "backup.fault.older_key.first":
+    "Les còpies del servidor encara fan servir la clau de les còpies anterior a l’últim canvi",
   "backup.fault.no_master_key.first": "No hi ha clau mestra",
   "backup.fault.pack_none.first": "Falta el paquet de recuperació",
   "backup.fault.pack_old.first": "El paquet de recuperació no està al dia",
@@ -182,9 +190,9 @@ export const catalanBackups = {
   "backup.fault.sealed_state.first":
     "El servidor no ha pogut actualitzar la còpia xifrada de les seves claus i ajustos que desa amb les teves dades",
   "backup.fault.old_copies_kept.first":
-    "Es conserven les còpies antigues a la ubicació de la còpia de seguretat perquè no s’ha trobat el marcador",
+    "No s’esborren les còpies antigues de la ubicació de la còpia de seguretat",
   "backup.fault.old_copies_kept_spare.first":
-    "Es conserven les còpies antigues al servidor de reserva perquè no s’ha trobat el marcador",
+    "No s’esborren les còpies antigues del servidor de reserva",
   "backup.fault.first_start_failed.first":
     "Aquest servidor no s’ha pogut acabar de configurar després de la restauració",
   "backup.schedule.title": "Quan fer còpies de seguretat",
@@ -384,7 +392,6 @@ export const valencianBackups = {
   "backup.destination.folder_refused":
     "La ruta de la carpeta no pot contindre tabuladors, salts de línia ni altres caràcters de control.",
   "backup.archive_test.timed_out": "L’emmagatzematge ha tardat massa a respondre.",
-  "backup.front.copy_on_spare": "Còpia en el servidor de reserva",
   "backup.front.stopped": "Parada",
   "backup.front.print": "Imprimix",
   "backup.fault.only_on_box.first": "Còpies només en este servidor",
@@ -398,7 +405,7 @@ export const valencianBackups = {
   "backup.fault.stream_refused.reason":
     "Un altre servidor pot estar guardant la còpia d’este local a la mateixa ubicació de la còpia de seguretat.",
   "backup.fault.stream_settings_spare.reason":
-    "És una fallada de Waitron o de la instal·lació d’este servidor. Reiniciar-lo no ho resol.",
+    "No s’ha pogut fer servir amb seguretat la configuració d’este servidor. És una fallada de Waitron o de la instal·lació d’este servidor. Reiniciar-lo no ho resol.",
   "backup.fault.location_refused.first":
     "La ubicació de la còpia de seguretat rebutja este servidor",
   "backup.fault.location_refused.reason":

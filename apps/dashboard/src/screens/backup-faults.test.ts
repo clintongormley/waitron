@@ -73,8 +73,14 @@ describe("the first line and its button", () => {
     [
       "a backup stopped for another reason",
       "danger",
-      "The last backup stopped before reaching any destination, so no new copy was saved",
+      "The last backup stopped before reaching any destination",
       "run_now",
+    ],
+    [
+      "a backup stopped with the box's own files missing",
+      "danger",
+      "The last backup stopped before reaching any destination",
+      null,
     ],
     ["continuous-stopped", "danger", "The continuous copy is stopped", "restart_copy"],
     [
@@ -86,12 +92,7 @@ describe("the first line and its button", () => {
     ["continuous-paused", "danger", "The continuous copy is paused", null],
     ["continuous-behind", "danger", "The continuous copy is 22 minutes behind", null],
     ["location-refused", "danger", "Your backup location is refusing this box", "change_location"],
-    [
-      "copy settings unusable",
-      "danger",
-      "The continuous copy has not started because this folder in your backup location holds a copy Waitron cannot use",
-      "change_location",
-    ],
+    ["copy settings unusable", "danger", "The continuous copy has not started", "change_location"],
     ["copy refused", "danger", "The continuous copy was refused", null],
     [
       "copy needs a new backup key",
@@ -121,7 +122,7 @@ describe("the first line and its button", () => {
     [
       "old copies kept on the spare",
       "warning",
-      "Old copies on the spare box are not being tidied because their marker could not be found",
+      "Old copies on the spare box are not being tidied",
       "open_alerts",
     ],
     [
@@ -142,7 +143,7 @@ describe("the first line and its button", () => {
     [
       "new key not loaded",
       "warning",
-      "The box's backups still use the backup key from before the last change, because the box could not load the new settings",
+      "The box's backups still use the backup key from before the last change",
       "open_keys",
     ],
     [
@@ -166,14 +167,14 @@ describe("the first line and its button", () => {
     expect(line(front(bad(EMPTY)))).toEqual(["danger", `No backup to ${OFF_BOX} yet`, "run_now"]);
   });
 
-  it("is not green while the only copy is a continuous one that has stored nothing", () => {
+  it("a continuous copy that has forgotten its last copy's time, with scheduled backups off, is starting", () => {
     for (const state of ["opening", "streaming"] as const) {
       const status = running({ state, lastConfirmedUploadAt: null });
-      expect(line(front({ status: switchedOff(), stream: stream(status) }))).toEqual([
-        "warning",
-        "No backup yet",
-        null,
-      ]);
+      const found = (more = {}) =>
+        front({ status: switchedOff(), stream: stream({ ...status, ...more }) });
+      expect(line(found())).toEqual(["warning", "The continuous copy is starting", null]);
+      expect(found({ toSpare: true }).line).toBe("The copy to the spare box is starting");
+      expect(found().continuous?.word).toBe("starting");
     }
   });
 
@@ -268,7 +269,7 @@ describe("which fault the first line names", () => {
     [
       "the older key before the pack",
       OLDER_KEY,
-      "The box's backups still use the backup key from before the last change, because the box could not load the new settings",
+      "The box's backups still use the backup key from before the last change",
     ],
     [
       "the pack before kept copies",
@@ -452,7 +453,6 @@ describe("the continuous copy's row", () => {
     expect(row({ stream: noStream() })).toBe("not_configured");
     expect(row({ stream: stream({ state: "off" }) })).toBe("off");
     expect(row(STATES["continuous-starting"])).toBe("starting");
-    expect(row({ stream: stream(running({ lastConfirmedUploadAt: null })) })).toBe("not_yet");
     expect(row(stopped())).toBe(BEFORE);
   });
 
@@ -514,42 +514,36 @@ describe("the recovery pack's row", () => {
 });
 
 describe("in all five languages", () => {
-  // The languages whose bell sentence has a second half, for the row to show beside its badge.
-  const ALL = LANGUAGES.join();
-  const NOT_GALICIAN = "en-GB,es-ES,ca-ES,ca-ES-valencia";
-  it.each<[string, Record<string, unknown>, string]>([
-    ["backup.stream_stopped", { reason: "start_failed" }, ALL],
-    ["backup.stream_stopped", { reason: "supervisor_failed", toSpare: true }, ALL],
-    ["backup.stream_paused", {}, ALL],
-    ["backup.stream_paused", { toSpare: true }, ALL],
-    ["backup.stream_behind", { minutes: 22 }, NOT_GALICIAN],
-    ["backup.stream_behind", { seconds: 90, phase: "upload", toSpare: true }, ""],
-    ["backup.stream_bucket_unusable", {}, ALL],
-    ["backup.stream_bucket_unusable", { toSpare: true }, NOT_GALICIAN],
-    ["backup.stream_refused", { reason: "pointer_changed" }, ALL],
-    ["backup.stream_refused", { reason: "pointer_newer_term" }, ALL],
-    ["backup.stream_refused", { reason: "pointer_changed", toSpare: true }, ALL],
-    ["backup.stream_settings_unusable", { reason: "folder_in_use" }, ""],
-    ["backup.stream_settings_unusable", { toSpare: true }, ALL],
-    ["backup.run_stopped", STATES["disk-low"].alerts[0]!.params, ALL],
-    ["backup.run_stopped", { errorCode: "recovery.state_incomplete" }, ALL],
-    ["backup.sealed_state_failed", { errorCode: "storage.disk_full" }, ""],
-    ["backup.stream_retention_blocked", {}, ""],
-    ["backup.stream_retention_blocked", { toSpare: true }, ""],
-    ["restore.first_start_failed", {}, ""],
-  ])("says %s %o in the bell's own words", (code, params, withReason) => {
-    const reasons = LANGUAGES.filter((language) => {
+  // The languages, if any, whose words are the page's own and not the bell's.
+  it.each<[string, Record<string, unknown>, string[]]>([
+    ["backup.stream_stopped", { reason: "start_failed" }, []],
+    ["backup.stream_stopped", { reason: "supervisor_failed", toSpare: true }, ["gl-ES"]],
+    ["backup.stream_paused", {}, []],
+    ["backup.stream_paused", { toSpare: true }, []],
+    ["backup.stream_behind", { minutes: 22 }, []],
+    ["backup.stream_behind", { seconds: 90, phase: "upload", toSpare: true }, []],
+    ["backup.stream_bucket_unusable", {}, []],
+    ["backup.stream_bucket_unusable", { toSpare: true }, ["gl-ES"]],
+    ["backup.stream_refused", { reason: "pointer_changed" }, []],
+    ["backup.stream_refused", { reason: "pointer_newer_term" }, []],
+    ["backup.stream_refused", { reason: "pointer_changed", toSpare: true }, []],
+    ["backup.stream_settings_unusable", { reason: "folder_in_use" }, LANGUAGES],
+    ["backup.stream_settings_unusable", { reason: "config_unsafe" }, []],
+    ["backup.stream_settings_unusable", { toSpare: true }, ["es-ES", "ca-ES", "ca-ES-valencia"]],
+    ["backup.run_stopped", STATES["disk-low"].alerts[0]!.params, []],
+    ["backup.run_stopped", { errorCode: "recovery.state_incomplete" }, []],
+  ])("says %s %o in the bell's own words", (code, params, own) => {
+    const differs = LANGUAGES.filter((language) => {
       setLocale(language);
-      const bell = alertMessage(code, params, language);
+      const bell = alertMessage(code, params, language).toLowerCase();
       const { line, scheduled, continuous } = front({ alerts: [alert(code, params)] });
-      const reason = (code === "backup.run_stopped" ? scheduled : continuous)?.reason;
-      expect(bell.startsWith(line), `${language}: ${line}`).toBe(true);
+      const reason = (code === "backup.run_stopped" ? scheduled : continuous)?.reason ?? "";
+      expect(bell.startsWith(line.toLowerCase()), `${language}: ${line}`).toBe(true);
       expect(line, language).not.toMatch(/[.:]$/);
-      for (const sentence of reason?.split(/(?<=\.) /) ?? [])
-        expect(bell.toLowerCase(), language).toContain(sentence.toLowerCase());
-      return reason != null;
+      expect(reason, language).toMatch(/^\p{Lu}.*\.$/u);
+      return !reason.split(/(?<=\.) /).every((said) => bell.includes(said.toLowerCase()));
     });
-    expect(reasons.join()).toBe(withReason);
+    expect(differs).toEqual(own);
   });
 
   it("names a place, an ended Cloud and unusable settings as the bell does", () => {

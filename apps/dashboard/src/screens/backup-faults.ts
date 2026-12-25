@@ -154,7 +154,7 @@ const STREAM_FAULTS: Readonly<Record<string, SaysStream>> = {
     return {
       badge: "stopped",
       line: t(`backup.fault.stream_stopped${spare}.first`),
-      reason: spare ? cause.trim() || null : fill("backup.fault.stream_stopped.reason", { cause }),
+      reason: fill(`backup.fault.stream_stopped${spare}.reason`, { cause }),
       action: canRetry ? "restart_copy" : null,
     };
   },
@@ -173,8 +173,12 @@ const STREAM_FAULTS: Readonly<Record<string, SaysStream>> = {
       ? bothHalves("stopped", "stream_settings_spare")
       : {
           badge: "stopped",
-          line: withoutStop(listed("bucket_copy_settings", reason)),
-          reason: null,
+          line: t("backup.fault.stream_settings.first"),
+          reason: t(
+            reason === "folder_in_use"
+              ? "backup.fault.stream_settings_folder.reason"
+              : "backup.fault.stream_settings.reason",
+          ),
           action: "change_location",
         },
   "backup.stream_bucket_unusable": (_params, spare) => ({
@@ -187,9 +191,10 @@ const STREAM_FAULTS: Readonly<Record<string, SaysStream>> = {
     line: fill(`backup.fault.stream_behind${spare}.first`, {
       minutes: String(minutes),
       seconds: String(seconds),
-      phase: listed("spare_copy_phase", phase),
     }),
-    reason: spare ? null : t("backup.fault.stream_behind.reason"),
+    reason: spare
+      ? `${listed("spare_copy_phase", phase).replace(/^./u, (first) => first.toUpperCase())}.`
+      : t("backup.fault.stream_behind.reason"),
     action: null,
   }),
 };
@@ -207,14 +212,6 @@ function bothHalves(
   };
 }
 
-/** Where a language says both halves in one sentence, the first line already holds the reason. */
-function withoutRepeat(fault: StreamFault): StreamFault {
-  const { line, reason } = fault;
-  const repeated =
-    reason !== null && line.toLowerCase().includes(withoutStop(reason).toLowerCase());
-  return repeated ? { ...fault, reason: null } : fault;
-}
-
 /** Neither running nor meant to be: a stopped or refused copy is a fault, not a missing copy. */
 function noContinuousCopy({ status }: StreamSettingsView): boolean {
   return status.state === "off" && (!("reason" in status) || status.reason === null);
@@ -225,12 +222,16 @@ function continuousRow(stream: StreamSettingsView, fault: StreamFault | undefine
   const time = "lastConfirmedUploadAt" in status ? (status.lastConfirmedUploadAt ?? null) : null;
   const row = { toSpare: status.toSpare === true, time, word: null, badge: null, reason: null };
   if (fault) return { ...row, badge: fault.badge, reason: fault.reason };
-  if (status.state === "opening" || waitsForFirstStart(stream))
+  if (status.state === "opening" || waitsForFirstStart(stream) || storesNothingYet(stream))
     return { ...row, time: null, word: "starting" };
   if (noContinuousCopy(stream))
     return { ...row, time: null, word: stream.configured ? "off" : "not_configured" };
   return { ...row, word: time === null ? "not_yet" : null };
 }
+
+/** The box forgets the last copy's time each time the copy starts, so none may mean months of them. */
+const storesNothingYet = ({ status }: StreamSettingsView) =>
+  "lagMs" in status && status.lastConfirmedUploadAt === null;
 
 function waitsForFirstStart({ status }: StreamSettingsView): boolean {
   return "reason" in status && status.reason === "first_start_pending";
@@ -285,7 +286,11 @@ function runStopped(alert: AlertView): { fault: Fault; reason: string } {
       }),
     };
   return {
-    fault: red(t("backup.fault.run_stopped.first"), "run_now"),
+    // Another backup would find the same files missing.
+    fault: red(
+      t("backup.fault.run_stopped.first"),
+      errorCode === "recovery.state_incomplete" ? null : "run_now",
+    ),
     reason: fill("backup.fault.run_stopped.reason", { cause: listed("backup_stop", errorCode) }),
   };
 }
@@ -353,7 +358,7 @@ function packFaults(pack: RecoveryPackStatus, row: PackRow): Fault[] {
   const says = (key: StringKey, action: BackupAction) => amber(withoutStop(t(key)), action);
   return [
     ...when(pack.masterKey === null, says("backup.fault.no_master_key.first", "make_master_key")),
-    ...when(pack.backupsUseOlderKey, says("recovery_pack.older_key", "open_keys")),
+    ...when(pack.backupsUseOlderKey, says("backup.fault.older_key.first", "open_keys")),
     ...when(onOldMasterKey(pack), says("recovery_pack.backup_key_old_master_key", "open_keys")),
     ...when(pack.latest === null, says("backup.fault.pack_none.first", "print_pack")),
     ...when(row.badge, says("backup.fault.pack_old.first", "print_pack")),
@@ -400,7 +405,7 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
   const streamFaults = Object.entries(STREAM_FAULTS).flatMap(([code, says]) =>
     ongoing
       .filter((alert) => alert.code === code)
-      .map((alert) => withoutRepeat(says(alert.params, spareOf(alert), canRetry))),
+      .map((alert) => says(alert.params, spareOf(alert), canRetry)),
   );
   const stoppedAlert = ongoing.find(({ code }) => code === "backup.run_stopped");
   const stopped = stoppedAlert && runStopped(stoppedAlert);
@@ -504,7 +509,7 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
   };
 }
 
-/** With scheduled backups off: never set up, switched off, or a continuous copy still empty. */
+/** With scheduled backups off: never set up, switched off, or a continuous copy still starting. */
 function noCopies(
   status: BackupStatusView,
   stream: StreamSettingsView,
@@ -514,8 +519,11 @@ function noCopies(
 ): Fault[] {
   if (places.length > 0) return [];
   if (!noContinuous) {
-    const empty = "lagMs" in stream.status && stream.status.lastConfirmedUploadAt === null;
-    return empty ? [amber(t("backup.fault.none_yet.first"), null)] : [];
+    const spare = stream.status.toSpare ? "_spare" : "";
+    return when(
+      storesNothingYet(stream),
+      amber(t(`backup.fault.stream_starting${spare}.first`), null),
+    );
   }
   const neverSetUp = !status.storedDisabled && !stream.configured && !waiting;
   return [
