@@ -11,20 +11,21 @@ export function documentsOf(tx: Transaction, visits: readonly string[]) {
   // `cross join` is meant: SQLite then starts from these visits and not from every sale by date.
   return tx.all<{
     visit: string;
+    saleId: string | null;
     code: string | null;
     number: number;
     name: string | null;
     tax: string | null;
     email: string | null;
   }>(sql`${scopeRelation(sql`(${salesOfVisits(idSet(visits))})`)}
-    select coalesce(so.order_id, g.source_sale_id) as visit, sr.code, s.invoice_number as number,
+    select coalesce(so.order_id, g.source_sale_id) as visit, s.id as "saleId", sr.code, s.invoice_number as number,
       s.counterparty_legal_name as name, s.counterparty_tax_id as tax, d.recipient as email,
       s.issued_at as at, s.rowid as place
     from invoice_scope g cross join sales s on s.id = g.sale_id
       join invoice_series sr on sr.id = s.series_id
       left join scope_orders so on so.sale_id = g.sale_id
       left join invoice_deliveries d on d.sale_id = g.sale_id
-    union select working_order_id, null, null, null, null, receipt_email, null, null
+    union select working_order_id, null, null, null, null, null, receipt_email, null, null
       from bill_payments where working_order_id in ${idSet(visits)}
     order by at desc, place desc, email`);
 }
@@ -43,9 +44,19 @@ function holds(value: string, piece: string): boolean {
   );
 }
 
-/** The one of `known` a visit's row is for: whoever was typed, else the first. The row shows the
- * name with, under it, the visit's number that was typed, else the person's own detail. A detail
- * with no name stands in the name's place. */
+/** The name a row shows with, under it, the visit's number that was typed, else the person's own
+ * detail. A detail with no name stands in the name's place. */
+function rowFor(
+  known: readonly KnownPerson[],
+  person: KnownPerson | undefined,
+  number: string | undefined,
+): KnownPerson {
+  const name = person?.name ?? known.find((other) => other.name !== null)?.name;
+  const detail = number ?? person?.detail ?? null;
+  return name ? { name, detail } : { name: detail, detail: null };
+}
+
+/** The one of `known` a visit's row is for: whoever was typed, else the first. */
 export function chosenCustomer<P extends KnownPerson>(
   known: readonly P[],
   numbers: readonly string[],
@@ -75,7 +86,25 @@ export function chosenCustomer<P extends KnownPerson>(
     numberThat(
       (each, piece) => foldForSearch(each) === foldForSearch(piece) || figure(each) === piece,
     ) ?? numberThat((each, piece) => /^\d{2,}$/.test(piece) && figure(each).startsWith(piece));
-  const name = person?.name ?? known.find((other) => other.name !== null)?.name;
-  const detail = number ?? person?.detail ?? null;
-  return { person, customer: name ? { name, detail } : { name: detail, detail: null } };
+  return { person, customer: rowFor(known, person, number) };
+}
+
+/** Whom a row that showed `shown` is for, `nobody` when it showed no more than a number, or
+ * undefined when no row of this visit shows that. A detail says who it is, whatever the name; under
+ * a number the name does, and of two people with that name it is the first, as in
+ * {@link chosenCustomer}. */
+export function personShown<P extends KnownPerson>(
+  known: readonly P[],
+  numbers: readonly string[],
+  shown: KnownPerson,
+): P | "nobody" | undefined {
+  const same = (row: KnownPerson) => row.name === shown.name && row.detail === shown.detail;
+  const byDetail = known.find((person) => same(rowFor(known, person, undefined)));
+  if (byDetail) return byDetail;
+  if (shown.name === null) return shown.detail === null ? "nobody" : undefined;
+  const number = numbers.find((each) => each === (shown.detail ?? shown.name));
+  if (number === undefined) return undefined;
+  const named = known.find(({ name }) => name === shown.name);
+  if (shown.detail !== null) return named;
+  return known.every(({ name }) => name === null) ? "nobody" : undefined;
 }

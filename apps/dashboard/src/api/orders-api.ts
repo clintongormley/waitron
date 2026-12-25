@@ -113,6 +113,13 @@ export interface OrderInvoiceReferenceDto {
   issueDay: string;
 }
 
+const LEFT_OUT = "x-waitron-left-out";
+/** What a copy leaves out as somebody else's: the first few, and how many there are. */
+export interface LeftOutDto {
+  details: string[];
+  count: number;
+}
+
 /** One visit the search for a customer found. */
 export interface FoundVisitDto {
   id: string;
@@ -319,10 +326,19 @@ export class OrdersApi extends ReportingApi {
   findCustomers(text: string, pages: number): Promise<FoundVisitsDto> {
     return this.#request("/management-api/customers/find", "POST", { text, pages });
   }
-  /** One ZIP with what `visits` hold about the person they are for. */
-  downloadCustomerCopy(visits: readonly FoundVisitDto[]): Promise<DownloadedFile> {
-    const body = { visitIds: visits.map(({ id }) => id) };
-    return this.#request("/management-api/customers/copy", "POST", body, { as: "file" });
+  /** One ZIP with what `visits` hold about the people their rows show. */
+  async downloadCustomerCopy(
+    visits: readonly FoundVisitDto[],
+  ): Promise<DownloadedFile & { leftOut: LeftOutDto | null }> {
+    const body = { visits: visits.map(({ id, customer }) => ({ id, ...customer })) };
+    const file = await this.#request<DownloadedFile>(
+      "/management-api/customers/copy",
+      "POST",
+      body,
+      { as: "file", headers: [LEFT_OUT] },
+    );
+    const told = file.headers![LEFT_OUT];
+    return { ...file, leftOut: told ? JSON.parse(decodeURIComponent(told)) : null };
   }
   listOrderStaff(): Promise<{ staff: { id: string; name: string | null }[] }> {
     return this.#request("/management-api/orders/staff", "GET");

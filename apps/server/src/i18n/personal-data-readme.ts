@@ -844,7 +844,7 @@ const catalanCustomerCopy: CustomerCopyReadmeWords = {
   covers:
     "Aquesta còpia només inclou les visites que el local ha seleccionat. No inclou les dades que el personal va escriure per a una factura en el mateix compte ni els registres d’impressió; demana-les al local.",
   leftOut:
-    "En alguna d’aquestes visites també consta una altra persona. Aquesta còpia no inclou les dades, els pagaments, els tiquets ni les factures que no consten com a teus.",
+    "En alguna d’aquestes visites també hi ha dades, pagaments, tiquets o factures que no consten com a teus. Aquesta còpia no els inclou.",
   origin:
     "El local va registrar aquestes dades en rebre la reserva o la comanda, cobrar o enviar el tiquet.",
   email:
@@ -864,7 +864,7 @@ export const CUSTOMER_COPY_README_WORDS: Record<OutputLanguage, CustomerCopyRead
     covers:
       "This copy covers only the visits the venue selected. It leaves out details staff typed for an invoice on the bill itself, and printer records; ask the venue for those.",
     leftOut:
-      "Some of these visits also name somebody else. This copy leaves out the details, payments, receipts and invoices that are not recorded as yours.",
+      "Some of these visits also hold details, payments, receipts or invoices that are not recorded as yours. This copy leaves them out.",
     origin:
       "The venue recorded these details when it took the booking or order, took the payment or sent the receipt.",
     email:
@@ -882,7 +882,7 @@ export const CUSTOMER_COPY_README_WORDS: Record<OutputLanguage, CustomerCopyRead
     covers:
       "Esta copia só inclúe as visitas que seleccionou o local. Non inclúe os datos que o persoal introduciu para unha factura na propia conta nin os rexistros de impresión. Pídellos ao local.",
     leftOut:
-      "Nalgunha destas visitas tamén consta outra persoa. Esta copia non inclúe os datos, os pagamentos, os tíckets nin as facturas que non constan como teus.",
+      "Nalgunha destas visitas tamén hai datos, pagamentos, tíckets ou facturas que non constan como teus. Esta copia non os inclúe.",
     origin:
       "O local rexistrou estes datos ao recibir a reserva ou o pedido, cobrar ou enviar o tícket.",
     email:
@@ -900,7 +900,7 @@ export const CUSTOMER_COPY_README_WORDS: Record<OutputLanguage, CustomerCopyRead
     covers:
       "Esta copia solo incluye las visitas que ha seleccionado el local. No incluye los datos que el personal escribió para una factura en la propia cuenta ni los registros de impresión; pídeselos al local.",
     leftOut:
-      "En alguna de estas visitas también consta otra persona. Esta copia no incluye los datos, los pagos, los recibos ni las facturas que no constan como tuyos.",
+      "En alguna de estas visitas también hay datos, pagos, recibos o facturas que no constan como tuyos. Esta copia no los incluye.",
     origin:
       "El local registró estos datos al recibir la reserva o el pedido, cobrar o enviar el recibo.",
     email:
@@ -920,7 +920,7 @@ export const CUSTOMER_COPY_README_WORDS: Record<OutputLanguage, CustomerCopyRead
     covers:
       "Esta còpia només inclou les visites que el local ha seleccionat. No inclou les dades que el personal va escriure per a una factura en el mateix compte ni els registres d’impressió; demana-les al local.",
     leftOut:
-      "En alguna d’estes visites també consta una altra persona. Esta còpia no inclou les dades, els pagaments, els tiquets ni les factures que no consten com a teus.",
+      "En alguna d’estes visites també hi ha dades, pagaments, tiquets o factures que no consten com a teus. Esta còpia no els inclou.",
     origin:
       "El local va registrar estes dades en rebre la reserva o la comanda, cobrar o enviar el tiquet.",
     email:

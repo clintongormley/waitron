@@ -907,7 +907,9 @@ describe("the Box status read and free-space deletion on a real full disk", () =
     const copy = await app.request("/management-api/customers/copy", {
       method: "POST",
       headers: { cookie: admin.cookie, "content-type": "application/json" },
-      body: JSON.stringify({ visitIds: [customerInvoiceId] }),
+      body: JSON.stringify({
+        visits: [{ id: customerInvoiceId, name: "Jordi Customer Ltd", detail: "12345678Z" }],
+      }),
     });
     expect(copy.status).toBe(200);
     expect(copy.headers.get("content-type")).toBe("application/zip");

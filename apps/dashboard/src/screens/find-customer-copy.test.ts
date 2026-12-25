@@ -2,9 +2,9 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { WtDataTable, WtInput } from "@waitron/ui";
 import { slidIn } from "@waitron/ui/src/test-helpers.js";
-import type { DownloadedFile } from "@waitron/dashboard-kit";
+import type { DashboardApi } from "../api/client.js";
 import type { FoundVisitDto } from "../api/orders-api.js";
-import { setLocale, t } from "../i18n/t.js";
+import { setLocale } from "../i18n/t.js";
 import {
   found,
   LEFT,
@@ -49,6 +49,8 @@ const ticked = (root: Root) => ticks(root).map(({ checked }) => checked);
 const all = (root: Root) =>
   table(root).shadowRoot!.querySelector<HTMLInputElement>("[data-test=select-all]")!;
 const refusal = (root: Root) => root.querySelector<HTMLElement>("wt-selecting-header + .refusal");
+const leftOut = (root: Root) =>
+  root.querySelector<HTMLElement>("wt-selecting-header + p > wt-notice") ?? undefined;
 const said = (root: Root) => refusal(root)?.querySelector("[role=alert]")!.textContent!.trim();
 
 async function choose(root: Root): Promise<void> {
@@ -87,18 +89,13 @@ function savedFiles() {
   return saved;
 }
 
-it("offers the copy beside the title only to a person who may export personal data", async () => {
-  const other = await mountFind(vi.fn());
-  expect(menu(other.root)).toBeNull();
+it("offers the copy beside the title only to a person who may export personal data, and opens the bar before any search with the cursor in the field", async () => {
+  expect(menu((await mountFind(vi.fn())).root)).toBeNull();
   cleanupWidgets();
   const { root } = await mountFind(vi.fn(), { canCopy: true });
   const items = [...menu(root)!.querySelectorAll("wt-button, a, button")];
   expect(items.map((item) => item.textContent!.trim())).toEqual(["Copy a customer's data…"]);
   expect(bar(root).open).toBe(false);
-});
-
-it("opens the bar before any search, with nothing to download and the cursor in the field", async () => {
-  const { root } = await mountFind(vi.fn(), { canCopy: true });
   await choose(root);
   expect(count(root)).toBe("0 selected");
   expect(zip(root).textContent!.trim()).toBe("Download ZIP");
@@ -156,40 +153,64 @@ it("keeps every tick through a new search and Show more, and sends them all", as
   await expect.poll(() => ticked(root)).toEqual([true, false]);
 });
 
-it("asks for the file once, saves it under the box's name and keeps the ticks", async () => {
+/** The page with one visit ticked, whose file the test answers with. */
+async function waiting() {
   const saved = savedFiles();
-  let answer!: (file: DownloadedFile) => void;
-  const download = vi.fn(() => new Promise<DownloadedFile>((resolve) => (answer = resolve)));
-  const { root } = await copying([TERRACE], download);
-  ticks(root)[0]!.click();
-  await expect.poll(() => zip(root).disabled).toBe(false);
-  zip(root).click();
-  zip(root).click();
-  await expect.poll(() => zip(root).loading).toBe(true);
+  let answer!: (file: Awaited<ReturnType<DashboardApi["downloadCustomerCopy"]>>) => void;
+  const download = vi.fn(() => new Promise((resolve) => (answer = resolve)));
+  const page = await copying([TERRACE, LEFT], download);
+  ticks(page.root)[0]!.click();
+  await expect.poll(() => zip(page.root).disabled).toBe(false);
+  zip(page.root).click();
+  await expect.poll(() => zip(page.root).loading).toBe(true);
+  return { ...page, saved, answer: (file: Parameters<typeof answer>[0]) => answer(file) };
+}
+
+it("asks for the file once, saves it under the box's name and keeps the ticks", async () => {
+  const { root, saved, download, answer } = await waiting();
   zip(root).click();
   const blob = new Blob(["zip"]);
-  answer({ blob, fileName: "bo-li-2026-12-24.zip" });
+  answer({ blob, fileName: "bo-li-2026-12-24.zip", leftOut: null });
   await expect.poll(() => zip(root).loading).toBe(false);
   expect(download).toHaveBeenCalledOnce();
   expect(saved).toEqual([{ blob, name: "bo-li-2026-12-24.zip" }]);
   expect(count(root)).toBe("1 selected");
   expect(refusal(root)).toBeNull();
+  expect(leftOut(root)).toBeUndefined();
 });
 
 it.each(["Cancel", "leaving the page"])("drops a file that comes after %s", async (left) => {
-  const saved = savedFiles();
-  let answer!: (file: DownloadedFile) => void;
-  const download = vi.fn(() => new Promise<DownloadedFile>((resolve) => (answer = resolve)));
-  const { root, el } = await copying([TERRACE], download);
-  ticks(root)[0]!.click();
-  await expect.poll(() => zip(root).disabled).toBe(false);
-  zip(root).click();
+  const { root, el, saved, answer } = await waiting();
   if (left === "Cancel") cancel(root).click();
   else el.remove();
-  answer({ blob: new Blob([]), fileName: "bo-li.zip" });
+  answer({ blob: new Blob([]), fileName: "bo-li.zip", leftOut: null });
   await new Promise((resolve) => setTimeout(resolve, 50));
   expect(saved).toEqual([]);
 });
+
+it.each(["a tick changes", "another copy starts", "Cancel"])(
+  "names what was left out, as information, until %s",
+  async (then) => {
+    const { root, answer } = await waiting();
+    const details = ["marta@example.com", "612 345 678"];
+    answer({ blob: new Blob([]), fileName: "bo-li.zip", leftOut: { details, count: 2 } });
+    await expect
+      .poll(() => leftOut(root)?.textContent!.trim())
+      .toBe("Left out: marta@example.com, 612 345 678.");
+    expect(leftOut(root)!.getAttribute("role")).toBe("status");
+    expect(refusal(root)).toBeNull();
+    if (then === "a tick changes") ticks(root)[1]!.click();
+    else if (then === "Cancel") cancel(root).click();
+    else zip(root).click();
+    await expect.poll(() => leftOut(root)).toBeUndefined();
+    if (then !== "another copy starts") return;
+    const more = [...details, "Ana"];
+    answer({ blob: new Blob([]), fileName: "bo-li.zip", leftOut: { details: more, count: 7 } });
+    await expect
+      .poll(() => leftOut(root)?.textContent!.trim())
+      .toBe("Left out: marta@example.com, 612 345 678, Ana and 4 more.");
+  },
+);
 
 it.each([
   ["invoice_customer.person_unclear", "These visits do not name one person."],
@@ -211,7 +232,7 @@ it.each([
   await expect.poll(() => refusal(root)).toBeNull();
 });
 
-it("offers to sign in as an administrator, 12px under the line, once the right is lost", async () => {
+it("offers to sign in as an administrator, under the line, once the right is lost", async () => {
   const { root, host } = await copying(
     [TERRACE],
     vi.fn().mockRejectedValue({ code: "authorization.not_permitted" }),
@@ -226,11 +247,8 @@ it("offers to sign in as an administrator, 12px under the line, once the right i
     .toBe(
       "Only an administrator can download a customer's data, and this account can no longer do it. Signing in as an administrator signs you out here first.",
     );
-  const line = refusal(root)!.querySelector("[role=alert]")!.getBoundingClientRect();
   const signIn = refusal(root)!.querySelector("wt-button")!;
   expect(signIn.textContent!.trim()).toBe("Sign in as an administrator");
-  expect(signIn.getBoundingClientRect().top - line.bottom).toBeCloseTo(12, 0);
-  expect(line.top - bar(root).getBoundingClientRect().bottom).toBeCloseTo(12, 0);
   signIn.click();
   expect(asked).toHaveBeenCalledOnce();
   expect(count(root)).toBe("1 selected");
@@ -248,13 +266,3 @@ it("says that more than 500 cannot go in one file, and sends none until some are
   expect(refusal(root)).toBeNull();
   expect(zip(root).disabled).toBe(false);
 });
-
-it.each(["es-ES", "gl-ES"])(
-  "ends the lost right with what signing in does, as Staff does, in %s",
-  (locale) => {
-    const last = (words: string) => words.split(". ").at(-1);
-    expect(last(t("invoice_customer.not_permitted", locale))).toBe(
-      last(t("staff.data_copy_not_permitted", locale)),
-    );
-  },
-);

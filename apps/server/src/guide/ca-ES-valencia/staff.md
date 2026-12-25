@@ -227,11 +227,19 @@ El ZIP conté:
 - Una còpia en PDF de cada factura completa i de cada tiquet que se li va enviar per correu.
 - `README.txt`, en l’idioma del local, que explica els fitxers al client.
 
-Un fitxer que no tindria res no s’inclou. Si en una visita també consta una altra persona, per
-exemple algú que va pagar una part del compte, la còpia no n’inclou les dades, els pagaments, els
-tiquets ni les factures. Si en cap de les visites marcades no consta una sola persona, Waitron no pot
-saber de qui és la còpia i no la crea. Tampoc no s’hi inclouen les visites que no has marcat, les
-dades escrites per a una factura en el mateix compte ni els registres d’impressió.
+Un fitxer que no tindria res no s’inclou. La còpia és de la persona que mostra cada fila marcada: el
+telèfon, el correu o el NIF davall del nom diu qui és, o el nom si no n’hi ha cap. La resta del que
+consta en una visita, com ara un altre correu o el pagament d’algú que va compartir el compte, no
+s’inclou, encara que el nom siga el mateix. Dos dades compten com d’una sola persona només quan els
+registres les unixen: un NIF i l’adreça on es va enviar per primera vegada la seua factura, o una
+reserva i els tiquets dels seus propis pagaments. Si cap fila marcada no identifica ningú, Waitron no
+crea la còpia.
+
+Després de la descàrrega, una línia davall de la barra indica el que ha quedat fora, per exemple
+«Sense incloure: marta@example.com, 612 345 678.». Indica els tres primers i compta la resta.
+`README.txt` només diu al client que alguna cosa ha quedat fora, no què. Tampoc no s’hi inclouen les
+visites que no has marcat, les dades escrites per a una factura en el mateix compte ni els registres
+d’impressió, i la línia no els menciona.
 
 Els encarregats no veuen esta acció. Waitron no guarda cap llista d’estes sol·licituds, així que
 anota la sol·licitud i la teua resposta als registres propis del local. Per al termini d’un mes per a

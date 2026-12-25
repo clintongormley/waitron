@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { invoiceDeliveries, withTransaction, type Database } from "@waitron/db";
@@ -9,6 +9,7 @@ import { eq } from "drizzle-orm";
 import {
   INVOICE_CUSTOMER_FILE,
   buildInvoiceCustomerFiles,
+  readInvoiceCustomerSales,
   type InvoiceCustomerFilesDeps,
 } from "./invoice-customer-data.js";
 import {
@@ -82,6 +83,33 @@ function backendWithout(unfiled: (saleId: string) => boolean): FiscalBackend {
     },
   });
 }
+
+describe("readInvoiceCustomerSales", () => {
+  const read = (ids: string[], chunk?: number) =>
+    suite.db.withWriteLock(() => readInvoiceCustomerSales(suite.db, ids, chunk));
+
+  it("reads the oldest first, a sale without a customer with empty customer fields", async () => {
+    const { j1, j2, s1 } = fixture.sales;
+    const found = await read([s1, j2, j1]);
+    expect(found.map(({ saleId }) => saleId)).toEqual([j1, j2, s1]);
+    expect(found[2]).toMatchObject({ name: "", taxId: "", countryCode: "", address: "" });
+  });
+
+  it("reads the ids by key in chunks, at most 500 a statement by default", async () => {
+    const { j1, j2, j3 } = fixture.sales;
+    const { session } = suite.db as unknown as {
+      session: { prepareQuery(query: { sql: string }): unknown };
+    };
+    const prepared = vi.spyOn(session, "prepareQuery");
+    const bound = () =>
+      prepared.mock.calls.splice(0).map(([{ sql }]) => (sql.match(/\?/g) ?? []).length);
+    await read([j1, j2, j3], 2);
+    expect(bound()).toEqual([2, 1]);
+    await read(Array.from({ length: 501 }, () => j1));
+    expect(bound()).toEqual([500, 1]);
+    prepared.mockRestore();
+  });
+});
 
 describe("buildInvoiceCustomerFiles", () => {
   it("writes Jordi's invoices.json exactly, emails only, in decision 8's key order", async () => {

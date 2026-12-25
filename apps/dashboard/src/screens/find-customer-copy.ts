@@ -2,12 +2,13 @@ import { css, html, nothing, type ReactiveController, type ReactiveControllerHos
 import { formMessage, saveFile } from "@waitron/ui";
 import type { WtRowActions } from "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-notice.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-selecting-header.js";
 import type { DashboardApi } from "../api/client.js";
-import type { FoundVisitDto } from "../api/orders-api.js";
+import type { FoundVisitDto, LeftOutDto } from "../api/orders-api.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
-import { t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 import { countOf } from "../widgets/count-text.js";
 
 /** What the box takes in one request. */
@@ -34,12 +35,17 @@ export class CustomerCopy implements ReactiveController {
       margin-block-end: var(--wt-space-3);
       --wt-form-message-margin: 0;
     }
+    .left-out {
+      margin-block: 0 var(--wt-space-3);
+      overflow-wrap: anywhere;
+    }
   `;
 
   selecting = false;
   #ticked = new Map<string, FoundVisitDto>();
   #downloading = false;
   #refused?: string;
+  #leftOut: LeftOutDto | null = null;
   /** Raised by whatever makes a file on its way unwanted. */
   #run = 0;
 
@@ -62,14 +68,19 @@ export class CustomerCopy implements ReactiveController {
   tick(selected: readonly string[], found: readonly FoundVisitDto[]): void {
     const rows = new Map([...found.map((row) => [row.id, row] as const), ...this.#ticked]);
     this.#ticked = new Map(selected.map((id) => [id, rows.get(id)!]));
-    this.#refused = undefined;
+    this.#clear();
     this.host.requestUpdate();
+  }
+
+  #clear(): void {
+    this.#refused = undefined;
+    this.#leftOut = null;
   }
 
   #stop(): void {
     this.#run += 1;
     this.#downloading = false;
-    this.#refused = undefined;
+    this.#clear();
     this.#ticked = new Map();
     this.selecting = false;
     this.host.requestUpdate();
@@ -92,12 +103,13 @@ export class CustomerCopy implements ReactiveController {
     if (this.#downloading) return;
     const run = ++this.#run;
     this.#downloading = true;
-    this.#refused = undefined;
+    this.#clear();
     this.host.requestUpdate();
     try {
       const file = await this.api().downloadCustomerCopy([...this.#ticked.values()]);
       if (run !== this.#run) return;
       saveFile(file.blob, file.fileName ?? "customer-data.zip");
+      this.#leftOut = file.leftOut;
     } catch (error) {
       if (run !== this.#run) return;
       this.#refused = codeOf(error);
@@ -134,7 +146,20 @@ export class CustomerCopy implements ReactiveController {
         @wt-selecting-cancel=${() => void this.#cancel()}
         @wt-selecting-action=${() => void this.#download()}
       ></wt-selecting-header
-      >${this.#refusal()}`;
+      >${this.#refusal()}${this.#leftOutNotice()}`;
+  }
+
+  #leftOutNotice() {
+    if (this.#leftOut === null) return nothing;
+    const { details, count } = this.#leftOut;
+    const more = count - details.length;
+    const words = [
+      details.join(", "),
+      ...(more > 0 ? [fill("business_day.conflicts_more", { count: String(more) })] : []),
+    ].join(" ");
+    return html`<p class="left-out">
+      <wt-notice duration="0">${fill("find.copy_left_out", { details: words })}</wt-notice>
+    </p>`;
   }
 
   #refusal() {

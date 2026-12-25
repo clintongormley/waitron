@@ -148,6 +148,7 @@ export const catalanOrders = {
   "find.copy_data": "Copia les dades d’un client…",
   "find.download_zip": "Descarrega el ZIP",
   "find.copy_too_many": "Es poden copiar com a màxim 500 visites alhora.",
+  "find.copy_left_out": "Sense incloure: {details}.",
   "orders.status": "Estat",
   "orders.status.all": "Tots",
   "orders.status.open": "Obert",

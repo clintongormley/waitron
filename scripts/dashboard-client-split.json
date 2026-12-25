@@ -129,7 +129,6 @@
           "ReportingApi"
         ],
         "apps/dashboard/src/api/orders-api.ts": [
-          "InvoiceCustomerSearchDto",
           "AllergenDeclaration",
           "ORDER_STATUS_FILTERS",
           "OrderStatusFilter",
@@ -527,8 +526,6 @@
             "getOverdueOrders"
           ],
           "OrdersApi": [
-            "findInvoiceCustomer",
-            "downloadInvoiceCustomerData",
             "listOrdersPage",
             "listOrderStaff",
             "getOrder",

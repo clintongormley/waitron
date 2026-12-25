@@ -2698,17 +2698,22 @@ it("downloads the ticked visits' copy with the box's file name, and no visit in 
       headers: {
         "content-type": "application/zip",
         "content-disposition": 'attachment; filename="bo-li-2026-12-24.zip"',
+        "x-waitron-left-out": encodeURIComponent('{"details":["Zoë"],"count":1}'),
       },
     }),
   );
-  const visits = [{ id: "o1" }, { id: "b1" }] as FoundVisitDto[];
+  const customer = { name: "Bo Li", detail: "612 345 678" };
+  const visits = [{ id: "o1", customer, coming: true }] as FoundVisitDto[];
 
   const out = await new DashboardApi("", fetchImpl).downloadCustomerCopy(visits);
 
-  expect(out.fileName).toBe("bo-li-2026-12-24.zip");
+  expect(out).toMatchObject({
+    fileName: "bo-li-2026-12-24.zip",
+    leftOut: { details: ["Zoë"], count: 1 },
+  });
   expect([...new Uint8Array(await out.blob.arrayBuffer())]).toEqual([0x50, 0x4b, 0x05, 0x06]);
   expect(callsOf(fetchImpl)).toEqual([
-    ["/management-api/customers/copy", "POST", { visitIds: ["o1", "b1"] }],
+    ["/management-api/customers/copy", "POST", { visits: [{ id: "o1", ...customer }] }],
   ]);
 });
 

@@ -548,7 +548,7 @@ What each file holds
 - invoices/: a copy of each of those invoices as a PDF, marked as a copy.
 ${MACHINE}
 This copy covers only the visits the venue selected. It leaves out details staff typed for an invoice on the bill itself, and printer records; ask the venue for those.
-Some of these visits also name somebody else. This copy leaves out the details, payments, receipts and invoices that are not recorded as yours.
+Some of these visits also hold details, payments, receipts or invoices that are not recorded as yours. This copy leaves them out.
 
 Where it came from
 The venue recorded these details when it took the booking or order, took the payment or sent the receipt.
@@ -569,19 +569,30 @@ ${ASK}
 `);
   });
 
-  it("leaves out the tax-record and email lines when no invoice has either", () => {
+  it("leaves out the lines for what the copy does not hold", () => {
     for (const language of ["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES"] as const) {
       const w = PERSONAL_DATA_README_WORDS[language];
       const lines = customerCopyReadme({
         ...jordi,
         language,
+        files: ["customer.json"],
+        anyStaffNotes: false,
         anyTaxRecord: false,
         anyEmail: false,
+        leftOut: false,
       }).split("\n");
       const sentTo = lines.indexOf(w.sentToHeading);
       expect(lines.slice(sentTo, sentTo + 3)).toEqual([w.sentToHeading, `- ${w.backup}`, ""]);
-      expect(lines).not.toContain(`- ${INVOICE_CUSTOMER_README_WORDS[language].taxRecord}`);
-      expect(lines).not.toContain(`- ${CUSTOMER_COPY_README_WORDS[language].email}`);
+      const own = CUSTOMER_COPY_README_WORDS[language];
+      expect(lines.slice(3, 7)).toEqual([
+        w.filesHeading,
+        `- customer.json: ${own.details}`,
+        w.machineReadable,
+        own.covers,
+      ]);
+      const invoice = INVOICE_CUSTOMER_README_WORDS[language];
+      for (const line of [own.leftOut, invoice.origin, `- ${invoice.kept}`, `- ${own.keptEmail}`])
+        expect(lines).not.toContain(line);
     }
   });
 

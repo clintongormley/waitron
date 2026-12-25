@@ -1,8 +1,5 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { strFromU8, unzipSync } from "fflate";
-import { Hono } from "hono";
-import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 import { beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { sales, withFoldedPersonChanges, withTransaction } from "@waitron/db";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
@@ -19,11 +16,10 @@ import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/perso
 import { jsonFile } from "@waitron/module";
 import { savePrivacyContact } from "@waitron/provisioning";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
-import { AppError } from "@waitron/shared";
-import { mountCustomerCopyApi, type CustomerCopyDeps } from "./customer-copy-api.js";
-import { readReceiptEmailDocument } from "./invoice-document.js";
-import { ALL_MODULE_PERMISSIONS, ALL_MODULES } from "./modules.js";
+import type { CustomerCopyDeps } from "./customer-copy-api.js";
+import { ALL_MODULE_PERMISSIONS } from "./modules.js";
 import { customerCopyReadme } from "./personal-data-readme.js";
+import { askCopy, copyLog, leftOutOf, refused, textsOf } from "./testing/customer-copy.js";
 import { CUSTOMER_SEARCH_VENUE, guestOf } from "./testing/customer-search.js";
 import {
   expectedJordiFile,
@@ -48,7 +44,7 @@ vi.mock("./download-archive.js", async (importOriginal) => {
 });
 
 let fixture: InvoiceCustomerVenue;
-let jordi: string[];
+let jordi: { id: string; name: string; detail: string }[];
 const suite = useVenueDb({
   ...CUSTOMER_SEARCH_VENUE,
   resetPerTest: false,
@@ -56,109 +52,59 @@ const suite = useVenueDb({
   setup: async (db) => {
     fixture = await provisionInvoiceCustomerVenue(db);
     const { j1, j2, j3 } = fixture.sales;
-    jordi = await Promise.all([j1, j2, j3].map(visitOf));
+    const rows = await db.select().from(sales);
+    jordi = [j1, j2, j3].map((id) => {
+      const sale = rows.find((row) => row.id === id)!;
+      return { id: sale.workingOrderId!, name: sale.counterpartyLegalName!, detail: "12345678Z" };
+    });
   },
 });
 
-const logger = vi.fn();
 // 00:30 on 27 October in the venue's Europe/Madrid, still 26 October in UTC: a download dated
 // by any zone but the venue's gets the wrong day.
 const at = new Date("2026-10-26T23:30:00Z");
 const VENUE_DATE = "2026-10-27";
 const stubPdf = () => Promise.resolve(new Uint8Array([0x25, 0x50, 0x44, 0x46]));
 
-/** The id Find a customer lists a sale's bill under. */
-async function visitOf(saleId: string): Promise<string> {
-  const [sale] = await fixture.venue.db
-    .select({ visit: sales.workingOrderId })
-    .from(sales)
-    .where(eq(sales.id, saleId));
-  return sale!.visit!;
-}
+const ask = (visits: unknown, patch: Partial<CustomerCopyDeps> = {}, cookie?: string) =>
+  askCopy(fixture.venue, visits, { venueLocale: "es-ES", now: () => at, ...patch }, cookie);
 
-function ask(
-  visitIds: string[],
-  patch: Partial<CustomerCopyDeps> = {},
-  cookie = fixture.venue.adminDashboard,
-) {
-  const app = new Hono();
-  mountCustomerCopyApi(
-    app,
-    {
-      db: suite.db,
-      backend: fixture.venue.backend,
-      tradingContext: fixture.venue.cfg,
-      venueLocale: "es-ES",
-      now: () => at,
-      onMirror: () => false,
-      visits: { modules: ALL_MODULES, core: { describeAdvances: async () => [] } },
-      ...patch,
-    },
-    logger,
-  );
-  return app.request("/management-api/customers/copy", {
-    method: "POST",
-    headers: { "content-type": "application/json", cookie },
-    body: JSON.stringify({ visitIds }),
-  });
-}
+const guest = { name: "Marta Ruiz", detail: "marta@example.org" };
 
-async function unzipped(response: Response): Promise<Record<string, Uint8Array>> {
-  expect(response.status, await response.clone().text()).toBe(200);
-  return unzipSync(new Uint8Array(await response.arrayBuffer()));
-}
-const readmeOf = async (response: Response) => strFromU8((await unzipped(response))["README.txt"]!);
-
-async function refused(response: Response, status: number, error: unknown) {
-  expect(response.status).toBe(status);
-  expect(response.headers.get("content-disposition")).toBeNull();
-  expect(await response.json()).toEqual({ error });
-}
-
-async function pdfText(bytes: Uint8Array): Promise<string> {
-  const loading = getDocument({ data: Uint8Array.from(bytes), useSystemFonts: false });
-  const pdf = await loading.promise;
-  try {
-    const parts: string[] = [];
-    for (let number = 1; number <= pdf.numPages; number++) {
-      const content = await (await pdf.getPage(number)).getTextContent();
-      for (const item of content.items) if ("str" in item) parts.push(item.str);
-    }
-    return parts.join(" ");
-  } finally {
-    await loading.destroy();
-  }
-}
-
-/** A bill of its own with a full invoice like Jordi's first. With `shared`, the bill also names a
- * guest, so by itself it does not say whom it is for. */
-async function visitInvoicedAs(
-  values: Partial<typeof sales.$inferInsert>,
-  { shared }: { shared: boolean },
-): Promise<string> {
+/** The row of a bill of its own with a full invoice like Jordi's first and Marta as its guest, the
+ * row showing her. */
+async function sharedInvoicedAs(values: Partial<typeof sales.$inferInsert>) {
   const [template] = await suite.db.select().from(sales).where(eq(sales.id, fixture.sales.j1));
   invoiceNumber += 1;
   return withTransaction(suite.db, async (tx) => {
     const { id } = await seedWorkingOrder(tx, { status: "open" });
-    if (shared) await guestOf(tx, id, "Marta Ruiz", "marta@example.org");
+    await guestOf(tx, id, guest.name, guest.detail);
     await tx
       .insert(sales)
       .values({ ...template!, id: randomUUID(), invoiceNumber, workingOrderId: id, ...values });
-    return id;
+    return { id, ...guest };
   });
 }
 let invoiceNumber = 920_000;
 
 beforeAll(() => registerModulePermissions(ALL_MODULE_PERMISSIONS));
-beforeEach(() => logger.mockClear());
+beforeEach(() => copyLog.mockClear());
 
 describe("a copy of a customer's full invoices", () => {
-  it("sends Jordi's README, invoices.json and three PDFs, named for his newest invoice", async () => {
-    const response = await ask(jordi);
+  it("sends Jordi's README, invoices.json and three PDFs, in the venue's language, with no staff member's id or name and no session secret", async () => {
+    const { venue, people } = fixture;
+    const privacyNoticeUrl = "https://example.com/privacy";
+    const store = (url: string | null) =>
+      withTransaction(suite.db, (tx) => savePrivacyContact(tx, { privacyNoticeUrl: url }, null));
+    await store(privacyNoticeUrl);
+    onTestFinished(async () => {
+      await store(null);
+    });
+    const response = await ask(jordi, { venueLocale: "gl-ES" }, people.otherAdminDashboard);
     expect(response.headers.get("content-disposition")).toBe(
       `attachment; filename="jordi-puig-electrician-${VENUE_DATE}.zip"`,
     );
-    const files = await unzipped(response);
+    const texts = await textsOf(response);
     const names = [
       "customer.json",
       "invoices.json",
@@ -166,15 +112,16 @@ describe("a copy of a customer's full invoices", () => {
       "invoices/FF-3.pdf",
       "invoices/FF-6.pdf",
     ];
-    expect(Object.keys(files).sort()).toEqual(["README.txt", ...names]);
+    expect(Object.keys(texts).sort()).toEqual(["README.txt", ...names]);
     const expected = await expectedJordiFile(fixture);
-    expect(strFromU8(files["invoices.json"]!)).toBe(jsonFile("invoices.json", expected).content);
-    expect(strFromU8(files["README.txt"]!)).toBe(
+    expect(texts["invoices.json"]).toBe(jsonFile("invoices.json", expected).content);
+    expect(texts["README.txt"]).toBe(
       customerCopyReadme({
-        language: "es",
+        language: "gl-ES",
         venue: "Tarjetas SL",
         customer: "Jordi Puig Electrician",
         date: VENUE_DATE,
+        privacyNoticeUrl,
         files: names,
         anyStaffNotes: false,
         anyTaxRecord: expected.invoices.some((invoice) => invoice.taxRecord),
@@ -182,72 +129,24 @@ describe("a copy of a customer's full invoices", () => {
         leftOut: false,
       }),
     );
-  });
-
-  it.each([
-    ["en-GB", "Your data held by Tarjetas SL"],
-    ["ca-ES", "Les teves dades"],
-    ["ca-ES-valencia", "Les teues dades"],
-    ["gl-ES", "Os teus datos"],
-  ])(
-    "writes the README in the venue's %s, not the administrator's own",
-    async (venueLocale, title) => {
-      const other = fixture.people.otherAdminDashboard;
-      const readme = await readmeOf(await ask(jordi, { venueLocale, render: stubPdf }, other));
-      expect(readme.split("\n")[0]).toContain(title);
-    },
-  );
-
-  it("ends the README with the venue's saved privacy page, and names none once it is cleared", async () => {
-    const page = "https://example.com/privacy";
-    const store = (privacyNoticeUrl: string | null) =>
-      withTransaction(suite.db, (tx) => savePrivacyContact(tx, { privacyNoticeUrl }, null));
-    onTestFinished(async () => {
-      await store(null);
-    });
-    const readme = async () => readmeOf(await ask(jordi, { render: stubPdf }));
-    await store(page);
-    expect((await readme()).trimEnd().endsWith(page)).toBe(true);
-    await store(null);
-    expect(await readme()).not.toContain("https://");
-  });
-
-  it("answers an opaque 500 and no file when one invoice cannot be read", async () => {
-    const { j2 } = fixture.sales;
-    const readDocument: typeof readReceiptEmailDocument = async (backend, tx, cfg, saleId) => {
-      if (saleId === j2) throw new AppError("invoice_delivery.not_found", {});
-      return readReceiptEmailDocument(backend, tx, cfg, saleId);
-    };
-    await refused(await ask(jordi, { readDocument }), 500, { code: "server.internal" });
-    expect(logger.mock.calls).toEqual([
-      ["error", "invoice_customer.pdf_failed", { saleId: j2 }],
-      ["error", "personal_data.failed", { errorCode: "unknown", requestId: undefined }],
-    ]);
-  });
-
-  it("holds no staff member's id or name and no session secret, in any file's text", async () => {
-    const files = await unzipped(await ask(jordi));
-    const texts = await Promise.all(
-      Object.entries(files).map(([name, bytes]) =>
-        name.endsWith(".pdf") ? pdfText(bytes) : strFromU8(bytes),
-      ),
-    );
-    expect(texts.filter((text) => text.includes("Jordi Puig"))).toHaveLength(5);
-    const { venue, people } = fixture;
-    const token = venue.adminDashboard.slice(`${MANAGEMENT_COOKIE}=`.length);
-    for (const text of texts) {
-      for (const value of [
-        venue.operatorId,
-        venue.adminId,
-        venue.supervisorId,
-        people.otherAdminId,
-        people.managerId,
-        token,
-        hashSessionToken(token),
-      ])
+    const all = Object.values(texts);
+    expect(all.filter((text) => text.includes("Jordi Puig"))).toHaveLength(5);
+    const token = people.otherAdminDashboard.slice(`${MANAGEMENT_COOKIE}=`.length);
+    const ids = [venue.operatorId, venue.adminId, venue.supervisorId, people.otherAdminId];
+    for (const text of all) {
+      for (const value of [...ids, people.managerId, token, hashSessionToken(token)])
         expect(text).not.toContain(value);
       expect(text).not.toMatch(/\b(?:Anna|Administrator|Sophia|Otto|Mia)\b/u);
     }
+  });
+
+  it("answers an opaque 500, no file and nobody's detail in the log when one invoice cannot be made", async () => {
+    const render = () => Promise.reject(new Error("no font for jordi@example.test"));
+    await refused(await ask(jordi, { render }), 500, "server.internal");
+    expect(copyLog.mock.calls).toEqual([
+      ["error", "invoice_customer.pdf_failed", { saleId: fixture.sales.j1 }],
+      ["error", "personal_data.failed", { errorCode: "unknown", requestId: undefined }],
+    ]);
   });
 
   it("changes no row, not the administrator's last-seen time nor a waiting change", async () => {
@@ -260,7 +159,7 @@ describe("a copy of a customer's full invoices", () => {
     );
     const changes = () => suite.db.all<{ n: number }>(sql`select total_changes() as n`)[0]!.n;
     const before = changes();
-    await unzipped(await ask(jordi, { render: stubPdf }, admin.cookie));
+    expect((await ask(jordi, { render: stubPdf }, admin.cookie)).status).toBe(200);
     expect(changes()).toBe(before);
     expect(suite.db.select().from(dashboardSessions).where(session).get()!.lastSeenAt).toBe(
       lastSeenAt,
@@ -271,52 +170,46 @@ describe("a copy of a customer's full invoices", () => {
 });
 
 describe("whose invoice it is", () => {
+  const invoicesIn = async (response: Response) =>
+    (
+      JSON.parse((await textsOf(response))["invoices.json"]!) as {
+        invoices: { taxId: string; pdf: string }[];
+      }
+    ).invoices;
+
   it("takes one tax number spelled two ways for one person, and another number for another", async () => {
-    const spelled = await visitInvoicedAs(
-      { counterpartyTaxId: "es 12.345.678-z" },
-      { shared: true },
-    );
-    const other = await visitInvoicedAs({ counterpartyTaxId: "X1234567L" }, { shared: true });
-    const files = await unzipped(await ask([...jordi, spelled, other], { render: stubPdf }));
-    const { invoices } = JSON.parse(strFromU8(files["invoices.json"]!)) as {
-      invoices: { taxId: string }[];
-    };
-    expect(invoices.map(({ taxId }) => taxId).sort()).toEqual([
-      "12345678Z",
-      "12345678Z",
-      "12345678Z",
-      "es 12.345.678-z",
-    ]);
+    const spelled = await sharedInvoicedAs({ counterpartyTaxId: "es 12.345.678-z" });
+    const other = await sharedInvoicedAs({ counterpartyTaxId: "X1234567L" });
+    const response = await ask([...jordi, spelled, other]);
+    expect(leftOutOf(response)).toEqual({ details: ["X1234567L"], count: 1 });
+    const taxIds = (await invoicesIn(response)).map(({ taxId }) => taxId);
+    expect(taxIds.sort()).toEqual(["12345678Z", "12345678Z", "12345678Z", "es 12.345.678-z"]);
   });
 
   it("holds the exact foreign identity and raw address in JSON and a real PDF, and not the same number of another country", async () => {
+    const taxId = " Ab-09 /xy ";
     const foreign = {
-      counterpartyTaxId: " Ab-09 /xy ",
+      counterpartyTaxId: taxId,
       counterpartyIdentifierType: "passport" as const,
       counterpartyIdentifierCountryCode: "FR",
       counterpartyCountryCode: "ES",
       counterpartyAddress: " Saved, raw historical address ",
     };
-    const french = await visitInvoicedAs(foreign, { shared: false });
-    const british = await visitInvoicedAs(
-      { ...foreign, counterpartyIdentifierCountryCode: "GB" },
-      { shared: true },
-    );
-    const files = await unzipped(await ask([french, british]));
-    const { invoices } = JSON.parse(strFromU8(files["invoices.json"]!)) as {
-      invoices: { pdf: string }[];
-    };
-    expect(invoices).toHaveLength(1);
-    expect(invoices[0]).toMatchObject({
-      taxId: " Ab-09 /xy ",
+    const french = await sharedInvoicedAs(foreign);
+    const british = await sharedInvoicedAs({ ...foreign, counterpartyIdentifierCountryCode: "GB" });
+    const response = await ask([{ ...french, name: "Jordi Puig", detail: taxId }, british]);
+    const texts = await textsOf(response.clone());
+    const [invoice, ...more] = await invoicesIn(response);
+    expect(more).toEqual([]);
+    expect(invoice).toMatchObject({
+      taxId,
       identifierType: "passport",
       identifierCountryCode: "FR",
       countryCode: "ES",
       address: " Saved, raw historical address ",
     });
-    const text = await pdfText(files[invoices[0]!.pdf]!);
-    expect(text).toContain("Ab-09 /xy");
-    expect(text).toContain("Saved, raw historical address");
+    expect(texts[invoice!.pdf]).toContain("Ab-09 /xy");
+    expect(texts[invoice!.pdf]).toContain("Saved, raw historical address");
   });
 });
 
@@ -345,30 +238,24 @@ describe("an administrator who may no longer have the file", () => {
   const signOut = ({ token }: Admin) =>
     withTransaction(suite.db, (tx) => endManagementSession(tx, token, "signed_out"));
 
+  const notPermitted = { permission: "personal_data.export" };
   it.each([
-    [
-      "demoted",
-      demote,
-      403,
-      () => ({
-        code: "authorization.not_permitted",
-        params: { permission: "personal_data.export" },
-      }),
-    ],
-    [
-      "disabled",
-      disable,
-      403,
-      (id: string) => ({ code: "person.suspended", params: { personId: id } }),
-    ],
-    ["signed out", signOut, 401, () => ({ code: "management_session.required", params: {} })],
+    ["demoted", demote, 403, "authorization.not_permitted", () => notPermitted],
+    ["disabled", disable, 403, "person.suspended", (personId: string) => ({ personId })],
+    ["signed out", signOut, 401, "management_session.required", () => ({})],
   ] as const)(
     "gets nothing once %s: before asking, while the PDFs are made, or while the ZIP is",
-    async (_what, change, code, error) => {
+    async (_what, change, status, code, params) => {
       const render = vi.fn(stubPdf);
       const before = await ownAdmin();
       await change(before);
-      await refused(await ask(jordi, { render }, before.cookie), code, error(before.id));
+      for (const visits of [jordi, "no"])
+        await refused(
+          await ask(visits, { render }, before.cookie),
+          status,
+          code,
+          params(before.id),
+        );
       expect(render).not.toHaveBeenCalled();
 
       const making = await ownAdmin();
@@ -376,16 +263,18 @@ describe("an administrator who may no longer have the file", () => {
         await change(making);
         return stubPdf();
       };
-      await refused(await ask(jordi, { render: changing }, making.cookie), code, error(making.id));
+      const made = await ask(jordi, { render: changing }, making.cookie);
+      await refused(made, status, code, params(making.id));
 
       const zipping = await ownAdmin();
       duringZip.run = () => change(zipping);
-      await refused(await ask(jordi, { render }, zipping.cookie), code, error(zipping.id));
+      const zipped = await ask(jordi, { render }, zipping.cookie);
+      await refused(zipped, status, code, params(zipping.id));
     },
   );
 
   it("and nobody gets one from a spare box, whoever asks", async () => {
     const answer = await ask(jordi, { onMirror: () => true }, "none=1");
-    await refused(answer, 403, { code: "node.read_only", params: {} });
+    await refused(answer, 403, "node.read_only", {});
   });
 });

@@ -119,7 +119,9 @@ O ZIP contén:
 - Unha copia en PDF de cada factura completa e de cada tícket que se lle enviou por correo.
 - `README.txt`, no idioma do local, que explica os ficheiros ao cliente.
 
-Un ficheiro que non tería nada non se inclúe. Se nunha visita tamén consta outra persoa, por exemplo alguén que pagou unha parte da conta, a copia non inclúe os seus datos, pagamentos, tíckets nin facturas. Se en ningunha das visitas marcadas consta unha soa persoa, Waitron non pode saber de quen é a copia e non a crea. Tampouco se inclúen as visitas que non marcaches, os datos escritos para unha factura na propia conta nin os rexistros de impresión.
+Un ficheiro que non tería nada non se inclúe. A copia é da persoa que amosa cada fila marcada: o teléfono, o correo ou o NIF baixo o nome di quen é, ou o nome se non hai ningún. O demais que conste nunha visita, como outro correo ou o pagamento de alguén que compartiu a conta, non se inclúe, aínda que o nome sexa o mesmo. Dous datos contan como dunha soa persoa só cando os rexistros os unen: un NIF e o enderezo ao que se enviou por primeira vez a súa factura, ou unha reserva e os tíckets dos seus propios pagamentos. Se ningunha fila marcada identifica a ninguén, Waitron non crea a copia.
+
+Despois da descarga, unha liña baixo a barra indica o que quedou fóra, por exemplo «Sen incluír: marta@example.com, 612 345 678.». Indica os tres primeiros e conta o resto. `README.txt` só lle di ao cliente que algo quedou fóra, non que. Tampouco se inclúen as visitas que non marcaches, os datos escritos para unha factura na propia conta nin os rexistros de impresión, e a liña non os menciona.
 
 Os responsables non ven esta acción. Waitron non garda unha lista destas solicitudes. Anota a solicitude e a resposta nos rexistros do local. Consulta o prazo dun mes para responder e as demais obrigas do local en [Protección de datos](data-protection.md#who-does-what).
 

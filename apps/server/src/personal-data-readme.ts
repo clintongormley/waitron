@@ -72,7 +72,7 @@ export interface CustomerCopyReadmeInput {
   /** The names in the ZIP, README excluded. */
   readonly files: readonly string[];
   readonly anyStaffNotes: boolean;
-  /** Whether a ticked visit also names somebody the copy is not for. */
+  /** Whether a ticked visit also holds something the copy leaves out. */
   readonly leftOut: boolean;
 }
 

@@ -152,6 +152,7 @@ export const galicianOrders = {
   "find.copy_data": "Copia os datos dun cliente…",
   "find.download_zip": "Descarga o ZIP",
   "find.copy_too_many": "Pódense copiar como máximo 500 visitas á vez.",
+  "find.copy_left_out": "Sen incluír: {details}.",
   "orders.status": "Estado",
   "orders.status.all": "Todos",
   "orders.status.open": "Aberto",

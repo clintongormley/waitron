@@ -10,6 +10,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanupWidgets();
+  vi.restoreAllMocks();
   setLocale("es-ES");
 });
 
@@ -38,20 +39,16 @@ for (const theme of ["light", "dark"] as const)
   });
 
 for (const theme of ["light", "dark"] as const)
-  it(`is accessible in ${theme} while visits are ticked for a copy`, async () => {
+  it(`is accessible in ${theme} while visits are ticked and a copy leaves details out`, async () => {
     await page.viewport(390, 900);
+    const file = { blob: new Blob([]), fileName: null, leftOut: { details: ["Ana"], count: 1 } };
     const { host, root } = await mountFind(vi.fn().mockResolvedValue(found(ROWS)), {
       theme,
       canCopy: true,
-      api: {
-        downloadCustomerCopy: vi.fn().mockRejectedValue({ code: "authorization.not_permitted" }),
-      },
+      api: { downloadCustomerCopy: vi.fn().mockResolvedValue(file) },
     });
-    const bar = root.querySelector("wt-selecting-header")!;
-    const inBar = (part: string) => bar.shadowRoot!.querySelector<HTMLElement>(part);
+    vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => undefined);
     root.querySelector<HTMLElement>("h1 ~ wt-row-actions wt-button")!.click();
-    await expect.poll(() => inBar("[data-test=download]")).not.toBeNull();
-    await expectNoA11yViolations(host);
     const field = root.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
     await userEvent.fill(field, "bo li");
     const tick = () =>
@@ -60,8 +57,9 @@ for (const theme of ["light", "dark"] as const)
         ?.shadowRoot!.querySelector<HTMLInputElement>('[part="row-checkbox"]');
     await expect.poll(tick).toBeTruthy();
     tick()!.click();
+    const bar = root.querySelector("wt-selecting-header")!;
     await expect.poll(() => bar.label).toBe("1 selected");
-    inBar("[data-test=download]")!.click();
-    await expect.poll(() => root.querySelector("[data-test=admin-sign-in]")).not.toBeNull();
+    bar.shadowRoot!.querySelector<HTMLElement>("[data-test=download]")!.click();
+    await expect.poll(() => root.querySelector("wt-notice")).not.toBeNull();
     await expectNoA11yViolations(host);
   });

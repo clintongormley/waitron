@@ -225,7 +225,7 @@ describe("the personal-data downloads in a real start", () => {
         fetch(`http://127.0.0.1:${httpPort()}/management-api/customers/copy`, {
           method: "POST",
           headers: { ...cookie, "content-type": "application/json" },
-          body: JSON.stringify({ visitIds: [randomUUID()] }),
+          body: JSON.stringify({ visits: [{ id: randomUUID(), name: null, detail: null }] }),
         });
       const managerRefused = await copy(managerCookie);
       expect(managerRefused.status).toBe(403);
