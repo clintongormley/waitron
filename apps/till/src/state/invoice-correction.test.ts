@@ -307,3 +307,23 @@ it("answers a served cash leg even when its saved entry turned unreadable meanwh
   await expect(send(h.session)).resolves.toEqual(cashGiven);
   expect(localStorage.getItem(key)).toBe(unreadable);
 });
+
+it("finds a saved cash press by its receipt, for this person only", async () => {
+  const h = harness([lost()]);
+  await expect(h.session.giveCash("correction-1", cashAsk, undefined, "sale-1")).rejects.toThrow();
+  const reopened = h.reopen();
+  expect(reopened.savedCashOn("sale-1")).toBe("correction-1");
+  expect(reopened.savedCashOn("sale-2")).toBeUndefined();
+  const another = new InvoiceCorrectionSession({ ...scope, personId: "person-2" }, h.api);
+  expect(another.savedCashOn("sale-1")).toBeUndefined();
+});
+
+it("sends the box no receipt id", async () => {
+  const h = harness([lost(), ok]);
+  const give = () => h.session.giveCash("correction-1", cashAsk, undefined, "sale-1");
+  await expect(give()).rejects.toThrow();
+  await give();
+  const request = { amount: "5.00", submissionId: h.sent[0]!.submissionId };
+  expect(h.sent).toEqual([request, request]);
+  expect(h.session.savedCashOn("sale-1")).toBeUndefined();
+});

@@ -201,6 +201,7 @@ it("draws the refund method step's refusal as the red line above its button", as
   const { el } = await mountWidget<TillGiveBackDialog>("till-give-back-dialog", {
     api,
     session: new GiveBackSession(SCOPE, api),
+    corrections: new InvoiceCorrectionSession(SCOPE, api),
     refunds: refundsOn(api),
     capabilities: ["take-cash", "integrated-card-payment"],
     saleId: "sale-1",
@@ -258,6 +259,7 @@ it.each([
     const { el } = await mountWidget<TillGiveBackDialog>("till-give-back-dialog", {
       api,
       session,
+      corrections: new InvoiceCorrectionSession(SCOPE, api),
       refunds: refundsOn(api),
       capabilities: ["take-cash", "integrated-card-payment"],
       saleId: "sale-1",
@@ -296,6 +298,7 @@ it("says a lost answer once, as the red line above Send again", async () => {
   const { el } = await mountWidget<TillGiveBackDialog>("till-give-back-dialog", {
     api,
     session,
+    corrections: new InvoiceCorrectionSession(SCOPE, api),
     refunds: refundsOn(api),
     capabilities: ["take-cash", "integrated-card-payment"],
     saleId: "sale-1",

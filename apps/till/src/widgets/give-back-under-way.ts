@@ -228,7 +228,12 @@ export class TillGiveBackUnderWay extends LitElement {
     );
   }
   override willUpdate(changed: PropertyValues<this>): void {
-    if (changed.has("correction")) this.current = this.correction;
+    if (changed.has("correction")) {
+      this.current = this.correction;
+      // Shown as under way until the box answers the saved press.
+      if (this.correction.state !== "open" && (this.#savedCash() ?? this.#savedCard()) !== null)
+        this.current = { ...this.correction, state: "open" };
+    }
     if (this.hasUpdated || this.earlier === null) return;
     const { cash, given } = this.earlier;
     const told = sumOf([
@@ -237,6 +242,11 @@ export class TillGiveBackUnderWay extends LitElement {
     ]);
     this.#cashTotal = cash;
     if (positive(told)) this.cashGiven = told;
+  }
+  override firstUpdated(): void {
+    // Only an ended refund: sending a press on an open one by itself could pay.
+    if (this.current !== this.correction)
+      void this.#run(() => this.#readAgain(), "give_back.read_failed");
   }
   override updated(changed: PropertyValues): void {
     const held = this.#held();
@@ -340,29 +350,48 @@ export class TillGiveBackUnderWay extends LitElement {
     ]);
     if (correction.state !== this.current.state || correction.moneyBack !== this.current.moneyBack)
       this.cashGiven = null;
-    const lost = correction.state === "open" ? null : this.#savedCash();
-    // An ended correction never opens again, so the box pays nothing for this: it answers what the
+    // An ended correction never opens again, so the box pays nothing for these: it answers what the
     // lost press paid, or refuses. While that is still unknown, the refund stays shown as under way.
-    if (lost !== null)
-      await this.#giveCash(lost)().catch((error: unknown) => {
-        if (this.#savedCash() === null) return;
-        this.#asked = true;
-        throw error;
-      });
+    if (correction.state !== "open") {
+      if (this.#savedCard() !== null)
+        await this.#settleLost(
+          async () =>
+            this.#cardDone(
+              await this.refunds.retry(this.#paymentSaleId, this.#override, true),
+              true,
+            ),
+          () => this.#savedCard(),
+        );
+      const cash = this.#savedCash();
+      if (cash !== null) await this.#settleLost(this.#giveCash(cash), () => this.#savedCash());
+    }
     this.current = correction;
+  }
+  /** Sends a lost press again; a refusal that leaves nothing `saved` settles it too. */
+  async #settleLost(send: Step, saved: () => object | null): Promise<void> {
+    try {
+      await send();
+    } catch (error) {
+      if (saved() === null) return;
+      this.#asked = true;
+      throw error;
+    }
   }
   /** After a step went through: what is back now, or on the next Check again if unread. */
   #refreshAfter(): Promise<void> {
     return this.#refresh().catch(() => undefined);
   }
-  /** Check again: reads what is back, settling a saved card refund first, then has the box ask the
-   * card company about each refund on the receipt that still waits for it. */
-  async #checkAgain(): Promise<void> {
+  async #readAgain(): Promise<void> {
     if (this.#savedOnReceipt()?.refundId) {
       const ours = this.#savedCard() !== null;
       this.#cardDone(await this.refunds.resume(this.#paymentSaleId), ours);
     }
     await this.#refresh();
+  }
+  /** Check again: reads what is back, settling a saved card refund first, then has the box ask the
+   * card company about each refund on the receipt that still waits for it. */
+  async #checkAgain(): Promise<void> {
+    await this.#readAgain();
     this.#asked = true;
     const answers = await this.refunds.askAgain(
       this.tenders,
@@ -488,7 +517,12 @@ export class TillGiveBackUnderWay extends LitElement {
   #giveCash(ask: CashAsk): Step {
     const { amount } = ask;
     return async () => {
-      const given = await this.corrections.giveCash(this.current.id, ask, this.#override);
+      const given = await this.corrections.giveCash(
+        this.current.id,
+        ask,
+        this.#override,
+        this.saleId,
+      );
       this.cashGiven = amount;
       this.#cashTotal = sumOf([this.#cashTotal, amount]);
       this.#answered(given.correction);

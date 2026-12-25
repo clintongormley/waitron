@@ -13,6 +13,7 @@ import {
   refundsOn,
 } from "./give-back-dialog.test-helpers.js";
 import { GiveBackSession } from "../state/give-back.js";
+import { InvoiceCorrectionSession } from "../state/invoice-correction.js";
 import "./give-back-dialog.js";
 import type { TillGiveBackDialog } from "./give-back-dialog.js";
 
@@ -30,6 +31,7 @@ describe.each(["light", "dark"] as const)("give money back accessibility (%s)", 
       {
         api,
         session: new GiveBackSession(SCOPE, api),
+        corrections: new InvoiceCorrectionSession(SCOPE, api),
         refunds: refundsOn(api),
         saleId: "s1",
         invoiceNumber: "A/1042",

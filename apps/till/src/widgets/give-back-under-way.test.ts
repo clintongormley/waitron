@@ -1367,6 +1367,26 @@ describe("a card", () => {
     await vi.waitFor(() => expect(foot(el).querySelector("[data-send-again]")).toBeNull());
   });
 
+  it("Check again settles a card part of a refund that has ended", async () => {
+    const api = fakeApi();
+    api.refundTransaction.mockRejectedValueOnce(lost());
+    const { el } = await mount(OPEN, api);
+    press(el, "card");
+    await vi.waitFor(() => expect(foot(el).querySelector("[data-send-again]")).not.toBeNull());
+    api.getInvoiceCorrection.mockResolvedValue({
+      ...OPEN,
+      state: "filed",
+      moneyBack: "6.05",
+      left: "0.00",
+    });
+
+    press(el, "check");
+    await vi.waitFor(() => expect(outcome(el)).toBe("€6.05 refunded"));
+    expect(api.refundTransaction.mock.calls[1]).toEqual(api.refundTransaction.mock.calls[0]);
+    expect(api.refundTransaction).toHaveBeenCalledTimes(2);
+    expect(new TenderRefundSession(SCOPE, api).read("sale-1")).toBeNull();
+  });
+
   describe("once Send again is answered", () => {
     /** Opens on a card refund whose answer was lost, and presses Send again. */
     async function sentAgain(api: Api) {

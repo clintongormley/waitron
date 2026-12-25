@@ -25,6 +25,7 @@ import type {
   SentCorrective,
 } from "../api/give-back-types.js";
 import { GiveBackSession } from "../state/give-back.js";
+import { InvoiceCorrectionSession } from "../state/invoice-correction.js";
 import {
   SCOPE,
   completedFor,
@@ -99,6 +100,7 @@ async function mount(api = answering(A4)) {
   const { el } = await mountWidget<TillGiveBackDialog>("till-give-back-dialog", {
     api,
     session: new GiveBackSession(SCOPE, api),
+    corrections: new InvoiceCorrectionSession(SCOPE, api),
     refunds: refundsOn(api),
     capabilities: ["take-cash", "integrated-card-payment"],
     saleId: "sale-1",

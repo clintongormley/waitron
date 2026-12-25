@@ -1,8 +1,10 @@
 import type { TillApi } from "../api/client.js";
+import type { GiveBackView } from "../api/give-back-types.js";
 import type {
   InvoiceCorrectionCashGiven,
   InvoiceCorrectionCashRequest,
 } from "../api/invoice-correction-types.js";
+import { refusalOf } from "./bill-payment.js";
 import {
   fail,
   scopePrefix,
@@ -11,12 +13,14 @@ import {
   withJournalStorage,
   writeVerified,
   type TenderRefundScope,
+  type TenderRefundSession,
 } from "./tender-refund.js";
 
 type Override = InvoiceCorrectionCashRequest["override"];
 export type CashAsk = Pick<InvoiceCorrectionCashRequest, "amount" | "tenderId" | "cashInstead">;
 type CorrectionApi = Pick<TillApi, "giveInvoiceCorrectionCash">;
 type Saved<T> = T & { submissionId: string };
+const CASH_ENTRY = "invoice-correction-cash";
 
 const codeOf = (error: unknown) =>
   error && typeof error === "object" && "code" in error ? error.code : undefined;
@@ -43,7 +47,7 @@ export class InvoiceCorrectionSession {
   ) {}
 
   #key(correctionId: string): string {
-    return `${scopePrefix(this.scope)}${JSON.stringify(["invoice-correction-cash", correctionId])}`;
+    return `${scopePrefix(this.scope)}${JSON.stringify([CASH_ENTRY, correctionId])}`;
   }
 
   #read<T>(key: string): Saved<T> | null {
@@ -67,11 +71,12 @@ export class InvoiceCorrectionSession {
     ask: T,
     fingerprint: (ask: T) => string,
     send: (request: Saved<T>) => Promise<R>,
+    saleId?: string,
   ): Promise<R> {
     if (this.#busy) return fail("busy");
     this.#busy = true;
     try {
-      return await this.#sendOnce(key, ask, fingerprint, send);
+      return await this.#sendOnce(key, ask, fingerprint, send, saleId);
     } finally {
       this.#busy = false;
     }
@@ -82,6 +87,7 @@ export class InvoiceCorrectionSession {
     ask: T,
     fingerprint: (ask: T) => string,
     send: (request: Saved<T>) => Promise<R>,
+    saleId?: string,
   ): Promise<R> {
     let request = this.#read<T>(key);
     const fresh = request === null;
@@ -89,7 +95,7 @@ export class InvoiceCorrectionSession {
       if (fingerprint(request) !== fingerprint(ask)) return fail("locked");
     } else {
       request = { ...ask, submissionId: crypto.randomUUID() };
-      const value = JSON.stringify({ version: 1, request });
+      const value = JSON.stringify({ version: 1, request, saleId });
       withJournalStorage(this.storage, (storage) => writeVerified(storage, key, value));
     }
     try {
@@ -115,16 +121,62 @@ export class InvoiceCorrectionSession {
     return this.#read(this.#key(correctionId));
   }
 
+  /** The correction a saved cash press was made on from the receipt `saleId`. */
+  savedCashOn(saleId: string): string | undefined {
+    const prefix = scopePrefix(this.scope);
+    return withJournalStorage(this.storage, (storage) => {
+      for (const key of Object.keys(storage)) {
+        if (!key.startsWith(`${prefix}["${CASH_ENTRY}",`)) continue;
+        const saved = JSON.parse(storage.getItem(key)!) as { saleId?: unknown };
+        if (saved.saleId === saleId)
+          return (JSON.parse(key.slice(prefix.length)) as [string, string])[1];
+      }
+      return undefined;
+    });
+  }
+
+  /** `saleId`: the receipt staff opened, saved beside the request and never sent. */
   giveCash(
     correctionId: string,
     ask: CashAsk,
     override?: Override,
+    saleId?: string,
   ): Promise<InvoiceCorrectionCashGiven> {
-    return this.#send(this.#key(correctionId), ask, cashFingerprint, (request) =>
-      this.api.giveInvoiceCorrectionCash(correctionId, {
-        ...request,
-        ...(override && { override }),
-      }),
+    return this.#send(
+      this.#key(correctionId),
+      ask,
+      cashFingerprint,
+      (request) =>
+        this.api.giveInvoiceCorrectionCash(correctionId, {
+          ...request,
+          ...(override && { override }),
+        }),
+      saleId,
     );
+  }
+}
+
+/** The receipt as the Refund window opens on it. When nothing is under way but this person's press
+ * on a refund that has since ended is still saved, that refund is the one under way. */
+export async function readRefundWithLost(window: {
+  api: Pick<TillApi, "readGiveBack" | "getInvoiceCorrection">;
+  saleId: string;
+  corrections: InvoiceCorrectionSession;
+  refunds: TenderRefundSession;
+  cancelCollectionId?: string;
+  fill: object | null;
+}): Promise<GiveBackView> {
+  const { api, saleId, corrections, refunds } = window;
+  const view = await api.readGiveBack(saleId, {});
+  if (view.underWay !== null || window.cancelCollectionId || window.fill !== null) return view;
+  try {
+    const lost =
+      corrections.savedCashOn(saleId) ?? refunds.read(saleId)?.request.invoiceCorrectionId;
+    if (lost === undefined) return view;
+    const underWay = await api.getInvoiceCorrection(lost, {});
+    return underWay.state === "open" ? view : { ...view, underWay };
+  } catch (error) {
+    if (refusalOf(error).code === "network") throw error;
+    return view;
   }
 }

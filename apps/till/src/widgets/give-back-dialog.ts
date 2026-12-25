@@ -71,7 +71,7 @@ import { failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
 import { moneyPlus, refusalOf, typedMoney } from "../state/bill-payment.js";
 import type { GiveBackSession } from "../state/give-back.js";
-import type { InvoiceCorrectionSession } from "../state/invoice-correction.js";
+import { readRefundWithLost, type InvoiceCorrectionSession } from "../state/invoice-correction.js";
 import type { InvoiceCorrectionView } from "../api/invoice-correction-types.js";
 import type { TenderRefundSession } from "../state/tender-refund.js";
 import { pressIfEnabled } from "../state/pad-keys.js";
@@ -262,7 +262,7 @@ export class TillGiveBackDialog extends LitElement {
   async #load(): Promise<GiveBackView | undefined> {
     this.loadRefusal = null;
     try {
-      this.view = await this.api.readGiveBack(this.saleId, {});
+      this.view = await readRefundWithLost(this);
       this.#fillIn(this.view);
       return this.view;
     } catch (error) {
