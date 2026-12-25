@@ -21,7 +21,7 @@ import { needsReceiptChoice } from "../widgets/pay-delivery.js";
 import type { CounterError } from "./counter-error.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "./draft-request.js";
 import type { HeldInvoice } from "./held-invoice.js";
-import { payInvoiceDeliveryOf } from "./pay-invoice-choice.js";
+import { payInvoiceDeliveryOf, payInvoiceOf, type PaidSoFar } from "./pay-invoice-choice.js";
 import { counterError } from "./refusal-errors.js";
 import type { SettlementDocument } from "./till-app-types.js";
 import { withinLimit } from "./write-answer.js";
@@ -34,6 +34,10 @@ export interface PaidBillCloseTill {
   api(): TillApi;
   operatorSession(): number;
   mayPrint(): boolean;
+  takesOrders(): boolean;
+  fullInvoices(): boolean;
+  /** The most a receipt may come to; null for no limit. */
+  receiptLimit(): string | null;
   equipment(): DeviceEquipment | null;
   /** The full invoice the bill is set up as; null for a receipt. */
   invoice(billId: string): HeldInvoice | null;
@@ -272,10 +276,40 @@ export class PaidBillClose {
     };
   }
 
-  /** "email" only opens its window, unless it goes `to` an address; "close" is the lone Close bill. */
-  async press(billId: string, way: CloseWay, to?: string): Promise<void> {
+  /** The buttons and the full invoice the bill closes as. `paid` is null while its payments are not
+   * known; `held` is null for a bill that closes with a receipt whatever it is set up as. */
+  closes(
+    billId: string,
+    paid: PaidSoFar | null,
+    choices: { onChange(line?: HTMLElement): void; onReceipt(): void },
+    held = this.till.invoice(billId),
+  ) {
+    const buttons = this.buttons(billId);
+    const takesOrders = this.till.takesOrders();
+    // The box saves another way for a full invoice only from a till that takes orders.
+    const only = held && !takesOrders && (held.delivery?.medium === "email" ? "email" : "print");
+    const delivery = only === "email" && buttons.email ? held?.delivery : undefined;
+    const invoice = held && { ...held.recipient, delivery };
+    const shown = payInvoiceOf(invoice, null, paid, this.till.receiptLimit());
+    return {
+      print: buttons.print && only !== "email",
+      email: buttons.email && only !== "print",
+      waiting: buttons.waiting,
+      invoice: shown && {
+        ...shown,
+        ...choices,
+        readOnly: !takesOrders || !this.till.fullInvoices(),
+      },
+    };
+  }
+
+  /** "email" only opens its window, but a till that takes no orders cannot save another address, so
+   * its full invoice goes to the one saved; "close" is the lone Close bill. */
+  async press(billId: string, way: CloseWay): Promise<void> {
     const view = this.#open(billId);
     if (view.busy || view.options === undefined) return;
+    const saved = this.till.takesOrders() ? undefined : this.till.invoice(billId)?.delivery;
+    const to = saved?.medium === "email" ? saved.recipient : undefined;
     this.till.say(undefined);
     if (way === "email" && !to) this.#update(view, { emailing: true, refusal: undefined });
     else await this.#close(view, way, to);

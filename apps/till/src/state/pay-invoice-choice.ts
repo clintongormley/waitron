@@ -79,7 +79,7 @@ export function payInvoiceDeliveryOf(
   return receipt == null ? null : { by: "print", printer: receipt.name, printerId: receipt.id };
 }
 
-type PaidSoFar = Pick<BillBalance, "payments" | "total">;
+export type PaidSoFar = Pick<BillBalance, "payments" | "total">;
 
 /** The server refuses Receipt instead once a payment other than an advance is received
  * (`working-order-invoice.ts`), and the payment refuses a simplified invoice over the limit. */

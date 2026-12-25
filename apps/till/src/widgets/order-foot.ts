@@ -3,9 +3,10 @@ import { formMessageStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import { decimal, formatMoney } from "@waitron/shared";
 import type { BillBalance } from "../api/payments-api.js";
+import { eventElement } from "../event-element.js";
 import { currentLocale, t } from "../i18n/t.js";
 import type { CloseWay, PaidBillClose } from "../state/close-paid-bill.js";
-import type { PayInvoice } from "./pay-invoice-line.js";
+import { renderPayInvoiceLine, type PayInvoice } from "./pay-invoice-line.js";
 import { refusalPartStyles } from "./refusal-box.js";
 
 export interface OrderFoot {
@@ -30,8 +31,6 @@ export interface OrderFoot {
   readonly sendCount: number | null;
   readonly sendDisabled?: boolean;
   readonly sendLoading?: boolean;
-  /** Drawn in the message slot before `message`. */
-  readonly aboveMessage?: TemplateResult | null | undefined;
   /** Lines for the foot bar's message slot, above the buttons. */
   readonly message?: TemplateResult | typeof nothing;
   /** A help badge drawn after the buttons, for the screen to hang where it wants. */
@@ -46,6 +45,8 @@ export interface OrderFoot {
 
 type ClosingFoot = ReturnType<PaidBillClose["buttons"]> & {
   readonly invoice?: ClosingInvoice | null;
+  /** True while the screen's own checks run: the invoice's choices then ignore a press. */
+  checking?(): boolean;
   onPress(way: CloseWay): void;
 };
 
@@ -233,6 +234,21 @@ export const orderFootStyles = css`
   }
 `;
 
+function closingInvoice(closes: ClosingFoot, busy: boolean) {
+  const { invoice } = closes;
+  if (!invoice) return nothing;
+  const off = () => busy || closes.waiting || closes.checking?.() === true;
+  return html`<div
+    slot="message"
+    data-closing-invoice
+    @pay-choose-invoice=${(event: Event) =>
+      off() || invoice.onChange(eventElement(event, "till-pay-invoice-line"))}
+    @pay-receipt-instead=${() => off() || invoice.onReceipt()}
+  >
+    ${renderPayInvoiceLine(true, false, invoice, null, invoice.readOnly, nothing, off())}
+  </div>`;
+}
+
 function closingButtons(closes: ClosingFoot, busy: boolean): TemplateResult {
   const ways = (["print", "email"] as const).filter((way) => closes[way]);
   const off = busy || closes.waiting;
@@ -327,7 +343,7 @@ export function renderOrderFoot(foot: OrderFoot): TemplateResult {
     ?data-counter-round-foot=${foot.counterRound}
     layout="row"
   >
-    ${foot.aboveMessage ?? nothing}${foot.message ?? nothing}${foot.extraAction ?? nothing}
+    ${foot.closes ? closingInvoice(foot.closes, busy) : nothing}${foot.message ?? nothing}${foot.extraAction ?? nothing}
     ${foot.closes ? closingButtons(foot.closes, busy) : html`${foot.preferPay ? send : pay}${foot.preferPay ? pay : send}`}${foot.help ?? nothing}
   </wt-foot-button-bar>`;
 }
