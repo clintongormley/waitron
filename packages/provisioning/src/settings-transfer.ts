@@ -2,6 +2,7 @@ import {
   readSettings,
   replaceTransferredSettings,
   type Database,
+  type HeldRow,
   type Transaction,
   type SettingsDocument,
 } from "@waitron/db";
@@ -25,14 +26,39 @@ function fieldsOf(doc: object, fields: readonly string[]): object {
   return Object.fromEntries(fields.map((field) => [field, values[field]]));
 }
 
+/** Looks a row up by table and id in `tables`. */
+export function heldIn(tables: Readonly<Record<string, readonly { id?: unknown }[]>>): HeldRow {
+  const ids = new Map(
+    Object.entries(tables).map(([table, rows]) => [table, new Set(rows.map(({ id }) => id))]),
+  );
+  return (table, id) => ids.get(table)?.has(id) ?? false;
+}
+
+/** The ids `doc` holds that `held` does not know. */
+export function missingFrom(
+  definition: SettingsDocument<object>,
+  doc: object,
+  held: HeldRow,
+): string[] {
+  const missing: string[] = [];
+  definition.clearMissing?.(doc, (table, id) => {
+    if (!held(table, id)) missing.push(id);
+    return true;
+  });
+  return missing;
+}
+
+/** Each transferring document, less its choices naming a row `held` does not know. */
 export async function exportSettingsDocuments(
   db: Database | Transaction,
   modules: readonly WaitronModule[],
+  held: HeldRow,
 ): Promise<Record<string, TransferredSettings>> {
   const entries: Record<string, TransferredSettings> = {};
   for (const definition of transferredDocuments(modules)) {
-    const { doc, revision } = await readSettings(db, definition);
+    const { doc: saved, revision } = await readSettings(db, definition);
     if (revision > 0) {
+      const doc = definition.clearMissing?.(saved, held) ?? saved;
       const fields = definition.transfers;
       entries[definition.module] = {
         version: definition.version,
@@ -42,6 +68,19 @@ export async function exportSettingsDocuments(
   }
   return entries;
 }
+/** Refuses an imported document naming a row `held` does not know. */
+export function checkSettingsReferences(
+  entries: Readonly<Record<string, TransferredSettings>>,
+  modules: readonly WaitronModule[],
+  held: HeldRow,
+): void {
+  for (const definition of transferredDocuments(modules)) {
+    const doc = entries[definition.module]?.doc;
+    if (doc !== undefined && missingFrom(definition, doc, held).length > 0)
+      throw new AppError("setup.request_invalid", { field: `settings.${definition.module}` });
+  }
+}
+
 export function checkImportedSettings(
   entries: Readonly<Record<string, TransferredSettings>>,
   modules: readonly WaitronModule[],

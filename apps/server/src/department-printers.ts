@@ -1,48 +1,26 @@
 import { and, eq, inArray, isNull } from "drizzle-orm";
 import {
-  defineSettingsDocument,
+  DEPARTMENT_PRINTERS,
   departments,
   isReceiptPrinter,
   printers,
   readSettings,
   receiptRollColumns,
   saveSettings,
+  VENUE_PRINTERS,
   type Transaction,
 } from "@waitron/db";
-import { createLabelComparator, isUuid, type DeleteImpactItem } from "@waitron/shared";
+import { createLabelComparator, type DeleteImpactItem } from "@waitron/shared";
 import { named } from "./delete-impact.js";
 import { readSaleLetterhead } from "./sale-letterhead.js";
 import {
   readChosenPrinters,
   readVenuePrinters,
   requireChoosable,
-  VENUE_PRINTERS,
   type VenueReceiptPrinter,
 } from "./venue-printers.js";
 
-export interface DepartmentPrinters {
-  /** Each department's own receipt printer, by department id; one with no entry uses the venue's. */
-  receiptPrinterIds: Record<string, string>;
-}
-
-/** Off the configuration transfer, as `VENUE_PRINTERS` is. */
-export const DEPARTMENT_PRINTERS = defineSettingsDocument<DepartmentPrinters>({
-  module: "department_printers",
-  version: 1,
-  transfers: false,
-  defaults: () => ({ receiptPrinterIds: {} }),
-  parse(value) {
-    const ids = (value as Partial<DepartmentPrinters> | null)?.receiptPrinterIds as unknown;
-    if (
-      typeof ids !== "object" ||
-      ids === null ||
-      Array.isArray(ids) ||
-      !Object.entries(ids).every(([key, id]) => isUuid(key) && typeof id === "string" && isUuid(id))
-    )
-      return { ok: false, field: "receiptPrinterIds" };
-    return { ok: true, doc: { receiptPrinterIds: { ...ids } } };
-  },
-});
+export { DEPARTMENT_PRINTERS };
 
 /** The department's own receipt printer, switched off included; the venue's when it has none or
  * its own is deleted. */

@@ -420,7 +420,7 @@ it.each([
             .get()!;
           const settings = JSON.parse(String(doc));
           const source = exported.preparation!;
-          expect(menu.id).not.toBe(source.menus[0]!.id);
+          expect(menu.id).toBe(source.menus[0]!.id);
           expect(menu.online_enabled).toBe(0);
           expect(menu.online_address).toBe(carry ? "printed" : null);
           expect(settings.cloudVenueId).toBeNull();

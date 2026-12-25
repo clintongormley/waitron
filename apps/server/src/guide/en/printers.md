@@ -123,7 +123,7 @@ USB, Bluetooth and network printers stay switched on or off as they were. Some s
 - **Bluetooth printers:** if this is a different box, put each printer that was paired with the old one in pairing mode, because the pairing stays there. Open **Add a printer**, choose **Pair** beside it, enter its PIN and choose **Pair** again.
 - **Print agents on other devices:** if you have any, [pair them](printers.md#print-agents) again.
 - **Office (A4) printers:** add them again with **Add a printer**.
-- **Venue and department printers:** [choose them](printers.md#venue-printers) again.
+- **Venue and department printers:** if you had chosen the demo printer for any of them, [choose another](printers.md#venue-printers).
 
 ## Venue printers {#venue-printers}
 

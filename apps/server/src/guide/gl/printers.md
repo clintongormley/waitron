@@ -140,7 +140,7 @@ As impresoras USB, Bluetooth e de rede seguen activadas ou desactivadas, como es
 - **Impresoras Bluetooth:** se é outro servidor, pon en modo de emparellamento cada impresora que estaba emparellada co anterior, porque o emparellamento queda alí. Abre **Engade unha impresora**, escolle **Emparella** ao seu carón, introduce o PIN e volve escoller **Emparella**.
 - **Axentes de impresión doutros dispositivos:** se os tes, [volve emparellalos](printers.md#print-agents).
 - **Impresoras de oficina (A4):** volve engadilas con **Engade unha impresora**.
-- **Impresoras do local e dos departamentos:** [volve escollelas](printers.md#venue-printers).
+- **Impresoras do local e dos departamentos:** se nalgunha escolleras a impresora de demostración, [escolle outra](printers.md#venue-printers).
 
 ## Impresoras do local {#venue-printers}
 

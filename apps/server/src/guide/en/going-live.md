@@ -35,7 +35,7 @@ The new box’s certificate page may say “If this venue already uses Waitron f
 
 Choose **Start a new restaurant**. If setup has found the Preparation box, it offers **Join it as a spare** first: do not choose that. **Start a new restaurant** is below it, under **Other choices**. Switch on **I understand this cannot be undone** and confirm. From then on, this box sends every sale to the tax agency.
 
-Under **Import a configuration**, choose the file, enter its passphrase and choose **Review configuration**. Choose **Same tax ID** if the same business will issue the invoices. Then fill in your account, check the venue details, add the certificate, enter your mail server and choose **Send test message**. Check the summary, choose **Provision this box** and keep the page open until it finishes. If it asks whether the time is correct, check it and answer.
+Under **Import a configuration**, choose the file, enter its passphrase and choose **Review configuration**. Choose **Same tax ID** if the same business will issue the invoices, or **New tax ID** if another business will. Then fill in your account, check the venue details, add the certificate, enter your mail server and choose **Send test message**. Check the summary, choose **Provision this box** and keep the page open until it finishes. If it asks whether the time is correct, check it and answer.
 
 Save the new [recovery pack](backups.md#recovery-pack). The Preparation box’s pack does not open the new box’s backups.
 
@@ -69,9 +69,10 @@ Work through this list in the new box’s dashboard.
 
 - **Menus:** imported menus arrive unpublished, unless connecting to Cloud published them. Open each unpublished one, choose **Review and publish**, then **Publish now**.
 - **Opening hours:** open **Calendar** and check the hours in all four [seasons](opening-hours.md#seasons). Unless you changed them in Preparation, they are 10:00 to midnight, every day.
-- **Printers:** USB, Bluetooth and network printers stay switched on or off as they were. If the new box is a different machine, plug the USB printers into it and pair the Bluetooth ones again. Follow [After importing a configuration](printers.md#after-import), which also covers print agents on other devices, office (A4) printers and venue printers. Then check in **Prep stations** that every station has a printer or a screen. A dish sent to a station with neither does not reach the kitchen. Last, open **Printers** and choose **Print test page** in the row menu of each printer you use.
+- **Printers:** USB, Bluetooth and network printers stay switched on or off as they were. If the new box is a different machine, plug the USB printers into it and pair the Bluetooth ones again. Follow [After importing a configuration](printers.md#after-import), which also covers print agents on other devices and office (A4) printers. Then check in **Prep stations** that every station has a printer or a screen. A dish sent to a station with neither does not reach the kitchen. Last, open **Printers** and choose **Print test page** in the row menu of each printer you use.
 - **Devices:** on every till, phone and tablet, [install the new box’s certificate](table-service.md#certificate-trust) and [pair it](devices.md#add-a-device). Then check in **Devices** which printer each till uses. If you reset the same box, its certificate has not changed, so you only need to pair them.
 - **Staff:** except for yours, imported accounts cannot sign in yet. In **Users**, choose **Enable and send invitation** from each person’s **⋮** menu. See [Account access](staff.md#account-access).
 - **Cards:** [set up your card provider](modules.md#set-up) and add your card readers.
+- **Bank account:** if you chose **New tax ID** and close bills as a deferred payment, [enter the business’s bank account](table-service.md#business-details).
 - **Time:** if the till says payments are waiting for the box’s time, [confirm it](box-status.md#clock-waiting).
 - **Backups:** open **Backups** and check that [backups are on](backups.md#archives). A backup from the Preparation box restores a Preparation box, not your real restaurant.

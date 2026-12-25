@@ -1230,11 +1230,9 @@ export interface ConfigurationTransferTable {
   readonly before?: readonly string[];
   readonly omit?: readonly string[];
   /** Columns holding another row's id that the schema declares no foreign key for. An import
-   * rewrites `id`, these and every foreign-key column to the new ids, whatever column a key
-   * references, so a key onto a column that is not an id would have a value equal to a bundle id
-   * replaced. */
+   * refuses one naming no row. */
   readonly references?: readonly string[];
-  /** Export prunes ids without exported rows; import remaps ids and refuses missing targets. */
+  /** Export prunes ids without exported rows; import refuses missing targets. */
   readonly jsonReferences?: readonly JsonReference[];
   /** An export leaves behind each row whose value in this column is not null, and then, in every
    * declared table, each row whose foreign key names a row left behind. */

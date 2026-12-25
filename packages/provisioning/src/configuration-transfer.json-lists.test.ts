@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { ALL_MODULES } from "@waitron/composition";
 import { eq, sql } from "drizzle-orm";
@@ -17,6 +18,9 @@ import {
   exportConfigurationTables,
   importConfigurationTables,
 } from "./configuration-transfer.js";
+
+const A = "0000000a-0000-4000-8000-000000000000";
+const B = "0000000b-0000-4000-8000-000000000000";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 const destination = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
@@ -131,33 +135,31 @@ function bundleWith(ids: string | null, doc = "{}") {
   bundle.modules = { "synthetic-transfer": 1 };
   bundle.tables = {
     zz_targets: [
-      { id: "old-A", active: 1 },
-      { id: "old-B", active: 1 },
+      { id: A, active: 1 },
+      { id: B, active: 1 },
     ],
-    zz_owners: [{ id: "owner", ids, doc }],
+    zz_owners: [{ id: "00000000-0000-4000-8000-0000000000cc", ids, doc }],
   };
   return bundle;
 }
 
-it("import rewrites ids at declared paths and preserves unrelated text and nulls", async () => {
+it("import keeps ids at declared paths and preserves unrelated text and nulls", async () => {
   await prepareVenue();
   await scratch(async (tx) => {
     const bundle = bundleWith(
-      '["old-A","old-B"]',
-      '{"r":{"ids":["old-B"],"defaultId":"old-B","note":"old-A"},"s":{"ids":[],"defaultId":null},"v":{"stationIds":null}}',
+      `["${A}","${B}"]`,
+      `{"r":{"ids":["${B}"],"defaultId":"${B}","note":"${A}"},"s":{"ids":[],"defaultId":null},"v":{"stationIds":null}}`,
     );
     await importConfigurationTables(tx, bundle, [module], bundle.modules);
     const targets = (
       await tx.execute<{ id: string }>(sql`select id from zz_targets order by rowid`)
     ).rows;
-    const [a, b] = targets.map((r) => r.id);
-    expect(a).not.toBe("old-A");
-    expect(b).not.toBe("old-B");
+    expect(targets).toEqual([{ id: A }, { id: B }]);
     const row = (await tx.execute<{ ids: string; doc: string }>(sql`select ids,doc from zz_owners`))
       .rows[0]!;
-    expect(JSON.parse(row.ids)).toEqual([a, b]);
+    expect(JSON.parse(row.ids)).toEqual([A, B]);
     expect(JSON.parse(row.doc)).toEqual({
-      r: { ids: [b], defaultId: b, note: "old-A" },
+      r: { ids: [B], defaultId: B, note: A },
       s: { ids: [], defaultId: null },
       v: { stationIds: null },
     });
@@ -174,12 +176,13 @@ it("import preserves a whole-column null", async () => {
   });
 });
 
-it("round trips surviving ids into a second venue without carrying source ids", async () => {
+it("round trips surviving ids into a second venue unchanged", async () => {
   await prepareVenue(destination.db);
+  const [owner, kept, left] = [randomUUID(), randomUUID(), randomUUID()];
   await scratch(async (tx) => {
-    await tx.execute(sql`insert into zz_targets values ('A',1),('B',0)`);
+    await tx.execute(sql`insert into zz_targets values (${kept},1),(${left},0)`);
     await tx.execute(
-      sql`insert into zz_owners values ('owner','["A","B"]','{"r":{"ids":["A","B"],"defaultId":"A"}}')`,
+      sql`insert into zz_owners values (${owner},${JSON.stringify([kept, left])},${JSON.stringify({ r: { ids: [kept, left], defaultId: kept } })})`,
     );
     const exported = await exportConfigurationTables(tx, [module]);
     const bundle = bundleWith("[]");
@@ -196,9 +199,7 @@ it("round trips surviving ids into a second venue without carrying source ids", 
         const ids = (await target.execute<{ id: string }>(sql`select id from zz_targets`)).rows.map(
           (r) => r.id,
         );
-        expect(ids).toHaveLength(1);
-        expect(ids).not.toContain("A");
-        expect(ids).not.toContain("B");
+        expect(ids).toEqual([kept]);
         const row = (
           await target.execute<{ ids: string; doc: string }>(sql`select ids,doc from zz_owners`)
         ).rows[0]!;
@@ -213,7 +214,7 @@ it("round trips surviving ids into a second venue without carrying source ids", 
 });
 
 it.each([
-  { ids: '["old-A","elsewhere"]', doc: "{}", field: "ids" },
+  { ids: `["${A}","elsewhere"]`, doc: "{}", field: "ids" },
   { ids: "[3]", doc: "{}", field: "ids" },
   { ids: "[]", doc: '{"r":{"ids":[{"x":1}]}}', field: "doc" },
   { ids: "nope", doc: "{}", field: "ids" },
@@ -244,10 +245,10 @@ it.each([
   }
 });
 
-it.each(['{"r":{"ids":"old-A"}}', '{"r":["old-A"]}'])("refuses malformed path %s", async (doc) => {
+it.each([`{"r":{"ids":"${A}"}}`, `{"r":["${A}"]}`])("refuses malformed path %s", async (doc) => {
   await prepareVenue();
   await scratch(async (tx) => {
-    const bundle = bundleWith('["old-A"]', doc);
+    const bundle = bundleWith(`["${A}"]`, doc);
     await expect(
       importConfigurationTables(tx, bundle, [module], bundle.modules),
     ).rejects.toMatchObject({ code: "setup.request_invalid", params: { field: "zz_owners.doc" } });
@@ -258,7 +259,7 @@ it("refuses an id naming a skipped target", async () => {
   await prepareVenue();
   await scratch(async (tx) => {
     await tx.execute(sql`alter table zz_targets add column person_id text`);
-    const bundle = bundleWith('["old-A"]');
+    const bundle = bundleWith(`["${A}"]`);
     bundle.tables.zz_targets![0]!.person_id = bundle.sourceOperatorId;
     await expect(
       importConfigurationTables(tx, bundle, [module], bundle.modules),
@@ -282,13 +283,16 @@ it.each(['"gone"', '{"r":{"ids":"gone"}}', '{"r":["gone"]}'])(
 it("keeps unrelated scalar values selected by a wildcard", async () => {
   await prepareVenue();
   await scratch(async (tx) => {
-    const doc = '{"note":"old-A","r":{"ids":["old-A"]}}';
-    const bundle = bundleWith('["old-A"]', doc);
+    const doc = `{"note":"${A}","r":{"ids":["${A}"]}}`;
+    const bundle = bundleWith(`["${A}"]`, doc);
     await importConfigurationTables(tx, bundle, [module], bundle.modules);
     const exported = await exportConfigurationTables(tx, [module]);
     const row = exported.tables.zz_owners![0]!;
     const target = exported.tables.zz_targets![0]!;
-    expect(JSON.parse(row.doc as string)).toEqual({ note: "old-A", r: { ids: [target.id] } });
+    expect(JSON.parse(row.doc as string)).toEqual({
+      note: A,
+      r: { ids: [target.id] },
+    });
   });
 });
 
@@ -341,7 +345,7 @@ it("moves print section order and flags to the new venue and drops a removed sec
     .where(eq(sections.ownerMenuId, menu!.id));
   const starters = named.find(({ internalName }) => internalName === "Starters")!.id;
   const drinks = named.find(({ internalName }) => internalName === "Drinks")!.id;
-  expect(starters).not.toBe(first);
+  expect(starters).toBe(first);
   expect(menu!.customerPrintPreferences).toEqual({
     ...DEFAULT_CUSTOMER_MENU_PRINT,
     sections: [drinks, menu!.id, starters],

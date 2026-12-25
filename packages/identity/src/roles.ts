@@ -217,6 +217,7 @@ export async function importAccessRole(
   const [role] = await tx
     .insert(roles)
     .values({
+      id: source.id as string | undefined,
       ...(await checkedRoleName(tx, source.name as string)),
       permissions,
       createdAt: source.created_at as string,

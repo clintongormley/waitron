@@ -9,12 +9,19 @@ import { nowIso } from "./schema/columns.js";
 export type SettingsParse<T> =
   { readonly ok: true; readonly doc: T } | { readonly ok: false; readonly field: string };
 
+/** Whether `table` holds the row `id`. */
+export type HeldRow = (table: string, id: string) => boolean;
+
 export interface SettingsDocument<T extends object> {
   readonly module: string;
   readonly version: number;
   readonly defaults: () => T;
   readonly parse: (doc: unknown) => SettingsParse<T>;
   readonly transfers: boolean | readonly string[];
+  /** The document with every choice naming a row `held` does not know cleared. A document that
+   * transfers and names rows declares it, and asks `held` about each id it holds, in the table it
+   * chooses from, for as long as `held` answers true. */
+  clearMissing?(doc: T, held: HeldRow): T;
 }
 export interface SettingsRead<T> {
   readonly doc: T;

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { builtInRoleForTest, seedPersons } from "@waitron/identity/test/person-rows.js";
 import { expect, it } from "vitest";
 import { and, eq, isNull, sql } from "drizzle-orm";
@@ -299,7 +300,7 @@ it.each(["missing-table", "unknown-column"])(
       const bundle = configurationBundle();
       bundle.modules = { "synthetic-transfer": 1 };
       bundle.tables = {
-        zz_transfer_rows: [{ id: "replacement", name: "Replacement" }],
+        zz_transfer_rows: [{ id: randomUUID(), name: "Replacement" }],
         ...(change === "missing-table" ? { zz_missing: [] } : {}),
       };
       if (change === "unknown-column") bundle.tables.zz_transfer_rows![0]!.unknown = "unsafe";
@@ -346,7 +347,7 @@ it("imports staff without their source login credentials and preserves the targe
   const bundle = configurationBundle();
   bundle.modules = { "synthetic-transfer": 1 };
   const staff = {
-    id: "source-staff",
+    id: randomUUID(),
     display_name: "Imported staff",
     display_name_folded: "imported staff",
     status: "active",
@@ -384,7 +385,7 @@ it("imports staff without their source login credentials and preserves the targe
   ).rows;
   expect(imported).toEqual([
     {
-      id: expect.any(String),
+      id: staff.id,
       display_name: "Imported staff",
       pin_hash: expect.stringMatching(
         /^disabled-import:[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
@@ -398,7 +399,6 @@ it("imports staff without their source login credentials and preserves the targe
       status: "suspended",
     },
   ]);
-  expect(imported[0]!.id).not.toBe(staff.id);
 });
 
 it("omits the source operator's dependent rows while preserving another person's settings", async () => {
@@ -411,8 +411,8 @@ it("omits the source operator's dependent rows while preserving another person's
     bundle.modules = { "synthetic-transfer": 1 };
     bundle.tables = {
       zz_transfer_rows: [
-        { id: "operator-setting", person_id: bundle.sourceOperatorId, name: "Private operator" },
-        { id: "staff-setting", person_id: "source-staff", name: "Staff setting" },
+        { id: randomUUID(), person_id: bundle.sourceOperatorId, name: "Private operator" },
+        { id: randomUUID(), person_id: "source-staff", name: "Staff setting" },
       ],
     };
     await withTransaction(suite.db, (tx) =>
@@ -460,7 +460,7 @@ it.each<[name: string, fields: Record<string, unknown>, active: 0 | 1]>([
   const bundle = configurationBundle();
   bundle.modules = { "synthetic-transfer": 1 };
   bundle.tables = {
-    printers: [{ id: "source-printer", name: "Source printer", active: 1, ...fields }],
+    printers: [{ id: randomUUID(), name: "Source printer", active: 1, ...fields }],
   };
   const module = transfer([{ name: "printers" }]);
   await withTransaction(suite.db, (tx) =>

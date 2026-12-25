@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { sql } from "drizzle-orm";
 import { ALL_MODULES } from "@waitron/composition";
@@ -60,8 +61,9 @@ it("keeps hardware readers, slip settings and profile assignments outside config
   );
   expect((await suite.db.execute(sql`select * from card_readers`)).rows).toEqual([]);
 
+  const profileId = randomUUID();
   await suite.db.run(
-    sql`insert into device_profiles (id,name,form_factor,created_at,updated_at,card_readers) values ('profile','Counter','pos','2026-11-01','2026-11-01','{"ids":["local-reader"],"defaultId":"local-reader"}')`,
+    sql`insert into device_profiles (id,name,form_factor,created_at,updated_at,card_readers) values (${profileId},'Counter','pos','2026-11-01','2026-11-01','{"ids":["local-reader"],"defaultId":"local-reader"}')`,
   );
   const core = {
     ...modules.find((module) => module.name === "core")!,
@@ -71,7 +73,7 @@ it("keeps hardware readers, slip settings and profile assignments outside config
     },
   };
   const profileExport = await exportConfigurationTables(suite.db, [core]);
-  const profile = profileExport.tables.device_profiles!.find((row) => row.id === "profile")!;
+  const profile = profileExport.tables.device_profiles!.find((row) => row.id === profileId)!;
   expect(profile).toBeDefined();
   expect(profile).not.toHaveProperty("card_readers");
   const profileBundle = {

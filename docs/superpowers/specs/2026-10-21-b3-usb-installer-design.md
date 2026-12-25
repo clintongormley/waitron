@@ -1308,6 +1308,8 @@ Only the settings in this inventory travel; it is not a copy of all application 
   (`packages/provisioning/src/configuration-transfer.ts:695-740`). Passkey registrations and login
   sessions are not in the declaration inventory. Staff must be reviewed, reactivated and given
   fresh credentials/enrolments; the exporting admin is created through Live setup, not copied.
+  _2026-12-24: imported people and other rows now keep their ids, except built-in roles and the
+  exporting person (A2370)._
 - Print-agent token hash, last-seen time, host, source node id, setup URL and port are omitted;
   printer poll-token hashes are omitted (`packages/db/src/configuration-transfer.ts:91-106`).
   Non-empty agent/printer/page-printer tables are flagged for reconnect (`:97`, `:103`, `:106`;

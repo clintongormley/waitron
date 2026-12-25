@@ -12,7 +12,7 @@ export interface CollectionSettings {
 export const COLLECTION_SETTINGS = defineSettingsDocument<CollectionSettings>({
   module: "collection",
   version: 1,
-  transfers: false,
+  transfers: true,
   defaults: () => ({
     enabled: false,
     zoneId: null,
@@ -41,6 +41,10 @@ export const COLLECTION_SETTINGS = defineSettingsDocument<CollectionSettings>({
     if (extra !== undefined) return { ok: false, field: extra };
     return { ok: true, doc: value as unknown as CollectionSettings };
   },
+  clearMissing: (doc, held) =>
+    doc.zoneId === null || held("floor_zones", doc.zoneId)
+      ? doc
+      : { ...doc, enabled: false, zoneId: null },
 });
 
 export function readCollectionSettings(tx: Transaction) {

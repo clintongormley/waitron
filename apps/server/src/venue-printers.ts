@@ -1,48 +1,23 @@
 import { and, eq, inArray, isNull, or } from "drizzle-orm";
 import {
-  defineSettingsDocument,
   isA4Printer,
   isReceiptPrinter,
   printers,
   readSettings,
   receiptRollColumns,
   saveSettings,
+  VENUE_PRINTER_FIELDS as FIELDS,
+  VENUE_PRINTERS,
   type SettingsChange,
   type SettingsRead,
   type Transaction,
+  type VenuePrinters,
 } from "@waitron/db";
-import { AppError, isUuid, type DeleteImpactItem } from "@waitron/shared";
+import { AppError, type DeleteImpactItem } from "@waitron/shared";
 import type { DevicePrinter, InvoicePrinter } from "./receipt-print.js";
 import "./errors.js";
 
-export interface VenuePrinters {
-  receiptPrinterId: string | null;
-  invoicePrinterId: string | null;
-}
-
-const FIELDS = ["receiptPrinterId", "invoicePrinterId"] as const;
-
-/** Off the configuration transfer: a transfer gives printers new ids, and settings move unrewritten. */
-export const VENUE_PRINTERS = defineSettingsDocument<VenuePrinters>({
-  module: "venue_printers",
-  version: 1,
-  transfers: false,
-  defaults: () => ({ receiptPrinterId: null, invoicePrinterId: null }),
-  parse(value) {
-    const doc = value as Partial<Record<(typeof FIELDS)[number], unknown>> | null;
-    for (const field of FIELDS) {
-      const id = doc?.[field];
-      if (id !== null && !(typeof id === "string" && isUuid(id))) return { ok: false, field };
-    }
-    return {
-      ok: true,
-      doc: {
-        receiptPrinterId: doc!.receiptPrinterId as string | null,
-        invoicePrinterId: doc!.invoicePrinterId as string | null,
-      },
-    };
-  },
-});
+export { VENUE_PRINTERS };
 
 // A receipt printer's delete sets `deleted_at`; an A4 printer's (`deletePagePrinter`) only switches it
 // off.

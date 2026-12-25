@@ -64,7 +64,7 @@ it("finds every station for a printer, filters stations in SQL and reads pairs i
   ]);
 });
 
-it("normalizes the rewritten printer ids after a configuration import", async () => {
+it("normalizes a station's printer ids after a configuration import", async () => {
   await suite.db
     .insert(kitchenStations)
     .values({ id: "station", name: "Imported", printerIds: ["z", "a", "z"] });

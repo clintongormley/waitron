@@ -1,0 +1,268 @@
+import { globSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { DatabaseSync } from "node:sqlite";
+import { pathToFileURL } from "node:url";
+import { afterAll, describe, expect, it } from "vitest";
+import { ALL_MODULES } from "../packages/composition/src/index.js";
+import type { SettingsDocument } from "../packages/db/src/settings.js";
+import { applyMigrations } from "../packages/migrations/src/apply.js";
+import { migrationOptionsFor } from "../packages/migrations/src/manifest.js";
+import { modulesSettings } from "../packages/module/src/index.js";
+import type { ConfigurationTransferTable } from "../packages/module/src/module.js";
+import { orderedMigrationSets } from "../packages/module/src/module.js";
+import { scratchParent } from "./scratch-dir.mjs";
+import {
+  CARRIED_APART,
+  MOVING_COLUMNS,
+  NEVER_MOVE,
+  SETTINGS,
+  TABLES_THAT_STAY,
+  type FieldFate,
+} from "./transferred-fields.js";
+
+/**
+ * Fails when a table, a column of a carried table or a field of a settings document does not say
+ * whether a configuration file carries it, or says otherwise than the code. `transferred-fields.ts`
+ * says it, except for a table a module classifies `ledger` or `local`, which stays.
+ *
+ * Weaker than its name. It finds settings documents by reading the source text for
+ * `defineSettingsDocument`, and only the top-level fields of a document's defaults: an optional
+ * field is seen only when the list names it, and a field inside another never. It does not notice a
+ * field that names a row but is listed as `moves`. No file is made or read, so a `CARRIED_APART`
+ * document's fields are taken at the list's word; for `NEVER_MOVE` it refuses only a list that says
+ * they move. It does not see what an import changes afterwards.
+ */
+
+const root = join(import.meta.dirname, "..");
+type Definition = Pick<
+  SettingsDocument<object>,
+  "module" | "transfers" | "defaults" | "clearMissing"
+>;
+type Fates = Readonly<Record<string, Readonly<Record<string, FieldFate>>>>;
+
+/** The file carries only the documents in `registered`, the keys of the modules' `settings` seats. */
+function settingsProblems(
+  definitions: readonly Definition[],
+  list: Fates,
+  registered: ReadonlySet<string>,
+): string[] {
+  const problems: string[] = [];
+  const known = new Set(definitions.map(({ module }) => module));
+  for (const module of Object.keys(list))
+    if (!known.has(module)) problems.push(`${module}: no such document`);
+  for (const { module, transfers, defaults, clearMissing } of definitions) {
+    const fates = list[module] ?? {};
+    for (const field of new Set([...Object.keys(defaults()), ...Object.keys(fates)])) {
+      const name = `${module}.${field}`;
+      const fate = fates[field]?.[0];
+      if (fate === undefined) {
+        problems.push(`${name}: says nothing`);
+        continue;
+      }
+      const moves =
+        registered.has(module) &&
+        (typeof transfers === "boolean" ? transfers : transfers.includes(field));
+      if (fate !== "stays" && NEVER_MOVE.includes(name)) problems.push(`${name}: must never move`);
+      else if (moves !== (fate !== "stays") && !(CARRIED_APART.includes(module) && !moves))
+        problems.push(`${name}: listed as "${fate}", but the code ${moves ? "moves" : "keeps"} it`);
+    }
+    const emptied = Object.values(fates).some(([fate]) => fate === "emptied");
+    if (emptied !== (clearMissing !== undefined))
+      problems.push(`${module}: "emptied" and clearMissing go together`);
+  }
+  return problems;
+}
+
+function tableProblems(
+  schema: ReadonlyMap<string, readonly string[]>,
+  declarations: readonly Pick<ConfigurationTransferTable, "name" | "omit">[],
+  moving: Readonly<Record<string, readonly string[]>>,
+  staying: readonly string[],
+): string[] {
+  const problems: string[] = [];
+  const carried = new Map(declarations.map(({ name, omit }) => [name, omit ?? []]));
+  for (const table of new Set([...schema.keys(), ...Object.keys(moving), ...staying])) {
+    const columns = schema.get(table);
+    const omitted = carried.get(table);
+    if (columns === undefined) problems.push(`${table}: no such table`);
+    else if (omitted === undefined) {
+      if (table in moving) problems.push(`${table}: listed as carried, but no module carries it`);
+      else if (!staying.includes(table)) problems.push(`${table}: says nothing`);
+    } else {
+      if (staying.includes(table)) problems.push(`${table}: listed as staying, but it is carried`);
+      const listed = moving[table] ?? [];
+      for (const column of new Set([...columns, ...listed, ...omitted])) {
+        const says = Number(listed.includes(column)) + Number(omitted.includes(column));
+        if (!columns.includes(column)) problems.push(`${table}.${column}: no such column`);
+        else if (says === 0) problems.push(`${table}.${column}: says nothing`);
+        else if (says === 2) problems.push(`${table}.${column}: listed as moving, but omitted`);
+      }
+    }
+  }
+  return problems;
+}
+
+/** The key of each document `text` defines; `?` for one written some other way. */
+const documentKeys = (text: string) =>
+  [
+    ...text.matchAll(
+      /(?<!function )defineSettingsDocument(?:\s*(?:<[^()]*>)?\(\s*\{\s*module:\s*"(\w+)"|\s*[<(])/g,
+    ),
+  ].map((match) => match[1] ?? "?");
+
+const sources = globSync("{apps,packages}/*/src/**/*.ts", { cwd: root })
+  .filter((file) => !/\.test\.ts$|\/testing\//.test(file))
+  .flatMap((file) => {
+    const keys = documentKeys(readFileSync(join(root, file), "utf8"));
+    return keys.length === 0 ? [] : [{ file, keys }];
+  });
+const definitions: Definition[] = [modulesSettings(ALL_MODULES)];
+for (const { file, keys } of sources) {
+  const exported = Object.values(
+    (await import(pathToFileURL(join(root, file)).href)) as Record<string, Definition | undefined>,
+  );
+  for (const key of keys) {
+    const found = exported.find((value) => value?.module === key && "transfers" in value);
+    if (found !== undefined) definitions.push(found);
+  }
+}
+
+const directory = mkdtempSync(join(scratchParent(), "wt-transferred-fields-"));
+afterAll(() => rmSync(directory, { recursive: true, force: true }));
+await applyMigrations(directory, migrationOptionsFor(orderedMigrationSets(ALL_MODULES), null));
+const schema = new Map<string, string[]>();
+for (const file of ["venue.db", "node.db"]) {
+  const connection = new DatabaseSync(join(directory, file), { readOnly: true });
+  for (const { name } of connection
+    .prepare("select name from sqlite_schema where type = 'table'")
+    .all())
+    if (!/^(?:sqlite|__drizzle_migrations)_/.test(String(name)))
+      schema.set(
+        String(name),
+        connection
+          .prepare("select name from pragma_table_xinfo(?)")
+          .all(String(name))
+          .map((column) => String(column.name)),
+      );
+  connection.close();
+}
+const registered = new Set(
+  ALL_MODULES.flatMap((module) => module.settings ?? []).map(({ module }) => module),
+);
+const declarations = ALL_MODULES.flatMap((module) =>
+  module.configurationTransfer?.kind === "tables" ? module.configurationTransfer.tables : [],
+);
+const staying = [
+  ...Object.values(TABLES_THAT_STAY).flat(),
+  ...ALL_MODULES.flatMap((module) => module.classification ?? [])
+    .filter((entry) => entry.class !== "state")
+    .map(({ table }) => table),
+];
+
+describe("everything a venue saves says whether a configuration file carries it", () => {
+  it("reads every settings document the source defines", () => {
+    expect(definitions.map(({ module }) => module).sort()).toEqual(
+      sources.flatMap(({ keys }) => keys).sort(),
+    );
+  });
+
+  it("finds no field of a settings document that is unlisted or listed wrongly", () => {
+    expect(settingsProblems(definitions, SETTINGS, registered)).toEqual([]);
+  });
+
+  it("finds no table or column that is unlisted or listed wrongly", () => {
+    expect(tableProblems(schema, declarations, MOVING_COLUMNS, staying)).toEqual([]);
+    expect(staying).toHaveLength(new Set(staying).size);
+  });
+
+  it("reports the continuous copy's name or the Cloud connection marked as moving", () => {
+    const venue = {
+      ...SETTINGS.venue,
+      streamId: ["moves", "a mistake"],
+      cloudVenueId: ["moves", "a mistake"],
+    } as const;
+    const found = ["venue.cloudVenueId: must never move", "venue.streamId: must never move"];
+    expect(settingsProblems(definitions, { ...SETTINGS, venue }, registered)).toEqual(found);
+  });
+});
+
+describe("the guard itself", () => {
+  const document = (over: Partial<Definition> = {}): Definition => ({
+    module: "zz",
+    transfers: true,
+    defaults: () => ({ a: 1 }),
+    ...over,
+  });
+
+  it.each<[string, Definition, Fates[string], string[]]>([
+    ["a field that says nothing", document(), {}, ["zz.a: says nothing"]],
+    [
+      "a field listed as staying that the code moves",
+      document(),
+      { a: ["stays", ""] },
+      ['zz.a: listed as "stays", but the code moves it'],
+    ],
+    [
+      "a field listed as moving that the code keeps",
+      document({ transfers: ["b"], defaults: () => ({ a: 1, b: 2 }) }),
+      { a: ["moves", ""], b: ["moves", ""] },
+      ['zz.a: listed as "moves", but the code keeps it'],
+    ],
+    [
+      "an emptied field nothing empties",
+      document(),
+      { a: ["emptied", ""] },
+      ['zz: "emptied" and clearMissing go together'],
+    ],
+    ["a field that says what the code does", document(), { a: ["moves", ""] }, []],
+  ])("reports %s", (_what, definition, fates, found) => {
+    expect(settingsProblems([definition], { zz: fates }, new Set(["zz"]))).toEqual(found);
+  });
+
+  it("reports a moving field of a document no module registers", () => {
+    expect(settingsProblems([document()], { zz: { a: ["moves", ""] } }, new Set())).toEqual([
+      'zz.a: listed as "moves", but the code keeps it',
+    ]);
+  });
+
+  it("reports a listed document that does not exist", () => {
+    expect(settingsProblems([], { zz: {} }, new Set())).toEqual(["zz: no such document"]);
+  });
+
+  it("reports each table and column that is unlisted or listed wrongly", () => {
+    const tables = new Map([
+      ["carried", ["id", "new_column", "both"]],
+      ["new_table", ["id"]],
+      ["stays", ["id"]],
+      ["not_carried", ["id"]],
+    ]);
+    expect(
+      tableProblems(
+        tables,
+        [
+          { name: "carried", omit: ["both", "gone"] },
+          { name: "stays", omit: ["id"] },
+        ],
+        { carried: ["id", "both"], not_carried: ["id"] },
+        ["stays", "dropped"],
+      ),
+    ).toEqual([
+      "carried.new_column: says nothing",
+      "carried.both: listed as moving, but omitted",
+      "carried.gone: no such column",
+      "new_table: says nothing",
+      "stays: listed as staying, but it is carried",
+      "not_carried: listed as carried, but no module carries it",
+      "dropped: no such table",
+    ]);
+  });
+
+  it("finds a document's key with and without its type written out", () => {
+    expect(
+      documentKeys('defineSettingsDocument<{ a: Record<string, boolean> }>({ module: "x",'),
+    ).toEqual(["x"]);
+    expect(documentKeys('defineSettingsDocument({\n  module: "y",')).toEqual(["y"]);
+    expect(documentKeys("defineSettingsDocument<Doc>(definition)")).toEqual(["?"]);
+    expect(documentKeys("export function defineSettingsDocument<T extends object>(")).toEqual([]);
+  });
+});

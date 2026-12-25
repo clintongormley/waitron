@@ -48,9 +48,10 @@ afterEach(async () => {
 });
 
 const bundle: ConfigurationBundle = {
-  version: 72,
+  version: 73,
   contentLanguages: null,
   holidayArea: null,
+  bankAccount: null,
   settings: {},
   createdAt: "2026-09-09T00:00:00.000Z",
   sourceOperatorId: "source-admin",
@@ -76,7 +77,7 @@ const bundle: ConfigurationBundle = {
   },
   privacyContact: { privacyNoticeUrl: null, privacyEmail: null },
   modules: { core: 1 },
-  tables: { products: [{ id: "p1" }] },
+  tables: { products: [{ id: "00000000-0000-4000-8000-000000000001" }] },
   reconnect: ["printers"],
 };
 const modules = [
@@ -210,6 +211,7 @@ describe("staged configuration import", () => {
     ["export with service-step settings", { version: 67 }],
     ["export with hex category and product colours", { version: 70 }],
     ["export with editable built-in units", { version: 71 }],
+    ["export whose choices of printer stayed behind", { version: 72 }],
     ["future version", { version: bundle.version + 1 }],
     ["format-9 export", { version: 9, venue: bundle.venue }],
   ])("refuses %s through setup before replacing staged files", async (_label, change) => {

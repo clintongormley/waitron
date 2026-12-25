@@ -193,6 +193,7 @@ when given.
 `packages/db/src/venue-settings.ts`) as `bankAccount: { iban, bankName } | null`, beside the venue's
 other business details; a module's configuration lives in its settings document, and the `taxpayer`
 row holds only the fiscal identity. Not carried by configuration exports.
+(2026-12-25, owner: "Yes, it comes across". A setup file now carries the account; the import saves it only for the same country and tax ID, and emails nobody about it. A2370, #7148.)
 
 **Who may change it (owner, 2026-11-22: "with the email").** Swapping the IBAN on a business's
 invoices is a known fraud. Saving, changing or clearing the bank account takes the same gate as the

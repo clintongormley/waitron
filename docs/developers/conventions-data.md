@@ -2242,16 +2242,26 @@ the server's shape.
 
 ## A column of a transferred table that holds another row's id is a foreign key, a declared `references` entry or left out of the export
 
-A configuration import gives every row whose `id` is text a new one, and rewrites a whole value to the new
-id in a table's `id` column, its foreign-key columns, and the columns its module lists as
-`references` (`importConfigurationTables`, `packages/provisioning/src/configuration-transfer.ts`,
-which reads `pragma_foreign_key_list` for the keys), and the export leaves out the columns a table
-lists in `omit`. Declared `jsonReferences` paths rewrite ids inside JSON as described below.
-Any other column the export
-carries that holds a row's id arrives holding the EXPORTING venue's id. Before W72a (#1230) the
-import replaced any text equal to a bundle id in every column, so a product named like an id arrived
-renamed; the narrowing is what makes this rule necessary. A reference the schema cannot give a
-foreign key goes in `references`.
+A configuration import keeps every row's id (`importConfigurationTables`,
+`packages/provisioning/src/configuration-transfer.ts`). Two ids change: a built-in role's becomes the
+destination's own, and the exporting person's becomes the administrator that setup made. The import
+puts both in foreign-key columns (read from `pragma_foreign_key_list`) and in the columns a module
+lists as `references`. At the declared `jsonReferences` paths it puts only the built-in role's; the
+exporting person's id there is refused. The export leaves out the columns a table lists in `omit`.
+
+Before writing anything, the import refuses (`setup.request_invalid`) an id that is not a lower-case
+UUID of any version, an id used twice in one table, the new administrator's id on an imported person,
+the id of one of the destination's built-in roles on a custom role, and a declared reference naming no row the file brings. After the last module has finished,
+`unresolvedReferences` (`packages/provisioning/src/configuration-ids.ts`) looks again for a declared
+reference naming no row. An undeclared column naming a missing row passes unnoticed, which is why
+this rule remains: a reference the schema cannot give a foreign key goes in `references`. For these
+columns and paths, neither check says which table the row must be in.
+
+A settings document that transfers and names rows declares `clearMissing`. The export clears a
+choice whose row stays behind, and the import refuses one naming no row of the table it chooses from. The venue's and each
+department's printers and the collection settings are such documents.
+
+(Until 2026-12-24 an import gave every row a new id and rewrote what named it.)
 
 Cost: W72a's narrowing (#1230) made two existing columns need a `references` entry; without them
 two transfer cases failed.
@@ -2267,18 +2277,17 @@ describe the ids inside a list. JSON columns holding no row ids need a reason in
 Short id lists owned by one row use `jsonReferences` (rationalisation design R4). Each declaration
 names a column and paths made of object keys and `*` steps, which visit every object value or array
 element. Export removes an id when no exported row has it: an array loses that element, and an
-object field becomes null. Import rewrites each id through the bundle's id map and refuses a
+object field becomes null. Import refuses a
 missing id with `setup.request_invalid`, naming the table and column. An id naming the source
 operator or a row skipped with that operator is refused too. Both export and import refuse
 malformed JSON, a non-string id, or a non-null container of the wrong kind at the root or after a
-named key. Unrelated scalar values selected by a wildcard are skipped. String values outside the declared paths are not remapped;
+named key. Unrelated scalar values selected by a wildcard are skipped. String values outside the declared paths are left alone;
 parsing and serialization can normalize whitespace or numeric values. Whole-column nulls, nulls along a path,
-null id fields and missing keys are skipped. Fixed-key rows that an import keeps must be put in
-the id map by their owning module; this helper does not add them. It does not check target kinds.
+null id fields and missing keys are skipped. It does not check target kinds.
 
 Deleting a referenced row calls `removeIdFromJson` in the same transaction. It removes matching
 array elements and nulls matching object fields, including nested ones, leaving other rows' text
-unchanged. These choices address the import-rewrite and export-pruning gaps in
+unchanged. These choices address the import and export-pruning gaps in
 `docs/superpowers/specs/2026-11-02-rationalisation/tables-devices.md` §7. Its third gap is not built:
 department deletion refuses a live profile in `service-delete.ts`, and `checkedScope` in
 `profile-access.ts` refuses disabled departments or zones; retired profiles are deliberately left
@@ -2287,7 +2296,7 @@ behind. The synthetic round-trip and refusal cases are in
 its own declaration, deletion call and round-trip case. Enrolled devices do not travel in
 configuration bundles. Their `devices.made_here_station_ids` list holds at most one station, and
 `deleteStation` clears that id in the same transaction. Configuration format 49 carries
-`device_profiles.order_zone_ids` and remaps the zone ids on import. A null list allows every zone
+`device_profiles.order_zone_ids`. A null list allows every zone
 of the profile's department and an empty list allows none. Removing a zone removes its id from
 those lists in the same transaction. A department deletion also checks profiles in other
 departments that still point to a zone being deleted. If the profile has another allowed zone,
@@ -2295,7 +2304,7 @@ deletion can move its starting zone there. Otherwise the deletion names the prof
 
 Configuration format 51 stores each device profile's ordered printer choices and defaults in
 `device_profiles.printer_lists`. You can transfer both receipt and office invoice choices. The
-export drops deleted printer ids and the import assigns the destination's printer ids. Receipt
+export drops deleted printer ids. Receipt
 and office Delete clear their choices and defaults in the same transaction that removes the printer
 from service. A role can become empty after Delete. An empty role and an absent role both offer
 no printer. The printer round trip in `apps/server/src/configuration-transfer.test.ts` checks
@@ -2304,8 +2313,7 @@ order, defaults and a deleted printer.
 Configuration format 52 carries a profile's kitchen view in `device_profiles.kitchen_views`.
 A profile has one station, pass or pass monitor view, or none. A view's null list covers all
 stations or zones and an empty list covers none. Deleting a station or zone clears it from the
-list in the same transaction. Export drops inactive stations and zones from the lists, and import
-remaps the remaining IDs. A pass view with no display choice shows other stations.
+list in the same transaction. Export drops inactive stations and zones from the lists. A pass view with no display choice shows other stations.
 
 The export leaves behind each row whose `leaveBehindWhenSet` column is not null (a retired
 device profile, `retired_at`; the hidden product behind a custom item, `custom_item_key`), or whose
@@ -2340,13 +2348,13 @@ bundle's `createdAt` (`refuseSkippedPaint`). The menu validator takes only the t
 ### Service-period configuration
 
 Configuration format 59 carries a period's Last orders offsets in `menu_periods.last_orders`.
-The transfer remaps each station ID and keeps the No preparation target. Deleting a station removes
+The transfer keeps each station ID and the No preparation target. Deleting a station removes
 its offsets in the same transaction. The service-period round trip checks both kinds of target.
 
 (2026-11-16, A1308 mn12: staff-menu ids now live in display order in
 `menu_periods.staff_menu_ids`. Configuration transfer declares those ids through
 `jsonReferences`; `apps/server/src/configuration-transfer.test.ts` checks that a second venue
-receives new menu ids in the same order.)
+receives the menu ids in the same order.)
 
 (2026-10-21, A789: the period end offset is gone. The first measurement below tested it; the
 second's `-t` filter names the service-period round-trip test as it was named then.)
@@ -7330,14 +7338,17 @@ Configuration copies carry each saved document whose definition has `transfers: 
 `settings.<module>: { version, doc }`. Import checks every document before writing, then replaces
 only the transferring modules' rows, at revision 1 with no saver. An omitted document clears its
 row and reads as defaults; other modules' rows stay. Before go-live another document version is
-refused, never converted. Keep row ids out of copied documents: this path does not rewrite JSON
-references (design R4).
+refused, never converted. A copied document may name rows, because an import keeps their ids; it then
+declares `clearMissing`
+([transferred ids](#a-column-of-a-transferred-table-that-holds-another-rows-id-is-a-foreign-key-a-declared-references-entry-or-left-out-of-the-export)).
+It never names a built-in role or a person: an import does not change ids inside documents.
 
 Format 57 carries the tips switch in the payments document. An import keeps the destination's
 provider On/Off choices and practice switch. When the bundle lacks the payments document, tips
 take their default.
 
-Keep row ids out of documents, except the short lists owned by one row allowed by design R4.
+A document may hold the id of a row it chooses, such as a printer or zone; clear it when that row is
+deleted.
 A per-module database rule is a pair of triggers in `packages/db/triggers/core.sql`, named
 `settings_<module>_<rule>_insert` and `_update`: `before insert` and `before update of doc on settings`,
 with `when new.module = '<module>'`, raising the domain code through `raise(abort, '<code>')`.
@@ -7348,7 +7359,9 @@ and a different module's accepting control.
 `scripts/settings-not-migrated.test.ts` scans migration and trigger SQL for writes; it does not see
 TypeScript run during migration or start. The pinned-CHECK case in `packages/db/src/settings.test.ts`
 reads the built table's text and checks the four shared constraints, not what each enforces.
-Nothing checks that documents hold no row ids or that a module declares its document in its seat.
+Nothing checks that a document naming rows declares `clearMissing`. `scripts/transferred-fields.test.ts`
+notices a document missing from its module's seat only when the list says one of its fields moves,
+and never for `venue` or `business_day`.
 
 ## Root receipts moved on 2026-11-09
 
@@ -7634,6 +7647,24 @@ all six languages. An older configuration file may hold one that was renamed or 
 and an import copies unit rows as they are. The format therefore goes from 71 to 72, and a format-71
 file is refused as outdated; nothing converts it. The "export with editable built-in units" case in
 `apps/server/src/configuration-import.test.ts` checks that refusal.
+
+### Same ids and configuration format 73 (2026-12-24, A2370)
+
+An import keeps the ids in the file, so the venue's and departments' chosen printers and the
+collection settings now cross. The new `bankAccount` field crosses with them, and is saved only when
+the file's country and tax ID are the new venue's. A format-72 file lacks those choices and is
+refused as outdated.
+
+`scripts/transferred-fields.ts` says what moves and what stays, except that a table its module
+classifies `ledger` or `local` stays without being listed. Its guard,
+`scripts/transferred-fields.test.ts`, makes no file and reads none, so:
+
+- it reads only the top-level fields of a settings document's defaults. It sees an optional field only
+  when the list names it, and never a field inside another;
+- it does not notice a field that names a row but is listed as `moves`;
+- it takes the list's word for `venue` and `business_day`, whose moving fields the file holds elsewhere;
+- it refuses a list that says `streamId` or `cloudVenueId` moves, not code that writes one into the file;
+- it does not see what an import changes afterwards, such as a person's status.
 
 ## Archive keys and certificate opening
 

@@ -147,7 +147,7 @@ Les impressores USB, Bluetooth i de xarxa continuen activades o desactivades, ta
 - **Impressores Bluetooth:** si és un altre servidor, posa en mode d’aparellament cada impressora que estava aparellada amb l’anterior, perquè l’aparellament s’hi queda. Obre **Afegeix una impressora**, tria **Aparella** al costat del nom, introdueix el PIN i torna a triar **Aparella**.
 - **Agents d’impressió d’altres dispositius:** si en tens, [torna’ls a aparellar](printers.md#print-agents).
 - **Impressores d’oficina (A4):** torna-les a afegir amb **Afegeix una impressora**.
-- **Impressores del local i dels departaments:** [torna-les a triar](printers.md#venue-printers).
+- **Impressores del local i dels departaments:** si en alguna havies triat la impressora de demostració, [tria’n una altra](printers.md#venue-printers).
 
 ## Impressores del local {#venue-printers}
 

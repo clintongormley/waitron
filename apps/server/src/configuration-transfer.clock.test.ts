@@ -75,7 +75,7 @@ it("round-trips the clock-in capability and still refuses a shared display", asy
       .from(deviceProfiles)
       .where(eq(deviceProfiles.name, "Clock only"));
     const imported = await getDeviceProfile(tx, clock!.id);
-    expect(imported!.id).not.toBe(venue.profileId);
+    expect(imported!.id).toBe(venue.profileId);
     expect(imported!.capabilities).toEqual(["clock-in"]);
     expect(profileAllows(imported!, "clock-in")).toBe(true);
     const [kitchen] = await tx

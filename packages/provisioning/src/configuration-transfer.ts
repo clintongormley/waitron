@@ -3,25 +3,31 @@ import {
   assertUsableAdminRemains,
   listAdminHolders,
   prepareAccessRoleImport,
-  importAccessRole,
   importAccessRoleMembership,
 } from "@waitron/identity";
 import { createStarterStaffRole } from "@waitron/staffing";
 import { readStarterStaffLanguage } from "@waitron/venue-service";
 import {
   exportSettingsDocuments,
+  heldIn,
   checkImportedSettings,
+  checkSettingsReferences,
   importSettingsDocuments,
   type TransferredSettings,
 } from "./settings-transfer.js";
 import { requireCountryTimeZone, starterName } from "@waitron/country-packs";
+import {
+  checkConfigurationIds,
+  destinationIds,
+  rewriteJsonReferences,
+  unresolvedReferences,
+} from "./configuration-ids.js";
 import { printerWorksAfterImport } from "./configuration-printers.js";
 import { STARTER_JOB_ROLE_NAMES } from "./starter-content.js";
 import { randomUUID } from "node:crypto";
-import { and, eq, inArray, isNull, notInArray, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, notInArray, sql } from "drizzle-orm";
 import {
   AppError,
-  newRowId,
   nodeId as brandNodeId,
   businessDayAt,
   cutoverForBusinessDay,
@@ -35,6 +41,7 @@ import {
   invoiceSeries,
   persons,
   personStaffRoles,
+  roles,
   staffRoles,
   readVenue,
   readVenueSettings,
@@ -44,6 +51,8 @@ import {
   menus,
   VENUE_SETTINGS,
   readVenueClock,
+  readTaxpayer,
+  type BankAccount,
   type Database,
   type Transaction,
 } from "@waitron/db";
@@ -184,7 +193,8 @@ export async function buildConfigurationBundle(
         ? null
         : { defaultLanguage: doc.defaultContentLanguage!, languages: doc.contentLanguages },
     holidayArea: doc.holidayArea,
-    settings: await exportSettingsDocuments(db, modules),
+    bankAccount: doc.bankAccount,
+    settings: await exportSettingsDocuments(db, modules, heldIn(transferred.tables)),
     modules: Object.fromEntries(
       Object.entries(moduleVersions).filter(([name]) =>
         modulesWithSets(modules).some((module) => module.name === name),
@@ -194,7 +204,7 @@ export async function buildConfigurationBundle(
   };
 }
 
-const CONFIGURATION_FORMAT = 72;
+const CONFIGURATION_FORMAT = 73;
 
 export interface ConfigurationBundle {
   preparation?: PreparationSource;
@@ -211,6 +221,7 @@ export interface ConfigurationBundle {
     cityKey: string;
     areaKey: string | null;
   } | null;
+  bankAccount: BankAccount | null;
   modules: Record<string, number>;
   tables: Record<string, Array<Record<string, unknown>>>;
   reconnect: string[];
@@ -282,61 +293,6 @@ const ROWID = "__export_rowid";
  * table names are lowercase ASCII. */
 function asciiLower(name: string): string {
   return name.replace(/[A-Z]/g, (letter) => letter.toLowerCase());
-}
-
-function mapJsonPath(
-  value: unknown,
-  path: readonly string[],
-  map: (id: string) => string | undefined,
-  field: string,
-  wildcardSelected = false,
-): unknown {
-  if (value === null) return null;
-  if (path.length === 0) {
-    if (typeof value !== "string") throw new AppError("setup.request_invalid", { field });
-    return map(value);
-  }
-  if (typeof value !== "object") {
-    if (wildcardSelected) return value;
-    throw new AppError("setup.request_invalid", { field });
-  }
-  const [step, ...rest] = path;
-  if (Array.isArray(value)) {
-    if (step !== "*") throw new AppError("setup.request_invalid", { field });
-    return value
-      .map((item) => mapJsonPath(item, rest, map, field, true))
-      .filter((item) => item !== undefined);
-  }
-  return Object.fromEntries(
-    Object.entries(value).map(([key, item]) => [
-      key,
-      step === "*" || step === key
-        ? (mapJsonPath(item, rest, map, field, step === "*") ?? null)
-        : item,
-    ]),
-  );
-}
-
-function rewriteJsonReferences(
-  row: Record<string, unknown>,
-  declaration: ConfigurationTransferTable,
-  map: (id: string, field: string) => string | undefined,
-): void {
-  for (const reference of declaration.jsonReferences ?? []) {
-    const field = `${declaration.name}.${reference.column}`;
-    const source = row[reference.column];
-    if (source === null) continue;
-    if (typeof source !== "string") throw new AppError("setup.request_invalid", { field });
-    let value: unknown;
-    try {
-      value = JSON.parse(source);
-    } catch {
-      throw new AppError("setup.request_invalid", { field });
-    }
-    for (const path of reference.paths)
-      value = mapJsonPath(value, path, (id) => map(id, field), field);
-    row[reference.column] = JSON.stringify(value);
-  }
 }
 
 /** Read the explicitly declared configuration tables (one taxpayer per database), less the rows a
@@ -665,10 +621,11 @@ function parseConfigurationBundle(value: unknown): ConfigurationBundle {
     contentLanguages: policy === null ? null : policy.languages,
     defaultContentLanguage: policy === null ? null : policy.defaultLanguage,
     holidayArea: value.holidayArea,
+    bankAccount: value.bankAccount,
   });
   if (!parsed.ok) {
     if (parsed.field === "contentLanguages") throw new AppError("content.languages_invalid", {});
-    throw new AppError("setup.request_invalid", { field: "holidayArea" });
+    throw new AppError("setup.request_invalid", { field: parsed.field });
   }
   requireCountryTimeZone(venue.country as string, venue.timeZone);
   return value as unknown as ConfigurationBundle;
@@ -771,7 +728,7 @@ export function validateConfigurationBundle(
     throw new AppError("setup.configuration_outdated", {});
   }
   checkImportedSettings(bundle.settings, modules);
-  checkedRows(bundle, modules);
+  const rows = checkedRows(bundle, modules);
   for (const field of PRIVACY_CONTACT_FIELDS) {
     const value = bundle.privacyContact[field];
     if (typeof value === "string") privacyContactChecked(field, value);
@@ -789,20 +746,21 @@ export function validateConfigurationBundle(
     const contribution = module.configurationTransfer;
     if (contribution?.kind === "tables") contribution.validate?.(bundle.tables, exported);
   }
+  checkConfigurationIds(rows, bundle.sourceOperatorId);
+  checkSettingsReferences(bundle.settings, modules, heldIn(bundle.tables));
 }
 
-async function savePreparation(
-  tx: Transaction,
-  source: PreparationSource,
-  nodeId: string,
-  ids: ReadonlyMap<string, string>,
-) {
+async function savePreparation(tx: Transaction, source: PreparationSource, nodeId: string) {
   const imported = [];
   for (const menu of source.menus) {
-    const id = ids.get(menu.id);
-    if (!id) throw new AppError("setup.configuration_unreadable", {});
-    await tx.update(menus).set({ onlineAddress: menu.address }).where(eq(menus.id, id));
-    imported.push({ ...menu, id, hash: (await buildMenuDocument(tx, id)).workingHash });
+    const { id } = menu;
+    const saved = await tx
+      .update(menus)
+      .set({ onlineAddress: menu.address })
+      .where(eq(menus.id, id))
+      .returning({ id: menus.id });
+    if (saved.length === 0) throw new AppError("setup.configuration_unreadable", {});
+    imported.push({ ...menu, hash: (await buildMenuDocument(tx, id)).workingHash });
   }
   await saveVenueFields(tx, { preparation: { ...source, nodeId, menus: imported } }, null);
 }
@@ -864,8 +822,9 @@ export async function importConfigurationTables(
   // Which columns hold bytes, so the bundle's `\x<hex>` strings go back in as BYTES: a string bound
   // to a BLOB column is stored as text.
   const blobColumns = new Map<string, Set<string>>();
-  // A name or other text may equal a bundle id, so only these columns are rewritten to new ids.
+  // A name or other text may equal a bundle id, so only these columns are rewritten.
   const idColumns = new Map<string, Set<string>>();
+  const textIds = new Set<string>();
   for (const [declaration] of checked) {
     // The table-valued `pragma_table_info(?)` binds its argument, unlike the `pragma table_info`
     // statement. An unknown table yields no rows, which the empty check below refuses.
@@ -885,22 +844,50 @@ export async function importConfigurationTables(
           .map((row) => row.column_name),
       ),
     );
+    if (
+      result.rows.some(
+        (row) => row.column_name === "id" && row.column_type.toUpperCase().includes("TEXT"),
+      )
+    )
+      textIds.add(declaration.name);
     const keys = await tx.execute<{ from: string; table: string }>(sql`
       select "from", "table" from pragma_foreign_key_list(${declaration.name})
     `);
     idColumns.set(
       declaration.name,
-      new Set(["id", ...keys.rows.map((row) => row.from), ...(declaration.references ?? [])]),
+      new Set([...keys.rows.map((row) => row.from), ...(declaration.references ?? [])]),
     );
   }
   for (const [declaration, rows] of checked) {
     const allowed = columns.get(declaration.name)!;
+    // SQLite keeps a missing id as null and a number as text, and nothing could then find the row.
+    if (textIds.has(declaration.name) && rows.some((row) => typeof row.id !== "string"))
+      throw new AppError("setup.request_invalid", { field: `${declaration.name}.id` });
     for (const row of rows) {
       if (Object.keys(row).some((field) => !allowed.has(field))) {
         throw new AppError("setup.request_invalid", { field: `table:${declaration.name}` });
       }
     }
   }
+
+  if (
+    bundle.tables.persons?.some(
+      (person) =>
+        person.id !== bundle.sourceOperatorId &&
+        administrators.some((administrator) => administrator.id === person.id),
+    )
+  )
+    throw new AppError("setup.request_invalid", { field: "persons.id" });
+  const builtInRoles = await tx
+    .select({ id: roles.id })
+    .from(roles)
+    .where(isNotNull(roles.builtInKey));
+  if (
+    bundle.tables.roles?.some(
+      (role) => role.built_in_key === null && builtInRoles.some(({ id }) => id === role.id),
+    )
+  )
+    throw new AppError("setup.request_invalid", { field: "roles.id" });
 
   // Moves the key checks to COMMIT, for this transaction only; the caller's commit still checks the
   // final state.
@@ -930,35 +917,23 @@ export async function importConfigurationTables(
   const sourceOperatorIds = new Set(
     bundle.sourceOperatorId === "" ? [] : [bundle.sourceOperatorId],
   );
-  const idMap = new Map<string, string>();
-  const jsonIdMap = new Map<string, string>();
-  for (const [declaration, rows] of checked) {
-    for (const row of rows) {
-      if (typeof row.id === "string") {
-        const mapped = declaration.name === "roles" ? await importAccessRole(tx, row) : newRowId();
-        idMap.set(row.id, mapped);
-        if (declaration.name === "persons" && row.id === bundle.sourceOperatorId) continue;
-        if (typeof row.person_id === "string" && sourceOperatorIds.has(row.person_id)) continue;
-        jsonIdMap.set(row.id, mapped);
-      }
-    }
-  }
+  const destinationId = await destinationIds(
+    tx,
+    bundle.tables.roles ?? [],
+    bundle.sourceOperatorId,
+    administrators[0]?.id,
+  );
   for (const [declaration, rows] of checked) {
     for (const source of rows) {
       if (declaration.name === "roles") continue;
       if (declaration.name === "persons" && source.id === bundle.sourceOperatorId) continue;
       if (typeof source.person_id === "string" && sourceOperatorIds.has(source.person_id)) continue;
       const row: Record<string, unknown> = { ...source };
-      rewriteJsonReferences(row, declaration, (id, field) => {
-        const mapped = jsonIdMap.get(id);
-        if (mapped === undefined) throw new AppError("setup.request_invalid", { field });
-        return mapped;
-      });
+      rewriteJsonReferences(row, declaration, destinationId);
       const blobs = blobColumns.get(declaration.name)!;
       const ids = idColumns.get(declaration.name)!;
       for (const [field, value] of Object.entries(row)) {
-        if (ids.has(field) && typeof value === "string" && idMap.has(value))
-          row[field] = idMap.get(value)!;
+        if (ids.has(field) && typeof value === "string") row[field] = destinationId(value);
         else if (blobs.has(field)) row[field] = decodeBytes(value);
       }
       if (declaration.name === "person_roles") {
@@ -995,7 +970,7 @@ export async function importConfigurationTables(
     const importedRoles = await tx.select().from(staffRoles);
     const exportingRoles = (bundle.tables.person_staff_roles ?? [])
       .filter((row) => row.person_id === bundle.sourceOperatorId)
-      .map((row) => idMap.get(String(row.staff_role_id))!);
+      .map((row) => String(row.staff_role_id));
     const administratorRoles =
       exportingRoles.length > 0
         ? exportingRoles
@@ -1039,12 +1014,16 @@ export async function importConfigurationTables(
     },
     null,
   );
+  const taxpayer = await readTaxpayer(tx);
+  const sameTaxpayer =
+    taxpayer?.country === bundle.venue.country && taxpayer.taxId === bundle.venue.taxId;
   await saveVenueFields(
     tx,
     {
       contentLanguages: bundle.contentLanguages?.languages ?? null,
       defaultContentLanguage: bundle.contentLanguages?.defaultLanguage ?? null,
       holidayArea: bundle.holidayArea,
+      ...(sameTaxpayer && { bankAccount: bundle.bankAccount }),
     },
     null,
   );
@@ -1054,6 +1033,9 @@ export async function importConfigurationTables(
     if (contribution?.kind === "tables") await contribution.afterImport?.(tx);
   }
   if (productionNodeId && bundle.preparation)
-    await savePreparation(tx, bundle.preparation, productionNodeId, idMap);
+    await savePreparation(tx, bundle.preparation, productionNodeId);
   await assertUsableAdminRemains(tx);
+  const [missing] = await unresolvedReferences(tx, modules);
+  if (missing !== undefined)
+    throw new AppError("setup.request_invalid", { field: `${missing.table}.${missing.column}` });
 }

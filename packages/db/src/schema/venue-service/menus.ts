@@ -25,7 +25,7 @@ export const menuPeriods = table(
      */
     floorPlanSetId: id("floor_plan_set_id").references(() => floorPlanSets.id),
     // JSON has no menu key: writeMenuPeriod checks active choices and duplicates.
-    // validateMenuTimetables checks bundle IDs; jsonReferences remaps them on import.
+    // validateMenuTimetables checks bundle IDs; an import refuses one naming no row.
     // Menus are only deactivated.
     // Null inherits the customer menu. An explicit null menu ID closes collection.
     onlineMenu: json<{ menuId: string | null }>("online_menu"),
