@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
+import type { TillApi } from "./api/client.js";
+import type { Draft } from "./api/drafts-api.js";
 import type { PartyBill } from "./api/floor-api.js";
 import type { BillBalance } from "./api/payments-api.js";
+import type { DraftSync } from "./state/draft-sync.js";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
@@ -60,6 +64,46 @@ const unserved = {
   context: { billStatus: "settled", stage: "not_started", components: [] },
 };
 
+/** Another person's dish, not sent, on Bill 2. */
+const othersDraft: Draft = {
+  id: "draft-2",
+  partyId: "v1",
+  billId: "wo-5",
+  ownerId: "p2",
+  ownerName: "Beto",
+  revision: 1,
+  takenOverFrom: null,
+  lines: [
+    {
+      slot: 0,
+      joinGroupId: null,
+      afterGroupId: null,
+      id: "draft-line-1",
+      sourceLineId: null,
+      source: null,
+      menuItemId: "menu-item-flan",
+      variantId: null,
+      menuVersionId: null,
+      options: [],
+      extras: [],
+      note: null,
+      quantity: "1",
+      courseId: null,
+      makeAt: null,
+      noMerge: false,
+      unavailable: false,
+    },
+  ],
+};
+/** Another till takes Bill 1 and lets it go. */
+function editElsewhere(): void {
+  drafts.drafts.push({ ...othersDraft, billId: "wo-4" });
+  drafts.edit("wo-4");
+  drafts.drafts.pop();
+  drafts.edit("wo-4");
+}
+const flan = { name: "Flan", unitPriceGross: "4.00", takeawayRateBp: null };
+
 /** A box holding the table's `rows`, which closes a bill when asked and, as the real one does,
  * finishes the table only once every bill with dishes is closed and every dish is served. */
 async function openBox(
@@ -75,7 +119,7 @@ async function openBox(
     equipment?: object;
     dish?: boolean;
     /** Runs with the table open, before Finish table is pressed. */
-    before?: (el: TillApp) => void;
+    before?: (el: TillApp, box: { api: TillApi; bills: PartyBill[] }) => void | Promise<void>;
     api?: Record<string, unknown>;
   } = {},
 ) {
@@ -137,12 +181,14 @@ async function openBox(
   });
   const { el } = await mountWidget<TillApp>("till-app", { api });
   await openTable(el);
-  before?.(el);
+  await before?.(el, { api, bills });
   emit(tableOrder(el), "finish-table");
   await flush(el, 8);
   return { el, api, box, log };
 }
 
+const draftOf = (el: TillApp) =>
+  (el as unknown as { viewOptions: { draftSync: DraftSync } }).viewOptions.draftSync;
 const sheet = (el: TillApp) => el.shadowRoot!.querySelector("[data-finish-overpaid]");
 const rowsOf = (el: TillApp) =>
   [...(sheet(el)?.querySelectorAll("wt-menu-row") ?? [])].map((row) => [
@@ -163,6 +209,7 @@ async function finish(el: TillApp) {
   finishButton(el)!.click();
 }
 const NO_PRINTER = "Receipt could not print. No receipt printer is assigned to this device.";
+const NOT_DELIVERED = "Full invoice not delivered.";
 const STILL_UNPAID = "A bill for this table is still unpaid.";
 
 it("closes and prints each paid bill in turn, then finishes the table", async () => {
@@ -187,7 +234,9 @@ it("with no printer, closes every bill, finishes the table and says so once", as
   const { el, api, log } = await openBox([first, second], { equipment: noPrinter });
   await finish(el);
   await expect.poll(() => log).toEqual(["close wo-4", "close wo-5", "finish"]);
-  await expect.poll(() => text(appRefusal(el))).toBe(NO_PRINTER);
+  await expect
+    .poll(() => text(appRefusal(el)))
+    .toBe("Receipts could not print. No receipt printer is assigned to this device.");
   expect(floor(el)).not.toBeNull();
   expect(documentWindow(el)).toBeNull();
   expect(api.printReceipt).not.toHaveBeenCalled();
@@ -223,7 +272,52 @@ it("sends an invoice saved for email its own way", async () => {
   await finish(el);
   await expect.poll(() => log).toEqual(["close wo-4", "finish"]);
   expect(api.printReceipt).not.toHaveBeenCalled();
-  await expect.poll(() => text(appRefusal(el))).toBe("Full invoice not delivered");
+  await expect.poll(() => text(appRefusal(el))).toBe(NOT_DELIVERED);
+});
+
+it("says a full invoice with no printer was not delivered, and why", async () => {
+  const { el } = await openBox([{ ...first, ...invoice }], { equipment: noPrinter });
+  await expect.poll(() => rowsOf(el)).toEqual([["Bill 1 · €40.50", "Invoice to print", false]]);
+  await finish(el);
+  await expect
+    .poll(() => text(appRefusal(el)))
+    .toBe(
+      `${NOT_DELIVERED} No receipt printer is assigned to this device to print the invoice on.`,
+    );
+});
+
+it.each([
+  ["receipt first", [first, { ...second, ...invoice }]],
+  ["invoice first", [{ ...first, ...invoice }, second]],
+])("names a receipt and an invoice that both failed, the %s", async (_, rows) => {
+  const { el } = await openBox(rows, { equipment: noPrinter });
+  await finish(el);
+  await expect.poll(() => text(appRefusal(el))).toBe(`${NO_PRINTER} ${NOT_DELIVERED}`);
+});
+
+it("keeps Finish table's colour and focus, with its spinner, while the bills close", async () => {
+  const { el, api, log } = await openBox([first, second]);
+  const close = vi.mocked(api.closeZeroBill).getMockImplementation()!;
+  let answer!: () => void;
+  const answered = new Promise<void>((resolve) => (answer = resolve));
+  vi.mocked(api.closeZeroBill).mockImplementation(async (...args) => {
+    await answered;
+    return close(...args);
+  });
+  await expect.poll(() => finishButton(el)?.disabled).toBe(false);
+  expect(finishButton(el)!.loading).toBe(false);
+  finishButton(el)!.focus();
+  await userEvent.click(finishButton(el)!);
+  await expect.poll(() => finishButton(el)!.loading).toBe(true);
+  expect(finishButton(el)!.variant).toBe("primary");
+  expect(finishButton(el)!.disabled).toBe(false);
+  expect(el.shadowRoot!.activeElement).toBe(finishButton(el));
+  await userEvent.click(finishButton(el)!, { force: true });
+  await flush(el);
+  expect(api.closeZeroBill).toHaveBeenCalledOnce();
+  answer();
+  await expect.poll(() => log.at(-1)).toBe("finish");
+  expect(api.closeZeroBill).toHaveBeenCalledTimes(2);
 });
 
 it("stops at a refused bill, says why, and shows the closed one as paid", async () => {
@@ -258,6 +352,64 @@ it("prints the receipt of a bill whose close got no answer, and carries on", asy
     .toEqual(["close wo-4", "print wo-4", "close wo-5", "print wo-5", "finish"]);
 });
 
+it.each(["Try again", "Back"])(
+  "asks for the receipt of a bill that %s then finds closed, its close and the reads after it unanswered",
+  async (how) => {
+    const { el, api, box, log } = await openBox([first, second]);
+    const read = vi.mocked(api.getPartyBills).getMockImplementation()!;
+    vi.mocked(api.closeZeroBill).mockImplementationOnce(async (id) => {
+      box.billFor(id).status = "settled";
+      vi.mocked(api.getPartyBills).mockRejectedValue(new TypeError("Failed to fetch"));
+      throw new TypeError("Failed to fetch");
+    });
+    const button = (name: string) => sheet(el)!.querySelector<HTMLElement>(`[data-finish-${name}]`);
+    await finish(el);
+    await expect.poll(() => button("retry")).not.toBeNull();
+    expect(redLine(el)).toBe("The box did not answer.");
+    expect(log).toEqual([]);
+    vi.mocked(api.getPartyBills).mockImplementation(read);
+    if (how === "Try again") button("retry")!.click();
+    else {
+      button("back")!.click();
+      await flush(el);
+      emit(tableOrder(el), "finish-table");
+    }
+    await expect.poll(() => log).toEqual(["print wo-4"]);
+    expect(api.printReceipt).toHaveBeenCalledWith("wo-4", { ifOwed: true });
+    await finish(el);
+    await expect.poll(() => log).toEqual(["print wo-4", "close wo-5", "print wo-5", "finish"]);
+  },
+);
+
+it("reads the edits again after a close is refused as out of date, for the next press", async () => {
+  const { el, api, log } = await openBox([first]);
+  vi.mocked(api.closeZeroBill).mockImplementationOnce(async () => {
+    editElsewhere();
+    throw { code: "draft.out_of_date", status: 409 };
+  });
+  await finish(el);
+  await expect.poll(() => redLine(el)).toBe("This order has changed since you opened it.");
+  await finish(el);
+  await expect.poll(() => log.at(-1)).toBe("finish");
+  const sent = vi.mocked(api.closeZeroBill).mock.calls.map(([, ask]) => ask.expectedEdit);
+  expect(sent[1]!.editorVersion).toBe(drafts.edit("wo-4").editorVersion);
+  expect(sent[1]).not.toEqual(sent[0]);
+});
+
+it("asks whether a bill from the copy was paid when its close is refused for that", async () => {
+  const { el, api } = await openBox([first], {
+    api: { retrieveWorkingOrder: vi.fn().mockResolvedValue({ id: "wo-4", fromCopy: true }) },
+  });
+  vi.mocked(api.closeZeroBill).mockRejectedValue({
+    code: "copied_bill.unanswered",
+    status: 409,
+    workingOrderId: "wo-4",
+  });
+  await finish(el);
+  await expect.poll(() => el.shadowRoot!.querySelector("till-copied-bill-dialog")).not.toBeNull();
+  expect(redLine(el)).toBe("");
+});
+
 it("leaves an empty bill out, and does not close it", async () => {
   const empty: Row = {
     workingOrderId: "wo-5",
@@ -285,36 +437,7 @@ describe("still refuses", () => {
   });
 
   it("a bill with another person's unsent dishes", async () => {
-    drafts.drafts.push({
-      id: "draft-2",
-      partyId: "v1",
-      billId: "wo-5",
-      ownerId: "p2",
-      ownerName: "Beto",
-      revision: 1,
-      takenOverFrom: null,
-      lines: [
-        {
-          slot: 0,
-          joinGroupId: null,
-          afterGroupId: null,
-          id: "draft-line-1",
-          sourceLineId: null,
-          source: null,
-          menuItemId: "menu-item-flan",
-          variantId: null,
-          menuVersionId: null,
-          options: [],
-          extras: [],
-          note: null,
-          quantity: "1",
-          courseId: null,
-          makeAt: null,
-          noMerge: false,
-          unavailable: false,
-        },
-      ],
-    });
+    drafts.drafts.push(othersDraft);
     const { el, log } = await openBox([first, second]);
     await expect.poll(() => finishRefusal(el)).toContain(STILL_UNPAID);
     expect(sheet(el)).toBeNull();
@@ -330,6 +453,45 @@ describe("still refuses", () => {
         vi.spyOn(viewOptions.paymentChecks(), "billPaymentHeld").mockReturnValue(true);
       },
     });
+    await expect.poll(() => finishRefusal(el)).toContain(STILL_UNPAID);
+    expect(sheet(el)).toBeNull();
+    expect(log).toEqual([]);
+  });
+
+  it.each(["not sent or saved yet", "put aside as the bill changed elsewhere"])(
+    "a bill with a dish of your own %s",
+    async (how) => {
+      const { el, log } = await openBox([first], {
+        api: { saveDraft: vi.fn(() => new Promise(() => {})) },
+        before: async (app) => {
+          const sync = draftOf(app);
+          sync.store.addCustomItem(flan, null);
+          if (how !== "not sent or saved yet") {
+            editElsewhere();
+            await sync.load({ waitLimitMs: 1_000 });
+          }
+          expect(sync.store.lineCount).toBe(how === "not sent or saved yet" ? 1 : 0);
+        },
+      });
+      await expect.poll(() => tableOrder(el).finishRefused).toBe(true);
+      expect(sheet(el)).toBeNull();
+      expect(log).toEqual([]);
+    },
+  );
+
+  it("a bill whose whole payment got no answer", async () => {
+    const { el, api, log } = await openBox(
+      [{ ...first, outstanding: "40.50", hasPayments: false }],
+      {
+        api: { recordSale: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")) },
+        before: async (app, { bills }) => {
+          emit(tableOrder(app), "pay-tab", { method: "cash", tendered: "40.50", amount: "40.50" });
+          await flush(app, 8);
+          Object.assign(bills[0]!, { outstanding: "0.00", hasPayments: true });
+        },
+      },
+    );
+    expect(api.recordSale).toHaveBeenCalled();
     await expect.poll(() => finishRefusal(el)).toContain(STILL_UNPAID);
     expect(sheet(el)).toBeNull();
     expect(log).toEqual([]);
@@ -381,6 +543,7 @@ it("settles an overpaid bill as before, and closes the paid one beside it on Fin
   await expect.poll(() => keep()?.disabled).toBe(false);
   expect(rowsOf(el)).toEqual([["Bill 1 · €40.50", "Receipt to print", false]]);
   expect(finishButton(el)!.disabled).toBe(true);
+  expect(finishButton(el)!.loading).toBe(false);
   keep()!.click();
   await expect
     .poll(() => rowsOf(el))

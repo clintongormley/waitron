@@ -27,7 +27,7 @@ notes: `~/waitron-campaign-shared/mockups/2026-12-24-a2369-close-button/NOTES.md
 | The email window (`widgets/invoice-email-dialog.ts`) | **Extended**: its main button can say "Close and email" |
 | `PayEmail`, `printOwedReceipt`, `#showTicket` | **Used**: email, paper, opening the window |
 | `needsReceiptChoice` (`widgets/pay-delivery.ts:35`), `payInvoiceDeliveryOf` (`state/pay-invoice-choice.ts:55`), `readInvoiceDeliveryOptions` (`screens/invoice-details-view.ts:83`) | **Used**: which printer counts, for a receipt and an invoice; whether email is possible |
-| The red box after Close without paying (`unprintedReceipt`, `state/counter-error.ts:15`) | **Used** (1b-ii): Finish table with no printer |
+| The red box after Close without paying (`unprintedReceipt`, `state/counter-error.ts:15`) | Not used in the end (1b-ii): Finish table can have several documents to name, so it has its own `undelivered` beside it |
 | Words: `order.payment_in_flight`, `payment.receipt_no_way`, `document.no_receipt_printer_assigned`, `paid.receipt_not_sent`, `deferred_close.close` | **Used**. New: "Close and print", "Close and email", "Bill closed.", and Finish table's rows |
 | `emptyOpenBill` (`state/bill-state.ts:205`), `reopened` on the till's bill | **Used**: which open bills the window closes |
 | `POST …/close-reopened` (`bill-reopen-api.ts:88`); `closeSettledReopenedBill`, `readCorrectionDue` (`bill-reopen-close.ts`) | **Used** in PR 2 |
@@ -183,18 +183,22 @@ Line numbers are at `daa695a4fc`; read there, not run. Till paths are under `app
    - An exactly paid bill opens its window, where today it gives a refusal (`finishBlocker`, `state/bill-state.ts:64`; `screens/finish-table.ts:248`).
    - Rows: **Receipt to print**, or **Receipt to issue** when it will not go to a printer; "Invoice to..." for a full invoice. An empty
      bill (`emptyOpenBill`) gets no row and is not closed. A reopened bill: as today.
+   - While the bills close, Finish table stays teal with its spinner, keeps focus and ignores presses.
    - **Finish** closes the listed bills one at a time through the button's route, prints each, then calls `finishTable`.
    - **Dishes not yet served come after the closes** (settled 24 December, while building). The box refuses `party.bill_outstanding`
      for any open bill with dishes before it lists what is unserved, and lists that only for closed bills (`finish-party-service.ts`), so
      asking about dishes first would need a box change. Today's dish window then opens unchanged. Back from it leaves the bills closed and
      the table open.
    - **No printer:** no "Customer document" window; the Finish window still lists the bills. Every bill closes, the table finishes, and the
-     till's red box says once "Receipt could not print." and why (`unprintedReceipt`, `state/counter-error.ts:15`, as after Close without
-     paying). It waits for the end: the table finished, the dish window left with Back, or `finishTable` refused, when it is said together
+     till's red box says once "Receipt could not print.", or "Receipts could not print." for more than one, and why. A full invoice says "Full
+     invoice not delivered." and why; with a receipt as well, the receipt and its reason come first, then "Full invoice not delivered."
+     (`undelivered`, `state/counter-error.ts`). It waits for the end: the table finished, the dish window left with Back, or `finishTable` refused, when it is said together
      with that refusal. The receipts stay under Alerts. Anyone who wants email presses the
      bill's own button first.
-   - One refused: stop, say why on the red line, read again. Bills already closed stay closed and read Paid. If the person leaves the
+   - One refused: stop, say why on the red line, read the edits and the bills again. Bills already closed stay closed and read Paid. If the person leaves the
      table or signs out part way, stop there too.
+   - No answer: the bill is read again. Once it is read as closed, now or after Try again, the till asks for its receipt with
+     `printOwedReceipt`, which prints it only if it is still owed.
 8. **The box refuses a stale Counter order** with `working_order.out_of_date`. Today it checks only a table's order (`requireOrderBillEditor`,
    `apps/server/src/bill-editing.ts:209`). **The settled answer comes first**, so a stale screen on a closed bill gets its receipt, not a refusal.
 
@@ -357,19 +361,23 @@ into their own file instead, so `finish-table.ts` stays under the limit and noth
 - Tests, new `till-app-finish-paid-bills.test.ts` and `state/bill-state.test.ts`: two bills with a printer; two without: both close, the table
   finishes, one red box, no window; an A4 invoice with no receipt printer prints and is not in that box; the second refused; an empty bill beside
   a paid one; a paid bill beside one that owes (today's refusal) and beside an overpaid one; may not print; signing out between bills;
-  a paid bill with a dish not yet served, with and without a printer.
+  a paid bill with a dish not yet served, with and without a printer; a full invoice with no printer, alone and beside a receipt; the spinner;
+  a close with no answer, found closed later; a stale edit, then a second press; a bill from the copy; your own unsent dish, saved or put
+  aside; a whole payment with no answer.
 - Added by the watcher, its own commit: a sent Counter order's top bar stopped 12 px short of the right edge (`widgets/basket-styles.ts`).
 
 **Pictures for lane P.** 390 light in English and Spanish, one dark of each at 390: a bill to print beside a paid one, also at 1024;
-"Receipt to issue"; the floor after finishing two bills with no printer.
+"Receipt to issue"; the floor after finishing two bills with no printer, and after a full invoice with none; the spinner; the second bill
+refused.
 
 Design rule change: P3's Text 9, Finish table's rows "Receipt to print" and "Receipt to issue", and the Overpaid bills pointer to frame `5`.
-Design rule change: Finish table with no printer closes every bill, then says once, in the floating red box, "Receipt could not print." and the reason; no window
-opens (the watcher, 24 December, 16:30).
+Design rule change: with no printer the Finish window still opens and lists the bills; no "Customer document" window opens. Finish table closes
+every bill, with its spinner while it does, then says once, in the floating red box, "Receipt could not print." or "Receipts could not print.",
+or "Full invoice not delivered." for a full invoice, and the reason (the watcher, 24 December, 16:30; the words, lane P, 25 December).
 
 Land-check:
-product: 350-550
-tests: 500-700
+product: 380-550
+tests: 700-900
 files:
 - apps/server/src/guide/ca-ES-valencia/table-service.md
 - apps/server/src/guide/ca/table-service.md
@@ -380,6 +388,8 @@ files:
 - apps/till/src/i18n/strings/order-eu.ts
 - apps/till/src/i18n/strings/order-gl.ts
 - apps/till/src/i18n/strings/order.ts
+- apps/till/src/i18n/strings/pay-gl.ts
+- apps/till/src/i18n/strings/pay.ts
 - apps/till/src/screens/finish-paid-bills.ts
 - apps/till/src/screens/finish-table.ts
 - apps/till/src/screens/table-order-foot-options.ts

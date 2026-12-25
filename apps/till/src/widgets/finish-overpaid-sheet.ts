@@ -148,6 +148,8 @@ type FinishOverpaidSheet = (
 ) & {
   /** Bills Finish closes itself, and what becomes of each one's document. */
   closing?: { label: string; total: string; words: string }[];
+  /** Finish is closing them, so its button waits. */
+  finishing?: boolean;
   paid: { label: string; total: string; kept?: string }[];
   blocks: OverpaidBlock[];
   busy: boolean;
@@ -231,6 +233,7 @@ export function finishOverpaidSheet(view: FinishOverpaidSheet): TemplateResult {
               data-finish-settled
               variant=${view.canFinish ? "primary" : "secondary"}
               .disabled=${!view.canFinish}
+              .loading=${view.finishing === true}
               @click=${view.finish}
               >${t("table.finish")}</wt-button
             >`

@@ -1267,11 +1267,13 @@ If a bill is overpaid, choose **Refund** or **Keep as tip** in **Finish table**.
 **Keep as tip** records the whole overpayment, who kept it and when.
 When each bill is settled, choose **Finish table** again.
 
-If a bill with dishes has been paid exactly but is still open, **Finish table** lists it with **Receipt to print**,
-or **Receipt to issue** when the receipt will not go to a printer. Choose **Finish table** in that
+If a bill with dishes has been paid exactly but is still open, and it was not reopened, **Finish table**
+lists it with **Receipt to print** or **Invoice to print**, or with **Receipt to issue** or
+**Invoice to issue** when it will not go to a printer. Choose **Finish table** in that
 window to close those bills, issue each receipt or full invoice and finish the table. If a dish has not been
-served, the till asks about it once the bills are closed. If a receipt cannot print, its bill still
-closes, the till tells you, and the receipt is listed under **Alerts** on the dashboard.
+served, the till asks about it once the bills are closed. If this device has no receipt printer or
+may not print receipts, the bills still close, the till tells you, and the receipts are listed under
+**Alerts** on the dashboard.
 
 If a guest leaves without paying, or the guests leave before anything is served, select their bill,
 open **⋮** and choose **Close without paying**. It lists the bill’s dishes in three

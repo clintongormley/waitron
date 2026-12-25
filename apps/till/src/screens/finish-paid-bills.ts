@@ -1,4 +1,4 @@
-import type { TillApi } from "../api/client.js";
+import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -15,10 +15,12 @@ import { PaidBillClose, documentToPrinter } from "../state/close-paid-bill.js";
 import type { CounterError } from "../state/counter-error.js";
 import type { TillApp } from "../till-app.js";
 import { errorText } from "../widgets/counter-error-message.js";
+import type { FinishTableHost } from "./finish-table.js";
 import { finishWaitsOn } from "./finish-table-pricing.js";
 import { readRefundBalance } from "./till-bill-refund.js";
 import { hasSentDishes } from "./table-order-foot-options.js";
 import { tablePaidBillTill } from "./table-paid-bill.js";
+import { deliversAsFullInvoice } from "./ticket-delivery.js";
 
 type PaidBillsApp = TillApp["viewOptions"];
 type Balances = Map<string, BillBalance | undefined>;
@@ -72,37 +74,29 @@ export async function finishOpensOn(
   return { opens, balances };
 }
 
-/** Why a receipt of a bill Finish closed did not print, until the person has been told. */
-export class UnprintedReceipt {
-  #held?: { session: number; reason: StringKey } | undefined;
+/** A document of a bill Finish closed that did not go, and why when the till knows. */
+export interface Undelivered {
+  session: number;
+  full: boolean;
+  why?: StringKey | undefined;
+}
 
-  note(session: number, reason: StringKey): void {
-    this.#held ??= { session, reason };
-  }
-
-  /** Says nothing until the function it answers is called. */
-  hold(): () => void {
-    const held = this.#held;
-    this.#held = undefined;
-    return () => (this.#held = held);
-  }
-
-  /** Beside a refusal already on screen, never instead of it. */
-  say(host: {
-    readonly operatorSession: number;
-    readError(): CounterError | undefined;
-    set errorKey(error: CounterError | undefined);
-  }): void {
-    const held = this.#held;
-    if (held === undefined) return;
-    this.#held = undefined;
-    if (held.session !== host.operatorSession) return;
-    host.errorKey = {
-      unprintedReceipt: held.reason,
-      orderGone: held.reason !== "invoice.not_delivered",
-      after: host.readError(),
-    };
-  }
+/** Says which of the documents did not go, beside a refusal already on screen, never instead of it.
+ * Someone who has signed in since is not told. */
+export function sayUndelivered(
+  host: Pick<FinishTableHost, "operatorSession" | "readError" | "errorKey">,
+  documents: readonly Undelivered[],
+): void {
+  const theirs = documents.filter(({ session }) => session === host.operatorSession);
+  const receipts = theirs.filter(({ full }) => !full);
+  const invoice = theirs.find(({ full }) => full);
+  const said: (StringKey | undefined)[] = [];
+  if (receipts.length > 0)
+    said.push(receipts.length > 1 ? "paid.receipts_failed" : "paid.receipt_failed");
+  said.push(receipts[0]?.why);
+  if (invoice) said.push("invoice.not_delivered", receipts.length > 0 ? undefined : invoice.why);
+  const undelivered = [...new Set(said.filter((key) => key !== undefined))];
+  if (undelivered.length > 0) host.errorKey = { undelivered, after: host.readError() };
 }
 
 export function paidBillRows(app: PaidBillsApp, bills: readonly PartyBill[]) {
@@ -121,16 +115,19 @@ export function paidBillRows(app: PaidBillsApp, bills: readonly PartyBill[]) {
 }
 
 /** Closes `bills` one at a time, each document going as its bill says, until one is refused or
- * `current` is false. `undelivered` is told why each document that went nowhere did not go. */
+ * `current` is false. `undelivered` gains each document that went nowhere. `unanswered` is a
+ * bill the box may have closed without the till hearing of it. */
 export async function closePaidBills(
   app: PaidBillsApp,
   bills: readonly PartyBill[],
   current: () => boolean,
-  undelivered: (why: StringKey) => void,
-): Promise<{ refusal?: ReturnType<typeof errorText> }> {
+  undelivered: Undelivered[],
+): Promise<{ refusal?: ReturnType<typeof errorText>; unanswered?: string | undefined }> {
+  const session = app.bill.operatorSession;
   for (const { workingOrderId: id } of bills) {
     let closed = false;
     let said: CounterError | undefined;
+    let unanswered: string | undefined;
     const close = new PaidBillClose(
       { requestUpdate: () => {} },
       {
@@ -138,21 +135,22 @@ export async function closePaidBills(
         shows: () => true,
         say: (error) => (said = error),
         refused: async (billId, cause) => {
+          if (isNetworkFailure(cause)) unanswered = billId;
           if (app.bill.copiedBills.refused(cause, billId)) said = undefined;
           const { bills: read } = await app.tableReads().loadPartyBills();
           return read?.find((bill) => bill.workingOrderId === billId)?.status === "settled";
         },
-        closed: (_, _ticket, failed) => {
+        closed: (_, ticket, failed) => {
           closed = true;
-          if (failed) undelivered(failed.reason);
-          else if (said !== undefined)
-            undelivered(said === "invoice.not_delivered" ? said : "paid.receipt_failed");
+          if (failed || said !== undefined)
+            undelivered.push({ session, full: deliversAsFullInvoice(ticket), why: failed?.reason });
         },
       },
     );
     await close.closeAsSaved(id);
     if (!current()) return {};
-    if (!closed) return { refusal: said === undefined ? "" : errorText(said, [], app.tables()) };
+    if (!closed)
+      return { refusal: said === undefined ? "" : errorText(said, [], app.tables()), unanswered };
   }
   return {};
 }
