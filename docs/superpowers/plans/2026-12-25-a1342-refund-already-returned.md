@@ -4,7 +4,7 @@
 
 **The watcher then approved "Mark handled" in the same pull request, up to 185 added product lines.** It is [Task 3](#task-3-mark-handled-as-built).
 
-**On 25 December at 07:05 the watcher approved the till's words and the amber alert, up to 240 added product lines for the whole branch.** They are [Task 4](#task-4-the-till-says-the-same-and-the-alert-is-amber).
+**On 25 December at 07:05 the watcher approved the till's words and the amber alert, up to 240 added product lines for the whole branch, raised to 255 at 07:43 for the two-card cash fix.** They are [Task 4](#task-4-the-till-says-the-same-and-the-alert-is-amber).
 
 **Example.** Order 12, €25.00, paid online and cancelled. SumUp has already returned the €25.00, through the old box before an emergency switch or through SumUp's own app. Today this box says "€25.00 left to refund", and staff can pay the guest a second time in cash.
 
@@ -282,7 +282,7 @@ Two exports read it: `returnedElsewhere(tx, tenders)` for Cash and for the open 
 | the same: the mark outlasts a later ordinary failure | Mark, then a Card attempt that fails in the ordinary way | The later answer still has `returned` |
 | the same: `returnedAlert` helper | As now | `severity: "warning"` |
 | `bill-payments-loop.test.ts`: the whole payment, tip included (existing) | 25.00 plus a 3.00 tip | `refusal` with `money: "28.00"` |
-| `bill-refunds.card.test.ts`: says a bill's payment is already returned | Open bill, card 20.00 all returned in SumUp, refund of 4.00 | `state: "failed"`, `returned: "20.00"`, nothing sent |
+| `bill-refunds.card.test.ts`: says a bill's payment is already returned | Open bill, card 20.00 all returned in SumUp (`Object.assign` the two provider reads, as `bill-payments-loop.test.ts` does), refund of 4.00 | `state: "failed"`, `returned: "20.00"`, nothing sent |
 | `tender-refund-reservation.test.ts`: the three marked-cash cases (existing) | As now | The new code with the payment's amount as `money` |
 | `tender-refunds.test.ts`: a repeat of a marked refund | The same submission twice | The second answer has `returned` too |
 | `give-back-overpaid-close.test.ts`: two cards of 15.00, one returned | Open refunds of 10.00, 15.00 and 20.00 | `returned: "15.00"` on the first two; none on the third, whose `left` is 20.00 |
@@ -357,11 +357,11 @@ Design rule change: Cancel and refund (after "You still owe the guest €17.00."
 
 ### Size
 
-The scratch build brought the branch from 165 to **exactly 240** added product lines (tests, documents and the guide not counted). There is no room left. If the build goes over, stop and ask; do not drop a case.
+The scratch build brought the branch from 165 to **exactly 240** added product lines (tests, documents and the guide not counted). The two-card cash fix comes on top. If the build passes 255, stop and ask; do not drop a case.
 
 **Find a bill does not fit** and goes in a second small pull request, as the watcher allowed. See "What stays open".
 
-**Ran on the scratch build:** both typechecks, lint, the three root checks above, and these files with the new answers: `collection-view`, `tender-refund-reservation`, `bill-payments-loop`, `bill-refunds.card` (the new case only on the final code), and the till's five refund files and `src/i18n`. **Not run:** the other server give-back and refund files, Check again, Card after a refused Cash, the cancelled order reopened as an open refund, and the pictures.
+**Ran on the scratch build:** both product typechecks, lint, the three root checks above; on the server `collection-view`, `tender-refund-reservation`, `tender-refunds`, `bill-payments-loop`, `bill-refunds.card`, `tender-refund-api`, `invoice-correction-api`, `invoice-corrections`, `give-back-api` and `give-back`; the till's five refund files and `src/i18n`. **Not run:** Check again finding the return, Card after a refused Cash, a cancelled order reopened as an open refund, the deletions, and the pictures.
 
 ## What stays open
 
@@ -403,7 +403,7 @@ One pull request. It changes refund files, so it goes to the owner's desk, not t
 
 ```
 Land-check:
-product: 225-240
+product: 235-255
 tests: 820-960
 files:
 - apps/server/src/bill-refund-alerts.ts
