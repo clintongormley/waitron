@@ -22,6 +22,7 @@ import {
   dishRowId,
   dishRows,
   guestDishRow,
+  hasDiscount,
   keepPicks,
   myDishNames,
   myDishes,
@@ -212,8 +213,7 @@ export class TableCheckout {
     const choice = JSON.stringify(chosen);
     if (this.box?.for === choice) return;
     this.box = undefined;
-    const cheaper = bill?.courses.some(({ dishes }) => dishes.some((dish) => dish.discounted));
-    if (!cheaper || chosen?.what.kind !== "dishes") return;
+    if (!bill || !hasDiscount(bill) || chosen?.what.kind !== "dishes") return;
     const { lines } = chosen.what;
     const box: BoxSum = (this.box = { for: choice, waiting: true });
     setTimeout(async () => {
@@ -523,7 +523,7 @@ export class TableCheckout {
                         return html`<wt-choice-tile
                           size="row"
                           data-choice=${kind}
-                          .hint=${kind === "everything" ? money(bill!.owed!) : kind === "mine" ? money(mine!.toBill) : ""}
+                          .hint=${kind === "everything" ? money(bill!.owed!) : kind === "mine" && (mine!.what.kind === "everything" || !hasDiscount(bill!)) ? money(mine!.toBill) : ""}
                           chevron
                           check-position="none"
                           .label=${{ amount: text.anotherAmount, everything: text.everything, mine: text.whatIOrdered, dishes: text.chooseDishes }[kind]}
