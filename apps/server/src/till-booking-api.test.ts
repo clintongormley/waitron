@@ -2,9 +2,14 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { bookings } from "@waitron/bookings";
-import { devices, floorZones, sales, workingOrders } from "@waitron/db";
+import { devices, floorZones, sales, workingOrders, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { createPinThrottle, loginWithPin, registerModulePermissions } from "@waitron/identity";
+import {
+  createPinThrottle,
+  loginWithPin,
+  registerModulePermissions,
+  tillSessions,
+} from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { addDay } from "@waitron/shared";
 import { setProfileServiceAccess } from "@waitron/venue-service";
@@ -197,18 +202,30 @@ it("refuses a table outside the zones, now or chosen", async () => {
   expect(await stored(free)).toMatchObject({ tableId: near, status: "cancelled" });
 });
 
-it("refuses a table the booking was moved to while the PIN was checked", async () => {
+it.each([
+  [
+    "a booking moved to a hidden table",
+    "service_zone.not_allowed",
+    (tx: Transaction, id: string) =>
+      tx.update(bookings).set({ tableId: terrace }).where(eq(bookings.id, id)),
+  ],
+  [
+    "a session that ended",
+    "session.required",
+    (tx: Transaction) => tx.update(tillSessions).set({ endedAt: new Date().toISOString() }),
+  ],
+] as const)("refuses %s while the PIN was checked", async (_what, code, meanwhile) => {
   const id = await book({ tableId: null });
   await onlyCounter();
   const ahead = pinCheck.withPinCheckAhead;
   const spy = vi.spyOn(pinCheck, "withPinCheckAhead").mockImplementation(async (...args) => {
-    await inTx(venue, (tx) =>
-      tx.update(bookings).set({ tableId: terrace }).where(eq(bookings.id, id)),
-    );
+    await inTx(venue, async (tx) => {
+      await meanwhile(tx, id);
+    });
     return ahead(...args);
   });
   try {
-    expect((await cancel(id)).json.code).toBe("service_zone.not_allowed");
+    expect((await cancel(id)).json.code).toBe(code);
   } finally {
     spy.mockRestore();
   }
