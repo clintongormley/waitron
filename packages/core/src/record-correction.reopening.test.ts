@@ -1067,13 +1067,16 @@ describe("what closing a reopened bill may file that no other correction may (A1
           /** What the payment put on the bill, in cents, when a booking's. */
           booked?: number;
           person?: true;
+          otherReopened?: true;
         }
 
         /** The bill, and a correction adding a salad worth what is taken off unless `salad` says so. */
         async function asked({ takes = [["5.45", "6.00"]], ...by }: Asked) {
           const { bill, kept, cut } = await cutToNothing();
           const theirs = await paidOnAccount("9.09", "0.91", "10.00");
-          await paidOn((await closedBill()).billId, theirs);
+          const other = await closedBill();
+          await paidOn(other.billId, theirs);
+          if (by.otherReopened) await reopen(other.billId, other.saleId);
           await paidOn(bill.billId, kept);
           if (by.booked === undefined) await paidOn(bill.billId, cut);
           else await payment(bill.billId, cut, by.booked, "booking_advance");
@@ -1133,6 +1136,7 @@ describe("what closing a reopened bill may file that no other correction may (A1
             },
           ],
           ["of another bill's advance", { of: "the other bill's" }],
+          ["of another reopened bill's", { of: "the other bill's", otherReopened: true }],
           ["of an advance it still takes off", { of: "one it still takes off" }],
           ["11.00 of 10.00", { takes: [["10.00", "11.00"]] }],
           ["7.00 of the 6.00 left", { givenBack: ["3.64", "4.00"], takes: [["6.36", "7.00"]] }],
