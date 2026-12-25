@@ -2348,10 +2348,10 @@ describe("dashboard-app", () => {
     expect(logoutBtn(el)).toBeNull();
   });
 
-  it("Set password cancels confirmation and opens password recovery after signing out", async () => {
-    const signedOut = deferred<void>();
-    const logout = vi.fn(() => signedOut.promise);
-    const requestPasswordReset = vi.fn(async () => {});
+  async function pressSetPassword(
+    requestPasswordReset: DashboardApi["requestPasswordReset"],
+    logout: DashboardApi["logout"],
+  ) {
     const api = stubApi({
       getProfile: vi.fn().mockResolvedValue({ ...ownProfile, hasPassword: false }),
       liveData: new LiveData(),
@@ -2375,7 +2375,8 @@ describe("dashboard-app", () => {
     draft.changed();
     setLocale("en-GB");
     const confirmation = el.shadowRoot!.querySelector("dashboard-fresh-sign-in-dialog")!;
-    const result = confirmation.show(new AbortController().signal);
+    const stop = new AbortController();
+    const result = confirmation.show(stop.signal);
     const action = () =>
       confirmation.shadowRoot!.querySelector("wt-button[data-test=set-password]");
     await expect.poll(action).not.toBeNull();
@@ -2384,22 +2385,63 @@ describe("dashboard-app", () => {
       "Your account has no password or passkey.",
     );
     await userEvent.click(action()!);
-    expect(await result).toBe(false);
     const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
+    return { el, actions, result, question, stop, draftValue: () => value };
+  }
+
+  it("Set password asks for the email, then signs out and opens password recovery", async () => {
+    const signedOut = deferred<void>();
+    const logout = vi.fn(() => signedOut.promise);
+    const requestPasswordReset = vi.fn(async () => {});
+    const { el, result, question } = await pressSetPassword(requestPasswordReset, logout);
+    expect(await result).toBe(false);
     await expect.poll(() => question.open).toBe(true);
+    expect(requestPasswordReset).toHaveBeenCalledExactlyOnceWith("manager@example.com");
     expect(logout).not.toHaveBeenCalled();
     await userEvent.click(
       question.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!,
     );
     await expect.poll(() => logout.mock.calls.length).toBe(1);
     expect(login(el)).toBeNull();
-    expect(requestPasswordReset).not.toHaveBeenCalled();
     signedOut.resolve();
     await expect
       .poll(() => login(el)?.shadowRoot?.querySelector("[data-test=reset-sent]"))
       .toBeTruthy();
     expect(overview(el)).toBeNull();
+    expect(login(el)!.shadowRoot!.querySelector("[data-test=resend-reset]")!.textContent).toMatch(
+      /\d+/,
+    );
     expect(requestPasswordReset).toHaveBeenCalledExactlyOnceWith("manager@example.com");
+  });
+
+  it("Set password keeps the person signed in when the box cannot send the email", async () => {
+    const logout = vi.fn(async () => {});
+    const { el, actions, result, question, stop, draftValue } = await pressSetPassword(
+      vi.fn().mockRejectedValue({ code: "account_action.delivery_unavailable" }),
+      logout,
+    );
+    await expect
+      .poll(async () => (await formMessageOf(actions))?.textContent?.trim())
+      .toBe("This box cannot send email. The temporary password was not sent.");
+    expect(question.open).toBe(false);
+    expect(logout).not.toHaveBeenCalled();
+    expect(overview(el)).not.toBeNull();
+    expect(draftValue()).toBe("Edited");
+    stop.abort();
+    expect(await result).toBe(false);
+  });
+
+  it("Keep editing after Set password keeps the session and the draft", async () => {
+    const logout = vi.fn(async () => {});
+    const requestPasswordReset = vi.fn(async () => {});
+    const { el, question, draftValue } = await pressSetPassword(requestPasswordReset, logout);
+    await expect.poll(() => question.open).toBe(true);
+    await userEvent.click(question.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!);
+    await expect.poll(() => question.open).toBe(false);
+    expect(requestPasswordReset).toHaveBeenCalledOnce();
+    expect(logout).not.toHaveBeenCalled();
+    expect(overview(el)).not.toBeNull();
+    expect(draftValue()).toBe("Edited");
   });
 
   describe.each([

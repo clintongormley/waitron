@@ -45,6 +45,7 @@ async function open(ownProfile = profile, context?: Parameters<FreshSignInDialog
     getProfile: vi.fn(async () => ownProfile),
     freshSignInPasskeyOptions: vi.fn(),
     confirmFreshSignIn: vi.fn(async () => {}),
+    requestPasswordReset: vi.fn(async () => {}),
     liveData: new LiveData(),
   };
   const { el } = await mountWidget<FreshSignInDialog>("dashboard-fresh-sign-in-dialog", {
@@ -272,6 +273,75 @@ it("keeps the Set password refusal close to the title in a window wide enough fo
   stop.abort();
   expect(await result).toBe(false);
 });
+
+async function openSetPassword() {
+  const opened = await open({ ...profile, hasPassword: false });
+  const { el } = opened;
+  const onSetPassword = vi.fn();
+  el.onSetPassword = onSetPassword;
+  const button = () =>
+    el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=set-password]");
+  await expect.poll(button).not.toBeNull();
+  const message = async () =>
+    (await formMessageOf(el.shadowRoot!.querySelector("wt-form-actions")!))?.textContent?.trim();
+  return { ...opened, onSetPassword, button, message };
+}
+
+it("a refused Set password keeps the window, the focus and a second try", async () => {
+  const { el, api, result, onSetPassword, button, message } = await openSetPassword();
+  const refused = "This box cannot send email. The temporary password was not sent.";
+  api.requestPasswordReset.mockRejectedValueOnce({ code: "account_action.delivery_unavailable" });
+  button()!.shadowRoot!.querySelector("button")!.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(message).toBe(refused);
+  expect(onSetPassword).not.toHaveBeenCalled();
+  expect(el.shadowRoot!.activeElement).toBe(button());
+  expect(button()!.loading).toBe(false);
+
+  let accept!: () => void;
+  api.requestPasswordReset.mockReturnValueOnce(new Promise<void>((done) => (accept = done)));
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => button()!.loading).toBe(true);
+  expect(await message()).toBe("Your account has no password or passkey.");
+  expect(el.shadowRoot!.querySelector("wt-button[slot=cancel]")!.matches("[disabled]")).toBe(false);
+  accept();
+  expect(await result).toBe(false);
+  expect(onSetPassword).toHaveBeenCalledExactlyOnceWith("marta@example.test");
+});
+
+it("two quick presses on Set password ask for one email", async () => {
+  const { api, result, onSetPassword, button } = await openSetPassword();
+  button()!.click();
+  button()!.click();
+  expect(await result).toBe(false);
+  expect(api.requestPasswordReset).toHaveBeenCalledExactlyOnceWith("marta@example.test");
+  expect(onSetPassword).toHaveBeenCalledOnce();
+});
+
+it.each(["accepted", "refused"])(
+  "a window opened again ignores the earlier Set password being %s",
+  async (answer) => {
+    const { el, api, stop, result, onSetPassword, button, message } = await openSetPassword();
+    let settle!: () => void;
+    api.requestPasswordReset.mockReturnValueOnce(
+      new Promise<void>((resolve, reject) => {
+        settle = answer === "accepted" ? resolve : () => reject({ code: "connection.failed" });
+      }),
+    );
+    button()!.click();
+    stop.abort();
+    expect(await result).toBe(false);
+    const again = new AbortController();
+    const reopened = el.show(again.signal);
+    await expect.poll(button).not.toBeNull();
+    settle();
+    await new Promise((done) => setTimeout(done, 0));
+    expect(onSetPassword).not.toHaveBeenCalled();
+    expect(await message()).toBe("Your account has no password or passkey.");
+    again.abort();
+    expect(await reopened).toBe(false);
+  },
+);
 
 it("Enter on the passkey button confirms through the shared endpoint using the real browser library", async () => {
   vi.spyOn(navigator.credentials, "get").mockResolvedValue({

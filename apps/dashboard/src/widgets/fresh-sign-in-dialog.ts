@@ -17,6 +17,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import type { DashboardApi } from "../api/client.js";
 import type { FreshSignInContext } from "../api/fresh-sign-in.js";
+import { codeMessage, codeOf } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import type { FreshSignIn, SignInWays } from "./fresh-sign-in.js";
@@ -50,7 +51,11 @@ export class FreshSignInDialog extends LitElement {
   ];
   @property({ attribute: false }) api!: Pick<
     DashboardApi,
-    "getProfile" | "freshSignInPasskeyOptions" | "confirmFreshSignIn" | "liveData"
+    | "getProfile"
+    | "freshSignInPasskeyOptions"
+    | "confirmFreshSignIn"
+    | "requestPasswordReset"
+    | "liveData"
   >;
   @property({ attribute: false }) onSetPassword?: (email: string) => void;
   @state() private opened = false;
@@ -152,13 +157,33 @@ export class FreshSignInDialog extends LitElement {
       }
     }
   }
+
+  async #setPassword(email: string): Promise<void> {
+    if (this.busy) return;
+    const generation = this.#generation;
+    this.busy = true;
+    this.refusal = "";
+    let refusal = "";
+    try {
+      await this.api.requestPasswordReset(email);
+    } catch (error) {
+      refusal = codeMessage(codeOf(error));
+    }
+    if (generation !== this.#generation) return;
+    this.busy = false;
+    this.refusal = refusal;
+    if (refusal) return;
+    this.#close(false);
+    this.onSetPassword?.(email);
+  }
+
   override render() {
     const signIn = this.#signIn();
     const noWayIn = this.ways !== null && !this.ways.password && !this.ways.passkey;
     const noCredentials = noWayIn && !this.passwordOnly;
     const recoveryEmail = noCredentials ? signIn?.recoveryEmail : null;
     const message = noCredentials
-      ? t("fresh_sign_in.no_way_in")
+      ? this.refusal || t("fresh_sign_in.no_way_in")
       : bottomMessage(this.refusal, signIn?.notice);
     const dialog = html`<wt-dialog
       .open=${this.opened}
@@ -201,10 +226,8 @@ export class FreshSignInDialog extends LitElement {
                     ? html`<wt-button
                         data-test="set-password"
                         variant="primary"
-                        @click=${() => {
-                          this.#close(false);
-                          this.onSetPassword?.(recoveryEmail);
-                        }}
+                        ?loading=${this.busy}
+                        @click=${() => void this.#setPassword(recoveryEmail)}
                         >${t("action.set_password")}</wt-button
                       >`
                     : noWayIn

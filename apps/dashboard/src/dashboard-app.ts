@@ -2045,7 +2045,7 @@ export class DashboardApp extends LitElement {
           await this.updateComplete;
           void this.renderRoot
             .querySelector("dashboard-login-screen")
-            ?.startPasswordReset(recoveryEmail);
+            ?.showResetSent(recoveryEmail);
         }
       },
     });

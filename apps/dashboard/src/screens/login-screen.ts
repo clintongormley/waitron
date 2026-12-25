@@ -685,10 +685,14 @@ export class LoginScreen extends LitElement {
     } else this.#focusField("password");
   }
 
-  async startPasswordReset(email: string): Promise<void> {
+  /** For a temporary password already sent to `email`: sends no request itself. */
+  showResetSent(email: string): void {
     this.email = email;
     this.#showPasswordStep();
-    await this.#requestPasswordReset();
+    this.recovery = "sent";
+    this.resetDeadlines.set(email.trim().toLowerCase(), Date.now() + 60_000);
+    this.#resetClock.stop();
+    this.#resetClock.start();
   }
 
   async #requestPasswordReset(): Promise<void> {
@@ -704,11 +708,7 @@ export class LoginScreen extends LitElement {
     try {
       await this.api.requestPasswordReset(email);
       if (!this.#current(generation)) return;
-      this.#showPasswordStep();
-      this.recovery = "sent";
-      this.resetDeadlines.set(email.trim().toLowerCase(), Date.now() + 60_000);
-      this.#resetClock.stop();
-      this.#resetClock.start();
+      this.showResetSent(email);
     } catch (error) {
       if (!this.#current(generation)) return;
       this.errorKey = codeOf(error);
