@@ -28,20 +28,26 @@ export function editPrice(
 export function courseChoices(
   edit: DishEdit | undefined,
   radio: ReturnType<typeof import("./customer-menu-dish.js").choiceRadio>,
-  label: string,
+  text: ReturnType<typeof guestMenuWords>["text"],
+  language: string,
 ) {
-  if (!edit?.moveTo?.some((c) => c.courseId !== edit.currentCourse)) return;
-  return html`<ul class="choices" role="radiogroup" aria-label=${label}>
-    ${edit.moveTo.map(
-      ({ courseId, name }) =>
-        html`<li role="none">
+  if (!edit || !(edit.state === "held" || edit.moveTo?.length)) return;
+  const initial = edit.state === "held" ? edit.currentCourse : "now";
+  const rows: { courseId: string; name: string; lang?: string }[] = [
+    { courseId: "now", name: text.collectNow!, lang: language },
+    ...(edit.moveTo ?? []),
+  ];
+  return html`<ul class="choices" role="radiogroup" aria-label=${text.bringWith!}>
+    ${rows.map(
+      ({ courseId, name, lang }) =>
+        html`<li role="none" lang=${lang ?? nothing}>
           <label
             >${radio(
               "course",
               name,
-              (edit.selectedCourse ?? edit.currentCourse) === courseId,
+              (edit.selectedCourse ?? initial) === courseId,
               () => {
-                edit.selectedCourse = courseId;
+                edit.selectedCourse = courseId === initial ? undefined : courseId;
                 if (edit.result === "course.sent") delete edit.result;
               },
               editLocked(edit),
@@ -53,6 +59,7 @@ export function courseChoices(
 }
 
 export interface SavedDish {
+  state?: string;
   currentCourse?: string | null;
   moveTo?: { courseId: string; name: string }[];
   price: string;

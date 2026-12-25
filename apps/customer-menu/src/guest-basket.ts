@@ -738,7 +738,7 @@ export class GuestBasket {
       const counter = stepper(line.id, dish.name, draft.count, setCount, 1, remaining, pending);
       return {
         warning: edit && table && editWarning(edit, table, dish.name, text, this.refresh),
-        courses: courseChoices(edit, radio, text.bringWith!),
+        courses: courseChoices(edit, radio, text, language),
         editTotal: price && money(price.amount),
         missingVariant,
         missing: line.missing,
