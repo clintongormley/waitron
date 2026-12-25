@@ -62,16 +62,20 @@ export const galicianBackups = {
   "backup.status.state": galicianSignInAndShell["nav.backup"],
   "backup.run_now": "Fai unha copia agora",
   "backup.download.preparing": "Preparando o ficheiro…",
-  "backup.download.leave": "Podes saír desta páxina. Verás un aviso cando estea listo.",
-  "backup.download.notice_ready": "Podes gardar o ficheiro da copia de seguridade ata as {time}.",
+  "backup.download.leave":
+    "O ficheiro descargarase automaticamente cando estea listo. Podes abrir outras páxinas do panel.",
+  "backup.download.notice_ready":
+    "Podes descargar o ficheiro da copia de seguridade ata as {time}.",
   "backup.download.notice_failed": "Non se puido preparar o ficheiro da copia de seguridade.",
-  "backup.download.ready": "Podes gardar o ficheiro ata as {time}.",
+  "backup.download.ready": "O servidor conserva o ficheiro ata as {time}.",
   "backup.download.delete": "Elimina o ficheiro",
   "backup.download.delete_question": "Queres eliminar o ficheiro?",
   "backup.download.refused.over_limit":
     "A copia supera os 4\u00a0GB, o máximo que se pode descargar.",
   "backup.download.refused.no_room":
     "O servidor non ten espazo libre suficiente para preparar o ficheiro da copia.",
+  "backup.download.refused.no_room_figures":
+    "O servidor non ten espazo libre suficiente para preparar o ficheiro da copia: precisa {needed} e ten {free} libres.",
   "backup.download.refused.no_key":
     "O ficheiro non se preparou porque este servidor non ten chave das copias.",
   "backup.download.refused.older_key":

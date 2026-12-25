@@ -9,23 +9,30 @@ import { useLocale } from "../testing/locale-setup.js";
 import { setLocale } from "../i18n/t.js";
 import type { BackupDownloadButton } from "./backup-download.js";
 import "./backup-download.js";
+import { rememberPress } from "./backup-download-notice.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 
 useLocale("en-GB");
-beforeEach(() => setLocale("en-GB"));
-afterEach(cleanupWidgets);
+beforeEach(() => {
+  setLocale("en-GB");
+  rememberPress("f1");
+});
+afterEach(() => {
+  cleanupWidgets();
+  sessionStorage.clear();
+});
 
 const GONE = { code: "backup.download_missing" };
 const PREPARING = {
   button: "Preparing the file…",
   busy: true,
-  line: "You can leave this page: a notice appears when it is ready.",
+  line: "The file downloads by itself when ready. You can open other Dashboard pages.",
   end: "Cancel",
 };
-const SAVE = "Save the file (1.2\u00a0GB)";
+const SAVE = "Download (1.2\u00a0GB)";
 const READY = {
   button: SAVE,
-  line: "The file is ready to save until 14:26.",
+  line: "The box keeps the file until 14:26.",
   end: "Delete the file",
 };
 
@@ -77,7 +84,8 @@ const says = (el: HTMLElement, expected: Partial<ReturnType<typeof said>>) =>
     }),
   );
 
-it("offers Download beside the button it holds, prepares the file and then offers to save it", async () => {
+it("offers Download beside the button it holds, prepares the file and then offers it with its size", async () => {
+  sessionStorage.clear();
   const { el, api, shows } = await mount(idle);
   await says(el, { button: "Download" });
   expect(main(el)!.querySelector("wt-icon")!.getAttribute("name")).toBe("download");
@@ -86,12 +94,13 @@ it("offers Download beside the button it holds, prepares the file and then offer
   expect(api.startBackupDownload).toHaveBeenCalledOnce();
   shows(ready());
   await says(el, READY);
+  expect(main(el)!.querySelector("wt-icon")!.getAttribute("name")).toBe("download");
   expect(main(el)!.variant).toBe("secondary");
   shows(idle);
   await says(el, { button: "Download" });
 });
 
-it("shows another administrator only the spinner while the file is made, then lets them save or delete it", async () => {
+it("shows another administrator only the spinner while the file is made, then lets them download or delete it", async () => {
   const { el, shows } = await mount(making(false));
   await says(el, { button: "Preparing the file…", busy: true });
   shows(ready(false));
@@ -99,24 +108,65 @@ it("shows another administrator only the spinner while the file is made, then le
 });
 
 it.each([
-  ["no_room", "The box does not have enough free space to prepare the backup file."],
-  ["no_key", "The file was not prepared because this box holds no backup key."],
+  ["no_room", "The box does not have enough free space to prepare the backup file.", "Try again"],
+  ["no_key", "The file was not prepared because this box holds no backup key.", "Download"],
   [
     "older_key",
     "The file was not prepared because the box's backups still use the previous backup key.",
+    "Download",
   ],
-  ["settings_changed", "The file was not prepared because the backup settings changed."],
-  ["box_restarted", "The box restarted before the backup file was ready."],
-  ["unknown", "Request unsuccessful, please try again."],
+  [
+    "settings_changed",
+    "The file was not prepared because the backup settings changed.",
+    "Try again",
+  ],
+  ["box_restarted", "The box restarted before the backup file was ready.", "Try again"],
+  ["unknown", "Request unsuccessful, please try again.", "Try again"],
 ] as const)(
   "tells only the person who pressed why the file was refused: %s",
-  async (cause, error) => {
+  async (cause, error, button) => {
     const { el, shows } = await mount(refused(cause));
-    await says(el, { error, button: "Download" });
+    await says(el, { error, button });
+    expect(main(el)!.querySelector("wt-icon") !== null).toBe(button === "Download");
     shows(refused(cause, false));
     await says(el, { button: "Download" });
   },
 );
+
+it("says how much room the file needs and how much is free, unless both read the same", async () => {
+  const room = (neededBytes: number, availableBytes: number) =>
+    refused("no_room", true, { neededBytes, availableBytes });
+  const { el, shows } = await mount(room(4_400_000_000, 1_300_000_000));
+  const short = "The box does not have enough free space to prepare the backup file";
+  await says(el, {
+    error: `${short}: 4.4\u00a0GB needed, 1.3\u00a0GB free.`,
+    button: "Try again",
+  });
+  shows(room(4_420_000_000, 4_390_000_000));
+  await says(el, { error: `${short}.`, button: "Try again" });
+});
+
+it("shows the person who pressed only the spinner in a tab that did not press", async () => {
+  sessionStorage.clear();
+  const { el } = await mount(making());
+  await says(el, { button: "Preparing the file…", busy: true });
+});
+
+it.each([
+  ["on the button, to the message", "backup-download", undefined],
+  ["elsewhere, nowhere", null, null],
+])("moves the keyboard, when the button goes over the limit: %s", async (_name, from, to) => {
+  const { el, shows } = await mount(making());
+  await says(el, PREPARING);
+  const other = el.querySelector<HTMLElement>("wt-button")!;
+  (from === null ? other : main(el)!).focus();
+  shows(refused("over_limit"));
+  await vi.waitFor(() => expect(main(el)).toBeNull());
+  const message = el.shadowRoot!.querySelector("[role=alert]");
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(to === null ? null : message);
+  if (to === null) expect(document.activeElement).toBe(other);
+  else expect(getComputedStyle(message!).outlineStyle).toBe("none");
+});
 
 it("offers no Download to the person whose file was over the limit, and a plain one to others", async () => {
   const { el, shows } = await mount(refused("over_limit"));
@@ -138,6 +188,14 @@ it("drops the last refusal when Download is pressed again, and shows a refused r
   });
 });
 
+it("offers Try again when the request itself failed for no known cause", async () => {
+  const { el } = await mount(idle, {
+    startBackupDownload: vi.fn().mockRejectedValue({ code: "backup.failed" }),
+  });
+  main(el)!.click();
+  await says(el, { error: "Request unsuccessful, please try again.", button: "Try again" });
+});
+
 it("cancels the file being made", async () => {
   const { el, api } = await mount(making());
   await says(el, PREPARING);
@@ -146,7 +204,7 @@ it("cancels the file being made", async () => {
   expect(api.cancelBackupDownload).toHaveBeenCalledWith("f1");
 });
 
-it("keeps the keyboard on its button from Download to Save the file, and after Cancel", async () => {
+it("keeps the keyboard on its button from Download to the file's own Download, and after Cancel", async () => {
   const { el, shows } = await mount(idle);
   main(el)!.focus();
   await userEvent.keyboard("{Enter}");
@@ -202,7 +260,7 @@ it("shows the ready file, and no refusal, when Cancel comes too late", async () 
   await says(el, READY);
 });
 
-it("asks the box again before the browser starts saving the file", async () => {
+it("asks the box again before the browser starts downloading the file", async () => {
   const { el, api, startDownload } = await mount(ready());
   await vi.waitFor(() => expect(main(el)!.textContent).toContain(SAVE));
   vi.mocked(api.getBackupDownload).mockClear();
@@ -214,7 +272,7 @@ it("asks the box again before the browser starts saving the file", async () => {
   expect(startDownload.mock.results[0]!.type).toBe("return");
 });
 
-it("says so when the file to save is gone, and offers Download again", async () => {
+it("says so when the file is gone, and offers Download again", async () => {
   const { el, startDownload, holds } = await mount(ready());
   await vi.waitFor(() => expect(main(el)!.textContent).toContain(SAVE));
   holds(idle);
@@ -267,10 +325,10 @@ it("reads the box again every ten seconds while the file is made and the live st
 });
 
 it.each([
-  ["es-ES", "Preparando el archivo…", "El archivo se puede guardar hasta las 14:26."],
-  ["ca-ES", "Preparant el fitxer…", "Pots desar el fitxer fins a les 14:26."],
-  ["ca-ES-valencia", "Preparant el fitxer…", "Pots guardar el fitxer fins a les 14:26."],
-  ["gl-ES", "Preparando o ficheiro…", "Podes gardar o ficheiro ata as 14:26."],
+  ["es-ES", "Preparando el archivo…", "El servidor conserva el archivo hasta las 14:26."],
+  ["ca-ES", "Preparant el fitxer…", "El servidor conserva el fitxer fins a les 14:26."],
+  ["ca-ES-valencia", "Preparant el fitxer…", "El servidor conserva el fitxer fins a les 14:26."],
+  ["gl-ES", "Preparando o ficheiro…", "O servidor conserva o ficheiro ata as 14:26."],
 ])("speaks %s", async (locale, button, line) => {
   setLocale(locale);
   const { el, shows } = await mount(making());

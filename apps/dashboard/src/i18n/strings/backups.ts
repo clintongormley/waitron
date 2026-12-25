@@ -20,17 +20,20 @@ export const catalanBackups = {
   "backup.status.state": "Còpies de seguretat",
   "backup.run_now": "Fes una còpia ara",
   "backup.download.preparing": "Preparant el fitxer…",
-  "backup.download.leave": "Pots sortir d’aquesta pàgina. T’avisarem quan estigui a punt.",
+  "backup.download.leave":
+    "El fitxer es descarregarà automàticament quan estigui a punt. Pots obrir altres pàgines del tauler.",
   "backup.download.notice_ready":
-    "Pots desar el fitxer de la còpia de seguretat fins a les {time}.",
+    "Pots descarregar el fitxer de la còpia de seguretat fins a les {time}.",
   "backup.download.notice_failed": "No s’ha pogut preparar el fitxer de la còpia de seguretat.",
-  "backup.download.ready": "Pots desar el fitxer fins a les {time}.",
+  "backup.download.ready": "El servidor conserva el fitxer fins a les {time}.",
   "backup.download.delete": "Elimina el fitxer",
   "backup.download.delete_question": "Vols eliminar el fitxer?",
   "backup.download.refused.over_limit":
     "La còpia supera els 4\u00a0GB, el màxim que es pot descarregar.",
   "backup.download.refused.no_room":
     "El servidor no té prou espai lliure per preparar el fitxer de la còpia.",
+  "backup.download.refused.no_room_figures":
+    "El servidor no té prou espai lliure per preparar el fitxer de la còpia: necessita {needed} i en té {free} lliures.",
   "backup.download.refused.no_key":
     "El fitxer no s’ha preparat perquè el servidor no té cap clau de les còpies.",
   "backup.download.refused.older_key":
@@ -265,12 +268,12 @@ export const catalanBackups = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianBackups = {
-  "backup.download.leave": "Pots eixir d’esta pàgina. T’avisarem quan estiga a punt.",
-  "backup.download.notice_ready":
-    "Pots guardar el fitxer de la còpia de seguretat fins a les {time}.",
-  "backup.download.ready": "Pots guardar el fitxer fins a les {time}.",
+  "backup.download.leave":
+    "El fitxer es descarregarà automàticament quan estiga a punt. Pots obrir altres pàgines del tauler.",
   "backup.download.refused.no_room":
     "El servidor no té prou espai lliure per a preparar el fitxer de la còpia.",
+  "backup.download.refused.no_room_figures":
+    "El servidor no té prou espai lliure per a preparar el fitxer de la còpia: necessita {needed} i en té {free} lliures.",
   "backup.download.refused.box_restarted":
     "El servidor s’ha reiniciat abans que el fitxer de la còpia de seguretat estiguera a punt.",
   "backup.configuration.explanation":

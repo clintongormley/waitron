@@ -1,13 +1,22 @@
-import { formatClockTime, formatMonthInSentence } from "@waitron/shared";
+import { formatBytes, formatClockTime, formatMonthInSentence } from "@waitron/shared";
 import { saveFileUrl } from "@waitron/ui";
 import type { DashboardApi } from "./api/client.js";
-import { currentLocale } from "./i18n/t.js";
+import { currentLocale, fill } from "./i18n/t.js";
 
 export type StartDownload = (url: string) => void;
 
 /** A link carrying `download` saves its target without leaving the page. */
 export function startBrowserDownload(url: string): void {
   saveFileUrl(url, "");
+}
+
+/** A size whose number and unit stay on one line. */
+export function fileSize(bytes: number): string {
+  return formatBytes(bytes, currentLocale()).replace(/\s/g, "\u00a0");
+}
+
+export function downloadLabel(bytes: number): string {
+  return fill("action.download_size", { size: fileSize(bytes) });
 }
 
 /** `YYYY-MM` as the Invoices screen names it, such as "March 2026". */

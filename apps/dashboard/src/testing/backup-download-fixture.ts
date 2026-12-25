@@ -8,7 +8,10 @@ export const making = (askedByYou = true, id = "f1"): BackupDownloadDto => ({
   id,
   askedByYou,
 });
-export const ready = (askedByYou = true): BackupDownloadDto => ({
+export const ready = (
+  askedByYou = true,
+  more: { id?: string; fileRequestedByYou?: boolean } = {},
+): BackupDownloadDto => ({
   status: "ready",
   id: "f1",
   name: "waitron.wtbackup",
@@ -17,12 +20,18 @@ export const ready = (askedByYou = true): BackupDownloadDto => ({
   until: new Date(2026, 11, 24, 14, 26).toISOString(),
   askedByYou,
   fileRequestedByYou: false,
+  ...more,
 });
-export const refused = (cause: BackupDownloadRefusal, askedByYou = true): BackupDownloadDto => ({
+export const refused = (
+  cause: BackupDownloadRefusal,
+  askedByYou = true,
+  figures: { neededBytes?: number; availableBytes?: number } = {},
+): BackupDownloadDto => ({
   status: "refused",
   id: "f1",
   cause,
   askedByYou,
+  ...figures,
 });
 
 /** A box whose answer `holds` changes, and `shows` changes and announces, as the live topic does. */

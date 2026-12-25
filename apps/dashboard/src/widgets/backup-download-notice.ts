@@ -1,4 +1,5 @@
 import { html, nothing, type ReactiveControllerHost, type TemplateResult } from "lit";
+import { TickingClock } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-toast.js";
 import type { BackupDownloadDto } from "../api/backup-api.js";
@@ -6,20 +7,48 @@ import type { DashboardApi } from "../api/client.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
-import { clockTime, saveBackupFile, type StartDownload } from "../tax-office-download.js";
+import {
+  clockTime,
+  downloadLabel,
+  fileSize,
+  saveBackupFile,
+  type StartDownload,
+} from "../tax-office-download.js";
 
 type Shell = ReactiveControllerHost &
   HTMLElement & { api: DashboardApi; startDownload: StartDownload; renderRoot: ParentNode };
-type Notice =
-  Extract<BackupDownloadDto, { status: "ready" | "refused" }> | { status: "unsaved"; code: string };
+type Ready = Extract<BackupDownloadDto, { status: "ready" }>;
+type Refused = Extract<BackupDownloadDto, { status: "refused" }>;
+type Notice = Ready | Refused | { status: "unsaved"; code: string };
 
-/** The shell's notice, on any page, of what became of the backup file this person asked for. */
+const PRESSED = "waitron-backup-download";
+/** Whether Download was pressed in this tab for the file `id`, also before a reload. */
+export const pressedHere = (id: string) => sessionStorage.getItem(PRESSED) === id;
+export const rememberPress = (id: string) => sessionStorage.setItem(PRESSED, id);
+const forgetPress = () => sessionStorage.removeItem(PRESSED);
+
+const untaken = (file: BackupDownloadDto | undefined): file is Ready =>
+  file?.status === "ready" && file.askedByYou && !file.fileRequestedByYou;
+
+/** Why the file was refused, with the room it needs and has where those read differently. */
+export function refusedWords(file: Refused): string {
+  if (file.cause === "unknown") return codeMessage("server.internal");
+  if (file.neededBytes !== undefined && file.availableBytes !== undefined) {
+    const [needed, free] = [fileSize(file.neededBytes), fileSize(file.availableBytes)];
+    if (needed !== free) return fill("backup.download.refused.no_room_figures", { needed, free });
+  }
+  return t(`backup.download.refused.${file.cause}`);
+}
+
+/** Downloads the backup file by itself in the tab where Download was pressed, on any page, and
+ * draws the shell's notice of a file nothing took or that was refused. */
 export class BackupDownloadNotice {
   /** The last answer this sign-in. */
   #file?: BackupDownloadDto;
   #notice: Notice | null = null;
   #signIn = 0;
   readonly #queries: DashboardQueries;
+  readonly #late: TickingClock;
 
   /** `closeToast` runs `close` and puts back focus the toast held; `spaceStep` is the button to
    * Backups, if not already there, which runs what it is given as it leaves. */
@@ -33,7 +62,7 @@ export class BackupDownloadNotice {
       () => shell.api,
       () => undefined,
     );
-    shell.addEventListener("backup-download-saved", () => this.#closeReady());
+    this.#late = new TickingClock(shell, 10_000, undefined, { startOnConnect: false });
   }
 
   watch(allowed: boolean): void {
@@ -47,19 +76,52 @@ export class BackupDownloadNotice {
     this.#signIn += 1;
     this.#queries.release("getBackupDownload");
     this.#file = undefined;
+    this.#late.stop();
+    forgetPress();
     this.#replace(null);
   }
 
   #apply(file: BackupDownloadDto): void {
     const last = this.#file;
     this.#file = file;
-    // The sign-in's first read is not news: a reload must not repeat a notice.
-    if (last === undefined) return;
+    const waiting = untaken(file);
+    const pressed = "id" in file && pressedHere(file.id);
     if (file.status === "making") this.#replace(null);
-    if (file.status !== "ready") this.#closeReady();
-    if (file.status !== "ready" && file.status !== "refused") return;
-    if (!file.askedByYou || (last.status === file.status && last.id === file.id)) return;
-    this.#replace(file);
+    if (!waiting) {
+      this.#late.stop();
+      this.#closeReady();
+    }
+    if (waiting && pressed) void this.#take(file.id);
+    if (JSON.stringify(last) === JSON.stringify(file)) return;
+    if (!waiting && !(pressed && file.status === "making")) forgetPress();
+    if (waiting && (last !== undefined || pressed)) this.#late.schedule(() => void this.#offer());
+    else if (waiting) this.#replace(file);
+    // The sign-in's first read of a refusal is not news: a reload must not repeat it.
+    else if (file.status === "refused" && file.askedByYou && last !== undefined)
+      this.#replace(file);
+  }
+
+  /** The lock is kept for the life of the page: a copy of this tab has the same memory of the
+   * press, and sees the file ready at the same moment. */
+  async #take(id: string): Promise<void> {
+    const api = this.shell.api.background ?? this.shell.api;
+    await navigator.locks
+      .request(`waitron-backup-download-${id}`, { ifAvailable: true }, async (lock) => {
+        if (lock === null) return;
+        const file = await api.getBackupDownload();
+        if (!untaken(file) || file.id !== id || !pressedHere(id)) return;
+        forgetPress();
+        this.shell.startDownload(api.backupDownloadFileUrl(id));
+        await new Promise(() => undefined);
+      })
+      .catch(() => undefined);
+  }
+
+  /** Offers the file, should the box still say that no request for it came. */
+  async #offer(): Promise<void> {
+    this.shell.api.liveData.invalidate([{ type: "backup_download" }]);
+    await this.#queries.settled("getBackupDownload");
+    if (untaken(this.#file)) this.#replace(this.#file);
   }
 
   #closeReady(): void {
@@ -93,9 +155,7 @@ export class BackupDownloadNotice {
     if (notice.status === "unsaved") return codeMessage(notice.code);
     if (notice.status === "ready")
       return fill("backup.download.notice_ready", { time: clockTime(notice.until) });
-    return notice.cause === "unknown"
-      ? t("backup.download.notice_failed")
-      : t(`backup.download.refused.${notice.cause}`);
+    return notice.cause === "unknown" ? t("backup.download.notice_failed") : refusedWords(notice);
   }
 
   #action(): TemplateResult | typeof nothing {
@@ -103,15 +163,15 @@ export class BackupDownloadNotice {
     if (notice?.status === "ready")
       return noticeButton(
         "backup-download-save",
-        t("tax_office.save_file"),
+        downloadLabel(notice.bytes),
         () => void this.#save(),
       );
-    return notice?.status === "refused" && notice.cause === "no_room"
-      ? this.spaceStep(() => this.#replace(null))
-      : nothing;
+    return notice?.status === "refused" ? this.spaceStep(() => this.#replace(null)) : nothing;
   }
 
   view(): TemplateResult {
+    // On Backups the red line says it.
+    if (this.#notice?.status === "refused" && this.#action() === nothing) this.#notice = null;
     const notice = this.#notice;
     return html`<wt-toast
       data-test="backup-download-toast"

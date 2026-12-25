@@ -2,6 +2,7 @@ import type { StringKey } from "../strings.js";
 
 export const catalanMenuEditor = {
   "action.download": "Descarrega",
+  "action.download_size": "Descarrega ({size})",
   "home.add_shortcuts": "Afegeix dreceres",
   "home.picker_shortcuts": "Productes i seccions",
   "home.choose_shortcuts": "Tria les dreceres",

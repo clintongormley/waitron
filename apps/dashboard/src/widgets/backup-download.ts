@@ -1,10 +1,10 @@
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { formatBytes } from "@waitron/shared";
 import { baseStyles, formMessage, formMessageStyles, TickingClock } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-delete-dialog.js";
 import "@waitron/ui/src/components/wt-icon.js";
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { BackupDownloadDto } from "../api/backup-api.js";
 import type { DashboardApi } from "../api/client.js";
 import { DashboardQueries } from "../api/query-controller.js";
@@ -13,12 +13,16 @@ import { currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import {
   clockTime,
+  downloadLabel,
   saveBackupFile,
   startBrowserDownload,
   type StartDownload,
 } from "../tax-office-download.js";
+import { pressedHere, refusedWords, rememberPress } from "./backup-download-notice.js";
 
 const MISSING = "backup.download_missing";
+/** Refusals another try can end. */
+const AGAIN = ["no_room", "settings_changed", "box_restarted", "unknown"];
 
 /** Download, for an administrator on the main box, sharing its row with the button it holds. The
  * box keeps one file for everybody. */
@@ -34,6 +38,9 @@ export class BackupDownloadButton extends LitElement {
       }
       .form-message {
         margin: 0 0 var(--wt-space-3);
+      }
+      p:focus {
+        outline: none;
       }
       .buttons {
         display: flex;
@@ -139,16 +146,14 @@ export class BackupDownloadButton extends LitElement {
   }
 
   async #start(): Promise<void> {
-    this.refusal = await this.#send("start", () => this.api.startBackupDownload());
+    this.refusal = await this.#send("start", async () => {
+      const file = await this.api.startBackupDownload();
+      if ("id" in file && file.askedByYou) rememberPress(file.id);
+    });
   }
 
   async #save(): Promise<void> {
-    this.refusal = await this.#send("save", async () => {
-      await saveBackupFile(this.api, this.startDownload);
-      this.dispatchEvent(
-        new CustomEvent("backup-download-saved", { bubbles: true, composed: true }),
-      );
-    });
+    this.refusal = await this.#send("save", () => saveBackupFile(this.api, this.startDownload));
   }
 
   async #cancel(id: string): Promise<void> {
@@ -169,34 +174,51 @@ export class BackupDownloadButton extends LitElement {
     if (this.refusal !== "") return codeMessage(this.refusal);
     const file = this.file;
     if (this.pending === "start" || file?.status !== "refused" || !file.askedByYou) return "";
-    return file.cause === "unknown"
-      ? codeMessage("server.internal")
-      : t(`backup.download.refused.${file.cause}`);
+    return refusedWords(file);
   }
 
-  /** One button for every step, so the keyboard stays on it. */
+  #retry(): boolean {
+    if (this.refusal !== "") return codeMessage(this.refusal) === codeMessage("server.internal");
+    const file = this.file;
+    return file?.status === "refused" && file.askedByYou && AGAIN.includes(file.cause);
+  }
+
+  /** One button for every step but one, so the keyboard stays on it. */
   #button(): TemplateResult | typeof nothing {
     const file = this.file;
     const making = file?.status === "making" || this.pending === "start";
     const ready = !making && file?.status === "ready" ? file : null;
     if (!making && file?.status === "refused" && file.askedByYou && file.cause === "over_limit")
       return nothing;
+    const retry = !making && !ready && this.#retry();
     return html`<wt-button
       variant="secondary"
       data-test="backup-download"
       ?loading=${making || (ready !== null && this.pending === "save")}
       ?disabled=${!making && file === undefined && !this.#queries.failing("getBackupDownload")}
       @click=${() => void (ready ? this.#save() : this.#start())}
-      >${making || ready ? nothing : html`<wt-icon name="download"></wt-icon>`}${
+      >${making || retry ? nothing : html`<wt-icon name="download"></wt-icon>`}${
         making
           ? t("backup.download.preparing")
           : ready
-            ? fill("tax_office.save_file_size", {
-                size: formatBytes(ready.bytes, currentLocale()).replace(/\s/g, " "),
-              })
-            : t("action.download")
+            ? downloadLabel(ready.bytes)
+            : retry
+              ? readStateCopy(currentLocale()).retry
+              : t("action.download")
       }</wt-button
     >`;
+  }
+
+  /** Where the button goes away, the keyboard on it moves to the message. */
+  override willUpdate(): void {
+    const held = this.shadowRoot?.activeElement;
+    if (!(held instanceof HTMLElement) || held.dataset["test"] !== "backup-download") return;
+    void this.updateComplete.then(() => {
+      const message = this.renderRoot.querySelector<HTMLElement>(".form-message");
+      if (held.isConnected || message === null) return;
+      message.tabIndex = -1;
+      message.focus();
+    });
   }
 
   /** Its status line is always on the page: a screen reader can miss one added with its words. */
@@ -217,7 +239,7 @@ export class BackupDownloadButton extends LitElement {
               >`
         }
       </div>`;
-    if (file?.status === "making" && file.askedByYou)
+    if (file?.status === "making" && file.askedByYou && pressedHere(file.id))
       return line(t("backup.download.leave"), t("action.cancel"), () => void this.#cancel(file.id));
     if (file?.status === "ready")
       return line(
