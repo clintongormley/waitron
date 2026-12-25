@@ -1,6 +1,5 @@
 import type { OutputLanguage } from "./i18n/output-language.js";
 import {
-  CUSTOMER_COPY_README_WORDS,
   INVOICE_CUSTOMER_README_WORDS,
   PERSONAL_DATA_README_WORDS,
   type ReadmeWords,
@@ -56,21 +55,13 @@ function askLine(w: ReadmeWords, venue: string, privacyNoticeUrl: string | undef
     : `${ask} ${fillTemplate(w.notice, { url: privacyNoticeUrl })}`;
 }
 
-export interface CustomerCopyReadmeInput {
-  readonly language: OutputLanguage;
-  /** `taxpayer.legal_name`, or null when there is no taxpayer row. */
-  readonly venue: string | null;
+export interface CustomerCopyReadmeInput extends Omit<PersonalDataReadmeInput, "person"> {
   /** How the copy names the customer. */
   readonly customer: string;
-  /** YYYY-MM-DD, the venue's date. */
-  readonly date: string;
-  readonly privacyNoticeUrl?: string;
   /** Whether any invoice in the download has `taxRecord: true`. */
   readonly anyTaxRecord: boolean;
   /** Whether any invoice or receipt in the download has an email. */
   readonly anyEmail: boolean;
-  /** The names in the ZIP, README excluded. */
-  readonly files: readonly string[];
   readonly anyStaffNotes: boolean;
   /** Whether a ticked visit also holds something the copy leaves out. */
   readonly leftOut: boolean;
@@ -78,8 +69,7 @@ export interface CustomerCopyReadmeInput {
 
 export function customerCopyReadme(input: CustomerCopyReadmeInput): string {
   const w = PERSONAL_DATA_README_WORDS[input.language];
-  const invoice = INVOICE_CUSTOMER_README_WORDS[input.language];
-  const own = CUSTOMER_COPY_README_WORDS[input.language];
+  const own = INVOICE_CUSTOMER_README_WORDS[input.language];
   const venue = input.venue ?? w.unnamedVenue;
   const invoices = input.files.includes("invoices.json");
   const receipts = input.files.some((name) => name.startsWith("receipts/"));
@@ -91,7 +81,7 @@ export function customerCopyReadme(input: CustomerCopyReadmeInput): string {
     `- customer.json: ${own.details}${input.anyStaffNotes ? ` ${own.staffNotes}` : ""}`,
     ...(receipts ? [`- receipts/: ${own.receipts}`] : []),
     ...(invoices
-      ? [`- invoices.json: ${own.invoices} ${invoice.use}`, `- invoices/: ${invoice.pdfs}`]
+      ? [`- invoices.json: ${own.invoices} ${own.use}`, `- invoices/: ${own.pdfs}`]
       : []),
     w.machineReadable,
     own.covers,
@@ -99,15 +89,15 @@ export function customerCopyReadme(input: CustomerCopyReadmeInput): string {
     "",
     w.originHeading,
     own.origin,
-    ...(invoices ? [invoice.origin] : []),
+    ...(invoices ? [own.invoiceOrigin] : []),
     "",
     w.sentToHeading,
     `- ${w.backup}`,
-    ...(input.anyTaxRecord ? [`- ${invoice.taxRecord}`] : []),
+    ...(input.anyTaxRecord ? [`- ${own.taxRecord}`] : []),
     ...(input.anyEmail ? [`- ${own.email}`] : []),
     "",
     w.keptHeading,
-    ...(invoices ? [`- ${invoice.kept}`] : []),
+    ...(invoices ? [`- ${own.kept}`] : []),
     ...(input.anyEmail ? [`- ${own.keptEmail}`] : []),
     `- ${w.decides}`,
     "",

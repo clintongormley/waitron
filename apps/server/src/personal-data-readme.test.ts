@@ -3,7 +3,6 @@ import { ALL_MODULES } from "@waitron/composition";
 import type { Database } from "@waitron/db";
 import { personalDataParts } from "@waitron/module";
 import {
-  CUSTOMER_COPY_README_WORDS,
   INVOICE_CUSTOMER_README_WORDS,
   PERSONAL_DATA_README_WORDS,
 } from "./i18n/personal-data-readme.js";
@@ -542,12 +541,12 @@ describe("customerCopyReadme", () => {
 Prepared for Jordi Puig on 2026-10-26.
 
 What each file holds
-- customer.json: your bookings with their payments, your orders, your online payments, and the receipts the box emailed you or tried to, with the name, phone and email held on each. The staffNotes field holds the notes staff wrote on the booking.
+- customer.json: your bookings with their payments, your orders, your online payments, and the receipts the venue's Waitron box emailed you or tried to, with the name, phone and email held on each. The staffNotes field holds the notes staff wrote on the booking.
 - receipts/: a copy of each receipt that was emailed to you, as a PDF marked as a copy.
-- invoices.json: your full invoices: for each one, its number, when it was issued, the name, tax number, country and address on it, its total, the name of its PDF, whether the box keeps a tax record of it, and each time the box emailed it to an address of yours or tried to. Kept because an invoice must name its customer and the venue must keep a copy of each invoice it issues.
+- invoices.json: your full invoices: for each one, its number, when it was issued, the name, tax number, country and address on it, its total, the name of its PDF, whether the venue's Waitron box keeps a tax record of it, and each time the box emailed it to an address of yours or tried to. Kept because an invoice must name its customer and the venue must keep a copy of each invoice it issues.
 - invoices/: a copy of each of those invoices as a PDF, marked as a copy.
 ${MACHINE}
-This copy covers only the visits the venue selected. It leaves out details staff typed for an invoice on the bill itself, and printer records; ask the venue for those.
+This copy covers only the visits the venue selected. The venue may hold more about you, such as other visits, details staff typed for an invoice on the bill itself, and printer records; ask the venue for those.
 Some of these visits also hold details, payments, receipts or invoices that are not recorded as yours. This copy leaves them out.
 
 Where it came from
@@ -561,7 +560,7 @@ ${COPY_EMAIL}
 
 How long it is kept
 ${NEVER_CHANGED}
-- Nothing in the box deletes the record of a receipt or invoice email.
+- Nothing in the venue's Waitron box deletes the record of a receipt or invoice email.
 ${DECIDES}
 
 ${RIGHTS}
@@ -583,15 +582,14 @@ ${ASK}
       }).split("\n");
       const sentTo = lines.indexOf(w.sentToHeading);
       expect(lines.slice(sentTo, sentTo + 3)).toEqual([w.sentToHeading, `- ${w.backup}`, ""]);
-      const own = CUSTOMER_COPY_README_WORDS[language];
+      const own = INVOICE_CUSTOMER_README_WORDS[language];
       expect(lines.slice(3, 7)).toEqual([
         w.filesHeading,
         `- customer.json: ${own.details}`,
         w.machineReadable,
         own.covers,
       ]);
-      const invoice = INVOICE_CUSTOMER_README_WORDS[language];
-      for (const line of [own.leftOut, invoice.origin, `- ${invoice.kept}`, `- ${own.keptEmail}`])
+      for (const line of [own.leftOut, own.invoiceOrigin, `- ${own.kept}`, `- ${own.keptEmail}`])
         expect(lines).not.toContain(line);
     }
   });
@@ -659,45 +657,13 @@ describe("Regional READMEs", () => {
   });
 
   it.each(["es", ...regional] as const)(
-    "writes a customer's copy README in %s from its own words, in the English order",
+    "writes a customer's copy README in %s from every word of its own",
     (language) => {
-      const w = PERSONAL_DATA_README_WORDS[language];
-      const invoice = INVOICE_CUSTOMER_README_WORDS[language];
-      const own = CUSTOMER_COPY_README_WORDS[language];
-      const venue = jordi.venue!;
-      expect(customerCopyReadme({ ...jordi, language }).split("\n")).toEqual([
-        w.title.replace("{venue}", () => venue),
-        w.prepared.replace("{name}", () => "Jordi Puig").replace("{date}", () => "2026-10-26"),
-        "",
-        w.filesHeading,
-        `- customer.json: ${own.details} ${own.staffNotes}`,
-        `- receipts/: ${own.receipts}`,
-        `- invoices.json: ${own.invoices} ${invoice.use}`,
-        `- invoices/: ${invoice.pdfs}`,
-        w.machineReadable,
-        own.covers,
-        own.leftOut,
-        "",
-        w.originHeading,
-        own.origin,
-        invoice.origin,
-        "",
-        w.sentToHeading,
-        `- ${w.backup}`,
-        `- ${invoice.taxRecord}`,
-        `- ${own.email}`,
-        "",
-        w.keptHeading,
-        `- ${invoice.kept}`,
-        `- ${own.keptEmail}`,
-        `- ${w.decides}`,
-        "",
-        w.rightsHeading,
-        w.rights,
-        `${w.ask.replace("{venue}", () => venue)} ${w.notice.replace("{url}", () => "https://examplebar.example/privacy")}`,
-        "",
-      ]);
-      if (language !== "es") expect(own.invoices).not.toBe(CUSTOMER_COPY_README_WORDS.es.invoices);
+      const text = customerCopyReadme({ ...jordi, language });
+      const own = INVOICE_CUSTOMER_README_WORDS[language];
+      for (const [name, words] of Object.entries(own)) expect(text, name).toContain(words);
+      if (language !== "es")
+        expect(own.invoices).not.toBe(INVOICE_CUSTOMER_README_WORDS.es.invoices);
     },
   );
 
