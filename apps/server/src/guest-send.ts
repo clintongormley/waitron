@@ -19,8 +19,6 @@ import {
   ALLERGEN_CODES,
   AppError,
   canonicalAllergens,
-  hasCode,
-  isAppError,
   normalisePartyName,
   PARTY_NAME_MAX,
   isValidGuestCount,
@@ -290,8 +288,6 @@ function tableAnswer<T>(work: () => Promise<T>) {
     } catch (error) {
       if (error instanceof AppError && error.code === "order.payment_in_flight")
         refuse(409, "bill.payment_in_progress", {});
-      if (isAppError(error) && hasCode(error, "bill.reopened_away"))
-        refuse(409, "bill.closed", { billId: error.params.workingOrderId, reason: error.code });
       if (error instanceof AppError && error.code === "sale.total_exceeds_simplified_limit")
         refuse(409, "bill.limit_reached", {});
       throw error;

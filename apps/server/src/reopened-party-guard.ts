@@ -8,9 +8,14 @@ import {
   workingOrders,
   type Transaction,
 } from "@waitron/db";
-import { AppError } from "@waitron/shared";
+import { assertQuantityPrecision, MAX_UNIT_PRECISION } from "@waitron/menu";
+import { AppError, compareDecimal, decimal } from "@waitron/shared";
+import { namedPicks } from "./modifier-selection.js";
+import { extraQuantityFor } from "./order-line-quantities.js";
 import { guardParty, partyFamily, requireOpenParty, type PartyCommand } from "./parties.js";
 import { receivedOnEarlierDay } from "./trading-day.js";
+import type { EditableParent } from "./working-order-edit-state.js";
+import type { LineEditPlan } from "./working-order-line-edit-plan.js";
 import "./errors.js";
 
 /** Whether the read bill holds an open reopening, for a read of `working_orders`. */
@@ -132,10 +137,9 @@ export async function refuseReopenedBills(
       throw new AppError("bill.reopened", { workingOrderId: billId });
 }
 
-/** Refuses, as `bill.reopened_away`, a new dish, or more of one, on a reopened bill whose own receipt
- * is from before the current trading day; one the day close issued counts on the day the bill was
- * opened. */
-export async function refuseDishOnEarlierReceipt(tx: Transaction, billId: string): Promise<void> {
+/** Whether the bill is reopened and its own receipt is from before the current trading day; one the
+ * day close issued counts on the day the bill was opened. */
+async function isReopenedFromEarlierDay(tx: Transaction, billId: string): Promise<boolean> {
   const [bill] = await tx
     .select({
       source: sales.source,
@@ -146,8 +150,57 @@ export async function refuseDishOnEarlierReceipt(tx: Transaction, billId: string
     .innerJoin(workingOrders, eq(workingOrders.id, billReopenings.workingOrderId))
     .innerJoin(sales, eq(sales.workingOrderId, workingOrders.id))
     .where(and(eq(workingOrders.id, billId), isNull(billReopenings.closedAt)));
-  if (bill === undefined) return;
+  if (bill === undefined) return false;
   const receiptAt = bill.source === "business_day_close" ? bill.openedAt : null;
-  if (await receivedOnEarlierDay(tx, receiptAt ?? bill.issuedAt, new Date()))
+  return receivedOnEarlierDay(tx, receiptAt ?? bill.issuedAt, new Date());
+}
+
+/** Refuses, as `bill.reopened_away`, a new dish on a bill {@link isReopenedFromEarlierDay} finds. */
+export async function refuseDishOnEarlierReceipt(tx: Transaction, billId: string): Promise<void> {
+  if (await isReopenedFromEarlierDay(tx, billId))
     throw new AppError("bill.reopened_away", { workingOrderId: billId });
+}
+
+/** {@link refuseDishOnEarlierReceipt} for an edit that adds a dish, or more of a dish or of its
+ * extras. Nothing of the edit is checked on any other bill. */
+export async function refuseAddedFood(
+  tx: Transaction,
+  billId: string,
+  plan: Pick<LineEditPlan, "edits" | "fresh" | "removed" | "swaps">,
+): Promise<void> {
+  if ((await isReopenedFromEarlierDay(tx, billId)) && addsFood(plan))
+    throw new AppError("bill.reopened_away", { workingOrderId: billId });
+}
+
+function addsFood({ edits, fresh, removed, swaps }: Parameters<typeof refuseAddedFood>[2]) {
+  return (
+    edits.some(({ parent, intent }) => asksMore(parent, intent.quantity, intent.extras?.set)) ||
+    fresh.some((line, index) => {
+      const swap = swaps?.find(({ freshIndex }) => freshIndex === index);
+      const replaced = removed.find(({ id }) => id === swap?.fromId);
+      return (
+        replaced === undefined ||
+        asksMore(replaced, line.quantity, "extras" in line ? line.extras : undefined)
+      );
+    })
+  );
+}
+
+/** Whether `quantity` of the dish, each with `extras`, is more of the dish or of any extra than is
+ * stored. */
+function asksMore(dish: EditableParent, quantity: string, extras: unknown): boolean {
+  const asked = decimal(assertQuantityPrecision(quantity, MAX_UNIT_PRECISION, { positive: true }));
+  return (
+    compareDecimal(asked, dish.quantity) > 0 ||
+    namedPicks(extras).some((pick) => {
+      const held = dish.children.find(
+        (child) => child.extraListId === pick.listId && child.productId === pick.productId,
+      );
+      return (
+        held === undefined ||
+        compareDecimal(extraQuantityFor(pick.quantity, asked, held.priceQuantity), held.quantity) >
+          0
+      );
+    })
+  );
 }

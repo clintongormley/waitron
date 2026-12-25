@@ -1,6 +1,6 @@
 import "./errors.js";
 import { mainMenuOffers } from "@waitron/venue-service";
-import { refuseDishOnEarlierReceipt, refuseReopenedBills } from "./reopened-party-guard.js";
+import { refuseAddedFood, refuseReopenedBills } from "./reopened-party-guard.js";
 import { deleteDiscountsHeldOn } from "@waitron/adjustments";
 import { giveAmountSharesBack } from "./bill-discounts-moves.js";
 import { withIssuanceTransaction } from "@waitron/core";
@@ -179,7 +179,7 @@ export async function saveHeldOrderIn(
   if (req.lines.length === 0) throw new AppError("sale.empty_basket", {});
   if (req.allergy !== undefined && partyId !== null) throw invalid("allergy");
   const plan = await matchBasketLines(tx, id, order.parents, req);
-  if (plan.addsDish) await refuseDishOnEarlierReceipt(tx, id);
+  await refuseAddedFood(tx, id, plan);
   const { changed, chargesUnchanged, at } = await applyLineEdits(
     tx,
     cfg,
@@ -238,7 +238,7 @@ export async function matchBasketLines(
   parents: EditableParent[],
   req: UpdateHeldOrderRequest,
   counter = false,
-): Promise<LineEditPlan & { addsDish: boolean }> {
+): Promise<LineEditPlan> {
   let resolve: Awaited<ReturnType<typeof heldOfferResolver>>;
   const byId = new Map(parents.map((parent) => [parent.id, parent]));
   const claimed = new Set<string>();
@@ -248,11 +248,6 @@ export async function matchBasketLines(
   const swapped = new Set<string>();
   const freshIndexes: number[] = [];
   const named = new Set<string>();
-  let raised = false;
-  const claim = (parent: EditableParent, quantity: string) => {
-    claimed.add(parent.id);
-    raised ||= compareDecimal(decimal(quantity), parent.quantity) > 0;
-  };
   for (const [lineIndex, line] of req.lines.entries()) {
     if (counter && "workingOrderLineId" in line) {
       const id = line.workingOrderLineId;
@@ -264,7 +259,7 @@ export async function matchBasketLines(
       assertStoredCustomShape(line);
       const parent = byId.get(line.workingOrderLineId);
       if (parent === undefined || !parent.custom || claimed.has(parent.id)) throw invalid("lines");
-      claim(parent, line.quantity);
+      claimed.add(parent.id);
       edits.push({
         parent,
         intent: {
@@ -293,7 +288,7 @@ export async function matchBasketLines(
       fresh.push(line);
       continue;
     }
-    claim(parent, line.quantity);
+    claimed.add(parent.id);
     // An offer line sells the variant it names, else the offer's own product. A line naming a
     // product or carrying a settled answer goes to the new-line path, which refuses it.
     // An unversioned retry can still name the staff entry after the box saved the main entry.
@@ -342,14 +337,10 @@ export async function matchBasketLines(
       },
     });
   }
-  // A stored line another basket line then claimed is not removed, so not swapped.
-  const swapsMade = swaps.filter(({ fromId }) => !claimed.has(fromId));
-  const swapIndexes = new Set(swapsMade.map(({ freshIndex }) => freshIndexes[freshIndex]));
   return {
     edits,
     removed: parents.filter((parent) => !claimed.has(parent.id)),
     fresh,
-    addsDish: raised || freshIndexes.some((lineIndex) => !swapIndexes.has(lineIndex)),
     allergy:
       req.allergy === undefined
         ? undefined
@@ -362,7 +353,8 @@ export async function matchBasketLines(
               parents.every((parent) => parent.sentAt === null),
             freshIndexes,
           },
-    swaps: swapsMade,
+    // A stored line another basket line then claimed is not removed, so not swapped.
+    swaps: swaps.filter(({ fromId }) => !claimed.has(fromId)),
     changedDishes: { answers: req.changedDishDiscounts, approverId: req.discountApproverId },
     refuseSentDrop: counter ? undefined : true,
     keepRecordedAnswers: true,
@@ -414,29 +406,29 @@ export async function updateOrderLine(
   const portions = rowPortions(order, parent, patch.portionLineNos);
   const row = [parent, ...portions];
   const rise = patch.quantity === undefined ? null : rowRise(patch.quantity, row);
-  if (rise !== null && compareDecimal(rise, decimal("0")) > 0)
-    await refuseDishOnEarlierReceipt(tx, orderId);
+  const plan: LineEditPlan = {
+    edits: row.map((dish, index) => ({
+      parent: dish,
+      intent: {
+        quantity: index > 0 || rise === null ? dish.quantity : addDecimal(dish.quantity, rise),
+        note: Object.hasOwn(patch, "note") ? screenNote(patch.note) : dish.note,
+        options: patch.options === undefined ? null : { set: patch.options },
+        extras: patch.extras === undefined ? null : { set: patch.extras },
+        makeAt: patch.makeAt,
+      },
+    })),
+    removed: [],
+    fresh: [],
+    changedDishes,
+    ...(kitchenAgreed ? { kitchenAgreed: true as const } : {}),
+  };
+  await refuseAddedFood(tx, orderId, plan);
   const { changed, chargesUnchanged, at } = await applyLineEdits(
     tx,
     cfg,
     orderId,
     order,
-    {
-      edits: row.map((dish, index) => ({
-        parent: dish,
-        intent: {
-          quantity: index > 0 || rise === null ? dish.quantity : addDecimal(dish.quantity, rise),
-          note: Object.hasOwn(patch, "note") ? screenNote(patch.note) : dish.note,
-          options: patch.options === undefined ? null : { set: patch.options },
-          extras: patch.extras === undefined ? null : { set: patch.extras },
-          makeAt: patch.makeAt,
-        },
-      })),
-      removed: [],
-      fresh: [],
-      changedDishes,
-      ...(kitchenAgreed ? { kitchenAgreed: true as const } : {}),
-    },
+    plan,
     operatorId,
     attendance,
     lateSend,
