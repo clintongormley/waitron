@@ -460,12 +460,12 @@ describe("till-guest-bill", () => {
   it("wraps a venue's long unit on a phone at the largest text, leaving the names their room", async () => {
     await pageAt(390, 844, 130);
     onTestFinished(resetPage);
-    const unit = { unitPrecision: 3, unitName: { es: "ración grande para compartir" } };
+    const unit = { unitPrecision: 3, unitName: { es: "large portion for sharing" } };
     const kg = { unitPrecision: 3, unitName: { es: "kg" }, hardwareUnit: "kg" as const };
     const lines = [
       burger,
       { ...burger, ...kg, id: "bass", lineNo: 2, quantity: "1.250" },
-      { ...burger, ...unit, id: "rice", lineNo: 3, customerName: "Arroz con bogavante" },
+      { ...burger, ...unit, id: "rice", lineNo: 3, customerName: "Rice with lobster" },
     ];
     const el = await mount(view({ lines, language: "es-ES" }));
     const inner = root(el).querySelector(".rows")!.clientWidth - 32;
