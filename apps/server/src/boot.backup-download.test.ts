@@ -16,7 +16,7 @@ import {
   withTradingBootServer,
 } from "./testing/ephemeral-server-fixture.js";
 import { mintMasterKey } from "./testing/master-key.js";
-import { holdRecoveryKey, HELD_MASTER_KEY } from "./testing/recovery-key.js";
+import { holdRecoveryKey, HELD_MASTER_KEY, HELD_MASTER_KEY_TEXT } from "./testing/recovery-key.js";
 import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
 import { setupVenue } from "./testing/venue-fixtures.js";
 
@@ -72,7 +72,8 @@ it("a started box prepares the backup file, announces it, deletes it once it tak
     },
     async () => {
       await untilBoxAnswers(async () => expect(await view()).toMatchObject({ cause: "no_key" }));
-      await holdRecoveryKey(stateDir);
+      await send("/api/backup/rotate", "POST", { masterKey: HELD_MASTER_KEY_TEXT });
+      await untilBoxAnswers(async () => expect(await view()).toEqual({ status: "idle" }));
       const resources = encodeURIComponent(JSON.stringify([{ type: "backup_download" }]));
       const listen = async () => {
         const events = await send(`/management-api/events?resources=${resources}`);

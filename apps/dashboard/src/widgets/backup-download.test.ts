@@ -135,10 +135,10 @@ it.each([
     await says(el, { error, button });
     expect(el.shadowRoot!.querySelector("wt-icon")).toBeNull();
     const key = cause === "no_key" || cause === "older_key";
-    shows(refused(cause, false));
-    await says(el, key ? { error } : { button: "Download" });
     shows(idle);
     await says(el, { button: "Download" });
+    shows(refused(cause, false));
+    await says(el, key ? { error } : { button: "Download" });
     if (!key) return;
     shows({ status: "idle", cause });
     await says(el, { error });
@@ -150,10 +150,8 @@ it("says how much room the file needs and how much is free, unless both read the
     refused("no_room", true, { neededBytes, availableBytes });
   const { el, shows } = await mount(room(4_400_000_000, 1_300_000_000));
   const short = "The box does not have enough free space to prepare the backup file";
-  await says(el, {
-    error: `${short}: 4.4\u00a0GB needed, 1.3\u00a0GB free.`,
-    button: "Try again",
-  });
+  const figures = "4.4\u00a0GB needed, 1.3\u00a0GB free";
+  await says(el, { error: `${short}: ${figures}.`, button: "Try again" });
   shows(room(4_420_000_000, 4_390_000_000));
   await says(el, { error: `${short}.`, button: "Try again" });
 });

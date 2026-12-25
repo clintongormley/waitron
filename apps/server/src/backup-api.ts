@@ -511,8 +511,8 @@ export function mountBackupApi(app: Hono, deps: BackupApiDeps, log: Logger): voi
 
   // A key change writes backup key N+1 of the venue's master key (1 when `backup.env` names no
   // number; refused when the number it names is not a key number) to `backup.env`, then stores the
-  // held settings unchanged under a new revision and reloads. With no readable record and nothing
-  // loaded, only the key file changes.
+  // held settings unchanged under a new revision. With no readable record and nothing loaded, only the
+  // key file changes. Both then reload, which wakes what waits for a key.
   app.post("/api/backup/rotate", (c) =>
     run(c, log, async () => {
       const personId = await authorize(c);
@@ -535,6 +535,7 @@ export function mountBackupApi(app: Hono, deps: BackupApiDeps, log: Logger): voi
         // An unreadable record is never rewritten, so its key changes the key-only way.
         if (held === null && deps.supervisor.current().destinations.length === 0) {
           await changeBackupKey(deps, record, keyRotatedAt);
+          await reloadAfterWrite();
           if ((await deps.readRecoveryKey()) !== recoveryKey) {
             throw new AppError("backup.effective_mismatch", {});
           }

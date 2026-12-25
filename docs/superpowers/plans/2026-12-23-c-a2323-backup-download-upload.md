@@ -122,6 +122,7 @@ files:
 - apps/dashboard/src/*
 - apps/server/src/guide/*
 - apps/server/src/backup-download*
+- apps/server/src/backup-api.ts
 - apps/server/src/boot.ts
 - apps/server/src/boot-backup-download.ts
 - apps/server/src/boot.backup-download.test.ts

@@ -266,10 +266,10 @@ export async function createBackupDownload(deps: BackupDownloadDeps): Promise<Ba
         await sweep();
         await make(next, signal);
       }
-      // A key that cannot be read says nothing, and is read again in a minute.
+      // A key that cannot be read changes nothing, and is read again in a minute.
       const key = await currentKey().catch(() => undefined);
       const last = keyRefusal;
-      keyRefusal = typeof key === "string" ? key : undefined;
+      if (key !== undefined) keyRefusal = typeof key === "string" ? key : undefined;
       const held = current?.status === "refused" && KEY_REFUSALS.includes(current.cause);
       if (held && typeof key === "object") become(undefined);
       else if (keyRefusal !== last) deps.changed();
