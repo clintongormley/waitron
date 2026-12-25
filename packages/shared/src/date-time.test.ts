@@ -1,4 +1,4 @@
-import { expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   browserTimeZone,
   calendarDateKey,
@@ -19,6 +19,7 @@ import {
   formatMonthInSentence,
   formatMonthTitle,
   formatTimeRange,
+  formatUpcomingMinute,
   formatRecentDate,
   formatRecentMinute,
   formatZoneName,
@@ -304,4 +305,32 @@ it("uses compact Galician day and time labels", () => {
     "16 out. 2026 10:01",
   );
   expect(formatMonthTitle("2026-10", "gl-ES")).toBe("Outubro de 2026");
+});
+
+describe("a visit to come", () => {
+  const options = { now: new Date("2026-12-24T22:30:00Z"), timeZone: "Europe/Madrid" };
+
+  it.each([
+    ["en-GB", "Today 21:00", "Fri 8 Jan 21:00", "Fri 14 Jan 2028 21:00"],
+    ["es-ES", "Hoy 21:00", "vie 8 ene 21:00", "vie 14 ene 2028 21:00"],
+    ["ca-ES", "Avui 21:00", "dv. 8 de gen. 21:00", "dv. 14 de gen. 2028 21:00"],
+    ["ca-ES-valencia", "Hui 21:00", "dv. 8 de gen. 21:00", "dv. 14 de gen. 2028 21:00"],
+    ["gl-ES", "Hoxe 21:00", "ven. 8 xan. 21:00", "ven. 14 xan. 2028 21:00"],
+  ])("names its weekday in %s, and its year only a year away", (locale, today, soon, far) => {
+    const shown = (day: string) => formatUpcomingMinute({ day, time: "21:00:00" }, locale, options);
+    expect.soft(shown("2026-12-24")).toBe(today);
+    expect.soft(shown("2027-01-08")).toBe(soon);
+    expect.soft(shown("2028-01-14")).toBe(far);
+  });
+
+  it("gives the year from the same day of the next year on", () => {
+    const shown = (day: string) => formatUpcomingMinute({ day, time: "21:00" }, "en-GB", options);
+    expect(shown("2027-12-23")).toBe("Thu 23 Dec 21:00");
+    expect(shown("2027-12-24")).toBe("Fri 24 Dec 2027 21:00");
+  });
+
+  it("reads an instant in the venue's zone", () => {
+    expect(formatUpcomingMinute("2026-12-24T22:45:00Z", "en-GB", options)).toBe("Today 23:45");
+    expect(formatUpcomingMinute("2026-12-24T23:15:00Z", "en-GB", options)).toBe("Fri 25 Dec 00:15");
+  });
 });
