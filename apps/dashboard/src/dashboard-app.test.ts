@@ -13096,6 +13096,21 @@ it.each(["demo", "live"] as const)(
   },
 );
 
+it.each([true, false])(
+  "lets only a holder of Manage boxes download a backup (%s)",
+  async (holds) => {
+    history.replaceState(null, "", "/backup");
+    const permissions = [...meResponse.permissions, "system.manage"].filter(
+      (permission) => permission !== "node.manage",
+    );
+    if (holds) permissions.push("node.manage");
+    const api = stubApi({ getMe: vi.fn().mockResolvedValue({ ...meResponse, permissions }) });
+    const { el } = await mountWidget<DashboardApp>("dashboard-app", { api });
+    await flush(el);
+    expect(backupScreen(el)!.canDownload).toBe(holds);
+  },
+);
+
 describe("the Users screen's administrator sign-in, pressed for real", () => {
   const marta: PersonSummary = {
     personId: "p2",

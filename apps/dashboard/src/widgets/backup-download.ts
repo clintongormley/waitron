@@ -1,0 +1,247 @@
+import { LitElement, css, html, nothing, type TemplateResult } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
+import { formatBytes } from "@waitron/shared";
+import { baseStyles, formMessage, formMessageStyles, TickingClock } from "@waitron/ui";
+import "@waitron/ui/src/components/wt-button.js";
+import "@waitron/ui/src/components/wt-delete-dialog.js";
+import "@waitron/ui/src/components/wt-icon.js";
+import type { BackupDownloadDto } from "../api/backup-api.js";
+import type { DashboardApi } from "../api/client.js";
+import { DashboardQueries } from "../api/query-controller.js";
+import { codeMessage, codeOf } from "../i18n/codes.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
+import { LocaleChangeController } from "../state/locale-controller.js";
+import { clockTime, startBrowserDownload, type StartDownload } from "../tax-office-download.js";
+
+const MISSING = "backup.download_missing";
+
+/** Download, for an administrator on the main box, sharing its row with the button it holds. The
+ * box keeps one file for everybody. */
+@customElement("dashboard-backup-download")
+export class BackupDownloadButton extends LitElement {
+  static override styles = [
+    baseStyles,
+    formMessageStyles,
+    css`
+      :host {
+        display: block;
+        container-type: inline-size;
+      }
+      .form-message {
+        margin: 0 0 var(--wt-space-3);
+      }
+      .buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--wt-space-3);
+      }
+      .now {
+        display: flex;
+        align-items: center;
+        gap: var(--wt-space-2);
+        min-block-size: var(--wt-tap-min);
+        margin-block-start: var(--wt-space-2);
+      }
+      .now > p {
+        margin: 0;
+        text-wrap: balance;
+      }
+      .now > wt-button {
+        flex: none;
+      }
+      @container (max-width: 480px) {
+        /* Halves while both labels fit, else one per line. */
+        .buttons > wt-button,
+        ::slotted(*) {
+          flex: 1 1 0;
+          min-inline-size: max-content;
+        }
+        .now {
+          justify-content: space-between;
+        }
+        .now > wt-button {
+          margin-inline-end: calc(-1 * var(--wt-space-4));
+        }
+      }
+    `,
+  ];
+
+  @property({ attribute: false }) api!: DashboardApi;
+  @property({ attribute: false }) startDownload: StartDownload = startBrowserDownload;
+  @state() private file?: BackupDownloadDto;
+  @state() private pending: "start" | "save" | "cancel" | "delete" | null = null;
+  /** Why this person's last press failed; the file's own refusal is in `file`. */
+  @state() private refusal = "";
+  @state() private deleteRefusal = "";
+  /** The file whose deletion is being asked about. */
+  @state() private deleting: string | null = null;
+  readonly #queries = new DashboardQueries(
+    this,
+    () => this.api,
+    () => this.requestUpdate(),
+  );
+  readonly #poll = new TickingClock(this, 10_000, undefined, {
+    startOnConnect: false,
+    onTick: () => {
+      if (!this.api.liveData.connected) this.#changed();
+    },
+  });
+
+  constructor() {
+    super();
+    new LocaleChangeController(this);
+  }
+
+  override connectedCallback(): void {
+    super.connectedCallback();
+    void this.#queries
+      .watch("getBackupDownload", [], (file) => this.#show(file), { passive: true })
+      .catch(() => undefined);
+  }
+
+  #show(file: BackupDownloadDto): void {
+    this.file = file;
+    if (file.status === "making") this.#poll.start();
+    else this.#poll.stop();
+  }
+
+  #changed(): void {
+    this.api.liveData.invalidate([{ type: "backup_download" }]);
+  }
+
+  /** Answers the refusal, or "". The page then follows a fresh read, never the request's own answer,
+   * which a later read may already have overtaken. */
+  async #send(
+    pending: NonNullable<typeof this.pending>,
+    request: () => Promise<unknown>,
+  ): Promise<string> {
+    if (this.pending !== null) return "";
+    this.pending = pending;
+    this.refusal = "";
+    this.deleteRefusal = "";
+    let code = "";
+    try {
+      await request();
+    } catch (error) {
+      code = codeOf(error);
+    }
+    this.#changed();
+    await this.#queries.settled("getBackupDownload");
+    this.pending = null;
+    return code;
+  }
+
+  async #start(): Promise<void> {
+    this.refusal = await this.#send("start", () => this.api.startBackupDownload());
+  }
+
+  async #save(): Promise<void> {
+    this.refusal = await this.#send("save", async () => {
+      const file = await this.api.getBackupDownload();
+      if (file.status !== "ready") throw { code: MISSING };
+      this.startDownload(this.api.backupDownloadFileUrl(file.id));
+    });
+  }
+
+  async #cancel(id: string): Promise<void> {
+    const code = await this.#send("cancel", () => this.api.cancelBackupDownload(id));
+    // The file became ready, or ended, just before the press.
+    if (code !== MISSING) this.refusal = code;
+  }
+
+  async #delete(id: string): Promise<void> {
+    const code = await this.#send("delete", () => this.api.deleteBackupDownload(id));
+    if (code === "" || code === MISSING) this.deleting = null;
+    else this.deleteRefusal = code;
+  }
+
+  #error(): string {
+    if (this.refusal !== "") return codeMessage(this.refusal);
+    const file = this.file;
+    if (this.pending === "start" || file?.status !== "refused" || !file.askedByYou) return "";
+    return file.cause === "unknown"
+      ? codeMessage("server.internal")
+      : t(`backup.download.refused.${file.cause}`);
+  }
+
+  #button(): TemplateResult | typeof nothing {
+    const file = this.file;
+    if (file?.status === "making" || this.pending === "start")
+      return html`<wt-button variant="secondary" data-test="backup-download" loading
+        >${t("backup.download.preparing")}</wt-button
+      >`;
+    if (file?.status === "ready")
+      return html`<wt-button
+        variant="secondary"
+        data-test="backup-download"
+        ?loading=${this.pending === "save"}
+        @click=${() => void this.#save()}
+        >${fill("tax_office.save_file_size", {
+          size: formatBytes(file.bytes, currentLocale()).replace(/\s/g, " "),
+        })}</wt-button
+      >`;
+    if (file?.status === "refused" && file.askedByYou && file.cause === "over_limit")
+      return nothing;
+    return html`<wt-button
+      variant="secondary"
+      data-test="backup-download"
+      ?disabled=${file === undefined && !this.#queries.failing("getBackupDownload")}
+      @click=${() => void this.#start()}
+      ><wt-icon name="download"></wt-icon>${t("action.download")}</wt-button
+    >`;
+  }
+
+  #now(): TemplateResult | typeof nothing {
+    const file = this.file;
+    const line = (words: string, end: string, press: () => void) =>
+      html`<div class="now">
+        <p role="status" data-test="backup-download-line">${words}</p>
+        <wt-button
+          variant="ghost"
+          data-test="backup-download-end"
+          ?disabled=${this.pending !== null}
+          @click=${press}
+          >${end}</wt-button
+        >
+      </div>`;
+    if (file?.status === "making" && file.askedByYou)
+      return line(t("backup.download.leave"), t("action.cancel"), () => void this.#cancel(file.id));
+    if (file?.status === "ready")
+      return line(
+        fill("backup.download.ready", { time: clockTime(file.until) }),
+        t("backup.download.delete"),
+        () => (this.deleting = file.id),
+      );
+    return nothing;
+  }
+
+  /** Always drawn, so it closes as usual when the file goes while it asks. */
+  #question(): TemplateResult {
+    const id = this.deleting ?? "";
+    const heading = t("backup.download.delete_question");
+    return html`<wt-delete-dialog
+      .open=${this.file?.status === "ready" && this.file.id === id}
+      .submitting=${this.pending === "delete"}
+      .actionError=${this.deleteRefusal && codeMessage(this.deleteRefusal)}
+      .impact=${{ target: { id, name: heading }, ends: [], removes: [], refusals: [] }}
+      .copy=${{ heading, summary: () => ({ sentence: "", ends: [], irreversible: t("action.delete_warning") }), ends: "", refusals: "", cancel: t("action.cancel"), confirm: t("action.delete"), retry: "", loading: "", refusal: () => "" }}
+      @wt-close=${() => {
+        this.deleting = null;
+        this.deleteRefusal = "";
+      }}
+      @wt-delete-confirm=${() => void this.#delete(id)}
+    ></wt-delete-dialog>`;
+  }
+
+  override render(): TemplateResult {
+    return html`${formMessage(this.#error())}
+      <div class="buttons"><slot></slot>${this.#button()}</div>
+      ${this.#now()} ${this.#question()}`;
+  }
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    "dashboard-backup-download": BackupDownloadButton;
+  }
+}

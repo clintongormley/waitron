@@ -3014,6 +3014,21 @@ export const en = {
   "backup.configuration.too_large": "The configuration export is larger than 64 MB.",
   "backup.status.state": "Backups",
   "backup.run_now": "Back up now",
+  "backup.download.preparing": "Preparing the file…",
+  "backup.download.leave": "You can leave this page: a notice appears when it is ready.",
+  "backup.download.ready": "The file is ready to save until {time}.",
+  "backup.download.delete": "Delete the file",
+  "backup.download.delete_question": "Delete the file?",
+  "backup.download.refused.over_limit": "The backup is over 4\u00a0GB, the most you can download.",
+  "backup.download.refused.no_room":
+    "The box does not have enough free space to prepare the backup file.",
+  "backup.download.refused.no_key":
+    "The file was not prepared because this box holds no backup key.",
+  "backup.download.refused.older_key":
+    "The file was not prepared because the box's backups still use the previous backup key.",
+  "backup.download.refused.settings_changed":
+    "The file was not prepared because the backup settings changed.",
+  "backup.download.refused.box_restarted": "The box restarted before the backup file was ready.",
   "backup.requested": "Backup requested",
   "backup.status.manual_running": "Manual backup in progress (started {time})",
   "backup.status.scheduled_running": "Scheduled backup in progress (started {time})",
@@ -8549,6 +8564,23 @@ export const es: Record<StringKey, string> = {
   "backup.configuration.too_large": "La exportación de la configuración ocupa más de 64 MB.",
   "backup.status.state": "Copias de seguridad",
   "backup.run_now": "Hacer copia ahora",
+  "backup.download.preparing": "Preparando el archivo…",
+  "backup.download.leave": "Puedes salir de esta página: aparecerá un aviso cuando esté listo.",
+  "backup.download.ready": "El archivo se puede guardar hasta las {time}.",
+  "backup.download.delete": "Eliminar el archivo",
+  "backup.download.delete_question": "¿Eliminar el archivo?",
+  "backup.download.refused.over_limit":
+    "La copia supera los 4\u00a0GB, el máximo que se puede descargar.",
+  "backup.download.refused.no_room":
+    "El servidor no tiene espacio libre suficiente para preparar el archivo de la copia.",
+  "backup.download.refused.no_key":
+    "El archivo no se ha preparado porque este servidor no tiene clave de las copias.",
+  "backup.download.refused.older_key":
+    "El archivo no se ha preparado porque las copias del servidor siguen usando la clave anterior.",
+  "backup.download.refused.settings_changed":
+    "El archivo no se ha preparado porque han cambiado los ajustes de las copias.",
+  "backup.download.refused.box_restarted":
+    "El servidor se reinició antes de que el archivo de la copia de seguridad estuviera listo.",
   "backup.requested": "Copia de seguridad solicitada",
   "backup.status.manual_running": "Copia manual en curso (inicio: {time})",
   "backup.status.scheduled_running": "Copia programada en curso (inicio: {time})",

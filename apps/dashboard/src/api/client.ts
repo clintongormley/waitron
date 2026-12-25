@@ -250,6 +250,11 @@ export class DashboardApi extends StaffApi {
     return `${this.#baseUrl}/management-api/tax-office/month-download/${encodeURIComponent(id)}/file`;
   }
 
+  /** Saved by the browser itself, as `taxOfficeMonthFileUrl` is. */
+  backupDownloadFileUrl(id: string): string {
+    return `${this.#baseUrl}/api/backup/download/${encodeURIComponent(id)}/file`;
+  }
+
   /** With `askForSignIn: false` a stale sign-in is refused as it is, opening no prompt. */
   approveBoxJoin(requestId: string, { askForSignIn = true } = {}): Promise<void> {
     return (askForSignIn ? this.#request : this.#requestWithoutPrompt)(

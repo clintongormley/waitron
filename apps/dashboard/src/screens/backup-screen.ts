@@ -43,6 +43,7 @@ import { BackupReadGroup } from "./backup-read-group.js";
 import "./stream-settings-panel.js";
 import "./recovery-pack-card.js";
 import "../widgets/backup-settings-evidence.js";
+import "../widgets/backup-download.js";
 import type { DashboardApi } from "../api/client.js";
 import type {
   BackupApplyBody,
@@ -265,6 +266,7 @@ export class BackupScreen extends LitElement {
 
   @property({ attribute: false }) api!: DashboardApi;
   @property({ type: Boolean }) canManage = false;
+  @property({ type: Boolean }) canDownload = false;
   @property({ attribute: false }) onboardingIntent?: "demo" | "prepare" | "live";
   readonly #queries = new QueryController(
     this,
@@ -1103,6 +1105,16 @@ export class BackupScreen extends LitElement {
   #renderBody(s: BackupStatusView, feedback: TemplateResult | typeof nothing): TemplateResult {
     const writable = s.isPrimary;
     const showActions = writable && s.enabled && !this.editSettings && !this.configureAfterApply;
+    const runNow =
+      showActions && this.canManage
+        ? html`<wt-button
+            variant="secondary"
+            data-test="run-now"
+            ?disabled=${this.submitting || s.activeRun !== undefined}
+            @click=${() => void this.#runNow()}
+            >${t("backup.run_now")}</wt-button
+          >`
+        : nothing;
     const atTurnOff = showActions && this.actionFailure?.action === "off";
     return html`
       <div class="card" id="backup-body">
@@ -1120,22 +1132,12 @@ export class BackupScreen extends LitElement {
             ? html`<p class="hint" data-test="not-primary">${t("backup.status.not_primary")}</p>`
             : nothing
         }
+        ${this.canDownload && writable ? html`<dashboard-backup-download .api=${this.api}>${runNow}</dashboard-backup-download>` : runNow}
         ${writable && (!s.enabled || this.configureAfterApply) ? this.#renderConfigure() : nothing}
         ${writable && s.enabled && this.editSettings ? this.#renderEditSettings() : nothing}
         ${
           showActions
-            ? html` ${
-                  this.canManage
-                    ? html`<wt-button
-                        variant="secondary"
-                        data-test="run-now"
-                        ?disabled=${this.submitting || s.activeRun !== undefined}
-                        @click=${() => void this.#runNow()}
-                        >${t("backup.run_now")}</wt-button
-                      >`
-                    : nothing
-                }
-                <wt-button
+            ? html`<wt-button
                   variant="secondary"
                   data-test="edit-settings"
                   ?disabled=${this.submitting}

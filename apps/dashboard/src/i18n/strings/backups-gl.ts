@@ -61,6 +61,23 @@ export const galicianBackups = {
   "backup.configuration.too_large": "A exportación da configuración ocupa máis de 64 MB.",
   "backup.status.state": galicianSignInAndShell["nav.backup"],
   "backup.run_now": "Fai unha copia agora",
+  "backup.download.preparing": "Preparando o ficheiro…",
+  "backup.download.leave": "Podes saír desta páxina. Verás un aviso cando estea listo.",
+  "backup.download.ready": "Podes gardar o ficheiro ata as {time}.",
+  "backup.download.delete": "Elimina o ficheiro",
+  "backup.download.delete_question": "Queres eliminar o ficheiro?",
+  "backup.download.refused.over_limit":
+    "A copia supera os 4\u00a0GB, o máximo que se pode descargar.",
+  "backup.download.refused.no_room":
+    "O servidor non ten espazo libre suficiente para preparar o ficheiro da copia.",
+  "backup.download.refused.no_key":
+    "O ficheiro non se preparou porque este servidor non ten chave das copias.",
+  "backup.download.refused.older_key":
+    "O ficheiro non se preparou porque as copias do servidor seguen usando a chave anterior.",
+  "backup.download.refused.settings_changed":
+    "O ficheiro non se preparou porque cambiaron os axustes das copias.",
+  "backup.download.refused.box_restarted":
+    "O servidor reiniciouse antes de que o ficheiro da copia de seguridade estivese listo.",
   "backup.requested": "Copia de seguridade solicitada",
   "backup.status.manual_running": "Copia manual en curso (inicio: {time})",
   "backup.status.scheduled_running": "Copia programada en curso (inicio: {time})",

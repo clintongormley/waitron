@@ -3919,6 +3919,7 @@ export class DashboardApp extends LitElement {
           .canManageMenus=${this.#sessionPermissions.includes("menu.manage")}
           .api=${this.api}
           .canManage=${this.#sessionPermissions.includes("system.manage")}
+          .canDownload=${this.#sessionPermissions.includes("node.manage")}
           .onboardingIntent=${this.onboardingIntent}
           @admin-sign-in=${() => void this.#onLogout()}
           @wt-alert-go-to=${this.#onAlertGoTo}
