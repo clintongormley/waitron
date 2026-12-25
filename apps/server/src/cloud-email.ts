@@ -359,12 +359,6 @@ type PaidBoxAlertFacts =
       editorName: string | null;
       previousAccount: string | null;
       newAccount: string | null;
-    }
-  | {
-      code: "backup.downloaded";
-      editorName: string;
-      downloadedAt: string;
-      downloadedAtOffset: number;
     };
 
 export type CloudBoxAlertFacts =
@@ -372,6 +366,12 @@ export type CloudBoxAlertFacts =
   | { code: "storage.space_low" }
   | { code: "backup.archives_deleted"; count: number; date: string; lastDate: string }
   | { code: "backup.run_stopped"; neededBytes: number; availableBytes: number }
+  | {
+      code: "backup.downloaded";
+      editorName: string;
+      downloadedAt: string;
+      downloadedAtOffset: number;
+    }
   | BackupEmailFacts
   | { code: "upgrade.rolled_back"; fromVersion: string; toVersion: string }
   | {
@@ -391,6 +391,7 @@ const CLOUD_BOX_ALERT_CODES: readonly Exclude<CloudBoxAlertFacts, PaidBoxAlertFa
   "storage.space_low",
   "backup.archives_deleted",
   "backup.run_stopped",
+  "backup.downloaded",
   "backup.overdue",
   "backup.resumed",
   "upgrade.rolled_back",
@@ -407,7 +408,6 @@ const PAID_BOX_ALERT_CODES: readonly PaidBoxAlertFacts["code"][] = [
   "start.shutdown_upload_stalled",
   "start.selling_unconfirmed",
   "venue.bank_account_changed",
-  "backup.downloaded",
 ];
 export function isPaidCloudBoxAlert(code: unknown): code is PaidBoxAlertFacts["code"] {
   return PAID_BOX_ALERT_CODES.some((candidate) => candidate === code);

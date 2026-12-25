@@ -167,11 +167,6 @@ const paidCases = [
       editorName: null,
     },
   },
-  {
-    code: "backup.downloaded",
-    params: downloaded,
-    facts: downloaded,
-  },
 ] as const;
 const overdue = {
   failing: [
@@ -189,6 +184,7 @@ const resumed = {
 };
 const backupsUrl = "https://waitron.local/backup";
 const cloudCases = [
+  { code: "backup.downloaded", params: downloaded, facts: downloaded },
   { code: "storage.space_low", params: {}, facts: {} },
   {
     code: "backup.archives_deleted",
