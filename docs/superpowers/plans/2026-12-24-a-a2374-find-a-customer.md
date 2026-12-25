@@ -341,6 +341,10 @@ files:
 - apps/server/src/customer-find-api*.ts
 - apps/server/src/customer-search-*.ts
 - apps/server/src/orders-list*.ts
+- apps/server/src/order-guest*.ts
+- apps/server/src/orders-api*.ts
+- apps/dashboard/src/widgets/order-guest*.ts
+- apps/dashboard/src/widgets/order-detail-dialog*.ts
 - apps/server/src/boot.ts
 - apps/server/src/read-only-exemptions.test.ts
 - apps/server/src/guide/*/sales.md
