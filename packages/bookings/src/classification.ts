@@ -14,6 +14,13 @@ export const BOOKINGS_CLASSIFICATION: readonly ClassifiedTable[] = [
 import type { ChangeSource } from "@waitron/shared";
 
 export const BOOKINGS_CHANGE_SOURCES: readonly ChangeSource[] = [
-  { table: "bookings", type: "bookings", related: [{ type: "dining_tables", column: "table_id" }] },
+  {
+    table: "bookings",
+    type: "bookings",
+    related: [
+      { type: "dining_tables", column: "table_id" },
+      { type: "working_orders", column: "tab_id" },
+    ],
+  },
   { table: "booking_advances", type: "booking_advances" },
 ];

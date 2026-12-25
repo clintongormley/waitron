@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { seedCashSale, seedPerson } from "@waitron/db/testing/seed.js";
+import { seedCashSale, seedPerson, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { sql, eq } from "drizzle-orm";
 import {
   CORE_CHANGE_SOURCES,
@@ -12,9 +12,10 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedVenue, seedZone } from "@waitron/db/testing/seed.js";
 import type { ResourceChange } from "@waitron/shared";
 import { BOOKINGS_TEST_MIGRATIONS } from "./testing/migrations.js";
-import { createBooking, updateBooking, cancelBooking } from "./bookings.js";
+import { createBooking, updateBooking, cancelBooking, completeBooking } from "./bookings.js";
 import { UNPAID_CLOSER } from "./testing/fake-core.js";
 import { bookingAdvances } from "./schema/booking-advances.js";
+import { bookings } from "./schema/bookings.js";
 import { BOOKINGS_CHANGE_SOURCES } from "./classification.js";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
@@ -135,6 +136,43 @@ describe("booking change interests", () => {
       expect(
         suite.db.execute<{ n: number }>(sql`select count(*) as n from change_log`).rows[0]!.n,
       ).toBe(0);
+    } finally {
+      unsubscribe();
+    }
+  });
+  it("a booking given an order, and changed after, names that order", async () => {
+    await seedVenue(suite.db, { name: "Events", invoiceLocales: ["es"] });
+    const personId = await seedPerson(suite.db);
+    const { id: tabId } = await withTransaction(suite.db, (tx) => seedWorkingOrder(tx));
+    const { id } = await withTransaction(suite.db, (tx) =>
+      createBooking(tx, {
+        bookingDate: "2026-10-11",
+        bookingTime: "20:00",
+        partySize: 2,
+        contactName: "Ana",
+        createdBy: personId,
+      }),
+    );
+    await installChangeFeed(suite.db, [...CORE_CHANGE_SOURCES, ...BOOKINGS_CHANGE_SOURCES]);
+    const events: ResourceChange[] = [];
+    const unsubscribe = subscribeToChanges((event) => {
+      events.push(event);
+    });
+    const alone = { resources: [{ type: "bookings", id }] };
+    const withOrder = {
+      resources: [
+        { type: "bookings", id },
+        { type: "working_orders", id: tabId },
+      ],
+    };
+    try {
+      await withTransaction(suite.db, (tx) =>
+        tx.update(bookings).set({ tabId, status: "seated" }).where(eq(bookings.id, id)),
+      );
+      expect(events).toEqual([alone, withOrder]);
+      events.length = 0;
+      await withTransaction(suite.db, (tx) => completeBooking(tx, id));
+      expect(events).toEqual([withOrder, withOrder]);
     } finally {
       unsubscribe();
     }
