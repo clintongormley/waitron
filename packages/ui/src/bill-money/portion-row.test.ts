@@ -61,7 +61,7 @@ it("reduces a pick by one portion without clearing it", async () => {
 
 const unstepped = [{ units: 0 }, { units: 1, remaining: 1 }, { units: 2, displayOnly: true }];
 it.each(unstepped)("has no stepper for %o", async (options) => {
-  const { row, stepper } = await draw(options);
+  const { row, stepper } = await draw({ portionAmount: "€3.00", ...options });
   expect([stepper, row.portionLabel, row.portionAmount]).toEqual([null, "", ""]);
   expect(row.displayOnly).toBe(!!options.displayOnly);
 });

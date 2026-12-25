@@ -37,7 +37,7 @@ export function portionRow(options: {
     .indeterminate=${units > 0 && units < remaining}
     .disabled=${busy}
     .portionLabel=${stepping ? options.portionLabel : ""}
-    .portionAmount=${options.portionAmount ?? ""}
+    .portionAmount=${stepping ? (options.portionAmount ?? "") : ""}
     @wt-change=${(event: Event) => {
       event.stopPropagation();
       setCount(units === 0 ? (options.wholeFirst ? remaining : 1) : 0);

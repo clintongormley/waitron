@@ -6115,21 +6115,14 @@ it.each([...returns, "box figure"])("returns from the card page once (%s)", asyn
   let refused = "";
   let reads = 0;
   const part = dishes || state === "part";
-  const soup = {
-    lineId: "soup",
-    name: "Soup",
-    price: "2.50",
-    quantity: 1,
-    cancelledQuantity: 0,
-    state: "served",
-    mine: true,
-    money: "owed",
-    choices: [],
-    setMenu: null as string | null,
-  };
+  const single = { quantity: 1, cancelledQuantity: 0, choices: [], setMenu: null as string | null };
+  const dish = { ...single, state: "served", money: "owed" };
+  const soup = { ...dish, lineId: "soup", name: "Soup", price: "2.50", mine: true };
   const water = { ...soup, lineId: "water", name: "Water", price: "3.50", mine: false };
-  const tea = { ...water, lineId: "tea", name: "Tea" };
-  const others = state === "box figure" ? [water, tea] : [water];
+  const cake = { ...water, lineId: "cake", name: "Cake", price: "7.00" };
+  let meanwhile: () => unknown = () => {};
+  let release = () => {};
+  let held: Promise<void> | undefined;
   const result = part || state === "last amount" ? "paid" : state;
   let tips = true;
   let owed = "6.00";
@@ -6157,10 +6150,8 @@ it.each([...returns, "box figure"])("returns from the card page once (%s)", asyn
         taken = false;
         soup.money = "being_paid";
         owed = "3.50";
-        return Response.json(
-          { error: { code: "payment.dishes_taken", params: { lineIds: ["soup"] } } },
-          { status: 409 },
-        );
+        const error = { code: "payment.dishes_taken", params: { lineIds: ["soup"] } };
+        return Response.json({ error }, { status: 409 });
       }
       if (state === "paid" && owed === "7.00") {
         owed = "8.00";
@@ -6168,6 +6159,8 @@ it.each([...returns, "box figure"])("returns from the card page once (%s)", asyn
       }
       const { table } = JSON.parse(String(init?.body)) as { table: { toBill: string } };
       if (boxToBill && table.toBill !== boxToBill) {
+        await meanwhile();
+        held = new Promise((done) => (release = done));
         const error = { code: "payment.amount_changed", params: { toBill: boxToBill, owed } };
         return Response.json({ error }, { status: 409 });
       }
@@ -6175,6 +6168,8 @@ it.each([...returns, "box figure"])("returns from the card page once (%s)", asyn
       return Response.json({ payment: { paymentId, state: "waiting", payUrl: "#en/card" } });
     }
     reads++;
+    await held;
+    const all = owed === "13.50" ? [soup, water, cake] : [soup, water];
     return Response.json({
       table: { name: "Patio", area: "Garden" },
       ordering: { state: "open" },
@@ -6185,7 +6180,7 @@ it.each([...returns, "box figure"])("returns from the card page once (%s)", asyn
         ...label,
         ...emptyBill,
         courses: dishes
-          ? [{ name: "Lunch", after: null, dishes: charges.length ? [water] : [soup, ...others] }]
+          ? [{ name: "Lunch", after: null, dishes: charges.length ? [water] : all }]
           : [],
         tips: tips ? { percents: [10] } : null,
         payments: charges.length ? [{ paymentId, state: result }] : [],
@@ -6211,115 +6206,134 @@ it.each([...returns, "box figure"])("returns from the card page once (%s)", asyn
   await page.getByRole("tab", { name: "Our order" }).click();
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   await button("Pay €6.00").click();
+  const soupTick = page.getByRole("checkbox", { name: /Soup/ });
+  const waterTick = page.getByRole("checkbox", { name: /Water/ });
+  const gone = page.getByText("You can no longer pay for a dish you chose.");
+  const guest = document.querySelector("customer-menu-page")!;
+  const due = async (amount: string, price = soup.price) => {
+    [owed, soup.price] = [amount, price];
+    await vi.advanceTimersByTimeAsync(10000);
+    await expect.poll(() => guest.table?.bill?.owed).toBe(amount);
+  };
+  const email = page.getByRole("textbox", { name: "Email, for your receipt" });
+  const changed = page.getByText("The amount due has changed.");
+  const over = page.getByText("That is more than is still to pay.");
+  const what = { kind: "dishes", lines: [{ lineId: "soup", quantity: 1 }] };
   if (state === "box figure") {
     await button("Choose dishes").click();
-    const soupTick = page.getByRole("checkbox", { name: /Soup/ });
-    const waterTick = page.getByRole("checkbox", { name: /Water/ });
     await waterTick.dblClick();
     soup.money = "paid";
     await vi.advanceTimersByTimeAsync(10000);
     await expect.poll(() => soupTick.query()).toBeNull();
     expect(waterTick.element().matches(":focus")).toBe(true);
     soup.money = "owed";
-    soup.price = "3.00";
-    await vi.advanceTimersByTimeAsync(10000);
+    await due("6.50", "3.00");
     await soupTick.click();
     await button("Continue €3.00").click();
     await page.getByRole("button", { name: /10%/ }).click();
-    await page.getByRole("textbox", { name: "Email, for your receipt" }).fill("a@example.org");
+    await email.fill("a@example.org");
     await button("Choose dishes").click();
-    boxToBill = "2.50";
-    const refuse = async (estimate: string, withTip: string) => {
-      await button("Continue " + estimate).click();
+    const refuse = async (sent: string, withTip: string, shown: string, next: string) => {
+      await button("Continue " + sent).click();
       await button("Pay " + withTip).click();
-      await expect.element(page.getByText("The amount due has changed.")).toBeVisible();
-      await expect.poll(() => reads).toBeGreaterThan(0);
-      await vi.advanceTimersByTimeAsync(10000);
-      await button("Continue €2.50").click({ timeout: 1500 });
-      await expect.element(page.getByRole("heading", { name: "€2.50" })).toBeVisible();
-      await expect.element(button("Pay €2.75")).toBeEnabled();
+      await expect.element(changed).toBeVisible();
+      await expect.element(button("Continue " + shown), { timeout: 1500 }).toBeEnabled();
+      release();
+      await due(owed);
+      await button("Continue " + shown).click({ timeout: 1500 });
+      await expect.element(page.getByRole("heading", { name: shown })).toBeVisible();
+      await expect.element(button("Pay " + next)).toBeEnabled();
       await button("Choose dishes").click();
     };
-    await refuse("€3.00", "€3.30");
-    await waterTick.dblClick();
-    await refuse("€3.00", "€3.30");
-    soup.price = "3.20";
-    await vi.advanceTimersByTimeAsync(10000);
-    await refuse("€3.20", "€3.52");
+    await waterTick.click();
+    boxToBill = "13.50";
+    meanwhile = () => (owed = "13.50");
+    await refuse("€6.50", "€7.15", "€6.50", "€7.15");
+    await due("6.50");
+    meanwhile = () => due("13.50");
+    await refuse("€6.50", "€7.15", "€6.50", "€7.15");
+    await waterTick.click();
+    boxToBill = "2.50";
+    meanwhile = () => due("6.70", "3.20");
+    await refuse("€3.00", "€3.30", "€2.50", "€2.75");
+    await waterTick.click();
+    await expect.element(button("Continue €6.70")).toBeEnabled();
+    await waterTick.click();
+    await due("6.50", "3.00");
+    meanwhile = () => {};
+    await refuse("€3.00", "€3.30", "€2.50", "€2.75");
     await button("Continue €2.50").click();
-    await button("No").click();
+    await due("2.80");
+    await expect.element(button("Pay €2.75")).toBeEnabled();
+    await due("2.00");
+    await expect.element(button("Continue €2.50")).toBeDisabled();
+    await button("Back to Pay").click();
+    await due("6.50");
+    await button("Choose dishes").click();
+    await soupTick.click();
+    await button("Continue €3.00").click({ timeout: 1500 });
+    await email.fill("a@example.org");
+    await button("Choose dishes").click();
+    await refuse("€3.00", "€3.00", "€2.50", "€2.50");
+    await button("Continue €2.50").click();
     await button("Pay €2.50").click();
-    const what = { kind: "dishes", lines: [{ lineId: "soup", quantity: 1 }] };
     await expect.poll(() => charges).toMatchObject([{ what, toBill: "2.50", tip: "0.00" }]);
   } else if (dishes) {
     await button("Choose dishes").click({ timeout: 1200 });
     await expect
       .element(page.getByRole("group", { name: "Choose dishes" }), { timeout: 1000 })
       .toBeVisible();
-    owed = "2.00";
-    await vi.advanceTimersByTimeAsync(10000);
-    await page.getByRole("checkbox", { name: /Water/ }).click();
+    await due("2.00");
+    await waterTick.click();
     await expect.element(button("Continue €3.50")).toBeDisabled();
     await expect.element(page.getByText("€2.00 to pay")).toBeVisible();
-    await expect
-      .element(page.getByText("That is more than is still to pay."), { timeout: 1200 })
-      .toBeVisible();
-    await page.getByRole("checkbox", { name: /Soup/ }).click();
+    await expect.element(over, { timeout: 1200 }).toBeVisible();
+    await soupTick.click();
     await expect.element(button("Continue €2.00")).toBeEnabled();
-    const root = document.querySelector("customer-menu-page")!.shadowRoot!;
+    const root = guest.shadowRoot!;
     const row = root.querySelector("wt-dish-pick-row")!.shadowRoot!.querySelector("label")!;
     expect.soft(getComputedStyle(row).paddingInlineEnd).toBe("0px");
     expect.soft(getComputedStyle(row).backgroundColor).toBe("rgba(0, 0, 0, 0)");
     expect.soft(root.querySelector(".order-bar .order-summary")?.textContent).toContain("€2.00");
     await button("Back to Pay").click();
     await expect.element(button("Everything €2.00")).toBeVisible();
-    owed = "6.00";
-    await vi.advanceTimersByTimeAsync(10000);
+    await due("6.00");
     await button("Choose dishes").click();
     await expect.element(button("Continue")).toBeDisabled();
     await button("Back to Pay").click();
     await page.getByRole("button", { name: /What I ordered.*Soup.*2.50/ }).click();
-    await expect.element(page.getByRole("checkbox", { name: /Soup/ })).toBeChecked();
-    await expect.element(page.getByRole("checkbox", { name: /Water/ })).not.toBeChecked();
+    await expect.element(soupTick).toBeChecked();
+    await expect.element(waterTick).not.toBeChecked();
     await button("Continue €2.50").click();
     await button("Choose dishes").click({ timeout: 1000 });
-    await expect.element(page.getByRole("checkbox", { name: /Soup/ })).toBeChecked();
-    await page.getByRole("checkbox", { name: /Water/ }).click();
-    await expect.element(page.getByRole("checkbox", { name: /Water/ })).toBeChecked();
-    await page.getByRole("checkbox", { name: /Water/ }).click();
+    await expect.element(soupTick).toBeChecked();
+    await waterTick.click();
+    await expect.element(waterTick).toBeChecked();
+    await waterTick.click();
     await vi.advanceTimersByTimeAsync(10000);
-    expect(page.getByText("You can no longer pay for a dish you chose.").query()).toBeNull();
+    expect(gone.query()).toBeNull();
     await button("Continue €2.50").click();
     water.money = "being_paid";
-    owed = "2.50";
-    await vi.advanceTimersByTimeAsync(10000);
-    const guest = document.querySelector("customer-menu-page")!;
-    await expect.poll(() => guest.table?.bill?.owed).toBe("2.50");
+    await due("2.50");
     await guest.updateComplete;
-    expect(page.getByText("You can no longer pay for a dish you chose.").query()).toBeNull();
+    expect(gone.query()).toBeNull();
     await expect.element(button("Pay €2.50"), { timeout: 1200 }).toBeVisible();
     water.money = "owed";
     soup.money = "being_paid";
-    owed = "3.50";
-    await vi.advanceTimersByTimeAsync(10000);
+    await due("3.50");
     await expect.element(button("Continue"), { timeout: 1200 }).toBeDisabled();
-    await expect.element(page.getByRole("checkbox", { name: /Soup/ })).toBeDisabled();
-    await expect
-      .element(page.getByText("You can no longer pay for a dish you chose."))
-      .toBeVisible();
+    await expect.element(soupTick).toBeDisabled();
+    await expect.element(gone).toBeVisible();
     soup.money = "owed";
-    owed = "6.00";
-    soup.price = "3.00";
-    await vi.advanceTimersByTimeAsync(10000);
-    await expect.element(page.getByRole("checkbox", { name: /Soup/ })).not.toBeChecked();
-    await page.getByRole("checkbox", { name: /Soup/ }).click();
+    await due("6.00", "3.00");
+    await expect.element(soupTick).not.toBeChecked();
+    await soupTick.click();
     await button("Continue €3.00").click();
-    soup.price = "2.50";
-    await vi.advanceTimersByTimeAsync(10000);
-    await expect.element(page.getByText("The amount due has changed.")).toBeVisible();
+    await due("6.00", "2.50");
+    await expect.element(changed).toBeVisible();
     await button("Continue €2.50").click();
     expect(page.getByRole("radio", { name: "No receipt" }).query()).toBeNull();
-    await page.getByRole("textbox", { name: "Email, for your receipt" }).fill("a@example.org");
+    await email.fill("a@example.org");
     for (const [code, sentence] of [
       ["bill.payment_in_progress", "Another payment is in progress."],
       ["payment.in_progress", "Another payment is in progress."],
@@ -6335,34 +6349,22 @@ it.each([...returns, "box figure"])("returns from the card page once (%s)", asyn
         await expect.element(button("Continue")).toBeDisabled();
         soup.setMenu = null;
         await vi.advanceTimersByTimeAsync(10000);
-        await page.getByRole("checkbox", { name: /Soup/ }).click();
+        await soupTick.click();
       }
       await button("Continue €2.50").click();
     }
     refused = "";
     await button("Pay €2.50").click();
-    await expect
-      .element(page.getByRole("checkbox", { name: /Soup/ }), { timeout: 1500 })
-      .toBeDisabled();
+    await expect.element(soupTick, { timeout: 1500 }).toBeDisabled();
     await expect.element(button("Continue")).toBeDisabled();
-    await expect
-      .element(page.getByText("You can no longer pay for a dish you chose."))
-      .toBeVisible();
+    await expect.element(gone).toBeVisible();
     soup.money = "owed";
-    owed = "6.00";
-    await vi.advanceTimersByTimeAsync(10000);
-    await page.getByRole("checkbox", { name: /Soup/ }).click();
+    await due("6.00");
+    await soupTick.click();
     await button("Continue €2.50").click();
     await button("Pay €2.50").click();
-    await expect
-      .poll(() => charges)
-      .toMatchObject([
-        {
-          what: { kind: "dishes", lines: [{ lineId: "soup", quantity: 1 }] },
-          toBill: "2.50",
-          receipt: { kind: "email", email: "a@example.org" },
-        },
-      ]);
+    const receipt = { kind: "email", email: "a@example.org" };
+    await expect.poll(() => charges).toMatchObject([{ what, toBill: "2.50", receipt }]);
   } else if (part || state === "last amount") {
     const pay = button("Pay");
     await button("Another amount").click();
@@ -6451,11 +6453,11 @@ it.each([...returns, "box figure"])("returns from the card page once (%s)", asyn
         .click();
       owed = "7.00";
       await vi.advanceTimersByTimeAsync(10000);
-      await expect.element(page.getByText("The amount due has changed.")).toBeVisible();
+      await expect.element(changed).toBeVisible();
       await expect.element(button("Pay €7.70")).toBeEnabled();
       await button("Pay €7.70").click();
       await expect.element(button("Pay €8.80"), { timeout: 1500 }).toBeEnabled();
-      await expect.element(page.getByText("The amount due has changed.")).toBeVisible();
+      await expect.element(changed).toBeVisible();
       await expect
         .element(page.getByRole("textbox", { name: "Email, for your receipt" }))
         .toHaveValue("a@example.org");

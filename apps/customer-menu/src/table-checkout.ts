@@ -56,8 +56,8 @@ export class TableCheckout {
   private latest?: GuestTable;
   private kind?: "amount" | "everything" | "mine" | "dishes";
   private picks?: Map<string, number>;
-  /** What the box says the picked dishes come to, once it has refused this page's own figure. */
-  private boxToBill?: string;
+  /** The box's figure from its last refusal, used only while the choice `for` is unchanged. */
+  private boxFigure?: { for: string; toBill: string };
   private picking = false;
   private checked?: { amount: boolean; tip: boolean; email: boolean };
   private balanceChanged = false;
@@ -120,8 +120,17 @@ export class TableCheckout {
               sessionStorage.removeItem(this.key);
               this.attempt = undefined;
               this.picking = !!this.picks;
-              this.boxToBill = error.params?.toBill ?? this.boxToBill;
               this.billChanged(this.latest);
+              const { what } = (JSON.parse(attempt.body) as { table: { what: unknown } }).table;
+              const chosen = this.picks && chosenDishes(this.bill, this.picks);
+              const toBill = error.params?.toBill;
+              // For everything, the right amount is what the refreshed bill owes.
+              if (
+                toBill &&
+                chosen?.what.kind === "dishes" &&
+                JSON.stringify(chosen.what) === JSON.stringify(what)
+              )
+                this.boxFigure = { for: JSON.stringify(chosen), toBill };
               this.reload();
             } else this.clear();
             this.failure = "pay." + code;
@@ -177,7 +186,7 @@ export class TableCheckout {
     });
     this.attempt = this.bill = undefined;
     this.kind = undefined;
-    this.picks = this.boxToBill = undefined;
+    this.picks = this.boxFigure = undefined;
     this.picking = false;
     this.checked = undefined;
     this.balanceChanged = false;
@@ -188,6 +197,11 @@ export class TableCheckout {
     this.email = "";
     this.failure = "";
     this.update();
+  }
+
+  private toBill(chosen: ReturnType<typeof chosenDishes>) {
+    const figure = this.boxFigure;
+    return figure?.for === JSON.stringify(chosen) ? figure.toBill : chosen?.toBill;
   }
 
   billChanged(table?: GuestTable) {
@@ -217,14 +231,12 @@ export class TableCheckout {
           if (this.kind === "amount") this.balanceChanged = true;
         }
         if (this.picks) {
-          const before = chosenDishes(previous, this.picks);
+          const before = this.toBill(chosenDishes(previous, this.picks));
           const retained = keepPicks(bill, this.picks);
           const lost = [...this.picks].some(([key, count]) => retained.get(key) !== count);
           this.picks = retained;
-          const after = chosenDishes(bill, retained);
-          const changed = lost || before?.toBill !== after?.toBill;
-          if (changed) this.boxToBill = undefined;
-          if (changed || Number(this.boxToBill ?? after?.toBill) > Number(bill.owed)) {
+          const after = this.toBill(chosenDishes(bill, retained));
+          if (lost || before !== after || Number(after) > Number(bill.owed)) {
             this.picking = true;
             if (lost) this.failure = "pay.payment.dishes_taken";
             else if (this.failure !== "pay.payment.dishes_taken")
@@ -314,7 +326,7 @@ export class TableCheckout {
     const picks = this.picks;
     const selection = picks && bill ? chosenDishes(bill, picks) : null;
     const amount = picks
-      ? (this.boxToBill ?? selection?.toBill ?? null)
+      ? (this.toBill(selection) ?? null)
       : this.kind === "amount"
         ? typedMoney(this.input)
         : (bill?.owed ?? null);
@@ -463,7 +475,6 @@ export class TableCheckout {
                               (count) => {
                                 if (count) picks.set(id, count);
                                 else picks.delete(id);
-                                this.boxToBill = undefined;
                                 this.failure = "";
                                 this.update();
                               },

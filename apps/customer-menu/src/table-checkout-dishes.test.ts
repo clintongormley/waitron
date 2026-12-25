@@ -123,6 +123,7 @@ it("starts with every portion of the guest's own dish and locks a pending dish",
   const [one] = await draw({ kind: "line", group }, 1);
   expect(one!.indeterminate).toBe(true);
   expect(one!.portionAmount).toBe("€17.50");
+  expect(one!.querySelector("wt-stepper")).toMatchObject({ value: 1, max: 2 });
   const [pending] = await draw({ kind: "line", group: { ...group, money: "being_paid" } }, 1);
   expect(tick(pending!).disabled).toBe(true);
   expect(pending!.checked).toBe(false);

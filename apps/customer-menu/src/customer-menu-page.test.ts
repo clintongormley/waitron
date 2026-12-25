@@ -108,15 +108,8 @@ describe("Customer menu page", () => {
     const search = page.getByRole("searchbox", { name: "Search dishes" });
     await search.fill("pepper");
     const label = { billId: "a", number: 1, name: null };
-    const dish = {
-      mine: false,
-      money: "owed" as const,
-      quantity: 1,
-      cancelledQuantity: 0,
-      price: "0.00",
-      choices: [],
-      setMenu: "set",
-    };
+    const one = { quantity: 1, cancelledQuantity: 0, price: "0.00", choices: [], setMenu: "set" };
+    const dish = { ...one, mine: false, money: "owed" as const };
     customer.table = {
       table: { name: "Patio", area: "Garden" },
       bills: [label],
